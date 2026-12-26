@@ -111,9 +111,18 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     expected.update(stop='@com!IDirect3DSurface9#2.Release',textureReads=18,
                                     descriptors=30,created=13,uploads=39)
                 if meta['programs']:
-                    expected.update(stop='@com!IDirect3DDevice9#106.CreatePixelShader',vs=144,ps=118,
-                                    translations=253,modules=253,hits=9,
-                                    programSha256='8df41cafdbe28b344e96f73788cb1b445922e4c7b17264b5a946334f266591ba')
+                    item=packages['data/shaders/shaderpackage002.sdp']
+                    codes=set()
+                    stages={0xfffe:0,0xffff:0}
+                    for offset,size in sdp_ranges(src,item['path']):
+                        data=src.read_at(item['path'],offset,size)
+                        stages[int.from_bytes(data[2:4],'little')]+=1
+                        codes.add(hashlib.sha256(data).digest())
+                    expected.update(stop='@com!IDirect3DDevice9#106.CreatePixelShader',
+                                    vs=stages[0xfffe],ps=stages[0xffff],live=expected['shaderCount']-2,
+                                    released=2,translations=len(codes),modules=len(codes),
+                                    hits=expected['shaderCount']-len(codes),
+                                    programSha256='9faf605310c249149be8c2a2f7f6009ce0ed695d798e26d7edb68d34aed6ab4f')
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]

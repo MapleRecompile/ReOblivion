@@ -75,7 +75,7 @@ export async function verifyInput(w,layout,imports,mount,
   const info=renderer?rendererReady(rt,get,check):{};
   const member=facegen?await firstFaceGenRead(rt,get,check):{};
   const worker=thread?await firstThread(rt,get,check,verifyUpload,runWorker):{};
-  const catalog=programs?new Set():undefined;
+  const catalog=programs?new Map():undefined;
   const shaders=loadShaders?await verifyPackage(rt,get,check,catalog):{};
   const dds=environment?await environmentMap(rt,get,check,verifyUpload,graphicsProfile.bc,effects):{};
   const modules=programs?await verifyShaders(rt,get,check,catalog,target.shaders):{};
@@ -376,7 +376,8 @@ async function verifyPackage(rt,get,check,catalog) {
         const size=header.getUint32(p+256,true);
         p+=260;
         check(size>=8 && size%4===0 && p+size<=used,'invalid SDP record');
-        catalog.add(await digest(bytes.subarray(p,p+size)));
+        const key=await digest(bytes.subarray(p,p+size));
+        catalog.set(key,(catalog.get(key)??0)+1);
         p+=size;
       }
       check(p===used,'SDP end');
@@ -501,14 +502,25 @@ async function environmentMap(rt,get,check,verify,bc,effects) {
 
 async function verifyShaders(rt,get,check,catalog,compiler) {
   const {shaderSpan}=await import('../../web/host/d3d_shader.mjs');
-  const sequence=[],objects=new Set();
+  const sequence=[],objects=new Map(),released=new Set();
+  const prefixes=new Map([
+    [237,'97951acc47a9f9c226b3638c2f26f60b8380c54abd6c92838a6c871470440daa'],
+    [262,'8df41cafdbe28b344e96f73788cb1b445922e4c7b17264b5a946334f266591ba']
+  ]);
   const device=rt.stats().com.find(o=>o.type==='IDirect3DDevice9').ptr;
   let stop;
-  for (let i=0;i<262144 && sequence.length<262;i++) {
+  for (let i=0;i<262144 && sequence.length<533;i++) {
     const r=rt.step();
     if (r.reason==='io') { await r.ready; continue; }
     if (r.reason==='budget' || r.blocked==='io') continue;
     check(r.handled,'unexpected shader stop '+r.reason+' '+r.symbol);
+    if (r.symbol==='@com!IDirect3DVertexShader9#2.Release') {
+      const ptr=get(r.esp+4);
+      check(r.thread===1 && r.site===0x6c7c48 && !r.eax && sequence.length===262+released.size &&
+            objects.get(ptr)==='vs' && !released.has(ptr),'shader release');
+      released.add(ptr);
+      continue;
+    }
     const vertex=r.symbol==='@com!IDirect3DDevice9#91.CreateVertexShader';
     if (!vertex && r.symbol!=='@com!IDirect3DDevice9#106.CreatePixelShader') continue;
     const arg=n=>get(r.esp+n*4);
@@ -516,26 +528,30 @@ async function verifyShaders(rt,get,check,catalog,compiler) {
           arg(0)===(vertex?0x8b1081:0x8b1802),'shader dispatch');
     const ptr=get(arg(3)),src=arg(2);
     check(ptr && !objects.has(ptr),'shader COM identity');
-    objects.add(ptr);
+    objects.set(ptr,vertex?'vs':'ps');
     const words=new Uint32Array(rt.guest.buffer,rt.guest.byteOffset+src,Math.min(65536,(rt.guest.length-src)>>>2));
     const span=shaderSpan(words,vertex?'vs':'ps');
     check(span,'missing shader span');
     const hash=await digest(rt.guest.subarray(src,src+span.count*4));
-    check(catalog.has(hash),'shader absent from selected SDP');
+    const remaining=catalog.get(hash);
+    check(remaining>0,'shader absent or overused in selected SDP');
+    if (remaining===1) catalog.delete(hash);
+    else catalog.set(hash,remaining-1);
     sequence.push(hash);
-    if (sequence.length===237) {
+    if (prefixes.has(sequence.length)) {
       const prefix=await digest(new TextEncoder().encode(sequence.join('')));
-      check(prefix==='97951acc47a9f9c226b3638c2f26f60b8380c54abd6c92838a6c871470440daa','shadow shader order');
+      check(prefix===prefixes.get(sequence.length),'shader prefix order');
     }
     stop=r.symbol;
   }
   const stats=rt.stats(),{vs,ps,live}=stats.shaders;
   const {translations,modules,hits,cached}=compiler.stats();
   const unique=new Set(sequence).size;
-  check(sequence.length===262 && live===262 && vs===144 && ps===118 && unique===253 &&
+  check(!catalog.size && sequence.length===533 && live===531 && released.size===2 &&
+        !stats.com.some(o=>released.has(o.ptr)) && vs===296 && ps===237 && unique===470 &&
         translations===unique && cached===unique && hits===sequence.length-unique &&
         stats.com.filter(o=>objects.has(o.ptr) && o.refs===1).length===live,'shader lifetime or cache');
   const programSha256=await digest(new TextEncoder().encode(sequence.join('')));
-  check(programSha256==='8df41cafdbe28b344e96f73788cb1b445922e4c7b17264b5a946334f266591ba','shader order');
-  return {stop,vs,ps,translations,modules,hits,programSha256,threadSwitches:stats.threads.switches};
+  check(programSha256==='9faf605310c249149be8c2a2f7f6009ce0ed695d798e26d7edb68d34aed6ab4f','shader order');
+  return {stop,vs,ps,live,released:released.size,translations,modules,hits,programSha256,threadSwitches:stats.threads.switches};
 }
