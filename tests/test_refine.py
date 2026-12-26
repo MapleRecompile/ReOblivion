@@ -6,7 +6,9 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import verify_seed, extend, ni_table, renderer_maps, texture_formats, source_formats, original_instructions, render_states
+from tools.export.refine import (verify_seed, extend, ni_table, renderer_maps, texture_formats,
+                                 source_formats, original_instructions, render_states, shader_factory)
+from tools.analyze.cfg import INTERIOR
 
 
 class Evidence(unittest.TestCase):
@@ -262,3 +264,22 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 render_states(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_shader_factory_spans_new_constructor_and_original_caller(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='shader-factory')
+        sizes={0x2e1d4b:6,0x2e1f69:5,0x2e1f72:5,0x2e1f85:5}
+        spans=[(0x2ddc7d,0x2ddc8e),(0x2e0ea0,0x2e0ea6)]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        for a,b in spans:
+            sizes.update({r:INTERIOR for r in range(a,b)})
+        ins=original_instructions(image,[a for a,b in spans],mapping)
+        g=SimpleNamespace(sizes=sizes)
+        methods=shader_factory(image,g,row,ins)
+        self.assertEqual(len(methods),30)
+        self.assertEqual(methods[27],0x2e0d20)
+        for r in [0x2e1d4b,0x2e1f85,0x2ddc8b]:
+            with self.assertRaises(ValueError):
+                shader_factory(image,SimpleNamespace(sizes=sizes | {r:0}),row,ins)

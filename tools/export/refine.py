@@ -67,21 +67,58 @@ def ni_table(image,row,starts,mapping):
             ins(init+5)==('push',hex(name)) and ins(init+10)==('mov',f'ecx, {desc:#x}') and
             ins(init+15)==('call','0x708b40') and
             decode(targets[1],6)==[('mov',f'eax, {desc:#x}'),('ret','')],'mismatched NiRTTI')
+    verify_destructor(image,targets[0],addr)
+    return targets
+
+
+def verify_destructor(image,entry,addr):
+    def decode(r,length):
+        require(inside(TEXT,r,length),'destructor outside text')
+        return [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[r:r+length],BASE+r)]
     # Slot 0 must follow the scalar deleting destructor convention. Check
     # the called destructor restores the same vptr at a real instruction.
-    entry=targets[0]
     dtor=entry+8+int.from_bytes(image.data[entry+4:entry+8],'little',signed=True)
     require(decode(entry,30)==[('push','esi'),('mov','esi, ecx'),('call',hex(BASE+dtor)),
             ('test','byte ptr [esp + 8], 1'),('je',hex(BASE+entry+24)),('push','esi'),
             ('call','0x401ec0'),('add','esp, 4'),('mov','eax, esi'),('pop','esi'),('ret','4')],
-            'bad Ni destructor')
+            'bad scalar deleting destructor')
     prologue=decode(dtor,64)
     for op,args in prologue:
         if op in ('ret','call','int3') or op.startswith('j'):
             break
         if op=='mov' and re.fullmatch(rf'dword ptr \[e[a-z]{{2}}\], {addr:#x}',args):
-            return targets
-    raise ValueError('Ni destructor does not restore table')
+            return
+    raise ValueError('destructor does not restore table')
+
+
+def shader_factory(image,g,row,original):
+    # This constructor is itself reachable only after lifting the renderer.
+    # Verify instructions in the extended graph, not by decoding arbitrary bytes.
+    def ins(r):
+        n=g.sizes[r]
+        if n==INTERIOR:
+            return original(r)
+        require(1<=n<=15,'missing factory instruction')
+        run=list(image.md.disasm_lite(image.data[r:r+n],BASE+r))
+        require(len(run)==1 and run[0][1]==n,'bad factory instruction')
+        return run[0][2:]
+    addr=int(row['tableVA'],16)
+    t=addr-BASE
+    require(inside(RDATA,t-4,128) and t%4==0 and word(image.data,t-4)==0 and
+            ins(int(row['sourceRva'],16))==('mov',f'dword ptr [esi], {addr:#x}') and
+            ins(0x2e1f69)==('call','0x6e1d40') and
+            ins(0x2e1f72)==('mov','dword ptr [0xae7238], eax') and
+            ins(0x2e1f85)==('push',hex(addr+120)) and
+            not inside(TEXT,word(image.data,t+120)-BASE),'bad factory bounds')
+    require(ins(0x2e0ea0)==('mov','eax, dword ptr [0xae7238]') and
+            ins(0x2ddc7d)==('call','0x6e0ea0') and
+            ins(0x2ddc86)==('mov','edx, dword ptr [eax]') and
+            ins(0x2ddc8b)==('call','dword ptr [edx + 0x6c]'),'bad factory dispatch')
+    targets=[word(image.data,t+i*4)-BASE for i in range(30)]
+    require(targets[27]==0x2e0d20 and all(inside(TEXT,r) and r%16==0 for r in targets),
+            'bad shader factory method')
+    verify_destructor(image,targets[0],addr)
+    return targets
 
 
 def render_states(image,row,starts,mapping):
@@ -420,6 +457,7 @@ def extend(image,mapping,seeds):
             if r is not None and r<g.text[1]:
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
+    factory=None
     match_formats=False
     approved_switches=set()
     for seed in seeds:
@@ -457,6 +495,10 @@ def extend(image,mapping,seeds):
                     'invalid pixel converter table')
             for i in range(5):
                 g.add(word(image.data,table-BASE+i*4)-BASE,'pixel-converter',source)
+            continue
+        if seed['kind']=='shader-factory':
+            require(factory is None,'duplicate factory evidence')
+            factory=seed
             continue
         if seed['kind']=='render-states':
             for r in render_states(image,seed,starts,mapping):
@@ -497,6 +539,10 @@ def extend(image,mapping,seeds):
     # Traverse direct edges only. New switch and callback roots require their
     # own evidence instead of guessing additional table spans.
     g.walk()
+    if factory:
+        for target in shader_factory(image,g,factory,original_instructions(image,starts,mapping)):
+            g.add(target,'shader-factory',int(factory['sourceRva'],16))
+        g.walk()
     if match_formats:
         source_formats(image,g,original_instructions(image,starts,mapping))
         g.walk()
