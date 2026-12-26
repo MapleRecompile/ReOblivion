@@ -2090,6 +2090,32 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_collision_stream_types(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        row=dict(row,types=row['types'][54:58])
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
+        spans.extend((r,r+15) for r in (0x2f5f9f,0x2f61d9,0x2f618b,0x32187a))
+        spans.extend((r,r+20) for r in (0x5d3030,0x5cc510,0x5cd7a0,0x5ccc50))
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,row,original_instructions(im,starts,mapping))
+        # The intermediate bhk base vptrs must not seed the stream.
+        handlers=set(verify(image))
+        self.assertTrue({0x3998f0,0x356930,0x366040,0x361ef0,0x399880,0x126e70}<=handlers)
+        self.assertTrue(handlers.isdisjoint({0x126c10,0x126c70}))
+        for at in (0x2f5fa0,0x399922,0x399866,0x64585c,0x356919,0x5cc516,
+                   0x36607a,0x621aa8,0x361f0a,0x640ffc):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
