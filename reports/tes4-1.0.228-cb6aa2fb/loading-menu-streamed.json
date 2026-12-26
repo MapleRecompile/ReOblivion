@@ -6,13 +6,13 @@
   "assetRawBytes": 13201746,
   "engine": {
     "blockBytes": 262144,
-    "blocks": 359,
-    "catalog": "1e908cc3f76160de73563d23b9e963400ca087dbdaa523e992a06b6d4be0884d",
-    "catalogBytes": 52012,
-    "encodedBytes": 17462204,
+    "blocks": 360,
+    "catalog": "84c9d158787205a5f4f686b06ac7b3e36b5ad0353eef70a0cad73e5297b23bb3",
+    "catalogBytes": 52157,
+    "encodedBytes": 17459090,
     "objects": 2,
-    "wasmBytes": 94108677,
-    "wasmSha256": "202bfca0b848912e5f7823241f306f17bb4fd97b8c732f405fab7490d52412ce"
+    "wasmBytes": 94124718,
+    "wasmSha256": "d62db48b1a9a1968d364ace976430f486ca89b3bcd9488ca38637be0e320085e"
   },
   "gpu": {
     "bc": true,
@@ -22,39 +22,39 @@
   },
   "io": {
     "arrived": {
-      "bytes": 21771477,
+      "bytes": 21768508,
       "windowsMs": {
         "100": {
-          "p95Bytes": 262920,
-          "peakBytes": 311387,
-          "samples": 145
+          "p95Bytes": 237330,
+          "peakBytes": 320008,
+          "samples": 147
         },
         "1000": {
-          "p95Bytes": 1970080,
-          "peakBytes": 2087937,
-          "samples": 136
+          "p95Bytes": 1920070,
+          "peakBytes": 2048271,
+          "samples": 138
         },
         "30000": {
           "p95Bytes": null,
-          "peakBytes": 21771477,
+          "peakBytes": 21768508,
           "samples": 0
         },
         "5000": {
-          "p95Bytes": 9589265,
-          "peakBytes": 9636453,
-          "samples": 96
+          "p95Bytes": 9322721,
+          "peakBytes": 9378129,
+          "samples": 98
         }
       }
     },
-    "engineMs": 9263,
+    "engineMs": 9645,
     "peakInFlightBytes": 131072,
-    "startupMs": 5268,
+    "startupMs": 5086,
     "warmReadBytes": 0
   },
-  "manifestBytes": 275907,
+  "manifestBytes": 276052,
   "maxRange": 131072,
   "profile": "balanced",
-  "ranges": 487,
+  "ranges": 488,
   "result": {
     "additionalTextures": 2,
     "archiveOffset": 6708535,
@@ -122,7 +122,7 @@
     "shaderReads": 3,
     "shaderSha256": "c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7",
     "stateChanges": 9,
-    "stop": "d3dx9_27.dll!D3DXCreateTextureFromFileInMemory",
+    "stop": "@com!IDirect3DDevice9#37.SetRenderTarget",
     "targetBytes": 3686400,
     "targets": 3,
     "texture": [

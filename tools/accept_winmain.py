@@ -167,7 +167,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     expected.update(stop='thread-exit',unavailableIntros=4,threadSwitches=34)
                 if meta['loadingMenu']:
                     meta['menuReads']=menu_reads(src,pages,assets.PAGE)
-                    expected.update(stop='d3dx9_27.dll!D3DXCreateTextureFromFileInMemory',
+                    expected.update(stop='@com!IDirect3DDevice9#37.SetRenderTarget',
                                     menuId=1007,created=27,uploads=94)
             for path in pages:
                 name=path.lower()

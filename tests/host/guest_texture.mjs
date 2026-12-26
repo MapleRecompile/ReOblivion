@@ -56,8 +56,11 @@ export function captureTargets(target,device) {
       const clear=(t,clearValue)=>cmd.beginRenderPass({colorAttachments:[
         {view:t.createView(),loadOp:'clear',storeOp:'store',clearValue}
       ]}).end();
-      const colors=[[1,0,0,1],[0,1,0,1],[0,0,1,1]];
-      textures.forEach((t,i)=>clear(t,colors[i]));
+      const colors=[0x40ff0000,0x8000ff00,0xff0000ff];
+      textures.forEach((texture,i)=>{
+        if (target.clear(1,colors[i],1,0,{texture,mip:0,opaque:false})!==0)
+          throw Error('target clear');
+      });
       const corners=[[0,0],[639,479]];
       textures.forEach((texture,i)=>corners.forEach(([x,y],j)=>
         cmd.copyTextureToBuffer({texture,origin:[x,y,0]},{buffer:out,offset:(2*i+j)*256},[1,1,1])));
@@ -66,8 +69,8 @@ export function captureTargets(target,device) {
       await out.mapAsync(GPUMapMode.READ);
       const bytes=new Uint8Array(out.getMappedRange());
       for (let i=0;i<6;i++) {
-        const [r,g,b,a]=colors[i>>1];
-        if ([b,g,r,a].some((v,c)=>bytes[i*256+c]!==v*255)) throw Error('target readback '+i);
+        const pixel=new DataView(bytes.buffer).getUint32(i*256,true);
+        if (pixel!==colors[i>>1]) throw Error('target readback '+i);
       }
       out.unmap();
       return 6;

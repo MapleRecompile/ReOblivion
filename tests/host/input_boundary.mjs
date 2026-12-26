@@ -694,7 +694,7 @@ async function verifyMenu(rt,get,check,verify) {
     [512,512,0x33545844,'e254c17e592bb08e1354892af3be31eb64bffa907bd02ad004adbe4907715adf'],
     [256,256,0x33545844,'50d6d5e09796dc559d98b6e9b607393775786466701cb8dab97b3a47aedc408e']
   ];
-  let menu,stop,index=0;
+  let menu,index=0;
   for (let i=0;i<1048576 && index<shapes.length;i++) {
     const r=rt.step();
     if (r.reason==='io') { await r.ready; continue; }
@@ -722,10 +722,24 @@ async function verifyMenu(rt,get,check,verify) {
     created++;
     uploadedBytes+=layout.bytes;
     uploads+=count;
-    stop=r.symbol;
   }
   const {textures:t,threads}=rt.stats();
   check(index===6 && created===27 && uploads===94 && t.created===created && t.live===created &&
     t.uploads===uploads && t.cpuBytes===uploadedBytes && t.uploadedBytes===uploadedBytes,'menu texture accounting '+JSON.stringify({index,created,uploads,uploadedBytes,t}));
-  return {stop,menuId:get(menu+0x20),created,uploads,uploadedBytes,threadSwitches:threads.switches};
+  const menuId=get(menu+0x20);
+  const device=rt.stats().com.find(o=>o.type==='IDirect3DDevice9').ptr;
+  for (let i=0;i<65536;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget') continue;
+    check(r.handled,'menu render target stop '+r.reason+' '+r.symbol);
+    if (r.symbol!=='@com!IDirect3DDevice9#37.SetRenderTarget') continue;
+    const arg=n=>get(r.esp+4*n),stats=rt.stats();
+    check(!r.eax && r.thread===1 && r.site===0x6d2029 && arg(0)===0x6d2038 &&
+      arg(1)===device && !arg(2) && stats.com.some(o=>o.type==='IDirect3DSurface9' && o.ptr===arg(3)) &&
+      stats.renderState.viewport.join()===[0,0,640,480,0,0x3f800000].join() &&
+      stats.textures.uploads===uploads && threads.switches===stats.threads.switches,'menu target binding');
+    return {stop:r.symbol,menuId,created,uploads,uploadedBytes,threadSwitches:stats.threads.switches};
+  }
+  throw Error('missing menu render target');
 }
