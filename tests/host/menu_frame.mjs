@@ -1,8 +1,9 @@
 // Browser diagnostic only. Keep the native menu traversal and drawing intact.
 import {unavailableGraph} from '../../tools/graph_fixture.mjs';
-import {menuSnapshot} from '../../tools/hud_snapshot.mjs';
+import {mainMenuRun} from '../../tools/hud_snapshot.mjs';
 
-export function menuFrame(w,layout,device,canvas,target,createTexture,mount) {
+export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1) {
+  if (![1,120].includes(count)) throw RangeError('invalid menu frame count');
   const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
   const result={},extra=new Map();
   let tracking=false;
@@ -25,6 +26,28 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount) {
     const out=device.createBuffer({size:2*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     let clears=0,captured=false,draws=0,presents=0,scissored=0;
     const history=[];
+    const bound=mainMenuRun(rt.guest,layout.regions.heap);
+    let frames=0,first=0,totalDraws=0,retry=false,minVisible=pixels,minBins=4096,maxBin=0;
+    const colors=new Uint32Array(4096);
+    async function readback() {
+      await out.mapAsync(GPUMapMode.READ);
+      const data=new Uint32Array(out.getMappedRange());
+      colors.fill(0);
+      let visible=0;
+      for (let i=0;i<pixels;i++) {
+        if (data[i]!==data[i+pixels]) throw Error('menu swap mismatch '+i);
+        const pixel=data[i];
+        if (pixel&0xffffff) visible++;
+        colors[((pixel>>>12)&0xf00)|((pixel>>>8)&0xf0)|((pixel>>>4)&0xf)]++;
+      }
+      out.unmap();
+      const colorBins=colors.filter(n=>n>0).length,largestBin=Math.max(...colors);
+      if (!visible || colorBins<=1 || largestBin>=pixels-1000) throw Error('blank menu '+presents);
+      minVisible=Math.min(visible,minVisible);
+      minBins=Math.min(colorBins,minBins);
+      maxBin=Math.max(largestBin,maxBin);
+      Object.assign(result,{visible,colorBins,largestBin,checked:pixels});
+    }
     target.clear=(...args)=>{
       const status=clear(...args);
       if (!status && args[0]===7 && !args[4]) clears++;
@@ -39,30 +62,40 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount) {
       return status;
     };
     target.present=()=>{
+      // After the asynchronous readback the runtime retries this same COM
+      // frame. Finish it exactly once without issuing a duplicate GPU copy.
+      if (retry) {retry=false;return 0;}
       const status=present();
       if (status) return status;
       presents++;
       history.push([presents,draws,clears]);
-      if (!draws || !clears) { draws=0; return 0; }
-      // A packed install may have no loose music files. Detect the menu
-      // via its own bound tile tree, independently of media requests.
-      const {startVA,endVA}=layout.regions.heap;
-      const menus=menuSnapshot(rt.guest,[{base:Number(startVA),size:Number(endVA)-Number(startVA)}]);
-      const main=menus.find(m=>m.menuId===1044);
-      if (main?.bound.join()!=='2,3,4,5,6,7,8') { draws=0; return 0; }
-      result.bound=main.bound;
+      const ids=draws && clears && bound();
+      if (!ids) {
+        if (frames) throw Error('interrupted main menu at '+presents);
+        draws=0;
+        return 0;
+      }
+      result.bound=ids;
+      if (!frames) first=presents;
+      frames++;
+      totalDraws+=draws;
       const enc=device.createCommandEncoder();
       const images=[target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()];
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
         {buffer:out,offset:i*bytes,bytesPerRow:2560},[640,480]));
       device.queue.submit([enc.finish()]);
+      if (frames<count) {
+        retry=true;
+        draws=0;
+        return {pending:'io',ready:readback()};
+      }
       // Stop on this exact call. A further host slice could advance a
       // second presentation or dispatch another thread before readback.
       captured=true;
       return {pending:'menu frame captured'};
     };
     try {
-      for (let i=0;i<45000 && !captured && presents<240;i++) {
+      for (let i=0;i<45000 && !captured && presents<240+count;i++) {
         const stop=rt.run({limit:2048,blockBudget:65536});
         if (captured && stop.reason==='menu frame captured') break;
         if (stop.reason==='io') await stop.ready;
@@ -70,20 +103,9 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount) {
           throw Error('menu '+stop.reason+' @'+stop.pc.toString(16)+' '+stop.symbol+' presents='+presents+' draws='+draws+' history='+JSON.stringify(history.slice(-6)));
       }
       if (!captured) throw Error('missing menu Present '+presents+' draws='+draws);
-      await out.mapAsync(GPUMapMode.READ);
-      const data=new Uint32Array(out.getMappedRange());
-      // Count 4-bit RGB bins, ignoring alpha and low-bit noise.
-      const colors=new Uint32Array(4096);
-      let visible=0;
-      for (let i=0;i<pixels;i++) {
-        if (data[i]!==data[i+pixels]) throw Error('menu swap mismatch '+i);
-        const pixel=data[i];
-        if (pixel&0xffffff) visible++;
-        colors[((pixel>>>12)&0xf00)|((pixel>>>8)&0xf0)|((pixel>>>4)&0xf)]++;
-      }
-      out.unmap();
-      Object.assign(result,{presents,clears,draws,scissored,visible,checked:pixels,
-        colorBins:colors.filter(n=>n>0).length,largestBin:Math.max(...colors),
+      await readback();
+      Object.assign(result,{presents,clears,draws,scissored,first,frames,totalDraws,
+        minVisible,minBins,maxBin,checkedTotal:frames*pixels,
         graphUnavailable:graph.events.length,
         pages:Object.fromEntries([...extra].map(([k,v])=>[k,[...v].sort((a,b)=>a-b)]))});
     } finally {
