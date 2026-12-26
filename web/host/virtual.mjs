@@ -97,7 +97,7 @@ export function virtualMemory(guest, layout) {
       allocations++;
       reserved += limit - base;
       peakReserved = Math.max(peakReserved, reserved);
-    } else if (!owners[first] || limit > owners[first].end) return fail(INVALID_ADDRESS);
+    } else if (!owners[first] || owners[first].backing || limit > owners[first].end) return fail(INVALID_ADDRESS);
     if (type & COMMIT) {
       for (let i = first; i < last; ++i) {
         if (!access[i]) {
@@ -111,10 +111,10 @@ export function virtualMemory(guest, layout) {
     return { eax: base };
   }
 
-  function free([address, size, type]) {
+  function free([address, size, type], backing) {
     if (type !== DECOMMIT && type !== RELEASE) return { pending: 'unsupported free flags' };
     const region = owner(address);
-    if (!region) return fail(INVALID_ADDRESS);
+    if (!region || region.backing!==backing) return fail(INVALID_ADDRESS);
     if (type === RELEASE && size) return fail(INVALID_PARAMETER);
     if (!size && address !== region.base) return fail(INVALID_ADDRESS);
     const limit = size ? up(address + size) : region.end;
@@ -136,7 +136,7 @@ export function virtualMemory(guest, layout) {
     if (!supported(protection)) return { pending: 'unsupported page protection' };
     if (!size) return fail(INVALID_PARAMETER);
     const region = owner(address), limit = up(address + size);
-    if (!region || limit > region.end) return fail(INVALID_ADDRESS);
+    if (!region || region.backing || limit > region.end) return fail(INVALID_ADDRESS);
     const first = index(address), last = index(limit);
     for (let i = first; i < last; ++i) if (!access[i]) return fail(INVALID_ADDRESS);
     if (!writable(out, 4)) return fail(NO_ACCESS);
@@ -161,6 +161,33 @@ export function virtualMemory(guest, layout) {
     return { eax: 28 };
   }
 
+  // Borrow unused space at the high end of the large arena for D3D lock
+  // buffers. The normal VirtualAlloc search grows from the other end.
+  // Reserve and commit through the same ownership map. Guest calls can
+  // query the mapping, but cannot free or change the host's reservation.
+  function reserveBacking(bytes) {
+    if (ranges.length<2 || !Number.isSafeInteger(bytes) || bytes<=0) return;
+    const {start:low,end:high}=ranges[1];
+    const size=up(bytes);
+    let ptr=down(high-size,GRANULARITY);
+    while (ptr>=low) {
+      let i=index(ptr+size)-1;
+      const first=index(ptr);
+      while (i>=first && !owners[i]) i--;
+      if (i>=first) {
+        ptr=down(owners[i].base-size,GRANULARITY);
+        continue;
+      }
+      const result=allocate([ptr,bytes,COMMIT|RESERVE,READWRITE]);
+      if (result.eax!==ptr) return;
+      const token={};
+      owners[first].backing=token;
+      return {ptr,dispose(){
+        if (free([ptr,0,RELEASE],token).eax!==1) throw Error('stale graphics reservation');
+      }};
+    }
+  }
+
   const handlers = { VirtualAlloc: allocate, VirtualFree: free, VirtualProtect: protect, VirtualQuery: query };
   function call(name, args) {
     if (!signatures.has(name)) return { pending: 'unsupported virtual memory call' };
@@ -169,7 +196,7 @@ export function virtualMemory(guest, layout) {
     return handlers[name](args);
   }
   return {
-    words: name => signatures.get(name), call, writable,
+    words: name => signatures.get(name), call, writable, reserveBacking,
     stats: () => ({ capacity, reserved, committed, free: capacity - reserved,
       peakReserved, peakCommitted, allocations })
   };

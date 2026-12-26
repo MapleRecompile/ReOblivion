@@ -55,7 +55,11 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const events=inputEvents(()=>time.microseconds()/1000);
   const input=directInput(com,gui.windows,events);
   const sound=directSound(com,gui.windows);
-  const graphics=direct3D(com,graphicsProfile,gui.windows,heaps.reserve);
+  // Keep small allocations in the 16-byte heap. Larger D3D resources
+  // would otherwise exhaust it even with space left in the 1 GiB arena.
+  const reserveGraphics=bytes=>(bytes>=65536 && layout.guestBytes>=0x40000000
+    ? virtual.reserveBacking(bytes) : undefined) ?? heaps.reserve(bytes);
+  const graphics=direct3D(com,graphicsProfile,gui.windows,reserveGraphics);
   const providers=[...services,fileVersion(guest,virtual),d3dx(guest,graphics,graphicsProfile?.bc),graphics.provider,com.ole,input.provider,sound.provider,gui.user,gui.gdi,files,search,hive,...(threads?[threads]:[]),sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);

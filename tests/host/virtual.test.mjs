@@ -141,3 +141,44 @@ test('guest heap and secondary virtual range do not alias, even for explicit res
   assert.ok(!writable(0x60000,4));
   assert.equal(stats().free,0x4f000);
 });
+
+test('graphics reservations grow down around live regions and cannot be released by the guest',()=>{
+  const guest=new Uint8Array(0x110000).fill(0xaa);
+  const vm=virtualMemory(guest,{...layout,regions:{...layout.regions,
+    largeVirtual:{startVA:0x80000,endVA:0x110000}}});
+  const alloc=(p,n,flags=0x3000)=>vm.call('VirtualAlloc',[p,n,flags,4]);
+  const host=vm.reserveBacking;
+  assert.equal(host(0),undefined);
+  assert.equal(host(0x90001),undefined);
+  assert.equal(alloc(0xd0000,0x18000).eax,0xd0000);
+  guest[0xe1000]=0x5a;
+  const top=host(0x10001),middle=host(0x28000);
+  assert.equal(top.ptr,0xf0000);
+  assert.equal(middle.ptr,0xa0000);
+  assert.equal(host(0x30000),undefined);
+  assert.equal(alloc(0,0x40000).eax,0);
+  assert.equal(vm.stats().allocations,3);
+  assert.equal(vm.writable(top.ptr,0x10001),true);
+  assert.equal(vm.call('VirtualQuery',[top.ptr,out,28]).eax,28);
+  const fields=new Uint32Array(guest.buffer,out,7);
+  assert.deepEqual([...fields],[top.ptr,top.ptr,4,0x11000,0x1000,4,0x20000]);
+  for (const type of [0x1000,0x2000,0x3000]) assert.equal(alloc(top.ptr,page,type).error,487);
+  assert.equal(vm.call('VirtualProtect',[top.ptr,page,2,out]).error,487);
+  assert.equal(vm.call('VirtualFree',[top.ptr,0,0x8000]).error,487);
+  assert.equal(vm.call('VirtualFree',[top.ptr+page,page,0x4000]).error,487);
+  guest[top.ptr]=0xff;
+  top.dispose();
+  assert.equal(vm.writable(top.ptr,1),false);
+  const reused=host(0x10001);
+  assert.equal(reused.ptr,top.ptr);
+  assert.equal(guest[reused.ptr],0);
+  assert.throws(()=>top.dispose(),/stale graphics/);
+  assert.equal(vm.writable(reused.ptr,1),true);
+  assert.equal(guest[0xe1000],0x5a);
+  reused.dispose();
+  middle.dispose();
+  assert.equal(vm.stats().allocations,1);
+  assert.equal(vm.stats().reserved,0x18000);
+  assert.equal(vm.stats().committed,0x18000);
+  assert.equal(virtualMemory(guest,layout).reserveBacking(page),undefined);
+});
