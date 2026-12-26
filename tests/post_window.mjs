@@ -10,7 +10,7 @@ const groups={
   geometry:'geometry_submit mesh_variants skin_stream packed_stream scene_lists scene_clones property_clones extra_clones',
   streams:'file_version stream_registration memory_io stream_indices face_arrays facegen_stat archive_array furniture_stream',
   effects:'material_stream particle_scene particle_data fallback_textures fmod',
-  physics:'collision_shapes rigid_stream list_children capsule motion_methods convex collision_visit blend_collision game_filter pair_listener agent_bridge agent_heap constraint_data',
+  physics:'collision_shapes rigid_stream list_children capsule motion_methods convex collision_visit blend_collision game_filter pair_listener agent_bridge agent_heap constraint_data narrow_phase',
 };
 let count=0;
 function run(name,...args) {

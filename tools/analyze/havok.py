@@ -623,3 +623,38 @@ def island_methods(image,row,ins):
         require(hashlib.sha256(image.data[start:start+size]).hexdigest()==digest,
                 'bad constraint total update')
     return sorted(p-BASE for p in methods)
+
+
+def narrow_phase(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x35163b and [ins(p) for p in (site-13,site-10,site-8,site-7,site-5,site-1,site)]==[
+        ('mov','ecx, dword ptr [esi + 8]'),('mov','edx, dword ptr [ecx]'),
+        ('push','esi'),('push','1'),('lea','eax, [esp + 0x10]'),('push','eax'),
+        ('call','dword ptr [edx + 0x1c]')],'bad narrow phase dispatch')
+    require(ins(0x3bc7be)==('mov','dword ptr [esi], 0xa4b41c') and
+            ins(0x3bc7cc)==('mov','dword ptr [esi + 0x1c], 0x80000000') and
+            ins(0x3bc7d6)==('mov','dword ptr [esi + 0xc], eax') and
+            image.data[0x64b44c:0x64b45a]==b'TtNarrowPhase\0','bad simulation constructor')
+    methods=[word(image.data,0x64b41c+4*i) for i in range(12)]
+    require(methods==[0x7bd6b0,0x465800,0x7bfb70,0x7bffb0,0x463110,0x7bedf0,
+                      0x7c1330,0x7bd6e0,0x7bc290,0x463110,0x463110,0x7bf330],
+            'bad simulation methods')
+    require(code(image,methods[7],0x7bd708)==[
+        ('mov','eax, dword ptr [esp + 0xc]'),('push','ebx'),('mov','ebx, dword ptr [esp + 8]'),
+        ('push','esi'),('push','edi'),('mov','edi, dword ptr [esp + 0x14]'),
+        ('push','eax'),('push','edi'),('push','ebx'),('mov','esi, ecx'),('call','0x7c0860'),
+        ('push','edi'),('push','ebx'),('mov','ecx, esi'),('call','0x7bcb10'),
+        ('pop','edi'),('pop','esi'),('pop','ebx'),('ret','0xc')],'bad narrow phase handoff')
+    require(code(image,0x7c0860,0x7c087f)==[
+        ('mov','eax, dword ptr [esp + 0xc]'),('mov','edx, dword ptr [eax + 0x74]'),
+        ('mov','eax, dword ptr [esp + 8]'),('push','0x7c02a0'),('push','edx'),
+        ('mov','edx, dword ptr [esp + 0xc]'),('push','eax'),('push','edx'),
+        ('call','0x7c0770'),('ret','0xc')] and
+        code(image,0x7c0818,0x7c081b)==[('call','dword ptr [ebp + 0x14]')] and
+        code(image,0x7c02aa,0x7c02b5)==[('call','0x7cea20'),('add','esp, 8'),('ret','0xc')],
+        'bad pair walker callback')
+    for push,call,callback in ((0x7bef31,0x7bef39,0x7bd950),(0x7c13a4,0x7c13ae,0x7c0200)):
+        ops=code(image,push,call+5)
+        require(ops[0]==('push',hex(callback)) and ops[-1]==('call','0x7c0770') and
+                sum(op=='push' for op,_ in ops)==4,'bad alternate pair walker callback')
+    return sorted({m-BASE for m in methods+[0x7c02a0,0x7bd950,0x7c0200]})

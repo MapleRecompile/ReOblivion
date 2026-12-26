@@ -3314,6 +3314,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_narrow_phase(self):
+        from tools.analyze.havok import narrow_phase
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-narrow-phase')
+        spans=[(0x35162e,0x35163e),(0x3bc7b0,0x3bc7e8)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return narrow_phase(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x63110,0x65800,0x3bc290,0x3bd6b0,0x3bd6e0,0x3bd950,
+            0x3bedf0,0x3bf330,0x3bfb70,0x3bffb0,0x3c0200,0x3c02a0,0x3c1330])
+        for at in (0x351635,0x35163d,0x3bc7c0,0x64b438,0x64b44d,0x3bd6f5,0x3bd6fe,
+                   0x3c086c,0x3c081a,0x3c02ab,0x3bef32,0x3c13af):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

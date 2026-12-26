@@ -1665,5 +1665,10 @@
     "kind": "havok-island-methods",
     "sourceRva": "0x00410C65",
     "evidence": "The world forwards the four solver words to the island owner at constraint offset 8. Its constructor zeroes the peak and totals. Add and remove use distinct slots and only add updates the peak."
+  },
+  {
+    "kind": "havok-narrow-phase",
+    "sourceRva": "0x0035163B",
+    "evidence": "The world forwards a one-element entity array to slot 7. The narrow-phase wrapper supplies the reset callback to the pair walker before processing queued events. Two other callbacks share the same fourth walker argument."
   }
 ]
