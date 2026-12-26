@@ -10,7 +10,7 @@ import argparse
 
 from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
-from tools.analyze.evidence import DATA, inside, word
+from tools.analyze.evidence import DATA, inside, word, vtable
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.build_client import snapshot
 from tools.export import bulk, probe
@@ -112,6 +112,22 @@ def extend(image,mapping,seeds):
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
     for seed in seeds:
+        if seed['kind']=='static-vtable':
+            source=int(seed['sourceRva'],16)
+            obj=int(seed['objectVA'],16)
+            slot=int(seed['tableVA'],16)-BASE
+            table=vtable(image.data,slot)
+            require(g.sizes[source]==INTERIOR and inside(DATA,obj-BASE,4) and
+                    word(image.data,obj-BASE)==BASE+slot and table and
+                    len(table['targets'])==seed['entries'],'invalid static object table')
+            start=int(seed['loadRva'],16)
+            code=list(image.md.disasm_lite(image.data[start:source+5],BASE+start))
+            require(code==[(BASE+start,5,'mov',f'ecx, {obj:#x}'),
+                           (BASE+source,5,'call',hex(int(seed['initVA'],16)))],
+                    'unexpected static object receiver')
+            for r in table['targets']:
+                g.add(r,'static-vtable',source)
+            continue
         if seed['kind']=='crt-copy-tables':
             require(seed['rva']=='0x00565270' and 0x565270 in g.known,'missing CRT copy routine')
             copy_tables(image,g)

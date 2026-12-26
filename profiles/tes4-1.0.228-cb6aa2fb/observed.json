@@ -19,5 +19,15 @@
     "rva": "0x00565270",
     "kind": "crt-copy-tables",
     "evidence": "Observed jump 009652A5 to 009653CC during a 512-byte copy. Review positive and negative length, alignment and remainder indices together."
+  },
+  {
+    "kind": "static-vtable",
+    "sourceRva": "0x005983F0",
+    "loadRva": "0x005983EB",
+    "objectVA": "0x00AAE940",
+    "tableVA": "0x009EB41C",
+    "initVA": "0x004010B0",
+    "entries": 8,
+    "evidence": "Initializer supplies the statically initialized receiver. The observed indirect call at 00401102 uses slot 1, reaching 004012E0."
   }
 ]
