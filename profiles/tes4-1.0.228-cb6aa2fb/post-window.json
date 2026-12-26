@@ -1268,5 +1268,10 @@
     "kind": "transform-updates",
     "sourceRva": "0x00329545",
     "evidence": "The multi-target controller steps through 0x30-byte blend objects and dispatches +0x4C on each. Both single-input and weighted paths may call the transform interpolator with the same three arguments."
+  },
+  {
+    "kind": "blend-inputs",
+    "sourceRva": "0x00326D5A",
+    "evidence": "The blend loader allocates a header followed by 24-byte inputs and stores the array at +20. Each input gets the invalid time bit pattern 0xff7fffff at +20."
   }
 ]

@@ -387,3 +387,21 @@ def transform_updates(image,row,ins):
             single.get(0x323e15)==('call','dword ptr [edx + 0x4c]') and
             many.get(0x32418f)==('call','dword ptr [eax + 0x4c]'),'bad blend inputs')
     return [0x324350,0x376430]
+
+
+def blend_inputs(image,row,ins):
+    require(int(row['sourceRva'],16)==0x326d5a and
+            ins(0x326d55)==('push','0x6d1500') and ins(0x326d5a)==('push','0x726400') and
+            ins(0x326d5f)==('push','ebx') and ins(0x326d60)==('mov','dword ptr [eax], ebx') and
+            ins(0x326d62)==('add','eax, 4') and ins(0x326d65)==('push','0x18') and
+            ins(0x326d67)==('push','eax') and ins(0x326d6c)==('call','0x962f5b') and
+            ins(0x326d79)==('mov','dword ptr [edi + 0x14], eax') and
+            ins(0x562f7f)==('call','dword ptr [ebp + 0x14]'),'bad blend array')
+    code={a-BASE:(op,arg) for a,_,op,arg in image.md.disasm_lite(
+        image.data[0x326400:0x32643e],0x726400)}
+    require(code.get(0x326416)==('mov','eax, ecx') and code.get(0x326418)==('xor','ecx, ecx') and
+            code.get(0x32641a)==('mov','dword ptr [eax], ecx') and
+            code.get(0x326425)==('mov','dword ptr [eax + 0x10], ecx') and
+            code.get(0x32642c)==('mov','dword ptr [eax + 0x14], 0xff7fffff') and
+            code.get(0x32643d)==('ret',''),'bad blend input initializer')
+    return [0x326400]
