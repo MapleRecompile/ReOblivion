@@ -26,7 +26,7 @@ export function ddsInfo(data) {
   return {width,height,format,levels};
 }
 
-// Decode into the managed backing only on adapters without BC. The tail
+// Decode into managed BGRA for missing BC support or partial chains. The tail
 // levels still consume a whole input block, with writes clipped to texels.
 export function expandBC(data,info,target,layout) {
   const {format}=info;
@@ -79,6 +79,22 @@ export function expandBC(data,info,target,layout) {
   }
 }
 
+// D3DX_DEFAULT requests a complete chain. Reduce only the missing levels
+// with a box filter, reusing the managed backing. A collapsed axis repeats
+// the same texel, so 1xN and Nx1 still average exactly two samples.
+function completeMips(pixels,levels,first) {
+  for (let i=first;i<levels.length;i++) {
+    const src=levels[i-1],dst=levels[i];
+    const dx=src.w>1?4:0,dy=src.h>1?src.pitch:0;
+    for (let y=0;y<dst.h;y++) {
+      let p=src.offset+2*y*src.pitch,q=dst.offset+y*dst.pitch;
+      for (let x=0;x<dst.w;x++,p+=8,q+=4)
+        for (let c=p;c<p+4;c++)
+          pixels[q+c-p]=(pixels[c]+pixels[c+dx]+pixels[c+dy]+pixels[c+dx+dy]+2)>>2;
+    }
+  }
+}
+
 export function d3dx(guest,graphics,bc=false) {
   const v=new DataView(guest.buffer,guest.byteOffset,guest.length);
   function call(name,args,thread,frame) {
@@ -92,14 +108,17 @@ export function d3dx(guest,graphics,bc=false) {
     if (!info) return {pending:'unsupported or incomplete D3DX image'};
     const {width,height,levels,format}=info;
     if (create) {
-      if (levels.length!==1+Math.floor(Math.log2(Math.max(width,height))) ||
-          (width&(width-1)) || (height&(height-1)))
+      if ((width&(width-1)) || (height&(height-1)))
         return {pending:'unsupported D3DX texture conversion'};
-      const native=bc && width%4===0 && height%4===0;
-      return graphics.loadTexture(args[0],[width,height,levels.length,0,native?format:21,1,out,0],
+      const count=1+Math.floor(Math.log2(Math.max(width,height)));
+      const native=bc && levels.length===count && width%4===0 && height%4===0;
+      return graphics.loadTexture(args[0],[width,height,count,0,native?format:21,1,out,0],
         frame,(pixels,layout)=>{
           if (native) pixels.set(data.subarray(128,128+layout.bytes));
-          else expandBC(data,info,pixels,layout);
+          else {
+            expandBC(data,info,pixels,layout);
+            completeMips(pixels,layout.levels,levels.length);
+          }
         });
     }
     [width,height,1,levels.length,format,3,4].forEach((value,i)=>v.setUint32(out+i*4,value,true));

@@ -474,3 +474,45 @@ test('render texture retry, failure and device loss never publish a handle or re
   assert.equal(get(out+4),42);
   assert.equal(stats().created,0);
 });
+
+for (const bc of [true,false]) test('single-level DXT3 builds BGRA box-filtered tail, BC enabled = '+bc,()=>{
+  const {guest,graphics,uploads,put,get,call,stats}=textureFixture({bc});
+  const src=0x10500;
+  for (const [p,v] of [[0,0x20534444],[4,124],[8,0x81007],[12,4],[16,8],
+                        [76,32],[80,4],[84,0x33545844],[108,0x1000]]) put(src+p,v);
+  // Left block red with varying four-bit alpha. Right block opaque blue.
+  guest.set([0x10,0x32,0x54,0x76,0x98,0xba,0xdc,0xfe],src+128);
+  put(src+136,0xf800);
+  put(src+140,0);
+  guest.fill(255,src+144,src+152);
+  put(src+152,0x1f);
+  put(src+156,0);
+  const api=d3dx(guest,graphics,bc);
+  const load=n=>api.call('D3DXCreateTextureFromFileInMemory',[get(out),src,n,out+4]);
+  assert.ok(load(159).pending);
+  assert.equal(stats().created,0);
+  assert.equal(load(160),0);
+  const tex=get(out+4);
+  assert.equal(call(tex,13,[]),4);
+  assert.equal(call(tex,17,[0,out+32]),0);
+  assert.equal(get(out+32),21);
+  assert.deepEqual(uploads.map(u=>u.bytes.length),[128,32,8,4]);
+  assert.deepEqual([...uploads[1].bytes.slice(0,8)],[0,0,255,43,0,0,255,77]);
+  assert.deepEqual([...uploads[2].bytes],[0,0,255,128,255,0,0,255]);
+  assert.deepEqual([...uploads[3].bytes],[128,0,128,192]);
+  assert.equal(call(tex,2,[]).eax,0);
+  assert.equal(stats().cpuBytes,0);
+});
+
+test('partial DDS keeps its supplied second mip and reduces a one-pixel-wide tail',()=>{
+  const {guest,graphics,uploads,put,get}=textureFixture({bc:true});
+  const src=0x10500;
+  for (const [p,v] of [[0,0x20534444],[4,124],[8,0x21007],[12,8],[16,2],[28,2],
+                        [76,32],[80,4],[84,0x31545844],[108,0x401008]]) put(src+p,v);
+  guest.fill(0,src+128,src+152);
+  put(src+144,0x001ff800);
+  put(src+148,0x01010000);
+  assert.equal(d3dx(guest,graphics,true).call('D3DXCreateTextureFromFileInMemory',[get(out),src,152,out+4]),0);
+  assert.deepEqual([...uploads[2].bytes],[0,0,255,255,255,0,0,255]);
+  assert.deepEqual([...uploads[3].bytes],[128,0,128,255]);
+});
