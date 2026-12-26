@@ -162,9 +162,19 @@ def verify_seed(image,row,starts,mapping):
         # with two object stores and a release path passing delete flag 1.
         store=('mov',f'dword ptr [esi], {table:#x}')
         reg='edx' if call==0x30119b else 'eax'
-        if reg=='edx':
-            require(ins(call-24)==('lea','ecx, [esi + 4]') and ins(call-21)==('push','ecx') and
-                    ins(call-20)==('call','dword ptr [0x9eb07c]') and
+        reset=int(row['resetRva'],16)
+        receiver='ebp' if call==0x17ce3b else 'esi'
+        if receiver=='ebp':
+            require(ins(call-26)==('mov','esi, eax') and ins(call-24)==('add','eax, 4') and
+                    ins(call-21)==('push','eax') and
+                    ins(reset-8)==('mov','ebp, ecx') and reset==0x3026a2 and
+                    int.from_bytes(image.data[pc+4:pc+8],'little',signed=True)+pc+8==0x302680,
+                    'bad loading screen reference release')
+        elif reg=='edx':
+            require(ins(call-24)==('lea','ecx, [esi + 4]') and ins(call-21)==('push','ecx'),
+                    'bad reference count field')
+        if call in (0x17ce3b,0x30119b):
+            require(ins(call-20)==('call','dword ptr [0x9eb07c]') and
                     any(int(i['iatRva'],16)==0x5eb07c and i['dll']=='kernel32.dll' and
                         i['name']=='InterlockedDecrement' and i['stackWords']==1
                         for i in json.loads((pe.CONFIG/'imports.json').read_bytes())),
@@ -172,7 +182,7 @@ def verify_seed(image,row,starts,mapping):
             verify_destructor(image,pc,table)
         require(inside(RDATA,table-BASE,4) and table%4==0 and
                 word(image.data,table-BASE)==BASE+pc and ins(source)==store and
-                ins(int(row['resetRva'],16))==store and
+                ins(reset)==('mov',f'dword ptr [{receiver}], {table:#x}') and
                 ins(call-14)==('test','eax, eax') and
                 ins(call-12)==('jne',hex(BASE+call+2)) and
                 ins(call-10)==('test','esi, esi') and

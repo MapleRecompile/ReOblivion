@@ -860,5 +860,14 @@
     "sourceRva": "0x0017B367",
     "tableVA": "0x0057BD6C",
     "evidence": "The guest requests class 1007. The factory subtracts 1001, compares unsigned against 50 and installs the SEH frame between CMP and JA. Four entries share the default. The other 47 contiguous allocation and constructor blocks set distinct unwind states and restore the frame before ret 4."
+  },
+  {
+    "kind": "deleting-destructor",
+    "rva": "0x00302A90",
+    "tableVA": "0x00A3AF90",
+    "sourceRva": "0x00302636",
+    "resetRva": "0x003026A2",
+    "callRva": "0x0017CE3B",
+    "evidence": "After the last loading screen texture the guest keeps the receiver in ESI, decrements the field at +4 and calls slot 0. The deletion thunk at 00702A90 delegates to 00702680, which restores the same vptr through EBP. The preceding table uses 00A3AF70, not this receiver."
   }
 ]
