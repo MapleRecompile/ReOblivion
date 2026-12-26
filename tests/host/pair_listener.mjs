@@ -85,6 +85,21 @@ for (const [i,j,k,priority] of [[1,5,2,42],[5,1,3,61]]) {
   const constraint=manager+0x74;
   assert.deepEqual([get(constraint+12),get(constraint+16),get(constraint+20),bytes[constraint+24]],
     [manager+16,a+64,b-64,priority]);
+  // Use the original release wrapper and deleting destructor. Stop at
+  // the allocator boundary and check the exact category, size and owner.
+  put(allocator+36,0x401ec0);
+  w.enter(get(get(manager)+24));
+  const releaseSP=r[4];
+  r[1]=manager;
+  for (let n=0;n<256 && w.pc()!==0x401ec0;n++) assert.equal(w.run(1),0);
+  assert.deepEqual([w.pc(),r[1],get(r[4]+4),get(r[4]+8),get(r[4]+12)],
+    [0x401ec0,allocator,manager,156,31]);
+  const snapshot=r.slice();
+  w.enter(get(r[4]));
+  r.set(snapshot);
+  r[4]+=16;
+  assert.equal(w.run(32),1);
+  assert.deepEqual([r[4],get(manager)],[releaseSP+4,0xa01ce4]);
   assert.deepEqual([get(manager-4),get(manager+156)],[0xcdcdcdcd,0xcdcdcdcd]);
 }
 put(0xb49468,prior);
@@ -122,3 +137,30 @@ for (const i of [1,2]) for (const j of [1,2]) {
   put(cell,0);
 }
 console.log('filtered and accepted phantom pairs, symmetric overlap addition and removal passed');
+
+// Each 48-byte input record scatters two raw XMM vectors to a 32-byte
+// contact slot. MOVNTPS lies between CMP and JB in this exact block.
+const owner=manager+2048,map=owner+128,records=map+256,output=records+256;
+put(owner+0x1c,map);
+put(owner+0x30,output);
+bytes.fill(0xcd,output-16,output+112);
+const targets=[2,0,1];
+for (const [i,index] of targets.entries()) {
+  const item=records+i*48;
+  bytes[map+11+i]=index;
+  put(item+32,11+i);
+  [0x7fc00001,0xff800000,0x80000000,0xffffffff,1,2,3,4].forEach((v,k)=>put(item+4*k,v+i));
+}
+w.enter(0x7c4db5);
+r[6]=owner;
+r[1]=records;
+r[2]=records+3*48;
+for (const [i,index] of targets.entries()) {
+  assert.equal(w.run(1),0);
+  assert.equal(w.pc(),i<2?0x7c4db5:0x7c4ddd);
+  const slot=output+index*32;
+  assert.deepEqual(bytes.slice(slot,slot+32),bytes.slice(records+i*48,records+i*48+32));
+}
+assert.equal(get(output-4),0xcdcdcdcd);
+assert.equal(get(output+96),0xcdcdcdcd);
+console.log('contact scatter preserves all lane bits and conditional loop flags');

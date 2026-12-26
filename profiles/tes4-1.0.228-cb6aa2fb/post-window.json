@@ -1760,5 +1760,10 @@
     "kind": "havok-convex-transform",
     "sourceRva": "0x003B5EA1",
     "evidence": "The reachable constructor at 809620 stores a child at +10, copies four vectors and installs A4F1B0. Slot 3 composes the transforms, preserving tolerance and output for the child bounds call."
+  },
+  {
+    "kind": "havok-contact-methods",
+    "sourceRva": "0x003CFD39",
+    "evidence": "The removed pair tail dispatches slot 6 of the agent contact manager after sector removal. Its 12 entries end before two FLT_MAX constants. Slot 6 invokes the deleting destructor with flag one."
   }
 ]

@@ -1040,3 +1040,27 @@ def convex_transform_shape(image,row,ins):
         ('mov','eax, dword ptr [ebp + 0xc]'),('push','eax'),('lea','eax, [esp + 0x18]'),
         ('push','eax'),('call','dword ptr [edx + 0xc]')],'bad convex transform delegation')
     return sorted(m-BASE for m in slots)
+
+
+def contact_methods(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3cfd39 and ins(0x3c5005)==('mov','dword ptr [esi], 0xa4b7f0') and
+            [ins(r) for r in (0x3cfd21,0x3cfd2a,0x3cfd2f,0x3cfd35,site)]==[
+                ('mov','esi, dword ptr [ebx + 0x10]'),('call','0x7ceec0'),
+                ('mov','eax, dword ptr [esi]'),('mov','ecx, esi'),('jmp','dword ptr [eax + 0x18]')],
+            'bad contact removal dispatch')
+    slots=(0x7c5130,0x7c4ea0,0x7c4930,0x7c47e0,0x7c4b70,0x7c4cb0,
+           0x7c5070,0x7c4820,0x7c4c90,0x7c4c70,0x7c4e90,0x818730)
+    t=0x64b7f0
+    require(inside(RDATA,t,56) and word(image.data,t+48)==word(image.data,t+52)==0x7f7fffff
+            and all(inside(TEXT,m-BASE) and word(image.data,t+4*i)==m for i,m in enumerate(slots)),
+            'bad contact manager methods')
+    require(code(image,slots[6],0x7c507b)==[
+                ('test','ecx, ecx'),('je','0x7c507a'),('mov','eax, dword ptr [ecx]'),
+                ('push','1'),('call','dword ptr [eax]'),('ret','')]
+            and code(image,slots[0],0x7c513d)[2:]==[
+                ('call','0x7c5080'),('test','byte ptr [esp + 8], 1')]
+            and code(image,0x7c514b,0x7c5152)==[
+                ('push','0x1f'),('push','edx'),('push','esi'),('call','dword ptr [eax + 0x14]')],
+            'bad contact manager deallocation')
+    return sorted(m-BASE for m in slots)
