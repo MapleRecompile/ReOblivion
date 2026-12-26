@@ -340,6 +340,25 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_file_handler_pair_uses_distinct_slots_and_cleanup(self):
+        image, _, _ = pe.load()
+        rows=[r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+              if r['kind']=='file-handler']
+        spans=[(0x31d96,0x31daa),(0x3061a1,0x3061ab),(0x30bfb0,0x30bfb6),(0x30bff0,0x30c008),
+               (0x30c010,0x30c016),(0x30c050,0x30c068),(0x4508ce,0x4508d8)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(len(rows),2)
+        for row in rows:
+            pc,site=verify_seed(image,row,starts,mapping)
+            setter,caller=(0x30bff0,0x3061aa) if site==0x31d96 else (0x30c050,0x4508d7)
+            for at in (site+1,setter+8,setter+19,setter-0x40+2,caller):
+                data=bytearray(image.data)
+                data[at]^=1
+                with self.assertRaises(ValueError):
+                    verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_first_thread_requires_thunk_and_existing_worker(self):
         image, _, _ = pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())

@@ -229,6 +229,20 @@ def verify_seed(image,row,starts,mapping):
         require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+10],BASE+pc)]==[
                 ('mov','eax, dword ptr [ecx + 0x14]'),('push','eax'),('call','0x8809d0'),('ret','')],
                 'bad IOManager task entry')
+    elif row['kind']=='file-handler':
+        handlers={0x31d96:(0x30bff0,0xad09e8,0x3061a1,12),0x31da0:(0x30c050,0xad09ec,0x4508d0,8)}
+        require(source in handlers,'unknown file handler')
+        setter,slot,caller,cleanup=handlers[source]
+        dispatch=setter-0x40
+        mem=f'dword ptr [{slot:#x}]'
+        require(ins(source)==('push',hex(BASE+pc)) and ins(source+5)==('call',hex(BASE+setter)) and
+                ins(setter)==('mov','eax, dword ptr [esp + 4]') and ins(setter+4)==('test','eax, eax') and
+                ins(setter+6)==('mov',f'{mem}, {BASE+dispatch+16:#x}') and
+                ins(setter+16)==('je',hex(BASE+setter+23)) and ins(setter+18)==('mov',f'{mem}, eax') and
+                ins(setter+23)==('ret','') and ins(dispatch)==('jmp',mem) and
+                ins(caller)==('call',hex(BASE+dispatch)) and
+                ins(caller+(7 if cleanup==12 else 5))==('add','esp, 0xc' if cleanup==12 else 'esp, 8'),
+                'bad file handler registration')
     elif row['kind']=='thread-entry':
         imports={int(i['iatRva'],16)+BASE:(i['dll'],i['name'],i['stackWords'])
                  for i in json.loads((pe.CONFIG/'imports.json').read_bytes())}

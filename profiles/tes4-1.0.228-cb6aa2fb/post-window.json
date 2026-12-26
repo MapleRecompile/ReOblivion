@@ -386,5 +386,17 @@
     "sourceRva": "0x0033EEAD",
     "crtRva": "0x005CBFF0",
     "evidence": "After the renderer's slot 0x10C returns failure, the cube map allocation path calls slot 0 with delete flag 1. The CRT descriptor, zero prefix and adjacent class label bound all 24 methods."
+  },
+  {
+    "kind": "file-handler",
+    "rva": "0x000312B0",
+    "sourceRva": "0x00031DA0",
+    "evidence": "The second registered handler receives the texture path and an option via 0070C010. Check the setter, zero fallback, tail jump, caller and eight-byte stack cleanup."
+  },
+  {
+    "kind": "file-handler",
+    "rva": "0x000319C0",
+    "sourceRva": "0x00031D96",
+    "evidence": "The paired handler registered immediately before the query uses the preceding slot, a separate fallback and a three-argument caller at 007061A1."
   }
 ]
