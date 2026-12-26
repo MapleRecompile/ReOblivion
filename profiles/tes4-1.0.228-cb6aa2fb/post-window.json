@@ -812,5 +812,12 @@
     "tableVA": "0x00A401E0",
     "sourceRva": "0x0034BD5D",
     "evidence": "At 006C60CF and 006C60D9 the renderer asks NiRenderedTexture for two dimensions. Slots 19 and 20 return zero for an absent +180 buffer, otherwise the unsigned fields at +8 and +C."
+  },
+  {
+    "kind": "guarded-switches",
+    "sites": [
+      "0x002D87CC"
+    ],
+    "evidence": "The render texture creation path calls 006D8770 with a format preference and renderer capability table. EDX is bounded by 13 and indexes the 14 word table at 006D89A4. The first texture selects branch 2."
   }
 ]
