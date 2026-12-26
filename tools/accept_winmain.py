@@ -120,12 +120,15 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='display-streamed.json'
         if meta['texture']:
             name='texture-streamed.json'
+        if meta['renderer']:
+            name='renderer-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
-          devices=False, graphics=False, display=False, texture=False):
+          devices=False, graphics=False, display=False, texture=False, renderer=False):
+    texture=texture or renderer
     display=display or texture
     graphics=graphics or display
     load_icon=load_icon or window or devices or graphics
@@ -139,7 +142,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         require(packed,'archive checkpoint requires --packed')
         layout=json.loads((ROOT/'generated/post/initializers/initializers.json').read_bytes())['layout']
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
-                            throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture)).encode()
+                            throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,renderer=renderer)).encode()
     reads=[]
 
     def template():
@@ -190,6 +193,9 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     if texture:
         expected.update(stop='@com!IDirect3DSurface9#2.Release',formatChecks=80,
                         texture=[2,1,22,1],uploadedBytes=8)
+    if renderer:
+        expected.update(stop='RendererInfo.txt',logBytes=732,renderPath='BSSM_SV_2_0',shaderPackage=2,
+                        renderCalls=[112,56,40],stateChanges=9,transforms=[2,3])
     if packed:
         with TemporaryDirectory() as tmp:
             return packed_check(Path(tmp),wasm,image,chrome,report,routes,profile,expected)
@@ -217,9 +223,10 @@ if __name__=='__main__':
     target.add_argument('--graphics',action='store_true')
     target.add_argument('--display',action='store_true')
     target.add_argument('--texture',action='store_true')
+    target.add_argument('--renderer',action='store_true')
     args=cli.parse_args()
     if not args.build:
-        post=args.archive or args.load_icon or args.window or args.devices or args.graphics or args.display or args.texture
+        post=args.archive or args.load_icon or args.window or args.devices or args.graphics or args.display or args.texture or args.renderer
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(args.build,args.image,args.chrome,args.report,args.packed,args.archive,args.load_icon,args.window,
-          args.devices,args.graphics,args.display,args.texture)
+          args.devices,args.graphics,args.display,args.texture,args.renderer)

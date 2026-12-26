@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -70,8 +70,9 @@ export async function verifyInput(w,layout,imports,mount,
     input.every(o=>o.hwnd===windows[0].hwnd && !o.active),'input configuration');
   const display=target?await verifyDisplayDevice(rt,stop,get,check,target):{};
   const texture=verifyUpload?await firstTexture(rt,get,check,verifyUpload):{};
+  const info=renderer?rendererReady(rt,get,check):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -172,4 +173,37 @@ async function firstTexture(rt,get,check,verify) {
     }
   }
   throw Error('missing guest texture upload');
+}
+
+function rendererReady(rt,get,check) {
+  let handle,written=0;
+  for (let i=0;i<16384;i++) {
+    const r=rt.step();
+    if (r.reason==='budget') continue;
+    check(r.handled,'unexpected renderer stop '+r.reason+' '+r.symbol);
+    if (r.symbol?.startsWith('@com!IDirect3DDevice9#') &&
+        r.symbol.includes('.Set')) check(r.eax===0,'state failure '+r.symbol);
+    if (r.symbol==='kernel32.dll!WriteFile') {
+      check(r.eax===1 && get(get(r.esp+16))===get(r.esp+12),'renderer write');
+      handle=get(r.esp+4);
+      written+=get(r.esp+12);
+    }
+    if (r.symbol!=='kernel32.dll!CloseHandle' || get(r.esp+4)!==handle) continue;
+    const bytes=rt.rendererInfo();
+    check(r.eax===1 && bytes?.length===732 && written===bytes.length,'renderer diagnostic length');
+    const lines=new TextDecoder().decode(bytes).split('\r\n').map(s=>s.trim());
+    const fields=new Map(lines.filter(s=>s.includes(':')).map(s=>s.split(/\s*:\s*/)));
+    const renderPath=fields.get('RenderPath'),shaderPackage=Number(fields.get('Shader Package'));
+    check(lines.includes('ReOblivion WebGPU') && renderPath==='BSSM_SV_2_0' &&
+      fields.get('VStarget')==='vs_2_0' && fields.get('PStarget')==='ps_2_0' &&
+      fields.get('Multisample Type')==='0' && shaderPackage===2,'guest renderer choices');
+    const {calls,renderState:s}=rt.stats();
+    const renderCalls=['57.SetRenderState','67.SetTextureStageState','69.SetSamplerState']
+      .map(name=>calls['@com!IDirect3DDevice9#'+name]);
+    check(renderCalls.join()==='112,56,40' && s.writes===207 && s.changes===9 && s.debugTokens===1 &&
+      s.transforms.join()==='2,3' && s.viewport.join()==='0,0,640,480,0,1065353216','renderer state');
+    return {stop:'RendererInfo.txt',logBytes:written,renderPath,shaderPackage,renderCalls,
+      stateChanges:s.changes,transforms:s.transforms};
+  }
+  throw Error('renderer log did not close');
 }

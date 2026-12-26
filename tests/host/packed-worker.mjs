@@ -25,7 +25,7 @@ async function verify(config,graphicsProfile,device) {
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
-    instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload})
+    instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);

@@ -10,7 +10,8 @@ const {mount}=await imageProfile(process.env.REOBLIVION_IMAGE);
 // A Node test double only checks the asynchronous allocation protocol. The
 // --display Chrome test is mandatory for claims about actual WebGPU resources.
 let waiting=false,bytes;
-const texture=process.argv.includes('--mock-texture');
+const renderer=process.argv.includes('--mock-renderer');
+const texture=renderer || process.argv.includes('--mock-texture');
 function unexpected() { throw Error('unexpected frame before surface query'); }
 const target=texture || process.argv.includes('--mock-display')?{
   createTexture:()=>({upload:(i,rect,data)=>{bytes=data.slice();},destroy(){}}),
@@ -27,4 +28,4 @@ console.log(JSON.stringify(await verifyInput(instance.exports,layout,imports,mou
     verifyUpload:texture?data=>{
       if (bytes?.length!==8 || bytes.some((v,i)=>v!==data[i])) throw Error('mock upload mismatch');
     }:undefined,
-    target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));
+    renderer,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));
