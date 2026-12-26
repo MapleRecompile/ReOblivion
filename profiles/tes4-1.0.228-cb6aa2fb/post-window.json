@@ -856,6 +856,7 @@
   },
   {
     "kind": "menu-factory",
+    "idCallRva": "0x00184DC1",
     "sourceRva": "0x0017B367",
     "tableVA": "0x0057BD6C",
     "evidence": "The guest requests class 1007. The factory subtracts 1001, compares unsigned against 50 and installs the SEH frame between CMP and JA. Four entries share the default. The other 47 contiguous allocation and constructor blocks set distinct unwind states and restore the frame before ret 4."

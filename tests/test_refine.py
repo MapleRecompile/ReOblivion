@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import verify_seed, extend, menu_factory
+from tools.export.refine import verify_seed, extend, menu_factory, menu_ids
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, source_texture_data,
@@ -708,7 +708,13 @@ class Evidence(unittest.TestCase):
                               add=lambda r,*_:found.append(r))
             if overlap:
                 g.sizes[0x17be37]=1
-            menu_factory(im,g,row,original_instructions(im,starts,mapping))
+            constructors=menu_factory(im,g,row,original_instructions(im,starts,mapping))
+            sites={**{r:r+192 for r in constructors.values()},0x184dba:0x184dd3}
+            ins=original_instructions(im,sorted(sites),{pe.hx(r):dict(endRva=pe.hx(end))
+                                                      for r,end in sites.items()})
+            getters=dict(menu_ids(im,constructors,int(row['idCallRva'],16),ins))
+            self.assertEqual(len(getters),47)
+            self.assertEqual(getters[0x19f440],0x19f1fd)
             return found
         roots=verify(image)
         self.assertEqual(roots.pop(0),0x17bd55)
@@ -717,7 +723,8 @@ class Evidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(image,True)
         for at in (0x17b353,0x17b359,0x17b35a,0x17b362,0x17b36a,0x17bd84,
-                   0x17b4ed,0x17b4fe,0x17b51d,0x17bd57,0x17bd59,0x17be30):
+                   0x17b4ed,0x17b4fe,0x17b51d,0x17bd57,0x17bd59,0x17be30,
+                   0x184dc3,0x184dcd,0x19f1ff,0x19f441,0x628ad0):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

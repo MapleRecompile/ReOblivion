@@ -518,6 +518,7 @@ def menu_factory(image,graph,row,ins):
             len(targets)==48 and targets[0]==site+7 and targets[-1]==0x17bd4b and
             [i for i,r in enumerate(slots) if r==targets[-1]]==[28,30,32,49] and
             slots[6]==0x17b4ea,'bad menu table')
+    constructors={}
     for state,(r,limit) in enumerate(zip(targets,targets[1:])):
         ops=[(m,a) for _,_,m,a in image.md.disasm_lite(image.data[r:limit],BASE+r)]
         require(len(ops)==13 and ops[0][0]=='push' and ops[0][1].startswith('0x') and
@@ -529,6 +530,7 @@ def menu_factory(image,graph,row,ins):
                 0x401000<=int(ops[8][1],16)<0x9eb000 and int(ops[8][1],16)%16==0 and
                 ops[9:]==[('mov','ecx, dword ptr [esp]'),('mov','dword ptr fs:[0], ecx'),
                           ('add','esp, 0xc'),('ret','4')],'bad menu constructor or unwind state')
+        constructors[1001+slots.index(r)]=int(ops[8][1],16)-BASE
     # Failed allocations share the default epilogue, after the latter's
     # stack adjustment for the diagnostic call. Re-split the one old block.
     old=0x17bd55
@@ -543,6 +545,37 @@ def menu_factory(image,graph,row,ins):
     graph.sizes[table:end]=bytes([TABLE])*(end-table)
     for r in targets[:-1]:
         graph.add(r,'menu-factory',site)
+    return constructors
+
+
+def menu_ids(image,constructors,call,ins):
+    # Each derived class must independently identify the same menu as the
+    # factory. Stop at the first table store. No sibling methods are admitted.
+    require(len(constructors)==47 and ins(call-7)==('mov','edi, dword ptr [esi + 0x44]') and
+            ins(call-4)==('mov','eax, dword ptr [edi]') and ins(call-2)==('mov','ecx, edi') and
+            ins(call)==('call','dword ptr [eax + 0x34]') and
+            ins(call+10)==('mov','dword ptr [edi + 0x20], eax'),'bad menu ID call')
+    d=image.data
+    for menu,ctor in constructors.items():
+        for va,_,op,arg in image.md.disasm_lite(d[ctor:ctor+192],BASE+ctor):
+            if op!='mov' or not re.fullmatch(r'dword ptr \[e\w\w\], 0x[a-f0-9]+',arg):
+                continue
+            t=vtable(d,int(arg.split(', ')[1],16)-BASE)
+            if t:
+                break
+        else:
+            raise ValueError('missing menu table')
+        require(ins(va-BASE)==(op,arg) and len(t['targets']) in (15,16),'bad menu constructor')
+        hierarchy=word(d,t['locator']+16)-BASE
+        bases=word(d,hierarchy+12)-BASE
+        require(word(d,hierarchy+8)==2 and inside(RDATA,bases,8),'bad menu hierarchy')
+        parent=word(d,bases+4)-BASE
+        require(inside(RDATA,parent,4),'bad menu base')
+        name=word(d,parent)-BASE+8
+        require(inside(DATA,name,11) and d[name:name+11]==b'.?AVMenu@@\0','not a Menu subclass')
+        getter=t['targets'][13]
+        require(d[getter:getter+6]==b'\xb8'+menu.to_bytes(4,'little')+b'\xc3','wrong menu ID')
+        yield getter,va-BASE
 
 
 def format_table(image,graph):
@@ -616,10 +649,13 @@ def extend(image,mapping,seeds):
     loops=False
     converter=None
     match_formats=False
+    menus=None
     approved_switches=set()
     for seed in seeds:
         if seed['kind']=='menu-factory':
-            menu_factory(image,g,seed,original_instructions(image,starts,mapping))
+            require(menus is None,'duplicate menu factory')
+            menus=menu_factory(image,g,seed,original_instructions(image,starts,mapping))
+            id_call=int(seed['idCallRva'],16)
             continue
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
@@ -758,6 +794,11 @@ def extend(image,mapping,seeds):
     # Traverse direct edges only. New switch and callback roots require their
     # own evidence instead of guessing additional table spans.
     g.walk()
+    if menus:
+        ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
+        for getter,source in menu_ids(image,menus,id_call,ins):
+            g.add(getter,'menu-id',source)
+        g.walk()
     if render_buffer:
         require(render_buffer['sizeDispatchRva']=='0x002C61C9','different target size dispatch')
         target_sizes(image,g)
