@@ -54,7 +54,13 @@ def ni_table(image,row,starts,mapping):
     else:
         require(slot==1,'unsupported NiRTTI slot')
     verify_ni_type(image,row['class'],ins,init,targets[slot])
-    verify_destructor(image,targets[0],addr)
+    if row['class']=='bhkWorld':
+        require(n==39 and ins(init)==('push','0xb48d80') and
+                ins(0x2f4a5a)==('mov','edx, dword ptr [edi]') and
+                ins(0x2f4a5c)==('push','esi') and ins(0x2f4a5d)==('mov','ecx, edi') and
+                ins(0x2f4a5f)==('call','dword ptr [edx + 0x4c]') and
+                targets[19]==0x2f49a0,'bad bhkWorld binding')
+    verify_destructor(image,targets[0],addr,aligned=row['class']=='bhkWorld')
     return targets
 
 
@@ -103,16 +109,22 @@ def shader_tables(image,row,starts,mapping):
     return methods
 
 
-def verify_destructor(image,entry,addr):
+def verify_destructor(image,entry,addr,*,aligned=False):
     def decode(r,length):
         require(inside(TEXT,r,length),'destructor outside text')
         return [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[r:r+length],BASE+r)]
+    if aligned:
+        require(decode(0x36c340,26)==[('mov','eax, dword ptr [esp + 4]'),('test','eax, eax'),
+                ('je','0x76c359'),('movzx','ecx, byte ptr [eax - 1]'),('sub','eax, ecx'),
+                ('push','eax'),('mov','ecx, 0xaae940'),('call','0x401dd0'),('ret','')],
+                'bad aligned deallocation')
     # Slot 0 must follow the scalar deleting destructor convention. Check
     # the called destructor restores the same vptr at a real instruction.
     dtor=entry+8+int.from_bytes(image.data[entry+4:entry+8],'little',signed=True)
     require(decode(entry,30)==[('push','esi'),('mov','esi, ecx'),('call',hex(BASE+dtor)),
             ('test','byte ptr [esp + 8], 1'),('je',hex(BASE+entry+24)),('push','esi'),
-            ('call','0x401ec0'),('add','esp, 4'),('mov','eax, esi'),('pop','esi'),('ret','4')],
+            ('call','0x76c340' if aligned else '0x401ec0'),('add','esp, 4'),
+            ('mov','eax, esi'),('pop','esi'),('ret','4')],
             'bad scalar deleting destructor')
     prologue=decode(dtor,64)
     for op,args in prologue:

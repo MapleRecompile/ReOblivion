@@ -1047,5 +1047,14 @@
     "kind": "world-filter",
     "sourceRva": "0x0034E00F",
     "evidence": "The default 24-byte collision filter installed at world +78 is replaced by the game filter. Its deleting destructor restores four secondary interfaces and releases the original size via heap slot 5."
+  },
+  {
+    "kind": "ni-table",
+    "class": "bhkWorld",
+    "tableVA": "0x00A39F08",
+    "entries": 39,
+    "sourceRva": "0x002F5D01",
+    "crtRva": "0x005CA250",
+    "evidence": "The game wraps the constructed physics world via slot 19 at 006F4A5F. Constructor, aligned deleting destructor and CRT type agree on bhkWorld. The table ends at the bhkExtraData string."
   }
 ]
