@@ -64,6 +64,9 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                 if meta['thread']:
                     expected.update(stop='kernel32.dll!CreateThread',threadEntry='00475D30',
                                     additionalTextures=2,uploadedBytes=8200)
+                if meta['runWorker']:
+                    expected.update(stop='FaceGen worker named',workerWait='0042E33F',
+                                    workerPriority=-1,threadSwitches=2)
                 pages[path].extend(range(start//assets.PAGE,(start+length-1)//assets.PAGE+1))
             for path in pages:
                 name=path.lower()
@@ -161,12 +164,15 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='facegen-streamed.json'
         if meta['thread']:
             name='thread-streamed.json'
+        if meta['runWorker']:
+            name='facegen-worker-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
-          devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False):
+          devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False):
+    thread=thread or facegen_worker
     facegen=facegen or thread
     renderer=renderer or facegen
     texture=texture or renderer
@@ -184,7 +190,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         layout=json.loads((ROOT/'generated/post/initializers/initializers.json').read_bytes())['layout']
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
-                            renderer=renderer,facegen=facegen,thread=thread)).encode()
+                            renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker)).encode()
     reads=[]
 
     def template():
@@ -268,9 +274,10 @@ if __name__=='__main__':
     target.add_argument('--renderer',action='store_true')
     target.add_argument('--facegen',action='store_true')
     target.add_argument('--thread',action='store_true')
+    target.add_argument('--facegen-worker',action='store_true')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

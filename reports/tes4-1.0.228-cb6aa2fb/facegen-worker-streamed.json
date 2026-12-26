@@ -1,0 +1,125 @@
+{
+  "assetCacheBytes": 6963646,
+  "assetEncodedBytes": 2566640,
+  "assetIndexBytes": 135136,
+  "assetRanges": 55,
+  "assetRawBytes": 6828510,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 315,
+    "catalog": "1fd99a4da7dce2ef480d9139e853878765a2d52f54420ba29f06d04b5f6817e1",
+    "catalogBytes": 45598,
+    "encodedBytes": 16120227,
+    "objects": 1,
+    "wasmBytes": 82328062,
+    "wasmSha256": "231ec31596377d0893ce3877899df8c8ad40211e0ca0f72a8587c3cddcec77d6"
+  },
+  "gpu": {
+    "bc": true,
+    "fallback": false,
+    "verifiedGuestBytes": 8200
+  },
+  "io": {
+    "arrived": {
+      "bytes": 18886581,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 203589,
+          "peakBytes": 305264,
+          "samples": 128
+        },
+        "1000": {
+          "p95Bytes": 1761397,
+          "peakBytes": 1897956,
+          "samples": 119
+        },
+        "30000": {
+          "p95Bytes": null,
+          "peakBytes": 18886581,
+          "samples": 0
+        },
+        "5000": {
+          "p95Bytes": 8259778,
+          "peakBytes": 8328764,
+          "samples": 79
+        }
+      }
+    },
+    "engineMs": 10042,
+    "peakInFlightBytes": 131072,
+    "startupMs": 2771,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 199714,
+  "maxRange": 131072,
+  "profile": "balanced",
+  "ranges": 386,
+  "result": {
+    "additionalTextures": 2,
+    "archiveOffset": 6708535,
+    "archiveReadBytes": 339968,
+    "archiveSha256": "ce3e08f4a8b78fee2e6ff1cfff9daf3bdcdfb8e8297d72de857dcfe269cf669d",
+    "audioMethods": 7,
+    "callbacks": 2,
+    "desc": [
+      22,
+      1,
+      1,
+      0,
+      0,
+      0,
+      640,
+      480
+    ],
+    "flags": 84,
+    "formatChecks": 80,
+    "formats": 35,
+    "keyboardBuffer": 32,
+    "keyboardBytes": 256,
+    "logBytes": 732,
+    "methods": 9,
+    "modes": 6,
+    "mouseBytes": 20,
+    "present": [
+      640,
+      480,
+      22,
+      1,
+      0,
+      0,
+      1,
+      1694498816,
+      0,
+      1,
+      75,
+      0,
+      0,
+      1
+    ],
+    "renderCalls": [
+      112,
+      56,
+      40
+    ],
+    "renderPath": "BSSM_SV_2_0",
+    "samples": 193,
+    "shaderPackage": 2,
+    "stateChanges": 9,
+    "stop": "FaceGen worker named",
+    "texture": [
+      2,
+      1,
+      22,
+      1
+    ],
+    "threadEntry": "00475D30",
+    "threadSwitches": 2,
+    "transforms": [
+      2,
+      3
+    ],
+    "uploadedBytes": 8200,
+    "workerPriority": -1,
+    "workerWait": "0042E33F"
+  }
+}

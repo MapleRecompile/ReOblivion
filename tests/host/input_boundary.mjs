@@ -2,14 +2,14 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
   const services=graphicsProfile?[]:throughAudio?[{dll:'ole32.dll',words:n=>n==='CoInitialize'?1:undefined,
     call:()=>({pending:'listener checkpoint'})}]:[{dll:'dsound.dll',words:n=>n==='#11'?3:undefined,
     call:()=>({pending:'sound checkpoint'})}];
-  if (thread) services.push({dll:'kernel32.dll',words:n=>n==='CreateThread'?6:undefined,
+  if (thread && !runWorker) services.push({dll:'kernel32.dll',words:n=>n==='CreateThread'?6:undefined,
     call:()=>({pending:'first thread'})});
   const rt=createRuntime(w,{layout,imports,services,graphicsProfile,profile:{mount,pluginPlan}});
   const get=p=>rt.view.getUint32(p,true);
@@ -74,7 +74,7 @@ export async function verifyInput(w,layout,imports,mount,
   const texture=verifyUpload?await sourceTexture(rt,get,check,verifyUpload,0):{};
   const info=renderer?rendererReady(rt,get,check):{};
   const member=facegen?await firstFaceGenRead(rt,get,check):{};
-  const worker=thread?await firstThread(rt,get,check,verifyUpload):{};
+  const worker=thread?await firstThread(rt,get,check,verifyUpload,runWorker):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
     keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker};
 }
@@ -246,18 +246,60 @@ async function firstFaceGenRead(rt,get,check) {
   throw Error('FaceGen read did not complete');
 }
 
-async function firstThread(rt,get,check,verify) {
+async function firstThread(rt,get,check,verify,runWorker) {
   await sourceTexture(rt,get,check,verify,1);
   const last=await sourceTexture(rt,get,check,verify,2);
   for (let i=0;i<8192;i++) {
     const r=rt.step();
-    if (r.reason==='budget' || r.handled) continue;
+    if (r.reason==='budget' || (r.handled && r.symbol!=='kernel32.dll!CreateThread')) continue;
     const arg=n=>get(r.esp+4*n);
-    check(r.reason==='first thread' && r.symbol==='kernel32.dll!CreateThread' && arg(0)===0x475de2 &&
+    check((runWorker?r.handled:r.reason==='first thread') && r.symbol==='kernel32.dll!CreateThread' && arg(0)===0x475de2 &&
           !arg(1) && !arg(2) && arg(3)===0x475d30 && arg(4)>65536 && !arg(5) &&
           arg(6)===arg(4)+16 && arg(6)+4<=rt.guest.length,'thread request '+r.reason+' '+r.symbol);
     check(rt.stats().textures.live===3 && rt.stats().textures.cpuBytes===last.uploadedBytes,'texture backing');
-    return {stop:r.symbol,threadEntry:'00475D30',additionalTextures:2,uploadedBytes:last.uploadedBytes};
+    const result={stop:r.symbol,threadEntry:'00475D30',additionalTextures:2,uploadedBytes:last.uploadedBytes};
+    if (!runWorker) return result;
+    check(r.thread===1 && r.eax && get(arg(6))===2 && get(arg(4))===0x9f20fc &&
+      get(0x9f2100)===0x42e310,'worker receiver');
+    return {...result,...workerWait(rt,get,check,r.eax,arg(4))};
   }
   throw Error('missing first thread request');
+}
+
+function workerWait(rt,get,check,handle,object) {
+  const sem=get(object+0x28);
+  const teb=rt.locals.teb(2),main=rt.locals.teb(1);
+  check(get(teb+0x24)===2 && get(main+0x24)===1 && get(teb)===0xffffffff &&
+    get(teb+8)>=get(main+4) && get(get(teb+0x2c))!==get(get(main+0x2c)),'worker TLS and stack');
+  let waiting=false,priority=false,resumed=false,esp;
+  for (let i=0;i<256;i++) {
+    const r=rt.step();
+    if (r.blocked==='wait') {
+      esp=r.esp;
+      check(!waiting && r.thread===2 && r.symbol==='kernel32.dll!WaitForSingleObject' &&
+        r.site===0x42e330 && get(esp)===0x42e33f && get(esp+4)===sem && get(esp+8)===0xffffffff &&
+        esp>=get(teb+8) && esp+12<=get(teb+4),'worker wait');
+      waiting=true;
+      continue;
+    }
+    if (r.reason==='budget') continue;
+    check(r.handled && r.thread===1,'unexpected scheduling '+r.reason+' '+r.symbol);
+    if (r.symbol==='kernel32.dll!SetThreadPriority') {
+      check(waiting && get(r.esp+4)===handle && get(r.esp+8)===0xffffffff && r.eax===1,'worker priority');
+      priority=true;
+    }
+    if (r.symbol==='kernel32.dll!ResumeThread') {
+      check(priority && get(r.esp+4)===handle && r.eax===0,'worker resume');
+      resumed=true;
+    }
+    if (r.symbol!=='kernel32.dll!RaiseException') continue;
+    const {threadNames,threads}=rt.stats();
+    const child=threads.tasks[1];
+    check(resumed && threadNames[1]==='Main' && threadNames[2]==='FaceGen' && threads.switches===2 &&
+      threads.active===1 && threads.handles===1 && child.esp===esp && child.wait?.handle===sem &&
+      child.wait.deadline===Infinity && child.priority===-1 && !child.suspended && get(object+8)===handle &&
+      get(esp)===0x42e33f && get(esp+4)===sem,'worker state');
+    return {stop:'FaceGen worker named',workerWait:'0042E33F',workerPriority:child.priority,threadSwitches:threads.switches};
+  }
+  throw Error('worker initialization did not complete');
 }
