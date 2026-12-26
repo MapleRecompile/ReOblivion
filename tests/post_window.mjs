@@ -1,0 +1,26 @@
+// Run local post-window Wasm fixtures serially. Each test gets a fresh
+// instance, since the fixtures write synthetic objects into guest memory.
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const cwd=fileURLToPath(new URL('../',import.meta.url));
+const groups={
+  menus:'menu_tiles schedule conditions loading_forms effect_order equipment_types inventory_sort list_comparators',
+  animation:'controllers palette bone_lod morph_stream spline_transform controller_ticks',
+  geometry:'geometry_submit mesh_variants skin_stream packed_stream scene_lists scene_clones property_clones extra_clones',
+  streams:'file_version stream_registration memory_io stream_indices face_arrays facegen_stat archive_array furniture_stream',
+  effects:'material_stream particle_scene particle_data fallback_textures fmod',
+  physics:'collision_shapes rigid_stream list_children capsule motion_methods convex collision_visit blend_collision game_filter pair_listener agent_bridge agent_heap constraint_data',
+};
+let count=0;
+function run(name,...args) {
+  console.log('Running',name,...args);
+  execFileSync(process.execPath,['tests/host/'+name+'.mjs','build/post',...args],{cwd,stdio:'inherit'});
+  count++;
+}
+for (const address of ['0x965270','0x962120']) run('copy',address);
+for (const [name,group] of Object.entries(groups)) {
+  console.log('Checking',name);
+  for (const fixture of group.split(' ')) run(fixture);
+}
+console.log(count,'post-window Wasm fixtures passed');
