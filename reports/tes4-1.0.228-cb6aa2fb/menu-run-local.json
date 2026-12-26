@@ -1,0 +1,178 @@
+{
+  "wasmSha256": "af3404ca1d0dd86c26fe2c4aacead39b82ba8a389e38534f9ef61d670620ff5a",
+  "plugin": "Check.esp",
+  "presentCalls": 222,
+  "master": {
+    "reads": 2827,
+    "bytes": 28701293,
+    "max": 59904,
+    "end": 247386351,
+    "pages64KiB": 722,
+    "fileBytes": 247386351
+  },
+  "stop": {
+    "reason": "120 menu presentations",
+    "pc": "0xce0980",
+    "symbol": "@com!IDirect3DDevice9#17.Present",
+    "site": "0x6d22e0",
+    "returnPC": "0x6d22f1"
+  },
+  "source": "local image",
+  "display": "mock",
+  "intro": "unavailable",
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --menu-run",
+  "hud": [
+    {
+      "menuId": 1004,
+      "bound": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        14,
+        8,
+        91,
+        16,
+        18,
+        20
+      ]
+    }
+  ],
+  "pageReuse": {
+    "pageBytes": 65536,
+    "touches": 4163,
+    "unique": 1094,
+    "files": {
+      "data/oblivion.esm": 722,
+      "oblivion_default.ini": 1,
+      "data/oblivion - meshes.bsa": 33,
+      "data/oblivion - textures - compressed.bsa": 173,
+      "data/oblivion - sounds.bsa": 4,
+      "data/oblivion - voices1.bsa": 28,
+      "data/oblivion - voices2.bsa": 37,
+      "data/oblivion - misc.bsa": 85,
+      "data/shaders/shaderpackage002.sdp": 11
+    },
+    "lru": [
+      {
+        "pages": 512,
+        "reloads": 5,
+        "hits": 3064
+      },
+      {
+        "pages": 1024,
+        "reloads": 0,
+        "hits": 3069
+      },
+      {
+        "pages": 1536,
+        "reloads": 0,
+        "hits": 3069
+      }
+    ]
+  },
+  "menus": [
+    {
+      "menuId": 1044,
+      "bound": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "graphUnavailable": [
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    },
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    }
+  ],
+  "frames": {
+    "colorClears": 1,
+    "depthStencilClears": 221,
+    "draws": 5665,
+    "scissored": 95,
+    "run": {
+      "count": 120,
+      "draws": 2280,
+      "first": 103
+    },
+    "menu": [
+      [
+        102,
+        0,
+        1
+      ],
+      [
+        103,
+        19,
+        1
+      ],
+      [
+        104,
+        19,
+        1
+      ],
+      [
+        105,
+        19,
+        1
+      ],
+      [
+        106,
+        19,
+        1
+      ],
+      [
+        107,
+        19,
+        1
+      ],
+      [
+        108,
+        19,
+        1
+      ],
+      [
+        109,
+        19,
+        1
+      ],
+      [
+        110,
+        19,
+        1
+      ],
+      [
+        111,
+        19,
+        1
+      ],
+      [
+        112,
+        19,
+        1
+      ],
+      [
+        113,
+        19,
+        1
+      ]
+    ]
+  }
+}

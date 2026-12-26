@@ -75,7 +75,9 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
 
 这次运行使用 351,379 个基本块的构建。停止后识别到一个 MainMenu（1044），七个不同控件的编号为 2 至 8。它们沿父链回到同一个 TileMenu，根节点反向引用该菜单。HUDMainMenu（1004）的 13 个控件仍在。模拟显示累计收到 141 次 Present、4,151 次索引绘制，其中 96 次启用裁剪。计数覆盖整个启动过程。`frames.menu` 记录首次请求 FilterGraph 后最多 12 次呈现，每行依次为累计呈现次数、本帧索引绘制数和累计颜色清除次数。第 102 次呈现只有清屏，随后记录的 11 帧各含 19 次绘制。
 
-菜单更新入口 005996F0 已编译。当前在 0070F73C 读取 39 个类型的 NiStream 时，索引 5 选择的 bhkConvexVerticesShape 工厂 007998F0 仍未映射。该表还包含 bhkSimpleShapePhantom、bhkSPCollisionObject 和 NiPSysCylinderEmitter。下一步需要核对这些工厂的构造及链接槽。
+上述历史构建已编译菜单更新入口 005996F0，在 0070F73C 读取 39 个类型的 NiStream 时停在 bhkConvexVerticesShape 工厂 007998F0。后续已恢复该工厂及 bhkSimpleShapePhantom、bhkSPCollisionObject、NiPSysCylinderEmitter，并补齐后续动画流的路径插值、粒子控制器绑定及布尔混合分派。
+
+在同一命令追加 `--unregistered-graph --menu-run` 可复现[连续菜单跟踪](../reports/tes4-1.0.228-cb6aa2fb/menu-run-local.json)。本次 351,792 个基本块的构建在第 103 至 222 次模拟呈现累计完成 2,280 次绘制，停在第 120 个菜单帧的 Present。此路径仍使用仅有文件头的测试 ESP。带实体记录的 ESP 和画面检查见 [Chrome 连续 120 帧](renderer.md#连续-120-帧)。
 
 ## ESP 记录覆盖
 
