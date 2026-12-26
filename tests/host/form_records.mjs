@@ -46,3 +46,30 @@ export function checkGlobals(records,guest,get,head) {
   if (seen.size!==records.size) throw Error('incomplete global list');
   return seen.size;
 }
+
+export async function verifyOverride(rt,get,head,records,plugin) {
+  const changes=globalsFromGroup(plugin.subarray(71));
+  if (changes.size!==2 || records.get(0x14d24)?.valueBits!==0 || records.has(0x01000800))
+    throw Error('unexpected master or override');
+  const expected=new Map([...records,...changes]);
+  const original=get(head);
+  // The ESP inserts its new global at the list head. Observe the change
+  // only after the guest has processed the file, without patching its state.
+  for (let i=0;i<45000;i++) {
+    const r=rt.run({limit:2048,blockBudget:65536});
+    if (r.reason==='io') await r.ready;
+    else if (!['budget','call-budget'].includes(r.reason))
+      throw Error('override stop '+r.reason+' '+r.pc?.toString(16)+' '+r.symbol);
+    if (get(head)===original) continue;
+    const total=checkGlobals(expected,rt.guest,get,head);
+    let hasGrace,probeValue;
+    for (let node=head;node;node=get(node+4)) {
+      const form=get(node),id=get(form+12);
+      if (id===0x14d24) hasGrace=rt.view.getFloat32(form+36,true);
+      if (id===0x01000800) probeValue=rt.view.getFloat32(form+36,true);
+    }
+    if (total!==67 || hasGrace!==7 || probeValue!==123) throw Error('wrong ESP globals');
+    return {stop:'Check.esp',loadedGlobals:total,hasGrace,probeValue};
+  }
+  throw Error('ESP was not applied');
+}

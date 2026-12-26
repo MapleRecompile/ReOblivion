@@ -55,3 +55,20 @@ test('GLOB verification compares the entire list and detects cycles',()=>{
   assert.throws(verify);
   assert.throws(()=>checkGlobals(records,guest,()=>0,0));
 });
+
+test('ESP fixture keeps header-only mode and adds exactly one master edit and one local form',async()=>{
+  const {testPlugin}=await import('./test_plugin.mjs');
+  const base=testPlugin(),mod=testPlugin({records:true});
+  assert.equal(base.bytes.length,71);
+  assert.equal(mod.name,base.name);
+  const b=Buffer.from(mod.bytes);
+  assert.equal(b.length,202);
+  assert.equal(b.readUInt32LE(4),51);
+  assert.equal(b.readUInt32LE(30),3);
+  assert.equal(b.readUInt32LE(34),0x801);
+  assert.equal(b.toString('ascii',44,56),'Oblivion.esm');
+  const rows=globalsFromGroup(mod.bytes.subarray(71));
+  assert.deepEqual([...rows.keys()],[0x14d24,0x01000800]);
+  assert.deepEqual([...rows.values()].map(row=>[Buffer.from(row.name).toString(),row.type,row.valueBits]),
+    [['HasGrace',115,0x40e00000],['ReOblivionProbe',115,0x42f60000]]);
+});

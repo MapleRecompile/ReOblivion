@@ -94,7 +94,7 @@ export async function verifyInput(w,layout,imports,mount,
   if (havok) Object.assign(mesh,await verifyHavok(rt,get,check,Number(layout.regions.tebTls.startVA)));
   if (world) Object.assign(mesh,verifyWorld(rt,w,get,check));
   if (plugin) Object.assign(mesh,await verifyPlugin(rt,get,check,plugin));
-  if (motion) Object.assign(mesh,await verifyMotion(rt,w,get,check,forms));
+  if (motion) Object.assign(mesh,await verifyMotion(rt,w,get,check,forms,plugin));
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
     keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame,...mesh};
 }
@@ -1222,7 +1222,7 @@ async function verifyPlugin(rt,get,check,plugin) {
         'master-first plugin order');
       pluginListBytes=n;
     } else {
-      check(pluginListBytes===list.length && found.length===2 && pluginReads===2 && masterBytes===master.length &&
+      check(pluginListBytes===list.length && found.length===2 && pluginReads===(plugin.records?1:2) && masterBytes===master.length &&
         await digest(master)==='53be965eee7272ed5d771650c0671ca9bc48ccd199fe2439aab3bb94c6f3f1f4','plugin list EOF');
       return {stop:'Plugins.txt',masterBytes,pluginReads,pluginListBytes,threadSwitches:rt.stats().threads.switches};
     }
@@ -1230,7 +1230,7 @@ async function verifyPlugin(rt,get,check,plugin) {
   throw Error('missing plugin list');
 }
 
-async function verifyMotion(rt,w,get,check,forms) {
+async function verifyMotion(rt,w,get,check,forms,plugin) {
   let budget=forms?3000000:500000,used=0,inserted=0;
   const reads=forms?new Uint8Array(3*10240):null;
   async function reach(pc) {
@@ -1306,5 +1306,9 @@ async function verifyMotion(rt,w,get,check,forms) {
   const records=globalsFromGroup(reads.subarray(28041-10240,31954-10240));
   const globals=checkGlobals(records,rt.guest,get,rt.registers[7]+0x74);
   check(globals===66 && inserted===60,'global forms');
-  return {...result,stop:'GLOB',globals,inserted,masterEnd:10240+used,threadSwitches:rt.stats().threads.switches};
+  const group={...result,stop:'GLOB',globals,inserted,masterEnd:10240+used,threadSwitches:rt.stats().threads.switches};
+  if (!plugin.records) return group;
+  const {verifyOverride}=await import('./form_records.mjs');
+  const applied=await verifyOverride(rt,get,rt.registers[7]+0x74,records,plugin.bytes);
+  return {...group,...applied,threadSwitches:rt.stats().threads.switches};
 }
