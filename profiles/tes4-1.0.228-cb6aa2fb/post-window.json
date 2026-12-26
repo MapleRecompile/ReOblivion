@@ -398,5 +398,17 @@
     "rva": "0x000319C0",
     "sourceRva": "0x00031D96",
     "evidence": "The paired handler registered immediately before the query uses the preceding slot, a separate fallback and a three-argument caller at 007061A1."
+  },
+  {
+    "kind": "inflate-callback",
+    "rva": "0x0002A350",
+    "sourceRva": "0x0002C885",
+    "evidence": "Two distinct stream initialization sites install this allocator at +20h. The first call requests one 7080-byte object and cleans three arguments."
+  },
+  {
+    "kind": "inflate-callback",
+    "rva": "0x0002A370",
+    "sourceRva": "0x0002C88C",
+    "evidence": "The same stream constructions install the paired release at +24h. Both cleanup paths pop two arguments."
   }
 ]

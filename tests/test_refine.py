@@ -340,6 +340,25 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_inflate_callback_offsets_and_caller_cleanup(self):
+        image, _, _ = pe.load()
+        rows=[r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+              if r['kind']=='inflate-callback']
+        spans=[(0x2c873,0x2c8a0),(0x4affa,0x4b02d),(0x30a8ce,0x30a8df),
+               (0x30a92f,0x30a935),(0x30be80,0x30be86)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(len(rows),2)
+        for row in rows:
+            _,site=verify_seed(image,row,starts,mapping)
+            second,cleanup=(0x4b010,0x30a8de) if site==0x2c885 else (0x4b018,0x30be85)
+            for at in (site+2,second,cleanup):
+                data=bytearray(image.data)
+                data[at]^=1
+                with self.assertRaises(ValueError):
+                    verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_file_handler_pair_uses_distinct_slots_and_cleanup(self):
         image, _, _ = pe.load()
         rows=[r for r in json.loads((pe.CONFIG/'post-window.json').read_text())

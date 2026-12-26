@@ -229,6 +229,22 @@ def verify_seed(image,row,starts,mapping):
         require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+10],BASE+pc)]==[
                 ('mov','eax, dword ptr [ecx + 0x14]'),('push','eax'),('call','0x8809d0'),('ret','')],
                 'bad IOManager task entry')
+    elif row['kind']=='inflate-callback':
+        allocate=source==0x2c885
+        field=0x20 if allocate else 0x24
+        require((allocate or source==0x2c88c) and
+                ins(0x2c87b)==('push','0x38') and ins(0x2c87f)==ins(0x4affa)==('push','0x9f1d44') and
+                ins(source)==('mov',f'dword ptr [edi + {field:#x}], {BASE+pc:#x}') and
+                ins(0x4b00c if allocate else 0x4b014)==('mov',f'dword ptr [esp + {field+32:#x}], {BASE+pc:#x}') and
+                ins(0x2c89b)==ins(0x4b028)==('call','0x70a950'),'bad inflate callback pair')
+        if allocate:
+            require(ins(0x30a8ce)==('mov','eax, dword ptr [esi + 0x28]') and
+                    ins(0x30a8d1)==('push','0x1ba8') and ins(0x30a8d6)==('push','1') and
+                    ins(0x30a8d8)==('push','eax') and ins(0x30a8d9)==('call','dword ptr [esi + 0x20]') and
+                    ins(0x30a8dc)==('add','esp, 0xc'),'bad inflate allocation')
+        else:
+            require(all(ins(r)==('call','dword ptr [esi + 0x24]') and ins(r+3)==('add','esp, 8')
+                        for r in (0x30a92f,0x30be80)),'bad inflate release')
     elif row['kind']=='file-handler':
         handlers={0x31d96:(0x30bff0,0xad09e8,0x3061a1,12),0x31da0:(0x30c050,0xad09ec,0x4508d0,8)}
         require(source in handlers,'unknown file handler')
