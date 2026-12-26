@@ -1,3 +1,5 @@
+import {encodeBC3} from './bc3.mjs';
+
 const invalid=0x8876086c;
 const dxt1=0x31545844,dxt3=0x33545844,dxt5=0x35545844;
 const bgra8=21,rgb565=23,bgra4=26,luminance8=50;
@@ -12,7 +14,7 @@ function packedFormat(word) {
   if (flags===0x41 && bits===32 && r===0xff0000 && g===0xff00 && b===255 && a===0xff000000) return bgra8;
 }
 
-const signatures=new Map([['D3DXGetImageInfoFromFileInMemory',3],['D3DXCreateTextureFromFileInMemory',4]]);
+const signatures=new Map([['D3DXLoadSurfaceFromSurface',8],['D3DXGetImageInfoFromFileInMemory',3],['D3DXCreateTextureFromFileInMemory',4]]);
 
 // DDS in-file mips are tightly packed, including a full compression block
 // for the 2x2 and 1x1 tail. This parser is independent of GPU features.
@@ -141,10 +143,27 @@ function completeMips(pixels,levels,first) {
   }
 }
 
+function convertSurface(data,format,from,target,destination,to) {
+  if (format===bgra8 && destination===dxt5) {
+    encodeBC3(data,from,target,to);
+    return true;
+  }
+  if (destination!==bgra8 || ![dxt1,dxt3,dxt5].includes(format)) return false;
+  expandBC(data,{format,levels:[{...from,offset:0}]},target,{levels:[{...to,offset:0}]});
+  return true;
+}
+
 export function d3dx(guest,graphics,bc=false) {
   const v=new DataView(guest.buffer,guest.byteOffset,guest.length);
   function call(name,args,thread,frame) {
     if (!signatures.has(name)) throw Error('unexpected D3DX method');
+    if (name==='D3DXLoadSurfaceFromSurface') {
+      const [dst,palette,rect,src,srcPalette,srcRect,filter,key]=args;
+      if (!dst || !src) return invalid;
+      if (palette || rect || srcPalette || srcRect || filter!==0xffffffff || key)
+        return {pending:'unsupported D3DX copy options'};
+      return graphics.copySurface(dst,src,convertSurface);
+    }
     const create=name==='D3DXCreateTextureFromFileInMemory';
     const [p,size,out]=create?args.slice(1):args;
     const end=out+(create?4:28);

@@ -17,7 +17,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
   com.ancestor(base,'7ea80c583c1d544d991db7d3e3c298ce',resource);
   com.define(texture,textureIID,methods,base);
   const {guest,get,put,span,retain,drop}=com;
-  const resources=new Map(),renderViews=new Map(),bindings=new Map();
+  const resources=new Map(),renderViews=new Map(),cpuViews=new Map(),bindings=new Map();
   function release(row) {
     if (--row.refs===0) row.dispose();
   }
@@ -130,9 +130,11 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
             case 'LockRect': return lock(i,a,b,c,f);
             case 'UnlockRect': return unlock(i);
           }
-        },()=>{renderViews.delete(l.surface);l.surface=0;drop(self);});
+        },()=>{renderViews.delete(l.surface);cpuViews.delete(l.surface);l.surface=0;drop(self);});
         if (render) renderViews.set(l.surface,{ptr:l.surface,texture:gpu.texture,mip:i,
           width:l.w,height:l.h,opaque:layout.opaque});
+        else cpuViews.set(l.surface,{level:l,format,start:ptr+l.offset,
+          changed(){ if (copy?.resident) upload(i,region(layout,l)); }});
         retain(self);
       }
       put(out,l.surface);
@@ -201,11 +203,24 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     put(out,self);
     return 0;
   }
+  function copySurface(dst,src,convert) {
+    const a=cpuViews.get(src),b=cpuViews.get(dst);
+    if (!a || !b) return {pending:'unsupported D3DX surface storage'};
+    if (a.level.lock || b.level.lock || src===dst) return invalid;
+    const from=a.level,to=b.level;
+    if (from.w!==to.w || from.h!==to.h) return {pending:'unsupported D3DX surface scaling'};
+    const source=guest.subarray(a.start,a.start+from.size),target=guest.subarray(b.start,b.start+to.size);
+    if (a.format===b.format) target.set(source);
+    else if (!convert(source,a.format,from,target,b.format,to))
+      return {pending:'unsupported D3DX surface conversion '+a.format+' to '+b.format};
+    b.changed();
+    return 0;
+  }
   function evict() {
     for (const {copy} of resources.values()) copy?.evict();
     return 0;
   }
-  return {create,evict,bind,clearBindings,sample,bound:stage=>bindings.has(stage),renderView:ptr=>renderViews.get(ptr),
+  return {create,copySurface,evict,bind,clearBindings,sample,bound:stage=>bindings.has(stage),renderView:ptr=>renderViews.get(ptr),
     hasTargets:()=>targets!==0 && [...resources.values()].some(r=>!r.pool && r.external),
     stats:()=>({live:resources.size,created,cpuBytes,uploads,uploadedBytes,targets,targetBytes})};
 }
