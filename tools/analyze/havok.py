@@ -536,3 +536,32 @@ def agent_methods(image,row,ins):
     require(digest.hexdigest()=='08978eb3ce269c7054f4cfc87ee26fd7fd9400df2ea3bfa372412452306fed47',
             'unexpected collision agent methods')
     return sorted(methods)
+
+
+def agent_heap(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x42717e and [ins(a) for a in (site-12,site-6,site-4,site-2,site)]==[
+        ('mov','ecx, dword ptr [0xb49468]'),('mov','eax, dword ptr [ecx]'),
+        ('push','0x1c'),('push','0xc'),('call','dword ptr [eax + 0x18]')],
+        'bad collision size class request')
+    require(ins(0x2f5ed1)==('mov','dword ptr [esi], 0xa39ea0') and
+            ins(0x344e5b)==('mov','dword ptr [0xb49468], esi') and
+            [word(image.data,0x639eb0+4*i) for i in range(4)]==
+            [0x6f4590,0x6f4610,0x744e70,0x744eb0],'bad heap size class slots')
+    for start in (0x744e70,0x744eb0):
+        require(code(image,start,start+30)==[
+            ('mov','eax, dword ptr [0xb54440]'),('mov','edx, dword ptr fs:[0x2c]'),
+            ('mov','eax, dword ptr [edx + eax*4]'),('mov','eax, dword ptr [eax + 0x19c]'),
+            ('test','eax, eax'),('jne',hex(start+30)),('mov','eax, dword ptr [0xb4946c]')],
+            'bad thread size class lookup')
+    require(code(image,0x744e8e,0x744ea9)==[
+        ('mov','edx, dword ptr [esp + 4]'),('mov','eax, dword ptr [eax + edx*4 + 0xbc]'),
+        ('mov','edx, dword ptr [ecx]'),('push','esi'),('mov','esi, dword ptr [esp + 0xc]'),
+        ('push','esi'),('push','eax'),('call','dword ptr [edx + 0x10]'),('pop','esi'),('ret','8')]
+        and code(image,0x744ece,0x744eee)==[
+        ('mov','edx, dword ptr [ecx]'),('push','esi'),('mov','esi, dword ptr [esp + 0x10]'),
+        ('push','esi'),('mov','esi, dword ptr [esp + 0x10]'),
+        ('mov','eax, dword ptr [eax + esi*4 + 0xbc]'),('push','eax'),
+        ('mov','eax, dword ptr [esp + 0x10]'),('push','eax'),('call','dword ptr [edx + 0x14]'),
+        ('pop','esi'),('ret','0xc')],'bad size class dispatch')
+    return [0x344e70,0x344eb0]

@@ -1645,5 +1645,10 @@
     "kind": "havok-agent-methods",
     "sourceRva": "0x0041D1D9",
     "evidence": "The eight stream adapters forward to slots 5 through 12. Match installed tables from the recovered factories and their constructors, checking only the first thirteen methods per table including the destructor."
+  },
+  {
+    "kind": "havok-agent-heap",
+    "sourceRva": "0x0042717E",
+    "evidence": "The agent cache miss requests size class 12, category 28 through the installed heap. Paired slots 6 and 7 translate the class with a thread-local or fallback size map before invoking slots 4 and 5."
   }
 ]
