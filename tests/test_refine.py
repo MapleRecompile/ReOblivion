@@ -140,3 +140,16 @@ class Evidence(unittest.TestCase):
         for key in ('rva','sourceRva','resetRva','tableVA','callRva'):
             with self.assertRaises(ValueError):
                 verify_seed(image,row | {key:hex(int(row[key],16)+4)},starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_owned_destructor_requires_guarded_field_and_table_reset(self):
+        image, _, _ = pe.load()
+        row = next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                   if r['kind']=='owned-destructor')
+        spans = [(0x2f8254,0x2f825a),(0x30f394,0x30f39e),(0x30f39e,0x30f3a4)]
+        starts = [a for a,b in spans]
+        mapping = {pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x2f8470,0x2f8254))
+        for key in ('rva','sourceRva','field','tableVA','callRva'):
+            with self.assertRaises(ValueError):
+                verify_seed(image,row | {key:hex(int(row[key],16)+4)},starts,mapping)

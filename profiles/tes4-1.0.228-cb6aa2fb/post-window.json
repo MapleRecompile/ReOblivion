@@ -145,5 +145,14 @@
     "tableVA": "0x00A3EFC4",
     "callRva": "0x0033914D",
     "evidence": "Observed the last release of the display options receiver at 0073914D, returning to 0073914F. Constructor and destructor store the same table. Slot zero calls 00738CF0, checks the low bit of the stack argument, then returns with ret 4."
+  },
+  {
+    "kind": "owned-destructor",
+    "rva": "0x002F8470",
+    "sourceRva": "0x002F8254",
+    "tableVA": "0x00A3A468",
+    "field": "0x1E8",
+    "callRva": "0x0030F3A2",
+    "evidence": "In display options cleanup, the receiver from [ESI+1E8] holds 00A3A468 at 0070F3A2. Slot zero tests the delete flag, restores that same table and returns to 0070F3A4 with ret 4."
   }
 ]

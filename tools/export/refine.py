@@ -90,6 +90,25 @@ def verify_seed(image,row,starts,mapping):
                 ins(call-6)==('mov','eax, dword ptr [esi]') and
                 ins(call-4)==('push','1') and ins(call-2)==('mov','ecx, esi') and
                 ins(call)==('call','dword ptr [eax]'),'unverified deleting destructor')
+    elif row['kind']=='owned-destructor':
+        table=int(row['tableVA'],16)
+        call=int(row['callRva'],16)
+        field=int(row['field'],16)
+        # Verify the guarded member access and the target's own scalar
+        # deleting-destructor prologue, including its vptr reset.
+        require(inside(RDATA,table-BASE,4) and table%4==0 and
+                word(image.data,table-BASE)==BASE+pc and
+                ins(source)==('mov',f'dword ptr [eax], {table:#x}') and
+                ins(call-14)==('mov',f'ecx, dword ptr [esi + {field:#x}]') and
+                ins(call-8)==('test','ecx, ecx') and
+                ins(call-6)==('je',hex(BASE+call+2)) and
+                ins(call-4)==('mov','eax, dword ptr [ecx]') and
+                ins(call-2)==('push','1') and ins(call)==('call','dword ptr [eax]') and
+                list(image.md.disasm_lite(image.data[pc:pc+14],BASE+pc))==[
+                    (BASE+pc,5,'test','byte ptr [esp + 4], 1'),
+                    (BASE+pc+5,1,'push','esi'),(BASE+pc+6,2,'mov','esi, ecx'),
+                    (BASE+pc+8,6,'mov',f'dword ptr [esi], {table:#x}')],
+                'unverified owned destructor')
     elif row['kind']=='singleton-vtable':
         getter=int(row['getterRva'],16)
         ptr=int(row['pointerVA'],16)
