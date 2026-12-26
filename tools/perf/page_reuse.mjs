@@ -44,9 +44,26 @@ export function pageReuse(capacities=[512,1024,1536]) {
       }
     }
   }
+  // IDs are monotonic in first-use order. Resolve the winning interval
+  // once, outside the read path, without logging every touch.
+  function peakRanges({baseline,intervals,peak}) {
+    const start=intervals.slice(0,peak.present-1).reduce((n,k)=>n+k,baseline);
+    return Object.fromEntries(Object.keys(peak.files).sort().map(name=>{
+      const pages=[];
+      for (const [index,id] of files.get(name))
+        if (id>=start && id<start+peak.pages) pages.push(index);
+      const runs=[];
+      for (const page of pages.sort((a,b)=>a-b)) {
+        const last=runs.at(-1);
+        if (last && last[0]+last[1]===page) last[1]++;
+        else runs.push([page,1]);
+      }
+      return [name,runs];
+    }));
+  }
   function snapshot() {
     const firstUse=demand && {baseline:demand.baseline,intervals:[...demand.intervals],
-      peak:demand.peak,pending:Object.fromEntries(demand.pending)};
+      peak:demand.peak && {...demand.peak,ranges:peakRanges(demand)},pending:Object.fromEntries(demand.pending)};
     return {pageBytes,touches,unique,...(firstUse?{firstUse}:{}),files:Object.fromEntries(
       [...files].map(([name,ids])=>[name,ids.size])),
       lru:caches.map(({pages,reloads})=>({pages,reloads,hits:touches-unique-reloads}))};

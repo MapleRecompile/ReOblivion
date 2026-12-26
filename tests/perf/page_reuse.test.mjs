@@ -36,10 +36,26 @@ test('first-use bursts exclude warm and reloaded pages and separate unfinished i
   read('B',131072);
   const {unique,firstUse}=pages.snapshot();
   assert.equal(unique,8);
-  assert.deepEqual(firstUse,{baseline:1,intervals:[0,3,3],peak:{present:2,pages:3,files:{b:2,c:1}},
+  assert.deepEqual(firstUse,{baseline:1,intervals:[0,3,3],peak:{present:2,pages:3,files:{b:2,c:1},ranges:{b:[[0,2]],c:[[0,1]]}},
     pending:{b:1}});
   assert.deepEqual(before.firstUse.intervals,[0,3]);
   assert.deepEqual(before.firstUse.pending,{});
   pages.startDemand();
   assert.deepEqual(pages.snapshot().firstUse,{baseline:8,intervals:[],peak:null,pending:{}});
+});
+
+test('peak ranges preserve file gaps and ignore access order, earlier pages and pending reads',()=>{
+  const trace=pageReuse([1]);
+  const touch=(...indexes)=>indexes.forEach(i=>trace.read({name:'Textures',offset:65536*i,size:1}));
+  touch(2);
+  trace.startDemand();
+  touch(7);
+  trace.present();
+  touch(10,2,8,6,5,7,5,9);
+  trace.present();
+  touch(4);
+  const snapshot=trace.snapshot();
+  assert.deepEqual(snapshot.firstUse.peak.ranges,{textures:[[5,2],[8,3]]});
+  snapshot.firstUse.peak.ranges.textures[0][0]=99;
+  assert.equal(trace.snapshot().firstUse.peak.ranges.textures[0][0],5);
 });
