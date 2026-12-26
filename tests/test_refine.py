@@ -1060,6 +1060,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_heap_factories_verify_list_outputs_and_sizes(self):
+        from tools.analyze.allocator import heap_factories
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='heap-factories')
+        spans=[(0x38ccb0,0x38ccf7)]+[(r,r+21) for r in (
+            0x5cc390,0x5d2d30,0x5d9da0,0x5dc190,0x5dc270,0x5dc2c0,0x5dc2e0,0x5dc300,0x5dc320)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return heap_factories(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x34bcd0,0x38cdc0,0x40eb30,0x417f40,0x4360b0,0x438a90,0x43ab40,0x43eaa0])
+        for at in (0x38cce0,0x38cceb,0x38ccf0,0x5dc326,0x5dc310,0x6d1ed4,0x6d1edc,0x74eaf8,0x43eaab,0x43eab3):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

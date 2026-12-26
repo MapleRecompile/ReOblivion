@@ -1,6 +1,6 @@
 """Validate the aligned heap adapter installed after the sky meshes load."""
 from tools.analyze.pe import BASE, require
-from tools.analyze.evidence import RDATA, inside, word
+from tools.analyze.evidence import RDATA, inside, word, crt_seeds
 
 
 def aligned_heap(image,row,ins):
@@ -38,3 +38,48 @@ def aligned_heap(image,row,ins):
                     ops[heap+1]==('jmp' if pop=='4' else 'call','0x401dd0'),'bad aligned free')
         require(ops[-1]==('ret',pop),'bad heap stack cleanup')
     return sorted({va-BASE for va in slots})
+
+
+# CRT initializer RVA, registration, output cell, factory, category, allocation size.
+# Two distinct cells deliberately reuse the same factory.
+REGISTRATIONS=(
+    (0x5cc390,0xad0f80,0xb49788,0x74bcd0,0x32,24),
+    (0x5d2d30,0xad14f8,0xb4b9f0,0x78cdc0,0x15,8),
+    (0x5d9da0,0xad1948,0xb4d850,0x80eb30,0x15,20),
+    (0x5dc190,0xad1e4c,0xb4ea08,0x817f40,0x15,28),
+    (0x5dc270,0xad1e78,0xb4eaa8,0x8360b0,0x15,20),
+    (0x5dc2c0,0xad1e84,0xb4ead4,0x838a90,0x15,8),
+    (0x5dc2e0,0xad1e98,0xb4eaf4,0x83ab40,0x32,28),
+    (0x5dc300,0xad1ec8,0xb4eaf8,0x83eaa0,0x15,20),
+    (0x5dc320,0xad1ed4,0xb4eafc,0x83eaa0,0x15,20),
+)
+
+
+def heap_factories(image,row,ins):
+    head='dword ptr [0xb4d0fc]'
+    require(int(row['sourceRva'],16)==0x38ccdf and
+            ins(0x38ccb5)==('mov','esi, '+head) and
+            ins(0x38ccd8)==('mov','eax, dword ptr [esi + 8]') and
+            ins(0x38ccdb)==('cmp','dword ptr [eax], ebp') and
+            ins(0x38ccdd)==('jne','0x78ccee') and ins(0x38ccdf)==('call','dword ptr [esi]') and
+            ins(0x38cce9)==('mov','ecx, dword ptr [esi + 8]') and
+            ins(0x38ccec)==('mov','dword ptr [ecx], eax') and
+            ins(0x38ccee)==('lea','edi, [esi + 4]') and ins(0x38ccf1)==('mov','esi, dword ptr [edi]') and
+            ins(0x38ccf5)==('jne','0x78ccd8'),'bad factory traversal')
+    roots={r for r,kind,_ in crt_seeds(image) if kind=='crt-cpp'}
+    for r,node,cell,factory,category,size in REGISTRATIONS:
+        require(r in roots and ins(r)==('mov','eax, '+head) and
+                ins(r+5)==('mov',f'dword ptr [{node+4:#x}], eax') and
+                ins(r+10)==('mov',f'{head}, {node:#x}') and ins(r+20)==('ret','') and
+                [word(image.data,node-BASE+k) for k in (0,4,8)]==[factory,0,cell] and
+                word(image.data,cell-BASE)==0,'bad heap factory registration')
+        start=factory-BASE
+        ops=[(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[start:start+24],factory)]
+        amount=str(size) if size<10 else hex(size)
+        header=6 if factory==0x817f40 else 5
+        require(len(ops)>header and ops[:5]==[('mov','ecx, dword ptr [0xb49468]'),('mov','eax, dword ptr [ecx]'),
+                         ('push',hex(category)),('push',amount),
+                         ('call','dword ptr [eax + 0x10]')] and
+                (header==5 or ops[5]==('xor','ecx, ecx')) and
+                ops[header]==('mov',f'word ptr [eax + 4], {amount}'),'bad factory allocation')
+    return sorted({entry[3]-BASE for entry in REGISTRATIONS})

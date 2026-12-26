@@ -1005,5 +1005,10 @@
     "sourceRva": "0x002F5ED1",
     "tableVA": "0x00A39EA0",
     "evidence": "006F5ED1 installs the heap table. 0078D310 passes the adapter to 00744E30, then calls slot 4 through the same global with size 8. The first six slots form three allocation and release pairs sharing a one-byte alignment prefix."
+  },
+  {
+    "kind": "heap-factories",
+    "sourceRva": "0x0038CCDF",
+    "evidence": "Nine CRT initializers prepend three-word nodes to 00B4D0FC. The startup loop calls through the first word when the output is null and stores the object through the third. All eight distinct factories use the installed heap, slot 4, and write their allocation size to the object header."
   }
 ]
