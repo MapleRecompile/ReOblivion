@@ -1720,5 +1720,10 @@
     "kind": "blend-accum",
     "sourceRva": "0x002FF483",
     "evidence": "NiBlendAccumTransformInterpolator constructs one 104-byte accumulator per input and releases the array before the base destructor. The vtable has 43 entries followed by a null word."
+  },
+  {
+    "kind": "array-elements",
+    "sourceRva": "0x000010A2",
+    "evidence": "Six more reachable calls to the forward array constructor pass four constant element initializers. Check the precise argument sequence and stride at each call site before adding entries."
   }
 ]

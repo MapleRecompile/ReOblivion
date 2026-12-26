@@ -2038,3 +2038,32 @@ def blend_accum(image,row,ins):
             'ade64b64c38ee5828d05c2138430238d71bedc964e44fcebc2f151ae1bdff865',
             'bad accumulator methods or element initialization')
     return sorted({0x2ff310,*slots})
+
+
+def array_elements(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x10a2 and [ins(i) for i in (0x1088,0x108d,0x1092,0x10a0,site,
+            0x10a4,0x10a7,0x10ad)]==[
+        ('mov','ebx, dword ptr [esp + 0x14]'),('mov','ebp, dword ptr [esp + 0x10]'),
+        ('mov','esi, dword ptr [esp + 0x10]'),('mov','ecx, esi'),('call','ebx'),
+        ('add','esi, ebp'),('jne','0x4010a0'),('ret','0x10')],'bad forward array constructor')
+    digest=hashlib.sha256()
+    for start,end,target,count,stride,base in (
+            (0x270f1b,0x270f33,0x4ea260,'6',48,'ecx'),
+            (0x352b85,0x352b98,0x751f60,'3',12,'ecx'),
+            (0x352d5a,0x352d6c,0x751f60,'ebx',12,'ecx'),
+            (0x352f56,0x352f68,0x751f60,'ebx',12,'edx'),
+            (0x3b464c,0x3b465f,0x7b4450,'esi',20,'ebx'),
+            (0x5424d7,0x5424e5,0x93f7a0,'esi',72,'ebp')):
+        body=image.data[start:end]
+        pushes=[ins(va-BASE) for va,_,op,_ in image.md.disasm_lite(body,BASE+start) if op=='push']
+        require(pushes==[('push',s) for s in (hex(target),count,hex(stride),base)]
+                and ins(end-5)==('call','0x401080'),'bad array element registration')
+        digest.update(body)
+    spans=((0xea260,0xea26b),(0x351f60,0x351f6f),(0x3b4450,0x3b446d),(0x53f7a0,0x53f7d6))
+    for start,end in spans:
+        digest.update(image.data[start:end])
+    require(digest.hexdigest()=='b0418e200e85d64e2e11e74a4dfb128702142901ef9b2bc5a90a6cb71e9bdfda',
+            'changed array setup or element initialization')
+    return [start for start,_ in spans]
