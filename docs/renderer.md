@@ -145,6 +145,20 @@ node tests/host/input.mjs --clouds --vanilla
 2. **两张纹理。** 在 Textures - Compressed.bsa 内先后读取 `textures/sky/CloudsClear.dds` 和 `textures/sky/CloudsCloudy.dds`。偏移分别是 982,322,621 和 975,138,540，压缩成员为 1,181,087 和 1,132,986 B。各自解压后为 1,398,256 B，含 128 B 文件头。核对 1024 × 1024 DXT5 到 1 × 1 的 11 级数据。Chrome 的 BC 路径累计创建 29 张纹理、上传 116 层，核对 10,028,336 B 客体数据。
 3. **链接。** 在 NiStream 退出临界区时核对根节点的两个 NiTriStrips 子节点，分别含 289、145 个顶点。数据头记录的三角形数为 771 和 342。检查覆盖加载和链接，尚未确认云层绘制。
 
+### Havok 初始化
+
+[Chrome 检查](../reports/tes4-1.0.228-cb6aa2fb/havok-streamed.json)对应 331,098 个入口的构建。它在云层模型加载后继续执行，检查 Havok 的注册和内存初始化。该阶段还没有验证物理模拟、碰撞或场景帧率。
+
+```sh
+node tests/host/input.mjs --havok --bc
+node tests/host/input.mjs --havok --vanilla
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --havok
+```
+
+1. **分配器与对象。** 0078D310 安装对齐分配器。009DC300 与 009DC320 注册同一工厂，但使用不同结果地址。验收核对 9 个对象的地址互异、16 B 对齐、大小和虚表。静态证据和异常输入测试见 [allocator.py](../tools/analyze/allocator.py) 与 [test_refine.py](../tests/test_refine.py)。
+2. **三张注册表。** 00835F10 从两个以空指针结束的数组逐项注册，先处理 94 个类描述和 76 个类型记录，再配对 76 项。验收按输入指针独立构造预期键值，线性扫描三张容量各为 256 的表，检查错配、重复和缺失。没有调用客体的散列或查询函数。
+3. **线程内存。** 从主线程 TEB 找到静态 TLS 向量和偏移 0x19C 的分配器，校验它与全局备用实例不同且虚表一致。客体配置的半开区间为 [0xAE8080, 0xB48080)，大小 384 KiB。验收在观察到区间已配置后停止。
+
 尚未完成 B1 规定的主菜单 120 帧、选项和新游戏交互。
 
 ## 边界与后续依赖
