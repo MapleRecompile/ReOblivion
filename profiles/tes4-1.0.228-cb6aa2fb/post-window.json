@@ -788,5 +788,16 @@
         "after": "0x44414853"
       }
     ]
+  },
+  {
+    "kind": "guarded-switches",
+    "sites": [
+      "0x004559D0",
+      "0x0048296A",
+      "0x00486F52",
+      "0x004A0702",
+      "0x004A2FA0"
+    ],
+    "evidence": "Effect setup reads the selector at +A4, bounds it by 4 and calls the first of five branches at 008A0709. Include the small bounded sky, water and decal dispatches. Larger material permutations remain separate."
   }
 ]
