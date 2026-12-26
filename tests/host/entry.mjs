@@ -80,3 +80,23 @@ const cs=dynamic.handle();
 assert.equal(cs.symbol,'kernel32.dll!InitializeCriticalSectionAndSpinCount');
 assert.equal(cs.handled,false);
 console.log(cs.symbol,[0,4,8].map(i=>get(regs[4]+i).toString(16)));
+
+const { criticalSections }=await import('../../web/host/critical.mjs');
+const critical=criticalSections(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()));
+const locking=startupHost(w,imports,{heaps,modules,critical,version:XP_FIXTURE});
+assert.equal(locking.handle().next,0x97005a);
+assert.equal(get(0xb544e8+4),0xffffffff);
+assert.equal(get(0xb544e8+20),4000);
+let final;
+for (let i=0;i<128;i++) {
+  const reason=w.run(2000);
+  final=reason===2 ? locking.handle() : {reason,pc:w.pc()};
+  if (!final.handled) break;
+}
+console.log(final,critical.count(),heaps.stats(),w.last().toString(16));
+assert.equal(critical.count(),14);
+assert.equal(final.symbol,'kernel32.dll!GetProcAddress');
+assert.equal(final.reason,'unbound-export');
+assert.equal(get(regs[4]),0x968222);
+assert.equal(get(regs[4]+8),0xa61520);
+assert.equal(new TextDecoder().decode(new Uint8Array(w.memory.buffer,w.guest()+0xa61520,9)),'FlsAlloc\0');

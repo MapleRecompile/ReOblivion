@@ -3,7 +3,7 @@
 export const XP_FIXTURE = Object.freeze({ major: 5, minor: 1, build: 2600, platform: 2,
                                          servicePack: 'Service Pack 3' });
 
-export function startupHost(w, imports, { version, heaps, modules } = {}) {
+export function startupHost(w, imports, { version, heaps, modules, critical, thread=1 } = {}) {
   const stubs = new Map();
   for (const item of imports) {
     const id = Number(item.stubVA);
@@ -34,12 +34,14 @@ export function startupHost(w, imports, { version, heaps, modules } = {}) {
     const symbol = slot.dll + '!' + (slot.name ?? '#' + slot.ordinal);
     const pending = reason => ({ handled: false, pc, symbol, reason });
     const heapWords = slot.dll === 'kernel32.dll' ? heaps?.words(slot.name) : undefined;
+    const csWords = slot.dll === 'kernel32.dll' ? critical?.words(slot.name) : undefined;
+    const contract = heapWords ?? csWords;
     const resolve = modules && symbol === 'kernel32.dll!GetProcAddress';
-    const words = heapWords ?? (resolve ? 2 : 1);
-    if (!heapWords && !resolve && !['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
+    const words = contract ?? (resolve ? 2 : 1);
+    if (!contract && !resolve && !['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
       return pending('unimplemented');
-    if ((slot.callingConvention ?? (heapWords && 'stdcall')) !== 'stdcall' ||
-        (slot.stackWords ?? heapWords) !== words)
+    if ((slot.callingConvention ?? (contract && 'stdcall')) !== 'stdcall' ||
+        (slot.stackWords ?? contract) !== words)
       throw Error('unexpected startup signature');
     const esp = cpu.getUint32(16, true);
     const cleanup = 4 * (words+1);
@@ -47,8 +49,14 @@ export function startupHost(w, imports, { version, heaps, modules } = {}) {
     const next = read(esp), arg = read(esp + 4);
     if (next < base || next >= imageEnd) throw RangeError('return PC');
     let eax;
-    if (heapWords) {
-      eax = heaps.call(slot.name, Array.from({length:words}, (_,i)=>read(esp+4+4*i)));
+    if (contract) {
+      const args = Array.from({length:words}, (_,i)=>read(esp+4+4*i));
+      if (heapWords) eax = heaps.call(slot.name,args);
+      else {
+        const result = critical.call(slot.name,args,thread);
+        if (result.waitFor) return { ...pending('wait'), owner:result.waitFor };
+        eax = result.eax;
+      }
     } else if (resolve) {
       eax = modules.address(arg,read(esp+8));
       if (eax === undefined) return pending('unbound-export');
