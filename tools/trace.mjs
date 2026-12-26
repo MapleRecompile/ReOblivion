@@ -20,6 +20,8 @@ mark('instantiate');
 const readStats={};
 const forms=process.argv.includes('--trace-forms');
 const worldRun=process.argv.includes('--trace-new-game');
+const noWorldFX=process.argv.includes('--no-world-fx');
+if (noWorldFX && !worldRun) throw Error('--no-world-fx needs --trace-new-game');
 if (worldRun && (!forms || !process.argv.includes('--unregistered-graph') || process.argv.includes('--menu-run')))
   throw Error('--trace-new-game needs --trace-forms --unregistered-graph without --menu-run');
 const menuRun=worldRun || process.argv.includes('--menu-run');
@@ -158,7 +160,7 @@ for (let slice=0;slice<(forms?45000:8192);slice++) {
   if (newGame?.result.entry && build.startPresent===undefined) {
     if (stop.pc!==newGame.result.entry || stop.reason!=='budget') throw Error('New Game stop mismatch');
     build.startPresent=build.presents;
-    newGame.continueRun();
+    newGame.continueRun({noWorldFX});
   }
   if (stop.reason==='io') { await stop.ready; continue; }
   if (!['budget','call-budget'].includes(stop.reason)) break;

@@ -45,5 +45,10 @@ export function newGameRoute(w,heap) {
       if (n===down+2) rt.receiveInput({type:'mouseup',button:0});
     }
   }
-  return {driver:watch.driver,provider:wave.provider,present,result,continueRun:()=>watch.enable(false)};
+  function continueRun({noWorldFX=false}={}) {
+    if (!result.entry) throw Error('New Game not confirmed');
+    watch.enable(false);
+    if (noWorldFX) result.worldFXUnavailable=wave.declineWorldFX();
+  }
+  return {driver:watch.driver,provider:wave.provider,present,result,continueRun};
 }

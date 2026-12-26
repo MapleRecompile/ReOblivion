@@ -37,7 +37,7 @@ export function watchMenu(w,visit) {
 // perform its own fallback directory probes. Never claim an open handle.
 export function unavailableMenuWave(w) {
   const guest=new Uint8Array(w.memory.buffer,w.guest(),w.capacity());
-  let opens=0;
+  let opens=0,world;
   const provider={dll:'winmm.dll',words:name=>name==='mmioOpenA'?3:undefined,
     call(name,[p,info,flags],thread,frame) {
       if (name!=='mmioOpenA' || flags!==0x10000 || p<65536 || p>=guest.length ||
@@ -48,13 +48,18 @@ export function unavailableMenuWave(w) {
       const data=guest.subarray(p,p+260),n=data.indexOf(0);
       if (n<=0 || data.subarray(0,n).some(x=>x>127)) return {pending:'invalid wave name'};
       const path=new TextDecoder().decode(data.subarray(0,n)).replaceAll('\\','/');
+      if (world && /^data\/sound\/fx\/(?:[a-z0-9_-]+\/){1,6}[a-z0-9_-]+\.wav$/i.test(path)) {
+        if (world.length>=128) return {pending:'world FX request limit'};
+        world.push(path.toLowerCase());
+        return {eax:0};
+      }
       if (path.toLowerCase()!=='data/sound/fx/ui/ui_message.wav' &&
           !/^data\/sound\/fx\/ui\/menu\/(?:focus\/ui_menu_focus_\d\d|ui_menu_ok|ui_menu_cancel|ui_menu_prevnext)\.wav$/i.test(path))
         return {pending:'unknown menu wave path '+path};
       if (++opens>32) return {pending:'menu wave request limit'};
       return {eax:0};
     }};
-  return {provider,get opens(){return opens;}};
+  return {provider,get opens(){return opens;},declineWorldFX(){return world??=[];}};
 }
 
 // Drive Options and Return using the coordinates measured at 640x480. The

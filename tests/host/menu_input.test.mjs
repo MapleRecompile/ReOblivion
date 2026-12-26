@@ -46,6 +46,17 @@ test('wave diagnostic only declines known menu requests from the observed call s
   for (const r of [call(ok,0),call(ok,65536,0x400000),call(prefix+'../ui_menu_ok.wav'),call('other.wav')])
     assert.ok(r.pending);
   assert.equal(probe.opens,3);
+  const torch='data/sound/fx/ambient/fire_torchmounted_lp/amb_torchmounted_lp_01.wav';
+  assert.ok(call(torch).pending);
+  const log=probe.declineWorldFX();
+  for (const denied of [call(torch,0),call(torch,65536,0x400000),call('data/sound/fx/../x.wav'),
+    call('data/music/a.wav'),call(torch+'.bak')]) assert.ok(denied.pending);
+  assert.deepEqual(call(torch.toUpperCase()),{eax:0});
+  assert.deepEqual(log,[torch]);
+  for (let i=1;i<128;i++) assert.deepEqual(call(torch),{eax:0});
+  assert.match(call(torch).pending,/limit/);
+  assert.equal(log.length,128);
+  assert.equal(probe.opens,3);
 });
 
 test('New Game requires the matching dialog, tile, ordered replies and native caller',async()=>{
@@ -59,6 +70,7 @@ test('New Game requires the matching dialog, tile, ordered replies and native ca
     put(w.regs()+4,owner);
     put(w.regs()+16,sp);
     const route=newGameRoute(w,{startVA:0x10000,endVA:0x30000});
+    assert.throws(()=>route.continueRun({noWorldFX:true}),/not confirmed/);
     route.present({receiveInput(){}},6,19);
     for (const id of [5,4]) {
       put(sp,0x575ac0);
@@ -88,6 +100,8 @@ test('New Game requires the matching dialog, tile, ordered replies and native ca
     put(0xad51d4,0x18000);
     put(0x187f4,fault==='flag'?0:1);
     route.driver.run(1);
+    route.continueRun({noWorldFX:true});
+    assert.deepEqual(route.result.worldFXUnavailable,[]);
     return route.result;
   }
   for (const fault of ['callback','tile']) assert.throws(()=>exercise(fault),/unexpected message click/);
