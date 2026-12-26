@@ -642,3 +642,23 @@ node tests/post_window.mjs
 - [两次相同构建的冷启动记录](../reports/tes4-1.0.228-cb6aa2fb/support-local-trace.json)使用 3b55d17 的 Wasm 和 358d62d 的统计代码。两次均在确认后完成 95 次模拟呈现，分别记录到 4 和 5 次空纹理层绘制，随后线程 3 在 00751247 调用球体边界方法 007D3D00，返回点为 0075124A。报告中的 support 是临时构建名，复测时可替换为对应版本的 post。
 - 两次峰值分别出现在第 74 和 73 个区间。按文件比较全部页号，集合相同。报告中 ranges 每项是从零开始的逻辑页号和连续页数。模型 16 页分布在 9 段，纹理 203 页分布在 18 段，最长一段从 16635 页开始，长 85 页。单次读取这段涉及约 5.31 MiB 原始页容量。
 - 这些页只用于定位候选热点。预取时还要按 Mod 提供者、内容版本、压缩后物理位置及缓存命中筛选。平衡模式的预取上限为 2 MiB，单次突发上限为 256 KiB。不能把逻辑连续页直接拼成一次 R2 请求，也不能用呈现序号触发预取。
+
+### 球形碰撞构建与当前停止点
+
+构建含 371,672 个基本块、336 个分派单元。球形构造函数在偏移 12 处写入半径。测试将实例挂到带旋转和位移的角色碰撞体上，按三个半径和世界容差组合检查边界及相邻内存。以下两条路径使用相同的 Wasm，原版 1.0.228 和测试插件 Check.esp，音视频均走不可用路径。
+
+- [本地 Chrome 分块验收](../reports/tes4-1.0.228-cb6aa2fb/sphere-streamed.json)使用 WebGPU 和 BC 纹理。取消后再次确认新游戏，检查连续 16 次加载呈现。仅加载阶段在 8,108 ms 内收到 10,293,599 B，峰值在途 152,064 B。100 ms 和 1 s 窗口峰值分别为 327,680 和 2,029,056 B。窗口统计包含按需读取，与调度器的单次令牌额度含义不同。此次测试使用本地 HTTP 服务，无法据此推断公网 R2 表现或实景帧率。
+- [本地模拟显示跟踪](../reports/tes4-1.0.228-cb6aa2fb/sphere-local-trace.json)从 186 次呈现走到 281 次。确认后累计 95 次加载呈现。访问 2,390 个不同的逻辑页，32、64、96 MiB 缓存回放分别重读 15、6、0 页。第 74 个区间的 219 页和前两次记录完全一致。该跟踪仍有 5 项图形接口和 21 项世界特效不可用。
+- 线程 1 经 006FDC07 调用虚表 00A3C5D0 的第 6 项，目标 007104E0 尚未映射，返回点 006FDC0A。009CA895 的类型名和 007103A0 返回的类型对象指向 bhkBlendCollisionObjectAddRotation。下一步核对分配 76 B、基类构造 00710700、复制助手 00710630 和偏移 40 处的 9 个旋转分量。这个运行时派生类与模型文件中声明的 bhkBlendCollisionObject 需要分开处理。
+- 复查原版模型归档后，8,026 个 Gamebryo NIF 和 1,843 个 KF 的 120 种声明均已匹配配置。这里只验证了类型声明和工厂入口。另有 6 个旧版 NetImmerse NIF，5 个标记模型使用内嵌名称，1 个有独立类型目录，其中 BSKeyframeController 和 NiKeyframeData 未直接匹配当前名称表。
+
+复测命令
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+node tests/post_window.mjs
+node tools/trace.mjs build/post generated/post/initializers/initializers.json \
+  --trace-forms --unregistered-graph --trace-new-game --no-world-fx
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --packed --loading-assets
+```

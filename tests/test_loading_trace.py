@@ -10,12 +10,23 @@ def recorded(stage):
 
 
 class LoadingTraceTests(unittest.TestCase):
-    def test_three_capture_points(self):
+    def test_loading_capture_points(self):
         for name, strips, assets in [('new-game', False, False), ('loading-strips', True, False),
-                                     ('loading-assets', True, True)]:
+                                     ('loading-assets', True, True), ('sphere', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
+
+    def test_sphere_build_and_local_stop(self):
+        report = recorded('sphere')
+        local = json.loads((REPORT/'sphere-local-trace.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'], local['wasmSha256'])
+        self.assertEqual(local['stop']['pc'], '0x7104e0')
+        self.assertEqual(local['stop']['returnPC'], '0x6fdc0a')
+        self.assertEqual(local['frames']['strips'], local['presentCalls']-local['startPresent'])
+        previous = json.loads((REPORT/'support-local-trace.json').read_bytes())
+        self.assertEqual(local['pageReuse']['firstUse']['peak']['ranges'],
+                         previous['pageReuse']['firstUse']['peak']['ranges'])
 
     def test_incomplete_swap_or_unaccounted_bytes(self):
         for change in ('strip', 'blank', 'start', 'missing', 'overflow', 'empty'):
