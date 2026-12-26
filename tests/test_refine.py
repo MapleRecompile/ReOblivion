@@ -335,3 +335,19 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_interleaved_member_array_argument_validation(self):
+        image, _, _ = pe.load()
+        rows=[r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+              if r['kind']=='member-array']
+        self.assertEqual(len(rows),3)
+        for row in rows:
+            start=int(row['sourceRva'],16)-5
+            end=int(row['callRva'],16)+5
+            starts=[start,0x562f7f]
+            mapping={pe.hx(start):dict(endRva=pe.hx(end)),pe.hx(0x562f7f):dict(endRva='562f82')}
+            self.assertEqual(verify_seed(image,row,starts,mapping),(int(row['rva'],16),start+5))
+            for bad in ({'count':row['count']-1},{'stride':4},{'offset':'0x1'},{'rva':'0x2000'}):
+                with self.assertRaises(ValueError):
+                    verify_seed(image,row | bad,starts,mapping)

@@ -157,6 +157,30 @@ def verify_seed(image,row,starts,mapping):
                 ins(call-0x13)==('lea','eax, [esp + 0x60]') and
                 ins(call-0xf)==('push','eax') and
                 ins(call)==('call','dword ptr [0x9eb29c]'),'unverified WNDCLASS procedure')
+    elif row['kind']=='member-array':
+        # Only five stack arguments. The compiler may interleave stores to
+        # locals and exception state, but must not clobber the LEA register.
+        call=int(row['callRva'],16)
+        count,stride,offset=row['count'],row['stride'],int(row['offset'],16)
+        require(0<count<=256 and 0<stride<=256 and 0<=offset<offset+count*stride<=0x1000
+                and 0<call-source<=40 and ins(call)==('call','0x962f5b') and
+                ins(0x562f7f)==('call','dword ptr [ebp + 0x14]'),'invalid member array helper')
+        def immediate(v):
+            return str(v) if v<10 else hex(v)
+        run=[]
+        end=source-5
+        for va,n,op,arg in image.md.disasm_lite(image.data[source-5:call],BASE+source-5):
+            end=va-BASE+n
+            require(ins(va-BASE)==(op,arg),'unverified array instruction')
+            if op=='mov' and (arg=='esi, ecx' or re.fullmatch(
+                    r'(byte|dword) ptr \[(esp \+ 0x[0-9a-f]+|esi)\], (esi|[012])',arg)):
+                continue
+            run.append((op,arg))
+        require(end==call and len(run)==6 and run[:4]==[('push',hex(int(row['destructorVA'],16))),
+                ('push',hex(BASE+pc)),('push',immediate(count)),('push',immediate(stride))] and
+                run[5][0]=='push' and run[5][1] in ('eax','edx','ebp','ecx') and
+                run[4]==('lea',f'{run[5][1]}, [esi + {immediate(offset)}]'),
+                'wrong constructor arguments')
     elif row['kind']=='embedded-array':
         require(ins(source-5)==('push','0x546310') and ins(source)==('push',hex(BASE+pc)) and
                 ins(source+5)==('push','4') and ins(source+7)==('mov','esi, ecx') and

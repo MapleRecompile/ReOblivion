@@ -295,5 +295,38 @@
     "rva": "0x00072300",
     "sourceRva": "0x0014710C",
     "evidence": "After closing RendererInfo, 0054711B invokes the CRT array helper with this+8, stride 24, count 4, constructor 00472300 and destructor 00546310. The first element returns to 00962F82."
+  },
+  {
+    "kind": "member-array",
+    "rva": "0x005587C0",
+    "sourceRva": "0x0014736E",
+    "callRva": "0x00147383",
+    "destructorVA": "0x005470D0",
+    "offset": "0x98",
+    "count": 4,
+    "stride": 16,
+    "evidence": "The post-renderer object constructs a member array of 4 entries with stride 16 through 00962F5B. Check the complete argument sequence and the register holding the member address."
+  },
+  {
+    "kind": "member-array",
+    "rva": "0x001465C0",
+    "sourceRva": "0x00146A9C",
+    "callRva": "0x00146AB2",
+    "destructorVA": "0x00546280",
+    "offset": "0x4",
+    "count": 5,
+    "stride": 120,
+    "evidence": "The post-renderer object constructs a member array of 5 entries with stride 120 through 00962F5B. Check the complete argument sequence and the register holding the member address."
+  },
+  {
+    "kind": "member-array",
+    "rva": "0x00146650",
+    "sourceRva": "0x00146ADE",
+    "callRva": "0x00146AF3",
+    "destructorVA": "0x00546340",
+    "offset": "0x4DC",
+    "count": 25,
+    "stride": 56,
+    "evidence": "The post-renderer object constructs a member array of 25 entries with stride 56 through 00962F5B. Check the complete argument sequence and the register holding the member address."
   }
 ]
