@@ -3,7 +3,7 @@ from collections import Counter
 import hashlib
 import json
 import re
-from types import SimpleNamespace
+from tools.export.extended import translator
 
 from tools.analyze import pe
 from tools.export.fp import X87Adapter
@@ -25,7 +25,7 @@ def audit():
     pe.require(sha(path)==baseline['cfgSha256'],'stale CFG')
     image,kit,kit_root=pe.load()
     from recompcore.translate import translate_block
-    engine=kit.Translator(image,set(),SimpleNamespace(eager_flags=True,x87_direct=True))
+    engine=translator(kit,image)
     adapter=X87Adapter(kit_root)
     exits,errors,helpers=Counter(),Counter(),Counter()
     digest=hashlib.sha256()

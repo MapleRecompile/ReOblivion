@@ -8,7 +8,7 @@ from tools.diff.synthetic import COUNT, PAGE, PC, RUN, SAMPLES, differences, fix
 
 class SyntheticTests(unittest.TestCase):
     def test_slots_and_vectors(self):
-        self.assertLessEqual(len(SAMPLES), 16)
+        self.assertLessEqual(len(SAMPLES), 32)
         for name, raw in SAMPLES.items():
             self.assertLessEqual(len(bytes.fromhex(raw)), 32, name)
         for name in RUN:

@@ -10,7 +10,7 @@ import runpy
 import struct
 import subprocess
 import tempfile
-from types import SimpleNamespace
+from tools.export.extended import translator as extended_translator
 
 import unicorn as uc
 import unicorn.x86_const as x86
@@ -39,6 +39,14 @@ SAMPLES = {
     "virtual": "8b01 ff10 c3",                 # call through [this]->vtable[0]
     "thiscall": "8b4104 01d0 c3",              # eax = this->field + edx
     "recursive": "85c9 7407 49 e8f6ffffff 40 c3",  # recurse ECX times, increment on unwind
+    "xlat": "d7 c3",
+    "shiftq": "0f1006 0f104e10 660fd3c1 660f73f10c c3",
+    "shiftq_alias": "0f1006 660ff3c0 660f73d03f c3",
+    "sub": "0f1006 0f104e10 660ffac1 660ffbc8 c3",
+    "extract": "0f1006 660fc4c203 660fc5c003 660fd7d0 c3",
+    "maxsw": "0f1006 0f104e10 660feec1 c3",
+    "double": "0f1006 0f104e10 f30fe6c0 f30fe6c9 660f59c1 660f58c8 c3",
+    "add_memory": "0f1006 660f5807 c3",
 }
 PC = {name: TEXT + 32 * i for i, name in enumerate(SAMPLES)}
 
@@ -47,8 +55,9 @@ def image_for_tests(kit, directory):
     from recompcore.pe import load_image
     minimal = Path(__import__("recompcore").__file__).parents[1] / "templates/minimal/build.py"
     data = runpy.run_path(str(minimal))["fixture"]()
-    struct.pack_into("<I", data, 152 + 224 + 8, 512)
-    data[512:] = bytes([0xCC]) * 512
+    struct.pack_into("<I", data, 152 + 224 + 8, 1024)
+    struct.pack_into("<I", data, 152 + 224 + 16, 1024)
+    data[512:] = bytes([0xCC]) * 1024
     for name, instructions in SAMPLES.items():
         start = 512 + PC[name] - TEXT
         raw = bytes.fromhex(instructions)
@@ -61,7 +70,7 @@ def image_for_tests(kit, directory):
 
 def translate_samples(kit, image):
     from recompcore.translate import translate_block
-    engine = kit.Translator(image, set(), SimpleNamespace(eager_flags=True, x87_direct=True))
+    engine = extended_translator(kit,image)
     for name, instructions in SAMPLES.items():
         rva = PC[name] - image.base
         run = []
@@ -97,6 +106,12 @@ def fixture(name, index):
             regs[8] |= 1 << 10
             regs[6] += 127
             regs[7] += 127
+    elif name in ("shiftq","shiftq_alias"):
+        n = [0,1,31,32,63,64,65,1<<32,1<<63][index%9]
+        struct.pack_into("<Q",data,0x411 if name=="shiftq" else 0x401,n)
+    elif name=="add_memory":
+        for offset in (0x401,0x600):
+            struct.pack_into("<2d",data,offset,rng.uniform(-100,100),rng.uniform(-100,100))
     elif name == "sse":
         regs[7] += 3
         struct.pack_into("<8f", data, 0x401, *(rng.uniform(-1e5, 1e5) for _ in range(8)))

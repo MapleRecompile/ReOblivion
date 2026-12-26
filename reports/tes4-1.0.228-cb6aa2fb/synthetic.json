@@ -1,32 +1,40 @@
 {
   "builds": {
     "-O0": {
-      "cases": 312,
+      "cases": 520,
       "failures": [],
-      "passed": 312
+      "passed": 520
     },
     "-O2": {
-      "cases": 312,
+      "cases": 520,
       "failures": [],
-      "passed": 312
+      "passed": 520
     }
   },
-  "casesSha256": "718378f79a4221c18f551bba89ebe89a86ed22638a348a021614a47eddc3694f",
+  "casesSha256": "5ae7b7965c59fbf7cd95165505bfb2946b0c1bd1441c6433dd9f50dbfe764f7f",
   "entries": {
     "adc": "0x00401000",
+    "add_memory": "0x004012C0",
+    "double": "0x004012A0",
+    "extract": "0x00401260",
     "fastcall": "0x004010E0",
     "indirect": "0x00401100",
+    "maxsw": "0x00401280",
     "recursive": "0x004011C0",
     "rep": "0x00401040",
+    "shiftq": "0x00401200",
+    "shiftq_alias": "0x00401220",
     "shl": "0x00401020",
     "sse": "0x00401060",
     "stdcall": "0x004010C0",
+    "sub": "0x00401240",
     "switch": "0x00401120",
     "tls": "0x00401080",
     "virtual": "0x00401180",
-    "xadd": "0x004010A0"
+    "xadd": "0x004010A0",
+    "xlat": "0x004011E0"
   },
-  "fixtureSha256": "80f5647eb0233f9764f4e8310d8db981ca34826664db8a9bf64107959267b188",
+  "fixtureSha256": "60f4385df98bb67e0a07cd3753ae9f09e55d8c303e9c4b7f9453b8ecf942b9bf",
   "seed": 228,
   "unicorn": "2.1.4"
 }
