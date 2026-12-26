@@ -16,6 +16,18 @@ TYPES={
                           (0x2fffd0,0x2ffe40,0x3001f0,0x2fffb0,0x2f2260)),
     'NiTriStripsData':(0x38bc26,0x331920,0x50,0x331954,0x365e50,0x331964,0x5cbcd0,
                        (0x331c00,0x331830,0x331c20,0x3ad480,0x65800)),
+    'NiStringExtraData':(0x38bb8d,0x329f70,0x10,0x329fa5,0x33f560,0x329faa,0x5cb620,
+                         (0x32a090,0x329ee0,0x329fe0,0x3e7370,0x65800)),
+    'NiBinaryExtraData':(0x38b8db,0x347520,0x14,0x347555,0x33f560,0x34755a,0x5cc310,
+                         (0xb7710,0xb7700,0x347660,0x3e7370,0x65800)),
+    'NiVertexColorProperty':(0x38bc56,0x2fc220,0x180,0x2fc256,0x2f1dd0,0x2fc25b,0x5ca2e0,
+                             (0x3e4210,0x5330,0x2fc370,0x2fffb0,0x2f2260)),
+    'NiAlphaProperty':(0x38b88d,0x32cf20,0x180,0x32cf58,0x2f1dd0,0x32cf5d,0x5cb8c0,
+                       (0x3e4210,0x785e0,0x32d090,0x2fffb0,0x2f2260)),
+    'NiTexturingProperty':(0x38bbdb,0x2fa730,0x180,0x2fa764,0x2fa150,0x2fa176,0x5ca2b0,
+                           (0x2fa2b0,0x2f9a60,0x2fa790,0x2f9be0,0x2f2260)),
+    'NiSourceTexture':(0x38bb42,0x2f3b40,0x200,0x2f3b74,0x2f3680,0x2f36d0,0x5ca230,
+                       (0x2f3d70,0x2f3700,0x2f3e50,0x2f3ba0,0x2f3620)),
 }
 
 
@@ -47,7 +59,8 @@ def stream_types(image,row,ins):
                 body.get(ctor)==('call',hex(BASE+target)),'bad NiStream allocation or constructor')
         table=word(image.data,store+2)-BASE
         install=body.get(store) if store>ctor else decode(target,store+6).get(store)
-        require(install==('mov',f'dword ptr [esi], {BASE+table:#x}') and
+        receiver='edi' if name=='NiTexturingProperty' else 'esi'
+        require(install==('mov',f'dword ptr [{receiver}], {BASE+table:#x}') and
                 table%4==0 and inside(RDATA,table,64) and
                 tuple(word(image.data,table+4*k)-BASE for k in (0,1,7,8,15))==methods,
                 'bad NiStream object methods')

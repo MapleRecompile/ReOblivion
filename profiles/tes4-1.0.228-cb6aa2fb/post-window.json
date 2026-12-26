@@ -931,9 +931,15 @@
       "NiNode",
       "NiTriStrips",
       "NiMaterialProperty",
-      "NiTriStripsData"
+      "NiTriStripsData",
+      "NiStringExtraData",
+      "NiBinaryExtraData",
+      "NiVertexColorProperty",
+      "NiAlphaProperty",
+      "NiTexturingProperty",
+      "NiSourceTexture"
     ],
-    "evidence": "After two Present calls the Meshes archive member meshes/sky/atmosphere.nif lists these four types. Registration and lookup use 00B48580. NiStream invokes an indexed factory and dispatches object slots 7, 8 and 15."
+    "evidence": "The first four types come from meshes/sky/atmosphere.nif. The adjacent clouds.nif adds the other six. Registration and lookup use 00B48580. NiStream invokes an indexed factory and dispatches object slots 7, 8 and 15."
   },
   {
     "kind": "stream-colors",

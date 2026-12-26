@@ -860,6 +860,7 @@ class Evidence(unittest.TestCase):
         image, _, _ = pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='stream-types')
+        row=dict(row,types=row['types'][:4])
         spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),(0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92),(0x38b9fe,0x38ba1c),(0x38bc17,0x38bc35),(0x5ca5a0,0x5ca5b4),(0x5ca5f0,0x5ca604),(0x5cbcb0,0x5cbcc4),(0x5cbcd0,0x5cbce4)]
         starts=[a for a,b in spans]
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
@@ -958,6 +959,48 @@ class Evidence(unittest.TestCase):
             return sky_property(im,row,original_instructions(im,starts,mapping))
         self.assertEqual(verify(image)[22],0x463cd0)
         for at in (0x455ea5,0x463ac8,0x463ace,0x463bb2,0x658c58,0x658c68,0x5dcbe1,0x463d56):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_cloud_types(self):
+        from tools.analyze.nif import stream_types
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        spans=[(0x30da60,0x30da75),
+               (0x30f6c6,0x30f6e3),
+               (0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),
+               (0x30f9ad,0x30f9c2),
+               (0x30fa15,0x30fa2a),
+               (0x30fa7d,0x30fa92),
+               (0x38b88d,0x38b89c),
+               (0x38b8db,0x38b8ea),
+               (0x38b9fe,0x38ba1c),
+               (0x38bb42,0x38bb51),
+               (0x38bb8d,0x38bb9c),
+               (0x38bbdb,0x38bbea),
+               (0x38bc17,0x38bc35),
+               (0x38bc56,0x38bc65),
+               (0x5ca230,0x5ca244),
+               (0x5ca2b0,0x5ca2c4),
+               (0x5ca2e0,0x5ca2f4),
+               (0x5ca5a0,0x5ca5b4),
+               (0x5ca5f0,0x5ca604),
+               (0x5cb620,0x5cb634),
+               (0x5cb8c0,0x5cb8d4),
+               (0x5cbcb0,0x5cbcc4),
+               (0x5cbcd0,0x5cbce4),
+               (0x5cc310,0x5cc324)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,row,original_instructions(im,starts,mapping))
+        self.assertTrue({0x329f70,0x347520,0x2fc220,0x32cf20,0x2fa730,0x2f3b40}<=set(verify(image)))
+        for at in (0x329faa,0x34755c,0x2fc25d,0x32cf5e,0x2fa177,0x2f36d2,0x5cb626,0x38bb43):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
