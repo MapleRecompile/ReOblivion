@@ -69,3 +69,14 @@ test('bare master probes stay in the virtual working directory',()=>{
   assert.equal(leaf(),'Extra.esp');
   assert.equal(call('FindClose',[plugin]).eax,1);
 });
+
+test('fresh player save search is empty and restricted to the virtual profile',()=>{
+  const {search,count,guest,dest}=fixture();
+  const root='C:/Documents and Settings/Player/My Documents/My Games/Oblivion/Saves/';
+  for (const name of [root+'*.ess',root.toUpperCase().replaceAll('/','\\')+'*.ESS'])
+    assert.deepEqual(search(name),{eax:0xffffffff,error:2});
+  for (const name of [root+'*.esp',root+'../*.ess','Saves/*.ess',root.replace('Player','Other')+'*.ess'])
+    assert.ok(search(name).pending);
+  assert.ok(guest.subarray(dest,dest+320).every(b=>b===0x55));
+  assert.equal(count(),0);
+});

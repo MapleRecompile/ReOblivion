@@ -1,8 +1,10 @@
 import {GAME_DIR} from '../host/process.mjs';
+import {saveDir} from './profile.mjs';
 import {relative} from './readonly.mjs';
 
 const words=new Map([['FindFirstFileA',2],['FindNextFileA',2],['FindClose',1]]);
 const base=GAME_DIR.replaceAll('\\','/').toLowerCase()+'/';
+const saveSearch=saveDir.replaceAll('\\','/').toLowerCase()+'/*.ess';
 const invalid=0xffffffff;
 const recordBytes=320;
 
@@ -51,6 +53,9 @@ export function fileSearch(guest,{mount,pluginPlan}={}) {
       if (n<0) return {eax:invalid,error:206};
       check(arg,n+1);
       let path=String.fromCharCode(...bytes.subarray(0,n)).replaceAll('\\','/').toLowerCase();
+      // This isolated, read-only profile starts with an empty Saves directory.
+      // Never enumerate the installation or a host directory for player saves.
+      if (path===saveSearch) return {eax:invalid,error:2};
       if (path.startsWith(base)) path=path.slice(base.length);
       if (path.startsWith('./')) path=path.slice(2);
       const i=path.lastIndexOf('/'), dir=path.slice(0,Math.max(0,i)), mask=path.slice(i+1);

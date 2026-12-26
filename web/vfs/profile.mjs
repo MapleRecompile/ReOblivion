@@ -9,9 +9,10 @@ const entries=new Map([['GetPrivateProfileIntA',4],['GetPrivateProfileStringA',6
 const key=path=>path.replaceAll('/','\\').toLowerCase();
 const root=key(GAME_DIR);
 export const userIni=documents+'\\My Games\\Oblivion\\Oblivion.ini';
+export const saveDir=documents+'\\My Games\\Oblivion\\Saves';
 const ini=root+'\\oblivion.ini';
 const allowedDirs=new Set([localData+'\\Oblivion',documents+'\\My Games',
-  documents+'\\My Games\\Oblivion',documents+'\\My Games\\Oblivion\\Saves'].map(key));
+  documents+'\\My Games\\Oblivion',saveDir].map(key));
 
 function absolute(name) {
   const path=key(name);
