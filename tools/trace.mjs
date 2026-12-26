@@ -92,6 +92,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
       const result=drawIndexed(packet);
       if (result===0) {
         frame.draws++;
+        if (packet.nullStage) frame.nullStageDraws=(frame.nullStageDraws??0)+1;
         if (packet.strip) {
           frame.strips=(frame.strips??0)+1;
           frame.firstStrip??={primitives:packet.primitives,indexSize:packet.indexSize,

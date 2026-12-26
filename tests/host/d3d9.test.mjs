@@ -897,7 +897,7 @@ test('fixed texture sampling validates stage and lock state and restores evicted
   let creates=0,uploads=0;
   target.createTexture=()=>({texture:++creates,upload:()=>uploads++,destroy(){}});
   let sampled;
-  target.drawIndexed=packet=>{sampled=packet;return packet.image.texture;};
+  target.drawIndexed=packet=>{sampled=packet;return packet.image?.texture??0;};
   assert.equal(dev(26,80,520,258,0,out+4,0),0);
   assert.equal(dev(27,12,0,101,1,out+8,0),0);
   assert.equal(dev(23,8,4,0,0,21,1,out+12,0),0);
@@ -908,10 +908,16 @@ test('fixed texture sampling validates stage and lock state and restores evicted
   assert.equal(dev(41),0);
   const draw=()=>dev(82,4,0,0,4,0,2);
   for (const [k,v] of [[1,4],[2,2],[3,0],[4,4],[5,2],[6,0]]) assert.equal(dev(67,0,k,v),0);
+  assert.equal(draw(),0);
+  assert.equal(sampled.nullStage,true);
+  assert.equal(sampled.image,null);
+  assert.equal(dev(67,1,1,4),0);
+  assert.equal(draw(),0);
+  assert.equal(dev(65,0,image),0);
+  assert.match(draw().pending,/cascade/);
+  assert.equal(dev(67,1,1,1),0);
   assert.match(draw().pending,/sampler/);
   for (const [k,v] of [[1,3],[2,3],[5,2],[6,2]]) assert.equal(dev(69,0,k,v),0);
-  assert.match(draw().pending,/missing/);
-  assert.equal(dev(65,0,image),0);
   assert.equal(call(image,19,[0,out+16,0,0]),0);
   assert.equal(draw(),invalid);
   assert.equal(call(image,20,[0]),0);
@@ -930,7 +936,12 @@ test('fixed texture sampling validates stage and lock state and restores evicted
   assert.equal(uploads,5);
   assert.equal(stats().live,2);
   assert.equal(dev(65,0,0),0);
-  assert.match(draw().pending,/missing/);
+  assert.equal(draw(),0);
+  assert.deepEqual([sampled.image,sampled.nullStage,sampled.mipFilter,sampled.repeat],[null,true,0,false]);
+  assert.equal(uploads,5);
+  assert.equal(dev(23,8,4,0,0,28,1,out+20,0),0);
+  assert.equal(dev(65,0,get(out+20)),0);
+  assert.match(draw().pending,/alpha-only/);
   assert.equal(dev(42),0);
 });
 

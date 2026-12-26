@@ -35,9 +35,14 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   // it as a vertex, so exclude ranges that could reference that value.
   if (strip && min+count>=2**(indexSize*8)) return unsupported('strip restart index');
   const {render,stage,sampler,material,lights}=state.drawState();
-  if (stage.get(65)!==1) return unsupported('texture cascade');
+  // D3DTA_TEXTURE as COLORARG1 with a null texture stops the cascade.
+  // Do not validate unused samplers or replace a locked texture with diffuse.
+  const nullStage=stage.get(2)===2 && !textures.bound(0);
+  if (!nullStage && stage.get(65)!==1) return unsupported('texture cascade');
   let image,repeat=false,mipFilter=0;
-  if (stage.get(1)===4 && stage.get(2)===2 && stage.get(3)===0 &&
+  if (nullStage) {
+    image=null;
+  } else if (stage.get(1)===4 && stage.get(2)===2 && stage.get(3)===0 &&
       stage.get(4)===4 && stage.get(5)===2 && stage.get(6)===0) {
     if (stage.get(11) || stage.get(24) || stage.get(28)!==1 || render.get(128) ||
         ![1,3].includes(sampler.get(1)) || sampler.get(2)!==sampler.get(1) || sampler.get(5)!==2 || sampler.get(6)!==2 ||
@@ -47,7 +52,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
     repeat=sampler.get(1)===1;
     image=textures.sample(0);
     if (image===false) return invalid;
-    if (!image || image.layout.format===28) return unsupported('missing or alpha-only texture');
+    if (image.layout.format===28) return unsupported('alpha-only texture');
   } else if (stage.get(1)!==2 || stage.get(2)!==0 || stage.get(4)!==2 || stage.get(5)!==0)
     return unsupported('texture cascade');
   if (render.get(8)!==3 || render.get(9)!==2 || render.get(15) || render.get(26) ||
@@ -108,5 +113,5 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
   return target.drawIndexed({vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
     scissor:state.drawScissor(),viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),
-    projection:state.transform(3),colored,normalOnly,strip,lighting,repeat,mipFilter,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
+    projection:state.transform(3),colored,normalOnly,strip,lighting,repeat,mipFilter,nullStage,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
 }

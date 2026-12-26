@@ -205,7 +205,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     for (const {copy} of resources.values()) copy?.evict();
     return 0;
   }
-  return {create,evict,bind,clearBindings,sample,renderView:ptr=>renderViews.get(ptr),
+  return {create,evict,bind,clearBindings,sample,bound:stage=>bindings.has(stage),renderView:ptr=>renderViews.get(ptr),
     hasTargets:()=>targets!==0 && [...resources.values()].some(r=>!r.pool && r.external),
     stats:()=>({live:resources.size,created,cpuBytes,uploads,uploadedBytes,targets,targetBytes})};
 }
