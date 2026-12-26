@@ -22,3 +22,15 @@ export function mockDisplay() {
   }
   return {target,verifyUpload};
 }
+
+// Optional local reference. Node translates real tokens but never creates a GPU module.
+export async function localShaders() {
+  const {readFile}=await import('node:fs/promises');
+  const {createHash}=await import('node:crypto');
+  const {shaderCompiler}=await import('../web/gpu/shaders.mjs');
+  const path=new URL('../../v86/src/browser/glbridge/d3d9-webgpu/d3d9_shader_pipeline.js',import.meta.url);
+  const digest=createHash('sha256').update(await readFile(path)).digest('hex');
+  if (digest!=='f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873')
+    throw Error('unverified v86 translator');
+  return shaderCompiler((await import(path.href)).default);
+}

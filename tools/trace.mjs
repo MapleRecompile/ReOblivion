@@ -34,7 +34,13 @@ const build={profile:dir.pathname.split('/').at(-2),wasmSha256:sha(binary),
 mark('profile');
 const runtime=createRuntime(w,{profile,layout,imports,mark});
 if (process.argv.includes('--mock-renderer')) {
-  runtime.attachDisplay(mockDisplay().target);
+  const {target}=mockDisplay();
+  if (process.argv.includes('--d9wg')) {
+    const {localShaders}=await import('./display_fixture.mjs');
+    target.shaders=await localShaders();
+    build.translator='v86';
+  }
+  runtime.attachDisplay(target);
   build.mockDisplay=true;
 }
 const pools=[];

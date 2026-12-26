@@ -382,3 +382,44 @@ for (const bc of [true,false]) for (const format of [0x33545844,0x35545844]) {
     assert.equal(stats().cpuBytes,0);
   });
 }
+
+for (const [slot,version,stage] of [[91,0xfffe0200,'vs'],[106,0xffff0200,'ps']]) {
+  test(stage+' creation preserves GetFunction, defers publication, and retains the device',()=>{
+    const {target,guest,dev,graphics,call,get,put}=textureFixture();
+    const ptr=0x10500,code=Uint32Array.of(version,0x2000001,0x800f0000,0x90e40000,0xffff);
+    guest.set(new Uint8Array(code.buffer),ptr);
+    put(out+4,0xaaaa);
+    assert.ok(dev(slot,ptr,out+4).pending);
+    assert.equal(dev(slot,ptr,ptr+4),invalid);
+    assert.equal(dev(slot,ptr+1,out+4),invalid);
+    assert.equal(dev(slot===91?106:91,ptr,out+4),invalid);
+    assert.equal(call(get(out),slot,[ptr,out+4],1,{start:ptr+8,end:ptr+20}),invalid);
+    let retry=true;
+    target.shaders={prepare(words) {
+      assert.deepEqual(words,code);
+      return retry?{pending:'io',ready:Promise.resolve()}:{result:{ok:true}};
+    }};
+    assert.equal(dev(slot,ptr,out+4).pending,'io');
+    assert.equal(get(out+4),0xaaaa);
+    assert.equal(graphics.shaderStats().live,0);
+    retry=false;
+    assert.equal(dev(slot,ptr,out+4),0);
+    const shader=get(out+4);
+    assert.equal(graphics.shaderStats()[stage],1);
+    guest.fill(0,ptr,ptr+20);
+    assert.equal(call(shader,4,[0,out+8]),0);
+    assert.equal(get(out+8),20);
+    put(out+8,19);
+    assert.equal(call(shader,4,[ptr,out+8]),invalid);
+    put(out+8,20);
+    assert.equal(call(shader,4,[out+8,out+8]),invalid);
+    assert.equal(call(shader,4,[ptr,out+8]),0);
+    assert.deepEqual(guest.slice(ptr,ptr+20),new Uint8Array(code.buffer));
+    assert.equal(call(shader,3,[out+8]),0);
+    assert.equal(get(out+8),get(out));
+    assert.equal(dev(2).eax,2);
+    assert.equal(call(shader,2,[]).eax,0);
+    assert.equal(graphics.shaderStats().live,0);
+    assert.equal(dev(2).eax,0);
+  });
+}

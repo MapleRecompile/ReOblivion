@@ -21,3 +21,60 @@ test('bounds apply to the view and also to streams without a terminator',()=>{
       [ps,0x7ffffffe,end],[ps,0xf000001,end],[vs,81,0,end]])
     assert.equal(shaderSpan(Uint32Array.from(tokens)),undefined);
 });
+
+import {shaderCompiler} from '../../web/gpu/shaders.mjs';
+
+const pipeline={
+  hashTokens:()=>({low:1,high:2}), // forced collision
+  compileShader:words=>({ok:true,wgsl:'module '+words[0]})
+};
+test('memoizes identical bytecode only, coalesces retries and snapshots source',async()=>{
+  const source=Uint32Array.of(10);
+  const compiled=[];
+  const compiler=shaderCompiler(pipeline,{
+    pushErrorScope(){},
+    popErrorScope:async()=>null,
+    createShaderModule({code}) {
+      compiled.push(code);
+      return {getCompilationInfo:async()=>({messages:[]})};
+    }
+  });
+  const {ready}=compiler.prepare(source);
+  assert.equal(compiler.prepare(source).ready,ready);
+  await ready;
+  const shader=compiler.prepare(source);
+  assert.equal(shader,compiler.prepare(source.slice()));
+  source[0]=20;
+  await compiler.prepare(source).ready;
+  assert.notEqual(compiler.prepare(source),shader);
+  assert.equal(shader.words[0],10);
+  assert.deepEqual(compiled,['module 10','module 20']);
+  assert.deepEqual(compiler.stats(),{translations:2,modules:2,hits:1,cached:1});
+});
+test('failed WGSL validation is never returned as a successful module',async()=>{
+  for (const failure of ['exception','scope','compile']) {
+    let popped=0;
+    const compiler=shaderCompiler(pipeline,{
+      pushErrorScope(){},
+      popErrorScope:async()=>{popped++;return failure==='scope'?{message:failure}:null;},
+      createShaderModule(){
+        if (failure==='exception') throw Error(failure);
+        return {getCompilationInfo:async()=>({messages:[{type:'error',message:'compile'}]})};
+      }
+    });
+    const source=Uint32Array.of(1);
+    await compiler.prepare(source).ready;
+    assert.match(compiler.prepare(source).pending,new RegExp(failure));
+    assert.equal(popped,1);
+    assert.equal(compiler.stats().modules,0);
+  }
+});
+test('bounded translation cache drops old entries while live results remain usable',()=>{
+  const compiler=shaderCompiler({...pipeline,hashTokens:a=>({low:a[0],high:0})},undefined,2);
+  const load=n=>compiler.prepare(Uint32Array.of(n));
+  const old=load(1);
+  load(2); load(3);
+  assert.notEqual(load(1),old);
+  assert.equal(old.result.wgsl,'module 1');
+  assert.equal(compiler.stats().cached,2);
+});

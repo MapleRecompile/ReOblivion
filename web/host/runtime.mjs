@@ -117,7 +117,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     const {callbacks}=scheduling?.current()??single;
     return {calls:Object.fromEntries(calls),heap:heaps.stats(),criticalSections:critical.count(),
             virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count(),
-            renderState:graphics.stateStats(),textures:graphics.textureStats(),libraries:modules.references(),com:com.stats(),apartments:com.apartments(),sound:sound.stats(),input:input.stats(),callbackDepth:callbacks.depth(),threads:scheduling?.stats(),threadNames:locals.names(),windows:[...gui.windows.values()].map(win=>({...win}))};
+            renderState:graphics.stateStats(),textures:graphics.textureStats(),shaders:graphics.shaderStats(),libraries:modules.references(),com:com.stats(),apartments:com.apartments(),sound:sound.stats(),input:input.stats(),callbackDepth:callbacks.depth(),threads:scheduling?.stats(),threadNames:locals.names(),windows:[...gui.windows.values()].map(win=>({...win}))};
   }
   return {step,run,stats,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,profileIni:config.snapshot,guest,view,registers,locals};
 }

@@ -1,3 +1,4 @@
+import {shaderFactory} from './d3d_shader.mjs';
 import {deviceState} from './d3d_state.mjs';
 import {textureFactory} from './d3d_texture.mjs';
 
@@ -21,7 +22,8 @@ const deviceSlots=slots(119,{
   47:['SetViewport',2],48:['GetViewport',2],57:['SetRenderState',3],58:['GetRenderState',3],
   65:['SetTexture',3],66:['GetTextureStageState',4],67:['SetTextureStageState',4],
   68:['GetSamplerState',4],69:['SetSamplerState',4],
-  81:['DrawPrimitive',4],82:['DrawIndexedPrimitive',7],118:['CreateQuery',3]
+  81:['DrawPrimitive',4],82:['DrawIndexedPrimitive',7],
+  91:['CreateVertexShader',3],106:['CreatePixelShader',3],118:['CreateQuery',3]
 });
 const chainSlots=slots(10,{3:['Present',6],4:['GetFrontBufferData',2],5:['GetBackBuffer',4],
   6:['GetRasterStatus',2],7:['GetDisplayMode',2],8:['GetDevice',2],9:['GetPresentParameters',2]});
@@ -35,6 +37,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
   com.define(device,'963b22d07abffd4392bda43b0d82b9eb',deviceSlots);
   com.define(chain,'f2504979fcad8a45905e10a10b0b503b',chainSlots);
   com.define(surface,'3aaffb0cf69f9a4299b3a2796af8b89b',surfaceSlots,'IDirect3DResource9');
+  const shaders=shaderFactory(com);
   const {get,put,span,retain,drop}=com;
   let target,state,live=0;
   function attach(display) {
@@ -108,6 +111,8 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     function run(method,args,t,frame) {
       const [a,b,c,d,e,f]=args;
       switch (method) {
+        case 'CreateVertexShader': return shaders.create(live,target,'vs',a,b,frame);
+        case 'CreatePixelShader': return shaders.create(live,target,'ps',a,b,frame);
         case 'CreateTexture': return textures.create(live,target,args,frame);
         case 'EvictManagedResources': return textures.evict();
         case 'TestCooperativeLevel': return target.lost()?lost:0;
@@ -175,5 +180,5 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     if (!live || live!==device || !target || target.lost()) return invalid;
     return textures.create(live,target,args,frame,initialize);
   }
-  return {create,attach,loadTexture,stateStats:()=>state?.stats(),textureStats:textures.stats};
+  return {create,attach,loadTexture,stateStats:()=>state?.stats(),textureStats:textures.stats,shaderStats:shaders.stats};
 }
