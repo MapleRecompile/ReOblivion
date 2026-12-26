@@ -1,3 +1,4 @@
+import {mockDisplay} from './display_fixture.mjs';
 import {createHash} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 import {previewPlugins} from '../web/vfs/plugins.mjs';
@@ -23,7 +24,7 @@ const profile=process.env.REOBLIVION_IMAGE?await imageProfile(process.env.REOBLI
     row.max=Math.max(row.max,size);
   }
 }):undefined;
-if (process.argv[4]==='--master') profile.pluginPlan=await previewPlugins(profile.mount,['Oblivion.esm']);
+if (process.argv.includes('--master')) profile.pluginPlan=await previewPlugins(profile.mount,['Oblivion.esm']);
 const imports=await file('imports');
 const layout=process.argv[3]?JSON.parse(await readFile(process.argv[3])).layout:await file('layout');
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -32,6 +33,10 @@ const build={profile:dir.pathname.split('/').at(-2),wasmSha256:sha(binary),
   cpuBytes:w.cpu_bytes(),entry:new DataView(w.memory.buffer,w.module_table(),12).getUint32(8,true)};
 mark('profile');
 const runtime=createRuntime(w,{profile,layout,imports,mark});
+if (process.argv.includes('--mock-renderer')) {
+  runtime.attachDisplay(mockDisplay().target);
+  build.mockDisplay=true;
+}
 const pools=[];
 let failedReservations=0;
 const history=new Array(128);
@@ -71,17 +76,27 @@ stop.registers=[...runtime.registers];
 stop.thread=1;
 if (stop.site>=0x400000 && stop.site<0xb59000) stop.siteRva=stop.site-0x400000;
 if (stop.reason==='unmapped') {
-  const ptr=runtime.registers[6];
-  if (ptr>65536 && ptr+8<=runtime.guest.length) {
+  // This short search can cross into an adjacent table. It identifies leads
+  // only. The offline graph still requires evidence for the caller and bounds.
+  stop.candidates=[];
+  const seen=new Set();
+  for (const index of [1,6,5,3,7]) {
+    const ptr=runtime.registers[index];
+    if (ptr<65536 || ptr+4>runtime.guest.length || seen.has(ptr)) continue;
+    seen.add(ptr);
     const base=runtime.view.getUint32(ptr,true);
-    if (base>0x9eb000 && base<0xaa1580) stop.receiver={ptr,base,slot:runtime.view.getUint32(base+56,true)};
+    if (base<0x9eb000 || base>=0xaa1580 || base%4) continue;
+    for (let offset=0;offset<512 && base+offset+4<=0xaa1580;offset+=4) {
+      if (runtime.view.getUint32(base+offset,true)===stop.pc)
+        stop.candidates.push({ptr,base,offset});
+    }
   }
 }
 const stack=[];
 for (let i=0;i<(stop.symbol==='user32.dll!CreateWindowExA'?13:8) && stop.esp+4*i+4<=runtime.guest.length;i++)
   stack.push(runtime.view.getUint32(stop.esp+4*i,true));
 if (['kernel32.dll!GetFileAttributesA','kernel32.dll!CreateFileA','kernel32.dll!FindFirstFileA',
-     'kernel32.dll!CreateDirectoryA'].includes(stop.symbol)) {
+     'kernel32.dll!GetFullPathNameA','kernel32.dll!CreateDirectoryA'].includes(stop.symbol)) {
   const data=runtime.guest.subarray(stack[1],stack[1]+260);
   const end=data.indexOf(0);
   if (end>0) stop.path=new TextDecoder().decode(data.subarray(0,end));
