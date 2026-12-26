@@ -716,6 +716,12 @@ def menu_methods(image,constructors,row,ins):
     require(ins(0x16f060)==('mov','eax, dword ptr [esi]') and ins(0x16f062)==('push','1') and
             ins(0x16f064)==('mov','ecx, esi') and ins(0x16f066)==('call','dword ptr [eax]'),
             'bad menu deletion call')
+    require(ins(0x176d10)==('mov','ecx, dword ptr [edi + 8]') and
+            ins(0x176d18)==('mov','edi, dword ptr [edi]') and
+            ins(0x176d1c)==('call','0x57cb90') and ins(0x176d21)==('test','eax, eax') and
+            ins(0x176d23)==('je','0x576d2c') and ins(0x176d25)==('mov','edx, dword ptr [eax]') and
+            ins(0x176d27)==('mov','ecx, eax') and ins(0x176d29)==('call','dword ptr [edx + 0x2c]') and
+            ins(0x176d2e)==('jne','0x576d10'),'bad menu update call')
     d=image.data
     methods={}
     for menu,ctor in sorted(constructors.items()):
@@ -739,9 +745,14 @@ def menu_methods(image,constructors,row,ins):
         require(d[getter:getter+6]==b'\xb8'+menu.to_bytes(4,'little')+b'\xc3','wrong menu ID')
         delete=t['targets'][0]
         verify_destructor(image,delete,int(arg.split(', ')[1],16))
-        methods[menu]=(getter,t['targets'][1],delete,va-BASE)
+        methods[menu]=(getter,t['targets'][1],delete,t['targets'][11],va-BASE)
     require(methods[1007][2]==0x19ff80,'bad loading menu deletion')
-    binders=[bind for _,bind,_,_ in methods.values()]
+    updates=[r[3] for r in methods.values()]
+    require(methods[1004][3]==0x1996f0 and len(set(updates))==28 and
+            all(r%16==0 for r in updates) and
+            hashlib.sha256(b''.join(r.to_bytes(4,'little') for r in updates)).hexdigest()
+            ==row['updatesSha256'],'bad menu updates')
+    binders=[r[1] for r in methods.values()]
     require(methods[1004][1]==0x197e00 and len(set(binders))==45 and
             all(r%16==0 for r in binders) and
             hashlib.sha256(b''.join(r.to_bytes(4,'little') for r in binders)).hexdigest()
@@ -1257,10 +1268,11 @@ def extend(image,mapping,seeds):
     g.walk()
     if menus:
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
-        for getter,binder,delete,source in menu_methods(image,menus,menu_row,ins).values():
+        for getter,binder,delete,update,source in menu_methods(image,menus,menu_row,ins).values():
             g.add(getter,'menu-id',source)
             g.add(binder,'menu-tile',source)
             g.add(delete,'menu-delete',source)
+            g.add(update,'menu-update',source)
         g.walk()
     if render_buffer:
         require(render_buffer['sizeDispatchRva']=='0x002C61C9','different target size dispatch')

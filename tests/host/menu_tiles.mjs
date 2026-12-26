@@ -39,3 +39,39 @@ for (const [table,order] of bindings) for (const owner of [hud,0]) for (let id=-
   checks++;
 }
 console.log(checks,'translated HUD, main and options tile bindings passed');
+
+// Traverse a mixture of null, unowned and live tiles through the original
+// menu list. HUDMainMenu exits after checking the session's +0x40 field.
+const list=tile+4096,session=list+4096;
+const put=(p,x)=>mem.setUint32(p,x,true);
+put(0xad51d4,session);
+put(session+0x40,0);
+const sequence=[null,0,0xa284c4,0xa291a4,0xa29694,0xa284c4];
+const expected=[];
+for (const [i,table] of sequence.entries()) {
+  const node=list+512*i,child=node+32,owner=node+64,menu=node+192;
+  put(node,i+1<sequence.length?node+512:0);
+  put(node+8,table===null?0:child);
+  put(child+0x10,owner);
+  put(owner,0xa273ac);
+  put(owner+0x10,parent);
+  put(owner+0x44,table?menu:0);
+  if (table) {
+    put(menu,table);
+    expected.push([table===0xa284c4?0x5996f0:0x463110,menu]);
+  }
+}
+w.enter(0x576d10);
+regs[7]=list;
+regs[3]=123; regs[5]=234; regs[6]=345;
+const sp=regs[4],seen=[];
+for (let n=0;n<500 && w.pc()!==0x576d30;n++) {
+  if (w.pc()===0x5996f0 || w.pc()===0x463110) {
+    assert.equal(mem.getUint32(regs[4],true),0x576d2c);
+    seen.push([w.pc(),regs[1]]);
+  }
+  assert.equal(w.run(1),0,'menu update stop '+w.pc().toString(16));
+}
+assert.deepEqual(seen,expected);
+assert.deepEqual([w.pc(),...regs.slice(3)],[0x576d30,123,sp,234,345,0]);
+console.log('translated menu list, HUD early return and receiver order passed');

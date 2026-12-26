@@ -714,13 +714,16 @@ class Evidence(unittest.TestCase):
                 g.sizes[0x17be37]=1
             constructors=menu_factory(im,g,row,original_instructions(im,starts,mapping))
             sites={**{r:r+192 for r in constructors.values()},0x184dba:0x184dd3,
-                   0x17cbba:0x17cbc6,0x17d29d:0x17d2bc,0x16f060:0x16f068}
+                   0x17cbba:0x17cbc6,0x17d29d:0x17d2bc,0x16f060:0x16f068,0x176d10:0x176d30}
             ins=original_instructions(im,sorted(sites),{pe.hx(r):dict(endRva=pe.hx(end))
                                                       for r,end in sites.items()})
             methods=menu_methods(im,constructors,row,ins)
-            getters={getter:source for getter,_,_,source in methods.values()}
-            self.assertEqual(len({binder for _,binder,_,_ in methods.values()}),45)
-            self.assertEqual(len({delete for _,_,delete,_ in methods.values()}),47)
+            getters={getter:source for getter,_,_,_,source in methods.values()}
+            self.assertEqual(len({r[1] for r in methods.values()}),45)
+            self.assertEqual(len({r[2] for r in methods.values()}),47)
+            self.assertEqual(len({r[3] for r in methods.values()}),28)
+            self.assertEqual(methods[1004][3],0x1996f0)
+            self.assertEqual(methods[1044][3],0x63110)
             self.assertEqual(methods[1007][2],0x19ff80)
             self.assertEqual(methods[1004][1],0x197e00)
             self.assertEqual(len(getters),47)
@@ -736,6 +739,7 @@ class Evidence(unittest.TestCase):
                    0x17b4ed,0x17b4fe,0x17b51d,0x17bd57,0x17bd59,0x17be30,
                    0x184dc3,0x184dcd,0x19f1ff,0x19f441,0x628ad0,
                    0x17cbbc,0x17cbc3,0x17d2a0,0x17d2b0,0x17d2bb,0x6284c9,0x16f063,0x16f067,
+                   0x176d1d,0x176d26,0x176d28,0x176d2b,0x6284f0,0x6291d0,
                    0x628a9c,0x19ff84,0x19ff8c,0x19ff91,0x19ff9c):
             data=bytearray(image.data)
             data[at]^=1
