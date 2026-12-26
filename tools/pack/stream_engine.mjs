@@ -9,6 +9,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { zstdDecompressSync } from 'node:zlib';
 import { once } from 'node:events';
+import { parseArgs } from 'node:util';
+import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { createSession } from '../../web/r2/transport.mjs';
 import { compileEngine } from '../../web/r2/engine.mjs';
@@ -44,9 +46,13 @@ async function measure(root,wasm,kib) {
     const base='http://127.0.0.1:'+server.address().port;
     const events=[];
     const session=createSession({pacing:{profile:'balanced'},
+      async fetchImpl(url,options) {
+        if (delayMs) await delay(delayMs,null,{signal:options.signal});
+        return fetch(url,options);
+      },
       onTransfer(kind,bytes){events.push({at:performance.now(),kind,bytes});}});
     const start=performance.now();
-    const module=await compileEngine({base,release,session,
+    const module=await compileEngine({base,release,session,readAhead,
       decodeZstd:zstdDecompressSync,createHash:()=>createHash('sha256')});
     const end=performance.now();
     const {exports:w}=await WebAssembly.instantiate(module,{});
@@ -57,7 +63,7 @@ async function measure(root,wasm,kib) {
     assert.equal(io.arrived.bytes,release.encodedBytes+release.catalogBytes);
     assert.equal(io.inFlightBytes,0);
     assert.ok(maxRange<=131072);
-    return {release,profile:'balanced',node:process.version,ranges,maxRange,
+    return {release,profile:'balanced',node:process.version,ranges,maxRange,readAhead,delayMs,
       elapsedMs:Math.round(end-start),stop:'GetVersionExA',io};
   } finally {
     server.close();
@@ -65,7 +71,14 @@ async function measure(root,wasm,kib) {
   }
 }
 
-const wasm=resolve(process.argv[2] ?? 'build/web/oblivion.wasm');
+const {positionals,values}=parseArgs({allowPositionals:true,options:{
+  'delay-ms':{type:'string',default:'0'},'ahead':{type:'string',default:'2'}
+}});
+if (positionals.length>1) throw Error('expected a single Wasm path');
+const delayMs=Number(values['delay-ms']), readAhead=Number(values.ahead);
+if (!Number.isInteger(delayMs) || delayMs<0 || delayMs>10000) throw RangeError('delay-ms');
+if (![0,1,2].includes(readAhead)) throw RangeError('ahead');
+const wasm=resolve(positionals[0] ?? 'build/web/oblivion.wasm');
 const temp=await mkdtemp(join(tmpdir(),'reob-engine-'));
 try {
   const results=[];

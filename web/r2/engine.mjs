@@ -9,7 +9,8 @@ async function checked(bytes, length, sha) {
   return bytes;
 }
 
-export async function compileEngine({ session, base, release, decodeZstd, createHash, signal }) {
+export async function compileEngine({ session, base, release, decodeZstd, createHash, signal, readAhead = 2 }) {
+  if (!Number.isInteger(readAhead) || readAhead<0 || readAhead>2) throw RangeError('readAhead');
   const {catalog, catalogBytes, wasmSha256, wasmBytes} = release;
   if (!key(catalog) || !key(wasmSha256) || !Number.isSafeInteger(wasmBytes) || wasmBytes<8 ||
       !Number.isSafeInteger(catalogBytes) || catalogBytes<1 || catalogBytes>65536)
@@ -69,7 +70,7 @@ export async function compileEngine({ session, base, release, decodeZstd, create
         dst.close();
         return;
       }
-      while (pending.length<3 && pos+pending.length<jobs.length)
+      while (pending.length<=readAhead && pos+pending.length<jobs.length)
         pending.push(fetchBlock(jobs[pos+pending.length]));
       const job=jobs[pos++];
       const stored=await pending.shift();

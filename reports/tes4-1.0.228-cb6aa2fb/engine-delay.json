@@ -1,0 +1,298 @@
+[
+  {
+    "release": {
+      "blockBytes": 262144,
+      "blocks": 416,
+      "catalog": "99f43451ca226d9f7d3f0a9d388eadb2dc9967d9f3b10a6a2e4222c94c63e163",
+      "catalogBytes": 60223,
+      "encodedBytes": 19991906,
+      "objects": 2,
+      "wasmBytes": 108995360,
+      "wasmSha256": "cd7f35f9ffa68e26b6c3aafba13ed4e3794e6e401073cea7d4458be9a8dccfa1"
+    },
+    "profile": "balanced",
+    "node": "v25.6.0",
+    "ranges": 431,
+    "maxRange": 131072,
+    "readAhead": 0,
+    "delayMs": 80,
+    "elapsedMs": 36406,
+    "stop": "GetVersionExA",
+    "io": {
+      "requested": {
+        "bytes": 20052129,
+        "windowsMs": {
+          "100": {
+            "peakBytes": 261614,
+            "p95Bytes": 125788,
+            "samples": 364
+          },
+          "1000": {
+            "peakBytes": 1098417,
+            "p95Bytes": 956366,
+            "samples": 355
+          },
+          "5000": {
+            "peakBytes": 4575294,
+            "p95Bytes": 4331758,
+            "samples": 315
+          },
+          "30000": {
+            "peakBytes": 16953513,
+            "p95Bytes": 16907812,
+            "samples": 65
+          }
+        }
+      },
+      "arrived": {
+        "bytes": 20052129,
+        "windowsMs": {
+          "100": {
+            "peakBytes": 261614,
+            "p95Bytes": 131072,
+            "samples": 364
+          },
+          "1000": {
+            "peakBytes": 1098417,
+            "p95Bytes": 974538,
+            "samples": 355
+          },
+          "5000": {
+            "peakBytes": 4575294,
+            "p95Bytes": 4331758,
+            "samples": 315
+          },
+          "30000": {
+            "peakBytes": 16936475,
+            "p95Bytes": 16880181,
+            "samples": 65
+          }
+        }
+      },
+      "inFlightBytes": 0,
+      "peakInFlightBytes": 131072
+    }
+  },
+  {
+    "release": {
+      "blockBytes": 1048576,
+      "blocks": 104,
+      "catalog": "f46087f749d94462454d46823f1042caed099acc3bc8a59a7e69a2ca14aefef0",
+      "catalogBytes": 15368,
+      "encodedBytes": 19257533,
+      "objects": 2,
+      "wasmBytes": 108995360,
+      "wasmSha256": "cd7f35f9ffa68e26b6c3aafba13ed4e3794e6e401073cea7d4458be9a8dccfa1"
+    },
+    "profile": "balanced",
+    "node": "v25.6.0",
+    "ranges": 212,
+    "maxRange": 131072,
+    "readAhead": 0,
+    "delayMs": 80,
+    "elapsedMs": 18985,
+    "stop": "GetVersionExA",
+    "io": {
+      "requested": {
+        "bytes": 19272901,
+        "windowsMs": {
+          "100": {
+            "peakBytes": 262144,
+            "p95Bytes": 167129,
+            "samples": 189
+          },
+          "1000": {
+            "peakBytes": 1502144,
+            "p95Bytes": 1408854,
+            "samples": 180
+          },
+          "5000": {
+            "peakBytes": 6547811,
+            "p95Bytes": 6231307,
+            "samples": 140
+          },
+          "30000": {
+            "peakBytes": 19272901,
+            "p95Bytes": null,
+            "samples": 0
+          }
+        }
+      },
+      "arrived": {
+        "bytes": 19272901,
+        "windowsMs": {
+          "100": {
+            "peakBytes": 262144,
+            "p95Bytes": 171518,
+            "samples": 189
+          },
+          "1000": {
+            "peakBytes": 1502144,
+            "p95Bytes": 1410757,
+            "samples": 180
+          },
+          "5000": {
+            "peakBytes": 6547811,
+            "p95Bytes": 6165771,
+            "samples": 140
+          },
+          "30000": {
+            "peakBytes": 19272901,
+            "p95Bytes": null,
+            "samples": 0
+          }
+        }
+      },
+      "inFlightBytes": 0,
+      "peakInFlightBytes": 131072
+    }
+  },
+  {
+    "release": {
+      "blockBytes": 262144,
+      "blocks": 416,
+      "catalog": "99f43451ca226d9f7d3f0a9d388eadb2dc9967d9f3b10a6a2e4222c94c63e163",
+      "catalogBytes": 60223,
+      "encodedBytes": 19991906,
+      "objects": 2,
+      "wasmBytes": 108995360,
+      "wasmSha256": "cd7f35f9ffa68e26b6c3aafba13ed4e3794e6e401073cea7d4458be9a8dccfa1"
+    },
+    "profile": "balanced",
+    "node": "v25.6.0",
+    "ranges": 431,
+    "maxRange": 131072,
+    "readAhead": 2,
+    "delayMs": 80,
+    "elapsedMs": 13337,
+    "stop": "GetVersionExA",
+    "io": {
+      "requested": {
+        "bytes": 20052129,
+        "windowsMs": {
+          "100": {
+            "peakBytes": 309396,
+            "p95Bytes": 240622,
+            "samples": 133
+          },
+          "1000": {
+            "peakBytes": 2021488,
+            "p95Bytes": 1740495,
+            "samples": 124
+          },
+          "5000": {
+            "peakBytes": 8033651,
+            "p95Bytes": 7922254,
+            "samples": 84
+          },
+          "30000": {
+            "peakBytes": 20052129,
+            "p95Bytes": null,
+            "samples": 0
+          }
+        }
+      },
+      "arrived": {
+        "bytes": 20052129,
+        "windowsMs": {
+          "100": {
+            "peakBytes": 309396,
+            "p95Bytes": 214151,
+            "samples": 133
+          },
+          "1000": {
+            "peakBytes": 2021488,
+            "p95Bytes": 1716897,
+            "samples": 124
+          },
+          "5000": {
+            "peakBytes": 8033651,
+            "p95Bytes": 7927526,
+            "samples": 84
+          },
+          "30000": {
+            "peakBytes": 20052129,
+            "p95Bytes": null,
+            "samples": 0
+          }
+        }
+      },
+      "inFlightBytes": 0,
+      "peakInFlightBytes": 262144
+    }
+  },
+  {
+    "release": {
+      "blockBytes": 1048576,
+      "blocks": 104,
+      "catalog": "f46087f749d94462454d46823f1042caed099acc3bc8a59a7e69a2ca14aefef0",
+      "catalogBytes": 15368,
+      "encodedBytes": 19257533,
+      "objects": 2,
+      "wasmBytes": 108995360,
+      "wasmSha256": "cd7f35f9ffa68e26b6c3aafba13ed4e3794e6e401073cea7d4458be9a8dccfa1"
+    },
+    "profile": "balanced",
+    "node": "v25.6.0",
+    "ranges": 212,
+    "maxRange": 131072,
+    "readAhead": 2,
+    "delayMs": 80,
+    "elapsedMs": 10723,
+    "stop": "GetVersionExA",
+    "io": {
+      "requested": {
+        "bytes": 19272901,
+        "windowsMs": {
+          "100": {
+            "peakBytes": 322980,
+            "p95Bytes": 262144,
+            "samples": 107
+          },
+          "1000": {
+            "peakBytes": 2130877,
+            "p95Bytes": 2053578,
+            "samples": 98
+          },
+          "5000": {
+            "peakBytes": 9762192,
+            "p95Bytes": 9640743,
+            "samples": 58
+          },
+          "30000": {
+            "peakBytes": 19272901,
+            "p95Bytes": null,
+            "samples": 0
+          }
+        }
+      },
+      "arrived": {
+        "bytes": 19272901,
+        "windowsMs": {
+          "100": {
+            "peakBytes": 322980,
+            "p95Bytes": 262144,
+            "samples": 107
+          },
+          "1000": {
+            "peakBytes": 2130877,
+            "p95Bytes": 2053578,
+            "samples": 98
+          },
+          "5000": {
+            "peakBytes": 9762192,
+            "p95Bytes": 9640293,
+            "samples": 58
+          },
+          "30000": {
+            "peakBytes": 19272901,
+            "p95Bytes": null,
+            "samples": 0
+          }
+        }
+      },
+      "inFlightBytes": 0,
+      "peakInFlightBytes": 299290
+    }
+  }
+]

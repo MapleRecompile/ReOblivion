@@ -30,7 +30,7 @@ test('stream a valid Wasm module only after all checks',async()=>{
 
 // Five chunks of one valid custom section. A one-byte token per chunk
 // lets the test control arrival order independently of decompression.
-function pipeline(readRange,decoded,signal) {
+function pipeline(readRange,decoded,signal,readAhead) {
   const block=262144, bytes=new Uint8Array(5*block);
   const length=bytes.length-12;
   bytes.set([0,97,115,109,1,0,0,0,0,128|(length&127),128|((length>>7)&127),length>>14]);
@@ -42,7 +42,7 @@ function pipeline(readRange,decoded,signal) {
     blockBytes:block,objects:[[digest(tokens),tokens.length,rows]]}));
   const release={catalog:digest(catalog),catalogBytes:catalog.length,wasmBytes:bytes.length,wasmSha256:whole};
   const session={manifests:new Map(),transport:{readManifest:async()=>catalog,readRange}};
-  return compileEngine({session,base:'/',release,signal,createHash:()=>createHash('sha256'),
+  return compileEngine({session,base:'/',release,signal,readAhead,createHash:()=>createHash('sha256'),
     decodeZstd:([i])=>{decoded.push(i);return chunks[i];}});
 }
 
@@ -80,5 +80,28 @@ test('corrupt future block aborts a stalled head without decoding or fetching mo
   await assert.rejects(next,/engine digest mismatch/);
   assert.deepEqual(reads,[0,1,2]);
   assert.deepEqual(cancelled,[0,1]);
+  assert.deepEqual(decoded,[]);
+});
+
+test('serial control waits for each decode and larger windows are rejected',async()=>{
+  const decoded=[];
+  const read=async(url,start)=>{
+    assert.equal(start,decoded.length);
+    return Uint8Array.of(start);
+  };
+  await pipeline(read,decoded,undefined,0);
+  assert.equal(decoded.length,5);
+  for (const n of [-1,1.5,3]) await assert.rejects(pipeline(read,[],undefined,n),/readAhead/);
+});
+
+test('caller cancellation stops all outstanding engine requests',{timeout:3000},async()=>{
+  const controller=new AbortController(),reads=[],decoded=[];
+  const next=pipeline(async(url,start,end,total,{signal})=>{
+    reads.push(start);
+    if (start===2) queueMicrotask(()=>controller.abort());
+    return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+  },decoded,controller.signal);
+  await assert.rejects(next,{name:'AbortError'});
+  assert.deepEqual(reads,[0,1,2]);
   assert.deepEqual(decoded,[]);
 });
