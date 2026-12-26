@@ -100,3 +100,16 @@ class Evidence(unittest.TestCase):
         for key in ('rva','sourceRva','tableVA','unwindRva'):
             with self.assertRaises(ValueError):
                 verify_seed(image,seed | {key:hex(int(seed[key],16)+4)},starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_window_callback_checks_registration_and_stack_field(self):
+        image, _, _ = pe.load()
+        row = next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                   if r['kind']=='window-procedure')
+        spans = [(0xe34f,0xe369),(0xe383,0xe39c)]
+        starts = [a for a,b in spans]
+        mapping = {pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x5b00,0xe34f))
+        for key in ('rva','callRva','sourceRva'):
+            with self.assertRaises(ValueError):
+                verify_seed(image,row | {key:hex(int(row[key],16)+1)},starts,mapping)

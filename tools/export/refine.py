@@ -85,6 +85,15 @@ def verify_seed(image,row,starts,mapping):
                 ins(unwind)==('call','0x960932') and
                 ins(0x560971)==('cmp','dword ptr [ebx + esi*4 + 4], 0') and
                 ins(0x560986)==('call','dword ptr [ebx + esi*4 + 8]'),'invalid SEH finally scope')
+    elif row['kind']=='window-procedure':
+        # At the store, LoadIconA arguments occupy two words. By the LEA
+        # those have been popped, so the stored VA is WNDCLASSA.lpfnWndProc.
+        call=int(row['callRva'],16)
+        require(ins(source)==('mov',f'dword ptr [esp + 0x6c], {BASE+pc:#x}') and
+                ins(source+0x14)==('call','dword ptr [0x9eb298]') and
+                ins(call-0x13)==('lea','eax, [esp + 0x60]') and
+                ins(call-0xf)==('push','eax') and
+                ins(call)==('call','dword ptr [0x9eb29c]'),'unverified WNDCLASS procedure')
     elif row['kind']=='argument':
         require(ins(source)==('push',hex(BASE+pc)),'argument evidence mismatch')
     else:

@@ -107,5 +107,19 @@
     "tableVA": "0x00A66AC8",
     "unwindRva": "0x00572BE0",
     "evidence": "Timezone initialization leaves scope 0 via local unwind. EBX points at this SEH3 table and ESI is zero at 00960986. The finally handler releases CRT lock 7."
+  },
+  {
+    "kind": "window-procedure",
+    "rva": "0x00005B00",
+    "sourceRva": "0x0000E34F",
+    "callRva": "0x0000E396",
+    "evidence": "WinMain installs the callback at WNDCLASSA + 4 for USER32.RegisterClassA. LoadIconA pops eight bytes before the address of the class record reaches the import."
+  },
+  {
+    "kind": "guarded-switches",
+    "sites": [
+      "0x00005B39"
+    ],
+    "evidence": "The registered WndProc dispatches messages 2 through 0x47 using a guarded byte index into the five-entry handler table."
   }
 ]
