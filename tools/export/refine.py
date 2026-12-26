@@ -286,7 +286,7 @@ def verify_seed(image,row,starts,mapping):
         for va,n,op,arg in image.md.disasm_lite(image.data[source-5:call],BASE+source-5):
             end=va-BASE+n
             require(ins(va-BASE)==(op,arg),'unverified array instruction')
-            if op=='mov' and (arg=='esi, ecx' or re.fullmatch(
+            if op=='mov' and (arg in ('esi, ecx','byte ptr [esp + 0x30], 4') or re.fullmatch(
                     r'(byte|dword) ptr \[(esp \+ 0x[0-9a-f]+|esi)\], (esi|[012])',arg)):
                 continue
             run.append((op,arg))

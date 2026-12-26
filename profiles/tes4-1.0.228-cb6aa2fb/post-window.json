@@ -1132,5 +1132,16 @@
     "count": 2,
     "stride": 12,
     "evidence": "After two pairs of 24-byte members, EBX points at the last pair of 12-byte components. The same routine calls slot zero on both +0x68 and +0x74."
+  },
+  {
+    "kind": "member-array",
+    "rva": "0x00002C70",
+    "sourceRva": "0x00131FE2",
+    "callRva": "0x00131FF4",
+    "destructorVA": "0x00402CB0",
+    "offset": "0x18",
+    "count": 8,
+    "stride": 8,
+    "evidence": "The caller passes EBX at +0x18 to the array helper with stride and count both 8. The unwind state becomes 4 before the call."
   }
 ]
