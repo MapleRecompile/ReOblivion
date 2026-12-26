@@ -30,3 +30,27 @@ node --test tests/host/d3d_shader.test.mjs
 - [d3d9proxy](../../retro-gaming-site/glbridge/d3d9proxy/d3d9_proxy.c) 的 `shader_token_count` 处理没有长度的创建参数。[shaderSpan](../web/host/d3d_shader.mjs) 同时限制传入视图与 65,536 个 DWORD，跳过注释、常数和指令操作数。离线测试要求每个流的 END 边界精确命中 SDP 记录尾部。宿主接入时仍需检查来宾地址、阶段、实际指令及生命周期。
 - [d3d9_executor](../../v86/src/browser/glbridge/d3d9-webgpu/d3d9_executor.js) 提供声明类型到 WebGPU 格式的映射、VS/PS 语义连接与变体选择。先记录来宾实际选择的声明、流步长和 shader 对，再调用 `linkShaderSemantics` 和 `specializeShader`。D3DCOLOR 与 UBYTE4N 使用相同顶点格式，必须保留前者的 BGRA 语义。
 - [管线缓存](../../v86/src/browser/glbridge/d3d9-webgpu/d9wg_pipeline_state.js) 和[提交](../../v86/src/browser/glbridge/d3d9-webgpu/d9wg_frame_replayer.js) 供首帧实现参考。管线键要覆盖布局、着色器变体、附件格式、混合及深度状态。按实际使用缓存，不预建全部组合。ReOblivion 的 COM 宿主可直接接收参数，运行时无需 DLL 或虚拟机传输层。
+
+## 从来宾 CreateShader 到 WebGPU
+
+[实测启动记录](../reports/tes4-1.0.228-cb6aa2fb/programs-streamed.json)使用经典英文版 1.0.228。按[渲染初始化](renderer.md)准备 post 产物和浏览器环境。使用本地 v86 源文件，测试进程校验其 SHA-256。Node 运行真实转译，浏览器另外验证设备上的模块。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+node tests/host/input.mjs --mock-programs --bc
+node tests/host/input.mjs --mock-programs --vanilla
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --programs
+node tools/trace.mjs build/post generated/post/initializers/initializers.json --master --mock-renderer --d9wg
+```
+
+1. [启动验证](../tests/host/input_boundary.mjs)重组第 3 线程返回的 shaderpackage002.sdp，检查全部 533 条记录的边界并索引其内容摘要。第一批 CreateVertexShader 和 CreatePixelShader 分别经过设备槽 91 和 106，返回 008B1081 和 008B1802。验证器检查每个字节码确实来自此包，按实际顺序拼接小写十六进制摘要后再取 SHA-256。该索引和逐条校验仅供测试。
+2. [宿主](../web/host/d3d_shader.mjs)验证阶段、源和输出范围，保留 GetFunction 的私有副本。每次成功创建都获得独立 COM 身份，持有设备引用，最后一次释放时归还。失去设备、缺少转译器或模块验证失败时不会发布有效对象。
+3. [模块缓存](../web/gpu/shaders.mjs)按设备隔离。D9WG 的哈希用于查找，命中后逐 DWORD 核对。缓存最多保留 1,024 条，按最近使用顺序淘汰，仍被 COM 对象持有的模块可以继续使用。首次创建需等待 WebGPU 校验完成再重试同一次调用，重试不算缓存命中。后续语义连接和采样器特化需另建管线键。
+4. 此次验证覆盖 144 次顶点、118 次像素创建。共 262 个独立对象、253 次转译、253 个通过 Chrome 编译检查的模块、9 次命中。前 237 次创建有独立的顺序断言，余下 25 次在进入 TallGrassShader 后出现。按需使用的 253 个模块与整个游戏 970 个离线模块的统计范围不同。该检查点停在第 262 次成功创建后。还未验证绑定与绘制。
+
+本机回环的引擎、资源、清单和索引合计 20,458,977 B，单个 Range 最大 131,072 B，最大在途 156,899 B，滚动 1 s 峰值 2,050,366 B，复读新增 0 B。额外的 v86 JS 为 161,942 B，和测试宿主脚本一样由本地路由单独提供，未计入传输窗口。当前路径仍需本地同级 v86 仓库，线上打包需要将固定版本的依赖纳入客户端清单并重新计量。这些数据不代表公网吞吐或画面帧率。
+
+### 继续追踪
+
+上述 trace 命令在本次 323,546 个入口的构建中继续到 006E5DB0。TallGrassShader 在 0088DD12 调用引用计数递减，结果为 0 后在 0088DD26 经 EDI 所指对象调用槽 0，返回地址为 0088DD28。该对象的表地址为 00A38F78。跟踪器同时列出 00A38F30 + 0x48，两种解释指向同一存储地址，实际调用使用的偏移是 0。后续补译需要验证构造时的表写入、析构链和资源释放，再继续取下一段调用。此停点在浏览器已验收的创建序列之后。
