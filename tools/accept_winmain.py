@@ -159,7 +159,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     if graphics:
         paths+=['web/gpu/probe.mjs']
     if display:
-        paths+=['web/gpu/display.mjs']
+        paths+=['web/gpu/display.mjs','web/gpu/texture.mjs']
     for name in paths:
         path=ROOT/name
         require(not path.is_symlink() and path.resolve()==path,'unexpected module path')

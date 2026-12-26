@@ -15,7 +15,12 @@ w.onerror=e=>report({error:e.message});
 </script>"""
 WORKER = b"""import {probeGraphics} from './probe.mjs';
 import {verifyDisplay} from './tests/host/display.mjs';
-try {postMessage({...await probeGraphics(),present:await verifyDisplay()});}
+import {verifyTextureUploads} from './tests/host/texture_gpu.mjs';
+try {
+  const result=await probeGraphics(navigator.gpu,async(profile,device)=>
+    ({...profile,uploads:await verifyTextureUploads(device,profile)}));
+  postMessage({...result,present:await verifyDisplay()});
+}
 catch (e) {postMessage({error:String(e).slice(0,800)});}"""
 
 
@@ -23,7 +28,7 @@ def check(chrome, report):
     probe = ROOT/'web/gpu/probe.mjs'
     routes = {'/': ('text/html', lambda: PAGE), '/worker.mjs': ('text/javascript', lambda: WORKER),
               '/probe.mjs': ('text/javascript', probe.read_bytes)}
-    for name in ('tests/host/display.mjs','web/gpu/display.mjs'):
+    for name in ('tests/host/display.mjs','tests/host/texture_gpu.mjs','web/gpu/display.mjs','web/gpu/texture.mjs'):
         routes['/'+name]=('text/javascript',(ROOT/name).read_bytes)
     body, _ = check_browser(None, chrome, routes=routes, expected=None)
     result = json.loads(body)
@@ -32,6 +37,8 @@ def check(chrome, report):
     require(len(rows) == 4 and all(r['draws'] == 5 and r['verifiedPixels'] == 64 for r in rows),
             'incomplete render coverage')
     require(result['present']==[[640,480,'ff123456'],[800,600,'fffedcba']],'canvas readback')
+    require(result['uploads']['verifiedBytes']==(79 if result['bc'] else 71),'texture upload bytes')
+    result.update(textureSha256=sha(ROOT/'web/gpu/texture.mjs'))
     result.update(probeSha256=sha(probe), displaySha256=sha(ROOT/'web/gpu/display.mjs'), worker='Chrome')
     if report:
         (REPORT/'graphics-readback.json').write_text(json.dumps(result, sort_keys=True, indent=2)+'\n')

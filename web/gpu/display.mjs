@@ -1,3 +1,5 @@
+import {gpuTexture} from './texture.mjs';
+
 // A single implicit DISCARD back buffer. Canvas textures are only borrowed
 // during Present. Keep the render target alive across JS event-loop turns.
 export function display(device,canvas) {
@@ -82,5 +84,5 @@ export function display(device,canvas) {
     current=stage=undefined;
     context.unconfigure();
   }
-  return {resize,clear,present,close,lost:()=>lost};
+  return {resize,clear,present,close,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
 }
