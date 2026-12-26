@@ -49,3 +49,34 @@ for (const p of [storage,dest]) {
   assert.equal(get(p+expected.length),0xadadadad);
 }
 console.log('native stream header, exact fill, short read and EOF passed');
+
+// Run the actual material writer, including the base name length, extra
+// object count and null controller link, using a real NiStream vtable.
+const nif=stream+1024,material=nif+1024;
+put(nif,0xa3c538);
+put(nif+0x220,stream);
+put(material,0xa3ae20);
+for (let i=0;i<14;i++) mem.setFloat32(material+0x104+i*4,(i+1)/16,true);
+for (const name of ['', 'skin']) {
+  bytes.set(new TextEncoder().encode(name+'\0'),source);
+  put(material+8,name?source:0);
+  put(stream+20,0);
+  const length=12+name.length+56;
+  put(stream+24,length);
+  bytes.fill(0xad,storage,storage+length+4);
+  w.enter(get(get(material)+40));
+  const sp=r[4];
+  r[1]=material;
+  put(sp+4,nif);
+  let status=0;
+  for (let i=0;i<2000 && !status;i++) status=w.run(1);
+  assert.deepEqual([status,r[4],get(stream+20)],[1,sp+8,length]);
+  assert.equal(get(storage),name.length);
+  assert.deepEqual(bytes.slice(storage+4,storage+4+name.length),bytes.slice(source,source+name.length));
+  assert.equal(get(storage+4+name.length),0);
+  assert.equal(get(storage+8+name.length),0xffffffff);
+  assert.deepEqual(bytes.slice(storage+12+name.length,storage+length),
+    bytes.slice(material+0x104,material+0x13c));
+  assert.equal(get(storage+length),0xadadadad);
+}
+console.log('material name, links, colors and scalar serialization passed');

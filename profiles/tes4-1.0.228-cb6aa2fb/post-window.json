@@ -1436,5 +1436,10 @@
     "kind": "memory-io",
     "sourceRva": "0x0030C5A4",
     "evidence": "The header writer selects native byte order on the stream at +220, then writes the version string one byte per call via the +8 callback. Verify both native-order adapters and the paired +4 read callback. No file output or byte-order conversion is provided by the host."
+  },
+  {
+    "kind": "stream-writers",
+    "sourceRva": "0x0031000D",
+    "evidence": "After registration and the header, the stream enumerates the +1F0 array by its +1F8 count and calls slot 10 with the stream. Match the writer to each registered concrete table using the same constructor store, RTTI and load/link slots."
   }
 ]

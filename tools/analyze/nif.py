@@ -921,6 +921,14 @@ def stream_registration(image,row,ins):
         0x33e1a0:'NiFlipController',0x304b80:'NiControllerManager',
         0x3298f0:'NiMultiTargetTransformController',0x376b80:'NiTransformInterpolator',
         0x318910:'BSXFlags',0x2f9d50:'NiTexturingProperty'}
+    entries=stream_slots(image,ins,groups,9)
+    for start,target in [(0x3ad490,0x7b3ca0),(0x3b3ca0,0x7484b0)]:
+        require([(m,o) for _,_,m,o in image.md.disasm_lite(image.data[start:start+5],BASE+start)]
+                ==[('jmp',hex(target))],'bad geometry registration thunk')
+    return entries
+
+
+def stream_slots(image,ins,groups,slot):
     for entry,names in groups.items():
         for name in names.split():
             *_,store,init,methods=TYPES[name]
@@ -928,10 +936,7 @@ def stream_registration(image,row,ins):
             reg='edi' if name=='NiTexturingProperty' else 'esi'
             require(inside(RDATA,table,64) and ins(store)==('mov',f'dword ptr [{reg}], {table+BASE:#x}')
                     and tuple(word(image.data,table+4*k)-BASE for k in (0,1,7,8,15))==methods
-                    and word(image.data,table+36)==BASE+entry,'bad stream registration slot')
-    for start,target in [(0x3ad490,0x7b3ca0),(0x3b3ca0,0x7484b0)]:
-        require([(m,o) for _,_,m,o in image.md.disasm_lite(image.data[start:start+5],BASE+start)]
-                ==[('jmp',hex(target))],'bad geometry registration thunk')
+                    and word(image.data,table+4*slot)==BASE+entry,'bad stream object slot')
     return sorted(groups)
 
 
@@ -954,3 +959,81 @@ def memory_io(image,row,ins):
             ('push','eax'),('push','ecx'),('mov','ecx, dword ptr [esp + 0xc]'),
             ('call',hex(target)),('ret','')],'bad native memory adapter')
     return [0x411070,0x411090]
+
+
+def stream_writers(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x31000d and [ins(a) for a in (0x30ffd1,0x30ffd6,0x30ffdd,0x30fff5,
+            0x30fffb,0x30ffff,0x310001,0x310007,0x31000a,0x31000c,site,site+3,site+9,
+            site+10,site+12,0x31001f)]==[
+        ('mov','esi, ecx'),('call','dword ptr [eax + 0x44]'),('call','dword ptr [edx + 0x38]'),
+        ('mov','eax, dword ptr [esi + 0x1f8]'),('xor','edi, edi'),('jbe','0x71001b'),
+        ('mov','eax, dword ptr [esi + 0x1f0]'),('mov','ecx, dword ptr [eax + edi*4]'),
+        ('mov','edx, dword ptr [ecx]'),('push','esi'),('call','dword ptr [edx + 0x28]'),
+        ('mov','eax, dword ptr [esi + 0x1f8]'),('inc','edi'),('cmp','edi, eax'),
+        ('jb','0x710001'),('call','dword ptr [eax + 0x4c]')],'bad object writer loop')
+    return stream_slots(image,ins,{
+        0x2f4230:'NiSourceTexture',
+        0x2fac40:'NiTexturingProperty',
+        0x2fc450:'NiVertexColorProperty',
+        0x2fcb60:'NiZBufferProperty',
+        0x2ff220:'NiTransformController',
+        0x300280:'NiMaterialProperty',
+        0x302520:'NiNode',
+        0x3041f0:'NiControllerManager',
+        0x314400:'NiControllerSequence',
+        0x318930:'BSXFlags',
+        0x323d80:'NiBlendTransformInterpolator',
+        0x3290f0:'NiDefaultAVObjectPalette',
+        0x329df0:'NiMultiTargetTransformController',
+        0x32a000:'NiStringExtraData',
+        0x32a260:'NiPSysUpdateCtlr',
+        0x32c080:'NiTriShape NiTriStrips',
+        0x32d110:'NiAlphaProperty',
+        0x32e3e0:'bhkSimpleShapePhantom',
+        0x330210:'NiParticleSystem',
+        0x330e90:'NiStencilProperty',
+        0x331d70:'NiTriStripsData',
+        0x33dd40:'NiTriShapeData',
+        0x33e690:'NiFlipController',
+        0x341420:'NiBillboardNode',
+        0x3476d0:'NiBinaryExtraData',
+        0x35ecd0:'NiBlendFloatInterpolator',
+        0x35f4b0:'NiFloatInterpolator',
+        0x360f80:'NiPSysMeshEmitter',
+        0x361f90:'NiPSysCylinderEmitter',
+        0x3622c0:'NiPSysSphereEmitter',
+        0x3625f0:'NiPSysBoxEmitter',
+        0x363950:'NiPSysRotationModifier',
+        0x3653f0:'NiPSysEmitterCtlr',
+        0x366020:'bhkSPCollisionObject',
+        0x368290:'NiSkinInstance',
+        0x369c80:'NiSkinPartition',
+        0x36b230:'NiSkinData',
+        0x36c040:'NiPSysGravityModifier',
+        0x371500:'NiPSysSpawnModifier',
+        0x374970:'NiVisController',
+        0x376bb0:'NiTransformInterpolator',
+        0x377530:'NiTextureTransformController',
+        0x377c50:'NiTextKeyExtraData',
+        0x377f40:'NiStringPalette',
+        0x37a580:'NiPosData',
+        0x37c330:'NiPathInterpolator',
+        0x382420:'NiTransformData',
+        0x3838e0:'NiFloatData',
+        0x384a30:'NiColorData',
+        0x387b80:'NiBoolTimelineInterpolator',
+        0x3885a0:'NiBoolInterpolator',
+        0x388a90:'NiBoolData',
+        0x38b740:'NiBlendBoolInterpolator',
+        0x399df0:'bhkConvexVerticesShape',
+        0x3a0a80:'BSParentVelocityModifier',
+        0x3a91c0:'NiPSysPositionModifier',
+        0x3aa850:'NiPSysGrowFadeModifier',
+        0x3ac600:'NiPSysDragModifier',
+        0x3ad7e0:'NiPSysData',
+        0x3adf40:'NiPSysColorModifier',
+        0x3ae920:'NiPSysBoundUpdateModifier',
+        0x3af640:'NiPSysAgeDeathModifier',
+        0x3b0aa0:'NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr',
+        0x3e7610:'NiDirectionalLight'},10)

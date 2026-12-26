@@ -2502,6 +2502,27 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_stream_writers(self):
+        from tools.analyze.nif import TYPES,stream_writers
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-writers')
+        spans=[(0x30ffd0,0x31003d)]+[(v[5],v[5]+6) for v in TYPES.values()]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_writers(im,row,original_instructions(im,starts,mapping))
+        from tools.analyze.evidence import word
+        tables=[word(image.data,v[5]+2)-pe.BASE for v in TYPES.values()]
+        expected={word(image.data,t+40)-pe.BASE for t in tables}
+        self.assertEqual(verify(image),sorted(expected))
+        for at in (0x30ffd8,0x30fff7,0x310003,0x31000f,0x31001a,0x63f060,0x63ae48,0x641810):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
