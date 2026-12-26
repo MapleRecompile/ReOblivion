@@ -1,7 +1,7 @@
 // All guest-visible paths and variables come from this deterministic profile.
 // Never copy the host command line, environment, paths or native handles.
 const contracts=new Map(Object.entries({
-  GetStartupInfoA:1,GetStdHandle:1,GetFileType:1,SetHandleCount:1,GetCommandLineA:0,
+  IsProcessorFeaturePresent:1,GetStartupInfoA:1,GetStdHandle:1,GetFileType:1,SetHandleCount:1,GetCommandLineA:0,
   GetEnvironmentStringsW:0,GetEnvironmentStrings:0,
   FreeEnvironmentStringsW:1,FreeEnvironmentStringsA:1,
   GetModuleFileNameA:3,GetCurrentDirectoryA:2
@@ -36,6 +36,9 @@ export function processInfo(guest,virtual,layout) {
       return guest.subarray(p,p+size);
     }
     switch (name) {
+      case 'IsProcessorFeaturePresent':
+        // PF_FLOATING_POINT_PRECISION_ERRATA is absent in the guest CPU model.
+        return a===0 ? {eax:0} : {pending:'unverified processor feature'};
       case 'GetStartupInfoA': {
         const info=output(a,68);
         info.fill(0);
@@ -80,5 +83,5 @@ export function processInfo(guest,virtual,layout) {
       default: throw Error('unexpected process service');
     }
   }
-  return {words:name=>contracts.get(name),call};
+  return {words:name=>contracts.get(name),call,dynamic:['IsProcessorFeaturePresent']};
 }

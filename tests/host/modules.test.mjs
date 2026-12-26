@@ -21,3 +21,23 @@ test('named modules are case-insensitive, symbols preserve case and ordinal iden
   assert.throws(()=>api.handle(0x20000),/terminated/);
   assert.throws(()=>boundModules([{...imports[0],stubVA:handle}],layout,bytes),/collision/);
 });
+
+test('late exports have separate deterministic stubs with checked bounds and signatures',async()=>{
+  const {dynamicImports}=await import('../../web/host/modules.mjs');
+  const bytes=new Uint8Array(0x50000);
+  const layout={regions:{imports:{startVA:0x20000,endVA:0x50000}}};
+  const w={dynamic_base:()=>0x30000};
+  const imports=[{dll:'kernel32.dll',name:'Known',stubVA:0x20000}];
+  const provider={dynamic:['Known','Extra'],words:()=>1};
+  const table=dynamicImports(w,layout,imports,[provider]);
+  assert.equal(table.length,2);
+  assert.equal(imports.length,1);
+  assert.equal(table[1].stubVA,0x30000);
+  assert.equal(table[1].stackWords,1);
+  const modules=boundModules(table,layout,bytes);
+  bytes.set(new TextEncoder().encode('KERNEL32\0Extra\0'),0x10000);
+  assert.equal(modules.address(modules.handle(0x10000),0x10009),0x30000);
+  assert.throws(()=>dynamicImports(w,layout,table,[]),/collision/);
+  assert.throws(()=>dynamicImports(w,layout,imports,[{...provider,words:()=>undefined}]),/signature/);
+  assert.equal(dynamicImports({},layout,imports,[provider]),imports);
+});

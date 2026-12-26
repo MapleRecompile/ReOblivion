@@ -4,7 +4,7 @@ import {startupHost,XP_FIXTURE} from './startup.mjs';
 import {threadLocals} from './locals.mjs';
 import {guestHeaps} from './heap.mjs';
 import {criticalSections} from './critical.mjs';
-import {boundModules} from './modules.mjs';
+import {boundModules,dynamicImports} from './modules.mjs';
 import {codePages} from './codepage.mjs';
 import {virtualMemory} from './virtual.mjs';
 
@@ -17,16 +17,18 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, services=
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
   const heaps=guestHeaps(guest,layout.regions.heap);
   const critical=criticalSections(guest);
-  const modules=boundModules(imports,layout,guest);
   const locals=threadLocals(guest,layout);
   const virtual=virtualMemory(guest,layout);
+  const providers=[...services,virtual,codePages(guest),englishLocale(guest),processInfo(guest,virtual,layout)];
+  const table=dynamicImports(w,layout,imports,providers);
+  const modules=boundModules(table,layout,guest);
   w.initialize_sections();
   w.bind_imports();
   const entry=new DataView(w.memory.buffer,w.module_table(),12).getUint32(8,true);
   w.enter(entry);
   locals.attach(1,0);
-  const host=startupHost(w,imports,{version,heaps,critical,modules,locals,
-    services:[...services,virtual,codePages(guest),englishLocale(guest),processInfo(guest,virtual,layout)]});
+  const host=startupHost(w,table,{version,heaps,critical,modules,locals,
+    services:providers});
   const calls=new Map();
   const stops=['budget','returned','import','unmapped','invalid','int3','rdtsc','cpuid','seh','div-error','unexpected-return'];
   function step(budget=4096) {
@@ -34,6 +36,9 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, services=
     const reason=w.run(budget);
     const pc=w.pc()>>>0, site=w.last()>>>0, esp=registers[4];
     if (reason!==2) return {reason:stops[reason]??'unknown-stop',pc,site,esp};
+    if (w.dynamic_base && pc>=w.dynamic_base() && pc<w.dynamic_base()+65536 &&
+        pc>=w.dynamic_base()+16*(table.length-imports.length))
+      return {reason:'unbound-dynamic-stub',pc,site,esp};
     const result=host.handle();
     if (result.handled) calls.set(result.symbol,(calls.get(result.symbol)??0)+1);
     return {site,esp,...result};

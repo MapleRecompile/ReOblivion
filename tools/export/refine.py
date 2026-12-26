@@ -121,6 +121,21 @@ def partition(dest,bodies,mapping):
         yield name,bulk.finish_unit(dest,name,parts,entries)
 
 
+def dynamic_driver(driver,layout):
+    # Leave the import table unchanged. Use a separate region before the opaque
+    # HMODULE tokens, with the same alignment as the static entry points.
+    region=layout['regions']['imports']
+    base=int(region['endVA'],16)-0x20000
+    require(base>=int(region['startVA'],16),'missing dynamic stub space')
+    marker='uint32_t probe_version()'
+    guard='target >= stub_base && target < stub_end'
+    require(driver.count(marker)==1 and driver.count(guard)==1,'unexpected driver template')
+    code=(f'static_assert(stub_end<={base:#x}u);\n'
+          f'uint32_t dynamic_base() {{ return {base:#x}u; }}\n')
+    return driver.replace(marker,code+marker).replace(guard,
+        f'(({guard}) || (target >= dynamic_base() && target < dynamic_base()+65536u))')
+
+
 def refine(src,dest):
     manifest=snapshot(src)
     require(manifest['scope']=='discovered-cfg' and not manifest.get('observedSha256'),'expected A4 baseline')
@@ -177,6 +192,9 @@ def refine(src,dest):
             if n: stream.write(',\n')
             stream.write(json.dumps(k)+':'+json.dumps(mapping[k],separators=(',',':')))
         stream.write('\n}\n')
+    layout=json.loads((pe.CONFIG/'layout.json').read_text())
+    (dest/'driver.cpp').write_text(dynamic_driver((src/'driver.cpp').read_text(),layout))
+    manifest['exports'].append('dynamic_base')
     probe.save(dest/'stops.json',stops)
     manifest.update(blocks=len(mapping),observedSha256=probe.sha(source),stopsByReason=Counter(stops.values()),
                     baseManifestSha256=probe.sha(src/'manifest.json'),changedUnits=sorted(touched))

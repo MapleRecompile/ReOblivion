@@ -47,3 +47,9 @@
 ## 英文字符表
 
 当前启动观察到 CT_CTYPE1 和 LCMapStringW 的单字符大小写路径。按 [GetStringTypeW 标志](https://learn.microsoft.com/en-us/windows/win32/api/stringapiset/nf-stringapiset-getstringtypew) 生成英文测试表，超出范围的字符或排序模式保留现场。这个实现使用宿主 Unicode 属性，未对照 XP 全表。CRT 会对 256 个字节整表转换，按 [CP1252 映射](https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/bestfit1252.txt) 补充了 U+0191 到 83h 的近似映射和 U+039C 的缺省字符路径。未经确认的其他近似映射仍暂停。
+
+## 动态系统导出
+
+候选驱动单独预留 `00CE0000..00CEFFFF`，每个动态导出占一个 16 字节对齐的入口。下一段 64 KiB 仍为模块令牌。显式注册签名并按模块与精确名称查找，不改 PE 的 227 项静态绑定。未分配的动态入口暂停。解析省略后缀的 KERNEL32 时按 [GetModuleHandleA](https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-getmodulehandlea) 补全扩展名。
+
+浮点初始化路径动态调用 [IsProcessorFeaturePresent](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-isprocessorfeaturepresent)，只确认特征 0，模型不模拟早期 Pentium 除法精度缺陷。第三个检查点验证该调用、初始化指针与回到 C 初始化表的续点 009603D7。

@@ -29,10 +29,37 @@ export function boundModules(imports, layout, guest) {
   }
   return {
     query,
-    handle(ptr) { return handles.get(ansi(ptr).toLowerCase()); },
+    handle(ptr) {
+      const name=ansi(ptr).toLowerCase();
+      return handles.get(name.includes('.') ? name : name+'.dll');
+    },
     address(handle,ptr) {
       const name=ptr<=65535 ? ptr : ansi(ptr);
       return symbols.get(JSON.stringify([handle,name]));
     }
   };
+}
+
+
+// Entries are resolved by name, never written into the original IAT.
+export function dynamicImports(w,layout,imports,providers) {
+  if (!w.dynamic_base) return imports;
+  const base=w.dynamic_base();
+  if (base!==Number(layout.regions.imports.endVA)-0x20000 ||
+      base<Number(layout.regions.imports.startVA) || imports.some(i=>Number(i.stubVA)>=base))
+    throw RangeError('dynamic stub collision');
+  const table=[...imports];
+  let ptr=base;
+  for (const provider of providers) {
+    const dll=provider.dll??'kernel32.dll';
+    for (const name of provider.dynamic??[]) {
+      if (table.some(row=>row.dll===dll && row.name===name)) continue;
+      const stackWords=provider.words(name);
+      if (ptr>=base+65536 || !Number.isInteger(stackWords) || stackWords<0 || stackWords>64)
+        throw RangeError('invalid dynamic signature or stub capacity');
+      table.push({dll,name,stackWords,callingConvention:'stdcall',stubVA:ptr});
+      ptr+=16;
+    }
+  }
+  return table;
 }

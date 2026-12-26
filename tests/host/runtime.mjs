@@ -8,9 +8,10 @@ const file=async name=>JSON.parse(await readFile(new URL(name+'.json',dir)));
 const {instance:{exports:w}}=await WebAssembly.instantiate(
   await readFile(join(process.argv[2]??'build/refined','oblivion.wasm')),{});
 const layout=await file('layout'), imports=await file('imports');
+const checkpoints={GetStartupInfoA:1,GetStringTypeW:4,GetSystemTimeAsFileTime:1};
 let halt='GetStartupInfoA';
 const checkpoint={
-  words:name=>name===halt?(halt==='GetStartupInfoA'?1:4):undefined,
+  words:name=>name===halt?checkpoints[halt]:undefined,
   call:()=>({pending:'checkpoint'})
 };
 const runtime=createRuntime(w,{layout,imports,services:[checkpoint]});
@@ -44,3 +45,13 @@ assert.equal(after.calls['kernel32.dll!FreeEnvironmentStringsW'],1);
 assert.equal(after.virtual.allocations,1);
 assert.equal(after.virtual.committed,4096);
 console.log('CRT stdio and command line accepted, environment copy freed');
+halt='GetSystemTimeAsFileTime';
+const init=runtime.run();
+assert.equal(init.reason,'checkpoint');
+assert.equal(get(init.esp),0x963010);
+assert.equal(get(init.esp+24),0x9603d7);
+assert.equal(get(0xad3418),0x9610a4);
+assert.equal(get(0xad3c70),0x9698dc);
+assert.equal(get(0xb54438),0);
+assert.equal(runtime.stats().calls['kernel32.dll!IsProcessorFeaturePresent'],1);
+console.log('CRT floating point initializer returned to the C initializer table');
