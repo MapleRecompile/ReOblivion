@@ -31,6 +31,24 @@ chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 - 通过 NiCamera 相邻虚调用后，[IOManager](../reports/tes4-1.0.228-cb6aa2fb/shader-package-streamed.json) 复用入口，作为第 3 个线程进入等待。主线程提交任务，原版唤醒工作线程。工作线程通过队列中对象的第 1 槽进入 00880D10 并读取选中的着色器包。主线程在 00432559 等待另一信号量，任务关闭文件后发出通知。检查点累计切换 8 次，交接信号均由客体发起。
 - 三次成功的 ReadFile 分别返回 4,096、663,552、3,956 B。宿主对第二次拆分读取，每次至多 128 KiB。对 671,604 B 还原数据核对输入锁摘要，另从源镜像独立解析 533 条记录。这里仅验证读取和交接，仍需逐步核对实际绑定、管线及场景帧率。
 
+## 片头线程与媒体缺失诊断
+
+依赖[离屏纹理检查点](renderer.md#离屏纹理)。[Chrome 记录](../reports/tes4-1.0.228-cb6aa2fb/intro-unavailable-streamed.json)对应 328,475 个入口的构建。默认运行在首次 Bink 导入处停下。以下诊断显式选择解码器不可用，沿用原版对失败的处理逻辑。未修改 INI、启动视频列表或客体控制流。
+
+```sh
+node --test tests/host/messages.test.mjs tests/host/bink.test.mjs
+node tests/host/input.mjs --diagnose-intro --bc
+node tests/host/input.mjs --diagnose-intro --vanilla
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --diagnose-intro
+node tools/trace.mjs build/post generated/post/initializers/initializers.json --master --mock-renderer --d9wg --diagnose-intro
+```
+
+1. 原版分别在安装目录和 Data 下查找 `Meshes/TestSphere.NIF`。当前版本没有该松散文件，六份 BSA 的索引中也没有该成员。Mod 在 Data 下提供的模型不会改变安装目录的查询。
+2. 0040FD25 传入 `_BinkOpenDirectSound@4` 的导入地址和 0。[诊断服务](../tools/bink_fixture.mjs)只处理声音后端选择和打开失败。它不调用回调，也不分配视频句柄。其余 Bink 入口仍会停下。
+3. 00410930 向 CreateThread 传入入口 00410900、逗号分隔的四个文件名和挂起标志 4。主线程保存句柄到 00AD5448，随后恢复线程 4。线程从 [PeekMessageA](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-peekmessagea) 查询自己的消息队列。按 32 位客体调用栈上的 28 B 存储 [MSG](https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-msg) 字段。队列支持过滤、移除和窗口回调，键盘字符转换与定时器回调仍会停下。
+4. 线程依次尝试 `bethesda softworks HD720p.bik`、`2k games.bik`、`game studios.bik`、`Oblivion Legal.bik`。0040FC3B 在打开前查询文件大小。缺少目录项会使本次传给 BinkOpen 的标志从 0x08002000 变为 0x08000000。打包测试保留四个真实目录项，拒绝额外视频索引或内容请求。每次返回空句柄后，原程序自行处理错误。线程最终将全局句柄清零，返回 0，主线程恢复执行。
+5. 当前仅验证失败路径。V1 仍要从玩家本地资源或获授权的流式资源读取压缩数据，验证画面、声音、暂停、跳过、循环与关闭。成功播放时需要另测[网络流量](browser-assets.md)，本诊断的零视频流量不能作为播放预算。
+
 ## 当前限制
 
 仅支持已静态验证的起始地址、默认安全属性、1 MiB 以内申请、普通或挂起创建和一个虚拟处理器。未模拟 Windows 抢占时序、多核亲和性、线程强制终止、完整的句柄复制或所有等待对象。优先级只影响协作轮转预算。宿主停点和调用统计按调度策略复现，不应把切换次数作为游戏逻辑必须满足的常数。
