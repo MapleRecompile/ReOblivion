@@ -999,5 +999,11 @@
     "sourceRva": "0x0033133D",
     "crtRva": "0x005CBC90",
     "evidence": "After loading the clouds, 0086865D queries slot 1 and compares the returned descriptor and its parents. The deleting thunk is shared with the parent. Only the independently verified NiDirectionalLight accessor is selected."
+  },
+  {
+    "kind": "aligned-heap",
+    "sourceRva": "0x002F5ED1",
+    "tableVA": "0x00A39EA0",
+    "evidence": "006F5ED1 installs the heap table. 0078D310 passes the adapter to 00744E30, then calls slot 4 through the same global with size 8. The first six slots form three allocation and release pairs sharing a one-byte alignment prefix."
   }
 ]
