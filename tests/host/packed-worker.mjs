@@ -32,7 +32,7 @@ async function verify(config,graphicsProfile,device) {
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
     instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
-      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu})
+      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu,lighting:config.lighting})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
@@ -58,6 +58,7 @@ async function verify(config,graphicsProfile,device) {
   if (events.length!==before) throw Error('repeated transfer');
   const gpu=graphicsProfile?{gpu:{bc:graphicsProfile.bc,fallback:graphicsProfile.fallback}}:{};
   if (verifyUpload) gpu.gpu.verifiedGuestBytes=result.uploadedBytes;
+  if (config.lighting) gpu.gpu.depthSamples=await (await import('./guest_texture.mjs')).verifyDepth(target,device);
   if (verifyTargets) gpu.gpu.targetSamples=await verifyTargets();
   if (canvas) {
     if (canvas.width!==640 || canvas.height!==480 || target.lost()) throw Error('guest display mismatch');

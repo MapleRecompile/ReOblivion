@@ -216,5 +216,5 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     if (!live || live!==device || !target || target.lost()) return invalid;
     return textures.create(live,target,args,frame,initialize);
   }
-  return {create,attach,loadTexture,stateStats:()=>state?.stats(),textureStats:textures.stats,shaderStats:shaders.stats};
+  return {create,attach,loadTexture,stateStats:()=>state && {...state.stats(),...state.lighting()},textureStats:textures.stats,shaderStats:shaders.stats};
 }

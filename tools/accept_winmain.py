@@ -169,6 +169,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     meta['menuReads']=menu_reads(src,pages,assets.PAGE)
                     expected.update(stop='@com!IDirect3DDevice9#37.SetRenderTarget',
                                     menuId=1007,created=27,uploads=94)
+                if meta['lighting']:
+                    expected.update(stop='@com!IDirect3DDevice9#57.SetRenderState',lightType=3)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -230,6 +232,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         require(result['gpu'].get('verifiedGuestBytes')==expected['uploadedBytes'],'missing texture readback')
     if meta['targets']:
         require(result['gpu'].get('targetSamples')==6,'missing render target readback')
+    if meta['lighting']:
+        require(result['gpu'].get('depthSamples')==4,'missing depth and stencil validation')
     network=result['io']['arrived']['bytes']
     content=sum(n for _,_,n in sizes)
     requests=[row for row in sizes if row[0].startswith('/assets/')]
@@ -309,13 +313,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='intro-unavailable-streamed.json'
         if meta['loadingMenu']:
             name='loading-menu-streamed.json'
+        if meta['lighting']:
+            name='lighting-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False):
+    loading_menu=loading_menu or lighting
     diagnose_intro=diagnose_intro or loading_menu
     targets=targets or diagnose_intro
     programs=programs or targets
@@ -343,7 +350,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting)).encode()
     reads=[]
 
     def template():
@@ -437,9 +444,10 @@ if __name__=='__main__':
     target.add_argument('--targets',action='store_true')
     target.add_argument('--diagnose-intro',action='store_true',help='Return Bink unavailable for the intro thread only in this test')
     target.add_argument('--loading-menu',action='store_true',help='Continue with unavailable Bink through LoadingMenu textures')
+    target.add_argument('--lighting',action='store_true',help='Check the first guest depth clear and configured light after --loading-menu')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

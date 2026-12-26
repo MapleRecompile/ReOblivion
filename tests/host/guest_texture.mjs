@@ -81,3 +81,57 @@ export function captureTargets(target,device) {
     }
   };
 }
+
+// Prove both attachments with a read-only depth/stencil test. Only the
+// separate scratch color image is written. No guest draw or timing credit.
+export async function verifyDepth(target,device) {
+  const view=target.depthView();
+  if (!view) throw Error('no implicit depth surface');
+  const color=device.createTexture({size:[640,480],format:'rgba8unorm',
+    usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+  const out=device.createBuffer({size:1024,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  device.pushErrorScope('validation');
+  try {
+    const module=device.createShaderModule({code:`
+      @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
+        let p=array<vec2f,3>(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3));
+        return vec4f(p[i%3u],select(1.,0.5,i>=3u),1.);
+      }
+      @fragment fn fs()->@location(0) vec4f {return vec4f(1.,0.,0.,1.);}
+    `});
+    const pipeline=await device.createRenderPipelineAsync({
+      layout:'auto',vertex:{module,entryPoint:'vs'},
+      fragment:{module,entryPoint:'fs',targets:[{format:'rgba8unorm'}]},
+      depthStencil:{format:'depth24plus-stencil8',depthWriteEnabled:false,depthCompare:'equal',
+        stencilFront:{compare:'equal'},stencilBack:{compare:'equal'},stencilWriteMask:0}
+    });
+    const enc=device.createCommandEncoder();
+    const pass=enc.beginRenderPass({
+      colorAttachments:[{view:color.createView(),loadOp:'clear',storeOp:'store',clearValue:[0,0,0,0]}],
+      depthStencilAttachment:{view,depthReadOnly:true,stencilReadOnly:true}
+    });
+    pass.setPipeline(pipeline);
+    // Two witnesses at opposite corners, and two negative controls.
+    const samples=[[0,0,0,0],[639,479,0,0],[639,0,1,0],[0,479,0,3]];
+    for (const [x,y,ref,first] of samples) {
+      pass.setScissorRect(x,y,1,1);
+      pass.setStencilReference(ref);
+      pass.draw(3,1,first);
+    }
+    pass.end();
+    samples.forEach(([x,y],i)=>enc.copyTextureToBuffer({texture:color,origin:[x,y]},
+      {buffer:out,offset:i*256},[1,1]));
+    device.queue.submit([enc.finish()]);
+    await out.mapAsync(GPUMapMode.READ);
+    const pixels=new DataView(out.getMappedRange());
+    for (let i=0;i<samples.length;i++)
+      if (pixels.getUint32(256*i,true)!==(i<2?0xff0000ff:0)) throw Error('depth or stencil mismatch '+i);
+    out.unmap();
+    return samples.length;
+  } finally {
+    color.destroy();
+    out.destroy();
+    const error=await device.popErrorScope();
+    if (error) throw Error(error.message);
+  }
+}

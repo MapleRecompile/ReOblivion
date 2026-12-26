@@ -144,10 +144,11 @@ export function deviceState(com,width,height) {
     }
     return covered && full?'full':touched?'partial':'empty';
   }
-  return {call,resetViewport,clearCoverage,
+  const lighting=()=>({lights:new Map([...state.lights].map(([i,l])=>[i,{...l,values:l.values.slice()}])),
+    material:material.slice()});
+  return {call,resetViewport,clearCoverage,lighting,
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({
-    lights:new Map([...state.lights].map(([i,l])=>[i,{...l,values:l.values.slice()}])),
-    material:material.slice(),render:new Map(state.render),stage:new Map(state.stage),sampler:new Map(state.sampler)
+    ...lighting(),render:new Map(state.render),stage:new Map(state.stage),sampler:new Map(state.sampler)
   })};
 }

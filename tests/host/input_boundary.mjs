@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -84,8 +84,9 @@ export async function verifyInput(w,layout,imports,mount,
   const offscreen=targets?await verifyTargets(rt,get,check):{};
   const intro=bink?await verifyIntro(rt,get,check,bink.events):{};
   const menu=loadingMenu?await verifyMenu(rt,get,check,verifyUpload):{};
+  const lit=lighting?await verifyLighting(rt,get,check):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -742,4 +743,43 @@ async function verifyMenu(rt,get,check,verify) {
     return {stop:r.symbol,menuId,created,uploads,uploadedBytes,threadSwitches:stats.threads.switches};
   }
   throw Error('missing menu render target');
+}
+
+async function verifyLighting(rt,get,check) {
+  const states=(key,value=1)=>['57.SetRenderState',0x6dfe56,0x6dfe67,key,value];
+  const calls=[
+    ['48.GetViewport',0x6c9981,0x6c9995],['47.SetViewport',0x6c99b5,0x6c99d1],
+    ['43.Clear',0x6c99d1,0x6c99fd],['47.SetViewport',0x6c99fd,0x6c9a11],
+    ['44.SetTransform',0x6c7239,0x6c73c4,2],['44.SetTransform',0x6c7732,0x6c7744,3],
+    ['47.SetViewport',0x6c77cb,0x6c77f8],states(27),states(23,4),
+    ['49.SetMaterial',0x6e5967,0x6e597b],states(147),states(145),states(137),
+    ['51.SetLight',0x6db431,0x6db442,0],['53.LightEnable',0x6db44d,0x6db45f,0,1],states(139,0xff000000)
+  ];
+  const device=rt.stats().com.find(o=>o.type==='IDirect3DDevice9').ptr;
+  let i=0,stop;
+  for (let step=0;step<65536 && i<calls.length;step++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget') continue;
+    check(r.handled,'lighting stop '+r.reason+' '+r.symbol);
+    if (!r.symbol?.startsWith('@com!')) continue;
+    const [name,site,ret,...args]=calls[i++];
+    const arg=n=>get(r.esp+4*n);
+    check(r.symbol==='@com!IDirect3DDevice9#'+name && r.thread===1 && !r.eax &&
+      r.site===site && arg(0)===ret && arg(1)===device && args.every((x,j)=>arg(j+2)===x),
+      'lighting dispatch '+name+' '+r.symbol);
+    if (name.endsWith('Viewport'))
+      check([0,0,640,480,0,0x3f800000].every((v,j)=>get(arg(2)+4*j)===v),'lighting viewport');
+    if (name==='43.Clear')
+      check(arg(2)===1 && [0,0,640,480].every((v,j)=>get(arg(3)+4*j)===v) &&
+        arg(4)===6 && arg(5)===0xff000000 && arg(6)===0x3f800000 && !arg(7),'depth/stencil clear');
+    stop=r.symbol;
+  }
+  const {renderState:s,threads}=rt.stats(),light=s.lights.get(0);
+  const white=[1,1,1,0],bright=[1.9921875,1.9921875,1.9921875,0];
+  check(i===calls.length && s.material.join()===[...bright,...bright,...white,...white,4].join() &&
+    s.lights.size===1 && light?.type===3 && light.enabled &&
+    light.values.join()===[...Array(12).fill(1),0,0,0,1,...Array(9).fill(0)].join(),
+    'loading material or directional light');
+  return {stop,lightType:light.type,threadSwitches:threads.switches};
 }

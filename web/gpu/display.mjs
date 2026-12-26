@@ -119,5 +119,5 @@ export function display(device,canvas) {
     current=stage=undefined;
     context.unconfigure();
   }
-  return {resize,clear,present,close,createRenderTexture,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
+  return {resize,clear,present,close,createRenderTexture,depthView:()=>current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
 }
