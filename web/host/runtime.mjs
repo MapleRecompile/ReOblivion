@@ -1,3 +1,4 @@
+import {fileSearch} from '../vfs/search.mjs';
 import {readFiles} from '../vfs/read_files.mjs';
 import {registry} from './registry.mjs';
 import {desktop} from './desktop.mjs';
@@ -36,7 +37,8 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const config=profileServices(guest,profile);
   const hive=registry(guest);
   const files=readFiles(guest,profile,process,sync);
-  const providers=[...services,files,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest)];
+  const search=fileSearch(guest,profile);
+  const providers=[...services,files,search,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest)];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   w.initialize_sections();
@@ -76,7 +78,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   }
   function stats() {
     return {calls:Object.fromEntries(calls),heap:heaps.stats(),criticalSections:critical.count(),
-            virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats()};
+            virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count()};
   }
   return {step,run,stats,profileIni:config.snapshot,guest,view,registers,locals};
 }
