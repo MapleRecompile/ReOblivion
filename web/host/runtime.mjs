@@ -1,3 +1,5 @@
+import {guestCom} from './com.mjs';
+import {directInput} from './dinput.mjs';
 import {callbackStack} from './callbacks.mjs';
 import {windowClasses} from './windows.mjs';
 import {fileSearch} from '../vfs/search.mjs';
@@ -41,12 +43,15 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const files=readFiles(guest,profile,process,sync);
   const search=fileSearch(guest,profile);
   const gui=windowClasses(guest);
-  const providers=[...services,gui.user,gui.gdi,files,search,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows})];
+  const com=guestCom(guest,layout);
+  const input=directInput(com,gui.windows);
+  const providers=[...services,input.provider,gui.user,gui.gdi,files,search,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   w.initialize_sections();
   mark?.('initialize_sections');
   w.bind_imports();
+  if (w.dynamic_base) com.bind(table);
   mark?.('bind_imports');
   const entry=new DataView(w.memory.buffer,w.module_table(),12).getUint32(8,true);
   w.enter(entry);
@@ -92,7 +97,8 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   }
   function stats() {
     return {calls:Object.fromEntries(calls),heap:heaps.stats(),criticalSections:critical.count(),
-            virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count(),callbackDepth:callbacks.depth(),threadNames:locals.names(),windows:[...gui.windows.values()].map(win=>({...win}))};
+            virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count(),
+            com:com.stats(),input:input.stats(),callbackDepth:callbacks.depth(),threadNames:locals.names(),windows:[...gui.windows.values()].map(win=>({...win}))};
   }
   return {step,run,stats,profileIni:config.snapshot,guest,view,registers,locals};
 }
