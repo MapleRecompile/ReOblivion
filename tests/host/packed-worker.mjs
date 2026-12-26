@@ -16,7 +16,7 @@ async function verify(config,graphicsProfile,device) {
     const {shaderCompiler}=await import('../../web/gpu/shaders.mjs');
     target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   }
-  const plugin=config.plugin?(await import('./test_plugin.mjs')).testPlugin():null;
+  const plugin=config.plugin?(await import('./test_plugin.mjs')).testPlugin({records:config.override}):null;
   const events=[];
   const start=performance.now();
   const {instance,mount,assetsStats}=await streamedClient({

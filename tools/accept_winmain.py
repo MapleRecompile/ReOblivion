@@ -227,6 +227,14 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                                     expected.update(stop='motion',motionKind=6,vectorBytes=32)
                                     if meta['forms']:
                                         expected.update(stop='GLOB',globals=66,inserted=60,masterEnd=40960)
+            if meta['override']:
+                # Pin the full page set from the separate local image test.
+                runs=json.loads((CONFIG/'override-pages.json').read_bytes())
+                ids=[i for start,end in runs for i in range(start,end)]
+                require(len(ids)==722 and ids==sorted(set(ids)) and ids[0]==0 and ids[-1]==3774,
+                        'invalid override page set')
+                pages['Data/Oblivion.esm']=ids
+                expected.update(stop='Check.esp',pluginReads=1,loadedGlobals=67,hasGrace=7,probeValue=123)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -271,7 +279,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     ranges[path]=p
                 else:
                     routes[path]=('application/octet-stream',lambda p=p:read_manifest(p))
-    response,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None)
+    response,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None,
+                                 timeout=240 if meta['override'] else 90)
     result=json.loads(response)
     if meta['environment'] and 'gpu' in result:
         bc=result['gpu']['bc']
@@ -342,6 +351,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             manifests+content==network,'unexpected transport totals')
     result.update(engine=meta['engine'],assetEncodedBytes=sum(data),manifestBytes=manifests,
                   ranges=len(sizes),maxRange=max(n for _,_,n in sizes),profile='balanced')
+    if meta['override']:
+        result.update(masterPages=len(pages['Data/Oblivion.esm']))
     if meta['programs']:
         result.update(translatorSha256=baseline['translatorSha256'],translatorJsBytes=len(script))
     if report:
@@ -402,13 +413,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='motion-streamed.json'
         if meta['forms']:
             name='forms-streamed.json'
+        if meta['override']:
+            name='override-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False):
+    forms=forms or override
     motion=motion or forms
     plugin=plugin or motion
     world=world or plugin
@@ -447,7 +461,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override)).encode()
     reads=[]
 
     def template():
@@ -550,6 +564,7 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
+    target.add_argument('--override',action='store_true',help='Verify an ESP override and new global after the master')
     target.add_argument('--forms',action='store_true',help='Check the complete first GLOB group against the master')
     target.add_argument('--motion',action='store_true',help='Check both rigid body velocity setters after ESP discovery')
     target.add_argument('--plugin',action='store_true',help='Discover a header-only ESP through the original game')
@@ -559,6 +574,6 @@ if __name__=='__main__':
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

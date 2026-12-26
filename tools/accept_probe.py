@@ -29,7 +29,7 @@ def execute(work, command, *, expect=None):
     return result.stdout
 
 
-def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4'):
+def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90):
     # Streaming compilation avoids giant inline scripts and synchronous
     # WebAssembly.Module on Chrome's main thread. Only expose the chosen file.
     done=threading.Event()
@@ -123,7 +123,7 @@ await fetch("/result",{method:"POST",body:result});
                     '--user-data-dir='+work+'/chrome',origin+'/'],stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL) as process:
                 try:
-                    require(done.wait(90) and len(events)==1 and (expected is None or events==[expected]),
+                    require(done.wait(timeout) and len(events)==1 and (expected is None or events==[expected]),
                             'browser entry mismatch: '+repr(events))
                 finally:
                     process.terminate()
