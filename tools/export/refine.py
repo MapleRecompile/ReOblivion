@@ -14,7 +14,7 @@ from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
-                                    program_factory, pixel_formats, pixel_loops)
+                                    program_factory, pixel_formats, pixel_loops, verify_destructor)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -187,6 +187,18 @@ def verify_seed(image,row,starts,mapping):
                 ins(source+9)==('push','0x18') and ins(source+11)==('lea','eax, [esi + 8]') and
                 ins(source+14)==('push','eax') and ins(source+15)==('call','0x962f5b') and
                 ins(0x562f7f)==('call','dword ptr [ebp + 0x14]'),'bad embedded array constructor')
+    elif row['kind']=='io-task':
+        table=int(row['tableVA'],16)
+        require(table==0xa5a80c and ins(source)==('mov',f'dword ptr [esi], {table:#x}') and
+                ins(0x480e9a)==('mov',f'dword ptr [esi + 0x1c], {table+16:#x}') and
+                word(image.data,table+4-BASE)==BASE+pc and
+                ins(0x3246e)==('cmp','dword ptr [ecx + 4], 2') and ins(0x32472)==('je','0x432479') and
+                ins(0x32474)==('mov','eax, dword ptr [ecx]') and
+                ins(0x32476)==('call','dword ptr [eax + 4]'),'bad IOManager task dispatch')
+        verify_destructor(image,word(image.data,table-BASE)-BASE,table)
+        require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+10],BASE+pc)]==[
+                ('mov','eax, dword ptr [ecx + 0x14]'),('push','eax'),('call','0x8809d0'),('ret','')],
+                'bad IOManager task entry')
     elif row['kind']=='thread-entry':
         imports={int(i['iatRva'],16)+BASE:(i['dll'],i['name'],i['stackWords'])
                  for i in json.loads((pe.CONFIG/'imports.json').read_bytes())}

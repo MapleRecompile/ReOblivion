@@ -356,5 +356,12 @@
     "sourceRva": "0x00307F13",
     "crtRva": "0x005CA7D0",
     "evidence": "The first camera after the FaceGen worker uses adjacent slots 29 and 30 at 006FD3AB and 006FD3B2. Its constructor and deleting destructor share the same table, between a terminated label and a non-code constant."
+  },
+  {
+    "kind": "io-task",
+    "rva": "0x00480D10",
+    "sourceRva": "0x00480E50",
+    "tableVA": "0x00A5A80C",
+    "evidence": "After IOManager wakes, 00432476 invokes slot 1 unless the queued object has state 2. The constructor installs the next table on the embedded object at +1C. The task forwards field +14 to 008809D0."
   }
 ]

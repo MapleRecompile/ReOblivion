@@ -310,6 +310,21 @@ class Evidence(unittest.TestCase):
                 shader_tables(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_io_task_checks_member_boundary_and_call(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='io-task')
+        spans=[(0x3246e,0x32474),(0x32474,0x32479),(0x480e50,0x480e56),(0x480e9a,0x480ea1)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x480d10,0x480e50))
+        for at in (0x32471,0x32478,0x480e9d,0x65a810,0x480c9f,0x480d12,0x480d15):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_first_thread_requires_thunk_and_existing_worker(self):
         image, _, _ = pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
