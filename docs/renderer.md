@@ -67,7 +67,20 @@ node tests/host/input.mjs --loading-menu --vanilla
 
 006D2029 调用设备槽 37，在 006D2038 返回成功。验收核对表面类型、槽位 0 和 640×480 视口。参考本地 [D3D9 代理的视口处理](../../retro-gaming-site/glbridge/d3d9proxy/README.md)及 [v86 执行器](../../v86/src/browser/glbridge/d3d9-webgpu/d3d9_executor.js) 分开跟踪纹理和层号。这里直接在宿主登记 COM 表面，绑定时保留纹理层，切换后释放旧引用。交换链后缓冲与当前渲染目标分别查询。尺寸检查按绑定的层级执行。
 
-当前设备只公布一个颜色槽。支持[解除和恢复隐式深度表面](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-setdepthstencilsurface)。部分区域清屏、深度与颜色尺寸不一致的联合清屏和独立深度纹理尚未实现。三张离屏纹理的合成验证使用宿主 Clear 清屏，按 BGRA 读回红、绿、蓝及不同透明度。该验证在计时结束后执行。继续跟踪至 006C94DA 前的虚调用时，下一处未映射入口为 006D29D0。
+当前设备只公布一个颜色槽。支持[解除和恢复隐式深度表面](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-setdepthstencilsurface)。部分区域清屏、深度与颜色尺寸不一致的联合清屏和独立深度纹理尚未实现。三张离屏纹理的合成验证使用宿主 Clear 清屏，按 BGRA 读回红、绿、蓝及不同透明度。该验证在计时结束后执行。原版在 006C94DA 前通过隐式深度对象取得表面。当前帧已缓存该表面，未重复调用设备槽 39。
+
+### 首次深度清屏与光照
+
+[Chrome 验收](../reports/tes4-1.0.228-cb6aa2fb/lighting-streamed.json)使用 329,517 个入口的构建。沿用片头不可用诊断，继续检查首次绑定后的 16 次设备调用。执行命令如下。
+
+```sh
+node tests/host/input.mjs --lighting --bc
+node tests/host/input.mjs --lighting --vanilla
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --lighting
+```
+
+- 客体向 [Clear](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-clear) 传入覆盖完整视口的矩形和标志 6。只清除深度和模板。计时结束后将该表面作为只读附件，在独立的颜色纹理上探测四角。深度 1、模板 0 的两次测试通过，深度改为 0.5 或模板改为 1 时均无颜色写入。这四个像素由测试着色器生成。
+- 经 NiAlphaAccumulator、几何管理器和 NiTriShapeData 类型查询后，程序设置材质并在槽 0 启用沿正 X 方向的白色方向光。宿主分别保存 [SetLight](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-setlight) 的定义和 [LightEnable](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-lightenable) 的开关。验收止于环境光设为黑色，尚未验证实际光照输出。
 
 ## 边界与后续依赖
 
