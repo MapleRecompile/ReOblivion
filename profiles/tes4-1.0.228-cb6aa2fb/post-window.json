@@ -1421,5 +1421,10 @@
     "kind": "triangle-clones",
     "sourceRva": "0x002F13C6",
     "evidence": "The caller passes the same clone context to slots 6 and 14. Both triangle classes allocate their own 0x280-byte object, install the matching table, copy the geometry and share the final processing method."
+  },
+  {
+    "kind": "property-clones",
+    "sourceRva": "0x002F11E7",
+    "evidence": "On a clone-map miss 006F11E7 calls slot 6. Six registered property types allocate 384 bytes each and forward the new object and original context to the matching copy method."
   }
 ]

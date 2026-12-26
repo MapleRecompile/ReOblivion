@@ -860,3 +860,41 @@ def triangle_clones(image,row,ins):
             ('mov','eax, esi'),('ret','4')],'bad triangle clone body')
         result.append(start)
     return result
+
+
+def property_clones(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x2f11e7 and [ins(a) for a in (0x2f11c2,0x2f11ca,0x2f11cc,0x2f11d0,0x2f11d7,
+            0x2f11d9,0x2f11e2,0x2f11e4,0x2f11e5,site)]==[
+        ('mov','edi, dword ptr [esp + 0xc]'),('mov','esi, ecx'),('mov','ecx, dword ptr [edi]'),
+        ('call','0x6e0f60'),('je','0x6f11e2'),('mov','eax, dword ptr [esp + 0xc]'),
+        ('mov','edx, dword ptr [esi]'),('push','edi'),('mov','ecx, esi'),
+        ('call','dword ptr [edx + 0x18]')],'bad property clone lookup')
+    entries=[]
+    for kind,table,start,copy,helper,end in [
+        ('Material',0xa3ae20,0x2ffff0,0x4e,0x6ffeb0,0x65),
+        ('Texturing',0xa3a690,0x2fc000,0x4e,0x6fb4d0,0x65),
+        ('VertexColor',0x9eb78c,0x2fc190,0x63,0x6f0fa0,0x88),
+        ('ZBuffer',0x9eb83c,0x2fc8d0,0x63,0x6f0fa0,0x88),
+        ('Alpha',0x9f9294,0x32ce80,0x6a,0x6f0fa0,0x9b),
+        ('Stencil',0x9f93dc,0x330a10,0x77,0x6f0fa0,0xb4)]:
+        _,_,size,_,ctor,store,_,_=TYPES['Ni'+kind+'Property']
+        reg='edi' if kind=='Texturing' else 'esi'
+        require(ins(store)==('mov',f'dword ptr [{reg}], {table:#x}') and size==384 and
+                word(image.data,table-BASE+24)==BASE+start and word(image.data,table-BASE+56)==0x6f1ec0,
+                'bad property clone table')
+        ops={a-BASE-start:(m,o) for a,_,m,o in
+             image.md.disasm_lite(image.data[start:start+end+3],BASE+start)}
+        require([ops.get(i) for i in (24,29,31,copy-16,copy-12,copy-11,copy-10,copy,end)]==[
+            ('push','0x180'),('mov','edi, ecx'),('call','0x401ea0'),
+            ('mov','eax, dword ptr [esp + 0x1c]'),('push','eax'),('push','esi'),
+            ('mov','ecx, edi'),('call',hex(helper)),('ret','4')],'bad property clone transfer')
+        if helper==0x6f0fa0:
+            require(ops.get(59)==('call',hex(BASE+ctor)) and
+                    ops.get(64)==('mov',f'dword ptr [esi], {table:#x}') and
+                    ops.get(copy+12)==('mov','word ptr [esi + 0x100], cx'),'bad property flags')
+        else:
+            require(ops.get(55)==('call',hex(BASE+ctor)) and ops.get(60)==('mov','esi, eax'),
+                    'bad full property constructor')
+        entries.append(start)
+    return sorted(entries)
