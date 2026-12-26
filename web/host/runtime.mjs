@@ -1,3 +1,4 @@
+import {profileServices} from '../vfs/profile.mjs';
 import {semaphores} from './semaphore.mjs';
 import {guestLogs} from '../vfs/logs.mjs';
 import {resumeQuery} from './cpu.mjs';
@@ -14,7 +15,7 @@ import {virtualMemory,allocatorLayout} from './virtual.mjs';
 
 // One guest process per fresh Wasm instance. The loop is bounded by both
 // block work and host calls. A pending call may be retried without popping it.
-export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, services=[]}) {
+export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, profile, services=[]}) {
   if (w.capacity()!==layout.guestBytes) throw Error('guest layout mismatch');
   const guest=new Uint8Array(w.memory.buffer,w.guest(),w.capacity());
   const registers=new Uint32Array(w.memory.buffer,w.regs(),8);
@@ -27,7 +28,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, se
   const time=processClock(guest,clock);
   const process=processInfo(guest,virtual,layout,heaps);
   const sync=semaphores(guest,time);
-  const providers=[...services,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest)];
+  const providers=[...services,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...profileServices(guest,profile)];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   w.initialize_sections();

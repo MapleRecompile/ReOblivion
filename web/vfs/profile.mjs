@@ -1,0 +1,89 @@
+import {relative} from './readonly.mjs';
+import {GAME_DIR} from '../host/process.mjs';
+
+const player='C:\\Documents and Settings\\Player';
+export const documents=player+'\\My Documents';
+export const localData=player+'\\Local Settings\\Application Data';
+const folders=new Map([[5,documents],[0x1c,localData],[0x1a,player+'\\Application Data']]);
+const entries=new Map([['GetPrivateProfileIntA',4],['CreateDirectoryA',2],['GetFileAttributesA',1]]);
+const key=path=>path.replaceAll('/','\\').toLowerCase();
+const root=key(GAME_DIR);
+export const userIni=documents+'\\My Games\\Oblivion\\Oblivion.ini';
+const ini=root+'\\oblivion.ini';
+const allowedDirs=new Set([localData+'\\Oblivion',documents+'\\My Games',
+  documents+'\\My Games\\Oblivion',documents+'\\My Games\\Oblivion\\Saves'].map(key));
+
+function absolute(name) {
+  const path=key(name);
+  if (/^[a-z]:\\/.test(path)) {
+    relative(path.slice(3));
+    return path;
+  }
+  const tail=path.startsWith('.\\')?path.slice(2):path;
+  return root+'\\'+key(relative(tail));
+}
+
+export function profileServices(guest,{gameIni}={}) {
+  const dirs=new Set([...folders.values()].map(key));
+  if (gameIni!==undefined && (typeof gameIni!=='string' || gameIni.length>1048576 ||
+      /[^\x01-\x7f]/.test(gameIni))) throw Error('invalid game INI');
+  const keys=new Map();
+  let section='';
+  for (const line of (gameIni??'').split(/\r?\n/)) {
+    const trim=line.trim();
+    if (!trim || trim.startsWith(';')) continue;
+    if (trim.startsWith('[') && trim.endsWith(']')) {
+      section=trim.slice(1,-1).trim().toLowerCase();
+      continue;
+    }
+    const i=trim.indexOf('=');
+    if (i<1) continue;
+    const id=section+'\0'+trim.slice(0,i).trim().toLowerCase();
+    if (!keys.has(id)) keys.set(id,trim.slice(i+1).trim());
+  }
+  function text(ptr) {
+    if (ptr<65536 || ptr>=guest.length) throw RangeError('invalid profile string');
+    const data=guest.subarray(ptr,ptr+260);
+    const end=data.indexOf(0);
+    if (end<1 || data.subarray(0,end).some(c=>c>127)) throw RangeError('unsupported profile string');
+    return String.fromCharCode(...data.subarray(0,end));
+  }
+  const shell={
+    dll:'shell32.dll',words:name=>name==='SHGetFolderPathA'?5:undefined,
+    call(name,[window,id,token,flags,out],thread,frame) {
+      const dir=folders.get(id);
+      if (!dir || window || token || flags) return {pending:'unverified user folder'};
+      if (out<65536 || out+260>guest.length || (frame && out<frame.end && out+260>frame.start))
+        throw RangeError('invalid folder path output');
+      guest.set(new TextEncoder().encode(dir+'\0'),out);
+      return {eax:0};
+    }
+  };
+  const kernel={
+    words:name=>entries.get(name),
+    call(name,[a,b,c,d]) {
+      let path;
+      try { path=absolute(name==='GetFileAttributesA'?text(a):name==='CreateDirectoryA'?text(a).replace(/[\\/]$/,''):text(d)); }
+      catch { return {pending:'unverified profile path'}; }
+      if (name==='GetFileAttributesA') {
+        if (dirs.has(path)) return {eax:16};
+        if (path===ini && gameIni!==undefined) return {eax:32};
+        if (path===ini || path===key(userIni)) return {eax:0xffffffff,error:2};
+        return {pending:'unmounted profile attributes'};
+      }
+      if (name==='CreateDirectoryA') {
+        if (b || !allowedDirs.has(path)) return {pending:'outside profile directories'};
+        if (dirs.has(path)) return {eax:0,error:183};
+        if (!dirs.has(path.slice(0,path.lastIndexOf('\\')))) return {eax:0,error:3};
+        dirs.add(path);
+        return {eax:1};
+      }
+      if (path!==ini) return {pending:'unmounted INI'};
+      const value=keys.get(text(a).toLowerCase()+'\0'+text(b).toLowerCase());
+      if (value===undefined) return {eax:c};
+      if (!/^[+-]?\d{1,10}$/.test(value)) return {pending:'unverified INI integer'};
+      return {eax:Number(value)>>>0};
+    }
+  };
+  return [kernel,shell];
+}
