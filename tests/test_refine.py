@@ -2132,7 +2132,8 @@ class Evidence(unittest.TestCase):
                  if r['kind']=='collision-shapes')
         spans=[(0x32aab0,0x32aaca),(0x32aad0,0x32aaf0),(0x334750,0x334769),
                (0x3333f0,0x333413),(0x336540,0x33655b),(0x5d3030,0x5d3044),(0x5cc510,0x5cc524),
-               (0x5cc630,0x5cc644),(0x5cbd80,0x5cbd94),(0x5cbde0,0x5cbdf4)]
+               (0x5cc630,0x5cc644),(0x5cbd80,0x5cbd94),(0x5cbde0,0x5cbdf4),
+               (0x5cd7e0,0x5cd7f4),(0x5cda50,0x5cda64),(0x5d2eb0,0x5d2ec4)]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
@@ -2141,7 +2142,8 @@ class Evidence(unittest.TestCase):
                          0x333ad0,0x337960}<=set(verify(image)))
         for at in (0x32aadb,0x32aae0,0x32aaef,0x399866,0x356919,0x64583c,
                    0x6458b4,0x611e20,0x611e38,0x158571,0x126e81,0x5d3036,0x32aac5,0x333412,
-                   0x33655a,0x334768,0x31e99f,0x63d0d0,0x621cc8,0x6121c0,0x128331):
+                   0x33655a,0x334768,0x31e99f,0x63d0d0,0x621cc8,0x6121c0,0x128331,0x621e60,0x641c30,
+                   0x36e895,0x644ea8,0x3931f8,0x393207):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
@@ -2478,7 +2480,7 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),26)
+        self.assertEqual(len(result),27)
         self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
@@ -2736,19 +2738,23 @@ class Evidence(unittest.TestCase):
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='stream-types')
         names=['bhkCapsuleShape','bhkListShape','bhkRigidBody','bhkCollisionObject']
-        self.assertEqual(row['types'][70:74],names)
+        names+=['bhkBoxShape','bhkRigidBodyT','bhkPrismaticConstraint']
+        self.assertEqual(row['types'][70:77],names)
         spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
                (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
-        spans.extend((r,r+15) for r in (0x2f6056,0x2f6068,0x2f61b8,0x2f616d))
-        spans.extend((r,r+20) for r in (0x5cc630,0x5cbd80,0x5cbde0,0x5cb8f0))
+        spans.extend((r,r+15) for r in (0x2f6056,0x2f6068,0x2f61b8,0x2f616d,0x2f61c7,0x2f60b3))
+        spans.append((0x2f5f6d,0x2f5f81))
+        spans.extend((r,r+20) for r in (0x5cc630,0x5cbd80,0x5cbde0,0x5cb8f0,0x5cd7e0,0x5cda50,0x5d2eb0))
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
         entries=set(verify(image))
-        self.assertTrue({0x35e000,0x333280,0x336280,0x32d440,0x35e240,0x3333f0,0x336540,0x32d3f0}<=entries)
+        self.assertTrue({0x35e000,0x333280,0x336280,0x32d440,0x35e240,0x3333f0,0x336540,0x32d3f0,
+                         0x366c10,0x36ee60,0x392d10,0x332d40}<=entries)
         self.assertTrue(entries.isdisjoint({0x126c10,0x126c70}))
-        for at in (0x2f6057,0x3332b6,0x3362b2,0x32d47a,0x621c70,0x63d04c,0x612170,0x6120e0,0x5cbde6):
+        for at in (0x2f6057,0x3332b6,0x3362b2,0x32d47a,0x621c70,0x63d04c,0x612170,0x6120e0,0x5cbde6,
+                   0x2f5f78,0x2f5f7d,0x366b96,0x36ee7a,0x36ee8b,0x36ee97,0x36eeb1,0x392d5f):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

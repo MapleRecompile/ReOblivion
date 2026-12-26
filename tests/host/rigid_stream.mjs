@@ -43,7 +43,9 @@ const classes=[
   [0x75e000,20,0xa21c54,0xb49848],
   [0x733280,20,0xa3d030,0xb492d4],
   [0x736280,28,0xa12154,0xb492fc],
-  [0x72d440,20,0xa120c4,0xb48dc8]
+  [0x72d440,20,0xa120c4,0xb48dc8],
+  [0x766c10,20,0xa21dec,0xb49cd4],
+  [0x792d10,16,0xa44e10,0xb4ba7c]
 ];
 for (const [entry,bytes,table,descriptor] of classes) {
   for (let i=-4;i<=bytes;i+=4) put(obj+i,0xabababab);
@@ -56,10 +58,10 @@ for (const [entry,bytes,table,descriptor] of classes) {
   assert.equal(get(obj+8),0);
   if (table===0xa120c4) assert.equal(mem.getUint16(obj+12,true),0x41);
   else assert.equal(get(obj+12),0);
-  assert.equal(get(obj+16),0);
+  if (bytes>16) assert.equal(get(obj+16),0);
   if (bytes===28) assert.equal(get(obj+24),0);
 }
-console.log('capsule, list, rigid body and collision object factory layouts passed');
+console.log('six ordinary collision factory layouts passed');
 
 // For the rigid body the guest places the alignment delta before the data.
 const raw=obj+512,flag=obj+128,nif=obj+1024,stream=nif+1024,storage=stream+128;
@@ -70,8 +72,8 @@ put(regs[4]+4,0);
 finish(regs[4],1);
 put(nif+0x21c,stream);
 put(stream+12,storage);
-for (const [index,size] of [48,28,224].entries()) {
-  const table=classes[index][2],aligned=index===2;
+for (const [index,size] of [[0,48],[1,28],[2,224],[4,32]]) {
+  const table=classes[index][2],aligned=index===2 || index===4;
   put(obj,table);
   put(obj+8,0);
   assert.equal(invoke(26),size);
@@ -148,3 +150,45 @@ for (const [parent,target] of [[1,3],[1,3],[0xffffffff,0xffffffff]]) {
     [2,attached?node:0,attached?body:0,attached?4:3,attached?0xabcd0087:0xabcd0091]);
 }
 console.log('collision flags, node links and rigid body retain, repeat and release passed');
+
+// The prismatic constraint's pointer skips its own virtual method table.
+put(obj,classes[5][2]);
+put(obj+8,0);
+put(obj+12,0);
+put(raw-4,42);
+put(raw+20,43);
+put(flag,0xabababab);
+assert.equal(invoke(26),20);
+w.enter(get(get(obj)+29*4));
+regs[1]=obj;
+const before=regs[4];
+put(before+4,flag+1);
+allocate(20,raw);
+assert.equal(finish(before,1),raw+4);
+assert.deepEqual([get(flag),get(obj+12)],[0xabab01ab,raw+4]);
+assert.deepEqual(Array.from({length:7},(_,i)=>get(raw-4+4*i)),[42,0xa44ea4,0,1,0,0,43]);
+assert.equal(invoke(29,flag+1),raw+4);
+assert.equal(get(flag),0xabab00ab);
+
+// Supply all possible residues at allocation. Stop before the guest heap
+// deallocates our synthetic block and verify the original pointer argument.
+for (let shift=0;shift<16;shift++) {
+  const p=raw+shift,aligned=raw+16;
+  memory.fill(0xbc,p-4,p+84);
+  w.enter(0x76ee60);
+  const sp=regs[4];
+  allocate(80,p,true);
+  assert.equal(finish(sp),aligned);
+  assert.equal(memory[aligned-1],16-shift);
+  assert.deepEqual([get(aligned),get(aligned+8),get(aligned+12),get(aligned+24)],[0xa41bc8,0,0,0]);
+  w.enter(get(get(aligned)));
+  regs[1]=aligned;
+  put(regs[4]+4,1);
+  for (let i=0;i<256 && w.pc()!==0x401dd0;i++) {
+    const step=rt.step(1);
+    assert.ok(step.handled || step.reason==='budget','stop '+w.pc().toString(16)+' '+step.reason);
+  }
+  assert.deepEqual([w.pc(),get(regs[4]),regs[1],get(regs[4]+4)],[0x401dd0,0x76e8a6,0xaae940,p]);
+  assert.deepEqual([get(p-4),get(p+80)],[0xbcbcbcbc,0xbcbcbcbc]);
+}
+console.log('constraint backing pointer and all 16 rigid body aligned releases passed');

@@ -8,6 +8,12 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'bhkBoxShape':(0x2f5f6d,0x366c10,0x14,0x366c41,0x366b60,0x366b94,0x5cd7e0,
+        (0x158580,0x158560,0x35e240,0x334790,0x65800)),
+    'bhkRigidBodyT':(0x2f61c7,0x36ee60,0x50,0x36eea6,0x3361f0,0x36eeaf,0x5cda50,
+        (0x36e880,0x36e610,0x336540,0x337080,0x65800)),
+    'bhkPrismaticConstraint':(0x2f60b3,0x392d10,0x10,0x392d45,0x32acc0,0x392d5d,0x5d2eb0,
+        (0x392eb0,0x392c30,0x332d40,0x332760,0x65800)),
     'bhkCapsuleShape':(0x2f6056,0x35e000,0x14,0x35e031,0x35dee0,0x35df14,0x5cc630,
         (0x157cb0,0x157c90,0x35e240,0x334790,0x65800)),
     'bhkListShape':(0x2f6068,0x333280,0x14,0x3332b5,0x32acc0,0x3332e0,0x5cbd80,
@@ -159,6 +165,10 @@ TYPES={
 }
 
 
+def stream_receiver(name):
+    return {'NiTexturingProperty':'edi','bhkRigidBodyT':'ebx'}.get(name,'esi')
+
+
 def stream_types(image,row,ins):
     lookup=int(row['sourceRva'],16)
     call=int(row['callRva'],16)
@@ -174,17 +184,29 @@ def stream_types(image,row,ins):
     for name in row['types']:
         site,factory,size,ctor,target,store,init,methods=TYPES[name]
         label=word(image.data,init+6)
+        registration=site+10
+        if name=='bhkBoxShape':
+            require(ins(registration)==('mov','dword ptr [0xb48084], eax'),'bad box registration store')
+            registration+=5
         require(ins(site)==('push',hex(BASE+factory)) and ins(site+5)==('push',hex(label)) and
-                ins(site+10)==('call','0x70da60'),'unverified NiStream registration')
+                ins(registration)==('call','0x70da60'),'unverified NiStream registration')
         verify_ni_type(image,name,ins,init,methods[1])
         def decode(start,end):
             require(inside(TEXT,start,end-start),'bad factory extent')
             return {a-BASE:(m,x) for a,_,m,x in image.md.disasm_lite(image.data[start:end],BASE+start)}
         body=decode(factory,max(ctor+5,store+6))
         ops=list(body.values())
-        require(('call','0x401ea0') in ops,'missing NiStream allocator')
-        alloc=ops.index(('call','0x401ea0'))
-        require(alloc>0 and ops[alloc-1]==('push',hex(size)),'bad NiStream allocation size')
+        if name=='bhkRigidBodyT':
+            require([body.get(r) for r in (0x36ee77,0x36ee79,0x36ee7b,0x36ee80,0x36ee85,0x36ee87,
+                    0x36ee89,0x36ee8c,0x36ee8e,0x36ee90,0x36ee93,0x36ee95,0x36ee9c)]==[
+                ('push','1'),('push',hex(size)),('mov','ecx, 0xaae940'),('call','0x401db0'),
+                ('mov','ebx, eax'),('mov','cl, bl'),('and','cl, 0xf'),('mov','al, 0x10'),
+                ('sub','al, cl'),('movzx','edx, al'),('add','ebx, edx'),
+                ('mov','byte ptr [ebx - 1], al'),('mov','ecx, ebx')],'bad rigid body alignment')
+        else:
+            require(('call','0x401ea0') in ops,'missing NiStream allocator')
+            alloc=ops.index(('call','0x401ea0'))
+            require(alloc>0 and ops[alloc-1]==('push',hex(size)),'bad NiStream allocation size')
         if name in ('NiParticleSystem','NiPSysGravityModifier','NiPSysDragModifier',
                      'NiPSysRotationModifier','NiPSysMeshEmitter'):
             require(ops[1:]==[('call','0x401ea0'),('add','esp, 4'),('test','eax, eax'),
@@ -203,7 +225,7 @@ def stream_types(image,row,ins):
             require(body.get(ctor)==('call',hex(BASE+target)),'bad NiStream constructor')
         table=word(image.data,store+2)-BASE
         install=body.get(store) if store>ctor else decode(target,store+6).get(store)
-        receiver='edi' if name=='NiTexturingProperty' else 'esi'
+        receiver=stream_receiver(name)
         require(install==('mov',f'dword ptr [{receiver}], {BASE+table:#x}') and
                 table%4==0 and inside(RDATA,table,64) and
                 tuple(word(image.data,table+4*k)-BASE for k in (0,1,7,8,15))==methods,
@@ -686,6 +708,12 @@ def collision_shapes(image,row,ins):
             image.data[0x31e99b:0x31e9a3],0x71e99b)]==[('mov','dword ptr [esp + 0x50], 0xa3d0d0')],
             'bad list table boundary')
     for name,count,size,before,after,digest in (
+            ('bhkBoxShape',39,32,0xa72b10,0x7661654c,
+             '305ca9c7f1280aafaa65b269967d498364c12c8087236615e9cbb5f38e779f57'),
+            ('bhkRigidBodyT',45,224,0,0x61636f4c,
+             'd608f35ddf0f3fa33583207d864b0369b67d55bec22584cbe8fbaf903487d8a3'),
+            ('bhkPrismaticConstraint',37,20,0x40490fdb,0x792ed0,
+             '4106db905050c58ebb60d5e2ded7fbd8418f57224912533cec67e2e2158c3e2e'),
             ('bhkCapsuleShape',39,48,0xa72a58,0xa72ab0,
              'b152e06e32ec073fae4726818fc1dcc09b759c45479ff2303a6b155b4d185851'),
             ('bhkListShape',40,28,0x961362,0x71aa20,
@@ -703,12 +731,32 @@ def collision_shapes(image,row,ins):
                 word(image.data,end)==after and hashlib.sha256(image.data[t:end]).hexdigest()==digest,
                 'wrong shape table or fence')
         slots=[word(image.data,i)-BASE for i in range(t,end,4)]
+        reader={'bhkRigidBody':0x338130,'bhkRigidBodyT':0x338130,
+                'bhkPrismaticConstraint':0x332710}.get(name,0x32aad0)
         require(all(inside(TEXT,m) and m%16==0 for m in slots) and
-                tuple(slots[k] for k in (0,1,7,8,15))==methods and slots[27]==(0x338130 if name=='bhkRigidBody' else 0x32aad0) and
+                tuple(slots[k] for k in (0,1,7,8,15))==methods and slots[27]==reader and
                 image.data[slots[26]:slots[26]+6]==b'\xb8'+size.to_bytes(4,'little')+b'\xc3',
                 'wrong shape stream methods')
         verify_ni_type(image,name,ins,init,slots[1])
-        verify_destructor(image,slots[0],BASE+t)
+        if name=='bhkRigidBodyT':
+            ops={a:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[0x36e880:0x36e8ac],0x76e880)}
+            require([ops.get(a) for a in (0x76e883,0x76e888,0x76e893,0x76e899,0x76e89b,0x76e89c,
+                    0x76e8a1,0x76e8a9)]==[('call','0x76e5b0'),('test','byte ptr [esp + 8], 1'),
+                ('movzx','eax, byte ptr [esi - 1]'),('sub','ecx, eax'),('push','ecx'),
+                ('mov','ecx, 0xaae940'),('call','0x401dd0'),('ret','4')],'bad motion object free')
+        else:
+            verify_destructor(image,slots[0],BASE+t)
+        if name=='bhkPrismaticConstraint':
+            # A separate table is installed at the start of the backing
+            # allocation. The stream object stores a pointer four bytes in.
+            code={a:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[0x3931c0:0x393208],0x7931c0)}
+            payload=[word(image.data,end+4*i)-BASE for i in range(6)]
+            require(code.get(0x7931d8)==('lea','ecx, [eax + 4]') and
+                    code.get(0x7931f6)==('mov','dword ptr [eax], 0xa44ea4') and
+                    code.get(0x793205)==('mov','dword ptr [esi + 0xc], ecx') and
+                    payload==[0x392ed0,0x393030,0x3930e0,0x332650,0x392c40,0x413230] and
+                    word(image.data,end+24)==0x34000000,'bad constraint payload')
+            entries.update(payload)
         entries.update(slots)
     return sorted(entries)
 
@@ -941,8 +989,9 @@ def stream_registration(image,row,ins):
         ('call','dword ptr [edx + 0x24]'),('mov','eax, dword ptr [esi + 0x210]'),
         ('inc','edi'),('cmp','edi, eax'),('jb','0x70dc00'),('ret','')],'bad stream registration loop')
     groups={
-        0x3af4b0:'bhkCapsuleShape',0x333650:'bhkListShape',
-        0x3365f0:'bhkRigidBody',0x32d410:'bhkCollisionObject',
+        0x3327d0:'bhkPrismaticConstraint',
+        0x3af4b0:'bhkCapsuleShape bhkBoxShape',0x333650:'bhkListShape',
+        0x3365f0:'bhkRigidBody bhkRigidBodyT',0x32d410:'bhkCollisionObject',
         0x3864f0:'NiBSplineCompTransformInterpolator NiBSplineCompFloatInterpolator',
         0x32ab40:'NiBSplineData NiBSplineBasisData',
         0x3ad490:'NiTriShapeData NiTriStripsData NiPSysData',
@@ -968,7 +1017,7 @@ def stream_slots(image,ins,groups,slot):
         for name in names.split():
             *_,store,init,methods=TYPES[name]
             table=word(image.data,store+2)-BASE
-            reg='edi' if name=='NiTexturingProperty' else 'esi'
+            reg=stream_receiver(name)
             require(inside(RDATA,table,max(64,4*(slot+1))) and ins(store)==('mov',f'dword ptr [{reg}], {table+BASE:#x}')
                     and tuple(word(image.data,table+4*k)-BASE for k in (0,1,7,8,15))==methods
                     and word(image.data,table+4*slot)==BASE+entry,'bad stream object slot')
@@ -1010,7 +1059,9 @@ def stream_writers(image,row,ins):
     return stream_slots(image,ins,{
         0x32d420:'bhkCollisionObject',
         0x333b40:'bhkListShape',
-        0x3347a0:'bhkCapsuleShape',
+        0x332810:'bhkPrismaticConstraint',
+        0x36e6b0:'bhkRigidBodyT',
+        0x3347a0:'bhkCapsuleShape bhkBoxShape',
         0x3370c0:'bhkRigidBody',
         0x2f4230:'NiSourceTexture',
         0x2fac40:'NiTexturingProperty',
