@@ -150,6 +150,23 @@ test('FaceGen probes use exact mount paths without fetching mesh bodies',async()
     assert.ok(attr(p).pending);
 });
 
+test('bare and prefixed character texture probes leave fallback to the guest',async()=>{
+  const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
+  const name='Characters/DarkElf/EarsDarkElf_n.dds';
+  const path='Data/Textures/'+name;
+  const source=path=>({files:[{path,bytes:16}],readAt(){throw Error('metadata only');}});
+  const mount=mountReadOnly([{id:'base',source:source('Data/Oblivion.esm')},
+    {id:'mod',source:source(path)}],1);
+  const {kernel,put}=fixture({mount});
+  const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);
+  for (const p of [name,'./Textures/'+name.toUpperCase()])
+    assert.deepEqual(attr(p),{eax:0xffffffff,error:3});
+  assert.deepEqual(attr('Data/'+name),{eax:0xffffffff,error:2});
+  assert.deepEqual(attr(path),{eax:32});
+  for (const p of ['Z:/'+name,'Characters/../head.dds',name+'.dll','unrelated/head.dds'])
+    assert.ok(attr(p).pending);
+});
+
 test('directory probes keep install FX and Data/Sound separate',async()=>{
   const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
   const path='Data/Sound/fx/ui/menu/focus/example.wav';

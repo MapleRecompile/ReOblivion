@@ -188,7 +188,9 @@ export function profileServices(guest,{gameIni,mount,existingIni,saveIni,archive
           return {eax:0xffffffff,error:2};
         // The game probes the install directory before Data. Loose mods only
         // live in Data and must not satisfy an install-root mesh lookup.
-        if (mount && ((path.startsWith(root+'\\meshes\\') && /\.(?:nif|tri|egm|egt)$/.test(path)) ||
+        const texture=path.endsWith('.dds') &&
+          (path.startsWith(root+'\\characters\\') || path.startsWith(root+'\\textures\\'));
+        if (mount && (texture || (path.startsWith(root+'\\meshes\\') && /\.(?:nif|tri|egm|egt)$/.test(path)) ||
             (fx && path.endsWith('.wav')))) {
           const rel=path.slice(root.length+1);
           if (mount.has(rel)) return {eax:mount.stat(rel).directory?16:32};
