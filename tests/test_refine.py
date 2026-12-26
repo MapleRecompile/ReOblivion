@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import verify_seed, extend, ni_table, renderer_maps, texture_formats, source_formats, original_instructions
+from tools.export.refine import verify_seed, extend, ni_table, renderer_maps, texture_formats, source_formats, original_instructions, render_states
 
 
 class Evidence(unittest.TestCase):
@@ -244,3 +244,21 @@ class Evidence(unittest.TestCase):
         source_formats(image,g,ins)
         self.assertEqual(len(targets),10)
         self.assertIn(0x338ef0,targets)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_render_state_table_stops_before_the_next_destructor(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='render-states')
+        spans=[(0x2e088e,0x2e08a8),(0x2e08bc,0x2e08c2),(0x2e533d,0x2e5343),(0x2e5a73,0x2e5a79)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        methods=render_states(image,row,starts,mapping)
+        self.assertEqual(len(methods),67)
+        self.assertEqual(methods[-1],0x2e0770)
+        self.assertNotIn(0x2e0ac0,methods)
+        for at in (0x2e08be,0x2e0aca,0x6386d4):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                render_states(SimpleNamespace(data=data,md=image.md),row,starts,mapping)

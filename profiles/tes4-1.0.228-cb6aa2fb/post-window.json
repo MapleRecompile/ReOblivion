@@ -254,5 +254,11 @@
     "sourceRva": "0x00308E38",
     "crtRva": "0x005CA7F0",
     "evidence": "After locking and uploading the first source surface, 006CD89D releases the last reference to the CPU pixel object. Its constructor holds the receiver in EBP. Slot 0 dispatches to 007092E0."
+  },
+  {
+    "kind": "render-states",
+    "tableVA": "0x00A386D0",
+    "sourceRva": "0x002E08A2",
+    "evidence": "At 006E08BC the new state object dispatches slot 66 immediately after copying 76 DWORDs of D3DCAPS9 at +1018. 44 slots coincide with the base state table. The following destructor writes the independent vptr 00A387DC."
   }
 ]

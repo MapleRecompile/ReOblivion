@@ -84,6 +84,33 @@ def ni_table(image,row,starts,mapping):
     raise ValueError('Ni destructor does not restore table')
 
 
+def render_states(image,row,starts,mapping):
+    ins=original_instructions(image,starts,mapping)
+    slot=int(row['tableVA'],16)
+    source=int(row['sourceRva'],16)
+    base=0xa38e18
+    require(ins(source)==('mov',f'dword ptr [ebx], {slot:#x}') and
+            ins(0x2e088e)==('call','0x6e5320') and
+            ins(0x2e533d)==('mov',f'dword ptr [esi], {base:#x}') and
+            ins(0x2e0897)==('mov','ecx, 0x4c') and
+            ins(0x2e089c)==('lea','edi, [ebx + 0x1018]') and
+            ins(0x2e08bc)==('call','dword ptr [edx + 0x108]') and
+            ins(0x2e5a73)==('mov',f'dword ptr [esi], {base+67*4:#x}'),'bad state constructor')
+    # Both tables have 67 entries. The next class has a distinct destructor
+    # that resets its own vptr, even though its code address looks like slot 67.
+    def writes(r,reg,addr):
+        return list(image.md.disasm_lite(image.data[r:r+6],BASE+r))==[
+            (BASE+r,6,'mov',f'dword ptr [{reg}], {addr:#x}')]
+    targets=[word(image.data,slot-BASE+i*4) for i in range(67)]
+    require(all(inside(TEXT,v-BASE) and v%16==0 for v in targets) and
+            targets[0]==0x6e0840 and writes(0x2e0843,'esi',slot) and
+            targets[66]==0x6e0770 and word(image.data,slot-BASE+268)==0x6e0ac0 and
+            writes(0x2e0ac8,'esi',slot+268) and
+            sum(v==word(image.data,base-BASE+i*4) for i,v in enumerate(targets))==44,
+            'invalid state table boundaries')
+    return [v-BASE for v in targets]
+
+
 def renderer_maps(image,row,starts,mapping):
     # These five adjacent map vtables have no RTTI or padding between them.
     # Pair each constructor write with that table's own destructor write.
@@ -430,6 +457,10 @@ def extend(image,mapping,seeds):
                     'invalid pixel converter table')
             for i in range(5):
                 g.add(word(image.data,table-BASE+i*4)-BASE,'pixel-converter',source)
+            continue
+        if seed['kind']=='render-states':
+            for r in render_states(image,seed,starts,mapping):
+                g.add(r,'render-state',int(seed['sourceRva'],16))
             continue
         if seed['kind']=='renderer-maps':
             for r,source in renderer_maps(image,seed,starts,mapping):
