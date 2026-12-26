@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,meshFields,afterFrame}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,world=false,meshFields,afterFrame}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -91,6 +91,7 @@ export async function verifyInput(w,layout,imports,mount,
   if (atmosphere && afterFrame) await afterFrame();
   const mesh=atmosphere?await verifyAtmosphere(rt,get,check,meshFields,clouds,verifyUpload,graphicsProfile?.bc):{};
   if (havok) Object.assign(mesh,await verifyHavok(rt,get,check,Number(layout.regions.tebTls.startVA)));
+  if (world) Object.assign(mesh,verifyWorld(rt,w,get,check));
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
     keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame,...mesh};
 }
@@ -1124,4 +1125,51 @@ async function verifyHavok(rt,get,check,teb) {
     return {stop:'havok',registries,arenaBytes:end-begin,threadSwitches:rt.stats().threads.switches};
   }
   throw Error('missing Havok thread arena');
+}
+
+// The calls between the arena and the grid are internal guest calls. Single
+// step only this stretch in the diagnostic to sample returned objects before
+// their owners can replace them. Never patch memory or install guest hooks.
+function verifyWorld(rt,w,get,check) {
+  let budget=400000;
+  function reach(pc) {
+    while (w.pc()!==pc && budget-->0) {
+      const r=rt.step(1);
+      check(r.handled || r.reason==='budget','world stop '+r.reason+' '+r.symbol);
+    }
+    check(w.pc()===pc,'missing world site '+pc.toString(16));
+  }
+  reach(0x6f4a62);
+  const world=rt.registers[6],wrapper=rt.registers[7];
+  const body=get(world+0x34),sweep=get(world+0x64),timer=get(world+0x5c);
+  check(get(wrapper)===0xa39f08 && get(wrapper+8)===world &&
+    get(world)===0xa39e94 && get(world+4)===0x202c0,'bhkWorld binding');
+  check(get(body)===0xa407a0 && get(body+8)===world && get(get(body+0x50))===0xa4bb80 &&
+    get(sweep)===0xa4bab0 && get(sweep+4)===0x10080,'world body and sweep');
+  check(get(world+0x78)===get(0xb48084) && get(get(world+0x78))===0xa39efc,'world filter');
+  check(get(timer)===0xa4b8c4 && get(timer+8)===0x42040000 &&
+    [12,16,20,24].every(i=>get(world+i)===get(timer+8)),'world times');
+  reach(0x6f7497);
+  check(rt.registers[0]===world && rt.registers[6]===wrapper && rt.registers[7]===world &&
+    get(wrapper+8)===world && get(world+4)===0x102c0,'world shift owner');
+  for (let i=0;i<12;i+=4) {
+    check((get(wrapper+0x50+i)&0x7fffffff)===0 &&
+      get(world+0x280+i)===0xc6249810 && get(world+0x290+i)===0x46249810,'world bounds');
+  }
+  reach(0x47ca34);
+  const grid=rt.registers[5],side=get(rt.registers[6]+12),gridEntries=get(grid-4);
+  check(side===get(0xad84c0)+2*get(0xad8544) && side===55 && gridEntries===side*side &&
+    gridEntries===rt.registers[7],'square grid layout');
+  for(let j=0;j<gridEntries;j++) check(get(grid+j*16+4)===0,'grid reference '+j);
+  reach(0x4b4aa9);
+  const owner=rt.registers[6],tables=new Set();
+  check(get(owner)===0xa01a5c,'table owner');
+  for(let i=0;i<3;i++) {
+    const p=owner+8+i*16,base=get(p+8);
+    check(get(p)===0xa01a3c && get(p+4)===37 && get(p+12)===0 &&
+      base>=65536 && !tables.has(base),'table allocation '+i);
+    tables.add(base);
+    for(let j=0;j<37;j++) check(get(base+j*4)===0,'table bucket '+j);
+  }
+  return {stop:'world',gridEntries,buckets:37*tables.size,threadSwitches:rt.stats().threads.switches};
 }

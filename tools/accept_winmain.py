@@ -219,6 +219,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     expected.update(stop='clouds.nif',meshBytes=28672,created=29,uploads=116)
                     if meta['havok']:
                         expected.update(stop='havok',registries=[94,76,76],arenaBytes=393216)
+                        if meta['world']:
+                            expected.update(stop='world',gridEntries=3025,buckets=111)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -386,13 +388,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='clouds-streamed.json'
         if meta['havok']:
             name='havok-streamed.json'
+        if meta['world']:
+            name='world-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False):
+    havok=havok or world
     clouds=clouds or havok
     atmosphere=atmosphere or clouds
     first_frame=first_frame or atmosphere
@@ -427,7 +432,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world)).encode()
     reads=[]
 
     def template():
@@ -526,11 +531,12 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
+    target.add_argument('--world',action='store_true',help='Check bhkWorld binding, the initial world shift and grid')
     target.add_argument('--havok',action='store_true',help='Check the three Havok registries and main thread arena')
     target.add_argument('--clouds',action='store_true',help='Verify adjacent mesh reuse and both DXT5 cloud chains')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))
