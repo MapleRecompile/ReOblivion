@@ -1,0 +1,32 @@
+{
+  "builds": {
+    "-O0": {
+      "cases": 312,
+      "failures": [],
+      "passed": 312
+    },
+    "-O2": {
+      "cases": 312,
+      "failures": [],
+      "passed": 312
+    }
+  },
+  "casesSha256": "718378f79a4221c18f551bba89ebe89a86ed22638a348a021614a47eddc3694f",
+  "entries": {
+    "adc": "0x00401000",
+    "fastcall": "0x004010E0",
+    "indirect": "0x00401100",
+    "recursive": "0x004011C0",
+    "rep": "0x00401040",
+    "shl": "0x00401020",
+    "sse": "0x00401060",
+    "stdcall": "0x004010C0",
+    "switch": "0x00401120",
+    "tls": "0x00401080",
+    "virtual": "0x00401180",
+    "xadd": "0x004010A0"
+  },
+  "fixtureSha256": "80f5647eb0233f9764f4e8310d8db981ca34826664db8a9bf64107959267b188",
+  "seed": 228,
+  "unicorn": "2.1.4"
+}
