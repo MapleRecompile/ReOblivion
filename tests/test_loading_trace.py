@@ -15,7 +15,8 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('loading-assets', True, True), ('sphere', True, True),
                                      ('release', True, True), ('widths', True, True), ('streams', True, True),
                                      ('malleable', True, True), ('phantom', True, True),
-                                     ('overlap', True, True), ('mopp', True, True), ('queries', True, True)]:
+                                     ('overlap', True, True), ('mopp', True, True), ('queries', True, True),
+                                     ('bc3', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -86,6 +87,20 @@ class LoadingTraceTests(unittest.TestCase):
             self.assertEqual(calls['total'],sum(row['count'] for row in top)+calls['other'])
             self.assertEqual({r['name'] for r in top[:3]},
                              {'kernel32.dll!'+s for s in ('GetLastError','SetLastError','TlsGetValue')})
+
+    def test_two_surface_paths(self):
+        successful=json.loads((REPORT/'bc3-local-trace.json').read_bytes())
+        missing=json.loads((REPORT/'surface-null-local-trace.json').read_bytes())
+        self.assertEqual(successful['wasmSha256'],recorded('bc3')['engine']['wasmSha256'])
+        self.assertEqual(missing['wasmSha256'],successful['wasmSha256'])
+        self.assertEqual(successful['stop']['copies'],1)
+        self.assertEqual(successful['stop']['pc'],'0x7b71b0')
+        self.assertEqual(missing['stop']['returnPC'],'0x478e30')
+        surface=missing['stop']['surface']
+        self.assertEqual(surface['caller'],'0x541c1f')
+        self.assertEqual(surface['source'],0)
+        self.assertEqual(surface['copies'],0)
+        self.assertEqual((surface['width'],surface['height']),(32,32))
 
     def test_surface_import_capture(self):
         local=json.loads((REPORT/'queries-local-trace.json').read_bytes())

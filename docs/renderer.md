@@ -719,3 +719,14 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 ### 四处 MOPP 分派完成后的构建
 
 373,393 个基本块、338 个分派单元，验证 6,146,380 个地址。[Chrome WebGPU](../reports/tes4-1.0.228-cb6aa2fb/queries-streamed.json)核对新游戏确认后的 16 次加载呈现，7,428 ms 内接收 11,321,183 B，1 秒峰值 2,118,144 B，峰值在途 152,064 B。[同版 Wasm 的模拟跟踪](../reports/tes4-1.0.228-cb6aa2fb/queries-local-trace.json)完成 97 次加载呈现后，首次停在 D3DXLoadSurfaceFromSurface，返回点为 00478E5B。现场代码对源纹理和目标纹理逐层获取表面，矩形及调色板均为空，过滤参数为 0xFFFFFFFF，色键为零。调用返回后立刻锁定目标表面。
+
+### D3DX 整层复制
+
+[调用现场](../reports/tes4-1.0.228-cb6aa2fb/surface-local-trace.json)请求把格式 21 的 BGRA 像素转为格式 0x35545844 的 DXT5。此前只支持解码方向。[实现](../web/host/d3dx.mjs)现在可以在等尺寸、具有 CPU 后备存储的表面间复制同格式数据，将 BC1、BC2、BC3 解码成 BGRA8，以及把 BGRA8 编码成 BC3。仅处理空矩形、空调色板、默认过滤及无色键的调用。锁定中的表面会拒绝复制。渲染目标回读、缩放和其他转换仍保留明确停止原因。
+
+[BC3 编码器](../web/host/bc3.mjs)按块选择两个颜色端点，量化到 RGB565 后选取最接近的插值色。透明度独立使用 3 位索引。编码属于有损压缩，尚未与原版 D3DX 做逐场景画质比较。[单测](../tests/host/d3dx.test.mjs)覆盖单层写入、块边界、透明度索引、末级裁剪、失效引用、锁定冲突和受管纹理上传。
+
+[BC3 构建的 Chrome WebGPU 验收](../reports/tes4-1.0.228-cb6aa2fb/bc3-streamed.json)仍仅覆盖 16 次非空加载呈现。同一份 Wasm 的模拟运行有两种结果，不能只依据其中一次判断是否修复。
+
+- [一次完成复制](../reports/tes4-1.0.228-cb6aa2fb/bc3-local-trace.json)后，图像读取器释放过程调用 007B71B0。
+- [另一次未执行复制](../reports/tes4-1.0.228-cb6aa2fb/surface-null-local-trace.json)。00541C1A 调用 00478C90，目标格式 DXT5，尺寸 32×32。00478E20 取源纹理的第 0 层，指针为零，返回点 00478E30。该问题仍未解决。跟踪工具仅在命中这组调用点时尝试记录调用方保留的纹理和渲染对象，旧报告没有这两项。后续需确认 00478D92 的取值方法为何可能返回零。

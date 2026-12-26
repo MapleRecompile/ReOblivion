@@ -198,6 +198,22 @@ if (stop.symbol==='@com!IDirect3DDevice9#82.DrawIndexedPrimitive') {
 stop.registers=[...runtime.registers];
 stop.thread??=runtime.stats().threads?.active??1;
 if (stop.site>=0x400000 && stop.site<0xb59000) stop.siteRva=stop.site-0x400000;
+// Preserve the arguments of the observed GetSurfaceLevel failure. The
+// original 00478E20 block pushes three arguments and a return address.
+if (stop.reason==='invalid' && stop.pc===0 && stop.site===0x478e20) {
+  const get=p=>p>=65536 && p+4<=runtime.guest.length ? runtime.view.getUint32(p,true) : undefined;
+  const sp=stop.esp;
+  // The callee repurposes its first argument as the format. At 00541C1A
+  // the original pointer was loaded from the caller's [esp+0x78].
+  if (get(sp)===0x478e30 && get(sp+0x94)===0x541c1f) {
+    const texture=get(sp+0x118),renderer=get(texture+0x10c);
+    stop.surface={caller:get(sp+0x94),texture,type:get(texture),renderer,table:get(renderer),
+      getter:get(get(renderer)+0x14),source:get(sp+4),level:get(sp+8),destination:get(sp+0x28),
+      levels:get(sp+0x24),width:get(get(runtime.registers[5]+0x54)),height:get(get(runtime.registers[5]+0x58)),
+      format:runtime.registers[7],
+      copies:runtime.stats().calls['d3dx9_27.dll!D3DXLoadSurfaceFromSurface']??0};
+  }
+}
 if (stop.reason==='unmapped') {
   // This short search can cross into an adjacent table. It identifies leads
   // only. The offline graph still requires evidence for the caller and bounds.
