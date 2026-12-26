@@ -1097,3 +1097,34 @@ def triangle_indices(image,row,ins):
         ('mov','cx, word ptr [edx + eax*2 + 2]'),('mov','cx, word ptr [edx + eax*2]'),
         ('mov','dx, word ptr [edx + eax*2 + 4]'),('ret','0x10')],'bad strip winding')
     return entries
+
+
+def face_arrays(image,row,ins):
+    require(int(row['sourceRva'],16)==0x14636d and
+            [ins(a) for a in (0x560aae,0x560ac3,0x560ac6,0x560ac9,0x560acc)]==[
+        ('mov','esi, dword ptr [ebp + 0xc]'),('sub','dword ptr [ebp + 8], esi'),
+        ('mov','ecx, dword ptr [ebp + 8]'),('call','dword ptr [ebp + 0x14]'),
+        ('jmp','0x960abe')],'bad reverse array callback')
+    for site,entry,count,stride,reg,offset,call in [
+            (0x14636d,0x546310,'0x14','0x18','eax','0xa54',0x146385),
+            (0x14638a,0x546340,'0x19','0x38','ecx','0x4dc',0x14639f),
+            (0x1463a4,0x546310,'0x14','0x20','edx','0x25c',0x1463b9),
+            (0x1463be,0x546280,'5','0x78','esi','4',0x1463d3)]:
+        base=('add','esi, 4') if reg=='esi' else ('lea',f'{reg}, [esi + {offset}]')
+        require([ins(a) for a in (site,site+5,site+7,site+9,site+(12 if reg=='esi' else 15),call)]==[
+            ('push',hex(entry)),('push',count),('push',stride),base,('push',reg),('call','0x960a9e')],
+            'bad face array extent')
+    def ops(a,b):
+        return [(m,o) for _,_,m,o in image.md.disasm_lite(image.data[a:b],BASE+a)]
+    pair=[('push','0x546310'),('push','2'),('push','0x18')]
+    require(ops(0x146340,0x146350)==pair+[('push','ecx'),('call','0x960a9e'),('ret','')] and
+            ops(0x14629d,0x1462aa)==pair+[('lea','eax, [esi + 0x48]'),('push','eax')] and
+            ops(0x1462c7,0x1462d1)==pair+[('push','esi')] and
+            ops(0x1462b2,0x1462b7)==ops(0x1462ee,0x1462f3)==[('call','0x960a9e')],
+            'bad nested face array cleanup')
+    require(ops(0x146310,0x14633a)==[('push','esi'),('mov','esi, ecx'),
+        ('mov','eax, dword ptr [esi + 0xc]'),('test','eax, eax'),('je','0x546323'),
+        ('push','eax'),('call','0x401ec0'),('add','esp, 4'),
+        *[('mov',f'dword ptr [esi + {off:#x}], 0') for off in (12,16,20)],
+        ('pop','esi'),('ret','')],'bad face array element release')
+    return [0x146280,0x146310,0x146340]

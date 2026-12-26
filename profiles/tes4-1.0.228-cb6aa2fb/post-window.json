@@ -1451,5 +1451,10 @@
     "kind": "triangle-indices",
     "sourceRva": "0x0045019F",
     "evidence": "The face loop loads geometry data at +208 and passes a triangle number and three output pointers through slot 24. Match both concrete data tables. The list uses an index triplet, whereas strips skip completed strips then choose winding by local parity."
+  },
+  {
+    "kind": "face-arrays",
+    "sourceRva": "0x0014636D",
+    "evidence": "After per-face index reads, CRT reverse array cleanup reaches 00546310 with ESI = 24. The composite destructor independently passes this leaf with two strides, a pair wrapper and a five-part wrapper. Verify all nested counts and the shared CRT convention."
   }
 ]
