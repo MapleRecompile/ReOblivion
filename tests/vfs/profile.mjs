@@ -5,7 +5,8 @@ import {guestLogs} from '../../web/vfs/logs.mjs';
 
 function fixture(options) {
   const guest=new Uint8Array(0x20000);
-  const [kernel,shell]=profileServices(guest,options);
+  const services=profileServices(guest,options);
+  const [kernel,shell]=services;
   function put(index,text) {
     const ptr=0x10000+index*512;
     guest.set(new TextEncoder().encode(text+'\0'),ptr);
@@ -14,7 +15,7 @@ function fixture(options) {
   const dir=path=>kernel.call('CreateDirectoryA',[put(0,path),0]);
   const get=path=>kernel.call('GetPrivateProfileIntA',[put(0,'GENERAL'),
     put(1,'bUseMyGamesDirectory'),1,put(2,path)]);
-  return {guest,put,shell,kernel,dir,get};
+  return {guest,put,shell,kernel,dir,get,snapshot:services.snapshot};
 }
 test('install INI and template are distinct, lookups respect the caller default',()=>{
   assert.equal(fixture().get('.\\Oblivion.ini').eax,1);
@@ -141,4 +142,28 @@ test('trailing separators probe only actual directories below Data',async()=>{
     assert.deepEqual(attr(p),{eax:0xffffffff,error:3});
   for (const p of ['Data/Sound//','Data/../','Data//Sound/','Z:/Data/Sound/'])
     assert.ok(attr(p).pending);
+});
+
+test('guest profile writes invalidate reads and change only the first existing user setting',()=>{
+  const raw='[Other]\nbGeneralSubtitles=8\n[GamePlay]\r\n;keep\r\nbGeneralSubtitles=0\r\nbGeneralSubtitles=2';
+  const existingIni=new TextEncoder().encode(raw);
+  const {kernel,put,snapshot}=fixture({existingIni});
+  const args=[put(0,'gameplay'),put(1,'BGeneralSubtitles')];
+  const read=()=>kernel.call('GetPrivateProfileIntA',[...args,9,put(3,userIni)]).eax;
+  const write=(value,path=userIni)=>kernel.call('WritePrivateProfileStringA',
+    [...args,value===null?0:put(2,value),put(3,path)]);
+  assert.equal(kernel.words('WritePrivateProfileStringA'),4);
+  assert.equal(read(),0);
+  assert.deepEqual(write('1'),{eax:1});
+  assert.equal(read(),1);
+  assert.equal(new TextDecoder().decode(existingIni),raw);
+  const saved=snapshot();
+  assert.equal(new TextDecoder().decode(saved),raw.replace('=0','=1'));
+  for (const r of [write('2','Oblivion_default.ini'),write('2','Oblivion.ini'),write(null),
+                   write('1\r\nOther=3'),write('2','../Oblivion.ini')]) assert.ok(r.pending);
+  assert.deepEqual(snapshot(),saved);
+  saved.fill(0);
+  assert.equal(read(),1);
+  assert.deepEqual(write('0'),{eax:1});
+  assert.deepEqual(snapshot(),existingIni);
 });

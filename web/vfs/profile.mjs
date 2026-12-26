@@ -5,7 +5,7 @@ const player='C:\\Documents and Settings\\Player';
 export const documents=player+'\\My Documents';
 export const localData=player+'\\Local Settings\\Application Data';
 const folders=new Map([[5,documents],[0x1c,localData],[0x1a,player+'\\Application Data']]);
-const entries=new Map([['GetPrivateProfileIntA',4],['GetPrivateProfileStringA',6],['CreateDirectoryA',2],['GetFileAttributesA',1],['CopyFileA',3]]);
+const entries=new Map([['WritePrivateProfileStringA',4],['GetPrivateProfileIntA',4],['GetPrivateProfileStringA',6],['CreateDirectoryA',2],['GetFileAttributesA',1],['CopyFileA',3]]);
 const key=path=>path.replaceAll('/','\\').toLowerCase();
 const root=key(GAME_DIR);
 export const userIni=documents+'\\My Games\\Oblivion\\Oblivion.ini';
@@ -75,6 +75,32 @@ export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalida
     }
     return personal.get(id);
   }
+  // Work on the per-session user copy only. Match the same first key as
+  // lookup() and preserve every other line and its original terminator.
+  function writeSetting(section,item,value) {
+    if (!user || user.some(c=>!c || c>127) || /[\r\n]/.test(value) ||
+        !/^[a-z0-9_ ]+$/i.test(section) || !/^[a-z0-9_ ]+$/i.test(item))
+      return {pending:'unsupported profile write'};
+    const lines=new TextDecoder().decode(user).split(/(?<=\n)/);
+    let match=false;
+    for (let i=0;i<lines.length;i++) {
+      const line=lines[i],trim=line.trim();
+      if (trim.startsWith('[') && trim.endsWith(']')) {
+        match=trim.slice(1,-1).trim().toLowerCase()===section.toLowerCase();
+        continue;
+      }
+      const pos=line.indexOf('=');
+      if (!match || pos<1 || line.slice(0,pos).trim().toLowerCase()!==item.toLowerCase()) continue;
+      const ending=line.endsWith('\r\n')?'\r\n':line.endsWith('\n')?'\n':'';
+      lines[i]=line.slice(0,pos+1)+value+ending;
+      const bytes=new TextEncoder().encode(lines.join(''));
+      if (bytes.length>1048576) return {eax:0,error:112};
+      user=bytes;
+      personal=undefined;
+      return {eax:1};
+    }
+    return {pending:'missing profile setting'};
+  }
   function text(ptr,empty=false) {
     if (ptr<65536 || ptr>=guest.length) throw RangeError('invalid profile string');
     const data=guest.subarray(ptr,ptr+260);
@@ -96,6 +122,12 @@ export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalida
   const kernel={
     words:name=>entries.get(name),
     call(name,[a,b,c,d,e,f],thread,frame) {
+      if (name==='WritePrivateProfileStringA') {
+        try {
+          if (absolute(text(d))!==userKey) return {pending:'outside personal INI'};
+          return writeSetting(text(a),text(b),text(c,true));
+        } catch { return {pending:'invalid profile write'}; }
+      }
       let path,target,directory=false;
       try {
         let source=text(name==='GetPrivateProfileIntA'?d:name==='GetPrivateProfileStringA'?f:a);
