@@ -220,3 +220,37 @@ def avoid_box(image,row,ins):
             code(image,0x704e62,0x704e6a)==[('push','edi'),('mov','ecx, esi'),('call','0x72deb0')] and
             code(image,0x72def3,0x72def6)==[('call','dword ptr [eax + 0x60]')],'bad avoid box methods')
     return [slot(0x5c)]
+
+
+def motion_methods(image,row,ins):
+    import hashlib
+    require(int(row['sourceRva'],16)==0x351092 and
+            [ins(a) for a in (0x351086,0x35108b,0x351092,0x35109e,0x3510aa,
+                              0x3510b6,0x3510bf,0x3510c5)]==[
+        ('cmp','ebx, 6'),('je','0x7510ad'),('call','dword ptr [eax + 0x30]'),
+        ('call','dword ptr [edx + 0x40]'),('call','dword ptr [edx + 0x20]'),
+        ('mov','word ptr [esi + 0xbe], 0x14'),('mov','dword ptr [esi + 0xb4], ecx'),
+        ('mov','dword ptr [esi + 0xb8], edx')],'bad motion setup')
+    entries=set()
+    for call,ctor,store,table,mass,inertia,digest in (
+        (0x35102b,0x750eb0,0x350ec4,0xa406b0,0x72b0b0,0x7cfd80,
+         'f748c9f0b86c2adc7efe84819f6761c001f0adb9bc1c91d48bdc21b3c802951f'),
+        (0x350f72,0x750ed0,0x350ee4,0xa40728,0x72b0b0,0x7cfd80,
+         '5a841694d65c5d908d6774afbb0228ddd53eba360f9a36184978e9dc630547ac'),
+        (0x351081,0x7d0a90,0x3d0aa4,0xa4bb80,0x465800,0x465800,
+         '36e67c9d751856ee34198ee21252f78f7b374bdf42b83ec0ab0ac184d3aae07c'),
+        (0x351056,0x7d0b90,0x3d0bb8,0xa4bc00,0x465800,0x465800,
+         'a4ee98a135fb1e920af513d3adaa0455599a111faa12199e9f2edab8a0aee987'),
+        (0x350fa0,0x7d1190,0x3d11a4,0xa4bcb0,0x7d14d0,0x7d17c0,
+         '7f24950217c7752589de50add14b124d528f02b934ac63b14345232c05d96201'),
+        (0x350f44,0x7d1770,0x3d1789,0xa4bd28,0x7d14d0,0x7d17c0,
+         '3be1d0385d099a77c617e07b9440a8fde37d8c2c69038a8cf6ca89cda1e1a71a')):
+        require(ins(call)==('call',hex(ctor)) and ins(store)==('mov',f'dword ptr [esi], {table:#x}'),
+                'bad motion constructor')
+        start=table-BASE
+        slots=[word(image.data,start+4*i) for i in range(30)]
+        require(hashlib.sha256(image.data[start:start+120]).hexdigest()==digest and
+                [slots[i] for i in (8,12,16,21,22,29)]==[mass,inertia,0x72b130,0x72b1f0,0x72b210,0x72b610]
+                and all(inside(TEXT,v-BASE) and v%16==0 for v in slots),'bad motion vtable')
+        entries.update(v-BASE for v in slots)
+    return sorted(entries)

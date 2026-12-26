@@ -2797,6 +2797,29 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_motion_methods(self):
+        from tools.analyze.havok import motion_methods
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='motion-methods')
+        spans=[(0x351086,0x3510cb)]
+        spans.extend((a,a+5) for a in (0x35102b,0x350f72,0x351081,0x351056,0x350fa0,0x350f44))
+        spans.extend((a,a+6) for a in (0x350ec4,0x350ee4,0x3d0aa4,0x3d0bb8,0x3d11a4,0x3d1789))
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return motion_methods(im,row,original_instructions(im,starts,mapping))
+        methods=verify(image)
+        self.assertEqual(len(methods),57)
+        self.assertTrue({0x3d17c0,0x3cfd80,0x32b130,0x32b0b0,0x3d14d0}<=set(methods))
+        for at in (0x351088,0x351094,0x3510a0,0x3510ac,0x350f45,0x3d178b,0x3d11a6,
+                   0x6406e0,0x640748,0x64bbc0,0x64bc20,0x64bce0,0x64bd58,0x64bd9c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

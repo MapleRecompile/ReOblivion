@@ -1533,5 +1533,10 @@
     "kind": "capsule-methods",
     "sourceRva": "0x0035E1FC",
     "evidence": "The capsule link allocates 48 bytes in class 36. Its runtime constructor stores the radius at offset 12 and in lane 3 of both endpoints. The separate CapsuleShape table reports shape type 8 and two vertices."
+  },
+  {
+    "kind": "motion-methods",
+    "sourceRva": "0x00351092",
+    "evidence": "The motion allocator selects six concrete tables. Except for kind 6 it sets the inertia tensor, center of mass and mass via offsets 0x30, 0x40 and 0x20. The 256-byte box variant reaches 007D17C0 from 00751092."
   }
 ]
