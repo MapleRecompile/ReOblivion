@@ -10,6 +10,8 @@
 
 在此基础上，[设备初始化](docs/devices.md)已通过键鼠配置、主声缓冲与监听器初始化、显卡枚举。Chrome Worker 已在 WebGPU 上为原版程序创建 640×480 的 D3D9 设备，并返回首个渲染目标的描述。[分块测试](reports/tes4-1.0.228-cb6aa2fb/display-streamed.json)冷读 17.42 MiB，热读同一批资源新增 0 B。清屏、呈现和尺寸切换目前使用独立测试画面。
 
+[渲染初始化](docs/renderer.md)已在 Chrome 逐字节核对三张原版纹理。客体选择了第 2 号着色器包，跳读 FaceGen 文件后到达[第一次 CreateThread 请求](reports/tes4-1.0.228-cb6aa2fb/thread-streamed.json)。本机回环冷启动传输 18.01 MiB。跳读只新增 6 个资源页，跳过中间 98 页，复读新增 0 B。尚未运行该线程。
+
 在已经生成下文的 A4 基线、完成环境配置后运行以下命令。
 
 ```sh
