@@ -3709,6 +3709,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_convex_transform_shape(self):
+        from tools.analyze.havok import convex_transform_shape
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-convex-transform')
+        spans=[(0x3b5e80,0x3b5ea4),(0x409620,0x40966f)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return convex_transform_shape(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x1fcd30,0x4064b0,0x409560,0x409570,0x4095b0,0x409680,0x4096c0,0x4097c0,0x4099a0,0x409a80,0x409b10,0x409b80,0x4171a0])
+        for at in (0x3b5ea3,0x40962b,0x409642,0x409664,0x64f1bc,0x64f1e0,0x64f1e4,0x64f1f4,0x409699,0x4096b1):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

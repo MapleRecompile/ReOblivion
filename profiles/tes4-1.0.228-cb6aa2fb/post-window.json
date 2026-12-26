@@ -1755,5 +1755,10 @@
     "kind": "havok-mopp-query",
     "sourceRva": "0x00432A2D",
     "evidence": "Four reachable MOPP queries use equal 108-byte opcode maps but distinct 32-target tables. Two stack stores preserve the index and flags between cmp and ja. Check all direct predecessors and reserve every payload."
+  },
+  {
+    "kind": "havok-convex-transform",
+    "sourceRva": "0x003B5EA1",
+    "evidence": "The reachable constructor at 809620 stores a child at +10, copies four vectors and installs A4F1B0. Slot 3 composes the transforms, preserving tolerance and output for the child bounds call."
   }
 ]

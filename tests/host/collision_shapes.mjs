@@ -135,3 +135,30 @@ for (const [radius,tolerance] of [[0.25,0],[2,1],[1.5,2]]) {
   assert.deepEqual([get(sphere-4),get(sphere+16)],[0xcdcdcdcd,0xcdcdcdcd]);
 }
 console.log('sphere constructor, rotated phantom translation and world tolerance passed');
+
+// The convex wrapper stores its child at +16, unlike hkTransformShape.
+// Reuse the same rotated parent, but let the real constructor copy the
+// translation and acquire a reference to the box.
+const convex=obj+1792,local=transformed+32;
+put(box+4,0x10020);
+put(phantom+20,convex);
+memory.fill(0xcd,convex-4,convex+100);
+assert.equal(invoke(0x809620,[box,local],convex),convex);
+assert.deepEqual([get(convex),get(convex+12),get(convex+16),get(box+4)],
+  [0xa4f1b0,get(box+12),box,0x20020]);
+assert.equal(invoke(get(get(convex)+8),[],convex),15);
+assert.deepEqual(memory.slice(convex+32,convex+96),memory.slice(local,local+64));
+memory.fill(0,local,local+64);
+for (const tolerance of [0,1,2]) {
+  floats(info+8,[tolerance]);
+  memory.fill(0xcd,out,out+32);
+  invoke(get(get(phantom)+20),[out]);
+  const margin=0.25+tolerance/2;
+  assert.deepEqual(read3(out),[3-margin,11-margin,13-margin]);
+  assert.deepEqual(read3(out+16),[7+margin,13+margin,19+margin]);
+  assert.deepEqual([get(out-4),get(out+32)],[0xabababab,0xabababab]);
+}
+assert.equal(invoke(get(get(convex)),[0],convex),convex);
+assert.deepEqual([get(convex),get(box+4)],[0xa01ce4,0x10020]);
+assert.deepEqual([get(convex-4),get(convex+96)],[0xcdcdcdcd,0xcdcdcdcd]);
+console.log('convex transform composition, copied vectors, margins and child reference passed');

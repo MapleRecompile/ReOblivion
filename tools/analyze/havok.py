@@ -1012,3 +1012,31 @@ def mopp_dispatch(image,graph,ins):
     graph.walk()
     require(not any(row['guard']<r<=row['site'] for row in rows for r in graph.direct),
             'MOPP guard bypass')
+
+
+def convex_transform_shape(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3b5ea1 and [ins(a) for a in (site-13,site-8,site-6,site-5,site-1,site)]==[
+        ('mov','ecx, dword ptr [eax]'),('mov','edx, dword ptr [ecx]'),
+        ('push','esi'),('push','eax'),('push','eax'),('call','dword ptr [edx + 0xc]')],
+        'bad convex transform bounds caller')
+    require(ins(0x409629)==('mov','dword ptr [eax + 0x10], ecx') and
+            ins(0x409640)==('mov','dword ptr [eax], 0xa4f1b0') and
+            all(ins(p)==('movaps',f'xmmword ptr [eax + {32+i*16:#x}], xmm0')
+                for i,p in enumerate((0x409649,0x409651,0x409659,0x409661))),
+            'bad convex transform constructor')
+    slots=(0x8095b0,0x809570,0x809560,0x809680,0x8096c0,0x8097c0,0x8064b0,
+           0x8171a0,0x809b80,0x8099a0,0x809a80,0x809b10,0x5fcd30)
+    t=0x64f1b0
+    require(inside(RDATA,t-16,108) and image.data.startswith(b'CvxTransform\0',t-16) and
+            image.data.startswith(b'TtrcConvTransl\0',t+4*len(slots)) and
+            image.data.startswith(b'hkConvexTransformShape\0',t+68) and
+            all(inside(TEXT,m-BASE) and word(image.data,t+4*i)==m for i,m in enumerate(slots)),
+            'bad convex transform table')
+    require(code(image,slots[3]+15,0x8096b2)==[
+        ('lea','eax, [esi + 0x20]'),('push','eax'),('push','ecx'),('lea','ecx, [esp + 0x18]'),
+        ('call','0x759760'),('mov','eax, dword ptr [ebp + 0x10]'),
+        ('mov','ecx, dword ptr [esi + 0x10]'),('mov','edx, dword ptr [ecx]'),('push','eax'),
+        ('mov','eax, dword ptr [ebp + 0xc]'),('push','eax'),('lea','eax, [esp + 0x18]'),
+        ('push','eax'),('call','dword ptr [edx + 0xc]')],'bad convex transform delegation')
+    return sorted(m-BASE for m in slots)
