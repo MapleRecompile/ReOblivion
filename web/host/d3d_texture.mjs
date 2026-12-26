@@ -20,7 +20,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
   const resources=new Map();
   const side=Math.min(4096,limits.maxTextureDimension2D??4096);
   let created=0,cpuBytes=0,uploads=0,uploadedBytes=0;
-  function create(device,target,args,frame) {
+  function create(device,target,args,frame,initialize) {
     const [w,h,count,usage,format,pool,out,handle]=args;
     if (!span(out,4,frame)) return invalid;
     if (handle || usage || (pool!==1 && pool!==2))
@@ -131,8 +131,10 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       drop(device);
     }
     try {
+      if (initialize) initialize(guest.subarray(ptr,ptr+layout.bytes),layout);
       if (pool===1) {
         allocate();
+        if (initialize) levels.forEach((level,i)=>upload(i,region(layout,level)));
         copy=coreManagedCopy(allocate,destroy,locked,target.lost);
       }
       self=com.make(texture,run,dispose);

@@ -171,5 +171,9 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     put(out,live);
     return 0;
   }
-  return {create,attach,stateStats:()=>state?.stats(),textureStats:textures.stats};
+  function loadTexture(device,args,frame,initialize) {
+    if (!live || live!==device || !target || target.lost()) return invalid;
+    return textures.create(live,target,args,frame,initialize);
+  }
+  return {create,attach,loadTexture,stateStats:()=>state?.stats(),textureStats:textures.stats};
 }

@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {guestHeaps} from '../../web/host/heap.mjs';
 import {guestCom} from '../../web/host/com.mjs';
+import {d3dx} from '../../web/host/d3dx.mjs';
 import {direct3D} from '../../web/host/d3d9.mjs';
 import {dynamicImports} from '../../web/host/modules.mjs';
 
@@ -19,7 +20,7 @@ function setup(profile) {
     assert.equal(row.stackWords,args.length+1);
     return api.provider.call(row.name,[ptr,...args],thread,frame);
   };
-  return {guest,api,heap,stats:d3d.textureStats,invoke:(index,...args)=>call(ptr,index,args),ptr,call,attach:d3d.attach};
+  return {guest,api,heap,graphics:d3d,stats:d3d.textureStats,invoke:(index,...args)=>call(ptr,index,args),ptr,call,attach:d3d.attach};
 }
 
 test('D3D9 adapter enumeration bounds, mode layout, failure and final release',()=>{
@@ -74,8 +75,8 @@ test('adapter flags follow the tested format subset and failed checks preserve o
 });
 
 const hwnd=0x65000000, p=0x11000,out=0x12000,invalid=0x8876086c;
-function fixture() {
-  const root=setup(), {api,invoke,call,ptr}=root;
+function fixture(profile) {
+  const root=setup(profile), {api,invoke,call,ptr}=root;
   const {get,put}=api, events=[];
   const init=(w=640,h=480)=>[w,h,22,1,0,0,1,hwnd,0,1,75,0,0,1].forEach((v,i)=>put(p+i*4,v));
   init();
@@ -195,8 +196,8 @@ test('device and chain share the color surface, and depth and color both block R
   assert.deepEqual(desc(get(out+4)),[22,1,1,0,0,0,800,600]);
 });
 
-function textureFixture() {
-  const f=fixture(),uploads=[];
+function textureFixture(profile) {
+  const f=fixture(profile),uploads=[];
   let destroyed=0;
   f.target.createTexture=layout=>({
     upload:(i,rect,bytes)=>uploads.push({i,rect,bytes:bytes.slice()}),
@@ -309,4 +310,35 @@ test('pure device exposes viewport, rejects out-of-bounds state and resets dimen
   init(800,600);
   assert.equal(dev(16,p),0);
   assert.deepEqual(read(),[0,0,800,600,0,0x3f800000]);
+});
+
+for (const bc of [true,false]) test('managed D3DX chain and eviction, BC1 enabled = '+bc,()=>{
+  const {guest,graphics,uploads,put,get,call,stats,dev}=textureFixture({bc});
+  const ptr=0x10500;
+  for (const [offset,value] of [[0,0x20534444],[4,124],[8,0x21007],[12,4],[16,4],[28,3],
+                                [76,32],[80,4],[84,0x31545844],[108,0x401008]]) put(ptr+offset,value);
+  for (const off of [128,136,144]) {
+    put(ptr+off,0x001ff800); // red and blue
+    put(ptr+off+4,0xe4e4e4e4);
+  }
+  put(ptr+144,0xffff0000);
+  put(ptr+148,3); // transparent pixel at mip 2
+  const load=device=>d3dx(guest,graphics,bc).call('D3DXCreateTextureFromFileInMemory',[device,ptr,152,out+4]);
+  assert.equal(load(0),invalid);
+  assert.equal(stats().created,0);
+  assert.equal(load(get(out)),0);
+  const tex=get(out+4);
+  assert.equal(call(tex,13,[]),3);
+  assert.equal(uploads.length,3);
+  if (bc) assert.deepEqual(uploads[2].bytes,guest.slice(ptr+144,ptr+152));
+  else {
+    assert.deepEqual([...uploads[0].bytes.slice(0,16)],[0,0,255,255,255,0,0,255,85,0,170,255,170,0,85,255]);
+    assert.deepEqual([...uploads[2].bytes],[0,0,0,0]);
+  }
+  guest.fill(0,ptr,ptr+152);
+  assert.equal(dev(5),0);
+  assert.equal(call(tex,9,[]),0);
+  assert.deepEqual(uploads.slice(3),uploads.slice(0,3));
+  assert.equal(call(tex,2,[]).eax,0);
+  assert.equal(stats().cpuBytes,0);
 });
