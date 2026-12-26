@@ -1,0 +1,156 @@
+// Guest addresses only. No native mappings or code execution.
+const PAGE = 4096, GRANULARITY = 65536;
+const COMMIT = 0x1000, RESERVE = 0x2000, DECOMMIT = 0x4000, RELEASE = 0x8000;
+const FREE = 0x10000, PRIVATE = 0x20000, READWRITE = 4;
+const INVALID_PARAMETER = 87, INVALID_ADDRESS = 487, NO_ACCESS = 998, NO_MEMORY = 8;
+const signatures = new Map([
+  ['VirtualAlloc', 4], ['VirtualFree', 3], ['VirtualQuery', 3], ['VirtualProtect', 4]
+]);
+const down = (n, unit) => Math.floor(n / unit) * unit;
+const up = n => Math.ceil(n / PAGE) * PAGE;
+const fail = error => ({ eax: 0, error });
+const supported = protection => [1, 2, READWRITE].includes(protection);
+
+export function virtualMemory(guest, layout) {
+  const regions = layout.regions;
+  const start = Number(regions.virtualAlloc.startVA), end = Number(regions.virtualAlloc.endVA);
+  if (!(guest instanceof Uint8Array) || ![start, end].every(x =>
+      Number.isSafeInteger(x) && x % GRANULARITY === 0) ||
+      start < GRANULARITY || start >= end || end > guest.length || end > 2**32)
+    throw RangeError('virtual allocation bounds');
+  for (const [name, region] of Object.entries(regions)) {
+    if (name !== 'virtualAlloc' && Number(region.startVA) < end && Number(region.endVA) > start)
+      throw RangeError('overlapping virtual allocation region');
+  }
+  const view = new DataView(guest.buffer, guest.byteOffset, guest.byteLength);
+  const capacity = end - start;
+  const pages = capacity / PAGE;
+  // Each reservation has one shared descriptor. Protection zero means uncommitted.
+  const owners = Array(pages).fill(null);
+  const access = new Uint8Array(pages);
+  let allocations = 0, reserved = 0, committed = 0, peakReserved = 0, peakCommitted = 0;
+  const index = p => Math.floor((p - start) / PAGE);
+  const va = i => start + i * PAGE;
+  const owner = p => owners[index(p)];
+
+  function writable(p, length) {
+    const limit = p + length;
+    if (p < GRANULARITY || limit > guest.length) return false;
+    if (p >= start && limit <= end) {
+      for (let i = index(p); i <= index(limit - 1); ++i)
+        if (access[i] !== READWRITE) return false;
+      return true;
+    }
+    const inside = region => region && p >= Number(region.startVA) && limit <= Number(region.endVA);
+    if (inside(regions.heap) || inside(regions.tebTls)) return true;
+    if (!inside(regions.stacks)) return false;
+    const slot = down(p - Number(regions.stacks.startVA), layout.stackStride);
+    const top = Number(regions.stacks.startVA) + slot + layout.stackStride;
+    return p >= top - layout.stackReserve && limit <= top;
+  }
+
+  function find(size) {
+    let base = start;
+    while (base + size <= end) {
+      let i = index(base);
+      const limit = index(base + size);
+      while (i < limit && !owners[i]) ++i;
+      if (i === limit) return base;
+      base = Math.ceil(owners[i].end / GRANULARITY) * GRANULARITY;
+    }
+    return 0;
+  }
+
+  function allocate([address, size, type, protection]) {
+    if (![COMMIT, RESERVE, COMMIT | RESERVE].includes(type))
+      return { pending: 'unsupported allocation flags' };
+    if (!supported(protection)) return { pending: 'unsupported page protection' };
+    if (!size) return fail(INVALID_PARAMETER);
+    const reserve = !address || (type & RESERVE);
+    const base = address ? down(address, reserve ? GRANULARITY : PAGE) : find(up(size));
+    if (!base && !address) return fail(NO_MEMORY);
+    const limit = up((address || base) + size);
+    if (base < start || limit > end) return fail(INVALID_ADDRESS);
+    const first = index(base), last = index(limit);
+    if (reserve) {
+      for (let i = first; i < last; ++i) if (owners[i]) return fail(INVALID_ADDRESS);
+      owners.fill({ base, end: limit, protection }, first, last);
+      allocations++;
+      reserved += limit - base;
+      peakReserved = Math.max(peakReserved, reserved);
+    } else if (!owners[first] || limit > owners[first].end) return fail(INVALID_ADDRESS);
+    if (type & COMMIT) {
+      for (let i = first; i < last; ++i) {
+        if (!access[i]) {
+          guest.fill(0, va(i), va(i + 1));
+          committed += PAGE;
+        }
+        access[i] = protection;
+      }
+      peakCommitted = Math.max(peakCommitted, committed);
+    }
+    return { eax: base };
+  }
+
+  function free([address, size, type]) {
+    if (type !== DECOMMIT && type !== RELEASE) return { pending: 'unsupported free flags' };
+    const region = owner(address);
+    if (!region) return fail(INVALID_ADDRESS);
+    if (type === RELEASE && size) return fail(INVALID_PARAMETER);
+    if (!size && address !== region.base) return fail(INVALID_ADDRESS);
+    const limit = size ? up(address + size) : region.end;
+    if (limit > region.end) return fail(INVALID_ADDRESS);
+    const first = index(address), last = index(limit);
+    for (let i = first; i < last; ++i) {
+      if (access[i]) committed -= PAGE;
+      access[i] = 0;
+    }
+    if (type === RELEASE) {
+      owners.fill(null, first, last);
+      reserved -= region.end - region.base;
+      allocations--;
+    }
+    return { eax: 1 };
+  }
+
+  function protect([address, size, protection, out]) {
+    if (!supported(protection)) return { pending: 'unsupported page protection' };
+    if (!size) return fail(INVALID_PARAMETER);
+    const region = owner(address), limit = up(address + size);
+    if (!region || limit > region.end) return fail(INVALID_ADDRESS);
+    const first = index(address), last = index(limit);
+    for (let i = first; i < last; ++i) if (!access[i]) return fail(INVALID_ADDRESS);
+    if (!writable(out, 4)) return fail(NO_ACCESS);
+    if (out < limit && out + 4 > va(first) && protection !== READWRITE)
+      return { pending: 'output loses write access' };
+    view.setUint32(out, access[first], true);
+    access.fill(protection, first, last);
+    return { eax: 1 };
+  }
+
+  function query([address, out, length]) {
+    if (length < 28 || address >= guest.length) return fail(INVALID_PARAMETER);
+    if (address < start || address >= end) return { pending: 'query outside virtual arena' };
+    if (!writable(out, 28)) return fail(NO_ACCESS);
+    const first = index(address), region = owners[first], protection = access[first];
+    let last = first + 1;
+    while (last < pages && owners[last] === region && access[last] === protection) ++last;
+    const fields = [va(first), region?.base ?? 0, region?.protection ?? 0, (last-first)*PAGE,
+      protection ? COMMIT : region ? RESERVE : FREE, protection, region ? PRIVATE : 0];
+    fields.forEach((n, i) => view.setUint32(out + 4*i, n, true));
+    return { eax: 28 };
+  }
+
+  const handlers = { VirtualAlloc: allocate, VirtualFree: free, VirtualProtect: protect, VirtualQuery: query };
+  function call(name, args) {
+    if (!signatures.has(name)) return { pending: 'unsupported virtual memory call' };
+    if (args.length !== signatures.get(name) || args.some(n => n !== (n >>> 0)))
+      throw TypeError('virtual memory arguments must be DWORDs');
+    return handlers[name](args);
+  }
+  return {
+    words: name => signatures.get(name), call,
+    stats: () => ({ capacity, reserved, committed, free: capacity - reserved,
+      peakReserved, peakCommitted, allocations })
+  };
+}
