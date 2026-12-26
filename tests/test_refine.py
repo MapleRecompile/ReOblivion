@@ -2491,7 +2491,7 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),40)
+        self.assertEqual(len(result),45)
         self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
@@ -2887,7 +2887,7 @@ class Evidence(unittest.TestCase):
         self.assertEqual(row['types'][index:index+len(names)],names)
         spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
                (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
-        spans.extend((a,a+(22 if a==0x2f053d else 15)) for a in registrations)
+        spans.extend((a,a+(22 if a in (0x2f053d,0x3217ad) else 15)) for a in registrations)
         spans.extend((a,a+20) for a in initializers)
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
@@ -3332,6 +3332,16 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_remaining_mesh_types(self):
+        self.check_stream_types(111,
+            ['NiPSysColliderManager','NiPSysPlanarCollider','NiMeshPSysData','NiPSysMeshUpdateModifier','NiPSysResetOnLoopCtlr','BSPSysArrayEmitter','NiPSysBombModifier','NiCamera','NiMeshParticleSystem'],
+            (0x32185c,0x321a1b,0x3217c3,0x3219fa,0x321a48,0x30617b,0x32182f,0x38b908,0x3217ad,),
+            (0x5d67d0,0x5d4250,0x5d7450,0x5cd120,0x5d3da0,0x5d3340,0x5d6af0,0x5ca7d0,0x5cd440,),
+            {0x3ade80,0x3a9d60,0x3b0d90,0x363160,0x3a8980,0x3a0190,0x3aea00,0x308060,0x364130},
+            (0x64992c,0x64898c,0x649e34,0x6411fc,0x648844,0x646024,0x6499f4,0x63b544,0x6413f4,
+             0x3217bd,0x3a9d9c,0x3a9bc1,0x3a9c24,0x364147))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):

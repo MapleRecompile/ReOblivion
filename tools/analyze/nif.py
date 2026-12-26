@@ -8,6 +8,24 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor, deleting_d
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'NiPSysColliderManager':(0x32185c,0x3ade80,0x1c,0x3ade93,0x3a6c10,0x3ade98,0x5d67d0,
+        (0x3adc10,0x3add50,0x3add30,0x3adeb0,0x65800)),
+    'NiPSysPlanarCollider':(0x321a1b,0x3a9d60,0x100,0x3a9dc8,0x3a9bb0,0x3a9c22,0x5d4250,
+        (0x3a8760,0x3a9c80,0x3a9de0,0x3a9820,0x65800)),
+    'NiMeshPSysData':(0x3217c3,0x3b0d90,0x84,0x3b0da9,0x3acf80,0x3b0dae,0x5d7450,
+        (0x3b0f30,0x3b0b90,0x3b1230,0x3b0df0,0x65800)),
+    'NiPSysMeshUpdateModifier':(0x3219fa,0x363160,0x28,0x363176,0x3a6c10,0x36317b,0x5cd120,
+        (0x363330,0x362f70,0x362b00,0x3631b0,0x3632b0)),
+    'NiPSysResetOnLoopCtlr':(0x321a48,0x3a8980,0x40,0x3a8993,0x3250b0,0x3a8998,0x5d3da0,
+        (0x3a7870,0x3a8970,0x3a89c0,0x32a250,0x65800)),
+    'BSPSysArrayEmitter':(0x30617b,0x3a0190,0x68,0x3a01c1,0x39ffa0,0x39ffc2,0x5d3340,
+        (0x3a0270,0x3a0000,0x39fbd0,0x3621b0,0x3a0620)),
+    'NiPSysBombModifier':(0x32182f,0x3aea00,0x38,0x3aea16,0x3a6c10,0x3aea1e,0x5d6af0,
+        (0x3af520,0x3ae9f0,0x3aefe0,0x411480,0x65800)),
+    'NiCamera':(0x38b908,0x308060,0x280,0x308094,0x307ee0,0x307f13,0x5ca7d0,
+        (0x307c60,0x306b20,0x3080c0,0x307da0,0x2f2260)),
+    'NiMeshParticleSystem':(0x3217ad,0x364130,0x380,0x364146,0x330470,0x36414b,0x5cd440,
+        (0x3641c0,0x3640b0,0x363c70,0x363d10,0x342070)),
     'NiAmbientLight':(0x38b89c,0x3e7580,0x300,0x3e75b6,0x338300,0x3e75bb,0x5d9320,
         (0x3e3f70,0x3e7570,0x3e75e0,0x3e75f0,0x2f2260)),
     'NiWireframeProperty':(0x38bc74,0x2fc670,0x180,0x2fc6a8,0x2f1dd0,0x2fc6ad,0x5ca310,
@@ -235,6 +253,8 @@ TYPES={
 
 # Explicit reviewed bounds only. More code pointers can follow a table.
 STREAM_TABLES={
+    'NiCamera':(0xa3b528,33,0x2edbe6ff,
+        '3b99f0192f6aa85d7dc27f1da8b7e83f06eea34453a7af5e9173fa81bbe24fe6'),
     'NiAmbientLight':(0xa4d3e8,34,0x7e7ac0,
         '5a2844e0678b9511cb2d27faa15e7340585b8d312f51f675a6b2a57bf245280e'),
     'NiWireframeProperty':(0x9eb7e4,21,0xa66df0,
@@ -332,7 +352,8 @@ def stream_methods(image,name,table):
 
 
 def stream_receiver(name):
-    return {'NiTexturingProperty':'edi','bhkRigidBodyT':'ebx'}.get(name,'esi')
+    return {'NiTexturingProperty':'edi','bhkRigidBodyT':'ebx',
+            'NiPSysPlanarCollider':'ebx'}.get(name,'esi')
 
 
 def stream_types(image,row,ins):
@@ -351,6 +372,9 @@ def stream_types(image,row,ins):
         site,factory,size,ctor,target,store,init,methods=TYPES[name]
         label=word(image.data,init+6)
         registration=site+10
+        if name=='NiMeshParticleSystem':
+            require(ins(registration)==('mov','byte ptr [0xb488d0], 1'),'bad mesh system flag')
+            registration+=7
         if name=='NiAlphaController':
             require(ins(registration)==('mov','byte ptr [0xae7abc], 1'),'bad alpha registration flag')
             registration+=7
@@ -382,7 +406,14 @@ def stream_types(image,row,ins):
                               ('je',hex(BASE+ctor+5)),('mov','ecx, eax'),('jmp',hex(BASE+target))] and
                     image.data[ctor+5:ctor+8]==b'\x33\xc0\xc3','bad NiStream tail constructor')
         else:
-            if name.startswith('NiPSys'):
+            if name=='NiPSysPlanarCollider':
+                require(ops[:5]==[('push','0x100'),('call','0x401ea0'),('add','esp, 4'),
+                        ('test','eax, eax'),('je','0x7a9dce')] and
+                        [o for m,o in ops if m=='push'][1:]==['0x3f800000']*2+['0']*4+['0x3f800000'] and
+                        body.get(ctor-2)==('mov','ecx, eax') and
+                        decode(target,store+6).get(target+16)==('mov','ebx, ecx'),
+                        'bad planar collider defaults or receiver')
+            elif name.startswith('NiPSys') or name in ('NiMeshPSysData','NiMeshParticleSystem'):
                 require(ops[:alloc-1] in [[('push','esi')],[('push','ebx'),('push','esi')],
                                          [('push','esi'),('push','edi')]] and
                         ops[alloc+1]==('mov','esi, eax') and
@@ -1246,13 +1277,18 @@ def stream_registration(image,row,ins):
         ('call','dword ptr [edx + 0x24]'),('mov','eax, dword ptr [esi + 0x210]'),
         ('inc','edi'),('cmp','edi, eax'),('jb','0x70dc00'),('ret','')],'bad stream registration loop')
     groups={
+        0x3a9840:'NiPSysPlanarCollider',
+        0x3b0e50:'NiMeshPSysData',
+        0x362c80:'NiPSysMeshUpdateModifier',
+        0x2fe850:'NiCamera',
+        0x363d20:'NiMeshParticleSystem',
         0x351ca0:'BSBound',0x36f7a0:'NiBSBoneLODController',
         0x3327d0:('bhkHingeConstraint bhkStiffSpringConstraint '
                   'bhkPrismaticConstraint bhkLimitedHingeConstraint '
                   'bhkRagdollConstraint bhkMalleableConstraint'),
         0x39a610:'bhkConvexTransformShape',0x3340e0:'bhkTransformShape',
         0x397690:'bhkNiTriStripsShape',
-        0x3af4b0:'bhkCapsuleShape bhkBoxShape bhkSphereShape bhkMultiSphereShape',0x333650:'bhkListShape',
+        0x3af4b0:'bhkCapsuleShape bhkBoxShape bhkSphereShape bhkMultiSphereShape NiPSysBombModifier',0x333650:'bhkListShape',
         0x3365f0:'bhkRigidBody bhkRigidBodyT',0x32d410:'bhkCollisionObject',
         0x3864f0:'NiBSplineCompTransformInterpolator NiBSplineCompFloatInterpolator',
         0x32ab40:'NiBSplineData NiBSplineBasisData NiMorphData hkPackedNiTriStripsData',
@@ -1263,14 +1299,14 @@ def stream_registration(image,row,ins):
         0x37bb40:'NiPathInterpolator',0x3b0a90:('NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr '
                   'NiPSysEmitterSpeedCtlr NiPSysEmitterInitialRadiusCtlr '
                   'NiPSysEmitterLifeSpanCtlr NiPSysEmitterDeclinationCtlr'),
-        0x361e10:'NiPSysSphereEmitter NiPSysCylinderEmitter NiPSysBoxEmitter',
+        0x361e10:'NiPSysSphereEmitter NiPSysCylinderEmitter NiPSysBoxEmitter BSPSysArrayEmitter',
         0x374960:'NiVisController NiAlphaController',
         0x376fa0:'NiTextureTransformController NiMaterialColorController',
         0x3e7600:'NiAmbientLight NiDirectionalLight',
         0x2fffc0:'NiSpecularProperty NiWireframeProperty NiDitherProperty',0x37acd0:'NiPoint3Interpolator',
-        0x32fc90:'NiParticleSystem',0x3653c0:'NiPSysEmitterCtlr',0x380d70:'NiPSysUpdateCtlr bhkBlendController',
+        0x32fc90:'NiParticleSystem',0x3653c0:'NiPSysEmitterCtlr',0x380d70:'NiPSysUpdateCtlr bhkBlendController NiPSysResetOnLoopCtlr',
         0x366010:'bhkBlendCollisionObject',0x328dd0:'BSFurnitureMarker NiBooleanExtraData NiIntegerExtraData',
-        0x3883e0:'NiBoolInterpolator NiFloatInterpolator',0x3adf10:'NiPSysColorModifier',
+        0x3883e0:'NiBoolInterpolator NiFloatInterpolator',0x3adf10:'NiPSysColorModifier NiPSysColliderManager',
         0x387b70:'NiBoolTimelineInterpolator',0x2ff210:'NiTransformController',
         0x33e1a0:'NiFlipController',0x304b80:'NiControllerManager',
         0x3298f0:'NiMultiTargetTransformController',0x376b80:'NiTransformInterpolator',
@@ -1327,6 +1363,13 @@ def stream_writers(image,row,ins):
         ('mov','eax, dword ptr [esi + 0x1f8]'),('inc','edi'),('cmp','edi, eax'),
         ('jb','0x710001'),('call','dword ptr [eax + 0x4c]')],'bad object writer loop')
     return stream_slots(image,ins,{
+        0x3a9e50:'NiPSysPlanarCollider',
+        0x3b1390:'NiMeshPSysData',
+        0x363240:'NiPSysMeshUpdateModifier',
+        0x39fbe0:'BSPSysArrayEmitter',
+        0x3af090:'NiPSysBombModifier',
+        0x3082f0:'NiCamera',
+        0x363d30:'NiMeshParticleSystem',
         0x32d420:'bhkCollisionObject',
         0x398dc0:'bhkNiTriStripsShape',0x366620:'bhkMultiSphereShape',
         0x352720:'bhkBlendController',0x310ec0:'bhkBlendCollisionObject',
@@ -1357,7 +1400,7 @@ def stream_writers(image,row,ins):
         0x3290f0:'NiDefaultAVObjectPalette',
         0x329df0:'NiMultiTargetTransformController',
         0x32a000:'NiStringExtraData',
-        0x32a260:'NiPSysUpdateCtlr',
+        0x32a260:'NiPSysUpdateCtlr NiPSysResetOnLoopCtlr',
         0x32c080:'NiTriShape NiTriStrips',
         0x32d110:'NiAlphaProperty',
         0x32e3e0:'bhkSimpleShapePhantom',
@@ -1408,7 +1451,7 @@ def stream_writers(image,row,ins):
         0x3aa850:'NiPSysGrowFadeModifier',
         0x3ac600:'NiPSysDragModifier',
         0x3ad7e0:'NiPSysData',
-        0x3adf40:'NiPSysColorModifier',
+        0x3adf40:'NiPSysColorModifier NiPSysColliderManager',
         0x3ae920:'NiPSysBoundUpdateModifier',
         0x3af640:'NiPSysAgeDeathModifier',
         0x3b0aa0:('NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr '
@@ -1696,6 +1739,15 @@ def extra_clones(image,row,ins):
 
 # Clone, post-clone, return offset and last direct helper in the clone.
 SCENE_CLONES={
+    'NiPSysColliderManager':(0x3adfb0,0x3ade60,0x39,0x7ade00),
+    'NiPSysPlanarCollider':(0x3a9c90,0x3a9ac0,0xc0,0x811940),
+    'NiMeshPSysData':(0x3b11b0,0x3b0d70,0x5e,0x7b0cf0),
+    'NiPSysMeshUpdateModifier':(0x363360,0x362c40,0x52,0x7630f0),
+    'NiPSysResetOnLoopCtlr':(0x3a8a30,0x325530,0x3d,0x725450),
+    'BSPSysArrayEmitter':(0x3a0330,0x3a0060,0x62,0x7a0010),
+    'NiPSysBombModifier':(0x3aee60,0x3aef00,0x94,0x7a6c60),
+    'NiCamera':(0x307ff0,0x2fd8e0,0x65,0x7079f0),
+    'NiMeshParticleSystem':(0x3640c0,0x32fb40,0x62,0x730090),
     'BSParentVelocityModifier':(0x3a09f0,0x3a6d70,0x62,0x7a0750),
     'NiBSplineBasisData':(0x387930,0x2f11f0,0x8d,0x6f1210),
     'NiBSplineCompFloatInterpolator':(0x386300,0x2f11f0,0x94,0x785730),
@@ -1757,7 +1809,7 @@ def scene_clones(image,row,ins):
         _,_,size,_,_,store,_,methods=TYPES[name]
         table=word(image.data,store+2)-BASE
         require(inside(RDATA,table,64) and inside(TEXT,clone,end+3) and inside(TEXT,post,1) and
-                ins(store)==('mov',f'dword ptr [esi], {BASE+table:#x}') and
+                ins(store)==('mov',f'dword ptr [{stream_receiver(name)}], {BASE+table:#x}') and
                 tuple(word(image.data,table+i*4)-BASE for i in (0,1,7,8,15))==methods and
                 word(image.data,table+24)==BASE+clone and word(image.data,table+56)==BASE+post,
                 'bad scene clone table '+name)
@@ -1810,6 +1862,22 @@ def particle_scene(image,row,ins):
 # Particle data, emitters and modifiers. Counts stop before the first
 # non-code word. Use the fixed lengths even if a later word looks like code.
 PARTICLE_TABLES={
+    'NiPSysColliderManager':(0xa49910,23,0x0,
+        '055d9a3c3efe96633869c406ab9cb1f6d70bfc1f181c0785256f4ef2243507da'),
+    'NiPSysPlanarCollider':(0xa48970,22,0x78412d59,
+        'ab3dfbe02996db3bd3070b70c5eba77f9f1e634cca349c164f994ca9454404d1'),
+    'NiMeshPSysData':(0xa49e18,24,0x0,
+        '605c4f1eaf7f61a2bfe2ce8277b6dd2511ccaaa3950016b94539fbac0a10f518'),
+    'NiPSysMeshUpdateModifier':(0xa411e0,23,0x0,
+        'da16544908a1b93c56fd2b999a3505fafe3fe0008168ce3b80267a41f0da9d6d'),
+    'NiPSysResetOnLoopCtlr':(0xa48828,29,0x0,
+        'f0b1f84b3b22fc17c6e430dc16e0d0b6b07c7621ef2273ef7ef2e16f04c98bbd'),
+    'BSPSysArrayEmitter':(0xa46008,27,0x61727241,
+        '9cff6cd7af20782e4603cc23568bd3bf0ad46f03523f2bbaa941948a885d6285'),
+    'NiPSysBombModifier':(0xa499d8,23,0x6d6d7953,
+        '85c269770817581b5403a52c1b522bcd519041a95ce1cab598d96aa56c7a980e'),
+    'NiMeshParticleSystem':(0xa413d8,40,0x7af520,
+        'fc58a19d403aa41dad69db51bd93b62c7656ae608618935a8ecd48b76b88a735'),
     'BSParentVelocityModifier':(0xa460b0,23,0x0,
         '5e9245664f08ed8b5380623a64b7f15a8285f55179df0d58624926841822c4fc'),
     'NiPSysAgeDeathModifier':(0xa49aa8,23,0x77617053,
@@ -1857,7 +1925,7 @@ def particle_methods(image,row,ins):
         table=addr-BASE
         end=table+count*4
         store=TYPES[name][5]
-        require(ins(store)==('mov',f'dword ptr [esi], {addr:#x}') and
+        require(ins(store)==('mov',f'dword ptr [{stream_receiver(name)}], {addr:#x}') and
                 inside(RDATA,table,count*4+4) and word(image.data,end)==after and
                 hashlib.sha256(image.data[table:end]).hexdigest()==digest,
                 'bad particle table '+name)

@@ -25,9 +25,10 @@ class MeshTypeTests(unittest.TestCase):
             result = audit(source)
         self.assertEqual(result['declared'], 120)
         self.assertEqual(result['registered'] + len(result['missing']), 120)
-        self.assertGreaterEqual(result['registered'], 111)
-        for ext, total, minimum in [('nif', 8032, 8009), ('kf', 1843, 1843)]:
+        self.assertEqual(result['registered'], 120)
+        self.assertEqual(result['missing'], {})
+        for ext, total, covered in [('nif', 8032, 8026), ('kf', 1843, 1843)]:
             counts = result['files'][ext]
             self.assertEqual(sum(counts.values()), total)
-            self.assertGreaterEqual(counts['declaredTypesCovered'], minimum)
+            self.assertEqual(counts['declaredTypesCovered'], covered)
         self.assertEqual(result['files']['nif']['legacySkipped'], 6)
