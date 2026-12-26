@@ -1,6 +1,6 @@
-# 从第一次纹理上传到创建线程的请求
+# 从第一次纹理上传到加载界面首帧
 
-本页接续[设备创建](devices.md)。使用本地经典版 1.0.228、默认英文配置和 1 GiB 客体布局。首次完成本页全部检查点的 `post` 从 277,625 个入口的快照补译 7,201 个入口，修改 53 个编译单元，共 284,826 个入口。浏览器通过 WebGPU 读回三张由客体填写的纹理。尚未出现原版场景绘制或 Present。
+本页接续[设备创建](devices.md)。使用本地经典版 1.0.228、默认英文配置和 1 GiB 客体布局。早期纹理检查点使用的 `post` 从 277,625 个入口的快照补译 7,201 个入口，修改 53 个编译单元，共 284,826 个入口。浏览器通过 WebGPU 读回三张由客体填写的纹理。后续 329,903 个入口的构建已经提交[首个加载界面帧](#加载界面首帧)。
 
 ## 复现
 
@@ -95,6 +95,29 @@ node tests/host/input.mjs --draws --vanilla
 1. **缓冲与绑定。** 参考本地 [D3D9 代理](../../retro-gaming-site/glbridge/d3d9proxy/d3d9_proxy.c) 分开计数应用持有的 COM 引用及设备的绑定引用。客体申请 2,048 B 动态顶点缓冲。第一次[锁定](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3dvertexbuffer9-lock)丢弃旧内容，第二次以 [NOOVERWRITE](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dlock) 在偏移 80 追加。每次只写 80 B，分别配一个含 6 个 16 位索引的托管缓冲。两个批次的起始顶点分别为 0 和 4。
 2. **固定功能管线。** [FVF](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dfvf) 为 0x102，步长 20。第 0 阶段直接取漫反射颜色和透明度，无纹理采样。保留原始 UV 字节，尚未验证其语义。参考 v86 的 [固定功能着色器](../../v86/src/browser/glbridge/d3d9-webgpu/d9wg_ffp.js) 与 [管线状态](../../v86/src/browser/glbridge/d3d9-webgpu/d9wg_pipeline_state.js) 处理矩阵顺序、半像素偏移、剔除和混合。此布局不含法线或顶点颜色，采用材质的环境光、自发光和漫反射透明度。只支持当前布局和部分状态组合，未覆盖的组合保留待处理调用。
 3. **独立验证。** Chrome 在实际绘制命令两侧插入遮挡查询，两个批次均有样本通过。再从 GPU 读回全部 184 B 与客体上传比较。第一批白色且透明，第二批黑色且不透明。遮挡查询不证明像素已显示，两次绘制都早于 Present。当前每批提交一次命令，避免后续队列写入提前覆盖顶点和常量。合批前须先验证动态范围及常量快照，再按场景测量帧时间。
+
+### 加载界面首帧
+
+[Chrome 首帧记录](../reports/tes4-1.0.228-cb6aa2fb/first-frame-streamed.json)与[中间图层记录](../reports/tes4-1.0.228-cb6aa2fb/layers-streamed.json)来自同一个 94,327,846 B 的 Wasm。以下检查都继承片头不可用诊断。真实解码时须重测。
+
+```sh
+node tests/host/input.mjs --first-frame --bc
+node tests/host/input.mjs --first-frame --vanilla
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --first-frame
+```
+
+| 原版调用 | 处理和验收 |
+|---|---|
+| 第 1 至 2 批 | 控制深度、混合和颜色写掩码。两次遮挡查询都通过，见上节。 |
+| 第 3 至 5 批 | 透明批次之后，[SetTexture](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-settexture) 先后绑定 512×512 与 256×256 的 BGRA 纹理。第 4 批使用整张纹理，第 5 批只选部分 UV。两次均为线性过滤，地址限制在边缘，无跨层插值。 |
+| 第 6 至 10 批 | 交替提交 20 B 和 36 B 顶点。FVF 0x152 的法线位于偏移 12，BGRA 顶点颜色位于 24，UV 位于 28。采用重复寻址。第 9 批为 40 个顶点、20 个三角形。当前带法线的光照实现只接受平移世界矩阵、单个方向光和已核对的材质来源。 |
+| EndScene 与 Present | 006C712D 结束场景，006D22E0 以四个空参数调用设备槽 17，返回 006D22F1。累计 10 次索引绘制、20 次几何上传。GPU 读回 2,452 B，逐段与上传内容一致。 |
+
+**如何检查画面。** 用 `--layers` 可停在第 5 批。验收将第 5 批的后缓冲保存在临时 GPU 纹理中，按世界和投影矩阵反算两张贴图的坐标，用独立的 CPU 双线性过滤和透明混合对比 1,813 个点。RGB 每通道允许误差 3，107 个点相对单独背景变化超过 8。首帧验收还会在原版 Present 同一轮事件中复制画布和最终后缓冲。两者 640×480 共 307,200 个像素完全一致，其中 2,182 个像素的 RGB 与第 5 批后不同。报告只记录计数，测试结束后销毁读回副本。此检查验证原版呈现链路，仍缺与 Windows 原版截图逐帧对照。
+
+**性能与范围。** [本机流量表](browser-assets.md)记录到达首帧的累计流量。计时包括验收插桩，无法据此推算 60 FPS。用 `node tools/perf/draw_state.mjs` 可隔离测量同步解码成本。每组执行 10,000 次，不含 Wasm、GPU 提交和网络。绘制前同步读取状态表，仅将该批需要的数据交给后端，避免在每次绘制时复制数百个状态项。测试检查后续修改材质、矩阵、视口不会改变已提交参数。
+
+Node 向后跟踪可到第二次 Present，之后 0070F73C 的间接调用缺少 007028C0。该路径仍需验证文件中的类型编号、注册函数和返回对象，再扩展翻译范围。尚未完成 B1 规定的主菜单 120 帧、选项和新游戏交互。
 
 ## 边界与后续依赖
 
