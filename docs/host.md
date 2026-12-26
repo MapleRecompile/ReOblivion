@@ -1,6 +1,6 @@
 # H0 · 第一段宿主调用
 
-`node tests/host/entry.mjs build/bulk` 对全量候选执行到第三个调用前。脚本显式指定测试配置 XP SP3，5.1.2600，平台 2。这里的版本资料用来测试可控的 CRT 启动分支，未采集 Windows 原版对照。
+`node tests/host/entry.mjs build/web` 对全量候选执行到第三个调用前。脚本显式指定测试配置 XP SP3，5.1.2600，平台 2。这里的版本资料用来测试可控的 CRT 启动分支，未采集 Windows 原版对照。
 
 | 导入 | 支持范围 | 返回与验证 |
 |---|---|---|

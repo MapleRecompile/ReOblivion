@@ -110,6 +110,31 @@ def check_entries(source, stage, objects, manifest):
         raise ValueError('Object entries differ from source map')
     definitions = (source / 'dispatch.inc').read_text()
     slots = re.findall(r'case (0x[0-9a-f]+): (fn_[0-9a-f]{8})\(c\);', definitions)
+    if manifest.get('scope') == 'discovered-cfg':
+        if set(expected.values()) - set(manifest['sources']):
+            raise ValueError('Unknown dispatch unit')
+        by_unit = {}
+        for row in mapping.values():
+            by_unit.setdefault(row['unit'], []).append(row)
+        keys = []
+        for unit in sorted(by_unit):
+            code = (source / unit).read_text()
+            lines = code.splitlines()
+            for row in by_unit[unit]:
+                if not 1 <= row['line'] <= len(lines) or 'void '+row['entry']+'(' not in lines[row['line']-1]:
+                    raise ValueError('Incorrect source line')
+            cases = re.findall(r'case (0x[0-9a-f]+): (fn_[0-9a-f]{8})\(c\);', code)
+            if not cases or any(expected.get(entry) != unit for _,entry in cases):
+                raise ValueError('Incorrect per-unit dispatch')
+            first = min(int(va,16) for va,_ in cases)
+            if f'bool unit_{first:08x}(' not in code:
+                raise ValueError('Incorrect unit key')
+            keys.append(first)
+            slots.extend(cases)
+        starts = re.findall(r'\{(0x[0-9a-f]+)u,unit_([0-9a-f]{8})\}', definitions)
+        if ([(int(r,16), int(n,16)) for r,n in starts] != [(k,k) for k in sorted(keys)]
+                or len(starts) != manifest['shards']):
+            raise ValueError('Invalid unit dispatch')
     if len(slots) != len(expected) or {int(k, 16): v for k,v in slots} != {
             int(row['guestVA'], 16): row['entry'] for row in mapping.values()}:
         raise ValueError('Dispatch table differs from source map')

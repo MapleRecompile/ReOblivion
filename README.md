@@ -4,13 +4,24 @@
 
 ## 直接从本地 C++ 快照构建
 
-当前快照覆盖 15 个基本块，运行至首个 Win32 请求 `GetVersionExA`。已导出的本机目录可直接执行下列命令。新克隆请先按下文完成 S0、S1 和分析步骤。见[首次独立构建验证](docs/source-acceptance.md)。
+当前本机默认快照 `generated/client` 包含 277,171 个入口。完整扫描范围已从源码构建并在 Node 和 Chrome 实例化。默认探针运行至首个 Win32 请求 `GetVersionExA`。加入[实验宿主](docs/host.md)后可执行至动态查询 `FlsAlloc`。尚未到达菜单。详见[分片导出](docs/bulk.md)、[构建验收](docs/source-acceptance.md)和[引擎流量实测](docs/engine-stream.md)。
 
 ```sh
 source ../emsdk/emsdk_env.sh
 ./build.sh wasm
 node tests/source_boot.mjs build/web
+node tests/host/entry.mjs build/web
 ```
+
+新克隆需要先按下文运行 S0、S1、A1，再执行以下命令以生成本机专用的快照。已有快照可跳过分析和导出。
+
+```sh
+python3 -m tools.analyze.cfg
+python3 -m tools.export.bulk --output generated/client
+python3 -m tools.accept_probe --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+```
+
+`tools.accept_probe` 进行两次独立的源码构建与验收，省略 `--chrome` 可只测 Node。验证日常生成的完整构建使用上方 `./build.sh wasm`。游戏内容、导出的 C++ 与 Wasm 不进 Git。
 
 ## S0 · 维护环境
 

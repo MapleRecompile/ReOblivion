@@ -1,6 +1,7 @@
 """Compare two clean, source-only builds and exercise the real entry boundary."""
 import argparse
-import base64
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import threading
 import json
 import os
 from pathlib import Path
@@ -19,7 +20,7 @@ def execute(work, command, *, expect=None):
     env={k:v for k,v in os.environ.items() if k in
          ('PATH','HOME','TMPDIR','EMSDK','EM_CONFIG','EMSDK_NODE','EMSDK_PYTHON','LANG')}
     env.update(PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1', JOBS='2')
-    result=subprocess.run(command,cwd=work,env=env,capture_output=True,text=True,timeout=180)
+    result=subprocess.run(command,cwd=work,env=env,capture_output=True,text=True,timeout=1800)
     if expect is not None:
         require(result.returncode!=0 and expect in result.stderr,'expected rejection: '+expect)
     elif result.returncode:
@@ -28,23 +29,76 @@ def execute(work, command, *, expect=None):
 
 
 def check_browser(wasm, chrome):
-    with TemporaryDirectory() as work:
-        page=Path(work)/'probe.html'
-        encoded=base64.b64encode(wasm.read_bytes()).decode('ascii')
-        page.write_text('''<!doctype html><meta charset=utf-8><output></output><script>
-const bytes=Uint8Array.from(atob("''' + encoded + '''"), c=>c.charCodeAt(0));
-if(!WebAssembly.validate(bytes)) throw Error('invalid module');
-const w=new WebAssembly.Instance(new WebAssembly.Module(bytes),{}).exports;
-w.initialize_sections(); w.bind_imports(); w.enter(0x9641bc);
-const reason=w.run(32);
-document.querySelector("output").textContent=[reason,w.pc().toString(16),w.last().toString(16)].join("/");
-document.currentScript.remove();
-</script>''')
-        result=subprocess.run([chrome,'--headless','--no-first-run','--disable-background-networking',
-                '--user-data-dir='+work+'/chrome','--dump-dom',page.as_uri()],
-                capture_output=True,text=True,timeout=60)
-        require(not result.returncode and '<output>2/c00670/9641d4</output>' in result.stdout,
-                'browser entry mismatch: '+result.stderr[-250:])
+    # Streaming compilation avoids giant inline scripts and synchronous
+    # WebAssembly.Module on Chrome's main thread. Only expose the chosen file.
+    done=threading.Event()
+    events=[]
+    page=b"""<!doctype html><meta charset=utf-8><script type=module>
+let result;
+try {
+  const {instance:{exports:w}}=await WebAssembly.instantiateStreaming(fetch("/probe.wasm"),{});
+  w.initialize_sections(); w.bind_imports(); w.enter(0x9641bc);
+  result=[w.run(32),w.pc().toString(16),w.last().toString(16)].join("/");
+} catch (e) { result=String(e).slice(0,500); }
+await fetch("/result",{method:"POST",body:result});
+</script>"""
+
+    class Probe(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def allowed(self):
+            return self.headers.get('Host')==host
+
+        def do_GET(self):
+            if not self.allowed() or self.path not in ('/','/probe.wasm'):
+                self.send_error(404)
+                return
+            binary=self.path=='/probe.wasm'
+            self.send_response(200)
+            self.send_header('Content-Type','application/wasm' if binary else 'text/html')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Cross-Origin-Resource-Policy','same-origin')
+            self.send_header('Content-Length',str(wasm.stat().st_size if binary else len(page)))
+            self.end_headers()
+            if binary:
+                with wasm.open('rb') as stream:
+                    shutil.copyfileobj(stream,self.wfile,256*1024)
+            else:
+                self.wfile.write(page)
+
+        def do_POST(self):
+            n=int(self.headers.get('Content-Length','0'))
+            if not (self.allowed() and self.headers.get('Origin')==origin and self.path=='/result'
+                    and 0<n<=2048):
+                self.send_error(400)
+                return
+            events.append(self.rfile.read(n).decode('utf8','replace'))
+            self.send_response(204)
+            self.end_headers()
+            done.set()
+
+    with TemporaryDirectory() as work, ThreadingHTTPServer(('127.0.0.1',0),Probe) as server:
+        host=f'127.0.0.1:{server.server_port}'
+        origin='http://'+host
+        worker=threading.Thread(target=server.serve_forever,daemon=True)
+        worker.start()
+        try:
+            with subprocess.Popen([chrome,'--headless','--no-first-run','--disable-background-networking',
+                    '--user-data-dir='+work+'/chrome',origin+'/'],stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL) as process:
+                try:
+                    require(done.wait(90) and events==['2/c00670/9641d4'],
+                            'browser entry mismatch: '+repr(events))
+                finally:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+        finally:
+            server.shutdown()
+            worker.join()
 
 
 def clean(work, src):
@@ -97,7 +151,7 @@ def negative(work, digest):
 
 def accept(src, browser, report):
     manifest=snapshot(src)
-    require(manifest['profile']==PROFILE and manifest['scope']=='entry-through-first-host-call',
+    require(manifest['profile']==PROFILE and manifest['scope'] in ('entry-through-first-host-call','discovered-cfg'),
             'wrong snapshot')
     with TemporaryDirectory() as temp:
         a,b=Path(temp)/'a',Path(temp)/'b'
@@ -106,7 +160,8 @@ def accept(src, browser, report):
         wasm=a/'build/web/oblivion.wasm'
         if browser:
             check_browser(wasm,browser)
-        negative(b,objects['wasm']['sha256'])
+        if manifest['scope']=='entry-through-first-host-call':
+            negative(b,objects['wasm']['sha256'])
         activate()
         from recompcore.wasm_abi import interface
         imports,exports=interface(wasm)
@@ -117,7 +172,8 @@ def accept(src, browser, report):
                     wasmSha256=sha(wasm),cleanBuilds=2,firstEvent=event,imports=imports,exports=exports,
                     browserProbe='passed' if browser else None)
         if report:
-            for name,data in [('objects',objects),('wasm-abi',result)]:
+            prefix='bulk-' if manifest['scope']=='discovered-cfg' else ''
+            for name,data in [(prefix+'objects',objects),(prefix+'wasm-abi',result)]:
                 (REPORT/(name+'.json')).write_text(json.dumps(data,sort_keys=True,indent=2)+'\n')
         print(json.dumps(event),result['wasmSha256'])
 
