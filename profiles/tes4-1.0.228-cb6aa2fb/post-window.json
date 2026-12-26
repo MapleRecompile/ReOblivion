@@ -93,5 +93,11 @@
     "callRva": "0x0002D1A9",
     "tableStoreRva": "0x0002D119",
     "evidence": "Observed stream receiver 009F1B34, member +4 requests 36 bytes and forwards through vtable offset 0x38"
+  },
+  {
+    "kind": "argument",
+    "rva": "0x0002A4E0",
+    "sourceRva": "0x0002D211",
+    "evidence": "0042D211 and 0042D3A6 pass this constructor to 00401080 with stride 16 for folder and file records. First measured call at 004010A2 has EBX 0042A4E0, EDI 524, EBP 16 and returns to 004010A4."
   }
 ]
