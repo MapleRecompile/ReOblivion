@@ -74,7 +74,8 @@ export function readFiles(guest,profile={},process,sync) {
         opens++;
         return {eax:renderer.handle,error};
       }
-      if (!list && (!mount || !/^Data\/[^/]+\.(bsa|esm|esp)$/i.test(path)))
+      const packageFile=/^Data\/Shaders\/shaderpackage[0-9]{3}\.sdp$/i.test(path);
+      if (!list && (!mount || (!packageFile && !/^Data\/[^/]+\.(bsa|esm|esp)$/i.test(path))))
         return {pending:'unmounted file'};
       if (b!==0x80000000 || c!==3 || e!==3 || f!==128 || g)
         return {pending:'unsupported file mode'};

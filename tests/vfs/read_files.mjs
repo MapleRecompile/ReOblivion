@@ -105,3 +105,30 @@ test('renderer log is bounded, isolated, truncatable and private to the guest pr
   call('CloseHandle',[again.eax]);
   assert.equal(vfs.rendererInfo().length,0);
 });
+
+test('numbered shader packages are read-only, lazy and scoped to the mounted Shaders directory',async()=>{
+  const guest=new Uint8Array(0x20000),path=65536;
+  const name='Data/Shaders/shaderpackage002.sdp',log=[];
+  const source={files:[{path:name,bytes:13}],async readAt(...args) {
+    log.push(args);
+    return new Uint8Array(args[2]).fill(23);
+  }};
+  const api=readFiles(guest,{mount:mountReadOnly([{id:'base',source}],1)});
+  function open(s,mode=0x80000000) {
+    guest.set(Buffer.from(s+'\0'),path);
+    return api.call('CreateFileA',[path,mode,3,0,3,128,0],3);
+  }
+  for (const p of ['Data/Shaders/x.sdp','Data/shaderpackage002.sdp','Data/Shaders/../shaderpackage002.sdp'])
+    assert.ok(open(p).pending);
+  assert.ok(open(name,0x40000000).pending);
+  assert.equal(open(name.replace('002','003')).error,2);
+  const h=open('DATA\\shaders\\ShaderPackage002.SDP').eax;
+  assert.deepEqual(log,[]);
+  const read=()=>api.call('ReadFile',[h,70000,4096,68000,0],3);
+  await read().ready;
+  assert.equal(read().eax,1);
+  assert.deepEqual(log,[[name,0,13]]);
+  assert.equal(new DataView(guest.buffer).getUint32(68000,true),13);
+  assert.equal(guest[70012],23);
+  assert.equal(guest[70013],0);
+});

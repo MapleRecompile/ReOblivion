@@ -1,6 +1,7 @@
 """Resolve only selected player files in a local image. Never serve this index."""
 import json
 import os
+import re
 from pathlib import Path
 import sys
 
@@ -16,6 +17,7 @@ def index(image):
         for key, item in lock['files'].items():
             if item['role'] != 'playerAssets' or not (
                 key == 'oblivion_default.ini' or
+                re.fullmatch(r'data/shaders/shaderpackage[0-9]{3}\.sdp', key) or
                 key.startswith('data/') and key.endswith(('.bsa', '.esm', '.esp'))
             ):
                 continue
