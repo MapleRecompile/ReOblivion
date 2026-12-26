@@ -2133,7 +2133,8 @@ class Evidence(unittest.TestCase):
         spans=[(0x32aab0,0x32aaca),(0x32aad0,0x32aaf0),(0x334750,0x334769),
                (0x3333f0,0x333413),(0x336540,0x33655b),(0x5d3030,0x5d3044),(0x5cc510,0x5cc524),
                (0x5cc630,0x5cc644),(0x5cbd80,0x5cbd94),(0x5cbde0,0x5cbdf4),
-               (0x5cd7e0,0x5cd7f4),(0x5cda50,0x5cda64),(0x5d2eb0,0x5d2ec4)]
+               (0x5cd7e0,0x5cd7f4),(0x5cda50,0x5cda64),(0x5d2eb0,0x5d2ec4),
+               (0x5cc610,0x5cc624),(0x5d2e90,0x5d2ea4),(0x5d2e10,0x5d2e24)]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
@@ -2143,7 +2144,7 @@ class Evidence(unittest.TestCase):
         for at in (0x32aadb,0x32aae0,0x32aaef,0x399866,0x356919,0x64583c,
                    0x6458b4,0x611e20,0x611e38,0x158571,0x126e81,0x5d3036,0x32aac5,0x333412,
                    0x33655a,0x334768,0x31e99f,0x63d0d0,0x621cc8,0x6121c0,0x128331,0x621e60,0x641c30,
-                   0x36e895,0x644ea8,0x3931f8,0x393207):
+                   0x36e895,0x644ea8,0x3931f8,0x393207,0x6127a4,0x35ad88,0x392bd8,0x644a28,0x390ab7):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
@@ -2910,6 +2911,29 @@ class Evidence(unittest.TestCase):
         self.assertTrue({0x395b10,0x396330,0x394800,0x396110,0x396980,0x394a50,0x405cf0,0x395f00}<=set(verify(image)))
         for at in (0x2f6039,0x396392,0x64557c,0x645584,0x645240,0x645668,0x394c3b,0x395b86,
                    0x395c81,0x645248,0x645590,0x417cd7,0x405d1c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_constraint_stream(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        names=['bhkLimitedHingeConstraint','bhkRagdollConstraint','bhkMalleableConstraint']
+        self.assertEqual(row['types'][84:87],names)
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
+        spans.extend((a,a+15) for a in (0x2f60a4,0x2f60c2,0x2f6101,))
+        spans.extend((a,a+20) for a in (0x5cc610,0x5d2e90,0x5d2e10,))
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
+        self.assertTrue({0x35a3d0,0x391ef0,0x390490}<=set(verify(image)))
+        for at in (0x35a41f,0x391f3f,0x3904df):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

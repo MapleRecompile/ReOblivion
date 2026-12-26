@@ -45,7 +45,10 @@ const classes=[
   [0x736280,28,0xa12154,0xb492fc],
   [0x72d440,20,0xa120c4,0xb48dc8],
   [0x766c10,20,0xa21dec,0xb49cd4],
-  [0x792d10,16,0xa44e10,0xb4ba7c]
+  [0x792d10,16,0xa44e10,0xb4ba7c],
+  [0x75a3d0,16,0xa12684,0xb4983c],
+  [0x791ef0,16,0xa44cd8,0xb4ba70],
+  [0x790490,16,0xa44980,0xb4ba40]
 ];
 for (const [entry,bytes,table,descriptor] of classes) {
   for (let i=-4;i<=bytes;i+=4) put(obj+i,0xabababab);
@@ -61,7 +64,7 @@ for (const [entry,bytes,table,descriptor] of classes) {
   if (bytes>16) assert.equal(get(obj+16),0);
   if (bytes===28) assert.equal(get(obj+24),0);
 }
-console.log('six ordinary collision factory layouts passed');
+console.log('nine ordinary collision factory layouts passed');
 
 // For the rigid body the guest places the alignment delta before the data.
 const raw=obj+512,flag=obj+128,nif=obj+1024,stream=nif+1024,storage=stream+128;
@@ -151,24 +154,27 @@ for (const [parent,target] of [[1,3],[1,3],[0xffffffff,0xffffffff]]) {
 }
 console.log('collision flags, node links and rigid body retain, repeat and release passed');
 
-// The prismatic constraint's pointer skips its own virtual method table.
-put(obj,classes[5][2]);
-put(obj+8,0);
-put(obj+12,0);
-put(raw-4,42);
-put(raw+20,43);
-put(flag,0xabababab);
-assert.equal(invoke(26),20);
-w.enter(get(get(obj)+29*4));
-regs[1]=obj;
-const before=regs[4];
-put(before+4,flag+1);
-allocate(20,raw);
-assert.equal(finish(before,1),raw+4);
-assert.deepEqual([get(flag),get(obj+12)],[0xabab01ab,raw+4]);
-assert.deepEqual(Array.from({length:7},(_,i)=>get(raw-4+4*i)),[42,0xa44ea4,0,1,0,0,43]);
-assert.equal(invoke(29,flag+1),raw+4);
-assert.equal(get(flag),0xabab00ab);
+// The four constraint payloads have separate vtables preceding the pointer.
+for (const [index,vptr] of [[5,0xa44ea4],[6,0xa127a0],[7,0xa44d6c],[8,0xa44a14]]) {
+  memory.fill(0xbc,raw-4,raw+24);
+  put(obj,classes[index][2]);
+  put(obj+8,0);
+  put(obj+12,0);
+  put(raw-4,42);
+  put(raw+20,43);
+  put(flag,0xabababab);
+  assert.equal(invoke(26),20);
+  w.enter(get(get(obj)+29*4));
+  regs[1]=obj;
+  const before=regs[4];
+  put(before+4,flag+1);
+  allocate(20,raw);
+  assert.equal(finish(before,1),raw+4);
+  assert.deepEqual([get(flag),get(obj+12)],[0xabab01ab,raw+4]);
+  assert.deepEqual(Array.from({length:7},(_,i)=>get(raw-4+4*i)),[42,vptr,0,1,0,0,43]);
+  assert.equal(invoke(29,flag+1),raw+4);
+  assert.equal(get(flag),0xabab00ab);
+}
 
 // Supply all possible residues at allocation. Stop before the guest heap
 // deallocates our synthetic block and verify the original pointer argument.

@@ -8,6 +8,12 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'bhkLimitedHingeConstraint':(0x2f60a4,0x35a3d0,0x10,0x35a405,0x32acc0,0x35a41d,0x5cc610,
+        (0x12e990,0x12e970,0x332d40,0x332760,0x65800)),
+    'bhkRagdollConstraint':(0x2f60c2,0x391ef0,0x10,0x391f25,0x32acc0,0x391f3d,0x5d2e90,
+        (0x392040,0x391e10,0x332d40,0x332760,0x65800)),
+    'bhkMalleableConstraint':(0x2f6101,0x390490,0x10,0x3904c5,0x32acc0,0x3904dd,0x5d2e10,
+        (0x3906b0,0x3902b0,0x3905e0,0x390860,0x65800)),
     'hkPackedNiTriStripsData':(0x2f5ffc,0x395b10,0x20,0x395b43,0x2f10b0,0x395b48,0x5d2f90,
         (0x395ab0,0x395aa0,0x396110,0x65800,0x65800)),
     'bhkPackedNiTriStripsShape':(0x2f5fed,0x396330,0x14,0x396365,0x32acc0,0x396390,0x5d2fb0,
@@ -774,7 +780,24 @@ def collision_shapes(image,row,ins):
     require([(op,arg) for _,_,op,arg in image.md.disasm_lite(
             image.data[0x31e99b:0x31e9a3],0x71e99b)]==[('mov','dword ptr [esp + 0x50], 0xa3d0d0')],
             'bad list table boundary')
+    # Buffer constructor slot 29, payload vptr, trailing word, six methods.
+    constraints={
+        'bhkPrismaticConstraint':(0x3931c0,0xa44ea4,0x34000000,
+            [0x392ed0,0x393030,0x3930e0,0x332650,0x392c40,0x413230]),
+        'bhkLimitedHingeConstraint':(0x35ad50,0xa127a0,0x70616557,
+            [0x35a530,0x35a650,0x35a700,0x35a7c0,0x35a300,0x35aa10]),
+        'bhkRagdollConstraint':(0x392ba0,0xa44d6c,0x73697754,
+            [0x392060,0x392190,0x392440,0x392540,0x391e20,0x392730]),
+        'bhkMalleableConstraint':(0x390a70,0xa44a14,0x756154,
+            [0x390300,0x3906d0,0x390780,0x3907f0,0x3903a0,0x390960]),
+    }
     for name,count,size,before,after,digest in (
+            ('bhkLimitedHingeConstraint',37,20,0xa71c28,0xa71c9c,
+             '14fa7ff453ac0621967ac1875be3353c8bf5f53ce2be241ecd5df6fbfbc6bf5d'),
+            ('bhkRagdollConstraint',37,20,0x40490fdb,0x792060,
+             'd976a4b9686b2f707e7f2795816d2337f35b9449a9562a83b8fc754c25ffe880'),
+            ('bhkMalleableConstraint',37,20,0x802220,0x790300,
+             '61698f5bef5dca85148a7a000ad1343f9243786c1359e00e7e48a1484c5c6d2a'),
             ('bhkBoxShape',39,32,0xa72b10,0x7661654c,
              '305ca9c7f1280aafaa65b269967d498364c12c8087236615e9cbb5f38e779f57'),
             ('bhkRigidBodyT',45,224,0,0x61636f4c,
@@ -798,8 +821,8 @@ def collision_shapes(image,row,ins):
                 word(image.data,end)==after and hashlib.sha256(image.data[t:end]).hexdigest()==digest,
                 'wrong shape table or fence')
         slots=[word(image.data,i)-BASE for i in range(t,end,4)]
-        reader={'bhkRigidBody':0x338130,'bhkRigidBodyT':0x338130,
-                'bhkPrismaticConstraint':0x332710}.get(name,0x32aad0)
+        reader=0x332710 if name in constraints else (
+            0x338130 if name in ('bhkRigidBody','bhkRigidBodyT') else 0x32aad0)
         require(all(inside(TEXT,m) and m%16==0 for m in slots) and
                 tuple(slots[k] for k in (0,1,7,8,15))==methods and slots[27]==reader and
                 image.data[slots[26]:slots[26]+6]==b'\xb8'+size.to_bytes(4,'little')+b'\xc3',
@@ -813,16 +836,16 @@ def collision_shapes(image,row,ins):
                 ('mov','ecx, 0xaae940'),('call','0x401dd0'),('ret','4')],'bad motion object free')
         else:
             verify_destructor(image,slots[0],BASE+t)
-        if name=='bhkPrismaticConstraint':
-            # A separate table is installed at the start of the backing
-            # allocation. The stream object stores a pointer four bytes in.
-            code={a:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[0x3931c0:0x393208],0x7931c0)}
-            payload=[word(image.data,end+4*i)-BASE for i in range(6)]
-            require(code.get(0x7931d8)==('lea','ecx, [eax + 4]') and
-                    code.get(0x7931f6)==('mov','dword ptr [eax], 0xa44ea4') and
-                    code.get(0x793205)==('mov','dword ptr [esi + 0xc], ecx') and
-                    payload==[0x392ed0,0x393030,0x3930e0,0x332650,0x392c40,0x413230] and
-                    word(image.data,end+24)==0x34000000,'bad constraint payload')
+        if name in constraints:
+            start,vptr,fence,expected=constraints[name]
+            code={a-BASE-start:(m,o) for a,_,m,o in image.md.disasm_lite(
+                image.data[start:start+0x48],BASE+start)}
+            table=vptr-BASE
+            payload=[word(image.data,table+4*i)-BASE for i in range(6)]
+            require(slots[29]==start and code.get(0x18)==('lea','ecx, [eax + 4]') and
+                    code.get(0x36)==('mov',f'dword ptr [eax], {vptr:#x}') and
+                    code.get(0x45)==('mov','dword ptr [esi + 0xc], ecx') and payload==expected and
+                    word(image.data,table+24)==fence,'bad constraint payload')
             entries.update(payload)
         entries.update(slots)
     return sorted(entries)
@@ -1057,7 +1080,8 @@ def stream_registration(image,row,ins):
         ('inc','edi'),('cmp','edi, eax'),('jb','0x70dc00'),('ret','')],'bad stream registration loop')
     groups={
         0x351ca0:'BSBound',0x36f7a0:'NiBSBoneLODController',
-        0x3327d0:'bhkPrismaticConstraint',
+        0x3327d0:('bhkPrismaticConstraint bhkLimitedHingeConstraint '
+                  'bhkRagdollConstraint bhkMalleableConstraint'),
         0x3af4b0:'bhkCapsuleShape bhkBoxShape',0x333650:'bhkListShape',
         0x3365f0:'bhkRigidBody bhkRigidBodyT',0x32d410:'bhkCollisionObject',
         0x3864f0:'NiBSplineCompTransformInterpolator NiBSplineCompFloatInterpolator',
@@ -1133,7 +1157,8 @@ def stream_writers(image,row,ins):
         0x396020:'hkPackedNiTriStripsData',0x394af0:'bhkMoppBvTreeShape',
         0x396a00:'bhkPackedNiTriStripsShape',
         0x351cc0:'BSBound',0x36fe10:'NiBSBoneLODController',
-        0x332810:'bhkPrismaticConstraint',
+        0x332810:('bhkPrismaticConstraint bhkLimitedHingeConstraint '
+                  'bhkRagdollConstraint bhkMalleableConstraint'),
         0x36e6b0:'bhkRigidBodyT',
         0x3347a0:'bhkCapsuleShape bhkBoxShape',
         0x3370c0:'bhkRigidBody',
