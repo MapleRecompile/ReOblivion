@@ -1704,5 +1704,10 @@
     "kind": "havok-rigid-release",
     "sourceRva": "0x0032AD59",
     "evidence": "Native reference release tail-calls the deleting destructor when the 16-bit count reaches zero. The rigid body constructor installs the table at 0xA407A0. Its destructor releases the motion, destroys the entity and frees through allocator slot 5 with category 42."
+  },
+  {
+    "kind": "havok-spatial-deactivator",
+    "sourceRva": "0x00340211",
+    "evidence": "Entity destruction at +100 drops the reference of a spatial rigid body deactivator. The constructor and class descriptor identify the five-slot table and the deleting destructor uses category 40."
   }
 ]

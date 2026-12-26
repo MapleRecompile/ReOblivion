@@ -798,3 +798,27 @@ def rigid_release(image,row,ins):
             '3ca3e570e4aaefcaeb8b63a03231ec1c53eb262ee3a71864646598e734081d7c',
             'changed rigid body destructor chain')
     return [0x3511d0]
+
+
+def spatial_deactivator(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x340211 and [ins(a) for a in (0x3401f1,0x3401fb,0x340202,0x340206,0x34020b,
+            0x34020d,0x34020f,site,0x3b675b,0x3b6761,0x5d7af8)]==[
+        ('mov','ecx, dword ptr [esi + 0x64]'),('cmp','word ptr [ecx + 4], 0'),
+        ('dec','word ptr [ecx + 6]'),('cmp','word ptr [ecx + 6], 0'),
+        ('jne','0x740213'),('mov','eax, dword ptr [ecx]'),('push','1'),
+        ('call','dword ptr [eax]'),('mov','word ptr [eax + 6], 1'),
+        ('mov','dword ptr [eax], 0xa4b17c'),('mov','eax, 0xa4b17c')],
+        'bad entity deactivator release')
+    slots=[word(image.data,0x64b17c+4*i)-BASE for i in range(5)]
+    name=b'hkSpatialRigidBodyDeactivator\0'
+    require(slots==[0x3d0a40,0x65800,0x3b67d0,0x3b68a0,0x400fa0] and
+            image.data[0x64b190:0x64b190+len(name)]==name and
+            code(image,0x7d0a40,0x7d0a69)==[
+        ('test','byte ptr [esp + 4], 1'),('push','esi'),('mov','esi, ecx'),
+        ('mov','dword ptr [esi], 0xa01ce4'),('je','0x7d0a63'),
+        ('movzx','edx, word ptr [esi + 4]'),('mov','ecx, dword ptr [0xb49468]'),
+        ('mov','eax, dword ptr [ecx]'),('push','0x28'),('push','edx'),('push','esi'),
+        ('call','dword ptr [eax + 0x14]'),('mov','eax, esi'),('pop','esi'),('ret','4')],
+        'bad spatial deactivator table or allocator')
+    return sorted(slots)

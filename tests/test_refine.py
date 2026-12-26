@@ -3480,6 +3480,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_spatial_deactivator(self):
+        from tools.analyze.havok import spatial_deactivator
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-spatial-deactivator')
+        spans=[(0x3401f1,0x340213),(0x3b6750,0x3b67c6),(0x5d7ae0,0x5d7b31)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return spatial_deactivator(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x65800,0x3b67d0,0x3b68a0,0x3d0a40,0x400fa0])
+        for at in (0x3401f3,0x340205,0x340210,0x3b6763,0x5d7af9,0x64b17c,0x64b190,0x3d0a5d,0x3d0a62):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
