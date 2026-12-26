@@ -8,6 +8,10 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor, deleting_d
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'bhkBlendController':(0x2f61a9,0x352400,0x64,0x352431,0x3522d0,0x3522f4,0x5cc470,
+        (0x352700,0x352340,0x353200,0x32a250,0x65800)),
+    'bhkBlendCollisionObject':(0x2f619a,0x3108b0,0x28,0x3108e4,0x319080,0x3108e9,0x5ca8b0,
+        (0x310740,0x310620,0x310e20,0x310860,0x65800)),
     'bhkSphereShape':(0x2f601a,0x356c60,0x14,0x356c91,0x356bb0,0x356be4,0x5cc530,
         (0x126f70,0x126f60,0x356460,0x334790,0x65800)),
     'bhkConvexTransformShape':(0x2f5f90,0x39a300,0x14,0x39a331,0x39a240,0x39a274,0x5d3050,
@@ -201,6 +205,10 @@ TYPES={
 
 # Explicit reviewed bounds only. More code pointers can follow a table.
 STREAM_TABLES={
+    'bhkBlendController':(0xa40830,29,0x2579654b,
+        'bb9915d89cf1a597f77277b407e75fcf40b5f1a623d31e0f4529472af203bbc4'),
+    'bhkBlendCollisionObject':(0xa3c680,32,0x505c3a43,
+        '0458f93bf0126d08275da2e46dfb09bdaa9bc26ffeaf282401c47d1b81325e33'),
     'NiAlphaController':(0xa3f6f8,43,0x4e5246,
         '58fdd6d2c429128c3af49d865d14f0300cdb09340216a9c4e4ee22b19721ee07'),
     'NiSpecularProperty':(0xa4ce98,21,0x53625f6d,
@@ -1145,7 +1153,8 @@ def stream_registration(image,row,ins):
         0x374960:'NiVisController NiAlphaController',
         0x376fa0:'NiTextureTransformController NiMaterialColorController',
         0x2fffc0:'NiSpecularProperty',0x37acd0:'NiPoint3Interpolator',
-        0x32fc90:'NiParticleSystem',0x3653c0:'NiPSysEmitterCtlr',0x380d70:'NiPSysUpdateCtlr',
+        0x32fc90:'NiParticleSystem',0x3653c0:'NiPSysEmitterCtlr',0x380d70:'NiPSysUpdateCtlr bhkBlendController',
+        0x366010:'bhkBlendCollisionObject',
         0x3883e0:'NiBoolInterpolator NiFloatInterpolator',0x3adf10:'NiPSysColorModifier',
         0x387b70:'NiBoolTimelineInterpolator',0x2ff210:'NiTransformController',
         0x33e1a0:'NiFlipController',0x304b80:'NiControllerManager',
@@ -1204,6 +1213,7 @@ def stream_writers(image,row,ins):
         ('jb','0x710001'),('call','dword ptr [eax + 0x4c]')],'bad object writer loop')
     return stream_slots(image,ins,{
         0x32d420:'bhkCollisionObject',
+        0x352720:'bhkBlendController',0x310ec0:'bhkBlendCollisionObject',
         0x333b40:'bhkListShape',
         0x32ef60:'NiGeomMorpherController',0x37e630:'NiMorphData',
         0x396020:'hkPackedNiTriStripsData',0x394af0:'bhkMoppBvTreeShape',
