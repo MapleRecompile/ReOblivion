@@ -546,6 +546,30 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_default_effects_require_inherited_getter_bounds_and_dispatch(self):
+        from tools.analyze.renderer import default_effects
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='default-shader-effects')
+        spans=[(0x490dba,0x490dce),(0x5c7fd0,0x5c7fe4)]
+        for member in row['members']:
+            p=int(member['sourceRva'],16)
+            spans.append((p,p+6))
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        verify=lambda im,seed:default_effects(im,seed,starts,mapping)
+        self.assertEqual(len(verify(image,row)),sum(m['entries'] for m in row['members']))
+        blur=next(m for m in row['members'] if int(m['tableVA'],16)==0xa5b360)
+        for delta in ({'entries':47},{'after':'0'},{'before':'0'}):
+            with self.assertRaises(ValueError):
+                verify(image,dict(members=[blur | delta]))
+        for at in (0x490dc0,0x490dca,0x4909b4,0x65b364,0x65b410,0x65b41c,0x48f954):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md),dict(members=[blur]))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

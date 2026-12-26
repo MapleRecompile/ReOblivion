@@ -123,6 +123,44 @@ def verify_destructor(image,entry,addr):
     raise ValueError('destructor does not restore table')
 
 
+def shader_entries(image,m):
+    t,n=int(m['tableVA'],16)-BASE,m['entries']
+    require(42<=n<=55 and t%4==0 and inside(RDATA,t-4,4*n+8) and
+            word(image.data,t-4)==int(m['before'],16) and
+            word(image.data,t+4*n)==int(m['after'],16) and
+            not inside(TEXT,word(image.data,t+4*n)-BASE),'unbounded shader table')
+    entries=[word(image.data,t+4*i)-BASE for i in range(n)]
+    require(entries[9]==0x2d1410 and all(inside(TEXT,r) and r%16==0 for r in entries),
+            'bad shader entries')
+    return entries
+
+
+def default_effects(image,row,starts,mapping):
+    ins=original_instructions(image,starts,mapping)
+    require(ins(0x490dba)==('mov','eax, dword ptr [esi]') and
+            ins(0x490dbc)==ins(0x490dc6)==('mov','ecx, esi') and
+            ins(0x490dbe)==('call','dword ptr [eax + 0xb0]') and
+            ins(0x490dc4)==('mov','edx, dword ptr [esi]') and
+            ins(0x490dc8)==('call','dword ptr [edx + 0xb4]'),'bad effect dispatch')
+    verify_ni_type(image,'NiD3DDefaultShader',ins,0x5c7fd0,0x2d1400)
+    seen=set()
+    result=[]
+    for m in row['members']:
+        addr,site=int(m['tableVA'],16),int(m['sourceRva'],16)
+        entries=shader_entries(image,m)
+        require(addr not in seen and ins(site)==('mov',f'dword ptr [esi], {addr:#x}') and
+                entries[1]==0x2d1400 and entries[12:17]==[0x2df030,0x2de580,0x2df060,0x2df170,0x2ddda0]
+                and entries[37:41]==[0x4b0930,0x375f20,0x4b0890,0x375f20],'bad inherited shader')
+        seen.add(addr)
+        if addr==0xa5b360:
+            require(entries[44:]==[0x490340,0x4906b0] and
+                    image.data[0x65b418:0x65b422]==b'blurParams','bad blur slots')
+        verify_destructor(image,entries[0],addr)
+        result.extend((r,site) for r in entries)
+    require(0xa5b360 in seen,'missing blur table')
+    return result
+
+
 def shader_family(image,row,starts,mapping):
     ins=original_instructions(image,starts,mapping)
     require(ins(0x48f809)==('mov','edx, dword ptr [edi]') and
@@ -137,18 +175,11 @@ def shader_family(image,row,starts,mapping):
     for m in row['members']:
         name=m['name']
         addr,site,init=[int(m[k],16) for k in ('tableVA','sourceRva','crtRva')]
-        t,n=addr-BASE,m['entries']
-        require(name not in seen and name.endswith('Shader') and m['parent'] in parents and
+        require(name not in seen and m['parent'] in parents and
                 ins(init)==('push',hex(parents[m['parent']])) and
                 ins(site)==('mov',f'dword ptr [esi], {addr:#x}'),'bad shader class')
         seen.add(name)
-        require(42<=n<=55 and t%4==0 and inside(RDATA,t-4,4*n+8) and
-                word(image.data,t-4)==int(m['before'],16) and
-                word(image.data,t+4*n)==int(m['after'],16) and
-                not inside(TEXT,word(image.data,t+4*n)-BASE),'unbounded shader table')
-        entries=[word(image.data,t+4*i)-BASE for i in range(n)]
-        require(entries[9]==0x2d1410 and all(inside(TEXT,r) and r%16==0 for r in entries),
-                'bad shader entries')
+        entries=shader_entries(image,m)
         if name=='TallGrassShader':
             require(entries[42:]==[0x48c8a0,0x48f870],'bad grass shader slots')
         verify_ni_type(image,name,ins,init,entries[1])

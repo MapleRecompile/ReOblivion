@@ -675,6 +675,26 @@
         "parent": "default",
         "before": "0x00000000",
         "after": "0x68706C61"
+      },
+      {
+        "name": "WaterShaderHeightMap",
+        "crtRva": "0x005DCE90",
+        "parent": "default",
+        "tableVA": "0x00A5A840",
+        "sourceRva": "0x00482667",
+        "entries": 44,
+        "before": "0x3DD0C43D",
+        "after": "0x73655266"
+      },
+      {
+        "name": "WaterShaderDisplacement",
+        "crtRva": "0x005DCED0",
+        "parent": "default",
+        "tableVA": "0x00A5AC10",
+        "sourceRva": "0x00486D8E",
+        "entries": 44,
+        "before": "0x00000000",
+        "after": "0x6E617254"
       }
     ]
   },
@@ -685,5 +705,88 @@
       "0x00A38F78"
     ],
     "evidence": "TallGrassShader decrements the reference count and calls slot zero at 0088DD26 on a zero result. Two independent constructor stores and three deleting destructors bound the tables. The second table starts 72 bytes after the first."
+  },
+  {
+    "kind": "default-shader-effects",
+    "evidence": "Calls at 00890DBE and 00890DC8 dispatch slots 44 and 45 of the blur table next to blurParams. These eleven independent tables inherit the default type getter and common shader slots. No unique class names are inferred. Exclude the table adjacent to a camera destructor.",
+    "members": [
+      {
+        "tableVA": "0x00A58658",
+        "sourceRva": "0x0045E400",
+        "entries": 47,
+        "before": "0x00726F74",
+        "after": "0x656D6143"
+      },
+      {
+        "tableVA": "0x00A58780",
+        "sourceRva": "0x0045F812",
+        "entries": 46,
+        "before": "0x006C736C",
+        "after": "0x52786574"
+      },
+      {
+        "tableVA": "0x00A58930",
+        "sourceRva": "0x00460960",
+        "entries": 47,
+        "before": "0x00000000",
+        "after": "0x6E656C42"
+      },
+      {
+        "tableVA": "0x00A594F8",
+        "sourceRva": "0x0046FCE1",
+        "entries": 47,
+        "before": "0x00000000",
+        "after": "0x72756C62"
+      },
+      {
+        "tableVA": "0x00A5B360",
+        "sourceRva": "0x004909B2",
+        "entries": 46,
+        "before": "0x00726564",
+        "after": "0x72756C62"
+      },
+      {
+        "tableVA": "0x00A5B4A0",
+        "sourceRva": "0x0049251E",
+        "entries": 46,
+        "before": "0x3C23D70A",
+        "after": "0x756C4266"
+      },
+      {
+        "tableVA": "0x00A5BE50",
+        "sourceRva": "0x004996C0",
+        "entries": 47,
+        "before": "0x00000000",
+        "after": "0x6C657073"
+      },
+      {
+        "tableVA": "0x00A5C8C8",
+        "sourceRva": "0x004A0804",
+        "entries": 47,
+        "before": "0x00000000",
+        "after": "0x54776F52"
+      },
+      {
+        "tableVA": "0x00A5C9D8",
+        "sourceRva": "0x004A1930",
+        "entries": 47,
+        "before": "0x006C736C",
+        "after": "0x52464552"
+      },
+      {
+        "tableVA": "0x00A5CFE8",
+        "sourceRva": "0x004AB9CF",
+        "entries": 42,
+        "before": "0x00007265",
+        "after": "0x3EFAE148"
+      },
+      {
+        "tableVA": "0x00A5D518",
+        "sourceRva": "0x004B1A1D",
+        "entries": 42,
+        "before": "0x008B07E0",
+        "after": "0x44414853"
+      }
+    ]
   }
 ]
