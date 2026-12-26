@@ -8,6 +8,12 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'NiBSplineCompTransformInterpolator':(0x2f0658,0x385de0,0x60,0x385e24,0x385b00,0x385b23,0x5d1670,
+        (0x384e20,0x385a90,0x385e50,0x385aa0,0x65800)),
+    'NiBSplineData':(0x2f060a,0x387280,0x18,0x3872b4,0x2f10b0,0x3872c6,0x5d1df0,
+        (0x387330,0x387240,0x387690,0x28f0d0,0x65800)),
+    'NiBSplineBasisData':(0x2f05fb,0x3879c0,0x28,0x3879f5,0x2f10b0,0x3879fa,0x5d1f70,
+        (0x387a70,0x387910,0x387a90,0x28f0d0,0x65800)),
     'NiSkinInstance':(0x38bb12,0x367ee0,0x2c,0x367f14,0x2f10b0,0x367f19,0x5cd820,
         (0x1609e0,0x1609d0,0x367c70,0x367f70,0x368050)),
     'NiSkinData':(0x38bb03,0x36ad80,0x48,0x36adb5,0x2f10b0,0x36adba,0x5cd860,
@@ -910,6 +916,7 @@ def stream_registration(image,row,ins):
         ('call','dword ptr [edx + 0x24]'),('mov','eax, dword ptr [esi + 0x210]'),
         ('inc','edi'),('cmp','edi, eax'),('jb','0x70dc00'),('ret','')],'bad stream registration loop')
     groups={
+        0x3864f0:'NiBSplineCompTransformInterpolator',0x32ab40:'NiBSplineData NiBSplineBasisData',
         0x3ad490:'NiTriShapeData NiTriStripsData NiPSysData',
         0x35e980:'NiBlendBoolInterpolator NiBlendTransformInterpolator NiBlendFloatInterpolator',
         0x37bb40:'NiPathInterpolator',0x3b0a90:'NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr',
@@ -1022,6 +1029,9 @@ def stream_writers(image,row,ins):
         0x382420:'NiTransformData',
         0x3838e0:'NiFloatData',
         0x384a30:'NiColorData',
+        0x385e90:'NiBSplineCompTransformInterpolator',
+        0x387770:'NiBSplineData',
+        0x387ad0:'NiBSplineBasisData',
         0x387b80:'NiBoolTimelineInterpolator',
         0x3885a0:'NiBoolInterpolator',
         0x388a90:'NiBoolData',
@@ -1185,3 +1195,18 @@ def fallback_textures(image,row,ins):
         ('push','0xae7dc0'),('call','0x6f2750'),('call','0x6ff250'),('mov','eax, dword ptr [esi]')],
         'bad fallback texture cache update')
     return [0x2f2a60]
+
+
+def spline_transform(image,row,ins):
+    require(int(row['sourceRva'],16)==0x323e15 and
+            ins(0x323e04)==('mov','ecx, dword ptr [ecx + 0x18]') and
+            ins(0x323e15)==('call','dword ptr [edx + 0x4c]') and
+            ins(0x32418f)==('call','dword ptr [eax + 0x4c]'),'bad spline blend calls')
+    ops={a-BASE:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[0x385b70:0x385d34],0x785b70)}
+    require([ops.get(a) for a in (0x385b70,0x385b7a,0x385b86,0x385b8c,0x385bf2,0x385bf5,0x385bfb,
+            0x385c1f,0x385c6b,0x385cc5,0x385d31)]==[
+        ('fld','dword ptr [esp + 4]'),('fld','dword ptr [ebx + 8]'),('jp','0x785be6'),
+        ('lea','edx, [ebx + 0x1c]'),('fsub','dword ptr [ebx + 0xc]'),
+        ('fld','dword ptr [ebx + 0x10]'),('fdivp','st(1)'),
+        *[('call','0x7874d0')]*3,('ret','0xc')],'bad compressed transform update')
+    return stream_slots(image,ins,{0x385b70:'NiBSplineCompTransformInterpolator'},19)

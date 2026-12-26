@@ -1005,9 +1005,12 @@
       "NiPSysSphereEmitter",
       "NiSkinInstance",
       "NiSkinData",
-      "NiSkinPartition"
+      "NiSkinPartition",
+      "NiBSplineCompTransformInterpolator",
+      "NiBSplineData",
+      "NiBSplineBasisData"
     ],
-    "evidence": "The first four types come from meshes/sky/atmosphere.nif. The adjacent clouds.nif adds six more. The stream after HUD tile binding requests BSXFlags at factory index 1. Entries 3 through 10 of the 18-entry stream select controllers, interpolation, transform data and palettes. NiTransformData uses the same factory as the legacy NiKeyframeData alias. The 24-factory stream reached after LoadingMenu deletion adds seven types, including the transform/keyframe controller alias. The 31-entry stream after the HUD update adds 19 types from NiZBufferProperty through NiPSysDragModifier. The next 29-entry stream adds NiPSysRotationModifier at slot 19. A 28-entry stream selects NiTextureTransformController at slot 13. The next 35-entry stream uses NiStencilProperty at slot 4. Another 28-entry stream selects NiVisController and NiPSysMeshEmitter at slots 8 and 21. A 35-entry stream beginning with NiBillboardNode adds triangle shapes, their data and BSParentVelocityModifier. The 39-entry stream uses the three bhk types and cylinder emitter at indices 5, 6, 7 and 35. Both shape constructors install four successive vtables, with only the last matching the NiRTTI getter. A 50-entry stream beginning late in menu startup adds the bool blend, path, position, gravity controller and sphere emitter types. After New Game, thread 3 selects NiSkinInstance, NiSkinData and NiSkinPartition at indices 7..9 of a ten-entry stream. Registration and lookup use 00B48580. NiStream invokes an indexed factory and dispatches object slots 7, 8 and 15."
+    "evidence": "The first four types come from meshes/sky/atmosphere.nif. The adjacent clouds.nif adds six more. The stream after HUD tile binding requests BSXFlags at factory index 1. Entries 3 through 10 of the 18-entry stream select controllers, interpolation, transform data and palettes. NiTransformData uses the same factory as the legacy NiKeyframeData alias. The 24-factory stream reached after LoadingMenu deletion adds seven types, including the transform/keyframe controller alias. The 31-entry stream after the HUD update adds 19 types from NiZBufferProperty through NiPSysDragModifier. The next 29-entry stream adds NiPSysRotationModifier at slot 19. A 28-entry stream selects NiTextureTransformController at slot 13. The next 35-entry stream uses NiStencilProperty at slot 4. Another 28-entry stream selects NiVisController and NiPSysMeshEmitter at slots 8 and 21. A 35-entry stream beginning with NiBillboardNode adds triangle shapes, their data and BSParentVelocityModifier. The 39-entry stream uses the three bhk types and cylinder emitter at indices 5, 6, 7 and 35. Both shape constructors install four successive vtables, with only the last matching the NiRTTI getter. A 50-entry stream beginning late in menu startup adds the bool blend, path, position, gravity controller and sphere emitter types. After New Game, thread 3 selects NiSkinInstance, NiSkinData and NiSkinPartition at indices 7..9 of a ten-entry stream. After inventory and magic binding, thread 3 requests the compressed spline transform, data and basis at indices 4..6 of an eight-type animation stream. Registration and lookup use 00B48580. NiStream invokes an indexed factory and dispatches object slots 7, 8 and 15."
   },
   {
     "kind": "stream-colors",
@@ -1505,5 +1508,10 @@
     "kind": "list-comparators",
     "sourceRva": "0x000E49D8",
     "evidence": "MagicMenu supplies 005A4010 to the shared list sort. The other six reviewed callers select descending signed fields or distance comparisons. Check all three target bodies and the two-pointer cdecl invocation."
+  },
+  {
+    "kind": "spline-transform",
+    "sourceRva": "0x00323E15",
+    "evidence": "The single-input blend passes a time, target and transform output through slot 19. The compressed spline interpolator reuses cached values at equal time and samples three optional channels via 007874D0."
   }
 ]

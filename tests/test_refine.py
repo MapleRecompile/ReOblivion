@@ -2474,8 +2474,8 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),20)
-        self.assertTrue({0x3ad490,0x2f9d50,0x35e980}<=set(result))
+        self.assertEqual(len(result),22)
+        self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
             data=bytearray(image.data)
@@ -2659,6 +2659,48 @@ class Evidence(unittest.TestCase):
             return list_comparators(im,row,original_instructions(im,starts,mapping))
         self.assertEqual(verify(image),[0x1a4010,0x202a40,0x25e270])
         for at in (0xe49db,0x1a4a36,0x1a4a44,0x1a4063,0x628fd4,0x1a4294,0x10a2ef,0x20b33b,0x202a50,0x2645b5,0x264776,0x264a88,0x25e27e,0x25e293):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_spline_transform(self):
+        from tools.analyze.nif import spline_transform
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='spline-transform')
+        spans=[(0x323e00,0x323e18),(0x32417a,0x324192),(0x385b23,0x385b29)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return spline_transform(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x385b70])
+        for at in (0x323e17,0x324191,0x385b25,0x6437ec,0x385b7c,0x385bf4,0x385bfc,0x385c20,0x385c6c,0x385cc6):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_spline_stream_types(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        names=['NiBSplineCompTransformInterpolator','NiBSplineData','NiBSplineBasisData']
+        self.assertEqual(row['types'][66:69],names)
+        spans=[(0x2f05fb,0x2f0619),(0x2f0658,0x2f0667),(0x30da60,0x30da75),
+               (0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),(0x30f734,0x30f740),(0x30f9ad,0x30f9c2),
+               (0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92),(0x5d1670,0x5d1684),
+               (0x5d1df0,0x5d1e04),(0x5d1f70,0x5d1f84)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
+        self.assertTrue({0x385de0,0x387280,0x3879c0,0x385e50,0x387690,0x387a90}<=set(verify(image)))
+        for at in (0x2f05fc,0x2f060b,0x2f0659,0x385df7,0x3872b5,0x3879fc,0x6437bc,
+                   0x643b8c,0x643c14,0x5d1676,0x5d1df6,0x5d1f76):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
