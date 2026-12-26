@@ -240,6 +240,31 @@ def geometry_manager(image,row,ins):
     return methods+[getter]
 
 
+def render_pass(image,row,ins):
+    table=int(row['tableVA'],16)
+    t=table-BASE
+    source=int(row['sourceRva'],16)
+    call=int(row['callRva'],16)
+    def code(a,b):
+        return [(m,x) for _,_,m,x in image.md.disasm_lite(image.data[a:b],BASE+a)]
+    require(t%4==0 and inside(RDATA,t,20) and
+            ins(source)==('mov',f'dword ptr [esi], {table:#x}') and
+            ins(source+0x3d)==('mov','dword ptr [esi + 0x58], ebx') and
+            ins(source+0x40)==('mov','byte ptr [esi + 0x5c], bl'),'bad pass constructor')
+    methods=[word(image.data,t+4*i)-BASE for i in range(4)]
+    require(methods==[0x2c4d10,0x2c4490,0x2c4660,0x2c4260] and word(image.data,t+16)==0 and
+            code(0x2c4d56,0x2c4d5d)==[('mov','ecx, edi'),('call','0x6c4b10')] and
+            code(0x2c4b1a,0x2c4b20)==[ins(source)],'bad pass table or destructor')
+    require(ins(call-42)==('mov','edx, dword ptr [esp + 0x1c]') and
+            code(call-38,call)==[('mov','ecx, dword ptr [ecx + 0x3c]'),('mov','eax, dword ptr [ecx]'),
+                ('push','0'),('push','edx')]+[('mov','edx, dword ptr [esp + 0x20]'),('push','edx')]*6 and
+            ins(call)==('call','dword ptr [eax + 8]') and
+            code(0x2c4663,0x2c4668)==[('mov','edi, ecx'),('mov','ecx, dword ptr [edi + 0x58]')] and
+            code(0x2c4693,0x2c4697)==[('mov','dl, byte ptr [edi + 0x5c]'),('push','edx')] and
+            code(0x2c46e2,0x2c46e5)==[('ret','0x20')],'pass dispatch or argument mismatch')
+    return methods
+
+
 def implicit_depth(image,row,ins):
     table=int(row['tableVA'],16)
     source=int(row['sourceRva'],16)

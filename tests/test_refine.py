@@ -801,6 +801,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_render_pass(self):
+        from tools.analyze.renderer import render_pass
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='render-pass')
+        spans=[(0x2c4ab0,0x2c4ad5),(0x2c4ad5,0x2c4b07),(0x2df030,0x2df05d)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return render_pass(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x2c4d10,0x2c4490,0x2c4660,0x2c4260])
+        for at in (0x2c4ab8,0x2c4af5,0x636084,0x63608c,0x2c4d59,0x2c4b1c,0x2df054,0x2df05c,0x2c4695,0x2c46e3):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
