@@ -523,7 +523,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     if forms:
         paths+=['tests/host/form_records.mjs']
     if menu_frame:
-        paths+=['tools/graph_fixture.mjs','tools/hud_snapshot.mjs','tests/host/menu_frame.mjs']
+        paths+=['tools/graph_fixture.mjs','tools/hud_snapshot.mjs','tests/host/menu_layers.mjs','tests/host/menu_frame.mjs']
     if diagnose_intro:
         paths+=['tools/bink_fixture.mjs']
     for name in paths:

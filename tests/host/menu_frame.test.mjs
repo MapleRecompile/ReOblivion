@@ -47,7 +47,7 @@ async function exercise(t,fault) {
   }),queue:{submit(){submits++;}}};
   const present=()=>{swaps++;return 0;};
   const target={present,colorTexture:()=>'back',clear:()=>0,drawIndexed:()=>0};
-  const probe=menuFrame(w,layout,device,canvas,target,()=>{},{},120);
+  const probe=menuFrame(w,layout,device,canvas,target,()=>{},{},120,null);
   let retry=false;
   const rt={guest,run(){
     if (retry) {

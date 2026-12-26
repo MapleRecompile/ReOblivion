@@ -1,8 +1,9 @@
 // Browser diagnostic only. Keep the native menu traversal and drawing intact.
 import {unavailableGraph} from '../../tools/graph_fixture.mjs';
+import {menuLayers} from './menu_layers.mjs';
 import {mainMenuRun} from '../../tools/hud_snapshot.mjs';
 
-export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1) {
+export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null) {
   if (![1,120].includes(count)) throw RangeError('invalid menu frame count');
   const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
   const result={},extra=new Map();
@@ -23,7 +24,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     target.createTexture=createTexture;
     const {present,clear,drawIndexed}=target;
     const pixels=640*480,bytes=pixels*4;
-    const out=device.createBuffer({size:2*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    const out=device.createBuffer({size:(layers?.slots??2)*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     let clears=0,captured=false,draws=0,presents=0,scissored=0;
     const history=[];
     const bound=mainMenuRun(rt.guest,layout.regions.heap);
@@ -40,6 +41,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         if (pixel&0xffffff) visible++;
         colors[((pixel>>>12)&0xf00)|((pixel>>>8)&0xf0)|((pixel>>>4)&0xf)]++;
       }
+      layers?.check(data,frames,draws,rt);
       out.unmap();
       const colorBins=colors.filter(n=>n>0).length,largestBin=Math.max(...colors);
       if (!visible || colorBins<=1 || largestBin>=pixels-1000) throw Error('blank menu '+presents);
@@ -54,8 +56,10 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       return status;
     };
     target.drawIndexed=packet=>{
+      layers?.before(out,frames+1,draws,packet);
       const status=drawIndexed(packet);
       if (!status) {
+        layers?.after(out,frames+1,draws,packet);
         draws++;
         if (packet.scissor) scissored++;
       }
@@ -86,8 +90,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       device.queue.submit([enc.finish()]);
       if (frames<count) {
         retry=true;
-        draws=0;
-        return {pending:'io',ready:readback()};
+        return {pending:'io',ready:readback().then(()=>{draws=0;})};
       }
       // Stop on this exact call. A further host slice could advance a
       // second presentation or dispatch another thread before readback.
@@ -104,7 +107,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       }
       if (!captured) throw Error('missing menu Present '+presents+' draws='+draws);
       await readback();
-      Object.assign(result,{presents,clears,draws,scissored,first,frames,totalDraws,
+      Object.assign(result,layers?.result,{presents,clears,draws,scissored,first,frames,totalDraws,
         minVisible,minBins,maxBin,checkedTotal:frames*pixels,
         graphUnavailable:graph.events.length,
         pages:Object.fromEntries([...extra].map(([k,v])=>[k,[...v].sort((a,b)=>a-b)]))});
