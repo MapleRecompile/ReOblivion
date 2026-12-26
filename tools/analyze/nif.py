@@ -933,3 +933,24 @@ def stream_registration(image,row,ins):
         require([(m,o) for _,_,m,o in image.md.disasm_lite(image.data[start:start+5],BASE+start)]
                 ==[('jmp',hex(target))],'bad geometry registration thunk')
     return sorted(groups)
+
+
+def memory_io(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x30c5a4 and [ins(a) for a in (0x30eaf8,0x30eafe,0x30eb01,0x30eb03,
+            0x30eb06,0x30eb0c,0x30eb11,0x30c58d,0x30c598,0x30c59a,0x30c59b,site,site+3,site+7)]==[
+        ('mov','ecx, dword ptr [esi + 0x220]'),('mov','eax, dword ptr [ecx]'),('push','0'),
+        ('call','dword ptr [eax + 8]'),('mov','ecx, dword ptr [esi + 0x220]'),
+        ('push','0xa3c510'),('call','0x70c580'),('mov','edi, ecx'),('push','1'),('push','esi'),
+        ('push','edi'),('call','dword ptr [edi + 8]'),('add','esp, 0x14'),('cmp','eax, 1')],
+        'bad memory stream header write')
+    require([ins(a) for a in (0x411150,0x411154,0x411156,0x411169,0x411170,0x411177)]==[
+        ('mov','al, byte ptr [esp + 4]'),('test','al, al'),('je','0x811169'),
+        ('mov','dword ptr [ecx + 4], 0x811070'),('mov','dword ptr [ecx + 8], 0x811090'),
+        ('ret','4')],'bad memory callbacks')
+    for entry,target in [(0x411070,0x7a2180),(0x411090,0x7a21c0)]:
+        require([(m,o) for _,_,m,o in image.md.disasm_lite(image.data[entry:entry+20],BASE+entry)]==[
+            ('mov','eax, dword ptr [esp + 0xc]'),('mov','ecx, dword ptr [esp + 8]'),
+            ('push','eax'),('push','ecx'),('mov','ecx, dword ptr [esp + 0xc]'),
+            ('call',hex(target)),('ret','')],'bad native memory adapter')
+    return [0x411070,0x411090]
