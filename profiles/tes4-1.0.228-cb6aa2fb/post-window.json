@@ -947,5 +947,12 @@
     "callRva": "0x0030FB61",
     "callbackVA": "0x007748C0",
     "evidence": "The registered post-link callback receives the stream and a root object. Registry 00B48584 contains one entry. Its version check returns directly for the 20.0.0.5 atmosphere stream."
+  },
+  {
+    "kind": "stream-release",
+    "sourceRva": "0x0003125B",
+    "callRva": "0x0030F3A2",
+    "tableVA": "0x009F237C",
+    "evidence": "NiStream releases its +1E8 input through slot zero. The scalar deleting destructor tail-calls the base destructor before the optional free. Both base constructor and destructor store 00A3A468."
   }
 ]

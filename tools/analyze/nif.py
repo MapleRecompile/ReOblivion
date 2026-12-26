@@ -98,3 +98,26 @@ def stream_callback(image,row,ins):
             ('cmp','dword ptr [edi + 0xd8], 0xa010068'),('jae','0x774901')] and
             image.data[0x374901:0x374903]==b'\x5f\xc3','bad NIF version guard')
     return [entry]
+
+
+def stream_release(image,row,ins):
+    source=int(row['sourceRva'],16)
+    call=int(row['callRva'],16)
+    t=int(row['tableVA'],16)-BASE
+    require(inside(RDATA,t,4) and ins(source-5)==('call','0x6f8250') and
+            ins(0x2f8254)==('mov','dword ptr [eax], 0xa3a468') and
+            ins(source)==('mov',f'dword ptr [esi], {BASE+t:#x}') and
+            ins(call-14)==('mov','ecx, dword ptr [esi + 0x1e8]') and
+            ins(call-4)==('mov','eax, dword ptr [ecx]') and ins(call-2)==('push','1') and
+            ins(call)==('call','dword ptr [eax]'),'bad stream disposal')
+    entry=word(image.data,t)-BASE
+    def code(r,n):
+        return [(m,x) for _,_,m,x in image.md.disasm_lite(image.data[r:r+n],BASE+r)]
+    require(entry==0x31280 and code(entry,30)==[
+            ('push','esi'),('mov','esi, ecx'),('call','0x4312a0'),('test','byte ptr [esp + 8], 1'),
+            ('je','0x431298'),('push','esi'),('call','0x401ec0'),('add','esp, 4'),
+            ('mov','eax, esi'),('pop','esi'),('ret','4')] and
+            code(0x312a0,5)==[('jmp','0x6f8270')] and
+            code(0x2f8270,7)==[('mov','dword ptr [ecx], 0xa3a468'),('ret','')],
+            'bad stream destructor or base table')
+    return [entry]
