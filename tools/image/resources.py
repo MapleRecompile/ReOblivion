@@ -55,7 +55,22 @@ class _Table:
         return window[:length]
 
 
-def _bsa(file, paths):
+def bsa_entry(source, archive, member):
+    """Resolve one member without retaining an archive-sized path map or reading payloads."""
+    target = member.replace("/", "\\").encode("ascii").lower()
+    matches = []
+
+    def visit(name, offset, size, compressed):
+        if name == target:
+            matches.append(dict(offset=offset, size=size, compressed=compressed))
+
+    _bsa(_File(source, archive), visit=visit)
+    if len(matches) != 1:
+        raise ValueError(f"{archive}: expected one {member}, found {len(matches)}")
+    return matches[0]
+
+
+def _bsa(file, paths=None, visit=None):
     magic, version, offset, flags, folders, entries, dir_bytes, name_bytes, _ = file.unpack(0, "<4s8I")
     file.check((magic, version, offset) == (b"BSA\0", 103, 36), 0, "expected BSA 103 header")
     file.check(flags & 3 == 3, 12, "BSA requires directory and filename tables")
@@ -80,8 +95,13 @@ def _bsa(file, paths):
             length = raw & 0x3FFFFFFF
             file.check(index_end <= address <= file.size - length, blocks.pos - 4,
                        f"invalid BSA data range [{address}, {address + length})")
-            paths.add((directory[:-1] + b"\\" + names.name()).lower())
-            compressed += bool(flags & 4) ^ bool(raw & 0x40000000)
+            name = (directory[:-1] + b"\\" + names.name()).lower()
+            packed = bool(flags & 4) ^ bool(raw & 0x40000000)
+            if paths is not None:
+                paths.add(name)
+            if visit:
+                visit(name, address, length, packed)
+            compressed += packed
             empty += length == 0
             seen += 1
     file.check(seen == entries and blocks.pos == names_start, blocks.pos, "BSA record count or directory size mismatch")

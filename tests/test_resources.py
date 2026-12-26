@@ -3,16 +3,20 @@ from struct import pack
 from types import SimpleNamespace
 import unittest
 
-from tools.image.resources import inspect_resources
+from tools.image.resources import bsa_entry, inspect_resources
 
 
-def inspect(files):
+def source(files):
     def read_at(path, offset, length):
         assert 0 <= offset <= len(files[path]) - length and length <= 65536
         return files[path][offset:offset + length]
 
     entries = {k: SimpleNamespace(size=len(v)) for k, v in files.items()}
-    return inspect_resources(SimpleNamespace(files=entries, read_at=read_at))
+    return SimpleNamespace(files=entries, read_at=read_at)
+
+
+def inspect(files):
+    return inspect_resources(source(files))
 
 
 def archive():
@@ -34,6 +38,15 @@ def package():
 
 
 class ResourceTests(unittest.TestCase):
+    def test_lookup(self):
+        src = source({"a": archive()})
+        self.assertEqual(bsa_entry(src, "a", "D/A"), dict(offset=91, size=8, compressed=True))
+        self.assertEqual(bsa_entry(src, "a", r"d\b"), dict(offset=99, size=0, compressed=False))
+        with self.assertRaisesRegex(ValueError, "found 0"):
+            bsa_entry(src, "a", "d/c")
+        with self.assertRaisesRegex(ValueError, "found 2"):
+            bsa_entry(source({"a": archive().replace(b"b\0", b"A\0")}), "a", "d/a")
+
     def test_summary(self):
         files = {"DATA/A.BSA": archive(), "Data/b.bsa": archive().replace(b"d\0", b"D\0"),
                  "Data/c.esm": master(), "Data/a.sdp": package(), "Data/shaders/b.SDP": package(),
