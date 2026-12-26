@@ -4,7 +4,7 @@ const contracts=new Map(Object.entries({
   GetSystemInfo:1,GlobalMemoryStatus:1,SetUnhandledExceptionFilter:1,IsProcessorFeaturePresent:1,GetStartupInfoA:1,GetStdHandle:1,GetFileType:1,SetHandleCount:1,GetCommandLineA:0,
   GetEnvironmentStringsW:0,GetEnvironmentStrings:0,
   FreeEnvironmentStringsW:1,FreeEnvironmentStringsA:1,
-  GetModuleFileNameA:3,GetCurrentDirectoryA:2
+  GetModuleFileNameA:3,GetCurrentDirectoryA:2,GetFullPathNameA:4
 }));
 export const GAME_DIR='C:\\Games\\Oblivion';
 const exe=GAME_DIR+'\\Oblivion.exe';
@@ -28,7 +28,7 @@ export function processInfo(guest,virtual,layout,heaps) {
     for (let i=0;i<text.length;i++) guest[result.eax+i*(wide?2:1)]=text.charCodeAt(i);
     return result;
   }
-  function call(name,[a,b,c],thread,frame) {
+  function call(name,[a,b,c,d],thread,frame) {
     function output(p,size) {
       if (frame && p<frame.end && p+size>frame.start) throw RangeError('overlapping call frame');
       if (!virtual.writable(p,size) && !(p>=Number(image.startVA) && p+size<=Number(image.endVA)))
@@ -105,6 +105,38 @@ export function processInfo(guest,virtual,layout,heaps) {
         const n=Math.min(c,exe.length+1);
         output(b,n).set(new TextEncoder().encode((exe+'\0').slice(0,n)));
         return c<=exe.length?{eax:c,error:0}:{eax:exe.length};
+      }
+      case 'GetFullPathNameA': {
+        // Lexical Win32 resolution only. Existence and access remain subject
+        // to the virtual mount, including misses on BSA-only assets.
+        if (a<65536 || a>=guest.length) return {eax:0,error:87};
+        const input=guest.subarray(a,a+260),end=input.indexOf(0);
+        if (end<0) return {eax:0,error:206};
+        if (!end) return {eax:0,error:123};
+        let path=String.fromCharCode(...input.subarray(0,end)).replaceAll('/','\\');
+        if (path.startsWith('\\\\') || /[^ -~]/.test(path) || /^[^cC]:/.test(path))
+          return {pending:'unverified full path'};
+        path=path.replace(/^[cC]:/,'');
+        if (/[:<>"|]/.test(path)) return {eax:0,error:123};
+        const parts=path.startsWith('\\')?[]:GAME_DIR.slice(3).split('\\');
+        for (const part of path.split('\\')) {
+          if (!part || part==='.') continue;
+          if (part==='..') parts.pop();
+          else if (/[. ]$/.test(part)) return {pending:'unverified path suffix'};
+          else parts.push(part);
+        }
+        const full='C:\\'+parts.join('\\')+(parts.length && path.endsWith('\\')?'\\':'');
+        const size=full.length+1;
+        if (b<size) return {eax:size};
+        const bytes=output(c,size);
+        if (d) {
+          output(d,4);
+          if (d<c+size && c<d+4) throw RangeError('overlapping path outputs');
+        }
+        bytes.set(new TextEncoder().encode(full+'\0'));
+        if (d) new DataView(guest.buffer,guest.byteOffset+d,4).setUint32(0,
+          full.endsWith('\\')?0:c+full.lastIndexOf('\\')+1,true);
+        return {eax:full.length};
       }
       case 'GetCurrentDirectoryA':
         if (a<=GAME_DIR.length) return {eax:GAME_DIR.length+1};

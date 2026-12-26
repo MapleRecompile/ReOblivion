@@ -95,3 +95,29 @@ test('32-bit guest system information is independent of the physical host',()=>{
     [0,4096,65536,guest.length-1,1,1,586,65536,0x0a000006]);
   assert.throws(()=>call('GetSystemInfo',0x27ff8),RangeError);
 });
+
+test('GetFullPathNameA resolves relative archive lookups without probing the host',()=>{
+  const {call,guest}=create(), view=new DataView(guest.buffer);
+  const src=0x10000,dst=0x10120,leaf=0x10300;
+  const input=s=>guest.set(Buffer.from(s+'\0'),src);
+  const text=p=>String.fromCharCode(...guest.subarray(p,guest.indexOf(0,p)));
+  input('Data/FaceGen/../FaceGen/si.ctl');
+  const expected=GAME_DIR+'\\Data\\FaceGen\\si.ctl';
+  const path=(n=260,out=dst,end=leaf)=>call('GetFullPathNameA',src,n,out,end);
+  guest.fill(0xcd,dst,leaf+4);
+  assert.equal(path(0,0,0).eax,expected.length+1);
+  assert.equal(path(expected.length).eax,expected.length+1);
+  assert.equal(guest[dst],0xcd);
+  assert.throws(()=>path(260,dst,0x28008),RangeError);
+  assert.throws(()=>path(260,dst,dst+4),/overlap/);
+  assert.equal(guest[dst],0xcd);
+  assert.equal(path().eax,expected.length);
+  assert.equal(text(dst),expected);
+  assert.equal(text(view.getUint32(leaf,true)),'si.ctl');
+  input('C:/a/../');
+  assert.equal(path().eax,3);
+  assert.equal(text(dst),'C:\\');
+  assert.equal(view.getUint32(leaf,true),0);
+  input('\\\\remote\\x');
+  assert.ok(path().pending);
+});
