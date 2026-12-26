@@ -81,7 +81,7 @@ export function guestCom(guest,layout) {
       }
       if (slot.index===1) return {eax:core.retain(obj.identity.ptr)};
       if (slot.index===2) return {eax:core.drop(obj.identity.ptr)};
-      return obj.run(slot.name,args.slice(1),thread,frame)??{pending:'unimplemented COM method'};
+      return obj.run(slot.name,args.slice(1),thread,frame,ptr)??{pending:'unimplemented COM method'};
     }};
   const apartments=new Map();
   const ole={dll:'ole32.dll',words:n=>n==='CoInitialize'?1:n==='CoUninitialize'?0:undefined,
@@ -97,6 +97,6 @@ export function guestCom(guest,layout) {
       else apartments.set(thread,depth-1);
       return 0;
     }};
-  return {define,bind,make,provider,ole,apartments:()=>Object.fromEntries(apartments),span,guid,get,put,guest,view,
+  return {define,bind,make,retain:core.retain,drop:core.drop,provider,ole,apartments:()=>Object.fromEntries(apartments),span,guid,get,put,guest,view,
     stats:()=>Array.from(core.objects,([ptr,{type,identity}])=>({ptr,type,refs:core.objects.get(identity.ptr).refs}))};
 }

@@ -1,3 +1,5 @@
+import {deviceFactory} from './d3d_device.mjs';
+
 // One private adapter. The display lists are virtual desktop modes, never
 // host monitor identifiers. Unsupported device methods retain the guest call.
 const invalid=0x8876086c, unavailable=0x8876086a;
@@ -41,15 +43,16 @@ function caps(com,p,frame,limits) {
   return 0;
 }
 
-export function direct3D(com,{bc=false,limits={}}={}) {
+export function direct3D(com,{bc=false,limits={}}={},windows=new Map()) {
   com.define(name,'cacbbd81d4646d42ae8dad0147f4275c',abi);
+  const devices=deviceFactory(com,windows,modes,(p,frame)=>caps(com,p,frame,limits));
   const {guest,span,put}=com;
   function display(p,index,frame) {
     if (!modes[index] || !span(p,16,frame)) return invalid;
     [...modes[index],60,22].forEach((v,i)=>put(p+i*4,v));
     return 0;
   }
-  function run(method,[adapter,b,c,d,e,f],thread,frame) {
+  function run(method,[adapter,b,c,d,e,f],thread,frame,self) {
     if (method==='RegisterSoftwareDevice') return unavailable;
     if (method==='GetAdapterCount') return 1;
     if (adapter!==0) return ['GetAdapterModeCount','GetAdapterMonitor'].includes(method)?0:invalid;
@@ -68,7 +71,7 @@ export function direct3D(com,{bc=false,limits={}}={}) {
       case 'EnumAdapterModes': return b===22?display(d,c,frame):invalid;
       case 'GetAdapterDisplayMode': return display(b,modes.length-1,frame);
       case 'GetAdapterMonitor': return 0x66000000;
-      case 'CreateDevice': return {pending:'D3D9 device creation'};
+      case 'CreateDevice': return devices.create(self,thread,frame,b,c,d,e,f);
     }
     if (b!==1) return unavailable;
     switch (method) {
@@ -94,5 +97,5 @@ export function direct3D(com,{bc=false,limits={}}={}) {
   const provider={dll:'d3d9.dll',dynamic:['Direct3DCreate9'],loadRequired:true,
     words:n=>n==='Direct3DCreate9'?1:undefined,
     call:(symbol,[version])=>version===32?com.make(name,run):0};
-  return {provider};
+  return {provider,attach:devices.attach};
 }

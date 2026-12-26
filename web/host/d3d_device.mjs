@@ -1,0 +1,133 @@
+// Only implemented slots can return to the guest. A reserved slot reads the
+// receiver alone, reports its index and leaves the full guest frame pending.
+const invalid=0x8876086c, lost=0x88760868;
+const device='IDirect3DDevice9', chain='IDirect3DSwapChain9';
+function slots(count,known) {
+  return Array.from({length:count-3},(_,i)=>known[i+3]??['reserved'+(i+3),1]);
+}
+const deviceSlots=slots(119,{
+  3:['TestCooperativeLevel',1],4:['GetAvailableTextureMem',1],5:['EvictManagedResources',1],
+  6:['GetDirect3D',2],7:['GetDeviceCaps',2],8:['GetDisplayMode',3],9:['GetCreationParameters',2],
+  13:['CreateAdditionalSwapChain',3],14:['GetSwapChain',3],15:['GetNumberOfSwapChains',1],
+  16:['Reset',2],17:['Present',5],18:['GetBackBuffer',5],
+  23:['CreateTexture',9],26:['CreateVertexBuffer',7],27:['CreateIndexBuffer',7],
+  28:['CreateRenderTarget',9],29:['CreateDepthStencilSurface',9],
+  37:['SetRenderTarget',3],38:['GetRenderTarget',3],39:['SetDepthStencilSurface',2],
+  40:['GetDepthStencilSurface',2],41:['BeginScene',1],42:['EndScene',1],43:['Clear',7],
+  47:['SetViewport',2],48:['GetViewport',2],57:['SetRenderState',3],58:['GetRenderState',3],
+  65:['SetTexture',3],67:['SetTextureStageState',4],69:['SetSamplerState',4],
+  81:['DrawPrimitive',4],82:['DrawIndexedPrimitive',7],118:['CreateQuery',3]
+});
+const chainSlots=slots(10,{3:['Present',6],4:['GetFrontBufferData',2],5:['GetBackBuffer',4],
+  6:['GetRasterStatus',2],7:['GetDisplayMode',2],8:['GetDevice',2],9:['GetPresentParameters',2]});
+const bits=new DataView(new ArrayBuffer(4));
+
+export function deviceFactory(com,windows,modes,caps) {
+  com.define(device,'963b22d07abffd4392bda43b0d82b9eb',deviceSlots);
+  com.define(chain,'f2504979fcad8a45905e10a10b0b503b',chainSlots);
+  const {get,put,span,retain,drop}=com;
+  let target,live=0;
+  function attach(display) {
+    if (target || !['resize','clear','present','lost','close'].every(k=>typeof display?.[k]==='function'))
+      throw Error('invalid display attachment');
+    target=display;
+  }
+  function read(p,hwnd,frame) {
+    if (!span(p,56,frame)) return;
+    const params=Array.from({length:14},(_,i)=>get(p+4*i));
+    const [w,h]=params;
+    if (!modes.some(([x,y])=>x===w && y===h)) return;
+    // First-run single-sample fullscreen X8R8G8B8 + D24S8.
+    if (params.slice(2).join()!==[22,1,0,0,1,hwnd,0,1,75,0,0,1].join()) return;
+    return params;
+  }
+  function write(p,data,frame,ref) {
+    if (!span(p,data.length*4,frame)) return invalid;
+    if (ref) retain(ref);
+    data.forEach((n,i)=>put(p+4*i,n));
+    return 0;
+  }
+  function create(owner,thread,frame,type,hwnd,flags,p,out) {
+    if (!target) return {pending:'D3D9 device creation'};
+    if (live || !windows.has(hwnd) || !span(out,4,frame) || (out<p+56 && p<out+4)) return invalid;
+    if (type!==1 || flags!==0x54) return {pending:'unsupported D3D9 device flags'};
+    let params=read(p,hwnd,frame);
+    if (!params) return invalid;
+    const resize=target.resize(params[0],params[1]);
+    if (resize!==0) return resize;
+    let scene=false,swap=0;
+    function displayMode(p,frame) {
+      return write(p,[params[0],params[1],60,params[2]],frame);
+    }
+    function present(args) {
+      if (scene || args.some(Boolean)) return invalid;
+      return target.lost()?lost:target.present();
+    }
+    function runChain(method,args,t,frame) {
+      const [p]=args;
+      switch (method) {
+        case 'Present': return present(args);
+        case 'GetDevice': return write(p,[live],frame,live);
+        case 'GetDisplayMode': return displayMode(p,frame);
+        case 'GetPresentParameters': return write(p,params,frame);
+      }
+    }
+    function run(method,args,t,frame) {
+      const [a,b,c,d,e,f]=args;
+      switch (method) {
+        case 'TestCooperativeLevel': return target.lost()?lost:0;
+        case 'GetDirect3D': return write(a,[owner],frame,owner);
+        case 'GetDeviceCaps': return caps(a,frame);
+        case 'GetDisplayMode': return a?invalid:displayMode(b,frame);
+        case 'GetCreationParameters': return write(a,[0,type,hwnd,flags],frame);
+        case 'GetNumberOfSwapChains': return 1;
+        case 'GetSwapChain':
+          if (a || !span(b,4,frame)) return invalid;
+          if (swap) retain(swap);
+          else {
+            swap=com.make(chain,runChain,()=>{swap=0;drop(live);});
+            retain(live);
+          }
+          put(b,swap);
+          return 0;
+        case 'Reset': {
+          if (scene || swap || t!==thread) return invalid;
+          const next=read(a,hwnd,frame);
+          if (!next) return invalid;
+          const result=target.resize(next[0],next[1]);
+          if (result!==0) return result;
+          params=next;
+          for (const offset of [0,4,12]) put(a+offset,0);
+          return 0;
+        }
+        case 'Present': return present(args);
+        case 'BeginScene':
+          if (scene) return invalid;
+          if (target.lost()) return lost;
+          scene=true;
+          return 0;
+        case 'EndScene':
+          if (!scene) return invalid;
+          scene=false;
+          return 0;
+        case 'Clear': {
+          if (a || b) return {pending:'D3D9 partial clear'};
+          if (!c || (c&~7)) return invalid;
+          bits.setUint32(0,e,true);
+          const z=bits.getFloat32(0,true);
+          if ((c&2) && !(z>=0 && z<=1)) return invalid;
+          return target.lost()?lost:target.clear(c,d,z,f);
+        }
+      }
+    }
+    live=com.make(device,run,()=>{
+      live=0;
+      target.close();
+      drop(owner);
+    });
+    retain(owner);
+    put(out,live);
+    return 0;
+  }
+  return {create,attach};
+}

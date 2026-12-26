@@ -50,7 +50,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const events=inputEvents(()=>time.microseconds()/1000);
   const input=directInput(com,gui.windows,events);
   const sound=directSound(com,gui.windows);
-  const graphics=direct3D(com,graphicsProfile);
+  const graphics=direct3D(com,graphicsProfile,gui.windows);
   const providers=[...services,graphics.provider,com.ole,input.provider,sound.provider,gui.user,gui.gdi,files,search,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
@@ -107,5 +107,5 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
             virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count(),
             libraries:modules.references(),com:com.stats(),apartments:com.apartments(),sound:sound.stats(),input:input.stats(),callbackDepth:callbacks.depth(),threadNames:locals.names(),windows:[...gui.windows.values()].map(win=>({...win}))};
   }
-  return {step,run,stats,receiveInput:events.receive,profileIni:config.snapshot,guest,view,registers,locals};
+  return {step,run,stats,attachDisplay:graphics.attach,receiveInput:events.receive,profileIni:config.snapshot,guest,view,registers,locals};
 }
