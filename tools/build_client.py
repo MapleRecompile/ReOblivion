@@ -1,0 +1,146 @@
+"""Build a sealed C++ snapshot with only Python's standard library and emsdk."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def sha(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError('Duplicate manifest key')
+    return obj
+
+
+def snapshot(source):
+    if source.is_symlink() or not source.is_dir():
+        raise ValueError('Expected a snapshot directory, no symlinks')
+    actual = set()
+    for parent, dirs, names in os.walk(source, onerror=raise_error):
+        for name in dirs + names:
+            path = Path(parent) / name
+            if path.is_symlink():
+                raise ValueError(f'Symlink: {path}')
+            if not path.is_dir():
+                if not path.is_file():
+                    raise ValueError(f'Not a regular file: {path}')
+                actual.add(path.relative_to(source).as_posix())
+    if 'manifest.json' not in actual:
+        raise ValueError('Missing manifest.json')
+    actual.remove('manifest.json')
+    manifest = json.loads((source / 'manifest.json').read_bytes(), object_pairs_hook=unique)
+    if (not isinstance(manifest, dict) or manifest.get('schema') != 1 or
+            not isinstance(manifest.get('profile'), str) or not manifest['profile'] or
+            not isinstance(manifest.get('files'), dict)):
+        raise ValueError('Invalid manifest')
+    files = manifest['files']
+    # Compare against canonical walked names before opening *any* declared path.
+    if actual != files.keys() or any('\\' in name for name in actual):
+        raise ValueError(f'Snapshot file mismatch: {sorted(actual ^ files.keys())[:5]}')
+    for name, digest in files.items():
+        if sha(source / name) != digest:
+            raise ValueError(f'Digest mismatch: {name}')
+    for key in ('sources', 'exports'):
+        items = manifest.get(key)
+        if (not isinstance(items, list) or not items or
+                not all(isinstance(s, str) and s for s in items) or len(items) != len(set(items))):
+            raise ValueError(f'Invalid {key}')
+    if set(manifest['sources']) != {name for name in actual if name.endswith('.cpp')}:
+        raise ValueError('Snapshot sources mismatch')
+    if not all(re.fullmatch(r'[a-zA-Z_]\w*', name) for name in manifest['exports']):
+        raise ValueError('Invalid export name')
+    return manifest
+
+
+def raise_error(error):
+    raise error
+
+
+def reject_imports(path):
+    # wasm-ld may accept explicit import_module attributes even without
+    # --allow-undefined. Reject an import section before publishing the module.
+    with path.open('rb') as stream:
+        if stream.read(8) != b'\0asm\x01\0\0\0':
+            raise ValueError('Invalid Wasm header')
+        while section := stream.read(1):
+            if section == b'\x02':
+                raise ValueError('External Wasm imports forbidden')
+            size = 0
+            for shift in range(0, 35, 7):
+                byte = stream.read(1)
+                if not byte:
+                    raise ValueError('Truncated Wasm section')
+                size |= (byte[0] & 127) << shift
+                if byte[0] < 128:
+                    break
+            else:
+                raise ValueError('Invalid Wasm section size')
+            stream.seek(size, os.SEEK_CUR)
+
+
+def build(source, output, jobs):
+    if jobs < 1 or jobs > 32:
+        raise ValueError('JOBS must be 1..32')
+    manifest = snapshot(source)
+    if output.resolve().is_relative_to(source.resolve()):
+        raise ValueError('Output inside source snapshot')
+    version = subprocess.check_output(['em++', '--version'], text=True).splitlines()[0]
+    if not re.search(r'\b7\.0\.5\b', version):
+        raise ValueError('Expected emsdk 7.0.5')
+    ld = subprocess.check_output(['em++', '-print-prog-name=wasm-ld'], text=True).strip()
+    libc = subprocess.check_output(['em++', '-print-file-name=libc.a'], text=True).strip()
+    if not Path(libc).is_absolute() or not Path(libc).is_file():
+        raise ValueError('Cannot locate emsdk libc')
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.resolve(), prefix='.client-') as tmp:
+        stage = Path(tmp)
+        wasm = stage / 'oblivion.wasm'
+        report = stage / 'objects.json'
+
+        def compile_one(name):
+            obj = stage / (name + '.o')
+            obj.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(['em++', '-std=c++20', '-O2', '-mbulk-memory', '-fno-exceptions',
+                            '-I.', '-Iinclude', '-c', './' + name, '-o', obj], cwd=source, check=True)
+            return dict(source=name, path=obj.relative_to(stage).as_posix(), sha256=sha(obj))
+
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            objects = list(pool.map(compile_one, manifest['sources']))
+        subprocess.run([ld, '--no-entry', '--export-memory', '-o', wasm.name,
+                        *('--export=' + name for name in manifest['exports']),
+                        *('./' + obj['path'] for obj in objects), libc], cwd=stage, check=True)
+        reject_imports(wasm)
+        record = dict(schema=1, profile=manifest['profile'], objects=objects,
+                      wasm=dict(path=wasm.name, sha256=sha(wasm)))
+        report.write_text(json.dumps(record, indent=2, sort_keys=True) + '\n', encoding='utf8')
+        report.replace(output / report.name)
+        wasm.replace(output / wasm.name)
+        return record
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--source', type=Path, default=ROOT / 'generated/client')
+    parser.add_argument('--output', type=Path, default=ROOT / 'build/web')
+    args = parser.parse_args()
+    try:
+        record = build(args.source, args.output, int(os.environ.get('JOBS', '2')))
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f'Build failed: {error}\n')
+    print(record['wasm']['sha256'], args.output / 'oblivion.wasm')
+
+
+if __name__ == '__main__':
+    main()
