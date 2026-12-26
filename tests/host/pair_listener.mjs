@@ -45,3 +45,47 @@ for (let i=0;i<8;i++) for (let j=0;j<8;j++) {
   put(obj+index*4,0);
 }
 console.log('64 pair routes, signed offsets, filtered additions and empty removals passed');
+
+// The factory takes two collidables with signed relative owner offsets.
+// Supply only the allocator return and run the real contact constructor.
+const factory=types+0x2400,allocator=factory+32,manager=allocator+128;
+put(world+0x7c,types);
+assert.equal(invoke(factory,0x7c4df0,world),factory);
+assert.deepEqual([get(factory),get(factory+8)],[0xa4b7c4,world]);
+const prior=get(0xb49468);
+put(0xb49468,allocator);
+put(allocator,allocator+16);
+put(allocator+32,0x401ea0);
+put(a+16,64);
+put(b+16,-64);
+for (const [i,j,k,priority] of [[1,5,2,42],[5,1,3,61]]) {
+  put(a+64+46,i);
+  put(b-64+46,j);
+  bytes[types+0x19d4+i*8+j]=k;
+  put(types+0x1a4c+60*k,priority);
+  bytes.fill(0xcd,manager-4,manager+160);
+  w.enter(get(get(factory)+8));
+  const sp=r[4];
+  r[1]=factory;
+  put(sp+4,a);
+  put(sp+8,b);
+  put(sp+12,info);
+  for (let n=0;n<16 && w.pc()!==0x401ea0;n++) assert.equal(w.run(1),0);
+  assert.deepEqual([w.pc(),r[1],get(r[4]+4),get(r[4]+8)],[0x401ea0,allocator,156,31]);
+  const saved=r.slice();
+  w.enter(get(r[4]));
+  r.set(saved);
+  r[4]+=12;
+  r[0]=manager;
+  for (let n=0;n<128 && w.pc();n++) {
+    if (w.run(1)!==0) break;
+  }
+  assert.deepEqual([r[0],r[4]],[manager,sp+16],'factory return '+w.pc().toString(16));
+  assert.deepEqual([get(manager),get(manager+4),get(manager+8)],[0xa4b7f0,0x1009c,world]);
+  const constraint=manager+0x74;
+  assert.deepEqual([get(constraint+12),get(constraint+16),get(constraint+20),bytes[constraint+24]],
+    [manager+16,a+64,b-64,priority]);
+  assert.deepEqual([get(manager-4),get(manager+156)],[0xcdcdcdcd,0xcdcdcdcd]);
+}
+put(0xb49468,prior);
+console.log('contact allocation, signed owners, pair priority and bounds passed');

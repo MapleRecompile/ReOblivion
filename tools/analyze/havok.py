@@ -376,3 +376,32 @@ def transform_bounds(image,row,ins):
                 ('push','eax'),('call','dword ptr [edx + 0xc]'),('pop','esi'),('mov','esp, ebp'),
                 ('pop','ebp'),('ret','0xc')],'bad transform shape bounds')
     return [0x3b6260]
+
+
+def contact_factory(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3c4dfc and ins(site-12)==('mov','eax, ecx') and
+            ins(site-10)==('mov','ecx, dword ptr [esp + 4]') and
+            ins(site-6)==('mov','word ptr [eax + 6], 1') and
+            ins(site)==('mov','dword ptr [eax], 0xa4b7c4') and
+            ins(site+6)==('mov','dword ptr [eax + 8], ecx') and ins(site+9)==('ret','4') and
+            [word(image.data,0x64b7c4+4*i) for i in range(4)]==
+            [0x7c4e10,0x465800,0x7c50e0,0x746e6f43],'bad contact factory')
+    require([ins(a) for a in (0x3cfc78,0x3cfc7c,0x3cfc80,0x3cfc84,0x3cfc87,0x3cfc89,
+            0x3cfc8d,0x3cfc8f,0x3cfc90,0x3cfc91,0x3cfc92)]==[
+        ('movsx','edx, byte ptr [esi + 0x58]'),('movsx','eax, byte ptr [edi + 0x58]'),
+        ('mov','esi, dword ptr [esp + 0x20]'),('lea','ecx, [eax + edx*8]'),
+        ('mov','edx, dword ptr [esi]'),('mov','ecx, dword ptr [edx + ecx*4 + 0xc]'),
+        ('mov','eax, dword ptr [ecx]'),('push','esi'),('push','ebp'),('push','ebx'),
+        ('call','dword ptr [eax + 8]')],'bad contact factory dispatch')
+    require(code(image,0x7c50e0,0x7c5122)==[
+        ('mov','eax, dword ptr [esp + 4]'),('push','ebx'),('push','esi'),
+        ('mov','esi, dword ptr [eax + 0x10]'),('push','edi'),('add','esi, eax'),
+        ('mov','eax, dword ptr [esp + 0x14]'),('mov','edi, dword ptr [eax + 0x10]'),
+        ('mov','ebx, ecx'),('mov','ecx, dword ptr [0xb49468]'),('push','0x1f'),
+        ('add','edi, eax'),('mov','eax, dword ptr [ecx]'),('push','0x9c'),
+        ('call','dword ptr [eax + 0x10]'),('push','edi'),('mov','word ptr [eax + 4], 0x9c'),
+        ('mov','ecx, dword ptr [ebx + 8]'),('push','esi'),('push','ecx'),('mov','ecx, eax'),
+        ('call','0x7c4ff0'),('pop','edi'),('pop','esi'),('pop','ebx'),('ret','0xc')],
+        'bad contact allocation or owner resolution')
+    return [0x3c50e0]

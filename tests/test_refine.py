@@ -3164,6 +3164,24 @@ class Evidence(unittest.TestCase):
             (0x6456ac,0x621b30,))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_contact_factory(self):
+        from tools.analyze.havok import contact_factory
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-contact-factory')
+        spans=[(0x3c4df0,0x3c4e08),(0x3cfc78,0x3cfc95)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return contact_factory(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3c50e0])
+        for at in (0x3c4dfe,0x64b7cc,0x3cfc86,0x3cfc8c,0x3cfc94,0x3c50e8,0x3c5102,0x3c5118):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
