@@ -1406,5 +1406,10 @@
     "kind": "mesh-variants",
     "sourceRva": "0x0014AE76",
     "evidence": "0054AE76 selects two mesh path handlers with seven entries. Bypassing the unsigned guard requires EDI zero. Split the default block at 0054B0A5 to preserve the selected path."
+  },
+  {
+    "kind": "shape-entries",
+    "sourceRva": "0x0033DB76",
+    "evidence": "NiTriShapeData allocates count times eight bytes, invokes the array helper on success and stores the array at +0x4C. Each entry has a 16-bit field and pointer separated by two padding bytes."
   }
 ]

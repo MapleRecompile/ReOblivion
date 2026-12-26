@@ -777,3 +777,22 @@ def scene_list_release(image,row,ins):
         ('call','dword ptr [edx]'),('mov','dword ptr [edi + 8], 0'),('push','edi'),
         ('lea','ecx, [ebx + 0xc]'),('call','0x444d40'),('ret','4')],'bad scene list release')
     return [start]
+
+
+def shape_entries(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x33db76 and
+            [ins(r) for r in (0x33db40,0x33db43,0x33db49,0x33db4c,0x33db53,0x33db54,
+                              0x33db58,0x33db5d,0x33db66,0x33db70,0x33db72,site,
+                              site+5,site+6,site+8,site+9,site+14,0x33db9c)]==[
+                ('test','ax, ax'),('je','0x73dd1e'),('movzx','eax, ax'),('lea','edx, [eax*8]'),
+                ('push','edx'),('mov','dword ptr [esp + 0x18], eax'),('call','0x401ea0'),
+                ('mov','esi, eax'),('test','esi, esi'),('je','0x73db90'),
+                ('mov','eax, dword ptr [esp + 0x14]'),('push','0x73d740'),('push','eax'),
+                ('push','8'),('push','esi'),('call','0x401080'),('jmp','0x73db92'),
+                ('mov','dword ptr [ebp + 0x4c], esi')],'bad triangle shape array')
+    pc=0x33d740
+    require([i[2:] for i in image.md.disasm_lite(image.data[pc:pc+15],BASE+pc)]==[
+                ('mov','eax, ecx'),('mov','word ptr [eax], 0'),('mov','dword ptr [eax + 4], 0'),
+                ('ret','')],'bad triangle entry')
+    return [pc]

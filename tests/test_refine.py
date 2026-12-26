@@ -2391,6 +2391,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_shape_entries(self):
+        from tools.analyze.nif import shape_entries
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='shape-entries')
+        spans=[(0x33db40,0x33db86),(0x33db92,0x33dba4)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return shape_entries(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x33d740])
+        for at in (0x33db4b,0x33db4e,0x33db57,0x33db71,0x33db77,0x33db7d,0x33db80,0x33db9e,0x33d742,0x33d749,0x33d74e):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

@@ -43,3 +43,22 @@ for (let i=0;i<48 && w.pc()!==0x4db861;i++) assert.equal(w.run(1),0);
 assert.deepEqual([w.pc(),regs[4],view.getUint32(sp+0x1c,true)],[0x4db861,sp,0x7f7fffff]);
 assert.deepEqual(area,expected);
 console.log('five translated candidate pairs preserve stack guards');
+
+// NiTriShapeData initializes only the count and pointer, leaving two
+// bytes of padding untouched even on the observed 1472-element stream.
+for (const count of [0,1,1472,65535]) {
+  const area=new Uint8Array(w.memory.buffer,w.guest()+base-8,8*count+16);
+  area.fill(0xad);
+  const expected=area.slice();
+  for (let i=8;i<8+8*count;i+=8) {
+    expected.fill(0,i,i+2);
+    expected.fill(0,i+4,i+8);
+  }
+  w.enter(0x401080);
+  const sp=regs[4];
+  [base,8,count,0x73d740].forEach((v,i)=>view.setUint32(sp+4+i*4,v,true));
+  assert.equal(w.run(32+count*8),1);
+  assert.equal(regs[4],sp+20);
+  assert.deepEqual(area,expected);
+}
+console.log('translated triangle shape array padding and bounds passed');
