@@ -1,0 +1,22 @@
+# Local builds, analysis and upstream checkouts
+/build/
+/analysis/
+/generated/
+/third_party/
+/local/
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+# Never stage game input, save files or compiled products
+*.[iI][mM][gG]
+*.[eE][xX][eE]
+*.[dD][lL][lL]
+*.[eE][sS][mMpPsS]
+*.[eE][sS][pP]
+*.[bB][sS][aA]
+*.wasm
+*.o
+*.bin
+.env
+.env.*
