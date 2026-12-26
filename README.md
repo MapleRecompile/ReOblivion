@@ -2,6 +2,16 @@
 
 经典版 TES IV 的 x86 静态翻译与浏览器运行实验。[实施计划](docs/plan/ReOblivion-static-recompilation-plan.md)描述目标，以下命令用于当前已实现的步骤。完整游戏尚不可运行。
 
+## 直接从本地 C++ 快照构建
+
+当前快照覆盖 15 个基本块，运行至首个 Win32 请求 `GetVersionExA`。已导出的本机目录可直接执行下列命令。新克隆请先按下文完成 S0、S1 和分析步骤。见[首次独立构建验证](docs/source-acceptance.md)。
+
+```sh
+source ../emsdk/emsdk_env.sh
+./build.sh wasm
+node tests/source_boot.mjs build/web
+```
+
 ## S0 · 维护环境
 
 从本项目根目录执行。使用 Python 3.11+、Node 22+、emsdk 7.0.5 和同级的 RecompCore 完整 Git 仓库。Core 安装器离线读取 `tools/recompcore.rev`。默认从同级 Core 的 `vendor/recomp-kit` 查找干净的上游版本 `4a7da07447e59f02491484c17e4b35543f50f3dd`。其他位置可显式设置 `RECOMP_KIT_ROOT`。仅本地联调可用 `RECOMP_CORE_ROOT` 覆盖 Core 版本锁。
@@ -47,3 +57,5 @@ S1 后执行 `python3 -m tools.analyze.pe`，以 pefile 和 Core 的映射逐字
 ## A2–A4 · 控制流与执行验证
 
 [无重定位表的扫描方法](docs/control-flow.md)包含重跑命令和两处已核实的虚表槽调用。另见[小样本差分](docs/differential.md)、[初始映像验证](docs/initializers.md)和[浏览器分块读取](docs/browser-assets.md)。
+
+参见[合成差分](docs/synthetic.md)和[三档编译规模实测](docs/scale.md)。

@@ -1,0 +1,35 @@
+# 首个可独立构建的入口探针
+
+当前只验证了 **15 个基本块**。本地 `generated/client/` 含完整初始映像的常量与选定路径的 C++。程序只能从静态分派表进入选定块，不会执行常量中的 x86 指令，也没有解释器。还不能从首个系统调用继续进入菜单。
+
+## 直接构建
+
+已有快照时在仓库根目录运行。只需源码目录、`tools/build_client.py`、shell、Python 标准库、固定 emsdk 7.0.5 及对应 sysroot。运行验证需要 Node。
+
+```sh
+source ../emsdk/emsdk_env.sh
+JOBS=2 ./build.sh wasm
+node tests/initializers.mjs build/web/oblivion.wasm generated/client/initializers/initializers.json
+node tests/source_boot.mjs build/web
+```
+
+`build/web/oblivion.wasm` 为 7,180,507 字节，SHA-256 为 `f32cdd8e0ff6592a190e0f00f1c99b9e5b0575aef96fb65acd743162460d0879`。没有外部导入。两次在独立临时目录全量编译，8 个对象摘要及 Wasm 字节相同。构建时只复制快照、构建脚本和两项 Node 验证脚本，移除 Core 和 Kit 的环境覆盖。编译链接不读取镜像、PE 文件、分析目录或同级项目。仍使用本机 emsdk 和系统工具。未在单独的断网虚拟机复验。
+
+## 重新导出
+
+在具备 S0、S1、A1、A2 的维护环境中执行。导出前已复核本机游戏镜像、已有 UK 补丁和暂存主程序，未取得新的整套 1.2.0416 输入。保留 1.0.228 的锁。安装目录和补丁均未写入。
+
+```sh
+python3 -m tools.export.probe
+python3 -m tools.accept_probe --source generated/client-next --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+```
+
+导出器在两个空目录各构建一份快照，逐个比较源码、许可、初始化数据、源码映射和清单的摘要。重复导出不同内容时拒绝覆盖。首份通过的快照已在本机保存为 `generated/client`，仓库不包含游戏内容。新克隆从 S0 开始，如需重建相同快照可将导出目标指定为 `--output generated/client`。只复验本机现有快照用 `python3 -m tools.accept_probe`，省略 Chrome 仅测试 Node。清单记录每个文件的 SHA-256。用于校验选定可信版本，不能认证第三方输入来源。
+
+## 已观察到的执行边界
+
+- `guest()` 为客体零地址对应的 Wasm 偏移。访问 guest VA 时只在宿主边界加上此值。默认 512 MiB 客体空间，单个测试线程，32 个可初始化线程槽。主模块表是基址、映像长度和入口 VA 三个小端 u32。`regs()` 返回八个通用寄存器数组的 Wasm 偏移。
+- `enter(va)` 初始化 0 号线程、浮点状态和测试栈。`run(budget)` 每次派发消耗一个基本块预算。返回 0 表示耗尽预算，1 表示已返回，2 表示需要宿主服务，3 表示模块内未收录的地址，4 表示其余无效地址。真实 CALL 压入的返回地址保留在客体栈。循环回边也消耗预算。
+- Node 验证整数、非对齐复制、x87、跨函数调用、栈探测循环、未知地址与入口。执行 VA 依次为 `9641BC → 966478 → 9641C8 → 9620E0 → 9620E7 → 9641D4`。SEH 链指向有效记录。首个宿主桩为 `00C00670`，对应 `KERNEL32.GetVersionExA`，参数所指结构大小为 148，栈上续点为 `009641E2`。Chrome 无头实例也在同一地址报告 needs-host。**该续点在此次探针范围之外。**
+- 校验拒绝漏掉的分派槽、缺少的初始化数据、修改但未重新登记的分片、路径逃逸、额外文件、符号链接和未知导入。隔离测试在副本中改写并重新登记测试钩子，重新编译后版本返回值从 1 变成 2，入口执行轨迹相同。
+- [对象记录](../reports/tes4-1.0.228-cb6aa2fb/objects.json)与 [Wasm 接口和入口事件](../reports/tes4-1.0.228-cb6aa2fb/wasm-abi.json)供回归使用。完整批量导出、剩余间接转移、系统调用、线程调度、图形、存档及游戏场景性能仍待验证。

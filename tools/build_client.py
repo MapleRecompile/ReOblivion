@@ -90,6 +90,31 @@ def reject_imports(path):
             stream.seek(size, os.SEEK_CUR)
 
 
+def check_entries(source, stage, objects, manifest):
+    if 'source-map.json' not in manifest['files']:
+        return
+    mapping = json.loads((source / 'source-map.json').read_bytes(), object_pairs_hook=unique)
+    expected = {row['entry']: row['unit'] for row in mapping.values()}
+    if len(expected) != len(mapping) or len(mapping) != manifest['blocks']:
+        raise ValueError('Duplicate or missing entry')
+    nm = subprocess.check_output(['em++', '-print-prog-name=llvm-nm'], text=True).strip()
+    found = {}
+    for obj in objects:
+        lines = subprocess.check_output([nm, '--defined-only', '--demangle', obj['path']],
+                                        cwd=stage, text=True)
+        for entry in re.findall(r'\bT (fn_[0-9a-f]{8})\(', lines):
+            if entry in found:
+                raise ValueError('Duplicate code definition ' + entry)
+            found[entry] = obj['source']
+    if expected != found:
+        raise ValueError('Object entries differ from source map')
+    definitions = (source / 'dispatch.inc').read_text()
+    slots = re.findall(r'case (0x[0-9a-f]+): (fn_[0-9a-f]{8})\(c\);', definitions)
+    if len(slots) != len(expected) or {int(k, 16): v for k,v in slots} != {
+            int(row['guestVA'], 16): row['entry'] for row in mapping.values()}:
+        raise ValueError('Dispatch table differs from source map')
+
+
 def build(source, output, jobs):
     if jobs < 1 or jobs > 32:
         raise ValueError('JOBS must be 1..32')
@@ -118,6 +143,7 @@ def build(source, output, jobs):
 
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             objects = list(pool.map(compile_one, manifest['sources']))
+        check_entries(source, stage, objects, manifest)
         subprocess.run([ld, '--no-entry', '--export-memory', '-o', wasm.name,
                         *('--export=' + name for name in manifest['exports']),
                         *('./' + obj['path'] for obj in objects), libc], cwd=stage, check=True)

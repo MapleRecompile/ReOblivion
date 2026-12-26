@@ -1,0 +1,50 @@
+{
+  "objects": [
+    {
+      "path": "driver.cpp.o",
+      "sha256": "7e2aa74f8d3bba465ab6e1f02fd05250f56d1559cac6c478f6ec6ebf3764e773",
+      "source": "driver.cpp"
+    },
+    {
+      "path": "initializers/initializers.cpp.o",
+      "sha256": "6f1de93e3dd1996988515e81a749d059f510d83f6a7dca6c06f83a5f9fd6992b",
+      "source": "initializers/initializers.cpp"
+    },
+    {
+      "path": "src/blocks_000f00b0.cpp.o",
+      "sha256": "3f93b737feffabb0e48cc3d298579e514963673c0de57bbe8ce57439b4305b4f",
+      "source": "src/blocks_000f00b0.cpp"
+    },
+    {
+      "path": "src/blocks_001101e0.cpp.o",
+      "sha256": "6cf12508893d3cccf8e45b85f0d79fc5f5f58352eb4577136d96daec43aa77b9",
+      "source": "src/blocks_001101e0.cpp"
+    },
+    {
+      "path": "src/blocks_0013bd30.cpp.o",
+      "sha256": "4843bb9c470d196d7c2265a5f9c8e4adc2c05dd6ce1e03e735dee52a65f20b22",
+      "source": "src/blocks_0013bd30.cpp"
+    },
+    {
+      "path": "src/blocks_001d30d0.cpp.o",
+      "sha256": "83a23fe9d8d3f0d821bdbf031f53a5a4423de96f79ffa9894efad946d9d3769d",
+      "source": "src/blocks_001d30d0.cpp"
+    },
+    {
+      "path": "src/blocks_0021c110.cpp.o",
+      "sha256": "ae3971f66aadb2012ef5bb24099d94715f3de81ebcbe611613f6dae191d02469",
+      "source": "src/blocks_0021c110.cpp"
+    },
+    {
+      "path": "src/blocks_005620e0.cpp.o",
+      "sha256": "2a23cea69a339838c04b3df2372e648e78900da9cb523a90ad644a4450c3ba42",
+      "source": "src/blocks_005620e0.cpp"
+    }
+  ],
+  "profile": "tes4-1.0.228-cb6aa2fb",
+  "schema": 1,
+  "wasm": {
+    "path": "oblivion.wasm",
+    "sha256": "f32cdd8e0ff6592a190e0f00f1c99b9e5b0575aef96fb65acd743162460d0879"
+  }
+}

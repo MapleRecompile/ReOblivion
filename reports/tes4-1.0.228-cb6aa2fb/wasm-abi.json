@@ -1,0 +1,207 @@
+{
+  "blocks": 15,
+  "browserProbe": "passed",
+  "cleanBuilds": 2,
+  "exports": [
+    [
+      "memory",
+      2,
+      [
+        0,
+        8303,
+        null
+      ]
+    ],
+    [
+      "guest",
+      0,
+      [
+        [],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "capacity",
+      0,
+      [
+        [],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "cpu_bytes",
+      0,
+      [
+        [],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "regs",
+      0,
+      [
+        [],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "module_count",
+      0,
+      [
+        [],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "module_table",
+      0,
+      [
+        [],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "initialize_sections",
+      0,
+      [
+        [],
+        []
+      ]
+    ],
+    [
+      "bind_imports",
+      0,
+      [
+        [],
+        []
+      ]
+    ],
+    [
+      "init_tls",
+      0,
+      [
+        [
+          127
+        ],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "last",
+      0,
+      [
+        [],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "pc",
+      0,
+      [
+        [],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "stop_reason",
+      0,
+      [
+        [],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "flags",
+      0,
+      [
+        [],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "st0",
+      0,
+      [
+        [],
+        [
+          124
+        ]
+      ]
+    ],
+    [
+      "probe_version",
+      0,
+      [
+        [],
+        [
+          127
+        ]
+      ]
+    ],
+    [
+      "enter",
+      0,
+      [
+        [
+          127
+        ],
+        []
+      ]
+    ],
+    [
+      "run",
+      0,
+      [
+        [
+          127
+        ],
+        [
+          127
+        ]
+      ]
+    ]
+  ],
+  "firstEvent": {
+    "api": "KERNEL32.GetVersionExA",
+    "continuation": "9641e2",
+    "reason": "needs-host",
+    "stub": "c00670",
+    "trace": [
+      "9641bc",
+      "966478",
+      "9641c8",
+      "9620e0",
+      "9620e7",
+      "9641d4"
+    ],
+    "version": 1
+  },
+  "imports": [],
+  "manifestSha256": "1b053413b3bbed44abcd0dd911e97cafeae527c1d361de449c81bf6228774897",
+  "profile": "tes4-1.0.228-cb6aa2fb",
+  "scope": "entry-through-first-host-call",
+  "wasmBytes": 7180507,
+  "wasmSha256": "f32cdd8e0ff6592a190e0f00f1c99b9e5b0575aef96fb65acd743162460d0879"
+}
