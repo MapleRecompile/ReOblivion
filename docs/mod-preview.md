@@ -22,4 +22,17 @@ const preview = await previewPlugins(view, ['Oblivion.esm', 'Example.esp']);
 
 把 `{mount:view, pluginPlan:preview}` 作为 `createRuntime` 的 profile。文件服务在虚拟 Local Settings 下提供只读列表，使用 ASCII 文件名和 CRLF 行尾。未传预览时保留文件缺失语义。列表在启动时固定，核对代次、提供层、主文件、重复项和依赖顺序。不会写入本机目录。含空格前缀、注释前缀和非 ASCII 的名字暂不进入列表。
 
-[启动回归](host.md)已验证原版程序读取仅包含 Oblivion.esm 的列表，另有合成 ESP 的依赖与读取测试。仍需验证游戏实际枚举顺序、虚拟时间戳、记录覆盖、存档一致性和资源冲突。普通 ESP 尚未实机加载，OBSE 和原生 DLL 不在当前实现范围内。
+## 原版插件扫描
+
+[Chrome Worker 验收记录](../reports/tes4-1.0.228-cb6aa2fb/plugin-streamed.json)使用 1.0.228 和 332,669 个基本块的构建。它经过[物理世界初始化](renderer.md#物理世界与网格)，在原版第二次打开插件列表并读到文件尾时停止。没有写入本机游戏目录。
+
+```sh
+node tests/host/input.mjs --plugin --bc
+node tests/host/input.mjs --plugin
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --plugin
+```
+
+- `imageProfile` 与 `streamedClient` 现在都接受可选的 `layers` 数组。基础层始终排在首位，后续层复用相同的挂载约束。更换配置时创建新挂载并重新预检。
+- [测试插件](../tests/host/test_plugin.mjs)为 71 B 的 Check.esp，只有 TES4 文件头和 HEDR、MAST、DATA 子记录。它声明依赖 Oblivion.esm。预检故意先传入插件再传入主文件，生成的列表应为主文件在前。
+- 游戏先查找 `Data\*.esm`，从 Oblivion.esm 读 8,192 + 4,096 B 并核对摘要。再查找 `Data\*.esp`，用同一只读文件服务两次读到完整的 Check.esp。随后按原版带 `.\` 的路径重新打开 Plugins.txt，读取 25 B，逐字节核对两行文件名及 CRLF 后确认 EOF。
+- 这次证明了原版可以发现并读取合成 ESP 和有序列表。尚未验证多个 ESP 的实际应用顺序、游戏内记录覆盖、存档一致性、资源冲突或原生插件。
