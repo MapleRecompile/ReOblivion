@@ -16,7 +16,7 @@ from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.cells import cell_visitors
 from tools.analyze.crt import fmod_handlers
 from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags, alarm_masks, procedure_results
-from tools.analyze.havok import motion_methods, avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
+from tools.analyze.havok import convex_methods, motion_methods, avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
 from tools.analyze.allocator import aligned_heap, heap_factories, havok_registries, thread_arena, havok_releases
 from tools.analyze.nif import capsule_methods, list_children, spline_float, spline_transform, fallback_textures, byte_vectors, face_arrays, triangle_indices, stream_indices, stream_writers, memory_io, stream_registration, property_clones, triangle_clones, skin_parts, shape_entries, scene_list_release, strip_submissions, path_sampling, collision_shapes, sequence_states, blend_slots, sequence_bindings, flip_updates, blend_inputs, transform_updates, controller_updates, palette_objects, transform_keys, sequence_arrays, stream_types, color_array, stream_callback, stream_release, texture_map
 from tools.analyze.renderer import (pp_lighting_property, sky_property, texture_resolver, singleton_geometry, render_pass, original_instructions, ni_table, render_states, renderer_maps,
@@ -1364,6 +1364,7 @@ def extend(image,mapping,seeds):
                      'motion-vectors':motion_vectors,
                      'motion-methods':motion_methods,
                      'box-bounds':box_bounds,
+                     'convex-methods':convex_methods,
                      'avoid-box':avoid_box,
                      'region-data':region_data,
                      'region-elements':region_elements,
@@ -1936,7 +1937,7 @@ def refine(src,dest,post=False,*,baseline=False):
     probe.save(dest/'stops.json',stops)
     manifest.update(blocks=len(mapping),stopsByReason=Counter(stops.values()),changedUnits=sorted(touched))
     manifest['fp']=dict(Counter(manifest['fp'])+Counter(adapter.counts))
-    for name in ('tools/export/extended.py','tools/analyze/crt.py','tools/analyze/nif.py'):
+    for name in ('tools/export/extended.py','tools/analyze/crt.py','tools/analyze/havok.py','tools/analyze/nif.py'):
         manifest['generator'][name]=probe.sha(ROOT/name)
     manifest['generator']['tools/export/refine.py']=probe.sha(Path(__file__))
     manifest['generator']['tools/analyze/renderer.py']=probe.sha(ROOT/'tools/analyze/renderer.py')

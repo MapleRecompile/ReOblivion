@@ -1538,5 +1538,10 @@
     "kind": "motion-methods",
     "sourceRva": "0x00351092",
     "evidence": "The motion allocator selects six concrete tables. Except for kind 6 it sets the inertia tensor, center of mass and mass via offsets 0x30, 0x40 and 0x20. The 256-byte box variant reaches 007D17C0 from 00751092."
+  },
+  {
+    "kind": "convex-methods",
+    "sourceRva": "0x00351247",
+    "evidence": "The rigid body requests convex vertex bounds in slot 3. Constructor 008093A0 stores a radius and the CvxVerts table. Its bounds method passes half extents, local center and radius plus tolerance to 007D6AF0."
   }
 ]

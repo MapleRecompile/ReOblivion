@@ -254,3 +254,34 @@ def motion_methods(image,row,ins):
                 and all(inside(TEXT,v-BASE) and v%16==0 for v in slots),'bad motion vtable')
         entries.update(v-BASE for v in slots)
     return sorted(entries)
+
+
+def convex_methods(image,row,ins):
+    require(int(row['sourceRva'],16)==0x351247 and
+            [ins(a) for a in (0x351239,0x35123f,0x351240,0x351242,0x351247,
+                              0x4093b0,0x4093b3,0x4093bc)]==[
+        ('mov','eax, dword ptr [ecx]'),('push','edx'),('push','0'),('push','0xad12e0'),
+        ('call','dword ptr [eax + 0xc]'),('mov','dword ptr [esi + 0xc], eax'),
+        ('mov','word ptr [esi + 6], 1'),('mov','dword ptr [esi], 0xa4f134')],
+        'bad convex bounds dispatch')
+    slots=[word(image.data,0x64f134+4*i)-BASE for i in range(13)]
+    require(slots==[0x409370,0x4092f0,0x402580,0x4092c0,0x406450,0x408be0,0x4064b0,
+                    0x408830,0x409150,0x408880,0x408a50,0x408850,0x1fcd30] and
+            image.data[0x64f170:0x64f179]==b'CvxVerts\0' and
+            code(image,0x8092fd,0x809302)==[('push','0xa4f170')],'bad convex table')
+    require(code(image,0x8092c0,0x8092e8)==[
+        ('mov','eax, dword ptr [esp + 0xc]'),('fld','dword ptr [esp + 8]'),
+        ('fadd','dword ptr [ecx + 0xc]'),('push','eax'),('mov','eax, dword ptr [esp + 8]'),
+        ('push','ecx'),('lea','edx, [ecx + 0x20]'),('fstp','dword ptr [esp]'),
+        ('push','edx'),('add','ecx, 0x10'),('push','ecx'),('push','eax'),
+        ('call','0x7d6af0'),('add','esp, 0x14'),('ret','0xc')],'bad convex bounds parameters')
+    require(code(image,0x808919,0x808940)==[
+        ('cmpltps','xmm5, xmm0'),('movmskps','edx, xmm5'),('test','edx, edx'),
+        ('movaps','xmmword ptr [esp + 0x10], xmm0'),('je','0x8089cc'),('cmp','edx, 0xe'),
+        ('ja','0x808940'),('movzx','edx, byte ptr [edx + 0x808a34]'),
+        ('jmp','dword ptr [edx*4 + 0x808a18]')] and
+        image.data[0x408a34:0x408a43]==bytes([0,0,1,6,2,6,6,6,3,6,6,6,6,4,5]) and
+        [word(image.data,0x408a18+4*i) for i in range(7)]==
+        [0x80896d,0x808994,0x8089ac,0x8089b5,0x80894f,0x808976,0x808940],
+        'bad convex support masks')
+    return sorted(slots)
