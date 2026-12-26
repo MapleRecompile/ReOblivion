@@ -157,6 +157,24 @@ def verify_seed(image,row,starts,mapping):
                 ins(call-0x13)==('lea','eax, [esp + 0x60]') and
                 ins(call-0xf)==('push','eax') and
                 ins(call)==('call','dword ptr [0x9eb29c]'),'unverified WNDCLASS procedure')
+    elif row['kind']=='large-member-array':
+        # The compiler interleaves clearing the previous member and pushing
+        # arguments. The next field at +1B18 bounds the entire new array.
+        run=[]
+        for va,_,op,arg in image.md.disasm_lite(image.data[0x45b075:0x45b0b7],0x85b075):
+            require(ins(va-BASE)==(op,arg),'bad array instruction')
+            if op=='mov' and re.fullmatch(r'(byte|dword) ptr \[eax( [+-] (0x[0-9a-f]+|[48]))?\], (ebx|bl)',arg):
+                continue
+            run.append((op,arg))
+        require(ins(source)==('push',hex(BASE+pc)) and ins(0x562f7f)==('call','dword ptr [ebp + 0x14]') and
+                run==[('push','0x858700'),('add','eax, 0x14'),('push',hex(BASE+pc)),('push','0x1a2'),
+                      ('lea','eax, [esi + 0xf8]'),('push','0x10'),('push','eax'),
+                      ('mov','byte ptr [esp + 0x3c], 6'),('call','0x962f5b')] and
+                ins(0x45b0c9)==('mov',f'dword ptr [esi + {0xf8+418*16:#x}], edi'),'bad large array')
+        require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+20],BASE+pc)]==[
+                ('mov','eax, ecx'),('xor','ecx, ecx'),('mov','dword ptr [eax + 0xc], ecx'),
+                ('mov','dword ptr [eax + 4], ecx'),('mov','dword ptr [eax + 8], ecx'),
+                ('mov','dword ptr [eax], 0xa58594'),('ret','')],'bad array element initialization')
     elif row['kind']=='member-array':
         # Only five stack arguments. The compiler may interleave stores to
         # locals and exception state, but must not clobber the LEA register.

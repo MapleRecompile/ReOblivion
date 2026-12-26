@@ -411,6 +411,21 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_large_array_requires_the_next_field_and_constructor_layout(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='large-member-array')
+        spans=[(0x45b075,0x45b0b7),(0x45b0c9,0x45b0cf),(0x562f7f,0x562f82)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x459a10,0x45b08c))
+        for at in (0x45b076,0x45b092,0x45b0a6,0x45b0ab,0x45b0cb,0x459a1f):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_interleaved_member_array_argument_validation(self):
         image, _, _ = pe.load()
         rows=[r for r in json.loads((pe.CONFIG/'post-window.json').read_text())

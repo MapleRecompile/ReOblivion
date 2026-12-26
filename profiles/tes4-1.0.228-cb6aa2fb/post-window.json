@@ -363,5 +363,11 @@
     "sourceRva": "0x00480E50",
     "tableVA": "0x00A5A80C",
     "evidence": "After IOManager wakes, 00432476 invokes slot 1 unless the queued object has state 2. The constructor installs the next table on the embedded object at +1C. The task forwards field +14 to 008809D0."
+  },
+  {
+    "kind": "large-member-array",
+    "rva": "0x00459A10",
+    "sourceRva": "0x0045B08C",
+    "evidence": "The first main-thread object after the shader read starts 418 elements of size 16 at +F8. The next field at +1B18 independently bounds the range. Check the interleaved zero stores, helper target and destructor."
   }
 ]
