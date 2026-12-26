@@ -26,7 +26,7 @@ function descriptor(index, row, expected) {
 }
 
 export async function openAssets({
-  base, catalog, catalogBytes, session, transportOptions, decodeZstd, cacheBytes = 64 * 1024 * 1024
+  base, catalog, catalogBytes, session, transportOptions, decodeZstd, pageCache, cacheBytes = 64 * 1024 * 1024
 }) {
   if (!digest(catalog) || !Number.isSafeInteger(catalogBytes) || catalogBytes < 1 ||
       catalogBytes > PAGE || !Number.isSafeInteger(cacheBytes) || cacheBytes < 0)
@@ -126,6 +126,28 @@ export async function openAssets({
     return new Uint8Array(data);
   }
 
+  let restoredPages=0, restoredBytes=0;
+  async function accept(page,bytes,local=false) {
+    const raw=await unpack(page,bytes);
+    if (!page.codec) insert(page.key,raw);
+    else if (insert(page.key,new Uint8Array(bytes),page)) remember(page.key,raw);
+    if (local) {
+      restoredPages++;
+      restoredBytes+=page.stored;
+    } else pageCache?.write(page,bytes);
+    return raw;
+  }
+
+  async function restore(page) {
+    const bytes=await pageCache.read(page);
+    if (bytes) {
+      try { return await accept(page,bytes,true); }
+      catch { /* Do not trust a corrupt local page. Repair this range only. */ }
+    }
+    const data=await transport.readRange(root+page.path,page.offset,page.offset+page.stored,page.total);
+    return accept(page,data);
+  }
+
   function resolvePages(pages) {
     const result = [];
     for (let i = 0; i < pages.length;) {
@@ -135,26 +157,26 @@ export async function openAssets({
         i++;
         continue;
       }
+      if (pageCache?.has(first)) {
+        result.push(track(first.key,restore(first)));
+        i++;
+        continue;
+      }
       let end = first.offset;
       const run = new Map();
       for (; i < pages.length; i++) {
         const p = pages[i];
         if (p.path !== first.path || p.total !== first.total || p.offset !== end ||
             end + p.stored - first.offset > 128 * 1024 || run.has(p.key) ||
-            cache.has(p.key) || flights.has(p.key)) break;
+            cache.has(p.key) || flights.has(p.key) || pageCache?.has(p)) break;
         run.set(p.key, p);
         end += p.stored;
       }
       const range = transport.readRange(root + first.path, first.offset, end, first.total);
       for (const page of run.values()) {
         const start = page.offset - first.offset;
-        result.push(track(page.key, range.then(async data => {
-          const bytes = data.subarray(start, start + page.stored);
-          const raw = await unpack(page, bytes);
-          if (!page.codec) insert(page.key, raw);
-          else if (insert(page.key, new Uint8Array(bytes), page)) remember(page.key, raw);
-          return raw;
-        })));
+        result.push(track(page.key,range.then(data=>
+          accept(page,data.subarray(start,start+page.stored)))));
       }
     }
     return Promise.all(result);
@@ -162,7 +184,9 @@ export async function openAssets({
 
   return {
     files: Object.freeze([...files.values()].map(({path,bytes,sha256,fatTime}) => Object.freeze({path,bytes,sha256,fatTime}))),
-    stats: () => ({cachedBytes:stored + decoded, storedBytes:stored, decodedBytes:decoded,
+    flush: async () => pageCache?.flush(),
+    stats: () => ({...(pageCache?{disk:{...pageCache.stats(),restoredPages,restoredBytes}}:{}),
+                  cachedBytes:stored + decoded, storedBytes:stored, decodedBytes:decoded,
                   restores, inFlight:flights.size}),
     async readAt(name, start, length) {
       const file = files.get(name.toLowerCase());

@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { zstdDecompressSync } from 'node:zlib';
+import { storageFixture } from './fixtures/storage.mjs';
+import { openPageCache } from '../../web/r2/page_cache.mjs';
 import { openAssets } from '../../web/r2/assets.mjs';
 
 const PAGE = 65536;
@@ -159,4 +161,73 @@ test('mounting and enumerating verified remote files needs only the catalog',asy
   const h=vfs.open(file);
   assert.deepEqual([...(await vfs.readAt(h,PAGE-1,2))],[97,98]);
   vfs.close(h);
+});
+
+test('restart restores checked wire pages, splits around gaps and repairs one damaged page', async () => {
+  const {storage,files}=storageFixture('reoblivion-pages-v1');
+  async function session() {
+    const {open,reads}=setup({pageCache:await openPageCache(storage)});
+    const reader=await open();
+    const [all,second]=await Promise.all([
+      reader.readAt(file,0,3*PAGE),reader.readAt(file,PAGE,1)
+    ]);
+    assert.deepEqual(second,Uint8Array.of(98));
+    for (let i=0;i<3;i++) assert.deepEqual(all.slice(i*PAGE,(i+1)*PAGE),new Uint8Array(PAGE).fill(97+i));
+    await reader.flush();
+    return {disk:reader.stats().disk,ranges:reads.slice(2).map(x=>x[1])};
+  }
+  const cold=await session();
+  assert.equal(cold.disk.written,3);
+  assert.equal(cold.ranges.length,1);
+  assert.equal(files.size,3);
+  const warm=await session();
+  assert.equal(warm.disk.restoredPages,3);
+  assert.equal(warm.disk.restoredBytes,cold.disk.used);
+  assert.deepEqual(warm.ranges,[]);
+  const {createHash}=await import('node:crypto');
+  const names=[97,98,99].map(v=>{
+    const digest=createHash('sha256').update(Buffer.alloc(PAGE,v)).digest('hex');
+    return [...files.keys()].find(k=>k.startsWith(digest+'.'));
+  });
+  const [a,b,c]=names.map(k=>files.get(k).length);
+  files.get(names[1])[0]^=1;
+  const repair=await session();
+  assert.equal(repair.disk.restoredPages,2);
+  assert.deepEqual(repair.ranges,[`bytes=${a}-${a+b-1}`]);
+  files.delete(names[0]);
+  files.delete(names[2]);
+  const gaps=await session();
+  assert.equal(gaps.disk.restoredPages,1);
+  assert.deepEqual(gaps.ranges,[`bytes=0-${a-1}`,`bytes=${a+b}-${a+b+c-1}`]);
+});
+
+test('unavailable storage, low quota and write errors do not break verified reads',async()=>{
+  assert.equal(await openPageCache(null),null);
+  for (const low of [true,false]) {
+    const {storage,files,fail}=storageFixture('reoblivion-pages-v1');
+    if (low) storage.estimate=async()=>({usage:0,quota:1024});
+    else fail(1);
+    const {open}=setup({pageCache:await openPageCache(storage)});
+    const reader=await open();
+    assert.deepEqual(await reader.readAt(file,PAGE-1,2),Uint8Array.of(97,98));
+    await reader.flush();
+    assert.equal(reader.stats().disk.dropped,2);
+    assert.equal(reader.stats().disk.queued,0);
+    assert.equal(files.size,0);
+  }
+});
+
+test('pending page copies are bounded and available before OPFS commit',async()=>{
+  const {storage}=storageFixture('reoblivion-pages-v1');
+  const cache=await openPageCache(storage);
+  const page=i=>({hash:i.toString(16).padStart(64,'0'),raw:PAGE,stored:PAGE,codec:0});
+  const bytes=new Uint8Array(PAGE);
+  for (let i=0;i<65;i++) cache.write(page(i),bytes.fill(i));
+  assert.equal(cache.stats().queued,4*1024*1024);
+  assert.equal(cache.stats().dropped,1);
+  assert.equal((await cache.read(page(63)))[0],63);
+  await cache.flush();
+  assert.equal(cache.stats().written,64);
+  assert.equal(cache.stats().queued,0);
+  assert.equal((await (await openPageCache(storage)).read(page(63)))[0],63);
 });

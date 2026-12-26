@@ -1,3 +1,4 @@
+import { storageFixture } from './fixtures/storage.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -106,39 +107,6 @@ test('caller cancellation stops all outstanding engine requests',{timeout:3000},
   assert.deepEqual(reads,[0,1,2]);
   assert.deepEqual(decoded,[]);
 });
-
-function storageFixture() {
-  const files=new Map();
-  let failures=0;
-  const directory={
-    async *entries() { for (const name of files.keys()) yield [name,{kind:'file'}]; },
-    async removeEntry(name) { files.delete(name); },
-    async getFileHandle(name) {
-      return {
-        async getFile() { return new Blob([files.get(name)]); },
-        async createWritable() {
-          let pending;
-          return {
-            async write(data) { pending=data.slice(); },
-            async close() {
-              if (failures) { failures--; throw Error('quota'); }
-              files.set(name,pending);
-            },
-            async abort() { pending=null; }
-          };
-        }
-      };
-    }
-  };
-  const storage={
-    async estimate(){ return {usage:0,quota:2**30}; },
-    async getDirectory(){ return {async getDirectoryHandle(name) {
-      assert.equal(name,'reoblivion-engine-v1');
-      return directory;
-    }}; }
-  };
-  return {storage,files,fail(n){failures=n;}};
-}
 
 test('persistent engine blocks survive a fresh session and repair only damaged ranges',async()=>{
   const {storage,files}=storageFixture();

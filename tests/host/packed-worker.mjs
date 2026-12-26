@@ -20,7 +20,7 @@ async function verify(config,graphicsProfile,device) {
   const plugin=config.plugin?(await import('./test_plugin.mjs')).testPlugin({records:config.override}):null;
   const events=[];
   const start=performance.now();
-  const {instance,mount,assetsStats}=await streamedClient({
+  const {instance,mount,assetsStats,flushAssets}=await streamedClient({
     base:location.origin,engine,assets,layers:plugin?[plugin.layer]:[],
     loadZstd:async()=> (await import('/vendor/zstd.mjs')).default(),
     createHash() {
@@ -80,9 +80,11 @@ async function verify(config,graphicsProfile,device) {
   if (config.environment) warm.push(['Data/Oblivion - Textures - Compressed.bsa',20480,result.ddsOffset]);
   if (config.effects) for (const [offset,n] of [[666501905,512],[665764864,512],[666167085,35328],[665848401,27648]])
     warm.push(['Data/Oblivion - Textures - Compressed.bsa',n,offset]);
+  if (config.restartProfile) await flushAssets();
   const stats=assetsStats();
   const cache=archive?{assetCacheBytes:stats.cachedBytes,assetDecodedBytes:stats.decodedBytes,
     assetRestores:stats.restores}:{};
+  if (config.restartProfile) cache.assetDisk=stats.disk;
   if (config.facegen) warm.push(['Data/Oblivion - Misc.bsa',result.archiveReadBytes,result.archiveOffset]);
   if (config.atmosphere) warm.push(['Data/Oblivion - Meshes.bsa',result.meshBytes,685478637]);
   if (config.clouds) warm.push(...config.cloudReads);

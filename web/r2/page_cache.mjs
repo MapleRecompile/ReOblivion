@@ -1,0 +1,98 @@
+// OPFS is an optional wire cache, not a source of file or Mod identity.
+// The caller resolves the current catalog first and checks the decoded hash.
+const MiB=1024*1024;
+const nameOf=p=>[p.hash,p.raw,p.stored,p.codec].join('.');
+const pattern=/^[a-f0-9]{64}\.([1-9]\d{0,4})\.([1-9]\d{0,4})\.[01]$/;
+
+export async function openPageCache(storage=globalThis.navigator?.storage) {
+  if (!storage?.getDirectory) return null;
+  try {
+    const root=await storage.getDirectory();
+    const dir=await root.getDirectoryHandle('reoblivion-pages-v1',{create:true});
+    const files=new Map(),pending=new Map(),reading=new Set();
+    let used=0,queued=0,written=0,dropped=0;
+    for await (const [name,entry] of dir.entries()) {
+      const match=pattern.exec(name);
+      if (!match || entry.kind!=='file' || +match[1]>65536 || +match[2]>+match[1]) continue;
+      files.set(name,+match[2]);
+      used+=+match[2];
+    }
+    const {quota,usage}=await storage.estimate();
+    let allowance=Math.max(0,(quota-usage-32*MiB)/4);
+    let tail=Promise.resolve();
+
+    // Start with existing files as eviction candidates. Reads and successful
+    // writes move entries to the end. Never evict a busy page in this session.
+    async function store(name,bytes) {
+      let stream;
+      try {
+        if (!(allowance>=bytes.length)) { dropped++; return; }
+        const old=files.get(name)??0;
+        if (!old) {
+          for (const [candidate,size] of files) {
+            if (used+bytes.length<=128*MiB && files.size<4096) break;
+            if (reading.has(candidate) || pending.has(candidate)) continue;
+            await dir.removeEntry(candidate);
+            used-=size;
+            files.delete(candidate);
+          }
+          if (used+bytes.length>128*MiB || files.size>=4096) { dropped++; return; }
+        }
+        const file=await dir.getFileHandle(name,{create:true});
+        stream=await file.createWritable();
+        await stream.write(bytes);
+        await stream.close();
+        files.delete(name);
+        files.set(name,bytes.length);
+        used+=bytes.length-old;
+        allowance-=bytes.length;
+        written++;
+      } catch {
+        allowance=0;
+        dropped++;
+        await stream?.abort().catch(()=>{});
+      } finally {
+        pending.delete(name);
+        queued-=bytes.length;
+      }
+    }
+
+    return {
+      has(page) {
+        const name=nameOf(page);
+        return files.has(name) || pending.has(name);
+      },
+      async read(page) {
+        const name=nameOf(page);
+        const waiting=pending.get(name);
+        if (waiting) return waiting;
+        if (!files.has(name)) return null;
+        reading.add(name);
+        try {
+          const file=await (await dir.getFileHandle(name)).getFile();
+          if (file.size!==page.stored) return null;
+          const bytes=new Uint8Array(await file.arrayBuffer());
+          files.delete(name);
+          files.set(name,page.stored);
+          return bytes;
+        } catch { return null; }
+        finally { reading.delete(name); }
+      },
+      write(page,bytes) {
+        const name=nameOf(page);
+        if (pending.has(name)) return;
+        if (!(allowance>=bytes.length) || queued+bytes.length>4*MiB || pending.size>=128) {
+          dropped++;
+          return;
+        }
+        // Keep exactly one immutable page, never a whole merged response.
+        const owned=bytes.slice();
+        pending.set(name,owned);
+        queued+=owned.length;
+        tail=tail.then(()=>store(name,owned));
+      },
+      flush:()=>tail,
+      stats:()=>({written,dropped,queued,used})
+    };
+  } catch { return null; }
+}

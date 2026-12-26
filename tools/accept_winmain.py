@@ -278,7 +278,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     routes.pop('/template')
     routes['/profile']=('application/json',lambda:json.dumps(meta).encode())
     routes['/']=('text/html',lambda:PAGE.replace(b'host/worker.mjs',b'host/packed-worker.mjs'))
-    for path in ['web/r2/'+name+'.mjs' for name in ('assets','client','engine','engine_cache','zstd','transport','pacing')]+[
+    for path in ['web/r2/'+name+'.mjs' for name in ('assets','client','engine','engine_cache','page_cache','zstd','transport','pacing')]+[
             'web/telemetry.mjs','tools/perf/metrics.mjs','tests/host/packed-worker.mjs']:
         routes['/'+path]=('text/javascript',(ROOT/path).read_bytes)
     for path in ('sha2.js','_md.js','_u64.js','utils.js'):
@@ -307,6 +307,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     ranges[path]=p
                 else:
                     routes[path]=('application/octet-stream',lambda p=p:read_manifest(p))
+    persisted=set()
+
     def audit(response,sizes,pages):
         result=json.loads(response)
         if meta['environment'] and 'gpu' in result:
@@ -398,7 +400,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     f'unexpected index shards {len(received)=} {len(expected_indexes)=} '
                     f'{extra_shards=} missing={expected_indexes-set(received)} '
                     f'duplicates={len(received)-len(set(received))} report={len(response)}')
-            raw=stored=index_bytes=0
+            raw=stored=index_bytes=reused=hits=0
+            current=set()
             expected_ranges=[]
             indexes={k:(temp/'data'/'index'/(k+'.bin')).read_bytes() for k in expected_indexes}
             index_bytes=sum(map(len,indexes.values()))
@@ -406,18 +409,31 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                 for i in pages[row['path']]:
                     shard,local=divmod(i,assets.PAGES)
                     index=indexes[row['indexes'][shard]]
-                    _,obj,_,offset,size,decoded,group,_=assets.RECORD.unpack_from(index,local*assets.RECORD.size)
-                    expected_ranges.append((f'/assets/{assets.GROUPS[group]}/{obj.hex()}.pack',offset,size))
+                    digest,obj,_,offset,size,decoded,group,codec=assets.RECORD.unpack_from(index,local*assets.RECORD.size)
+                    identity=(digest,decoded,size,codec)
+                    current.add(identity)
+                    if identity in persisted:
+                        reused+=size
+                        hits+=1
+                    else:
+                        expected_ranges.append((f'/assets/{assets.GROUPS[group]}/{obj.hex()}.pack',offset,size))
                     stored+=size
                     raw+=decoded
             count=sum(map(len,pages.values()))
+            if meta['restartProfile']:
+                disk=result['assetDisk']
+                require(disk['queued']==disk['dropped']==0 and disk['restoredPages']==hits and
+                        disk['restoredBytes']==reused and disk['written']==len(current-persisted),
+                        f'unexpected disk hits or writes {disk=} {hits=} {reused=}')
+                require(not meta['restored'] or hits>0,'no asset pages restored')
+                persisted.update(current)
             require(intervals(requests)==intervals(expected_ranges),'unexpected pack offsets')
             logical=sum(min(assets.PAGE,lock['files'][path.lower()]['bytes']-i*assets.PAGE)
                         for path,indexes in pages.items() for i in indexes)
             require(raw==logical and
                     0<=result['assetDecodedBytes']<=raw and
                     result['assetCacheBytes']==stored+index_bytes+result['assetDecodedBytes']<=64*1024*1024 and
-                    len(data)<=count and sum(data)==stored,
+                    len(data)<=count and sum(data)+reused==stored,
                     f'unexpected asset prefetch {raw=} {index_bytes=} {stored=} received={sum(data)}')
             result.update(assetRanges=len(data),assetIndexBytes=index_bytes,assetRawBytes=raw)
         else:
@@ -428,7 +444,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         require(content==engine_bytes+sum(data) and
                 manifests+content==network,'unexpected transport totals')
         result.update(engine=meta['engine'],engineNetworkBytes=engine_bytes,assetEncodedBytes=sum(data),manifestBytes=manifests,
-                      ranges=len(sizes),maxRange=max(n for _,_,n in sizes),profile='balanced')
+                      ranges=len(sizes),maxRange=max((n for _,_,n in sizes),default=0),profile='balanced')
         if meta['override']:
             result.update(masterPages=len(pages['Data/Oblivion.esm']))
         if meta['programs']:
