@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,meshFields,afterFrame}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -88,8 +88,10 @@ export async function verifyInput(w,layout,imports,mount,
   const geometry=draws?await verifyDraws(rt,get,check,target):{};
   const overlay=layers?await verifyLayers(rt,get,check,target):{};
   const frame=firstFrame?await verifyPresent(rt,get,check,target):{};
+  if (atmosphere && afterFrame) await afterFrame();
+  const mesh=atmosphere?await verifyAtmosphere(rt,get,check,meshFields):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame,...mesh};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -968,4 +970,58 @@ async function verifyPresent(rt,get,check,target) {
     }
     throw Error('missing guest Present');
   } finally { target.drawIndexed=submit; }
+}
+
+async function verifyAtmosphere(rt,get,check,meshFields) {
+  const bytes=new Uint8Array(8192),offset=685478637;
+  const u16=p=>rt.view.getUint16(p,true);
+  let presented=false,handle,used=0,root;
+  for (let i=0;i<131072;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget') continue;
+    check(r.handled,'atmosphere stop '+r.reason+' '+r.symbol);
+    const arg=n=>get(r.esp+4*n);
+    if (r.symbol==='@com!IDirect3DDevice9#17.Present') {
+      check(!presented && !r.eax && r.thread===1 && arg(0)===0x6d22f1,'second Present');
+      presented=true;
+    }
+    if (r.symbol==='kernel32.dll!SetFilePointer' && arg(2)===offset) {
+      check(presented && !handle && r.eax===offset && arg(0)===0x96c0d2 && !arg(3),'mesh seek');
+      handle=arg(1);
+    }
+    if (r.symbol==='kernel32.dll!ReadFile') {
+      check(handle && handle===arg(1) && r.eax && arg(0)===0x96f557 &&
+        arg(3)===4096 && get(arg(4))===4096 && used<8192,'mesh split read');
+      bytes.set(rt.guest.subarray(arg(2),arg(2)+4096),used);
+      used+=4096;
+    }
+    if (r.site===0x70fb96 && r.symbol==='kernel32.dll!EnterCriticalSection') {
+      check(used===8192 && new DataView(bytes.buffer).getUint32(0,true)===15746 &&
+        await digest(bytes)==='ffb945c49d3be96b536fd29042ccd1ed731269ec6033322a16e289637d604c62',
+        'atmosphere BSA input');
+      root=get(get(rt.registers[6]+0x208));
+    }
+    if (r.site!==0x70fbe3 || r.symbol!=='kernel32.dll!LeaveCriticalSection') continue;
+    const stream=rt.registers[6];
+    check(r.thread===1 && arg(0)===0x70fbee && arg(1)===0xb48600 && get(stream+0xd8)===0x14000005 &&
+      get(stream+0x210)===1 && root && get(get(stream+0x208))===root &&
+      get(root)===0xa3af90 && get(root+4)===1 && u16(root+0x20a)===1,'atmosphere root');
+    const child=get(get(root+0x204)),data=get(child+0x208);
+    check(get(child)===0xa3e830 && get(child+4)===1 && get(data)===0xa3e8d8 && get(data+4)===1 &&
+      u16(data+8)===337 && u16(data+64)===874 && u16(data+68)===1 && u16(get(data+72))===876,
+      'atmosphere strips');
+    const ranges=[[28,4044,'08ec8886ea4608dfcc84db2bcfd1ee10838fe2b7a6892a3f815a41bb13a7ef29'],
+      [32,4044,'3b2e3c7a4a5b317b88746b77fdd340e1095f43e6baa12c216892fb087326ed8d'],
+      [36,5392,'ff1c08a7978d9768b8197f3f2301be43aa23a9c83a4d47d1837d5026009c24d7'],
+      [76,1752,'f0012f96de3365b9cdcd374f6b9a9637ce1e0417a4620337b8154767ee641f97']];
+    if (meshFields) check(meshFields.join()===ranges.map(row=>row[2]).join(),'offline mesh comparison');
+    for (const [field,length,expected] of ranges) {
+      const ptr=get(data+field);
+      check(ptr>=65536 && ptr+length<=rt.guest.length &&
+        await digest(rt.guest.subarray(ptr,ptr+length))===expected,'mesh field '+field);
+    }
+    return {stop:'atmosphere.nif',presents:2,meshBytes:used,threadSwitches:rt.stats().threads.switches};
+  }
+  throw Error('missing atmosphere mesh');
 }

@@ -186,6 +186,9 @@ export function captureDraws(target,device,layers=false,canvas) {
     return status;
   };
   return async()=>{
+    target.drawIndexed=submit;
+    target.createBuffer=create;
+    target.present=present;
     if (index!==count || uploads.length!==count*2) throw Error('draw capture count');
     const resolved=device.createBuffer({size:16,usage:GPUBufferUsage.QUERY_RESOLVE|GPUBufferUsage.COPY_SRC});
     const out=device.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});

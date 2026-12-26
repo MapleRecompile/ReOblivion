@@ -177,6 +177,22 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     expected.update(draws=5,geometryBytes=460)
                 if meta['firstFrame']:
                     expected.update(stop='@com!IDirect3DDevice9#17.Present',draws=10,geometryBytes=2452)
+                if meta['atmosphere']:
+                    mesh='Data/Oblivion - Meshes.bsa'
+                    item=bsa_entry(src,mesh,'meshes/sky/atmosphere.nif')
+                    start=item['offset']
+                    require(item==dict(offset=685478637,size=6767,compressed=True),'atmosphere member')
+                    raw=src.read_at(mesh,start,8192)
+                    require(hashlib.sha256(raw).hexdigest()=='ffb945c49d3be96b536fd29042ccd1ed731269ec6033322a16e289637d604c62',
+                            'unexpected physical mesh reads')
+                    model=zlib.decompress(raw[4:item['size']])
+                    require(len(model)==int.from_bytes(raw[:4],'little')==15746 and
+                            hashlib.sha256(model).hexdigest()=='426944a594733b1c948c8bf4f11fc639e6e976cc8ce4f727d64751ea967af9b0',
+                            'atmosphere source')
+                    meta['meshFields']=[hashlib.sha256(model[pos:pos+n]).hexdigest()
+                                        for pos,n in [(473,4044),(4520,4044),(8581,5392),(13986,1752)]]
+                    pages[mesh].extend(range(start//assets.PAGE,(start+8191)//assets.PAGE+1))
+                    expected.update(stop='atmosphere.nif',presents=2,meshBytes=8192)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -336,13 +352,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='layers-streamed.json'
         if meta['firstFrame']:
             name='first-frame-streamed.json'
+        if meta['atmosphere']:
+            name='atmosphere-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False):
+    first_frame=first_frame or atmosphere
     layers=layers or first_frame
     draws=draws or layers
     lighting=lighting or draws
@@ -374,7 +393,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere)).encode()
     reads=[]
 
     def template():
@@ -472,9 +491,10 @@ if __name__=='__main__':
     target.add_argument('--draws',action='store_true',help='Verify two guest indexed draws and GPU buffer contents')
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
+    target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

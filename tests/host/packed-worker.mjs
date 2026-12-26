@@ -31,9 +31,11 @@ async function verify(config,graphicsProfile,device) {
   const compiled=performance.now();
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
+  let firstResult;
+  const afterFrame=async()=>{ firstResult=await verifyDraws(); };
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
     instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
-      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu,lighting:config.lighting,draws:config.draws,layers:config.layers,firstFrame:config.firstFrame})
+      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu,lighting:config.lighting,draws:config.draws,layers:config.layers,firstFrame:config.firstFrame,atmosphere:config.atmosphere,meshFields:config.meshFields,afterFrame})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
@@ -51,6 +53,7 @@ async function verify(config,graphicsProfile,device) {
     warm.push(['Data/Oblivion - Textures - Compressed.bsa',n,offset]);
   const cache=archive?{assetCacheBytes:assetsStats().cachedBytes}:{};
   if (config.facegen) warm.push(['Data/Oblivion - Misc.bsa',result.archiveReadBytes,result.archiveOffset]);
+  if (config.atmosphere) warm.push(['Data/Oblivion - Meshes.bsa',8192,685478637]);
   if (config.loadingMenu) warm.push(...config.menuReads);
   for (const [path,count,offset=0] of warm) {
     const handle=mount.open(path);
@@ -59,7 +62,7 @@ async function verify(config,graphicsProfile,device) {
   if (events.length!==before) throw Error('repeated transfer');
   const gpu=graphicsProfile?{gpu:{bc:graphicsProfile.bc,fallback:graphicsProfile.fallback}}:{};
   if (verifyUpload) gpu.gpu.verifiedGuestBytes=result.uploadedBytes;
-  if (verifyDraws) Object.assign(gpu.gpu,await verifyDraws());
+  if (verifyDraws) Object.assign(gpu.gpu,firstResult??await verifyDraws());
   if (config.lighting) gpu.gpu.depthSamples=await (await import('./guest_texture.mjs')).verifyDepth(target,device);
   if (verifyTargets) gpu.gpu.targetSamples=await verifyTargets();
   if (canvas) {
