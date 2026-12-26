@@ -75,3 +75,16 @@
 候选驱动的第一个 C++ 内存管理器对象位于 00AAE940。观察到 009983E0 读取常量 256 并左移 20 位，虚表槽 1 转到 004012E0，最终调用 VirtualAlloc(NULL, 256 MiB, MEM_COMMIT, PAGE_READWRITE)。旧的 64 MiB 区无法满足这个请求。当前启动在建立分配者前，将配置中宿主管理的 368 MiB 拆成低 112 MiB 进程堆与高 256 MiB 连续虚拟区。原有 64 MiB 虚拟区继续用于小块。所有分区取自同一份布局，堆起点、线程栈与 512 MiB arena 上限均不变。测试检查两区分别查询、空洞、重叠拒绝及真实返回指针 10000000。
 
 [GlobalMemoryStatus](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-memorystatus) 使用无交换区的客体模型，按堆占用及虚拟页的预留与提交分别计算。此分配量不代表浏览器实际常驻集。首次大块提交显式清零，仍需测量启动耗时及后续峰值。尚未采集完整路线上的内存需求，不能据此确定最终容量。
+
+## 固定地址预留试验
+
+查询本进程的虚拟桌面和账号后，WinMain 在 0040E061 至 0040E272 初始化 24 个池。每个池从 01000000 起每次增加 16 MiB 试探，包含一个长 32 MiB 的区域。512 MiB 版本通过窗口查询后只成功预留前三个，后续在 HeapSize 遇到无效指针 CDCDCDCD，诊断器会以非零状态退出，未关闭检查。测试大布局沿用 09000000 的进程堆起点和 10000000 的大块起点，在高地址增加虚拟空间。此测试未改动指令和原始 C++ 分片，所有对象按新头文件重新构建。
+
+```sh
+.venv/bin/python -m tools.export.arena --output generated/arena1024 --mib 1024
+JOBS=4 ./build.sh wasm --source generated/arena1024 --output build/arena1024
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs \
+  build/arena1024 generated/arena1024/initializers/initializers.json
+```
+
+1 GiB 试验在首次验证中预留了全部 24 个池。880 次不成功的指定地址试探会由程序自行重试。最后一个池起于 35000000，长度 8 MiB。合计预留 410 MiB 加 4 KiB，提交 256 MiB 加 4 KiB。这里计量 VirtualAlloc 区间，与宿主 RSS、GPU、文件缓存和下载字节分开。更大版本仅作诊断，尚未确定最终设备预算。初次运行到 0073202B 的尾调用，静态对象槽指向 007B4ED0。

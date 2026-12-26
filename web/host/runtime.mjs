@@ -21,7 +21,9 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const guest=new Uint8Array(w.memory.buffer,w.guest(),w.capacity());
   const registers=new Uint32Array(w.memory.buffer,w.regs(),8);
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
-  layout=allocatorLayout(layout);
+  // Leave the CRT heap and initial game allocation at stable addresses
+  // across trials. Extra guest bytes are available for fixed-address pools.
+  layout=allocatorLayout(layout,layout.guestBytes-0x10000000);
   const heaps=guestHeaps(guest,layout.regions.heap);
   const critical=criticalSections(guest);
   const locals=threadLocals(guest,layout);
