@@ -1,0 +1,18 @@
+# A4 · 按已发现的 CFG 导出
+
+先按 [A2](control-flow.md) 复现 CFG，再执行以下命令。生成内容只留在本机。
+
+```sh
+python3 -m tools.export.audit
+python3 -m tools.export.bulk
+./build.sh wasm --source generated/bulk-next --output build/bulk
+node tests/initializers.mjs build/bulk/oblivion.wasm generated/bulk-next/initializers/initializers.json
+node tests/source_boot.mjs build/bulk
+```
+
+重复执行 `tools.export.bulk` 时重新在空目录生成，再对照指定输出的逐文件摘要。发现差异会保留原目录。两次独立导出的 208 个文件逐项一致，清单 SHA-256 为 `490b167c031d060c52fe65ac14543a87b760cd36c87a3918aed82309fb2b399a`。
+
+- 277,170 个已发现的块加上在独立差分中验证的复制叶函数，共 277,171 个入口。全部直接边在静态表内。间接跳转运行时读目标后交回分派器。执行到未知地址立即停止，不猜测新入口。
+- 以 64 KiB RVA 区间为边界，每片不超过 2,000 块和 1.5 MiB。共 193 个翻译单元，最大 1,541,994 字节。另有驱动与初始化单元。分派器二分查找所属单元，再按实际 VA 匹配。源码映射以模块 RVA 为键，记录 VA、单元、行号、符号、终止类型和直接边。
+- 除[入口探针约定](source-acceptance.md)外，停止码 5 为 INT3，6 为 RDTSC，7 为 CPUID，8 为需要异常帧支持的指令，9 为整数除法异常，10 为意外返回的终止调用。前四类的静态地址在 `stops.json`。时间、CPU 信息和跨函数异常处理仍需宿主实现。停止点保留实际 PC，禁止把它们计为已经运行通过。
+- 此批覆盖受当前发现器限制。通过导出只说明已为当前集合生成源码。未知间接目标、回调、线程、图形与文件服务仍需逐步闭合。
