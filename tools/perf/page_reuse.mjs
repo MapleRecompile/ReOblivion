@@ -6,7 +6,21 @@ export function pageReuse(capacities=[512,1024,1536]) {
   if (!capacities.length || capacities.some(n=>!Number.isSafeInteger(n) || n<=0))
     throw RangeError('invalid page capacity');
   const caches=capacities.map(pages=>({pages,lru:new Map(),reloads:0}));
-  let touches=0,unique=0;
+  let touches=0,unique=0,demand;
+  // Keep the startup working set warm. Presentation intervals measure demand,
+  // not elapsed time or bytes actually transferred by a range request.
+  function startDemand() {
+    demand={baseline:unique,intervals:[],pending:new Map(),peak:null};
+  }
+  function present() {
+    if (!demand) return;
+    const {pending,intervals,peak}=demand;
+    const count=[...pending.values()].reduce((sum,n)=>sum+n,0);
+    intervals.push(count);
+    if (count>(peak?.pages??0))
+      demand.peak={present:intervals.length,pages:count,files:Object.fromEntries(pending)};
+    pending.clear();
+  }
   function read({name,offset,size}) {
     if (!name || !Number.isSafeInteger(offset) || offset<0 || !Number.isSafeInteger(size) ||
         size<0 || !Number.isSafeInteger(offset+size)) throw RangeError('invalid page read');
@@ -17,7 +31,10 @@ export function pageReuse(capacities=[512,1024,1536]) {
     for (let i=Math.floor(offset/pageBytes);i<Math.ceil((offset+size)/pageBytes);i++) {
       touches++;
       const first=!ids.has(i);
-      if (first) ids.set(i,unique++);
+      if (first) {
+        ids.set(i,unique++);
+        if (demand) demand.pending.set(file,(demand.pending.get(file)??0)+1);
+      }
       const key=ids.get(i);
       for (const cache of caches) {
         const hit=cache.lru.delete(key);
@@ -28,9 +45,11 @@ export function pageReuse(capacities=[512,1024,1536]) {
     }
   }
   function snapshot() {
-    return {pageBytes,touches,unique,files:Object.fromEntries(
+    const firstUse=demand && {baseline:demand.baseline,intervals:[...demand.intervals],
+      peak:demand.peak,pending:Object.fromEntries(demand.pending)};
+    return {pageBytes,touches,unique,...(firstUse?{firstUse}:{}),files:Object.fromEntries(
       [...files].map(([name,ids])=>[name,ids.size])),
       lru:caches.map(({pages,reloads})=>({pages,reloads,hits:touches-unique-reloads}))};
   }
-  return {read,snapshot};
+  return {read,snapshot,startDemand,present};
 }

@@ -108,6 +108,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
       const draws=frame.draws-lastDraw;
       lastDraw=frame.draws;
       build.presents++;
+      pages.present();
       if (bound && frame.colorClears && !newGame?.result.entry) {
         const run=frame.run;
         if (draws && bound()) {
@@ -164,6 +165,7 @@ for (let slice=0;slice<sliceLimit;slice++) {
     // This transition is observed only once. Keep the presentation cap.
     sliceLimit=slice+1+45000;
     build.startPresent=build.presents;
+    pages.startDemand();
     newGame.continueRun({noWorldFX});
   }
   if (stop.reason==='io') { await stop.ready; continue; }

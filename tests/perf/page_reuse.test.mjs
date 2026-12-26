@@ -17,3 +17,29 @@ test('logical page reuse respects boundaries, file identity and recency',()=>{
   assert.throws(()=>read('a',Number.MAX_SAFE_INTEGER,1),RangeError);
   assert.throws(()=>pageReuse([0]),RangeError);
 });
+
+test('first-use bursts exclude warm and reloaded pages and separate unfinished intervals',()=>{
+  const pages=pageReuse([1]);
+  const read=(name,offset,size=1)=>pages.read({name,offset,size});
+  read('A',0);
+  pages.present();
+  pages.startDemand();
+  pages.present();
+  read('b',65535,2);
+  read('a',0); // evicted but present at confirmation
+  read('B',65536);
+  read('C',0);
+  pages.present();
+  const before=pages.snapshot();
+  read('C',65536,3*65536); // same-size peak keeps the earlier attribution
+  pages.present();
+  read('B',131072);
+  const {unique,firstUse}=pages.snapshot();
+  assert.equal(unique,8);
+  assert.deepEqual(firstUse,{baseline:1,intervals:[0,3,3],peak:{present:2,pages:3,files:{b:2,c:1}},
+    pending:{b:1}});
+  assert.deepEqual(before.firstUse.intervals,[0,3]);
+  assert.deepEqual(before.firstUse.pending,{});
+  pages.startDemand();
+  assert.deepEqual(pages.snapshot().firstUse,{baseline:8,intervals:[],peak:null,pending:{}});
+});
