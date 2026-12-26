@@ -2065,6 +2065,27 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_pp_lighting_property(self):
+        from tools.analyze.renderer import pp_lighting_property
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='pp-lighting-property')
+        spans=[(0x47d3d1,0x47d3e4),(0x47a8e6,0x47a8f2),(0x5dce10,0x5dce24)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return pp_lighting_property(im,row,original_instructions(im,starts,mapping))
+        methods=verify(image)
+        self.assertEqual(len(methods),41)
+        self.assertEqual(methods[22],0x47e0e0)
+        for at in (0x47d3d2,0x47d3da,0x47a8e8,0x47a8ed,0x47a8ef,0x5dce11,
+                   0x65a3bc,0x65a418,0x65a464,0x47b681,0x65a460):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

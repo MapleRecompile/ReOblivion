@@ -331,6 +331,28 @@ def texture_resolver(image,row,ins):
     return methods
 
 
+def pp_lighting_property(image,row,ins):
+    source=int(row['sourceRva'],16)
+    table=int(row['tableVA'],16)
+    call=int(row['callRva'],16)
+    init=int(row['crtRva'],16)
+    t=table-BASE
+    require(t%4==0 and inside(RDATA,t-4,181) and word(image.data,t-4)==0 and
+            image.data[t+164:t+177]==b'Edge Falloff\0' and
+            ins(source-7)==('call','0x880400') and ins(source)==('mov',f'dword ptr [esi], {table:#x}') and
+            ins(source+6)==('mov','dword ptr [esi + 0x28c], ebx'),'bad PP lighting table')
+    methods=[word(image.data,t+4*i)-BASE for i in range(41)]
+    verify_destructor(image,methods[0],table)
+    require(all(inside(TEXT,m) and m%16==0 for m in methods) and
+            ins(init)==('push','0xb52288') and
+            verify_ni_type(image,'BSShaderPPLightingProperty',ins,init,methods[1])==0xb52130 and
+            ins(call-5)==('mov','eax, dword ptr [esi]') and ins(call-3)==('push','edi') and
+            ins(call-2)==('mov','ecx, esi') and ins(call)==('call','dword ptr [eax + 0x58]') and
+            ins(call+3)==('test','al, al') and ins(call+5)==('jne','0x87a93a') and methods[22]==0x47e0e0,
+            'bad PP lighting dispatch')
+    return methods
+
+
 def sky_property(image,row,ins):
     source=int(row['sourceRva'],16)
     table=int(row['tableVA'],16)

@@ -1309,5 +1309,13 @@
     "kind": "blend-slots",
     "sourceRva": "0x00312398",
     "evidence": "Sequence binding calls blend slots +152 and +156 to add and remove the input by index. Both registered transform and float blend tables use +164 to grow their 24-byte input array."
+  },
+  {
+    "kind": "pp-lighting-property",
+    "sourceRva": "0x0047D3D8",
+    "tableVA": "0x00A5A3C0",
+    "callRva": "0x0047A8EB",
+    "crtRva": "0x005DCE10",
+    "evidence": "After the first menu frames, the guest selects BSShaderPPLightingProperty slot 22 with the geometry in EDI. Its NiRTTI getter and deleting destructor identify the 41-slot table ending at the Edge Falloff label."
   }
 ]
