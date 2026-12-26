@@ -16,7 +16,7 @@
 
 [特效贴图检查点](reports/tes4-1.0.228-cb6aa2fb/effects-streamed.json)已在 Chrome 读回 13 张纹理、39 个上传层，覆盖 DXT1、DXT3、DXT5。6 个贴图成员触及 5 个 64 KiB 数据页，18 次客体读取没有引起重复传输。该快照在本机回环累计传输 18.49 MiB。[v86 转译器对照](docs/shaders.md)覆盖 970 个模块。后续补译已进入顶点声明与 ShadowLightShader 初始化。
 
-[来宾着色器创建](reports/tes4-1.0.228-cb6aa2fb/programs-streamed.json)覆盖 323,546 个入口的构建。原版在初始化过程中提交了 262 次创建请求，Chrome 通过本地 v86 D9WG 转译器创建了 253 个 WebGPU 模块。当前检查点仍未运行到实际场景绘制，尚无游戏帧率数据。
+[来宾着色器创建](reports/tes4-1.0.228-cb6aa2fb/programs-streamed.json)覆盖 328,323 个入口的构建。原版在初始化过程中提交了 533 次创建请求，Chrome 通过本地 v86 D9WG 转译器创建了 470 个 WebGPU 模块。当前检查点仍未运行到实际场景绘制，尚无游戏帧率数据。
 
 在已经生成下文的 A4 基线、完成环境配置后运行以下命令。
 
