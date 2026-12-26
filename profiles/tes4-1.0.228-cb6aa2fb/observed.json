@@ -34,5 +34,10 @@
     "kind": "crt-array-constructors",
     "arrays": 23,
     "evidence": "At 00962F7F the iterator called 0057D080, supplied by the C++ initializer at 009B9FE0. Only direct table members passing five constants qualify."
+  },
+  {
+    "kind": "format-states",
+    "rva": "0x005685ED",
+    "evidence": "Format state zero reached 00968784 while expanding the first relative path. A non-flag-writing store separates CMP and JA."
   }
 ]

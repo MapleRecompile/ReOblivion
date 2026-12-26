@@ -87,6 +87,25 @@ def copy_tables(image,graph):
             graph.add(target,'copy-table',r)
 
 
+def format_table(image,graph):
+    # This CRT parser uses PUSH/POP to load the bound and stores the state
+    # between CMP and JA. The generic switch matcher requires adjacent CMP/JA.
+    start=0x5685dc
+    sequence=[(op,args) for _,_,op,args in
+              image.md.disasm_lite(image.data[start:0x5685f4],BASE+start)]
+    require(sequence==[('push','7'),('sar','eax, 4'),('pop','ecx'),('cmp','eax, ecx'),
+                       ('mov','dword ptr [ebp - 0x70], eax'),('ja','0x968d19'),
+                       ('jmp','dword ptr [eax*4 + 0x968d42]')],'unexpected format switch')
+    table=0x568d42
+    require(0x5685ed in graph.known and not any(graph.sizes[table:table+32]),
+            'unexpected format table overlap')
+    graph.sizes[table:table+32]=bytes([TABLE])*32
+    for slot in range(table,table+32,4):
+        target=word(image.data,slot)-BASE
+        require(0x5685f4<=target<0x568d19,'bad format table target')
+        graph.add(target,'format-state',0x5685ed)
+
+
 def array_constructors(image,mapping):
     """Only accept five immediate arguments from a verified C++ initializer."""
     require(list(image.md.disasm_lite(image.data[0x562f7f:0x562f82],0x962f7f))==
@@ -130,6 +149,10 @@ def extend(image,mapping,seeds):
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
     for seed in seeds:
+        if seed['kind']=='format-states':
+            require(seed['rva']=='0x005685ED','different format dispatch')
+            format_table(image,g)
+            continue
         if seed['kind']=='crt-array-constructors':
             rows=list(array_constructors(image,mapping))
             require(len(rows)==seed['arrays'],'changed static array count')
