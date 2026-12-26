@@ -1,4 +1,4 @@
-// Read only after the trace stops. Scan for TileMenu roots once and
+// Inspect a suspended guest. Scan for TileMenu roots once and
 // require reciprocal ownership before interpreting subclass fields.
 const layouts=new Map([
   [0xa284c4,[1004,[1,2,3,4,5,6,7,14,8,91,16,18,20]]],
@@ -7,7 +7,7 @@ const layouts=new Map([
   [0xa291a4,[1044,[2,null,3,4,5,6,7,8]]]
 ]);
 
-export function menuSnapshot(guest,pools) {
+export function menuSnapshot(guest,pools,withRoot=false) {
   const mem=new DataView(guest.buffer,guest.byteOffset,guest.byteLength);
   const get=p=>mem.getUint32(p,true);
   const valid=(p,size)=>p>=0x10000 && p+size<=guest.length && !(p&3);
@@ -38,8 +38,23 @@ export function menuSnapshot(guest,pools) {
           }
         }
       }
-      matches.set(menu,{menuId,bound});
+      matches.set(menu,withRoot?{menuId,bound,root,menu}:{menuId,bound});
     }
   }
   return [...matches.values()];
+}
+
+// Find the main menu once, then revalidate only its root and seven parent
+// chains on each Present. A replaced owner or missing tile breaks continuity.
+export function mainMenuRun(guest,heap) {
+  const base=Number(heap.startVA),size=Number(heap.endVA)-base;
+  let pinned;
+  return ()=>{
+    const pools=pinned?[{base:pinned.root,size:0x48}]:[{base,size}];
+    const main=menuSnapshot(guest,pools,true).find(row=>row.menuId===1044);
+    if (main?.bound.join()!=='2,3,4,5,6,7,8' || (pinned && main.menu!==pinned.menu))
+      return null;
+    pinned??=main;
+    return main.bound;
+  };
 }

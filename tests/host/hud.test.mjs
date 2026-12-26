@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {menuSnapshot} from '../../tools/hud_snapshot.mjs';
+import {menuSnapshot,mainMenuRun} from '../../tools/hud_snapshot.mjs';
 
 test('HUD requires reciprocal menu ownership and unique descendants',()=>{
   const mem=new Uint32Array(0x20000/4);
@@ -36,4 +36,29 @@ test('HUD requires reciprocal menu ownership and unique descendants',()=>{
   assert.deepEqual(report(),[]);
   put(root+0x44,menu);
   assert.deepEqual(menuSnapshot(guest,[{base:menu,size:88},{base:menu,size:0xffffffff}]),[]);
+});
+
+test('menu continuity pins the first owner and checks all seven chains on every call',()=>{
+  const guest=new Uint8Array(0x20000),mem=new DataView(guest.buffer);
+  const put=(p,v)=>mem.setUint32(p,v,true);
+  const root=0x11004,tile=0x12000;
+  const next=mainMenuRun(guest,{startVA:0x10000,endVA:0x20000});
+  assert.equal(next(),null);
+  function install(owner) {
+    put(root,0xa273ac);
+    put(root+0x44,owner);
+    put(owner,0xa291a4);
+    put(owner+4,root);
+    put(owner+32,1044);
+    for (const i of [0,2,3,4,5,6,7]) {
+      put(owner+40+4*i,tile+32*i);
+      put(tile+32*i+16,root);
+    }
+  }
+  install(0x14000);
+  for (let i=0;i<120;i++) assert.deepEqual(next(),[2,3,4,5,6,7,8]);
+  put(tile+16,0);
+  assert.equal(next(),null);
+  install(0x15000);
+  assert.equal(next(),null);
 });

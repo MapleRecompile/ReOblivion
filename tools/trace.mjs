@@ -1,5 +1,5 @@
 import {pageReuse} from './perf/page_reuse.mjs';
-import {menuSnapshot} from './hud_snapshot.mjs';
+import {menuSnapshot,mainMenuRun} from './hud_snapshot.mjs';
 import {mockDisplay} from './display_fixture.mjs';
 import {createHash} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
@@ -19,6 +19,8 @@ const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
 mark('instantiate');
 const readStats={};
 const forms=process.argv.includes('--trace-forms');
+const menuRun=process.argv.includes('--menu-run');
+if (menuRun && !forms) throw Error('--menu-run requires --trace-forms');
 if (forms && !process.env.REOBLIVION_IMAGE) throw Error('--trace-forms requires REOBLIVION_IMAGE');
 const plugin=forms?(await import('../tests/host/test_plugin.mjs')).testPlugin():null;
 const pages=forms?pageReuse():null;
@@ -67,6 +69,8 @@ if (forms || process.argv.includes('--mock-renderer')) {
     const frame=build.frames={colorClears:0,depthStencilClears:0,draws:0,scissored:0};
     const {clear,drawIndexed}=target;
     let lastDraw=0;
+    const bound=menuRun?mainMenuRun(runtime.guest,layout.regions.heap):null;
+    if (bound) frame.run={count:0,draws:0};
     frame.menu=[];
     target.clear=(...args)=>{
       const result=clear(...args);
@@ -85,8 +89,18 @@ if (forms || process.argv.includes('--mock-renderer')) {
     target.present=()=>{
       if (build.graphUnavailable?.length && frame.menu.length<12)
         frame.menu.push([build.presents+1,frame.draws-lastDraw,frame.colorClears]);
+      const draws=frame.draws-lastDraw;
       lastDraw=frame.draws;
-      return ++build.presents>=180?{pending:'trace presentation limit'}:0;
+      build.presents++;
+      if (bound && frame.colorClears) {
+        const run=frame.run;
+        if (draws && bound()) {
+          if (!run.count) run.first=build.presents;
+          run.draws+=draws;
+          if (++run.count===120) return {pending:'120 menu presentations'};
+        } else if (run.count) return {pending:'menu continuity broken'};
+      }
+      return build.presents>=(menuRun?360:180)?{pending:'trace presentation limit'}:0;
     };
   }
   if (forms || process.argv.includes('--d9wg')) {
