@@ -17,7 +17,31 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
   com.ancestor(base,'7ea80c583c1d544d991db7d3e3c298ce',resource);
   com.define(texture,textureIID,methods,base);
   const {guest,get,put,span,retain,drop}=com;
-  const resources=new Map(),renderViews=new Map();
+  const resources=new Map(),renderViews=new Map(),bindings=new Map();
+  function release(row) {
+    if (--row.refs===0) row.dispose();
+  }
+  function bind(stage,ptr) {
+    if (stage>=16) return invalid;
+    const old=bindings.get(stage),next=resources.get(ptr);
+    if (ptr && (!next?.external || next.pool===2)) return invalid;
+    if (next) {
+      next.refs++;
+      bindings.set(stage,next);
+    } else bindings.delete(stage);
+    if (old) release(old);
+    return 0;
+  }
+  function clearBindings() {
+    for (const row of bindings.values()) release(row);
+    bindings.clear();
+  }
+  function sample(stage) {
+    const row=bindings.get(stage);
+    if (!row) return null;
+    if (row.locked() || (row.copy && !row.copy.ensure())) return false;
+    return row.sample();
+  }
   const side=Math.min(4096,limits.maxTextureDimension2D??4096);
   let created=0,cpuBytes=0,uploads=0,uploadedBytes=0,targets=0,targetBytes=0;
   function create(device,target,args,frame,initialize) {
@@ -147,6 +171,12 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
         backing.dispose();
         cpuBytes-=layout.bytes;
       }
+    }
+    const resource={copy:null,layout,locked,dispose,pool,refs:1,external:true,
+      sample:()=>({ptr:self,texture:gpu.texture,layout,lod})};
+    function close() {
+      resource.external=false;
+      release(resource);
       drop(device);
     }
     try {
@@ -156,14 +186,15 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
         if (initialize) levels.forEach((level,i)=>upload(i,region(layout,level)));
         copy=coreManagedCopy(allocate,destroy,locked,target.lost);
       }
-      self=com.make(texture,run,dispose);
+      self=com.make(texture,run,close);
     } catch (e) {
       gpu?.destroy();
       backing?.dispose();
       throw e;
     }
     retain(device);
-    resources.set(self,{copy,layout});
+    resource.copy=copy;
+    resources.set(self,resource);
     created++;
     if (render) { targets++; targetBytes+=layout.bytes; }
     else cpuBytes+=layout.bytes;
@@ -174,6 +205,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     for (const {copy} of resources.values()) copy?.evict();
     return 0;
   }
-  return {create,evict,renderView:ptr=>renderViews.get(ptr),hasTargets:()=>targets!==0,
+  return {create,evict,bind,clearBindings,sample,renderView:ptr=>renderViews.get(ptr),
+    hasTargets:()=>targets!==0 && [...resources.values()].some(r=>!r.pool && r.external),
     stats:()=>({live:resources.size,created,cpuBytes,uploads,uploadedBytes,targets,targetBytes})};
 }

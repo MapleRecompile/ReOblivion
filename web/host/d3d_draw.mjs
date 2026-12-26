@@ -3,7 +3,7 @@
 const invalid=0x8876086c;
 const unsupported=reason=>({pending:'D3D9 indexed draw: '+reason});
 
-export function indexedDraw(target,buffers,state,fvf,depth,color,args) {
+export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) {
   const [primitive,rawBase,min,count,start,primitives]=args,base=rawBase|0;
   if (!count || !primitives || primitives>0xfffff) return invalid;
   if (primitive!==4 || fvf!==0x102) return unsupported('topology or layout');

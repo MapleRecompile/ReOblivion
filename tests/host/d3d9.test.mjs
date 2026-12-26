@@ -807,3 +807,28 @@ test('triangle lists validate signed vertex bounds and preserve draw offsets acr
   assert.equal(dev(42),0);
   assert.equal(draw(),invalid);
 });
+
+test('texture bindings retain managed storage, reject incompatible pools and drop stale handles',()=>{
+  const {dev,texture,call,get,heap,stats,destroyed}=textureFixture();
+  assert.equal(texture(),0);
+  const tex=get(out+4);
+  assert.equal(dev(65,16,tex),invalid);
+  assert.equal(dev(65,0,get(out)),invalid);
+  assert.equal(dev(65,0,tex),0);
+  assert.equal(dev(65,0,tex),0);
+  assert.equal(dev(65,1,tex),0);
+  assert.equal(texture(2,2,1,21,2),0);
+  const system=get(out+4);
+  assert.equal(dev(65,0,system),invalid);
+  assert.equal(call(system,2,[]).eax,0);
+  assert.equal(call(tex,2,[]).eax,0);
+  assert.equal(dev(65,2,tex),invalid);
+  assert.equal(dev(65,0,0),0);
+  assert.equal(destroyed(),0);
+  assert.equal(dev(5),0);
+  assert.equal(destroyed(),1);
+  assert.equal(stats().live,1);
+  assert.equal(dev(16,p),0);
+  assert.equal(stats().live,0);
+  assert.equal(heap.stats().used,0);
+});

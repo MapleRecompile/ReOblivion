@@ -137,7 +137,8 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'DrawIndexedPrimitive':
           if (!scene) return invalid;
           if (target.lost()) return lost;
-          return indexedDraw(target,buffers,state,fvf,depth,color,args);
+          return indexedDraw(target,buffers,textures,state,fvf,depth,color,args);
+        case 'SetTexture': return target.lost()?lost:textures.bind(a,b);
         case 'SetStreamSource': return target.lost()?lost:buffers.bind(a,b,c,d);
         case 'SetIndices': return target.lost()?lost:buffers.bind(-1,a);
         case 'SetFVF':
@@ -186,6 +187,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           const result=target.resize(next[0],next[1]);
           if (result!==0) return result;
           state=deviceState(com,next[0],next[1]);
+          textures.clearBindings();
           buffers.clearBindings();
           fvf=0;
           buffers.evict();
@@ -224,6 +226,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       }
     }
     live=com.make(device,run,()=>{
+      textures.clearBindings();
       buffers.clearBindings();
       fvf=0;
       live=0;
