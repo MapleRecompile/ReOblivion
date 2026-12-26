@@ -121,5 +121,11 @@
       "0x00005B39"
     ],
     "evidence": "The registered WndProc dispatches messages 2 through 0x47 using a guarded byte index into the five-entry handler table."
+  },
+  {
+    "kind": "argument",
+    "rva": "0x00003AD0",
+    "sourceRva": "0x00003D3C",
+    "evidence": "WinMain input initialization pushes this stdcall device enumeration callback for IDirectInput8A slot 4 at 00403D4A. It checks DIDEVICEINSTANCEA.dwDevType and returns with ret 8."
   }
 ]
