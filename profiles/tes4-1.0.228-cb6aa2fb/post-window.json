@@ -377,5 +377,14 @@
     "tableVA": "0x00A4204C",
     "callRva": "0x002FD4CC",
     "evidence": "After the IOManager result, release at 006FD4BC decrements the reference count at +4 and destroys the receiver only at zero. The next dword belongs to a different deleting destructor with a separate vptr."
+  },
+  {
+    "kind": "ni-table",
+    "class": "NiSourceCubeMap",
+    "tableVA": "0x00A3F1D8",
+    "entries": 24,
+    "sourceRva": "0x0033EEAD",
+    "crtRva": "0x005CBFF0",
+    "evidence": "After the renderer's slot 0x10C returns failure, the cube map allocation path calls slot 0 with delete flag 1. The CRT descriptor, zero prefix and adjacent class label bound all 24 methods."
   }
 ]
