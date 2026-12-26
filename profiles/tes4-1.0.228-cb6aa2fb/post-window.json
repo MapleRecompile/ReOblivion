@@ -915,5 +915,12 @@
     "tableVA": "0x00A38BB4",
     "callRva": "0x002DDAF8",
     "evidence": "After the first two indexed draws the packer at 00AE7240 uses the same three-argument slot 2. Slot 9 clears this singleton before the base destructor. The packer walks the NiTriShapeData type chain and stores triangle-list type 4."
+  },
+  {
+    "kind": "texture-resolver",
+    "sourceRva": "0x002DFA6F",
+    "callRva": "0x002D707F",
+    "tableVA": "0x00A386B8",
+    "evidence": "Renderer +8B8 slot 2 resolves a texture before stage binding. Three stack byte outputs are cleared before the null input return. Its constructor and destructor pair AddRef and Release on the renderer device at +280."
   }
 ]

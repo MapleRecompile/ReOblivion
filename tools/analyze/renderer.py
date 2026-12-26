@@ -294,6 +294,31 @@ def singleton_geometry(image,row,ins):
     return methods
 
 
+def texture_resolver(image,row,ins):
+    t=int(row['tableVA'],16)-BASE
+    source=int(row['sourceRva'],16)
+    call=int(row['callRva'],16)
+    def code(a,b):
+        return [(m,x) for _,_,m,x in image.md.disasm_lite(image.data[a:b],BASE+a)]
+    require(t%4==0 and inside(RDATA,t,24) and word(image.data,t+20)==0 and
+            ins(source)==('mov',f'dword ptr [esi], {BASE+t:#x}') and
+            ins(source+9)==('mov','eax, dword ptr [eax + 0x280]') and
+            ins(source+15)==('mov','dword ptr [esi + 8], eax') and
+            ins(source+21)==('call','dword ptr [ecx + 4]'),'texture resolver device reference')
+    methods=[word(image.data,t+4*i)-BASE for i in range(5)]
+    require(methods==[0x2dfaa0,0x2dfa90,0x2dfae0,0x2dfc50,0x2dfd20] and
+            code(0x2dfaa3,0x2dfab2)==[('mov','eax, dword ptr [esi + 8]'),ins(source),
+                ('mov','ecx, dword ptr [eax]'),('push','eax'),('call','dword ptr [ecx + 8]')],
+            'texture resolver destructor')
+    require(ins(call-24)==('mov','ecx, dword ptr [ecx + 0x8b8]') and
+            code(call-18,call)==[('mov','edx, dword ptr [ecx]'),('lea','edi, [esp + 0x10]'),
+                ('push','edi'),('lea','edi, [esp + 0xf]'),('push','edi'),('lea','edi, [esp + 0x12]'),
+                ('push','edi'),('push','eax')] and ins(call)==('call','dword ptr [edx + 8]') and
+            code(0x2dfaf6,0x2dfaff)==[('mov',f'byte ptr [{reg}], 0') for reg in ('eax','ecx','edx')] and
+            code(0x2dfb05,0x2dfb08)==[('ret','0x10')],'texture resolver status outputs')
+    return methods
+
+
 def implicit_depth(image,row,ins):
     table=int(row['tableVA'],16)
     source=int(row['sourceRva'],16)

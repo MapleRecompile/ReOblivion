@@ -837,6 +837,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_texture_resolver(self):
+        from tools.analyze.renderer import texture_resolver
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='texture-resolver')
+        spans=[(0x2d7061,0x2d7082),(0x2dfa6b,0x2dfa87)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return texture_resolver(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image)[2],0x2dfae0)
+        for at in (0x2dfa71,0x2dfa86,0x6386c0,0x6386cc,0x2dfab1,0x2d7069,0x2d707c,0x2d7081,0x2dfaf8,0x2dfb06):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

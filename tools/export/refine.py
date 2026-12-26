@@ -12,7 +12,7 @@ from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
-from tools.analyze.renderer import (singleton_geometry, render_pass, original_instructions, ni_table, render_states, renderer_maps,
+from tools.analyze.renderer import (texture_resolver, singleton_geometry, render_pass, original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
@@ -667,10 +667,11 @@ def extend(image,mapping,seeds):
             if r is not None and r<g.text[1]:
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
-    pass_table=None
-    singleton=None
-    geometry=None
-    depth=None
+    # Keep dependency order independent of the order in the profile.
+    dispatch_checks={'geometry-manager':geometry_manager,'render-pass':render_pass,
+                     'singleton-geometry':singleton_geometry,'implicit-depth':implicit_depth,
+                     'texture-resolver':texture_resolver}
+    dispatch_rows={}
     render_buffer=None
     programs=None
     constants=None
@@ -692,21 +693,10 @@ def extend(image,mapping,seeds):
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
             continue
-        if seed['kind']=='render-pass':
-            require(pass_table is None,'duplicate render-pass')
-            pass_table=seed
-            continue
-        if seed['kind']=='singleton-geometry':
-            require(singleton is None,'duplicate singleton-geometry')
-            singleton=seed
-            continue
-        if seed['kind']=='geometry-manager':
-            require(geometry is None,'duplicate geometry manager')
-            geometry=seed
-            continue
-        if seed['kind']=='implicit-depth':
-            require(depth is None,'duplicate depth binding')
-            depth=seed
+        if seed['kind'] in dispatch_checks:
+            kind=seed['kind']
+            require(kind not in dispatch_rows,'duplicate '+kind)
+            dispatch_rows[kind]=seed
             continue
         if seed['kind']=='rendered-texture':
             require(render_buffer is None,'duplicate rendered texture')
@@ -889,25 +879,13 @@ def extend(image,mapping,seeds):
         g.discover_tables()
         require(g.switches.keys()==approved_switches,'unguarded switch or overlapping table')
         g.walk()
-    if geometry:
+    for kind,check in dispatch_checks.items():
+        if kind not in dispatch_rows:
+            continue
+        row=dispatch_rows[kind]
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
-        for r in geometry_manager(image,geometry,ins):
-            g.add(r,'geometry-manager',int(geometry['sourceRva'],16))
-        g.walk()
-    if pass_table:
-        ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
-        for r in render_pass(image,pass_table,ins):
-            g.add(r,'render-pass',int(pass_table['sourceRva'],16))
-        g.walk()
-    if singleton:
-        ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
-        for r in singleton_geometry(image,singleton,ins):
-            g.add(r,'singleton-geometry',int(singleton['sourceRva'],16))
-        g.walk()
-    if depth:
-        ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
-        for r in implicit_depth(image,depth,ins):
-            g.add(r,'implicit-depth',int(depth['sourceRva'],16))
+        for r in check(image,row,ins):
+            g.add(r,kind,int(row['sourceRva'],16))
         g.walk()
     if texture_data:
         for r in source_texture_data(image,g,texture_data,original_instructions(image,starts,mapping)):
