@@ -96,10 +96,14 @@ export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalida
   const kernel={
     words:name=>entries.get(name),
     call(name,[a,b,c,d,e,f],thread,frame) {
-      let path,target;
+      let path,target,directory=false;
       try {
         let source=text(name==='GetPrivateProfileIntA'?d:name==='GetPrivateProfileStringA'?f:a);
         if (name==='CreateDirectoryA') source=source.replace(/[\\/]$/,'');
+        if (name==='GetFileAttributesA' && /[\\/]$/.test(source)) {
+          directory=true;
+          source=source.slice(0,-1);
+        }
         path=absolute(source);
         if (name==='CopyFileA') target=absolute(text(b));
       } catch { return {pending:'unverified profile path'}; }
@@ -118,6 +122,11 @@ export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalida
       }
       if (name==='GetFileAttributesA') {
         if (dirs.has(path)) return {eax:16};
+        if (directory && mount && path.startsWith(root+'\\data\\')) {
+          const rel=path.slice(root.length+1);
+          return mount.has(rel) && mount.stat(rel).directory?{eax:16}:{eax:0xffffffff,error:3};
+        }
+        if (directory) return {pending:'unmounted directory attributes'};
         if (path===absolute('ArchiveInvalidation.txt'))
           return archiveInvalidation instanceof Uint8Array?{eax:32}:{eax:0xffffffff,error:2};
         if (mount && path.startsWith(root+'\\') &&

@@ -127,3 +127,18 @@ test('install mesh probes do not alias mod files or fetch data',async()=>{
   for (const p of ['Meshes/../test.nif','Meshes/file.dll','Meshes2/test.nif','Z:/Meshes/a.nif'])
     assert.ok(attr(p).pending);
 });
+
+test('trailing separators probe only actual directories below Data',async()=>{
+  const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
+  const path='Data/Sound/fx/ui/menu/focus/example.wav';
+  const mount=mountReadOnly([{id:'mod',source:{files:[{path,bytes:1}],
+    readAt(){throw Error('metadata only');}}}],1);
+  const {kernel,put}=fixture({mount});
+  const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);
+  assert.deepEqual(attr('data\\sound\\fx\\ui\\menu\\focus\\'),{eax:16});
+  assert.deepEqual(attr('Data/Sound/'),{eax:16});
+  for (const p of [path+'/', 'Data/Sound/not-here/'])
+    assert.deepEqual(attr(p),{eax:0xffffffff,error:3});
+  for (const p of ['Data/Sound//','Data/../','Data//Sound/','Z:/Data/Sound/'])
+    assert.ok(attr(p).pending);
+});
