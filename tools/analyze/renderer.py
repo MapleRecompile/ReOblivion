@@ -123,6 +123,37 @@ def verify_destructor(image,entry,addr):
     raise ValueError('destructor does not restore table')
 
 
+def vertex_declaration(image,row,starts,mapping):
+    """Bound the declaration builder from the allocator to the D3D9 call."""
+    ins=original_instructions(image,starts,mapping)
+    addr=int(row['tableVA'],16)
+    t=addr-BASE
+    require(row['entries']==30 and t%4==0 and inside(RDATA,t-4,133) and
+            word(image.data,t-4)==0 and image.data[t+120:t+129]==b'UNKNOWN!\0' and
+            ins(int(row['sourceRva'],16))==('mov',f'dword ptr [esi], {addr:#x}') and
+            ins(0x2d5e50)==('mov','dword ptr [esi + 0x2c], 0') and
+            ins(0x2d5e57)==('mov','dword ptr [esi + 0x30], 0'),'bad declaration vtable')
+    require(ins(0x474258)==('mov','ecx, dword ptr [ebp]') and
+            ins(0x474268)==('mov','eax, dword ptr [ecx]') and
+            ins(0x47426c)==('call','dword ptr [eax + 0x50]') and
+            ins(0x47427e)==('call','dword ptr [edx + 0x50]'),'bad declaration dispatch')
+    methods=[word(image.data,t+4*i)-BASE for i in range(30)]
+    require(all(inside(TEXT,r) and r%16==0 for r in methods) and methods[0]==0x2d5e80 and
+            methods[19:21]==[0x2d48f0,0x2d47e0] and methods[29]==0x2d5ed0,
+            'wrong declaration method')
+    def decode(a,b):
+        return [(m,x) for _,_,m,x in image.md.disasm_lite(image.data[a:b],BASE+a)]
+    dtor=decode(methods[0],0x2d5ec6)
+    require(dtor[2:6]==[('mov','eax, dword ptr [esi + 0x2c]'),('push','eax'),
+            ('mov',f'dword ptr [esi], {addr:#x}'),('call','0x401ec0')] and
+            dtor[-1]==('ret','4'),'bad declaration destructor')
+    require(decode(0x2d6058,0x2d606c)==[('mov','edx, dword ptr [esi + 0x2c]'),
+            ('mov','eax, dword ptr [esi + 0x10]'),('mov','ecx, dword ptr [eax]'),
+            ('lea','edi, [esi + 0x30]'),('push','edi'),('push','edx'),('push','eax'),
+            ('call','dword ptr [ecx + 0x158]')],'wrong declaration device slot')
+    return methods
+
+
 def program_factory(image,row,starts,mapping):
     ins=original_instructions(image,starts,mapping)
     t=int(row['tableVA'],16)

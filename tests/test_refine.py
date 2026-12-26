@@ -10,7 +10,7 @@ from tools.export.refine import verify_seed, extend
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, source_texture_data,
-                                    READERS, image_readers, dds_header)
+                                    READERS, image_readers, dds_header, vertex_declaration)
 from tools.analyze.cfg import INTERIOR
 
 
@@ -521,6 +521,25 @@ class Evidence(unittest.TestCase):
         sizes[0x33cdc0]=0
         with self.assertRaisesRegex(ValueError,'unexpected pixel callbacks'):
             pixel_loops(image,graph)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_declaration_checks_receiver_destructor_and_device_call(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='vertex-declaration')
+        spans=[(0x2d5e41,0x2d5e67),(0x474258,0x47426f),(0x47426f,0x474281)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        verify=lambda im,seed:vertex_declaration(im,seed,starts,mapping)
+        self.assertEqual(verify(image,row)[20],0x2d47e0)
+        for bad in ({'entries':31},{'tableVA':'0x00A37974'},{'sourceRva':'0x002D5E4B'}):
+            with self.assertRaises(ValueError):
+                verify(image,row | bad)
+        for at in (0x2d5e4c,0x2d5e89,0x47426e,0x474280,0x6379c0,0x6379e8,0x2d6068):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md),row)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_program_factory_requires_the_two_renderer_requests(self):

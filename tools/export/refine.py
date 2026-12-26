@@ -15,7 +15,7 @@ from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
-                                    source_texture_data, image_readers, dds_header)
+                                    source_texture_data, image_readers, dds_header, vertex_declaration)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -493,6 +493,10 @@ def extend(image,mapping,seeds):
                     'invalid pixel converter table')
             for i in range(5):
                 g.add(word(image.data,table-BASE+i*4)-BASE,'pixel-converter',source)
+            continue
+        if seed['kind']=='vertex-declaration':
+            for r in vertex_declaration(image,seed,starts,mapping):
+                g.add(r,'vertex-declaration',int(seed['sourceRva'],16))
             continue
         if seed['kind']=='program-factory':
             for r in program_factory(image,seed,starts,mapping):

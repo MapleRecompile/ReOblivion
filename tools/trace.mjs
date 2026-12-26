@@ -42,7 +42,7 @@ let failedReservations=0;
 const history=new Array(128);
 let serial=0;
 let stop;
-for (let slice=0;slice<2048;slice++) {
+for (let slice=0;slice<8192;slice++) {
   try {
     stop=runtime.run({limit:2048,observe(r){
       if (r.symbol==='@com!IDirectSound8#4.GetCaps') {

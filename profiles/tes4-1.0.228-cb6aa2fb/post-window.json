@@ -440,5 +440,19 @@
     "kind": "image-readers",
     "sourceRva": "0x0033C2AC",
     "evidence": "The converter walks a list of five registered readers. Each tests the filename suffix via slot 1. On a DDS match the file and destination are passed to slot 2 at 0073C2DE. Its call to slot 3 checks the DDS signature."
+  },
+  {
+    "kind": "vertex-declaration",
+    "tableVA": "0x00A37970",
+    "sourceRva": "0x002D5E4A",
+    "entries": 30,
+    "evidence": "The renderer calls slot 20 repeatedly at 0087426C and 0087427E to populate declaration fields. The destructor frees +2C and restores the vptr. Slot 29 passes the element list at +2C and output at +30 to device slot 86."
+  },
+  {
+    "kind": "guarded-switches",
+    "sites": [
+      "0x002D47F0"
+    ],
+    "evidence": "The declaration helper compares ESI against 14 before dispatching to the 15 element usage mappings. An invalid value returns false."
   }
 ]
