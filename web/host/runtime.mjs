@@ -1,3 +1,4 @@
+import {windowClasses} from './windows.mjs';
 import {fileSearch} from '../vfs/search.mjs';
 import {readFiles} from '../vfs/read_files.mjs';
 import {registry} from './registry.mjs';
@@ -38,7 +39,8 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const hive=registry(guest);
   const files=readFiles(guest,profile,process,sync);
   const search=fileSearch(guest,profile);
-  const providers=[...services,files,search,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest)];
+  const gui=windowClasses(guest);
+  const providers=[...services,gui.user,gui.gdi,files,search,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest)];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   w.initialize_sections();
