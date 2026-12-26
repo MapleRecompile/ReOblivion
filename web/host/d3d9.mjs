@@ -97,5 +97,5 @@ export function direct3D(com,{bc=false,limits={}}={},windows=new Map(),reserve) 
   const provider={dll:'d3d9.dll',dynamic:['Direct3DCreate9'],loadRequired:true,
     words:n=>n==='Direct3DCreate9'?1:undefined,
     call:(symbol,[version])=>version===32?com.make(name,run):0};
-  return {provider,attach:devices.attach,textureStats:devices.textureStats};
+  return {provider,attach:devices.attach,stateStats:devices.stateStats,textureStats:devices.textureStats};
 }

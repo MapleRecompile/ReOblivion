@@ -1,3 +1,4 @@
+import {deviceState} from './d3d_state.mjs';
 import {textureFactory} from './d3d_texture.mjs';
 
 // Only implemented slots can return to the guest. A reserved slot reads the
@@ -17,7 +18,8 @@ const deviceSlots=slots(119,{
   37:['SetRenderTarget',3],38:['GetRenderTarget',3],39:['SetDepthStencilSurface',2],
   40:['GetDepthStencilSurface',2],41:['BeginScene',1],42:['EndScene',1],43:['Clear',7],
   47:['SetViewport',2],48:['GetViewport',2],57:['SetRenderState',3],58:['GetRenderState',3],
-  65:['SetTexture',3],67:['SetTextureStageState',4],69:['SetSamplerState',4],
+  65:['SetTexture',3],66:['GetTextureStageState',4],67:['SetTextureStageState',4],
+  68:['GetSamplerState',4],69:['SetSamplerState',4],
   81:['DrawPrimitive',4],82:['DrawIndexedPrimitive',7],118:['CreateQuery',3]
 });
 const chainSlots=slots(10,{3:['Present',6],4:['GetFrontBufferData',2],5:['GetBackBuffer',4],
@@ -33,7 +35,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
   com.define(chain,'f2504979fcad8a45905e10a10b0b503b',chainSlots);
   com.define(surface,'3aaffb0cf69f9a4299b3a2796af8b89b',surfaceSlots,'IDirect3DResource9');
   const {get,put,span,retain,drop}=com;
-  let target,live=0;
+  let target,state,live=0;
   function attach(display) {
     if (target || !['resize','clear','present','lost','close'].every(k=>typeof display?.[k]==='function'))
       throw Error('invalid display attachment');
@@ -63,6 +65,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     const resize=target.resize(params[0],params[1]);
     if (resize!==0) return resize;
     let scene=false,swap=0;
+    state=deviceState();
     // Each implicit attachment has one live COM view while externally held.
     // Device and swap-chain queries for the back buffer alias that same view.
     const attachments=[0,0];
@@ -130,6 +133,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if (!next) return invalid;
           const result=target.resize(next[0],next[1]);
           if (result!==0) return result;
+          state=deviceState();
           textures.evict();
           params=next;
           for (const offset of [0,4,12]) put(a+offset,0);
@@ -153,10 +157,12 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if ((c&2) && !(z>=0 && z<=1)) return invalid;
           return target.lost()?lost:target.clear(c,d,z,f);
         }
+        default: return state.call(method,a,b,c);
       }
     }
     live=com.make(device,run,()=>{
       live=0;
+      state=undefined;
       target.close();
       drop(owner);
     });
@@ -164,5 +170,5 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     put(out,live);
     return 0;
   }
-  return {create,attach,textureStats:textures.stats};
+  return {create,attach,stateStats:()=>state?.stats(),textureStats:textures.stats};
 }
