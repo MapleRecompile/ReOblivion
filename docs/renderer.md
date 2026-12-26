@@ -707,3 +707,11 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [独立测试](../tests/host/simple_phantom.mjs)经原版表 00A4BDD8 执行形状替换。未挂入世界时，检查旧形状引用、重复赋值、借用形状和空监听器清理。世界锁定时，检查类型 5 的延迟操作持有两个对象，当前形状不变。单测未执行后续解锁。槽 7 查询重叠列表时只写一个结果字节。
 
 构建含 372,871 个基本块和 338 个分派单元。[Chrome WebGPU](../reports/tes4-1.0.228-cb6aa2fb/phantom-streamed.json)的 16 次加载呈现耗时 8,115 ms，收到 10,293,599 B，1 秒峰值 2,073,600 B。相同 Wasm 的[模拟显示跟踪](../reports/tes4-1.0.228-cb6aa2fb/phantom-local-trace.json)从第 207 次到第 304 次呈现。过滤器通过后，007C1849 调用世界对象偏移 0x6C 处的监听器。虚表 00A40288 的槽 2 指向尚未映射的 007C2930。
+
+### 碰撞监听器、避障盒与 MOPP 字节码
+
+[重叠事件测试](../tests/host/pair_listener.mjs)验证过滤器拒绝、单侧和双侧监听器、添加与移除。该构建通过 [Chrome WebGPU 加载测试](../reports/tes4-1.0.228-cb6aa2fb/overlap-streamed.json)，[模拟加载](../reports/tes4-1.0.228-cb6aa2fb/overlap-local-trace.json)继续到虚表 00A3B380 的槽 5。随后恢复 AABB 基类的 12 个槽与避障盒派生类的 16 个槽。两类的包围盒复制都通过了带符号零、无穷大、NaN 位模式及输出两端边界测试。
+
+[避障盒构建](../reports/tes4-1.0.228-cb6aa2fb/avoid-local-trace.json)在操作码 40 处跳到 008331DC。该跳转没有压入返回地址。第一处 MOPP 查询恢复后，[模拟跟踪](../reports/tes4-1.0.228-cb6aa2fb/mopp-local-trace.json)在相同操作码处到达另一解释器的 008371EC。[同版 Chrome 测试](../reports/tes4-1.0.228-cb6aa2fb/mopp-streamed.json)在新游戏加载前 16 次呈现期间接收 10,948,959 B。
+
+四个解释器从 00832A12、008367D4、00836F30、00837990 读取操作码。每处都有独立的 32 项目标表，随后是内容相同的 108 B 映射。[分析器](../tools/analyze/havok.py)验证比较、缺省跳转、表摘要、代码与数据边界及可能绕过检查的入口。[Wasm 测试](../tests/host/mopp_query.mjs)遍历四处的所有字节值，核对分支入口，另外执行第一处解释器的结束和三个轴向操作码。其余分支仍需结合真实数据验证语义。

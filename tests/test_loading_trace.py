@@ -14,7 +14,8 @@ class LoadingTraceTests(unittest.TestCase):
         for name, strips, assets in [('new-game', False, False), ('loading-strips', True, False),
                                      ('loading-assets', True, True), ('sphere', True, True),
                                      ('release', True, True), ('widths', True, True), ('streams', True, True),
-                                     ('malleable', True, True), ('phantom', True, True)]:
+                                     ('malleable', True, True), ('phantom', True, True),
+                                     ('overlap', True, True), ('mopp', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -69,6 +70,22 @@ class LoadingTraceTests(unittest.TestCase):
             candidate=local['stop']['candidates'][0]
             self.assertEqual((candidate['base'],candidate['offset']),(table,8))
             self.assertEqual(local['frames']['strips'],local['presentCalls']-local['startPresent'])
+
+    def test_loading_call_counts_and_mopp_dispatch(self):
+        for stage,pc in [('overlap','0x79ed90'),('avoid','0x8331dc'),('mopp','0x8371ec')]:
+            local=json.loads((REPORT/f'{stage}-local-trace.json').read_bytes())
+            self.assertEqual(local['stop']['pc'],pc)
+            if stage!='avoid':
+                self.assertEqual(recorded(stage)['engine']['wasmSha256'],local['wasmSha256'])
+            if stage!='overlap':
+                self.assertEqual(local['stop']['opcode'],40)
+                self.assertNotIn('returnPC',local['stop'])
+            calls=local['loadingCalls']
+            top=calls['top']
+            self.assertEqual(len(top),12)
+            self.assertEqual(calls['total'],sum(row['count'] for row in top)+calls['other'])
+            self.assertEqual({r['name'] for r in top[:3]},
+                             {'kernel32.dll!'+s for s in ('GetLastError','SetLastError','TlsGetValue')})
 
     def test_index_restart_cache(self):
         sessions=recorded('index-cache')
