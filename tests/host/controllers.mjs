@@ -38,3 +38,42 @@ for (const order of [[],[manager],[multi,manager],[manager,multi]]) {
   }
 }
 console.log('translated controller chains passed');
+
+// Drive the active multi-target path. Each blend reads one cached transform.
+// Changing the target's update bit must leave its old local transform intact.
+const blends=owner+1024,targets=blends+128;
+put(multi+8,8);
+put(multi+0x3c,blends);
+put(multi+0x40,targets);
+put(multi+0x44,2);
+const f32=(p,n)=>new Float32Array(mem.buffer,mem.byteOffset+p,n);
+for (let i=0;i<2;i++) {
+  const b=blends+48*i,t=owner+2048+i*512,source=owner+3200+i*128;
+  put(targets+4*i,t);
+  put(b,0xa3d8b0);
+  mem.setUint8(b+14,1);
+  put(b+24,source);
+  put(source,0xa423f8);
+  mem.setFloat32(source+8,0.5,true);
+  f32(source+12,8).set([1+i,2+i,-3-i,...(i?[0,0,0,2]:[1,0,0,0]),i?-2:1]);
+}
+for (let mask=0;mask<4;mask++) {
+  for (let i=0;i<2;i++) {
+    const t=mem.getUint32(targets+4*i,true);
+    put(t+0x100,mask&(1<<i)?2:0);
+    f32(t+0x118,13).fill(77);
+  }
+  w.enter(0x7294a0);
+  const sp=r[4];
+  r[1]=multi;
+  mem.setFloat32(sp+4,0.5,true);
+  assert.equal(w.run(512),1,'update stopped at '+w.pc().toString(16));
+  assert.equal(r[4],sp+8);
+  for (let i=0;i<2;i++) {
+    const t=mem.getUint32(targets+4*i,true);
+    const sign=i?-1:1;
+    const expected=mask&(1<<i)?[sign,0,0,0,sign,0,0,0,1,1+i,2+i,-3-i,i+1]:Array(13).fill(77);
+    assert.deepEqual(Array.from(f32(t+0x118,13),n=>n+0),expected);
+  }
+}
+console.log('translated target flags, position, normalized rotation and scale passed');

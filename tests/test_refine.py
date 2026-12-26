@@ -1879,6 +1879,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_transform_updates(self):
+        from tools.analyze.nif import transform_updates
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='transform-updates')
+        spans=[(0x323c88,0x323c92),(0x375f78,0x375f7e),(0x329532,0x329550),
+               (0x3295ea,0x3295fa)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return transform_updates(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x324350,0x376430])
+        for at in (0x323c8a,0x375f7a,0x63d8fc,0x642444,0x329534,0x329547,0x3295f1,
+                   0x32435a,0x32436f,0x32439b,0x323e17,0x324191):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

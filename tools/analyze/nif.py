@@ -345,3 +345,31 @@ def controller_updates(image,row,ins):
                 'bad controller update frame')
         entries.append(r)
     return entries
+
+
+def transform_updates(image,row,ins):
+    require(int(row['sourceRva'],16)==0x329545 and
+            ins(0x323c88)==('mov','dword ptr [esi], 0xa3d8b0') and
+            ins(0x375f78)==('mov','dword ptr [esi], 0xa423f8') and
+            word(image.data,0x63d8b0+76)==0x724350 and
+            word(image.data,0x6423f8+76)==0x776430,'bad transform interpolators')
+    require(ins(0x329532)==('mov','edx, dword ptr [esi + 0x3c]') and
+            ins(0x329539)==('push','ebp') and ins(0x32953a)==ins(0x329544)==('push','eax') and
+            ins(0x32953f)==('lea','ecx, [edx + ebx]') and ins(0x329542)==('mov','edx, dword ptr [ecx]') and
+            ins(0x329545)==('call','dword ptr [edx + 0x4c]') and
+            ins(0x329548)==('test','al, al') and ins(0x32954a)==('je','0x7295ea') and
+            ins(0x3295ef)==('add','ebx, 0x30') and ins(0x3295f4)==('jl','0x729513'),
+            'bad transform dispatch')
+    def block(a,b):
+        return {r-BASE:(op,arg) for r,_,op,arg in image.md.disasm_lite(image.data[a:b],BASE+a)}
+    blend=block(0x324350,0x3243aa)
+    single=block(0x323e00,0x323e18)
+    many=block(0x32417a,0x324192)
+    require(blend.get(0x324353)==('mov','cl, byte ptr [esi + 0xe]') and
+            blend.get(0x324358)==('cmp','cl, 1') and blend.get(0x32435b)==('jne','0x72437e') and
+            blend.get(0x32436e)==('call','0x723db0') and blend.get(0x32439a)==('call','0x723e90') and
+            blend.get(0x32437b)==blend.get(0x3243a7)==('ret','0xc') and
+            single.get(0x323e04)==('mov','ecx, dword ptr [ecx + 0x18]') and
+            single.get(0x323e15)==('call','dword ptr [edx + 0x4c]') and
+            many.get(0x32418f)==('call','dword ptr [eax + 0x4c]'),'bad blend inputs')
+    return [0x324350,0x376430]
