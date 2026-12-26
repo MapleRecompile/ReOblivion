@@ -100,3 +100,26 @@ def world_filter(image,row,ins):
         ('call','dword ptr [eax + 0x14]'),('mov','eax, esi'),('pop','esi'),('ret','4')],
         'bad filter destructor')
     return [0x34cb80]
+
+
+def sweep_methods(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(ins(site)==('mov','dword ptr [esi], 0xa4bab0') and
+            ins(0x2f7442)==('mov','ecx, dword ptr [edi + 0x64]') and
+            ins(0x2f7445)==('mov','edx, dword ptr [ecx]') and
+            all(ins(a)==('push','eax') for a in (0x2f744b,0x2f7450,0x2f7455)) and
+            ins(0x2f7456)==('call','dword ptr [edx + 0x34]'),'bad broadphase query')
+    t=0x64bab0
+    methods=[word(image.data,t+4*i)-BASE for i in range(18)]
+    require(image.data[t-16:t-4]==b'3AxisSweep\0\0' and word(image.data,t-4)==0x41300000 and
+            word(image.data,t+72)==0x34000000 and
+            all(not r%16 and inside(TEXT,r) for r in methods) and
+            methods[0]==0x3ce8d0 and methods[13]==0x3c9550,'bad sweep table or boundaries')
+    require(code(image,0x7ce8d0,0x7ce8f8)==[
+        ('push','esi'),('mov','esi, ecx'),('call','0x7cd4c0'),('test','byte ptr [esp + 8], 1'),
+        ('je','0x7ce8f2'),('movzx','edx, word ptr [esi + 4]'),('mov','ecx, dword ptr [0xb49468]'),
+        ('mov','eax, dword ptr [ecx]'),('push','0x1e'),('push','edx'),('push','esi'),
+        ('call','dword ptr [eax + 0x14]'),('mov','eax, esi'),('pop','esi'),('ret','4')] and
+        code(image,0x7cd4c0,0x7cd4d9)[-1]==('mov','dword ptr [esi], 0xa4bab0'),
+        'bad sweep deleting destructor')
+    return methods

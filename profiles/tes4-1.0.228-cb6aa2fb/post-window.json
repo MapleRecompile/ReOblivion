@@ -1056,5 +1056,10 @@
     "sourceRva": "0x002F5D01",
     "crtRva": "0x005CA250",
     "evidence": "The game wraps the constructed physics world via slot 19 at 006F4A5F. Constructor, aligned deleting destructor and CRT type agree on bhkWorld. The table ends at the bhkExtraData string."
+  },
+  {
+    "kind": "sweep-methods",
+    "sourceRva": "0x003CCBB5",
+    "evidence": "After creating bhkWorld, slot 13 of its broadphase receives three stack arguments. The sweep constructor and destructor share a table of 18 methods next to 3AxisSweep, bounded by floating point constants."
   }
 ]

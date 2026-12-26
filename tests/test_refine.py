@@ -1210,6 +1210,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_sweep_methods(self):
+        from tools.analyze.havok import sweep_methods
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='sweep-methods')
+        spans=[(0x2f7442,0x2f7459),(0x3ccba0,0x3ccbbb)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return sweep_methods(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3ce8d0,0x3cbdd0,0x3c9ad0,0x3cd5a0,0x3c9e30,0x3cdaa0,
+            0x3cca00,0x3ce650,0x3ca200,0x3ca270,0x3ca290,0x3c9950,0x3cbf00,0x3c9550,0x3ca910,
+            0x3c9430,0x3cddc0,0x3cb390])
+        for at in (0x2f7444,0x2f7458,0x3ccbb7,0x3cd4d5,0x3ce8d4,0x3ce8ec,0x64baac,0x64bae4,0x64baf8):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
