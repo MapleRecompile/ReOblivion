@@ -1,0 +1,985 @@
+{
+  "wasmSha256": "d9f6508f27f4a4d54037837acdbb073db42e08e11433e1439a751e718b840ea6",
+  "plugin": "Check.esp",
+  "presentCalls": 306,
+  "master": {
+    "reads": 2831,
+    "bytes": 28742253,
+    "max": 59904,
+    "end": 247386351,
+    "pages64KiB": 722,
+    "fileBytes": 247386351
+  },
+  "stop": {
+    "reads": [
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 64,
+        "height": 256,
+        "levels": 7,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 512,
+        "height": 256,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 256,
+        "height": 256,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 512,
+        "height": 256,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 128,
+        "height": 256,
+        "levels": 8,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 512,
+        "height": 256,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 512,
+        "height": 256,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 128,
+        "height": 256,
+        "levels": 8,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 64,
+        "height": 256,
+        "levels": 7,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 512,
+        "height": 256,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 256,
+        "height": 256,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 256,
+        "height": 128,
+        "levels": 8,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 128,
+        "height": 256,
+        "levels": 8,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 512,
+        "height": 256,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 256,
+        "height": 256,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 256,
+        "height": 128,
+        "levels": 8,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 128,
+        "height": 256,
+        "levels": 8,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 512,
+        "height": 256,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 512,
+        "height": 512,
+        "levels": 10,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 128,
+        "height": 128,
+        "levels": 8,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 128,
+        "height": 128,
+        "levels": 8,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 128,
+        "height": 256,
+        "levels": 8,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 512,
+        "height": 512,
+        "levels": 10,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 128,
+        "height": 128,
+        "levels": 8,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 512,
+        "height": 512,
+        "levels": 10,
+        "usage": 0,
+        "format": "0x33545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 128,
+        "height": 256,
+        "levels": 8,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 256,
+        "height": 512,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 256,
+        "height": 512,
+        "levels": 9,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 1024,
+        "height": 1024,
+        "levels": 11,
+        "usage": 0,
+        "format": "0x31545844",
+        "pool": 1
+      },
+      {
+        "thread": 3,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 1024,
+        "height": 1024,
+        "levels": 11,
+        "usage": 0,
+        "format": "0x33545844",
+        "pool": 1
+      },
+      {
+        "thread": 1,
+        "site": "0x6c50aa",
+        "next": "0x6c50df",
+        "result": "0x8876017c",
+        "width": 32,
+        "height": 32,
+        "levels": 6,
+        "usage": 0,
+        "format": 21,
+        "pool": 1
+      },
+      {
+        "thread": 1,
+        "site": "0x478d95",
+        "next": "0x478db6",
+        "result": 0,
+        "width": 32,
+        "height": 32,
+        "levels": 1,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 2,
+        "caller": "0x541c1f",
+        "source": 0,
+        "destination": "0xd16ad0",
+        "texture": "0x1408b01c",
+        "type": "0xa39da8",
+        "renderer": "0x13fc5300",
+        "table": "0xa36160",
+        "getter": "0x69d5c0"
+      }
+    ],
+    "surface": {
+      "caller": "0x541c1f",
+      "texture": "0x1408b01c",
+      "type": "0xa39da8",
+      "renderer": "0x13fc5300",
+      "table": "0xa36160",
+      "getter": "0x69d5c0",
+      "source": 0,
+      "level": 0,
+      "destination": "0xd16ad0",
+      "levels": 1,
+      "width": 32,
+      "height": 32,
+      "format": "0x35545844",
+      "copies": 0
+    },
+    "copies": 0,
+    "thread": 1,
+    "reason": "invalid",
+    "pc": 0,
+    "site": "0x478e20",
+    "returnPC": "0x478e30"
+  },
+  "source": "local image",
+  "display": "mock",
+  "intro": "unavailable",
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx",
+  "hud": [
+    {
+      "menuId": 1004,
+      "bound": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        14,
+        8,
+        91,
+        16,
+        18,
+        20
+      ]
+    }
+  ],
+  "pageReuse": {
+    "pageBytes": 65536,
+    "touches": 8475,
+    "unique": 2420,
+    "firstUse": {
+      "baseline": 1108,
+      "intervals": [
+        0,
+        0,
+        3,
+        0,
+        8,
+        177,
+        18,
+        27,
+        1,
+        12,
+        2,
+        3,
+        2,
+        1,
+        30,
+        9,
+        9,
+        8,
+        6,
+        5,
+        9,
+        5,
+        7,
+        3,
+        2,
+        1,
+        3,
+        3,
+        2,
+        0,
+        0,
+        3,
+        1,
+        0,
+        0,
+        1,
+        0,
+        3,
+        0,
+        0,
+        0,
+        13,
+        5,
+        2,
+        4,
+        1,
+        2,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        48,
+        121,
+        80,
+        128,
+        219,
+        18,
+        20,
+        7,
+        25,
+        5,
+        3,
+        3,
+        2,
+        6,
+        7,
+        1,
+        2,
+        0,
+        3,
+        41,
+        14,
+        60,
+        43,
+        20,
+        4,
+        3,
+        8,
+        25
+      ],
+      "peak": {
+        "present": 73,
+        "pages": 219,
+        "files": {
+          "data/oblivion - meshes.bsa": 16,
+          "data/oblivion - textures - compressed.bsa": 203
+        },
+        "ranges": {
+          "data/oblivion - meshes.bsa": [
+            [
+              6939,
+              2
+            ],
+            [
+              7185,
+              2
+            ],
+            [
+              7291,
+              3
+            ],
+            [
+              7367,
+              3
+            ],
+            [
+              7549,
+              1
+            ],
+            [
+              7557,
+              2
+            ],
+            [
+              7579,
+              1
+            ],
+            [
+              7656,
+              1
+            ],
+            [
+              7663,
+              1
+            ]
+          ],
+          "data/oblivion - textures - compressed.bsa": [
+            [
+              2748,
+              1
+            ],
+            [
+              14440,
+              2
+            ],
+            [
+              16635,
+              85
+            ],
+            [
+              16739,
+              21
+            ],
+            [
+              16764,
+              3
+            ],
+            [
+              16777,
+              6
+            ],
+            [
+              16787,
+              6
+            ],
+            [
+              16797,
+              12
+            ],
+            [
+              16815,
+              3
+            ],
+            [
+              16819,
+              4
+            ],
+            [
+              16824,
+              17
+            ],
+            [
+              16845,
+              1
+            ],
+            [
+              16847,
+              14
+            ],
+            [
+              16866,
+              6
+            ],
+            [
+              16880,
+              4
+            ],
+            [
+              16890,
+              4
+            ],
+            [
+              16900,
+              6
+            ],
+            [
+              16908,
+              8
+            ]
+          ]
+        }
+      },
+      "pending": {}
+    },
+    "files": {
+      "data/oblivion.esm": 722,
+      "oblivion_default.ini": 1,
+      "data/oblivion - meshes.bsa": 531,
+      "data/oblivion - textures - compressed.bsa": 995,
+      "data/oblivion - sounds.bsa": 4,
+      "data/oblivion - voices1.bsa": 28,
+      "data/oblivion - voices2.bsa": 37,
+      "data/oblivion - misc.bsa": 91,
+      "data/shaders/shaderpackage002.sdp": 11
+    },
+    "lru": [
+      {
+        "pages": 512,
+        "reloads": 16,
+        "hits": 6039
+      },
+      {
+        "pages": 1024,
+        "reloads": 5,
+        "hits": 6050
+      },
+      {
+        "pages": 1536,
+        "reloads": 0,
+        "hits": 6055
+      }
+    ]
+  },
+  "menus": [
+    {
+      "menuId": 1007,
+      "bound": []
+    },
+    {
+      "menuId": 1002,
+      "bound": [
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "menuId": 1023,
+      "bound": [
+        9,
+        1,
+        2,
+        3,
+        4,
+        5,
+        11,
+        12,
+        13,
+        23,
+        31,
+        32,
+        41,
+        42,
+        46,
+        47,
+        48,
+        61,
+        62,
+        63
+      ]
+    },
+    {
+      "menuId": 1022,
+      "bound": [
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "menuId": 1046,
+      "bound": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  ],
+  "loadingCalls": {
+    "total": 74718065,
+    "distinct": 85,
+    "top": [
+      {
+        "name": "kernel32.dll!GetLastError",
+        "count": 23607981
+      },
+      {
+        "name": "kernel32.dll!SetLastError",
+        "count": 23607069
+      },
+      {
+        "name": "kernel32.dll!TlsGetValue",
+        "count": 23607069
+      },
+      {
+        "name": "kernel32.dll!InterlockedIncrement",
+        "count": 947928
+      },
+      {
+        "name": "kernel32.dll!LeaveCriticalSection",
+        "count": 934782
+      },
+      {
+        "name": "kernel32.dll!EnterCriticalSection",
+        "count": 934711
+      },
+      {
+        "name": "kernel32.dll!InterlockedDecrement",
+        "count": 488942
+      },
+      {
+        "name": "kernel32.dll!GetCurrentThreadId",
+        "count": 257846
+      },
+      {
+        "name": "@com!IDirect3DDevice9#57.SetRenderState",
+        "count": 50958
+      },
+      {
+        "name": "@com!IDirect3DDevice9#67.SetTextureStageState",
+        "count": 27828
+      },
+      {
+        "name": "@com!IDirect3DDevice9#44.SetTransform",
+        "count": 20562
+      },
+      {
+        "name": "@com!IDirect3DDevice9#100.SetStreamSource",
+        "count": 20370
+      }
+    ],
+    "other": 212019
+  },
+  "graphUnavailable": [
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    },
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    },
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    },
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    },
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    }
+  ],
+  "newGame": {
+    "buttons": [
+      5,
+      4
+    ],
+    "replies": [
+      2,
+      1
+    ],
+    "cancelled": true,
+    "clicks": 2,
+    "entry": "0x51e6e0",
+    "caller": "0x5a7a1c",
+    "waveUnavailable": 14,
+    "worldFXUnavailable": [
+      "data/sound/fx/ambient/fire_torchmounted_lp/amb_torchmounted_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeondrip_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeondrip_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon2d_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon2d_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav"
+    ]
+  },
+  "startPresent": 210,
+  "frames": {
+    "colorClears": 1,
+    "depthStencilClears": 305,
+    "draws": 27516,
+    "scissored": 5203,
+    "run": {
+      "count": 108,
+      "draws": 3786,
+      "first": 103
+    },
+    "menu": [
+      [
+        102,
+        0,
+        1
+      ],
+      [
+        103,
+        19,
+        1
+      ],
+      [
+        104,
+        19,
+        1
+      ],
+      [
+        105,
+        19,
+        1
+      ],
+      [
+        106,
+        19,
+        1
+      ],
+      [
+        107,
+        19,
+        1
+      ],
+      [
+        108,
+        19,
+        1
+      ],
+      [
+        109,
+        21,
+        1
+      ],
+      [
+        110,
+        21,
+        1
+      ],
+      [
+        111,
+        21,
+        1
+      ],
+      [
+        112,
+        21,
+        1
+      ],
+      [
+        113,
+        21,
+        1
+      ]
+    ],
+    "strips": 96,
+    "firstStrip": {
+      "primitives": 2,
+      "indexSize": 2,
+      "normalOnly": true,
+      "mipFilter": 2,
+      "secondLight": true,
+      "mipLevels": 8
+    }
+  }
+}

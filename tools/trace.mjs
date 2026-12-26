@@ -136,11 +136,34 @@ const pools=[];
 let failedReservations=0;
 const history=new Array(128);
 let serial=0;
+const readWord=p=>p>=65536 && p+4<=runtime.guest.length ? runtime.view.getUint32(p,true) : undefined;
+// At 00478DB6, ESP has advanced past the nine CreateTexture arguments
+// and the return address. The image conversion has already queried its
+// source, even if the next GetSurfaceLevel call never reaches a host stub.
+function traceTexture(r) {
+  if (!r.handled || (r.next!==0x478db6 && !r.eax)) return;
+  const get=readWord,sp=r.esp;
+  const event={thread:r.thread,site:r.site,next:r.next,result:r.eax,
+    width:get(sp+8),height:get(sp+12),levels:get(sp+16),usage:get(sp+20),
+    format:get(sp+24),pool:get(sp+28)};
+  if (r.next===0x478db6) {
+    const frame=sp+40,caller=get(frame+0x84);
+    Object.assign(event,{caller,source:get(frame+0x28),destination:get(get(sp+32))});
+    if (caller===0x541c1f) {
+      const texture=get(frame+0x108),renderer=get(texture+0x10c),table=get(renderer);
+      Object.assign(event,{texture,type:get(texture),renderer,table,getter:get(table+0x14)});
+    }
+  }
+  const log=build.surfaceReads??=[];
+  if (log.length===32) log.shift();
+  log.push(event);
+}
 let stop,initialCalls;
 let sliceLimit=forms?45000:8192;
 for (let slice=0;slice<sliceLimit;slice++) {
   try {
     stop=runtime.run({limit:2048,blockBudget:forms?65536:4096,observe(r){
+      if (r.symbol==='@com!IDirect3DDevice9#23.CreateTexture') traceTexture(r);
       if (r.symbol==='@com!IDirectSound8#4.GetCaps') {
         const desc=runtime.view.getUint32(r.esp+8,true);
         if (desc>=65536 && desc<=runtime.guest.length-4) r.size=runtime.view.getUint32(desc,true);
@@ -201,7 +224,7 @@ if (stop.site>=0x400000 && stop.site<0xb59000) stop.siteRva=stop.site-0x400000;
 // Preserve the arguments of the observed GetSurfaceLevel failure. The
 // original 00478E20 block pushes three arguments and a return address.
 if (stop.reason==='invalid' && stop.pc===0 && stop.site===0x478e20) {
-  const get=p=>p>=65536 && p+4<=runtime.guest.length ? runtime.view.getUint32(p,true) : undefined;
+  const get=readWord;
   const sp=stop.esp;
   // The callee repurposes its first argument as the format. At 00541C1A
   // the original pointer was loaded from the caller's [esp+0x78].
