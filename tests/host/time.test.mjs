@@ -31,3 +31,28 @@ test('32-bit tick wrap, nonfinite time and invalid output validation',()=>{
   values.now=NaN;
   assert.throws(()=>clock.microseconds(),RangeError);
 });
+test('UTC conversion uses exact FILETIME ticks and XP calendar fields',()=>{
+  const guest=new Uint8Array(0x11000).fill(0xff), mem=new DataView(guest.buffer);
+  const {call}=processClock(guest);
+  const original=BigInt(Date.UTC(2000,1,29,23,59,59,999))*10000n+116444736000009999n;
+  mem.setBigUint64(out,original,true);
+  assert.equal(call('FileTimeToLocalFileTime',[out,out+8]).eax,1);
+  assert.equal(mem.getBigUint64(out+8,true),original);
+  assert.equal(call('FileTimeToSystemTime',[out+8,out+16]).eax,1);
+  const parts=()=>Array.from({length:8},(_,i)=>mem.getUint16(out+16+i*2,true));
+  assert.deepEqual(parts(),[2000,2,2,29,23,59,59,999]);
+  mem.setBigUint64(out,0n,true);
+  call('FileTimeToSystemTime',[out,out+16]);
+  assert.deepEqual(parts(),[1601,1,1,1,0,0,0,0]);
+  mem.setBigUint64(out,1n<<63n,true);
+  assert.equal(call('FileTimeToSystemTime',[out,out+16]).error,87);
+  assert.throws(()=>call('FileTimeToSystemTime',[out,0x10ff8]),RangeError);
+  assert.throws(()=>call('GetTimeZoneInformation',[out],1,{start:out+170,end:out+180}),RangeError);
+  assert.equal(call('GetTimeZoneInformation',[out]).eax,0);
+  assert.equal(mem.getUint32(out,true),0);
+  for (const offset of [4,88]) {
+    assert.equal(Buffer.from(guest.slice(out+offset,out+offset+6)).toString('utf16le'),'UTC');
+    assert.equal(mem.getUint16(out+offset+64,true),0);
+  }
+  assert.equal(guest[out+172],255);
+});

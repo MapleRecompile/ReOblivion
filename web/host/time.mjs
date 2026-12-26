@@ -1,5 +1,6 @@
 // Scheduling and QPC use one monotonic timeline. Calendar time is independent.
 const contracts=new Map([['GetSystemTimeAsFileTime',1],['GetTickCount',0],
+  ['GetTimeZoneInformation',1],['FileTimeToLocalFileTime',2],['FileTimeToSystemTime',2],
   ['QueryPerformanceCounter',1],['QueryPerformanceFrequency',1]]);
 const epoch=116444736000000000n;
 export function processClock(guest,{now=()=>performance.now(),utc=Date.now}={}) {
@@ -11,10 +12,35 @@ export function processClock(guest,{now=()=>performance.now(),utc=Date.now}={}) 
     last=Math.max(last,ticks);
     return last;
   }
-  function call(name,[p],thread,frame) {
+  function call(name,[p,q],thread,frame) {
     if (name==='GetTickCount') return {eax:Math.floor(microseconds()/1000)>>>0};
     if (!(p>=65536 && p+8<=guest.length) || (frame && p<frame.end && p+8>frame.start))
       throw RangeError('invalid clock output');
+    if (name==='GetTimeZoneInformation') {
+      if (p+172>guest.length || (frame && p<frame.end && p+172>frame.start))
+        throw RangeError('invalid time zone output');
+      guest.fill(0,p,p+172);
+      for (const offset of [4,88]) for (let i=0;i<3;i++)
+        mem.setUint16(p+offset+i*2,'UTC'.charCodeAt(i),true);
+      return {eax:0}; // TIME_ZONE_ID_UNKNOWN, no standard/daylight transitions.
+    }
+    // UTC is also the local time zone of this XP fixture. Preserve fractional
+    // ticks for FILETIME copies and truncate only at the SYSTEMTIME boundary.
+    if (name==='FileTimeToLocalFileTime' || name==='FileTimeToSystemTime') {
+      const size=name==='FileTimeToSystemTime'?16:8;
+      if (!(q>=65536 && q+size<=guest.length) || (frame && q<frame.end && q+size>frame.start))
+        throw RangeError('invalid calendar output');
+      const ticks=mem.getBigUint64(p,true);
+      if (ticks>=0x8000000000000000n) return {eax:0,error:87};
+      if (size===8) mem.setBigUint64(q,ticks,true);
+      else {
+        const t=new Date(Number(ticks/10000n-epoch/10000n));
+        const values=[t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDay(),t.getUTCDate(),
+          t.getUTCHours(),t.getUTCMinutes(),t.getUTCSeconds(),t.getUTCMilliseconds()];
+        values.forEach((v,i)=>mem.setUint16(q+2*i,v,true));
+      }
+      return {eax:1};
+    }
     let n;
     switch (name) {
       case 'GetSystemTimeAsFileTime': {
