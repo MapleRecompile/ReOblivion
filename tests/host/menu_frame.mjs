@@ -113,7 +113,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         {buffer:out,offset:i*bytes,bytesPerRow:2560},[640,480]));
       device.queue.submit([enc.finish()]);
       if (newGame && !result.loading && frames>=count) throw Error('missing New Game callback');
-      if (result.loading?result.loading.swaps<4:frames<count || (route && !route.result.returned)) {
+      if (result.loading?result.loading.swaps<(onLoading.assets?16:4):frames<count || (route && !route.result.returned)) {
         retry=true;
         return {pending:'io',ready:readback().then(()=>{draws=0;})};
       }
@@ -128,9 +128,9 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         if (newGame?.result.entry && !result.loading) {
           if (stop.reason!=='budget' || stop.pc!==newGame.result.entry || retry) throw Error('unexpected New Game stop');
           if (onLoading) {
-            onLoading();
+            onLoading.start();
             result.loading={start:presents,strips:0,swaps:0,frames:[]};
-            newGame.continueRun();
+            newGame.continueRun({noWorldFX:onLoading.assets});
             continue;
           }
           captured=true;
@@ -144,7 +144,8 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       if (!captured) throw Error('missing menu Present '+presents+' draws='+draws);
       if (newGame) {
         if (result.loading) await readback();
-        result.newGame=newGame.result;
+        result.newGame=onLoading?.assets?
+          {...newGame.result,worldFXUnavailable:newGame.result.worldFXUnavailable.length}:newGame.result;
         draws=lastDraws;
       } else {
         await readback();
