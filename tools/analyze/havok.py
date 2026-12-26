@@ -405,3 +405,35 @@ def contact_factory(image,row,ins):
         ('call','0x7c4ff0'),('pop','edi'),('pop','esi'),('pop','ebx'),('ret','0xc')],
         'bad contact allocation or owner resolution')
     return [0x3c50e0]
+
+
+def agent_bridge(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x3ceea1 and [ins(r) for r in (site-13,site-10,site-7,site-2,site-1,site)]==[
+        ('movzx','eax, al'),('imul','eax, eax, 0x34'),('push','edx'),('push','esi'),
+        ('push','edx'),('call','dword ptr [eax + ecx + 0x1694]')],'bad agent creation call')
+    require(ins(0x3c3511)==('mov','dword ptr [esi + 0xe90], eax') and
+            ins(0x3c357e)==('mov','dword ptr [esi + 0x990], 0x7c8d00') and
+            ins(0x3c35b4)==('mov','dword ptr [esi + 0x1694], 0x7c34e0') and
+            ins(0x3c3608)==('call','0x81d320') and ins(0x41d38b)==('call','0x7c4130') and
+            ins(0x3c414e)==('mov','ecx, 0xc') and ins(0x3c416d)[0]=='rep movsd' and
+            ins(0x3c4213)==('imul','edx, edx, 0x34') and
+            ins(0x3c4218)==('lea','edi, [edx + ebp + 0x1694]') and
+            ins(0x3c421f)==('mov','ecx, 0xd') and ins(0x3c4228)[0]=='rep movsd',
+            'bad agent callback registration')
+    # The adapter and the eight forwarding methods share a registration.
+    # Slots 2 and 9 are zero. Do not walk into the two flag bytes.
+    callbacks={0:0x41d2a0,1:0x41d1d0,3:0x41d240,4:0x41d260,5:0x41d280,
+               6:0x41d1e0,7:0x41d200,8:0x41d220,10:0x41d1a0}
+    stores={ins(r) for r in range(0x41d33e,0x41d386,8)}
+    require(stores=={('mov',f'dword ptr [esp + {12+4*i:#x}], {BASE+p:#x}')
+                     for i,p in callbacks.items()} and
+            hashlib.sha256(image.data[0x41d1a0:0x41d320]).hexdigest()==
+            'd05f133728e0f3e724a06122607c3197c9f4ae29eee27823e8277b32f0a589cb',
+            'bad registered agent methods')
+    require(code(image,0x7c8d00,0x7c8d06)==[('mov','eax, 0xad1610'),('ret','')] and
+            code(image,0x7c34e0,0x7c34ec)==[('mov','eax, dword ptr [esp + 8]'),
+                ('mov','byte ptr [eax], 0'),('mov','eax, dword ptr [esp + 0xc]'),('ret','')],
+            'bad empty agent fallbacks')
+    return sorted([0x3c34e0,0x3c8d00,*callbacks.values()])

@@ -3182,6 +3182,27 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_agent_bridge(self):
+        from tools.analyze.havok import agent_bridge
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-agent-bridge')
+        spans=[(0x3cee94,0x3ceea8),(0x3c3500,0x3c360d),
+               (0x41d320,0x41d390),(0x3c4130,0x3c4177),(0x3c420d,0x3c424a)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return agent_bridge(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3c34e0,0x3c8d00,0x41d1a0,0x41d1d0,0x41d1e0,
+                0x41d200,0x41d220,0x41d240,0x41d260,0x41d280,0x41d2a0])
+        for at in (0x3cee99,0x3ceea4,0x3c3584,0x3c35ba,0x41d35a,0x3c421d,0x3c4220,
+                   0x41d2e4,0x41d2ed,0x41d301,0x41d31c,0x3c8d01,0x3c34e6):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

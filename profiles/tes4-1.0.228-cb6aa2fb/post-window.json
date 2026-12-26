@@ -1630,5 +1630,10 @@
     "kind": "havok-contact-factory",
     "sourceRva": "0x003C4DFC",
     "evidence": "The collision dispatcher indexes an 8 by 8 table using both signed type bytes. Factory slot 2 resolves the two owner offsets, requests 156 bytes from allocator slot 4, and initializes the contact manager with the stored world and both owners."
+  },
+  {
+    "kind": "havok-agent-bridge",
+    "sourceRva": "0x003CEEA1",
+    "evidence": "The dispatcher initializes a fallback and registers a 48-byte callback record extended to 52 bytes. Creation through slot zero resolves both shape types, chooses the normal or alternate 32 by 32 table, then invokes a 20-byte record's first method."
   }
 ]
