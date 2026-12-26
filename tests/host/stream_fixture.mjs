@@ -15,7 +15,7 @@ const bytes=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);
 const r=new Uint32Array(w.memory.buffer,w.regs(),8);
 const get=p=>v.getUint32(p,true),put=(p,x)=>v.setUint32(p,x,true);
 const obj=0x19000000,ctrl=obj+128,nif=ctrl+128,stream=nif+1024,src=stream+128,dest=src+2048;
-export const allocations=[];
+export const allocations=[],releases=[];
 function invoke(p,pc,...args) {
   w.enter(pc);
   const sp=r[4];
@@ -23,10 +23,18 @@ function invoke(p,pc,...args) {
   args.forEach((x,i)=>put(sp+4+i*4,x));
   let status=0;
   for (let i=0;i<5000 && !status;i++) {
-    if (w.pc()===0x401ea0) {
-      const [addr,size]=allocations.shift();
-      assert.equal(get(r[4]+4),size);
-      bytes.fill(0xcd,addr-4,addr+size+4);
+    if (w.pc()===0x401ea0 || (w.pc()===0x401ec0 && releases.length)) {
+      const allocate=w.pc()===0x401ea0;
+      let addr=0;
+      if (allocate) {
+        assert.ok(allocations.length,'unexpected allocation from '+get(r[4]).toString(16));
+        const [block,size]=allocations.shift();
+        assert.equal(get(r[4]+4),size);
+        addr=block;
+        bytes.fill(0xcd,addr-4,addr+size+4);
+      } else {
+        assert.equal(get(r[4]+4),releases.shift(),'unexpected release');
+      }
       const saved=r.slice();
       w.enter(get(r[4]));
       r.set(saved);

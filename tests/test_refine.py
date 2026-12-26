@@ -2483,7 +2483,7 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),36)
+        self.assertEqual(len(result),37)
         self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
@@ -3096,6 +3096,29 @@ class Evidence(unittest.TestCase):
             return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
         self.assertTrue({0x352400,0x3108b0,0x3527b0,0x3113d0}<=set(verify(image)))
         for at in (0x3522f6,0x3108eb,0x640884,0x6408a4,0x63c6fc,0x63c700):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_furniture_stream(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        names=['BSFurnitureMarker']
+        self.assertEqual(row['types'][96:97],names)
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
+        spans.extend((a,a+15) for a in (0x306169,))
+        spans.extend((a,a+20) for a in (0x5cc290,))
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
+        self.assertTrue({0x343ff0,0x344100,0x344190}<=set(verify(image)))
+        for at in (0x30616a,0x343f86,0x63f800,0x63f804):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
