@@ -2481,7 +2481,7 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),32)
+        self.assertEqual(len(result),34)
         self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
@@ -3007,6 +3007,29 @@ class Evidence(unittest.TestCase):
             return extra_clones(im,row,original_instructions(im,starts,mapping))
         self.assertEqual(verify(image),[0x32a0e0,0x3475e0,0x377af0])
         for at in (0x2f2503,0x2f250f,0x63dd80,0x601e6c,0x6425e0,0x32a0f9,0x34761a,0x377b56,0x329eff):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_material_stream(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        names=['NiAlphaController','NiSpecularProperty','NiMaterialColorController','NiPoint3Interpolator','NiBlendPoint3Interpolator']
+        self.assertEqual(row['types'][87:92],names)
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
+        spans.extend((a,a+(22 if a==0x2f053d else 15)) for a in (0x2f053d,0x38bb60,0x2f07ba,0x2f0805,0x2f058f,))
+        spans.extend((a,a+20) for a in (0x5cc270,0x5d9190,0x5cfcf0,0x5cf6f0,0x5d2870,))
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
+        self.assertTrue({0x343a80,0x3e42c0,0x37ed90,0x37abe0,0x38a860}<=set(verify(image)))
+        for at in (0x2f054d,0x3e42ff,0x642c60,0x643fa0,0x2ffa41,0x37ae02,0x35e9e1,0x43e1):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

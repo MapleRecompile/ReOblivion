@@ -109,7 +109,7 @@ def shader_tables(image,row,starts,mapping):
     return methods
 
 
-def verify_destructor(image,entry,addr,*,aligned=False):
+def deleting_destructor(image,entry,*,aligned=False):
     def decode(r,length):
         require(inside(TEXT,r,length),'destructor outside text')
         return [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[r:r+length],BASE+r)]
@@ -118,15 +118,20 @@ def verify_destructor(image,entry,addr,*,aligned=False):
                 ('je','0x76c359'),('movzx','ecx, byte ptr [eax - 1]'),('sub','eax, ecx'),
                 ('push','eax'),('mov','ecx, 0xaae940'),('call','0x401dd0'),('ret','')],
                 'bad aligned deallocation')
-    # Slot 0 must follow the scalar deleting destructor convention. Check
-    # the called destructor restores the same vptr at a real instruction.
+    # Return the actual destructor called by the scalar deleting wrapper.
     dtor=entry+8+int.from_bytes(image.data[entry+4:entry+8],'little',signed=True)
     require(decode(entry,30)==[('push','esi'),('mov','esi, ecx'),('call',hex(BASE+dtor)),
             ('test','byte ptr [esp + 8], 1'),('je',hex(BASE+entry+24)),('push','esi'),
             ('call','0x76c340' if aligned else '0x401ec0'),('add','esp, 4'),
             ('mov','eax, esi'),('pop','esi'),('ret','4')],
             'bad scalar deleting destructor')
-    prologue=decode(dtor,64)
+    require(inside(TEXT,dtor,64),'destructor outside text')
+    return dtor
+
+
+def verify_destructor(image,entry,addr,*,aligned=False):
+    dtor=deleting_destructor(image,entry,aligned=aligned)
+    prologue=[(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[dtor:dtor+64],BASE+dtor)]
     for op,args in prologue:
         if op in ('ret','call','int3') or op.startswith('j'):
             break

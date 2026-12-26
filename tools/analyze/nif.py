@@ -1,13 +1,23 @@
 """Verify NiStream type registration and dispatch for reviewed NIF blocks."""
 from tools.analyze.pe import BASE, require
 from tools.analyze.evidence import RDATA, TEXT, inside, word
-from tools.analyze.renderer import verify_ni_type, verify_destructor
+from tools.analyze.renderer import verify_ni_type, verify_destructor, deleting_destructor
 
 
 # Registration, factory, allocation size, constructor call, vptr store, RTTI
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'NiAlphaController':(0x2f053d,0x343a80,0x40,0x343ab3,0x3bbc50,0x343ab8,0x5cc270,
+        (0x3439e0,0x3439d0,0x374930,0x343910,0x65800)),
+    'NiSpecularProperty':(0x38bb60,0x3e42c0,0x180,0x3e42f8,0x2f1dd0,0x3e42fd,0x5d9190,
+        (0x3e4210,0x3e4200,0x3dd920,0x2fffb0,0x2f2260)),
+    'NiMaterialColorController':(0x2f07ba,0x37ed90,0x44,0x37edc5,0x3de1a0,0x37edca,0x5cfcf0,
+        (0x37ecf0,0x37ec70,0x37ec80,0x37eba0,0x65800)),
+    'NiPoint3Interpolator':(0x2f0805,0x37abe0,0x20,0x37ac15,0x3dbc10,0x37ac1a,0x5cf6f0,
+        (0x37ad90,0x37a6d0,0x37ac70,0x35e970,0x65800)),
+    'NiBlendPoint3Interpolator':(0x2f058f,0x38a860,0x40,0x38a895,0x325b10,0x38a89a,0x5d2870,
+        (0x35e9c0,0x38a840,0x38ac70,0x35e970,0x65800)),
     'bhkLimitedHingeConstraint':(0x2f60a4,0x35a3d0,0x10,0x35a405,0x32acc0,0x35a41d,0x5cc610,
         (0x12e990,0x12e970,0x332d40,0x332760,0x65800)),
     'bhkRagdollConstraint':(0x2f60c2,0x391ef0,0x10,0x391f25,0x32acc0,0x391f3d,0x5d2e90,
@@ -187,6 +197,16 @@ TYPES={
 
 # Explicit reviewed bounds only. More code pointers can follow a table.
 STREAM_TABLES={
+    'NiAlphaController':(0xa3f6f8,43,0x4e5246,
+        '58fdd6d2c429128c3af49d865d14f0300cdb09340216a9c4e4ee22b19721ee07'),
+    'NiSpecularProperty':(0xa4ce98,21,0x53625f6d,
+        '2dbf9bb9bbeb924855fa3239b912d017ee55fd7ff663ff1cf1508df1df3860f7'),
+    'NiMaterialColorController':(0xa42bc0,43,0,
+        'f80c31f82e6666ad7f9f7007b0f852039ee31ca89d870b166863269018a6f461'),
+    'NiPoint3Interpolator':(0xa42908,45,0x70735f6d,
+        '912e1c829088a218bffec3cf000c27e858dd3d5a27a2bc1deed88d07caf7f7f9'),
+    'NiBlendPoint3Interpolator':(0xa43ef8,42,0x75e9c0,
+        '14fed2dc7c55aa05d265917abff94c1612b3ad99ba739cb1fbe998b2529a9cf4'),
     'hkPackedNiTriStripsData':(0xa45538,19,0x796230,
         'a2acacce85be65c997437ab6de16df85f1862c348248c3d68a3379dbc87c23f7'),
     'bhkPackedNiTriStripsShape':(0xa455c8,41,0x74726150,
@@ -210,7 +230,25 @@ def stream_methods(image,name,table):
             hashlib.sha256(image.data[table:end]).hexdigest()==digest,'bad stream table '+name)
     slots=[word(image.data,i)-BASE for i in range(table,end,4)]
     require(all(inside(TEXT,r) and r%16==0 for r in slots),'bad stream method '+name)
-    verify_destructor(image,slots[0],addr)
+    # Some leaf types delegate straight to the base destructor, without
+    # restoring a leaf vptr. Verify the actual branch behind slot zero.
+    tails={'NiAlphaController':(0x2ffa40,0x6ff600),
+           'NiSpecularProperty':(0x43e0,0x6f1e20),
+           'NiBlendPoint3Interpolator':(0x35e9e0,0x726530)}
+    if name in tails:
+        start,target=tails[name]
+        require(deleting_destructor(image,slots[0])==start and
+                [(m,o) for _,_,m,o in image.md.disasm_lite(image.data[start:start+5],BASE+start)]
+                ==[('jmp',hex(target))],'bad stream base destructor')
+    elif name=='NiPoint3Interpolator':
+        start=deleting_destructor(image,slots[0])
+        code={a:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[start:start+103],BASE+start)}
+        require(start==0x37adb0 and code.get(0x77ade1)==('call','dword ptr [0x9eb07c]') and
+                code.get(0x77adf5)==('call','dword ptr [edx]') and
+                code.get(0x77ae01)==('call','0x7dbc40') and code.get(0x77ae16)==('ret',''),
+                'bad point interpolator release')
+    else:
+        verify_destructor(image,slots[0],addr)
     # Adjacent tables belong to native Havok objects, not the stream wrappers.
     # Both dispatch GetAabb through slot 3. The tree delegates to its child.
     if name in ('bhkMoppBvTreeShape','hkPackedNiTriStripsData'):
@@ -256,6 +294,9 @@ def stream_types(image,row,ins):
         site,factory,size,ctor,target,store,init,methods=TYPES[name]
         label=word(image.data,init+6)
         registration=site+10
+        if name=='NiAlphaController':
+            require(ins(registration)==('mov','byte ptr [0xae7abc], 1'),'bad alpha registration flag')
+            registration+=7
         if name=='bhkBoxShape':
             require(ins(registration)==('mov','dword ptr [0xb48084], eax'),'bad box registration store')
             registration+=5
@@ -1089,10 +1130,12 @@ def stream_registration(image,row,ins):
         0x394ae0:'bhkMoppBvTreeShape',0x3968c0:'bhkPackedNiTriStripsShape',
         0x32ea50:'NiGeomMorpherController',
         0x3ad490:'NiTriShapeData NiTriStripsData NiPSysData',
-        0x35e980:'NiBlendBoolInterpolator NiBlendTransformInterpolator NiBlendFloatInterpolator',
+        0x35e980:'NiBlendBoolInterpolator NiBlendTransformInterpolator NiBlendFloatInterpolator NiBlendPoint3Interpolator',
         0x37bb40:'NiPathInterpolator',0x3b0a90:'NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr',
         0x361e10:'NiPSysSphereEmitter NiPSysCylinderEmitter NiPSysBoxEmitter',
-        0x374960:'NiVisController',0x376fa0:'NiTextureTransformController',
+        0x374960:'NiVisController NiAlphaController',
+        0x376fa0:'NiTextureTransformController NiMaterialColorController',
+        0x2fffc0:'NiSpecularProperty',0x37acd0:'NiPoint3Interpolator',
         0x32fc90:'NiParticleSystem',0x3653c0:'NiPSysEmitterCtlr',0x380d70:'NiPSysUpdateCtlr',
         0x3883e0:'NiBoolInterpolator NiFloatInterpolator',0x3adf10:'NiPSysColorModifier',
         0x387b70:'NiBoolTimelineInterpolator',0x2ff210:'NiTransformController',
@@ -1201,7 +1244,9 @@ def stream_writers(image,row,ins):
         0x36b230:'NiSkinData',
         0x36c040:'NiPSysGravityModifier',
         0x371500:'NiPSysSpawnModifier',
-        0x374970:'NiVisController',
+        0x374970:'NiVisController NiAlphaController',
+        0x3dd980:'NiSpecularProperty',0x380bd0:'NiMaterialColorController',
+        0x37ad00:'NiPoint3Interpolator',0x38a8f0:'NiBlendPoint3Interpolator',
         0x376bb0:'NiTransformInterpolator',
         0x377530:'NiTextureTransformController',
         0x377c50:'NiTextKeyExtraData',

@@ -1660,6 +1660,15 @@ def extend(image,mapping,seeds):
         for r in check(image,row,ins):
             g.add(r,kind,int(row['sourceRva'],16))
         g.walk()
+        if kind=='stream-types' and 'NiMaterialColorController' in row['types']:
+            sites=[int(v,16) for v in row['materialSwitches']]
+            require(sites==[0x37e93a,0x37e9ad,0x37eb3f],'wrong material switch sites')
+            g.discover_switches(sites)
+            require(all(pc in g.switches and g.switches[pc]['count']==4 for pc in sites),
+                    'missing material color selector')
+            g.walk()
+            require(not any(g.switches[pc]['guard']<r<=pc for pc in sites for r in g.direct),
+                    'material color guard bypass')
         if kind=='fallback-textures':
             site=0x2f2a9e
             g.discover_switches([site])
