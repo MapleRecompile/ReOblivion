@@ -123,6 +123,23 @@ def verify_destructor(image,entry,addr):
     raise ValueError('destructor does not restore table')
 
 
+def program_factory(image,row,starts,mapping):
+    ins=original_instructions(image,starts,mapping)
+    t=int(row['tableVA'],16)
+    require(inside(RDATA,t-BASE,36) and t%4==0 and
+            ins(int(row['sourceRva'],16))==('mov',f'dword ptr [esi], {t:#x}') and
+            ins(0x2ddcb7)==ins(0x2ddcc7)==('push',hex(t+32)) and
+            not inside(TEXT,word(image.data,t-BASE+32)-BASE) and
+            ins(0x2cf4af)==('push','1') and ins(0x2cf4b1)==('call','dword ptr [eax + 4]') and
+            ins(0x2cf4c2)==('push','2') and ins(0x2cf4c4)==('call','dword ptr [edx + 4]'),
+            'bad program factory evidence')
+    targets=[word(image.data,t-BASE+4*i)-BASE for i in range(8)]
+    require(targets[1]==0x2ddb80 and all(inside(TEXT,r) and r%16==0 for r in targets),
+            'invalid program factory targets')
+    verify_destructor(image,targets[0],t)
+    return targets
+
+
 def shader_factory(image,g,row,original):
     # This constructor is itself reachable only after lifting the renderer.
     # Verify instructions in the extended graph, not by decoding arbitrary bytes.
@@ -527,6 +544,10 @@ def extend(image,mapping,seeds):
                     'invalid pixel converter table')
             for i in range(5):
                 g.add(word(image.data,table-BASE+i*4)-BASE,'pixel-converter',source)
+            continue
+        if seed['kind']=='program-factory':
+            for r in program_factory(image,seed,starts,mapping):
+                g.add(r,'program-factory',int(seed['sourceRva'],16))
             continue
         if seed['kind']=='shader-tables':
             for i,r in enumerate(shader_tables(image,seed,starts,mapping)):

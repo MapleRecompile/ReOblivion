@@ -7,7 +7,7 @@ import capstone
 
 from tools.analyze import pe
 from tools.export.refine import (verify_seed, extend, ni_table, renderer_maps, texture_formats,
-                                 source_formats, original_instructions, render_states, shader_factory, shader_tables)
+                                 source_formats, original_instructions, render_states, shader_factory, shader_tables, program_factory)
 from tools.analyze.cfg import INTERIOR
 
 
@@ -300,3 +300,19 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 shader_tables(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_program_factory_requires_the_two_renderer_requests(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='program-factory')
+        spans=[(0x2cf4af,0x2cf4b4),(0x2cf4c2,0x2cf4c7),(0x2dd9eb,0x2dd9f1),
+               (0x2ddcb7,0x2ddcbc),(0x2ddcc7,0x2ddccc)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(program_factory(image,row,starts,mapping)[1],0x2ddb80)
+        for at in (0x2cf4c3,0x2ddcb8,0x638410):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                program_factory(SimpleNamespace(data=data,md=image.md),row,starts,mapping)

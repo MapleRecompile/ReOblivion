@@ -272,5 +272,11 @@
     "tableVA": "0x00A37430",
     "baseVA": "0x00A374B8",
     "evidence": "The default shader dispatches slot +24 at 006CF3FE. Its CRT registration names the adjacent base NiD3DShader as parent. The derived name string starts immediately after the 33 base methods."
+  },
+  {
+    "kind": "program-factory",
+    "sourceRva": "0x002DD9EB",
+    "tableVA": "0x00A3840C",
+    "evidence": "Renderer initialization issues requests 1 and 2 to the shader program factory at 006CF4B1 and 006CF4C4. The destructor resets the same table. Two references to the diagnostic after its eighth slot bound this class."
   }
 ]
