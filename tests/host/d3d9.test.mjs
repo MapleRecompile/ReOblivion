@@ -1043,3 +1043,30 @@ for (const bc of [true,false]) test('L8 luminance expands to opaque BGRA at each
   assert.equal(call(get(out+4),2,[]).eax,0);
   assert.equal(stats().cpuBytes,0);
 });
+
+for (const [format,flags,bits,masks,data,bgra] of [
+  [21,65,32,[0xff0000,0xff00,255,0xff000000],[2,4,6,8,10,12,14,16],[2,4,6,8,10,12,14,16]],
+  [26,65,16,[0xf00,0xf0,15,0xf000],[0x21,0x43,0xfe,0x08],[17,34,51,68,238,255,136,0]],
+  [23,64,16,[0xf800,0x7e0,31,0],[0x1f,0xf8,0x20,0x84],[255,0,255,255,0,134,132,255]]
+]) test('packed DDS '+format+' reports original format and converts authored channels before filtering',()=>{
+  const {guest,graphics,uploads,put,get,call,stats}=textureFixture({bc:true});
+  const src=0x10501,n=128+data.length;
+  for (const [p,v] of [[0,0x20534444],[4,124],[8,0x81007],[12,1],[16,2],[20,data.length],
+                        [76,32],[80,flags],[88,bits],[108,0x1000]]) put(src+p,v);
+  masks.forEach((v,i)=>put(src+92+4*i,v));
+  guest.set(data,src+128);
+  const api=d3dx(guest,graphics,true);
+  const load=len=>api.call('D3DXCreateTextureFromFileInMemory',[get(out),src,len,out+4]);
+  guest[src+92]^=1;
+  assert.ok(load(n).pending);
+  guest[src+92]^=1;
+  assert.ok(load(n-1).pending);
+  assert.equal(stats().created,0);
+  assert.equal(api.call('D3DXGetImageInfoFromFileInMemory',[src,n,out+32]),0);
+  assert.deepEqual([0,4,8,12,16].map(j=>get(out+32+j)),[2,1,1,1,format]);
+  assert.equal(load(n),0);
+  assert.deepEqual([...uploads[0].bytes],bgra);
+  assert.deepEqual([...uploads[1].bytes],bgra.slice(0,4).map((v,i)=>(v+bgra[i+4]+1)>>1));
+  assert.equal(call(get(out+4),2,[]).eax,0);
+  assert.equal(stats().cpuBytes,0);
+});
