@@ -327,6 +327,30 @@ def verify_seed(image,row,starts,mapping):
                 ins(0x562f7f)==('call','dword ptr [ebp + 0x14]') and
                 [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+8],BASE+pc)]==[
                     ('push','0x25'),('call','0x4b4310'),('ret','')],'bad table array initialization')
+    elif row['kind']=='effect-comparator':
+        require(pc==0x28ac80 and source==0x278790 and
+                ins(source)==ins(0x28b1c5)==('push',hex(BASE+pc)) and
+                ins(source+5)==ins(0x28b1ca)==('push','esi') and
+                ins(source+6)==ins(0x28b1d2)==('call','0x605590') and
+                ins(0x28b1cd)==('call','dword ptr [eax + 8]') and
+                ins(0x28b1d0)==('mov','ecx, eax') and
+                [ins(r) for r in (0x205592,0x2055bb,0x2055c5,0x2055c6,0x2055c7,0x2055cb,
+                                  0x2055ce,0x2055d0,0x205644)]==[
+                    ('mov','ebp, dword ptr [esp + 0xc]'),('mov','eax, dword ptr [esi]'),
+                    ('push','eax'),('push','ebp'),('call','dword ptr [esp + 0x24]'),
+                    ('add','esp, 8'),('test','eax, eax'),('jg','0x60560b'),('ret','8')],
+                'bad sorted effect insertion')
+        ops={va-BASE:(op,arg) for va,_,op,arg in image.md.disasm_lite(image.data[pc:pc+512],BASE+pc)}
+        require(ops.get(pc)==('sub','esp, 0x214') and
+                ops.get(0x28ac8b)==('mov','ecx, dword ptr [esp + 0x218]') and
+                ops.get(0x28ad75)==('mov','ecx, dword ptr [esp + 0x248]') and
+                ops.get(0x28ac94)==ops.get(0x28ad7c)==('mov','esi, dword ptr [ecx + 0xc]') and
+                ops.get(0x28ad3b)==ops.get(0x28ae1f)==('call','0x413250') and
+                ops.get(0x28ad60)==ops.get(0x28ae41)==('push','0xa333fc') and
+                image.data[0x6333fc:0x63340c]==b'%c%.30s%.1f%.1f\0' and
+                ops.get(0x28ad66)==ops.get(0x28ae47)==('call','0x960c56') and
+                ops.get(0x28ae63)==('call','0x961aad') and ops.get(0x28ae7f)==('ret',''),
+                'bad effect comparison keys')
     elif row['kind']=='vector-comparator':
         require(ins(source)==('push',hex(BASE+pc)) and ins(source+5)==('dec','eax') and
                 ins(source+6)==('push','eax') and ins(source+7)==('push','0') and

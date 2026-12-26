@@ -1381,5 +1381,11 @@
     "kind": "scene-list-release",
     "sourceRva": "0x0046709B",
     "evidence": "The list pop at 00867040 retains node+8 and dispatches slot +8. The two embedded lists initialized at 0086B124 and 0086B15E share a release and pool return."
+  },
+  {
+    "kind": "effect-comparator",
+    "sourceRva": "0x00278790",
+    "rva": "0x0028AC80",
+    "evidence": "00678790 and 0068B1C5 pass the same second argument to sorted insertion at 00605590. Its callback compares two formatted effect keys and returns a signed result."
   }
 ]
