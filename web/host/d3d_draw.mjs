@@ -36,13 +36,14 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   if (strip && min+count>=2**(indexSize*8)) return unsupported('strip restart index');
   const {render,stage,sampler,material,lights}=state.drawState();
   if (stage.get(65)!==1) return unsupported('texture cascade');
-  let image,repeat=false;
+  let image,repeat=false,mipFilter=0;
   if (stage.get(1)===4 && stage.get(2)===2 && stage.get(3)===0 &&
       stage.get(4)===4 && stage.get(5)===2 && stage.get(6)===0) {
     if (stage.get(11) || stage.get(24) || stage.get(28)!==1 || render.get(128) ||
         ![1,3].includes(sampler.get(1)) || sampler.get(2)!==sampler.get(1) || sampler.get(5)!==2 || sampler.get(6)!==2 ||
-        sampler.get(7) || sampler.get(8) || sampler.get(9) || sampler.get(11))
+        sampler.get(7)>2 || sampler.get(8) || sampler.get(9) || sampler.get(11))
       return unsupported('texture coordinates or sampler');
+    mipFilter=sampler.get(7);
     repeat=sampler.get(1)===1;
     image=textures.sample(0);
     if (image===false) return invalid;
@@ -67,19 +68,24 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
         (colored && (!render.get(141) || render.get(145)!==1 || render.get(147)!==1 || render.get(148)!==0)))
       return unsupported('lit vertex colors');
     const enabled=[...lights.values()].filter(l=>l.enabled);
-    if (enabled.length>1 || (!enabled.length && colored) || (enabled.length && enabled[0].type!==3)) return unsupported('directional lighting');
-    const values=enabled[0]?.values??new Float32Array(18),ambient=render.get(139);
-    const direction=enabled.length?values.slice(15,18):[0,0,1],length=Math.hypot(...direction);
-    if (!length || !Number.isFinite(length)) return invalid;
-    lighting={normal,ambient:Array.from({length:3},(_,i)=>values[8+i]+((ambient>>>(16-i*8))&255)/255),
-      direct:values.slice(0,3),emissive:material.slice(12,15),
-      toward:direction.map(x=>-x/length),normalize:!!render.get(143)};
+    if (enabled.length>2 || (!enabled.length && colored) || enabled.some(l=>l.type!==3)) return unsupported('directional lighting');
+    const ambient=render.get(139);
+    lighting={normal,ambient:Array.from({length:3},(_,i)=>((ambient>>>(16-i*8))&255)/255),
+      direct:[0,0,0],toward:[0,0,0],emissive:material.slice(12,15),normalize:!!render.get(143)};
+    for (const [index,{values}] of enabled.entries()) {
+      const direction=values.slice(15,18),length=Math.hypot(...direction);
+      if (!length || !Number.isFinite(length)) return invalid;
+      const light=index===0?lighting:(lighting.second={});
+      light.toward=direction.map(x=>-x/length);
+      light.direct=values.slice(0,3);
+      for (let i=0;i<3;i++) {
+        lighting.ambient[i]+=values[8+i];
+        if (normalOnly) light.direct[i]*=material[i];
+      }
+    }
     if (normalOnly) {
       diffuse[3]=material[3];
-      for (let i=0;i<3;i++) {
-        lighting.ambient[i]*=material[4+i];
-        lighting.direct[i]*=material[i];
-      }
+      for (let i=0;i<3;i++) lighting.ambient[i]*=material[4+i];
     }
   } else if (render.get(137)) {
     // A missing normal removes direct light, leaving ambient and emissive.
@@ -102,5 +108,5 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
   return target.drawIndexed({vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
     scissor:state.drawScissor(),viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),
-    projection:state.transform(3),colored,normalOnly,strip,lighting,repeat,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
+    projection:state.transform(3),colored,normalOnly,strip,lighting,repeat,mipFilter,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
 }

@@ -53,31 +53,39 @@ async function verifyStrips(device,target,output) {
     return gpu;
   }
   const positions=[[-.8,.8],[-.8,-.8],[.8,.8],[.8,-.8]];
-  const vertices=await upload(new Float32Array(positions.flatMap(([x,y])=>[x,y,.5,0,0,1,0,0])),false);
+  const vertices=await upload(new Float32Array(positions.flatMap(([x,y])=>[x,y,.5,0,0,1,x*400,y*300])),false);
   const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+  // At two texels per pixel the minified sample comes entirely from mip 1.
+  const texture=device.createTexture({size:[2,2],format:'rgba8unorm',mipLevelCount:2,
+    usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+  device.queue.writeTexture({texture},new Uint32Array(4).fill(0xff0000ff),{bytesPerRow:8},[2,2]);
+  device.queue.writeTexture({texture,mipLevel:1},new Uint32Array([0xff00ff00]),{},[1,1]);
   const samples=[];
   try {
     for (const Type of [Uint16Array,Uint32Array]) {
       const indices=await upload(new Type([0,1,2,3]),true);
       try {
-        target.clear(7,0,1,0);
-        const result=await ready(()=>target.drawIndexed({vertices,indices,indexSize:Type.BYTES_PER_ELEMENT,
-          offset:0,start:0,base:0,primitives:2,strip:true,normalOnly:true,colored:false,
-          viewport:[0,0,800,600,0,1],world:identity,view:identity,projection:identity,diffuse:[1,1,1,1],
-          lighting:{normal:identity.slice(0,12),ambient:[0,0,0],direct:[1,0,0],emissive:[0,0,0],
-            toward:[0,0,1],normalize:true},cull:1,compare:8,mask:15,write:true,blend:false}));
-        if (result!==0) throw Error('strip submission');
-        const enc=device.createCommandEncoder();
-        const origins=[[200,150],[600,450],[16,16]];
-        origins.forEach((origin,i)=>enc.copyTextureToBuffer({texture:target.colorTexture(),origin},
-          {buffer:output,offset:i*256,bytesPerRow:256},[1,1]));
-        device.queue.submit([enc.finish()]);
-        await output.mapAsync(GPUMapMode.READ);
-        const data=new DataView(output.getMappedRange());
-        samples.push([Type.BYTES_PER_ELEMENT,...origins.map((_,i)=>data.getUint32(i*256,true).toString(16))]);
-        output.unmap();
+        for (const mipFilter of [2,0,1,null]) {
+          target.clear(7,0,1,0);
+          const result=await ready(()=>target.drawIndexed({vertices,indices,indexSize:Type.BYTES_PER_ELEMENT,
+            offset:0,start:0,base:0,primitives:2,strip:true,normalOnly:true,colored:false,
+            viewport:[0,0,800,600,0,1],world:identity,view:identity,projection:identity,diffuse:[1,1,1,1],
+            image:mipFilter===null?null:{texture,lod:0},repeat:true,mipFilter,
+            lighting:{second:mipFilter===null?null:{toward:[0,0,1],direct:[0,1,0]},normal:identity.slice(0,12),ambient:[0,0,0],direct:[1,0,0],emissive:[0,0,0],
+              toward:[0,0,1],normalize:true},cull:1,compare:8,mask:15,write:true,blend:false}));
+          if (result!==0) throw Error('strip submission');
+          const enc=device.createCommandEncoder();
+          const origins=[[200,150],[600,450],[16,16]];
+          origins.forEach((origin,i)=>enc.copyTextureToBuffer({texture:target.colorTexture(),origin},
+            {buffer:output,offset:i*256,bytesPerRow:256},[1,1]));
+          device.queue.submit([enc.finish()]);
+          await output.mapAsync(GPUMapMode.READ);
+          const data=new DataView(output.getMappedRange());
+          samples.push([Type.BYTES_PER_ELEMENT,mipFilter,...origins.map((_,i)=>data.getUint32(i*256,true).toString(16))]);
+          output.unmap();
+        }
       } finally { indices.destroy(); }
     }
-  } finally { vertices.destroy(); }
+  } finally { vertices.destroy(); texture.destroy(); }
   return samples;
 }

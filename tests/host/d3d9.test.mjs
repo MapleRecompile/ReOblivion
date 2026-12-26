@@ -896,7 +896,8 @@ test('fixed texture sampling validates stage and lock state and restores evicted
   const {target,call,dev,get,stats}=bufferFixture();
   let creates=0,uploads=0;
   target.createTexture=()=>({texture:++creates,upload:()=>uploads++,destroy(){}});
-  target.drawIndexed=packet=>packet.image.texture;
+  let sampled;
+  target.drawIndexed=packet=>{sampled=packet;return packet.image.texture;};
   assert.equal(dev(26,80,520,258,0,out+4,0),0);
   assert.equal(dev(27,12,0,101,1,out+8,0),0);
   assert.equal(dev(23,8,4,0,0,21,1,out+12,0),0);
@@ -918,6 +919,14 @@ test('fixed texture sampling validates stage and lock state and restores evicted
   assert.equal(dev(5),0);
   assert.equal(draw(),2);
   assert.equal(draw(),2);
+  for (const mode of [1,2,0]) {
+    assert.equal(dev(69,0,7,mode),0);
+    assert.equal(draw(),2);
+    assert.equal(sampled.mipFilter,mode);
+  }
+  assert.equal(dev(69,0,7,3),0);
+  assert.match(draw().pending,/sampler/);
+  assert.equal(dev(69,0,7,0),0);
   assert.equal(uploads,5);
   assert.equal(stats().live,2);
   assert.equal(dev(65,0,0),0);
@@ -1001,6 +1010,15 @@ test('32-byte XYZ normal UV strips use n+2 indices and material lighting without
     assert.equal(dev(53,0,1),0);
     assert.equal(draw(),0);
     assert.deepEqual([...packet.lighting.direct],[.5,.25,1]);
+    assert.equal(dev(53,7,1),0);
+    assert.equal(draw(),0);
+    assert.deepEqual([...packet.lighting.second.direct],[.5,.25,1]);
+    assert.equal(dev(53,8,1),0);
+    assert.match(draw().pending,/directional/);
+    assert.equal(dev(53,7,0),0);
+    assert.equal(dev(53,8,0),0);
+    assert.equal(draw(),0);
+    assert.equal(packet.lighting.second,undefined);
     assert.equal(dev(57,137,0),0);
     assert.equal(draw(),0);
     assert.equal(packet.lighting,undefined);

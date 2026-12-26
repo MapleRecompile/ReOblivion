@@ -4,7 +4,8 @@ const code=`
 struct State {
   world:mat4x4f, view:mat4x4f, projection:mat4x4f,
   diffuse:vec4f, viewport:vec4f,
-  ambient:vec4f, direct:vec4f, emissive:vec4f, toward:vec4f, normalMatrix:mat3x3f
+  ambient:vec4f, direct:vec4f, emissive:vec4f, toward:vec4f, normalMatrix:mat3x3f,
+  secondDirect:vec4f, secondToward:vec4f
 }
 @group(0) @binding(0) var<uniform> state:State;
 @group(1) @binding(0) var source:texture_2d<f32>;
@@ -24,7 +25,8 @@ fn shade(position:vec3f,uv:vec2f,normal:vec3f,color:vec4f)->Vertex {
   if (state.direct.w>0.) {
     var n=state.normalMatrix*normal;
     if (state.toward.w>0. && dot(n,n)>0.) { n=normalize(n); }
-    let light=state.ambient.xyz+state.direct.xyz*max(dot(n,state.toward.xyz),0.);
+    let light=state.ambient.xyz+state.direct.xyz*max(dot(n,state.toward.xyz),0.)
+      +state.secondDirect.xyz*max(dot(n,state.secondToward.xyz),0.);
     rgb=clamp(rgb*light+state.emissive.xyz,vec3f(0.),vec3f(1.));
   }
   return project(position,uv,vec4f(rgb,color.a));
@@ -45,11 +47,12 @@ fn shade(position:vec3f,uv:vec2f,normal:vec3f,color:vec4f)->Vertex {
 const comparisons=[null,'never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
 
 export function fixedRenderer(device) {
-  const pipelines=new Map(),data=new Float32Array(84);
+  const pipelines=new Map(),data=new Float32Array(92);
   const uniform=device.createBuffer({size:data.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   const module=device.createShaderModule({code});
-  const samplers=['clamp-to-edge','repeat'].map(mode=>device.createSampler({
-    magFilter:'linear',minFilter:'linear',addressModeU:mode,addressModeV:mode}));
+  const samplers=['nearest','linear'].flatMap(mipmapFilter=>
+    ['clamp-to-edge','repeat'].map(mode=>device.createSampler({
+      magFilter:'linear',minFilter:'linear',mipmapFilter,addressModeU:mode,addressModeV:mode})));
   function prepare({blend,cull,compare,mask,write,image,colored,normalOnly,strip,indexSize}) {
     const stride=colored?36:normalOnly?32:20;
     const key=[blend,cull,compare,mask,write,!!image,stride,strip?indexSize:0].join('/');
@@ -84,7 +87,7 @@ export function fixedRenderer(device) {
     data.set(view,16);
     data.set(projection,32);
     data.set(diffuse,48);
-    const {lighting,repeat}=packet;
+    const {lighting,repeat=false,mipFilter=0}=packet;
     data[63]=lighting?1:0;
     if (lighting) {
       data.set(lighting.ambient,56);
@@ -93,6 +96,10 @@ export function fixedRenderer(device) {
       data.set(lighting.toward,68);
       data[71]=lighting.normalize?1:0;
       data.set(lighting.normal,72);
+      if (lighting.second) {
+        data.set(lighting.second.direct,84);
+        data.set(lighting.second.toward,88);
+      } else data.fill(0,84);
     }
     data.set(viewport.slice(0,4),52);
     // Submit before the next queue write can change a dynamic range.
@@ -109,12 +116,12 @@ export function fixedRenderer(device) {
     if (packet.image) {
       const {texture,lod}=packet.image;
       let cached=row.views.get(texture);
-      if (cached?.lod!==lod || cached.repeat!==repeat) {
+      if (cached?.lod!==lod || cached.repeat!==repeat || cached.mipFilter!==mipFilter) {
         // MIPFILTER=NONE restricts the view to the currently selected LOD.
-        const view=texture.createView({baseMipLevel:lod,mipLevelCount:1});
+        const view=texture.createView({baseMipLevel:lod,mipLevelCount:mipFilter?undefined:1});
         const group=device.createBindGroup({layout:row.pipeline.getBindGroupLayout(1),
-          entries:[{binding:0,resource:view},{binding:1,resource:samplers[+repeat]}]});
-        cached={group,lod,repeat};
+          entries:[{binding:0,resource:view},{binding:1,resource:samplers[+repeat+(mipFilter===2?2:0)]}]});
+        cached={group,lod,repeat,mipFilter};
         row.views.set(texture,cached);
       }
       pass.setBindGroup(1,cached.group);

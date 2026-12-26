@@ -90,6 +90,12 @@ if (forms || process.argv.includes('--mock-renderer')) {
       const result=drawIndexed(packet);
       if (result===0) {
         frame.draws++;
+        if (packet.strip) {
+          frame.strips=(frame.strips??0)+1;
+          frame.firstStrip??={primitives:packet.primitives,indexSize:packet.indexSize,
+            normalOnly:packet.normalOnly,mipFilter:packet.mipFilter,secondLight:!!packet.lighting?.second,
+            mipLevels:packet.image?.layout.levels.length};
+        }
         if (packet.scissor) frame.scissored++;
       }
       return result;

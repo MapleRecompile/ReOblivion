@@ -37,7 +37,9 @@ def check(chrome, report):
     require(len(rows) == 4 and all(r['draws'] == 5 and r['verifiedPixels'] == 64 for r in rows),
             'incomplete render coverage')
     require(result['present']==[[640,480,'ff123456'],[800,600,'fffedcba']],'canvas readback')
-    require(result['strips']==[[n,'ffff0000','ffff0000','ff000000'] for n in (2,4)],'strip pixels')
+    expected = [[n, mode, pixel, pixel, 'ff000000'] for n in (2, 4)
+                for mode, pixel in [(2, 'ff00ff00'), (0, 'ffff0000'), (1, 'ff00ff00'), (None, 'ffff0000')]]
+    require(result['strips'] == expected, 'strip pixels')
     require(result['uploads']['verifiedBytes']==(111 if result['bc'] else 71),'texture upload bytes')
     result.update(textureSha256=sha(ROOT/'web/gpu/texture.mjs'))
     result.update(fixedSha256=sha(ROOT/'web/gpu/fixed.mjs'))
