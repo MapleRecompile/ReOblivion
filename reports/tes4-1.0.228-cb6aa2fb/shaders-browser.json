@@ -1,0 +1,11 @@
+{
+  "attempted": 970,
+  "chrome": "Chrome/159.0.8154.113",
+  "draws": null,
+  "fallbackAdapter": false,
+  "linkedPipelines": null,
+  "outputsSha256": "ee7d37e5861b175455cfef4d854a471248caf5dea2d1958052286528c248be57",
+  "passed": 970,
+  "uncapturedErrors": 0,
+  "warnings": 0
+}
