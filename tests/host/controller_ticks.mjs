@@ -45,3 +45,20 @@ put(dest+12,0);
 slot(update,21,0);
 assert.deepEqual([get(update+20),get(update+24)],[0,0]);
 console.log('controller list, boolean visibility, activation, gravity and emitter rewind passed');
+
+// Reuse a float controller in the list and verify the complete emitter payload.
+put(dest+12,gravity);
+put(gravity+52,0);
+put(modifier,0xa41050);
+for (const [table,field] of [[0xa49148,24],[0xa49428,64],[0xa49370,72],[0xa49598,32]]) {
+  put(gravity,table);
+  for (const sample of [0x3f800000,0x40000000]) {
+    bytes.fill(0xcd,modifier+24,modifier+88);
+    put(scalar+12,sample);
+    invoke(dest,0x475580,0x3f800000,1);
+    for (let i=24;i<88;i+=4) {
+      assert.equal(get(modifier+i),i===field?sample:0xcdcdcdcd);
+    }
+  }
+}
+console.log('emitter speed, initial radius, lifetime and declination updates passed');

@@ -1882,16 +1882,17 @@ class Evidence(unittest.TestCase):
                  if r['kind']=='controller-updates')
         spans=[(0x755bd,0x755d3),(0x304636,0x30463c),(0x329cd4,0x329cda)]
         spans.extend((p,p+6) for p in (0x36521b,0x3a7848,0x3aaa78,0x3aa0a8,0x374b98,
-                     0x3775ea,0x38839a,0x387ebc,0x38b3f8))
+                     0x3775ea,0x38839a,0x387ebc,0x38b3f8,0x3ab508,0x3ab8e8,0x3ab7e8,0x3abac8))
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return controller_updates(im,row,original_instructions(im,starts,mapping))
         self.assertEqual(verify(image),[0x3030f0,0x3294a0,0x365640,0x3a7890,0x412260,
-            0x412000,0x374990,0x377070,0x388230,0x387c20,0x38b620,0x3ab5d0,0x3aa070])
+            0x412000,0x374990,0x377070,0x388230,0x387c20,0x38b620,0x3ab5d0,0x3aa070,
+            0x3ab4e0,0x3ab8c0,0x3ab7c0,0x3abaa0])
         for at in (0x755bf,0x755cb,0x755ce,0x304638,0x329cd6,0x63b214,0x63c87c,
                    0x3030fa,0x303145,0x3294aa,0x329600,0x64165c,0x3656c5,0x36581f,
-                   0x412063,0x4122c3,0x3770e7,0x6440a8,0x648eb8):
+                   0x412063,0x4122c3,0x3770e7,0x6440a8,0x648eb8,0x64919c,0x6494d8,0x3ab7c9,0x3abaa9):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
@@ -3113,6 +3114,15 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_emitter_parameters(self):
+        self.check_stream_types(98,
+            ['NiPSysEmitterSpeedCtlr','NiPSysEmitterInitialRadiusCtlr','NiPSysEmitterLifeSpanCtlr','NiPSysEmitterDeclinationCtlr'],
+            (0x321934,0x3218f5,0x321904,0x3218d7,),
+            (0x5d5510,0x5d5b50,0x5d59c0,0x5d5e70,),
+            {0x3ab4f0,0x3ab8d0,0x3ab7d0,0x3abab0},
+            (0x649164,0x649444,0x64938c,0x6495b4,))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):

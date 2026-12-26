@@ -27,6 +27,10 @@ const entries=[
   [0xa496f8,52], // NiPSysDragModifier
   [0xa41608,100], // NiPSysEmitterCtlr
   [0xa41978,60], // NiPSysGravityModifier
+  [0xa49148,72], // NiPSysEmitterSpeedCtlr
+  [0xa49428,72], // NiPSysEmitterInitialRadiusCtlr
+  [0xa49370,72], // NiPSysEmitterLifeSpanCtlr
+  [0xa49598,72], // NiPSysEmitterDeclinationCtlr
   [0xa48e08,72], // NiPSysGravityStrengthCtlr
   [0xa48d70,40], // NiPSysGrowFadeModifier
   [0xa40e38,132], // NiPSysMeshEmitter

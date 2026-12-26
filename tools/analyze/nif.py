@@ -8,6 +8,14 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor, deleting_d
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'NiPSysEmitterSpeedCtlr':(0x321934,0x3ab4f0,0x48,0x3ab503,0x412150,0x3ab508,0x5d5510,
+        (0x3b0910,0x3ab4d0,0x3b0a70,0x3b0a80,0x3b4ba0)),
+    'NiPSysEmitterInitialRadiusCtlr':(0x3218f5,0x3ab8d0,0x48,0x3ab8e3,0x412150,0x3ab8e8,0x5d5b50,
+        (0x3b0910,0x3ab8a0,0x3b0a70,0x3b0a80,0x3b4ba0)),
+    'NiPSysEmitterLifeSpanCtlr':(0x321904,0x3ab7d0,0x48,0x3ab7e3,0x412150,0x3ab7e8,0x5d59c0,
+        (0x3b0910,0x3ab7a0,0x3b0a70,0x3b0a80,0x3b4ba0)),
+    'NiPSysEmitterDeclinationCtlr':(0x3218d7,0x3abab0,0x48,0x3abac3,0x412150,0x3abac8,0x5d5e70,
+        (0x3b0910,0x3aba90,0x3b0a70,0x3b0a80,0x3b4ba0)),
     'bhkTransformShape':(0x2f6047,0x333e50,0x14,0x333e85,0x32acc0,0x333ea4,0x5cbda0,
         (0x157be0,0x157bc0,0x334050,0x334090,0x65800)),
     'BSFurnitureMarker':(0x306169,0x343ff0,0x1c,0x344023,0x343f60,0x343f84,0x5cc290,
@@ -682,6 +690,18 @@ def controller_updates(image,row,ins):
         require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {table:#x}') and
                 word(image.data,table-BASE+offset)==method,'bad controller target '+name)
         entries.append(method-BASE)
+    for name,table,setter,field in [
+            ('NiPSysEmitterSpeedCtlr',0xa49148,0x3ab4e0,0x18),
+            ('NiPSysEmitterInitialRadiusCtlr',0xa49428,0x3ab8c0,0x40),
+            ('NiPSysEmitterLifeSpanCtlr',0xa49370,0x3ab7c0,0x48),
+            ('NiPSysEmitterDeclinationCtlr',0xa49598,0x3abaa0,0x20)]:
+        require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {table:#x}') and
+                word(image.data,table-BASE+84)==0x812260 and
+                word(image.data,table-BASE+176)==BASE+setter and decode(setter,13)==[
+                    ('mov','eax, dword ptr [ecx + 0x44]'),('mov','ecx, dword ptr [esp + 4]'),
+                    ('mov',f'dword ptr [eax + {field:#x}], ecx'),('ret','4')],
+                'bad emitter parameter '+name)
+        entries.append(setter)
     require(decode(0x412061,6)==decode(0x4122c1,6)==[('call','dword ptr [edx + 0xb0]')],
             'bad particle modifier setter')
     return entries
@@ -1183,7 +1203,9 @@ def stream_registration(image,row,ins):
         0x32ea50:'NiGeomMorpherController',
         0x3ad490:'NiTriShapeData NiTriStripsData NiPSysData',
         0x35e980:'NiBlendBoolInterpolator NiBlendTransformInterpolator NiBlendFloatInterpolator NiBlendPoint3Interpolator',
-        0x37bb40:'NiPathInterpolator',0x3b0a90:'NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr',
+        0x37bb40:'NiPathInterpolator',0x3b0a90:('NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr '
+                  'NiPSysEmitterSpeedCtlr NiPSysEmitterInitialRadiusCtlr '
+                  'NiPSysEmitterLifeSpanCtlr NiPSysEmitterDeclinationCtlr'),
         0x361e10:'NiPSysSphereEmitter NiPSysCylinderEmitter NiPSysBoxEmitter',
         0x374960:'NiVisController NiAlphaController',
         0x376fa0:'NiTextureTransformController NiMaterialColorController',
@@ -1329,7 +1351,9 @@ def stream_writers(image,row,ins):
         0x3adf40:'NiPSysColorModifier',
         0x3ae920:'NiPSysBoundUpdateModifier',
         0x3af640:'NiPSysAgeDeathModifier',
-        0x3b0aa0:'NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr',
+        0x3b0aa0:('NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr '
+                  'NiPSysEmitterSpeedCtlr NiPSysEmitterInitialRadiusCtlr '
+                  'NiPSysEmitterLifeSpanCtlr NiPSysEmitterDeclinationCtlr'),
         0x3e7610:'NiDirectionalLight'},10)
 
 
@@ -1635,6 +1659,10 @@ SCENE_CLONES={
     'NiPSysDragModifier':(0x3ac480,0x3a8d00,0x58,0x7a6c60),
     'NiPSysEmitterCtlr':(0x3655d0,0x3651e0,0x50,0x765140),
     'NiPSysGravityModifier':(0x36be50,0x3a8d00,0x64,0x7a6c60),
+    'NiPSysEmitterSpeedCtlr':(0x3ab520,0x3b4b50,0x32,0x811f80),
+    'NiPSysEmitterInitialRadiusCtlr':(0x3ab900,0x3b4b50,0x32,0x811f80),
+    'NiPSysEmitterLifeSpanCtlr':(0x3ab800,0x3b4b50,0x32,0x811f80),
+    'NiPSysEmitterDeclinationCtlr':(0x3abb40,0x3b4b50,0x32,0x811f80),
     'NiPSysGravityStrengthCtlr':(0x3aaaf0,0x3b4b50,0x32,0x811f80),
     'NiPSysGrowFadeModifier':(0x3aa740,0x3a6d70,0x64,0x7a6c60),
     'NiPSysMeshEmitter':(0x361480,0x361c60,0x62,0x75fdf0),
