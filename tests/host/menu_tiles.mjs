@@ -1,5 +1,6 @@
 // Drive the original parent walk, TileMenu type query, ID conversion and
 // menu bindings. Only the tile tree and menu instance are synthetic.
+import {menuBindings} from '../../tools/hud_snapshot.mjs';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
@@ -16,34 +17,16 @@ mem.setUint32(root,0xa273ac,true);
 mem.setUint32(root+0x10,parent,true);
 mem.setUint32(parent+0x10,0,true);
 const fields=new Uint32Array(w.memory.buffer,w.guest()+hud,40);
-const bindings=[
-  [0xa284c4,[1,2,3,4,5,6,7,14,8,91,16,18,20]],
-  [0xa291a4,[2,null,3,4,5,6,7,8]],
-  [0xa2952c,[1,2,3,4,5,6,7,8,9,10,11,12,13]],
-  [0xa282e4,[1,2,3,4,5,6,7,8,10]],
-  [0xa29694,[2,5,6,7,8,9]],
-  // Each position is a pointer field from +0x28. Nulls are untouched gaps.
-  [0xa276f4,[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]], // Alchemy
-  [0xa27b0c,[11,12,13,14,15]], // Container
-  [0xa27ef4,[1,2,3,31,32,33,34,14,15,36,16,17,18,19,21,22,23]], // EffectSetting
-  [0xa27fdc,[null,null,null,null,null,2,24,3,5,13,4,6,7,8,9,10,12,11,14,15,16,17,20,22,26,25]], // Enchantment
-  [0xa28794,[9,10,11,12,13]], // Inventory
-  [0xa28d1c,[1,2,null,3,4,5,6,7,9]], // Loadgame
-  [0xa28fec,[9,10,11,12]], // Magic
-  [0xa290cc,[1,11,12,13,14,15,16,17,18,21]], // MagicPopup
-  [0xa29324,[9,1,2,3,4,5,11,12,13,23,31,32,41,42,46,47,48,61,62,63]], // Map
-  [0xa298fc,[6,7,8,9,10,11,12,13,14,15]], // QuickKeys
-  [0xa29b8c,[1,3,4,5,6]], // Recharge
-  [0xa29cf4,[1,2,16,3,5,7,6,8,11,15,17]], // Repair
-  [0xa29d6c,[1,2,null,3,4,5,6,7,9]], // Save
-  [0xa29dbc,[null,null,2,3,6,7,8,9,10,12,11,14,15,20,22,26,25]], // SigilStone
-  [0xa29e7c,[1,2,3,4,5]], // Skills
-  [0xa29fdc,[1,6,7,8,9,10,11,12,14,15,2,20]], // SpellMaking
-  [0xa2a054,[1,3,6,2,4,5,7,8]], // SpellPurchase
-  [0xa2a44c,[1,2,3,4,6,7,8,9,10,11,12]] // Training
-];
+const bindings=[...menuBindings()];
+assert.equal(bindings.length,23);
+for (const [table,menuId] of bindings) {
+  w.enter(mem.getUint32(table+52,true));
+  regs[1]=hud;
+  assert.equal(w.run(2),1);
+  assert.equal(regs[0],menuId);
+}
 let checks=0;
-for (const [table,order] of bindings) for (const owner of [hud,0]) for (let id=-1;id<128;id++) {
+for (const [table,,order] of bindings) for (const owner of [hud,0]) for (let id=-1;id<128;id++) {
   mem.setUint32(root+0x44,owner,true);
   fields.fill(0xcccccccc);
   fields[0]=table;

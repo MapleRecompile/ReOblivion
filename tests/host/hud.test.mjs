@@ -62,3 +62,28 @@ test('menu continuity pins the first owner and checks all seven chains on every 
   install(0x15000);
   assert.equal(next(),null);
 });
+
+test('inventory and sparse map bindings require live children and matching identities',()=>{
+  const guest=new Uint8Array(0x20000),mem=new DataView(guest.buffer);
+  const put=(p,v)=>mem.setUint32(p,v,true);
+  const menu=0x11000,root=0x12000,a=0x13000,b=0x14000;
+  const snapshot=()=>menuSnapshot(guest,[{base:root,size:0x48}]);
+  put(root,0xa273ac);
+  put(root+0x44,menu);
+  put(menu,0xa28794);
+  put(menu+4,root);
+  put(menu+32,1002);
+  put(menu+40,a);
+  put(menu+56,b);
+  put(a+16,root);
+  put(b+16,a);
+  assert.deepEqual(snapshot(),[{menuId:1002,bound:[9,13]}]);
+  put(menu,0xa29324);
+  assert.deepEqual(snapshot(),[]);
+  put(menu+32,1023);
+  put(menu+56,0);
+  put(menu+116,b);
+  assert.deepEqual(snapshot(),[{menuId:1023,bound:[9,63]}]);
+  put(a+16,b);
+  assert.deepEqual(snapshot(),[{menuId:1023,bound:[]}]);
+});

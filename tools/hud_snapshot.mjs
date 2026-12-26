@@ -1,13 +1,39 @@
 // Inspect a suspended guest. Scan for TileMenu roots once and
 // require reciprocal ownership before interpreting subclass fields.
 const layouts=new Map([
-  [0xa284c4,[1004,[1,2,3,4,5,6,7,14,8,91,16,18,20]]],
   [0xa28a9c,[1007,[]]],
+  [0xa284c4,[1004,[1,2,3,4,5,6,7,14,8,91,16,18,20]]],
+  [0xa291a4,[1044,[2,null,3,4,5,6,7,8]]],
   [0xa2952c,[1001,[1,2,3,4,5,6,7,8,9,10,11,12,13]]],
   [0xa282e4,[1020,[1,2,3,4,5,6,7,8,10]]],
   [0xa29694,[1015,[2,5,6,7,8,9]]],
-  [0xa291a4,[1044,[2,null,3,4,5,6,7,8]]]
+  // Each position is a pointer field from +0x28. Nulls are untouched gaps.
+  [0xa276f4,[1040,[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]]], // Alchemy
+  [0xa27b0c,[1008,[11,12,13,14,15]]], // Container
+  [0xa27ef4,[1043,[1,2,3,31,32,33,34,14,15,36,16,17,18,19,21,22,23]]], // EffectSetting
+  [0xa27fdc,[1042,[null,null,null,null,null,2,24,3,5,13,4,6,7,8,9,10,12,11,14,15,16,17,20,22,26,25]]], // Enchantment
+  [0xa28794,[1002,[9,10,11,12,13]]], // Inventory
+  [0xa28d1c,[1038,[1,2,null,3,4,5,6,7,9]]], // Loadgame
+  [0xa28fec,[1022,[9,10,11,12]]], // Magic
+  [0xa290cc,[1024,[1,11,12,13,14,15,16,17,18,21]]], // MagicPopup
+  [0xa29324,[1023,[9,1,2,3,4,5,11,12,13,23,31,32,41,42,46,47,48,61,62,63]]], // Map
+  [0xa298fc,[1046,[6,7,8,9,10,11,12,13,14,15]]], // QuickKeys
+  [0xa29b8c,[1049,[1,3,4,5,6]]], // Recharge
+  [0xa29cf4,[1035,[1,2,16,3,5,7,6,8,11,15,17]]], // Repair
+  [0xa29d6c,[1039,[1,2,null,3,4,5,6,7,9]]], // Save
+  [0xa29dbc,[1048,[null,null,2,3,6,7,8,9,10,12,11,14,15,20,22,26,25]]], // SigilStone
+  [0xa29e7c,[1032,[1,2,3,4,5]]], // Skills
+  [0xa29fdc,[1041,[1,6,7,8,9,10,11,12,14,15,2,20]]], // SpellMaking
+  [0xa2a054,[1037,[1,3,6,2,4,5,7,8]]], // SpellPurchase
+  [0xa2a44c,[1028,[1,2,3,4,6,7,8,9,10,11,12]]] // Training
 ]);
+
+// The loading screen has no reviewed field list. Yield copies so tests and
+// other diagnostics cannot alter the live snapshot interpretation.
+export function* menuBindings() {
+  for (const [table,[menuId,ids]] of layouts)
+    if (ids.length) yield [table,menuId,ids.slice()];
+}
 
 export function menuSnapshot(guest,pools,withRoot=false) {
   const mem=new DataView(guest.buffer,guest.byteOffset,guest.byteLength);
