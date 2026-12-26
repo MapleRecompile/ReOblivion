@@ -317,3 +317,31 @@ def palette_objects(image,row,ins):
             image.data[start:end],BASE+start)}
         require(run.get(add)==('add','ecx, 8') and run.get(call)==target,'bad palette map access')
     return slots
+
+
+def controller_updates(image,row,ins):
+    require(int(row['sourceRva'],16)==0x755c9 and
+            ins(0x755bd)==('mov','esi, dword ptr [edi + 0xc]') and
+            ins(0x755c0)==('test','esi, esi') and ins(0x755c2)==('je','0x4755d3') and
+            ins(0x755c4)==('mov','edx, dword ptr [esi]') and ins(0x755c6)==('push','ebx') and
+            ins(0x755c7)==('mov','ecx, esi') and ins(0x755c9)==('call','dword ptr [edx + 0x54]') and
+            ins(0x755cc)==('mov','esi, dword ptr [esi + 0x34]') and
+            ins(0x755d1)==('jne','0x4755c4'),'bad controller list')
+    entries=[]
+    for name,table,r,done in [('NiControllerManager',0xa3b1c0,0x3030f0,0x303143),
+                              ('NiMultiTargetTransformController',0xa3c828,0x3294a0,0x3295fd)]:
+        store=TYPES[name][5]
+        require(ins(store)==('mov',f'dword ptr [esi], {table:#x}') and
+                word(image.data,table-BASE+84)==BASE+r,'bad controller update slot')
+        def decode(a,n):
+            return [i[2:] for i in image.md.disasm_lite(image.data[a:a+n],BASE+a)]
+        frame=r==0x3294a0
+        prologue=[('sub','esp, 0x20')] if frame else []
+        cleanup=[('add','esp, 0x20')] if frame else []
+        require(decode(r,20 if frame else 13)==prologue+[
+                ('push','esi'),('mov','esi, ecx'),('mov','al, byte ptr [esi + 8]'),
+                ('shr','al, 3'),('test','al, 1'),('je',hex(BASE+done))] and
+                decode(done,7 if frame else 4)==[('pop','esi'),*cleanup,('ret','4')],
+                'bad controller update frame')
+        entries.append(r)
+    return entries

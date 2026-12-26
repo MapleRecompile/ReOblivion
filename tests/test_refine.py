@@ -1860,6 +1860,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_controller_updates(self):
+        from tools.analyze.nif import controller_updates
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='controller-updates')
+        spans=[(0x755bd,0x755d3),(0x304636,0x30463c),(0x329cd4,0x329cda)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return controller_updates(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3030f0,0x3294a0])
+        for at in (0x755bf,0x755cb,0x755ce,0x304638,0x329cd6,0x63b214,0x63c87c,
+                   0x3030fa,0x303145,0x3294aa,0x329600):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
