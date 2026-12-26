@@ -1943,6 +1943,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_flip_updates(self):
+        from tools.analyze.nif import flip_updates
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='flip-updates')
+        spans=[(0x755c4,0x755cc),(0x2ffb08,0x2ffb0e),(0x33e740,0x33e746),
+               (0x35e948,0x35e94e),(0x35f26a,0x35f270)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return flip_updates(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x2ff7e0,0x33e090,0x35ebb0,0x35f110])
+        for at in (0x755cb,0x2ffb0a,0x63f17c,0x640d0c,0x640dc4,0x2ff88e,0x33e0ef,
+                   0x35ebcf,0x35ea33,0x35eb26):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

@@ -77,3 +77,23 @@ for (let mask=0;mask<4;mask++) {
   }
 }
 console.log('translated target flags, position, normalized rotation and scale passed');
+
+const blend=owner+4096,child=blend+64,out=child+64;
+put(blend,0xa40cb0);
+put(blend+24,child);
+put(child,0xa40d68);
+for (const active of [0,1]) for (const value of [0,0.5,-1.25,7]) {
+  mem.setUint8(blend+14,active);
+  f32(child+8,2).set([0.25,value]);
+  f32(out,1)[0]=42;
+  w.enter(mem.getUint32(mem.getUint32(blend,true)+92,true));
+  const sp=r[4];
+  r[1]=blend;
+  f32(sp+4,1)[0]=0.25;
+  put(sp+8,0);
+  put(sp+12,out);
+  assert.equal(w.run(512),1,'float blend stop '+w.pc().toString(16));
+  assert.deepEqual([r[4],r[0]&255,f32(out,1)[0]],[sp+16,active,active?value:42]);
+  assert.equal(f32(blend+8,1)[0],0.25);
+}
+console.log('translated empty and cached float blends passed');

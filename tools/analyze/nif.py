@@ -405,3 +405,33 @@ def blend_inputs(image,row,ins):
             code.get(0x32642c)==('mov','dword ptr [eax + 0x14], 0xff7fffff') and
             code.get(0x32643d)==('ret',''),'bad blend input initializer')
     return [0x326400]
+
+
+def flip_updates(image,row,ins):
+    require(int(row['sourceRva'],16)==0x755c9 and
+            ins(0x755c9)==('call','dword ptr [edx + 0x54]'),'bad attached controller call')
+    entries=[]
+    for name,t,slot,method in [
+            ('NiTransformController',0xa3ad38,84,0x6ff7e0),
+            ('NiFlipController',0xa3f128,84,0x73e090),
+            ('NiBlendFloatInterpolator',0xa40cb0,92,0x75ebb0),
+            ('NiFloatInterpolator',0xa40d68,92,0x75f110)]:
+        require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {t:#x}') and
+                word(image.data,t-BASE+slot)==method,'bad update method '+name)
+        entries.append(method-BASE)
+    def code(a,b):
+        return {r-BASE:(op,arg) for r,_,op,arg in image.md.disasm_lite(image.data[a:b],BASE+a)}
+    transform=code(0x2ff7e0,0x2ff910)
+    flip=code(0x33e090,0x33e18f)
+    blend=code(0x35ebb0,0x35ec0a)
+    require(transform.get(0x2ff826)==flip.get(0x33e0d3)==('mov','ecx, dword ptr [esi + 0x3c]') and
+            transform.get(0x2ff88c)==('call','dword ptr [edx + 0x4c]') and
+            flip.get(0x33e0e5)==('mov','eax, dword ptr [esi + 0x30]') and
+            flip.get(0x33e0e9)==('mov','eax, dword ptr [esi + 0x28]') and
+            flip.get(0x33e0ed)==('call','dword ptr [edx + 0x5c]') and
+            flip.get(0x33e107)==('call','0x9610c4'),'bad controller interpolation')
+    require(blend.get(0x35ebce)==('call','0x75e9f0') and
+            blend.get(0x35ebfa)==('call','0x75ea70') and
+            code(0x35e9f0,0x35ea34).get(0x35ea31)==code(0x35ea70,0x35eb27).get(0x35eb24)==
+            ('call','dword ptr [edx + 0x5c]'),'bad float blend')
+    return entries

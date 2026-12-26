@@ -1273,5 +1273,10 @@
     "kind": "blend-inputs",
     "sourceRva": "0x00326D5A",
     "evidence": "The blend loader allocates a header followed by 24-byte inputs and stores the array at +20. Each input gets the invalid time bit pattern 0xff7fffff at +20."
+  },
+  {
+    "kind": "flip-updates",
+    "sourceRva": "0x000755C9",
+    "evidence": "The attached transform and flip controllers share update slot +84. Their interpolators at +60 dispatch transform and float results via +76 and +92 respectively. Float blends use the same +92 for child samples."
   }
 ]
