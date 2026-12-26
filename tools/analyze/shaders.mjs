@@ -1,5 +1,6 @@
 // Input is the exact set of hashes for this run. Ignore stale local files.
 import { createHash } from "node:crypto";
+import { shaderSpan } from "../../web/host/d3d_shader.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -21,6 +22,7 @@ for (const hash of JSON.parse(readFileSync(0, "utf8"))) {
     if (bytes.length % 4 || sha256(bytes) !== hash) throw Error("invalid shader " + hash);
     const tokens = new Uint32Array(bytes.length / 4);
     for (let i = 0; i < tokens.length; i++) tokens[i] = bytes.readUInt32LE(i * 4);
+    if (shaderSpan(tokens)?.count !== tokens.length) throw Error("D3D9 token span mismatch " + hash);
     const row = report.shaders[hash] = {
         ok: false, notes: [], reflection: null, nonemptyWGSL: false, validated: false,
     };

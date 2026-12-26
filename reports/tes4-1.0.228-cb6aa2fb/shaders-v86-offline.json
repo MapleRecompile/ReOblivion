@@ -1,0 +1,25 @@
+{
+  "browserModules": null,
+  "compiled": 970,
+  "draws": null,
+  "entries": 10942,
+  "linkedPipelines": null,
+  "naga": "30.0.0",
+  "nagaPassed": 970,
+  "nonemptyWGSL": 970,
+  "outputsSha256": "ee7d37e5861b175455cfef4d854a471248caf5dea2d1958052286528c248be57",
+  "packages": 19,
+  "referencesSha256": "e31d63ffece0ac90c17f10aa0b1d93bc9439c3d771cea5203045df15b5c1a81a",
+  "translator": "node",
+  "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",
+  "uniqueShaders": 970,
+  "versions": {
+    "FFFE0101": 118,
+    "FFFE0200": 229,
+    "FFFE0300": 47,
+    "FFFF0103": 27,
+    "FFFF0201": 443,
+    "FFFF0300": 106
+  },
+  "withNotes": 0
+}
