@@ -20,3 +20,21 @@
 | 预绑定静态调用并简化参数读取 | 1146、1176、1181、1329、1324 | 1181 |
 
 本次中位数下降约 14.5%。普通运行的服务集合随实例固定。调试器如需在执行中切换拦截点，声明 `mutableBindings: true`，每次按当前状态解析。堆、TLS、临界区、未实现调用的停点和栈校验仍由原处理器负责。
+
+## 分派器的本地对照
+
+最终 `--post-window` 导出按 4 KiB 客体代码地址页选择翻译单元。跨单元页再比较分界地址，连续单一归属页共享分支体。分片内部仍用完整 VA 匹配入口。未映射的指令、页内空洞和边界外地址保持原停止语义。分派页只影响 CPU 控制流，与资源传输使用的 64 KiB 页无关。
+
+从相同的 arena 快照生成两个独立候选，输出目录选用尚不存在的路径。只读导出会拒绝覆盖既有不同快照。
+
+```sh
+.venv/bin/python -m tools.export.refine --post-window --baseline --source generated/arena1024 --output generated/binary
+.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/paged
+./build.sh wasm --source generated/binary --output build/binary --cache build/obj-cache
+./build.sh wasm --source generated/paged --output build/paged --cache build/obj-cache
+node tools/perf/dispatch.mjs build/binary build/paged
+```
+
+- 构建器按实际编译单元和源码映射重建应有的分页分派表，拒绝不一致的代码和交叠区间。独立测试见 [test_page_dispatch.py](../tests/test_page_dispatch.py)，用编译后的分派与顺序区间判断逐地址对照。
+- 本机 333,536 块、281 个翻译单元的对照快照，除清单外仅 `dispatch.inc` 不同。共核对 6,146,380 个地址。固定执行 1,048,576 次 0042D4C0 字符串扫描循环，交替顺序运行两版本。跳过 3 次预热后，各取 11 次的中位数。两轮分别为 46.39 → 7.50 ms、47.01 → 7.86 ms。检查计数耗尽处和读到终止符后的 PC、指针与低字节结果。
+- 同版本本地镜像启动均运行到 004FDFE0，停止时八个通用寄存器和栈顶八个字相同。两次读取主文件均为 2,827 次、28,701,293 B，涉及 722 个页。模拟 Present 请求分别为 8 次和 5 次，受加载耗时影响。未由这些数字推算场景帧率或整段启动加速比。
