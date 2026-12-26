@@ -1,7 +1,7 @@
 // All guest-visible paths and variables come from this deterministic profile.
 // Never copy the host command line, environment, paths or native handles.
 const contracts=new Map(Object.entries({
-  SetUnhandledExceptionFilter:1,IsProcessorFeaturePresent:1,GetStartupInfoA:1,GetStdHandle:1,GetFileType:1,SetHandleCount:1,GetCommandLineA:0,
+  GlobalMemoryStatus:1,SetUnhandledExceptionFilter:1,IsProcessorFeaturePresent:1,GetStartupInfoA:1,GetStdHandle:1,GetFileType:1,SetHandleCount:1,GetCommandLineA:0,
   GetEnvironmentStringsW:0,GetEnvironmentStrings:0,
   FreeEnvironmentStringsW:1,FreeEnvironmentStringsA:1,
   GetModuleFileNameA:3,GetCurrentDirectoryA:2
@@ -17,7 +17,7 @@ const environment=[
   'windir=C:\\WINDOWS','',''
 ].join('\0');
 
-export function processInfo(guest,virtual,layout) {
+export function processInfo(guest,virtual,layout,heaps) {
   const allocations=new Map();
   const image=layout.regions['Oblivion.exe'];
   let command=0, exceptionFilter=0;
@@ -36,6 +36,21 @@ export function processInfo(guest,virtual,layout) {
       return guest.subarray(p,p+size);
     }
     switch (name) {
+      case 'GlobalMemoryStatus': {
+        // A private, no-swap machine. Count only guest allocation arenas as
+        // usable. Reserved virtual pages are unavailable but not committed.
+        const heap=layout.regions.heap;
+        const total=guest.length;
+        const heapFree=Number(heap.endVA)-Number(heap.startVA)-heaps.stats().used;
+        const vm=virtual.stats();
+        const physical=heapFree+vm.capacity-vm.committed;
+        const available=heapFree+vm.free;
+        const out=output(a,32);
+        const view=new DataView(out.buffer,out.byteOffset,out.byteLength);
+        [32,Math.floor((total-physical)*100/total),total,physical,total,physical,total,available]
+          .forEach((value,i)=>view.setUint32(4*i,value,true));
+        return {eax:0};
+      }
       case 'SetUnhandledExceptionFilter': {
         if (a && (a<Number(image.startVA) || a>=Number(image.endVA)))
           return {pending:'unknown exception filter module'};

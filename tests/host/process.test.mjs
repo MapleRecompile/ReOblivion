@@ -70,3 +70,21 @@ test('top-level exception filter is process-wide and returns the previous handle
   assert.equal(set(0).eax,0x10104);
   assert.equal(set(0).eax,0);
 });
+test('memory status counts heap use, commit and reservation separately',()=>{
+  const guest=new Uint8Array(0x70000);
+  const layout={regions:{
+    virtualAlloc:{startVA:0x30000,endVA:0x70000},
+    heap:{startVA:0x20000,endVA:0x30000},
+    'Oblivion.exe':{startVA:0x10000,endVA:0x20000}
+  }};
+  const vm=virtualMemory(guest,layout);
+  const info=processInfo(guest,vm,layout,{stats:()=>({used:512})});
+  const base=vm.call('VirtualAlloc',[0,0x10000,0x2000,4]).eax;
+  vm.call('VirtualAlloc',[base,0x1000,0x1000,4]);
+  info.call('GlobalMemoryStatus',[0x20000]);
+  const a=new Uint32Array(guest.buffer,0x20000,8);
+  assert.equal(a[0],32);
+  assert.equal(a[2],guest.length);
+  assert.equal(a[3],0x50000-512-4096);
+  assert.equal(a[7],0x50000-512-65536);
+});
