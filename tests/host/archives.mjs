@@ -9,7 +9,7 @@ export const archives=[
   ['Voices2',0x24d000,6,44582],['Misc',0x40000,10,115]
 ].map(([name,bytes,folders,files])=>({path:'Data/Oblivion - '+name+'.bsa',bytes,folders,files}));
 
-export async function verifyArchives(w,layout,imports,mount,master=true,throughWindow=false) {
+export async function verifyArchives(w,layout,imports,mount,master=true,throughWindow=false,evidence) {
   const check=(ok,why)=>{if (!ok) throw Error(why);};
   const positions=new Map(), seen=[];
   const measured={...mount,async readAt(h,pos,n) {
@@ -70,6 +70,14 @@ export async function verifyArchives(w,layout,imports,mount,master=true,throughW
     check(get(stop.esp+4)===0x400000 && get(stop.esp+8)===0x800 && !get(stop.esp+20) &&
       iid===0xa35bf4 && [0xbf798030,0x4da2483a,0x645d99aa,0x009736ed].every((n,i)=>get(iid+i*4)===n) &&
       out>=0x9000000 && out+4<=layout.guestBytes,'IDirectInput8A arguments');
+    if (evidence) {
+      const hex=n=>'0x'+n.toString(16).padStart(8,'0');
+      Object.assign(evidence,{entry:hex(new DataView(w.memory.buffer,w.module_table(),12).getUint32(8,true)),
+        stub:hex(stop.pc),site:hex(stop.site),esp:hex(stop.esp),continuation:hex(get(stop.esp)),
+        module:hex(get(stop.esp+4)),version:get(stop.esp+8),iidVA:hex(iid),out:hex(out),
+        iidBytes:Array.from(rt.guest.subarray(iid,iid+16),x=>x.toString(16).padStart(2,'0')).join(''),
+        thread:rt.stats().threadNames[1],callbackDepth,messages});
+    }
     check(rt.stats().threadNames[1]==='Main' && calls['kernel32.dll!RaiseException']===1 &&
       calls['kernel32.dll!DuplicateHandle']===1,'main thread initialization');
     check(windows.length===1 && win.visible && win.title==='Oblivion' && win.className==='Oblivion' &&

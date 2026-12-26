@@ -1,0 +1,58 @@
+{
+  "browserReportSha256": "d08cf825ba557c2c47b4903a7af7f6cbfd53b9bd423fc232e5446fd2b44b0d77",
+  "cpuBytes": 424,
+  "evidence": {
+    "callbackDepth": 0,
+    "continuation": "0x00403d2c",
+    "entry": "0x009641bc",
+    "esp": "0x051ff6b4",
+    "iidBytes": "308079bf3a48a24daa995d64ed369700",
+    "iidVA": "0x00a35bf4",
+    "messages": [
+      36,
+      129,
+      131,
+      1,
+      24,
+      5,
+      3
+    ],
+    "module": "0x00400000",
+    "out": "0x10280f20",
+    "site": "0x006a1e30",
+    "stub": "0x00c00090",
+    "thread": "Main",
+    "version": 2048
+  },
+  "executableSha256": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
+  "importsSha256": "44e5d8c537b7f00612f0134fa2676732d29c459535b57625581a2d32d9169049",
+  "layoutSha256": "6ad3ca25c4ac1e605c1c0efaa0d6647b3d65c652b31cd24d00cfff9572b4dcbd",
+  "manifestSha256": "083d852b04b4d6d1635278fdd8c4ac941d69e65fc7cdda284889450af9543830",
+  "nodeProcesses": 3,
+  "profile": "tes4-1.0.228-cb6aa2fb",
+  "result": {
+    "archiveBytes": 6316032,
+    "archives": 6,
+    "callbacks": 7,
+    "client": [
+      320,
+      240
+    ],
+    "pluginListBytes": 14,
+    "stop": "DirectInput8Create",
+    "waits": 19
+  },
+  "vanillaControl": {
+    "archiveBytes": 6316032,
+    "archives": 6,
+    "callbacks": 7,
+    "client": [
+      320,
+      240
+    ],
+    "pluginListBytes": 0,
+    "stop": "DirectInput8Create",
+    "waits": 19
+  },
+  "wasmSha256": "8982edf7e7095f9cfc87ceb5420438dc0619ffaec89ce4bf65f8b194601561e8"
+}
