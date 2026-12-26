@@ -598,3 +598,28 @@ def constraint_data(image,row,ins):
     require(digest.hexdigest()=='5e5ddfd757d9b585e41aad17c09799f5462c9a027fb70c9a90f59b3ce156498b',
             'changed constraint methods')
     return sorted(methods)
+
+
+def island_methods(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x410c65 and [ins(p) for p in (site-14,site-11,site-8,site-6,site-2,site-1,site)]==[
+        ('call','dword ptr [edx + 0x20]'),('mov','ecx, dword ptr [ebx + 8]'),
+        ('mov','edx, dword ptr [ecx]'),('lea','eax, [esp + 0x20]'),('push','eax'),
+        ('push','ebx'),('call','dword ptr [edx + 0xc]')],'bad island constraint handoff')
+    require(ins(0x3c6856)==('mov','dword ptr [eax + 0x1c], edx') and
+            ins(0x3c6859)==('mov','dword ptr [eax], 0xa4b884') and
+            ins(0x3c6865)==('xor','ecx, ecx') and
+            all(ins(0x3c6867+3*i)==('mov',f'dword ptr [eax + {off}], ecx')
+                for i,off in enumerate(('8','0xc','0x10','0x14','0x18'))),
+            'bad island statistics constructor')
+    methods=[word(image.data,0x64b884+4*i) for i in range(7)]
+    require(methods==[0x7c6900,0x7c62e0,0x7c5fc0,0x7c6020,0x7c5fe0,0x44cd90,0x7c6010] and
+            word(image.data,0x64b8a0)==0x6e616850,'bad island methods')
+    for slot,size,digest in (
+            (3,68,'157cb36eabbf89c20536805d4e05fbf4607d56232b17eb245d962c19c43228cc'),
+            (4,37,'580df7d317e4d21f182b1639801126bc102bfe897078a02f87ef8491243c52a1')):
+        start=methods[slot]-BASE
+        require(hashlib.sha256(image.data[start:start+size]).hexdigest()==digest,
+                'bad constraint total update')
+    return sorted(p-BASE for p in methods)

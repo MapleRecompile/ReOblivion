@@ -1660,5 +1660,10 @@
     "kind": "havok-constraint-data",
     "sourceRva": "0x00410C57",
     "evidence": "World constraint setup requests a four-word solver layout via slot 8. Five native constructors install separate nine-method tables immediately before matching hk constraint names. Check the reported sizes and result counts for each."
+  },
+  {
+    "kind": "havok-island-methods",
+    "sourceRva": "0x00410C65",
+    "evidence": "The world forwards the four solver words to the island owner at constraint offset 8. Its constructor zeroes the peak and totals. Add and remove use distinct slots and only add updates the peak."
   }
 ]

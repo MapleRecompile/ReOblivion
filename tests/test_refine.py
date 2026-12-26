@@ -3296,6 +3296,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_island_methods(self):
+        from tools.analyze.havok import island_methods
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-island-methods')
+        spans=[(0x410c57,0x410c68),(0x3c6850,0x3c6876)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return island_methods(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x4cd90,0x3c5fc0,0x3c5fe0,0x3c6010,0x3c6020,0x3c62e0,0x3c6900])
+        for at in (0x410c59,0x410c61,0x410c67,0x3c685b,0x3c686c,0x64b890,0x64b894,0x3c6039,0x3c5ffe):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

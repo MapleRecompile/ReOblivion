@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import {get,put,bytes,dest,invoke,slot} from './stream_fixture.mjs';
 
-const info=dest+512;
+const info=dest+512,island=dest+1024,world=dest+1280,dispatcher=dest+1536;
+put(world+0x7c,dispatcher);
+put(dispatcher+0x1bf8,512);
+put(dispatcher+0x1bfc,128);
+assert.equal(invoke(island,0x7c6850,world),island);
+const totals=()=>Array.from({length:5},(_,i)=>get(island+8+4*i));
+assert.deepEqual([get(island),get(island+28),...totals()],[0xa4b884,world,0,0,0,0,0]);
+const layouts=[];
+let peak=0,total=0,schemas=0,results=0;
 for (const [ctor,table,type,size,schema,count,runtime,optional] of [
   [0x759b70,0xa40bb4,2,272,68,7,60,false], // limited hinge
   [0x802bb0,0xa4ed4c,8,48,28,1,8,true],   // stiff spring
@@ -16,6 +24,15 @@ for (const [ctor,table,type,size,schema,count,runtime,optional] of [
   slot(dest,8,info);
   assert.deepEqual(Array.from({length:6},(_,i)=>get(info-4+4*i)),
     [0xcdcdcdcd,0,size,schema,count,0xcdcdcdcd]);
+  const saved=info+64+layouts.length*16;
+  bytes.copyWithin(saved,info,info+16);
+  layouts.push(saved);
+  slot(island,3,dest,saved);
+  peak=Math.max(peak,size);
+  total+=size;
+  schemas+=schema;
+  results+=count;
+  assert.deepEqual(totals(),[peak,total,schemas,0,results]);
   for (const enabled of [1,0]) {
     put(info-4,77);
     put(info+8,88);
@@ -26,3 +43,28 @@ for (const [ctor,table,type,size,schema,count,runtime,optional] of [
   }
 }
 console.log('five native constraint types, solver layouts and optional runtime buffers passed');
+
+// A separate buffer count has its own add/subtract slots. Removing the
+// largest contributor first leaves the maximum allocation requirement intact.
+slot(island,5,33);
+slot(island,6,5);
+for (const i of [2,0,3,1,4]) {
+  const p=layouts[i];
+  slot(island,4,dest,p);
+  total-=get(p+4);
+  schemas-=get(p+8);
+  results-=get(p+12);
+  assert.deepEqual(totals(),[336,total,schemas,28,results]);
+}
+slot(island,6,28);
+assert.deepEqual(totals(),[336,0,0,0,0]);
+put(info,512);
+put(info+4,80);
+put(info+8,32);
+put(info+12,2);
+slot(island,3,dest,info);
+assert.deepEqual(totals(),[512,80,32,0,2]);
+slot(island,4,dest,info);
+assert.deepEqual(totals(),[512,0,0,0,0]);
+assert.equal(get(island+28),world);
+console.log('island totals, independent counter and retained solver peak passed');
