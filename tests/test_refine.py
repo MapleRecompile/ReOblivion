@@ -607,6 +607,29 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_target_size_preserves_flags_and_fences_all_97_format_codes(self):
+        from tools.analyze.renderer import target_sizes
+        image, _, _ = pe.load()
+        targets=[]
+        g=SimpleNamespace(sizes=bytearray(0x2c6300),switch_sites={0x2c61c9},direct=set(),
+                          add=lambda t,k,s:targets.append(t))
+        for at in (0x2c61bc,0x2c61bd,0x2c61c1,0x2c61cb,0x2c623c,0x2c6251,0x2c62b0):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                target_sizes(SimpleNamespace(data=data,md=image.md),g)
+        g.direct.add(0x2c61c0)
+        with self.assertRaises(ValueError):
+            target_sizes(image,g)
+        g.direct.clear()
+        self.assertFalse(targets)
+        target_sizes(image,g)
+        self.assertEqual(targets[1],0x2c61dd)
+        self.assertEqual(len(targets),6)
+        with self.assertRaises(ValueError):
+            target_sizes(image,g)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

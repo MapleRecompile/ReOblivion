@@ -17,7 +17,7 @@ from tools.analyze.renderer import (original_instructions, ni_table, render_stat
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
                                     extended_instructions, constant_maps, shader_family, shader_objects,
-                                    default_effects, rendered_texture)
+                                    default_effects, rendered_texture, target_sizes)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -643,6 +643,8 @@ def extend(image,mapping,seeds):
     # own evidence instead of guessing additional table spans.
     g.walk()
     if render_buffer:
+        require(render_buffer['sizeDispatchRva']=='0x002C61C9','different target size dispatch')
+        target_sizes(image,g)
         for r in rendered_texture(image,g,render_buffer,original_instructions(image,starts,mapping)):
             g.add(r,'rendered-texture',int(render_buffer['sourceRva'],16))
         g.walk()

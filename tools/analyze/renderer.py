@@ -189,6 +189,26 @@ def shader_family(image,row,starts,mapping):
     return result
 
 
+def target_sizes(image,g):
+    # MOV saves width * height between CMP and JA without changing EFLAGS.
+    site=0x2c61c9
+    code=[(m,x) for _,_,m,x in image.md.disasm_lite(image.data[0x2c61b0:site+7],0x6c61b0)]
+    require(site in g.switch_sites and not any(0x2c61ba<t<=site for t in g.direct) and code==[
+            ('mov','eax, dword ptr [ebp + 0x58]'),('imul','eax, dword ptr [ebp + 0x54]'),
+            ('add','esi, -0x14'),('cmp','esi, 0x60'),('mov','dword ptr [ebp + 0x60], eax'),
+            ('ja','0x6c61fb'),('movzx','ecx, byte ptr [esi + 0x6c6250]'),
+            ('jmp','dword ptr [ecx*4 + 0x6c6238]')],'bad render target size guard')
+    table,end=0x2c6238,0x2c62b1
+    targets=[word(image.data,table+4*i)-BASE for i in range(6)]
+    groups={20:0,21:1,22:1,23:2,24:2,25:2,26:2,36:3,81:2,113:3,114:1,116:4}
+    require(targets==[0x2c61d8,0x2c61dd,0x2c61d0,0x2c61e9,0x2c61f5,0x2c61fb] and
+            image.data[table+24:end]==bytes(groups.get(f,5) for f in range(20,117)) and
+            not any(g.sizes[table:end]),'bad render target size table')
+    g.sizes[table:end]=bytes([TABLE])*(end-table)
+    for t in targets:
+        g.add(t,'target-size',site)
+
+
 def rendered_texture(image,g,row,original):
     """Tie the dimensions to the NiRenderedTexture buffer, not its neighbor."""
     ins=extended_instructions(image,g,original)
