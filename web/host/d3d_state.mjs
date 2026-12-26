@@ -20,7 +20,7 @@ export function defaults() {
   // Pixel samplers only. The active shader model 2 profile has no vertex samplers.
   for (let i=0;i<16;i++) for (let id=1;id<=13;id++)
     sampler.set(i*64+id,[1,2,3,5,6,10].includes(id)?1:0);
-  return {render,stage,sampler,material:new Float32Array(17)};
+  return {render,stage,sampler,material:new Float32Array(17),lights:new Map()};
 }
 
 const identity=Float32Array.of(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1);
@@ -32,6 +32,30 @@ export function deviceState(com,width,height) {
   const state=defaults(),{material}=state;
   const materialBytes=new Uint8Array(material.buffer);
   let viewport=[0,0,width,height,0,one];
+  function light(index,ptr,enable,frame) {
+    const current=state.lights.get(index);
+    if (ptr!==undefined) {
+      if (!com.span(ptr,104,frame)) return invalid;
+      const type=com.get(ptr);
+      if (type<1 || type>3) return invalid;
+    }
+    // Sparse DWORD indices are legal. Bound storage independently of the
+    // active-light limit and allocate no array based on an untrusted index.
+    if (!current && state.lights.size>=4096) return 0x8007000e;
+    const row=current??{type:3,values:new Float32Array(25),enabled:false};
+    if (ptr!==undefined) {
+      row.type=com.get(ptr);
+      new Uint8Array(row.values.buffer).set(new Uint8Array(com.view.buffer,com.view.byteOffset+ptr+4,100));
+    } else {
+      if (!current) {
+        row.values.fill(1,0,3);
+        row.values[17]=1; // Direction.z, following three colors and position.
+      }
+      row.enabled=!!enable;
+    }
+    if (!current) state.lights.set(index,row);
+    return 0;
+  }
   function matrix(slot,p,frame,multiply) {
     if (!validTransform(slot) || !com.span(p,64,frame)) return invalid;
     // Input may be unaligned and reused by the caller immediately.
@@ -72,6 +96,9 @@ export function deviceState(com,width,height) {
       case 'SetTransform': return matrix(a,b,frame,false);
       case 'MultiplyTransform': return matrix(a,b,frame,true);
       case 'GetTransform': return invalid;
+      case 'SetLight': return light(a,b,undefined,frame);
+      case 'LightEnable': return light(a,undefined,b,frame);
+      case 'GetLight': case 'GetLightEnable': return invalid;
       case 'SetMaterial':
         if (!com.span(a,material.byteLength,frame)) return invalid;
         materialBytes.set(new Uint8Array(com.view.buffer,com.view.byteOffset+a,material.byteLength));
@@ -120,6 +147,7 @@ export function deviceState(com,width,height) {
   return {call,resetViewport,clearCoverage,
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({
+    lights:new Map([...state.lights].map(([i,l])=>[i,{...l,values:l.values.slice()}])),
     material:material.slice(),render:new Map(state.render),stage:new Map(state.stage),sampler:new Map(state.sampler)
   })};
 }

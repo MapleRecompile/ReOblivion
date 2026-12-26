@@ -20,6 +20,7 @@ const deviceSlots=slots(119,{
   40:['GetDepthStencilSurface',2],41:['BeginScene',1],42:['EndScene',1],43:['Clear',7],
   44:['SetTransform',3],45:['GetTransform',3],46:['MultiplyTransform',3],
   47:['SetViewport',2],48:['GetViewport',2],49:['SetMaterial',2],50:['GetMaterial',2],
+  51:['SetLight',3],52:['GetLight',3],53:['LightEnable',3],54:['GetLightEnable',3],
   57:['SetRenderState',3],58:['GetRenderState',3],
   65:['SetTexture',3],66:['GetTextureStageState',4],67:['SetTextureStageState',4],
   68:['GetSamplerState',4],69:['SetSamplerState',4],

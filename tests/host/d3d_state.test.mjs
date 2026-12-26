@@ -71,3 +71,33 @@ test('material snapshot keeps the 68-byte SDK layout at an unaligned guest offse
   assert.equal(state.call('GetMaterial',3),0x8876086c);
   assert.deepEqual(state.snapshot().material,values);
 });
+
+test('sparse lights retain enable state when replaced and default to +Z on first enable',()=>{
+  const view=new DataView(new ArrayBuffer(136),8,120);
+  const state=deviceState({view,get:p=>view.getUint32(p,true),span:(p,n)=>p>0 && p+n<=120},640,480);
+  const index=0xffffffff;
+  assert.equal(state.call('LightEnable',index,2),0);
+  const before=state.snapshot().lights.get(index);
+  assert.equal(before.enabled,true);
+  assert.equal(before.type,3);
+  assert.deepEqual([...before.values.slice(0,4)],[1,1,1,0]);
+  assert.deepEqual([...before.values.slice(15,18)],[0,0,1]);
+  view.setUint32(3,2,true);
+  for (let i=0;i<25;i++) view.setFloat32(7+4*i,i+0.5,true);
+  assert.equal(state.call('SetLight',index,3),0);
+  assert.equal(state.call('SetLight',0,3),0);
+  view.setUint32(3,4,true);
+  view.setFloat32(7,8,true);
+  assert.equal(state.call('SetLight',index,3),0x8876086c);
+  assert.equal(state.call('SetLight',index,17),0x8876086c);
+  const now=state.snapshot().lights;
+  assert.equal(now.size,2);
+  assert.equal(now.get(index).type,2);
+  assert.equal(now.get(index).enabled,true);
+  assert.equal(now.get(0).enabled,false);
+  assert.equal(now.get(index).values[0],0.5);
+  assert.equal(now.get(index).values[24],24.5);
+  assert.equal(before.values[0],1);
+  assert.equal(state.call('GetLight',0,3),0x8876086c);
+  assert.equal(state.call('GetLightEnable',0,3),0x8876086c);
+});
