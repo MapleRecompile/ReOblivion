@@ -38,5 +38,15 @@
     "rva": "0x003217A0",
     "sourceRva": "0x00321D19",
     "evidence": "First callback argument to 00705FE0, registered in the startup list at 00B484E8 for 00705F60"
+  },
+  {
+    "kind": "guarded-switches",
+    "sites": [
+      "0x002D60DF",
+      "0x002D615E",
+      "0x002D61D1",
+      "0x002D6218"
+    ],
+    "evidence": "The initializer at 006E0C90 reaches 006D6090. Each bounded case dispatch uses a checked byte map and an indexed jump."
   }
 ]

@@ -161,7 +161,11 @@ def extend(image,mapping,seeds):
             if r is not None and r<g.text[1]:
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
+    approved_switches=set()
     for seed in seeds:
+        if seed['kind']=='guarded-switches':
+            approved_switches.update(int(k,16) for k in seed['sites'])
+            continue
         if seed['kind']=='format-states':
             require(seed['rva']=='0x005685ED','different format dispatch')
             format_table(image,g)
@@ -198,6 +202,13 @@ def extend(image,mapping,seeds):
     # Traverse direct edges only. New switch and callback roots require their
     # own evidence instead of guessing additional table spans.
     g.walk()
+    if approved_switches:
+        require(approved_switches<=g.switch_sites.keys(),'unseen switch site')
+        g.switch_sites={i:g.switch_sites[i] for i in approved_switches}
+        g.stores.clear()  # This pass authorizes switches only, never new vtables.
+        g.discover_tables()
+        require(g.switches.keys()==approved_switches,'unguarded switch or overlapping table')
+        g.walk()
     require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')
     blocks=list(g.blocks())
     targets=g.known | {r for r,*_ in blocks}
