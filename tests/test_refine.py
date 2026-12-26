@@ -523,6 +523,30 @@ class Evidence(unittest.TestCase):
             pixel_loops(image,graph)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
+        from tools.analyze.renderer import shader_family
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='shader-family')
+        spans=[(0x48f809,0x48f81d),(0x5c7fd0,0x5c7fe4),(0x5dcdc0,0x5dcdd4)]
+        for member in row['members']:
+            site,init=[int(member[k],16) for k in ('sourceRva','crtRva')]
+            spans.extend([(site,site+6),(init,init+20)])
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        verify=lambda im,seed:shader_family(im,seed,starts,mapping)
+        self.assertEqual(len(verify(image,row)),sum(m['entries'] for m in row['members']))
+        grass=next(m for m in row['members'] if m['name']=='TallGrassShader')
+        for delta in ({'parent':'shadow'},{'entries':43},{'after':'0'},{'before':'0'}):
+            with self.assertRaises(ValueError):
+                verify(image,dict(members=[grass | delta]))
+        for at in (0x48f80f,0x48f819,0x65b1e0,0x48ea91,0x48ec64):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md),dict(members=[grass]))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_both_constant_maps_require_shared_slots_rtti_and_registration(self):
         from tools.analyze.renderer import constant_maps
         image, _, _ = pe.load()

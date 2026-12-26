@@ -16,7 +16,7 @@ from tools.analyze.renderer import (original_instructions, ni_table, render_stat
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
-                                    extended_instructions, constant_maps)
+                                    extended_instructions, constant_maps, shader_family)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -564,6 +564,10 @@ def extend(image,mapping,seeds):
         if seed['kind']=='program-factory':
             for r in program_factory(image,seed,starts,mapping):
                 g.add(r,'program-factory',int(seed['sourceRva'],16))
+            continue
+        if seed['kind']=='shader-family':
+            for r,source in shader_family(image,seed,starts,mapping):
+                g.add(r,'shader-family',source)
             continue
         if seed['kind']=='shader-tables':
             for i,r in enumerate(shader_tables(image,seed,starts,mapping)):

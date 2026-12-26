@@ -521,5 +521,161 @@
       "0x00533F02"
     ],
     "evidence": "The first WorldViewProjTranspose registration decrements index 23 and checks it against 86 before using the 87-byte selector at 008B1DD0. Its four branches and the guarded 8-, 12- and 16-way switches in the paired constant maps are verified independently. Other unproved dispatches stay closed."
+  },
+  {
+    "kind": "shader-family",
+    "evidence": "TallGrassShader slots 42 and 43 are called together. These sibling classes have verified CRT parent links to NiD3DDefaultShader or ShadowLightShader, a shared slot 9, an original constructor store and matching deleting destructor. Bound each table separately.",
+    "members": [
+      {
+        "name": "SkyShader",
+        "crtRva": "0x005DCA70",
+        "tableVA": "0x00A58090",
+        "sourceRva": "0x00452727",
+        "entries": 42,
+        "parent": "default",
+        "before": "0xC2800000",
+        "after": "0x70657965"
+      },
+      {
+        "name": "WaterShader",
+        "crtRva": "0x005DCEB0",
+        "tableVA": "0x00A5A9E8",
+        "sourceRva": "0x0048548F",
+        "entries": 42,
+        "parent": "default",
+        "before": "0x00000000",
+        "after": "0x74706544"
+      },
+      {
+        "name": "ParticleShader",
+        "crtRva": "0x005DCF40",
+        "tableVA": "0x00A5AF68",
+        "sourceRva": "0x00488B69",
+        "entries": 44,
+        "parent": "default",
+        "before": "0x00000000",
+        "after": "0x74726170"
+      },
+      {
+        "name": "TallGrassShader",
+        "crtRva": "0x005DCF80",
+        "tableVA": "0x00A5B138",
+        "sourceRva": "0x0048EA8F",
+        "entries": 44,
+        "parent": "default",
+        "before": "0x00007974",
+        "after": "0x68706C61"
+      },
+      {
+        "name": "PrecipitationShader",
+        "crtRva": "0x005DCFA0",
+        "tableVA": "0x00A5B5B8",
+        "sourceRva": "0x0049280D",
+        "entries": 46,
+        "parent": "default",
+        "before": "0x00000000",
+        "after": "0x206D6163"
+      },
+      {
+        "name": "SpeedTreeLeafShader",
+        "crtRva": "0x005DD070",
+        "tableVA": "0x00A5B800",
+        "sourceRva": "0x00495320",
+        "entries": 43,
+        "parent": "default",
+        "before": "0x00000000",
+        "after": "0x454C5453"
+      },
+      {
+        "name": "BoltShader",
+        "crtRva": "0x005DD120",
+        "tableVA": "0x00A5BCB0",
+        "sourceRva": "0x00496AE9",
+        "entries": 44,
+        "parent": "default",
+        "before": "0x00000000",
+        "after": "0x776F6C47"
+      },
+      {
+        "name": "Lighting30Shader",
+        "crtRva": "0x005DD2E0",
+        "tableVA": "0x00A5BF78",
+        "sourceRva": "0x0049A3C7",
+        "entries": 46,
+        "parent": "default",
+        "before": "0x00494390",
+        "after": "0x73726156"
+      },
+      {
+        "name": "GeometryDecalShader",
+        "crtRva": "0x005DD380",
+        "tableVA": "0x00A5CAE8",
+        "sourceRva": "0x004A2D9D",
+        "entries": 43,
+        "parent": "default",
+        "before": "0x00000000",
+        "after": "0x61636544"
+      },
+      {
+        "name": "ParallaxShader",
+        "crtRva": "0x005DD3D0",
+        "tableVA": "0x00A5CC18",
+        "sourceRva": "0x004A6110",
+        "entries": 55,
+        "parent": "shadow",
+        "before": "0x00000000",
+        "after": "0x32524150"
+      },
+      {
+        "name": "SkinShader",
+        "crtRva": "0x005DD420",
+        "tableVA": "0x00A5CD68",
+        "sourceRva": "0x004A8040",
+        "entries": 49,
+        "parent": "shadow",
+        "before": "0x00000000",
+        "after": "0x4E494B53"
+      },
+      {
+        "name": "HairShader",
+        "crtRva": "0x005DD440",
+        "tableVA": "0x00A5CE58",
+        "sourceRva": "0x004AA07C",
+        "entries": 48,
+        "parent": "shadow",
+        "before": "0x00007265",
+        "after": "0x66666666"
+      },
+      {
+        "name": "SpeedTreeFrondShader",
+        "crtRva": "0x005DD460",
+        "tableVA": "0x00A5D0D0",
+        "sourceRva": "0x004AC82B",
+        "entries": 43,
+        "parent": "default",
+        "before": "0x006C736C",
+        "after": "0x52465453"
+      },
+      {
+        "name": "SpeedTreeBranchShader",
+        "crtRva": "0x005DD480",
+        "tableVA": "0x00A5D228",
+        "sourceRva": "0x004AEA3A",
+        "entries": 51,
+        "parent": "shadow",
+        "before": "0x00000000",
+        "after": "0x32425453"
+      },
+      {
+        "name": "DistantLODShader",
+        "crtRva": "0x005DD4D0",
+        "tableVA": "0x00A5D340",
+        "sourceRva": "0x004AFB3F",
+        "entries": 44,
+        "parent": "default",
+        "before": "0x00000000",
+        "after": "0x68706C61"
+      }
+    ]
   }
 ]

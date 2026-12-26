@@ -123,6 +123,41 @@ def verify_destructor(image,entry,addr):
     raise ValueError('destructor does not restore table')
 
 
+def shader_family(image,row,starts,mapping):
+    ins=original_instructions(image,starts,mapping)
+    require(ins(0x48f809)==('mov','edx, dword ptr [edi]') and
+            ins(0x48f80b)==ins(0x48f815)==('mov','ecx, edi') and
+            ins(0x48f80d)==('call','dword ptr [edx + 0xa8]') and
+            ins(0x48f813)==('mov','eax, dword ptr [edi]') and
+            ins(0x48f817)==('call','dword ptr [eax + 0xac]'),'wrong grass shader dispatch')
+    parents={'default':verify_ni_type(image,'NiD3DDefaultShader',ins,0x5c7fd0,0x2d1400),
+             'shadow':verify_ni_type(image,'ShadowLightShader',ins,0x5dcdc0,0x470df0)}
+    result=[]
+    seen=set()
+    for m in row['members']:
+        name=m['name']
+        addr,site,init=[int(m[k],16) for k in ('tableVA','sourceRva','crtRva')]
+        t,n=addr-BASE,m['entries']
+        require(name not in seen and name.endswith('Shader') and m['parent'] in parents and
+                ins(init)==('push',hex(parents[m['parent']])) and
+                ins(site)==('mov',f'dword ptr [esi], {addr:#x}'),'bad shader class')
+        seen.add(name)
+        require(42<=n<=55 and t%4==0 and inside(RDATA,t-4,4*n+8) and
+                word(image.data,t-4)==int(m['before'],16) and
+                word(image.data,t+4*n)==int(m['after'],16) and
+                not inside(TEXT,word(image.data,t+4*n)-BASE),'unbounded shader table')
+        entries=[word(image.data,t+4*i)-BASE for i in range(n)]
+        require(entries[9]==0x2d1410 and all(inside(TEXT,r) and r%16==0 for r in entries),
+                'bad shader entries')
+        if name=='TallGrassShader':
+            require(entries[42:]==[0x48c8a0,0x48f870],'bad grass shader slots')
+        verify_ni_type(image,name,ins,init,entries[1])
+        verify_destructor(image,entries[0],addr)
+        result.extend((r,site) for r in entries)
+    require('TallGrassShader' in seen,'missing grass shader')
+    return result
+
+
 def constant_maps(image,g,row,original):
     ins=extended_instructions(image,g,original)
     require(row['entries']==28 and ins(0x474638)==('call','0x8b5ec0') and
