@@ -1,0 +1,53 @@
+import {startupHost,XP_FIXTURE} from './startup.mjs';
+import {threadLocals} from './locals.mjs';
+import {guestHeaps} from './heap.mjs';
+import {criticalSections} from './critical.mjs';
+import {boundModules} from './modules.mjs';
+import {codePages} from './codepage.mjs';
+import {virtualMemory} from './virtual.mjs';
+
+// One guest process per fresh Wasm instance. The loop is bounded by both
+// block work and host calls. A pending call may be retried without popping it.
+export function createRuntime(w, {layout, imports, version=XP_FIXTURE, services=[]}) {
+  if (w.capacity()!==layout.guestBytes) throw Error('guest layout mismatch');
+  const guest=new Uint8Array(w.memory.buffer,w.guest(),w.capacity());
+  const registers=new Uint32Array(w.memory.buffer,w.regs(),8);
+  const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
+  const heaps=guestHeaps(guest,layout.regions.heap);
+  const critical=criticalSections(guest);
+  const modules=boundModules(imports,layout,guest);
+  const locals=threadLocals(guest,layout);
+  const virtual=virtualMemory(guest,layout);
+  w.initialize_sections();
+  w.bind_imports();
+  const entry=new DataView(w.memory.buffer,w.module_table(),12).getUint32(8,true);
+  w.enter(entry);
+  locals.attach(1,0);
+  const host=startupHost(w,imports,{version,heaps,critical,modules,locals,
+    services:[virtual,codePages(guest),...services]});
+  const calls=new Map();
+  const stops=['budget','returned','import','unmapped','invalid','int3','rdtsc','cpuid','seh','div-error','unexpected-return'];
+  function step(budget=4096) {
+    if (!Number.isInteger(budget) || budget<1 || budget>1e6) throw RangeError('block budget');
+    const reason=w.run(budget);
+    const pc=w.pc()>>>0, site=w.last()>>>0, esp=registers[4];
+    if (reason!==2) return {reason:stops[reason]??'unknown-stop',pc,site,esp};
+    const result=host.handle();
+    if (result.handled) calls.set(result.symbol,(calls.get(result.symbol)??0)+1);
+    return {site,esp,...result};
+  }
+  function run({limit=16384,blockBudget=4096,observe}={}) {
+    if (!Number.isInteger(limit) || limit<1 || limit>1e6) throw RangeError('call budget');
+    for (let i=0;i<limit;i++) {
+      const result=step(blockBudget);
+      observe?.(result);
+      if (!result.handled) return result;
+    }
+    return {reason:'call-budget',pc:w.pc()>>>0};
+  }
+  function stats() {
+    return {calls:Object.fromEntries(calls),heap:heaps.stats(),criticalSections:critical.count(),
+            virtual:virtual.stats()};
+  }
+  return {step,run,stats,guest,view,registers,locals};
+}

@@ -31,3 +31,9 @@
 启用线程状态后按 32 位 XP 配置处理四个明确的 FLS 查询，返回零和 ERROR_PROC_NOT_FOUND。其他未知符号继续暂停。微软的 [FlsAlloc 支持范围](https://learn.microsoft.com/en-us/windows/win32/api/fibersapi/nf-fibersapi-flsalloc)列出的客户端起点是 Vista。真实 CRT 在 00968255 走入 TLS 分支，将三个槽指向 TlsGetValue、TlsSetValue、TlsFree，分配槽指向内部适配器 00968012。
 
 动态索引由进程分配，按线程 TEB 存值，槽收回再分配时清零。静态 TLS 向量单独保留。[TlsGetValue](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-tlsgetvalue) 成功时清除 LastError。原子更新当前依赖同一 Worker 串行执行。双线程的值隔离由合成测试覆盖。
+
+## 可恢复运行与现场检查
+
+按 [补译步骤](bulk.md) 构建后运行 `node tests/host/runtime.mjs` 和 `node tools/trace.mjs`。两者默认读取 `build/refined`，也可传入另一个构建目录。前者在 GetStartupInfoA 入口主动拦截，验证 CRT 已实际创建 TLS 索引并把当前线程号写入堆中的线程数据。后者接入全部现有服务，输出最后 12 次事件、栈顶、各符号调用次数与内存统计。日志仅供本地定位，不保存进仓库。
+
+`createRuntime` 每次接收全新的 Wasm 实例。单步限制执行的基本块数，单轮另限制宿主调用次数。耗尽任一预算均可恢复。未实现调用或等待保留栈与返回地址，服务可在就绪后重试。所有运行状态属于实例。当前仅把主线程接入此循环，尚无跨线程调度。
