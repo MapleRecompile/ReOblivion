@@ -15,7 +15,8 @@ from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
-                                    source_texture_data, image_readers, dds_header, vertex_declaration)
+                                    source_texture_data, image_readers, dds_header, vertex_declaration,
+                                    extended_instructions)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -45,9 +46,10 @@ def verify_shader_array(image,ins,pc,source,vector):
     else:
         # Each wrapper allocates count * stride + 4. The two smaller
         # strides are folded into LEA/shift pairs by the original compiler.
-        if source==0x2c4cea:
-            start,stride,target=0x2c4cc0,100,0x2c4ab0
-            size=[('mov','eax, esi'),('imul','eax, eax, 0x64'),('add','eax, 4'),('push','eax')]
+        if source in (0x2c4cea,0x2d81fd):
+            start,stride,target=((0x2c4cc0,100,0x2c4ab0) if source==0x2c4cea else
+                                 (0x2d81d0,184,0x2d7d60))
+            size=[('mov','eax, esi'),('imul',f'eax, eax, {stride:#x}'),('add','eax, 4'),('push','eax')]
         elif source==0x2d71cb:
             start,stride,target=0x2d71a0,96,0x2d6f00
             size=[('lea','eax, [esi + esi*2]'),('shl','eax, 5'),('add','eax, 4'),('push','eax')]
@@ -56,17 +58,19 @@ def verify_shader_array(image,ins,pc,source,vector):
             size=[('lea','eax, [esi + esi*4]'),('lea','ecx, [eax*4 + 4]'),('push','ecx')]
         else:
             raise ValueError('unexpected shader array')
+        # The compiler uses a five-byte immediate push above 127.
+        dest=source+(14 if stride>127 else 11)
         seq=[]
         for va,_,op,arg in image.md.disasm_lite(image.data[start+21:source],BASE+start+21):
             require(ins(va-BASE)==(op,arg),'unverified allocation size')
             seq.append((op,arg))
         require(pc==target and ins(start+2)==('mov','esi, dword ptr [esp + 0xc]') and
                 seq==size+[('call','0x401ea0'),('add','esp, 4'),('cmp','eax, ebx'),
-                           ('je',hex(BASE+source+19))] and
+                           ('je',hex(BASE+dest+8))] and
                 ins(source)==('push',hex(BASE+pc)) and ins(source+5)==('push','esi') and
                 ins(source+6)==('lea','ebx, [eax + 4]') and ins(source+9)==('push',hex(stride)) and
-                ins(source+11)==('push','ebx') and ins(source+12)==('mov','dword ptr [eax], esi') and
-                ins(source+14)==('call','0x401080'),'bad pass allocation or stride')
+                ins(dest)==('push','ebx') and ins(dest+1)==('mov','dword ptr [eax], esi') and
+                ins(dest+3)==('call','0x401080'),'bad pass allocation or stride')
     require(ins(0x1088)==('mov','ebx, dword ptr [esp + 0x14]') and
             ins(0x108d)==('mov','ebp, dword ptr [esp + 0x10]') and
             ins(0x1092)==('mov','esi, dword ptr [esp + 0x10]') and
@@ -477,6 +481,7 @@ def extend(image,mapping,seeds):
             if r is not None and r<g.text[1]:
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
+    stage_array=None
     readers=False
     texture_data=None
     factory=None
@@ -487,6 +492,10 @@ def extend(image,mapping,seeds):
     for seed in seeds:
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
+            continue
+        if seed['kind']=='shader-stage-array':
+            require(stage_array is None and seed['sourceRva']=='0x002D81FD','different shader array')
+            stage_array=seed
             continue
         if seed['kind']=='image-readers':
             require(not readers and seed['sourceRva']=='0x0033C2AC','different reader dispatch')
@@ -598,6 +607,12 @@ def extend(image,mapping,seeds):
     # Traverse direct edges only. New switch and callback roots require their
     # own evidence instead of guessing additional table spans.
     g.walk()
+    if stage_array:
+        ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
+        pc,source=int(stage_array['rva'],16),int(stage_array['sourceRva'],16)
+        verify_shader_array(image,ins,pc,source,False)
+        g.add(pc,'shader-stage-array',source)
+        g.walk()
     if factory:
         for target in shader_factory(image,g,factory,original_instructions(image,starts,mapping)):
             g.add(target,'shader-factory',int(factory['sourceRva'],16))

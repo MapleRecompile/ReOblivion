@@ -588,6 +588,30 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_wide_shader_stride_requires_new_graph_instructions(self):
+        from tools.analyze.renderer import extended_instructions
+        from tools.export.refine import verify_shader_array
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='shader-stage-array')
+        sizes=bytearray(0x2d9000)
+        for a,b in [(0x1087,0x10a0),(0x10a0,0x10a9),(0x2d81d0,0x2d8213)]:
+            for va,n,_,_ in image.md.disasm_lite(image.data[a:b],pe.BASE+a):
+                sizes[va-pe.BASE]=n
+        def verify(im):
+            ins=extended_instructions(im,SimpleNamespace(sizes=sizes),None)
+            verify_shader_array(im,ins,int(row['rva'],16),int(row['sourceRva'],16),False)
+        verify(image)
+        for at in (0x2d81e9,0x2d81fc,0x2d81fe,0x2d820a,0x2d820f):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        sizes[0x2d8206]=0
+        with self.assertRaisesRegex(ValueError,'missing graph instruction'):
+            verify(image)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_folded_shader_strides_match_the_actual_constructor(self):
         image, _, _ = pe.load()
         rows=[r for r in json.loads((pe.CONFIG/'post-window.json').read_text())

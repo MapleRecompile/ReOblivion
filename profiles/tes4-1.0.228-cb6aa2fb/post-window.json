@@ -487,5 +487,11 @@
     "rva": "0x002D74D0",
     "sourceRva": "0x002D772B",
     "evidence": "The following array has no count prefix. EBX shifted left four bits sizes the allocation, and the callback clears the entire 16-byte element. The first instance contains sixteen elements."
+  },
+  {
+    "kind": "shader-stage-array",
+    "rva": "0x002D7D60",
+    "sourceRva": "0x002D81FD",
+    "evidence": "The newly reached shader allocator reserves 184*count+4, writes the count, and passes a full-width immediate stride to the same 00401080 constructor loop."
   }
 ]
