@@ -902,3 +902,28 @@ def simple_phantom(image,row,ins):
                 ('mov','eax, 1'),('pop','esi'),('add','esp, 0xc'),('ret','4')],
             'bad phantom shape replacement')
     return sorted(m-BASE for m in slots)
+
+
+def phantom_listener(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x34df1d and [ins(a) for a in (site-12,site-6,site,site+6)]==[
+        ('mov','word ptr [eax + 4], 8'),('mov','word ptr [eax + 6], 1'),
+        ('mov','dword ptr [eax], 0xa40288'),('mov','dword ptr [esi + 0x6c], eax')],
+        'bad phantom listener allocation')
+    require(ins(0x3c1849)==('call','dword ptr [edx + 8]') and
+            ins(0x3c1889)==('call','dword ptr [eax + 0xc]') and
+            [word(image.data,0x640288+4*i) for i in range(5)]==
+            [0x7c8d60,0x465800,0x7c2930,0x7c2990,0x7c4e10],'bad phantom pair dispatch')
+    add=image.data[0x3c2930:0x3c2984]
+    remove=image.data[0x3c2990:0x3c29e4]
+    require(hashlib.sha256(add).hexdigest()=='1ab8ba5d8d641c709322e6a979243143a80c6e56f9ee167726f05535041c7aa8'
+            and len(remove)==len(add) and [(i,a,b) for i,(a,b) in enumerate(zip(add,remove)) if a!=b]
+            ==[(39,24,32),(79,24,32)],'bad phantom pair symmetry')
+    for pc,slot in [(0x7c2930,0x18),(0x7c2990,0x20)]:
+        ops=code(image,pc,pc+84)
+        require(ops.count(('cmp','byte ptr [ecx + 4], 2'))==2 and
+                ('call',f'dword ptr [eax + {slot:#x}]') in ops and
+                ops[-3:]==[('jmp',f'dword ptr [edx + {slot:#x}]'),('pop','esi'),('ret','4')],
+                'bad phantom pair callbacks')
+    return [0x3c2930,0x3c2990]

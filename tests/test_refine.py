@@ -3633,6 +3633,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_phantom_listener(self):
+        from tools.analyze.havok import phantom_listener
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-phantom-listener')
+        spans=[(0x34df11,0x34df35),(0x3c1833,0x3c184c),(0x3c1873,0x3c188c)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return phantom_listener(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3c2930,0x3c2990])
+        for at in (0x34df1f,0x34df25,0x3c184b,0x3c188b,0x640290,0x640294,0x3c293a,0x3c2957,0x3c29df):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

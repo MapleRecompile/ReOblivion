@@ -89,3 +89,36 @@ for (const [i,j,k,priority] of [[1,5,2,42],[5,1,3,61]]) {
 }
 put(0xb49468,prior);
 console.log('contact allocation, signed owners, pair priority and bounds passed');
+
+// A type-2 broadphase handle identifies a phantom. Exercise both directions
+// of the listener using the original pair dispatcher and overlap lists.
+put(listener,0xa40288);
+const left=manager+512,right=left+512;
+for (const [owner,collidable] of [[left,a],[right,b]]) {
+  put(collidable,1);
+  put(collidable+16,owner-collidable);
+  put(owner,0xa4bdd8);
+  put(owner+0x120,owner+320);
+  put(owner+0x128,0x80000002);
+}
+for (const i of [1,2]) for (const j of [1,2]) {
+  const cell=obj+(8*i+j)*4;
+  put(cell,listener);
+  bytes[a+68]=i;
+  bytes[b-60]=j;
+  put(a+0x1a,i);
+  put(b+0x1a,j);
+  for (const blocked of [true,false]) {
+    put(a+28,blocked?0x4001:0);
+    invoke(obj,0x7c17f0,pair,1,filter+8);
+    for (const [owner,other,type] of [[left,b,i],[right,a,j]]) {
+      const added=!blocked && type===2;
+      assert.equal(get(owner+0x124),Number(added));
+      if (added) assert.equal(get(owner+320),other);
+    }
+    invoke(obj,0x7c1860,pair,1);
+    assert.deepEqual([get(left+0x124),get(right+0x124)],[0,0]);
+  }
+  put(cell,0);
+}
+console.log('filtered and accepted phantom pairs, symmetric overlap addition and removal passed');

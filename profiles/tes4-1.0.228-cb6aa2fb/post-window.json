@@ -1740,5 +1740,10 @@
     "kind": "havok-simple-phantom",
     "sourceRva": "0x0031A648",
     "evidence": "The caller passes the replacement shape in slot 2. The reachable 7D3838 constructor and OverlapPtr, SimplePhantm and hkSimpleShapePhantom strings delimit the fifteen entries including the verified slot 5 bounds query."
+  },
+  {
+    "kind": "havok-phantom-listener",
+    "sourceRva": "0x0034DF1D",
+    "evidence": "World +6C receives the eight-byte phantom pair listener. Both 8x8 dispatcher calls share the pair ABI. Add/remove inspect both signed handle offsets and differ only by the destination phantom slots 6 and 8."
   }
 ]
