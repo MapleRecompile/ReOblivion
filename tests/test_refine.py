@@ -76,3 +76,14 @@ class Evidence(unittest.TestCase):
         for k in ('rva','sourceRva','getterRva','pointerVA','objectVA','tableVA'):
             with self.assertRaises(ValueError):
                 verify_seed(image,seed | {k:hex(int(seed[k],16)+1)},starts,mapping)
+
+    def test_new_cpu_queries_preserve_successors_and_reject_missing_resume(self):
+        from tools.export.refine import split_new_queries
+        image=SimpleNamespace(data=bytes.fromhex('90 0f31 0fa2 c3'))
+        run=[(0,1),(1,2),(3,2),(5,1)]
+        pieces=list(split_new_queries(image,[(0,run,'return',[])]))
+        self.assertEqual([b[0] for b in pieces],[0,3,5])
+        self.assertEqual([b[3] for b in pieces],[[3],[5],[]])
+        self.assertEqual([ins for _,part,_,_ in pieces for ins in part],run)
+        with self.assertRaisesRegex(ValueError,'missing successor'):
+            list(split_new_queries(image,[(0,run[:-1],'return',[])]))

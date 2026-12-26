@@ -252,6 +252,24 @@ def lower_frames(image,mapping,dest,stops):
     return changed
 
 
+def split_new_queries(image,blocks):
+    # Freshly found code was not in the baseline stops.json. Cut it before
+    # codegen using known instruction boundaries and the two exact encodings.
+    for start,run,kind,targets in blocks:
+        first=0
+        for i,(r,size) in enumerate(run):
+            if size!=2 or image.data[r:r+2] not in (b'\x0f\x31',b'\x0f\xa2'):
+                continue
+            resume=r+size
+            require((i+1<len(run) and run[i+1][0]==resume) or
+                    (i+1==len(run) and kind=='fallthrough' and list(targets)==[resume]),
+                    'missing successor after CPU query')
+            yield run[first][0],run[first:i+1],'cpu-query',[resume]
+            first=i+1
+        if first<len(run):
+            yield run[first][0],run[first:],kind,targets
+
+
 def cpu_continuations(image,mapping,stops):
     """Split pre-existing runs after CPU queries so resume never replays a prefix."""
     starts=sorted(int(k,16) for k in mapping)
@@ -312,7 +330,7 @@ def refine(src,dest,post=False):
     source=pe.CONFIG/('post-window.json' if post else 'observed.json')
     seeds=json.loads(source.read_text())
     mapping=json.loads((src/'source-map.json').read_bytes())
-    blocks=extend(image,mapping,seeds)
+    blocks=list(split_new_queries(image,extend(image,mapping,seeds)))
     require(blocks,'no new entries')
     units=defaultdict(list)
     for k,row in mapping.items():
@@ -356,6 +374,7 @@ def refine(src,dest,post=False):
     if not post:
         touched=sorted(set(touched)|lower_frames(image,mapping,dest,stops))
         manifest['cpuContinuations']=len(queries)-len(replaced)
+    manifest['cpuContinuations']+=sum(kind=='cpu-query' for _,_,kind,_ in blocks)
     require(sum(reason in (6,7) for reason in stops.values())==manifest['cpuContinuations'],
             'missing CPU continuation')
     (dest/'dispatch.inc').write_text(bulk.dispatch(sorted(dispatch_keys)))

@@ -8,5 +8,35 @@
     "objectVA": "0x00AD15A4",
     "tableVA": "0x00A4AAEC",
     "evidence": "After the pool reservations, the getter returns a preinitialized receiver and the tail dispatch reads slot zero"
+  },
+  {
+    "kind": "argument",
+    "rva": "0x0038B810",
+    "sourceRva": "0x0038C099",
+    "evidence": "First callback argument to 00705FC0, invoked through 00B4852C at 00705F4E"
+  },
+  {
+    "kind": "argument",
+    "rva": "0x002A21A0",
+    "sourceRva": "0x002A24D9",
+    "evidence": "First callback argument to 00705FE0, registered in the startup list at 00B484E8 for 00705F60"
+  },
+  {
+    "kind": "argument",
+    "rva": "0x002E0C90",
+    "sourceRva": "0x002E0D09",
+    "evidence": "First callback argument to 00705FE0, registered in the startup list at 00B484E8 for 00705F60"
+  },
+  {
+    "kind": "argument",
+    "rva": "0x002F0530",
+    "sourceRva": "0x002F0C39",
+    "evidence": "First callback argument to 00705FE0, registered in the startup list at 00B484E8 for 00705F60"
+  },
+  {
+    "kind": "argument",
+    "rva": "0x003217A0",
+    "sourceRva": "0x00321D19",
+    "evidence": "First callback argument to 00705FE0, registered in the startup list at 00B484E8 for 00705F60"
   }
 ]
