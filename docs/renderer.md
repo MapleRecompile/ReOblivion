@@ -319,3 +319,42 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 
 - 分段按同一组传输事件在确认回调入口切分。第四帧提交时仍有一次网格请求待完成。验收等待已发起的读取结束，期间不再运行客体指令。新增一个网格页、一个纹理页和一个 20,992 B 的索引分片。两张数据页合计 131,072 B。对每个文件核对页集合、索引和请求区间，缓存占用 67,091,787 B，抽查复读新增 0 B。
 - 本次诊断报告为 4,334 B，单独允许至多 8 KiB 的回环结果提交。资源单次 Range 上限仍为 128 KiB。限速回环流量包含引擎、资源和对应清单，统计边界见[分块验收](browser-assets.md)。四帧样本含逐帧回读和等待，无法推断持续帧率。尚未验证角色创建、牢房、远端 R2 或 60 FPS。
+
+## 模型读取与蒙皮分区
+
+下列检查使用 1.0.228 的本地镜像和诊断后端。保留原来的 `--trace-new-game` 作为遇到未识别音效即停止的基线。在确认新游戏之后，额外的 `--no-world-fx` 允许已核对的 WinMM 调用位置对 `Data/Sound/FX` 下的 WAV 打开请求返回失败，最多记录 128 次。原版程序继续执行目录查找，安装目录的 `fx` 查询与 Mod 的 `Data/Sound/fx` 目录独立。此选项不启用声音，不用于正常浏览器入口。
+
+```sh
+node tools/trace.mjs build/post generated/post/initializers/initializers.json \
+  --trace-forms --unregistered-graph --trace-new-game --no-world-fx
+for test in scene_lists effect_order archive_array equipment_types mesh_variants skin_stream facegen_stat geometry_submit
+do
+  node "tests/host/$test.mjs" build/post
+done
+```
+
+| 依赖顺序 | 原版入口 | 已核对的行为 |
+| --- | --- | --- |
+| 1 | 0086709B → 0086A430 | 两个场景链表共用节点释放方法。验证引用计数、析构分派、空闲链表与锁状态。 |
+| 2 | 006055C7 → 0068AC80 | 两个插入点共用效果排序回调。64 个输入核对第一个排序键的类别、覆盖值和两个浮点字段，检查至名称查询入口。 |
+| 3 | 004DB85C → 004DACA0 | 五个候选条目的指针与浮点值初始化为 0 和 FLT_MAX。 |
+| 4 | 0050F915 | 15 个类型值对应 6 个分支。核对类型转换参数、x87 默认结果和两种栈清理路径。 |
+| 5 | 0054AE76 | 七项网格路径表有两个目标。第一条路径从 0054B0A5 汇合，保留 EBP。默认路径从 0054B0A1 重新读取 EBP。 |
+| 6 | 0070F73C 附近的 NiStream 工厂调用 | 在十项模型类型表中定位第 7、8、9 项（从 0 开始），依次为 NiSkinInstance、NiSkinData、NiSkinPartition。验证注册、RTTI、分配大小、虚表和读取方法。 |
+| 7 | 0073DB7F、00769C2B | 前者按 8 字节步长构造网格条目并保留填充字节。后者按 44 字节步长构造蒙皮分区。核对 1、3、64 个条目的写入范围和数组析构参数。 |
+
+[蒙皮测试](../tests/host/skin_stream.mjs)在分配器边界提供带保护区的内存或空指针，并执行翻译后的工厂代码。释放测试核对到数组析构调用入口。尚未验证完整生命周期、骨骼变换与最终蒙皮像素。
+
+### FaceGen 文件大小与几何复制
+
+加载线程在 0054BA7D 通过 [GetFileAttributesExA](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfileattributesexa) 查询 `Meshes\Characters\Imperial\HeadHuman.egm`，并使用返回结构的文件大小低 32 位。实现复用文件枚举的属性、修改时间和大小编码。查询只访问挂载目录的元数据，缺失时由客体选择后续路径。没有调用宿主文件系统，也没有将安装目录别名指向 Data。
+
+[文件大小测试](../tests/host/facegen_stat.mjs)使用两层合成挂载，基础文件标为 100 B，覆盖文件标为 54,321 B。两种字符串长度表示都经过原版查询函数。安装目录未找到时返回 0，指定 Data 路径时取得覆盖层大小。测试内任何正文读取都会失败。此项不验证 EGM 内容或外观变化。
+
+[几何测试](../tests/host/geometry_submit.mjs)检查 006F13C6 分派的 NiTriShape 和 NiTriStrips 克隆方法。在分配器与基类构造器边界提供测试对象，核对 640 B 大小、具体虚表及传给 007718F0 的源对象、目标对象和上下文。
+
+### 当前停止点
+
+[本地跟踪记录](../reports/tes4-1.0.228-cb6aa2fb/skin-local-trace.json)对应包含 353,149 个基本块的构建。确认回调在第 193 次模拟呈现之后进入，之后又完成 5 次呈现。21 次 FX 请求收到打开失败。线程 2 随后在 006F11E7 调用对象虚表的 +0x18 槽，返回地址 006F11EA。虚表 00A3AE20 对应 NiMaterialProperty，目标 006FFFF0 尚未导出。下一步需核对属性克隆的分配、构造、复制及引用关系。
+
+本次共访问 1,113 个不同的 64 KiB 逻辑页。该计数来自本地镜像读偏移，无法推断线上传输量。多线程调度会影响停点前的页数和帧数。前文四帧 Chrome 记录来自较早构建。这里使用模拟显示、仅含文件头的测试 ESP 和媒体不可用诊断，尚未到达可交互的角色创建。
