@@ -2134,7 +2134,8 @@ class Evidence(unittest.TestCase):
                (0x3333f0,0x333413),(0x336540,0x33655b),(0x5d3030,0x5d3044),(0x5cc510,0x5cc524),
                (0x5cc630,0x5cc644),(0x5cbd80,0x5cbd94),(0x5cbde0,0x5cbdf4),
                (0x5cd7e0,0x5cd7f4),(0x5cda50,0x5cda64),(0x5d2eb0,0x5d2ec4),
-               (0x5cc610,0x5cc624),(0x5d2e90,0x5d2ea4),(0x5d2e10,0x5d2e24)]
+               (0x5cc610,0x5cc624),(0x5d2e90,0x5d2ea4),(0x5d2e10,0x5d2e24),
+               (0x5cc530,0x5cc544),(0x5d3050,0x5d3064)]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
@@ -2144,7 +2145,8 @@ class Evidence(unittest.TestCase):
         for at in (0x32aadb,0x32aae0,0x32aaef,0x399866,0x356919,0x64583c,
                    0x6458b4,0x611e20,0x611e38,0x158571,0x126e81,0x5d3036,0x32aac5,0x333412,
                    0x33655a,0x334768,0x31e99f,0x63d0d0,0x621cc8,0x6121c0,0x128331,0x621e60,0x641c30,
-                   0x36e895,0x644ea8,0x3931f8,0x393207,0x6127a4,0x35ad88,0x392bd8,0x644a28,0x390ab7):
+                   0x36e895,0x644ea8,0x3931f8,0x393207,0x6127a4,0x35ad88,0x392bd8,0x644a28,0x390ab7,
+                   0x611e80,0x645958,0x157bd1,0x402b81):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
@@ -2481,7 +2483,7 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),34)
+        self.assertEqual(len(result),35)
         self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
@@ -3030,6 +3032,29 @@ class Evidence(unittest.TestCase):
             return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
         self.assertTrue({0x343a80,0x3e42c0,0x37ed90,0x37abe0,0x38a860}<=set(verify(image)))
         for at in (0x2f054d,0x3e42ff,0x642c60,0x643fa0,0x2ffa41,0x37ae02,0x35e9e1,0x43e1):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_sphere_transform_stream(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        names=['bhkSphereShape','bhkConvexTransformShape']
+        self.assertEqual(row['types'][92:94],names)
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
+        spans.extend((a,a+15) for a in (0x2f601a,0x2f5f90,))
+        spans.extend((a,a+20) for a in (0x5cc530,0x5d3050,))
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
+        self.assertTrue({0x356c60,0x39a300}<=set(verify(image)))
+        for at in (0x356be6,0x39a276,0x611e58,0x645904):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

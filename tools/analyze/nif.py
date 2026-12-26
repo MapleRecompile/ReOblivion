@@ -8,6 +8,10 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor, deleting_d
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'bhkSphereShape':(0x2f601a,0x356c60,0x14,0x356c91,0x356bb0,0x356be4,0x5cc530,
+        (0x126f70,0x126f60,0x356460,0x334790,0x65800)),
+    'bhkConvexTransformShape':(0x2f5f90,0x39a300,0x14,0x39a331,0x39a240,0x39a274,0x5d3050,
+        (0x39a760,0x39a290,0x39a580,0x39a5c0,0x65800)),
     'NiAlphaController':(0x2f053d,0x343a80,0x40,0x343ab3,0x3bbc50,0x343ab8,0x5cc270,
         (0x3439e0,0x3439d0,0x374930,0x343910,0x65800)),
     'NiSpecularProperty':(0x38bb60,0x3e42c0,0x180,0x3e42f8,0x2f1dd0,0x3e42fd,0x5d9190,
@@ -833,6 +837,10 @@ def collision_shapes(image,row,ins):
             [0x390300,0x3906d0,0x390780,0x3907f0,0x3903a0,0x390960]),
     }
     for name,count,size,before,after,digest in (
+            ('bhkSphereShape',39,8,0xa712f0,0xa71338,
+             '732983af86c439d29899fb38160cc29fb8b96beb7a879f7c2d1c0a99cc6709df'),
+            ('bhkConvexTransformShape',39,80,0,0x34000000,
+             '340eb3050c3c965a093bf677a43999ccfa378443830684e9cfef98f548feca5f'),
             ('bhkLimitedHingeConstraint',37,20,0xa71c28,0xa71c9c,
              '14fa7ff453ac0621967ac1875be3353c8bf5f53ce2be241ecd5df6fbfbc6bf5d'),
             ('bhkRagdollConstraint',37,20,0x40490fdb,0x792060,
@@ -1123,7 +1131,8 @@ def stream_registration(image,row,ins):
         0x351ca0:'BSBound',0x36f7a0:'NiBSBoneLODController',
         0x3327d0:('bhkPrismaticConstraint bhkLimitedHingeConstraint '
                   'bhkRagdollConstraint bhkMalleableConstraint'),
-        0x3af4b0:'bhkCapsuleShape bhkBoxShape',0x333650:'bhkListShape',
+        0x39a610:'bhkConvexTransformShape',
+        0x3af4b0:'bhkCapsuleShape bhkBoxShape bhkSphereShape',0x333650:'bhkListShape',
         0x3365f0:'bhkRigidBody bhkRigidBodyT',0x32d410:'bhkCollisionObject',
         0x3864f0:'NiBSplineCompTransformInterpolator NiBSplineCompFloatInterpolator',
         0x32ab40:'NiBSplineData NiBSplineBasisData NiMorphData hkPackedNiTriStripsData',
@@ -1203,7 +1212,8 @@ def stream_writers(image,row,ins):
         0x332810:('bhkPrismaticConstraint bhkLimitedHingeConstraint '
                   'bhkRagdollConstraint bhkMalleableConstraint'),
         0x36e6b0:'bhkRigidBodyT',
-        0x3347a0:'bhkCapsuleShape bhkBoxShape',
+        0x39a650:'bhkConvexTransformShape',
+        0x3347a0:'bhkCapsuleShape bhkBoxShape bhkSphereShape',
         0x3370c0:'bhkRigidBody',
         0x2f4230:'NiSourceTexture',
         0x2fac40:'NiTexturingProperty',

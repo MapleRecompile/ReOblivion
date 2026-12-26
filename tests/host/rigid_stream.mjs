@@ -48,7 +48,9 @@ const classes=[
   [0x792d10,16,0xa44e10,0xb4ba7c],
   [0x75a3d0,16,0xa12684,0xb4983c],
   [0x791ef0,16,0xa44cd8,0xb4ba70],
-  [0x790490,16,0xa44980,0xb4ba40]
+  [0x790490,16,0xa44980,0xb4ba40],
+  [0x756c60,20,0xa11e3c,0xb497f4],
+  [0x79a300,20,0xa458e8,0xb4bb10]
 ];
 for (const [entry,bytes,table,descriptor] of classes) {
   for (let i=-4;i<=bytes;i+=4) put(obj+i,0xabababab);
@@ -64,7 +66,7 @@ for (const [entry,bytes,table,descriptor] of classes) {
   if (bytes>16) assert.equal(get(obj+16),0);
   if (bytes===28) assert.equal(get(obj+24),0);
 }
-console.log('nine ordinary collision factory layouts passed');
+console.log(classes.length,'ordinary collision factory layouts passed');
 
 // For the rigid body the guest places the alignment delta before the data.
 const raw=obj+512,flag=obj+128,nif=obj+1024,stream=nif+1024,storage=stream+128;
@@ -75,8 +77,8 @@ put(regs[4]+4,0);
 finish(regs[4],1);
 put(nif+0x21c,stream);
 put(stream+12,storage);
-for (const [index,size] of [[0,48],[1,28],[2,224],[4,32]]) {
-  const table=classes[index][2],aligned=index===2 || index===4;
+for (const [index,size] of [[0,48],[1,28],[2,224],[4,32],[9,8],[10,80]]) {
+  const table=classes[index][2],aligned=[2,4,10].includes(index);
   put(obj,table);
   put(obj+8,0);
   assert.equal(invoke(26),size);
@@ -95,6 +97,11 @@ for (const [index,size] of [[0,48],[1,28],[2,224],[4,32]]) {
     assert.deepEqual([get(obj+12),get(flag),get(base-4),get(base+alloc)],
       [payload,0xabab01ab,0xbcbcbcbc,0xbcbcbcbc]);
     if (aligned) assert.equal(memory[payload-1],16-offset);
+    if (index===10) {
+      assert.equal(payload%16,0);
+      for (let i=0;i<16;i++)
+        assert.equal(get(payload+16+4*i),[0,5,10].includes(i)?0x3f800000:0);
+    }
     if (index===1) assert.deepEqual(Array.from({length:7},(_,i)=>get(payload+i*4)),
       [0,0,0,0x80000000,0,0,0x80000000]);
     assert.equal(invoke(29,flag+1),payload);
