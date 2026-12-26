@@ -131,12 +131,13 @@ console.log('translated sequence state dispatch and fade weights passed');
 // Independent linear/step expectations at either end and between keys.
 // Keep guards on both sides of the output and check cdecl stack ownership.
 const left=owner+5000,right=left+64,sample=right+64;
-f32(left,4).set([0,2,4,-8]);
-f32(right,4).set([1,6,-4,8]);
+f32(left,5).set([0,2,4,-8,0]);
+f32(right,5).set([1,6,-4,8,1]);
 for (const [pc,n,step] of [[0x6ec900,1,false],[0x6ef930,1,true],
-                            [0x6ecc80,3,false],[0x6efd10,3,true]]) {
+                            [0x6ecc80,3,false],[0x6efd10,3,true],
+                            [0x6ec4e0,4,false],[0x6ef570,4,true]]) {
   for (const t of [0,0.25,0.5,0.75,1]) {
-    f32(sample-4,5).fill(123);
+    f32(sample-4,6).fill(123);
     w.enter(pc);
     const sp=r[4];
     f32(sp+4,1)[0]=t;
@@ -145,9 +146,24 @@ for (const [pc,n,step] of [[0x6ec900,1,false],[0x6ef930,1,true],
     put(sp+16,sample);
     assert.equal(w.run(128),1,'sample stop '+w.pc().toString(16));
     const a=step?Number(t===1):t;
-    const want=[2+4*a,4-8*a,-8+16*a].slice(0,n);
+    const want=[2+4*a,4-8*a,-8+16*a,a].slice(0,n);
     assert.equal(r[4],sp+4);
     assert.deepEqual(Array.from(f32(sample-4,n+2),x=>x+0),[123,...want,123]);
   }
 }
-console.log('translated scalar and vector linear/step sampling passed');
+console.log('translated scalar, vector and color linear/step sampling passed');
+for (const t of [0,0.25,0.5,0.75,1]) {
+  put(left+4,0);
+  put(right+4,1);
+  put(sample,0xcccccccc);
+  w.enter(0x6ef1c0);
+  const sp=r[4];
+  f32(sp+4,1)[0]=t;
+  put(sp+8,left);
+  put(sp+12,right);
+  put(sp+16,sample);
+  assert.equal(w.run(128),1);
+  assert.equal(r[4],sp+4);
+  assert.equal(mem.getUint32(sample,true),0xcccccc00+Number(t===1));
+}
+console.log('translated boolean step and single-byte store passed');

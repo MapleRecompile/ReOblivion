@@ -300,6 +300,9 @@ KEY_READERS=(
     (2,3,0x2eea53,0x2ee960,0x2ee99e,64),
     (2,4,0x2ec423,0x2ec330,0x2ec370,72),
     (2,5,0x2f04c3,0x2f03d0,0x2f0410,20),
+    (3,1,0x2ec898,0x2ec7a0,0x2ec7e0,20),
+    (3,5,0x2ef8b8,0x2ef7f0,0x2ef830,20),
+    (5,5,0x2ef4f3,0x2ef400,0x2ef43d,8),
 )
 
 
@@ -319,15 +322,30 @@ def transform_keys(image,row,ins):
     for group,call in enumerate((0x3823db,0x382338,0x382295)):
         require(ins(call)==('call',f'dword ptr [edi*4 + {0xb4a318+24*group:#x}]'),
                 'bad key post-read dispatch')
+    require(ins(0x384860)==('mov','dl, byte ptr [eax + 0xb4a302]') and
+            ins(0x384a00)==('mov','eax, dword ptr [ebx*4 + 0xb49fd8]') and
+            ins(0x384a09)==('call','eax') and ins(0x384a17)==('call','0x784830') and
+            ins(0x388a45)==('mov','al, byte ptr [esi + 0xb4a30e]') and
+            ins(0x388a53)==('mov','eax, dword ptr [esi*4 + 0xb4a008]') and
+            ins(0x388a5b)==('call','eax') and
+            ins(0x388a6b)==('call','dword ptr [esi*4 + 0xb4a390]'),'bad particle key dispatch')
     callbacks=({1:0x463110,2:0x463110,3:0x6eec60,5:0x463110},
                {1:0x463110,2:0x6e9f80,3:0x6ed940,5:0x463110},
-               {1:0x6f0190,2:0x6eafd0,3:0x6ee5b0,4:0x6ec090,5:0x6f0190})
+               {1:0x6f0190,2:0x6eafd0,3:0x6ee5b0,4:0x6ec090,5:0x6f0190},
+               {},{},{5:0x463110})
     for site,reg,table in [(0x2e8ed7,'ecx',0xb49f00),(0x2e97d7,'ecx',0xb49f18),
                            (0x2ea8f1,'edx',0xb49f30),(0x2eaa99,'ecx',0xb49f30)]:
         require(ins(site)==('call',f'dword ptr [{reg}*4 + {table:#x}]'),'bad interpolation call')
+    # The particle update graph is separate from the reader graph. Inspect
+    # its stack argument and dispatch without rooting either caller here.
+    for site,table in [(0x2eba97,0xb49f48),(0x2eb637,0xb49f78)]:
+        require([(m,x) for _,_,m,x in image.md.disasm_lite(image.data[site-3:site+7],BASE+site-3)]
+                ==[('fstp','dword ptr [esp]'),('call',f'dword ptr [ecx*4 + {table:#x}]')],
+                'bad particle interpolation call')
     samples=({1:0x6ec900,2:0x6e9120,3:0x6eeb40,5:0x6ef930},
              {1:0x6ecc80,2:0x6e9da0,3:0x6ed5a0,5:0x6efd10},
-             {1:0x6ed0d0,2:0x6eaf80,3:0x6ee300,4:0x6ebd20,5:0x6ef570})
+             {1:0x6ed0d0,2:0x6eaf80,3:0x6ee300,4:0x6ebd20,5:0x6ef570},
+             {1:0x6ec4e0,5:0x6ef570},{},{5:0x6ef1c0})
     helpers={1:0x2ed010,2:0x2ea7c0,3:0x2edf60,5:0x2f00c0}
     entries=set()
     for group,key,site,factory,setup,size in KEY_READERS:
@@ -335,7 +353,7 @@ def transform_keys(image,row,ins):
         require(ins(site)==('mov',f'dword ptr [{0xb49f90+4*i:#x}], {BASE+factory:#x}') and
                 ins(site+50)==('mov',f'byte ptr [{0xb4a2f0+i:#x}], {size if size<10 else hex(size)}'),
                 'bad key factory or stride')
-        ctor=(0x2ebca0 if key==4 else 0x2ee1f0) if group==2 else 0xcd130
+        ctor=(0x2ebca0 if key==4 else 0x2ee1f0) if group==2 else 0x2ef560 if group==3 else 0xcd130
         ops={a-BASE:(op,arg) for a,_,op,arg in image.md.disasm_lite(
             image.data[factory:setup+24],BASE+factory)}
         count=ops.get(setup+10,('',''))[1]
@@ -348,6 +366,12 @@ def transform_keys(image,row,ins):
                     ('push',first),('mov','dword ptr [eax], '+count),('call','0x962f5b')],
                 'bad transform key array')
         sample=samples[group][key]
+        if group==3:
+            # NiColorData calls its setter directly. There is no post-read call.
+            require(ins(site+57)==('mov',f'dword ptr [{0xb49f00+4*i:#x}], {sample:#x}'),
+                    'bad color key sample')
+            entries.update((factory,ctor,sample-BASE))
+            continue
         callback=callbacks[group][key]
         if group==1:
             helper=helpers[key]

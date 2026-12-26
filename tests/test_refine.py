@@ -1827,6 +1827,7 @@ class Evidence(unittest.TestCase):
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='transform-keys')
         spans=[(0x38226b,0x382288),(0x38230e,0x38232b),(0x3823b1,0x3823ce),(0x562f7a,0x562f85)]
+        spans.extend([(0x384860,0x384866),(0x384a00,0x384a1c),(0x388a45,0x388a72)])
         spans.extend((r,r+7) for r in (0x2e8ed7,0x2e97d7,0x2ea8f1,0x2eaa99))
         spans.extend((r-11 if group==1 else r,r+62 if group==1 else r+87)
                      for group,_,r,*_ in KEY_READERS)
@@ -1837,12 +1838,14 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return transform_keys(im,row,original_instructions(im,starts,mapping))
         handlers=verify(image)
-        self.assertEqual(len(handlers),37)
+        self.assertEqual(len(handlers),43)
+        self.assertTrue({0x2ef400,0x2ef1c0,0x2ec7a0,0x2ef7f0,0x2ef560,0x2ec4e0}<=set(handlers))
         self.assertTrue({0x2ef930,0x2ecc80,0x2ebd20}<=set(handlers))
         self.assertTrue({0x2ec090,0x2e9f80,0x2eec60,0x2ec330,0x2ebca0,0x2ee1f0,0xcd130}<=set(handlers))
         for at in (0x382272,0x382320,0x3823cd,0x562f81,0x2ec425,0x2ec429,0x2ec45b,
                    0x2ec376,0x2ec37f,0x2ea71d,0x2ef0a2,0x382298,0x2ec476,0x2ea82d,
-                   0x2ed020,0x2edfa9,0x2ef196,0x2e8eda,0x2ea8f4,0x2efcd2,0x2ed031,0x2ec462):
+                   0x2ed020,0x2edfa9,0x2ef196,0x2e8eda,0x2ea8f4,0x2efcd2,0x2ed031,0x2ec462,
+                   0x384a03,0x388a54,0x388a70,0x2ef4f9,0x2ef445,0x2ef52e,0x2ec8d3,0x2ef836,0x2eba9a,0x2eb63a):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
