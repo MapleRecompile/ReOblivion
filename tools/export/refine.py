@@ -416,6 +416,20 @@ def extend(image,mapping,seeds):
             for r,source in rows:
                 g.add(r,'array-constructor',source)
             continue
+        if seed['kind']=='pixel-converter':
+            table=int(seed['tableVA'],16)
+            source=int(seed['sourceRva'],16)
+            ins=original_instructions(image,starts,mapping)
+            require(table==0xa3efc4 and
+                    ins(source)==ins(0x338d0d)==('mov',f'dword ptr [esi], {table:#x}') and
+                    ins(0x33d3d0)==('mov',f'dword ptr [esi], {table+20:#x}') and
+                    word(image.data,table-BASE+20)==0x73bfe0 and
+                    [word(image.data,table-BASE+i*4) for i in range(5)]==
+                    [0x739170,0x738d70,0x738e40,0x738ef0,0x739190],
+                    'invalid pixel converter table')
+            for i in range(5):
+                g.add(word(image.data,table-BASE+i*4)-BASE,'pixel-converter',source)
+            continue
         if seed['kind']=='renderer-maps':
             for r,source in renderer_maps(image,seed,starts,mapping):
                 g.add(r,'renderer-map',source)

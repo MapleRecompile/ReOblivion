@@ -238,5 +238,11 @@
     "kind": "source-formats",
     "rva": "0x002D8ABC",
     "evidence": "NiSourceTexture selects from 15 input types and nine fallback paths. After the guarded byte lookup EBX is restored before the indexed jump via EDX. The singleton at 00B49318 compares two pixel descriptions through slot +C."
+  },
+  {
+    "kind": "pixel-converter",
+    "sourceRva": "0x00338CD3",
+    "tableVA": "0x00A3EFC4",
+    "evidence": "The source conversion path 006C5EC8 calls the same singleton used for pixel format matching. Its slot +10 receives four arguments at 006C5EDE. The distinct subobject at 0073D3D0 installs the following vptr, bounding this table to five slots."
   }
 ]
