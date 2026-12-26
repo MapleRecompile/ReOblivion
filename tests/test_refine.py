@@ -9,7 +9,8 @@ from tools.analyze import pe
 from tools.export.refine import verify_seed, extend
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
-                                    program_factory, pixel_formats, pixel_loops, source_texture_data)
+                                    program_factory, pixel_formats, pixel_loops, source_texture_data,
+                                    READERS, image_readers, dds_header)
 from tools.analyze.cfg import INTERIOR
 
 
@@ -338,6 +339,36 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_readers_require_registration_suffix_and_matched_file_call(self):
+        image, _, _ = pe.load()
+        sizes=bytearray(0x3c0000)
+        spans=[(0x33c298,0x33c2b3),(0x33c2d8,0x33c2e1),(0x3baaeb,0x3baaed),(0x3bab38,0x3bab4a)]
+        for site,_,store,*_ in READERS:
+            spans.extend([(site,site+5),(store,store+7)])
+        for start,end in spans:
+            for addr,n,_,_ in image.md.disasm_lite(image.data[start:end],pe.BASE+start):
+                sizes[addr-pe.BASE]=n
+        g=SimpleNamespace(sizes=sizes)
+        verify=lambda im:image_readers(im,g,None)
+        self.assertEqual([r for r,_ in verify(image)],
+                         [0x3b7120,0x3b81e0,0x3b9070,0x3b99d0,0x3baad0,0x3baee0])
+        for at in (0x33c2ae,0x33c2b2,0x33c2e0,0x33d52c,0x3b718e,0x64b2dc,
+                   0x3b99db,0x6361dc,0x64b330,0x3b9070):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        self.assertEqual(dds_header(image,g,None),0x3b9b10)
+        for at in (0x3bab47,0x64b334,0x3b9b66):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                dds_header(SimpleNamespace(data=data,md=image.md),g,None)
+        sizes[0x3b9ad6]=0
+        with self.assertRaisesRegex(ValueError,'missing graph instruction'):
+            verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_source_texture_data_requires_verified_call_and_diagnostic(self):

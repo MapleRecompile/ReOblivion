@@ -15,7 +15,7 @@ from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
-                                    source_texture_data)
+                                    source_texture_data, image_readers, dds_header)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -428,6 +428,7 @@ def extend(image,mapping,seeds):
             if r is not None and r<g.text[1]:
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
+    readers=False
     texture_data=None
     factory=None
     loops=False
@@ -437,6 +438,10 @@ def extend(image,mapping,seeds):
     for seed in seeds:
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
+            continue
+        if seed['kind']=='image-readers':
+            require(not readers and seed['sourceRva']=='0x0033C2AC','different reader dispatch')
+            readers=True
             continue
         if seed['kind']=='source-texture-data':
             require(texture_data is None,'duplicate texture data evidence')
@@ -565,6 +570,12 @@ def extend(image,mapping,seeds):
     if texture_data:
         for r in source_texture_data(image,g,texture_data,original_instructions(image,starts,mapping)):
             g.add(r,'source-texture-data',int(texture_data['sourceRva'],16))
+        g.walk()
+    if readers:
+        for r,source in image_readers(image,g,original_instructions(image,starts,mapping)):
+            g.add(r,'image-reader',source)
+        g.walk()
+        g.add(dds_header(image,g,original_instructions(image,starts,mapping)),'dds-header',0x3bab45)
         g.walk()
     require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')
     blocks=list(g.blocks())

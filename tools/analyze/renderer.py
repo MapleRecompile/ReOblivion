@@ -229,6 +229,64 @@ def extended_instructions(image,g,original):
     return ins
 
 
+# Call site, constructor, vptr store, receiver, table and first compared suffix.
+READERS = (
+    (0x33d62d,0x7b7140,0x3b718c,'esi',0xa4b2c4,0x7b7120,b'.nif'),
+    (0x33d5d7,0x7b8220,0x3b8268,'ebp',0xa4b2d8,0x7b81e0,b'.tga'),
+    (0x33d581,0x7b90e0,0x3b9128,'ebp',0xa4b318,0x7b9070,b'.sgi'),
+    (0x33d52b,0x7b9a90,0x3b9ad6,'ebx',0xa4b328,0x7b99d0,b'.dds'),
+    (0x33d4d5,0x7baf00,0x3baf48,'ebp',0xa4b338,0x7baee0,b'.bmp'),
+)
+
+
+def image_readers(image,g,original):
+    """Only lift the five recognizers and the two DDS methods used after a match."""
+    ins=extended_instructions(image,g,original)
+    require(ins(0x33c298)==('mov','edi, dword ptr [ebx + 8]') and
+            ins(0x33c29e)==('mov','eax, dword ptr [edi]') and
+            ins(0x33c2a2)==('lea','ecx, [esp + 0x217]') and ins(0x33c2a9)==('push','ecx') and
+            ins(0x33c2aa)==('mov','ecx, edi') and ins(0x33c2ac)==('call','dword ptr [eax + 4]') and
+            ins(0x33c2af)==('test','al, al') and ins(0x33c2b1)==('je','0x73c2ef') and
+            ins(0x33c2d8)==('mov','edx, dword ptr [edi]') and ins(0x33c2da)==('push','ebp') and
+            ins(0x33c2db)==('push','esi') and ins(0x33c2dc)==('mov','ecx, edi') and
+            ins(0x33c2de)==('call','dword ptr [edx + 8]'),'invalid reader dispatch')
+    methods=[]
+    for site,ctor,store,reg,table,match,ext in READERS:
+        require(ins(site)==('call',hex(ctor)) and
+                ins(store)==('mov',f'dword ptr [{reg}], {table:#x}') and
+                word(image.data,table-BASE+4)==match,'invalid reader registration')
+        r=match-BASE
+        run=[(m,o) for _,_,m,o in image.md.disasm_lite(image.data[r:r+16],match)]
+        multi=ext in (b'.sgi',b'.tga')
+        if multi:
+            require(run[:1]==[('push','esi')],'missing suffix save')
+            run=run[1:]
+        arg='esi' if multi else 'eax'
+        require(len(run)>=4 and run[0]==('mov',f'{arg}, dword ptr [esp + {8 if multi else 4}]')
+                and run[1][0]=='push' and run[1][1].startswith('0x') and
+                run[2:4]==[('push',arg),('call','0x7718b0')],'invalid suffix comparison')
+        p=int(run[1][1],16)-BASE
+        require(inside(RDATA,p,5) and image.data[p:p+5]==ext+b'\0','wrong reader suffix')
+        methods.append((r,store))
+        if ext==b'.dds':
+            loader=word(image.data,table-BASE+8)-BASE
+            require(loader==0x3baad0,'unexpected DDS reader')
+            methods.append((loader,store))
+    return methods
+
+
+def dds_header(image,g,original):
+    ins=extended_instructions(image,g,original)
+    require(ins(0x3baaeb)==('mov','ebp, ecx') and
+            ins(0x3bab38)==('mov','eax, dword ptr [ebp]') and ins(0x3bab3b)==('push','edx') and
+            ins(0x3bab3c)==('mov','ecx, ebp') and ins(0x3bab45)==('call','dword ptr [eax + 0xc]') and
+            ins(0x3bab48)==('test','al, al'),'invalid DDS header dispatch')
+    target=word(image.data,0x64b334)-BASE
+    require(target==0x3b9b10 and image.data[target+0x55:target+0x5a]==b'\x3dDDS ',
+            'unexpected DDS signature test')
+    return target
+
+
 def source_texture_data(image,g,row,original):
     ins=extended_instructions(image,g,original)
     addr=int(row['tableVA'],16)
