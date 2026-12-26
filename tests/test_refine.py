@@ -664,6 +664,22 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_refcount_release_via_edx_checks_count_and_same_table(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r.get('callRva')=='0x0030119B')
+        spans=[(0x30069a,0x3006b7),(0x301183,0x30119d),(0x39ea8b,0x39eaa5)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x3006c0,0x3006ac))
+        for at in (0x3006ae,0x301185,0x301189,0x30118f,0x301196,0x301198,0x30119c,
+                   0x3006d0,0x39e9e5,0x39ea8d,0x63af70):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

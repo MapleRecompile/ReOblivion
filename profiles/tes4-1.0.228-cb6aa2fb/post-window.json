@@ -835,5 +835,14 @@
     "sourceRva": "0x0032BF6F",
     "crtRva": "0x005CB880",
     "evidence": "00581889 passes 00B48DAC to the type test at 00554950. It queries slot 1 and follows the parent chain. The constructor at 0072BF6F installs the same table whose getter returns the descriptor initialized for NiTriShape. Only this getter is selected."
+  },
+  {
+    "kind": "deleting-destructor",
+    "rva": "0x003006C0",
+    "tableVA": "0x00A3AF70",
+    "sourceRva": "0x003006AC",
+    "resetRva": "0x0039EA8B",
+    "callRva": "0x0030119B",
+    "evidence": "00701183 decrements the reference count at +4 and calls slot 0 with flag 1 only on a non-null receiver and zero count. Both original stores and the destructor at 0079E9E0 agree on 00A3AF70. No neighboring slots are needed."
   }
 ]

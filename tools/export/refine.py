@@ -161,6 +161,15 @@ def verify_seed(image,row,starts,mapping):
         # This table has no validated MSVC RTTI. Admit its first slot alone,
         # with two object stores and a release path passing delete flag 1.
         store=('mov',f'dword ptr [esi], {table:#x}')
+        reg='edx' if call==0x30119b else 'eax'
+        if reg=='edx':
+            require(ins(call-24)==('lea','ecx, [esi + 4]') and ins(call-21)==('push','ecx') and
+                    ins(call-20)==('call','dword ptr [0x9eb07c]') and
+                    any(int(i['iatRva'],16)==0x5eb07c and i['dll']=='kernel32.dll' and
+                        i['name']=='InterlockedDecrement' and i['stackWords']==1
+                        for i in json.loads((pe.CONFIG/'imports.json').read_bytes())),
+                    'unverified reference decrement')
+            verify_destructor(image,pc,table)
         require(inside(RDATA,table-BASE,4) and table%4==0 and
                 word(image.data,table-BASE)==BASE+pc and ins(source)==store and
                 ins(int(row['resetRva'],16))==store and
@@ -168,9 +177,9 @@ def verify_seed(image,row,starts,mapping):
                 ins(call-12)==('jne',hex(BASE+call+2)) and
                 ins(call-10)==('test','esi, esi') and
                 ins(call-8)==('je',hex(BASE+call+2)) and
-                ins(call-6)==('mov','eax, dword ptr [esi]') and
+                ins(call-6)==('mov',f'{reg}, dword ptr [esi]') and
                 ins(call-4)==('push','1') and ins(call-2)==('mov','ecx, esi') and
-                ins(call)==('call','dword ptr [eax]'),'unverified deleting destructor')
+                ins(call)==('call',f'dword ptr [{reg}]'),'unverified deleting destructor')
     elif row['kind']=='owned-destructor':
         table=int(row['tableVA'],16)
         call=int(row['callRva'],16)
