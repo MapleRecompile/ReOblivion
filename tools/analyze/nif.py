@@ -8,6 +8,10 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor, deleting_d
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'bhkHingeConstraint':(0x2f6086,0x393ad0,0x10,0x393b05,0x32acc0,0x393b1d,0x5d2ef0,
+        (0x393c20,0x3939b0,0x332d40,0x332760,0x65800)),
+    'bhkStiffSpringConstraint':(0x2f60d1,0x391b10,0x10,0x391b45,0x32acc0,0x391b5d,0x5d2e70,
+        (0x391c60,0x391960,0x332d40,0x332760,0x65800)),
     'NiPSysEmitterSpeedCtlr':(0x321934,0x3ab4f0,0x48,0x3ab503,0x412150,0x3ab508,0x5d5510,
         (0x3b0910,0x3ab4d0,0x3b0a70,0x3b0a80,0x3b4ba0)),
     'NiPSysEmitterInitialRadiusCtlr':(0x3218f5,0x3ab8d0,0x48,0x3ab8e3,0x412150,0x3ab8e8,0x5d5b50,
@@ -888,6 +892,10 @@ def collision_shapes(image,row,ins):
             'bad list table boundary')
     # Buffer constructor slot 29, payload vptr, trailing word, six methods.
     constraints={
+        'bhkHingeConstraint':(0x3941a0,0xa450c4,0x34000000,
+            [0x393c40,0x3939c0,0x393e90,0x393d30,0x393a10,0x393f10]),
+        'bhkStiffSpringConstraint':(0x391d80,0xa44cb4,0x34000000,
+            [0x391970,0x391c80,0x391ce0,0x332650,0x391a50,0x413230]),
         'bhkPrismaticConstraint':(0x3931c0,0xa44ea4,0x34000000,
             [0x392ed0,0x393030,0x3930e0,0x332650,0x392c40,0x413230]),
         'bhkLimitedHingeConstraint':(0x35ad50,0xa127a0,0x70616557,
@@ -898,6 +906,10 @@ def collision_shapes(image,row,ins):
             [0x390300,0x3906d0,0x390780,0x3907f0,0x3903a0,0x390960]),
     }
     for name,count,size,before,after,digest in (
+            ('bhkHingeConstraint',37,20,0x40490fdb,0x793c40,
+             'a0922ee77cea5f0b9ca690a70e69f27d46d8bbe42ac7dade7e61f347b1367aba'),
+            ('bhkStiffSpringConstraint',37,20,0x40490fdb,0x791970,
+             'd2a50f827cb150a8598ba08f8024057ec995863d43ebb35c22076c8fe9441cd9'),
             ('bhkTransformShape',39,80,0xa729f8,0xa72a58,
              '6aa64e8aa447af580c0e72a916cb7462f5228ea8eac83681e9e79f5ad1417261'),
             ('bhkSphereShape',39,8,0xa712f0,0xa71338,
@@ -1192,7 +1204,8 @@ def stream_registration(image,row,ins):
         ('inc','edi'),('cmp','edi, eax'),('jb','0x70dc00'),('ret','')],'bad stream registration loop')
     groups={
         0x351ca0:'BSBound',0x36f7a0:'NiBSBoneLODController',
-        0x3327d0:('bhkPrismaticConstraint bhkLimitedHingeConstraint '
+        0x3327d0:('bhkHingeConstraint bhkStiffSpringConstraint '
+                  'bhkPrismaticConstraint bhkLimitedHingeConstraint '
                   'bhkRagdollConstraint bhkMalleableConstraint'),
         0x39a610:'bhkConvexTransformShape',0x3340e0:'bhkTransformShape',
         0x3af4b0:'bhkCapsuleShape bhkBoxShape bhkSphereShape',0x333650:'bhkListShape',
@@ -1277,7 +1290,8 @@ def stream_writers(image,row,ins):
         0x396020:'hkPackedNiTriStripsData',0x394af0:'bhkMoppBvTreeShape',
         0x396a00:'bhkPackedNiTriStripsShape',
         0x351cc0:'BSBound',0x36fe10:'NiBSBoneLODController',
-        0x332810:('bhkPrismaticConstraint bhkLimitedHingeConstraint '
+        0x332810:('bhkHingeConstraint bhkStiffSpringConstraint '
+                  'bhkPrismaticConstraint bhkLimitedHingeConstraint '
                   'bhkRagdollConstraint bhkMalleableConstraint'),
         0x36e6b0:'bhkRigidBodyT',
         0x39a650:'bhkConvexTransformShape',0x334120:'bhkTransformShape',

@@ -51,7 +51,9 @@ const classes=[
   [0x790490,16,0xa44980,0xb4ba40],
   [0x756c60,20,0xa11e3c,0xb497f4],
   [0x79a300,20,0xa458e8,0xb4bb10],
-  [0x733e50,20,0xa21bb4,0xb492e0]
+  [0x733e50,20,0xa21bb4,0xb492e0],
+  [0x793ad0,16,0xa45030,0xb4ba94],
+  [0x791b10,16,0xa44c20,0xb4ba64]
 ];
 for (const [entry,bytes,table,descriptor] of classes) {
   for (let i=-4;i<=bytes;i+=4) put(obj+i,0xabababab);
@@ -162,8 +164,9 @@ for (const [parent,target] of [[1,3],[1,3],[0xffffffff,0xffffffff]]) {
 }
 console.log('collision flags, node links and rigid body retain, repeat and release passed');
 
-// The four constraint payloads have separate vtables preceding the pointer.
-for (const [index,vptr] of [[5,0xa44ea4],[6,0xa127a0],[7,0xa44d6c],[8,0xa44a14]]) {
+// The six constraint payloads have separate vtables preceding the pointer.
+for (const [index,vptr] of [[5,0xa44ea4],[6,0xa127a0],[7,0xa44d6c],[8,0xa44a14],
+                            [12,0xa450c4],[13,0xa44cb4]]) {
   memory.fill(0xbc,raw-4,raw+24);
   put(obj,classes[index][2]);
   put(obj+8,0);
