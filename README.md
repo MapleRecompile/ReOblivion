@@ -14,6 +14,8 @@
 
 在此基础上，[协作调度](docs/threads.md)已运行 Main、FaceGen、IOManager 三个客体线程。原版按需读取了第 2 号着色器包和一张归档内的环境贴图。Chrome 已核对[纹理的全部 9 层](reports/tes4-1.0.228-cb6aa2fb/environment-streamed.json)。该快照共 285,612 个入口，本机冷启动累计传输 18.19 MiB。
 
+[特效贴图检查点](reports/tes4-1.0.228-cb6aa2fb/effects-streamed.json)已在 Chrome 读回 13 张纹理、39 个上传层，覆盖 DXT1、DXT3、DXT5。6 个贴图成员触及 5 个 64 KiB 数据页，18 次客体读取没有引起重复传输。该快照在本机回环累计传输 18.49 MiB。[v86 转译器对照](docs/shaders.md)覆盖 970 个模块。后续补译已进入顶点声明与 ShadowLightShader 初始化，仍未运行到场景绘制。
+
 在已经生成下文的 A4 基线、完成环境配置后运行以下命令。
 
 ```sh
