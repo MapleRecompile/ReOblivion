@@ -1,3 +1,4 @@
+import {pageReuse} from './perf/page_reuse.mjs';
 import {menuSnapshot} from './hud_snapshot.mjs';
 import {mockDisplay} from './display_fixture.mjs';
 import {createHash} from 'node:crypto';
@@ -20,18 +21,17 @@ const readStats={};
 const forms=process.argv.includes('--trace-forms');
 if (forms && !process.env.REOBLIVION_IMAGE) throw Error('--trace-forms requires REOBLIVION_IMAGE');
 const plugin=forms?(await import('../tests/host/test_plugin.mjs')).testPlugin():null;
-const masterPages=new Set();
+const pages=forms?pageReuse():null;
 const profile=process.env.REOBLIVION_IMAGE?await imageProfile(process.env.REOBLIVION_IMAGE,{
   layers:plugin?[plugin.layer]:[],
   onRead({name,offset,size}) {
+    pages?.read({name,offset,size});
     const row=readStats[name]??={reads:0,bytes:0,max:0};
     row.reads++;
     row.bytes+=size;
     row.max=Math.max(row.max,size);
     if (forms && name.toLowerCase()==='data/oblivion.esm' && size) {
       row.end=Math.max(row.end??0,offset+size);
-      for (let i=Math.floor(offset/65536);i*65536<offset+size;i++) masterPages.add(i);
-      row.pages64KiB=masterPages.size;
     }
   }
 }):undefined;
@@ -101,6 +101,9 @@ for (let slice=0;slice<(forms?45000:8192);slice++) {
 }
 mark('stop');
 if (forms) {
+  build.pageReuse=pages.snapshot();
+  for (const [name,row] of Object.entries(readStats))
+    row.pages64KiB=build.pageReuse.files[name.toLowerCase()]??0;
   const {startVA,endVA}=layout.regions.heap;
   const menus=menuSnapshot(runtime.guest,
     [{base:Number(startVA),size:Number(endVA)-Number(startVA)}]);
