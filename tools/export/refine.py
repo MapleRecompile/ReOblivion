@@ -692,6 +692,31 @@ def menu_ids(image,constructors,call,ins):
         yield getter,va-BASE
 
 
+def form_lists(image,graph,ins):
+    # The unsigned range is form types 4..67. A compact byte map routes
+    # unlisted types to the same fallback as the outer guard.
+    require(ins(0x48cc3)==('movzx','eax, byte ptr [esi + 4]') and
+            ins(0x48cc7)==('add','eax, -4') and ins(0x48cca)==('cmp','eax, 0x3f') and
+            ins(0x48ccd)==('push','ebx') and ins(0x48cce)==('ja','0x448f67') and
+            ins(0x48cd4)==('movzx','eax, byte ptr [eax + 0x44903c]') and
+            ins(0x48cdb)==('jmp','dword ptr [eax*4 + 0x448fd8]'),'bad form list dispatch')
+    table,index,end=0x48fd8,0x4903c,0x4907c
+    require(not any(graph.sizes[table:end]),'form list table overlap')
+    types=[4,5,6,7,8,9,10,13,14,15,16,17,45,46,47,49,53,59,61,62,63,65,66,67]
+    expected=bytearray([len(types)])*64
+    for i,key in enumerate(types):
+        expected[key-4]=i
+    targets=[0x48ded,0x48d0a,0x48cf9,0x48d1b,0x48d2c,0x48d3d,0x48d62,0x48d84,
+             0x48d73,0x48e0f,0x48dfe,0x48d95,0x48dba,0x48da9,0x48ce2,0x48e84,
+             0x48dcb,0x48d4e,0x48ddc,0x48e20,0x48e34,0x48e5c,0x48e48,0x48e70]
+    require(image.data[index:end]==expected and
+            [word(image.data,i)-BASE for i in range(table,index,4)]==targets+[0x48f67],
+            'bad form type or list target')
+    graph.sizes[table:end]=bytes([TABLE])*(end-table)
+    for target in targets:
+        graph.add(target,'form-lists',0x48cdb)
+
+
 def motion_switch(image,graph,ins):
     # PUSH and MOV preserve both EAX and the unsigned flags from CMP.
     require(ins(0x350ef9)==('lea','eax, [ebx - 1]') and
@@ -840,6 +865,10 @@ def extend(image,mapping,seeds):
             require(menus is None,'duplicate menu factory')
             menus=menu_factory(image,g,seed,original_instructions(image,starts,mapping))
             id_call=int(seed['idCallRva'],16)
+            continue
+        if seed['kind']=='form-lists':
+            require(seed['sourceRva']=='0x00048CDB','unexpected form list switch')
+            form_lists(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='motion-switch':
             require(seed['sourceRva']=='0x00350F0A','unexpected motion switch')
