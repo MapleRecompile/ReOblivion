@@ -934,7 +934,7 @@ def stream_slots(image,ins,groups,slot):
             *_,store,init,methods=TYPES[name]
             table=word(image.data,store+2)-BASE
             reg='edi' if name=='NiTexturingProperty' else 'esi'
-            require(inside(RDATA,table,64) and ins(store)==('mov',f'dword ptr [{reg}], {table+BASE:#x}')
+            require(inside(RDATA,table,max(64,4*(slot+1))) and ins(store)==('mov',f'dword ptr [{reg}], {table+BASE:#x}')
                     and tuple(word(image.data,table+4*k)-BASE for k in (0,1,7,8,15))==methods
                     and word(image.data,table+4*slot)==BASE+entry,'bad stream object slot')
     return sorted(groups)
@@ -1067,3 +1067,33 @@ def stream_indices(image,row,ins):
         and free.get(0x30e05a)==('mov','word ptr [esi + 8], 0')
         and free.get(0x30e078)==('mov','dword ptr [0xad7ef0], esi'),'bad pooled type index')
     return [0x30e050,0x30e140]
+
+
+def triangle_indices(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x45019f and [ins(a) for a in (0x450183,0x450189,0x45018b,0x45018f,0x450190,
+            0x450194,0x450195,0x450199,0x45019a,0x45019e,site,site+3,site+7,site+11,site+15)]==[
+        ('mov','ecx, dword ptr [eax + 0x208]'),('mov','edx, dword ptr [ecx]'),
+        ('lea','eax, [esp + 0x18]'),('push','eax'),('lea','eax, [esp + 0x30]'),('push','eax'),
+        ('lea','eax, [esp + 0x30]'),('push','eax'),('mov','eax, dword ptr [esp + 0x40]'),
+        ('push','eax'),('call','dword ptr [edx + 0x60]'),('mov','ecx, dword ptr [esp + 0x18]'),
+        ('mov','edi, dword ptr [esp + 0x2c]'),('mov','eax, dword ptr [esp + 0x28]'),
+        ('cmp','ax, di')],'bad triangle index dispatch')
+    entries=stream_slots(image,ins,{0x33d910:'NiTriShapeData',0x331860:'NiTriStripsData'},24)
+    def decode(start,end):
+        return {a-BASE:(m,x) for a,_,m,x in image.md.disasm_lite(image.data[start:end],BASE+start)}
+    shape=decode(0x33d910,0x33d949)
+    strip=decode(0x331860,0x3318d9)
+    require([shape.get(a) for a in (0x33d910,0x33d913,0x33d918,0x33d91b,0x33d92a,0x33d939,0x33d946)]==[
+        ('mov','edx, dword ptr [ecx + 0x48]'),('movzx','eax, word ptr [esp + 4]'),
+        ('lea','eax, [eax + eax*2]'),('mov','dx, word ptr [edx + eax*2]'),
+        ('mov','dx, word ptr [edx + eax*2 + 2]'),('mov','dx, word ptr [ecx + eax*2 + 4]'),
+        ('ret','0x10')],'bad list triplet')
+    require([strip.get(a) for a in (0x331860,0x331864,0x331874,0x331880,0x331886,0x331898,0x33189a,
+            0x3318a4,0x3318a6,0x3318b4,0x3318c7,0x3318d6)]==[
+        ('mov','edx, dword ptr [ecx + 0x4c]'),('mov','ebx, dword ptr [ecx + 0x48]'),
+        ('lea','eax, [esi - 2]'),('sub','ecx, eax'),('lea','edx, [edx + eax*2]'),
+        ('jae','0x731880'),('test','cl, 1'),('je','0x7318b4'),
+        ('mov','cx, word ptr [edx + eax*2 + 2]'),('mov','cx, word ptr [edx + eax*2]'),
+        ('mov','dx, word ptr [edx + eax*2 + 4]'),('ret','0x10')],'bad strip winding')
+    return entries

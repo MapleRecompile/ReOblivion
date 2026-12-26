@@ -1446,5 +1446,10 @@
     "kind": "stream-indices",
     "sourceRva": "0x0030FE0D",
     "evidence": "NiStream builds a 37-bucket temporary map of borrowed RTTI names and 16-bit type indices. Verify the insert callback on the live table and the pooled entry release shared with the destructor table."
+  },
+  {
+    "kind": "triangle-indices",
+    "sourceRva": "0x0045019F",
+    "evidence": "The face loop loads geometry data at +208 and passes a triangle number and three output pointers through slot 24. Match both concrete data tables. The list uses an index triplet, whereas strips skip completed strips then choose winding by local parity."
   }
 ]

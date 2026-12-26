@@ -75,3 +75,47 @@ for (const table of [0xa3e100,0xa3e830]) {
     [0x7718f0,table,geometry,dest,context]);
 }
 console.log('triangle clone allocator, constructor and copy arguments passed');
+
+// Exercise the geometry data slot separately from the render wrappers.
+// Compare all valid triangles, including odd-to-even strip boundaries.
+const data=geometry+4096,lengths=data+128,indices=lengths+128,out=indices+1024;
+let faces=0;
+for (const strips of [false,true]) {
+  const runs=[3,5,4,11,8];
+  const values=Array.from({length:96},(_,i)=>(65535-i*1973)&65535);
+  put(data,strips?0xa3e8d8:0xa3f038);
+  put(data+0x48,strips?lengths:indices);
+  put(data+0x4c,strips?indices:0);
+  runs.forEach((n,i)=>mem.setUint16(lengths+i*2,n,true));
+  values.forEach((n,i)=>mem.setUint16(indices+i*2,n,true));
+  const triangles=[];
+  if (strips) {
+    let start=0;
+    for (const size of runs) {
+      for (let j=0;j<size-2;j++) {
+        const [a,b,c]=values.slice(start+j,start+j+3);
+        triangles.push(j%2?[b,a,c]:[a,b,c]);
+      }
+      start+=size;
+    }
+  } else for (let j=0;j<values.length;j+=3) triangles.push(values.slice(j,j+3));
+  for (const [number,expected] of triangles.entries()) {
+    w.enter(get(get(data)+96));
+    const sp=regs[4];
+    regs[1]=data;
+    regs[3]=3;
+    regs[6]=6;
+    regs[7]=7;
+    put(sp+4,number);
+    for (let i=0;i<3;i++) {
+      put(out+4*i,0xadadadad);
+      put(sp+8+4*i,out+4*i);
+    }
+    let status=0;
+    for (let i=0;i<32 && !status;i++) status=w.run(1);
+    assert.deepEqual([status,regs[4],regs[3],regs[6],regs[7]],[1,sp+20,3,6,7]);
+    assert.deepEqual([get(out),get(out+4),get(out+8)],expected.map(v=>0xadad0000+v));
+    faces++;
+  }
+}
+console.log(faces,'translated face triplets and strip winding passed');
