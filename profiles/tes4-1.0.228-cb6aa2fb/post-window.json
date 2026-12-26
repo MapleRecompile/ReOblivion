@@ -1205,5 +1205,10 @@
     "kind": "cell-visitors",
     "sourceRva": "0x001D4E0F",
     "evidence": "Both branches pass a predicate and ESI to 004431E0. Its direct cell path forwards them to 004C4040. The call at 004C412D checks AL after passing a reference and context."
+  },
+  {
+    "kind": "schedule-days",
+    "sourceRva": "0x0015B577",
+    "evidence": "Signed day at +0x2D, compared unsigned after previous-day wrap. POP ESI preserves flags. Entries 4, 5, 6 reuse the tail comparisons in the grouped predicates."
   }
 ]

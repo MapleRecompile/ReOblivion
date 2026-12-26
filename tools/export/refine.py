@@ -757,6 +757,29 @@ def region_elements(image,row,ins):
     return [0x9db30]
 
 
+def schedule_days(image,graph,ins):
+    require(ins(0x15b558)==('call','0x402a20') and ins(0x15b565)==('dec','al') and
+            ins(0x15b567)==('jns','0x55b56b') and ins(0x15b569)==('mov','al, 6') and
+            ins(0x15b56b)==('movsx','edx, byte ptr [esi + 0x2d]') and
+            ins(0x15b56f)==('xor','cl, cl') and ins(0x15b571)==('cmp','edx, 0xa') and
+            ins(0x15b574)==('pop','esi') and ins(0x15b575)==('ja','0x55b5bd') and
+            ins(0x15b577)==('jmp','dword ptr [edx*4 + 0x55b5c4]') and
+            ins(0x15b5bd)==('mov','al, cl') and ins(0x15b5bf)==('ret','4'),
+            'bad schedule day guard')
+    table,end=0x15b5c4,0x15b5f0
+    offsets=[0x7e,0x82,0x86,0x8a,0xb7,0xaf,0xa3,0x8e,0x9f,0xa7,0xb3]
+    targets=[0x15b500+i for i in offsets]
+    require(not any(graph.sizes[table:end]) and not any(graph.leaders[table:end]) and
+            [word(image.data,i)-BASE for i in range(table,end,4)]==targets,'bad schedule day table')
+    for day,r in enumerate(targets[:7]):
+        pred=('cmp',f'al, {day}') if day else ('test','al, al')
+        require(next(image.md.disasm_lite(image.data[r:r+2],BASE+r),())[2:]==pred,
+                'bad individual day')
+    graph.sizes[table:end]=bytes([TABLE])*(end-table)
+    for r in targets:
+        graph.add(r,'schedule-days',0x15b577)
+
+
 def actor_values(image,graph,ins):
     # Saving ESI preserves the unsigned compare flags. The byte map has a
     # separate zero-result arm for in-range values with no base attribute.
@@ -1016,6 +1039,10 @@ def extend(image,mapping,seeds):
         if seed['kind']=='script-operators':
             require(seed['sourceRva']=='0x000E99E3','unexpected script operator switch')
             expression_operators(image,g,original_instructions(image,starts,mapping))
+            continue
+        if seed['kind']=='schedule-days':
+            require(seed['sourceRva']=='0x0015B577','unexpected schedule-days switch')
+            schedule_days(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='actor-values':
             require(seed['sourceRva']=='0x0010F547','unexpected actor value switch')
