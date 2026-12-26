@@ -869,5 +869,14 @@
     "resetRva": "0x003026A2",
     "callRva": "0x0017CE3B",
     "evidence": "After the last loading screen texture the guest keeps the receiver in ESI, decrements the field at +4 and calls slot 0. The deletion thunk at 00702A90 delegates to 00702680, which restores the same vptr through EBP. The preceding table uses 00A3AF70, not this receiver."
+  },
+  {
+    "kind": "ni-data-release",
+    "rva": "0x0033DA40",
+    "tableVA": "0x00A3F038",
+    "sourceRva": "0x0033D7DC",
+    "crtRva": "0x005CBE50",
+    "callRva": "0x003416DA",
+    "evidence": "The geometry cleanup loads the +208 member and decrements its +4 reference count via EBP. The receiver on the loading screen has the NiTriShapeData table, following the converter. Its slot 0 restores its own table and slot 1 returns the independently registered CRT type."
   }
 ]

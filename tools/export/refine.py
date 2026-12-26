@@ -376,6 +376,24 @@ def verify_seed(image,row,starts,mapping):
                 ('mov','ecx, dword ptr [esi + 0x158]'),('mov','dword ptr [esi + 0x304], ecx'),
                 ('mov','edx, dword ptr [esi + 0x164]'),('mov','dword ptr [esi + 0x308], edx'),
                 ('inc','dword ptr [esi + 0x20c]'),('pop','esi'),('ret','')],'bad light direction')
+    elif row['kind']=='ni-data-release':
+        table=int(row['tableVA'],16)
+        init=int(row['crtRva'],16)
+        call=int(row['callRva'],16)
+        require(table==0xa3f038 and ins(source)==ins(0x33d81a)==('mov',f'dword ptr [esi], {table:#x}') and
+                ins(init+5)==('push',hex(table+35*4)) and word(image.data,table-BASE)==BASE+pc,
+                'bad geometry data table')
+        verify_ni_type(image,'NiTriShapeData',ins,init,word(image.data,table-BASE+4)-BASE)
+        verify_destructor(image,pc,table)
+        require(ins(call-39)==('mov','edi, dword ptr [esi + 0x208]') and
+                ins(call-33)==('mov','ebp, dword ptr [0x9eb07c]') and
+                ins(call-24)==('test','edi, edi') and ins(call-22)==('je',hex(BASE+call+12)) and
+                ins(call-20)==('lea','eax, [edi + 4]') and ins(call-17)==('push','eax') and
+                ins(call-16)==('call','ebp') and ins(call-14)==('test','eax, eax') and
+                ins(call-12)==('jne',hex(BASE+call+2)) and ins(call-10)==('test','edi, edi') and
+                ins(call-8)==('je',hex(BASE+call+2)) and ins(call-6)==('mov','edx, dword ptr [edi]') and
+                ins(call-4)==('push','1') and ins(call-2)==('mov','ecx, edi') and
+                ins(call)==('call','dword ptr [edx]'),'bad geometry data release')
     elif row['kind']=='ni-type-query':
         # A shared base destructor cannot bound the entire derived table.
         # Verify just the slot whose result is compared to the CRT descriptor.

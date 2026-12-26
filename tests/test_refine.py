@@ -746,6 +746,22 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_tri_shape_data_release_is_independent_of_converter(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='ni-data-release')
+        spans=[(0x33d7c2,0x33d7eb),(0x33d808,0x33d824),(0x3416b3,0x3416dc),(0x5cbe50,0x5cbe64)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x33da40,0x33d7dc))
+        for at in (0x33d7de,0x33d81c,0x33d850,0x3416b5,0x3416bb,0x3416c8,0x3416d7,
+                   0x3416db,0x5cbe5b,0x63f038,0x63f03c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
