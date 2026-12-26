@@ -129,7 +129,7 @@ test('install mesh probes do not alias mod files or fetch data',async()=>{
     assert.ok(attr(p).pending);
 });
 
-test('trailing separators probe only actual directories below Data',async()=>{
+test('directory probes keep install FX and Data/Sound separate',async()=>{
   const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
   const path='Data/Sound/fx/ui/menu/focus/example.wav';
   const mount=mountReadOnly([{id:'mod',source:{files:[{path,bytes:1}],
@@ -138,6 +138,14 @@ test('trailing separators probe only actual directories below Data',async()=>{
   const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);
   assert.deepEqual(attr('data\\sound\\fx\\ui\\menu\\focus\\'),{eax:16});
   assert.deepEqual(attr('Data/Sound/'),{eax:16});
+  for (const p of ['FX/ui/menu/focus/','Sound/FX/ui/menu/focus/','./fx/ambient/fire_torchmounted_lp/'])
+    assert.deepEqual(attr(p),{eax:0xffffffff,error:3});
+  for (const p of ['fx/ui/menu/focus/example.wav','Sound/fx/ui/menu/focus/example.WAV',
+                   'fx/ambient/amb_dungeondrip_lp_01.wav'])
+    assert.deepEqual(attr(p),{eax:0xffffffff,error:3});
+  assert.equal(attr(path).eax,32);
+  for (const p of ['FX/../Data/Sound/','Z:/fx/ambient/','fx2/ambient/','fx/ambient/file.dll'])
+    assert.ok(attr(p).pending);
   for (const p of [path+'/', 'Data/Sound/not-here/'])
     assert.deepEqual(attr(p),{eax:0xffffffff,error:3});
   for (const p of ['Data/Sound//','Data/../','Data//Sound/','Z:/Data/Sound/'])

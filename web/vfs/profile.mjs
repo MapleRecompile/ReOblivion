@@ -172,7 +172,11 @@ export function profileServices(guest,{gameIni,mount,existingIni,saveIni,archive
       }
       if (name==='GetFileAttributesA') {
         if (dirs.has(path)) return {eax:16};
-        if (directory && mount && path.startsWith(root+'\\data\\')) {
+        // A relative FX search probes the installation tree separately
+        // from Data/Sound. Resolve the exact directory, never an alias.
+        const fx=['fx','sound\\fx'].some(name=>
+          path===root+'\\'+name || path.startsWith(root+'\\'+name+'\\'));
+        if (directory && mount && (fx || path.startsWith(root+'\\data\\'))) {
           const rel=path.slice(root.length+1);
           return mount.has(rel) && mount.stat(rel).directory?{eax:16}:{eax:0xffffffff,error:3};
         }
@@ -184,7 +188,8 @@ export function profileServices(guest,{gameIni,mount,existingIni,saveIni,archive
           return {eax:0xffffffff,error:2};
         // The game probes the install directory before Data. Loose mods only
         // live in Data and must not satisfy an install-root mesh lookup.
-        if (mount && path.startsWith(root+'\\meshes\\') && path.endsWith('.nif')) {
+        if (mount && ((path.startsWith(root+'\\meshes\\') && path.endsWith('.nif')) ||
+            (fx && path.endsWith('.wav')))) {
           const rel=path.slice(root.length+1);
           if (mount.has(rel)) return {eax:mount.stat(rel).directory?16:32};
           const dir=rel.slice(0,rel.lastIndexOf('\\'));
