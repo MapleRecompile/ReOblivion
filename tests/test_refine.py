@@ -9,7 +9,7 @@ from tools.analyze import pe
 from tools.export.refine import verify_seed, extend
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
-                                    program_factory, pixel_formats, pixel_loops)
+                                    program_factory, pixel_formats, pixel_loops, source_texture_data)
 from tools.analyze.cfg import INTERIOR
 
 
@@ -338,6 +338,27 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_source_texture_data_requires_verified_call_and_diagnostic(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='source-texture-data')
+        sizes=bytearray(0x2d0000)
+        for start,end in [(0x2c556f,0x2c5575),(0x2c5c3c,0x2c5c42),(0x2c5aca,0x2c5ad6)]:
+            for addr,n,_,_ in image.md.disasm_lite(image.data[start:end],pe.BASE+start):
+                sizes[addr-pe.BASE]=n
+        g=SimpleNamespace(sizes=sizes)
+        verify=lambda im:source_texture_data(im,g,row,None)
+        self.assertEqual(verify(image)[9],0x2c52f0)
+        for at in (0x2c5571,0x2c55b8,0x2c5ad0,0x2c5ad5,0x636184,0x636190):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        sizes[0x2c5ad3]=0
+        with self.assertRaisesRegex(ValueError,'missing graph instruction'):
+            verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_inflate_dispatch_checks_tables_flags_and_shared_return(self):

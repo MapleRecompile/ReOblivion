@@ -215,17 +215,43 @@ def pixel_loops(image,g):
     return callbacks
 
 
-def shader_factory(image,g,row,original):
+def extended_instructions(image,g,original):
     # This constructor is itself reachable only after lifting the renderer.
     # Verify instructions in the extended graph, not by decoding arbitrary bytes.
     def ins(r):
         n=g.sizes[r]
         if n==INTERIOR:
             return original(r)
-        require(1<=n<=15,'missing factory instruction')
+        require(1<=n<=15,'missing graph instruction')
         run=list(image.md.disasm_lite(image.data[r:r+n],BASE+r))
-        require(len(run)==1 and run[0][1]==n,'bad factory instruction')
+        require(len(run)==1 and run[0][1]==n,'bad graph instruction')
         return run[0][2:]
+    return ins
+
+
+def source_texture_data(image,g,row,original):
+    ins=extended_instructions(image,g,original)
+    addr=int(row['tableVA'],16)
+    t=addr-BASE
+    n=row['entries']
+    require(n==12 and inside(RDATA,t-4,80) and t%4==0 and
+            image.data[t-4:t]==b'%s\0\0' and
+            image.data[t+48:t+76].startswith(b'NiDX9SourceTextureData::') and
+            ins(int(row['sourceRva'],16))==('mov',f'dword ptr [esi], {addr:#x}') and
+            ins(0x2c5c3c)==('mov',f'dword ptr [ebx], {addr:#x}'),'bad source texture bounds')
+    require(ins(0x2c5aca)==('mov','edi, dword ptr [esp + 0x48]') and
+            ins(0x2c5ace)==('mov','eax, dword ptr [edi]') and ins(0x2c5ad0)==('push','esi') and
+            ins(0x2c5ad1)==('mov','ecx, edi') and ins(0x2c5ad3)==('call','dword ptr [eax + 0x24]'),
+            'bad source texture dispatch')
+    targets=[word(image.data,t+i*4)-BASE for i in range(n)]
+    require(targets[9]==0x2c52f0 and all(inside(TEXT,r) and r%16==0 for r in targets),
+            'unexpected source texture methods')
+    verify_destructor(image,targets[0],addr)
+    return targets
+
+
+def shader_factory(image,g,row,original):
+    ins=extended_instructions(image,g,original)
     addr=int(row['tableVA'],16)
     t=addr-BASE
     require(inside(RDATA,t-4,128) and t%4==0 and word(image.data,t-4)==0 and

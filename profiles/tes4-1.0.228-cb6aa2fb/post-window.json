@@ -415,5 +415,12 @@
     "kind": "inflate-states",
     "rva": "0x0030AB14",
     "evidence": "The first compressed DDS member reaches state 0 of the guarded 29-state decoder. Seven local stores preserve the index and flags. A separate masked two-bit block type selects a four-entry table immediately after the first one."
+  },
+  {
+    "kind": "source-texture-data",
+    "tableVA": "0x00A36160",
+    "sourceRva": "0x002C556F",
+    "entries": 12,
+    "evidence": "At 006C5AD3 the guest passes the D3DX texture in ESI to slot 9. Two stores and the deleting destructor identify this class. The following NiDX9SourceTextureData diagnostic bounds its table."
   }
 ]
