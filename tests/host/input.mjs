@@ -7,7 +7,8 @@ const config=async file=>JSON.parse(await readFile(file));
 const {layout}=await config('generated/post/initializers/initializers.json');
 const imports=await config('profiles/tes4-1.0.228-cb6aa2fb/imports.json');
 const {instance}=await WebAssembly.instantiate(await readFile('build/post/oblivion.wasm'),{});
-const world=process.argv.includes('--world');
+const plugin=process.argv.includes('--plugin')?(await import('./test_plugin.mjs')).testPlugin():null;
+const world=plugin!==null || process.argv.includes('--world');
 const havok=world || process.argv.includes('--havok');
 const clouds=havok || process.argv.includes('--clouds');
 const atmosphere=clouds || process.argv.includes('--atmosphere');
@@ -17,7 +18,7 @@ const draws=layers || process.argv.includes('--draws');
 const lighting=draws || process.argv.includes('--lighting');
 const loadingMenu=lighting || process.argv.includes('--loading-menu');
 const diagnoseIntro=loadingMenu || process.argv.includes('--diagnose-intro');
-const {mount}=await imageProfile(process.env.REOBLIVION_IMAGE,{onRead({name}) {
+const {mount}=await imageProfile(process.env.REOBLIVION_IMAGE,{layers:plugin?[plugin.layer]:[],onRead({name}) {
   if (diagnoseIntro && /\.bik$/i.test(name)) throw Error('video read during unavailable diagnostic');
 }});
 const targets=diagnoseIntro || process.argv.includes('--mock-targets');
@@ -35,4 +36,4 @@ if (programs) target.shaders=await (await import('../../tools/display_fixture.mj
 console.log(JSON.stringify(await verifyInput(instance.exports,layout,imports,mount,
   {master:!process.argv.includes('--vanilla'),throughAudio:process.argv.includes('--devices'),
     verifyUpload:texture?verifyUpload:undefined,
-    renderer,facegen,thread,runWorker,loadShaders,environment,effects,programs,targets,diagnoseIntro,loadingMenu,lighting,draws,layers,firstFrame,atmosphere,clouds,havok,world,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));
+    renderer,facegen,thread,runWorker,loadShaders,environment,effects,programs,targets,diagnoseIntro,loadingMenu,lighting,draws,layers,firstFrame,atmosphere,clouds,havok,world,plugin,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));

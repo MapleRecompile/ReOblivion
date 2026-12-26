@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {mountReadOnly} from '../web/vfs/readonly.mjs';
 
 // Local diagnostics only. No physical offset is published or supplied by guest code.
-export async function imageProfile(path,{onRead}={}) {
+export async function imageProfile(path,{onRead,layers=[]}={}) {
   const root=fileURLToPath(new URL('../',import.meta.url));
   const lock=JSON.parse(await readFile(resolve(root,'profiles/tes4-1.0.228-cb6aa2fb/inputs.lock.json')));
   const template=lock.files['oblivion_default.ini'];
@@ -47,5 +47,5 @@ export async function imageProfile(path,{onRead}={}) {
       } finally { await file.close(); }
     }
   };
-  return {mount:mountReadOnly([{id:'base',source}],1)};
+  return {mount:mountReadOnly([{id:'base',source},...layers],1)};
 }

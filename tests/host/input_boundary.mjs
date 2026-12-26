@@ -2,10 +2,11 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,world=false,meshFields,afterFrame}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,world=false,plugin,meshFields,afterFrame}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
-  const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
+  if (plugin && !master) throw Error('the plugin test requires a master');
+  const pluginPlan=master?await previewPlugins(mount,plugin?[plugin.name,'Oblivion.esm']:['Oblivion.esm']):undefined;
   const services=graphicsProfile?[]:throughAudio?[{dll:'ole32.dll',words:n=>n==='CoInitialize'?1:undefined,
     call:()=>({pending:'listener checkpoint'})}]:[{dll:'dsound.dll',words:n=>n==='#11'?3:undefined,
     call:()=>({pending:'sound checkpoint'})}];
@@ -92,6 +93,7 @@ export async function verifyInput(w,layout,imports,mount,
   const mesh=atmosphere?await verifyAtmosphere(rt,get,check,meshFields,clouds,verifyUpload,graphicsProfile?.bc):{};
   if (havok) Object.assign(mesh,await verifyHavok(rt,get,check,Number(layout.regions.tebTls.startVA)));
   if (world) Object.assign(mesh,verifyWorld(rt,w,get,check));
+  if (plugin) Object.assign(mesh,await verifyPlugin(rt,get,check,plugin));
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
     keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame,...mesh};
 }
@@ -1172,4 +1174,57 @@ function verifyWorld(rt,w,get,check) {
     for(let j=0;j<37;j++) check(get(base+j*4)===0,'table bucket '+j);
   }
   return {stop:'world',gridEntries,buckets:37*tables.size,threadSwitches:rt.stats().threads.switches};
+}
+
+async function verifyPlugin(rt,get,check,plugin) {
+  const master=new Uint8Array(12288),names=['Oblivion.esm',plugin.name];
+  const list=new TextEncoder().encode(names.join('\r\n')+'\r\n');
+  const read=p=>new TextDecoder().decode(rt.guest.subarray(p,p+260)).split('\0')[0];
+  const found=[],handles=new Map();
+  let masterBytes=0,pluginReads=0,pluginListBytes=0;
+  for (let i=0;i<32768;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget') continue;
+    check(r.handled,'plugin stop '+r.reason+' '+r.symbol);
+    const arg=n=>get(r.esp+n*4);
+    if (r.symbol==='kernel32.dll!FindFirstFileA') {
+      const mask=read(arg(1));
+      if (mask==='Data\\*.esm' || mask==='Data\\*.esp') {
+        const name=read(arg(2)+44);
+        check(r.eax!==0xffffffff && name===names[found.length] && name.endsWith(mask.slice(-4)),'plugin enumeration');
+        found.push(name);
+      }
+    }
+    if (r.symbol==='kernel32.dll!CreateFileA') {
+      const file=read(arg(1)).split('\\').at(-1);
+      if (names.includes(file) || file==='Plugins.txt') {
+        check(r.eax!==0xffffffff && arg(2)===0x80000000 && arg(5)===3,'read-only plugin open');
+        handles.set(r.eax,file);
+      }
+    }
+    if (r.symbol!=='kernel32.dll!ReadFile') continue;
+    const file=handles.get(arg(1)),n=get(arg(4)),bytes=rt.guest.subarray(arg(2),arg(2)+n);
+    check(file && r.site===0x96f542 && r.eax && r.thread===1,'plugin CRT read');
+    if (file===names[0]) {
+      check(n===(masterBytes?4096:8192) && arg(3)===n,'master split read');
+      master.set(bytes,masterBytes);
+      masterBytes+=n;
+    } else if (file===plugin.name) {
+      check(arg(3)===8192,'ESP read size');
+      if (n) {
+        check(n===plugin.bytes.length && plugin.bytes.every((v,j)=>v===bytes[j]),'ESP data');
+        pluginReads++;
+      }
+    } else if (n) {
+      check(arg(3)===4096 && !pluginListBytes && n===list.length && list.every((v,j)=>v===bytes[j]),
+        'master-first plugin order');
+      pluginListBytes=n;
+    } else {
+      check(pluginListBytes===list.length && found.length===2 && pluginReads===2 && masterBytes===master.length &&
+        await digest(master)==='53be965eee7272ed5d771650c0671ca9bc48ccd199fe2439aab3bb94c6f3f1f4','plugin list EOF');
+      return {stop:'Plugins.txt',masterBytes,pluginReads,pluginListBytes,threadSwitches:rt.stats().threads.switches};
+    }
+  }
+  throw Error('missing plugin list');
 }

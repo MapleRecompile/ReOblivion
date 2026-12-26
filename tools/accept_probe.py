@@ -105,7 +105,7 @@ await fetch("/result",{method:"POST",body:result});
         def do_POST(self):
             n=int(self.headers.get('Content-Length','0'))
             if not (self.allowed() and self.headers.get('Origin')==origin and self.path=='/result'
-                    and 0<n<=2048):
+                    and 0<n<=4096):
                 self.send_error(400)
                 return
             events.append(self.rfile.read(n).decode('utf8','replace'))
