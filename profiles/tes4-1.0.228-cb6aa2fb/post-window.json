@@ -1411,5 +1411,10 @@
     "kind": "shape-entries",
     "sourceRva": "0x0033DB76",
     "evidence": "NiTriShapeData allocates count times eight bytes, invokes the array helper on success and stores the array at +0x4C. Each entry has a 16-bit field and pointer separated by two padding bytes."
+  },
+  {
+    "kind": "skin-parts",
+    "sourceRva": "0x00369C1D",
+    "evidence": "NiSkinPartition loads counted 44-byte records with six owned buffers. The second allocation and vector destructor agree on the stride, count prefix and callback pair."
   }
 ]

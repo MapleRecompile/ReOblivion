@@ -2409,6 +2409,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_skin_parts(self):
+        from tools.analyze.nif import skin_parts
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='skin-parts')
+        spans=[(0x369c18,0x369c43),(0x36a958,0x36a974),(0x562f7a,0x562f8d)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return skin_parts(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3685a0,0x3685d0,0x368800])
+        for at in (0x562f81,0x369c19,0x369c1e,0x369c27,0x369c40,0x36a95e,0x36a969,0x3685a6,0x3685bf,0x3685e7,0x368812,0x6417e4):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

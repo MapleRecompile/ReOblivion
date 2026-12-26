@@ -796,3 +796,42 @@ def shape_entries(image,row,ins):
                 ('mov','eax, ecx'),('mov','word ptr [eax], 0'),('mov','dword ptr [eax + 4], 0'),
                 ('ret','')],'bad triangle entry')
     return [pc]
+
+
+def skin_parts(image,row,ins):
+    require(int(row['sourceRva'],16)==0x369c1d and
+            [ins(i) for i in (0x562f7a,0x562f7d,0x562f7f,0x562f82,0x562f85)]==[
+                ('mov','esi, dword ptr [ebp + 8]'),('mov','ecx, esi'),
+                ('call','dword ptr [ebp + 0x14]'),('add','esi, dword ptr [ebp + 0xc]'),
+                ('mov','dword ptr [ebp + 8], esi')],'bad skin element loop')
+    for start,reg,step in [(0x369c18,'ebx',14),(0x36a958,'edi',18)]:
+        require(ins(start)==('push','0x7685d0') and ins(start+5)==('push','0x7685a0') and
+                ins(start+10)==('push',reg) and ins(start+5+step)==('call','0x962f5b'),
+                'bad skin array callbacks')
+    require([ins(i) for i in (0x369c23,0x369c26,0x369c28,0x369c29,0x369c3e,
+                              0x36a963,0x36a965,0x36a968,0x36a96a)]==[
+        ('lea','ebp, [eax + 4]'),('push','0x2c'),('push','ebp'),('mov','dword ptr [eax], ebx'),
+        ('mov','dword ptr [esi + 0xc], ebp'),('mov','dword ptr [eax], edi'),('add','eax, 4'),
+        ('push','0x2c'),('push','eax')],'bad skin array stride')
+    def ops(a,b):
+        return [i[2:] for i in image.md.disasm_lite(image.data[a:b],BASE+a)]
+    fields=[4,8,12,16,20,24]
+    def disp(n):
+        return str(n) if n<10 else hex(n)
+    require(ops(0x3685a0,0x3685c4)==[
+        ('mov','eax, ecx'),('xor','ecx, ecx'),('mov','dword ptr [eax], 0xa417e4'),
+        *[('mov',f'dword ptr [eax + {disp(n)}], ecx') for n in fields],
+        ('mov','word ptr [eax + 0x22], cx'),('mov','dword ptr [eax + 0x28], ecx'),('ret','')],
+        'bad skin partition initialization')
+    release=[('push','esi'),('mov','esi, ecx')]
+    for offset,reg in zip(fields,['eax','ecx','edx']*2):
+        release.extend([('mov',f'{reg}, dword ptr [esi + {disp(offset)}]'),('push',reg)])
+        if offset==4:
+            release.append(('mov','dword ptr [esi], 0xa417e4'))
+        release.append(('call','0x401ec0'))
+    require(ops(0x3685d0,0x368614)==release+[('add','esp, 0x18'),('pop','esi'),('ret','')] and
+            word(image.data,0x6417e4)==0x768800 and ops(0x36880d,0x368822)==[
+                ('mov','eax, dword ptr [esi - 4]'),('push','edi'),('push','0x7685d0'),
+                ('lea','edi, [esi - 4]'),('push','eax'),('push','0x2c'),('push','esi'),
+                ('call','0x960a9e')],'bad skin partition release')
+    return [0x3685a0,0x3685d0,0x368800]
