@@ -265,6 +265,35 @@ def render_pass(image,row,ins):
     return methods
 
 
+def singleton_geometry(image,row,ins):
+    """The second geometry packer shares the original three-argument dispatch."""
+    source=int(row['sourceRva'],16)
+    t=int(row['tableVA'],16)-BASE
+    call=int(row['callRva'],16)
+    def code(a,b):
+        return [(m,x) for _,_,m,x in image.md.disasm_lite(image.data[a:b],BASE+a)]
+    require(t%4==0 and inside(RDATA,t,44) and
+            ins(source)==('mov',f'dword ptr [esi], {BASE+t:#x}') and
+            ins(source-2)==('mov','eax, esi') and
+            ins(source+6)==('mov','dword ptr [0xae7240], eax'),'bad singleton construction')
+    methods=[word(image.data,t+4*i)-BASE for i in range(10)]
+    require(methods==[0x63110,0x2e2c00,0x2e2890,0x2e2c50,0x2e2bd0,0x2e2d00,
+                      0x2e2d30,0x2e2dd0,0x2e2710,0x2e2c80] and word(image.data,t+40)==0x6e3600 and
+            code(0x2e2c80,0x2e2ca2)==[('push','esi'),('mov','esi, ecx'),ins(source),
+                ('cmp','esi, dword ptr [0xae7240]'),('jne','0x6e2c9b'),
+                ('mov','dword ptr [0xae7240], 0'),('mov','ecx, esi'),('call','0x6e77d0')],
+            'bad singleton table or cleanup')
+    require(ins(call-10)==('mov','ecx, dword ptr [esp + 8]') and
+            code(call-6,call)==[('mov','edx, dword ptr [ecx]'),('push','0'),('push','ebp'),('push','eax')] and
+            ins(call)==('call','dword ptr [edx + 8]') and
+            code(0x2e2902,0x2e2909)==[('mov','edx, dword ptr [edi]'),('mov','ecx, edi'),
+                ('call','dword ptr [edx + 4]')] and code(0x2e2910,0x2e2917)==[
+                ('cmp','eax, 0xb49324'),('je','0x6e2978')] and
+            code(0x2e2975,0x2e2981)==[('ret','0xc'),('mov','dword ptr [esi + 0x38], 4'),
+                ('jmp','0x6e2937')],'bad singleton geometry dispatch')
+    return methods
+
+
 def implicit_depth(image,row,ins):
     table=int(row['tableVA'],16)
     source=int(row['sourceRva'],16)

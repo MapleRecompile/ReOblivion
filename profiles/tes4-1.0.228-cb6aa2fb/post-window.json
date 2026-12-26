@@ -908,5 +908,12 @@
     "sourceRva": "0x002C4AB6",
     "callRva": "0x002DF05A",
     "evidence": "The shader forwards seven arguments and a zero through slot 2 on the pass at +3C. The callee reads the +58/+5C alternatives initialized by the constructor and pops 32 bytes. Slot 0 restores the same four-entry table before the null fence."
+  },
+  {
+    "kind": "singleton-geometry",
+    "sourceRva": "0x002E2CE3",
+    "tableVA": "0x00A38BB4",
+    "callRva": "0x002DDAF8",
+    "evidence": "After the first two indexed draws the packer at 00AE7240 uses the same three-argument slot 2. Slot 9 clears this singleton before the base destructor. The packer walks the NiTriShapeData type chain and stores triangle-list type 4."
   }
 ]

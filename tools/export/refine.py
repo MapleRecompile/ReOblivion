@@ -12,7 +12,7 @@ from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
-from tools.analyze.renderer import (render_pass, original_instructions, ni_table, render_states, renderer_maps,
+from tools.analyze.renderer import (singleton_geometry, render_pass, original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
@@ -668,6 +668,7 @@ def extend(image,mapping,seeds):
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
     pass_table=None
+    singleton=None
     geometry=None
     depth=None
     render_buffer=None
@@ -694,6 +695,10 @@ def extend(image,mapping,seeds):
         if seed['kind']=='render-pass':
             require(pass_table is None,'duplicate render-pass')
             pass_table=seed
+            continue
+        if seed['kind']=='singleton-geometry':
+            require(singleton is None,'duplicate singleton-geometry')
+            singleton=seed
             continue
         if seed['kind']=='geometry-manager':
             require(geometry is None,'duplicate geometry manager')
@@ -893,6 +898,11 @@ def extend(image,mapping,seeds):
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
         for r in render_pass(image,pass_table,ins):
             g.add(r,'render-pass',int(pass_table['sourceRva'],16))
+        g.walk()
+    if singleton:
+        ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
+        for r in singleton_geometry(image,singleton,ins):
+            g.add(r,'singleton-geometry',int(singleton['sourceRva'],16))
         g.walk()
     if depth:
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))

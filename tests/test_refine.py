@@ -819,6 +819,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_singleton_geometry(self):
+        from tools.analyze.renderer import singleton_geometry
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='singleton-geometry')
+        spans=[(0x2ddaee,0x2ddafb),(0x2e2ce1,0x2e2cf0)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return singleton_geometry(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image)[2],0x2e2890)
+        for at in (0x2e2ce5,0x2e2cea,0x638bbc,0x638bdc,0x2e2c85,0x2e2c92,0x2ddafa,0x2e2911,0x2e2976,0x2e297b):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
