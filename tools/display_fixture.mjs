@@ -1,6 +1,6 @@
 // Node diagnostic only. Check the allocation/retry protocol without a GPU.
-// A draw, present, or a different resolution must stop the trace.
-export function mockDisplay() {
+// Keep presentation opt-in so ordinary traces stop at the first Present.
+export function mockDisplay({firstFrame=false}={}) {
   let waiting=false,bytes;
   function unexpected() { throw Error('unexpected frame on mock display'); }
   const target={
@@ -9,7 +9,7 @@ export function mockDisplay() {
         const {width,height,format}=packet.image.layout;
         if (!width || !height || !format) unexpected();
       }
-      if (packet.primitives!==2 || packet.indexSize!==2 || packet.offset || packet.start)
+      if (!packet.primitives || packet.indexSize!==2 || packet.offset || packet.start)
         return {pending:'unexpected indexed draw'};
       return 0;
     },
@@ -32,7 +32,7 @@ export function mockDisplay() {
       if (flags!==6 || color!==0xff000000 || z!==1 || stencil!==0 || offscreen) unexpected();
       return 0;
     },
-    close:unexpected,present:unexpected,lost:()=>false
+    close:unexpected,present:()=>firstFrame?0:{pending:'mock presentation'},lost:()=>false
   };
   function verifyUpload(data,w,h,format,mip=0) {
     if (data.length!==bytes?.[mip]?.length || bytes[mip].some((v,i)=>v!==data[i]))

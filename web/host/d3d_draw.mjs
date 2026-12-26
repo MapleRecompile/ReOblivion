@@ -6,31 +6,31 @@ const unsupported=reason=>({pending:'D3D9 indexed draw: '+reason});
 export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) {
   const [primitive,rawBase,min,count,start,primitives]=args,base=rawBase|0;
   if (!count || !primitives || primitives>0xfffff) return invalid;
-  if (primitive!==4 || fvf!==0x102) return unsupported('topology or layout');
+  const colored=fvf===0x152;
+  if (primitive!==4 || (!colored && fvf!==0x102)) return unsupported('topology or layout');
   if (!depth || color) return unsupported('attachments');
   const vertices=buffers.binding(0),indices=buffers.binding(-1);
   if (!vertices || !indices) return invalid;
   const {offset,stride,buffer:vb}=vertices,ib=indices.buffer;
   const indexSize=ib.format===101?2:4;
-  if (stride!==20 || offset%4) return unsupported('stride or offset');
+  if (stride!==(colored?36:20) || offset%4) return unsupported('stride or offset');
   if (min+count>0x100000000 || base+min<0 || offset+(base+min+count)*stride>vb.size ||
       (start+primitives*3)*indexSize>ib.size || vb.lock || ib.lock) return invalid;
   const {render,stage,sampler,material,lights}=state.snapshot();
   if (stage.get(65)!==1) return unsupported('texture cascade');
-  let image;
+  let image,repeat=false;
   if (stage.get(1)===4 && stage.get(2)===2 && stage.get(3)===0 &&
       stage.get(4)===4 && stage.get(5)===2 && stage.get(6)===0) {
     if (stage.get(11) || stage.get(24) || stage.get(28)!==1 || render.get(128) ||
-        sampler.get(1)!==3 || sampler.get(2)!==3 || sampler.get(5)!==2 || sampler.get(6)!==2 ||
+        ![1,3].includes(sampler.get(1)) || sampler.get(2)!==sampler.get(1) || sampler.get(5)!==2 || sampler.get(6)!==2 ||
         sampler.get(7) || sampler.get(8) || sampler.get(9) || sampler.get(11))
       return unsupported('texture coordinates or sampler');
+    repeat=sampler.get(1)===1;
     image=textures.sample(0);
     if (image===false) return invalid;
     if (!image || image.layout.format===28) return unsupported('missing or alpha-only texture');
   } else if (stage.get(1)!==2 || stage.get(2)!==0 || stage.get(4)!==2 || stage.get(5)!==0)
     return unsupported('texture cascade');
-  // No vertex normals or colors. Like v86 D9WG, a zero normal removes the
-  // direct and specular terms, leaving emissive and ambient contributions.
   if (render.get(8)!==3 || render.get(9)!==2 || render.get(15) || render.get(26) ||
       render.get(28) || render.get(52) || render.get(136)!==1 || render.get(151) ||
       render.get(152) || render.get(156) || render.get(167) || render.get(174) ||
@@ -41,8 +41,24 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
     return unsupported('blend mode');
   const cull=render.get(22),compare=render.get(23),mask=render.get(168);
   if (cull<1 || cull>3 || compare<1 || compare>8 || mask>15) return invalid;
-  const diffuse=new Float32Array([1,1,1,1]);
-  if (render.get(137)) {
+  const diffuse=new Float32Array([1,1,1,1]),world=state.transform(256);
+  let lighting;
+  if (colored && render.get(137)) {
+    // Loading UI uses translation only. Normal and light directions can
+    // be compared in world space without the inverse transpose.
+    if (world.some((v,i)=>i<12 && v!==+(i%5===0)) || render.get(29) ||
+        !render.get(141) || render.get(145)!==1 || render.get(147)!==1 || render.get(148)!==0)
+      return unsupported('lit vertex colors');
+    const enabled=[...lights.values()].filter(l=>l.enabled);
+    if (enabled.length!==1 || enabled[0].type!==3) return unsupported('directional lighting');
+    const values=enabled[0].values,ambient=render.get(139);
+    const direction=values.slice(15,18),length=Math.hypot(...direction);
+    if (!length || !Number.isFinite(length)) return invalid;
+    lighting={ambient:Array.from({length:3},(_,i)=>values[8+i]+((ambient>>>(16-i*8))&255)/255),
+      direct:values.slice(0,3),emissive:material.slice(12,15),
+      toward:direction.map(x=>-x/length),normalize:!!render.get(143)};
+  } else if (render.get(137)) {
+    // A missing normal removes direct light, leaving ambient and emissive.
     const ambient=render.get(139);
     for (let i=0;i<3;i++) {
       let total=((ambient>>>(16-i*8))&255)/255;
@@ -61,6 +77,6 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   const viewport=state.stats().viewport;
   const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
   return target.drawIndexed({vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
-    viewport:[...viewport.slice(0,4),...z],world:state.transform(256),view:state.transform(2),
-    projection:state.transform(3),image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
+    viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),
+    projection:state.transform(3),colored,lighting,repeat,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
 }

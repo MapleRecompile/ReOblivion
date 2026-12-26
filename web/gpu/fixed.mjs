@@ -3,40 +3,59 @@
 const code=`
 struct State {
   world:mat4x4f, view:mat4x4f, projection:mat4x4f,
-  diffuse:vec4f, viewport:vec4f
+  diffuse:vec4f, viewport:vec4f,
+  ambient:vec4f, direct:vec4f, emissive:vec4f, toward:vec4f
 }
 @group(0) @binding(0) var<uniform> state:State;
 @group(1) @binding(0) var source:texture_2d<f32>;
 @group(1) @binding(1) var filtering:sampler;
-struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
-@vertex fn vs(@location(0) position:vec3f,@location(1) uv:vec2f)->Vertex {
+struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1) color:vec4f }
+fn project(position:vec3f,uv:vec2f,color:vec4f)->Vertex {
   let world=state.world*vec4f(position,1.);
   let clip=state.projection*(state.view*world);
   // D3D9 pixel centers are at integer window coordinates.
-  return Vertex(vec4f(clip.xy+vec2f(1.,-1.)*clip.w/state.viewport.zw,clip.zw),uv);
+  return Vertex(vec4f(clip.xy+vec2f(1.,-1.)*clip.w/state.viewport.zw,clip.zw),uv,color);
 }
-@fragment fn fs(in:Vertex)->@location(0) vec4f {return state.diffuse;}
+@vertex fn vs(@location(0) position:vec3f,@location(1) uv:vec2f)->Vertex {
+  return project(position,uv,state.diffuse);
+}
+@vertex fn colored(@location(0) position:vec3f,@location(1) uv:vec2f,
+                   @location(2) normal:vec3f,@location(3) bgra:vec4f)->Vertex {
+  var rgb=bgra.bgr;
+  if (state.direct.w>0.) {
+    var n=normal;
+    if (state.toward.w>0. && dot(n,n)>0.) { n=normalize(n); }
+    let light=state.ambient.xyz+state.direct.xyz*max(dot(n,state.toward.xyz),0.);
+    rgb=clamp(rgb*light+state.emissive.xyz,vec3f(0.),vec3f(1.));
+  }
+  return project(position,uv,vec4f(rgb,bgra.a));
+}
+@fragment fn fs(in:Vertex)->@location(0) vec4f {return in.color;}
 @fragment fn textured(in:Vertex)->@location(0) vec4f {
-  return textureSample(source,filtering,in.uv)*state.diffuse;
+  return textureSample(source,filtering,in.uv)*in.color;
 }
 `;
 const comparisons=[null,'never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
 
 export function fixedRenderer(device) {
-  const pipelines=new Map(),data=new Float32Array(56);
+  const pipelines=new Map(),data=new Float32Array(72);
   const uniform=device.createBuffer({size:data.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   const module=device.createShaderModule({code});
-  const sampler=device.createSampler({magFilter:'linear',minFilter:'linear'});
-  function prepare({blend,cull,compare,mask,write,image}) {
-    const key=[blend,cull,compare,mask,write,!!image].join('/');
+  const samplers=['clamp-to-edge','repeat'].map(mode=>device.createSampler({
+    magFilter:'linear',minFilter:'linear',addressModeU:mode,addressModeV:mode}));
+  function prepare({blend,cull,compare,mask,write,image,colored}) {
+    const key=[blend,cull,compare,mask,write,!!image,colored].join('/');
     if (pipelines.has(key)) return pipelines.get(key);
     const component={srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'};
     const row={views:new WeakMap()};
     pipelines.set(key,row);
     row.ready=device.createRenderPipelineAsync({
       layout:'auto',
-      vertex:{module,entryPoint:'vs',buffers:[{arrayStride:20,
-        attributes:[{shaderLocation:0,offset:0,format:'float32x3'},{shaderLocation:1,offset:12,format:'float32x2'}]}]},
+      vertex:{module,entryPoint:colored?'colored':'vs',buffers:[{arrayStride:colored?36:20,
+        attributes:[{shaderLocation:0,offset:0,format:'float32x3'},
+          {shaderLocation:1,offset:colored?28:12,format:'float32x2'},
+          ...colored?[{shaderLocation:2,offset:12,format:'float32x3'},
+            {shaderLocation:3,offset:24,format:'unorm8x4'}]:[]]}]},
       fragment:{module,entryPoint:image?'textured':'fs',targets:[{format:'bgra8unorm',writeMask:mask,
         blend:blend?{color:component,alpha:component}:undefined}]},
       primitive:{topology:'triangle-list',frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
@@ -56,6 +75,15 @@ export function fixedRenderer(device) {
     data.set(view,16);
     data.set(projection,32);
     data.set(diffuse,48);
+    const {lighting,repeat}=packet;
+    data[63]=lighting?1:0;
+    if (lighting) {
+      data.set(lighting.ambient,56);
+      data.set(lighting.direct,60);
+      data.set(lighting.emissive,64);
+      data.set(lighting.toward,68);
+      data[71]=lighting.normalize?1:0;
+    }
     data.set(viewport.slice(0,4),52);
     // Submit before the next queue write can change a dynamic range.
     device.queue.writeBuffer(uniform,0,data);
@@ -71,12 +99,12 @@ export function fixedRenderer(device) {
     if (packet.image) {
       const {texture,lod}=packet.image;
       let cached=row.views.get(texture);
-      if (cached?.lod!==lod) {
+      if (cached?.lod!==lod || cached.repeat!==repeat) {
         // MIPFILTER=NONE restricts the view to the currently selected LOD.
         const view=texture.createView({baseMipLevel:lod,mipLevelCount:1});
         const group=device.createBindGroup({layout:row.pipeline.getBindGroupLayout(1),
-          entries:[{binding:0,resource:view},{binding:1,resource:sampler}]});
-        cached={group,lod};
+          entries:[{binding:0,resource:view},{binding:1,resource:samplers[+repeat]}]});
+        cached={group,lod,repeat};
         row.views.set(texture,cached);
       }
       pass.setBindGroup(1,cached.group);

@@ -865,3 +865,32 @@ test('fixed texture sampling validates stage and lock state and restores evicted
   assert.match(draw().pending,/missing/);
   assert.equal(dev(42),0);
 });
+
+test('36-byte FVF takes BGRA diffuse from vertices and rejects unverified lighting transforms',()=>{
+  const {dev,get,target,guest}=bufferFixture();
+  let packet;
+  target.drawIndexed=p=>{packet=p;return 0;};
+  assert.equal(dev(26,144,8,0x152,0,out+4,0),0);
+  assert.equal(dev(27,12,0,101,1,out+8,0),0);
+  assert.equal(dev(100,0,get(out+4),0,36),0);
+  assert.equal(dev(104,get(out+8)),0);
+  assert.equal(dev(89,0x152),0);
+  for (const [key,value] of [[1,2],[2,0],[5,0]]) assert.equal(dev(67,0,key,value),0);
+  assert.equal(dev(41),0);
+  const draw=()=>dev(82,4,0,0,4,0,2);
+  assert.match(draw().pending,/vertex colors/);
+  assert.equal(dev(57,147,1),0);
+  assert.match(draw().pending,/directional/);
+  assert.equal(dev(53,0,1),0);
+  assert.equal(draw(),0);
+  assert.equal(packet.colored,true);
+  assert.deepEqual([...packet.lighting.toward].map(v=>v+0),[0,0,-1]);
+  const transform=new Float32Array([2,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1]);
+  guest.set(new Uint8Array(transform.buffer),p+64);
+  assert.equal(dev(44,256,p+64),0);
+  assert.match(draw().pending,/vertex colors/);
+  assert.equal(dev(57,137,0),0);
+  assert.equal(draw(),0);
+  assert.equal(packet.lighting,undefined);
+  assert.equal(dev(42),0);
+});
