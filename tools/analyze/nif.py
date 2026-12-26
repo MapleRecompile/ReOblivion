@@ -898,3 +898,38 @@ def property_clones(image,row,ins):
                     'bad full property constructor')
         entries.append(start)
     return sorted(entries)
+
+
+def stream_registration(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x30dc0c and [ins(a) for a in (0x30dbf1,0x30dbf3,0x30dbfa,0x30dbfe,
+            0x30dc00,0x30dc06,0x30dc09,0x30dc0b,site,site+3,site+9,site+10,site+12,site+16)]==[
+        ('mov','esi, ecx'),('mov','eax, dword ptr [esi + 0x210]'),('xor','edi, edi'),
+        ('jbe','0x70dc1a'),('mov','eax, dword ptr [esi + 0x208]'),
+        ('mov','ecx, dword ptr [eax + edi*4]'),('mov','edx, dword ptr [ecx]'),('push','esi'),
+        ('call','dword ptr [edx + 0x24]'),('mov','eax, dword ptr [esi + 0x210]'),
+        ('inc','edi'),('cmp','edi, eax'),('jb','0x70dc00'),('ret','')],'bad stream registration loop')
+    groups={
+        0x3ad490:'NiTriShapeData NiTriStripsData NiPSysData',
+        0x35e980:'NiBlendBoolInterpolator NiBlendTransformInterpolator NiBlendFloatInterpolator',
+        0x37bb40:'NiPathInterpolator',0x3b0a90:'NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr',
+        0x361e10:'NiPSysSphereEmitter NiPSysCylinderEmitter NiPSysBoxEmitter',
+        0x374960:'NiVisController',0x376fa0:'NiTextureTransformController',
+        0x32fc90:'NiParticleSystem',0x3653c0:'NiPSysEmitterCtlr',0x380d70:'NiPSysUpdateCtlr',
+        0x3883e0:'NiBoolInterpolator NiFloatInterpolator',0x3adf10:'NiPSysColorModifier',
+        0x387b70:'NiBoolTimelineInterpolator',0x2ff210:'NiTransformController',
+        0x33e1a0:'NiFlipController',0x304b80:'NiControllerManager',
+        0x3298f0:'NiMultiTargetTransformController',0x376b80:'NiTransformInterpolator',
+        0x318910:'BSXFlags',0x2f9d50:'NiTexturingProperty'}
+    for entry,names in groups.items():
+        for name in names.split():
+            *_,store,init,methods=TYPES[name]
+            table=word(image.data,store+2)-BASE
+            reg='edi' if name=='NiTexturingProperty' else 'esi'
+            require(inside(RDATA,table,64) and ins(store)==('mov',f'dword ptr [{reg}], {table+BASE:#x}')
+                    and tuple(word(image.data,table+4*k)-BASE for k in (0,1,7,8,15))==methods
+                    and word(image.data,table+36)==BASE+entry,'bad stream registration slot')
+    for start,target in [(0x3ad490,0x7b3ca0),(0x3b3ca0,0x7484b0)]:
+        require([(m,o) for _,_,m,o in image.md.disasm_lite(image.data[start:start+5],BASE+start)]
+                ==[('jmp',hex(target))],'bad geometry registration thunk')
+    return sorted(groups)

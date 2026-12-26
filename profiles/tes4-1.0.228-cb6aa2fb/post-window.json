@@ -1426,5 +1426,10 @@
     "kind": "property-clones",
     "sourceRva": "0x002F11E7",
     "evidence": "On a clone-map miss 006F11E7 calls slot 6. Six registered property types allocate 384 bytes each and forward the new object and original context to the matching copy method."
+  },
+  {
+    "kind": "stream-registration",
+    "sourceRva": "0x0030DC0C",
+    "evidence": "The NiStream array walk calls slot 9 on each object with the stream as its only argument. The observed NiTriShapeData slot delegates through two jumps to the geometry data registration method. Check the same slot on the reviewed controller, particle and texture tables, tied to their factory stores and adjacent load/link methods."
   }
 ]
