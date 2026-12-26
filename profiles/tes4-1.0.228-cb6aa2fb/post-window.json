@@ -990,5 +990,14 @@
     "callRva": "0x002FA9E0",
     "tableVA": "0x00A3A6E4",
     "evidence": "The NiTexturingProperty loader installs the default map table and branches to the slot 1 stream reader. The next table shares its deleting destructor, which restores the base map table."
+  },
+  {
+    "kind": "ni-type-query",
+    "class": "NiDirectionalLight",
+    "rva": "0x00331350",
+    "tableVA": "0x00A3E790",
+    "sourceRva": "0x0033133D",
+    "crtRva": "0x005CBC90",
+    "evidence": "After loading the clouds, 0086865D queries slot 1 and compares the returned descriptor and its parents. The deleting thunk is shared with the parent. Only the independently verified NiDirectionalLight accessor is selected."
   }
 ]

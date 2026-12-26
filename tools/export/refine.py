@@ -414,6 +414,15 @@ def verify_seed(image,row,starts,mapping):
                 ins(source+6)==('mov','eax, esi') and word(image.data,table-BASE+4)==BASE+pc,
                 'bad type query receiver')
         desc=verify_ni_type(image,row['class'],ins,init,pc)
+        if row['class']=='NiDirectionalLight':
+            require(desc==0xb48ec0 and ins(init)==('push','0xb49304') and
+                    ins(0x468659)==('mov','edx, dword ptr [edi]') and
+                    ins(0x46865b)==('mov','ecx, edi') and
+                    ins(0x46865d)==('call','dword ptr [edx + 4]') and
+                    ins(0x468664)==('cmp','eax, 0xb49458') and
+                    ins(0x46866b)==('mov','eax, dword ptr [eax + 4]') and
+                    ins(0x468670)==('jne','0x868664'),'unverified light type lookup')
+            return pc,source
         require(ins(0x181888)==('push','eax') and ins(0x181889)==('push',hex(desc)) and
                 ins(0x18188e)==('call','0x554950') and ins(0x181893)==('add','esp, 8') and
                 ins(0x154951)==('mov','esi, dword ptr [esp + 0xc]') and
