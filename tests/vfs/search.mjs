@@ -53,3 +53,19 @@ test('virtual timestamps and mounted directory scope',()=>{
   assert.ok(search('C:/Windows/*').pending);
   for (const bad of [-1,0,0x343d7ebf,0x345f0000]) assert.throws(()=>fatMillis(bad),RangeError);
 });
+
+test('bare master probes stay in the virtual working directory',()=>{
+  const {search,count,leaf,record,call}=fixture();
+  for (const prefix of ['', '.\\', 'C:\\Games\\Oblivion\\'])
+    assert.deepEqual(search(prefix+'Extra.esp'),{eax:0xffffffff,error:2});
+  assert.ok(search('\\Extra.esp').pending);
+  assert.ok(search('..\\Extra.esp').pending);
+  assert.equal(search('x'.repeat(256)).error,206);
+  assert.equal(count(),0);
+  const dir=search('Data').eax;
+  assert.equal(record.getUint32(0,true),16);
+  assert.equal(call('FindClose',[dir]).eax,1);
+  const plugin=search('Data\\Extra.esp').eax;
+  assert.equal(leaf(),'Extra.esp');
+  assert.equal(call('FindClose',[plugin]).eax,1);
+});

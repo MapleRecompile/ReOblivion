@@ -54,11 +54,16 @@ export function fileSearch(guest,{mount,pluginPlan}={}) {
       if (path.startsWith(base)) path=path.slice(base.length);
       if (path.startsWith('./')) path=path.slice(2);
       const i=path.lastIndexOf('/'), dir=path.slice(0,Math.max(0,i)), mask=path.slice(i+1);
-      if (dir!=='data' && !dir.startsWith('data/')) return {pending:'unmounted search path'};
+      // A bare dependency name probes the working directory first. Never
+      // redirect it into Data or treat a drive-rooted path as a relative one.
+      if (i!==-1 && dir!=='data' && !dir.startsWith('data/')) return {pending:'unmounted search path'};
       if (!mask || !/^[ -~]+$/.test(mask) || /[:<>|"\\]/.test(mask) || /[. ]$/.test(mask))
         return {eax:invalid,error:123};
-      try { relative(dir); } catch { return {eax:invalid,error:123}; }
-      if (!mount.has(dir) || !mount.stat(dir).directory) return {eax:invalid,error:3};
+      if (mask.length>255) return {eax:invalid,error:206};
+      if (dir) {
+        try { relative(dir); } catch { return {eax:invalid,error:123}; }
+        if (!mount.has(dir) || !mount.stat(dir).directory) return {eax:invalid,error:3};
+      }
       const rows=mount.list(dir,mask);
       if (!rows.length) return {eax:invalid,error:2};
       if (next>=0x64000000) return {eax:invalid,error:8};
