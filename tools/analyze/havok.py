@@ -73,3 +73,30 @@ def world_times(image,row,ins):
         ('mov','dword ptr [eax + 0x14], edx'),('mov','ecx, dword ptr [ecx + 8]'),
         ('mov','dword ptr [eax + 0x18], ecx'),('ret','4')],'bad world time fields')
     return [0x3c7040]
+
+
+def world_filter(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(ins(0x34dfe0)==('push','0x24') and ins(0x34dfe2)==('push','0x18') and
+            ins(0x34dfe7)==('mov','word ptr [eax + 4], 0x18') and
+            ins(0x34dfed)==('mov','word ptr [eax + 6], 1') and
+            ins(site)==('mov','dword ptr [eax], 0xa4035c') and
+            ins(site+34)==('mov','dword ptr [esi + 0x78], eax') and
+            word(image.data,0x64035c)==0x74cb80,'bad default filter')
+    require(ins(0x350b57)==('mov','ecx, dword ptr [edi + 0x78]') and
+            ins(0x350b5a)==('cmp','word ptr [ecx + 4], 0') and
+            ins(0x350b61)==('dec','word ptr [ecx + 6]') and
+            ins(0x350b65)==('cmp','word ptr [ecx + 6], 0') and
+            ins(0x350b6a)==('jne','0x750b72') and ins(0x350b6c)==('mov','edx, dword ptr [ecx]') and
+            ins(0x350b6e)==('push','1') and ins(0x350b70)==('call','dword ptr [edx]') and
+            ins(0x350b74)==('mov','dword ptr [edi + 0x78], esi'),'bad filter replacement')
+    for i,((op,arg),offset) in enumerate(zip(code(image,0x7c3450,0x7c346c),('8','0xc','0x10','0x14'),strict=True)):
+        require(op=='mov' and arg.startswith(f'dword ptr [ecx + {offset}], ') and
+                ins(site+6+7*i)==(op,arg.replace('ecx','eax')),'filter interface mismatch')
+    require(code(image,0x74cb80,0x74cba8)==[
+        ('push','esi'),('mov','esi, ecx'),('call','0x7c3450'),('test','byte ptr [esp + 8], 1'),
+        ('je','0x74cba2'),('movzx','edx, word ptr [esi + 4]'),('mov','ecx, dword ptr [0xb49468]'),
+        ('mov','eax, dword ptr [ecx]'),('push','0x24'),('push','edx'),('push','esi'),
+        ('call','dword ptr [eax + 0x14]'),('mov','eax, esi'),('pop','esi'),('ret','4')],
+        'bad filter destructor')
+    return [0x34cb80]

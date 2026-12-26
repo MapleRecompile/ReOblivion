@@ -1042,5 +1042,10 @@
     "kind": "world-times",
     "sourceRva": "0x0034E4F1",
     "evidence": "The world installs a 16-byte object at +5C. The constructor stores two float constants. Its slot 2 copies the first value into four time fields on the world before construction returns."
+  },
+  {
+    "kind": "world-filter",
+    "sourceRva": "0x0034E00F",
+    "evidence": "The default 24-byte collision filter installed at world +78 is replaced by the game filter. Its deleting destructor restores four secondary interfaces and releases the original size via heap slot 5."
   }
 ]
