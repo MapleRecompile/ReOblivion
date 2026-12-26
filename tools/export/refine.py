@@ -711,6 +711,40 @@ def menu_ids(image,constructors,call,ins):
         yield getter,va-BASE
 
 
+def script_events(image,row,ins):
+    # Opcode 0x10 uses a signed 16-bit event ID, not a console command.
+    require(ins(0x10c288)==('cmp','ebx, 0x10') and ins(0x10c2ac)==('jne','0x50c40d') and
+            ins(0x10c2b2)==('movsx','ecx, word ptr [edi + eax]') and
+            ins(0x10c2b6)==('test','ecx, ecx') and ins(0x10c2bf)==('jl','0x50cbcf') and
+            ins(0x10c2c5)==('cmp','ecx, 0x1f') and ins(0x10c2c8)==('jge','0x50cbcf') and
+            ins(0x10c2d5)==('lea','eax, [ecx + ecx*4]') and ins(0x10c2d8)==('shl','eax, 3'),
+            'bad event index or stride')
+    site=int(row['sourceRva'],16)
+    require(site==0x10c2e1 and ins(site)==('mov','ebx, dword ptr [eax + 0xab6a20]') and
+            ins(0x10c2db)==('mov','ecx, dword ptr [eax + 0xab6a1c]') and
+            ins(0x10c36d)==('test','ebx, ebx') and ins(0x10c36f)==('je','0x50c3e7') and
+            ins(0x10c386)==('call','ebx') and ins(0x10c388)==('add','esp, 0x20'),'bad event call')
+    names=('GameMode MenuMode OnActivate OnAdd OnEquip OnUnequip OnDrop OnYield_unused OnHit '
+           'OnHitWith OnDeath OnMurder OnKnockout OnAlarm OnAlarmVictim OnPackageStart OnPackageDone '
+           'ScriptEffectStart ScriptEffectFinish ScriptEffectUpdate OnPackageChange OnLoad '
+           'OnMagicEffectHit OnSell OnTrigger OnStartCombat OnTriggerActor OnTriggerMob '
+           'OnActorEquip OnActorUnequip OnReset').split()
+    handlers=[0x4fab70,0x4fab10,0x4fd880,0x4fd600,0x4fd700,0x4fd780,0x4fd800,0x4fd900,
+              0x4fd940,0x4fd9c0,0x4fda40,0x4fdb40,0x4fdbc0,0x4fdc00,0x505b70,0x4fdce0,
+              0x4fdd60,0x4fab90,0x4fabc0,0x4fabf0,0x4fdde0,0x4fde60,0x4fdee0,0x4fd680,
+              0x4fdf60,0x4fdac0,0x4fdfe0,0x4fe060,0x4fd700,0x4fd780,0x4fdea0]
+    table=0x6b6a08
+    require(len(names)==len(handlers)==31 and inside(DATA,table,40*31),'bad event table size')
+    for i,name in enumerate(names):
+        p=table+i*40
+        start=word(image.data,p)-BASE
+        label=name.encode('ascii')+b'\0'
+        require(inside(RDATA,start,len(label)) and image.data[start:start+len(label)]==label and
+                word(image.data,p+8)==i and word(image.data,p+24)==handlers[i] and
+                word(image.data,p+28)==0x4f3d90,'bad script event '+name)
+    return sorted({va-BASE for va in handlers})
+
+
 def region_data(image,row,ins):
     require(ins(int(row['sourceRva'],16))==('call','dword ptr [edx + 8]') and
             ins(0x9d56a)==('call','dword ptr [edx + 4]') and
@@ -984,7 +1018,8 @@ def extend(image,mapping,seeds):
                      'box-bounds':box_bounds,
                      'avoid-box':avoid_box,
                      'region-data':region_data,
-                     'region-elements':region_elements}
+                     'region-elements':region_elements,
+                     'script-events':script_events}
     dispatch_rows={}
     render_buffer=None
     programs=None

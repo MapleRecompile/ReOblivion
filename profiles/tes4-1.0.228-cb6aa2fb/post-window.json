@@ -1179,5 +1179,10 @@
     "kind": "actor-values",
     "sourceRva": "0x0010F547",
     "evidence": "The unsigned guard covers values 0..39 across a saved ESI. The 17 targets include eight numbered attribute reads at +0x88 and a shared zero-result epilogue."
+  },
+  {
+    "kind": "script-events",
+    "sourceRva": "0x0010C2E1",
+    "evidence": "Opcode 0x10 sign extends the event ID and checks 0..30. Each 40-byte entry names the event, carries its ordinal and has a handler at +24. OnTriggerActor (26) dispatches to 0x4fdfe0."
   }
 ]
