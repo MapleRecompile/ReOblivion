@@ -12,7 +12,7 @@ from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
-from tools.analyze.scripts import script_events, script_commands, expression_operators
+from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags
 from tools.analyze.havok import avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
 from tools.analyze.allocator import aligned_heap, heap_factories, havok_registries, thread_arena, havok_releases
 from tools.analyze.nif import stream_types, color_array, stream_callback, stream_release, texture_map
@@ -1006,6 +1006,10 @@ def extend(image,mapping,seeds):
             require(menus is None,'duplicate menu factory')
             menus=menu_factory(image,g,seed,original_instructions(image,starts,mapping))
             id_call=int(seed['idCallRva'],16)
+            continue
+        if seed['kind']=='operand-tags':
+            require(seed['sourceRva']=='0x000F1115','unexpected operand tag switch')
+            operand_tags(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='script-operators':
             require(seed['sourceRva']=='0x000E99E3','unexpected script operator switch')

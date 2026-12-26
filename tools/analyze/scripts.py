@@ -105,3 +105,28 @@ def expression_operators(image,graph,ins):
     graph.sizes[table:table+52]=bytes([TABLE])*52
     for r in dict.fromkeys(arms):
         graph.add(r,'script-operators',0xe99e3)
+
+
+def operand_tags(image,graph,ins):
+    from tools.analyze.cfg import TABLE
+    require(ins(0xf10f7)==('mov','eax, dword ptr [esi]') and
+            ins(0xf10f9)==('mov','bl, byte ptr [eax + ebp]') and ins(0xf10fc)==('movsx','ecx, bl') and
+            ins(0xf10ff)==('inc','eax') and ins(0xf1100)==('add','ecx, -0x47') and
+            ins(0xf1103)==('cmp','ecx, 0x33') and ins(0xf1106)==('mov','dword ptr [esi], eax') and
+            ins(0xf1108)==('ja','0x4f129d') and
+            ins(0xf110e)==('movzx','edx, byte ptr [ecx + 0x4f13bc]') and
+            ins(0xf1115)==('jmp','dword ptr [edx*4 + 0x4f13ac]') and
+            ins(0xf129d)==('cmp','bl, 0x58'),'bad operand tag guard')
+    table,index,end=0xf13ac,0xf13bc,0xf13f0
+    tags={ord('G'):0,ord('Z'):0,ord('r'):0,ord('n'):1,ord('z'):2}
+    targets=[0xf111c,0xf1252,0xf1274,0xf129d]
+    require(not any(graph.sizes[table:end]) and
+            image.data[index:end]==bytes(tags.get(i,3) for i in range(0x47,0x7b)) and
+            [word(image.data,i)-BASE for i in range(table,index,4)]==targets,'bad script operand tags')
+    for r,length,op,arg in [(0xf1120,3,'add','eax, 2'),(0xf125d,3,'add','eax, 4'),
+                            (0xf1284,3,'add','dword ptr [esi], 8')]:
+        require(list(image.md.disasm_lite(image.data[r:r+length],BASE+r))==[(BASE+r,length,op,arg)],
+                'bad operand width')
+    graph.sizes[table:end]=bytes([TABLE])*(end-table)
+    for r in targets[:-1]:
+        graph.add(r,'operand-tags',0xf1115)

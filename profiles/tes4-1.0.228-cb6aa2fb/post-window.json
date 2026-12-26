@@ -1195,5 +1195,10 @@
     "kind": "script-operators",
     "sourceRva": "0x000E99E3",
     "evidence": "Expression selectors 2 through 14 share 12 arms. Operand stores preserve the unsigned guard. The false and computed results enter distinct offsets after the default diagnostic call."
+  },
+  {
+    "kind": "operand-tags",
+    "sourceRva": "0x000F1115",
+    "evidence": "A signed tag byte is biased by G. The post-increment cursor store preserves the unsigned bound through z. G, Z and r read 2 bytes, n reads 4 and z reads 8. The fallback checks X."
   }
 ]
