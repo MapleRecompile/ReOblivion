@@ -4,9 +4,10 @@ import {streamedClient} from '../../web/r2/client.mjs';
 import {verifyWinMain} from './winmain.mjs';
 import {ioMetrics} from '../../tools/perf/metrics.mjs';
 
-try {
-  const {layout,imports,file,engine,assets,archive,loadIcon,throughWindow,devices,graphics}=await (await fetch('/profile')).json();
-  const graphicsProfile=graphics?await (await import('../../web/gpu/probe.mjs')).probeGraphics():undefined;
+async function verify(config,graphicsProfile,device) {
+  const {layout,imports,file,engine,assets,archive,loadIcon,throughWindow,devices,graphics}=config;
+  const canvas=config.display?new OffscreenCanvas(1,1):undefined;
+  const target=canvas?(await import('../../web/gpu/display.mjs')).display(device,canvas):undefined;
   const events=[];
   const start=performance.now();
   const {instance,mount,assetsStats}=await streamedClient({
@@ -23,7 +24,7 @@ try {
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
-    instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile})
+    instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
@@ -42,6 +43,17 @@ try {
   }
   if (events.length!==before) throw Error('repeated transfer');
   const gpu=graphicsProfile?{gpu:{bc:graphicsProfile.bc,fallback:graphicsProfile.fallback}}:{};
-  postMessage({result,...cache,...gpu,io:{arrived,peakInFlightBytes,engineMs:Math.round(compiled-start),
-    startupMs:Math.round(end-compiled),warmReadBytes:0}});
+  if (canvas) {
+    if (canvas.width!==640 || canvas.height!==480 || target.lost()) throw Error('guest display mismatch');
+    target.close();
+  }
+  return {result,...cache,...gpu,io:{arrived,peakInFlightBytes,engineMs:Math.round(compiled-start),
+    startupMs:Math.round(end-compiled),warmReadBytes:0}};
+}
+try {
+  const config=await (await fetch('/profile')).json();
+  if (config.graphics) {
+    const {probeGraphics}=await import('../../web/gpu/probe.mjs');
+    postMessage(await probeGraphics(navigator.gpu,(profile,device)=>verify(config,profile,device)));
+  } else postMessage(await verify(config));
 } catch (e) { postMessage({error:String(e).slice(0,500)}); }

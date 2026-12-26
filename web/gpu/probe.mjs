@@ -78,7 +78,7 @@ async function draw(device,format,depthFormat,compressed) {
   } finally { for (const resource of owned) resource.destroy(); }
 }
 
-export async function probeGraphics(gpu=navigator.gpu) {
+export async function probeGraphics(gpu=navigator.gpu,use) {
   const adapter=await gpu?.requestAdapter();
   if (!adapter) throw Error('WebGPU adapter unavailable');
   const bc=adapter.features.has('texture-compression-bc');
@@ -99,8 +99,13 @@ export async function probeGraphics(gpu=navigator.gpu) {
     if (errors.length) throw Error(errors.join(','));
     const {maxTextureDimension2D,maxTextureDimension3D,maxVertexBuffers,maxVertexAttributes,
       maxColorAttachments,maxSampledTexturesPerShaderStage}=device.limits;
-    return {rows,bc,fallback:adapter.info?.isFallbackAdapter??null,
+    const profile={rows,bc,fallback:adapter.info?.isFallbackAdapter??null,
       limits:{maxTextureDimension2D,maxTextureDimension3D,maxVertexBuffers,maxVertexAttributes,
         maxColorAttachments,maxSampledTexturesPerShaderStage}};
+    if (!use) return profile;
+    const result=await use(profile,device);
+    await device.queue.onSubmittedWorkDone();
+    if (errors.length) throw Error(errors.join(','));
+    return result;
   } finally { device.destroy(); }
 }

@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -68,8 +68,9 @@ export async function verifyInput(w,layout,imports,mount,
   check(kb.kind==='keyboard' && kb.format===256 && kb.capacity===32 && kb.flags===21 &&
     mouse.kind==='mouse' && mouse.format===20 && mouse.flags===5 &&
     input.every(o=>o.hwnd===windows[0].hwnd && !o.active),'input configuration');
+  const display=target?await verifyDisplayDevice(rt,stop,get,check,target):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -89,4 +90,43 @@ function checkGraphics(stop,stats,get,check) {
   const samples=calls['@com!IDirect3D9#11.CheckDeviceMultiSampleType'];
   check(modes===6 && formats===35 && samples===193,'adapter enumeration');
   return {modes,formats,samples,flags,present};
+}
+
+// Stop directly after the guest reads the first render target description.
+// Future coverage of later calls must not weaken this checkpoint.
+async function verifyDisplayDevice(rt,stop,get,check,target) {
+  const output=get(stop.esp+28);
+  rt.attachDisplay(target);
+  const wait=rt.step();
+  check(wait.reason==='io' && wait.pc===stop.pc && wait.esp===stop.esp &&
+    !get(output),'device allocation changed guest frame');
+  await wait.ready;
+  const created=rt.step();
+  check(created.handled && !created.eax && created.symbol===stop.symbol && get(output),'CreateDevice failed');
+  const dev=get(output);
+  let surface,queried=false,retained=false;
+  for (let i=0;i<4096;i++) {
+    const r=rt.step();
+    if (r.reason==='budget') continue;
+    check(r.handled,'unexpected device stop '+r.reason+' '+r.symbol);
+    switch (r.symbol) {
+      case '@com!IDirect3DDevice9#7.GetDeviceCaps':
+        queried=r.eax===0 && get(r.esp+4)===dev;
+        break;
+      case '@com!IDirect3DDevice9#1.AddRef':
+        retained=r.eax===2 && get(r.esp+4)===dev;
+        break;
+      case '@com!IDirect3DDevice9#38.GetRenderTarget':
+        check(queried && retained && r.eax===0 && get(r.esp+4)===dev && !get(r.esp+8),'color target');
+        surface=get(get(r.esp+12));
+        break;
+      case '@com!IDirect3DSurface9#12.GetDesc': {
+        check(r.eax===0 && r.site===0x6d2cc0 && surface && get(r.esp+4)===surface,'surface receiver');
+        const desc=Array.from({length:8},(_,j)=>get(get(r.esp+8)+4*j));
+        check(desc.join()==='22,1,1,0,0,0,640,480','color description '+desc);
+        return {stop:r.symbol,desc};
+      }
+    }
+  }
+  throw Error('no color surface description');
 }
