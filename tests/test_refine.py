@@ -1481,20 +1481,24 @@ class Evidence(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_region_data_types(self):
-        from tools.export.refine import region_data
+        from tools.export.refine import region_data,region_elements
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='region-data')
-        spans=[(0x9c380,0x9c3b4),(0x9cbc0,0x9cbf4),(0x9d21e,0x9d31b),
-               (0x9d561,0x9d591),(0x9d6f0,0x9d71d),(0x9e0d0,0x9e0e0),(0x9e130,0x9e163)]
+        spans=[(0x1080,0x10a9),(0x9c380,0x9c3b4),(0x9cbc0,0x9cbf4),(0x9d21e,0x9d31b),
+               (0x9d561,0x9d591),(0x9d6f0,0x9d71d),(0x9def5,0x9df39),(0x9e0d0,0x9e0e0),(0x9e130,0x9e163)]
         starts=[a for a,b in spans]
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
-            return region_data(im,row,original_instructions(im,starts,mapping))
+            ins=original_instructions(im,starts,mapping)
+            element=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                         if r['kind']=='region-elements')
+            return region_data(im,row,ins)+region_elements(im,element,ins)
         methods=verify(image)
-        self.assertEqual(len(methods),43)
+        self.assertEqual(len(methods),44)
+        self.assertIn(0x9db30,methods)
         self.assertIn(0x9c350,methods)
-        for at in (0x9d274,0x9d581,0x9d70e,0x9d719,0x9c3b0,0x9e0dc,0x5fbeb4,
+        for at in (0x10a3,0x9db3b,0x9defa,0x9df17,0x9df1d,0x9df35,0x9d274,0x9d581,0x9d70e,0x9d719,0x9c3b0,0x9e0dc,0x5fbeb4,
                    0x5fbf2c,0x6b3710,0x6b37e0,0x4a6781,0x39f2e1):
             data=bytearray(image.data)
             data[at]^=1

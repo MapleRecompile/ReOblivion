@@ -75,12 +75,16 @@ def verify_shader_array(image,ins,pc,source,vector):
                 ins(source+6)==('lea','ebx, [eax + 4]') and ins(source+9)==('push',hex(stride)) and
                 ins(dest)==('push','ebx') and ins(dest+1)==('mov','dword ptr [eax], esi') and
                 ins(dest+3)==('call','0x401080'),'bad pass allocation or stride')
+    verify_element_loop(ins)
+
+
+def verify_element_loop(ins):
     require(ins(0x1088)==('mov','ebx, dword ptr [esp + 0x14]') and
             ins(0x108d)==('mov','ebp, dword ptr [esp + 0x10]') and
             ins(0x1092)==('mov','esi, dword ptr [esp + 0x10]') and
             ins(0x10a0)==('mov','ecx, esi') and ins(0x10a2)==('call','ebx') and
             ins(0x10a4)==('add','esi, ebp') and ins(0x10a7)==('jne','0x4010a0'),
-            'bad pass constructor loop')
+            'bad element constructor loop')
 
 
 def verify_seed(image,row,starts,mapping):
@@ -736,6 +740,21 @@ def region_data(image,row,ins):
     return sorted(methods)
 
 
+def region_elements(image,row,ins):
+    require(int(row['sourceRva'],16)==0x9df16 and ins(0x9def5)==('lea','edi, [esi + esi*2]') and ins(0x9def8)==('shl','edi, 2') and
+            ins(0x9defb)==('push','edi') and ins(0x9defc)==('call','0x401ea0') and
+            ins(0x9df01)==('mov','ebx, eax') and ins(0x9df16)==('push','0x49db30') and
+            ins(0x9df1b)==('push','esi') and ins(0x9df1c)==('push','0xc') and
+            ins(0x9df1e)==('push','ebx') and ins(0x9df1f)==('call','0x401080') and
+            ins(0x9df28)==('push','edi') and ins(0x9df29)==('push','ebx') and
+            ins(0x9df34)==('call','0x44b6d0'),'bad region array')
+    verify_element_loop(ins)
+    require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[0x9db30:0x9db47],0x49db30)]==[
+        ('mov','eax, ecx'),('mov','dword ptr [eax], 0'),('mov','dword ptr [eax + 4], 0xf'),
+        ('mov','dword ptr [eax + 8], 0'),('ret','')],'bad region element')
+    return [0x9db30]
+
+
 def record_factory(image,graph,ins):
     # The SEH registration store does not modify the index or CMP flags.
     require(ins(0x9d1f6)==('mov','ecx, dword ptr [esp + 4]') and
@@ -914,7 +933,8 @@ def extend(image,mapping,seeds):
                      'motion-vectors':motion_vectors,
                      'box-bounds':box_bounds,
                      'avoid-box':avoid_box,
-                     'region-data':region_data}
+                     'region-data':region_data,
+                     'region-elements':region_elements}
     dispatch_rows={}
     render_buffer=None
     programs=None

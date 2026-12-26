@@ -1164,5 +1164,10 @@
     "kind": "region-data",
     "sourceRva": "0x0009D57F",
     "evidence": "TESRegionData subclasses Weather, Map, Landscape, Grass and Sound each expose a matching constant type ID, RTTI, a base constructor call and the shared header reader at slot +8."
+  },
+  {
+    "kind": "region-elements",
+    "sourceRva": "0x0009DF16",
+    "evidence": "TESRegionDataSound allocates count times 12 bytes. The 0x401080 constructor loop initializes each triple to 0,15,0 before the bulk read."
   }
 ]
