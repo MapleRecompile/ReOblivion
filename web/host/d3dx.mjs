@@ -1,5 +1,6 @@
 const invalid=0x8876086c;
 const dxt1=0x31545844,dxt3=0x33545844,dxt5=0x35545844;
+const luminance8=50;
 const signatures=new Map([['D3DXGetImageInfoFromFileInMemory',3],['D3DXCreateTextureFromFileInMemory',4]]);
 
 // DDS in-file mips are tightly packed, including a full compression block
@@ -9,16 +10,22 @@ export function ddsInfo(data) {
   const v=new DataView(data.buffer,data.byteOffset,data.length);
   const word=i=>v.getUint32(i,true);
   if (word(0)!==0x20534444 || word(4)!==124 || word(76)!==32 ||
-      !(word(80)&4) || !(word(108)&0x1000) || (word(112)&0x20fe00) || word(24)>1) return;
-  const width=word(16),height=word(12),count=word(28)||1,format=word(84);
-  if (![dxt1,dxt3,dxt5].includes(format) || !width || !height ||
+      !(word(108)&0x1000) || (word(112)&0x20fe00) || word(24)>1) return;
+  const width=word(16),height=word(12),count=word(28)||1;
+  let format=word(84);
+  if (word(80)===0x20000 && !format && word(88)===8 && word(92)===255 &&
+      !word(96) && !word(100) && !word(104)) {
+    if ((word(8)&8) && word(20)!==width) return;
+    format=luminance8;
+  } else if (!(word(80)&4) || ![dxt1,dxt3,dxt5].includes(format)) return;
+  if (!width || !height ||
       Math.max(width,height)>16384 || count>1+Math.floor(Math.log2(Math.max(width,height)))) return;
   const levels=[];
   let offset=128;
   for (let i=0;i<count;i++) {
     const w=Math.max(1,width>>i),h=Math.max(1,height>>i);
-    const pitch=Math.ceil(w/4)*(format===dxt1?8:16);
-    const size=pitch*Math.ceil(h/4);
+    const pitch=format===luminance8?w:Math.ceil(w/4)*(format===dxt1?8:16);
+    const size=pitch*(format===luminance8?h:Math.ceil(h/4));
     if (offset+size>data.length) return;
     levels.push({w,h,pitch,offset,size});
     offset+=size;
@@ -111,12 +118,21 @@ export function d3dx(guest,graphics,bc=false) {
       if ((width&(width-1)) || (height&(height-1)))
         return {pending:'unsupported D3DX texture conversion'};
       const count=1+Math.floor(Math.log2(Math.max(width,height)));
-      const native=bc && levels.length===count && width%4===0 && height%4===0;
+      const native=bc && format!==luminance8 && levels.length===count && width%4===0 && height%4===0;
       return graphics.loadTexture(args[0],[width,height,count,0,native?format:21,1,out,0],
         frame,(pixels,layout)=>{
           if (native) pixels.set(data.subarray(128,128+layout.bytes));
           else {
-            expandBC(data,info,pixels,layout);
+            if (format===luminance8) {
+              // L8 samples as (L,L,L,1). Preserve all authored mips.
+              for (const [i,{offset,size}] of levels.entries()) {
+                let q=layout.levels[i].offset;
+                for (let p=offset;p<offset+size;p++,q+=4) {
+                  pixels[q]=pixels[q+1]=pixels[q+2]=data[p];
+                  pixels[q+3]=255;
+                }
+              }
+            } else expandBC(data,info,pixels,layout);
             completeMips(pixels,layout.levels,levels.length);
           }
         });

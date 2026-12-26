@@ -34,3 +34,28 @@ test('truncated payload, volume, cubemap and malformed headers never publish ima
   for (const p of [src,out+8,guest.length-16]) assert.equal(query(p),0x8876086c);
   assert.ok(guest.subarray(out).every(x=>!x));
 });
+
+test('256x256 L8 metadata accepts the exact 87509-byte chain and checks channel masks and pitch',()=>{
+  const {guest,put}=fixture();
+  put(80,0x20000);
+  put(84,0);
+  put(88,8);
+  put(92,255);
+  const api=d3dx(guest),name='D3DXGetImageInfoFromFileInMemory';
+  const dest=0x28000;
+  const bytes=guest.subarray(src,src+87509);
+  assert.equal(api.call(name,[src,bytes.length,dest]),0);
+  assert.deepEqual([...new Uint32Array(guest.buffer,dest,7)],[256,256,1,9,50,3,4]);
+  assert.deepEqual(ddsInfo(bytes).levels.map(l=>l.pitch),[256,128,64,32,16,8,4,2,1]);
+  assert.equal(ddsInfo(bytes.subarray(0,-1)),undefined);
+  for (const p of [80,84,88,92,96,100,104]) {
+    guest[src+p]^=1;
+    assert.equal(ddsInfo(bytes),undefined);
+    guest[src+p]^=1;
+  }
+  put(8,0x2100f);
+  put(20,260);
+  assert.equal(ddsInfo(bytes),undefined);
+  put(20,256);
+  assert.equal(ddsInfo(bytes).levels.at(-1).offset,87508);
+});

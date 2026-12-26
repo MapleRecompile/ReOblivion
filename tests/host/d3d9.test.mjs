@@ -1026,3 +1026,20 @@ test('32-byte XYZ normal UV strips use n+2 indices and material lighting without
     assert.match(draw().pending,/stride/);
   }
 });
+
+for (const bc of [true,false]) test('L8 luminance expands to opaque BGRA at each mip, BC enabled = '+bc,()=>{
+  const {guest,graphics,uploads,put,get,call,stats}=textureFixture({bc});
+  const src=0x10501;
+  for (const [p,v] of [[0,0x20534444],[4,124],[8,0x21007],[12,4],[16,4],[28,3],
+                        [76,32],[80,0x20000],[88,8],[92,255],[108,0x401008]]) put(src+p,v);
+  const values=Uint8Array.from({length:21},(_,i)=>i*19);
+  guest.set(values,src+128);
+  const load=n=>d3dx(guest,graphics,bc).call('D3DXCreateTextureFromFileInMemory',[get(out),src,n,out+4]);
+  assert.ok(load(148).pending);
+  assert.equal(stats().created,0);
+  assert.equal(load(149),0);
+  assert.deepEqual(uploads.map(u=>u.bytes.length),[64,16,4]);
+  assert.deepEqual(uploads.flatMap(u=>[...u.bytes]),[...values].flatMap(v=>[v,v,v,255]));
+  assert.equal(call(get(out+4),2,[]).eax,0);
+  assert.equal(stats().cpuBytes,0);
+});
