@@ -1151,6 +1151,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_motion_size(self):
+        from tools.analyze.havok import motion_size
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='motion-size')
+        spans=[(0x4cd90,0x4cd9f),(0x3c62c0,0x3c62d0),(0x3c6850,0x3c685f),
+               (0x3d0aa4,0x3d0ab0),(0x5d7ee8,0x5d7eed)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return motion_size(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3d14f0])
+        for at in (0x4cd9b,0x3c62c2,0x3c62c9,0x3c62cf,0x3c685b,0x3d0aa6,0x3d0ab5,0x3d14f1,0x5d7ee9,0x64b898,0x64bb9c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

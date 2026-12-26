@@ -31,3 +31,25 @@ def sweep_factory(image,row,ins):
         code(image,0x7ccba0,0x7ccbbb)[-3:]==[('mov','esi, ecx'),('mov','word ptr [esi + 6], 1'),
         ('mov','dword ptr [esi], 0xa4bab0')],'bad sweep allocation or constructor')
     return [0x3cd490]
+
+
+def motion_size(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(ins(site)==('mov','dword ptr [esi], 0xa4bb80') and
+            ins(0x5d7ee8)==('mov','eax, 0xa4bb80') and
+            ins(0x3c6859)==('mov','dword ptr [eax], 0xa4b884') and
+            ins(0x3c62c0)==('mov','ecx, dword ptr [ebx + 0x50]') and
+            ins(0x3c62c3)==('mov','edx, dword ptr [ecx]') and
+            ins(0x3c62c5)==('mov','esi, dword ptr [edi]') and
+            ins(0x3c62c7)==('call','dword ptr [edx + 0x1c]') and
+            ins(0x3c62ca)==('push','eax') and ins(0x3c62cb)==('mov','ecx, edi') and
+            ins(0x3c62cd)==('call','dword ptr [esi + 0x14]'),'bad motion size dispatch')
+    require(word(image.data,0x64bb98)==0x7d0ab0 and word(image.data,0x64bb9c)==0x7d14f0 and
+            code(image,0x7d0ab0,0x7d0abc)==[('mov','eax, dword ptr [esp + 0xc]'),
+                ('add','eax, 0x80'),('ret','0xc')] and
+            code(image,0x7d14f0,0x7d14f6)==[('mov','eax, 0x80'),('ret','')] and
+            word(image.data,0x64b898)==0x44cd90 and
+            ins(0x4cd90)==('mov','edx, dword ptr [ecx + 0x14]') and
+            ins(0x4cd97)==('add','edx, eax') and ins(0x4cd99)==('mov','dword ptr [ecx + 0x14], edx'),
+            'bad motion size or island accumulator')
+    return [0x3d14f0]

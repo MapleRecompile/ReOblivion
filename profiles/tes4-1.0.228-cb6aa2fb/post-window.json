@@ -1032,5 +1032,10 @@
     "sourceRva": "0x0034DEBE",
     "slotVA": "0x00AD1640",
     "evidence": "The world constructor passes the two bounds vectors and a configuration word to the initialized data slot, then retains its result at +64. The factory allocates a 128-byte object, forwards all three arguments and calls the 3AxisSweep constructor."
+  },
+  {
+    "kind": "motion-size",
+    "sourceRva": "0x003D0AA4",
+    "evidence": "The body at 007C62C0 supplies its motion at +50. Slot 7 returns the same 128-byte stride as the preceding method. The island immediately adds that size to +14 via slot 5."
   }
 ]
