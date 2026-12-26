@@ -43,6 +43,11 @@ def verify_seed(image,row,starts,mapping):
         mem=f'dword ptr [{slot:#x}]'
         require(ins(source)==('mov',f'{mem}, {BASE+pc:#x}') and
                 ins(int(row['callRva'],16))==('call',mem),'callback evidence mismatch')
+    elif row['kind']=='member-callback':
+        require(ins(source)==('mov',f'dword ptr [esi + 4], {BASE+pc:#x}') and
+                ins(int(row['callRva'],16))==('call','dword ptr [esi + 4]') and
+                ins(int(row['tableStoreRva'],16))==('mov','dword ptr [esi], 0x9f1b34') and
+                word(image.data,0x5f1b34+0x38)==0x42edc0,'unverified stream callback')
     elif row['kind']=='stored-register':
         slot=int(row['slotVA'],16)
         mem=f'dword ptr [{slot:#x}]'

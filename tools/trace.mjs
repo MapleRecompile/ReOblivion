@@ -39,6 +39,14 @@ for (let slice=0;slice<2048;slice++) {
   if (!['budget','call-budget'].includes(stop.reason)) break;
   await new Promise(resolve=>setImmediate(resolve));
 }
+if (stop.reason==='unmapped') {
+  stop.registers=[...runtime.registers];
+  const ptr=runtime.registers[6];
+  if (ptr>65536 && ptr+8<=runtime.guest.length) {
+    const base=runtime.view.getUint32(ptr,true);
+    if (base>0x9eb000 && base<0xaa1580) stop.receiver={ptr,base,slot:runtime.view.getUint32(base+56,true)};
+  }
+}
 const stack=[];
 for (let i=0;i<8 && stop.esp+4*i+4<=runtime.guest.length;i++)
   stack.push(runtime.view.getUint32(stop.esp+4*i,true));

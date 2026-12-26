@@ -85,5 +85,13 @@
     "kind": "crt-copy-tables",
     "rva": "0x00562120",
     "evidence": "Numeric formatting reached 00962248. This second copy routine has the same six checked jump tables at displacement -0x3150."
+  },
+  {
+    "kind": "member-callback",
+    "rva": "0x0002EB50",
+    "sourceRva": "0x0002F1B2",
+    "callRva": "0x0002D1A9",
+    "tableStoreRva": "0x0002D119",
+    "evidence": "Observed stream receiver 009F1B34, member +4 requests 36 bytes and forwards through vtable offset 0x38"
   }
 ]
