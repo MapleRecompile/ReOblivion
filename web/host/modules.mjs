@@ -22,7 +22,13 @@ export function boundModules(imports, layout, guest) {
       throw RangeError('not a terminated ASCII module or export name');
     return String.fromCharCode(...bytes.subarray(0,end));
   }
+  function query(handle,ptr) {
+    const name=ptr<=65535 ? ptr : ansi(ptr);
+    return {name,address:symbols.get(JSON.stringify([handle,name])),
+            dll:names.find(n=>handles.get(n)===handle)};
+  }
   return {
+    query,
     handle(ptr) { return handles.get(ansi(ptr).toLowerCase()); },
     address(handle,ptr) {
       const name=ptr<=65535 ? ptr : ansi(ptr);

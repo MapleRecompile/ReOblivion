@@ -3,8 +3,10 @@
 export const XP_FIXTURE = Object.freeze({ major: 5, minor: 1, build: 2600, platform: 2,
                                          servicePack: 'Service Pack 3' });
 
-export function startupHost(w, imports, { version, heaps, modules, critical, thread=1 } = {}) {
+export function startupHost(w, imports, { version, heaps, modules, critical, thread=1, locals, services=[] } = {}) {
   const stubs = new Map();
+  const providers = [heaps,critical,locals,...services].filter(Boolean);
+  const absentXP = new Set(['FlsAlloc','FlsGetValue','FlsSetValue','FlsFree']);
   for (const item of imports) {
     const id = Number(item.stubVA);
     if (!Number.isSafeInteger(id) || id < 65536 || id % 16 || stubs.has(id))
@@ -33,33 +35,43 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     if (!slot || cpu.getUint32(32, true) !== pc) throw Error('unexpected import or EIP');
     const symbol = slot.dll + '!' + (slot.name ?? '#' + slot.ordinal);
     const pending = reason => ({ handled: false, pc, symbol, reason });
-    const heapWords = slot.dll === 'kernel32.dll' ? heaps?.words(slot.name) : undefined;
-    const csWords = slot.dll === 'kernel32.dll' ? critical?.words(slot.name) : undefined;
-    const contract = heapWords ?? csWords;
+    const service = providers.find(p => slot.dll === (p.dll ?? 'kernel32.dll') && p.words(slot.name)!==undefined);
+    const contract = service?.words(slot.name);
     const resolve = modules && symbol === 'kernel32.dll!GetProcAddress';
     const words = contract ?? (resolve ? 2 : 1);
-    if (!contract && !resolve && !['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
+    if (!service && !resolve && !['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
       return pending('unimplemented');
-    if ((slot.callingConvention ?? (contract && 'stdcall')) !== 'stdcall' ||
+    if ((slot.callingConvention ?? (service && 'stdcall')) !== 'stdcall' ||
         (slot.stackWords ?? contract) !== words)
       throw Error('unexpected startup signature');
     const esp = cpu.getUint32(16, true);
     const cleanup = 4 * (words+1);
     if (!fits(esp, cleanup)) throw RangeError('guest stack');
-    const next = read(esp), arg = read(esp + 4);
+    const next = read(esp), arg = words ? read(esp + 4) : undefined;
     if (next < base || next >= imageEnd) throw RangeError('return PC');
     let eax;
-    if (contract) {
+    if (service) {
       const args = Array.from({length:words}, (_,i)=>read(esp+4+4*i));
-      if (heapWords) eax = heaps.call(slot.name,args);
+      const result = service.call(slot.name,args,thread);
+      if (typeof result === 'number') eax=result;
       else {
-        const result = critical.call(slot.name,args,thread);
+        if (result.pending) return pending(result.pending);
         if (result.waitFor) return { ...pending('wait'), owner:result.waitFor };
-        eax = result.eax;
+        if (result.error !== undefined) {
+          if (!locals) throw Error('missing thread error state');
+          locals.setError(thread,result.error);
+        }
+        eax=result.eax;
       }
     } else if (resolve) {
-      eax = modules.address(arg,read(esp+8));
-      if (eax === undefined) return pending('unbound-export');
+      const query=modules.query(arg,read(esp+8));
+      eax=query.address;
+      if (eax===undefined) {
+        if (!locals || info?.major!==5 || info.minor!==1 || query.dll!=='kernel32.dll' ||
+            !absentXP.has(query.name)) return {...pending('unbound-export'),exportName:query.name};
+        locals.setError(thread,127); // ERROR_PROC_NOT_FOUND
+        eax=0;
+      }
     } else if (slot.name === 'GetVersionExA') {
       if (!info) return pending('missing-version-fixture');
       if (!fits(arg, 148)) throw RangeError('OSVERSIONINFOA');
@@ -75,6 +87,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
       eax = arg === 0 ? base : modules?.handle(arg);
       if (eax === undefined) return pending('named-module');
     }
+    if (!Number.isInteger(eax)) throw Error('missing return value for '+symbol);
     // Commit the return only after validation and output have succeeded.
     cpu.setUint32(0, eax, true);
     cpu.setUint32(16, esp + cleanup, true);

@@ -100,3 +100,23 @@ assert.equal(final.reason,'unbound-export');
 assert.equal(get(regs[4]),0x968222);
 assert.equal(get(regs[4]+8),0xa61520);
 assert.equal(new TextDecoder().decode(new Uint8Array(w.memory.buffer,w.guest()+0xa61520,9)),'FlsAlloc\0');
+
+const {threadLocals}=await import('../../web/host/locals.mjs');
+const guest=new Uint8Array(w.memory.buffer,w.guest(),w.capacity());
+const locals=threadLocals(guest,layout);
+locals.attach(1,0);
+const ctx={version:XP_FIXTURE,heaps,modules,critical,locals};
+const tlsHost=startupHost(w,imports,ctx);
+for (const name of ['FlsAlloc','FlsGetValue','FlsSetValue','FlsFree']) {
+  assert.equal(modules.query(get(regs[4]+4),get(regs[4]+8)).name,name);
+  assert.equal(tlsHost.handle().eax,0);
+  assert.equal(locals.call('GetLastError',[],1).eax,127);
+  const stop=w.run(name==='FlsFree'?1:2000);
+  if (name!=='FlsFree') assert.equal(stop,2);
+}
+for (let i=0;i<16 && w.pc()!==0x968012;i++) assert.equal(w.run(1),0);
+assert.equal(w.pc(),0x968012);
+assert.equal(get(0xb54654),w.pc());
+assert.equal(get(regs[4]),0x96828a);
+for (const [slot,iat] of [[0xb54658,0x9eb1e0],[0xb5465c,0x9eb1d4],[0xb54660,0x9eb1d0]])
+  assert.equal(get(slot),get(iat));

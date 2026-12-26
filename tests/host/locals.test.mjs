@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {threadLocals} from '../../web/host/locals.mjs';
+
+function setup() {
+  const guest=new Uint8Array(3*65536), mem=new DataView(guest.buffer);
+  const layout={regions:{tebTls:{startVA:65536,endVA:guest.length}},tebTlsStride:65536,threadSlots:2};
+  const state=threadLocals(guest,layout);
+  for (let i=1;i<=2;i++) {
+    mem.setUint32(i*65536+0x18,i*65536,true);
+    mem.setUint32(i*65536+0x2c,0x87654321,true);
+    state.attach(i,i-1);
+  }
+  function call(name,args=[],tid=1) {
+    const {eax,error}=state.call(name,args,tid);
+    if (error!==undefined) state.setError(tid,error);
+    return eax;
+  }
+  return {state,mem,call};
+}
+test('last error and dynamic TLS values follow thread, slot free/reuse resets every value',()=>{
+  const {state,call,mem}=setup();
+  call('SetLastError',[57],2);
+  const slot=call('TlsAlloc');
+  assert.equal(slot,0);
+  assert.equal(call('TlsSetValue',[slot,0x5555]),1);
+  assert.equal(call('TlsGetValue',[slot],2),0);
+  assert.equal(call('GetLastError',[],2),0);
+  assert.equal(call('TlsGetValue',[slot]),0x5555);
+  assert.equal(mem.getUint32(0x1002c,true),0x87654321);
+  assert.equal(call('TlsFree',[slot],2),1);
+  assert.equal(call('TlsSetValue',[slot,1]),0);
+  assert.equal(call('GetLastError'),87);
+  assert.equal(call('GetLastError',[],2),0);
+  assert.equal(call('TlsAlloc'),slot);
+  assert.equal(call('TlsGetValue',[slot]),0);
+  assert.equal(call('GetLastError'),0);
+  assert.throws(()=>state.attach(3,0),/occupied/);
+  state.detach(2);
+  assert.throws(()=>call('GetLastError',[],2),/unknown/);
+});
+test('expansion slots, exhaustion, identity and single-worker atomic updates',()=>{
+  const {call}=setup();
+  for (let i=0;i<1088;i++) assert.equal(call('TlsAlloc'),i);
+  assert.equal(call('TlsAlloc'),0xffffffff);
+  assert.equal(call('TlsSetValue',[1087,7]),1);
+  assert.equal(call('TlsGetValue',[1087]),7);
+  assert.equal(call('GetCurrentThreadId',[],2),2);
+  assert.equal(call('InterlockedExchange',[0x1f000,0xffffffff]),0);
+  assert.equal(call('InterlockedIncrement',[0x1f000]),0);
+  assert.equal(call('InterlockedDecrement',[0x1f000]),0xffffffff);
+  assert.throws(()=>call('InterlockedIncrement',[0]),/address/);
+});

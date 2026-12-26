@@ -25,3 +25,9 @@
 ## 临界区
 
 启用 `criticalSections` 后，CRT 通过已解析的函数地址初始化 14 个临界区。第一项地址为 00B544E8，初始自旋计数 4000。脚本检查释放、递归计数、其他线程的非阻塞尝试和等待重试。发生争用时保留客体调用现场，返回拥有者线程号，尚未接入完整的唤醒调度器。真实启动随后从 00968220 调用 GetProcAddress 查询 FlsAlloc，当前测试在符号未绑定时暂停。
+
+## 动态 TLS 与 XP 兼容分支
+
+启用线程状态后按 32 位 XP 配置处理四个明确的 FLS 查询，返回零和 ERROR_PROC_NOT_FOUND。其他未知符号继续暂停。微软的 [FlsAlloc 支持范围](https://learn.microsoft.com/en-us/windows/win32/api/fibersapi/nf-fibersapi-flsalloc)列出的客户端起点是 Vista。真实 CRT 在 00968255 走入 TLS 分支，将三个槽指向 TlsGetValue、TlsSetValue、TlsFree，分配槽指向内部适配器 00968012。
+
+动态索引由进程分配，按线程 TEB 存值，槽收回再分配时清零。静态 TLS 向量单独保留。[TlsGetValue](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-tlsgetvalue) 成功时清除 LastError。原子更新当前依赖同一 Worker 串行执行。双线程的值隔离由合成测试覆盖。
