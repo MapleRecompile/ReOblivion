@@ -28,7 +28,7 @@ def execute(work, command, *, expect=None):
     return result.stdout
 
 
-def check_browser(wasm, chrome):
+def check_browser(wasm, chrome, *, routes=None, expected='2/c00670/9641d4'):
     # Streaming compilation avoids giant inline scripts and synchronous
     # WebAssembly.Module on Chrome's main thread. Only expose the chosen file.
     done=threading.Event()
@@ -43,6 +43,8 @@ try {
 await fetch("/result",{method:"POST",body:result});
 </script>"""
 
+    routes=routes or {'/':('text/html',lambda:page)}
+
     class Probe(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -51,21 +53,28 @@ await fetch("/result",{method:"POST",body:result});
             return self.headers.get('Host')==host
 
         def do_GET(self):
-            if not self.allowed() or self.path not in ('/','/probe.wasm'):
+            binary=self.path=='/probe.wasm'
+            if not self.allowed() or not (binary or self.path in routes):
                 self.send_error(404)
                 return
-            binary=self.path=='/probe.wasm'
+            if binary:
+                mime='application/wasm'
+                length=wasm.stat().st_size
+            else:
+                mime,fn=routes[self.path]
+                body=fn()
+                length=len(body)
             self.send_response(200)
-            self.send_header('Content-Type','application/wasm' if binary else 'text/html')
+            self.send_header('Content-Type',mime)
             self.send_header('Cache-Control','no-store')
             self.send_header('Cross-Origin-Resource-Policy','same-origin')
-            self.send_header('Content-Length',str(wasm.stat().st_size if binary else len(page)))
+            self.send_header('Content-Length',str(length))
             self.end_headers()
             if binary:
                 with wasm.open('rb') as stream:
                     shutil.copyfileobj(stream,self.wfile,256*1024)
             else:
-                self.wfile.write(page)
+                self.wfile.write(body)
 
         def do_POST(self):
             n=int(self.headers.get('Content-Length','0'))
@@ -88,7 +97,7 @@ await fetch("/result",{method:"POST",body:result});
                     '--user-data-dir='+work+'/chrome',origin+'/'],stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL) as process:
                 try:
-                    require(done.wait(90) and events==['2/c00670/9641d4'],
+                    require(done.wait(90) and events==[expected],
                             'browser entry mismatch: '+repr(events))
                 finally:
                     process.terminate()
@@ -173,6 +182,8 @@ def accept(src, browser, report):
                     browserProbe='passed' if browser else None)
         if report:
             prefix='bulk-' if manifest['scope']=='discovered-cfg' else ''
+            if manifest.get('observedSha256'):
+                prefix='refined-'
             for name,data in [(prefix+'objects',objects),(prefix+'wasm-abi',result)]:
                 (REPORT/(name+'.json')).write_text(json.dumps(data,sort_keys=True,indent=2)+'\n')
         print(json.dumps(event),result['wasmSha256'])

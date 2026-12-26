@@ -1,0 +1,12 @@
+{
+  "distinct": 50,
+  "entry": "0040DC50",
+  "handled": 818569,
+  "stop": "FindWindowA",
+  "templateBytes": 12766,
+  "templateRequests": 1,
+  "waits": 1,
+  "wasmBytes": 80282294,
+  "wasmSha256": "31e70a3660bbe926440dd2b2fba0a730af4f2f2b09b6e661f4e62a453e3510b0",
+  "worker": "Chrome"
+}
