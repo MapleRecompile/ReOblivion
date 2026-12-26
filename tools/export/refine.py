@@ -187,6 +187,24 @@ def verify_seed(image,row,starts,mapping):
                 ins(source+9)==('push','0x18') and ins(source+11)==('lea','eax, [esi + 8]') and
                 ins(source+14)==('push','eax') and ins(source+15)==('call','0x962f5b') and
                 ins(0x562f7f)==('call','dword ptr [ebp + 0x14]'),'bad embedded array constructor')
+    elif row['kind']=='thread-entry':
+        imports={int(i['iatRva'],16)+BASE:(i['dll'],i['name'],i['stackWords'])
+                 for i in json.loads((pe.CONFIG/'imports.json').read_bytes())}
+        require(imports.get(0x9eb0f8)==('kernel32.dll','CreateThread',6) and
+                imports.get(0x9eb0b8)==('kernel32.dll','WaitForSingleObject',2) and
+                ins(source-7)==('lea','eax, [esi + 0x10]') and ins(source-4)==('push','eax') and
+                ins(source-3)==('push','0') and ins(source-1)==('push','esi') and
+                ins(source)==('push',hex(BASE+pc)) and
+                ins(source+5)==ins(source+7)==('push','0') and
+                ins(source+9)==('call','dword ptr [0x9eb0f8]') and
+                ins(source+17)==('mov','dword ptr [esi + 8], eax'),'bad thread creation')
+        require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+15],BASE+pc)]==[
+                ('mov','eax, dword ptr [esp + 4]'),('mov','ecx, dword ptr [eax]'),('push','0'),
+                ('push','eax'),('call','dword ptr [ecx + 4]'),('ret','4')],'bad thread thunk')
+        require(ins(0x2e26e)==ins(0x2e2de)==('mov','dword ptr [esi], 0x9f20fc') and
+                word(image.data,0x5f2100)==0x42e310 and pe.hx(0x2e310) in mapping and
+                ins(0x2e336)==('push','-1') and ins(0x2e338)==('push','eax') and
+                ins(0x2e339)==('call','dword ptr [0x9eb0b8]'),'bad initial worker method')
     elif row['kind']=='argument':
         require(ins(source)==('push',hex(BASE+pc)),'argument evidence mismatch')
     else:

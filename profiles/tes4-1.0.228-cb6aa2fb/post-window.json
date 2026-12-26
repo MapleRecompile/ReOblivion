@@ -341,5 +341,11 @@
     "kind": "pixel-loops",
     "callRva": "0x0033D05E",
     "evidence": "30 branches store 28 distinct conversion functions at ESP+60h and converge at 0073CFEB. The mip loop supplies eight words to the selected conversion. The first 32x32 image uses 0073B660."
+  },
+  {
+    "kind": "thread-entry",
+    "rva": "0x00075D30",
+    "sourceRva": "0x00075DD3",
+    "evidence": "The CreateThread caller pushes the parameter object in ESI, the start thunk and a zero stack size. The thunk passes the object and zero to slot 1 and cleans up one argument. The first receiver uses 009F20FC and waits in 0042E310."
   }
 ]

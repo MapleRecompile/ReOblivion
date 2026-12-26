@@ -307,6 +307,22 @@ class Evidence(unittest.TestCase):
                 shader_tables(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_first_thread_requires_thunk_and_existing_worker(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='thread-entry')
+        spans=[(0x2e259,0x2e285),(0x2e2d0,0x2e2ed),(0x2e310,0x2e330),
+               (0x2e330,0x2e33f),(0x75dc9,0x75de2),(0x75de2,0x75de9)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x75d30,0x75dd3))
+        for at in (0x75dd2,0x75dd4,0x75dde,0x75d3b,0x75d3d,0x5f2100,0x2e270,0x2e33b):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_converter_stops_before_adjacent_table(self):
         image, _, _ = pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
