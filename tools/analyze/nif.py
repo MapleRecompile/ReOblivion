@@ -2067,3 +2067,41 @@ def array_elements(image,row,ins):
     require(digest.hexdigest()=='b0418e200e85d64e2e11e74a4dfb128702142901ef9b2bc5a90a6cb71e9bdfda',
             'changed array setup or element initialization')
     return [start for start,_ in spans]
+
+
+def constraint_factory(image,row,ins):
+    import hashlib
+    from tools.analyze.evidence import switch
+    site=int(row['sourceRva'],16)
+    require(site==0x3b557d and [ins(p) for p in (0x3b5570,0x3b577f,0x3b5789,0x3b578d,
+            0x3b5792,0x3b5795,0x3b57ac,0x3b57b2)]==[
+        ('mov','eax, dword ptr [esp + 4]'),('call','0x7b5570'),('test','esi, esi'),
+        ('mov','edx, dword ptr [esi]'),('call','dword ptr [edx + 4]'),
+        ('mov','edi, dword ptr [esi + 4]'),('call','0x732660'),('call','0x401ec0')],
+        'bad constraint factory or reader')
+    dispatch=switch(image.data,[(p,*ins(p)) for p in (0x3b5574,0x3b5577,site)],lambda _:False)
+    require(dispatch and dispatch['count']==14 and dispatch['default']==0x3b5698 and
+            dispatch['table']==0x3b569c and dispatch['byteMap'] is None,
+            'bad constraint tag range')
+    digest=hashlib.sha256(image.data[0x3b5570:0x3b56d4])
+    entries=set()
+    for tag,arm in enumerate(dispatch['targets']):
+        if tag in (5,11):
+            require(arm==dispatch['default'],'bad constraint fallback')
+            continue
+        require(0x3b5584<=arm<0x3b5698,'bad constraint branch')
+        code=list(image.md.disasm_lite(image.data[arm:arm+25],BASE+arm))
+        require(len(code)>=7 and code[0][2:]==('push','0x14') and
+                code[1][2:]==('call','0x401ea0') and code[6][2]=='jmp',
+                'bad constraint allocation')
+        ctor=int(code[6][3],16)-BASE
+        require(inside(TEXT,ctor,27) and image.data[ctor+20:ctor+22]==b'\xc7\x00',
+                'bad constraint constructor')
+        table=word(image.data,ctor+22)-BASE
+        require(inside(RDATA,table,24),'invalid constraint payload table')
+        digest.update(image.data[ctor:ctor+27])
+        digest.update(image.data[table:table+24])
+        entries.update(word(image.data,table+4*i)-BASE for i in range(6))
+    require(digest.hexdigest()=='c8e1396b35f001b47db9b8192f798e5a57fda77cfaa23561008318ff6c9ac8aa',
+            'changed constraint table or methods')
+    return sorted(entries)

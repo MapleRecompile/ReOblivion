@@ -1725,5 +1725,10 @@
     "kind": "array-elements",
     "sourceRva": "0x000010A2",
     "evidence": "Six more reachable calls to the forward array constructor pass four constant element initializers. Check the precise argument sequence and stride at each call site before adding entries."
+  },
+  {
+    "kind": "constraint-factory",
+    "sourceRva": "0x003B557D",
+    "evidence": "A 14-way unsigned selector returns one of twelve 20-byte constraint payloads. Tags 5 and 11 route to the default. The reader calls slot 1 before keeping the native object and releasing the wrapper."
   }
 ]
