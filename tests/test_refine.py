@@ -2871,75 +2871,54 @@ class Evidence(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify(SimpleNamespace(data=data,md=image.md))
 
-    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
-    def test_morph_stream(self):
+    def check_stream_types(self,index,names,registrations,initializers,entries,mutations):
         from tools.analyze.nif import stream_types
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='stream-types')
-        names=['NiGeomMorpherController','NiMorphData']
-        self.assertEqual(row['types'][79:81],names)
+        self.assertEqual(row['types'][index:index+len(names)],names)
         spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
                (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
-        spans.extend((a,a+15) for a in (0x2f073f,0x2f07c9,))
-        spans.extend((a,a+20) for a in (0x5cbab0,0x5cfb70,))
+        spans.extend((a,a+(22 if a==0x2f053d else 15)) for a in registrations)
+        spans.extend((a,a+20) for a in initializers)
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
-        self.assertTrue({0x32f540,0x37e000,0x32ee10,0x37e330,0x32eb40,0x32e9b0,0x32f940}<=set(verify(image)))
-        for at in (0x2f0740,0x2f07ca,0x32f57b,0x37e047,0x63e4fc,0x63e514,0x63e528,0x642b58,0x642b5c):
+        self.assertTrue(entries<=set(verify(image)))
+        for at in mutations:
             data=bytearray(image.data)
             data[at]^=1
-            with self.assertRaises(ValueError):
+            with self.subTest(rva=hex(at)), self.assertRaises(ValueError):
                 verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_morph_stream(self):
+        self.check_stream_types(79,
+            ['NiGeomMorpherController','NiMorphData'],
+            (0x2f073f,0x2f07c9,),
+            (0x5cbab0,0x5cfb70,),
+            {0x32f540,0x37e000,0x32ee10,0x37e330,0x32eb40,0x32e9b0,0x32f940},
+            (0x2f0740,0x2f07ca,0x32f57b,0x37e047,0x63e4fc,0x63e514,0x63e528,0x642b58,0x642b5c))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_packed_stream(self):
-        from tools.analyze.nif import stream_types
-        image,_,_=pe.load()
-        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
-                 if r['kind']=='stream-types')
-        names=['hkPackedNiTriStripsData','bhkPackedNiTriStripsShape','bhkMoppBvTreeShape']
-        self.assertEqual(row['types'][81:84],names)
-        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
-               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
-        spans.extend((a,a+15) for a in (0x2f5ffc,0x2f5fed,0x2f6038,))
-        spans.extend((a,a+20) for a in (0x5d2f90,0x5d2fb0,0x5d2f30,))
-        starts=sorted(a for a,b in spans)
-        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
-        def verify(im):
-            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
-        self.assertTrue({0x395b10,0x396330,0x394800,0x396110,0x396980,0x394a50,0x405cf0,0x395f00}<=set(verify(image)))
-        for at in (0x2f6039,0x396392,0x64557c,0x645584,0x645240,0x645668,0x394c3b,0x395b86,
-                   0x395c81,0x645248,0x645590,0x417cd7,0x405d1c):
-            data=bytearray(image.data)
-            data[at]^=1
-            with self.assertRaises(ValueError):
-                verify(SimpleNamespace(data=data,md=image.md))
+        self.check_stream_types(81,
+            ['hkPackedNiTriStripsData','bhkPackedNiTriStripsShape','bhkMoppBvTreeShape'],
+            (0x2f5ffc,0x2f5fed,0x2f6038,),
+            (0x5d2f90,0x5d2fb0,0x5d2f30,),
+            {0x395b10,0x396330,0x394800,0x396110,0x396980,0x394a50,0x405cf0,0x395f00},
+            (0x2f6039,0x396392,0x64557c,0x645584,0x645240,0x645668,0x394c3b,0x395b86,
+             0x395c81,0x645248,0x645590,0x417cd7,0x405d1c))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_constraint_stream(self):
-        from tools.analyze.nif import stream_types
-        image,_,_=pe.load()
-        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
-                 if r['kind']=='stream-types')
-        names=['bhkLimitedHingeConstraint','bhkRagdollConstraint','bhkMalleableConstraint']
-        self.assertEqual(row['types'][84:87],names)
-        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
-               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
-        spans.extend((a,a+15) for a in (0x2f60a4,0x2f60c2,0x2f6101,))
-        spans.extend((a,a+20) for a in (0x5cc610,0x5d2e90,0x5d2e10,))
-        starts=sorted(a for a,b in spans)
-        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
-        def verify(im):
-            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
-        self.assertTrue({0x35a3d0,0x391ef0,0x390490}<=set(verify(image)))
-        for at in (0x35a41f,0x391f3f,0x3904df):
-            data=bytearray(image.data)
-            data[at]^=1
-            with self.assertRaises(ValueError):
-                verify(SimpleNamespace(data=data,md=image.md))
+        self.check_stream_types(84,
+            ['bhkLimitedHingeConstraint','bhkRagdollConstraint','bhkMalleableConstraint'],
+            (0x2f60a4,0x2f60c2,0x2f6101,),
+            (0x5cc610,0x5d2e90,0x5d2e10,),
+            {0x35a3d0,0x391ef0,0x390490},
+            (0x35a41f,0x391f3f,0x3904df))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_collision_visit(self):
@@ -3016,49 +2995,21 @@ class Evidence(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_material_stream(self):
-        from tools.analyze.nif import stream_types
-        image,_,_=pe.load()
-        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
-                 if r['kind']=='stream-types')
-        names=['NiAlphaController','NiSpecularProperty','NiMaterialColorController','NiPoint3Interpolator','NiBlendPoint3Interpolator']
-        self.assertEqual(row['types'][87:92],names)
-        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
-               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
-        spans.extend((a,a+(22 if a==0x2f053d else 15)) for a in (0x2f053d,0x38bb60,0x2f07ba,0x2f0805,0x2f058f,))
-        spans.extend((a,a+20) for a in (0x5cc270,0x5d9190,0x5cfcf0,0x5cf6f0,0x5d2870,))
-        starts=sorted(a for a,b in spans)
-        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
-        def verify(im):
-            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
-        self.assertTrue({0x343a80,0x3e42c0,0x37ed90,0x37abe0,0x38a860}<=set(verify(image)))
-        for at in (0x2f054d,0x3e42ff,0x642c60,0x643fa0,0x2ffa41,0x37ae02,0x35e9e1,0x43e1):
-            data=bytearray(image.data)
-            data[at]^=1
-            with self.assertRaises(ValueError):
-                verify(SimpleNamespace(data=data,md=image.md))
+        self.check_stream_types(87,
+            ['NiAlphaController','NiSpecularProperty','NiMaterialColorController','NiPoint3Interpolator','NiBlendPoint3Interpolator'],
+            (0x2f053d,0x38bb60,0x2f07ba,0x2f0805,0x2f058f,),
+            (0x5cc270,0x5d9190,0x5cfcf0,0x5cf6f0,0x5d2870,),
+            {0x343a80,0x3e42c0,0x37ed90,0x37abe0,0x38a860},
+            (0x2f054d,0x3e42ff,0x642c60,0x643fa0,0x2ffa41,0x37ae02,0x35e9e1,0x43e1))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_sphere_transform_stream(self):
-        from tools.analyze.nif import stream_types
-        image,_,_=pe.load()
-        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
-                 if r['kind']=='stream-types')
-        names=['bhkSphereShape','bhkConvexTransformShape']
-        self.assertEqual(row['types'][92:94],names)
-        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
-               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
-        spans.extend((a,a+15) for a in (0x2f601a,0x2f5f90,))
-        spans.extend((a,a+20) for a in (0x5cc530,0x5d3050,))
-        starts=sorted(a for a,b in spans)
-        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
-        def verify(im):
-            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
-        self.assertTrue({0x356c60,0x39a300}<=set(verify(image)))
-        for at in (0x356be6,0x39a276,0x611e58,0x645904):
-            data=bytearray(image.data)
-            data[at]^=1
-            with self.assertRaises(ValueError):
-                verify(SimpleNamespace(data=data,md=image.md))
+        self.check_stream_types(92,
+            ['bhkSphereShape','bhkConvexTransformShape'],
+            (0x2f601a,0x2f5f90,),
+            (0x5cc530,0x5d3050,),
+            {0x356c60,0x39a300},
+            (0x356be6,0x39a276,0x611e58,0x645904))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_scene_clones(self):
@@ -3080,49 +3031,21 @@ class Evidence(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_blend_collision_stream(self):
-        from tools.analyze.nif import stream_types
-        image,_,_=pe.load()
-        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
-                 if r['kind']=='stream-types')
-        names=['bhkBlendController','bhkBlendCollisionObject']
-        self.assertEqual(row['types'][94:96],names)
-        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
-               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
-        spans.extend((a,a+15) for a in (0x2f61a9,0x2f619a,))
-        spans.extend((a,a+20) for a in (0x5cc470,0x5ca8b0,))
-        starts=sorted(a for a,b in spans)
-        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
-        def verify(im):
-            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
-        self.assertTrue({0x352400,0x3108b0,0x3527b0,0x3113d0}<=set(verify(image)))
-        for at in (0x3522f6,0x3108eb,0x640884,0x6408a4,0x63c6fc,0x63c700):
-            data=bytearray(image.data)
-            data[at]^=1
-            with self.assertRaises(ValueError):
-                verify(SimpleNamespace(data=data,md=image.md))
+        self.check_stream_types(94,
+            ['bhkBlendController','bhkBlendCollisionObject'],
+            (0x2f61a9,0x2f619a,),
+            (0x5cc470,0x5ca8b0,),
+            {0x352400,0x3108b0,0x3527b0,0x3113d0},
+            (0x3522f6,0x3108eb,0x640884,0x6408a4,0x63c6fc,0x63c700))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_furniture_stream(self):
-        from tools.analyze.nif import stream_types
-        image,_,_=pe.load()
-        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
-                 if r['kind']=='stream-types')
-        names=['BSFurnitureMarker']
-        self.assertEqual(row['types'][96:97],names)
-        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
-               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
-        spans.extend((a,a+15) for a in (0x306169,))
-        spans.extend((a,a+20) for a in (0x5cc290,))
-        starts=sorted(a for a,b in spans)
-        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
-        def verify(im):
-            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
-        self.assertTrue({0x343ff0,0x344100,0x344190}<=set(verify(image)))
-        for at in (0x30616a,0x343f86,0x63f800,0x63f804):
-            data=bytearray(image.data)
-            data[at]^=1
-            with self.assertRaises(ValueError):
-                verify(SimpleNamespace(data=data,md=image.md))
+        self.check_stream_types(96,
+            ['BSFurnitureMarker'],
+            (0x306169,),
+            (0x5cc290,),
+            {0x343ff0,0x344100,0x344190},
+            (0x30616a,0x343f86,0x63f800,0x63f804))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_particle_scene(self):
