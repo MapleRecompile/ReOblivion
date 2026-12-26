@@ -1,3 +1,4 @@
+import {inputEvents} from './input_events.mjs';
 import {guestCom} from './com.mjs';
 import {directInput} from './dinput.mjs';
 import {callbackStack} from './callbacks.mjs';
@@ -44,7 +45,8 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const search=fileSearch(guest,profile);
   const gui=windowClasses(guest);
   const com=guestCom(guest,layout);
-  const input=directInput(com,gui.windows);
+  const events=inputEvents(()=>time.microseconds()/1000);
+  const input=directInput(com,gui.windows,events);
   const providers=[...services,input.provider,gui.user,gui.gdi,files,search,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
@@ -100,5 +102,5 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
             virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count(),
             com:com.stats(),input:input.stats(),callbackDepth:callbacks.depth(),threadNames:locals.names(),windows:[...gui.windows.values()].map(win=>({...win}))};
   }
-  return {step,run,stats,profileIni:config.snapshot,guest,view,registers,locals};
+  return {step,run,stats,receiveInput:events.receive,profileIni:config.snapshot,guest,view,registers,locals};
 }

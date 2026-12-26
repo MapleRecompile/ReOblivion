@@ -1,3 +1,4 @@
+import {deviceState} from './device_state.mjs';
 // ANSI DirectInput 8. Interface method arities include the COM receiver.
 export const inputIID='308079bf3a48a24daa995d64ed369700';
 export const deviceIID='8010d45415dc3348a41b748f73a38179';
@@ -47,7 +48,7 @@ function standardFormat(com,p,keyboard,frame) {
   return bytes;
 }
 
-export function directInput(com,windows) {
+export function directInput(com,windows,events) {
   const {get,put,span,guid,guest}=com;
   com.define(root,inputIID,rootABI);
   com.define(device,deviceIID,deviceABI);
@@ -55,8 +56,14 @@ export function directInput(com,windows) {
   function create(info) {
     const kb=info.kind==='keyboard';
     const state={kind:info.kind,active:false,format:0,capacity:0,flags:0,hwnd:0};
-    const ptr=com.make(device,(name,[a,b],thread,frame)=>{
+    const data=deviceState(com,info,state,events.focused);
+    let detach;
+    const ptr=com.make(device,(name,args,thread,frame)=>{
+      const [a,b]=args;
       switch(name) {
+        case 'Acquire': case 'Unacquire': case 'Poll':
+        case 'GetDeviceState': case 'GetDeviceData':
+          return data.call(name,args,frame);
         case 'GetDeviceInfo': {
           if (!span(a,4,frame)) return invalid;
           const n=get(a);
@@ -102,8 +109,9 @@ export function directInput(com,windows) {
           return 0;
         }
       }
-    },()=>live.delete(ptr));
-    live.set(ptr,state);
+    },()=>{detach(); live.delete(ptr);});
+    detach=events.subscribe(data.receive);
+    live.set(ptr,data);
     return ptr;
   }
   function* enumerate(category,callback,context) {
@@ -140,5 +148,5 @@ export function directInput(com,windows) {
       put(out,com.make(root,rootCall));
       return 0;
     }};
-  return {provider,stats:()=>Array.from(live,([ptr,s])=>({ptr,...s}))};
+  return {provider,stats:()=>Array.from(live,([ptr,s])=>({ptr,...s.stats()}))};
 }
