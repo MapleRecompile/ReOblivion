@@ -31,12 +31,21 @@ def ni_table(image,row,starts,mapping):
     source=int(row['sourceRva'],16)
     init=int(row['crtRva'],16)
     receiver=row.get('receiver','esi')
+    camera=row['class']=='NiCamera'
     require(2<=n<=256 and t%4==0 and inside(RDATA,t-4,4*n+8) and
             receiver in ('esi','ebp','ebx') and ins(source)==('mov',f'dword ptr [{receiver}], {addr:#x}') and
-            word(image.data,t-4)==0 and not inside(TEXT,word(image.data,t+4*n)-BASE),
+            image.data[t-4:t]==(b'_g\0\0' if camera else bytes(4)) and
+            not inside(TEXT,word(image.data,t+4*n)-BASE),
             'unbounded Ni table')
     targets=[word(image.data,t+i*4)-BASE for i in range(n)]
     require(all(inside(TEXT,r) and r%16==0 for r in targets),'invalid Ni method')
+    if camera:
+        require(n==33 and targets[29:31]==[0x307d90,0x307610] and
+                ins(0x2fd3a7)==('mov','edx, dword ptr [esi]') and
+                ins(0x2fd3a9)==ins(0x2fd3b0)==('mov','ecx, esi') and
+                ins(0x2fd3ab)==('call','dword ptr [edx + 0x74]') and
+                ins(0x2fd3ae)==('mov','eax, dword ptr [esi]') and
+                ins(0x2fd3b2)==('call','dword ptr [eax + 0x78]'),'bad camera dispatch')
     slot=row.get('typeSlot',1)
     if slot==4:
         require(n>4 and ins(init)==('push','0xae7098') and

@@ -183,6 +183,9 @@ class Evidence(unittest.TestCase):
             width=7 if row.get('receiver')=='ebp' else 6
             mapping={pe.hx(source):dict(endRva=pe.hx(source+width)),
                      pe.hx(init):dict(endRva=pe.hx(init+20))}
+            if row['class']=='NiCamera':
+                starts=sorted(starts+[0x2fd3a7])
+                mapping[pe.hx(0x2fd3a7)]=dict(endRva='2FD3B5')
             if row.get('typeSlot')==4:
                 starts=sorted(starts+[0x90762,0x90770])
                 mapping.update({pe.hx(0x90762):dict(endRva='90765'),pe.hx(0x90770):dict(endRva='90775')})
