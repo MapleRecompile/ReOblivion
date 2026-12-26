@@ -1197,7 +1197,7 @@
     },
     "sourceRva": "0x000F2B0C",
     "tableSha256": "52f26d09fda47da2690f8fdb12597821520656fd7a2eaa03da9df528b7fd1fbe",
-    "evidence": "The command lookup accepts 0x1000 through 0x116A and returns a 40-byte row. The guarded eight-argument call reads +24. The condition evaluator at 0x55E810 reads +32 using the same stride. Only execute and condition callbacks are added, excluding the console table, parser slots and sentinel."
+    "evidence": "The command lookup accepts 0x1000 through 0x116A and returns a 40-byte row. The guarded eight-argument call reads +24. The condition evaluator at 0x55E810 reads +32 using the same stride. GetCurrentAIProcedure maps 45 procedure IDs to results 0..40 or -1 after POP EBX. Only execute and condition callbacks are added, excluding the console table, parser slots and sentinel."
   },
   {
     "kind": "script-operators",

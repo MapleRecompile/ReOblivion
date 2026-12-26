@@ -1722,6 +1722,30 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_procedure_results(self):
+        from tools.analyze.scripts import procedure_results
+        image,_,_=pe.load()
+        starts=[0xecbde,0xecd8c]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in zip(starts,[0xecbf9,0xecd94])}
+        targets=[]
+        graph=SimpleNamespace(sizes=bytearray(0xed000),leaders=bytearray(0xed000),
+                              direct=set(),add=lambda r,*_:targets.append(r))
+        def verify(im):
+            procedure_results(im,graph,original_instructions(im,starts,mapping))
+        for at in (0xecbe7,0xecbea,0xecbeb,0xecbec,0xecbf5,0xecbf9,0xecc00,0xecd93,
+                   0xecdb8,0xecdb8+19*4,0xecdb8+44*4,0x5ebfb8,0x604bd8):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        self.assertFalse(targets)
+        verify(image)
+        self.assertEqual(len(set(targets)),41)
+        self.assertNotIn(0xecd8c,targets)
+        with self.assertRaises(ValueError):
+            verify(image)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

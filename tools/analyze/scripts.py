@@ -175,3 +175,37 @@ def alarm_masks(image,graph,ins):
     graph.sizes[table:table+20]=bytes([TABLE])*20
     for r in targets:
         graph.add(r,'alarm-masks',site)
+
+
+def procedure_results(image,graph,ins):
+    import struct
+    from tools.analyze.cfg import TABLE
+    site,table,default=0xecbf2,0xecdb8,0xecd8c
+    # GetCurrentAIProcedure uses an intermediate lookup. POP EBX changes
+    # neither the EAX index nor the flags used by JA.
+    require(ins(0xecbde)==('mov','ecx, dword ptr [edi*4 + 0xac03f8]') and
+            ins(0xecbe5)==('mov','eax, dword ptr [ecx + eax*4]') and
+            ins(0xecbe8)==('cmp','eax, 0x2c') and ins(0xecbeb)==('pop','ebx') and
+            ins(0xecbec)==('ja','0x4ecd8c') and ins(site)==('jmp','dword ptr [eax*4 + 0x4ecdb8]') and
+            not any(0xecbe8<r<=site for r in graph.direct) and
+            ins(default)==('fld','qword ptr [0xa04bd8]') and
+            ins(0xecd92)==('fstp','qword ptr [esi]'),'bad procedure result guard')
+    results=[0,7,1,2,8,10,11,12,14,13,16,18,4,3,19,15,5,20,9,-1,6,-1,21,22,23,24,
+             25,26,-1,27,28,29,30,31,32,33,34,35,36,37,38,39,40,-1,17]
+    end=table+4*len(results)
+    require(not any(graph.sizes[table:end]) and not any(graph.leaders[table:end]),
+            'occupied procedure table')
+    targets=[]
+    for i,value in enumerate(results):
+        r=word(image.data,table+4*i)-BASE
+        require(0xecbf9<=r<=default and (r==default)==(value==-1),'bad procedure arm')
+        literal=word(image.data,r+2)-BASE
+        require(image.data[r:r+2]==b'\xdd\x05' and inside(RDATA,literal,8) and
+                struct.unpack_from('<d',image.data,literal)[0]==value,'bad procedure constant')
+        if r!=default:
+            require(next(image.md.disasm_lite(image.data[r+6:r+11],BASE+r+6),())[2:]==
+                    ('jmp','0x4ecd92'),'bad procedure return')
+            targets.append(r)
+    graph.sizes[table:end]=bytes([TABLE])*(end-table)
+    for r in targets:
+        graph.add(r,'procedure-results',site)

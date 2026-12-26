@@ -13,7 +13,7 @@ from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.cells import cell_visitors
-from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags, alarm_masks
+from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags, alarm_masks, procedure_results
 from tools.analyze.havok import avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
 from tools.analyze.allocator import aligned_heap, heap_factories, havok_registries, thread_arena, havok_releases
 from tools.analyze.nif import stream_types, color_array, stream_callback, stream_release, texture_map
@@ -1269,6 +1269,7 @@ def extend(image,mapping,seeds):
             # Condition handlers are discovered only during this pass. Their
             # result tables are not part of the original control-flow graph.
             sites={int(k,16):n for k,n in row['conditionSwitches'].items()}
+            procedure_results(image,g,ins)
             g.discover_switches(sites)
             require(len(sites)==6 and all(pc in g.switches and g.switches[pc]['count']==n
                     for pc,n in sites.items()),'bad condition result switches')
