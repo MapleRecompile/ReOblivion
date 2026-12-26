@@ -469,5 +469,23 @@
     "rva": "0x002C4AB0",
     "sourceRva": "0x002C4CEA",
     "evidence": "During ShadowLightShader setup the first 8-element allocation passes an immediate constructor to 00401080. ESI supplies the allocation count and array header. The helper calls EBX at 004010A2 with ECX stepping by 100 bytes."
+  },
+  {
+    "kind": "shader-pass-array",
+    "rva": "0x002D74E0",
+    "sourceRva": "0x002D76DC",
+    "evidence": "Following 237 D3D9 shader creations, 00401080 calls the constructor with a 20-byte stride. The allocator computes 4*(ESI+4*ESI)+4 and stores the count before element zero."
+  },
+  {
+    "kind": "shader-pass-array",
+    "rva": "0x002D6F00",
+    "sourceRva": "0x002D71CB",
+    "evidence": "The adjacent 96-byte element wrapper uses the same count header and callback. Its allocation uses 32*(ESI+2*ESI)+4. The constructor clears fields through +5C."
+  },
+  {
+    "kind": "shader-vector",
+    "rva": "0x002D74D0",
+    "sourceRva": "0x002D772B",
+    "evidence": "The following array has no count prefix. EBX shifted left four bits sizes the allocation, and the callback clears the entire 16-byte element. The first instance contains sixteen elements."
   }
 ]

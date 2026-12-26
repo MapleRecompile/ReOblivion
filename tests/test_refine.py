@@ -563,7 +563,7 @@ class Evidence(unittest.TestCase):
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='shader-pass-array')
         starts=[0x1087,0x10a0,0x2c4cc0,0x2c4cd5,0x2c4cea]
-        ends=[0x10a0,0x10a9,0x2c4cd5,0x2c4ce3,0x2c4cfd]
+        ends=[0x10a0,0x10a9,0x2c4cd5,0x2c4cea,0x2c4cfd]
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in zip(starts,ends)}
         self.assertEqual(verify_seed(image,row,starts,mapping),(0x2c4ab0,0x2c4cea))
         for at in (0x108b,0x10a3,0x10a5,0x2c4cd9,0x2c4ceb,0x2c4cf2,0x2c4cf4,0x2c4cf9):
@@ -571,6 +571,38 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_headerless_shader_vector_requires_four_dword_clear(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='shader-vector')
+        spans=[(0x1087,0x10a0),(0x10a0,0x10a9),(0x2d7700,0x2d7739)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x2d74d0,0x2d772b))
+        for at in (0x2d771a,0x2d772c,0x2d7732,0x2d7733,0x2d74de):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_folded_shader_strides_match_the_actual_constructor(self):
+        image, _, _ = pe.load()
+        rows=[r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+              if r['kind']=='shader-pass-array']
+        spans=[(0x1087,0x10a0),(0x10a0,0x10a9),(0x2d71a0,0x2d71de),(0x2d76b0,0x2d76ef)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        for pc,source,factor in [(0x2d6f00,0x2d71cb,0x2d71ba),(0x2d74e0,0x2d76dc,0x2d76cb)]:
+            row=next(r for r in rows if int(r['rva'],16)==pc)
+            self.assertEqual(verify_seed(image,row,starts,mapping),(pc,source))
+            for at in (source+1,source+10,factor):
+                data=bytearray(image.data)
+                data[at]^=1
+                with self.assertRaises(ValueError):
+                    verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_embedded_array_requires_correct_count_stride_and_receiver(self):

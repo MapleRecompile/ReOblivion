@@ -28,6 +28,53 @@ class Extension(Graph):
         super().add(target,kind,source)
 
 
+def verify_shader_array(image,ins,pc,source,vector):
+    if vector:
+        require(source==0x2d772b and pc==0x2d74d0 and
+                ins(0x2d7701)==('mov','ebx, dword ptr [esp + 8]') and
+                ins(0x2d7716)==('mov','eax, ebx') and ins(0x2d7718)==('shl','eax, 4') and
+                ins(0x2d771c)==('push','eax') and ins(0x2d771d)==('call','0x401ea0') and
+                ins(0x2d7722)==('mov','edi, eax') and ins(source)==('push',hex(BASE+pc)) and
+                ins(source+5)==('push','ebx') and ins(source+6)==('push','0x10') and
+                ins(source+8)==('push','edi') and ins(source+9)==('call','0x401080'),
+                'bad shader vector allocation or stride')
+        require([(m,o) for _,_,m,o in image.md.disasm_lite(image.data[pc:pc+16],BASE+pc)]==[
+                ('mov','eax, ecx'),('xor','ecx, ecx'),('mov','dword ptr [eax], ecx'),
+                ('mov','dword ptr [eax + 4], ecx'),('mov','dword ptr [eax + 8], ecx'),
+                ('mov','dword ptr [eax + 0xc], ecx'),('ret','')],'wrong vector initializer')
+    else:
+        # Each wrapper allocates count * stride + 4. The two smaller
+        # strides are folded into LEA/shift pairs by the original compiler.
+        if source==0x2c4cea:
+            start,stride,target=0x2c4cc0,100,0x2c4ab0
+            size=[('mov','eax, esi'),('imul','eax, eax, 0x64'),('add','eax, 4'),('push','eax')]
+        elif source==0x2d71cb:
+            start,stride,target=0x2d71a0,96,0x2d6f00
+            size=[('lea','eax, [esi + esi*2]'),('shl','eax, 5'),('add','eax, 4'),('push','eax')]
+        elif source==0x2d76dc:
+            start,stride,target=0x2d76b0,20,0x2d74e0
+            size=[('lea','eax, [esi + esi*4]'),('lea','ecx, [eax*4 + 4]'),('push','ecx')]
+        else:
+            raise ValueError('unexpected shader array')
+        seq=[]
+        for va,_,op,arg in image.md.disasm_lite(image.data[start+21:source],BASE+start+21):
+            require(ins(va-BASE)==(op,arg),'unverified allocation size')
+            seq.append((op,arg))
+        require(pc==target and ins(start+2)==('mov','esi, dword ptr [esp + 0xc]') and
+                seq==size+[('call','0x401ea0'),('add','esp, 4'),('cmp','eax, ebx'),
+                           ('je',hex(BASE+source+19))] and
+                ins(source)==('push',hex(BASE+pc)) and ins(source+5)==('push','esi') and
+                ins(source+6)==('lea','ebx, [eax + 4]') and ins(source+9)==('push',hex(stride)) and
+                ins(source+11)==('push','ebx') and ins(source+12)==('mov','dword ptr [eax], esi') and
+                ins(source+14)==('call','0x401080'),'bad pass allocation or stride')
+    require(ins(0x1088)==('mov','ebx, dword ptr [esp + 0x14]') and
+            ins(0x108d)==('mov','ebp, dword ptr [esp + 0x10]') and
+            ins(0x1092)==('mov','esi, dword ptr [esp + 0x10]') and
+            ins(0x10a0)==('mov','ecx, esi') and ins(0x10a2)==('call','ebx') and
+            ins(0x10a4)==('add','esi, ebp') and ins(0x10a7)==('jne','0x4010a0'),
+            'bad pass constructor loop')
+
+
 def verify_seed(image,row,starts,mapping):
     """Accept evidence only at decoded instruction boundaries in original blocks."""
     pc=int(row['rva'],16)
@@ -212,22 +259,8 @@ def verify_seed(image,row,starts,mapping):
                 run[5][0]=='push' and run[5][1] in ('eax','edx','ebp','ecx') and
                 run[4]==('lea',f'{run[5][1]}, [esi + {immediate(offset)}]'),
                 'wrong constructor arguments')
-    elif row['kind']=='shader-pass-array':
-        require(pc==0x2c4ab0 and source==0x2c4cea and
-                ins(0x2c4cc2)==('mov','esi, dword ptr [esp + 0xc]') and
-                ins(0x2c4cd5)==('mov','eax, esi') and
-                ins(0x2c4cd7)==('imul','eax, eax, 0x64') and ins(0x2c4cda)==('add','eax, 4') and
-                ins(0x2c4cde)==('call','0x401ea0') and
-                ins(source)==('push',hex(BASE+pc)) and ins(source+5)==('push','esi') and
-                ins(source+6)==('lea','ebx, [eax + 4]') and ins(source+9)==('push','0x64') and
-                ins(source+11)==('push','ebx') and ins(source+12)==('mov','dword ptr [eax], esi') and
-                ins(source+14)==('call','0x401080'),'bad pass allocation or stride')
-        require(ins(0x1088)==('mov','ebx, dword ptr [esp + 0x14]') and
-                ins(0x108d)==('mov','ebp, dword ptr [esp + 0x10]') and
-                ins(0x1092)==('mov','esi, dword ptr [esp + 0x10]') and
-                ins(0x10a0)==('mov','ecx, esi') and ins(0x10a2)==('call','ebx') and
-                ins(0x10a4)==('add','esi, ebp') and ins(0x10a7)==('jne','0x4010a0'),
-                'bad pass constructor loop')
+    elif row['kind'] in ('shader-pass-array','shader-vector'):
+        verify_shader_array(image,ins,pc,source,row['kind']=='shader-vector')
     elif row['kind']=='embedded-array':
         require(ins(source-5)==('push','0x546310') and ins(source)==('push',hex(BASE+pc)) and
                 ins(source+5)==('push','4') and ins(source+7)==('mov','esi, ecx') and
