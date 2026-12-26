@@ -215,3 +215,55 @@ def sequence_arrays(image,row,ins):
             *[('mov',f'word ptr [eax + {i if i<10 else hex(i)}], cx') for i in range(4,14,2)],
             ('ret','')],'bad sequence elements')
     return [0x311c10,0x311ca0,0x311dc0,0x2d1500]
+
+
+# NiTransformData stream readers. Group, key type, registration, factory,
+# array setup and stride. Type 4 (three independent axes) is rotation only.
+KEY_READERS=(
+    (0,1,0x2ecbe3,0x2ecb20,0x2ecb5d,8),
+    (0,2,0x2e95a3,0x2e9420,0x2e9463,16),
+    (0,3,0x2ef143,0x2ef050,0x2ef08e,28),
+    (0,5,0x2efc93,0x2efba0,0x2efbdd,8),
+    (1,1,0x2ed087,0x2ecf70,0x2ecfae,16),
+    (1,2,0x2ea837,0x2ea6d0,0x2ea70e,64),
+    (1,3,0x2ee1a7,0x2ee0c0,0x2ee0fe,76),
+    (1,5,0x2f0137,0x2efff0,0x2f002e,16),
+    (2,1,0x2ed3f3,0x2ed330,0x2ed370,20),
+    (2,2,0x2eb413,0x2eb320,0x2eb360,36),
+    (2,3,0x2eea53,0x2ee960,0x2ee99e,64),
+    (2,4,0x2ec423,0x2ec330,0x2ec370,72),
+    (2,5,0x2f04c3,0x2f03d0,0x2f0410,20),
+)
+
+
+def transform_keys(image,row,ins):
+    require(int(row['sourceRva'],16)==0x382286 and
+            ins(0x562f7f)==('call','dword ptr [ebp + 0x14]') and
+            ins(0x562f82)==('add','esi, dword ptr [ebp + 0xc]'),'bad key construction loop')
+    for group,(width,lookup,call) in enumerate(((0x3823b9,0x3823bf,0x3823cc),
+                                                (0x382316,0x38231c,0x382329),
+                                                (0x38226f,0x38227e,0x382286))):
+        reg='al' if group==2 else 'dl'
+        require(ins(width)==('mov',f'{reg}, byte ptr [edi + {0xb4a2f0+group*6:#x}]') and
+                ins(lookup)==('mov',f'eax, dword ptr [edi*4 + {0xb49f90+group*24:#x}]') and
+                ins(call)==('call','eax'),'bad transform key dispatch')
+    entries=set()
+    for group,key,site,factory,setup,size in KEY_READERS:
+        i=group*6+key
+        require(ins(site)==('mov',f'dword ptr [{0xb49f90+4*i:#x}], {BASE+factory:#x}') and
+                ins(site+50)==('mov',f'byte ptr [{0xb4a2f0+i:#x}], {size if size<10 else hex(size)}'),
+                'bad key factory or stride')
+        ctor=(0x2ebca0 if key==4 else 0x2ee1f0) if group==2 else 0xcd130
+        ops={a-BASE:(op,arg) for a,_,op,arg in image.md.disasm_lite(
+            image.data[factory:setup+24],BASE+factory)}
+        count=ops.get(setup+10,('',''))[1]
+        first=ops.get(setup+16,('',''))[1]
+        require(count in ('edi','ebx','esi') and first in ('edi','esi') and count!=first and
+                ('call','0x401ea0') in ops.values() and
+                [ops.get(setup+i) for i in (0,5,10,11,14,16,17,19)]==[
+                    ('push','0x463110'),('push',hex(BASE+ctor)),('push',count),
+                    ('lea',first+', [eax + 4]'),('push',str(size) if size<10 else hex(size)),
+                    ('push',first),('mov','dword ptr [eax], '+count),('call','0x962f5b')],
+                'bad transform key array')
+        entries.update((factory,ctor))
+    return sorted(entries)

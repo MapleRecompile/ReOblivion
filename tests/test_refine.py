@@ -1814,6 +1814,28 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_transform_keys(self):
+        from tools.analyze.nif import transform_keys, KEY_READERS
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='transform-keys')
+        spans=[(0x38226b,0x382288),(0x38230e,0x38232b),(0x3823b1,0x3823ce),(0x562f7a,0x562f85)]
+        spans.extend((r,r+57) for _,_,r,*_ in KEY_READERS)
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return transform_keys(im,row,original_instructions(im,starts,mapping))
+        handlers=verify(image)
+        self.assertEqual(len(handlers),16)
+        self.assertTrue({0x2ec330,0x2ebca0,0x2ee1f0,0xcd130}<=set(handlers))
+        for at in (0x382272,0x382320,0x3823cd,0x562f81,0x2ec425,0x2ec429,0x2ec45b,
+                   0x2ec376,0x2ec37f,0x2ea71d,0x2ef0a2):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

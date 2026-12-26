@@ -1240,5 +1240,10 @@
     "kind": "sequence-arrays",
     "sourceRva": "0x00314877",
     "evidence": "NiControllerSequence allocates parallel arrays at +20 and +24. Both carry the element count at -4. Normal teardown passes the matching destructor and 16-byte stride to the reverse loop."
+  },
+  {
+    "kind": "transform-keys",
+    "sourceRva": "0x00382286",
+    "evidence": "The three NiTransformData reads index separate six-slot blocks of the key and byte-width tables. Each of the 13 concrete reader registrations matches the CRT element stride and constructor. Rotation 4 constructs 72-byte XYZ records."
   }
 ]
