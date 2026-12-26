@@ -108,11 +108,14 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         name='archive-streamed.json' if archive else 'winmain-streamed.json'
         if meta['loadIcon']:
             name='load-icon-streamed.json'
+        if meta['throughWindow']:
+            name='window-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
-def check(build, image, chrome, report, packed=False, archive=False, load_icon=False):
+def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False):
+    load_icon=load_icon or window
     archive=archive or load_icon
     wasm=build/'oblivion.wasm'
     def config(name):
@@ -122,7 +125,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     if archive:
         require(packed,'archive checkpoint requires --packed')
         layout=json.loads((ROOT/'generated/post/initializers/initializers.json').read_bytes())['layout']
-    profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon)).encode()
+    profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
+                            throughWindow=window)).encode()
     reads=[]
 
     def template():
@@ -151,6 +155,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         expected=dict(stop='0042D211',pools=24,waits=2,folders=524,archiveBytes=262144,pluginListBytes=14)
     if load_icon:
         expected=dict(stop='LoadIconA',archives=6,archiveBytes=6316032,waits=19,pluginListBytes=14)
+    if window:
+        expected.update(stop='DirectInput8Create',callbacks=7,client=[320,240])
     if packed:
         with TemporaryDirectory() as tmp:
             return packed_check(Path(tmp),wasm,image,chrome,report,routes,profile,expected)
@@ -173,7 +179,8 @@ if __name__=='__main__':
     target=cli.add_mutually_exclusive_group()
     target.add_argument('--archive',action='store_true')
     target.add_argument('--load-icon',action='store_true')
+    target.add_argument('--window',action='store_true')
     args=cli.parse_args()
     if not args.build:
-        args.build=ROOT/('build/post' if args.archive or args.load_icon else 'build/refined')
-    check(args.build,args.image,args.chrome,args.report,args.packed,args.archive,args.load_icon)
+        args.build=ROOT/('build/post' if args.archive or args.load_icon or args.window else 'build/refined')
+    check(args.build,args.image,args.chrome,args.report,args.packed,args.archive,args.load_icon,args.window)

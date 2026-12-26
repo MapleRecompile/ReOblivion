@@ -31,13 +31,17 @@ export async function verifyArchives(w,layout,imports,mount,master=true,throughW
   }};
   const pluginPlan=master?await previewPlugins(measured,['Oblivion.esm']):undefined;
   const messages=[];
-  const services=throughWindow?[{words:n=>n==='DuplicateHandle'?7:undefined,
-    call:()=>({pending:'window created'})}]:[{dll:'user32.dll',words:n=>n==='LoadIconA'?2:undefined,
+  const services=throughWindow?[{dll:'dinput8.dll',words:n=>n==='DirectInput8Create'?5:undefined,
+    call:()=>({pending:'input checkpoint'})}]:[{dll:'user32.dll',words:n=>n==='LoadIconA'?2:undefined,
     call:()=>({pending:'icon checkpoint'})}];
   const rt=createRuntime(w,{layout,imports,profile:{mount:measured,pluginPlan},services});
-  let stop, waits=0;
+  let stop, windowField, waits=0;
   for (let i=0;i<2048;i++) {
     stop=rt.run({limit:2048,observe:throughWindow?r=>{
+      // DirectInput is requested inside the constructor, before the global
+      // singleton points to it. Derive the HWND field from this+0x14.
+      if (r.site===0x404bd0 && r.symbol==='kernel32.dll!DuplicateHandle' && r.handled)
+        windowField=rt.view.getUint32(r.esp+16,true)-12;
       if (r.callback) {
         check(r.symbol==='user32.dll!CreateWindowExA' && r.next===0x405b00 && r.depth===1,
           'unexpected guest callback');
@@ -59,10 +63,18 @@ export async function verifyArchives(w,layout,imports,mount,master=true,throughW
   if (throughWindow) {
     const {windows,callbackDepth,calls}=rt.stats();
     const win=windows[0];
-    check(stop.reason==='window created' && stop.site===0x404bd0 && get(stop.esp)===0x404bdd &&
-      windows.length===1 && win.visible && win.title==='Oblivion' && win.className==='Oblivion' &&
+    check(stop.reason==='input checkpoint' && stop.site===0x6a1e30 &&
+      stop.pc===0xc00090 && rt.registers[4]===stop.esp && stop.esp===0x51ff6b4 &&
+      get(stop.esp)===0x403d2c,'DirectInput8Create '+stop.reason+' at '+stop.pc.toString(16));
+    const iid=get(stop.esp+12),out=get(stop.esp+16);
+    check(get(stop.esp+4)===0x400000 && get(stop.esp+8)===0x800 && !get(stop.esp+20) &&
+      iid===0xa35bf4 && [0xbf798030,0x4da2483a,0x645d99aa,0x009736ed].every((n,i)=>get(iid+i*4)===n) &&
+      out>=0x9000000 && out+4<=layout.guestBytes,'IDirectInput8A arguments');
+    check(rt.stats().threadNames[1]==='Main' && calls['kernel32.dll!RaiseException']===1 &&
+      calls['kernel32.dll!DuplicateHandle']===1,'main thread initialization');
+    check(windows.length===1 && win.visible && win.title==='Oblivion' && win.className==='Oblivion' &&
       win.clientWidth===320 && win.clientHeight===240 && win.thread===1 &&
-      get(get(stop.esp+16)-12)===win.hwnd,'window registration or guest handle');
+      windowField && get(windowField)===win.hwnd,'window registration or guest handle');
     check(callbackDepth===0 && messages.join(',')==='36,129,131,1,24,5,3' &&
       calls['user32.dll!DefWindowProcA']===messages.length &&
       calls['user32.dll!CreateWindowExA']===1,'window callback coverage');
@@ -74,6 +86,6 @@ export async function verifyArchives(w,layout,imports,mount,master=true,throughW
     check(calls['kernel32.dll!'+name]===6,'wrong count '+name);
   const archiveBytes=archives.reduce((n,a)=>n+a.bytes,0);
   check(!searchHandles && readFiles.read===archiveBytes+(master?14:0),'leaked search or wrong transfer');
-  return {stop:throughWindow?'DuplicateHandle':'LoadIconA',
+  return {stop:throughWindow?'DirectInput8Create':'LoadIconA',
     ...throughWindow?{callbacks:messages.length,client:[320,240]}:{},archives:seen.length,archiveBytes,waits,pluginListBytes:readFiles.read-archiveBytes};
 }
