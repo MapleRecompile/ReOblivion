@@ -36,3 +36,20 @@ node tests/host/input.mjs --plugin
 - [测试插件](../tests/host/test_plugin.mjs)为 71 B 的 Check.esp，只有 TES4 文件头和 HEDR、MAST、DATA 子记录。它声明依赖 Oblivion.esm。预检故意先传入插件再传入主文件，生成的列表应为主文件在前。
 - 游戏先查找 `Data\*.esm`，从 Oblivion.esm 读 8,192 + 4,096 B 并核对摘要。再查找 `Data\*.esp`，用同一只读文件服务两次读到完整的 Check.esp。随后按原版带 `.\` 的路径重新打开 Plugins.txt，读取 25 B，逐字节核对两行文件名及 CRLF 后确认 EOF。
 - 这次证明了原版可以发现并读取合成 ESP 和有序列表。尚未验证多个 ESP 的实际应用顺序、游戏内记录覆盖、存档一致性、资源冲突或原生插件。
+
+## 主文件全局变量
+
+[Chrome Worker 实测](../reports/tes4-1.0.228-cb6aa2fb/forms-streamed.json)基于 332,811 个基本块的构建。`--forms` 包含 `--motion`、原版插件扫描和本地只读 Check.esp，继续运行到第一条 CLAS 记录的分派入口 00448D0A。
+
+```sh
+node tests/host/input.mjs --forms --bc
+node tests/host/input.mjs --forms --graphics
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --forms
+```
+
+1. 原版用裸文件名查询依赖。工作目录根下没有 Oblivion.esm 时，FindFirstFileA 返回文件不存在。随后由游戏拼接 Data 路径。宿主不会把裸文件名重定向到 Data。原版也会对自身的路径缓冲区调用 lstrcpyA，宿主确认终止符后返回原指针，部分重叠仍会停止。
+2. 预检和插件扫描已覆盖主文件前 12,288 B。原版记录加载器从偏移 10,240 开始连续执行三次 10,240 B 的读取。检查器只采集异步操作完成后交付给游戏的字节，核对整段摘要。累计读取 43,008 B，扣除 2,048 B 重叠后覆盖前 40,960 B，仍在同一张 64 KiB 缓存页内。
+3. [独立解码器](../tests/host/form_records.mjs)从捕获结果中取主文件区间 [28,041, 31,954)，核对 GRUP 边界和 GLOB 子记录。以 FormID 为键逐条对照游戏数据管理器 +0x74 的链表，检查 EDID、FNAM 和 FLTV 的原始位模式，拒绝重复、遗漏或循环。
+4. 66 条记录全部匹配。其中 60 条经过 00448DED 新增路径，名单中还有 GameYear、GameMonth、GameDay、GameHour、GameDaysPassed 和 TimeScale 六个时间变量。首条 CLAS 的 FormID 为 0xCF06。
+
+该检查只覆盖锁定主文件中的首个未压缩 GLOB 组。仍需用带实际记录的 ESP 单独验证覆盖优先级。

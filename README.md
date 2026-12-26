@@ -20,7 +20,7 @@
 
 [片头线程诊断](docs/threads.md#片头线程与媒体缺失诊断)在解码器不可用时验证原版对四个片头的失败处理。此选项默认关闭，未实现 Bink 解码和声音输出。
 
-在上述诊断模式下，[加载界面检查点](docs/renderer.md#加载界面资源)已验证原版创建 LoadingMenu、登记编号 1007，在 Chrome 读回累计 94 层纹理，并成功绑定首个渲染目标。后续已验证[深度清屏与光照状态](docs/renderer.md#首次深度清屏与光照)，以及[前两次原版索引绘制](docs/renderer.md#首次索引绘制)。[加载界面首帧](docs/renderer.md#加载界面首帧)已在 Chrome Worker 内执行 10 次原版绘制并调用 Present，画布与后缓冲的 307,200 个像素一致。随后已运行到[第二次呈现与天空模型加载](docs/renderer.md#第二帧与天空模型)，并核对了[云层模型和两张云纹理](docs/renderer.md#云层模型与纹理)。Chrome Worker 已验证 [Havok 初始化](docs/renderer.md#havok-初始化)中的 246 个注册表键值对和主线程内存区。随后已通过[物理世界交接和网格初始化](docs/renderer.md#物理世界与网格)以及[原版 ESP 枚举与读取](docs/mod-preview.md#原版插件扫描)。[刚体运动对象](docs/renderer.md#刚体运动对象)的两个速度向量已通过逐字节核对。尚未进入可交互的主菜单。
+在上述诊断模式下，[加载界面检查点](docs/renderer.md#加载界面资源)已验证原版创建 LoadingMenu、登记编号 1007，在 Chrome 读回累计 94 层纹理，并成功绑定首个渲染目标。后续已验证[深度清屏与光照状态](docs/renderer.md#首次深度清屏与光照)，以及[前两次原版索引绘制](docs/renderer.md#首次索引绘制)。[加载界面首帧](docs/renderer.md#加载界面首帧)已在 Chrome Worker 内执行 10 次原版绘制并调用 Present，画布与后缓冲的 307,200 个像素一致。随后已运行到[第二次呈现与天空模型加载](docs/renderer.md#第二帧与天空模型)，并核对了[云层模型和两张云纹理](docs/renderer.md#云层模型与纹理)。Chrome Worker 已验证 [Havok 初始化](docs/renderer.md#havok-初始化)中的 246 个注册表键值对和主线程内存区。随后已通过[物理世界交接和网格初始化](docs/renderer.md#物理世界与网格)以及[原版 ESP 枚举与读取](docs/mod-preview.md#原版插件扫描)。[刚体运动对象](docs/renderer.md#刚体运动对象)的两个速度向量已通过逐字节核对。已从主文件读取并核对[全部 66 条全局变量](docs/mod-preview.md#主文件全局变量)。尚未进入可交互的主菜单。
 
 在已经生成下文的 A4 基线、完成环境配置后运行以下命令。
 
