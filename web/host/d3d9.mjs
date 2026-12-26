@@ -2,7 +2,8 @@
 // host monitor identifiers. Unsupported device methods retain the guest call.
 const invalid=0x8876086c, unavailable=0x8876086a;
 const name='IDirect3D9';
-const modes=[[800,600],[1024,768]];
+// The original English INI selects 640x480 fullscreen on first boot.
+const modes=[[640,480],[800,600],[1024,768]];
 const abi=[['RegisterSoftwareDevice',2],['GetAdapterCount',1],['GetAdapterIdentifier',4],
   ['GetAdapterModeCount',3],['EnumAdapterModes',5],['GetAdapterDisplayMode',3],
   ['CheckDeviceType',6],['CheckDeviceFormat',7],['CheckDeviceMultiSampleType',7],
@@ -65,7 +66,7 @@ export function direct3D(com,{bc=false,limits={}}={}) {
       }
       case 'GetAdapterModeCount': return b===22?modes.length:0;
       case 'EnumAdapterModes': return b===22?display(d,c,frame):invalid;
-      case 'GetAdapterDisplayMode': return display(b,1,frame);
+      case 'GetAdapterDisplayMode': return display(b,modes.length-1,frame);
       case 'GetAdapterMonitor': return 0x66000000;
       case 'CreateDevice': return {pending:'D3D9 device creation'};
     }

@@ -30,12 +30,14 @@ test('D3D9 adapter enumeration bounds, mode layout, failure and final release',(
   assert.equal(invoke(5,0,0,p),0);
   assert.equal(guest[p-1],0xcc);
   assert.equal(guest[p+1100],0xcc);
-  assert.equal(invoke(6,0,22),2);
+  assert.equal(invoke(6,0,22),3);
   assert.equal(invoke(6,0,0xffff),0);
   const mode=()=>[0,4,8,12].map(i=>api.get(p+i));
   assert.equal(invoke(7,0,22,0,p),0);
+  assert.deepEqual(mode(),[640,480,60,22]);
+  assert.equal(invoke(7,0,22,1,p),0);
   assert.deepEqual(mode(),[800,600,60,22]);
-  assert.equal(invoke(7,0,22,2,p),0x8876086c);
+  assert.equal(invoke(7,0,22,3,p),0x8876086c);
   assert.deepEqual(mode(),[800,600,60,22]);
   assert.equal(invoke(8,0,p),0);
   assert.deepEqual(mode(),[1024,768,60,22]);
