@@ -17,7 +17,7 @@ from tools.analyze.renderer import (original_instructions, ni_table, render_stat
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
                                     extended_instructions, constant_maps, shader_family, shader_objects,
-                                    default_effects, rendered_texture, target_sizes)
+                                    default_effects, rendered_texture, target_sizes, verify_ni_type)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -334,6 +334,25 @@ def verify_seed(image,row,starts,mapping):
                 ins(caller)==('call',hex(BASE+dispatch)) and
                 ins(caller+(7 if cleanup==12 else 5))==('add','esp, 0xc' if cleanup==12 else 'esp, 8'),
                 'bad file handler registration')
+    elif row['kind']=='ni-type-query':
+        # A shared base destructor cannot bound the entire derived table.
+        # Verify just the slot whose result is compared to the CRT descriptor.
+        table=int(row['tableVA'],16)
+        init=int(row['crtRva'],16)
+        require(table%4==0 and inside(RDATA,table-BASE,8) and
+                ins(source)==('mov',f'dword ptr [esi], {table:#x}') and
+                ins(source+6)==('mov','eax, esi') and word(image.data,table-BASE+4)==BASE+pc,
+                'bad type query receiver')
+        desc=verify_ni_type(image,row['class'],ins,init,pc)
+        require(ins(0x181888)==('push','eax') and ins(0x181889)==('push',hex(desc)) and
+                ins(0x18188e)==('call','0x554950') and ins(0x181893)==('add','esp, 8') and
+                ins(0x154951)==('mov','esi, dword ptr [esp + 0xc]') and
+                ins(0x15495d)==('mov','eax, dword ptr [esi]') and ins(0x15495f)==('mov','ecx, esi') and
+                ins(0x154961)==('call','dword ptr [eax + 4]') and
+                ins(0x154968)==('mov','ecx, dword ptr [esp + 8]') and
+                ins(0x154970)==('cmp','eax, ecx') and ins(0x154972)==('je','0x554985') and
+                ins(0x154974)==('mov','eax, dword ptr [eax + 4]') and ins(0x154979)==('jne','0x554970'),
+                'unverified type query')
     elif row['kind']=='thread-entry':
         imports={int(i['iatRva'],16)+BASE:(i['dll'],i['name'],i['stackWords'])
                  for i in json.loads((pe.CONFIG/'imports.json').read_bytes())}

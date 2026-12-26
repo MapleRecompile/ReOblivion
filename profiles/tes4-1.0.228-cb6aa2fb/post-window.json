@@ -826,5 +826,14 @@
     "rva": "0x00010900",
     "sourceRva": "0x0001093C",
     "evidence": "00410930 forwards the movie list to CreateThread with CREATE_SUSPENDED and a stack-local thread id. The handle stored at 00AD5448 is resumed at 0041098C. The entry calls 00410800, conditionally clears the same handle, and returns zero with ret 4."
+  },
+  {
+    "kind": "ni-type-query",
+    "class": "NiTriShape",
+    "rva": "0x0032BF90",
+    "tableVA": "0x00A3E100",
+    "sourceRva": "0x0032BF6F",
+    "crtRva": "0x005CB880",
+    "evidence": "00581889 passes 00B48DAC to the type test at 00554950. It queries slot 1 and follows the parent chain. The constructor at 0072BF6F installs the same table whose getter returns the descriptor initialized for NiTriShape. Only this getter is selected."
   }
 ]
