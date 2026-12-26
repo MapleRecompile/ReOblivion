@@ -299,7 +299,13 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     require(result.get('result')==expected,'packed Worker mismatch: '+response[:512])
     if meta['menuFrame']:
         frame=result.get('menuFrame',{})
-        count=120 if meta['menuRun'] else 1
+        count=55 if meta['options'] else 120 if meta['menuRun'] else 1
+        if meta['options']:
+            opt=frame.get('options',{})
+            require(opt.get('returned') and opt['bound']==[2,5,6,7,8,9] and opt['openDraws']>19 and
+                    opt['calls']==[[0x5af330,0x575bc1,1044,5],[0x5a8050,0x575ac0,1044,5],
+                                   [0x5aee00,0x5a80ff],[0x5aefb0,0x575ac0,1015,2]],
+                    'missing Options route')
         require(frame.get('frames')==count and frame['presents']-frame['first']+1==count and
                 frame['checkedTotal']==count*640*480 and frame['totalDraws']>=count and
                 frame['minVisible']>0 and frame['minBins']>1 and frame['maxBin']<640*480-1000,
@@ -442,14 +448,17 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='override-streamed.json'
         if meta['menuFrame']:
             name='menu-run-streamed.json' if meta['menuRun'] else 'menu-frame-streamed.json'
+        if meta['options']:
+            name='options-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False):
-    menu_frame=menu_frame or menu_run
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False):
+    require(not (options and menu_run),'use separate Options and menu runs')
+    menu_frame=menu_frame or menu_run or options
     override=override or menu_frame
     forms=forms or override
     motion=motion or forms
@@ -490,7 +499,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options)).encode()
     reads=[]
 
     def template():
@@ -523,7 +532,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     if forms:
         paths+=['tests/host/form_records.mjs']
     if menu_frame:
-        paths+=['tools/graph_fixture.mjs','tools/hud_snapshot.mjs','tests/host/menu_layers.mjs','tests/host/menu_frame.mjs']
+        paths+=['tools/graph_fixture.mjs','tools/hud_snapshot.mjs','tools/menu_input.mjs','tests/host/menu_layers.mjs','tests/host/menu_frame.mjs']
     if diagnose_intro:
         paths+=['tools/bink_fixture.mjs']
     for name in paths:
@@ -595,6 +604,7 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
+    target.add_argument('--options',action='store_true',help='Exercise the original Options and Return handlers')
     target.add_argument('--menu-run',action='store_true',help='Check 120 consecutive menu swaps with live tile ownership')
     target.add_argument('--menu-frame',action='store_true',help='Verify the first menu color clear and swap image with the graph class unavailable')
     target.add_argument('--override',action='store_true',help='Verify an ESP override and new global after the master')
@@ -607,6 +617,6 @@ if __name__=='__main__':
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

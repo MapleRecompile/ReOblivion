@@ -1,10 +1,12 @@
 // Browser diagnostic only. Keep the native menu traversal and drawing intact.
 import {unavailableGraph} from '../../tools/graph_fixture.mjs';
 import {menuLayers} from './menu_layers.mjs';
+import {optionsRoute} from '../../tools/menu_input.mjs';
 import {mainMenuRun} from '../../tools/hud_snapshot.mjs';
 
 export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null) {
-  if (![1,120].includes(count)) throw RangeError('invalid menu frame count');
+  const route=count===55?optionsRoute(w,layout.regions.heap):null;
+  if (![1,55,120].includes(count)) throw RangeError('invalid menu frame count');
   const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
   const result={},extra=new Map();
   let tracking=false;
@@ -83,6 +85,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       if (!frames) first=presents;
       frames++;
       totalDraws+=draws;
+      route?.present(rt,frames,draws);
       const enc=device.createCommandEncoder();
       const images=[target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()];
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
@@ -107,6 +110,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       }
       if (!captured) throw Error('missing menu Present '+presents+' draws='+draws);
       await readback();
+      if (route) result.options=route.result;
       Object.assign(result,layers?.result,{presents,clears,draws,scissored,first,frames,totalDraws,
         minVisible,minBins,maxBin,checkedTotal:frames*pixels,
         graphUnavailable:graph.events.length,
@@ -116,5 +120,5 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       out.destroy();
     }
   }
-  return {provider:graph.provider,run,result,mount:tracked};
+  return {provider:graph.provider,route,run,result,mount:tracked};
 }

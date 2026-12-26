@@ -15,7 +15,8 @@ export async function verifyInput(w,layout,imports,mount,
   const bink=diagnoseIntro?(await import('../../tools/bink_fixture.mjs')).unavailableBink(w,imports):null;
   if (bink) services.push(bink.provider);
   if (menuFrame) services.push(menuFrame.provider);
-  const rt=createRuntime(w,{layout,imports,services,graphicsProfile,profile:{mount,pluginPlan}});
+  if (menuFrame?.route) services.push(menuFrame.route.provider);
+  const rt=createRuntime(menuFrame?.route?.driver??w,{layout,imports,services,graphicsProfile,profile:{mount,pluginPlan}});
   const get=p=>rt.view.getUint32(p,true);
   const types=[],results=[],audio=[];
   let stop,pointer,primary;
