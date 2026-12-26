@@ -1154,5 +1154,10 @@
     "rva": "0x000E4950",
     "sourceRva": "0x000E4E71",
     "evidence": "A temporary pointer array is sorted with a cdecl callback comparing unsigned dwords at +4 in descending order."
+  },
+  {
+    "kind": "record-factory",
+    "sourceRva": "0x0009D217",
+    "evidence": "A selector in 3..7 dispatches to five checked allocation and construction pairs. A store to FS:[0] separates the unsigned compare and branch."
   }
 ]

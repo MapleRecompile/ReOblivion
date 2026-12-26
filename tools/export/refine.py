@@ -707,6 +707,29 @@ def menu_ids(image,constructors,call,ins):
         yield getter,va-BASE
 
 
+def record_factory(image,graph,ins):
+    # The SEH registration store does not modify the index or CMP flags.
+    require(ins(0x9d1f6)==('mov','ecx, dword ptr [esp + 4]') and
+            ins(0x9d202)==('add','ecx, -3') and ins(0x9d205)==('xor','eax, eax') and
+            ins(0x9d207)==('cmp','ecx, 4') and ins(0x9d20a)==('mov','dword ptr fs:[0], esp') and
+            ins(0x9d211)==('ja','0x49d31d') and
+            ins(0x9d217)==('jmp','dword ptr [ecx*4 + 0x49d330]'),'bad record factory guard')
+    table=0x9d330
+    require(not any(graph.sizes[table:table+20]),'record factory overlap')
+    cases=[(0x9d21e,16,0x49e130),(0x9d253,16,0x49d6f0),(0x9d288,12,0x49cbc0),
+           (0x9d2b9,12,0x49c380),(0x9d2ea,20,0x49e0d0)]
+    for i,(start,size,ctor) in enumerate(cases):
+        end=cases[i+1][0] if i+1<len(cases) else 0x9d31b
+        ops=[(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[start:end],BASE+start)]
+        require(word(image.data,table+4*i)==BASE+start and
+                ops[:2]==[('push',hex(size)),('call','0x401ea0')] and
+                [arg for op,arg in ops if op=='call']==['0x401ea0',hex(ctor)] and
+                ('je','0x49d31b') in ops,'bad record allocation or constructor')
+    graph.sizes[table:table+20]=bytes([TABLE])*20
+    for start,_,_ in cases:
+        graph.add(start,'record-factory',0x9d217)
+
+
 def form_lists(image,graph,ins):
     # The unsigned range is form types 4..67. A compact byte map routes
     # unlisted types to the same fallback as the outer guard.
@@ -880,6 +903,10 @@ def extend(image,mapping,seeds):
             require(menus is None,'duplicate menu factory')
             menus=menu_factory(image,g,seed,original_instructions(image,starts,mapping))
             id_call=int(seed['idCallRva'],16)
+            continue
+        if seed['kind']=='record-factory':
+            require(seed['sourceRva']=='0x0009D217','unexpected record factory')
+            record_factory(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='form-lists':
             require(seed['sourceRva']=='0x00048CDB','unexpected form list switch')
