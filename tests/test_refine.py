@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import verify_seed, extend, ni_table, renderer_maps, texture_formats
+from tools.export.refine import verify_seed, extend, ni_table, renderer_maps, texture_formats, source_formats, original_instructions
 
 
 class Evidence(unittest.TestCase):
@@ -222,3 +222,24 @@ class Evidence(unittest.TestCase):
         self.assertEqual(min(targets),0x2c8378)
         with self.assertRaises(ValueError):
             texture_formats(image,g)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_source_format_guard_must_dominate_and_preserve_the_index(self):
+        image, _, _ = pe.load()
+        mapping={pe.hx(0x338cd3):dict(endRva='338cd9'),pe.hx(0x339110):dict(endRva='339116')}
+        ins=original_instructions(image,[0x338cd3,0x339110],mapping)
+        targets=set()
+        g=SimpleNamespace(sizes=bytearray(0x300000),switch_sites={0x2d8abc},direct={0x2d8ab8},
+                          add=lambda r,k,s:targets.add(r))
+        with self.assertRaises(ValueError):
+            source_formats(image,g,ins)
+        g.direct.clear()
+        for at in (0x2d8ab9,0x2d9080,0x338ef9):
+            data=bytearray(image.data)
+            data[at]^=0x80
+            with self.assertRaises(ValueError):
+                source_formats(SimpleNamespace(data=data,md=image.md),g,ins)
+        self.assertFalse(targets)
+        source_formats(image,g,ins)
+        self.assertEqual(len(targets),10)
+        self.assertIn(0x338ef0,targets)

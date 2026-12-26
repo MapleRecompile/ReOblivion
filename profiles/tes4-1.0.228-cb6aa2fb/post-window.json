@@ -233,5 +233,10 @@
     "sourceRva": "0x002F36D0",
     "crtRva": "0x005CA230",
     "evidence": "After querying the texture formats, 006F39A4 dispatches slot +5C on a source texture. The method calls the active renderer at slot +104."
+  },
+  {
+    "kind": "source-formats",
+    "rva": "0x002D8ABC",
+    "evidence": "NiSourceTexture selects from 15 input types and nine fallback paths. After the guarded byte lookup EBX is restored before the indexed jump via EDX. The singleton at 00B49318 compares two pixel descriptions through slot +C."
   }
 ]

@@ -278,6 +278,39 @@ def copy_tables(image,graph,delta=0):
             graph.add(target,'copy-table',r)
 
 
+def source_formats(image,graph,ins):
+    # MOV EBX,[ESP+24] restores a caller pointer after the byte lookup.
+    # It cannot change EDX, which indexes the second table.
+    def code(a,b):
+        return [(op,x) for _,_,op,x in image.md.disasm_lite(image.data[a:b],BASE+a)]
+    site=0x2d8abc
+    require(site in graph.switch_sites and code(0x2d8aa8,site+7)==[
+            ('cmp','ebx, 0xe'),('ja','0x6d9050'),('movzx','edx, byte ptr [ebx + 0x6d9080]'),
+            ('mov','ebx, dword ptr [esp + 0x24]'),('jmp','dword ptr [edx*4 + 0x6d905c]')] and
+            not any(a in graph.direct for a in (0x2d8aab,0x2d8ab1,0x2d8ab8,site)),
+            'unverified source format dispatch')
+    table=0x2d905c
+    targets=[word(image.data,table+i*4)-BASE for i in range(9)]
+    require(set(image.data[0x2d9080:0x2d908f])==set(range(9)) and
+            all(site+7<=t<=0x2d9050 for t in targets) and len(set(targets))==9 and
+            targets[-1]==0x2d9050 and not any(graph.sizes[table:table+51]),
+            'invalid format fallback table')
+    # Confirm the returned singleton and the argument order of its matcher.
+    require(ins(0x338cd3)==('mov','dword ptr [esi], 0xa3efc4') and
+            ins(0x339110)==('mov','eax, dword ptr [0xb49318]') and
+            word(image.data,0x63efc4+12)==0x738ef0 and
+            code(0x2d89ed,0x2d89f4)==[('call','0x739110'),('mov','esi, eax')] and
+            code(0x2d8a2b,0x2d8a34)==[('mov','eax, dword ptr [esi]'),('push','ebx'),('push','edi'),
+                    ('mov','ecx, esi'),('call','dword ptr [eax + 0xc]')] and
+            code(0x338ef0,0x338f01)==[('mov','eax, dword ptr [esp + 8]'),
+                    ('mov','ecx, dword ptr [esp + 4]'),('push','eax'),('call','0x738c00'),
+                    ('ret','8')],'invalid source format matcher')
+    graph.sizes[table:table+51]=bytes([TABLE])*51
+    for t in targets:
+        graph.add(t,'source-format',site)
+    graph.add(0x338ef0,'format-matcher',0x2d8a31)
+
+
 def texture_formats(image,graph):
     # There are two predecessors. Eager validation includes the final alias
     # at index 22 allowed by JA, even though the back edge uses JB (0..21).
@@ -359,10 +392,15 @@ def extend(image,mapping,seeds):
             if r is not None and r<g.text[1]:
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
+    match_formats=False
     approved_switches=set()
     for seed in seeds:
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
+            continue
+        if seed['kind']=='source-formats':
+            require(seed['rva']=='0x002D8ABC' and not match_formats,'different source format dispatch')
+            match_formats=True
             continue
         if seed['kind']=='texture-formats':
             require(seed['rva']=='0x002C8371','different texture format dispatch')
@@ -413,6 +451,9 @@ def extend(image,mapping,seeds):
     # Traverse direct edges only. New switch and callback roots require their
     # own evidence instead of guessing additional table spans.
     g.walk()
+    if match_formats:
+        source_formats(image,g,original_instructions(image,starts,mapping))
+        g.walk()
     if approved_switches:
         require(approved_switches<=g.switch_sites.keys(),'unseen switch site')
         g.switch_sites={i:g.switch_sites[i] for i in approved_switches}
