@@ -88,6 +88,17 @@ class LoadingTraceTests(unittest.TestCase):
             self.assertEqual({r['name'] for r in top[:3]},
                              {'kernel32.dll!'+s for s in ('GetLastError','SetLastError','TlsGetValue')})
 
+    def test_reader_cleanup_capture(self):
+        local=json.loads((REPORT/'readers-local-trace.json').read_bytes())
+        stop=local['stop']
+        self.assertEqual((stop['thread'],stop['pc'],stop['returnPC']),(3,'0x809680','0x7b5ea4'))
+        self.assertEqual(stop['copies'],3)
+        candidate=stop['candidates'][0]
+        self.assertEqual((candidate['base'],candidate['offset']),('0xa4f1b0',12))
+        self.assertEqual(local['frames']['strips'],98)
+        self.assertEqual(local['presentCalls']-local['startPresent'],97)
+        self.assertEqual(len(local['pageReuse']['firstUse']['intervals']),97)
+
     def test_two_surface_paths(self):
         successful=json.loads((REPORT/'bc3-local-trace.json').read_bytes())
         missing=json.loads((REPORT/'surface-null-local-trace.json').read_bytes())
