@@ -650,6 +650,38 @@ def menu_ids(image,constructors,call,ins):
         yield getter,va-BASE
 
 
+def four_receivers(image,graph,ins):
+    # The two register saves preserve the flags from CMP. The old graph
+    # already contains the indirect jump, but none of its in-range arms.
+    require(ins(0x25e185)==('cmp','ebx, 3') and ins(0x25e188)==('push','esi') and
+            ins(0x25e189)==('push','edi') and ins(0x25e18a)==('ja','0x65e1a6') and
+            ins(0x25e18c)==('jmp','dword ptr [ebx*4 + 0x65e1d8]') and
+            ins(0x25e1a6)==('xor','esi, esi'),'bad receiver switch')
+    table=0x25e1d8
+    require(not any(graph.sizes[table:table+16]),'receiver table overlap')
+    targets=[0x25e193,0x25e198,0x25e19c,0x25e1a1]
+    for i,(start,end) in enumerate(zip(targets,targets[1:]+[0x25e1a6])):
+        head=[('lea','esi, [ecx + 0x68]'),('mov','esi, ecx'),
+              ('lea','esi, [ecx + 0xc]'),('lea','esi, [ecx + 0x18]')][i]
+        require(word(image.data,table+4*i)==BASE+start and
+                [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[start:end],BASE+start)]==
+                [head,('jmp','0x65e1a8')],'bad receiver arm')
+    # Only the default sets ESI to null. Re-enter the shared call after
+    # that instruction so a valid receiver survives the join.
+    old=0x25e1a6
+    require(old in graph.known and not any(graph.leaders[old+1:old+13]) and
+            ins(old+2)==('mov','edi, dword ptr [esp + 0x10]') and
+            ins(old+6)==('mov','ecx, edi') and ins(old+8)==('call','0x6454b0'),
+            'bad receiver join')
+    graph.known.remove(old)
+    graph.sizes[old:old+13]=bytes(13)
+    graph.leaders[old]=0
+    graph.add(old,'receiver-default',0x25e18a)
+    graph.sizes[table:table+16]=bytes([TABLE])*16
+    for target in targets:
+        graph.add(target,'four-receivers',0x25e18c)
+
+
 def format_table(image,graph):
     # This CRT parser uses PUSH/POP to load the bound and stores the state
     # between CMP and JA. The generic switch matcher requires adjacent CMP/JA.
@@ -743,6 +775,10 @@ def extend(image,mapping,seeds):
             require(menus is None,'duplicate menu factory')
             menus=menu_factory(image,g,seed,original_instructions(image,starts,mapping))
             id_call=int(seed['idCallRva'],16)
+            continue
+        if seed['kind']=='four-receivers':
+            require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
+            four_receivers(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
@@ -1123,6 +1159,10 @@ def refine(src,dest,post=False):
         shared=[(r,kind) for r,_,kind,_ in blocks if 0x17bd55<=r<0x17bd6a]
         require(shared==[(0x17bd55,'fallthrough'),(0x17bd58,'return')],'bad menu epilogue split')
         replaced.add(0x17bd55)
+    if any(s['kind']=='four-receivers' for s in seeds):
+        shared=[(r,kind) for r,_,kind,_ in blocks if 0x25e1a6<=r<0x25e1b3]
+        require(shared==[(0x25e1a6,'fallthrough'),(0x25e1a8,'call')],'bad receiver join split')
+        replaced.add(0x25e1a6)
     additions=defaultdict(list)
     for row in blocks+queries:
         i=bisect_right(keys,row[0])-1

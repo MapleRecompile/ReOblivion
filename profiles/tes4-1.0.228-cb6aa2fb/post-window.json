@@ -1073,5 +1073,10 @@
     "sourceRva": "0x000B4A89",
     "rva": "0x000B45D0",
     "evidence": "At 004B4AA4 the CRT initializes three 16-byte tables at this+8, immediately before the field at +38. Each constructor passes 37 to 004B4310."
+  },
+  {
+    "kind": "four-receivers",
+    "sourceRva": "0x0025E18C",
+    "evidence": "After the initial master and Plugins.txt reads, 0065E185 bounds EBX to 0..3 and branches through 0065E1D8. All four selections join the receiver check at 0065E1A8."
   }
 ]
