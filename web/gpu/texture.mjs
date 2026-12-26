@@ -41,10 +41,11 @@ export function region(layout,level,rect) {
 // Queue submission snapshots the source before returning to the guest.
 // X8 has no alpha channel. Fill only the outgoing copy, leaving guest bytes
 // and row padding untouched. No staging buffer or readback on the hot path.
-export function gpuTexture(device,layout) {
+export function gpuTexture(device,layout,render=false) {
   const {width,height,gpuFormat,opaque,levels}=layout;
   const texture=device.createTexture({size:[width,height],format:gpuFormat,mipLevelCount:levels.length,
-    usage:GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING});
+    usage:GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING |
+      (render?GPUTextureUsage.RENDER_ATTACHMENT:0)});
   function upload(mipLevel,rect,source) {
     const {x,y,width,height,rows,rowBytes,pitch,length}=rect;
     if (source.length!==length) throw RangeError('incomplete texture upload');

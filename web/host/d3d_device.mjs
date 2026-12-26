@@ -134,7 +134,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           put(b,swap);
           return 0;
         case 'Reset': {
-          if (scene || swap || attachments.some(Boolean) || t!==thread) return invalid;
+          if (scene || swap || textures.hasTargets() || attachments.some(Boolean) || t!==thread) return invalid;
           const next=read(a,hwnd,frame);
           if (!next) return invalid;
           const result=target.resize(next[0],next[1]);

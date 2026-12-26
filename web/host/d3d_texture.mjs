@@ -19,19 +19,30 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
   const {guest,get,put,span,retain,drop}=com;
   const resources=new Map();
   const side=Math.min(4096,limits.maxTextureDimension2D??4096);
-  let created=0,cpuBytes=0,uploads=0,uploadedBytes=0;
+  let created=0,cpuBytes=0,uploads=0,uploadedBytes=0,targets=0,targetBytes=0;
   function create(device,target,args,frame,initialize) {
     const [w,h,count,usage,format,pool,out,handle]=args;
     if (!span(out,4,frame)) return invalid;
-    if (handle || usage || (pool!==1 && pool!==2))
+    const render=usage===1;
+    if (handle || (!render && (usage || (pool!==1 && pool!==2))))
       return {pending:'unsupported D3D9 texture usage or pool'};
+    if (render && (pool!==0 || initialize || ![21,22,32,33].includes(format))) return invalid;
     const layout=textureLayout(w,h,count,format,bc,side);
     if (!layout) return invalid;
-    if (!reserve || (pool===1 && !target.createTexture)) return {pending:'missing D3D9 texture storage'};
-    const backing=reserve(layout.bytes);
-    if (!backing) return exhausted;
-    const {ptr}=backing,{levels}=layout;
-    let gpu,copy,self,priority=0,lod=0;
+    const {levels}=layout;
+    let backing,ptr,gpu,copy,self,priority=0,lod=0;
+    if (render) {
+      if (!target.createRenderTexture) return {pending:'missing D3D9 render target storage'};
+      if (target.lost()) return 0x88760868;
+      gpu=target.createRenderTexture(layout);
+      if (!gpu) return exhausted;
+      if (gpu.pending) return gpu;
+    } else {
+      if (!reserve || (pool===1 && !target.createTexture)) return {pending:'missing D3D9 texture storage'};
+      backing=reserve(layout.bytes);
+      if (!backing) return exhausted;
+      ptr=backing.ptr;
+    }
     const locked=()=>levels.some(l=>l.lock);
     function upload(i,rect) {
       gpu.upload(i,rect,guest.subarray(ptr+rect.start,ptr+rect.start+rect.length));
@@ -50,7 +61,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     }
     function lock(i,out,rectPtr,flags,frame) {
       const l=levels[i];
-      if (!l || l.lock || !span(out,8,frame) || (out<ptr+layout.bytes && ptr<out+8) ||
+      if (render || !l || l.lock || !span(out,8,frame) || (out<ptr+layout.bytes && ptr<out+8) ||
           flags&~(readOnly|noDirty|0x800)) return invalid;
       const rect=parse(l,rectPtr,frame);
       if (!rect) return invalid;
@@ -117,7 +128,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
         case 'PreLoad': copy?.ensure(); return 0;
         case 'AddDirtyRect': {
           const rect=parse(levels[0],a,f);
-          if (!rect || locked()) return invalid;
+          if (render || !rect || locked()) return invalid;
           if (copy?.resident) upload(0,rect);
           return 0;
         }
@@ -125,9 +136,15 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     }
     function dispose() {
       resources.delete(self);
-      copy?.dispose();
-      backing.dispose();
-      cpuBytes-=layout.bytes;
+      if (render) {
+        destroy();
+        targets--;
+        targetBytes-=layout.bytes;
+      } else {
+        copy?.dispose();
+        backing.dispose();
+        cpuBytes-=layout.bytes;
+      }
       drop(device);
     }
     try {
@@ -140,13 +157,14 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       self=com.make(texture,run,dispose);
     } catch (e) {
       gpu?.destroy();
-      backing.dispose();
+      backing?.dispose();
       throw e;
     }
     retain(device);
     resources.set(self,{copy,layout});
     created++;
-    cpuBytes+=layout.bytes;
+    if (render) { targets++; targetBytes+=layout.bytes; }
+    else cpuBytes+=layout.bytes;
     put(out,self);
     return 0;
   }
@@ -154,5 +172,6 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     for (const {copy} of resources.values()) copy?.evict();
     return 0;
   }
-  return {create,evict,stats:()=>({live:resources.size,created,cpuBytes,uploads,uploadedBytes})};
+  return {create,evict,hasTargets:()=>targets!==0,
+    stats:()=>({live:resources.size,created,cpuBytes,uploads,uploadedBytes,targets,targetBytes})};
 }

@@ -7,6 +7,7 @@ export function display(device,canvas) {
   if (!context) throw Error('no WebGPU canvas');
   const format='bgra8unorm', depthFormat='depth24plus-stencil8';
   let current,stage,lost=false;
+  const allocations=new Map();
   const release=row=>{row?.color?.destroy();row?.depth?.destroy();};
   device.lost.then(()=>{lost=true;});
   const configure=(width,height)=>{
@@ -78,11 +79,41 @@ export function display(device,canvas) {
     device.queue.submit([encoder.finish()]);
     return 0;
   }
+  // Scope validation and OOM separately. Do not publish the COM object
+  // until both resolve. Calls retried after a yield claim the allocation once.
+  function createRenderTexture(layout) {
+    const key=[layout.width,layout.height,layout.format,layout.levels.length].join('/');
+    let row=allocations.get(key);
+    if (!row) {
+      row={};
+      allocations.set(key,row);
+      device.pushErrorScope('out-of-memory');
+      device.pushErrorScope('validation');
+      try { row.gpu=gpuTexture(device,layout,true); }
+      catch (e) { row.error=e; }
+      row.ready=Promise.all([device.popErrorScope(),device.popErrorScope()]).then(([validation,oom])=>{
+        row.error??=validation;
+        row.oom=oom;
+        row.done=true;
+        if (allocations.get(key)!==row) row.gpu?.destroy();
+      });
+    }
+    if (!row.done) return {pending:'io',ready:row.ready};
+    allocations.delete(key);
+    if (row.error || row.oom) {
+      row.gpu?.destroy();
+      if (row.error) throw Error('WebGPU render texture: '+row.error.message);
+      return null;
+    }
+    return row.gpu;
+  }
   function close() {
+    for (const row of allocations.values()) if (row.done) row.gpu?.destroy();
+    allocations.clear();
     release(current);
     if (stage?.done) release(stage);
     current=stage=undefined;
     context.unconfigure();
   }
-  return {resize,clear,present,close,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
+  return {resize,clear,present,close,createRenderTexture,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
 }

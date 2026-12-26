@@ -239,7 +239,7 @@ test('managed mip surfaces alias the texture lock, respect pitch and release the
   assert.equal(call(tex,19,[0,p,0,0x10]),0);
   assert.equal(get(p+4)+9,pixels);
   assert.equal(call(s,14,[]),0);
-  assert.deepEqual(stats(),{created:1,live:1,cpuBytes:32,uploads:1,uploadedBytes:6});
+  assert.deepEqual(stats(),{created:1,live:1,cpuBytes:32,uploads:1,uploadedBytes:6,targets:0,targetBytes:0});
   assert.equal(call(tex,2,[]).eax,1);
   assert.equal(call(s,2,[]).eax,0);
   assert.equal(destroyed(),1);
@@ -423,3 +423,54 @@ for (const [slot,version,stage] of [[91,0xfffe0200,'vs'],[106,0xffff0200,'ps']])
     assert.equal(dev(2).eax,0);
   });
 }
+
+test('offscreen texture is GPU-only and its level view keeps Reset blocked until final release',()=>{
+  const {heap,dev,call,stats,put,get,target}=textureFixture();
+  let allocated=0,destroyed=0;
+  const create=(pool=0,format=21)=>dev(23,640,480,1,1,format,pool,out+4,0);
+  target.createRenderTexture=layout=>{
+    assert.equal(layout.bytes,640*480*4);
+    allocated++;
+    return {destroy:()=>destroyed++};
+  };
+  assert.equal(create(1),invalid);
+  assert.equal(create(0,0x31545844),invalid);
+  assert.equal(create(),0);
+  const tex=get(out+4);
+  assert.equal(heap.stats().used,0);
+  assert.equal(call(tex,17,[0,out+16]),0);
+  assert.deepEqual(Array.from({length:8},(_,i)=>get(out+16+4*i)),[21,1,1,0,0,0,640,480]);
+  assert.equal(call(tex,18,[0,out+8]),0);
+  const surface=get(out+8);
+  put(out+12,42);
+  assert.equal(call(tex,19,[0,out+12,0,0]),invalid);
+  assert.equal(call(surface,13,[out+12,0,0]),invalid);
+  assert.equal(call(tex,21,[0]),invalid);
+  assert.equal(get(out+12),42);
+  assert.equal(dev(5),0);
+  assert.equal(call(tex,9,[]),0);
+  assert.deepEqual(stats(),{live:1,created:1,cpuBytes:0,uploads:0,uploadedBytes:0,targets:1,targetBytes:1228800});
+  assert.equal(call(tex,2,[]).eax,1);
+  assert.equal(dev(16,p),invalid);
+  assert.equal(destroyed,0);
+  assert.equal(call(surface,2,[]).eax,0);
+  assert.equal(destroyed,1);
+  assert.equal(allocated,1);
+  assert.equal(stats().targetBytes,0);
+  assert.equal(dev(16,p),0);
+});
+
+test('render texture retry, failure and device loss never publish a handle or reserve guest memory',()=>{
+  const {heap,dev,stats,put,get,target}=textureFixture();
+  const create=()=>dev(23,640,480,1,1,21,0,out+4,0);
+  put(out+4,42);
+  target.createRenderTexture=()=>({pending:'io',ready:Promise.resolve()});
+  assert.equal(create().pending,'io');
+  target.createRenderTexture=()=>null;
+  assert.equal(create(),0x8876017c);
+  target.lost=()=>true;
+  assert.equal(create(),0x88760868);
+  assert.equal(heap.stats().used,0);
+  assert.equal(get(out+4),42);
+  assert.equal(stats().created,0);
+});

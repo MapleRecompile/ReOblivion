@@ -4,6 +4,7 @@ export function mockDisplay() {
   let waiting=false,bytes;
   function unexpected() { throw Error('unexpected frame on mock display'); }
   const target={
+    createRenderTexture:()=>({destroy(){}}),
     createTexture() {
       bytes=[];
       return {upload:(i,rect,data)=>{bytes[i]=data.slice();},destroy(){}};
