@@ -1245,5 +1245,10 @@
     "kind": "transform-keys",
     "sourceRva": "0x00382286",
     "evidence": "The three NiTransformData reads index separate six-slot blocks of the key and byte-width tables. Each of the 13 concrete reader registrations matches the CRT element stride and constructor. Rotation 4 constructs 72-byte XYZ records."
+  },
+  {
+    "kind": "palette-objects",
+    "sourceRva": "0x003290C6",
+    "evidence": "NiDefaultAVObjectPalette reads a name and object link before calling +0x50. The controller looks up names via +0x4C. Both use the final string map at +8 with 37 buckets."
   }
 ]

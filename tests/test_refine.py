@@ -1840,6 +1840,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_palette_objects(self):
+        from tools.analyze.nif import palette_objects
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='palette-objects')
+        spans=[(0x3293ef,0x3293f8),(0x3044a5,0x3044f4),(0x329040,0x32904f),
+               (0x329090,0x3290c9),(0x314d36,0x314d57)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return palette_objects(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x304530,0x304560])
+        for at in (0x3293f4,0x3044bf,0x3044f0,0x3290a9,0x3290bb,0x3290c2,0x3290c8,0x314d3c,
+                   0x314d53,0x63b2bc,0x63b2c0,0x30453c,0x304546,0x304566,0x30457d):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

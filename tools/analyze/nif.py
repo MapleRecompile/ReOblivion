@@ -291,3 +291,29 @@ def transform_keys(image,row,ins):
                     'bad rotation or scale key callback')
         entries.update((factory,ctor,callback-BASE))
     return sorted(entries)
+
+
+def palette_objects(image,row,ins):
+    require(ins(0x3293f3)==('call','0x704480') and
+            ins(0x3044a5)==('mov','dword ptr [esi], 0xa3b270') and
+            ins(0x3044bb)==('mov','dword ptr [esi + 0xc], 0x25') and
+            ins(0x3044ed)==('mov','dword ptr [esi + 8], 0xa3b238') and
+            word(image.data,0x63b270+28)==0x729040,'bad object palette constructor')
+    require(int(row['sourceRva'],16)==0x3290c6 and ins(0x329048)==('mov','edi, ecx') and
+            ins(0x3290a8)==('call','0x70ef60') and ins(0x3290af)==('call','0x70e4a0') and
+            ins(0x3290ba)==ins(0x3290be)==('je','0x7290cd') and
+            ins(0x3290c0)==('mov','edx, dword ptr [edi]') and
+            ins(0x3290c2)==('push','eax') and ins(0x3290c3)==('push','ecx') and
+            ins(0x3290c4)==('mov','ecx, edi') and ins(0x3290c6)==('call','dword ptr [edx + 0x50]') and
+            ins(0x314d3a)==('mov','esi, dword ptr [eax + 0x7c]') and
+            ins(0x314d4c)==('mov','edx, dword ptr [esi]') and ins(0x314d4e)==('push','eax') and
+            ins(0x314d4f)==('mov','ecx, esi') and ins(0x314d51)==('call','dword ptr [edx + 0x4c]') and
+            ins(0x314d54)==('mov','dword ptr [ebp + 0x60], eax'),'bad object palette dispatch')
+    slots=[word(image.data,0x63b270+offset)-BASE for offset in (0x4c,0x50)]
+    require(slots==[0x304530,0x304560],'bad object palette methods')
+    for start,end,add,call,target in [(slots[0],0x304557,0x30453a,0x304545,('call','0x6e0f60')),
+                                      (slots[1],0x304581,0x304564,0x30457c,('jmp','0x6e3b90'))]:
+        run={a-BASE:(op,arg) for a,_,op,arg in image.md.disasm_lite(
+            image.data[start:end],BASE+start)}
+        require(run.get(add)==('add','ecx, 8') and run.get(call)==target,'bad palette map access')
+    return slots
