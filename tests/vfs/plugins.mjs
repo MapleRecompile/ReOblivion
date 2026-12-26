@@ -1,7 +1,7 @@
 import { pluginFile, listPath } from '../../web/vfs/plugin_file.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { imageProfile } from '../../tools/profile_source.mjs';
 import { mountReadOnly } from '../../web/vfs/readonly.mjs';
 import { previewPlugins, readHeader } from '../../web/vfs/plugins.mjs';
 
@@ -46,15 +46,14 @@ test('missing dependency, cycle, inconsistent flags, corrupt pairs and sizes',as
     await assert.rejects(readHeader(mount({'bad.esp':p}),'bad.esp'));
 });
 test('real S1 master, reading only its TES4 header',{skip:!process.env.REOBLIVION_IMAGE},async()=>{
-  const raw=execFileSync('python3',['-c',`
-from tools.image.source import open_source
-from pathlib import Path
-import os,sys
-with open_source(Path(os.environ['REOBLIVION_IMAGE']),image=True) as s:
-    sys.stdout.buffer.write(s.read_at('Data/Oblivion.esm',0,764))
-`]);
-  const v=mountReadOnly([layer('game',{'Oblivion.esm':raw})],1);
+  const reads=[];
+  const {mount:v}=await imageProfile(process.env.REOBLIVION_IMAGE,{onRead:r=>reads.push(r)});
   const {ordered:[entry]}=await previewPlugins(v,['Oblivion.esm']);
+  assert.deepEqual(reads.map(r=>[r.name,r.offset,r.size]),
+    [['Data/Oblivion.esm',0,20],['Data/Oblivion.esm',20,744]]);
+  const h=v.open('Data/Oblivion.esm');
+  await assert.rejects(v.readAt(h,0,131073),/unsupported/);
+  v.close(h);
   assert.equal(entry.version,Math.fround(.8));
   assert.equal(entry.master,true);
   assert.deepEqual(entry.masters,[]);

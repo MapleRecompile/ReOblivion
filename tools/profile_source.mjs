@@ -2,23 +2,49 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
-import {readFile} from 'node:fs/promises';
+import {open,readFile} from 'node:fs/promises';
+import {constants} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {mountReadOnly} from '../web/vfs/readonly.mjs';
 
-export async function imageProfile(path) {
+// Local diagnostics only. No physical offset is published or supplied by guest code.
+export async function imageProfile(path,{onRead}={}) {
   const root=fileURLToPath(new URL('../',import.meta.url));
   const lock=JSON.parse(await readFile(resolve(root,'profiles/tes4-1.0.228-cb6aa2fb/inputs.lock.json')));
-  const file=lock.files['oblivion_default.ini'];
+  const template=lock.files['oblivion_default.ini'];
   const image=resolve(path);
+  const {stdout}=await promisify(execFile)(resolve(root,'.venv/bin/python'),
+    ['-m','tools.image.profile_index',image],{cwd:root,maxBuffer:1048576});
+  const {identity,runs}=JSON.parse(stdout);
   const source={
-    // Expose only locked player metadata. Reading data for other files
-    // requires a separately verified range provider.
     files:Object.values(lock.files).filter(row=>row.role==='playerAssets'),
     async readAt(name,offset,size) {
-      if (name!==file.path || offset!==0 || size!==file.bytes) throw Error('unexpected template request');
-      const {stdout}=await promisify(execFile)(resolve(root,'.venv/bin/python'),
-        ['-m','tools.image.default_ini',image],{cwd:root,encoding:'buffer',maxBuffer:1048576});
-      return new Uint8Array(stdout);
+      if (!Object.hasOwn(runs,name) || size>131072 ||
+          (name===template.path && (offset!==0 || size!==template.bytes)))
+        throw Error('unsupported local image range');
+      const file=await open(image,constants.O_RDONLY | constants.O_NOFOLLOW);
+      try {
+        const stat=await file.stat({bigint:true});
+        if ([stat.dev,stat.ino,stat.size,stat.mtimeNs].some((n,i)=>String(n)!==identity[i]))
+          throw Error('image changed since mount');
+        const bytes=new Uint8Array(size);
+        let done=0;
+        for (const [start,physical,length] of runs[name]) {
+          const skip=offset+done-start;
+          if (skip<0) throw Error('invalid image run');
+          if (skip>=length) continue;
+          const n=Math.min(size-done,length-skip);
+          const {bytesRead}=await file.read(bytes,done,n,physical+skip);
+          if (bytesRead!==n) throw Error('short image read');
+          done+=n;
+          if (done===size) break;
+        }
+        if (done!==size) throw Error('incomplete image range');
+        if (name===template.path && createHash('sha256').update(bytes).digest('hex')!==template.sha256)
+          throw Error('default INI mismatch');
+        onRead?.({name,offset,size});
+        return bytes;
+      } finally { await file.close(); }
     }
   };
   return {mount:mountReadOnly([{id:'base',source}],1)};
