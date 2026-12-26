@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { guestHeaps } from '../../web/host/heap.mjs';
+
+test('ownership, coalescing, relocation, zeroing and failed growth', () => {
+  const data=new Uint8Array(0x10100).fill(0xcd);
+  const {call,stats}=guestHeaps(data,{startVA:0x10000,endVA:data.length});
+  const a=call('HeapCreate',[0,0,0]), b=call('HeapCreate',[1,0,0]);
+  const p=call('HeapAlloc',[a,8,13]), q=call('HeapAlloc',[b,0,0]);
+  assert.equal(p%16,0);
+  assert.notEqual(q,0);
+  assert.equal(call('HeapSize',[a,0,p]),13);
+  assert.ok(data.slice(p,p+13).every(x=>x===0));
+  data[p]=42;
+  assert.throws(()=>call('HeapFree',[b,0,p]), /foreign/);
+  assert.equal(call('HeapReAlloc',[a,16,p,40]),0);
+  assert.equal(call('HeapReAlloc',[a,0,p,0xffffffff]),0);
+  assert.equal(call('HeapSize',[a,0,p]),13);
+  const r=call('HeapReAlloc',[a,8,p,40]);
+  assert.notEqual(r,p);
+  assert.equal(data[r],42);
+  assert.ok(data.slice(r+13,r+40).every(x=>x===0));
+  assert.equal(call('HeapReAlloc',[a,0,r,4]),r);
+  assert.equal(call('HeapReAlloc',[a,24,r,64]),r);
+  assert.ok(data.slice(r+4,r+64).every(x=>x===0));
+  assert.equal(call('HeapFree',[a,0,r]),1);
+  assert.throws(()=>call('HeapFree',[a,0,r]),/invalid/);
+  call('HeapDestroy',[b]);
+  call('HeapDestroy',[a]);
+  assert.deepEqual([stats().used,stats().freeRuns],[0,1]);
+  assert.throws(()=>call('HeapDestroy',[a]),/handle/);
+  assert.throws(()=>call('HeapCreate',[0,0,128]),/unsupported/);
+  assert.equal(call('HeapCreate',[0,300,0]),0);
+  assert.throws(()=>guestHeaps(data,{startVA:0,endVA:256}),/bounds/);
+});

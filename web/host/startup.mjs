@@ -3,7 +3,7 @@
 export const XP_FIXTURE = Object.freeze({ major: 5, minor: 1, build: 2600, platform: 2,
                                          servicePack: 'Service Pack 3' });
 
-export function startupHost(w, imports, { version } = {}) {
+export function startupHost(w, imports, { version, heaps } = {}) {
   const stubs = new Map();
   for (const item of imports) {
     const id = Number(item.stubVA);
@@ -33,16 +33,22 @@ export function startupHost(w, imports, { version } = {}) {
     if (!slot || cpu.getUint32(32, true) !== pc) throw Error('unexpected import or EIP');
     const symbol = slot.dll + '!' + (slot.name ?? '#' + slot.ordinal);
     const pending = reason => ({ handled: false, pc, symbol, reason });
-    if (!['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
+    const heapWords = slot.dll === 'kernel32.dll' ? heaps?.words(slot.name) : undefined;
+    const words = heapWords ?? 1;
+    if (!heapWords && !['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
       return pending('unimplemented');
-    if (slot.callingConvention !== 'stdcall' || slot.stackWords !== 1)
+    if ((slot.callingConvention ?? (heapWords && 'stdcall')) !== 'stdcall' ||
+        (slot.stackWords ?? heapWords) !== words)
       throw Error('unexpected startup signature');
     const esp = cpu.getUint32(16, true);
-    if (!fits(esp, 8)) throw RangeError('guest stack');
+    const cleanup = 4 * (words+1);
+    if (!fits(esp, cleanup)) throw RangeError('guest stack');
     const next = read(esp), arg = read(esp + 4);
     if (next < base || next >= imageEnd) throw RangeError('return PC');
     let eax;
-    if (slot.name === 'GetVersionExA') {
+    if (heapWords) {
+      eax = heaps.call(slot.name, Array.from({length:words}, (_,i)=>read(esp+4+4*i)));
+    } else if (slot.name === 'GetVersionExA') {
       if (!info) return pending('missing-version-fixture');
       if (!fits(arg, 148)) throw RangeError('OSVERSIONINFOA');
       if (read(arg) !== 148) return pending('unsupported-version-structure');
@@ -59,7 +65,7 @@ export function startupHost(w, imports, { version } = {}) {
     }
     // Commit the return only after validation and output have succeeded.
     cpu.setUint32(0, eax, true);
-    cpu.setUint32(16, esp + 8, true);
+    cpu.setUint32(16, esp + cleanup, true);
     cpu.setUint32(32, next, true);
     return { handled: true, pc, symbol, esp, next, eax };
   }
