@@ -3531,6 +3531,12 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_additional_geometry_data(self):
+        self.check_stream_types(120,['NiAdditionalGeometryData'],(0x38b86f,),(0x5cc2d0,),
+            {0x3459b0,0xb7670,0xb7660,0x3461f0,0x28f0d0,0x65800,0x1327c0,0x3455c0},
+            (0x38b870,0x38b875,0x3459c7,0x3459e2,0x345612,0x601d88,0x5cc2d6,0x34627e,0x346284,0x601dbc))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

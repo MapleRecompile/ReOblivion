@@ -8,6 +8,8 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor, deleting_d
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'NiAdditionalGeometryData':(0x38b86f,0x3459b0,44,0x3459e1,0x3455f0,0x345610,0x5cc2d0,
+        (0xb7670,0xb7660,0x3461f0,0x28f0d0,0x65800)),
     'NiPSysColliderManager':(0x32185c,0x3ade80,0x1c,0x3ade93,0x3a6c10,0x3ade98,0x5d67d0,
         (0x3adc10,0x3add50,0x3add30,0x3adeb0,0x65800)),
     'NiPSysPlanarCollider':(0x321a1b,0x3a9d60,0x100,0x3a9dc8,0x3a9bb0,0x3a9c22,0x5d4250,
@@ -430,6 +432,15 @@ def stream_types(image,row,ins):
                 table%4==0 and inside(RDATA,table,64) and
                 tuple(word(image.data,table+4*k)-BASE for k in (0,1,7,8,15))==methods,
                 'bad NiStream object methods')
+        if name=='NiAdditionalGeometryData':
+            loader=decode(methods[2],0x34635a)
+            require([loader.get(r) for r in (0x346261,0x34627d,0x346282,0x346283,
+                    0x346285,0x346286,0x3462ba,0x346354)]==[
+                ('imul','edx, edx, 0x1c'),('push','0x5327c0'),('push','edi'),
+                ('push','0x1c'),('push','eax'),('call','0x401080'),('call','0x745b20'),
+                ('call','dword ptr [eax + 0x50]')] and word(image.data,table+80)==0x7455c0,
+                'bad additional geometry streams')
+            entries.extend([0x1327c0,0x3455c0])
         entries.extend([factory,*methods])
         if name in STREAM_TABLES:
             entries.extend(stream_methods(image,name,table))
