@@ -981,6 +981,7 @@ class Evidence(unittest.TestCase):
         image, _, _ = pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='stream-types')
+        row=dict(row,types=row['types'][:11])
         spans=[(0x30613c,0x30614b),
                (0x30da60,0x30da75),
                (0x30f6c6,0x30f6e3),
@@ -1752,6 +1753,31 @@ class Evidence(unittest.TestCase):
         self.assertNotIn(0xecd8c,targets)
         with self.assertRaises(ValueError):
             verify(image)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_controller_stream_types(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        row=dict(row,types=row['types'][11:])
+        self.assertEqual(len(row['types']),8)
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
+        spans.extend((r,r+15) for r in (0x2f06c4,0x2f06d3,0x2f07d8,0x2f0871,
+                                        0x2f0880,0x2f08b0,0x2f08bf,0x38b944))
+        spans.extend((r,r+20) for r in (0x5ca790,0x5cb600,0x5caa30,0x5ce7f0,
+                                        0x5d05f0,0x5cec70,0x5ceaf0,0x5cb480))
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,row,original_instructions(im,starts,mapping))
+        self.assertTrue({0x304c70,0x329c90,0x313020,0x376ac0,0x381ca0,0x377e80,0x377870,0x3293c0}<=set(verify(image)))
+        for at in (0x2f06c5,0x329cc5,0x311e5b,0x375f7a,0x5d05f6,0x377ec5,0x6425e4,0x3044a7):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
