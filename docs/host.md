@@ -53,3 +53,7 @@
 候选驱动单独预留 `00CE0000..00CEFFFF`，每个动态导出占一个 16 字节对齐的入口。下一段 64 KiB 仍为模块令牌。显式注册签名并按模块与精确名称查找，不改 PE 的 227 项静态绑定。未分配的动态入口暂停。解析省略后缀的 KERNEL32 时按 [GetModuleHandleA](https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-getmodulehandlea) 补全扩展名。
 
 浮点初始化路径动态调用 [IsProcessorFeaturePresent](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-isprocessorfeaturepresent)，只确认特征 0，模型不模拟早期 Pentium 除法精度缺陷。第三个检查点验证该调用、初始化指针与回到 C 初始化表的续点 009603D7。
+
+## 时间
+
+`processClock` 可注入单调毫秒时钟和独立 UTC 毫秒时钟，默认分别使用 performance.now 与 Date.now。计数器频率固定为 1 MHz。GetTickCount 使用同一时间轴的毫秒低 32 位，起点为宿主性能时间原点。日期换算为 [FILETIME](https://learn.microsoft.com/en-us/windows/win32/api/minwinbase/ns-minwinbase-filetime) 的 100 ns 单位，用 BigInt 避免精度损失。测试覆盖跨日历回拨、计数器回退保护和毫秒环绕。尚未实现时区规则。
