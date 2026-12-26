@@ -3,6 +3,7 @@
 const moduleBase=0x400000, blackBrush=0x64000004, applicationIcon=0x64000101;
 const words=new Map([['LoadIconA',2],['RegisterClassA',1],['AdjustWindowRect',3],
   ['CreateWindowExA',12],['DefWindowProcA',4],['GetClientRect',2],['GetActiveWindow',0],
+  ['PeekMessageA',5],['DispatchMessageA',1],['TranslateMessage',1],
   ['SwapMouseButton',1],['GetDoubleClickTime',0]]);
 const u32=(view,p)=>view.getUint32(p,true);
 
@@ -54,7 +55,7 @@ export function iconResource(guest,id) {
 export function windowClasses(guest,windows=new Map()) {
   let next=0x65000000,active=0,swapped=false;
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
-  const classes=new Map();
+  const classes=new Map(),queues=new Map();
   let icon;
   function check(p,n,frame) {
     if (p<65536 || p+n>guest.length || (frame && p<frame.end && p+n>frame.start))
@@ -101,8 +102,54 @@ export function windowClasses(guest,windows=new Map()) {
     }
     return hwnd;
   }
+  // MSG is seven DWORDs on the guest. Ownership is by thread id, not
+  // scheduler slot. A background thread cannot consume the main queue.
+  function post(thread,{hwnd=0,msg,w=0,l=0,time=0,x=0,y=0}) {
+    if (!Number.isInteger(thread) || thread<1 || (hwnd && windows.get(hwnd)?.thread!==thread))
+      throw Error('message owner');
+    const fields=[hwnd,msg,w,l,time,x,y];
+    if (fields.some(n=>!Number.isInteger(n) || n< -0x80000000 || n>0xffffffff))
+      throw RangeError('message fields');
+    const queue=queues.get(thread)??[];
+    if (queue.length>=10000) return false;
+    queue.push(fields.map(n=>n>>>0));
+    queues.set(thread,queue);
+    return true;
+  }
+  function* dispatch(win,msg,w,l) {
+    return (yield message(win,msg,w,l)).eax;
+  }
   function call(name,args,thread,frame) {
     const [p,b,c,d]=args;
+    if (name==='PeekMessageA') {
+      check(p,28,frame);
+      if (args[4]&~3 || c>0xffff || d>0xffff) return {pending:'unsupported message filter'};
+      if (b && b!==0xffffffff && windows.get(b)?.thread!==thread) return {eax:0,error:1400};
+      const queue=queues.get(thread);
+      if (!queue) return {eax:0};
+      const i=queue.findIndex(([hwnd,msg])=>
+        (!b || (b===0xffffffff?!hwnd:hwnd===b)) && (msg===0x12 || !(c||d) || (c<=msg && msg<=d)));
+      if (i===-1) return {eax:0};
+      guest.set(struct(...queue[i]),p);
+      if (args[4]&1) {
+        queue.splice(i,1);
+        if (!queue.length) queues.delete(thread);
+      }
+      return {eax:1};
+    }
+    if (name==='DispatchMessageA' || name==='TranslateMessage') {
+      check(p,28,frame);
+      const hwnd=u32(view,p),msg=u32(view,p+4),w=u32(view,p+8),l=u32(view,p+12);
+      if (name==='TranslateMessage') {
+        if (msg===0x100 || msg===0x104) return {pending:'keyboard text translation'};
+        return {eax:Number(msg===0x101 || msg===0x105)};
+      }
+      if (!hwnd) return {eax:0};
+      const win=windows.get(hwnd);
+      if (win?.thread!==thread) return {eax:0,error:1400};
+      if (msg===0x113 && l) return {pending:'timer callback'};
+      return {sequence:dispatch(win,msg,w,l)};
+    }
     if (name==='CreateWindowExA') {
       const [exStyle,klass,title,style,x,y,width,height,parent,menu,instance,param]=args;
       if (exStyle || parent || menu || param || style!==0x10ca0000 ||
@@ -178,5 +225,5 @@ export function windowClasses(guest,windows=new Map()) {
     throw Error('unknown window call');
   }
   const user={dll:'user32.dll',words:n=>words.get(n),call};
-  return {user,gdi,classes,windows,swapped:()=>swapped};
+  return {user,gdi,classes,windows,post,retire:thread=>queues.delete(thread),swapped:()=>swapped};
 }
