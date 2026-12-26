@@ -161,3 +161,9 @@ export function createTransport({
     stats: pacer.stats
   };
 }
+
+// Pass a single session to engine and assets so their requests share one pacer.
+export function createSession(options) {
+  const manifests = new Map();
+  return { manifests, transport:createTransport({...options,manifests}) };
+}

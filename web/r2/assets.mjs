@@ -1,4 +1,4 @@
-import { createTransport } from './transport.mjs';
+import { createSession } from './transport.mjs';
 
 const PAGE = 65536, PAGES = 256, ROW = 82;
 const GROUPS = ['shared','menu','esm','meshes','textures','sounds','voices','video','misc'];
@@ -26,14 +26,13 @@ function descriptor(index, row, expected) {
 }
 
 export async function openAssets({
-  base, catalog, catalogBytes, transportOptions, decodeZstd, cacheBytes = 64 * 1024 * 1024
+  base, catalog, catalogBytes, session, transportOptions, decodeZstd, cacheBytes = 64 * 1024 * 1024
 }) {
   if (!digest(catalog) || !Number.isSafeInteger(catalogBytes) || catalogBytes < 1 ||
       catalogBytes > PAGE || !Number.isSafeInteger(cacheBytes) || cacheBytes < 0)
     throw new RangeError('invalid catalog or cache budget');
   const root = String(base).replace(/\/$/, '') + '/';
-  const manifests = new Map();
-  const transport = createTransport({ ...transportOptions, manifests });
+  const { manifests, transport } = session ?? createSession(transportOptions);
   const cache = new Map(), flights = new Map();
   let used = 0;
   function cached(key) {
