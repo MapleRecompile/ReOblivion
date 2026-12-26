@@ -12,8 +12,13 @@ export async function verifyWinMain(w,layout,imports,profile,digest) {
   // CRT calls WinMain at 0096433B. Preserve the real guest stack evidence.
   for (let i=0;i<2048;i++) {
     stop=rt.run({limit:2048,observe(event) {
-      if (event.symbol==='kernel32.dll!GetPrivateProfileIntA' && event.site===0x40dc7e)
+      if (event.symbol==='kernel32.dll!GetPrivateProfileIntA' && event.site===0x40dc7e) {
+        // Four profile arguments + return, four saved registers, 0x6a8 local bytes.
+        const sp=event.esp+20+16+0x6a8;
+        check(get(sp)===0x964340 && get(sp+4)===0x400000 && get(sp+8)===0 &&
+              get(sp+16)===10,'WinMain caller and arguments');
         entry=event.handled && event.eax===1;
+      }
     }});
     if (stop.reason==='io') {
       waits++;

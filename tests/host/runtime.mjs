@@ -11,6 +11,7 @@ const layout=await file('layout'), imports=await file('imports');
 const checkpoints={GetStartupInfoA:1,GetStringTypeW:4,GetSystemTimeAsFileTime:1};
 let halt='GetStartupInfoA';
 const checkpoint={
+  mutableBindings:true,
   words:name=>name===halt?checkpoints[halt]:undefined,
   call:()=>({pending:'checkpoint'})
 };
@@ -65,10 +66,7 @@ assert.equal(runtime.stats().calls['x86!cpuid'],2);
 assert.equal(get(0xb54960),1);
 assert.equal(get(0xb5495c),1);
 console.log('CRT CPU feature probes and SSE2 test returned');
-halt='GlobalMemoryStatus';
-checkpoints[halt]=1;
-let memory;
-do memory=runtime.run(); while (memory.reason==='budget');
+const memory=until('GlobalMemoryStatus',1);
 assert.equal(memory.reason,'checkpoint');
 assert.equal(memory.site,0x4010b0);
 assert.equal(get(memory.esp),0x4010cb);
