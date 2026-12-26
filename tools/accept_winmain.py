@@ -1,5 +1,6 @@
 """Test a local worker against a closed route list. No game directory is served."""
 import argparse
+import hashlib
 import json
 from tempfile import TemporaryDirectory
 from pathlib import Path
@@ -8,6 +9,7 @@ from tools.accept_probe import check_browser
 from tools.analyze.pe import CONFIG, ROOT, REPORT, require
 from tools.build_client import sha
 from tools.image.default_ini import read_template
+from tools.image.resources import bsa_entry
 
 PAGE=b"""<!doctype html><meta charset=utf-8><script type=module>
 const report=data=>fetch('/result',{method:'POST',body:JSON.stringify(data)});
@@ -49,6 +51,17 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             pages={f'Data/Oblivion - {k}.bsa':n for k,n in counts.items()}
             pages.update({'Data/Oblivion.esm':1,meta['file']['path']:1})
             pages={path:list(range(n)) for path,n in pages.items()}
+            if meta['facegen']:
+                path='Data/Oblivion - Misc.bsa'
+                member=bsa_entry(src,path,'FaceGen/si.ctl')
+                require(not member['compressed'],'expected raw FaceGen data')
+                start=member['offset']
+                length=(member['size']+4095)//4096*4096
+                data=src.read_at(path,start,length)
+                require(len(data)==length,'short physical FaceGen read')
+                expected.update(stop='FaceGen/si.ctl',archiveOffset=start,archiveReadBytes=length,
+                                archiveSha256=hashlib.sha256(data).hexdigest())
+                pages[path].extend(range(start//assets.PAGE,(start+length-1)//assets.PAGE+1))
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -141,12 +154,15 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='texture-streamed.json'
         if meta['renderer']:
             name='renderer-streamed.json'
+        if meta['facegen']:
+            name='facegen-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
-          devices=False, graphics=False, display=False, texture=False, renderer=False):
+          devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False):
+    renderer=renderer or facegen
     texture=texture or renderer
     display=display or texture
     graphics=graphics or display
@@ -161,7 +177,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         require(packed,'archive checkpoint requires --packed')
         layout=json.loads((ROOT/'generated/post/initializers/initializers.json').read_bytes())['layout']
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
-                            throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,renderer=renderer)).encode()
+                            throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
+                            renderer=renderer,facegen=facegen)).encode()
     reads=[]
 
     def template():
@@ -243,9 +260,9 @@ if __name__=='__main__':
     target.add_argument('--display',action='store_true')
     target.add_argument('--texture',action='store_true')
     target.add_argument('--renderer',action='store_true')
+    target.add_argument('--facegen',action='store_true')
     args=cli.parse_args()
     if not args.build:
-        post=args.archive or args.load_icon or args.window or args.devices or args.graphics or args.display or args.texture or args.renderer
+        post=args.archive or args.load_icon or args.window or args.devices or args.graphics or args.display or args.texture or args.renderer or args.facegen
         args.build=ROOT/('build/post' if post else 'build/refined')
-    check(args.build,args.image,args.chrome,args.report,args.packed,args.archive,args.load_icon,args.window,
-          args.devices,args.graphics,args.display,args.texture,args.renderer)
+    check(**vars(args))

@@ -25,7 +25,7 @@ async function verify(config,graphicsProfile,device) {
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
-    instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer})
+    instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,facegen:config.facegen})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
@@ -38,9 +38,10 @@ async function verify(config,graphicsProfile,device) {
   if (loadIcon) warm.push(...probe.archives.map(a=>[a.path,a.bytes]));
   else if (archive) warm.push([probe.meshes,262144]);
   const cache=archive?{assetCacheBytes:assetsStats().cachedBytes}:{};
-  for (const [path,count] of warm) {
+  if (config.facegen) warm.push(['Data/Oblivion - Misc.bsa',result.archiveReadBytes,result.archiveOffset]);
+  for (const [path,count,offset=0] of warm) {
     const handle=mount.open(path);
-    try { await mount.readAt(handle,0,count); } finally { mount.close(handle); }
+    try { await mount.readAt(handle,offset,count); } finally { mount.close(handle); }
   }
   if (events.length!==before) throw Error('repeated transfer');
   const gpu=graphicsProfile?{gpu:{bc:graphicsProfile.bc,fallback:graphicsProfile.fallback}}:{};
