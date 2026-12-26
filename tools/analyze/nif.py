@@ -1650,3 +1650,38 @@ def scene_clones(image,row,ins):
                 'bad scene clone allocation or transfer '+name)
         entries.update((clone,post))
     return sorted(entries)
+
+
+def particle_scene(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x300909 and [ins(i) for i in (0x3008f2,0x3008f8,0x3008fb,0x3008fd,0x3008ff,
+            0x300903,0x300905,0x300906,0x300907,site,0x300912)]==[
+        ('mov','eax, dword ptr [edi + 0x204]'),('mov','esi, dword ptr [eax + ebp*4]'),
+        ('test','esi, esi'),('je','0x700960'),('mov','eax, dword ptr [esp + 0x14]'),
+        ('mov','edx, dword ptr [esi]'),('push','ebx'),('push','eax'),('mov','ecx, esi'),
+        ('call','dword ptr [edx + 0x60]'),('fld','dword ptr [esi + 0x114]')],
+        'bad particle scene traversal')
+    table=0x63e5b8
+    end=table+40*4
+    require(ins(TYPES['NiParticleSystem'][5])==('mov','dword ptr [esi], 0xa3e5b8') and
+            word(image.data,end)==0x3d207325 and hashlib.sha256(image.data[table:end]).hexdigest()
+            =='74986aa0a98a3a6d8a8073243a934d30ddd2f4591c76f0681eb8c138ae682897',
+            'bad particle scene table')
+    slots=[word(image.data,p)-BASE for p in range(table,end,4)]
+    require(all(inside(TEXT,r) and r%16==0 for r in slots) and
+            [slots[k] for k in (0,24,29,30)]==[0x330430,0x32f810,0x32f860,0x32fab0],
+            'bad particle update slots')
+    def decode(slot,length):
+        start=slots[slot]
+        return {v-start-BASE:(m,o) for v,_,m,o in
+                image.md.disasm_lite(image.data[start:start+length],BASE+start)}
+    dtor=decode(0,32)
+    step=decode(24,29)
+    require([dtor.get(i) for i in (3,9,14,20,27)]==[
+            ('lea','ecx, [esi + 0x294]'),('call','0x72fdc0'),('lea','ecx, [esi + 0x284]'),
+            ('call','0x72fec0'),('call','0x741680')] and
+            [step.get(i) for i in (5,20,26)]==[('call','dword ptr [eax + 0x74]'),
+            ('call','0x6fd390'),('ret','8')] and decode(29,8).get(3)==('call','0x706ab0') and
+            decode(30,11).get(6)==('call','0x741880'),'bad particle update methods')
+    return sorted(set(slots))
