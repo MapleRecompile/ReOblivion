@@ -715,3 +715,7 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [避障盒构建](../reports/tes4-1.0.228-cb6aa2fb/avoid-local-trace.json)在操作码 40 处跳到 008331DC。该跳转没有压入返回地址。第一处 MOPP 查询恢复后，[模拟跟踪](../reports/tes4-1.0.228-cb6aa2fb/mopp-local-trace.json)在相同操作码处到达另一解释器的 008371EC。[同版 Chrome 测试](../reports/tes4-1.0.228-cb6aa2fb/mopp-streamed.json)在新游戏加载前 16 次呈现期间接收 10,948,959 B。
 
 四个解释器从 00832A12、008367D4、00836F30、00837990 读取操作码。每处都有独立的 32 项目标表，随后是内容相同的 108 B 映射。[分析器](../tools/analyze/havok.py)验证比较、缺省跳转、表摘要、代码与数据边界及可能绕过检查的入口。[Wasm 测试](../tests/host/mopp_query.mjs)遍历四处的所有字节值，核对分支入口，另外执行第一处解释器的结束和三个轴向操作码。其余分支仍需结合真实数据验证语义。
+
+### 四处 MOPP 分派完成后的构建
+
+373,393 个基本块、338 个分派单元，验证 6,146,380 个地址。[Chrome WebGPU](../reports/tes4-1.0.228-cb6aa2fb/queries-streamed.json)核对新游戏确认后的 16 次加载呈现，7,428 ms 内接收 11,321,183 B，1 秒峰值 2,118,144 B，峰值在途 152,064 B。[同版 Wasm 的模拟跟踪](../reports/tes4-1.0.228-cb6aa2fb/queries-local-trace.json)完成 97 次加载呈现后，首次停在 D3DXLoadSurfaceFromSurface，返回点为 00478E5B。现场代码对源纹理和目标纹理逐层获取表面，矩形及调色板均为空，过滤参数为 0xFFFFFFFF，色键为零。调用返回后立刻锁定目标表面。

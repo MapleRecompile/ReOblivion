@@ -15,7 +15,7 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('loading-assets', True, True), ('sphere', True, True),
                                      ('release', True, True), ('widths', True, True), ('streams', True, True),
                                      ('malleable', True, True), ('phantom', True, True),
-                                     ('overlap', True, True), ('mopp', True, True)]:
+                                     ('overlap', True, True), ('mopp', True, True), ('queries', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -86,6 +86,14 @@ class LoadingTraceTests(unittest.TestCase):
             self.assertEqual(calls['total'],sum(row['count'] for row in top)+calls['other'])
             self.assertEqual({r['name'] for r in top[:3]},
                              {'kernel32.dll!'+s for s in ('GetLastError','SetLastError','TlsGetValue')})
+
+    def test_surface_import_capture(self):
+        local=json.loads((REPORT/'queries-local-trace.json').read_bytes())
+        self.assertEqual(recorded('queries')['engine']['wasmSha256'],local['wasmSha256'])
+        self.assertEqual(local['stop']['symbol'],'d3dx9_27.dll!D3DXLoadSurfaceFromSurface')
+        self.assertEqual(local['stop']['returnPC'],'0x478e5b')
+        self.assertEqual(local['stop']['reason'],'unimplemented')
+        self.assertEqual(local['frames']['strips'],local['presentCalls']-local['startPresent'])
 
     def test_index_restart_cache(self):
         sessions=recorded('index-cache')
