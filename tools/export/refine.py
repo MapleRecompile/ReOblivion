@@ -10,7 +10,7 @@ import argparse
 
 from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
-from tools.analyze.evidence import DATA, inside, word, vtable
+from tools.analyze.evidence import DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.build_client import snapshot
 from tools.export import bulk, probe
@@ -87,6 +87,24 @@ def copy_tables(image,graph):
             graph.add(target,'copy-table',r)
 
 
+def array_constructors(image,mapping):
+    """Only accept five immediate arguments from a verified C++ initializer."""
+    require(list(image.md.disasm_lite(image.data[0x562f7f:0x562f82],0x962f7f))==
+            [(0x962f7f,3,'call','dword ptr [ebp + 0x14]')],'changed array constructor call')
+    for r,kind,slot in crt_seeds(image):
+        entry=mapping[pe.hx(r)]
+        if kind!='crt-cpp' or pe.hx(0x562f5b) not in entry['targets']:
+            continue
+        end=int(entry['endRva'],16)
+        code=list(image.md.disasm_lite(image.data[r:end],r+BASE))
+        require([op for _,_,op,_ in code]==['push']*5+['call'] and
+                code[-1][3]=='0x962f5b','unverified array initializer')
+        _,constructor,count,stride,dest=(int(op,0) for _,_,_,op in code[:-1])
+        require(0<count<=65536 and 0<stride<=65536 and
+                0xaa2000<=dest<dest+count*stride<=0xb59000,'invalid static array bounds')
+        yield constructor-BASE,code[1][0]-BASE
+
+
 def extend(image,mapping,seeds):
     imports=json.loads((pe.CONFIG/'imports.json').read_text())
     g=Extension(image,{int(i['iatRva'],16):i['name'] for i in imports})
@@ -112,6 +130,12 @@ def extend(image,mapping,seeds):
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
     for seed in seeds:
+        if seed['kind']=='crt-array-constructors':
+            rows=list(array_constructors(image,mapping))
+            require(len(rows)==seed['arrays'],'changed static array count')
+            for r,source in rows:
+                g.add(r,'array-constructor',source)
+            continue
         if seed['kind']=='static-vtable':
             source=int(seed['sourceRva'],16)
             obj=int(seed['objectVA'],16)

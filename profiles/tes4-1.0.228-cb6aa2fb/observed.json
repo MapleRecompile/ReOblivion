@@ -29,5 +29,10 @@
     "initVA": "0x004010B0",
     "entries": 8,
     "evidence": "Initializer supplies the statically initialized receiver. The observed indirect call at 00401102 uses slot 1, reaching 004012E0."
+  },
+  {
+    "kind": "crt-array-constructors",
+    "arrays": 23,
+    "evidence": "At 00962F7F the iterator called 0057D080, supplied by the C++ initializer at 009B9FE0. Only direct table members passing five constants qualify."
   }
 ]
