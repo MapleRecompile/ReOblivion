@@ -93,3 +93,33 @@ npm ci --prefix tools/pack/worker --ignore-scripts --no-audit --no-fund
 - 64 KiB 分页新增第 102 至 107 页，共 393,216 B。第 4 至 101 页共 6.125 MiB 没有请求。下载这六页用了 4 个 Range，新增 309,542 B。资源索引仍为八个分片，合计 135,136 B。
 - 服务端记录每个资源对象的路径、起点、长度。用包索引重算请求集合，只合并首尾紧邻区间，拒绝重叠、多取或少取。仅比较总字节数无法发现等长错读。
 - 热读复查目录、主文件、INI 和相同的远端偏移，传输新增 0 B。单请求最多 128 KiB。这里覆盖本机回环与进程内缓存，尚未测量跨会话、真实 R2 回源或长距离移动。
+
+## 工作线程与环境贴图
+
+先按[线程验收](threads.md)准备环境。以下命令使用同一镜像，从入口运行到 D3DX 返回创建成功。Node 验证两种纹理布局，Chrome 使用本机实际 GPU 能力。
+
+```sh
+node tests/host/input.mjs --mock-environment --vanilla
+node tests/host/input.mjs --mock-environment --bc
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --environment
+```
+
+三行代表不同时间的补译快照，传输计量口径与上表相同。不要用合计之差估算单个资源传输。
+
+| 检查点 | 压缩引擎 | 压缩资源 | 清单和索引 | 合计 | 滚动 100 ms 峰值 | 滚动 1 s 峰值 |
+|---|---:|---:|---:|---:|---:|---:|
+| [FaceGen 线程](../reports/tes4-1.0.228-cb6aa2fb/facegen-worker-streamed.json) | 16,120,227 | 2,566,640 | 199,714 | 18,886,581 | 305,264 | 1,897,956 |
+| [着色器包](../reports/tes4-1.0.228-cb6aa2fb/shader-package-streamed.json) | 16,134,902 | 2,645,809 | 205,501 | 18,986,212 | 308,941 | 1,862,408 |
+| [环境贴图](../reports/tes4-1.0.228-cb6aa2fb/environment-streamed.json) | 16,135,426 | 2,711,345 | 226,494 | 19,073,265 | 309,612 | 2,035,445 |
+
+- 加载着色器时，目录同时提供 19 份 SDP，浏览器只请求编号 002 的一个索引分片及 11 个数据页。增加 6 个资源 Range，压缩载荷增加 79,169 B。没有请求其他 18 份的索引和数据。
+- 客体查找 `textures/effects/windowenvironmentmap01.dds`，在 Textures - Compressed 归档定位到偏移 666,147,335。CRT 读取 16,384 + 4,096 B，全部位于从零计数的第 10,164 页。只新增 1 个 Range，传输 65,536 B。所需的第 39 号索引分片占 20,992 B。验收将页号除以 256，按商选分片、余数选记录，逐个核对返回的对象和压缩区间。
+- 此处总计 392 个 Range，资源占 62 个。最大请求 128 KiB，解压后资源缓存 7,565,650 B，资源索引另占 157,030 B。所有读过的区间热读新增 0 B。测量到的 1 秒峰值约 1.94 MiB/s，只适用于当前冷启动和本机带宽调度。
+
+### 从压缩归档到 WebGPU
+
+1. 该成员的 BSA 存储长度为 19,702 B，含 4 B 原始长度。原版分配和释放回调由两处独立初始化验证。解压状态机复用原版静态翻译结果，补上 29 个状态与 4 个块类型的跳转表。0070BC68 的错误路径先改写返回值，成功路径从 0070BC6D 进入共用尾声。构建器核对两者后拆分旧基本块。
+2. 验收工具另从原镜像读取这一成员，用 Python zlib 独立解压并限制输出长度。对比 43,832 B 的客体缓冲区摘要。原版调用 [D3DXGetImageInfoFromFileInMemory](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxgetimageinfofromfileinmemory)，得到 256×256、深度 1、9 层、DXT1、二维纹理和 DDS 文件类型。
+3. [D3DXCreateTextureFromFileInMemory](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxcreatetexturefromfileinmemory) 目前只接受完整的二次幂 DXT1 二维链。BC1 设备直接上传 43,704 B，最小两层各占 8 B。无 BC1 时在托管内存中展开为 349,524 B BGRA。格式探测还识别 DXT3 和 DXT5，目前未接入二者的创建与采样。立方体纹理仍走原版失败清理分支。
+4. Chrome 读回从启动开始的 7 张纹理，共 15 个上传层、54,976 B，逐行去除读回缓冲的对齐填充后比对。该检查包含 14 次实际线程切换。CPU 展开路径在 Node 中覆盖了两端颜色、插值、透明索引、资源驱逐和重建。实际适配器支持 BC1，尚未在无 BC1 的物理设备上验证。
+5. 这个检查点停在 D3DX 返回后。继续运行时首次未补译的调用位于 006C52F0，返回地址 006C5AD6，指向 00A36160 虚表的偏移 0x24。尚需验证资源绑定、真实场景绘制及帧时间。
