@@ -10,8 +10,11 @@ import argparse
 
 from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
-from tools.analyze.evidence import TEXT, RDATA, DATA, inside, word, vtable, crt_seeds
+from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
+from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
+                                    texture_formats, source_formats, shader_factory, shader_tables,
+                                    program_factory)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -22,207 +25,6 @@ class Extension(Graph):
         if target in self.known:
             return
         super().add(target,kind,source)
-
-
-def original_instructions(image,starts,mapping):
-    def ins(r):
-        i=bisect_right(starts,r)-1
-        require(i>=0,'unseen source site')
-        start=starts[i]
-        end=int(mapping[pe.hx(start)]['endRva'],16)
-        require(start<=r<end,'unseen source site')
-        for va,_,op,arg in image.md.disasm_lite(image.data[start:end],BASE+start):
-            if va==BASE+r:
-                return op,arg
-        raise ValueError('not an instruction boundary')
-    return ins
-
-
-def ni_table(image,row,starts,mapping):
-    """Bound a reviewed Gamebryo table by its CRT type, destructor and data fences."""
-    ins=original_instructions(image,starts,mapping)
-    addr=int(row['tableVA'],16)
-    t=addr-BASE
-    n=row['entries']
-    source=int(row['sourceRva'],16)
-    init=int(row['crtRva'],16)
-    receiver=row.get('receiver','esi')
-    require(2<=n<=256 and t%4==0 and inside(RDATA,t-4,4*n+8) and
-            receiver in ('esi','ebp') and ins(source)==('mov',f'dword ptr [{receiver}], {addr:#x}') and
-            word(image.data,t-4)==0 and not inside(TEXT,word(image.data,t+4*n)-BASE),
-            'unbounded Ni table')
-    targets=[word(image.data,t+i*4)-BASE for i in range(n)]
-    require(all(inside(TEXT,r) and r%16==0 for r in targets),'invalid Ni method')
-    verify_ni_type(image,row['class'],ins,init,targets[1])
-    verify_destructor(image,targets[0],addr)
-    return targets
-
-
-def verify_ni_type(image,name_text,ins,init,getter):
-    def decode(r,length):
-        require(inside(TEXT,r,length),'Ni code outside text')
-        return [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[r:r+length],BASE+r)]
-    # Slot 1 returns this class's NiRTTI. Its address must match the receiver
-    # of the static initializer, independently rooted by the PE's CRT loop.
-    require(any(r==init and k=='crt-cpp' for r,k,_ in crt_seeds(image)),'missing NiRTTI initializer')
-    name=word(image.data,init+6)
-    desc=word(image.data,init+11)
-    label=name_text.encode('ascii')+b'\0'
-    require(inside(RDATA,name-BASE,len(label)) and image.data[name-BASE:name-BASE+len(label)]==label and
-            inside((DATA[1],0x755d28),desc-BASE,8) and
-            ins(init+5)==('push',hex(name)) and ins(init+10)==('mov',f'ecx, {desc:#x}') and
-            ins(init+15)==('call','0x708b40') and
-            decode(getter,6)==[('mov',f'eax, {desc:#x}'),('ret','')],'mismatched NiRTTI')
-    return desc
-
-
-def shader_tables(image,row,starts,mapping):
-    # Two tables are contiguous. Independently root both class descriptors,
-    # then check that the derived registration names the base as its parent.
-    ins=original_instructions(image,starts,mapping)
-    addr=int(row['tableVA'],16)
-    base=int(row['baseVA'],16)
-    require(addr%4==0 and inside(RDATA,addr-BASE-4,276) and word(image.data,addr-BASE-4)==0 and
-            base==addr+34*4 and ins(0x2d1c83)==('call','0x6d1bd0') and
-            ins(0x2d1c93)==('mov',f'dword ptr [esi], {addr:#x}') and
-            ins(0x2d1bdc)==('mov',f'dword ptr [esi], {base:#x}'),'bad shader constructors')
-    methods=[word(image.data,addr-BASE+i*4)-BASE for i in range(67)]
-    require(all(inside(TEXT,r) and r%16==0 for r in methods) and methods[9]==0x2d1410 and
-            methods[43]==0x2de550,'bad shader targets')
-    desc=verify_ni_type(image,'NiD3DShader',ins,0x5c81b0,methods[35])
-    verify_ni_type(image,'NiD3DDefaultShader',ins,0x5c7fd0,methods[1])
-    require(ins(0x5c7fd0)==('push',hex(desc)) and ins(0x5c7fd5)==('push',hex(base+33*4)),
-            'wrong shader inheritance or trailing data')
-    verify_destructor(image,methods[34],base)
-    r=methods[0]
-    code=[(m,x) for _,_,m,x in image.md.disasm_lite(image.data[r:r+50],BASE+r)]
-    require(code[:9]==[('push','esi'),('mov','esi, ecx'),('mov','eax, dword ptr [esi + 0x64]'),
-            ('push','eax'),('mov',f'dword ptr [esi], {addr:#x}'),('call','0x401ec0'),
-            ('add','esp, 4'),('mov','ecx, esi'),('call','0x6df8c0')] and code[-1]==('ret','4'),
-            'bad derived shader destructor')
-    return methods
-
-
-def verify_destructor(image,entry,addr):
-    def decode(r,length):
-        require(inside(TEXT,r,length),'destructor outside text')
-        return [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[r:r+length],BASE+r)]
-    # Slot 0 must follow the scalar deleting destructor convention. Check
-    # the called destructor restores the same vptr at a real instruction.
-    dtor=entry+8+int.from_bytes(image.data[entry+4:entry+8],'little',signed=True)
-    require(decode(entry,30)==[('push','esi'),('mov','esi, ecx'),('call',hex(BASE+dtor)),
-            ('test','byte ptr [esp + 8], 1'),('je',hex(BASE+entry+24)),('push','esi'),
-            ('call','0x401ec0'),('add','esp, 4'),('mov','eax, esi'),('pop','esi'),('ret','4')],
-            'bad scalar deleting destructor')
-    prologue=decode(dtor,64)
-    for op,args in prologue:
-        if op in ('ret','call','int3') or op.startswith('j'):
-            break
-        if op=='mov' and re.fullmatch(rf'dword ptr \[e[a-z]{{2}}\], {addr:#x}',args):
-            return
-    raise ValueError('destructor does not restore table')
-
-
-def program_factory(image,row,starts,mapping):
-    ins=original_instructions(image,starts,mapping)
-    t=int(row['tableVA'],16)
-    require(inside(RDATA,t-BASE,36) and t%4==0 and
-            ins(int(row['sourceRva'],16))==('mov',f'dword ptr [esi], {t:#x}') and
-            ins(0x2ddcb7)==ins(0x2ddcc7)==('push',hex(t+32)) and
-            not inside(TEXT,word(image.data,t-BASE+32)-BASE) and
-            ins(0x2cf4af)==('push','1') and ins(0x2cf4b1)==('call','dword ptr [eax + 4]') and
-            ins(0x2cf4c2)==('push','2') and ins(0x2cf4c4)==('call','dword ptr [edx + 4]'),
-            'bad program factory evidence')
-    targets=[word(image.data,t-BASE+4*i)-BASE for i in range(8)]
-    require(targets[1]==0x2ddb80 and all(inside(TEXT,r) and r%16==0 for r in targets),
-            'invalid program factory targets')
-    verify_destructor(image,targets[0],t)
-    return targets
-
-
-def shader_factory(image,g,row,original):
-    # This constructor is itself reachable only after lifting the renderer.
-    # Verify instructions in the extended graph, not by decoding arbitrary bytes.
-    def ins(r):
-        n=g.sizes[r]
-        if n==INTERIOR:
-            return original(r)
-        require(1<=n<=15,'missing factory instruction')
-        run=list(image.md.disasm_lite(image.data[r:r+n],BASE+r))
-        require(len(run)==1 and run[0][1]==n,'bad factory instruction')
-        return run[0][2:]
-    addr=int(row['tableVA'],16)
-    t=addr-BASE
-    require(inside(RDATA,t-4,128) and t%4==0 and word(image.data,t-4)==0 and
-            ins(int(row['sourceRva'],16))==('mov',f'dword ptr [esi], {addr:#x}') and
-            ins(0x2e1f69)==('call','0x6e1d40') and
-            ins(0x2e1f72)==('mov','dword ptr [0xae7238], eax') and
-            ins(0x2e1f85)==('push',hex(addr+120)) and
-            not inside(TEXT,word(image.data,t+120)-BASE),'bad factory bounds')
-    require(ins(0x2e0ea0)==('mov','eax, dword ptr [0xae7238]') and
-            ins(0x2ddc7d)==('call','0x6e0ea0') and
-            ins(0x2ddc86)==('mov','edx, dword ptr [eax]') and
-            ins(0x2ddc8b)==('call','dword ptr [edx + 0x6c]'),'bad factory dispatch')
-    targets=[word(image.data,t+i*4)-BASE for i in range(30)]
-    require(targets[27]==0x2e0d20 and all(inside(TEXT,r) and r%16==0 for r in targets),
-            'bad shader factory method')
-    verify_destructor(image,targets[0],addr)
-    return targets
-
-
-def render_states(image,row,starts,mapping):
-    ins=original_instructions(image,starts,mapping)
-    slot=int(row['tableVA'],16)
-    source=int(row['sourceRva'],16)
-    base=0xa38e18
-    require(ins(source)==('mov',f'dword ptr [ebx], {slot:#x}') and
-            ins(0x2e088e)==('call','0x6e5320') and
-            ins(0x2e533d)==('mov',f'dword ptr [esi], {base:#x}') and
-            ins(0x2e0897)==('mov','ecx, 0x4c') and
-            ins(0x2e089c)==('lea','edi, [ebx + 0x1018]') and
-            ins(0x2e08bc)==('call','dword ptr [edx + 0x108]') and
-            ins(0x2e5a73)==('mov',f'dword ptr [esi], {base+67*4:#x}'),'bad state constructor')
-    # Both tables have 67 entries. The next class has a distinct destructor
-    # that resets its own vptr, even though its code address looks like slot 67.
-    def writes(r,reg,addr):
-        return list(image.md.disasm_lite(image.data[r:r+6],BASE+r))==[
-            (BASE+r,6,'mov',f'dword ptr [{reg}], {addr:#x}')]
-    targets=[word(image.data,slot-BASE+i*4) for i in range(67)]
-    require(all(inside(TEXT,v-BASE) and v%16==0 for v in targets) and
-            targets[0]==0x6e0840 and writes(0x2e0843,'esi',slot) and
-            targets[66]==0x6e0770 and word(image.data,slot-BASE+268)==0x6e0ac0 and
-            writes(0x2e0ac8,'esi',slot+268) and
-            sum(v==word(image.data,base-BASE+i*4) for i,v in enumerate(targets))==44,
-            'invalid state table boundaries')
-    return [v-BASE for v in targets]
-
-
-def renderer_maps(image,row,starts,mapping):
-    # These five adjacent map vtables have no RTTI or padding between them.
-    # Pair each constructor write with that table's own destructor write.
-    ins=original_instructions(image,starts,mapping)
-    addr=int(row['tableVA'],16)
-    base=addr-BASE
-    require(len(row['members'])==5 and addr%4==0 and inside(RDATA,base,144) and
-            word(image.data,base+140)==0,'unbounded renderer maps')
-    for i,member in enumerate(row['members']):
-        table=addr+i*28
-        source=int(member['sourceRva'],16)
-        field=int(member['field'],16)
-        require(ins(source)==('mov',f'dword ptr [esi + {field:#x}], {table:#x}'),
-                'invalid map member store')
-        entries=[word(image.data,table-BASE+4*k) for k in range(7)]
-        require(entries[1:]==[0x552c70,0x552c80,0x6e1510 if i==1 else 0x42f720,
-                              0x465800,0x4f1fe0,0x43f580 if i==1 else 0x6cd480],
-                'unexpected map method')
-        first=entries[0]-BASE
-        require(inside(TEXT,first,14) and
-                [(op,arg) for _,_,op,arg in image.md.disasm_lite(
-                    image.data[first:first+14],entries[0])]==[
-                    ('push','esi'),('mov','esi, ecx'),('mov',f'dword ptr [esi], {table:#x}'),
-                    ('call','0x860ee0')],'bad map destructor')
-        for va in entries:
-            yield va-BASE,source
 
 
 def verify_seed(image,row,starts,mapping):
@@ -390,59 +192,6 @@ def copy_tables(image,graph,delta=0):
         require(len(set(targets))==len(targets),'aliased copy table target')
         for target in targets:
             graph.add(target,'copy-table',r)
-
-
-def source_formats(image,graph,ins):
-    # MOV EBX,[ESP+24] restores a caller pointer after the byte lookup.
-    # It cannot change EDX, which indexes the second table.
-    def code(a,b):
-        return [(op,x) for _,_,op,x in image.md.disasm_lite(image.data[a:b],BASE+a)]
-    site=0x2d8abc
-    require(site in graph.switch_sites and code(0x2d8aa8,site+7)==[
-            ('cmp','ebx, 0xe'),('ja','0x6d9050'),('movzx','edx, byte ptr [ebx + 0x6d9080]'),
-            ('mov','ebx, dword ptr [esp + 0x24]'),('jmp','dword ptr [edx*4 + 0x6d905c]')] and
-            not any(a in graph.direct for a in (0x2d8aab,0x2d8ab1,0x2d8ab8,site)),
-            'unverified source format dispatch')
-    table=0x2d905c
-    targets=[word(image.data,table+i*4)-BASE for i in range(9)]
-    require(set(image.data[0x2d9080:0x2d908f])==set(range(9)) and
-            all(site+7<=t<=0x2d9050 for t in targets) and len(set(targets))==9 and
-            targets[-1]==0x2d9050 and not any(graph.sizes[table:table+51]),
-            'invalid format fallback table')
-    # Confirm the returned singleton and the argument order of its matcher.
-    require(ins(0x338cd3)==('mov','dword ptr [esi], 0xa3efc4') and
-            ins(0x339110)==('mov','eax, dword ptr [0xb49318]') and
-            word(image.data,0x63efc4+12)==0x738ef0 and
-            code(0x2d89ed,0x2d89f4)==[('call','0x739110'),('mov','esi, eax')] and
-            code(0x2d8a2b,0x2d8a34)==[('mov','eax, dword ptr [esi]'),('push','ebx'),('push','edi'),
-                    ('mov','ecx, esi'),('call','dword ptr [eax + 0xc]')] and
-            code(0x338ef0,0x338f01)==[('mov','eax, dword ptr [esp + 8]'),
-                    ('mov','ecx, dword ptr [esp + 4]'),('push','eax'),('call','0x738c00'),
-                    ('ret','8')],'invalid source format matcher')
-    graph.sizes[table:table+51]=bytes([TABLE])*51
-    for t in targets:
-        graph.add(t,'source-format',site)
-    graph.add(0x338ef0,'format-matcher',0x2d8a31)
-
-
-def texture_formats(image,graph):
-    # There are two predecessors. Eager validation includes the final alias
-    # at index 22 allowed by JA, even though the back edge uses JB (0..21).
-    def code(a,b):
-        return [(op,x) for _,_,op,x in image.md.disasm_lite(image.data[a:b],BASE+a)]
-    pc,table=0x2c8371,0x2c88ec
-    require(pc in graph.known and code(0x2c8362,pc+7)==[
-                ('xor','ebx, ebx'),('cmp','ebx, 0x16'),('mov','dword ptr [esp + 0x10], ecx'),
-                ('ja','0x6c8880'),('jmp','dword ptr [ebx*4 + 0x6c88ec]')] and
-            code(0x2c88d6,0x2c88e0)==[('inc','ebx'),('cmp','ebx, 0x16'),('jb','0x6c8371')],
-            'unverified texture format loop')
-    targets=[word(image.data,table+i*4)-BASE for i in range(23)]
-    require(not any(graph.sizes[table:table+92]) and
-            all(0x2c8378<=r<0x2c8880 for r in targets) and targets[2]==targets[22] and
-            targets[6]==targets[7] and len(set(targets))==21,'bad texture format table')
-    graph.sizes[table:table+92]=bytes([TABLE])*92
-    for r in sorted(set(targets)):
-        graph.add(r,'texture-format',pc)
 
 
 def format_table(image,graph):
@@ -808,6 +557,7 @@ def refine(src,dest,post=False):
     manifest.update(blocks=len(mapping),stopsByReason=Counter(stops.values()),changedUnits=sorted(touched))
     manifest['fp']=dict(Counter(manifest['fp'])+Counter(adapter.counts))
     manifest['generator']['tools/export/refine.py']=probe.sha(Path(__file__))
+    manifest['generator']['tools/analyze/renderer.py']=probe.sha(ROOT/'tools/analyze/renderer.py')
     manifest['shards']=len(dispatch_keys)
     (dest/'manifest.json').unlink()
     manifest['files']=probe.file_map(dest)

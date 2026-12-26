@@ -6,8 +6,10 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import (verify_seed, extend, ni_table, renderer_maps, texture_formats,
-                                 source_formats, original_instructions, render_states, shader_factory, shader_tables, program_factory)
+from tools.export.refine import verify_seed, extend
+from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
+                                    texture_formats, source_formats, shader_factory, shader_tables,
+                                    program_factory)
 from tools.analyze.cfg import INTERIOR
 
 
