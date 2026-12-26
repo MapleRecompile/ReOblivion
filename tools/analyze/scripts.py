@@ -73,7 +73,23 @@ def script_commands(image,row,ins):
         methods.add(target-BASE)
     require(len(methods)==354 and hashlib.sha256(data[table:table+40*count]).hexdigest()==row['tableSha256'],
             'changed script commands')
-    return sorted(methods)
+    # The condition evaluator indexes the same rows by a zero-based ID.
+    # Admit +32 only for the 363 independently verified records above.
+    # In particular GetScriptVariable and GetQuestVariable have no +24.
+    require(ins(0x15e7df)==('movzx','eax, word ptr [esi + 8]') and
+            ins(0x15e7e3)==('lea','eax, [eax + eax*4]') and ins(0x15e7e6)==('shl','eax, 3') and
+            ins(0x15e7e9)==('mov','ecx, dword ptr [eax + 0xab83a0]') and
+            ins(0x15e7ef)==('test','ecx, ecx') and ins(0x15e7f1)==('je','0x55e87e') and
+            ins(0x15e7f7)==('mov','dl, byte ptr [eax + 0xab8390]') and
+            ins(0x15e808)==('lea','edx, [esp + 0x10]') and
+            [ins(i) for i in range(0x15e80c,0x15e810)]==[('push',r) for r in ('edx','eax','ebx','ebp')] and
+            ins(0x15e810)==('call','ecx') and ins(0x15e812)==('add','esp, 0x10') and
+            ins(0x15e815)==('test','al, al'),'bad condition dispatch')
+    slots=[word(data,table+40*i+32) for i in range(count)]
+    conditions={va-BASE for va in slots if va}
+    require(slots[53]==slots[79]==0x4eb1c0 and len(conditions)==165 and
+            all(inside(TEXT,r) and not r%16 for r in conditions),'bad condition targets')
+    return sorted(methods|conditions)
 
 
 def expression_operators(image,graph,ins):

@@ -1581,17 +1581,20 @@ class Evidence(unittest.TestCase):
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='script-commands')
-        spans=[(0xf12b2,0xf12be),(0xf132e,0xf1350),(0xf2af5,0xf2b13)]
+        spans=[(0xf12b2,0xf12be),(0xf132e,0xf1350),(0xf2af5,0xf2b13),
+               (0x15e7df,0x15e817)]
         starts=[a for a,b in spans]
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return script_commands(im,row,original_instructions(im,starts,mapping))
         handlers=verify(image)
-        self.assertEqual(len(handlers),354)
+        self.assertIn(0xeb1c0,handlers)
+        self.assertEqual(len(handlers),519)
         self.assertIn(0xfed30,handlers)
         self.assertNotIn(0xf3d90,handlers)
         for at in (0xf12b3,0xf1330,0xf1333,0xf134a,0xf134d,0xf2af7,0xf2aff,0xf2b04,
-                   0xf2b08,0xf2b0f,0x6b8388,0x6b8380+25*40+24,0x6b9ef1,0x6b9ef4):
+                   0xf2b08,0xf2b0f,0x6b8388,0x6b8380+25*40+24,0x6b9ef1,0x6b9ef4,0x6b8be8,0x15e7e2,
+                   0x15e7e8,0x15e7eb,0x15e7f2,0x15e80e,0x15e811,0x15e814):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
