@@ -806,5 +806,11 @@
     "sourceRva": "0x004522EB",
     "tableVA": "0x00A5A80C",
     "evidence": "The main thread publishes the shader package task at 00B4F3A8. After the 28-slot loop, 008523E4 deletes that task and clears the global."
+  },
+  {
+    "kind": "rendered-texture",
+    "tableVA": "0x00A401E0",
+    "sourceRva": "0x0034BD5D",
+    "evidence": "At 006C60CF and 006C60D9 the renderer asks NiRenderedTexture for two dimensions. Slots 19 and 20 return zero for an absent +180 buffer, otherwise the unsigned fields at +8 and +C."
   }
 ]

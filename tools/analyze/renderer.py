@@ -189,6 +189,35 @@ def shader_family(image,row,starts,mapping):
     return result
 
 
+def rendered_texture(image,g,row,original):
+    """Tie the dimensions to the NiRenderedTexture buffer, not its neighbor."""
+    ins=extended_instructions(image,g,original)
+    addr=int(row['tableVA'],16)
+    t=addr-BASE
+    require(inside(RDATA,t,106) and t%4==0 and
+            ins(int(row['sourceRva'],16))==('mov',f'dword ptr [esi], {addr:#x}') and
+            ins(0x34bd63)==('mov','dword ptr [esi + 0x180], 0') and
+            ins(0x5cc3b5)==('push',hex(addr+22*4)),'bad rendered texture registration')
+    verify_ni_type(image,'NiRenderedTexture',ins,0x5cc3b0,word(image.data,t+4)-BASE)
+    require(ins(0x2c60c9)==('mov','eax, dword ptr [ebx]') and
+            ins(0x2c60cd)==ins(0x2c60d7)==('mov','ecx, ebx') and
+            ins(0x2c60cf)==('call','dword ptr [eax + 0x4c]') and
+            ins(0x2c60d2)==('mov','dword ptr [ebp + 0x54], eax') and
+            ins(0x2c60d5)==('mov','edx, dword ptr [ebx]') and
+            ins(0x2c60d9)==('call','dword ptr [edx + 0x50]') and
+            ins(0x2c60dc)==('mov','dword ptr [ebp + 0x58], eax'),'bad rendered texture dispatch')
+    methods=[]
+    for slot,field in [(19,'8'),(20,'0xc')]:
+        r=word(image.data,t+4*slot)-BASE
+        require(inside(TEXT,r,17) and r%16==0 and
+                [(m,x) for _,_,m,x in image.md.disasm_lite(image.data[r:r+17],BASE+r)]==[
+                    ('mov','eax, dword ptr [ecx + 0x180]'),('test','eax, eax'),('je',hex(BASE+r+14)),
+                    ('mov',f'eax, dword ptr [eax + {field}]'),('ret',''),('xor','eax, eax'),('ret','')],
+                'bad render buffer dimension')
+        methods.append(r)
+    return methods
+
+
 def shader_objects(image,g,row,original):
     """Distinguish the two adjacent objects at the TallGrassShader release."""
     ins=extended_instructions(image,g,original)

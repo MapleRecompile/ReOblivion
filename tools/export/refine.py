@@ -17,7 +17,7 @@ from tools.analyze.renderer import (original_instructions, ni_table, render_stat
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
                                     extended_instructions, constant_maps, shader_family, shader_objects,
-                                    default_effects)
+                                    default_effects, rendered_texture)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -493,6 +493,7 @@ def extend(image,mapping,seeds):
             if r is not None and r<g.text[1]:
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
+    render_buffer=None
     programs=None
     constants=None
     stage_array=None
@@ -506,6 +507,10 @@ def extend(image,mapping,seeds):
     for seed in seeds:
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
+            continue
+        if seed['kind']=='rendered-texture':
+            require(render_buffer is None,'duplicate rendered texture')
+            render_buffer=seed
             continue
         if seed['kind']=='shader-objects':
             require(programs is None,'duplicate shader object tables')
@@ -637,6 +642,10 @@ def extend(image,mapping,seeds):
     # Traverse direct edges only. New switch and callback roots require their
     # own evidence instead of guessing additional table spans.
     g.walk()
+    if render_buffer:
+        for r in rendered_texture(image,g,render_buffer,original_instructions(image,starts,mapping)):
+            g.add(r,'rendered-texture',int(render_buffer['sourceRva'],16))
+        g.walk()
     if programs:
         for r,source in shader_objects(image,g,programs,original_instructions(image,starts,mapping)):
             g.add(r,'shader-object',source)
