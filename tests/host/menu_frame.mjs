@@ -4,8 +4,8 @@ import {menuLayers} from './menu_layers.mjs';
 import {optionsRoute} from '../../tools/menu_input.mjs';
 import {mainMenuRun} from '../../tools/hud_snapshot.mjs';
 
-export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null) {
-  const route=[55,155].includes(count)?optionsRoute(w,layout.regions.heap,count===155):null;
+export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null,restored=false) {
+  const route=[55,155].includes(count)?optionsRoute(w,layout.regions.heap,count===155,restored):null;
   if (![1,55,120,155].includes(count)) throw RangeError('invalid menu frame count');
   const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
   const result={},extra=new Map();
@@ -92,7 +92,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
         {buffer:out,offset:i*bytes,bytesPerRow:2560},[640,480]));
       device.queue.submit([enc.finish()]);
-      if (frames<count) {
+      if (frames<count || (route && !route.result.returned)) {
         retry=true;
         return {pending:'io',ready:readback().then(()=>{draws=0;})};
       }

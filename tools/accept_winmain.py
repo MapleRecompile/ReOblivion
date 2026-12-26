@@ -281,119 +281,138 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     ranges[path]=p
                 else:
                     routes[path]=('application/octet-stream',lambda p=p:read_manifest(p))
+    def audit(response,sizes,pages):
+        result=json.loads(response)
+        if meta['environment'] and 'gpu' in result:
+            bc=result['gpu']['bc']
+            expected['uploadedBytes']=11272+(43704 if bc else 349524)
+            if meta['effects']:
+                expected['uploadedBytes']+=2*64+65536+(24+2*87408 if bc else 84+2*349524)
+            if meta['loadingMenu']:
+                # Five font atlases and six complete BGRA menu chains.
+                expected['uploadedBytes']+=(4*512*512+256*256)*4
+                for w,h in [(128,32),(128,16),(8,16),(512,256),(512,512),(256,256)]:
+                    expected['uploadedBytes']+=sum(4*max(1,w>>m)*max(1,h>>m) for m in range(max(w,h).bit_length()))
+            if meta['clouds']:
+                expected['uploadedBytes']+=2*(1398128 if bc else 5592404)
+        require(result.get('result')==expected,'packed Worker mismatch: '+response[:512])
+        if meta['menuFrame']:
+            frame=result.get('menuFrame',{})
+            count=frame.get('frames',0) if meta['gameplay'] else 55 if meta['options'] else 120 if meta['menuRun'] else 1
+            if meta['options']:
+                opt=frame.get('options',{})
+                setting=[]
+                if meta['gameplay']:
+                    require(155<=count<=230,'wrong gameplay frame count')
+                    restored=meta['restored']
+                    if meta['restartProfile']:
+                        require(frame.get('revisions')==([2,3] if restored else [0,2]),'wrong profile revision')
+                    require(opt.get('bGeneralSubtitles')==int(not restored) and
+                            opt.get('glyphs')==([2,3] if restored else [3,2]) and
+                            opt.get('gameplay')==[1,2,3,4,5,6,7,8,10],'missing Gameplay change')
+                    setting=[[0x5aefb0,0x575ac0,1015,5],[0x596170,0x575ac0,1020,3],
+                             [0x596170,0x575ac0,1020,10]]
+                require(opt.get('returned') and opt['bound']==[2,5,6,7,8,9] and opt['openDraws']>19 and
+                        opt['calls']==[[0x5af330,0x575bc1,1044,5],[0x5a8050,0x575ac0,1044,5],
+                                       [0x5aee00,0x5a80ff],*setting,[0x5aefb0,0x575ac0,1015,2]],
+                        'missing Options route')
+            require(frame.get('frames')==count and frame['presents']-frame['first']+1==count and
+                    frame['checkedTotal']==count*640*480 and frame['totalDraws']>=count and
+                    frame['minVisible']>0 and frame['minBins']>1 and frame['maxBin']<640*480-1000,
+                    'incomplete menu sequence')
+            require(frame.get('checked')==640*480 and 0<frame['visible']<=frame['checked'] and
+                    frame['bound']==list(range(2,9)) and frame['draws']>0 and frame['scissored']>0 and
+                    frame['clears']>0 and frame['colorBins']>1 and frame['largestBin']<frame['checked']-1000,
+                    'invalid menu frame: '+str(frame)[:300])
+            # The menu picks resources at runtime. Cross-check post-ESP guest
+            # read offsets against actual HTTP ranges and the packed index below.
+            for path,additional in frame.pop('pages').items():
+                require(path in pages and path.endswith('.bsa'),'unexpected menu path')
+                size=lock['files'][path.lower()]['bytes']
+                require(additional==sorted(set(additional)) and
+                        all(isinstance(i,int) and 0<=i*assets.PAGE<size for i in additional),
+                        'invalid menu page')
+                pages[path]=sorted(set(pages[path]).union(additional))
+            frame['assetPages']={path:len(ids) for path,ids in pages.items()}
+        if meta['texture']:
+            require(result['gpu'].get('verifiedGuestBytes')==expected['uploadedBytes'],'missing texture readback')
+        if meta['targets']:
+            require(result['gpu'].get('targetSamples')==6,'missing render target readback')
+        if meta['lighting']:
+            require(result['gpu'].get('depthSamples')==4,'missing depth and stencil validation')
+        if meta['draws']:
+            require(result['gpu'].get('visibleDraws')==2 and result['gpu'].get('verifiedGeometry')==expected['geometryBytes'],
+                    'missing guest draw queries or geometry readback')
+        if meta['layers']:
+            require(result['gpu'].get('checkedPixels',0)>=1000 and result['gpu'].get('overlayPixels',0)>=10,
+                    'missing textured pixel checks')
+        if meta['firstFrame']:
+            require(result['gpu'].get('canvasPixels')==640*480 and result['gpu'].get('changedPixels',0)>0,
+                    'missing first presentation')
+        network=result['io']['arrived']['bytes']
+        content=sum(n for _,_,n in sizes)
+        requests=[row for row in sizes if row[0].startswith('/assets/')]
+        data=[n for _,_,n in requests]
+        manifests=sum(n for _,n in manifest_reads)
+        archive=meta.get('archive',False)
+        if archive:
+            # Both the binary indexes and decompressed pages share the asset LRU.
+            catalog=temp/'data'/'catalog'/(meta['assets']['catalog']+'.json')
+            files=json.loads(catalog.read_bytes())['files']
+            files=[row for row in files if row['path'] in pages]
+            require(len(files)==len(pages),'missing requested file')
+            received=[p.stem for p,_ in manifest_reads if p.parent.name=='index']
+            expected_indexes={row['indexes'][i//assets.PAGES] for row in files for i in pages[row['path']]}
+            require(sorted(received)==sorted(expected_indexes),'unexpected index shards')
+            raw=stored=index_bytes=0
+            expected_ranges=[]
+            indexes={k:(temp/'data'/'index'/(k+'.bin')).read_bytes() for k in expected_indexes}
+            index_bytes=sum(map(len,indexes.values()))
+            for row in files:
+                for i in pages[row['path']]:
+                    shard,local=divmod(i,assets.PAGES)
+                    index=indexes[row['indexes'][shard]]
+                    _,obj,_,offset,size,decoded,group,_=assets.RECORD.unpack_from(index,local*assets.RECORD.size)
+                    expected_ranges.append((f'/assets/{assets.GROUPS[group]}/{obj.hex()}.pack',offset,size))
+                    stored+=size
+                    raw+=decoded
+            count=sum(map(len,pages.values()))
+            require(intervals(requests)==intervals(expected_ranges),'unexpected pack offsets')
+            logical=sum(min(assets.PAGE,lock['files'][path.lower()]['bytes']-i*assets.PAGE)
+                        for path,indexes in pages.items() for i in indexes)
+            require(raw==logical and
+                    0<=result['assetDecodedBytes']<=raw and
+                    result['assetCacheBytes']==stored+index_bytes+result['assetDecodedBytes']<=64*1024*1024 and
+                    len(data)<=count and sum(data)==stored,
+                    f'unexpected asset prefetch {raw=} {index_bytes=} {stored=} {data=}')
+            result.update(assetRanges=len(data),assetIndexBytes=index_bytes,assetRawBytes=raw)
+        else:
+            require(len(data)==1,'expected one INI range')
+        require(content==meta['engine']['encodedBytes']+sum(data) and
+                manifests+content==network,'unexpected transport totals')
+        result.update(engine=meta['engine'],assetEncodedBytes=sum(data),manifestBytes=manifests,
+                      ranges=len(sizes),maxRange=max(n for _,_,n in sizes),profile='balanced')
+        if meta['override']:
+            result.update(masterPages=len(pages['Data/Oblivion.esm']))
+        if meta['programs']:
+            result.update(translatorSha256=baseline['translatorSha256'],translatorJsBytes=len(script))
+        return result
+
+    runs=[]
+    def restart(response,sizes):
+        runs.append(audit(response,sizes,pages.copy()))
+        manifest_reads.clear()
+        meta['restored']=True
+        del pages[meta['file']['path']]
+
     response,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None,
-                                 timeout=240 if meta['override'] else 90)
-    result=json.loads(response)
-    if meta['environment'] and 'gpu' in result:
-        bc=result['gpu']['bc']
-        expected['uploadedBytes']=11272+(43704 if bc else 349524)
-        if meta['effects']:
-            expected['uploadedBytes']+=2*64+65536+(24+2*87408 if bc else 84+2*349524)
-        if meta['loadingMenu']:
-            # Five font atlases and six complete BGRA menu chains.
-            expected['uploadedBytes']+=(4*512*512+256*256)*4
-            for w,h in [(128,32),(128,16),(8,16),(512,256),(512,512),(256,256)]:
-                expected['uploadedBytes']+=sum(4*max(1,w>>m)*max(1,h>>m) for m in range(max(w,h).bit_length()))
-        if meta['clouds']:
-            expected['uploadedBytes']+=2*(1398128 if bc else 5592404)
-    require(result.get('result')==expected,'packed Worker mismatch: '+response[:512])
-    if meta['menuFrame']:
-        frame=result.get('menuFrame',{})
-        count=155 if meta['gameplay'] else 55 if meta['options'] else 120 if meta['menuRun'] else 1
-        if meta['options']:
-            opt=frame.get('options',{})
-            setting=[]
-            if meta['gameplay']:
-                require(opt.get('bGeneralSubtitles')==1 and opt.get('glyphs')==[3,2] and
-                        opt.get('gameplay')==[1,2,3,4,5,6,7,8,10],'missing Gameplay change')
-                setting=[[0x5aefb0,0x575ac0,1015,5],[0x596170,0x575ac0,1020,3],
-                         [0x596170,0x575ac0,1020,10]]
-            require(opt.get('returned') and opt['bound']==[2,5,6,7,8,9] and opt['openDraws']>19 and
-                    opt['calls']==[[0x5af330,0x575bc1,1044,5],[0x5a8050,0x575ac0,1044,5],
-                                   [0x5aee00,0x5a80ff],*setting,[0x5aefb0,0x575ac0,1015,2]],
-                    'missing Options route')
-        require(frame.get('frames')==count and frame['presents']-frame['first']+1==count and
-                frame['checkedTotal']==count*640*480 and frame['totalDraws']>=count and
-                frame['minVisible']>0 and frame['minBins']>1 and frame['maxBin']<640*480-1000,
-                'incomplete menu sequence')
-        require(frame.get('checked')==640*480 and 0<frame['visible']<=frame['checked'] and
-                frame['bound']==list(range(2,9)) and frame['draws']>0 and frame['scissored']>0 and
-                frame['clears']>0 and frame['colorBins']>1 and frame['largestBin']<frame['checked']-1000,
-                'invalid menu frame: '+str(frame)[:300])
-        # The menu picks resources at runtime. Cross-check post-ESP guest
-        # read offsets against actual HTTP ranges and the packed index below.
-        for path,additional in frame.pop('pages').items():
-            require(path in pages and path.endswith('.bsa'),'unexpected menu path')
-            size=lock['files'][path.lower()]['bytes']
-            require(additional==sorted(set(additional)) and
-                    all(isinstance(i,int) and 0<=i*assets.PAGE<size for i in additional),
-                    'invalid menu page')
-            pages[path]=sorted(set(pages[path]).union(additional))
-        frame['assetPages']={path:len(ids) for path,ids in pages.items()}
-    if meta['texture']:
-        require(result['gpu'].get('verifiedGuestBytes')==expected['uploadedBytes'],'missing texture readback')
-    if meta['targets']:
-        require(result['gpu'].get('targetSamples')==6,'missing render target readback')
-    if meta['lighting']:
-        require(result['gpu'].get('depthSamples')==4,'missing depth and stencil validation')
-    if meta['draws']:
-        require(result['gpu'].get('visibleDraws')==2 and result['gpu'].get('verifiedGeometry')==expected['geometryBytes'],
-                'missing guest draw queries or geometry readback')
-    if meta['layers']:
-        require(result['gpu'].get('checkedPixels',0)>=1000 and result['gpu'].get('overlayPixels',0)>=10,
-                'missing textured pixel checks')
-    if meta['firstFrame']:
-        require(result['gpu'].get('canvasPixels')==640*480 and result['gpu'].get('changedPixels',0)>0,
-                'missing first presentation')
-    network=result['io']['arrived']['bytes']
-    content=sum(n for _,_,n in sizes)
-    requests=[row for row in sizes if row[0].startswith('/assets/')]
-    data=[n for _,_,n in requests]
-    manifests=sum(n for _,n in manifest_reads)
-    archive=meta.get('archive',False)
-    if archive:
-        # Both the binary indexes and decompressed pages share the asset LRU.
-        catalog=temp/'data'/'catalog'/(meta['assets']['catalog']+'.json')
-        files=json.loads(catalog.read_bytes())['files']
-        files=[row for row in files if row['path'] in pages]
-        require(len(files)==len(pages),'missing requested file')
-        received=[p.stem for p,_ in manifest_reads if p.parent.name=='index']
-        expected_indexes={row['indexes'][i//assets.PAGES] for row in files for i in pages[row['path']]}
-        require(sorted(received)==sorted(expected_indexes),'unexpected index shards')
-        raw=stored=index_bytes=0
-        expected_ranges=[]
-        indexes={k:(temp/'data'/'index'/(k+'.bin')).read_bytes() for k in expected_indexes}
-        index_bytes=sum(map(len,indexes.values()))
-        for row in files:
-            for i in pages[row['path']]:
-                shard,local=divmod(i,assets.PAGES)
-                index=indexes[row['indexes'][shard]]
-                _,obj,_,offset,size,decoded,group,_=assets.RECORD.unpack_from(index,local*assets.RECORD.size)
-                expected_ranges.append((f'/assets/{assets.GROUPS[group]}/{obj.hex()}.pack',offset,size))
-                stored+=size
-                raw+=decoded
-        count=sum(map(len,pages.values()))
-        require(intervals(requests)==intervals(expected_ranges),'unexpected pack offsets')
-        logical=sum(min(assets.PAGE,lock['files'][path.lower()]['bytes']-i*assets.PAGE)
-                    for path,indexes in pages.items() for i in indexes)
-        require(raw==logical and
-                0<=result['assetDecodedBytes']<=raw and
-                result['assetCacheBytes']==stored+index_bytes+result['assetDecodedBytes']<=64*1024*1024 and
-                len(data)<=count and sum(data)==stored,
-                f'unexpected asset prefetch {raw=} {index_bytes=} {stored=} {data=}')
-        result.update(assetRanges=len(data),assetIndexBytes=index_bytes,assetRawBytes=raw)
-    else:
-        require(len(data)==1,'expected one INI range')
-    require(content==meta['engine']['encodedBytes']+sum(data) and
-            manifests+content==network,'unexpected transport totals')
-    result.update(engine=meta['engine'],assetEncodedBytes=sum(data),manifestBytes=manifests,
-                  ranges=len(sizes),maxRange=max(n for _,_,n in sizes),profile='balanced')
-    if meta['override']:
-        result.update(masterPages=len(pages['Data/Oblivion.esm']))
-    if meta['programs']:
-        result.update(translatorSha256=baseline['translatorSha256'],translatorJsBytes=len(script))
+                                 timeout=240 if meta['override'] else 90,
+                                 restart=restart if meta['restartProfile'] else None)
+    result=audit(response,sizes,pages if meta['archive'] else {})
+    if meta['restartProfile']:
+        result={'first':runs[0],'reopened':result}
     if report:
-        name='archive-streamed.json' if archive else 'winmain-streamed.json'
+        name='archive-streamed.json' if meta['archive'] else 'winmain-streamed.json'
         if meta['loadIcon']:
             name='load-icon-streamed.json'
         if meta['throughWindow']:
@@ -456,13 +475,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='menu-run-streamed.json' if meta['menuRun'] else 'menu-frame-streamed.json'
         if meta['options']:
             name='gameplay-streamed.json' if meta['gameplay'] else 'options-streamed.json'
+        if meta['restartProfile']:
+            name='profile-restart-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False):
+    gameplay=gameplay or restart_profile
     options=options or gameplay
     require(not (options and menu_run),'use separate Options and menu runs')
     menu_frame=menu_frame or menu_run or options
@@ -506,7 +528,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restored=False)).encode()
     reads=[]
 
     def template():
@@ -538,6 +560,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         paths+=['tests/host/test_plugin.mjs']
     if forms:
         paths+=['tests/host/form_records.mjs']
+    if restart_profile:
+        paths+=['web/vfs/profile_store.mjs']
     if menu_frame:
         paths+=['tools/graph_fixture.mjs','tools/hud_snapshot.mjs','tools/menu_input.mjs','tests/host/menu_layers.mjs','tests/host/menu_frame.mjs']
     if diagnose_intro:
@@ -611,6 +635,7 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
+    target.add_argument('--restart-profile',action='store_true',help='Reopen Chrome on the same origin and verify the saved subtitle value')
     target.add_argument('--gameplay',action='store_true',help='Change general subtitles through Gameplay and return to MainMenu')
     target.add_argument('--options',action='store_true',help='Exercise the original Options and Return handlers')
     target.add_argument('--menu-run',action='store_true',help='Check 120 consecutive menu swaps with live tile ownership')
@@ -625,6 +650,6 @@ if __name__=='__main__':
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay,args.restart_profile))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

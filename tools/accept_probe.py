@@ -29,7 +29,7 @@ def execute(work, command, *, expect=None):
     return result.stdout
 
 
-def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90):
+def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90, restart=None):
     # Streaming compilation avoids giant inline scripts and synchronous
     # WebAssembly.Module on Chrome's main thread. Only expose the chosen file.
     done=threading.Event()
@@ -119,18 +119,23 @@ await fetch("/result",{method:"POST",body:result});
         worker=threading.Thread(target=server.serve_forever,daemon=True)
         worker.start()
         try:
-            with subprocess.Popen([chrome,'--headless','--no-first-run','--disable-background-networking',
-                    '--user-data-dir='+work+'/chrome',origin+'/'],stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL) as process:
-                try:
-                    require(done.wait(timeout) and len(events)==1 and (expected is None or events==[expected]),
-                            'browser entry mismatch: '+repr(events))
-                finally:
-                    process.terminate()
+            for launch in range(2 if restart else 1):
+                if launch:
+                    restart(events.pop(),sizes.copy())
+                    sizes.clear()
+                    done.clear()
+                with subprocess.Popen([chrome,'--headless','--no-first-run','--disable-background-networking',
+                        '--user-data-dir='+work+'/chrome',origin+'/'],stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL) as process:
                     try:
-                        process.wait(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        process.kill()
+                        require(done.wait(timeout) and len(events)==1 and (expected is None or events==[expected]),
+                                'browser entry mismatch: '+repr(events))
+                    finally:
+                        process.terminate()
+                        try:
+                            process.wait(timeout=10)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
         finally:
             server.shutdown()
             worker.join()

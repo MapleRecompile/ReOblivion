@@ -35,19 +35,29 @@ async function verify(config,graphicsProfile,device) {
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
   let firstResult;
   const afterFrame=async()=>{ firstResult=await verifyDraws(); };
+  const personal=config.restartProfile?
+    await (await import('../../web/vfs/profile_store.mjs')).openProfile('tes4-1.0.228:acceptance'):null;
+  const revision=personal?.revision;
+  if (personal && (revision!==(config.restored?2:0) || !!personal.existingIni!==config.restored))
+    throw Error('unexpected initial profile revision '+revision);
   const menuFrame=config.menuFrame?(await import('./menu_frame.mjs')).menuFrame(
-    instance.exports,layout,device,canvas,target,createTexture,mount,config.gameplay?155:config.options?55:config.menuRun?120:1):null;
+    instance.exports,layout,device,canvas,target,createTexture,mount,config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
-    instance.exports,layout,imports,menuFrame?.mount??mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
+    instance.exports,layout,imports,menuFrame?.mount??mount,{personal,throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
       facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu,lighting:config.lighting,draws:config.draws,layers:config.layers,firstFrame:config.firstFrame,atmosphere:config.atmosphere,clouds:config.clouds,havok:config.havok,world:config.world,plugin,motion:config.motion,forms:config.forms,meshFields:config.meshFields,afterFrame,menuFrame})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
+  if (personal) {
+    if (personal.revision!==(config.restored?3:2)) throw Error('profile commit failed '+personal.revision);
+    menuFrame.result.revisions=[revision,personal.revision];
+    personal.close();
+  }
   const end=performance.now();
   const {arrived,requested,peakInFlightBytes,inFlightBytes}=ioMetrics({io:{events,dropped:0},start,end});
   if (inFlightBytes || requested.bytes!==arrived.bytes) throw Error('transfer accounting');
   const before=events.length;
-  const warm=[[file.path,file.bytes]];
+  const warm=config.restored?[]:[[file.path,file.bytes]];
   if (archive) warm.push(['Data/Oblivion.esm',plugin?(result.masterEnd??result.masterBytes):764]);
   if (plugin) warm.push(['Data/'+plugin.name,plugin.bytes.length]);
   if (loadIcon) warm.push(...probe.archives.map(a=>[a.path,a.bytes]));

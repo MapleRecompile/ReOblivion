@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,world=false,plugin,motion=false,forms=false,meshFields,afterFrame,menuFrame}={}) {
+                                  {personal,master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,world=false,plugin,motion=false,forms=false,meshFields,afterFrame,menuFrame}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   if (plugin && !master) throw Error('the plugin test requires a master');
@@ -16,7 +16,7 @@ export async function verifyInput(w,layout,imports,mount,
   if (bink) services.push(bink.provider);
   if (menuFrame) services.push(menuFrame.provider);
   if (menuFrame?.route) services.push(menuFrame.route.provider);
-  const rt=createRuntime(menuFrame?.route?.driver??w,{layout,imports,services,graphicsProfile,profile:{mount,pluginPlan}});
+  const rt=createRuntime(menuFrame?.route?.driver??w,{layout,imports,services,graphicsProfile,profile:{mount,pluginPlan,existingIni:personal?.existingIni,saveIni:personal?.saveIni}});
   const get=p=>rt.view.getUint32(p,true);
   const types=[],results=[],audio=[];
   let stop,pointer,primary;

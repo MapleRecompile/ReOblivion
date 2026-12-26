@@ -57,7 +57,7 @@ export function unavailableMenuWave(w) {
 
 // Drive Options and Return using the coordinates measured at 640x480. The
 // checks below require the native receiver, both call sites and tile ownership.
-export function optionsRoute(w,heap,gameplay=false) {
+export function optionsRoute(w,heap,gameplay=false,restored=false) {
   const watch=watchMenu(w),wave=unavailableMenuWave(w);
   const pool={base:Number(heap.startVA),size:Number(heap.endVA)-Number(heap.startVA)};
   const result={};
@@ -65,8 +65,11 @@ export function optionsRoute(w,heap,gameplay=false) {
     [6,11,-17,138],[25,29,17,-170],[45,49,70,-44],[65,69,86,185],[115,119,-156,-173]
   ]:[[6,11,-17,138],[25,29,17,-202]];
   const last=gameplay?155:55;
-  let initial;
+  const before=Number(restored),after=1-before;
+  let initial,cursor;
   function draw(n,packet) {
+    if (packet.image?.layout.width===32 && packet.image.layout.height===32 && !packet.colored)
+      cursor=[Math.round(320+packet.world[12]/2),Math.round(240-packet.world[14]/2)];
     if (!gameplay || ![45,60].includes(n) || !packet.colored) return;
     const x=Math.round(320+packet.world[12]/2),y=Math.round(240-packet.world[14]/2);
     if (x===378 && y===156) (result.glyphs??=[]).push(packet.primitives/2);
@@ -82,26 +85,28 @@ export function optionsRoute(w,heap,gameplay=false) {
     }
     if (gameplay && n===45) {
       const game=menus().filter(m=>m.menuId===1020);
-      if (game.length!==1 || game[0].bound.join()!=='1,2,3,4,5,6,7,8,10' || rt.guest[0xae1488]!==0)
+      if (game.length!==1 || game[0].bound.join()!=='1,2,3,4,5,6,7,8,10' || rt.guest[0xae1488]!==before)
         throw Error('missing Gameplay controls');
       initial=new TextDecoder().decode(rt.profileIni());
-      if (!initial.includes('bGeneralSubtitles=0')) throw Error('unexpected initial subtitle setting');
+      if (!initial.includes('bGeneralSubtitles='+before)) throw Error('unexpected initial subtitle setting');
       result.gameplay=game[0].bound;
     }
     if (gameplay && [60,115,last].includes(n)) {
-      if (rt.guest[0xae1488]!==1 || result.glyphs?.join()!=='3,2' ||
-          new TextDecoder().decode(rt.profileIni())!==initial.replace('bGeneralSubtitles=0','bGeneralSubtitles=1'))
+      if (rt.guest[0xae1488]!==after || result.glyphs?.join()!==(restored?'2,3':'3,2') ||
+          new TextDecoder().decode(rt.profileIni())!==initial.replace('bGeneralSubtitles='+before,'bGeneralSubtitles='+after))
         throw Error('subtitle change mismatch '+n+' '+result.glyphs);
       if (n===115) {
         const live=menus();
         if (live.some(m=>m.menuId===1020) || !live.some(m=>m.menuId===1015))
           throw Error('gameplay did not return to Options '+draws);
       }
-      result.bGeneralSubtitles=1;
+      result.bGeneralSubtitles=after;
     }
-    if (n===last) {
+    // An exit animation may still be rendering after its last input event.
+    if (gameplay && n>=last && draws!==19 && n<230) return;
+    if (n>=last) {
       if (menus().some(m=>m.menuId===1015 || m.menuId===1020) || draws!==19)
-        throw Error('Options still open '+draws);
+        throw Error('Options still open '+JSON.stringify({draws,cursor,events:watch.events.map(e=>e.id)}));
       const expected=[
         [0x5af330,0x575bc1,1044,5],[0x5a8050,0x575ac0,1044,5],
         [0x5aee00,0x5a80ff],
@@ -114,9 +119,15 @@ export function optionsRoute(w,heap,gameplay=false) {
       if (JSON.stringify(calls)!==JSON.stringify(expected)) throw Error('Options trace '+JSON.stringify(calls));
       Object.assign(result,{calls,returned:true,waveUnavailable:wave.opens});
     }
+    if (gameplay && n===130 && watch.events.length===6) {
+      clicks.push([130,135,320-cursor[0],176-cursor[1]]);
+      result.returnRetry=true;
+    }
     watch.enable(clicks.some(([move,down])=>n>=move && n<=down+4));
     for (const [move,down,dx,dy] of clicks) {
       if (n===move) rt.receiveInput({type:'mousemove',dx,dy});
+      if (n===down-2 && gameplay && n>110 && cursor && (cursor[0]!==320 || cursor[1]!==176))
+        rt.receiveInput({type:'mousemove',dx:320-cursor[0],dy:176-cursor[1]});
       if (n===down) rt.receiveInput({type:'mousedown',button:0});
       if (n===down+2) rt.receiveInput({type:'mouseup',button:0});
     }
