@@ -1184,5 +1184,11 @@
     "kind": "script-events",
     "sourceRva": "0x0010C2E1",
     "evidence": "Opcode 0x10 sign extends the event ID and checks 0..30. Each 40-byte entry names the event, carries its ordinal and has a handler at +24. OnTriggerActor (26) dispatches to 0x4fdfe0."
+  },
+  {
+    "kind": "script-commands",
+    "sourceRva": "0x000F2B0C",
+    "tableSha256": "52f26d09fda47da2690f8fdb12597821520656fd7a2eaa03da9df528b7fd1fbe",
+    "evidence": "The command lookup accepts 0x1000 through 0x116A and returns a 40-byte row. The guarded eight-argument call reads +24. Only executable callbacks are added, excluding the console table, parser slots and sentinel."
   }
 ]

@@ -1555,7 +1555,7 @@ class Evidence(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_script_events(self):
-        from tools.export.refine import script_events
+        from tools.analyze.scripts import script_events
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='script-events')
@@ -1570,6 +1570,28 @@ class Evidence(unittest.TestCase):
         self.assertNotIn(0xfa710,handlers)  # next table starts at command 0x100
         for at in (0x10c28a,0x10c2b3,0x10c2c0,0x10c2c7,0x10c2d7,0x10c2da,0x10c2e3,
                    0x10c387,0x10c38a,0x60d668,0x6b6a08,0x6b6a10,0x6b6e30,0x6b6e34,0x6b6ed0):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_script_commands(self):
+        from tools.analyze.scripts import script_commands
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='script-commands')
+        spans=[(0xf12b2,0xf12be),(0xf132e,0xf1350),(0xf2af5,0xf2b13)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return script_commands(im,row,original_instructions(im,starts,mapping))
+        handlers=verify(image)
+        self.assertEqual(len(handlers),354)
+        self.assertIn(0xfed30,handlers)
+        self.assertNotIn(0xf3d90,handlers)
+        for at in (0xf12b3,0xf1330,0xf1333,0xf134a,0xf134d,0xf2af7,0xf2aff,0xf2b04,
+                   0xf2b08,0xf2b0f,0x6b8388,0x6b8380+25*40+24,0x6b9ef1,0x6b9ef4):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
