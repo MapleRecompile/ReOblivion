@@ -14,7 +14,7 @@ from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
-                                    program_factory, pixel_formats)
+                                    program_factory, pixel_formats, pixel_loops)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -286,6 +286,7 @@ def extend(image,mapping,seeds):
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
     factory=None
+    loops=False
     converter=None
     match_formats=False
     approved_switches=set()
@@ -310,6 +311,10 @@ def extend(image,mapping,seeds):
             require(len(rows)==seed['arrays'],'changed static array count')
             for r,source in rows:
                 g.add(r,'array-constructor',source)
+            continue
+        if seed['kind']=='pixel-loops':
+            require(not loops and seed['callRva']=='0x0033D05E','unexpected callback site')
+            loops=True
             continue
         if seed['kind']=='derived-converter':
             require(converter is None,'duplicate derived converter')
@@ -390,6 +395,10 @@ def extend(image,mapping,seeds):
     if converter:
         for r in pixel_formats(image,g,converter,original_instructions(image,starts,mapping)):
             g.add(r,'derived-converter',int(converter['sourceRva'],16))
+        g.walk()
+    if loops:
+        for r,source in pixel_loops(image,g):
+            g.add(r,'pixel-loop',source)
         g.walk()
     if approved_switches:
         require(approved_switches<=g.switch_sites.keys(),'unseen switch site')

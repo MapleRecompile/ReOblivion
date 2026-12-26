@@ -157,6 +157,55 @@ def pixel_formats(image,g,row,original):
     return targets
 
 
+def pixel_loops(image,g):
+    """Collect only reachable immediate writes to the converter's callback slot."""
+    start,join,call=0x33c976,0x33cfeb,0x33d05e
+    def read(r):
+        size=g.sizes[r]
+        require(1<=size<=15,'missing converter instruction')
+        code=list(image.md.disasm_lite(image.data[r:r+size],BASE+r))
+        require(len(code)==1 and code[0][1]==size,'invalid converter instruction')
+        return code[0][2:]
+    callbacks=[]
+    for r in range(start,join):
+        if g.sizes[r]!=8:
+            continue
+        op,arg=read(r)
+        match=re.fullmatch(r'dword ptr \[esp \+ 0x60\], (0x[0-9a-f]+)',arg)
+        if op!='mov' or not match:
+            continue
+        target=int(match[1],16)-BASE
+        require(0x33a310<=target<0x33bfe0 and target%16==0 and
+                (r+8==join or read(r+8)==('jmp',hex(BASE+join))),'bad pixel callback')
+        callbacks.append((target,r))
+    require(len(callbacks)==30 and len({t for t,_ in callbacks})==28 and
+            (0x33b660,0x33cdc0) in callbacks,'unexpected pixel callbacks')
+    # Both thiscall helpers pop two arguments. Eight words remain on the
+    # stack, shifting the slot from [esp+60h] to [esp+80h].
+    require(read(join)==('mov','eax, dword ptr [esp + 0x5c]') and
+            list(image.md.disasm_lite(image.data[0x111b0:0x111b3],0x4111b0))==
+            [(0x4111b0,3,'ret','8')],'bad pixel helper cleanup')
+    r=0x33d010
+    pushed=helpers=0
+    while r<call:
+        op,arg=read(r)
+        if op=='push':
+            pushed+=4
+        elif op=='call' and arg=='0x411190':
+            pushed-=8
+            helpers+=1
+        else:
+            dest=arg.split(',')[0]
+            require((op=='mov' and dest=='dword ptr [esp + 0x20]' and pushed==8) or
+                    (op in ('mov','lea','sub') and dest in ('eax','ecx','edx')),
+                    'unexpected pixel stack adjustment')
+        r+=g.sizes[r]
+    require(r==call and pushed==32 and helpers==2 and
+            read(call)==('call','dword ptr [esp + 0x80]') and read(call+7)==('add','esp, 0x20'),
+            'bad pixel loop call')
+    return callbacks
+
+
 def shader_factory(image,g,row,original):
     # This constructor is itself reachable only after lifting the renderer.
     # Verify instructions in the extended graph, not by decoding arbitrary bytes.

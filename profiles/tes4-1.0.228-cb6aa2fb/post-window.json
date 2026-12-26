@@ -336,5 +336,10 @@
     "tableVA": "0x00A3EFF0",
     "entries": 18,
     "evidence": "After the FaceGen read, the source format loop dispatches through slot 3 with ESI as the receiver. Constructor and destructor both store this table. The next class starts at 00A3F038 and has its own deleting destructor."
+  },
+  {
+    "kind": "pixel-loops",
+    "callRva": "0x0033D05E",
+    "evidence": "30 branches store 28 distinct conversion functions at ESP+60h and converge at 0073CFEB. The mip loop supplies eight words to the selected conversion. The first 32x32 image uses 0073B660."
   }
 ]

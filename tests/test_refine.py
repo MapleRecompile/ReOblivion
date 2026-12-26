@@ -9,7 +9,7 @@ from tools.analyze import pe
 from tools.export.refine import verify_seed, extend
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
-                                    program_factory, pixel_formats)
+                                    program_factory, pixel_formats, pixel_loops)
 from tools.analyze.cfg import INTERIOR
 
 
@@ -325,6 +325,26 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_pixel_callback_slot_survives_argument_setup(self):
+        image, _, _ = pe.load()
+        sizes=bytearray(0x33d068)
+        for first,last in [(0x33c976,0x33cfff),(0x33d010,0x33d068)]:
+            for addr,size,_,_ in image.md.disasm_lite(image.data[first:last],pe.BASE+first):
+                sizes[addr-pe.BASE]=size
+        graph=SimpleNamespace(sizes=sizes)
+        targets=pixel_loops(image,graph)
+        self.assertEqual(len(targets),30)
+        self.assertEqual(len(set(t for t,_ in targets)),28)
+        for at in (0x33cdc4,0x33cdc9,0x111b1,0x33d027+1,0x33d061,0x33d067):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                pixel_loops(SimpleNamespace(data=data,md=image.md),graph)
+        sizes[0x33cdc0]=0
+        with self.assertRaisesRegex(ValueError,'unexpected pixel callbacks'):
+            pixel_loops(image,graph)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_program_factory_requires_the_two_renderer_requests(self):
