@@ -1457,3 +1457,21 @@ def capsule_methods(image,row,ins):
         require(image.data[start:start+6]==b'\xb8'+value.to_bytes(4,'little')+b'\xc3',
                 'bad capsule type or vertex count')
     return sorted(slots)
+
+
+def collision_visit(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3f75a and ins(site)==('mov','dword ptr [0xacf7a4], 0x4d30d0') and
+            [ins(p) for p in (0x2f7959,0x2f7962,0x2f7964,0x2f797e,0x2f7980,0x2f7981,
+                 0x2f7985,0x2f7986,0x2f7987,0x2f798c)]==[
+                ('mov','eax, dword ptr [0xacf7a4]'),('xor','ecx, ecx'),('cmp','eax, ecx'),
+                ('je','0x6f798f'),('push','eax'),('lea','eax, [esp + 0x34]'),
+                ('push','eax'),('push','edi'),('call','0x6f5680'),('add','esp, 0xc')],
+            'bad collision visitor registration')
+    require([ins(p) for p in (0x2f568f,0x2f5694,0x2f56bb,0x2f56be,0x2f56c2,0x2f56c4,
+                0x2f56c5,0x2f56c6,0x2f56c8,0x2f56fe,0x2f56ff,0x2f5700,0x2f5701)]==[
+                ('call','0x498b10'),('mov','ebx, dword ptr [esp + 0x14]'),('test','eax, eax'),
+                ('mov','ebp, dword ptr [esp + 0x18]'),('je','0x6f56cb'),('push','ebx'),
+                ('push','eax'),('call','ebp'),('add','esp, 8'),('push','ebp'),('push','ebx'),
+                ('push','eax'),('call','0x6f5680')],'bad collision visitor recursion')
+    return [0xd30d0]

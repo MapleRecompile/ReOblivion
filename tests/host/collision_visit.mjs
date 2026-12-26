@@ -1,0 +1,40 @@
+// Original recursive visitor with two collision objects and an empty child slot.
+// Set up only the descriptor ancestry normally populated by CRT initializers.
+import assert from 'node:assert/strict';
+import {w,r,v,bytes,get,put,obj as root} from './stream_fixture.mjs';
+const child=root+1024,children=root+2048,state=root+2112,collision=root+2176;
+put(0xb48dc8+4,0xb48880);
+put(0xacf7a4,0x4d30d0);
+bytes[0xadb4fc]=0;
+for (const [node,object] of [[root,collision],[child,collision+64]]) {
+  put(node,0xa3af90);
+  put(node+0x190,object);
+  put(object,0xa120c4);
+  put(object+8,node);
+  put(object+16,0);
+}
+put(root+0x204,children);
+v.setUint16(root+0x20a,2,true);
+put(children,0);
+put(children+4,child);
+for (const recurse of [0,1]) for (const disabled of [0,1]) {
+  bytes[0xadb514]=disabled;
+  put(state+4,recurse);
+  put(state+8,0);
+  put(state+12,0x13);
+  put(state+20,7);
+  put(root+0x100,0xbdab0001);
+  put(child+0x100,0x12340010);
+  w.enter(0x6f69d0);
+  const sp=r[4];
+  put(sp+4,root);
+  put(sp+8,state);
+  const result=w.run(2000);
+  assert.deepEqual([result,r[4]],[1,sp+4],'cdecl stop '+w.pc().toString(16));
+  assert.equal(get(state+20),disabled?7:8+recurse);
+  assert.equal(get(state+12),disabled?0x13:0x12);
+  assert.equal(get(state+4),disabled?0:recurse);
+  assert.equal(get(root+0x100),disabled?0xbdab0011:0xbdab0007);
+  assert.equal(get(child+0x100),recurse && !disabled?0x12340006:0x12340010);
+}
+console.log('collision visitor recursion, null child, early termination and flags passed');

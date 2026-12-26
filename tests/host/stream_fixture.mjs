@@ -42,4 +42,4 @@ put(nif+0xd8,0x14000005);
 put(nif+0x21c,stream);
 put(nif+0x220,stream);
 
-export {v,bytes,get,put,obj,ctrl,nif,stream,src,dest,invoke,slot};
+export {w,r,v,bytes,get,put,obj,ctrl,nif,stream,src,dest,invoke,slot};

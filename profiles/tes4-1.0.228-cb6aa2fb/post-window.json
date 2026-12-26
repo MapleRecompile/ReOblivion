@@ -1556,5 +1556,10 @@
     "kind": "convex-methods",
     "sourceRva": "0x00351247",
     "evidence": "The rigid body requests convex vertex bounds in slot 3. Constructor 008093A0 stores a radius and the CvxVerts table. Its bounds method passes half extents, local center and radius plus tolerance to 007D6AF0."
+  },
+  {
+    "kind": "collision-visit",
+    "sourceRva": "0x0003F75A",
+    "evidence": "The initializer stores 004D30D0 in 00ACF7A4. Scene traversal pushes this callback above its state and root node, then calls 006F5680. The helper calls it with the non-null collision object and state, forwarding the same callback to each child."
   }
 ]
