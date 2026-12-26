@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import verify_seed, extend, menu_factory, menu_ids
+from tools.export.refine import verify_seed, extend, menu_factory, menu_methods
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, source_texture_data,
@@ -713,10 +713,14 @@ class Evidence(unittest.TestCase):
             if overlap:
                 g.sizes[0x17be37]=1
             constructors=menu_factory(im,g,row,original_instructions(im,starts,mapping))
-            sites={**{r:r+192 for r in constructors.values()},0x184dba:0x184dd3}
+            sites={**{r:r+192 for r in constructors.values()},0x184dba:0x184dd3,
+                   0x17cbba:0x17cbc6,0x17d29d:0x17d2bc}
             ins=original_instructions(im,sorted(sites),{pe.hx(r):dict(endRva=pe.hx(end))
                                                       for r,end in sites.items()})
-            getters=dict(menu_ids(im,constructors,int(row['idCallRva'],16),ins))
+            methods=menu_methods(im,constructors,row,ins)
+            getters={getter:source for getter,_,source in methods.values()}
+            self.assertEqual(len({binder for _,binder,_ in methods.values()}),45)
+            self.assertEqual(methods[1004][1],0x197e00)
             self.assertEqual(len(getters),47)
             self.assertEqual(getters[0x19f440],0x19f1fd)
             return found
@@ -728,7 +732,8 @@ class Evidence(unittest.TestCase):
             verify(image,True)
         for at in (0x17b353,0x17b359,0x17b35a,0x17b362,0x17b36a,0x17bd84,
                    0x17b4ed,0x17b4fe,0x17b51d,0x17bd57,0x17bd59,0x17be30,
-                   0x184dc3,0x184dcd,0x19f1ff,0x19f441,0x628ad0):
+                   0x184dc3,0x184dcd,0x19f1ff,0x19f441,0x628ad0,
+                   0x17cbbc,0x17cbc3,0x17d2a0,0x17d2b0,0x17d2bb,0x6284c9):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

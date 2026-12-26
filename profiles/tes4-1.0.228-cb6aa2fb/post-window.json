@@ -857,6 +857,8 @@
   {
     "kind": "menu-factory",
     "idCallRva": "0x00184DC1",
+    "tileBindersSha256": "f489a156f05a1dafab4e10f1b18fb0b561677cead48fa40ef601905762f61928",
+    "tileEvidence": "0057D2B9 uses slot +4 on the owning Menu from tile +0x44. The digest covers 47 little-endian binder RVAs in ascending class ID order. Class 1004 HUDMainMenu binds tile 91 at +0x4C.",
     "sourceRva": "0x0017B367",
     "tableVA": "0x0057BD6C",
     "evidence": "The guest requests class 1007. The factory subtracts 1001, compares unsigned against 50 and installs the SEH frame between CMP and JA. Four entries share the default. The other 47 contiguous allocation and constructor blocks set distinct unwind states and restore the frame before ret 4."

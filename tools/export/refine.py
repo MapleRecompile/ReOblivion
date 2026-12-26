@@ -2,6 +2,7 @@
 from bisect import bisect_right
 from collections import Counter, defaultdict
 import json
+import hashlib
 from pathlib import Path
 import re
 import shutil
@@ -683,15 +684,25 @@ def menu_factory(image,graph,row,ins):
     return constructors
 
 
-def menu_ids(image,constructors,call,ins):
+def menu_methods(image,constructors,row,ins):
+    call=int(row['idCallRva'],16)
     # Each derived class must independently identify the same menu as the
-    # factory. Stop at the first table store. No sibling methods are admitted.
+    # factory. Admit only the ID and tile binding slots from that same table.
     require(len(constructors)==47 and ins(call-7)==('mov','edi, dword ptr [esi + 0x44]') and
             ins(call-4)==('mov','eax, dword ptr [edi]') and ins(call-2)==('mov','ecx, edi') and
             ins(call)==('call','dword ptr [eax + 0x34]') and
             ins(call+10)==('mov','dword ptr [edi + 0x20], eax'),'bad menu ID call')
+    require(ins(0x17cbba)==('cmp','eax, 0x389') and ins(0x17cbbf)==('jne','0x57cbab') and
+            ins(0x17cbc1)==('mov','eax, dword ptr [esi + 0x44]') and
+            ins(0x17d29d)==('mov','ecx, edi') and ins(0x17d29f)==('call','0x57cb90') and
+            ins(0x17d2a4)==('mov','esi, eax') and ins(0x17d2a6)==('test','esi, esi') and
+            ins(0x17d2a8)==('je','0x57d2bc') and ins(0x17d2ae)==('mov','ebx, dword ptr [esi]') and
+            ins(0x17d2b0)==('push','edi') and ins(0x17d2b1)==('call','0x9610c4') and
+            ins(0x17d2b6)==('push','eax') and ins(0x17d2b7)==('mov','ecx, esi') and
+            ins(0x17d2b9)==('call','dword ptr [ebx + 4]'),'bad tile owner or binding call')
     d=image.data
-    for menu,ctor in constructors.items():
+    methods={}
+    for menu,ctor in sorted(constructors.items()):
         for va,_,op,arg in image.md.disasm_lite(d[ctor:ctor+192],BASE+ctor):
             if op!='mov' or not re.fullmatch(r'dword ptr \[e\w\w\], 0x[a-f0-9]+',arg):
                 continue
@@ -710,7 +721,13 @@ def menu_ids(image,constructors,call,ins):
         require(inside(DATA,name,11) and d[name:name+11]==b'.?AVMenu@@\0','not a Menu subclass')
         getter=t['targets'][13]
         require(d[getter:getter+6]==b'\xb8'+menu.to_bytes(4,'little')+b'\xc3','wrong menu ID')
-        yield getter,va-BASE
+        methods[menu]=(getter,t['targets'][1],va-BASE)
+    binders=[bind for _,bind,_ in methods.values()]
+    require(methods[1004][1]==0x197e00 and len(set(binders))==45 and
+            all(r%16==0 for r in binders) and
+            hashlib.sha256(b''.join(r.to_bytes(4,'little') for r in binders)).hexdigest()
+            ==row['tileBindersSha256'],'bad menu tile binders')
+    return methods
 
 
 def region_data(image,row,ins):
@@ -1030,7 +1047,7 @@ def extend(image,mapping,seeds):
         if seed['kind']=='menu-factory':
             require(menus is None,'duplicate menu factory')
             menus=menu_factory(image,g,seed,original_instructions(image,starts,mapping))
-            id_call=int(seed['idCallRva'],16)
+            menu_row=seed
             continue
         if seed['kind']=='operand-tags':
             require(seed['sourceRva']=='0x000F1115','unexpected operand tag switch')
@@ -1212,8 +1229,9 @@ def extend(image,mapping,seeds):
     g.walk()
     if menus:
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
-        for getter,source in menu_ids(image,menus,id_call,ins):
+        for getter,binder,source in menu_methods(image,menus,menu_row,ins).values():
             g.add(getter,'menu-id',source)
+            g.add(binder,'menu-tile',source)
         g.walk()
     if render_buffer:
         require(render_buffer['sizeDispatchRva']=='0x002C61C9','different target size dispatch')
