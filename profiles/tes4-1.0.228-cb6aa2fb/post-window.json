@@ -1084,5 +1084,17 @@
     "sourceRva": "0x0042636A",
     "rva": "0x0041F860",
     "evidence": "00826374 passes the comparator as argument 4 to the 16-byte record sorter. 0081E538 calls it through ESI with a result byte and two vectors. The callback compares three float components."
+  },
+  {
+    "kind": "record-comparator",
+    "sourceRva": "0x00424F5C",
+    "rva": "0x0041F900",
+    "evidence": "After sorting vector records the game sorts eight-byte pairs by the float at +4. The fourth argument is called at 0081FB3E using an output byte and two records."
+  },
+  {
+    "kind": "record-comparator",
+    "sourceRva": "0x004259C2",
+    "rva": "0x0041F930",
+    "evidence": "The companion five-word sorter passes a byte result pointer and two 20-byte records to the comparator at 0081F930. Both float accesses use the final field at +10."
   }
 ]

@@ -1296,6 +1296,36 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_record_comparators(self):
+        image, _, _=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='record-comparator' and r['rva']=='0x0041F900')
+        spans=[(0x41fb30,0x41fb46),(0x424f5c,0x424f6d)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x0041F900,0x00424F5C))
+        for at in (0x41fb37,0x41fb40,0x41fb45,0x424f5d,0x424f69,0x41f906,0x41f90d,0x41f91a):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_five_word_comparator(self):
+        image, _, _=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='record-comparator' and r['rva']=='0x0041F930')
+        spans=[(0x41f960,0x41f9c5),(0x4259c2,0x4259d0)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x41f930,0x4259c2))
+        for at in (0x41f96c,0x41f9af,0x41f9bf,0x4259c3,0x4259cc,0x41f936,0x41f93d,0x41f94a):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

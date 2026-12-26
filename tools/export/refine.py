@@ -337,6 +337,31 @@ def verify_seed(image,row,starts,mapping):
                 all([ops.get(a+i) for i in (0,4,7)]==[('mov','eax, dword ptr [esp + 4]'),
                     ('mov',f'byte ptr [eax], {v}'),('ret','')] for a,v in ((pc+19,1),(pc+94,0))),
                 'bad vector comparison result')
+    elif row['kind']=='record-comparator':
+        if pc==0x41f900:
+            require(ins(source+7)==('mov','eax, dword ptr [esi]') and
+                    ins(source+9)==('push','0') and ins(source+11)==('push','eax') and
+                    ins(source+12)==('call','0x81fb00') and
+                    ins(0x41fb35)==('lea','eax, [edi + ebx*8]') and
+                    ins(0x41fb3e)==('call','dword ptr [ebp + 0x14]'),'bad pair sort')
+            field,after='4',0x41fb41
+        else:
+            require(pc==0x41f930 and ins(source+7)==('push','ecx') and ins(source+8)==('push','edx') and
+                    ins(source+9)==('call','0x81f960') and
+                    ins(0x41f96a)==('mov','ebx, dword ptr [ebp + 0x14]') and
+                    ins(0x41f9ad)==('lea','eax, [edi + edi*4]') and
+                    ins(0x41f9b0)==('lea','eax, [ecx + eax*4]') and ins(0x41f9be)==('call','ebx'),
+                    'bad five-word sort')
+            field,after='0x10',0x41f9c0
+        require(ins(source)==('push',hex(BASE+pc)) and ins(source+5)==('dec','eax') and
+                ins(source+6)==('push','eax') and ins(after)==('mov','cl, byte ptr [eax]') and
+                ins(after+2)==('add','esp, 0xc') and
+                [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+35],BASE+pc)]==[
+                ('mov','eax, dword ptr [esp + 8]'),('fld',f'dword ptr [eax + {field}]'),
+                ('mov','ecx, dword ptr [esp + 0xc]'),('fcomp',f'dword ptr [ecx + {field}]'),
+                ('fnstsw','ax'),('test','ah, 5'),('mov','eax, dword ptr [esp + 4]'),
+                ('jp',hex(BASE+pc+30)),('mov','cl, 1'),('mov','byte ptr [eax], cl'),('ret',''),
+                ('xor','cl, cl'),('mov','byte ptr [eax], cl'),('ret','')],'bad float comparator')
     elif row['kind']=='embedded-array':
         require(ins(source-5)==('push','0x546310') and ins(source)==('push',hex(BASE+pc)) and
                 ins(source+5)==('push','4') and ins(source+7)==('mov','esi, ecx') and
