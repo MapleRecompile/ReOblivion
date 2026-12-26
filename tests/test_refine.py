@@ -7,7 +7,7 @@ import capstone
 
 from tools.analyze import pe
 from tools.export.refine import (verify_seed, extend, ni_table, renderer_maps, texture_formats,
-                                 source_formats, original_instructions, render_states, shader_factory)
+                                 source_formats, original_instructions, render_states, shader_factory, shader_tables)
 from tools.analyze.cfg import INTERIOR
 
 
@@ -283,3 +283,20 @@ class Evidence(unittest.TestCase):
         for r in [0x2e1d4b,0x2e1f85,0x2ddc8b]:
             with self.assertRaises(ValueError):
                 shader_factory(image,SimpleNamespace(sizes=sizes | {r:0}),row,ins)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_shader_class_pair_requires_crt_parent_and_distinct_destructors(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='shader-tables')
+        spans=[(0x2d1bdc,0x2d1be2),(0x2d1c83,0x2d1c99),(0x5c7fd0,0x5c7fe4),(0x5c81b0,0x5c81c4)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        methods=shader_tables(image,row,starts,mapping)
+        self.assertEqual(len(methods),67)
+        self.assertEqual((methods[0],methods[34]),(0x2d15f0,0x2d1c60))
+        for at in (0x5c7fd1,0x2d15f9,0x2df8d1):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                shader_tables(SimpleNamespace(data=data,md=image.md),row,starts,mapping)

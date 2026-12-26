@@ -266,5 +266,11 @@
     "sourceRva": "0x002E1D4B",
     "tableVA": "0x00A38AB0",
     "evidence": "The result of 006E1D40 is published at 00AE7238. The getter at 006E0EA0 feeds slot +6C at 006DDC8B. The next word after 30 entries starts the diagnostic string at 00A38B28 referenced by the creation failure branch."
+  },
+  {
+    "kind": "shader-tables",
+    "tableVA": "0x00A37430",
+    "baseVA": "0x00A374B8",
+    "evidence": "The default shader dispatches slot +24 at 006CF3FE. Its CRT registration names the adjacent base NiD3DShader as parent. The derived name string starts immediately after the 33 base methods."
   }
 ]

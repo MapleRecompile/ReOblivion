@@ -53,6 +53,12 @@ def ni_table(image,row,starts,mapping):
             'unbounded Ni table')
     targets=[word(image.data,t+i*4)-BASE for i in range(n)]
     require(all(inside(TEXT,r) and r%16==0 for r in targets),'invalid Ni method')
+    verify_ni_type(image,row['class'],ins,init,targets[1])
+    verify_destructor(image,targets[0],addr)
+    return targets
+
+
+def verify_ni_type(image,name_text,ins,init,getter):
     def decode(r,length):
         require(inside(TEXT,r,length),'Ni code outside text')
         return [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[r:r+length],BASE+r)]
@@ -61,14 +67,40 @@ def ni_table(image,row,starts,mapping):
     require(any(r==init and k=='crt-cpp' for r,k,_ in crt_seeds(image)),'missing NiRTTI initializer')
     name=word(image.data,init+6)
     desc=word(image.data,init+11)
-    label=row['class'].encode('ascii')+b'\0'
+    label=name_text.encode('ascii')+b'\0'
     require(inside(RDATA,name-BASE,len(label)) and image.data[name-BASE:name-BASE+len(label)]==label and
             inside((DATA[1],0x755d28),desc-BASE,8) and
             ins(init+5)==('push',hex(name)) and ins(init+10)==('mov',f'ecx, {desc:#x}') and
             ins(init+15)==('call','0x708b40') and
-            decode(targets[1],6)==[('mov',f'eax, {desc:#x}'),('ret','')],'mismatched NiRTTI')
-    verify_destructor(image,targets[0],addr)
-    return targets
+            decode(getter,6)==[('mov',f'eax, {desc:#x}'),('ret','')],'mismatched NiRTTI')
+    return desc
+
+
+def shader_tables(image,row,starts,mapping):
+    # Two tables are contiguous. Independently root both class descriptors,
+    # then check that the derived registration names the base as its parent.
+    ins=original_instructions(image,starts,mapping)
+    addr=int(row['tableVA'],16)
+    base=int(row['baseVA'],16)
+    require(addr%4==0 and inside(RDATA,addr-BASE-4,276) and word(image.data,addr-BASE-4)==0 and
+            base==addr+34*4 and ins(0x2d1c83)==('call','0x6d1bd0') and
+            ins(0x2d1c93)==('mov',f'dword ptr [esi], {addr:#x}') and
+            ins(0x2d1bdc)==('mov',f'dword ptr [esi], {base:#x}'),'bad shader constructors')
+    methods=[word(image.data,addr-BASE+i*4)-BASE for i in range(67)]
+    require(all(inside(TEXT,r) and r%16==0 for r in methods) and methods[9]==0x2d1410 and
+            methods[43]==0x2de550,'bad shader targets')
+    desc=verify_ni_type(image,'NiD3DShader',ins,0x5c81b0,methods[35])
+    verify_ni_type(image,'NiD3DDefaultShader',ins,0x5c7fd0,methods[1])
+    require(ins(0x5c7fd0)==('push',hex(desc)) and ins(0x5c7fd5)==('push',hex(base+33*4)),
+            'wrong shader inheritance or trailing data')
+    verify_destructor(image,methods[34],base)
+    r=methods[0]
+    code=[(m,x) for _,_,m,x in image.md.disasm_lite(image.data[r:r+50],BASE+r)]
+    require(code[:9]==[('push','esi'),('mov','esi, ecx'),('mov','eax, dword ptr [esi + 0x64]'),
+            ('push','eax'),('mov',f'dword ptr [esi], {addr:#x}'),('call','0x401ec0'),
+            ('add','esp, 4'),('mov','ecx, esi'),('call','0x6df8c0')] and code[-1]==('ret','4'),
+            'bad derived shader destructor')
+    return methods
 
 
 def verify_destructor(image,entry,addr):
@@ -495,6 +527,10 @@ def extend(image,mapping,seeds):
                     'invalid pixel converter table')
             for i in range(5):
                 g.add(word(image.data,table-BASE+i*4)-BASE,'pixel-converter',source)
+            continue
+        if seed['kind']=='shader-tables':
+            for i,r in enumerate(shader_tables(image,seed,starts,mapping)):
+                g.add(r,'shader-table',0x2d1c93 if i<34 else 0x2d1bdc)
             continue
         if seed['kind']=='shader-factory':
             require(factory is None,'duplicate factory evidence')
