@@ -4,7 +4,7 @@ import {menuLayers} from './menu_layers.mjs';
 import {optionsRoute} from '../../tools/menu_input.mjs';
 import {mainMenuRun} from '../../tools/hud_snapshot.mjs';
 
-export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null,restored=false,newGame=null) {
+export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null,restored=false,newGame=null,loadingStrips=false) {
   const route=newGame??([55,155].includes(count)?optionsRoute(w,layout.regions.heap,count===155,restored):null);
   if (newGame?count!==125:![1,55,120,155].includes(count)) throw RangeError('invalid menu frame count');
   const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
@@ -61,6 +61,11 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       layers?.before(out,frames+1,draws,packet);
       const status=drawIndexed(packet);
       if (!status) {
+        if (result.loading && packet.strip) {
+          result.loading.strips++;
+          result.loading.firstStrip??=[packet.primitives,packet.indexSize,packet.normalOnly,packet.mipFilter,
+            !!packet.lighting?.second,packet.image?.layout.levels.length];
+        }
         route?.draw?.(frames+1,packet);
         layers?.after(out,frames+1,draws,packet);
         draws++;
@@ -76,25 +81,30 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       if (status) return status;
       presents++;
       history.push([presents,draws,clears]);
-      const ids=draws && clears && bound();
-      if (!ids) {
-        if (frames) throw Error('interrupted main menu at '+presents);
-        draws=0;
-        return 0;
+      if (result.loading) {
+        if (!draws) throw Error('empty loading swap');
+        result.loading.swaps++;
+      } else {
+        const ids=draws && clears && bound();
+        if (!ids) {
+          if (frames) throw Error('interrupted main menu at '+presents);
+          draws=0;
+          return 0;
+        }
+        result.bound=ids;
       }
-      result.bound=ids;
       if (!frames) first=presents;
       frames++;
       lastDraws=draws;
       totalDraws+=draws;
-      route?.present(rt,frames,draws);
+      if (!result.loading) route?.present(rt,frames,draws);
       const enc=device.createCommandEncoder();
       const images=[target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()];
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
         {buffer:out,offset:i*bytes,bytesPerRow:2560},[640,480]));
       device.queue.submit([enc.finish()]);
       if (newGame && frames>=count) throw Error('missing New Game callback');
-      if (frames<count || (route && !route.result.returned)) {
+      if (result.loading?result.loading.swaps<2:frames<count || (route && !route.result.returned)) {
         retry=true;
         return {pending:'io',ready:readback().then(()=>{draws=0;})};
       }
@@ -106,8 +116,13 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     try {
       for (let i=0;i<45000 && !captured && presents<240+count;i++) {
         const stop=rt.run({limit:2048,blockBudget:65536});
-        if (newGame?.result.entry) {
+        if (newGame?.result.entry && !result.loading) {
           if (stop.reason!=='budget' || stop.pc!==newGame.result.entry || retry) throw Error('unexpected New Game stop');
+          if (loadingStrips) {
+            result.loading={start:presents,strips:0,swaps:0};
+            newGame.continueRun();
+            continue;
+          }
           captured=true;
           break;
         }
@@ -118,6 +133,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       }
       if (!captured) throw Error('missing menu Present '+presents+' draws='+draws);
       if (newGame) {
+        if (result.loading) await readback();
         result.newGame=newGame.result;
         draws=lastDraws;
       } else {
