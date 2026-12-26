@@ -124,3 +124,32 @@ for (let id=0;id<=37;id++) {
 }
 assert.equal(named.size,34);
 console.log('translated menu events 1..36, two aliases and out-of-range returns passed');
+
+const gameplay=[0x5961f3,0x596227,0x59625b,0x596290,0x5962c5,0x5962fa,0x59631c,0x59618b];
+for (let id=0;id<=11;id++) {
+  fields[0]=0xa282e4;
+  w.enter(mem.getUint32(fields[0]+12,true));
+  const sp=regs[4];
+  regs[1]=hud;
+  regs[3]=123;
+  regs[6]=345;
+  put(sp+4,id);
+  put(sp+8,tile);
+  let status=0;
+  for (let i=0;i<12 && !status && !gameplay.includes(w.pc());i++) status=w.run(1);
+  if (gameplay[id-3]) {
+    assert.deepEqual([status,w.pc(),regs[6],regs[4]],[0,gameplay[id-3],hud,sp-8]);
+    if (id===3) {
+      for (const initial of [0,1]) {
+        w.enter(gameplay[0]);
+        regs[6]=hud;
+        put(regs[4]+16,tile);
+        mem.setUint8(0xae1488,initial);
+        assert.equal(w.run(1),0);
+        assert.deepEqual([w.pc(),mem.getUint8(0xae1488),mem.getUint32(regs[4]+4,true)],
+          [0x58e2e0,1-initial,tile]);
+      }
+    }
+  } else assert.deepEqual([status,regs[4],regs[3],regs[6]],[1,sp+12,123,345]);
+}
+console.log('translated gameplay actions and both general subtitle transitions passed');

@@ -697,6 +697,24 @@ def menu_factory(image,graph,row,ins):
     return constructors
 
 
+def gameplay_actions(image,graph,ins):
+    # PUSH ESI / MOV ESI, ECX preserve the CMP flags and PUSH EBX preserves EAX.
+    site=0x196184
+    require(ins(0x196170)==('mov','eax, dword ptr [esp + 4]') and
+            ins(0x196174)==('add','eax, -3') and ins(0x196177)==('cmp','eax, 7') and
+            ins(0x19617a)==('push','esi') and ins(0x19617b)==('mov','esi, ecx') and
+            ins(0x19617d)==('ja','0x59643b') and ins(0x196183)==('push','ebx') and
+            ins(site)==('jmp','dword ptr [eax*4 + 0x596440]') and
+            not any(0x196174<r<=site for r in graph.direct),'bad gameplay dispatch')
+    table,end=0x196440,0x196460
+    targets=[0x1961f3,0x196227,0x19625b,0x196290,0x1962c5,0x1962fa,0x19631c,0x19618b]
+    require(not any(graph.sizes[table:end]) and not any(graph.leaders[table:end]) and
+            [word(image.data,i)-BASE for i in range(table,end,4)]==targets,'bad gameplay actions')
+    graph.sizes[table:end]=bytes([TABLE])*(end-table)
+    for target in targets:
+        graph.add(target,'gameplay-action',site)
+
+
 def menu_events(image,graph,row,ins):
     # PUSH ESI separates the unsigned bounds check from the indexed jump.
     # The main menu sends 4 on hover. Keep both shared destinations.
@@ -739,6 +757,15 @@ def menu_input(image,row,ins,methods):
                 tuple(word(image.data,table-BASE+i) for i in (12,16,20))==slots,
                 'bad menu mouse slots')
         entries.update(r-BASE for r in slots)
+    require(ins(0x17678e)==('mov','eax, dword ptr [esi + 0x9c]') and
+            ins(0x176798)==('mov','ecx, dword ptr [esi + 0x98]') and
+            ins(0x17679e)==('mov','edi, dword ptr [eax]') and
+            ins(0x1767a0)==('push','ecx') and ins(0x1767a1)==('push','0xfa8') and
+            ins(0x1767a6)==('call','0x57c6b0') and ins(0x1767ab)==('call','0x9610c4') and
+            ins(0x1767b0)==('mov','ecx, dword ptr [esi + 0x9c]') and
+            ins(0x1767b6)==('push','eax') and ins(0x1767b7)==('call','dword ptr [edi + 0x20]') and
+            word(image.data,0x628304)==0x595c60,'bad gameplay held mouse event')
+    entries.add(0x195c60)
     require(int(row['mouseCallRva'],16)==0x175abd and
             [word(image.data,0x1a8154+4*i) for i in range(6)]==
             [0x5a8075,0x5a80a2,0x5a80d2,0x5a80ed,0x5a8103,0x5a8119],
@@ -1329,7 +1356,9 @@ def extend(image,mapping,seeds):
             g.add(delete,'menu-delete',source)
             g.add(update,'menu-update',source)
         g.walk()
-        menu_events(image,g,menu_row,extended_instructions(image,g,ins))
+        ins=extended_instructions(image,g,ins)
+        menu_events(image,g,menu_row,ins)
+        gameplay_actions(image,g,ins)
         g.walk()
     if render_buffer:
         require(render_buffer['sizeDispatchRva']=='0x002C61C9','different target size dispatch')

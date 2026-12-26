@@ -715,11 +715,11 @@ class Evidence(unittest.TestCase):
             constructors=menu_factory(im,g,row,original_instructions(im,starts,mapping))
             sites={**{r:r+192 for r in constructors.values()},0x184dba:0x184dd3,
                    0x17cbba:0x17cbc6,0x17d29d:0x17d2bc,0x16f060:0x16f068,0x176d10:0x176d30,
-                   0x175a98:0x175ac0,0x175b99:0x175bc1}
+                   0x175a98:0x175ac0,0x175b99:0x175bc1,0x17678e:0x1767ba}
             ins=original_instructions(im,sorted(sites),{pe.hx(r):dict(endRva=pe.hx(end))
                                                       for r,end in sites.items()})
             methods=menu_methods(im,constructors,row,ins)
-            self.assertEqual(menu_input(im,row,ins,methods),[0x195e50,0x195e80,0x196170,0x197010,0x1a8050,0x1aefb0,0x1af330])
+            self.assertEqual(menu_input(im,row,ins,methods),[0x195c60,0x195e50,0x195e80,0x196170,0x197010,0x1a8050,0x1aefb0,0x1af330])
             getters={getter:source for getter,_,_,_,source in methods.values()}
             self.assertEqual(len({r[1] for r in methods.values()}),45)
             self.assertEqual(len({r[2] for r in methods.values()}),47)
@@ -742,7 +742,7 @@ class Evidence(unittest.TestCase):
                    0x184dc3,0x184dcd,0x19f1ff,0x19f441,0x628ad0,
                    0x17cbbc,0x17cbc3,0x17d2a0,0x17d2b0,0x17d2bb,0x6284c9,0x16f063,0x16f067,
                    0x176d1d,0x176d26,0x176d28,0x176d2b,0x6284f0,0x6291d0,
-                   0x175aaa,0x175abf,0x175bb3,0x175bc0,0x6291b0,0x6291b4,0x6296a0,0x6282f0,0x1a8160,
+                   0x175aaa,0x175abf,0x175bb3,0x175bc0,0x6291b0,0x6291b4,0x6296a0,0x6282f0,0x628304,0x1767b9,0x1a8160,
                    0x628a9c,0x19ff84,0x19ff8c,0x19ff91,0x19ff9c):
             data=bytearray(image.data)
             data[at]^=1
@@ -2184,6 +2184,28 @@ class Evidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(image,[0x17266e])
         for at in (0x1af331,0x172664,0x172667,0x172669,0x17266e,0x172672,0x1728cc,0x17294f):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_gameplay_actions(self):
+        from tools.export.refine import gameplay_actions
+        image,_,_=pe.load()
+        def verify(im,direct=()):
+            out=[]
+            graph=SimpleNamespace(sizes=bytearray(0x196460),leaders=bytearray(0x196460),
+                                  direct=direct,add=lambda r,*_:out.append(r))
+            start=0x196170
+            ins=original_instructions(im,[start],{pe.hx(start):dict(endRva=pe.hx(0x19618b))})
+            gameplay_actions(im,graph,ins)
+            return out
+        self.assertEqual(verify(image),[0x1961f3,0x196227,0x19625b,0x196290,
+                                        0x1962c5,0x1962fa,0x19631c,0x19618b])
+        with self.assertRaises(ValueError):
+            verify(image,[0x196183])
+        for at in (0x196176,0x196179,0x19617a,0x19617d,0x196184,0x196440,0x19645f):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

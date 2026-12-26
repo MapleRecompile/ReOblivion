@@ -860,6 +860,7 @@
     "eventTableSha256": "819dd5195531df7809a133bc53b89344e29c9a4d4f20c963f8c50058c0f69656",
     "eventEvidence": "MainMenu hover invokes 00572650 with ID 4. CMP and JA bound 36 entries before PUSH ESI and JMP. Two pairs share destinations and ID 4 selects UIMenuFocus.",
     "mouseCallRva": "0x00175ABD",
+    "gameplayEvidence": "Options ID 5 opens GameplayMenu 1020. Its +12 handler 00596170 subtracts 3, tests unsigned against 7 and dispatches IDs 3 through 10. IDs 3 and 4 toggle the general and dialogue subtitle settings.",
     "mouseEvidence": "00575ABD and 00575BBE resolve trait 4008 from the current tile and pass its integer ID and address through the owning menu's +12 and +16 slots. MainMenu ID 5 calls +20 then opens Options at 005AEE00.",
     "deleteEvidence": "0056F066 calls slot zero with flag 1. Each deleting thunk checks that flag before deallocation and its own destructor restores the matching menu vptr. LoadingMenu uses 0059FF80.",
     "idCallRva": "0x00184DC1",
