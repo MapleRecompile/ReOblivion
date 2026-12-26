@@ -5,7 +5,7 @@ const player='C:\\Documents and Settings\\Player';
 export const documents=player+'\\My Documents';
 export const localData=player+'\\Local Settings\\Application Data';
 const folders=new Map([[5,documents],[0x1c,localData],[0x1a,player+'\\Application Data']]);
-const entries=new Map([['GetPrivateProfileIntA',4],['CreateDirectoryA',2],['GetFileAttributesA',1]]);
+const entries=new Map([['GetPrivateProfileIntA',4],['CreateDirectoryA',2],['GetFileAttributesA',1],['CopyFileA',3]]);
 const key=path=>path.replaceAll('/','\\').toLowerCase();
 const root=key(GAME_DIR);
 export const userIni=documents+'\\My Games\\Oblivion\\Oblivion.ini';
@@ -23,7 +23,25 @@ function absolute(name) {
   return root+'\\'+key(relative(tail));
 }
 
-export function profileServices(guest,{gameIni}={}) {
+export function profileServices(guest,{gameIni,mount,existingIni}={}) {
+  const userKey=key(userIni);
+  const userDir=userKey.slice(0,userKey.lastIndexOf('\\'));
+  const template='Oblivion_default.ini';
+  let user=existingIni?.slice(),ready,data;
+  if (user!==undefined && (!(user instanceof Uint8Array) || user.length>1048576))
+    throw Error('invalid existing INI');
+  async function load() {
+    const h=mount.open(template);
+    try {
+      const n=mount.info(h).bytes;
+      if (!n || n>1048576) throw RangeError('invalid template length');
+      const bytes=await mount.readAt(h,0,n);
+      if (bytes.length!==n) throw Error('incomplete INI');
+      data=Uint8Array.from(bytes);
+    } finally {
+      mount.close(h);
+    }
+  }
   const dirs=new Set([...folders.values()].map(key));
   if (gameIni!==undefined && (typeof gameIni!=='string' || gameIni.length>1048576 ||
       /[^\x01-\x7f]/.test(gameIni))) throw Error('invalid game INI');
@@ -62,12 +80,28 @@ export function profileServices(guest,{gameIni}={}) {
   const kernel={
     words:name=>entries.get(name),
     call(name,[a,b,c,d]) {
-      let path;
-      try { path=absolute(name==='GetFileAttributesA'?text(a):name==='CreateDirectoryA'?text(a).replace(/[\\/]$/,''):text(d)); }
-      catch { return {pending:'unverified profile path'}; }
+      let path,target;
+      try {
+        let source=text(name==='GetPrivateProfileIntA'?d:a);
+        if (name==='CreateDirectoryA') source=source.replace(/[\\/]$/,'');
+        path=absolute(source);
+        if (name==='CopyFileA') target=absolute(text(b));
+      } catch { return {pending:'unverified profile path'}; }
+      if (name==='CopyFileA') {
+        if (path!==absolute(template) || target!==userKey) return {pending:'outside INI copy'};
+        if (!dirs.has(userDir)) return {eax:0,error:3};
+        if (user && c) return {eax:0,error:80};
+        if (!mount) return {pending:'missing template mount'};
+        if (!data) {
+          ready??=load().catch(error=>{ready=undefined; throw error;});
+          return {pending:'io',ready};
+        }
+        user=data.slice();
+        return {eax:1};
+      }
       if (name==='GetFileAttributesA') {
         if (dirs.has(path)) return {eax:16};
-        if (path===ini && gameIni!==undefined) return {eax:32};
+        if ((path===ini && gameIni!==undefined) || (path===userKey && user)) return {eax:32};
         if (path===ini || path===key(userIni)) return {eax:0xffffffff,error:2};
         return {pending:'unmounted profile attributes'};
       }
@@ -85,5 +119,5 @@ export function profileServices(guest,{gameIni}={}) {
       return {eax:Number(value)>>>0};
     }
   };
-  return [kernel,shell];
+  return Object.assign([kernel,shell],{snapshot:()=>user?.slice()});
 }

@@ -28,7 +28,8 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const time=processClock(guest,clock);
   const process=processInfo(guest,virtual,layout,heaps);
   const sync=semaphores(guest,time);
-  const providers=[...services,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...profileServices(guest,profile)];
+  const config=profileServices(guest,profile);
+  const providers=[...services,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   w.initialize_sections();
@@ -70,5 +71,5 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     return {calls:Object.fromEntries(calls),heap:heaps.stats(),criticalSections:critical.count(),
             virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count()};
   }
-  return {step,run,stats,guest,view,registers,locals};
+  return {step,run,stats,profileIni:config.snapshot,guest,view,registers,locals};
 }

@@ -41,3 +41,43 @@ test('virtual profile folders and log cleanup stay within the selected roots',()
   assert.equal(logs.call('DeleteFileA',[put(0,name)]).eax,1);
   assert.ok(logs.call('DeleteFileA',[put(0,userIni)]).pending);
 });
+
+test('copy is deferred until read completion, deduplicated, then isolated from the template',async()=>{
+  let done,reads=0,closed=0;
+  const bytes=Uint8Array.of(97,98,99);
+  const mount={open:n=>{assert.equal(n,'Oblivion_default.ini');return 1;},
+    info:()=>({bytes:3}),readAt(){ reads++; return new Promise(resolve=>done=resolve); },
+    close(){ closed++; }};
+  const {kernel,put,dir}=fixture({mount});
+  const copy=()=>kernel.call('CopyFileA',[put(1,'Oblivion_default.ini'),put(2,userIni),1]);
+  assert.equal(copy().error,3);
+  dir(documents+'\\My Games');
+  dir(documents+'\\My Games\\Oblivion');
+  const request=copy();
+  assert.equal(request.pending,'io');
+  assert.equal(request.ready,copy().ready);
+  assert.equal(reads,1);
+  done(bytes);
+  await request.ready;
+  assert.equal(closed,1);
+  assert.equal(copy().eax,1);
+  assert.equal(copy().error,80);
+  assert.equal(reads,1);
+});
+test('existing user INI prevents the initial copy and read failures are retryable',async()=>{
+  const user=new Uint8Array([1]);
+  const api=profileServices(new Uint8Array(0x20000),{existingIni:user});
+  user.fill(0);
+  assert.equal(api.snapshot()[0],1);
+  let closed=0;
+  const mount={open:()=>1,info:()=>({bytes:12}),readAt:async()=>new Uint8Array(1),
+    close(){closed++;}};
+  const {kernel,put,dir}=fixture({mount});
+  dir(documents+'\\My Games');
+  dir(documents+'\\My Games\\Oblivion');
+  for (let i=1;i<=2;i++) {
+    const r=kernel.call('CopyFileA',[put(1,'Oblivion_default.ini'),put(2,userIni),1]);
+    await assert.rejects(r.ready,/incomplete/);
+    assert.equal(closed,i);
+  }
+});
