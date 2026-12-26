@@ -762,6 +762,25 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_implicit_depth_matches_type_cache_and_device_slot(self):
+        from tools.analyze.renderer import implicit_depth
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='implicit-depth')
+        spans=[(0x2c94d3,0x2c94f2),(0x2c9500,0x2c950e),(0x2d2dac,0x2d2dbd),(0x5c8050,0x5c8064)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return implicit_depth(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),(0x2d29d0,0x2d20b0))
+        for at in (0x2c94d9,0x2c94e1,0x2c950d,0x2d2db7,0x5c8051,0x637728,0x637750,
+                   0x2d20cc,0x2d20d2,0x2d20de,0x2d29d1):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

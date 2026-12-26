@@ -17,7 +17,7 @@ from tools.analyze.renderer import (original_instructions, ni_table, render_stat
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
                                     extended_instructions, constant_maps, shader_family, shader_objects,
-                                    default_effects, rendered_texture, target_sizes, verify_ni_type)
+                                    default_effects, rendered_texture, target_sizes, verify_ni_type, implicit_depth)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -667,6 +667,7 @@ def extend(image,mapping,seeds):
             if r is not None and r<g.text[1]:
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
+    depth=None
     render_buffer=None
     programs=None
     constants=None
@@ -687,6 +688,10 @@ def extend(image,mapping,seeds):
             continue
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
+            continue
+        if seed['kind']=='implicit-depth':
+            require(depth is None,'duplicate depth binding')
+            depth=seed
             continue
         if seed['kind']=='rendered-texture':
             require(render_buffer is None,'duplicate rendered texture')
@@ -868,6 +873,11 @@ def extend(image,mapping,seeds):
         g.stores.clear()  # This pass authorizes switches only, never new vtables.
         g.discover_tables()
         require(g.switches.keys()==approved_switches,'unguarded switch or overlapping table')
+        g.walk()
+    if depth:
+        ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
+        for r in implicit_depth(image,depth,ins):
+            g.add(r,'implicit-depth',int(depth['sourceRva'],16))
         g.walk()
     if texture_data:
         for r in source_texture_data(image,g,texture_data,original_instructions(image,starts,mapping)):

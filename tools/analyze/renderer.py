@@ -209,6 +209,37 @@ def target_sizes(image,g):
         g.add(t,'target-size',site)
 
 
+def implicit_depth(image,row,ins):
+    table=int(row['tableVA'],16)
+    source=int(row['sourceRva'],16)
+    init=int(row['crtRva'],16)
+    t=table-BASE
+    require(inside(RDATA,t,64) and t%4==0 and
+            ins(source-6)==('mov','dword ptr [esi + 0xc], ebp') and
+            ins(source)==('mov',f'dword ptr [esi], {table:#x}') and
+            ins(init)==('push','0xae6fa4'),'bad depth constructor')
+    getter=word(image.data,t+16)-BASE
+    verify_ni_type(image,'NiDX9ImplicitDepthStencilBufferData',ins,init,getter)
+    require(ins(0x2c94d3)==('mov','edx, dword ptr [esi]') and
+            ins(0x2c94d5)==('mov','ecx, esi') and ins(0x2c94d7)==('call','dword ptr [edx + 0x10]') and
+            ins(0x2c94e0)==('cmp','eax, 0xae6fa4') and ins(0x2c94eb)==('mov','eax, dword ptr [eax + 4]') and
+            ins(0x2c9500)==('mov','ecx, dword ptr [ebp + 0x280]') and
+            ins(0x2c9506)==('mov','edx, dword ptr [eax]') and ins(0x2c9508)==('push','ecx') and
+            ins(0x2c9509)==('mov','ecx, eax') and ins(0x2c950b)==('call','dword ptr [edx + 0x38]'),
+            'bad depth dispatch')
+    bind=word(image.data,t+56)-BASE
+    require(bind==0x2d20b0 and [(m,a) for _,_,m,a in image.md.disasm_lite(
+            image.data[bind:bind+56],BASE+bind)]==[
+            ('push','esi'),('mov','esi, ecx'),('mov','eax, dword ptr [esi + 0xc]'),('test','eax, eax'),
+            ('je','0x6d20d4'),('cmp','eax, dword ptr [0xae6f90]'),('je','0x6d20e2'),
+            ('mov','ecx, dword ptr [esp + 8]'),('mov','edx, dword ptr [ecx]'),('push','eax'),('push','ecx'),
+            ('call','dword ptr [edx + 0x9c]'),('test','eax, eax'),('jge','0x6d20da'),
+            ('xor','al, al'),('pop','esi'),('ret','4'),('mov','eax, dword ptr [esi + 0xc]'),
+            ('mov','dword ptr [0xae6f90], eax'),('mov','al, 1'),('pop','esi'),('ret','4')],
+            'bad depth surface bind')
+    return getter,bind
+
+
 def rendered_texture(image,g,row,original):
     """Tie the dimensions to the NiRenderedTexture buffer, not its neighbor."""
     ins=extended_instructions(image,g,original)
