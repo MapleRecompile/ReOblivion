@@ -1075,6 +1075,39 @@ def motion_switch(image,graph,ins):
         graph.add(target,'motion-switch',0x350f0a)
 
 
+def equipment_types(image,graph,ins):
+    # Two callee saves split the byte selector from the indirect jump.
+    # Unhandled in-range types need the two pops at 50FB03, out-of-range
+    # values instead reach the original epilogue at 50FB05 directly.
+    require(ins(0x88427)==('call','0x50f8e0') and ins(0x8842c)==('fcom','dword ptr [esp + 0x18]') and
+            [ins(r) for r in (0x10f8e7,0x10f8f6,0x10f8fc,0x10f900,0x10f903,0x10f906,
+                              0x10f90c,0x10f913,0x10f914,0x10f915,0x10fb05,0x10fb09)]==[
+                ('fld','dword ptr [0xa60f94]'),('je','0x50fb05'),('movzx','ecx, byte ptr [eax + 4]'),
+                ('add','ecx, -0x14'),('cmp','ecx, 0xe'),('ja','0x50fb05'),
+                ('movzx','ecx, byte ptr [ecx + 0x50fb24]'),('push','ebx'),('push','edi'),
+                ('jmp','dword ptr [ecx*4 + 0x50fb0c]'),('pop','esi'),('ret','4')],
+            'bad equipment type guard')
+    table,index,end=0x10fb0c,0x10fb24,0x10fb33
+    targets=[0x10fa63,0x10fa2d,0x10faee,0x10f958,0x10f91c,0x10fb03]
+    d=image.data
+    require(not any(graph.sizes[table:end]) and d[index:end]==bytes([0,5,1,5,5,5,2,5,5,5,5,5,5,3,4]) and
+            [word(d,r)-BASE for r in range(table,index,4)]==targets,'bad equipment type table')
+    def ops(start,n):
+        return [i[2:] for i in image.md.disasm_lite(d[start:start+n],BASE+start)]
+    for slot,desc,name in [(0,0xaafd90,'TESObjectARMO'),(1,0xab23cc,'TESObjectCLOT'),
+                           (3,0xaafcf8,'TESObjectWEAP'),(4,0xab23b4,'TESAmmo')]:
+        require(d[desc-BASE+8:desc-BASE+40].startswith(f'.?AV{name}@@\0'.encode()) and
+                ops(targets[slot],22)==[('push','0'),('fstp','st(0)'),('push',hex(desc)),
+                    ('push','0xaaf688'),('push','0'),('push','eax'),('call','0x96183e')],
+                'bad equipment type cast')
+    require(ops(targets[2],9)==[('pop','edi'),('fstp','st(0)'),('fld','dword ptr [0x9ec940]')] and
+            ops(targets[5],2)==[('pop','edi'),('pop','ebx')] and
+            word(d,0x5ec940)==0x42c80000 and word(d,0x660f94)==0,'bad equipment constants or cleanup')
+    graph.sizes[table:end]=bytes([TABLE])*(end-table)
+    for target in targets:
+        graph.add(target,'equipment-types',0x10f915)
+
+
 def loading_forms(image,graph,ins):
     # The two register saves are after the bounds check. Types 31..33
     # share a target and 35 enters the middle of the 30 arm.
@@ -1280,6 +1313,10 @@ def extend(image,mapping,seeds):
         if seed['kind']=='motion-switch':
             require(seed['sourceRva']=='0x00350F0A','unexpected motion switch')
             motion_switch(image,g,original_instructions(image,starts,mapping))
+            continue
+        if seed['kind']=='equipment-types':
+            require(seed['sourceRva']=='0x0010F915','unexpected equipment type switch')
+            equipment_types(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='loading-forms':
             require(seed['sourceRva']=='0x000EFBB3','unexpected loading form switch')

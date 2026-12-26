@@ -1393,5 +1393,10 @@
     "sourceRva": "0x000DB846",
     "rva": "0x000DACA0",
     "evidence": "004DB85C uses the CRT element loop with five 8-byte stack entries. Callback 004DACA0 initializes each pointer and float to null and FLT_MAX."
+  },
+  {
+    "kind": "equipment-types",
+    "sourceRva": "0x0010F915",
+    "evidence": "00488427 consumes an x87 result. Form types 14..22 hex select six targets with different saved-register cleanup and four TESForm casts."
   }
 ]
