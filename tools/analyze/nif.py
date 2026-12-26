@@ -8,6 +8,8 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'NiBSplineCompFloatInterpolator':(0x2f063a,0x3863a0,0x2c,0x3863da,0x3856a0,0x3863df,0x5d1970,
+        (0x384e20,0x386230,0x386410,0x385aa0,0x65800)),
     'NiBSplineCompTransformInterpolator':(0x2f0658,0x385de0,0x60,0x385e24,0x385b00,0x385b23,0x5d1670,
         (0x384e20,0x385a90,0x385e50,0x385aa0,0x65800)),
     'NiBSplineData':(0x2f060a,0x387280,0x18,0x3872b4,0x2f10b0,0x3872c6,0x5d1df0,
@@ -916,7 +918,8 @@ def stream_registration(image,row,ins):
         ('call','dword ptr [edx + 0x24]'),('mov','eax, dword ptr [esi + 0x210]'),
         ('inc','edi'),('cmp','edi, eax'),('jb','0x70dc00'),('ret','')],'bad stream registration loop')
     groups={
-        0x3864f0:'NiBSplineCompTransformInterpolator',0x32ab40:'NiBSplineData NiBSplineBasisData',
+        0x3864f0:'NiBSplineCompTransformInterpolator NiBSplineCompFloatInterpolator',
+        0x32ab40:'NiBSplineData NiBSplineBasisData',
         0x3ad490:'NiTriShapeData NiTriStripsData NiPSysData',
         0x35e980:'NiBlendBoolInterpolator NiBlendTransformInterpolator NiBlendFloatInterpolator',
         0x37bb40:'NiPathInterpolator',0x3b0a90:'NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr',
@@ -1030,6 +1033,7 @@ def stream_writers(image,row,ins):
         0x3838e0:'NiFloatData',
         0x384a30:'NiColorData',
         0x385e90:'NiBSplineCompTransformInterpolator',
+        0x386450:'NiBSplineCompFloatInterpolator',
         0x387770:'NiBSplineData',
         0x387ad0:'NiBSplineBasisData',
         0x387b80:'NiBoolTimelineInterpolator',
@@ -1210,3 +1214,23 @@ def spline_transform(image,row,ins):
         ('fld','dword ptr [ebx + 0x10]'),('fdivp','st(1)'),
         *[('call','0x7874d0')]*3,('ret','0xc')],'bad compressed transform update')
     return stream_slots(image,ins,{0x385b70:'NiBSplineCompTransformInterpolator'},19)
+
+
+def spline_float(image,row,ins):
+    def blend(start,end):
+        return {a-BASE:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[start:end],BASE+start)}
+    require(int(row['sourceRva'],16)==0x35ea31 and
+            blend(0x35e9f0,0x35ea34).get(0x35ea31)==blend(0x35ea70,0x35eb27).get(0x35eb24)==
+            ('call','dword ptr [edx + 0x5c]'),'bad float blend calls')
+    ops={a-BASE:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[0x386290:0x386300],0x786290)}
+    require([ops.get(a) for a in (0x386297,0x3862a1,0x3862b2,0x3862b5,0x3862ba,0x3862c0,
+            0x3862c3,0x3862c6,0x3862c9,0x3862d0,0x3862d4,0x3862d8,0x3862da,0x3862df,
+            0x3862e5,0x3862f7,0x3862fd)]==[
+        ('fld','dword ptr [esi + 8]'),('jp','0x7862b2'),('mov','eax, dword ptr [esi + 0x20]'),
+        ('cmp','eax, 0xffff'),('je','0x7862ea'),('mov','edx, dword ptr [esi + 0x28]'),
+        ('fsub','dword ptr [esi + 0xc]'),('mov','ecx, dword ptr [esi + 0x24]'),
+        ('fld','dword ptr [esi + 0x10]'),('mov','edx, dword ptr [esi + 0x18]'),
+        ('fdivp','st(1)'),('push','1'),('lea','eax, [esi + 0x1c]'),
+        ('mov','ecx, dword ptr [esi + 0x14]'),('call','0x7874d0'),
+        ('mov','dword ptr [esi + 8], eax'),('ret','0xc')],'bad compressed scalar update')
+    return stream_slots(image,ins,{0x386290:'NiBSplineCompFloatInterpolator'},23)

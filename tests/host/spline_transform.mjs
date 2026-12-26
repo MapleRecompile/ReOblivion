@@ -1,4 +1,4 @@
-// Compare the translated compressed interpolator to de Boor evaluation of
+// Compare the translated compressed interpolators to de Boor evaluation of
 // an open uniform cubic spline. Test data is generated locally.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -19,7 +19,7 @@ const mem=new DataView(w.memory.buffer,w.guest(),w.capacity());
 const r=new Uint32Array(w.memory.buffer,w.regs(),8);
 const get=p=>mem.getUint32(p,true),put=(p,v)=>mem.setUint32(p,v,true);
 const float=(p,v)=>mem.setFloat32(p,v,true);
-const obj=0x19000000,data=obj+256,basis=data+128,out=basis+128,points=out+128;
+const obj=0x19000000,data=obj+256,basis=data+128,out=basis+128,points=out+128,scalar=points+512;
 function construct(entry,p,size,table) {
   put(p-4,11);
   put(p+size,22);
@@ -45,19 +45,26 @@ put(obj+24,basis);
 put(data+12,points);
 float(obj+12,2);
 float(obj+16,6);
-function sample(t) {
+construct(0x7863a0,scalar,44,0xa43920);
+assert.equal(get(scalar+32),65535);
+put(scalar+20,data);
+put(scalar+24,basis);
+float(scalar+12,2);
+float(scalar+16,6);
+function sample(t,p=obj) {
+  const count=p===obj?8:1;
   put(out-4,123);
-  put(out+32,456);
-  w.enter(get(get(obj)+76));
+  put(out+4*count,456);
+  w.enter(get(get(p)+(p===obj?76:92)));
   const sp=r[4];
-  r[1]=obj;
+  r[1]=p;
   float(sp+4,2+4*t);
   put(sp+8,0);
   put(sp+12,out);
   const status=w.run(2000);
-  assert.deepEqual([status,r[0]&255,r[4],get(out-4),get(out+32)],[1,1,sp+16,123,456],
+  assert.deepEqual([status,r[0]&255,r[4],get(out-4),get(out+4*count)],[1,1,sp+16,123,456],
     'sample stopped at '+w.pc().toString(16));
-  return Array.from({length:8},(_,i)=>mem.getFloat32(out+4*i,true));
+  return Array.from({length:count},(_,i)=>mem.getFloat32(out+4*i,true));
 }
 function cubic(values,t) {
   const last=values.length-3,x=t*last,span=Math.min(Math.floor(x),last-1)+3;
@@ -69,6 +76,9 @@ function cubic(values,t) {
   }
   return d[3];
 }
+// An absent handle preserves the previously stored value at a new time.
+float(scalar+28,-3.25);
+assert.deepEqual(sample(0.25,scalar),[-3.25]);
 let samples=0;
 for (const n of [4,5,6,7,8,12]) {
   put(basis+8,n);
@@ -90,6 +100,11 @@ for (const n of [4,5,6,7,8,12]) {
     axes.push(...values);
   }
   put(data+20,offset);
+  // Reuse the final, nonzero-offset scale channel for scalar interpolation.
+  put(scalar+32,get(obj+68));
+  float(scalar+36,1);
+  float(scalar+40,0.5);
+  float(scalar+8,-1);
   for (let step=0;step<=16;step++) {
     const t=step/16;
     const expected=axes.map(values=>cubic(values,t));
@@ -106,7 +121,11 @@ for (const n of [4,5,6,7,8,12]) {
     for (let i=0;i<8;i++) assert.ok(Math.abs(actual[i]-expected[i])<1e-5,
       JSON.stringify({n,t,i,actual,expected}));
     assert.deepEqual(sample(t),actual);
+    const result=sample(t,scalar);
+    assert.ok(Math.abs(result[0]-expected[7])<1e-5);
+    assert.equal(mem.getFloat32(scalar+8,true),2+4*t);
+    assert.deepEqual(sample(t,scalar),result);
     samples++;
   }
 }
-console.log(samples,'cubic spline translations, normalized rotations, scales and cache hits passed');
+console.log(samples,'cubic spline translations, normalized rotations, scales, scalars and cache hits passed');

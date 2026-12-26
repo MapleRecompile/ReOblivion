@@ -2688,19 +2688,38 @@ class Evidence(unittest.TestCase):
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='stream-types')
-        names=['NiBSplineCompTransformInterpolator','NiBSplineData','NiBSplineBasisData']
-        self.assertEqual(row['types'][66:69],names)
-        spans=[(0x2f05fb,0x2f0619),(0x2f0658,0x2f0667),(0x30da60,0x30da75),
+        names=['NiBSplineCompTransformInterpolator','NiBSplineData','NiBSplineBasisData',
+               'NiBSplineCompFloatInterpolator']
+        self.assertEqual(row['types'][66:70],names)
+        spans=[(0x2f05fb,0x2f0619),(0x2f063a,0x2f0649),(0x2f0658,0x2f0667),(0x30da60,0x30da75),
                (0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),(0x30f734,0x30f740),(0x30f9ad,0x30f9c2),
-               (0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92),(0x5d1670,0x5d1684),
+               (0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92),(0x5d1670,0x5d1684),(0x5d1970,0x5d1984),
                (0x5d1df0,0x5d1e04),(0x5d1f70,0x5d1f84)]
         starts=[a for a,b in spans]
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
-        self.assertTrue({0x385de0,0x387280,0x3879c0,0x385e50,0x387690,0x387a90}<=set(verify(image)))
+        self.assertTrue({0x385de0,0x387280,0x3879c0,0x385e50,0x387690,0x387a90,0x3863a0,0x386410}<=set(verify(image)))
         for at in (0x2f05fc,0x2f060b,0x2f0659,0x385df7,0x3872b5,0x3879fc,0x6437bc,
-                   0x643b8c,0x643c14,0x5d1676,0x5d1df6,0x5d1f76):
+                   0x643b8c,0x643c14,0x5d1676,0x5d1df6,0x5d1f76,0x2f063b,0x3863e1,0x64393c,0x5d1976):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_spline_float(self):
+        from tools.analyze.nif import spline_float
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='spline-float')
+        spans=[(0x35ea31,0x35ea34),(0x35eb24,0x35eb27),(0x3863df,0x3863e5)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return spline_float(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x386290])
+        for at in (0x35ea33,0x35eb26,0x3863e1,0x64397c,0x386299,0x3862b6,0x3862d9,0x3862e6,0x3862fe):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
