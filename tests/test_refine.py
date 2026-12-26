@@ -1364,6 +1364,24 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_motion_vectors(self):
+        from tools.analyze.havok import motion_vectors
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='motion-vectors')
+        spans=[(0x351056,0x35105b),(0x35190f,0x351951),(0x3d0b90,0x3d0bc4)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return motion_vectors(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x32b1f0,0x32b210])
+        for at in (0x351057,0x35192c,0x351939,0x351950,0x3d0bba,0x64bc54,0x64bc58,0x32b1fa,0x32b21f):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

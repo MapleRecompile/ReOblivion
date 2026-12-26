@@ -1106,5 +1106,10 @@
     "kind": "motion-switch",
     "sourceRva": "0x00350F0A",
     "evidence": "The rigid body motion factory bounds EBX-1 to 0..5 across PUSH and MOV. The six ordered arms join at 0x751086 where kind 6 skips motion setters."
+  },
+  {
+    "kind": "motion-vectors",
+    "sourceRva": "0x003D0BB8",
+    "evidence": "Motion case 6 installs table 0xA4BC00. The rigid body stores the returned motion at +0x50 and calls slots +0x54 and +0x58 with adjacent 16-byte vectors."
   }
 ]

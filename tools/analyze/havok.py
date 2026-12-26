@@ -150,3 +150,25 @@ def controller_shape(image,row,ins):
         ('add','esp, 4'),('mov','dword ptr [edi + 0xc], 0'),('pop','esi'),('pop','edi'),('ret','4')],
         'bad character shape cleanup')
     return [slot(25)]
+
+
+def motion_vectors(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(ins(0x351056)==('call','0x7d0b90') and
+            ins(0x3d0b95)==('mov','esi, ecx') and ins(site)==('mov','dword ptr [esi], 0xa4bc00') and
+            ins(site+6)==('mov','eax, esi') and ins(0x35190f)==('call','0x750ef0') and
+            ins(0x35191e)==('mov','ebx, eax') and ins(0x35192a)==('mov','dword ptr [esi + 0x50], ebx'),
+            'bad motion binding')
+    methods=[]
+    for call,slot,src,dst,target in [(0x351932,0x54,0x30,0xd0,0x72b1f0),
+                                     (0x351945,0x58,0x40,0xe0,0x72b210)]:
+        require(ins(call)==('mov','ecx, dword ptr [esi + 0x50]') and
+                ins(call+3)==('mov','edx, dword ptr [ecx]') and
+                ins(call+5)==('lea',f'eax, [edi + {src:#x}]') and ins(call+8)==('push','eax') and
+                ins(call+9)==('call',f'dword ptr [edx + {slot:#x}]') and
+                word(image.data,0x64bc00+slot)==target,'bad vector dispatch')
+        require(code(image,target,target+17)==[('mov','eax, dword ptr [esp + 4]'),
+                ('movaps','xmm0, xmmword ptr [eax]'),
+                ('movaps',f'xmmword ptr [ecx + {dst:#x}], xmm0'),('ret','4')],'bad motion vector copy')
+        methods.append(target-BASE)
+    return methods

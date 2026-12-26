@@ -12,7 +12,7 @@ from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
-from tools.analyze.havok import controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
+from tools.analyze.havok import motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
 from tools.analyze.allocator import aligned_heap, heap_factories, havok_registries, thread_arena, havok_releases
 from tools.analyze.nif import stream_types, color_array, stream_callback, stream_release, texture_map
 from tools.analyze.renderer import (sky_property, texture_resolver, singleton_geometry, render_pass, original_instructions, ni_table, render_states, renderer_maps,
@@ -818,7 +818,8 @@ def extend(image,mapping,seeds):
                      'world-times':world_times,
                      'world-filter':world_filter,
                      'sweep-methods':sweep_methods,
-                     'controller-shape':controller_shape}
+                     'controller-shape':controller_shape,
+                     'motion-vectors':motion_vectors}
     dispatch_rows={}
     render_buffer=None
     programs=None
