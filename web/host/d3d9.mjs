@@ -43,9 +43,9 @@ function caps(com,p,frame,limits) {
   return 0;
 }
 
-export function direct3D(com,{bc=false,limits={}}={},windows=new Map()) {
+export function direct3D(com,{bc=false,limits={}}={},windows=new Map(),reserve) {
   com.define(name,'cacbbd81d4646d42ae8dad0147f4275c',abi);
-  const devices=deviceFactory(com,windows,modes,(p,frame)=>caps(com,p,frame,limits));
+  const devices=deviceFactory(com,windows,modes,(p,frame)=>caps(com,p,frame,limits),reserve,{bc,limits});
   const {guest,span,put}=com;
   function display(p,index,frame) {
     if (!modes[index] || !span(p,16,frame)) return invalid;
@@ -97,5 +97,5 @@ export function direct3D(com,{bc=false,limits={}}={},windows=new Map()) {
   const provider={dll:'d3d9.dll',dynamic:['Direct3DCreate9'],loadRequired:true,
     words:n=>n==='Direct3DCreate9'?1:undefined,
     call:(symbol,[version])=>version===32?com.make(name,run):0};
-  return {provider,attach:devices.attach};
+  return {provider,attach:devices.attach,textureStats:devices.textureStats};
 }

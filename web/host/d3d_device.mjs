@@ -1,3 +1,5 @@
+import {textureFactory} from './d3d_texture.mjs';
+
 // Only implemented slots can return to the guest. A reserved slot reads the
 // receiver alone, reports its index and leaves the full guest frame pending.
 const invalid=0x8876086c, lost=0x88760868;
@@ -25,10 +27,11 @@ const surfaceSlots=slots(17,{3:['GetDevice',2],10:['GetType',1],11:['GetContaine
   12:['GetDesc',2],13:['LockRect',4],14:['UnlockRect',1]});
 const bits=new DataView(new ArrayBuffer(4));
 
-export function deviceFactory(com,windows,modes,caps) {
+export function deviceFactory(com,windows,modes,caps,reserve,profile) {
+  const textures=textureFactory(com,reserve,profile);
   com.define(device,'963b22d07abffd4392bda43b0d82b9eb',deviceSlots);
   com.define(chain,'f2504979fcad8a45905e10a10b0b503b',chainSlots);
-  com.define(surface,'3aaffb0cf69f9a4299b3a2796af8b89b',surfaceSlots);
+  com.define(surface,'3aaffb0cf69f9a4299b3a2796af8b89b',surfaceSlots,'IDirect3DResource9');
   const {get,put,span,retain,drop}=com;
   let target,live=0;
   function attach(display) {
@@ -101,6 +104,8 @@ export function deviceFactory(com,windows,modes,caps) {
     function run(method,args,t,frame) {
       const [a,b,c,d,e,f]=args;
       switch (method) {
+        case 'CreateTexture': return textures.create(live,target,args,frame);
+        case 'EvictManagedResources': return textures.evict();
         case 'TestCooperativeLevel': return target.lost()?lost:0;
         case 'GetDirect3D': return write(a,[owner],frame,owner);
         case 'GetDeviceCaps': return caps(a,frame);
@@ -125,6 +130,7 @@ export function deviceFactory(com,windows,modes,caps) {
           if (!next) return invalid;
           const result=target.resize(next[0],next[1]);
           if (result!==0) return result;
+          textures.evict();
           params=next;
           for (const offset of [0,4,12]) put(a+offset,0);
           return 0;
@@ -158,5 +164,5 @@ export function deviceFactory(com,windows,modes,caps) {
     put(out,live);
     return 0;
   }
-  return {create,attach};
+  return {create,attach,textureStats:textures.stats};
 }

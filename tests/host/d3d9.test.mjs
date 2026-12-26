@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {guestHeaps} from '../../web/host/heap.mjs';
 import {guestCom} from '../../web/host/com.mjs';
 import {direct3D} from '../../web/host/d3d9.mjs';
 import {dynamicImports} from '../../web/host/modules.mjs';
@@ -7,7 +8,8 @@ import {dynamicImports} from '../../web/host/modules.mjs';
 function setup(profile) {
   const guest=new Uint8Array(0x90000);
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
-  const api=guestCom(guest,layout), d3d=direct3D(api,profile,new Map([[0x65000000,{}]]));
+  const heap=guestHeaps(guest,{startVA:0x13000,endVA:0x20000});
+  const api=guestCom(guest,layout), d3d=direct3D(api,profile,new Map([[0x65000000,{}]]),heap.reserve);
   const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[api.provider,d3d.provider]);
   api.bind(table);
   assert.equal(d3d.provider.call('Direct3DCreate9',[31]),0);
@@ -17,7 +19,7 @@ function setup(profile) {
     assert.equal(row.stackWords,args.length+1);
     return api.provider.call(row.name,[ptr,...args],thread,frame);
   };
-  return {guest,api,invoke:(index,...args)=>call(ptr,index,args),ptr,call,attach:d3d.attach};
+  return {guest,api,heap,stats:d3d.textureStats,invoke:(index,...args)=>call(ptr,index,args),ptr,call,attach:d3d.attach};
 }
 
 test('D3D9 adapter enumeration bounds, mode layout, failure and final release',()=>{
@@ -191,4 +193,98 @@ test('device and chain share the color surface, and depth and color both block R
   assert.equal(dev(16,p),0);
   assert.equal(dev(38,0,out+4),0);
   assert.deepEqual(desc(get(out+4)),[22,1,1,0,0,0,800,600]);
+});
+
+function textureFixture() {
+  const f=fixture(),uploads=[];
+  let destroyed=0;
+  f.target.createTexture=layout=>({
+    upload:(i,rect,bytes)=>uploads.push({i,rect,bytes:bytes.slice()}),
+    destroy:()=>destroyed++
+  });
+  f.attach(f.target);
+  assert.equal(f.create(),0);
+  const texture=(w=5,h=3,levels=0,fmt=28,pool=1)=>f.dev(23,w,h,levels,0,fmt,pool,out+4,0);
+  return {...f,texture,uploads,destroyed:()=>destroyed};
+}
+
+test('managed mip surfaces alias the texture lock, respect pitch and release their parent',()=>{
+  const {texture,call,guest,put,get,uploads,stats,heap,destroyed}=textureFixture();
+  assert.equal(texture(),0);
+  const tex=get(out+4);
+  assert.equal(call(tex,17,[1,p]),0);
+  assert.deepEqual([0,4,8,12,16,20,24,28].map(n=>get(p+n)),[28,1,0,1,0,0,2,1]);
+  assert.equal(call(tex,13,[]),3);
+  assert.equal(call(tex,18,[0,p]),0);
+  const s=get(p);
+  assert.equal(call(tex,18,[0,p]),0);
+  assert.equal(get(p),s);
+  assert.equal(call(s,2,[]).eax,1);
+  const rect=p+32;
+  [1,1,4,3].forEach((n,i)=>put(rect+i*4,n));
+  assert.equal(call(s,13,[p,rect,0]),0);
+  assert.equal(get(p),8);
+  const pixels=get(p+4);
+  assert.equal(call(tex,19,[0,p,0,0]),invalid);
+  assert.equal(get(p+4),pixels);
+  guest.fill(9,pixels,pixels+11);
+  assert.equal(call(tex,20,[0]),0);
+  guest.fill(3,pixels,pixels+11);
+  assert.equal(uploads[0].bytes[0],9);
+  assert.equal(uploads[0].rect.pitch,8);
+  assert.equal(call(s,14,[]),invalid);
+  assert.equal(call(tex,19,[0,p,0,0x10]),0);
+  assert.equal(get(p+4)+9,pixels);
+  assert.equal(call(s,14,[]),0);
+  assert.deepEqual(stats(),{created:1,live:1,cpuBytes:32,uploads:1,uploadedBytes:6});
+  assert.equal(call(tex,2,[]).eax,1);
+  assert.equal(call(s,2,[]).eax,0);
+  assert.equal(destroyed(),1);
+  assert.equal(heap.stats().used,0);
+});
+
+test('managed eviction, dirty rectangles and reset preserve texels and defer re-upload',()=>{
+  const {texture,call,guest,get,uploads,dev,destroyed}=textureFixture();
+  assert.equal(texture(2,1,1,22),0);
+  const tex=get(out+4);
+  const lock=p+64;
+  assert.equal(call(tex,19,[0,lock,0,0x8000]),0);
+  guest.fill(77,get(lock+4),get(lock+4)+8);
+  assert.equal(dev(5),0);
+  assert.equal(destroyed(),0);
+  assert.equal(call(tex,20,[0]),0);
+  assert.equal(uploads.length,0);
+  assert.equal(call(tex,21,[0]),0);
+  assert.equal(uploads.length,1);
+  assert.equal(dev(16,p),0);
+  assert.equal(destroyed(),1);
+  assert.equal(call(tex,9,[]),0);
+  assert.equal(uploads.length,2);
+  assert.ok(uploads[1].bytes.every(n=>n===77));
+  assert.equal(call(tex,2,[]).eax,0);
+  assert.equal(destroyed(),2);
+});
+
+test('invalid dimensions, pool, lock bounds and heap exhaustion leave output intact',()=>{
+  const {texture,call,dev,get,put,uploads,heap}=textureFixture();
+  put(out+4,0x1234);
+  assert.equal(texture(0),invalid);
+  assert.equal(texture(1,1,2),invalid);
+  assert.equal(texture(256,256,1,22),0x8876017c);
+  assert.ok(dev(23,4,4,1,1,21,0,out+4,0).pending);
+  assert.equal(get(out+4),0x1234);
+  assert.equal(heap.stats().used,0);
+  assert.equal(texture(4,4,1,21,2),0);
+  const tex=get(out+4);
+  const rect=p+40;
+  [0,1,5,4].forEach((n,i)=>put(rect+i*4,n));
+  put(p,0x1234);
+  assert.equal(call(tex,19,[0,p,rect,0]),invalid);
+  assert.equal(call(tex,19,[0,p,0,0x2000]),invalid);
+  assert.equal(get(p),0x1234);
+  assert.equal(call(tex,19,[0,p,0,0]),0);
+  assert.equal(call(tex,20,[0]),0);
+  assert.equal(uploads.length,0);
+  assert.equal(call(tex,2,[]).eax,0);
+  assert.equal(heap.stats().used,0);
 });

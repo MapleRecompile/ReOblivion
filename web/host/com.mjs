@@ -101,6 +101,6 @@ export function guestCom(guest,layout) {
       else apartments.set(thread,depth-1);
       return 0;
     }};
-  return {ancestor,define,bind,make,retain:core.retain,drop:core.drop,provider,ole,apartments:()=>Object.fromEntries(apartments),span,guid,get,put,guest,view,
+  return {ancestor,define,bind,make,query:core.query,retain:core.retain,drop:core.drop,provider,ole,apartments:()=>Object.fromEntries(apartments),span,guid,get,put,guest,view,
     stats:()=>Array.from(core.objects,([ptr,{type,identity}])=>({ptr,type,refs:core.objects.get(identity.ptr).refs}))};
 }

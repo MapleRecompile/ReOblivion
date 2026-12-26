@@ -145,10 +145,10 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     routes={'/':('text/html',lambda:PAGE),'/profile':('application/json',lambda:profile),
             '/template':('application/octet-stream',template)}
     paths=['web/host/'+name+'.mjs' for name in (
-        'callbacks','com','d3d9','d3d_device','dinput','dsound','device_state','input_events','codepage','cpu','critical','desktop','heap','locale','locals','modules','process','runtime',
+        'callbacks','com','d3d9','d3d_device','d3d_texture','dinput','dsound','device_state','input_events','codepage','cpu','critical','desktop','heap','locale','locals','modules','process','runtime',
         'registry','semaphore','startup','time','virtual','windows')]
     paths+=['web/vfs/'+name+'.mjs' for name in ('profile','logs','readonly','read_files','search')]
-    paths+=['third_party/RecompCore/web/com.mjs']
+    paths+=['third_party/RecompCore/web/com.mjs','third_party/RecompCore/web/managed.mjs','web/gpu/texture.mjs']
     paths+=['tests/host/worker.mjs','tests/host/winmain.mjs']
     if archive:
         paths+=['tests/host/archive.mjs','web/vfs/plugins.mjs']
@@ -159,7 +159,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     if graphics:
         paths+=['web/gpu/probe.mjs']
     if display:
-        paths+=['web/gpu/display.mjs','web/gpu/texture.mjs']
+        paths+=['web/gpu/display.mjs']
     for name in paths:
         path=ROOT/name
         require(not path.is_symlink() and path.resolve()==path,'unexpected module path')

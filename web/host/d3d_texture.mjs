@@ -1,0 +1,156 @@
+import {coreManagedCopy} from '../../third_party/RecompCore/web/managed.mjs';
+import {textureLayout,region} from '../gpu/texture.mjs';
+
+const invalid=0x8876086c, exhausted=0x8876017c;
+const resource='IDirect3DResource9',base='IDirect3DBaseTexture9',texture='IDirect3DTexture9';
+const textureIID='2712c385e53d004f9b3af11ac38c18b5';
+const surface='IDirect3DSurface9';
+const readOnly=0x10,noDirty=0x8000;
+const methods=[['GetDevice',2],['SetPrivateData',5],['GetPrivateData',4],['FreePrivateData',2],
+  ['SetPriority',2],['GetPriority',1],['PreLoad',1],['GetType',1],
+  ['SetLOD',2],['GetLOD',1],['GetLevelCount',1],['SetAutoGenFilterType',2],
+  ['GetAutoGenFilterType',1],['GenerateMipSubLevels',1],['GetLevelDesc',3],
+  ['GetSurfaceLevel',3],['LockRect',5],['UnlockRect',2],['AddDirtyRect',2]];
+
+export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
+  com.ancestor(resource,'5dc0ee057d8f6243b999d1baf357c704');
+  com.ancestor(base,'7ea80c583c1d544d991db7d3e3c298ce',resource);
+  com.define(texture,textureIID,methods,base);
+  const {guest,get,put,span,retain,drop}=com;
+  const resources=new Map();
+  const side=Math.min(4096,limits.maxTextureDimension2D??4096);
+  let created=0,cpuBytes=0,uploads=0,uploadedBytes=0;
+  function create(device,target,args,frame) {
+    const [w,h,count,usage,format,pool,out,handle]=args;
+    if (!span(out,4,frame)) return invalid;
+    if (handle || usage || (pool!==1 && pool!==2))
+      return {pending:'unsupported D3D9 texture usage or pool'};
+    const layout=textureLayout(w,h,count,format,bc,side);
+    if (!layout) return invalid;
+    if (!reserve || (pool===1 && !target.createTexture)) return {pending:'missing D3D9 texture storage'};
+    const backing=reserve(layout.bytes);
+    if (!backing) return exhausted;
+    const {ptr}=backing,{levels}=layout;
+    let gpu,copy,self,priority=0,lod=0;
+    const locked=()=>levels.some(l=>l.lock);
+    function upload(i,rect) {
+      gpu.upload(i,rect,guest.subarray(ptr+rect.start,ptr+rect.start+rect.length));
+      uploads++;
+      uploadedBytes+=rect.rows*rect.rowBytes;
+    }
+    function allocate() {
+      gpu=target.createTexture(layout);
+      // A recreated managed resource has to repopulate every mip.
+      if (copy) levels.forEach((l,i)=>upload(i,region(layout,l)));
+    }
+    function destroy() { gpu.destroy();gpu=undefined; }
+    function parse(level,p,frame) {
+      if (!p) return region(layout,level);
+      if (span(p,16,frame)) return region(layout,level,[get(p),get(p+4),get(p+8),get(p+12)]);
+    }
+    function lock(i,out,rectPtr,flags,frame) {
+      const l=levels[i];
+      if (!l || l.lock || !span(out,8,frame) || (out<ptr+layout.bytes && ptr<out+8) ||
+          flags&~(readOnly|noDirty|0x800)) return invalid;
+      const rect=parse(l,rectPtr,frame);
+      if (!rect) return invalid;
+      l.lock={rect,flags};
+      put(out,l.pitch);
+      put(out+4,ptr+rect.start);
+      return 0;
+    }
+    function unlock(i) {
+      const l=levels[i];
+      if (!l?.lock) return invalid;
+      const {rect,flags}=l.lock;
+      if (copy?.resident && !(flags&(readOnly|noDirty))) upload(i,rect);
+      l.lock=undefined;
+      return 0;
+    }
+    function describe(i,p,frame) {
+      const l=levels[i];
+      if (!l || !span(p,32,frame)) return invalid;
+      [format,1,usage,pool,0,0,l.w,l.h].forEach((v,j)=>put(p+j*4,v));
+      return 0;
+    }
+    function owner(out,frame) {
+      if (!span(out,4,frame)) return invalid;
+      retain(device);
+      put(out,device);
+      return 0;
+    }
+    function view(i,out,frame) {
+      const l=levels[i];
+      if (!l || !span(out,4,frame)) return invalid;
+      if (l.surface) retain(l.surface);
+      else {
+        l.surface=com.make(surface,(op,[a,b,c],thread,f)=>{
+          switch (op) {
+            case 'GetDevice': return owner(a,f);
+            case 'GetType': return 1;
+            case 'GetContainer':
+              if (!span(a,16,f) || !span(b,4,f)) return 0x80004003;
+              return com.query(self,a,b);
+            case 'GetDesc': return describe(i,a,f);
+            case 'LockRect': return lock(i,a,b,c,f);
+            case 'UnlockRect': return unlock(i);
+          }
+        },()=>{l.surface=0;drop(self);});
+        retain(self);
+      }
+      put(out,l.surface);
+      return 0;
+    }
+    function run(op,[a,b,c,d],thread,f) {
+      switch (op) {
+        case 'GetDevice': return owner(a,f);
+        case 'GetType': return 3;
+        case 'GetLevelCount': return levels.length;
+        case 'GetLevelDesc': return describe(a,b,f);
+        case 'GetSurfaceLevel': return view(a,b,f);
+        case 'LockRect': return lock(a,b,c,d,f);
+        case 'UnlockRect': return unlock(a);
+        case 'GetPriority': return priority;
+        case 'SetPriority': {const old=priority;if (copy) priority=a;return old;}
+        case 'GetLOD': return lod;
+        case 'SetLOD': {const old=lod;if (copy) lod=Math.min(a,levels.length-1);return old;}
+        case 'PreLoad': copy?.ensure(); return 0;
+        case 'AddDirtyRect': {
+          const rect=parse(levels[0],a,f);
+          if (!rect || locked()) return invalid;
+          if (copy?.resident) upload(0,rect);
+          return 0;
+        }
+      }
+    }
+    function dispose() {
+      resources.delete(self);
+      copy?.dispose();
+      backing.dispose();
+      cpuBytes-=layout.bytes;
+      drop(device);
+    }
+    try {
+      if (pool===1) {
+        allocate();
+        copy=coreManagedCopy(allocate,destroy,locked,target.lost);
+      }
+      self=com.make(texture,run,dispose);
+    } catch (e) {
+      gpu?.destroy();
+      backing.dispose();
+      throw e;
+    }
+    retain(device);
+    resources.set(self,{copy,layout});
+    created++;
+    cpuBytes+=layout.bytes;
+    put(out,self);
+    return 0;
+  }
+  function evict() {
+    for (const {copy} of resources.values()) copy?.evict();
+    return 0;
+  }
+  return {create,evict,stats:()=>({live:resources.size,created,cpuBytes,uploads,uploadedBytes})};
+}
