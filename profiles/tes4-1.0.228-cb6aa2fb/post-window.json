@@ -1699,5 +1699,10 @@
     "kind": "collision-callbacks",
     "sourceRva": "0x002F56C6",
     "evidence": "Twelve wrapper functions load separate callback pointers, push the callback as argument three and call the same recursive visitor. Exclude the overridden first pointer and two slots without proven callers."
+  },
+  {
+    "kind": "havok-rigid-release",
+    "sourceRva": "0x0032AD59",
+    "evidence": "Native reference release tail-calls the deleting destructor when the 16-bit count reaches zero. The rigid body constructor installs the table at 0xA407A0. Its destructor releases the motion, destroys the entity and frees through allocator slot 5 with category 42."
   }
 ]

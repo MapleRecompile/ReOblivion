@@ -780,3 +780,21 @@ def sphere_methods(image,row,ins):
         ('movaps','xmmword ptr [ecx + 0x10], xmm1'),('mov','esp, ebp'),('pop','ebp'),
         ('ret','0xc')],'bad sphere bounds')
     return sorted(slots)
+
+
+def rigid_release(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x32ad59 and [ins(p) for p in (0x32ad20,0x32ad3d,0x32ad44,0x32ad48,
+            0x32ad4d,0x32ad4f,0x32ad51,site,0x35182a,0x35183a,0x351843)]==[
+        ('mov','ecx, dword ptr [ecx + 8]'),('cmp','word ptr [ecx + 4], 0'),
+        ('dec','word ptr [ecx + 6]'),('cmp','word ptr [ecx + 6], 0'),
+        ('jne','0x72ad3a'),('mov','eax, dword ptr [ecx]'),
+        ('mov','dword ptr [esp + 4], 1'),('jmp','dword ptr [eax]'),
+        ('mov','dword ptr [esi], 0xa407a0'),('mov','word ptr [esi + 0x8e], dx'),
+        ('mov','dword ptr [esi + 0x30], eax')],'bad rigid body destructor dispatch')
+    require(word(image.data,0x6407a0)==0x7511d0 and
+            hashlib.sha256(image.data[0x3510f0:0x351180]+image.data[0x3511d0:0x3511f8]).hexdigest()==
+            '3ca3e570e4aaefcaeb8b63a03231ec1c53eb262ee3a71864646598e734081d7c',
+            'changed rigid body destructor chain')
+    return [0x3511d0]
