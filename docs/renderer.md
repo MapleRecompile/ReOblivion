@@ -175,7 +175,21 @@ node tests/host/input.mjs --world --vanilla
 
 接下来进入[插件扫描](mod-preview.md#原版插件扫描)。物理世界初始化未覆盖碰撞响应和模拟步进。
 
-尚未完成 B1 规定的主菜单 120 帧、选项和新游戏交互。
+## 刚体运动对象
+
+[Chrome Worker 验收](../reports/tes4-1.0.228-cb6aa2fb/motion-streamed.json)使用 332,723 个基本块的构建。`--motion` 包含前述世界检查和只读测试 ESP 扫描。沿用片头不可用的诊断设置。
+
+```sh
+node tests/host/input.mjs --motion --bc
+node tests/host/input.mjs --motion --graphics
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --motion
+```
+
+1. 进入 00751032 时验证运动类型为 6，分支索引为 5。构造器返回后，在 00751914 核对对象按 16 B 对齐、分配大小为 256 B、虚表地址为 00A4BC00。
+2. 从初始化参数的 +0x30、+0x40 保存两个向量。在 0072B1F0 和 0072B210 分别核对接收对象和源指针。即使初始速度全为零，跳过其中一次调用也无法通过检查。
+3. 在 00751969 验证刚体 +0x50 指向该对象，+0x1C 指向对象内的 +0x10。将 +0xD0 和 +0xE0 中的 32 B 与调用前的副本逐字节比较。
+
+继续执行原版路径时，下一个未映射目标为 0079F440，由 00751247 通过虚表 00A45F80 的 +0x0C 调用。尚未完成 B1 规定的主菜单 120 帧、选项和新游戏交互。
 
 ## 边界与后续依赖
 

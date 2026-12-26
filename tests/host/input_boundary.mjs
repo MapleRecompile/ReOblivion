@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,world=false,plugin,meshFields,afterFrame}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,world=false,plugin,motion=false,meshFields,afterFrame}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   if (plugin && !master) throw Error('the plugin test requires a master');
@@ -94,6 +94,7 @@ export async function verifyInput(w,layout,imports,mount,
   if (havok) Object.assign(mesh,await verifyHavok(rt,get,check,Number(layout.regions.tebTls.startVA)));
   if (world) Object.assign(mesh,verifyWorld(rt,w,get,check));
   if (plugin) Object.assign(mesh,await verifyPlugin(rt,get,check,plugin));
+  if (motion) Object.assign(mesh,await verifyMotion(rt,w,get,check));
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
     keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame,...mesh};
 }
@@ -1227,4 +1228,32 @@ async function verifyPlugin(rt,get,check,plugin) {
     }
   }
   throw Error('missing plugin list');
+}
+
+async function verifyMotion(rt,w,get,check) {
+  let budget=500000;
+  async function reach(pc) {
+    while (w.pc()!==pc && budget-->0) {
+      const r=rt.step(1);
+      if (r.reason==='io') { await r.ready; continue; }
+      check(r.handled || r.reason==='budget','motion stop '+r.reason+' '+r.symbol);
+    }
+    check(w.pc()===pc,'missing motion site '+pc.toString(16)+' at '+w.pc().toString(16));
+  }
+  await reach(0x751032);
+  const kind=rt.registers[3];
+  check(kind===6 && rt.registers[0]===5,'motion selector');
+  await reach(0x751914);
+  const [motion,,,,,,body,info]=rt.registers;
+  check(motion && !(motion%16) && get(motion)===0xa4bc00 && (get(motion+4)&0xffff)===256,
+    'motion factory result');
+  const vectors=rt.guest.slice(info+0x30,info+0x50);
+  for (const [setter,offset] of [[0x72b1f0,0x30],[0x72b210,0x40]]) {
+    await reach(setter);
+    check(rt.registers[1]===motion && get(rt.registers[4]+4)===info+offset,'motion setter arguments');
+  }
+  await reach(0x751969);
+  check(get(body+0x50)===motion && get(body+0x1c)===motion+0x10,'rigid body motion pointers');
+  check(vectors.length===32 && vectors.every((v,i)=>v===rt.guest[motion+0xd0+i]),'motion vectors');
+  return {stop:'motion',motionKind:kind,vectorBytes:vectors.length,threadSwitches:rt.stats().threads.switches};
 }
