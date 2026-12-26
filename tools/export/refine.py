@@ -77,7 +77,7 @@ def verify_seed(image,row,starts,mapping):
     return pc,source
 
 
-def copy_tables(image,graph):
+def copy_tables(image,graph,delta=0):
     """Review only the six bounded table families of the pinned CRT memmove."""
     # The misaligned path excludes zero. The backwards word path negates
     # ECX before indexing. These bases can overlap the jump instruction.
@@ -89,6 +89,7 @@ def copy_tables(image,graph):
         (0x965436,'ecx',0x965508,-7,0,0x96550c,0x965558),
         (0x965451,'eax',0x96545c, 1,3,0x96546c,0x9654ec),
     ):
+        site,base,low_target,high_target=(x+delta for x in (site,base,low_target,high_target))
         r=site-BASE
         require(r+7<=len(graph.sizes) and graph.sizes[r]==INTERIOR and
                 list(image.md.disasm_lite(image.data[r:r+7],site))==
@@ -199,8 +200,9 @@ def extend(image,mapping,seeds):
                 g.add(r,'static-vtable',source)
             continue
         if seed['kind']=='crt-copy-tables':
-            require(seed['rva']=='0x00565270' and 0x565270 in g.known,'missing CRT copy routine')
-            copy_tables(image,g)
+            r=int(seed['rva'],16)
+            require(r in (0x565270,0x562120) and r in g.known,'missing CRT copy routine')
+            copy_tables(image,g,r-0x565270)
             continue
         pc,source=verify_seed(image,seed,starts,mapping)
         require(pc not in g.known,'redundant seed')

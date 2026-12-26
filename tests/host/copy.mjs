@@ -13,6 +13,8 @@ const base=0x9000000;
 const region=new Uint8Array(w.memory.buffer,w.guest()+base,2048);
 const seed=Uint8Array.from(region,(_,i)=>(i*197+Math.floor(i/7)*31) & 255);
 const lengths=[...Array.from({length:48},(_,i)=>i),63,64,65,255,256,257,511,512,513];
+const entry=Number(process.argv[3]??0x965270);
+assert.ok([0x965270,0x962120].includes(entry));
 let count=0;
 for (const length of lengths) for (let align=0;align<4;align++)
   for (const delta of [-640,-31,-4,-3,-2,-1,0,1,2,3,4,31,640]) {
@@ -20,7 +22,7 @@ for (const length of lengths) for (let align=0;align<4;align++)
     const expected=seed.slice();
     expected.set(seed.slice(src,src+length),dst);
     region.set(seed);
-    w.enter(0x965270);
+    w.enter(entry);
     const sp=regs[4];
     [base+dst,base+src,length].forEach((v,i)=>memory.setUint32(sp+4*(i+1),v,true));
     regs[5]=1; regs[6]=2; regs[7]=3;

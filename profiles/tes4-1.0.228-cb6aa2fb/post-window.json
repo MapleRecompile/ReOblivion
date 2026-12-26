@@ -80,5 +80,10 @@
     "slotVA": "0x00AD3C7C",
     "callRva": "0x005689F9",
     "evidence": "CRT numeric formatting callbacks installed at startup and referenced by checked indirect calls"
+  },
+  {
+    "kind": "crt-copy-tables",
+    "rva": "0x00562120",
+    "evidence": "Numeric formatting reached 00962248. This second copy routine has the same six checked jump tables at displacement -0x3150."
   }
 ]
