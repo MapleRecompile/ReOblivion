@@ -88,7 +88,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   }
   function stats() {
     return {calls:Object.fromEntries(calls),heap:heaps.stats(),criticalSections:critical.count(),
-            virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count(),callbackDepth:callbacks.depth(),windows:[...gui.windows.values()].map(win=>({...win}))};
+            virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count(),callbackDepth:callbacks.depth(),threadNames:locals.names(),windows:[...gui.windows.values()].map(win=>({...win}))};
   }
   return {step,run,stats,profileIni:config.snapshot,guest,view,registers,locals};
 }

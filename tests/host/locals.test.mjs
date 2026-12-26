@@ -63,3 +63,21 @@ test('null source process does not duplicate the current thread pseudo-handle',(
   args[0]=args[2]=call('GetCurrentProcess');
   assert.ok(state.call('DuplicateHandle',args,1).pending);
 });
+
+test('only well-formed MSVC debugger notifications can name an attached thread',()=>{
+  const {state,mem}=setup();
+  const p=0x11000, args=[0x406d1388,0,4,p];
+  const invoke=(a=args)=>state.call('RaiseException',a,1);
+  [0x1000,p+16,0xffffffff,0].forEach((n,i)=>mem.setUint32(p+i*4,n,true));
+  new Uint8Array(mem.buffer,p+16,6).set(Buffer.from('Guest\0'));
+  assert.equal(invoke().eax,0);
+  mem.setUint32(p+8,2,true);
+  assert.equal(invoke().eax,0);
+  assert.deepEqual(state.names(),{1:'Guest',2:'Guest'});
+  assert.ok(invoke([0xe06d7363,0,4,p]).pending);
+  assert.ok(invoke([args[0],1,4,p]).pending);
+  mem.setUint32(p+12,1,true);
+  assert.ok(invoke().pending);
+  state.detach(2);
+  assert.deepEqual(state.names(),{1:'Guest'});
+});

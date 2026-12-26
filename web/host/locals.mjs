@@ -2,7 +2,7 @@
 // selected thread's TEB. The loader's static TLS vector at FS:[2C] is separate.
 const contracts = new Map(Object.entries({
   TlsAlloc:0,TlsFree:1,TlsGetValue:1,TlsSetValue:2,GetLastError:0,SetLastError:1,
-  DuplicateHandle:7,GetCurrentThreadId:0,GetCurrentThread:0,GetCurrentProcessId:0,GetCurrentProcess:0,
+  RaiseException:4,DuplicateHandle:7,GetCurrentThreadId:0,GetCurrentThread:0,GetCurrentProcessId:0,GetCurrentProcess:0,
   InterlockedIncrement:1,InterlockedDecrement:1,InterlockedExchange:2
 }));
 export function threadLocals(guest, layout, { processId=1 }={}) {
@@ -13,7 +13,7 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
   if (![base,end,threadSlots,stride].every(Number.isSafeInteger) || base<65536 ||
       threadSlots<1 || stride<0x8000 || base+threadSlots*stride>end || end>guest.length)
     throw RangeError('invalid TEB layout');
-  const threads=new Map(), used=new Uint8Array(1088);
+  const threads=new Map(), names=new Map(), used=new Uint8Array(1088);
   const put=(a,v)=>view.setUint32(a,v,true), get=a=>view.getUint32(a,true);
   function teb(thread) {
     if (!threads.has(thread)) throw Error('unknown guest thread');
@@ -34,9 +34,25 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
   }
   const addr=(p,i)=>i<64 ? p+0xe10+4*i : p+0x4000+4*(i-64);
   function setError(thread,error) { put(teb(thread)+0x34,error); }
-  function call(name,[a,b],thread) {
+  function call(name,[a,b,c,d],thread,frame) {
     const p=teb(thread);
     switch(name) {
+      case 'RaiseException': {
+        // Consume just the debugger's legacy MSVC thread naming protocol.
+        // All other exceptions stay at the original import with the SEH chain intact.
+        if (a!==0x406d1388 || b || c!==4 || d<65536 || d+16>guest.length ||
+            (frame && d<frame.end && d+16>frame.start) || get(d)!==0x1000 || get(d+12))
+          return {pending:'guest exception'};
+        const target=get(d+8)===0xffffffff?thread:get(d+8);
+        const q=get(d+4);
+        if (!threads.has(target) || q<65536 || q>=guest.length)
+          return {pending:'invalid thread name record'};
+        const text=guest.subarray(q,q+256), n=text.indexOf(0);
+        if (n<0 || text.subarray(0,n).some(x=>x<32 || x>126))
+          return {pending:'unsupported thread name'};
+        names.set(target,String.fromCharCode(...text.subarray(0,n)));
+        return {eax:0};
+      }
       case 'DuplicateHandle':
         // NULL is not a current-process pseudo-handle. Never synthesize a
         // thread handle or overwrite the destination for this failed call.
@@ -71,6 +87,6 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
       default: throw Error('unexpected thread service');
     }
   }
-  return {attach,teb,setError,call,words:name=>contracts.get(name),
-          detach(thread) { teb(thread); threads.delete(thread); }};
+  return {attach,teb,setError,call,names:()=>Object.fromEntries(names),words:name=>contracts.get(name),
+          detach(thread) { teb(thread); threads.delete(thread); names.delete(thread); }};
 }
