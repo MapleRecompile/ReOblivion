@@ -1689,5 +1689,10 @@
     "kind": "havok-sphere-methods",
     "sourceRva": "0x003D3C86",
     "evidence": "The sphere constructor stores radius at +12 and installs a 13-slot table between SphereShape and TtrcSphere. The bounds slot subtracts and adds radius plus tolerance from the translation vector."
+  },
+  {
+    "kind": "blend-rotation",
+    "sourceRva": "0x002FDC07",
+    "evidence": "The object clone call uses slot 6. The runtime subclass installs a 32-entry table and adds nine rotation words at +40 to bhkBlendCollisionObject. Its RTTI initializer names the base and the subclass."
   }
 ]

@@ -1939,3 +1939,37 @@ def particle_methods(image,row,ins):
                     'bad active particle count')
         entries.update(slots)
     return sorted(entries)
+
+
+def blend_rotation(image,row,ins):
+    # Constructed at runtime. This subclass has no NiStream factory record.
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x2fdc07 and [ins(a) for a in (site-9,site-5,site-3,site-2,site)]==[
+        ('mov','eax, dword ptr [esp + 0x18]'),('mov','edx, dword ptr [ebx]'),
+        ('push','eax'),('mov','ecx, ebx'),('call','dword ptr [edx + 0x18]')],
+        'bad collision object clone dispatch')
+    require([ins(a) for a in (0x310375,0x31037a,0x31037d,0x310383,0x310388,0x5ca890,
+                              0x5ca895,0x5ca89a,0x5ca89f)]==[
+        ('call','0x710700'),('lea','edi, [ebx + 0x28]'),('mov','dword ptr [ebx], 0xa3c5d0'),
+        ('mov','ecx, 9'),('mov','esi, 0xad0b10'),('push','0xb48690'),('push','0xa3c650'),
+        ('mov','ecx, 0xb48684'),('call','0x708b40')] and ins(0x31038d)[0]=='rep movsd',
+        'bad blend rotation constructor or RTTI')
+    t=0x63c5d0
+    name=b'bhkBlendCollisionObjectAddRotation\0'
+    slots=[word(image.data,t+4*i)-BASE for i in range(32)]
+    require(image.data[t+128:t+128+len(name)]==name and slots[1]==0x3103a0 and
+            slots[6]==0x3104e0 and word(image.data,slots[1]+1)==0xb48684 and
+            hashlib.sha256(image.data[t:t+128]).hexdigest()==
+            '795180e0f28bcc3a651534b118a54d0be3258d3a63a59f94c5a6789c2dcf59c2',
+            'bad blend rotation table')
+    body={va:(op,arg) for va,_,op,arg in
+          image.md.disasm_lite(image.data[slots[6]:0x310571],BASE+slots[6])}
+    require([body.get(va) for va in (0x7104fa,0x7104fe,0x71051a,0x71052c,0x710548,
+                                    0x71054d,0x710550,0x710553,0x710558,0x71056e)]==[
+        ('push','0x4c'),('call','0x401ea0'),('call','0x710700'),
+        ('mov','dword ptr [ebx], 0xa3c5d0'),('call','0x710630'),('lea','esi, [ebp + 0x28]'),
+        ('lea','edi, [ebx + 0x28]'),('mov','ecx, 9'),
+        ('rep movsd','dword ptr es:[edi], dword ptr [esi]'),('ret','4')],
+        'bad blend rotation clone')
+    return sorted(set(slots))

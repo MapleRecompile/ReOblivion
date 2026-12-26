@@ -1,0 +1,31 @@
+// Runtime-only bhkBlendCollisionObjectAddRotation, including its clone map.
+import assert from 'node:assert/strict';
+import {obj,ctrl,dest,bytes,put,get,allocations,invoke,slot} from './stream_fixture.mjs';
+
+const map=ctrl+32,bucket=map+32,node=dest+256;
+put(ctrl,map);
+put(map,0x9eedcc);
+put(map+4,1);
+put(map+8,bucket);
+assert.equal(invoke(obj,0x710370),obj);
+assert.equal(slot(obj,1),0xb48684);
+assert.deepEqual(bytes.slice(obj+40,obj+76),bytes.slice(0xad0b10,0xad0b34));
+put(obj+12,0x4123);
+put(obj+20,0x3e800000);
+put(obj+24,0x3f400000);
+put(obj+28,17);
+put(obj+32,0x12345678);
+put(obj+36,0x87654321);
+for (let i=0;i<9;i++) put(obj+40+4*i,0x3f000001+i);
+const original=bytes.slice(obj,obj+76);
+allocations.push([dest,76],[node,12]);
+assert.equal(slot(obj,6,ctrl),dest);
+assert.equal(allocations.length,0);
+assert.deepEqual([get(map+12),get(bucket),get(node),get(node+4),get(node+8)],[1,node,0,obj,dest]);
+assert.equal(invoke(obj,0x6f11c0,ctrl),dest);
+assert.deepEqual([get(dest),get(dest+4),get(dest+12)&65535,get(dest+16)],[0xa3c5d0,0,0x4123,0]);
+assert.deepEqual([20,24,28,32,36].map(i=>get(dest+i)),[0x3e800000,0x3f400000,8,0x12345678,0]);
+assert.deepEqual(bytes.slice(dest+40,dest+76),original.slice(40));
+assert.deepEqual(bytes.slice(obj,obj+76),original);
+for (const p of [dest-4,dest+76,node-4,node+12]) assert.equal(get(p),0xcdcdcdcd);
+console.log('derived blend rotation, base state, clone reuse and allocation boundaries passed');

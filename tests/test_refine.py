@@ -3422,6 +3422,27 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_blend_rotation(self):
+        from tools.analyze.nif import blend_rotation
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='blend-rotation')
+        spans=[(0x2fdbfe,0x2fdc0a),(0x310370,0x310395),(0x5ca890,0x5ca8a4)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return blend_rotation(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),sorted([0x310410,0x3103a0,0x418730,0x3104e0,0x3103c0,
+            0x3103d0,0x3103e0,0x3103f0,0x310400,0x30d290,0x311590,0x2f11f0,0x65800,
+            0x30d200,0x310580,0x63110,0x197010,0x32d770,0x310f20,0x32d5c0,0x32d8a0,
+            0x3113d0,0x32d490,0x319380,0x3196d0]))
+        for at in (0x2fdc09,0x31037f,0x310384,0x5ca891,0x63c5e8,0x63c650,0x3104fb,0x310549,0x310554,0x31056f):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
