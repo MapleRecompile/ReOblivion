@@ -112,3 +112,39 @@ for (const [index,size] of [48,28,224].entries()) {
   }
 }
 console.log('collision payload creation, alignment, cache and bounded NiStream reads passed');
+
+// Drive LoadBinary and LinkObject on the original collision object. Its
+// two references are queued around a two-byte flags field in the stream.
+const links=storage+384,objects=links+64,node=objects+64,body=node+512;
+put(nif+0xd8,0x14000005);
+put(nif+0x224,links);
+put(nif+0x228,2);
+put(nif+0x1f0,objects);
+put(objects+4,node);
+put(objects+12,body);
+put(body,classes[2][2]);
+put(body+8,0);
+put(obj,classes[3][2]);
+put(obj+16,0);
+put(body+4,3);
+for (const [parent,target] of [[1,3],[1,3],[0xffffffff,0xffffffff]]) {
+  put(nif+0x22c,0);
+  put(nif+0x230,0);
+  put(stream+16,0);
+  put(stream+20,10);
+  put(stream+24,10);
+  put(storage,parent);
+  mem.setUint16(storage+4,0xa541,true);
+  put(storage+6,target);
+  put(obj+12,0xabbc0000);
+  put(node+0x100,0xabcd0091);
+  put(links+8,0xfeedface);
+  invoke(7,nif);
+  assert.deepEqual([get(stream+16),get(obj+12),get(nif+0x22c),get(links),get(links+4),get(links+8)],
+    [10,0xabbca541,2,parent,target,0xfeedface]);
+  invoke(8,nif);
+  const attached=target!==0xffffffff;
+  assert.deepEqual([get(nif+0x230),get(obj+8),get(obj+16),get(body+4),get(node+0x100)],
+    [2,attached?node:0,attached?body:0,attached?4:3,attached?0xabcd0087:0xabcd0091]);
+}
+console.log('collision flags, node links and rigid body retain, repeat and release passed');
