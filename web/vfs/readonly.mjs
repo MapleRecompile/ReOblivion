@@ -98,6 +98,10 @@ export function mountReadOnly(layers, generation) {
   }
   return Object.freeze({
     stat,list,generation,
+    has(path) {
+      const key=relative(path).toLowerCase();
+      return files.has(key) || dirs.has(key);
+    },
     open(path,mode='r') {
       if (mode!=='r') throw Error('read only');
       return attach({...entry(path),cursor:0,ready:Promise.resolve()});

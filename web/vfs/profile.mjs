@@ -23,7 +23,7 @@ function absolute(name) {
   return root+'\\'+key(relative(tail));
 }
 
-export function profileServices(guest,{gameIni,mount,existingIni}={}) {
+export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalidation}={}) {
   const userKey=key(userIni);
   const userDir=userKey.slice(0,userKey.lastIndexOf('\\'));
   const template='Oblivion_default.ini';
@@ -117,6 +117,13 @@ export function profileServices(guest,{gameIni,mount,existingIni}={}) {
       }
       if (name==='GetFileAttributesA') {
         if (dirs.has(path)) return {eax:16};
+        if (path===absolute('ArchiveInvalidation.txt'))
+          return archiveInvalidation instanceof Uint8Array?{eax:32}:{eax:0xffffffff,error:2};
+        if (mount && path.startsWith(root+'\\data\\')) {
+          const rel=path.slice(root.length+1);
+          if (!mount.has(rel)) return {eax:0xffffffff,error:2};
+          return {eax:mount.stat(rel).directory?16:32};
+        }
         if ((path===ini && gameIni!==undefined) || (path===userKey && user)) return {eax:32};
         if (path===ini || path===key(userIni)) return {eax:0xffffffff,error:2};
         return {pending:'unmounted profile attributes'};
@@ -128,6 +135,9 @@ export function profileServices(guest,{gameIni,mount,existingIni}={}) {
         dirs.add(path);
         return {eax:1};
       }
+      // The verified installation contains no optional BlendSettings.ini.
+      if (path===absolute('BlendSettings.ini') && name==='GetPrivateProfileIntA' && a && b)
+        return {eax:c};
       if (path!==ini && path!==userKey) return {pending:'unmounted INI'};
       if (!a || !b) return {pending:'INI enumeration'};
       const value=lookup(path,text(a),text(b));

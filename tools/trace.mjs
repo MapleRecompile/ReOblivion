@@ -42,6 +42,12 @@ for (let slice=0;slice<2048;slice++) {
 const stack=[];
 for (let i=0;i<8 && stop.esp+4*i+4<=runtime.guest.length;i++)
   stack.push(runtime.view.getUint32(stop.esp+4*i,true));
+if (['kernel32.dll!GetFileAttributesA','kernel32.dll!CreateFileA','kernel32.dll!FindFirstFileA',
+     'kernel32.dll!CreateDirectoryA'].includes(stop.symbol)) {
+  const data=runtime.guest.subarray(stack[1],stack[1]+260);
+  const end=data.indexOf(0);
+  if (end>0) stop.path=new TextDecoder().decode(data.subarray(0,end));
+}
 if (stop.symbol==='advapi32.dll!RegOpenKeyExA') {
   const name=runtime.guest.subarray(stack[2],stack[2]+260);
   const end=name.indexOf(0);

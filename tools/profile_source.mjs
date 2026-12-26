@@ -11,7 +11,9 @@ export async function imageProfile(path) {
   const file=lock.files['oblivion_default.ini'];
   const image=resolve(path);
   const source={
-    files:[file],
+    // Expose only locked player metadata. Reading data for other files
+    // requires a separately verified range provider.
+    files:Object.values(lock.files).filter(row=>row.role==='playerAssets'),
     async readAt(name,offset,size) {
       if (name!==file.path || offset!==0 || size!==file.bytes) throw Error('unexpected template request');
       const {stdout}=await promisify(execFile)(resolve(root,'.venv/bin/python'),

@@ -94,3 +94,21 @@ test('personal INI keeps its byte representation, handles case, fallback, quotes
   assert.equal(new TextDecoder().decode(guest.slice(0x18000,0x18009)),'Fallback\0');
   assert.equal(existingIni[0],59);
 });
+
+test('archive invalidation follows separate game-root and mounted Data views',async()=>{
+  const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
+  const source=files=>({files:files.map(path=>({path,bytes:4})),readAt(){throw Error('metadata only');}});
+  const base={id:'base',source:source(['Data/Oblivion.esm'])};
+  const mod={id:'test',source:source(['Data/ArchiveInvalidation.txt'])};
+  for (const [layers,expected] of [[[base],0xffffffff],[[base,mod],32]]) {
+    const mount=mountReadOnly(layers,1);
+    const {kernel,put}=fixture({mount});
+    const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);
+    assert.equal(attr('archiveinvalidation.txt').error,2);
+    assert.equal(attr('Data\\ArchiveInvalidation.txt').eax,expected);
+    assert.equal(attr('Data\\Oblivion.esm').eax,32);
+    assert.ok(attr('Data\\..\\Other').pending);
+    assert.equal(kernel.call('GetPrivateProfileIntA',
+      [put(0,'DEFAULT'),put(1,'VERSION'),7,put(2,'BlendSettings.ini')]).eax,7);
+  }
+});
