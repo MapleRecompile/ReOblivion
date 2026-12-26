@@ -1,4 +1,4 @@
-// D3DFVF_XYZ | D3DFVF_TEX1, with diffuse selected directly at stage 0.
+// D3DFVF_XYZ | D3DFVF_TEX1, optionally modulated by a single 2D texture.
 // Other cascades and programmable shaders must not fall through this path.
 const invalid=0x8876086c;
 const unsupported=reason=>({pending:'D3D9 indexed draw: '+reason});
@@ -15,9 +15,20 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   if (stride!==20 || offset%4) return unsupported('stride or offset');
   if (min+count>0x100000000 || base+min<0 || offset+(base+min+count)*stride>vb.size ||
       (start+primitives*3)*indexSize>ib.size || vb.lock || ib.lock) return invalid;
-  const {render,stage,material,lights}=state.snapshot();
-  if (stage.get(1)!==2 || stage.get(2)!==0 || stage.get(4)!==2 || stage.get(5)!==0 ||
-      stage.get(65)!==1) return unsupported('texture cascade');
+  const {render,stage,sampler,material,lights}=state.snapshot();
+  if (stage.get(65)!==1) return unsupported('texture cascade');
+  let image;
+  if (stage.get(1)===4 && stage.get(2)===2 && stage.get(3)===0 &&
+      stage.get(4)===4 && stage.get(5)===2 && stage.get(6)===0) {
+    if (stage.get(11) || stage.get(24) || stage.get(28)!==1 || render.get(128) ||
+        sampler.get(1)!==3 || sampler.get(2)!==3 || sampler.get(5)!==2 || sampler.get(6)!==2 ||
+        sampler.get(7) || sampler.get(8) || sampler.get(9) || sampler.get(11))
+      return unsupported('texture coordinates or sampler');
+    image=textures.sample(0);
+    if (image===false) return invalid;
+    if (!image || image.layout.format===28) return unsupported('missing or alpha-only texture');
+  } else if (stage.get(1)!==2 || stage.get(2)!==0 || stage.get(4)!==2 || stage.get(5)!==0)
+    return unsupported('texture cascade');
   // No vertex normals or colors. Like v86 D9WG, a zero normal removes the
   // direct and specular terms, leaving emissive and ambient contributions.
   if (render.get(8)!==3 || render.get(9)!==2 || render.get(15) || render.get(26) ||
@@ -51,5 +62,5 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
   return target.drawIndexed({vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
     viewport:[...viewport.slice(0,4),...z],world:state.transform(256),view:state.transform(2),
-    projection:state.transform(3),diffuse,blend,cull,compare,mask,write:!!render.get(14)});
+    projection:state.transform(3),image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
 }

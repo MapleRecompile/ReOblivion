@@ -832,3 +832,36 @@ test('texture bindings retain managed storage, reject incompatible pools and dro
   assert.equal(stats().live,0);
   assert.equal(heap.stats().used,0);
 });
+
+test('fixed texture sampling validates stage and lock state and restores evicted mips once',()=>{
+  const {target,call,dev,get,stats}=bufferFixture();
+  let creates=0,uploads=0;
+  target.createTexture=()=>({texture:++creates,upload:()=>uploads++,destroy(){}});
+  target.drawIndexed=packet=>packet.image.texture;
+  assert.equal(dev(26,80,520,258,0,out+4,0),0);
+  assert.equal(dev(27,12,0,101,1,out+8,0),0);
+  assert.equal(dev(23,8,4,0,0,21,1,out+12,0),0);
+  const image=get(out+12);
+  assert.equal(dev(100,0,get(out+4),0,20),0);
+  assert.equal(dev(104,get(out+8)),0);
+  assert.equal(dev(89,258),0);
+  assert.equal(dev(41),0);
+  const draw=()=>dev(82,4,0,0,4,0,2);
+  for (const [k,v] of [[1,4],[2,2],[3,0],[4,4],[5,2],[6,0]]) assert.equal(dev(67,0,k,v),0);
+  assert.match(draw().pending,/sampler/);
+  for (const [k,v] of [[1,3],[2,3],[5,2],[6,2]]) assert.equal(dev(69,0,k,v),0);
+  assert.match(draw().pending,/missing/);
+  assert.equal(dev(65,0,image),0);
+  assert.equal(call(image,19,[0,out+16,0,0]),0);
+  assert.equal(draw(),invalid);
+  assert.equal(call(image,20,[0]),0);
+  assert.equal(draw(),1);
+  assert.equal(dev(5),0);
+  assert.equal(draw(),2);
+  assert.equal(draw(),2);
+  assert.equal(uploads,5);
+  assert.equal(stats().live,2);
+  assert.equal(dev(65,0,0),0);
+  assert.match(draw().pending,/missing/);
+  assert.equal(dev(42),0);
+});

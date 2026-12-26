@@ -5,6 +5,10 @@ export function mockDisplay() {
   function unexpected() { throw Error('unexpected frame on mock display'); }
   const target={
     drawIndexed(packet) {
+      if (packet.image) {
+        const {width,height,format}=packet.image.layout;
+        if (!width || !height || !format) unexpected();
+      }
       if (packet.primitives!==2 || packet.indexSize!==2 || packet.offset || packet.start)
         return {pending:'unexpected indexed draw'};
       return 0;
