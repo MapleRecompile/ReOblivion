@@ -855,6 +855,28 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_atmosphere_types(self):
+        from tools.analyze.nif import stream_types
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),(0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92),(0x38b9fe,0x38ba1c),(0x38bc17,0x38bc35),(0x5ca5a0,0x5ca5b4),(0x5ca5f0,0x5ca604),(0x5cbcb0,0x5cbcc4),(0x5cbcd0,0x5cbce4)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,row,original_instructions(im,starts,mapping))
+        entries=verify(image)
+        self.assertTrue({0x3028c0,0x3315b0,0x2fff50,0x331920}<=set(entries))
+        self.assertEqual(len(entries),23)
+        for at in (0x30da6c,0x30f6df,0x30f6f3,0x30f73e,0x30f9c1,0x30fa29,0x30fa91,
+                   0x38ba0e,0x38ba13,0x38bc29,0x3028d7,0x3315e7,0x2ffd6d,0x331966,
+                   0x63af94,0x63e84c,0x63ae40,0x63e914,0x5ca5f6,0x331831):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

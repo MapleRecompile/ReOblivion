@@ -922,5 +922,17 @@
     "callRva": "0x002D707F",
     "tableVA": "0x00A386B8",
     "evidence": "Renderer +8B8 slot 2 resolves a texture before stage binding. Three stack byte outputs are cleared before the null input return. Its constructor and destructor pair AddRef and Release on the renderer device at +280."
+  },
+  {
+    "kind": "stream-types",
+    "sourceRva": "0x0030F6DE",
+    "callRva": "0x0030F73C",
+    "types": [
+      "NiNode",
+      "NiTriStrips",
+      "NiMaterialProperty",
+      "NiTriStripsData"
+    ],
+    "evidence": "After two Present calls the Meshes archive member meshes/sky/atmosphere.nif lists these four types. Registration and lookup use 00B48580. NiStream invokes an indexed factory and dispatches object slots 7, 8 and 15."
   }
 ]

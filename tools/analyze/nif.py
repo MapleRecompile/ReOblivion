@@ -1,0 +1,55 @@
+"""Verify NiStream type registration and dispatch for reviewed NIF blocks."""
+from tools.analyze.pe import BASE, require
+from tools.analyze.evidence import RDATA, TEXT, inside, word
+from tools.analyze.renderer import verify_ni_type
+
+
+# Registration, factory, allocation size, constructor call, vptr store, RTTI
+# initializer, and slots selected by the stream loader. Several registrations
+# alias NiNode. Match the string pointer in its CRT initializer as well.
+TYPES={
+    'NiNode':(0x38ba0d,0x3028c0,0x280,0x3028f6,0x302600,0x302636,0x5ca5f0,
+              (0x302a90,0x1581d0,0x300700,0x3023d0,0x2f2260)),
+    'NiTriStrips':(0x38bc17,0x3315b0,0x280,0x3315e6,0x341530,0x3315eb,0x5cbcb0,
+                   (0x5349f0,0x331580,0x32c050,0x32c060,0x342070)),
+    'NiMaterialProperty':(0x38b9fe,0x2fff50,0x180,0x2fff84,0x2ffd60,0x2ffd6b,0x5ca5a0,
+                          (0x2fffd0,0x2ffe40,0x3001f0,0x2fffb0,0x2f2260)),
+    'NiTriStripsData':(0x38bc26,0x331920,0x50,0x331954,0x365e50,0x331964,0x5cbcd0,
+                       (0x331c00,0x331830,0x331c20,0x3ad480,0x65800)),
+}
+
+
+def stream_types(image,row,ins):
+    lookup=int(row['sourceRva'],16)
+    call=int(row['callRva'],16)
+    require(ins(0x30da6a)==ins(lookup-20)==('mov','ecx, dword ptr [0xb48580]') and
+            ins(0x30da70)==('call','0x6e3b90') and ins(lookup)==('call','0x6e0f60') and
+            ins(lookup+19)==('add','edi, 4') and ins(call-8)==('movzx','eax, word ptr [esp + 0x34]') and
+            ins(call)==('call','dword ptr [ebp + eax*4]'),'NiStream type dispatch')
+    require(all(ins(site)==('call',f'dword ptr [eax + {slot*4:#x}]')
+                for site,slot in [(0x30f9bf,7),(0x30fa27,8),(0x30fa8f,15)]),'NiStream method slots')
+    require(row['types'] and len(row['types'])==len(set(row['types'])) and
+            set(row['types'])<=TYPES.keys(),'unknown or duplicate stream class')
+    entries=[]
+    for name in row['types']:
+        site,factory,size,ctor,target,store,init,methods=TYPES[name]
+        label=word(image.data,init+6)
+        require(ins(site)==('push',hex(BASE+factory)) and ins(site+5)==('push',hex(label)) and
+                ins(site+10)==('call','0x70da60'),'unverified NiStream registration')
+        verify_ni_type(image,name,ins,init,methods[1])
+        def decode(start,end):
+            require(inside(TEXT,start,end-start),'bad factory extent')
+            return {a-BASE:(m,x) for a,_,m,x in image.md.disasm_lite(image.data[start:end],BASE+start)}
+        body=decode(factory,max(ctor+5,store+6))
+        ops=list(body.values())
+        require(ops[0]==('push','-1') and ops[2]==('mov','eax, dword ptr fs:[0]') and
+                ('call','0x401ea0') in ops and ops[ops.index(('call','0x401ea0'))-1]==('push',hex(size)) and
+                body.get(ctor)==('call',hex(BASE+target)),'bad NiStream allocation or constructor')
+        table=word(image.data,store+2)-BASE
+        install=body.get(store) if store>ctor else decode(target,store+6).get(store)
+        require(install==('mov',f'dword ptr [esi], {BASE+table:#x}') and
+                table%4==0 and inside(RDATA,table,64) and
+                tuple(word(image.data,table+4*k)-BASE for k in (0,1,7,8,15))==methods,
+                'bad NiStream object methods')
+        entries.extend([factory,*methods])
+    return sorted(set(entries))
