@@ -131,6 +131,32 @@ def program_factory(image,row,starts,mapping):
     return targets
 
 
+def pixel_formats(image,g,row,original):
+    """After source format dispatch the converter may use its derived table."""
+    addr=int(row['tableVA'],16)
+    t=addr-BASE
+    n=row['entries']
+    source=int(row['sourceRva'],16)
+    site=int(row['callRva'],16)
+    require(addr==0xa3eff0 and n==18 and site==0x2d8b7d and
+            original(source)==('mov',f'dword ptr [esi], {addr:#x}') and
+            original(0x33d351)==('mov',f'dword ptr [ebp], {addr:#x}') and
+            original(0x33d7dc)==original(0x33d81a)==('mov',f'dword ptr [esi], {addr+4*n:#x}'),
+            'invalid derived converter bounds')
+    a=site-6
+    code=image.md.disasm_lite(image.data[a:site+3],BASE+a)
+    require([(g.sizes[va-BASE],op,arg) for va,_,op,arg in code]==[
+            (2,'mov','edx, dword ptr [esi]'),(1,'push','ebp'),(1,'push','edi'),
+            (2,'mov','ecx, esi'),(3,'call','dword ptr [edx + 0xc]')],
+            'missing derived converter dispatch')
+    targets=[word(image.data,t+4*i)-BASE for i in range(n)]
+    require(targets[3]==0x339460 and all(inside(TEXT,r) and r%16==0 for r in targets),
+            'bad converter method')
+    verify_destructor(image,targets[0],addr)
+    verify_destructor(image,word(image.data,t+4*n)-BASE,addr+4*n)
+    return targets
+
+
 def shader_factory(image,g,row,original):
     # This constructor is itself reachable only after lifting the renderer.
     # Verify instructions in the extended graph, not by decoding arbitrary bytes.

@@ -328,5 +328,13 @@
     "count": 25,
     "stride": 56,
     "evidence": "The post-renderer object constructs a member array of 25 entries with stride 56 through 00962F5B. Check the complete argument sequence and the register holding the member address."
+  },
+  {
+    "kind": "derived-converter",
+    "sourceRva": "0x0033D493",
+    "callRva": "0x002D8B7D",
+    "tableVA": "0x00A3EFF0",
+    "entries": 18,
+    "evidence": "After the FaceGen read, the source format loop dispatches through slot 3 with ESI as the receiver. Constructor and destructor both store this table. The next class starts at 00A3F038 and has its own deleting destructor."
   }
 ]

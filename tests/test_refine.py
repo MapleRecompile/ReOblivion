@@ -9,7 +9,7 @@ from tools.analyze import pe
 from tools.export.refine import verify_seed, extend
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
-                                    program_factory)
+                                    program_factory, pixel_formats)
 from tools.analyze.cfg import INTERIOR
 
 
@@ -305,6 +305,26 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 shader_tables(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_converter_stops_before_adjacent_table(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='derived-converter')
+        starts=[0x33d351,0x33d493,0x33d7dc,0x33d81a]
+        mapping={pe.hx(a):dict(endRva=pe.hx(a+(7 if a==0x33d351 else 6))) for a in starts}
+        def verify(im):
+            graph=SimpleNamespace(sizes={0x2d8b77+i:n for i,n in [(0,2),(2,1),(3,1),(4,2),(6,3)]})
+            return pixel_formats(im,graph,row,original_instructions(im,starts,mapping))
+        methods=verify(image)
+        self.assertEqual(len(methods),18)
+        self.assertEqual(methods[3],0x339460)
+        self.assertNotIn(0x33da40,methods)
+        for at in (0x2d8b7f,0x33d495,0x63effc,0x33d850,0x63f038):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_program_factory_requires_the_two_renderer_requests(self):
