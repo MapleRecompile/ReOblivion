@@ -2491,7 +2491,7 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),39)
+        self.assertEqual(len(result),40)
         self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
@@ -3261,6 +3261,15 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_lighting_flags_and_extras(self):
+        self.check_stream_types(106,
+            ['NiAmbientLight','NiWireframeProperty','NiBooleanExtraData','NiIntegerExtraData','NiDitherProperty'],
+            (0x38b89c,0x38bc74,0x38b8ea,0x38b9b0,0x38b965,),
+            (0x5d9320,0x5ca310,0x5d9300,0x5d3400,0x5d92b0,),
+            {0x3e7580,0x2fc670,0x3e7300,0x3a2300,0x3e6ae0},
+            (0x64d404,0x5eb800,0x64d3a4,0x63cce4,0x64d294,))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):

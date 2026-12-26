@@ -8,6 +8,16 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor, deleting_d
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'NiAmbientLight':(0x38b89c,0x3e7580,0x300,0x3e75b6,0x338300,0x3e75bb,0x5d9320,
+        (0x3e3f70,0x3e7570,0x3e75e0,0x3e75f0,0x2f2260)),
+    'NiWireframeProperty':(0x38bc74,0x2fc670,0x180,0x2fc6a8,0x2f1dd0,0x2fc6ad,0x5ca310,
+        (0x3e4210,0x5360,0x3dd920,0x2fffb0,0x2f2260)),
+    'NiBooleanExtraData':(0x38b8ea,0x3e7300,0x10,0x3e7335,0x33f560,0x3e733a,0x5d9300,
+        (0x3e73a0,0x3e72f0,0x3e7450,0x3e7370,0x65800)),
+    'NiIntegerExtraData':(0x38b9b0,0x3a2300,0x10,0x3a2335,0x33f560,0x3a233a,0x5d3400,
+        (0x318960,0x3188d0,0x3a2410,0x3e7370,0x65800)),
+    'NiDitherProperty':(0x38b965,0x3e6ae0,0x180,0x3e6b18,0x2f1dd0,0x3e6b1d,0x5d92b0,
+        (0x3e4210,0x3e6a40,0x3dd920,0x2fffb0,0x2f2260)),
     'bhkNiTriStripsShape':(0x2f5fdb,0x397390,0x14,0x3973c5,0x32acc0,0x3973f0,0x5d2fd0,
         (0x397670,0x397320,0x398580,0x398c90,0x65800)),
     'bhkMultiSphereShape':(0x2f5fbd,0x3662d0,0x14,0x366305,0x32acc0,0x366330,0x5cd7c0,
@@ -225,6 +235,16 @@ TYPES={
 
 # Explicit reviewed bounds only. More code pointers can follow a table.
 STREAM_TABLES={
+    'NiAmbientLight':(0xa4d3e8,34,0x7e7ac0,
+        '5a2844e0678b9511cb2d27faa15e7340585b8d312f51f675a6b2a57bf245280e'),
+    'NiWireframeProperty':(0x9eb7e4,21,0xa66df0,
+        'f867ba4af011306b46fa1534798e9e72db6df0e8b212d77adaa732bcb71f2d82'),
+    'NiDitherProperty':(0xa4d278,21,0x44625f6d,
+        '190d166b8aa93825c9107a69e7a44a9231de0db3a3bb3ffd2f7a45e7511b2851'),
+    'NiBooleanExtraData':(0xa4d388,21,0x56625f6d,
+        '42872c451bb279c2b5ff79c730543d026d5918735e190f8ab914da090633b505'),
+    'NiIntegerExtraData':(0xa3ccc8,21,0,
+        '00020a050333ef46a9329dee1f4abeebec1d68f735e96edb7e0798bd15be3005'),
     'BSFurnitureMarker':(0xa3f7b0,21,0x61654820,
         'bc954938d61fcd4ca76b873bb1e7d1bfc101a463eec65aba09aebb7138d9e6de'),
     'bhkBlendController':(0xa40830,29,0x2579654b,
@@ -267,6 +287,9 @@ def stream_methods(image,name,table):
     # Some leaf types delegate straight to the base destructor, without
     # restoring a leaf vptr. Verify the actual branch behind slot zero.
     tails={'NiAlphaController':(0x2ffa40,0x6ff600),
+           'NiAmbientLight':(0x3e7630,0x7383b0),
+           'NiWireframeProperty':(0x43e0,0x6f1e20),
+           'NiDitherProperty':(0x43e0,0x6f1e20),
            'NiSpecularProperty':(0x43e0,0x6f1e20),
            'NiBlendPoint3Interpolator':(0x35e9e0,0x726530)}
     if name in tails:
@@ -1243,9 +1266,10 @@ def stream_registration(image,row,ins):
         0x361e10:'NiPSysSphereEmitter NiPSysCylinderEmitter NiPSysBoxEmitter',
         0x374960:'NiVisController NiAlphaController',
         0x376fa0:'NiTextureTransformController NiMaterialColorController',
-        0x2fffc0:'NiSpecularProperty',0x37acd0:'NiPoint3Interpolator',
+        0x3e7600:'NiAmbientLight NiDirectionalLight',
+        0x2fffc0:'NiSpecularProperty NiWireframeProperty NiDitherProperty',0x37acd0:'NiPoint3Interpolator',
         0x32fc90:'NiParticleSystem',0x3653c0:'NiPSysEmitterCtlr',0x380d70:'NiPSysUpdateCtlr bhkBlendController',
-        0x366010:'bhkBlendCollisionObject',0x328dd0:'BSFurnitureMarker',
+        0x366010:'bhkBlendCollisionObject',0x328dd0:'BSFurnitureMarker NiBooleanExtraData NiIntegerExtraData',
         0x3883e0:'NiBoolInterpolator NiFloatInterpolator',0x3adf10:'NiPSysColorModifier',
         0x387b70:'NiBoolTimelineInterpolator',0x2ff210:'NiTransformController',
         0x33e1a0:'NiFlipController',0x304b80:'NiControllerManager',
@@ -1359,7 +1383,7 @@ def stream_writers(image,row,ins):
         0x36c040:'NiPSysGravityModifier',
         0x371500:'NiPSysSpawnModifier',
         0x374970:'NiVisController NiAlphaController',
-        0x3dd980:'NiSpecularProperty',0x380bd0:'NiMaterialColorController',
+        0x3dd980:'NiSpecularProperty NiWireframeProperty NiDitherProperty',0x380bd0:'NiMaterialColorController',
         0x37ad00:'NiPoint3Interpolator',0x38a8f0:'NiBlendPoint3Interpolator',
         0x376bb0:'NiTransformInterpolator',
         0x377530:'NiTextureTransformController',
@@ -1390,7 +1414,8 @@ def stream_writers(image,row,ins):
         0x3b0aa0:('NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr '
                   'NiPSysEmitterSpeedCtlr NiPSysEmitterInitialRadiusCtlr '
                   'NiPSysEmitterLifeSpanCtlr NiPSysEmitterDeclinationCtlr'),
-        0x3e7610:'NiDirectionalLight'},10)
+        0x3a2450:'NiIntegerExtraData',0x3e74a0:'NiBooleanExtraData',
+        0x3e7610:'NiDirectionalLight NiAmbientLight'},10)
 
 
 def stream_indices(image,row,ins):
