@@ -46,3 +46,29 @@ test('a split BSA read retries atomically after a short second range',async()=>{
   assert.equal(call('CloseHandle',[h]).eax,1);
   assert.deepEqual(stats(),{opens:1,read:size,handles:0});
 });
+
+test('voice directory reads stay sequential and each range is bounded',async()=>{
+  const size=0x18c000, out=70000, count=66000, guest=new Uint8Array(out+size);
+  let pos=0,active=0;
+  const source={files:[{path:'Data/Voice.bsa',bytes:size}],
+    async readAt(name,start,n) {
+      assert.equal(start,pos);
+      assert.ok(n<=128*1024);
+      assert.equal(active++,0);
+      await Promise.resolve();
+      pos+=n;
+      active--;
+      return new Uint8Array(n).fill(0xab);
+    }};
+  const mount=mountReadOnly([{id:'game',source}],1);
+  const {call}=readFiles(guest,{mount});
+  guest.set(Buffer.from('Data/voice.bsa\0'),65536);
+  const h=call('CreateFileA',[65536,0x80000000,3,0,3,128,0]).eax;
+  const args=[h,out,size,count,0];
+  await call('ReadFile',args).ready;
+  assert.equal(pos,size);
+  assert.equal(guest[out],0);
+  assert.equal(call('ReadFile',args).eax,1);
+  assert.equal(new DataView(guest.buffer).getUint32(count,true),size);
+  assert.ok(guest.subarray(out).every(n=>n===0xab));
+});

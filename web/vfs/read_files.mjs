@@ -2,6 +2,9 @@ import {localData} from './profile.mjs';
 import {relative} from './readonly.mjs';
 
 export const listPath=localData+'\\Oblivion\\Plugins.txt';
+// Bound the aggregate uncommitted buffers as well as each physical transfer.
+// The second voice archive alone requests 0x18c000 bytes in a single CRT read.
+const stagingBytes=16*1024*1024;
 const first=0x62000000,limit=0x63000000,invalid=0xffffffff;
 const words=new Map(Object.entries({CreateFileA:7,GetFileType:1,ReadFile:5,SetFilePointer:4,
   GetFileSize:2,CloseHandle:1}));
@@ -27,7 +30,7 @@ function encode({pluginPlan,mount}) {
 export function readFiles(guest,profile={},process,sync) {
   const data=encode(profile), handles=new Map(), {mount}=profile;
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
-  let next=first,opens=0,read=0;
+  let next=first,opens=0,read=0,staged=0;
   const get=p=>view.getUint32(p,true), put=(p,n)=>view.setUint32(p,n,true);
   async function fetchBytes(file,n) {
     const limit=128*1024;
@@ -85,7 +88,7 @@ export function readFiles(guest,profile={},process,sync) {
         if (e) return {pending:'overlapped read'};
         check(d,4);
         const n=Math.max(0,Math.min(c,file.size-file.pos));
-        if (n>1024*1024) return {pending:'large file read'};
+
         if (file.io && (file.io.thread!==thread || file.io.key!==args.join(',')))
           return {pending:'file busy'};
         if (n) {
@@ -95,13 +98,16 @@ export function readFiles(guest,profile={},process,sync) {
           else {
             // Keep the guest call, outputs and cursor intact until its exact retry.
             if (!file.io) {
+              if (n>stagingBytes-staged) return {pending:'file staging budget'};
+              staged+=n;
               const io={thread,key:args.join(',')};
               io.ready=fetchBytes(file,n).then(bytes=>{io.bytes=bytes;},
-                err=>{file.io=undefined; throw err;});
+                err=>{staged-=n; file.io=undefined; throw err;});
               file.io=io;
             }
             if (!file.io.bytes) return {pending:'io',ready:file.io.ready};
             guest.set(file.io.bytes,b);
+            staged-=n;
             file.io=undefined;
           }
         }
