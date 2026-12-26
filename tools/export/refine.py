@@ -212,6 +212,22 @@ def verify_seed(image,row,starts,mapping):
                 run[5][0]=='push' and run[5][1] in ('eax','edx','ebp','ecx') and
                 run[4]==('lea',f'{run[5][1]}, [esi + {immediate(offset)}]'),
                 'wrong constructor arguments')
+    elif row['kind']=='shader-pass-array':
+        require(pc==0x2c4ab0 and source==0x2c4cea and
+                ins(0x2c4cc2)==('mov','esi, dword ptr [esp + 0xc]') and
+                ins(0x2c4cd5)==('mov','eax, esi') and
+                ins(0x2c4cd7)==('imul','eax, eax, 0x64') and ins(0x2c4cda)==('add','eax, 4') and
+                ins(0x2c4cde)==('call','0x401ea0') and
+                ins(source)==('push',hex(BASE+pc)) and ins(source+5)==('push','esi') and
+                ins(source+6)==('lea','ebx, [eax + 4]') and ins(source+9)==('push','0x64') and
+                ins(source+11)==('push','ebx') and ins(source+12)==('mov','dword ptr [eax], esi') and
+                ins(source+14)==('call','0x401080'),'bad pass allocation or stride')
+        require(ins(0x1088)==('mov','ebx, dword ptr [esp + 0x14]') and
+                ins(0x108d)==('mov','ebp, dword ptr [esp + 0x10]') and
+                ins(0x1092)==('mov','esi, dword ptr [esp + 0x10]') and
+                ins(0x10a0)==('mov','ecx, esi') and ins(0x10a2)==('call','ebx') and
+                ins(0x10a4)==('add','esi, ebp') and ins(0x10a7)==('jne','0x4010a0'),
+                'bad pass constructor loop')
     elif row['kind']=='embedded-array':
         require(ins(source-5)==('push','0x546310') and ins(source)==('push',hex(BASE+pc)) and
                 ins(source+5)==('push','4') and ins(source+7)==('mov','esi, ecx') and
