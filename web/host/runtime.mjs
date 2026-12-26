@@ -1,3 +1,4 @@
+import {registry} from './registry.mjs';
 import {desktop} from './desktop.mjs';
 import {profileServices} from '../vfs/profile.mjs';
 import {semaphores} from './semaphore.mjs';
@@ -32,7 +33,8 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const process=processInfo(guest,virtual,layout,heaps);
   const sync=semaphores(guest,time);
   const config=profileServices(guest,profile);
-  const providers=[...services,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest)];
+  const hive=registry(guest);
+  const providers=[...services,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest)];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   w.initialize_sections();
@@ -72,7 +74,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   }
   function stats() {
     return {calls:Object.fromEntries(calls),heap:heaps.stats(),criticalSections:critical.count(),
-            virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count()};
+            virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats()};
   }
   return {step,run,stats,profileIni:config.snapshot,guest,view,registers,locals};
 }

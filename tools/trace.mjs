@@ -42,5 +42,18 @@ for (let slice=0;slice<2048;slice++) {
 const stack=[];
 for (let i=0;i<8 && stop.esp+4*i+4<=runtime.guest.length;i++)
   stack.push(runtime.view.getUint32(stop.esp+4*i,true));
+if (stop.symbol==='advapi32.dll!RegOpenKeyExA') {
+  const name=runtime.guest.subarray(stack[2],stack[2]+260);
+  const end=name.indexOf(0);
+  if (end>0) stop.subkey=new TextDecoder().decode(name.subarray(0,end));
+}
+if (stop.symbol?.includes('PrivateProfile')) {
+  const read=p=>{
+    const s=runtime.guest.subarray(p,p+260);
+    const end=s.indexOf(0);
+    return end<0?undefined:new TextDecoder().decode(s.subarray(0,end));
+  };
+  stop.ini=[1,2,stop.symbol.endsWith('IntA')?4:6].map(i=>read(stack[i]));
+}
 console.log(JSON.stringify({stop,stack,pools,failedReservations,guestBytes:layout.guestBytes,profileIniBytes:runtime.profileIni()?.length,...runtime.stats(),trail},
   (key,v)=>Number.isInteger(v)&&v>=65536?'0x'+v.toString(16):v,2));

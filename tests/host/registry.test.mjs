@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {registry} from '../../web/host/registry.mjs';
+import {GAME_DIR} from '../../web/host/process.mjs';
+
+test('registry handles are guest-local with bounded string query and close',()=>{
+  const guest=new Uint8Array(0x11000);
+  const view=new DataView(guest.buffer);
+  const hive=registry(guest);
+  const start=65536,type=start+512,size=type+4,out=size+4;
+  const put=s=>guest.set(new TextEncoder().encode(s+'\0'),start);
+  const open=()=>hive.call('RegOpenKeyExA',[0x80000002,start,0,0xf003f,out]);
+  put('Software\\Another');
+  assert.ok(open().pending);
+  put('Software\\Bethesda Softworks\\Oblivion');
+  assert.equal(open().eax,0);
+  const handle=view.getUint32(out,true);
+  const query=p=>hive.call('RegQueryValueExA',[handle,start,0,type,p,size]);
+  put('Missing');
+  assert.equal(query(out).eax,2);
+  put('Installed Path');
+  assert.equal(query(0).eax,0);
+  assert.equal(view.getUint32(size,true),GAME_DIR.length+2);
+  view.setUint32(size,2,true);
+  assert.equal(query(out).eax,234);
+  assert.equal(view.getUint32(out,true),handle);
+  assert.equal(query(out).eax,0);
+  assert.equal(view.getUint32(type,true),1);
+  assert.equal(new TextDecoder().decode(guest.slice(out,out+GAME_DIR.length+2)),GAME_DIR+'\\\0');
+  assert.equal(hive.call('RegCloseKey',[handle]).eax,0);
+  assert.equal(query(out).eax,6);
+  assert.equal(hive.stats().handles,0);
+});

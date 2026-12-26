@@ -86,7 +86,7 @@ def check(build, image, chrome, report, packed=False):
             '/template':('application/octet-stream',template)}
     paths=['web/host/'+name+'.mjs' for name in (
         'codepage','cpu','critical','desktop','heap','locale','locals','modules','process','runtime',
-        'semaphore','startup','time','virtual')]
+        'registry','semaphore','startup','time','virtual')]
     paths+=['web/vfs/'+name+'.mjs' for name in ('profile','logs','readonly')]
     paths+=['tests/host/worker.mjs','tests/host/winmain.mjs']
     for name in paths:
