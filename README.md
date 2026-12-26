@@ -70,3 +70,5 @@ S1 后执行 `python3 -m tools.analyze.pe`，以 pefile 和 Core 的映射逐字
 [无重定位表的扫描方法](docs/control-flow.md)包含重跑命令和两处已核实的虚表槽调用。另见[小样本差分](docs/differential.md)、[初始映像验证](docs/initializers.md)和[浏览器分块读取](docs/browser-assets.md)。
 
 参见[合成差分](docs/synthetic.md)和[三档编译规模实测](docs/scale.md)。
+
+资源覆盖和依赖排序见[Mod 预检](docs/mod-preview.md)。
