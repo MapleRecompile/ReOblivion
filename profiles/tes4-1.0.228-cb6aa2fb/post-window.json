@@ -1148,5 +1148,11 @@
     "kind": "form-lists",
     "sourceRva": "0x00048CDB",
     "evidence": "The data handler reads a form type byte at +4, bounds type-4 to 0..63, then dispatches 24 specific types and the original fallback through a byte map and a 25-entry table."
+  },
+  {
+    "kind": "list-sort-order",
+    "rva": "0x000E4950",
+    "sourceRva": "0x000E4E71",
+    "evidence": "A temporary pointer array is sorted with a cdecl callback comparing unsigned dwords at +4 in descending order."
   }
 ]

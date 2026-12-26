@@ -362,6 +362,21 @@ def verify_seed(image,row,starts,mapping):
                 ('fnstsw','ax'),('test','ah, 5'),('mov','eax, dword ptr [esp + 4]'),
                 ('jp',hex(BASE+pc+30)),('mov','cl, 1'),('mov','byte ptr [eax], cl'),('ret',''),
                 ('xor','cl, cl'),('mov','byte ptr [eax], cl'),('ret','')],'bad float comparator')
+    elif row['kind']=='list-sort-order':
+        require(ins(source)==('push',hex(BASE+pc)) and ins(source+5)==('mov','ecx, edi') and
+                ins(source+7)==('call','0x4e4c90') and
+                ins(0xe4ce8)==('mov','dword ptr [edx + eax*4], edi') and
+                ins(0xe4cf3)==('mov','ecx, dword ptr [ebp + 8]') and
+                [ins(r) for r in (0xe4cf6,0xe4cf7,0xe4cf8,0xe4cf9,0xe4cfb)]==[
+                    ('push','ebx'),('push','ecx'),('push','edx'),('mov','ecx, esi'),('call','0x4e4970')] and
+                ins(0xe49d6)==('push','eax') and ins(0xe49d7)==('push','ecx') and
+                ins(0xe49d8)==('call','dword ptr [esp + 0x28]') and
+                ins(0xe49dc)==('add','esp, 8') and ins(0xe49e1)==('jge','0x4e49fb'),'bad list sort')
+        require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+27],BASE+pc)]==[
+            ('mov','eax, dword ptr [esp + 4]'),('mov','ecx, dword ptr [esp + 8]'),
+            ('mov','eax, dword ptr [eax + 4]'),('mov','ecx, dword ptr [ecx + 4]'),
+            ('cmp','eax, ecx'),('jbe',hex(BASE+pc+22)),('or','eax, 0xffffffff'),('ret',''),
+            ('sbb','eax, eax'),('neg','eax'),('ret','')],'bad descending unsigned predicate')
     elif row['kind']=='embedded-array':
         require(ins(source-5)==('push','0x546310') and ins(source)==('push',hex(BASE+pc)) and
                 ins(source+5)==('push','4') and ins(source+7)==('mov','esi, ecx') and
