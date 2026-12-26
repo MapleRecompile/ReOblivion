@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {performance} from 'node:perf_hooks';
 import {previewPlugins} from '../web/vfs/plugins.mjs';
 import {imageProfile} from './profile_source.mjs';
 import {readFile} from 'node:fs/promises';
@@ -6,8 +8,12 @@ import {createRuntime} from '../web/host/runtime.mjs';
 
 const dir=new URL('../profiles/tes4-1.0.228-cb6aa2fb/',import.meta.url);
 const file=async name=>JSON.parse(await readFile(new URL(name+'.json',dir)));
-const {instance:{exports:w}}=await WebAssembly.instantiate(
-  await readFile(join(process.argv[2]??'build/refined','oblivion.wasm')),{});
+const binary=await readFile(join(process.argv[2]??'build/refined','oblivion.wasm'));
+const stamps=[];
+const start=performance.now();
+function mark(stage) { stamps.push({stage,ms:Math.round((performance.now()-start)*100)/100}); }
+const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
+mark('instantiate');
 const readStats={};
 const profile=process.env.REOBLIVION_IMAGE?await imageProfile(process.env.REOBLIVION_IMAGE,{
   onRead({name,size}) {
@@ -20,15 +26,20 @@ const profile=process.env.REOBLIVION_IMAGE?await imageProfile(process.env.REOBLI
 if (process.argv[4]==='--master') profile.pluginPlan=await previewPlugins(profile.mount,['Oblivion.esm']);
 const imports=await file('imports');
 const layout=process.argv[3]?JSON.parse(await readFile(process.argv[3])).layout:await file('layout');
-const runtime=createRuntime(w,{profile,layout,imports});
+const sha=value=>createHash('sha256').update(value).digest('hex');
+const build={profile:dir.pathname.split('/').at(-2),wasmSha256:sha(binary),
+  layoutSha256:sha(JSON.stringify(layout)),importsSha256:sha(JSON.stringify(imports)),
+  cpuBytes:w.cpu_bytes(),entry:new DataView(w.memory.buffer,w.module_table(),12).getUint32(8,true)};
+mark('profile');
+const runtime=createRuntime(w,{profile,layout,imports,mark});
 const pools=[];
 let failedReservations=0;
-const trail=[];
+const history=new Array(128);
+let serial=0;
 let stop;
 for (let slice=0;slice<2048;slice++) {
   try {
     stop=runtime.run({limit:2048,observe(r){
-      if (trail.length===12) trail.shift();
       if (r.symbol==='kernel32.dll!VirtualAlloc') {
         r.args=[1,2,3,4].map(i=>runtime.view.getUint32(r.esp+4*i,true));
         if (r.site===0x402323) {
@@ -36,7 +47,7 @@ for (let slice=0;slice<2048;slice++) {
           else pools.push({base:r.eax,size:r.args[1]});
         }
       }
-      trail.push(r);
+      history[serial++%history.length]=r;
     }});
   } catch (e) {
     process.exitCode=1;
@@ -49,8 +60,13 @@ for (let slice=0;slice<2048;slice++) {
   if (!['budget','call-budget'].includes(stop.reason)) break;
   await new Promise(resolve=>setImmediate(resolve));
 }
+mark('stop');
+const trail=Array.from({length:Math.min(serial,history.length)},(_,i)=>
+  history[(Math.max(0,serial-history.length)+i)%history.length]);
+stop.registers=[...runtime.registers];
+stop.thread=1;
+if (stop.site>=0x400000 && stop.site<0xb59000) stop.siteRva=stop.site-0x400000;
 if (stop.reason==='unmapped') {
-  stop.registers=[...runtime.registers];
   const ptr=runtime.registers[6];
   if (ptr>65536 && ptr+8<=runtime.guest.length) {
     const base=runtime.view.getUint32(ptr,true);
@@ -79,5 +95,5 @@ if (stop.symbol?.includes('PrivateProfile')) {
   };
   stop.ini=[1,2,stop.symbol.endsWith('IntA')?4:6].map(i=>read(stack[i]));
 }
-console.log(JSON.stringify({stop,stack,readStats,pools,failedReservations,guestBytes:layout.guestBytes,profileIniBytes:runtime.profileIni()?.length,...runtime.stats(),trail},
+console.log(JSON.stringify({build,stamps,stop,stack,readStats,pools,failedReservations,guestBytes:layout.guestBytes,profileIniBytes:runtime.profileIni()?.length,...runtime.stats(),trail},
   (key,v)=>Number.isInteger(v)&&v>=65536?'0x'+v.toString(16):v,2));

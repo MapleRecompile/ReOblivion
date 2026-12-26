@@ -21,7 +21,7 @@ import {virtualMemory,allocatorLayout} from './virtual.mjs';
 
 // One guest process per fresh Wasm instance. The loop is bounded by both
 // block work and host calls. A pending call may be retried without popping it.
-export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, profile, services=[]}) {
+export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, profile, services=[], mark}) {
   if (w.capacity()!==layout.guestBytes) throw Error('guest layout mismatch');
   const guest=new Uint8Array(w.memory.buffer,w.guest(),w.capacity());
   const registers=new Uint32Array(w.memory.buffer,w.regs(),8);
@@ -45,10 +45,14 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   w.initialize_sections();
+  mark?.('initialize_sections');
   w.bind_imports();
+  mark?.('bind_imports');
   const entry=new DataView(w.memory.buffer,w.module_table(),12).getUint32(8,true);
   w.enter(entry);
+  mark?.('enter_and_init_tls');
   locals.attach(1,0);
+  mark?.('attach');
   const host=startupHost(w,table,{version,heaps,critical,modules,locals,
     services:providers});
   const callbacks=callbackStack(w,guest,locals.teb(1));
