@@ -983,5 +983,12 @@
     "crtRva": "0x005DCBE0",
     "callRva": "0x00455EA3",
     "evidence": "The sky object uses slot 22 after the classifier call. SkyShaderProperty and parent are identified by the CRT type registration. The constructor, deleting destructor and following Blend Texture string bound the 26 methods."
+  },
+  {
+    "kind": "texture-map",
+    "sourceRva": "0x002FA94E",
+    "callRva": "0x002FA9E0",
+    "tableVA": "0x00A3A6E4",
+    "evidence": "The NiTexturingProperty loader installs the default map table and branches to the slot 1 stream reader. The next table shares its deleting destructor, which restores the base map table."
   }
 ]

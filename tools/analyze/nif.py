@@ -1,7 +1,7 @@
 """Verify NiStream type registration and dispatch for reviewed NIF blocks."""
 from tools.analyze.pe import BASE, require
 from tools.analyze.evidence import RDATA, TEXT, inside, word
-from tools.analyze.renderer import verify_ni_type
+from tools.analyze.renderer import verify_ni_type, verify_destructor
 
 
 # Registration, factory, allocation size, constructor call, vptr store, RTTI
@@ -134,3 +134,22 @@ def stream_release(image,row,ins):
             code(0x2f8270,7)==[('mov','dword ptr [ecx], 0xa3a468'),('ret','')],
             'bad stream destructor or base table')
     return [entry]
+
+
+def texture_map(image,row,ins):
+    site=int(row['sourceRva'],16)
+    call=int(row['callRva'],16)
+    table=int(row['tableVA'],16)
+    t=table-BASE
+    require(t%4==0 and inside(RDATA,t,16) and
+            ins(site)==('mov',f'dword ptr [eax], {table:#x}') and
+            ins(site+6)==('mov','dword ptr [eax + 8], ebx') and
+            ins(site+13)==('mov','dword ptr [eax + 0xc], ebx') and
+            ins(site+32)==('jmp',hex(BASE+call-9)) and
+            ins(call-5)==('mov','edx, dword ptr [eax]') and
+            ins(call-3)==('push','edi') and ins(call-2)==('mov','ecx, eax') and
+            ins(call)==('call','dword ptr [edx + 4]'),'bad texture map dispatch')
+    methods=[word(image.data,t+4*k)-BASE for k in range(4)]
+    require(methods==[0x2fafc0,0x2fafe0,0x2fb1b0,0x2fafc0],'bad texture map slots')
+    verify_destructor(image,methods[0],table)
+    return methods[:3]
