@@ -7,7 +7,7 @@ const cwd=fileURLToPath(new URL('../',import.meta.url));
 const groups={
   menus:'menu_tiles schedule conditions loading_forms effect_order equipment_types inventory_sort list_comparators',
   animation:'controllers palette bone_lod morph_stream spline_transform controller_ticks',
-  geometry:'geometry_submit mesh_variants skin_stream packed_stream scene_lists scene_clones property_clones extra_clones',
+  geometry:'geometry_submit component_widths mesh_variants skin_stream packed_stream scene_lists scene_clones property_clones extra_clones',
   streams:'mesh_factories file_version stream_registration memory_io stream_indices face_arrays facegen_stat archive_array furniture_stream',
   effects:'material_stream particle_scene particle_data fallback_textures fmod',
   physics:'collision_shapes rigid_stream rigid_release list_children capsule motion_methods convex collision_visit blend_collision blend_rotation game_filter pair_listener agent_bridge agent_heap specialized_agents agent_sectors constraint_data narrow_phase',

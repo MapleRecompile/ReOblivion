@@ -3498,6 +3498,39 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_component_widths(self):
+        from tools.analyze.cfg import TABLE
+        from tools.analyze.havok import component_widths
+        image,_,_=pe.load()
+        starts=[0x345460,0x34546f]
+        mapping={'0x00345460':dict(endRva='0x0034546F',targets=['0x0034551F','0x0034546F']),
+                 '0x0034546F':dict(endRva='0x00345485',exit='indirect-jump',targets=[])}
+        def verify(im,bypass=None,overlap=None):
+            targets=[]
+            graph=SimpleNamespace(sizes=bytearray(0x345580),leaders=bytearray(0x345580),
+                direct=set(),add=lambda target,*_:targets.append(target))
+            if bypass:
+                graph.direct.add(bypass)
+            if overlap:
+                graph.leaders[overlap]=1
+            component_widths(im,graph,original_instructions(im,starts,mapping),mapping)
+            self.assertEqual(graph.sizes[0x345524:0x345574],bytes([TABLE])*80)
+            return targets
+        self.assertEqual(len(set(verify(image))),12)
+        for at in (0x345468,0x345471,0x345477,0x34547b,0x345481,0x345524,0x345554,0x345573):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        with self.assertRaises(ValueError):
+            verify(image,bypass=0x345476)
+        with self.assertRaises(ValueError):
+            verify(image,overlap=0x34556f)
+        mapping['0x0034546F']['targets'].append('0x0034546F')
+        with self.assertRaises(ValueError):
+            verify(image)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

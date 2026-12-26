@@ -822,3 +822,29 @@ def spatial_deactivator(image,row,ins):
         ('call','dword ptr [eax + 0x14]'),('mov','eax, esi'),('pop','esi'),('ret','4')],
         'bad spatial deactivator table or allocator')
     return sorted(slots)
+
+
+def component_widths(image,graph,ins,mapping):
+    # The byte selector is already in EDX when the two stack arguments
+    # overwrite EAX and ECX. Only elide those loads for this checked site.
+    from tools.analyze.cfg import TABLE
+    from tools.analyze.evidence import switch
+    site,guard,table,end=0x34547e,0x345466,0x345524,0x345574
+    require([ins(pc) for pc in (0x345460,0x345463,0x345476,0x34547a)]==[
+        ('mov','ecx, dword ptr [ecx + 4]'),('lea','eax, [ecx - 1]'),
+        ('mov','eax, dword ptr [esp + 8]'),('mov','ecx, dword ptr [esp + 4]')],
+        'bad component arguments')
+    row=switch(image.data,[(pc,*ins(pc)) for pc in (guard,0x345469,0x34546f,site)],
+               graph.direct.__contains__)
+    require(row and row['count']==32 and row['default']==0x34551f and row['table']==table
+            and row['byteMap']==0x345554 and image.data[0x345554:end]==
+            bytes([0,1,2,3]*3+[4,5,6,7]*2+[8,9,10,11]*3) and row['targets']==[
+                0x3454ae,0x3454a3,0x345498,0x345485,0x3454e5,0x3454da,
+                0x3454cf,0x3454bc,0x345514,0x345509,0x3454fe,0x3454f3] and
+            mapping['0x0034546F']['exit']=='indirect-jump' and
+            [src for src,block in mapping.items() if '0x0034546F' in block['targets']]==['0x00345460'] and
+            not any(graph.sizes[table:end]) and not any(graph.leaders[table:end]) and
+            not any(guard<pc<=site for pc in graph.direct),'bad component selector')
+    graph.sizes[table:end]=bytes([TABLE])*(end-table)
+    for target in row['targets']:
+        graph.add(target,'component-widths',site)

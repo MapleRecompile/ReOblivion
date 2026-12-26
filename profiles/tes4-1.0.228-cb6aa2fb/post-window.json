@@ -1709,5 +1709,10 @@
     "kind": "havok-spatial-deactivator",
     "sourceRva": "0x00340211",
     "evidence": "Entity destruction at +100 drops the reference of a spatial rigid body deactivator. The constructor and class descriptor identify the five-slot table and the deleting destructor uses category 40."
+  },
+  {
+    "kind": "component-widths",
+    "sourceRva": "0x0034547E",
+    "evidence": "After unsigned bounds checking, a 32-byte map selects one of 12 tails. Two intervening argument loads preserve EDX. Each tail appends one to four component widths."
   }
 ]
