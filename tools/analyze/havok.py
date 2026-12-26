@@ -952,40 +952,63 @@ def avoid_box_phantom(image,row,ins):
     return sorted({p-BASE for p in (*base,*derived)})
 
 
+# Opcode load, index register, bytecode register, optional stack store,
+# default edge, 32-entry table followed by 108 map bytes, payload SHA-256.
+MOPP_QUERIES=(
+    (0x432a12,'ecx','esi',0x24,0x433632,0x4337ac,'6baa14ca4388354430de5e7e34b547e6ff7dbecd773e84a26a14773498d149ec'),
+    (0x4367d4,'eax','ebx',None,0x436c36,0x436d18,'c5e94ec02efb13a7abe680ffcbe6d62adc89bcfdd2c38b59a91bd718d700bf89'),
+    (0x436f30,'ecx','ebx',None,0x437445,0x437528,'b6188072e115a06e30d1d5d79ba1b793408c286d56adde4c66171425556dfe0c'),
+    (0x437990,'ecx','esi',0x28,0x4384b0,0x438624,'78bcfebd09271bbb7cd94cad594fc7a51374b3559b950c70a5064e90db4f5786'),
+)
+
+
 def mopp_query(image,row,ins):
     import hashlib
-    site=int(row['sourceRva'],16)
-    require(site==0x432a2d and [ins(a) for a in (0x432a12,0x432a15,0x432a18,0x432a20,0x432a26,site)]==[
-        ('movzx','ecx, byte ptr [esi]'),('cmp','ecx, 0x6b'),
-        ('mov','dword ptr [esp + 0x24], 0x3e7'),('ja','0x833632'),
-        ('movzx','eax, byte ptr [ecx + 0x83382c]'),('jmp','dword ptr [eax*4 + 0x8337ac]')],
-        'bad MOPP opcode guard')
-    require(hashlib.sha256(image.data[0x4337ac:0x433898]).hexdigest()==
-            '6baa14ca4388354430de5e7e34b547e6ff7dbecd773e84a26a14773498d149ec',
-            'changed MOPP opcode map or targets')
+    require(int(row['sourceRva'],16)==0x432a2d,'bad MOPP source')
+    for pc,index,source,store,default,table,digest in MOPP_QUERIES:
+        branch=pc+6
+        require(ins(pc)==('movzx',f'{index}, byte ptr [{source}]') and
+                ins(pc+3)==('cmp',f'{index}, 0x6b'),'bad MOPP opcode guard')
+        if store:
+            require(ins(branch)==('mov',f'dword ptr [esp + {store:#x}], 0x3e7'),
+                    'bad intervening MOPP store')
+            branch+=8
+        reg='eax' if index=='ecx' else 'ecx'
+        require(ins(branch)==('ja',hex(BASE+default)) and
+                ins(branch+6)==('movzx',f'{reg}, byte ptr [{index} + {BASE+table+128:#x}]') and
+                ins(branch+13)==('jmp',f'dword ptr [{reg}*4 + {BASE+table:#x}]') and
+                hashlib.sha256(image.data[table:table+236]).hexdigest()==digest,
+                'changed MOPP opcode map or targets')
     return []
 
 
 def mopp_dispatch(image,graph,ins):
     from tools.analyze.cfg import TABLE
     from tools.analyze.evidence import switch
-    guard,site,start,end=0x432a15,0x432a2d,0x4337ac,0x433898
-    # mopp_query verifies the intervening MOV cannot alter flags or ECX.
-    row=switch(image.data,[(p,*ins(p)) for p in (guard,0x432a20,0x432a26,site)],
-               graph.direct.__contains__)
-    require(row and row['count']==108 and row['default']==0x433632 and
-            row['table']==start and row['byteMap']==0x43382c and len(row['targets'])==32 and
-            site in graph.switch_sites and site in graph.indirect and
-            not any(graph.sizes[start:end]) and not any(graph.leaders[start:end]) and
-            not any(guard<r<=site for r in graph.direct) and
-            all(not start<=r<end and graph.sizes[r]<TABLE for r in row['targets']),
-            'invalid MOPP query switch')
-    graph.sizes[start:end]=bytes([TABLE])*(end-start)
-    graph.switches[site]=row
-    graph.indirect.pop(site)
-    targets=tuple(sorted(set(row['targets'])))
-    graph.edges[site]=('switch',targets)
-    for target in targets:
-        graph.add(target,'mopp-query',site)
+    rows=[]
+    for pc,_,_,store,default,start,_ in MOPP_QUERIES:
+        guard,branch,end=pc+3,pc+(14 if store else 6),start+236
+        site=branch+13
+        # mopp_query checks that intervening stores preserve the index and flags.
+        row=switch(image.data,[(p,*ins(p)) for p in (guard,branch,branch+6,site)],
+                   graph.direct.__contains__)
+        require(row and row['count']==108 and row['default']==default and
+                row['table']==start and row['byteMap']==start+128 and len(row['targets'])==32 and
+                site in graph.switch_sites and site in graph.indirect and
+                not any(graph.sizes[start:end]) and not any(graph.leaders[start:end]) and
+                not any(guard<r<=site for r in graph.direct) and
+                all(graph.sizes[r]<TABLE and not any(q[5]<=r<q[5]+236 for q in MOPP_QUERIES)
+                    for r in row['targets']),'invalid MOPP query switch')
+        rows.append(row)
+    for row in rows:
+        start,site=row['table'],row['site']
+        graph.sizes[start:start+236]=bytes([TABLE])*236
+        graph.switches[site]=row
+        graph.indirect.pop(site)
+        targets=tuple(sorted(set(row['targets'])))
+        graph.edges[site]=('switch',targets)
+        for target in targets:
+            graph.add(target,'mopp-query',site)
     graph.walk()
-    require(not any(guard<r<=site for r in graph.direct),'MOPP guard bypass')
+    require(not any(row['guard']<r<=row['site'] for row in rows for r in graph.direct),
+            'MOPP guard bypass')

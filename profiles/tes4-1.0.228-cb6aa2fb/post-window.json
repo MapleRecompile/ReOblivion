@@ -1754,6 +1754,6 @@
   {
     "kind": "havok-mopp-query",
     "sourceRva": "0x00432A2D",
-    "evidence": "A 108-entry opcode map selects among 32 targets. The stack store between cmp and ja preserves ECX and flags. Reserve both payloads before adding edges and recheck all direct predecessors."
+    "evidence": "Four reachable MOPP queries use equal 108-byte opcode maps but distinct 32-target tables. Two stack stores preserve the index and flags between cmp and ja. Check all direct predecessors and reserve every payload."
   }
 ]

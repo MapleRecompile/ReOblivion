@@ -3675,11 +3675,14 @@ class Evidence(unittest.TestCase):
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='havok-mopp-query')
-        site=0x432a2d
+        starts=[0x432a12,0x4367d4,0x436f30,0x437990]
+        sites=[0x432a2d,0x4367e7,0x436f43,0x4379ab]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b+7)) for a,b in zip(starts,sites)}
+        site=sites[0]
         def verify(im,bypass=0,overlap=0):
-            ins=original_instructions(im,[0x432a12],{pe.hx(0x432a12):dict(endRva=pe.hx(0x432a34))})
-            graph=SimpleNamespace(sizes=bytearray(0x433900),leaders=bytearray(0x433900),
-                direct={bypass},switch_sites={site},indirect={site:None},switches={},edges={},
+            ins=original_instructions(im,starts,mapping)
+            graph=SimpleNamespace(sizes=bytearray(0x438800),leaders=bytearray(0x438800),
+                direct={bypass},switch_sites=set(sites),indirect=dict.fromkeys(sites),switches={},edges={},
                 add=lambda *_:None,walk=lambda:None)
             graph.leaders[overlap]=1
             mopp_query(im,row,ins)
@@ -3687,16 +3690,18 @@ class Evidence(unittest.TestCase):
             return graph
         graph=verify(image)
         self.assertFalse(graph.indirect)
-        self.assertEqual(graph.sizes[0x4337ac:0x433898],bytes([TABLE])*236)
-        self.assertEqual(len(graph.edges[site][1]),32)
+        for pc,table in zip(sites,[0x4337ac,0x436d18,0x437528,0x438624]):
+            self.assertEqual(graph.sizes[table:table+236],bytes([TABLE])*236)
+            self.assertEqual(len(graph.edges[pc][1]),32)
         self.assertEqual(graph.switches[site]['targets'][image.data[0x43382c+40]],0x4331dc)
-        for at in (0x432a18,0x432a20,0x432a26,site):
+        for at in (0x432a18,0x432a20,0x432a26,*sites):
             with self.assertRaises(ValueError):
                 verify(image,bypass=at)
-        for at in (0x4337ac,0x43382c,0x433897):
+        for at in (0x4337ac,0x43382c,0x433897,0x436d18,0x437528,0x4386a4):
             with self.assertRaises(ValueError):
                 verify(image,overlap=at)
-        for at in (0x432a17,0x432a18,0x432a21,0x432a29,0x432a30,0x433800,0x43382c,0x433897):
+        for at in (0x432a17,0x432a18,0x432a21,0x432a29,0x432a30,0x433800,0x43382c,0x433897,
+                   0x4367da,0x436d98,0x436f32,0x43757c,0x437996,0x4386a4):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
