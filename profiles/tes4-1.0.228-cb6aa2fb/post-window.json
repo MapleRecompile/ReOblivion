@@ -1121,5 +1121,16 @@
     "kind": "avoid-box",
     "sourceRva": "0x0031AAAC",
     "evidence": "bhkAvoidBox slot +0x5c takes a world or null. The null path releases via +0x60 after checking the owner via +0x58."
+  },
+  {
+    "kind": "member-array",
+    "rva": "0x00012250",
+    "sourceRva": "0x00062D11",
+    "callRva": "0x00062D23",
+    "destructorVA": "0x004B1110",
+    "offset": "0x68",
+    "count": 2,
+    "stride": 12,
+    "evidence": "After two pairs of 24-byte members, EBX points at the last pair of 12-byte components. The same routine calls slot zero on both +0x68 and +0x74."
   }
 ]

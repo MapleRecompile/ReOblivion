@@ -292,7 +292,7 @@ def verify_seed(image,row,starts,mapping):
             run.append((op,arg))
         require(end==call and len(run)==6 and run[:4]==[('push',hex(int(row['destructorVA'],16))),
                 ('push',hex(BASE+pc)),('push',immediate(count)),('push',immediate(stride))] and
-                run[5][0]=='push' and run[5][1] in ('eax','edx','ebp','ecx') and
+                run[5][0]=='push' and run[5][1] in ('eax','edx','ebp','ecx','ebx') and
                 run[4]==('lea',f'{run[5][1]}, [esi + {immediate(offset)}]'),
                 'wrong constructor arguments')
     elif row['kind'] in ('shader-pass-array','shader-vector'):
