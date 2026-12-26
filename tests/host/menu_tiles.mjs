@@ -19,6 +19,7 @@ const fields=new Uint32Array(w.memory.buffer,w.guest()+hud,32);
 const bindings=[
   [0xa284c4,[1,2,3,4,5,6,7,14,8,91,16,18,20]],
   [0xa291a4,[2,null,3,4,5,6,7,8]],
+  [0xa282e4,[1,2,3,4,5,6,7,8,10]],
   [0xa29694,[2,5,6,7,8,9]]
 ];
 let checks=0;
@@ -38,7 +39,7 @@ for (const [table,order] of bindings) for (const owner of [hud,0]) for (let id=-
   assert.deepEqual(fields,expected,JSON.stringify({table,owner,id}));
   checks++;
 }
-console.log(checks,'translated HUD, main and options tile bindings passed');
+console.log(checks,'translated HUD, main, options and gameplay tile bindings passed');
 
 // Traverse a mixture of null, unowned and live tiles through the original
 // menu list. HUDMainMenu exits after checking the session's +0x40 field.
