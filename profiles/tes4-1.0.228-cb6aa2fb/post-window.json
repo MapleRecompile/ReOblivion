@@ -954,5 +954,20 @@
     "callRva": "0x0030F3A2",
     "tableVA": "0x009F237C",
     "evidence": "NiStream releases its +1E8 input through slot zero. The scalar deleting destructor tail-calls the base destructor before the optional free. Both base constructor and destructor store 00A3A468."
+  },
+  {
+    "kind": "object-classifier",
+    "rva": "0x000D5970",
+    "sourceRva": "0x0000703B",
+    "callRva": "0x00450F3D",
+    "slotVA": "0x00B4F1A0",
+    "evidence": "After loading the sky mesh the caller reads the classifier set by startup, checks ECX, passes ESI and cleans one argument. A null callback gives the default zero."
+  },
+  {
+    "kind": "guarded-switches",
+    "sites": [
+      "0x000D59A5"
+    ],
+    "evidence": "The classifier subtracts 18 from the type byte and compares against 21. The 22-byte selector spans six return blocks. The out of range branch shares result 6."
   }
 ]

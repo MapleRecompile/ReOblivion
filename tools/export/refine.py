@@ -91,6 +91,15 @@ def verify_seed(image,row,starts,mapping):
         mem=f'dword ptr [{slot:#x}]'
         require(ins(source)==('mov',f'{mem}, {BASE+pc:#x}') and
                 ins(int(row['callRva'],16))==('call',mem),'callback evidence mismatch')
+    elif row['kind']=='object-classifier':
+        slot=int(row['slotVA'],16)
+        call=int(row['callRva'],16)
+        require(ins(source)==('mov',f'dword ptr [{slot:#x}], {BASE+pc:#x}') and
+                ins(call-13)==('mov',f'ecx, dword ptr [{slot:#x}]') and
+                ins(call-7)==('xor','eax, eax') and ins(call-5)==('test','ecx, ecx') and
+                ins(call-3)==('je',hex(BASE+call+5)) and ins(call-1)==('push','esi') and
+                ins(call)==('call','ecx') and ins(call+2)==('add','esp, 4'),
+                'invalid object classification callback')
     elif row['kind']=='renderer-accessor':
         table=int(row['tableVA'],16)
         field=int(row['field'],16)
