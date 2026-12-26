@@ -150,3 +150,40 @@ def thread_arena(image,row,ins):
              ('add','eax, edx'),('mov','dword ptr [ecx + 0x2c], eax'),('ret','8')],
             'bad thread arena bounds')
     return [entry]
+
+
+def havok_releases(image,row,ins):
+    """The game replaces two startup objects after registering its own providers."""
+    require(int(row['sourceRva'],16)==0x38cdfc and
+            ins(0x38d3a5)==('push','eax') and
+            ins(0x38d3a6)==('mov','word ptr [eax + 4], 8') and
+            ins(0x38d3b2)==('mov','dword ptr [eax], 0xa44460') and
+            ins(0x38d3b8)==('call','0x529020') and
+            ins(0x38d3db)==('mov','word ptr [eax + 4], 0x28') and
+            ins(0x38d3e1)==('call','0x78cdf0') and ins(0x38d3e6)==('push','eax') and
+            ins(0x38d3e7)==('call','0x528fd0') and
+            ins(0x38cdfc)==('mov','dword ptr [esi], 0xa444e0'),'bad Havok startup objects')
+    targets=[]
+    for cell,setter,load,call,table,entry,release in [
+        (0xb49820,0x128fd0,0x12a0de,0x12a10b,0xa444e0,0x38d100,0x38d10f),
+        (0xb49824,0x129020,0x12a136,0x12a158,0xa44460,0x438a60,0x438a70)]:
+        mem=f'dword ptr [{cell:#x}]'
+        require(ins(setter)==('mov','eax, '+mem) and
+                ins(setter+47)==('mov','edx, dword ptr [esp + 4]') and
+                ins(setter+51)==('mov',mem+', edx') and ins(load)==('mov','eax, '+mem) and
+                ins(call-25)==('cmp','word ptr [eax + 4], 0') and
+                ins(call-20)==('mov','ecx, eax') and ins(call-18)==('je',hex(BASE+call+2)) and
+                ins(call-16)==('add','eax, 6') and
+                ins(call-13)==('dec','word ptr [eax]') and ins(call-10)==('cmp','word ptr [eax], 0') and
+                ins(call-6)==('jne',hex(BASE+call+2)) and
+                ins(call-4)==('mov','edx, dword ptr [ecx]') and
+                ins(call-2)==('push','1') and ins(call)==('call','dword ptr [edx]'),
+                'bad Havok release guard')
+        require(word(image.data,table-BASE)==BASE+entry and
+                [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[release:release+25],BASE+release)]==
+                [('movzx','edx, word ptr [esi + 4]'),('mov','ecx, dword ptr [0xb49468]'),
+                 ('mov','eax, dword ptr [ecx]'),('push','0x15'),('push','edx'),('push','esi'),
+                 ('call','dword ptr [eax + 0x14]'),('mov','eax, esi'),('pop','esi'),('ret','4')],
+                'bad Havok heap release')
+        targets.append(entry)
+    return targets

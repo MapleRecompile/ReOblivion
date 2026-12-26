@@ -1021,5 +1021,10 @@
     "sourceRva": "0x00344FE8",
     "tableVA": "0x00A3F884",
     "evidence": "0078D310 initializes both the TLS +19C and fallback allocators using the same constructor. 006F5F4A calls slot zero with the aligned 384 KiB range. 00744F60 writes its bounds to +20 and +2C."
+  },
+  {
+    "kind": "havok-releases",
+    "sourceRva": "0x0038CDFC",
+    "evidence": "The objects stored via 00528FD0 and 00529020 are replaced after Havok startup. Both slot-zero calls require a nonzero size and a reference count reaching zero. Their deleting destructors release the original size via heap slot 5."
   }
 ]
