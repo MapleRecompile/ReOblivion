@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mountReadOnly} from '../../web/vfs/readonly.mjs';
-import {readFiles} from '../../web/vfs/read_files.mjs';
+import {readFiles,rendererPath} from '../../web/vfs/read_files.mjs';
 
 test('a split BSA read retries atomically after a short second range',async()=>{
   const guest=new Uint8Array(512*1024), view=new DataView(guest.buffer);
@@ -71,4 +71,37 @@ test('voice directory reads stay sequential and each range is bounded',async()=>
   assert.equal(call('ReadFile',args).eax,1);
   assert.equal(new DataView(guest.buffer).getUint32(count,true),size);
   assert.ok(guest.subarray(out).every(n=>n===0xab));
+});
+
+test('renderer log is bounded, isolated, truncatable and private to the guest process',()=>{
+  const guest=new Uint8Array(0x40000),path=0x10000,src=0x11000,count=0x10500;
+  const vfs=readFiles(guest),{call}=vfs;
+  const open=name=>{
+    guest.set(Buffer.from(name+'\0'),path);
+    return call('CreateFileA',[path,0x40000000,3,0,2,128,0]);
+  };
+  assert.ok(open('RendererInfo.txt').pending);
+  assert.ok(open(rendererPath+'.bak').pending);
+  const {eax:h,error}=open(rendererPath);
+  assert.equal(error,0);
+  guest.set([1,2,3],src);
+  assert.equal(call('WriteFile',[h,src,3,count,0]).eax,1);
+  assert.equal(new DataView(guest.buffer).getUint32(count,true),3);
+  guest[src]=4;
+  assert.equal(call('ReadFile',[h,src,1,count,0]).error,5);
+  assert.equal(call('SetFilePointer',[h,1,0,0]).eax,1);
+  assert.equal(call('WriteFile',[h,src,1,count,0]).eax,1);
+  assert.equal(call('WriteFile',[h,src,65536,count,0]).error,112);
+  assert.throws(()=>call('WriteFile',[h,src,1,src,0]),/overlapping/);
+  assert.equal(vfs.rendererInfo(),undefined);
+  assert.equal(call('CloseHandle',[h]).eax,1);
+  assert.equal(call('WriteFile',[h,src,1,count,0]).error,6);
+  assert.deepEqual([...vfs.rendererInfo()],[1,4,3]);
+  vfs.rendererInfo().fill(42);
+  assert.equal(vfs.rendererInfo()[1],4);
+  assert.equal(readFiles(guest).rendererInfo(),undefined);
+  const again=open(rendererPath.toLowerCase());
+  assert.equal(again.error,183);
+  call('CloseHandle',[again.eax]);
+  assert.equal(vfs.rendererInfo().length,0);
 });

@@ -1,13 +1,15 @@
-import {localData} from './profile.mjs';
+import {localData,documents} from './profile.mjs';
 import {relative} from './readonly.mjs';
 
 export const listPath=localData+'\\Oblivion\\Plugins.txt';
 // Bound the aggregate uncommitted buffers as well as each physical transfer.
 // The second voice archive alone requests 0x18c000 bytes in a single CRT read.
 const stagingBytes=16*1024*1024;
+export const rendererPath=documents+'\\My Games\\Oblivion\\RendererInfo.txt';
+const reportKey=rendererPath.replaceAll('\\','/').toLowerCase();
 const first=0x62000000,limit=0x63000000,invalid=0xffffffff;
 const words=new Map(Object.entries({CreateFileA:7,GetFileType:1,ReadFile:5,SetFilePointer:4,
-  GetFileSize:2,CloseHandle:1}));
+  GetFileSize:2,CloseHandle:1,WriteFile:5}));
 
 function encode({pluginPlan,mount}) {
   if (!pluginPlan) return null;
@@ -30,6 +32,7 @@ function encode({pluginPlan,mount}) {
 export function readFiles(guest,profile={},process,sync) {
   const data=encode(profile), handles=new Map(), {mount}=profile;
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
+  let renderer;
   let next=first,opens=0,read=0,staged=0;
   const get=p=>view.getUint32(p,true), put=(p,n)=>view.setUint32(p,n,true);
   async function fetchBytes(file,n) {
@@ -53,6 +56,24 @@ export function readFiles(guest,profile={},process,sync) {
       check(h,n+1);
       const path=String.fromCharCode(...text.subarray(0,n)).replaceAll('\\','/');
       const list=path.toLowerCase()===listPath.replaceAll('\\','/').toLowerCase();
+      // The one observed output is process-private and never goes to an
+      // archive mount or the host filesystem.
+      if (path.toLowerCase()===reportKey) {
+        if (b!==0x40000000 || c!==3 || e!==2 || f!==128 || g)
+          return {pending:'unsupported renderer log mode'};
+        if (d) {
+          check(d,12);
+          if (get(d)!==12 || get(d+4)) return {pending:'custom file security'};
+        }
+        if (renderer && handles.has(renderer.handle)) return {pending:'renderer log already open'};
+        if (next>=limit) return {eax:invalid,error:8};
+        const error=renderer?183:0;
+        renderer={handle:next,pos:0,size:0,output:new Uint8Array(65536)};
+        handles.set(next,renderer);
+        next+=4;
+        opens++;
+        return {eax:renderer.handle,error};
+      }
       if (!list && (!mount || !/^Data\/[^/]+\.(bsa|esm|esp)$/i.test(path)))
         return {pending:'unmounted file'};
       if (b!==0x80000000 || c!==3 || e!==3 || f!==128 || g)
@@ -84,7 +105,23 @@ export function readFiles(guest,profile={},process,sync) {
       case 'GetFileSize':
         if (b) { check(b,4); put(b,0); }
         return {eax:file.size};
+      case 'WriteFile': {
+        if (e) return {pending:'overlapped write'};
+        check(d,4);
+        if (!file.output) return {eax:0,error:5};
+        if (c) {
+          check(b,c);
+          if (b<d+4 && d<b+c) throw RangeError('overlapping write count');
+          if (file.pos+c>file.output.length) {put(d,0);return {eax:0,error:112};}
+          file.output.set(guest.subarray(b,b+c),file.pos);
+          file.pos+=c;
+          file.size=Math.max(file.pos,file.size);
+        }
+        put(d,c);
+        return {eax:1};
+      }
       case 'ReadFile': {
+        if (file.output) return {eax:0,error:5};
         if (e) return {pending:'overlapped read'};
         check(d,4);
         const n=Math.max(0,Math.min(c,file.size-file.pos));
@@ -133,5 +170,8 @@ export function readFiles(guest,profile={},process,sync) {
         return {eax:1};
     }
   }
-  return {call,words:name=>words.get(name),stats:()=>({opens,read,handles:handles.size})};
+  function rendererInfo() {
+    if (renderer && !handles.has(renderer.handle)) return renderer.output.slice(0,renderer.size);
+  }
+  return {call,rendererInfo,words:name=>words.get(name),stats:()=>({opens,read,handles:handles.size})};
 }
