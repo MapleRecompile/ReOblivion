@@ -2095,11 +2095,13 @@ class Evidence(unittest.TestCase):
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='stream-types')
-        row=dict(row,types=row['types'][54:58])
+        row=dict(row,types=row['types'][54:63])
         spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
                (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
-        spans.extend((r,r+15) for r in (0x2f5f9f,0x2f61d9,0x2f618b,0x32187a))
-        spans.extend((r,r+20) for r in (0x5d3030,0x5cc510,0x5cd7a0,0x5ccc50))
+        spans.extend((r,r+15) for r in (0x2f5f9f,0x2f61d9,0x2f618b,0x32187a,
+                                           0x2f0562,0x2f07f6,0x2f0814,0x32198e,0x321a75))
+        spans.extend((r,r+20) for r in (0x5d3030,0x5cc510,0x5cd7a0,0x5ccc50,
+                                           0x5d2b70,0x5cf870,0x5cf570,0x5d4d40,0x5ccde0))
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
@@ -2107,9 +2109,10 @@ class Evidence(unittest.TestCase):
         # The intermediate bhk base vptrs must not seed the stream.
         handlers=set(verify(image))
         self.assertTrue({0x3998f0,0x356930,0x366040,0x361ef0,0x399880,0x126e70}<=handlers)
+        self.assertTrue({0x38b3c0,0x37c850,0x37a260,0x3aaa60,0x362250}<=handlers)
         self.assertTrue(handlers.isdisjoint({0x126c10,0x126c70}))
         for at in (0x2f5fa0,0x399922,0x399866,0x64585c,0x356919,0x5cc516,
-                   0x36607a,0x621aa8,0x361f0a,0x640ffc):
+                   0x36607a,0x621aa8,0x361f0a,0x640ffc,0x38b3fa,0x37c430,0x6421fc,0x3aaa7a,0x64106c):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
