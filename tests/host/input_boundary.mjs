@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -71,8 +71,9 @@ export async function verifyInput(w,layout,imports,mount,
   const display=target?await verifyDisplayDevice(rt,stop,get,check,target):{};
   const texture=verifyUpload?await firstTexture(rt,get,check,verifyUpload):{};
   const info=renderer?rendererReady(rt,get,check):{};
+  const member=facegen?await firstFaceGenRead(rt,get,check):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -206,4 +207,36 @@ function rendererReady(rt,get,check) {
       stateChanges:s.changes,transforms:s.transforms};
   }
   throw Error('renderer log did not close');
+}
+
+// The CRT reads complete 4 KiB blocks. Hash both destinations immediately,
+// before guest code can modify or recycle either buffer.
+async function firstFaceGenRead(rt,get,check) {
+  const bytes=new Uint8Array(0x53000);
+  let handle,archiveOffset,used=0;
+  for (let i=0;i<16384;i++) {
+    const r=rt.step();
+    if (r.reason==='budget') continue;
+    if (r.reason==='io') { await r.ready; continue; }
+    check(r.handled,'unexpected FaceGen stop '+r.reason+' '+r.symbol);
+    const arg=n=>get(r.esp+4*n);
+    if (r.symbol==='kernel32.dll!SetFilePointer' && arg(4)===0) {
+      check(!handle && arg(0)===0x96c0d2 && !arg(3) && r.eax===arg(2) && r.eax===6708535,'FaceGen seek');
+      handle=arg(1);
+      archiveOffset=r.eax;
+    }
+    if (r.symbol!=='kernel32.dll!ReadFile') continue;
+    const length=used?4096:0x52000;
+    check(handle && arg(1)===handle && arg(0)===0x96f557 && !arg(5) && r.eax===1 &&
+          arg(3)===length && get(arg(4))===length && arg(2)+length<=rt.guest.length,'FaceGen read');
+    bytes.set(rt.guest.subarray(arg(2),arg(2)+length),used);
+    used+=length;
+    if (used===bytes.length) {
+      const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      const archiveSha256=Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
+      check(archiveSha256==='ce3e08f4a8b78fee2e6ff1cfff9daf3bdcdfb8e8297d72de857dcfe269cf669d','FaceGen bytes');
+      return {stop:'FaceGen/si.ctl',archiveOffset,archiveReadBytes:used,archiveSha256};
+    }
+  }
+  throw Error('FaceGen read did not complete');
 }
