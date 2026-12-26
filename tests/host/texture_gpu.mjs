@@ -4,7 +4,7 @@ import {gpuTexture,textureLayout,region} from '../../web/gpu/texture.mjs';
 // overwriting the guest source. Padding is deliberately excluded from checks.
 export async function verifyTextureUploads(device,profile) {
   const cases=[[22,0,4,2],[21,1,4,4],[32,1,4,2],[33,0,4,4],[28,0,5,3]];
-  if (profile.bc) cases.push([0x31545844,2,8,8]);
+  if (profile.bc) cases.push([0x31545844,2,8,8],[0x33545844,2,8,8],[0x35545844,3,8,8]);
   const output=device.createBuffer({size:cases.length*1024,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const encoder=device.createCommandEncoder(), resources=[], checks=[];
   try {

@@ -14,7 +14,7 @@ const abi=[['RegisterSoftwareDevice',2],['GetAdapterCount',1],['GetAdapterIdenti
 
 const color=new Set([21,22,32,33]); // 8-bit BGRA/RGBA, with or without alpha
 const depth=new Set([75,80]);        // D24S8 and D16
-const dxt1=0x31545844;
+const compressed=new Set([0x31545844,0x33545844,0x35545844]);
 const texture=new Set([...color,28]); // A8 maps to coverage in R8
 const adapterFormat=f=>f===22;
 const pair=(fmt,back)=>fmt===22 && (back===22 || back===21);
@@ -81,7 +81,7 @@ export function direct3D(com,{bc=false,limits={}}={},windows=new Map(),reserve) 
         if (!adapterFormat(c) || ![1,3].includes(e) || (d&~0x280003)) return unavailable;
         if (d&2) return !(d&1) && e===1 && depth.has(f)?0:unavailable;
         if (d&1) return color.has(f)?0:unavailable;
-        return texture.has(f) || (bc && f===dxt1 && e===3)?0:unavailable;
+        return texture.has(f) || (bc && e===3 && compressed.has(f))?0:unavailable;
       }
       case 'CheckDeviceMultiSampleType':
         if (e!==0 || !(color.has(c) || depth.has(c))) return unavailable;

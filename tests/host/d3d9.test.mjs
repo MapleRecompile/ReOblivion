@@ -62,8 +62,10 @@ test('adapter flags follow the tested format subset and failed checks preserve o
   assert.equal(guest[p-1],0xad);
   assert.equal(guest[p+304],0xad);
   assert.equal(invoke(9,0,1,22,21,1),0);
-  assert.equal(invoke(10,0,1,22,0,3,0x31545844),0);
-  assert.equal(setup().invoke(10,0,1,22,0,3,0x31545844),0x8876086a);
+  for (const format of [0x31545844,0x33545844,0x35545844]) {
+    assert.equal(invoke(10,0,1,22,0,3,format),0);
+    assert.equal(setup().invoke(10,0,1,22,0,3,format),0x8876086a);
+  }
   assert.equal(invoke(10,0,1,22,2,1,75),0);
   assert.equal(invoke(12,0,1,22,21,80),0);
   assert.equal(invoke(12,0,1,22,21,77),0x8876086a);
@@ -342,3 +344,41 @@ for (const bc of [true,false]) test('managed D3DX chain and eviction, BC1 enable
   assert.equal(call(tex,2,[]).eax,0);
   assert.equal(stats().cpuBytes,0);
 });
+
+for (const bc of [true,false]) for (const format of [0x33545844,0x35545844]) {
+  test('explicit and interpolated alpha, format '+format.toString(16)+' native '+bc,()=>{
+    const {guest,graphics,uploads,put,get,call,stats}=textureFixture({bc});
+    const src=0x10500,explicit=format===0x33545844;
+    for (const [p,v] of [[0,0x20534444],[4,124],[8,0x21007],[12,4],[16,4],[28,3],
+                          [76,32],[80,4],[84,format],[108,0x401008]]) put(src+p,v);
+    for (let i=0;i<3;i++) {
+      const pos=src+128+16*i;
+      // DXT3 nibbles 0..15 or two repetitions of DXT5 selectors 0..7.
+      guest.set(explicit?[0x10,0x32,0x54,0x76,0x98,0xba,0xdc,0xfe]:
+        [i?210:10,i?0:110,0x88,0xc6,0xfa,0x88,0xc6,0xfa],pos);
+      put(pos+8,0xffff0000);
+      put(pos+12,0xe4e4e4e4);
+    }
+    const load=n=>d3dx(guest,graphics,bc).call('D3DXCreateTextureFromFileInMemory',[get(out),src,n,out+4]);
+    assert.ok(load(175).pending);
+    assert.equal(stats().created,0);
+    assert.equal(load(176),0);
+    const tex=get(out+4);
+    assert.equal(call(tex,13,[]),3);
+    assert.equal(call(tex,17,[0,out+32]),0);
+    assert.equal(get(out+32),bc?format:21);
+    if (bc) {
+      for (let i=0;i<3;i++)
+        assert.deepEqual(uploads[i].bytes,guest.slice(src+128+16*i,src+144+16*i));
+    } else {
+      const alphas=i=>[...uploads[i].bytes].filter((_,k)=>k%4===3);
+      const row=[10,110,30,50,70,90,0,255];
+      assert.deepEqual(alphas(0),explicit?Array.from({length:16},(_,j)=>17*j):row.concat(row));
+      assert.deepEqual(alphas(1),explicit?[0,17,68,85]:[210,0,120,90]);
+      assert.deepEqual(alphas(2),explicit?[0]:[210]);
+      assert.deepEqual([...uploads[0].bytes].filter((_,k)=>k%4===0).slice(0,4),[0,255,85,170]);
+    }
+    assert.equal(call(tex,2,[]).eax,0);
+    assert.equal(stats().cpuBytes,0);
+  });
+}

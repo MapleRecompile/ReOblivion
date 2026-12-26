@@ -1,5 +1,5 @@
 const invalid=0x8876086c;
-const dxt1=0x31545844;
+const dxt1=0x31545844,dxt3=0x33545844,dxt5=0x35545844;
 const signatures=new Map([['D3DXGetImageInfoFromFileInMemory',3],['D3DXCreateTextureFromFileInMemory',4]]);
 
 // DDS in-file mips are tightly packed, including a full compression block
@@ -11,7 +11,7 @@ export function ddsInfo(data) {
   if (word(0)!==0x20534444 || word(4)!==124 || word(76)!==32 ||
       !(word(80)&4) || !(word(108)&0x1000) || (word(112)&0x20fe00) || word(24)>1) return;
   const width=word(16),height=word(12),count=word(28)||1,format=word(84);
-  if (![dxt1,0x33545844,0x35545844].includes(format) || !width || !height ||
+  if (![dxt1,dxt3,dxt5].includes(format) || !width || !height ||
       Math.max(width,height)>16384 || count>1+Math.floor(Math.log2(Math.max(width,height)))) return;
   const levels=[];
   let offset=128;
@@ -26,9 +26,12 @@ export function ddsInfo(data) {
   return {width,height,format,levels};
 }
 
-// Decode into the managed backing only on adapters without BC1. The tail
+// Decode into the managed backing only on adapters without BC. The tail
 // levels still consume a whole input block, with writes clipped to texels.
-export function expandBC1(data,info,target,layout) {
+export function expandBC(data,info,target,layout) {
+  const {format}=info;
+  const stride=format===dxt1?8:16;
+  const alpha=new Uint8Array(8);
   const v=new DataView(data.buffer,data.byteOffset,data.length);
   const colors=new Uint8Array(16);
   const expand=(i,x)=>{
@@ -41,19 +44,36 @@ export function expandBC1(data,info,target,layout) {
   for (const [level,{w,h,offset,pitch}] of info.levels.entries()) {
     const dest=layout.levels[level];
     for (let y=0;y<h;y+=4) for (let x=0;x<w;x+=4) {
-      const p=offset+(y>>2)*pitch+(x>>2)*8;
+      const block=offset+(y>>2)*pitch+(x>>2)*stride;
+      const p=block+stride-8;
+      if (format===dxt5) {
+        const a=data[block],b=data[block+1],steps=a>b?7:5;
+        alpha[0]=a; alpha[1]=b;
+        alpha[6]=0; alpha[7]=255;
+        for (let i=1;i<steps;i++) alpha[1+i]=((steps-i)*a+i*b)/steps;
+      }
       const a=v.getUint16(p,true),b=v.getUint16(p+2,true);
       expand(0,a); expand(4,b);
+      const four=format!==dxt1 || a>b;
       for (let i=0;i<4;i++) {
         const u=colors[i],t=colors[4+i];
-        colors[8+i]=a>b?(2*u+t)/3:(u+t)/2;
-        colors[12+i]=a>b?(u+2*t)/3:0;
+        colors[8+i]=four?(2*u+t)/3:(u+t)/2;
+        colors[12+i]=four?(u+2*t)/3:0;
       }
       const bits=v.getUint32(p+4,true);
       for (let dy=0;dy<4 && y+dy<h;dy++) for (let dx=0;dx<4 && x+dx<w;dx++) {
         const index=((bits>>>(dy*8+dx*2))&3)*4;
         const q=dest.offset+(y+dy)*dest.pitch+(x+dx)*4;
         for (let i=0;i<4;i++) target[q+i]=colors[index+i];
+        if (format===dxt3) {
+          const nibble=data[block+2*dy+(dx>>1)]>>((dx&1)*4);
+          target[q+3]=(nibble&15)*17;
+        } else if (format===dxt5) {
+          // Each row has 12 selector bits. Odd rows start at bit 4.
+          const shift=dy*12;
+          const row=v.getUint16(block+2+(shift>>3),true)>>(shift&7);
+          target[q+3]=alpha[(row>>(3*dx))&7];
+        }
       }
     }
   }
@@ -72,14 +92,14 @@ export function d3dx(guest,graphics,bc=false) {
     if (!info) return {pending:'unsupported or incomplete D3DX image'};
     const {width,height,levels,format}=info;
     if (create) {
-      if (format!==dxt1 || levels.length!==1+Math.floor(Math.log2(Math.max(width,height))) ||
+      if (levels.length!==1+Math.floor(Math.log2(Math.max(width,height))) ||
           (width&(width-1)) || (height&(height-1)))
         return {pending:'unsupported D3DX texture conversion'};
       const native=bc && width%4===0 && height%4===0;
       return graphics.loadTexture(args[0],[width,height,levels.length,0,native?format:21,1,out,0],
         frame,(pixels,layout)=>{
           if (native) pixels.set(data.subarray(128,128+layout.bytes));
-          else expandBC1(data,info,pixels,layout);
+          else expandBC(data,info,pixels,layout);
         });
     }
     [width,height,1,levels.length,format,3,4].forEach((value,i)=>v.setUint32(out+i*4,value,true));

@@ -377,7 +377,7 @@ async function verifyPackage(rt,get,check) {
 }
 
 async function environmentMap(rt,get,check,verify,bc) {
-  const {ddsInfo,expandBC1}=await import('../../web/host/d3dx.mjs');
+  const {ddsInfo,expandBC}=await import('../../web/host/d3dx.mjs');
   const {textureLayout}=await import('../../web/gpu/texture.mjs');
   for (let i=3;i<=5;i++) await sourceTexture(rt,get,check,verify,i);
   let handle,ddsOffset,address,source,used=0;
@@ -419,7 +419,7 @@ async function environmentMap(rt,get,check,verify,bc) {
     const info=ddsInfo(source);
     const layout=textureLayout(256,256,9,bc?info.format:21,bc);
     const pixels=bc?source.subarray(128):new Uint8Array(layout.bytes);
-    if (!bc) expandBC1(source,info,pixels,layout);
+    if (!bc) expandBC(source,info,pixels,layout);
     for (const [index,l] of layout.levels.entries())
       await verify(pixels.subarray(l.offset,l.offset+l.size),l.w,l.h,layout.format,index,9);
     const stats=rt.stats();

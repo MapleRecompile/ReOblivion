@@ -37,7 +37,7 @@ def check(chrome, report):
     require(len(rows) == 4 and all(r['draws'] == 5 and r['verifiedPixels'] == 64 for r in rows),
             'incomplete render coverage')
     require(result['present']==[[640,480,'ff123456'],[800,600,'fffedcba']],'canvas readback')
-    require(result['uploads']['verifiedBytes']==(79 if result['bc'] else 71),'texture upload bytes')
+    require(result['uploads']['verifiedBytes']==(111 if result['bc'] else 71),'texture upload bytes')
     result.update(textureSha256=sha(ROOT/'web/gpu/texture.mjs'))
     result.update(probeSha256=sha(probe), displaySha256=sha(ROOT/'web/gpu/display.mjs'), worker='Chrome')
     if report:

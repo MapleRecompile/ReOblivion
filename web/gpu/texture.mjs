@@ -3,7 +3,8 @@
 const formats=new Map([
   [21,['bgra8unorm',4,1,false]], [22,['bgra8unorm',4,1,true]],
   [32,['rgba8unorm',4,1,false]], [33,['rgba8unorm',4,1,true]],
-  [28,['r8unorm',1,1,false]], [0x31545844,['bc1-rgba-unorm',8,4,false]]
+  [28,['r8unorm',1,1,false]], [0x31545844,['bc1-rgba-unorm',8,4,false]],
+  [0x33545844,['bc2-rgba-unorm',16,4,false]], [0x35545844,['bc3-rgba-unorm',16,4,false]]
 ]);
 
 export function textureLayout(width,height,count,format,bc=false,side=4096) {

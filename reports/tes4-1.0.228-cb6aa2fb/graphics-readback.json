@@ -53,7 +53,7 @@
       "verifiedPixels": 64
     }
   ],
-  "textureSha256": "d5fd2ae186085e16c569eeb10d25489464734e1aa3fb1d07ff73b3beb4572d3d",
+  "textureSha256": "70822bf559007f0aadc14d7b32fba8ee5f9e1d3b748753f559d611df590fbef0",
   "uploads": {
     "formats": [
       22,
@@ -61,9 +61,11 @@
       32,
       33,
       28,
-      827611204
+      827611204,
+      861165636,
+      894720068
     ],
-    "verifiedBytes": 79
+    "verifiedBytes": 111
   },
   "worker": "Chrome"
 }
