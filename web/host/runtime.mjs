@@ -126,5 +126,5 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     if (threads?!threads.tasks.has(thread):thread!==1) return false;
     return gui.post(thread,msg);
   }
-  return {step,run,stats,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
+  return {step,run,stats,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
 }

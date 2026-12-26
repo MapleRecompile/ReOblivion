@@ -19,7 +19,10 @@ const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
 mark('instantiate');
 const readStats={};
 const forms=process.argv.includes('--trace-forms');
-const menuRun=process.argv.includes('--menu-run');
+const worldRun=process.argv.includes('--trace-new-game');
+if (worldRun && (!forms || !process.argv.includes('--unregistered-graph') || process.argv.includes('--menu-run')))
+  throw Error('--trace-new-game needs --trace-forms --unregistered-graph without --menu-run');
+const menuRun=worldRun || process.argv.includes('--menu-run');
 if (menuRun && !forms) throw Error('--menu-run requires --trace-forms');
 if (forms && !process.env.REOBLIVION_IMAGE) throw Error('--trace-forms requires REOBLIVION_IMAGE');
 const plugin=forms?(await import('../tests/host/test_plugin.mjs')).testPlugin():null;
@@ -60,7 +63,12 @@ if (forms || process.argv.includes('--diagnose-intro')) {
   services.push(provider);
   build.binkUnavailable=events;
 }
-const runtime=createRuntime(w,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true}:undefined});
+const newGame=worldRun?(await import('./new_game_input.mjs')).newGameRoute(w,layout.regions.heap):null;
+if (newGame) {
+  services.push(newGame.provider);
+  build.newGame=newGame.result;
+}
+const runtime=createRuntime(newGame?.driver??w,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true}:undefined});
 if (forms || process.argv.includes('--mock-renderer')) {
   const {target}=mockDisplay({menu:forms});
   if (forms) {
@@ -92,12 +100,14 @@ if (forms || process.argv.includes('--mock-renderer')) {
       const draws=frame.draws-lastDraw;
       lastDraw=frame.draws;
       build.presents++;
-      if (bound && frame.colorClears) {
+      if (bound && frame.colorClears && !newGame?.result.entry) {
         const run=frame.run;
         if (draws && bound()) {
           if (!run.count) run.first=build.presents;
           run.draws+=draws;
-          if (++run.count===120) return {pending:'120 menu presentations'};
+          run.count++;
+          newGame?.present(runtime,run.count,draws);
+          if (run.count===120) return {pending:'120 menu presentations'};
         } else if (run.count) return {pending:'menu continuity broken'};
       }
       return build.presents>=(menuRun?360:180)?{pending:'trace presentation limit'}:0;
@@ -139,6 +149,11 @@ for (let slice=0;slice<(forms?45000:8192);slice++) {
       site:w.last()>>>0,esp:runtime.registers[4],registers:[...runtime.registers]};
     break;
   }
+  if (newGame?.result.entry && build.startPresent===undefined) {
+    if (stop.pc!==newGame.result.entry || stop.reason!=='budget') throw Error('New Game stop mismatch');
+    build.startPresent=build.presents;
+    newGame.continueRun();
+  }
   if (stop.reason==='io') { await stop.ready; continue; }
   if (!['budget','call-budget'].includes(stop.reason)) break;
   await new Promise(resolve=>setImmediate(resolve));
@@ -156,6 +171,12 @@ if (forms) {
 }
 const trail=Array.from({length:Math.min(serial,history.length)},(_,i)=>
   history[(Math.max(0,serial-history.length)+i)%history.length]);
+if (stop.symbol==='@com!IDirect3DDevice9#82.DrawIndexedPrimitive') {
+  const {render,stage,sampler,lights}=runtime.drawSnapshot();
+  stop.draw={render:Object.fromEntries(render),stage:Object.fromEntries([...stage].filter(([k])=>k<64)),
+    sampler:Object.fromEntries([...sampler].filter(([k])=>k<64)),
+    lights:[...lights.values()].filter(l=>l.enabled).map(l=>l.type)};
+}
 stop.registers=[...runtime.registers];
 stop.thread??=runtime.stats().threads?.active??1;
 if (stop.site>=0x400000 && stop.site<0xb59000) stop.siteRva=stop.site-0x400000;

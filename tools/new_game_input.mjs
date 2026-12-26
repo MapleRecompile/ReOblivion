@@ -45,5 +45,5 @@ export function newGameRoute(w,heap) {
       if (n===down+2) rt.receiveInput({type:'mouseup',button:0});
     }
   }
-  return {driver:watch.driver,provider:wave.provider,present,result};
+  return {driver:watch.driver,provider:wave.provider,present,result,continueRun:()=>watch.enable(false)};
 }

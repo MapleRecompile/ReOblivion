@@ -243,5 +243,5 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     if (!live || live!==device || !target || target.lost()) return invalid;
     return textures.create(live,target,args,frame,initialize);
   }
-  return {create,attach,loadTexture,stateStats:()=>state && {...state.stats(),...state.lighting(),fvf,bindings:buffers.bound()},bufferStats:buffers.stats,textureStats:textures.stats,shaderStats:shaders.stats};
+  return {create,attach,loadTexture,drawSnapshot:()=>state?.snapshot(),stateStats:()=>state && {...state.stats(),...state.lighting(),fvf,bindings:buffers.bound()},bufferStats:buffers.stats,textureStats:textures.stats,shaderStats:shaders.stats};
 }
