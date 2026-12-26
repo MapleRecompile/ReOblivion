@@ -106,3 +106,30 @@ test('bounds, invalid arguments, flags and short outputs never partially write',
   assert.deepEqual(wc(0,0,b,-1,a,1,0,d),{eax:0,error:122});
   assert.deepEqual(guest,snapshot);
 });
+
+test('ANSI copy and concatenation preserve raw bytes, terminators and the base pointer',()=>{
+  const {guest,call,words}=fixture();
+  assert.deepEqual(['lstrcpyA','lstrcatA'].map(words),[2,2]);
+  guest.set([68,97,116,97,92,0,9],a);
+  guest.set([0xe9,0x81,0],b);
+  assert.deepEqual(call('lstrcpyA',[d,a]),{eax:d});
+  assert.equal(guest[d+6],0xa5);
+  assert.deepEqual(call('lstrcatA',[d,b]),{eax:d});
+  assert.deepEqual([...guest.slice(d-1,d+9)],[0xa5,68,97,116,97,92,0xe9,0x81,0,0xa5]);
+  assert.deepEqual(call('lstrcpyA',[guest.length-1,a+5]),{eax:guest.length-1});
+  assert.equal(guest.at(-1),0);
+});
+
+test('ANSI string failures do not partially modify the destination',()=>{
+  const {guest,call}=fixture();
+  guest.set([1,2,3,0],a);
+  guest.set([1,0],guest.length-3);
+  const before=guest.slice();
+  for (const op of ['lstrcpyA','lstrcatA']) {
+    for (const args of [[0,a],[d,0],[guest.length-3,a],[d,guest.length-1],[d,0xffffffff]])
+      assert.equal(call(op,args).eax,0);
+    assert.ok(call(op,[a,a+1]).pending);
+  }
+  assert.equal(call('lstrcatA',[guest.length-1,a]).eax,0);
+  assert.deepEqual(guest,before);
+});

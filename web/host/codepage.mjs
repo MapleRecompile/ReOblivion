@@ -2,6 +2,7 @@
 const words = new Map([
   ['GetACP',0], ['GetOEMCP',0], ['IsValidCodePage',1], ['GetCPInfo',2],
   ['MultiByteToWideChar',6], ['WideCharToMultiByte',8],
+  ['lstrcpyA',2], ['lstrcatA',2],
 ]);
 const ACP=1252, OEM=437, ASCII=20127, UTF8=65001;
 const pages=new Set([ACP,OEM,ASCII,UTF8]);
@@ -65,6 +66,19 @@ export function codePages(guest) {
   const wide=p=>view.getUint16(p,true);
 
   function call(name,args,thread) { // LastError belongs to the caller’s thread.
+    if (name==='lstrcpyA' || name==='lstrcatA') {
+      // The ANSI APIs copy bytes, including the NUL, without transcoding.
+      // They supply no capacity. Check both guest spans before writing.
+      const [dest,source]=args;
+      if (!valid(dest,1) || !valid(source,1)) return {eax:0};
+      const end=guest.indexOf(0,source);
+      const write=name==='lstrcatA'?guest.indexOf(0,dest):dest;
+      if (end<0 || write<0 || !valid(write,end-source+1)) return {eax:0};
+      if (overlaps(dest,write-dest+end-source+1,source,end-source+1))
+        return {pending:'overlapping-ANSI-strings'};
+      guest.copyWithin(write,source,end+1);
+      return {eax:dest};
+    }
     if (name==='GetACP') return {eax:ACP};
     if (name==='GetOEMCP') return {eax:OEM};
     if (!words.has(name)) return {pending:'unknown-code-page-service'};
