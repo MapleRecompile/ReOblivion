@@ -25,3 +25,19 @@ test('unsupported browsers fail explicitly without Wasm', async () => {
   if (!nativeZstdSupported()) await assert.rejects(browserDecoder(), /unsupported/);
   else assert.equal(typeof await browserDecoder(), 'function');
 });
+
+test('larger engine scratch pair uses explicit capacity and retains per-request bounds',()=>{
+  const capacity=262144;
+  const heap=new Uint8Array(capacity*2+8);
+  const mod={HEAPU8:heap,_malloc:n=>n===capacity*2?8:0,
+    _ZSTD_decompress(dst,limit,src,size) {
+      assert.equal(dst-src,capacity);
+      heap.copyWithin(dst,src,src+size);
+      return size;
+    }};
+  const decode=wasmDecoder(mod,capacity);
+  const payload=new Uint8Array(capacity).fill(11);
+  assert.deepEqual(decode(payload,{maxOutputLength:capacity}),payload);
+  assert.throws(()=>decode(payload,{maxOutputLength:capacity+1}),/bounds/);
+  assert.throws(()=>wasmDecoder(mod,123456789),/block size/);
+});

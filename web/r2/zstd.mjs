@@ -1,8 +1,8 @@
 const PAGE = 65536;
 
-function validate(bytes, limit) {
-  if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > PAGE ||
-      !Number.isInteger(limit) || limit < 1 || limit > PAGE)
+function validate(bytes, limit, capacity) {
+  if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > capacity ||
+      !Number.isInteger(limit) || limit < 1 || limit > capacity)
     throw new RangeError('invalid Zstd page bounds');
 }
 
@@ -12,8 +12,9 @@ export function nativeZstdSupported() {
 }
 
 // N0 declares an exact decoded length. Never collect an unbounded response.
-export async function decodeNative(bytes, {maxOutputLength: limit}) {
-  validate(bytes, limit);
+export async function decodeNative(bytes, {maxOutputLength: limit}, capacity=PAGE) {
+  checkCapacity(capacity);
+  validate(bytes, limit, capacity);
   const output = new Uint8Array(limit);
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('zstd')).getReader();
   let offset = 0;
@@ -35,12 +36,17 @@ export async function decodeNative(bytes, {maxOutputLength: limit}) {
 
 // Allocate a single scratch pair per dedicated Emscripten instance. Calls
 // are synchronous and return copies, so concurrent consumers cannot alias.
-export function wasmDecoder(module) {
-  const ptr = module._malloc(PAGE * 2);
+function checkCapacity(capacity) {
+  if (![PAGE,4*PAGE,16*PAGE].includes(capacity)) throw RangeError('unsupported Zstd block size');
+}
+
+export function wasmDecoder(module, capacity=PAGE) {
+  checkCapacity(capacity);
+  const ptr = module._malloc(capacity * 2);
   if (!ptr) throw new Error('Zstd allocation failed');
   return (bytes, {maxOutputLength: limit}) => {
-    validate(bytes, limit);
-    const dst = ptr + PAGE;
+    validate(bytes, limit, capacity);
+    const dst = ptr + capacity;
     module.HEAPU8.set(bytes, ptr);
     const n = module._ZSTD_decompress(dst, limit, ptr, bytes.length);
     if (n !== limit) throw new Error('invalid Zstd frame or output length');
@@ -48,8 +54,9 @@ export function wasmDecoder(module) {
   };
 }
 
-export async function browserDecoder(loadWasm) {
-  if (nativeZstdSupported()) return decodeNative;
+export async function browserDecoder(loadWasm, capacity=PAGE) {
+  checkCapacity(capacity);
+  if (nativeZstdSupported()) return (bytes,opts)=>decodeNative(bytes,opts,capacity);
   if (!loadWasm) throw new Error('Zstd unsupported, provide a Wasm decoder');
-  return wasmDecoder(await loadWasm());
+  return wasmDecoder(await loadWasm(),capacity);
 }
