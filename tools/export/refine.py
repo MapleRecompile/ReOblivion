@@ -12,6 +12,7 @@ from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
+from tools.analyze.cells import cell_visitors
 from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags
 from tools.analyze.havok import avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
 from tools.analyze.allocator import aligned_heap, heap_factories, havok_registries, thread_arena, havok_releases
@@ -987,7 +988,8 @@ def extend(image,mapping,seeds):
                      'region-data':region_data,
                      'region-elements':region_elements,
                      'script-events':script_events,
-                     'script-commands':script_commands}
+                     'script-commands':script_commands,
+                     'cell-visitors':cell_visitors}
     dispatch_rows={}
     render_buffer=None
     programs=None

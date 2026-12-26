@@ -1651,6 +1651,26 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_cell_visitors(self):
+        from tools.analyze.cells import cell_visitors
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='cell-visitors')
+        spans=[(0x1d4dc8,0x1d4dd0),(0x1d4ddb,0x1d4e14),(0x431e0,0x43254),
+               (0xc4040,0xc4057),(0xc4127,0xc4159)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return cell_visitors(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x2314c0,0x231580])
+        for at in (0x1d4dca,0x1d4dcf,0x1d4ddd,0x1d4e10,0x431ed,0x4323f,0x4324b,
+                   0xc412a,0xc4130,0xc4133,0xc4137,0x2314c4,0x231595,0x23163d):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

@@ -1200,5 +1200,10 @@
     "kind": "operand-tags",
     "sourceRva": "0x000F1115",
     "evidence": "A signed tag byte is biased by G. The post-increment cursor store preserves the unsigned bound through z. G, Z and r read 2 bytes, n reads 4 and z reads 8. The fallback checks X."
+  },
+  {
+    "kind": "cell-visitors",
+    "sourceRva": "0x001D4E0F",
+    "evidence": "Both branches pass a predicate and ESI to 004431E0. Its direct cell path forwards them to 004C4040. The call at 004C412D checks AL after passing a reference and context."
   }
 ]
