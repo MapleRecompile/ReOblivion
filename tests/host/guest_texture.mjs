@@ -135,3 +135,57 @@ export async function verifyDepth(target,device) {
     if (error) throw Error(error.message);
   }
 }
+
+// Resolve occlusion for the real guest passes. Do not replay or recolor the
+// primitives. A zero-alpha draw can still pass raster and depth tests.
+export function captureDraws(target,device) {
+  const create=target.createBuffer,submit=target.drawIndexed,uploads=[];
+  const set=device.createQuerySet({type:'occlusion',count:2});
+  let index=0;
+  target.createBuffer=(indices,size)=>{
+    const gpu=create(indices,size);
+    if (!gpu?.buffer) return gpu;
+    const upload=gpu.upload;
+    gpu.upload=(offset,bytes)=>{
+      uploads.push({gpu,offset,bytes:bytes.slice()});
+      upload(offset,bytes);
+    };
+    return gpu;
+  };
+  target.drawIndexed=packet=>{
+    const status=submit(packet,{set,index});
+    if (!status) index++;
+    return status;
+  };
+  return async()=>{
+    if (index!==2 || uploads.length!==4) throw Error('draw capture count');
+    const resolved=device.createBuffer({size:16,usage:GPUBufferUsage.QUERY_RESOLVE|GPUBufferUsage.COPY_SRC});
+    const out=device.createBuffer({size:200,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    try {
+      const enc=device.createCommandEncoder();
+      enc.resolveQuerySet(set,0,2,resolved,0);
+      enc.copyBufferToBuffer(resolved,0,out,0,16);
+      let pos=16;
+      for (const {gpu,offset,bytes} of uploads) {
+        enc.copyBufferToBuffer(gpu.buffer,offset,out,pos,bytes.length);
+        pos+=bytes.length;
+      }
+      if (pos!==200) throw Error('geometry payload size');
+      device.queue.submit([enc.finish()]);
+      await out.mapAsync(GPUMapMode.READ);
+      const data=new Uint8Array(out.getMappedRange()),view=new DataView(data.buffer);
+      for (let i=0;i<2;i++) if (!view.getBigUint64(i*8,true)) throw Error('occluded draw '+i);
+      pos=16;
+      for (const {bytes} of uploads) {
+        if (bytes.some((v,i)=>v!==data[pos+i])) throw Error('GPU vertex or index mismatch');
+        pos+=bytes.length;
+      }
+      out.unmap();
+      return {visibleDraws:index,verifiedGeometry:pos-16};
+    } finally {
+      resolved.destroy();
+      out.destroy();
+      set.destroy();
+    }
+  };
+}
