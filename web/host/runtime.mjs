@@ -1,3 +1,4 @@
+import {direct3D} from './d3d9.mjs';
 import {directSound} from './dsound.mjs';
 import {inputEvents} from './input_events.mjs';
 import {guestCom} from './com.mjs';
@@ -49,7 +50,8 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const events=inputEvents(()=>time.microseconds()/1000);
   const input=directInput(com,gui.windows,events);
   const sound=directSound(com,gui.windows);
-  const providers=[...services,com.ole,input.provider,sound.provider,gui.user,gui.gdi,files,search,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
+  const graphics=direct3D(com);
+  const providers=[...services,graphics.provider,com.ole,input.provider,sound.provider,gui.user,gui.gdi,files,search,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   providers.push(modules.provider);
