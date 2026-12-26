@@ -9,6 +9,9 @@ export function boundModules(imports, layout, guest) {
   const names=[...new Set(exposed.map(i=>i.dll.toLowerCase()))].sort();
   if (names.length>256) throw RangeError('module token range');
   const handles=new Map(names.map((name,i)=>[name,first+i*256]));
+  const permanent=new Set(exposed.filter(i=>!i.loadRequired).map(i=>handles.get(i.dll.toLowerCase())));
+  const refs=new Map();
+  const loaded=h=>permanent.has(h) || refs.has(h);
   const symbols=new Map();
   for (const row of exposed) {
     const handle=handles.get(row.dll.toLowerCase());
@@ -23,7 +26,13 @@ export function boundModules(imports, layout, guest) {
       throw RangeError('not a terminated ASCII module or export name');
     return String.fromCharCode(...bytes.subarray(0,end));
   }
+  function resolve(ptr) {
+    const name=ansi(ptr).toLowerCase();
+    if (!/^[a-z0-9_.-]+$/.test(name)) return;
+    return handles.get(name.includes('.')?name:name+'.dll');
+  }
   function query(handle,ptr) {
+    if (!loaded(handle)) return {};
     const name=ptr<=65535 ? ptr : ansi(ptr);
     return {name,address:symbols.get(JSON.stringify([handle,name])),
             dll:names.find(n=>handles.get(n)===handle)};
@@ -31,13 +40,26 @@ export function boundModules(imports, layout, guest) {
   return {
     query,
     handle(ptr) {
-      const name=ansi(ptr).toLowerCase();
-      return handles.get(name.includes('.') ? name : name+'.dll');
+      const h=resolve(ptr);
+      return loaded(h)?h:undefined;
     },
-    address(handle,ptr) {
-      const name=ptr<=65535 ? ptr : ansi(ptr);
-      return symbols.get(JSON.stringify([handle,name]));
-    }
+    provider:{words:n=>['LoadLibraryA','FreeLibrary'].includes(n)?1:undefined,
+      call(name,[p]) {
+        if (name==='LoadLibraryA') {
+          const h=resolve(p);
+          if (!h) return {pending:'unmounted library'};
+          refs.set(h,(refs.get(h)??0)+1);
+          return {eax:h};
+        }
+        const count=refs.get(p);
+        if (!count) return {eax:0,error:6};
+        if (count===1) refs.delete(p);
+        else refs.set(p,count-1);
+        return {eax:1};
+      }},
+    references:()=>Object.fromEntries([...handles].filter(([,h])=>refs.has(h))
+      .map(([dll,h])=>[dll,refs.get(h)])),
+    address(handle,ptr) { return query(handle,ptr).address; }
   };
 }
 
@@ -58,7 +80,8 @@ export function dynamicImports(w,layout,imports,providers) {
       const stackWords=provider.words(name);
       if (ptr>=base+65536 || !Number.isInteger(stackWords) || stackWords<0 || stackWords>64)
         throw RangeError('invalid dynamic signature or stub capacity');
-      table.push({dll,name,stackWords,...provider.privateStubs?{privateStub:true}:{},callingConvention:'stdcall',stubVA:ptr});
+      table.push({dll,name,stackWords,...(provider.privateStubs?{privateStub:true}:{}),
+        ...(provider.loadRequired?{loadRequired:true}:{}),callingConvention:'stdcall',stubVA:ptr});
       ptr+=16;
     }
   }

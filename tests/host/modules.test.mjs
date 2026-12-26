@@ -41,3 +41,25 @@ test('late exports have separate deterministic stubs with checked bounds and sig
   assert.throws(()=>dynamicImports(w,layout,imports,[{...provider,words:()=>undefined}]),/signature/);
   assert.equal(dynamicImports({},layout,imports,[provider]),imports);
 });
+
+test('late-only modules require an explicit load and release balanced references',async()=>{
+  const {dynamicImports}=await import('../../web/host/modules.mjs');
+  const guest=new Uint8Array(0x50000);
+  const layout={regions:{imports:{startVA:0x20000,endVA:0x50000}}};
+  const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[
+    {dll:'d3d9.dll',dynamic:['Direct3DCreate9'],loadRequired:true,words:()=>1}]);
+  const api=boundModules(table,layout,guest);
+  const p=65536;
+  guest.set(Buffer.from('D3D9.DLL\0Direct3DCreate9\0../d3d9.dll\0'),p);
+  assert.ok(api.provider.call('LoadLibraryA',[p+25]).pending);
+  assert.equal(api.handle(p),undefined);
+  const h=api.provider.call('LoadLibraryA',[p]).eax;
+  assert.equal(api.provider.call('LoadLibraryA',[p]).eax,h);
+  assert.equal(api.address(h,p+9),0x30000);
+  assert.deepEqual(api.references(),{'d3d9.dll':2});
+  assert.equal(api.provider.call('FreeLibrary',[h]).eax,1);
+  assert.equal(api.handle(p),h);
+  assert.equal(api.provider.call('FreeLibrary',[h]).eax,1);
+  assert.equal(api.address(h,p+9),undefined);
+  assert.equal(api.provider.call('FreeLibrary',[h]).error,6);
+});
