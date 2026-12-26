@@ -37,9 +37,18 @@ def check(chrome, report):
     require(len(rows) == 4 and all(r['draws'] == 5 and r['verifiedPixels'] == 64 for r in rows),
             'incomplete render coverage')
     require(result['present']==[[640,480,'ff123456'],[800,600,'fffedcba']],'canvas readback')
-    expected = [[n, mode, pixel, pixel, 'ff000000'] for n in (2, 4)
-                for mode, pixel in [(2, 'ff00ff00'), (0, 'ffff0000'), (1, 'ff00ff00'), (None, 'ffff0000')]]
-    require(result['strips'] == expected, 'strip pixels')
+    strips = result['strips']
+    require([r[:2] for r in strips] == [[n, m] for n in (2, 4) for m in (2, 0, 1, None)],
+            'strip coverage')
+    for _, mode, left, right, outside in strips:
+        require(outside == 'ff000000', 'strip background')
+        for pixel in (left, right):
+            if mode == 2:
+                # GPUs can approximate log2 when choosing the LOD.
+                a, r, g, b = bytes.fromhex(pixel)
+                require(a == 255 and b == 0 and 50 <= r <= 115 and abs(r+g-255) <= 1, 'mip interpolation')
+            else:
+                require(pixel == ('ff00ff00' if mode == 1 else 'ffff0000'), 'strip pixel')
     require(result['uploads']['verifiedBytes']==(111 if result['bc'] else 71),'texture upload bytes')
     result.update(textureSha256=sha(ROOT/'web/gpu/texture.mjs'))
     result.update(fixedSha256=sha(ROOT/'web/gpu/fixed.mjs'))

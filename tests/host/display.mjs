@@ -53,9 +53,10 @@ async function verifyStrips(device,target,output) {
     return gpu;
   }
   const positions=[[-.8,.8],[-.8,-.8],[.8,.8],[.8,-.8]];
-  const vertices=await upload(new Float32Array(positions.flatMap(([x,y])=>[x,y,.5,0,0,1,x*400,y*300])),false);
+  const vertices=await upload(new Float32Array(positions.flatMap(([x,y])=>[x,y,.5,0,0,1,x*320,y*240])),false);
   const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
-  // At two texels per pixel the minified sample comes entirely from mip 1.
+  // At 1.6 texels per pixel, nearest selects mip 1 while linear blends
+  // red and green. Disabling mip filtering must restore the red base.
   const texture=device.createTexture({size:[2,2],format:'rgba8unorm',mipLevelCount:2,
     usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
   device.queue.writeTexture({texture},new Uint32Array(4).fill(0xff0000ff),{bytesPerRow:8},[2,2]);
@@ -71,7 +72,8 @@ async function verifyStrips(device,target,output) {
             offset:0,start:0,base:0,primitives:2,strip:true,normalOnly:true,colored:false,
             viewport:[0,0,800,600,0,1],world:identity,view:identity,projection:identity,diffuse:[1,1,1,1],
             image:mipFilter===null?null:{texture,lod:0},repeat:true,mipFilter,
-            lighting:{second:mipFilter===null?null:{toward:[0,0,1],direct:[0,1,0]},normal:identity.slice(0,12),ambient:[0,0,0],direct:[1,0,0],emissive:[0,0,0],
+            lighting:{second:mipFilter===null?null:{toward:[0,0,1],direct:[0,1,0]},
+              normal:identity.slice(0,12),ambient:[0,0,0],direct:[1,0,0],emissive:[0,0,0],
               toward:[0,0,1],normalize:true},cull:1,compare:8,mask:15,write:true,blend:false}));
           if (result!==0) throw Error('strip submission');
           const enc=device.createCommandEncoder();
