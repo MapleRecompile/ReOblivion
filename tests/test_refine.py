@@ -2778,6 +2778,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_capsule_methods(self):
+        from tools.analyze.nif import capsule_methods
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='capsule-methods')
+        spans=[(0x35e1b0,0x35e213),(0x3d9e80,0x3d9ec1)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return capsule_methods(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),sorted([0x4427e0,0x3d9e40,0x402b80,0x3da890,0x406450,0x3da230,0x4064b0,
+                                       0x3d9e20,0x3d9f60,0x3d9ed0,0x4065a0,0x3d9f50,0x400fa0]))
+        for at in (0x35e1d5,0x35e1fd,0x3d9ea0,0x3d9eba,0x64c078,0x64c094,0x64c0bc,0x402b81,0x400fa1):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

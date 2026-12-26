@@ -1285,3 +1285,25 @@ def list_children(image,row,ins):
         ('or','eax, 0xffffffff'),('ret','4'),('mov','eax, dword ptr [eax + ecx*8]'),
         ('ret','8'),('mov','eax, dword ptr [eax + ecx*8 + 4]'),('ret','4')],'bad shape list access')
     return sorted(slots)
+
+
+def capsule_methods(image,row,ins):
+    require(int(row['sourceRva'],16)==0x35e1fc and
+            [ins(a) for a in (0x35e1d2,0x35e1d4,0x35e1d6,0x35e1fc,0x35e210,
+                              0x3d9e8a,0x3d9e9e,0x3d9eab,0x3d9eb2,0x3d9eb8,0x3d9ebb)]==[
+        ('push','0x24'),('push','0x30'),('call','dword ptr [eax + 0x10]'),
+        ('call','0x7d9e80'),('call','dword ptr [edx + 0x4c]'),
+        ('mov','dword ptr [eax + 0xc], ecx'),('mov','dword ptr [eax], 0xa4c088'),
+        ('movaps','xmmword ptr [eax + 0x10], xmm0'),('movaps','xmmword ptr [eax + 0x20], xmm0'),
+        ('mov','dword ptr [eax + 0x1c], edx'),('mov','dword ptr [eax + 0x2c], ecx')],
+        'bad runtime capsule constructor')
+    slots=[word(image.data,0x64c088+4*i)-BASE for i in range(13)]
+    require(slots==[0x4427e0,0x3d9e40,0x402b80,0x3da890,0x406450,0x3da230,0x4064b0,
+                    0x3d9e20,0x3d9f60,0x3d9ed0,0x4065a0,0x3d9f50,0x400fa0] and
+            image.data[0x64c078:0x64c085]==b'CapsuleShape\0' and
+            word(image.data,0x64c0bc)==0x63727454,'bad runtime capsule table')
+    for slot,value in ((2,8),(12,2)):
+        start=slots[slot]
+        require(image.data[start:start+6]==b'\xb8'+value.to_bytes(4,'little')+b'\xc3',
+                'bad capsule type or vertex count')
+    return sorted(slots)
