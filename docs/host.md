@@ -43,3 +43,7 @@
 当前固定英文 GUI 测试配置使用 `C:\Games\Oblivion\Oblivion.exe`，没有控制台、继承流或附加参数。每次 [GetEnvironmentStringsW](https://learn.microsoft.com/en-us/windows/win32/api/processenv/nf-processenv-getenvironmentstringsw) 返回可配对释放的独立客体副本。不会透传本机环境。命令行保留至进程结束。按 [XP 的文件名截断规则](https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-getmodulefilenamea) 处理主模块，其他模块路径待接入。未连接真实 VFS 句柄，GetFileType 仅处理空或非法句柄。SetHandleCount 仅回送 CRT 的旧式请求值。
 
 集成测试第二个检查点为 0096FD27 发起的 GetStringTypeW。此处已经检查三次标准流查询、两次宽字符转换、环境副本释放和仅余一页命令行分配。文件、目录与运行时变量修改尚待验证。
+
+## 英文字符表
+
+当前启动观察到 CT_CTYPE1 和 LCMapStringW 的单字符大小写路径。按 [GetStringTypeW 标志](https://learn.microsoft.com/en-us/windows/win32/api/stringapiset/nf-stringapiset-getstringtypew) 生成英文测试表，超出范围的字符或排序模式保留现场。这个实现使用宿主 Unicode 属性，未对照 XP 全表。CRT 会对 256 个字节整表转换，按 [CP1252 映射](https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/bestfit1252.txt) 补充了 U+0191 到 83h 的近似映射和 U+039C 的缺省字符路径。未经确认的其他近似映射仍暂停。

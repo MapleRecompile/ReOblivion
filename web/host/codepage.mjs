@@ -147,8 +147,11 @@ export function codePages(guest) {
             size+=count;
           } else {
             let b=reverse.get(cp).get(c);
+            if (cp===ACP && !(flags & 0x400) && c===0x191) b=0x83;
             if (b===undefined) {
-              if (!(flags & 0x400)) return {pending:'unverified-best-fit-'+cp};
+              // Microsoft bestfit1252 WCTABLE has no mapping for U+039C (uppercased micro sign).
+              if (!(flags & 0x400) && !(cp===ACP && c===0x39c))
+                return {pending:'unverified-best-fit-'+cp};
               b=fallback;
               substituted=true;
             }
