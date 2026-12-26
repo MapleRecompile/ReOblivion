@@ -133,7 +133,19 @@ def stream_release(image,row,ins):
             code(0x312a0,5)==[('jmp','0x6f8270')] and
             code(0x2f8270,7)==[('mov','dword ptr [ecx], 0xa3a468'),('ret','')],
             'bad stream destructor or base table')
-    return [entry]
+    # NiSourceTexture uses the very same +1E8 object to enumerate names.
+    require(inside(RDATA,t,12) and word(image.data,t+4)==0x469b30 and
+            word(image.data,t+8)==0x4311f0 and
+            ins(0x2f3f97)==('mov','ebp, dword ptr [esi + 0x1e8]') and
+            ins(0x2f3fa0)==('call','0x6f8280') and ins(0x2f3fa5)==('mov','edx, dword ptr [ebp]') and
+            ins(0x2f3faa)==('call','dword ptr [edx + 4]') and
+            ins(0x2f3fb0)==('mov','eax, dword ptr [ebp]') and ins(0x2f3fb3)==('push','0x104') and
+            ins(0x2f3fbd)==('mov','ecx, ebp') and ins(0x2f3fbf)==('call','dword ptr [eax + 8]') and
+            code(0x69b30,8)==[('mov','dword ptr [ecx + 4], 0'),('ret','')] and
+            code(0x311f0,7)==[('mov','eax, dword ptr [ecx + 4]'),('test','eax, eax'),('je','0x4311fc')] and
+            code(0x31210,9)==[('inc','dword ptr [ecx + 4]'),('mov','al, 1'),('pop','esi'),('ret','8')],
+            'bad texture name enumeration')
+    return [entry,0x69b30,0x311f0]
 
 
 def texture_map(image,row,ins):
