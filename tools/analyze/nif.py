@@ -1685,3 +1685,69 @@ def particle_scene(image,row,ins):
             ('call','0x6fd390'),('ret','8')] and decode(29,8).get(3)==('call','0x706ab0') and
             decode(30,11).get(6)==('call','0x741880'),'bad particle update methods')
     return sorted(set(slots))
+
+
+# Particle data, emitters and modifiers. Counts stop before the first
+# non-code word. Use the fixed lengths even if a later word looks like code.
+PARTICLE_TABLES={
+    'BSParentVelocityModifier':(0xa460b0,23,0x0,
+        '5e9245664f08ed8b5380623a64b7f15a8285f55179df0d58624926841822c4fc'),
+    'NiPSysAgeDeathModifier':(0xa49aa8,23,0x77617053,
+        '43ccb2ae6b744aa64abe1c07525e7f1241d31b8afaaa9fcfa099044deb2a2ac6'),
+    'NiPSysBoundUpdateModifier':(0xa49970,23,0x61647055,
+        '39128d074f152a8b38515e888d67e7a73e95d73ad38ea0254c4e4cf863d1af09'),
+    'NiPSysBoxEmitter':(0xa410c0,27,0x74706544,
+        '33c45a198162f972b205a16b564184f8a1b0c28a953b294b98d9d358d0903d4a'),
+    'NiPSysColorModifier':(0xa498b0,23,0x0,
+        'b1135dc8e16fbbfb4f08e28af5df473373280a1c6a1bd1c059e93a54421d7916'),
+    'NiPSysCylinderEmitter':(0xa40fe0,27,0x0,
+        'e1cfa3d605da7c19a768cbb0731902fdce0549f5ba90a73f49b8415f100d3c5b'),
+    'NiPSysData':(0xa49800,24,0x65646441,
+        '6e3a231cafc9a37b1e924854a1b8614513c0983c9c83b0727abf45b7bc3c7986'),
+    'NiPSysDragModifier':(0xa496f8,23,0x41f0000f,
+        'b76bca690f765a5d7a0cf6e766b9754902462d9bc74d0a289415203b749c1f15'),
+    'NiPSysGravityModifier':(0xa41978,23,0x3fcccccd,
+        'f087df814fca4e6a31f09d56ea3c9bea055a3c16a87f35aeca59c52b4d117cd1'),
+    'NiPSysGrowFadeModifier':(0xa48d70,23,0x65646146,
+        'a3116f3a47846d4399353f323e817daf19b3a4efa80eb0e8a40fc5008ec9f2fa'),
+    'NiPSysMeshEmitter':(0xa40e38,25,0x456b5f6d,
+        'd3a73a44278da6e9aa447564201a9eb488710f8bec5e86ccf4be51b676e3d066'),
+    'NiPSysPositionModifier':(0xa48908,23,0x3a83126f,
+        '6fc4543098cd3eea65dc6baa98ff20585890ef5a993b52120ea7bedb4423fd61'),
+    'NiPSysRotationModifier':(0xa41240,23,0x74696e49,
+        '75a37e81c27b76a52328f65544a5bc100ad6b008cd01a2a2c4762e724982d8a7'),
+    'NiPSysSpawnModifier':(0xa41db8,25,0x77617053,
+        'f82cc7d0ec3343f032538e76114c3a6851162a95e982ccf2f15b7b23da61b387'),
+    'NiPSysSphereEmitter':(0xa41050,27,0x0,
+        'e63ca5cf7fa07a7a08c290e30949c5cc1d98524ae99b8f10667b125b940a7da4'),
+}
+
+
+def particle_methods(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x347ed1 and [ins(p) for p in (0x347ec3,0x347ec5,0x347ec9,0x347ecb,
+            0x347ece,site,0x347ed4,0x347ed7,0x347ed9)]==[
+        ('mov','eax, dword ptr [esi]'),('mov','word ptr [esi + 8], cx'),('mov','ecx, esi'),
+        ('mov','dword ptr [esi + 0x1c], edx'),('mov','dword ptr [esi + 0x20], ebp'),
+        ('call','dword ptr [eax + 0x50]'),('test','ax, ax'),('je','0x747eed'),
+        ('mov','ecx, dword ptr [esi + 0x1c]')],'bad particle count lookup')
+    entries=set()
+    for name,(addr,count,after,digest) in PARTICLE_TABLES.items():
+        table=addr-BASE
+        end=table+count*4
+        store=TYPES[name][5]
+        require(ins(store)==('mov',f'dword ptr [esi], {addr:#x}') and
+                inside(RDATA,table,count*4+4) and word(image.data,end)==after and
+                hashlib.sha256(image.data[table:end]).hexdigest()==digest,
+                'bad particle table '+name)
+        slots=[word(image.data,i)-BASE for i in range(table,end,4)]
+        require(all(inside(TEXT,p) and p%16==0 for p in slots) and
+                tuple(slots[i] for i in (0,1,7,8,15))==TYPES[name][-1] and
+                (slots[6],slots[14])==SCENE_CLONES[name][:2],'bad particle methods '+name)
+        if name=='NiPSysData':
+            require(slots[19:]==[0x3acfb0,0x3acfd0,0x63110,0x3ad020,0x3ad070] and
+                    image.data[slots[20]:slots[20]+5]==bytes.fromhex('66 8b 41 48 c3'),
+                    'bad active particle count')
+        entries.update(slots)
+    return sorted(entries)

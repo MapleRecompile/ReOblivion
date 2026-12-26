@@ -1601,5 +1601,10 @@
     "kind": "particle-scene",
     "sourceRva": "0x00300909",
     "evidence": "The scene walk passes time and the controller flag to each child through slot 24. NiParticleSystem invokes slot 29 before the shared update and overrides both transform and bound computation. Its destructor releases the two embedded lists before the geometry base."
+  },
+  {
+    "kind": "particle-methods",
+    "sourceRva": "0x00347ED1",
+    "evidence": "Geometry copying reads slot 20 of NiPSysData before accessing the vertex array. The count is a uint16 at +48 hex. Particle modifiers and emitters install the reviewed tables with the same factory and clone descriptors as their NiStream types."
   }
 ]

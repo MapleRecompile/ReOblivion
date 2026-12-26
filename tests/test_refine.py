@@ -3143,6 +3143,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_particle_methods(self):
+        from tools.analyze.nif import particle_methods, PARTICLE_TABLES, TYPES
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='particle-methods')
+        spans=[(0x347ec3,0x347edf)]+[(TYPES[n][5],TYPES[n][5]+6) for n in PARTICLE_TABLES]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return particle_methods(im,row,original_instructions(im,starts,mapping))
+        self.assertTrue(set([0x3acfd0,0x3ad020,0x3ad070,0x3a9100,0x3a0820,0x361a10])<=set(verify(image)))
+        for at in (0x347ed3,0x347ed8,0x3acfd3,0x649850,0x649860,0x648958,0x640e38,0x3ad46c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
