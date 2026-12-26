@@ -72,3 +72,27 @@ for (const scale of [1,2,0.5]) {
   assert.deepEqual([get(0xb4d7f8),get(0xb4d7fc),get(0xb4d788)],[0,0,0]);
 }
 console.log('MOPP to packed shape bounds, rotation, tolerance and scale restoration passed');
+
+// Wrap the same MOPP shape in the character phantom. A world tolerance of 1
+// should reproduce the half-unit margin above, without changing the transform.
+const phantom=obj,wrapped=obj+1024,world=obj+1152,info=obj+1280;
+const memory=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
+memory.copyWithin(wrapped,tree,tree+32);
+memory.copyWithin(wrapped+64,child,child+64);
+put(wrapped+12,wrapped+64);
+memory.copyWithin(phantom+0x70,matrix,matrix+64);
+put(phantom,0xa4bdd8);
+put(phantom+8,world);
+put(world+0x74,info);
+put(phantom+20,wrapped);
+for (const tolerance of [1,0,2]) {
+  floats(info+8,[tolerance]);
+  memory.fill(0xcd,out,out+32);
+  invoke(get(get(phantom)+20),[out]);
+  const margin=tolerance/2;
+  assert.deepEqual(read3(out),[1.75-margin,7.75-margin,10.75-margin]);
+  assert.deepEqual(read3(out+16),[17.25+margin,20.25+margin,14.25+margin]);
+  assert.deepEqual([get(out-4),get(out+32)],[0xabababab,0xabababab]);
+  assert.deepEqual(memory.slice(phantom+0x70,phantom+0xb0),memory.slice(matrix,matrix+64));
+}
+console.log('phantom to MOPP bounds, world tolerance and transform passed');

@@ -333,3 +333,24 @@ def pair_listener(image,row,ins):
         ('mov','eax, dword ptr [ecx]'),('push','esi'),('call','dword ptr [eax + 0xc]'),
         ('add','esi, 8')],'bad removed pair dispatch')
     return [0x3c8d90,0x3c8df0]
+
+
+def phantom_bounds(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3d3838 and ins(site-9)==('call','0x753690') and
+            ins(site)==('mov','dword ptr [esi], 0xa4bdd8') and
+            ins(site+8)==('mov','dword ptr [esi + 0x120], eax') and
+            ins(site+20)==('mov','dword ptr [esi + 0x128], 0x80000000') and
+            word(image.data,0x64bdd8+20)==0x753540,'bad phantom constructor')
+    require([ins(a) for a in (0x39d8b8,0x39d8bb,0x39d8c1,0x39d8c5,0x39d8c6,0x39d8c8)]==[
+        ('mov','esi, dword ptr [ebp + 0xc]'),('mov','edx, dword ptr [esi]'),
+        ('lea','eax, [esp + 0x20]'),('push','eax'),('mov','ecx, esi'),
+        ('call','dword ptr [edx + 0x14]')],'bad phantom bounds call')
+    require(word(image.data,0x5eb534)==0x3f000000 and code(image,0x753540,0x75356b)==[
+        ('push','esi'),('mov','esi, dword ptr [esp + 8]'),('mov','eax, ecx'),
+        ('mov','ecx, dword ptr [eax + 0x14]'),('mov','edx, dword ptr [ecx]'),
+        ('push','esi'),('mov','esi, dword ptr [eax + 8]'),('mov','esi, dword ptr [esi + 0x74]'),
+        ('fld','dword ptr [esi + 8]'),('push','ecx'),('fmul','dword ptr [0x9eb534]'),
+        ('add','eax, 0x70'),('fstp','dword ptr [esp]'),('push','eax'),
+        ('call','dword ptr [edx + 0xc]'),('pop','esi'),('ret','4')],'bad phantom shape bounds')
+    return [0x353540]

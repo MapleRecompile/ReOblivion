@@ -1607,5 +1607,10 @@
     "kind": "particle-methods",
     "sourceRva": "0x00347ED1",
     "evidence": "Geometry copying reads slot 20 of NiPSysData before accessing the vertex array. The count is a uint16 at +48 hex. Particle modifiers and emitters install the reviewed tables with the same factory and clone descriptors as their NiStream types."
+  },
+  {
+    "kind": "havok-phantom-bounds",
+    "sourceRva": "0x003D3838",
+    "evidence": "Simple shape phantom constructor installs A4BDD8. World dispatch at 79D8C8 calls slot 5, passing the bounds destination. The method forwards its embedded transform and half the world tolerance to shape slot 3."
   }
 ]
