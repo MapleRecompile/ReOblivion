@@ -73,11 +73,13 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
 
 在上述命令末尾追加 `--unregistered-graph` 可复现[主菜单跟踪](../reports/tes4-1.0.228-cb6aa2fb/menu-local-trace.json)。只有这条诊断路径会对已核对的 FilterGraph 类和 IGraphBuilder 接口返回 `REGDB_E_CLASSNOTREG` 并清空输出指针。其他 COM 激活仍保留诊断。原版走自身失败分支，随后查询模块版本和隔离用户目录下的 `Saves\*.ess`。该目录为空，尚未接入存档持久化。
 
-这次停止后识别到一个 MainMenu（1044），七个不同控件的编号为 2 至 8。它们沿父链回到同一个 TileMenu，根节点反向引用该菜单。HUDMainMenu（1004）的 13 个控件仍在。模拟显示累计收到 102 次 Present、3,385 次索引绘制，其中 95 次启用裁剪。计数覆盖整个启动过程。下一处调用位于 00576D29，经 HUDMainMenu 虚表 00A284C4 的 +0x2C 槽跳到未映射的 005996F0，返回地址 00576D2C。下一步需核对这个菜单更新入口，再验证浏览器实际显示、输入和连续 120 帧。
+这次运行使用 351,379 个基本块的构建。停止后识别到一个 MainMenu（1044），七个不同控件的编号为 2 至 8。它们沿父链回到同一个 TileMenu，根节点反向引用该菜单。HUDMainMenu（1004）的 13 个控件仍在。模拟显示累计收到 141 次 Present、4,151 次索引绘制，其中 96 次启用裁剪。计数覆盖整个启动过程。`frames.menu` 记录首次请求 FilterGraph 后最多 12 次呈现，每行依次为累计呈现次数、本帧索引绘制数和累计颜色清除次数。第 102 次呈现只有清屏，随后记录的 11 帧各含 19 次绘制。
+
+菜单更新入口 005996F0 已编译。当前在 0070F73C 读取 39 个类型的 NiStream 时，索引 5 选择的 bhkConvexVerticesShape 工厂 007998F0 仍未映射。该表还包含 bhkSimpleShapePhantom、bhkSPCollisionObject 和 NiPSysCylinderEmitter。下一步需要核对这些工厂的构造及链接槽。
 
 ## ESP 记录覆盖
 
-[Chrome 打包结果](../reports/tes4-1.0.228-cb6aa2fb/override-streamed.json)使用与本地跟踪相同的 344,238 个基本块构建，验收在 ESP 覆盖成功时结束，未继续到 HUD 阶段。该测试沿用 `--forms` 的主文件检查并继续执行。启用 `--override` 时，[测试插件](../tests/host/test_plugin.mjs)生成 202 B 的内存文件。没有修改磁盘上的游戏、插件列表或存档。
+[Chrome 打包结果](../reports/tes4-1.0.228-cb6aa2fb/override-streamed.json)使用与首次 FilterGraph 请求跟踪相同的 344,238 个基本块构建，验收在 ESP 覆盖成功时结束，未继续到 HUD 阶段。该测试沿用 `--forms` 的主文件检查并继续执行。启用 `--override` 时，[测试插件](../tests/host/test_plugin.mjs)生成 202 B 的内存文件。没有修改磁盘上的游戏、插件列表或存档。
 
 ```sh
 node tests/host/input.mjs --override --bc

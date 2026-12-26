@@ -1,7 +1,7 @@
 {
-  "wasmSha256": "57fc1d3437c2a2d15531302cf8d7ce9d36c42cb393e9a2ee9a6a693305c4d5d9",
+  "wasmSha256": "5223d55ddc9fba79f6c7d6b51e53f686035f02147ef525bbc1ab0f6d28f04a8c",
   "plugin": "Check.esp",
-  "presentCalls": 102,
+  "presentCalls": 141,
   "master": {
     "reads": 2827,
     "bytes": 28701293,
@@ -12,16 +12,51 @@
   },
   "stop": {
     "reason": "unmapped",
-    "pc": "0x5996f0",
-    "site": "0x5996f0",
-    "candidates": [
-      {
-        "ptr": "0x10763c00",
-        "base": "0xa284c4",
-        "offset": 44
-      }
+    "pc": "0x7998f0",
+    "site": "0x7998f0",
+    "factories": [
+      "0x7028c0",
+      "0x718a40",
+      "0x741300",
+      "0x729f70",
+      "0x6fc960",
+      "0x7998f0",
+      "0x756930",
+      "0x766040",
+      "0x72bff0",
+      "0x6fff50",
+      "0x73d980",
+      "0x6ffad0",
+      "0x776ac0",
+      "0x781ca0",
+      "0x730570",
+      "0x765200",
+      "0x7a7830",
+      "0x75f230",
+      "0x788360",
+      "0x7886f0",
+      "0x6fa730",
+      "0x6f3b40",
+      "0x72cf20",
+      "0x6fc220",
+      "0x7ad440",
+      "0x7af450",
+      "0x762530",
+      "0x770a40",
+      "0x7aa6a0",
+      "0x7adb20",
+      "0x784720",
+      "0x763700",
+      "0x76b480",
+      "0x7a9180",
+      "0x7ae1e0",
+      "0x761ef0",
+      "0x73e800",
+      "0x7835c0",
+      "0x730ad0"
     ],
-    "returnPC": "0x576d2c"
+    "candidates": [],
+    "returnPC": "0x70f740"
   },
   "source": "local image",
   "display": "mock",
@@ -49,13 +84,13 @@
   ],
   "pageReuse": {
     "pageBytes": 65536,
-    "touches": 3753,
-    "unique": 995,
+    "touches": 3828,
+    "unique": 1008,
     "files": {
       "data/oblivion.esm": 722,
       "oblivion_default.ini": 1,
-      "data/oblivion - meshes.bsa": 27,
-      "data/oblivion - textures - compressed.bsa": 80,
+      "data/oblivion - meshes.bsa": 29,
+      "data/oblivion - textures - compressed.bsa": 91,
       "data/oblivion - sounds.bsa": 4,
       "data/oblivion - voices1.bsa": 28,
       "data/oblivion - voices2.bsa": 37,
@@ -65,18 +100,18 @@
     "lru": [
       {
         "pages": 512,
-        "reloads": 4,
-        "hits": 2754
+        "reloads": 5,
+        "hits": 2815
       },
       {
         "pages": 1024,
         "reloads": 0,
-        "hits": 2758
+        "hits": 2820
       },
       {
         "pages": 1536,
         "reloads": 0,
-        "hits": 2758
+        "hits": 2820
       }
     ]
   },
@@ -110,8 +145,70 @@
   ],
   "frames": {
     "colorClears": 1,
-    "depthStencilClears": 101,
-    "draws": 3385,
-    "scissored": 95
+    "depthStencilClears": 140,
+    "draws": 4151,
+    "scissored": 96,
+    "menu": [
+      [
+        102,
+        0,
+        1
+      ],
+      [
+        103,
+        19,
+        1
+      ],
+      [
+        104,
+        19,
+        1
+      ],
+      [
+        105,
+        19,
+        1
+      ],
+      [
+        106,
+        19,
+        1
+      ],
+      [
+        107,
+        19,
+        1
+      ],
+      [
+        108,
+        19,
+        1
+      ],
+      [
+        109,
+        19,
+        1
+      ],
+      [
+        110,
+        19,
+        1
+      ],
+      [
+        111,
+        19,
+        1
+      ],
+      [
+        112,
+        19,
+        1
+      ],
+      [
+        113,
+        19,
+        1
+      ]
+    ]
   }
 }
