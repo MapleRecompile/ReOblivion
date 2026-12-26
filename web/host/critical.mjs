@@ -40,5 +40,6 @@ export function criticalSections(guest) {
     sync(p,r);
     return {eax:1};
   }
-  return {call, words: name=>words.get(name), count:()=>records.size};
+  return {call, words: name=>words.get(name), count:()=>records.size,
+    available:(p,id)=>!records.get(p)?.owner || records.get(p).owner===id};
 }

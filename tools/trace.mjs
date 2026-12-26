@@ -73,7 +73,7 @@ mark('stop');
 const trail=Array.from({length:Math.min(serial,history.length)},(_,i)=>
   history[(Math.max(0,serial-history.length)+i)%history.length]);
 stop.registers=[...runtime.registers];
-stop.thread=1;
+stop.thread??=runtime.stats().threads?.active??1;
 if (stop.site>=0x400000 && stop.site<0xb59000) stop.siteRva=stop.site-0x400000;
 if (stop.reason==='unmapped') {
   // This short search can cross into an adjacent table. It identifies leads

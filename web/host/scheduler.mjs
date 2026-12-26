@@ -1,0 +1,109 @@
+import {callbackStack} from './callbacks.mjs';
+
+// One CPU and one JS event loop. Switch only between host turns. A blocked
+// call retains EIP and the entire stack frame until its own thread retries it.
+export function scheduler(w,guest,locals,threads,critical,time) {
+  const {main,tasks}=threads;
+  const regs=new Uint32Array(w.memory.buffer,w.regs(),9);
+  const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
+  const get=p=>view.getUint32(p,true);
+  let current=main,turns=0,switches=0,exits=0;
+  main.callbacks=callbackStack(w,guest,locals.teb(1));
+  function select(task) {
+    if (current!==task) {
+      if (!w.thread_switch(task.slot)) throw Error('invalid guest switch');
+      current=task;
+      switches++;
+      if (!task.callbacks) {
+        task.callbacks=callbackStack(w,guest,locals.teb(task.id),task.id);
+        task.end=regs[4]+8;
+      }
+    }
+    turns=0;
+  }
+  function runnable(t,now) {
+    if (t.suspended) return false;
+    const r=t.wait;
+    if (!r) return true;
+    if (r.reason==='io') return r.settled;
+    if (r.owner) return critical.available(r.address,t.id);
+    return now>=r.deadline || threads.ready(r.handle);
+  }
+  function idle(now) {
+    let deadline=Infinity;
+    const pending=[];
+    for (const t of tasks.values()) {
+      if (t.suspended) continue;
+      if (t.wait?.ready) pending.push(t.wait.ready);
+      if (t.wait?.deadline<deadline) deadline=t.wait.deadline;
+    }
+    if (!pending.length && deadline===Infinity)
+      return {reason:'deadlock',thread:current.id,pc:w.pc()>>>0,threads:stats().tasks};
+    let timer;
+    if (deadline<Infinity) pending.push(new Promise(resolve=>{
+      timer=setTimeout(resolve,Math.min(2147483647,Math.ceil((deadline-now)/1000)));
+    }));
+    return {reason:'io',thread:current.id,pc:w.pc()>>>0,
+      ready:Promise.race(pending).finally(()=>clearTimeout(timer))};
+  }
+  function before() {
+    if (!current.wait && !current.suspended &&
+        (tasks.size===1 || turns<Math.max(4,32+2*current.priority))) return;
+    const now=time.microseconds();
+    let next;
+    for (const t of tasks.values()) {
+      if (!runnable(t,now)) continue;
+      if (t.id>current.id) { next=t; break; }
+      next??=t;
+    }
+    if (!next) return idle(now);
+    select(next);
+    const wait=next.wait;
+    if (wait?.failed) throw wait.error;
+    next.wait=undefined;
+  }
+  function after(r) {
+    const t=current;
+    r.thread=t.id;
+    if (tasks.size===1 && !t.suspended && r.reason!=='wait') return r;
+    t.pc=w.pc()>>>0;
+    t.site=r.site;
+    t.esp=regs[4];
+    turns++;
+    if (r.reason==='returned' && t!==main) {
+      const code=regs[0];
+      if (t.esp!==t.end || get(locals.teb(t.id))!==0xffffffff || (w.flags()&0x400))
+        throw Error('corrupt thread return');
+      select(main);
+      threads.retire(t,code);
+      exits++;
+      return {...r,reason:'thread-exit',eax:code,handled:true};
+    }
+    if (r.reason==='io' || r.reason==='wait') {
+      const wait=t.wait={...r};
+      if (r.reason==='io') {
+        wait.ready=r.ready.then(()=>{wait.settled=true;},error=>{
+          wait.failed=wait.settled=true;
+          wait.error=error;
+        });
+      }
+      return {...r,reason:'budget',blocked:r.reason};
+    }
+    if (r.reason==='budget' || (r.handled && ['kernel32.dll!Sleep','kernel32.dll!CreateThread',
+        'kernel32.dll!ResumeThread','kernel32.dll!ReleaseSemaphore'].includes(r.symbol))) turns=Infinity;
+    return r;
+  }
+  function stats() {
+    return {switches,exits,active:current.id,handles:threads.count(),tasks:[...tasks.values()].map(t=>{
+      const {id,slot,priority,suspended,start,site,wait}=t;
+      const pc=t===current?w.pc()>>>0:t.pc??start;
+      const esp=t===current?regs[4]:t.esp;
+      const stack=[];
+      for (let i=0;esp>=65536 && esp+4*i+4<=guest.length && i<8;i++) stack.push(get(esp+i*4));
+      return {id,slot,priority,suspended,start,site,pc,esp,stack,depth:t.callbacks?.depth()??0,
+        wait:wait&&{reason:wait.reason,symbol:wait.symbol,handle:wait.handle,owner:wait.owner,
+                   address:wait.address,deadline:wait.deadline}};
+    })};
+  }
+  return {before,after,stats,current:()=>current};
+}

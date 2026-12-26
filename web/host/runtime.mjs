@@ -3,6 +3,8 @@ import {directSound} from './dsound.mjs';
 import {inputEvents} from './input_events.mjs';
 import {guestCom} from './com.mjs';
 import {directInput} from './dinput.mjs';
+import {scheduler} from './scheduler.mjs';
+import {threadHandles} from './threads.mjs';
 import {callbackStack} from './callbacks.mjs';
 import {windowClasses} from './windows.mjs';
 import {fileSearch} from '../vfs/search.mjs';
@@ -43,7 +45,8 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const sync=semaphores(guest,time);
   const config=profileServices(guest,profile);
   const hive=registry(guest);
-  const files=readFiles(guest,profile,process,sync);
+  const threads=w.thread_prepare?threadHandles(w,guest,layout,locals,time,sync):undefined;
+  const files=readFiles(guest,profile,process,threads??sync);
   const search=fileSearch(guest,profile);
   const gui=windowClasses(guest);
   const com=guestCom(guest,layout);
@@ -51,7 +54,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const input=directInput(com,gui.windows,events);
   const sound=directSound(com,gui.windows);
   const graphics=direct3D(com,graphicsProfile,gui.windows,heaps.reserve);
-  const providers=[...services,graphics.provider,com.ole,input.provider,sound.provider,gui.user,gui.gdi,files,search,hive,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
+  const providers=[...services,graphics.provider,com.ole,input.provider,sound.provider,gui.user,gui.gdi,files,search,hive,...(threads?[threads]:[]),sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   providers.push(modules.provider);
@@ -67,11 +70,18 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   mark?.('attach');
   const host=startupHost(w,table,{version,heaps,critical,modules,locals,
     services:providers});
-  const callbacks=callbackStack(w,guest,locals.teb(1));
+  const scheduling=threads?scheduler(w,guest,locals,threads,critical,time):undefined;
+  const single=threads?null:{id:1,callbacks:callbackStack(w,guest,locals.teb(1))};
   const calls=new Map();
   const stops=['budget','returned','import','unmapped','invalid','int3','rdtsc','cpuid','seh','div-error','unexpected-return'];
   function step(budget=4096) {
     if (!Number.isInteger(budget) || budget<1 || budget>1e6) throw RangeError('block budget');
+    if (!scheduling) return execute(budget,single);
+    const idle=scheduling.before();
+    if (idle) return idle;
+    return scheduling.after(execute(budget,scheduling.current()));
+  }
+  function execute(budget,{id,callbacks}) {
     const reason=w.run(budget);
     const pc=w.pc()>>>0, site=w.last()>>>0, esp=registers[4];
     if ((reason===6 || reason===7) && resumeQuery(w,registers,time,pc,reason)) {
@@ -88,7 +98,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     if (w.dynamic_base && pc>=w.dynamic_base() && pc<w.dynamic_base()+65536 &&
         pc>=w.dynamic_base()+16*(table.length-imports.length))
       return {reason:'unbound-dynamic-stub',pc,site,esp};
-    const result=host.handle();
+    const result=host.handle(id);
     if (result.sequence) return callbacks.start({site,...result});
     if (result.handled) calls.set(result.symbol,(calls.get(result.symbol)??0)+1);
     return {site,esp,...result};
@@ -98,14 +108,15 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     for (let i=0;i<limit;i++) {
       const result=step(blockBudget);
       observe?.(result);
-      if (!result.handled) return result;
+      if (!result.handled && !result.blocked) return result;
     }
     return {reason:'call-budget',pc:w.pc()>>>0};
   }
   function stats() {
+    const {callbacks}=scheduling?.current()??single;
     return {calls:Object.fromEntries(calls),heap:heaps.stats(),criticalSections:critical.count(),
             virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count(),
-            renderState:graphics.stateStats(),textures:graphics.textureStats(),libraries:modules.references(),com:com.stats(),apartments:com.apartments(),sound:sound.stats(),input:input.stats(),callbackDepth:callbacks.depth(),threadNames:locals.names(),windows:[...gui.windows.values()].map(win=>({...win}))};
+            renderState:graphics.stateStats(),textures:graphics.textureStats(),libraries:modules.references(),com:com.stats(),apartments:com.apartments(),sound:sound.stats(),input:input.stats(),callbackDepth:callbacks.depth(),threads:scheduling?.stats(),threadNames:locals.names(),windows:[...gui.windows.values()].map(win=>({...win}))};
   }
   return {step,run,stats,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,profileIni:config.snapshot,guest,view,registers,locals};
 }

@@ -3,7 +3,7 @@
 export const XP_FIXTURE = Object.freeze({ major: 5, minor: 1, build: 2600, platform: 2,
                                          servicePack: 'Service Pack 3' });
 
-export function startupHost(w, imports, { version, heaps, modules, critical, thread=1, locals, services=[] } = {}) {
+export function startupHost(w, imports, { version, heaps, modules, critical, thread:defaultThread=1, locals, services=[] } = {}) {
   const stubs = new Map();
   const providers = [heaps,critical,locals,...services].filter(Boolean);
   const absentXP = new Set(['FlsAlloc','FlsGetValue','FlsSetValue','FlsFree']);
@@ -40,7 +40,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     throw Error('invalid guest version fixture');
   const info = version && Object.freeze({ ...version });
 
-  function handle() {
+  function handle(thread=defaultThread) {
     if (w.stop_reason() !== 2) throw Error('no pending host call');
     const pc = w.pc() >>> 0;
     const slot = stubs.get(pc);
@@ -68,7 +68,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
         if (result.pending==='io') return {...pending('io'),ready:result.ready};
         if (result.pending==='wait') return {...pending('wait'),handle:result.handle,deadline:result.deadline};
         if (result.pending) return pending(result.pending);
-        if (result.waitFor) return { ...pending('wait'), owner:result.waitFor };
+        if (result.waitFor) return { ...pending('wait'), owner:result.waitFor,address:args[0] };
         if (result.error !== undefined) {
           if (!locals) throw Error('missing thread error state');
           locals.setError(thread,result.error);

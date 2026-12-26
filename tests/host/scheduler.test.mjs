@@ -1,0 +1,114 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {criticalSections} from '../../web/host/critical.mjs';
+import {scheduler} from '../../web/host/scheduler.mjs';
+import {threadHandles} from '../../web/host/threads.mjs';
+import {semaphores} from '../../web/host/semaphore.mjs';
+
+// Single shared CPU window, as exported by the Wasm driver. The companion
+// thread_context test checks the actual switching code with a pending RDTSC.
+function fixture() {
+  const memory={buffer:new ArrayBuffer(0x50000)};
+  const guest=new Uint8Array(memory.buffer),view=new DataView(memory.buffer);
+  const put=(p,v)=>view.setUint32(p,v,true);
+  const regs=new Uint32Array(memory.buffer,0,9);
+  const teb=id=>0x10000*id, sp=id=>teb(id)+0x7f00;
+  for (const id of [1,2]) {
+    put(teb(id),0xffffffff);
+    put(teb(id)+4,teb(id)+0x8000);
+    put(teb(id)+8,teb(id)+0x4000);
+    put(sp(id),0x20000);
+  }
+  regs[4]=sp(1);
+  const w={memory,regs:()=>0,cpu_bytes:()=>424,pc:()=>regs[8],flags:()=>0x202,
+    thread_entry:()=>1,thread_prepare:()=>teb(2),thread_retire:()=>1,
+    thread_switch(slot){regs[4]=sp(slot+1);return 1;}};
+  let now=0;
+  const locals={teb,attach(){},detach(){}},time={microseconds:()=>now};
+  const sem=semaphores(guest,time),critical=criticalSections(guest);
+  const threads=threadHandles(w,guest,{threadSlots:2,stackReserve:1<<20},locals,time,sem);
+  const q=scheduler(w,guest,locals,threads,critical,time);
+  const run=id=>{assert.equal(q.before(),undefined);assert.equal(q.current().id,id);};
+  const call=(name,...args)=>{
+    const result=threads.call(name,args,q.current().id);
+    const symbol='kernel32.dll!'+name;
+    return q.after(result.pending?{...result,reason:result.pending,symbol}:{...result,handled:true,symbol});
+  };
+  const start=()=>call('CreateThread',0,0,0x475d30,0,0,0).eax;
+  return {q,run,call,start,sem,critical,regs,advance:ms=>now+=1000*ms};
+}
+
+test('parent waits for worker doing asynchronous IO, then sees its signaled exit handle',async()=>{
+  const {q,run,call,start,regs}=fixture();
+  const h=start();
+  run(2);
+  const {promise,resolve}=Promise.withResolvers();
+  assert.equal(q.after({reason:'io',ready:promise}).blocked,'io');
+  run(1);
+  assert.equal(call('WaitForSingleObject',h,0xffffffff).blocked,'wait');
+  const idle=q.before();
+  assert.equal(idle.reason,'io');
+  resolve();
+  await idle.ready;
+  run(2);
+  regs[4]+=8;
+  regs[0]=42;
+  assert.equal(q.after({reason:'returned'}).eax,42);
+  run(1);
+  assert.equal(call('WaitForSingleObject',h,0xffffffff).eax,0);
+  assert.equal(q.stats().exits,1);
+  assert.equal(call('CloseHandle',h).eax,1);
+  assert.equal(q.stats().handles,0);
+});
+
+test('semaphore and critical section wake only after a release, with no blocked retry spin',()=>{
+  const {q,run,call,start,sem,critical}=fixture();
+  const p=0x38000;
+  critical.call('InitializeCriticalSection',[p],1);
+  critical.call('EnterCriticalSection',[p],1);
+  const s=sem.call('CreateSemaphoreA',[0,0,1,0],1).eax;
+  start();
+  run(2);
+  assert.equal(call('WaitForSingleObject',s,0xffffffff).blocked,'wait');
+  run(1);
+  sem.call('ReleaseSemaphore',[s,1,0],1);
+  call('Sleep',0);
+  run(2);
+  assert.equal(call('WaitForSingleObject',s,0xffffffff).eax,0);
+  const owner=critical.call('EnterCriticalSection',[p],2).waitFor;
+  q.after({reason:'wait',owner,address:p});
+  run(1);
+  call('Sleep',0);
+  run(1);
+  critical.call('LeaveCriticalSection',[p],1);
+  q.after({reason:'budget'});
+  run(2);
+  assert.equal(critical.call('EnterCriticalSection',[p],2).eax,1);
+  call('WaitForSingleObject',s,0xffffffff);
+  run(1);
+  call('WaitForSingleObject',s,0xffffffff);
+  const idle=q.before();
+  assert.equal(idle.reason,'deadlock');
+  assert.deepEqual(idle.threads.map(t=>t.wait.handle),[s,s]);
+});
+
+test('sleep and suspend release the CPU, failed async operations return to their original thread',async()=>{
+  const {q,run,call,start,advance}=fixture();
+  const h=start();
+  run(2);
+  call('Sleep',5);
+  run(1);
+  call('SuspendThread',h);
+  advance(6);
+  call('Sleep',0);
+  run(1);
+  call('ResumeThread',h);
+  run(2);
+  assert.equal(call('Sleep',5).eax,0);
+  q.after({reason:'io',ready:Promise.reject(Error('read failed'))});
+  run(1);
+  await Promise.resolve();
+  call('Sleep',0);
+  assert.throws(q.before,/read failed/);
+  assert.equal(q.current().id,2);
+});
