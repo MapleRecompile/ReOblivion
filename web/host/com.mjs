@@ -83,6 +83,20 @@ export function guestCom(guest,layout) {
       if (slot.index===2) return {eax:core.drop(obj.identity.ptr)};
       return obj.run(slot.name,args.slice(1),thread,frame)??{pending:'unimplemented COM method'};
     }};
-  return {define,bind,make,provider,span,guid,get,put,guest,view,
+  const apartments=new Map();
+  const ole={dll:'ole32.dll',words:n=>n==='CoInitialize'?1:n==='CoUninitialize'?0:undefined,
+    call(name,[reserved],thread) {
+      const depth=apartments.get(thread)??0;
+      if (name==='CoInitialize') {
+        if (reserved) return 0x80070057;
+        apartments.set(thread,depth+1);
+        return depth?1:0;
+      }
+      if (!depth) return {pending:'unbalanced CoUninitialize'};
+      if (depth===1) apartments.delete(thread);
+      else apartments.set(thread,depth-1);
+      return 0;
+    }};
+  return {define,bind,make,provider,ole,apartments:()=>Object.fromEntries(apartments),span,guid,get,put,guest,view,
     stats:()=>Array.from(core.objects,([ptr,{type,identity}])=>({ptr,type,refs:core.objects.get(identity.ptr).refs}))};
 }

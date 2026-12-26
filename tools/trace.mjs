@@ -86,6 +86,16 @@ if (['kernel32.dll!GetFileAttributesA','kernel32.dll!CreateFileA','kernel32.dll!
   const end=data.indexOf(0);
   if (end>0) stop.path=new TextDecoder().decode(data.subarray(0,end));
 }
+if (stop.symbol==='ole32.dll!CoCreateInstance') {
+  const guid=p=>{
+    if (p<65536 || p+16>runtime.guest.length) return;
+    const bytes=runtime.guest.subarray(p,p+16);
+    return [[3,2,1,0],[5,4],[7,6],[8,9],[10,11,12,13,14,15]].map(
+      indices=>indices.map(i=>bytes[i].toString(16).padStart(2,'0')).join('')).join('-');
+  };
+  stop.clsid=guid(stack[1]);
+  stop.iid=guid(stack[4]);
+}
 if (stop.symbol==='advapi32.dll!RegOpenKeyExA') {
   const name=runtime.guest.subarray(stack[2],stack[2]+260);
   const end=name.indexOf(0);

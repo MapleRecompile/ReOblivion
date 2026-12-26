@@ -63,3 +63,18 @@ test('secondary interface pointers share one IUnknown and disposal lifetime',()=
   assert.equal(api.get(view),0);
   assert.deepEqual(api.stats(),[]);
 });
+
+test('each successful COM initialization needs one matching thread-local release',()=>{
+  const api=guestCom(new Uint8Array(0x90000),{regions:{callbacks:{startVA:0x50000,endVA:0x90000}}});
+  const call=api.ole.call;
+  assert.equal(call('CoInitialize',[1],1),0x80070057);
+  assert.equal(call('CoInitialize',[0],1),0);
+  assert.equal(call('CoInitialize',[0],1),1);
+  assert.equal(call('CoInitialize',[0],2),0);
+  assert.equal(call('CoUninitialize',[],1),0);
+  assert.deepEqual(api.apartments(),{1:1,2:1});
+  assert.equal(call('CoUninitialize',[],1),0);
+  assert.ok(call('CoUninitialize',[],1).pending);
+  assert.equal(call('CoUninitialize',[],2),0);
+  assert.deepEqual(api.apartments(),{});
+});
