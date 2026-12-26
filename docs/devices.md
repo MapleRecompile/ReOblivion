@@ -1,0 +1,43 @@
+# 从虚拟窗口到 D3D9 设备请求
+
+使用经典版 1.0.228 的本地镜像。沿用 [H1 的 1 GiB 地址空间和构建流程](host.md#h1-首次设备调用)。本阶段在 277,625 个入口的候选上补译 834 个入口，共 278,459 个。1 GiB 是客体地址空间大小。下载量、解压后缓存和浏览器内存须分别测量。
+
+## 复现
+
+先按 [README](../README.md) 安装锁定的 RecompCore。宿主直接导入 `third_party/RecompCore/web/com.mjs`，此文件必须在本机存在。下列 Node 命令使用已生成的 `build/post/oblivion.wasm` 和对应的 `generated/post/initializers/initializers.json`。改动入口证据后两者一起重建。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+node tests/host/device_filter.mjs
+node tests/host/input_devices.mjs
+node tests/host/input.mjs
+node tests/host/input.mjs --devices
+node tests/host/input.mjs --graphics
+node tests/host/input.mjs --graphics --bc
+node tests/host/input.mjs --graphics --vanilla
+```
+
+最后一个命令省略 Plugins.txt。默认只列出 Oblivion.esm。两种配置均能到达创建请求，尚未验证加载 Mod 后的实际画面或存档。
+
+浏览器需要[打包和解码依赖](browser-assets.md)。前三个测试中只有最后一个使用游戏文件。报告仅保存计数、参数与摘要。加 `--report` 会替换对应报告。
+
+```sh
+chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+.venv/bin/python -m tools.accept_input --chrome "$chrome"
+.venv/bin/python -m tools.accept_graphics --chrome "$chrome"
+.venv/bin/python -m tools.accept_winmain --chrome "$chrome" --image "$REOBLIVION_IMAGE" --packed --graphics
+```
+
+## 执行顺序及验收边界
+
+1. 窗口回调完成后，原版程序通过 DirectInput8Create 获得 COM 接口。接口有独立的客体虚表，同一对象的视图共享 IUnknown 身份及引用计数。私有方法不经 GetProcAddress 公开。补译的枚举回调 00403AD0 收到鼠标和键盘两条描述，分别返回继续枚举。键盘配置为 256 字节、32 条缓冲事件，鼠标为 20 字节。测试校验九次方法调用、窗口句柄、格式和对象指针。
+2. 默认检查在 dsound.dll 序号 11 前暂停。加 `--devices` 后核对 [DirectSoundCreate8](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ee416762(v=vs.85))、协作级别、主缓冲与 3D 监听器，再停在 CoInitialize。原版第二次 GetCaps 的长度为零，测试要求失败并保留原始返回值。序号对应关系见 [Wine 导出表](https://github.com/wine-mirror/wine/blob/master/dlls/dsound/dsound.spec)。目前还没有次级缓冲、混音和播放。
+3. `--graphics` 继续完成线程 COM 初始化，动态加载 D3D9。第一次 [Direct3DCreate9](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-direct3dcreate9) 枚举后释放，第二次持有设备创建所需的接口。虚拟桌面为 1024×768，提供 640×480、800×600 和 1024×768 三种模式。缺少首个模式时，原版配置验证失败，程序会跳过图形初始化。保留原版验证分支与配置文件。
+4. [入口证据](../profiles/tes4-1.0.228-cb6aa2fb/post-window.json)核对 WinMain 的工厂注册、空指针保护和间接调用，再核对旧配置释放时两个虚表的第一个槽。对应的负例测试会改动表地址、调用位置、成员偏移等，确认导出器拒绝不一致的目标。
+5. 在 006CF167 的 CreateDevice 保留栈帧，返回地址为 006CF1A0。校验适配器 0、HAL、窗口、标志 0x54、空输出值和 14 个显示参数。请求为全屏 640×480、X8R8G8B8、一个后缓冲、无多重采样、自动 D24S8 深度模板、刷新率默认、呈现间隔 1。此前执行了 6 次模式枚举、35 次格式检查、193 次多重采样检查。核对数据见[浏览器报告](../reports/tes4-1.0.228-cb6aa2fb/graphics-streamed.json)。
+
+## 单独验证的输入与 GPU 行为
+
+输入测试覆盖[获取设备](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ee417818(v=vs.85))、失焦、按键扫描码、相对位移、滚轮、查看缓冲与溢出。浏览器测试通过 `attachInput` 验证画布焦点和事件转发。原版启动到此仍未获取设备，尚需将输入、窗口消息和游戏主循环一起验证。
+
+[WebGPU 读回测试](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)组合两种颜色格式和两种深度格式，执行 20 次合成绘制，核对 256 个像素，覆盖遮挡、字形覆盖率混合、BC1 采样和二次采样渲染目标。本机 Chrome 支持 BC，Node 的 `--bc` 只模拟这个能力开关。探测结束即释放设备。后续 G1.1 还需为原版调用创建实际设备，验证交换链、Reset 和 Present，再开始统计游戏帧时间。

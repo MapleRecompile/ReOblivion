@@ -129,7 +129,7 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json --
 
 ## H1 首次设备调用
 
-当前 `post` 在 1 GiB 布局上增加 808 个入口，合计 278,433 个入口、211 个 C++ 分片。沿用上文的导出和构建命令。如果保留了早期快照，先将旧的 `generated/post` 与 `build/post` 归档到不同位置，避免覆盖。
+H1 报告所用的 `post` 在 1 GiB 布局上增加 808 个入口，合计 278,433 个入口、211 个 C++ 分片。沿用上文的导出和构建命令。如果保留了早期快照，先将旧的 `generated/post` 与 `build/post` 归档到不同位置，避免覆盖。
 
 在仓库根目录运行以下命令。浏览器使用[分块启动验证](browser-assets.md)的依赖。独立运行 Node 时可以省略 `--browser-report`。验证本地新版本时，先重新生成同一 Wasm 的浏览器报告。
 
@@ -158,6 +158,6 @@ node tests/host/load_icon.mjs --window
 
 同步回调把挂起的导入帧和完整 CPU 状态保存在宿主，实参和临时结构放在客体栈上。普通执行循环处理回调内的导入和预算让出。返回时检查非易失寄存器、调用栈、方向标志和 SEH 链，再恢复调用者。嵌套测试还注入一次原调用帧损坏，确认无法继续提交。
 
-`tools/trace.mjs` 不设置设备检查点，报告首个实际停点、构建及 ABI 摘要、初始化时间、最近 128 个宿主与执行事件、线程、栈窗口与读取量。这个事件历史不包含每条纯客体基本块。跟踪信息留在本机。下一步核对输入接口的 COM 生命周期、键鼠设备、数据格式和获取状态。还没有可操作窗口、渲染或帧率数据。
+`tools/trace.mjs` 不设置设备检查点，报告首个实际停点、构建及 ABI 摘要、初始化时间、最近 128 个宿主与执行事件、线程、栈窗口与读取量。这个事件历史不包含每条纯客体基本块。跟踪信息留在本机。后续的 [COM、键鼠、音频和显卡初始化](devices.md)有单独的可复现检查点。
 
 接口参考包括 [Win32 文件查询结构](https://learn.microsoft.com/en-us/windows/win32/api/minwinbase/ns-minwinbase-win32_find_dataa)、[窗口创建](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-createwindowexa)、[句柄复制](https://learn.microsoft.com/en-us/windows/win32/api/handleapi/nf-handleapi-duplicatehandle)和 [MSVC 线程命名约定](https://learn.microsoft.com/en-us/visualstudio/debugger/how-to-set-a-thread-name-in-native-code?view=vs-2022)。

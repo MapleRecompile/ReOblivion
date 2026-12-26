@@ -6,7 +6,9 @@
 
 经典版 1.0.228 的补译候选有 277,625 个入口。两次独立编译得到[同一个 Wasm](reports/tes4-1.0.228-cb6aa2fb/refined-wasm-abi.json)。Node 与 Chrome Worker 都已从 PE 入口通过 C/C++ 初始化、进入 WinMain、从原版模板创建临时配置并执行到首次窗口查询。个人配置仅存放在内存。还没有渲染游戏画面或验证 60 FPS。
 
-[1 GiB 试验版本](docs/host.md#h1-首次设备调用)已从原版入口读取六个 BSA 的目录数据，创建虚拟窗口，并完成七次原版窗口回调。三次独立 Node 冷启动、一次无插件列表对照和 Chrome Worker 均到达 [DirectInput8Create](reports/tes4-1.0.228-cb6aa2fb/first-device.json)。到这里本机回环[传输了约 17.42 MiB](reports/tes4-1.0.228-cb6aa2fb/window-streamed.json)，其中压缩资源页约 2.15 MiB。下一步是实现 DirectInput 设备接口。
+[1 GiB 试验版本](docs/host.md#h1-首次设备调用)已从原版入口读取六个 BSA 的目录数据，创建虚拟窗口，并完成七次原版窗口回调。三次独立 Node 冷启动、一次无插件列表对照和 Chrome Worker 均到达 [DirectInput8Create](reports/tes4-1.0.228-cb6aa2fb/first-device.json)。到这里本机回环[传输了约 17.42 MiB](reports/tes4-1.0.228-cb6aa2fb/window-streamed.json)，其中压缩资源页约 2.15 MiB。
+
+在此基础上，[设备初始化](docs/devices.md)已通过键鼠配置、主声缓冲与监听器初始化、显卡枚举。Node 和 Chrome Worker 都执行到原版请求创建 640×480 的 D3D9 设备。最新[分块测试](reports/tes4-1.0.228-cb6aa2fb/graphics-streamed.json)冷读 17.42 MiB，热读新增 0 B。当前只核对了创建参数，独立 WebGPU 测试使用合成画面。
 
 在已经生成下文的 A4 基线、完成环境配置后运行以下命令。
 
@@ -18,7 +20,7 @@ node tests/host/runtime.mjs
 node tests/host/image.mjs
 ```
 
-[分块启动与流量验证](docs/browser-assets.md)包括浏览器命令。该测试只在本机提供压缩引擎与默认模板，未上传到 R2。更远的启动试验和较大地址空间的构建步骤见[宿主进度](docs/host.md)。默认 512 MiB 候选在窗口查询之后无法满足全部指定地址预留。
+[分块启动与流量验证](docs/browser-assets.md)包括浏览器命令。各阶段测试在本机按需提供压缩引擎、模板及归档页，未上传到 R2。更远的启动试验和较大地址空间的构建步骤见[宿主进度](docs/host.md)。默认 512 MiB 候选在窗口查询之后无法满足全部指定地址预留。
 
 ## 直接从本地 C++ 快照构建
 
