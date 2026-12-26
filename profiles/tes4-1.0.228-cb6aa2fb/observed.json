@@ -1,0 +1,10 @@
+[
+  {
+    "rva": "0x00568012",
+    "sourceRva": "0x00568270",
+    "kind": "stored-callback",
+    "slotVA": "0x00B54654",
+    "callRva": "0x00568284",
+    "evidence": "CRT TLS allocation adapter selected after the four XP FLS probes"
+  }
+]

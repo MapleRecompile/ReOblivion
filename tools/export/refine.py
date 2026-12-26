@@ -1,0 +1,175 @@
+"""Rebuild only shards reached by reviewed new entry points, starting at a sealed A4 export."""
+from bisect import bisect_right
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+import re
+import shutil
+from tempfile import TemporaryDirectory
+import argparse
+
+from tools.analyze import pe
+from tools.analyze.pe import BASE, ROOT, PROFILE, require
+from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
+from tools.build_client import snapshot
+from tools.export import bulk, probe
+from tools.export.fp import X87Adapter
+
+
+class Extension(Graph):
+    def add(self,target,kind,source):
+        if target in self.known:
+            return
+        super().add(target,kind,source)
+
+
+def verify_seed(image,row,starts,mapping):
+    """Accept evidence only at decoded instruction boundaries in original blocks."""
+    pc=int(row['rva'],16)
+    source=int(row['sourceRva'],16)
+    def ins(r):
+        i=bisect_right(starts,r)-1
+        require(i>=0,'unseen source site')
+        start=starts[i]
+        end=int(mapping[pe.hx(start)]['endRva'],16)
+        require(start<=r<end,'unseen source site')
+        for va,_,op,arg in image.md.disasm_lite(image.data[start:end],BASE+start):
+            if va==BASE+r:
+                return op,arg
+        raise ValueError('not an instruction boundary')
+    if row['kind']=='stored-callback':
+        slot=int(row['slotVA'],16)
+        mem=f'dword ptr [{slot:#x}]'
+        require(ins(source)==('mov',f'{mem}, {BASE+pc:#x}') and
+                ins(int(row['callRva'],16))==('call',mem),'callback evidence mismatch')
+    elif row['kind']=='argument':
+        require(ins(source)==('push',hex(BASE+pc)),'argument evidence mismatch')
+    else:
+        raise ValueError('unsupported entry evidence')
+    return pc,source
+
+
+def extend(image,mapping,seeds):
+    imports=json.loads((pe.CONFIG/'imports.json').read_text())
+    g=Extension(image,{int(i['iatRva'],16):i['name'] for i in imports})
+    g.throw=throw_helper(image)
+    g.known=set()
+    for r,row in mapping.items():
+        p,end=int(r,16),int(row['endRva'],16)
+        require(g.text[0]<=p<end<=g.text[1],'bad original range')
+        g.known.add(p)
+        g.leaders[p]=1
+        g.sizes[p:end]=bytes([INTERIOR])*(end-p)
+    # Known switch payloads are never valid code candidates.
+    with (ROOT/'analysis'/PROFILE/'cfg.json').open() as f:
+        for line in f:
+            if line.startswith('"iat"'):
+                switches=json.loads('{'+line)['switches']
+                break
+        else:
+            raise ValueError('missing switch evidence')
+    for row in switches.values():
+        for r,n in ((row['table'],4*len(row['targets'])),(row['byteMap'],row['count'])):
+            if r is not None and r<g.text[1]:
+                g.sizes[r:r+n]=bytes([TABLE])*n
+    starts=sorted(g.known)
+    for seed in seeds:
+        pc,source=verify_seed(image,seed,starts,mapping)
+        require(pc not in g.known,'redundant seed')
+        g.add(pc,seed['kind'],source)
+    # Traverse direct edges only. New switch and callback roots require their
+    # own evidence instead of guessing additional table spans.
+    g.walk()
+    require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')
+    blocks=list(g.blocks())
+    targets=g.known | {r for r,*_ in blocks}
+    for r,run,kind,edges in blocks:
+        require(kind!='gap' and all(t in targets for t in edges),f'incomplete extension {r:#x}')
+    return blocks
+
+
+def refine(src,dest):
+    manifest=snapshot(src)
+    require(manifest['scope']=='discovered-cfg' and not manifest.get('observedSha256'),'expected A4 baseline')
+    require(probe.sha(ROOT/'analysis'/PROFILE/'cfg.json')==manifest['cfgSha256'],'changed CFG')
+    image,kit,path=pe.load()
+    from recompcore.translate import translate_block
+    require(image.core_module.digest==manifest['executable'],'different executable')
+    source=pe.CONFIG/'observed.json'
+    seeds=json.loads(source.read_text())
+    mapping=json.loads((src/'source-map.json').read_bytes())
+    blocks=extend(image,mapping,seeds)
+    require(blocks,'no new entries')
+    units=defaultdict(list)
+    for k,row in mapping.items():
+        units[row['unit']].append(int(k,16))
+    keys=sorted(min(group) for group in units.values())
+    additions=defaultdict(list)
+    for row in blocks:
+        i=bisect_right(keys,row[0])-1
+        require(i>=0,'address before first shard')
+        additions[f'src/blocks_{keys[i]:08x}.cpp'].append(row)
+    stops=json.loads((src/'stops.json').read_bytes())
+    engine=bulk.controlled(kit,image,stops)
+    adapter=X87Adapter(path)
+    touched=[]
+    for name,group in additions.items():
+        old=units[name]
+        prefix=(src/name).read_text().split(f'bool unit_{BASE+old[0]:08x}(')
+        require(len(prefix)==2,'invalid shard')
+        body=prefix[0]
+        fragments=[body]
+        line=body.count('\n')+1
+        for r,run,kind,targets in group:
+            code='\n'.join(adapter.adapt(translate_block(kit,engine,run)))+'\n'
+            code=re.sub(r'RECOMP_BACKEDGE\(c\); goto L_([0-9a-f]{8});',
+                        lambda m:'recomp_jump(c, 0x'+m[1]+'u);',code)
+            require(not engine.unmodelled and not any(t in code for t in
+                    ('recomp_unmodelled','__builtin_trap','recomp_unknown','TAIL_FN','setjmp(','RECOMP_BACKEDGE')),
+                    f'unsupported code at {r:#x}')
+            fragments.append('__attribute__((noinline)) '+code)
+            mapping[pe.hx(r)]=dict(unit=name,line=line,guestVA=pe.hx(BASE+r),entry=f'fn_{BASE+r:08x}',
+                endRva=pe.hx(sum(run[-1])),exit=kind,targets=list(map(pe.hx,targets)))
+            line+=code.count('\n')
+            old.append(r)
+        require(len(old)<=probe.MAX_BLOCKS,'shard overflow, re-partition before extending')
+        bulk.finish_unit(dest,name,fragments,sorted(BASE+r for r in old))
+        touched.append(name)
+    with (dest/'source-map.json').open('w') as stream:
+        stream.write('{\n')
+        for n,k in enumerate(sorted(mapping)):
+            if n: stream.write(',\n')
+            stream.write(json.dumps(k)+':'+json.dumps(mapping[k],separators=(',',':')))
+        stream.write('\n}\n')
+    probe.save(dest/'stops.json',stops)
+    manifest.update(blocks=len(mapping),observedSha256=probe.sha(source),stopsByReason=Counter(stops.values()),
+                    baseManifestSha256=probe.sha(src/'manifest.json'),changedUnits=sorted(touched))
+    manifest['baseBodiesSha256']=manifest.pop('bodiesSha256')
+    manifest['fp']=dict(Counter(manifest['fp'])+Counter(adapter.counts))
+    manifest['generator']['tools/export/refine.py']=probe.sha(Path(__file__))
+    manifest['files']={p:probe.sha(dest/p) for p in manifest['files']}
+    probe.save(dest/'manifest.json',manifest)
+    print('added',len(blocks),'blocks across',len(touched),'units')
+
+
+def main():
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--source',type=Path,default=ROOT/'generated/client')
+    cli.add_argument('--output',type=Path,default=ROOT/'generated/refined')
+    args=cli.parse_args()
+    src,dest=args.source,args.output.absolute()
+    require(not dest.is_symlink() and not dest.resolve().is_relative_to(src.resolve()),'invalid output')
+    snapshot(src)
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    with TemporaryDirectory(dir=dest.parent) as work:
+        new=Path(work)/'client'
+        shutil.copytree(src,new)
+        refine(src,new)
+        if dest.exists():
+            require(snapshot(dest)==snapshot(new),'different output present')
+        else:
+            new.rename(dest)
+
+
+if __name__=='__main__':
+    main()
