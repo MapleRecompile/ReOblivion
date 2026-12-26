@@ -1,0 +1,34 @@
+{
+  "bodiesSha256": "16f290a158bf4bc68611d9edb49f728b5798e8f35125f8c4c875c7f00aa9f8bb",
+  "bodyBytes": 175885063,
+  "cfgSha256": "07332954e67724083bd822f1b1808767d7cbf70d680657609427121235b5d2e3",
+  "examined": 277170,
+  "generated": 277120,
+  "helpersByBlock": {
+    "recomp_call": 104070,
+    "recomp_comis": 2,
+    "recomp_cpuid": 1,
+    "recomp_jump": 245906,
+    "recomp_lock_xchg32": 1,
+    "recomp_rdtsc": 68,
+    "recomp_return": 31214,
+    "recomp_seh_frame_enter": 1,
+    "recomp_seh_frame_leave": 1,
+    "recomp_seh_land": 1,
+    "recomp_shim_call": 22770,
+    "recomp_sse_sqrtf": 82
+  },
+  "issueListSha256": "e17908d9eb8c9f83752f47174212de256ca22f7da69ca46ba8fbd9dec435e839",
+  "issues": {
+    "generated-trap": 38,
+    "guest-trap": 6,
+    "translation-error": 1,
+    "unknown-target": 5
+  },
+  "profile": "tes4-1.0.228-cb6aa2fb",
+  "x87": {
+    "add": 938,
+    "multiply": 1995,
+    "store": 1039
+  }
+}
