@@ -1,7 +1,7 @@
 // All guest-visible paths and variables come from this deterministic profile.
 // Never copy the host command line, environment, paths or native handles.
 const contracts=new Map(Object.entries({
-  GlobalMemoryStatus:1,SetUnhandledExceptionFilter:1,IsProcessorFeaturePresent:1,GetStartupInfoA:1,GetStdHandle:1,GetFileType:1,SetHandleCount:1,GetCommandLineA:0,
+  GetSystemInfo:1,GlobalMemoryStatus:1,SetUnhandledExceptionFilter:1,IsProcessorFeaturePresent:1,GetStartupInfoA:1,GetStdHandle:1,GetFileType:1,SetHandleCount:1,GetCommandLineA:0,
   GetEnvironmentStringsW:0,GetEnvironmentStrings:0,
   FreeEnvironmentStringsW:1,FreeEnvironmentStringsA:1,
   GetModuleFileNameA:3,GetCurrentDirectoryA:2
@@ -36,6 +36,14 @@ export function processInfo(guest,virtual,layout,heaps) {
       return guest.subarray(p,p+size);
     }
     switch (name) {
+      case 'GetSystemInfo': {
+        // 32-bit x86, one virtual processor. Family/model match guest CPUID.
+        const out=output(a,36);
+        const view=new DataView(out.buffer,out.byteOffset,out.byteLength);
+        [0,4096,65536,guest.length-1,1,1,586,65536,0x0a000006]
+          .forEach((value,i)=>view.setUint32(i*4,value,true));
+        return {eax:0};
+      }
       case 'GlobalMemoryStatus': {
         // A private, no-swap machine. Count only guest allocation arenas as
         // usable. Reserved virtual pages are unavailable but not committed.

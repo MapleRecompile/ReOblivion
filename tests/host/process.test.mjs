@@ -88,3 +88,10 @@ test('memory status counts heap use, commit and reservation separately',()=>{
   assert.equal(a[3],0x50000-512-4096);
   assert.equal(a[7],0x50000-512-65536);
 });
+test('32-bit guest system information is independent of the physical host',()=>{
+  const {guest,call}=create();
+  call('GetSystemInfo',0x20000);
+  assert.deepEqual([...new Uint32Array(guest.buffer,0x20000,9)],
+    [0,4096,65536,guest.length-1,1,1,586,65536,0x0a000006]);
+  assert.throws(()=>call('GetSystemInfo',0x27ff8),RangeError);
+});
