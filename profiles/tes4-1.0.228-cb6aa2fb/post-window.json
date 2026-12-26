@@ -856,6 +856,7 @@
   },
   {
     "kind": "menu-factory",
+    "deleteEvidence": "0056F066 calls slot zero with flag 1. Each deleting thunk checks that flag before deallocation and its own destructor restores the matching menu vptr. LoadingMenu uses 0059FF80.",
     "idCallRva": "0x00184DC1",
     "tileBindersSha256": "f489a156f05a1dafab4e10f1b18fb0b561677cead48fa40ef601905762f61928",
     "tileEvidence": "0057D2B9 uses slot +4 on the owning Menu from tile +0x44. The digest covers 47 little-endian binder RVAs in ascending class ID order. Class 1004 HUDMainMenu binds tile 91 at +0x4C.",

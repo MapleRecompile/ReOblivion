@@ -700,7 +700,7 @@ def menu_factory(image,graph,row,ins):
 def menu_methods(image,constructors,row,ins):
     call=int(row['idCallRva'],16)
     # Each derived class must independently identify the same menu as the
-    # factory. Admit only the ID and tile binding slots from that same table.
+    # factory. Check the ID, tile binding and deleting slots on that table.
     require(len(constructors)==47 and ins(call-7)==('mov','edi, dword ptr [esi + 0x44]') and
             ins(call-4)==('mov','eax, dword ptr [edi]') and ins(call-2)==('mov','ecx, edi') and
             ins(call)==('call','dword ptr [eax + 0x34]') and
@@ -713,6 +713,9 @@ def menu_methods(image,constructors,row,ins):
             ins(0x17d2b0)==('push','edi') and ins(0x17d2b1)==('call','0x9610c4') and
             ins(0x17d2b6)==('push','eax') and ins(0x17d2b7)==('mov','ecx, esi') and
             ins(0x17d2b9)==('call','dword ptr [ebx + 4]'),'bad tile owner or binding call')
+    require(ins(0x16f060)==('mov','eax, dword ptr [esi]') and ins(0x16f062)==('push','1') and
+            ins(0x16f064)==('mov','ecx, esi') and ins(0x16f066)==('call','dword ptr [eax]'),
+            'bad menu deletion call')
     d=image.data
     methods={}
     for menu,ctor in sorted(constructors.items()):
@@ -734,8 +737,11 @@ def menu_methods(image,constructors,row,ins):
         require(inside(DATA,name,11) and d[name:name+11]==b'.?AVMenu@@\0','not a Menu subclass')
         getter=t['targets'][13]
         require(d[getter:getter+6]==b'\xb8'+menu.to_bytes(4,'little')+b'\xc3','wrong menu ID')
-        methods[menu]=(getter,t['targets'][1],va-BASE)
-    binders=[bind for _,bind,_ in methods.values()]
+        delete=t['targets'][0]
+        verify_destructor(image,delete,int(arg.split(', ')[1],16))
+        methods[menu]=(getter,t['targets'][1],delete,va-BASE)
+    require(methods[1007][2]==0x19ff80,'bad loading menu deletion')
+    binders=[bind for _,bind,_,_ in methods.values()]
     require(methods[1004][1]==0x197e00 and len(set(binders))==45 and
             all(r%16==0 for r in binders) and
             hashlib.sha256(b''.join(r.to_bytes(4,'little') for r in binders)).hexdigest()
@@ -1247,9 +1253,10 @@ def extend(image,mapping,seeds):
     g.walk()
     if menus:
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
-        for getter,binder,source in menu_methods(image,menus,menu_row,ins).values():
+        for getter,binder,delete,source in menu_methods(image,menus,menu_row,ins).values():
             g.add(getter,'menu-id',source)
             g.add(binder,'menu-tile',source)
+            g.add(delete,'menu-delete',source)
         g.walk()
     if render_buffer:
         require(render_buffer['sizeDispatchRva']=='0x002C61C9','different target size dispatch')

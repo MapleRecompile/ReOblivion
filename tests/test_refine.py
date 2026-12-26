@@ -714,12 +714,14 @@ class Evidence(unittest.TestCase):
                 g.sizes[0x17be37]=1
             constructors=menu_factory(im,g,row,original_instructions(im,starts,mapping))
             sites={**{r:r+192 for r in constructors.values()},0x184dba:0x184dd3,
-                   0x17cbba:0x17cbc6,0x17d29d:0x17d2bc}
+                   0x17cbba:0x17cbc6,0x17d29d:0x17d2bc,0x16f060:0x16f068}
             ins=original_instructions(im,sorted(sites),{pe.hx(r):dict(endRva=pe.hx(end))
                                                       for r,end in sites.items()})
             methods=menu_methods(im,constructors,row,ins)
-            getters={getter:source for getter,_,source in methods.values()}
-            self.assertEqual(len({binder for _,binder,_ in methods.values()}),45)
+            getters={getter:source for getter,_,_,source in methods.values()}
+            self.assertEqual(len({binder for _,binder,_,_ in methods.values()}),45)
+            self.assertEqual(len({delete for _,_,delete,_ in methods.values()}),47)
+            self.assertEqual(methods[1007][2],0x19ff80)
             self.assertEqual(methods[1004][1],0x197e00)
             self.assertEqual(len(getters),47)
             self.assertEqual(getters[0x19f440],0x19f1fd)
@@ -733,7 +735,8 @@ class Evidence(unittest.TestCase):
         for at in (0x17b353,0x17b359,0x17b35a,0x17b362,0x17b36a,0x17bd84,
                    0x17b4ed,0x17b4fe,0x17b51d,0x17bd57,0x17bd59,0x17be30,
                    0x184dc3,0x184dcd,0x19f1ff,0x19f441,0x628ad0,
-                   0x17cbbc,0x17cbc3,0x17d2a0,0x17d2b0,0x17d2bb,0x6284c9):
+                   0x17cbbc,0x17cbc3,0x17d2a0,0x17d2b0,0x17d2bb,0x6284c9,0x16f063,0x16f067,
+                   0x628a9c,0x19ff84,0x19ff8c,0x19ff91,0x19ff9c):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
