@@ -2368,6 +2368,29 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_skin_stream_types(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        row=dict(row,types=row['types'][63:66])
+        self.assertEqual(row['types'],['NiSkinInstance','NiSkinData','NiSkinPartition'])
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92),
+               (0x38bb03,0x38bb30),(0x5cd820,0x5cd834),(0x5cd840,0x5cd854),(0x5cd860,0x5cd874)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,row,original_instructions(im,starts,mapping))
+        self.assertTrue({0x367ee0,0x36ad80,0x368860,0x367c70,0x36af80,0x369bb0,0x368050}<=set(verify(image)))
+        for at in (0x38bb04,0x38bb13,0x38bb22,0x367ef9,0x36adb6,0x36889c,
+                   0x6249b8,0x64189c,0x641804,0x5cd826,0x5cd846,0x5cd866):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
