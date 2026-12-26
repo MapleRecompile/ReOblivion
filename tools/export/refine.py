@@ -692,6 +692,25 @@ def menu_ids(image,constructors,call,ins):
         yield getter,va-BASE
 
 
+def motion_switch(image,graph,ins):
+    # PUSH and MOV preserve both EAX and the unsigned flags from CMP.
+    require(ins(0x350ef9)==('lea','eax, [ebx - 1]') and
+            ins(0x350efc)==('cmp','eax, 5') and ins(0x350eff)==('push','edi') and
+            ins(0x350f00)==('mov','edi, dword ptr [esp + 0x2c]') and
+            ins(0x350f04)==('ja','0x75105d') and
+            ins(0x350f0a)==('jmp','dword ptr [eax*4 + 0x7510d4]') and
+            ins(0x351086)==('cmp','ebx, 6'),'bad motion switch')
+    table=0x3510d4
+    targets=[0x350faa,0x350f11,0x350f4e,0x350f20,0x350f7c,0x351032]
+    size=4*len(targets)
+    require(not any(graph.sizes[table:table+size]),'motion table overlap')
+    require([word(image.data,table+i) for i in range(0,size,4)]==
+            [BASE+t for t in targets],'bad motion arms')
+    graph.sizes[table:table+size]=bytes([TABLE])*size
+    for target in targets:
+        graph.add(target,'motion-switch',0x350f0a)
+
+
 def four_receivers(image,graph,ins):
     # The two register saves preserve the flags from CMP. The old graph
     # already contains the indirect jump, but none of its in-range arms.
@@ -818,6 +837,10 @@ def extend(image,mapping,seeds):
             require(menus is None,'duplicate menu factory')
             menus=menu_factory(image,g,seed,original_instructions(image,starts,mapping))
             id_call=int(seed['idCallRva'],16)
+            continue
+        if seed['kind']=='motion-switch':
+            require(seed['sourceRva']=='0x00350F0A','unexpected motion switch')
+            motion_switch(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='four-receivers':
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')

@@ -1101,5 +1101,10 @@
     "kind": "controller-shape",
     "sourceRva": "0x003A6685",
     "evidence": "bhkCharControllerShape registers the descriptor at 00B4BD1C. Its constructor invokes slot 28 directly. Slot 31 then forwards to slot 25 with a true argument to release temporary shape data."
+  },
+  {
+    "kind": "motion-switch",
+    "sourceRva": "0x00350F0A",
+    "evidence": "The rigid body motion factory bounds EBX-1 to 0..5 across PUSH and MOV. The six ordered arms join at 0x751086 where kind 6 skips motion setters."
   }
 ]
