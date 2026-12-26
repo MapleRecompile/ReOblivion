@@ -8,6 +8,10 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'NiVisController':(0x2f08ec,0x374b60,0x40,0x374b93,0x3ddbb0,0x374b98,0x5ce370,
+        (0x3439e0,0x374ad0,0x374930,0x374a10,0x65800)),
+    'NiPSysMeshEmitter':(0x3219eb,0x360ee0,0x84,0x360ef3,0x3601e0,0x3601ea,0x5ccac0,
+        (0x361030,0x360280,0x360f00,0x361ce0,0x65800)),
     'NiStencilProperty':(0x38bb7e,0x330ad0,0x180,0x330b08,0x2f1dd0,0x330b0d,0x5cbc60,
         (0x7b350,0x7b340,0x330c60,0x2fffb0,0x2f2260)),
     'NiTextureTransformController':(0x2f088f,0x377740,0x58,0x377777,0x3775b0,0x3775ea,0x5ce970,
@@ -134,7 +138,7 @@ def stream_types(image,row,ins):
         alloc=ops.index(('call','0x401ea0'))
         require(alloc>0 and ops[alloc-1]==('push',hex(size)),'bad NiStream allocation size')
         if name in ('NiParticleSystem','NiPSysGravityModifier','NiPSysDragModifier',
-                     'NiPSysRotationModifier'):
+                     'NiPSysRotationModifier','NiPSysMeshEmitter'):
             require(ops[1:]==[('call','0x401ea0'),('add','esp, 4'),('test','eax, eax'),
                               ('je',hex(BASE+ctor+5)),('mov','ecx, eax'),('jmp',hex(BASE+target))] and
                     image.data[ctor+5:ctor+8]==b'\x33\xc0\xc3','bad NiStream tail constructor')
