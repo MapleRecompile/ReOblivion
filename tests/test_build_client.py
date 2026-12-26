@@ -43,6 +43,7 @@ class BuildClientTest(unittest.TestCase):
     def test_opt_in_cache_integrity_and_dependencies(self):
         cache = self.src.parent / 'objects'
         (self.src / 'src').mkdir()
+        (self.src / 'initializers/initializers.h').touch()
         for name in ('layout.h', 'intrinsics.h', 'x86.h'):
             (self.src / 'include' / name).touch()
         unit = self.src / 'src/blocks_00001000.cpp'

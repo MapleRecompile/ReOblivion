@@ -164,8 +164,9 @@ def build(source, output, jobs, cache=None):
         headers = {p: h for p, h in manifest['files'].items() if p.startswith('include/')}
         # Quoted includes search src/ and the project root before -Iinclude.
         # A shadow header anywhere in these paths makes the snapshot ineligible.
-        if any(not p.startswith('include/') and p.lower().endswith(('.h', '.hpp', '/bit'))
-               or p.lower() == 'bit' for p in manifest['files']):
+        if any(Path(p).parent.as_posix().lower() in ('.', 'src') and
+               (p.lower().endswith(('.h', '.hpp')) or Path(p).name.lower() == 'bit')
+               for p in manifest['files']):
             cache = None
         key = json.dumps([version, flags, headers], sort_keys=True)
     output.mkdir(parents=True, exist_ok=True)
