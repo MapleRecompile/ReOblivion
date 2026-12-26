@@ -1,0 +1,58 @@
+{
+  "blockedEdges": 0,
+  "blocks": 277170,
+  "blocksSha256": "5d58731e3befa117ecc0c6aeb4cd62e33fa14c61f69bf16d7bddbfc8b7dc353f",
+  "boundedSwitches": 312,
+  "byExit": {
+    "branch": 90352,
+    "call": 81219,
+    "fallthrough": 31031,
+    "iat-call": 2877,
+    "iat-jump": 21,
+    "iat-throw": 1,
+    "indirect-call": 19895,
+    "indirect-jump": 216,
+    "jump": 19941,
+    "return": 31216,
+    "switch": 312,
+    "throw": 81,
+    "trap": 6,
+    "vtable-call": 2
+  },
+  "byteMappedSwitches": 132,
+  "decodeGaps": 0,
+  "directCallTargets": 9669,
+  "edges": 419242,
+  "instructions": 1031123,
+  "knownBytes": 3233713,
+  "profile": "tes4-1.0.228-cb6aa2fb",
+  "rejected": 1,
+  "resolvedTableCalls": {
+    "1310374": {
+      "locator": 6758620,
+      "slot": 6423448,
+      "store": 1313441,
+      "table": 6423268,
+      "target": 1307200
+    },
+    "1476618": {
+      "locator": 6762932,
+      "slot": 6442844,
+      "store": 1486648,
+      "table": 6442840,
+      "target": 3019760
+    }
+  },
+  "rttiTables": 868,
+  "seedSlots": {
+    "crt-c": 6,
+    "crt-cpp": 12828,
+    "safe-seh": 2780
+  },
+  "tableBytes": 15089,
+  "textBytes": 6197570,
+  "unboundedIndexedJumps": 76,
+  "unclassifiedBytes": 2948768,
+  "unresolvedIndirect": 20111,
+  "virtualCallPatterns": 1818
+}

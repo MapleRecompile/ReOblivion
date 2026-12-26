@@ -43,3 +43,7 @@ S1 后执行 `python3 -m tools.analyze.pe`，以 pefile 和 Core 的映射逐字
 - [P0 性能采样](docs/performance.md)
 - [N1 限速](docs/pacing.md) 与 [Range 校验](docs/transport.md)
 - [N0 本地资源打包与还原](docs/packing.md)
+
+## A2–A4 · 控制流与执行验证
+
+[无重定位表的扫描方法](docs/control-flow.md)包含重跑命令和两处已核实的虚表槽调用。另见[小样本差分](docs/differential.md)、[初始映像验证](docs/initializers.md)和[浏览器分块读取](docs/browser-assets.md)。
