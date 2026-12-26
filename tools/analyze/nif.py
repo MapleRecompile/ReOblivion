@@ -669,3 +669,34 @@ def collision_shapes(image,row,ins):
         verify_destructor(image,slots[0],BASE+t)
         entries.update(slots)
     return sorted(entries)
+
+
+def path_sampling(image,row,ins):
+    require(int(row['sourceRva'],16)==0x37b9c5 and
+            ins(0x37b99b)==('mov','edx, dword ptr [eax + 0x10]') and
+            ins(0x37b99e)==('mov','bl, byte ptr [eax + 0x14]') and
+            ins(0x37b9aa)==('movzx','eax, bl') and
+            ins(0x37b9b4)==('imul','eax, ebp') and ins(0x37b9b7)==('imul','ebx, edi') and
+            ins(0x37b9c5)==('call','dword ptr [edx*4 + 0xb4a158]') and
+            ins(0x37b9d3)==('add','esp, 0x10'),'bad position derivative dispatch')
+    require(ins(0x37c2fd)==('mov','edx, dword ptr [eax + 0x10]') and
+            ins(0x37c305)==('mov','edx, dword ptr [edx*4 + 0xb4a038]') and
+            ins(0x37c30d)==('mov','dword ptr [esp + 0x18], edx') and
+            ins(0x37c312)==('call','dword ptr [esp + 0x1c]') and
+            ins(0x37c316)==('fstp','dword ptr [esi + 0x34]'),'bad path scalar dispatch')
+    entries=set()
+    for key,site,helper,derivative,scalar in (
+            (1,0x2ed087,0x2ed010,0x6ecd10,0x8155c0),
+            (2,0x2ea837,0x2ea7c0,0x6e9e60,0x6ea0b0),
+            (3,0x2ee1a7,0x2edf60,0x6ed660,0x6edb70),
+            (5,0x2f0137,0x2f00c0,0x6efd60,0x8155c0)):
+        require(ins(site-11)==('push',str(key)) and ins(site-9)==('push','1') and
+                ins(site+57)==('call',hex(BASE+helper)) and
+                ins(helper+8)==('lea','eax, [eax + eax*2]') and
+                ins(helper+11)==('lea','eax, [ecx + eax*2]') and
+                ins(helper+14)==('shl','eax, 2') and
+                ins(helper+17)==('mov',f'dword ptr [eax + 0xb4a020], {scalar:#x}') and
+                ins(helper+37)==('mov',f'dword ptr [eax + 0xb4a140], {derivative:#x}'),
+                'bad path table registration')
+        entries.update((derivative-BASE,scalar-BASE))
+    return sorted(entries)

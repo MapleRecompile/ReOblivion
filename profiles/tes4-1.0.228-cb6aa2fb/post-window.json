@@ -1340,5 +1340,10 @@
     "kind": "collision-shapes",
     "sourceRva": "0x0032AADE",
     "evidence": "The common reader invokes buffer slot 29 with a local flag, then size slot 26 on the same shape. Both final bhk tables have matching CRT descriptors and deleting destructors. Their 32 and 96 byte payloads do not include the 20-byte NiStream object."
+  },
+  {
+    "kind": "path-sampling",
+    "sourceRva": "0x0037B9C5",
+    "evidence": "NiPathInterpolator steps through position keys by byte stride. The group-one registration helpers install derivative and curvature callbacks at offsets 37 and 17. The path loader stores the curvature result at +0x34."
   }
 ]

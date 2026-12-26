@@ -167,3 +167,27 @@ for (const t of [0,0.25,0.5,0.75,1]) {
   assert.equal(mem.getUint32(sample,true),0xcccccc00+Number(t===1));
 }
 console.log('translated boolean step and single-byte store passed');
+
+// NiPathInterpolator integrates the length of the position derivative.
+// The step implementation uses the opposite difference to the linear one.
+const key=owner+6000,next=key+128;
+f32(key,4).set([0,2,4,-8]);
+f32(next,4).set([1,6,-4,8]);
+for (const [pc,coeff] of [[0x6ecd10,0],[0x6efd60,0],[0x6e9e60,0x1c],[0x6ed660,0x28]]) {
+  if (coeff) f32(key+coeff,9).set([1,2,3,4,5,6,7,8,9]);
+  for (const t of [0,0.25,0.5,0.75,1]) {
+    f32(sample-4,5).fill(-123);
+    w.enter(pc);
+    const sp=r[4];
+    f32(sp+4,1)[0]=t;
+    put(sp+8,key);
+    put(sp+12,next);
+    put(sp+16,sample);
+    const want=coeff?[1,2,3].map(x=>x+2*t*(x+3)+3*t*t*(x+6)):
+      pc===0x6ecd10?[4,-8,16]:[-4,8,-16];
+    assert.equal(w.run(128),1,'path derivative '+w.pc().toString(16));
+    assert.equal(r[4],sp+4);
+    assert.deepEqual([...f32(sample-4,5)],[-123,...want,-123]);
+  }
+}
+console.log('translated linear, step and both cubic path derivatives passed');
