@@ -55,3 +55,19 @@ test('unaligned transform inputs are snapshots and MultiplyTransform uses new ti
   state.transform(2).fill(0);
   assert.equal(state.transform(2)[0],2);
 });
+
+test('material snapshot keeps the 68-byte SDK layout at an unaligned guest offset',()=>{
+  const view=new DataView(new ArrayBuffer(114),17,90);
+  const state=deviceState({view,span:(p,n)=>p>0 && p+n<=90},640,480);
+  const original=state.snapshot().material;
+  const values=Float32Array.from({length:17},(_,i)=>(i-3)*0.125);
+  for (let i=0;i<17;i++) view.setFloat32(3+i*4,values[i],true);
+  assert.equal(state.call('SetMaterial',3),0);
+  new Uint8Array(view.buffer).fill(0);
+  assert.deepEqual(original,new Float32Array(17));
+  assert.deepEqual(state.snapshot().material,values);
+  state.snapshot().material.fill(0);
+  assert.equal(state.call('SetMaterial',23),0x8876086c);
+  assert.equal(state.call('GetMaterial',3),0x8876086c);
+  assert.deepEqual(state.snapshot().material,values);
+});

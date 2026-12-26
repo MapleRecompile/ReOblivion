@@ -20,7 +20,7 @@ export function defaults() {
   // Pixel samplers only. The active shader model 2 profile has no vertex samplers.
   for (let i=0;i<16;i++) for (let id=1;id<=13;id++)
     sampler.set(i*64+id,[1,2,3,5,6,10].includes(id)?1:0);
-  return {render,stage,sampler};
+  return {render,stage,sampler,material:new Float32Array(17)};
 }
 
 const identity=Float32Array.of(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1);
@@ -28,6 +28,9 @@ const validTransform=k=>k===2 || k===3 || (k>=16 && k<=23) || (k>=256 && k<=511)
 
 export function deviceState(com,width,height) {
   const transforms=new Map();
+  // D3DMATERIAL9 in SDK order, with immediate ownership of all 17 floats.
+  const state=defaults(),{material}=state;
+  const materialBytes=new Uint8Array(material.buffer);
   let viewport=[0,0,width,height,0,one];
   function matrix(slot,p,frame,multiply) {
     if (!validTransform(slot) || !com.span(p,64,frame)) return invalid;
@@ -54,7 +57,6 @@ export function deviceState(com,width,height) {
     viewport=data;
     return 0;
   }
-  const state=defaults();
   let changes=0,writes=0,debugMonitor=false,debugTokens=0;
   function set(map,key,value) {
     if (!map.has(key)) return invalid;
@@ -70,6 +72,11 @@ export function deviceState(com,width,height) {
       case 'SetTransform': return matrix(a,b,frame,false);
       case 'MultiplyTransform': return matrix(a,b,frame,true);
       case 'GetTransform': return invalid;
+      case 'SetMaterial':
+        if (!com.span(a,material.byteLength,frame)) return invalid;
+        materialBytes.set(new Uint8Array(com.view.buffer,com.view.byteOffset+a,material.byteLength));
+        return 0;
+      case 'GetMaterial': return invalid; // pure-device profile
       case 'SetViewport': return setViewport(a,frame);
       case 'GetViewport':
         if (!com.span(a,24,frame)) return invalid;
@@ -113,6 +120,6 @@ export function deviceState(com,width,height) {
   return {call,resetViewport,clearCoverage,
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({
-    render:new Map(state.render),stage:new Map(state.stage),sampler:new Map(state.sampler)
+    material:material.slice(),render:new Map(state.render),stage:new Map(state.stage),sampler:new Map(state.sampler)
   })};
 }
