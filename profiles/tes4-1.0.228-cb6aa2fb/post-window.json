@@ -1242,7 +1242,7 @@
   {
     "kind": "box-bounds",
     "sourceRva": "0x0039F3D9",
-    "evidence": "BoxShape installs the table adjacent to its name. Slot +0x0c passes the half extents and inflated radius to the transformed box bounds routine used at 0x751247."
+    "evidence": "BoxShape installs the table adjacent to its name. Slot +0x0c passes the half extents and inflated radius to the transformed box bounds routine used at 0x751247. The last four slots supply support vertices, vertex IDs, half extents and the shape dimension for convex pair creation."
   },
   {
     "kind": "avoid-box",

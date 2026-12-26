@@ -194,7 +194,18 @@ def box_bounds(image,row,ins):
         ('push','ecx'),('call','0x79f310'),('add','esp, 0x10'),('ret','0xc')] and
         code(image,0x79f395,0x79f39c)==[('movaps','xmmword ptr [eax + 0x10], xmm0'),
                                         ('movaps','xmmword ptr [eax], xmm1')],'bad box bounds')
-    return [0x39f440]
+    # Convex pair creation reads the half extents, then queries a support
+    # vertex and stores its three sign bits as the cached vertex identifier.
+    import hashlib
+    require([word(image.data,t+4*i) for i in (9,10,11,12)]==
+            [0x79f470,0x79f4b0,0x79f430,0x5fcd30] and
+            code(image,0x79f430,0x79f43e)==[
+                ('mov','eax, dword ptr [esp + 4]'),('movaps','xmm0, xmmword ptr [ecx + 0x10]'),
+                ('movaps','xmmword ptr [eax], xmm0'),('ret','4')] and
+            hashlib.sha256(image.data[0x39f470:0x39f510]).hexdigest()==
+            'dec04d8aa35a8a261b87cb16be55c498c822aca3669378bf1e0ee1f329bec9b4',
+            'bad box support methods')
+    return [0x1fcd30,0x39f430,0x39f440,0x39f470,0x39f4b0]
 
 
 def avoid_box(image,row,ins):

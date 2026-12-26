@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {w,r,get,put,dest} from './stream_fixture.mjs';
+import {w,r,v,bytes,get,put,dest} from './stream_fixture.mjs';
 const dispatcher=dest,records=dispatcher+0x1694;
 function call(pc,callee,...args) {
   w.enter(pc);
@@ -27,3 +27,22 @@ expected.forEach((slots,i)=>{
 });
 assert.equal(call(get(record(4)),0,0,0,0),80);
 console.log('seven specialized records, reversed shapes and box pair sizing passed');
+const input=(dispatcher+0x2020)&~15,left=input+96,right=left+32,entry=right+32,data=entry+32;
+put(input,left);
+put(input+4,right);
+for (const body of [left,right]) {
+  put(body,body+256);
+  put(body+256,0xa45f80);
+  [0.25,1,2,3,0].forEach((val,i)=>v.setFloat32(body+268+i*4,val,true));
+}
+for (let mask=0;mask<8;mask++) {
+  const xyz=[1,2,4].map(bit=>mask&bit?-10:10);
+  [1,0,0,0,0,1,0,0,0,0,1,0,...xyz,1].forEach((val,i)=>v.setFloat32(input+16+i*4,val,true));
+  bytes.fill(0xcd,entry-4,data+32);
+  assert.equal(call(get(record(7)),0,input,entry,data),data+16);
+  assert.equal(get(entry),0xcd00cdcd);
+  assert.deepEqual([get(data),get(data+4),get(data+8),get(data+12)],
+    [mask|((mask^7)<<16),0xffffffff,0xffff0101,0]);
+  assert.deepEqual([get(data-4),get(data+16)],[0xcdcdcdcd,0xcdcdcdcd]);
+}
+console.log('convex pair creation caches opposite box vertices in all eight octants');
