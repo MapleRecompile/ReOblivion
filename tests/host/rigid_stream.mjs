@@ -50,7 +50,8 @@ const classes=[
   [0x791ef0,16,0xa44cd8,0xb4ba70],
   [0x790490,16,0xa44980,0xb4ba40],
   [0x756c60,20,0xa11e3c,0xb497f4],
-  [0x79a300,20,0xa458e8,0xb4bb10]
+  [0x79a300,20,0xa458e8,0xb4bb10],
+  [0x733e50,20,0xa21bb4,0xb492e0]
 ];
 for (const [entry,bytes,table,descriptor] of classes) {
   for (let i=-4;i<=bytes;i+=4) put(obj+i,0xabababab);
@@ -77,8 +78,8 @@ put(regs[4]+4,0);
 finish(regs[4],1);
 put(nif+0x21c,stream);
 put(stream+12,storage);
-for (const [index,size] of [[0,48],[1,28],[2,224],[4,32],[9,8],[10,80]]) {
-  const table=classes[index][2],aligned=[2,4,10].includes(index);
+for (const [index,size] of [[0,48],[1,28],[2,224],[4,32],[9,8],[10,80],[11,80]]) {
+  const table=classes[index][2],aligned=[2,4,10,11].includes(index);
   put(obj,table);
   put(obj+8,0);
   assert.equal(invoke(26),size);
@@ -97,7 +98,7 @@ for (const [index,size] of [[0,48],[1,28],[2,224],[4,32],[9,8],[10,80]]) {
     assert.deepEqual([get(obj+12),get(flag),get(base-4),get(base+alloc)],
       [payload,0xabab01ab,0xbcbcbcbc,0xbcbcbcbc]);
     if (aligned) assert.equal(memory[payload-1],16-offset);
-    if (index===10) {
+    if (size===80) {
       assert.equal(payload%16,0);
       for (let i=0;i<16;i++)
         assert.equal(get(payload+16+4*i),[0,5,10].includes(i)?0x3f800000:0);
@@ -205,3 +206,57 @@ for (let shift=0;shift<16;shift++) {
   assert.deepEqual([get(p-4),get(p+80)],[0xbcbcbcbc,0xbcbcbcbc]);
 }
 console.log('constraint backing pointer and all 16 rigid body aligned releases passed');
+
+// bhkTransformShape consumes the link before its 80-byte payload. Stop at
+// native construction to inspect the resolved Havok child, not its wrapper.
+function until(pc) {
+  for (let i=0;i<512 && w.pc()!==pc;i++) {
+    const step=rt.step(1);
+    assert.ok(step.handled || step.reason==='budget','stop '+w.pc().toString(16)+' '+step.reason);
+  }
+  assert.equal(w.pc(),pc);
+}
+function startSlot(index,arg) {
+  w.enter(get(get(obj)+index*4));
+  regs[1]=obj;
+  put(regs[4]+4,arg);
+}
+put(obj,0xa21bb4);
+put(obj+8,0);
+put(objects+4,node);
+put(node+8,body);
+const payload=raw+16;
+for (const [index,material] of [[1,20],[0xffffffff,31]]) {
+  put(obj+12,payload);
+  put(nif+0x22c,0);
+  put(nif+0x230,0);
+  put(stream+16,0);
+  put(stream+20,84);
+  put(stream+24,84);
+  put(storage,index);
+  put(storage+4,material);
+  put(storage+8,0xdeadbeef);
+  put(links+4,0xabababab);
+  for (let i=0;i<18;i++) put(storage+12+4*i,0xabc00000+i);
+  invoke(7,nif);
+  assert.deepEqual([get(stream+16),get(nif+0x22c),get(links),get(links+4)],[84,1,index,0xabababab]);
+  assert.deepEqual([get(obj+16),get(payload),get(payload+4)],[material<31?material:0,0,0]);
+  assert.deepEqual(memory.slice(payload+8,payload+80),memory.slice(storage+12,storage+84));
+  startSlot(8,nif);
+  until(0x734340);
+  assert.deepEqual([regs[1],get(regs[4]+4),get(nif+0x230),get(payload+4)],
+    [obj,payload,1,index===1?body:0]);
+}
+for (let shift=0;shift<16;shift++) {
+  put(obj+12,0);
+  startSlot(29,flag);
+  const sp=regs[4];
+  allocate(96,raw+shift,true);
+  assert.equal(finish(sp,1),payload);
+  invoke(25,0);
+  assert.equal(get(obj+12),payload);
+  startSlot(25,1);
+  until(0x401dd0);
+  assert.deepEqual([regs[1],get(regs[4]+4)],[0xaae940,raw+shift]);
+}
+console.log('transform shape child links, material bounds, payload and release passed');

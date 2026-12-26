@@ -8,6 +8,8 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor, deleting_d
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'bhkTransformShape':(0x2f6047,0x333e50,0x14,0x333e85,0x32acc0,0x333ea4,0x5cbda0,
+        (0x157be0,0x157bc0,0x334050,0x334090,0x65800)),
     'BSFurnitureMarker':(0x306169,0x343ff0,0x1c,0x344023,0x343f60,0x343f84,0x5cc290,
         (0x343fd0,0x343da0,0x344100,0x3e7370,0x65800)),
     'bhkBlendController':(0x2f61a9,0x352400,0x64,0x352431,0x3522d0,0x3522f4,0x5cc470,
@@ -876,6 +878,8 @@ def collision_shapes(image,row,ins):
             [0x390300,0x3906d0,0x390780,0x3907f0,0x3903a0,0x390960]),
     }
     for name,count,size,before,after,digest in (
+            ('bhkTransformShape',39,80,0xa729f8,0xa72a58,
+             '6aa64e8aa447af580c0e72a916cb7462f5228ea8eac83681e9e79f5ad1417261'),
             ('bhkSphereShape',39,8,0xa712f0,0xa71338,
              '732983af86c439d29899fb38160cc29fb8b96beb7a879f7c2d1c0a99cc6709df'),
             ('bhkConvexTransformShape',39,80,0,0x34000000,
@@ -1170,7 +1174,7 @@ def stream_registration(image,row,ins):
         0x351ca0:'BSBound',0x36f7a0:'NiBSBoneLODController',
         0x3327d0:('bhkPrismaticConstraint bhkLimitedHingeConstraint '
                   'bhkRagdollConstraint bhkMalleableConstraint'),
-        0x39a610:'bhkConvexTransformShape',
+        0x39a610:'bhkConvexTransformShape',0x3340e0:'bhkTransformShape',
         0x3af4b0:'bhkCapsuleShape bhkBoxShape bhkSphereShape',0x333650:'bhkListShape',
         0x3365f0:'bhkRigidBody bhkRigidBodyT',0x32d410:'bhkCollisionObject',
         0x3864f0:'NiBSplineCompTransformInterpolator NiBSplineCompFloatInterpolator',
@@ -1254,7 +1258,7 @@ def stream_writers(image,row,ins):
         0x332810:('bhkPrismaticConstraint bhkLimitedHingeConstraint '
                   'bhkRagdollConstraint bhkMalleableConstraint'),
         0x36e6b0:'bhkRigidBodyT',
-        0x39a650:'bhkConvexTransformShape',
+        0x39a650:'bhkConvexTransformShape',0x334120:'bhkTransformShape',
         0x3347a0:'bhkCapsuleShape bhkBoxShape bhkSphereShape',
         0x3370c0:'bhkRigidBody',
         0x2f4230:'NiSourceTexture',

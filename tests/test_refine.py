@@ -2139,7 +2139,7 @@ class Evidence(unittest.TestCase):
                (0x5cc630,0x5cc644),(0x5cbd80,0x5cbd94),(0x5cbde0,0x5cbdf4),
                (0x5cd7e0,0x5cd7f4),(0x5cda50,0x5cda64),(0x5d2eb0,0x5d2ec4),
                (0x5cc610,0x5cc624),(0x5d2e90,0x5d2ea4),(0x5d2e10,0x5d2e24),
-               (0x5cc530,0x5cc544),(0x5d3050,0x5d3064)]
+               (0x5cc530,0x5cc544),(0x5d3050,0x5d3064),(0x5cbda0,0x5cbdb4)]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
@@ -2150,7 +2150,7 @@ class Evidence(unittest.TestCase):
                    0x6458b4,0x611e20,0x611e38,0x158571,0x126e81,0x5d3036,0x32aac5,0x333412,
                    0x33655a,0x334768,0x31e99f,0x63d0d0,0x621cc8,0x6121c0,0x128331,0x621e60,0x641c30,
                    0x36e895,0x644ea8,0x3931f8,0x393207,0x6127a4,0x35ad88,0x392bd8,0x644a28,0x390ab7,
-                   0x611e80,0x645958,0x157bd1,0x402b81):
+                   0x611e80,0x645958,0x157bd1,0x402b81,0x621be8,0x621c50,0x5cbda6):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
@@ -2487,7 +2487,7 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),37)
+        self.assertEqual(len(result),38)
         self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
@@ -3086,6 +3086,15 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_transform_shape_stream(self):
+        self.check_stream_types(97,
+            ['bhkTransformShape'],
+            (0x2f6047,),
+            (0x5cbda0,),
+            {0x333e50,0x334050,0x334090},
+            (0x2f6048,0x333ea6,0x621bd0,0x621bd4,))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
