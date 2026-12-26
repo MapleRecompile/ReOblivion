@@ -340,6 +340,28 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_inflate_dispatch_checks_tables_flags_and_shared_return(self):
+        from tools.export.refine import inflate_states
+        image, _, _ = pe.load()
+        def verify(im):
+            targets=[]
+            graph=SimpleNamespace(known={0x30ab14,0x30bc68},sizes=bytearray(0x30c000),
+                                  leaders=bytearray(0x30c000),switch_sites={0x30b0e9},direct=set(),
+                                  add=lambda t,k,s:targets.append(t),walk=lambda:None)
+            graph.sizes[0x30bc68:0x30bc75]=bytes([INTERIOR])*13
+            inflate_states(im,graph)
+            self.assertFalse(any(graph.sizes[0x30bc68:0x30bc75]))
+            return targets
+        targets=verify(image)
+        self.assertEqual(len(set(targets)),34)
+        self.assertIn(0x30ab1b,targets)
+        for at in (0x30aaed,0x30aaee,0x30b0df,0x30bd96,0x30bc6e,0x30bdc0,0x30be37):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_inflate_callback_offsets_and_caller_cleanup(self):
         image, _, _ = pe.load()
         rows=[r for r in json.loads((pe.CONFIG/'post-window.json').read_text())

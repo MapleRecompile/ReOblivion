@@ -314,6 +314,49 @@ def copy_tables(image,graph,delta=0):
             graph.add(target,'copy-table',r)
 
 
+def inflate_states(image,graph):
+    """Check both dispatches and reserve their contiguous payload before walking."""
+    def code(a,b):
+        return [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[a:b],BASE+a)]
+    site,inner,table=0x30ab14,0x30b0e9,0x30bdc0
+    # The initial CFG only knew the error return. A success branch joins
+    # its epilogue after the five-byte error code assignment. Re-decode this
+    # single old block so the graph splits it at a real instruction boundary.
+    old=0x30bc68
+    require(old in graph.known and code(old,old+13)==[
+            ('mov','eax, 0xfffffffe'),('pop','edi'),('pop','esi'),('pop','ebp'),
+            ('pop','ebx'),('add','esp, 0x38'),('ret','')] and
+            code(0x30bd94,0x30bd9a)==[('jne','0x70bc6d')],'invalid shared inflate return')
+    graph.known.remove(old)
+    graph.sizes[old:old+13]=bytes(13)
+    graph.leaders[old]=0
+    graph.add(old,'inflate-error',0x30ab0e)
+    run=code(0x30aae9,site+7)
+    require(site in graph.known and len(run)==11 and
+            run[:2]==[('mov','eax, dword ptr [ebx]'),('cmp','eax, 0x1c')] and
+            all(op=='mov' and re.fullmatch(r'dword ptr \[esp \+ 0x[0-9a-f]+\], (ecx|esi|edi|edx|0)',arg)
+                for op,arg in run[2:-2]) and
+            run[-2:]==[('ja','0x70bc68'),('jmp','dword ptr [eax*4 + 0x70bdc0]')],
+            'bad inflate state guard')
+    require(code(0x30b0db,inner+7)==[
+            ('mov','eax, edx'),('and','eax, 3'),('dec','ebp'),('cmp','eax, 3'),
+            ('mov','dword ptr [ebx + 4], ecx'),('ja','0x70b15c'),
+            ('jmp','dword ptr [eax*4 + 0x70be34]')],'bad inflate block guard')
+    entries=[word(image.data,table+4*i)-BASE for i in range(33)]
+    require(entries[0]==site+7 and len(set(entries))==33 and
+            all(site+7<=t<table and not 0x30b0db<t<inner+7 for t in entries[:29]) and
+            all(inner+7<=t<0x30b15c for t in entries[29:]) and
+            not any(graph.sizes[table:table+132]),'bad inflate jump tables')
+    graph.sizes[table:table+132]=bytes([TABLE])*132
+    for t in entries[:29]:
+        graph.add(t,'inflate-state',site)
+    graph.walk()
+    require(inner in graph.switch_sites and not any(0x30b0db<t<=inner for t in graph.direct),
+            'unreachable or unguarded block selector')
+    for t in entries[29:]:
+        graph.add(t,'inflate-block',inner)
+
+
 def format_table(image,graph):
     # This CRT parser uses PUSH/POP to load the bound and stores the state
     # between CMP and JA. The generic switch matcher requires adjacent CMP/JA.
@@ -391,6 +434,13 @@ def extend(image,mapping,seeds):
         if seed['kind']=='texture-formats':
             require(seed['rva']=='0x002C8371','different texture format dispatch')
             texture_formats(image,g)
+            continue
+        if seed['kind']=='inflate-states':
+            require(seed['rva']=='0x0030AB14','different inflate dispatch')
+            old=mapping.get(pe.hx(0x30bc68),{})
+            require(old.get('endRva')==pe.hx(0x30bc75) and old.get('exit')=='return' and
+                    not any(0x30bc68<k<0x30bc75 for k in g.known),'unexpected original inflate block')
+            inflate_states(image,g)
             continue
         if seed['kind']=='format-states':
             require(seed['rva']=='0x005685ED','different format dispatch')
@@ -661,6 +711,10 @@ def refine(src,dest,post=False):
     stops=json.loads((src/'stops.json').read_bytes())
     queries=[] if post else list(cpu_continuations(image,mapping,stops))
     replaced={r for r,*_ in queries if pe.hx(r) in mapping}
+    if any(s['kind']=='inflate-states' for s in seeds):
+        shared=[(r,kind) for r,_,kind,_ in blocks if 0x30bc68<=r<0x30bc75]
+        require(shared==[(0x30bc68,'fallthrough'),(0x30bc6d,'return')],'bad inflate epilogue split')
+        replaced.add(0x30bc68)
     additions=defaultdict(list)
     for row in blocks+queries:
         i=bisect_right(keys,row[0])-1

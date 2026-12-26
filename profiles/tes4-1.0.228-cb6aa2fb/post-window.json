@@ -410,5 +410,10 @@
     "rva": "0x0002A370",
     "sourceRva": "0x0002C88C",
     "evidence": "The same stream constructions install the paired release at +24h. Both cleanup paths pop two arguments."
+  },
+  {
+    "kind": "inflate-states",
+    "rva": "0x0030AB14",
+    "evidence": "The first compressed DDS member reaches state 0 of the guarded 29-state decoder. Seven local stores preserve the index and flags. A separate masked two-bit block type selects a four-entry table immediately after the first one."
   }
 ]
