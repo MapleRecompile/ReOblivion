@@ -57,5 +57,5 @@ export function semaphores(guest,time) {
       default: throw Error('unexpected semaphore call');
     }
   }
-  return {words:name=>signatures.get(name),call,count:()=>objects.size};
+  return {words:name=>signatures.get(name),call,ready:h=>objects.get(h)?.value>0,count:()=>objects.size};
 }
