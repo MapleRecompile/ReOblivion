@@ -627,3 +627,35 @@ def sequence_states(image,graph,ins):
     graph.sizes[table:table+24]=bytes([TABLE])*24
     for r in targets:
         graph.add(r,'sequence-states',site)
+
+
+def collision_shapes(image,row,ins):
+    import hashlib
+    call=int(row['sourceRva'],16)
+    require(ins(call-10)==('mov','eax, dword ptr [esi]') and
+            ins(call-7)==('lea','ecx, [esp + 0xb]') and ins(call-3)==('push','ecx') and
+            ins(call-2)==('mov','ecx, esi') and ins(call)==('call','dword ptr [eax + 0x74]') and
+            ins(call+7)==('test','edi, edi') and ins(call+9)==('je','0x72ab0b') and
+            ins(call+11)==('mov','edx, dword ptr [esi]') and ins(call+13)==('mov','ecx, esi') and
+            ins(call+15)==('call','dword ptr [edx + 0x68]'),'bad shape buffer dispatch')
+    entries=set()
+    for name,count,size,before,after,digest in (
+            ('bhkConvexVerticesShape',39,32,0x40490fdb,0x34000000,
+             'f97c80a754f927d2ad91333595da7b5b7239e0ea3a3a8d40b51c8de1abf62bb5'),
+            ('bhkSimpleShapePhantom',35,96,0xa71290,0xa712f0,
+             'ee41f82efb2fbf0ad12b297ec5cf48e29186df26f5c5f33015a130dc88e65db1')):
+        _,_,_,_,_,store,init,methods=TYPES[name]
+        t=word(image.data,store+2)-BASE
+        end=t+4*count
+        require(t%4==0 and inside(RDATA,t-4,4*count+8) and word(image.data,t-4)==before and
+                word(image.data,end)==after and hashlib.sha256(image.data[t:end]).hexdigest()==digest,
+                'wrong shape table or fence')
+        slots=[word(image.data,i)-BASE for i in range(t,end,4)]
+        require(all(inside(TEXT,m) and m%16==0 for m in slots) and
+                tuple(slots[k] for k in (0,1,7,8,15))==methods and slots[27]==0x32aad0 and
+                image.data[slots[26]:slots[26]+6]==b'\xb8'+size.to_bytes(4,'little')+b'\xc3',
+                'wrong shape stream methods')
+        verify_ni_type(image,name,ins,init,slots[1])
+        verify_destructor(image,slots[0],BASE+t)
+        entries.update(slots)
+    return sorted(entries)

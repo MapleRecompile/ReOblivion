@@ -1330,5 +1330,10 @@
     "callRva": "0x0047A8EB",
     "crtRva": "0x005DCE10",
     "evidence": "After the first menu frames, the guest selects BSShaderPPLightingProperty slot 22 with the geometry in EDI. Its NiRTTI getter and deleting destructor identify the 41-slot table ending at the Edge Falloff label."
+  },
+  {
+    "kind": "collision-shapes",
+    "sourceRva": "0x0032AADE",
+    "evidence": "The common reader invokes buffer slot 29 with a local flag, then size slot 26 on the same shape. Both final bhk tables have matching CRT descriptors and deleting destructors. Their 32 and 96 byte payloads do not include the 20-byte NiStream object."
   }
 ]
