@@ -230,6 +230,15 @@ def verify_seed(image,row,starts,mapping):
         require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+10],BASE+pc)]==[
                 ('mov','eax, dword ptr [ecx + 0x14]'),('push','eax'),('call','0x8809d0'),('ret','')],
                 'bad IOManager task entry')
+    elif row['kind']=='texture-search':
+        require(ins(source)==('mov','dword ptr [eax], 0xa3a468') and
+                ins(0x2f8270)==('mov','dword ptr [ecx], 0xa3a468') and
+                word(image.data,0x63a470)==BASE+pc and
+                ins(0x33f08e)==('call','dword ptr [edx + 4]') and
+                ins(0x33f091)==('mov','eax, dword ptr [edi]') and ins(0x33f093)==('push','0x104') and
+                ins(0x33f098)==('lea','ecx, [esp + 0x54]') and ins(0x33f09c)==('push','ecx') and
+                ins(0x33f09d)==('mov','ecx, edi') and ins(0x33f09f)==('call','dword ptr [eax + 8]'),
+                'invalid path iterator dispatch')
     elif row['kind']=='inflate-callback':
         allocate=source==0x2c885
         field=0x20 if allocate else 0x24

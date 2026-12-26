@@ -422,5 +422,18 @@
     "sourceRva": "0x002C556F",
     "entries": 12,
     "evidence": "At 006C5AD3 the guest passes the D3DX texture in ESI to slot 9. Two stores and the deleting destructor identify this class. The following NiDX9SourceTextureData diagnostic bounds its table."
+  },
+  {
+    "kind": "texture-search",
+    "rva": "0x002F8340",
+    "sourceRva": "0x002F8254",
+    "evidence": "An eye reflection path search loads slots 1 and 2 of the path iterator at 00A3A468. It requests a 260-byte output at 0073F09F."
+  },
+  {
+    "kind": "guarded-switches",
+    "sites": [
+      "0x002F8363"
+    ],
+    "evidence": "The path iterator range checks its current mode against 4 before selecting one of five path constructions."
   }
 ]

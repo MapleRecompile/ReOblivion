@@ -383,6 +383,21 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_texture_search_requires_both_stores_and_bounded_output(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='texture-search')
+        spans=[(0x2f8250,0x2f8267),(0x2f8270,0x2f8277),(0x33f08a,0x33f0a2)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x2f8340,0x2f8254))
+        for at in (0x2f8256,0x2f8272,0x63a470,0x33f094,0x33f0a1):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_inflate_callback_offsets_and_caller_cleanup(self):
         image, _, _ = pe.load()
         rows=[r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
