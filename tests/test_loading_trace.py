@@ -12,7 +12,8 @@ def recorded(stage):
 class LoadingTraceTests(unittest.TestCase):
     def test_loading_capture_points(self):
         for name, strips, assets in [('new-game', False, False), ('loading-strips', True, False),
-                                     ('loading-assets', True, True), ('sphere', True, True)]:
+                                     ('loading-assets', True, True), ('sphere', True, True),
+                                     ('release', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -27,6 +28,27 @@ class LoadingTraceTests(unittest.TestCase):
         previous = json.loads((REPORT/'support-local-trace.json').read_bytes())
         self.assertEqual(local['pageReuse']['firstUse']['peak']['ranges'],
                          previous['pageReuse']['firstUse']['peak']['ranges'])
+
+    def test_rigid_release_capture(self):
+        report = recorded('release')
+        local = json.loads((REPORT/'release-local-trace.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'], local['wasmSha256'])
+        self.assertEqual(local['stop']['pc'], '0x7d0a40')
+        self.assertEqual(local['stop']['returnPC'], '0x740213')
+        self.assertEqual(local['frames']['strips'], local['presentCalls']-local['startPresent'])
+        self.assertGreater(local['frames']['nullStageDraws'], 0)
+
+    def test_engine_restart_cache(self):
+        sessions = recorded('engine-cache')
+        cold, warm = sessions['first'], sessions['reopened']
+        self.assertEqual(cold['engine'], recorded('release')['engine'])
+        self.assertEqual(cold['engine'], warm['engine'])
+        self.assertEqual(cold['engineNetworkBytes'], cold['engine']['encodedBytes'])
+        self.assertEqual(warm['engineNetworkBytes'], 0)
+        for session in (cold, warm):
+            self.assertEqual(session['io']['arrived']['bytes'],
+                             session['manifestBytes'] + session['assetEncodedBytes'] + session['engineNetworkBytes'])
+        self.assertEqual([cold['menuFrame']['revisions'],warm['menuFrame']['revisions']], [[0,2],[2,3]])
 
     def test_incomplete_swap_or_unaccounted_bytes(self):
         for change in ('strip', 'blank', 'start', 'missing', 'overflow', 'empty'):
