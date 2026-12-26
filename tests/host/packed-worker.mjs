@@ -5,7 +5,7 @@ import {verifyWinMain} from './winmain.mjs';
 import {ioMetrics} from '../../tools/perf/metrics.mjs';
 
 try {
-  const {layout,imports,file,engine,assets,archive}=await (await fetch('/profile')).json();
+  const {layout,imports,file,engine,assets,archive,loadIcon}=await (await fetch('/profile')).json();
   const events=[];
   const start=performance.now();
   const {instance,mount,assetsStats}=await streamedClient({
@@ -20,15 +20,18 @@ try {
   });
   const compiled=performance.now();
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
-  const probe=archive?await import('./archive.mjs'):null;
-  const result=archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
+  const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
+  const result=loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount)
+    :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
   const end=performance.now();
   const {arrived,requested,peakInFlightBytes,inFlightBytes}=ioMetrics({io:{events,dropped:0},start,end});
   if (inFlightBytes || requested.bytes!==arrived.bytes) throw Error('transfer accounting');
   const before=events.length;
   const warm=[[file.path,file.bytes]];
-  if (archive) warm.push(['Data/Oblivion.esm',764],[probe.meshes,262144]);
+  if (archive) warm.push(['Data/Oblivion.esm',764]);
+  if (loadIcon) warm.push(...probe.archives.map(a=>[a.path,a.bytes]));
+  else if (archive) warm.push([probe.meshes,262144]);
   const cache=archive?{assetCacheBytes:assetsStats().cachedBytes}:{};
   for (const [path,count] of warm) {
     const handle=mount.open(path);

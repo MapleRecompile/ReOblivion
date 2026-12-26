@@ -1,0 +1,59 @@
+{
+  "assetCacheBytes": 6570430,
+  "assetEncodedBytes": 2257098,
+  "assetIndexBytes": 135136,
+  "assetRanges": 51,
+  "assetRawBytes": 6435294,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 308,
+    "catalog": "a16ab141cefa61d7b37c56298a6e3bd63ec9492727de74a7ce94c8838d58c362",
+    "catalogBytes": 44589,
+    "encodedBytes": 15803742,
+    "objects": 1,
+    "wasmBytes": 80478761,
+    "wasmSha256": "c948671f8a565f8f8c4db7e29d8d0ea859a9103c5529472dc104a076e7e1478d"
+  },
+  "io": {
+    "arrived": {
+      "bytes": 18259545,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 202137,
+          "peakBytes": 311481,
+          "samples": 125
+        },
+        "1000": {
+          "p95Bytes": 1803245,
+          "peakBytes": 1909600,
+          "samples": 116
+        },
+        "30000": {
+          "p95Bytes": null,
+          "peakBytes": 18259545,
+          "samples": 0
+        },
+        "5000": {
+          "p95Bytes": 8223455,
+          "peakBytes": 8261433,
+          "samples": 76
+        }
+      }
+    },
+    "engineMs": 9966,
+    "peakInFlightBytes": 131072,
+    "startupMs": 2590,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 198705,
+  "maxRange": 131072,
+  "profile": "balanced",
+  "ranges": 376,
+  "result": {
+    "archiveBytes": 6316032,
+    "archives": 6,
+    "pluginListBytes": 14,
+    "stop": "LoadIconA",
+    "waits": 19
+  }
+}

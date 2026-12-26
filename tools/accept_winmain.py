@@ -17,6 +17,12 @@ w.onerror=event=>report({error:event.message});
 </script>"""
 
 
+# Independent of the guest read tracer. Each count covers at least the
+# full S1 table extent, including original CRT look-ahead up to a page.
+ARCHIVE_PAGES={'Meshes':12,'Textures - Compressed':12,'Sounds':4,
+               'Voices1':28,'Voices2':37,'Misc':4}
+
+
 def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     from tools.image.source import open_source
     from tools.pack import assets, engine
@@ -25,7 +31,11 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         lock={'files':{'oblivion_default.ini':meta['file']}}
         if meta.get('archive'):
             files=json.loads((CONFIG/'inputs.lock.json').read_bytes())['files']
-            for name in ['data/oblivion.esm','data/oblivion - meshes.bsa']:
+            counts=ARCHIVE_PAGES if meta['loadIcon'] else {'Meshes':4}
+            pages={f'Data/Oblivion - {k}.bsa':n for k,n in counts.items()}
+            pages.update({'Data/Oblivion.esm':1,meta['file']['path']:1})
+            for path in pages:
+                name=path.lower()
                 lock['files'][name]=files[name]
         meta['assets']=assets.run(src,lock,temp/'data')
     meta['engine']=engine.build(wasm,temp/'client',262144)
@@ -79,13 +89,13 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         for row in files:
             index=(temp/'data'/'index'/(row['indexes'][0]+'.bin')).read_bytes()
             index_bytes+=len(index)
-            count=4 if row['path'].endswith('.bsa') else 1
+            count=pages[row['path']]
             for i in range(count):
                 fields=assets.RECORD.unpack_from(index,i*assets.RECORD.size)
                 stored+=fields[4]
                 raw+=fields[5]
-        require(raw==meta['file']['bytes']+65536+262144 and
-                result['assetCacheBytes']==raw+index_bytes and len(data)<=6 and sum(data)==stored,
+        require(raw==meta['file']['bytes']+65536*(sum(pages.values())-1) and
+                result['assetCacheBytes']==raw+index_bytes and len(data)<=sum(pages.values()) and sum(data)==stored,
                 f'unexpected asset prefetch {raw=} {index_bytes=} {stored=} {data=}')
         result.update(assetRanges=len(data),assetIndexBytes=index_bytes,assetRawBytes=raw)
     else:
@@ -96,11 +106,14 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                   ranges=len(sizes),maxRange=max(n for _,n in sizes),profile='balanced')
     if report:
         name='archive-streamed.json' if archive else 'winmain-streamed.json'
+        if meta['loadIcon']:
+            name='load-icon-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
-def check(build, image, chrome, report, packed=False, archive=False):
+def check(build, image, chrome, report, packed=False, archive=False, load_icon=False):
+    archive=archive or load_icon
     wasm=build/'oblivion.wasm'
     def config(name):
         return json.loads((CONFIG/(name+'.json')).read_bytes())
@@ -109,7 +122,7 @@ def check(build, image, chrome, report, packed=False, archive=False):
     if archive:
         require(packed,'archive checkpoint requires --packed')
         layout=json.loads((ROOT/'generated/post/initializers/initializers.json').read_bytes())['layout']
-    profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive)).encode()
+    profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon)).encode()
     reads=[]
 
     def template():
@@ -126,6 +139,8 @@ def check(build, image, chrome, report, packed=False, archive=False):
     paths+=['tests/host/worker.mjs','tests/host/winmain.mjs']
     if archive:
         paths+=['tests/host/archive.mjs','web/vfs/plugins.mjs']
+    if load_icon:
+        paths+=['tests/host/archives.mjs']
     for name in paths:
         path=ROOT/name
         require(not path.is_symlink() and path.resolve()==path,'unexpected module path')
@@ -134,6 +149,8 @@ def check(build, image, chrome, report, packed=False, archive=False):
                   handled=818569,distinct=50)
     if archive:
         expected=dict(stop='0042D211',pools=24,waits=2,folders=524,archiveBytes=262144,pluginListBytes=14)
+    if load_icon:
+        expected=dict(stop='LoadIconA',archives=6,archiveBytes=6316032,waits=19,pluginListBytes=14)
     if packed:
         with TemporaryDirectory() as tmp:
             return packed_check(Path(tmp),wasm,image,chrome,report,routes,profile,expected)
@@ -153,8 +170,10 @@ if __name__=='__main__':
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--report',action='store_true')
     cli.add_argument('--packed',action='store_true')
-    cli.add_argument('--archive',action='store_true')
+    target=cli.add_mutually_exclusive_group()
+    target.add_argument('--archive',action='store_true')
+    target.add_argument('--load-icon',action='store_true')
     args=cli.parse_args()
     if not args.build:
-        args.build=ROOT/('build/post' if args.archive else 'build/refined')
-    check(args.build,args.image,args.chrome,args.report,args.packed,args.archive)
+        args.build=ROOT/('build/post' if args.archive or args.load_icon else 'build/refined')
+    check(args.build,args.image,args.chrome,args.report,args.packed,args.archive,args.load_icon)
