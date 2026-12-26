@@ -67,3 +67,5 @@
 ## 异常过滤器
 
 按 [SetUnhandledExceptionFilter](https://learn.microsoft.com/en-us/windows/win32/api/errhandlingapi/nf-errhandlingapi-setunhandledexceptionfilter) 保存进程级指针，替换时返回上一个指针。启动观察值为 0096B798。仅完成注册和恢复默认值，异常派发与实际调用仍待实现。
+
+补译器在固定映像中核对 00960948 和 0096098C 的指令后，直接在客体内存维护 FS:[0]，不跨分派轮次持有宿主栈帧。`node tests/host/frames.mjs` 使用已有异常链和无待执行清理项的受控帧验证压栈、链头恢复及寄存器。该路径不覆盖实际抛出异常、查找处理器或非局部跳转。

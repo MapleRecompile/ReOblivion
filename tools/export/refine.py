@@ -121,6 +121,28 @@ def partition(dest,bodies,mapping):
         yield name,bulk.finish_unit(dest,name,parts,entries)
 
 
+def lower_frames(image,mapping,dest,stops):
+    # Resumable translated frames use the guest exception chain. Host setjmp
+    # frames would be invalid once the caller returns to the block dispatcher.
+    changed=set()
+    for pc,op,arg,operation in [
+        (0x960948,'mov','dword ptr fs:[0], esp','wr32(c->fs_base, c->r[4]);'),
+        (0x96098c,'pop','dword ptr fs:[0]','wr32(c->fs_base, rd32(c->r[4])); c->r[4] += 4;')
+    ]:
+        r=pc-BASE
+        require(list(image.md.disasm_lite(image.data[r:r+7],pc))==[(pc,7,op,arg)],
+                'changed SEH opcode')
+        require(stops.pop(pe.hx(r))==8,'unexpected SEH stop')
+        row=next(x for key,x in mapping.items() if int(key,16)<=r<int(x['endRva'],16))
+        path=dest/row['unit']
+        code=path.read_text()
+        stop=f'reob_stop(c,8u,{pc:#x}u); return;'
+        require(code.count(stop)==1,'expected one SEH site')
+        path.write_text(code.replace(stop,operation))
+        changed.add(row['unit'])
+    return changed
+
+
 def cpu_continuations(image,mapping,stops):
     """Split pre-existing runs after CPU queries so resume never replays a prefix."""
     starts=sorted(int(k,16) for k in mapping)
@@ -221,6 +243,9 @@ def refine(src,dest):
             require(unit==name or key not in dispatch_keys,'overlapping unit')
             dispatch_keys.add(key)
             touched.append(unit)
+    touched=sorted(set(touched)|lower_frames(image,mapping,dest,stops))
+    require(sum(reason in (6,7) for reason in stops.values())==len(queries)-len(replaced),
+            'missing CPU continuation')
     (dest/'dispatch.inc').write_text(bulk.dispatch(sorted(dispatch_keys)))
     with (dest/'source-map.json').open('w') as stream:
         stream.write('{\n')
