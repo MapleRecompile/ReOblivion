@@ -969,5 +969,13 @@
       "0x000D59A5"
     ],
     "evidence": "The classifier subtracts 18 from the type byte and compares against 21. The 22-byte selector spans six return blocks. The out of range branch shares result 6."
+  },
+  {
+    "kind": "sky-property",
+    "sourceRva": "0x00463AC6",
+    "tableVA": "0x00A58C00",
+    "crtRva": "0x005DCBE0",
+    "callRva": "0x00455EA3",
+    "evidence": "The sky object uses slot 22 after the classifier call. SkyShaderProperty and parent are identified by the CRT type registration. The constructor, deleting destructor and following Blend Texture string bound the 26 methods."
   }
 ]

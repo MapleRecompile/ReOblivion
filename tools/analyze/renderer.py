@@ -319,6 +319,28 @@ def texture_resolver(image,row,ins):
     return methods
 
 
+def sky_property(image,row,ins):
+    source=int(row['sourceRva'],16)
+    table=int(row['tableVA'],16)
+    call=int(row['callRva'],16)
+    init=int(row['crtRva'],16)
+    t=table-BASE
+    require(t%4==0 and inside(RDATA,t,118) and image.data[t+104:t+118]==b'Blend Texture\0' and
+            ins(source)==('mov',f'dword ptr [esi], {table:#x}') and
+            all(ins(source+6+6*i)==('mov',f'dword ptr [esi + {0x200+4*i:#x}], ebx') for i in range(4)),
+            'bad sky property table')
+    methods=[word(image.data,t+4*i)-BASE for i in range(26)]
+    verify_destructor(image,methods[0],table)
+    require(all(inside(TEXT,m) and m%16==0 for m in methods) and
+            ins(init)==('push','0xb52914') and
+            verify_ni_type(image,'SkyShaderProperty',ins,init,methods[1])==0xb4f5e0 and
+            ins(call-5)==('mov','edx, dword ptr [esi]') and ins(call-3)==('push','edi') and
+            ins(call-2)==('mov','ecx, esi') and ins(call)==('call','dword ptr [edx + 0x58]') and
+            ins(call+3)==('test','al, al') and methods[22]==0x463cd0 and
+            image.data[0x463d53:0x463d58]==b'\xb0\x01\xc2\x04\x00','bad sky property dispatch')
+    return methods
+
+
 def implicit_depth(image,row,ins):
     table=int(row['tableVA'],16)
     source=int(row['sourceRva'],16)

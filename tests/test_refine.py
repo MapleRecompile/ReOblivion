@@ -946,6 +946,24 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_sky_property(self):
+        from tools.analyze.renderer import sky_property
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='sky-property')
+        spans=[(0x455e9e,0x455eaa),(0x463ac4,0x463af9),(0x5dcbe0,0x5dcbf4)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return sky_property(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image)[22],0x463cd0)
+        for at in (0x455ea5,0x463ac8,0x463ace,0x463bb2,0x658c58,0x658c68,0x5dcbe1,0x463d56):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
