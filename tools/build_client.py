@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 
@@ -140,7 +141,7 @@ def check_entries(source, stage, objects, manifest):
         raise ValueError('Dispatch table differs from source map')
 
 
-def build(source, output, jobs):
+def build(source, output, jobs, cache=None):
     if jobs < 1 or jobs > 32:
         raise ValueError('JOBS must be 1..32')
     manifest = snapshot(source)
@@ -153,6 +154,20 @@ def build(source, output, jobs):
     libc = subprocess.check_output(['em++', '-print-file-name=libc.a'], text=True).strip()
     if not Path(libc).is_absolute() or not Path(libc).is_file():
         raise ValueError('Cannot locate emsdk libc')
+    flags = ['-std=c++20', '-O2', '-mbulk-memory', '-fno-exceptions', '-I.', '-Iinclude']
+    if cache is not None:
+        if cache.is_symlink() or cache.resolve().is_relative_to(source.resolve()):
+            raise ValueError('Invalid development cache')
+        cache.mkdir(parents=True, exist_ok=True)
+        # Only reuse the generated self-contained shards. Every included
+        # header and the Emscripten revision participate in the cache key.
+        headers = {p: h for p, h in manifest['files'].items() if p.startswith('include/')}
+        # Quoted includes search src/ and the project root before -Iinclude.
+        # A shadow header anywhere in these paths makes the snapshot ineligible.
+        if any(not p.startswith('include/') and p.lower().endswith(('.h', '.hpp', '/bit'))
+               or p.lower() == 'bit' for p in manifest['files']):
+            cache = None
+        key = json.dumps([version, flags, headers], sort_keys=True)
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.resolve(), prefix='.client-') as tmp:
         stage = Path(tmp)
@@ -162,8 +177,29 @@ def build(source, output, jobs):
         def compile_one(name):
             obj = stage / (name + '.o')
             obj.parent.mkdir(parents=True, exist_ok=True)
-            subprocess.run(['em++', '-std=c++20', '-O2', '-mbulk-memory', '-fno-exceptions',
-                            '-I.', '-Iinclude', '-c', './' + name, '-o', obj], cwd=source, check=True)
+            hit = False
+            cacheable = (cache is not None and re.fullmatch(r'src/blocks_[a-f0-9]{8}\.cpp', name)
+                         and manifest.get('scope') == 'discovered-cfg')
+            if cacheable:
+                includes = re.findall(r'^\s*#\s*include.*$', (source / name).read_text(), re.M)
+                cacheable = [line.strip() for line in includes] == [
+                    '#include "layout.h"', '#include "x86.h"', '#include "intrinsics.h"', '#include <bit>']
+            if cacheable:
+                stem = hashlib.sha256((key+name+manifest['files'][name]).encode()).hexdigest()
+                saved, receipt = cache / (stem + '.o'), cache / (stem + '.sha256')
+                if saved.is_file() and receipt.is_file() and not (saved.is_symlink() or receipt.is_symlink()):
+                    if sha(saved).encode() == receipt.read_bytes():
+                        shutil.copyfile(saved, obj)
+                        hit = True
+            if not hit:
+                subprocess.run(['em++', *flags, '-c', './' + name, '-o', obj], cwd=source, check=True)
+                if cacheable:
+                    with tempfile.TemporaryDirectory(dir=cache) as d:
+                        t = Path(d)
+                        shutil.copyfile(obj, t / 'obj')
+                        (t / 'sha').write_text(sha(obj))
+                        (t / 'obj').replace(saved)
+                        (t / 'sha').replace(receipt)
             return dict(source=name, path=obj.relative_to(stage).as_posix(), sha256=sha(obj))
 
         with ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -185,9 +221,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--source', type=Path, default=ROOT / 'generated/client')
     parser.add_argument('--output', type=Path, default=ROOT / 'build/web')
+    parser.add_argument('--cache', type=Path, help='opt-in local development object cache')
     args = parser.parse_args()
     try:
-        record = build(args.source, args.output, int(os.environ.get('JOBS', '2')))
+        record = build(args.source, args.output, int(os.environ.get('JOBS', '2')), args.cache)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'Build failed: {error}\n')
     print(record['wasm']['sha256'], args.output / 'oblivion.wasm')

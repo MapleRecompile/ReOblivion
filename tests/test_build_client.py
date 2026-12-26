@@ -33,12 +33,45 @@ class BuildClientTest(unittest.TestCase):
     def write_manifest(self):
         (self.src / 'manifest.json').write_text(json.dumps(self.manifest))
 
-    def run_build(self, success=True):
+    def run_build(self, success=True, extra=()):
         result = subprocess.run([ROOT / 'build.sh', 'wasm', '--source', self.src,
-                                 '--output', self.out], capture_output=True, text=True)
+                                 '--output', self.out, *extra], capture_output=True, text=True)
         self.assertEqual(result.returncode == 0, success, result.stderr)
         self.assertFalse(list(self.out.glob('.client-*')))
         return result.stderr
+
+    def test_opt_in_cache_integrity_and_dependencies(self):
+        cache = self.src.parent / 'objects'
+        (self.src / 'src').mkdir()
+        for name in ('layout.h', 'intrinsics.h', 'x86.h'):
+            (self.src / 'include' / name).touch()
+        unit = self.src / 'src/blocks_00001000.cpp'
+        unit.write_text('#include "layout.h"\n#include "x86.h"\n#include "intrinsics.h"\n'
+                        '#include <bit>\nint example(){return 1;}\n')
+
+        def build():
+            self.seal()
+            self.manifest['scope'] = 'discovered-cfg'
+            self.write_manifest()
+            self.run_build(extra=['--cache', cache])
+            return (self.out / 'objects.json').read_bytes()
+
+        record = build()
+        obj, = cache.glob('*.o')
+        before = obj.stat().st_ino
+        self.assertEqual(build(), record)
+        self.assertEqual(before, obj.stat().st_ino)
+        obj.write_bytes(b'corrupted')
+        self.assertEqual(build(), record)
+        self.assertNotEqual(obj.read_bytes(), b'corrupted')
+        (self.src / 'include/layout.h').write_text('// changed')
+        build()
+        self.assertEqual(len(list(cache.glob('*.o'))), 2)
+        (self.src / 'src/layout.h').write_text('#error shadow')
+        self.seal()
+        self.manifest['scope'] = 'discovered-cfg'
+        self.write_manifest()
+        self.run_build(False, ['--cache', cache])
 
     def test_clean_rebuild_and_reject_imports(self):
         self.run_build()
