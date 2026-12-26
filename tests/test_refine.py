@@ -1820,16 +1820,20 @@ class Evidence(unittest.TestCase):
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='transform-keys')
         spans=[(0x38226b,0x382288),(0x38230e,0x38232b),(0x3823b1,0x3823ce),(0x562f7a,0x562f85)]
-        spans.extend((r,r+57) for _,_,r,*_ in KEY_READERS)
+        spans.extend((r-11 if group==1 else r,r+62 if group==1 else r+87)
+                     for group,_,r,*_ in KEY_READERS)
+        spans.extend((r,r+77) for r in (0x2ed010,0x2ea7c0,0x2edf60,0x2f00c0))
+        spans.extend((r,r+7) for r in (0x382295,0x382338,0x3823db))
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return transform_keys(im,row,original_instructions(im,starts,mapping))
         handlers=verify(image)
-        self.assertEqual(len(handlers),16)
-        self.assertTrue({0x2ec330,0x2ebca0,0x2ee1f0,0xcd130}<=set(handlers))
+        self.assertEqual(len(handlers),24)
+        self.assertTrue({0x2ec090,0x2e9f80,0x2eec60,0x2ec330,0x2ebca0,0x2ee1f0,0xcd130}<=set(handlers))
         for at in (0x382272,0x382320,0x3823cd,0x562f81,0x2ec425,0x2ec429,0x2ec45b,
-                   0x2ec376,0x2ec37f,0x2ea71d,0x2ef0a2):
+                   0x2ec376,0x2ec37f,0x2ea71d,0x2ef0a2,0x382298,0x2ec476,0x2ea82d,
+                   0x2ed020,0x2edfa9,0x2ef196):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

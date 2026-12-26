@@ -247,6 +247,15 @@ def transform_keys(image,row,ins):
         require(ins(width)==('mov',f'{reg}, byte ptr [edi + {0xb4a2f0+group*6:#x}]') and
                 ins(lookup)==('mov',f'eax, dword ptr [edi*4 + {0xb49f90+group*24:#x}]') and
                 ins(call)==('call','eax'),'bad transform key dispatch')
+    # After reading, NiTransformData invokes a parallel table with
+    # (keys, count, stride). Position registers via a shared index helper.
+    for group,call in enumerate((0x3823db,0x382338,0x382295)):
+        require(ins(call)==('call',f'dword ptr [edi*4 + {0xb4a318+24*group:#x}]'),
+                'bad key post-read dispatch')
+    callbacks=({1:0x463110,2:0x463110,3:0x6eec60,5:0x463110},
+               {1:0x463110,2:0x6e9f80,3:0x6ed940,5:0x463110},
+               {1:0x6f0190,2:0x6eafd0,3:0x6ee5b0,4:0x6ec090,5:0x6f0190})
+    helpers={1:0x2ed010,2:0x2ea7c0,3:0x2edf60,5:0x2f00c0}
     entries=set()
     for group,key,site,factory,setup,size in KEY_READERS:
         i=group*6+key
@@ -265,5 +274,20 @@ def transform_keys(image,row,ins):
                     ('lea',first+', [eax + 4]'),('push',str(size) if size<10 else hex(size)),
                     ('push',first),('mov','dword ptr [eax], '+count),('call','0x962f5b')],
                 'bad transform key array')
-        entries.update((factory,ctor))
+        callback=callbacks[group][key]
+        if group==1:
+            helper=helpers[key]
+            require(ins(site-11)==('push',str(key)) and ins(site-9)==('push','1') and
+                    ins(site+57)==('call',hex(BASE+helper)) and
+                    ins(helper)==('mov','eax, dword ptr [esp + 4]') and
+                    ins(helper+4)==('mov','ecx, dword ptr [esp + 8]') and
+                    ins(helper+8)==('lea','eax, [eax + eax*2]') and
+                    ins(helper+11)==('lea','eax, [ecx + eax*2]') and
+                    ins(helper+14)==('shl','eax, 2') and
+                    ins(helper+67)==('mov',f'dword ptr [eax + 0xb4a318], {callback:#x}'),
+                    'bad indexed position key callback')
+        else:
+            require(ins(site+77)==('mov',f'dword ptr [{0xb4a318+4*i:#x}], {callback:#x}'),
+                    'bad rotation or scale key callback')
+        entries.update((factory,ctor,callback-BASE))
     return sorted(entries)
