@@ -96,3 +96,23 @@ for (const tolerance of [1,0,2]) {
   assert.deepEqual(memory.slice(phantom+0x70,phantom+0xb0),memory.slice(matrix,matrix+64));
 }
 console.log('phantom to MOPP bounds, world tolerance and transform passed');
+
+// Parent rotates +90 degrees about Z. Local offset (2,3,4) must therefore
+// move the center from (8,10,12) to (5,12,16), with X and Y extents swapped.
+const transformed=obj+1408,box=obj+1536;
+put(phantom+20,transformed);
+put(transformed,0xa4b138);
+put(transformed+12,box);
+floats(transformed+32,[1,0,0,0, 0,1,0,0, 0,0,1,0, 2,3,4,1]);
+put(box,0xa45f80);
+floats(box+12,[0.25,1,2,3,0]);
+for (const tolerance of [0,1]) {
+  floats(info+8,[tolerance]);
+  memory.fill(0xcd,out,out+32);
+  invoke(get(get(phantom)+20),[out]);
+  const margin=0.25+tolerance/2;
+  assert.deepEqual(read3(out),[3-margin,11-margin,13-margin]);
+  assert.deepEqual(read3(out+16),[7+margin,13+margin,19+margin]);
+  assert.deepEqual([get(out-4),get(out+32)],[0xabababab,0xabababab]);
+}
+console.log('phantom to transform to box composition and combined margins passed');

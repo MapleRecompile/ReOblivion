@@ -354,3 +354,25 @@ def phantom_bounds(image,row,ins):
         ('add','eax, 0x70'),('fstp','dword ptr [esp]'),('push','eax'),
         ('call','dword ptr [edx + 0xc]'),('pop','esi'),('ret','4')],'bad phantom shape bounds')
     return [0x353540]
+
+
+def transform_bounds(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3b621b and ins(site-16)==('mov','dword ptr [esi + 0xc], eax') and
+            ins(site)==('mov','dword ptr [esi], 0xa4b138') and
+            ins(site+9)==('lea','eax, [esi + 0x20]') and
+            ins(site+39)==('movaps','xmmword ptr [eax + 0x30], xmm0') and
+            image.data[0x64b128:0x64b135]==b'TransformShp\0' and
+            word(image.data,0x64b144)==0x7b6260,'bad transform shape constructor')
+    require(ins(0x353547)==('mov','ecx, dword ptr [eax + 0x14]') and
+            ins(0x353564)==('call','dword ptr [edx + 0xc]') and
+            code(image,0x7b6260,0x7b6299)==[
+                ('push','ebp'),('mov','ebp, esp'),('and','esp, 0xfffffff0'),('sub','esp, 0x4c'),
+                ('push','esi'),('mov','esi, ecx'),('mov','ecx, dword ptr [ebp + 8]'),
+                ('lea','eax, [esi + 0x20]'),('push','eax'),('push','ecx'),
+                ('lea','ecx, [esp + 0x18]'),('call','0x759760'),('mov','eax, dword ptr [ebp + 0x10]'),
+                ('mov','ecx, dword ptr [esi + 0xc]'),('mov','edx, dword ptr [ecx]'),('push','eax'),
+                ('mov','eax, dword ptr [ebp + 0xc]'),('push','eax'),('lea','eax, [esp + 0x18]'),
+                ('push','eax'),('call','dword ptr [edx + 0xc]'),('pop','esi'),('mov','esp, ebp'),
+                ('pop','ebp'),('ret','0xc')],'bad transform shape bounds')
+    return [0x3b6260]

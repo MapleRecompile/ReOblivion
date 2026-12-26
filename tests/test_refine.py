@@ -3125,6 +3125,24 @@ class Evidence(unittest.TestCase):
             (0x649164,0x649444,0x64938c,0x6495b4,))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_transform_bounds(self):
+        from tools.analyze.havok import transform_bounds
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-transform-bounds')
+        spans=[(0x3b6200,0x3b624b),(0x353540,0x35356b)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return transform_bounds(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3b6260])
+        for at in (0x3b620d,0x3b621d,0x64b130,0x64b144,0x353566,0x3b6279,0x3b6291):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

@@ -1616,5 +1616,10 @@
     "kind": "havok-phantom-bounds",
     "sourceRva": "0x003D3838",
     "evidence": "Simple shape phantom constructor installs A4BDD8. World dispatch at 79D8C8 calls slot 5, passing the bounds destination. The method forwards its embedded transform and half the world tolerance to shape slot 3."
+  },
+  {
+    "kind": "havok-transform-bounds",
+    "sourceRva": "0x003B621B",
+    "evidence": "TransformShp stores a child and an aligned local matrix. Phantom slot 5 requests shape slot 3, which composes the parent and local matrices before forwarding the tolerance and destination to child slot 3."
   }
 ]
