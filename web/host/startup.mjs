@@ -1,0 +1,67 @@
+// First process-start contracts. Use the pinned 32-bit X86 context layout.
+// Unsupported variants leave the pending call and every guest byte untouched.
+export const XP_FIXTURE = Object.freeze({ major: 5, minor: 1, build: 2600, platform: 2,
+                                         servicePack: 'Service Pack 3' });
+
+export function startupHost(w, imports, { version } = {}) {
+  const stubs = new Map();
+  for (const item of imports) {
+    const id = Number(item.stubVA);
+    if (!Number.isSafeInteger(id) || id < 65536 || id % 16 || stubs.has(id))
+      throw Error('invalid stub address');
+    stubs.set(id, Object.freeze({ ...item }));
+  }
+  const origin = w.guest() >>> 0;
+  const bytes = w.capacity() >>> 0;
+  const memory = new DataView(w.memory.buffer, origin, bytes);
+  if (w.cpu_bytes() < 36 || w.module_count() !== 1) throw Error('unexpected guest ABI');
+  const cpu = new DataView(w.memory.buffer, w.regs() >>> 0, 36);
+  const module = new DataView(w.memory.buffer, w.module_table() >>> 0, 12);
+  const base = module.getUint32(0, true), imageEnd = base + module.getUint32(4, true);
+  const fits = (p, n) => Number.isSafeInteger(p) && p >= 65536 && p <= bytes - n;
+  const read = p => memory.getUint32(p, true);
+  if (version && (!['major', 'minor', 'build', 'platform'].every(k =>
+      Number.isInteger(version[k]) && version[k] >= 0 && version[k] <= 0xffffffff) ||
+      typeof version.servicePack !== 'string' || !/^[ -~]{0,127}$/.test(version.servicePack)))
+    throw Error('invalid guest version fixture');
+  const info = version && Object.freeze({ ...version });
+
+  function handle() {
+    if (w.stop_reason() !== 2) throw Error('no pending host call');
+    const pc = w.pc() >>> 0;
+    const slot = stubs.get(pc);
+    if (!slot || cpu.getUint32(32, true) !== pc) throw Error('unexpected import or EIP');
+    const symbol = slot.dll + '!' + (slot.name ?? '#' + slot.ordinal);
+    const pending = reason => ({ handled: false, pc, symbol, reason });
+    if (!['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
+      return pending('unimplemented');
+    if (slot.callingConvention !== 'stdcall' || slot.stackWords !== 1)
+      throw Error('unexpected startup signature');
+    const esp = cpu.getUint32(16, true);
+    if (!fits(esp, 8)) throw RangeError('guest stack');
+    const next = read(esp), arg = read(esp + 4);
+    if (next < base || next >= imageEnd) throw RangeError('return PC');
+    let eax;
+    if (slot.name === 'GetVersionExA') {
+      if (!info) return pending('missing-version-fixture');
+      if (!fits(arg, 148)) throw RangeError('OSVERSIONINFOA');
+      if (read(arg) !== 148) return pending('unsupported-version-structure');
+      if (arg < esp + 8 && esp < arg + 148) throw RangeError('overlapping call frame');
+      const record = new Uint8Array(148);
+      const data = new DataView(record.buffer);
+      [148,info.major,info.minor,info.build,info.platform].forEach((v,i) => data.setUint32(4*i,v,true));
+      record.set(new TextEncoder().encode(info.servicePack), 20);
+      new Uint8Array(w.memory.buffer, origin + arg, 148).set(record);
+      eax = 1;
+    } else {
+      if (arg !== 0) return pending('named-module');
+      eax = base;
+    }
+    // Commit the return only after validation and output have succeeded.
+    cpu.setUint32(0, eax, true);
+    cpu.setUint32(16, esp + 8, true);
+    cpu.setUint32(32, next, true);
+    return { handled: true, pc, symbol, esp, next, eax };
+  }
+  return { handle };
+}
