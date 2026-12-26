@@ -3344,6 +3344,41 @@ class Evidence(unittest.TestCase):
              0x3217bd,0x3a9d9c,0x3a9bc1,0x3a9c24,0x364147))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_agent_sector_switches(self):
+        from tools.analyze.cfg import TABLE
+        from tools.analyze.havok import agent_switches, AGENT_SWITCHES
+        image,_,_=pe.load()
+        sites=(0x426cfa,0x426dca,0x426fda,0x427978,0x428050)
+        starts=[row[0] for row in AGENT_SWITCHES]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b+7)) for a,b in zip(starts,sites)}
+        def verify(im,bypass=None,overlap=None):
+            graph=SimpleNamespace(sizes=bytearray(0x428b00),leaders=bytearray(0x428b00),
+                direct=set(),switch_sites=set(sites),indirect=dict.fromkeys(sites),
+                switches={},edges={},add=lambda *_:None,walk=lambda:None)
+            if bypass:
+                graph.direct.add(bypass)
+            if overlap:
+                graph.leaders[overlap]=1
+            agent_switches(im,graph,original_instructions(im,starts,mapping))
+            return graph
+        graph=verify(image)
+        self.assertFalse(graph.indirect)
+        for site,(_,_,_,_,_,table,targets) in zip(sites,AGENT_SWITCHES):
+            self.assertEqual(graph.edges[site],('switch',tuple(sorted(set(targets)))))
+            self.assertEqual(graph.sizes[table:table+28],bytes([TABLE])*28)
+            with self.assertRaises(ValueError):
+                verify(image,overlap=table+27)
+        for pc in (0x426cf6,0x426dc8,0x426fda,0x42796d,0x42804e):
+            with self.assertRaises(ValueError):
+                verify(image,bypass=pc)
+        for at in (0x426cf5,0x426cf7,0x426cf8,0x426cfd,0x426d74,0x426e54,0x427100,
+                   0x427971,0x427c30,0x428a5c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)), self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

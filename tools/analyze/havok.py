@@ -658,3 +658,52 @@ def narrow_phase(image,row,ins):
         require(ops[0]==('push',hex(callback)) and ops[-1]==('call','0x7c0770') and
                 sum(op=='push' for op,_ in ops)==4,'bad alternate pair walker callback')
     return sorted({m-BASE for m in methods+[0x7c02a0,0x7bd950,0x7c0200]})
+
+
+# Agent sector walkers use the same seven byte tags but different handlers.
+# Four dispatches insert a flag-preserving MOV between CMP and JA.
+AGENT_SWITCHES=(
+    (0x426cf0,'ecx','esi','eax, esi',0x426d41,0x426d70,
+     (0x426d3b,0x426d69,0x426d01,0x426d01,0x426d28,0x426d28,0x426d01)),
+    (0x426dc0,'eax','esi','ecx, esi',0x426e29,0x426e50,
+     (0x426e23,0x426e48,0x426dd1,0x426dd1,0x426dfe,0x426dfe,0x426dd1)),
+    (0x426fd0,'ecx','esi','eax, esi',0x427017,0x427100,
+     (0x427011,0x427078,0x426fe1,0x426fe1,0x42700c,0x42700c,0x426fe1)),
+    (0x427967,'eax','esi','ebx, 0x10',0x427a06,0x427c28,
+     (0x4279df,0x427a03,0x4279c6,0x427984,0x4279c1,0x42797f,0x4279c6)),
+    (0x428048,'eax','ebx',None,0x42808b,0x428a44,
+     (0x428088,0x428088,0x4280ca,0x42811c,0x42856d,0x42823f,0x428057)))
+
+
+def agent_switches(image,graph,ins):
+    from tools.analyze.cfg import TABLE
+    from tools.analyze.evidence import switch
+    rows=[]
+    for start,reg,source,move,default,table,targets in AGENT_SWITCHES:
+        guard=start+3
+        branch=guard+3
+        require(ins(start)==('movzx',f'{reg}, byte ptr [{source}]') and
+                ins(guard)==('cmp',f'{reg}, 6'),'bad agent tag')
+        if move:
+            require(ins(branch)==('mov',move),'bad agent guard move')
+            branch+=5 if move=='ebx, 0x10' else 2
+        site=branch+(6 if move=='ebx, 0x10' else 2)
+        row=switch(image.data,[(p,*ins(p)) for p in (guard,branch,site)],graph.direct.__contains__)
+        require(row and row['count']==7 and row['default']==default and row['table']==table and
+                tuple(row['targets'])==targets and not any(guard<r<=site for r in graph.direct)
+                and site in graph.switch_sites and site in graph.indirect and
+                not any(graph.sizes[table:table+28]) and not any(graph.leaders[table:table+28]),
+                'bad agent jump table or guard')
+        rows.append(row)
+    for row in rows:
+        site,table=row['site'],row['table']
+        targets=tuple(sorted(set(row['targets'])))
+        graph.sizes[table:table+28]=bytes([TABLE])*28
+        graph.switches[site]=row
+        graph.indirect.pop(site)
+        graph.edges[site]=('switch',targets)
+        for target in targets:
+            graph.add(target,'agent-sector',site)
+    graph.walk()
+    require(not any(row['guard']<r<=row['site'] for row in rows for r in graph.direct),
+            'agent sector guard bypass')

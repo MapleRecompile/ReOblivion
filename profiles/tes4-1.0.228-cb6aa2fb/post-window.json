@@ -1678,6 +1678,6 @@
   {
     "kind": "havok-narrow-phase",
     "sourceRva": "0x0035163B",
-    "evidence": "The world forwards a one-element entity array to slot 7. The narrow-phase wrapper supplies the reset callback to the pair walker before processing queued events. Two other callbacks share the same fourth walker argument."
+    "evidence": "The world forwards a one-element entity array to slot 7. The narrow-phase wrapper supplies the reset callback to the pair walker before processing queued events. Two other callbacks share the same fourth walker argument. Five agent sector walkers select handlers for byte tags 0 through 6 using unsigned guards."
   }
 ]
