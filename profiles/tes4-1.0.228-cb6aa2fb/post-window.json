@@ -1561,5 +1561,10 @@
     "kind": "collision-visit",
     "sourceRva": "0x0003F75A",
     "evidence": "The initializer stores 004D30D0 in 00ACF7A4. Scene traversal pushes this callback above its state and root node, then calls 006F5680. The helper calls it with the non-null collision object and state, forwarding the same callback to each child."
+  },
+  {
+    "kind": "game-filter",
+    "sourceRva": "0x002F547A",
+    "evidence": "The game filter installs four secondary vptrs at +8 through +14 hex. Pair dispatch at 007C182C calls the first interface. Each head calls the shared filter at 0074A2C0, writes one byte and returns the result pointer."
   }
 ]

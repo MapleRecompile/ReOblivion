@@ -285,3 +285,27 @@ def convex_methods(image,row,ins):
         [0x80896d,0x808994,0x8089ac,0x8089b5,0x80894f,0x808976,0x808940],
         'bad convex support masks')
     return sorted(slots)
+
+
+def game_filter(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x2f547a and ins(0x2f5450)==('mov','eax, ecx') and
+            ins(site-6)==('mov','dword ptr [eax], 0xa39efc') and
+            ins(site+28)==('ret',''),'bad game filter constructor')
+    require([ins(a) for a in (0x3c1801,0x3c1821,0x3c1823,0x3c1824,0x3c1825,0x3c1829,
+            0x3c182a,0x3c182c,0x3c182e)]==[
+        ('mov','edi, dword ptr [esp + 0x1c]'),('mov','edx, dword ptr [edi]'),
+        ('push','ecx'),('push','eax'),('lea','eax, [esp + 0x20]'),('push','eax'),
+        ('mov','ecx, edi'),('call','dword ptr [edx]'),('cmp','byte ptr [eax], 0')],
+        'bad pair filter dispatch')
+    entries=[]
+    for i,(table,method,call,cleanup) in enumerate((
+            (0xa39ef8,0x74a3c0,0x74a3d0,'0xc'), (0xa39ef0,0x74a3f0,0x74a425,'0x18'),
+            (0xa39ee8,0x74a440,0x74a457,'0x10'), (0xa39ee4,0x74a470,0x74a480,'0xc'))):
+        require(ins(site+7*i)==('mov',f'dword ptr [eax + {hex(8+i*4) if i else 8}], {table:#x}') and
+                word(image.data,table-BASE)==method and code(image,call,call+19)==[
+                    ('call','0x74a2c0'),('mov','ecx, dword ptr [esp + 0xc]'),
+                    ('mov','byte ptr [ecx], al'),('add','esp, 8'),('mov','eax, ecx'),
+                    ('ret',cleanup)],'bad collision filter method')
+        entries.append(method-BASE)
+    return entries
