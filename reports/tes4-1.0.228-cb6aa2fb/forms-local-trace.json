@@ -1,0 +1,22 @@
+{
+  "wasmSha256": "77bda54371baeea8c6220274bb51f642031e3376b814e54b8dac8072cfa5a53d",
+  "plugin": "Check.esp",
+  "presentCalls": 8,
+  "master": {
+    "reads": 2827,
+    "bytes": 28701293,
+    "max": 59904,
+    "end": 247386351,
+    "pages64KiB": 722,
+    "fileBytes": 247386351
+  },
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x50f5da",
+    "site": "0x50f5da"
+  },
+  "source": "local image",
+  "display": "mock",
+  "intro": "unavailable",
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms"
+}

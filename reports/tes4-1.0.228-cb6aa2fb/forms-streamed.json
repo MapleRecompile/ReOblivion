@@ -6,13 +6,13 @@
   "assetRawBytes": 15757650,
   "engine": {
     "blockBytes": 262144,
-    "blocks": 364,
-    "catalog": "2b6dd2d5ec828326bbb59b715812a3b395e7f612df78480af7c65fa5be39534b",
-    "catalogBytes": 52734,
-    "encodedBytes": 17679470,
+    "blocks": 365,
+    "catalog": "499c531db8f9cb0847966abbe23e9437c4e2255e65c2d69701e132d22d130ef6",
+    "catalogBytes": 52876,
+    "encodedBytes": 17689937,
     "objects": 2,
-    "wasmBytes": 95254183,
-    "wasmSha256": "164244100c0a7c6ba8dbff91f635f74ad9a4c9dc7f5b4a1f4adf3f0d20d31447"
+    "wasmBytes": 95426665,
+    "wasmSha256": "77bda54371baeea8c6220274bb51f642031e3376b814e54b8dac8072cfa5a53d"
   },
   "gpu": {
     "bc": true,
@@ -29,36 +29,36 @@
   },
   "io": {
     "arrived": {
-      "bytes": 24585051,
+      "bytes": 24595660,
       "windowsMs": {
         "100": {
           "p95Bytes": 262144,
-          "peakBytes": 320278,
-          "samples": 188
+          "peakBytes": 327680,
+          "samples": 182
         },
         "1000": {
-          "p95Bytes": 1859244,
-          "peakBytes": 1988593,
-          "samples": 179
+          "p95Bytes": 1966966,
+          "peakBytes": 2084144,
+          "samples": 173
         },
         "30000": {
           "p95Bytes": null,
-          "peakBytes": 24585051,
+          "peakBytes": 24595660,
           "samples": 0
         },
         "5000": {
-          "p95Bytes": 9029068,
-          "peakBytes": 9125078,
-          "samples": 139
+          "p95Bytes": 9368601,
+          "peakBytes": 9439268,
+          "samples": 133
         }
       }
     },
-    "engineMs": 10116,
-    "peakInFlightBytes": 131072,
-    "startupMs": 8768,
+    "engineMs": 9672,
+    "peakInFlightBytes": 156899,
+    "startupMs": 8586,
     "warmReadBytes": 0
   },
-  "manifestBytes": 318613,
+  "manifestBytes": 318755,
   "maxRange": 131072,
   "profile": "balanced",
   "ranges": 514,

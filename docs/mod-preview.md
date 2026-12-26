@@ -39,7 +39,7 @@ node tests/host/input.mjs --plugin
 
 ## 主文件全局变量
 
-[Chrome Worker 实测](../reports/tes4-1.0.228-cb6aa2fb/forms-streamed.json)基于 332,811 个基本块的构建。`--forms` 包含 `--motion`、原版插件扫描和本地只读 Check.esp，继续运行到第一条 CLAS 记录的分派入口 00448D0A。
+[Chrome Worker 实测](../reports/tes4-1.0.228-cb6aa2fb/forms-streamed.json)基于 333,501 个基本块的构建。`--forms` 包含 `--motion`、原版插件扫描和本地只读 Check.esp，继续运行到第一条 CLAS 记录的分派入口 00448D0A。
 
 ```sh
 node tests/host/input.mjs --forms --bc
@@ -53,3 +53,18 @@ node tests/host/input.mjs --forms --graphics
 4. 66 条记录全部匹配。其中 60 条经过 00448DED 新增路径，名单中还有 GameYear、GameMonth、GameDay、GameHour、GameDaysPassed 和 TimeScale 六个时间变量。首条 CLAS 的 FormID 为 0xCF06。
 
 该检查只覆盖锁定主文件中的首个未压缩 GLOB 组。仍需用带实际记录的 ESP 单独验证覆盖优先级。
+
+## 主文件深入加载诊断
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
+  node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms
+```
+
+该模式在本地镜像上挂载同一份 Check.esp，启用 BC、D9WG 着色器翻译、模拟显示和片头不可用诊断。上限为 45,000 个执行片段，每次调用最多 65,536 个基本块，在第 180 次 Present 请求时停止。运行时也可能更早遇到未映射入口或尚未支持的宿主调用。模拟呈现次数不能用作帧率或菜单可见性证据。
+
+- `readStats["Data/Oblivion.esm"]` 统计镜像源实际返回的数据，含预检和重读。`bytes` 是累计字节，`end` 是到达过的最大文件偏移加一。超过 65,535 的整数在跟踪 JSON 中以十六进制表示。
+- `pages64KiB` 是全部读区间触及的不同逻辑页数。跳跃读取会使 `end` 远大于累计字节。该统计不含包压缩、HTTP 头或缓存淘汰后的重复传输。实际分块流量仍需用 [Chrome 打包验收](browser-assets.md)测量。
+- 记录加载阶段已识别 TESRegionData 的 Weather、Map、Landscape、Grass、Sound 五个派生类。按 MSVC RTTI、类型号 3 至 7 和共享头部读取方法验证 43 个不同方法入口。该阶段不测试声音播放。
+
+[本地镜像跟踪结果](../reports/tes4-1.0.228-cb6aa2fb/forms-local-trace.json)对应 333,501 个基本块的构建。8 次模拟 Present 后，执行到尚未映射的 0050F5DA。主文件返回 2,827 次读取，共 28,701,293 B，单次最大 59,904 B。最远读至第 247,386,351 字节，即文件末尾。访问了 722 个不同页，按每页 64 KiB 估算，若每页只取一次，未压缩覆盖量上限为 45.125 MiB。该上限只计算主文件，不含其他资源、Wasm 或索引。抵达文件末尾不能证明所有记录都已解析，也不能证明插件覆盖已经生效。
