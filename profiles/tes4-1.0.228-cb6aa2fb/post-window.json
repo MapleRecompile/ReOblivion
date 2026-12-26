@@ -174,5 +174,23 @@
     "field": "0x898",
     "callRva": "0x002D2D2A",
     "evidence": "The first color target queries the active renderer through ESI after GetDesc. The call at 006D2D2A reads slot +A0 and the getter returns [ECX+898]."
+  },
+  {
+    "kind": "ni-table",
+    "class": "NiRenderTargetGroup",
+    "tableVA": "0x00A41FB0",
+    "entries": 34,
+    "sourceRva": "0x003721FB",
+    "crtRva": "0x005CDCA0",
+    "evidence": "The group returned by 00772250 dispatches through slots +68 and +6C at 006CF33D and 006CF34D. The name after the table is referenced by its CRT initializer."
+  },
+  {
+    "kind": "ni-table",
+    "class": "NiDX9Renderer",
+    "tableVA": "0x00A36BF0",
+    "entries": 98,
+    "sourceRva": "0x002CE90B",
+    "crtRva": "0x005C7F70",
+    "evidence": "The active renderer dispatches slot +9C from 006D2D1B and 00772270. The table ends before the initialization diagnostic referenced at 006CF5DB."
   }
 ]

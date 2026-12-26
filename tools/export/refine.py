@@ -10,7 +10,7 @@ import argparse
 
 from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
-from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
+from tools.analyze.evidence import TEXT, RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.build_client import snapshot
 from tools.export import bulk, probe
@@ -24,10 +24,7 @@ class Extension(Graph):
         super().add(target,kind,source)
 
 
-def verify_seed(image,row,starts,mapping):
-    """Accept evidence only at decoded instruction boundaries in original blocks."""
-    pc=int(row['rva'],16)
-    source=int(row['sourceRva'],16)
+def original_instructions(image,starts,mapping):
     def ins(r):
         i=bisect_right(starts,r)-1
         require(i>=0,'unseen source site')
@@ -38,6 +35,59 @@ def verify_seed(image,row,starts,mapping):
             if va==BASE+r:
                 return op,arg
         raise ValueError('not an instruction boundary')
+    return ins
+
+
+def ni_table(image,row,starts,mapping):
+    """Bound a reviewed Gamebryo table by its CRT type, destructor and data fences."""
+    ins=original_instructions(image,starts,mapping)
+    addr=int(row['tableVA'],16)
+    t=addr-BASE
+    n=row['entries']
+    source=int(row['sourceRva'],16)
+    init=int(row['crtRva'],16)
+    require(2<=n<=256 and t%4==0 and inside(RDATA,t-4,4*n+8) and
+            ins(source)==('mov',f'dword ptr [esi], {addr:#x}') and
+            word(image.data,t-4)==0 and not inside(TEXT,word(image.data,t+4*n)-BASE),
+            'unbounded Ni table')
+    targets=[word(image.data,t+i*4)-BASE for i in range(n)]
+    require(all(inside(TEXT,r) and r%16==0 for r in targets),'invalid Ni method')
+    def decode(r,length):
+        require(inside(TEXT,r,length),'Ni code outside text')
+        return [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[r:r+length],BASE+r)]
+    # Slot 1 returns this class's NiRTTI. Its address must match the receiver
+    # of the static initializer, independently rooted by the PE's CRT loop.
+    require(any(r==init and k=='crt-cpp' for r,k,_ in crt_seeds(image)),'missing NiRTTI initializer')
+    name=word(image.data,init+6)
+    desc=word(image.data,init+11)
+    label=row['class'].encode('ascii')+b'\0'
+    require(inside(RDATA,name-BASE,len(label)) and image.data[name-BASE:name-BASE+len(label)]==label and
+            inside((DATA[1],0x755d28),desc-BASE,8) and
+            ins(init+5)==('push',hex(name)) and ins(init+10)==('mov',f'ecx, {desc:#x}') and
+            ins(init+15)==('call','0x708b40') and
+            decode(targets[1],6)==[('mov',f'eax, {desc:#x}'),('ret','')],'mismatched NiRTTI')
+    # Slot 0 must follow the scalar deleting destructor convention. Check
+    # the called destructor restores the same vptr at a real instruction.
+    entry=targets[0]
+    dtor=entry+8+int.from_bytes(image.data[entry+4:entry+8],'little',signed=True)
+    require(decode(entry,30)==[('push','esi'),('mov','esi, ecx'),('call',hex(BASE+dtor)),
+            ('test','byte ptr [esp + 8], 1'),('je',hex(BASE+entry+24)),('push','esi'),
+            ('call','0x401ec0'),('add','esp, 4'),('mov','eax, esi'),('pop','esi'),('ret','4')],
+            'bad Ni destructor')
+    prologue=decode(dtor,64)
+    for op,args in prologue:
+        if op in ('ret','call','int3') or op.startswith('j'):
+            break
+        if op=='mov' and re.fullmatch(rf'dword ptr \[e[a-z]{{2}}\], {addr:#x}',args):
+            return targets
+    raise ValueError('Ni destructor does not restore table')
+
+
+def verify_seed(image,row,starts,mapping):
+    """Accept evidence only at decoded instruction boundaries in original blocks."""
+    pc=int(row['rva'],16)
+    source=int(row['sourceRva'],16)
+    ins=original_instructions(image,starts,mapping)
     if row['kind']=='stored-callback':
         slot=int(row['slotVA'],16)
         mem=f'dword ptr [{slot:#x}]'
@@ -275,6 +325,10 @@ def extend(image,mapping,seeds):
             require(len(rows)==seed['arrays'],'changed static array count')
             for r,source in rows:
                 g.add(r,'array-constructor',source)
+            continue
+        if seed['kind']=='ni-table':
+            for r in ni_table(image,seed,starts,mapping):
+                g.add(r,'ni-table',int(seed['sourceRva'],16))
             continue
         if seed['kind']=='static-vtable':
             source=int(seed['sourceRva'],16)

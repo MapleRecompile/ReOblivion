@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import verify_seed, extend
+from tools.export.refine import verify_seed, extend, ni_table
 
 
 class Evidence(unittest.TestCase):
@@ -167,3 +167,25 @@ class Evidence(unittest.TestCase):
             for key in ('rva','sourceRva','field','tableVA','slot','callRva'):
                 with self.assertRaises(ValueError):
                     verify_seed(image,row | {key:hex(int(row[key],16)+4)},starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_ni_tables_require_crt_descriptor_destructor_and_both_fences(self):
+        image, _, _ = pe.load()
+        rows = [r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                if r['kind']=='ni-table']
+        for row in rows:
+            source,init=[int(row[key],16) for key in ('sourceRva','crtRva')]
+            starts=sorted([source,init])
+            mapping={pe.hx(source):dict(endRva=pe.hx(source+6)),
+                     pe.hx(init):dict(endRva=pe.hx(init+20))}
+            targets=ni_table(image,row,starts,mapping)
+            self.assertEqual(len(targets),row['entries'])
+            for bad in ({'class':'unrelated'},{'entries':len(targets)-1},{'entries':len(targets)+1},
+                        {'crtRva':hex(init+5)},{'sourceRva':hex(source+1)}):
+                with self.assertRaises(ValueError):
+                    ni_table(image,row | bad,starts,mapping)
+            for at in [targets[0]+16,targets[1]+1,int(row['tableVA'],16)-pe.BASE-4]:
+                data=bytearray(image.data)
+                data[at]^=1
+                with self.assertRaises(ValueError):
+                    ni_table(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
