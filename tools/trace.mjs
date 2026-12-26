@@ -32,7 +32,14 @@ const build={profile:dir.pathname.split('/').at(-2),wasmSha256:sha(binary),
   layoutSha256:sha(JSON.stringify(layout)),importsSha256:sha(JSON.stringify(imports)),
   cpuBytes:w.cpu_bytes(),entry:new DataView(w.memory.buffer,w.module_table(),12).getUint32(8,true)};
 mark('profile');
-const runtime=createRuntime(w,{profile,layout,imports,mark});
+const services=[];
+if (process.argv.includes('--diagnose-intro')) {
+  const {unavailableBink}=await import('./bink_fixture.mjs');
+  const {provider,events}=unavailableBink(w,imports);
+  services.push(provider);
+  build.binkUnavailable=events;
+}
+const runtime=createRuntime(w,{profile,layout,imports,mark,services});
 if (process.argv.includes('--mock-renderer')) {
   const {target}=mockDisplay();
   if (process.argv.includes('--d9wg')) {

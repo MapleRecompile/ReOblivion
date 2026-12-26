@@ -7,8 +7,11 @@ const config=async file=>JSON.parse(await readFile(file));
 const {layout}=await config('generated/post/initializers/initializers.json');
 const imports=await config('profiles/tes4-1.0.228-cb6aa2fb/imports.json');
 const {instance}=await WebAssembly.instantiate(await readFile('build/post/oblivion.wasm'),{});
-const {mount}=await imageProfile(process.env.REOBLIVION_IMAGE);
-const targets=process.argv.includes('--mock-targets');
+const diagnoseIntro=process.argv.includes('--diagnose-intro');
+const {mount}=await imageProfile(process.env.REOBLIVION_IMAGE,{onRead({name}) {
+  if (diagnoseIntro && /\.bik$/i.test(name)) throw Error('video read during unavailable diagnostic');
+}});
+const targets=diagnoseIntro || process.argv.includes('--mock-targets');
 const programs=targets || process.argv.includes('--mock-programs');
 const effects=programs || process.argv.includes('--mock-effects');
 const environment=effects || process.argv.includes('--mock-environment');
@@ -23,4 +26,4 @@ if (programs) target.shaders=await (await import('../../tools/display_fixture.mj
 console.log(JSON.stringify(await verifyInput(instance.exports,layout,imports,mount,
   {master:!process.argv.includes('--vanilla'),throughAudio:process.argv.includes('--devices'),
     verifyUpload:texture?verifyUpload:undefined,
-    renderer,facegen,thread,runWorker,loadShaders,environment,effects,programs,targets,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));
+    renderer,facegen,thread,runWorker,loadShaders,environment,effects,programs,targets,diagnoseIntro,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));

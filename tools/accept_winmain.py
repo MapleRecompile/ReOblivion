@@ -125,6 +125,13 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                                     programSha256='9faf605310c249149be8c2a2f7f6009ce0ed695d798e26d7edb68d34aed6ab4f')
                 if meta['targets']:
                     expected.update(stop='@com!IDirect3DTexture9#2.Release',created=16,targets=3,targetBytes=3*640*480*4)
+                if meta['diagnoseIntro']:
+                    # The guest stats each movie before BinkOpen. Include real sizes
+                    # in the catalog, but allow no video pages or index requests.
+                    for name in ('bethesda softworks hd720p','2k games','game studios','oblivion legal'):
+                        key='data/video/'+name+'.bik'
+                        lock['files'][key]=files[key]
+                    expected.update(stop='thread-exit',unavailableIntros=4,threadSwitches=34)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -256,13 +263,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='programs-streamed.json'
         if meta['targets']:
             name='targets-streamed.json'
+        if meta['diagnoseIntro']:
+            name='intro-unavailable-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False):
+    targets=targets or diagnose_intro
     programs=programs or targets
     effects=effects or programs
     environment=environment or effects
@@ -287,7 +297,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
-                            loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets)).encode()
+                            loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
+                            diagnoseIntro=diagnose_intro)).encode()
     reads=[]
 
     def template():
@@ -315,6 +326,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         paths+=['web/gpu/display.mjs']
     if texture:
         paths+=['tests/host/guest_texture.mjs']
+    if diagnose_intro:
+        paths+=['tools/bink_fixture.mjs']
     for name in paths:
         path=ROOT/name
         require(not path.is_symlink() and path.resolve()==path,'unexpected module path')
@@ -377,9 +390,10 @@ if __name__=='__main__':
     target.add_argument('--effects',action='store_true')
     target.add_argument('--programs',action='store_true')
     target.add_argument('--targets',action='store_true')
+    target.add_argument('--diagnose-intro',action='store_true',help='Return Bink unavailable for the intro thread only in this test')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

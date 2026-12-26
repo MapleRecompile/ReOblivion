@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -11,6 +11,8 @@ export async function verifyInput(w,layout,imports,mount,
     call:()=>({pending:'sound checkpoint'})}];
   if (thread && !runWorker) services.push({dll:'kernel32.dll',words:n=>n==='CreateThread'?6:undefined,
     call:()=>({pending:'first thread'})});
+  const bink=diagnoseIntro?(await import('../../tools/bink_fixture.mjs')).unavailableBink(w,imports):null;
+  if (bink) services.push(bink.provider);
   const rt=createRuntime(w,{layout,imports,services,graphicsProfile,profile:{mount,pluginPlan}});
   const get=p=>rt.view.getUint32(p,true);
   const types=[],results=[],audio=[];
@@ -80,8 +82,9 @@ export async function verifyInput(w,layout,imports,mount,
   const dds=environment?await environmentMap(rt,get,check,verifyUpload,graphicsProfile.bc,effects):{};
   const modules=programs?await verifyShaders(rt,get,check,catalog,target.shaders):{};
   const offscreen=targets?await verifyTargets(rt,get,check):{};
+  const intro=bink?await verifyIntro(rt,get,check,bink.events):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -600,4 +603,60 @@ async function verifyTargets(rt,get,check) {
   check(created===16 && textures.live===16 && targets===3 && targetBytes===3*640*480*4 &&
     ['cpuBytes','uploadedBytes','uploads'].every(k=>textures[k]===before.textures[k]),'target residency');
   return {stop,created,targets,targetBytes,threadSwitches:threads.switches};
+}
+
+async function verifyIntro(rt,get,check,events) {
+  const movies=['bethesda softworks HD720p.bik','2k games.bik','game studios.bik','Oblivion Legal.bik'];
+  const probes=new Set();
+  let handle,resumed=false,peeks=0,opens=0;
+  const read=p=>{
+    const bytes=rt.guest.subarray(p,p+260);
+    check(bytes.includes(0),'unterminated string');
+    return new TextDecoder().decode(bytes.subarray(0,bytes.indexOf(0)));
+  };
+  for (let i=0;i<65536;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget' || r.blocked==='io') continue;
+    check(r.handled,'intro stop '+r.reason+' '+r.symbol);
+    const arg=n=>get(r.esp+4*n);
+    if (r.reason==='thread-exit') {
+      const {threads}=rt.stats();
+      check(r.thread===4 && !r.eax && opens===4 && peeks===4 && events.length===5 &&
+        !get(0xad5448) && threads.exits===1 && threads.active===1 &&
+        !threads.tasks.some(t=>t.id===4),'movie thread teardown');
+      return {stop:r.reason,unavailableIntros:opens,threadSwitches:threads.switches};
+    }
+    if (r.symbol==='kernel32.dll!GetFileAttributesA' && r.site===0x961409) {
+      const path=read(arg(1)).replaceAll('\\','/').toLowerCase();
+      if (path==='meshes/testsphere.nif' || path==='data/meshes/testsphere.nif') {
+        check(r.eax===0xffffffff && !events.length,'unexpected loose sphere');
+        probes.add(path);
+      }
+    } else if (r.symbol==='binkw32.dll!_BinkSetSoundSystem@8') {
+      check(probes.size===2 && r.thread===1 && r.site===0x40fd25 && arg(0)===0x40fd34 &&
+        events.length===1 && events[0].sound==='unavailable' && !r.eax,'movie sound diagnostic');
+    } else if (r.symbol==='kernel32.dll!CreateThread' && r.site===0x410930) {
+      handle=r.eax;
+      check(handle && r.thread===1 && !arg(1) && !arg(2) && arg(3)===0x410900 && arg(5)===4 &&
+        get(arg(6))===4 && read(arg(4))===movies.join(',') && arg(0)===0x41094b &&
+        rt.stats().threads.tasks.find(t=>t.id===4)?.suspended===1,'movie thread creation');
+    } else if (r.symbol==='kernel32.dll!ResumeThread' && r.site===0x410982) {
+      check(handle && !resumed && r.thread===1 && r.eax===1 && arg(1)===handle &&
+        get(0xad5448)===handle && arg(0)===0x410992,'movie thread resume');
+      resumed=true;
+    } else if (r.thread===4 && r.symbol==='user32.dll!PeekMessageA') {
+      check(resumed && peeks===opens && r.site===0x40fe00 && !r.eax && !arg(2) && !arg(3) &&
+        !arg(4) && arg(5)===1,'movie message pump');
+      peeks++;
+    } else if (r.symbol==='binkw32.dll!_BinkOpen@8') {
+      const item=events.at(-1);
+      check(r.thread===4 && peeks===opens+1 && !r.eax && r.site===0x40fc93 && arg(0)===0x40fc9f &&
+        item.path==='Data/Video/'+movies[opens] && item.flags===0x8002000 && item.decoder==='unavailable',
+        'unexpected movie attempt '+[r.thread,peeks,opens,r.eax,r.site.toString(16),arg(0).toString(16),
+          movies.indexOf(item.path?.slice(11)),item.flags?.toString(16),item.decoder].join('/'));
+      opens++;
+    }
+  }
+  throw Error('intro did not exit');
 }
