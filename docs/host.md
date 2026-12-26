@@ -161,3 +161,11 @@ node tests/host/load_icon.mjs --window
 `tools/trace.mjs` 不设置设备检查点，报告首个实际停点、构建及 ABI 摘要、初始化时间、最近 128 个宿主与执行事件、线程、栈窗口与读取量。这个事件历史不包含每条纯客体基本块。跟踪信息留在本机。后续的 [COM、键鼠、音频和显卡初始化](devices.md)有单独的可复现检查点。
 
 接口参考包括 [Win32 文件查询结构](https://learn.microsoft.com/en-us/windows/win32/api/minwinbase/ns-minwinbase-win32_find_dataa)、[窗口创建](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-createwindowexa)、[句柄复制](https://learn.microsoft.com/en-us/windows/win32/api/handleapi/nf-handleapi-duplicatehandle)和 [MSVC 线程命名约定](https://learn.microsoft.com/en-us/visualstudio/debugger/how-to-set-a-thread-name-in-native-code?view=vs-2022)。
+
+## D3D9 图形数据与 1 GiB 地址空间
+
+在 1 GiB 构建中，普通堆从 0x09000000 到 0x10000000（右端不含），容量为 112 MiB。此前纹理和缓冲区的 CPU 后备存储都走普通堆。[失败跟踪](../reports/tes4-1.0.228-cb6aa2fb/texture-pressure-local-trace.json)保留了最后 32 条失败或读回事件。前 31 条创建失败，最后一次失败的是 32×32、6 层的 BGRA 受管纹理，返回 0x8876017C。目标 DXT5 系统内存纹理创建成功，但 NiDX9SourceTextureData 的 0069D5C0 读取偏移 0x50 时源指针为零。
+
+现在 1 GiB 及更大的构建将至少 64 KiB 的 D3D9 锁定存储优先放在大块虚拟内存区，从高地址向下查找，按 64 KiB 对齐，按 4 KiB 页面计费。较小的分配和高地址没有足够连续空间时仍使用普通堆。VirtualAlloc 从低地址查找，共用同一张所有权表。VirtualQuery 可以看到这些页，客体不能用 VirtualFree、VirtualProtect 或重复提交改变其所有权。宿主释放时比对原预留标识，防止过期句柄释放复用后的地址。没有扩大 Wasm 内存或预载游戏资源。
+
+同一 Wasm 的[第一次运行](../reports/tes4-1.0.228-cb6aa2fb/texture-reserve-local-trace.json)和[第二次运行](../reports/tes4-1.0.228-cb6aa2fb/texture-repeat-local-trace.json)均记录 3 次复制和零次纹理创建错误。到达碰撞接触对象释放处时，纹理 CPU 存储为 164,380,980 B，普通堆峰值均低于 6 MiB。这些计数不代表浏览器总内存。大块图形预留与游戏共用有限空间，长时间运行时仍可能耗尽或碎片化。[Chrome WebGPU](../reports/tes4-1.0.228-cb6aa2fb/texture-reserve-streamed.json)验证了新游戏前 16 次加载呈现，尚未覆盖模拟加载的全部路径。

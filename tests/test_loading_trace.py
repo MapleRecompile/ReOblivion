@@ -16,7 +16,7 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('release', True, True), ('widths', True, True), ('streams', True, True),
                                      ('malleable', True, True), ('phantom', True, True),
                                      ('overlap', True, True), ('mopp', True, True), ('queries', True, True),
-                                     ('bc3', True, True)]:
+                                     ('bc3', True, True), ('texture-reserve', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -87,6 +87,29 @@ class LoadingTraceTests(unittest.TestCase):
             self.assertEqual(calls['total'],sum(row['count'] for row in top)+calls['other'])
             self.assertEqual({r['name'] for r in top[:3]},
                              {'kernel32.dll!'+s for s in ('GetLastError','SetLastError','TlsGetValue')})
+
+    def test_texture_reservations(self):
+        before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
+        failed,readback=before['stop']['reads'][-2:]
+        self.assertEqual((failed['pool'],failed['width'],failed['height'],failed['result']),
+                         (1,32,32,'0x8876017c'))
+        self.assertEqual((readback['pool'],readback['source'],readback['result']),(2,0,0))
+        for stage in ('texture-reserve','texture-repeat'):
+            report=json.loads((REPORT/f'{stage}-local-trace.json').read_bytes())
+            self.assertEqual(report['wasmSha256'],before['wasmSha256'])
+            self.assertEqual(report['wasmSha256'],recorded('texture-reserve')['engine']['wasmSha256'])
+            stop=report['stop']
+            self.assertEqual((stop['pc'],stop['returnPC']),('0x7c5070','0x7c8e19'))
+            self.assertEqual(stop['copies'],3)
+            self.assertEqual(len(stop['reads']),3)
+            self.assertTrue(all(r['source'] and r['destination'] and not r['result'] for r in stop['reads']))
+            last=stop['reads'][-1]
+            self.assertEqual((last['width'],last['height'],last['getter']),(32,32,'0x69d5c0'))
+            self.assertGreater(stop['textures']['cpuBytes'],112*1024*1024)
+            self.assertLess(stop['heap']['peak'],112*1024*1024)
+            vm=stop['virtual']
+            self.assertEqual(vm['reserved']+vm['free'],vm['capacity'])
+            self.assertLessEqual(vm['committed'],vm['reserved'])
 
     def test_reader_cleanup_capture(self):
         local=json.loads((REPORT/'readers-local-trace.json').read_bytes())
