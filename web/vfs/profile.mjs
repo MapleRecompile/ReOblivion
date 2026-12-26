@@ -5,7 +5,7 @@ const player='C:\\Documents and Settings\\Player';
 export const documents=player+'\\My Documents';
 export const localData=player+'\\Local Settings\\Application Data';
 const folders=new Map([[5,documents],[0x1c,localData],[0x1a,player+'\\Application Data']]);
-const entries=new Map([['GetPrivateProfileIntA',4],['CreateDirectoryA',2],['GetFileAttributesA',1],['CopyFileA',3]]);
+const entries=new Map([['GetPrivateProfileIntA',4],['GetPrivateProfileStringA',6],['CreateDirectoryA',2],['GetFileAttributesA',1],['CopyFileA',3]]);
 const key=path=>path.replaceAll('/','\\').toLowerCase();
 const root=key(GAME_DIR);
 export const userIni=documents+'\\My Games\\Oblivion\\Oblivion.ini';
@@ -45,25 +45,40 @@ export function profileServices(guest,{gameIni,mount,existingIni}={}) {
   const dirs=new Set([...folders.values()].map(key));
   if (gameIni!==undefined && (typeof gameIni!=='string' || gameIni.length>1048576 ||
       /[^\x01-\x7f]/.test(gameIni))) throw Error('invalid game INI');
-  const keys=new Map();
-  let section='';
-  for (const line of (gameIni??'').split(/\r?\n/)) {
-    const trim=line.trim();
-    if (!trim || trim.startsWith(';')) continue;
-    if (trim.startsWith('[') && trim.endsWith(']')) {
-      section=trim.slice(1,-1).trim().toLowerCase();
-      continue;
+  function parse(contents) {
+    const keys=new Map();
+    let section='';
+    for (const line of contents.split(/\r?\n/)) {
+      const trim=line.trim();
+      if (!trim || trim.startsWith(';')) continue;
+      if (trim.startsWith('[') && trim.endsWith(']')) {
+        section=trim.slice(1,-1).trim().toLowerCase();
+        continue;
+      }
+      const i=trim.indexOf('=');
+      if (i<1) continue;
+      const id=section+'\0'+trim.slice(0,i).trim().toLowerCase();
+      if (!keys.has(id)) keys.set(id,trim.slice(i+1).trim());
     }
-    const i=trim.indexOf('=');
-    if (i<1) continue;
-    const id=section+'\0'+trim.slice(0,i).trim().toLowerCase();
-    if (!keys.has(id)) keys.set(id,trim.slice(i+1).trim());
+    return keys;
   }
-  function text(ptr) {
+  const keys=parse(gameIni??'');
+  let personal;
+  function lookup(path,section,item) {
+    const id=section.toLowerCase()+'\0'+item.toLowerCase();
+    if (path===ini) return keys.get(id);
+    if (!user) return undefined;
+    if (!personal) {
+      if (user.some(c=>c===0 || c>127)) throw Error('unsupported personal INI encoding');
+      personal=parse(new TextDecoder().decode(user));
+    }
+    return personal.get(id);
+  }
+  function text(ptr,empty=false) {
     if (ptr<65536 || ptr>=guest.length) throw RangeError('invalid profile string');
     const data=guest.subarray(ptr,ptr+260);
     const end=data.indexOf(0);
-    if (end<1 || data.subarray(0,end).some(c=>c>127)) throw RangeError('unsupported profile string');
+    if (end<(empty?0:1) || data.subarray(0,end).some(c=>c>127)) throw RangeError('unsupported profile string');
     return String.fromCharCode(...data.subarray(0,end));
   }
   const shell={
@@ -79,10 +94,10 @@ export function profileServices(guest,{gameIni,mount,existingIni}={}) {
   };
   const kernel={
     words:name=>entries.get(name),
-    call(name,[a,b,c,d]) {
+    call(name,[a,b,c,d,e,f],thread,frame) {
       let path,target;
       try {
-        let source=text(name==='GetPrivateProfileIntA'?d:a);
+        let source=text(name==='GetPrivateProfileIntA'?d:name==='GetPrivateProfileStringA'?f:a);
         if (name==='CreateDirectoryA') source=source.replace(/[\\/]$/,'');
         path=absolute(source);
         if (name==='CopyFileA') target=absolute(text(b));
@@ -97,6 +112,7 @@ export function profileServices(guest,{gameIni,mount,existingIni}={}) {
           return {pending:'io',ready};
         }
         user=data.slice();
+        personal=undefined;
         return {eax:1};
       }
       if (name==='GetFileAttributesA') {
@@ -112,8 +128,20 @@ export function profileServices(guest,{gameIni,mount,existingIni}={}) {
         dirs.add(path);
         return {eax:1};
       }
-      if (path!==ini) return {pending:'unmounted INI'};
-      const value=keys.get(text(a).toLowerCase()+'\0'+text(b).toLowerCase());
+      if (path!==ini && path!==userKey) return {pending:'unmounted INI'};
+      if (!a || !b) return {pending:'INI enumeration'};
+      const value=lookup(path,text(a),text(b));
+      if (name==='GetPrivateProfileStringA') {
+        if (!e) return {eax:0};
+        let result=value??(c?text(c,true).replace(/ +$/,''):'');
+        if (value!==undefined && result.length>=2 && ['"',"'"].includes(result[0]) &&
+            result.at(-1)===result[0]) result=result.slice(1,-1);
+        const n=Math.min(e-1,result.length);
+        if (d<65536 || d+n>=guest.length || (frame && d<frame.end && d+n+1>frame.start))
+          throw RangeError('invalid profile string output');
+        guest.set(new TextEncoder().encode(result.slice(0,n)+'\0'),d);
+        return {eax:n};
+      }
       if (value===undefined) return {eax:c};
       if (!/^[+-]?\d{1,10}$/.test(value)) return {pending:'unverified INI integer'};
       return {eax:Number(value)>>>0};

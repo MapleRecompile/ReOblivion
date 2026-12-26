@@ -81,3 +81,16 @@ test('existing user INI prevents the initial copy and read failures are retryabl
     assert.equal(closed,i);
   }
 });
+test('personal INI keeps its byte representation, handles case, fallback, quotes and truncation',()=>{
+  const existingIni=new TextEncoder().encode('; Keep this\r\n[General]\r\nbUseMyGamesDirectory=0\r\nsOption="Example"\r\n');
+  const {kernel,put,guest,get}=fixture({existingIni});
+  assert.equal(get(userIni).eax,0);
+  assert.equal(get('Oblivion.ini').eax,1);
+  const read=(name,n)=>kernel.call('GetPrivateProfileStringA',[
+    put(0,'GENERAL'),put(1,name),put(2,'Fallback  '),0x18000,n,put(3,userIni)]);
+  assert.equal(read('sOPTION',4).eax,3);
+  assert.equal(new TextDecoder().decode(guest.slice(0x18000,0x18004)),'Exa\0');
+  assert.equal(read('missing',32).eax,8);
+  assert.equal(new TextDecoder().decode(guest.slice(0x18000,0x18009)),'Fallback\0');
+  assert.equal(existingIni[0],59);
+});
