@@ -498,6 +498,53 @@ def inflate_states(image,graph):
         graph.add(t,'inflate-block',inner)
 
 
+def menu_factory(image,graph,row,ins):
+    # Installing the SEH frame between CMP and JA preserves the flags, but
+    # prevents the generic adjacent-instruction matcher from seeing the bound.
+    site=int(row['sourceRva'],16)
+    table=int(row['tableVA'],16)-BASE
+    require(site==0x17b367 and table==0x17bd6c and
+            ins(site-25)==('mov','eax, dword ptr [esp + 0x10]') and
+            ins(site-21)==('add','eax, 0xfffffc17') and ins(site-16)==('cmp','eax, 0x32') and
+            ins(site-13)==('mov','dword ptr fs:[0], esp') and ins(site-6)==('ja','0x57bd4b') and
+            ins(site)==('jmp','dword ptr [eax*4 + 0x57bd6c]') and
+            ins(0x17bd4b)==('push','0xa265c0') and ins(0x17bd50)==('call','0x4046e0') and
+            ins(0x17bd5b)==('xor','eax, eax') and ins(0x17bd67)==('ret','4'),
+            'bad menu class guard')
+    end=table+51*4
+    slots=[word(image.data,r)-BASE for r in range(table,end,4)]
+    targets=sorted(set(slots))
+    require(not any(graph.sizes[table:end]) and not any(graph.leaders[table:end]) and
+            len(targets)==48 and targets[0]==site+7 and targets[-1]==0x17bd4b and
+            [i for i,r in enumerate(slots) if r==targets[-1]]==[28,30,32,49] and
+            slots[6]==0x17b4ea,'bad menu table')
+    for state,(r,limit) in enumerate(zip(targets,targets[1:])):
+        ops=[(m,a) for _,_,m,a in image.md.disasm_lite(image.data[r:limit],BASE+r)]
+        require(len(ops)==13 and ops[0][0]=='push' and ops[0][1].startswith('0x') and
+                0<int(ops[0][1],16)<=65536 and ops[1:5]==[
+                  ('call','0x401ea0'),('add','esp, 4'),('mov','dword ptr [esp + 0x10], eax'),('test','eax, eax')] and
+                ops[5]==('mov',f'dword ptr [esp + 8], {state if state<10 else hex(state)}') and
+                ops[6:8]==[('je','0x57bd58'),('mov','ecx, eax')] and
+                ops[8][0]=='call' and ops[8][1].startswith('0x') and
+                0x401000<=int(ops[8][1],16)<0x9eb000 and int(ops[8][1],16)%16==0 and
+                ops[9:]==[('mov','ecx, dword ptr [esp]'),('mov','dword ptr fs:[0], ecx'),
+                          ('add','esp, 0xc'),('ret','4')],'bad menu constructor or unwind state')
+    # Failed allocations share the default epilogue, after the latter's
+    # stack adjustment for the diagnostic call. Re-split the one old block.
+    old=0x17bd55
+    require(old in graph.known and not any(graph.leaders[old+1:old+21]) and
+            ins(old)==('add','esp, 4') and ins(old+3)==('mov','ecx, dword ptr [esp]') and
+            ins(old+8)==('mov','dword ptr fs:[0], ecx') and ins(old+15)==('add','esp, 0xc'),
+            'invalid menu epilogue')
+    graph.known.remove(old)
+    graph.sizes[old:old+21]=bytes(21)
+    graph.leaders[old]=0
+    graph.add(old,'menu-default',0x17bd50)
+    graph.sizes[table:end]=bytes([TABLE])*(end-table)
+    for r in targets[:-1]:
+        graph.add(r,'menu-factory',site)
+
+
 def format_table(image,graph):
     # This CRT parser uses PUSH/POP to load the bound and stores the state
     # between CMP and JA. The generic switch matcher requires adjacent CMP/JA.
@@ -571,6 +618,9 @@ def extend(image,mapping,seeds):
     match_formats=False
     approved_switches=set()
     for seed in seeds:
+        if seed['kind']=='menu-factory':
+            menu_factory(image,g,seed,original_instructions(image,starts,mapping))
+            continue
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
             continue
@@ -928,6 +978,10 @@ def refine(src,dest,post=False):
         shared=[(r,kind) for r,_,kind,_ in blocks if 0x30bc68<=r<0x30bc75]
         require(shared==[(0x30bc68,'fallthrough'),(0x30bc6d,'return')],'bad inflate epilogue split')
         replaced.add(0x30bc68)
+    if any(s['kind']=='menu-factory' for s in seeds):
+        shared=[(r,kind) for r,_,kind,_ in blocks if 0x17bd55<=r<0x17bd6a]
+        require(shared==[(0x17bd55,'fallthrough'),(0x17bd58,'return')],'bad menu epilogue split')
+        replaced.add(0x17bd55)
     additions=defaultdict(list)
     for row in blocks+queries:
         i=bisect_right(keys,row[0])-1

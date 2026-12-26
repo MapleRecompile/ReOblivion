@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import verify_seed, extend
+from tools.export.refine import verify_seed, extend, menu_factory
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, source_texture_data,
@@ -693,6 +693,35 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_menu_factory_bounds_and_seh_states(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='menu-factory')
+        spans=[(0x17b340,0x17b367),(0x17b367,0x17b36e),(0x17bd4b,0x17bd6a)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im,overlap=False):
+            found=[]
+            g=SimpleNamespace(known={0x17bd55},sizes=bytearray(0x17c000),leaders=bytearray(0x17c000),
+                              add=lambda r,*_:found.append(r))
+            if overlap:
+                g.sizes[0x17be37]=1
+            menu_factory(im,g,row,original_instructions(im,starts,mapping))
+            return found
+        roots=verify(image)
+        self.assertEqual(roots.pop(0),0x17bd55)
+        self.assertEqual(len(roots),47)
+        self.assertIn(0x17b4ea,roots)
+        with self.assertRaises(ValueError):
+            verify(image,True)
+        for at in (0x17b353,0x17b359,0x17b35a,0x17b362,0x17b36a,0x17bd84,
+                   0x17b4ed,0x17b4fe,0x17b51d,0x17bd57,0x17bd59,0x17be30):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):

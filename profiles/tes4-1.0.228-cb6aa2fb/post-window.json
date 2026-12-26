@@ -853,5 +853,11 @@
     "sourceRva": "0x0033133D",
     "crtRva": "0x005CBC90",
     "evidence": "The constructor initializes the direction at +300 and the CRT registers NiDirectionalLight just after 34 entries. The paired calls at 006FD3AB and 006FD3B2 use slots 29 and 30. The first writes the same direction after its base update and the second is an existing no-op return."
+  },
+  {
+    "kind": "menu-factory",
+    "sourceRva": "0x0017B367",
+    "tableVA": "0x0057BD6C",
+    "evidence": "The guest requests class 1007. The factory subtracts 1001, compares unsigned against 50 and installs the SEH frame between CMP and JA. Four entries share the default. The other 47 contiguous allocation and constructor blocks set distinct unwind states and restore the frame before ret 4."
   }
 ]
