@@ -1,0 +1,70 @@
+import {coreCom} from '../../third_party/RecompCore/web/com.mjs';
+
+const unknown='0000000000000000c000000000000046';
+const baseMethods=[['QueryInterface',3],['AddRef',1],['Release',1]];
+
+// Vtables live in the guest callback arena. Only the private stubs execute,
+// using the driver's ordinary stdcall path, including nested callbacks.
+export function guestCom(guest,layout) {
+  const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
+  const get=p=>view.getUint32(p,true), put=(p,x)=>view.setUint32(p,x,true);
+  const {startVA,endVA}=layout.regions.callbacks;
+  const base=Number(startVA), end=Number(endVA);
+  if (!(base>=65536 && base%16===0 && base+65536<end && end<=guest.length))
+    throw RangeError('COM guest arena');
+  let table=base, next=base+65536, ready=false;
+  const interfaces=Object.create(null), types=new Map(), slots=new Map();
+  interfaces.IUnknown=[unknown,null];
+  const span=(p,n,frame)=>Number.isInteger(p) && p>=65536 && n>=0 && p+n<=guest.length &&
+    !(p<end && p+n>base) && !(frame && p<frame.end && p+n>frame.start);
+  const guid=p=>span(p,16)?Array.from(guest.subarray(p,p+16),
+    x=>x.toString(16).padStart(2,'0')).join(''):null;
+  const core=coreCom({guest,put,interfaces,span:(p,n)=>p>=65536 && p+n<=guest.length});
+  function define(type,iid,spec) {
+    const methods=[...baseMethods,...spec];
+    if (ready || interfaces[type] || !/^[0-9a-f]{32}$/.test(iid) ||
+        table+4*methods.length>base+65536) throw Error('invalid COM interface');
+    interfaces[type]=[iid,'IUnknown'];
+    types.set(type,table);
+    methods.forEach(([name,words],index)=>{
+      if (!Number.isInteger(words) || words<1 || words>64) throw Error('invalid COM signature');
+      slots.set(type+'#'+index+'.'+name,{type,index,name,words,ptr:table});
+      table+=4;
+    });
+  }
+  function bind(imports) {
+    const addresses=new Map(imports.filter(i=>i.dll===provider.dll).map(i=>[i.name,Number(i.stubVA)]));
+    for (const [key,row] of slots) {
+      const target=addresses.get(key);
+      if (!target || target%16) throw Error('unbound COM slot '+key);
+      put(row.ptr,target);
+    }
+    ready=true;
+  }
+  function make(type,run,dispose) {
+    if (!ready || !types.has(type) || next+16>end) throw Error('invalid COM allocation');
+    const ptr=next;
+    next+=16; // Never turn stale guest addresses into aliases of new receivers.
+    put(ptr,types.get(type));
+    core.register(ptr,type,run);
+    core.objects.get(ptr).dispose=()=>{put(ptr,0); dispose?.();};
+    return ptr;
+  }
+  const provider={dll:'@com',privateStubs:true,get dynamic(){return [...slots.keys()];},
+    words:name=>slots.get(name)?.words,
+    call(name,args,thread,frame) {
+      const slot=slots.get(name), [ptr,iid,out]=args, obj=core.objects.get(ptr);
+      if (!obj || obj.type!==slot.type || get(ptr)!==types.get(obj.type))
+        return {pending:'invalid COM receiver'};
+      if (slot.index===0) {
+        if (!span(out,4,frame)) return {eax:0x80004003};
+        if (!span(iid,16,frame)) { put(out,0); return {eax:0x80004003}; }
+        return {eax:core.query(ptr,iid,out)};
+      }
+      if (slot.index===1) return {eax:core.retain(ptr)};
+      if (slot.index===2) return {eax:core.drop(ptr)};
+      return obj.run(slot.name,args.slice(1),thread,frame)??{pending:'unimplemented COM method'};
+    }};
+  return {define,bind,make,provider,span,guid,get,put,guest,view,
+    stats:()=>Array.from(core.objects,([ptr,{type,refs}])=>({ptr,type,refs}))};
+}

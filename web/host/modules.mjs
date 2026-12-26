@@ -5,11 +5,12 @@ export function boundModules(imports, layout, guest) {
   const end=Number(region.endVA), first=end-0x10000;
   if (first<Number(region.startVA) || end>guest.length ||
       imports.some(i=>Number(i.stubVA)>=first)) throw RangeError('module token collision');
-  const names=[...new Set(imports.map(i=>i.dll.toLowerCase()))].sort();
+  const exposed=imports.filter(i=>!i.privateStub);
+  const names=[...new Set(exposed.map(i=>i.dll.toLowerCase()))].sort();
   if (names.length>256) throw RangeError('module token range');
   const handles=new Map(names.map((name,i)=>[name,first+i*256]));
   const symbols=new Map();
-  for (const row of imports) {
+  for (const row of exposed) {
     const handle=handles.get(row.dll.toLowerCase());
     const key=JSON.stringify([handle,row.name ?? row.ordinal]);
     if (!symbols.has(key)) symbols.set(key, Number(row.stubVA));
@@ -57,7 +58,7 @@ export function dynamicImports(w,layout,imports,providers) {
       const stackWords=provider.words(name);
       if (ptr>=base+65536 || !Number.isInteger(stackWords) || stackWords<0 || stackWords>64)
         throw RangeError('invalid dynamic signature or stub capacity');
-      table.push({dll,name,stackWords,callingConvention:'stdcall',stubVA:ptr});
+      table.push({dll,name,stackWords,...provider.privateStubs?{privateStub:true}:{},callingConvention:'stdcall',stubVA:ptr});
       ptr+=16;
     }
   }
