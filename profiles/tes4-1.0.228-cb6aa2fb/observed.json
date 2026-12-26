@@ -14,5 +14,10 @@
     "slotVA": "0x00AD3418",
     "callRva": "0x005603B4",
     "evidence": "CRT invokes the initialized floating-point callback before either initializer table"
+  },
+  {
+    "rva": "0x00565270",
+    "kind": "crt-copy-tables",
+    "evidence": "Observed jump 009652A5 to 009653CC during a 512-byte copy. Review positive and negative length, alignment and remainder indices together."
   }
 ]

@@ -58,6 +58,35 @@ def verify_seed(image,row,starts,mapping):
     return pc,source
 
 
+def copy_tables(image,graph):
+    """Review only the six bounded table families of the pinned CRT memmove."""
+    # The misaligned path excludes zero. The backwards word path negates
+    # ECX before indexing. These bases can overlap the jump instruction.
+    for site,reg,base,lo,hi,low_target,high_target in (
+        (0x9652a5,'edx',0x9653bc, 0,3,0x9653cc,0x96540c),
+        (0x9652bd,'eax',0x9652d0, 1,3,0x9652e0,0x965350),
+        (0x9652cc,'ecx',0x965350, 0,7,0x965370,0x9653bc),
+        (0x96542b,'edx',0x965558, 0,3,0x965568,0x9655b0),
+        (0x965436,'ecx',0x965508,-7,0,0x96550c,0x965558),
+        (0x965451,'eax',0x96545c, 1,3,0x96546c,0x9654ec),
+    ):
+        r=site-BASE
+        require(r+7<=len(graph.sizes) and graph.sizes[r]==INTERIOR and
+                list(image.md.disasm_lite(image.data[r:r+7],site))==
+                [(site,7,'jmp',f'dword ptr [{reg}*4 + {base:#x}]')],'copy table dispatch changed')
+        targets=[]
+        for index in range(lo,hi+1):
+            slot=base-BASE+4*index
+            target=word(image.data,slot)
+            require(not any(graph.sizes[slot:slot+4]) and low_target<=target<high_target,
+                    'invalid copy table slot')
+            graph.sizes[slot:slot+4]=bytes([TABLE])*4
+            targets.append(target-BASE)
+        require(len(set(targets))==len(targets),'aliased copy table target')
+        for target in targets:
+            graph.add(target,'copy-table',r)
+
+
 def extend(image,mapping,seeds):
     imports=json.loads((pe.CONFIG/'imports.json').read_text())
     g=Extension(image,{int(i['iatRva'],16):i['name'] for i in imports})
@@ -83,6 +112,10 @@ def extend(image,mapping,seeds):
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
     for seed in seeds:
+        if seed['kind']=='crt-copy-tables':
+            require(seed['rva']=='0x00565270' and 0x565270 in g.known,'missing CRT copy routine')
+            copy_tables(image,g)
+            continue
         pc,source=verify_seed(image,seed,starts,mapping)
         require(pc not in g.known,'redundant seed')
         g.add(pc,seed['kind'],source)
