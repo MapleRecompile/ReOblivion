@@ -1,7 +1,7 @@
 // All guest-visible paths and variables come from this deterministic profile.
 // Never copy the host command line, environment, paths or native handles.
 const contracts=new Map(Object.entries({
-  IsProcessorFeaturePresent:1,GetStartupInfoA:1,GetStdHandle:1,GetFileType:1,SetHandleCount:1,GetCommandLineA:0,
+  SetUnhandledExceptionFilter:1,IsProcessorFeaturePresent:1,GetStartupInfoA:1,GetStdHandle:1,GetFileType:1,SetHandleCount:1,GetCommandLineA:0,
   GetEnvironmentStringsW:0,GetEnvironmentStrings:0,
   FreeEnvironmentStringsW:1,FreeEnvironmentStringsA:1,
   GetModuleFileNameA:3,GetCurrentDirectoryA:2
@@ -20,7 +20,7 @@ const environment=[
 export function processInfo(guest,virtual,layout) {
   const allocations=new Map();
   const image=layout.regions['Oblivion.exe'];
-  let command=0;
+  let command=0, exceptionFilter=0;
   function allocate(text,wide) {
     const size=text.length*(wide?2:1);
     const result=virtual.call('VirtualAlloc',[0,size,0x3000,4]);
@@ -36,6 +36,13 @@ export function processInfo(guest,virtual,layout) {
       return guest.subarray(p,p+size);
     }
     switch (name) {
+      case 'SetUnhandledExceptionFilter': {
+        if (a && (a<Number(image.startVA) || a>=Number(image.endVA)))
+          return {pending:'unknown exception filter module'};
+        const previous=exceptionFilter;
+        exceptionFilter=a;
+        return {eax:previous};
+      }
       case 'IsProcessorFeaturePresent':
         // PF_FLOATING_POINT_PRECISION_ERRATA is absent in the guest CPU model.
         return a===0 ? {eax:0} : {pending:'unverified processor feature'};
@@ -83,5 +90,5 @@ export function processInfo(guest,virtual,layout) {
       default: throw Error('unexpected process service');
     }
   }
-  return {words:name=>contracts.get(name),call,dynamic:['IsProcessorFeaturePresent']};
+  return {words:name=>contracts.get(name),call,filter:()=>exceptionFilter,dynamic:['IsProcessorFeaturePresent']};
 }

@@ -61,3 +61,12 @@ test('ANSI and UTF-16 environment copies are paired with their owning API',()=>{
   assert.equal(call('FreeEnvironmentStringsA',a).eax,1);
   assert.equal(virtual.stats().reserved,0);
 });
+test('top-level exception filter is process-wide and returns the previous handler',()=>{
+  const {call}=create();
+  const set=p=>call('SetUnhandledExceptionFilter',p);
+  assert.equal(set(0x10100).eax,0);
+  assert.ok(set(0x29000).pending);
+  assert.equal(set(0x10104).eax,0x10100);
+  assert.equal(set(0).eax,0x10104);
+  assert.equal(set(0).eax,0);
+});

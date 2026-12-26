@@ -63,3 +63,7 @@
 补译器把原先 68 个 RDTSC 和 2 个 CPUID 的后继指令切为独立入口。每次恢复由 Wasm 校验原 PC 和停止原因。未知 CPUID 叶仍暂停。测试 CPU 的标识为 ReOblivion86，叶 1 声明 FPU、TSC、CMOV、MMX、FXSR、SSE 与 SSE2，这是可重复的功能配置，尚未验证这些指令集的每条指令。CRT 已连续执行两个 CPU 查询并实际通过 MOVAPD 探测。
 
 `node tests/host/cpu.mjs` 在独立实例中执行翻译后的 0074B960，检查错误恢复请求被拒、EDX:EAX 高低位正确、前置写入不重复、后续消费正确。TSC 使用与 QPC 一致的单调时钟并按名义 1 GHz 换算，精度取决于浏览器时间源。该测试使用受控对象和栈，启动流程尚未自然到达此 RDTSC。
+
+## 异常过滤器
+
+按 [SetUnhandledExceptionFilter](https://learn.microsoft.com/en-us/windows/win32/api/errhandlingapi/nf-errhandlingapi-setunhandledexceptionfilter) 保存进程级指针，替换时返回上一个指针。启动观察值为 0096B798。仅完成注册和恢复默认值，异常派发与实际调用仍待实现。
