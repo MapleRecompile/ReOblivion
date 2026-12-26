@@ -12,6 +12,7 @@ from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
+from tools.analyze.havok import sweep_factory
 from tools.analyze.allocator import aligned_heap, heap_factories, havok_registries, thread_arena, havok_releases
 from tools.analyze.nif import stream_types, color_array, stream_callback, stream_release, texture_map
 from tools.analyze.renderer import (sky_property, texture_resolver, singleton_geometry, render_pass, original_instructions, ni_table, render_states, renderer_maps,
@@ -695,7 +696,8 @@ def extend(image,mapping,seeds):
                      'stream-release':stream_release,'sky-property':sky_property,
                      'texture-map':texture_map,'aligned-heap':aligned_heap,
                      'heap-factories':heap_factories,'havok-registries':havok_registries,
-                     'thread-arena':thread_arena,'havok-releases':havok_releases}
+                     'thread-arena':thread_arena,'havok-releases':havok_releases,
+                     'sweep-factory':sweep_factory}
     dispatch_rows={}
     render_buffer=None
     programs=None

@@ -1026,5 +1026,11 @@
     "kind": "havok-releases",
     "sourceRva": "0x0038CDFC",
     "evidence": "The objects stored via 00528FD0 and 00529020 are replaced after Havok startup. Both slot-zero calls require a nonzero size and a reference count reaching zero. Their deleting destructors release the original size via heap slot 5."
+  },
+  {
+    "kind": "sweep-factory",
+    "sourceRva": "0x0034DEBE",
+    "slotVA": "0x00AD1640",
+    "evidence": "The world constructor passes the two bounds vectors and a configuration word to the initialized data slot, then retains its result at +64. The factory allocates a 128-byte object, forwards all three arguments and calls the 3AxisSweep constructor."
   }
 ]
