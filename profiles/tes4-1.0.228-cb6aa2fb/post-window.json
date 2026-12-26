@@ -1190,5 +1190,10 @@
     "sourceRva": "0x000F2B0C",
     "tableSha256": "52f26d09fda47da2690f8fdb12597821520656fd7a2eaa03da9df528b7fd1fbe",
     "evidence": "The command lookup accepts 0x1000 through 0x116A and returns a 40-byte row. The guarded eight-argument call reads +24. Only executable callbacks are added, excluding the console table, parser slots and sentinel."
+  },
+  {
+    "kind": "script-operators",
+    "sourceRva": "0x000E99E3",
+    "evidence": "Expression selectors 2 through 14 share 12 arms. Operand stores preserve the unsigned guard. The false and computed results enter distinct offsets after the default diagnostic call."
   }
 ]

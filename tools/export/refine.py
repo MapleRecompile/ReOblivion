@@ -12,7 +12,7 @@ from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
-from tools.analyze.scripts import script_events, script_commands
+from tools.analyze.scripts import script_events, script_commands, expression_operators
 from tools.analyze.havok import avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
 from tools.analyze.allocator import aligned_heap, heap_factories, havok_registries, thread_arena, havok_releases
 from tools.analyze.nif import stream_types, color_array, stream_callback, stream_release, texture_map
@@ -1007,6 +1007,10 @@ def extend(image,mapping,seeds):
             menus=menu_factory(image,g,seed,original_instructions(image,starts,mapping))
             id_call=int(seed['idCallRva'],16)
             continue
+        if seed['kind']=='script-operators':
+            require(seed['sourceRva']=='0x000E99E3','unexpected script operator switch')
+            expression_operators(image,g,original_instructions(image,starts,mapping))
+            continue
         if seed['kind']=='actor-values':
             require(seed['sourceRva']=='0x0010F547','unexpected actor value switch')
             actor_values(image,g,original_instructions(image,starts,mapping))
@@ -1414,6 +1418,11 @@ def refine(src,dest,post=False,*,baseline=False):
         shared=[(r,kind) for r,_,kind,_ in blocks if 0x25e1a6<=r<0x25e1b3]
         require(shared==[(0x25e1a6,'fallthrough'),(0x25e1a8,'call')],'bad receiver join split')
         replaced.add(0x25e1a6)
+    if any(s['kind']=='script-operators' for s in seeds):
+        shared=[(r,kind) for r,_,kind,_ in blocks if 0xe9ffe<=r<0xea04a]
+        require(shared==[(0xe9ffe,'fallthrough'),(0xea006,'fallthrough'),(0xea00e,'jump')],
+                'bad script operator split')
+        replaced.add(0xe9ffe)
     additions=defaultdict(list)
     for row in blocks+queries:
         i=bisect_right(keys,row[0])-1

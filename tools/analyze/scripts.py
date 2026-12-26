@@ -74,3 +74,34 @@ def script_commands(image,row,ins):
     require(len(methods)==354 and hashlib.sha256(data[table:table+40*count]).hexdigest()==row['tableSha256'],
             'changed script commands')
     return sorted(methods)
+
+
+def expression_operators(image,graph,ins):
+    from tools.analyze.cfg import TABLE
+    require(ins(0xe99cb)==('mov','eax, dword ptr [esp + 0x3c]') and
+            ins(0xe99cf)==('add','eax, -2') and ins(0xe99d2)==('cmp','eax, 0xc') and
+            ins(0xe99d5)==('mov','dword ptr [esp + 0x44], edx') and
+            ins(0xe99d9)==('mov','dword ptr [esp + 0x48], esi') and
+            ins(0xe99dd)==('ja','0x4e9fef') and
+            ins(0xe99e3)==('jmp','dword ptr [eax*4 + 0x4ea224]'),'bad script operator guard')
+    table=0xea224
+    arms=[0xe99ea,0xe9a73,0xe9c7f,0xe9bfe,0xe9b7d,0xe9afc,0xe9d00,
+          0xe9d6b,0xe9dbe,0xe9e16,0xe9e6e,0xe9ec7,0xe9ec7]
+    require(not any(graph.sizes[table:table+52]) and
+            [word(image.data,table+4*i)-BASE for i in range(13)]==arms,'bad operator table')
+    # The default cleans two stack arguments and zeros the result. Other
+    # arms join after cleanup or after both stores to preserve their answer.
+    start,end=0xe9ffe,0xea04a
+    require(start in graph.known and not any(graph.leaders[start+1:end]) and
+            ins(start)==('add','esp, 8') and
+            ins(0xea001)==('mov','byte ptr [esp + 0x10], 0') and
+            ins(0xea006)==('mov','dword ptr [esp + 0x18], 0') and
+            ins(0xea00e)==('mov','ecx, dword ptr [esp + 0x24]') and
+            ins(0xea045)==('jmp','0x4ea130'),'bad script operator join')
+    graph.known.remove(start)
+    graph.sizes[start:end]=bytes(end-start)
+    graph.leaders[start]=0
+    graph.add(start,'operator-default',0xe9ff9)
+    graph.sizes[table:table+52]=bytes([TABLE])*52
+    for r in dict.fromkeys(arms):
+        graph.add(r,'script-operators',0xe99e3)
