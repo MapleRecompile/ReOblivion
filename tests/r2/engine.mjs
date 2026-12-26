@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createSession } from '../../web/r2/transport.mjs';
+import { openEngineCache } from '../../web/r2/engine_cache.mjs';
 import { compileEngine } from '../../web/r2/engine.mjs';
 
 const digest=b=>createHash('sha256').update(b).digest('hex');
@@ -30,7 +31,7 @@ test('stream a valid Wasm module only after all checks',async()=>{
 
 // Five chunks of one valid custom section. A one-byte token per chunk
 // lets the test control arrival order independently of decompression.
-function pipeline(readRange,decoded,signal,readAhead) {
+function pipeline(readRange,decoded,signal,readAhead,openCache) {
   const block=262144, bytes=new Uint8Array(5*block);
   const length=bytes.length-12;
   bytes.set([0,97,115,109,1,0,0,0,0,128|(length&127),128|((length>>7)&127),length>>14]);
@@ -42,7 +43,7 @@ function pipeline(readRange,decoded,signal,readAhead) {
     blockBytes:block,objects:[[digest(tokens),tokens.length,rows]]}));
   const release={catalog:digest(catalog),catalogBytes:catalog.length,wasmBytes:bytes.length,wasmSha256:whole};
   const session={manifests:new Map(),transport:{readManifest:async()=>catalog,readRange}};
-  return compileEngine({session,base:'/',release,signal,readAhead,createHash:()=>createHash('sha256'),
+  return compileEngine({session,base:'/',release,signal,readAhead,openCache,createHash:()=>createHash('sha256'),
     decodeZstd:([i])=>{decoded.push(i);return chunks[i];}});
 }
 
@@ -104,4 +105,92 @@ test('caller cancellation stops all outstanding engine requests',{timeout:3000},
   await assert.rejects(next,{name:'AbortError'});
   assert.deepEqual(reads,[0,1,2]);
   assert.deepEqual(decoded,[]);
+});
+
+function storageFixture() {
+  const files=new Map();
+  let failures=0;
+  const directory={
+    async *entries() { for (const name of files.keys()) yield [name,{kind:'file'}]; },
+    async removeEntry(name) { files.delete(name); },
+    async getFileHandle(name) {
+      return {
+        async getFile() { return new Blob([files.get(name)]); },
+        async createWritable() {
+          let pending;
+          return {
+            async write(data) { pending=data.slice(); },
+            async close() {
+              if (failures) { failures--; throw Error('quota'); }
+              files.set(name,pending);
+            },
+            async abort() { pending=null; }
+          };
+        }
+      };
+    }
+  };
+  const storage={
+    async estimate(){ return {usage:0,quota:2**30}; },
+    async getDirectory(){ return {async getDirectoryHandle(name) {
+      assert.equal(name,'reoblivion-engine-v1');
+      return directory;
+    }}; }
+  };
+  return {storage,files,fail(n){failures=n;}};
+}
+
+test('persistent engine blocks survive a fresh session and repair only damaged ranges',async()=>{
+  const {storage,files}=storageFixture();
+  const run=async()=>{
+    const ranges=[], decoded=[];
+    const module=await pipeline(async(url,start)=>{
+      ranges.push(start);
+      return Uint8Array.of(start);
+    },decoded,undefined,2,jobs=>openEngineCache(jobs,storage));
+    assert.ok(module instanceof WebAssembly.Module);
+    assert.deepEqual(decoded,[0,1,2,3,4]);
+    return ranges.sort();
+  };
+  assert.deepEqual(await run(),[0,1,2,3,4]);
+  assert.equal(files.size,5);
+  assert.deepEqual(await run(),[]);
+  const key=n=>digest(Uint8Array.of(n))+'.1';
+  files.get(key(1))[0]^=1;
+  files.set(key(2),new Uint8Array(2));
+  files.delete(key(4));
+  assert.deepEqual(await run(),[1,2,4]);
+  assert.deepEqual(await run(),[]);
+});
+
+test('unavailable storage, low quota and write failure leave verified streaming usable',async()=>{
+  const {storage,files,fail}=storageFixture();
+  const run=()=>pipeline(async(url,start)=>Uint8Array.of(start),[],undefined,2,
+    jobs=>openEngineCache(jobs,storage));
+  assert.equal(await openEngineCache([],{}),null);
+  const original=storage.estimate;
+  storage.estimate=async()=>({quota:32*1024*1024,usage:1});
+  assert.ok(await run() instanceof WebAssembly.Module);
+  assert.equal(files.size,0);
+  storage.estimate=original;
+  fail(1);
+  assert.ok(await run() instanceof WebAssembly.Module);
+  assert.equal(files.size,0);
+  assert.ok(await run() instanceof WebAssembly.Module);
+  assert.equal(files.size,5);
+});
+
+test('engine cache trims only stale block names when new blocks need space',async()=>{
+  const {storage,files}=storageFixture();
+  const size=1024*1024;
+  for (let i=0;i<64;i++) files.set(digest(String(i))+'.'+size,null);
+  files.set('unknown',null);
+  const keep={encoded:digest('0'),size};
+  const extra={encoded:digest('new'),size};
+  await openEngineCache([keep,extra],storage);
+  assert.equal(files.size,64);
+  assert.ok(files.has(keep.encoded+'.'+size));
+  assert.ok(files.has('unknown'));
+  storage.getDirectory=async()=>{throw Error('unavailable');};
+  assert.equal(await openEngineCache([keep],storage),null);
 });

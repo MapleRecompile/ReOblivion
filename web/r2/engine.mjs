@@ -9,7 +9,7 @@ async function checked(bytes, length, sha) {
   return bytes;
 }
 
-export async function compileEngine({ session, base, release, decodeZstd, createHash, signal, readAhead = 2 }) {
+export async function compileEngine({ session, base, release, decodeZstd, createHash, signal, openCache, readAhead = 2 }) {
   if (!Number.isInteger(readAhead) || readAhead<0 || readAhead>2) throw RangeError('readAhead');
   const {catalog, catalogBytes, wasmSha256, wasmBytes} = release;
   if (!key(catalog) || !key(wasmSha256) || !Number.isSafeInteger(wasmBytes) || wasmBytes<8 ||
@@ -43,6 +43,9 @@ export async function compileEngine({ session, base, release, decodeZstd, create
     if (offset!==total) throw Error('engine object gap');
   }
   if (position!==wasmBytes) throw Error('incomplete engine');
+  const cache=await openCache?.(jobs);
+  signal?.throwIfAborted();
+  const writes=[];
   const hash=createHash();
   const controller=new AbortController();
   const combined=signal ? AbortSignal.any([signal,controller.signal]) : controller.signal;
@@ -52,9 +55,17 @@ export async function compileEngine({ session, base, release, decodeZstd, create
   let pos=0, verified=false;
   async function fetchBlock(job) {
     try {
+      if (cache) {
+        const local=await cache.read(job);
+        if (local) {
+          try {
+            return {stored:await checked(local,job.size,job.encoded),hit:true};
+          } catch { /* Re-fetch only the damaged block. */ }
+        }
+      }
       const stored=await transport.readRange(job.url,job.offset,job.offset+job.size,job.total,
         {signal:combined,priority:'blocking'});
-      return await checked(stored,job.size,job.encoded);
+      return {stored:await checked(stored,job.size,job.encoded),hit:false};
     } catch (error) {
       // A later block can fail before the head resolves. Cancel siblings and
       // expose the first failure to pull without an unhandled rejection.
@@ -66,6 +77,8 @@ export async function compileEngine({ session, base, release, decodeZstd, create
       combined.throwIfAborted();
       if (pos===jobs.length) {
         if (await hash.digest('hex')!==wasmSha256) throw Error('whole module digest mismatch');
+        await Promise.all(writes);
+        combined.throwIfAborted();
         verified=true;
         dst.close();
         return;
@@ -73,11 +86,19 @@ export async function compileEngine({ session, base, release, decodeZstd, create
       while (pending.length<=readAhead && pos+pending.length<jobs.length)
         pending.push(fetchBlock(jobs[pos+pending.length]));
       const job=jobs[pos++];
-      const stored=await pending.shift();
+      const block=await pending.shift();
       combined.throwIfAborted();
+      const {stored,hit}=block;
       const bytes=job.codec ? await decodeZstd(stored,{maxOutputLength:job.length}) : stored;
       await checked(bytes,job.length,job.raw);
       combined.throwIfAborted();
+      if (cache && !hit) {
+        // Bound background writes even on slow storage. Only publish blocks
+        // after both encoded and decoded digests match the pinned catalog.
+        if (writes.length===2) await writes.shift();
+        combined.throwIfAborted();
+        writes.push(cache.write(job,stored));
+      }
       hash.update(bytes);
       dst.enqueue(bytes);
     },

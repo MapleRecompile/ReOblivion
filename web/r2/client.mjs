@@ -1,4 +1,5 @@
 import {createSession} from './transport.mjs';
+import {openEngineCache} from './engine_cache.mjs';
 import {compileEngine} from './engine.mjs';
 import {openAssets} from './assets.mjs';
 import {browserDecoder} from './zstd.mjs';
@@ -10,7 +11,7 @@ export async function streamedClient({base,engine,assets,loadZstd,createHash,
   transportOptions,signal,generation=1,layers=[]}) {
   const session=createSession(transportOptions);
   const decodeZstd=await browserDecoder(loadZstd,engine.blockBytes);
-  const module=await compileEngine({base,release:engine,session,decodeZstd,createHash,signal});
+  const module=await compileEngine({base,release:engine,session,decodeZstd,createHash,signal,openCache:openEngineCache});
   signal?.throwIfAborted();
   const source=await openAssets({base,catalog:assets.catalog,catalogBytes:assets.catalogBytes,
     session,decodeZstd});

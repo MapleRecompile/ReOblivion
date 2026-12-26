@@ -1,0 +1,601 @@
+{
+  "first": {
+    "assetCacheBytes": 67080239,
+    "assetDecodedBytes": 28102895,
+    "assetEncodedBytes": 38010892,
+    "assetIndexBytes": 966452,
+    "assetRanges": 957,
+    "assetRawBytes": 72630849,
+    "assetRestores": 1,
+    "engine": {
+      "blockBytes": 262144,
+      "blocks": 416,
+      "catalog": "992bc83eb5a5ce9e8ed33a14666d3723acc12e4b43b91f240116e5bfccdf2ed7",
+      "catalogBytes": 60223,
+      "encodedBytes": 19991589,
+      "objects": 2,
+      "wasmBytes": 109012741,
+      "wasmSha256": "1952b1193e1bee5e426c87f0a15d22c114b8422a9adcc849551a4ca8a9251347"
+    },
+    "engineNetworkBytes": 19991589,
+    "gpu": {
+      "bc": true,
+      "canvasPixels": 307200,
+      "changedPixels": 2182,
+      "checkedPixels": 1813,
+      "depthSamples": 4,
+      "fallback": false,
+      "overlayPixels": 107,
+      "targetSamples": 6,
+      "verifiedGeometry": 2452,
+      "verifiedGuestBytes": 10028336,
+      "visibleDraws": 2
+    },
+    "io": {
+      "arrived": {
+        "bytes": 59054037,
+        "windowsMs": {
+          "100": {
+            "p95Bytes": 197403,
+            "peakBytes": 321658,
+            "samples": 684
+          },
+          "1000": {
+            "p95Bytes": 1755569,
+            "peakBytes": 1987459,
+            "samples": 675
+          },
+          "30000": {
+            "p95Bytes": 38953965,
+            "peakBytes": 39065023,
+            "samples": 385
+          },
+          "5000": {
+            "p95Bytes": 8363354,
+            "peakBytes": 8700370,
+            "samples": 635
+          }
+        }
+      },
+      "engineMs": 11961,
+      "peakInFlightBytes": 131072,
+      "startupMs": 56506,
+      "warmReadBytes": 0
+    },
+    "manifestBytes": 1051556,
+    "masterPages": 722,
+    "maxRange": 131072,
+    "menuFrame": {
+      "assetPages": {
+        "Data/Oblivion - Meshes.bsa": 35,
+        "Data/Oblivion - Misc.bsa": 88,
+        "Data/Oblivion - Sounds.bsa": 4,
+        "Data/Oblivion - Textures - Compressed.bsa": 184,
+        "Data/Oblivion - Voices1.bsa": 28,
+        "Data/Oblivion - Voices2.bsa": 37,
+        "Data/Oblivion.esm": 722,
+        "Data/Shaders/shaderpackage002.sdp": 11,
+        "Oblivion_default.ini": 1
+      },
+      "bound": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "checked": 307200,
+      "checkedTotal": 47616000,
+      "clears": 1,
+      "colorBins": 233,
+      "draws": 19,
+      "first": 98,
+      "frames": 155,
+      "graphUnavailable": 0,
+      "largestBin": 92859,
+      "maxBin": 93828,
+      "minBins": 207,
+      "minVisible": 306916,
+      "options": {
+        "bGeneralSubtitles": 1,
+        "bound": [
+          2,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "calls": [
+          [
+            5960496,
+            5725121,
+            1044,
+            5
+          ],
+          [
+            5931088,
+            5724864,
+            1044,
+            5
+          ],
+          [
+            5959168,
+            5931263
+          ],
+          [
+            5959600,
+            5724864,
+            1015,
+            5
+          ],
+          [
+            5857648,
+            5724864,
+            1020,
+            3
+          ],
+          [
+            5857648,
+            5724864,
+            1020,
+            10
+          ],
+          [
+            5959600,
+            5724864,
+            1015,
+            2
+          ]
+        ],
+        "gameplay": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          10
+        ],
+        "glyphs": [
+          3,
+          2
+        ],
+        "openDraws": 40,
+        "returned": true,
+        "waveUnavailable": 11
+      },
+      "presents": 252,
+      "revisions": [
+        0,
+        2
+      ],
+      "scissored": 93,
+      "totalDraws": 7604,
+      "visible": 306916
+    },
+    "profile": "balanced",
+    "ranges": 1389,
+    "result": {
+      "additionalTextures": 2,
+      "archiveOffset": 6708535,
+      "archiveReadBytes": 339968,
+      "archiveSha256": "ce3e08f4a8b78fee2e6ff1cfff9daf3bdcdfb8e8297d72de857dcfe269cf669d",
+      "arenaBytes": 393216,
+      "audioMethods": 7,
+      "buckets": 111,
+      "callbacks": 2,
+      "created": 29,
+      "ddsLevels": 9,
+      "ddsOffset": 666147335,
+      "ddsSha256": "41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a",
+      "desc": [
+        22,
+        1,
+        1,
+        0,
+        0,
+        0,
+        640,
+        480
+      ],
+      "descriptors": 30,
+      "draws": 10,
+      "flags": 84,
+      "formatChecks": 80,
+      "formats": 35,
+      "geometryBytes": 2452,
+      "globals": 66,
+      "gridEntries": 3025,
+      "hasGrace": 7,
+      "hits": 63,
+      "inserted": 60,
+      "keyboardBuffer": 32,
+      "keyboardBytes": 256,
+      "lightType": 3,
+      "live": 531,
+      "loadedGlobals": 67,
+      "logBytes": 732,
+      "masterBytes": 12288,
+      "masterEnd": 40960,
+      "menuId": 1007,
+      "meshBytes": 28672,
+      "methods": 9,
+      "modes": 6,
+      "modules": 470,
+      "motionKind": 6,
+      "mouseBytes": 20,
+      "pluginListBytes": 25,
+      "pluginReads": 1,
+      "present": [
+        640,
+        480,
+        22,
+        1,
+        0,
+        0,
+        1,
+        1694498816,
+        0,
+        1,
+        75,
+        0,
+        0,
+        1
+      ],
+      "presents": 2,
+      "probeValue": 123,
+      "programSha256": "9faf605310c249149be8c2a2f7f6009ce0ed695d798e26d7edb68d34aed6ab4f",
+      "ps": 237,
+      "registries": [
+        94,
+        76,
+        76
+      ],
+      "released": 2,
+      "renderCalls": [
+        112,
+        56,
+        40
+      ],
+      "renderPath": "BSSM_SV_2_0",
+      "samples": 193,
+      "shaderBytes": 671604,
+      "shaderCount": 533,
+      "shaderPackage": 2,
+      "shaderReads": 3,
+      "shaderSha256": "c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7",
+      "stateChanges": 9,
+      "stop": "MainMenu.Present",
+      "targetBytes": 3686400,
+      "targets": 3,
+      "texture": [
+        2,
+        1,
+        22,
+        1
+      ],
+      "textureReads": 18,
+      "threadEntry": "00475D30",
+      "threadSwitches": 34,
+      "transforms": [
+        2,
+        3
+      ],
+      "translations": 470,
+      "unavailableIntros": 4,
+      "uploadedBytes": 10028336,
+      "uploads": 116,
+      "vectorBytes": 32,
+      "vs": 296,
+      "workerPriority": -1,
+      "workerWait": "0042E33F"
+    },
+    "translatorJsBytes": 161942,
+    "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",
+    "warmRestores": 189
+  },
+  "reopened": {
+    "assetCacheBytes": 67074901,
+    "assetDecodedBytes": 28102895,
+    "assetEncodedBytes": 38005636,
+    "assetIndexBytes": 966370,
+    "assetRanges": 956,
+    "assetRawBytes": 72618083,
+    "assetRestores": 1,
+    "engine": {
+      "blockBytes": 262144,
+      "blocks": 416,
+      "catalog": "992bc83eb5a5ce9e8ed33a14666d3723acc12e4b43b91f240116e5bfccdf2ed7",
+      "catalogBytes": 60223,
+      "encodedBytes": 19991589,
+      "objects": 2,
+      "wasmBytes": 109012741,
+      "wasmSha256": "1952b1193e1bee5e426c87f0a15d22c114b8422a9adcc849551a4ca8a9251347"
+    },
+    "engineNetworkBytes": 0,
+    "gpu": {
+      "bc": true,
+      "canvasPixels": 307200,
+      "changedPixels": 2182,
+      "checkedPixels": 1813,
+      "depthSamples": 4,
+      "fallback": false,
+      "overlayPixels": 107,
+      "targetSamples": 6,
+      "verifiedGeometry": 2452,
+      "verifiedGuestBytes": 10028336,
+      "visibleDraws": 2
+    },
+    "io": {
+      "arrived": {
+        "bytes": 39057110,
+        "windowsMs": {
+          "100": {
+            "p95Bytes": 197956,
+            "peakBytes": 309542,
+            "samples": 587
+          },
+          "1000": {
+            "p95Bytes": 1729431,
+            "peakBytes": 2031616,
+            "samples": 578
+          },
+          "30000": {
+            "p95Bytes": 29301730,
+            "peakBytes": 29361953,
+            "samples": 288
+          },
+          "5000": {
+            "p95Bytes": 8286914,
+            "peakBytes": 8444474,
+            "samples": 538
+          }
+        }
+      },
+      "engineMs": 2576,
+      "peakInFlightBytes": 156899,
+      "startupMs": 56221,
+      "warmReadBytes": 0
+    },
+    "manifestBytes": 1051474,
+    "masterPages": 722,
+    "maxRange": 131072,
+    "menuFrame": {
+      "assetPages": {
+        "Data/Oblivion - Meshes.bsa": 35,
+        "Data/Oblivion - Misc.bsa": 88,
+        "Data/Oblivion - Sounds.bsa": 4,
+        "Data/Oblivion - Textures - Compressed.bsa": 184,
+        "Data/Oblivion - Voices1.bsa": 28,
+        "Data/Oblivion - Voices2.bsa": 37,
+        "Data/Oblivion.esm": 722,
+        "Data/Shaders/shaderpackage002.sdp": 11
+      },
+      "bound": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "checked": 307200,
+      "checkedTotal": 47923200,
+      "clears": 1,
+      "colorBins": 233,
+      "draws": 19,
+      "first": 97,
+      "frames": 156,
+      "graphUnavailable": 0,
+      "largestBin": 92859,
+      "maxBin": 93830,
+      "minBins": 205,
+      "minVisible": 306916,
+      "options": {
+        "bGeneralSubtitles": 0,
+        "bound": [
+          2,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "calls": [
+          [
+            5960496,
+            5725121,
+            1044,
+            5
+          ],
+          [
+            5931088,
+            5724864,
+            1044,
+            5
+          ],
+          [
+            5959168,
+            5931263
+          ],
+          [
+            5959600,
+            5724864,
+            1015,
+            5
+          ],
+          [
+            5857648,
+            5724864,
+            1020,
+            3
+          ],
+          [
+            5857648,
+            5724864,
+            1020,
+            10
+          ],
+          [
+            5959600,
+            5724864,
+            1015,
+            2
+          ]
+        ],
+        "gameplay": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          10
+        ],
+        "glyphs": [
+          2,
+          3
+        ],
+        "openDraws": 40,
+        "returned": true,
+        "waveUnavailable": 11
+      },
+      "presents": 252,
+      "revisions": [
+        2,
+        3
+      ],
+      "scissored": 92,
+      "totalDraws": 7712,
+      "visible": 306916
+    },
+    "profile": "balanced",
+    "ranges": 956,
+    "result": {
+      "additionalTextures": 2,
+      "archiveOffset": 6708535,
+      "archiveReadBytes": 339968,
+      "archiveSha256": "ce3e08f4a8b78fee2e6ff1cfff9daf3bdcdfb8e8297d72de857dcfe269cf669d",
+      "arenaBytes": 393216,
+      "audioMethods": 7,
+      "buckets": 111,
+      "callbacks": 2,
+      "created": 29,
+      "ddsLevels": 9,
+      "ddsOffset": 666147335,
+      "ddsSha256": "41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a",
+      "desc": [
+        22,
+        1,
+        1,
+        0,
+        0,
+        0,
+        640,
+        480
+      ],
+      "descriptors": 30,
+      "draws": 10,
+      "flags": 84,
+      "formatChecks": 80,
+      "formats": 35,
+      "geometryBytes": 2452,
+      "globals": 66,
+      "gridEntries": 3025,
+      "hasGrace": 7,
+      "hits": 63,
+      "inserted": 60,
+      "keyboardBuffer": 32,
+      "keyboardBytes": 256,
+      "lightType": 3,
+      "live": 531,
+      "loadedGlobals": 67,
+      "logBytes": 732,
+      "masterBytes": 12288,
+      "masterEnd": 40960,
+      "menuId": 1007,
+      "meshBytes": 28672,
+      "methods": 9,
+      "modes": 6,
+      "modules": 470,
+      "motionKind": 6,
+      "mouseBytes": 20,
+      "pluginListBytes": 25,
+      "pluginReads": 1,
+      "present": [
+        640,
+        480,
+        22,
+        1,
+        0,
+        0,
+        1,
+        1694498816,
+        0,
+        1,
+        75,
+        0,
+        0,
+        1
+      ],
+      "presents": 2,
+      "probeValue": 123,
+      "programSha256": "9faf605310c249149be8c2a2f7f6009ce0ed695d798e26d7edb68d34aed6ab4f",
+      "ps": 237,
+      "registries": [
+        94,
+        76,
+        76
+      ],
+      "released": 2,
+      "renderCalls": [
+        112,
+        56,
+        40
+      ],
+      "renderPath": "BSSM_SV_2_0",
+      "samples": 193,
+      "shaderBytes": 671604,
+      "shaderCount": 533,
+      "shaderPackage": 2,
+      "shaderReads": 3,
+      "shaderSha256": "c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7",
+      "stateChanges": 9,
+      "stop": "MainMenu.Present",
+      "targetBytes": 3686400,
+      "targets": 3,
+      "texture": [
+        2,
+        1,
+        22,
+        1
+      ],
+      "textureReads": 18,
+      "threadEntry": "00475D30",
+      "threadSwitches": 34,
+      "transforms": [
+        2,
+        3
+      ],
+      "translations": 470,
+      "unavailableIntros": 4,
+      "uploadedBytes": 10028336,
+      "uploads": 116,
+      "vectorBytes": 32,
+      "vs": 296,
+      "workerPriority": -1,
+      "workerWait": "0042E33F"
+    },
+    "translatorJsBytes": 161942,
+    "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",
+    "warmRestores": 188
+  }
+}

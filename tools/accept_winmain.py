@@ -278,7 +278,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     routes.pop('/template')
     routes['/profile']=('application/json',lambda:json.dumps(meta).encode())
     routes['/']=('text/html',lambda:PAGE.replace(b'host/worker.mjs',b'host/packed-worker.mjs'))
-    for path in ['web/r2/'+name+'.mjs' for name in ('assets','client','engine','zstd','transport','pacing')]+[
+    for path in ['web/r2/'+name+'.mjs' for name in ('assets','client','engine','engine_cache','zstd','transport','pacing')]+[
             'web/telemetry.mjs','tools/perf/metrics.mjs','tests/host/packed-worker.mjs']:
         routes['/'+path]=('text/javascript',(ROOT/path).read_bytes)
     for path in ('sha2.js','_md.js','_u64.js','utils.js'):
@@ -422,9 +422,12 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             result.update(assetRanges=len(data),assetIndexBytes=index_bytes,assetRawBytes=raw)
         else:
             require(len(data)==1,'expected one INI range')
-        require(content==meta['engine']['encodedBytes']+sum(data) and
+        # The fresh Chrome profile must fetch the full engine. Reopening the
+        # same origin must verify it from OPFS without a single engine range.
+        engine_bytes=0 if meta['restored'] else meta['engine']['encodedBytes']
+        require(content==engine_bytes+sum(data) and
                 manifests+content==network,'unexpected transport totals')
-        result.update(engine=meta['engine'],assetEncodedBytes=sum(data),manifestBytes=manifests,
+        result.update(engine=meta['engine'],engineNetworkBytes=engine_bytes,assetEncodedBytes=sum(data),manifestBytes=manifests,
                       ranges=len(sizes),maxRange=max(n for _,_,n in sizes),profile='balanced')
         if meta['override']:
             result.update(masterPages=len(pages['Data/Oblivion.esm']))
