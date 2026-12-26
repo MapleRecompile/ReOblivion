@@ -16,15 +16,26 @@ function mark(stage) { stamps.push({stage,ms:Math.round((performance.now()-start
 const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
 mark('instantiate');
 const readStats={};
+const forms=process.argv.includes('--trace-forms');
+if (forms && !process.env.REOBLIVION_IMAGE) throw Error('--trace-forms requires REOBLIVION_IMAGE');
+const plugin=forms?(await import('../tests/host/test_plugin.mjs')).testPlugin():null;
+const masterPages=new Set();
 const profile=process.env.REOBLIVION_IMAGE?await imageProfile(process.env.REOBLIVION_IMAGE,{
-  onRead({name,size}) {
+  layers:plugin?[plugin.layer]:[],
+  onRead({name,offset,size}) {
     const row=readStats[name]??={reads:0,bytes:0,max:0};
     row.reads++;
     row.bytes+=size;
     row.max=Math.max(row.max,size);
+    if (forms && name.toLowerCase()==='data/oblivion.esm' && size) {
+      row.end=Math.max(row.end??0,offset+size);
+      for (let i=Math.floor(offset/65536);i*65536<offset+size;i++) masterPages.add(i);
+      row.pages64KiB=masterPages.size;
+    }
   }
 }):undefined;
-if (process.argv.includes('--master')) profile.pluginPlan=await previewPlugins(profile.mount,['Oblivion.esm']);
+if (forms || process.argv.includes('--master'))
+  profile.pluginPlan=await previewPlugins(profile.mount,plugin?[plugin.name,'Oblivion.esm']:['Oblivion.esm']);
 const imports=await file('imports');
 const layout=process.argv[3]?JSON.parse(await readFile(process.argv[3])).layout:await file('layout');
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -33,16 +44,21 @@ const build={profile:dir.pathname.split('/').at(-2),wasmSha256:sha(binary),
   cpuBytes:w.cpu_bytes(),entry:new DataView(w.memory.buffer,w.module_table(),12).getUint32(8,true)};
 mark('profile');
 const services=[];
-if (process.argv.includes('--diagnose-intro')) {
+if (forms || process.argv.includes('--diagnose-intro')) {
   const {unavailableBink}=await import('./bink_fixture.mjs');
   const {provider,events}=unavailableBink(w,imports);
   services.push(provider);
   build.binkUnavailable=events;
 }
-const runtime=createRuntime(w,{profile,layout,imports,mark,services});
-if (process.argv.includes('--mock-renderer')) {
+const runtime=createRuntime(w,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true}:undefined});
+if (forms || process.argv.includes('--mock-renderer')) {
   const {target}=mockDisplay();
-  if (process.argv.includes('--d9wg')) {
+  if (forms) {
+    build.testPlugin=plugin.name;
+    build.presents=0;
+    target.present=()=>++build.presents>=180?{pending:'trace presentation limit'}:0;
+  }
+  if (forms || process.argv.includes('--d9wg')) {
     const {localShaders}=await import('./display_fixture.mjs');
     target.shaders=await localShaders();
     build.translator='v86';
@@ -55,9 +71,9 @@ let failedReservations=0;
 const history=new Array(128);
 let serial=0;
 let stop;
-for (let slice=0;slice<8192;slice++) {
+for (let slice=0;slice<(forms?45000:8192);slice++) {
   try {
-    stop=runtime.run({limit:2048,observe(r){
+    stop=runtime.run({limit:2048,blockBudget:forms?65536:4096,observe(r){
       if (r.symbol==='@com!IDirectSound8#4.GetCaps') {
         const desc=runtime.view.getUint32(r.esp+8,true);
         if (desc>=65536 && desc<=runtime.guest.length-4) r.size=runtime.view.getUint32(desc,true);
