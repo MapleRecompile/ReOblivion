@@ -2,8 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {watchMenu,unavailableMenuWave} from '../../tools/menu_input.mjs';
 
-function guest() {
-  const memory=new WebAssembly.Memory({initial:4});
+function guest(initial=4) {
+  const memory=new WebAssembly.Memory({initial});
   return {memory,guest:()=>0,capacity:()=>memory.buffer.byteLength,regs:()=>16};
 }
 
@@ -46,4 +46,51 @@ test('wave diagnostic only declines known menu requests from the observed call s
   for (const r of [call(ok,0),call(ok,65536,0x400000),call(prefix+'../ui_menu_ok.wav'),call('other.wav')])
     assert.ok(r.pending);
   assert.equal(probe.opens,3);
+});
+
+test('New Game requires the matching dialog, tile, ordered replies and native caller',async()=>{
+  const {newGameRoute}=await import('../../tools/new_game_input.mjs');
+  function exercise(fault) {
+    const w=guest(176),mem=new DataView(w.memory.buffer),sp=0x30000,owner=0x20000;
+    const put=(p,v)=>mem.setUint32(p,v,true);
+    let pc;
+    w.pc=()=>pc;
+    w.run=()=>0;
+    put(w.regs()+4,owner);
+    put(w.regs()+16,sp);
+    const route=newGameRoute(w,{startVA:0x10000,endVA:0x30000});
+    route.present({receiveInput(){}},6,19);
+    for (const id of [5,4]) {
+      put(sp,0x575ac0);
+      put(owner+32,1044);
+      put(owner+48,0x22000);
+      put(sp+4,3);
+      put(sp+8,0x22000);
+      pc=0x5a8050;
+      route.driver.run(1);
+      put(owner,0xa2952c);
+      put(owner+32,1001);
+      put(owner+0x5c,fault==='callback'?0:0x5a7940);
+      put(owner+0x60,1);
+      put(owner+36+4*id,0x24000);
+      put(sp+4,id);
+      put(sp+8,fault==='tile'?0x23000:0x24000);
+      pc=0x5ae470;
+      route.driver.run(1);
+      pc=0x5a7947;
+      put(w.regs(),fault==='reply'?1:id-3);
+      route.driver.run(1);
+    }
+    pc=0x51e6e0;
+    put(sp,fault==='caller'?0:0x5a7a1c);
+    put(sp+4,1);
+    put(0xae144b,1);
+    put(0xad51d4,0x18000);
+    put(0x187f4,fault==='flag'?0:1);
+    route.driver.run(1);
+    return route.result;
+  }
+  for (const fault of ['callback','tile']) assert.throws(()=>exercise(fault),/unexpected message click/);
+  assert.equal(exercise().entry,0x51e6e0);
+  for (const fault of ['reply','caller','flag']) assert.throws(()=>exercise(fault),/unexpected New Game transition/);
 });

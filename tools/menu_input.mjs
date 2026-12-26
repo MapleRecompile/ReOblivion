@@ -2,7 +2,7 @@ import {menuSnapshot} from './hud_snapshot.mjs';
 
 // Diagnostic driver only. Use single-block slices inside the original run
 // budget while the mouse is active. Do not change the scheduling boundary.
-export function watchMenu(w) {
+export function watchMenu(w,visit) {
   const guest=new DataView(w.memory.buffer,w.guest(),w.capacity());
   const regs=new Uint32Array(w.memory.buffer,w.regs(),8);
   const get=p=>guest.getUint32(p,true);
@@ -12,6 +12,7 @@ export function watchMenu(w) {
     if (!active) return w.run(budget);
     for (let i=0;i<budget;i++) {
       const pc=w.pc()>>>0;
+      if (visit?.(pc,regs,get)) return 0;
       if (pc===0x5af330 || pc===0x5a8050 || pc===0x5aefb0 || pc===0x596170 || pc===0x5aee00) {
         const sp=regs[4],owner=regs[1];
         const row={pc,caller:get(sp)};
@@ -47,7 +48,8 @@ export function unavailableMenuWave(w) {
       const data=guest.subarray(p,p+260),n=data.indexOf(0);
       if (n<=0 || data.subarray(0,n).some(x=>x>127)) return {pending:'invalid wave name'};
       const path=new TextDecoder().decode(data.subarray(0,n)).replaceAll('\\','/');
-      if (!/^data\/sound\/fx\/ui\/menu\/(?:focus\/ui_menu_focus_\d\d|ui_menu_ok|ui_menu_cancel|ui_menu_prevnext)\.wav$/i.test(path))
+      if (path.toLowerCase()!=='data/sound/fx/ui/ui_message.wav' &&
+          !/^data\/sound\/fx\/ui\/menu\/(?:focus\/ui_menu_focus_\d\d|ui_menu_ok|ui_menu_cancel|ui_menu_prevnext)\.wav$/i.test(path))
         return {pending:'unknown menu wave path '+path};
       if (++opens>32) return {pending:'menu wave request limit'};
       return {eax:0};

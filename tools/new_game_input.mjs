@@ -1,0 +1,49 @@
+import {watchMenu,unavailableMenuWave} from './menu_input.mjs';
+import {menuSnapshot} from './hud_snapshot.mjs';
+
+// Drive New -> No -> New -> Yes. Observe the guest callback consuming the
+// reply and stop at its own call into the new-game path before world loading.
+export function newGameRoute(w,heap) {
+  const wave=unavailableMenuWave(w);
+  const pool={base:Number(heap.startVA),size:Number(heap.endVA)-Number(heap.startVA)};
+  const result={buttons:[],replies:[]};
+  const watch=watchMenu(w,(pc,r,get)=>{
+    if (pc===0x5ae470) {
+      const sp=r[4],owner=r[1],id=get(sp+4);
+      if (get(sp)!==0x575ac0 || get(owner)!==0xa2952c || get(owner+32)!==1001 ||
+          get(owner+0x5c)!==0x5a7940 || (get(owner+0x60)&255)!==1 ||
+          (id!==4 && id!==5) || !get(sp+8) || get(sp+8)!==get(owner+36+4*id))
+        throw Error('unexpected message click '+id);
+      result.buttons.push(id);
+    }
+    if (pc===0x5a7947) result.replies.push(r[0]&255);
+    if (pc!==0x51e6e0) return false;
+    const main=watch.events.filter(e=>e.pc===0x5a8050);
+    if (main.length!==2 || !main.every(e=>e.menu===1044 && e.id===3 && e.bound && e.caller===0x575ac0) ||
+        result.buttons.join()!=='5,4' || result.replies.join()!=='2,1' ||
+        get(r[4])!==0x5a7a1c || get(r[4]+4)!==1 || (get(0xae144b)&255)!==1 ||
+        (get(get(0xad51d4)+0x7f4)&255)!==1)
+      throw Error('unexpected New Game transition '+JSON.stringify(result));
+    Object.assign(result,{clicks:main.length,entry:pc,caller:get(r[4]),waveUnavailable:wave.opens});
+    return true;
+  });
+  const clicks=[[6,11,-168,138],[25,29,168,-114],[54,58,-168,114],[76,80,168,-138]];
+  function present(rt,n,draws) {
+    if (n===25 || n===76 || n===54) {
+      const dialogs=menuSnapshot(rt.guest,[pool]).filter(m=>m.menuId===1001);
+      if (n===54) {
+        if (dialogs.length || draws!==19 || result.replies.join()!=='2')
+          throw Error('New Game cancellation failed '+JSON.stringify({draws,result}));
+        result.cancelled=true;
+      } else if (dialogs.length!==1 || ![4,5].every(id=>dialogs[0].bound.includes(id)) || draws<=19)
+        throw Error('missing confirmation dialog '+n);
+    }
+    watch.enable(n>=6);
+    for (const [move,down,dx,dy] of clicks) {
+      if (n===move) rt.receiveInput({type:'mousemove',dx,dy});
+      if (n===down) rt.receiveInput({type:'mousedown',button:0});
+      if (n===down+2) rt.receiveInput({type:'mouseup',button:0});
+    }
+  }
+  return {driver:watch.driver,provider:wave.provider,present,result};
+}

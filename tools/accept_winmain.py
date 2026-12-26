@@ -236,7 +236,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                 pages['Data/Oblivion.esm']=ids
                 expected.update(stop='Check.esp',pluginReads=1,loadedGlobals=67,hasGrace=7,probeValue=123)
             if meta['menuFrame']:
-                expected.update(stop='MainMenu.Present')
+                expected.update(stop='NewGame.Start' if meta['newGame'] else 'MainMenu.Present')
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -299,6 +299,13 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         if meta['menuFrame']:
             frame=result.get('menuFrame',{})
             count=frame.get('frames',0) if meta['gameplay'] else 55 if meta['options'] else 120 if meta['menuRun'] else 1
+            if meta['newGame']:
+                count=frame.get('frames',0)
+                game=frame.get('newGame',{})
+                require(82<=count<125 and game.get('buttons')==[5,4] and game.get('replies')==[2,1]
+                        and game.get('cancelled') and game.get('clicks')==2 and
+                        game.get('entry')==0x51e6e0 and game.get('caller')==0x5a7a1c,
+                        'missing New Game transition')
             if meta['options']:
                 opt=frame.get('options',{})
                 setting=[]
@@ -477,17 +484,20 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='gameplay-streamed.json' if meta['gameplay'] else 'options-streamed.json'
         if meta['restartProfile']:
             name='profile-restart-streamed.json'
+        if meta['newGame']:
+            name='new-game-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False):
     gameplay=gameplay or restart_profile
     options=options or gameplay
     require(not (options and menu_run),'use separate Options and menu runs')
-    menu_frame=menu_frame or menu_run or options
+    require(not (new_game and (options or menu_run)),'use a separate New Game run')
+    menu_frame=menu_frame or menu_run or options or new_game
     override=override or menu_frame
     forms=forms or override
     motion=motion or forms
@@ -528,7 +538,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restored=False)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restored=False,newGame=new_game)).encode()
     reads=[]
 
     def template():
@@ -560,6 +570,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         paths+=['tests/host/test_plugin.mjs']
     if forms:
         paths+=['tests/host/form_records.mjs']
+    if new_game:
+        paths+=['tools/new_game_input.mjs']
     if restart_profile:
         paths+=['web/vfs/profile_store.mjs']
     if menu_frame:
@@ -635,6 +647,7 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
+    target.add_argument('--new-game',action='store_true',help='Cancel and then confirm the original New Game dialog')
     target.add_argument('--restart-profile',action='store_true',help='Reopen Chrome on the same origin and verify the saved subtitle value')
     target.add_argument('--gameplay',action='store_true',help='Change general subtitles through Gameplay and return to MainMenu')
     target.add_argument('--options',action='store_true',help='Exercise the original Options and Return handlers')
@@ -650,6 +663,6 @@ if __name__=='__main__':
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay,args.restart_profile))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay,args.restart_profile,args.new_game))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

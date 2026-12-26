@@ -4,9 +4,9 @@ import {menuLayers} from './menu_layers.mjs';
 import {optionsRoute} from '../../tools/menu_input.mjs';
 import {mainMenuRun} from '../../tools/hud_snapshot.mjs';
 
-export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null,restored=false) {
-  const route=[55,155].includes(count)?optionsRoute(w,layout.regions.heap,count===155,restored):null;
-  if (![1,55,120,155].includes(count)) throw RangeError('invalid menu frame count');
+export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null,restored=false,newGame=null) {
+  const route=newGame??([55,155].includes(count)?optionsRoute(w,layout.regions.heap,count===155,restored):null);
+  if (newGame?count!==125:![1,55,120,155].includes(count)) throw RangeError('invalid menu frame count');
   const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
   const result={},extra=new Map();
   let tracking=false;
@@ -30,7 +30,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     let clears=0,captured=false,draws=0,presents=0,scissored=0;
     const history=[];
     const bound=mainMenuRun(rt.guest,layout.regions.heap);
-    let frames=0,first=0,totalDraws=0,retry=false,minVisible=pixels,minBins=4096,maxBin=0;
+    let lastDraws=0,frames=0,first=0,totalDraws=0,retry=false,minVisible=pixels,minBins=4096,maxBin=0;
     const colors=new Uint32Array(4096);
     async function readback() {
       await out.mapAsync(GPUMapMode.READ);
@@ -61,7 +61,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       layers?.before(out,frames+1,draws,packet);
       const status=drawIndexed(packet);
       if (!status) {
-        route?.draw(frames+1,packet);
+        route?.draw?.(frames+1,packet);
         layers?.after(out,frames+1,draws,packet);
         draws++;
         if (packet.scissor) scissored++;
@@ -85,6 +85,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       result.bound=ids;
       if (!frames) first=presents;
       frames++;
+      lastDraws=draws;
       totalDraws+=draws;
       route?.present(rt,frames,draws);
       const enc=device.createCommandEncoder();
@@ -92,6 +93,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
         {buffer:out,offset:i*bytes,bytesPerRow:2560},[640,480]));
       device.queue.submit([enc.finish()]);
+      if (newGame && frames>=count) throw Error('missing New Game callback');
       if (frames<count || (route && !route.result.returned)) {
         retry=true;
         return {pending:'io',ready:readback().then(()=>{draws=0;})};
@@ -104,14 +106,24 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     try {
       for (let i=0;i<45000 && !captured && presents<240+count;i++) {
         const stop=rt.run({limit:2048,blockBudget:65536});
+        if (newGame?.result.entry) {
+          if (stop.reason!=='budget' || stop.pc!==newGame.result.entry || retry) throw Error('unexpected New Game stop');
+          captured=true;
+          break;
+        }
         if (captured && stop.reason==='menu frame captured') break;
         if (stop.reason==='io') await stop.ready;
         else if (!['budget','call-budget'].includes(stop.reason))
           throw Error('menu '+stop.reason+' @'+stop.pc.toString(16)+' '+stop.symbol+' presents='+presents+' draws='+draws+' history='+JSON.stringify(history.slice(-6)));
       }
       if (!captured) throw Error('missing menu Present '+presents+' draws='+draws);
-      await readback();
-      if (route) result.options=route.result;
+      if (newGame) {
+        result.newGame=newGame.result;
+        draws=lastDraws;
+      } else {
+        await readback();
+        if (route) result.options=route.result;
+      }
       Object.assign(result,layers?.result,{presents,clears,draws,scissored,first,frames,totalDraws,
         minVisible,minBins,maxBin,checkedTotal:frames*pixels,
         graphUnavailable:graph.events.length,
