@@ -1010,5 +1010,10 @@
     "kind": "heap-factories",
     "sourceRva": "0x0038CCDF",
     "evidence": "Nine CRT initializers prepend three-word nodes to 00B4D0FC. The startup loop calls through the first word when the output is null and stores the object through the third. All eight distinct factories use the installed heap, slot 4, and write their allocation size to the object header."
+  },
+  {
+    "kind": "havok-registries",
+    "sourceRva": "0x00435F43",
+    "evidence": "008360B0 constructs the three registries, inserting 94 class descriptors, 76 type records starting with hkBoxShape, then paired entries. The three slot 2 calls differ in receiver table and arguments."
   }
 ]

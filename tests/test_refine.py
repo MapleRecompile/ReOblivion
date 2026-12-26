@@ -1079,6 +1079,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_havok_registry_insertions(self):
+        from tools.analyze.allocator import havok_registries
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-registries')
+        spans=[(0x435f10,0x436006),(0x4360b0,0x4360cc),(0x447590,0x4475c9)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return havok_registries(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x435dc0,0x435e10,0x435e60])
+        for at in (0x435f45,0x435f63,0x435f69,0x435fb7,0x435ff1,0x4360c8,0x4475b2,0x4475b8,0x645fbc,0x64aec8,0x64b048,0x654b18):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

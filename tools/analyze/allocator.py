@@ -83,3 +83,42 @@ def heap_factories(image,row,ins):
                 (header==5 or ops[5]==('xor','ecx, ecx')) and
                 ops[header]==('mov',f'word ptr [eax + 4], {amount}'),'bad factory allocation')
     return sorted({entry[3]-BASE for entry in REGISTRATIONS})
+
+
+def havok_registries(image,row,ins):
+    """Bind the three registry insertions in the 008360B0 factory."""
+    require(int(row['sourceRva'],16)==0x435f43 and
+            ins(0x4360c7)==('jmp','0x835f10') and
+            ins(0x435f1f)==('mov','dword ptr [edi], 0xa54b20'),'bad registry factory')
+    # hkClass, hkTypeInfo, then the paired table. Their source arrays are
+    # NOT the same length. The last loop stops at the shorter terminator.
+    for base,count in [(0xa4aed0,94),(0xa4ad98,76)]:
+        refs=[word(image.data,base-BASE+4*i) for i in range(count+1)]
+        require(refs[-1]==0 and len(set(refs[:-1]))==count and
+                all(p%4==0 and 0xad0000<=p<0xb50000 for p in refs[:-1]),'bad Havok registry list')
+    require(word(image.data,0x64ad98)==0xad152c and word(image.data,0x6d152c)==0xa45fbc and
+            image.data[0x645fbc:0x645fc7]==b'hkBoxShape\0','bad Havok type info')
+    targets=[]
+    for store,table,call,method in [(0x435f43,0xa54af0,0x435f67,0x835dc0),
+                                    (0x435f92,0xa54b00,0x435fb5,0x835e10),
+                                    (0x435fe0,0xa54b10,0x4475b6,0x835e60)]:
+        require(ins(store)==('mov',f'dword ptr [esi], {table:#x}') and
+                ins(call)==('call','dword ptr [edx + 8]') and
+                word(image.data,table-BASE+8)==method,'bad registry insertion')
+        targets.append(method-BASE)
+    for load,start,base,args in [(0x435f51,0x435f60,0xa4aed0,7),(0x435fa0,0x435fb0,0xa4ad98,5)]:
+        require(ins(load)==('mov',f'eax, dword ptr [{base:#x}]') and
+                ins(load+7)==('mov',f'ebx, {base:#x}') and
+                ins(start)==('mov','edx, dword ptr [esi]') and
+                (args==5 or ins(start+2)==('push','0')) and
+                ins(start+args-3)==('push','eax') and ins(start+args-2)==('mov','ecx, esi') and
+                ins(start+args+3)==('mov','eax, dword ptr [ebx + 4]') and
+                ins(start+args+11)==('jne',hex(BASE+start)),'bad registry loop')
+    require(ins(0x435feb)==('push','0xa4aed0') and ins(0x435ff0)==('push','0xa4ad98') and
+            ins(0x435ff5)==('mov','ecx, esi') and ins(0x435ffa)==('call','0x847590') and
+            ins(0x4475a4)==('mov','eax, dword ptr [ebx + esi]') and
+            ins(0x4475ab)==('mov','edx, dword ptr [edi]') and
+            ins(0x4475b0)==('mov','ecx, dword ptr [eax + 8]') and
+            ins(0x4475b4)==('mov','ecx, edi') and ins(0x4475c1)==('jne','0x8475a4'),
+            'bad paired registry loop')
+    return targets
