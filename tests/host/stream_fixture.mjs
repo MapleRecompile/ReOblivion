@@ -5,8 +5,11 @@ import {join} from 'node:path';
 
 const {instance:{exports:w}}=await WebAssembly.instantiate(
   await readFile(join(process.argv[2]??'build/post','oblivion.wasm')),{});
-w.initialize_sections();
-w.bind_imports();
+const {createRuntime}=await import('../../web/host/runtime.mjs');
+const json=async file=>JSON.parse(await readFile(file));
+const {layout}=await json('generated/post/initializers/initializers.json');
+const imports=await json('profiles/tes4-1.0.228-cb6aa2fb/imports.json');
+const rt=createRuntime(w,{layout,imports});
 const v=new DataView(w.memory.buffer,w.guest(),w.capacity());
 const bytes=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);
 const r=new Uint32Array(w.memory.buffer,w.regs(),8);
@@ -30,9 +33,10 @@ function invoke(p,pc,...args) {
       r[4]+=4;
       r[0]=addr;
     }
-    status=w.run(1);
+    const step=rt.step(1);
+    if (!step.handled && step.reason!=='budget') status=step.reason;
   }
-  assert.deepEqual([status,r[4]],[1,sp+4+args.length*4],'stop '+w.pc().toString(16));
+  assert.deepEqual([status,r[4]],['returned',sp+4+args.length*4],'stop '+w.pc().toString(16));
   return r[0];
 }
 const slot=(p,i,...args)=>invoke(p,get(get(p)+4*i),...args);

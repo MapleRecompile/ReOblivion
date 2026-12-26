@@ -1571,5 +1571,10 @@
     "kind": "pair-listener",
     "sourceRva": "0x003C8D4C",
     "evidence": "The pair dispatcher uses the two signed type bytes to select a listener with stride eight. Addition passes the filter at 007C182C before slot 2. Removal directly calls slot 3. The constructor installs 00A4B9D8 and stores the world at +8."
+  },
+  {
+    "kind": "extra-clones",
+    "sourceRva": "0x002F250D",
+    "evidence": "The extra data loop checks slot 20, invokes slot 6 with the clone context and attaches the result to its owner. String, binary and text key implementations install distinct final vptrs and pass through 0073F6A0 before copying their payloads."
   }
 ]

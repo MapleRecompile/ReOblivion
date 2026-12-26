@@ -1475,3 +1475,34 @@ def collision_visit(image,row,ins):
                 ('push','eax'),('call','ebp'),('add','esp, 8'),('push','ebp'),('push','ebx'),
                 ('push','eax'),('call','0x6f5680')],'bad collision visitor recursion')
     return [0xd30d0]
+
+
+def extra_clones(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x2f250d and [ins(i) for i in (0x2f24f0,0x2f24f6,0x2f24fd,0x2f2501,
+            0x2f2504,0x2f2506,0x2f2508,0x2f250a,0x2f250b,site,0x2f2514,0x2f2515)]==[
+        ('mov','ecx, dword ptr [ebx + 0x10]'),('mov','esi, dword ptr [ecx + eax*4]'),
+        ('mov','edx, dword ptr [esi]'),('call','dword ptr [edx + 0x50]'),('test','al, al'),
+        ('je','0x6f251a'),('mov','eax, dword ptr [esi]'),('push','ebp'),('mov','ecx, esi'),
+        ('call','dword ptr [eax + 0x18]'),('push','eax'),('call','0x6f1920')],
+        'bad extra data clone loop')
+    entries=[]
+    for kind,table,start,call,copy,base_call in [
+            ('String',0xa3dd68,0x32a0e0,0x5e,0x729ef0,0x329efe),
+            ('Binary',0xa01e1c,0x3475e0,0x65,0x7474c0,0x3474ce),
+            ('TextKey',0xa425c8,0x377af0,0x65,0x777960,0x377985)]:
+        _,_,size,_,ctor,store,_,_=TYPES['Ni'+kind+'ExtraData']
+        require(ins(store)==('mov',f'dword ptr [esi], {table:#x}') and
+                word(image.data,table-BASE+80)==0x775f20 and
+                word(image.data,table-BASE+24)==BASE+start,'bad extra data clone table')
+        ops={a-BASE-start:(m,o) for a,_,m,o in image.md.disasm_lite(
+             image.data[start:start+call+26],BASE+start)}
+        require([ops.get(i) for i in (24,28,56,61,call-16,call-12,call-11,call-10,call,call+23)]==[
+            ('push',hex(size)),('call','0x401ea0'),('call',hex(BASE+ctor)),
+            ('mov',f'dword ptr [esi], {table:#x}'),('mov','eax, dword ptr [esp + 0x1c]'),
+            ('push','eax'),('push','esi'),('mov','ecx, ebx'),('call',hex(copy)),('ret','4')]
+            and any(a==BASE+base_call and (m,o)==('call','0x73f6a0')
+                    for a,_,m,o in image.md.disasm_lite(image.data[copy-BASE:base_call+5],copy)),
+            'bad extra data clone transfer')
+        entries.append(start)
+    return entries
