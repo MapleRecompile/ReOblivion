@@ -94,7 +94,23 @@ export function deviceState(com,width,height) {
     height=h;
     viewport=[0,0,w,h,0,one];
   }
-  return {call,resetViewport,fullViewport:()=>viewport[2]===width && viewport[3]===height,
+  function clearCoverage(count,ptr,frame) {
+    if (!!count!==!!ptr || (count && !com.span(ptr,16*count,frame))) return 'invalid';
+    const [x,y,w,h]=viewport;
+    const full=w===width && h===height;
+    if (!count) return full?'full':'partial';
+    // Compare signed D3DRECTs in target coordinates. A single covering
+    // rectangle permits a loadOp clear even when it extends past the viewport.
+    let covered=false,touched=false;
+    for (let i=0;i<count;i++,ptr+=16) {
+      const left=com.get(ptr)|0,top=com.get(ptr+4)|0,right=com.get(ptr+8)|0,bottom=com.get(ptr+12)|0;
+      if (left>right || top>bottom) return 'invalid';
+      if (left<=x && top<=y && right>=x+w && bottom>=y+h) covered=true;
+      if (Math.max(left,x)<Math.min(right,x+w) && Math.max(top,y)<Math.min(bottom,y+h)) touched=true;
+    }
+    return covered && full?'full':touched?'partial':'empty';
+  }
+  return {call,resetViewport,clearCoverage,
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({
     render:new Map(state.render),stage:new Map(state.stage),sampler:new Map(state.sampler)

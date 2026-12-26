@@ -590,3 +590,36 @@ test('depth can be detached independently and cannot substitute for a color surf
   assert.equal(dev(40,out+12),0);
   assert.notEqual(get(out+12),depth);
 });
+
+test('Clear validates D3DRECT lists, clips signed coordinates and preserves partial targets',()=>{
+  const {dev,put,target,events,call,get}=textureFixture();
+  const rect=out+32;
+  const fill=(...fields)=>fields.forEach((n,i)=>put(rect+i*4,n));
+  const clear=(n,r)=>dev(43,n,r,6,0xff000000,0x3f800000,0);
+  fill(0,0,640,480);
+  assert.equal(clear(1,rect),0);
+  assert.deepEqual(events.pop(),[6,0xff000000,1,0]);
+  fill(30,40,30,60,-4,-5,650,490);
+  assert.equal(clear(2,rect),0);
+  assert.deepEqual(events.pop(),[6,0xff000000,1,0]);
+  assert.equal(clear(0,rect),invalid);
+  assert.equal(clear(1,0),invalid);
+  assert.equal(clear(0xffffffff,rect),invalid);
+  assert.equal(call(get(out),43,[1,rect,6,0,0,0],1,{start:rect+12,end:rect+28}),invalid);
+  fill(0,0,640,480,640,1,639,4);
+  assert.equal(clear(2,rect),invalid);
+  fill(-50,-50,0,0);
+  assert.equal(clear(1,rect),0);
+  fill(1,1,640,480);
+  assert.ok(clear(1,rect).pending);
+  fill(0,0,320,240,0,0x3f800000);
+  assert.equal(dev(47,rect),0);
+  fill(0,0,640,480);
+  assert.ok(clear(1,rect).pending);
+  assert.ok(clear(0,0).pending);
+  fill(320,240,640,480);
+  assert.equal(clear(1,rect),0);
+  target.lost=()=>true;
+  assert.equal(clear(1,rect),0x88760868);
+  assert.deepEqual(events,[[640,480]]);
+});

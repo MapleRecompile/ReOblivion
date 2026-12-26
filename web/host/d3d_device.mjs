@@ -183,12 +183,15 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           scene=false;
           return 0;
         case 'Clear': {
-          if (a || b || !state.fullViewport()) return {pending:'D3D9 partial clear'};
           if (!c || (c&~7)) return invalid;
+          const coverage=state.clearCoverage(a,b,frame);
+          if (coverage==='invalid') return invalid;
           bits.setUint32(0,e,true);
           const z=bits.getFloat32(0,true);
           if ((c&2) && !(z>=0 && z<=1)) return invalid;
           if ((c&6) && !depth) return invalid;
+          if (coverage==='empty') return target.lost()?lost:0;
+          if (coverage==='partial') return {pending:'D3D9 partial clear'};
           if ((c&6) && color && (color.width!==params[0] || color.height!==params[1]))
             return {pending:'D3D9 depth clear extent'};
           if (target.lost()) return lost;

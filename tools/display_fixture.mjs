@@ -15,7 +15,11 @@ export function mockDisplay() {
       waiting=true;
       return {pending:'io',ready:Promise.resolve()};
     },
-    close:unexpected,present:unexpected,clear:unexpected,lost:()=>false
+    clear(flags,color,z,stencil,offscreen) {
+      if (flags!==6 || color!==0xff000000 || z!==1 || stencil!==0 || offscreen) unexpected();
+      return 0;
+    },
+    close:unexpected,present:unexpected,lost:()=>false
   };
   function verifyUpload(data,w,h,format,mip=0) {
     if (data.length!==bytes?.[mip]?.length || bytes[mip].some((v,i)=>v!==data[i]))
