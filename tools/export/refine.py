@@ -21,7 +21,7 @@ from tools.analyze.renderer import (sky_property, texture_resolver, singleton_ge
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
                                     extended_instructions, constant_maps, shader_family, shader_objects,
                                     default_effects, rendered_texture, target_sizes, verify_ni_type, implicit_depth, geometry_manager)
-from tools.build_client import snapshot
+from tools.build_client import page_dispatch, snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
 
@@ -1379,7 +1379,7 @@ def add_threads(dest,manifest,seeds,mapping):
     manifest['exports'].extend(['thread_entry','thread_prepare','thread_switch','thread_retire'])
 
 
-def refine(src,dest,post=False):
+def refine(src,dest,post=False,*,baseline=False):
     manifest=snapshot(src)
     require(manifest['scope']=='discovered-cfg' and bool(manifest.get('observedSha256'))==post
             and not manifest.get('postWindowSha256'),'unexpected source stage')
@@ -1449,7 +1449,13 @@ def refine(src,dest,post=False):
     manifest['cpuContinuations']+=sum(kind=='cpu-query' for _,_,kind,_ in blocks)
     require(sum(reason in (6,7) for reason in stops.values())==manifest['cpuContinuations'],
             'missing CPU continuation')
-    (dest/'dispatch.inc').write_text(bulk.dispatch(sorted(dispatch_keys)))
+    if post and not baseline:
+        code=page_dispatch(sorted(dispatch_keys),max(BASE+int(k,16) for k in mapping))
+        manifest['generator']['tools/build_client.py']=probe.sha(ROOT/'tools/build_client.py')
+        manifest['dispatch']='pages-4k'
+    else:
+        code=bulk.dispatch(sorted(dispatch_keys))
+    (dest/'dispatch.inc').write_text(code)
     with (dest/'source-map.json').open('w') as stream:
         stream.write('{\n')
         for n,k in enumerate(sorted(mapping)):
@@ -1483,6 +1489,7 @@ def main():
     cli.add_argument('--source',type=Path,default=ROOT/'generated/client')
     cli.add_argument('--output',type=Path,default=ROOT/'generated/refined')
     cli.add_argument('--post-window',action='store_true')
+    cli.add_argument('--baseline',action='store_true',help='retain the binary-search shard dispatcher')
     args=cli.parse_args()
     src,dest=args.source,args.output.absolute()
     require(not dest.is_symlink() and not dest.resolve().is_relative_to(src.resolve()),'invalid output')
@@ -1491,7 +1498,7 @@ def main():
     with TemporaryDirectory(dir=dest.parent) as work:
         new=Path(work)/'client'
         shutil.copytree(src,new)
-        refine(src,new,args.post_window)
+        refine(src,new,args.post_window,baseline=args.baseline)
         if dest.exists():
             require(snapshot(dest)==snapshot(new),'different output present')
         else:

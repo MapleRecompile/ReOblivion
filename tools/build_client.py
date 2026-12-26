@@ -1,5 +1,6 @@
 """Build a sealed C++ snapshot with only Python's standard library and emsdk."""
 import argparse
+from bisect import bisect_right
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -91,6 +92,33 @@ def reject_imports(path):
             stream.seek(size, os.SEEK_CUR)
 
 
+def page_dispatch(keys,last):
+    """Route each 4 KiB page to the same shard as the binary dispatcher.
+
+    The shard still matches the complete VA. A hole in the CFG must never
+    round down to an instruction, even if the whole page has a single owner.
+    """
+    if not (keys and keys==sorted(set(keys)) and 0<=keys[0]<=keys[-1]<=last<2**32 and
+            last-keys[0]<2**24):
+        raise ValueError('invalid page dispatch range')
+    lines=[f'bool unit_{k:08x}(X86*, uint32_t);' for k in keys]
+    lines+=['static bool dispatch(X86* c, uint32_t va) {',
+            f'    if (va < {keys[0]:#x}u || va > {last:#x}u) return false;',
+            '    switch (va >> 12) {']
+    for page in range(keys[0]>>12,(last>>12)+1):
+        lines.append(f'    case {page:#x}u:')
+        first=max(0,bisect_right(keys,page<<12)-1)
+        final=bisect_right(keys,(page<<12)+4095)-1
+        # Consecutive pages with the same sole target share a case body.
+        if first==final and page<(last>>12) and (final+1==len(keys) or keys[final+1]>=((page+2)<<12)):
+            continue
+        for i in range(first,final):
+            lines.append(f'        if (va < {keys[i+1]:#x}u) return unit_{keys[i]:08x}(c,va);')
+        lines.append(f'        return unit_{keys[final]:08x}(c,va);')
+    lines+=['    default: return false;', '    }','}']
+    return '\n'.join(lines)+'\n'
+
+
 def check_entries(source, stage, objects, manifest):
     if 'source-map.json' not in manifest['files']:
         return
@@ -117,7 +145,7 @@ def check_entries(source, stage, objects, manifest):
         by_unit = {}
         for row in mapping.values():
             by_unit.setdefault(row['unit'], []).append(row)
-        keys = []
+        keys, bounds = [], []
         for unit in sorted(by_unit):
             code = (source / unit).read_text()
             lines = code.splitlines()
@@ -131,10 +159,16 @@ def check_entries(source, stage, objects, manifest):
             if f'bool unit_{first:08x}(' not in code:
                 raise ValueError('Incorrect unit key')
             keys.append(first)
+            bounds.append((first, max(int(va,16) for va,_ in cases)))
             slots.extend(cases)
         starts = re.findall(r'\{(0x[0-9a-f]+)u,unit_([0-9a-f]{8})\}', definitions)
-        if ([(int(r,16), int(n,16)) for r,n in starts] != [(k,k) for k in sorted(keys)]
-                or len(starts) != manifest['shards']):
+        bounds.sort()
+        if len(keys) != manifest['shards'] or any(a[1] >= b[0] for a,b in zip(bounds,bounds[1:])):
+            raise ValueError('Overlapping or missing dispatch units')
+        if manifest.get('dispatch') == 'pages-4k':
+            if definitions != page_dispatch(sorted(keys), bounds[-1][1]):
+                raise ValueError('Invalid page dispatch')
+        elif 'dispatch' in manifest or [(int(r,16), int(n,16)) for r,n in starts] != [(k,k) for k in sorted(keys)]:
             raise ValueError('Invalid unit dispatch')
     if len(slots) != len(expected) or {int(k, 16): v for k,v in slots} != {
             int(row['guestVA'], 16): row['entry'] for row in mapping.values()}:
