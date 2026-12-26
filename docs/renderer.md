@@ -36,8 +36,20 @@ chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 5. **转换两张 32×32 纹理。** 调用点 006D8B7D 使用 00A3EFF0 的第 3 槽，目标 00739460。两个类的构造写入与各自的删除析构函数界定 18 槽。后续 30 个分支将 28 个不同回调写入同一栈槽。0073D05E 的调用前，两个辅助函数各清理 8 字节，栈上净增 32 字节。补译工具核对写入、汇合点、参数和调用后的栈清理。原版在这条路径上使用 0073B660。
 6. **停在第一次 CreateThread。** [完整读回](../reports/tes4-1.0.228-cb6aa2fb/thread-streamed.json)比较三张纹理共 8,200 B。两张大纹理每行有效 128 B，读回时跨过每行末尾的 WebGPU 对齐填充。线程入口参数为 00475D30，返回地址为 00475DE2，线程 ID 输出指向参数对象加 0x10。验收在调用前保留栈和 PC，没有返回模拟句柄。
 
+## 离屏纹理
+
+在[来宾着色器](shaders.md)检查点后，原版连续三次从 006C6153 调用 CreateTexture。尺寸 640×480，单层 A8R8G8B8，使用默认池和 [D3DUSAGE_RENDERTARGET](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dusage)。每次依次核对 QueryInterface、AddRef、GetSurfaceLevel、GetDesc 和 Release。三张纹理各保留三个引用，每个表面保留一个引用。表面存活期间纹理不能销毁，默认池资源仍被引用时禁止 [Reset](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-reset)。
+
+```sh
+node tests/host/input.mjs --mock-targets --bc
+node tests/host/input.mjs --mock-targets --vanilla
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --targets
+```
+
+[Chrome 验收](../reports/tes4-1.0.228-cb6aa2fb/targets-streamed.json)使用设备的 BC 支持。三张纹理的逻辑大小合计 3,686,400 B，未创建来宾像素副本，上传仍为 39 次、295,480 B。[分块资源](browser-assets.md)仍为 66 个 Range，热读增加 0 B。启动计时结束后测试代码分别清成红、绿、蓝，再读回每张的左上及右下角，按 BGRA 核对六个像素。这项测试覆盖分配和隔离。原版场景的渲染目标切换、绘制和帧率需另行验收。
+
 ## 边界与后续依赖
 
-- 目前支持 usage 为 0 的托管池和系统内存池。托管层复用 RecompCore 的副本管理，按脏矩形更新。独立[合成测试](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)覆盖六种格式共 79 B，包含 BC1。该测试修改源缓冲后再读回，与上述客体纹理验收分别统计。
+- 除上述默认池路径，还支持 usage 为 0 的托管池和系统内存池。托管层复用 RecompCore 的副本管理，按脏矩形更新。独立[合成测试](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)覆盖六种格式共 79 B，包含 BC1。该测试修改源缓冲后再读回，与上述客体纹理验收分别统计。
 - 后续已通过[线程与异步读取](threads.md)验证两个子线程的真实交接。保留创建前检查点，以便隔离线程实现引入的回归。
 - 进入菜单和场景后再测 60 FPS、场景切换和 Mod 覆盖。启动阶段传输量、合成绘制及 GPU 读回均不能代替场景帧时间测试。
