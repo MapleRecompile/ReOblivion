@@ -134,7 +134,8 @@ let failedReservations=0;
 const history=new Array(128);
 let serial=0;
 let stop;
-for (let slice=0;slice<(forms?45000:8192);slice++) {
+let sliceLimit=forms?45000:8192;
+for (let slice=0;slice<sliceLimit;slice++) {
   try {
     stop=runtime.run({limit:2048,blockBudget:forms?65536:4096,observe(r){
       if (r.symbol==='@com!IDirectSound8#4.GetCaps') {
@@ -159,6 +160,9 @@ for (let slice=0;slice<(forms?45000:8192);slice++) {
   }
   if (newGame?.result.entry && build.startPresent===undefined) {
     if (stop.pc!==newGame.result.entry || stop.reason!=='budget') throw Error('New Game stop mismatch');
+    // Charge the loading trace separately from startup and dialog input.
+    // This transition is observed only once. Keep the presentation cap.
+    sliceLimit=slice+1+45000;
     build.startPresent=build.presents;
     newGame.continueRun({noWorldFX});
   }
