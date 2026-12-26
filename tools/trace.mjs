@@ -45,6 +45,13 @@ const build={profile:dir.pathname.split('/').at(-2),wasmSha256:sha(binary),
   cpuBytes:w.cpu_bytes(),entry:new DataView(w.memory.buffer,w.module_table(),12).getUint32(8,true)};
 mark('profile');
 const services=[];
+if (process.argv.includes('--unregistered-graph')) {
+  if (!forms) throw Error('--unregistered-graph requires --trace-forms');
+  const {unavailableGraph}=await import('./graph_fixture.mjs');
+  const {provider,events}=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
+  services.push(provider);
+  build.graphUnavailable=events;
+}
 if (forms || process.argv.includes('--diagnose-intro')) {
   const {unavailableBink}=await import('./bink_fixture.mjs');
   const {provider,events}=unavailableBink(w,imports);
