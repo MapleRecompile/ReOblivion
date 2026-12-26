@@ -9,7 +9,7 @@ const u32=(view,p)=>view.getUint32(p,true);
 
 // Search the mapped PE resource directory by numeric type, ID and language.
 // Do not export bitmap data. Hold the selected resource by guest address.
-export function iconResource(guest,id) {
+export function moduleResources(guest) {
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
   const root=moduleBase+0x757000, size=5576;
   if (root+size>guest.length) throw Error('missing resource section');
@@ -33,6 +33,11 @@ export function iconResource(guest,id) {
     const bytes=get(dir+4);
     return {ptr:check(moduleBase+get(dir),bytes),bytes};
   }
+  return {lookup,get,word};
+}
+
+export function iconResource(guest,id) {
+  const {lookup,get,word}=moduleResources(guest);
   const group=lookup(14,id);
   if (!group) return;
   const p=group.ptr;

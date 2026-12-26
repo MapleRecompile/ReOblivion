@@ -7,6 +7,7 @@ import {directInput} from './dinput.mjs';
 import {scheduler} from './scheduler.mjs';
 import {threadHandles} from './threads.mjs';
 import {callbackStack} from './callbacks.mjs';
+import {fileVersion} from './file_version.mjs';
 import {windowClasses} from './windows.mjs';
 import {fileSearch} from '../vfs/search.mjs';
 import {readFiles} from '../vfs/read_files.mjs';
@@ -55,7 +56,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const input=directInput(com,gui.windows,events);
   const sound=directSound(com,gui.windows);
   const graphics=direct3D(com,graphicsProfile,gui.windows,heaps.reserve);
-  const providers=[...services,d3dx(guest,graphics,graphicsProfile?.bc),graphics.provider,com.ole,input.provider,sound.provider,gui.user,gui.gdi,files,search,hive,...(threads?[threads]:[]),sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
+  const providers=[...services,fileVersion(guest,virtual),d3dx(guest,graphics,graphicsProfile?.bc),graphics.provider,com.ole,input.provider,sound.provider,gui.user,gui.gdi,files,search,hive,...(threads?[threads]:[]),sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   providers.push(modules.provider);
