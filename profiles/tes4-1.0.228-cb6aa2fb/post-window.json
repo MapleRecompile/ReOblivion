@@ -1715,5 +1715,10 @@
     "kind": "component-widths",
     "sourceRva": "0x0034547E",
     "evidence": "After unsigned bounds checking, a 32-byte map selects one of 12 tails. Two intervening argument loads preserve EDX. Each tail appends one to four component widths."
+  },
+  {
+    "kind": "blend-accum",
+    "sourceRva": "0x002FF483",
+    "evidence": "NiBlendAccumTransformInterpolator constructs one 104-byte accumulator per input and releases the array before the base destructor. The vtable has 43 entries followed by a null word."
   }
 ]

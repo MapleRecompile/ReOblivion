@@ -2016,3 +2016,25 @@ def collision_callbacks(image,row,ins):
                           0x2f5900,0x2f5920,0x2f5a40,0x2f5850,0x2f59f0,0x2f5830],
             'changed collision visitor registrations')
     return sorted(targets)
+
+
+def blend_accum(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x2ff483 and [ins(r) for r in (0x2ff3ee,0x2ff3f3,0x2ff462,0x2ff467,
+            0x2ff46c,site,site+5,site+6,site+8,site+9,0x2ff495,0x1088,0x10a0,0x10a2,
+            0x10a4,0x10a7)]==[
+        ('call','0x726440'),('mov','dword ptr [esi], 0xa3ac88'),('movzx','ebp, al'),
+        ('imul','edx, edx, 0x68'),('call','0x401ea0'),('push','0x6ff310'),('push','ebp'),
+        ('push','0x68'),('push','edi'),('call','0x401080'),('mov','dword ptr [esi + 0x50], edi'),
+        ('mov','ebx, dword ptr [esp + 0x14]'),('mov','ecx, esi'),('call','ebx'),
+        ('add','esi, ebp'),('jne','0x4010a0')],'bad accumulator array')
+    verify_ni_type(image,'NiBlendAccumTransformInterpolator',ins,0x5cb460,0x2ff4b0)
+    t=0x63ac88
+    slots=[word(image.data,t+4*i)-BASE for i in range(43)]
+    require(word(image.data,t+172)==0 and hashlib.sha256(image.data[t:t+172]).hexdigest()==
+            '18e8d059390cada1ae06422ab763ecd34acd19a8e1a8791c13e7e027692f7051' and
+            hashlib.sha256(image.data[0x2ff310:0x2ff3ba]).hexdigest()==
+            'ade64b64c38ee5828d05c2138430238d71bedc964e44fcebc2f151ae1bdff865',
+            'bad accumulator methods or element initialization')
+    return sorted({0x2ff310,*slots})

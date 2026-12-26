@@ -3537,6 +3537,27 @@ class Evidence(unittest.TestCase):
             (0x38b870,0x38b875,0x3459c7,0x3459e2,0x345612,0x601d88,0x5cc2d6,0x34627e,0x346284,0x601dbc))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_blend_accum(self):
+        from tools.analyze.nif import blend_accum
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='blend-accum')
+        spans=[(0x2ff3c0,0x2ff4ae),(0x1080,0x10b0),(0x5cb460,0x5cb474)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return blend_accum(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),sorted([0x2ff310,0x2ff4c0,0x2ff4b0,0x418730,0x328d00,0x328a60,
+            0x35e970,0x35e980,0x327c70,0x327cd0,0x328d70,0x65800,0x3261d0,0x328c20,
+            0x2e7da0,0x2e2710,0x375f20,0x326120,0x39e8e0,0x326170,0x39e900,0x505580,
+            0x327ad0,0x327d00,0x323ca0,0x3282e0,0x327b90]))
+        for at in (0x2ff469,0x2ff484,0x2ff48a,0x2ff497,0x10a5,0x5cb466,0x63ac88,0x63ad34,0x2ff3b2):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
