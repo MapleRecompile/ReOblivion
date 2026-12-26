@@ -701,3 +701,9 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 
 - [本机 Chrome WebGPU](../reports/tes4-1.0.228-cb6aa2fb/malleable-streamed.json)验证确认新游戏后的 16 次非空加载呈现。加载阶段 8,580 ms 接收 8,765,279 B，1 秒窗口峰值 1,942,528 B，峰值在途 196,608 B。
 - [模拟显示](../reports/tes4-1.0.228-cb6aa2fb/malleable-local-trace.json)从第 198 次到第 295 次呈现，访问 2,420 个不同逻辑页。32、64、96 MiB 的逻辑页缓存分别重读 17、6、0 页。线程 1 在 0071A648 通过 00A4BDD8 的槽 2 调用 00753570，返回点为 0071A64B。此前只恢复该表槽 5 的包围盒查询。
+
+### 形状替换与重叠对象
+
+[独立测试](../tests/host/simple_phantom.mjs)经原版表 00A4BDD8 执行形状替换。未挂入世界时，检查旧形状引用、重复赋值、借用形状和空监听器清理。世界锁定时，检查类型 5 的延迟操作持有两个对象，当前形状不变。单测未执行后续解锁。槽 7 查询重叠列表时只写一个结果字节。
+
+构建含 372,871 个基本块和 338 个分派单元。[Chrome WebGPU](../reports/tes4-1.0.228-cb6aa2fb/phantom-streamed.json)的 16 次加载呈现耗时 8,115 ms，收到 10,293,599 B，1 秒峰值 2,073,600 B。相同 Wasm 的[模拟显示跟踪](../reports/tes4-1.0.228-cb6aa2fb/phantom-local-trace.json)从第 207 次到第 304 次呈现。过滤器通过后，007C1849 调用世界对象偏移 0x6C 处的监听器。虚表 00A40288 的槽 2 指向尚未映射的 007C2930。

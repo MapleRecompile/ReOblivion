@@ -13,7 +13,8 @@ class LoadingTraceTests(unittest.TestCase):
     def test_loading_capture_points(self):
         for name, strips, assets in [('new-game', False, False), ('loading-strips', True, False),
                                      ('loading-assets', True, True), ('sphere', True, True),
-                                     ('release', True, True), ('widths', True, True), ('streams', True, True)]:
+                                     ('release', True, True), ('widths', True, True), ('streams', True, True),
+                                     ('malleable', True, True), ('phantom', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -57,6 +58,17 @@ class LoadingTraceTests(unittest.TestCase):
             self.assertEqual(session['io']['arrived']['bytes'],
                              session['manifestBytes'] + session['assetEncodedBytes'] + session['engineNetworkBytes'])
         self.assertEqual([cold['menuFrame']['revisions'],warm['menuFrame']['revisions']], [[0,2],[2,3]])
+
+    def test_phantom_dispatch_capture(self):
+        for stage,pc,caller,table in [('malleable','0x753570','0x71a64b','0xa4bdd8'),
+                                      ('phantom','0x7c2930','0x7c184c','0xa40288')]:
+            local=json.loads((REPORT/f'{stage}-local-trace.json').read_bytes())
+            self.assertEqual(recorded(stage)['engine']['wasmSha256'],local['wasmSha256'])
+            self.assertEqual(local['stop']['pc'],pc)
+            self.assertEqual(local['stop']['returnPC'],caller)
+            candidate=local['stop']['candidates'][0]
+            self.assertEqual((candidate['base'],candidate['offset']),(table,8))
+            self.assertEqual(local['frames']['strips'],local['presentCalls']-local['startPresent'])
 
     def test_index_restart_cache(self):
         sessions=recorded('index-cache')
