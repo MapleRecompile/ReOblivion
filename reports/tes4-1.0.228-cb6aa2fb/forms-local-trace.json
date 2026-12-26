@@ -1,7 +1,7 @@
 {
-  "wasmSha256": "77bda54371baeea8c6220274bb51f642031e3376b814e54b8dac8072cfa5a53d",
+  "wasmSha256": "0f291837086e25f36043ef5cd1e481152eb756b8eeef4c4e3bd4ed89509bde2e",
   "plugin": "Check.esp",
-  "presentCalls": 8,
+  "presentCalls": 5,
   "master": {
     "reads": 2827,
     "bytes": 28701293,
@@ -12,8 +12,8 @@
   },
   "stop": {
     "reason": "unmapped",
-    "pc": "0x50f5da",
-    "site": "0x50f5da"
+    "pc": "0x6314c0",
+    "site": "0x6314c0"
   },
   "source": "local image",
   "display": "mock",
