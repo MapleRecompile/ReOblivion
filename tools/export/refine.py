@@ -10,6 +10,7 @@ import argparse
 
 from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
+from tools.analyze.evidence import DATA, inside, word
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.build_client import snapshot
 from tools.export import bulk, probe
@@ -42,6 +43,14 @@ def verify_seed(image,row,starts,mapping):
         mem=f'dword ptr [{slot:#x}]'
         require(ins(source)==('mov',f'{mem}, {BASE+pc:#x}') and
                 ins(int(row['callRva'],16))==('call',mem),'callback evidence mismatch')
+    elif row['kind']=='initial-callback':
+        slot=int(row['slotVA'],16)
+        call=int(row['callRva'],16)
+        require(inside(DATA,slot-BASE,4) and slot%4==0 and word(image.data,slot-BASE)==BASE+pc and
+                ins(source)==('mov',f'eax, dword ptr [{slot:#x}]') and
+                ins(source+5)==('test','eax, eax') and ins(source+7)==('je',hex(BASE+call+3)) and
+                ins(source+9)==('push','dword ptr [esp + 4]') and call==source+13 and
+                ins(call)==('call','eax') and ins(call+2)==('pop','ecx'),'initial callback mismatch')
     elif row['kind']=='argument':
         require(ins(source)==('push',hex(BASE+pc)),'argument evidence mismatch')
     else:
@@ -88,6 +97,30 @@ def extend(image,mapping,seeds):
     return blocks
 
 
+
+def partition(dest,bodies,mapping):
+    """Repack a touched unit by sorted RVA without moving any external boundary."""
+    entries=[]
+    for r in sorted(bodies):
+        body=bodies[r]
+        cost=len(body.encode())+80
+        if entries and (len(entries)>=probe.MAX_BLOCKS or size+cost>probe.MAX_BYTES or page!=r>>16):
+            yield name,bulk.finish_unit(dest,name,parts,entries)
+            entries=[]
+        if not entries:
+            name=f'src/blocks_{r:08x}.cpp'
+            parts=[bulk.HEADER]
+            size,line,page=len(bulk.HEADER.encode())+256,bulk.HEADER.count('\n')+1,r>>16
+        require(body.startswith(f'__attribute__((noinline)) void fn_{BASE+r:08x}('),'wrong function boundary')
+        mapping[pe.hx(r)].update(unit=name,line=line)
+        entries.append(BASE+r)
+        parts.append(body)
+        size+=cost
+        line+=body.count('\n')
+    if entries:
+        yield name,bulk.finish_unit(dest,name,parts,entries)
+
+
 def refine(src,dest):
     manifest=snapshot(src)
     require(manifest['scope']=='discovered-cfg' and not manifest.get('observedSha256'),'expected A4 baseline')
@@ -113,13 +146,15 @@ def refine(src,dest):
     engine=bulk.controlled(kit,image,stops)
     adapter=X87Adapter(path)
     touched=[]
+    dispatch_keys={BASE+r for r in keys}
     for name,group in additions.items():
         old=units[name]
         prefix=(src/name).read_text().split(f'bool unit_{BASE+old[0]:08x}(')
         require(len(prefix)==2,'invalid shard')
-        body=prefix[0]
-        fragments=[body]
-        line=body.count('\n')+1
+        require(prefix[0].startswith(bulk.HEADER),'unrecognized C++ preamble')
+        lines=prefix[0].splitlines(keepends=True)
+        offsets=[mapping[pe.hx(r)]['line']-1 for r in old]+[len(lines)]
+        bodies={r:''.join(lines[offsets[i]:offsets[i+1]]) for i,r in enumerate(old)}
         for r,run,kind,targets in group:
             code='\n'.join(adapter.adapt(translate_block(kit,engine,run)))+'\n'
             code=re.sub(r'RECOMP_BACKEDGE\(c\); goto L_([0-9a-f]{8});',
@@ -127,14 +162,15 @@ def refine(src,dest):
             require(not engine.unmodelled and not any(t in code for t in
                     ('recomp_unmodelled','__builtin_trap','recomp_unknown','TAIL_FN','setjmp(','RECOMP_BACKEDGE')),
                     f'unsupported code at {r:#x}')
-            fragments.append('__attribute__((noinline)) '+code)
-            mapping[pe.hx(r)]=dict(unit=name,line=line,guestVA=pe.hx(BASE+r),entry=f'fn_{BASE+r:08x}',
+            require(r not in bodies,'duplicate extension')
+            bodies[r]='__attribute__((noinline)) '+code
+            mapping[pe.hx(r)]=dict(guestVA=pe.hx(BASE+r),entry=f'fn_{BASE+r:08x}',
                 endRva=pe.hx(sum(run[-1])),exit=kind,targets=list(map(pe.hx,targets)))
-            line+=code.count('\n')
-            old.append(r)
-        require(len(old)<=probe.MAX_BLOCKS,'shard overflow, re-partition before extending')
-        bulk.finish_unit(dest,name,fragments,sorted(BASE+r for r in old))
-        touched.append(name)
+        for unit,key in partition(dest,bodies,mapping):
+            require(unit==name or key not in dispatch_keys,'overlapping unit')
+            dispatch_keys.add(key)
+            touched.append(unit)
+    (dest/'dispatch.inc').write_text(bulk.dispatch(sorted(dispatch_keys)))
     with (dest/'source-map.json').open('w') as stream:
         stream.write('{\n')
         for n,k in enumerate(sorted(mapping)):
@@ -147,7 +183,10 @@ def refine(src,dest):
     manifest['baseBodiesSha256']=manifest.pop('bodiesSha256')
     manifest['fp']=dict(Counter(manifest['fp'])+Counter(adapter.counts))
     manifest['generator']['tools/export/refine.py']=probe.sha(Path(__file__))
-    manifest['files']={p:probe.sha(dest/p) for p in manifest['files']}
+    manifest['shards']=len(dispatch_keys)
+    (dest/'manifest.json').unlink()
+    manifest['files']=probe.file_map(dest)
+    manifest['sources']=sorted(p for p in manifest['files'] if p.endswith('.cpp'))
     probe.save(dest/'manifest.json',manifest)
     print('added',len(blocks),'blocks across',len(touched),'units')
 

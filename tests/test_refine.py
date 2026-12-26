@@ -34,3 +34,33 @@ class Evidence(unittest.TestCase):
         mapping[pe.hx(0x568011)] = dict(endRva='568018')
         with self.assertRaisesRegex(ValueError, 'overlapping-instruction'):
             extend(image, mapping, [seed])
+
+    def test_repartition_moves_only_whole_functions(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from tools.export import probe
+        from tools.export.refine import partition
+        bodies = {r: f'__attribute__((noinline)) void fn_{pe.BASE+r:08x}(X86*) {{}}\n'
+                  for r in (0x1030, 0x10000, 0x1000, 0x1040)}
+        mapping = {pe.hx(r): {} for r in bodies}
+        with TemporaryDirectory() as tmp, patch.object(probe, 'MAX_BLOCKS', 2):
+            dest = Path(tmp)
+            (dest/'src').mkdir()
+            units = list(partition(dest, bodies, mapping))
+            self.assertEqual([key for _, key in units], [0x401000, 0x401040, 0x410000])
+            for r, body in bodies.items():
+                item = mapping[pe.hx(r)]
+                lines = (dest/item['unit']).read_text().splitlines(keepends=True)
+                self.assertEqual(lines[item['line']-1], body)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_initialized_callback_includes_null_check_and_stack_cleanup(self):
+        image, _, _ = pe.load()
+        seed = json.loads((pe.CONFIG/'observed.json').read_text())[1]
+        start = 0x5603a7
+        mapping = {pe.hx(start): dict(endRva='5603b7')}
+        self.assertEqual(verify_seed(image, seed, [start], mapping), (0x5610a4, start))
+        for bad in (dict(rva='5610a5'), dict(callRva='5603b5'), dict(slotVA='ad341c')):
+            with self.assertRaises(ValueError):
+                verify_seed(image, seed | bad, [start], mapping)

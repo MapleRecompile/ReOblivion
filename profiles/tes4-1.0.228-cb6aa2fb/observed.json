@@ -6,5 +6,13 @@
     "slotVA": "0x00B54654",
     "callRva": "0x00568284",
     "evidence": "CRT TLS allocation adapter selected after the four XP FLS probes"
+  },
+  {
+    "rva": "0x005610A4",
+    "sourceRva": "0x005603A7",
+    "kind": "initial-callback",
+    "slotVA": "0x00AD3418",
+    "callRva": "0x005603B4",
+    "evidence": "CRT invokes the initialized floating-point callback before either initializer table"
   }
 ]
