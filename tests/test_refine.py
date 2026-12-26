@@ -592,12 +592,15 @@ class Evidence(unittest.TestCase):
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='rendered-texture')
         sizes=bytearray(0x5d0000)
-        for a,b in [(0x2c60c9,0x2c60df),(0x34bd5d,0x34bd6d),(0x5cc3b0,0x5cc3c4)]:
+        for a,b in [(0x2c60c9,0x2c60df),(0x2c632a,0x2c633f),
+                    (0x34bd5d,0x34bd6d),(0x47ac1a,0x47ac21),(0x5cc3b0,0x5cc3c4)]:
             for va,n,_,_ in image.md.disasm_lite(image.data[a:b],pe.BASE+a):
                 sizes[va-pe.BASE]=n
         verify=lambda im:rendered_texture(im,SimpleNamespace(sizes=sizes),row,None)
-        self.assertEqual(verify(image),[0x34bd90,0x34bdb0])
-        for at in (0x34bd5f,0x34bd9c,0x34bdbc,0x64022c,0x640238,0x2c60d1,0x2c60db):
+        self.assertEqual(verify(image)[19:],[0x34bd90,0x34bdb0,0x34bf10])
+        self.assertEqual(verify(image)[:2],[0x34bf20,0x34bd80])
+        for at in (0x34bd5f,0x34bd9c,0x34bdbc,0x34bf12,0x2c6330,0x34bf61,0x34bf89,
+                   0x47ac20,0x64022c,0x640238,0x2c60d1,0x2c60db):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

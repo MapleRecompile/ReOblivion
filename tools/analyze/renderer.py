@@ -235,7 +235,30 @@ def rendered_texture(image,g,row,original):
                     ('mov',f'eax, dword ptr [eax + {field}]'),('ret',''),('xor','eax, eax'),('ret','')],
                 'bad render buffer dimension')
         methods.append(r)
-    return methods
+    buffer=word(image.data,t+84)-BASE
+    require(ins(0x2c632a)==('mov','eax, dword ptr [ebx]') and
+            ins(0x2c632c)==('mov','ecx, ebx') and ins(0x2c632e)==('call','dword ptr [eax + 0x54]') and
+            ins(0x2c633b)==('mov','dword ptr [esp + 0x18], eax') and
+            inside(TEXT,buffer,7) and buffer%16==0 and
+            [(m,x) for _,_,m,x in image.md.disasm_lite(image.data[buffer:buffer+7],BASE+buffer)]==
+            [('mov','eax, dword ptr [ecx + 0x180]'),('ret','')],'bad render buffer accessor')
+    require(ins(0x47ac1a)==('mov','edx, dword ptr [esi]') and ins(0x47ac1c)==('mov','ecx, esi') and
+            ins(0x47ac1e)==('call','dword ptr [edx + 4]'),'unverified texture type query')
+    # This deleting destructor calls the NiTexture base after dropping the
+    # very same +180 buffer. It does not restore the derived vptr.
+    targets=[word(image.data,t+4*i)-BASE for i in range(22)]
+    require(all(inside(TEXT,r) and r%16==0 for r in targets) and
+            targets[0]==0x34bf20 and targets[19:]==methods+[buffer],'bad rendered texture table')
+    def decode(a,b):
+        return [(m,o) for _,_,m,o in image.md.disasm_lite(image.data[a:b],BASE+a)]
+    dtor=decode(targets[0],0x34bf3e)
+    require(dtor[:4]==[('push','esi'),('mov','esi, ecx'),('call','0x74bf40'),
+            ('test','byte ptr [esp + 8], 1')] and dtor[-1]==('ret','4') and
+            decode(0x34bf5e,0x34bf66)==[('mov','esi, dword ptr [edi + 0x180]'),('test','esi, esi')] and
+            decode(0x34bf74,0x34bf7e)==[('call','dword ptr [0x9eb07c]'),('test','eax, eax'),
+            ('jne','0x74bf8a')] and decode(0x34bf88,0x34bf8a)==[('call','dword ptr [edx]')] and
+            decode(0x34bf94,0x34bf99)==[('call','0x6de4e0')],'bad rendered texture destruction')
+    return targets
 
 
 def shader_objects(image,g,row,original):
