@@ -43,6 +43,28 @@ def verify_seed(image,row,starts,mapping):
         mem=f'dword ptr [{slot:#x}]'
         require(ins(source)==('mov',f'{mem}, {BASE+pc:#x}') and
                 ins(int(row['callRva'],16))==('call',mem),'callback evidence mismatch')
+    elif row['kind']=='renderer-accessor':
+        table=int(row['tableVA'],16)
+        field=int(row['field'],16)
+        slot=int(row['slot'],16)
+        call=int(row['callRva'],16)
+        # The constructor publishes this receiver in the base constructor,
+        # then installs the derived table. Both queries keep ESI across calls.
+        require(slot in (0x9c,0xa0) and inside(RDATA,table-BASE,slot+4) and table%4==0 and
+                word(image.data,table-BASE+slot)==BASE+pc and
+                ins(source-5)==('call','0x6f3140') and
+                ins(0x2f31a7)==('mov','dword ptr [0xae8000], esi') and
+                ins(source)==('mov',f'dword ptr [esi], {table:#x}') and
+                ins(0x2d2d11)==('mov','esi, dword ptr [0xae8000]') and
+                ins(0x2d2d21)==('mov','dword ptr [0xae6f94], eax'),'bad renderer table')
+        reg,dest,size=('edx','eax','dword') if slot==0x9c else ('eax','al','byte')
+        require(call==(0x2d2d1b if slot==0x9c else 0x2d2d2a) and
+                ins(call-4)==('mov',f'{reg}, dword ptr [esi]') and
+                ins(call-2)==('mov','ecx, esi') and
+                ins(call)==('call',f'dword ptr [{reg} + {slot:#x}]') and
+                list(image.md.disasm_lite(image.data[pc:pc+7],BASE+pc))==[
+                    (BASE+pc,6,'mov',f'{dest}, {size} ptr [ecx + {field:#x}]'),
+                    (BASE+pc+6,1,'ret','')],'bad renderer getter')
     elif row['kind']=='guarded-factory':
         slot=int(row['slotVA'],16)
         load=int(row['loadRva'],16)

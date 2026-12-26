@@ -153,3 +153,17 @@ class Evidence(unittest.TestCase):
         for key in ('rva','sourceRva','field','tableVA','callRva'):
             with self.assertRaises(ValueError):
                 verify_seed(image,row | {key:hex(int(row[key],16)+4)},starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_renderer_queries_check_slot_call_and_loaded_width(self):
+        image, _, _ = pe.load()
+        rows = [r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                if r['kind']=='renderer-accessor']
+        spans = [(0x2ce906,0x2ce911),(0x2f31a7,0x2f31ad),(0x2d2d11,0x2d2d21),(0x2d2d21,0x2d2d30)]
+        starts = sorted(a for a,b in spans)
+        mapping = {pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual([verify_seed(image,row,starts,mapping)[0] for row in rows],[0x2c7090,0x2c70a0])
+        for row in rows:
+            for key in ('rva','sourceRva','field','tableVA','slot','callRva'):
+                with self.assertRaises(ValueError):
+                    verify_seed(image,row | {key:hex(int(row[key],16)+4)},starts,mapping)

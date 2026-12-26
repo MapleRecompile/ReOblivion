@@ -154,5 +154,25 @@
     "field": "0x1E8",
     "callRva": "0x0030F3A2",
     "evidence": "In display options cleanup, the receiver from [ESI+1E8] holds 00A3A468 at 0070F3A2. Slot zero tests the delete flag, restores that same table and returns to 0070F3A4 with ret 4."
+  },
+  {
+    "kind": "renderer-accessor",
+    "rva": "0x002C7090",
+    "sourceRva": "0x002CE90B",
+    "tableVA": "0x00A36BF0",
+    "slot": "0x9C",
+    "field": "0x894",
+    "callRva": "0x002D2D1B",
+    "evidence": "The first color target queries the active renderer through ESI after GetDesc. The call at 006D2D1B reads slot +9C and the getter returns [ECX+894]."
+  },
+  {
+    "kind": "renderer-accessor",
+    "rva": "0x002C70A0",
+    "sourceRva": "0x002CE90B",
+    "tableVA": "0x00A36BF0",
+    "slot": "0xA0",
+    "field": "0x898",
+    "callRva": "0x002D2D2A",
+    "evidence": "The first color target queries the active renderer through ESI after GetDesc. The call at 006D2D2A reads slot +A0 and the getter returns [ECX+898]."
   }
 ]
