@@ -8,6 +8,12 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'hkPackedNiTriStripsData':(0x2f5ffc,0x395b10,0x20,0x395b43,0x2f10b0,0x395b48,0x5d2f90,
+        (0x395ab0,0x395aa0,0x396110,0x65800,0x65800)),
+    'bhkPackedNiTriStripsShape':(0x2f5fed,0x396330,0x14,0x396365,0x32acc0,0x396390,0x5d2fb0,
+        (0x396780,0x396260,0x396980,0x396850,0x65800)),
+    'bhkMoppBvTreeShape':(0x2f6038,0x394800,0x14,0x394835,0x32acc0,0x394860,0x5d2f30,
+        (0x394c00,0x394790,0x394a50,0x394ad0,0x65800)),
     'NiGeomMorpherController':(0x2f073f,0x32f540,0x5c,0x32f574,0x32a1f0,0x32f579,0x5cbab0,
         (0x32f730,0x32f2e0,0x32ee10,0x32f5e0,0x65800)),
     'NiMorphData':(0x2f07c9,0x37e000,0x18,0x37e034,0x2f10b0,0x37e045,0x5cfb70,
@@ -175,6 +181,12 @@ TYPES={
 
 # Explicit reviewed bounds only. More code pointers can follow a table.
 STREAM_TABLES={
+    'hkPackedNiTriStripsData':(0xa45538,19,0x796230,
+        'a2acacce85be65c997437ab6de16df85f1862c348248c3d68a3379dbc87c23f7'),
+    'bhkPackedNiTriStripsShape':(0xa455c8,41,0x74726150,
+        'c5aeb400d1ad8862c8ba897b734734f81c845937cf5f846cc2eff4d1859d2c0e'),
+    'bhkMoppBvTreeShape':(0xa451a0,40,0x806320,
+        '99bd151f64d305753aaa80fbd83cbaa409d500cb34ada8d8dff35f52ef745f29'),
     'NiGeomMorpherController':(0xa3e478,44,0x961362,
         'd809ae119a5d999ed9e11074f1493334ce8ab69992b275cadb6fdb08f72e7f80'),
     'NiMorphData':(0xa42b10,19,0x2520544d,
@@ -1027,7 +1039,8 @@ def stream_registration(image,row,ins):
         0x3af4b0:'bhkCapsuleShape bhkBoxShape',0x333650:'bhkListShape',
         0x3365f0:'bhkRigidBody bhkRigidBodyT',0x32d410:'bhkCollisionObject',
         0x3864f0:'NiBSplineCompTransformInterpolator NiBSplineCompFloatInterpolator',
-        0x32ab40:'NiBSplineData NiBSplineBasisData NiMorphData',
+        0x32ab40:'NiBSplineData NiBSplineBasisData NiMorphData hkPackedNiTriStripsData',
+        0x394ae0:'bhkMoppBvTreeShape',0x3968c0:'bhkPackedNiTriStripsShape',
         0x32ea50:'NiGeomMorpherController',
         0x3ad490:'NiTriShapeData NiTriStripsData NiPSysData',
         0x35e980:'NiBlendBoolInterpolator NiBlendTransformInterpolator NiBlendFloatInterpolator',
@@ -1095,6 +1108,8 @@ def stream_writers(image,row,ins):
         0x32d420:'bhkCollisionObject',
         0x333b40:'bhkListShape',
         0x32ef60:'NiGeomMorpherController',0x37e630:'NiMorphData',
+        0x396020:'hkPackedNiTriStripsData',0x394af0:'bhkMoppBvTreeShape',
+        0x396a00:'bhkPackedNiTriStripsShape',
         0x351cc0:'BSBound',0x36fe10:'NiBSBoneLODController',
         0x332810:'bhkPrismaticConstraint',
         0x36e6b0:'bhkRigidBodyT',

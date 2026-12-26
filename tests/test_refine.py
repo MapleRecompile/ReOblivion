@@ -2480,7 +2480,7 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),30)
+        self.assertEqual(len(result),32)
         self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
@@ -2886,6 +2886,29 @@ class Evidence(unittest.TestCase):
             return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
         self.assertTrue({0x32f540,0x37e000,0x32ee10,0x37e330,0x32eb40,0x32e9b0,0x32f940}<=set(verify(image)))
         for at in (0x2f0740,0x2f07ca,0x32f57b,0x37e047,0x63e4fc,0x63e514,0x63e528,0x642b58,0x642b5c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_packed_stream(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        names=['hkPackedNiTriStripsData','bhkPackedNiTriStripsShape','bhkMoppBvTreeShape']
+        self.assertEqual(row['types'][81:84],names)
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
+        spans.extend((a,a+15) for a in (0x2f5ffc,0x2f5fed,0x2f6038,))
+        spans.extend((a,a+20) for a in (0x5d2f90,0x5d2fb0,0x5d2f30,))
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
+        self.assertTrue({0x395b10,0x396330,0x394800,0x396110,0x396980,0x394a50}<=set(verify(image)))
+        for at in (0x2f6039,0x396392,0x64557c,0x645584,0x645240,0x645668):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
