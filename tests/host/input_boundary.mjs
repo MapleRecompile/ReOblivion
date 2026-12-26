@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -76,7 +76,7 @@ export async function verifyInput(w,layout,imports,mount,
   const member=facegen?await firstFaceGenRead(rt,get,check):{};
   const worker=thread?await firstThread(rt,get,check,verifyUpload,runWorker):{};
   const shaders=loadShaders?await verifyPackage(rt,get,check):{};
-  const dds=environment?await environmentMap(rt,get,check,verifyUpload,graphicsProfile.bc):{};
+  const dds=environment?await environmentMap(rt,get,check,verifyUpload,graphicsProfile.bc,effects):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
     keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds};
 }
@@ -139,10 +139,10 @@ async function verifyDisplayDevice(rt,stop,get,check,target) {
   throw Error('no color surface description');
 }
 
-async function sourceTexture(rt,get,check,verify,index) {
-  const [width,height]=index>=3?[16,16]:index?[32,32]:[2,1];
-  const format=index===4?21:22,count=width*height*4;
-  const total=8+Math.min(index,2)*4096+Math.max(0,index-2)*1024;
+async function sourceTexture(rt,get,check,verify,index,expected) {
+  const [width,height]=expected?[expected.side,expected.side]:index>=3?[16,16]:index?[32,32]:[2,1];
+  const format=expected?.format??(index===4?21:22),count=width*height*4;
+  const total=expected?expected.before+count:8+Math.min(index,2)*4096+Math.max(0,index-2)*1024;
   let tex,surface,pixels,checked=0;
   for (let i=0;i<8192;i++) {
     const r=rt.step();
@@ -175,7 +175,7 @@ async function sourceTexture(rt,get,check,verify,index) {
       case '@com!IDirect3DSurface9#2.Release': {
         const stats=rt.stats();
         check(r.site===0x6c5678 && !pixels && surface && arg(1)===surface && !r.eax &&
-          stats.textures.created===index+1 && stats.textures.uploads===index+1 && stats.textures.uploadedBytes===total &&
+          stats.textures.created===index+1 && stats.textures.uploads===(expected?.uploads??index+1) && stats.textures.uploadedBytes===total &&
           stats.com.find(o=>o.ptr===tex)?.refs===1 && !stats.com.some(o=>o.ptr===surface),'source lifetime');
         return {stop:r.symbol,formatChecks:checked,texture:[width,height,format,1],uploadedBytes:total};
       }
@@ -376,58 +376,113 @@ async function verifyPackage(rt,get,check) {
   throw Error('shader package read did not complete');
 }
 
-async function environmentMap(rt,get,check,verify,bc) {
+const digest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),
+  b=>b.toString(16).padStart(2,'0')).join('');
+
+// The guest issues its own CRT reads. Check every requested length and byte
+// before comparing the in-memory D3DX source and the adapter's managed mips.
+async function environmentMap(rt,get,check,verify,bc,effects) {
   const {ddsInfo,expandBC}=await import('../../web/host/d3dx.mjs');
   const {textureLayout}=await import('../../web/gpu/texture.mjs');
   for (let i=3;i<=5;i++) await sourceTexture(rt,get,check,verify,i);
-  let handle,ddsOffset,address,source,used=0;
-  const packed=new Uint8Array(20480);
-  const digest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),
-    b=>b.toString(16).padStart(2,'0')).join('');
-  for (let i=0;i<65536;i++) {
-    const r=rt.step();
-    if (r.reason==='io') { await r.ready; continue; }
-    if (r.reason==='budget') continue;
-    check(r.handled,'unexpected DDS stop '+r.reason+' '+r.symbol);
-    const arg=n=>get(r.esp+n*4);
-    if (r.symbol==='kernel32.dll!SetFilePointer' && !arg(4)) {
-      check(!handle && r.thread===1 && arg(0)===0x96c0d2 && r.eax===arg(2) && !arg(3),'texture seek');
-      handle=arg(1);
-      ddsOffset=r.eax;
+  let handle,reads=0,descriptors=0,created=6,uploads=6,uploadedBytes=11272;
+  const next=async()=>{
+    for (let i=0;i<65536;i++) {
+      const r=rt.step();
+      if (r.reason==='io') { await r.ready; continue; }
+      if (r.reason==='budget') continue;
+      check(r.handled,'unexpected DDS stop '+r.reason+' '+r.symbol);
+      const arg=n=>get(r.esp+n*4);
+      const s=r.symbol;
+      if (s==='kernel32.dll!SetFilePointer' && arg(4)===1) {
+        check((!handle || arg(1)===handle) && !arg(2) && !arg(3),'texture tell');
+        continue;
+      }
+      if (s==='kernel32.dll!SetFilePointer' || s==='kernel32.dll!ReadFile' ||
+          s.startsWith('d3dx9_27.dll!') || s.startsWith('@com!IDirect3DTexture9#')) {
+        check(r.thread===1,'unexpected texture thread');
+        return {r,arg};
+      }
     }
-    if (r.symbol==='kernel32.dll!ReadFile') {
-      const length=used?4096:16384;
-      check(handle && handle===arg(1) && r.thread===1 && r.eax && arg(0)===0x96f557 &&
-        arg(3)===length && get(arg(4))===length && arg(2)+length<=rt.guest.length,'texture read');
-      packed.set(rt.guest.subarray(arg(2),arg(2)+length),used);
-      used+=length;
+    throw Error('DDS operation timeout');
+  };
+  async function read(offset,lengths,hash) {
+    const {r,arg}=await next();
+    check(r.symbol==='kernel32.dll!SetFilePointer' && arg(0)===0x96c0d2 && arg(1) &&
+          (!handle || handle===arg(1)) && r.eax===offset && arg(2)===offset && !arg(3) && !arg(4),
+          'texture seek '+offset);
+    handle=arg(1);
+    const packed=new Uint8Array(lengths.reduce((sum,n)=>sum+n,0));
+    let used=0;
+    for (const n of lengths) {
+      const {r,arg}=await next();
+      check(r.symbol==='kernel32.dll!ReadFile' && handle===arg(1) && r.eax && arg(0)===0x96f557 &&
+            arg(3)===n && get(arg(4))===n && arg(2)+n<=rt.guest.length,'texture read '+offset);
+      packed.set(rt.guest.subarray(arg(2),arg(2)+n),used);
+      used+=n;
+      reads++;
     }
-    if (r.symbol==='d3dx9_27.dll!D3DXGetImageInfoFromFileInMemory') {
-      check(!source && r.thread===1 && used===packed.length && ddsOffset===666147335 &&
-        await digest(packed)==='d2f1f5bb031653bfe98daeee3eed98c378b6ab1a198b7507b8b4c09067c32218',
-        'compressed window texture');
-      check(!r.eax && arg(0)===0x6c5851 && arg(2)===43832 &&
-        [256,256,1,9,0x31545844,3,4].every((v,j)=>get(arg(3)+j*4)===v),'DDS image info');
-      address=arg(1);
-      source=rt.guest.slice(address,address+arg(2));
-    }
-    if (r.symbol!=='d3dx9_27.dll!D3DXCreateTextureFromFileInMemory') continue;
-    check(source && r.thread===1 && !r.eax && arg(0)===0x6c5a59 && arg(2)===address &&
-          arg(3)===source.length && get(arg(4)),'DDS texture result');
-    const ddsSha256=await digest(source);
-    check(ddsSha256==='41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a','inflated DDS');
-    const info=ddsInfo(source);
-    const layout=textureLayout(256,256,9,bc?info.format:21,bc);
+    check(await digest(packed)===hash,'compressed bytes '+offset);
+  }
+  async function upload(side,count,format,size,hash) {
+    const {r,arg}=await next();
+    check(r.symbol==='d3dx9_27.dll!D3DXGetImageInfoFromFileInMemory' && !r.eax &&
+          arg(0)===0x6c5851 && arg(2)===size &&
+          [side,side,1,count,format,3,4].every((v,j)=>get(arg(3)+j*4)===v),'DDS info '+side);
+    const address=arg(1),source=rt.guest.slice(address,address+size);
+    check(await digest(source)===hash,'inflated DDS '+side);
+    const {r:call,arg:a}=await next();
+    check(call.symbol==='d3dx9_27.dll!D3DXCreateTextureFromFileInMemory' && !call.eax &&
+          a(0)===0x6c5a59 && a(2)===address && a(3)===size && get(a(4)),'DDS texture result');
+    const tex=get(a(4)),info=ddsInfo(source);
+    const layout=textureLayout(side,side,count,bc?format:21,bc);
     const pixels=bc?source.subarray(128):new Uint8Array(layout.bytes);
     if (!bc) expandBC(source,info,pixels,layout);
     for (const [index,l] of layout.levels.entries())
-      await verify(pixels.subarray(l.offset,l.offset+l.size),l.w,l.h,layout.format,index,9);
-    const stats=rt.stats();
-    const t=stats.textures;
-    check(t.created===7 && t.uploads===15 && t.uploadedBytes===11272+layout.bytes &&
-      stats.com.some(o=>o.ptr===get(arg(4)) && o.refs===1),'DDS upload count and lifetime');
-    return {stop:r.symbol,ddsOffset,ddsSha256,ddsLevels:9,uploadedBytes:t.uploadedBytes,
-      threadSwitches:stats.threads.switches};
+      await verify(pixels.subarray(l.offset,l.offset+l.size),l.w,l.h,layout.format,index,count);
+    created++; uploads+=count; uploadedBytes+=layout.bytes;
+    const stats=rt.stats(),t=stats.textures;
+    check(t.created===created && t.uploads===uploads && t.uploadedBytes===uploadedBytes &&
+          stats.com.some(o=>o.ptr===tex && o.refs===1),'DDS upload count and lifetime');
+    if (!effects) return;
+    for (const [method,site,value] of [['13.GetLevelCount',0x6c52f0,count],['10.GetType',0x6c5303,3]]) {
+      const {r,arg}=await next();
+      check(r.symbol==='@com!IDirect3DTexture9#'+method && r.site===site && arg(1)===tex &&
+            r.eax===value,'DDS '+method);
+    }
+    for (const [i,l] of layout.levels.entries()) {
+      const {r,arg}=await next();
+      check(r.symbol==='@com!IDirect3DTexture9#17.GetLevelDesc' && r.site===0x6c5330 &&
+            !r.eax && arg(1)===tex && arg(2)===i &&
+            [layout.format,1,0,1,0,0,l.w,l.h].every((v,j)=>get(arg(3)+4*j)===v),'mip descriptor '+i);
+      descriptors++;
+    }
   }
-  throw Error('environment texture did not load');
+  async function single(side,format) {
+    await sourceTexture(rt,get,check,verify,created,{side,format,before:uploadedBytes,uploads:uploads+1});
+    created++; uploads++; uploadedBytes+=4*side*side;
+  }
+  const ddsOffset=666147335,ddsSha256='41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a';
+  await read(ddsOffset,[16384,4096],'d2f1f5bb031653bfe98daeee3eed98c378b6ab1a198b7507b8b4c09067c32218');
+  await upload(256,9,0x31545844,43832,ddsSha256);
+  const first={stop:'d3dx9_27.dll!D3DXCreateTextureFromFileInMemory',ddsOffset,ddsSha256,
+    ddsLevels:9,uploadedBytes,threadSwitches:rt.stats().threads.switches};
+  if (!effects) return first;
+  // The second member is already in CRT look-ahead. No intervening file read.
+  await upload(4,3,0x31545844,152,'5059cd1ef18bfdf4f9573c573959f254bc881ad76158de723569c1693db7e835');
+  await single(4,21);
+  await single(4,21);
+  for (let i=0;i<6;i++)
+    await read(666501905,[512],'3a8e8e0891e3ec99c40b22e09a38c6cd87c1f86ea886f0d5a241a09d05abef76');
+  for (let i=0;i<6;i++)
+    await read(665764864,[512],'6125c6ad77a1d38a4302b93d1f1ea4eb3b16d9edfe5727d42a91aa0c24c817af');
+  await read(666167085,[34816,512],'cfbf0abd149e76875bb32589162b3868a664ee689f774f30ec307a14632d299f');
+  await upload(256,9,0x35545844,87536,'76772bcc6cb59812446611f6e3c50799e529ea3e42509279a4bf66ed7882a666');
+  await read(665848401,[27136,512],'1b426a87898406e025fde763f987055620b63d44654f88e4e8b6b840d97a35c8');
+  await upload(256,9,0x33545844,87536,'ad87ab3ac23e7969576d4d21d8ee16f71b5c5efb0f7ab5dc66678fc62f5bf662');
+  await single(128,22);
+  const stats=rt.stats();
+  check(stats.textures.live===created && stats.textures.cpuBytes===uploadedBytes,'effects backing');
+  return {...first,stop:'@com!IDirect3DSurface9#2.Release',textureReads:reads,descriptors,
+    created,uploads,uploadedBytes,threadSwitches:stats.threads.switches};
 }

@@ -93,6 +93,23 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                                 ddsSha256=hashlib.sha256(dds).hexdigest(),ddsLevels=9,threadSwitches=14)
                 length=(entry['size']+4095)//4096*4096
                 pages[archive].extend(range(start//assets.PAGE,(start+length-1)//assets.PAGE+1))
+                if meta['effects']:
+                    # Build an independent page set from the BSA index. A member may
+                    # share a page with the previous read or straddle two pages.
+                    touched=set(pages[archive])
+                    for name,size in [('windowenvironmentmap02',48),('eyereflection',248),
+                                      ('reflection',466),('aniso',35306),('blooddecal',27165)]:
+                        item=bsa_entry(src,archive,'textures/effects/'+name+'.dds')
+                        require(item['compressed'] and item['size']==size,'unexpected DDS '+name)
+                        p=item['offset']
+                        if name=='windowenvironmentmap02':
+                            require(p==start+entry['size'] and p+size<=start+length,'DDS look-ahead')
+                        else:
+                            rounded=(size+511)//512*512
+                            touched.update(range(p//assets.PAGE,(p+rounded-1)//assets.PAGE+1))
+                    pages[archive]=sorted(touched)
+                    expected.update(stop='@com!IDirect3DSurface9#2.Release',textureReads=18,
+                                    descriptors=30,created=13,uploads=39)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -133,7 +150,10 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     response,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None)
     result=json.loads(response)
     if meta['environment'] and 'gpu' in result:
-        expected['uploadedBytes']=11272+(43704 if result['gpu']['bc'] else 349524)
+        bc=result['gpu']['bc']
+        expected['uploadedBytes']=11272+(43704 if bc else 349524)
+        if meta['effects']:
+            expected['uploadedBytes']+=2*64+65536+(24+2*87408 if bc else 84+2*349524)
     require(result.get('result')==expected,'packed Worker mismatch: '+response[:512])
     if meta['texture']:
         require(result['gpu'].get('verifiedGuestBytes')==expected['uploadedBytes'],'missing texture readback')
@@ -204,13 +224,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='shader-package-streamed.json'
         if meta['environment']:
             name='environment-streamed.json'
+        if meta['effects']:
+            name='effects-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False):
+          shader_package=False, environment=False, effects=False):
+    environment=environment or effects
     shader_package=shader_package or environment
     facegen_worker=facegen_worker or shader_package
     thread=thread or facegen_worker
@@ -232,7 +255,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
-                            loadShaders=shader_package,environment=environment)).encode()
+                            loadShaders=shader_package,environment=environment,effects=effects)).encode()
     reads=[]
 
     def template():
@@ -319,9 +342,10 @@ if __name__=='__main__':
     target.add_argument('--facegen-worker',action='store_true')
     target.add_argument('--shader-package',action='store_true')
     target.add_argument('--environment',action='store_true')
+    target.add_argument('--effects',action='store_true')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

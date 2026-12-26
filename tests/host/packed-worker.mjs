@@ -26,7 +26,7 @@ async function verify(config,graphicsProfile,device) {
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
     instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
-      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment})
+      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
@@ -40,6 +40,8 @@ async function verify(config,graphicsProfile,device) {
   else if (archive) warm.push([probe.meshes,262144]);
   if (config.loadShaders) warm.push(['Data/Shaders/shaderpackage002.sdp',result.shaderBytes]);
   if (config.environment) warm.push(['Data/Oblivion - Textures - Compressed.bsa',20480,result.ddsOffset]);
+  if (config.effects) for (const [offset,n] of [[666501905,512],[665764864,512],[666167085,35328],[665848401,27648]])
+    warm.push(['Data/Oblivion - Textures - Compressed.bsa',n,offset]);
   const cache=archive?{assetCacheBytes:assetsStats().cachedBytes}:{};
   if (config.facegen) warm.push(['Data/Oblivion - Misc.bsa',result.archiveReadBytes,result.archiveOffset]);
   for (const [path,count,offset=0] of warm) {
