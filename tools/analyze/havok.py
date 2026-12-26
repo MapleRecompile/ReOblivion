@@ -950,3 +950,42 @@ def avoid_box_phantom(image,row,ins):
         ('movaps','xmmword ptr [eax], xmm0'),('movaps','xmm0, xmmword ptr [ecx + 0x80]'),
         ('movaps','xmmword ptr [eax + 0x10], xmm0'),('ret','4')],'bad AABB copy')
     return sorted({p-BASE for p in (*base,*derived)})
+
+
+def mopp_query(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x432a2d and [ins(a) for a in (0x432a12,0x432a15,0x432a18,0x432a20,0x432a26,site)]==[
+        ('movzx','ecx, byte ptr [esi]'),('cmp','ecx, 0x6b'),
+        ('mov','dword ptr [esp + 0x24], 0x3e7'),('ja','0x833632'),
+        ('movzx','eax, byte ptr [ecx + 0x83382c]'),('jmp','dword ptr [eax*4 + 0x8337ac]')],
+        'bad MOPP opcode guard')
+    require(hashlib.sha256(image.data[0x4337ac:0x433898]).hexdigest()==
+            '6baa14ca4388354430de5e7e34b547e6ff7dbecd773e84a26a14773498d149ec',
+            'changed MOPP opcode map or targets')
+    return []
+
+
+def mopp_dispatch(image,graph,ins):
+    from tools.analyze.cfg import TABLE
+    from tools.analyze.evidence import switch
+    guard,site,start,end=0x432a15,0x432a2d,0x4337ac,0x433898
+    # mopp_query verifies the intervening MOV cannot alter flags or ECX.
+    row=switch(image.data,[(p,*ins(p)) for p in (guard,0x432a20,0x432a26,site)],
+               graph.direct.__contains__)
+    require(row and row['count']==108 and row['default']==0x433632 and
+            row['table']==start and row['byteMap']==0x43382c and len(row['targets'])==32 and
+            site in graph.switch_sites and site in graph.indirect and
+            not any(graph.sizes[start:end]) and not any(graph.leaders[start:end]) and
+            not any(guard<r<=site for r in graph.direct) and
+            all(not start<=r<end and graph.sizes[r]<TABLE for r in row['targets']),
+            'invalid MOPP query switch')
+    graph.sizes[start:end]=bytes([TABLE])*(end-start)
+    graph.switches[site]=row
+    graph.indirect.pop(site)
+    targets=tuple(sorted(set(row['targets'])))
+    graph.edges[site]=('switch',targets)
+    for target in targets:
+        graph.add(target,'mopp-query',site)
+    graph.walk()
+    require(not any(guard<r<=site for r in graph.direct),'MOPP guard bypass')

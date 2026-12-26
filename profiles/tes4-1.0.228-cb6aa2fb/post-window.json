@@ -1750,5 +1750,10 @@
     "kind": "havok-avoid-box",
     "sourceRva": "0x00305D41",
     "evidence": "The derived constructor calls 79F090 then replaces A45E14 with A3B380. OvrlpCollPtr and bhkAvoidBox delimit 12 and 16 entries. World slot 5 copies the two stored vectors."
+  },
+  {
+    "kind": "havok-mopp-query",
+    "sourceRva": "0x00432A2D",
+    "evidence": "A 108-entry opcode map selects among 32 targets. The stack store between cmp and ja preserves ECX and flags. Reserve both payloads before adding edges and recheck all direct predecessors."
   }
 ]

@@ -3669,6 +3669,40 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_mopp_query(self):
+        from tools.analyze.havok import mopp_query,mopp_dispatch
+        from tools.analyze.cfg import TABLE
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-mopp-query')
+        site=0x432a2d
+        def verify(im,bypass=0,overlap=0):
+            ins=original_instructions(im,[0x432a12],{pe.hx(0x432a12):dict(endRva=pe.hx(0x432a34))})
+            graph=SimpleNamespace(sizes=bytearray(0x433900),leaders=bytearray(0x433900),
+                direct={bypass},switch_sites={site},indirect={site:None},switches={},edges={},
+                add=lambda *_:None,walk=lambda:None)
+            graph.leaders[overlap]=1
+            mopp_query(im,row,ins)
+            mopp_dispatch(im,graph,ins)
+            return graph
+        graph=verify(image)
+        self.assertFalse(graph.indirect)
+        self.assertEqual(graph.sizes[0x4337ac:0x433898],bytes([TABLE])*236)
+        self.assertEqual(len(graph.edges[site][1]),32)
+        self.assertEqual(graph.switches[site]['targets'][image.data[0x43382c+40]],0x4331dc)
+        for at in (0x432a18,0x432a20,0x432a26,site):
+            with self.assertRaises(ValueError):
+                verify(image,bypass=at)
+        for at in (0x4337ac,0x43382c,0x433897):
+            with self.assertRaises(ValueError):
+                verify(image,overlap=at)
+        for at in (0x432a17,0x432a18,0x432a21,0x432a29,0x432a30,0x433800,0x43382c,0x433897):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
