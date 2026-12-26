@@ -1,0 +1,11 @@
+import {readFile} from 'node:fs/promises';
+import {imageProfile} from '../../tools/profile_source.mjs';
+import {verifyArchives} from './archives.mjs';
+
+const config=async file=>JSON.parse(await readFile(file));
+const {layout}=await config('generated/post/initializers/initializers.json');
+const imports=await config('profiles/tes4-1.0.228-cb6aa2fb/imports.json');
+const {instance}=await WebAssembly.instantiate(await readFile('build/post/oblivion.wasm'),{});
+const {mount}=await imageProfile(process.env.REOBLIVION_IMAGE);
+console.log(JSON.stringify(await verifyArchives(instance.exports,layout,imports,mount,
+  !process.argv.includes('--vanilla'))));
