@@ -320,6 +320,23 @@ def verify_seed(image,row,starts,mapping):
                 ins(0x562f7f)==('call','dword ptr [ebp + 0x14]') and
                 [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+8],BASE+pc)]==[
                     ('push','0x25'),('call','0x4b4310'),('ret','')],'bad table array initialization')
+    elif row['kind']=='vector-comparator':
+        require(ins(source)==('push',hex(BASE+pc)) and ins(source+5)==('dec','eax') and
+                ins(source+6)==('push','eax') and ins(source+7)==('push','0') and
+                ins(source+9)==('push','edx') and ins(source+10)==('call','0x81e4f0') and
+                ins(0x41e4fb)==('mov','esi, dword ptr [ebp + 0x14]') and
+                ins(0x41e524)==('shl','eax, 4') and ins(0x41e52d)==('push','ecx') and
+                ins(0x41e52e)==('push','eax') and ins(0x41e533)==('push','edx') and
+                ins(0x41e538)==('call','esi') and ins(0x41e53a)==('mov','cl, byte ptr [eax]') and
+                ins(0x41e53c)==('add','esp, 0xc'),'bad vector comparison call')
+        ops={va-BASE:(op,arg) for va,_,op,arg in image.md.disasm_lite(image.data[pc:pc+102],BASE+pc)}
+        require(ops.get(pc)==('mov','ecx, dword ptr [esp + 8]') and
+                ops.get(pc+6)==('mov','edx, dword ptr [esp + 0xc]') and
+                [arg for op,arg in ops.values() if op=='fcomp']==[
+                    'dword ptr [edx]','dword ptr [edx + 4]','dword ptr [edx + 8]'] and
+                all([ops.get(a+i) for i in (0,4,7)]==[('mov','eax, dword ptr [esp + 4]'),
+                    ('mov',f'byte ptr [eax], {v}'),('ret','')] for a,v in ((pc+19,1),(pc+94,0))),
+                'bad vector comparison result')
     elif row['kind']=='embedded-array':
         require(ins(source-5)==('push','0x546310') and ins(source)==('push',hex(BASE+pc)) and
                 ins(source+5)==('push','4') and ins(source+7)==('mov','esi, ecx') and

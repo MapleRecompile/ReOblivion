@@ -1281,6 +1281,21 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_vector_comparator(self):
+        image, _, _=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='vector-comparator')
+        spans=[(0x41e4f0,0x41e53f),(0x426366,0x426379)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x0041F860,0x0042636A))
+        for at in (0x42636b,0x426375,0x41e4fd,0x41e526,0x41e539,0x41f863,0x41f879,0x41f8b6,0x41f8c4):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

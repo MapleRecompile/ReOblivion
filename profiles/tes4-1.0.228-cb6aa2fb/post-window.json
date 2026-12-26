@@ -1078,5 +1078,11 @@
     "kind": "four-receivers",
     "sourceRva": "0x0025E18C",
     "evidence": "After the initial master and Plugins.txt reads, 0065E185 bounds EBX to 0..3 and branches through 0065E1D8. All four selections join the receiver check at 0065E1A8."
+  },
+  {
+    "kind": "vector-comparator",
+    "sourceRva": "0x0042636A",
+    "rva": "0x0041F860",
+    "evidence": "00826374 passes the comparator as argument 4 to the 16-byte record sorter. 0081E538 calls it through ESI with a result byte and two vectors. The callback compares three float components."
   }
 ]
