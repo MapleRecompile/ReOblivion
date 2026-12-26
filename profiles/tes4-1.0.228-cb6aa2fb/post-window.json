@@ -244,5 +244,15 @@
     "sourceRva": "0x00338CD3",
     "tableVA": "0x00A3EFC4",
     "evidence": "The source conversion path 006C5EC8 calls the same singleton used for pixel format matching. Its slot +10 receives four arguments at 006C5EDE. The distinct subobject at 0073D3D0 installs the following vptr, bounding this table to five slots."
+  },
+  {
+    "kind": "ni-table",
+    "class": "NiPixelData",
+    "receiver": "ebp",
+    "tableVA": "0x00A3B680",
+    "entries": 19,
+    "sourceRva": "0x00308E38",
+    "crtRva": "0x005CA7F0",
+    "evidence": "After locking and uploading the first source surface, 006CD89D releases the last reference to the CPU pixel object. Its constructor holds the receiver in EBP. Slot 0 dispatches to 007092E0."
   }
 ]

@@ -176,7 +176,8 @@ class Evidence(unittest.TestCase):
         for row in rows:
             source,init=[int(row[key],16) for key in ('sourceRva','crtRva')]
             starts=sorted([source,init])
-            mapping={pe.hx(source):dict(endRva=pe.hx(source+6)),
+            width=7 if row.get('receiver')=='ebp' else 6
+            mapping={pe.hx(source):dict(endRva=pe.hx(source+width)),
                      pe.hx(init):dict(endRva=pe.hx(init+20))}
             targets=ni_table(image,row,starts,mapping)
             self.assertEqual(len(targets),row['entries'])

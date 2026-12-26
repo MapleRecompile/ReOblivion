@@ -46,8 +46,9 @@ def ni_table(image,row,starts,mapping):
     n=row['entries']
     source=int(row['sourceRva'],16)
     init=int(row['crtRva'],16)
+    receiver=row.get('receiver','esi')
     require(2<=n<=256 and t%4==0 and inside(RDATA,t-4,4*n+8) and
-            ins(source)==('mov',f'dword ptr [esi], {addr:#x}') and
+            receiver in ('esi','ebp') and ins(source)==('mov',f'dword ptr [{receiver}], {addr:#x}') and
             word(image.data,t-4)==0 and not inside(TEXT,word(image.data,t+4*n)-BASE),
             'unbounded Ni table')
     targets=[word(image.data,t+i*4)-BASE for i in range(n)]
