@@ -43,6 +43,12 @@ def verify_seed(image,row,starts,mapping):
         mem=f'dword ptr [{slot:#x}]'
         require(ins(source)==('mov',f'{mem}, {BASE+pc:#x}') and
                 ins(int(row['callRva'],16))==('call',mem),'callback evidence mismatch')
+    elif row['kind']=='stored-register':
+        slot=int(row['slotVA'],16)
+        mem=f'dword ptr [{slot:#x}]'
+        require(ins(source)==('mov',f'eax, {BASE+pc:#x}') and
+                ins(source+5)==('mov',f'{mem}, eax') and
+                ins(int(row['callRva'],16))==('call',mem),'registered callback mismatch')
     elif row['kind']=='initial-callback':
         slot=int(row['slotVA'],16)
         call=int(row['callRva'],16)

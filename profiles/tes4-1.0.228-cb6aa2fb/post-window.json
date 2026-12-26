@@ -48,5 +48,37 @@
       "0x002D6218"
     ],
     "evidence": "The initializer at 006E0C90 reaches 006D6090. Each bounded case dispatch uses a checked byte map and an indexed jump."
+  },
+  {
+    "kind": "stored-register",
+    "rva": "0x005698DC",
+    "sourceRva": "0x0056106C",
+    "slotVA": "0x00AD3C70",
+    "callRva": "0x005689DE",
+    "evidence": "CRT numeric formatting callbacks installed at startup and referenced by checked indirect calls"
+  },
+  {
+    "kind": "stored-callback",
+    "rva": "0x0056956A",
+    "sourceRva": "0x00561076",
+    "slotVA": "0x00AD3C74",
+    "callRva": "0x00568A0A",
+    "evidence": "CRT numeric formatting callbacks installed at startup and referenced by checked indirect calls"
+  },
+  {
+    "kind": "stored-callback",
+    "rva": "0x005695CF",
+    "sourceRva": "0x00561080",
+    "slotVA": "0x00AD3C78",
+    "callRva": "0x0056E04A",
+    "evidence": "CRT numeric formatting callbacks installed at startup and referenced by checked indirect calls"
+  },
+  {
+    "kind": "stored-callback",
+    "rva": "0x0056952E",
+    "sourceRva": "0x0056108A",
+    "slotVA": "0x00AD3C7C",
+    "callRva": "0x005689F9",
+    "evidence": "CRT numeric formatting callbacks installed at startup and referenced by checked indirect calls"
   }
 ]
