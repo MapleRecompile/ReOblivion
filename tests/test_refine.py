@@ -3651,6 +3651,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_avoid_box_phantom(self):
+        from tools.analyze.havok import avoid_box_phantom
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-avoid-box')
+        spans=[(0x305d10,0x305d3f),(0x305d3f,0x305d86),(0x39f09e,0x39f0fb),(0x39d8aa,0x39d8cb)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return avoid_box_phantom(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x63110,0x305350,0x3053f0,0x305420,0x305710,0x3058f0,0x3059d0,0x305da0,0x358ec0,0x39ed90,0x39edd0,0x39ee10,0x39eee0,0x39ef30,0x39ef90,0x39f010,0x39f100,0x418730])
+        for at in (0x305d3b,0x305d43,0x39f0c5,0x39d8ca,0x645e28,0x645e44,0x645e54,0x63b3bc,0x63b3c0,0x39eda1,0x39eda5):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

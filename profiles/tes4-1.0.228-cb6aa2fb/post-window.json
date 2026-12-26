@@ -1745,5 +1745,10 @@
     "kind": "havok-phantom-listener",
     "sourceRva": "0x0034DF1D",
     "evidence": "World +6C receives the eight-byte phantom pair listener. Both 8x8 dispatcher calls share the pair ABI. Add/remove inspect both signed handle offsets and differ only by the destination phantom slots 6 and 8."
+  },
+  {
+    "kind": "havok-avoid-box",
+    "sourceRva": "0x00305D41",
+    "evidence": "The derived constructor calls 79F090 then replaces A45E14 with A3B380. OvrlpCollPtr and bhkAvoidBox delimit 12 and 16 entries. World slot 5 copies the two stored vectors."
   }
 ]

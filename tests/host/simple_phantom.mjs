@@ -52,3 +52,27 @@ assert.equal(get(world+0x84),1);
 assert.deepEqual([bytes[record],get(record+4),get(record+8)],[5,dest,b]);
 for (const item of [dest,a,b]) assert.equal(get(item+4)>>>16,2);
 console.log('locked world defers phantom replacement and retains its operands');
+
+// The AABB phantom has a different layout from the shape phantom.
+// Use bit patterns including signed zero and NaN to test the vector copies.
+const box=dest+2048,input=box+512,output=input+64;
+const vectors=[0x80000000,0xff800000,0xc0200000,0x7fc00123,
+               0x3f000000,0x7f800000,0x40800000,0x12345678];
+vectors.forEach((word,i)=>put(input+4*i,word));
+assert.equal(invoke(box,0x79f090,input,0),box);
+assert.deepEqual([get(box),get(box+0x90),get(box+0x94),get(box+0x98)],
+                 [0xa45e14,0,0,0x80000000]);
+bytes.fill(0,input,input+32);
+for (const table of [0xa45e14,0xa3b380]) {
+  put(box,table);
+  put(box+0x90,list);
+  put(box+0x94,1);
+  bytes.fill(0xcd,output-4,output+36);
+  assert.equal(slot(box,5,output),output);
+  assert.deepEqual(Array.from({length:10},(_,i)=>get(output-4+i*4)),[0xcdcdcdcd,...vectors,0xcdcdcdcd]);
+  for (const candidate of [a,b]) {
+    assert.equal(slot(box,7,answer,candidate),answer);
+    assert.equal(bytes[answer],Number(candidate===a));
+  }
+}
+console.log('AABB phantom and avoid box vector copies, output bounds and membership passed');

@@ -927,3 +927,26 @@ def phantom_listener(image,row,ins):
                 ops[-3:]==[('jmp',f'dword ptr [edx + {slot:#x}]'),('pop','esi'),('ret','4')],
                 'bad phantom pair callbacks')
     return [0x3c2930,0x3c2990]
+
+
+def avoid_box_phantom(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x305d41 and ins(site-7)==('call','0x79f090')
+            and ins(site)==('mov','dword ptr [esi], 0xa3b380')
+            and ins(0x39f0c3)==('mov','dword ptr [esi], 0xa45e14')
+            and ins(0x39f0de)==('movaps','xmmword ptr [esi + 0x70], xmm0')
+            and ins(0x39d8c8)==('call','dword ptr [edx + 0x14]'),'bad avoid box construction or query')
+    base=(0x79f010,0x79ef30,0x758ec0,0x818730,0x818730,0x79ed90,0x79eee0,0x79edd0,
+          0x79ee10,0x79f100,0x463110,0x79ef90)
+    derived=(0x705da0,*base[1:6],0x7058f0,base[7],0x705350,*base[9:],
+             0x7053f0,0x7059d0,0x705420,0x705710)
+    for t,slots,label in [(0x645e14,base,b'OvrlpCollPtr'),(0x63b380,derived,b'bhkAvoidBox')]:
+        require(inside(RDATA,t,4*len(slots)+len(label)+1) and
+                image.data.startswith(label+b'\0',t+4*len(slots)) and
+                all(inside(TEXT,p-BASE) and word(image.data,t+4*i)==p for i,p in enumerate(slots)),
+                'bad avoid box table')
+    require(image.data.startswith(b'AabbPhantom\0',0x645e54) and code(image,0x79ed90,0x79eda9)==[
+        ('movaps','xmm0, xmmword ptr [ecx + 0x70]'),('mov','eax, dword ptr [esp + 4]'),
+        ('movaps','xmmword ptr [eax], xmm0'),('movaps','xmm0, xmmword ptr [ecx + 0x80]'),
+        ('movaps','xmmword ptr [eax + 0x10], xmm0'),('ret','4')],'bad AABB copy')
+    return sorted({p-BASE for p in (*base,*derived)})
