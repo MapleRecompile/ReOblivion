@@ -2,13 +2,15 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
   const services=graphicsProfile?[]:throughAudio?[{dll:'ole32.dll',words:n=>n==='CoInitialize'?1:undefined,
     call:()=>({pending:'listener checkpoint'})}]:[{dll:'dsound.dll',words:n=>n==='#11'?3:undefined,
     call:()=>({pending:'sound checkpoint'})}];
+  if (thread) services.push({dll:'kernel32.dll',words:n=>n==='CreateThread'?6:undefined,
+    call:()=>({pending:'first thread'})});
   const rt=createRuntime(w,{layout,imports,services,graphicsProfile,profile:{mount,pluginPlan}});
   const get=p=>rt.view.getUint32(p,true);
   const types=[],results=[],audio=[];
@@ -69,11 +71,12 @@ export async function verifyInput(w,layout,imports,mount,
     mouse.kind==='mouse' && mouse.format===20 && mouse.flags===5 &&
     input.every(o=>o.hwnd===windows[0].hwnd && !o.active),'input configuration');
   const display=target?await verifyDisplayDevice(rt,stop,get,check,target):{};
-  const texture=verifyUpload?await firstTexture(rt,get,check,verifyUpload):{};
+  const texture=verifyUpload?await sourceTexture(rt,get,check,verifyUpload,0):{};
   const info=renderer?rendererReady(rt,get,check):{};
   const member=facegen?await firstFaceGenRead(rt,get,check):{};
+  const worker=thread?await firstThread(rt,get,check,verifyUpload):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -134,7 +137,9 @@ async function verifyDisplayDevice(rt,stop,get,check,target) {
   throw Error('no color surface description');
 }
 
-async function firstTexture(rt,get,check,verify) {
+async function sourceTexture(rt,get,check,verify,index) {
+  const [width,height]=index?[32,32]:[2,1];
+  const count=width*height*4,total=8+index*4096;
   let tex,surface,pixels,checked=0;
   for (let i=0;i<8192;i++) {
     const r=rt.step();
@@ -146,8 +151,8 @@ async function firstTexture(rt,get,check,verify) {
         if (r.site===0x6c888e) checked++;
         break;
       case '@com!IDirect3DDevice9#23.CreateTexture':
-        check(checked===80 && r.eax===0 && r.site===0x6c50aa && arg(9)===0 &&
-          [2,3,4,5,6,7].map(arg).join()==='2,1,1,0,22,1','unexpected source texture');
+        check((index!==0 || checked===80) && !tex && r.eax===0 && r.site===0x6c50aa && arg(9)===0 &&
+          [2,3,4,5,6,7].map(arg).join()===[width,height,1,0,22,1].join(),'unexpected source texture');
         tex=get(arg(8));
         break;
       case '@com!IDirect3DTexture9#18.GetSurfaceLevel':
@@ -156,20 +161,20 @@ async function firstTexture(rt,get,check,verify) {
         break;
       case '@com!IDirect3DSurface9#13.LockRect':
         check(surface && arg(1)===surface && r.eax===0 && !arg(3) && !arg(4) &&
-          get(arg(2))===8,'source lock');
+          get(arg(2))===4*width,'source lock');
         pixels=get(arg(2)+4);
         break;
       case '@com!IDirect3DSurface9#14.UnlockRect':
         check(pixels && arg(1)===surface && r.eax===0 && r.site===0x6c52db,'source unlock');
-        await verify(rt.guest.slice(pixels,pixels+8));
+        await verify(rt.guest.slice(pixels,pixels+count),width,height);
         pixels=0;
         break;
       case '@com!IDirect3DSurface9#2.Release': {
         const stats=rt.stats();
         check(r.site===0x6c5678 && !pixels && surface && arg(1)===surface && !r.eax &&
-          stats.textures.created===1 && stats.textures.uploads===1 && stats.textures.uploadedBytes===8 &&
+          stats.textures.created===index+1 && stats.textures.uploads===index+1 && stats.textures.uploadedBytes===total &&
           stats.com.find(o=>o.ptr===tex)?.refs===1 && !stats.com.some(o=>o.ptr===surface),'source lifetime');
-        return {stop:r.symbol,formatChecks:checked,texture:[2,1,22,1],uploadedBytes:8};
+        return {stop:r.symbol,formatChecks:checked,texture:[width,height,22,1],uploadedBytes:total};
       }
     }
   }
@@ -239,4 +244,20 @@ async function firstFaceGenRead(rt,get,check) {
     }
   }
   throw Error('FaceGen read did not complete');
+}
+
+async function firstThread(rt,get,check,verify) {
+  await sourceTexture(rt,get,check,verify,1);
+  const last=await sourceTexture(rt,get,check,verify,2);
+  for (let i=0;i<8192;i++) {
+    const r=rt.step();
+    if (r.reason==='budget' || r.handled) continue;
+    const arg=n=>get(r.esp+4*n);
+    check(r.reason==='first thread' && r.symbol==='kernel32.dll!CreateThread' && arg(0)===0x475de2 &&
+          !arg(1) && !arg(2) && arg(3)===0x475d30 && arg(4)>65536 && !arg(5) &&
+          arg(6)===arg(4)+16 && arg(6)+4<=rt.guest.length,'thread request '+r.reason+' '+r.symbol);
+    check(rt.stats().textures.live===3 && rt.stats().textures.cpuBytes===last.uploadedBytes,'texture backing');
+    return {stop:r.symbol,threadEntry:'00475D30',additionalTextures:2,uploadedBytes:last.uploadedBytes};
+  }
+  throw Error('missing first thread request');
 }

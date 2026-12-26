@@ -14,7 +14,7 @@ export function mockDisplay() {
     close:unexpected,present:unexpected,clear:unexpected,lost:()=>false
   };
   function verifyUpload(data) {
-    if (bytes?.length!==8 || data.length!==bytes.length || bytes.some((v,i)=>v!==data[i]))
+    if (data.length!==bytes?.length || bytes.some((v,i)=>v!==data[i]))
       throw Error('mock upload mismatch');
   }
   return {target,verifyUpload};
