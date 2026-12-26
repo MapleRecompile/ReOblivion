@@ -164,6 +164,14 @@ if (['kernel32.dll!GetFileAttributesA','kernel32.dll!CreateFileA','kernel32.dll!
   const end=data.indexOf(0);
   if (end>0) stop.path=new TextDecoder().decode(data.subarray(0,end));
 }
+// At the NiStream indirect call the return address adds one word to ESP.
+// The type count is a uint16 at caller ESP+0x14. Inspect only that table.
+if (stop.reason==='unmapped' && stack[0]===0x70f740 && stack.length>=7) {
+  const count=stack[6]&65535,table=stop.registers[5],slot=stop.registers[0];
+  if (slot<count && count<=1024 && table>=65536 && table+4*count<=runtime.guest.length &&
+      runtime.view.getUint32(table+slot*4,true)===stop.pc)
+    stop.streamFactories=Array.from({length:count},(_,i)=>runtime.view.getUint32(table+i*4,true));
+}
 if (stop.symbol==='ole32.dll!CoCreateInstance') {
   const guid=p=>{
     if (p<65536 || p+16>runtime.guest.length) return;
