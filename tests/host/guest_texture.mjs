@@ -35,3 +35,46 @@ export function captureUpload(target,device) {
     } finally { out.destroy(); }
   };
 }
+
+// Exercise real guest allocations only after startup timing and network accounting.
+export function captureTargets(target,device) {
+  const textures=[],create=target.createRenderTexture;
+  target.createRenderTexture=layout=>{
+    const image=create(layout);
+    if (image?.texture) textures.push(image.texture);
+    return image;
+  };
+  return async ()=>{
+    const usage=GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_SRC;
+    if (textures.length!==3 || new Set(textures).size!==3 ||
+        textures.some(t=>t.width!==640 || t.height!==480 || t.mipLevelCount!==1 ||
+          t.format!=='bgra8unorm' || (t.usage&usage)!==usage)) throw Error('target allocation');
+    const out=device.createBuffer({size:6*256,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    device.pushErrorScope('validation');
+    try {
+      const cmd=device.createCommandEncoder();
+      const clear=(t,clearValue)=>cmd.beginRenderPass({colorAttachments:[
+        {view:t.createView(),loadOp:'clear',storeOp:'store',clearValue}
+      ]}).end();
+      const colors=[[1,0,0,1],[0,1,0,1],[0,0,1,1]];
+      textures.forEach((t,i)=>clear(t,colors[i]));
+      const corners=[[0,0],[639,479]];
+      textures.forEach((texture,i)=>corners.forEach(([x,y],j)=>
+        cmd.copyTextureToBuffer({texture,origin:[x,y,0]},{buffer:out,offset:(2*i+j)*256},[1,1,1])));
+      for (const t of textures) clear(t,[0,0,0,0]);
+      device.queue.submit([cmd.finish()]);
+      await out.mapAsync(GPUMapMode.READ);
+      const bytes=new Uint8Array(out.getMappedRange());
+      for (let i=0;i<6;i++) {
+        const [r,g,b,a]=colors[i>>1];
+        if ([b,g,r,a].some((v,c)=>bytes[i*256+c]!==v*255)) throw Error('target readback '+i);
+      }
+      out.unmap();
+      return 6;
+    } finally {
+      out.destroy();
+      const error=await device.popErrorScope();
+      if (error) throw Error(error.message);
+    }
+  };
+}

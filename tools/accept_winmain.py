@@ -123,6 +123,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                                     released=2,translations=len(codes),modules=len(codes),
                                     hits=expected['shaderCount']-len(codes),
                                     programSha256='9faf605310c249149be8c2a2f7f6009ce0ed695d798e26d7edb68d34aed6ab4f')
+                if meta['targets']:
+                    expected.update(stop='@com!IDirect3DTexture9#2.Release',created=16,targets=3,targetBytes=3*640*480*4)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -177,6 +179,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     require(result.get('result')==expected,'packed Worker mismatch: '+response[:512])
     if meta['texture']:
         require(result['gpu'].get('verifiedGuestBytes')==expected['uploadedBytes'],'missing texture readback')
+    if meta['targets']:
+        require(result['gpu'].get('targetSamples')==6,'missing render target readback')
     network=result['io']['arrived']['bytes']
     content=sum(n for _,_,n in sizes)
     requests=[row for row in sizes if row[0].startswith('/assets/')]
@@ -250,13 +254,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='effects-streamed.json'
         if meta['programs']:
             name='programs-streamed.json'
+        if meta['targets']:
+            name='targets-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False):
+    programs=programs or targets
     effects=effects or programs
     environment=environment or effects
     shader_package=shader_package or environment
@@ -280,7 +287,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
-                            loadShaders=shader_package,environment=environment,effects=effects,programs=programs)).encode()
+                            loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets)).encode()
     reads=[]
 
     def template():
@@ -369,9 +376,10 @@ if __name__=='__main__':
     target.add_argument('--environment',action='store_true')
     target.add_argument('--effects',action='store_true')
     target.add_argument('--programs',action='store_true')
+    target.add_argument('--targets',action='store_true')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

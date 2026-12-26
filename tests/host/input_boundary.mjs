@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -79,8 +79,9 @@ export async function verifyInput(w,layout,imports,mount,
   const shaders=loadShaders?await verifyPackage(rt,get,check,catalog):{};
   const dds=environment?await environmentMap(rt,get,check,verifyUpload,graphicsProfile.bc,effects):{};
   const modules=programs?await verifyShaders(rt,get,check,catalog,target.shaders):{};
+  const offscreen=targets?await verifyTargets(rt,get,check):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -554,4 +555,49 @@ async function verifyShaders(rt,get,check,catalog,compiler) {
   const programSha256=await digest(new TextEncoder().encode(sequence.join('')));
   check(programSha256==='9faf605310c249149be8c2a2f7f6009ce0ed695d798e26d7edb68d34aed6ab4f','shader order');
   return {stop,vs,ps,live,released:released.size,translations,modules,hits,programSha256,threadSwitches:stats.threads.switches};
+}
+
+async function verifyTargets(rt,get,check) {
+  const before=rt.stats(),device=before.com.find(o=>o.type==='IDirect3DDevice9').ptr;
+  const frames=[
+    ['IDirect3DDevice9#23.CreateTexture',0x6c6153,0x6c617e,0],
+    ['IDirect3DTexture9#0.QueryInterface',0x6c6331,0x6c634c,0],
+    ['IDirect3DTexture9#1.AddRef',0x6d24f3,0x6d2500,3],
+    ['IDirect3DTexture9#18.GetSurfaceLevel',0x6d2500,0x6d250b,0],
+    ['IDirect3DSurface9#12.GetDesc',0x6d2535,0x6d2542,0],
+    ['IDirect3DTexture9#2.Release',0x6c6384,0x6c6393,3]
+  ];
+  let step=0,texture,surface,stop;
+  const objects=new Map();
+  for (let i=0;i<65536 && step<3*frames.length;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget' || r.blocked==='io') continue;
+    check(r.handled,'unexpected target stop '+r.reason+' '+r.symbol);
+    if (!r.symbol?.startsWith('@com!') || r.symbol==='@com!IDirect3DDevice9#1.AddRef') continue;
+    const stage=step++%frames.length,[name,site,ret,eax]=frames[stage];
+    const arg=n=>get(r.esp+n*4);
+    check(r.symbol==='@com!'+name && r.site===site && arg(0)===ret && r.eax===eax && r.thread===1,
+          'target dispatch '+step+' '+r.symbol+' '+r.eax);
+    check(arg(1)===(stage===0?device:stage===4?surface:texture),'target owner');
+    if (stage===0) {
+      check([640,480,1,1,21,0].every((x,i)=>arg(i+2)===x) && !arg(9),'target layout');
+      texture=get(arg(8));
+      objects.set(texture,3);
+    } else if (stage===1) {
+      check(arg(2)===0xa66b70 && get(arg(3))===texture,'target query');
+    } else if (stage===3) {
+      check(!arg(2),'target mip');
+      surface=get(arg(3));
+      objects.set(surface,1);
+    } else if (stage===4) {
+      check([21,1,1,0,0,0,640,480].every((x,i)=>get(arg(2)+4*i)===x),'target surface description');
+    }
+    stop=r.symbol;
+  }
+  const {textures,com,threads}=rt.stats(),{created,targets,targetBytes}=textures;
+  check(step===18 && objects.size===6 && com.filter(o=>objects.get(o.ptr)===o.refs).length===6,'target identities');
+  check(created===16 && textures.live===16 && targets===3 && targetBytes===3*640*480*4 &&
+    ['cpuBytes','uploadedBytes','uploads'].every(k=>textures[k]===before.textures[k]),'target residency');
+  return {stop,created,targets,targetBytes,threadSwitches:threads.switches};
 }
