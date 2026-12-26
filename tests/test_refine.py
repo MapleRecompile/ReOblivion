@@ -113,3 +113,16 @@ class Evidence(unittest.TestCase):
         for key in ('rva','callRva','sourceRva'):
             with self.assertRaises(ValueError):
                 verify_seed(image,row | {key:hex(int(row[key],16)+1)},starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_factory_registration_requires_null_guard_and_zero_filled_slot(self):
+        image, _, _ = pe.load()
+        row = next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                   if r['kind']=='guarded-factory')
+        spans = [(0xe294,0xe29e),(0x30d396,0x30d39f),(0x30d39f,0x30d3a1)]
+        starts = [a for a,b in spans]
+        mapping = {pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x31220,0xe294))
+        for key in ('rva','loadRva','sourceRva','slotVA','fallbackRva'):
+            with self.assertRaises(ValueError):
+                verify_seed(image,row | {key:hex(int(row[key],16)+4)},starts,mapping)

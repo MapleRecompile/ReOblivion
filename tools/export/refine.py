@@ -43,6 +43,18 @@ def verify_seed(image,row,starts,mapping):
         mem=f'dword ptr [{slot:#x}]'
         require(ins(source)==('mov',f'{mem}, {BASE+pc:#x}') and
                 ins(int(row['callRva'],16))==('call',mem),'callback evidence mismatch')
+    elif row['kind']=='guarded-factory':
+        slot=int(row['slotVA'],16)
+        load=int(row['loadRva'],16)
+        # This slot is in the zero-filled tail of the pinned .data section,
+        # outside the file-backed bytes used for initialized pointers.
+        require(inside((DATA[1],0x755d28),slot-BASE,4) and slot%4==0 and
+                word(image.data,slot-BASE)==0 and
+                ins(source)==('mov',f'dword ptr [{slot:#x}], {BASE+pc:#x}') and
+                ins(load)==('mov',f'eax, dword ptr [{slot:#x}]') and
+                ins(load+5)==('test','eax, eax') and
+                ins(load+7)==('je',hex(BASE+int(row['fallbackRva'],16))) and
+                ins(load+9)==('call','eax'),'unverified guarded factory')
     elif row['kind']=='member-callback':
         require(ins(source)==('mov',f'dword ptr [esi + 4], {BASE+pc:#x}') and
                 ins(int(row['callRva'],16))==('call','dword ptr [esi + 4]') and

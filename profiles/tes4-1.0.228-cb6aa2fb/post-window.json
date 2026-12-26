@@ -127,5 +127,14 @@
     "rva": "0x00003AD0",
     "sourceRva": "0x00003D3C",
     "evidence": "WinMain input initialization pushes this stdcall device enumeration callback for IDirectInput8A slot 4 at 00403D4A. It checks DIDEVICEINSTANCEA.dwDevType and returns with ret 8."
+  },
+  {
+    "kind": "guarded-factory",
+    "rva": "0x00031220",
+    "sourceRva": "0x0000E294",
+    "slotVA": "0x00B48284",
+    "loadRva": "0x0030D396",
+    "fallbackRva": "0x0030D3B0",
+    "evidence": "WinMain stores 00431220 into the shared factory slot. After mode selection 0070D396 reloads it into EAX, tests it, calls at 0070D39F and returns to 0070D3A1. Both allocation paths request 0x210 bytes."
   }
 ]
