@@ -1169,5 +1169,10 @@
     "kind": "region-elements",
     "sourceRva": "0x0009DF16",
     "evidence": "TESRegionDataSound allocates count times 12 bytes. The 0x401080 constructor loop initializes each triple to 0,15,0 before the bulk read."
+  },
+  {
+    "kind": "component-switch",
+    "sourceRva": "0x0015C117",
+    "evidence": "The ten-entry selector map has an alternate incoming edge from the cleanup for EBX == 7. Both paths reach the same map and all cases update the type byte at +0x20."
   }
 ]

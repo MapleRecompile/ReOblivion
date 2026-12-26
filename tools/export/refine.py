@@ -755,6 +755,30 @@ def region_elements(image,row,ins):
     return [0x9db30]
 
 
+def component_switch(image,graph,ins):
+    # The extra entry after the unsigned range check is only reachable
+    # when EBX == 7. Both cleanup calls preserve the nonvolatile EBX.
+    trace=[(r-BASE,op,arg) for r,_,op,arg in
+           image.md.disasm_lite(image.data[0x15c0c4:0x15c0e9],0x55c0c4)]
+    require(all(ins(r)==(op,arg) for r,op,arg in trace) and [(op,arg) for _,op,arg in trace]==[
+        ('cmp','ebx, 7'),('jne','0x55c107'),('mov','edi, dword ptr [esi + 0x24]'),
+        ('test','edi, edi'),('je','0x55c0e0'),('mov','ecx, edi'),('call','0x55d4c0'),
+        ('push','edi'),('call','0x401ec0'),('add','esp, 4'),('mov','dword ptr [esi + 0x24], 0'),
+        ('jmp','0x55c110')],'bad component cleanup')
+    require(ins(0x15c107)==('cmp','ebx, 9') and ins(0x15c10a)==('ja','0x55c1e6') and
+            ins(0x15c110)==('movzx','ecx, byte ptr [ebx + 0x55c210]') and
+            ins(0x15c117)==('jmp','dword ptr [ecx*4 + 0x55c200]') and
+            ins(0x15c1e6)==('mov','byte ptr [esi + 0x20], bl'),'bad component guard')
+    table=0x15c200
+    targets=[0x15c183,0x15c11e,0x15c1b7,0x15c1e6]
+    require(not any(graph.sizes[table:table+26]) and
+            image.data[table+16:table+26]==bytes([0,0,1,3,3,2,2,0,0,0]) and
+            [word(image.data,table+i)-BASE for i in range(0,16,4)]==targets,'bad component table')
+    graph.sizes[table:table+26]=bytes([TABLE])*26
+    for r in targets[:-1]:
+        graph.add(r,'component-switch',0x15c117)
+
+
 def record_factory(image,graph,ins):
     # The SEH registration store does not modify the index or CMP flags.
     require(ins(0x9d1f6)==('mov','ecx, dword ptr [esp + 4]') and
@@ -953,6 +977,10 @@ def extend(image,mapping,seeds):
             require(menus is None,'duplicate menu factory')
             menus=menu_factory(image,g,seed,original_instructions(image,starts,mapping))
             id_call=int(seed['idCallRva'],16)
+            continue
+        if seed['kind']=='component-switch':
+            require(seed['sourceRva']=='0x0015C117','unexpected component switch')
+            component_switch(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='record-factory':
             require(seed['sourceRva']=='0x0009D217','unexpected record factory')
