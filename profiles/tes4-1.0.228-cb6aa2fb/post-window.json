@@ -1159,5 +1159,10 @@
     "kind": "record-factory",
     "sourceRva": "0x0009D217",
     "evidence": "A selector in 3..7 dispatches to five checked allocation and construction pairs. A store to FS:[0] separates the unsigned compare and branch."
+  },
+  {
+    "kind": "region-data",
+    "sourceRva": "0x0009D57F",
+    "evidence": "TESRegionData subclasses Weather, Map, Landscape, Grass and Sound each expose a matching constant type ID, RTTI, a base constructor call and the shared header reader at slot +8."
   }
 ]

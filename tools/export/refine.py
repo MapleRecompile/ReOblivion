@@ -707,6 +707,35 @@ def menu_ids(image,constructors,call,ins):
         yield getter,va-BASE
 
 
+def region_data(image,row,ins):
+    require(ins(int(row['sourceRva'],16))==('call','dword ptr [edx + 8]') and
+            ins(0x9d56a)==('call','dword ptr [edx + 4]') and
+            ins(0x9d56f)==('mov','dword ptr [0xad9c54], eax') and
+            ins(0x9d576)==('mov','edx, dword ptr [eax]') and ins(0x9d57d)==('mov','ecx, eax') and
+            ins(0x9d58c)==('call','0x452c20'),'bad region data dispatch')
+    methods=set()
+    # Each table has MSVC RTTI and an independent, constant type getter.
+    # Match that type to the factory case before admitting the table.
+    cases=[('Weather',0x9d23e,0x49e130,0x9e14d,0x9e15d,0x9fbf94,9),
+           ('Map',0x9d273,0x49d6f0,0x9d70d,0x9d717,0x9fbf30,12),
+           ('Landscape',0x9d2a4,0x49cbc0,0x9cbdf,0x9cbee,0x9fbeac,11),
+           ('Grass',0x9d2d5,0x49c380,0x9c39f,0x9c3ae,0x9fbe40,10),
+           ('Sound',0x9d306,0x49e0d0,0x9e0d3,0x9e0da,0x9fbf64,11)]
+    for type_id,(name,call,ctor,parent,store,va,count) in enumerate(cases,3):
+        table=vtable(image.data,va-BASE)
+        require(ins(call)==('call',hex(ctor)) and ins(parent)==('call','0x49c270') and
+                ins(store)==('mov',f'dword ptr [esi], {va:#x}') and table and
+                len(table['targets'])==count,'bad region constructor')
+        label=('.?AVTESRegionData'+name+'@@').encode('ascii')+b'\0'
+        start=table['descriptor']+8
+        targets=table['targets']
+        getter=targets[3]
+        require(image.data[start:start+len(label)]==label and targets[2]==0x9c350 and
+                image.data[getter:getter+6]==bytes([0xb8,type_id,0,0,0,0xc3]),'bad region type')
+        methods.update(targets)
+    return sorted(methods)
+
+
 def record_factory(image,graph,ins):
     # The SEH registration store does not modify the index or CMP flags.
     require(ins(0x9d1f6)==('mov','ecx, dword ptr [esp + 4]') and
@@ -884,7 +913,8 @@ def extend(image,mapping,seeds):
                      'controller-shape':controller_shape,
                      'motion-vectors':motion_vectors,
                      'box-bounds':box_bounds,
-                     'avoid-box':avoid_box}
+                     'avoid-box':avoid_box,
+                     'region-data':region_data}
     dispatch_rows={}
     render_buffer=None
     programs=None
