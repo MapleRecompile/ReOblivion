@@ -23,6 +23,10 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     meta=json.loads(profile)
     with open_source(image,image=True) as src:
         lock={'files':{'oblivion_default.ini':meta['file']}}
+        if meta.get('archive'):
+            files=json.loads((CONFIG/'inputs.lock.json').read_bytes())['files']
+            for name in ['data/oblivion.esm','data/oblivion - meshes.bsa']:
+                lock['files'][name]=files[name]
         meta['assets']=assets.run(src,lock,temp/'data')
     meta['engine']=engine.build(wasm,temp/'client',262144)
     routes.pop('/template')
@@ -44,7 +48,11 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         mime='application/wasm' if name.endswith('wasm') else 'text/javascript'
         routes['/vendor/'+name]=(mime,dep.read_bytes)
     ranges={}
-    manifests=0
+    manifest_reads=[]
+    def read_manifest(path):
+        body=path.read_bytes()
+        manifest_reads.append((path,len(body)))
+        return body
     for root in [temp/'client',temp/'data']:
         for p in root.rglob('*'):
             if p.is_file():
@@ -52,29 +60,56 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                 if p.suffix=='.pack':
                     ranges[path]=p
                 else:
-                    manifests+=p.stat().st_size
-                    routes[path]=('application/octet-stream',p.read_bytes)
+                    routes[path]=('application/octet-stream',lambda p=p:read_manifest(p))
     response,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None)
     result=json.loads(response)
     require(result.get('result')==expected,'packed Worker mismatch: '+response[:512])
     network=result['io']['arrived']['bytes']
     content=sum(n for _,n in sizes)
     data=[n for url,n in sizes if url.startswith('/assets/')]
-    require(len(data)==1 and content==meta['engine']['encodedBytes']+sum(data) and
+    manifests=sum(n for _,n in manifest_reads)
+    archive=meta.get('archive',False)
+    if archive:
+        # Both the binary indexes and decompressed pages share the asset LRU.
+        catalog=temp/'data'/'catalog'/(meta['assets']['catalog']+'.json')
+        files=json.loads(catalog.read_bytes())['files']
+        received=[p.stem for p,_ in manifest_reads if p.parent.name=='index']
+        require(sorted(received)==sorted(row['indexes'][0] for row in files),'unexpected index shards')
+        raw=stored=index_bytes=0
+        for row in files:
+            index=(temp/'data'/'index'/(row['indexes'][0]+'.bin')).read_bytes()
+            index_bytes+=len(index)
+            count=4 if row['path'].endswith('.bsa') else 1
+            for i in range(count):
+                fields=assets.RECORD.unpack_from(index,i*assets.RECORD.size)
+                stored+=fields[4]
+                raw+=fields[5]
+        require(raw==meta['file']['bytes']+65536+262144 and
+                result['assetCacheBytes']==raw+index_bytes and len(data)<=6 and sum(data)==stored,
+                f'unexpected asset prefetch {raw=} {index_bytes=} {stored=} {data=}')
+        result.update(assetRanges=len(data),assetIndexBytes=index_bytes,assetRawBytes=raw)
+    else:
+        require(len(data)==1,'expected one INI range')
+    require(content==meta['engine']['encodedBytes']+sum(data) and
             manifests+content==network,'unexpected transport totals')
     result.update(engine=meta['engine'],assetEncodedBytes=sum(data),manifestBytes=manifests,
                   ranges=len(sizes),maxRange=max(n for _,n in sizes),profile='balanced')
     if report:
-        (REPORT/'winmain-streamed.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+        name='archive-streamed.json' if archive else 'winmain-streamed.json'
+        (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
-def check(build, image, chrome, report, packed=False):
+def check(build, image, chrome, report, packed=False, archive=False):
     wasm=build/'oblivion.wasm'
     def config(name):
         return json.loads((CONFIG/(name+'.json')).read_bytes())
     file=config('inputs.lock')['files']['oblivion_default.ini']
-    profile=json.dumps(dict(layout=config('layout'),imports=config('imports'),file=file)).encode()
+    layout=config('layout')
+    if archive:
+        require(packed,'archive checkpoint requires --packed')
+        layout=json.loads((ROOT/'generated/post/initializers/initializers.json').read_bytes())['layout']
+    profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive)).encode()
     reads=[]
 
     def template():
@@ -89,12 +124,16 @@ def check(build, image, chrome, report, packed=False):
         'registry','semaphore','startup','time','virtual')]
     paths+=['web/vfs/'+name+'.mjs' for name in ('profile','logs','readonly','read_files')]
     paths+=['tests/host/worker.mjs','tests/host/winmain.mjs']
+    if archive:
+        paths+=['tests/host/archive.mjs','web/vfs/plugins.mjs']
     for name in paths:
         path=ROOT/name
         require(not path.is_symlink() and path.resolve()==path,'unexpected module path')
         routes['/'+name]=('text/javascript',path.read_bytes)
     expected=dict(entry='0040DC50',stop='FindWindowA',templateBytes=file['bytes'],waits=1,
                   handled=818569,distinct=50)
+    if archive:
+        expected=dict(stop='0042D211',pools=24,waits=2,folders=524,archiveBytes=262144,pluginListBytes=14)
     if packed:
         with TemporaryDirectory() as tmp:
             return packed_check(Path(tmp),wasm,image,chrome,report,routes,profile,expected)
@@ -109,10 +148,13 @@ def check(build, image, chrome, report, packed=False):
 
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--build',type=Path,default=ROOT/'build/refined')
+    cli.add_argument('--build',type=Path)
     cli.add_argument('--image',type=Path,required=True)
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--report',action='store_true')
     cli.add_argument('--packed',action='store_true')
+    cli.add_argument('--archive',action='store_true')
     args=cli.parse_args()
-    check(args.build,args.image,args.chrome,args.report,args.packed)
+    if not args.build:
+        args.build=ROOT/('build/post' if args.archive else 'build/refined')
+    check(args.build,args.image,args.chrome,args.report,args.packed,args.archive)

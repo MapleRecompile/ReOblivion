@@ -5,7 +5,7 @@ import {verifyWinMain} from './winmain.mjs';
 import {ioMetrics} from '../../tools/perf/metrics.mjs';
 
 try {
-  const {layout,imports,file,engine,assets}=await (await fetch('/profile')).json();
+  const {layout,imports,file,engine,assets,archive}=await (await fetch('/profile')).json();
   const events=[];
   const start=performance.now();
   const {instance,mount,assetsStats}=await streamedClient({
@@ -20,14 +20,21 @@ try {
   });
   const compiled=performance.now();
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
-  const result=await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
+  const probe=archive?await import('./archive.mjs'):null;
+  const result=archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
+    :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
   const end=performance.now();
   const {arrived,requested,peakInFlightBytes,inFlightBytes}=ioMetrics({io:{events,dropped:0},start,end});
   if (inFlightBytes || requested.bytes!==arrived.bytes) throw Error('transfer accounting');
   const before=events.length;
-  const handle=mount.open(file.path);
-  try { await mount.readAt(handle,0,file.bytes); } finally { mount.close(handle); }
+  const warm=[[file.path,file.bytes]];
+  if (archive) warm.push(['Data/Oblivion.esm',764],[probe.meshes,262144]);
+  const cache=archive?{assetCacheBytes:assetsStats().cachedBytes}:{};
+  for (const [path,count] of warm) {
+    const handle=mount.open(path);
+    try { await mount.readAt(handle,0,count); } finally { mount.close(handle); }
+  }
   if (events.length!==before) throw Error('repeated transfer');
-  postMessage({result,io:{arrived,peakInFlightBytes,engineMs:Math.round(compiled-start),
+  postMessage({result,...cache,io:{arrived,peakInFlightBytes,engineMs:Math.round(compiled-start),
     startupMs:Math.round(end-compiled),warmReadBytes:0}});
 } catch (e) { postMessage({error:String(e).slice(0,500)}); }
