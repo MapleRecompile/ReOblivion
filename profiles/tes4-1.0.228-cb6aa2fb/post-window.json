@@ -454,5 +454,14 @@
       "0x002D47F0"
     ],
     "evidence": "The declaration helper compares ESI against 14 before dispatching to the 15 element usage mappings. An invalid value returns false."
+  },
+  {
+    "kind": "ni-table",
+    "class": "ShadowLightShader",
+    "tableVA": "0x00A59730",
+    "entries": 48,
+    "sourceRva": "0x00470BC7",
+    "crtRva": "0x005DCDC0",
+    "evidence": "The declaration setup precedes calls to slots 33, 42, 45, 46 and 34 at 0087456C..00874594. Slot 1 returns the CRT-registered ShadowLightShader type. The deleting destructor restores the vptr and a diagnostic string follows slot 47."
   }
 ]
