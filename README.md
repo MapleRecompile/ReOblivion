@@ -32,3 +32,13 @@ python3 -m unittest discover -s tests
 默认配置 `tes4-1.0.228-cb6aa2fb` 核对 69 个允许的文件，只把主程序暂存到 `build/input/<profile>/`。玩家数据为 64 个 Data 文件和默认 INI。已有纯资源目录可用 `--game-dir PATH --players-only` 只验这 65 个文件。正常执行不会重建锁或替换不同的 EXE。新版本仅在取得完整安装后用新 `--profile` 和 `--init-lock` 建档，名称以主程序 SHA-256 前八位结尾。已下载的 1.2.0416 UK 文件是更新器，仍未执行。
 
 可选 `python3 -m tools.image.compare --image "$REOBLIVION_IMAGE" --temporary-copy` 会短暂占用约 4.7 GB，逐文件比较哈希并抽查跨簇、跨物理 4 GiB 和文件边界。已有目录可用 `--game-dir PATH` 代替 `--temporary-copy`。
+
+## A1 · 验证映像
+
+S1 后执行 `python3 -m tools.analyze.pe`，以 pefile 和 Core 的映射逐字节交叉验证，再对照五份 [PE 配置](profiles/tes4-1.0.228-cb6aa2fb/) 与[摘要](reports/tes4-1.0.228-cb6aa2fb/pe.json)。仅维护者更新配置时用 `--write`。IAT 中 227 个槽含一个按序号导入。签名命中只是候选，所有调用行为仍待验证。暂选 512 MiB 客体区和单个宿主堆分配者，保留 32 个线程槽。实际内存与帧率尚待测量。
+
+## 并行验证
+
+- [G0 着色器](docs/shaders.md)
+- [P0 性能采样](docs/performance.md)
+- [N1 限速](docs/pacing.md) 与 [Range 校验](docs/transport.md)

@@ -1,0 +1,42 @@
+[
+  {
+    "fileOffset": 1024,
+    "name": ".text",
+    "permissions": "rx",
+    "rawSize": 6197760,
+    "rva": "0x00001000",
+    "virtualSize": 6197570
+  },
+  {
+    "fileOffset": 6198784,
+    "name": ".rdata",
+    "permissions": "r",
+    "rawSize": 747008,
+    "rva": "0x005EB000",
+    "virtualSize": 746966
+  },
+  {
+    "fileOffset": 6945792,
+    "name": ".data",
+    "permissions": "rw",
+    "rawSize": 206848,
+    "rva": "0x006A2000",
+    "virtualSize": 736552
+  },
+  {
+    "fileOffset": 7152640,
+    "name": ".tls",
+    "permissions": "rw",
+    "rawSize": 512,
+    "rva": "0x00756000",
+    "virtualSize": 441
+  },
+  {
+    "fileOffset": 7153152,
+    "name": ".rsrc",
+    "permissions": "r",
+    "rawSize": 5632,
+    "rva": "0x00757000",
+    "virtualSize": 5576
+  }
+]

@@ -1,0 +1,71 @@
+{
+  "bfCandidates": 129,
+  "byDll": {
+    "advapi32.dll": 6,
+    "binkw32.dll": 9,
+    "comctl32.dll": 3,
+    "d3dx9_27.dll": 25,
+    "dinput8.dll": 1,
+    "dsound.dll": 1,
+    "gdi32.dll": 1,
+    "kernel32.dll": 125,
+    "ole32.dll": 3,
+    "shell32.dll": 1,
+    "user32.dll": 25,
+    "version.dll": 3,
+    "winmm.dll": 7,
+    "wsock32.dll": 17
+  },
+  "delayImports": 0,
+  "directories": {
+    "DEBUG": {
+      "bytes": 28,
+      "rva": "0x005EB3D0"
+    },
+    "IAT": {
+      "bytes": 964,
+      "rva": "0x005EB000"
+    },
+    "IMPORT": {
+      "bytes": 300,
+      "rva": "0x006A0048"
+    },
+    "LOAD_CONFIG": {
+      "bytes": 72,
+      "rva": "0x00666B90"
+    },
+    "RESOURCE": {
+      "bytes": 5576,
+      "rva": "0x00757000"
+    },
+    "TLS": {
+      "bytes": 24,
+      "rva": "0x00660BB8"
+    }
+  },
+  "exports": 0,
+  "highlow": 0,
+  "imports": 227,
+  "mappedSha256": "2908b91238b1d21f05083809c6bf4c64e84934ebe9983e2b97cd8f09d12ff2b3",
+  "module": {
+    "entryRva": "0x005641BC",
+    "fileVersion": "1.0.228",
+    "fixedFileVersion": "0.1.0.228",
+    "mappedBase": "0x00400000",
+    "name": "Oblivion.exe",
+    "preferredBase": "0x00400000",
+    "productVersion": "1.0.228",
+    "sha256": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
+    "size": 7704576,
+    "strategy": "translate"
+  },
+  "named": 226,
+  "profile": "tes4-1.0.228-cb6aa2fb",
+  "safeSEH": {
+    "count": 2780,
+    "tableRva": "0x00677E00"
+  },
+  "securityCookieRva": "0x006D3404",
+  "stackCommit": 4096,
+  "startupCandidates": 100
+}

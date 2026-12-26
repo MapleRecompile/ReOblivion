@@ -1,0 +1,14 @@
+[
+  {
+    "entryRva": "0x005641BC",
+    "fileVersion": "1.0.228",
+    "fixedFileVersion": "0.1.0.228",
+    "mappedBase": "0x00400000",
+    "name": "Oblivion.exe",
+    "preferredBase": "0x00400000",
+    "productVersion": "1.0.228",
+    "sha256": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
+    "size": 7704576,
+    "strategy": "translate"
+  }
+]
