@@ -1,0 +1,56 @@
+{
+  "assetEncodedBytes": 5256,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 307,
+    "catalog": "c625fd30753c034c9e49e6851b0200e432394318d78ee81044fd886d704ea530",
+    "catalogBytes": 44447,
+    "encodedBytes": 15770584,
+    "objects": 1,
+    "wasmBytes": 80282294,
+    "wasmSha256": "31e70a3660bbe926440dd2b2fba0a730af4f2f2b09b6e661f4e62a453e3510b0"
+  },
+  "io": {
+    "arrived": {
+      "bytes": 15820755,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 204698,
+          "peakBytes": 304006,
+          "samples": 108
+        },
+        "1000": {
+          "p95Bytes": 1740598,
+          "peakBytes": 1798879,
+          "samples": 99
+        },
+        "30000": {
+          "p95Bytes": null,
+          "peakBytes": 15820755,
+          "samples": 0
+        },
+        "5000": {
+          "p95Bytes": 8185794,
+          "peakBytes": 8261217,
+          "samples": 59
+        }
+      }
+    },
+    "engineMs": 9887,
+    "peakInFlightBytes": 131072,
+    "startupMs": 1001,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 44915,
+  "maxRange": 131072,
+  "profile": "balanced",
+  "ranges": 324,
+  "result": {
+    "distinct": 50,
+    "entry": "0040DC50",
+    "handled": 818569,
+    "stop": "FindWindowA",
+    "templateBytes": 12766,
+    "waits": 1
+  }
+}

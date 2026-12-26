@@ -19,3 +19,6 @@ __pycache__/
 *.bin
 .env
 .env.*
+
+# Browser integration test dependencies
+/tools/pack/worker/node_modules/

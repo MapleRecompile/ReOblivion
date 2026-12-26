@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -28,7 +29,7 @@ def execute(work, command, *, expect=None):
     return result.stdout
 
 
-def check_browser(wasm, chrome, *, routes=None, expected='2/c00670/9641d4'):
+def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4'):
     # Streaming compilation avoids giant inline scripts and synchronous
     # WebAssembly.Module on Chrome's main thread. Only expose the chosen file.
     done=threading.Event()
@@ -43,6 +44,8 @@ try {
 await fetch("/result",{method:"POST",body:result});
 </script>"""
 
+    ranges=ranges or {}
+    sizes=[]
     routes=routes or {'/':('text/html',lambda:page)}
 
     class Probe(BaseHTTPRequestHandler):
@@ -53,9 +56,32 @@ await fetch("/result",{method:"POST",body:result});
             return self.headers.get('Host')==host
 
         def do_GET(self):
-            binary=self.path=='/probe.wasm'
-            if not self.allowed() or not (binary or self.path in routes):
+            binary=wasm is not None and self.path=='/probe.wasm'
+            if not self.allowed() or not (binary or self.path in routes or self.path in ranges):
                 self.send_error(404)
+                return
+            if self.path in ranges:
+                path=ranges[self.path]
+                match=re.fullmatch(r'bytes=(\d{1,10})-(\d{1,10})',self.headers.get('Range',''))
+                total=path.stat().st_size
+                if not match:
+                    self.send_error(416)
+                    return
+                start,end=map(int,match.groups())
+                if not 0<=start<=end<total or end-start>=131072:
+                    self.send_error(416)
+                    return
+                with path.open('rb') as f:
+                    f.seek(start)
+                    body=f.read(end-start+1)
+                sizes.append((self.path,len(body)))
+                self.send_response(206)
+                self.send_header('Content-Range',f'bytes {start}-{end}/{total}')
+                self.send_header('Content-Length',str(len(body)))
+                self.send_header('Cache-Control','no-store')
+                self.send_header('Cross-Origin-Resource-Policy','same-origin')
+                self.end_headers()
+                self.wfile.write(body)
                 return
             if binary:
                 mime='application/wasm'
@@ -97,7 +123,7 @@ await fetch("/result",{method:"POST",body:result});
                     '--user-data-dir='+work+'/chrome',origin+'/'],stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL) as process:
                 try:
-                    require(done.wait(90) and events==[expected],
+                    require(done.wait(90) and len(events)==1 and (expected is None or events==[expected]),
                             'browser entry mismatch: '+repr(events))
                 finally:
                     process.terminate()
@@ -108,6 +134,7 @@ await fetch("/result",{method:"POST",body:result});
         finally:
             server.shutdown()
             worker.join()
+    return events[0],sizes
 
 
 def clean(work, src):
