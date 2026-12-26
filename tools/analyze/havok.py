@@ -195,3 +195,28 @@ def box_bounds(image,row,ins):
         code(image,0x79f395,0x79f39c)==[('movaps','xmmword ptr [eax + 0x10], xmm0'),
                                         ('movaps','xmmword ptr [eax], xmm1')],'bad box bounds')
     return [0x39f440]
+
+
+def avoid_box(image,row,ins):
+    site=int(row['sourceRva'],16)
+    def slot(offset):
+        return word(image.data,0x63b2e0+offset)-BASE
+    require(ins(site)==('mov','dword ptr [esi], 0xa3b2e0') and
+            ins(site+6)==('call','0x705e80') and slot(0x70)==0x305e80 and
+            verify_ni_type(image,'bhkAvoidBox',ins,0x5ca7b0,slot(4))==0xb484a0,
+            'bad avoid box type')
+    require(ins(0x31c73e)==('mov','edi, dword ptr [esi + 0x368]') and
+            ins(0x31c756)==('mov','eax, dword ptr [eax + 0x2b0]') and
+            ins(0x31c76b)==('xor','eax, eax') and
+            all([ins(p),ins(call-3),ins(call-2),ins(call)]==[
+                ('mov','edx, dword ptr [edi]'),('push','eax'),('mov','ecx, edi'),
+                ('call','dword ptr [edx + 0x5c]')] for p,call in ((0x31c75c,0x31c761),(0x31c769,0x31c770))) and
+            ins(0x31c77a)==('call','dword ptr [eax + 0x60]'),'bad avoid box caller')
+    require([slot(i) for i in (0x58,0x5c,0x60)]==[0x32afb0,0x304e50,0x356580] and
+            ins(0x356588)==('call','dword ptr [eax + 0x58]') and
+            ins(0x35658f)==('mov','eax, dword ptr [eax + 0x2b0]') and
+            code(image,0x704e53,0x704e5c)==[('mov','cl, byte ptr [esi + 0x68]'),('xor','al, al'),
+                ('test','cl, cl'),('jne','0x704e90')] and
+            code(image,0x704e62,0x704e6a)==[('push','edi'),('mov','ecx, esi'),('call','0x72deb0')] and
+            code(image,0x72def3,0x72def6)==[('call','dword ptr [eax + 0x60]')],'bad avoid box methods')
+    return [slot(0x5c)]

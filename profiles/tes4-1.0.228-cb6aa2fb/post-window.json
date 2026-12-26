@@ -1116,5 +1116,10 @@
     "kind": "box-bounds",
     "sourceRva": "0x0039F3D9",
     "evidence": "BoxShape installs the table adjacent to its name. Slot +0x0c passes the half extents and inflated radius to the transformed box bounds routine used at 0x751247."
+  },
+  {
+    "kind": "avoid-box",
+    "sourceRva": "0x0031AAAC",
+    "evidence": "bhkAvoidBox slot +0x5c takes a world or null. The null path releases via +0x60 after checking the owner via +0x58."
   }
 ]
