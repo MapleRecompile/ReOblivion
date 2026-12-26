@@ -677,5 +677,13 @@
         "after": "0x68706C61"
       }
     ]
+  },
+  {
+    "kind": "shader-objects",
+    "tables": [
+      "0x00A38F30",
+      "0x00A38F78"
+    ],
+    "evidence": "TallGrassShader decrements the reference count and calls slot zero at 0088DD26 on a zero result. Two independent constructor stores and three deleting destructors bound the tables. The second table starts 72 bytes after the first."
   }
 ]

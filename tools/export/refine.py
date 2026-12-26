@@ -16,7 +16,7 @@ from tools.analyze.renderer import (original_instructions, ni_table, render_stat
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
-                                    extended_instructions, constant_maps, shader_family)
+                                    extended_instructions, constant_maps, shader_family, shader_objects)
 from tools.build_client import snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -481,6 +481,7 @@ def extend(image,mapping,seeds):
             if r is not None and r<g.text[1]:
                 g.sizes[r:r+n]=bytes([TABLE])*n
     starts=sorted(g.known)
+    programs=None
     constants=None
     stage_array=None
     readers=False
@@ -493,6 +494,10 @@ def extend(image,mapping,seeds):
     for seed in seeds:
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
+            continue
+        if seed['kind']=='shader-objects':
+            require(programs is None,'duplicate shader object tables')
+            programs=seed
             continue
         if seed['kind']=='constant-maps':
             require(constants is None,'duplicate constant tables')
@@ -616,6 +621,10 @@ def extend(image,mapping,seeds):
     # Traverse direct edges only. New switch and callback roots require their
     # own evidence instead of guessing additional table spans.
     g.walk()
+    if programs:
+        for r,source in shader_objects(image,g,programs,original_instructions(image,starts,mapping)):
+            g.add(r,'shader-object',source)
+        g.walk()
     if constants:
         for r,source in constant_maps(image,g,constants,original_instructions(image,starts,mapping)):
             g.add(r,'constant-map',source)

@@ -523,6 +523,29 @@ class Evidence(unittest.TestCase):
             pixel_loops(image,graph)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_program_release_is_slot_zero_not_the_preceding_table(self):
+        from tools.analyze.renderer import shader_objects
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='shader-objects')
+        sizes=bytearray(0x490000)
+        for a,b in [(0x2e5bb8,0x2e5bc3),(0x2e5d88,0x2e5da1),(0x48dd0e,0x48dd28)]:
+            for va,n,_,_ in image.md.disasm_lite(image.data[a:b],pe.BASE+a):
+                sizes[va-pe.BASE]=n
+        verify=lambda im:shader_objects(im,SimpleNamespace(sizes=sizes),row,None)
+        result=verify(image)
+        self.assertEqual(len(result),42)
+        self.assertEqual(result[18],(0x2e5db0,0x2e5d9b))
+        for at in (0x2e5bbf,0x2e5d9d,0x48dd1b,0x48dd23,0x48dd27,0x2e7fb6,0x638fd8):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        sizes[0x48dd26]=0
+        with self.assertRaisesRegex(ValueError,'missing graph instruction'):
+            verify(image)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

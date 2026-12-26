@@ -158,6 +158,31 @@ def shader_family(image,row,starts,mapping):
     return result
 
 
+def shader_objects(image,g,row,original):
+    """Distinguish the two adjacent objects at the TallGrassShader release."""
+    ins=extended_instructions(image,g,original)
+    a,b=(int(t,16) for t in row['tables'])
+    require(inside(RDATA,a-BASE-4,176) and a%4==0 and b==a+18*4 and
+            word(image.data,a-BASE-4)==0 and
+            ins(0x2e5bb8)==ins(0x2e5d88)==('call','0x6e7e20') and
+            ins(0x2e5bbd)==('mov',f'dword ptr [esi], {a:#x}') and
+            ins(0x2e5d9b)==('mov',f'dword ptr [esi], {b:#x}'),'invalid program constructors')
+    require(ins(0x48dd0e)==('lea','edx, [edi + 4]') and ins(0x48dd11)==('push','edx') and
+            ins(0x48dd12)==('call','dword ptr [0x9eb07c]') and
+            ins(0x48dd18)==('test','eax, eax') and ins(0x48dd1a)==('jne','0x88dd28') and
+            ins(0x48dd20)==('mov','eax, dword ptr [edi]') and ins(0x48dd22)==('push','1') and
+            ins(0x48dd24)==('mov','ecx, edi') and ins(0x48dd26)==('call','dword ptr [eax]'),
+            'invalid program release')
+    methods=[word(image.data,a-BASE+i*4)-BASE for i in range(43)]
+    require(all(r%16==0 and inside(TEXT,r) for r in methods) and
+            methods[1:10]==methods[19:28] and methods[10:12]==methods[30:32],
+            'bad program slots')
+    # The next deleting destructor is a fence, never an extra method.
+    for index,addr in ((0,a),(18,b),(42,b+24*4)):
+        verify_destructor(image,methods[index],addr)
+    return [(r,0x2e5bbd if i<18 else 0x2e5d9b) for i,r in enumerate(methods[:-1])]
+
+
 def constant_maps(image,g,row,original):
     ins=extended_instructions(image,g,original)
     require(row['entries']==28 and ins(0x474638)==('call','0x8b5ec0') and
