@@ -2613,6 +2613,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_fmod_handlers(self):
+        from tools.analyze.crt import fmod_handlers
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='fmod-handlers')
+        spans=[(0x56133a,0x561344),(0x569a20,0x569a4f),(0x569d07,0x569d93)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return fmod_handlers(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x561344,0x569da4,0x569ddd,0x569ddf,0x569e07,0x569e46])
+        for at in (0x56133b,0x569a3c,0x569d30,0x569d35,0x569d53,0x569d6d,0x569d79,0x569d7e,0x569d90,0x6d3431,0x6d3cb4,0x6d3440,0x6d3450,0x6d347c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

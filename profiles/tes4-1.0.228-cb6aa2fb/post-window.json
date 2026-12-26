@@ -1466,5 +1466,10 @@
     "kind": "fallback-textures",
     "sourceRva": "0x002F2EB4",
     "evidence": "The sign bit routes failed texture requests through the cached callback. Its default target masks the high bit and checks ten cache entries. On a miss, index zero and index five share the default path in the nine-entry color switch before the 32 by 32 allocation."
+  },
+  {
+    "kind": "fmod-handlers",
+    "sourceRva": "0x00569D91",
+    "evidence": "The x87 entry at 0096133A supplies the fmod descriptor. Two FXAM classifications drive a 4 by 4 table of byte offsets. Verify both index calculations and the sixteen original pointers, including the zero dividend path observed at 00969DA4."
   }
 ]

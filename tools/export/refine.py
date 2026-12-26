@@ -14,6 +14,7 @@ from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.cells import cell_visitors
+from tools.analyze.crt import fmod_handlers
 from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags, alarm_masks, procedure_results
 from tools.analyze.havok import avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
 from tools.analyze.allocator import aligned_heap, heap_factories, havok_registries, thread_arena, havok_releases
@@ -1312,6 +1313,7 @@ def extend(image,mapping,seeds):
                      'face-arrays':face_arrays,
                      'byte-vectors':byte_vectors,
                      'fallback-textures':fallback_textures,
+                     'fmod-handlers':fmod_handlers,
                      'cell-visitors':cell_visitors}
     dispatch_rows={}
     render_buffer=None
@@ -1873,6 +1875,8 @@ def refine(src,dest,post=False,*,baseline=False):
     probe.save(dest/'stops.json',stops)
     manifest.update(blocks=len(mapping),stopsByReason=Counter(stops.values()),changedUnits=sorted(touched))
     manifest['fp']=dict(Counter(manifest['fp'])+Counter(adapter.counts))
+    for name in ('tools/export/extended.py','tools/analyze/crt.py','tools/analyze/nif.py'):
+        manifest['generator'][name]=probe.sha(ROOT/name)
     manifest['generator']['tools/export/refine.py']=probe.sha(Path(__file__))
     manifest['generator']['tools/analyze/renderer.py']=probe.sha(ROOT/'tools/analyze/renderer.py')
     manifest['generator']['tools/analyze/scripts.py']=probe.sha(ROOT/'tools/analyze/scripts.py')

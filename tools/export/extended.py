@@ -60,6 +60,19 @@ def translator(kit, image):
         def _emit(self, fn, i, ins, m, nxt, live):
             if m=='XLATB' and image.data[ins.addr-image.base]==0xd7:
                 return ['xlat(c);']
+            if m=='FPREM' and image.data[ins.addr-image.base:ins.addr-image.base+2]==b'\xd9\xf8':
+                # A - trunc(A/scale)*scale can lose low bits of the partial
+                # remainder to a rounded product. Reduce exactly by the same
+                # scaled divisor, keeping C2 set for the original retry loop.
+                return ['const double a_ = ST(c, 0), b_ = ST(c, 1);',
+                        'if (isfinite(a_) && isfinite(b_) && a_ != 0 && b_ != 0',
+                        '    && ilogb(a_) - ilogb(b_) >= 64) {',
+                        '    const int shift_ = ilogb(a_) - ilogb(b_) - 32;',
+                        '    fset(c, 0, fmod(a_, scalbn(b_, shift_)));',
+                        '    fprem_flags(c, 0, 1);',
+                        '} else {',
+                        '    fset(c, 0, fprem_common(c, a_, b_, 0));',
+                        '}']
             body=packed(kit,m,ins.ops or ())
             if body is not None:
                 return body
