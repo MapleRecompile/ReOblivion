@@ -1561,3 +1561,77 @@ def extra_clones(image,row,ins):
             'bad extra data clone transfer')
         entries.append(start)
     return entries
+
+
+# Clone, post-clone, return offset and last direct helper in the clone.
+SCENE_CLONES={
+    'BSParentVelocityModifier':(0x3a09f0,0x3a6d70,0x62,0x7a0750),
+    'NiBSplineBasisData':(0x387930,0x2f11f0,0x8d,0x6f1210),
+    'NiBSplineCompFloatInterpolator':(0x386300,0x2f11f0,0x94,0x785730),
+    'NiBSplineCompTransformInterpolator':(0x385d40,0x2f11f0,0x97,0x784d20),
+    'NiBlendBoolInterpolator':(0x38b680,0x3261d0,0x7c,0x726950),
+    'NiBlendFloatInterpolator':(0x35ec10,0x3261d0,0x7c,0x726950),
+    'NiBlendTransformInterpolator':(0x3243b0,0x3261d0,0x6e,0x726950),
+    'NiBoolInterpolator':(0x388490,0x2f11f0,0x84,0x7882e0),
+    'NiBoolTimelineInterpolator':(0x387e00,0x2f11f0,0x7b,0x7882e0),
+    'NiControllerManager':(0x304d60,0x304090,0x65,0x704ae0),
+    'NiDefaultAVObjectPalette':(0x329350,0x328de0,0x63,0x7b70b0),
+    'NiDirectionalLight':(0x331400,0x2fd8e0,0x81,0x738410),
+    'NiFlipController':(0x33e790,0x327830,0x62,0x73e340),
+    'NiFloatInterpolator':(0x35f3a0,0x2f11f0,0x84,0x75f1b0),
+    'NiMultiTargetTransformController':(0x329d00,0x329c10,0x78,0x729bb0),
+    'NiPSysAgeDeathModifier':(0x3af540,0x3af590,0x47,0x7a6c60),
+    'NiPSysBoundUpdateModifier':(0x3ae490,0x3a6d70,0x57,0x7ae070),
+    'NiPSysBoxEmitter':(0x3624d0,0x361e00,0x5d,0x7dbe30),
+    'NiPSysColorModifier':(0x3adc70,0x3a6d70,0x56,0x7adb90),
+    'NiPSysCylinderEmitter':(0x361e90,0x361e00,0x50,0x7dbe30),
+    'NiPSysData':(0x3ad590,0x2f11f0,0x44,0x7ad0e0),
+    'NiPSysDragModifier':(0x3ac480,0x3a8d00,0x58,0x7a6c60),
+    'NiPSysEmitterCtlr':(0x3655d0,0x3651e0,0x50,0x765140),
+    'NiPSysGravityModifier':(0x36be50,0x3a8d00,0x64,0x7a6c60),
+    'NiPSysGravityStrengthCtlr':(0x3aaaf0,0x3b4b50,0x32,0x811f80),
+    'NiPSysGrowFadeModifier':(0x3aa740,0x3a6d70,0x64,0x7a6c60),
+    'NiPSysMeshEmitter':(0x361480,0x361c60,0x62,0x75fdf0),
+    'NiPSysModifierActiveCtlr':(0x3aa110,0x3b4b50,0x32,0x811f80),
+    'NiPSysPositionModifier':(0x3a91e0,0x3a6d70,0x32,0x7a6c60),
+    'NiPSysRotationModifier':(0x363730,0x3a6d70,0x2c,0x7636a0),
+    'NiPSysSpawnModifier':(0x371360,0x3a6d70,0x94,0x7a6c60),
+    'NiPSysSphereEmitter':(0x362200,0x361e00,0x43,0x7dbe30),
+    'NiPSysUpdateCtlr':(0x3a7a20,0x325530,0x40,0x725450),
+    'NiParticleSystem':(0x330520,0x32fb40,0x2f,0x730090),
+    'NiPathInterpolator':(0x37c900,0x37bb10,0x64,0x77c6a0),
+    'NiTextureTransformController':(0x3776c0,0x327830,0x7d,0x7bbbe0),
+    'NiTransformController':(0x2ffa50,0x327830,0x6e,0x7277d0),
+    'NiTransformInterpolator':(0x376cd0,0x2f11f0,0x63,0x776a40),
+    'NiVisController':(0x374ae0,0x327830,0x6e,0x7bbbe0),
+}
+
+
+def scene_clones(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x2f252d and [ins(a) for a in (0x2f2521,0x2f2528,0x2f252a,0x2f252b,site,
+            0x2f2530,0x2f2561,0x2f256a,0x2f13c6,0x2f13c9,0x2f13cd,0x2f13d1,0x2f13d2,0x2f13d4)]==[
+        ('mov','ebx, dword ptr [ebx + 0xc]'),('mov','edx, dword ptr [ebx]'),('push','ebp'),
+        ('mov','ecx, ebx'),('call','dword ptr [edx + 0x18]'),('mov','edi, eax'),
+        ('mov','dword ptr [eax + 0xc], edi'),('call','dword ptr [0x9eb078]'),
+        ('call','dword ptr [eax + 0x18]'),('mov','edx, dword ptr [esi]'),
+        ('lea','eax, [esp + 8]'),('push','eax'),('mov','ecx, esi'),
+        ('call','dword ptr [edx + 0x38]')],'bad controller clone dispatch')
+    entries=set()
+    for name,(clone,post,end,helper) in SCENE_CLONES.items():
+        _,_,size,_,_,store,_,methods=TYPES[name]
+        table=word(image.data,store+2)-BASE
+        require(inside(RDATA,table,64) and inside(TEXT,clone,end+3) and inside(TEXT,post,1) and
+                ins(store)==('mov',f'dword ptr [esi], {BASE+table:#x}') and
+                tuple(word(image.data,table+i*4)-BASE for i in (0,1,7,8,15))==methods and
+                word(image.data,table+24)==BASE+clone and word(image.data,table+56)==BASE+post,
+                'bad scene clone table '+name)
+        body=list(image.md.disasm_lite(image.data[clone:clone+end+3],BASE+clone))
+        calls=[(i,o) for i,(_,_,m,o) in enumerate(body) if m=='call']
+        require(calls and calls[0][1]=='0x401ea0' and calls[0][0]>=2 and
+                body[calls[0][0]-2][2:]==('push',hex(size)) and
+                body[calls[0][0]-1][2:] in (('mov','edi, ecx'),('mov','ebx, ecx')) and
+                calls[-1][1]==hex(helper) and body[-1]==(BASE+clone+end,3,'ret','4'),
+                'bad scene clone allocation or transfer '+name)
+        entries.update((clone,post))
+    return sorted(entries)

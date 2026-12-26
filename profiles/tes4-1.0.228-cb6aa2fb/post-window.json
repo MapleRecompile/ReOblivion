@@ -1588,5 +1588,10 @@
     "kind": "extra-clones",
     "sourceRva": "0x002F250D",
     "evidence": "The extra data loop checks slot 20, invokes slot 6 with the clone context and attaches the result to its owner. String, binary and text key implementations install distinct final vptrs and pass through 0073F6A0 before copying their payloads."
+  },
+  {
+    "kind": "scene-clones",
+    "sourceRva": "0x002F252D",
+    "evidence": "The owner clones its controller list through slot 6 and retains the new head. The general clone routine passes a shared context to slots 6 and 14. The reviewed set covers animation, particles, the directional light and object palette. Check the allocation size against each registered stream factory."
   }
 ]
