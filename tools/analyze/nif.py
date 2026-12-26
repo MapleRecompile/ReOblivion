@@ -1421,6 +1421,7 @@ def stream_writers(image,row,ins):
         0x33dd40:'NiTriShapeData',
         0x33e690:'NiFlipController',
         0x341420:'NiBillboardNode',
+        0x346420:'NiAdditionalGeometryData',
         0x3476d0:'NiBinaryExtraData',
         0x35ecd0:'NiBlendFloatInterpolator',
         0x35f4b0:'NiFloatInterpolator',

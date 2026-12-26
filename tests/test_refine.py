@@ -2534,7 +2534,7 @@ class Evidence(unittest.TestCase):
         tables=[word(image.data,v[5]+2)-pe.BASE for v in TYPES.values()]
         expected={word(image.data,t+40)-pe.BASE for t in tables}
         self.assertEqual(verify(image),sorted(expected))
-        for at in (0x30ffd8,0x30fff7,0x310003,0x31000f,0x31001a,0x63f060,0x63ae48,0x641810):
+        for at in (0x30ffd8,0x30fff7,0x310003,0x31000f,0x31001a,0x63f060,0x63ae48,0x641810,0x601d94):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

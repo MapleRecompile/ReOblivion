@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {obj,src,dest,nif,stream,v,bytes,get,put,invoke,slot,allocations} from './stream_fixture.mjs';
 
 invoke(stream,0x811150,0);
-put(stream+12,src);
 for (const count of [0,2]) {
   allocations.push([obj,44]);
   assert.equal(invoke(0,0x7459b0),obj);
   assert.deepEqual([get(obj),get(obj+4),slot(obj,1),get(obj+16),get(obj+20),get(obj+40)],
     [0xa01d6c,0,0xb49470,0,0,65536]);
   const length=10+25*count;
+  put(stream+12,src);
   put(stream+16,0);
   put(stream+20,length);
   put(stream+24,length);
@@ -30,7 +30,14 @@ for (const count of [0,2]) {
     assert.equal(bytes[dest+28*i],i);
     for (let j=0;j<6;j++) assert.equal(get(dest+28*i+4*j+4),32*i+j+1);
   }
+  const output=dest+512;
+  bytes.fill(0xab,output-4,output+length+4);
+  put(stream+12,output);
+  put(stream+20,0);
+  slot(obj,10,nif);
+  assert.deepEqual([get(output-4),get(stream+20),get(output+length)],[0xabababab,length,0xabababab]);
+  assert.deepEqual(bytes.slice(output,output+length),bytes.slice(src,src+length));
   for (const p of [obj-4,obj+44,...(count?[dest-4,dest+28*count]:[])])
     assert.equal(get(p),0xcdcdcdcd);
 }
-console.log('additional geometry factory, empty and two packed stream descriptors passed');
+console.log('additional geometry factory, empty and two packed stream descriptor round trips passed');
