@@ -4,6 +4,18 @@ from types import SimpleNamespace
 
 def packed(kit, m, operands):
     """Return statements only for the tested 32-bit GPR and 128-bit XMM forms."""
+    # Guest threads execute cooperatively. Non-temporal stores have no
+    # separate cache policy in Wasm. Copy the four raw lanes without FP
+    # conversion and preserve the preceding CMP flags across the store.
+    if m=='MOVNTPS':
+        if len(operands)!=2:
+            return None
+        dst,src=map(kit.parse_operand,operands)
+        if dst.kind!='mem' or dst.size!=128 or src.kind!='xmm':
+            return None
+        return [f'uint32_t addr_ = {kit.addr_expr(dst)};', 'uint64_t raw_[2];',
+                f'memcpy(raw_, c->xmm[{src.reg}], 16);',
+                'wr64(addr_, raw_[0]);', 'wr64(addr_ + 8u, raw_[1]);']
     if m not in ('PSRLQ','PSLLQ','PSUBD','PSUBQ','PMAXSW','PEXTRW','PINSRW','PMOVMSKB',
                  'CVTDQ2PD','ADDPD','MULPD'):
         return None
