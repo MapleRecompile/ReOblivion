@@ -9,7 +9,38 @@ const abi=[['RegisterSoftwareDevice',2],['GetAdapterCount',1],['GetAdapterIdenti
   ['CheckDepthStencilMatch',6],['CheckDeviceFormatConversion',5],['GetDeviceCaps',4],
   ['GetAdapterMonitor',2],['CreateDevice',7]];
 
-export function direct3D(com) {
+const color=new Set([21,22,32,33]); // 8-bit BGRA/RGBA, with or without alpha
+const depth=new Set([75,80]);        // D24S8 and D16
+const dxt1=0x31545844;
+const texture=new Set([...color,28]); // A8 maps to coverage in R8
+const adapterFormat=f=>f===22;
+const pair=(fmt,back)=>fmt===22 && (back===22 || back===21);
+
+// A constrained discovery profile, not a claim that every D3D state already
+// renders. Initial tests cover one attachment, no MSAA, SM2 shader translation.
+function caps(com,p,frame,limits) {
+  if (!com.span(p,304,frame)) return invalid;
+  const bytes=new Uint8Array(304), view=new DataView(bytes.buffer);
+  const words=(offset,...values)=>values.forEach((n,i)=>view.setUint32(offset+4*i,n,true));
+  const side=Math.min(4096,limits.maxTextureDimension2D??4096);
+  const streams=Math.min(8,limits.maxVertexBuffers??8);
+  const samplers=Math.min(8,limits.maxSampledTexturesPerShaderStage??8);
+  words(0,1,0,0,0,0,1,0,0x9a400); // HAL, interval one, hardware VP and rasterization
+  words(32,0x70,0x1000010,255,0x33,0x33,255,0x20208);
+  words(60,4,0x3030300,0,0,7);
+  words(88,side,side,0,side,side,1);
+  view.setFloat32(112,1e10,true);
+  words(136,0xff,8,0xe,8,samplers,0,0,0,0,0);
+  view.setFloat32(176,1,true);
+  words(180,0xfffff,0xffffff,streams,2048,0xfffe0200,256,0xffff0200);
+  view.setFloat32(208,8,true);
+  words(232,1,0,1,0);
+  words(248,0,1,12,1,0,0,12,0,96);
+  com.guest.set(bytes,p);
+  return 0;
+}
+
+export function direct3D(com,{bc=false,limits={}}={}) {
   com.define(name,'cacbbd81d4646d42ae8dad0147f4275c',abi);
   const {guest,span,put}=com;
   function display(p,index,frame) {
@@ -36,6 +67,27 @@ export function direct3D(com) {
       case 'EnumAdapterModes': return b===22?display(d,c,frame):invalid;
       case 'GetAdapterDisplayMode': return display(b,1,frame);
       case 'GetAdapterMonitor': return 0x66000000;
+      case 'CreateDevice': return {pending:'D3D9 device creation'};
+    }
+    if (b!==1) return unavailable;
+    switch (method) {
+      case 'GetDeviceCaps': return caps(com,c,frame,limits);
+      case 'CheckDeviceType': return pair(c,d) || (e && c===22 && d===0)?0:unavailable;
+      case 'CheckDeviceFormat': {
+        if (!adapterFormat(c) || ![1,3].includes(e) || (d&~0x280003)) return unavailable;
+        if (d&2) return !(d&1) && e===1 && depth.has(f)?0:unavailable;
+        if (d&1) return color.has(f)?0:unavailable;
+        return texture.has(f) || (bc && f===dxt1 && e===3)?0:unavailable;
+      }
+      case 'CheckDeviceMultiSampleType':
+        if (e!==0 || !(color.has(c) || depth.has(c))) return unavailable;
+        if (f && !span(f,4,frame)) return invalid;
+        if (f) put(f,1);
+        return 0;
+      case 'CheckDepthStencilMatch':
+        return adapterFormat(c) && color.has(d) && depth.has(e)?0:unavailable;
+      case 'CheckDeviceFormatConversion':
+        return pair(c,d) || (color.has(c) && c===d)?0:unavailable;
     }
   }
   const provider={dll:'d3d9.dll',dynamic:['Direct3DCreate9'],loadRequired:true,

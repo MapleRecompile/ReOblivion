@@ -4,10 +4,10 @@ import {guestCom} from '../../web/host/com.mjs';
 import {direct3D} from '../../web/host/d3d9.mjs';
 import {dynamicImports} from '../../web/host/modules.mjs';
 
-function setup() {
+function setup(profile) {
   const guest=new Uint8Array(0x90000);
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
-  const api=guestCom(guest,layout), d3d=direct3D(api);
+  const api=guestCom(guest,layout), d3d=direct3D(api,profile);
   const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[api.provider,d3d.provider]);
   api.bind(table);
   assert.equal(d3d.provider.call('Direct3DCreate9',[31]),0);
@@ -41,4 +41,30 @@ test('D3D9 adapter enumeration bounds, mode layout, failure and final release',(
   assert.deepEqual(mode(),[1024,768,60,22]);
   assert.equal(invoke(2).eax,0);
   assert.equal(api.stats().length,0);
+});
+
+test('adapter flags follow the tested format subset and failed checks preserve outputs',()=>{
+  const {guest,api,invoke}=setup({bc:true,limits:{maxTextureDimension2D:2048,maxVertexBuffers:4}});
+  const p=0x12000;
+  guest.fill(0xad,p-1,p+305);
+  assert.equal(invoke(14,0,2,p),0x8876086a);
+  assert.equal(api.get(p),0xadadadad);
+  assert.equal(invoke(14,0,1,p),0);
+  assert.equal(api.get(p+88),2048);
+  assert.equal(api.get(p+188),4);
+  assert.equal(api.get(p+196),0xfffe0200);
+  assert.equal(api.get(p+204),0xffff0200);
+  assert.equal(guest[p-1],0xad);
+  assert.equal(guest[p+304],0xad);
+  assert.equal(invoke(9,0,1,22,21,1),0);
+  assert.equal(invoke(10,0,1,22,0,3,0x31545844),0);
+  assert.equal(setup().invoke(10,0,1,22,0,3,0x31545844),0x8876086a);
+  assert.equal(invoke(10,0,1,22,2,1,75),0);
+  assert.equal(invoke(12,0,1,22,21,80),0);
+  assert.equal(invoke(12,0,1,22,21,77),0x8876086a);
+  api.put(p,42);
+  assert.equal(invoke(11,0,1,21,1,4,p),0x8876086a);
+  assert.equal(api.get(p),42);
+  assert.equal(invoke(11,0,1,21,1,0,p),0);
+  assert.equal(api.get(p),1);
 });
