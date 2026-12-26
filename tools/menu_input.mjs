@@ -1,3 +1,5 @@
+import {menuSnapshot} from './hud_snapshot.mjs';
+
 // Diagnostic driver only. Use single-block slices inside the original run
 // budget while the mouse is active. Do not change the scheduling boundary.
 export function watchMenu(w) {
@@ -10,12 +12,13 @@ export function watchMenu(w) {
     if (!active) return w.run(budget);
     for (let i=0;i<budget;i++) {
       const pc=w.pc()>>>0;
-      if (pc===0x5af330 || pc===0x5a8050 || pc===0x5aefb0 || pc===0x5aee00) {
+      if (pc===0x5af330 || pc===0x5a8050 || pc===0x5aefb0 || pc===0x596170 || pc===0x5aee00) {
         const sp=regs[4],owner=regs[1];
         const row={pc,caller:get(sp)};
         if (pc!==0x5aee00) {
           const id=get(sp+4),tile=get(sp+8);
-          const offset=pc===0x5aefb0?[2,5,6,7,8,9].indexOf(id):[2,null,3,4,5,6,7,8].indexOf(id);
+          const offset=pc===0x596170?[1,2,3,4,5,6,7,8,10].indexOf(id):
+            pc===0x5aefb0?[2,5,6,7,8,9].indexOf(id):[2,null,3,4,5,6,7,8].indexOf(id);
           Object.assign(row,{menu:get(owner+32),id,bound:!!tile && offset>=0 && get(owner+40+4*offset)===tile});
         }
         events.push(row);
@@ -44,7 +47,7 @@ export function unavailableMenuWave(w) {
       const data=guest.subarray(p,p+260),n=data.indexOf(0);
       if (n<=0 || data.subarray(0,n).some(x=>x>127)) return {pending:'invalid wave name'};
       const path=new TextDecoder().decode(data.subarray(0,n)).replaceAll('\\','/');
-      if (!/^data\/sound\/fx\/ui\/menu\/(?:focus\/ui_menu_focus_\d\d|ui_menu_ok|ui_menu_cancel)\.wav$/i.test(path))
+      if (!/^data\/sound\/fx\/ui\/menu\/(?:focus\/ui_menu_focus_\d\d|ui_menu_ok|ui_menu_cancel|ui_menu_prevnext)\.wav$/i.test(path))
         return {pending:'unknown menu wave path '+path};
       if (++opens>32) return {pending:'menu wave request limit'};
       return {eax:0};
@@ -52,39 +55,71 @@ export function unavailableMenuWave(w) {
   return {provider,get opens(){return opens;}};
 }
 
-import {menuSnapshot} from './hud_snapshot.mjs';
-
 // Drive Options and Return using the coordinates measured at 640x480. The
 // checks below require the native receiver, both call sites and tile ownership.
-export function optionsRoute(w,heap) {
+export function optionsRoute(w,heap,gameplay=false) {
   const watch=watchMenu(w),wave=unavailableMenuWave(w);
   const pool={base:Number(heap.startVA),size:Number(heap.endVA)-Number(heap.startVA)};
   const result={};
+  const clicks=gameplay?[
+    [6,11,-17,138],[25,29,17,-170],[45,49,70,-44],[65,69,86,185],[115,119,-156,-173]
+  ]:[[6,11,-17,138],[25,29,17,-202]];
+  const last=gameplay?155:55;
+  let initial;
+  function draw(n,packet) {
+    if (!gameplay || ![45,60].includes(n) || !packet.colored) return;
+    const x=Math.round(320+packet.world[12]/2),y=Math.round(240-packet.world[14]/2);
+    if (x===378 && y===156) (result.glyphs??=[]).push(packet.primitives/2);
+  }
   function present(rt,n,draws) {
-    watch.enable((n>=6 && n<=15) || (n>=25 && n<=33));
-    if (n===6) rt.receiveInput({type:'mousemove',dx:-17,dy:138});
-    if (n===11 || n===29) rt.receiveInput({type:'mousedown',button:0});
-    if (n===13 || n===31) rt.receiveInput({type:'mouseup',button:0});
-    if (n===25 || n===55) {
-      const menus=menuSnapshot(rt.guest,[pool]).filter(m=>m.menuId===1015);
-      if (n===25) {
-        if (menus.length!==1 || menus[0].bound.join()!=='2,5,6,7,8,9' || draws<=19)
-          throw Error('missing Options controls');
-        result.bound=menus[0].bound;
-        result.openDraws=draws;
-        rt.receiveInput({type:'mousemove',dx:17,dy:-202});
-      } else {
-        if (menus.length || draws!==19) throw Error('Options still open '+draws);
-        const expected=[
-          [0x5af330,0x575bc1,1044,5],[0x5a8050,0x575ac0,1044,5],
-          [0x5aee00,0x5a80ff],[0x5aefb0,0x575ac0,1015,2]
-        ];
-        const calls=watch.events.map(({pc,caller,menu,id,bound})=>
-          menu===undefined?[pc,caller]:[pc,caller,menu,bound?id:null]);
-        if (JSON.stringify(calls)!==JSON.stringify(expected)) throw Error('Options trace '+JSON.stringify(calls));
-        Object.assign(result,{calls,returned:true,waveUnavailable:wave.opens});
+    const menus=()=>menuSnapshot(rt.guest,[pool]);
+    if (n===25) {
+      const options=menus().filter(m=>m.menuId===1015);
+      if (options.length!==1 || options[0].bound.join()!=='2,5,6,7,8,9' || draws<=19)
+        throw Error('missing Options controls');
+      result.bound=options[0].bound;
+      result.openDraws=draws;
+    }
+    if (gameplay && n===45) {
+      const game=menus().filter(m=>m.menuId===1020);
+      if (game.length!==1 || game[0].bound.join()!=='1,2,3,4,5,6,7,8,10' || rt.guest[0xae1488]!==0)
+        throw Error('missing Gameplay controls');
+      initial=new TextDecoder().decode(rt.profileIni());
+      if (!initial.includes('bGeneralSubtitles=0')) throw Error('unexpected initial subtitle setting');
+      result.gameplay=game[0].bound;
+    }
+    if (gameplay && [60,115,last].includes(n)) {
+      if (rt.guest[0xae1488]!==1 || result.glyphs?.join()!=='3,2' ||
+          new TextDecoder().decode(rt.profileIni())!==initial.replace('bGeneralSubtitles=0','bGeneralSubtitles=1'))
+        throw Error('subtitle change mismatch '+n+' '+result.glyphs);
+      if (n===115) {
+        const live=menus();
+        if (live.some(m=>m.menuId===1020) || !live.some(m=>m.menuId===1015))
+          throw Error('gameplay did not return to Options '+draws);
       }
+      result.bGeneralSubtitles=1;
+    }
+    if (n===last) {
+      if (menus().some(m=>m.menuId===1015 || m.menuId===1020) || draws!==19)
+        throw Error('Options still open '+draws);
+      const expected=[
+        [0x5af330,0x575bc1,1044,5],[0x5a8050,0x575ac0,1044,5],
+        [0x5aee00,0x5a80ff],
+        ...(gameplay?[[0x5aefb0,0x575ac0,1015,5],[0x596170,0x575ac0,1020,3],
+          [0x596170,0x575ac0,1020,10]]:[]),
+        [0x5aefb0,0x575ac0,1015,2]
+      ];
+      const calls=watch.events.map(({pc,caller,menu,id,bound})=>
+        menu===undefined?[pc,caller]:[pc,caller,menu,bound?id:null]);
+      if (JSON.stringify(calls)!==JSON.stringify(expected)) throw Error('Options trace '+JSON.stringify(calls));
+      Object.assign(result,{calls,returned:true,waveUnavailable:wave.opens});
+    }
+    watch.enable(clicks.some(([move,down])=>n>=move && n<=down+4));
+    for (const [move,down,dx,dy] of clicks) {
+      if (n===move) rt.receiveInput({type:'mousemove',dx,dy});
+      if (n===down) rt.receiveInput({type:'mousedown',button:0});
+      if (n===down+2) rt.receiveInput({type:'mouseup',button:0});
     }
   }
-  return {driver:watch.driver,provider:wave.provider,present,result};
+  return {driver:watch.driver,provider:wave.provider,present,draw,result};
 }

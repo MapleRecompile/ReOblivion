@@ -5,8 +5,8 @@ import {optionsRoute} from '../../tools/menu_input.mjs';
 import {mainMenuRun} from '../../tools/hud_snapshot.mjs';
 
 export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null) {
-  const route=count===55?optionsRoute(w,layout.regions.heap):null;
-  if (![1,55,120].includes(count)) throw RangeError('invalid menu frame count');
+  const route=[55,155].includes(count)?optionsRoute(w,layout.regions.heap,count===155):null;
+  if (![1,55,120,155].includes(count)) throw RangeError('invalid menu frame count');
   const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
   const result={},extra=new Map();
   let tracking=false;
@@ -61,6 +61,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       layers?.before(out,frames+1,draws,packet);
       const status=drawIndexed(packet);
       if (!status) {
+        route?.draw(frames+1,packet);
         layers?.after(out,frames+1,draws,packet);
         draws++;
         if (packet.scissor) scissored++;
