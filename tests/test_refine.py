@@ -523,6 +523,28 @@ class Evidence(unittest.TestCase):
             pixel_loops(image,graph)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_both_constant_maps_require_shared_slots_rtti_and_registration(self):
+        from tools.analyze.renderer import constant_maps
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='constant-maps')
+        sizes=bytearray(0x5dd600)
+        for a,b in [(0x474638,0x47463d),(0x47467b,0x474693),(0x4746cf,0x4746d2),
+                    (0x4b5ec8,0x4b5ed3),(0x4b7b38,0x4b7b43),(0x5dd4f0,0x5dd504),(0x5dd510,0x5dd524)]:
+            for va,n,_,_ in image.md.disasm_lite(image.data[a:b],pe.BASE+a):
+                sizes[va-pe.BASE]=n
+        verify=lambda im:constant_maps(im,SimpleNamespace(sizes=sizes),row,None)
+        methods=verify(image)
+        self.assertEqual(len(methods),56)
+        self.assertEqual(methods[7],(0x533450,0x4b5ecd))
+        self.assertEqual(methods[34],(0x5332c0,0x4b7b3d))
+        for at in (0x658168,0x474692,0x4746d1,0x4b2b95,0x4b7b3f,0x65d770,0x65e17d,0x5dd511):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_declaration_checks_receiver_destructor_and_device_call(self):
         image, _, _ = pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())

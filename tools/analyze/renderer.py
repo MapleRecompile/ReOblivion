@@ -123,6 +123,38 @@ def verify_destructor(image,entry,addr):
     raise ValueError('destructor does not restore table')
 
 
+def constant_maps(image,g,row,original):
+    ins=extended_instructions(image,g,original)
+    require(row['entries']==28 and ins(0x474638)==('call','0x8b5ec0') and
+            ins(0x47467b)==('mov','ecx, dword ptr [esi]') and
+            ins(0x47467d)==('mov','edx, dword ptr [ecx]') and
+            ins(0x47468b)==('push','0xa58168') and
+            image.data[0x658168:0x65817f]==b'WorldViewProjTranspose\0' and
+            ins(0x474690)==('call','dword ptr [edx + 0x1c]') and
+            ins(0x4746cf)==('call','dword ptr [edx + 0x18]'),'wrong constant registration')
+    tables=[]
+    for name,site,init in [('Vertex',0x4b5ecd,0x5dd4f0),('Pixel',0x4b7b3d,0x5dd510)]:
+        addr=int(row[name+'VA'],16)
+        t=addr-BASE
+        require(t%4==0 and inside(RDATA,t-4,132) and
+                (word(image.data,t-4),word(image.data,t+112))==(
+                    (0xc9800000,0x4040) if name=='Vertex' else (0,0x3344694e)) and
+                ins(site-5)==('call','0x8b5e10') and
+                ins(site)==('mov',f'dword ptr [esi], {addr:#x}') and
+                ins(init)==('push','0xb53d00'),'bad constant map bounds')
+        targets=[word(image.data,t+i*4)-BASE for i in range(28)]
+        require(all(r%16==0 and inside(TEXT,r) for r in targets),'bad constant method')
+        verify_ni_type(image,'NiD3DSCM_'+name,ins,init,targets[1])
+        d=targets[0]
+        code=[(m,o) for _,_,m,o in image.md.disasm_lite(image.data[d:d+36],BASE+d)]
+        require(code[:4]==[('push','esi'),('mov','esi, ecx'),('mov',f'dword ptr [esi], {addr:#x}'),
+                ('call','0x934540')] and code[-1]==('ret','4'),'bad constant destructor')
+        tables.append((targets,site))
+    require(tables[0][0][2:20]==tables[1][0][2:20] and tables[0][0][6:8]==[0x5332c0,0x533450],
+            'inconsistent constant registration')
+    return [(r,site) for targets,site in tables for r in targets]
+
+
 def vertex_declaration(image,row,starts,mapping):
     """Bound the declaration builder from the allocator to the D3D9 call."""
     ins=original_instructions(image,starts,mapping)

@@ -493,5 +493,12 @@
     "rva": "0x002D7D60",
     "sourceRva": "0x002D81FD",
     "evidence": "The newly reached shader allocator reserves 184*count+4, writes the count, and passes a full-width immediate stride to the same 00401080 constructor loop."
+  },
+  {
+    "kind": "constant-maps",
+    "VertexVA": "0x00A5D700",
+    "PixelVA": "0x00A5E160",
+    "entries": 28,
+    "evidence": "ShadowLightShader registers WorldViewProjTranspose through slot 7 and a second kind of constant through slot 6. Vertex and pixel tables have matching CRT parents, shared entries 2..19 and distinct class getters and destructors."
   }
 ]
