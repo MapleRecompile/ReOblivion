@@ -33,6 +33,23 @@ for (const [ctor,table,type,size,schema,count,runtime,optional] of [
   schemas+=schema;
   results+=count;
   assert.deepEqual(totals(),[peak,total,schemas,0,results]);
+  // A 24-byte malleable wrapper delegates both queries. Only the solver
+  // layout grows, once per level. Keep the real child's last reference.
+  const outer=dest+384,inner=outer+32;
+  put(dest+4,0x10010);
+  for (const [wrapper,child,depth] of [[inner,dest,1],[outer,inner,2]]) {
+    put(wrapper,0xa4495c);
+    put(wrapper+4,0x10018);
+    put(wrapper+12,0);
+    put(info+32,wrapper);
+    invoke(info+28,0x7903e0,child);
+    assert.equal(get(wrapper+12),child);
+    assert.equal(get(child+4)>>>16,2);
+    assert.equal(slot(wrapper,3),13);
+    slot(wrapper,8,info);
+    assert.deepEqual(Array.from({length:6},(_,i)=>get(info-4+i*4)),
+      [0xcdcdcdcd,0,size,schema+depth*64,count+depth*2,0xcdcdcdcd]);
+  }
   for (const enabled of [1,0]) {
     put(info-4,77);
     put(info+8,88);
@@ -40,6 +57,16 @@ for (const [ctor,table,type,size,schema,count,runtime,optional] of [
     slot(dest,4,enabled,info);
     assert.deepEqual([get(info-4),get(info),get(info+4),get(info+8)],
       [77,used?runtime:0,used?count:0,88]);
+    put(info,99);
+    put(info+4,99);
+    slot(outer,4,enabled,info);
+    assert.deepEqual([get(info-4),get(info),get(info+4),get(info+8)],
+      [77,used?runtime:0,used?count:0,88]);
+  }
+  for (const [wrapper,child] of [[outer,inner],[inner,dest]]) {
+    assert.equal(slot(wrapper,0,0),wrapper);
+    assert.equal(get(wrapper),0xa01ce4);
+    assert.equal(get(child+4)>>>16,1);
   }
 }
 console.log('five native constraint types, solver layouts and optional runtime buffers passed');

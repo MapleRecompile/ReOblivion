@@ -1730,5 +1730,10 @@
     "kind": "constraint-factory",
     "sourceRva": "0x003B557D",
     "evidence": "A 14-way unsigned selector returns one of twelve 20-byte constraint payloads. Tags 5 and 11 route to the default. The reader calls slot 1 before keeping the native object and releasing the wrapper."
+  },
+  {
+    "kind": "havok-malleable",
+    "sourceRva": "0x00390331",
+    "evidence": "Two 24-byte derived allocations and the base destructor identify adjacent nine-slot constraint tables. Slot 8 at 0x810c57 delegates to the child and adds 64 schema bytes and two results."
   }
 ]

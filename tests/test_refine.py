@@ -3597,6 +3597,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_malleable_methods(self):
+        from tools.analyze.havok import malleable_methods
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-malleable')
+        spans=[(0x390322,0x390339),(0x3903b9,0x3903d5),(0x410c38,0x410c5a)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return malleable_methods(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x65800,0x390280,0x390610,0x3d78b0,0x402220,0x402250,0x402260,0x4022b0,0x4022d0,0x446440])
+        for at in (0x390333,0x3903ce,0x410c59,0x390614,0x402308,0x644938,0x64497c,0x402236,0x402239,0x402257):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

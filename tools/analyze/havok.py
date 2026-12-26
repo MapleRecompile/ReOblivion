@@ -848,3 +848,34 @@ def component_widths(image,graph,ins,mapping):
     graph.sizes[table:end]=bytes([TABLE])*(end-table)
     for target in row['targets']:
         graph.add(target,'component-widths',site)
+
+
+def malleable_methods(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x390331 and ins(site)==ins(0x3903cc)==('mov','dword ptr [eax], 0xa4495c')
+            and ins(0x390325)==ins(0x3903b9)==('mov','word ptr [eax + 4], 0x18')
+            and ins(0x3903c5)==('mov','dword ptr [eax + 0xc], 0')
+            and ins(0x410c57)==('call','dword ptr [edx + 0x20]'),
+            'bad malleable allocation or query')
+    require(code(image,0x790610,0x790618)[-1]==('call','0x790640')
+            and code(image,0x790640,0x790645)==[('jmp','0x802300')]
+            and code(image,0x802303,0x80230c)==[
+                ('mov','ecx, dword ptr [esi + 0xc]'),('mov','dword ptr [esi], 0xa44938')],
+            'bad malleable base destructor')
+    common=(0x465800,0x8022b0,0x8022d0,0x802250,0x846440,0x7d78b0,0x802260,0x802220)
+    methods=set()
+    for table,dtor in [(0xa44938,0x790280),(0xa4495c,0x790610)]:
+        t=table-BASE
+        slots=(dtor,*common)
+        require(inside(RDATA,t,36) and all(inside(TEXT,m-BASE) and word(image.data,t+i*4)==m
+                for i,m in enumerate(slots)),'bad malleable constraint slots')
+        methods.update(m-BASE for m in slots)
+    child=[('mov','ecx, dword ptr [ecx + 0xc]'),('mov','eax, dword ptr [ecx]')]
+    require(code(image,0x802250,0x802258)==child+[('jmp','dword ptr [eax + 0x10]')]
+            and code(image,0x802220,0x802244)==child+[
+                ('push','esi'),('mov','esi, dword ptr [esp + 8]'),('push','esi'),
+                ('call','dword ptr [eax + 0x20]'),('mov','ecx, dword ptr [esi + 8]'),
+                ('mov','eax, dword ptr [esi + 0xc]'),('add','ecx, 0x40'),('add','eax, 2'),
+                ('mov','dword ptr [esi + 8], ecx'),('mov','dword ptr [esi + 0xc], eax'),
+                ('pop','esi'),('ret','4')],'bad malleable child layout')
+    return sorted(methods)
