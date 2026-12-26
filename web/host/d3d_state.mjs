@@ -31,7 +31,7 @@ export function deviceState(com,width,height) {
   // D3DMATERIAL9 in SDK order, with immediate ownership of all 17 floats.
   const state=defaults(),{material}=state;
   const materialBytes=new Uint8Array(material.buffer);
-  let viewport=[0,0,width,height,0,one];
+  let viewport=[0,0,width,height,0,one],scissor=[0,0,width,height];
   function light(index,ptr,enable,frame) {
     const current=state.lights.get(index);
     if (ptr!==undefined) {
@@ -109,6 +109,17 @@ export function deviceState(com,width,height) {
         if (!com.span(a,24,frame)) return invalid;
         viewport.forEach((v,i)=>com.put(a+i*4,v));
         return 0;
+      case 'SetScissorRect': {
+        if (!com.span(a,16,frame)) return invalid;
+        const rect=Array.from({length:4},(_,i)=>com.get(a+4*i)|0);
+        if (rect[0]>rect[2] || rect[1]>rect[3]) return invalid;
+        scissor=rect;
+        return 0;
+      }
+      case 'GetScissorRect':
+        if (!com.span(a,16,frame)) return invalid;
+        scissor.forEach((v,i)=>com.put(a+4*i,v));
+        return 0;
       case 'SetRenderState':
         // D3DRS_DEBUGMONITORTOKEN is an event, not a pipeline property.
         if (a===165) {
@@ -127,12 +138,21 @@ export function deviceState(com,width,height) {
     width=w;
     height=h;
     viewport=[0,0,w,h,0,one];
+    scissor=[0,0,w,h];
+  }
+  // Keep the original signed RECT for readback. WebGPU consumes an unsigned
+  // origin and extent, strictly inside the attachment even for empty draws.
+  function drawScissor() {
+    if (!state.render.get(174)) return null;
+    const [x,y,w,h]=viewport,[l,t,r,b]=scissor;
+    const left=Math.min(x+w,Math.max(x,l)),top=Math.min(y+h,Math.max(y,t));
+    return [left,top,Math.max(0,Math.min(x+w,r)-left),Math.max(0,Math.min(y+h,b)-top)];
   }
   function clearCoverage(count,ptr,frame) {
     if (!!count!==!!ptr || (count && !com.span(ptr,16*count,frame))) return 'invalid';
-    const [x,y,w,h]=viewport;
+    const [x,y,w,h]=drawScissor()??viewport;
     const full=w===width && h===height;
-    if (!count) return full?'full':'partial';
+    if (!count) return !w || !h?'empty':full?'full':'partial';
     // Compare signed D3DRECTs in target coordinates. A single covering
     // rectangle permits a loadOp clear even when it extends past the viewport.
     let covered=false,touched=false;
@@ -148,7 +168,7 @@ export function deviceState(com,width,height) {
     material:material.slice()});
   // Only the synchronous draw decoder reads these live tables. Nothing in
   // the submitted packet may retain them across another guest call.
-  return {call,resetViewport,clearCoverage,lighting,drawState:()=>state,
+  return {call,resetViewport,clearCoverage,drawScissor,lighting,drawState:()=>state,
     drawViewport:()=>viewport.slice(),
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({

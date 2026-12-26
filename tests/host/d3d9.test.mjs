@@ -533,6 +533,8 @@ test('RT0 retains a texture level, resets viewport bounds and leaves the swap ch
     return Array.from({length:6},(_,i)=>get(v+4*i));
   };
   assert.equal(dev(37,0,mip),0);
+  assert.equal(dev(76,v),0);
+  assert.deepEqual([0,4,8,12].map(i=>get(v+i)),[0,0,1024,512]);
   assert.deepEqual(viewport(),[0,0,1024,512,0,0x3f800000]);
   put(v+8,1000);
   assert.equal(dev(47,v),0);
@@ -589,6 +591,39 @@ test('depth can be detached independently and cannot substitute for a color surf
   assert.equal(dev(16,p),0);
   assert.equal(dev(40,out+12),0);
   assert.notEqual(get(out+12),depth);
+});
+
+test('signed scissor readback, empty intersections and partial clears respect the enable bit',()=>{
+  const {dev,get,put,events}=textureFixture();
+  const rect=out+33;
+  const set=(...fields)=>{
+    fields.forEach((v,i)=>put(rect+4*i,v));
+    return dev(75,rect);
+  };
+  const read=()=>{
+    assert.equal(dev(76,rect),0);
+    return [0,4,8,12].map(i=>get(rect+i)|0);
+  };
+  const clear=()=>dev(43,0,0,1,0,0,0);
+  assert.deepEqual(read(),[0,0,640,480]);
+  assert.equal(set(-5,10,700,520),0);
+  assert.equal(set(10,0,5,1),invalid);
+  assert.equal(dev(75,0),invalid);
+  assert.equal(dev(76,0),invalid);
+  assert.deepEqual(read(),[-5,10,700,520]);
+  assert.equal(clear(),0);
+  const count=events.length;
+  assert.equal(dev(57,174,1),0);
+  assert.equal(clear().pending,'D3D9 partial clear');
+  assert.equal(dev(43,1,rect,1,0,0,0).pending,'D3D9 partial clear');
+  assert.equal(set(700,20,701,80),0);
+  assert.equal(clear(),0);
+  assert.equal(set(15,20,15,80),0);
+  assert.equal(clear(),0);
+  assert.equal(events.length,count);
+  assert.equal(dev(57,174,0),0);
+  assert.equal(clear(),0);
+  assert.equal(events.length,count+1);
 });
 
 test('Clear validates D3DRECT lists, clips signed coordinates and preserves partial targets',()=>{
@@ -818,6 +853,16 @@ test('triangle lists validate signed vertex bounds and preserve draw offsets acr
   assert.deepEqual([...packets[1].diffuse],[0.25,0.5,1,0.5]);
   assert.equal(packets[1].world[0],1);
   assert.equal(packets[1].viewport[2],640);
+  assert.equal(packets[1].scissor,null);
+  assert.equal(dev(57,174,1),0);
+  guest.set(new Uint8Array(Int32Array.of(-7,20,150,85).buffer),p+64);
+  assert.equal(dev(75,p+64),0);
+  assert.equal(draw(),0);
+  guest.set(new Uint8Array(Int32Array.of(900,5,950,30).buffer),p+64);
+  assert.equal(dev(75,p+64),0);
+  assert.equal(draw(),0);
+  assert.deepEqual(packets.at(-1).scissor,[100,5,0,25]);
+  assert.deepEqual(packets.at(-2).scissor,[0,20,100,65]);
   assert.equal(dev(42),0);
   assert.equal(draw(),invalid);
 });

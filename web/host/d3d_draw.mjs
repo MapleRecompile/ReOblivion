@@ -33,7 +33,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
     return unsupported('texture cascade');
   if (render.get(8)!==3 || render.get(9)!==2 || render.get(15) || render.get(26) ||
       render.get(28) || render.get(52) || render.get(136)!==1 || render.get(151) ||
-      render.get(152) || render.get(156) || render.get(167) || render.get(174) ||
+      render.get(152) || render.get(156) || render.get(167) ||
       render.get(175) || render.get(194) || render.get(195) || render.get(206) || render.get(7)!==1)
     return unsupported('render state');
   const blend=!!render.get(27);
@@ -77,6 +77,6 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   const viewport=state.drawViewport();
   const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
   return target.drawIndexed({vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
-    viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),
+    scissor:state.drawScissor(),viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),
     projection:state.transform(3),colored,lighting,repeat,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
 }

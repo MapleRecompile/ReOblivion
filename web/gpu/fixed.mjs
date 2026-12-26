@@ -110,6 +110,7 @@ export function fixedRenderer(device) {
       pass.setBindGroup(1,cached.group);
     }
     pass.setViewport(...viewport);
+    if (packet.scissor) pass.setScissorRect(...packet.scissor);
     pass.setVertexBuffer(0,vertices.buffer,offset);
     pass.setIndexBuffer(indices.buffer,indexSize===2?'uint16':'uint32');
     if (query) pass.beginOcclusionQuery(query.index);

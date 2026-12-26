@@ -26,6 +26,7 @@ const deviceSlots=slots(119,{
   57:['SetRenderState',3],58:['GetRenderState',3],
   65:['SetTexture',3],66:['GetTextureStageState',4],67:['SetTextureStageState',4],
   68:['GetSamplerState',4],69:['SetSamplerState',4],
+  75:['SetScissorRect',2],76:['GetScissorRect',2],
   81:['DrawPrimitive',4],82:['DrawIndexedPrimitive',7],
   89:['SetFVF',2],90:['GetFVF',2],91:['CreateVertexShader',3],
   100:['SetStreamSource',5],101:['GetStreamSource',5],104:['SetIndices',2],105:['GetIndices',2],
