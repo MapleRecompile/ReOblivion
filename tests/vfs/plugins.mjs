@@ -1,3 +1,4 @@
+import { pluginFile, listPath } from '../../web/vfs/plugin_file.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -57,4 +58,39 @@ with open_source(Path(os.environ['REOBLIVION_IMAGE']),image=True) as s:
   assert.equal(entry.version,Math.fround(.8));
   assert.equal(entry.master,true);
   assert.deepEqual(entry.masters,[]);
+});
+
+test('optional Plugins.txt follows preview order and has independent read-only cursors',async()=>{
+  const v=mount({'Addon.esp':plugin(false,'Oblivion.esm')});
+  const pluginPlan=await previewPlugins(v,['Addon.esp','Oblivion.esm']);
+  const guest=new Uint8Array(131072), view=new DataView(guest.buffer);
+  const path=65536, out=69000, count=70000;
+  guest.set(Buffer.from(listPath),path);
+  const open=[path,0x80000000,3,0,3,128,0];
+  assert.deepEqual(pluginFile(guest).call('CreateFileA',open),{eax:0xffffffff,error:2});
+  assert.throws(()=>pluginFile(guest,{mount:v,pluginPlan:{...pluginPlan,generation:1}}),/generation/);
+  assert.throws(()=>pluginFile(guest,{mount:v,pluginPlan:{...pluginPlan,ordered:[...pluginPlan.ordered].reverse()}}),/invalid/);
+  const {call,stats}=pluginFile(guest,{mount:v,pluginPlan},{call:()=>2},{call:()=>3});
+  assert.equal(call('GetFileType',[1]),2);
+  assert.equal(call('CloseHandle',[1]),3);
+  assert.ok(call('CreateFileA',[path,0x40000000,...open.slice(2)]).pending);
+  const h=call('CreateFileA',open).eax, h2=call('CreateFileA',open).eax;
+  const expected='Oblivion.esm\r\nAddon.esp\r\n';
+  assert.equal(call('GetFileSize',[h,0]).eax,expected.length);
+  assert.equal(call('GetFileType',[h]).eax,1);
+  const read=(handle,n)=> {
+    assert.equal(call('ReadFile',[handle,out,n,count,0]).eax,1);
+    return Buffer.from(guest.subarray(out,out+view.getUint32(count,true))).toString();
+  };
+  assert.equal(read(h,4),'Obli');
+  assert.equal(read(h2,256),expected);
+  assert.equal(read(h2,256),'');
+  assert.equal(call('SetFilePointer',[h,-5>>>0,0,1]).error,131);
+  assert.equal(read(h,256),expected.slice(4));
+  assert.equal(call('SetFilePointer',[h,-2>>>0,0,2]).eax,expected.length-2);
+  assert.equal(read(h,3),'\r\n');
+  assert.equal(call('CloseHandle',[h]).eax,1);
+  assert.equal(call('ReadFile',[h,out,1,count,0]).error,6);
+  assert.equal(call('CloseHandle',[h2]).eax,1);
+  assert.equal(stats().handles,0);
 });
