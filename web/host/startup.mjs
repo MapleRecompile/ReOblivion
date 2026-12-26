@@ -52,7 +52,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     let eax;
     if (service) {
       const args = Array.from({length:words}, (_,i)=>read(esp+4+4*i));
-      const result = service.call(slot.name,args,thread);
+      const result = service.call(slot.name,args,thread,{start:esp,end:esp+cleanup});
       if (typeof result === 'number') eax=result;
       else {
         if (result.pending) return pending(result.pending);

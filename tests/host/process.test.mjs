@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {processInfo,GAME_DIR} from '../../web/host/process.mjs';
+import {virtualMemory} from '../../web/host/virtual.mjs';
+
+function create() {
+  const guest=new Uint8Array(0x70000);
+  const layout={regions:{
+    virtualAlloc:{startVA:0x30000,endVA:0x70000},
+    heap:{startVA:0x20000,endVA:0x30000},
+    'Oblivion.exe':{startVA:0x10000,endVA:0x20000}
+  }};
+  const virtual=virtualMemory(guest,layout);
+  const process=processInfo(guest,virtual,layout);
+  const call=(name,...args)=>process.call(name,args,1,{start:0x28000,end:0x28010});
+  return {guest,virtual,call};
+}
+test('GUI startup has no redirected handles and validates output before changing guest bytes',()=>{
+  const {guest,call}=create();
+  guest.fill(0xaa);
+  for (const p of [0,0x1fff0,0x27fff,0x28008,0x32000,0xfffffff0])
+    assert.throws(()=>call('GetStartupInfoA',p),RangeError);
+  assert.ok(guest.every(b=>b===0xaa));
+  call('GetStartupInfoA',0x20000);
+  assert.equal(guest[0x20000],68);
+  assert.ok(guest.subarray(0x20001,0x20044).every(b=>b===0));
+  assert.equal(guest[0x20044],0xaa);
+  for (const k of [-10,-11,-12]) assert.equal(call('GetStdHandle',k>>>0).eax,0);
+  assert.equal(call('GetFileType',0).error,6);
+  assert.ok(call('GetFileType',10).pending);
+  assert.equal(call('SetHandleCount',32).eax,32);
+});
+test('command and XP module path share a stable image name, short output has no NUL',()=>{
+  const {guest,call}=create();
+  const path=GAME_DIR+'\\Oblivion.exe', ptr=call('GetCommandLineA').eax;
+  const read=(p,n)=>new TextDecoder().decode(guest.slice(p,p+n));
+  assert.equal(read(ptr,path.length+1),path+'\0');
+  assert.equal(call('GetCommandLineA').eax,ptr);
+  guest.fill(0xaa,0x20000,0x20100);
+  assert.deepEqual(call('GetModuleFileNameA',0,0x20000,8),{eax:8,error:0});
+  assert.equal(read(0x20000,8),path.slice(0,8));
+  assert.equal(guest[0x20008],0xaa);
+  assert.equal(call('GetModuleFileNameA',0x10000,0x20000,260).eax,path.length);
+  assert.equal(read(0x20000,path.length+1),path+'\0');
+  assert.ok(call('GetModuleFileNameA',7,0x20000,260).pending);
+  assert.equal(call('GetCurrentDirectoryA',0,0).eax,GAME_DIR.length+1);
+  assert.equal(call('GetCurrentDirectoryA',256,0x20000).eax,GAME_DIR.length);
+  assert.equal(read(0x20000,GAME_DIR.length+1),GAME_DIR+'\0');
+});
+test('ANSI and UTF-16 environment copies are paired with their owning API',()=>{
+  const {guest,virtual,call}=create();
+  const a=call('GetEnvironmentStrings').eax, w=call('GetEnvironmentStringsW').eax;
+  assert.ok(w && a && w!==a);
+  const read=(p,enc)=>new TextDecoder(enc).decode(guest.slice(p,p+1024)).split('\0\0')[0];
+  const text=read(a,'utf-8');
+  assert.equal(read(w,'utf-16le'),text);
+  assert.ok(text.includes('USERPROFILE=C:\\Documents and Settings\\Player'));
+  assert.equal(call('FreeEnvironmentStringsA',w).error,87);
+  assert.equal(call('FreeEnvironmentStringsW',w).eax,1);
+  assert.equal(call('FreeEnvironmentStringsW',w).error,87);
+  assert.equal(call('FreeEnvironmentStringsA',a).eax,1);
+  assert.equal(virtual.stats().reserved,0);
+});

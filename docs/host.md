@@ -37,3 +37,9 @@
 按 [补译步骤](bulk.md) 构建后运行 `node tests/host/runtime.mjs` 和 `node tools/trace.mjs`。两者默认读取 `build/refined`，也可传入另一个构建目录。前者在 GetStartupInfoA 入口主动拦截，验证 CRT 已实际创建 TLS 索引并把当前线程号写入堆中的线程数据。后者接入全部现有服务，输出最后 12 次事件、栈顶、各符号调用次数与内存统计。日志仅供本地定位，不保存进仓库。
 
 `createRuntime` 每次接收全新的 Wasm 实例。单步限制执行的基本块数，单轮另限制宿主调用次数。耗尽任一预算均可恢复。未实现调用或等待保留栈与返回地址，服务可在就绪后重试。所有运行状态属于实例。当前仅把主线程接入此循环，尚无跨线程调度。
+
+## 进程与环境
+
+当前固定英文 GUI 测试配置使用 `C:\Games\Oblivion\Oblivion.exe`，没有控制台、继承流或附加参数。每次 [GetEnvironmentStringsW](https://learn.microsoft.com/en-us/windows/win32/api/processenv/nf-processenv-getenvironmentstringsw) 返回可配对释放的独立客体副本。不会透传本机环境。命令行保留至进程结束。按 [XP 的文件名截断规则](https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-getmodulefilenamea) 处理主模块，其他模块路径待接入。未连接真实 VFS 句柄，GetFileType 仅处理空或非法句柄。SetHandleCount 仅回送 CRT 的旧式请求值。
+
+集成测试第二个检查点为 0096FD27 发起的 GetStringTypeW。此处已经检查三次标准流查询、两次宽字符转换、环境副本释放和仅余一页命令行分配。文件、目录与运行时变量修改尚待验证。

@@ -1,3 +1,4 @@
+import {processInfo} from './process.mjs';
 import {startupHost,XP_FIXTURE} from './startup.mjs';
 import {threadLocals} from './locals.mjs';
 import {guestHeaps} from './heap.mjs';
@@ -24,7 +25,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, services=
   w.enter(entry);
   locals.attach(1,0);
   const host=startupHost(w,imports,{version,heaps,critical,modules,locals,
-    services:[virtual,codePages(guest),...services]});
+    services:[...services,virtual,codePages(guest),processInfo(guest,virtual,layout)]});
   const calls=new Map();
   const stops=['budget','returned','import','unmapped','invalid','int3','rdtsc','cpuid','seh','div-error','unexpected-return'];
   function step(budget=4096) {

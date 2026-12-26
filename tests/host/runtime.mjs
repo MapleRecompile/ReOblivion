@@ -8,8 +8,9 @@ const file=async name=>JSON.parse(await readFile(new URL(name+'.json',dir)));
 const {instance:{exports:w}}=await WebAssembly.instantiate(
   await readFile(join(process.argv[2]??'build/refined','oblivion.wasm')),{});
 const layout=await file('layout'), imports=await file('imports');
+let halt='GetStartupInfoA';
 const checkpoint={
-  words:name=>name==='GetStartupInfoA'?1:undefined,
+  words:name=>name===halt?(halt==='GetStartupInfoA'?1:4):undefined,
   call:()=>({pending:'checkpoint'})
 };
 const runtime=createRuntime(w,{layout,imports,services:[checkpoint]});
@@ -32,3 +33,14 @@ const ptr=runtime.locals.call('TlsGetValue',[index],1).eax;
 assert.ok(ptr>Number(layout.regions.heap.startVA) && ptr<Number(layout.regions.heap.endVA));
 assert.equal(get(ptr),1);
 console.log('CRT main thread local storage initialized, checked pending call and budget resume');
+halt='GetStringTypeW';
+const locale=runtime.run();
+assert.equal(locale.reason,'checkpoint');
+assert.equal(get(locale.esp),0x96fd3b);
+const after=runtime.stats();
+assert.equal(after.calls['kernel32.dll!GetStdHandle'],3);
+assert.equal(after.calls['kernel32.dll!WideCharToMultiByte'],2);
+assert.equal(after.calls['kernel32.dll!FreeEnvironmentStringsW'],1);
+assert.equal(after.virtual.allocations,1);
+assert.equal(after.virtual.committed,4096);
+console.log('CRT stdio and command line accepted, environment copy freed');

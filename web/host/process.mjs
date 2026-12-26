@@ -1,0 +1,84 @@
+// All guest-visible paths and variables come from this deterministic profile.
+// Never copy the host command line, environment, paths or native handles.
+const contracts=new Map(Object.entries({
+  GetStartupInfoA:1,GetStdHandle:1,GetFileType:1,SetHandleCount:1,GetCommandLineA:0,
+  GetEnvironmentStringsW:0,GetEnvironmentStrings:0,
+  FreeEnvironmentStringsW:1,FreeEnvironmentStringsA:1,
+  GetModuleFileNameA:3,GetCurrentDirectoryA:2
+}));
+export const GAME_DIR='C:\\Games\\Oblivion';
+const exe=GAME_DIR+'\\Oblivion.exe';
+const environment=[
+  'APPDATA=C:\\Documents and Settings\\Player\\Application Data',
+  'PATH=C:\\WINDOWS\\system32;C:\\WINDOWS',
+  'SystemRoot=C:\\WINDOWS',
+  'TEMP=C:\\Temp',
+  'USERPROFILE=C:\\Documents and Settings\\Player',
+  'windir=C:\\WINDOWS','',''
+].join('\0');
+
+export function processInfo(guest,virtual,layout) {
+  const allocations=new Map();
+  const image=layout.regions['Oblivion.exe'];
+  let command=0;
+  function allocate(text,wide) {
+    const size=text.length*(wide?2:1);
+    const result=virtual.call('VirtualAlloc',[0,size,0x3000,4]);
+    if (!result.eax) return result;
+    for (let i=0;i<text.length;i++) guest[result.eax+i*(wide?2:1)]=text.charCodeAt(i);
+    return result;
+  }
+  function call(name,[a,b,c],thread,frame) {
+    function output(p,size) {
+      if (frame && p<frame.end && p+size>frame.start) throw RangeError('overlapping call frame');
+      if (!virtual.writable(p,size) && !(p>=Number(image.startVA) && p+size<=Number(image.endVA)))
+        throw RangeError('invalid process output');
+      return guest.subarray(p,p+size);
+    }
+    switch (name) {
+      case 'GetStartupInfoA': {
+        const info=output(a,68);
+        info.fill(0);
+        info[0]=68;
+        return {eax:0};
+      }
+      case 'SetHandleCount': return {eax:a}; // Legacy CRT hint, no DOS handle limit.
+      case 'GetFileType':
+        return a===0 || a===0xffffffff ? {eax:0,error:6} : {pending:'unknown file handle'};
+      case 'GetStdHandle':
+        // GUI process without an attached console or inherited streams.
+        return [-10,-11,-12].includes(a|0) ? {eax:0} : {eax:0xffffffff,error:6};
+      case 'GetCommandLineA': {
+        if (command) return {eax:command};
+        const result=allocate(exe+'\0',false);
+        command=result.eax;
+        return result;
+      }
+      case 'GetEnvironmentStringsW': case 'GetEnvironmentStrings': {
+        const wide=name.endsWith('W');
+        const result=allocate(environment,wide);
+        if (result.eax) allocations.set(result.eax,wide);
+        return result;
+      }
+      case 'FreeEnvironmentStringsW': case 'FreeEnvironmentStringsA': {
+        if (allocations.get(a)!==name.endsWith('W')) return {eax:0,error:87};
+        const result=virtual.call('VirtualFree',[a,0,0x8000]);
+        if (result.eax) allocations.delete(a);
+        return result;
+      }
+      case 'GetModuleFileNameA': {
+        if (a && a!==Number(image.startVA)) return {pending:'unknown module path'};
+        if (!c) return {eax:0,error:0};
+        const n=Math.min(c,exe.length+1);
+        output(b,n).set(new TextEncoder().encode((exe+'\0').slice(0,n)));
+        return c<=exe.length?{eax:c,error:0}:{eax:exe.length};
+      }
+      case 'GetCurrentDirectoryA':
+        if (a<=GAME_DIR.length) return {eax:GAME_DIR.length+1};
+        output(b,GAME_DIR.length+1).set(new TextEncoder().encode(GAME_DIR+'\0'));
+        return {eax:GAME_DIR.length};
+      default: throw Error('unexpected process service');
+    }
+  }
+  return {words:name=>contracts.get(name),call};
+}

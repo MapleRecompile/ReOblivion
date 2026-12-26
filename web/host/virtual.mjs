@@ -149,7 +149,7 @@ export function virtualMemory(guest, layout) {
     return handlers[name](args);
   }
   return {
-    words: name => signatures.get(name), call,
+    words: name => signatures.get(name), call, writable,
     stats: () => ({ capacity, reserved, committed, free: capacity - reserved,
       peakReserved, peakCommitted, allocations })
   };
