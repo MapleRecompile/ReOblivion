@@ -1523,5 +1523,10 @@
     "kind": "spline-float",
     "sourceRva": "0x0035ea31",
     "evidence": "The single and multi-input float blend paths invoke slot 23. Compressed float splines pass the normalized time, one output component, basis and quantization parameters to 007874D0."
+  },
+  {
+    "kind": "list-children",
+    "sourceRva": "0x003335BB",
+    "evidence": "The bhkListShape link pass builds the 28-byte runtime list, calls slot 8 for the first key, writes a filter to the second word of each eight-byte pair and advances via slot 9. Slots 10 and 11 read the child and filter."
   }
 ]

@@ -1263,3 +1263,25 @@ def spline_float(image,row,ins):
         ('mov','ecx, dword ptr [esi + 0x14]'),('call','0x7874d0'),
         ('mov','dword ptr [esi + 8], eax'),('ret','0xc')],'bad compressed scalar update')
     return stream_slots(image,ins,{0x386290:'NiBSplineCompFloatInterpolator'},23)
+
+
+def list_children(image,row,ins):
+    require(int(row['sourceRva'],16)==0x3335bb and
+            [ins(a) for a in (0x33355d,0x33357c,0x33358f,0x3335b1,0x3335bb,0x3335c1,
+                              0x3b609e,0x3b60a5,0x3b60a8,0x3b60ba,0x3b5f4b)]==[
+        ('push','0x1c'),('call','0x7b6090'),('call','dword ptr [edx + 0x20]'),
+        ('call','0x7b5f40'),('call','dword ptr [eax + 0x24]'),('jb','0x7335a3'),
+        ('mov','dword ptr [esi], 0xa4b0ac'),('mov','dword ptr [esi + 0x10], eax'),
+        ('mov','dword ptr [esi + 0x14], eax'),('call','0x7b5f60'),
+        ('mov','dword ptr [eax + edx*8 + 4], ecx')],'bad list child filter loop')
+    slots=[word(image.data,0x64b0ac+4*i)-BASE for i in range(12)]
+    require(slots==[0x3b5e30,0x3b5ff0,0x402360,0x3b5e80,0x4076d0,0x4073e0,
+                    0x4077e0,0x1300c0,0x418730,0x3b5f00,0x3b5f20,0x3b5f30] and
+            image.data[0x64b0dc:0x64b0ee]==b'hkConvexListShape\0','bad runtime shape list table')
+    ops={a-BASE:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[0x3b5f00:0x3b5f3e],0x7b5f00)}
+    require([ops.get(a) for a in (0x3b5f04,0x3b5f07,0x3b5f08,0x3b5f0a,0x3b5f0c,0x3b5f0f,
+                                 0x3b5f27,0x3b5f2a,0x3b5f37,0x3b5f3b)]==[
+        ('mov','edx, dword ptr [ecx + 0x14]'),('inc','eax'),('cmp','eax, edx'),('jl','0x7b5f0f'),
+        ('or','eax, 0xffffffff'),('ret','4'),('mov','eax, dword ptr [eax + ecx*8]'),
+        ('ret','8'),('mov','eax, dword ptr [eax + ecx*8 + 4]'),('ret','4')],'bad shape list access')
+    return sorted(slots)

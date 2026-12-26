@@ -2760,6 +2760,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_list_children(self):
+        from tools.analyze.nif import list_children
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='list-children')
+        spans=[(0x33355d,0x333581),(0x333581,0x3335c3),(0x3b6090,0x3b60bf),(0x3b5f40,0x3b5f52)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return list_children(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),sorted([0x3b5e30,0x3b5ff0,0x402360,0x3b5e80,0x4076d0,0x4073e0,0x4077e0,0x1300c0,0x418730,0x3b5f00,0x3b5f20,0x3b5f30]))
+        for at in (0x33355e,0x33357d,0x3335bd,0x3b60a0,0x64b0d0,0x64b0dc,0x3b5f06,0x3b5f0b,0x3b5f28,0x3b5f3a,0x3b5f4e):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
