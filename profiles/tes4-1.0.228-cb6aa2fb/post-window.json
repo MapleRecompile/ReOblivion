@@ -1376,5 +1376,10 @@
     "kind": "loading-forms",
     "sourceRva": "0x000EFBB3",
     "evidence": "0059F529 calls the form filter at 004EFB70. The unsigned type range 30..35 hex selects six entries at 004EFC90 after saving EBP and EDI."
+  },
+  {
+    "kind": "scene-list-release",
+    "sourceRva": "0x0046709B",
+    "evidence": "The list pop at 00867040 retains node+8 and dispatches slot +8. The two embedded lists initialized at 0086B124 and 0086B15E share a release and pool return."
   }
 ]

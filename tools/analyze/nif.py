@@ -741,3 +741,33 @@ def strip_submissions(image,row,ins):
                     require(d[start+a:start+b]==d[ref+a:ref+b],'different strip wrapper')
                 entries.append(start)
     return entries
+
+
+def scene_list_release(image,row,ins):
+    site=int(row['sourceRva'],16)
+    d=image.data
+    require(site==0x46709b and
+            [ins(r) for r in (0x467064,0x467067,0x46706c,0x467079,0x467084,0x467088,
+                              0x46708e,0x467090,0x467091,site,site+3,site+6,site+9)]==[
+                ('mov','ebp, dword ptr [edi + 4]'),('mov','eax, dword ptr [ebp]'),
+                ('mov','dword ptr [edi + 4], eax'),('mov','esi, dword ptr [ebp + 8]'),
+                ('lea','eax, [esi + 4]'),('call','dword ptr [0x9eb078]'),
+                ('mov','edx, dword ptr [edi]'),('push','ebp'),('mov','ecx, edi'),
+                ('call','dword ptr [edx + 8]'),('mov','ecx, dword ptr [edi + 0xc]'),
+                ('dec','ecx'),('mov','dword ptr [edi + 0xc], ecx')],'bad list pop')
+    for base,store,table,dtor in [(0xe4,0x46b124,0xa58d98,0x8671c0),(0x134,0x46b15e,0xa58db0,0x8671e0)]:
+        require(ins(store)==('mov',f'dword ptr [esi + {base:#x}], {table:#x}') and
+                [ins(store-18+6*i) for i in range(3)]==[
+                    ('mov',f'dword ptr [esi + {base+offset:#x}], ebx') for offset in (12,4,8)] and
+                [word(d,table-BASE+i) for i in (0,4,8)]==[dtor,0x4f1fe0,0x86a430],
+                'bad scene list table')
+    start=0x46a430
+    code={a-BASE-start:(op,arg) for a,_,op,arg in
+          image.md.disasm_lite(d[start:start+64],BASE+start)}
+    require([code.get(i) for i in (3,7,12,14,16,20,28,36,40,42,49,50,53,61)]==[
+        ('mov','edi, dword ptr [esp + 0x10]'),('mov','esi, dword ptr [edi + 8]'),
+        ('mov','ebx, ecx'),('je','0x86a461'),('lea','eax, [esi + 4]'),
+        ('call','dword ptr [0x9eb07c]'),('jne','0x86a45a'),('push','1'),
+        ('call','dword ptr [edx]'),('mov','dword ptr [edi + 8], 0'),('push','edi'),
+        ('lea','ecx, [ebx + 0xc]'),('call','0x444d40'),('ret','4')],'bad scene list release')
+    return [start]
