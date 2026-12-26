@@ -59,3 +59,30 @@ test('peak ranges preserve file gaps and ignore access order, earlier pages and 
   snapshot.firstUse.peak.ranges.textures[0][0]=99;
   assert.equal(trace.snapshot().firstUse.peak.ranges.textures[0][0],5);
 });
+
+test('two cold loading traces identify identical peak page sets across presentation jitter',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const report=JSON.parse(await readFile(new URL('../../reports/tes4-1.0.228-cb6aa2fb/support-local-trace.json',import.meta.url)));
+  const {repeat,pageReuse:{firstUse:{peak,intervals}}}=report;
+  assert.equal(report.wasmSha256,repeat.wasmSha256);
+  assert.deepEqual(peak.ranges,repeat.peak.ranges);
+  assert.equal(intervals[peak.present-1],Math.max(...intervals));
+  for (const current of [peak,repeat.peak]) {
+    assert.equal(current.pages,219);
+    assert.equal(Object.values(current.files).reduce((n,k)=>n+k,0),current.pages);
+    for (const [name,count] of Object.entries(current.files)) {
+      let previous=-1,total=0;
+      for (const [index,length] of current.ranges[name]) {
+        assert.ok(index>previous && length>0);
+        previous=index+length;
+        total+=length;
+      }
+      assert.equal(total,count);
+    }
+  }
+  for (const run of [report,repeat]) {
+    assert.equal(run.stop.pc,'0x7d3d00');
+    assert.equal((run.frames??run).strips,run.presentCalls-run.startPresent);
+    assert.ok((run.frames??run).nullStageDraws>0);
+  }
+});
