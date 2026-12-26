@@ -1174,5 +1174,10 @@
     "kind": "component-switch",
     "sourceRva": "0x0015C117",
     "evidence": "The ten-entry selector map has an alternate incoming edge from the cleanup for EBX == 7. Both paths reach the same map and all cases update the type byte at +0x20."
+  },
+  {
+    "kind": "actor-values",
+    "sourceRva": "0x0010F547",
+    "evidence": "The unsigned guard covers values 0..39 across a saved ESI. The 17 targets include eight numbered attribute reads at +0x88 and a shared zero-result epilogue."
   }
 ]

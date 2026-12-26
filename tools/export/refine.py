@@ -755,6 +755,32 @@ def region_elements(image,row,ins):
     return [0x9db30]
 
 
+def actor_values(image,graph,ins):
+    # Saving ESI preserves the unsigned compare flags. The byte map has a
+    # separate zero-result arm for in-range values with no base attribute.
+    require(ins(0x10f530)==('mov','edx, dword ptr [esp + 4]') and
+            ins(0x10f534)==('xor','eax, eax') and ins(0x10f536)==('cmp','edx, 0x27') and
+            ins(0x10f539)==('push','esi') and ins(0x10f53a)==('ja','0x50f66e') and
+            ins(0x10f540)==('movzx','esi, byte ptr [edx + 0x50f6c8]') and
+            ins(0x10f547)==('jmp','dword ptr [esi*4 + 0x50f684]') and
+            ins(0x10f67f)==('pop','esi') and ins(0x10f680)==('ret','4'),'bad actor value guard')
+    table,index,end=0x10f684,0x10f6c8,0x10f6f0
+    targets=[0x10f5c6,0x10f576,0x10f5da,0x10f54e,0x10f5b2,0x10f562,0x10f59e,0x10f58a,
+             0x10f5ee,0x10f611,0x10f601,0x10f621,0x10f67f,0x10f632,0x10f641,0x10f650,0x10f65f]
+    require(not any(graph.sizes[table:end]) and
+            image.data[index:end]==bytes(range(12))+bytes([12])*21+bytes([13,14,15,16,12,12,12]) and
+            [word(image.data,i)-BASE for i in range(table,index,4)]==targets,'bad actor value table')
+    for key,r in enumerate(targets[:8]):
+        ops=image.md.disasm_lite(image.data[r:r+20],BASE+r)
+        require([(op,arg) for _,_,op,arg in ops]==[
+            ('push',str(key)),('add','ecx, 0x88'),('call','0x4627b0'),
+            ('movzx','eax, al'),('pop','esi'),('ret','4')],'bad base attribute accessor')
+    graph.sizes[table:end]=bytes([TABLE])*(end-table)
+    for r in targets:
+        if r!=0x10f67f:
+            graph.add(r,'actor-values',0x10f547)
+
+
 def component_switch(image,graph,ins):
     # The extra entry after the unsigned range check is only reachable
     # when EBX == 7. Both cleanup calls preserve the nonvolatile EBX.
@@ -977,6 +1003,10 @@ def extend(image,mapping,seeds):
             require(menus is None,'duplicate menu factory')
             menus=menu_factory(image,g,seed,original_instructions(image,starts,mapping))
             id_call=int(seed['idCallRva'],16)
+            continue
+        if seed['kind']=='actor-values':
+            require(seed['sourceRva']=='0x0010F547','unexpected actor value switch')
+            actor_values(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='component-switch':
             require(seed['sourceRva']=='0x0015C117','unexpected component switch')
