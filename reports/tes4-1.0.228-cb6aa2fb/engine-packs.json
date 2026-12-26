@@ -1,0 +1,22 @@
+[
+  {
+    "blockBytes": 262144,
+    "blocks": 306,
+    "catalog": "dd0a86aca561d1018720bd052880762669400391ee9f3c46cf264d5704d3f72b",
+    "catalogBytes": 44302,
+    "encodedBytes": 15761654,
+    "objects": 1,
+    "wasmBytes": 80169350,
+    "wasmSha256": "1500a933eb778efabbf942aa9e7d72d61ea77ae9f6d39028a43060932d3062d9"
+  },
+  {
+    "blockBytes": 1048576,
+    "blocks": 77,
+    "catalog": "bb74234b360752c298172025133fb23964cb43eee9356ad16a52f4dde011d782",
+    "catalogBytes": 11378,
+    "encodedBytes": 15223993,
+    "objects": 1,
+    "wasmBytes": 80169350,
+    "wasmSha256": "1500a933eb778efabbf942aa9e7d72d61ea77ae9f6d39028a43060932d3062d9"
+  }
+]
