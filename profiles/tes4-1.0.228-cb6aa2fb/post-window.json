@@ -224,5 +224,14 @@
     "kind": "texture-formats",
     "rva": "0x002C8371",
     "evidence": "The format loop enters with EBX zero and returns to 006C8371 via JB after comparison with 22. Both guards bound the 23-entry table at 006C88EC, with two duplicate slots. Each populated format is checked against the active adapter at 006C88C0."
+  },
+  {
+    "kind": "ni-table",
+    "class": "NiSourceTexture",
+    "tableVA": "0x00A39DA8",
+    "entries": 24,
+    "sourceRva": "0x002F36D0",
+    "crtRva": "0x005CA230",
+    "evidence": "After querying the texture formats, 006F39A4 dispatches slot +5C on a source texture. The method calls the active renderer at slot +104."
   }
 ]
