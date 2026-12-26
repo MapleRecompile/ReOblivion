@@ -1,0 +1,142 @@
+{
+  "candidates": 31216,
+  "cfgSha256": "07332954e67724083bd822f1b1808767d7cbf70d680657609427121235b5d2e3",
+  "emcc": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 7.0.5 (8a4769663e53a3b44b1da03809cb079b45e032a4)",
+  "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
+  "optimization": "-O2",
+  "profile": "tes4-1.0.228-cb6aa2fb",
+  "tiers": [
+    {
+      "acceptedSha256": "771160385c3aa076246786fbc3cb66e34218ad1d942d205a19bb9992eae8e13c",
+      "blocks": 100,
+      "buildMs": 326.31,
+      "engine": {
+        "compileMs": 0.142,
+        "node": "v25.6.0",
+        "v8": "14.1.146.11-node.19",
+        "validateMs": 0.097
+      },
+      "firstRva": 4106,
+      "functions": 87,
+      "generationMs": 11.77,
+      "lastRva": 12911,
+      "peakRssBytes": 65617920,
+      "rejected": [
+        {
+          "reason": "external divide error path",
+          "rva": 10799
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 10822
+        }
+      ],
+      "sourceBytes": 55631,
+      "wasmBytes": 11326
+    },
+    {
+      "acceptedSha256": "c547a41905de33838fa618d8dfb6aa7ac11edc3793280bb97443da0c423b7512",
+      "blocks": 1000,
+      "buildMs": 945.49,
+      "engine": {
+        "compileMs": 0.318,
+        "node": "v25.6.0",
+        "v8": "14.1.146.11-node.19",
+        "validateMs": 0.234
+      },
+      "firstRva": 4106,
+      "functions": 544,
+      "generationMs": 122.74,
+      "lastRva": 134444,
+      "peakRssBytes": 137084928,
+      "rejected": [
+        {
+          "reason": "external divide error path",
+          "rva": 10799
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 10822
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 72804
+        }
+      ],
+      "sourceBytes": 635602,
+      "wasmBytes": 107319
+    },
+    {
+      "acceptedSha256": "2bde8b4da24feb74b3b23e6050e6300f1e15bad871ed0607b66292a08403def6",
+      "blocks": 10000,
+      "buildMs": 8215.38,
+      "engine": {
+        "compileMs": 1.629,
+        "node": "v25.6.0",
+        "v8": "14.1.146.11-node.19",
+        "validateMs": 1.405
+      },
+      "firstRva": 4106,
+      "functions": 4839,
+      "generationMs": 1339.06,
+      "lastRva": 2004730,
+      "peakRssBytes": 848396288,
+      "rejected": [
+        {
+          "reason": "external divide error path",
+          "rva": 10799
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 10822
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 72804
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 224424
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 338864
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 434832
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 726792
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 749710
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 795487
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 795567
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 1062673
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 1387632
+        },
+        {
+          "reason": "external divide error path",
+          "rva": 1997489
+        }
+      ],
+      "sourceBytes": 7144343,
+      "wasmBytes": 1255726
+    }
+  ]
+}
