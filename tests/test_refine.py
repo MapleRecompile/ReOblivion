@@ -2306,6 +2306,22 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_candidate_array(self):
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='candidate-array')
+        spans=[(0x1080,0x10b0),(0xdb846,0xdb861)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0xdaca0,0xdb846))
+        for at in (0x108b,0x10a3,0x10a5,0xdb847,0xdb84c,0xdb84e,0xdb852,0xdb853,0xdb858,
+                   0xdb85d,0xdaca1,0xdaca4,0xdacaa,0xdacae,0xdacaf):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

@@ -327,6 +327,17 @@ def verify_seed(image,row,starts,mapping):
                 ins(0x562f7f)==('call','dword ptr [ebp + 0x14]') and
                 [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+8],BASE+pc)]==[
                     ('push','0x25'),('call','0x4b4310'),('ret','')],'bad table array initialization')
+    elif row['kind']=='candidate-array':
+        verify_element_loop(ins)
+        require(pc==0xdaca0 and source==0xdb846 and
+                [ins(source+i) for i in (0,5,7,9,13,14,22)]==[
+                    ('push','0x4daca0'),('push','5'),('push','8'),('lea','ecx, [esp + 0x54]'),
+                    ('push','ecx'),('mov','dword ptr [esp + 0x2c], 0x7f7fffff'),('call','0x401080')],
+                'bad stack candidate array')
+        require([i[2:] for i in image.md.disasm_lite(image.data[pc:pc+16],BASE+pc)]==[
+                    ('mov','eax, ecx'),('mov','dword ptr [eax], 0'),
+                    ('mov','dword ptr [eax + 4], 0x7f7fffff'),('ret','')],
+                'bad candidate initializer')
     elif row['kind']=='effect-comparator':
         require(pc==0x28ac80 and source==0x278790 and
                 ins(source)==ins(0x28b1c5)==('push',hex(BASE+pc)) and

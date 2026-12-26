@@ -26,3 +26,20 @@ for (const count of [0,1,2,524,4096]) {
   assert.deepEqual(bytes,expected);
 }
 console.log('BSA array constructor preserves hash words, stack, saved registers and guards');
+
+// The scene path uses the same helper on a five-element stack array.
+// Enter at the actual push sequence so a wrong count or stride is visible.
+w.enter(0x4db846);
+const sp=regs[4]-256;
+regs[4]=sp;
+const area=new Uint8Array(w.memory.buffer,w.guest()+sp+0x40,56);
+area.fill(0xad);
+const expected=area.slice(),words=new DataView(expected.buffer);
+for (let i=0;i<5;i++) {
+  words.setUint32(8+8*i,0,true);
+  words.setUint32(12+8*i,0x7f7fffff,true);
+}
+for (let i=0;i<48 && w.pc()!==0x4db861;i++) assert.equal(w.run(1),0);
+assert.deepEqual([w.pc(),regs[4],view.getUint32(sp+0x1c,true)],[0x4db861,sp,0x7f7fffff]);
+assert.deepEqual(area,expected);
+console.log('five translated candidate pairs preserve stack guards');

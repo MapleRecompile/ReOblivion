@@ -1387,5 +1387,11 @@
     "sourceRva": "0x00278790",
     "rva": "0x0028AC80",
     "evidence": "00678790 and 0068B1C5 pass the same second argument to sorted insertion at 00605590. Its callback compares two formatted effect keys and returns a signed result."
+  },
+  {
+    "kind": "candidate-array",
+    "sourceRva": "0x000DB846",
+    "rva": "0x000DACA0",
+    "evidence": "004DB85C uses the CRT element loop with five 8-byte stack entries. Callback 004DACA0 initializes each pointer and float to null and FLT_MAX."
   }
 ]
