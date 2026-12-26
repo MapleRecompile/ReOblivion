@@ -2,7 +2,7 @@ import {GAME_DIR} from '../host/process.mjs';
 import {saveDir} from './profile.mjs';
 import {relative} from './readonly.mjs';
 
-const words=new Map([['FindFirstFileA',2],['FindNextFileA',2],['FindClose',1]]);
+const words=new Map([['FindFirstFileA',2],['FindNextFileA',2],['FindClose',1],['GetFileAttributesExA',3]]);
 const base=GAME_DIR.replaceAll('\\','/').toLowerCase()+'/';
 const saveSearch=saveDir.replaceAll('\\','/').toLowerCase()+'/*.ess';
 const invalid=0xffffffff;
@@ -24,16 +24,14 @@ export function fileSearch(guest,{mount,pluginPlan}={}) {
   const handles=new Map(), modified=new Map();
   let next=0x63000000;
   for (const row of pluginPlan?.ordered??[]) modified.set('data/'+row.key,row.modifiedMs);
-  function call(name,[arg,dest],thread,frame) {
+  function call(name,[arg,dest,out],thread,frame) {
     function check(p,n) {
       if (p<65536 || p+n>guest.length || (frame && p<frame.end && p+n>frame.start))
         throw RangeError('invalid search buffer');
     }
-    function emit(row) {
-      check(dest,recordBytes);
-      const leaf=row.path.split('/').at(-1);
-      if (!/^[ -~]{1,255}$/.test(leaf)) return false;
-      const output=new Uint8Array(recordBytes), v=new DataView(output.buffer);
+    // WIN32_FILE_ATTRIBUTE_DATA matches the first 36 bytes of WIN32_FIND_DATAA.
+    function attributes(row,size) {
+      const output=new Uint8Array(size), v=new DataView(output.buffer);
       v.setUint32(0,row.directory?16:32,true);
       const ms=modified.get(row.path.toLowerCase()) ??
         (row.fatTime!=null?fatMillis(row.fatTime):undefined);
@@ -42,22 +40,46 @@ export function fileSearch(guest,{mount,pluginPlan}={}) {
         v.setUint32(28,Math.floor(row.bytes/4294967296),true);
         v.setUint32(32,row.bytes%4294967296,true);
       }
+      return output;
+    }
+    function emit(row) {
+      check(dest,recordBytes);
+      const leaf=row.path.split('/').at(-1);
+      if (!/^[ -~]{1,255}$/.test(leaf)) return false;
+      const output=attributes(row,recordBytes);
       output.set(new TextEncoder().encode(leaf),44);
       guest.set(output,dest);
       return true;
     }
-    if (name==='FindFirstFileA') {
+    const stat=name==='GetFileAttributesExA';
+    if (stat || name==='FindFirstFileA') {
+      const fail=error=>({eax:stat?0:invalid,error});
+      if (stat && dest!==0) return fail(87);
       if (!mount) return {pending:'missing search mount'};
       check(arg,1);
       const bytes=guest.subarray(arg,arg+260), n=bytes.indexOf(0);
-      if (n<0) return {eax:invalid,error:206};
+      if (n<0) return fail(206);
       check(arg,n+1);
       let path=String.fromCharCode(...bytes.subarray(0,n)).replaceAll('\\','/').toLowerCase();
       // This isolated, read-only profile starts with an empty Saves directory.
       // Never enumerate the installation or a host directory for player saves.
-      if (path===saveSearch) return {eax:invalid,error:2};
+      if (!stat && path===saveSearch) return {eax:invalid,error:2};
       if (path.startsWith(base)) path=path.slice(base.length);
       if (path.startsWith('./')) path=path.slice(2);
+      if (stat) {
+        // Resolve exactly the guest path. A failed root lookup leaves
+        // Data and archive fallback to the original resource manager.
+        if (!path || /[*?]/.test(path)) return fail(123);
+        if (!/^[ -~]+$/.test(path)) return {pending:'non-ASCII attribute path'};
+        try { relative(path); } catch { return fail(123); }
+        if (!mount.has(path)) {
+          const parent=path.slice(0,Math.max(0,path.lastIndexOf('/')));
+          return fail(parent && (!mount.has(parent) || !mount.stat(parent).directory)?3:2);
+        }
+        check(out,36);
+        guest.set(attributes(mount.stat(path),36),out);
+        return {eax:1};
+      }
       const i=path.lastIndexOf('/'), dir=path.slice(0,Math.max(0,i)), mask=path.slice(i+1);
       // A bare dependency name probes the working directory first. Never
       // redirect it into Data or treat a drive-rooted path as a relative one.

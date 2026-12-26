@@ -80,3 +80,31 @@ test('fresh player save search is empty and restricted to the virtual profile',(
   assert.ok(guest.subarray(dest,dest+320).every(b=>b===0x55));
   assert.equal(count(),0);
 });
+
+test('extended attributes match the find record without reading contents or allocating handles',()=>{
+  const {guest,call,words,dest,search,count}=fixture();
+  const api='GetFileAttributesExA',out=dest+512;
+  assert.equal(words(api),3);
+  function stat(path,level=0,ptr=out,frame) {
+    guest.set(Buffer.from(path+'\0'),65536);
+    return call(api,[65536,level,ptr],1,frame);
+  }
+  for (const path of ['Data/Alpha.bsa','Data/Extra.esp','Data/Sub']) {
+    const h=search(path).eax;
+    assert.equal(call('FindClose',[h]).eax,1);
+    assert.deepEqual(stat('C:\\Games\\Oblivion\\'+path.toUpperCase()),{eax:1});
+    assert.deepEqual(guest.slice(out,out+36),guest.slice(dest,dest+36));
+    assert.equal(guest[out-1],0x55);
+    assert.equal(guest[out+36],0x55);
+  }
+  const before=guest.slice(out,out+36);
+  assert.deepEqual(stat('Data/no.esp'),{eax:0,error:2});
+  assert.deepEqual(stat('Meshes/Characters/Imperial/HeadHuman.egm'),{eax:0,error:3});
+  assert.deepEqual(stat('Data/Alpha.bsa',1),{eax:0,error:87});
+  for (const path of ['Data/*.esp','../Data/Alpha.bsa','Z:/Data/Alpha.bsa','Data//file'])
+    assert.deepEqual(stat(path),{eax:0,error:123});
+  assert.throws(()=>stat('Data/Alpha.bsa',0,guest.length-35),RangeError);
+  assert.throws(()=>stat('Data/Alpha.bsa',0,out,{start:out+35,end:out+52}),RangeError);
+  assert.deepEqual(guest.slice(out,out+36),before);
+  assert.equal(count(),0);
+});
