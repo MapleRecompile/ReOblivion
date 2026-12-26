@@ -10,7 +10,7 @@ import argparse
 
 from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
-from tools.analyze.evidence import DATA, inside, word, vtable, crt_seeds
+from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.build_client import snapshot
 from tools.export import bulk, probe
@@ -51,6 +51,19 @@ def verify_seed(image,row,starts,mapping):
                 ins(source+5)==('test','eax, eax') and ins(source+7)==('je',hex(BASE+call+3)) and
                 ins(source+9)==('push','dword ptr [esp + 4]') and call==source+13 and
                 ins(call)==('call','eax') and ins(call+2)==('pop','ecx'),'initial callback mismatch')
+    elif row['kind']=='singleton-vtable':
+        getter=int(row['getterRva'],16)
+        ptr=int(row['pointerVA'],16)
+        obj=int(row['objectVA'],16)
+        table=int(row['tableVA'],16)
+        require(ins(source)==('call',hex(BASE+getter)) and
+                ins(getter)==('mov',f'eax, dword ptr [{ptr:#x}]') and ins(getter+5)==('ret','') and
+                ins(source+5)==('mov','edx, dword ptr [eax]') and
+                ins(source+7)==('mov','ecx, eax') and ins(source+9)==('jmp','dword ptr [edx]') and
+                all(inside(DATA,r-BASE,4) and r%4==0 for r in (ptr,obj)) and
+                inside(RDATA,table-BASE,4) and table%4==0 and
+                word(image.data,ptr-BASE)==obj and word(image.data,obj-BASE)==table and
+                word(image.data,table-BASE)==BASE+pc,'unverified singleton receiver')
     elif row['kind']=='argument':
         require(ins(source)==('push',hex(BASE+pc)),'argument evidence mismatch')
     else:
@@ -288,14 +301,15 @@ def dynamic_driver(driver,layout):
         f'(({guard}) || (target >= dynamic_base() && target < dynamic_base()+65536u))')
 
 
-def refine(src,dest):
+def refine(src,dest,post=False):
     manifest=snapshot(src)
-    require(manifest['scope']=='discovered-cfg' and not manifest.get('observedSha256'),'expected A4 baseline')
+    require(manifest['scope']=='discovered-cfg' and bool(manifest.get('observedSha256'))==post
+            and not manifest.get('postWindowSha256'),'unexpected source stage')
     require(probe.sha(ROOT/'analysis'/PROFILE/'cfg.json')==manifest['cfgSha256'],'changed CFG')
     image,kit,path=pe.load()
     from recompcore.translate import translate_block
     require(image.core_module.digest==manifest['executable'],'different executable')
-    source=pe.CONFIG/'observed.json'
+    source=pe.CONFIG/('post-window.json' if post else 'observed.json')
     seeds=json.loads(source.read_text())
     mapping=json.loads((src/'source-map.json').read_bytes())
     blocks=extend(image,mapping,seeds)
@@ -305,7 +319,7 @@ def refine(src,dest):
         units[row['unit']].append(int(k,16))
     keys=sorted(min(group) for group in units.values())
     stops=json.loads((src/'stops.json').read_bytes())
-    queries=list(cpu_continuations(image,mapping,stops))
+    queries=[] if post else list(cpu_continuations(image,mapping,stops))
     replaced={r for r,*_ in queries if pe.hx(r) in mapping}
     additions=defaultdict(list)
     for row in blocks+queries:
@@ -339,8 +353,10 @@ def refine(src,dest):
             require(unit==name or key not in dispatch_keys,'overlapping unit')
             dispatch_keys.add(key)
             touched.append(unit)
-    touched=sorted(set(touched)|lower_frames(image,mapping,dest,stops))
-    require(sum(reason in (6,7) for reason in stops.values())==len(queries)-len(replaced),
+    if not post:
+        touched=sorted(set(touched)|lower_frames(image,mapping,dest,stops))
+        manifest['cpuContinuations']=len(queries)-len(replaced)
+    require(sum(reason in (6,7) for reason in stops.values())==manifest['cpuContinuations'],
             'missing CPU continuation')
     (dest/'dispatch.inc').write_text(bulk.dispatch(sorted(dispatch_keys)))
     with (dest/'source-map.json').open('w') as stream:
@@ -349,14 +365,16 @@ def refine(src,dest):
             if n: stream.write(',\n')
             stream.write(json.dumps(k)+':'+json.dumps(mapping[k],separators=(',',':')))
         stream.write('\n}\n')
-    layout=json.loads((pe.CONFIG/'layout.json').read_text())
-    (dest/'driver.cpp').write_text(dynamic_driver((src/'driver.cpp').read_text(),layout))
-    manifest['exports'].extend(['dynamic_base','resume_cpu'])
-    manifest['cpuContinuations']=len(queries)-len(replaced)
+    if post:
+        manifest.update(postWindowSha256=probe.sha(source),preWindowManifestSha256=probe.sha(src/'manifest.json'))
+    else:
+        layout=json.loads((pe.CONFIG/'layout.json').read_text())
+        (dest/'driver.cpp').write_text(dynamic_driver((src/'driver.cpp').read_text(),layout))
+        manifest['exports'].extend(['dynamic_base','resume_cpu'])
+        manifest.update(observedSha256=probe.sha(source),baseManifestSha256=probe.sha(src/'manifest.json'))
+        manifest['baseBodiesSha256']=manifest.pop('bodiesSha256')
     probe.save(dest/'stops.json',stops)
-    manifest.update(blocks=len(mapping),observedSha256=probe.sha(source),stopsByReason=Counter(stops.values()),
-                    baseManifestSha256=probe.sha(src/'manifest.json'),changedUnits=sorted(touched))
-    manifest['baseBodiesSha256']=manifest.pop('bodiesSha256')
+    manifest.update(blocks=len(mapping),stopsByReason=Counter(stops.values()),changedUnits=sorted(touched))
     manifest['fp']=dict(Counter(manifest['fp'])+Counter(adapter.counts))
     manifest['generator']['tools/export/refine.py']=probe.sha(Path(__file__))
     manifest['shards']=len(dispatch_keys)
@@ -364,13 +382,14 @@ def refine(src,dest):
     manifest['files']=probe.file_map(dest)
     manifest['sources']=sorted(p for p in manifest['files'] if p.endswith('.cpp'))
     probe.save(dest/'manifest.json',manifest)
-    print('added',len(blocks)+manifest['cpuContinuations'],'blocks across',len(touched),'units')
+    print('added',len(blocks)+len(queries)-len(replaced),'blocks across',len(touched),'units')
 
 
 def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--source',type=Path,default=ROOT/'generated/client')
     cli.add_argument('--output',type=Path,default=ROOT/'generated/refined')
+    cli.add_argument('--post-window',action='store_true')
     args=cli.parse_args()
     src,dest=args.source,args.output.absolute()
     require(not dest.is_symlink() and not dest.resolve().is_relative_to(src.resolve()),'invalid output')
@@ -379,7 +398,7 @@ def main():
     with TemporaryDirectory(dir=dest.parent) as work:
         new=Path(work)/'client'
         shutil.copytree(src,new)
-        refine(src,new)
+        refine(src,new,args.post_window)
         if dest.exists():
             require(snapshot(dest)==snapshot(new),'different output present')
         else:

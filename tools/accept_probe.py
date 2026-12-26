@@ -211,6 +211,10 @@ def accept(src, browser, report):
             prefix='bulk-' if manifest['scope']=='discovered-cfg' else ''
             if manifest.get('observedSha256'):
                 prefix='refined-'
+            if manifest.get('arenaMiB'):
+                prefix='arena'+str(manifest['arenaMiB'])+'-'
+            if manifest.get('postWindowSha256'):
+                prefix='post-window-'+prefix
             for name,data in [(prefix+'objects',objects),(prefix+'wasm-abi',result)]:
                 (REPORT/(name+'.json')).write_text(json.dumps(data,sort_keys=True,indent=2)+'\n')
         print(json.dumps(event),result['wasmSha256'])

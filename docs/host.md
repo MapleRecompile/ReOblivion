@@ -8,7 +8,7 @@
 | kernel32.dll!GetModuleHandleA | 唯一参数为 NULL | 从模块表取得 00400000，ESP 增加 8，续点 00964231 |
 | kernel32.dll!HeapCreate | 此项测试在入口暂停，观察到 0、4096、0 三个实参 | 尚未消费栈帧，续点为 00967412 |
 
-两个已实现入口都按 A1 锁定的 stdcall 一字签名检查。宿主只在返回码 2 时接管，用已校验的 `X86.r` 起点取得寄存器，偏移 32 字节为 EIP，必须等于导出的 PC。跨界或重叠的输出缓冲会报错，未支持的符号、非空模块名、其他结构版本会保持现场并返回待处理原因。尚未实现 GetLastError、命名模块、动态引用计数与调度。
+两个已实现入口都按 A1 锁定的 stdcall 一字签名检查。宿主只在返回码 2 时接管，用已校验的 `X86.r` 起点取得寄存器，偏移 32 字节为 EIP，必须等于导出的 PC。跨界或重叠的输出缓冲会报错，未支持的符号、非空模块名、其他结构版本会保持现场并返回待处理原因。后续检查点逐项启用线程错误状态与命名模块。动态引用计数与多线程调度仍待接入。
 
 ## 首个进程堆
 
@@ -88,3 +88,20 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs \
 ```
 
 1 GiB 试验在首次验证中预留了全部 24 个池。880 次不成功的指定地址试探会由程序自行重试。最后一个池起于 35000000，长度 8 MiB。合计预留 410 MiB 加 4 KiB，提交 256 MiB 加 4 KiB。这里计量 VirtualAlloc 区间，与宿主 RSS、GPU、文件缓存和下载字节分开。更大版本仅作诊断，尚未确定最终设备预算。初次运行到 0073202B 的尾调用，静态对象槽指向 007B4ED0。
+
+## 首次配置与窗口检查点
+
+`node tests/host/image.mjs` 使用环境变量 `REOBLIVION_IMAGE` 选择本地只读镜像。宿主按 [GetPrivateProfileIntA](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getprivateprofileinta) 区分安装目录的配置开关与默认模板。镜像只有模板，开关缺失时返回客体参数 1。访问 [SHGetFolderPathA](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shgetfolderpatha) 后，在虚拟的玩家文档目录生成个人配置。模板由只读挂载打开，按锁定长度和 SHA-256 校验，取回前保留客体出参、栈和续点。复制按原始字节进行，不改注释与行尾。目录及六个诊断日志位置均限制在当前实例。没有调用本机文件删除、写入或窗口搜索。
+
+检查点在 FindWindowA 之前，检查 CRT 返回地址、主模块、显示参数、六次诊断日志清理、两个目录查询及单次模板复制。独立诊断命令 `node tools/trace.mjs` 使用同一环境变量。不设镜像时等待模板挂载。挂载后使用[窗口查询](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-findwindowa)和[账号查询](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getusernamea)的隔离测试实现，可继续执行内存池初始化。当前虚拟桌面初始为空，玩家名为 Player。
+
+信号量支持未命名创建、计数释放、前值写回、立即等待、超时、关闭和保留调用现场的重试。单线程串行主循环尚不能自行运行负责释放信号量的另一个线程。
+
+对 1 GiB 试验使用独立证据文件 `post-window.json`。核对取指针函数、静态对象、虚表、尾跳转和槽 0 的实际目标后，再沿直接边补译。首次增加 4 个入口，只有一个分片需要重写。命令如下。
+
+```sh
+.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/post
+JOBS=4 ./build.sh wasm --source generated/post --output build/post --cache build/obj-cache
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs \
+  build/post generated/post/initializers/initializers.json
+```

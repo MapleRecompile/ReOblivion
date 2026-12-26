@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "singleton-vtable",
+    "rva": "0x003B4ED0",
+    "sourceRva": "0x00332022",
+    "getterRva": "0x003B4EC0",
+    "pointerVA": "0x00AD159C",
+    "objectVA": "0x00AD15A4",
+    "tableVA": "0x00A4AAEC",
+    "evidence": "After the pool reservations, the getter returns a preinitialized receiver and the tail dispatch reads slot zero"
+  }
+]

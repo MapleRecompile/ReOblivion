@@ -64,3 +64,15 @@ class Evidence(unittest.TestCase):
         for bad in (dict(rva='5610a5'), dict(callRva='5603b5'), dict(slotVA='ad341c')):
             with self.assertRaises(ValueError):
                 verify_seed(image, seed | bad, [start], mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_singleton_getter_tail_dispatch(self):
+        image, _, _ = pe.load()
+        seed = json.loads((pe.CONFIG/'post-window.json').read_text())[0]
+        starts = [0x332022, 0x332027, 0x3b4ec0]
+        mapping = {pe.hx(r): dict(endRva=end) for r,end in
+                   zip(starts,['332027','33202d','3b4ec6'])}
+        self.assertEqual(verify_seed(image,seed,starts,mapping),(0x3b4ed0,0x332022))
+        for k in ('rva','sourceRva','getterRva','pointerVA','objectVA','tableVA'):
+            with self.assertRaises(ValueError):
+                verify_seed(image,seed | {k:hex(int(seed[k],16)+1)},starts,mapping)

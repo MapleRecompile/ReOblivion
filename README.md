@@ -2,9 +2,25 @@
 
 经典版 TES IV 的 x86 静态翻译与浏览器运行实验。[实施计划](docs/plan/ReOblivion-static-recompilation-plan.md)描述目标，以下命令用于当前已实现的步骤。完整游戏尚不可运行。
 
+## 当前可重复的启动检查点
+
+经典版 1.0.228 的补译候选有 277,625 个入口。两次独立编译得到[同一个 Wasm](reports/tes4-1.0.228-cb6aa2fb/refined-wasm-abi.json)。Node 与 Chrome Worker 都已从 PE 入口通过 C/C++ 初始化、进入 WinMain、从原版模板创建临时配置并执行到首次窗口查询。个人配置仅存放在内存。还没有渲染游戏画面或验证 60 FPS。
+
+在已经生成下文的 A4 基线、完成环境配置后运行以下命令。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.export.refine
+./build.sh wasm --source generated/refined --output build/refined --cache build/obj-cache
+node tests/host/runtime.mjs
+node tests/host/image.mjs
+```
+
+[分块启动与流量验证](docs/browser-assets.md)包括浏览器命令。该测试只在本机提供压缩引擎与默认模板，未上传到 R2。更远的启动试验和较大地址空间的构建步骤见[宿主进度](docs/host.md)。默认 512 MiB 候选在窗口查询之后无法满足全部指定地址预留。
+
 ## 直接从本地 C++ 快照构建
 
-当前本机默认快照 `generated/client` 包含 277,171 个入口。完整扫描范围已从源码构建并在 Node 和 Chrome 实例化。默认探针运行至首个 Win32 请求 `GetVersionExA`。加入[实验宿主](docs/host.md)后可执行至动态查询 `FlsAlloc`。尚未到达菜单。详见[分片导出](docs/bulk.md)、[构建验收](docs/source-acceptance.md)和[引擎流量实测](docs/engine-stream.md)。
+当前本机默认快照 `generated/client` 包含 277,171 个入口。完整扫描范围已从源码构建并在 Node 和 Chrome 实例化。默认探针运行至首个 Win32 请求 `GetVersionExA`。较早的入口测试保留了动态查询 `FlsAlloc` 等中间检查点。尚未到达菜单。详见[分片导出](docs/bulk.md)、[构建验收](docs/source-acceptance.md)和[引擎流量实测](docs/engine-stream.md)。
 
 ```sh
 source ../emsdk/emsdk_env.sh
