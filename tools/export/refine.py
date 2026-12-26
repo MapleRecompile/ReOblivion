@@ -278,6 +278,26 @@ def copy_tables(image,graph,delta=0):
             graph.add(target,'copy-table',r)
 
 
+def texture_formats(image,graph):
+    # There are two predecessors. Eager validation includes the final alias
+    # at index 22 allowed by JA, even though the back edge uses JB (0..21).
+    def code(a,b):
+        return [(op,x) for _,_,op,x in image.md.disasm_lite(image.data[a:b],BASE+a)]
+    pc,table=0x2c8371,0x2c88ec
+    require(pc in graph.known and code(0x2c8362,pc+7)==[
+                ('xor','ebx, ebx'),('cmp','ebx, 0x16'),('mov','dword ptr [esp + 0x10], ecx'),
+                ('ja','0x6c8880'),('jmp','dword ptr [ebx*4 + 0x6c88ec]')] and
+            code(0x2c88d6,0x2c88e0)==[('inc','ebx'),('cmp','ebx, 0x16'),('jb','0x6c8371')],
+            'unverified texture format loop')
+    targets=[word(image.data,table+i*4)-BASE for i in range(23)]
+    require(not any(graph.sizes[table:table+92]) and
+            all(0x2c8378<=r<0x2c8880 for r in targets) and targets[2]==targets[22] and
+            targets[6]==targets[7] and len(set(targets))==21,'bad texture format table')
+    graph.sizes[table:table+92]=bytes([TABLE])*92
+    for r in sorted(set(targets)):
+        graph.add(r,'texture-format',pc)
+
+
 def format_table(image,graph):
     # This CRT parser uses PUSH/POP to load the bound and stores the state
     # between CMP and JA. The generic switch matcher requires adjacent CMP/JA.
@@ -343,6 +363,10 @@ def extend(image,mapping,seeds):
     for seed in seeds:
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
+            continue
+        if seed['kind']=='texture-formats':
+            require(seed['rva']=='0x002C8371','different texture format dispatch')
+            texture_formats(image,g)
             continue
         if seed['kind']=='format-states':
             require(seed['rva']=='0x005685ED','different format dispatch')

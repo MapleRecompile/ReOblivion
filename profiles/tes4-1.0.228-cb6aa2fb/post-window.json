@@ -219,5 +219,10 @@
       }
     ],
     "evidence": "Each 7-slot table starts at a separate NiDX9Renderer member store and is restored by its slot zero destructor. The +884 receiver calls slot 3 at 006CD3EC with a node, HWND and target group. 006E1510 returns with ret 0xC."
+  },
+  {
+    "kind": "texture-formats",
+    "rva": "0x002C8371",
+    "evidence": "The format loop enters with EBX zero and returns to 006C8371 via JB after comparison with 22. Both guards bound the 23-entry table at 006C88EC, with two duplicate slots. Each populated format is checked against the active adapter at 006C88C0."
   }
 ]

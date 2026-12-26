@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import verify_seed, extend, ni_table, renderer_maps
+from tools.export.refine import verify_seed, extend, ni_table, renderer_maps, texture_formats
 
 
 class Evidence(unittest.TestCase):
@@ -204,3 +204,21 @@ class Evidence(unittest.TestCase):
                     {'members':row['members'][::-1]}):
             with self.assertRaises(ValueError):
                 list(renderer_maps(image,row | bad,starts,mapping))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_texture_formats_checks_entry_loop_guard_alias_and_payload(self):
+        image, _, _ = pe.load()
+        targets=set()
+        g=SimpleNamespace(sizes=bytearray(0x300000),known={0x2c8371},
+                          add=lambda r,k,s:targets.add(r))
+        for at in (0x2c8364,0x2c88da,0x2c88ec+22*4):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                texture_formats(SimpleNamespace(data=data,md=image.md),g)
+        self.assertEqual(targets,set())
+        texture_formats(image,g)
+        self.assertEqual(len(targets),21)
+        self.assertEqual(min(targets),0x2c8378)
+        with self.assertRaises(ValueError):
+            texture_formats(image,g)
