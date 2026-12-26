@@ -110,11 +110,22 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     pages[archive]=sorted(touched)
                     expected.update(stop='@com!IDirect3DSurface9#2.Release',textureReads=18,
                                     descriptors=30,created=13,uploads=39)
+                if meta['programs']:
+                    expected.update(stop='@com!IDirect3DDevice9#106.CreatePixelShader',vs=120,ps=117,
+                                    translations=228,modules=228,hits=9,
+                                    programSha256='97951acc47a9f9c226b3638c2f26f60b8380c54abd6c92838a6c871470440daa')
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
         meta['assets']=assets.run(src,lock,temp/'data')
     meta['engine']=engine.build(wasm,temp/'client',262144)
+    if meta['programs']:
+        pipeline=ROOT.parent/'v86/src/browser/glbridge/d3d9-webgpu/d3d9_shader_pipeline.js'
+        script=pipeline.read_bytes()
+        baseline=json.loads((REPORT/'shaders-v86-offline.json').read_bytes())
+        require(hashlib.sha256(script).hexdigest()==baseline['translatorSha256'],'unverified D9WG source')
+        routes['/vendor/d9wg.js']=('text/javascript',lambda:script)
+        routes['/web/gpu/shaders.mjs']=('text/javascript',(ROOT/'web/gpu/shaders.mjs').read_bytes)
     routes.pop('/template')
     routes['/profile']=('application/json',lambda:json.dumps(meta).encode())
     routes['/']=('text/html',lambda:PAGE.replace(b'host/worker.mjs',b'host/packed-worker.mjs'))
@@ -198,6 +209,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             manifests+content==network,'unexpected transport totals')
     result.update(engine=meta['engine'],assetEncodedBytes=sum(data),manifestBytes=manifests,
                   ranges=len(sizes),maxRange=max(n for _,_,n in sizes),profile='balanced')
+    if meta['programs']:
+        result.update(translatorSha256=baseline['translatorSha256'],translatorJsBytes=len(script))
     if report:
         name='archive-streamed.json' if archive else 'winmain-streamed.json'
         if meta['loadIcon']:
@@ -226,13 +239,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='environment-streamed.json'
         if meta['effects']:
             name='effects-streamed.json'
+        if meta['programs']:
+            name='programs-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False):
+          shader_package=False, environment=False, effects=False, programs=False):
+    effects=effects or programs
     environment=environment or effects
     shader_package=shader_package or environment
     facegen_worker=facegen_worker or shader_package
@@ -255,7 +271,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
-                            loadShaders=shader_package,environment=environment,effects=effects)).encode()
+                            loadShaders=shader_package,environment=environment,effects=effects,programs=programs)).encode()
     reads=[]
 
     def template():
@@ -343,9 +359,10 @@ if __name__=='__main__':
     target.add_argument('--shader-package',action='store_true')
     target.add_argument('--environment',action='store_true')
     target.add_argument('--effects',action='store_true')
+    target.add_argument('--programs',action='store_true')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

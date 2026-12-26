@@ -9,6 +9,11 @@ async function verify(config,graphicsProfile,device) {
   const canvas=config.display?new OffscreenCanvas(1,1):undefined;
   const target=canvas?(await import('../../web/gpu/display.mjs')).display(device,canvas):undefined;
   const verifyUpload=config.texture?(await import('./guest_texture.mjs')).captureUpload(target,device):undefined;
+  if (config.programs) {
+    await import('/vendor/d9wg.js');
+    const {shaderCompiler}=await import('../../web/gpu/shaders.mjs');
+    target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
+  }
   const events=[];
   const start=performance.now();
   const {instance,mount,assetsStats}=await streamedClient({
@@ -26,7 +31,7 @@ async function verify(config,graphicsProfile,device) {
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
     instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
-      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects})
+      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);

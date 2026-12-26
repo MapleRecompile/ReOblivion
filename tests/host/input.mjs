@@ -8,7 +8,8 @@ const {layout}=await config('generated/post/initializers/initializers.json');
 const imports=await config('profiles/tes4-1.0.228-cb6aa2fb/imports.json');
 const {instance}=await WebAssembly.instantiate(await readFile('build/post/oblivion.wasm'),{});
 const {mount}=await imageProfile(process.env.REOBLIVION_IMAGE);
-const effects=process.argv.includes('--mock-effects');
+const programs=process.argv.includes('--mock-programs');
+const effects=programs || process.argv.includes('--mock-effects');
 const environment=effects || process.argv.includes('--mock-environment');
 const loadShaders=environment || process.argv.includes('--mock-shader-package');
 const runWorker=loadShaders || process.argv.includes('--mock-facegen-worker');
@@ -17,7 +18,8 @@ const facegen=thread || process.argv.includes('--mock-facegen');
 const renderer=facegen || process.argv.includes('--mock-renderer');
 const texture=renderer || process.argv.includes('--mock-texture');
 const {target,verifyUpload}=texture || process.argv.includes('--mock-display')?mockDisplay():{};
+if (programs) target.shaders=await (await import('../../tools/display_fixture.mjs')).localShaders();
 console.log(JSON.stringify(await verifyInput(instance.exports,layout,imports,mount,
   {master:!process.argv.includes('--vanilla'),throughAudio:process.argv.includes('--devices'),
     verifyUpload:texture?verifyUpload:undefined,
-    renderer,facegen,thread,runWorker,loadShaders,environment,effects,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));
+    renderer,facegen,thread,runWorker,loadShaders,environment,effects,programs,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));

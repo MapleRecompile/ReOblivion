@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -75,10 +75,12 @@ export async function verifyInput(w,layout,imports,mount,
   const info=renderer?rendererReady(rt,get,check):{};
   const member=facegen?await firstFaceGenRead(rt,get,check):{};
   const worker=thread?await firstThread(rt,get,check,verifyUpload,runWorker):{};
-  const shaders=loadShaders?await verifyPackage(rt,get,check):{};
+  const catalog=programs?new Set():undefined;
+  const shaders=loadShaders?await verifyPackage(rt,get,check,catalog):{};
   const dds=environment?await environmentMap(rt,get,check,verifyUpload,graphicsProfile.bc,effects):{};
+  const modules=programs?await verifyShaders(rt,get,check,catalog,target.shaders):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -308,7 +310,7 @@ function workerWait(rt,get,check,handle,object) {
 }
 
 // Watch the original job handoff. No test code signals either semaphore.
-async function verifyPackage(rt,get,check) {
+async function verifyPackage(rt,get,check,catalog) {
   const bytes=new Uint8Array(671604);
   let file,request,complete,waiting=false,started=false,closed=false,notified=false;
   let reads=0,used=0,pending=0;
@@ -367,8 +369,18 @@ async function verifyPackage(rt,get,check) {
     const shaderCount=header.getUint32(4,true);
     check(header.getUint32(0,true)===100 && shaderCount===533 &&
           header.getUint32(8,true)===used-12,'shader package header');
-    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
-    const shaderSha256=Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
+    const shaderSha256=await digest(bytes);
+    if (catalog) {
+      let p=12;
+      for (let i=0;i<shaderCount;i++) {
+        const size=header.getUint32(p+256,true);
+        p+=260;
+        check(size>=8 && size%4===0 && p+size<=used,'invalid SDP record');
+        catalog.add(await digest(bytes.subarray(p,p+size)));
+        p+=size;
+      }
+      check(p===used,'SDP end');
+    }
     check(shaderSha256==='c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7','shader bytes');
     return {stop:'IOManager shader read',shaderCount,shaderBytes:used,shaderSha256,
       shaderReads:reads,threadSwitches:threads.switches};
@@ -485,4 +497,41 @@ async function environmentMap(rt,get,check,verify,bc,effects) {
   check(stats.textures.live===created && stats.textures.cpuBytes===uploadedBytes,'effects backing');
   return {...first,stop:'@com!IDirect3DSurface9#2.Release',textureReads:reads,descriptors,
     created,uploads,uploadedBytes,threadSwitches:stats.threads.switches};
+}
+
+async function verifyShaders(rt,get,check,catalog,compiler) {
+  const {shaderSpan}=await import('../../web/host/d3d_shader.mjs');
+  const sequence=[],objects=new Set();
+  const device=rt.stats().com.find(o=>o.type==='IDirect3DDevice9').ptr;
+  let stop;
+  for (let i=0;i<262144 && sequence.length<237;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget' || r.blocked==='io') continue;
+    check(r.handled,'unexpected shader stop '+r.reason+' '+r.symbol);
+    const vertex=r.symbol==='@com!IDirect3DDevice9#91.CreateVertexShader';
+    if (!vertex && r.symbol!=='@com!IDirect3DDevice9#106.CreatePixelShader') continue;
+    const arg=n=>get(r.esp+n*4);
+    check(r.thread===1 && !r.eax && arg(1)===device && r.site===(vertex?0x8b1066:0x8b17e8) &&
+          arg(0)===(vertex?0x8b1081:0x8b1802),'shader dispatch');
+    const ptr=get(arg(3)),src=arg(2);
+    check(ptr && !objects.has(ptr),'shader COM identity');
+    objects.add(ptr);
+    const words=new Uint32Array(rt.guest.buffer,rt.guest.byteOffset+src,Math.min(65536,(rt.guest.length-src)>>>2));
+    const span=shaderSpan(words,vertex?'vs':'ps');
+    check(span,'missing shader span');
+    const hash=await digest(rt.guest.subarray(src,src+span.count*4));
+    check(catalog.has(hash),'shader absent from selected SDP');
+    sequence.push(hash);
+    stop=r.symbol;
+  }
+  const stats=rt.stats(),{vs,ps,live}=stats.shaders;
+  const {translations,modules,hits,cached}=compiler.stats();
+  const unique=new Set(sequence).size;
+  check(sequence.length===237 && live===237 && vs===120 && ps===117 && unique===228 &&
+        translations===unique && cached===unique && hits===sequence.length-unique &&
+        stats.com.filter(o=>objects.has(o.ptr) && o.refs===1).length===live,'shader lifetime or cache');
+  const programSha256=await digest(new TextEncoder().encode(sequence.join('')));
+  check(programSha256==='97951acc47a9f9c226b3638c2f26f60b8380c54abd6c92838a6c871470440daa','shader order');
+  return {stop,vs,ps,translations,modules,hits,programSha256,threadSwitches:stats.threads.switches};
 }
