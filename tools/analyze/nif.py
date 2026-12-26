@@ -183,3 +183,35 @@ def texture_map(image,row,ins):
     require(methods==[0x2fafc0,0x2fafe0,0x2fb1b0,0x2fafc0],'bad texture map slots')
     verify_destructor(image,methods[0],table)
     return methods[:3]
+
+
+def sequence_arrays(image,row,ins):
+    # NiControllerSequence owns two parallel arrays. The count is stored
+    # immediately before element 0 and recovered again on normal teardown.
+    require(int(row['sourceRva'],16)==0x314877 and
+            ins(0x562f7f)==ins(0x560ac9)==('call','dword ptr [ebp + 0x14]') and
+            ins(0x562f82)==('add','esi, dword ptr [ebp + 0xc]') and
+            ins(0x560ac3)==('sub','dword ptr [ebp + 8], esi'),'bad sequence loops')
+    for at,put,release,field,ctor,dtor,count in [
+            (0x314877,0x314899,0x314bc3,0x14,0x711c10,0x711dc0,'ecx'),
+            (0x3148ca,0x3148e9,0x314be7,0x18,0x711ca0,0x6d1500,'edx')]:
+        require(ins(at-5)==('push',hex(dtor)) and ins(at)==('push',hex(ctor)) and
+                ins(at+5)==('push','ebx') and ins(at+6)==('mov','dword ptr [eax], ebx') and
+                ins(at+8)==('add','eax, 4') and ins(at+11)==('push','0x10') and
+                ins(at+13)==('push','eax') and ins(at+18)==('call','0x962f5b') and
+                ins(put)==('mov',f'dword ptr [esi + {field:#x}], eax'),'bad sequence construction')
+        require(ins(release-13)==('mov',f'eax, dword ptr [edi + {field:#x}]') and
+                ins(release-6)==('mov',count+', dword ptr [eax - 4]') and
+                ins(release)==('push',hex(dtor)) and ins(release+5)==('push',count) and
+                ins(release+6)==('push','0x10') and ins(release+8)==('push','eax') and
+                ins(release+9)==('call','0x960a9e'),'bad sequence teardown')
+    def code(start,n):
+        return [i[2:] for i in image.md.disasm_lite(image.data[start:start+n],BASE+start)]
+    require(code(0x311c10,26)==[('mov','eax, ecx'),('xor','ecx, ecx'),
+            ('mov','dword ptr [eax], ecx'),('mov','dword ptr [eax + 4], ecx'),
+            ('mov','dword ptr [eax + 8], ecx'),('mov','cl, byte ptr [0xa3dadc]'),
+            ('mov','byte ptr [eax + 0xc], cl'),('mov','byte ptr [eax + 0xd], 0xff'),('ret','')] and
+            code(0x311ca0,34)==[('mov','eax, ecx'),('mov','ecx, 0xffff'),('mov','dword ptr [eax], 0'),
+            *[('mov',f'word ptr [eax + {i if i<10 else hex(i)}], cx') for i in range(4,14,2)],
+            ('ret','')],'bad sequence elements')
+    return [0x311c10,0x311ca0,0x311dc0,0x2d1500]

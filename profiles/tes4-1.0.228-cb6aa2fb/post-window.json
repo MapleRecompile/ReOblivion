@@ -1235,5 +1235,10 @@
     "sourceRva": "0x00329A07",
     "rva": "0x00323C80",
     "evidence": "Both controller setup paths pass a 48-byte stride and an array after the count header. The element calls 00725B10 before installing its own table at 00A3D8B0."
+  },
+  {
+    "kind": "sequence-arrays",
+    "sourceRva": "0x00314877",
+    "evidence": "NiControllerSequence allocates parallel arrays at +20 and +24. Both carry the element count at -4. Normal teardown passes the matching destructor and 16-byte stride to the reverse loop."
   }
 ]
