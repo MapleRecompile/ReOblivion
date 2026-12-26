@@ -1265,6 +1265,16 @@ def extend(image,mapping,seeds):
         for r in check(image,row,ins):
             g.add(r,kind,int(row['sourceRva'],16))
         g.walk()
+        if kind=='script-commands':
+            # Condition handlers are discovered only during this pass. Their
+            # result tables are not part of the original control-flow graph.
+            sites={int(k,16):n for k,n in row['conditionSwitches'].items()}
+            g.discover_switches(sites)
+            require(len(sites)==6 and all(pc in g.switches and g.switches[pc]['count']==n
+                    for pc,n in sites.items()),'bad condition result switches')
+            g.walk()
+            require(not any(g.switches[pc]['guard']<r<=pc for pc in sites for r in g.direct),
+                    'new predecessor bypasses condition guard')
         if kind=='script-events':
             alarm_masks(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
             g.walk()

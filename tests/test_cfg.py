@@ -42,6 +42,22 @@ class ControlFlow(unittest.TestCase):
         self.assertFalse(g.rejected)
         self.assertFalse(synthetic(code).switches)
 
+    def test_selective_switches_require_a_reached_site(self):
+        code=bytes.fromhex('83 F8 01 77 09 FF 24 85 0F 10 40 00 C3 C3 C3')
+        data=bytes(0x1000)+code+struct.pack('<II',BASE+0x100c,BASE+0x100d)
+        image=SimpleNamespace(md=Cs(CS_ARCH_X86,CS_MODE_32),data=data)
+        g=Graph(image,{},(0x1000,len(data)))
+        g.add(0x1000,'entry',0)
+        g.walk()
+        g.discover_switches([])
+        self.assertFalse(g.switches)
+        with self.assertRaises(ValueError):
+            g.discover_switches([0x1006])
+        g.discover_switches([0x1005])
+        g.walk()
+        self.assertEqual(g.edges[0x1005],('switch',(0x100c,0x100d)))
+        self.assertNotIn(0x1005,g.indirect)
+
     def test_byte_mapped_index(self):
         data=bytearray(0x1020)
         data[0x1010:0x1013]=bytes([1,0,1])

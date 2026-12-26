@@ -146,7 +146,12 @@ class Graph:
                         row['targets']=row['targets'][:i]
                         break
                     self.add(r,'vtable',slot+i*4)
-        for pc in sorted(self.switch_sites):
+        self.discover_switches(self.switch_sites)
+
+    def discover_switches(self, sites):
+        """Resolve selected dispatches without also promoting newly observed vtables."""
+        for pc in sorted(sites):
+            pe.require(pc in self.switch_sites,'unseen switch site')
             if pc in self.switches:
                 continue
             start = pc
