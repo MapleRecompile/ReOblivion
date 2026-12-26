@@ -183,13 +183,16 @@ class Evidence(unittest.TestCase):
             width=7 if row.get('receiver')=='ebp' else 6
             mapping={pe.hx(source):dict(endRva=pe.hx(source+width)),
                      pe.hx(init):dict(endRva=pe.hx(init+20))}
+            if row.get('typeSlot')==4:
+                starts=sorted(starts+[0x90762,0x90770])
+                mapping.update({pe.hx(0x90762):dict(endRva='90765'),pe.hx(0x90770):dict(endRva='90775')})
             targets=ni_table(image,row,starts,mapping)
             self.assertEqual(len(targets),row['entries'])
             for bad in ({'class':'unrelated'},{'entries':len(targets)-1},{'entries':len(targets)+1},
                         {'crtRva':hex(init+5)},{'sourceRva':hex(source+1)}):
                 with self.assertRaises(ValueError):
                     ni_table(image,row | bad,starts,mapping)
-            for at in [targets[0]+16,targets[1]+1,int(row['tableVA'],16)-pe.BASE-4]:
+            for at in [targets[0]+16,targets[row.get('typeSlot',1)]+1,int(row['tableVA'],16)-pe.BASE-4]:
                 data=bytearray(image.data)
                 data[at]^=1
                 with self.assertRaises(ValueError):

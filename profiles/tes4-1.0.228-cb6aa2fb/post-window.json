@@ -278,5 +278,16 @@
     "sourceRva": "0x002DD9EB",
     "tableVA": "0x00A3840C",
     "evidence": "Renderer initialization issues requests 1 and 2 to the shader program factory at 006CF4B1 and 006CF4C4. The destructor resets the same table. Two references to the diagnostic after its eighth slot bound this class."
+  },
+  {
+    "kind": "ni-table",
+    "class": "NiDX9ImplicitBufferData",
+    "receiver": "ebx",
+    "typeSlot": 4,
+    "tableVA": "0x00A376A0",
+    "entries": 16,
+    "sourceRva": "0x002D2C86",
+    "crtRva": "0x005C80E0",
+    "evidence": "While collecting RendererInfo, 00490762 reads slot +10 from the implicit target. Its descriptor parent is the same NiDX9OnscreenBufferData pointer compared by 00490770."
   }
 ]

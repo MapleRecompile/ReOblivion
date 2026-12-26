@@ -32,12 +32,19 @@ def ni_table(image,row,starts,mapping):
     init=int(row['crtRva'],16)
     receiver=row.get('receiver','esi')
     require(2<=n<=256 and t%4==0 and inside(RDATA,t-4,4*n+8) and
-            receiver in ('esi','ebp') and ins(source)==('mov',f'dword ptr [{receiver}], {addr:#x}') and
+            receiver in ('esi','ebp','ebx') and ins(source)==('mov',f'dword ptr [{receiver}], {addr:#x}') and
             word(image.data,t-4)==0 and not inside(TEXT,word(image.data,t+4*n)-BASE),
             'unbounded Ni table')
     targets=[word(image.data,t+i*4)-BASE for i in range(n)]
     require(all(inside(TEXT,r) and r%16==0 for r in targets),'invalid Ni method')
-    verify_ni_type(image,row['class'],ins,init,targets[1])
+    slot=row.get('typeSlot',1)
+    if slot==4:
+        require(n>4 and ins(init)==('push','0xae7098') and
+                ins(0x90762)==('call','dword ptr [edx + 0x10]') and
+                ins(0x90770)==('cmp','eax, 0xae7098'),'bad onscreen buffer type test')
+    else:
+        require(slot==1,'unsupported NiRTTI slot')
+    verify_ni_type(image,row['class'],ins,init,targets[slot])
     verify_destructor(image,targets[0],addr)
     return targets
 
@@ -46,7 +53,7 @@ def verify_ni_type(image,name_text,ins,init,getter):
     def decode(r,length):
         require(inside(TEXT,r,length),'Ni code outside text')
         return [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[r:r+length],BASE+r)]
-    # Slot 1 returns this class's NiRTTI. Its address must match the receiver
+    # The type accessor returns this class's NiRTTI. Its address must match the receiver
     # of the static initializer, independently rooted by the PE's CRT loop.
     require(any(r==init and k=='crt-cpp' for r,k,_ in crt_seeds(image)),'missing NiRTTI initializer')
     name=word(image.data,init+6)
