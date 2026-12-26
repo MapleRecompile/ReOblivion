@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,world=false,plugin,motion=false,forms=false,meshFields,afterFrame}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,world=false,plugin,motion=false,forms=false,meshFields,afterFrame,menuFrame}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   if (plugin && !master) throw Error('the plugin test requires a master');
@@ -14,6 +14,7 @@ export async function verifyInput(w,layout,imports,mount,
     call:()=>({pending:'first thread'})});
   const bink=diagnoseIntro?(await import('../../tools/bink_fixture.mjs')).unavailableBink(w,imports):null;
   if (bink) services.push(bink.provider);
+  if (menuFrame) services.push(menuFrame.provider);
   const rt=createRuntime(w,{layout,imports,services,graphicsProfile,profile:{mount,pluginPlan}});
   const get=p=>rt.view.getUint32(p,true);
   const types=[],results=[],audio=[];
@@ -95,6 +96,11 @@ export async function verifyInput(w,layout,imports,mount,
   if (world) Object.assign(mesh,verifyWorld(rt,w,get,check));
   if (plugin) Object.assign(mesh,await verifyPlugin(rt,get,check,plugin));
   if (motion) Object.assign(mesh,await verifyMotion(rt,w,get,check,forms,plugin));
+  if (menuFrame) {
+    check(mesh.stop==='Check.esp','main menu requires override milestone');
+    await menuFrame.run(rt);
+    mesh.stop='MainMenu.Present';
+  }
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
     keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame,...mesh};
 }
