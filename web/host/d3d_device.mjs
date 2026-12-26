@@ -26,7 +26,9 @@ const deviceSlots=slots(119,{
   65:['SetTexture',3],66:['GetTextureStageState',4],67:['SetTextureStageState',4],
   68:['GetSamplerState',4],69:['SetSamplerState',4],
   81:['DrawPrimitive',4],82:['DrawIndexedPrimitive',7],
-  91:['CreateVertexShader',3],106:['CreatePixelShader',3],118:['CreateQuery',3]
+  89:['SetFVF',2],90:['GetFVF',2],91:['CreateVertexShader',3],
+  100:['SetStreamSource',5],101:['GetStreamSource',5],104:['SetIndices',2],105:['GetIndices',2],
+  106:['CreatePixelShader',3],118:['CreateQuery',3]
 });
 const chainSlots=slots(10,{3:['Present',6],4:['GetFrontBufferData',2],5:['GetBackBuffer',4],
   6:['GetRasterStatus',2],7:['GetDisplayMode',2],8:['GetDevice',2],9:['GetPresentParameters',2]});
@@ -41,9 +43,9 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
   com.define(chain,'f2504979fcad8a45905e10a10b0b503b',chainSlots);
   com.define(surface,'3aaffb0cf69f9a4299b3a2796af8b89b',surfaceSlots,'IDirect3DResource9');
   const shaders=shaderFactory(com);
-  const buffers=bufferFactory(com,reserve);
+  const buffers=bufferFactory(com,reserve,profile);
   const {get,put,span,retain,drop}=com;
-  let target,state,live=0;
+  let target,state,live=0,fvf=0;
   function attach(display) {
     if (target || !['resize','clear','present','lost','close'].every(k=>typeof display?.[k]==='function'))
       throw Error('invalid display attachment');
@@ -131,6 +133,13 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       switch (method) {
         case 'CreateVertexShader': return shaders.create(live,target,'vs',a,b,frame);
         case 'CreatePixelShader': return shaders.create(live,target,'ps',a,b,frame);
+        case 'SetStreamSource': return target.lost()?lost:buffers.bind(a,b,c,d);
+        case 'SetIndices': return target.lost()?lost:buffers.bind(-1,a);
+        case 'SetFVF':
+          if (a!==0x102) return {pending:'unsupported D3D9 vertex format'};
+          fvf=a;
+          return 0;
+        case 'GetFVF': case 'GetStreamSource': case 'GetIndices': return invalid;
         case 'CreateVertexBuffer': return buffers.create(live,target,false,args,frame);
         case 'CreateIndexBuffer': return buffers.create(live,target,true,args,frame);
         case 'CreateTexture': return textures.create(live,target,args,frame);
@@ -172,6 +181,8 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           const result=target.resize(next[0],next[1]);
           if (result!==0) return result;
           state=deviceState(com,next[0],next[1]);
+          buffers.clearBindings();
+          fvf=0;
           buffers.evict();
           textures.evict();
           params=next;
@@ -208,6 +219,8 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       }
     }
     live=com.make(device,run,()=>{
+      buffers.clearBindings();
+      fvf=0;
       live=0;
       state=undefined;
       target.close();
@@ -221,5 +234,5 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     if (!live || live!==device || !target || target.lost()) return invalid;
     return textures.create(live,target,args,frame,initialize);
   }
-  return {create,attach,loadTexture,stateStats:()=>state && {...state.stats(),...state.lighting()},bufferStats:buffers.stats,textureStats:textures.stats,shaderStats:shaders.stats};
+  return {create,attach,loadTexture,stateStats:()=>state && {...state.stats(),...state.lighting(),fvf,bindings:buffers.bound()},bufferStats:buffers.stats,textureStats:textures.stats,shaderStats:shaders.stats};
 }

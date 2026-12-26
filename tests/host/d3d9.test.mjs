@@ -727,3 +727,38 @@ test('D3D9 buffer descriptors, allocation failures and retries never publish par
   assert.equal(stats().created,0);
   assert.equal(heap.stats().used,0);
 });
+
+test('stream bindings validate resource types and keep storage alive without retaining a device cycle',()=>{
+  const {dev,call,get,graphics,destroyed,stats}=bufferFixture();
+  assert.equal(dev(26,2048,520,258,0,out+4,0),0);
+  assert.equal(dev(27,12,0,101,1,out+8,0),0);
+  const vb=get(out+4),ib=get(out+8);
+  assert.equal(dev(100,8,vb,0,20),invalid);
+  assert.equal(dev(100,0,vb,2048,20),invalid);
+  assert.equal(dev(100,0,vb,0,2049),invalid);
+  assert.equal(dev(100,0,ib,0,20),invalid);
+  assert.equal(dev(104,vb),invalid);
+  for (let i=0;i<2;i++) {
+    assert.equal(dev(100,0,vb,0,20),0);
+    assert.equal(dev(100,1,vb,40,20),0);
+    assert.equal(dev(104,ib),0);
+  }
+  assert.equal(dev(89,258),0);
+  assert.equal(graphics.stateStats().fvf,258);
+  assert.deepEqual(graphics.stateStats().bindings.map(x=>x.ptr),[vb,vb,ib]);
+  assert.equal(call(vb,2,[]).eax,0);
+  assert.equal(call(ib,2,[]).eax,0);
+  assert.equal(dev(100,0,vb,0,20),invalid);
+  assert.equal(dev(100,0,0,0,0),0);
+  assert.deepEqual(destroyed,[]);
+  assert.equal(dev(16,p),0);
+  assert.deepEqual(destroyed,[2048,12]);
+  assert.deepEqual(graphics.stateStats().bindings,[]);
+  assert.equal(graphics.stateStats().fvf,0);
+  assert.equal(stats().live,0);
+  assert.equal(dev(26,80,520,258,0,out+4,0),0);
+  assert.equal(dev(100,0,get(out+4),0,20),0);
+  assert.equal(call(get(out+4),2,[]).eax,0);
+  assert.equal(dev(2).eax,0);
+  assert.equal(destroyed.at(-1),80);
+});

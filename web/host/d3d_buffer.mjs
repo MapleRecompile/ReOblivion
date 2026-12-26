@@ -7,11 +7,37 @@ const methods=[['GetDevice',2],['SetPrivateData',5],['GetPrivateData',4],['FreeP
   ['SetPriority',2],['GetPriority',1],['PreLoad',1],['GetType',1],
   ['Lock',5],['Unlock',1],['GetDesc',2]];
 
-export function bufferFactory(com,reserve) {
+export function bufferFactory(com,reserve,{limits={}}={}) {
   com.define(vertex,'b5b14bb670fdf64dbf9119d0a12455e3',methods,'IDirect3DResource9');
   com.define(index,'5ed69d7cf7d32945acee785830acde35',methods,'IDirect3DResource9');
   const {put,span,guest,retain,drop}=com;
-  const resources=new Map();
+  const resources=new Map(),bindings=new Map();
+  const streams=Math.min(8,limits.maxVertexBuffers??8);
+  // Match the proxy's separate binding_refs. A bound resource can outlive
+  // its external COM pointer without creating a device/resource cycle.
+  function release(buffer) {
+    if (--buffer.refs===0) buffer.dispose();
+  }
+  function bind(slot,ptr,offset=0,stride=0) {
+    if (slot>=streams) return invalid;
+    const next=resources.get(ptr);
+    if (ptr && (!next?.external || next.indices!==(slot===-1) ||
+                offset>=next.size || stride>2048)) return invalid;
+    const old=bindings.get(slot);
+    if (next) {
+      next.refs++;
+      bindings.set(slot,{ptr,buffer:next,offset,stride});
+    } else bindings.delete(slot);
+    if (old) release(old.buffer);
+    return 0;
+  }
+  function clearBindings() {
+    for (const {buffer} of bindings.values()) release(buffer);
+    bindings.clear();
+  }
+  function bound() {
+    return [...bindings].map(([slot,{ptr,offset,stride}])=>({slot,ptr,offset,stride}));
+  }
   let created=0,bytes=0,uploads=0,uploadedBytes=0;
   function create(device,target,indices,args,frame) {
     const [size,usage,format,pool,out,shared]=args;
@@ -31,7 +57,7 @@ export function bufferFactory(com,reserve) {
     if (!backing) { gpu.destroy(); return exhausted; }
     const {ptr}=backing,type=indices?7:6;
     const desc=indices?[format,type,usage,pool,size]:[100,type,usage,pool,size,format];
-    const buffer={gpu,indices,format,size,lock:null,ensure};
+    const buffer={gpu,indices,format,size,lock:null,ensure,dispose,refs:1,external:true};
     let self,priority=0,replacement;
     function upload(start,end) {
       buffer.gpu.upload(start,guest.subarray(ptr+start,ptr+end));
@@ -104,9 +130,13 @@ export function bufferFactory(com,reserve) {
       bytes-=capacity;
       if (buffer.copy) buffer.copy.dispose(); else destroy();
       backing.dispose();
+    }
+    function close() {
+      buffer.external=false;
+      release(buffer);
       drop(device);
     }
-    try { self=com.make(indices?index:vertex,run,dispose); }
+    try { self=com.make(indices?index:vertex,run,close); }
     catch (error) { gpu.destroy(); backing.dispose(); throw error; }
     retain(device);
     resources.set(self,buffer);
@@ -118,6 +148,7 @@ export function bufferFactory(com,reserve) {
   function evict() {
     for (const {copy} of resources.values()) copy?.evict();
   }
-  return {create,evict,hasDefault:()=>[...resources.values()].some(b=>!b.copy),lookup:ptr=>resources.get(ptr),
+  return {create,evict,bind,clearBindings,bound,hasDefault:()=>[...resources.values()].some(b=>b.external && !b.copy),
+    binding:slot=>bindings.get(slot),
     stats:()=>({live:resources.size,created,bytes,uploads,uploadedBytes})};
 }
