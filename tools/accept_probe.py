@@ -29,11 +29,12 @@ def execute(work, command, *, expect=None):
     return result.stdout
 
 
-def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90, restart=None):
+def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90, restart=None, max_result_bytes=4096):
     # Streaming compilation avoids giant inline scripts and synchronous
     # WebAssembly.Module on Chrome's main thread. Only expose the chosen file.
     done=threading.Event()
     events=[]
+    rejected=[]
     page=b"""<!doctype html><meta charset=utf-8><script type=module>
 let result;
 try {
@@ -104,9 +105,13 @@ await fetch("/result",{method:"POST",body:result});
 
         def do_POST(self):
             n=int(self.headers.get('Content-Length','0'))
-            if not (self.allowed() and self.headers.get('Origin')==origin and self.path=='/result'
-                    and 0<n<=4096):
+            if not (self.allowed() and self.headers.get('Origin')==origin and self.path=='/result' and n>0):
                 self.send_error(400)
+                return
+            if n>max_result_bytes:
+                self.send_error(413)
+                rejected.append(n)
+                done.set()
                 return
             events.append(self.rfile.read(n).decode('utf8','replace'))
             self.send_response(204)
@@ -128,8 +133,10 @@ await fetch("/result",{method:"POST",body:result});
                         '--user-data-dir='+work+'/chrome',origin+'/'],stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL) as process:
                     try:
-                        require(done.wait(timeout) and len(events)==1 and (expected is None or events==[expected]),
-                                'browser entry mismatch: '+repr(events))
+                        finished=done.wait(timeout)
+                        require(not rejected, f'browser result exceeds {max_result_bytes} bytes: {rejected}')
+                        require(finished and len(events)==1 and (expected is None or events==[expected]),
+                                f'browser entry mismatch after {len(sizes)} ranges: {events!r}')
                     finally:
                         process.terminate()
                         try:
