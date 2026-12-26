@@ -2,7 +2,8 @@
 // mounted. GDI and USER handles never leave this guest process.
 const moduleBase=0x400000, blackBrush=0x64000004, applicationIcon=0x64000101;
 const words=new Map([['LoadIconA',2],['RegisterClassA',1],['AdjustWindowRect',3],
-  ['CreateWindowExA',12],['DefWindowProcA',4],['GetClientRect',2],['GetActiveWindow',0]]);
+  ['CreateWindowExA',12],['DefWindowProcA',4],['GetClientRect',2],['GetActiveWindow',0],
+  ['SwapMouseButton',1],['GetDoubleClickTime',0]]);
 const u32=(view,p)=>view.getUint32(p,true);
 
 // Search the mapped PE resource directory by numeric type, ID and language.
@@ -51,7 +52,7 @@ export function iconResource(guest,id) {
 }
 
 export function windowClasses(guest,windows=new Map()) {
-  let next=0x65000000,active=0;
+  let next=0x65000000,active=0,swapped=false;
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
   const classes=new Map();
   let icon;
@@ -116,6 +117,12 @@ export function windowClasses(guest,windows=new Map()) {
         clientWidth:0,clientHeight:0};
       return {sequence:create(win,args)};
     }
+    if (name==='GetDoubleClickTime') return {eax:500};
+    if (name==='SwapMouseButton') {
+      const previous=swapped;
+      swapped=Boolean(p);
+      return {eax:Number(previous)};
+    }
     if (name==='GetActiveWindow') return {eax:active};
     if (name==='GetClientRect') {
       const win=windows.get(p);
@@ -171,5 +178,5 @@ export function windowClasses(guest,windows=new Map()) {
     throw Error('unknown window call');
   }
   const user={dll:'user32.dll',words:n=>words.get(n),call};
-  return {user,gdi,classes,windows};
+  return {user,gdi,classes,windows,swapped:()=>swapped};
 }

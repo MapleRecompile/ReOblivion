@@ -28,3 +28,14 @@ test('guest account includes NUL in the output length, short buffer stays intact
   assert.equal(new TextDecoder().decode(guest.slice(65536,65543)),'Player\0');
   assert.throws(()=>api.call('GetUserNameA',[65600,65600]),RangeError);
 });
+
+test('button swap state is private to the desktop and returns the previous setting',async()=>{
+  const {windowClasses}=await import('../../web/host/windows.mjs');
+  const guest=new Uint8Array(0x20000);
+  const a=windowClasses(guest),b=windowClasses(guest);
+  assert.equal(a.user.call('SwapMouseButton',[1]).eax,0);
+  assert.equal(a.swapped(),true);
+  assert.equal(b.swapped(),false);
+  assert.equal(a.user.call('SwapMouseButton',[0]).eax,1);
+  assert.equal(a.user.call('GetDoubleClickTime',[]).eax,500);
+});
