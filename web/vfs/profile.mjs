@@ -122,6 +122,14 @@ export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalida
         if (mount && path.startsWith(root+'\\') &&
             /^[^\\]+\.bsa$/.test(path.slice(root.length+1)))
           return {eax:0xffffffff,error:2};
+        // The game probes the install directory before Data. Loose mods only
+        // live in Data and must not satisfy an install-root mesh lookup.
+        if (mount && path.startsWith(root+'\\meshes\\') && path.endsWith('.nif')) {
+          const rel=path.slice(root.length+1);
+          if (mount.has(rel)) return {eax:mount.stat(rel).directory?16:32};
+          const dir=rel.slice(0,rel.lastIndexOf('\\'));
+          return {eax:0xffffffff,error:mount.has(dir) && mount.stat(dir).directory?2:3};
+        }
         if (mount && path.startsWith(root+'\\data\\')) {
           const rel=path.slice(root.length+1);
           if (!mount.has(rel)) return {eax:0xffffffff,error:2};

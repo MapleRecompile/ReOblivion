@@ -114,3 +114,16 @@ test('archive invalidation follows separate game-root and mounted Data views',as
       [put(0,'DEFAULT'),put(1,'VERSION'),7,put(2,'BlendSettings.ini')]).eax,7);
   }
 });
+
+test('install mesh probes do not alias mod files or fetch data',async()=>{
+  const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
+  const layer=(id,path)=>({id,source:{files:[{path,bytes:8}],readAt(){throw Error('metadata only');}}});
+  const mount=mountReadOnly([layer('base','Data/Oblivion.esm'),layer('mod','Data/Meshes/TestSphere.NIF')],1);
+  const {kernel,put}=fixture({mount});
+  const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);
+  assert.deepEqual(attr('Meshes\\TestSphere.NIF'),{eax:0xffffffff,error:3});
+  assert.deepEqual(attr('./meshes/testsphere.nif'),{eax:0xffffffff,error:3});
+  assert.equal(attr('Data/Meshes/TestSphere.NIF').eax,32);
+  for (const p of ['Meshes/../test.nif','Meshes/file.dll','Meshes2/test.nif','Z:/Meshes/a.nif'])
+    assert.ok(attr(p).pending);
+});
