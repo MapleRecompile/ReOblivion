@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -83,8 +83,9 @@ export async function verifyInput(w,layout,imports,mount,
   const modules=programs?await verifyShaders(rt,get,check,catalog,target.shaders):{};
   const offscreen=targets?await verifyTargets(rt,get,check):{};
   const intro=bink?await verifyIntro(rt,get,check,bink.events):{};
+  const menu=loadingMenu?await verifyMenu(rt,get,check,verifyUpload):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -150,8 +151,9 @@ async function sourceTexture(rt,get,check,verify,index,expected) {
   const format=expected?.format??(index===4?21:22),count=width*height*4;
   const total=expected?expected.before+count:8+Math.min(index,2)*4096+Math.max(0,index-2)*1024;
   let tex,surface,pixels,checked=0;
-  for (let i=0;i<8192;i++) {
+  for (let i=0;i<65536;i++) {
     const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
     if (r.reason==='budget') continue;
     check(r.handled,'unexpected texture stop '+r.reason+' '+r.symbol);
     const arg=n=>get(r.esp+4*n);
@@ -659,4 +661,71 @@ async function verifyIntro(rt,get,check,events) {
     }
   }
   throw Error('intro did not exit');
+}
+
+// Separate reference reduction for the generated (non-file) mips.
+function smaller(bytes,w,h) {
+  const width=Math.max(1,w>>1),height=Math.max(1,h>>1);
+  const result=new Uint8Array(width*height*4);
+  for (let y=0;y<height;y++) for (let x=0;x<width;x++) for (let c=0;c<4;c++) {
+    let sum=0,count=0;
+    for (let j=2*y;j<Math.min(h,2*y+2);j++) for (let i=2*x;i<Math.min(w,2*x+2);i++) {
+      sum+=bytes[(j*w+i)*4+c];
+      count++;
+    }
+    result[(y*width+x)*4+c]=Math.round(sum/count);
+  }
+  return result;
+}
+
+async function verifyMenu(rt,get,check,verify) {
+  const {ddsInfo,expandBC}=await import('../../web/host/d3dx.mjs');
+  const {textureLayout}=await import('../../web/gpu/texture.mjs');
+  let {created,uploads,uploadedBytes}=rt.stats().textures;
+  for (const side of [512,512,256,512,512]) {
+    const result=await sourceTexture(rt,get,check,verify,created++,{side,format:21,before:uploadedBytes,uploads:++uploads});
+    uploadedBytes=result.uploadedBytes;
+  }
+  const shapes=[
+    [128,32,0x33545844,'f21e40d6471922ac61b125ef73b938dfa51724f506206e5632558c807f657253'],
+    [128,16,0x35545844,'4a183b069b4bc6b1dd674229882b76229289b59ca9542f6b870c1c23bf338d6a'],
+    [8,16,0x33545844,'642f92219b47e427b7b0643997cdd8d9dfe4cbfbc5b13d9c7ceec9fb692e2080'],
+    [512,256,0x33545844,'03c7e36c384887a7a64c323bdfe5cda0ad56b2c6ae2850dad0b8fb5da6567f0a'],
+    [512,512,0x33545844,'e254c17e592bb08e1354892af3be31eb64bffa907bd02ad004adbe4907715adf'],
+    [256,256,0x33545844,'50d6d5e09796dc559d98b6e9b607393775786466701cb8dab97b3a47aedc408e']
+  ];
+  let menu,stop,index=0;
+  for (let i=0;i<1048576 && index<shapes.length;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget') continue;
+    check(r.handled,'loading menu stop '+r.reason+' '+r.symbol);
+    const arg=n=>get(r.esp+4*n);
+    if (r.symbol==='kernel32.dll!GetTickCount' && r.site===0x59f3db) {
+      menu=rt.registers[7];
+      check(r.thread===1 && get(menu)===0xa28a9c && arg(3)===1007,'LoadingMenu constructor');
+    }
+    if (r.symbol!=='d3dx9_27.dll!D3DXCreateTextureFromFileInMemory') continue;
+    check(menu && get(menu)===0xa28a9c && get(menu+0x20)===1007 && r.thread===1 &&
+      r.site===0x974bfc && !r.eax && arg(0)===0x6c5a59 && get(arg(4)),'LoadingMenu registration');
+    const [width,height,format,hash]=shapes[index++];
+    const data=rt.guest.subarray(arg(2),arg(2)+arg(3)),info=ddsInfo(data);
+    check(info?.width===width && info.height===height && info.format===format &&
+      info.levels.length===1 && await digest(data)===hash,'loading menu DDS '+index);
+    const layout=textureLayout(width,height,0,21),count=layout.levels.length;
+    let pixels=new Uint8Array(layout.levels[0].size);
+    expandBC(data,info,pixels,layout);
+    for (const [mip,{w,h}] of layout.levels.entries()) {
+      await verify(pixels,w,h,21,mip,count);
+      if (mip+1<count) pixels=smaller(pixels,w,h);
+    }
+    created++;
+    uploadedBytes+=layout.bytes;
+    uploads+=count;
+    stop=r.symbol;
+  }
+  const {textures:t,threads}=rt.stats();
+  check(index===6 && created===27 && uploads===94 && t.created===created && t.live===created &&
+    t.uploads===uploads && t.cpuBytes===uploadedBytes && t.uploadedBytes===uploadedBytes,'menu texture accounting '+JSON.stringify({index,created,uploads,uploadedBytes,t}));
+  return {stop,menuId:get(menu+0x20),created,uploads,uploadedBytes,threadSwitches:threads.switches};
 }

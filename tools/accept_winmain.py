@@ -40,6 +40,39 @@ def intervals(ranges):
     return result
 
 
+def menu_reads(src,pages,page_size):
+    # Resolve the members from the source archive, independently of the Wasm
+    # trace. Each of the observed CRT reads ends on a 512-byte sector.
+    from tools.image.resources import _bsa, _File
+    fonts=('kingthings_regular','kingthings_shadowed','tahoma_bold_small','daedric_font','handwritten')
+    members={
+        'Misc':{'menus/loading_menu.xml','menus/strings.xml'} |
+               {'fonts/'+name+suffix for name in fonts for suffix in ('.fnt','_0_lod_a.tex')},
+        'Textures - Compressed':{'textures/menus50/stats/stat_skill_level_ribbon_'+part+'.dds'
+                                 for part in ('empty','full','slider')} |
+                                {'textures/menus50/loading/'+name+'.dds'
+                                 for name in ('load_in_game_default','loading_background','loading_symbol')}
+    }
+    warm=[]
+    for archive,names in members.items():
+        path='Data/Oblivion - '+archive+'.bsa'
+        wanted={n.replace('/','\\').encode('ascii') for n in names}
+        seen=set()
+        touched=set(pages[path])
+        def visit(name,offset,size,compressed):
+            if name not in wanted:
+                return
+            require(name not in seen and compressed==(archive!='Misc'),'unexpected menu member')
+            seen.add(name)
+            length=(size+511)//512*512
+            touched.update(range(offset//page_size,(offset+length-1)//page_size+1))
+            warm.append([path,length,offset])
+        _bsa(_File(src,path),visit=visit)
+        require(seen==wanted,'missing menu member')
+        pages[path]=sorted(touched)
+    return warm
+
+
 def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     from tools.image.source import open_source
     from tools.pack import assets, engine
@@ -132,6 +165,10 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                         key='data/video/'+name+'.bik'
                         lock['files'][key]=files[key]
                     expected.update(stop='thread-exit',unavailableIntros=4,threadSwitches=34)
+                if meta['loadingMenu']:
+                    meta['menuReads']=menu_reads(src,pages,assets.PAGE)
+                    expected.update(stop='d3dx9_27.dll!D3DXCreateTextureFromFileInMemory',
+                                    menuId=1007,created=27,uploads=94)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -183,6 +220,11 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         expected['uploadedBytes']=11272+(43704 if bc else 349524)
         if meta['effects']:
             expected['uploadedBytes']+=2*64+65536+(24+2*87408 if bc else 84+2*349524)
+        if meta['loadingMenu']:
+            # Five font atlases and six complete BGRA menu chains.
+            expected['uploadedBytes']+=(4*512*512+256*256)*4
+            for w,h in [(128,32),(128,16),(8,16),(512,256),(512,512),(256,256)]:
+                expected['uploadedBytes']+=sum(4*max(1,w>>m)*max(1,h>>m) for m in range(max(w,h).bit_length()))
     require(result.get('result')==expected,'packed Worker mismatch: '+response[:512])
     if meta['texture']:
         require(result['gpu'].get('verifiedGuestBytes')==expected['uploadedBytes'],'missing texture readback')
@@ -265,13 +307,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='targets-streamed.json'
         if meta['diagnoseIntro']:
             name='intro-unavailable-streamed.json'
+        if meta['loadingMenu']:
+            name='loading-menu-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False):
+    diagnose_intro=diagnose_intro or loading_menu
     targets=targets or diagnose_intro
     programs=programs or targets
     effects=effects or programs
@@ -298,7 +343,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu)).encode()
     reads=[]
 
     def template():
@@ -391,9 +436,10 @@ if __name__=='__main__':
     target.add_argument('--programs',action='store_true')
     target.add_argument('--targets',action='store_true')
     target.add_argument('--diagnose-intro',action='store_true',help='Return Bink unavailable for the intro thread only in this test')
+    target.add_argument('--loading-menu',action='store_true',help='Continue with unavailable Bink through LoadingMenu textures')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))
