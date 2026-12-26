@@ -2164,6 +2164,32 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_menu_events(self):
+        from tools.export.refine import menu_events
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='menu-factory')
+        spans=[(0x1af330,0x1af33b),(0x172660,0x172676)]
+        starts=[a for a,b in sorted(spans)]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im,direct=()):
+            out=[]
+            graph=SimpleNamespace(sizes=bytearray(0x172950),leaders=bytearray(0x172950),
+                                  direct=direct,add=lambda r,*_:out.append(r))
+            menu_events(im,graph,row,original_instructions(im,starts,mapping))
+            return out
+        targets=verify(image)
+        self.assertEqual(len(targets),34)
+        self.assertIn(0x1726ba,targets)
+        with self.assertRaises(ValueError):
+            verify(image,[0x17266e])
+        for at in (0x1af331,0x172664,0x172667,0x172669,0x17266e,0x172672,0x1728cc,0x17294f):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

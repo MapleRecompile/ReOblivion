@@ -697,6 +697,28 @@ def menu_factory(image,graph,row,ins):
     return constructors
 
 
+def menu_events(image,graph,row,ins):
+    # PUSH ESI separates the unsigned bounds check from the indexed jump.
+    # The main menu sends 4 on hover. Keep both shared destinations.
+    site=int(row['eventCallRva'],16)
+    require(site==0x17266f and ins(0x1af330)==('push','4') and
+            ins(0x1af332)==('call','0x572650') and
+            ins(0x172660)==('mov','eax, dword ptr [esp + 4]') and
+            ins(0x172664)==('dec','eax') and ins(0x172665)==('cmp','eax, 0x23') and
+            ins(0x172668)==('ja','0x5728bd') and ins(0x17266e)==('push','esi') and
+            ins(site)==('jmp','dword ptr [eax*4 + 0x5728c0]') and
+            not any(0x172665<r<=site for r in graph.direct),'bad menu event dispatch')
+    table,end=0x1728c0,0x172950
+    targets=[word(image.data,i)-BASE for i in range(table,end,4)]
+    require(not any(graph.sizes[table:end]) and not any(graph.leaders[table:end]) and
+            hashlib.sha256(image.data[table:end]).hexdigest()==row['eventTableSha256'] and
+            len(set(targets))==34 and targets[3]==0x1726ba and
+            all(0x172676<=r<0x172898 for r in targets),'bad menu event table')
+    graph.sizes[table:end]=bytes([TABLE])*(end-table)
+    for target in sorted(set(targets)):
+        graph.add(target,'menu-event',site)
+
+
 def menu_input(image,row,ins,methods):
     # The receiver and the tile live in consecutive InterfaceManager fields.
     # Both sites convert trait 0xfa8 and pass (id, tile) to the same owner.
@@ -1305,6 +1327,8 @@ def extend(image,mapping,seeds):
             g.add(binder,'menu-tile',source)
             g.add(delete,'menu-delete',source)
             g.add(update,'menu-update',source)
+        g.walk()
+        menu_events(image,g,menu_row,extended_instructions(image,g,ins))
         g.walk()
     if render_buffer:
         require(render_buffer['sizeDispatchRva']=='0x002C61C9','different target size dispatch')

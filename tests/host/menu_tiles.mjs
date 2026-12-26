@@ -100,3 +100,26 @@ for (const disabled of [0,1]) for (let id=-1;id<=9;id++) {
   } else assert.deepEqual([status,regs[4],regs[6]],[1,sp+12,345]);
 }
 console.log('translated MainMenu six actions, disabled guard and Options call passed');
+
+// Inspect each event at the common call, without constructing an audio device.
+const manager=tile+8192;
+put(0xad51a8,manager);
+put(manager+32,manager+128);
+const named=new Set();
+for (let id=0;id<=37;id++) {
+  w.enter(0x572650);
+  const sp=regs[4];
+  put(sp+4,id);
+  let status=0;
+  for (let i=0;i<32 && !status && w.pc()!==0x572898;i++) status=w.run(1);
+  if (id<1 || id>36) {
+    assert.deepEqual([status,regs[4]],[1,sp+4]);
+    continue;
+  }
+  assert.deepEqual([status,w.pc(),regs[4]],[0,0x572898,sp-16]);
+  const p=mem.getUint32(regs[4],true);
+  named.add(p);
+  if (id===4) assert.equal(p,0xa25494);
+}
+assert.equal(named.size,34);
+console.log('translated menu events 1..36, two aliases and out-of-range returns passed');
