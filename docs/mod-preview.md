@@ -67,11 +67,11 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
 - `pages64KiB` 是全部读区间触及的不同逻辑页数。跳跃读取会使 `end` 远大于累计字节。该统计不含包压缩、HTTP 头或缓存淘汰后的重复传输。实际分块流量仍需用 [Chrome 打包验收](browser-assets.md)测量。
 - 记录加载阶段已识别 TESRegionData 的 Weather、Map、Landscape、Grass、Sound 五个派生类。按 MSVC RTTI、类型号 3 至 7 和共享头部读取方法验证 43 个不同方法入口。该阶段不测试声音播放。
 
-[本地镜像跟踪结果](../reports/tes4-1.0.228-cb6aa2fb/forms-local-trace.json)对应 341,230 个基本块的构建。本次记录到 5 次模拟 Present 后，在 004C412D 调用回调时执行到尚未映射的 006314C0。模拟呈现次数受加载耗时影响。主文件返回 2,827 次读取，共 28,701,293 B，单次最大 59,904 B。最远读至第 247,386,351 字节，即文件末尾。访问了 722 个不同页，按每页 64 KiB 估算，若每页只取一次，未压缩覆盖量上限为 45.125 MiB。该上限只计算主文件，不含其他资源、Wasm 或索引。抵达文件末尾不能证明所有记录都已解析，也不能证明插件覆盖已经生效。
+[本地镜像跟踪结果](../reports/tes4-1.0.228-cb6aa2fb/forms-local-trace.json)对应 342,555 个基本块的构建。本次记录到 7 次模拟 Present，停止后核对到 [HUD 的 13 个控件](renderer.md#hud-控件绑定)。加载已推进至 NiDefaultAVObjectPalette，在 007290C6 调用虚表偏移 +0x50 时执行到尚未映射的 00704560。模拟呈现次数受加载耗时影响。主文件返回 2,827 次读取，共 28,701,293 B，单次最大 59,904 B。最远读至第 247,386,351 字节，即文件末尾。访问了 722 个不同页，按每页 64 KiB 估算，若每页只取一次，未压缩覆盖量上限为 45.125 MiB。该上限只计算主文件，不含其他资源、Wasm 或索引。抵达文件末尾不能证明所有记录都已解析，也不能证明插件覆盖已经生效。
 
 ## ESP 记录覆盖
 
-[Chrome 打包结果](../reports/tes4-1.0.228-cb6aa2fb/override-streamed.json)使用 341,230 个基本块的构建，沿用 `--forms` 的主文件检查并继续执行。启用 `--override` 时，[测试插件](../tests/host/test_plugin.mjs)生成 202 B 的内存文件。没有修改磁盘上的游戏、插件列表或存档。
+[Chrome 打包结果](../reports/tes4-1.0.228-cb6aa2fb/override-streamed.json)使用与本地跟踪相同的 342,555 个基本块构建，验收在 ESP 覆盖成功时结束，未继续到 HUD 阶段。该测试沿用 `--forms` 的主文件检查并继续执行。启用 `--override` 时，[测试插件](../tests/host/test_plugin.mjs)生成 202 B 的内存文件。没有修改磁盘上的游戏、插件列表或存档。
 
 ```sh
 node tests/host/input.mjs --override --bc

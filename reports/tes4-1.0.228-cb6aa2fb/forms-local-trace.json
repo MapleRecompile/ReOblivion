@@ -1,7 +1,7 @@
 {
-  "wasmSha256": "0f291837086e25f36043ef5cd1e481152eb756b8eeef4c4e3bd4ed89509bde2e",
+  "wasmSha256": "c9e69b48bd74d7401f6b32076cb903661aac9f1fd65dbe7d4fa5acb29cfc5eb3",
   "plugin": "Check.esp",
-  "presentCalls": 5,
+  "presentCalls": 7,
   "master": {
     "reads": 2827,
     "bytes": 28701293,
@@ -12,11 +12,31 @@
   },
   "stop": {
     "reason": "unmapped",
-    "pc": "0x6314c0",
-    "site": "0x6314c0"
+    "pc": "0x704560",
+    "site": "0x704560"
   },
   "source": "local image",
   "display": "mock",
   "intro": "unavailable",
-  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms"
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms",
+  "hud": [
+    {
+      "menuId": 1004,
+      "bound": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        14,
+        8,
+        91,
+        16,
+        18,
+        20
+      ]
+    }
+  ]
 }
