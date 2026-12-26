@@ -338,12 +338,27 @@ def verify_seed(image,row,starts,mapping):
         imports={int(i['iatRva'],16)+BASE:(i['dll'],i['name'],i['stackWords'])
                  for i in json.loads((pe.CONFIG/'imports.json').read_bytes())}
         require(imports.get(0x9eb0f8)==('kernel32.dll','CreateThread',6) and
-                imports.get(0x9eb0b8)==('kernel32.dll','WaitForSingleObject',2) and
+                ins(source)==('push',hex(BASE+pc)) and ins(source+5)==ins(source+7)==('push','0') and
+                ins(source+9)==('call','dword ptr [0x9eb0f8]'),'bad thread creation')
+        if pc==0x10900:
+            require(source==0x1093c and ins(source-12)==('push','ecx') and
+                    ins(source-11)==('mov','ecx, dword ptr [esp + 8]') and
+                    ins(source-7)==('lea','eax, [esp]') and ins(source-4)==('push','eax') and
+                    ins(source-3)==('push','4') and ins(source-1)==('push','ecx') and
+                    ins(0x10954)==('mov','dword ptr [0xad5448], eax') and
+                    imports.get(0x9eb0e8,())[:2]==('kernel32.dll','ResumeThread') and
+                    ins(0x10982)==('mov','edx, dword ptr [0xad5448]') and
+                    ins(0x10988)==('add','esp, 4') and ins(0x1098b)==('push','edx') and
+                    ins(0x1098c)==('call','dword ptr [0x9eb0e8]'),'bad movie thread handoff')
+            require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+0x25],BASE+pc)]==[
+                    ('mov','eax, dword ptr [esp + 4]'),('push','eax'),('call','0x410800'),
+                    ('mov','al, byte ptr [0xad5444]'),('add','esp, 4'),('test','al, al'),
+                    ('jne','0x410920'),('mov','dword ptr [0xad5448], 0'),('xor','eax, eax'),('ret','4')],
+                    'bad movie thread thunk')
+            return pc,source
+        require(imports.get(0x9eb0b8)==('kernel32.dll','WaitForSingleObject',2) and
                 ins(source-7)==('lea','eax, [esi + 0x10]') and ins(source-4)==('push','eax') and
                 ins(source-3)==('push','0') and ins(source-1)==('push','esi') and
-                ins(source)==('push',hex(BASE+pc)) and
-                ins(source+5)==ins(source+7)==('push','0') and
-                ins(source+9)==('call','dword ptr [0x9eb0f8]') and
                 ins(source+17)==('mov','dword ptr [esi + 8], eax'),'bad thread creation')
         require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+15],BASE+pc)]==[
                 ('mov','eax, dword ptr [esp + 4]'),('mov','ecx, dword ptr [eax]'),('push','0'),

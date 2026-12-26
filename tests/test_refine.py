@@ -633,6 +633,22 @@ class Evidence(unittest.TestCase):
             target_sizes(image,g)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_movie_thread_checks_suspension_handoff_and_return(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r.get('rva')=='0x00010900')
+        spans=[(0x10930,0x1094b),(0x1094b,0x1095e),(0x10982,0x10992)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x10900,0x1093c))
+        for at in (0x10934,0x1093a,0x1093d,0x10947,0x10956,0x10984,0x1098e,
+                   0x10906,0x10915,0x10918,0x10923):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
