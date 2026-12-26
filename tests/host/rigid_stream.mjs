@@ -53,7 +53,9 @@ const classes=[
   [0x79a300,20,0xa458e8,0xb4bb10],
   [0x733e50,20,0xa21bb4,0xb492e0],
   [0x793ad0,16,0xa45030,0xb4ba94],
-  [0x791b10,16,0xa44c20,0xb4ba64]
+  [0x791b10,16,0xa44c20,0xb4ba64],
+  [0x797390,20,0xa45690,0xb4bae4],
+  [0x7662d0,20,0xa21b14,0xb49cc8]
 ];
 for (const [entry,bytes,table,descriptor] of classes) {
   for (let i=-4;i<=bytes;i+=4) put(obj+i,0xabababab);
@@ -80,8 +82,8 @@ put(regs[4]+4,0);
 finish(regs[4],1);
 put(nif+0x21c,stream);
 put(stream+12,storage);
-for (const [index,size] of [[0,48],[1,28],[2,224],[4,32],[9,8],[10,80],[11,80]]) {
-  const table=classes[index][2],aligned=[2,4,10,11].includes(index);
+for (const [index,size] of [[0,48],[1,28],[2,224],[4,32],[9,8],[10,80],[11,80],[14,48],[15,16]]) {
+  const table=classes[index][2],aligned=[2,4,10,11,14].includes(index);
   put(obj,table);
   put(obj+8,0);
   assert.equal(invoke(26),size);
@@ -100,6 +102,10 @@ for (const [index,size] of [[0,48],[1,28],[2,224],[4,32],[9,8],[10,80],[11,80]])
     assert.deepEqual([get(obj+12),get(flag),get(base-4),get(base+alloc)],
       [payload,0xabab01ab,0xbcbcbcbc,0xbcbcbcbc]);
     if (aligned) assert.equal(memory[payload-1],16-offset);
+    if (index===14) {
+      assert.equal(get(payload+8),0xa45730);
+      for (const k of [32,36,40]) assert.equal(get(payload+k),0x3f800000);
+    }
     if (size===80) {
       assert.equal(payload%16,0);
       for (let i=0;i<16;i++)

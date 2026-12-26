@@ -8,6 +8,10 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor, deleting_d
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'bhkNiTriStripsShape':(0x2f5fdb,0x397390,0x14,0x3973c5,0x32acc0,0x3973f0,0x5d2fd0,
+        (0x397670,0x397320,0x398580,0x398c90,0x65800)),
+    'bhkMultiSphereShape':(0x2f5fbd,0x3662d0,0x14,0x366305,0x32acc0,0x366330,0x5cd7c0,
+        (0x157b30,0x157b20,0x366440,0x334790,0x65800)),
     'bhkHingeConstraint':(0x2f6086,0x393ad0,0x10,0x393b05,0x32acc0,0x393b1d,0x5d2ef0,
         (0x393c20,0x3939b0,0x332d40,0x332760,0x65800)),
     'bhkStiffSpringConstraint':(0x2f60d1,0x391b10,0x10,0x391b45,0x32acc0,0x391b5d,0x5d2e70,
@@ -906,6 +910,10 @@ def collision_shapes(image,row,ins):
             [0x390300,0x3906d0,0x390780,0x3907f0,0x3903a0,0x390960]),
     }
     for name,count,size,before,after,digest in (
+            ('bhkNiTriStripsShape',40,48,0,0x797d20,
+             '593725140e8567bee6f45c522f37884caac0b441f2c90491819e70c34a63622f'),
+            ('bhkMultiSphereShape',39,16,0xa729a0,0xa729f8,
+             '56bb1c97685a28d13231d7e9472a90fd753817e6e80b2ce9d07f2b236e4ae1db'),
             ('bhkHingeConstraint',37,20,0x40490fdb,0x793c40,
              'a0922ee77cea5f0b9ca690a70e69f27d46d8bbe42ac7dade7e61f347b1367aba'),
             ('bhkStiffSpringConstraint',37,20,0x40490fdb,0x791970,
@@ -947,6 +955,18 @@ def collision_shapes(image,row,ins):
         slots=[word(image.data,i)-BASE for i in range(t,end,4)]
         reader=0x332710 if name in constraints else (
             0x338130 if name in ('bhkRigidBody','bhkRigidBodyT') else 0x32aad0)
+        if name=='bhkNiTriStripsShape':
+            reader=0x3975f0
+            ops={a:(m,o) for a,_,m,o in image.md.disasm_lite(
+                image.data[reader:reader+0x4a],BASE+reader)}
+            require(slots[29]==0x397d70 and [ops.get(p) for p in (0x7975fe,0x79760d,
+                    0x797616,0x79761a,0x79761f,0x79762c,0x797632)]==[
+                ('call','dword ptr [eax + 0x74]'),('call','dword ptr [edx + 0x68]'),
+                ('cmp','dword ptr [eax + 4], 4'),('jae','0x79761f'),
+                ('mov','eax, dword ptr [eax + 0x21c]'),('call','dword ptr [eax + 4]'),
+                ('mov','eax, esi')] and word(image.data,0x397dc2)==BASE+end,
+                'bad strip payload reader or nested table')
+            entries.add(after-BASE)
         require(all(inside(TEXT,m) and m%16==0 for m in slots) and
                 tuple(slots[k] for k in (0,1,7,8,15))==methods and slots[27]==reader and
                 image.data[slots[26]:slots[26]+6]==b'\xb8'+size.to_bytes(4,'little')+b'\xc3',
@@ -1208,7 +1228,8 @@ def stream_registration(image,row,ins):
                   'bhkPrismaticConstraint bhkLimitedHingeConstraint '
                   'bhkRagdollConstraint bhkMalleableConstraint'),
         0x39a610:'bhkConvexTransformShape',0x3340e0:'bhkTransformShape',
-        0x3af4b0:'bhkCapsuleShape bhkBoxShape bhkSphereShape',0x333650:'bhkListShape',
+        0x397690:'bhkNiTriStripsShape',
+        0x3af4b0:'bhkCapsuleShape bhkBoxShape bhkSphereShape bhkMultiSphereShape',0x333650:'bhkListShape',
         0x3365f0:'bhkRigidBody bhkRigidBodyT',0x32d410:'bhkCollisionObject',
         0x3864f0:'NiBSplineCompTransformInterpolator NiBSplineCompFloatInterpolator',
         0x32ab40:'NiBSplineData NiBSplineBasisData NiMorphData hkPackedNiTriStripsData',
@@ -1283,6 +1304,7 @@ def stream_writers(image,row,ins):
         ('jb','0x710001'),('call','dword ptr [eax + 0x4c]')],'bad object writer loop')
     return stream_slots(image,ins,{
         0x32d420:'bhkCollisionObject',
+        0x398dc0:'bhkNiTriStripsShape',0x366620:'bhkMultiSphereShape',
         0x352720:'bhkBlendController',0x310ec0:'bhkBlendCollisionObject',
         0x344190:'BSFurnitureMarker',
         0x333b40:'bhkListShape',

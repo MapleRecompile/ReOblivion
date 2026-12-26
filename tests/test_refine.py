@@ -2141,19 +2141,20 @@ class Evidence(unittest.TestCase):
                (0x5cd7e0,0x5cd7f4),(0x5cda50,0x5cda64),(0x5d2eb0,0x5d2ec4),
                (0x5cc610,0x5cc624),(0x5d2e90,0x5d2ea4),(0x5d2e10,0x5d2e24),
                (0x5cc530,0x5cc544),(0x5d3050,0x5d3064),(0x5cbda0,0x5cbdb4),
-               (0x5d2ef0,0x5d2f04),(0x5d2e70,0x5d2e84)]
+               (0x5d2ef0,0x5d2f04),(0x5d2e70,0x5d2e84),(0x5d2fd0,0x5d2fe4),
+               (0x5cd7c0,0x5cd7d4)]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return collision_shapes(im,row,original_instructions(im,starts,mapping))
         self.assertTrue({0x158570,0x126e80,0x399cd0,0x356b40,0x32aad0,0x338130,0x35e340,
-                         0x333ad0,0x337960,0x393f10,0x391ce0}<=set(verify(image)))
+                         0x333ad0,0x337960,0x393f10,0x391ce0,0x397d20,0x366ac0}<=set(verify(image)))
         for at in (0x32aadb,0x32aae0,0x32aaef,0x399866,0x356919,0x64583c,
                    0x6458b4,0x611e20,0x611e38,0x158571,0x126e81,0x5d3036,0x32aac5,0x333412,
                    0x33655a,0x334768,0x31e99f,0x63d0d0,0x621cc8,0x6121c0,0x128331,0x621e60,0x641c30,
                    0x36e895,0x644ea8,0x3931f8,0x393207,0x6127a4,0x35ad88,0x392bd8,0x644a28,0x390ab7,
                    0x611e80,0x645958,0x157bd1,0x402b81,0x621be8,0x621c50,0x5cbda6,
-                   0x6450d8,0x3941d8,0x644cb8,0x391db8):
+                   0x6450d8,0x3941d8,0x644cb8,0x391db8,0x397619,0x397dc2,0x645730,0x621b80):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
@@ -2490,7 +2491,7 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),38)
+        self.assertEqual(len(result),39)
         self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
@@ -3152,6 +3153,15 @@ class Evidence(unittest.TestCase):
             (0x5d2ef0,0x5d2e70,),
             {0x393ad0,0x391b10},
             (0x64504c,0x644c3c,))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_strip_and_sphere_shapes(self):
+        self.check_stream_types(104,
+            ['bhkNiTriStripsShape','bhkMultiSphereShape'],
+            (0x2f5fdb,0x2f5fbd,),
+            (0x5d2fd0,0x5cd7c0,),
+            {0x397390,0x3662d0},
+            (0x6456ac,0x621b30,))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
