@@ -39,3 +39,27 @@ test('private stdcall slots preserve identity and cannot be resolved as guest mo
   assert.ok(invoke(2).pending);
   assert.equal(com.stats().length,0);
 });
+
+test('secondary interface pointers share one IUnknown and disposal lifetime',()=>{
+  const guest=new Uint8Array(0x90000);
+  const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
+  const api=guestCom(guest,layout);
+  api.define('Base','1'.repeat(32),[]);
+  api.define('View','2'.repeat(32),[]);
+  const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[api.provider]);
+  api.bind(table);
+  const root=api.make('Base'), view=api.make('View',undefined,undefined,root);
+  const call=(slot,...args)=>api.provider.call(table[slot].name,args);
+  guest.fill(0x22,0x10000,0x10010);
+  assert.equal(call(0,root,0x10000,0x10100).eax,0);
+  assert.equal(api.get(0x10100),view);
+  guest.set(Buffer.from('0000000000000000c000000000000046','hex'),0x10000);
+  assert.equal(call(3,view,0x10000,0x10100).eax,0);
+  assert.equal(api.get(0x10100),root);
+  assert.equal(call(2,root).eax,2);
+  assert.equal(call(2,root).eax,1);
+  assert.equal(call(5,view).eax,0);
+  assert.equal(api.get(root),0);
+  assert.equal(api.get(view),0);
+  assert.deepEqual(api.stats(),[]);
+});

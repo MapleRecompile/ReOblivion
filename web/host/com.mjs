@@ -41,13 +41,25 @@ export function guestCom(guest,layout) {
     }
     ready=true;
   }
-  function make(type,run,dispose) {
+  function make(type,run,dispose,owner=0) {
     if (!ready || !types.has(type) || next+16>end) throw Error('invalid COM allocation');
+    const identity=owner?core.objects.get(owner)?.identity:{ptr:next,views:new Map()};
+    if (!identity || identity.views.has(interfaces[type][0])) throw Error('invalid COM view');
     const ptr=next;
     next+=16; // Never turn stale guest addresses into aliases of new receivers.
     put(ptr,types.get(type));
     core.register(ptr,type,run);
-    core.objects.get(ptr).dispose=()=>{put(ptr,0); dispose?.();};
+    identity.views.set(interfaces[type][0],ptr);
+    const obj=core.objects.get(ptr);
+    obj.identity=identity;
+    obj.dispose=()=>{
+      put(ptr,0);
+      if (ptr===identity.ptr) {
+        for (const view of identity.views.values()) if (view!==ptr) core.drop(view);
+        identity.views.clear();
+      }
+      dispose?.();
+    };
     return ptr;
   }
   const provider={dll:'@com',privateStubs:true,get dynamic(){return [...slots.keys()];},
@@ -59,12 +71,18 @@ export function guestCom(guest,layout) {
       if (slot.index===0) {
         if (!span(out,4,frame)) return {eax:0x80004003};
         if (!span(iid,16,frame)) { put(out,0); return {eax:0x80004003}; }
-        return {eax:core.query(ptr,iid,out)};
+        const view=obj.identity.views.get(guid(iid));
+        if (view) {
+          core.retain(obj.identity.ptr);
+          put(out,view);
+          return {eax:0};
+        }
+        return {eax:core.query(obj.identity.ptr,iid,out)};
       }
-      if (slot.index===1) return {eax:core.retain(ptr)};
-      if (slot.index===2) return {eax:core.drop(ptr)};
+      if (slot.index===1) return {eax:core.retain(obj.identity.ptr)};
+      if (slot.index===2) return {eax:core.drop(obj.identity.ptr)};
       return obj.run(slot.name,args.slice(1),thread,frame)??{pending:'unimplemented COM method'};
     }};
   return {define,bind,make,provider,span,guid,get,put,guest,view,
-    stats:()=>Array.from(core.objects,([ptr,{type,refs}])=>({ptr,type,refs}))};
+    stats:()=>Array.from(core.objects,([ptr,{type,identity}])=>({ptr,type,refs:core.objects.get(identity.ptr).refs}))};
 }
