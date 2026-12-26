@@ -91,6 +91,46 @@ def verify_element_loop(ins):
             'bad element constructor loop')
 
 
+def list_comparators(image,row,ins):
+    require(int(row['sourceRva'],16)==0xe49d8 and
+            [ins(a) for a in (0xe4cf3,0xe4cf6,0xe4cf7,0xe4cf8,0xe4cfb,
+                              0xe49d6,0xe49d7,0xe49d8,0xe49dc,0xe49e1)]==[
+        ('mov','ecx, dword ptr [ebp + 8]'),('push','ebx'),('push','ecx'),('push','edx'),
+        ('call','0x4e4970'),('push','eax'),('push','ecx'),('call','dword ptr [esp + 0x28]'),
+        ('add','esp, 8'),('jge','0x4e49fb')],'bad list comparator invocation')
+    for site,entry,delta in [(0x1a4a35,0x5a4010,14),(0x10a2ee,0x602a40,5),
+            (0x20b333,0x602a40,7),(0x20b39e,0x602a40,5),(0x2645b4,0x65e270,7),
+            (0x26476e,0x65e270,7),(0x264a87,0x65e270,7)]:
+        require(ins(site)==('push',hex(entry)) and ins(site+delta)==('call','0x4e4c90'),
+                'bad comparison callback')
+    def ops(a,b):
+        return {va-BASE:(m,x) for va,_,m,x in image.md.disasm_lite(image.data[a:b],BASE+a)}
+    spell=ops(0x1a4010,0x1a4349)
+    require(ins(0x1a4a3a)==('mov','ecx, eax') and
+            [spell.get(a) for a in (0x1a401b,0x1a4037,0x1a403f,0x1a4042,0x1a4061,0x1a40bc,
+                0x1a40c2,0x1a4219,0x1a4235,0x1a4283,0x1a4292,0x1a42d8,0x1a42ff,0x1a4314,0x1a4348)]==[
+        ('mov','cl, byte ptr [0xae2ec8]'),('mov','esi, dword ptr [esp + 0x88]'),
+        ('add','esi, 0x18'),('test','cl, 0x7f'),('call','dword ptr [eax + 0x18]'),
+        ('push','0xa28fd0'),('call','0x960c56'),('call','0x961aad'),('ret',''),
+        ('mov','ebp, dword ptr [esp + 0x98]'),('call','dword ptr [eax + 0x18]'),('cmp','bl, al'),
+        ('call','dword ptr [edx]'),('call','dword ptr [edx]'),('ret','')] and
+        image.data[0x628fd0:0x628fd8]==b'%c%.50s\0','bad magic list comparator')
+    require(list(ops(0x202a40,0x202a60).values())==[
+        ('mov','eax, dword ptr [esp + 4]'),('mov','ecx, dword ptr [esp + 8]'),
+        ('mov','eax, dword ptr [eax + 4]'),('mov','ecx, dword ptr [ecx + 4]'),
+        ('cmp','eax, ecx'),('jle','0x602a56'),('or','eax, 0xffffffff'),('ret',''),
+        ('xor','edx, edx'),('cmp','eax, ecx'),('setl','dl'),('mov','eax, edx'),('ret','')],
+        'bad descending signed comparator')
+    distance=ops(0x25e270,0x25e2c5)
+    require([distance.get(a) for a in (0x25e271,0x25e276,0x25e27d,0x25e282,0x25e28e,0x25e292,
+            0x25e29a,0x25e2a5,0x25e2ba,0x25e2c1,0x25e2c4)]==[
+        ('mov','eax, dword ptr [0xad51d4]'),('mov','ecx, dword ptr [esp + 8]'),
+        ('call','0x4d2150'),('fstp','dword ptr [esp]'),('mov','ecx, dword ptr [esp + 0x14]'),
+        ('call','0x4d2150'),('fcomp','st(1)'),('mov','eax, 0xffffffff'),('mov','eax, 1'),
+        ('xor','eax, eax'),('ret','')],'bad distance comparator')
+    return [0x1a4010,0x202a40,0x25e270]
+
+
 def verify_seed(image,row,starts,mapping):
     """Accept evidence only at decoded instruction boundaries in original blocks."""
     pc=int(row['rva'],16)
@@ -1329,6 +1369,7 @@ def extend(image,mapping,seeds):
                      'byte-vectors':byte_vectors,
                      'fallback-textures':fallback_textures,
                      'fmod-handlers':fmod_handlers,
+                     'list-comparators':list_comparators,
                      'cell-visitors':cell_visitors}
     dispatch_rows={}
     render_buffer=None

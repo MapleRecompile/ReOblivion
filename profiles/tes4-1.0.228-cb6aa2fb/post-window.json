@@ -1500,5 +1500,10 @@
     "sourceRva": "0x0019CFDB",
     "rva": "0x0019C3E0",
     "evidence": "Inventory builds a local list and pushes comparator 0059C3E0 to 004E4C90. The same insertion loop at 004E49D8 compares two node pointers, then removes both arguments. The comparator normalizes both item categories before its tie breakers."
+  },
+  {
+    "kind": "list-comparators",
+    "sourceRva": "0x000E49D8",
+    "evidence": "MagicMenu supplies 005A4010 to the shared list sort. The other six reviewed callers select descending signed fields or distance comparisons. Check all three target bodies and the two-pointer cdecl invocation."
   }
 ]

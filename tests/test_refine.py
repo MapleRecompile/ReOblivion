@@ -2647,6 +2647,24 @@ class Evidence(unittest.TestCase):
                 verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_list_comparators(self):
+        from tools.export.refine import list_comparators
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='list-comparators')
+        spans=[(0xe49d0,0xe49e3),(0xe4ce6,0xe4d00),(0x1a4a35,0x1a4a48),(0x10a2ee,0x10a2f8),(0x20b333,0x20b33f),(0x20b39e,0x20b3a8),(0x2645b4,0x2645c0),(0x26476e,0x26477a),(0x264a87,0x264a93)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return list_comparators(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x1a4010,0x202a40,0x25e270])
+        for at in (0xe49db,0x1a4a36,0x1a4a44,0x1a4063,0x628fd4,0x1a4294,0x10a2ef,0x20b33b,0x202a50,0x2645b5,0x264776,0x264a88,0x25e27e,0x25e293):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
