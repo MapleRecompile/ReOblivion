@@ -546,6 +546,29 @@ def dynamic_driver(driver,layout):
         f'(({guard}) || (target >= dynamic_base() && target < dynamic_base()+65536u))')
 
 
+def add_threads(dest,manifest,seeds,mapping):
+    starts={int(s['rva'],16) for s in seeds if s['kind']=='thread-entry'}
+    require(starts and all(pe.hx(r) in mapping for r in starts),'untranslated thread entry')
+    layout=json.loads((dest/'initializers/initializers.json').read_bytes())['layout']
+    driver=dest/'driver.cpp'
+    code=driver.read_text()
+    start=code.index('void enter(uint32_t target) {')
+    end=code.index('uint32_t run(uint32_t budget)',start)
+    # Derive main and child initialization from the same sealed CPU template.
+    body=code[code.index('    cpu = {};',start,end):code.index('    reason = Budget;',start,end)]
+    require(body.count('init_tls(0)')==1 and 'wr32(cpu.r[4], return_sentinel);' in body,
+            'unexpected CPU initialization')
+    init=('static void start_cpu(X86& cpu, uint32_t slot, uint32_t target) {\n'
+          +body.replace('init_tls(0)','init_tls(slot)')+'}\n')
+    entries=' || '.join(f'target == {BASE+r:#x}u' for r in sorted(starts))
+    init+=f"static constexpr unsigned thread_slots = {layout['threadSlots']};\n"
+    init+='uint32_t thread_entry(uint32_t target) { return '+entries+'; }\n'
+    template=ROOT/'runtime/threads.inc'
+    driver.write_text(code[:start]+init+template.read_text()+'\n'+code[end:])
+    manifest['generator']['runtime/threads.inc']=probe.sha(template)
+    manifest['exports'].extend(['thread_entry','thread_prepare','thread_switch','thread_retire'])
+
+
 def refine(src,dest,post=False):
     manifest=snapshot(src)
     require(manifest['scope']=='discovered-cfg' and bool(manifest.get('observedSha256'))==post
@@ -612,6 +635,7 @@ def refine(src,dest,post=False):
             stream.write(json.dumps(k)+':'+json.dumps(mapping[k],separators=(',',':')))
         stream.write('\n}\n')
     if post:
+        add_threads(dest,manifest,seeds,mapping)
         manifest.update(postWindowSha256=probe.sha(source),preWindowManifestSha256=probe.sha(src/'manifest.json'))
     else:
         layout=json.loads((pe.CONFIG/'layout.json').read_text())

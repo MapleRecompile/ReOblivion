@@ -1,0 +1,76 @@
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+
+const {instance:{exports:w}}=await WebAssembly.instantiate(
+  await readFile(join(process.argv[2]??'build/post','oblivion.wasm')),{});
+const view=new DataView(w.memory.buffer,w.guest(),w.capacity());
+const get=p=>view.getUint32(p,true), put=(p,v)=>view.setUint32(p,v,true);
+const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
+const regs=new Uint32Array(cpu.buffer,cpu.byteOffset,9);
+const object=0x9000000,entry=0x475d30,main=0xe00000,child=0xe10000;
+w.initialize_sections();
+w.bind_imports();
+w.enter(0x74b960);
+regs[6]=object;
+put(object+0x1a4,object+0x400);
+assert.equal(w.run(1),6); // Leave a real RDTSC continuation pending.
+assert.equal(w.pc(),0x74b96c);
+const site=w.last();
+const tls=p=>get(get(p+0x2c));
+put(tls(main),0xfeed);
+put(main,regs[4]-8);
+const saved=cpu.slice();
+for (const [slot,pc] of [[0,entry],[32,entry],[1,entry+1],[1,0x42e310]])
+  assert.equal(w.thread_prepare(slot,pc,object),0);
+assert.equal(w.thread_switch(1),0);
+assert.equal(w.thread_prepare(1,entry,object),child);
+assert.equal(w.thread_prepare(1,entry,object),0);
+assert.deepEqual(cpu,saved);
+assert.equal(get(child),0xffffffff);
+assert.notEqual(tls(child),tls(main));
+assert.equal(get(tls(child)),get(0xb56000));
+assert.equal(w.thread_switch(1),1);
+assert.equal(regs[8],entry);
+assert.equal(get(regs[4]),0x20000);
+assert.equal(get(regs[4]+4),object);
+assert.equal(w.flags(),0x202);
+assert.equal(w.stop_reason(),0);
+assert.equal(w.last(),0);
+const sp=regs[4];
+put(object,0x9f20fc);
+put(object+0x28,0x60000000);
+assert.equal(w.run(1),0);
+assert.equal(w.pc(),0x42e310);
+assert.equal(w.run(16),2);
+assert.equal(w.pc(),get(0x9eb0b8));
+assert.deepEqual([get(regs[4]),get(regs[4]+4),get(regs[4]+8)],[0x42e33f,0x60000000,0xffffffff]);
+assert.equal(w.thread_retire(1),0);
+// Cover all CPU bytes, including x87, flags, FS, MMX and XMM lanes.
+const waiting=cpu.slice();
+cpu.fill(0x5a);
+assert.equal(w.thread_switch(0),1);
+assert.equal(w.thread_retire(1),0);
+assert.deepEqual(cpu,saved);
+assert.equal(get(tls(main)),0xfeed);
+assert.equal(get(main),regs[4]-8);
+assert.equal(w.last(),site);
+assert.equal(w.run(1),6);
+assert.equal(w.resume_cpu(w.pc(),6),1);
+assert.equal(w.thread_switch(1),1);
+assert.ok(cpu.every(v=>v===0x5a));
+assert.equal(w.stop_reason(),2);
+cpu.set(waiting);
+// Return at the real stdcall epilogue to check that the slot can be reused.
+regs[8]=0x475d3c;
+regs[4]=sp;
+assert.equal(w.run(2),1);
+assert.equal(regs[4],sp+8);
+assert.equal(w.thread_switch(0),1);
+assert.equal(w.pc(),0x74b96e);
+assert.equal(w.thread_retire(1),1);
+assert.equal(w.thread_switch(1),0);
+assert.equal(w.thread_prepare(1,entry,0),child);
+assert.equal(get(sp-4),0);
+assert.equal(get(sp+4),0);
+console.log('Thread thunk, initial wait, full context round trip, pending query and slot reuse verified');
