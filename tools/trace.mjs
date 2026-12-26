@@ -40,6 +40,10 @@ let stop;
 for (let slice=0;slice<2048;slice++) {
   try {
     stop=runtime.run({limit:2048,observe(r){
+      if (r.symbol==='@com!IDirectSound8#4.GetCaps') {
+        const desc=runtime.view.getUint32(r.esp+8,true);
+        if (desc>=65536 && desc<=runtime.guest.length-4) r.size=runtime.view.getUint32(desc,true);
+      }
       if (r.symbol==='kernel32.dll!VirtualAlloc') {
         r.args=[1,2,3,4].map(i=>runtime.view.getUint32(r.esp+4*i,true));
         if (r.site===0x402323) {
