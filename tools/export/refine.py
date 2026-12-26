@@ -309,6 +309,17 @@ def verify_seed(image,row,starts,mapping):
         require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+10],BASE+pc)]==[
                 ('mov','eax, ecx'),('mov','dword ptr [eax + 4], 0'),('ret','')],
                 'bad grid reference initialization')
+    elif row['kind']=='three-tables':
+        require(ins(source-5)==('push','0x4b3f80') and ins(source)==('push',hex(BASE+pc)) and
+                ins(source+5)==('push','3') and ins(source+7)==('push','0x10') and
+                ins(source+9)==('lea','eax, [esi + 8]') and ins(source+12)==('push','eax') and
+                ins(source+13)==('mov','dword ptr [esp + 0x24], 0') and
+                ins(source+21)==('mov','dword ptr [esi], 0xa01a5c') and
+                ins(source+27)==('call','0x962f5b') and
+                ins(source+39)==('mov','dword ptr [esi + 0x38], 0') and
+                ins(0x562f7f)==('call','dword ptr [ebp + 0x14]') and
+                [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+8],BASE+pc)]==[
+                    ('push','0x25'),('call','0x4b4310'),('ret','')],'bad table array initialization')
     elif row['kind']=='embedded-array':
         require(ins(source-5)==('push','0x546310') and ins(source)==('push',hex(BASE+pc)) and
                 ins(source+5)==('push','4') and ins(source+7)==('mov','esi, ecx') and
