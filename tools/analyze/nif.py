@@ -8,6 +8,14 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'bhkCapsuleShape':(0x2f6056,0x35e000,0x14,0x35e031,0x35dee0,0x35df14,0x5cc630,
+        (0x157cb0,0x157c90,0x35e240,0x334790,0x65800)),
+    'bhkListShape':(0x2f6068,0x333280,0x14,0x3332b5,0x32acc0,0x3332e0,0x5cbd80,
+        (0x31a4d0,0x31a4b0,0x3333f0,0x3338d0,0x65800)),
+    'bhkRigidBody':(0x2f61b8,0x336280,0x1c,0x3362b1,0x3361f0,0x336236,0x5cbde0,
+        (0x128340,0x128320,0x336540,0x337080,0x65800)),
+    'bhkCollisionObject':(0x2f616d,0x32d440,0x14,0x32d473,0x319080,0x32d478,0x5cb8f0,
+        (0x158000,0x127c10,0x32d3f0,0x32d400,0x65800)),
     'NiBSplineCompFloatInterpolator':(0x2f063a,0x3863a0,0x2c,0x3863da,0x3856a0,0x3863df,0x5d1970,
         (0x384e20,0x386230,0x386410,0x385aa0,0x65800)),
     'NiBSplineCompTransformInterpolator':(0x2f0658,0x385de0,0x60,0x385e24,0x385b00,0x385b23,0x5d1670,
@@ -918,6 +926,8 @@ def stream_registration(image,row,ins):
         ('call','dword ptr [edx + 0x24]'),('mov','eax, dword ptr [esi + 0x210]'),
         ('inc','edi'),('cmp','edi, eax'),('jb','0x70dc00'),('ret','')],'bad stream registration loop')
     groups={
+        0x3af4b0:'bhkCapsuleShape',0x333650:'bhkListShape',
+        0x3365f0:'bhkRigidBody',0x32d410:'bhkCollisionObject',
         0x3864f0:'NiBSplineCompTransformInterpolator NiBSplineCompFloatInterpolator',
         0x32ab40:'NiBSplineData NiBSplineBasisData',
         0x3ad490:'NiTriShapeData NiTriStripsData NiPSysData',
@@ -983,6 +993,10 @@ def stream_writers(image,row,ins):
         ('mov','eax, dword ptr [esi + 0x1f8]'),('inc','edi'),('cmp','edi, eax'),
         ('jb','0x710001'),('call','dword ptr [eax + 0x4c]')],'bad object writer loop')
     return stream_slots(image,ins,{
+        0x32d420:'bhkCollisionObject',
+        0x333b40:'bhkListShape',
+        0x3347a0:'bhkCapsuleShape',
+        0x3370c0:'bhkRigidBody',
         0x2f4230:'NiSourceTexture',
         0x2fac40:'NiTexturingProperty',
         0x2fc450:'NiVertexColorProperty',

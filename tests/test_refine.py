@@ -2474,7 +2474,7 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),22)
+        self.assertEqual(len(result),26)
         self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
@@ -2723,6 +2723,36 @@ class Evidence(unittest.TestCase):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_rigid_stream_types(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        names=['bhkCapsuleShape','bhkListShape','bhkRigidBody','bhkCollisionObject']
+        self.assertEqual(row['types'][70:74],names)
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
+        spans.extend((r,r+15) for r in (0x2f6056,0x2f6068,0x2f61b8,0x2f616d))
+        spans.extend((r,r+20) for r in (0x5cc630,0x5cbd80,0x5cbde0,0x5cb8f0))
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
+        entries=set(verify(image))
+        self.assertTrue({0x35e000,0x333280,0x336280,0x32d440,0x35e240,0x3333f0,0x336540,0x32d3f0}<=entries)
+        self.assertTrue(entries.isdisjoint({0x126c10,0x126c70}))
+        for at in (0x2f6057,0x3332b6,0x3362b2,0x32d47a,0x621c70,0x63d04c,0x612170,0x6120e0,0x5cbde6):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        for store,base in [(0x35df14,0xa11bec),(0x3332e0,0xa3cf90),(0x336236,0xa11ef4)]:
+            data=bytearray(image.data)
+            data[store+2:store+6]=base.to_bytes(4,'little')
+            with self.assertRaisesRegex(ValueError,'object methods'):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
