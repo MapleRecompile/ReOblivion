@@ -2,7 +2,7 @@
   "bc": true,
   "displaySha256": "23abcedb77ee2e0ca9265e8df0e57c7041d0cce6f00e38c108cca3b0019fe6b4",
   "fallback": false,
-  "fixedSha256": "c442f661e90a06e2af2fd963aba62cc73bcd317fcca8a32a8a0f17550f481ec5",
+  "fixedSha256": "3a5ffd94a682e4cfde20a0b733da2cb9093c7e6980189f6375b1c048688d7c65",
   "limits": {
     "maxColorAttachments": 8,
     "maxSampledTexturesPerShaderStage": 16,
@@ -53,6 +53,20 @@
       "format": "rgba8unorm",
       "verifiedPixels": 64
     }
+  ],
+  "strips": [
+    [
+      2,
+      "ffff0000",
+      "ffff0000",
+      "ff000000"
+    ],
+    [
+      4,
+      "ffff0000",
+      "ffff0000",
+      "ff000000"
+    ]
   ],
   "textureSha256": "598f0b228c312f0d17b03acf405e76f754be54d252359ba7687e276765e5bc20",
   "uploads": {

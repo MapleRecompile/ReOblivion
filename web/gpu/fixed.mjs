@@ -19,16 +19,23 @@ fn project(position:vec3f,uv:vec2f,color:vec4f)->Vertex {
 @vertex fn vs(@location(0) position:vec3f,@location(1) uv:vec2f)->Vertex {
   return project(position,uv,state.diffuse);
 }
-@vertex fn colored(@location(0) position:vec3f,@location(1) uv:vec2f,
-                   @location(2) normal:vec3f,@location(3) bgra:vec4f)->Vertex {
-  var rgb=bgra.bgr;
+fn shade(position:vec3f,uv:vec2f,normal:vec3f,color:vec4f)->Vertex {
+  var rgb=color.rgb;
   if (state.direct.w>0.) {
     var n=state.normalMatrix*normal;
     if (state.toward.w>0. && dot(n,n)>0.) { n=normalize(n); }
     let light=state.ambient.xyz+state.direct.xyz*max(dot(n,state.toward.xyz),0.);
     rgb=clamp(rgb*light+state.emissive.xyz,vec3f(0.),vec3f(1.));
   }
-  return project(position,uv,vec4f(rgb,bgra.a));
+  return project(position,uv,vec4f(rgb,color.a));
+}
+@vertex fn normals(@location(0) position:vec3f,@location(1) uv:vec2f,
+                   @location(2) normal:vec3f)->Vertex {
+  return shade(position,uv,normal,state.diffuse);
+}
+@vertex fn colored(@location(0) position:vec3f,@location(1) uv:vec2f,
+                   @location(2) normal:vec3f,@location(3) bgra:vec4f)->Vertex {
+  return shade(position,uv,normal,bgra.bgra);
 }
 @fragment fn fs(in:Vertex)->@location(0) vec4f {return in.color;}
 @fragment fn textured(in:Vertex)->@location(0) vec4f {
@@ -43,22 +50,24 @@ export function fixedRenderer(device) {
   const module=device.createShaderModule({code});
   const samplers=['clamp-to-edge','repeat'].map(mode=>device.createSampler({
     magFilter:'linear',minFilter:'linear',addressModeU:mode,addressModeV:mode}));
-  function prepare({blend,cull,compare,mask,write,image,colored}) {
-    const key=[blend,cull,compare,mask,write,!!image,colored].join('/');
+  function prepare({blend,cull,compare,mask,write,image,colored,normalOnly,strip,indexSize}) {
+    const stride=colored?36:normalOnly?32:20;
+    const key=[blend,cull,compare,mask,write,!!image,stride,strip?indexSize:0].join('/');
     if (pipelines.has(key)) return pipelines.get(key);
     const component={srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'};
     const row={views:new WeakMap()};
     pipelines.set(key,row);
     row.ready=device.createRenderPipelineAsync({
       layout:'auto',
-      vertex:{module,entryPoint:colored?'colored':'vs',buffers:[{arrayStride:colored?36:20,
+      vertex:{module,entryPoint:colored?'colored':normalOnly?'normals':'vs',buffers:[{arrayStride:stride,
         attributes:[{shaderLocation:0,offset:0,format:'float32x3'},
-          {shaderLocation:1,offset:colored?28:12,format:'float32x2'},
-          ...colored?[{shaderLocation:2,offset:12,format:'float32x3'},
-            {shaderLocation:3,offset:24,format:'unorm8x4'}]:[]]}]},
+          {shaderLocation:1,offset:stride-8,format:'float32x2'},
+          ...(colored || normalOnly)?[{shaderLocation:2,offset:12,format:'float32x3'}]:[],
+          ...colored?[{shaderLocation:3,offset:24,format:'unorm8x4'}]:[]]}]},
       fragment:{module,entryPoint:image?'textured':'fs',targets:[{format:'bgra8unorm',writeMask:mask,
         blend:blend?{color:component,alpha:component}:undefined}]},
-      primitive:{topology:'triangle-list',frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
+      primitive:{topology:strip?'triangle-strip':'triangle-list',
+        stripIndexFormat:strip?(indexSize===2?'uint16':'uint32'):undefined,frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
       depthStencil:{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:comparisons[compare]}
     }).then(pipeline=>{
       row.bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
@@ -115,7 +124,7 @@ export function fixedRenderer(device) {
     pass.setVertexBuffer(0,vertices.buffer,offset);
     pass.setIndexBuffer(indices.buffer,indexSize===2?'uint16':'uint32');
     if (query) pass.beginOcclusionQuery(query.index);
-    pass.drawIndexed(primitives*3,1,start,base);
+    pass.drawIndexed(packet.strip?primitives+2:primitives*3,1,start,base);
     if (query) pass.endOcclusionQuery();
     pass.end();
     device.queue.submit([encoder.finish()]);

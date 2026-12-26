@@ -143,7 +143,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'SetStreamSource': return target.lost()?lost:buffers.bind(a,b,c,d);
         case 'SetIndices': return target.lost()?lost:buffers.bind(-1,a);
         case 'SetFVF':
-          if (a!==0x102 && a!==0x152) return {pending:'unsupported D3D9 vertex format'};
+          if (a!==0x102 && a!==0x112 && a!==0x152) return {pending:'unsupported D3D9 vertex format'};
           fvf=a;
           return 0;
         case 'GetFVF': case 'GetStreamSource': case 'GetIndices': return invalid;

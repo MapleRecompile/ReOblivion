@@ -19,7 +19,7 @@ import {verifyTextureUploads} from './tests/host/texture_gpu.mjs';
 try {
   const result=await probeGraphics(navigator.gpu,async(profile,device)=>
     ({...profile,uploads:await verifyTextureUploads(device,profile)}));
-  postMessage({...result,present:await verifyDisplay()});
+  postMessage({...result,...await verifyDisplay()});
 }
 catch (e) {postMessage({error:String(e).slice(0,800)});}"""
 
@@ -37,6 +37,7 @@ def check(chrome, report):
     require(len(rows) == 4 and all(r['draws'] == 5 and r['verifiedPixels'] == 64 for r in rows),
             'incomplete render coverage')
     require(result['present']==[[640,480,'ff123456'],[800,600,'fffedcba']],'canvas readback')
+    require(result['strips']==[[n,'ffff0000','ffff0000','ff000000'] for n in (2,4)],'strip pixels')
     require(result['uploads']['verifiedBytes']==(111 if result['bc'] else 71),'texture upload bytes')
     result.update(textureSha256=sha(ROOT/'web/gpu/texture.mjs'))
     result.update(fixedSha256=sha(ROOT/'web/gpu/fixed.mjs'))

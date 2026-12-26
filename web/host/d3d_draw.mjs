@@ -1,4 +1,4 @@
-// D3DFVF_XYZ | D3DFVF_TEX1, optionally modulated by a single 2D texture.
+// XYZ and one UV set, optionally with normals or normals and packed diffuse.
 // Other cascades and programmable shaders must not fall through this path.
 const invalid=0x8876086c;
 const unsupported=reason=>({pending:'D3D9 indexed draw: '+reason});
@@ -21,16 +21,19 @@ export function normalMatrix(m) {
 export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) {
   const [primitive,rawBase,min,count,start,primitives]=args,base=rawBase|0;
   if (!count || !primitives || primitives>0xfffff) return invalid;
-  const colored=fvf===0x152;
-  if (primitive!==4 || (!colored && fvf!==0x102)) return unsupported('topology or layout');
+  const colored=fvf===0x152,normalOnly=fvf===0x112,strip=primitive===5;
+  if ((!strip && primitive!==4) || (!colored && !normalOnly && fvf!==0x102)) return unsupported('topology or layout');
   if (!depth || color) return unsupported('attachments');
   const vertices=buffers.binding(0),indices=buffers.binding(-1);
   if (!vertices || !indices) return invalid;
   const {offset,stride,buffer:vb}=vertices,ib=indices.buffer;
   const indexSize=ib.format===101?2:4;
-  if (stride!==(colored?36:20) || offset%4) return unsupported('stride or offset');
+  if (stride!==(colored?36:normalOnly?32:20) || offset%4) return unsupported('stride or offset');
   if (min+count>0x100000000 || base+min<0 || offset+(base+min+count)*stride>vb.size ||
-      (start+primitives*3)*indexSize>ib.size || vb.lock || ib.lock) return invalid;
+      (start+(strip?primitives+2:primitives*3))*indexSize>ib.size || vb.lock || ib.lock) return invalid;
+  // WebGPU reserves the largest strip index as restart. D3D9 permits
+  // it as a vertex, so exclude ranges that could reference that value.
+  if (strip && min+count>=2**(indexSize*8)) return unsupported('strip restart index');
   const {render,stage,sampler,material,lights}=state.drawState();
   if (stage.get(65)!==1) return unsupported('texture cascade');
   let image,repeat=false;
@@ -58,19 +61,26 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   if (cull<1 || cull>3 || compare<1 || compare>8 || mask>15) return invalid;
   const diffuse=new Float32Array([1,1,1,1]),world=state.transform(256);
   let lighting;
-  if (colored && render.get(137)) {
+  if ((colored || normalOnly) && render.get(137)) {
     const normal=normalMatrix(world);
     if (!normal || render.get(29) ||
-        !render.get(141) || render.get(145)!==1 || render.get(147)!==1 || render.get(148)!==0)
+        (colored && (!render.get(141) || render.get(145)!==1 || render.get(147)!==1 || render.get(148)!==0)))
       return unsupported('lit vertex colors');
     const enabled=[...lights.values()].filter(l=>l.enabled);
-    if (enabled.length!==1 || enabled[0].type!==3) return unsupported('directional lighting');
-    const values=enabled[0].values,ambient=render.get(139);
-    const direction=values.slice(15,18),length=Math.hypot(...direction);
+    if (enabled.length>1 || (!enabled.length && colored) || (enabled.length && enabled[0].type!==3)) return unsupported('directional lighting');
+    const values=enabled[0]?.values??new Float32Array(18),ambient=render.get(139);
+    const direction=enabled.length?values.slice(15,18):[0,0,1],length=Math.hypot(...direction);
     if (!length || !Number.isFinite(length)) return invalid;
     lighting={normal,ambient:Array.from({length:3},(_,i)=>values[8+i]+((ambient>>>(16-i*8))&255)/255),
       direct:values.slice(0,3),emissive:material.slice(12,15),
       toward:direction.map(x=>-x/length),normalize:!!render.get(143)};
+    if (normalOnly) {
+      diffuse[3]=material[3];
+      for (let i=0;i<3;i++) {
+        lighting.ambient[i]*=material[4+i];
+        lighting.direct[i]*=material[i];
+      }
+    }
   } else if (render.get(137)) {
     // A missing normal removes direct light, leaving ambient and emissive.
     const ambient=render.get(139);
@@ -92,5 +102,5 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
   return target.drawIndexed({vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
     scissor:state.drawScissor(),viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),
-    projection:state.transform(3),colored,lighting,repeat,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
+    projection:state.transform(3),colored,normalOnly,strip,lighting,repeat,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
 }

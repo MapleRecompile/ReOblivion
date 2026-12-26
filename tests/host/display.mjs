@@ -6,7 +6,7 @@ export async function verifyDisplay() {
   const canvas=new OffscreenCanvas(1,1);
   const target=display(device,canvas);
   const context=canvas.getContext('webgpu');
-  const output=device.createBuffer({size:256,usage:GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST});
+  const output=device.createBuffer({size:3*256,usage:GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST});
   const samples=[];
   device.pushErrorScope('validation');
   try {
@@ -29,12 +29,55 @@ export async function verifyDisplay() {
       if (pixel!==0xff000000+color) throw Error('BGRA mismatch '+pixel.toString(16));
       samples.push([w,h,pixel.toString(16)]);
     }
+    const strips=await verifyStrips(device,target,output);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return samples;
+    return {present:samples,strips};
   } finally {
     output.destroy();
     target.close();
     device.destroy();
   }
+}
+
+async function verifyStrips(device,target,output) {
+  async function ready(allocate) {
+    const value=allocate();
+    if (value?.pending!=='io') return value;
+    await value.ready;
+    return allocate();
+  }
+  async function upload(data,index) {
+    const gpu=await ready(()=>target.createBuffer(index,data.byteLength));
+    gpu.upload(0,new Uint8Array(data.buffer));
+    return gpu;
+  }
+  const positions=[[-.8,.8],[-.8,-.8],[.8,.8],[.8,-.8]];
+  const vertices=await upload(new Float32Array(positions.flatMap(([x,y])=>[x,y,.5,0,0,1,0,0])),false);
+  const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+  const samples=[];
+  try {
+    for (const Type of [Uint16Array,Uint32Array]) {
+      const indices=await upload(new Type([0,1,2,3]),true);
+      try {
+        target.clear(7,0,1,0);
+        const result=await ready(()=>target.drawIndexed({vertices,indices,indexSize:Type.BYTES_PER_ELEMENT,
+          offset:0,start:0,base:0,primitives:2,strip:true,normalOnly:true,colored:false,
+          viewport:[0,0,800,600,0,1],world:identity,view:identity,projection:identity,diffuse:[1,1,1,1],
+          lighting:{normal:identity.slice(0,12),ambient:[0,0,0],direct:[1,0,0],emissive:[0,0,0],
+            toward:[0,0,1],normalize:true},cull:1,compare:8,mask:15,write:true,blend:false}));
+        if (result!==0) throw Error('strip submission');
+        const enc=device.createCommandEncoder();
+        const origins=[[200,150],[600,450],[16,16]];
+        origins.forEach((origin,i)=>enc.copyTextureToBuffer({texture:target.colorTexture(),origin},
+          {buffer:output,offset:i*256,bytesPerRow:256},[1,1]));
+        device.queue.submit([enc.finish()]);
+        await output.mapAsync(GPUMapMode.READ);
+        const data=new DataView(output.getMappedRange());
+        samples.push([Type.BYTES_PER_ELEMENT,...origins.map((_,i)=>data.getUint32(i*256,true).toString(16))]);
+        output.unmap();
+      } finally { indices.destroy(); }
+    }
+  } finally { vertices.destroy(); }
+  return samples;
 }

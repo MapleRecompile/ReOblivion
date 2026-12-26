@@ -972,3 +972,39 @@ test('36-byte FVF transforms normals independently of BGRA diffuse and translati
   assert.equal(packet.lighting,undefined);
   assert.equal(dev(42),0);
 });
+
+test('32-byte XYZ normal UV strips use n+2 indices and material lighting without a color field',()=>{
+  for (const [format,width] of [[101,2],[102,4]]) {
+    const {dev,get,target,guest}=bufferFixture();
+    let packet;
+    target.drawIndexed=p=>{packet=p;return 0;};
+    assert.equal(dev(26,128,8,0x112,0,out+4,0),0);
+    assert.equal(dev(27,4*width,0,format,1,out+8,0),0);
+    assert.equal(dev(100,0,get(out+4),0,32),0);
+    assert.equal(dev(104,get(out+8)),0);
+    assert.equal(dev(89,0x112),0);
+    for (const [key,value] of [[1,2],[2,0],[5,0]]) assert.equal(dev(67,0,key,value),0);
+    assert.equal(dev(41),0);
+    const draw=(type=5,start=0)=>dev(82,type,0,0,4,start,2);
+    assert.equal(draw(4),invalid);
+    assert.equal(draw(5,1),invalid);
+    const material=new Float32Array(17);
+    material.set([.5,.25,1,.75,.25,.5,1,0]);
+    guest.set(new Uint8Array(material.buffer),p+64);
+    assert.equal(dev(49,p+64),0);
+    assert.equal(dev(57,139,0xffffff),0);
+    assert.equal(draw(),0);
+    assert.deepEqual([packet.indexSize,packet.colored,packet.normalOnly,packet.strip],[width,false,true,true]);
+    assert.deepEqual([...packet.diffuse],[1,1,1,.75]);
+    assert.deepEqual([...packet.lighting.ambient],[.25,.5,1]);
+    assert.deepEqual([...packet.lighting.direct],[0,0,0]);
+    assert.equal(dev(53,0,1),0);
+    assert.equal(draw(),0);
+    assert.deepEqual([...packet.lighting.direct],[.5,.25,1]);
+    assert.equal(dev(57,137,0),0);
+    assert.equal(draw(),0);
+    assert.equal(packet.lighting,undefined);
+    assert.equal(dev(100,0,get(out+4),0,36),0);
+    assert.match(draw().pending,/stride/);
+  }
+});
