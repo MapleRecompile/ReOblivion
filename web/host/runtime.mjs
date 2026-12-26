@@ -1,3 +1,4 @@
+import {desktop} from './desktop.mjs';
 import {profileServices} from '../vfs/profile.mjs';
 import {semaphores} from './semaphore.mjs';
 import {guestLogs} from '../vfs/logs.mjs';
@@ -29,7 +30,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const process=processInfo(guest,virtual,layout,heaps);
   const sync=semaphores(guest,time);
   const config=profileServices(guest,profile);
-  const providers=[...services,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config];
+  const providers=[...services,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest)];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   w.initialize_sections();

@@ -85,7 +85,7 @@ def check(build, image, chrome, report, packed=False):
     routes={'/':('text/html',lambda:PAGE),'/profile':('application/json',lambda:profile),
             '/template':('application/octet-stream',template)}
     paths=['web/host/'+name+'.mjs' for name in (
-        'codepage','cpu','critical','heap','locale','locals','modules','process','runtime',
+        'codepage','cpu','critical','desktop','heap','locale','locals','modules','process','runtime',
         'semaphore','startup','time','virtual')]
     paths+=['web/vfs/'+name+'.mjs' for name in ('profile','logs','readonly')]
     paths+=['tests/host/worker.mjs','tests/host/winmain.mjs']
