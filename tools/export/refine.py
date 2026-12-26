@@ -405,9 +405,11 @@ def verify_seed(image,row,starts,mapping):
                 ('fnstsw','ax'),('test','ah, 5'),('mov','eax, dword ptr [esp + 4]'),
                 ('jp',hex(BASE+pc+30)),('mov','cl, 1'),('mov','byte ptr [eax], cl'),('ret',''),
                 ('xor','cl, cl'),('mov','byte ptr [eax], cl'),('ret','')],'bad float comparator')
-    elif row['kind']=='list-sort-order':
-        require(ins(source)==('push',hex(BASE+pc)) and ins(source+5)==('mov','ecx, edi') and
-                ins(source+7)==('call','0x4e4c90') and
+    elif row['kind'] in ('list-sort-order','inventory-sort'):
+        inventory=row['kind']=='inventory-sort'
+        receiver=('lea','ecx, [esp + 0x44]') if inventory else ('mov','ecx, edi')
+        require(ins(source)==('push',hex(BASE+pc)) and ins(source+5)==receiver and
+                ins(source+(9 if inventory else 7))==('call','0x4e4c90') and
                 ins(0xe4ce8)==('mov','dword ptr [edx + eax*4], edi') and
                 ins(0xe4cf3)==('mov','ecx, dword ptr [ebp + 8]') and
                 [ins(r) for r in (0xe4cf6,0xe4cf7,0xe4cf8,0xe4cf9,0xe4cfb)]==[
@@ -415,6 +417,19 @@ def verify_seed(image,row,starts,mapping):
                 ins(0xe49d6)==('push','eax') and ins(0xe49d7)==('push','ecx') and
                 ins(0xe49d8)==('call','dword ptr [esp + 0x28]') and
                 ins(0xe49dc)==('add','esp, 8') and ins(0xe49e1)==('jge','0x4e49fb'),'bad list sort')
+        if inventory:
+            ops={a-BASE:(op,arg) for a,_,op,arg in image.md.disasm_lite(image.data[pc:pc+251],BASE+pc)}
+            require((pc,source)==(0x19c3e0,0x19cfdb) and [ops.get(a) for a in (
+                0x19c3e0,0x19c3e4,0x19c3e9,0x19c3ec,0x19c3f0,0x19c402,0x19c40c,0x19c41e,
+                0x19c42e,0x19c430,0x19c432,0x19c43f,0x19c47e,0x19c484,0x19c4d1,0x19c4d5,
+                0x19c4d7,0x19c4da)]==[
+                ('mov','eax, dword ptr [esp + 4]'),('mov','ecx, dword ptr [esp + 8]'),
+                ('mov','esi, dword ptr [eax]'),('mov','edi, dword ptr [ecx]'),
+                ('call','0x47d3a0'),('call','0x58b480'),('call','0x47d3a0'),('call','0x58b480'),
+                ('cmp','eax, ecx'),('jg','0x59c47d'),('jl','0x59c4d0'),('call','0x577890'),
+                ('mov','eax, 1'),('ret',''),('or','eax, 0xffffffff'),('ret',''),
+                ('xor','eax, eax'),('ret','')],'bad inventory comparison')
+            return pc,source
         require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+27],BASE+pc)]==[
             ('mov','eax, dword ptr [esp + 4]'),('mov','ecx, dword ptr [esp + 8]'),
             ('mov','eax, dword ptr [eax + 4]'),('mov','ecx, dword ptr [ecx + 4]'),

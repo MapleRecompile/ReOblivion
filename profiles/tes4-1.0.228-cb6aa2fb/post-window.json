@@ -1494,5 +1494,11 @@
       "0x001CEFCA"
     ],
     "evidence": "InventoryMenu (1002) reached through 0057D2B9 subtracts nine and dispatches IDs 9..13. The other reviewed Menu slot 1 switches likewise select a single Tile pointer store or RET 8. Loadgame and Save share a binder. EffectSetting, MagicPopup, Map and SigilStone use sparse byte maps. Verify every mapped field and default path with the original owner walk."
+  },
+  {
+    "kind": "inventory-sort",
+    "sourceRva": "0x0019CFDB",
+    "rva": "0x0019C3E0",
+    "evidence": "Inventory builds a local list and pushes comparator 0059C3E0 to 004E4C90. The same insertion loop at 004E49D8 compares two node pointers, then removes both arguments. The comparator normalizes both item categories before its tie breakers."
   }
 ]
