@@ -174,25 +174,37 @@ test('restart restores checked wire pages, splits around gaps and repairs one da
     assert.deepEqual(second,Uint8Array.of(98));
     for (let i=0;i<3;i++) assert.deepEqual(all.slice(i*PAGE,(i+1)*PAGE),new Uint8Array(PAGE).fill(97+i));
     await reader.flush();
-    return {disk:reader.stats().disk,ranges:reads.slice(2).map(x=>x[1])};
+    return {disk:reader.stats().disk,ranges:reads.filter(x=>x[1]).map(x=>x[1]),
+            indexes:reads.filter(([url])=>url.startsWith('/index/')).length};
   }
   const cold=await session();
-  assert.equal(cold.disk.written,3);
+  assert.equal(cold.disk.written,4);
+  assert.equal(cold.indexes,1);
   assert.equal(cold.ranges.length,1);
-  assert.equal(files.size,3);
+  assert.equal(files.size,4);
   const warm=await session();
   assert.equal(warm.disk.restoredPages,3);
-  assert.equal(warm.disk.restoredBytes,cold.disk.used);
+  assert.equal(warm.indexes,0);
+  assert.equal(warm.disk.restoredIndexes,1);
+  assert.equal(warm.disk.restoredIndexBytes,256*82);
+  assert.equal(warm.disk.restoredBytes+warm.disk.restoredIndexBytes,cold.disk.used);
   assert.deepEqual(warm.ranges,[]);
   const {createHash}=await import('node:crypto');
   const names=[97,98,99].map(v=>{
     const digest=createHash('sha256').update(Buffer.alloc(PAGE,v)).digest('hex');
     return [...files.keys()].find(k=>k.startsWith(digest+'.'));
   });
+  const index=[...files.keys()].find(k=>!names.includes(k));
+  files.get(index)[0]^=1;
+  const indexRepair=await session();
+  assert.equal(indexRepair.indexes,1);
+  assert.deepEqual(indexRepair.ranges,[]);
+  assert.equal(indexRepair.disk.written,1);
   const [a,b,c]=names.map(k=>files.get(k).length);
   files.get(names[1])[0]^=1;
   const repair=await session();
   assert.equal(repair.disk.restoredPages,2);
+  assert.equal(repair.indexes,0);
   assert.deepEqual(repair.ranges,[`bytes=${a}-${a+b-1}`]);
   files.delete(names[0]);
   files.delete(names[2]);
@@ -211,7 +223,7 @@ test('unavailable storage, low quota and write errors do not break verified read
     const reader=await open();
     assert.deepEqual(await reader.readAt(file,PAGE-1,2),Uint8Array.of(97,98));
     await reader.flush();
-    assert.equal(reader.stats().disk.dropped,2);
+    assert.equal(reader.stats().disk.dropped,3);
     assert.equal(reader.stats().disk.queued,0);
     assert.equal(files.size,0);
   }
@@ -230,4 +242,26 @@ test('pending page copies are bounded and available before OPFS commit',async()=
   assert.equal(cache.stats().written,64);
   assert.equal(cache.stats().queued,0);
   assert.equal((await (await openPageCache(storage)).read(page(63)))[0],63);
+});
+
+test('disk eviction respects byte and file limits, protects reads and ignores unrelated names',async()=>{
+  for (const [count,size] of [[2048,PAGE],[4096,1]]) {
+    const {storage,files}=storageFixture('reoblivion-pages-v1');
+    const page=i=>({hash:i.toString(16).padStart(64,'0'),raw:size,stored:size,codec:0});
+    const payload=new Uint8Array(size);
+    files.set('unrelated',payload);
+    for (let i=0;i<count;i++) files.set([page(i).hash,size,size,0].join('.'),payload);
+    const cache=await openPageCache(storage);
+    assert.equal(cache.stats().used,count*size);
+    const active=cache.read(page(0));
+    cache.write(page(count),payload);
+    assert.equal((await active).length,size);
+    await cache.flush();
+    assert.equal(cache.stats().used,count*size);
+    assert.ok(cache.has(page(0)));
+    assert.ok(!cache.has(page(1)));
+    assert.ok(cache.has(page(count)));
+    assert.ok(files.has('unrelated'));
+    assert.equal(files.size,count+1);
+  }
 });

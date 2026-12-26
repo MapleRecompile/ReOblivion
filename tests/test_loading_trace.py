@@ -58,6 +58,26 @@ class LoadingTraceTests(unittest.TestCase):
                              session['manifestBytes'] + session['assetEncodedBytes'] + session['engineNetworkBytes'])
         self.assertEqual([cold['menuFrame']['revisions'],warm['menuFrame']['revisions']], [[0,2],[2,3]])
 
+    def test_index_restart_cache(self):
+        sessions=recorded('index-cache')
+        cold,warm=sessions['first'],sessions['reopened']
+        self.assertEqual(cold['engine'],warm['engine'])
+        self.assertEqual(cold['engine'],recorded('malleable')['engine'])
+        self.assertEqual(warm['engineNetworkBytes'],0)
+        self.assertEqual(cold['assetDisk']['used'],cold['assetEncodedBytes']+cold['assetIndexBytes'])
+        self.assertEqual(warm['assetDisk']['used']-cold['assetDisk']['used'],warm['assetEncodedBytes'])
+        self.assertEqual(warm['assetDisk']['restoredIndexes'],49)
+        self.assertEqual(warm['assetDisk']['restoredIndexBytes'],warm['assetIndexBytes'])
+        self.assertEqual(warm['manifestBytes'],cold['manifestBytes']-cold['assetIndexBytes'])
+        self.assertEqual(warm['assetDisk']['restoredPages'],1108)
+        self.assertEqual(warm['assetEncodedBytes'],65536)
+        self.assertEqual(warm['assetRanges'],1)
+        for session in (cold,warm):
+            self.assertEqual(session['io']['arrived']['bytes'],
+                             session['manifestBytes']+session['assetEncodedBytes']+session['engineNetworkBytes'])
+            self.assertEqual(session['assetDisk']['queued'],0)
+            self.assertEqual(session['assetDisk']['dropped'],0)
+
     def test_page_restart_cache(self):
         capture=recorded('page-cache')
         cold,warm=capture['first'],capture['reopened']

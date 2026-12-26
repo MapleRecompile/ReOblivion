@@ -308,6 +308,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                 else:
                     routes[path]=('application/octet-stream',lambda p=p:read_manifest(p))
     persisted=set()
+    persisted_indexes=set()
 
     def audit(response,sizes,pages):
         result=json.loads(response)
@@ -396,9 +397,10 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             expected_indexes={row['indexes'][i//assets.PAGES] for row in files for i in pages[row['path']]}
             extra_shards=[(row['path'],i) for row in all_files for i,k in enumerate(row['indexes'])
                           if k in received and k not in expected_indexes]
-            require(sorted(received)==sorted(expected_indexes),
+            missing_indexes=expected_indexes-persisted_indexes
+            require(sorted(received)==sorted(missing_indexes),
                     f'unexpected index shards {len(received)=} {len(expected_indexes)=} '
-                    f'{extra_shards=} missing={expected_indexes-set(received)} '
+                    f'{extra_shards=} missing={missing_indexes-set(received)} '
                     f'duplicates={len(received)-len(set(received))} report={len(response)}')
             raw=stored=index_bytes=reused=hits=0
             current=set()
@@ -422,8 +424,13 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             count=sum(map(len,pages.values()))
             if meta['restartProfile']:
                 disk=result['assetDisk']
+                restored=expected_indexes & persisted_indexes
+                require(disk['restoredIndexes']==len(restored) and
+                        disk['restoredIndexBytes']==sum(len(indexes[k]) for k in restored),
+                        f'unexpected index cache hits {disk=} {len(restored)=}')
+                persisted_indexes.update(expected_indexes)
                 require(disk['queued']==disk['dropped']==0 and disk['restoredPages']==hits and
-                        disk['restoredBytes']==reused and disk['written']==len(current-persisted),
+                        disk['restoredBytes']==reused and disk['written']==len(current-persisted)+len(missing_indexes),
                         f'unexpected disk hits or writes {disk=} {hits=} {reused=}')
                 require(not meta['restored'] or hits>0,'no asset pages restored')
                 persisted.update(current)

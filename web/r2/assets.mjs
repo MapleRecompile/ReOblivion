@@ -103,17 +103,33 @@ export async function openAssets({
     files.set(name, file);
   }
 
+  let restoredIndexes=0,restoredIndexBytes=0;
+  async function loadIndex(path,hash,size) {
+    // Index shards are uncompressed, content-addressed and smaller than a page.
+    const page={hash,raw:size,stored:size,codec:0};
+    let data=pageCache?.has(page) ? await pageCache.read(page) : null;
+    if (data) {
+      try {
+        await check(data,size,hash,'index');
+        restoredIndexes++;
+        restoredIndexBytes+=size;
+      } catch { data=null; }
+    }
+    if (!data) {
+      data=await check(await transport.readManifest(path),size,hash,'index');
+      pageCache?.write(page,data);
+    }
+    insert(path,data);
+    return data;
+  }
+
   function indexFor(file, shard) {
     const hash = file.indexes[shard];
     const size = ROW * Math.min(PAGES, Math.ceil(file.bytes / PAGE) - shard * PAGES);
     const path = root + 'index/' + hash + '.bin';
     if (manifests.has(path) && manifests.get(path) !== size) throw new Error('index length conflict');
     manifests.set(path, size);
-    return cached(path) ?? track(path, transport.readManifest(path).then(data =>
-      check(data, size, hash, 'index')).then(data => {
-        insert(path, data);
-        return data;
-      }));
+    return cached(path) ?? track(path,loadIndex(path,hash,size));
   }
 
   async function unpack(page, data) {
@@ -185,7 +201,7 @@ export async function openAssets({
   return {
     files: Object.freeze([...files.values()].map(({path,bytes,sha256,fatTime}) => Object.freeze({path,bytes,sha256,fatTime}))),
     flush: async () => pageCache?.flush(),
-    stats: () => ({...(pageCache?{disk:{...pageCache.stats(),restoredPages,restoredBytes}}:{}),
+    stats: () => ({...(pageCache?{disk:{...pageCache.stats(),restoredPages,restoredBytes,restoredIndexes,restoredIndexBytes}}:{}),
                   cachedBytes:stored + decoded, storedBytes:stored, decodedBytes:decoded,
                   restores, inFlight:flights.size}),
     async readAt(name, start, length) {
