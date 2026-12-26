@@ -74,7 +74,7 @@ await fetch("/result",{method:"POST",body:result});
                 with path.open('rb') as f:
                     f.seek(start)
                     body=f.read(end-start+1)
-                sizes.append((self.path,len(body)))
+                sizes.append((self.path,start,len(body)))
                 self.send_response(206)
                 self.send_header('Content-Range',f'bytes {start}-{end}/{total}')
                 self.send_header('Content-Length',str(len(body)))

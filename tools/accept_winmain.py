@@ -23,6 +23,20 @@ ARCHIVE_PAGES={'Meshes':12,'Textures - Compressed':12,'Sounds':4,
                'Voices1':28,'Voices2':37,'Misc':4}
 
 
+def intervals(ranges):
+    """Ignore HTTP request boundaries, but reject any byte requested twice."""
+    result=[]
+    for path,start,length in sorted(ranges):
+        if result and result[-1][0]==path:
+            end=result[-1][2]
+            require(start>=end,'overlapping asset transfers')
+            if start==end:
+                result[-1]=(path,result[-1][1],end+length)
+                continue
+        result.append((path,start,start+length))
+    return result
+
+
 def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     from tools.image.source import open_source
     from tools.pack import assets, engine
@@ -34,6 +48,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             counts=ARCHIVE_PAGES if meta['loadIcon'] else {'Meshes':4}
             pages={f'Data/Oblivion - {k}.bsa':n for k,n in counts.items()}
             pages.update({'Data/Oblivion.esm':1,meta['file']['path']:1})
+            pages={path:list(range(n)) for path,n in pages.items()}
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -77,8 +92,9 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     if meta['texture']:
         require(result['gpu'].get('verifiedGuestBytes')==8,'missing texture readback')
     network=result['io']['arrived']['bytes']
-    content=sum(n for _,n in sizes)
-    data=[n for url,n in sizes if url.startswith('/assets/')]
+    content=sum(n for _,_,n in sizes)
+    requests=[row for row in sizes if row[0].startswith('/assets/')]
+    data=[n for _,_,n in requests]
     manifests=sum(n for _,n in manifest_reads)
     archive=meta.get('archive',False)
     if archive:
@@ -88,16 +104,19 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         received=[p.stem for p,_ in manifest_reads if p.parent.name=='index']
         require(sorted(received)==sorted(row['indexes'][0] for row in files),'unexpected index shards')
         raw=stored=index_bytes=0
+        expected_ranges=[]
         for row in files:
             index=(temp/'data'/'index'/(row['indexes'][0]+'.bin')).read_bytes()
             index_bytes+=len(index)
-            count=pages[row['path']]
-            for i in range(count):
-                fields=assets.RECORD.unpack_from(index,i*assets.RECORD.size)
-                stored+=fields[4]
-                raw+=fields[5]
-        require(raw==meta['file']['bytes']+65536*(sum(pages.values())-1) and
-                result['assetCacheBytes']==raw+index_bytes and len(data)<=sum(pages.values()) and sum(data)==stored,
+            for i in pages[row['path']]:
+                _,obj,_,offset,size,decoded,group,_=assets.RECORD.unpack_from(index,i*assets.RECORD.size)
+                expected_ranges.append((f'/assets/{assets.GROUPS[group]}/{obj.hex()}.pack',offset,size))
+                stored+=size
+                raw+=decoded
+        count=sum(map(len,pages.values()))
+        require(intervals(requests)==intervals(expected_ranges),'unexpected pack offsets')
+        require(raw==meta['file']['bytes']+assets.PAGE*(count-1) and
+                result['assetCacheBytes']==raw+index_bytes and len(data)<=count and sum(data)==stored,
                 f'unexpected asset prefetch {raw=} {index_bytes=} {stored=} {data=}')
         result.update(assetRanges=len(data),assetIndexBytes=index_bytes,assetRawBytes=raw)
     else:
@@ -105,7 +124,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     require(content==meta['engine']['encodedBytes']+sum(data) and
             manifests+content==network,'unexpected transport totals')
     result.update(engine=meta['engine'],assetEncodedBytes=sum(data),manifestBytes=manifests,
-                  ranges=len(sizes),maxRange=max(n for _,n in sizes),profile='balanced')
+                  ranges=len(sizes),maxRange=max(n for _,_,n in sizes),profile='balanced')
     if report:
         name='archive-streamed.json' if archive else 'winmain-streamed.json'
         if meta['loadIcon']:
