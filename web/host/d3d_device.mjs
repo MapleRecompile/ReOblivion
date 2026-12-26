@@ -1,3 +1,4 @@
+import {indexedDraw} from './d3d_draw.mjs';
 import {bufferFactory} from './d3d_buffer.mjs';
 import {shaderFactory} from './d3d_shader.mjs';
 import {deviceState} from './d3d_state.mjs';
@@ -133,6 +134,10 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       switch (method) {
         case 'CreateVertexShader': return shaders.create(live,target,'vs',a,b,frame);
         case 'CreatePixelShader': return shaders.create(live,target,'ps',a,b,frame);
+        case 'DrawIndexedPrimitive':
+          if (!scene) return invalid;
+          if (target.lost()) return lost;
+          return indexedDraw(target,buffers,state,fvf,depth,color,args);
         case 'SetStreamSource': return target.lost()?lost:buffers.bind(a,b,c,d);
         case 'SetIndices': return target.lost()?lost:buffers.bind(-1,a);
         case 'SetFVF':

@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -85,8 +85,9 @@ export async function verifyInput(w,layout,imports,mount,
   const intro=bink?await verifyIntro(rt,get,check,bink.events):{};
   const menu=loadingMenu?await verifyMenu(rt,get,check,verifyUpload):{};
   const lit=lighting?await verifyLighting(rt,get,check):{};
+  const geometry=draws?await verifyDraws(rt,get,check,target):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -782,4 +783,88 @@ async function verifyLighting(rt,get,check) {
     light.values.join()===[...Array(12).fill(1),0,0,0,1,...Array(9).fill(0)].join(),
     'loading material or directional light');
   return {stop,lightType:light.type,threadSwitches:threads.switches};
+}
+
+async function verifyDraws(rt,get,check,target) {
+  const submit=target.drawIndexed,packets=[];
+  target.drawIndexed=packet=>{
+    const status=submit(packet);
+    if (!status) packets.push(packet);
+    return status;
+  };
+  const stats=rt.stats(),device=stats.com.find(o=>o.type==='IDirect3DDevice9').ptr;
+  let vb,ib,previous,locked,draws=0,uploads=0;
+  try {
+    for (let step=0;step<65536;step++) {
+      const r=rt.step();
+      if (r.reason==='io') { await r.ready; continue; }
+      if (r.reason==='budget') continue;
+      check(r.handled,'geometry stop '+r.reason+' '+r.symbol);
+      if (!r.symbol?.startsWith('@com!')) continue;
+      const arg=n=>get(r.esp+4*n);
+      const call=(site,ret,ptr,...args)=>check(!r.eax && r.thread===1 && r.site===site &&
+        arg(0)===ret && arg(1)===ptr && args.every((v,i)=>v===arg(2+i)),'geometry call '+r.symbol);
+      switch (r.symbol) {
+        case '@com!IDirect3DDevice9#26.CreateVertexBuffer':
+          call(0x6e78ce,0x6e78e6,device,2048,520,258,0);
+          check(!vb && !arg(7),'shared or duplicate VB');
+          vb=get(arg(6));
+          break;
+        case '@com!IDirect3DDevice9#27.CreateIndexBuffer':
+          call(0x6dcf52,0x6dcf77,device,12,0,101,1);
+          previous=ib;
+          ib=get(arg(6));
+          check(ib && previous!==ib && !arg(7),'shared or reused IB');
+          break;
+        case '@com!IDirect3DVertexBuffer9#11.Lock':
+          call(0x6dbaa0,0x6dbacc,vb,80*draws,80,arg(4),draws?4096:8192);
+          locked=get(arg(4));
+          break;
+        case '@com!IDirect3DVertexBuffer9#12.Unlock':
+          call(0x6dbbe0,0x6dbbea,vb);
+          for (let i=0;i<4;i++) {
+            const at=locked+20*i;
+            check(rt.view.getFloat32(at,true)===(i>=2?1280:0) && get(at+4)===0 &&
+              rt.view.getFloat32(at+8,true)===(i%2?-960:0),'guest vertex '+i);
+          }
+          uploads++;
+          break;
+        case '@com!IDirect3DIndexBuffer9#11.Lock':
+          call(0x6dcfbb,0x6dcfd3,ib,0,12,arg(4),0);
+          locked=get(arg(4));
+          break;
+        case '@com!IDirect3DIndexBuffer9#12.Unlock':
+          call(0x6dcfe7,0x6dcff0,ib);
+          check([0,1,2,2,1,3].every((x,i)=>rt.view.getUint16(locked+2*i,true)===x),'guest indices');
+          uploads++;
+          break;
+        case '@com!IDirect3DDevice9#100.SetStreamSource':
+          call(0x6df20b,0x6df21f,device,0,vb,0,20);
+          break;
+        case '@com!IDirect3DDevice9#104.SetIndices':
+          call(0x6df228,0x6df238,device,ib);
+          break;
+        case '@com!IDirect3DDevice9#89.SetFVF':
+          call(0x6e0245,0x6c4633,device,258);
+          break;
+        case '@com!IDirect3DDevice9#82.DrawIndexedPrimitive': {
+          call(0x6cbf07,0x6cbf2a,device,4,draws*4,0,4,0,2);
+          const packet=packets[draws],{buffers,renderState,threads}=rt.stats();
+          check(packet && packet.base===4*draws && packet.primitives===2 && packet.mask===7 &&
+            !packet.write && packet.compare===4 && packet.cull===2 && packet.blend &&
+            packet.diffuse.join()===(draws?'0,0,0,1':'1,1,1,0') &&
+            packet.world[12]===(draws?-640:0) && packet.world[14]===(draws?480:0) &&
+            renderState.bindings.find(b=>b.slot===0)?.ptr===vb &&
+            renderState.bindings.find(b=>b.slot===-1)?.ptr===ib,'draw state '+draws);
+          if (++draws===2) {
+            check(packets.length===2 && packets[0].vertices===packet.vertices &&
+              packets[0].indices!==packet.indices && buffers.live===3 && buffers.created===3 &&
+              uploads===4 && buffers.uploads===4 && buffers.uploadedBytes===184,'geometry uploads');
+            return {stop:r.symbol,draws,geometryBytes:buffers.uploadedBytes,threadSwitches:threads.switches};
+          }
+        }
+      }
+    }
+    throw Error('missing indexed draws');
+  } finally { target.drawIndexed=submit; }
 }

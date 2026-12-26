@@ -1,7 +1,8 @@
 {
   "bc": true,
-  "displaySha256": "f3b45d7050076e0c0f9100f7b255947f7ad27048438d76d121c60db9c31a72dd",
+  "displaySha256": "0af0eded60f2900548161fcb4e9820b79fcff28e0b24c6ba443a0e63a8cf0ce7",
   "fallback": false,
+  "fixedSha256": "2fe952b2a6aac2804141eadfb37a9352d397cad2dacbea7317810748678518e1",
   "limits": {
     "maxColorAttachments": 8,
     "maxSampledTexturesPerShaderStage": 16,

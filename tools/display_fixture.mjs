@@ -4,6 +4,11 @@ export function mockDisplay() {
   let waiting=false,bytes;
   function unexpected() { throw Error('unexpected frame on mock display'); }
   const target={
+    drawIndexed(packet) {
+      if (packet.primitives!==2 || packet.indexSize!==2 || packet.offset || packet.start)
+        return {pending:'unexpected indexed draw'};
+      return 0;
+    },
     createBuffer(indices,size) {
       const shadow=new Uint8Array(size);
       return {upload:(offset,data)=>shadow.set(data,offset),destroy(){}};

@@ -28,7 +28,7 @@ def check(chrome, report):
     probe = ROOT/'web/gpu/probe.mjs'
     routes = {'/': ('text/html', lambda: PAGE), '/worker.mjs': ('text/javascript', lambda: WORKER),
               '/probe.mjs': ('text/javascript', probe.read_bytes)}
-    for name in ('tests/host/display.mjs','tests/host/texture_gpu.mjs','web/gpu/display.mjs','web/gpu/texture.mjs'):
+    for name in ('tests/host/display.mjs','tests/host/texture_gpu.mjs','web/gpu/display.mjs','web/gpu/texture.mjs','web/gpu/fixed.mjs'):
         routes['/'+name]=('text/javascript',(ROOT/name).read_bytes)
     body, _ = check_browser(None, chrome, routes=routes, expected=None)
     result = json.loads(body)
@@ -39,6 +39,7 @@ def check(chrome, report):
     require(result['present']==[[640,480,'ff123456'],[800,600,'fffedcba']],'canvas readback')
     require(result['uploads']['verifiedBytes']==(111 if result['bc'] else 71),'texture upload bytes')
     result.update(textureSha256=sha(ROOT/'web/gpu/texture.mjs'))
+    result.update(fixedSha256=sha(ROOT/'web/gpu/fixed.mjs'))
     result.update(probeSha256=sha(probe), displaySha256=sha(ROOT/'web/gpu/display.mjs'), worker='Chrome')
     if report:
         (REPORT/'graphics-readback.json').write_text(json.dumps(result, sort_keys=True, indent=2)+'\n')

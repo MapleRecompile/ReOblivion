@@ -762,3 +762,48 @@ test('stream bindings validate resource types and keep storage alive without ret
   assert.equal(dev(2).eax,0);
   assert.equal(destroyed.at(-1),80);
 });
+
+test('triangle lists validate signed vertex bounds and preserve draw offsets across pipeline retry',()=>{
+  const {dev,call,get,target,guest}=bufferFixture();
+  const packets=[];
+  target.drawIndexed=packet=>{
+    packets.push(packet);
+    return packets.length===1?{pending:'io',ready:Promise.resolve()}:0;
+  };
+  assert.equal(dev(26,160,520,258,0,out+4,0),0);
+  assert.equal(dev(27,16,0,101,1,out+8,0),0);
+  const vb=get(out+4),ib=get(out+8);
+  assert.equal(dev(100,0,vb,0,20),0);
+  assert.equal(dev(104,ib),0);
+  assert.equal(dev(89,258),0);
+  for (const [key,value] of [[1,2],[2,0],[5,0]]) assert.equal(dev(67,0,key,value),0);
+  const draw=(base=4,min=0,count=4,start=2)=>dev(82,4,base,min,count,start,2);
+  assert.equal(draw(),invalid);
+  assert.equal(dev(41),0);
+  assert.equal(draw(5),invalid);
+  assert.equal(draw(0xffffffff),invalid);
+  assert.equal(draw(0,0,4,3),invalid);
+  assert.equal(draw(0,0,0),invalid);
+  assert.equal(call(ib,11,[0,0,out+12,0]),0);
+  assert.equal(draw(),invalid);
+  assert.equal(call(ib,12,[]),0);
+  assert.equal(dev(57,28,1),0);
+  assert.match(draw().pending,/render state/);
+  assert.equal(dev(57,28,0),0);
+  const mat=new Float32Array(17);
+  mat.set([1,1,1,0.5]);
+  mat.set([0.25,0.5,1,0],12);
+  guest.set(new Uint8Array(mat.buffer),p+64);
+  assert.equal(dev(49,p+64),0);
+  assert.equal(draw().pending,'io');
+  assert.equal(draw(),0);
+  assert.equal(packets.length,2);
+  assert.deepEqual([...packets[1].diffuse],[0.25,0.5,1,0.5]);
+  assert.deepEqual(packets[1].viewport,[0,0,640,480,0,1]);
+  assert.equal(packets[1].base,4);
+  assert.equal(packets[1].start,2);
+  assert.equal(draw(0xffffffff,1),0);
+  assert.equal(packets.at(-1).base,-1);
+  assert.equal(dev(42),0);
+  assert.equal(draw(),invalid);
+});

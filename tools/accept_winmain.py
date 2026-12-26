@@ -361,7 +361,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     routes={'/':('text/html',lambda:PAGE),'/profile':('application/json',lambda:profile),
             '/template':('application/octet-stream',template)}
     paths=['web/host/'+name+'.mjs' for name in (
-        'callbacks','com','d3d9','d3dx','d3d_device','d3d_buffer','d3d_shader','d3d_state','d3d_texture','dinput','dsound','device_state','input_events','codepage','cpu','critical','desktop','heap','locale','locals','modules','process','runtime',
+        'callbacks','com','d3d9','d3dx','d3d_device','d3d_buffer','d3d_draw','d3d_shader','d3d_state','d3d_texture','dinput','dsound','device_state','input_events','codepage','cpu','critical','desktop','heap','locale','locals','modules','process','runtime',
         'registry','scheduler','semaphore','startup','threads','time','virtual','windows')]
     paths+=['web/vfs/'+name+'.mjs' for name in ('profile','logs','readonly','read_files','search')]
     paths+=['third_party/RecompCore/web/com.mjs','third_party/RecompCore/web/wait.mjs','third_party/RecompCore/web/managed.mjs','web/gpu/texture.mjs']
@@ -375,7 +375,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     if graphics:
         paths+=['web/gpu/probe.mjs']
     if display:
-        paths+=['web/gpu/display.mjs']
+        paths+=['web/gpu/display.mjs','web/gpu/fixed.mjs']
     if texture:
         paths+=['tests/host/guest_texture.mjs']
     if diagnose_intro:

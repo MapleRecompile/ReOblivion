@@ -1,3 +1,4 @@
+import {fixedRenderer} from './fixed.mjs';
 import {gpuTexture} from './texture.mjs';
 
 // A single implicit DISCARD back buffer. Canvas textures are only borrowed
@@ -6,7 +7,7 @@ export function display(device,canvas) {
   const context=canvas.getContext('webgpu');
   if (!context) throw Error('no WebGPU canvas');
   const format='bgra8unorm', depthFormat='depth24plus-stencil8';
-  let current,stage,lost=false;
+  let current,stage,fixed,lost=false;
   const allocations=new Map();
   const release=row=>{row?.color?.destroy();row?.depth?.destroy();};
   device.lost.then(()=>{lost=true;});
@@ -123,7 +124,12 @@ export function display(device,canvas) {
     }
     return row.gpu;
   }
+  function drawIndexed(packet,query) {
+    fixed??=fixedRenderer(device);
+    return fixed.draw(current,packet,query);
+  }
   function close() {
+    fixed?.close();
     for (const row of allocations.values()) if (row.done) row.gpu?.destroy();
     allocations.clear();
     release(current);
@@ -131,5 +137,5 @@ export function display(device,canvas) {
     current=stage=undefined;
     context.unconfigure();
   }
-  return {resize,clear,present,close,createBuffer,createRenderTexture,depthView:()=>current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
+  return {resize,clear,present,close,drawIndexed,createBuffer,createRenderTexture,depthView:()=>current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
 }
