@@ -1061,5 +1061,11 @@
     "kind": "sweep-methods",
     "sourceRva": "0x003CCBB5",
     "evidence": "After creating bhkWorld, slot 13 of its broadphase receives three stack arguments. The sweep constructor and destructor share a table of 18 methods next to 3AxisSweep, bounded by floating point constants."
+  },
+  {
+    "kind": "square-grid",
+    "sourceRva": "0x0007CA21",
+    "rva": "0x003777F0",
+    "evidence": "After the world shift, 0047CA2F passes the CRT a count-prefixed square grid of 16-byte entries. 007777F0 clears the reference at +4, which the paired destructor decrements on release."
   }
 ]

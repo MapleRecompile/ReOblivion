@@ -297,6 +297,18 @@ def verify_seed(image,row,starts,mapping):
                 'wrong constructor arguments')
     elif row['kind'] in ('shader-pass-array','shader-vector'):
         verify_shader_array(image,ins,pc,source,row['kind']=='shader-vector')
+    elif row['kind']=='square-grid':
+        require(ins(source-38)==('imul','edi, edi') and ins(source-35)==('mov','eax, edi') and
+                ins(source-33)==('shl','eax, 4') and ins(source-30)==('add','eax, 4') and
+                ins(source-27)==('push','eax') and ins(source-26)==('call','0x401ea0') and
+                ins(source-5)==('push','0x47c6a0') and ins(source)==('push',hex(BASE+pc)) and
+                ins(source+5)==('push','edi') and ins(source+6)==('lea','ebp, [eax + 4]') and
+                ins(source+9)==('push','0x10') and ins(source+11)==('push','ebp') and
+                ins(source+12)==('mov','dword ptr [eax], edi') and ins(source+14)==('call','0x962f5b') and
+                ins(0x562f7f)==('call','dword ptr [ebp + 0x14]'),'bad grid array layout')
+        require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+10],BASE+pc)]==[
+                ('mov','eax, ecx'),('mov','dword ptr [eax + 4], 0'),('ret','')],
+                'bad grid reference initialization')
     elif row['kind']=='embedded-array':
         require(ins(source-5)==('push','0x546310') and ins(source)==('push',hex(BASE+pc)) and
                 ins(source+5)==('push','4') and ins(source+7)==('mov','esi, ecx') and
