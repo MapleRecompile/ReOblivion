@@ -58,6 +58,30 @@ class LoadingTraceTests(unittest.TestCase):
                              session['manifestBytes'] + session['assetEncodedBytes'] + session['engineNetworkBytes'])
         self.assertEqual([cold['menuFrame']['revisions'],warm['menuFrame']['revisions']], [[0,2],[2,3]])
 
+    def test_page_restart_cache(self):
+        capture=recorded('page-cache')
+        cold,warm=capture['first'],capture['reopened']
+        local=json.loads((REPORT/'wrappers-local-trace.json').read_bytes())
+        self.assertEqual(cold['engine']['wasmSha256'],local['wasmSha256'])
+        self.assertEqual(local['stop']['pc'],'0x802220')
+        self.assertEqual(local['stop']['candidates'][0]['base'],'0xa4495c')
+        self.assertEqual(cold['engine'],warm['engine'])
+        self.assertEqual(cold['engineNetworkBytes'],cold['engine']['encodedBytes'])
+        self.assertEqual(warm['engineNetworkBytes'],0)
+        self.assertEqual([cold['menuFrame']['revisions'],warm['menuFrame']['revisions']],[[0,2],[2,3]])
+        self.assertEqual(cold['assetDisk']['used'],cold['assetEncodedBytes'])
+        self.assertEqual(cold['assetDisk']['restoredPages'],0)
+        self.assertEqual(warm['assetDisk']['used']-cold['assetDisk']['used'],warm['assetEncodedBytes'])
+        self.assertEqual(warm['assetEncodedBytes'],2*65536)
+        self.assertEqual(warm['assetRanges'],1)
+        self.assertEqual(warm['assetDisk']['restoredPages'],1108)
+        self.assertEqual(warm['assetDisk']['restoredBytes'],37940100)
+        for result in (cold,warm):
+            self.assertEqual(result['assetDisk']['queued'],0)
+            self.assertEqual(result['assetDisk']['dropped'],0)
+            self.assertEqual(result['io']['arrived']['bytes'],
+                             result['manifestBytes']+result['assetEncodedBytes']+result['engineNetworkBytes'])
+
     def test_incomplete_swap_or_unaccounted_bytes(self):
         for change in ('strip', 'blank', 'start', 'missing', 'overflow', 'empty'):
             report = recorded('loading-assets')
