@@ -58,7 +58,7 @@ if (stop.reason==='unmapped') {
   }
 }
 const stack=[];
-for (let i=0;i<8 && stop.esp+4*i+4<=runtime.guest.length;i++)
+for (let i=0;i<(stop.symbol==='user32.dll!CreateWindowExA'?13:8) && stop.esp+4*i+4<=runtime.guest.length;i++)
   stack.push(runtime.view.getUint32(stop.esp+4*i,true));
 if (['kernel32.dll!GetFileAttributesA','kernel32.dll!CreateFileA','kernel32.dll!FindFirstFileA',
      'kernel32.dll!CreateDirectoryA'].includes(stop.symbol)) {
