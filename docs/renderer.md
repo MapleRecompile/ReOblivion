@@ -50,7 +50,7 @@ node tests/host/input.mjs --mock-targets --vanilla
 
 ## 加载界面资源
 
-[浏览器验收记录](../reports/tes4-1.0.228-cb6aa2fb/loading-menu-streamed.json)对应 328,989 个入口的经典英文版构建，包含[片头不可用诊断](threads.md#片头线程与媒体缺失诊断)。运行下列命令前按前文准备本地 v86 转译器、镜像和浏览器环境。
+[浏览器验收记录](../reports/tes4-1.0.228-cb6aa2fb/loading-menu-streamed.json)对应 329,065 个入口的经典英文版构建，包含[片头不可用诊断](threads.md#片头线程与媒体缺失诊断)。运行下列命令前按前文准备本地 v86 转译器、镜像和浏览器环境。
 
 ```sh
 node tests/host/input.mjs --loading-menu --bc
@@ -61,7 +61,13 @@ node tests/host/input.mjs --loading-menu --vanilla
 1. **静态翻译。** 0057B340 按请求编号减去 1001，检查结果不大于 50。比较和条件跳转之间写入 FS 的异常处理链。51 个表项中有 4 个通向默认分支。其余 47 个分支连续分配并构造对象，分别核对异常清理状态、失败出口和返回指令。默认分支与分配失败共用返回代码，从 0057BD58 开始。拆分后仍保留默认分支在 0057BD55 的栈调整。
 2. **运行时登记。** 根据构造函数中的虚表写入和 MSVC 类型信息核对 47 个 Menu 子类的编号方法。此路径实际调用 LoadingMenu 的构造函数，随后 00584DC1 通过偏移 0x34 得到 1007，写入对象偏移 0x20。其余 46 个类只通过静态检查。
 3. **纹理。** 五张字体图集先由客体锁定表面并写入。界面使用的六张 DXT3 或 DXT5 贴图只有一层。[默认 D3DX 调用](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxcreatetexturefromfileinmemory)请求[完整层级和盒式滤波](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxcreatetexturefromfileinmemoryex)。宿主把不完整的贴图解为 BGRA，保留文件中已有的各层，在同一块托管内存中依次生成其余层。完整压缩链仍可直接上传。BGRA 路径增加驻留内存，尚未验证与原生 D3DX 压缩结果的逐像素一致性。
-4. **验收边界。** 逐张核对原版提供的 DDS 摘要，用独立的缩小算法与 GPU 读回比较。5 张图集和 6 张界面贴图新增 55 次上传。支持 BC 的 Chrome 累计验证 7,232,080 B、94 次上传，另有 3 张离屏纹理。统计到最后一次创建纹理为止。[流量表](browser-assets.md)记录加载成本。仍需提交实际绘制命令、合成并呈现，再验证交互和帧率。
+4. **验收边界。** 逐张核对原版提供的 DDS 摘要，用独立的缩小算法与 GPU 读回比较。5 张图集和 6 张界面贴图新增 55 次上传。支持 BC 的 Chrome 累计验证 7,232,080 B、94 次上传，另有 3 张离屏纹理。统计到原版首次调用 [SetRenderTarget](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-setrendertarget) 为止。[流量表](browser-assets.md)记录加载成本。仍需提交实际绘制命令、合成并呈现，再验证交互和帧率。
+
+### 首次渲染目标绑定
+
+006D2029 调用设备槽 37，在 006D2038 返回成功。验收核对表面类型、槽位 0 和 640×480 视口。参考本地 [D3D9 代理的视口处理](../../retro-gaming-site/glbridge/d3d9proxy/README.md)及 [v86 执行器](../../v86/src/browser/glbridge/d3d9-webgpu/d3d9_executor.js) 分开跟踪纹理和层号。这里直接在宿主登记 COM 表面，绑定时保留纹理层，切换后释放旧引用。交换链后缓冲与当前渲染目标分别查询。尺寸检查按绑定的层级执行。
+
+当前设备只公布一个颜色槽。支持[解除和恢复隐式深度表面](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-setdepthstencilsurface)。部分区域清屏、深度与颜色尺寸不一致的联合清屏和独立深度纹理尚未实现。三张离屏纹理的合成验证使用宿主 Clear 清屏，按 BGRA 读回红、绿、蓝及不同透明度。该验证在计时结束后执行。继续跟踪至 006C94DA 前的虚调用时，下一处未映射入口为 006D29D0。
 
 ## 边界与后续依赖
 
