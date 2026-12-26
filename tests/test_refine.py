@@ -348,7 +348,7 @@ class Evidence(unittest.TestCase):
     def test_readers_require_registration_suffix_and_matched_file_call(self):
         image, _, _ = pe.load()
         sizes=bytearray(0x3c0000)
-        spans=[(0x33c298,0x33c2b3),(0x33c2d8,0x33c2e1),(0x3baaeb,0x3baaed),(0x3bab38,0x3bab4a)]
+        spans=[(0x33d39d,0x33d3a5),(0x33c298,0x33c2b3),(0x33c2d8,0x33c2e1),(0x3baaeb,0x3baaed),(0x3bab38,0x3bab4a)]
         for site,_,store,*_ in READERS:
             spans.extend([(site,site+5),(store,store+7)])
         for start,end in spans:
@@ -357,9 +357,10 @@ class Evidence(unittest.TestCase):
         g=SimpleNamespace(sizes=sizes)
         verify=lambda im:image_readers(im,g,None)
         self.assertEqual([r for r,_ in verify(image)],
-                         [0x3b7120,0x3b81e0,0x3b9070,0x3b99d0,0x3baad0,0x3baee0])
+                         [0x3b71b0,0x3b7120,0x3b8350,0x3b81e0,0x3bafa0,0x3b9070,
+                          0x3bafa0,0x3b99d0,0x3baad0,0x3bafa0,0x3baee0])
         for at in (0x33c2ae,0x33c2b2,0x33c2e0,0x33d52c,0x3b718e,0x64b2dc,
-                   0x3b99db,0x6361dc,0x64b330,0x3b9070):
+                   0x3b99db,0x6361dc,0x64b330,0x3b9070,0x33d3a4,0x64b2c4,0x3b8354,0x3bafb1):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

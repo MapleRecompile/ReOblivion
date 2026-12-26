@@ -439,7 +439,7 @@
   {
     "kind": "image-readers",
     "sourceRva": "0x0033C2AC",
-    "evidence": "The converter walks a list of five registered readers. Each tests the filename suffix via slot 1. On a DDS match the file and destination are passed to slot 2 at 0073C2DE. Its call to slot 3 checks the DDS signature."
+    "evidence": "The converter walks a list of five registered readers. Each tests the filename suffix via slot 1. On a DDS match the file and destination are passed to slot 2 at 0073C2DE. Its call to slot 3 checks the DDS signature. The release loop at 0073D3A3 invokes slot 0 with deletion enabled for all five readers."
   },
   {
     "kind": "vertex-declaration",

@@ -668,7 +668,7 @@ READERS = (
 
 
 def image_readers(image,g,original):
-    """Only lift the five recognizers and the two DDS methods used after a match."""
+    """Verify the five recognizers, their deleting destructors and DDS loading."""
     ins=extended_instructions(image,g,original)
     require(ins(0x33c298)==('mov','edi, dword ptr [ebx + 8]') and
             ins(0x33c29e)==('mov','eax, dword ptr [edi]') and
@@ -678,6 +678,9 @@ def image_readers(image,g,original):
             ins(0x33c2d8)==('mov','edx, dword ptr [edi]') and ins(0x33c2da)==('push','ebp') and
             ins(0x33c2db)==('push','esi') and ins(0x33c2dc)==('mov','ecx, edi') and
             ins(0x33c2de)==('call','dword ptr [edx + 8]'),'invalid reader dispatch')
+    require([ins(p) for p in (0x33d39d,0x33d39f,0x33d3a1,0x33d3a3)]==[
+        ('mov','eax, dword ptr [edi]'),('push','1'),('mov','ecx, edi'),('call','dword ptr [eax]')],
+        'bad reader cleanup')
     methods=[]
     for site,ctor,store,reg,table,match,ext in READERS:
         require(ins(site)==('call',hex(ctor)) and
@@ -695,7 +698,15 @@ def image_readers(image,g,original):
                 run[2:4]==[('push',arg),('call','0x7718b0')],'invalid suffix comparison')
         p=int(run[1][1],16)-BASE
         require(inside(RDATA,p,5) and image.data[p:p+5]==ext+b'\0','wrong reader suffix')
-        methods.append((r,store))
+        entry,body={b'.nif':(0x7b71b0,0x7b70c0),b'.tga':(0x7b8350,0x7b7f10)}.get(ext,(0x7bafa0,0x7baec0))
+        dtor=entry-BASE
+        ops=[(m,o) for _,_,m,o in image.md.disasm_lite(image.data[dtor:dtor+30],entry)]
+        require(word(image.data,table-BASE)==entry and ops==[
+            ('push','esi'),('mov','esi, ecx'),('call',hex(body)),
+            ('test','byte ptr [esp + 8], 1'),('je',hex(entry+24)),('push','esi'),
+            ('call','0x401ec0'),('add','esp, 4'),('mov','eax, esi'),('pop','esi'),('ret','4')],
+            'bad reader deleting destructor')
+        methods.extend([(dtor,store),(r,store)])
         if ext==b'.dds':
             loader=word(image.data,table-BASE+8)-BASE
             require(loader==0x3baad0,'unexpected DDS reader')
