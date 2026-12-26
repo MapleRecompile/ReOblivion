@@ -623,3 +623,107 @@ test('Clear validates D3DRECT lists, clips signed coordinates and preserves part
   assert.equal(clear(1,rect),0x88760868);
   assert.deepEqual(events,[[640,480]]);
 });
+
+function bufferFixture() {
+  const f=fixture(),uploads=[],destroyed=[];
+  f.target.createBuffer=(indices,size)=>({
+    upload:(offset,data)=>uploads.push({indices,size,offset,data:[...data]}),
+    destroy:()=>destroyed.push(size)
+  });
+  f.attach(f.target);
+  assert.equal(f.create(),0);
+  return {...f,uploads,destroyed,stats:f.graphics.bufferStats};
+}
+
+test('dynamic guest vertex storage publishes only unlocked ranges and holds the device',()=>{
+  const {dev,call,guest,get,put,heap,uploads,destroyed,stats}=bufferFixture();
+  assert.equal(dev(26,2048,0x208,258,0,out+4,0),0);
+  const vb=get(out+4);
+  assert.equal(call(vb,10,[]),6);
+  assert.equal(call(vb,13,[p+64]),0);
+  assert.deepEqual(Array.from({length:6},(_,i)=>get(p+64+4*i)),[100,6,520,0,2048,258]);
+  assert.equal(call(vb,3,[out+8]),0);
+  assert.equal(get(out+8),get(out));
+  assert.equal(dev(2).eax,2);
+  const lock=(a,b,d,c=out+8)=>call(vb,11,[a,b,c,d]);
+  for (const args of [[2048,0,0],[2040,16,0],[0,1,16],[0,1,0x3000],[0,4,0,1]])
+    assert.equal(lock(...args),invalid);
+  assert.equal(call(vb,12,[]),invalid);
+  assert.equal(lock(0,80,0x2000),0);
+  const base=get(out+8);
+  assert.equal(lock(0,80,0),invalid);
+  guest.fill(5,base,base+80);
+  assert.equal(uploads.length,0);
+  assert.equal(call(vb,12,[]),0);
+  assert.deepEqual(uploads[0],{indices:false,size:2048,offset:0,data:Array(80).fill(5)});
+  assert.equal(lock(80,4,0,base+2),invalid);
+  assert.equal(lock(80,4,0x1000),0);
+  assert.equal(get(out+8),base+80);
+  put(base+80,0x01020304);
+  assert.equal(call(vb,12,[]),0);
+  assert.deepEqual(uploads[1],{indices:false,size:2048,offset:80,data:[4,3,2,1]});
+  assert.equal(dev(5),0);
+  assert.equal(dev(16,p),invalid);
+  assert.deepEqual(stats(),{created:1,live:1,bytes:2048,uploads:2,uploadedBytes:84});
+  assert.equal(call(vb,2,[]).eax,0);
+  assert.equal(heap.stats().used,0);
+  assert.deepEqual(destroyed,[2048]);
+  assert.equal(dev(16,p),0);
+});
+
+test('managed index uploads preserve adjacent halfwords, survive eviction and retry full rehydration',()=>{
+  const {dev,call,guest,get,put,heap,uploads,destroyed,target}=bufferFixture();
+  assert.equal(dev(27,6,0,101,1,out+4,0),0);
+  const ib=get(out+4),lock=(a,b,d)=>call(ib,11,[a,b,out+8,d]);
+  assert.equal(call(ib,10,[]),7);
+  put(p+84,42);
+  assert.equal(call(ib,13,[p+64]),0);
+  assert.deepEqual(Array.from({length:6},(_,i)=>get(p+64+4*i)),[101,7,0,1,6,42]);
+  assert.equal(lock(0,6,0x1000),invalid);
+  assert.equal(lock(0,0,0),0);
+  guest.set([1,2,3,4,5,6],get(out+8));
+  assert.equal(dev(5),0);
+  assert.equal(destroyed.length,0);
+  assert.equal(call(ib,12,[]),0);
+  assert.deepEqual(uploads[0].data,[1,2,3,4,5,6,0,0]);
+  assert.equal(lock(2,2,0),0);
+  guest.set([7,8],get(out+8));
+  assert.equal(call(ib,12,[]),0);
+  assert.deepEqual(uploads[1],{indices:true,size:8,offset:0,data:[1,2,7,8]});
+  assert.equal(lock(0,0,16),0);
+  assert.equal(call(ib,12,[]),0);
+  assert.equal(dev(16,p),0);
+  assert.deepEqual(destroyed,[8]);
+  assert.equal(lock(4,2,0),0);
+  guest.set([9,10],get(out+8));
+  assert.equal(call(ib,12,[]),0);
+  const alloc=target.createBuffer;
+  target.createBuffer=()=>({pending:'io',ready:Promise.resolve()});
+  assert.equal(call(ib,9,[]).pending,'io');
+  assert.equal(uploads.length,2);
+  target.createBuffer=alloc;
+  assert.equal(call(ib,9,[]),0);
+  assert.deepEqual(uploads[2].data,[1,2,7,8,9,10,0,0]);
+  assert.equal(call(ib,2,[]).eax,0);
+  assert.deepEqual(destroyed,[8,8]);
+  assert.equal(heap.stats().used,0);
+});
+
+test('D3D9 buffer descriptors, allocation failures and retries never publish partial objects',()=>{
+  const {dev,put,get,target,destroyed,heap,stats}=bufferFixture();
+  put(out+4,77);
+  const create=()=>dev(27,12,0,101,1,out+4,0);
+  for (const args of [[0,0,101],[7,0,101],[6,0,102],[12,0,100],[12,0x200,101]])
+    assert.equal(dev(27,...args,1,out+4,0),invalid);
+  assert.equal(dev(26,65536,8,258,0,out+4,0),0x8876017c);
+  assert.deepEqual(destroyed,[65536]);
+  target.createBuffer=()=>({pending:'io',ready:Promise.resolve()});
+  assert.equal(create().pending,'io');
+  target.createBuffer=()=>null;
+  assert.equal(create(),0x8876017c);
+  target.lost=()=>true;
+  assert.equal(create(),0x88760868);
+  assert.equal(get(out+4),77);
+  assert.equal(stats().created,0);
+  assert.equal(heap.stats().used,0);
+});

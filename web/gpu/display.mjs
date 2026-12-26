@@ -87,13 +87,25 @@ export function display(device,canvas) {
   // until both resolve. Calls retried after a yield claim the allocation once.
   function createRenderTexture(layout) {
     const key=[layout.width,layout.height,layout.format,layout.levels.length].join('/');
+    return acquire(key,()=>gpuTexture(device,layout,true));
+  }
+  function createBuffer(indices,size) {
+    if (size>device.limits.maxBufferSize) return null;
+    return acquire((indices?'ib/':'vb/')+size,()=>{
+      const usage=indices?GPUBufferUsage.INDEX:GPUBufferUsage.VERTEX;
+      const buffer=device.createBuffer({size,usage:usage|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});
+      return {buffer,upload:(offset,data)=>device.queue.writeBuffer(buffer,offset,data),
+        destroy:()=>buffer.destroy()};
+    });
+  }
+  function acquire(key,allocate) {
     let row=allocations.get(key);
     if (!row) {
       row={};
       allocations.set(key,row);
       device.pushErrorScope('out-of-memory');
       device.pushErrorScope('validation');
-      try { row.gpu=gpuTexture(device,layout,true); }
+      try { row.gpu=allocate(); }
       catch (e) { row.error=e; }
       row.ready=Promise.all([device.popErrorScope(),device.popErrorScope()]).then(([validation,oom])=>{
         row.error??=validation;
@@ -106,7 +118,7 @@ export function display(device,canvas) {
     allocations.delete(key);
     if (row.error || row.oom) {
       row.gpu?.destroy();
-      if (row.error) throw Error('WebGPU render texture: '+row.error.message);
+      if (row.error) throw Error('WebGPU '+key+': '+row.error.message);
       return null;
     }
     return row.gpu;
@@ -119,5 +131,5 @@ export function display(device,canvas) {
     current=stage=undefined;
     context.unconfigure();
   }
-  return {resize,clear,present,close,createRenderTexture,depthView:()=>current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
+  return {resize,clear,present,close,createBuffer,createRenderTexture,depthView:()=>current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
 }

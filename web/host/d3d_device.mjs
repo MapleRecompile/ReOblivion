@@ -1,3 +1,4 @@
+import {bufferFactory} from './d3d_buffer.mjs';
 import {shaderFactory} from './d3d_shader.mjs';
 import {deviceState} from './d3d_state.mjs';
 import {textureFactory} from './d3d_texture.mjs';
@@ -40,6 +41,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
   com.define(chain,'f2504979fcad8a45905e10a10b0b503b',chainSlots);
   com.define(surface,'3aaffb0cf69f9a4299b3a2796af8b89b',surfaceSlots,'IDirect3DResource9');
   const shaders=shaderFactory(com);
+  const buffers=bufferFactory(com,reserve);
   const {get,put,span,retain,drop}=com;
   let target,state,live=0;
   function attach(display) {
@@ -129,8 +131,10 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       switch (method) {
         case 'CreateVertexShader': return shaders.create(live,target,'vs',a,b,frame);
         case 'CreatePixelShader': return shaders.create(live,target,'ps',a,b,frame);
+        case 'CreateVertexBuffer': return buffers.create(live,target,false,args,frame);
+        case 'CreateIndexBuffer': return buffers.create(live,target,true,args,frame);
         case 'CreateTexture': return textures.create(live,target,args,frame);
-        case 'EvictManagedResources': return textures.evict();
+        case 'EvictManagedResources': buffers.evict(); return textures.evict();
         case 'TestCooperativeLevel': return target.lost()?lost:0;
         case 'GetDirect3D': return write(a,[owner],frame,owner);
         case 'GetDeviceCaps': return caps(a,frame);
@@ -162,12 +166,13 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           put(b,swap);
           return 0;
         case 'Reset': {
-          if (scene || swap || textures.hasTargets() || attachments.some(Boolean) || t!==thread) return invalid;
+          if (scene || swap || buffers.hasDefault() || textures.hasTargets() || attachments.some(Boolean) || t!==thread) return invalid;
           const next=read(a,hwnd,frame);
           if (!next) return invalid;
           const result=target.resize(next[0],next[1]);
           if (result!==0) return result;
           state=deviceState(com,next[0],next[1]);
+          buffers.evict();
           textures.evict();
           params=next;
           depth=true;
@@ -216,5 +221,5 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     if (!live || live!==device || !target || target.lost()) return invalid;
     return textures.create(live,target,args,frame,initialize);
   }
-  return {create,attach,loadTexture,stateStats:()=>state && {...state.stats(),...state.lighting()},textureStats:textures.stats,shaderStats:shaders.stats};
+  return {create,attach,loadTexture,stateStats:()=>state && {...state.stats(),...state.lighting()},bufferStats:buffers.stats,textureStats:textures.stats,shaderStats:shaders.stats};
 }

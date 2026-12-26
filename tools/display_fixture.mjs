@@ -4,6 +4,10 @@ export function mockDisplay() {
   let waiting=false,bytes;
   function unexpected() { throw Error('unexpected frame on mock display'); }
   const target={
+    createBuffer(indices,size) {
+      const shadow=new Uint8Array(size);
+      return {upload:(offset,data)=>shadow.set(data,offset),destroy(){}};
+    },
     createRenderTexture:()=>({destroy(){}}),
     createTexture() {
       bytes=[];
