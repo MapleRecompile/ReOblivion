@@ -100,3 +100,16 @@ test('bounds, empty reads, absent decoder, invalid output size and digest', asyn
     await assert.rejects(bad.readAt(file,0,1), /page digest/);
   }
 });
+
+test('mounting and enumerating verified remote files needs only the catalog',async()=>{
+  const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
+  const s=setup();
+  const source=await s.open();
+  const vfs=mountReadOnly([{id:'base',source}],1);
+  assert.equal(vfs.stat(file).path,'Data/test.esm');
+  assert.equal(vfs.list('data','*.esm').length,1);
+  assert.equal(s.reads.length,1);
+  const h=vfs.open(file);
+  assert.deepEqual([...(await vfs.readAt(h,PAGE-1,2))],[97,98]);
+  vfs.close(h);
+});

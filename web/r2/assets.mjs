@@ -126,6 +126,7 @@ export async function openAssets({
   }
 
   return {
+    files: Object.freeze([...files.values()].map(({path,bytes,sha256,fatTime}) => Object.freeze({path,bytes,sha256,fatTime}))),
     stats: () => ({cachedBytes:used, inFlight:flights.size}),
     async readAt(name, start, length) {
       const file = files.get(name.toLowerCase());
