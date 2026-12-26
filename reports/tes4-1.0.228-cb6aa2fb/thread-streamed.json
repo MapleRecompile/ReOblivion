@@ -1,0 +1,122 @@
+{
+  "assetCacheBytes": 6963646,
+  "assetEncodedBytes": 2566640,
+  "assetIndexBytes": 135136,
+  "assetRanges": 55,
+  "assetRawBytes": 6828510,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 315,
+    "catalog": "ed1b36d312958c4bb68e1572d10ead59d5a8c07fb8d95266b5e6e639e3dbd6d7",
+    "catalogBytes": 45598,
+    "encodedBytes": 16120382,
+    "objects": 1,
+    "wasmBytes": 82326499,
+    "wasmSha256": "3160e13856eb36cee75c0954918ef400f24a429da6cf51402ee02faea30be943"
+  },
+  "gpu": {
+    "bc": true,
+    "fallback": false,
+    "verifiedGuestBytes": 8200
+  },
+  "io": {
+    "arrived": {
+      "bytes": 18886736,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 214775,
+          "peakBytes": 305685,
+          "samples": 123
+        },
+        "1000": {
+          "p95Bytes": 1836327,
+          "peakBytes": 1953349,
+          "samples": 114
+        },
+        "30000": {
+          "p95Bytes": null,
+          "peakBytes": 18886736,
+          "samples": 0
+        },
+        "5000": {
+          "p95Bytes": 8592269,
+          "peakBytes": 8642859,
+          "samples": 74
+        }
+      }
+    },
+    "engineMs": 9580,
+    "peakInFlightBytes": 131072,
+    "startupMs": 2782,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 199714,
+  "maxRange": 131072,
+  "profile": "balanced",
+  "ranges": 386,
+  "result": {
+    "additionalTextures": 2,
+    "archiveOffset": 6708535,
+    "archiveReadBytes": 339968,
+    "archiveSha256": "ce3e08f4a8b78fee2e6ff1cfff9daf3bdcdfb8e8297d72de857dcfe269cf669d",
+    "audioMethods": 7,
+    "callbacks": 2,
+    "desc": [
+      22,
+      1,
+      1,
+      0,
+      0,
+      0,
+      640,
+      480
+    ],
+    "flags": 84,
+    "formatChecks": 80,
+    "formats": 35,
+    "keyboardBuffer": 32,
+    "keyboardBytes": 256,
+    "logBytes": 732,
+    "methods": 9,
+    "modes": 6,
+    "mouseBytes": 20,
+    "present": [
+      640,
+      480,
+      22,
+      1,
+      0,
+      0,
+      1,
+      1694498816,
+      0,
+      1,
+      75,
+      0,
+      0,
+      1
+    ],
+    "renderCalls": [
+      112,
+      56,
+      40
+    ],
+    "renderPath": "BSSM_SV_2_0",
+    "samples": 193,
+    "shaderPackage": 2,
+    "stateChanges": 9,
+    "stop": "kernel32.dll!CreateThread",
+    "texture": [
+      2,
+      1,
+      22,
+      1
+    ],
+    "threadEntry": "00475D30",
+    "transforms": [
+      2,
+      3
+    ],
+    "uploadedBytes": 8200
+  }
+}

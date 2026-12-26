@@ -61,6 +61,9 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                 require(len(data)==length,'short physical FaceGen read')
                 expected.update(stop='FaceGen/si.ctl',archiveOffset=start,archiveReadBytes=length,
                                 archiveSha256=hashlib.sha256(data).hexdigest())
+                if meta['thread']:
+                    expected.update(stop='kernel32.dll!CreateThread',threadEntry='00475D30',
+                                    additionalTextures=2,uploadedBytes=8200)
                 pages[path].extend(range(start//assets.PAGE,(start+length-1)//assets.PAGE+1))
             for path in pages:
                 name=path.lower()
@@ -103,7 +106,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     result=json.loads(response)
     require(result.get('result')==expected,'packed Worker mismatch: '+response[:512])
     if meta['texture']:
-        require(result['gpu'].get('verifiedGuestBytes')==8,'missing texture readback')
+        require(result['gpu'].get('verifiedGuestBytes')==expected['uploadedBytes'],'missing texture readback')
     network=result['io']['arrived']['bytes']
     content=sum(n for _,_,n in sizes)
     requests=[row for row in sizes if row[0].startswith('/assets/')]
@@ -156,12 +159,15 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='renderer-streamed.json'
         if meta['facegen']:
             name='facegen-streamed.json'
+        if meta['thread']:
+            name='thread-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
-          devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False):
+          devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False):
+    facegen=facegen or thread
     renderer=renderer or facegen
     texture=texture or renderer
     display=display or texture
@@ -178,7 +184,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         layout=json.loads((ROOT/'generated/post/initializers/initializers.json').read_bytes())['layout']
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
-                            renderer=renderer,facegen=facegen)).encode()
+                            renderer=renderer,facegen=facegen,thread=thread)).encode()
     reads=[]
 
     def template():
@@ -261,8 +267,10 @@ if __name__=='__main__':
     target.add_argument('--texture',action='store_true')
     target.add_argument('--renderer',action='store_true')
     target.add_argument('--facegen',action='store_true')
+    target.add_argument('--thread',action='store_true')
     args=cli.parse_args()
     if not args.build:
-        post=args.archive or args.load_icon or args.window or args.devices or args.graphics or args.display or args.texture or args.renderer or args.facegen
+        post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
+                  args.texture,args.renderer,args.facegen,args.thread))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

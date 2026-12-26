@@ -25,7 +25,8 @@ async function verify(config,graphicsProfile,device) {
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
-    instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,facegen:config.facegen})
+    instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
+      facegen:config.facegen,thread:config.thread})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
@@ -45,7 +46,7 @@ async function verify(config,graphicsProfile,device) {
   }
   if (events.length!==before) throw Error('repeated transfer');
   const gpu=graphicsProfile?{gpu:{bc:graphicsProfile.bc,fallback:graphicsProfile.fallback}}:{};
-  if (verifyUpload) gpu.gpu.verifiedGuestBytes=8;
+  if (verifyUpload) gpu.gpu.verifiedGuestBytes=result.uploadedBytes;
   if (canvas) {
     if (canvas.width!==640 || canvas.height!==480 || target.lost()) throw Error('guest display mismatch');
     target.close();

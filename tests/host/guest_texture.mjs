@@ -1,28 +1,31 @@
 // Test-only hook. Compare against the current guest lock, never save pixels.
 export function captureUpload(target,device) {
-  let image,done=false;
+  let image;
   const create=target.createTexture;
   target.createTexture=layout=>{
-    if (image) throw Error('unexpected second texture');
+    if (image) throw Error('unverified texture');
     image=create(layout);
     return image;
   };
-  return async source=>{
-    if (done || !image || source.length!==8) throw Error('guest texture sequence');
+  return async (source,width,height)=>{
+    if (!image || source.length!==width*height*4) throw Error('guest texture sequence');
     const gpu=image.texture;
-    if (gpu.width!==2 || gpu.height!==1 || gpu.format!=='bgra8unorm' || gpu.mipLevelCount!==1)
+    if (gpu.width!==width || gpu.height!==height || gpu.format!=='bgra8unorm' || gpu.mipLevelCount!==1)
       throw Error('source texture layout');
-    const out=device.createBuffer({size:256,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    const stride=Math.ceil(width*4/256)*256;
+    const out=device.createBuffer({size:stride*height,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     try {
       const cmd=device.createCommandEncoder();
-      cmd.copyTextureToBuffer({texture:gpu},{buffer:out,bytesPerRow:256},[2,1]);
+      cmd.copyTextureToBuffer({texture:gpu},{buffer:out,bytesPerRow:stride},[width,height]);
       device.queue.submit([cmd.finish()]);
       await out.mapAsync(GPUMapMode.READ);
       const data=new Uint8Array(out.getMappedRange());
-      if (source.some((b,i)=>data[i]!==((i&3)===3?255:b))) throw Error('guest texture readback');
+      for (let y=0;y<height;y++) {
+        const row=source.subarray(y*width*4,(y+1)*width*4);
+        if (row.some((b,i)=>data[y*stride+i]!==((i&3)===3?255:b))) throw Error('guest texture readback');
+      }
       out.unmap();
-      done=true;
-      target.createTexture=create;
+      image=undefined;
     } finally { out.destroy(); }
   };
 }
