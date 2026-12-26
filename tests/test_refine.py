@@ -1763,7 +1763,7 @@ class Evidence(unittest.TestCase):
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='stream-types')
-        row=dict(row,types=row['types'][11:])
+        row=dict(row,types=row['types'][11:19])
         self.assertEqual(len(row['types']),8)
         spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
                (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
@@ -1896,6 +1896,29 @@ class Evidence(unittest.TestCase):
         self.assertEqual(verify(image),[0x324350,0x376430])
         for at in (0x323c8a,0x375f7a,0x63d8fc,0x642444,0x329534,0x329547,0x3295f1,
                    0x32435a,0x32436f,0x32439b,0x323e17,0x324191):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_flip_stream_types(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        row=dict(row,types=row['types'][19:26])
+        self.assertEqual(len(row['types']),7)
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
+        spans.extend((r,r+15) for r in (0x2f08a1,0x2f05ad,0x2f070f,0x2f06f1,0x2f06e2,0x2f0580,0x38b956))
+        spans.extend((r,r+20) for r in (0x5ca580,0x5cafa0,0x5cc930,0x5d0bf0,0x5cbfd0,0x5cc7b0,0x5cbc90))
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,row,original_instructions(im,starts,mapping))
+        self.assertTrue({0x2ffad0,0x323cb0,0x35f230,0x3835c0,0x33e800,0x35e910,0x3313a0}<=set(verify(image)))
+        for at in (0x2f08a2,0x323cea,0x35f266,0x5d0bf6,0x33e742,0x640ccc,0x33133f):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
