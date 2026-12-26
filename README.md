@@ -30,3 +30,5 @@ python3 -m unittest discover -s tests
 ```
 
 默认配置 `tes4-1.0.228-cb6aa2fb` 核对 69 个允许的文件，只把主程序暂存到 `build/input/<profile>/`。玩家数据为 64 个 Data 文件和默认 INI。已有纯资源目录可用 `--game-dir PATH --players-only` 只验这 65 个文件。正常执行不会重建锁或替换不同的 EXE。新版本仅在取得完整安装后用新 `--profile` 和 `--init-lock` 建档，名称以主程序 SHA-256 前八位结尾。已下载的 1.2.0416 UK 文件是更新器，仍未执行。
+
+可选 `python3 -m tools.image.compare --image "$REOBLIVION_IMAGE" --temporary-copy` 会短暂占用约 4.7 GB，逐文件比较哈希并抽查跨簇、跨物理 4 GiB 和文件边界。已有目录可用 `--game-dir PATH` 代替 `--temporary-copy`。
