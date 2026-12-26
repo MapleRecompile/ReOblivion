@@ -1371,5 +1371,10 @@
     "kind": "strip-submissions",
     "sourceRva": "0x003B6BC3",
     "evidence": "The accumulator pops a geometry pointer and invokes +0x84 with the renderer. Both NiTriStrips methods share the NiTriShape submit gates and geometry prepass, selecting the strip renderer slots +0x164 and +0x16C."
+  },
+  {
+    "kind": "loading-forms",
+    "sourceRva": "0x000EFBB3",
+    "evidence": "0059F529 calls the form filter at 004EFB70. The unsigned type range 30..35 hex selects six entries at 004EFC90 after saving EBP and EDI."
   }
 ]

@@ -1040,6 +1040,31 @@ def motion_switch(image,graph,ins):
         graph.add(target,'motion-switch',0x350f0a)
 
 
+def loading_forms(image,graph,ins):
+    # The two register saves are after the bounds check. Types 31..33
+    # share a target and 35 enters the middle of the 30 arm.
+    require(ins(0x19f529)==('call','0x4efb70') and
+            [ins(r) for r in (0xefba1,0xefba5,0xefba8,0xefbab,0xefbb1,0xefbb2,0xefbb3,0xefc83)]==
+            [('movzx','eax, byte ptr [esi + 4]'),('add','eax, -0x30'),('cmp','eax, 5'),
+             ('ja','0x4efc83'),('push','ebp'),('push','edi'),('jmp','dword ptr [eax*4 + 0x4efc90]'),
+             ('mov','al, byte ptr [esp + 0xb]')],'bad loading form guard')
+    table=0xefc90
+    targets=[0xefbba,0xefbfc,0xefbfc,0xefbfc,0xefc81,0xefbc5]
+    require(not any(graph.sizes[table:table+24]) and
+            [word(image.data,table+4*i)-BASE for i in range(6)]==targets,'bad loading form table')
+    for start,end,expected in [
+            (0xefbba,0xefbc5,[('mov','ecx, esi'),('call','0x4c0680'),('test','al, al'),('je','0x4efbce')]),
+            (0xefbc5,0xefbce,[('mov','edi, dword ptr [esi + 0xc]'),('xor','ebp, ebp'),
+                               ('xor','eax, eax'),('jmp','0x4efc40')]),
+            (0xefbfc,0xefc03,[('mov','ecx, esi'),('call','0x4a7af0')]),
+            (0xefc81,0xefc83,[('pop','edi'),('pop','ebp')])]:
+        require([i[2:] for i in image.md.disasm_lite(image.data[start:end],BASE+start)]==expected,
+                'bad loading form arm')
+    graph.sizes[table:table+24]=bytes([TABLE])*24
+    for target in sorted(set(targets)):
+        graph.add(target,'loading-forms',0xefbb3)
+
+
 def four_receivers(image,graph,ins):
     # The two register saves preserve the flags from CMP. The old graph
     # already contains the indirect jump, but none of its in-range arms.
@@ -1219,6 +1244,10 @@ def extend(image,mapping,seeds):
         if seed['kind']=='motion-switch':
             require(seed['sourceRva']=='0x00350F0A','unexpected motion switch')
             motion_switch(image,g,original_instructions(image,starts,mapping))
+            continue
+        if seed['kind']=='loading-forms':
+            require(seed['sourceRva']=='0x000EFBB3','unexpected loading form switch')
+            loading_forms(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='four-receivers':
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
