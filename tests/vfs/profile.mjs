@@ -154,16 +154,20 @@ test('bare and prefixed character texture probes leave fallback to the guest',as
   const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
   const name='Characters/DarkElf/EarsDarkElf_n.dds';
   const path='Data/Textures/'+name;
-  const source=path=>({files:[{path,bytes:16}],readAt(){throw Error('metadata only');}});
+  const ears='facegen/ears/human/EarsHuman.dds';
+  const source=(...paths)=>({files:paths.map(path=>({path,bytes:16})),
+    readAt(){throw Error('metadata only');}});
   const mount=mountReadOnly([{id:'base',source:source('Data/Oblivion.esm')},
-    {id:'mod',source:source(path)}],1);
+    {id:'mod',source:source(path,'Data/Textures/'+ears)}],1);
   const {kernel,put}=fixture({mount});
   const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);
-  for (const p of [name,'./Textures/'+name.toUpperCase()])
+  for (const p of [name,'./Textures/'+name.toUpperCase(),ears,'Textures/'+ears])
     assert.deepEqual(attr(p),{eax:0xffffffff,error:3});
   assert.deepEqual(attr('Data/'+name),{eax:0xffffffff,error:2});
   assert.deepEqual(attr(path),{eax:32});
-  for (const p of ['Z:/'+name,'Characters/../head.dds',name+'.dll','unrelated/head.dds'])
+  assert.deepEqual(attr('Data/Textures/'+ears),{eax:32});
+  for (const p of ['Z:/'+name,'Characters/../head.dds',name+'.dll','unrelated/head.dds',
+                   'facegen2/ears.dds','facegen/../ears.dds','facegen/ears.dll'])
     assert.ok(attr(p).pending);
 });
 
