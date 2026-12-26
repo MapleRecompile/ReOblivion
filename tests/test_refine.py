@@ -2034,6 +2034,34 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_particle_stream_types(self):
+        from tools.analyze.nif import TYPES,stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        row=dict(row,types=row['types'][26:45])
+        self.assertEqual(len(set(row['types'])),19)
+        spans=[(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),(0x30f6eb,0x30f6f8),
+               (0x30f734,0x30f740),(0x30f9ad,0x30f9c2),(0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92)]
+        for name in row['types']:
+            site,_,_,_,_,_,init,_=TYPES[name]
+            spans.extend([(site,site+15),(init,init+20)])
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,row,original_instructions(im,starts,mapping))
+        expected={0x2fc960,0x330570,0x365200,0x3a7830,0x388360,0x3886f0,0x3ad440,0x3af450,
+                  0x362530,0x370a40,0x3aa6a0,0x3adb20,0x384720,0x36b480,0x3a9180,0x3ae1e0,
+                  0x3aa090,0x387e80,0x3ac1d0}
+        self.assertTrue(expected<=set(verify(image)))
+        for at in (0x38bc84,0x5ca346,0x330571,0x330584,0x33058a,0x36520a,0x365215,
+                   0x3a7832,0x3ad46c,0x36b43f,0x3ac1e1,0x63e5d4,0x649714):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

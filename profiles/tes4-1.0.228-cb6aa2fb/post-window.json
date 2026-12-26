@@ -958,9 +958,28 @@
       "NiFloatData",
       "NiFlipController",
       "NiBlendFloatInterpolator",
-      "NiDirectionalLight"
+      "NiDirectionalLight",
+      "NiZBufferProperty",
+      "NiParticleSystem",
+      "NiPSysEmitterCtlr",
+      "NiPSysUpdateCtlr",
+      "NiBoolInterpolator",
+      "NiBoolData",
+      "NiPSysData",
+      "NiPSysAgeDeathModifier",
+      "NiPSysBoxEmitter",
+      "NiPSysSpawnModifier",
+      "NiPSysGrowFadeModifier",
+      "NiPSysColorModifier",
+      "NiColorData",
+      "NiPSysGravityModifier",
+      "NiPSysPositionModifier",
+      "NiPSysBoundUpdateModifier",
+      "NiPSysModifierActiveCtlr",
+      "NiBoolTimelineInterpolator",
+      "NiPSysDragModifier"
     ],
-    "evidence": "The first four types come from meshes/sky/atmosphere.nif. The adjacent clouds.nif adds six more. The stream after HUD tile binding requests BSXFlags at factory index 1. Entries 3 through 10 of the 18-entry stream select controllers, interpolation, transform data and palettes. NiTransformData uses the same factory as the legacy NiKeyframeData alias. The 24-factory stream reached after LoadingMenu deletion adds the last seven types, including the transform/keyframe controller alias. Registration and lookup use 00B48580. NiStream invokes an indexed factory and dispatches object slots 7, 8 and 15."
+    "evidence": "The first four types come from meshes/sky/atmosphere.nif. The adjacent clouds.nif adds six more. The stream after HUD tile binding requests BSXFlags at factory index 1. Entries 3 through 10 of the 18-entry stream select controllers, interpolation, transform data and palettes. NiTransformData uses the same factory as the legacy NiKeyframeData alias. The 24-factory stream reached after LoadingMenu deletion adds seven types, including the transform/keyframe controller alias. The 31-entry stream after the HUD update adds 19 types from NiZBufferProperty through NiPSysDragModifier. Registration and lookup use 00B48580. NiStream invokes an indexed factory and dispatches object slots 7, 8 and 15."
   },
   {
     "kind": "stream-colors",

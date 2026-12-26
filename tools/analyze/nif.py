@@ -8,6 +8,44 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'NiZBufferProperty':(0x38bc83,0x2fc960,0x180,0x2fc996,0x2f1dd0,0x2fc99b,0x5ca340,
+        (0x3e4210,0x5390,0x2fcab0,0x2fffb0,0x2f2260)),
+    'NiParticleSystem':(0x3217d2,0x330570,0x300,0x330583,0x330470,0x33047a,0x5cbc40,
+        (0x330430,0x330420,0x330180,0x3301d0,0x342070)),
+    'NiPSysEmitterCtlr':(0x3218b9,0x365200,0x64,0x365216,0x3b4a40,0x36521b,0x5cd760,
+        (0x365440,0x364ee0,0x364d20,0x365250,0x3b4ba0)),
+    'NiPSysUpdateCtlr':(0x321aa5,0x3a7830,0x3c,0x3a7843,0x3250b0,0x3a7848,0x5d38f0,
+        (0x3a7870,0x3a7820,0x3a89c0,0x32a250,0x65800)),
+    'NiBoolInterpolator':(0x2f05dd,0x388360,0x18,0x388395,0x3dbc10,0x38839a,0x5d2270,
+        (0x388470,0x387fb0,0x388520,0x35e970,0x65800)),
+    'NiBoolData':(0x2f05ce,0x3886f0,0x18,0x388724,0x2f10b0,0x388735,0x5d23f0,
+        (0x364bb0,0x364ba0,0x3889d0,0x28f0d0,0x65800)),
+    'NiPSysData':(0x321889,0x3ad440,0x68,0x3ad456,0x3dc660,0x3ad46a,0x5d64b0,
+        (0x3ad550,0x3acfe0,0x3ad5f0,0x3ad480,0x65800)),
+    'NiPSysAgeDeathModifier':(0x32181d,0x3af450,0x20,0x3af463,0x3a6c10,0x3af468,0x5d6c80,
+        (0x3af520,0x3af340,0x3af5f0,0x3af490,0x65800)),
+    'NiPSysBoxEmitter':(0x32184d,0x362530,0x60,0x362543,0x3dbe00,0x362548,0x5ccf70,
+        (0x3af520,0x3624c0,0x362570,0x3621b0,0x65800)),
+    'NiPSysSpawnModifier':(0x321a66,0x370a40,0x34,0x370a56,0x3a6c10,0x370a79,0x5cdc40,
+        (0x3af520,0x370a30,0x371400,0x363720,0x65800)),
+    'NiPSysGrowFadeModifier':(0x3219a0,0x3aa6a0,0x28,0x3aa6b6,0x3a6c10,0x3aa6ca,0x5d4bb0,
+        (0x3af520,0x3aa5b0,0x3aa7b0,0x363720,0x65800)),
+    'NiPSysColorModifier':(0x32186b,0x3adb20,0x24,0x3adb33,0x3a6c10,0x3adb38,0x5d6640,
+        (0x3adc10,0x3ada10,0x3add30,0x3adc40,0x65800)),
+    'NiColorData':(0x2f0694,0x384720,0x18,0x384754,0x2f10b0,0x384763,0x5d1070,
+        (0x384810,0x384660,0x3849a0,0x28f0d0,0x65800)),
+    'NiPSysGravityModifier':(0x321970,0x36b480,0x3c,0x36b490,0x36b430,0x36b43d,0x5cd9f0,
+        (0x3af520,0x36b420,0x36bf70,0x411480,0x65800)),
+    'NiPSysPositionModifier':(0x321a2a,0x3a9180,0x18,0x3a9193,0x3a6c10,0x3a9198,0x5d40c0,
+        (0x3af520,0x3a90f0,0x3a91b0,0x363720,0x65800)),
+    'NiPSysBoundUpdateModifier':(0x32183e,0x3ae1e0,0x20,0x3ae1f3,0x3a6c10,0x3ae1f8,0x5d6960,
+        (0x3ae250,0x3ae1d0,0x3ae8a0,0x363720,0x65800)),
+    'NiPSysModifierActiveCtlr':(0x321a09,0x3aa090,0x48,0x3aa0a3,0x411f00,0x3aa0a8,0x5d43e0,
+        (0x3b0910,0x3aa050,0x3b0a70,0x3aa0c0,0x3b4ba0)),
+    'NiBoolTimelineInterpolator':(0x2f05ec,0x387e80,0x20,0x387eb7,0x387f70,0x387ebc,0x5d20f0,
+        (0x387dd0,0x387c10,0x387b60,0x385aa0,0x65800)),
+    'NiPSysDragModifier':(0x3218aa,0x3ac1d0,0x34,0x3ac1e0,0x3ac180,0x3ac188,0x5d6190,
+        (0x3af520,0x3ac170,0x3ac570,0x411480,0x65800)),
     'NiTransformController':(0x2f08a1,0x2ffad0,0x40,0x2ffb03,0x3276f0,0x2ffb08,0x5ca580,
         (0x3439e0,0x2ffa30,0x2ff1e0,0x2ff950,0x65800)),
     'NiBlendTransformInterpolator':(0x2f05ad,0x323cb0,0x30,0x323ce3,0x325b10,0x323ce8,0x5cafa0,
@@ -86,9 +124,24 @@ def stream_types(image,row,ins):
             return {a-BASE:(m,x) for a,_,m,x in image.md.disasm_lite(image.data[start:end],BASE+start)}
         body=decode(factory,max(ctor+5,store+6))
         ops=list(body.values())
-        require(ops[0]==('push','-1') and ops[2]==('mov','eax, dword ptr fs:[0]') and
-                ('call','0x401ea0') in ops and ops[ops.index(('call','0x401ea0'))-1]==('push',hex(size)) and
-                body.get(ctor)==('call',hex(BASE+target)),'bad NiStream allocation or constructor')
+        require(('call','0x401ea0') in ops,'missing NiStream allocator')
+        alloc=ops.index(('call','0x401ea0'))
+        require(alloc>0 and ops[alloc-1]==('push',hex(size)),'bad NiStream allocation size')
+        if name in ('NiParticleSystem','NiPSysGravityModifier','NiPSysDragModifier'):
+            require(ops[1:]==[('call','0x401ea0'),('add','esp, 4'),('test','eax, eax'),
+                              ('je',hex(BASE+ctor+5)),('mov','ecx, eax'),('jmp',hex(BASE+target))] and
+                    image.data[ctor+5:ctor+8]==b'\x33\xc0\xc3','bad NiStream tail constructor')
+        else:
+            if name.startswith('NiPSys'):
+                require(ops[:alloc-1] in [[('push','esi')],[('push','ebx'),('push','esi')],
+                                         [('push','esi'),('push','edi')]] and
+                        ops[alloc+1]==('mov','esi, eax') and
+                        body.get(ctor-2)==('mov','ecx, esi') and body.get(ctor-4,('',))[0]=='je',
+                        'bad particle constructor receiver')
+            else:
+                require(ops[0]==('push','-1') and ops[2]==('mov','eax, dword ptr fs:[0]'),
+                        'bad NiStream exception setup')
+            require(body.get(ctor)==('call',hex(BASE+target)),'bad NiStream constructor')
         table=word(image.data,store+2)-BASE
         install=body.get(store) if store>ctor else decode(target,store+6).get(store)
         receiver='edi' if name=='NiTexturingProperty' else 'esi'
