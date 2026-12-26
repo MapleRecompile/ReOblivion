@@ -2577,6 +2577,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_byte_vectors(self):
+        from tools.analyze.nif import byte_vectors
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='byte-vectors')
+        spans=[(0x14c799,0x14c7ce),(0x558930,0x55898b),(0x5639ca,0x563a18)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return byte_vectors(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x14c2c0])
+        for at in (0x14c7b0,0x14c7b5,0x558977,0x5639f1,0x5639fa,0x14c2e1,0x14c316,0x14c33c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

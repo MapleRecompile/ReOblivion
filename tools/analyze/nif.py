@@ -1128,3 +1128,30 @@ def face_arrays(image,row,ins):
         *[('mov',f'dword ptr [esi + {off:#x}], 0') for off in (12,16,20)],
         ('pop','esi'),('ret','')],'bad face array element release')
     return [0x146280,0x146310,0x146340]
+
+
+def byte_vectors(image,row,ins):
+    require(int(row['sourceRva'],16)==0x14c7af and
+            [ins(a) for a in (0x14c7a4,0x14c7af,0x14c7b4,0x14c7bc,0x14c7be,0x14c7c4,0x14c7c5,
+                              0x14c7c8,0x14c7c9)]==[
+        ('push','0x94fba0'),('push','0x54c2c0'),('push','3'),('push','0x10'),
+        ('add','ecx, 0x10'),('push','ecx'),('add','eax, 0x10'),('push','eax'),('call','0x9639ca')]
+        and [ins(a) for a in (0x55895c,0x558963,0x558968,0x558976,0x558978,0x55897b,
+                              0x55897c,0x55897f,0x558986)]==[
+        ('push','0x94fba0'),('push','0x54c2c0'),('push','3'),('push','0x10'),
+        ('add','eax, 0x10'),('push','eax'),('lea','eax, [ebp - 0x48]'),('push','eax'),
+        ('call','0x9639ca')],'bad byte vector copy sites')
+    require([ins(a) for a in (0x5639e9,0x5639ec,0x5639ef,0x5639f2,0x5639f5,0x5639f8,0x563a15)]==[
+        ('push','dword ptr [ebp + 0xc]'),('mov','ecx, dword ptr [ebp + 8]'),
+        ('call','dword ptr [ebp + 0x18]'),('mov','eax, dword ptr [ebp + 0x10]'),
+        ('add','dword ptr [ebp + 8], eax'),('add','dword ptr [ebp + 0xc], eax'),('ret','0x18')],
+        'bad forward copy iterator')
+    ops={a-BASE:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[0x14c2c0:0x14c35b],0x54c2c0)}
+    require([ops.get(a) for a in (0x14c2dc,0x14c2df,0x14c2e3,0x14c2f6,0x14c2f9,0x14c306,0x14c314,
+            0x14c315,0x14c31e,0x14c322,0x14c328,0x14c33b,0x14c343,0x14c358)]==[
+        ('mov','ebx, dword ptr [ebp + 8]'),('mov','eax, dword ptr [ebx + 4]'),('mov','esi, ecx'),
+        ('mov','edi, dword ptr [ebx + 8]'),('sub','edi, eax'),('je','0x54c346'),('push','edi'),
+        ('call','0x401ea0'),('lea','ecx, [eax + edi]'),('mov','dword ptr [esi + 4], eax'),
+        ('mov','dword ptr [esi + 0xc], ecx'),('call','0x54bb80'),('mov','dword ptr [esi + 8], eax'),
+        ('ret','4')],'bad byte vector copy constructor')
+    return [0x14c2c0]

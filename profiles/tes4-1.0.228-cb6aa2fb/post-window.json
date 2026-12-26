@@ -1456,5 +1456,10 @@
     "kind": "face-arrays",
     "sourceRva": "0x0014636D",
     "evidence": "After per-face index reads, CRT reverse array cleanup reaches 00546310 with ESI = 24. The composite destructor independently passes this leaf with two strides, a pair wrapper and a five-part wrapper. Verify all nested counts and the shared CRT convention."
+  },
+  {
+    "kind": "byte-vectors",
+    "sourceRva": "0x0014C7AF",
+    "evidence": "Two call sites copy three 16-byte records after a 16-byte prefix. The forward CRT iterator passes ECX as the destination and pushes the source pointer. Verify the allocation length and byte range copy, plus the paired cleanup address."
   }
 ]
