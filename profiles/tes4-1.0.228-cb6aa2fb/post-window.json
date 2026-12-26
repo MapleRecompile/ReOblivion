@@ -136,5 +136,14 @@
     "loadRva": "0x0030D396",
     "fallbackRva": "0x0030D3B0",
     "evidence": "WinMain stores 00431220 into the shared factory slot. After mode selection 0070D396 reloads it into EAX, tests it, calls at 0070D39F and returns to 0070D3A1. Both allocation paths request 0x210 bytes."
+  },
+  {
+    "kind": "deleting-destructor",
+    "rva": "0x00339170",
+    "sourceRva": "0x00338CD3",
+    "resetRva": "0x00338D0D",
+    "tableVA": "0x00A3EFC4",
+    "callRva": "0x0033914D",
+    "evidence": "Observed the last release of the display options receiver at 0073914D, returning to 0073914F. Constructor and destructor store the same table. Slot zero calls 00738CF0, checks the low bit of the stack argument, then returns with ret 4."
   }
 ]

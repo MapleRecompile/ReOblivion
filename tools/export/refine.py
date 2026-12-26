@@ -74,6 +74,22 @@ def verify_seed(image,row,starts,mapping):
                 ins(source+5)==('test','eax, eax') and ins(source+7)==('je',hex(BASE+call+3)) and
                 ins(source+9)==('push','dword ptr [esp + 4]') and call==source+13 and
                 ins(call)==('call','eax') and ins(call+2)==('pop','ecx'),'initial callback mismatch')
+    elif row['kind']=='deleting-destructor':
+        table=int(row['tableVA'],16)
+        call=int(row['callRva'],16)
+        # This table has no validated MSVC RTTI. Admit its first slot alone,
+        # with two object stores and a release path passing delete flag 1.
+        store=('mov',f'dword ptr [esi], {table:#x}')
+        require(inside(RDATA,table-BASE,4) and table%4==0 and
+                word(image.data,table-BASE)==BASE+pc and ins(source)==store and
+                ins(int(row['resetRva'],16))==store and
+                ins(call-14)==('test','eax, eax') and
+                ins(call-12)==('jne',hex(BASE+call+2)) and
+                ins(call-10)==('test','esi, esi') and
+                ins(call-8)==('je',hex(BASE+call+2)) and
+                ins(call-6)==('mov','eax, dword ptr [esi]') and
+                ins(call-4)==('push','1') and ins(call-2)==('mov','ecx, esi') and
+                ins(call)==('call','dword ptr [eax]'),'unverified deleting destructor')
     elif row['kind']=='singleton-vtable':
         getter=int(row['getterRva'],16)
         ptr=int(row['pointerVA'],16)

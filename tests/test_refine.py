@@ -126,3 +126,17 @@ class Evidence(unittest.TestCase):
         for key in ('rva','loadRva','sourceRva','slotVA','fallbackRva'):
             with self.assertRaises(ValueError):
                 verify_seed(image,row | {key:hex(int(row[key],16)+4)},starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_deleting_destructor_requires_both_stores_and_last_release(self):
+        image, _, _ = pe.load()
+        row = next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                   if r['kind']=='deleting-destructor')
+        spans = [(0x338cd3,0x338cd9),(0x338d0d,0x338d13),(0x33913f,0x339143),
+                 (0x339143,0x339147),(0x339147,0x33914f)]
+        starts = [a for a,b in spans]
+        mapping = {pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x339170,0x338cd3))
+        for key in ('rva','sourceRva','resetRva','tableVA','callRva'):
+            with self.assertRaises(ValueError):
+                verify_seed(image,row | {key:hex(int(row[key],16)+4)},starts,mapping)
