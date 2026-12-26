@@ -75,3 +75,28 @@ for (let n=0;n<500 && w.pc()!==0x576d30;n++) {
 assert.deepEqual(seen,expected);
 assert.deepEqual([w.pc(),...regs.slice(3)],[0x576d30,123,sp,234,345,0]);
 console.log('translated menu list, HUD early return and receiver order passed');
+
+// Follow the compiled MainMenu switch. Stop at each original action before
+// it needs a live interface manager. Disabled and unknown IDs must return.
+const actions=[0x5a8075,0x5a80a2,0x5a80d2,0x5a80ed,0x5a8103,0x5a8119];
+for (const disabled of [0,1]) for (let id=-1;id<=9;id++) {
+  fields.fill(0);
+  fields[0]=0xa291a4;
+  mem.setUint8(hud+0x49,disabled);
+  w.enter(mem.getUint32(fields[0]+12,true));
+  const sp=regs[4];
+  regs[1]=hud;
+  regs[6]=345;
+  put(sp+4,id);
+  put(sp+8,tile);
+  let status=0;
+  for (let i=0;i<20 && !status && !actions.includes(w.pc());i++) status=w.run(1);
+  if (!disabled && actions[id-2]) {
+    assert.deepEqual([status,w.pc(),regs[6],regs[4]],[0,actions[id-2],hud,sp-4]);
+    if (id===5) {
+      for (let i=0;i<12 && w.pc()!==0x5aee00;i++) assert.equal(w.run(1),0);
+      assert.deepEqual([w.pc(),mem.getUint32(regs[4],true)],[0x5aee00,0x5a80ff]);
+    }
+  } else assert.deepEqual([status,regs[4],regs[6]],[1,sp+12,345]);
+}
+console.log('translated MainMenu six actions, disabled guard and Options call passed');

@@ -856,6 +856,8 @@
   },
   {
     "kind": "menu-factory",
+    "mouseCallRva": "0x00175ABD",
+    "mouseEvidence": "00575ABD and 00575BBE resolve trait 4008 from the current tile and pass its integer ID and address through the owning menu's +12 and +16 slots. MainMenu ID 5 calls +20 then opens Options at 005AEE00.",
     "deleteEvidence": "0056F066 calls slot zero with flag 1. Each deleting thunk checks that flag before deallocation and its own destructor restores the matching menu vptr. LoadingMenu uses 0059FF80.",
     "idCallRva": "0x00184DC1",
     "updatesSha256": "3345d4f660b7366ca37267013a6f65af57942d07f21a6bb289430543e52e48c2",
@@ -1345,5 +1347,12 @@
     "kind": "path-sampling",
     "sourceRva": "0x0037B9C5",
     "evidence": "NiPathInterpolator steps through position keys by byte stride. The group-one registration helpers install derivative and curvature callbacks at offsets 37 and 17. The path loader stores the curvature result at +0x34."
+  },
+  {
+    "kind": "guarded-switches",
+    "sites": [
+      "0x001A806E"
+    ],
+    "evidence": "MainMenu subtracts 2 from the tile ID. A JA after CMP ECX,5 guards six entries at 005A8154. Entry 3 opens Options."
   }
 ]

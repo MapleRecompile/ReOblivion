@@ -697,6 +697,32 @@ def menu_factory(image,graph,row,ins):
     return constructors
 
 
+def menu_input(image,row,ins,methods):
+    # The receiver and the tile live in consecutive InterfaceManager fields.
+    # Both sites convert trait 0xfa8 and pass (id, tile) to the same owner.
+    for base,reg,slot in ((0x175a98,'ebx',12),(0x175b99,'edi',16)):
+        require(ins(base)==('mov','ecx, dword ptr [esi + 0x98]') and
+                ins(base+6)==('mov','eax, dword ptr [esi + 0x9c]') and
+                ins(base+12)==('mov',f'{reg}, dword ptr [eax]') and
+                ins(base+14)==('push','ecx') and ins(base+15)==('push','0xfa8') and
+                ins(base+20)==('call','0x57c6b0') and ins(base+25)==('call','0x9610c4') and
+                ins(base+30)==('mov','ecx, dword ptr [esi + 0x9c]') and
+                ins(base+36)==('push','eax') and
+                ins(base+37)==('call',f'dword ptr [{reg} + {slot:#x}]'),'bad menu mouse dispatch')
+    entries=set()
+    for menu,table,reg,slots in ((1044,0xa291a4,'esi',(0x5a8050,0x5af330,0x597010)),
+                                 (1015,0xa29694,'esi',(0x5aefb0,0x597010,0x597010))):
+        require(ins(methods[menu][-1])==('mov',f'dword ptr [{reg}], {table:#x}') and
+                tuple(word(image.data,table-BASE+i) for i in (12,16,20))==slots,
+                'bad menu mouse slots')
+        entries.update(r-BASE for r in slots)
+    require(int(row['mouseCallRva'],16)==0x175abd and
+            [word(image.data,0x1a8154+4*i) for i in range(6)]==
+            [0x5a8075,0x5a80a2,0x5a80d2,0x5a80ed,0x5a8103,0x5a8119],
+            'bad MainMenu action targets')
+    return sorted(entries)
+
+
 def menu_methods(image,constructors,row,ins):
     call=int(row['idCallRva'],16)
     # Each derived class must independently identify the same menu as the
@@ -1271,7 +1297,10 @@ def extend(image,mapping,seeds):
     g.walk()
     if menus:
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
-        for getter,binder,delete,update,source in menu_methods(image,menus,menu_row,ins).values():
+        methods=menu_methods(image,menus,menu_row,ins)
+        for r in menu_input(image,menu_row,ins,methods):
+            g.add(r,'menu-mouse',int(menu_row['mouseCallRva'],16))
+        for getter,binder,delete,update,source in methods.values():
             g.add(getter,'menu-id',source)
             g.add(binder,'menu-tile',source)
             g.add(delete,'menu-delete',source)
