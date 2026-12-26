@@ -1,5 +1,6 @@
 """Evidence for the 1.0.228 Havok world construction path."""
 from tools.analyze.pe import BASE, require
+from tools.analyze.renderer import verify_ni_type
 from tools.analyze.evidence import DATA, TEXT, inside, word
 
 
@@ -123,3 +124,29 @@ def sweep_methods(image,row,ins):
         code(image,0x7cd4c0,0x7cd4d9)[-1]==('mov','dword ptr [esi], 0xa4bab0'),
         'bad sweep deleting destructor')
     return methods
+
+
+def controller_shape(image,row,ins):
+    site=int(row['sourceRva'],16)
+    table=0x648540
+    def slot(n):
+        return word(image.data,table+4*n)-BASE
+    require(ins(site)==('mov','dword ptr [esi], 0xa48540') and
+            ins(site+6)==('call','0x7a6500') and slot(28)==0x3a6500 and
+            verify_ni_type(image,'bhkCharControllerShape',ins,0x5d3440,slot(1))==0xb4bd1c,
+            'bad character shape constructor')
+    require(ins(0x3a6522)==('mov','ebx, ecx') and
+            ins(0x3a657e)==('mov','dword ptr [esi], 0xa4850c') and
+            ins(0x3a6597)==('call','dword ptr [edx + 0x4c]') and slot(19)==0x32ab90 and
+            ins(0x3a65b4)==('mov','edx, dword ptr [ebx]') and ins(0x3a65b6)==('push','edi') and
+            ins(0x3a65b7)==('mov','ecx, ebx') and ins(0x3a65b9)==('call','dword ptr [edx + 0x7c]') and
+            slot(31)==0x32ab80 and ins(0x32ab80)==('mov','eax, dword ptr [ecx]') and
+            ins(0x32ab82)==('mov','dword ptr [esp + 4], 1') and
+            ins(0x32ab8a)==('jmp','dword ptr [eax + 0x64]'),'bad shape dispatch')
+    require(slot(25)==0x399ff0 and code(image,0x799ff0,0x79a01f)==[
+        ('mov','al, byte ptr [esp + 4]'),('test','al, al'),('push','edi'),('mov','edi, ecx'),
+        ('je','0x79a01b'),('push','esi'),('mov','esi, dword ptr [edi + 0xc]'),('test','esi, esi'),
+        ('je','0x79a013'),('mov','ecx, esi'),('call','0x799d40'),('push','esi'),('call','0x401ec0'),
+        ('add','esp, 4'),('mov','dword ptr [edi + 0xc], 0'),('pop','esi'),('pop','edi'),('ret','4')],
+        'bad character shape cleanup')
+    return [slot(25)]

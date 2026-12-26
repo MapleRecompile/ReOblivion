@@ -1096,5 +1096,10 @@
     "sourceRva": "0x004259C2",
     "rva": "0x0041F930",
     "evidence": "The companion five-word sorter passes a byte result pointer and two 20-byte records to the comparator at 0081F930. Both float accesses use the final field at +10."
+  },
+  {
+    "kind": "controller-shape",
+    "sourceRva": "0x003A6685",
+    "evidence": "bhkCharControllerShape registers the descriptor at 00B4BD1C. Its constructor invokes slot 28 directly. Slot 31 then forwards to slot 25 with a true argument to release temporary shape data."
   }
 ]
