@@ -384,6 +384,19 @@ def verify_seed(image,row,starts,mapping):
             ('mov','eax, dword ptr [eax + 4]'),('mov','ecx, dword ptr [ecx + 4]'),
             ('cmp','eax, ecx'),('jbe',hex(BASE+pc+22)),('or','eax, 0xffffffff'),('ret',''),
             ('sbb','eax, eax'),('neg','eax'),('ret','')],'bad descending unsigned predicate')
+    elif row['kind']=='controller-array':
+        require(source==0x329a07 and ins(0x562f7a)==('mov','esi, dword ptr [ebp + 8]') and
+                ins(0x562f7d)==('mov','ecx, esi') and ins(0x562f7f)==('call','dword ptr [ebp + 0x14]') and
+                ins(0x562f82)==('add','esi, dword ptr [ebp + 0xc]'),'bad controller array loop')
+        for at,count,first in [(source,'edi','ebx'),(0x329ad5,'esi','edi')]:
+            require(ins(at-5)==('push','0x75e9e0') and ins(at)==('push',hex(BASE+pc)) and
+                    ins(at+5)==('push',count) and ins(at+6)==('lea',first+', [eax + 4]') and
+                    ins(at+9)==('push','0x30') and ins(at+11)==('push',first) and
+                    ins(at+12)==('mov','dword ptr [eax], '+count) and
+                    ins(at+14)==('call','0x962f5b'),'bad controller array layout')
+        require([i[2:] for i in image.md.disasm_lite(image.data[pc:pc+18],BASE+pc)]==[
+            ('push','esi'),('mov','esi, ecx'),('call','0x725b10'),('mov','dword ptr [esi], 0xa3d8b0'),
+            ('mov','eax, esi'),('pop','esi'),('ret','')],'bad controller element')
     elif row['kind']=='embedded-array':
         require(ins(source-5)==('push','0x546310') and ins(source)==('push',hex(BASE+pc)) and
                 ins(source+5)==('push','4') and ins(source+7)==('mov','esi, ecx') and

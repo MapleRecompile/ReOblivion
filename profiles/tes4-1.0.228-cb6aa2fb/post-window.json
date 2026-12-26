@@ -1229,5 +1229,11 @@
     "kind": "schedule-days",
     "sourceRva": "0x0015B577",
     "evidence": "Signed day at +0x2D, compared unsigned after previous-day wrap. POP ESI preserves flags. Entries 4, 5, 6 reuse the tail comparisons in the grouped predicates."
+  },
+  {
+    "kind": "controller-array",
+    "sourceRva": "0x00329A07",
+    "rva": "0x00323C80",
+    "evidence": "Both controller setup paths pass a 48-byte stride and an array after the count header. The element calls 00725B10 before installing its own table at 00A3D8B0."
   }
 ]
