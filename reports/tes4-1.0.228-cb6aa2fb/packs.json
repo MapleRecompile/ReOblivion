@@ -1,0 +1,26 @@
+{
+  "assets": {
+    "bytes": 4467399707,
+    "count": 272,
+    "maxBytes": 16777216
+  },
+  "catalog": "156e2baec84c30b485b9bd47b2df333146cc47a2951fe340b5b6f9ca23ff34aa",
+  "catalogBytes": 34459,
+  "codecs": {
+    "raw": 53524,
+    "zstd": 17442
+  },
+  "files": 65,
+  "index": {
+    "bytes": 5825854,
+    "count": 325,
+    "maxBytes": 20992
+  },
+  "indexPages": 256,
+  "pageBytes": 65536,
+  "pages": 71091,
+  "sourceBytes": 4657115919,
+  "uniquePages": 70966,
+  "verifiedBuilds": 2,
+  "zstd": "1.5.7"
+}

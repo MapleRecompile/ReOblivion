@@ -42,3 +42,4 @@ S1 后执行 `python3 -m tools.analyze.pe`，以 pefile 和 Core 的映射逐字
 - [G0 着色器](docs/shaders.md)
 - [P0 性能采样](docs/performance.md)
 - [N1 限速](docs/pacing.md) 与 [Range 校验](docs/transport.md)
+- [N0 本地资源打包与还原](docs/packing.md)
