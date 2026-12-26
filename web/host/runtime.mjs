@@ -104,7 +104,12 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
       return {reason:'unbound-dynamic-stub',pc,site,esp};
     const result=host.handle(id);
     if (result.sequence) return callbacks.start({site,...result});
-    if (result.handled) calls.set(result.symbol,(calls.get(result.symbol)??0)+1);
+    if (result.handled) {
+      calls.set(result.symbol,(calls.get(result.symbol)??0)+1);
+      // startupHost returns a fresh event with the original ESP.
+      result.site=site;
+      return result;
+    }
     return {site,esp,...result};
   }
   function run({limit=16384,blockBudget=4096,observe}={}) {

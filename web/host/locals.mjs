@@ -34,6 +34,17 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
   }
   const addr=(p,i)=>i<64 ? p+0xe10+4*i : p+0x4000+4*(i-64);
   function setError(thread,error) { put(teb(thread)+0x34,error); }
+  // Scalar variants for the CRT getter. The host has already validated
+  // stdcall, the return address and all arguments before calling these.
+  function scalar(name) {
+    if (name==='GetLastError') return thread=>get(teb(thread)+0x34);
+    if (name==='SetLastError') return (thread,a)=>{ setError(thread,a); return 0; };
+    if (name==='TlsGetValue') return (thread,a)=>{
+      const p=teb(thread);
+      put(p+0x34,used[a]?0:87);
+      return used[a]?get(addr(p,a)):0;
+    };
+  }
   function call(name,[a,b,c,d],thread,frame) {
     const p=teb(thread);
     switch(name) {
@@ -87,6 +98,6 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
       default: throw Error('unexpected thread service');
     }
   }
-  return {attach,teb,setError,call,names:()=>Object.fromEntries(names),words:name=>contracts.get(name),
+  return {attach,teb,setError,call,scalar,names:()=>Object.fromEntries(names),words:name=>contracts.get(name),
           detach(thread) { teb(thread); threads.delete(thread); names.delete(thread); }};
 }

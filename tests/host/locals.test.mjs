@@ -81,3 +81,26 @@ test('only well-formed MSVC debugger notifications can name an attached thread',
   state.detach(2);
   assert.deepEqual(state.names(),{1:'Guest'});
 });
+
+test('scalar CRT calls match ordinary TLS and last-error handling across threads and slots',()=>{
+  const a=setup(),b=setup();
+  const read=b.state.scalar('TlsGetValue');
+  const error=b.state.scalar('GetLastError');
+  const set=b.state.scalar('SetLastError');
+  assert.equal(b.state.scalar('TlsSetValue'),undefined);
+  for (let i=0;i<=65;i++) {
+    assert.equal(a.call('TlsAlloc'),i);
+    assert.equal(b.call('TlsAlloc'),i);
+  }
+  for (const i of [0,63,64,65]) {
+    for (const x of [a,b]) x.call('TlsSetValue',[i,0xf0000000+i],2);
+  }
+  for (const x of [a,b]) x.call('TlsFree',[65]);
+  for (const thread of [1,2]) for (const i of [0,63,64,65,1088,0xffffffff]) {
+    assert.equal(set(thread,0xabcdef01),a.call('SetLastError',[0xabcdef01],thread));
+    assert.equal(error(thread),a.call('GetLastError',[],thread));
+    assert.equal(read(thread,i),a.call('TlsGetValue',[i],thread));
+    for (const t of [1,2]) assert.equal(error(t),a.call('GetLastError',[],t));
+  }
+  assert.throws(()=>read(3,0),/unknown guest thread/);
+});

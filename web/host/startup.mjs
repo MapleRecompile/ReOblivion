@@ -17,7 +17,8 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const contract=service?.words(selector);
     const resolve=modules && symbol==='kernel32.dll!GetProcAddress';
     const words=contract??(resolve?2:1);
-    return {symbol,selector,service,contract,resolve,words};
+    const scalar=fixed && service===locals && locals?.scalar?.(selector);
+    return {symbol,selector,service,contract,resolve,words,scalar};
   }
   for (const item of imports) {
     const id = Number(item.stubVA);
@@ -45,7 +46,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const pc = w.pc() >>> 0;
     const slot = stubs.get(pc);
     if (!slot || cpu.getUint32(32, true) !== pc) throw Error('unexpected import or EIP');
-    const {symbol,selector,service,contract,resolve,words}=slot.binding??bind(slot);
+    const {symbol,selector,service,contract,resolve,words,scalar}=slot.binding??bind(slot);
     const pending=reason=>({handled:false,pc,symbol,reason});
     if (!service && !resolve && !['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
       return pending('unimplemented');
@@ -58,7 +59,8 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const next = read(esp), arg = words ? read(esp + 4) : undefined;
     if (next < base || next >= imageEnd) throw RangeError('return PC');
     let eax;
-    if (service) {
+    if (scalar) eax=scalar(thread,arg);
+    else if (service) {
       const args=words ? [arg] : [];
       for (let i=1;i<words;i++) args.push(read(esp+4+4*i));
       const result = service.call(selector,args,thread,{start:esp,end:esp+cleanup});
