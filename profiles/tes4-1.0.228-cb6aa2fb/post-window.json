@@ -500,5 +500,26 @@
     "PixelVA": "0x00A5E160",
     "entries": 28,
     "evidence": "ShadowLightShader registers WorldViewProjTranspose through slot 7 and a second kind of constant through slot 6. Vertex and pixel tables have matching CRT parents, shared entries 2..19 and distinct class getters and destructors."
+  },
+  {
+    "kind": "guarded-switches",
+    "sites": [
+      "0x004B1D91",
+      "0x004B2003",
+      "0x004B21D7",
+      "0x004B2477",
+      "0x004B256A",
+      "0x004B27AA",
+      "0x004B6002",
+      "0x004B6233",
+      "0x004B6407",
+      "0x004B66B7",
+      "0x004B67AA",
+      "0x004B69EA",
+      "0x004B6C5B",
+      "0x004B7334",
+      "0x00533F02"
+    ],
+    "evidence": "The first WorldViewProjTranspose registration decrements index 23 and checks it against 86 before using the 87-byte selector at 008B1DD0. Its four branches and the guarded 8-, 12- and 16-way switches in the paired constant maps are verified independently. Other unproved dispatches stay closed."
   }
 ]
