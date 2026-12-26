@@ -1357,7 +1357,7 @@
   {
     "kind": "collision-shapes",
     "sourceRva": "0x0032AADE",
-    "evidence": "The common reader invokes buffer slot 29 with a local flag, then size slot 26 on the same shape. Both final bhk tables have matching CRT descriptors and deleting destructors. Their 32 and 96 byte payloads do not include the 20-byte NiStream object."
+    "evidence": "The common reader invokes buffer slot 29 with a local flag, then size slot 26 on the same shape. Five final bhk tables have matching CRT descriptors and deleting destructors. Slot 27 selects 00738130 for the rigid body and 0072AAD0 for the four other types. The list table ends at the separately installed vptr 00A3D0D0. Payloads have sizes 32, 96, 48, 28 and 224 bytes."
   },
   {
     "kind": "path-sampling",

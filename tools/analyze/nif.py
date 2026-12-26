@@ -676,7 +676,22 @@ def collision_shapes(image,row,ins):
             ins(call+11)==('mov','edx, dword ptr [esi]') and ins(call+13)==('mov','ecx, esi') and
             ins(call+15)==('call','dword ptr [edx + 0x68]'),'bad shape buffer dispatch')
     entries=set()
+    require(ins(0x32aac3)==('call','dword ptr [eax + 0x6c]') and
+            ins(0x334766)==('call','dword ptr [edx + 0x74]') and
+            ins(0x333410)==ins(0x336558)==('call','dword ptr [eax + 0x74]'),
+            'bad collision reader dispatch')
+    # The list table abuts another table of aligned text entries. The next
+    # constructor installs that table separately at 00A3D0D0.
+    require([(op,arg) for _,_,op,arg in image.md.disasm_lite(
+            image.data[0x31e99b:0x31e9a3],0x71e99b)]==[('mov','dword ptr [esp + 0x50], 0xa3d0d0')],
+            'bad list table boundary')
     for name,count,size,before,after,digest in (
+            ('bhkCapsuleShape',39,48,0xa72a58,0xa72ab0,
+             'b152e06e32ec073fae4726818fc1dcc09b759c45479ff2303a6b155b4d185851'),
+            ('bhkListShape',40,28,0x961362,0x71aa20,
+             '4c1125476ee9322df1bca05af61dbe6666464b1b4b4410a2d26c030f3f03c6a1'),
+            ('bhkRigidBody',45,224,0xa71568,0xa715b0,
+             'b24116d7cb0b75066e0d466fa74b806893f3fcd6752531b18cd67a017d9ac6ea'),
             ('bhkConvexVerticesShape',39,32,0x40490fdb,0x34000000,
              'f97c80a754f927d2ad91333595da7b5b7239e0ea3a3a8d40b51c8de1abf62bb5'),
             ('bhkSimpleShapePhantom',35,96,0xa71290,0xa712f0,
@@ -689,7 +704,7 @@ def collision_shapes(image,row,ins):
                 'wrong shape table or fence')
         slots=[word(image.data,i)-BASE for i in range(t,end,4)]
         require(all(inside(TEXT,m) and m%16==0 for m in slots) and
-                tuple(slots[k] for k in (0,1,7,8,15))==methods and slots[27]==0x32aad0 and
+                tuple(slots[k] for k in (0,1,7,8,15))==methods and slots[27]==(0x338130 if name=='bhkRigidBody' else 0x32aad0) and
                 image.data[slots[26]:slots[26]+6]==b'\xb8'+size.to_bytes(4,'little')+b'\xc3',
                 'wrong shape stream methods')
         verify_ni_type(image,name,ins,init,slots[1])

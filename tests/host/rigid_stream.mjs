@@ -21,13 +21,15 @@ function finish(sp,words=0) {
   assert.equal(regs[4],sp+4*(words+1));
   return regs[0];
 }
-function allocate(bytes,base) {
-  for (let i=0;i<20 && w.pc()!==0x401ea0;i++) assert.equal(w.run(1),0);
-  assert.deepEqual([w.pc(),get(regs[4]+4)],[0x401ea0,bytes]);
+function allocate(bytes,base,aligned=false) {
+  const allocator=aligned?0x401db0:0x401ea0;
+  for (let i=0;i<20 && w.pc()!==allocator;i++) assert.equal(w.run(1),0);
+  assert.deepEqual([w.pc(),get(regs[4]+4)],[allocator,bytes]);
+  if (aligned) assert.deepEqual([regs[1],get(regs[4]+8)],[0xaae940,1]);
   const saved=regs.slice();
   w.enter(get(regs[4]));
   regs.set(saved);
-  regs[4]+=4;
+  regs[4]+=aligned?12:4;
   regs[0]=base;
 }
 function invoke(slot,...args) {
@@ -58,3 +60,55 @@ for (const [entry,bytes,table,descriptor] of classes) {
   if (bytes===28) assert.equal(get(obj+24),0);
 }
 console.log('capsule, list, rigid body and collision object factory layouts passed');
+
+// For the rigid body the guest places the alignment delta before the data.
+const raw=obj+512,flag=obj+128,nif=obj+1024,stream=nif+1024,storage=stream+128;
+const memory=new Uint8Array(mem.buffer,mem.byteOffset,mem.byteLength);
+w.enter(0x811150);
+regs[1]=stream;
+put(regs[4]+4,0);
+finish(regs[4],1);
+put(nif+0x21c,stream);
+put(stream+12,storage);
+for (const [index,size] of [48,28,224].entries()) {
+  const table=classes[index][2],aligned=index===2;
+  put(obj,table);
+  put(obj+8,0);
+  assert.equal(invoke(26),size);
+  for (let offset=0;offset<(aligned?16:1);offset++) {
+    const base=raw+offset,payload=aligned?raw+16:raw;
+    put(obj+12,0);
+    const alloc=size+(aligned?16:0);
+    memory.fill(0xbc,base-4,base+alloc+4);
+    put(flag,0xabababab);
+    w.enter(get(table+29*4));
+    regs[1]=obj;
+    const sp=regs[4];
+    put(sp+4,flag+1);
+    allocate(alloc,base,aligned);
+    assert.equal(finish(sp,1),payload);
+    assert.deepEqual([get(obj+12),get(flag),get(base-4),get(base+alloc)],
+      [payload,0xabab01ab,0xbcbcbcbc,0xbcbcbcbc]);
+    if (aligned) assert.equal(memory[payload-1],16-offset);
+    if (index===1) assert.deepEqual(Array.from({length:7},(_,i)=>get(payload+i*4)),
+      [0,0,0,0x80000000,0,0,0x80000000]);
+    assert.equal(invoke(29,flag+1),payload);
+    assert.equal(get(flag),0xabab00ab);
+  }
+  const payload=get(obj+12);
+  // Version 6 or newer selects the direct copy path in the rigid reader.
+  for (const version of [6,11]) {
+    put(nif+4,version);
+    put(stream+16,0);
+    put(stream+20,size+7);
+    put(stream+24,size+7);
+    const source=Uint8Array.from({length:size+7},(_,i)=>i*23+version);
+    memory.set(source,storage);
+    const prefix=get(payload-4);
+    memory.fill(0x91,payload,payload+size+4);
+    assert.equal(invoke(27,nif),size);
+    assert.deepEqual([get(stream+16),get(payload-4),get(payload+size)],[size,prefix,0x91919191]);
+    assert.deepEqual(memory.slice(payload,payload+size),source.slice(0,size));
+  }
+}
+console.log('collision payload creation, alignment, cache and bounded NiStream reads passed');

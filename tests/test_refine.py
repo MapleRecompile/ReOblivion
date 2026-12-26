@@ -2130,14 +2130,18 @@ class Evidence(unittest.TestCase):
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='collision-shapes')
-        spans=[(0x32aad0,0x32aaf0),(0x5d3030,0x5d3044),(0x5cc510,0x5cc524)]
+        spans=[(0x32aab0,0x32aaca),(0x32aad0,0x32aaf0),(0x334750,0x334769),
+               (0x3333f0,0x333413),(0x336540,0x33655b),(0x5d3030,0x5d3044),(0x5cc510,0x5cc524),
+               (0x5cc630,0x5cc644),(0x5cbd80,0x5cbd94),(0x5cbde0,0x5cbdf4)]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return collision_shapes(im,row,original_instructions(im,starts,mapping))
-        self.assertTrue({0x158570,0x126e80,0x399cd0,0x356b40,0x32aad0}<=set(verify(image)))
+        self.assertTrue({0x158570,0x126e80,0x399cd0,0x356b40,0x32aad0,0x338130,0x35e340,
+                         0x333ad0,0x337960}<=set(verify(image)))
         for at in (0x32aadb,0x32aae0,0x32aaef,0x399866,0x356919,0x64583c,
-                   0x6458b4,0x611e20,0x611e38,0x158571,0x126e81,0x5d3036):
+                   0x6458b4,0x611e20,0x611e38,0x158571,0x126e81,0x5d3036,0x32aac5,0x333412,
+                   0x33655a,0x334768,0x31e99f,0x63d0d0,0x621cc8,0x6121c0,0x128331):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
