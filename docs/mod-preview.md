@@ -67,11 +67,17 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
 - `pages64KiB` 是全部读区间触及的不同逻辑页数。跳跃读取会使 `end` 远大于累计字节。该统计不含包压缩、HTTP 头或缓存淘汰后的重复传输。实际分块流量仍需用 [Chrome 打包验收](browser-assets.md)测量。
 - 记录加载阶段已识别 TESRegionData 的 Weather、Map、Landscape、Grass、Sound 五个派生类。按 MSVC RTTI、类型号 3 至 7 和共享头部读取方法验证 43 个不同方法入口。该阶段不测试声音播放。
 
-[本地镜像跟踪结果](../reports/tes4-1.0.228-cb6aa2fb/forms-local-trace.json)对应 342,555 个基本块的构建。本次记录到 7 次模拟 Present，停止后核对到 [HUD 的 13 个控件](renderer.md#hud-控件绑定)。加载已推进至 NiDefaultAVObjectPalette，在 007290C6 调用虚表偏移 +0x50 时执行到尚未映射的 00704560。模拟呈现次数受加载耗时影响。主文件返回 2,827 次读取，共 28,701,293 B，单次最大 59,904 B。最远读至第 247,386,351 字节，即文件末尾。访问了 722 个不同页，按每页 64 KiB 估算，若每页只取一次，未压缩覆盖量上限为 45.125 MiB。该上限只计算主文件，不含其他资源、Wasm 或索引。抵达文件末尾不能证明所有记录都已解析，也不能证明插件覆盖已经生效。
+[本地镜像跟踪结果](../reports/tes4-1.0.228-cb6aa2fb/forms-local-trace.json)对应 344,238 个基本块的构建。本次记录到 101 次模拟 Present，停止后核对到 [HUD 的 13 个控件](renderer.md#hud-控件绑定)。原版在 00692FED 请求创建 DirectShow FilterGraph，跟踪停在 `ole32.dll!CoCreateInstance`。模拟呈现次数受加载耗时影响。主文件返回 2,827 次读取，共 28,701,293 B，单次最大 59,904 B。最远读至第 247,386,351 字节，即文件末尾。访问了 722 个不同页，按每页 64 KiB 估算，若每页只取一次，未压缩覆盖量上限为 45.125 MiB。该上限只计算主文件，不含其他资源、Wasm 或索引。抵达文件末尾不能证明所有记录都已解析，也不能证明插件覆盖已经生效。
+
+### 主菜单对象检查
+
+在上述命令末尾追加 `--unregistered-graph` 可复现[主菜单跟踪](../reports/tes4-1.0.228-cb6aa2fb/menu-local-trace.json)。只有这条诊断路径会对已核对的 FilterGraph 类和 IGraphBuilder 接口返回 `REGDB_E_CLASSNOTREG` 并清空输出指针。其他 COM 激活仍保留诊断。原版走自身失败分支，随后查询模块版本和隔离用户目录下的 `Saves\*.ess`。该目录为空，尚未接入存档持久化。
+
+这次停止后识别到一个 MainMenu（1044），七个不同控件的编号为 2 至 8。它们沿父链回到同一个 TileMenu，根节点反向引用该菜单。HUDMainMenu（1004）的 13 个控件仍在。模拟显示累计收到 102 次 Present、3,385 次索引绘制，其中 95 次启用裁剪。计数覆盖整个启动过程。下一处调用位于 00576D29，经 HUDMainMenu 虚表 00A284C4 的 +0x2C 槽跳到未映射的 005996F0，返回地址 00576D2C。下一步需核对这个菜单更新入口，再验证浏览器实际显示、输入和连续 120 帧。
 
 ## ESP 记录覆盖
 
-[Chrome 打包结果](../reports/tes4-1.0.228-cb6aa2fb/override-streamed.json)使用与本地跟踪相同的 342,555 个基本块构建，验收在 ESP 覆盖成功时结束，未继续到 HUD 阶段。该测试沿用 `--forms` 的主文件检查并继续执行。启用 `--override` 时，[测试插件](../tests/host/test_plugin.mjs)生成 202 B 的内存文件。没有修改磁盘上的游戏、插件列表或存档。
+[Chrome 打包结果](../reports/tes4-1.0.228-cb6aa2fb/override-streamed.json)使用与本地跟踪相同的 344,238 个基本块构建，验收在 ESP 覆盖成功时结束，未继续到 HUD 阶段。该测试沿用 `--forms` 的主文件检查并继续执行。启用 `--override` 时，[测试插件](../tests/host/test_plugin.mjs)生成 202 B 的内存文件。没有修改磁盘上的游戏、插件列表或存档。
 
 ```sh
 node tests/host/input.mjs --override --bc

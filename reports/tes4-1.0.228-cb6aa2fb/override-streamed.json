@@ -6,13 +6,13 @@
   "assetRawBytes": 62997057,
   "engine": {
     "blockBytes": 262144,
-    "blocks": 374,
-    "catalog": "084dedba722fe8aeb1efb2c54d5152cc43cfe4a32f755d94649315ac38b73da1",
-    "catalogBytes": 54173,
-    "encodedBytes": 18083806,
+    "blocks": 376,
+    "catalog": "4385d414e8e6775e1bbfff5d1ef5856aff362f84badcfdfa99acb76d6da5c0ca",
+    "catalogBytes": 54462,
+    "encodedBytes": 18175602,
     "objects": 2,
-    "wasmBytes": 97943602,
-    "wasmSha256": "c9e69b48bd74d7401f6b32076cb903661aac9f1fd65dbe7d4fa5acb29cfc5eb3"
+    "wasmBytes": 98530714,
+    "wasmSha256": "57fc1d3437c2a2d15531302cf8d7ce9d36c42cb393e9a2ee9a6a693305c4d5d9"
   },
   "gpu": {
     "bc": true,
@@ -29,40 +29,40 @@
   },
   "io": {
     "arrived": {
-      "bytes": 47445047,
+      "bytes": 47537132,
       "windowsMs": {
         "100": {
-          "p95Bytes": 196608,
-          "peakBytes": 308533,
-          "samples": 516
+          "p95Bytes": 207997,
+          "peakBytes": 305435,
+          "samples": 361
         },
         "1000": {
-          "p95Bytes": 1768290,
-          "peakBytes": 1982833,
-          "samples": 507
+          "p95Bytes": 1781218,
+          "peakBytes": 2030434,
+          "samples": 352
         },
         "30000": {
-          "p95Bytes": 38210168,
-          "peakBytes": 38338240,
-          "samples": 217
+          "p95Bytes": 38175717,
+          "peakBytes": 38242638,
+          "samples": 62
         },
         "5000": {
-          "p95Bytes": 8222613,
-          "peakBytes": 8598488,
-          "samples": 467
+          "p95Bytes": 8390250,
+          "peakBytes": 8507473,
+          "samples": 312
         }
       }
     },
-    "engineMs": 11112,
+    "engineMs": 11007,
     "peakInFlightBytes": 131072,
-    "startupMs": 40565,
+    "startupMs": 25121,
     "warmReadBytes": 0
   },
-  "manifestBytes": 587618,
+  "manifestBytes": 587907,
   "masterPages": 722,
   "maxRange": 131072,
   "profile": "balanced",
-  "ranges": 1229,
+  "ranges": 1232,
   "result": {
     "additionalTextures": 2,
     "archiveOffset": 6708535,

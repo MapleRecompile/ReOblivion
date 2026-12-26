@@ -1,0 +1,117 @@
+{
+  "wasmSha256": "57fc1d3437c2a2d15531302cf8d7ce9d36c42cb393e9a2ee9a6a693305c4d5d9",
+  "plugin": "Check.esp",
+  "presentCalls": 102,
+  "master": {
+    "reads": 2827,
+    "bytes": 28701293,
+    "max": 59904,
+    "end": 247386351,
+    "pages64KiB": 722,
+    "fileBytes": 247386351
+  },
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x5996f0",
+    "site": "0x5996f0",
+    "candidates": [
+      {
+        "ptr": "0x10763c00",
+        "base": "0xa284c4",
+        "offset": 44
+      }
+    ],
+    "returnPC": "0x576d2c"
+  },
+  "source": "local image",
+  "display": "mock",
+  "intro": "unavailable",
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph",
+  "hud": [
+    {
+      "menuId": 1004,
+      "bound": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        14,
+        8,
+        91,
+        16,
+        18,
+        20
+      ]
+    }
+  ],
+  "pageReuse": {
+    "pageBytes": 65536,
+    "touches": 3753,
+    "unique": 995,
+    "files": {
+      "data/oblivion.esm": 722,
+      "oblivion_default.ini": 1,
+      "data/oblivion - meshes.bsa": 27,
+      "data/oblivion - textures - compressed.bsa": 80,
+      "data/oblivion - sounds.bsa": 4,
+      "data/oblivion - voices1.bsa": 28,
+      "data/oblivion - voices2.bsa": 37,
+      "data/oblivion - misc.bsa": 85,
+      "data/shaders/shaderpackage002.sdp": 11
+    },
+    "lru": [
+      {
+        "pages": 512,
+        "reloads": 4,
+        "hits": 2754
+      },
+      {
+        "pages": 1024,
+        "reloads": 0,
+        "hits": 2758
+      },
+      {
+        "pages": 1536,
+        "reloads": 0,
+        "hits": 2758
+      }
+    ]
+  },
+  "menus": [
+    {
+      "menuId": 1044,
+      "bound": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "graphUnavailable": [
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    },
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    }
+  ],
+  "frames": {
+    "colorClears": 1,
+    "depthStencilClears": 101,
+    "draws": 3385,
+    "scissored": 95
+  }
+}

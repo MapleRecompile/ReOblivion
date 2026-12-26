@@ -1,7 +1,7 @@
 {
-  "wasmSha256": "c9e69b48bd74d7401f6b32076cb903661aac9f1fd65dbe7d4fa5acb29cfc5eb3",
+  "wasmSha256": "57fc1d3437c2a2d15531302cf8d7ce9d36c42cb393e9a2ee9a6a693305c4d5d9",
   "plugin": "Check.esp",
-  "presentCalls": 7,
+  "presentCalls": 101,
   "master": {
     "reads": 2827,
     "bytes": 28701293,
@@ -11,9 +11,10 @@
     "fileBytes": 247386351
   },
   "stop": {
-    "reason": "unmapped",
-    "pc": "0x704560",
-    "site": "0x704560"
+    "reason": "unimplemented",
+    "pc": "0xc00e10",
+    "symbol": "ole32.dll!CoCreateInstance",
+    "site": "0x692fd8"
   },
   "source": "local image",
   "display": "mock",
@@ -38,5 +39,39 @@
         20
       ]
     }
-  ]
+  ],
+  "pageReuse": {
+    "pageBytes": 65536,
+    "touches": 3742,
+    "unique": 989,
+    "files": {
+      "data/oblivion.esm": 722,
+      "oblivion_default.ini": 1,
+      "data/oblivion - meshes.bsa": 26,
+      "data/oblivion - textures - compressed.bsa": 75,
+      "data/oblivion - sounds.bsa": 4,
+      "data/oblivion - voices1.bsa": 28,
+      "data/oblivion - voices2.bsa": 37,
+      "data/oblivion - misc.bsa": 85,
+      "data/shaders/shaderpackage002.sdp": 11
+    },
+    "lru": [
+      {
+        "pages": 512,
+        "reloads": 5,
+        "hits": 2748
+      },
+      {
+        "pages": 1024,
+        "reloads": 0,
+        "hits": 2753
+      },
+      {
+        "pages": 1536,
+        "reloads": 0,
+        "hits": 2753
+      }
+    ]
+  },
+  "menus": []
 }
