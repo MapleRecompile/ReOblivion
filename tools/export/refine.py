@@ -272,6 +272,17 @@ def verify_seed(image,row,starts,mapping):
                 ins(source+9)==('push','0x18') and ins(source+11)==('lea','eax, [esi + 8]') and
                 ins(source+14)==('push','eax') and ins(source+15)==('call','0x962f5b') and
                 ins(0x562f7f)==('call','dword ptr [ebp + 0x14]'),'bad embedded array constructor')
+    elif row['kind']=='io-task-release':
+        table=int(row['tableVA'],16)
+        require(ins(0x4522db)==('call','0x880e00') and ins(0x4522e0)==('mov','esi, eax') and
+                ins(source)==('mov','dword ptr [0xb4f3a8], esi') and
+                ins(0x480e50)==('mov',f'dword ptr [esi], {table:#x}') and
+                table==0xa5a80c and word(image.data,table-BASE)==BASE+pc,'invalid IO task owner')
+        require(ins(0x4523d6)==('mov','ecx, dword ptr [0xb4f3a8]') and
+                ins(0x4523de)==('je','0x8523f0') and ins(0x4523e0)==('mov','edx, dword ptr [ecx]') and
+                ins(0x4523e2)==('push','1') and ins(0x4523e4)==('call','dword ptr [edx]') and
+                ins(0x4523e6)==('mov','dword ptr [0xb4f3a8], 0'),'invalid IO task release')
+        verify_destructor(image,pc,table)
     elif row['kind']=='io-task':
         table=int(row['tableVA'],16)
         require(table==0xa5a80c and ins(source)==('mov',f'dword ptr [esi], {table:#x}') and
