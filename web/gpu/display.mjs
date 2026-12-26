@@ -1,0 +1,86 @@
+// A single implicit DISCARD back buffer. Canvas textures are only borrowed
+// during Present. Keep the render target alive across JS event-loop turns.
+export function display(device,canvas) {
+  const context=canvas.getContext('webgpu');
+  if (!context) throw Error('no WebGPU canvas');
+  const format='bgra8unorm', depthFormat='depth24plus-stencil8';
+  let current,stage,lost=false;
+  const release=row=>{row?.color?.destroy();row?.depth?.destroy();};
+  device.lost.then(()=>{lost=true;});
+  const configure=(width,height)=>{
+    canvas.width=width;
+    canvas.height=height;
+    context.configure({device,format,alphaMode:'opaque',usage:
+      GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC});
+  };
+  async function allocate(row) {
+    const size=[row.width,row.height];
+    device.pushErrorScope('out-of-memory');
+    device.pushErrorScope('validation');
+    try {
+      row.color=device.createTexture({size,format,usage:GPUTextureUsage.RENDER_ATTACHMENT |
+        GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING});
+      row.depth=device.createTexture({size,format:depthFormat,usage:GPUTextureUsage.RENDER_ATTACHMENT});
+      row.rtv=row.color.createView();
+      row.dsv=row.depth.createView();
+    } catch (e) { row.error=e; }
+    finally {
+      const errors=await Promise.all([device.popErrorScope(),device.popErrorScope()]);
+      row.error??=errors.find(Boolean);
+      row.done=true;
+      if (stage!==row) release(row);
+    }
+  }
+  // Retry the same guest call after both error scopes resolve. A failed
+  // allocation must not discard the last good render targets.
+  function resize(width,height) {
+    if (lost) return 0x88760868;
+    if (!stage) {
+      stage={width,height};
+      stage.ready=allocate(stage);
+    }
+    if (stage.width!==width || stage.height!==height) throw Error('display resize mismatch');
+    if (!stage.done) return {pending:'io',ready:stage.ready};
+    const candidate=stage;
+    stage=undefined;
+    if (candidate.error) {
+      release(candidate);
+      throw Error('WebGPU target creation failed: '+candidate.error.message);
+    }
+    try { configure(width,height); }
+    catch (e) {
+      release(candidate);
+      if (current) configure(current.width,current.height);
+      throw e;
+    }
+    release(current);
+    current=candidate;
+    return 0;
+  }
+  function clear(flags,argb,z,stencil) {
+    const desc={colorAttachments:[]};
+    if (flags&1) desc.colorAttachments.push({view:current.rtv,loadOp:'clear',storeOp:'store',
+      clearValue:[((argb>>>16)&255)/255,((argb>>>8)&255)/255,(argb&255)/255,1]});
+    if (flags&6) desc.depthStencilAttachment={view:current.dsv,
+      depthLoadOp:flags&2?'clear':'load',depthClearValue:flags&2?z:1,depthStoreOp:'store',
+      stencilLoadOp:flags&4?'clear':'load',stencilClearValue:stencil&255,stencilStoreOp:'store'};
+    const encoder=device.createCommandEncoder();
+    encoder.beginRenderPass(desc).end();
+    device.queue.submit([encoder.finish()]);
+    return 0;
+  }
+  function present() {
+    const encoder=device.createCommandEncoder();
+    encoder.copyTextureToTexture({texture:current.color},{texture:context.getCurrentTexture()},
+      [current.width,current.height]);
+    device.queue.submit([encoder.finish()]);
+    return 0;
+  }
+  function close() {
+    release(current);
+    if (stage?.done) release(stage);
+    current=stage=undefined;
+    context.unconfigure();
+  }
+  return {resize,clear,present,close,lost:()=>lost};
+}

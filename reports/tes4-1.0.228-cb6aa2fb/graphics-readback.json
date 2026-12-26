@@ -1,5 +1,6 @@
 {
   "bc": true,
+  "displaySha256": "4874b1dc777986e19efd30640af4f28b1ce6af1bad0252c4747b2f482c1b9d8e",
   "fallback": false,
   "limits": {
     "maxColorAttachments": 8,
@@ -9,6 +10,18 @@
     "maxVertexAttributes": 16,
     "maxVertexBuffers": 8
   },
+  "present": [
+    [
+      640,
+      480,
+      "ff123456"
+    ],
+    [
+      800,
+      600,
+      "fffedcba"
+    ]
+  ],
   "probeSha256": "8981783b869cabc9d8f11887daa7e8422c4c745aee622ab38d2200543d431df1",
   "rows": [
     {

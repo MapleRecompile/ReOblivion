@@ -14,7 +14,8 @@ w.onmessage=e=>report(e.data);
 w.onerror=e=>report({error:e.message});
 </script>"""
 WORKER = b"""import {probeGraphics} from './probe.mjs';
-try {postMessage(await probeGraphics());}
+import {verifyDisplay} from './tests/host/display.mjs';
+try {postMessage({...await probeGraphics(),present:await verifyDisplay()});}
 catch (e) {postMessage({error:String(e).slice(0,800)});}"""
 
 
@@ -22,13 +23,16 @@ def check(chrome, report):
     probe = ROOT/'web/gpu/probe.mjs'
     routes = {'/': ('text/html', lambda: PAGE), '/worker.mjs': ('text/javascript', lambda: WORKER),
               '/probe.mjs': ('text/javascript', probe.read_bytes)}
+    for name in ('tests/host/display.mjs','web/gpu/display.mjs'):
+        routes['/'+name]=('text/javascript',(ROOT/name).read_bytes)
     body, _ = check_browser(None, chrome, routes=routes, expected=None)
     result = json.loads(body)
     require('error' not in result, body)
     rows = result['rows']
     require(len(rows) == 4 and all(r['draws'] == 5 and r['verifiedPixels'] == 64 for r in rows),
             'incomplete render coverage')
-    result.update(probeSha256=sha(probe), worker='Chrome')
+    require(result['present']==[[640,480,'ff123456'],[800,600,'fffedcba']],'canvas readback')
+    result.update(probeSha256=sha(probe), displaySha256=sha(ROOT/'web/gpu/display.mjs'), worker='Chrome')
     if report:
         (REPORT/'graphics-readback.json').write_text(json.dumps(result, sort_keys=True, indent=2)+'\n')
     print(json.dumps(result))
