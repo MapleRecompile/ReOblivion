@@ -565,3 +565,36 @@ def agent_heap(image,row,ins):
         ('mov','eax, dword ptr [esp + 0x10]'),('push','eax'),('call','dword ptr [edx + 0x14]'),
         ('pop','esi'),('ret','0xc')],'bad size class dispatch')
     return [0x344e70,0x344eb0]
+
+
+def constraint_data(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x410c57 and [ins(p) for p in (site-14,site-11,site-7,site-6,site)]==[
+        ('mov','edx, dword ptr [ebp]'),('lea','eax, [esp + 0x20]'),('push','eax'),
+        ('mov','ecx, ebp'),('call','dword ptr [edx + 0x20]')],'bad constraint info query')
+    methods=set()
+    digest=hashlib.sha256()
+    for store,addr,name,size,schema,count in (
+            (0x359b7b,0xa40bb4,'LimitedHinge',272,68,7),
+            (0x402bbb,0xa4ed4c,'StiffSpring',48,28,1),
+            (0x402dbe,0xa4ed98,'Ragdoll',336,108,9),
+            (0x40356b,0xa4eddc,'Prismatic',288,84,7),
+            (0x40569b,0xa4ee88,'Hinge',208,44,5)):
+        t=addr-BASE
+        label=('hk'+name+'ConstraintData').encode()+b'\0'
+        require(ins(store)==('mov',f'dword ptr [eax], {addr:#x}') and inside(RDATA,t,36+len(label))
+                and image.data[t+36:t+36+len(label)]==label,'bad constraint data table '+name)
+        digest.update(image.data[t:t+36])
+        slots=[word(image.data,t+4*i) for i in range(9)]
+        require(all(inside(TEXT,m-BASE) and m%16==0 for m in slots) and
+                code(image,slots[8],slots[8]+34)==[
+                    ('mov','eax, dword ptr [esp + 4]'),('mov','dword ptr [eax], 0'),
+                    ('mov',f'dword ptr [eax + 8], {schema:#x}'),
+                    ('mov',f'dword ptr [eax + 4], {size:#x}'),
+                    ('mov',f'dword ptr [eax + 0xc], {count}'),('ret','4')],
+                'bad constraint info '+name)
+        methods.update(m-BASE for m in slots)
+    require(digest.hexdigest()=='5e5ddfd757d9b585e41aad17c09799f5462c9a027fb70c9a90f59b3ce156498b',
+            'changed constraint methods')
+    return sorted(methods)

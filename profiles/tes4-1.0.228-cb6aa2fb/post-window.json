@@ -1655,5 +1655,10 @@
     "kind": "havok-agent-heap",
     "sourceRva": "0x0042717E",
     "evidence": "The agent cache miss requests size class 12, category 28 through the installed heap. Paired slots 6 and 7 translate the class with a thread-local or fallback size map before invoking slots 4 and 5."
+  },
+  {
+    "kind": "havok-constraint-data",
+    "sourceRva": "0x00410C57",
+    "evidence": "World constraint setup requests a four-word solver layout via slot 8. Five native constructors install separate nine-method tables immediately before matching hk constraint names. Check the reported sizes and result counts for each."
   }
 ]

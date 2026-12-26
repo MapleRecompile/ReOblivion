@@ -3272,6 +3272,30 @@ class Evidence(unittest.TestCase):
             (0x64d404,0x5eb800,0x64d3a4,0x63cce4,0x64d294,))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_constraint_data(self):
+        from tools.analyze.havok import constraint_data
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-constraint-data')
+        spans=[(0x410c49,0x410c5a),(0x359b7b,0x359b81),(0x402bbb,0x402bc1),
+               (0x402dbe,0x402dc4),(0x40356b,0x403571),(0x40569b,0x4056a1)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return constraint_data(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x65800, 0x23a1d0, 0x359b20, 0x359e00, 0x35a000, 0x39f2e0, 0x3d78b0,
+                0x400fa0, 0x402b30, 0x402b60, 0x402b80, 0x402be0, 0x402d20, 0x402d50,
+                0x403030, 0x403200, 0x403500, 0x403510, 0x4035d0, 0x403600, 0x403720,
+                0x405630, 0x405660, 0x4056c0, 0x4057e0, 0x414ee0, 0x414fd0, 0x415030,
+                0x446440])
+        for at in (0x410c59,0x402dc0,0x640bd4,0x64ed70,0x64edb8,0x64edf8,0x64ee98,
+                   0x359b2d,0x402b44,0x402d34,0x4035df,0x40564b):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
