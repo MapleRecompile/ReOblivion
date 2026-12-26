@@ -981,7 +981,8 @@ class Evidence(unittest.TestCase):
         image, _, _ = pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='stream-types')
-        spans=[(0x30da60,0x30da75),
+        spans=[(0x30613c,0x30614b),
+               (0x30da60,0x30da75),
                (0x30f6c6,0x30f6e3),
                (0x30f6eb,0x30f6f8),
                (0x30f734,0x30f740),
@@ -1001,6 +1002,7 @@ class Evidence(unittest.TestCase):
                (0x5ca2e0,0x5ca2f4),
                (0x5ca5a0,0x5ca5b4),
                (0x5ca5f0,0x5ca604),
+               (0x5caa60,0x5caa74),
                (0x5cb620,0x5cb634),
                (0x5cb8c0,0x5cb8d4),
                (0x5cbcb0,0x5cbcc4),
@@ -1010,8 +1012,9 @@ class Evidence(unittest.TestCase):
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return stream_types(im,row,original_instructions(im,starts,mapping))
-        self.assertTrue({0x329f70,0x347520,0x2fc220,0x32cf20,0x2fa730,0x2f3b40}<=set(verify(image)))
-        for at in (0x329faa,0x34755c,0x2fc25d,0x32cf5e,0x2fa177,0x2f36d2,0x5cb626,0x38bb43):
+        self.assertTrue({0x329f70,0x347520,0x2fc220,0x32cf20,0x2fa730,0x2f3b40,0x318a40,0x3188f0}<=set(verify(image)))
+        for at in (0x329faa,0x34755c,0x2fc25d,0x32cf5e,0x2fa177,0x2f36d2,0x5cb626,0x38bb43,
+                   0x30613e,0x318a58,0x318a74,0x3189b0,0x63cd3c,0x5caa66):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
