@@ -1973,3 +1973,34 @@ def blend_rotation(image,row,ins):
         ('rep movsd','dword ptr es:[edi], dword ptr [esi]'),('ret','4')],
         'bad blend rotation clone')
     return sorted(set(slots))
+
+
+# Only include callbacks with direct loads and a verified recursive visitor call.
+# Slot 0 is replaced during startup. Slots 9 and 11 have no such callers.
+COLLISION_VISITORS=(
+    (0x2f7ac4,0x2f7ae4,1),(0x2f7b34,0x2f7b56,2),(0x2f7c29,0x2f7c4f,3),(0x2f7d74,0x2f7d96,4),
+    (0x2f7de8,0x2f7e0e,5),(0x2f800e,0x2f801e,6),(0x2f7e58,0x2f7e7e,7),(0x2f7ec4,0x2f7ee4,8),
+    (0x2f7a03,0x2f7a1b,10),(0x2f7d09,0x2f7d2f,12),(0x2f7baf,0x2f7bd5,13),(0x2f7c99,0x2f7cbf,14),
+)
+
+
+def collision_callbacks(image,row,ins):
+    import hashlib
+    require(int(row['sourceRva'],16)==0x2f56c6 and
+            ins(0x2f56be)==('mov','ebp, dword ptr [esp + 0x18]') and
+            ins(0x2f56c6)==('call','ebp'),'bad visitor callback dispatch')
+    digest=hashlib.sha256()
+    targets=[]
+    for load,call,index in COLLISION_VISITORS:
+        slot=0xacf7a4+4*index
+        target=word(image.data,slot-BASE)-BASE
+        require(ins(load)==('mov',f'eax, dword ptr [{slot:#x}]') and
+                ins(call-7)==('push','eax') and ins(call)==('call','0x6f5680') and
+                inside(TEXT,target) and target%16==0,'bad collision visitor argument')
+        digest.update(image.data[load:call+5])
+        targets.append(target)
+    require(digest.hexdigest()=='15bb4d1dc64fd2ed3928c1cfe3489f062bf3f2080a0af67ecae9ff3d95cb651e'
+            and targets==[0x2f5810,0x2f4c00,0x2f4c10,0x2f5890,0x2f4c30,0x2f4c50,
+                          0x2f5900,0x2f5920,0x2f5a40,0x2f5850,0x2f59f0,0x2f5830],
+            'changed collision visitor registrations')
+    return sorted(targets)

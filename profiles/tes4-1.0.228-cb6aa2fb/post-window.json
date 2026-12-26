@@ -1694,5 +1694,10 @@
     "kind": "blend-rotation",
     "sourceRva": "0x002FDC07",
     "evidence": "The object clone call uses slot 6. The runtime subclass installs a 32-entry table and adds nine rotation words at +40 to bhkBlendCollisionObject. Its RTTI initializer names the base and the subclass."
+  },
+  {
+    "kind": "collision-callbacks",
+    "sourceRva": "0x002F56C6",
+    "evidence": "Twelve wrapper functions load separate callback pointers, push the callback as argument three and call the same recursive visitor. Exclude the overridden first pointer and two slots without proven callers."
   }
 ]

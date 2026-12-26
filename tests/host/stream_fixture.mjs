@@ -9,7 +9,7 @@ const {createRuntime}=await import('../../web/host/runtime.mjs');
 const json=async file=>JSON.parse(await readFile(file));
 const {layout}=await json('generated/post/initializers/initializers.json');
 const imports=await json('profiles/tes4-1.0.228-cb6aa2fb/imports.json');
-const rt=createRuntime(w,{layout,imports});
+export const rt=createRuntime(w,{layout,imports});
 const v=new DataView(w.memory.buffer,w.guest(),w.capacity());
 const bytes=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);
 const r=new Uint32Array(w.memory.buffer,w.regs(),8);
@@ -17,6 +17,12 @@ const get=p=>v.getUint32(p,true),put=(p,x)=>v.setUint32(p,x,true);
 const obj=0x19000000,ctrl=obj+128,nif=ctrl+128,stream=nif+1024,src=stream+128,dest=src+2048;
 export const allocations=[],releases=[];
 function invoke(p,pc,...args) {
+  return callGuest(p,pc,args,args.length);
+}
+export function cdecl(pc,...args) {
+  return callGuest(0,pc,args,0);
+}
+function callGuest(p,pc,args,popped) {
   w.enter(pc);
   const sp=r[4];
   r[1]=p;
@@ -44,7 +50,7 @@ function invoke(p,pc,...args) {
     const step=rt.step(1);
     if (!step.handled && step.reason!=='budget') status=step.reason;
   }
-  assert.deepEqual([status,r[4]],['returned',sp+4+args.length*4],'stop '+w.pc().toString(16));
+  assert.deepEqual([status,r[4]],['returned',sp+4+popped*4],'stop '+w.pc().toString(16));
   return r[0];
 }
 const slot=(p,i,...args)=>invoke(p,get(get(p)+4*i),...args);
