@@ -1,3 +1,4 @@
+import {semaphores} from './semaphore.mjs';
 import {guestLogs} from '../vfs/logs.mjs';
 import {resumeQuery} from './cpu.mjs';
 import {processClock} from './time.mjs';
@@ -25,7 +26,8 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, se
   const virtual=virtualMemory(guest,layout);
   const time=processClock(guest,clock);
   const process=processInfo(guest,virtual,layout,heaps);
-  const providers=[...services,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest)];
+  const sync=semaphores(guest,time);
+  const providers=[...services,sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest)];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   w.initialize_sections();
@@ -65,7 +67,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, se
   }
   function stats() {
     return {calls:Object.fromEntries(calls),heap:heaps.stats(),criticalSections:critical.count(),
-            virtual:virtual.stats(),exceptionFilter:process.filter()};
+            virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count()};
   }
   return {step,run,stats,guest,view,registers,locals};
 }
