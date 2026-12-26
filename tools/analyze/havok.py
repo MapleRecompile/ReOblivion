@@ -53,3 +53,23 @@ def motion_size(image,row,ins):
             ins(0x4cd97)==('add','edx, eax') and ins(0x4cd99)==('mov','dword ptr [ecx + 0x14], edx'),
             'bad motion size or island accumulator')
     return [0x3d14f0]
+
+
+def world_times(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(ins(site-24)==('call','dword ptr [edx + 0x10]') and
+            ins(site-19)==('mov','word ptr [eax + 4], 0x10') and
+            ins(site-13)==('call','0x7c7060') and ins(site-8)==('mov','dword ptr [esi + 0x5c], eax') and
+            ins(site-5)==('mov','edx, dword ptr [eax]') and ins(site-3)==('push','esi') and
+            ins(site-2)==('mov','ecx, eax') and ins(site)==('call','dword ptr [edx + 8]') and
+            ins(0x3c7068)==('mov','dword ptr [eax], 0xa4b8c4') and
+            ins(0x3c706e)==('mov','dword ptr [eax + 8], 0x42040000') and
+            ins(0x3c7075)==('mov','dword ptr [eax + 0xc], 0x427c0000') and
+            word(image.data,0x64b8cc)==0x7c7040,'bad world time object')
+    require(code(image,0x7c7040,0x7c705f)==[
+        ('mov','edx, dword ptr [ecx + 8]'),('mov','eax, dword ptr [esp + 4]'),
+        ('mov','dword ptr [eax + 0xc], edx'),('mov','edx, dword ptr [ecx + 8]'),
+        ('mov','dword ptr [eax + 0x10], edx'),('mov','edx, dword ptr [ecx + 8]'),
+        ('mov','dword ptr [eax + 0x14], edx'),('mov','ecx, dword ptr [ecx + 8]'),
+        ('mov','dword ptr [eax + 0x18], ecx'),('ret','4')],'bad world time fields')
+    return [0x3c7040]
