@@ -61,7 +61,7 @@ node tests/host/input.mjs --loading-menu --vanilla
 1. **静态翻译。** 0057B340 按请求编号减去 1001，检查结果不大于 50。比较和条件跳转之间写入 FS 的异常处理链。51 个表项中有 4 个通向默认分支。其余 47 个分支连续分配并构造对象，分别核对异常清理状态、失败出口和返回指令。默认分支与分配失败共用返回代码，从 0057BD58 开始。拆分后仍保留默认分支在 0057BD55 的栈调整。
 2. **运行时登记。** 根据构造函数中的虚表写入和 MSVC 类型信息核对 47 个 Menu 子类的编号方法。此路径实际调用 LoadingMenu 的构造函数，随后 00584DC1 通过偏移 0x34 得到 1007，写入对象偏移 0x20。其余 46 个类只通过静态检查。
 3. **纹理。** 五张字体图集先由客体锁定表面并写入。界面使用的六张 DXT3 或 DXT5 贴图只有一层。[默认 D3DX 调用](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxcreatetexturefromfileinmemory)请求[完整层级和盒式滤波](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxcreatetexturefromfileinmemoryex)。宿主把不完整的贴图解为 BGRA，保留文件中已有的各层，在同一块托管内存中依次生成其余层。完整压缩链仍可直接上传。BGRA 路径增加驻留内存，尚未验证与原生 D3DX 压缩结果的逐像素一致性。
-4. **验收边界。** 逐张核对原版提供的 DDS 摘要，用独立的缩小算法与 GPU 读回比较。5 张图集和 6 张界面贴图新增 55 次上传。支持 BC 的 Chrome 累计验证 7,232,080 B、94 次上传，另有 3 张离屏纹理。统计到原版首次调用 [SetRenderTarget](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-setrendertarget) 为止。[流量表](browser-assets.md)记录加载成本。仍需提交实际绘制命令、合成并呈现，再验证交互和帧率。
+4. **验收边界。** 逐张核对原版提供的 DDS 摘要，用独立的缩小算法与 GPU 读回比较。5 张图集和 6 张界面贴图新增 55 次上传。支持 BC 的 Chrome 累计验证 7,232,080 B、94 次上传，另有 3 张离屏纹理。统计到原版首次调用 [SetRenderTarget](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-setrendertarget) 为止。[流量表](browser-assets.md)记录加载成本。后续[索引绘制检查](#首次索引绘制)继续执行，另行记录上传和绘制。
 
 ### 首次渲染目标绑定
 
@@ -81,6 +81,20 @@ node tests/host/input.mjs --lighting --vanilla
 
 - 客体向 [Clear](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-clear) 传入覆盖完整视口的矩形和标志 6。只清除深度和模板。计时结束后将该表面作为只读附件，在独立的颜色纹理上探测四角。深度 1、模板 0 的两次测试通过，深度改为 0.5 或模板改为 1 时均无颜色写入。这四个像素由测试着色器生成。
 - 经 NiAlphaAccumulator、几何管理器和 NiTriShapeData 类型查询后，程序设置材质并在槽 0 启用沿正 X 方向的白色方向光。宿主分别保存 [SetLight](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-setlight) 的定义和 [LightEnable](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-lightenable) 的开关。验收止于环境光设为黑色，尚未验证实际光照输出。
+
+### 首次索引绘制
+
+[Chrome 验收记录](../reports/tes4-1.0.228-cb6aa2fb/draws-streamed.json)对应 329,740 个入口的构建。沿用片头不可用诊断。两个批次均从 006CBF07 调用 [DrawIndexedPrimitive](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-drawindexedprimitive)，返回地址为 006CBF2A。
+
+```sh
+node tests/host/input.mjs --draws --bc
+node tests/host/input.mjs --draws --vanilla
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --draws
+```
+
+1. **缓冲与绑定。** 参考本地 [D3D9 代理](../../retro-gaming-site/glbridge/d3d9proxy/d3d9_proxy.c) 分开计数应用持有的 COM 引用及设备的绑定引用。客体申请 2,048 B 动态顶点缓冲。第一次[锁定](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3dvertexbuffer9-lock)丢弃旧内容，第二次以 [NOOVERWRITE](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dlock) 在偏移 80 追加。每次只写 80 B，分别配一个含 6 个 16 位索引的托管缓冲。两个批次的起始顶点分别为 0 和 4。
+2. **固定功能管线。** [FVF](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dfvf) 为 0x102，步长 20。第 0 阶段直接取漫反射颜色和透明度，无纹理采样。保留原始 UV 字节，尚未验证其语义。参考 v86 的 [固定功能着色器](../../v86/src/browser/glbridge/d3d9-webgpu/d9wg_ffp.js) 与 [管线状态](../../v86/src/browser/glbridge/d3d9-webgpu/d9wg_pipeline_state.js) 处理矩阵顺序、半像素偏移、剔除和混合。此布局不含法线或顶点颜色，采用材质的环境光、自发光和漫反射透明度。只支持当前布局和部分状态组合，未覆盖的组合保留待处理调用。
+3. **独立验证。** Chrome 在实际绘制命令两侧插入遮挡查询，两个批次均有样本通过。再从 GPU 读回全部 184 B 与客体上传比较。第一批白色且透明，第二批黑色且不透明。遮挡查询不证明像素已显示，两次绘制都早于 Present。当前每批提交一次命令，避免后续队列写入提前覆盖顶点和常量。合批前须先验证动态范围及常量快照，再按场景测量帧时间。
 
 ## 边界与后续依赖
 
