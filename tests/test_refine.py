@@ -1671,6 +1671,33 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_alarm_masks(self):
+        from tools.analyze.scripts import alarm_masks
+        image,_,_=pe.load()
+        starts=[0xfdc42,0xfdca2]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in zip(starts,[0xfdc6c,0xfdcaf])}
+        targets=[]
+        graph=SimpleNamespace(sizes=bytearray(0xfdd00),leaders=bytearray(0xfdd00),
+                              direct=set(),add=lambda r,*_:targets.append(r))
+        def verify(im):
+            alarm_masks(im,graph,original_instructions(im,starts,mapping))
+        for at in (0x6b6a08+13*40+24,0xfdc5a,0xfdc5d,0xfdc61,0xfdc64,0xfdc68,
+                   0xfdc75,0xfdc80,0xfdc8b,0xfdca6,0xfdcab,0xfdcc4,0xfdcd4):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        graph.direct.add(0xfdc63)
+        with self.assertRaises(ValueError):
+            verify(image)
+        graph.direct.clear()
+        self.assertFalse(targets)
+        verify(image)
+        self.assertEqual(targets,[0xfdc6c,0xfdc73,0xfdc7a,0xfdc81,0xfdc88])
+        with self.assertRaises(ValueError):
+            verify(image)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

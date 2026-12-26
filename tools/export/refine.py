@@ -13,7 +13,7 @@ from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.cells import cell_visitors
-from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags
+from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags, alarm_masks
 from tools.analyze.havok import avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
 from tools.analyze.allocator import aligned_heap, heap_factories, havok_registries, thread_arena, havok_releases
 from tools.analyze.nif import stream_types, color_array, stream_callback, stream_release, texture_map
@@ -1238,6 +1238,9 @@ def extend(image,mapping,seeds):
         for r in check(image,row,ins):
             g.add(r,kind,int(row['sourceRva'],16))
         g.walk()
+        if kind=='script-events':
+            alarm_masks(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
+            g.walk()
     if texture_data:
         for r in source_texture_data(image,g,texture_data,original_instructions(image,starts,mapping)):
             g.add(r,'source-texture-data',int(texture_data['sourceRva'],16))

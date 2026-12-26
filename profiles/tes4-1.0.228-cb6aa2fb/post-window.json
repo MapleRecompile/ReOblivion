@@ -1183,7 +1183,7 @@
   {
     "kind": "script-events",
     "sourceRva": "0x0010C2E1",
-    "evidence": "Opcode 0x10 sign extends the event ID and checks 0..30. Each 40-byte entry names the event, carries its ordinal and has a handler at +24. OnTriggerActor (26) dispatches to 0x4fdfe0."
+    "evidence": "Opcode 0x10 sign extends the event ID and checks 0..30. Each 40-byte entry names the event, carries its ordinal and has a handler at +24. OnTriggerActor (26) dispatches to 0x4fdfe0. OnAlarm (13) selects five masks for arguments 2..6 and defaults to bit 16."
   },
   {
     "kind": "script-commands",

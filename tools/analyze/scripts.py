@@ -146,3 +146,32 @@ def operand_tags(image,graph,ins):
     graph.sizes[table:end]=bytes([TABLE])*(end-table)
     for r in targets[:-1]:
         graph.add(r,'operand-tags',0xf1115)
+
+
+def alarm_masks(image,graph,ins):
+    from tools.analyze.cfg import TABLE
+    # OnAlarm is event 13. MOV sets the fallback mask without changing
+    # the flags from the unsigned comparison of (argument - 2) with 4.
+    site,table=0xfdc65,0xfdcc4
+    require(word(image.data,0x6b6a08+13*40+24)==0x4fdc00 and
+            ins(0xfdc42)==('call','0x4f13f0') and ins(0xfdc4c)==('jne','0x4fdc54') and
+            ins(0xfdc54)==('mov','ecx, dword ptr [esp + 8]') and
+            ins(0xfdc58)==('add','ecx, -2') and ins(0xfdc5b)==('cmp','ecx, 4') and
+            ins(0xfdc5e)==('mov','eax, 0x10000') and ins(0xfdc63)==('ja','0x4fdc8d') and
+            ins(site)==('jmp','dword ptr [ecx*4 + 0x4fdcc4]') and
+            not any(0xfdc5b<r<=site for r in graph.direct) and
+            ins(0xfdca6)==('push','eax') and ins(0xfdcaa)==('call','0x4f1af0'),
+            'bad OnAlarm mask guard')
+    targets=[0xfdc6c+7*i for i in range(5)]
+    require(not any(graph.sizes[table:table+20]) and not any(graph.leaders[table:table+20]) and
+            [word(image.data,table+4*i)-BASE for i in range(5)]==targets,'bad OnAlarm mask table')
+    for i,r in enumerate(targets):
+        end=targets[i+1] if i<4 else 0xfdc8d
+        expected=[('mov',f'eax, {1<<(17+i):#x}')]
+        if i<4:
+            expected.append(('jmp','0x4fdc8d'))
+        require([op[2:] for op in image.md.disasm_lite(image.data[r:end],BASE+r)]==expected,
+                'bad OnAlarm mask')
+    graph.sizes[table:table+20]=bytes([TABLE])*20
+    for r in targets:
+        graph.add(r,'alarm-masks',site)
