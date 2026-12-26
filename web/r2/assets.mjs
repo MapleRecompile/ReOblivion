@@ -33,31 +33,58 @@ export async function openAssets({
     throw new RangeError('invalid catalog or cache budget');
   const root = String(base).replace(/\/$/, '') + '/';
   const { manifests, transport } = session ?? createSession(transportOptions);
-  const cache = new Map(), flights = new Map();
-  let used = 0;
-  function cached(key) {
-    const data = cache.get(key);
-    if (data) {
-      cache.delete(key);
-      cache.set(key, data);
+  // Keep verified wire pages and indexes under one byte limit. Decoded
+  // copies use spare space only and are the first to go under pressure.
+  const cache = new Map(), hot = new Map(), flights = new Map();
+  let stored = 0, decoded = 0, restores = 0;
+  function touch(map, key) {
+    const entry = map.get(key);
+    if (entry) {
+      map.delete(key);
+      map.set(key, entry);
     }
-    return data ?? flights.get(key);
+    return entry;
+  }
+  function trimDecoded(extra) {
+    while (hot.size && stored + decoded + extra > cacheBytes) {
+      const key = hot.keys().next().value;
+      decoded -= hot.get(key).length;
+      hot.delete(key);
+    }
+  }
+  function remember(key, data) {
+    if (stored + data.length <= cacheBytes && cache.has(key)) {
+      trimDecoded(data.length);
+      hot.set(key, data);
+      decoded += data.length;
+    }
+    return data;
   }
   function track(key, promise) {
-    const pending = promise.then(data => {
-      if (data.length <= cacheBytes) {
-        while (used + data.length > cacheBytes) {
-          const oldest = cache.keys().next().value;
-          used -= cache.get(oldest).length;
-          cache.delete(oldest);
-        }
-        cache.set(key, data);
-        used += data.length;
-      }
-      return data;
-    }).finally(() => flights.delete(key));
+    const pending = promise.finally(() => flights.delete(key));
     flights.set(key, pending);
     return pending;
+  }
+  function cached(key) {
+    const entry = touch(cache, key);
+    if (!entry) return flights.get(key);
+    if (!entry.page) return entry.bytes;
+    const hit = touch(hot, key) ?? flights.get(key);
+    if (hit) return hit;
+    restores++;
+    return track(key, unpack(entry.page, entry.bytes).then(data => remember(key, data)));
+  }
+  function insert(key, bytes, page) {
+    if (bytes.length > cacheBytes) return false;
+    trimDecoded(bytes.length);
+    while (stored + bytes.length > cacheBytes) {
+      const oldest = cache.keys().next().value;
+      stored -= cache.get(oldest).bytes.length;
+      cache.delete(oldest);
+    }
+    cache.set(key, {bytes, page});
+    stored += bytes.length;
+    return true;
   }
 
   const url = root + 'catalog/' + catalog + '.json';
@@ -83,7 +110,10 @@ export async function openAssets({
     if (manifests.has(path) && manifests.get(path) !== size) throw new Error('index length conflict');
     manifests.set(path, size);
     return cached(path) ?? track(path, transport.readManifest(path).then(data =>
-      check(data, size, hash, 'index')));
+      check(data, size, hash, 'index')).then(data => {
+        insert(path, data);
+        return data;
+      }));
   }
 
   async function unpack(page, data) {
@@ -118,8 +148,13 @@ export async function openAssets({
       const range = transport.readRange(root + first.path, first.offset, end, first.total);
       for (const page of run.values()) {
         const start = page.offset - first.offset;
-        result.push(track(page.key, range.then(data =>
-          unpack(page, data.subarray(start, start + page.stored)))));
+        result.push(track(page.key, range.then(async data => {
+          const bytes = data.subarray(start, start + page.stored);
+          const raw = await unpack(page, bytes);
+          if (!page.codec) insert(page.key, raw);
+          else if (insert(page.key, new Uint8Array(bytes), page)) remember(page.key, raw);
+          return raw;
+        })));
       }
     }
     return Promise.all(result);
@@ -127,7 +162,8 @@ export async function openAssets({
 
   return {
     files: Object.freeze([...files.values()].map(({path,bytes,sha256,fatTime}) => Object.freeze({path,bytes,sha256,fatTime}))),
-    stats: () => ({cachedBytes:used, inFlight:flights.size}),
+    stats: () => ({cachedBytes:stored + decoded, storedBytes:stored, decodedBytes:decoded,
+                  restores, inFlight:flights.size}),
     async readAt(name, start, length) {
       const file = files.get(name.toLowerCase());
       if (!file) throw new Error('unknown asset');

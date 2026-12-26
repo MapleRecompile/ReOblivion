@@ -64,10 +64,57 @@ test('cached middle page splits requests and LRU is byte bounded', async () => {
   await reader.readAt(file,PAGE,1);
   await reader.readAt(file,0,PAGE*3);
   assert.equal(reads.length,5);
-  assert.equal(reader.stats().cachedBytes,PAGE*2);
+  const {cachedBytes,storedBytes,decodedBytes}=reader.stats();
+  const wire=reads.slice(2).reduce((n,[,range])=>{
+    const [start,end]=range.slice(6).split('-').map(Number);
+    return n+end-start+1;
+  },0);
+  assert.equal(storedBytes,256*82+wire);
+  assert.equal(decodedBytes,PAGE);
+  assert.equal(cachedBytes,storedBytes+decodedBytes);
+  assert.ok(cachedBytes<=PAGE*2+256*82);
   const spans = reads.slice(2).map(([,r]) => r.slice(6).split('-').map(Number));
   assert.equal(spans[1][1]+1,spans[0][0]);
   assert.equal(spans[0][1]+1,spans[2][0]);
+});
+
+test('cold compressed pages share a verified restore without fetching the range again', async()=>{
+  let decodes=0,bad=false;
+  const {open,reads}=setup({cacheBytes:256*82+1024,decodeZstd:(input,opts)=>{
+    decodes++;
+    const data=zstdDecompressSync(input,opts);
+    if (bad) data[0]^=1;
+    return data;
+  }});
+  const reader=await open();
+  const data=await reader.readAt(file,0,3*PAGE);
+  assert.equal(reader.stats().decodedBytes,0);
+  assert.equal(decodes,3);
+  const requests=reads.length;
+  bad=true;
+  await assert.rejects(reader.readAt(file,0,1),/page digest/);
+  assert.equal(reader.stats().inFlight,0);
+  bad=false;
+  const pair=await Promise.all([reader.readAt(file,0,1),reader.readAt(file,1,1)]);
+  assert.equal(decodes,5);
+  assert.equal(reader.stats().restores,2);
+  assert.deepEqual(pair,[Uint8Array.of(97),Uint8Array.of(97)]);
+  assert.deepEqual(await reader.readAt(file,0,3*PAGE),data);
+  assert.equal(reads.length,requests);
+});
+
+test('wire LRU evicts only after all decoded copies are gone',async()=>{
+  const index=256*82;
+  const {open,reads}=setup({cacheBytes:index+20});
+  const reader=await open();
+  for (const offset of [0,PAGE,0]) {
+    await reader.readAt(file,offset,1);
+    assert.ok(reader.stats().cachedBytes<=index+20);
+  }
+  assert.equal(reads.filter(([,range])=>range).length,3);
+  const empty=await setup({cacheBytes:0}).open();
+  await empty.readAt(file,0,1);
+  assert.equal(empty.stats().cachedBytes,0);
 });
 
 test('reject catalog, index and page corruption and retry cleanly', async () => {

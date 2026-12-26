@@ -360,7 +360,9 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         logical=sum(min(assets.PAGE,lock['files'][path.lower()]['bytes']-i*assets.PAGE)
                     for path,indexes in pages.items() for i in indexes)
         require(raw==logical and
-                result['assetCacheBytes']==raw+index_bytes and len(data)<=count and sum(data)==stored,
+                0<=result['assetDecodedBytes']<=raw and
+                result['assetCacheBytes']==stored+index_bytes+result['assetDecodedBytes']<=64*1024*1024 and
+                len(data)<=count and sum(data)==stored,
                 f'unexpected asset prefetch {raw=} {index_bytes=} {stored=} {data=}')
         result.update(assetRanges=len(data),assetIndexBytes=index_bytes,assetRawBytes=raw)
     else:

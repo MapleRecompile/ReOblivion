@@ -56,7 +56,9 @@ async function verify(config,graphicsProfile,device) {
   if (config.environment) warm.push(['Data/Oblivion - Textures - Compressed.bsa',20480,result.ddsOffset]);
   if (config.effects) for (const [offset,n] of [[666501905,512],[665764864,512],[666167085,35328],[665848401,27648]])
     warm.push(['Data/Oblivion - Textures - Compressed.bsa',n,offset]);
-  const cache=archive?{assetCacheBytes:assetsStats().cachedBytes}:{};
+  const stats=assetsStats();
+  const cache=archive?{assetCacheBytes:stats.cachedBytes,assetDecodedBytes:stats.decodedBytes,
+    assetRestores:stats.restores}:{};
   if (config.facegen) warm.push(['Data/Oblivion - Misc.bsa',result.archiveReadBytes,result.archiveOffset]);
   if (config.atmosphere) warm.push(['Data/Oblivion - Meshes.bsa',result.meshBytes,685478637]);
   if (config.clouds) warm.push(...config.cloudReads);
@@ -65,6 +67,7 @@ async function verify(config,graphicsProfile,device) {
     const handle=mount.open(path);
     try { await mount.readAt(handle,offset,count); } finally { mount.close(handle); }
   }
+  if (archive) cache.warmRestores=assetsStats().restores-stats.restores;
   if (events.length!==before) throw Error('repeated transfer');
   const gpu=graphicsProfile?{gpu:{bc:graphicsProfile.bc,fallback:graphicsProfile.fallback}}:{};
   if (verifyUpload) gpu.gpu.verifiedGuestBytes=result.uploadedBytes;
