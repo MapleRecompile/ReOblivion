@@ -269,6 +269,12 @@ def transform_keys(image,row,ins):
     callbacks=({1:0x463110,2:0x463110,3:0x6eec60,5:0x463110},
                {1:0x463110,2:0x6e9f80,3:0x6ed940,5:0x463110},
                {1:0x6f0190,2:0x6eafd0,3:0x6ee5b0,4:0x6ec090,5:0x6f0190})
+    for site,reg,table in [(0x2e8ed7,'ecx',0xb49f00),(0x2e97d7,'ecx',0xb49f18),
+                           (0x2ea8f1,'edx',0xb49f30),(0x2eaa99,'ecx',0xb49f30)]:
+        require(ins(site)==('call',f'dword ptr [{reg}*4 + {table:#x}]'),'bad interpolation call')
+    samples=({1:0x6ec900,2:0x6e9120,3:0x6eeb40,5:0x6ef930},
+             {1:0x6ecc80,2:0x6e9da0,3:0x6ed5a0,5:0x6efd10},
+             {1:0x6ed0d0,2:0x6eaf80,3:0x6ee300,4:0x6ebd20,5:0x6ef570})
     helpers={1:0x2ed010,2:0x2ea7c0,3:0x2edf60,5:0x2f00c0}
     entries=set()
     for group,key,site,factory,setup,size in KEY_READERS:
@@ -288,6 +294,7 @@ def transform_keys(image,row,ins):
                     ('lea',first+', [eax + 4]'),('push',str(size) if size<10 else hex(size)),
                     ('push',first),('mov','dword ptr [eax], '+count),('call','0x962f5b')],
                 'bad transform key array')
+        sample=samples[group][key]
         callback=callbacks[group][key]
         if group==1:
             helper=helpers[key]
@@ -298,12 +305,14 @@ def transform_keys(image,row,ins):
                     ins(helper+8)==('lea','eax, [eax + eax*2]') and
                     ins(helper+11)==('lea','eax, [ecx + eax*2]') and
                     ins(helper+14)==('shl','eax, 2') and
+                    ins(helper+27)==('mov',f'dword ptr [eax + 0xb49f00], {sample:#x}') and
                     ins(helper+67)==('mov',f'dword ptr [eax + 0xb4a318], {callback:#x}'),
                     'bad indexed position key callback')
         else:
-            require(ins(site+77)==('mov',f'dword ptr [{0xb4a318+4*i:#x}], {callback:#x}'),
+            require(ins(site+57)==('mov',f'dword ptr [{0xb49f00+4*i:#x}], {sample:#x}') and
+                    ins(site+77)==('mov',f'dword ptr [{0xb4a318+4*i:#x}], {callback:#x}'),
                     'bad rotation or scale key callback')
-        entries.update((factory,ctor,callback-BASE))
+        entries.update((factory,ctor,callback-BASE,sample-BASE))
     return sorted(entries)
 
 

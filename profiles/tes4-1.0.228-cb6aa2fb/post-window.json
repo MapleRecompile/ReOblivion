@@ -1252,7 +1252,7 @@
   {
     "kind": "transform-keys",
     "sourceRva": "0x00382286",
-    "evidence": "The three NiTransformData reads index separate six-slot blocks of the key and byte-width tables. Each of the 13 concrete reader registrations matches the CRT element stride and constructor. Rotation 4 constructs 72-byte XYZ records."
+    "evidence": "The three NiTransformData reads index separate six-slot blocks of the key and byte-width tables. Each of the 13 concrete reader registrations matches the CRT element stride and constructor. Rotation 4 constructs 72-byte XYZ records. The matching scalar, position and rotation interpolation tables start at 00B49F00, 00B49F18 and 00B49F30."
   },
   {
     "kind": "palette-objects",
