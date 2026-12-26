@@ -570,6 +570,10 @@ def sequence_bindings(image,row,ins):
     common=(0x7253b0,0x7276c0,0x727720,0x727730)
     methods=set()
     for name,table,expected in [
+            ('NiVisController',0xa42230,(0x818730,*common,0x7ddad0)),
+            ('NiTextureTransformController',0xa42518,(0x776ea0,0x776f80,*common[1:],0x7bbb70)),
+            ('NiPSysEmitterCtlr',0xa41608,(0x4a7af0,0x7b4ab0,0x764c10,0x7650a0,0x7650d0,0x764cb0)),
+            ('NiPSysGravityStrengthCtlr',0xa48e08,(0x4a7af0,0x7b4ab0,*common[1:],0x8121a0)),
             ('NiTransformController',0xa3ad38,(0x818730,*common,0x6ff730)),
             ('NiFlipController',0xa3f128,(0x73e000,*common,0x73df80)),
             ('NiMultiTargetTransformController',0xa3c828,
@@ -600,7 +604,8 @@ def blend_slots(image,row,ins):
             ins(0x3123d5)==('mov','ecx, dword ptr [eax + ebx + 8]') and
             ins(0x3123df)==('movzx','eax, byte ptr [eax + 0xc]') and
             ins(0x3123eb)==('call','dword ptr [edx + 0x9c]'),'bad blend slot calls')
-    for name,t in [('NiBlendFloatInterpolator',0xa40cb0),('NiBlendTransformInterpolator',0xa3d8b0)]:
+    for name,t in [('NiBlendFloatInterpolator',0xa40cb0),('NiBlendTransformInterpolator',0xa3d8b0),
+                   ('NiBlendBoolInterpolator',0xa44048)]:
         require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {t:#x}') and
                 [word(image.data,t-BASE+i) for i in (152,156,164)]==[0x725be0,0x725d00,0x7265a0],
                 'bad blend slot table')

@@ -1977,17 +1977,20 @@ class Evidence(unittest.TestCase):
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='sequence-bindings')
-        spans=[(0x2ffb08,0x2ffb0e),(0x33e740,0x33e746),(0x329cd4,0x329cda),
+        spans=[(0x374b98,0x374b9e),(0x3775ea,0x3775f0),(0x36521b,0x365221),(0x3aaa78,0x3aaa7e),
+               (0x2ffb08,0x2ffb0e),(0x33e740,0x33e746),(0x329cd4,0x329cda),
                (0x315070,0x31507a),(0x315107,0x31510f),(0x3151d2,0x3151da),
                (0x3151e5,0x3151f0),(0x315231,0x315250)]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return sequence_bindings(im,row,original_instructions(im,starts,mapping))
-        self.assertEqual(verify(image),[0x197010,0x2ff730,0x3253b0,0x3276c0,0x327720,0x327730,
-                                        0x329640,0x3296c0,0x329880,0x33df80,0x33e000,0x418730])
+        self.assertEqual(verify(image),[0xa7af0,0x197010,0x2ff730,0x3253b0,0x3276c0,0x327720,0x327730,
+                                        0x329640,0x3296c0,0x329880,0x33df80,0x33e000,0x364c10,
+                                        0x364cb0,0x3650a0,0x3650d0,0x376ea0,0x376f80,0x3b4ab0,
+                                        0x3bbb70,0x3ddad0,0x4121a0,0x418730])
         for at in (0x315076,0x31510e,0x3151d9,0x3151ec,0x31523e,0x31524c,0x63f1b4,
-                   0x63add0,0x63c8a4,0x33e009,0x33e013,0x33e01f,0x5eb469):
+                   0x6422c8,0x6425a4,0x641684,0x648ea0,0x63add0,0x63c8a4,0x33e009,0x33e013,0x33e01f,0x5eb469):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
@@ -1999,13 +2002,13 @@ class Evidence(unittest.TestCase):
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='blend-slots')
-        spans=[(0x312368,0x3123a1),(0x3123d2,0x3123f1),(0x35e948,0x35e94e),(0x323ce8,0x323cee)]
+        spans=[(0x38b3f8,0x38b3fe),(0x312368,0x3123a1),(0x3123d2,0x3123f1),(0x35e948,0x35e94e),(0x323ce8,0x323cee)]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return blend_slots(im,row,original_instructions(im,starts,mapping))
         self.assertEqual(verify(image),[0x325be0,0x325d00,0x3265a0])
-        for at in (0x312376,0x312391,0x31239a,0x3123a0,0x3123ed,0x640d48,0x63d954,
+        for at in (0x312376,0x312391,0x31239a,0x3123a0,0x3123ed,0x6440e0,0x640d48,0x63d954,
                    0x325bf9,0x325c10,0x325c1c):
             data=bytearray(image.data)
             data[at]^=1

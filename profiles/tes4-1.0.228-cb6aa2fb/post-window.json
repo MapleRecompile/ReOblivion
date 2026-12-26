@@ -1321,12 +1321,12 @@
   {
     "kind": "sequence-bindings",
     "sourceRva": "0x00315074",
-    "evidence": "Controller sequence matching compares the flip ID formatted with %d. It can attach a target, select a slot, get the interpolator, construct a blend and replace the slot. Only these six virtual offsets on the three known target classes are admitted."
+    "evidence": "Controller sequence matching compares the flip ID formatted with %d. It can attach a target, select a slot, get the interpolator, construct a blend and replace the slot. Only these six virtual offsets on the seven registered transform, flip, visibility, texture and particle target classes are admitted."
   },
   {
     "kind": "blend-slots",
     "sourceRva": "0x00312398",
-    "evidence": "Sequence binding calls blend slots +152 and +156 to add and remove the input by index. Both registered transform and float blend tables use +164 to grow their 24-byte input array."
+    "evidence": "Sequence binding calls blend slots +152 and +156 to add and remove the input by index. The registered transform, float and bool blend tables use +164 to grow their 24-byte input array."
   },
   {
     "kind": "pp-lighting-property",
