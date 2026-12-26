@@ -24,7 +24,7 @@ function absolute(name) {
   return root+'\\'+key(relative(tail));
 }
 
-export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalidation}={}) {
+export function profileServices(guest,{gameIni,mount,existingIni,saveIni,archiveInvalidation}={}) {
   const userKey=key(userIni);
   const userDir=userKey.slice(0,userKey.lastIndexOf('\\'));
   const template='Oblivion_default.ini';
@@ -75,9 +75,31 @@ export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalida
     }
     return personal.get(id);
   }
+  let saving;
+  function commit(bytes,thread,frame) {
+    if (saveIni) {
+      if (!saving) {
+        const op=saving={bytes,thread,sp:frame?.start};
+        op.ready=Promise.resolve().then(()=>saveIni(bytes.slice())).then(
+          ()=>{op.done=true;},
+          e=>{op.done=true;op.error=e?.name==='QuotaExceededError'?112:5;});
+      }
+      if (saving.thread!==thread || saving.sp!==frame?.start) return {eax:0,error:32};
+      if (!saving.done) return {pending:'io',ready:saving.ready};
+      const op=saving;
+      saving=undefined;
+      if (op.error) return {eax:0,error:op.error};
+      if (bytes.length!==op.bytes.length || !bytes.every((b,i)=>b===op.bytes[i]))
+        throw Error('changed INI request during commit');
+      bytes=op.bytes;
+    }
+    user=bytes;
+    personal=undefined;
+    return {eax:1};
+  }
   // Work on the per-session user copy only. Match the same first key as
   // lookup() and preserve every other line and its original terminator.
-  function writeSetting(section,item,value) {
+  function writeSetting(section,item,value,thread,frame) {
     if (!user || user.some(c=>!c || c>127) || /[\r\n]/.test(value) ||
         !/^[a-z0-9_ ]+$/i.test(section) || !/^[a-z0-9_ ]+$/i.test(item))
       return {pending:'unsupported profile write'};
@@ -95,9 +117,7 @@ export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalida
       lines[i]=line.slice(0,pos+1)+value+ending;
       const bytes=new TextEncoder().encode(lines.join(''));
       if (bytes.length>1048576) return {eax:0,error:112};
-      user=bytes;
-      personal=undefined;
-      return {eax:1};
+      return commit(bytes,thread,frame);
     }
     return {pending:'missing profile setting'};
   }
@@ -125,7 +145,7 @@ export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalida
       if (name==='WritePrivateProfileStringA') {
         try {
           if (absolute(text(d))!==userKey) return {pending:'outside personal INI'};
-          return writeSetting(text(a),text(b),text(c,true));
+          return writeSetting(text(a),text(b),text(c,true),thread,frame);
         } catch { return {pending:'invalid profile write'}; }
       }
       let path,target,directory=false;
@@ -148,9 +168,7 @@ export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalida
           ready??=load().catch(error=>{ready=undefined; throw error;});
           return {pending:'io',ready};
         }
-        user=data.slice();
-        personal=undefined;
-        return {eax:1};
+        return commit(data.slice(),thread,frame);
       }
       if (name==='GetFileAttributesA') {
         if (dirs.has(path)) return {eax:16};

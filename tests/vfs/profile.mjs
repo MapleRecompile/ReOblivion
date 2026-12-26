@@ -167,3 +167,28 @@ test('guest profile writes invalidate reads and change only the first existing u
   assert.deepEqual(write('0'),{eax:1});
   assert.deepEqual(snapshot(),existingIni);
 });
+
+test('durable writes resume once, failures preserve the previous personal INI',async()=>{
+  const existingIni=new TextEncoder().encode('[Gameplay]\nbGeneralSubtitles=0');
+  const writes=[];
+  const {kernel,put,snapshot}=fixture({existingIni,async saveIni(bytes){
+    writes.push(bytes);
+    if (writes.length===1) throw new DOMException('full','QuotaExceededError');
+  }});
+  const args=[put(0,'Gameplay'),put(1,'bGeneralSubtitles'),put(2,'1'),put(3,userIni)];
+  const write=(thread=1)=>kernel.call('WritePrivateProfileStringA',args,thread,{start:0x10000});
+  const first=write();
+  assert.equal(first.pending,'io');
+  assert.equal(write().ready,first.ready);
+  assert.deepEqual(write(2),{eax:0,error:32});
+  await first.ready;
+  assert.deepEqual(write(),{eax:0,error:112});
+  assert.deepEqual(snapshot(),existingIni);
+  await write().ready;
+  assert.deepEqual(snapshot(),existingIni);
+  assert.deepEqual(write(),{eax:1});
+  assert.equal(writes.length,2);
+  assert.deepEqual(snapshot(),writes[1]);
+  writes[1].fill(0);
+  assert.equal(snapshot().at(-1),49);
+});
