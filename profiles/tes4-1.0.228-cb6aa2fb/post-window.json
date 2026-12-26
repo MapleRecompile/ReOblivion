@@ -1441,5 +1441,10 @@
     "kind": "stream-writers",
     "sourceRva": "0x0031000D",
     "evidence": "After registration and the header, the stream enumerates the +1F0 array by its +1F8 count and calls slot 10 with the stream. Match the writer to each registered concrete table using the same constructor store, RTTI and load/link slots."
+  },
+  {
+    "kind": "stream-indices",
+    "sourceRva": "0x0030FE0D",
+    "evidence": "NiStream builds a 37-bucket temporary map of borrowed RTTI names and 16-bit type indices. Verify the insert callback on the live table and the pooled entry release shared with the destructor table."
   }
 ]

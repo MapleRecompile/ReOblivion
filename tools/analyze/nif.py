@@ -1037,3 +1037,33 @@ def stream_writers(image,row,ins):
         0x3af640:'NiPSysAgeDeathModifier',
         0x3b0aa0:'NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr',
         0x3e7610:'NiDirectionalLight'},10)
+
+
+def stream_indices(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x30fe0d and [ins(a) for a in (0x30fd8e,0x30fd9d,0x30fdb4,0x30fdbf,
+            0x30fdc3,0x30fdeb,0x30fdee,0x30fdfa,0x30fe03,0x30fe07,0x30fe08,0x30fe09,site,
+            0x2e3bd4,0x2e3bd6,0x2e3bd7,0x2e3bd8,0x2e3bda,0x2e3c0c)]==[
+        ('push','0x94'),('mov','dword ptr [esp + 0x24], 0x25'),('xor','eax, eax'),
+        ('mov','byte ptr [esp + 0x2c], al'),('mov','dword ptr [esp + 0x1c], 0xa3c5a8'),
+        ('call','dword ptr [edx + 4]'),('mov','edi, dword ptr [eax]'),('call','0x70d820'),
+        ('mov','ecx, dword ptr [esp + 0x28]'),('push','ecx'),('push','edi'),
+        ('lea','ecx, [esp + 0x24]'),('call','0x6e3b90'),('mov','eax, dword ptr [esi]'),
+        ('push','ebx'),('push','edi'),('mov','ecx, esi'),('call','dword ptr [eax + 0xc]'),
+        ('call','dword ptr [eax + 0xc]')],'bad type index map')
+    require([ins(a) for a in (0x30ffaa,0x30e0ee,0x30e0fe,0x460f15,0x460f17,0x460f18,0x460f1a)]==[
+        ('call','0x70e090'),('mov','dword ptr [edi], 0xa3c42c'),('call','0x860ee0'),
+        ('mov','edx, dword ptr [esi]'),('push','edi'),('mov','ecx, esi'),
+        ('call','dword ptr [edx + 0x18]')],'bad index map cleanup')
+    require(word(image.data,0x63c5b4)==0x70e140 and
+            word(image.data,0x63c5c0)==word(image.data,0x63c444)==0x70e050,'bad index methods')
+    def decode(start,end):
+        return {a-BASE:(m,x) for a,_,m,x in image.md.disasm_lite(image.data[start:end],BASE+start)}
+    put=decode(0x30e140,0x30e1be)
+    free=decode(0x30e050,0x30e087)
+    require([put.get(a) for a in (0x30e140,0x30e145,0x30e1af,0x30e1b4,0x30e1b7,0x30e1bb)]==[
+        ('mov','al, byte ptr [ecx + 0x10]'),('je','0x70e1a7'),('mov','dx, word ptr [esp + 0xc]'),
+        ('mov','dword ptr [eax + 4], ecx'),('mov','word ptr [eax + 8], dx'),('ret','0xc')]
+        and free.get(0x30e05a)==('mov','word ptr [esi + 8], 0')
+        and free.get(0x30e078)==('mov','dword ptr [0xad7ef0], esi'),'bad pooled type index')
+    return [0x30e050,0x30e140]
