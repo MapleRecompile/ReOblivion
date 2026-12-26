@@ -66,6 +66,8 @@ if (forms || process.argv.includes('--mock-renderer')) {
     build.presents=0;
     const frame=build.frames={colorClears:0,depthStencilClears:0,draws:0,scissored:0};
     const {clear,drawIndexed}=target;
+    let lastDraw=0;
+    frame.menu=[];
     target.clear=(...args)=>{
       const result=clear(...args);
       if (args[0]&1) frame.colorClears++;
@@ -80,7 +82,12 @@ if (forms || process.argv.includes('--mock-renderer')) {
       }
       return result;
     };
-    target.present=()=>++build.presents>=180?{pending:'trace presentation limit'}:0;
+    target.present=()=>{
+      if (build.graphUnavailable?.length && frame.menu.length<12)
+        frame.menu.push([build.presents+1,frame.draws-lastDraw,frame.colorClears]);
+      lastDraw=frame.draws;
+      return ++build.presents>=180?{pending:'trace presentation limit'}:0;
+    };
   }
   if (forms || process.argv.includes('--d9wg')) {
     const {localShaders}=await import('./display_fixture.mjs');
