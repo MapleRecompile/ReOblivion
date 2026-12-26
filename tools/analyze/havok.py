@@ -879,3 +879,26 @@ def malleable_methods(image,row,ins):
                 ('mov','dword ptr [esi + 8], ecx'),('mov','dword ptr [esi + 0xc], eax'),
                 ('pop','esi'),('ret','4')],'bad malleable child layout')
     return sorted(methods)
+
+
+def simple_phantom(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x31a648 and ins(0x3d3838)==('mov','dword ptr [esi], 0xa4bdd8') and
+            [ins(r) for r in (site-5,site-3,site-2,site)]==[
+                ('mov','edx, dword ptr [esi]'),('push','eax'),('mov','ecx, esi'),
+                ('call','dword ptr [edx + 8]')],'bad phantom shape dispatch')
+    t=0x64bdd8
+    slots=(0x7d3b90,0x7d3ab0,0x753570,0x753440,0x63a1d0,0x753540,0x7d3a60,0x7d3750,
+           0x7d3790,0x7d38c0,0x463110,0x7d3b10,0x7d34c0,0x7d3630,0x7d36c0)
+    require(inside(RDATA,t,109) and all(inside(TEXT,m-BASE) and word(image.data,t+4*i)==m
+            for i,m in enumerate(slots)) and all(image.data.startswith(s+b'\0',t+k)
+            for k,s in [(60,b'OverlapPtr'),(72,b'SimplePhantm'),(88,b'hkSimpleShapePhantom')]),
+            'bad simple phantom methods or names')
+    require(code(image,0x7535e1,0x7535f3)==[
+                ('mov','eax, dword ptr [esp + 0x14]'),('mov','dword ptr [esi + 0x14], eax'),
+                ('cmp','word ptr [eax + 4], 0'),('je','0x7535f3'),('inc','word ptr [eax + 6]')]
+            and code(image,0x753604,0x75360b)==[('mov','ecx, esi'),('call','0x7c6a50')]
+            and code(image,0x753647,0x753653)==[
+                ('mov','eax, 1'),('pop','esi'),('add','esp, 0xc'),('ret','4')],
+            'bad phantom shape replacement')
+    return sorted(m-BASE for m in slots)

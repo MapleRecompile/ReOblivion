@@ -1735,5 +1735,10 @@
     "kind": "havok-malleable",
     "sourceRva": "0x00390331",
     "evidence": "Two 24-byte derived allocations and the base destructor identify adjacent nine-slot constraint tables. Slot 8 at 0x810c57 delegates to the child and adds 64 schema bytes and two results."
+  },
+  {
+    "kind": "havok-simple-phantom",
+    "sourceRva": "0x0031A648",
+    "evidence": "The caller passes the replacement shape in slot 2. The reachable 7D3838 constructor and OverlapPtr, SimplePhantm and hkSimpleShapePhantom strings delimit the fifteen entries including the verified slot 5 bounds query."
   }
 ]
