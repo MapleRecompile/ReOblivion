@@ -5,7 +5,7 @@ import {verifyWinMain} from './winmain.mjs';
 import {ioMetrics} from '../../tools/perf/metrics.mjs';
 
 try {
-  const {layout,imports,file,engine,assets,archive,loadIcon,throughWindow}=await (await fetch('/profile')).json();
+  const {layout,imports,file,engine,assets,archive,loadIcon,throughWindow,devices}=await (await fetch('/profile')).json();
   const events=[];
   const start=performance.now();
   const {instance,mount,assetsStats}=await streamedClient({
@@ -21,7 +21,9 @@ try {
   const compiled=performance.now();
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
-  const result=loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
+  const result=devices?await (await import('./input_boundary.mjs')).verifyInput(
+    instance.exports,layout,imports,mount,true,true)
+    :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
   const end=performance.now();

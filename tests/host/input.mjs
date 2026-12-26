@@ -8,4 +8,4 @@ const imports=await config('profiles/tes4-1.0.228-cb6aa2fb/imports.json');
 const {instance}=await WebAssembly.instantiate(await readFile('build/post/oblivion.wasm'),{});
 const {mount}=await imageProfile(process.env.REOBLIVION_IMAGE);
 console.log(JSON.stringify(await verifyInput(instance.exports,layout,imports,mount,
-  !process.argv.includes('--vanilla'))));
+  !process.argv.includes('--vanilla'),process.argv.includes('--devices'))));

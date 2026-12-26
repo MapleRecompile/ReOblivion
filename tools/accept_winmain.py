@@ -110,12 +110,14 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='load-icon-streamed.json'
         if meta['throughWindow']:
             name='window-streamed.json'
+        if meta['devices']:
+            name='devices-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
-def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False):
-    load_icon=load_icon or window
+def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False, devices=False):
+    load_icon=load_icon or window or devices
     archive=archive or load_icon
     wasm=build/'oblivion.wasm'
     def config(name):
@@ -126,7 +128,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         require(packed,'archive checkpoint requires --packed')
         layout=json.loads((ROOT/'generated/post/initializers/initializers.json').read_bytes())['layout']
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
-                            throughWindow=window)).encode()
+                            throughWindow=window,devices=devices)).encode()
     reads=[]
 
     def template():
@@ -146,6 +148,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         paths+=['tests/host/archive.mjs','web/vfs/plugins.mjs']
     if load_icon:
         paths+=['tests/host/archives.mjs']
+    if devices:
+        paths+=['tests/host/input_boundary.mjs']
     for name in paths:
         path=ROOT/name
         require(not path.is_symlink() and path.resolve()==path,'unexpected module path')
@@ -158,6 +162,9 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         expected=dict(stop='LoadIconA',archives=6,archiveBytes=6316032,waits=19,pluginListBytes=14)
     if window:
         expected.update(stop='DirectInput8Create',callbacks=7,client=[320,240])
+    if devices:
+        expected=dict(stop='ole32.dll!CoInitialize',callbacks=2,methods=9,audioMethods=7,
+                      keyboardBytes=256,keyboardBuffer=32,mouseBytes=20)
     if packed:
         with TemporaryDirectory() as tmp:
             return packed_check(Path(tmp),wasm,image,chrome,report,routes,profile,expected)
@@ -181,7 +188,8 @@ if __name__=='__main__':
     target.add_argument('--archive',action='store_true')
     target.add_argument('--load-icon',action='store_true')
     target.add_argument('--window',action='store_true')
+    target.add_argument('--devices',action='store_true')
     args=cli.parse_args()
     if not args.build:
-        args.build=ROOT/('build/post' if args.archive or args.load_icon or args.window else 'build/refined')
-    check(args.build,args.image,args.chrome,args.report,args.packed,args.archive,args.load_icon,args.window)
+        args.build=ROOT/('build/post' if args.archive or args.load_icon or args.window or args.devices else 'build/refined')
+    check(args.build,args.image,args.chrome,args.report,args.packed,args.archive,args.load_icon,args.window,args.devices)

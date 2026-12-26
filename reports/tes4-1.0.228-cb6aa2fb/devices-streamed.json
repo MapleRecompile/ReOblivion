@@ -1,0 +1,61 @@
+{
+  "assetCacheBytes": 6570430,
+  "assetEncodedBytes": 2257098,
+  "assetIndexBytes": 135136,
+  "assetRanges": 51,
+  "assetRawBytes": 6435294,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 308,
+    "catalog": "7c2c0af2e7dd84a1454d3bae07c8dec81f2ed8db9433a7f6ced93d19424d4a7c",
+    "catalogBytes": 44591,
+    "encodedBytes": 15811817,
+    "objects": 1,
+    "wasmBytes": 80499587,
+    "wasmSha256": "10c26309baaeb1feb2271bcb42c2956ff64c51fc9c0841da2bb4f2ebce2a0f22"
+  },
+  "io": {
+    "arrived": {
+      "bytes": 18267622,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 220542,
+          "peakBytes": 311203,
+          "samples": 122
+        },
+        "1000": {
+          "p95Bytes": 1796404,
+          "peakBytes": 1917048,
+          "samples": 113
+        },
+        "30000": {
+          "p95Bytes": null,
+          "peakBytes": 18267622,
+          "samples": 0
+        },
+        "5000": {
+          "p95Bytes": 8326247,
+          "peakBytes": 8394413,
+          "samples": 73
+        }
+      }
+    },
+    "engineMs": 9745,
+    "peakInFlightBytes": 131072,
+    "startupMs": 2514,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 198707,
+  "maxRange": 131072,
+  "profile": "balanced",
+  "ranges": 375,
+  "result": {
+    "audioMethods": 7,
+    "callbacks": 2,
+    "keyboardBuffer": 32,
+    "keyboardBytes": 256,
+    "methods": 9,
+    "mouseBytes": 20,
+    "stop": "ole32.dll!CoInitialize"
+  }
+}
