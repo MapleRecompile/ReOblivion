@@ -12,6 +12,10 @@ from tools.image.resources import _bsa, _File
 from tools.image.source import open_source
 
 LIMIT = 4096
+DIRECTORY_VERSIONS = {
+    b'NetImmerse': (b'10.0.1.2',),
+    b'Gamebryo': (b'10.1.0.106', b'10.2.0.0', b'20.0.0.4', b'20.0.0.5'),
+}
 
 
 def type_names(data):
@@ -19,10 +23,10 @@ def type_names(data):
     if not separator:
         raise ValueError('missing header')
     family, _, version = header.partition(b' File Format, Version ')
-    if family == b'NetImmerse':
-        return None
-    if family != b'Gamebryo' or version not in (
-            b'10.1.0.106', b'10.2.0.0', b'20.0.0.4', b'20.0.0.5'):
+    legacy = family == b'NetImmerse'
+    if legacy and version in (b'3.3.0.13', b'4.0.0.2'):
+        return None  # Names are interleaved with the objects in these formats.
+    if version not in DIRECTORY_VERSIONS.get(family, ()):
         raise ValueError('unknown mesh version')
     if body[:4] != bytes(map(int, version.split(b'.')))[::-1]:
         raise ValueError('version mismatch')
@@ -31,10 +35,14 @@ def type_names(data):
         if body[pos:pos+1] != b'\x01':
             raise ValueError('expected little endian')
         pos += 1
-    user, blocks, _ = struct.unpack_from('<III', body, pos)
-    if user not in (10, 11):
-        raise ValueError('unexpected user version')
-    pos += 12
+    if legacy:
+        blocks, = struct.unpack_from('<I', body, pos)
+        pos += 8
+    else:
+        user, blocks, _ = struct.unpack_from('<III', body, pos)
+        if user not in (10, 11):
+            raise ValueError('unexpected user version')
+        pos += 12
     for _ in range(3):
         pos += 1 + body[pos]
     count, = struct.unpack_from('<H', body, pos)
@@ -63,6 +71,8 @@ def audit(source):
         raise ValueError('missing registration evidence')
     counts = {'nif': Counter(), 'kf': Counter()}
     types, missing = Counter(), Counter()
+    legacy = Counter()
+    legacy_tables = []
     for name, offset, length, packed in sorted(entries, key=lambda row: row[1]):
         if not name.endswith((b'.nif', b'.kf')):
             continue
@@ -77,14 +87,22 @@ def audit(source):
             names = type_names(data)
         except (ValueError, IndexError, struct.error, zlib.error) as error:
             raise ValueError(f'{name!r} at {offset}: {error}') from error
-        if names is None:
-            totals['legacySkipped'] += 1
+        if data.startswith(b'NetImmerse '):
+            legacy[data.split(b'\n', 1)[0].split()[-1].decode('ascii')] += 1
+            if names is None:
+                totals['inlineNamesSkipped'] += 1
+            else:
+                # Keep legacy naming separate from the modern factory inventory.
+                totals['legacyTables'] += 1
+                legacy_tables.append(dict(path=name.decode('ascii'), declared=len(names),
+                                          unmatched=sorted(names-reviewed)))
             continue
         types.update(names)
         gap = names - reviewed
         totals['incomplete' if gap else 'declaredTypesCovered'] += 1
         missing.update(gap)
-    return dict(prefixLimit=LIMIT, files=counts, declared=len(types),
+    return dict(prefixLimit=LIMIT, files=counts, legacyVersions=legacy, legacyTables=legacy_tables,
+                declared=len(types),
                 registered=len(types.keys() & reviewed), missing=dict(sorted(
                     missing.items(), key=lambda pair: (-pair[1], pair[0]))))
 

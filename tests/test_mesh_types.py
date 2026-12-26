@@ -19,6 +19,16 @@ class MeshTypeTests(unittest.TestCase):
                 type_names(data[:-1])
         self.assertIsNone(type_names(b'NetImmerse File Format, Version 4.0.0.2\n'))
 
+    def test_legacy_type_directory(self):
+        header = b'NetImmerse File Format, Version 10.0.1.2\n'
+        header += bytes([2,1,0,10]) + struct.pack('<II', 4, 3) + b'\x01\0'*3
+        data = header + struct.pack('<HI', 1, 6) + b'NiNode'
+        self.assertEqual(type_names(data), {'NiNode'})
+        for bad in [data[:-1], data.replace(b'10.0.1.2', b'10.0.1.3'),
+                    data.replace(b'10.0.1.2', b'11.0.0.0')]:
+            with self.assertRaises(ValueError):
+                type_names(bad)
+
     @unittest.skipUnless(os.getenv('REOBLIVION_IMAGE'), 'optional local image')
     def test_mesh_archive(self):
         with open_source(Path(os.environ['REOBLIVION_IMAGE']), image=True) as source:
@@ -31,4 +41,9 @@ class MeshTypeTests(unittest.TestCase):
             counts = result['files'][ext]
             self.assertEqual(sum(counts.values()), total)
             self.assertEqual(counts['declaredTypesCovered'], covered)
-        self.assertEqual(result['files']['nif']['legacySkipped'], 6)
+        self.assertEqual(result['files']['nif']['inlineNamesSkipped'], 5)
+        self.assertEqual(result['files']['nif']['legacyTables'], 1)
+        self.assertEqual(result['legacyVersions'], {'4.0.0.2':4, '3.3.0.13':1, '10.0.1.2':1})
+        legacy, = result['legacyTables']
+        self.assertEqual(legacy['declared'], 16)
+        self.assertEqual(legacy['unmatched'], ['BSKeyframeController','NiKeyframeData'])
