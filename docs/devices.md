@@ -15,17 +15,19 @@ node tests/host/input.mjs --devices
 node tests/host/input.mjs --graphics
 node tests/host/input.mjs --graphics --bc
 node tests/host/input.mjs --graphics --vanilla
+node tests/host/input.mjs --mock-display --vanilla
 ```
 
-最后一个命令省略 Plugins.txt。默认只列出 Oblivion.esm。两种配置均能到达创建请求，尚未验证加载 Mod 后的实际画面或存档。
+末两条命令省略 Plugins.txt。`--mock-display` 使用 Node 测试替身检查异步分配、返回栈和表面描述，无法验证 GPU。默认只列出 Oblivion.esm。两种配置均能到达创建请求，尚未验证加载 Mod 后的实际画面或存档。
 
-浏览器需要[打包和解码依赖](browser-assets.md)。前三个测试中只有最后一个使用游戏文件。报告仅保存计数、参数与摘要。加 `--report` 会替换对应报告。
+浏览器需要[打包和解码依赖](browser-assets.md)。前两条 Python 命令使用合成数据，后两条读取本地游戏。报告仅保存计数、参数与摘要。加 `--report` 会替换对应报告。
 
 ```sh
 chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 .venv/bin/python -m tools.accept_input --chrome "$chrome"
 .venv/bin/python -m tools.accept_graphics --chrome "$chrome"
 .venv/bin/python -m tools.accept_winmain --chrome "$chrome" --image "$REOBLIVION_IMAGE" --packed --graphics
+.venv/bin/python -m tools.accept_winmain --chrome "$chrome" --image "$REOBLIVION_IMAGE" --packed --display
 ```
 
 ## 执行顺序及验收边界
@@ -40,4 +42,15 @@ chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 输入测试覆盖[获取设备](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ee417818(v=vs.85))、失焦、按键扫描码、相对位移、滚轮、查看缓冲与溢出。浏览器测试通过 `attachInput` 验证画布焦点和事件转发。原版启动到此仍未获取设备，尚需将输入、窗口消息和游戏主循环一起验证。
 
-[WebGPU 读回测试](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)组合两种颜色格式和两种深度格式，执行 20 次合成绘制，核对 256 个像素，覆盖遮挡、字形覆盖率混合、BC1 采样和二次采样渲染目标。本机 Chrome 支持 BC，Node 的 `--bc` 只模拟这个能力开关。探测结束即释放设备。后续 G1.1 还需为原版调用创建实际设备，验证交换链、Reset 和 Present，再开始统计游戏帧时间。
+[WebGPU 读回测试](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)组合两种颜色格式和两种深度格式，执行 20 次合成绘制，核对 256 个像素，覆盖遮挡、字形覆盖率混合、BC1 采样和二次采样渲染目标。本机 Chrome 支持 BC，Node 的 `--bc` 只模拟这个能力开关。独立画布测试在 640×480 和 800×600 两种尺寸分别清屏、只清深度、只清模板、呈现，再回读右下像素。实际值为 ff123456 和 fffedcba。两种尺寸都验证了 BGRA 顺序与不透明输出。
+
+## G1.1 设备与首个颜色表面
+
+`--display` 在上述创建请求处连接同一块通过探测的 GPUDevice。回环 Worker 创建 OffscreenCanvas，不改变用户的实际桌面、屏幕模式和系统音量。仅接受这里观测过的全屏参数组合和已枚举尺寸。首个窗口的初始客户区是 320×240，后缓冲尺寸来自原版的 [D3DPRESENT_PARAMETERS](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dpresent-parameters)。
+
+1. 读取参数并检查输出地址。分配 BGRA8 颜色纹理和 depth24plus-stencil8 深度模板纹理，在 GPU 返回分配结果前保留客体的 PC、栈和输出值。再次调度相同调用，成功后写回设备指针，原版调用者继续执行。
+2. 客体查询设备能力、增加设备引用、通过 [GetRenderTarget](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-getrendertarget) 获取槽 0，在 006D2CC0 调用 GetDesc。颜色表面为 X8R8G8B8、默认资源池、640×480、无 MSAA。[Chrome 结果](../reports/tes4-1.0.228-cb6aa2fb/display-streamed.json)停在该次调用返回之后。此时尚无原版绘制或 Present。
+3. 同一后缓冲经设备或隐式交换链取得时共用对象。外部持有交换链或任一表面时禁止重置。单元测试用 `node --test tests/host/d3d9.test.mjs` 检查引用计数、错误参数、丢失状态、[同线程 Reset](https://learn.microsoft.com/en-us/windows/win32/api/d3d9/nf-d3d9-idirect3ddevice9-reset)、场景顺序和输出保护。调用未支持的设备槽会保留现场，不会返回成功。
+4. 当前只覆盖全目标清屏与无裁剪呈现。颜色目标跨事件循环保留，Present 时才取得 [当前画布纹理](https://developer.mozilla.org/en-US/docs/Web/API/GPUCanvasContext/getCurrentTexture)并提交拷贝。仍须验证真实游戏的状态切换、绘制、交换链同步和丢失后的资源恢复。
+
+在 Node 测试替身下继续运行，下一处未翻译目标为 006C7090。观察到 006D2D1B 从全局对象 00AE8000 取到虚表 00A36BF0 的偏移 0x9C，返回地址 006D2D21。下次补译需要同时检查构造函数写表、虚调用和返回指令。不能只将观测到的 PC 添加到函数列表。

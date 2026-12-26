@@ -8,7 +8,7 @@
 
 [1 GiB 试验版本](docs/host.md#h1-首次设备调用)已从原版入口读取六个 BSA 的目录数据，创建虚拟窗口，并完成七次原版窗口回调。三次独立 Node 冷启动、一次无插件列表对照和 Chrome Worker 均到达 [DirectInput8Create](reports/tes4-1.0.228-cb6aa2fb/first-device.json)。到这里本机回环[传输了约 17.42 MiB](reports/tes4-1.0.228-cb6aa2fb/window-streamed.json)，其中压缩资源页约 2.15 MiB。
 
-在此基础上，[设备初始化](docs/devices.md)已通过键鼠配置、主声缓冲与监听器初始化、显卡枚举。Node 和 Chrome Worker 都执行到原版请求创建 640×480 的 D3D9 设备。最新[分块测试](reports/tes4-1.0.228-cb6aa2fb/graphics-streamed.json)冷读 17.42 MiB，热读新增 0 B。当前只核对了创建参数，独立 WebGPU 测试使用合成画面。
+在此基础上，[设备初始化](docs/devices.md)已通过键鼠配置、主声缓冲与监听器初始化、显卡枚举。Chrome Worker 已在 WebGPU 上为原版程序创建 640×480 的 D3D9 设备，并返回首个渲染目标的描述。[分块测试](reports/tes4-1.0.228-cb6aa2fb/display-streamed.json)冷读 17.42 MiB，热读同一批资源新增 0 B。清屏、呈现和尺寸切换目前使用独立测试画面。
 
 在已经生成下文的 A4 基线、完成环境配置后运行以下命令。
 

@@ -74,3 +74,5 @@ npm ci --prefix tools/pack/worker --ignore-scripts --no-audit --no-fund
 | [CreateDevice](../reports/tes4-1.0.228-cb6aa2fb/graphics-streamed.json) | 15,805,164 | 2,257,098 | 198,707 | 18,260,969 | 311,456 | 1,984,952 |
 
 表中单位为字节。两次都发出 375 个 Range，其中资源 51 个，单次最多 128 KiB。热读相同前缀新增 0 B。显卡检查先运行独立 WebGPU 探测再计时，引擎与目录 9.883 秒，之后 2.561 秒到达创建请求。耗时包含本机调度。未计 JS、解码器、HTTP 头和测试配置。实际 R2 往返时间、缓存命中率、进城或快速旅行时的流量仍待测量。
+
+[创建 WebGPU 设备并取得颜色表面](../reports/tes4-1.0.228-cb6aa2fb/display-streamed.json)使用 `--display`。此处和 `--graphics` 使用同一 Wasm，均传输 18,260,969 B，资源 Range 仍为 51 个。滚动 100 ms 和 1 s 峰值分别为 303,214 B 和 1,933,162 B。引擎与目录用时 9.825 秒，之后 2.578 秒到达首次 GetDesc。实测未预取游戏场景，并未覆盖玩家移动时的持续带宽。
