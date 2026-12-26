@@ -1,3 +1,4 @@
+import {menuSnapshot} from './hud_snapshot.mjs';
 import {mockDisplay} from './display_fixture.mjs';
 import {createHash} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
@@ -101,8 +102,10 @@ for (let slice=0;slice<(forms?45000:8192);slice++) {
 mark('stop');
 if (forms) {
   const {startVA,endVA}=layout.regions.heap;
-  build.hud=(await import('./hud_snapshot.mjs')).hudSnapshot(runtime.guest,
+  const menus=menuSnapshot(runtime.guest,
     [{base:Number(startVA),size:Number(endVA)-Number(startVA)}]);
+  build.hud=menus.filter(m=>m.menuId===1004);
+  build.menus=menus.filter(m=>m.menuId!==1004);
 }
 const trail=Array.from({length:Math.min(serial,history.length)},(_,i)=>
   history[(Math.max(0,serial-history.length)+i)%history.length]);

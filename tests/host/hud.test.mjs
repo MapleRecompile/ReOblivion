@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {hudSnapshot} from '../../tools/hud_snapshot.mjs';
+import {menuSnapshot} from '../../tools/hud_snapshot.mjs';
 
 test('HUD requires reciprocal menu ownership and unique descendants',()=>{
   const mem=new Uint32Array(0x20000/4);
@@ -20,12 +20,20 @@ test('HUD requires reciprocal menu ownership and unique descendants',()=>{
   put(tile+16,root);
   put(tile+128+16,tile);
   const pool={base:0x10000,size:0x4000};
-  const report=()=>hudSnapshot(guest,[pool,pool]);
+  const report=()=>menuSnapshot(guest,[pool,pool]);
   assert.deepEqual(report(),[{menuId:1004,bound:[1,91]}]);
+  for (const [table,id] of [[0xa291a4,1044],[0xa29694,1015],[0xa28a9c,1007]]) {
+    put(menu,table);
+    assert.deepEqual(report(),[]);
+    put(menu+32,id);
+    assert.deepEqual(report(),[{menuId:id,bound:id===1007?[]:[2]}]);
+  }
+  put(menu,0xa284c4);
+  put(menu+32,1004);
   put(tile+16,tile+128);
   assert.deepEqual(report(),[{menuId:1004,bound:[]}]);
   put(root+0x44,menu+4);
   assert.deepEqual(report(),[]);
   put(root+0x44,menu);
-  assert.deepEqual(hudSnapshot(guest,[{base:menu,size:88},{base:menu,size:0xffffffff}]),[]);
+  assert.deepEqual(menuSnapshot(guest,[{base:menu,size:88},{base:menu,size:0xffffffff}]),[]);
 });
