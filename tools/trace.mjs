@@ -164,7 +164,7 @@ for (let slice=0;slice<sliceLimit;slice++) {
     if (stop.pc!==newGame.result.entry || stop.reason!=='budget') throw Error('New Game stop mismatch');
     // Charge the loading trace separately from startup and dialog input.
     // This transition is observed only once. Keep the presentation cap.
-    sliceLimit=slice+1+45000;
+    sliceLimit=slice+1+75000;
     build.startPresent=build.presents;
     pages.startDemand();
     newGame.continueRun({noWorldFX});
