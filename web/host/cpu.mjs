@@ -9,6 +9,7 @@ export function resumeQuery(w,registers,time,pc,reason) {
     switch (registers[0]) {
       case 0: result=[1,vendor.getUint32(8,true),vendor.getUint32(4,true),vendor.getUint32(0,true)]; break;
       case 1: result=[0x000006a0,0,features,0]; break;
+      case 0x80000000: result=[0,0,0,0]; break; // No extended feature leaves in this fixture.
       default: return false;
     }
   } else if (reason===6) {
