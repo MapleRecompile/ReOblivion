@@ -108,7 +108,7 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs \
 
 ## 读取第一个真实归档
 
-当前 `post` 在 1 GiB 试验布局上补译 739 个入口，共 278,364 个。该布局使用固定的 Wasm 线性内存，下载量和常驻物理内存需分别测量。512 MiB 候选仍用于复测首次窗口查询。补译工具变更后已重新导出三个派生快照，并逐项比对生成文件。清单中的生成器及父清单摘要会更新，较早的独立编译报告保留当时的清单摘要。
+最初到达本节检查点的 `post` 在 1 GiB 试验布局上补译 739 个入口，共 278,364 个。该布局使用固定的 Wasm 线性内存，下载量和常驻物理内存需分别测量。512 MiB 候选仍用于复测首次窗口查询。补译工具变更后已重新导出三个派生快照，并逐项比对生成文件。清单中的生成器及父清单摘要会更新，较早的独立编译报告保留当时的清单摘要。
 
 完成上面的构建后，在仓库根目录运行以下回归。前两条均从真实入口进入。最后一条用于定位检查点以后的首个缺口。
 
@@ -121,8 +121,43 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json --
 
 1. 在 00402323 记录 24 个池成功预留。记录到 305 次整数配置查询和 277 次字符串配置查询。安装注册表键在本实例中打开和关闭一次。未找到 ArchiveInvalidation.txt。
 2. 原版试验保留缺失的 Plugins.txt。第二种试验将[经过预检的主文件列表](mod-preview.md)提供给客体，游戏通过 ReadFile 实际读到 14 字节。两种配置均先在游戏根目录查找归档，再访问 Data 下的 Oblivion - Meshes.bsa。
-3. 在 0042D1A9 经成员指针调用 0042EB50，逻辑读取 36 字节。CRT 在 0096F542 读入 256 KiB。宿主按序取两段 128 KiB，在同一线程按原参数重试后才提交客体缓冲、读取长度和文件游标。模拟第二段短读，验证失败后可从原位置重试。仅覆盖当前同步只读打开模式，单次客体读超过 1 MiB 会保留现场。
+3. 在 0042D1A9 经成员指针调用 0042EB50，逻辑读取 36 字节。CRT 在 0096F542 读入 256 KiB。宿主按序取两段 128 KiB，在同一线程按原参数重试后才提交客体缓冲、读取长度和文件游标。模拟第二段短读，验证失败后可从原位置重试。仅覆盖当前同步只读打开模式，待提交的数据共用 16 MiB 暂存预算，超限会保留现场。
 4. 游戏检查 BSA 签名和版本，按 524 条目录记录申请空间。回归在 0042D211 检查 EBX 和分配结果。Node 启用主文件列表连续三次通过，Chrome Worker 使用同一个验证函数。[网络实测](browser-assets.md)单列压缩页与索引。
-5. 放开检查点后的首个缺失目标为 0042A4E0。下一步核对 0042D211 传入的构造函数和 004010A2 的间接调用，再补译目录数组初始化。尚未完成遍历目录、加载场景或渲染。
+5. 现已核对 0042D211 和 0042D3A6 传入的构造函数 0042A4E0，以及 004010A2 的间接调用。测试覆盖 0、1、2、524 和 4096 个元素，检查哈希字段、数组两端、保存的寄存器和返回栈。
 
 本地 Node 诊断按镜像锁定的文件名、长度、FAT 时间及挂载时文件身份解析区间。INI 另核对 SHA-256。独立的 Node 区间诊断未重算整个 ESM 和 BSA 的摘要。浏览器验收在打包时对选中文件核对完整摘要，读取时再核对索引与页摘要。
+
+## H1 首次设备调用
+
+当前 `post` 在 1 GiB 布局上增加 808 个入口，合计 278,433 个入口、211 个 C++ 分片。沿用上文的导出和构建命令。如果保留了早期快照，先将旧的 `generated/post` 与 `build/post` 归档到不同位置，避免覆盖。
+
+在仓库根目录运行以下命令。浏览器使用[分块启动验证](browser-assets.md)的依赖。独立运行 Node 时可以省略 `--browser-report`。验证本地新版本时，先重新生成同一 Wasm 的浏览器报告。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+node tests/host/archive_array.mjs
+node tests/host/window_class.mjs
+node tests/host/callbacks.mjs
+node tests/host/load_icon.mjs --window
+.venv/bin/python -m tools.accept_winmain --packed --window --report \
+  --image "$REOBLIVION_IMAGE" --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+.venv/bin/python -m tools.accept_startup --image "$REOBLIVION_IMAGE" \
+  --browser-report reports/tes4-1.0.228-cb6aa2fb/window-streamed.json
+```
+
+[独立进程结果](../reports/tes4-1.0.228-cb6aa2fb/first-device.json)记录三次带主文件列表的冷启动。每次都从新进程编译和实例化 Wasm。另一次不提供 Plugins.txt，核对相同设备调用和线程现场。脚本检查浏览器报告与 Node 使用同一份 Wasm，对比检查点、I/O 等待、回调次数和窗口尺寸。两端共用的验证器还检查入口参数和返回栈。未做同版 Windows 原机对照。
+
+| 阶段 | 已核对的行为 |
+|---|---|
+| 归档 | 六个 BSA 的版本、目录数和条目数匹配 S1。游戏依次要求连续的目录前缀，共 6,316,032 字节。模板和归档共挂起 19 次。每次恢复前核对 PC、ESP 和参数。 |
+| 元数据 | 六次 FindFirstFileA 与 FindClose 配对。目录视图与读句柄使用同一个挂载。FAT 修改时间按 UTC 解释，插件预览可覆盖虚拟修改时间。尚未实现完整的 DOS 通配符、短文件名和系统时区规则。 |
+| 类注册 | 从已映射的 PE 资源表解析组 101 和对应的 32×32 图标。在 0040E34F 写入窗口过程 00405B00，经 RegisterClassA 注册。使用 96 dpi 测试边框参数，326×264 外框对应 320×240 客户区。 |
+| 窗口消息 | CreateWindowExA 发起七次同步回调，依次为 WM_GETMINMAXINFO、WM_NCCREATE、WM_NCCALCSIZE、WM_CREATE、WM_SHOWWINDOW、WM_SIZE、WM_MOVE。每次执行原版窗口过程和导入的 DefWindowProcA。只实现启动所需消息和虚拟桌面状态。 |
+| 线程 | 观察到 DuplicateHandle 传入空的源进程句柄，按失败处理。仅消费格式匹配的 MSVC 调试器线程命名通知，记录线程名 Main。其他异常保留现场。 |
+| 设备 | 最初未实现的入口是 dinput8.dll 的 DirectInput8Create，来源块 006A1E30，返回地址 00403D2C，ESP 为 051FF6B4，版本 0x0800，接口为 IDirectInput8A。窗口对象仍在构造中，核对从实例字段读取的 HWND。 |
+
+同步回调把挂起的导入帧和完整 CPU 状态保存在宿主，实参和临时结构放在客体栈上。普通执行循环处理回调内的导入和预算让出。返回时检查非易失寄存器、调用栈、方向标志和 SEH 链，再恢复调用者。嵌套测试还注入一次原调用帧损坏，确认无法继续提交。
+
+`tools/trace.mjs` 不设置设备检查点，报告首个实际停点、构建及 ABI 摘要、初始化时间、最近 128 个宿主与执行事件、线程、栈窗口与读取量。这个事件历史不包含每条纯客体基本块。跟踪信息留在本机。下一步核对输入接口的 COM 生命周期、键鼠设备、数据格式和获取状态。还没有可操作窗口、渲染或帧率数据。
+
+接口参考包括 [Win32 文件查询结构](https://learn.microsoft.com/en-us/windows/win32/api/minwinbase/ns-minwinbase-win32_find_dataa)、[窗口创建](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-createwindowexa)、[句柄复制](https://learn.microsoft.com/en-us/windows/win32/api/handleapi/nf-handleapi-duplicatehandle)和 [MSVC 线程命名约定](https://learn.microsoft.com/en-us/visualstudio/debugger/how-to-set-a-thread-name-in-native-code?view=vs-2022)。

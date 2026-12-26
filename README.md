@@ -6,7 +6,7 @@
 
 经典版 1.0.228 的补译候选有 277,625 个入口。两次独立编译得到[同一个 Wasm](reports/tes4-1.0.228-cb6aa2fb/refined-wasm-abi.json)。Node 与 Chrome Worker 都已从 PE 入口通过 C/C++ 初始化、进入 WinMain、从原版模板创建临时配置并执行到首次窗口查询。个人配置仅存放在内存。还没有渲染游戏画面或验证 60 FPS。
 
-[1 GiB 试验版本](docs/host.md)进一步完成了 24 个内存池的预留，读取了虚拟 Plugins.txt，并从真实 Meshes.bsa 头取得 524 个目录的数量。Node 和 Chrome Worker 均通过。到这个检查点，本机回环[传输约 15.33 MiB](reports/tes4-1.0.228-cb6aa2fb/archive-streamed.json)，其中压缩资源页约 169 KiB，内存缓存复读新增 0 字节。下一步是目录数组初始化。
+[1 GiB 试验版本](docs/host.md#h1-首次设备调用)已从原版入口读取六个 BSA 的目录数据，创建虚拟窗口，并完成七次原版窗口回调。三次独立 Node 冷启动、一次无插件列表对照和 Chrome Worker 均到达 [DirectInput8Create](reports/tes4-1.0.228-cb6aa2fb/first-device.json)。到这里本机回环[传输了约 17.42 MiB](reports/tes4-1.0.228-cb6aa2fb/window-streamed.json)，其中压缩资源页约 2.15 MiB。下一步是实现 DirectInput 设备接口。
 
 在已经生成下文的 A4 基线、完成环境配置后运行以下命令。
 
