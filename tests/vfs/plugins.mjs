@@ -73,7 +73,16 @@ test('optional Plugins.txt follows preview order and has independent read-only c
   assert.equal(call('GetFileType',[1]),2);
   assert.equal(call('CloseHandle',[1]),3);
   assert.ok(call('CreateFileA',[path,0x40000000,...open.slice(2)]).pending);
-  const h=call('CreateFileA',open).eax, h2=call('CreateFileA',open).eax;
+  const h=call('CreateFileA',open).eax;
+  const setPath=s=>guest.set(Buffer.from(s+'\0'),path);
+  for (const part of ['..','other','../Oblivion']) {
+    setPath(listPath.replace('Plugins.txt',part+'/Plugins.txt'));
+    assert.equal(call('CreateFileA',open).pending,'unmounted file');
+  }
+  setPath(listPath.replace('Plugins.txt','.\\PLUGINS.TXT'));
+  assert.deepEqual(readFiles(guest).call('CreateFileA',open),{eax:0xffffffff,error:2});
+  assert.ok(call('CreateFileA',[path,0x40000000,...open.slice(2)]).pending);
+  const h2=call('CreateFileA',open).eax;
   const expected='Oblivion.esm\r\nAddon.esp\r\n';
   assert.equal(call('GetFileSize',[h,0]).eax,expected.length);
   assert.equal(call('GetFileType',[h]).eax,1);

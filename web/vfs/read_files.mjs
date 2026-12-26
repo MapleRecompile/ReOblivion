@@ -6,6 +6,10 @@ export const listPath=localData+'\\Oblivion\\Plugins.txt';
 // The second voice archive alone requests 0x18c000 bytes in a single CRT read.
 const stagingBytes=16*1024*1024;
 export const rendererPath=documents+'\\My Games\\Oblivion\\RendererInfo.txt';
+// The CRT reopens this same virtual list with a literal "."
+// component after enumerating the Data directory. Match only these two names.
+const listKey=listPath.replaceAll('\\','/').toLowerCase();
+const listAlias=listKey.replace('/plugins.txt','/./plugins.txt');
 const reportKey=rendererPath.replaceAll('\\','/').toLowerCase();
 const first=0x62000000,limit=0x63000000,invalid=0xffffffff;
 const words=new Map(Object.entries({CreateFileA:7,GetFileType:1,ReadFile:5,SetFilePointer:4,
@@ -55,7 +59,7 @@ export function readFiles(guest,profile={},process,sync) {
       if (n<0) return {pending:'unterminated file path'};
       check(h,n+1);
       const path=String.fromCharCode(...text.subarray(0,n)).replaceAll('\\','/');
-      const list=path.toLowerCase()===listPath.replaceAll('\\','/').toLowerCase();
+      const list=path.toLowerCase()===listKey || path.toLowerCase()===listAlias;
       // The one observed output is process-private and never goes to an
       // archive mount or the host filesystem.
       if (path.toLowerCase()===reportKey) {
