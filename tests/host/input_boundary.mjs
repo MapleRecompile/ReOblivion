@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,meshFields,afterFrame}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,meshFields,afterFrame}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -89,7 +89,7 @@ export async function verifyInput(w,layout,imports,mount,
   const overlay=layers?await verifyLayers(rt,get,check,target):{};
   const frame=firstFrame?await verifyPresent(rt,get,check,target):{};
   if (atmosphere && afterFrame) await afterFrame();
-  const mesh=atmosphere?await verifyAtmosphere(rt,get,check,meshFields):{};
+  const mesh=atmosphere?await verifyAtmosphere(rt,get,check,meshFields,clouds,verifyUpload,graphicsProfile?.bc):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
     keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame,...mesh};
 }
@@ -406,11 +406,13 @@ const digest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('S
 
 // The guest issues its own CRT reads. Check every requested length and byte
 // before comparing the in-memory D3DX source and the adapter's managed mips.
-async function environmentMap(rt,get,check,verify,bc,effects) {
+async function environmentMap(rt,get,check,verify,bc,effects,clouds=false) {
   const {ddsInfo,expandBC}=await import('../../web/host/d3dx.mjs');
   const {textureLayout}=await import('../../web/gpu/texture.mjs');
-  for (let i=3;i<=5;i++) await sourceTexture(rt,get,check,verify,i);
-  let handle,reads=0,descriptors=0,created=6,uploads=6,uploadedBytes=11272;
+  if (!clouds) for (let i=3;i<=5;i++) await sourceTexture(rt,get,check,verify,i);
+  let handle,reads=0,descriptors=0;
+  let {created,uploads,uploadedBytes}=rt.stats().textures;
+  if (!clouds) check(created===6 && uploads===6 && uploadedBytes===11272,'initial DDS state');
   const next=async()=>{
     for (let i=0;i<65536;i++) {
       const r=rt.step();
@@ -486,6 +488,14 @@ async function environmentMap(rt,get,check,verify,bc,effects) {
   async function single(side,format) {
     await sourceTexture(rt,get,check,verify,created,{side,format,before:uploadedBytes,uploads:uploads+1});
     created++; uploads++; uploadedBytes+=4*side*side;
+  }
+  if (clouds) {
+    await read(982322621,[1180672,512],'8c7b37f7953ebcf3a29bfe995672d2483b0a639fc284b11df9cf5c0c6721f47e');
+    await upload(1024,11,0x35545844,1398256,'41dba2b281a7d7d539ef3708ff69d3ac4a3f4d088e032b489e287f794e79bd56');
+    await read(975138540,[1132544,512],'b31c4b43d59f2b90506c522c7dd0696530d0db03129a7cf668733ebb0db067e1');
+    await upload(1024,11,0x35545844,1398256,'dc6b72a0d3c1d208737050bb2c655c608f76dd30c851ffa2adba10f58a81c091');
+    check(reads===4 && descriptors===22 && created===29 && uploads===116,'cloud textures');
+    return {created,uploads,uploadedBytes};
   }
   const ddsOffset=666147335,ddsSha256='41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a';
   await read(ddsOffset,[16384,4096],'d2f1f5bb031653bfe98daeee3eed98c378b6ab1a198b7507b8b4c09067c32218');
@@ -972,7 +982,7 @@ async function verifyPresent(rt,get,check,target) {
   } finally { target.drawIndexed=submit; }
 }
 
-async function verifyAtmosphere(rt,get,check,meshFields) {
+async function verifyAtmosphere(rt,get,check,meshFields,clouds,verifyUpload,bc) {
   const bytes=new Uint8Array(8192),offset=685478637;
   const u16=p=>rt.view.getUint16(p,true);
   let presented=false,handle,used=0,root;
@@ -1021,7 +1031,49 @@ async function verifyAtmosphere(rt,get,check,meshFields) {
       check(ptr>=65536 && ptr+length<=rt.guest.length &&
         await digest(rt.guest.subarray(ptr,ptr+length))===expected,'mesh field '+field);
     }
+    if (clouds) return verifyClouds(rt,get,check,handle,bytes,verifyUpload,bc);
     return {stop:'atmosphere.nif',presents:2,meshBytes:used,threadSwitches:rt.stats().threads.switches};
   }
   throw Error('missing atmosphere mesh');
+}
+
+async function verifyClouds(rt,get,check,handle,first,verify,bc) {
+  // The first 1425 bytes of clouds.nif are already in the atmosphere read.
+  const bytes=new Uint8Array(28672);
+  bytes.set(first);
+  let used=first.length;
+  for (let i=0;i<131072 && used<bytes.length;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget') continue;
+    check(r.handled && r.symbol!=='kernel32.dll!SetFilePointer','cloud mesh stop '+r.reason+' '+r.symbol);
+    if (r.symbol!=='kernel32.dll!ReadFile') continue;
+    const arg=n=>get(r.esp+4*n),size=used===8192?16384:4096;
+    check(r.thread===1 && arg(0)===0x96f557 && r.eax && arg(1)===handle && arg(3)===size &&
+      get(arg(4))===size,'cloud mesh split read');
+    bytes.set(rt.guest.subarray(arg(2),arg(2)+size),used);
+    used+=size;
+  }
+  check(used===bytes.length && await digest(bytes)==='e55b5bbad389ab988cbb43904f62d3bfde9516cc0a1b9fe431b701459b024127',
+    'cloud mesh read-ahead');
+  const textures=await environmentMap(rt,get,check,verify,bc,true,true);
+  for (let i=0;i<65536;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget') continue;
+    check(r.handled && r.symbol!=='kernel32.dll!ReadFile','cloud link stop '+r.reason+' '+r.symbol);
+    if (r.site!==0x70fbe3 || r.symbol!=='kernel32.dll!LeaveCriticalSection') continue;
+    const stream=rt.registers[6],root=get(get(stream+0x208)),children=get(root+0x204);
+    const u16=p=>rt.view.getUint16(p,true);
+    check(get(stream+0xd8)===0x14000005 && get(stream+0x210)===1 && get(root)===0xa3af90 &&
+      u16(root+0x20a)===2,'cloud root');
+    for (const [i,n,triangles] of [[0,289,771],[1,145,342]]) {
+      const child=get(children+4*i),data=get(child+0x208);
+      check(get(child)===0xa3e830 && get(data)===0xa3e8d8 && u16(data+8)===n &&
+        u16(data+64)===triangles && u16(data+68)===1 && u16(get(data+72))===triangles+2,
+        'cloud geometry '+i);
+    }
+    return {...textures,stop:'clouds.nif',presents:2,meshBytes:used,threadSwitches:rt.stats().threads.switches};
+  }
+  throw Error('missing cloud mesh');
 }

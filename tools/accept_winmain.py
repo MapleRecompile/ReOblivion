@@ -193,6 +193,30 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                                         for pos,n in [(473,4044),(4520,4044),(8581,5392),(13986,1752)]]
                     pages[mesh].extend(range(start//assets.PAGE,(start+8191)//assets.PAGE+1))
                     expected.update(stop='atmosphere.nif',presents=2,meshBytes=8192)
+                if meta['clouds']:
+                    item=bsa_entry(src,mesh,'meshes/sky/clouds.nif')
+                    require(item==dict(offset=start+6767,size=19984,compressed=True),'cloud member')
+                    pair=src.read_at(mesh,start,28672)
+                    require(hashlib.sha256(pair).hexdigest()=='e55b5bbad389ab988cbb43904f62d3bfde9516cc0a1b9fe431b701459b024127',
+                            'unexpected mesh read-ahead')
+                    model=zlib.decompress(pair[6771:6767+item['size']])
+                    require(len(model)==34780 and hashlib.sha256(model).hexdigest()==
+                            'd38a0a2d2fc799b1837f19016fda27e560d111e4e215d9a042ca9bf75de28760','cloud source')
+                    pages[mesh]=sorted(set(pages[mesh]) | set(range(start//assets.PAGE,(start+28671)//assets.PAGE+1)))
+                    archive='Data/Oblivion - Textures - Compressed.bsa'
+                    touched=set(pages[archive])
+                    meta['cloudReads']=[]
+                    for name,size in [('CloudsClear',1181087),('CloudsCloudy',1132986)]:
+                        path='textures/sky/'+name+'.dds'
+                        require(path.replace('/','\\').encode() in model,'missing texture reference')
+                        item=bsa_entry(src,archive,path)
+                        require(item['size']==size and item['compressed'],'unexpected cloud DDS')
+                        p=item['offset']
+                        n=(size+511)//512*512
+                        touched.update(range(p//assets.PAGE,(p+n-1)//assets.PAGE+1))
+                        meta['cloudReads'].append([archive,n,p])
+                    pages[archive]=sorted(touched)
+                    expected.update(stop='clouds.nif',meshBytes=28672,created=29,uploads=116)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -249,6 +273,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             expected['uploadedBytes']+=(4*512*512+256*256)*4
             for w,h in [(128,32),(128,16),(8,16),(512,256),(512,512),(256,256)]:
                 expected['uploadedBytes']+=sum(4*max(1,w>>m)*max(1,h>>m) for m in range(max(w,h).bit_length()))
+        if meta['clouds']:
+            expected['uploadedBytes']+=2*(1398128 if bc else 5592404)
     require(result.get('result')==expected,'packed Worker mismatch: '+response[:512])
     if meta['texture']:
         require(result['gpu'].get('verifiedGuestBytes')==expected['uploadedBytes'],'missing texture readback')
@@ -354,13 +380,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='first-frame-streamed.json'
         if meta['atmosphere']:
             name='atmosphere-streamed.json'
+        if meta['clouds']:
+            name='clouds-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False):
+    atmosphere=atmosphere or clouds
     first_frame=first_frame or atmosphere
     layers=layers or first_frame
     draws=draws or layers
@@ -393,7 +422,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds)).encode()
     reads=[]
 
     def template():
@@ -492,9 +521,10 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
+    target.add_argument('--clouds',action='store_true',help='Verify adjacent mesh reuse and both DXT5 cloud chains')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))
