@@ -1,0 +1,33 @@
+// A real RDTSC block with a controlled object, stack and destination.
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+import {resumeQuery} from '../../web/host/cpu.mjs';
+const {instance:{exports:w}}=await WebAssembly.instantiate(
+  await readFile(join(process.argv[2]??'build/refined','oblivion.wasm')),{});
+w.initialize_sections();
+w.bind_imports();
+w.enter(0x74b960);
+const memory=new DataView(w.memory.buffer,w.guest(),w.capacity());
+const registers=new Uint32Array(w.memory.buffer,w.regs(),8);
+const object=0x9000000, record=object+0x400;
+registers[6]=object;
+memory.setUint32(object+0x1a4,record,true);
+assert.equal(w.run(1),6);
+assert.equal(w.pc(),0x74b96c);
+assert.equal(memory.getUint32(record,true),0xa401c8);
+memory.setUint32(record,123,true);
+assert.equal(w.resume_cpu(w.pc()+1,6),0);
+assert.equal(w.resume_cpu(w.pc(),7),0);
+assert.equal(w.run(1),6);
+const ticks=5000123456n*1000n;
+assert.equal(resumeQuery(w,registers,{microseconds:()=>5000123456},w.pc(),6),true);
+assert.equal(w.resume_cpu(0x74b96c,6),0);
+assert.equal(w.pc(),0x74b96e);
+assert.equal(registers[0],Number(ticks&0xffffffffn));
+assert.equal(registers[2],Number(ticks>>32n));
+w.run(1);
+assert.equal(memory.getUint32(record,true),123);
+assert.equal(memory.getUint32(record+4,true),Number(ticks&0xffffffffn));
+assert.equal(memory.getUint32(object+0x1a4,true),record+12);
+console.log('RDTSC high and low words consumed once without repeating guest writes');

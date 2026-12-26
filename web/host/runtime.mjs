@@ -1,3 +1,4 @@
+import {resumeQuery} from './cpu.mjs';
 import {processClock} from './time.mjs';
 import {englishLocale} from './locale.mjs';
 import {processInfo} from './process.mjs';
@@ -37,6 +38,11 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, se
     if (!Number.isInteger(budget) || budget<1 || budget>1e6) throw RangeError('block budget');
     const reason=w.run(budget);
     const pc=w.pc()>>>0, site=w.last()>>>0, esp=registers[4];
+    if ((reason===6 || reason===7) && resumeQuery(w,registers,time,pc,reason)) {
+      const symbol='x86!'+stops[reason];
+      calls.set(symbol,(calls.get(symbol)??0)+1);
+      return {handled:true,pc,site,esp,symbol,next:pc+2};
+    }
     if (reason!==2) return {reason:stops[reason]??'unknown-stop',pc,site,esp};
     if (w.dynamic_base && pc>=w.dynamic_base() && pc<w.dynamic_base()+65536 &&
         pc>=w.dynamic_base()+16*(table.length-imports.length))

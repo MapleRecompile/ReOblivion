@@ -121,6 +121,32 @@ def partition(dest,bodies,mapping):
         yield name,bulk.finish_unit(dest,name,parts,entries)
 
 
+def cpu_continuations(image,mapping,stops):
+    """Split pre-existing runs after CPU queries so resume never replays a prefix."""
+    starts=sorted(int(k,16) for k in mapping)
+    cuts=defaultdict(dict)
+    for key,reason in stops.items():
+        if reason not in (6,7):
+            continue
+        pc=int(key,16)
+        i=bisect_right(starts,pc)-1
+        require(i>=0,'missing CPU block')
+        cuts[starts[i]][pc]='rdtsc' if reason==6 else 'cpuid'
+    for start,sites in cuts.items():
+        entry=mapping[pe.hx(start)]
+        end=int(entry['endRva'],16)
+        run=[]
+        for va,size,op,arg in image.md.disasm_lite(image.data[start:end],BASE+start):
+            r=va-BASE
+            run.append((r,size))
+            if r in sites:
+                require(op==sites.pop(r) and size==2 and r+size<end,'invalid CPU query')
+                yield run[0][0],run,'cpu-query',[r+size]
+                run=[]
+        require(not sites and run and sum(run[-1])==end,'incomplete CPU block')
+        yield run[0][0],run,entry['exit'],[int(v,16) for v in entry['targets']]
+
+
 def dynamic_driver(driver,layout):
     # Leave the import table unchanged. Use a separate region before the opaque
     # HMODULE tokens, with the same alignment as the static entry points.
@@ -132,6 +158,14 @@ def dynamic_driver(driver,layout):
     require(driver.count(marker)==1 and driver.count(guard)==1,'unexpected driver template')
     code=(f'static_assert(stub_end<={base:#x}u);\n'
           f'uint32_t dynamic_base() {{ return {base:#x}u; }}\n')
+    code+='''uint32_t resume_cpu(uint32_t pc, uint32_t kind) {
+    if ((kind != 6 && kind != 7) || reob_fault != kind || cpu.eip != pc) return 0;
+    cpu.eip = pc + 2;
+    reob_fault = 0;
+    reason = Budget;
+    return 1;
+}
+'''
     return driver.replace(marker,code+marker).replace(guard,
         f'(({guard}) || (target >= dynamic_base() && target < dynamic_base()+65536u))')
 
@@ -152,12 +186,14 @@ def refine(src,dest):
     for k,row in mapping.items():
         units[row['unit']].append(int(k,16))
     keys=sorted(min(group) for group in units.values())
+    stops=json.loads((src/'stops.json').read_bytes())
+    queries=list(cpu_continuations(image,mapping,stops))
+    replaced={r for r,*_ in queries if pe.hx(r) in mapping}
     additions=defaultdict(list)
-    for row in blocks:
+    for row in blocks+queries:
         i=bisect_right(keys,row[0])-1
         require(i>=0,'address before first shard')
         additions[f'src/blocks_{keys[i]:08x}.cpp'].append(row)
-    stops=json.loads((src/'stops.json').read_bytes())
     engine=bulk.controlled(kit,image,stops)
     adapter=X87Adapter(path)
     touched=[]
@@ -177,7 +213,7 @@ def refine(src,dest):
             require(not engine.unmodelled and not any(t in code for t in
                     ('recomp_unmodelled','__builtin_trap','recomp_unknown','TAIL_FN','setjmp(','RECOMP_BACKEDGE')),
                     f'unsupported code at {r:#x}')
-            require(r not in bodies,'duplicate extension')
+            require(r not in bodies or r in replaced,'duplicate extension')
             bodies[r]='__attribute__((noinline)) '+code
             mapping[pe.hx(r)]=dict(guestVA=pe.hx(BASE+r),entry=f'fn_{BASE+r:08x}',
                 endRva=pe.hx(sum(run[-1])),exit=kind,targets=list(map(pe.hx,targets)))
@@ -194,7 +230,8 @@ def refine(src,dest):
         stream.write('\n}\n')
     layout=json.loads((pe.CONFIG/'layout.json').read_text())
     (dest/'driver.cpp').write_text(dynamic_driver((src/'driver.cpp').read_text(),layout))
-    manifest['exports'].append('dynamic_base')
+    manifest['exports'].extend(['dynamic_base','resume_cpu'])
+    manifest['cpuContinuations']=len(queries)-len(replaced)
     probe.save(dest/'stops.json',stops)
     manifest.update(blocks=len(mapping),observedSha256=probe.sha(source),stopsByReason=Counter(stops.values()),
                     baseManifestSha256=probe.sha(src/'manifest.json'),changedUnits=sorted(touched))
@@ -206,7 +243,7 @@ def refine(src,dest):
     manifest['files']=probe.file_map(dest)
     manifest['sources']=sorted(p for p in manifest['files'] if p.endswith('.cpp'))
     probe.save(dest/'manifest.json',manifest)
-    print('added',len(blocks),'blocks across',len(touched),'units')
+    print('added',len(blocks)+manifest['cpuContinuations'],'blocks across',len(touched),'units')
 
 
 def main():
