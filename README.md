@@ -20,3 +20,13 @@ python3 -m unittest discover -s tests
 `smoke.py` 在临时目录用 Core 的合成 PE 生成 C++ 并编译 Wasm。Node 与 Chrome 均应得到 42。可用 `CHROME` 指定浏览器，省略 `--browser` 只测 Node。该样例不调用游戏。用 `doctor.py build` 单独检查编译器，`doctor.py play` 检查本地启动环境。WebGPU 需在实际浏览器场景另测。
 
 [RecompCore](https://github.com/MapleRecompile/RecompCore) 和 [recomp-kit](https://github.com/veritr1x/recomp-kit) 为外部工具，按各自许可使用。游戏文件、临时分析和派生源码保留在本地，不随仓库提供。
+
+## S1 · 输入锁与只读验证
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+python3 -m tools.image.inventory --image "$REOBLIVION_IMAGE" --report
+python3 -m unittest discover -s tests
+```
+
+默认配置 `tes4-1.0.228-cb6aa2fb` 核对 69 个允许的文件，只把主程序暂存到 `build/input/<profile>/`。玩家数据为 64 个 Data 文件和默认 INI。已有纯资源目录可用 `--game-dir PATH --players-only` 只验这 65 个文件。正常执行不会重建锁或替换不同的 EXE。新版本仅在取得完整安装后用新 `--profile` 和 `--init-lock` 建档，名称以主程序 SHA-256 前八位结尾。已下载的 1.2.0416 UK 文件是更新器，仍未执行。

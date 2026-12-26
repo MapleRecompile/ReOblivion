@@ -1,0 +1,337 @@
+{
+  "counts": {
+    "playerAssets": {
+      "bytes": 4657115919,
+      "files": 65
+    },
+    "referenceOnly": {
+      "bytes": 2042880,
+      "files": 3
+    },
+    "translationInputs": {
+      "bytes": 7158784,
+      "files": 1
+    }
+  },
+  "profile": "tes4-1.0.228-cb6aa2fb",
+  "resources": {
+    "bsa": {
+      "archives": {
+        "Data/Oblivion - Meshes.bsa": {
+          "bytes": 691562829,
+          "compressed": 20182,
+          "empty": 0,
+          "entries": 20182,
+          "folders": 524,
+          "indexBytes": 744500,
+          "version": 103
+        },
+        "Data/Oblivion - Misc.bsa": {
+          "bytes": 7229551,
+          "compressed": 0,
+          "empty": 1,
+          "entries": 115,
+          "folders": 10,
+          "indexBytes": 4244,
+          "version": 103
+        },
+        "Data/Oblivion - Sounds.bsa": {
+          "bytes": 330432865,
+          "compressed": 0,
+          "empty": 0,
+          "entries": 1533,
+          "folders": 376,
+          "indexBytes": 78213,
+          "version": 103
+        },
+        "Data/Oblivion - Textures - Compressed.bsa": {
+          "bytes": 1217852280,
+          "compressed": 18041,
+          "empty": 0,
+          "entries": 18041,
+          "folders": 1090,
+          "indexBytes": 686689,
+          "version": 103
+        },
+        "Data/Oblivion - Voices1.bsa": {
+          "bytes": 787373673,
+          "compressed": 0,
+          "empty": 1,
+          "entries": 33198,
+          "folders": 6,
+          "indexBytes": 1802544,
+          "version": 103
+        },
+        "Data/Oblivion - Voices2.bsa": {
+          "bytes": 1005007382,
+          "compressed": 0,
+          "empty": 2,
+          "entries": 44582,
+          "folders": 6,
+          "indexBytes": 2409590,
+          "version": 103
+        }
+      },
+      "bytes": 4039458580,
+      "entries": 117651,
+      "indexBytes": 5725780,
+      "uniquePaths": 117651
+    },
+    "esm": {
+      "Data/Oblivion.esm": {
+        "groups": [
+          {
+            "bytes": 27277,
+            "label": "GMST"
+          },
+          {
+            "bytes": 3913,
+            "label": "GLOB"
+          },
+          {
+            "bytes": 15887,
+            "label": "CLAS"
+          },
+          {
+            "bytes": 46912,
+            "label": "FACT"
+          },
+          {
+            "bytes": 8284,
+            "label": "HAIR"
+          },
+          {
+            "bytes": 964,
+            "label": "EYES"
+          },
+          {
+            "bytes": 28382,
+            "label": "RACE"
+          },
+          {
+            "bytes": 86597,
+            "label": "SOUN"
+          },
+          {
+            "bytes": 22871,
+            "label": "SKIL"
+          },
+          {
+            "bytes": 28299,
+            "label": "MGEF"
+          },
+          {
+            "bytes": 2237950,
+            "label": "SCPT"
+          },
+          {
+            "bytes": 19669,
+            "label": "LTEX"
+          },
+          {
+            "bytes": 164721,
+            "label": "ENCH"
+          },
+          {
+            "bytes": 128901,
+            "label": "SPEL"
+          },
+          {
+            "bytes": 3212,
+            "label": "BSGN"
+          },
+          {
+            "bytes": 157198,
+            "label": "ACTI"
+          },
+          {
+            "bytes": 4878,
+            "label": "APPA"
+          },
+          {
+            "bytes": 291053,
+            "label": "ARMO"
+          },
+          {
+            "bytes": 1882087,
+            "label": "BOOK"
+          },
+          {
+            "bytes": 199747,
+            "label": "CLOT"
+          },
+          {
+            "bytes": 264581,
+            "label": "CONT"
+          },
+          {
+            "bytes": 95351,
+            "label": "DOOR"
+          },
+          {
+            "bytes": 44549,
+            "label": "INGR"
+          },
+          {
+            "bytes": 177544,
+            "label": "LIGH"
+          },
+          {
+            "bytes": 64152,
+            "label": "MISC"
+          },
+          {
+            "bytes": 1189890,
+            "label": "STAT"
+          },
+          {
+            "bytes": 15812,
+            "label": "GRAS"
+          },
+          {
+            "bytes": 28349,
+            "label": "TREE"
+          },
+          {
+            "bytes": 16984,
+            "label": "FLOR"
+          },
+          {
+            "bytes": 35568,
+            "label": "FURN"
+          },
+          {
+            "bytes": 207783,
+            "label": "WEAP"
+          },
+          {
+            "bytes": 13088,
+            "label": "AMMO"
+          },
+          {
+            "bytes": 1696899,
+            "label": "NPC_"
+          },
+          {
+            "bytes": 274700,
+            "label": "CREA"
+          },
+          {
+            "bytes": 78356,
+            "label": "LVLC"
+          },
+          {
+            "bytes": 5702,
+            "label": "SLGM"
+          },
+          {
+            "bytes": 69790,
+            "label": "KEYM"
+          },
+          {
+            "bytes": 65312,
+            "label": "ALCH"
+          },
+          {
+            "bytes": 1695,
+            "label": "SBSP"
+          },
+          {
+            "bytes": 51895,
+            "label": "SGST"
+          },
+          {
+            "bytes": 320702,
+            "label": "LVLI"
+          },
+          {
+            "bytes": 7898,
+            "label": "WTHR"
+          },
+          {
+            "bytes": 2161,
+            "label": "CLMT"
+          },
+          {
+            "bytes": 288394,
+            "label": "REGN"
+          },
+          {
+            "bytes": 20464157,
+            "label": "CELL"
+          },
+          {
+            "bytes": 209727046,
+            "label": "WRLD"
+          },
+          {
+            "bytes": 5064206,
+            "label": "DIAL"
+          },
+          {
+            "bytes": 806409,
+            "label": "QUST"
+          },
+          {
+            "bytes": 83014,
+            "label": "IDLE"
+          },
+          {
+            "bytes": 721207,
+            "label": "PACK"
+          },
+          {
+            "bytes": 19246,
+            "label": "CSTY"
+          },
+          {
+            "bytes": 59592,
+            "label": "LSCR"
+          },
+          {
+            "bytes": 36868,
+            "label": "LVSP"
+          },
+          {
+            "bytes": 1567,
+            "label": "ANIO"
+          },
+          {
+            "bytes": 2670,
+            "label": "WATR"
+          },
+          {
+            "bytes": 23648,
+            "label": "EFSH"
+          }
+        ],
+        "version": 0.800000011920929
+      }
+    },
+    "sdp": {
+      "entries": 10942,
+      "packages": {
+        "Data/Shaders/shaderpackage001.sdp": 204,
+        "Data/Shaders/shaderpackage002.sdp": 533,
+        "Data/Shaders/shaderpackage003.sdp": 544,
+        "Data/Shaders/shaderpackage004.sdp": 635,
+        "Data/Shaders/shaderpackage005.sdp": 533,
+        "Data/Shaders/shaderpackage006.sdp": 544,
+        "Data/Shaders/shaderpackage007.sdp": 635,
+        "Data/Shaders/shaderpackage008.sdp": 533,
+        "Data/Shaders/shaderpackage009.sdp": 635,
+        "Data/Shaders/shaderpackage010.sdp": 560,
+        "Data/Shaders/shaderpackage011.sdp": 560,
+        "Data/Shaders/shaderpackage012.sdp": 651,
+        "Data/Shaders/shaderpackage013.sdp": 651,
+        "Data/Shaders/shaderpackage014.sdp": 560,
+        "Data/Shaders/shaderpackage015.sdp": 560,
+        "Data/Shaders/shaderpackage016.sdp": 651,
+        "Data/Shaders/shaderpackage017.sdp": 651,
+        "Data/Shaders/shaderpackage018.sdp": 651,
+        "Data/Shaders/shaderpackage019.sdp": 651
+      },
+      "uniqueShaders": 970
+    }
+  }
+}

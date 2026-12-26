@@ -13,7 +13,6 @@ __pycache__/
 *.[eE][xX][eE]
 *.[dD][lL][lL]
 *.[eE][sS][mMpPsS]
-*.[eE][sS][pP]
 *.[bB][sS][aA]
 *.wasm
 *.o

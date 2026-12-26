@@ -1,0 +1,502 @@
+{
+  "files": {
+    "atimgpud.dll": {
+      "bytes": 40960,
+      "fatTime": 858798180,
+      "path": "atimgpud.dll",
+      "role": "referenceOnly",
+      "sha256": "312fe5b419fb3b714cb69bfac4098b790db186be4815a15ee3fd0b6b87942259"
+    },
+    "binkw32.dll": {
+      "bytes": 338944,
+      "fatTime": 841520819,
+      "path": "binkw32.dll",
+      "role": "referenceOnly",
+      "sha256": "c6c06e2d21f2179f0b7fbe829a4b17a7b371440d2c679253ec86b64d421185bd"
+    },
+    "data/credits.txt": {
+      "bytes": 10662,
+      "fatTime": 877100844,
+      "path": "Data/Credits.txt",
+      "role": "playerAssets",
+      "sha256": "b85ba90bcf2a6dfc168aa9e5dd099335fa6135adcf40f1667cd8ce91b88a0c7f"
+    },
+    "data/music/battle/battle_01.mp3": {
+      "bytes": 3075135,
+      "fatTime": 865173362,
+      "path": "Data/Music/Battle/battle_01.mp3",
+      "role": "playerAssets",
+      "sha256": "f9ce08b5e7d02042e6e02b2266386c0304158f07c85463a44c64681cfde380af"
+    },
+    "data/music/battle/battle_02.mp3": {
+      "bytes": 1605591,
+      "fatTime": 865173366,
+      "path": "Data/Music/Battle/battle_02.mp3",
+      "role": "playerAssets",
+      "sha256": "6326fbd72eb2f629a5bcf7b75e7ae86d96be0366b8d6e8a508de64304cd83a1f"
+    },
+    "data/music/battle/battle_03.mp3": {
+      "bytes": 1481457,
+      "fatTime": 865173369,
+      "path": "Data/Music/Battle/battle_03.mp3",
+      "role": "playerAssets",
+      "sha256": "0f93ac414256483fbd932ccccc1e6d15a99846c6d3001c37aeade5eb58873c00"
+    },
+    "data/music/battle/battle_04.mp3": {
+      "bytes": 1819377,
+      "fatTime": 865173373,
+      "path": "Data/Music/Battle/battle_04.mp3",
+      "role": "playerAssets",
+      "sha256": "739b95cb53f7129a310437868c6911bdab199a415e8865fb41ca75a814307c86"
+    },
+    "data/music/battle/battle_05.mp3": {
+      "bytes": 1786149,
+      "fatTime": 865173168,
+      "path": "Data/Music/Battle/battle_05.mp3",
+      "role": "playerAssets",
+      "sha256": "c848e93866311964e2519d71b27381269bfd12434d82e82b11f830ea28dc8836"
+    },
+    "data/music/battle/battle_06.mp3": {
+      "bytes": 1944765,
+      "fatTime": 865173173,
+      "path": "Data/Music/Battle/battle_06.mp3",
+      "role": "playerAssets",
+      "sha256": "9b6d058dfabb5e120c7220ca885022d0e827f136c4686ec1d00f7b795d43004b"
+    },
+    "data/music/battle/battle_07.mp3": {
+      "bytes": 1667658,
+      "fatTime": 865173177,
+      "path": "Data/Music/Battle/battle_07.mp3",
+      "role": "playerAssets",
+      "sha256": "0ec225e9e3cee574fc12984b60b99895379855568ed3045e31d90295973335e9"
+    },
+    "data/music/battle/battle_08.mp3": {
+      "bytes": 1640699,
+      "fatTime": 865173181,
+      "path": "Data/Music/Battle/battle_08.mp3",
+      "role": "playerAssets",
+      "sha256": "f923219c593d7c7270ac83a7f5c01f7546ff9b288010ac9a29dea41de1dc671f"
+    },
+    "data/music/dungeon/dungeon_01_v2.mp3": {
+      "bytes": 2452585,
+      "fatTime": 874731063,
+      "path": "Data/Music/Dungeon/Dungeon_01_v2.mp3",
+      "role": "playerAssets",
+      "sha256": "19d3f4eba5c942da4b8983c08bc1ed3005d6e92434a75cffe337dcb1ccf0b17f"
+    },
+    "data/music/dungeon/dungeon_02.mp3": {
+      "bytes": 3648157,
+      "fatTime": 874731074,
+      "path": "Data/Music/Dungeon/dungeon_02.mp3",
+      "role": "playerAssets",
+      "sha256": "5ad0aa35c2ad00de667fa775dba2b819310d3601a66af92a71366638802a2cc4"
+    },
+    "data/music/dungeon/dungeon_03.mp3": {
+      "bytes": 1554182,
+      "fatTime": 874731078,
+      "path": "Data/Music/Dungeon/dungeon_03.mp3",
+      "role": "playerAssets",
+      "sha256": "46ef263acbacd03bbca0c7557c970cd539aefda32c0f457d508ff74d05b99cf2"
+    },
+    "data/music/dungeon/dungeon_04.mp3": {
+      "bytes": 1695243,
+      "fatTime": 874731082,
+      "path": "Data/Music/Dungeon/dungeon_04.mp3",
+      "role": "playerAssets",
+      "sha256": "5e69025854bd3a1434e20698298857a43c87b9561d802e2ae20171579d5e20ad"
+    },
+    "data/music/dungeon/dungeon_05.mp3": {
+      "bytes": 1578632,
+      "fatTime": 874731085,
+      "path": "Data/Music/Dungeon/dungeon_05.mp3",
+      "role": "playerAssets",
+      "sha256": "06aae1e19b46c1c7de1c81026fb8464628292ec3ca72e5cab0a4b5c2c78fa8a7"
+    },
+    "data/music/explore/atmosphere_01.mp3": {
+      "bytes": 3562267,
+      "fatTime": 865173268,
+      "path": "Data/Music/Explore/atmosphere_01.mp3",
+      "role": "playerAssets",
+      "sha256": "b14dd9677b0190851d52fdd8aba72f7eb0602c27138b9c8e36aa72f7399a2ef3"
+    },
+    "data/music/explore/atmosphere_03.mp3": {
+      "bytes": 6224876,
+      "fatTime": 865173285,
+      "path": "Data/Music/Explore/atmosphere_03.mp3",
+      "role": "playerAssets",
+      "sha256": "324535bfb286e2ea60e74b518b18ae33f7a76e15c72b9ec7200aaab362ff4f91"
+    },
+    "data/music/explore/atmosphere_04.mp3": {
+      "bytes": 6757147,
+      "fatTime": 865173301,
+      "path": "Data/Music/Explore/atmosphere_04.mp3",
+      "role": "playerAssets",
+      "sha256": "abdd2a47808535baf76ba81a5c3fbc228790060639825c3a884a659fb6604b29"
+    },
+    "data/music/explore/atmosphere_06.mp3": {
+      "bytes": 4445623,
+      "fatTime": 865173314,
+      "path": "Data/Music/Explore/atmosphere_06.mp3",
+      "role": "playerAssets",
+      "sha256": "3b3be858c318c13e302e943777a1729e035f10ca2a44f117cf67c3f4a2177320"
+    },
+    "data/music/explore/atmosphere_07.mp3": {
+      "bytes": 5040588,
+      "fatTime": 865173325,
+      "path": "Data/Music/Explore/atmosphere_07.mp3",
+      "role": "playerAssets",
+      "sha256": "15576f786fc0fa6b096ff406567c42787292e250f9671a42cd30ce3f6737df59"
+    },
+    "data/music/explore/atmosphere_08.mp3": {
+      "bytes": 5870028,
+      "fatTime": 865173338,
+      "path": "Data/Music/Explore/atmosphere_08.mp3",
+      "role": "playerAssets",
+      "sha256": "a9559f5d36be48524a84e5ef4f5a1d69ed85708b8b05508a3e618edd271575b7"
+    },
+    "data/music/explore/atmosphere_09.mp3": {
+      "bytes": 6026136,
+      "fatTime": 865173355,
+      "path": "Data/Music/Explore/atmosphere_09.mp3",
+      "role": "playerAssets",
+      "sha256": "d050176791a254edeca998c75a29cc3eaa31865367e3b62006b077b40457f4fc"
+    },
+    "data/music/public/town_01.mp3": {
+      "bytes": 4114600,
+      "fatTime": 865173226,
+      "path": "Data/Music/Public/town_01.mp3",
+      "role": "playerAssets",
+      "sha256": "6f346e169ab9e5e7b9bead789e8b13eedbf547db4c301b13c4cfd36667caa888"
+    },
+    "data/music/public/town_02.mp3": {
+      "bytes": 3492049,
+      "fatTime": 865173235,
+      "path": "Data/Music/Public/town_02.mp3",
+      "role": "playerAssets",
+      "sha256": "f017aac32ce3df826a0b5aebdc7f86e5593413f78622f7ad0961153ab7ceff04"
+    },
+    "data/music/public/town_03.mp3": {
+      "bytes": 4234345,
+      "fatTime": 865173245,
+      "path": "Data/Music/Public/town_03.mp3",
+      "role": "playerAssets",
+      "sha256": "690fe5b1b0cc8dcdd39eafb1e48aedcb7bcfa1f7cd4c1616f16490aad177345e"
+    },
+    "data/music/public/town_04.mp3": {
+      "bytes": 3003664,
+      "fatTime": 865173253,
+      "path": "Data/Music/Public/town_04.mp3",
+      "role": "playerAssets",
+      "sha256": "d9fd8812b558b9510c1a9971a4aba81d75db1f8043fd491560cc7458ee4bd6b0"
+    },
+    "data/music/public/town_05.mp3": {
+      "bytes": 3138456,
+      "fatTime": 865173260,
+      "path": "Data/Music/Public/town_05.mp3",
+      "role": "playerAssets",
+      "sha256": "9b38d2bca0a6806a7eb60aa65c6812de610b6f21f723128724e1a7a1619edfcb"
+    },
+    "data/music/special/death.mp3": {
+      "bytes": 324128,
+      "fatTime": 865173181,
+      "path": "Data/Music/Special/death.mp3",
+      "role": "playerAssets",
+      "sha256": "774b50dab4cd61b666cac767584689ddd37da9408485cbd88af3ff173832d575"
+    },
+    "data/music/special/success.mp3": {
+      "bytes": 424438,
+      "fatTime": 865173209,
+      "path": "Data/Music/Special/success.mp3",
+      "role": "playerAssets",
+      "sha256": "6e793d2c446c58f99d74f11f2062e43662713eb6a1aeb461b79f8dea6ff559f2"
+    },
+    "data/music/special/tes4title.mp3": {
+      "bytes": 2662609,
+      "fatTime": 865173217,
+      "path": "Data/Music/Special/tes4title.mp3",
+      "role": "playerAssets",
+      "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48"
+    },
+    "data/oblivion - meshes.bsa": {
+      "bytes": 691562829,
+      "fatTime": 876445364,
+      "path": "Data/Oblivion - Meshes.bsa",
+      "role": "playerAssets",
+      "sha256": "ad1ff0f311eca7700266c89387f9502c9dca9065a6cb3fd96cd833aa659a7513"
+    },
+    "data/oblivion - misc.bsa": {
+      "bytes": 7229551,
+      "fatTime": 877163208,
+      "path": "Data/Oblivion - Misc.bsa",
+      "role": "playerAssets",
+      "sha256": "a84290011a4ed5a1ca8d8cff3822eda67bbacd47c750744b7d786cc0a5527ca5"
+    },
+    "data/oblivion - sounds.bsa": {
+      "bytes": 330432865,
+      "fatTime": 876510336,
+      "path": "Data/Oblivion - Sounds.bsa",
+      "role": "playerAssets",
+      "sha256": "f11e92315666b7e6ee5f6936fa68300fb5234215c59d5e3836375f262fba05ec"
+    },
+    "data/oblivion - textures - compressed.bsa": {
+      "bytes": 1217852280,
+      "fatTime": 876510229,
+      "path": "Data/Oblivion - Textures - Compressed.bsa",
+      "role": "playerAssets",
+      "sha256": "fe120e10d7991871d4051d929801ea96a24c9e84d22248a5d7ea0767749fbe06"
+    },
+    "data/oblivion - voices1.bsa": {
+      "bytes": 787373673,
+      "fatTime": 876128967,
+      "path": "Data/Oblivion - Voices1.bsa",
+      "role": "playerAssets",
+      "sha256": "c460dcfc57e060c4772af7a378fef81c22ed103a3f0fcbf0e13412a109b4134d"
+    },
+    "data/oblivion - voices2.bsa": {
+      "bytes": 1005007382,
+      "fatTime": 876131125,
+      "path": "Data/Oblivion - Voices2.bsa",
+      "role": "playerAssets",
+      "sha256": "2614300372de611b6d5644e73e6f7fcd0638d0621583da855e4f337dd450eba4"
+    },
+    "data/oblivion.esm": {
+      "bytes": 247386351,
+      "fatTime": 877231384,
+      "path": "Data/Oblivion.esm",
+      "role": "playerAssets",
+      "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+    },
+    "data/shaders/shaderpackage001.sdp": {
+      "bytes": 208612,
+      "fatTime": 878079313,
+      "path": "Data/Shaders/shaderpackage001.sdp",
+      "role": "playerAssets",
+      "sha256": "c15d8daf27d539cd54919c79362a74dc8308a51302d3f5a57effd0ba12be85a1"
+    },
+    "data/shaders/shaderpackage002.sdp": {
+      "bytes": 671604,
+      "fatTime": 878079319,
+      "path": "Data/Shaders/shaderpackage002.sdp",
+      "role": "playerAssets",
+      "sha256": "c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7"
+    },
+    "data/shaders/shaderpackage003.sdp": {
+      "bytes": 705564,
+      "fatTime": 878079325,
+      "path": "Data/Shaders/shaderpackage003.sdp",
+      "role": "playerAssets",
+      "sha256": "03723d72c1504232fb6f1b154125951d86d6b54aa124ce8876af659bf5073ad3"
+    },
+    "data/shaders/shaderpackage004.sdp": {
+      "bytes": 963208,
+      "fatTime": 878079340,
+      "path": "Data/Shaders/shaderpackage004.sdp",
+      "role": "playerAssets",
+      "sha256": "c418f928654476ee27cff392eaabefbb5e66ac768fd0bd91fce7579c20c058f9"
+    },
+    "data/shaders/shaderpackage005.sdp": {
+      "bytes": 675516,
+      "fatTime": 878079346,
+      "path": "Data/Shaders/shaderpackage005.sdp",
+      "role": "playerAssets",
+      "sha256": "62944a20bdd789745276cf2e3b0aa00adde81544e7354008260ac8e2f6dc9a18"
+    },
+    "data/shaders/shaderpackage006.sdp": {
+      "bytes": 705564,
+      "fatTime": 878079353,
+      "path": "Data/Shaders/shaderpackage006.sdp",
+      "role": "playerAssets",
+      "sha256": "03723d72c1504232fb6f1b154125951d86d6b54aa124ce8876af659bf5073ad3"
+    },
+    "data/shaders/shaderpackage007.sdp": {
+      "bytes": 972432,
+      "fatTime": 878079370,
+      "path": "Data/Shaders/shaderpackage007.sdp",
+      "role": "playerAssets",
+      "sha256": "ba1389dfbdb4a63b603ce04ed41db133e31e00af3ee84e88e0c2d630dfaab17d"
+    },
+    "data/shaders/shaderpackage008.sdp": {
+      "bytes": 675516,
+      "fatTime": 878079377,
+      "path": "Data/Shaders/shaderpackage008.sdp",
+      "role": "playerAssets",
+      "sha256": "62944a20bdd789745276cf2e3b0aa00adde81544e7354008260ac8e2f6dc9a18"
+    },
+    "data/shaders/shaderpackage009.sdp": {
+      "bytes": 988996,
+      "fatTime": 878079496,
+      "path": "Data/Shaders/shaderpackage009.sdp",
+      "role": "playerAssets",
+      "sha256": "d3869589ab61131546c14a785f5349c3b25dcd42f31c5676f95dbd1ff04dfe3e"
+    },
+    "data/shaders/shaderpackage010.sdp": {
+      "bytes": 719848,
+      "fatTime": 878079504,
+      "path": "Data/Shaders/shaderpackage010.sdp",
+      "role": "playerAssets",
+      "sha256": "adfedc33801fa3fdc50725cbbfa88e5e53dd4986561e8687f31800eb204754f6"
+    },
+    "data/shaders/shaderpackage011.sdp": {
+      "bytes": 718912,
+      "fatTime": 878079513,
+      "path": "Data/Shaders/shaderpackage011.sdp",
+      "role": "playerAssets",
+      "sha256": "4e63be7ceda19aefe6cc491360cde7d3cf9b92d475aef488183a34a668b014d3"
+    },
+    "data/shaders/shaderpackage012.sdp": {
+      "bytes": 981652,
+      "fatTime": 878079531,
+      "path": "Data/Shaders/shaderpackage012.sdp",
+      "role": "playerAssets",
+      "sha256": "dcc8aca208d33cc8200c50f044815f25d03b3bca5163fd34271a923a8e8e5d04"
+    },
+    "data/shaders/shaderpackage013.sdp": {
+      "bytes": 980716,
+      "fatTime": 878079546,
+      "path": "Data/Shaders/shaderpackage013.sdp",
+      "role": "playerAssets",
+      "sha256": "96b5987700e6ef1abea3bcbbd97711ae5ca55f433a41d146c7ea926d2e5ad394"
+    },
+    "data/shaders/shaderpackage014.sdp": {
+      "bytes": 719848,
+      "fatTime": 878079557,
+      "path": "Data/Shaders/shaderpackage014.sdp",
+      "role": "playerAssets",
+      "sha256": "adfedc33801fa3fdc50725cbbfa88e5e53dd4986561e8687f31800eb204754f6"
+    },
+    "data/shaders/shaderpackage015.sdp": {
+      "bytes": 718912,
+      "fatTime": 878079566,
+      "path": "Data/Shaders/shaderpackage015.sdp",
+      "role": "playerAssets",
+      "sha256": "4e63be7ceda19aefe6cc491360cde7d3cf9b92d475aef488183a34a668b014d3"
+    },
+    "data/shaders/shaderpackage016.sdp": {
+      "bytes": 991132,
+      "fatTime": 878079585,
+      "path": "Data/Shaders/shaderpackage016.sdp",
+      "role": "playerAssets",
+      "sha256": "afec19419a81073160cdce183fe590930b6cfca93fae0bd86f2f2914fb2eb70b"
+    },
+    "data/shaders/shaderpackage017.sdp": {
+      "bytes": 990196,
+      "fatTime": 878079602,
+      "path": "Data/Shaders/shaderpackage017.sdp",
+      "role": "playerAssets",
+      "sha256": "e6d794756af1a78131a827f5036e1f9a675ae42f70e6082fd940a29b97e9a0f9"
+    },
+    "data/shaders/shaderpackage018.sdp": {
+      "bytes": 1008916,
+      "fatTime": 878079730,
+      "path": "Data/Shaders/shaderpackage018.sdp",
+      "role": "playerAssets",
+      "sha256": "7edd7f39303b24a32541ae27916a5d117c595c6aadad47ac5d9231aa6ffe44d4"
+    },
+    "data/shaders/shaderpackage019.sdp": {
+      "bytes": 1007980,
+      "fatTime": 878079859,
+      "path": "Data/Shaders/shaderpackage019.sdp",
+      "role": "playerAssets",
+      "sha256": "b2e1d7e62fafaead6c0f2f5a122f32047d96cb969bcbc6fd92074f1421df4441"
+    },
+    "data/video/2k games.bik": {
+      "bytes": 688136,
+      "fatTime": 874928676,
+      "path": "Data/Video/2k games.bik",
+      "role": "playerAssets",
+      "sha256": "594fcf70ff24aa9865daf36890d75d6005fe2c1ae3041e0429d0e64a136dea60"
+    },
+    "data/video/bethesda softworks hd720p.bik": {
+      "bytes": 765456,
+      "fatTime": 874935010,
+      "path": "Data/Video/bethesda softworks HD720p.bik",
+      "role": "playerAssets",
+      "sha256": "3509240b5bc6d4d7ef2c4199868701e0d368ac1071f26ae33f186c99ad968bf2"
+    },
+    "data/video/creditsmenu.bik": {
+      "bytes": 22859528,
+      "fatTime": 847618723,
+      "path": "Data/Video/CreditsMenu.bik",
+      "role": "playerAssets",
+      "sha256": "87d37bdd998727a9dff75ffce7603a3d54992bea9ae57ed3be5aeb9e45e3cf31"
+    },
+    "data/video/game studios.bik": {
+      "bytes": 5974828,
+      "fatTime": 874935042,
+      "path": "Data/Video/game studios.bik",
+      "role": "playerAssets",
+      "sha256": "4df4867f9b0335d27908e79fa63a806470577ee186441667b7d20c41aa108eab"
+    },
+    "data/video/map loop.bik": {
+      "bytes": 15019716,
+      "fatTime": 874934129,
+      "path": "Data/Video/Map loop.bik",
+      "role": "playerAssets",
+      "sha256": "683943ff8225206f1d353d69e7c6ce657542b4f7c27e8f6b3f16a84e3a84de40"
+    },
+    "data/video/oblivion iv logo.bik": {
+      "bytes": 16738792,
+      "fatTime": 874930308,
+      "path": "Data/Video/Oblivion iv logo.bik",
+      "role": "playerAssets",
+      "sha256": "31c79ce792a3fd2f0993daf82b574c9a90af836218c68e87609d80f596f33820"
+    },
+    "data/video/oblivion legal.bik": {
+      "bytes": 787752,
+      "fatTime": 874927619,
+      "path": "Data/Video/Oblivion Legal.bik",
+      "role": "playerAssets",
+      "sha256": "e6ca13f0030c1b6b2e1bf7169e48217e5098616da53f5740d5f2768c1dc30960"
+    },
+    "data/video/oblivionintro.bik": {
+      "bytes": 136159156,
+      "fatTime": 875719505,
+      "path": "Data/Video/OblivionIntro.bik",
+      "role": "playerAssets",
+      "sha256": "5eb30b0e8f022085a367d282ccb9e8007eecc6edc4d2f2e10d8625bc92a2830e"
+    },
+    "data/video/oblivionoutro.bik": {
+      "bytes": 70578488,
+      "fatTime": 875136282,
+      "path": "Data/Video/OblivionOutro.bik",
+      "role": "playerAssets",
+      "sha256": "6a8086f3b3f98894cc4c36af6755382315bac0147dbd5fe2545734f34b5e4583"
+    },
+    "oblivion.exe": {
+      "bytes": 7158784,
+      "fatTime": 880125382,
+      "path": "Oblivion.exe",
+      "role": "translationInputs",
+      "sha256": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16"
+    },
+    "oblivion_default.ini": {
+      "bytes": 12766,
+      "fatTime": 878203335,
+      "path": "Oblivion_default.ini",
+      "role": "playerAssets",
+      "sha256": "1111363369502f4d3546435878b61b7744512b5e817c120796d4c8c8fd4a5f1a"
+    },
+    "oblivionlauncher.exe": {
+      "bytes": 1662976,
+      "fatTime": 878400561,
+      "path": "OblivionLauncher.exe",
+      "role": "referenceOnly",
+      "sha256": "5dbbcdbd88a6cb19f8b2cadada7ad877d71e6eb77df27ebf73aba40ada79c2ae"
+    }
+  },
+  "image": {
+    "bytes": 5767168000,
+    "geometry": {
+      "bytes_per_sector": 512,
+      "data_offset": 11275776,
+      "lba": 63,
+      "partition_offset": 32256,
+      "partition_type": 11,
+      "root_cluster": 2,
+      "sectors_per_cluster": 8
+    },
+    "sha256": "738fcdcde7454f33609741988ef668e15ea878bd09ba349b70506cc7cf5bd15b"
+  },
+  "profile": "tes4-1.0.228-cb6aa2fb",
+  "schema": 1
+}
