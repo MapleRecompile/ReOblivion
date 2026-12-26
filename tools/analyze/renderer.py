@@ -209,6 +209,37 @@ def target_sizes(image,g):
         g.add(t,'target-size',site)
 
 
+def geometry_manager(image,row,ins):
+    t=int(row['tableVA'],16)-BASE
+    source=int(row['sourceRva'],16)
+    call=int(row['callRva'],16)
+    d=image.data
+    def code(r,n):
+        require(inside(TEXT,r,n),'geometry method outside text')
+        return [(m,a) for _,_,m,a in image.md.disasm_lite(d[r:r+n],BASE+r)]
+    require(t%4==0 and inside(RDATA,t,44) and ins(source)==('mov',f'dword ptr [esi], {BASE+t:#x}') and
+            ins(source+13)==('mov','dword ptr [esi + 0xc], 0xa38bdc') and
+            ins(source+20)==('mov','dword ptr [esi + 0x10], 0x25'),'bad geometry manager')
+    methods=[word(d,t+4*i)-BASE for i in range(10)]
+    require(all(inside(TEXT,r) and r%16==0 for r in methods) and
+            code(word(d,t+40)-BASE,14)==[('test','byte ptr [esp + 4], 1'),('push','esi'),
+                ('mov','esi, ecx'),('mov',f'dword ptr [esi], {BASE+t+40:#x}')],'bad geometry table end')
+    verify_destructor(image,methods[9],BASE+t)
+    require(ins(call-10)==('mov','ecx, dword ptr [esp + 8]') and
+            ins(call-6)==('mov','edx, dword ptr [ecx]') and ins(call-4)==('push','0') and
+            ins(call-2)==('push','ebp') and ins(call-1)==('push','eax') and
+            ins(call)==('call','dword ptr [edx + 8]') and methods[2]==0x2e3270 and
+            code(0x2e3368,7)==[('pop','edi'),('pop','esi'),('pop','ebp'),('pop','ebx'),('ret','0xc')],
+            'geometry packing dispatch')
+    getter=word(d,0x63f03c)-BASE
+    require(ins(0x33d7dc)==('mov','dword ptr [esi], 0xa3f038') and
+            code(0x2e32f6,16)==[('mov','edx, dword ptr [esi]'),('mov','ecx, esi'),
+                ('call','dword ptr [edx + 4]'),('test','eax, eax'),('je','0x6e330f'),
+                ('cmp','eax, 0xb49324')] and
+            verify_ni_type(image,'NiTriShapeData',ins,0x5cbe50,getter)==0xb49324,'geometry type query')
+    return methods+[getter]
+
+
 def implicit_depth(image,row,ins):
     table=int(row['tableVA'],16)
     source=int(row['sourceRva'],16)

@@ -781,6 +781,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_geometry_manager_ends_before_adjacent_deleting_destructor(self):
+        from tools.analyze.renderer import geometry_manager
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='geometry-manager')
+        spans=[(0x2ddaee,0x2ddafb),(0x2e39ba,0x2e39dd),(0x33d7dc,0x33d7eb),(0x5cbe50,0x5cbe64)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return geometry_manager(im,row,original_instructions(im,starts,mapping))
+        methods=verify(image)
+        self.assertEqual((len(methods),methods[2],methods[-1]),(11,0x2e3270,0x33d7f0))
+        self.assertNotIn(0x2e3c20,methods)
+        for at in (0x2ddafa,0x2e39bc,0x2e3687,0x2e336d,0x2e32fc,0x638c58,0x638c78,0x63f03c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

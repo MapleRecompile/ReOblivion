@@ -894,5 +894,12 @@
     "sourceRva": "0x00338748",
     "crtRva": "0x005CBE20",
     "evidence": "After the initial depth and stencil clear, 00708B21 calls slot 22 of the accumulator at renderer +8. The CRT type string immediately follows slot 23. The deletion thunk and constructor restore the same table."
+  },
+  {
+    "kind": "geometry-manager",
+    "tableVA": "0x00A38C50",
+    "sourceRva": "0x002E39BA",
+    "callRva": "0x002DDAF8",
+    "evidence": "The renderer dispatches three arguments through slot 2. The constructor and slot 9 destructor install the same table. The next deleting destructor independently restores 00A38C78. Slot 2 queries the registered NiTriShapeData type before choosing triangle list packing."
   }
 ]
