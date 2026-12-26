@@ -53,3 +53,26 @@ def stream_types(image,row,ins):
                 'bad NiStream object methods')
         entries.extend([factory,*methods])
     return sorted(set(entries))
+
+
+def color_array(image,row,ins):
+    a=int(row['sourceRva'],16)
+    ctor=int(row['ctorVA'],16)-BASE
+    require(ins(a-36)==('movzx','ebp, word ptr [esi + 8]') and
+            ins(a-32)==('mov','eax, ebp') and ins(a-30)==('shl','eax, 4') and
+            ins(a-27)==('push','eax') and ins(a-26)==('call','0x401ea0') and
+            ins(a-21)==('mov','ebx, eax') and ins(a-2)==('je','0x748d61') and
+            ins(a)==('push',hex(BASE+ctor)) and ins(a+5)==('push','ebp') and
+            ins(a+6)==('push','0x10') and ins(a+8)==('push','ebx') and
+            ins(a+9)==('call','0x401080'),'bad color array allocation')
+    require(ins(0x1088)==('mov','ebx, dword ptr [esp + 0x14]') and
+            ins(0x108d)==('mov','ebp, dword ptr [esp + 0x10]') and
+            ins(0x1092)==('mov','esi, dword ptr [esp + 0x10]') and
+            ins(0x10a0)==('mov','ecx, esi') and ins(0x10a2)==('call','ebx') and
+            ins(0x10a4)==('add','esi, ebp') and ins(0x10a7)==('jne','0x4010a0'),
+            'bad array constructor dispatch')
+    require(inside(TEXT,ctor,14) and [(m,x) for _,_,m,x in image.md.disasm_lite(
+            image.data[ctor:ctor+14],BASE+ctor)]==[('xor','eax, eax'),('mov','dword ptr [ecx], eax'),
+            ('mov','dword ptr [ecx + 4], eax'),('mov','dword ptr [ecx + 8], eax'),
+            ('mov','dword ptr [ecx + 0xc], eax'),('ret','')],'wrong element initializer')
+    return [ctor]

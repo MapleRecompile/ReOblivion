@@ -12,7 +12,7 @@ from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
-from tools.analyze.nif import stream_types
+from tools.analyze.nif import stream_types, color_array
 from tools.analyze.renderer import (texture_resolver, singleton_geometry, render_pass, original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, verify_destructor,
@@ -671,7 +671,8 @@ def extend(image,mapping,seeds):
     # Keep dependency order independent of the order in the profile.
     dispatch_checks={'geometry-manager':geometry_manager,'render-pass':render_pass,
                      'singleton-geometry':singleton_geometry,'implicit-depth':implicit_depth,
-                     'texture-resolver':texture_resolver,'stream-types':stream_types}
+                     'texture-resolver':texture_resolver,'stream-types':stream_types,
+                     'stream-colors':color_array}
     dispatch_rows={}
     render_buffer=None
     programs=None
