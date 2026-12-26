@@ -105,3 +105,24 @@ JOBS=4 ./build.sh wasm --source generated/post --output build/post --cache build
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs \
   build/post generated/post/initializers/initializers.json
 ```
+
+## 读取第一个真实归档
+
+当前 `post` 在 1 GiB 试验布局上补译 739 个入口，共 278,364 个。该布局使用固定的 Wasm 线性内存，下载量和常驻物理内存需分别测量。512 MiB 候选仍用于复测首次窗口查询。补译工具变更后已重新导出三个派生快照，并逐项比对生成文件。清单中的生成器及父清单摘要会更新，较早的独立编译报告保留当时的清单摘要。
+
+完成上面的构建后，在仓库根目录运行以下回归。前两条均从真实入口进入。最后一条用于定位检查点以后的首个缺口。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+node tests/host/post.mjs --vanilla
+node tests/host/post.mjs
+node tools/trace.mjs build/post generated/post/initializers/initializers.json --master
+```
+
+1. 在 00402323 记录 24 个池成功预留。记录到 305 次整数配置查询和 277 次字符串配置查询。安装注册表键在本实例中打开和关闭一次。未找到 ArchiveInvalidation.txt。
+2. 原版试验保留缺失的 Plugins.txt。第二种试验将[经过预检的主文件列表](mod-preview.md)提供给客体，游戏通过 ReadFile 实际读到 14 字节。两种配置均先在游戏根目录查找归档，再访问 Data 下的 Oblivion - Meshes.bsa。
+3. 在 0042D1A9 经成员指针调用 0042EB50，逻辑读取 36 字节。CRT 在 0096F542 读入 256 KiB。宿主按序取两段 128 KiB，在同一线程按原参数重试后才提交客体缓冲、读取长度和文件游标。模拟第二段短读，验证失败后可从原位置重试。仅覆盖当前同步只读打开模式，单次客体读超过 1 MiB 会保留现场。
+4. 游戏检查 BSA 签名和版本，按 524 条目录记录申请空间。回归在 0042D211 检查 EBX 和分配结果。Node 启用主文件列表连续三次通过，Chrome Worker 使用同一个验证函数。[网络实测](browser-assets.md)单列压缩页与索引。
+5. 放开检查点后的首个缺失目标为 0042A4E0。下一步核对 0042D211 传入的构造函数和 004010A2 的间接调用，再补译目录数组初始化。尚未完成遍历目录、加载场景或渲染。
+
+本地 Node 诊断按镜像锁定的文件名、长度、FAT 时间及挂载时文件身份解析区间。INI 另核对 SHA-256。独立的 Node 区间诊断未重算整个 ESM 和 BSA 的摘要。浏览器验收在打包时对选中文件核对完整摘要，读取时再核对索引与页摘要。

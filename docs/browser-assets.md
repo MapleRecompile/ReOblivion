@@ -24,3 +24,25 @@ npm ci --prefix tools/pack/worker --ignore-scripts --no-audit --no-fund
 [实测报告](../reports/tes4-1.0.228-cb6aa2fb/winmain-streamed.json)记录此次 balanced 冷启动的响应体。307 个引擎块，每个原始块最多 256 KiB。引擎压缩后 15,770,584 B，模板压缩后 5,256 B，目录和索引 44,915 B。总计 15,820,755 B，324 个 206 请求。最大单次 131,072 B，滚动 100 ms 峰值 304,006 B，滚动 1 s 峰值 1,798,879 B，内存缓存复读模板新增 0 B。
 
 这些数字只计入限速器传输的引擎、资源目录、索引与模板，不包括 HTTP 头、JS、解码器及测试配置。实际测试在本机回环，单次冷启动约 9.89 秒完成引擎及目录加载，再用约 1 秒进入首个窗口查询。包含测试调度开销。没有模拟跨区延迟、R2 缓存、整套资源或正式网络。还需单独验证高 RTT 下的并发和请求合并，内存命中不等于浏览器重启后的持久命中。
+
+## Chrome Worker 实测启动到 BSA 目录分配
+
+先生成[1 GiB 的 post 候选](host.md)并按上节安装测试依赖。以下命令在本机临时打包和校验 INI、Oblivion.esm 与 Meshes.bsa。打包器会扫描这三个本地文件，浏览器仅按需请求目录、索引和数据。测试完成后清理临时包与 Chrome 配置。
+
+```sh
+.venv/bin/python -m tools.accept_winmain --image ../retro-gaming-site/game/oblivion.img \
+  --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --packed --archive
+```
+
+[本机回环结果](../reports/tes4-1.0.228-cb6aa2fb/archive-streamed.json)采用 balanced 档，测试启用了仅含主文件的 Plugins.txt。流量统计范围沿用上节。
+
+| 项目 | 响应体字节 |
+|---|---:|
+| 压缩 Wasm | 15,805,358 |
+| 压缩资源页，4 个 Range | 173,129 |
+| 目录和索引，含 42,066 字节资产页索引 | 91,222 |
+| 合计 | 16,069,709 |
+
+解压后的资源缓存共 340,446 字节，包括 12,766 字节模板、1 页主文件、4 页归档。加上索引后共 382,512 字节。三项热读均不产生新的请求。测试检查三个文件各自只取首个索引分片，并逐项核对所需六页的压缩长度。缓存只在当前实例内有效。
+
+引擎和资源共 329 个 Range，最大单次 128 KiB。滚动 100 ms 峰值 301,342 字节，滚动 1 s 峰值 1,836,580 字节。引擎与目录加载耗时 9.878 秒，之后 0.975 秒到达目录分配。单次回环数据未覆盖 R2、持续移动或场景切换，不能据此推算游戏帧率。
