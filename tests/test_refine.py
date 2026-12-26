@@ -2907,8 +2907,9 @@ class Evidence(unittest.TestCase):
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
-        self.assertTrue({0x395b10,0x396330,0x394800,0x396110,0x396980,0x394a50}<=set(verify(image)))
-        for at in (0x2f6039,0x396392,0x64557c,0x645584,0x645240,0x645668):
+        self.assertTrue({0x395b10,0x396330,0x394800,0x396110,0x396980,0x394a50,0x405cf0,0x395f00}<=set(verify(image)))
+        for at in (0x2f6039,0x396392,0x64557c,0x645584,0x645240,0x645668,0x394c3b,0x395b86,
+                   0x395c81,0x645248,0x645590,0x417cd7,0x405d1c):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

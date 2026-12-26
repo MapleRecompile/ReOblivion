@@ -38,3 +38,37 @@ for (const [ctor,table,desc,size] of [[0x799830,0xa45840,0xb4bb04,32],[0x7568e0,
   assert.equal(get(flag),0xabab00ab);
 }
 console.log('translated bhk final tables, type, size and cached buffer flag passed');
+
+// Native Havok tables sit immediately after the NiStream wrapper tables.
+// Follow the tree's GetAabb into the child using the actual critical section.
+const tree=obj,child=payload,code=flag,data=obj+384,points=obj+512,matrix=obj+640,out=obj+768;
+const floats=(p,values)=>values.forEach((x,i)=>view.setFloat32(p+i*4,x,true));
+const read3=p=>[0,4,8].map(offset=>view.getFloat32(p+offset,true));
+w.enter(get(0x9eb064)); // InitializeCriticalSection, return through a guest ret.
+regs[4]-=8;
+put(regs[4],0x818730);
+put(regs[4]+4,0xb4d780);
+assert.equal(rt.run().reason,'returned');
+put(tree,0xa4523c);
+put(tree+12,child);
+put(tree+16,code);
+put(child,0xa45584);
+put(child+16,data);
+put(data+12,3);
+put(data+24,points);
+floats(points,[-1,2,4, 5,0,1, 2,-3,-2]);
+floats(child+32,[2,3,0.5,1,0.25]);
+floats(matrix,[0,1,0,0, -1,0,0,0, 0,0,1,0, 8,10,12,1]);
+floats(code+16,[2,-3,4,8]);
+for (const scale of [1,2,0.5]) {
+  floats(tree+20,[scale]);
+  put(out-4,0xabababab);
+  put(out+32,0xabababab);
+  invoke(get(get(tree)+12),[matrix,0x3f000000,out]);
+  assert.deepEqual(read3(out),[1.25,7.25,10.25]);
+  assert.deepEqual(read3(out+16),[17.75,20.75,14.75]);
+  assert.deepEqual([get(out-4),get(out+32)],[0xabababab,0xabababab]);
+  assert.deepEqual([...read3(code+16),view.getFloat32(code+28,true)],[2,-3,4,8]);
+  assert.deepEqual([get(0xb4d7f8),get(0xb4d7fc),get(0xb4d788)],[0,0,0]);
+}
+console.log('MOPP to packed shape bounds, rotation, tolerance and scale restoration passed');

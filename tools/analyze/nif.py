@@ -185,8 +185,8 @@ STREAM_TABLES={
         'a2acacce85be65c997437ab6de16df85f1862c348248c3d68a3379dbc87c23f7'),
     'bhkPackedNiTriStripsShape':(0xa455c8,41,0x74726150,
         'c5aeb400d1ad8862c8ba897b734734f81c845937cf5f846cc2eff4d1859d2c0e'),
-    'bhkMoppBvTreeShape':(0xa451a0,40,0x806320,
-        '99bd151f64d305753aaa80fbd83cbaa409d500cb34ada8d8dff35f52ef745f29'),
+    'bhkMoppBvTreeShape':(0xa451a0,39,0x794c90,
+        'aaa71923aa9a12da81dd68967208734e6333cab418e5ce8d68ee10832dbd2ad5'),
     'NiGeomMorpherController':(0xa3e478,44,0x961362,
         'd809ae119a5d999ed9e11074f1493334ce8ab69992b275cadb6fdb08f72e7f80'),
     'NiMorphData':(0xa42b10,19,0x2520544d,
@@ -205,6 +205,28 @@ def stream_methods(image,name,table):
     slots=[word(image.data,i)-BASE for i in range(table,end,4)]
     require(all(inside(TEXT,r) and r%16==0 for r in slots),'bad stream method '+name)
     verify_destructor(image,slots[0],addr)
+    # Adjacent tables belong to native Havok objects, not the stream wrappers.
+    # Both dispatch GetAabb through slot 3. The tree delegates to its child.
+    if name in ('bhkMoppBvTreeShape','hkPackedNiTriStripsData'):
+        if name=='bhkMoppBvTreeShape':
+            stores=(0x394c39,)
+            methods=(0x794c90,0x806320,0x806050,0x805cf0,0x7d6e40,0x805d60,0x805de0,
+                     0x805b90,0x805c00,0x805c80)
+            fence=0x505c3a43
+            tail=list(image.md.disasm_lite(image.data[0x417cd0:0x417cd8],0x817cd0))
+            require([(m,o) for _,_,m,o in tail]==[('mov','ecx, dword ptr [ecx + 0xc]'),
+                    ('mov','eax, dword ptr [ecx]'),('jmp','dword ptr [eax + 0xc]')] and
+                    image.data[0x405d1b:0x405d20]==bytes.fromhex('e8 b0 1f 01 00'),
+                    'bad MOPP child dispatch')
+        else:
+            stores=(0x395b84,0x395c7f)
+            methods=(0x796230,0x8073a0,0x807960,0x795f00,0x8076d0,0x8073e0,0x8077e0,
+                     0x807370,0x818730,0x795d00,0x795d60,0x795ed0)
+            fence=0x3eaaaaaa
+        require(all(image.data[p:p+6]==b'\xc7\x06'+(BASE+end).to_bytes(4,'little') for p in stores)
+                and tuple(word(image.data,end+i*4) for i in range(len(methods)+1))==(*methods,fence),
+                'bad native collision table '+name)
+        slots.extend(m-BASE for m in methods)
     return slots
 
 
