@@ -90,6 +90,18 @@ def verify_seed(image,row,starts,mapping):
                 ins(source+5)==('test','eax, eax') and ins(source+7)==('je',hex(BASE+call+3)) and
                 ins(source+9)==('push','dword ptr [esp + 4]') and call==source+13 and
                 ins(call)==('call','eax') and ins(call+2)==('pop','ecx'),'initial callback mismatch')
+    elif row['kind']=='single-destructor':
+        table=int(row['tableVA'],16)
+        call=int(row['callRva'],16)
+        require(inside(RDATA,table-BASE,8) and table%4==0 and word(image.data,table-BASE)==BASE+pc and
+                ins(source)==ins(0x37242c)==('mov',f'dword ptr [esi], {table:#x}') and
+                ins(call-16)==('lea','ecx, [esi + 4]') and ins(call-13)==('push','ecx') and
+                ins(call-12)==('call','ebp') and ins(call-10)==('test','eax, eax') and
+                ins(call-8)==('jne',hex(BASE+call+2)) and ins(call-6)==('mov','edx, dword ptr [esi]') and
+                ins(call-4)==('push','1') and ins(call-2)==('mov','ecx, esi') and
+                ins(call)==('call','dword ptr [edx]'),'bad final release')
+        verify_destructor(image,pc,table)
+        verify_destructor(image,word(image.data,table-BASE+4)-BASE,table+4)
     elif row['kind']=='deleting-destructor':
         table=int(row['tableVA'],16)
         call=int(row['callRva'],16)

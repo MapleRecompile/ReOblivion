@@ -369,5 +369,13 @@
     "rva": "0x00459A10",
     "sourceRva": "0x0045B08C",
     "evidence": "The first main-thread object after the shader read starts 418 elements of size 16 at +F8. The next field at +1B18 independently bounds the range. Check the interleaved zero stores, helper target and destructor."
+  },
+  {
+    "kind": "single-destructor",
+    "rva": "0x00372800",
+    "sourceRva": "0x003727CF",
+    "tableVA": "0x00A4204C",
+    "callRva": "0x002FD4CC",
+    "evidence": "After the IOManager result, release at 006FD4BC decrements the reference count at +4 and destroys the receiver only at zero. The next dword belongs to a different deleting destructor with a separate vptr."
   }
 ]

@@ -310,6 +310,21 @@ class Evidence(unittest.TestCase):
                 shader_tables(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_single_destructor_rejects_adjacent_vptr_or_wrong_release(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='single-destructor')
+        spans=[(0x2fd4bc,0x2fd4ce),(0x37242c,0x372432),(0x3727cf,0x3727d5)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x372800,0x3727cf))
+        for at in (0x2fd4be,0x2fd4c9,0x3724d4,0x372be1,0x642050):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_io_task_checks_member_boundary_and_call(self):
         image, _, _ = pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
