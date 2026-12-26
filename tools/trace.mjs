@@ -9,8 +9,8 @@ const {instance:{exports:w}}=await WebAssembly.instantiate(
 const runtime=createRuntime(w,{layout:await file('layout'),imports:await file('imports')});
 const trail=[];
 let stop;
-for (let slice=0;slice<128;slice++) {
-  stop=runtime.run({limit:1024,observe(r){
+for (let slice=0;slice<2048;slice++) {
+  stop=runtime.run({limit:2048,observe(r){
     if (trail.length===12) trail.shift();
     trail.push(r);
   }});

@@ -1,3 +1,4 @@
+import {guestLogs} from '../vfs/logs.mjs';
 import {resumeQuery} from './cpu.mjs';
 import {processClock} from './time.mjs';
 import {englishLocale} from './locale.mjs';
@@ -24,7 +25,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, se
   const virtual=virtualMemory(guest,layout);
   const time=processClock(guest,clock);
   const process=processInfo(guest,virtual,layout,heaps);
-  const providers=[...services,time,virtual,codePages(guest),englishLocale(guest),process];
+  const providers=[...services,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest)];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   w.initialize_sections();

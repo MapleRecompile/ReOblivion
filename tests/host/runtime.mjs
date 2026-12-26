@@ -79,7 +79,7 @@ console.log('C++ initializer table entered the guest allocator at 004010B0');
 function until(name,words) {
   halt=name;
   checkpoints[halt]=words;
-  for (let i=0;i<256;i++) {
+  for (let i=0;i<2048;i++) {
     const result=runtime.run({limit:2048});
     if (['call-budget','budget'].includes(result.reason)) continue;
     assert.equal(result.reason,'checkpoint',JSON.stringify(result));
@@ -95,3 +95,8 @@ assert.equal(get(0xaae958),0x10000000);
 assert.equal(runtime.stats().virtual.committed,0x10001000);
 assert.equal(runtime.stats().calls['kernel32.dll!VirtualAlloc'],1);
 console.log('256 MiB guest allocation succeeded and the log constructor ran');
+const semaphore=until('CreateSemaphoreA',4);
+assert.equal(semaphore.site,0x9b6700);
+assert.equal(runtime.stats().calls['kernel32.dll!DeleteFileA'],3);
+assert.deepEqual([1,2,3,4].map(i=>get(semaphore.esp+4*i)),[0,1,1,0]);
+console.log('startup log cleanup reached the first unnamed semaphore');
