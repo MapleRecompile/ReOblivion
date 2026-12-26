@@ -3,7 +3,7 @@
 export const XP_FIXTURE = Object.freeze({ major: 5, minor: 1, build: 2600, platform: 2,
                                          servicePack: 'Service Pack 3' });
 
-export function startupHost(w, imports, { version, heaps } = {}) {
+export function startupHost(w, imports, { version, heaps, modules } = {}) {
   const stubs = new Map();
   for (const item of imports) {
     const id = Number(item.stubVA);
@@ -34,8 +34,9 @@ export function startupHost(w, imports, { version, heaps } = {}) {
     const symbol = slot.dll + '!' + (slot.name ?? '#' + slot.ordinal);
     const pending = reason => ({ handled: false, pc, symbol, reason });
     const heapWords = slot.dll === 'kernel32.dll' ? heaps?.words(slot.name) : undefined;
-    const words = heapWords ?? 1;
-    if (!heapWords && !['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
+    const resolve = modules && symbol === 'kernel32.dll!GetProcAddress';
+    const words = heapWords ?? (resolve ? 2 : 1);
+    if (!heapWords && !resolve && !['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
       return pending('unimplemented');
     if ((slot.callingConvention ?? (heapWords && 'stdcall')) !== 'stdcall' ||
         (slot.stackWords ?? heapWords) !== words)
@@ -48,6 +49,9 @@ export function startupHost(w, imports, { version, heaps } = {}) {
     let eax;
     if (heapWords) {
       eax = heaps.call(slot.name, Array.from({length:words}, (_,i)=>read(esp+4+4*i)));
+    } else if (resolve) {
+      eax = modules.address(arg,read(esp+8));
+      if (eax === undefined) return pending('unbound-export');
     } else if (slot.name === 'GetVersionExA') {
       if (!info) return pending('missing-version-fixture');
       if (!fits(arg, 148)) throw RangeError('OSVERSIONINFOA');
@@ -60,8 +64,8 @@ export function startupHost(w, imports, { version, heaps } = {}) {
       new Uint8Array(w.memory.buffer, origin + arg, 148).set(record);
       eax = 1;
     } else {
-      if (arg !== 0) return pending('named-module');
-      eax = base;
+      eax = arg === 0 ? base : modules?.handle(arg);
+      if (eax === undefined) return pending('named-module');
     }
     // Commit the return only after validation and output have succeeded.
     cpu.setUint32(0, eax, true);
