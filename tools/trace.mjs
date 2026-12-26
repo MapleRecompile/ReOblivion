@@ -1,3 +1,4 @@
+import {hostCalls} from './perf/host_calls.mjs';
 import {pageReuse} from './perf/page_reuse.mjs';
 import {menuSnapshot,mainMenuRun} from './hud_snapshot.mjs';
 import {mockDisplay} from './display_fixture.mjs';
@@ -135,7 +136,7 @@ const pools=[];
 let failedReservations=0;
 const history=new Array(128);
 let serial=0;
-let stop;
+let stop,initialCalls;
 let sliceLimit=forms?45000:8192;
 for (let slice=0;slice<sliceLimit;slice++) {
   try {
@@ -166,6 +167,7 @@ for (let slice=0;slice<sliceLimit;slice++) {
     // This transition is observed only once. Keep the presentation cap.
     sliceLimit=slice+1+75000;
     build.startPresent=build.presents;
+    initialCalls=runtime.stats().calls;
     pages.startDemand();
     newGame.continueRun({noWorldFX});
   }
@@ -174,6 +176,7 @@ for (let slice=0;slice<sliceLimit;slice++) {
   await new Promise(resolve=>setImmediate(resolve));
 }
 mark('stop');
+if (initialCalls) build.loadingCalls=hostCalls(initialCalls,runtime.stats().calls);
 if (forms) {
   build.pageReuse=pages.snapshot();
   for (const [name,row] of Object.entries(readStats))
