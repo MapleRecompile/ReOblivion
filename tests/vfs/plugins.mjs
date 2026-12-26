@@ -1,4 +1,4 @@
-import { pluginFile, listPath } from '../../web/vfs/plugin_file.mjs';
+import { readFiles, listPath } from '../../web/vfs/read_files.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { imageProfile } from '../../tools/profile_source.mjs';
@@ -66,10 +66,10 @@ test('optional Plugins.txt follows preview order and has independent read-only c
   const path=65536, out=69000, count=70000;
   guest.set(Buffer.from(listPath),path);
   const open=[path,0x80000000,3,0,3,128,0];
-  assert.deepEqual(pluginFile(guest).call('CreateFileA',open),{eax:0xffffffff,error:2});
-  assert.throws(()=>pluginFile(guest,{mount:v,pluginPlan:{...pluginPlan,generation:1}}),/generation/);
-  assert.throws(()=>pluginFile(guest,{mount:v,pluginPlan:{...pluginPlan,ordered:[...pluginPlan.ordered].reverse()}}),/invalid/);
-  const {call,stats}=pluginFile(guest,{mount:v,pluginPlan},{call:()=>2},{call:()=>3});
+  assert.deepEqual(readFiles(guest).call('CreateFileA',open),{eax:0xffffffff,error:2});
+  assert.throws(()=>readFiles(guest,{mount:v,pluginPlan:{...pluginPlan,generation:1}}),/generation/);
+  assert.throws(()=>readFiles(guest,{mount:v,pluginPlan:{...pluginPlan,ordered:[...pluginPlan.ordered].reverse()}}),/invalid/);
+  const {call,stats}=readFiles(guest,{mount:v,pluginPlan},{call:()=>2},{call:()=>3});
   assert.equal(call('GetFileType',[1]),2);
   assert.equal(call('CloseHandle',[1]),3);
   assert.ok(call('CreateFileA',[path,0x40000000,...open.slice(2)]).pending);

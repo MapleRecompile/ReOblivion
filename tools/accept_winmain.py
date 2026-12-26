@@ -87,7 +87,7 @@ def check(build, image, chrome, report, packed=False):
     paths=['web/host/'+name+'.mjs' for name in (
         'codepage','cpu','critical','desktop','heap','locale','locals','modules','process','runtime',
         'registry','semaphore','startup','time','virtual')]
-    paths+=['web/vfs/'+name+'.mjs' for name in ('profile','logs','readonly','plugin_file')]
+    paths+=['web/vfs/'+name+'.mjs' for name in ('profile','logs','readonly','read_files')]
     paths+=['tests/host/worker.mjs','tests/host/winmain.mjs']
     for name in paths:
         path=ROOT/name

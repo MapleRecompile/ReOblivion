@@ -1,3 +1,4 @@
+import {previewPlugins} from '../web/vfs/plugins.mjs';
 import {imageProfile} from './profile_source.mjs';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -7,7 +8,16 @@ const dir=new URL('../profiles/tes4-1.0.228-cb6aa2fb/',import.meta.url);
 const file=async name=>JSON.parse(await readFile(new URL(name+'.json',dir)));
 const {instance:{exports:w}}=await WebAssembly.instantiate(
   await readFile(join(process.argv[2]??'build/refined','oblivion.wasm')),{});
-const profile=process.env.REOBLIVION_IMAGE?await imageProfile(process.env.REOBLIVION_IMAGE):undefined;
+const readStats={};
+const profile=process.env.REOBLIVION_IMAGE?await imageProfile(process.env.REOBLIVION_IMAGE,{
+  onRead({name,size}) {
+    const row=readStats[name]??={reads:0,bytes:0,max:0};
+    row.reads++;
+    row.bytes+=size;
+    row.max=Math.max(row.max,size);
+  }
+}):undefined;
+if (process.argv[4]==='--master') profile.pluginPlan=await previewPlugins(profile.mount,['Oblivion.esm']);
 const imports=await file('imports');
 const layout=process.argv[3]?JSON.parse(await readFile(process.argv[3])).layout:await file('layout');
 const runtime=createRuntime(w,{profile,layout,imports});
@@ -69,5 +79,5 @@ if (stop.symbol?.includes('PrivateProfile')) {
   };
   stop.ini=[1,2,stop.symbol.endsWith('IntA')?4:6].map(i=>read(stack[i]));
 }
-console.log(JSON.stringify({stop,stack,pools,failedReservations,guestBytes:layout.guestBytes,profileIniBytes:runtime.profileIni()?.length,...runtime.stats(),trail},
+console.log(JSON.stringify({stop,stack,readStats,pools,failedReservations,guestBytes:layout.guestBytes,profileIniBytes:runtime.profileIni()?.length,...runtime.stats(),trail},
   (key,v)=>Number.isInteger(v)&&v>=65536?'0x'+v.toString(16):v,2));

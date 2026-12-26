@@ -119,6 +119,9 @@ export function profileServices(guest,{gameIni,mount,existingIni,archiveInvalida
         if (dirs.has(path)) return {eax:16};
         if (path===absolute('ArchiveInvalidation.txt'))
           return archiveInvalidation instanceof Uint8Array?{eax:32}:{eax:0xffffffff,error:2};
+        if (mount && path.startsWith(root+'\\') &&
+            /^[^\\]+\.bsa$/.test(path.slice(root.length+1)))
+          return {eax:0xffffffff,error:2};
         if (mount && path.startsWith(root+'\\data\\')) {
           const rel=path.slice(root.length+1);
           if (!mount.has(rel)) return {eax:0xffffffff,error:2};

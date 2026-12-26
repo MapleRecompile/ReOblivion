@@ -24,11 +24,19 @@ function encode({pluginPlan,mount}) {
   return new TextEncoder().encode(names.join('\r\n')+'\r\n');
 }
 
-export function pluginFile(guest,profile={},process,sync) {
-  const data=encode(profile), handles=new Map();
+export function readFiles(guest,profile={},process,sync) {
+  const data=encode(profile), handles=new Map(), {mount}=profile;
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
   let next=first,opens=0,read=0;
   const get=p=>view.getUint32(p,true), put=(p,n)=>view.setUint32(p,n,true);
+  async function fetchBytes(file,n) {
+    const limit=128*1024;
+    if (n<=limit) return mount.readAt(file.source,file.pos,n);
+    const bytes=new Uint8Array(n);
+    for (let start=0;start<n;start+=limit)
+      bytes.set(await mount.readAt(file.source,file.pos+start,Math.min(limit,n-start)),start);
+    return bytes;
+  }
   function call(name,args,thread,frame) {
     const [h,b,c,d,e,f,g]=args;
     function check(p,n) {
@@ -38,20 +46,26 @@ export function pluginFile(guest,profile={},process,sync) {
     if (name==='CreateFileA') {
       check(h,1);
       const text=guest.subarray(h,h+260), n=text.indexOf(0);
-      if (n<0 || String.fromCharCode(...text.subarray(0,n)).toLowerCase()!==listPath.toLowerCase())
+      if (n<0) return {pending:'unterminated file path'};
+      check(h,n+1);
+      const path=String.fromCharCode(...text.subarray(0,n)).replaceAll('\\','/');
+      const list=path.toLowerCase()===listPath.replaceAll('\\','/').toLowerCase();
+      if (!list && (!mount || !/^Data\/[^/]+\.(bsa|esm|esp)$/i.test(path)))
         return {pending:'unmounted file'};
       if (b!==0x80000000 || c!==3 || e!==3 || f!==128 || g)
-        return {pending:'unsupported plugin file mode'};
+        return {pending:'unsupported file mode'};
       if (d) {
         check(d,12);
         if (get(d)!==12 || get(d+4)) return {pending:'custom file security'};
       }
-      if (!data) return {eax:invalid,error:2};
+      if (list?!data:!mount.has(path)||mount.stat(path).directory) return {eax:invalid,error:2};
+      const size=list?data.length:mount.stat(path).bytes;
+      if (size>=invalid) return {pending:'large file'};
       if (next>=limit) return {eax:invalid,error:8};
       const handle=next;
+      handles.set(handle,{pos:0,size,source:list?undefined:mount.open(path)});
       next+=4;
       opens++;
-      handles.set(handle,{pos:0});
       return {eax:handle};
     }
     if (h<first || h>=limit) {
@@ -61,19 +75,35 @@ export function pluginFile(guest,profile={},process,sync) {
     }
     const file=handles.get(h);
     if (!file) return {eax:name==='GetFileSize'||name==='SetFilePointer'?invalid:0,error:6};
+    if (file.io && name!=='ReadFile') return {pending:'file busy'};
     switch (name) {
       case 'GetFileType': return {eax:1};
       case 'GetFileSize':
         if (b) { check(b,4); put(b,0); }
-        return {eax:data.length};
+        return {eax:file.size};
       case 'ReadFile': {
-        if (e) return {pending:'overlapped plugin read'};
+        if (e) return {pending:'overlapped read'};
         check(d,4);
-        const n=Math.max(0,Math.min(c,data.length-file.pos));
+        const n=Math.max(0,Math.min(c,file.size-file.pos));
+        if (n>1024*1024) return {pending:'large file read'};
+        if (file.io && (file.io.thread!==thread || file.io.key!==args.join(',')))
+          return {pending:'file busy'};
         if (n) {
           check(b,n);
           if (b<d+4 && d<b+n) throw RangeError('overlapping file outputs');
-          guest.set(data.subarray(file.pos,file.pos+n),b);
+          if (file.source===undefined) guest.set(data.subarray(file.pos,file.pos+n),b);
+          else {
+            // Keep the guest call, outputs and cursor intact until its exact retry.
+            if (!file.io) {
+              const io={thread,key:args.join(',')};
+              io.ready=fetchBytes(file,n).then(bytes=>{io.bytes=bytes;},
+                err=>{file.io=undefined; throw err;});
+              file.io=io;
+            }
+            if (!file.io.bytes) return {pending:'io',ready:file.io.ready};
+            guest.set(file.io.bytes,b);
+            file.io=undefined;
+          }
         }
         put(d,n);
         file.pos+=n;
@@ -84,14 +114,17 @@ export function pluginFile(guest,profile={},process,sync) {
         if (d>2) return {eax:invalid,error:87};
         if (c) check(c,4);
         const delta=c?BigInt.asIntN(64,(BigInt(get(c))<<32n)|BigInt(b)):BigInt(b|0);
-        const pos=BigInt([0,file.pos,data.length][d])+delta;
+        const pos=BigInt([0,file.pos,file.size][d])+delta;
         if (pos<0n) return {eax:invalid,error:131};
-        if (pos>=0xffffffffn) return {pending:'large plugin seek'};
+        if (pos>=0xffffffffn) return {pending:'large file seek'};
         if (c) put(c,0);
         file.pos=Number(pos);
         return {eax:file.pos};
       }
-      case 'CloseHandle': handles.delete(h); return {eax:1};
+      case 'CloseHandle':
+        if (file.source!==undefined) mount.close(file.source);
+        handles.delete(h);
+        return {eax:1};
     }
   }
   return {call,words:name=>words.get(name),stats:()=>({opens,read,handles:handles.size})};
