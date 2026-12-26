@@ -45,7 +45,21 @@ export async function compileEngine({ session, base, release, decodeZstd, create
   const hash=createHash();
   const controller=new AbortController();
   const combined=signal ? AbortSignal.any([signal,controller.signal]) : controller.signal;
+  // Keep at most two encoded blocks ahead of the current pull. All ranges
+  // share the same pacer as assets. Only the stream consumer starts work.
+  const pending=[];
   let pos=0, verified=false;
+  async function fetchBlock(job) {
+    try {
+      const stored=await transport.readRange(job.url,job.offset,job.offset+job.size,job.total,
+        {signal:combined,priority:'blocking'});
+      return await checked(stored,job.size,job.encoded);
+    } catch (error) {
+      // A later block can fail before the head resolves. Cancel siblings and
+      // expose the first failure to pull without an unhandled rejection.
+      controller.abort(error);
+    }
+  }
   const stream=new ReadableStream({
     async pull(dst) {
       combined.throwIfAborted();
@@ -55,12 +69,14 @@ export async function compileEngine({ session, base, release, decodeZstd, create
         dst.close();
         return;
       }
+      while (pending.length<3 && pos+pending.length<jobs.length)
+        pending.push(fetchBlock(jobs[pos+pending.length]));
       const job=jobs[pos++];
-      const stored=await transport.readRange(job.url,job.offset,job.offset+job.size,job.total,
-        {signal:combined,priority:'blocking'});
-      await checked(stored,job.size,job.encoded);
+      const stored=await pending.shift();
+      combined.throwIfAborted();
       const bytes=job.codec ? await decodeZstd(stored,{maxOutputLength:job.length}) : stored;
       await checked(bytes,job.length,job.raw);
+      combined.throwIfAborted();
       hash.update(bytes);
       dst.enqueue(bytes);
     },
