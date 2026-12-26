@@ -1,6 +1,7 @@
 """Test a local worker against a closed route list. No game directory is served."""
 import argparse
 import hashlib
+import zlib
 import json
 from tempfile import TemporaryDirectory
 from pathlib import Path
@@ -78,6 +79,20 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                 expected.update(stop='IOManager shader read',shaderBytes=item['bytes'],
                                 shaderCount=sum(1 for _ in sdp_ranges(src,item['path'])),
                                 shaderSha256=item['sha256'],shaderReads=3,threadSwitches=8)
+            if meta['environment']:
+                archive='Data/Oblivion - Textures - Compressed.bsa'
+                entry=bsa_entry(src,archive,'textures/effects/windowenvironmentmap01.dds')
+                require(entry['compressed'] and entry['size']==19702,'unexpected environment map')
+                start=entry['offset']
+                raw=src.read_at(archive,start,entry['size'])
+                require(int.from_bytes(raw[:4],'little')==43832,'unexpected DDS size')
+                d=zlib.decompressobj()
+                dds=d.decompress(raw[4:],43833)
+                require(d.eof and not d.unused_data and len(dds)==43832,'invalid DDS payload')
+                expected.update(stop='d3dx9_27.dll!D3DXCreateTextureFromFileInMemory',ddsOffset=start,
+                                ddsSha256=hashlib.sha256(dds).hexdigest(),ddsLevels=9,threadSwitches=14)
+                length=(entry['size']+4095)//4096*4096
+                pages[archive].extend(range(start//assets.PAGE,(start+length-1)//assets.PAGE+1))
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -117,6 +132,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     routes[path]=('application/octet-stream',lambda p=p:read_manifest(p))
     response,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None)
     result=json.loads(response)
+    if meta['environment'] and 'gpu' in result:
+        expected['uploadedBytes']=11272+(43704 if result['gpu']['bc'] else 349524)
     require(result.get('result')==expected,'packed Worker mismatch: '+response[:512])
     if meta['texture']:
         require(result['gpu'].get('verifiedGuestBytes')==expected['uploadedBytes'],'missing texture readback')
@@ -133,14 +150,17 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         files=[row for row in files if row['path'] in pages]
         require(len(files)==len(pages),'missing requested file')
         received=[p.stem for p,_ in manifest_reads if p.parent.name=='index']
-        require(sorted(received)==sorted(row['indexes'][0] for row in files),'unexpected index shards')
+        expected_indexes={row['indexes'][i//assets.PAGES] for row in files for i in pages[row['path']]}
+        require(sorted(received)==sorted(expected_indexes),'unexpected index shards')
         raw=stored=index_bytes=0
         expected_ranges=[]
+        indexes={k:(temp/'data'/'index'/(k+'.bin')).read_bytes() for k in expected_indexes}
+        index_bytes=sum(map(len,indexes.values()))
         for row in files:
-            index=(temp/'data'/'index'/(row['indexes'][0]+'.bin')).read_bytes()
-            index_bytes+=len(index)
             for i in pages[row['path']]:
-                _,obj,_,offset,size,decoded,group,_=assets.RECORD.unpack_from(index,i*assets.RECORD.size)
+                shard,local=divmod(i,assets.PAGES)
+                index=indexes[row['indexes'][shard]]
+                _,obj,_,offset,size,decoded,group,_=assets.RECORD.unpack_from(index,local*assets.RECORD.size)
                 expected_ranges.append((f'/assets/{assets.GROUPS[group]}/{obj.hex()}.pack',offset,size))
                 stored+=size
                 raw+=decoded
@@ -182,13 +202,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='facegen-worker-streamed.json'
         if meta['loadShaders']:
             name='shader-package-streamed.json'
+        if meta['environment']:
+            name='environment-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False):
+          shader_package=False, environment=False):
+    shader_package=shader_package or environment
     facegen_worker=facegen_worker or shader_package
     thread=thread or facegen_worker
     facegen=facegen or thread
@@ -209,7 +232,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
-                            loadShaders=shader_package)).encode()
+                            loadShaders=shader_package,environment=environment)).encode()
     reads=[]
 
     def template():
@@ -295,9 +318,10 @@ if __name__=='__main__':
     target.add_argument('--thread',action='store_true')
     target.add_argument('--facegen-worker',action='store_true')
     target.add_argument('--shader-package',action='store_true')
+    target.add_argument('--environment',action='store_true')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

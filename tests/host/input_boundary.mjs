@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -76,8 +76,9 @@ export async function verifyInput(w,layout,imports,mount,
   const member=facegen?await firstFaceGenRead(rt,get,check):{};
   const worker=thread?await firstThread(rt,get,check,verifyUpload,runWorker):{};
   const shaders=loadShaders?await verifyPackage(rt,get,check):{};
+  const dds=environment?await environmentMap(rt,get,check,verifyUpload,graphicsProfile.bc):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -139,8 +140,9 @@ async function verifyDisplayDevice(rt,stop,get,check,target) {
 }
 
 async function sourceTexture(rt,get,check,verify,index) {
-  const [width,height]=index?[32,32]:[2,1];
-  const count=width*height*4,total=8+index*4096;
+  const [width,height]=index>=3?[16,16]:index?[32,32]:[2,1];
+  const format=index===4?21:22,count=width*height*4;
+  const total=8+Math.min(index,2)*4096+Math.max(0,index-2)*1024;
   let tex,surface,pixels,checked=0;
   for (let i=0;i<8192;i++) {
     const r=rt.step();
@@ -153,7 +155,7 @@ async function sourceTexture(rt,get,check,verify,index) {
         break;
       case '@com!IDirect3DDevice9#23.CreateTexture':
         check((index!==0 || checked===80) && !tex && r.eax===0 && r.site===0x6c50aa && arg(9)===0 &&
-          [2,3,4,5,6,7].map(arg).join()===[width,height,1,0,22,1].join(),'unexpected source texture');
+          [2,3,4,5,6,7].map(arg).join()===[width,height,1,0,format,1].join(),'unexpected source texture');
         tex=get(arg(8));
         break;
       case '@com!IDirect3DTexture9#18.GetSurfaceLevel':
@@ -167,7 +169,7 @@ async function sourceTexture(rt,get,check,verify,index) {
         break;
       case '@com!IDirect3DSurface9#14.UnlockRect':
         check(pixels && arg(1)===surface && r.eax===0 && r.site===0x6c52db,'source unlock');
-        await verify(rt.guest.slice(pixels,pixels+count),width,height);
+        await verify(rt.guest.slice(pixels,pixels+count),width,height,format);
         pixels=0;
         break;
       case '@com!IDirect3DSurface9#2.Release': {
@@ -175,7 +177,7 @@ async function sourceTexture(rt,get,check,verify,index) {
         check(r.site===0x6c5678 && !pixels && surface && arg(1)===surface && !r.eax &&
           stats.textures.created===index+1 && stats.textures.uploads===index+1 && stats.textures.uploadedBytes===total &&
           stats.com.find(o=>o.ptr===tex)?.refs===1 && !stats.com.some(o=>o.ptr===surface),'source lifetime');
-        return {stop:r.symbol,formatChecks:checked,texture:[width,height,22,1],uploadedBytes:total};
+        return {stop:r.symbol,formatChecks:checked,texture:[width,height,format,1],uploadedBytes:total};
       }
     }
   }
@@ -372,4 +374,60 @@ async function verifyPackage(rt,get,check) {
       shaderReads:reads,threadSwitches:threads.switches};
   }
   throw Error('shader package read did not complete');
+}
+
+async function environmentMap(rt,get,check,verify,bc) {
+  const {ddsInfo,expandBC1}=await import('../../web/host/d3dx.mjs');
+  const {textureLayout}=await import('../../web/gpu/texture.mjs');
+  for (let i=3;i<=5;i++) await sourceTexture(rt,get,check,verify,i);
+  let handle,ddsOffset,address,source,used=0;
+  const packed=new Uint8Array(20480);
+  const digest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),
+    b=>b.toString(16).padStart(2,'0')).join('');
+  for (let i=0;i<65536;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget') continue;
+    check(r.handled,'unexpected DDS stop '+r.reason+' '+r.symbol);
+    const arg=n=>get(r.esp+n*4);
+    if (r.symbol==='kernel32.dll!SetFilePointer' && !arg(4)) {
+      check(!handle && r.thread===1 && arg(0)===0x96c0d2 && r.eax===arg(2) && !arg(3),'texture seek');
+      handle=arg(1);
+      ddsOffset=r.eax;
+    }
+    if (r.symbol==='kernel32.dll!ReadFile') {
+      const length=used?4096:16384;
+      check(handle && handle===arg(1) && r.thread===1 && r.eax && arg(0)===0x96f557 &&
+        arg(3)===length && get(arg(4))===length && arg(2)+length<=rt.guest.length,'texture read');
+      packed.set(rt.guest.subarray(arg(2),arg(2)+length),used);
+      used+=length;
+    }
+    if (r.symbol==='d3dx9_27.dll!D3DXGetImageInfoFromFileInMemory') {
+      check(!source && r.thread===1 && used===packed.length && ddsOffset===666147335 &&
+        await digest(packed)==='d2f1f5bb031653bfe98daeee3eed98c378b6ab1a198b7507b8b4c09067c32218',
+        'compressed window texture');
+      check(!r.eax && arg(0)===0x6c5851 && arg(2)===43832 &&
+        [256,256,1,9,0x31545844,3,4].every((v,j)=>get(arg(3)+j*4)===v),'DDS image info');
+      address=arg(1);
+      source=rt.guest.slice(address,address+arg(2));
+    }
+    if (r.symbol!=='d3dx9_27.dll!D3DXCreateTextureFromFileInMemory') continue;
+    check(source && r.thread===1 && !r.eax && arg(0)===0x6c5a59 && arg(2)===address &&
+          arg(3)===source.length && get(arg(4)),'DDS texture result');
+    const ddsSha256=await digest(source);
+    check(ddsSha256==='41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a','inflated DDS');
+    const info=ddsInfo(source);
+    const layout=textureLayout(256,256,9,bc?info.format:21,bc);
+    const pixels=bc?source.subarray(128):new Uint8Array(layout.bytes);
+    if (!bc) expandBC1(source,info,pixels,layout);
+    for (const [index,l] of layout.levels.entries())
+      await verify(pixels.subarray(l.offset,l.offset+l.size),l.w,l.h,layout.format,index,9);
+    const stats=rt.stats();
+    const t=stats.textures;
+    check(t.created===7 && t.uploads===15 && t.uploadedBytes===11272+layout.bytes &&
+      stats.com.some(o=>o.ptr===get(arg(4)) && o.refs===1),'DDS upload count and lifetime');
+    return {stop:r.symbol,ddsOffset,ddsSha256,ddsLevels:9,uploadedBytes:t.uploadedBytes,
+      threadSwitches:stats.threads.switches};
+  }
+  throw Error('environment texture did not load');
 }

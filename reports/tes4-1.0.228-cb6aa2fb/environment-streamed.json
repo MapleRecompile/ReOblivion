@@ -1,0 +1,132 @@
+{
+  "assetCacheBytes": 7722680,
+  "assetEncodedBytes": 2711345,
+  "assetIndexBytes": 157030,
+  "assetRanges": 62,
+  "assetRawBytes": 7565650,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 315,
+    "catalog": "d0772faea553658e0c6220a65689044e1a8ade54a2f659bb3f64e42391be6df4",
+    "catalogBytes": 45599,
+    "encodedBytes": 16135426,
+    "objects": 1,
+    "wasmBytes": 82558055,
+    "wasmSha256": "d0f805dc36d682c62a911d0df5ddeed606b45be82ec087368a79a775a3981886"
+  },
+  "gpu": {
+    "bc": true,
+    "fallback": false,
+    "verifiedGuestBytes": 54976
+  },
+  "io": {
+    "arrived": {
+      "bytes": 19073265,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 232714,
+          "peakBytes": 309612,
+          "samples": 123
+        },
+        "1000": {
+          "p95Bytes": 1923883,
+          "peakBytes": 2035445,
+          "samples": 114
+        },
+        "30000": {
+          "p95Bytes": null,
+          "peakBytes": 19073265,
+          "samples": 0
+        },
+        "5000": {
+          "p95Bytes": 9122756,
+          "peakBytes": 9201527,
+          "samples": 74
+        }
+      }
+    },
+    "engineMs": 9020,
+    "peakInFlightBytes": 131072,
+    "startupMs": 3327,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 226494,
+  "maxRange": 131072,
+  "profile": "balanced",
+  "ranges": 392,
+  "result": {
+    "additionalTextures": 2,
+    "archiveOffset": 6708535,
+    "archiveReadBytes": 339968,
+    "archiveSha256": "ce3e08f4a8b78fee2e6ff1cfff9daf3bdcdfb8e8297d72de857dcfe269cf669d",
+    "audioMethods": 7,
+    "callbacks": 2,
+    "ddsLevels": 9,
+    "ddsOffset": 666147335,
+    "ddsSha256": "41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a",
+    "desc": [
+      22,
+      1,
+      1,
+      0,
+      0,
+      0,
+      640,
+      480
+    ],
+    "flags": 84,
+    "formatChecks": 80,
+    "formats": 35,
+    "keyboardBuffer": 32,
+    "keyboardBytes": 256,
+    "logBytes": 732,
+    "methods": 9,
+    "modes": 6,
+    "mouseBytes": 20,
+    "present": [
+      640,
+      480,
+      22,
+      1,
+      0,
+      0,
+      1,
+      1694498816,
+      0,
+      1,
+      75,
+      0,
+      0,
+      1
+    ],
+    "renderCalls": [
+      112,
+      56,
+      40
+    ],
+    "renderPath": "BSSM_SV_2_0",
+    "samples": 193,
+    "shaderBytes": 671604,
+    "shaderCount": 533,
+    "shaderPackage": 2,
+    "shaderReads": 3,
+    "shaderSha256": "c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7",
+    "stateChanges": 9,
+    "stop": "d3dx9_27.dll!D3DXCreateTextureFromFileInMemory",
+    "texture": [
+      2,
+      1,
+      22,
+      1
+    ],
+    "threadEntry": "00475D30",
+    "threadSwitches": 14,
+    "transforms": [
+      2,
+      3
+    ],
+    "uploadedBytes": 54976,
+    "workerPriority": -1,
+    "workerWait": "0042E33F"
+  }
+}

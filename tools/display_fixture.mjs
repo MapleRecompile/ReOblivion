@@ -4,7 +4,10 @@ export function mockDisplay() {
   let waiting=false,bytes;
   function unexpected() { throw Error('unexpected frame on mock display'); }
   const target={
-    createTexture:()=>({upload:(i,rect,data)=>{bytes=data.slice();},destroy(){}}),
+    createTexture() {
+      bytes=[];
+      return {upload:(i,rect,data)=>{bytes[i]=data.slice();},destroy(){}};
+    },
     resize(w,h) {
       if (w!==640 || h!==480) throw Error('unexpected guest dimensions');
       if (waiting) return 0;
@@ -13,8 +16,8 @@ export function mockDisplay() {
     },
     close:unexpected,present:unexpected,clear:unexpected,lost:()=>false
   };
-  function verifyUpload(data) {
-    if (data.length!==bytes?.length || bytes.some((v,i)=>v!==data[i]))
+  function verifyUpload(data,w,h,format,mip=0) {
+    if (data.length!==bytes?.[mip]?.length || bytes[mip].some((v,i)=>v!==data[i]))
       throw Error('mock upload mismatch');
   }
   return {target,verifyUpload};

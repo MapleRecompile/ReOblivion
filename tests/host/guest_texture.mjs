@@ -7,25 +7,29 @@ export function captureUpload(target,device) {
     image=create(layout);
     return image;
   };
-  return async (source,width,height)=>{
-    if (!image || source.length!==width*height*4) throw Error('guest texture sequence');
+  return async (source,width,height,format=22,mipLevel=0,count=1)=>{
+    const bc=format===0x31545844,block=bc?4:1;
+    const columns=Math.ceil(width/block),rows=Math.ceil(height/block);
+    const pitch=columns*(bc?8:4);
+    if (!image || source.length!==pitch*rows) throw Error('guest texture sequence');
     const gpu=image.texture;
-    if (gpu.width!==width || gpu.height!==height || gpu.format!=='bgra8unorm' || gpu.mipLevelCount!==1)
+    if (Math.max(1,gpu.width>>mipLevel)!==width || Math.max(1,gpu.height>>mipLevel)!==height ||
+        gpu.format!==(bc?'bc1-rgba-unorm':'bgra8unorm') || gpu.mipLevelCount!==count)
       throw Error('source texture layout');
-    const stride=Math.ceil(width*4/256)*256;
-    const out=device.createBuffer({size:stride*height,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    const stride=Math.ceil(pitch/256)*256;
+    const out=device.createBuffer({size:stride*rows,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     try {
       const cmd=device.createCommandEncoder();
-      cmd.copyTextureToBuffer({texture:gpu},{buffer:out,bytesPerRow:stride},[width,height]);
+      cmd.copyTextureToBuffer({texture:gpu,mipLevel},{buffer:out,bytesPerRow:stride},[columns*block,rows*block]);
       device.queue.submit([cmd.finish()]);
       await out.mapAsync(GPUMapMode.READ);
       const data=new Uint8Array(out.getMappedRange());
-      for (let y=0;y<height;y++) {
-        const row=source.subarray(y*width*4,(y+1)*width*4);
-        if (row.some((b,i)=>data[y*stride+i]!==((i&3)===3?255:b))) throw Error('guest texture readback');
+      for (let y=0;y<rows;y++) {
+        const row=source.subarray(y*pitch,(y+1)*pitch);
+        if (row.some((b,i)=>data[y*stride+i]!==(format===22 && (i&3)===3?255:b))) throw Error('guest texture readback');
       }
       out.unmap();
-      image=undefined;
+      if (mipLevel+1===count) image=undefined;
     } finally { out.destroy(); }
   };
 }
