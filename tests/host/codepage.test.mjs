@@ -130,6 +130,9 @@ test('ANSI string failures do not partially modify the destination',()=>{
       assert.equal(call(op,args).eax,0);
     assert.ok(call(op,[a,a+1]).pending);
   }
+  assert.deepEqual(call('lstrcpyA',[a,a]),{eax:a});
+  assert.deepEqual(call('lstrcpyA',[guest.length-1,guest.length-1]),{eax:0});
+  assert.ok(call('lstrcatA',[a,a]).pending);
   assert.equal(call('lstrcatA',[guest.length-1,a]).eax,0);
   assert.deepEqual(guest,before);
 });

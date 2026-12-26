@@ -74,6 +74,8 @@ export function codePages(guest) {
       const end=guest.indexOf(0,source);
       const write=name==='lstrcatA'?guest.indexOf(0,dest):dest;
       if (end<0 || write<0 || !valid(write,end-source+1)) return {eax:0};
+      // The file loader can pass its own path field back as the source.
+      if (name==='lstrcpyA' && dest===source) return {eax:dest};
       if (overlaps(dest,write-dest+end-source+1,source,end-source+1))
         return {pending:'overlapping-ANSI-strings'};
       guest.copyWithin(write,source,end+1);
