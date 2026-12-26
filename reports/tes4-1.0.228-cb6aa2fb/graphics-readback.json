@@ -1,6 +1,6 @@
 {
   "bc": true,
-  "displaySha256": "591ce757b325a7edd787fc953529215d15a89bb09291046bc6968b422ed39e6b",
+  "displaySha256": "a027e6f9cc9e82d5c656edf0168f8b99c5a696320aaec1ee4707ab6c76213287",
   "fallback": false,
   "limits": {
     "maxColorAttachments": 8,
@@ -53,7 +53,7 @@
       "verifiedPixels": 64
     }
   ],
-  "textureSha256": "70822bf559007f0aadc14d7b32fba8ee5f9e1d3b748753f559d611df590fbef0",
+  "textureSha256": "598f0b228c312f0d17b03acf405e76f754be54d252359ba7687e276765e5bc20",
   "uploads": {
     "formats": [
       22,
