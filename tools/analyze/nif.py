@@ -8,6 +8,8 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'NiTextureTransformController':(0x2f088f,0x377740,0x58,0x377777,0x3775b0,0x3775ea,0x5ce970,
+        (0x3776a0,0x377440,0x377480,0x377350,0x65800)),
     'NiPSysRotationModifier':(0x321a57,0x363700,0x38,0x363710,0x363430,0x363446,0x5cd2b0,
         (0x3af520,0x363420,0x363850,0x363720,0x363780)),
     'NiZBufferProperty':(0x38bc83,0x2fc960,0x180,0x2fc996,0x2f1dd0,0x2fc99b,0x5ca340,
