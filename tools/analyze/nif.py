@@ -639,13 +639,13 @@ def controller_updates(image,row,ins):
             ins(0x755cc)==('mov','esi, dword ptr [esi + 0x34]') and
             ins(0x755d1)==('jne','0x4755c4'),'bad controller list')
     entries=[]
+    def decode(a,n):
+        return [i[2:] for i in image.md.disasm_lite(image.data[a:a+n],BASE+a)]
     for name,table,r,done in [('NiControllerManager',0xa3b1c0,0x3030f0,0x303143),
                               ('NiMultiTargetTransformController',0xa3c828,0x3294a0,0x3295fd)]:
         store=TYPES[name][5]
         require(ins(store)==('mov',f'dword ptr [esi], {table:#x}') and
                 word(image.data,table-BASE+84)==BASE+r,'bad controller update slot')
-        def decode(a,n):
-            return [i[2:] for i in image.md.disasm_lite(image.data[a:a+n],BASE+a)]
         frame=r==0x3294a0
         prologue=[('sub','esp, 0x20')] if frame else []
         cleanup=[('add','esp, 0x20')] if frame else []
@@ -655,6 +655,33 @@ def controller_updates(image,row,ins):
                 decode(done,7 if frame else 4)==[('pop','esi'),*cleanup,('ret','4')],
                 'bad controller update frame')
         entries.append(r)
+    # Particle controllers, visibility and animated texture coordinates use
+    # the same list walk, with float/boolean sampling and modifier setters.
+    for name,table,update,tick,sample,offset in [
+            ('NiPSysEmitterCtlr',0xa41608,0x765640,0x7656c4,0x76581d,96),
+            ('NiPSysUpdateCtlr',0xa486d8,0x7a7890,0x7a793a,None,None),
+            ('NiPSysGravityStrengthCtlr',0xa48e08,0x812260,0x81227f,0x8122b1,92),
+            ('NiPSysModifierActiveCtlr',0xa489d8,0x812000,0x81201f,0x812051,96),
+            ('NiVisController',0xa42230,0x774990,0x7749af,0x7749e1,96),
+            ('NiTextureTransformController',0xa42518,0x777070,0x7770a7,0x7770e5,92)]:
+        require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {table:#x}') and
+                word(image.data,table-BASE+84)==update and
+                decode(tick-BASE,5)==[('call','0x6ff2a0')],'bad controller time update '+name)
+        if sample:
+            require(decode(sample-BASE,3)==[('call',f'dword ptr [edx + {offset:#x}]')],
+                    'bad controller sample '+name)
+        entries.append(update-BASE)
+    for name,table,offset,method in [
+            ('NiBoolInterpolator',0xa43d00,96,0x788230),
+            ('NiBoolTimelineInterpolator',0xa43c48,96,0x787c20),
+            ('NiBlendBoolInterpolator',0xa44048,96,0x78b620),
+            ('NiPSysGravityStrengthCtlr',0xa48e08,176,0x7ab5d0),
+            ('NiPSysModifierActiveCtlr',0xa489d8,176,0x7aa070)]:
+        require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {table:#x}') and
+                word(image.data,table-BASE+offset)==method,'bad controller target '+name)
+        entries.append(method-BASE)
+    require(decode(0x412061,6)==decode(0x4122c1,6)==[('call','dword ptr [edx + 0xb0]')],
+            'bad particle modifier setter')
     return entries
 
 

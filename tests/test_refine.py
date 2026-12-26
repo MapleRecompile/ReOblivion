@@ -1881,13 +1881,17 @@ class Evidence(unittest.TestCase):
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='controller-updates')
         spans=[(0x755bd,0x755d3),(0x304636,0x30463c),(0x329cd4,0x329cda)]
+        spans.extend((p,p+6) for p in (0x36521b,0x3a7848,0x3aaa78,0x3aa0a8,0x374b98,
+                     0x3775ea,0x38839a,0x387ebc,0x38b3f8))
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return controller_updates(im,row,original_instructions(im,starts,mapping))
-        self.assertEqual(verify(image),[0x3030f0,0x3294a0])
+        self.assertEqual(verify(image),[0x3030f0,0x3294a0,0x365640,0x3a7890,0x412260,
+            0x412000,0x374990,0x377070,0x388230,0x387c20,0x38b620,0x3ab5d0,0x3aa070])
         for at in (0x755bf,0x755cb,0x755ce,0x304638,0x329cd6,0x63b214,0x63c87c,
-                   0x3030fa,0x303145,0x3294aa,0x329600):
+                   0x3030fa,0x303145,0x3294aa,0x329600,0x64165c,0x3656c5,0x36581f,
+                   0x412063,0x4122c3,0x3770e7,0x6440a8,0x648eb8):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
