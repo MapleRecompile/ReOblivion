@@ -138,8 +138,25 @@ export async function verifyDepth(target,device) {
 
 // Resolve occlusion for the real guest passes. Do not replay or recolor the
 // primitives. A zero-alpha draw can still pass raster and depth tests.
-export function captureDraws(target,device,layers=false) {
-  const count=layers?5:2,packets=[],size=16+count*92;
+export function captureDraws(target,device,layers=false,canvas) {
+  const count=canvas?10:layers?5:2,packets=[],size=16+(canvas?2452:count*92);
+  const present=target.present;
+  let intermediate,frame;
+  if (canvas) target.present=()=>{
+    if (frame || packets.length!==10) throw Error('unexpected Present');
+    const status=present();
+    if (status) return status;
+    // Capture the exact swap texture in this turn before the browser can
+    // advance the canvas. No presentation or rendering is synthesized here.
+    const pixels=640*480;
+    frame=device.createBuffer({size:pixels*12,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    const enc=device.createCommandEncoder();
+    const images=[canvas.getContext('webgpu').getCurrentTexture(),target.colorTexture(),intermediate];
+    images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
+      {buffer:frame,bytesPerRow:2560,offset:i*pixels*4},[640,480]));
+    device.queue.submit([enc.finish()]);
+    return 0;
+  };
   const create=target.createBuffer,submit=target.drawIndexed,uploads=[];
   const set=device.createQuerySet({type:'occlusion',count:2});
   let index=0;
@@ -155,7 +172,17 @@ export function captureDraws(target,device,layers=false) {
   };
   target.drawIndexed=packet=>{
     const status=submit(packet,index<2?{set,index}:undefined);
-    if (!status) { packets.push(packet); index++; }
+    if (!status) {
+      packets.push(packet);
+      index++;
+      if (canvas && index===5) {
+        intermediate=device.createTexture({format:'bgra8unorm',size:[640,480],
+          usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC});
+        const enc=device.createCommandEncoder();
+        enc.copyTextureToTexture({texture:target.colorTexture()},{texture:intermediate},[640,480]);
+        device.queue.submit([enc.finish()]);
+      }
+    }
     return status;
   };
   return async()=>{
@@ -183,9 +210,24 @@ export function captureDraws(target,device,layers=false) {
       }
       out.unmap();
       const result={visibleDraws:2,verifiedGeometry:pos-16};
-      if (layers) Object.assign(result,await verifyLayers(device,target,packets.slice(3)));
+      if (layers) Object.assign(result,await verifyLayers(device,intermediate??target.colorTexture(),packets.slice(3,5)));
+      if (canvas) {
+        await frame.mapAsync(GPUMapMode.READ);
+        const data=new Uint32Array(frame.getMappedRange()),pixels=640*480;
+        let changed=0;
+        for (let i=0;i<pixels;i++) {
+          if (data[i]!==data[pixels+i]) throw Error('Present copy mismatch '+i);
+          if ((data[i]^data[2*pixels+i])&0xffffff) changed++;
+        }
+        frame.unmap();
+        if (!changed) throw Error('missing second half of frame');
+        result.canvasPixels=pixels;
+        result.changedPixels=changed;
+      }
       return result;
     } finally {
+      intermediate?.destroy();
+      frame?.destroy();
       resolved.destroy();
       out.destroy();
       set.destroy();
@@ -195,8 +237,8 @@ export function captureDraws(target,device,layers=false) {
 
 // Invert the two axis-aligned guest quads at integer D3D9 sample centers.
 // Their source mips were separately verified against the original DDS bytes.
-async function verifyLayers(device,target,packets) {
-  const images=[target.colorTexture(),...packets.map(p=>p.image.texture)];
+async function verifyLayers(device,color,packets) {
+  const images=[color,...packets.map(p=>p.image.texture)];
   const bytes=images.reduce((sum,t)=>sum+t.width*t.height*4,0);
   const out=device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
   try {

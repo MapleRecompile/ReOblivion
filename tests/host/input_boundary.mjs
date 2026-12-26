@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -87,8 +87,9 @@ export async function verifyInput(w,layout,imports,mount,
   const lit=lighting?await verifyLighting(rt,get,check):{};
   const geometry=draws?await verifyDraws(rt,get,check,target):{};
   const overlay=layers?await verifyLayers(rt,get,check,target):{};
+  const frame=firstFrame?await verifyPresent(rt,get,check,target):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -922,5 +923,49 @@ async function verifyLayers(rt,get,check,target) {
       }
     }
     throw Error('missing menu layers');
+  } finally { target.drawIndexed=submit; }
+}
+
+async function verifyPresent(rt,get,check,target) {
+  const submit=target.drawIndexed,packets=[];
+  target.drawIndexed=packet=>{
+    const status=submit(packet);
+    if (!status) packets.push(packet);
+    return status;
+  };
+  const device=rt.stats().com.find(o=>o.type==='IDirect3DDevice9').ptr;
+  let ended=false,i=0;
+  try {
+    for (let step=0;step<131072;step++) {
+      const r=rt.step();
+      if (r.reason==='io') { await r.ready; continue; }
+      if (r.reason==='budget') continue;
+      check(r.handled,'first frame stop '+r.reason+' '+r.symbol);
+      if (!r.symbol?.startsWith('@com!IDirect3DDevice9#')) continue;
+      const arg=n=>get(r.esp+4*n);
+      check(r.thread===1 && !r.eax && arg(1)===device,'frame device '+r.symbol);
+      if (r.symbol.endsWith('#82.DrawIndexedPrimitive')) {
+        const base=[0,16,20,0,24][i],colored=i===0 || i===3,n=i===3?40:4;
+        const packet=packets[i];
+        check(!ended && packet && r.site===0x6cbf07 && arg(0)===0x6cbf2a &&
+          [4,base,0,n,0,n/2].every((v,j)=>arg(j+2)===v) && packet.base===base &&
+          packet.primitives===n/2 && packet.image && packet.colored===colored &&
+          (!colored || (packet.repeat && packet.lighting?.toward.join()==='-1,0,0')),
+          'final geometry '+i);
+        i++;
+      }
+      if (r.symbol.endsWith('#42.EndScene')) {
+        check(!ended && i===5 && r.site===0x6c712d && arg(0)===0x6c713c,'EndScene');
+        ended=true;
+      }
+      if (r.symbol.endsWith('#17.Present')) {
+        const {buffers,threads}=rt.stats();
+        check(ended && packets.length===5 && r.site===0x6d22e0 && arg(0)===0x6d22f1 &&
+          [2,3,4,5].every(j=>!arg(j)) && buffers.uploads===20 && buffers.uploadedBytes===2452,
+          'guest Present');
+        return {stop:r.symbol,draws:10,geometryBytes:2452,threadSwitches:threads.switches};
+      }
+    }
+    throw Error('missing guest Present');
   } finally { target.drawIndexed=submit; }
 }

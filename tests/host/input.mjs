@@ -7,7 +7,8 @@ const config=async file=>JSON.parse(await readFile(file));
 const {layout}=await config('generated/post/initializers/initializers.json');
 const imports=await config('profiles/tes4-1.0.228-cb6aa2fb/imports.json');
 const {instance}=await WebAssembly.instantiate(await readFile('build/post/oblivion.wasm'),{});
-const layers=process.argv.includes('--layers');
+const firstFrame=process.argv.includes('--first-frame');
+const layers=firstFrame || process.argv.includes('--layers');
 const draws=layers || process.argv.includes('--draws');
 const lighting=draws || process.argv.includes('--lighting');
 const loadingMenu=lighting || process.argv.includes('--loading-menu');
@@ -25,9 +26,9 @@ const thread=runWorker || process.argv.includes('--mock-thread');
 const facegen=thread || process.argv.includes('--mock-facegen');
 const renderer=facegen || process.argv.includes('--mock-renderer');
 const texture=renderer || process.argv.includes('--mock-texture');
-const {target,verifyUpload}=texture || process.argv.includes('--mock-display')?mockDisplay():{};
+const {target,verifyUpload}=texture || process.argv.includes('--mock-display')?mockDisplay({firstFrame}):{};
 if (programs) target.shaders=await (await import('../../tools/display_fixture.mjs')).localShaders();
 console.log(JSON.stringify(await verifyInput(instance.exports,layout,imports,mount,
   {master:!process.argv.includes('--vanilla'),throughAudio:process.argv.includes('--devices'),
     verifyUpload:texture?verifyUpload:undefined,
-    renderer,facegen,thread,runWorker,loadShaders,environment,effects,programs,targets,diagnoseIntro,loadingMenu,lighting,draws,layers,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));
+    renderer,facegen,thread,runWorker,loadShaders,environment,effects,programs,targets,diagnoseIntro,loadingMenu,lighting,draws,layers,firstFrame,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));
