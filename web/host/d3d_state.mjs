@@ -146,7 +146,10 @@ export function deviceState(com,width,height) {
   }
   const lighting=()=>({lights:new Map([...state.lights].map(([i,l])=>[i,{...l,values:l.values.slice()}])),
     material:material.slice()});
-  return {call,resetViewport,clearCoverage,lighting,
+  // Only the synchronous draw decoder reads these live tables. Nothing in
+  // the submitted packet may retain them across another guest call.
+  return {call,resetViewport,clearCoverage,lighting,drawState:()=>state,
+    drawViewport:()=>viewport.slice(),
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({
     ...lighting(),render:new Map(state.render),stage:new Map(state.stage),sampler:new Map(state.sampler)

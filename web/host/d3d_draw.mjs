@@ -16,7 +16,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   if (stride!==(colored?36:20) || offset%4) return unsupported('stride or offset');
   if (min+count>0x100000000 || base+min<0 || offset+(base+min+count)*stride>vb.size ||
       (start+primitives*3)*indexSize>ib.size || vb.lock || ib.lock) return invalid;
-  const {render,stage,sampler,material,lights}=state.snapshot();
+  const {render,stage,sampler,material,lights}=state.drawState();
   if (stage.get(65)!==1) return unsupported('texture cascade');
   let image,repeat=false;
   if (stage.get(1)===4 && stage.get(2)===2 && stage.get(3)===0 &&
@@ -74,7 +74,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   if (!target.drawIndexed) return unsupported('missing backend');
   const error=vb.ensure() || ib.ensure();
   if (error) return error;
-  const viewport=state.stats().viewport;
+  const viewport=state.drawViewport();
   const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
   return target.drawIndexed({vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
     viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),

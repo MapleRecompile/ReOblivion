@@ -804,6 +804,20 @@ test('triangle lists validate signed vertex bounds and preserve draw offsets acr
   assert.equal(packets[1].start,2);
   assert.equal(draw(0xffffffff,1),0);
   assert.equal(packets.at(-1).base,-1);
+  // A submitted packet owns all mutable state, even if the guest changes
+  // material, transforms and viewport immediately after the call.
+  guest.fill(0,p+64,p+132);
+  assert.equal(dev(49,p+64),0);
+  assert.equal(dev(44,256,p+64),0);
+  guest.set(new Uint8Array(Uint32Array.of(0,0,100,100,0,0x3f800000).buffer),p+64);
+  assert.equal(dev(47,p+64),0);
+  assert.equal(draw(),0);
+  assert.deepEqual([...packets.at(-1).diffuse],[0,0,0,0]);
+  assert.equal(packets.at(-1).world[0],0);
+  assert.equal(packets.at(-1).viewport[2],100);
+  assert.deepEqual([...packets[1].diffuse],[0.25,0.5,1,0.5]);
+  assert.equal(packets[1].world[0],1);
+  assert.equal(packets[1].viewport[2],640);
   assert.equal(dev(42),0);
   assert.equal(draw(),invalid);
 });
