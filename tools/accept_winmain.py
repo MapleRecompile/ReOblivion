@@ -74,6 +74,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     response,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None)
     result=json.loads(response)
     require(result.get('result')==expected,'packed Worker mismatch: '+response[:512])
+    if meta['texture']:
+        require(result['gpu'].get('verifiedGuestBytes')==8,'missing texture readback')
     network=result['io']['arrived']['bytes']
     content=sum(n for _,n in sizes)
     data=[n for url,n in sizes if url.startswith('/assets/')]
@@ -116,12 +118,15 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='graphics-streamed.json'
         if meta['display']:
             name='display-streamed.json'
+        if meta['texture']:
+            name='texture-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
-          devices=False, graphics=False, display=False):
+          devices=False, graphics=False, display=False, texture=False):
+    display=display or texture
     graphics=graphics or display
     load_icon=load_icon or window or devices or graphics
     archive=archive or load_icon
@@ -134,7 +139,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         require(packed,'archive checkpoint requires --packed')
         layout=json.loads((ROOT/'generated/post/initializers/initializers.json').read_bytes())['layout']
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
-                            throughWindow=window,devices=devices,graphics=graphics,display=display)).encode()
+                            throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture)).encode()
     reads=[]
 
     def template():
@@ -160,6 +165,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         paths+=['web/gpu/probe.mjs']
     if display:
         paths+=['web/gpu/display.mjs']
+    if texture:
+        paths+=['tests/host/guest_texture.mjs']
     for name in paths:
         path=ROOT/name
         require(not path.is_symlink() and path.resolve()==path,'unexpected module path')
@@ -180,6 +187,9 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                         present=[640,480,22,1,0,0,1,0x65000000,0,1,75,0,0,1])
     if display:
         expected.update(stop='@com!IDirect3DSurface9#12.GetDesc',desc=[22,1,1,0,0,0,640,480])
+    if texture:
+        expected.update(stop='@com!IDirect3DSurface9#2.Release',formatChecks=80,
+                        texture=[2,1,22,1],uploadedBytes=8)
     if packed:
         with TemporaryDirectory() as tmp:
             return packed_check(Path(tmp),wasm,image,chrome,report,routes,profile,expected)
@@ -206,9 +216,10 @@ if __name__=='__main__':
     target.add_argument('--devices',action='store_true')
     target.add_argument('--graphics',action='store_true')
     target.add_argument('--display',action='store_true')
+    target.add_argument('--texture',action='store_true')
     args=cli.parse_args()
     if not args.build:
-        post=args.archive or args.load_icon or args.window or args.devices or args.graphics or args.display
+        post=args.archive or args.load_icon or args.window or args.devices or args.graphics or args.display or args.texture
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(args.build,args.image,args.chrome,args.report,args.packed,args.archive,args.load_icon,args.window,
-          args.devices,args.graphics,args.display)
+          args.devices,args.graphics,args.display,args.texture)

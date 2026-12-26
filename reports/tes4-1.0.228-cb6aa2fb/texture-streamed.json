@@ -1,0 +1,104 @@
+{
+  "assetCacheBytes": 6570430,
+  "assetEncodedBytes": 2257098,
+  "assetIndexBytes": 135136,
+  "assetRanges": 51,
+  "assetRawBytes": 6435294,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 312,
+    "catalog": "568bcd4c37791973ce811009274c8583222e5935ddf382f5b12dfb8df86c7801",
+    "catalogBytes": 45167,
+    "encodedBytes": 15998742,
+    "objects": 1,
+    "wasmBytes": 81673162,
+    "wasmSha256": "0628973b4e67f3e520932cd8f8e75fd7e4aac9ab613e1499cf361e03a0ba47ee"
+  },
+  "gpu": {
+    "bc": true,
+    "fallback": false,
+    "verifiedGuestBytes": 8
+  },
+  "io": {
+    "arrived": {
+      "bytes": 18455123,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 244050,
+          "peakBytes": 309371,
+          "samples": 121
+        },
+        "1000": {
+          "p95Bytes": 1855935,
+          "peakBytes": 1932551,
+          "samples": 112
+        },
+        "30000": {
+          "p95Bytes": null,
+          "peakBytes": 18455123,
+          "samples": 0
+        },
+        "5000": {
+          "p95Bytes": 8589840,
+          "peakBytes": 8659770,
+          "samples": 72
+        }
+      }
+    },
+    "engineMs": 9670,
+    "peakInFlightBytes": 131072,
+    "startupMs": 2493,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 199283,
+  "maxRange": 131072,
+  "profile": "balanced",
+  "ranges": 378,
+  "result": {
+    "audioMethods": 7,
+    "callbacks": 2,
+    "desc": [
+      22,
+      1,
+      1,
+      0,
+      0,
+      0,
+      640,
+      480
+    ],
+    "flags": 84,
+    "formatChecks": 80,
+    "formats": 35,
+    "keyboardBuffer": 32,
+    "keyboardBytes": 256,
+    "methods": 9,
+    "modes": 6,
+    "mouseBytes": 20,
+    "present": [
+      640,
+      480,
+      22,
+      1,
+      0,
+      0,
+      1,
+      1694498816,
+      0,
+      1,
+      75,
+      0,
+      0,
+      1
+    ],
+    "samples": 193,
+    "stop": "@com!IDirect3DSurface9#2.Release",
+    "texture": [
+      2,
+      1,
+      22,
+      1
+    ],
+    "uploadedBytes": 8
+  }
+}

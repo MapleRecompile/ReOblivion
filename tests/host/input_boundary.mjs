@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -69,8 +69,9 @@ export async function verifyInput(w,layout,imports,mount,
     mouse.kind==='mouse' && mouse.format===20 && mouse.flags===5 &&
     input.every(o=>o.hwnd===windows[0].hwnd && !o.active),'input configuration');
   const display=target?await verifyDisplayDevice(rt,stop,get,check,target):{};
+  const texture=verifyUpload?await firstTexture(rt,get,check,verifyUpload):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -129,4 +130,46 @@ async function verifyDisplayDevice(rt,stop,get,check,target) {
     }
   }
   throw Error('no color surface description');
+}
+
+async function firstTexture(rt,get,check,verify) {
+  let tex,surface,pixels,checked=0;
+  for (let i=0;i<8192;i++) {
+    const r=rt.step();
+    if (r.reason==='budget') continue;
+    check(r.handled,'unexpected texture stop '+r.reason+' '+r.symbol);
+    const arg=n=>get(r.esp+4*n);
+    switch (r.symbol) {
+      case '@com!IDirect3D9#10.CheckDeviceFormat':
+        if (r.site===0x6c888e) checked++;
+        break;
+      case '@com!IDirect3DDevice9#23.CreateTexture':
+        check(checked===80 && r.eax===0 && r.site===0x6c50aa && arg(9)===0 &&
+          [2,3,4,5,6,7].map(arg).join()==='2,1,1,0,22,1','unexpected source texture');
+        tex=get(arg(8));
+        break;
+      case '@com!IDirect3DTexture9#18.GetSurfaceLevel':
+        check(tex && arg(1)===tex && arg(2)===0 && r.eax===0,'mip selection');
+        surface=get(arg(3));
+        break;
+      case '@com!IDirect3DSurface9#13.LockRect':
+        check(surface && arg(1)===surface && r.eax===0 && !arg(3) && !arg(4) &&
+          get(arg(2))===8,'source lock');
+        pixels=get(arg(2)+4);
+        break;
+      case '@com!IDirect3DSurface9#14.UnlockRect':
+        check(pixels && arg(1)===surface && r.eax===0 && r.site===0x6c52db,'source unlock');
+        await verify(rt.guest.slice(pixels,pixels+8));
+        pixels=0;
+        break;
+      case '@com!IDirect3DSurface9#2.Release': {
+        const stats=rt.stats();
+        check(r.site===0x6c5678 && !pixels && surface && arg(1)===surface && !r.eax &&
+          stats.textures.created===1 && stats.textures.uploads===1 && stats.textures.uploadedBytes===8 &&
+          stats.com.find(o=>o.ptr===tex)?.refs===1 && !stats.com.some(o=>o.ptr===surface),'source lifetime');
+        return {stop:r.symbol,formatChecks:checked,texture:[2,1,22,1],uploadedBytes:8};
+      }
+    }
+  }
+  throw Error('missing guest texture upload');
 }
