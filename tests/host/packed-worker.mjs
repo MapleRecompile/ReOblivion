@@ -36,7 +36,7 @@ async function verify(config,graphicsProfile,device) {
   const afterFrame=async()=>{ firstResult=await verifyDraws(); };
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
     instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
-      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu,lighting:config.lighting,draws:config.draws,layers:config.layers,firstFrame:config.firstFrame,atmosphere:config.atmosphere,clouds:config.clouds,havok:config.havok,world:config.world,plugin,motion:config.motion,meshFields:config.meshFields,afterFrame})
+      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu,lighting:config.lighting,draws:config.draws,layers:config.layers,firstFrame:config.firstFrame,atmosphere:config.atmosphere,clouds:config.clouds,havok:config.havok,world:config.world,plugin,motion:config.motion,forms:config.forms,meshFields:config.meshFields,afterFrame})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
@@ -45,7 +45,7 @@ async function verify(config,graphicsProfile,device) {
   if (inFlightBytes || requested.bytes!==arrived.bytes) throw Error('transfer accounting');
   const before=events.length;
   const warm=[[file.path,file.bytes]];
-  if (archive) warm.push(['Data/Oblivion.esm',plugin?result.masterBytes:764]);
+  if (archive) warm.push(['Data/Oblivion.esm',plugin?(result.masterEnd??result.masterBytes):764]);
   if (plugin) warm.push(['Data/'+plugin.name,plugin.bytes.length]);
   if (loadIcon) warm.push(...probe.archives.map(a=>[a.path,a.bytes]));
   else if (archive) warm.push([probe.meshes,262144]);

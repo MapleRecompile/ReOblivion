@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,world=false,plugin,motion=false,meshFields,afterFrame}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,world=false,plugin,motion=false,forms=false,meshFields,afterFrame}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   if (plugin && !master) throw Error('the plugin test requires a master');
@@ -94,7 +94,7 @@ export async function verifyInput(w,layout,imports,mount,
   if (havok) Object.assign(mesh,await verifyHavok(rt,get,check,Number(layout.regions.tebTls.startVA)));
   if (world) Object.assign(mesh,verifyWorld(rt,w,get,check));
   if (plugin) Object.assign(mesh,await verifyPlugin(rt,get,check,plugin));
-  if (motion) Object.assign(mesh,await verifyMotion(rt,w,get,check));
+  if (motion) Object.assign(mesh,await verifyMotion(rt,w,get,check,forms));
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
     keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame,...mesh};
 }
@@ -1230,13 +1230,23 @@ async function verifyPlugin(rt,get,check,plugin) {
   throw Error('missing plugin list');
 }
 
-async function verifyMotion(rt,w,get,check) {
-  let budget=500000;
+async function verifyMotion(rt,w,get,check,forms) {
+  let budget=forms?3000000:500000,used=0,inserted=0;
+  const reads=forms?new Uint8Array(3*10240):null;
   async function reach(pc) {
     while (w.pc()!==pc && budget-->0) {
       const r=rt.step(1);
       if (r.reason==='io') { await r.ready; continue; }
       check(r.handled || r.reason==='budget','motion stop '+r.reason+' '+r.symbol);
+      if (forms && w.pc()===0x448ded) inserted++;
+      // The scheduler also emits a budget stop for the blocked attempt.
+      // Only the completed retry has written the output buffer and count.
+      if (forms && r.handled && r.symbol==='kernel32.dll!ReadFile' && get(r.esp+12)===10240) {
+        const p=get(r.esp+8),n=get(get(r.esp+16));
+        check(r.eax && n===10240 && used+n<=reads.length,'master block size '+[r.site,r.eax,n,used,get(r.esp+4)]);
+        reads.set(rt.guest.subarray(p,p+n),used);
+        used+=n;
+      }
     }
     check(w.pc()===pc,'missing motion site '+pc.toString(16)+' at '+w.pc().toString(16));
   }
@@ -1255,5 +1265,46 @@ async function verifyMotion(rt,w,get,check) {
   await reach(0x751969);
   check(get(body+0x50)===motion && get(body+0x1c)===motion+0x10,'rigid body motion pointers');
   check(vectors.length===32 && vectors.every((v,i)=>v===rt.guest[motion+0xd0+i]),'motion vectors');
-  return {stop:'motion',motionKind:kind,vectorBytes:vectors.length,threadSwitches:rt.stats().threads.switches};
+  const result={stop:'motion',motionKind:kind,vectorBytes:vectors.length,threadSwitches:rt.stats().threads.switches};
+  if (!forms) return result;
+  // The first box is queried with an identity transform, zero tolerance and
+  // zero center of mass. Recompute in scalar double precision from its shape.
+  await reach(0x79f440);
+  const shape=rt.registers[1],sp=rt.registers[4],transform=get(sp+4),out=get(sp+12);
+  const f=p=>rt.view.getFloat32(p,true),axes=[0,4,8];
+  check(get(body+0x14)===shape && get(shape)===0xa45f80 && get(sp+8)===0,'box receiver');
+  for (let i=0;i<16;i++) check(f(transform+i*4)===Number(i%5===0),'box transform');
+  const margin=f(shape+12),extents=axes.map(i=>f(shape+16+i)+margin);
+  check(margin>0 && extents.every(x=>x>margin && Number.isFinite(x)),'box extents');
+  await reach(0x75124a);
+  check(out===rt.registers[4]+0x20 && axes.every((i,j)=>
+    f(out+i)===-Math.fround(extents[j]) && f(out+16+i)===Math.fround(extents[j])),'box bounds');
+  await reach(0x7519a4);
+  const size=get(rt.registers[4]+4),radius=f(motion+0xb0);
+  check(axes.every((i,j)=>f(size+i)===Math.fround(2*extents[j]) && f(motion+0x90+i)===0),
+    'box dimensions and center');
+  check(Math.abs(radius-Math.hypot(...extents))<1e-6,'box radius');
+  await reach(0x704e50);
+  const avoid=rt.registers[1],owner=get(avoid+8);
+  check(get(avoid)===0xa3b2e0 && owner && !get(owner+8) && !get(rt.registers[4]+4) &&
+    rt.guest[avoid+0x68]===0,'avoid box without a world');
+  await reach(0x71c773);
+  check(!(rt.registers[0]&255) && !get(owner+8),'avoid box remained detached');
+  await reach(0x462d28);
+  const parent=rt.registers[6],components=[8,32,56,80,104,116];
+  check(rt.registers[3]===parent+104 && components.every(offset=>
+    get(parent+offset)===(offset<104?0x9f7df0:0x9ee040)),'component constructors');
+  await reach(0x462d62);
+  check([104,116].every(i=>!get(parent+i+4) && !get(parent+i+8)),'component reset');
+  // Predefined globals can be updated in place, so compare the whole list
+  // with the source group at the first CLAS dispatch, not just new entries.
+  await reach(0x448d0a);
+  check(get(rt.registers[6]+12)===0xcf06 && used===reads.length &&
+    await digest(reads)==='9888bc7dd2625b8547c880b99fd412006a9ef7a1cdf0c150426a4164e2ea4636',
+    'master reads through first class');
+  const {globalsFromGroup,checkGlobals}=await import('./form_records.mjs');
+  const records=globalsFromGroup(reads.subarray(28041-10240,31954-10240));
+  const globals=checkGlobals(records,rt.guest,get,rt.registers[7]+0x74);
+  check(globals===66 && inserted===60,'global forms');
+  return {...result,stop:'GLOB',globals,inserted,masterEnd:10240+used,threadSwitches:rt.stats().threads.switches};
 }

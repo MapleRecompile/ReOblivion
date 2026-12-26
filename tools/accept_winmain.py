@@ -225,6 +225,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                                 expected.update(stop='Plugins.txt',masterBytes=12288,pluginReads=2,pluginListBytes=25)
                                 if meta['motion']:
                                     expected.update(stop='motion',motionKind=6,vectorBytes=32)
+                                    if meta['forms']:
+                                        expected.update(stop='GLOB',globals=66,inserted=60,masterEnd=40960)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -398,13 +400,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='plugin-streamed.json'
         if meta['motion']:
             name='motion-streamed.json'
+        if meta['forms']:
+            name='forms-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False):
+    motion=motion or forms
     plugin=plugin or motion
     world=world or plugin
     havok=havok or world
@@ -442,7 +447,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms)).encode()
     reads=[]
 
     def template():
@@ -472,6 +477,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         paths+=['tests/host/guest_texture.mjs']
     if plugin:
         paths+=['tests/host/test_plugin.mjs']
+    if forms:
+        paths+=['tests/host/form_records.mjs']
     if diagnose_intro:
         paths+=['tools/bink_fixture.mjs']
     for name in paths:
@@ -543,6 +550,7 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
+    target.add_argument('--forms',action='store_true',help='Check the complete first GLOB group against the master')
     target.add_argument('--motion',action='store_true',help='Check both rigid body velocity setters after ESP discovery')
     target.add_argument('--plugin',action='store_true',help='Discover a header-only ESP through the original game')
     target.add_argument('--world',action='store_true',help='Check bhkWorld binding, the initial world shift and grid')
@@ -551,6 +559,6 @@ if __name__=='__main__':
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))
