@@ -11,12 +11,13 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
   // debugger with moving interception points can opt out of prebinding.
   const fixed=!providers.some(p=>p.mutableBindings);
   function bind(slot) {
-    const symbol=slot.dll+'!'+(slot.name??'#'+slot.ordinal);
-    const service=providers.find(p=>slot.dll===(p.dll??'kernel32.dll') && p.words(slot.name)!==undefined);
-    const contract=service?.words(slot.name);
+    const selector=slot.name??'#'+slot.ordinal;
+    const symbol=slot.dll+'!'+selector;
+    const service=providers.find(p=>slot.dll===(p.dll??'kernel32.dll') && p.words(selector)!==undefined);
+    const contract=service?.words(selector);
     const resolve=modules && symbol==='kernel32.dll!GetProcAddress';
     const words=contract??(resolve?2:1);
-    return {symbol,service,contract,resolve,words};
+    return {symbol,selector,service,contract,resolve,words};
   }
   for (const item of imports) {
     const id = Number(item.stubVA);
@@ -44,7 +45,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const pc = w.pc() >>> 0;
     const slot = stubs.get(pc);
     if (!slot || cpu.getUint32(32, true) !== pc) throw Error('unexpected import or EIP');
-    const {symbol,service,contract,resolve,words}=slot.binding??bind(slot);
+    const {symbol,selector,service,contract,resolve,words}=slot.binding??bind(slot);
     const pending=reason=>({handled:false,pc,symbol,reason});
     if (!service && !resolve && !['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
       return pending('unimplemented');
@@ -60,7 +61,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     if (service) {
       const args=words ? [arg] : [];
       for (let i=1;i<words;i++) args.push(read(esp+4+4*i));
-      const result = service.call(slot.name,args,thread,{start:esp,end:esp+cleanup});
+      const result = service.call(selector,args,thread,{start:esp,end:esp+cleanup});
       if (typeof result === 'number') eax=result;
       else {
         if (result.sequence) return {sequence:result.sequence,pc,esp,thread,next,cleanup,symbol};
