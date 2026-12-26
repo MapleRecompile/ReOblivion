@@ -173,6 +173,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     expected.update(stop='@com!IDirect3DDevice9#57.SetRenderState',lightType=3)
                 if meta['draws']:
                     expected.update(stop='@com!IDirect3DDevice9#82.DrawIndexedPrimitive',draws=2,geometryBytes=184)
+                if meta['layers']:
+                    expected.update(draws=5,geometryBytes=460)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -237,8 +239,11 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     if meta['lighting']:
         require(result['gpu'].get('depthSamples')==4,'missing depth and stencil validation')
     if meta['draws']:
-        require(result['gpu'].get('visibleDraws')==2 and result['gpu'].get('verifiedGeometry')==184,
+        require(result['gpu'].get('visibleDraws')==2 and result['gpu'].get('verifiedGeometry')==expected['geometryBytes'],
                 'missing guest draw queries or geometry readback')
+    if meta['layers']:
+        require(result['gpu'].get('checkedPixels',0)>=1000 and result['gpu'].get('overlayPixels',0)>=10,
+                'missing textured pixel checks')
     network=result['io']['arrived']['bytes']
     content=sum(n for _,_,n in sizes)
     requests=[row for row in sizes if row[0].startswith('/assets/')]
@@ -322,13 +327,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='lighting-streamed.json'
         if meta['draws']:
             name='draws-streamed.json'
+        if meta['layers']:
+            name='layers-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False):
+    draws=draws or layers
     lighting=lighting or draws
     loading_menu=loading_menu or lighting
     diagnose_intro=diagnose_intro or loading_menu
@@ -358,7 +366,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers)).encode()
     reads=[]
 
     def template():
@@ -454,9 +462,10 @@ if __name__=='__main__':
     target.add_argument('--loading-menu',action='store_true',help='Continue with unavailable Bink through LoadingMenu textures')
     target.add_argument('--lighting',action='store_true',help='Check the first guest depth clear and configured light after --loading-menu')
     target.add_argument('--draws',action='store_true',help='Verify two guest indexed draws and GPU buffer contents')
+    target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

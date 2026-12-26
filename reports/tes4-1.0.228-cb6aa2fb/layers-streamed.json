@@ -1,0 +1,159 @@
+{
+  "assetCacheBytes": 13400760,
+  "assetEncodedBytes": 4033366,
+  "assetIndexBytes": 199014,
+  "assetRanges": 111,
+  "assetRawBytes": 13201746,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 360,
+    "catalog": "93ce5cc23fadd468a4b919126818d4d7fff9b238e945e2e60f93d46ba1c5737d",
+    "catalogBytes": 52157,
+    "encodedBytes": 17511767,
+    "objects": 2,
+    "wasmBytes": 94327846,
+    "wasmSha256": "8e5e0b1143dd16f3d73e7b92a56911c64ee5260aaf2ec96fd661d66ac6a3970b"
+  },
+  "gpu": {
+    "bc": true,
+    "checkedPixels": 1813,
+    "depthSamples": 4,
+    "fallback": false,
+    "overlayPixels": 107,
+    "targetSamples": 6,
+    "verifiedGeometry": 460,
+    "verifiedGuestBytes": 7232080,
+    "visibleDraws": 2
+  },
+  "io": {
+    "arrived": {
+      "bytes": 21821185,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 225540,
+          "peakBytes": 318310,
+          "samples": 155
+        },
+        "1000": {
+          "p95Bytes": 1952777,
+          "peakBytes": 2060807,
+          "samples": 146
+        },
+        "30000": {
+          "p95Bytes": null,
+          "peakBytes": 21821185,
+          "samples": 0
+        },
+        "5000": {
+          "p95Bytes": 9317139,
+          "peakBytes": 9410024,
+          "samples": 106
+        }
+      }
+    },
+    "engineMs": 9567,
+    "peakInFlightBytes": 131072,
+    "startupMs": 5987,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 276052,
+  "maxRange": 131072,
+  "profile": "balanced",
+  "ranges": 487,
+  "result": {
+    "additionalTextures": 2,
+    "archiveOffset": 6708535,
+    "archiveReadBytes": 339968,
+    "archiveSha256": "ce3e08f4a8b78fee2e6ff1cfff9daf3bdcdfb8e8297d72de857dcfe269cf669d",
+    "audioMethods": 7,
+    "callbacks": 2,
+    "created": 27,
+    "ddsLevels": 9,
+    "ddsOffset": 666147335,
+    "ddsSha256": "41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a",
+    "desc": [
+      22,
+      1,
+      1,
+      0,
+      0,
+      0,
+      640,
+      480
+    ],
+    "descriptors": 30,
+    "draws": 5,
+    "flags": 84,
+    "formatChecks": 80,
+    "formats": 35,
+    "geometryBytes": 460,
+    "hits": 63,
+    "keyboardBuffer": 32,
+    "keyboardBytes": 256,
+    "lightType": 3,
+    "live": 531,
+    "logBytes": 732,
+    "menuId": 1007,
+    "methods": 9,
+    "modes": 6,
+    "modules": 470,
+    "mouseBytes": 20,
+    "present": [
+      640,
+      480,
+      22,
+      1,
+      0,
+      0,
+      1,
+      1694498816,
+      0,
+      1,
+      75,
+      0,
+      0,
+      1
+    ],
+    "programSha256": "9faf605310c249149be8c2a2f7f6009ce0ed695d798e26d7edb68d34aed6ab4f",
+    "ps": 237,
+    "released": 2,
+    "renderCalls": [
+      112,
+      56,
+      40
+    ],
+    "renderPath": "BSSM_SV_2_0",
+    "samples": 193,
+    "shaderBytes": 671604,
+    "shaderCount": 533,
+    "shaderPackage": 2,
+    "shaderReads": 3,
+    "shaderSha256": "c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7",
+    "stateChanges": 9,
+    "stop": "@com!IDirect3DDevice9#82.DrawIndexedPrimitive",
+    "targetBytes": 3686400,
+    "targets": 3,
+    "texture": [
+      2,
+      1,
+      22,
+      1
+    ],
+    "textureReads": 18,
+    "threadEntry": "00475D30",
+    "threadSwitches": 34,
+    "transforms": [
+      2,
+      3
+    ],
+    "translations": 470,
+    "unavailableIntros": 4,
+    "uploadedBytes": 7232080,
+    "uploads": 94,
+    "vs": 296,
+    "workerPriority": -1,
+    "workerWait": "0042E33F"
+  },
+  "translatorJsBytes": 161942,
+  "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873"
+}

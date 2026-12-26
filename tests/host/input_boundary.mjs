@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -86,8 +86,9 @@ export async function verifyInput(w,layout,imports,mount,
   const menu=loadingMenu?await verifyMenu(rt,get,check,verifyUpload):{};
   const lit=lighting?await verifyLighting(rt,get,check):{};
   const geometry=draws?await verifyDraws(rt,get,check,target):{};
+  const overlay=layers?await verifyLayers(rt,get,check,target):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -866,5 +867,60 @@ async function verifyDraws(rt,get,check,target) {
       }
     }
     throw Error('missing indexed draws');
+  } finally { target.drawIndexed=submit; }
+}
+
+async function verifyLayers(rt,get,check,target) {
+  const submit=target.drawIndexed,packets=[];
+  target.drawIndexed=packet=>{
+    const status=submit(packet);
+    if (!status) packets.push(packet);
+    return status;
+  };
+  const device=rt.stats().com.find(o=>o.type==='IDirect3DDevice9').ptr;
+  let texture,locked,draws=0;
+  try {
+    for (let step=0;step<65536;step++) {
+      const r=rt.step();
+      if (r.reason==='io') { await r.ready; continue; }
+      if (r.reason==='budget') continue;
+      check(r.handled,'layer stop '+r.reason+' '+r.symbol);
+      const arg=n=>get(r.esp+4*n);
+      if (r.symbol==='@com!IDirect3DDevice9#65.SetTexture') {
+        check(r.site===0x6e0092 && arg(0)===0x6e00aa && arg(1)===device && arg(2)===0 &&
+          arg(3) && arg(3)!==texture && !r.eax,'stage zero binding');
+        texture=arg(3);
+      }
+      if (r.symbol==='@com!IDirect3DVertexBuffer9#11.Lock' && draws>0) {
+        check(!r.eax && arg(2)===(draws+1)*80 && arg(3)===80 && arg(5)===4096,'overlay append');
+        locked=get(arg(4));
+      }
+      if (r.symbol==='@com!IDirect3DVertexBuffer9#12.Unlock' && draws>0) {
+        const [w,h,u,v]=draws===1?[1280,960,1,1]:[330,466,330/512,466/512];
+        for (let i=0;i<4;i++) {
+          const expected=[i>=2?w:0,0,i%2?-h:0,i>=2?u:0,i%2?v:0];
+          check(expected.every((x,j)=>rt.view.getFloat32(locked+20*i+4*j,true)===x),'overlay UV');
+        }
+      }
+      if (r.symbol!=='@com!IDirect3DDevice9#82.DrawIndexedPrimitive') continue;
+      const packet=packets[draws],base=[0,8,12][draws];
+      check(!r.eax && r.thread===1 && r.site===0x6cbf07 && arg(0)===0x6cbf2a &&
+        [device,4,base,0,4,0,2].every((x,i)=>arg(1+i)===x) && packet?.base===base &&
+        packet.mask===7 && packet.blend && !packet.write,'layer draw '+draws);
+      if (!draws) check(!packet.image && packet.diffuse.join()==='0,0,0,0','transparent pass');
+      else {
+        const {layout,ptr,lod}=packet.image;
+        check(ptr===texture && lod===0 && layout.width===(draws===1?512:256) && layout.height===layout.width &&
+          layout.format===21 && packet.diffuse.join()==='1,1,1,1',
+          'layer texture '+[draws,layout.width,layout.height,layout.format,packet.diffuse]);
+      }
+      if (++draws===3) {
+        const {buffers,threads}=rt.stats();
+        check(packets.length===3 && buffers.uploads===10 && buffers.uploadedBytes===460 &&
+          packets[1].vertices===packets[2].vertices,'layer uploads');
+        return {draws:5,geometryBytes:460,threadSwitches:threads.switches};
+      }
+    }
+    throw Error('missing menu layers');
   } finally { target.drawIndexed=submit; }
 }

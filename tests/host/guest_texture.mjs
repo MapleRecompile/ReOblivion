@@ -138,7 +138,8 @@ export async function verifyDepth(target,device) {
 
 // Resolve occlusion for the real guest passes. Do not replay or recolor the
 // primitives. A zero-alpha draw can still pass raster and depth tests.
-export function captureDraws(target,device) {
+export function captureDraws(target,device,layers=false) {
+  const count=layers?5:2,packets=[],size=16+count*92;
   const create=target.createBuffer,submit=target.drawIndexed,uploads=[];
   const set=device.createQuerySet({type:'occlusion',count:2});
   let index=0;
@@ -153,14 +154,14 @@ export function captureDraws(target,device) {
     return gpu;
   };
   target.drawIndexed=packet=>{
-    const status=submit(packet,{set,index});
-    if (!status) index++;
+    const status=submit(packet,index<2?{set,index}:undefined);
+    if (!status) { packets.push(packet); index++; }
     return status;
   };
   return async()=>{
-    if (index!==2 || uploads.length!==4) throw Error('draw capture count');
+    if (index!==count || uploads.length!==count*2) throw Error('draw capture count');
     const resolved=device.createBuffer({size:16,usage:GPUBufferUsage.QUERY_RESOLVE|GPUBufferUsage.COPY_SRC});
-    const out=device.createBuffer({size:200,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    const out=device.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     try {
       const enc=device.createCommandEncoder();
       enc.resolveQuerySet(set,0,2,resolved,0);
@@ -170,7 +171,7 @@ export function captureDraws(target,device) {
         enc.copyBufferToBuffer(gpu.buffer,offset,out,pos,bytes.length);
         pos+=bytes.length;
       }
-      if (pos!==200) throw Error('geometry payload size');
+      if (pos!==size) throw Error('geometry payload size');
       device.queue.submit([enc.finish()]);
       await out.mapAsync(GPUMapMode.READ);
       const data=new Uint8Array(out.getMappedRange()),view=new DataView(data.buffer);
@@ -181,11 +182,68 @@ export function captureDraws(target,device) {
         pos+=bytes.length;
       }
       out.unmap();
-      return {visibleDraws:index,verifiedGeometry:pos-16};
+      const result={visibleDraws:2,verifiedGeometry:pos-16};
+      if (layers) Object.assign(result,await verifyLayers(device,target,packets.slice(3)));
+      return result;
     } finally {
       resolved.destroy();
       out.destroy();
       set.destroy();
     }
   };
+}
+
+// Invert the two axis-aligned guest quads at integer D3D9 sample centers.
+// Their source mips were separately verified against the original DDS bytes.
+async function verifyLayers(device,target,packets) {
+  const images=[target.colorTexture(),...packets.map(p=>p.image.texture)];
+  const bytes=images.reduce((sum,t)=>sum+t.width*t.height*4,0);
+  const out=device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  try {
+    const enc=device.createCommandEncoder();
+    let offset=0;
+    const offsets=images.map(texture=>{
+      const {width,height}=texture,start=offset;
+      if (texture.format!=='bgra8unorm' || width%64) throw Error('layer format');
+      enc.copyTextureToBuffer({texture},{buffer:out,offset,bytesPerRow:width*4},[width,height]);
+      offset+=width*height*4;
+      return start;
+    });
+    device.queue.submit([enc.finish()]);
+    await out.mapAsync(GPUMapMode.READ);
+    const data=new Uint8Array(out.getMappedRange());
+    function tap(layer,x,y) {
+      const {world,projection}=packets[layer];
+      const localX=(x-320)*world[13]/(320*projection[0])-world[12];
+      const localY=world[14]-(240-y)*world[13]/(240*projection[5]);
+      if (localX<0 || localY<0 || localX>=(layer?330:1280) || localY>=(layer?466:960)) return;
+      const {width:w,height:h}=images[layer+1];
+      const u=localX*w/(layer?512:1280)-0.5,v=localY*h/(layer?512:960)-0.5;
+      const left=Math.floor(u),top=Math.floor(v),fx=u-left,fy=v-top;
+      const color=[0,0,0,0];
+      for (let dy=0;dy<2;dy++) for (let dx=0;dx<2;dx++) {
+        const col=Math.min(w-1,Math.max(0,left+dx)),row=Math.min(h-1,Math.max(0,top+dy));
+        const pos=offsets[layer+1]+4*(row*w+col),weight=(dx?fx:1-fx)*(dy?fy:1-fy);
+        for (let k=0;k<4;k++) color[k]+=weight*data[pos+k];
+      }
+      return color;
+    }
+    let checkedPixels=0,overlayPixels=0;
+    for (let y=9;y<480;y+=13) for (let x=7;x<640;x+=13) {
+      const a=tap(0,x,y),b=tap(1,x,y);
+      if (!a) throw Error('background does not cover viewport');
+      let changed=false;
+      for (let k=0;k<3;k++) {
+        const background=Math.round(a[k]*a[3]/255);
+        const expected=b?Math.round(background+(b[k]-background)*b[3]/255):background;
+        const actual=data[(y*640+x)*4+k];
+        if (Math.abs(actual-expected)>3) throw Error('layer pixel '+[x,y,k,actual,expected]);
+        if (Math.abs(background-expected)>8) changed=true;
+      }
+      if (changed) overlayPixels++;
+      checkedPixels++;
+    }
+    out.unmap();
+    return {checkedPixels,overlayPixels};
+  } finally { out.destroy(); }
 }
