@@ -1566,5 +1566,10 @@
     "kind": "game-filter",
     "sourceRva": "0x002F547A",
     "evidence": "The game filter installs four secondary vptrs at +8 through +14 hex. Pair dispatch at 007C182C calls the first interface. Each head calls the shared filter at 0074A2C0, writes one byte and returns the result pointer."
+  },
+  {
+    "kind": "pair-listener",
+    "sourceRva": "0x003C8D4C",
+    "evidence": "The pair dispatcher uses the two signed type bytes to select a listener with stride eight. Addition passes the filter at 007C182C before slot 2. Removal directly calls slot 3. The constructor installs 00A4B9D8 and stores the world at +8."
   }
 ]

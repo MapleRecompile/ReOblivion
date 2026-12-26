@@ -309,3 +309,27 @@ def game_filter(image,row,ins):
                     ('ret',cleanup)],'bad collision filter method')
         entries.append(method-BASE)
     return entries
+
+
+def pair_listener(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3c8d4c and ins(site-12)==('mov','eax, ecx') and
+            ins(site-10)==('mov','ecx, dword ptr [esp + 4]') and
+            ins(site)==('mov','dword ptr [eax], 0xa4b9d8') and
+            ins(site+6)==('mov','dword ptr [eax + 8], ecx') and ins(site+9)==('ret','4') and
+            [word(image.data,0x64b9d8+i*4) for i in range(5)]==
+            [0x7c8d60,0x465800,0x7c8d90,0x7c8df0,0x34000000],'bad pair listener')
+    require([ins(a) for a in (0x3c182c,0x3c182e,0x3c1831,0x3c1835,0x3c183c,0x3c1840,
+            0x3c1843,0x3c1846,0x3c1848,0x3c1849,0x3c184c)]==[
+        ('call','dword ptr [edx]'),('cmp','byte ptr [eax], 0'),('je','0x7c184c'),
+        ('movsx','eax, byte ptr [ecx + 4]'),('movsx','ecx, byte ptr [edx + 4]'),
+        ('lea','eax, [ecx + eax*8]'),('mov','ecx, dword ptr [ebx + eax*4]'),
+        ('mov','edx, dword ptr [ecx]'),('push','esi'),('call','dword ptr [edx + 8]'),
+        ('add','esi, 8')],'bad filtered pair dispatch')
+    require([ins(a) for a in (0x3c1878,0x3c187c,0x3c1880,0x3c1883,0x3c1886,0x3c1888,
+            0x3c1889,0x3c188c)]==[
+        ('movsx','eax, byte ptr [eax + 4]'),('movsx','ecx, byte ptr [ecx + 4]'),
+        ('lea','edx, [ecx + eax*8]'),('mov','ecx, dword ptr [ebx + edx*4]'),
+        ('mov','eax, dword ptr [ecx]'),('push','esi'),('call','dword ptr [eax + 0xc]'),
+        ('add','esi, 8')],'bad removed pair dispatch')
+    return [0x3c8d90,0x3c8df0]
