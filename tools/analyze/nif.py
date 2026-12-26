@@ -705,3 +705,39 @@ def path_sampling(image,row,ins):
                 'bad path table registration')
         entries.update((derivative-BASE,scalar-BASE))
     return sorted(entries)
+
+
+def strip_submissions(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3b6bc3 and ins(site-12)==('mov','ecx, dword ptr [ecx + eax*4]') and
+            ins(site-3)==('mov','edx, dword ptr [ecx]') and ins(site-1)==('push','edi') and
+            ins(site)==('call','dword ptr [edx + 0x84]') and
+            ins(site+6)==('mov','eax, dword ptr [esi + 0x30]'),'bad geometry submission')
+    d=image.data
+    entries=[]
+    for name,table,first,offset in [('NiTriShape',0xa3e100,0x32c100,0x160),
+                                    ('NiTriStrips',0xa3e830,0x331680,0x164)]:
+        require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {table:#x}'),'bad triangle constructor')
+        for i in range(2):
+            start=first+64*i
+            target=offset+8*i
+            code={a-BASE-start:(op,arg) for a,_,op,arg in
+                  image.md.disasm_lite(d[start:start+61],BASE+start)}
+            require(word(d,table-BASE+132+4*i)==BASE+start and
+                    code.get(1)==('mov','esi, dword ptr [esp + 8]') and
+                    code.get(7)==('mov','edi, ecx') and code.get(9)==('call','0x7417c0') and
+                    code.get(14)==('mov','ecx, dword ptr [esi + 0x200]') and
+                    code.get(27)==('je',hex(BASE+start+37)) and
+                    code.get(29)==('cmp','dword ptr [esi + 0x204], eax') and
+                    code.get(37)==('cmp','byte ptr [esi + 0x20c], al') and
+                    code.get(35)==code.get(43)==('jne',hex(BASE+start+56)) and
+                    code.get(50)==('call',f'dword ptr [eax + {target:#x}]') and
+                    code.get(58)==('ret','4') and
+                    word(d,0x636bf0+target)==(0x6cdf80 if not i else
+                        (0x6ce090 if name=='NiTriShape' else 0x6ce2a0)),'bad geometry renderer gate')
+            if name=='NiTriStrips':
+                for a,b in ((0,10),(14,52),(56,61)):
+                    ref=0x32c100+64*i
+                    require(d[start+a:start+b]==d[ref+a:ref+b],'different strip wrapper')
+                entries.append(start)
+    return entries

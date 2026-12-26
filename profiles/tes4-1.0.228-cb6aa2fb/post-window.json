@@ -1366,5 +1366,10 @@
       "0x00195DBA"
     ],
     "evidence": "GameplayMenu (1020) binder slot +4 decrements the tile ID, checks it against 9 unsigned and jumps through 00595E1C. IDs 1 through 8 and 10 bind pointers. ID 9 shares the return."
+  },
+  {
+    "kind": "strip-submissions",
+    "sourceRva": "0x003B6BC3",
+    "evidence": "The accumulator pops a geometry pointer and invokes +0x84 with the renderer. Both NiTriStrips methods share the NiTriShape submit gates and geometry prepass, selecting the strip renderer slots +0x164 and +0x16C."
   }
 ]

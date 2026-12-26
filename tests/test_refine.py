@@ -2232,6 +2232,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_strip_submissions(self):
+        from tools.analyze.nif import strip_submissions
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='strip-submissions')
+        spans=[(0x3b6bb7,0x3b6bcc),(0x3315eb,0x3315f1),(0x32c02b,0x32c031)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return strip_submissions(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x331680,0x3316c0])
+        for at in (0x3b6bc5,0x3315ed,0x63e8b4,0x33168a,0x3316a7,0x3316f4,0x636d5c,0x3316fa):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
