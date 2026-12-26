@@ -1,11 +1,12 @@
 {
-  "assetCacheBytes": 67070795,
-  "assetDecodedBytes": 28102895,
-  "assetEncodedBytes": 38001448,
-  "assetIndexBytes": 966452,
-  "assetRanges": 956,
-  "assetRawBytes": 72565313,
-  "assetRestores": 1,
+  "assetCacheBytes": 67091787,
+  "assetDecodedBytes": 27971823,
+  "assetEncodedBytes": 38132520,
+  "assetIndexBytes": 987444,
+  "assetRanges": 958,
+  "assetRawBytes": 72696385,
+  "assetRestores": 2,
+  "diagnosticBytes": 4334,
   "engine": {
     "blockBytes": 262144,
     "blocks": 386,
@@ -31,44 +32,44 @@
   },
   "io": {
     "arrived": {
-      "bytes": 57602637,
+      "bytes": 57754701,
       "windowsMs": {
         "100": {
-          "p95Bytes": 196608,
-          "peakBytes": 309686,
-          "samples": 671
+          "p95Bytes": 197200,
+          "peakBytes": 304179,
+          "samples": 667
         },
         "1000": {
-          "p95Bytes": 1754934,
-          "peakBytes": 1925567,
-          "samples": 662
+          "p95Bytes": 1768290,
+          "peakBytes": 1966080,
+          "samples": 658
         },
         "30000": {
-          "p95Bytes": 38464443,
-          "peakBytes": 38601176,
-          "samples": 372
+          "p95Bytes": 38678828,
+          "peakBytes": 38895553,
+          "samples": 368
         },
         "5000": {
-          "p95Bytes": 8001295,
-          "peakBytes": 8486583,
-          "samples": 622
+          "p95Bytes": 8107787,
+          "peakBytes": 8471028,
+          "samples": 618
         }
       }
     },
-    "engineMs": 11552,
+    "engineMs": 11542,
     "peakInFlightBytes": 131072,
-    "startupMs": 55646,
+    "startupMs": 55168,
     "warmReadBytes": 0
   },
-  "manifestBytes": 1047236,
+  "manifestBytes": 1068228,
   "masterPages": 722,
   "maxRange": 131072,
   "menuFrame": {
     "assetPages": {
-      "Data/Oblivion - Meshes.bsa": 35,
+      "Data/Oblivion - Meshes.bsa": 36,
       "Data/Oblivion - Misc.bsa": 87,
       "Data/Oblivion - Sounds.bsa": 4,
-      "Data/Oblivion - Textures - Compressed.bsa": 184,
+      "Data/Oblivion - Textures - Compressed.bsa": 185,
       "Data/Oblivion - Voices1.bsa": 28,
       "Data/Oblivion - Voices2.bsa": 37,
       "Data/Oblivion.esm": 722,
@@ -85,14 +86,14 @@
       8
     ],
     "checked": 307200,
-    "checkedTotal": 32563200,
+    "checkedTotal": 32870400,
     "clears": 1,
-    "colorBins": 230,
-    "draws": 6,
+    "colorBins": 254,
+    "draws": 15,
     "first": 98,
-    "frames": 106,
+    "frames": 107,
     "graphUnavailable": 0,
-    "largestBin": 92734,
+    "largestBin": 24676,
     "loading": {
       "firstStrip": [
         2,
@@ -102,12 +103,64 @@
         true,
         8
       ],
-      "start": 201,
-      "strips": 2,
-      "swaps": 2
+      "frames": [
+        {
+          "draws": 6,
+          "strips": 1,
+          "visible": 306916
+        },
+        {
+          "draws": 6,
+          "strips": 2,
+          "visible": 306916
+        },
+        {
+          "draws": 15,
+          "strips": 3,
+          "visible": 307196
+        },
+        {
+          "draws": 15,
+          "strips": 4,
+          "visible": 307196
+        }
+      ],
+      "io": {
+        "arrived": {
+          "bytes": 152064,
+          "windowsMs": {
+            "100": {
+              "p95Bytes": 86528,
+              "peakBytes": 152064,
+              "samples": 1
+            },
+            "1000": {
+              "p95Bytes": null,
+              "peakBytes": 152064,
+              "samples": 0
+            },
+            "30000": {
+              "p95Bytes": null,
+              "peakBytes": 152064,
+              "samples": 0
+            },
+            "5000": {
+              "p95Bytes": null,
+              "peakBytes": 152064,
+              "samples": 0
+            }
+          }
+        },
+        "elapsedMs": 128,
+        "peakInFlightBytes": 86528
+      },
+      "pendingReads": 1,
+      "start": 200,
+      "strips": 4,
+      "swaps": 4
     },
-    "maxBin": 93679,
-    "minBins": 214,
+    "maxBin": 93700,
+    "minBins": 213,
     "minVisible": 306916,
     "newGame": {
       "buttons": [
@@ -124,13 +177,13 @@
       ],
       "waveUnavailable": 14
     },
-    "presents": 203,
+    "presents": 204,
     "scissored": 93,
-    "totalDraws": 3498,
-    "visible": 306916
+    "totalDraws": 3481,
+    "visible": 307196
   },
   "profile": "balanced",
-  "ranges": 1357,
+  "ranges": 1359,
   "result": {
     "additionalTextures": 2,
     "archiveOffset": 6708535,
@@ -248,5 +301,5 @@
   },
   "translatorJsBytes": 161942,
   "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",
-  "warmRestores": 189
+  "warmRestores": 188
 }

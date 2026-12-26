@@ -4,22 +4,30 @@ import {menuLayers} from './menu_layers.mjs';
 import {optionsRoute} from '../../tools/menu_input.mjs';
 import {mainMenuRun} from '../../tools/hud_snapshot.mjs';
 
-export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null,restored=false,newGame=null,loadingStrips=false) {
+export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null,restored=false,newGame=null,onLoading=null) {
   const route=newGame??([55,155].includes(count)?optionsRoute(w,layout.regions.heap,count===155,restored):null);
   if (newGame?count!==125:![1,55,120,155].includes(count)) throw RangeError('invalid menu frame count');
   const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
   const result={},extra=new Map();
   let tracking=false;
-  const tracked={...mount,async readAt(h,pos,size) {
+  const pending=new Set();
+  const tracked={...mount,readAt(h,pos,size) {
+    const task=readAt(h,pos,size);
+    pending.add(task);
+    const done=()=>pending.delete(task);
+    task.then(done,done);
+    return task;
+  }};
+  async function readAt(h,pos,size) {
     const name=mount.info(h).path;
     const data=await mount.readAt(h,pos,size);
-    if (tracking && data.length && /\.bsa$/i.test(name)) {
+    if (tracking && data.length && (/\.bsa$/i.test(name) || (onLoading && name==='Data/Oblivion.esm'))) {
       if (!extra.has(name)) extra.set(name,new Set());
       const pages=extra.get(name);
       for (let i=Math.floor(pos/65536);i<Math.ceil((pos+data.length)/65536);i++) pages.add(i);
     }
     return data;
-  }};
+  }
   async function run(rt) {
     tracking=true;
     // The earlier hook verifies a fixed set of startup uploads only.
@@ -43,6 +51,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         if (pixel&0xffffff) visible++;
         colors[((pixel>>>12)&0xf00)|((pixel>>>8)&0xf0)|((pixel>>>4)&0xf)]++;
       }
+      if (result.loading) result.loading.frames.push({draws,visible,strips:result.loading.strips});
       layers?.check(data,frames,draws,rt);
       out.unmap();
       const colorBins=colors.filter(n=>n>0).length,largestBin=Math.max(...colors);
@@ -103,8 +112,8 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
         {buffer:out,offset:i*bytes,bytesPerRow:2560},[640,480]));
       device.queue.submit([enc.finish()]);
-      if (newGame && frames>=count) throw Error('missing New Game callback');
-      if (result.loading?result.loading.swaps<2:frames<count || (route && !route.result.returned)) {
+      if (newGame && !result.loading && frames>=count) throw Error('missing New Game callback');
+      if (result.loading?result.loading.swaps<4:frames<count || (route && !route.result.returned)) {
         retry=true;
         return {pending:'io',ready:readback().then(()=>{draws=0;})};
       }
@@ -118,8 +127,9 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         const stop=rt.run({limit:2048,blockBudget:65536});
         if (newGame?.result.entry && !result.loading) {
           if (stop.reason!=='budget' || stop.pc!==newGame.result.entry || retry) throw Error('unexpected New Game stop');
-          if (loadingStrips) {
-            result.loading={start:presents,strips:0,swaps:0};
+          if (onLoading) {
+            onLoading();
+            result.loading={start:presents,strips:0,swaps:0,frames:[]};
             newGame.continueRun();
             continue;
           }
@@ -139,6 +149,12 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       } else {
         await readback();
         if (route) result.options=route.result;
+      }
+      // Present on the main thread can race a mesh read on a worker.
+      // Drain only reads already issued, without advancing the guest PC.
+      if (result.loading) {
+        result.loading.pendingReads=pending.size;
+        while (pending.size) await Promise.all(pending);
       }
       Object.assign(result,layers?.result,{presents,clears,draws,scissored,first,frames,totalDraws,
         minVisible,minBins,maxBin,checkedTotal:frames*pixels,

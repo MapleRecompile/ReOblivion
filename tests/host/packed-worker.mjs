@@ -42,8 +42,12 @@ async function verify(config,graphicsProfile,device) {
     throw Error('unexpected initial profile revision '+revision);
   const newGame=config.newGame?(await import('../../tools/new_game_input.mjs')).newGameRoute(
     instance.exports,layout.regions.heap):null;
+  let loadingStart;
+  function markLoading() {
+    loadingStart={at:performance.now(),offset:events.length};
+  }
   const menuFrame=config.menuFrame?(await import('./menu_frame.mjs')).menuFrame(
-    instance.exports,layout,device,canvas,target,createTexture,mount,newGame?125:config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored,newGame,config.loadingStrips):null;
+    instance.exports,layout,device,canvas,target,createTexture,mount,newGame?125:config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored,newGame,config.loadingStrips?markLoading:null):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
     instance.exports,layout,imports,menuFrame?.mount??mount,{personal,throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
       facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu,lighting:config.lighting,draws:config.draws,layers:config.layers,firstFrame:config.firstFrame,atmosphere:config.atmosphere,clouds:config.clouds,havok:config.havok,world:config.world,plugin,motion:config.motion,forms:config.forms,meshFields:config.meshFields,afterFrame,menuFrame})
@@ -58,6 +62,14 @@ async function verify(config,graphicsProfile,device) {
   const end=performance.now();
   const {arrived,requested,peakInFlightBytes,inFlightBytes}=ioMetrics({io:{events,dropped:0},start,end});
   if (inFlightBytes || requested.bytes!==arrived.bytes) throw Error('transfer accounting');
+  if (loadingStart) {
+    const {at,offset}=loadingStart;
+    const loading=ioMetrics({io:{events:events.slice(offset),dropped:0},start:at,end});
+    if (loading.inFlightBytes || loading.requested.bytes!==loading.arrived.bytes)
+      throw Error('loading transfer accounting');
+    menuFrame.result.loading.io={arrived:loading.arrived,peakInFlightBytes:loading.peakInFlightBytes,
+      elapsedMs:Math.round(end-at)};
+  }
   const before=events.length;
   const warm=config.restored?[]:[[file.path,file.bytes]];
   if (archive) warm.push(['Data/Oblivion.esm',plugin?(result.masterEnd??result.masterBytes):764]);

@@ -308,9 +308,14 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                         'missing New Game transition')
             if meta['loadingStrips']:
                 loading=frame.get('loading',{})
-                require(loading.get('swaps')==2 and loading.get('strips',0)>=2 and
-                        loading.get('start')+2==frame['presents'] and
+                require(loading.get('swaps')==4 and loading.get('strips',0)>=4 and
+                        loading.get('start')+4==frame['presents'] and
                         loading.get('firstStrip')==[2,2,True,2,True,8], 'missing loading strip draws')
+                swaps=loading.get('frames',[])
+                require(len(swaps)==4 and all(s['draws']>0 and s['visible']>0 and s['strips']==i
+                                              for i,s in enumerate(swaps,1)), 'missing per-swap strip')
+                require(0<=loading['io']['arrived']['bytes']<=result['io']['arrived']['bytes'],
+                        'invalid loading transfer totals')
             if meta['options']:
                 opt=frame.get('options',{})
                 setting=[]
@@ -339,7 +344,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             # The menu picks resources at runtime. Cross-check post-ESP guest
             # read offsets against actual HTTP ranges and the packed index below.
             for path,additional in frame.pop('pages').items():
-                require(path in pages and path.endswith('.bsa'),'unexpected menu path')
+                require(path in pages and (path.endswith('.bsa') or
+                        (meta['loadingStrips'] and path=='Data/Oblivion.esm')), 'unexpected menu path '+path+' '+str(additional[:8]))
                 size=lock['files'][path.lower()]['bytes']
                 require(additional==sorted(set(additional)) and
                         all(isinstance(i,int) and 0<=i*assets.PAGE<size for i in additional),
@@ -370,12 +376,17 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         if archive:
             # Both the binary indexes and decompressed pages share the asset LRU.
             catalog=temp/'data'/'catalog'/(meta['assets']['catalog']+'.json')
-            files=json.loads(catalog.read_bytes())['files']
-            files=[row for row in files if row['path'] in pages]
+            all_files=json.loads(catalog.read_bytes())['files']
+            files=[row for row in all_files if row['path'] in pages]
             require(len(files)==len(pages),'missing requested file')
             received=[p.stem for p,_ in manifest_reads if p.parent.name=='index']
             expected_indexes={row['indexes'][i//assets.PAGES] for row in files for i in pages[row['path']]}
-            require(sorted(received)==sorted(expected_indexes),'unexpected index shards')
+            extra_shards=[(row['path'],i) for row in all_files for i,k in enumerate(row['indexes'])
+                          if k in received and k not in expected_indexes]
+            require(sorted(received)==sorted(expected_indexes),
+                    f'unexpected index shards {len(received)=} {len(expected_indexes)=} '
+                    f'{extra_shards=} missing={expected_indexes-set(received)} '
+                    f'duplicates={len(received)-len(set(received))} report={len(response)}')
             raw=stored=index_bytes=0
             expected_ranges=[]
             indexes={k:(temp/'data'/'index'/(k+'.bin')).read_bytes() for k in expected_indexes}
@@ -396,7 +407,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     0<=result['assetDecodedBytes']<=raw and
                     result['assetCacheBytes']==stored+index_bytes+result['assetDecodedBytes']<=64*1024*1024 and
                     len(data)<=count and sum(data)==stored,
-                    f'unexpected asset prefetch {raw=} {index_bytes=} {stored=} {data=}')
+                    f'unexpected asset prefetch {raw=} {index_bytes=} {stored=} received={sum(data)}')
             result.update(assetRanges=len(data),assetIndexBytes=index_bytes,assetRawBytes=raw)
         else:
             require(len(data)==1,'expected one INI range')
@@ -419,8 +430,11 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
 
     response,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None,
                                  timeout=240 if meta['override'] else 90,
+                                 max_result_bytes=8192 if meta['loadingStrips'] else 4096,
                                  restart=restart if meta['restartProfile'] else None)
     result=audit(response,sizes,pages if meta['archive'] else {})
+    if meta['loadingStrips']:
+        result['diagnosticBytes']=len(response.encode())
     if meta['restartProfile']:
         result={'first':runs[0],'reopened':result}
     if report:
@@ -653,7 +667,7 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
-    target.add_argument('--loading-strips',action='store_true',help='Check two loading swaps after the New Game callback')
+    target.add_argument('--loading-strips',action='store_true',help='Check four loading swaps after the New Game callback')
     target.add_argument('--new-game',action='store_true',help='Cancel and then confirm the original New Game dialog')
     target.add_argument('--restart-profile',action='store_true',help='Reopen Chrome on the same origin and verify the saved subtitle value')
     target.add_argument('--gameplay',action='store_true',help='Change general subtitles through Gameplay and return to MainMenu')
