@@ -116,3 +116,28 @@ test('no changes for invalid pointers, overflow or unsupported modes', () => {
   assert.throws(() => virtualMemory(guest, { regions: {
     ...layout.regions, bad: {startVA:start,endVA:end} } }), /overlapping/);
 });
+
+test('guest heap and secondary virtual range do not alias, even for explicit reservations',async()=>{
+  const {allocatorLayout}=await import('../../web/host/virtual.mjs');
+  const original={regions:{virtualAlloc:{startVA:0x10000,endVA:0x20000},
+    heap:{startVA:0x30000,endVA:0xa0000}}};
+  const split=allocatorLayout(original,0x40000);
+  assert.equal(original.regions.heap.endVA,0xa0000);
+  assert.equal(split.regions.heap.endVA,0x60000);
+  assert.throws(()=>allocatorLayout(split,65536));
+  const guest=new Uint8Array(0xa0000).fill(55);
+  const {call,stats,writable}=virtualMemory(guest,split);
+  assert.equal(call('VirtualAlloc',[0,4096,0x1000,4]).eax,0x10000);
+  assert.equal(call('VirtualAlloc',[0,0x40000,0x1000,4]).eax,0x60000);
+  assert.equal(call('VirtualAlloc',[0x50000,0x10000,0x3000,4]).error,487);
+  assert.equal(call('VirtualAlloc',[0x1f000,0x2000,0x1000,4]).error,487);
+  assert.equal(stats().free,0xf000);
+  assert.equal(call('VirtualQuery',[0x11000,0x30000,28]).eax,28);
+  assert.equal(new DataView(guest.buffer).getUint32(0x3000c,true),0xf000);
+  assert.equal(guest[0x5ffff],55);
+  assert.equal(guest[0x60000],0);
+  assert.ok(writable(0x60000,4));
+  assert.equal(call('VirtualFree',[0x60000,0,0x8000]).eax,1);
+  assert.ok(!writable(0x60000,4));
+  assert.equal(stats().free,0x4f000);
+});

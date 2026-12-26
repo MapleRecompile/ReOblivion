@@ -8,7 +8,7 @@ import {guestHeaps} from './heap.mjs';
 import {criticalSections} from './critical.mjs';
 import {boundModules,dynamicImports} from './modules.mjs';
 import {codePages} from './codepage.mjs';
-import {virtualMemory} from './virtual.mjs';
+import {virtualMemory,allocatorLayout} from './virtual.mjs';
 
 // One guest process per fresh Wasm instance. The loop is bounded by both
 // block work and host calls. A pending call may be retried without popping it.
@@ -17,6 +17,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, se
   const guest=new Uint8Array(w.memory.buffer,w.guest(),w.capacity());
   const registers=new Uint32Array(w.memory.buffer,w.regs(),8);
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
+  layout=allocatorLayout(layout);
   const heaps=guestHeaps(guest,layout.regions.heap);
   const critical=criticalSections(guest);
   const locals=threadLocals(guest,layout);

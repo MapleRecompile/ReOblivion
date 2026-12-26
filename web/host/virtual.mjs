@@ -11,21 +11,39 @@ const up = n => Math.ceil(n / PAGE) * PAGE;
 const fail = error => ({ eax: 0, error });
 const supported = protection => [1, 2, READWRITE].includes(protection);
 
+// The C++ initializer requests a contiguous 256 MiB. Subdivide the host-owned
+// heap span before either allocator exists. No guest constants or stack slots move.
+export function allocatorLayout(layout, poolBytes=256*1024*1024) {
+  const {regions}=layout;
+  const heap=regions.heap;
+  const split=Number(heap.endVA)-poolBytes;
+  if (regions.largeVirtual || !Number.isSafeInteger(split) || split%GRANULARITY ||
+      poolBytes<=0 || split<=Number(heap.startVA)) throw RangeError('invalid heap split');
+  return {...layout,regions:{...regions,heap:{...heap,endVA:split},
+    largeVirtual:{startVA:split,endVA:heap.endVA}}};
+}
+
 export function virtualMemory(guest, layout) {
   const regions = layout.regions;
-  const start = Number(regions.virtualAlloc.startVA), end = Number(regions.virtualAlloc.endVA);
-  if (!(guest instanceof Uint8Array) || ![start, end].every(x =>
-      Number.isSafeInteger(x) && x % GRANULARITY === 0) ||
-      start < GRANULARITY || start >= end || end > guest.length || end > 2**32)
-    throw RangeError('virtual allocation bounds');
-  for (const [name, region] of Object.entries(regions)) {
-    if (name !== 'virtualAlloc' && Number(region.startVA) < end && Number(region.endVA) > start)
-      throw RangeError('overlapping virtual allocation region');
-  }
+  const names = regions.largeVirtual ? ['virtualAlloc','largeVirtual'] : ['virtualAlloc'];
+  const ranges = names.map(name => {
+    const start=Number(regions[name].startVA), end=Number(regions[name].endVA);
+    if (!(guest instanceof Uint8Array) || ![start,end].every(x =>
+        Number.isSafeInteger(x) && x % GRANULARITY===0) ||
+        start<GRANULARITY || start>=end || end>guest.length || end>2**32)
+      throw RangeError('virtual allocation bounds');
+    for (const [id, region] of Object.entries(regions)) {
+      if (id!==name && Number(region.startVA)<end && Number(region.endVA)>start)
+        throw RangeError('overlapping virtual allocation region');
+    }
+    return {start,end};
+  });
+  const start=Math.min(...ranges.map(r=>r.start)), end=Math.max(...ranges.map(r=>r.end));
+  const containing=(p,limit)=>ranges.find(r=>p>=r.start && limit<=r.end);
   const view = new DataView(guest.buffer, guest.byteOffset, guest.byteLength);
-  const capacity = end - start;
-  const pages = capacity / PAGE;
-  // Each reservation has one shared descriptor. Protection zero means uncommitted.
+  const capacity = ranges.reduce((sum,r)=>sum+r.end-r.start,0);
+  const pages = (end-start) / PAGE;
+  // Holes have no owner and are excluded from searches, queries and explicit commits.
   const owners = Array(pages).fill(null);
   const access = new Uint8Array(pages);
   let allocations = 0, reserved = 0, committed = 0, peakReserved = 0, peakCommitted = 0;
@@ -36,7 +54,7 @@ export function virtualMemory(guest, layout) {
   function writable(p, length) {
     const limit = p + length;
     if (p < GRANULARITY || limit > guest.length) return false;
-    if (p >= start && limit <= end) {
+    if (containing(p,limit)) {
       for (let i = index(p); i <= index(limit - 1); ++i)
         if (access[i] !== READWRITE) return false;
       return true;
@@ -49,7 +67,7 @@ export function virtualMemory(guest, layout) {
     return p >= top - layout.stackReserve && limit <= top;
   }
 
-  function find(size) {
+  function find(size, {start,end}) {
     let base = start;
     while (base + size <= end) {
       let i = index(base);
@@ -67,10 +85,11 @@ export function virtualMemory(guest, layout) {
     if (!supported(protection)) return { pending: 'unsupported page protection' };
     if (!size) return fail(INVALID_PARAMETER);
     const reserve = !address || (type & RESERVE);
-    const base = address ? down(address, reserve ? GRANULARITY : PAGE) : find(up(size));
+    const base = address ? down(address, reserve ? GRANULARITY : PAGE) :
+      (find(up(size),ranges[0]) || (ranges.length>1 && find(up(size),ranges[1])));
     if (!base && !address) return fail(NO_MEMORY);
     const limit = up((address || base) + size);
-    if (base < start || limit > end) return fail(INVALID_ADDRESS);
+    if (!containing(base,limit)) return fail(INVALID_ADDRESS);
     const first = index(base), last = index(limit);
     if (reserve) {
       for (let i = first; i < last; ++i) if (owners[i]) return fail(INVALID_ADDRESS);
@@ -130,11 +149,12 @@ export function virtualMemory(guest, layout) {
 
   function query([address, out, length]) {
     if (length < 28 || address >= guest.length) return fail(INVALID_PARAMETER);
-    if (address < start || address >= end) return { pending: 'query outside virtual arena' };
+    const span=containing(address,address+1);
+    if (!span) return { pending: 'query outside virtual arena' };
     if (!writable(out, 28)) return fail(NO_ACCESS);
     const first = index(address), region = owners[first], protection = access[first];
     let last = first + 1;
-    while (last < pages && owners[last] === region && access[last] === protection) ++last;
+    while (last < index(span.end) && owners[last] === region && access[last] === protection) ++last;
     const fields = [va(first), region?.base ?? 0, region?.protection ?? 0, (last-first)*PAGE,
       protection ? COMMIT : region ? RESERVE : FREE, protection, region ? PRIVATE : 0];
     fields.forEach((n, i) => view.setUint32(out + 4*i, n, true));

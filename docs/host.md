@@ -69,3 +69,9 @@
 按 [SetUnhandledExceptionFilter](https://learn.microsoft.com/en-us/windows/win32/api/errhandlingapi/nf-errhandlingapi-setunhandledexceptionfilter) 保存进程级指针，替换时返回上一个指针。启动观察值为 0096B798。仅完成注册和恢复默认值，异常派发与实际调用仍待实现。
 
 补译器在固定映像中核对 00960948 和 0096098C 的指令后，直接在客体内存维护 FS:[0]，不跨分派轮次持有宿主栈帧。`node tests/host/frames.mjs` 使用已有异常链和无待执行清理项的受控帧验证压栈、链头恢复及寄存器。该路径不覆盖实际抛出异常、查找处理器或非局部跳转。
+
+## 游戏内存管理器
+
+候选驱动的第一个 C++ 内存管理器对象位于 00AAE940。观察到 009983E0 读取常量 256 并左移 20 位，虚表槽 1 转到 004012E0，最终调用 VirtualAlloc(NULL, 256 MiB, MEM_COMMIT, PAGE_READWRITE)。旧的 64 MiB 区无法满足这个请求。当前启动在建立分配者前，将配置中宿主管理的 368 MiB 拆成低 112 MiB 进程堆与高 256 MiB 连续虚拟区。原有 64 MiB 虚拟区继续用于小块。所有分区取自同一份布局，堆起点、线程栈与 512 MiB arena 上限均不变。测试检查两区分别查询、空洞、重叠拒绝及真实返回指针 10000000。
+
+[GlobalMemoryStatus](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-memorystatus) 使用无交换区的客体模型，按堆占用及虚拟页的预留与提交分别计算。此分配量不代表浏览器实际常驻集。首次大块提交显式清零，仍需测量启动耗时及后续峰值。尚未采集完整路线上的内存需求，不能据此确定最终容量。

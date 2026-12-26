@@ -76,3 +76,22 @@ assert.equal(get(memory.esp+8),0xaae8d0);
 assert.equal(get(memory.esp+12),0xaa207c);
 assert.equal(runtime.stats().exceptionFilter,0x96b798);
 console.log('C++ initializer table entered the guest allocator at 004010B0');
+function until(name,words) {
+  halt=name;
+  checkpoints[halt]=words;
+  for (let i=0;i<256;i++) {
+    const result=runtime.run({limit:2048});
+    if (['call-budget','budget'].includes(result.reason)) continue;
+    assert.equal(result.reason,'checkpoint',JSON.stringify(result));
+    return result;
+  }
+  assert.fail('checkpoint timeout '+name);
+}
+const log=until('DeleteFileA',1);
+assert.equal(log.site,0x48cd26);
+assert.equal(get(log.esp),0x48cd2f);
+assert.equal(get(0xaae94c),0x10000000);
+assert.equal(get(0xaae958),0x10000000);
+assert.equal(runtime.stats().virtual.committed,0x10001000);
+assert.equal(runtime.stats().calls['kernel32.dll!VirtualAlloc'],1);
+console.log('256 MiB guest allocation succeeded and the log constructor ran');
