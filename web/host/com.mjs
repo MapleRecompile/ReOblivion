@@ -20,11 +20,15 @@ export function guestCom(guest,layout) {
   const guid=p=>span(p,16)?Array.from(guest.subarray(p,p+16),
     x=>x.toString(16).padStart(2,'0')).join(''):null;
   const core=coreCom({guest,put,interfaces,span:(p,n)=>p>=65536 && p+n<=guest.length});
-  function define(type,iid,spec) {
+  function ancestor(type,iid,parent='IUnknown') {
+    if (ready || interfaces[type] || !interfaces[parent] || !/^[0-9a-f]{32}$/.test(iid))
+      throw Error('invalid COM interface');
+    interfaces[type]=[iid,parent];
+  }
+  function define(type,iid,spec,parent) {
     const methods=[...baseMethods,...spec];
-    if (ready || interfaces[type] || !/^[0-9a-f]{32}$/.test(iid) ||
-        table+4*methods.length>base+65536) throw Error('invalid COM interface');
-    interfaces[type]=[iid,'IUnknown'];
+    if (table+4*methods.length>base+65536) throw Error('invalid COM interface');
+    ancestor(type,iid,parent);
     types.set(type,table);
     methods.forEach(([name,words],index)=>{
       if (!Number.isInteger(words) || words<1 || words>64) throw Error('invalid COM signature');
@@ -97,6 +101,6 @@ export function guestCom(guest,layout) {
       else apartments.set(thread,depth-1);
       return 0;
     }};
-  return {define,bind,make,retain:core.retain,drop:core.drop,provider,ole,apartments:()=>Object.fromEntries(apartments),span,guid,get,put,guest,view,
+  return {ancestor,define,bind,make,retain:core.retain,drop:core.drop,provider,ole,apartments:()=>Object.fromEntries(apartments),span,guid,get,put,guest,view,
     stats:()=>Array.from(core.objects,([ptr,{type,identity}])=>({ptr,type,refs:core.objects.get(identity.ptr).refs}))};
 }

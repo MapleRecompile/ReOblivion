@@ -78,3 +78,23 @@ test('each successful COM initialization needs one matching thread-local release
   assert.equal(call('CoUninitialize',[],2),0);
   assert.deepEqual(api.apartments(),{});
 });
+
+test('inherited resource IIDs return the same receiver and increment the same count',()=>{
+  const guest=new Uint8Array(0x90000);
+  const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
+  const api=guestCom(guest,layout);
+  assert.throws(()=>api.ancestor('R','1'.repeat(32),'T'),/invalid/);
+  api.ancestor('R','1'.repeat(32));
+  api.ancestor('B','2'.repeat(32),'R');
+  api.define('T','3'.repeat(32),[],'B');
+  const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[api.provider]);
+  api.bind(table);
+  assert.throws(()=>api.make('R'),/invalid/);
+  const ptr=api.make('T');
+  for (const value of [0x11,0x22,0x33]) {
+    guest.fill(value,0x10000,0x10010);
+    assert.equal(api.provider.call(table[0].name,[ptr,0x10000,0x10020]).eax,0);
+    assert.equal(api.get(0x10020),ptr);
+  }
+  assert.equal(api.drop(ptr),3);
+});
