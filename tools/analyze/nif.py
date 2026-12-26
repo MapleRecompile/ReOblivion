@@ -8,6 +8,10 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'NiGeomMorpherController':(0x2f073f,0x32f540,0x5c,0x32f574,0x32a1f0,0x32f579,0x5cbab0,
+        (0x32f730,0x32f2e0,0x32ee10,0x32f5e0,0x65800)),
+    'NiMorphData':(0x2f07c9,0x37e000,0x18,0x37e034,0x2f10b0,0x37e045,0x5cfb70,
+        (0x37e730,0x37dff0,0x37e330,0x28f0d0,0x65800)),
     'BSBound':(0x30612d,0x351d80,0x24,0x351db3,0x351c10,0x351c1d,0x5cc450,
         (0x14b810,0x351c60,0x351c70,0x3e7370,0x65800)),
     'NiBSBoneLODController':(0x30611e,0x36f9b0,0x54,0x36f9e1,0x36f810,0x36f832,0x5cda90,
@@ -169,6 +173,29 @@ TYPES={
 }
 
 
+# Explicit reviewed bounds only. More code pointers can follow a table.
+STREAM_TABLES={
+    'NiGeomMorpherController':(0xa3e478,44,0x961362,
+        'd809ae119a5d999ed9e11074f1493334ce8ab69992b275cadb6fdb08f72e7f80'),
+    'NiMorphData':(0xa42b10,19,0x2520544d,
+        '07cd45b006f5186895e9b0cd5abfc6b7d60fa222525bb532b4c34b15eb3339cc'),
+    'NiBSBoneLODController':(0xa41cf8,30,0x69755f6d,
+        'f877b68fab9bb94499718058ffbd43f09817dc2054c184e56a2d4e969e3f99af'),
+}
+
+
+def stream_methods(image,name,table):
+    import hashlib
+    addr,count,after,digest=STREAM_TABLES[name]
+    end=table+count*4
+    require(BASE+table==addr and inside(RDATA,table,4*count+4) and word(image.data,end)==after and
+            hashlib.sha256(image.data[table:end]).hexdigest()==digest,'bad stream table '+name)
+    slots=[word(image.data,i)-BASE for i in range(table,end,4)]
+    require(all(inside(TEXT,r) and r%16==0 for r in slots),'bad stream method '+name)
+    verify_destructor(image,slots[0],addr)
+    return slots
+
+
 def stream_receiver(name):
     return {'NiTexturingProperty':'edi','bhkRigidBodyT':'ebx'}.get(name,'esi')
 
@@ -235,6 +262,8 @@ def stream_types(image,row,ins):
                 tuple(word(image.data,table+4*k)-BASE for k in (0,1,7,8,15))==methods,
                 'bad NiStream object methods')
         entries.extend([factory,*methods])
+        if name in STREAM_TABLES:
+            entries.extend(stream_methods(image,name,table))
     return sorted(set(entries))
 
 
@@ -998,7 +1027,8 @@ def stream_registration(image,row,ins):
         0x3af4b0:'bhkCapsuleShape bhkBoxShape',0x333650:'bhkListShape',
         0x3365f0:'bhkRigidBody bhkRigidBodyT',0x32d410:'bhkCollisionObject',
         0x3864f0:'NiBSplineCompTransformInterpolator NiBSplineCompFloatInterpolator',
-        0x32ab40:'NiBSplineData NiBSplineBasisData',
+        0x32ab40:'NiBSplineData NiBSplineBasisData NiMorphData',
+        0x32ea50:'NiGeomMorpherController',
         0x3ad490:'NiTriShapeData NiTriStripsData NiPSysData',
         0x35e980:'NiBlendBoolInterpolator NiBlendTransformInterpolator NiBlendFloatInterpolator',
         0x37bb40:'NiPathInterpolator',0x3b0a90:'NiPSysGravityStrengthCtlr NiPSysModifierActiveCtlr',
@@ -1064,6 +1094,7 @@ def stream_writers(image,row,ins):
     return stream_slots(image,ins,{
         0x32d420:'bhkCollisionObject',
         0x333b40:'bhkListShape',
+        0x32ef60:'NiGeomMorpherController',0x37e630:'NiMorphData',
         0x351cc0:'BSBound',0x36fe10:'NiBSBoneLODController',
         0x332810:'bhkPrismaticConstraint',
         0x36e6b0:'bhkRigidBodyT',
