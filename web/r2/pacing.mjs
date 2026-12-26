@@ -1,0 +1,167 @@
+const KiB = 1024, MiB = 1024 * KiB;
+const profiles = new Map([
+  // bytes/s, burst bytes, outstanding bytes, speculative rate fraction
+  ['economy', [MiB / 2, 64 * KiB, 128 * KiB, .1]],
+  ['balanced', [2 * MiB, 256 * KiB, 512 * KiB, .2]],
+  ['fast', [4 * MiB, 256 * KiB, 512 * KiB, .2]]
+]);
+const priorities = ['blocking', 'needed', 'prefetch'];
+
+// One instance per shared I/O scheduler. Caller supplies cache misses already
+// split into physical ranges. A key names identical content across consumers.
+export function createPacer({
+  clock = () => performance.now(), profile = 'balanced', concurrency = 4,
+  maxRate, prefetchLimit = 2 * MiB, maxHints = 64
+} = {}) {
+  if (!profiles.has(profile)) throw new RangeError('profile');
+  const [defaultRate, burst, flightLimit, share] = profiles.get(profile);
+  const ceiling = maxRate ?? defaultRate;
+  if (!Number.isFinite(ceiling) || ceiling <= 0) throw new RangeError('maxRate');
+  if (!Number.isInteger(concurrency) || concurrency < 2 || concurrency > 4)
+    throw new RangeError('concurrency');
+  if (!Number.isSafeInteger(prefetchLimit) || prefetchLimit < 0 || prefetchLimit > 4 * MiB)
+    throw new RangeError('prefetchLimit');
+  if (!Number.isSafeInteger(maxHints) || maxHints < 0) throw new RangeError('maxHints');
+
+  const pending = new Map(), active = new Map(), unused = new Map();
+  let rate = ceiling, tokens = 64 * KiB, speculative = tokens, debt = 0;
+  let flight = 0, unusedBytes = 0, paused = false;
+  let last = clock();
+  if (!Number.isFinite(last)) throw new RangeError('clock');
+
+  function update() {
+    const now = clock();
+    if (!Number.isFinite(now) || now < last) throw new RangeError('monotonic clock');
+    const earned = (now - last) * rate / 1000;
+    tokens = Math.min(burst, tokens + earned);
+    speculative = Math.min(burst, speculative + earned * share);
+    debt = Math.max(0, debt - earned);
+    last = now;
+    return now;
+  }
+
+  function expire(now) {
+    for (const job of pending.values())
+      if (!job.waiters && now >= job.expires) pending.delete(job.id);
+    for (const job of active.values())
+      if (!job.waiters && now >= job.expires) job.controller.abort();
+  }
+
+  function stats() {
+    let hints = 0, hintBytes = 0, prefetchBytes = 0;
+    for (const job of pending.values()) {
+      if (!job.waiters) { hints++; hintBytes += job.bytes; }
+    }
+    for (const job of active.values())
+      if (!job.waiters) prefetchBytes += job.bytes;
+    return { rate, flight, hints, hintBytes, prefetchBytes, unusedBytes };
+  }
+
+  function enqueue(id, bytes, { priority = 'needed', deadline = Infinity, expires } = {}) {
+    const now = update();
+    expire(now);
+    const rank = priorities.indexOf(priority);
+    if (typeof id !== 'string' || !id || rank < 0) throw new TypeError('id or priority');
+    if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > burst) throw new RangeError('bytes');
+    if (!Number.isFinite(deadline) && deadline !== Infinity) throw new RangeError('deadline');
+    const hint = priority === 'prefetch';
+    if (hint && (!Number.isFinite(expires) || expires <= now || expires > now + 4000))
+      return false;
+    if (unused.has(id)) return false;
+    const existing = active.get(id) ?? pending.get(id);
+    if (existing) {
+      if (existing.bytes !== bytes) throw new RangeError('conflicting lengths');
+      if (existing.controller?.signal.aborted) return false;
+      if (!hint) {
+        existing.waiters++;
+        existing.rank = Math.min(existing.rank, rank);
+        existing.deadline = Math.min(existing.deadline, deadline);
+      }
+      return true;
+    }
+    if (hint) {
+      const s = stats();
+      if (paused || s.hints >= maxHints ||
+          s.hintBytes + s.prefetchBytes + unusedBytes + bytes > prefetchLimit) return false;
+    }
+    pending.set(id, { id, bytes, rank, deadline, expires, waiters: hint ? 0 : 1 });
+    return true;
+  }
+
+  // Return at most one permit. wakeAt is an absolute time, null means wait
+  // for enqueue/finish or an external policy change. Re-poll after dispatch.
+  function poll() {
+    const now = update();
+    expire(now);
+    let best, wake = Infinity, busy = false;
+    for (const job of active.values()) {
+      if (!job.waiters) {
+        busy = true;
+        if (!job.controller.signal.aborted) wake = Math.min(wake, job.expires);
+      }
+    }
+    for (const job of pending.values()) {
+      if (!job.waiters) {
+        wake = Math.min(wake, job.expires);
+        if (paused || busy || active.size >= concurrency - 1) continue;
+      }
+      if (!best || job.rank < best.rank ||
+          (job.rank === best.rank && job.deadline < best.deadline)) best = job;
+    }
+    if (best && active.size < concurrency && flight + best.bytes <= flightLimit) {
+      const shortage = Math.max(debt, best.bytes - tokens,
+        best.waiters ? 0 : (best.bytes - speculative) / share);
+      if (shortage > 0) {
+        wake = Math.min(wake, now + shortage * 1000 / rate);
+        // Round up when the computed delay is smaller than one clock ULP.
+        if (wake === now) wake += Math.max(1, Math.abs(now)) * Number.EPSILON;
+      } else {
+        pending.delete(best.id);
+        best.controller = new AbortController();
+        active.set(best.id, best);
+        flight += best.bytes;
+        tokens -= best.bytes;
+        if (!best.waiters) speculative -= best.bytes;
+        debt = best.bytes;
+        return { id: best.id, bytes: best.bytes, signal: best.controller.signal };
+      }
+    }
+    return { wakeAt: wake === Infinity ? null : wake };
+  }
+
+  return {
+    enqueue, poll, stats, burst,
+    setRate(value) {
+      if (!Number.isFinite(value) || value <= 0 || value > ceiling) throw new RangeError('rate');
+      update(); // Account for elapsed time at the old rate, including pacing debt.
+      rate = value;
+    },
+    pausePrefetch(value) { paused = Boolean(value); },
+    clearHints() {
+      for (const job of pending.values()) if (!job.waiters) pending.delete(job.id);
+      for (const job of active.values()) if (!job.waiters) job.controller.abort();
+    },
+    cancel(id) {
+      const job = pending.get(id) ?? active.get(id);
+      if (!job || (job.waiters && --job.waiters)) return;
+      pending.delete(id);
+      job.controller?.abort();
+    },
+    // Settle even after abort. Never refund launch tokens or release capacity
+    // before the transport has stopped. Only verified unused bytes count.
+    finish(id, verified = false) {
+      const job = active.get(id);
+      if (!job) throw new Error('unknown active request');
+      active.delete(id);
+      flight -= job.bytes;
+      if (verified && !job.waiters && !job.controller.signal.aborted) {
+        unused.set(id, job.bytes);
+        unusedBytes += job.bytes;
+      }
+    },
+    consume(id) {
+      unusedBytes -= unused.get(id) ?? 0;
+      unused.delete(id);
+    }
+  };
+}
