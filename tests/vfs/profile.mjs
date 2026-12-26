@@ -129,6 +129,27 @@ test('install mesh probes do not alias mod files or fetch data',async()=>{
     assert.ok(attr(p).pending);
 });
 
+test('FaceGen probes use exact mount paths without fetching mesh bodies',async()=>{
+  const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
+  const dir='Meshes/Characters/DarkElf/';
+  const names=['EarsDarkElf.tri','HeadHuman.egm','HeadHuman.egt'];
+  const layer=(id,paths)=>({id,source:{files:paths.map(path=>({path,bytes:8})),
+    readAt(){throw Error('metadata only');}}});
+  const mod=layer('mod',names.map(name=>'Data/'+dir+name));
+  const base=layer('base',['Data/Oblivion.esm']);
+  assert.throws(()=>mountReadOnly([base,layer('bad',[dir+names[0]])],1),/disallowed file/);
+  const mount=mountReadOnly([base,mod],1);
+  const {kernel,put}=fixture({mount});
+  const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);
+  for (const name of names) {
+    const path=dir+name;
+    assert.deepEqual(attr('./'+path.toUpperCase()),{eax:0xffffffff,error:3});
+    assert.equal(attr('Data/'+path).eax,32);
+  }
+  for (const p of [dir+'head.tri.bak',dir+'../head.egm','Z:/'+dir+'head.egt'])
+    assert.ok(attr(p).pending);
+});
+
 test('directory probes keep install FX and Data/Sound separate',async()=>{
   const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
   const path='Data/Sound/fx/ui/menu/focus/example.wav';
