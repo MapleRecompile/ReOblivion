@@ -719,7 +719,7 @@ class Evidence(unittest.TestCase):
             ins=original_instructions(im,sorted(sites),{pe.hx(r):dict(endRva=pe.hx(end))
                                                       for r,end in sites.items()})
             methods=menu_methods(im,constructors,row,ins)
-            self.assertEqual(menu_input(im,row,ins,methods),[0x195c60,0x195e50,0x195e80,0x196170,0x197010,0x1a8050,0x1aefb0,0x1af330])
+            self.assertEqual(menu_input(im,row,ins,methods),[0x195c60,0x195e50,0x195e80,0x196170,0x197010,0x1a8050,0x1ade10,0x1adf30,0x1ae470,0x1aefb0,0x1af330])
             getters={getter:source for getter,_,_,_,source in methods.values()}
             self.assertEqual(len({r[1] for r in methods.values()}),45)
             self.assertEqual(len({r[2] for r in methods.values()}),47)
@@ -742,7 +742,7 @@ class Evidence(unittest.TestCase):
                    0x184dc3,0x184dcd,0x19f1ff,0x19f441,0x628ad0,
                    0x17cbbc,0x17cbc3,0x17d2a0,0x17d2b0,0x17d2bb,0x6284c9,0x16f063,0x16f067,
                    0x176d1d,0x176d26,0x176d28,0x176d2b,0x6284f0,0x6291d0,
-                   0x175aaa,0x175abf,0x175bb3,0x175bc0,0x6291b0,0x6291b4,0x6296a0,0x6282f0,0x628304,0x1767b9,0x1a8160,
+                   0x175aaa,0x175abf,0x175bb3,0x175bc0,0x6291b0,0x6291b4,0x6296a0,0x6282f0,0x628304,0x629538,0x1767b9,0x1a8160,
                    0x628a9c,0x19ff84,0x19ff8c,0x19ff91,0x19ff9c):
             data=bytearray(image.data)
             data[at]^=1
@@ -2206,6 +2206,26 @@ class Evidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(image,[0x196183])
         for at in (0x196176,0x196179,0x19617a,0x19617d,0x196184,0x196440,0x19645f):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_new_game_message(self):
+        from tools.export.refine import new_game_message
+        image,_,_=pe.load()
+        spans=[(0x1a80be,0x1a80cb),(0x16d0cc,0x16d0d1),(0x1ae0bb,0x1ae0c9),
+               (0x1ae1fb,0x1ae206),(0x1adbc4,0x1adbcd),(0x1ae4b6,0x1ae4cc)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            out=[]
+            new_game_message(im,SimpleNamespace(add=lambda r,*_:out.append(r)),
+                             original_instructions(im,starts,mapping))
+            return out
+        self.assertEqual(verify(image),[0x1a7940])
+        for at in (0x1a80bf,0x1a80c1,0x16d0cd,0x1ae0c8,0x1ae205,0x1adbc9,0x1ae4bd,0x1ae4c3):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

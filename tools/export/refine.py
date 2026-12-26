@@ -697,6 +697,25 @@ def menu_factory(image,graph,row,ins):
     return constructors
 
 
+def new_game_message(image,graph,ins):
+    # MainMenu ID 3 supplies the callback to the varargs MessageMenu builder.
+    # Builder stores the callback and the first button index separately.
+    require(ins(0x1a80be)==('push','1') and ins(0x1a80c0)==('push','0x5a7940') and
+            ins(0x1a80c5)==('push','edx') and ins(0x1a80c6)==('call','0x56d020') and
+            ins(0x16d0cc)==('call','0x5adf70') and
+            ins(0x1ae0bb)==('mov','edx, dword ptr [esp + 0x3c]') and
+            ins(0x1ae0c6)==('mov','dword ptr [ebp + 0x5c], edx') and
+            ins(0x1ae1fb)==('mov','cl, byte ptr [esp + 0x40]') and
+            ins(0x1ae203)==('mov','byte ptr [ebp + 0x60], cl') and
+            ins(0x1adbc4)==('mov','ecx, dword ptr [esi + 0x5c]') and
+            ins(0x1adbc7)==('mov','dword ptr [eax + 0xb4], ecx'),'bad new game callback')
+    require(ins(0x1ae4b6)==('mov','cl, byte ptr [edi + 0x60]') and
+            ins(0x1ae4b9)==('add','cl, bl') and ins(0x1ae4bb)==('sub','cl, 4') and
+            ins(0x1ae4c1)==('mov','byte ptr [eax + 0xb0], cl') and
+            ins(0x1ae4c7)==('call','0x5adbf0'),'bad message button result')
+    graph.add(0x1a7940,'new-game-message',0x1a80c0)
+
+
 def gameplay_actions(image,graph,ins):
     # PUSH ESI / MOV ESI, ECX preserve the CMP flags and PUSH EBX preserves EAX.
     site=0x196184
@@ -752,6 +771,7 @@ def menu_input(image,row,ins,methods):
     entries=set()
     for menu,table,reg,slots in ((1044,0xa291a4,'esi',(0x5a8050,0x5af330,0x597010)),
                                  (1015,0xa29694,'esi',(0x5aefb0,0x597010,0x597010)),
+                                 (1001,0xa2952c,'esi',(0x5ae470,0x5ade10,0x5adf30)),
                                  (1020,0xa282e4,'esi',(0x596170,0x595e50,0x595e80))):
         require(ins(methods[menu][-1])==('mov',f'dword ptr [{reg}], {table:#x}') and
                 tuple(word(image.data,table-BASE+i) for i in (12,16,20))==slots,
@@ -1401,6 +1421,9 @@ def extend(image,mapping,seeds):
         g.stores.clear()  # This pass authorizes switches only, never new vtables.
         g.discover_tables()
         require(g.switches.keys()==approved_switches,'unguarded switch or overlapping table')
+        g.walk()
+    if menus:
+        new_game_message(image,g,extended_instructions(image,g,ins))
         g.walk()
     for kind,check in dispatch_checks.items():
         if kind not in dispatch_rows:
