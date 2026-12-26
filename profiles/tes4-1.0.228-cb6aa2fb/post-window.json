@@ -844,5 +844,14 @@
     "resetRva": "0x0039EA8B",
     "callRva": "0x0030119B",
     "evidence": "00701183 decrements the reference count at +4 and calls slot 0 with flag 1 only on a non-null receiver and zero count. Both original stores and the destructor at 0079E9E0 agree on 00A3AF70. No neighboring slots are needed."
+  },
+  {
+    "kind": "ni-light-update",
+    "class": "NiDirectionalLight",
+    "rva": "0x00331360",
+    "tableVA": "0x00A3E790",
+    "sourceRva": "0x0033133D",
+    "crtRva": "0x005CBC90",
+    "evidence": "The constructor initializes the direction at +300 and the CRT registers NiDirectionalLight just after 34 entries. The paired calls at 006FD3AB and 006FD3B2 use slots 29 and 30. The first writes the same direction after its base update and the second is an existing no-op return."
   }
 ]

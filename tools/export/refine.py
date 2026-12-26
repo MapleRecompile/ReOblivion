@@ -343,6 +343,29 @@ def verify_seed(image,row,starts,mapping):
                 ins(caller)==('call',hex(BASE+dispatch)) and
                 ins(caller+(7 if cleanup==12 else 5))==('add','esp, 0xc' if cleanup==12 else 'esp, 8'),
                 'bad file handler registration')
+    elif row['kind']=='ni-light-update':
+        table=int(row['tableVA'],16)
+        init=int(row['crtRva'],16)
+        t=table-BASE
+        require(table%4==0 and inside(RDATA,t-4,144) and word(image.data,t-4)==0 and
+                ins(init+5)==('push',hex(table+34*4)) and
+                ins(source-0x32)==('lea','eax, [esi + 0x300]') and
+                ins(source)==('mov',f'dword ptr [esi], {table:#x}') and
+                ins(source+6)==('mov','eax, esi'),'bad light receiver')
+        verify_ni_type(image,row['class'],ins,init,word(image.data,t+4)-BASE)
+        require(ins(0x2fd3a7)==('mov','edx, dword ptr [esi]') and
+                ins(0x2fd3a9)==ins(0x2fd3b0)==('mov','ecx, esi') and
+                ins(0x2fd3ab)==('call','dword ptr [edx + 0x74]') and
+                ins(0x2fd3ae)==('mov','eax, dword ptr [esi]') and
+                ins(0x2fd3b2)==('call','dword ptr [eax + 0x78]') and
+                word(image.data,t+0x74)==BASE+pc and word(image.data,t+0x78)==0x463110 and
+                ins(0x63110)==('ret',''),'bad light update slots')
+        require([(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[pc:pc+52],BASE+pc)]==[
+                ('push','esi'),('mov','esi, ecx'),('call','0x706ab0'),
+                ('mov','eax, dword ptr [esi + 0x14c]'),('mov','dword ptr [esi + 0x300], eax'),
+                ('mov','ecx, dword ptr [esi + 0x158]'),('mov','dword ptr [esi + 0x304], ecx'),
+                ('mov','edx, dword ptr [esi + 0x164]'),('mov','dword ptr [esi + 0x308], edx'),
+                ('inc','dword ptr [esi + 0x20c]'),('pop','esi'),('ret','')],'bad light direction')
     elif row['kind']=='ni-type-query':
         # A shared base destructor cannot bound the entire derived table.
         # Verify just the slot whose result is compared to the CRT descriptor.
