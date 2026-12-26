@@ -60,10 +60,14 @@ export function display(device,canvas) {
     current=candidate;
     return 0;
   }
-  function clear(flags,argb,z,stencil) {
+  function clear(flags,argb,z,stencil,color) {
     const desc={colorAttachments:[]};
-    if (flags&1) desc.colorAttachments.push({view:current.rtv,loadOp:'clear',storeOp:'store',
-      clearValue:[((argb>>>16)&255)/255,((argb>>>8)&255)/255,(argb&255)/255,1]});
+    if (flags&1) {
+      const view=color?color.texture.createView({baseMipLevel:color.mip,mipLevelCount:1}):current.rtv;
+      const alpha=color && !color.opaque?(argb>>>24)/255:1;
+      desc.colorAttachments.push({view,loadOp:'clear',storeOp:'store',
+        clearValue:[((argb>>>16)&255)/255,((argb>>>8)&255)/255,(argb&255)/255,alpha]});
+    }
     if (flags&6) desc.depthStencilAttachment={view:current.dsv,
       depthLoadOp:flags&2?'clear':'load',depthClearValue:flags&2?z:1,depthStoreOp:'store',
       stencilLoadOp:flags&4?'clear':'load',stencilClearValue:stencil&255,stencilStoreOp:'store'};

@@ -89,7 +89,12 @@ export function deviceState(com,width,height) {
       case 'GetRenderState': case 'GetTextureStageState': case 'GetSamplerState': return invalid;
     }
   }
-  return {call,fullViewport:()=>viewport[2]===width && viewport[3]===height,
+  function resetViewport(w,h) {
+    width=w;
+    height=h;
+    viewport=[0,0,w,h,0,one];
+  }
+  return {call,resetViewport,fullViewport:()=>viewport[2]===width && viewport[3]===height,
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({
     render:new Map(state.render),stage:new Map(state.stage),sampler:new Map(state.sampler)

@@ -17,7 +17,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
   com.ancestor(base,'7ea80c583c1d544d991db7d3e3c298ce',resource);
   com.define(texture,textureIID,methods,base);
   const {guest,get,put,span,retain,drop}=com;
-  const resources=new Map();
+  const resources=new Map(),renderViews=new Map();
   const side=Math.min(4096,limits.maxTextureDimension2D??4096);
   let created=0,cpuBytes=0,uploads=0,uploadedBytes=0,targets=0,targetBytes=0;
   function create(device,target,args,frame,initialize) {
@@ -106,7 +106,9 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
             case 'LockRect': return lock(i,a,b,c,f);
             case 'UnlockRect': return unlock(i);
           }
-        },()=>{l.surface=0;drop(self);});
+        },()=>{renderViews.delete(l.surface);l.surface=0;drop(self);});
+        if (render) renderViews.set(l.surface,{ptr:l.surface,texture:gpu.texture,mip:i,
+          width:l.w,height:l.h,opaque:layout.opaque});
         retain(self);
       }
       put(out,l.surface);
@@ -172,6 +174,6 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     for (const {copy} of resources.values()) copy?.evict();
     return 0;
   }
-  return {create,evict,hasTargets:()=>targets!==0,
+  return {create,evict,renderView:ptr=>renderViews.get(ptr),hasTargets:()=>targets!==0,
     stats:()=>({live:resources.size,created,cpuBytes,uploads,uploadedBytes,targets,targetBytes})};
 }

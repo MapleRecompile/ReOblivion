@@ -68,7 +68,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     if (!params) return invalid;
     const resize=target.resize(params[0],params[1]);
     if (resize!==0) return resize;
-    let scene=false,swap=0;
+    let scene=false,swap=0,color,depth=true;
     state=deviceState(com,params[0],params[1]);
     // Each implicit attachment has one live COM view while externally held.
     // Device and swap-chain queries for the back buffer alias that same view.
@@ -89,6 +89,20 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       retain(live);
       attachments[index]=ptr;
       put(out,ptr);
+      return 0;
+    }
+    function setColor(index,ptr) {
+      if (index || !ptr) return invalid;
+      const next=ptr===attachments[0]?undefined:textures.renderView(ptr);
+      if (!next && ptr!==attachments[0]) return invalid;
+      if (target.lost()) return lost;
+      // The implicit back buffer belongs to the swap chain. Hold a separate
+      // reference only for a bound texture level, including across rebinds.
+      if (next) retain(ptr);
+      const previous=color;
+      color=next;
+      state.resetViewport(next?.width??params[0],next?.height??params[1]);
+      if (previous) drop(previous.ptr);
       return 0;
     }
     function displayMode(p,frame) {
@@ -121,9 +135,21 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'GetDisplayMode': return a?invalid:displayMode(b,frame);
         case 'GetCreationParameters': return write(a,[0,type,hwnd,flags],frame);
         case 'GetNumberOfSwapChains': return 1;
-        case 'GetRenderTarget': return a?invalid:getSurface(0,b,frame);
+        case 'SetRenderTarget': return setColor(a,b);
+        case 'GetRenderTarget':
+          if (a) return invalid;
+          return color?write(b,[color.ptr],frame,color.ptr):getSurface(0,b,frame);
         case 'GetBackBuffer': return a || b || c?invalid:getSurface(0,d,frame);
-        case 'GetDepthStencilSurface': return getSurface(1,a,frame);
+        case 'SetDepthStencilSurface':
+          if (a && a!==attachments[1]) return invalid;
+          if (target.lost()) return lost;
+          depth=!!a;
+          return 0;
+        case 'GetDepthStencilSurface':
+          if (depth) return getSurface(1,a,frame);
+          if (!span(a,4,frame)) return invalid;
+          put(a,0);
+          return 0x88760866; // D3DERR_NOTFOUND
         case 'GetSwapChain':
           if (a || !span(b,4,frame)) return invalid;
           if (swap) retain(swap);
@@ -142,6 +168,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           state=deviceState(com,next[0],next[1]);
           textures.evict();
           params=next;
+          depth=true;
           for (const offset of [0,4,12]) put(a+offset,0);
           return 0;
         }
@@ -161,7 +188,11 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           bits.setUint32(0,e,true);
           const z=bits.getFloat32(0,true);
           if ((c&2) && !(z>=0 && z<=1)) return invalid;
-          return target.lost()?lost:target.clear(c,d,z,f);
+          if ((c&6) && !depth) return invalid;
+          if ((c&6) && color && (color.width!==params[0] || color.height!==params[1]))
+            return {pending:'D3D9 depth clear extent'};
+          if (target.lost()) return lost;
+          return color?target.clear(c,d,z,f,color):target.clear(c,d,z,f);
         }
         default: return state.call(method,a,b,c,frame);
       }
