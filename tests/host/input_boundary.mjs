@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,meshFields,afterFrame}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false,environment=false,effects=false,programs=false,targets=false,diagnoseIntro=false,loadingMenu=false,lighting=false,draws=false,layers=false,firstFrame=false,atmosphere=false,clouds=false,havok=false,meshFields,afterFrame}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -90,6 +90,7 @@ export async function verifyInput(w,layout,imports,mount,
   const frame=firstFrame?await verifyPresent(rt,get,check,target):{};
   if (atmosphere && afterFrame) await afterFrame();
   const mesh=atmosphere?await verifyAtmosphere(rt,get,check,meshFields,clouds,verifyUpload,graphicsProfile?.bc):{};
+  if (havok) Object.assign(mesh,await verifyHavok(rt,get,check,Number(layout.regions.tebTls.startVA)));
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
     keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame,...mesh};
 }
@@ -1076,4 +1077,51 @@ async function verifyClouds(rt,get,check,handle,first,verify,bc) {
     return {...textures,stop:'clouds.nif',presents:2,meshBytes:used,threadSwitches:rt.stats().threads.switches};
   }
   throw Error('missing cloud mesh');
+}
+
+async function verifyHavok(rt,get,check,teb) {
+  for (let i=0;i<65536;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget') continue;
+    check(r.handled,'Havok stop '+r.reason+' '+r.site.toString(16));
+    if (r.thread!==1) continue;
+    const tls=get(get(teb+0x2c)+4*get(0xb54440)),arena=get(tls+0x19c);
+    if (!arena || !get(arena+0x20)) continue;
+    const begin=get(arena+0x20),end=get(arena+0x2c),fallback=get(0xb4946c);
+    check(get(arena)===0xa3f884 && get(fallback)===get(arena) && arena!==fallback &&
+      begin===0xae8080 && end-begin===0x60000,'Havok thread arena');
+    const objects=new Set();
+    for (const [cell,table,size] of [[0xb49788,0xa401d8,24],[0xb4b9f0,0xa44454,8],
+      [0xb4d850,0xa4f790,20],[0xb4ea08,0xa53d34,28],[0xb4eaa8,0xa54b20,20],
+      [0xb4ead4,0xa54c5c,8],[0xb4eaf4,0xa54dd8,28],[0xb4eaf8,0xa54fa0,20],[0xb4eafc,0xa54fa0,20]]) {
+      const p=get(cell);
+      check(p>=65536 && !(p&15) && !objects.has(p) && get(p)===table &&
+        rt.view.getUint16(p+4,true)===size,'Havok factory '+cell.toString(16));
+      objects.add(p);
+    }
+    const root=get(0xb4eaa8);
+    const classes=Array.from({length:94},(_,j)=>get(0xa4aed0+4*j));
+    const types=Array.from({length:76},(_,j)=>get(0xa4ad98+4*j));
+    // Read the guest's open-addressed tables linearly. No use of its lookup
+    // functions, hash or probing algorithm to reconstruct the expected pairs.
+    function registry(offset,table,records,paired=false) {
+      const p=get(root+offset),base=get(p+8),count=get(p+12),capacity=get(p+16)+1;
+      check(get(p)===table && count===records.length && capacity===256,'Havok table '+offset);
+      const expected=new Map(records.map((record,j)=>paired?[get(record+8),classes[j]]:[get(record),record]));
+      check(expected.size===count,'Havok keys '+offset);
+      for (let k=0;k<capacity;k++) {
+        const slot=base+4*k,first=get(slot);
+        if (first===(paired?0:0xffffffff)) continue;
+        const key=paired?first:get(slot+4*capacity),value=get(slot+(paired?4:8)*capacity);
+        check(key && value && expected.get(key)===value,'Havok entry '+offset+' '+k);
+        expected.delete(key);
+      }
+      check(!expected.size,'missing Havok records '+offset);
+      return count;
+    }
+    const registries=[registry(8,0xa54af0,classes),registry(12,0xa54b00,types),registry(16,0xa54b10,types,true)];
+    return {stop:'havok',registries,arenaBytes:end-begin,threadSwitches:rt.stats().threads.switches};
+  }
+  throw Error('missing Havok thread arena');
 }

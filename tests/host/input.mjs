@@ -7,7 +7,8 @@ const config=async file=>JSON.parse(await readFile(file));
 const {layout}=await config('generated/post/initializers/initializers.json');
 const imports=await config('profiles/tes4-1.0.228-cb6aa2fb/imports.json');
 const {instance}=await WebAssembly.instantiate(await readFile('build/post/oblivion.wasm'),{});
-const clouds=process.argv.includes('--clouds');
+const havok=process.argv.includes('--havok');
+const clouds=havok || process.argv.includes('--clouds');
 const atmosphere=clouds || process.argv.includes('--atmosphere');
 const firstFrame=atmosphere || process.argv.includes('--first-frame');
 const layers=firstFrame || process.argv.includes('--layers');
@@ -33,4 +34,4 @@ if (programs) target.shaders=await (await import('../../tools/display_fixture.mj
 console.log(JSON.stringify(await verifyInput(instance.exports,layout,imports,mount,
   {master:!process.argv.includes('--vanilla'),throughAudio:process.argv.includes('--devices'),
     verifyUpload:texture?verifyUpload:undefined,
-    renderer,facegen,thread,runWorker,loadShaders,environment,effects,programs,targets,diagnoseIntro,loadingMenu,lighting,draws,layers,firstFrame,atmosphere,clouds,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));
+    renderer,facegen,thread,runWorker,loadShaders,environment,effects,programs,targets,diagnoseIntro,loadingMenu,lighting,draws,layers,firstFrame,atmosphere,clouds,havok,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined})));
