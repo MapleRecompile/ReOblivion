@@ -117,7 +117,21 @@ node tests/host/input.mjs --first-frame --vanilla
 
 **性能与范围。** [本机流量表](browser-assets.md)记录到达首帧的累计流量。计时包括验收插桩，无法据此推算 60 FPS。用 `node tools/perf/draw_state.mjs` 可隔离测量同步解码成本。每组执行 10,000 次，不含 Wasm、GPU 提交和网络。绘制前同步读取状态表，仅将该批需要的数据交给后端，避免在每次绘制时复制数百个状态项。测试检查后续修改材质、矩阵、视口不会改变已提交参数。
 
-Node 向后跟踪可到第二次 Present，之后 0070F73C 的间接调用缺少 007028C0。该路径仍需验证文件中的类型编号、注册函数和返回对象，再扩展翻译范围。尚未完成 B1 规定的主菜单 120 帧、选项和新游戏交互。
+### 第二帧与天空模型
+
+[天空模型检查](../reports/tes4-1.0.228-cb6aa2fb/atmosphere-streamed.json)对应 330,533 个入口的构建。它先完成首帧像素检查，再释放测试用的上传和呈现钩子。第二次 Present 由原版调用。报告的 `draws` 和 `geometryBytes` 只统计首帧，`presents` 统计整个检查。第二帧未做逐像素对照。
+
+```sh
+node tests/host/input.mjs --atmosphere --bc
+node tests/host/input.mjs --atmosphere --vanilla
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --atmosphere
+```
+
+1. **物理读取。** 原版定位到 Meshes.bsa 中的 `meshes/sky/atmosphere.nif`，从偏移 685,478,637 读取两次 4,096 B。验收核对句柄、区间和原始字节摘要。离线参考只解压 6,767 B 成员中的有效数据，跳过 4 B 长度字段，得到 15,746 B。客体自行读取和解压。
+2. **分派。** 0070F6DE 查找字符串，0070F73C 按 16 位编号调用工厂。静态校验按文件类型名匹配注册调用、构造函数和 NiRTTI，区分共用同一工厂的 NiCollisionSwitch 与 NiNode。检查覆盖 NiNode、NiTriStrips、NiMaterialProperty、NiTriStripsData，及流读取、链接、后处理所用的方法。没有放开任意文件中的函数指针。
+3. **对象图。** 后处理前后检查同一根节点，离开临界区时核对唯一子节点及三角带数据。位置、法线、颜色和索引四段合计 15,232 B。浏览器将客体中各段的摘要与离线解压后偏移 473、4,520、8,581、13,986 的字节逐段核对。带中 876 个索引对应 874 个候选三角形，仍需单独验证绘制。
+
+尚未完成 B1 规定的主菜单 120 帧、选项和新游戏交互。
 
 ## 边界与后续依赖
 
