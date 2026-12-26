@@ -33,3 +33,23 @@ test('ownership, coalescing, relocation, zeroing and failed growth', () => {
   assert.equal(call('HeapCreate',[0,300,0]),0);
   assert.throws(()=>guestHeaps(data,{startVA:0,endVA:256}),/bounds/);
 });
+
+test('resource reservations cannot alias Win32 heap handles or be released by HeapFree',()=>{
+  const data=new Uint8Array(0x10100).fill(0xcd);
+  const {call,reserve,stats}=guestHeaps(data,{startVA:0x10000,endVA:data.length});
+  const heap=call('HeapCreate',[0,0,0]);
+  const a=reserve(31);
+  assert.equal(a.ptr,0x10010);
+  assert.equal(reserve(209),undefined);
+  assert.equal(reserve(-8),undefined);
+  assert.equal(reserve(0x100000000),undefined);
+  assert.ok(data.subarray(a.ptr,a.ptr+32).every(x=>x===0));
+  assert.throws(()=>call('HeapFree',[heap,0,a.ptr]),/foreign/);
+  assert.equal(call('HeapAlloc',[heap,0,208]),a.ptr+32);
+  call('HeapDestroy',[heap]);
+  assert.equal(stats().used,32);
+  a.dispose();
+  assert.throws(()=>a.dispose(),/duplicate/);
+  assert.equal(stats().freeRuns,1);
+  assert.equal(stats().used,0);
+});

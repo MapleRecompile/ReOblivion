@@ -106,5 +106,19 @@ export function guestHeaps(memory, { startVA, endVA }) {
     release(ptr,block.length);
     return out;
   }
-  return { call, words: name=>signatures.get(name), stats:()=>({used,peak,heaps:heaps.size,freeRuns:free.length}) };
+  // Guest-addressable storage for COM locks, disjoint from all Win32 heap
+  // allocations. No guest heap handle can release an outstanding reservation.
+  function reserve(bytes) {
+    if (!Number.isSafeInteger(bytes) || bytes<=0 || bytes>end-start) return;
+    const length=aligned(bytes),ptr=take(length);
+    if (!ptr) return;
+    memory.fill(0,ptr,ptr+length);
+    let live=true;
+    return {ptr,dispose() {
+      if (!live) throw Error('duplicate reservation release');
+      live=false;
+      release(ptr,length);
+    }};
+  }
+  return { call,reserve,words:name=>signatures.get(name),stats:()=>({used,peak,heaps:heaps.size,freeRuns:free.length}) };
 }
