@@ -1,0 +1,85 @@
+{
+  "assetCacheBytes": 6570430,
+  "assetEncodedBytes": 2257098,
+  "assetIndexBytes": 135136,
+  "assetRanges": 51,
+  "assetRawBytes": 6435294,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 308,
+    "catalog": "7a6df9e6d54d08bca2a6766024b23c01e060f0544444619ceb30fc026f44327a",
+    "catalogBytes": 44591,
+    "encodedBytes": 15805164,
+    "objects": 1,
+    "wasmBytes": 80503068,
+    "wasmSha256": "fd59c6ba7941bccdd94f990d9ce9f5e7b7cd2516edaa2ec8e91840ad7b84ad14"
+  },
+  "gpu": {
+    "bc": true,
+    "fallback": false
+  },
+  "io": {
+    "arrived": {
+      "bytes": 18260969,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 199605,
+          "peakBytes": 311456,
+          "samples": 124
+        },
+        "1000": {
+          "p95Bytes": 1813235,
+          "peakBytes": 1984952,
+          "samples": 115
+        },
+        "30000": {
+          "p95Bytes": null,
+          "peakBytes": 18260969,
+          "samples": 0
+        },
+        "5000": {
+          "p95Bytes": 8281405,
+          "peakBytes": 8348299,
+          "samples": 75
+        }
+      }
+    },
+    "engineMs": 9883,
+    "peakInFlightBytes": 131072,
+    "startupMs": 2561,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 198707,
+  "maxRange": 131072,
+  "profile": "balanced",
+  "ranges": 375,
+  "result": {
+    "audioMethods": 7,
+    "callbacks": 2,
+    "flags": 84,
+    "formats": 35,
+    "keyboardBuffer": 32,
+    "keyboardBytes": 256,
+    "methods": 9,
+    "modes": 6,
+    "mouseBytes": 20,
+    "present": [
+      640,
+      480,
+      22,
+      1,
+      0,
+      0,
+      1,
+      1694498816,
+      0,
+      1,
+      75,
+      0,
+      0,
+      1
+    ],
+    "samples": 193,
+    "stop": "@com!IDirect3D9#16.CreateDevice"
+  }
+}

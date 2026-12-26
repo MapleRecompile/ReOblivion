@@ -1,23 +1,27 @@
 import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
-export async function verifyInput(w,layout,imports,mount,master=true,throughAudio=false) {
+export async function verifyInput(w,layout,imports,mount,
+                                  {master=true,throughAudio=false,graphicsProfile}={}) {
+  throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
-  const services=throughAudio?[{dll:'ole32.dll',words:n=>n==='CoInitialize'?1:undefined,
+  const services=graphicsProfile?[]:throughAudio?[{dll:'ole32.dll',words:n=>n==='CoInitialize'?1:undefined,
     call:()=>({pending:'listener checkpoint'})}]:[{dll:'dsound.dll',words:n=>n==='#11'?3:undefined,
     call:()=>({pending:'sound checkpoint'})}];
-  const rt=createRuntime(w,{layout,imports,services,profile:{mount,pluginPlan}});
+  const rt=createRuntime(w,{layout,imports,services,graphicsProfile,profile:{mount,pluginPlan}});
   const get=p=>rt.view.getUint32(p,true);
   const types=[],results=[],audio=[];
-  let stop,pointer;
+  let stop,pointer,primary;
   for (let i=0;i<2048;i++) {
     stop=rt.run({limit:2048,observe(r) {
       if (r.symbol==='dinput8.dll!DirectInput8Create') {
         check(r.handled && r.eax===0,'DirectInput8Create failed');
         pointer=get(r.esp+16);
       }
+      if (r.symbol==='ole32.dll!CoInitialize') primary=get(rt.registers[6]+4);
       if (!r.symbol?.startsWith('@com!')) return;
+      if (graphicsProfile && r.symbol.startsWith('@com!IDirect3D9#')) return;
       if (r.symbol.startsWith('@com!IDirectSound')) {
         const expected=r.site===0x694ace?0x80070057:0;
         check(r.handled && r.eax===expected,'sound result '+r.symbol);
@@ -39,29 +43,50 @@ export async function verifyInput(w,layout,imports,mount,master=true,throughAudi
     else if (typeof setImmediate==='function') await new Promise(r=>setImmediate(r));
     else await new Promise(r=>setTimeout(r,0));
   }
+  const stats=rt.stats();
+  const graphics=graphicsProfile?checkGraphics(stop,stats,get,check):{};
   if (throughAudio) {
-    const {sound,calls}=rt.stats();
+    const {sound,calls}=stats;
     const dev=sound[0];
-    check(stop.reason==='listener checkpoint' && get(stop.esp)===0x694bc5 &&
-      get(stop.esp+4)===0 && calls['dsound.dll!#11']===1,'unexpected stop '+stop.reason);
+    if (!graphicsProfile) check(stop.reason==='listener checkpoint' && get(stop.esp)===0x694bc5 &&
+      get(stop.esp+4)===0,'unexpected stop '+stop.reason);
     check(audio.join(',')==='SetCooperativeLevel,GetCaps,GetCaps,CreateSoundBuffer,QueryInterface,'+
       'SetPosition,SetRolloffFactor','audio sequence '+audio);
-    check(dev.level===2 && dev.flags===0x91 && dev.primary===get(rt.registers[6]+4) &&
+    check(calls['dsound.dll!#11']===1 && dev.level===2 && dev.flags===0x91 && dev.primary===primary &&
       dev.listener.Position.every(x=>x===Math.fround(3.4028234663852886e38)) &&
       dev.listener.RolloffFactor[0]===4,'listener state');
   } else check(stop.reason==='sound checkpoint' && stop.symbol==='dsound.dll!#11' &&
     stop.site===0x6a1e36 && get(stop.esp)===0x694a3a && get(stop.esp+4)===0 &&
     get(stop.esp+8)>=0x9000000 && get(stop.esp+12)===0,'unexpected stop '+stop.reason+' '+stop.symbol);
-  const {com,input,windows,callbackDepth}=rt.stats();
+  const {com,input,windows,callbackDepth}=stats;
   check(types.join(',')==='530,1043' && !callbackDepth,'device callback sequence');
   check(results.join(',')==='EnumDevices,CreateDevice,SetCooperativeLevel,SetDataFormat,SetProperty,'+
     'CreateDevice,GetCapabilities,SetCooperativeLevel,SetDataFormat','input call order '+results);
   const [kb,mouse]=input;
-  check(com.length===(throughAudio?6:3) && com.slice(0,3).every(o=>o.refs===1) && get(pointer)===com[0].ptr &&
+  check(com.length===(graphicsProfile?7:throughAudio?6:3) && com.slice(0,3).every(o=>o.refs===1) && get(pointer)===com[0].ptr &&
     get(pointer+0x24)===kb.ptr && get(pointer+0x28)===mouse.ptr,'guest device fields');
   check(kb.kind==='keyboard' && kb.format===256 && kb.capacity===32 && kb.flags===21 &&
     mouse.kind==='mouse' && mouse.format===20 && mouse.flags===5 &&
     input.every(o=>o.hwnd===windows[0].hwnd && !o.active),'input configuration');
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics};
+}
+
+function checkGraphics(stop,stats,get,check) {
+  const {calls,libraries,com,windows,apartments}=stats;
+  check(stop.reason==='D3D9 device creation' && stop.symbol==='@com!IDirect3D9#16.CreateDevice' &&
+    stop.site===0x6cf167 && !stop.handled,'unexpected graphics stop '+stop.reason+' '+stop.symbol);
+  const [ret,self,adapter,type,hwnd,flags,params,out]=Array.from({length:8},(_,i)=>get(stop.esp+4*i));
+  const owner=com.find(o=>o.ptr===self);
+  check(ret===0x6cf1a0 && owner?.type==='IDirect3D9' && owner.refs===1 && adapter===0 &&
+    type===1 && hwnd===windows[0].hwnd && flags===0x54 && get(out)===0,'CreateDevice frame');
+  const present=Array.from({length:14},(_,i)=>get(params+i*4));
+  check(present.join() === [640,480,22,1,0,0,1,hwnd,0,1,75,0,0,1].join(),'presentation '+present);
+  check(apartments[1]===1 && libraries['d3d9.dll']===1 && calls['d3d9.dll!Direct3DCreate9']===2 &&
+    calls['@com!IDirect3D9#2.Release']===1,'adapter lifetime');
+  const modes=calls['@com!IDirect3D9#7.EnumAdapterModes'];
+  const formats=calls['@com!IDirect3D9#10.CheckDeviceFormat'];
+  const samples=calls['@com!IDirect3D9#11.CheckDeviceMultiSampleType'];
+  check(modes===6 && formats===35 && samples===193,'adapter enumeration');
+  return {modes,formats,samples,flags,present};
 }

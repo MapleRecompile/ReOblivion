@@ -5,7 +5,8 @@ import {verifyWinMain} from './winmain.mjs';
 import {ioMetrics} from '../../tools/perf/metrics.mjs';
 
 try {
-  const {layout,imports,file,engine,assets,archive,loadIcon,throughWindow,devices}=await (await fetch('/profile')).json();
+  const {layout,imports,file,engine,assets,archive,loadIcon,throughWindow,devices,graphics}=await (await fetch('/profile')).json();
+  const graphicsProfile=graphics?await (await import('../../web/gpu/probe.mjs')).probeGraphics():undefined;
   const events=[];
   const start=performance.now();
   const {instance,mount,assetsStats}=await streamedClient({
@@ -21,8 +22,8 @@ try {
   const compiled=performance.now();
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
-  const result=devices?await (await import('./input_boundary.mjs')).verifyInput(
-    instance.exports,layout,imports,mount,true,true)
+  const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
+    instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
@@ -40,6 +41,7 @@ try {
     try { await mount.readAt(handle,0,count); } finally { mount.close(handle); }
   }
   if (events.length!==before) throw Error('repeated transfer');
-  postMessage({result,...cache,io:{arrived,peakInFlightBytes,engineMs:Math.round(compiled-start),
+  const gpu=graphicsProfile?{gpu:{bc:graphicsProfile.bc,fallback:graphicsProfile.fallback}}:{};
+  postMessage({result,...cache,...gpu,io:{arrived,peakInFlightBytes,engineMs:Math.round(compiled-start),
     startupMs:Math.round(end-compiled),warmReadBytes:0}});
 } catch (e) { postMessage({error:String(e).slice(0,500)}); }
