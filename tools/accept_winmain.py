@@ -111,9 +111,9 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     expected.update(stop='@com!IDirect3DSurface9#2.Release',textureReads=18,
                                     descriptors=30,created=13,uploads=39)
                 if meta['programs']:
-                    expected.update(stop='@com!IDirect3DDevice9#106.CreatePixelShader',vs=120,ps=117,
-                                    translations=228,modules=228,hits=9,
-                                    programSha256='97951acc47a9f9c226b3638c2f26f60b8380c54abd6c92838a6c871470440daa')
+                    expected.update(stop='@com!IDirect3DDevice9#106.CreatePixelShader',vs=144,ps=118,
+                                    translations=253,modules=253,hits=9,
+                                    programSha256='8df41cafdbe28b344e96f73788cb1b445922e4c7b17264b5a946334f266591ba')
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]

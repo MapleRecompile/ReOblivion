@@ -504,7 +504,7 @@ async function verifyShaders(rt,get,check,catalog,compiler) {
   const sequence=[],objects=new Set();
   const device=rt.stats().com.find(o=>o.type==='IDirect3DDevice9').ptr;
   let stop;
-  for (let i=0;i<262144 && sequence.length<237;i++) {
+  for (let i=0;i<262144 && sequence.length<262;i++) {
     const r=rt.step();
     if (r.reason==='io') { await r.ready; continue; }
     if (r.reason==='budget' || r.blocked==='io') continue;
@@ -523,15 +523,19 @@ async function verifyShaders(rt,get,check,catalog,compiler) {
     const hash=await digest(rt.guest.subarray(src,src+span.count*4));
     check(catalog.has(hash),'shader absent from selected SDP');
     sequence.push(hash);
+    if (sequence.length===237) {
+      const prefix=await digest(new TextEncoder().encode(sequence.join('')));
+      check(prefix==='97951acc47a9f9c226b3638c2f26f60b8380c54abd6c92838a6c871470440daa','shadow shader order');
+    }
     stop=r.symbol;
   }
   const stats=rt.stats(),{vs,ps,live}=stats.shaders;
   const {translations,modules,hits,cached}=compiler.stats();
   const unique=new Set(sequence).size;
-  check(sequence.length===237 && live===237 && vs===120 && ps===117 && unique===228 &&
+  check(sequence.length===262 && live===262 && vs===144 && ps===118 && unique===253 &&
         translations===unique && cached===unique && hits===sequence.length-unique &&
         stats.com.filter(o=>objects.has(o.ptr) && o.refs===1).length===live,'shader lifetime or cache');
   const programSha256=await digest(new TextEncoder().encode(sequence.join('')));
-  check(programSha256==='97951acc47a9f9c226b3638c2f26f60b8380c54abd6c92838a6c871470440daa','shader order');
+  check(programSha256==='8df41cafdbe28b344e96f73788cb1b445922e4c7b17264b5a946334f266591ba','shader order');
   return {stop,vs,ps,translations,modules,hits,programSha256,threadSwitches:stats.threads.switches};
 }

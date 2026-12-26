@@ -6,13 +6,13 @@
   "assetRawBytes": 7827794,
   "engine": {
     "blockBytes": 262144,
-    "blocks": 333,
-    "catalog": "bd28dde7b83599b7a45b24c2d6cd233b062e6b55bbe77895aff4e4d35e49a5d9",
-    "catalogBytes": 48191,
-    "encodedBytes": 16599819,
-    "objects": 1,
-    "wasmBytes": 87185406,
-    "wasmSha256": "2e8b9141243d1315ebd96abc46e6fe8d84d3098d733f02244612d51881b34e23"
+    "blocks": 354,
+    "catalog": "c70b294f506e55a4fc8d925e3eca49e8361607f0e0412a6af800ab415bbf4d20",
+    "catalogBytes": 51292,
+    "encodedBytes": 17253301,
+    "objects": 2,
+    "wasmBytes": 92647341,
+    "wasmSha256": "83472ac5d04107feda24e87b2bf1811620158aee55145c89cf148d2ad0a22173"
   },
   "gpu": {
     "bc": true,
@@ -21,39 +21,39 @@
   },
   "io": {
     "arrived": {
-      "bytes": 19802394,
+      "bytes": 20458977,
       "windowsMs": {
         "100": {
-          "p95Bytes": 252934,
-          "peakBytes": 314264,
-          "samples": 127
+          "p95Bytes": 249033,
+          "peakBytes": 326220,
+          "samples": 130
         },
         "1000": {
-          "p95Bytes": 1935307,
-          "peakBytes": 2045071,
-          "samples": 118
+          "p95Bytes": 1921979,
+          "peakBytes": 2050366,
+          "samples": 121
         },
         "30000": {
           "p95Bytes": null,
-          "peakBytes": 19802394,
+          "peakBytes": 20458977,
           "samples": 0
         },
         "5000": {
-          "p95Bytes": 9319879,
-          "peakBytes": 9380046,
-          "samples": 78
+          "p95Bytes": 9241441,
+          "peakBytes": 9308487,
+          "samples": 81
         }
       }
     },
-    "engineMs": 9192,
-    "peakInFlightBytes": 131072,
-    "startupMs": 3577,
+    "engineMs": 9502,
+    "peakInFlightBytes": 156899,
+    "startupMs": 3553,
     "warmReadBytes": 0
   },
-  "manifestBytes": 229086,
+  "manifestBytes": 232187,
   "maxRange": 131072,
   "profile": "balanced",
-  "ranges": 415,
+  "ranges": 438,
   "result": {
     "additionalTextures": 2,
     "archiveOffset": 6708535,
@@ -85,7 +85,7 @@
     "logBytes": 732,
     "methods": 9,
     "modes": 6,
-    "modules": 228,
+    "modules": 253,
     "mouseBytes": 20,
     "present": [
       640,
@@ -103,8 +103,8 @@
       0,
       1
     ],
-    "programSha256": "97951acc47a9f9c226b3638c2f26f60b8380c54abd6c92838a6c871470440daa",
-    "ps": 117,
+    "programSha256": "8df41cafdbe28b344e96f73788cb1b445922e4c7b17264b5a946334f266591ba",
+    "ps": 118,
     "renderCalls": [
       112,
       56,
@@ -132,10 +132,10 @@
       2,
       3
     ],
-    "translations": 228,
+    "translations": 253,
     "uploadedBytes": 295480,
     "uploads": 39,
-    "vs": 120,
+    "vs": 144,
     "workerPriority": -1,
     "workerWait": "0042E33F"
   },
