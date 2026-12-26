@@ -35,7 +35,7 @@ node tests/host/input.mjs --plugin
 - `imageProfile` 与 `streamedClient` 现在都接受可选的 `layers` 数组。基础层始终排在首位，后续层复用相同的挂载约束。更换配置时创建新挂载并重新预检。
 - [测试插件](../tests/host/test_plugin.mjs)为 71 B 的 Check.esp，只有 TES4 文件头和 HEDR、MAST、DATA 子记录。它声明依赖 Oblivion.esm。预检故意先传入插件再传入主文件，生成的列表应为主文件在前。
 - 游戏先查找 `Data\*.esm`，从 Oblivion.esm 读 8,192 + 4,096 B 并核对摘要。再查找 `Data\*.esp`，用同一只读文件服务两次读到完整的 Check.esp。随后按原版带 `.\` 的路径重新打开 Plugins.txt，读取 25 B，逐字节核对两行文件名及 CRLF 后确认 EOF。
-- 这次证明了原版可以发现并读取合成 ESP 和有序列表。尚未验证多个 ESP 的实际应用顺序、游戏内记录覆盖、存档一致性、资源冲突或原生插件。
+- 这次证明了原版可以发现并读取合成 ESP 和有序列表。后续[记录覆盖检查](#esp-记录覆盖)使用带记录的独立测试版本。
 
 ## 主文件全局变量
 
@@ -52,7 +52,7 @@ node tests/host/input.mjs --forms --graphics
 3. [独立解码器](../tests/host/form_records.mjs)从捕获结果中取主文件区间 [28,041, 31,954)，核对 GRUP 边界和 GLOB 子记录。以 FormID 为键逐条对照游戏数据管理器 +0x74 的链表，检查 EDID、FNAM 和 FLTV 的原始位模式，拒绝重复、遗漏或循环。
 4. 66 条记录全部匹配。其中 60 条经过 00448DED 新增路径，名单中还有 GameYear、GameMonth、GameDay、GameHour、GameDaysPassed 和 TimeScale 六个时间变量。首条 CLAS 的 FormID 为 0xCF06。
 
-该检查只覆盖锁定主文件中的首个未压缩 GLOB 组。仍需用带实际记录的 ESP 单独验证覆盖优先级。
+该检查只覆盖锁定主文件中的首个未压缩 GLOB 组。对照结果用于下方的 ESP 验收。
 
 ## 主文件深入加载诊断
 
@@ -68,3 +68,24 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
 - 记录加载阶段已识别 TESRegionData 的 Weather、Map、Landscape、Grass、Sound 五个派生类。按 MSVC RTTI、类型号 3 至 7 和共享头部读取方法验证 43 个不同方法入口。该阶段不测试声音播放。
 
 [本地镜像跟踪结果](../reports/tes4-1.0.228-cb6aa2fb/forms-local-trace.json)对应 333,501 个基本块的构建。8 次模拟 Present 后，执行到尚未映射的 0050F5DA。主文件返回 2,827 次读取，共 28,701,293 B，单次最大 59,904 B。最远读至第 247,386,351 字节，即文件末尾。访问了 722 个不同页，按每页 64 KiB 估算，若每页只取一次，未压缩覆盖量上限为 45.125 MiB。该上限只计算主文件，不含其他资源、Wasm 或索引。抵达文件末尾不能证明所有记录都已解析，也不能证明插件覆盖已经生效。
+
+## ESP 记录覆盖
+
+[Chrome 打包结果](../reports/tes4-1.0.228-cb6aa2fb/override-streamed.json)使用 333,821 个基本块的构建，沿用 `--forms` 的主文件检查并继续执行。启用 `--override` 时，[测试插件](../tests/host/test_plugin.mjs)生成 202 B 的内存文件。没有修改磁盘上的游戏、插件列表或存档。
+
+```sh
+node tests/host/input.mjs --override --bc
+node tests/host/input.mjs --override --graphics
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --override
+```
+
+| FormID | EDID | 主文件状态 | 应用 Check.esp 后 |
+|---|---|---|---|
+| 0x00014D24 | HasGrace | 0 | 7 |
+| 0x01000800 | ReOblivionProbe | 不存在 | 123 |
+
+测试先逐项检查主文件产生的 66 个全局变量。接着让原版加载器处理 ESP，在链表头变化后，分别解码两个来源并按 FormID 合并预期值，遍历核对游戏内全部 67 个对象。校验涵盖未改动的 65 条记录。检查器没有写入运行时变量或伪造回调返回值。带实体记录的 ESP 在读取 Plugins.txt 到末尾前完整读取一次，只有文件头的版本在对应阶段读取两次。
+
+本地源和 Chrome 都核对[主文件页集合](../profiles/tes4-1.0.228-cb6aa2fb/override-pages.json)。数组中的每一对数字表示从起始页到结束页之前的连续区间。页大小为 65,536 B。这个列表只参与验收，运行时依然由游戏读取驱动，浏览器逐段核对压缩包索引与请求偏移。
+
+已验证单个只读 ESP 新增和覆盖 GLOB。多插件同一记录冲突、加载次序切换、真实第三方插件、松散资源替换、存档迁移和 OBSE 仍需单独验证。
