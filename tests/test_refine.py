@@ -321,3 +321,17 @@ class Evidence(unittest.TestCase):
             data[at]^=1
             with self.assertRaises(ValueError):
                 program_factory(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_embedded_array_requires_correct_count_stride_and_receiver(self):
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='embedded-array')
+        starts=[0x147107,0x562f7f]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in zip(starts,[0x147120,0x562f82])}
+        self.assertEqual(verify_seed(image,row,starts,mapping),(0x72300,0x14710c))
+        for at in (0x147112,0x147116,0x147119,0x562f81):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify_seed(SimpleNamespace(data=data,md=image.md),row,starts,mapping)

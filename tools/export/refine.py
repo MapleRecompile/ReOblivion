@@ -157,6 +157,12 @@ def verify_seed(image,row,starts,mapping):
                 ins(call-0x13)==('lea','eax, [esp + 0x60]') and
                 ins(call-0xf)==('push','eax') and
                 ins(call)==('call','dword ptr [0x9eb29c]'),'unverified WNDCLASS procedure')
+    elif row['kind']=='embedded-array':
+        require(ins(source-5)==('push','0x546310') and ins(source)==('push',hex(BASE+pc)) and
+                ins(source+5)==('push','4') and ins(source+7)==('mov','esi, ecx') and
+                ins(source+9)==('push','0x18') and ins(source+11)==('lea','eax, [esi + 8]') and
+                ins(source+14)==('push','eax') and ins(source+15)==('call','0x962f5b') and
+                ins(0x562f7f)==('call','dword ptr [ebp + 0x14]'),'bad embedded array constructor')
     elif row['kind']=='argument':
         require(ins(source)==('push',hex(BASE+pc)),'argument evidence mismatch')
     else:

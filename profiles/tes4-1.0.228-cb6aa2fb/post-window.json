@@ -289,5 +289,11 @@
     "sourceRva": "0x002D2C86",
     "crtRva": "0x005C80E0",
     "evidence": "While collecting RendererInfo, 00490762 reads slot +10 from the implicit target. Its descriptor parent is the same NiDX9OnscreenBufferData pointer compared by 00490770."
+  },
+  {
+    "kind": "embedded-array",
+    "rva": "0x00072300",
+    "sourceRva": "0x0014710C",
+    "evidence": "After closing RendererInfo, 0054711B invokes the CRT array helper with this+8, stride 24, count 4, constructor 00472300 and destructor 00546310. The first element returns to 00962F82."
   }
 ]
