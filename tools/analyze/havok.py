@@ -437,3 +437,60 @@ def agent_bridge(image,row,ins):
                 ('mov','byte ptr [eax], 0'),('mov','eax, dword ptr [esp + 0xc]'),('ret','')],
             'bad empty agent fallbacks')
     return sorted([0x3c34e0,0x3c8d00,*callbacks.values()])
+
+
+# Original registration routines, ending immediately after the final submit.
+AGENT_REGISTRATIONS=(
+    (0x3e8f70,0x3e8fec),(0x3e9000,0x3e907c),(0x3e9090,0x3e910c),(0x3e9d40,0x3e9dbc),
+    (0x3eaa70,0x3eaaec),(0x3ebe20,0x3ebe9c),(0x3ec700,0x3ec73f),(0x3ed400,0x3ed47c),
+    (0x3edf10,0x3edf8c),(0x3eec70,0x3eecec),(0x3ef460,0x3ef49f),(0x3f0010,0x3f004f),
+    (0x3f1a00,0x3f1a3f),(0x3f3860,0x3f38dc),(0x3f4790,0x3f480c),(0x3f5a80,0x3f5afc),
+    (0x3f5cc0,0x3f5d12),(0x3f6b80,0x3f6bfc),(0x3f7bc0,0x3f7c3c),(0x3f7d80,0x3f7e36),
+    (0x3f81f0,0x3f82a5),(0x3fb310,0x3fb3c5),(0x3fc540,0x3fc5bc),(0x3fd710,0x3fd78c),
+)
+
+
+def agent_records(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x41d307 and [ins(p) for p in (0x41d2c3,0x41d2cc,0x41d2da,0x41d2e2,
+            0x41d2ec,0x41d2f1,0x41d2fb,0x41d2fe,site,0x41d313,0x41d31a)]==[
+        ('call','dword ptr [eax + 8]'),('call','dword ptr [edx + 8]'),
+        ('add','ecx, 0x590'),('add','ecx, 0x190'),('shl','esi, 5'),
+        ('movzx','eax, byte ptr [esi + eax]'),('lea','eax, [eax + eax*4]'),
+        ('mov','eax, dword ptr [ecx + eax*4 + 0x990]'),('call','eax'),
+        ('mov','dword ptr [ecx + 4], eax'),('mov','byte ptr [ecx], 6')],'bad shape pair lookup')
+    require([ins(p) for p in (0x3c4059,0x3c4063,0x3c4066,0x3c4071,0x3c4076,0x3c407c,
+            0x3c4087,0x3c408f,0x3c40c1,0x3c40ca,0x3c40cf,0x3c4107,0x3c4110,0x3c411d)]==[
+        ('mov','eax, dword ptr [esi + 0x18c]'),('lea','eax, [eax + eax*4]'),
+        ('lea','ecx, [esi + eax*4 + 0x990]'),('mov','dword ptr [ecx], eax'),
+        ('mov','dword ptr [ecx + 4], eax'),('mov','dword ptr [ecx + 8], eax'),
+        ('mov','dword ptr [ecx + 0xc], eax'),('mov','dword ptr [ecx + 0x10], edx'),
+        ('lea','ecx, [esi + 0x190]'),('call','0x7c3800'),('mov','al, byte ptr [ebp + 0x11]'),
+        ('lea','eax, [esi + 0x590]'),('call','0x7c3800'),('mov','dword ptr [esi + 0x18c], eax')],
+        'bad collision record copy or selection table')
+    digest=hashlib.sha256()
+    entries=set()
+    submitted=0
+    for start,end in AGENT_REGISTRATIONS:
+        body=image.data[start:end]
+        digest.update(body)
+        fields=[]
+        for va,_,op,arg in image.md.disasm_lite(body,BASE+start):
+            if op=='mov' and arg.startswith('dword ptr [esp + ') and '], 0x' in arg:
+                require(ins(va-BASE)==(op,arg),'unseen agent method')
+                fields.append((int(arg.split(' + ')[1].split(']')[0],16),word(image.data,va-BASE+4)))
+            if op=='call':
+                require(ins(va-BASE)==('call','0x7c4050'),'bad agent registration')
+                if va!=0x7f5d0d:  # The reversed wildcard reuses the preceding stack record.
+                    require(len(fields)==4 and all(off==fields[0][0]+4*i and
+                            inside(TEXT,p-BASE) and p%16==0 for i,(off,p) in enumerate(fields)),
+                            'bad collision record layout')
+                    entries.update(p-BASE for _,p in fields)
+                    fields.clear()
+                submitted+=1
+        require(not fields,'incomplete agent registration')
+    require(submitted==47 and digest.hexdigest()==
+            'b3c5c4c5f61ef41dfc1e439e5162d369e8bd6f9c77c9c7e6618cbc228f2f5129',
+            'changed collision registrations')
+    return sorted(entries)

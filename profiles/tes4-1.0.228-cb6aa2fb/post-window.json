@@ -1635,5 +1635,10 @@
     "kind": "havok-agent-bridge",
     "sourceRva": "0x003CEEA1",
     "evidence": "The dispatcher initializes a fallback and registers a 48-byte callback record extended to 52 bytes. Creation through slot zero resolves both shape types, chooses the normal or alternate 32 by 32 table, then invokes a 20-byte record's first method."
+  },
+  {
+    "kind": "havok-agent-records",
+    "sourceRva": "0x0041D307",
+    "evidence": "The adapter selects a 20-byte collision record from one of two type maps. Twenty-four original registration routines submit 47 records, with a shared record for the two wildcard directions of type 26. Only the four aligned method words per record are code."
   }
 ]
