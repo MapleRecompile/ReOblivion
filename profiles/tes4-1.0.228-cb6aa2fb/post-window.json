@@ -940,5 +940,12 @@
     "sourceRva": "0x00348D51",
     "ctorVA": "0x004773F0",
     "evidence": "The mesh loader multiplies the vertex count by 16, invokes the array constructor with a 16-byte stride and stores the result at +24. The callback zeros exactly four DWORDs."
+  },
+  {
+    "kind": "stream-callback",
+    "sourceRva": "0x002F090A",
+    "callRva": "0x0030FB61",
+    "callbackVA": "0x007748C0",
+    "evidence": "The registered post-link callback receives the stream and a root object. Registry 00B48584 contains one entry. Its version check returns directly for the 20.0.0.5 atmosphere stream."
   }
 ]

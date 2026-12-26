@@ -76,3 +76,25 @@ def color_array(image,row,ins):
             ('mov','dword ptr [ecx + 4], eax'),('mov','dword ptr [ecx + 8], eax'),
             ('mov','dword ptr [ecx + 0xc], eax'),('ret','')],'wrong element initializer')
     return [ctor]
+
+
+def stream_callback(image,row,ins):
+    site=int(row['sourceRva'],16)
+    call=int(row['callRva'],16)
+    entry=int(row['callbackVA'],16)-BASE
+    require(ins(site)==('push',hex(BASE+entry)) and ins(site+5)==('call','0x70fc00') and
+            ins(0x30fc00)==ins(call+2)==('mov','ecx, dword ptr [0xb48584]') and
+            ins(0x30fc06)==('lea','eax, [esp + 4]') and ins(0x30fc0a)==('push','eax') and
+            ins(0x30fc0b)==('call','0x6e2480'),'bad stream callback registration')
+    require(ins(call-12)==('mov','eax, dword ptr [ecx + 4]') and
+            ins(call-9)==('mov','eax, dword ptr [eax + edi*4]') and
+            ins(call-6)==('test','eax, eax') and ins(call-4)==('je','0x70fb6c') and
+            ins(call-2)==('push','ebp') and ins(call-1)==('push','esi') and
+            ins(call)==('call','eax') and ins(call+8)==('add','esp, 8') and
+            ins(call+11)==('movzx','edx, word ptr [ecx + 0xa]') and
+            ins(call+18)==('jb','0x70fb55'),'bad stream callback iteration')
+    require(entry==0x3748c0 and [(m,x) for _,_,m,x in image.md.disasm_lite(
+            image.data[entry:entry+17],BASE+entry)]==[('push','edi'),('mov','edi, dword ptr [esp + 8]'),
+            ('cmp','dword ptr [edi + 0xd8], 0xa010068'),('jae','0x774901')] and
+            image.data[0x374901:0x374903]==b'\x5f\xc3','bad NIF version guard')
+    return [entry]
