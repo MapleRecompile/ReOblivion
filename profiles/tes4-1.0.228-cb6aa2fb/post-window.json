@@ -1471,5 +1471,28 @@
     "kind": "fmod-handlers",
     "sourceRva": "0x00569D91",
     "evidence": "The x87 entry at 0096133A supplies the fmod descriptor. Two FXAM classifications drive a 4 by 4 table of byte offsets. Verify both index calculations and the sixteen original pointers, including the zero dividend path observed at 00969DA4."
+  },
+  {
+    "kind": "guarded-switches",
+    "sites": [
+      "0x00186080",
+      "0x0018A97C",
+      "0x001925C5",
+      "0x001940A0",
+      "0x0019BE5C",
+      "0x001A33CC",
+      "0x001A5B41",
+      "0x001A82B5",
+      "0x001B20BC",
+      "0x001BF75A",
+      "0x001C119A",
+      "0x001C39FA",
+      "0x001C4BA7",
+      "0x001C61AA",
+      "0x001C7F4A",
+      "0x001C935A",
+      "0x001CEFCA"
+    ],
+    "evidence": "InventoryMenu (1002) reached through 0057D2B9 subtracts nine and dispatches IDs 9..13. The other reviewed Menu slot 1 switches likewise select a single Tile pointer store or RET 8. Loadgame and Save share a binder. EffectSetting, MagicPopup, Map and SigilStone use sparse byte maps. Verify every mapped field and default path with the original owner walk."
   }
 ]
