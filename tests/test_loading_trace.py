@@ -13,7 +13,7 @@ class LoadingTraceTests(unittest.TestCase):
     def test_loading_capture_points(self):
         for name, strips, assets in [('new-game', False, False), ('loading-strips', True, False),
                                      ('loading-assets', True, True), ('sphere', True, True),
-                                     ('release', True, True)]:
+                                     ('release', True, True), ('widths', True, True), ('streams', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -37,6 +37,14 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual(local['stop']['returnPC'], '0x740213')
         self.assertEqual(local['frames']['strips'], local['presentCalls']-local['startPresent'])
         self.assertGreater(local['frames']['nullStageDraws'], 0)
+
+    def test_geometry_stream_capture(self):
+        local = json.loads((REPORT/'widths-local-trace.json').read_bytes())
+        self.assertEqual(recorded('widths')['engine']['wasmSha256'], local['wasmSha256'])
+        self.assertEqual(local['stop']['factories'], ['0x731920', '0x7459b0'])
+        self.assertEqual(local['stop']['returnPC'], '0x70f740')
+        self.assertEqual(local['frames']['strips'], 97)
+        self.assertEqual(local['presentCalls']-local['startPresent'], 97)
 
     def test_engine_restart_cache(self):
         sessions = recorded('engine-cache')
