@@ -20,11 +20,15 @@ const deviceSlots=slots(119,{
 });
 const chainSlots=slots(10,{3:['Present',6],4:['GetFrontBufferData',2],5:['GetBackBuffer',4],
   6:['GetRasterStatus',2],7:['GetDisplayMode',2],8:['GetDevice',2],9:['GetPresentParameters',2]});
+const surface='IDirect3DSurface9';
+const surfaceSlots=slots(17,{3:['GetDevice',2],10:['GetType',1],11:['GetContainer',3],
+  12:['GetDesc',2],13:['LockRect',4],14:['UnlockRect',1]});
 const bits=new DataView(new ArrayBuffer(4));
 
 export function deviceFactory(com,windows,modes,caps) {
   com.define(device,'963b22d07abffd4392bda43b0d82b9eb',deviceSlots);
   com.define(chain,'f2504979fcad8a45905e10a10b0b503b',chainSlots);
+  com.define(surface,'3aaffb0cf69f9a4299b3a2796af8b89b',surfaceSlots);
   const {get,put,span,retain,drop}=com;
   let target,live=0;
   function attach(display) {
@@ -56,6 +60,27 @@ export function deviceFactory(com,windows,modes,caps) {
     const resize=target.resize(params[0],params[1]);
     if (resize!==0) return resize;
     let scene=false,swap=0;
+    // Each implicit attachment has one live COM view while externally held.
+    // Device and swap-chain queries for the back buffer alias that same view.
+    const attachments=[0,0];
+    function getSurface(index,out,frame) {
+      if (!span(out,4,frame)) return invalid;
+      const existing=attachments[index];
+      if (existing) return write(out,[existing],frame,existing);
+      function query(method,[p],t,callFrame) {
+        switch (method) {
+          case 'GetDevice': return write(p,[live],callFrame,live);
+          case 'GetType': return 1;
+          case 'GetDesc': return write(p,[params[index?10:2],1,index?2:1,0,
+            params[4],params[5],params[0],params[1]],callFrame);
+        }
+      }
+      const ptr=com.make(surface,query,()=>{attachments[index]=0;drop(live);});
+      retain(live);
+      attachments[index]=ptr;
+      put(out,ptr);
+      return 0;
+    }
     function displayMode(p,frame) {
       return write(p,[params[0],params[1],60,params[2]],frame);
     }
@@ -67,6 +92,7 @@ export function deviceFactory(com,windows,modes,caps) {
       const [p]=args;
       switch (method) {
         case 'Present': return present(args);
+        case 'GetBackBuffer': return p || args[1]?invalid:getSurface(0,args[2],frame);
         case 'GetDevice': return write(p,[live],frame,live);
         case 'GetDisplayMode': return displayMode(p,frame);
         case 'GetPresentParameters': return write(p,params,frame);
@@ -81,6 +107,9 @@ export function deviceFactory(com,windows,modes,caps) {
         case 'GetDisplayMode': return a?invalid:displayMode(b,frame);
         case 'GetCreationParameters': return write(a,[0,type,hwnd,flags],frame);
         case 'GetNumberOfSwapChains': return 1;
+        case 'GetRenderTarget': return a?invalid:getSurface(0,b,frame);
+        case 'GetBackBuffer': return a || b || c?invalid:getSurface(0,d,frame);
+        case 'GetDepthStencilSurface': return getSurface(1,a,frame);
         case 'GetSwapChain':
           if (a || !span(b,4,frame)) return invalid;
           if (swap) retain(swap);
@@ -91,7 +120,7 @@ export function deviceFactory(com,windows,modes,caps) {
           put(b,swap);
           return 0;
         case 'Reset': {
-          if (scene || swap || t!==thread) return invalid;
+          if (scene || swap || attachments.some(Boolean) || t!==thread) return invalid;
           const next=read(a,hwnd,frame);
           if (!next) return invalid;
           const result=target.resize(next[0],next[1]);

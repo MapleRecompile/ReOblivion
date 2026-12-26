@@ -159,3 +159,36 @@ test('scene order, depth bits, loss and same-thread Reset preserve the active mo
   assert.equal(dev(17,0,0,0,0),0x88760868);
   assert.deepEqual(events,[[640,480],[7,0xaa345678,0.5,9],'present',[800,600]]);
 });
+
+test('device and chain share the color surface, and depth and color both block Reset until released',()=>{
+  const {attach,target,create,dev,call,get,init}=fixture();
+  attach(target);
+  assert.equal(create(),0);
+  assert.equal(dev(38,0,out+4),0);
+  const color=get(out+4);
+  assert.equal(dev(18,0,0,0,out+4),0);
+  assert.equal(get(out+4),color);
+  assert.equal(dev(14,0,out+4),0);
+  const chain=get(out+4);
+  assert.equal(call(chain,5,[0,0,out+4]),0);
+  assert.equal(get(out+4),color);
+  assert.equal(call(chain,2,[]).eax,0);
+  assert.equal(dev(40,out+4),0);
+  const depth=get(out+4);
+  const desc=surface=>{
+    assert.equal(call(surface,12,[out+4]),0);
+    return Array.from({length:8},(_,i)=>get(out+4+4*i));
+  };
+  assert.deepEqual(desc(color),[22,1,1,0,0,0,640,480]);
+  assert.deepEqual(desc(depth),[75,1,2,0,0,0,640,480]);
+  init(800,600);
+  for (const refs of [2,1,0]) {
+    assert.equal(dev(16,p),invalid);
+    assert.equal(call(color,2,[]).eax,refs);
+  }
+  assert.equal(dev(16,p),invalid);
+  assert.equal(call(depth,2,[]).eax,0);
+  assert.equal(dev(16,p),0);
+  assert.equal(dev(38,0,out+4),0);
+  assert.deepEqual(desc(get(out+4)),[22,1,1,0,0,0,800,600]);
+});
