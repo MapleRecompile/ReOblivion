@@ -835,3 +835,28 @@ def skin_parts(image,row,ins):
                 ('lea','edi, [esi - 4]'),('push','eax'),('push','0x2c'),('push','esi'),
                 ('call','0x960a9e')],'bad skin partition release')
     return [0x3685a0,0x3685d0,0x368800]
+
+
+def triangle_clones(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x2f13c6 and [ins(r) for r in (0x2f13b5,0x2f13b7,0x2f13bb,0x2f13bc,site,
+            0x2f13c9,0x2f13cb,0x2f13cd,0x2f13d1,0x2f13d2,0x2f13d4,0x3718f0,0x341e61)]==[
+        ('mov','eax, dword ptr [esi]'),('lea','ecx, [esp + 8]'),('push','ecx'),('mov','ecx, esi'),
+        ('call','dword ptr [eax + 0x18]'),('mov','edx, dword ptr [esi]'),('mov','edi, eax'),
+        ('lea','eax, [esp + 8]'),('push','eax'),('mov','ecx, esi'),('call','dword ptr [edx + 0x38]'),
+        ('jmp','0x741e00'),('call','0x6e0f60')],'bad clone dispatch')
+    result=[]
+    for name,table,start in [('NiTriShape',0xa3e100,0x32c180),('NiTriStrips',0xa3e830,0x331700)]:
+        require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {table:#x}') and
+                word(image.data,table-BASE+24)==BASE+start and
+                word(image.data,table-BASE+56)==0x741e30,'bad triangle clone table')
+        ops={a-BASE-start:(op,arg) for a,_,op,arg in
+             image.md.disasm_lite(image.data[start:start+116],BASE+start)}
+        require([ops.get(i) for i in (24,29,31,36,55,57,59,64,74,78,79,80,90,100,113)]==[
+            ('push','0x280'),('mov','edi, ecx'),('call','0x401ea0'),('mov','esi, eax'),
+            ('je',hex(BASE+start+72)),('mov','ecx, esi'),('call','0x741530'),
+            ('mov',f'dword ptr [esi], {table:#x}'),('mov','eax, dword ptr [esp + 0x1c]'),
+            ('push','eax'),('push','esi'),('mov','ecx, edi'),('call','0x7718f0'),
+            ('mov','eax, esi'),('ret','4')],'bad triangle clone body')
+        result.append(start)
+    return result

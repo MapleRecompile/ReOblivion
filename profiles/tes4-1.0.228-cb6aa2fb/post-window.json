@@ -1416,5 +1416,10 @@
     "kind": "skin-parts",
     "sourceRva": "0x00369C1D",
     "evidence": "NiSkinPartition loads counted 44-byte records with six owned buffers. The second allocation and vector destructor agree on the stride, count prefix and callback pair."
+  },
+  {
+    "kind": "triangle-clones",
+    "sourceRva": "0x002F13C6",
+    "evidence": "The caller passes the same clone context to slots 6 and 14. Both triangle classes allocate their own 0x280-byte object, install the matching table, copy the geometry and share the final processing method."
   }
 ]

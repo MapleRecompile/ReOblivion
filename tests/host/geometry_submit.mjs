@@ -45,3 +45,33 @@ for (const strips of [false,true]) for (const second of [0,1]) {
   }
 }
 console.log(checks,'translated triangle list and strip render gates passed');
+
+// Both clone slots must allocate a fresh geometry of the same concrete
+// type, then pass the new pointer and the original context to the copy.
+for (const table of [0xa3e100,0xa3e830]) {
+  const dest=geometry+4096,context=geometry+8192;
+  put(geometry,table);
+  w.enter(get(table+24));
+  regs[1]=geometry;
+  put(regs[4]+4,context);
+  for (let i=0;i<10 && w.pc()!==0x401ea0;i++) assert.equal(w.run(1),0);
+  assert.deepEqual([w.pc(),get(regs[4]+4),regs[7]],[0x401ea0,0x280,geometry]);
+  // Supply a synthetic allocation and verify the base constructor receiver.
+  const frame=regs[4]+4;
+  w.enter(get(frame-4));
+  regs[4]=frame;
+  regs[7]=geometry;
+  regs[0]=dest;
+  for (let i=0;i<10 && w.pc()!==0x741530;i++) assert.equal(w.run(1),0);
+  assert.deepEqual([w.pc(),regs[1],regs[6]],[0x741530,dest,dest]);
+  // Resume at the concrete vptr store after base construction.
+  const after=regs[4]+4;
+  w.enter(get(after-4));
+  regs[4]=after;
+  regs[6]=dest;
+  regs[7]=geometry;
+  for (let i=0;i<10 && w.pc()!==0x7718f0;i++) assert.equal(w.run(1),0);
+  assert.deepEqual([w.pc(),get(dest),regs[1],get(regs[4]+4),get(regs[4]+8)],
+    [0x7718f0,table,geometry,dest,context]);
+}
+console.log('triangle clone allocator, constructor and copy arguments passed');
