@@ -14,7 +14,7 @@ test('all 454 D3D9 defaults in the pixel sampler profile match ReBF2',
   });
 
 test('state writes are isolated from prior snapshots and keyed without stage aliasing',()=>{
-  const state=deviceState(), set=state.call;
+  const state=deviceState(undefined,640,480), set=state.call;
   const before=state.snapshot();
   assert.equal(set('SetRenderState',7,1),0);
   assert.equal(set('SetRenderState',7,0),0);
@@ -29,8 +29,29 @@ test('state writes are isolated from prior snapshots and keyed without stage ali
   assert.equal(state.snapshot().render.get(7),0);
   assert.equal(state.snapshot().stage.get(65),1);
   assert.equal(state.snapshot().sampler.get(15*64+8),0xbe800000);
-  assert.deepEqual(state.stats(),{writes:4,changes:3,debugTokens:2,debugMonitor:true});
+  assert.deepEqual(state.stats(),{writes:4,changes:3,debugTokens:2,debugMonitor:true,
+    transforms:[],viewport:[0,0,640,480,0,0x3f800000]});
   assert.equal(set('SetRenderState',165,1),0);
   assert.equal(state.stats().debugMonitor,false);
   assert.deepEqual(before,defaults());
+});
+
+test('unaligned transform inputs are snapshots and MultiplyTransform uses new times previous',()=>{
+  const view=new DataView(new ArrayBuffer(128));
+  const state=deviceState({view,span:(p,n)=>p>0 && p+n<=128},640,480);
+  const input=new Float32Array(state.transform(2));
+  const load=()=>input.forEach((v,i)=>view.setFloat32(1+i*4,v,true));
+  input[0]=2;
+  load();
+  assert.equal(state.call('SetTransform',2,1),0);
+  input[0]=1;
+  input[12]=5;
+  load();
+  assert.equal(state.call('MultiplyTransform',2,1),0);
+  assert.equal(state.transform(2)[12],10);
+  assert.equal(state.transform(3)[12],0);
+  assert.equal(state.call('SetTransform',24,1),0x8876086c);
+  assert.equal(state.call('SetTransform',2,100),0x8876086c);
+  state.transform(2).fill(0);
+  assert.equal(state.transform(2)[0],2);
 });

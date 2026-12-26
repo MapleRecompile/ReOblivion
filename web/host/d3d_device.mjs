@@ -17,6 +17,7 @@ const deviceSlots=slots(119,{
   28:['CreateRenderTarget',9],29:['CreateDepthStencilSurface',9],
   37:['SetRenderTarget',3],38:['GetRenderTarget',3],39:['SetDepthStencilSurface',2],
   40:['GetDepthStencilSurface',2],41:['BeginScene',1],42:['EndScene',1],43:['Clear',7],
+  44:['SetTransform',3],45:['GetTransform',3],46:['MultiplyTransform',3],
   47:['SetViewport',2],48:['GetViewport',2],57:['SetRenderState',3],58:['GetRenderState',3],
   65:['SetTexture',3],66:['GetTextureStageState',4],67:['SetTextureStageState',4],
   68:['GetSamplerState',4],69:['SetSamplerState',4],
@@ -65,7 +66,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     const resize=target.resize(params[0],params[1]);
     if (resize!==0) return resize;
     let scene=false,swap=0;
-    state=deviceState();
+    state=deviceState(com,params[0],params[1]);
     // Each implicit attachment has one live COM view while externally held.
     // Device and swap-chain queries for the back buffer alias that same view.
     const attachments=[0,0];
@@ -133,7 +134,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if (!next) return invalid;
           const result=target.resize(next[0],next[1]);
           if (result!==0) return result;
-          state=deviceState();
+          state=deviceState(com,next[0],next[1]);
           textures.evict();
           params=next;
           for (const offset of [0,4,12]) put(a+offset,0);
@@ -150,14 +151,14 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           scene=false;
           return 0;
         case 'Clear': {
-          if (a || b) return {pending:'D3D9 partial clear'};
+          if (a || b || !state.fullViewport()) return {pending:'D3D9 partial clear'};
           if (!c || (c&~7)) return invalid;
           bits.setUint32(0,e,true);
           const z=bits.getFloat32(0,true);
           if ((c&2) && !(z>=0 && z<=1)) return invalid;
           return target.lost()?lost:target.clear(c,d,z,f);
         }
-        default: return state.call(method,a,b,c);
+        default: return state.call(method,a,b,c,frame);
       }
     }
     live=com.make(device,run,()=>{

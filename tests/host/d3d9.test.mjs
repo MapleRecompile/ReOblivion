@@ -288,3 +288,25 @@ test('invalid dimensions, pool, lock bounds and heap exhaustion leave output int
   assert.equal(call(tex,2,[]).eax,0);
   assert.equal(heap.stats().used,0);
 });
+
+test('pure device exposes viewport, rejects out-of-bounds state and resets dimensions',()=>{
+  const {attach,target,create,dev,put,get,init}=fixture();
+  attach(target);
+  assert.equal(create(),0);
+  const v=p+64;
+  const read=()=>{
+    assert.equal(dev(48,v),0);
+    return Array.from({length:6},(_,i)=>get(v+4*i));
+  };
+  assert.deepEqual(read(),[0,0,640,480,0,0x3f800000]);
+  put(v+8,641);
+  assert.equal(dev(47,v),invalid);
+  put(v+8,320);
+  assert.equal(dev(47,v),0);
+  assert.ok(dev(43,0,0,1,0,0,0).pending);
+  assert.equal(read()[2],320);
+  assert.equal(dev(45,2,v),invalid);
+  init(800,600);
+  assert.equal(dev(16,p),0);
+  assert.deepEqual(read(),[0,0,800,600,0,0x3f800000]);
+});

@@ -23,7 +23,37 @@ export function defaults() {
   return {render,stage,sampler};
 }
 
-export function deviceState() {
+const identity=Float32Array.of(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1);
+const validTransform=k=>k===2 || k===3 || (k>=16 && k<=23) || (k>=256 && k<=511);
+
+export function deviceState(com,width,height) {
+  const transforms=new Map();
+  let viewport=[0,0,width,height,0,one];
+  function matrix(slot,p,frame,multiply) {
+    if (!validTransform(slot) || !com.span(p,64,frame)) return invalid;
+    // Input may be unaligned and reused by the caller immediately.
+    const src=new Float32Array(16);
+    for (let i=0;i<16;i++) src[i]=com.view.getFloat32(p+i*4,true);
+    if (multiply) {
+      const previous=transforms.get(slot)??identity;
+      const result=new Float32Array(16);
+      // MultiplyTransform premultiplies the previous row-major matrix.
+      for (let i=0;i<16;i+=4) for (let j=0;j<4;j++)
+        result[i+j]=src[i]*previous[j]+src[i+1]*previous[j+4]+
+          src[i+2]*previous[j+8]+src[i+3]*previous[j+12];
+      transforms.set(slot,result);
+    } else transforms.set(slot,src);
+    return 0;
+  }
+  function setViewport(p,frame) {
+    if (!com.span(p,24,frame)) return invalid;
+    const data=Array.from({length:6},(_,i)=>com.get(p+i*4));
+    const [x,y,w,h]=data;
+    const min=com.view.getFloat32(p+16,true),max=com.view.getFloat32(p+20,true);
+    if (w===0 || h===0 || x+w>width || y+h>height || !(0<=min && min<=max && max<=1)) return invalid;
+    viewport=data;
+    return 0;
+  }
   const state=defaults();
   let changes=0,writes=0,debugMonitor=false,debugTokens=0;
   function set(map,key,value) {
@@ -35,8 +65,16 @@ export function deviceState() {
     }
     return 0;
   }
-  function call(op,a,b,c) {
+  function call(op,a,b,c,frame) {
     switch (op) {
+      case 'SetTransform': return matrix(a,b,frame,false);
+      case 'MultiplyTransform': return matrix(a,b,frame,true);
+      case 'GetTransform': return invalid;
+      case 'SetViewport': return setViewport(a,frame);
+      case 'GetViewport':
+        if (!com.span(a,24,frame)) return invalid;
+        viewport.forEach((v,i)=>com.put(a+i*4,v));
+        return 0;
       case 'SetRenderState':
         // D3DRS_DEBUGMONITORTOKEN is an event, not a pipeline property.
         if (a===165) {
@@ -51,7 +89,9 @@ export function deviceState() {
       case 'GetRenderState': case 'GetTextureStageState': case 'GetSamplerState': return invalid;
     }
   }
-  return {call,stats:()=>({writes,changes,debugTokens,debugMonitor}),snapshot:()=>({
+  return {call,fullViewport:()=>viewport[2]===width && viewport[3]===height,
+    stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
+    transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({
     render:new Map(state.render),stage:new Map(state.stage),sampler:new Map(state.sampler)
   })};
 }
