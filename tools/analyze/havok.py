@@ -172,3 +172,26 @@ def motion_vectors(image,row,ins):
                 ('movaps',f'xmmword ptr [ecx + {dst:#x}], xmm0'),('ret','4')],'bad motion vector copy')
         methods.append(target-BASE)
     return methods
+
+
+def box_bounds(image,row,ins):
+    site=int(row['sourceRva'],16)
+    t=0x645f80
+    require(ins(0x39f3c4)==('mov','dword ptr [ecx + 0xc], eax') and
+            ins(site)==('mov','dword ptr [ecx], 0xa45f80') and
+            ins(0x39f3e2)==('lea','edx, [ecx + 0x10]') and
+            image.data[t-12:t-3]==b'BoxShape\0' and word(image.data,t+4)==0x79f2c0 and
+            code(image,0x79f2ca,0x79f2cf)==[('push','0xa45f74')],'bad box shape')
+    require(ins(0x351239)==('mov','eax, dword ptr [ecx]') and
+            ins(0x35123b)==('lea','edx, [esp + 0x20]') and
+            ins(0x35123f)==('push','edx') and ins(0x351240)==('push','0') and
+            ins(0x351242)==('push','0xad12e0') and ins(0x351247)==('call','dword ptr [eax + 0xc]') and
+            word(image.data,t+12)==0x79f440,'bad bounds dispatch')
+    require(code(image,0x79f440,0x79f464)==[
+        ('mov','eax, dword ptr [esp + 0xc]'),('fld','dword ptr [esp + 8]'),
+        ('fadd','dword ptr [ecx + 0xc]'),('push','eax'),('push','ecx'),('add','ecx, 0x10'),
+        ('fstp','dword ptr [esp]'),('push','ecx'),('mov','ecx, dword ptr [esp + 0x10]'),
+        ('push','ecx'),('call','0x79f310'),('add','esp, 0x10'),('ret','0xc')] and
+        code(image,0x79f395,0x79f39c)==[('movaps','xmmword ptr [eax + 0x10], xmm0'),
+                                        ('movaps','xmmword ptr [eax], xmm1')],'bad box bounds')
+    return [0x39f440]
