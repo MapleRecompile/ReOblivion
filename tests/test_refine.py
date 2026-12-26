@@ -3403,6 +3403,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_sphere_methods(self):
+        from tools.analyze.havok import sphere_methods
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-sphere-methods')
+        spans=[(0x351230,0x35124a),(0x3d3c70,0x3d3c8f)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return sphere_methods(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),sorted([0x4427e0,0x3d3c30,0x4a6780,0x3d3d00,0x406450,
+            0x3d3d40,0x4064b0,0x3d3c10,0x3d4010,0x3d3c90,0x3d3cb0,0x3d3ce0,0x23a1d0]))
+        for at in (0x351249,0x3d3c85,0x3d3c88,0x64be48,0x64be60,0x64be88,0x3d3d11,0x3d3d15,0x3d3d28,0x3d3d37):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

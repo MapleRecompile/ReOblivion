@@ -15,9 +15,9 @@ const view=new DataView(w.memory.buffer,w.guest(),w.capacity());
 const regs=new Uint32Array(w.memory.buffer,w.regs(),8);
 const put=(p,v)=>view.setUint32(p,v,true),get=p=>view.getUint32(p,true);
 const obj=0x9000000,payload=obj+128,flag=obj+256;
-function invoke(pc,args=[]) {
+function invoke(pc,args=[],receiver=obj) {
   w.enter(pc);
-  regs[1]=obj;
+  regs[1]=receiver;
   const sp=regs[4];
   args.forEach((v,i)=>put(sp+4+i*4,v));
   assert.equal(rt.run({blockBudget:256}).reason,'returned','shape stop '+w.pc().toString(16));
@@ -116,3 +116,22 @@ for (const tolerance of [0,1]) {
   assert.deepEqual([get(out-4),get(out+32)],[0xabababab,0xabababab]);
 }
 console.log('phantom to transform to box composition and combined margins passed');
+
+const sphere=obj+1664;
+put(phantom+20,sphere);
+for (const [radius,tolerance] of [[0.25,0],[2,1],[1.5,2]]) {
+  const bits=new Uint32Array(Float32Array.of(radius).buffer)[0];
+  memory.fill(0xcd,sphere-4,sphere+20);
+  assert.equal(invoke(0x7d3c70,[bits],sphere),sphere);
+  assert.deepEqual([get(sphere),view.getUint16(sphere+6,true),get(sphere+8),get(sphere+12)],
+    [0xa4be54,1,0,bits]);
+  floats(info+8,[tolerance]);
+  memory.fill(0xcd,out,out+32);
+  invoke(get(get(phantom)+20),[out]);
+  const extent=radius+tolerance/2;
+  assert.deepEqual(read3(out),[8-extent,10-extent,12-extent]);
+  assert.deepEqual(read3(out+16),[8+extent,10+extent,12+extent]);
+  assert.deepEqual([get(out-4),get(out+32)],[0xabababab,0xabababab]);
+  assert.deepEqual([get(sphere-4),get(sphere+16)],[0xcdcdcdcd,0xcdcdcdcd]);
+}
+console.log('sphere constructor, rotated phantom translation and world tolerance passed');

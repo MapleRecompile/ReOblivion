@@ -1684,5 +1684,10 @@
     "kind": "havok-specialized-agents",
     "sourceRva": "0x003F197D",
     "evidence": "Four specialized stack records populate the same 52-byte dispatcher slots as the generic adapter. One record is submitted twice with reversed shape types. Only the first eleven words contain callbacks."
+  },
+  {
+    "kind": "havok-sphere-methods",
+    "sourceRva": "0x003D3C86",
+    "evidence": "The sphere constructor stores radius at +12 and installs a 13-slot table between SphereShape and TtrcSphere. The bounds slot subtracts and adds radius plus tolerance from the translation vector."
   }
 ]

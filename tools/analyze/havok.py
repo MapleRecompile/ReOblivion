@@ -754,3 +754,29 @@ def specialized_agents(image,row,ins):
             '6b41ad5a6d7e7e3e0f99743f3ffe1a65f5cb3551d592631a024950b6a49c58d4',
             'changed specialized agent registration')
     return sorted(entries)
+
+
+def sphere_methods(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3d3c86 and [ins(p) for p in (site-22,site-20,site-16,site-10,site-3,site,site+6)]==[
+        ('mov','eax, ecx'),('mov','ecx, dword ptr [esp + 4]'),('mov','word ptr [eax + 6], 1'),
+        ('mov','dword ptr [eax + 8], 0'),('mov','dword ptr [eax + 0xc], ecx'),
+        ('mov','dword ptr [eax], 0xa4be54'),('ret','4')],'bad sphere constructor')
+    t=0x64be54
+    slots=[word(image.data,t+4*i)-BASE for i in range(13)]
+    require(image.data[t-12:t]==b'SphereShape\0' and
+            image.data[t+52:t+63]==b'TtrcSphere\0' and
+            slots==[0x4427e0,0x3d3c30,0x4a6780,0x3d3d00,0x406450,0x3d3d40,0x4064b0,
+                    0x3d3c10,0x3d4010,0x3d3c90,0x3d3cb0,0x3d3ce0,0x23a1d0],
+            'bad sphere table')
+    require(ins(0x351247)==('call','dword ptr [eax + 0xc]') and
+            code(image,0x7d3d09,0x7d3d3e)==[
+        ('fld','dword ptr [ebp + 0xc]'),('mov','eax, dword ptr [ebp + 8]'),
+        ('fadd','dword ptr [ecx + 0xc]'),('movaps','xmm1, xmmword ptr [eax + 0x30]'),
+        ('mov','ecx, dword ptr [ebp + 0x10]'),('fstp','dword ptr [esp + 0xc]'),
+        ('movss','xmm0, dword ptr [esp + 0xc]'),('shufps','xmm0, xmm0, 0'),
+        ('subps','xmm1, xmm0'),('movaps','xmmword ptr [ecx], xmm1'),
+        ('movaps','xmm1, xmmword ptr [eax + 0x30]'),('addps','xmm1, xmm0'),
+        ('movaps','xmmword ptr [ecx + 0x10], xmm1'),('mov','esp, ebp'),('pop','ebp'),
+        ('ret','0xc')],'bad sphere bounds')
+    return sorted(slots)
