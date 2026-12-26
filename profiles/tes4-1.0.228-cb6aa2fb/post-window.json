@@ -1015,5 +1015,11 @@
     "kind": "havok-registries",
     "sourceRva": "0x00435F43",
     "evidence": "008360B0 constructs the three registries, inserting 94 class descriptors, 76 type records starting with hkBoxShape, then paired entries. The three slot 2 calls differ in receiver table and arguments."
+  },
+  {
+    "kind": "thread-arena",
+    "sourceRva": "0x00344FE8",
+    "tableVA": "0x00A3F884",
+    "evidence": "0078D310 initializes both the TLS +19C and fallback allocators using the same constructor. 006F5F4A calls slot zero with the aligned 384 KiB range. 00744F60 writes its bounds to +20 and +2C."
   }
 ]

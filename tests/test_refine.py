@@ -1097,6 +1097,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_havok_thread_arena(self):
+        from tools.analyze.allocator import thread_arena
+        image, _, _ = pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='thread-arena')
+        spans=[(0x2f5f07,0x2f5f4c),(0x344fa0,0x34500f),(0x38d351,0x38d38a)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return thread_arena(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x344f60])
+        for at in (0x2f5f08,0x2f5f14,0x2f5f38,0x2f5f42,0x2f5f4b,0x344fd4,0x344fea,0x38d357,0x38d386,0x63f884,0x344f93):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

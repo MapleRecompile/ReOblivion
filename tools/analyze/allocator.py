@@ -122,3 +122,31 @@ def havok_registries(image,row,ins):
             ins(0x4475b4)==('mov','ecx, edi') and ins(0x4475c1)==('jne','0x8475a4'),
             'bad paired registry loop')
     return targets
+
+
+def thread_arena(image,row,ins):
+    site=int(row['sourceRva'],16)
+    table=int(row['tableVA'],16)
+    require(table==0xa3f884 and ins(site)==('mov',f'dword ptr [edi], {table:#x}') and
+            ins(site+15)==('mov','dword ptr [edi + 0x20], esi') and
+            ins(site+28)==('mov','dword ptr [edi + 0x2c], esi') and
+            ins(0x38d356)==('call','0x744fe0') and ins(0x38d35f)==('push','eax') and
+            ins(0x38d360)==('call','0x744fa0') and
+            ins(0x344fa2)==('mov','edi, dword ptr [esp + 0xc]') and
+            ins(0x344fd2)==('mov','dword ptr [esi + 0x19c], edi') and
+            ins(0x38d380)==('call','0x744fe0') and
+            ins(0x38d385)==('mov','dword ptr [0xb4946c], eax'),'bad thread arena constructor')
+    require(ins(0x2f5f07)==('mov','esi, 0xae8080') and
+            ins(0x2f5f11)==('mov','edx, 0x60000') and
+            ins(0x2f5f36)==('mov','ecx, dword ptr [ecx + 0x19c]') and
+            ins(0x2f5f3e)==('jne','0x6f5f46') and ins(0x2f5f40)==('mov','ecx, dword ptr [0xb4946c]') and
+            ins(0x2f5f46)==('mov','eax, dword ptr [ecx]') and
+            ins(0x2f5f48)==('push','edx') and ins(0x2f5f49)==('push','esi') and
+            ins(0x2f5f4a)==('call','dword ptr [eax]'),'bad thread arena setup')
+    entry=word(image.data,table-BASE)-BASE
+    require(entry==0x344f60 and
+            [(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[entry+40:entry+55],BASE+entry+40)]==
+            [('mov','edx, dword ptr [esp + 8]'),('mov','dword ptr [ecx + 0x20], eax'),
+             ('add','eax, edx'),('mov','dword ptr [ecx + 0x2c], eax'),('ret','8')],
+            'bad thread arena bounds')
+    return [entry]
