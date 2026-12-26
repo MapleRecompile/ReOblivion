@@ -1,3 +1,4 @@
+import {callbackStack} from './callbacks.mjs';
 import {windowClasses} from './windows.mjs';
 import {fileSearch} from '../vfs/search.mjs';
 import {readFiles} from '../vfs/read_files.mjs';
@@ -50,6 +51,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   locals.attach(1,0);
   const host=startupHost(w,table,{version,heaps,critical,modules,locals,
     services:providers});
+  const callbacks=callbackStack(w,guest,locals.teb(1));
   const calls=new Map();
   const stops=['budget','returned','import','unmapped','invalid','int3','rdtsc','cpuid','seh','div-error','unexpected-return'];
   function step(budget=4096) {
@@ -61,11 +63,17 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
       calls.set(symbol,(calls.get(symbol)??0)+1);
       return {handled:true,pc,site,esp,symbol,next:pc+2};
     }
+    if (reason===1 && callbacks.depth()) {
+      const event=callbacks.resume();
+      if (!event.callback) calls.set(event.symbol,(calls.get(event.symbol)??0)+1);
+      return event;
+    }
     if (reason!==2) return {reason:stops[reason]??'unknown-stop',pc,site,esp};
     if (w.dynamic_base && pc>=w.dynamic_base() && pc<w.dynamic_base()+65536 &&
         pc>=w.dynamic_base()+16*(table.length-imports.length))
       return {reason:'unbound-dynamic-stub',pc,site,esp};
     const result=host.handle();
+    if (result.sequence) return callbacks.start({site,...result});
     if (result.handled) calls.set(result.symbol,(calls.get(result.symbol)??0)+1);
     return {site,esp,...result};
   }
@@ -80,7 +88,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   }
   function stats() {
     return {calls:Object.fromEntries(calls),heap:heaps.stats(),criticalSections:critical.count(),
-            virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count()};
+            virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count(),callbackDepth:callbacks.depth()};
   }
   return {step,run,stats,profileIni:config.snapshot,guest,view,registers,locals};
 }

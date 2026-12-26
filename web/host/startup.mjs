@@ -63,6 +63,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
       const result = service.call(slot.name,args,thread,{start:esp,end:esp+cleanup});
       if (typeof result === 'number') eax=result;
       else {
+        if (result.sequence) return {sequence:result.sequence,pc,esp,thread,next,cleanup,symbol};
         if (result.pending==='io') return {...pending('io'),ready:result.ready};
         if (result.pending==='wait') return {...pending('wait'),handle:result.handle,deadline:result.deadline};
         if (result.pending) return pending(result.pending);

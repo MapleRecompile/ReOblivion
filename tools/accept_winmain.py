@@ -133,7 +133,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     routes={'/':('text/html',lambda:PAGE),'/profile':('application/json',lambda:profile),
             '/template':('application/octet-stream',template)}
     paths=['web/host/'+name+'.mjs' for name in (
-        'codepage','cpu','critical','desktop','heap','locale','locals','modules','process','runtime',
+        'callbacks','codepage','cpu','critical','desktop','heap','locale','locals','modules','process','runtime',
         'registry','semaphore','startup','time','virtual','windows')]
     paths+=['web/vfs/'+name+'.mjs' for name in ('profile','logs','readonly','read_files','search')]
     paths+=['tests/host/worker.mjs','tests/host/winmain.mjs']
