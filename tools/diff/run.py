@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import unicorn as uc
 import unicorn.x86_const as x86
 
+from tools.export.fp import PRELUDE, X87Adapter
 from tools.analyze.pe import BASE, ENTRY, hx, load, require
 
 HERE = Path(__file__).parent
@@ -57,10 +58,10 @@ def code(image, block):
     return raw
 
 
-def generate(image, kit):
+def generate(image, kit, adapter):
     from recompcore.translate import translate_block
     engine = kit.Translator(image, set(), SimpleNamespace(eager_flags=True, x87_direct=True))
-    lines = ['#include "x86.h"', '#include "intrinsics.h"']
+    lines = ['#include "x86.h"', '#include "intrinsics.h"', PRELUDE]
     cases = []
     for name, block in BLOCKS.items():
         code(image, block)
@@ -74,7 +75,7 @@ def generate(image, kit):
             lines.append("#define recomp_call(c, target) do { (c)->eip = (target); return; } while (0)")
         translated = translate_block(kit, engine, run)
         require(bool(translated), f"empty translation for {name}")
-        lines.extend(translated)
+        lines.extend(adapter.adapt(translated))
         if name == "entry":
             lines.append("#undef recomp_call")
         cases.append(f"case {block.pc}: fn_{block.pc:08x}(c); return;")
@@ -85,7 +86,12 @@ def generate(image, kit):
 
 def vectors():
     rng = random.Random(SEED)
-    return BOUNDARIES + [(rng.getrandbits(32), rng.getrandbits(32)) for _ in range(24)]
+    return BOUNDARIES + [(rng.getrandbits(32), rng.getrandbits(32)) for _ in range(24)] + [
+        (0x7F800000, 0), (0x7F800000, 0xFF800000),
+        (0xFFC00005, 0x7FC00001), (0x7FC00001, 0xFFC00005),
+        (0xFFC00003, 0x7FC00003), (0x7FC00003, 0xFFC00003),
+        (0x3F800000, 0xFFC00007), (0xFFC00007, 0x3F800000),
+    ]
 
 
 def fixture(name, index):
@@ -188,7 +194,9 @@ def run(sample=None, index=None):
     with tempfile.TemporaryDirectory() as tmp:
         source, wasm = Path(tmp)/"run.cpp", Path(tmp)/"run.wasm"
         try:
-            source.write_text(generate(image, kit))
+            adapter = X87Adapter(path)
+            source.write_text(generate(image, kit, adapter))
+            report["x87Adaptations"] = adapter.counts
         except Exception as error:
             report["translationError"] = dict(type=type(error).__name__, message=str(error))
             return report
