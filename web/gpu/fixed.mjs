@@ -4,7 +4,7 @@ const code=`
 struct State {
   world:mat4x4f, view:mat4x4f, projection:mat4x4f,
   diffuse:vec4f, viewport:vec4f,
-  ambient:vec4f, direct:vec4f, emissive:vec4f, toward:vec4f
+  ambient:vec4f, direct:vec4f, emissive:vec4f, toward:vec4f, normalMatrix:mat3x3f
 }
 @group(0) @binding(0) var<uniform> state:State;
 @group(1) @binding(0) var source:texture_2d<f32>;
@@ -23,7 +23,7 @@ fn project(position:vec3f,uv:vec2f,color:vec4f)->Vertex {
                    @location(2) normal:vec3f,@location(3) bgra:vec4f)->Vertex {
   var rgb=bgra.bgr;
   if (state.direct.w>0.) {
-    var n=normal;
+    var n=state.normalMatrix*normal;
     if (state.toward.w>0. && dot(n,n)>0.) { n=normalize(n); }
     let light=state.ambient.xyz+state.direct.xyz*max(dot(n,state.toward.xyz),0.);
     rgb=clamp(rgb*light+state.emissive.xyz,vec3f(0.),vec3f(1.));
@@ -38,7 +38,7 @@ fn project(position:vec3f,uv:vec2f,color:vec4f)->Vertex {
 const comparisons=[null,'never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
 
 export function fixedRenderer(device) {
-  const pipelines=new Map(),data=new Float32Array(72);
+  const pipelines=new Map(),data=new Float32Array(84);
   const uniform=device.createBuffer({size:data.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   const module=device.createShaderModule({code});
   const samplers=['clamp-to-edge','repeat'].map(mode=>device.createSampler({
@@ -83,6 +83,7 @@ export function fixedRenderer(device) {
       data.set(lighting.emissive,64);
       data.set(lighting.toward,68);
       data[71]=lighting.normalize?1:0;
+      data.set(lighting.normal,72);
     }
     data.set(viewport.slice(0,4),52);
     // Submit before the next queue write can change a dynamic range.

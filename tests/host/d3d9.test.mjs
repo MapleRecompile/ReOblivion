@@ -925,7 +925,7 @@ test('fixed texture sampling validates stage and lock state and restores evicted
   assert.equal(dev(42),0);
 });
 
-test('36-byte FVF takes BGRA diffuse from vertices and rejects unverified lighting transforms',()=>{
+test('36-byte FVF transforms normals independently of BGRA diffuse and translation',()=>{
   const {dev,get,target,guest}=bufferFixture();
   let packet;
   target.drawIndexed=p=>{packet=p;return 0;};
@@ -945,9 +945,28 @@ test('36-byte FVF takes BGRA diffuse from vertices and rejects unverified lighti
   assert.equal(packet.colored,true);
   assert.deepEqual([...packet.lighting.toward].map(v=>v+0),[0,0,-1]);
   const transform=new Float32Array([2,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1]);
-  guest.set(new Uint8Array(transform.buffer),p+64);
-  assert.equal(dev(44,256,p+64),0);
-  assert.match(draw().pending,/vertex colors/);
+  const update=()=>{
+    guest.set(new Uint8Array(transform.buffer),p+64);
+    assert.equal(dev(44,256,p+64),0);
+    return draw();
+  };
+  assert.equal(update(),0);
+  const first=packet.lighting.normal;
+  assert.deepEqual([...first],[0.5,0,0,0,0,1,0,0,0,0,1,0]);
+  transform[0]=transform[5]=transform[10]=0.75;
+  assert.equal(update(),0);
+  assert.equal(packet.lighting.normal[0],Math.fround(4/3));
+  // Rotate a scaled X tangent into Y and a scaled Y tangent into -X.
+  transform.set([0,2,0,0,-4,0,0,0,0,0,1,0]);
+  assert.equal(update(),0);
+  assert.deepEqual([...packet.lighting.normal].map(x=>x+0),[0,0.5,0,0,-0.25,0,0,0,0,0,1,0]);
+  assert.equal(first[0],0.5);
+  transform[10]=0;
+  assert.match(update().pending,/vertex colors/);
+  transform[10]=1;
+  transform[3]=0.5;
+  assert.match(update().pending,/vertex colors/);
+  transform[3]=0;
   assert.equal(dev(57,137,0),0);
   assert.equal(draw(),0);
   assert.equal(packet.lighting,undefined);

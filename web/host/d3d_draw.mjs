@@ -3,6 +3,21 @@
 const invalid=0x8876086c;
 const unsupported=reason=>({pending:'D3D9 indexed draw: '+reason});
 
+// D3D's linear world rows become WGSL columns. The cofactor matrix
+// divided by the determinant transforms normals, including non-uniform scale.
+// WGSL mat3x3f columns each occupy 16 bytes in the uniform buffer.
+export function normalMatrix(m) {
+  if (m[3]!==0 || m[7]!==0 || m[11]!==0 || m[15]!==1) return null;
+  const [a,b,c,,d,e,f,,g,h,i]=m;
+  const A=e*i-f*h,B=f*g-d*i,C=d*h-e*g;
+  const det=a*A+b*B+c*C;
+  if (!det || !Number.isFinite(det)) return null;
+  const n=new Float32Array([A/det,B/det,C/det,0,
+    (c*h-b*i)/det,(a*i-c*g)/det,(b*g-a*h)/det,0,
+    (b*f-c*e)/det,(c*d-a*f)/det,(a*e-b*d)/det,0]);
+  return n.every(Number.isFinite)?n:null;
+}
+
 export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) {
   const [primitive,rawBase,min,count,start,primitives]=args,base=rawBase|0;
   if (!count || !primitives || primitives>0xfffff) return invalid;
@@ -44,9 +59,8 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   const diffuse=new Float32Array([1,1,1,1]),world=state.transform(256);
   let lighting;
   if (colored && render.get(137)) {
-    // Loading UI uses translation only. Normal and light directions can
-    // be compared in world space without the inverse transpose.
-    if (world.some((v,i)=>i<12 && v!==+(i%5===0)) || render.get(29) ||
+    const normal=normalMatrix(world);
+    if (!normal || render.get(29) ||
         !render.get(141) || render.get(145)!==1 || render.get(147)!==1 || render.get(148)!==0)
       return unsupported('lit vertex colors');
     const enabled=[...lights.values()].filter(l=>l.enabled);
@@ -54,7 +68,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
     const values=enabled[0].values,ambient=render.get(139);
     const direction=values.slice(15,18),length=Math.hypot(...direction);
     if (!length || !Number.isFinite(length)) return invalid;
-    lighting={ambient:Array.from({length:3},(_,i)=>values[8+i]+((ambient>>>(16-i*8))&255)/255),
+    lighting={normal,ambient:Array.from({length:3},(_,i)=>values[8+i]+((ambient>>>(16-i*8))&255)/255),
       direct:values.slice(0,3),emissive:material.slice(12,15),
       toward:direction.map(x=>-x/length),normalize:!!render.get(143)};
   } else if (render.get(137)) {
