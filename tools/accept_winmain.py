@@ -68,6 +68,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     expected.update(stop='FaceGen worker named',workerWait='0042E33F',
                                     workerPriority=-1,threadSwitches=2)
                 pages[path].extend(range(start//assets.PAGE,(start+length-1)//assets.PAGE+1))
+            if meta['loadShaders']:
+                from tools.image.resources import sdp_ranges
+                packages={k:v for k,v in files.items() if k.endswith('.sdp')}
+                require(len(packages)==19,'expected complete shader catalog')
+                lock['files'].update(packages)
+                item=packages['data/shaders/shaderpackage002.sdp']
+                pages[item['path']]=list(range((item['bytes']+assets.PAGE-1)//assets.PAGE))
+                expected.update(stop='IOManager shader read',shaderBytes=item['bytes'],
+                                shaderCount=sum(1 for _ in sdp_ranges(src,item['path'])),
+                                shaderSha256=item['sha256'],shaderReads=3,threadSwitches=8)
             for path in pages:
                 name=path.lower()
                 lock['files'][name]=files[name]
@@ -120,6 +130,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         # Both the binary indexes and decompressed pages share the asset LRU.
         catalog=temp/'data'/'catalog'/(meta['assets']['catalog']+'.json')
         files=json.loads(catalog.read_bytes())['files']
+        files=[row for row in files if row['path'] in pages]
+        require(len(files)==len(pages),'missing requested file')
         received=[p.stem for p,_ in manifest_reads if p.parent.name=='index']
         require(sorted(received)==sorted(row['indexes'][0] for row in files),'unexpected index shards')
         raw=stored=index_bytes=0
@@ -134,7 +146,9 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                 raw+=decoded
         count=sum(map(len,pages.values()))
         require(intervals(requests)==intervals(expected_ranges),'unexpected pack offsets')
-        require(raw==meta['file']['bytes']+assets.PAGE*(count-1) and
+        logical=sum(min(assets.PAGE,lock['files'][path.lower()]['bytes']-i*assets.PAGE)
+                    for path,indexes in pages.items() for i in indexes)
+        require(raw==logical and
                 result['assetCacheBytes']==raw+index_bytes and len(data)<=count and sum(data)==stored,
                 f'unexpected asset prefetch {raw=} {index_bytes=} {stored=} {data=}')
         result.update(assetRanges=len(data),assetIndexBytes=index_bytes,assetRawBytes=raw)
@@ -166,12 +180,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='thread-streamed.json'
         if meta['runWorker']:
             name='facegen-worker-streamed.json'
+        if meta['loadShaders']:
+            name='shader-package-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
-          devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False):
+          devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
+          shader_package=False):
+    facegen_worker=facegen_worker or shader_package
     thread=thread or facegen_worker
     facegen=facegen or thread
     renderer=renderer or facegen
@@ -190,7 +208,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         layout=json.loads((ROOT/'generated/post/initializers/initializers.json').read_bytes())['layout']
     profile=json.dumps(dict(layout=layout,imports=config('imports'),file=file,archive=archive,loadIcon=load_icon,
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
-                            renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker)).encode()
+                            renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
+                            loadShaders=shader_package)).encode()
     reads=[]
 
     def template():
@@ -275,9 +294,10 @@ if __name__=='__main__':
     target.add_argument('--facegen',action='store_true')
     target.add_argument('--thread',action='store_true')
     target.add_argument('--facegen-worker',action='store_true')
+    target.add_argument('--shader-package',action='store_true')
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

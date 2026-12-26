@@ -2,7 +2,7 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 import {previewPlugins} from '../../web/vfs/plugins.mjs';
 
 export async function verifyInput(w,layout,imports,mount,
-                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false}={}) {
+                                  {master=true,throughAudio=false,graphicsProfile,target,verifyUpload,renderer=false,facegen=false,thread=false,runWorker=false,loadShaders=false}={}) {
   throughAudio ||= !!graphicsProfile;
   const check=(v,msg)=>{if (!v) throw Error(msg);};
   const pluginPlan=master?await previewPlugins(mount,['Oblivion.esm']):undefined;
@@ -75,8 +75,9 @@ export async function verifyInput(w,layout,imports,mount,
   const info=renderer?rendererReady(rt,get,check):{};
   const member=facegen?await firstFaceGenRead(rt,get,check):{};
   const worker=thread?await firstThread(rt,get,check,verifyUpload,runWorker):{};
+  const shaders=loadShaders?await verifyPackage(rt,get,check):{};
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
-    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker};
+    keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders};
 }
 
 function checkGraphics(stop,stats,get,check) {
@@ -302,4 +303,73 @@ function workerWait(rt,get,check,handle,object) {
     return {stop:'FaceGen worker named',workerWait:'0042E33F',workerPriority:child.priority,threadSwitches:threads.switches};
   }
   throw Error('worker initialization did not complete');
+}
+
+// Watch the original job handoff. No test code signals either semaphore.
+async function verifyPackage(rt,get,check) {
+  const bytes=new Uint8Array(671604);
+  let file,request,complete,waiting=false,started=false,closed=false,notified=false;
+  let reads=0,used=0,pending=0;
+  for (let i=0;i<65536;i++) {
+    const r=rt.step();
+    if (r.reason==='io') { await r.ready; continue; }
+    if (r.reason==='budget' && !r.blocked) continue;
+    check(r.handled || r.blocked,'unexpected package stop '+r.reason+' '+r.symbol);
+    const arg=n=>get(r.esp+4*n);
+    if (r.symbol==='kernel32.dll!CreateThread') {
+      check(!request && r.thread===1 && r.eax && arg(3)===0x475d30 && get(arg(6))===3,'I/O thread');
+      request=get(arg(4)+0x28);
+    }
+    if (r.symbol==='kernel32.dll!WaitForSingleObject' && r.thread===3 && arg(1)===request) {
+      check(arg(0)===0x42e33f && arg(2)===0xffffffff,'I/O worker wait frame');
+      if (r.blocked) waiting=true;
+      else {
+        check(waiting && started && !r.eax,'worker wakeup');
+        waiting=false;
+      }
+    }
+    if (r.symbol==='kernel32.dll!ReleaseSemaphore' && arg(1)===request) {
+      check(waiting && r.thread===1 && arg(0)===0x42e5be && arg(2)===1 && r.eax,'job submission');
+      started=true;
+    }
+    if (r.symbol==='kernel32.dll!CreateFileA') {
+      const path=new TextDecoder().decode(rt.guest.subarray(arg(1),arg(1)+260)).split('\0')[0];
+      check(started && !waiting && r.thread===3 && r.eax!==0xffffffff && !file &&
+        path==='Data\\Shaders\\shaderpackage002.sdp','shader file selection');
+      file=r.eax;
+    }
+    if (r.symbol==='kernel32.dll!ReadFile') {
+      check(file && arg(1)===file && r.thread===3 && arg(0)===0x96f557,'shader reader');
+      if (r.blocked==='io') { pending++; continue; }
+      const n=get(arg(4));
+      check(r.eax===1 && arg(3)===[4096,663552,4096][reads] && n===[4096,663552,3956][reads] &&
+            arg(2)+n<=rt.guest.length,'shader CRT read');
+      bytes.set(rt.guest.subarray(arg(2),arg(2)+n),used);
+      used+=n;
+      reads++;
+    }
+    if (r.symbol==='kernel32.dll!CloseHandle' && arg(1)===file) {
+      check(r.thread===3 && r.eax && used===bytes.length && reads===3 && pending===3,'shader close');
+      closed=true;
+    }
+    if (r.symbol==='kernel32.dll!ReleaseSemaphore' && arg(1)===complete) {
+      check(closed && r.thread===3 && r.eax && arg(0)===0x432494 && arg(2)===1,'job completion');
+      notified=true;
+    }
+    if (r.symbol!=='kernel32.dll!WaitForSingleObject' || r.thread!==1 || arg(0)!==0x432559) continue;
+    if (r.blocked==='wait') { complete=arg(1); continue; }
+    const {threads,threadNames}=rt.stats();
+    check(notified && arg(1)===complete && !r.eax && threadNames[3]==='IOManager' &&
+          threads.tasks[1].wait?.handle && threads.active===1,'main thread did not resume');
+    const header=new DataView(bytes.buffer);
+    const shaderCount=header.getUint32(4,true);
+    check(header.getUint32(0,true)===100 && shaderCount===533 &&
+          header.getUint32(8,true)===used-12,'shader package header');
+    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+    const shaderSha256=Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
+    check(shaderSha256==='c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7','shader bytes');
+    return {stop:'IOManager shader read',shaderCount,shaderBytes:used,shaderSha256,
+      shaderReads:reads,threadSwitches:threads.switches};
+  }
+  throw Error('shader package read did not complete');
 }

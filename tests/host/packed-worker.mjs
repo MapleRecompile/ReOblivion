@@ -26,7 +26,7 @@ async function verify(config,graphicsProfile,device) {
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
     instance.exports,layout,imports,mount,{throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
-      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker})
+      facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
     :await verifyWinMain(instance.exports,layout,imports,{mount},file.sha256);
@@ -38,6 +38,7 @@ async function verify(config,graphicsProfile,device) {
   if (archive) warm.push(['Data/Oblivion.esm',764]);
   if (loadIcon) warm.push(...probe.archives.map(a=>[a.path,a.bytes]));
   else if (archive) warm.push([probe.meshes,262144]);
+  if (config.loadShaders) warm.push(['Data/Shaders/shaderpackage002.sdp',result.shaderBytes]);
   const cache=archive?{assetCacheBytes:assetsStats().cachedBytes}:{};
   if (config.facegen) warm.push(['Data/Oblivion - Misc.bsa',result.archiveReadBytes,result.archiveOffset]);
   for (const [path,count,offset=0] of warm) {

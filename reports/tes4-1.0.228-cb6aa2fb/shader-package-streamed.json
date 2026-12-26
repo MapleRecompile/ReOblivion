@@ -1,0 +1,129 @@
+{
+  "assetCacheBytes": 7636152,
+  "assetEncodedBytes": 2645809,
+  "assetIndexBytes": 136038,
+  "assetRanges": 61,
+  "assetRawBytes": 7500114,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 315,
+    "catalog": "4509e3215995c0e7e45e0d938a86ce06336555a536ab7543cc61235d33a05c8e",
+    "catalogBytes": 45598,
+    "encodedBytes": 16134902,
+    "objects": 1,
+    "wasmBytes": 82395550,
+    "wasmSha256": "f007d7237f4cb2109db3239104c257db40ae651f5f3bab40c42246a5d93ebc67"
+  },
+  "gpu": {
+    "bc": true,
+    "fallback": false,
+    "verifiedGuestBytes": 8200
+  },
+  "io": {
+    "arrived": {
+      "bytes": 18986212,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 220576,
+          "peakBytes": 308941,
+          "samples": 131
+        },
+        "1000": {
+          "p95Bytes": 1707088,
+          "peakBytes": 1862408,
+          "samples": 122
+        },
+        "30000": {
+          "p95Bytes": null,
+          "peakBytes": 18986212,
+          "samples": 0
+        },
+        "5000": {
+          "p95Bytes": 8223230,
+          "peakBytes": 8285928,
+          "samples": 82
+        }
+      }
+    },
+    "engineMs": 10038,
+    "peakInFlightBytes": 131072,
+    "startupMs": 3128,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 205501,
+  "maxRange": 131072,
+  "profile": "balanced",
+  "ranges": 394,
+  "result": {
+    "additionalTextures": 2,
+    "archiveOffset": 6708535,
+    "archiveReadBytes": 339968,
+    "archiveSha256": "ce3e08f4a8b78fee2e6ff1cfff9daf3bdcdfb8e8297d72de857dcfe269cf669d",
+    "audioMethods": 7,
+    "callbacks": 2,
+    "desc": [
+      22,
+      1,
+      1,
+      0,
+      0,
+      0,
+      640,
+      480
+    ],
+    "flags": 84,
+    "formatChecks": 80,
+    "formats": 35,
+    "keyboardBuffer": 32,
+    "keyboardBytes": 256,
+    "logBytes": 732,
+    "methods": 9,
+    "modes": 6,
+    "mouseBytes": 20,
+    "present": [
+      640,
+      480,
+      22,
+      1,
+      0,
+      0,
+      1,
+      1694498816,
+      0,
+      1,
+      75,
+      0,
+      0,
+      1
+    ],
+    "renderCalls": [
+      112,
+      56,
+      40
+    ],
+    "renderPath": "BSSM_SV_2_0",
+    "samples": 193,
+    "shaderBytes": 671604,
+    "shaderCount": 533,
+    "shaderPackage": 2,
+    "shaderReads": 3,
+    "shaderSha256": "c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7",
+    "stateChanges": 9,
+    "stop": "IOManager shader read",
+    "texture": [
+      2,
+      1,
+      22,
+      1
+    ],
+    "threadEntry": "00475D30",
+    "threadSwitches": 8,
+    "transforms": [
+      2,
+      3
+    ],
+    "uploadedBytes": 8200,
+    "workerPriority": -1,
+    "workerWait": "0042E33F"
+  }
+}
