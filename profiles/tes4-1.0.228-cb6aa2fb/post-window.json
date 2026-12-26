@@ -1640,5 +1640,10 @@
     "kind": "havok-agent-records",
     "sourceRva": "0x0041D307",
     "evidence": "The adapter selects a 20-byte collision record from one of two type maps. Twenty-four original registration routines submit 47 records, with a shared record for the two wildcard directions of type 26. Only the four aligned method words per record are code."
+  },
+  {
+    "kind": "havok-agent-methods",
+    "sourceRva": "0x0041D1D9",
+    "evidence": "The eight stream adapters forward to slots 5 through 12. Match installed tables from the recovered factories and their constructors, checking only the first thirteen methods per table including the destructor."
   }
 ]

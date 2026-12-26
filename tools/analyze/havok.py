@@ -1,7 +1,7 @@
 """Evidence for the 1.0.228 Havok world construction path."""
 from tools.analyze.pe import BASE, require
 from tools.analyze.renderer import verify_ni_type
-from tools.analyze.evidence import DATA, TEXT, inside, word
+from tools.analyze.evidence import DATA, RDATA, TEXT, inside, word
 
 
 def code(image,begin,end):
@@ -494,3 +494,45 @@ def agent_records(image,row,ins):
             'b3c5c4c5f61ef41dfc1e439e5162d369e8bd6f9c77c9c7e6618cbc228f2f5129',
             'changed collision registrations')
     return sorted(entries)
+
+
+# Constructor store, receiver, table. Several tables are adjacent.
+AGENT_TABLES=(
+    (0x3e852e,'esi',0xa4d5f0),(0x3e8f63,'esi',0xa4d660),(0x3e96f8,'ebx',0xa4d6ac),
+    (0x3e9d33,'esi',0xa4d6e0),(0x3e9e3c,'esi',0xa4d71c),(0x3e9ec0,'esi',0xa4d750),
+    (0x3eb0da,'esi',0xa4d7d0),(0x3eb242,'esi',0xa4d804),(0x3ebf17,'eax',0xa4d85c),
+    (0x3ec7a2,'eax',0xa4d8a4),(0x3ec7d8,'eax',0xa4d8d8),(0x3ed4b9,'esi',0xa4d920),
+    (0x3ed527,'esi',0xa4d954),(0x3edfc2,'eax',0xa4d99c),(0x3edff8,'eax',0xa4d9d0),
+    (0x3eed52,'eax',0xa4da14),(0x3ef8ae,'esi',0xa4da68),(0x3f19c6,'esi',0xa4db0c),
+    (0x3f3489,'ebp',0xa4dbf4),(0x3f3853,'esi',0xa4dc28),(0x3f3e5f,'esi',0xa4dcac),
+    (0x3f475b,'esi',0xa4dd1c),(0x3f55aa,'edi',0xa4dd8c),(0x3f5a73,'esi',0xa4ddc0),
+    (0x3f5ba4,'esi',0xa4ddf4),(0x3f5e55,'esi',0xa4de30),(0x3f6b6a,'esi',0xa4de70),
+    (0x3f779c,'edi',0xa4debc),(0x3f7bb3,'esi',0xa4def0),(0x3f8537,'eax',0xa4df34),
+    (0x3f8773,'eax',0xa4df90),(0x3fc028,'ecx',0xa4dff4),(0x3fc533,'esi',0xa4e028),
+    (0x3fc6ed,'esi',0xa4e060),(0x3fd703,'esi',0xa4e0bc),(0x42c279,'esi',0xa54120),
+)
+
+
+def agent_methods(image,row,ins):
+    import hashlib
+    site=int(row['sourceRva'],16)
+    require(site==0x41d1d9 and ins(site-5)==('mov','ecx, dword ptr [eax + 4]') and
+            ins(site-2)==('mov','edx, dword ptr [ecx]'),'bad agent cleanup receiver')
+    for slot,pc in enumerate((0x41d1be,site,0x41d1f8,0x41d20e,0x41d238,0x41d24e,
+                              0x41d26e,0x41d28e),5):
+        require(ins(pc)==('jmp' if pc==site else 'call',f'dword ptr [edx + {slot*4:#x}]'),
+                'bad agent forwarding method')
+    digest=hashlib.sha256()
+    methods=set()
+    for store,reg,table in AGENT_TABLES:
+        t=table-BASE
+        require(ins(store)==('mov',f'dword ptr [{reg}], {table:#x}') and
+                t%4==0 and inside(RDATA,t,52),'bad collision agent table')
+        digest.update(image.data[t:t+52])
+        for i in range(13):
+            p=word(image.data,t+i*4)-BASE
+            require(inside(TEXT,p) and p%16==0,'invalid collision agent method')
+            methods.add(p)
+    require(digest.hexdigest()=='08978eb3ce269c7054f4cfc87ee26fd7fd9400df2ea3bfa372412452306fed47',
+            'unexpected collision agent methods')
+    return sorted(methods)

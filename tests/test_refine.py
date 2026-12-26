@@ -3224,6 +3224,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_agent_methods(self):
+        from tools.analyze.havok import agent_methods, AGENT_TABLES
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-agent-methods')
+        spans=[(0x41d1a0,0x41d2a0)]+[(p,p+(7 if reg=='ebp' else 6)) for p,reg,_ in AGENT_TABLES]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return agent_methods(im,row,original_instructions(im,starts,mapping))
+        entries=verify(image)
+        self.assertEqual(len(entries),195)
+        self.assertTrue({0x3f5d20,0x3f82b0,0x3f5f10,0x3f8010}<=set(entries))
+        for at in (0x41d1da,0x41d290,0x3f348c,0x3f8775,0x64de48,0x64dfc0,0x654120):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)), self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

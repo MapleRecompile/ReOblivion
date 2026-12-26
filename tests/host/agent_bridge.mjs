@@ -156,3 +156,22 @@ assert.deepEqual([get(agent),get(agent+4),get(agent+8),get(agent+20)],
 for (let i=32;i<64;i+=4) assert.equal(get(agent+i),0x7f7fffff);
 for (const p of [wrapper-4,wrapper+16,agent-4,agent+64]) assert.equal(get(p),0xcdcdcdcd);
 console.log('nested transform and MOPP collision agent creation passed');
+
+// Adapter cleanup forwards to the wrapper, which releases the child first.
+put(0xb49468,allocator);
+put(allocator+36,0x401dd0);
+w.enter(get(records+52+4));
+put(r[4]+4,entry);
+for (const [block,size,ret] of [[agent,64,0x7f8712],[wrapper,16,0x7edf03]]) {
+  for (let n=0;n<128 && w.pc()!==0x401dd0;n++) assert.equal(w.run(1),0);
+  assert.deepEqual([w.pc(),r[1],get(r[4]),get(r[4]+4),get(r[4]+8),get(r[4]+12)],
+    [0x401dd0,allocator,ret,block,size,28]);
+  const saved=r.slice();
+  w.enter(ret);
+  r.set(saved);
+  r[4]+=16;
+}
+assert.equal(w.run(64),1);
+assert.equal(r[4],sp+4);
+put(0xb49468,previous);
+console.log('streamed collision cleanup releases the child before the wrapper passed');
