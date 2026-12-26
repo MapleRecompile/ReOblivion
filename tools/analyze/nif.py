@@ -463,3 +463,31 @@ def sequence_bindings(image,row,ins):
             code.get(0x33e01d)==('mov','dword ptr [esi + 0x58], eax') and
             code.get(0x33e020)==('call','0x6a5830'),'bad flip ID formatting')
     return sorted(methods)
+
+
+def blend_slots(image,row,ins):
+    require(int(row['sourceRva'],16)==0x312398 and
+            ins(0x312368)==('mov','esi, dword ptr [edi + 0x14]') and
+            ins(0x312374)==('mov','ecx, dword ptr [esi + 8]') and
+            ins(0x31238d)==('mov','ebx, dword ptr [ecx]') and
+            [ins(r) for r in (0x31238f,0x312394,0x312395,0x312397)]==
+            [('push',arg) for arg in ('0x3f800000','edx','0','eax')] and
+            ins(0x312398)==('call','dword ptr [ebx + 0x98]') and
+            ins(0x31239e)==('mov','byte ptr [esi + 0xc], al') and
+            ins(0x3123d5)==('mov','ecx, dword ptr [eax + ebx + 8]') and
+            ins(0x3123df)==('movzx','eax, byte ptr [eax + 0xc]') and
+            ins(0x3123eb)==('call','dword ptr [edx + 0x9c]'),'bad blend slot calls')
+    for name,t in [('NiBlendFloatInterpolator',0xa40cb0),('NiBlendTransformInterpolator',0xa3d8b0)]:
+        require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {t:#x}') and
+                [word(image.data,t-BASE+i) for i in (152,156,164)]==[0x725be0,0x725d00,0x7265a0],
+                'bad blend slot table')
+    run={a-BASE:(op,arg) for a,_,op,arg in image.md.disasm_lite(
+        image.data[0x325be0:0x325c20],0x725be0)}
+    require(run.get(0x325bf4)==('lea','eax, [eax + eax*2]') and
+            run.get(0x325bf7)==('cmp','dword ptr [ecx + eax*8], 0') and
+            run.get(0x325c06)==('cmp','bl, dl') and
+            run.get(0x325c0e)==('call','dword ptr [edx + 0xa4]') and
+            run.get(0x325c1a)==('or','al, 0xff') and run.get(0x325c1c)==('pop','ebx') and
+            run.get(0x325c1d)==('ret','0x10'),
+            'bad blend capacity check')
+    return [0x325be0,0x325d00,0x3265a0]

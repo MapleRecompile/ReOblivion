@@ -1985,6 +1985,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_blend_slots(self):
+        from tools.analyze.nif import blend_slots
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='blend-slots')
+        spans=[(0x312368,0x3123a1),(0x3123d2,0x3123f1),(0x35e948,0x35e94e),(0x323ce8,0x323cee)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return blend_slots(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x325be0,0x325d00,0x3265a0])
+        for at in (0x312376,0x312391,0x31239a,0x3123a0,0x3123ed,0x640d48,0x63d954,
+                   0x325bf9,0x325c10,0x325c1c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
