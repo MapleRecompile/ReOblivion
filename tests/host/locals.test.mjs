@@ -51,3 +51,15 @@ test('expansion slots, exhaustion, identity and single-worker atomic updates',()
   assert.equal(call('InterlockedDecrement',[0x1f000]),0xffffffff);
   assert.throws(()=>call('InterlockedIncrement',[0]),/address/);
 });
+
+test('null source process does not duplicate the current thread pseudo-handle',()=>{
+  const {call,mem,state}=setup();
+  const p=0x11000;
+  mem.setUint32(p,0x87654321,true);
+  const args=[0,call('GetCurrentThread'),0,p,0,0,0];
+  assert.equal(call('DuplicateHandle',args),0);
+  assert.equal(call('GetLastError'),6);
+  assert.equal(mem.getUint32(p,true),0x87654321);
+  args[0]=args[2]=call('GetCurrentProcess');
+  assert.ok(state.call('DuplicateHandle',args,1).pending);
+});

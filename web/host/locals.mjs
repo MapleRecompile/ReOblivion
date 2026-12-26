@@ -2,7 +2,7 @@
 // selected thread's TEB. The loader's static TLS vector at FS:[2C] is separate.
 const contracts = new Map(Object.entries({
   TlsAlloc:0,TlsFree:1,TlsGetValue:1,TlsSetValue:2,GetLastError:0,SetLastError:1,
-  GetCurrentThreadId:0,GetCurrentThread:0,GetCurrentProcessId:0,GetCurrentProcess:0,
+  DuplicateHandle:7,GetCurrentThreadId:0,GetCurrentThread:0,GetCurrentProcessId:0,GetCurrentProcess:0,
   InterlockedIncrement:1,InterlockedDecrement:1,InterlockedExchange:2
 }));
 export function threadLocals(guest, layout, { processId=1 }={}) {
@@ -37,6 +37,11 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
   function call(name,[a,b],thread) {
     const p=teb(thread);
     switch(name) {
+      case 'DuplicateHandle':
+        // NULL is not a current-process pseudo-handle. Never synthesize a
+        // thread handle or overwrite the destination for this failed call.
+        if (a===0) return {eax:0,error:6};
+        return {pending:'unclassified handle duplication'};
       case 'GetCurrentThreadId': return {eax:thread};
       case 'GetCurrentProcessId': return {eax:processId};
       case 'GetCurrentThread': return {eax:0xfffffffe};
