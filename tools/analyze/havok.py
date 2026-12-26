@@ -707,3 +707,39 @@ def agent_switches(image,graph,ins):
     graph.walk()
     require(not any(row['guard']<r<=row['site'] for row in rows for r in graph.direct),
             'agent sector guard bypass')
+
+
+def specialized_agents(image,row,ins):
+    import hashlib
+    require(int(row['sourceRva'],16)==0x3f197d and
+            ins(0x3ceea1)==('call','dword ptr [eax + ecx + 0x1694]') and
+            ins(0x3c4213)==('imul','edx, edx, 0x34') and
+            ins(0x3c4218)==('lea','edi, [edx + ebp + 0x1694]') and
+            ins(0x3c421f)==('mov','ecx, 0xd') and ins(0x3c4228)[0]=='rep movsd',
+            'bad specialized agent dispatch')
+    # Start, end, first immediate store, ESP-relative record, callback slots.
+    shared={0,1,2,3,4,5,9,10}
+    digest=hashlib.sha256()
+    entries=set()
+    for start,end,first,offset,slots in (
+            (0x3eb030,0x3eb09b,0x3eb056,12,shared),
+            (0x3ef7a0,0x3ef807,0x3ef7ca,12,shared-{9}),
+            (0x3f0db0,0x3f0e30,0x3f0dd1,16,shared),
+            (0x3f1910,0x3f1982,0x3f1938,12,shared)):
+        digest.update(image.data[start:end])
+        seen=set()
+        for va,_,op,arg in image.md.disasm_lite(image.data[first:end],BASE+first):
+            if op=='call':
+                require(ins(va-BASE)==('call','0x7c4130') and seen==slots,
+                        'incomplete specialized agent registration')
+            elif op=='mov' and arg.startswith('dword ptr [esp + ') and '], 0x' in arg:
+                target=word(image.data,va-BASE+4)
+                field=int(arg.split(' + ')[1].split(']')[0],16)-offset
+                require(field%4==0 and field//4 in slots-seen and ins(va-BASE)==(op,arg)
+                        and inside(TEXT,target-BASE) and target%16==0,'bad agent callback')
+                seen.add(field//4)
+                entries.add(target-BASE)
+    require(len(entries)==24 and digest.hexdigest()==
+            '6b41ad5a6d7e7e3e0f99743f3ffe1a65f5cb3551d592631a024950b6a49c58d4',
+            'changed specialized agent registration')
+    return sorted(entries)

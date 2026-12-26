@@ -1679,5 +1679,10 @@
     "kind": "havok-narrow-phase",
     "sourceRva": "0x0035163B",
     "evidence": "The world forwards a one-element entity array to slot 7. The narrow-phase wrapper supplies the reset callback to the pair walker before processing queued events. Two other callbacks share the same fourth walker argument. Five agent sector walkers select handlers for byte tags 0 through 6 using unsigned guards."
+  },
+  {
+    "kind": "havok-specialized-agents",
+    "sourceRva": "0x003F197D",
+    "evidence": "Four specialized stack records populate the same 52-byte dispatcher slots as the generic adapter. One record is submitted twice with reversed shape types. Only the first eleven words contain callbacks."
   }
 ]

@@ -3379,6 +3379,29 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_specialized_agents(self):
+        from tools.analyze.havok import specialized_agents
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-specialized-agents')
+        spans=[(0x3cee94,0x3ceea8),(0x3c420d,0x3c424a),(0x3eb030,0x3eb09b),
+               (0x3ef7a0,0x3ef807),(0x3f0db0,0x3f0e30),(0x3f1910,0x3f1982)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return specialized_agents(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),sorted([
+            0x63110,0x3eab50,0x3ead30,0x3eabe0,0x3eab90,0x3eab00,0x3eab30,0x3eabd0,
+            0x3ef520,0x3ef5b0,0x3ef540,0x3ef4b0,0x3ef4f0,0x3ef5a0,
+            0x3f0060,0x3f00b0,0x3f0fa0,0x3f0f60,0x3f0e40,0x3f0e80,0x3f0eb0,
+            0x3f0ee0,0x3f0f00,0x3f10a0]))
+        for at in (0x3ceea4,0x3c4220,0x3eb05a,0x3ef7ce,0x3f0e2c,0x3f193b,0x3f193c,0x3f197c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
