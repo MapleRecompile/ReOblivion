@@ -83,6 +83,34 @@ def ni_table(image,row,starts,mapping):
     raise ValueError('Ni destructor does not restore table')
 
 
+def renderer_maps(image,row,starts,mapping):
+    # These five adjacent map vtables have no RTTI or padding between them.
+    # Pair each constructor write with that table's own destructor write.
+    ins=original_instructions(image,starts,mapping)
+    addr=int(row['tableVA'],16)
+    base=addr-BASE
+    require(len(row['members'])==5 and addr%4==0 and inside(RDATA,base,144) and
+            word(image.data,base+140)==0,'unbounded renderer maps')
+    for i,member in enumerate(row['members']):
+        table=addr+i*28
+        source=int(member['sourceRva'],16)
+        field=int(member['field'],16)
+        require(ins(source)==('mov',f'dword ptr [esi + {field:#x}], {table:#x}'),
+                'invalid map member store')
+        entries=[word(image.data,table-BASE+4*k) for k in range(7)]
+        require(entries[1:]==[0x552c70,0x552c80,0x6e1510 if i==1 else 0x42f720,
+                              0x465800,0x4f1fe0,0x43f580 if i==1 else 0x6cd480],
+                'unexpected map method')
+        first=entries[0]-BASE
+        require(inside(TEXT,first,14) and
+                [(op,arg) for _,_,op,arg in image.md.disasm_lite(
+                    image.data[first:first+14],entries[0])]==[
+                    ('push','esi'),('mov','esi, ecx'),('mov',f'dword ptr [esi], {table:#x}'),
+                    ('call','0x860ee0')],'bad map destructor')
+        for va in entries:
+            yield va-BASE,source
+
+
 def verify_seed(image,row,starts,mapping):
     """Accept evidence only at decoded instruction boundaries in original blocks."""
     pc=int(row['rva'],16)
@@ -325,6 +353,10 @@ def extend(image,mapping,seeds):
             require(len(rows)==seed['arrays'],'changed static array count')
             for r,source in rows:
                 g.add(r,'array-constructor',source)
+            continue
+        if seed['kind']=='renderer-maps':
+            for r,source in renderer_maps(image,seed,starts,mapping):
+                g.add(r,'renderer-map',source)
             continue
         if seed['kind']=='ni-table':
             for r in ni_table(image,seed,starts,mapping):

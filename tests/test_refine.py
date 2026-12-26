@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import verify_seed, extend, ni_table
+from tools.export.refine import verify_seed, extend, ni_table, renderer_maps
 
 
 class Evidence(unittest.TestCase):
@@ -189,3 +189,18 @@ class Evidence(unittest.TestCase):
                 data[at]^=1
                 with self.assertRaises(ValueError):
                     ni_table(SimpleNamespace(data=data,md=image.md),row,starts,mapping)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_renderer_map_pairing_rejects_shifted_adjacent_tables(self):
+        image, _, _ = pe.load()
+        row = next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                   if r['kind']=='renderer-maps')
+        starts=[int(m['sourceRva'],16) for m in row['members']]
+        mapping={pe.hx(a):dict(endRva=pe.hx(a+10)) for a in starts}
+        targets=list(renderer_maps(image,row,starts,mapping))
+        self.assertEqual(len(targets),35)
+        self.assertEqual(targets[10],(0x2e1510,0x2ce9c4))
+        for bad in ({'tableVA':'0xA36B7C'},{'members':row['members'][1:]},
+                    {'members':row['members'][::-1]}):
+            with self.assertRaises(ValueError):
+                list(renderer_maps(image,row | bad,starts,mapping))

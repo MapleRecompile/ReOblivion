@@ -192,5 +192,32 @@
     "sourceRva": "0x002CE90B",
     "crtRva": "0x005C7F70",
     "evidence": "The active renderer dispatches slot +9C from 006D2D1B and 00772270. The table ends before the initialization diagnostic referenced at 006CF5DB."
+  },
+  {
+    "kind": "renderer-maps",
+    "tableVA": "0x00A36B60",
+    "members": [
+      {
+        "sourceRva": "0x002CE959",
+        "field": "0x604"
+      },
+      {
+        "sourceRva": "0x002CE9C4",
+        "field": "0x884"
+      },
+      {
+        "sourceRva": "0x002CEA15",
+        "field": "0x8C0"
+      },
+      {
+        "sourceRva": "0x002CEA60",
+        "field": "0x8D0"
+      },
+      {
+        "sourceRva": "0x002CEAAB",
+        "field": "0x8E0"
+      }
+    ],
+    "evidence": "Each 7-slot table starts at a separate NiDX9Renderer member store and is restored by its slot zero destructor. The +884 receiver calls slot 3 at 006CD3EC with a node, HWND and target group. 006E1510 returns with ret 0xC."
   }
 ]
