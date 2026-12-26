@@ -491,3 +491,26 @@ def blend_slots(image,row,ins):
             run.get(0x325c1d)==('ret','0x10'),
             'bad blend capacity check')
     return [0x325be0,0x325d00,0x3265a0]
+
+
+def sequence_states(image,graph,ins):
+    from tools.analyze.cfg import TABLE
+    site,table=0x31619f,0x3163dc
+    require(ins(0x30311b)==('call','0x716130') and
+            ins(0x316136)==('mov','ecx, dword ptr [esi + 0x44]') and
+            ins(0x316139)==('test','ecx, ecx') and ins(0x31613b)==('je','0x7163d4') and
+            ins(0x316183)==('lea','eax, [ecx - 1]') and ins(0x316186)==('cmp','eax, 5') and
+            ins(0x316189)==('mov','dword ptr [esp + 4], 0x3f800000') and
+            ins(0x316191)==('mov','dword ptr [esp + 8], 0x3f800000') and
+            ins(0x316199)==('ja','0x71633a') and
+            ins(site)==('jmp','dword ptr [eax*4 + 0x7163dc]') and
+            not any(0x316186<r<=site for r in graph.direct),'bad sequence state guard')
+    targets=[0x316334,0x3161a6,0x316255,0x3162ea,0x3161e5,0x3162a2]
+    require(not any(graph.sizes[table:table+24]) and not any(graph.leaders[table:table+24]) and
+            [word(image.data,table+4*i)-BASE for i in range(6)]==targets and
+            ins(0x31633a)==('mov','al, byte ptr [esp + 0x14]') and
+            ins(0x316340)==('je','0x7163d4') and ins(0x3163d8)==('ret','8'),
+            'bad sequence states or shared return')
+    graph.sizes[table:table+24]=bytes([TABLE])*24
+    for r in targets:
+        graph.add(r,'sequence-states',site)

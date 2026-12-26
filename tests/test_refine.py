@@ -2004,6 +2004,30 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_sequence_states(self):
+        from tools.analyze.nif import sequence_states
+        image,_,_=pe.load()
+        spans=[(0x303110,0x303120),(0x316130,0x3161a6),(0x31633a,0x316346),(0x3163d4,0x3163db)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        targets=[]
+        graph=SimpleNamespace(sizes=bytearray(0x316400),leaders=bytearray(0x316400),
+                              direct=set(),add=lambda r,*_:targets.append(r))
+        def verify(im):
+            sequence_states(im,graph,original_instructions(im,starts,mapping))
+        for at in (0x30311c,0x316138,0x316185,0x316188,0x31618d,0x316195,0x316199,
+                   0x3161a2,0x316340,0x3163d9,0x3163dc,0x3163f0):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        self.assertFalse(targets)
+        verify(image)
+        self.assertEqual(targets,[0x316334,0x3161a6,0x316255,0x3162ea,0x3161e5,0x3162a2])
+        with self.assertRaises(ValueError):
+            verify(image)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

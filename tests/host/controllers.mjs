@@ -97,3 +97,33 @@ for (const active of [0,1]) for (const value of [0,0.5,-1.25,7]) {
   assert.equal(f32(blend+8,1)[0],0.25);
 }
 console.log('translated empty and cached float blends passed');
+
+// Inspect both x87 weights before the sequence hands them to its tracks.
+// States 2/5 fade in, 3/4 fade out. Inputs before the start are clamped.
+const sequence=owner+4608;
+for (const state of [0,1,2,3,4,5,6,7,0xffffffff]) for (const time of [1,2,3,4,5]) {
+  put(sequence+0x44,state);
+  f32(sequence+0x3c,1)[0]=13;
+  f32(sequence+0x48,3).set([0,2,6]);
+  w.enter(0x716130);
+  const sp=r[4];
+  r[1]=sequence;
+  f32(sp+4,1)[0]=time;
+  put(sp+8,0);
+  if (!state) {
+    assert.equal(w.run(32),1);
+    assert.equal(r[4],sp+12);
+    continue;
+  }
+  const goal=state===6?0x7162a2:0x71633a;
+  for (let n=0;n<32 && w.pc()!==goal;n++) assert.equal(w.run(1),0);
+  assert.equal(w.pc(),goal);
+  const t=Math.max(0,(time-2)/4);
+  assert.deepEqual([...f32(r[4]+4,2)],[state===2?t:state===3?1-t:1,state===5?t:state===4?1-t:1]);
+  assert.equal(f32(sequence+0x4c,1)[0],state===1?13:2);
+  if (state!==6) {
+    assert.equal(w.run(4),1);
+    assert.equal(r[4],sp+12);
+  }
+}
+console.log('translated sequence state dispatch and fade weights passed');

@@ -1262,7 +1262,7 @@
   {
     "kind": "controller-updates",
     "sourceRva": "0x000755C9",
-    "evidence": "The attached controller list uses +12 on the object, +52 for next and virtual slot +84. The two NIF controller classes both check active bit 3 before updating."
+    "evidence": "The attached controller list uses +12 on the object, +52 for next and virtual slot +84. The two NIF controller classes both check active bit 3 before updating. Manager call 0070311B selects sequence states 1 through 6 with two intervening 1.0f stores preserving comparison flags."
   },
   {
     "kind": "transform-updates",
