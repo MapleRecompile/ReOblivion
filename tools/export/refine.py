@@ -75,6 +75,16 @@ def verify_seed(image,row,starts,mapping):
                 inside(RDATA,table-BASE,4) and table%4==0 and
                 word(image.data,ptr-BASE)==obj and word(image.data,obj-BASE)==table and
                 word(image.data,table-BASE)==BASE+pc,'unverified singleton receiver')
+    elif row['kind']=='seh-finally':
+        # MSVC SEH3 root scope: enclosing level -1, no filter, handler.
+        table=int(row['tableVA'],16)
+        unwind=int(row['unwindRva'],16)
+        require(table%4==0 and inside(RDATA,table-BASE,12) and
+                [word(image.data,table-BASE+i) for i in (0,4,8)]==[0xffffffff,0,BASE+pc] and
+                ins(source)==('push',hex(table)) and ins(source+5)==('call','0x966478') and
+                ins(unwind)==('call','0x960932') and
+                ins(0x560971)==('cmp','dword ptr [ebx + esi*4 + 4], 0') and
+                ins(0x560986)==('call','dword ptr [ebx + esi*4 + 8]'),'invalid SEH finally scope')
     elif row['kind']=='argument':
         require(ins(source)==('push',hex(BASE+pc)),'argument evidence mismatch')
     else:

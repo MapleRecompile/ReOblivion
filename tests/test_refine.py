@@ -87,3 +87,16 @@ class Evidence(unittest.TestCase):
         self.assertEqual([ins for _,part,_,_ in pieces for ins in part],run)
         with self.assertRaisesRegex(ValueError,'missing successor'):
             list(split_new_queries(image,[(0,run[:-1],'return',[])]))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_timezone_finally_requires_table_and_valid_dispatch(self):
+        image, _, _ = pe.load()
+        seed = next(row for row in json.loads((pe.CONFIG/'post-window.json').read_text())
+                    if row['kind']=='seh-finally' and row['rva']=='0x00572BEC')
+        spans = [(0x560971,0x560976),(0x560986,0x56098a),(0x5729d8,0x5729e2),(0x572be0,0x572be5)]
+        starts = [a for a,b in spans]
+        mapping = {pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        self.assertEqual(verify_seed(image,seed,starts,mapping),(0x572bec,0x5729d8))
+        for key in ('rva','sourceRva','tableVA','unwindRva'):
+            with self.assertRaises(ValueError):
+                verify_seed(image,seed | {key:hex(int(seed[key],16)+4)},starts,mapping)
