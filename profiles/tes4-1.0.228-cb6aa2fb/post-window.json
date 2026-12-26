@@ -1398,5 +1398,10 @@
     "kind": "equipment-types",
     "sourceRva": "0x0010F915",
     "evidence": "00488427 consumes an x87 result. Form types 14..22 hex select six targets with different saved-register cleanup and four TESForm casts."
+  },
+  {
+    "kind": "mesh-variants",
+    "sourceRva": "0x0014AE76",
+    "evidence": "0054AE76 selects two mesh path handlers with seven entries. Bypassing the unsigned guard requires EDI zero. Split the default block at 0054B0A5 to preserve the selected path."
   }
 ]

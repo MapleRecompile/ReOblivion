@@ -1075,6 +1075,44 @@ def motion_switch(image,graph,ins):
         graph.add(target,'motion-switch',0x350f0a)
 
 
+def mesh_variants(image,graph,ins):
+    # The early paths bypass CMP EDI,6 only after EDI == EBX == 0.
+    # The two string helpers and file lookup preserve EDI.
+    require([ins(r) for r in (0x14acaa,0x14ae10,0x14ae16,0x14ae28,0x14ae2f,0x14ae31,
+            0x14ae33,0x14ae35,0x14ae37,0x14ae41,0x14ae4d,0x14ae57,0x14ae5f,0x14ae67,
+            0x14ae69,0x14ae6c,0x14ae72,0x14ae76)]==[
+            ('xor','ebx, ebx'),('push','0x9f40b8'),('call','0x402cd0'),
+            ('mov','edi, dword ptr [esp + 0x20]'),('cmp','eax, ebx'),('jne','0x54ae69'),
+            ('cmp','edi, ebx'),('jne','0x54ae69'),('mov','ebp, dword ptr [esp + 0x38]'),
+            ('call','0x545620'),('call','0x42a4f0'),('je','0x54ae76'),('call','0x545620'),
+            ('jmp','0x54ae72'),('cmp','edi, 6'),('ja','0x54b0a1'),
+            ('mov','ebp, dword ptr [esp + 0x38]'),('jmp','dword ptr [edi*4 + 0x54b484]')],
+            'bad mesh selection')
+    table=0x14b484
+    targets=[0x14ae7d]*3+[0x14aebd]*4
+    d=image.data
+    require(not any(graph.sizes[table:table+28]) and d[0x5f40b8:0x5f40c2]==b'Meshes\\%s\0' and
+            [word(d,table+i*4)-BASE for i in range(7)]==targets,'bad mesh path table')
+    ops={a-BASE:(m,o) for a,_,m,o in image.md.disasm_lite(d[0x14ae7d:0x14aed9],0x54ae7d)}
+    require([ops.get(r) for r in (0x14ae7d,0x14ae86,0x14ae95,0x14aea5,0x14aeae,0x14aeb8,
+                                  0x14aebd,0x14aec7,0x14aed4)]==[
+            ('push','ebx'),('call','0x545030'),('call','0x544f90'),('call','0x544e50'),
+            ('call','0x547820'),('jmp','0x54b0a5'),('mov','esi, dword ptr [esp + 0x38]'),
+            ('call','0x544f90'),('call','0x544e50')],'bad mesh paths')
+    # The first path joins after the default reload of EBP.
+    old=0x14b0a1
+    require(old in graph.known and not any(graph.leaders[old+1:old+12]) and
+            ins(old)==('mov','ebp, dword ptr [esp + 0x38]') and
+            ins(old+4)==('cmp','esi, ebx') and ins(old+6)==('je','0x54b345'),'bad mesh join')
+    graph.known.remove(old)
+    graph.sizes[old:old+12]=bytes(12)
+    graph.leaders[old]=0
+    graph.add(old,'mesh-default',0x14ae6c)
+    graph.sizes[table:table+28]=bytes([TABLE])*28
+    for target in sorted(set(targets)):
+        graph.add(target,'mesh-variants',0x14ae76)
+
+
 def equipment_types(image,graph,ins):
     # Two callee saves split the byte selector from the indirect jump.
     # Unhandled in-range types need the two pops at 50FB03, out-of-range
@@ -1313,6 +1351,10 @@ def extend(image,mapping,seeds):
         if seed['kind']=='motion-switch':
             require(seed['sourceRva']=='0x00350F0A','unexpected motion switch')
             motion_switch(image,g,original_instructions(image,starts,mapping))
+            continue
+        if seed['kind']=='mesh-variants':
+            require(seed['sourceRva']=='0x0014AE76','unexpected mesh switch')
+            mesh_variants(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='equipment-types':
             require(seed['sourceRva']=='0x0010F915','unexpected equipment type switch')
@@ -1735,6 +1777,10 @@ def refine(src,dest,post=False,*,baseline=False):
         shared=[(r,kind) for r,_,kind,_ in blocks if 0x17bd55<=r<0x17bd6a]
         require(shared==[(0x17bd55,'fallthrough'),(0x17bd58,'return')],'bad menu epilogue split')
         replaced.add(0x17bd55)
+    if any(s['kind']=='mesh-variants' for s in seeds):
+        shared=[(r,kind) for r,_,kind,_ in blocks if 0x14b0a1<=r<0x14b0ad]
+        require(shared==[(0x14b0a1,'fallthrough'),(0x14b0a5,'branch')],'bad mesh join split')
+        replaced.add(0x14b0a1)
     if any(s['kind']=='four-receivers' for s in seeds):
         shared=[(r,kind) for r,_,kind,_ in blocks if 0x25e1a6<=r<0x25e1b3]
         require(shared==[(0x25e1a6,'fallthrough'),(0x25e1a8,'call')],'bad receiver join split')
