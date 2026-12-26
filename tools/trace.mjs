@@ -60,10 +60,26 @@ if (forms || process.argv.includes('--diagnose-intro')) {
 }
 const runtime=createRuntime(w,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true}:undefined});
 if (forms || process.argv.includes('--mock-renderer')) {
-  const {target}=mockDisplay();
+  const {target}=mockDisplay({menu:forms});
   if (forms) {
     build.testPlugin=plugin.name;
     build.presents=0;
+    const frame=build.frames={colorClears:0,depthStencilClears:0,draws:0,scissored:0};
+    const {clear,drawIndexed}=target;
+    target.clear=(...args)=>{
+      const result=clear(...args);
+      if (args[0]&1) frame.colorClears++;
+      else frame.depthStencilClears++;
+      return result;
+    };
+    target.drawIndexed=packet=>{
+      const result=drawIndexed(packet);
+      if (result===0) {
+        frame.draws++;
+        if (packet.scissor) frame.scissored++;
+      }
+      return result;
+    };
     target.present=()=>++build.presents>=180?{pending:'trace presentation limit'}:0;
   }
   if (forms || process.argv.includes('--d9wg')) {

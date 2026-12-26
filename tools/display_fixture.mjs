@@ -1,6 +1,6 @@
 // Node diagnostic only. Check the allocation/retry protocol without a GPU.
 // Keep presentation opt-in so ordinary traces stop at the first Present.
-export function mockDisplay({firstFrame=false}={}) {
+export function mockDisplay({firstFrame=false,menu=false}={}) {
   let waiting=false,bytes;
   function unexpected() { throw Error('unexpected frame on mock display'); }
   const target={
@@ -29,7 +29,7 @@ export function mockDisplay({firstFrame=false}={}) {
       return {pending:'io',ready:Promise.resolve()};
     },
     clear(flags,color,z,stencil,offscreen) {
-      if (flags!==6 || color!==0xff000000 || z!==1 || stencil!==0 || offscreen) unexpected();
+      if ((flags!==6 && !(menu && flags===7)) || color!==0xff000000 || z!==1 || stencil!==0 || offscreen) unexpected();
       return 0;
     },
     close:unexpected,present:()=>firstFrame?0:{pending:'mock presentation'},lost:()=>false
