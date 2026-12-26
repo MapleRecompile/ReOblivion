@@ -1155,3 +1155,33 @@ def byte_vectors(image,row,ins):
         ('mov','dword ptr [esi + 0xc], ecx'),('call','0x54bb80'),('mov','dword ptr [esi + 8], eax'),
         ('ret','4')],'bad byte vector copy constructor')
     return [0x14c2c0]
+
+
+def fallback_textures(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x2f2eb4 and [ins(a) for a in (0x2f2e90,0x2f2e94,0x2f2e96,0x2f2e98,
+            0x2f2e9a,0x2f2e9b,0x2f2ea0,0x2f2ea2,0x2f2ea4,0x2f2ea9,0x2f2eae,0x2f2eaf,
+            0x2f2eb3,site,site+2,site+5)]==[
+        ('mov','ecx, dword ptr [esp + 8]'),('test','ecx, ecx'),('js','0x6f2e9b'),
+        ('xor','eax, eax'),('ret',''),('mov','eax, dword ptr [0xacf760]'),('test','eax, eax'),
+        ('jne','0x6f2eae'),('mov','eax, 0x6f2a60'),('mov','dword ptr [0xacf760], eax'),
+        ('push','ecx'),('mov','ecx, dword ptr [esp + 8]'),('push','ecx'),('call','eax'),
+        ('add','esp, 8'),('ret','')],'bad fallback texture callback')
+    def decode(start,end):
+        return {a-BASE:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[start:end],BASE+start)}
+    head=decode(0x2f2a60,0x2f2aa5)
+    require([head.get(a) for a in (0x2f2a60,0x2f2a64,0x2f2a66,0x2f2a6e,0x2f2a71,
+            0x2f2a7a,0x2f2a81,0x2f2a89,0x2f2a8f,0x2f2a95,0x2f2a98,0x2f2a9e)]==[
+        ('mov','edx, dword ptr [esp + 8]'),('mov','eax, edx'),('and','eax, 0x7fffffff'),
+        ('cmp','eax, 0xa'),('jb','0x6f2a79'),('lea','esi, [eax*4 + 0xae7d8c]'),
+        ('cmp','dword ptr [esi], 0'),('jne','0x6f2e02'),('lea','eax, [edx + 0x7fffffff]'),
+        ('cmp','eax, 8'),('ja','0x6f2d62'),('jmp','dword ptr [eax*4 + 0x6f2e0c]')],
+        'bad fallback texture selector')
+    require([word(image.data,0x2f2e0c+i*4) for i in range(9)]==[
+        0x6f2aa5,0x6f2b2a,0x6f2b43,0x6f2b5d,0x6f2d62,0x6f2b9a,0x6f2bdf,0x6f2c69,0x6f2cf3],
+        'bad fallback texture colors')
+    tail=decode(0x2f2de2,0x2f2e09)
+    require([tail.get(a) for a in (0x2f2de3,0x2f2df2,0x2f2dfd,0x2f2e02)]==[
+        ('push','0xae7dc0'),('call','0x6f2750'),('call','0x6ff250'),('mov','eax, dword ptr [esi]')],
+        'bad fallback texture cache update')
+    return [0x2f2a60]

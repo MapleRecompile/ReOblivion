@@ -2595,6 +2595,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_fallback_textures(self):
+        from tools.analyze.nif import fallback_textures
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='fallback-textures')
+        spans=[(0x2f2e90,0x2f2eba),]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return fallback_textures(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x2f2a60])
+        for at in (0x2f2e96,0x2f2e9c,0x2f2ea2,0x2f2ea5,0x2f2eaa,0x2f2eb5,0x2f2a67,0x2f2a70,0x2f2a7d,0x2f2a8b,0x2f2a97,0x2f2e1c,0x2f2e2c,0x2f2df3):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

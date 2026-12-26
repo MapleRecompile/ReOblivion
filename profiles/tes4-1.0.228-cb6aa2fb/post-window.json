@@ -1461,5 +1461,10 @@
     "kind": "byte-vectors",
     "sourceRva": "0x0014C7AF",
     "evidence": "Two call sites copy three 16-byte records after a 16-byte prefix. The forward CRT iterator passes ECX as the destination and pushes the source pointer. Verify the allocation length and byte range copy, plus the paired cleanup address."
+  },
+  {
+    "kind": "fallback-textures",
+    "sourceRva": "0x002F2EB4",
+    "evidence": "The sign bit routes failed texture requests through the cached callback. Its default target masks the high bit and checks ten cache entries. On a miss, index zero and index five share the default path in the nine-entry color switch before the 32 by 32 allocation."
   }
 ]
