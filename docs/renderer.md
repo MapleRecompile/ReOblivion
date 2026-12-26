@@ -131,6 +131,20 @@ node tests/host/input.mjs --atmosphere --vanilla
 2. **分派。** 0070F6DE 查找字符串，0070F73C 按 16 位编号调用工厂。静态校验按文件类型名匹配注册调用、构造函数和 NiRTTI，区分共用同一工厂的 NiCollisionSwitch 与 NiNode。检查覆盖 NiNode、NiTriStrips、NiMaterialProperty、NiTriStripsData，及流读取、链接、后处理所用的方法。没有放开任意文件中的函数指针。
 3. **对象图。** 后处理前后检查同一根节点，离开临界区时核对唯一子节点及三角带数据。位置、法线、颜色和索引四段合计 15,232 B。浏览器将客体中各段的摘要与离线解压后偏移 473、4,520、8,581、13,986 的字节逐段核对。带中 876 个索引对应 874 个候选三角形，仍需单独验证绘制。
 
+### 云层模型与纹理
+
+[云层检查](../reports/tes4-1.0.228-cb6aa2fb/clouds-streamed.json)对应 331,004 个入口的构建，沿用上面的首帧和天空模型检查。
+
+```sh
+node tests/host/input.mjs --clouds --bc
+node tests/host/input.mjs --clouds --vanilla
+.venv/bin/python -m tools.accept_winmain --image "$REOBLIVION_IMAGE" --chrome "$chrome" --packed --clouds
+```
+
+1. **连续读取。** `meshes/sky/clouds.nif` 紧跟前一个模型，偏移 685,485,404，压缩成员 19,984 B，解压后 34,780 B。原版复用了 1,425 B，沿用同一句柄再读 16,384 和 4,096 B。检查覆盖累计 28,672 B 的摘要和两次读取之间没有重新定位的条件。[传输统计](browser-assets.md)单独记录实际联网字节。
+2. **两张纹理。** 在 Textures - Compressed.bsa 内先后读取 `textures/sky/CloudsClear.dds` 和 `textures/sky/CloudsCloudy.dds`。偏移分别是 982,322,621 和 975,138,540，压缩成员为 1,181,087 和 1,132,986 B。各自解压后为 1,398,256 B，含 128 B 文件头。核对 1024 × 1024 DXT5 到 1 × 1 的 11 级数据。Chrome 的 BC 路径累计创建 29 张纹理、上传 116 层，核对 10,028,336 B 客体数据。
+3. **链接。** 在 NiStream 退出临界区时核对根节点的两个 NiTriStrips 子节点，分别含 289、145 个顶点。数据头记录的三角形数为 771 和 342。检查覆盖加载和链接，尚未确认云层绘制。
+
 尚未完成 B1 规定的主菜单 120 帧、选项和新游戏交互。
 
 ## 边界与后续依赖
