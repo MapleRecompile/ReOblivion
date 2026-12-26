@@ -99,6 +99,11 @@ for (let slice=0;slice<(forms?45000:8192);slice++) {
   await new Promise(resolve=>setImmediate(resolve));
 }
 mark('stop');
+if (forms) {
+  const {startVA,endVA}=layout.regions.heap;
+  build.hud=(await import('./hud_snapshot.mjs')).hudSnapshot(runtime.guest,
+    [{base:Number(startVA),size:Number(endVA)-Number(startVA)}]);
+}
 const trail=Array.from({length:Math.min(serial,history.length)},(_,i)=>
   history[(Math.max(0,serial-history.length)+i)%history.length]);
 stop.registers=[...runtime.registers];
