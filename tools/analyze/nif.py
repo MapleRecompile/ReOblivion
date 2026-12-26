@@ -435,3 +435,31 @@ def flip_updates(image,row,ins):
             code(0x35e9f0,0x35ea34).get(0x35ea31)==code(0x35ea70,0x35eb27).get(0x35eb24)==
             ('call','dword ptr [edx + 0x5c]'),'bad float blend')
     return entries
+
+
+def sequence_bindings(image,row,ins):
+    calls=[(0x315074,'eax',0x8c),(0x31510c,'edx',0x58),(0x3151d7,'edx',0x7c),
+           (0x3151ea,'eax',0x80),(0x31524a,'edx',0x84),(0x31523c,'edx',0x98)]
+    require(int(row['sourceRva'],16)==calls[0][0] and all(
+        ins(site-2)==('mov','ecx, esi') and ins(site)==('call',f'dword ptr [{reg} + {slot:#x}]')
+        for site,reg,slot in calls),'bad sequence binding calls')
+    d=image.data
+    common=(0x7253b0,0x7276c0,0x727720,0x727730)
+    methods=set()
+    for name,table,expected in [
+            ('NiTransformController',0xa3ad38,(0x818730,*common,0x6ff730)),
+            ('NiFlipController',0xa3f128,(0x73e000,*common,0x73df80)),
+            ('NiMultiTargetTransformController',0xa3c828,
+             (0x818730,0x7253b0,0x729640,0x7296c0,0x597010,0x729880))]:
+        require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {table:#x}') and
+                tuple(word(d,table-BASE+slot) for _,_,slot in calls)==expected,
+                'bad sequence slots for '+name)
+        methods.update(va-BASE for va in expected)
+    code={r-BASE:(op,arg) for r,_,op,arg in image.md.disasm_lite(d[0x33e000:0x33e02d],0x73e000)}
+    require(code.get(0x33e003)==code.get(0x33e025)==('mov','eax, dword ptr [esi + 0x58]') and
+            code.get(0x33e008)==('jne','0x73e02b') and code.get(0x33e00a)==('push','0xf') and
+            code.get(0x33e011)==('mov','ecx, dword ptr [esi + 0x54]') and
+            code.get(0x33e015)==('push','0x9eb468') and d[0x5eb468:0x5eb46b]==b'%d\0' and
+            code.get(0x33e01d)==('mov','dword ptr [esi + 0x58], eax') and
+            code.get(0x33e020)==('call','0x6a5830'),'bad flip ID formatting')
+    return sorted(methods)

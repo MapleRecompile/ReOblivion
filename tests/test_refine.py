@@ -1963,6 +1963,28 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_sequence_bindings(self):
+        from tools.analyze.nif import sequence_bindings
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='sequence-bindings')
+        spans=[(0x2ffb08,0x2ffb0e),(0x33e740,0x33e746),(0x329cd4,0x329cda),
+               (0x315070,0x31507a),(0x315107,0x31510f),(0x3151d2,0x3151da),
+               (0x3151e5,0x3151f0),(0x315231,0x315250)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return sequence_bindings(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x197010,0x2ff730,0x3253b0,0x3276c0,0x327720,0x327730,
+                                        0x329640,0x3296c0,0x329880,0x33df80,0x33e000,0x418730])
+        for at in (0x315076,0x31510e,0x3151d9,0x3151ec,0x31523e,0x31524c,0x63f1b4,
+                   0x63add0,0x63c8a4,0x33e009,0x33e013,0x33e01f,0x5eb469):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

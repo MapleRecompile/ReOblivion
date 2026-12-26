@@ -1278,5 +1278,10 @@
     "kind": "flip-updates",
     "sourceRva": "0x000755C9",
     "evidence": "The attached transform and flip controllers share update slot +84. Their interpolators at +60 dispatch transform and float results via +76 and +92 respectively. Float blends use the same +92 for child samples."
+  },
+  {
+    "kind": "sequence-bindings",
+    "sourceRva": "0x00315074",
+    "evidence": "Controller sequence matching compares the flip ID formatted with %d. It can attach a target, select a slot, get the interpolator, construct a blend and replace the slot. Only these six virtual offsets on the three known target classes are admitted."
   }
 ]
