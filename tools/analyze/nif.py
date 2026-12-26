@@ -8,6 +8,10 @@ from tools.analyze.renderer import verify_ni_type, verify_destructor
 # initializer, and slots selected by the stream loader. Several registrations
 # alias NiNode. Match the string pointer in its CRT initializer as well.
 TYPES={
+    'BSBound':(0x30612d,0x351d80,0x24,0x351db3,0x351c10,0x351c1d,0x5cc450,
+        (0x14b810,0x351c60,0x351c70,0x3e7370,0x65800)),
+    'NiBSBoneLODController':(0x30611e,0x36f9b0,0x54,0x36f9e1,0x36f810,0x36f832,0x5cda90,
+        (0x370110,0x36f870,0x36fed0,0x36fa10,0x36fa80)),
     'bhkBoxShape':(0x2f5f6d,0x366c10,0x14,0x366c41,0x366b60,0x366b94,0x5cd7e0,
         (0x158580,0x158560,0x35e240,0x334790,0x65800)),
     'bhkRigidBodyT':(0x2f61c7,0x36ee60,0x50,0x36eea6,0x3361f0,0x36eeaf,0x5cda50,
@@ -989,6 +993,7 @@ def stream_registration(image,row,ins):
         ('call','dword ptr [edx + 0x24]'),('mov','eax, dword ptr [esi + 0x210]'),
         ('inc','edi'),('cmp','edi, eax'),('jb','0x70dc00'),('ret','')],'bad stream registration loop')
     groups={
+        0x351ca0:'BSBound',0x36f7a0:'NiBSBoneLODController',
         0x3327d0:'bhkPrismaticConstraint',
         0x3af4b0:'bhkCapsuleShape bhkBoxShape',0x333650:'bhkListShape',
         0x3365f0:'bhkRigidBody bhkRigidBodyT',0x32d410:'bhkCollisionObject',
@@ -1059,6 +1064,7 @@ def stream_writers(image,row,ins):
     return stream_slots(image,ins,{
         0x32d420:'bhkCollisionObject',
         0x333b40:'bhkListShape',
+        0x351cc0:'BSBound',0x36fe10:'NiBSBoneLODController',
         0x332810:'bhkPrismaticConstraint',
         0x36e6b0:'bhkRigidBodyT',
         0x3347a0:'bhkCapsuleShape bhkBoxShape',

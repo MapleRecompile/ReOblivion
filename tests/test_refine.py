@@ -2480,7 +2480,7 @@ class Evidence(unittest.TestCase):
         def verify(im):
             return stream_registration(im,row,original_instructions(im,starts,mapping))
         result=verify(image)
-        self.assertEqual(len(result),27)
+        self.assertEqual(len(result),29)
         self.assertTrue({0x3864f0,0x32ab40,0x3ad490,0x2f9d50,0x35e980}<=set(result))
         for at in (0x30dbf5,0x30dc08,0x30dc0b,0x30dc0e,0x30dc19,0x63f05c,0x3ad491,
                    0x3b3ca1,0x63a6b4,0x331966):
@@ -2839,6 +2839,30 @@ class Evidence(unittest.TestCase):
         self.assertEqual(verify(image),sorted([0x409370,0x4092f0,0x402580,0x4092c0,0x406450,0x408be0,0x4064b0,
                                        0x408830,0x409150,0x408880,0x408a50,0x408850,0x1fcd30]))
         for at in (0x351249,0x4093b2,0x4093be,0x64f140,0x64f170,0x4092fe,0x4092ca,0x4092d3,0x4092de,0x40892f,0x408a18,0x408a41):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_bound_and_bone_stream(self):
+        from tools.analyze.nif import stream_types
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='stream-types')
+        names=['BSBound','NiBSBoneLODController']
+        self.assertEqual(row['types'][77:79],names)
+        spans=[(0x30611e,0x30613c),(0x30da60,0x30da75),(0x30f6c6,0x30f6e3),
+               (0x30f6eb,0x30f6f8),(0x30f734,0x30f740),(0x30f9ad,0x30f9c2),
+               (0x30fa15,0x30fa2a),(0x30fa7d,0x30fa92),(0x5cc450,0x5cc464),(0x5cda90,0x5cdaa4)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return stream_types(im,dict(row,types=names),original_instructions(im,starts,mapping))
+        self.assertEqual(set(verify(image)),{0x351d80,0x36f9b0,0x14b810,0x351c60,0x351c70,
+            0x3e7370,0x65800,0x370110,0x36f870,0x36fed0,0x36fa10,0x36fa80})
+        for at in (0x30611f,0x30612e,0x351db4,0x36f9e2,0x351c1f,0x36f834,0x6407d4,
+                   0x641d14,0x641d18,0x641d34,0x5cc456,0x5cda96):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
