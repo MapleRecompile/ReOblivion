@@ -1,0 +1,448 @@
+{
+  "mode": "Node, simulated display, Imperial Subterrane Continue, 1.0.228",
+  "sourceWasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "quicksaveReadBytes": 709380,
+  "unchangedFiles": 2,
+  "sampledFrames": 8350,
+  "maxPositionDelta": 0.07649,
+  "state": {
+    "n": 100,
+    "id": "0x22288",
+    "back": "0x2485c",
+    "player": [
+      3200.47314453125,
+      3205.00048828125,
+      -767.670166015625
+    ],
+    "mq": 82,
+    "cg": 30,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52,
+      72,
+      73,
+      76,
+      80,
+      82
+    ],
+    "kills": 17,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": 37648,
+        "count": 3,
+        "equipped": false
+      }
+    ]
+  },
+  "audibleLoopStarts": 1,
+  "musicPackets": 126,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2397,
+    "samplePages": 283,
+    "peakPages": 10,
+    "peakAt": 1062,
+    "peak60Pages": 64,
+    "peak60Start": 1056,
+    "zeroDemandIntervals": 8174
+  },
+  "route": {
+    "grid": "0x000164B3",
+    "waypoints": 18,
+    "walkPolls": 1124,
+    "arrival": 1152,
+    "drops": [
+      {
+        "top": 17,
+        "bottom": 18,
+        "depart": 840,
+        "land": 950,
+        "height": 173.55
+      },
+      {
+        "top": 44,
+        "bottom": 85,
+        "depart": 1152,
+        "land": 1210,
+        "height": 192.01
+      }
+    ]
+  },
+  "encounter": {
+    "stages": {
+      "30": 100,
+      "32": 877,
+      "34": 1017,
+      "36": 1152,
+      "40": 1194,
+      "42": 1387,
+      "43": 2662,
+      "44": 2677,
+      "45": 3375,
+      "50": 5487
+    },
+    "assassins": [
+      {
+        "actor": "0x000176FF",
+        "dying": 1108,
+        "dead": 1150
+      },
+      {
+        "actor": "0x00017708",
+        "dying": 1062,
+        "dead": 1079
+      }
+    ],
+    "escortSurvivors": 3,
+    "playerKills": 17
+  },
+  "voiceBuffers": {
+    "count": 49,
+    "naturalEnds": 46,
+    "guestStops": [
+      {
+        "n": 1103,
+        "frames": 18432,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1107,
+        "remaining": 7942
+      },
+      {
+        "n": 1291,
+        "frames": 96768,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1327,
+        "remaining": 1520
+      },
+      {
+        "n": 7851,
+        "frames": 35712,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 7854,
+        "remaining": 30533
+      }
+    ],
+    "restored": 83424,
+    "pendingAtLastFrame": 0
+  },
+  "meeting": {
+    "stand": 1389,
+    "down": null,
+    "up": null,
+    "ref": "0x00032A18",
+    "distance": 124.43,
+    "opened": 1475,
+    "choice": {
+      "n": 1977,
+      "type": "click",
+      "id": 101,
+      "count": 3,
+      "center": [
+        218,
+        328
+      ]
+    },
+    "greeting": [
+      {
+        "n": 1475,
+        "frames": 267264,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 1677,
+        "remaining": 0
+      },
+      {
+        "n": 1689,
+        "frames": 74880,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 1749,
+        "remaining": 0
+      },
+      {
+        "n": 1757,
+        "frames": 267264,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 1966,
+        "remaining": 0
+      }
+    ],
+    "reply": [
+      {
+        "n": 1982,
+        "frames": 281088,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 2203,
+        "remaining": 0
+      },
+      {
+        "n": 2210,
+        "frames": 316800,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 2457,
+        "remaining": 0
+      },
+      {
+        "n": 2460,
+        "frames": 263808,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 2661,
+        "remaining": 0
+      }
+    ],
+    "closed": 2676,
+    "birthsignMenu": 2677
+  },
+  "birthsign": {
+    "form": "0x0001FD91",
+    "options": 13,
+    "opened": 2677,
+    "select": 2708,
+    "done": 2728,
+    "confirm": 2760,
+    "applied": 2805,
+    "stage": 50
+  },
+  "signAudio": {
+    "select": {
+      "n": 2711,
+      "frames": 37248,
+      "active": 61822,
+      "peak": 32393,
+      "offset": 0,
+      "endedAt": 2847,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 849.02
+    },
+    "done": {
+      "n": 2731,
+      "frames": 40000,
+      "active": 67715,
+      "peak": 32397,
+      "offset": 0,
+      "endedAt": 2861,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 989.72
+    },
+    "confirm": {
+      "n": 2763,
+      "frames": 89856,
+      "active": 178509,
+      "peak": 32767,
+      "offset": 0,
+      "endedAt": 2887,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 2045.01
+    }
+  },
+  "afterSign": {
+    "opened": 2862,
+    "replies": [
+      3155,
+      3385,
+      4203,
+      5045
+    ],
+    "closed": 5418,
+    "voiceFrames": [
+      [
+        366336
+      ],
+      [
+        269568
+      ],
+      [
+        317952,
+        412416,
+        264960
+      ],
+      [
+        350208,
+        270720,
+        202752,
+        198144
+      ],
+      [
+        236160,
+        196992
+      ]
+    ],
+    "escortStage50": 5487
+  },
+  "guard": {
+    "speaker": "0x00032A17",
+    "opened": 5488,
+    "reply": 5828,
+    "goodbye": 6400,
+    "closed": 6437,
+    "speech": [
+      {
+        "n": 5488,
+        "frames": 200448,
+        "restoredFrames": 8712,
+        "end": "ended",
+        "at": 5823,
+        "remaining": 0
+      },
+      {
+        "n": 5853,
+        "frames": 173952,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 6157,
+        "remaining": 0
+      },
+      {
+        "n": 6160,
+        "frames": 137088,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 6394,
+        "remaining": 0
+      }
+    ],
+    "escortDisplacements": [
+      1554.44,
+      2139.76,
+      918.49
+    ]
+  },
+  "save": {
+    "down": 8205,
+    "up": 8207,
+    "bytes": 711387,
+    "state": {
+      "n": 8205,
+      "id": "0x22288",
+      "back": "0x2485c",
+      "player": [
+        1555.455810546875,
+        5051.6005859375,
+        -930.0995483398438
+      ],
+      "mq": 82,
+      "cg": 50,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1046
+      ],
+      "stages": [
+        5,
+        10,
+        15,
+        18,
+        20,
+        22,
+        24,
+        28,
+        34,
+        52,
+        72,
+        73,
+        76,
+        80,
+        82
+      ],
+      "kills": 17,
+      "items": [
+        {
+          "id": "0x47abf",
+          "count": 1,
+          "equipped": true
+        },
+        {
+          "id": "0x66c44",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x47ac2",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x159826",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": 37648,
+          "count": 3,
+          "equipped": false
+        }
+      ],
+      "sign": "0x1fd91"
+    }
+  },
+  "reopened": {
+    "revisions": [
+      3,
+      9
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2779332,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

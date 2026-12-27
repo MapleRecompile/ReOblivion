@@ -42,10 +42,10 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,trapState,chestState,detour,cavern,sneak,magic}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,trapState,chestState,detour,cavern,sneak,magic}={}) {
   const resumed=passage && !dialogue;
   const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,
-    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,detour,cavern,sneak,magic}):null;
+    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,detour,cavern,sneak,magic}):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -156,6 +156,10 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       }
       if (n===0 || n===25 || n===100) {
         const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus},fromCavern,fromSubterrane);
+        if (fromSign) {
+          const sign=word(word(0xad51d4)+0x644);
+          sample.sign=sign && word(sign+12);
+        }
         if (chestState) sample.chest=chestState(rt);
         else if (fromTripwire) {
           const {actors,wire,scripts}=trapState(rt,{x,y,z});

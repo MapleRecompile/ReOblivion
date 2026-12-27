@@ -1,0 +1,105 @@
+{
+  "mode": "Node, simulated display, Imperial Subterrane Continue, 1.0.228",
+  "sourceWasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "quicksaveReadBytes": 711387,
+  "unchangedFiles": 4,
+  "sampledFrames": 100,
+  "maxPositionDelta": 0.00427,
+  "state": {
+    "n": 100,
+    "id": "0x22288",
+    "back": "0x2485c",
+    "player": [
+      1555.4556884765625,
+      5051.6005859375,
+      -930.1002197265625
+    ],
+    "mq": 82,
+    "cg": 50,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52,
+      72,
+      73,
+      76,
+      80,
+      82
+    ],
+    "kills": 17,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": 37648,
+        "count": 3,
+        "equipped": false
+      }
+    ],
+    "sign": "0x1fd91"
+  },
+  "audibleLoopStarts": 1,
+  "musicPackets": 26,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2158,
+    "samplePages": 31,
+    "peakPages": 15,
+    "peakAt": 26,
+    "peak60Pages": 31,
+    "peak60Start": 1,
+    "zeroDemandIntervals": 91
+  },
+  "reopened": {
+    "revisions": [
+      3,
+      9
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2779332,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

@@ -519,3 +519,20 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 两条路线从第八次快存的临时副本开始。原版路网 0x164B3 的三段之间有两次单向落差。回放在节点 17、44 后继续向下层行走，按下层位置和高度检查落地。[首轮伏击](../reports/tes4-1.0.228-cb6aa2fb/passage-ambush-local.json)触发阶段 32、34，两名刺客死亡，三名护送角色存活。玩家击杀数保持 17。任务脚本可以在同一帧内从 36 推进到 40，按实际呈现帧记录阶段。若守卫在玩家下落期间发现玩家，停止按 W 后继续检查落地。
 
 [对话回放](../reports/tes4-1.0.228-cb6aa2fb/passage-emperor-local.json)在阶段 42 按左 Ctrl 退出之前保留的潜行状态，避免对目标执行扒窃。第 1,452 帧准星指向皇帝 0x32A18 时按空格。第 1,963 帧选择三项中的第一项，前后各三个语音缓冲区从零偏移自然结束。第 2,689 帧关闭对话，第 2,690 帧任务到达 44，出现 1032 号菜单。四份存档文件均未改变。运行环境为 Node 模拟显示，报告不含语音或存档原文。
+
+### 星座、鲍鲁斯与第九次快存
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.trace_ambush --choose-sign --report
+.venv/bin/python -m tools.trace_ambush --save-sign --cache-checkpoint --report
+.venv/bin/python -m tools.trace_ambush --from-sign --report
+```
+
+前两条都从第八次快存开始。命令默认用当前 Wasm 的 SHA-256 查找私有副本，本轮第八、第九次快存的来源均为 `01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b`。前进时皇帝有时会主动开始对话，此时单独核验说话人、距离和没有按空格的输入记录。
+
+[选择星座](../reports/tes4-1.0.228-cb6aa2fb/passage-birthsign-local.json)时，1.0.228 版的 ShowBirthSignMenu 经 0056DE80 调用 005C6E50，打开 SkillsMenu 的模式 3。核对 13 个 BSGN 表单后，测试选择显示顺序的第一项学徒座 0x1FD91。点击完成，确认回调为 005C6470 后选择第二个按钮，检查玩家对象 +0x644 引用的实际表单。三次操作按各自的立体声样本验证。皇帝随后再次交谈，回放在四次提示中依次选择首项，11 段语音均自然结束。这条短路线在阶段 50 停留，后续交谈尚未完成。
+
+[完整回放](../reports/tes4-1.0.228-cb6aa2fb/passage-birthsign-save-local.json)在第 5,488 帧与鲍鲁斯对话，第 5,828 帧选择第一项，第 6,400 帧点击告别，37 帧后退出对话。三段对白均完整播放，第一段还原了 8,712 个起始样本帧。到第 8,200 帧，格伦罗伊、鲍鲁斯和皇帝分别移动 1,554、2,140、918 个游戏单位。玩家留在伏击房间，第 8,205 帧按下 F5，两帧后释放。新快存 711,387 字节，此前的入口档保留为备份，巡逻点自动存档未变。
+
+[第九次快存的独立读档](../reports/tes4-1.0.228-cb6aa2fb/passage-birthsign-restore-local.json)在新的 Node 进程中通过主菜单 Continue 读回全部 711,387 字节。连续观察 100 帧，位置最大偏差为 0.00427 个游戏单位，任务阶段 CG 50、MQ 82、学徒座、17 次击杀和物品装备状态均符合预期。重新打开数据库后，4 个文件及其存档头均通过校验，菜单显示两个存档槽。记录到一次可发声的循环启动和 26 个音乐包。此处使用模拟显示，浏览器实际帧率和音频输出仍需另测。

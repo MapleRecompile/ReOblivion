@@ -11,7 +11,7 @@ from tools.analyze.pe import REPORT, ROOT, require
 from tools.image.source import open_source
 from tools.passage_cache import digest, dungeon_checkpoint
 from tools.trace_dungeon_restore import dungeon_restore
-from tools.trace_passage import number, reopen, run
+from tools.trace_passage import gear_sound, number, reopen, run, slots
 
 
 def ambush_path(image):
@@ -28,7 +28,7 @@ def ambush_path(image):
 
 def movement(leg,path):
     keys,steps,trail=leg['keys'],leg['reached'],leg['trail']
-    duration=3900 if 'meeting' in leg else 3300
+    duration=8200 if 'guard' in leg else 6150 if 'sign' in leg else 3900 if 'meeting' in leg else 3300
     require(keys and len(keys)%2==0 and 100<=keys[0][0]<keys[-1][0]<=duration-50 and
             all(down is (i%2==0) for i,(_,down) in enumerate(keys)) and
             all(a[0]<b[0] for a,b in zip(keys,keys[1:])) and
@@ -117,21 +117,31 @@ def meeting(leg,fight,clips):
     rows=leg['changes']
     require({42,43,44}.issubset(stages) and all(1008 not in r['menus'] for r in rows),
             'missing birthsign conversation or opened pickpocket inventory')
-    down=action['down']
-    require(number(action['ref'])==0x32a18 and 0<action['distance']<145 and
-            stages[42]<=action['stand']==action['standUp']-2<down==action['up']-2 and
-            action['control']==[action['stand'],action['stand']+1] and
-            sorted(set(action['polls']))==[down,down+1] and leg['keys'][-1][0]<=down,
-            'invalid approach to the emperor')
     events=action['events']
+    require(events and stages[42]<=action['stand']==action['standUp']-2<events[0]['n'] and
+            action['control']==[action['stand'],action['stand']+1],'invalid stand input')
+    down=action.get('down')
+    if down is None:
+        # His greeting package can start before the next steering tick.
+        frame=next(p for p in leg['trail'] if p['n']>=events[0]['n'])
+        distance=math.dist([frame[k] for k in ('x','y','z')],frame['actors'][4])
+        require(not action['polls'] and 'up' not in action and distance<250 and
+                leg['keys'][-1][0]<=events[0]['n'],'unconfirmed automatic greeting')
+    else:
+        distance=action['distance']
+        require(number(action['ref'])==0x32a18 and 0<distance<145 and
+                action['standUp']<down==action['up']-2 and down<events[0]['n']<=down+3 and
+                sorted(set(action['polls']))==[down,down+1] and leg['keys'][-1][0]<=down,
+                'invalid approach to the emperor')
     clicks=[e for e in events if e['type']=='click']
+    close=next((r for r in rows if r['n']>events[0]['n'] and 1009 not in r['menus']),None)
     require(len(clicks)==1 and clicks[0]['id']==101 and clicks[0]['count']==3 and
-            events[-1]['type']=='closed' and events[-1]['cg']==43 and
+            close and close['cg']==43 and (events[-1]['type']!='closed' or events[-1]['n']==close['n']) and
             all(a['n']<b['n'] for a,b in zip(events,events[1:])) and
             all(number(e['speaker'])==0x32a18 for e in events if e['type']=='menu'),
             'wrong birthsign dialogue choice')
-    opened,clicked,closed=events[0]['n'],clicks[0]['n'],events[-1]['n']
-    require(down<opened<=down+3 and opened<clicked<stages[43]<=closed<stages[44] and
+    opened,clicked,closed=events[0]['n'],clicks[0]['n'],close['n']
+    require(opened<clicked<stages[43]<=closed<stages[44] and
             any(e['type']=='menu' and e['state']==1 and e['topics']==2 and e['n']==clicked-10 for e in events) and
             any(e['type']=='menu' and e['state']==2 and e['topics']==1 and clicked<e['n']<stages[43]
                 for e in events) and
@@ -144,14 +154,104 @@ def meeting(leg,fight,clips):
                 c['remaining']==0 for c in group) and
                 all(x['at']<=y['n'] for x,y in zip(group,group[1:])),'incomplete emperor speech')
         return group
-    return dict(stand=action['stand'],down=down,up=action['up'],ref='0x00032A18',
-                distance=round(action['distance'],2),opened=opened,choice=clicks[0],
+    return dict(stand=action['stand'],down=down,up=action.get('up'),ref='0x00032A18',
+                distance=round(distance,2),opened=opened,choice=clicks[0],
                 greeting=speech(opened,clicked),reply=speech(clicked,closed),closed=closed,
                 birthsignMenu=stages[44])
 
 
-def check(saved,current,path,work,*,meet=False):
-    report=dungeon_restore(saved,current,from_subterrane=True,ambush=True,meet_emperor=meet)
+def birthsign(leg,fight):
+    sign=leg['sign']
+    clicks=sign['clicks']
+    stages=fight['stages']
+    require([c['kind'] for c in clicks]==['select','done','confirm'] and
+            [c['id'] for c in clicks]==[99,4,5] and
+            len(sign['forms'])==13 and {number(v) for v in sign['forms']}==set(range(0x1fd91,0x1fd9e)) and
+            number(sign['chosen'])==number(sign['selected'])==number(sign['applied']['id']) and
+            sign['chosen'] in sign['forms'] and number(sign['callback'])==0x5c6470,
+            'wrong birthsign selection')
+    select,done,confirm=(c['n'] for c in clicks)
+    rows=leg['changes']
+    require(stages[44]<=sign['opened']<select<done<confirm<sign['applied']['n'] and
+            any(done<r['n']<=confirm and {1032,1001}.issubset(r['menus']) for r in rows) and
+            rows[-1]['cg']>=45 and 1004 in rows[-1]['menus'] and
+            not {1001,1008,1032}.intersection(rows[-1]['menus']),'incomplete birthsign confirmation')
+    return dict(form=f"0x{number(sign['chosen']):08X}",options=13,opened=sign['opened'],
+                select=select,done=done,confirm=confirm,applied=sign['applied']['n'],stage=rows[-1]['cg'])
+
+
+def after_sign(leg,fight,clips):
+    events=leg['sign']['events']
+    clicks=[e for e in events if e['type']=='click']
+    stages=fight['stages']
+    require([c['count'] for c in clicks]==[1,2,1,1] and all(c['id']==101 for c in clicks) and
+            all(number(e['speaker'])==0x32a18 for e in events if e['type']=='menu') and
+            all(a['n']<b['n'] for a,b in zip(events,events[1:])) and
+            events[-1]['type']=='closed' and events[-1]['cg']==45 and 45 in stages and 50 in stages and
+            leg['sign']['applied']['n']<events[0]['n']<clicks[0]['n']<stages[45]<=clicks[1]['n'] and
+            events[-1]['n']<stages[50],'unconfirmed post-birthsign dialogue')
+    bounds=[events[0]['n'],*[e['n'] for e in clicks],events[-1]['n']]
+    groups=[]
+    for a,b,expected in zip(bounds,bounds[1:],(1,1,3,4,2)):
+        group=[c for c in clips if a<=c['n']<b]
+        require(len(group)==expected and all(c.get('end')=='ended' and c['n']<c['at']<=b and
+                c['remaining']==0 for c in group),'incomplete post-birthsign speech')
+        groups.append([c['frames'] for c in group])
+    return dict(opened=bounds[0],replies=bounds[1:-1],closed=bounds[-1],voiceFrames=groups,
+                escortStage50=stages[50])
+
+
+def sign_audio(sign,audio):
+    # The two panel transitions have a shared longer stereo effect.
+    # Identify each button by its own sample signature and click time.
+    signatures={'select':(37248,61822,32393),'done':(40000,67715,32397),
+                'confirm':(89856,178509,32767)}
+    return {key:gear_sound(audio,sign[key],sign[key]+6,sig,channels=2)
+            for key,sig in signatures.items()}
+
+
+def guard_summary(leg,clips):
+    guard=leg['guard']
+    events,clicks=guard['events'],guard['clicks']
+    require([(c['kind'],c['id']) for c in clicks]==[('reply',101),('goodbye',3)] and
+            all(number(e['speaker'])==0x32a17 for e in events),'unexpected guard conversation')
+    opened,closed=guard['opened'],guard['closed']
+    reply,leave=[c['n'] for c in clicks]
+    require(events and opened==events[0]['n'] and leg['sign']['events'][-1]['n']<opened<reply<leave<closed and
+            any(r['n']==opened and r['cg']==50 and 1009 in r['menus'] for r in leg['changes']) and
+            any(r['n']==closed and 1009 not in r['menus'] for r in leg['changes']) and
+            any(opened<e['n']<=reply and e['state']==1 and e['topics']==2 and e['count']==2 for e in events) and
+            any(reply<e['n']<=leave and e['state']==1 and e['topics']==2 and e['exit'] for e in events),
+            'unconfirmed Baurus response')
+    speech=[c for c in clips if opened<=c['n']<closed]
+    require([c['frames'] for c in speech]==[200448,173952,137088] and
+            all(c.get('end')=='ended' and c['remaining']==0 and c['n']<c['at']<=closed for c in speech) and
+            speech[0]['at']<=reply<speech[1]['n'] and speech[-1]['at']<=leave,'interrupted Baurus dialogue')
+    start=next(p for p in leg['trail'] if p['n']>=opened)
+    final=leg['trail'][-1]
+    distances=[round(math.dist(start['actors'][i],final['actors'][i]),2) for i in (2,3,4)]
+    require(final['n']>closed and min(distances)>300,'escort did not leave the ambush room')
+    return dict(speaker='0x00032A17',opened=opened,reply=reply,goodbye=leave,closed=closed,
+                speech=speech,escortDisplacements=distances)
+
+
+def sign_checkpoint(b):
+    leg=b['ambush']
+    save=leg['save']
+    rows=save['samples']
+    final=leg['changes'][-1]
+    require(save['down']==8205 and save['up']==8207 and [r['n'] for r in rows]==[8205,8250,8350] and
+            all(r['cg'] in (50,52) and r['mq']==82 and number(r['id'])==0x22288 and number(r['back'])==0x2485c
+                and number(r['sign'])==number(leg['sign']['applied']['id'])==0x1fd91 and
+                all(r[k]==final[k] for k in ('cg','mq','kills','stages')) and r['items']==rows[0]['items'] and
+                math.dist(r['player'],rows[0]['player'])<2 and math.dist(r['player'],[1395,5072,-944])<775 and
+                1004 in r['menus'] and not {1001,1007,1008,1009,1011,1032}.intersection(r['menus'])
+                for r in rows),'invalid ninth quicksave')
+    return dict(down=save['down'],up=save['up'],bytes=slots(b)[True],state=rows[0])
+
+
+def check(saved,current,path,work,*,meet=False,choose=False,save=False):
+    report=dungeon_restore(saved,current,from_subterrane=True,ambush=True,meet_emperor=meet,choose_sign=choose,save_sign=save)
     b=current['build']
     leg=b['ambush']
     report['route']=movement(leg,path)
@@ -171,26 +271,49 @@ def check(saved,current,path,work,*,meet=False):
         require(not leg['dialogue'] and leg['changes'][-1]['cg']==42 and
                 all(1004 in row['menus'] and not set(row['menus']).intersection({1001,1009,1011})
                     for row in leg['changes']),'unexpected ambush menu')
-    report['reopened']=reopen(work,saved)
+    if choose:
+        report['birthsign']=birthsign(leg,fight)
+        report['signAudio']=sign_audio(report['birthsign'],audio)
+        report['afterSign']=after_sign(leg,fight,clips)
+    if save:
+        report['guard']=guard_summary(leg,clips)
+        report['save']=sign_checkpoint(b)
+    report['reopened']=reopen(work,current if save else saved)
     return report
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--from-wasm',help='SHA-256 of the eighth F5 build')
+    parser.add_argument('--from-wasm',help='SHA-256 of the source checkpoint build')
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--meet-emperor',action='store_true')
+    parser.add_argument('--choose-sign',action='store_true',help='select the first listed birthsign and confirm')
+    parser.add_argument('--save-sign',action='store_true',help='save after choosing a birthsign')
+    parser.add_argument('--cache-checkpoint',action='store_true',help='keep the ninth F5 privately')
+    parser.add_argument('--from-sign',action='store_true',help='verify the ninth F5 in a new process')
     args=parser.parse_args()
+    choose=args.choose_sign or args.save_sign
+    meet=args.meet_emperor or choose
+    require(not args.cache_checkpoint or args.save_sign,'cache requires --save-sign')
+    require(not (meet and args.from_sign),'invalid birthsign resume mode')
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
-    path=ambush_path(os.environ['REOBLIVION_IMAGE'])
+    path=None if args.from_sign else ambush_path(os.environ['REOBLIVION_IMAGE'])
+    folder=ROOT/'build/passage-cache'
     key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
     with TemporaryDirectory(prefix='reoblivion-ambush-') as work:
-        saved=dungeon_checkpoint(ROOT/'build/passage-cache',work,key,subterrane=True)
-        current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_subterrane=True,
-                    ambush=path,meet_emperor=args.meet_emperor)
-        report=check(saved,current,path,work,meet=args.meet_emperor)
+        saved=dungeon_checkpoint(folder,work,key,subterrane=not args.from_sign,sign=args.from_sign)
+        current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_subterrane=not args.from_sign,
+                    ambush=path,meet_emperor=meet,choose_sign=choose,save_sign=args.save_sign,from_sign=args.from_sign)
+        if args.from_sign:
+            report=dungeon_restore(saved,current,from_sign=True)
+            report['reopened']=reopen(work,saved)
+        else:
+            report=check(saved,current,path,work,meet=meet,choose=choose,save=args.save_sign)
+        if args.cache_checkpoint:
+            dungeon_checkpoint(folder,work,current['build']['wasmSha256'],current,sign=True)
     if args.report:
-        name='emperor' if args.meet_emperor else 'ambush'
+        name=('birthsign-restore' if args.from_sign else 'birthsign-save' if args.save_sign else
+              'birthsign' if choose else 'emperor' if meet else 'ambush')
         (REPORT/f'passage-{name}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
 

@@ -1,14 +1,22 @@
 import {cellReference,completedStages} from './player_items.mjs';
+import {birthsignInput,guardDialogue} from './birthsign_input.mjs';
+import {dungeonState} from './dungeon_input.mjs';
 import {activationTarget} from './inventory_input.mjs';
 import {dialogueMenu,emperorDialogue} from './dialogue_input.mjs';
 
 const actors=[[0x176ff,0x17618],[0x17708,0x17620],[0x32a16,0x23f2b],[0x32a17,0x23f2a],[0x32a18,0x23f2e]];
 
-export function ambushWalk(path,meet=false) {
+export function ambushWalk(path,meet=false,choose=false,save=false) {
   if (path.length!==24 || path[0][0]!==0 || path.at(-1)[0]!==83 ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('invalid ambush path');
   const record={changes:[],reached:[],trail:[],keys:[],polls:0,dialogue:[]};
-  const duration=meet?3900:3300;
+  if (choose && !meet) throw Error('birthsign requires the emperor');
+  if (choose) record.sign={clicks:[]};
+  const afterSign=choose?emperorDialogue():null;
+  if (choose) record.sign.events=afterSign.events;
+  if (save) record.guard={events:[],clicks:[]};
+  if (save && !choose) throw Error('saving requires birthsign');
+  const duration=save?8350:choose?6150:meet?3900:3300;
   const conversation=meet?emperorDialogue():null;
   if (meet) record.meeting={events:conversation.events,aim:[],polls:[],control:[]};
   let last,walking=false,lastMenu;
@@ -20,6 +28,25 @@ export function ambushWalk(path,meet=false) {
       walking=down;
       record.keys.push([n,down]);
       rt.receiveInput({type:down?'keydown':'keyup',code:'KeyW'});
+    }
+    if (save && n>8200) {
+      if (n===record.save?.down+2) {
+        record.save.up=n;
+        rt.receiveInput({type:'keyup',code:'F5'});
+      }
+      if ([8205,8250,8350].includes(n) && (n===8205 || record.save)) {
+        const sign=word(player+0x644);
+        if (!sign || word(sign+12)!==record.sign.applied?.id || ![50,52].includes(cg) || word(player+0xb0) ||
+            !menus.includes(1004) || menus.some(i=>[1001,1007,1008,1009,1011,1032].includes(i))) return;
+        const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus},false,true);
+        sample.sign=word(sign+12);
+        if (n===8205) {
+          record.save={down:n,samples:[]};
+          rt.receiveInput({type:'keydown',code:'F5'});
+        }
+        record.save.samples.push(sample);
+      }
+      return;
     }
     if (id!==0x22288 || menus.includes(1007)) throw Error('unexpected ambush cell change');
     const refs=actors.map(([ref,base])=>{
@@ -46,7 +73,15 @@ export function ambushWalk(path,meet=false) {
       meeting.up=n;
       rt.receiveInput({type:'keyup',code:'Space'});
     }
-    if (meeting && cg>=42 && (meeting.down || menus.includes(1009))) {
+    if (choose && cg>=44) {
+      walk(false);
+      birthsignInput(rt,n,record.sign,menus);
+      if (save && cg>=50 && afterSign.events.at(-1)?.type==='closed')
+        return guardDialogue(rt,n,record.guard,menus);
+      if (record.sign.applied && !menus.includes(1032)) afterSign.present(rt,n,cg,menus);
+      return;
+    }
+    if (meeting && cg>=42 && (meeting.down || meeting.events.length || menus.includes(1009))) {
       walk(false);
       conversation.present(rt,n,cg,menus);
       return;
