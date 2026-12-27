@@ -49,3 +49,31 @@ test('managed cubes have distinct identities from render targets and the back bu
   assert.notEqual(a.texture,b.texture);
   assert.notEqual(a.texture,target.createRenderTexture(layout).texture);
 });
+
+test('the active dungeon cell determines fog RGB for the diagnostic clears',()=>{
+  let id=0x1fbb9;
+  const {target}=mockDisplay({menu:true,world:true,currentCell:()=>id});
+  const {texture}=target.createRenderTexture({levels:[{w:640,h:480}],opaque:false});
+  const surface={texture,mip:0,width:640,height:480,opaque:false};
+  for (const [cell,rgb,wrong] of [[0x1fbb9,0x121b1b,0x181a15],[0x22ff6,0x181a15,0x121b1b]]) {
+    id=cell;
+    for (const flags of [1,2,6]) {
+      const s=flags===2?surface:undefined;
+      assert.equal(target.clear(flags,rgb,1,0,s),0);
+      if (cell===0x22ff6 && flags===2) assert.equal(target.clear(flags,wrong,1,0,s),0);
+      else assert.throws(()=>target.clear(flags,wrong,1,0,s),/unexpected frame/);
+      assert.throws(()=>target.clear(flags,rgb,0,0,s),/unexpected frame/);
+    }
+  }
+});
+
+test('the previous back buffer color expires on the first destination color clear',()=>{
+  let cell=0x1fbb9;
+  const {target}=mockDisplay({world:true,currentCell:()=>cell});
+  assert.equal(target.clear(1,0x121b1b,1,0),0);
+  cell=0x22ff6;
+  assert.equal(target.clear(1,0x121b1b,1,0),0);
+  assert.equal(target.clear(1,0x181a15,1,0),0);
+  assert.throws(()=>target.clear(1,0x121b1b,1,0),/unexpected frame/);
+  assert.throws(()=>target.clear(1,0x191a15,1,0),/unexpected frame/);
+});

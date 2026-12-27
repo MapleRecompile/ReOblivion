@@ -43,7 +43,7 @@ export function checkRetreat(stages,party,back) {
 // Watch the other prisoner and the tutorial quest separately from MQ01.
 export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach}={}) {
   const resumed=passage && !dialogue;
-  const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,!!breach?.shaman):null;
+  const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,!!breach?.shaman,!!breach?.dungeon):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -106,6 +106,13 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     }
     const cg=guest[tutorial+0x5c],mq=guest[main+0x5c],last=stages.at(-1);
     if (cg!==last?.cg || mq!==last?.mq) stages.push({n,cg,mq});
+    if (breach?.dungeon && breach.shaman.record.door) {
+      const state={x,y,z,cg,mq,menus};
+      checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
+      breach.dungeon.present(rt,n,state,breach.shaman.record.door);
+      if (n%25===0) progress?.({n,cg,mq,player:[x,y,z].map(Math.round),cell:breach.dungeon.record.changes.at(-1)?.id});
+      return;
+    }
     if (n===72 || n%10===0) {
       const target=activationTarget(rt);
       const npc=[44,48,52].map(i=>f(prisoner+i));

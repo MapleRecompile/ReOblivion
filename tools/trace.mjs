@@ -133,7 +133,8 @@ if ((saveGear && !walk?.gear) || (restoreGear && (!passage || !resume || walk)))
 const gearCheck=saveGear || restoreGear?(await import('./gear_checkpoint.mjs')).gearCheckpoint(restoreGear):null;
 if (gearCheck) build.gearCheck=gearCheck.record;
 const thief=process.argv.includes('--take-thief')?(await import('./thief_input.mjs')).searchThief():null;
-const shaman=process.argv.includes('--search-shaman')?(await import('./shaman_input.mjs')).searchShaman():null;
+const dungeon=process.argv.includes('--enter-dungeon');
+const shaman=process.argv.includes('--search-shaman')?(await import('./shaman_input.mjs')).searchShaman(dungeon?1850:1500):null;
 if (shaman && !thief) throw Error('--search-shaman requires --take-thief');
 if (shaman) build.shaman=shaman.record;
 const breach=process.argv.includes('--walk-breach')?(await import('./breach_input.mjs')).breachWalk(thief,shaman):null;
@@ -141,6 +142,11 @@ if (thief && !breach) throw Error('--take-thief requires --walk-breach');
 if (thief) build.thief=thief.record;
 if (breach && !restoreGear) throw Error('--walk-breach requires --restore-gear');
 if (breach) build.breach=breach.record;
+if (dungeon) {
+  if (!shaman) throw Error('--enter-dungeon requires --search-shaman');
+  breach.dungeon=(await import('./dungeon_input.mjs')).enterDungeon();
+  build.dungeon=breach.dungeon.record;
+}
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   escort,retreat,dialogue,passage,walk,gearCheck,breach,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
@@ -195,7 +201,11 @@ if (forms || process.argv.includes('--mock-renderer')) {
   const {programLayout,packConstants}=traceScene?await import('../web/gpu/programmable.mjs'):{};
   const programs=traceScene?(await import('./trace_program.mjs')).tracePrograms(sha):null;
   if (programs) build.programCache=programs.stats;
-  const {target}=mockDisplay({menu:forms,world:worldRun,replay});
+  const currentCell=breach?.dungeon?()=>{
+    const player=readWord(0xad51d4),cell=player && readWord(player+0x40);
+    return cell && readWord(cell+12);
+  }:undefined;
+  const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell});
   if (forms) {
     build.testPlugin=plugin.name;
     build.presents=0;
@@ -228,6 +238,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
           offscreen:!!surface,rect:rect?[0,4,8,12].map(i=>readWord(rect+i)):null};
       }
       const result=clear(...args);
+      if (build.dungeon && !surface && flags===1 && color===0x181a15) {
+        build.dungeon.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
+        build.dungeon.fogClears=(build.dungeon.fogClears??0)+1;
+      }
       if (args[0]&1) frame.colorClears++;
       else frame.depthStencilClears++;
       return result;

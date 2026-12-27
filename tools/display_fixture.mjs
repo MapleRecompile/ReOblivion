@@ -1,8 +1,9 @@
 // Node diagnostic only. Check the allocation/retry protocol without a GPU.
 // Keep presentation opt-in so ordinary traces stop at the first Present.
-export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false}={}) {
+export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell}={}) {
   let waiting=false,bytes;
   const surfaces=new WeakSet();
+  let previousFog;
   function unexpected() { throw Error('unexpected frame on mock display'); }
   const target={
     drawIndexed(packet) {
@@ -45,16 +46,30 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
       return {pending:'io',ready:Promise.resolve()};
     },
     clear(flags,color,z,stencil,offscreen) {
+      // XCLL fog RGB in the 1.0.228 master, bytes 8..10. D3D9's
+      // renderer also passes this color when clearing only depth/stencil.
+      const dungeon=world && currentCell?.()===0x22ff6;
+      const fog=dungeon?0x181a15:0x121b1b;
       if (world && offscreen && surfaces.has(offscreen.texture)) {
         const {layout}=offscreen.texture;
-        const depthOnly=flags===2 && color===0x121b1b && offscreen.width===640 && offscreen.height===480;
+        // The previous scene can finish a depth-only clear after the cell
+        // pointer switches. No color attachment is written by this call.
+        const depthOnly=flags===2 && (color===fog || (dungeon && color===0x121b1b)) &&
+          offscreen.width===640 && offscreen.height===480;
         const level=layout.levels[offscreen.mip];
         if (!level || level.w!==offscreen.width || level.h!==offscreen.height ||
             layout.opaque!==offscreen.opaque || (!depthOnly && ![1,7].includes(flags)) || z!==1 || stencil!==0 ||
             !Number.isInteger(color) || color<0 || color>0xffffffff) unexpected();
         return 0;
       }
-      if (world && !offscreen && (flags===1 || flags===6) && color===0x121b1b && z===1 && stencil===0) return 0;
+      if (world && !offscreen && (flags===1 || flags===6) && z===1 && stencil===0) {
+        // The renderer may still be finishing the previous cell. Retire
+        // its color as soon as the first destination color clear arrives.
+        if (color===fog || (dungeon && color===previousFog)) {
+          if (flags===1) previousFog=color;
+          return 0;
+        }
+      }
       if ((flags!==6 && !(menu && flags===7)) || color!==0xff000000 || z!==1 || stencil!==0 || offscreen) unexpected();
       return 0;
     },

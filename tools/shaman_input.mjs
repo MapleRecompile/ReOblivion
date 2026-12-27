@@ -2,7 +2,7 @@ import {activationTarget} from './inventory_input.mjs';
 import {takeBody} from './thief_input.mjs';
 import {baseKey,cellReference,completedStages} from './player_items.mjs';
 
-export function searchShaman() {
+export function searchShaman(limit=1500) {
   const loot=takeBody(0x15985a,0x159859,0x159826,baseKey);
   const record={loot:loot.record,trail:[],changes:[],clicks:[],attacks:[],keys:[],polls:0};
   let walking=false,held,last,leg=0;
@@ -37,7 +37,7 @@ export function searchShaman() {
       const item=loot.record.changes.at(-1);
       if (!loot.record.click || item.source!==0 || item.count!==loot.record.changes[0].count+1 ||
           !menus.includes(1004) || menus.some(id=>[1008,1009,1011].includes(id)) ||
-          n>=1490 || record.door) return walk(false);
+          n>=limit-10 || record.door) return walk(false);
       record.leave??=n;
       const door=cellReference(rt,0x248b2);
       if (!door || word(word(door+28)+12)!==0x4e86f) throw Error('missing corridor door');
@@ -71,7 +71,7 @@ export function searchShaman() {
       record.button=word(0xae29dc);
       record.payloadMatches=word(0xae29d8)===0;
     }
-    if (!record.payloadMatches || record.button!==1 || n>=1485 || record.activate) return walk(false);
+    if (!record.payloadMatches || record.button!==1 || n>=limit-15 || record.activate) return walk(false);
     const dt=n-record.closed;
     if (dt===8) {record.ready=n;key('KeyF',true);}
     if (dt<15 || dt%3) return;
