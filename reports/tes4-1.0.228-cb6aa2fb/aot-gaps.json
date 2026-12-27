@@ -1,8 +1,8 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "ade8fd8e314a13e10698b67cd5eda953b4325808f916dfe3075535a473df8469",
+  "sourceMapSha256": "e35a8fbf7ee82d3e60f029dfb24d6d539a5d0b9f190ab867bfb25003bbd67839",
   "totals": {
-    "blocks": 412163,
+    "blocks": 412175,
     "directEdgeGaps": 0,
     "indirectSites": 30068,
     "traps": 10,
@@ -19,9 +19,9 @@
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 97,
-      "targets": 95,
-      "mapped": 95
+      "reports": 98,
+      "targets": 96,
+      "mapped": 96
     },
     "switchPreflight": {},
     "virtualPreflight": {
@@ -705,9 +705,16 @@
       "reports": [
         "cube-camera-local.json"
       ]
+    },
+    {
+      "target": "0x008EFB91",
+      "status": "mapped",
+      "reports": [
+        "passage-switch-stop-local.json"
+      ]
     }
   ],
-  "wasmSha256": "e5c470665ea76f4466ad9839d8186977e867f79aa3062c9cd728e8a824e54a09",
+  "wasmSha256": "4276f6044f950eba84b41039443a44610f67def72a0fa2000b1bb5ad6918b63e",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -1042,6 +1049,7 @@
     "e92590729e05b43b1a66c5e1259fec6cf71c78316f7beff12122037023097f8f",
     "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",
     "13db42511b4979904a30bfe6741ebec87c8880115f1facdb979126eb0293fec1",
+    "e5c470665ea76f4466ad9839d8186977e867f79aa3062c9cd728e8a824e54a09",
     "a040c113be736145d5ce4361a350bc20f0016ee32fa5a06a298dc74522131415",
     "e27aee037897ab0f5df22fe3fecfcfe59eeb14fdfe05b3d0b028aecce978d1ca",
     "1e07ae875c2136f9a504d28e0a2aa2c3ef22814fd0bdf4e88ba6708a31d3724c",

@@ -79,6 +79,10 @@ def guarded_switch(image,ops):
             return
         for _,op,arg in ops[i+1:branch]:
             dst=arg.split(',')[0]
+            # MSVC can pop the x87 stack between CMP and JA. This exact
+            # register form leaves both the integer index and EFLAGS intact.
+            if (op,arg)==('fstp','st(0)'):
+                continue
             if op=='mov' and dst.startswith('dword ptr ['):
                 continue
             if op not in ('mov','push','pop') or not re.fullmatch('e[abcd]x|e[sd]i|ebp',dst):

@@ -2720,5 +2720,24 @@
     "kind": "havok-force-controller",
     "sourceRva": "0x000755C9",
     "evidence": "Stage 23 traverses the controller list at 004755C9. Verify both constructors and the NiRTTI of bhkForceController for slots 0, 1 and 21."
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "Ambush enters 008EFB91 via 008EFB8A. Three EAX selectors compare against 3, pop ST(0) without changing EFLAGS, then branch above range before the four-way indirect jump.",
+    "guardsAndSites": [
+      [
+        "0x004EFB7F",
+        "0x004EFB8A"
+      ],
+      [
+        "0x004EFFDF",
+        "0x004EFFEA"
+      ],
+      [
+        "0x00509B79",
+        "0x00509B84"
+      ]
+    ],
+    "sha256": "187a9947b0c165870373f6c5187836ae1296c1bd9673d7a87c5c78c88709f7c0"
   }
 ]

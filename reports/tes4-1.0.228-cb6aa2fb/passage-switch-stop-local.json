@@ -1,0 +1,136 @@
+{
+  "mode": "Node, simulated display, private ESS, 1.0.228",
+  "wasmSha256": "e5c470665ea76f4466ad9839d8186977e867f79aa3062c9cd728e8a824e54a09",
+  "firstWasmSha256": "13db42511b4979904a30bfe6741ebec87c8880115f1facdb979126eb0293fec1",
+  "first": {
+    "sceneSwaps": 3774,
+    "stages": [
+      {
+        "n": 2524,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 2984,
+        "cg": 20,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 1096,
+    "sampleMs": 99253.54,
+    "playsSinceCheckpoint": 122,
+    "musicPackets": 141,
+    "lastGuardPositions": [
+      [
+        43,
+        2184,
+        -642
+      ],
+      [
+        47,
+        2279,
+        -642
+      ],
+      [
+        45,
+        1971,
+        -642
+      ],
+      [
+        21,
+        2098,
+        -642
+      ]
+    ]
+  },
+  "continued": {
+    "sceneSwaps": 815,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 193,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 587,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 635,
+        "cg": 23,
+        "mq": 10
+      },
+      {
+        "n": 684,
+        "cg": 24,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 675,
+    "sampleMs": 50860.07,
+    "playsSinceCheckpoint": 471,
+    "musicPackets": 52,
+    "lastGuardPositions": [
+      [
+        -178,
+        3287,
+        -834
+      ],
+      [
+        18,
+        2655,
+        -706
+      ],
+      [
+        -107,
+        2566,
+        -706
+      ],
+      [
+        84,
+        2217,
+        -642
+      ]
+    ]
+  },
+  "positionDelta": 0.08407,
+  "quicksaveReadBytes": 641912,
+  "backupBytes": 640482,
+  "newAutosaveBytes": 662516,
+  "backupMatches": true,
+  "quickUnchanged": true,
+  "rotationSwap": 706,
+  "walkPolls": 549,
+  "waypoints": 10,
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x8efb91",
+    "site": "0x8efb91",
+    "esp": "0x51ff1d8",
+    "thread": 1,
+    "registers": [
+      0,
+      0,
+      "0x3c87fcba",
+      "0x14bab228",
+      "0x51ff1d8",
+      0,
+      "0x51ff2b0",
+      "0xb52508"
+    ],
+    "siteRva": "0x4efb91",
+    "candidates": []
+  },
+  "stack": [
+    "0x107eca8c",
+    "0x2d034300",
+    "0x13956a14",
+    "0x1395cf30"
+  ]
+}
