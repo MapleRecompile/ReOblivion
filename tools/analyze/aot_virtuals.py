@@ -612,6 +612,16 @@ def scene_releases(image,rows,ins):
                 'changed scene release store')
         if kind=='crt':
             verify_destructor(image,q,t+BASE)
+        elif kind=='reference-array':
+            # The mapped non-deleting form has the same vptr, element
+            # release and CRT iterator as this inlined deleting variant.
+            require((t,p,q)==(0x63af8c,0x301755,0x301c70) and
+                    [ins(r) for r in (0x301750,0x301764,0x30176a,0x30176d,0x301773)]==[
+                        ('mov','eax, dword ptr [ecx + 4]'),('push','0x6d1500'),('push','4'),
+                        ('call','0x960a9e'),('call','0x401ec0')] and
+                    hashlib.sha256(image.data[q:q+69]).hexdigest()==
+                    '47ab9e4b9239201096386cbcd2be7798bc19e3fa97e1e90e0a127ef47be88be5',
+                    'changed reference array deleting destructor')
         else:
             require(kind=='aligned' and inside(TEXT,q,44),'invalid scene release kind')
             body=image.data[q:q+44]

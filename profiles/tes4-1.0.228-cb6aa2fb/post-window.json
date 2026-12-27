@@ -2969,7 +2969,7 @@
   },
   {
     "kind": "scene-releases",
-    "evidence": "Stage 28 releases bhkAvoidBox at 0071D0DC. Verify the scalar deleting thunk, mapped vptr store and original table restore for each CRT or inline aligned release. Rows are table, store and method RVAs plus allocator.",
+    "evidence": "Stage 28 releases bhkAvoidBox at 0071D0DC. Verify the scalar deleting thunk, mapped vptr store and original table restore for each CRT or inline aligned release. Rows are table, store and method RVAs plus cleanup kind. The exterior slot at 00A3AF8C inlines the reference array iterator seen in 00701750 before testing the scalar deletion flag.",
     "tables": [
       ["0x006378E0", "0x002D2F45", "0x002D4220", "crt"],
       ["0x006389E4", "0x002E1418", "0x002E1CE0", "crt"],
@@ -2984,6 +2984,7 @@
       ["0x0063AA10", "0x002FD278", "0x002FDA60", "crt"],
       ["0x0063ABB8", "0x002FEAE4", "0x002FEA80", "crt"],
       ["0x0063AF80", "0x00302657", "0x00301D10", "crt"],
+      ["0x0063AF8C", "0x00301755", "0x00301C70", "reference-array"],
       ["0x0063B14C", "0x003034AE", "0x00303B70", "crt"],
       ["0x0063B168", "0x00303472", "0x00303B90", "crt"],
       ["0x0063B188", "0x003039CE", "0x00303C40", "crt"],

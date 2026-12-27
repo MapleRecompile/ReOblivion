@@ -515,12 +515,13 @@ class GapScan(unittest.TestCase):
         cleanup=next(b['tables'] for b in json.loads((pe.CONFIG/'post-window.json').read_bytes())
                      if b['kind']=='scene-releases')
         entries=scene_releases(image,cleanup,ins)
-        self.assertEqual(len(entries),62)
+        self.assertEqual(len(entries),63)
+        self.assertEqual(entries[0x301c70],0x301755)
         self.assertFalse(set(entries)-set(starts))
-        for at in (0x31d0dc,0x31aaac,0x5ca7b5):
+        for at in (0x31d0dc,0x31aaac,0x5ca7b5,0x301755,0x301764,0x30176d):
             with self.subTest(site=at),self.assertRaises(ValueError):
                 scene_releases(image,cleanup,lambda r:('nop','') if r==at else ins(r))
-        for at in (0x63b2e0,0x304df2,0x3050d4,0x3050e6,0x3050ed,0x3050f2,0x3050fa):
+        for at in (0x63af8c,0x301c7a,0x301c88,0x301c9f,0x301cb4,0x63b2e0,0x304df2,0x3050d4,0x3050e6,0x3050ed,0x3050f2,0x3050fa):
             data=bytearray(image.data)
             data[at]^=1
             with self.subTest(offset=at),self.assertRaises(ValueError):

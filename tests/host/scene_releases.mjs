@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {bytes,dest,get,put,r,rt,w} from './stream_fixture.mjs';
+import {bytes,dest,get,put,r,rt,w,slot,releases} from './stream_fixture.mjs';
 
 const seeds=JSON.parse(await readFile('profiles/tes4-1.0.228-cb6aa2fb/post-window.json'));
 const {tables}=seeds.find(s=>s.kind==='scene-releases');
@@ -11,9 +11,32 @@ function resume(popped) {
   r.set(saved);
   r[4]+=4+popped;
 }
-assert.equal(tables.length,62);
+assert.equal(tables.length,63);
 for (const [table,,entry,kind] of tables) for (const flag of [0,1]) {
   const pc=Number(entry)+0x400000;
+  if (kind==='reference-array') {
+    const header=obj+48,child=obj+96,shared=obj+112,last=obj+128;
+    for (const size of [0,4]) {
+      bytes.fill(0,obj,obj+144);
+      put(obj,Number(table)+0x400000);
+      if (size) {
+        put(obj+4,header+4);
+        put(header,size);
+        [child,0,shared,last].forEach((p,i)=>put(header+4+4*i,p));
+        // Slot zero is called only after the reference count reaches
+        // zero. Use this same mapped null-array thunk for the two leaves.
+        for (const p of [child,last]) {put(p,get(obj));put(p+4,1);}
+        put(shared+4,2);
+        releases.push(last,child,header);
+      }
+      if (flag) releases.push(obj);
+      assert.equal(slot(obj,0,flag),obj);
+      assert.equal(get(obj),0xa3af8c);
+      assert.equal(releases.length,0);
+      assert.deepEqual([get(child+4),get(shared+4),get(last+4)],[0,size?1:0,0]);
+    }
+    continue;
+  }
   const aligned=kind==='aligned';
   for (const adjustment of aligned?[1,7,16]:[0]) {
     put(obj,Number(table)+0x400000);
@@ -62,4 +85,4 @@ for (const flag of [0,1]) {
   }
   assert.deepEqual([returned,r[0],r[4],get(obj),frees],[true,obj,sp+8,0x9fba10,flag]);
 }
-console.log('59 CRT and 3 aligned release wrappers plus full bhkAvoidBox cleanup passed');
+console.log('59 CRT, 1 reference array and 3 aligned release wrappers plus full bhkAvoidBox cleanup passed');
