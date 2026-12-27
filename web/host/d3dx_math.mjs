@@ -1,6 +1,7 @@
 // D3DX9 uses row vectors and row-major storage. Inputs and outputs are
 // unaligned guest floats. Use a scratch view to reinterpret argument bits.
-export const mathWords=new Map([['D3DXMatrixRotationYawPitchRoll',4],['D3DXMatrixTranspose',2]]);
+export const mathWords=new Map([['D3DXMatrixRotationYawPitchRoll',4],['D3DXMatrixTranspose',2],
+  ['D3DXVec3TransformNormal',3],['D3DXVec3Normalize',2]]);
 
 export function mathImports(view) {
   const bits=new DataView(new ArrayBuffer(4));
@@ -13,6 +14,28 @@ export function mathImports(view) {
     return p>=65536 && p+n<=view.byteLength && (!frame || p+n<=frame.start || p>=frame.end);
   }
   return function call(name,[out,a,b,c],frame) {
+    if (name==='D3DXVec3TransformNormal' || name==='D3DXVec3Normalize') {
+      if (!writable(out,12,frame) || a<65536 || a+12>view.byteLength) return 0;
+      const x=view.getFloat32(a,true),y=view.getFloat32(a+4,true),z=view.getFloat32(a+8,true);
+      let u,v,w;
+      if (name==='D3DXVec3TransformNormal') {
+        // A direction has w=0. Finish all reads before any aliased write.
+        if (b<65536 || b+64>view.byteLength) return 0;
+        u=x*view.getFloat32(b,true)+y*view.getFloat32(b+16,true)+z*view.getFloat32(b+32,true);
+        v=x*view.getFloat32(b+4,true)+y*view.getFloat32(b+20,true)+z*view.getFloat32(b+36,true);
+        w=x*view.getFloat32(b+8,true)+y*view.getFloat32(b+24,true)+z*view.getFloat32(b+40,true);
+      } else {
+        const length=Math.sqrt(x*x+y*y+z*z);
+        const scale=length===0?0:1/length;
+        u=x*scale;
+        v=y*scale;
+        w=z*scale;
+      }
+      view.setFloat32(out,u,true);
+      view.setFloat32(out+4,v,true);
+      view.setFloat32(out+8,w,true);
+      return out;
+    }
     if (!writable(out,64,frame)) return 0;
     if (name==='D3DXMatrixTranspose') {
       if (a<65536 || a+64>view.byteLength) return 0;

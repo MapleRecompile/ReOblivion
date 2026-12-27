@@ -62,3 +62,31 @@ test('transpose snapshots overlapping data without quieting NaNs',()=>{
   assert.equal(call('D3DXMatrixTranspose',[out,mem.length-63]),0);
   assert.deepEqual(mem,original);
 });
+
+const transform='D3DXVec3TransformNormal',normalize='D3DXVec3Normalize';
+test('direction transform ignores translation, supports aliasing and leaves length intact until normalized',()=>{
+  const {mem,call,write,read}=fixture();
+  const m=out+75;
+  for (const target of [out,out+4,m+4,mem.length-12]) {
+    write(out,[2,-1,3]);
+    write(m,[1,2,3,9, 4,5,6,9, 7,8,9,9, 900,800,700,1]);
+    assert.equal(call(transform,[target,out,m]),target);
+    assert.deepEqual(read(target,3),[19,23,27]);
+    assert.equal(call(normalize,[target,target]),target);
+    close(read(target,3),[19,23,27].map(x=>x/Math.sqrt(1619)));
+  }
+  write(out,[0,0,0]);
+  assert.equal(call(normalize,[out,out]),out);
+  assert.deepEqual(read(out,3),[0,0,0]);
+});
+
+test('direction helpers reject truncated buffers and protected outputs before writing',()=>{
+  const {mem,call}=fixture();
+  for (const [name,rest] of [[transform,[out+60]],[normalize,[]]]) {
+    for (const args of [[0,out],[mem.length-11,out],[out,0],[out,mem.length-11]])
+      assert.equal(call(name,[...args,...rest]),0);
+    assert.equal(call(name,[out,out+60,...rest],{start:out+11,end:out+16}),0);
+  }
+  assert.equal(call(transform,[out,out,mem.length-63]),0);
+  assert.ok(mem.every(x=>x===0xcc));
+});
