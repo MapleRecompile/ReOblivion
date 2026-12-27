@@ -28,3 +28,22 @@ test('only the observed in-process graph request gets a class-not-registered res
   for (let i=1;i<32;i++) assert.equal(call(args).eax,0x80040154);
   assert.ok(call(args).pending);
 });
+
+test('long traces require genuine frame progress to extend the graph retry window',()=>{
+  const guest=new Uint8Array(0x90000),cls=0x10000,iid=cls+16;
+  const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000}}};
+  guest.set(Buffer.from('b3eb36e44f52ce119f530020af0ba770','hex'),cls);
+  guest.set(Buffer.from('a968a856d40ace11b03a0020af0ba770','hex'),iid);
+  let frame=0;
+  const {provider,events}=unavailableGraph(guest,layout,()=>frame);
+  const call=()=>provider.call('CoCreateInstance',[cls,0,1,iid,iid+16],1);
+  for (let i=0;i<32;i++) assert.equal(call().eax,0x80040154);
+  assert.equal(call().pending,'COM activation limit');
+  frame=1;
+  assert.equal(call().eax,0x80040154);
+  frame=0;
+  for (let i=1;i<32;i++) assert.equal(call().eax,0x80040154);
+  assert.equal(call().pending,'COM activation limit');
+  for (frame=2;events.length<512;frame++) assert.equal(call().eax,0x80040154);
+  assert.equal(call().pending,'COM activation limit');
+});

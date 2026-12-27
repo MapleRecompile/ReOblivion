@@ -1,0 +1,249 @@
+{
+  "wasmSha256": "e73bee485eab8b8e0fd9385fe70f3bde3251d1a999e160f342d966bb1857acb1",
+  "reason": "unmapped",
+  "steps": [
+    {
+      "index": 1,
+      "draws": 588,
+      "programs": 531,
+      "graph": 5,
+      "menus": [
+        1004,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "draws": 588,
+      "programs": 5310,
+      "graph": 13,
+      "menus": [
+        1004,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 20,
+      "draws": 588,
+      "programs": 10620,
+      "graph": 23,
+      "menus": [
+        1004,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 30,
+      "draws": 588,
+      "programs": 15930,
+      "graph": 33,
+      "menus": [
+        1004,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 40,
+      "draws": 588,
+      "programs": 21240,
+      "graph": 43,
+      "menus": [
+        1004,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 50,
+      "draws": 588,
+      "programs": 26550,
+      "graph": 53,
+      "menus": [
+        1004,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    }
+  ],
+  "swaps": 50,
+  "menus": [
+    {
+      "menuId": 1002,
+      "bound": [
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "menuId": 1046,
+      "bound": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "menuId": 1023,
+      "bound": [
+        9,
+        1,
+        2,
+        3,
+        4,
+        5,
+        11,
+        12,
+        13,
+        23,
+        31,
+        32,
+        41,
+        42,
+        46,
+        47,
+        48,
+        61,
+        62,
+        63
+      ]
+    },
+    {
+      "menuId": 1022,
+      "bound": [
+        9,
+        10,
+        11,
+        12
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "table": "0xa29ab4",
+      "menuId": 1036
+    },
+    {
+      "table": "0xa2a174",
+      "menuId": 1003
+    }
+  ],
+  "pc": "0x776190",
+  "caller": "0x776190",
+  "stack": [
+    "0x728402",
+    "0x51ff344",
+    "0x51ff340",
+    "0x10214f1c",
+    "0x14a57134",
+    "0x1076e818",
+    "0x14a57134",
+    "0x51ff4f4"
+  ],
+  "indirect": [
+    {
+      "ptr": "0x27eb08c0",
+      "base": "0xa423f8",
+      "offset": 128
+    }
+  ],
+  "regs": [
+    "0xa423f8",
+    "0x27eb08c0",
+    "0x51ff344",
+    "0x27eb08c0",
+    "0x51ff324",
+    "0x14b39cf4",
+    "0x14a57134",
+    "0x14b39d18"
+  ],
+  "frames": 26550,
+  "worldFX": 25,
+  "graph": 54,
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene"
+}

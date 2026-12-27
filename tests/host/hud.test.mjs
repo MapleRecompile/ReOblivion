@@ -87,3 +87,18 @@ test('inventory and sparse map bindings require live children and matching ident
   put(a+16,b);
   assert.deepEqual(snapshot(),[{menuId:1023,bound:[]}]);
 });
+
+test('unknown menu tables report candidate IDs only after reciprocal root validation',()=>{
+  const guest=new Uint8Array(0x20000),mem=new DataView(guest.buffer);
+  const put=(p,v)=>mem.setUint32(p,v,true);
+  const root=0x11000,menu=0x12000,pool={base:root,size:0x48},unknown=new Map();
+  put(root,0xa273ac);
+  put(root+0x44,menu);
+  put(menu,0xa00000);
+  put(menu+32,9999);
+  assert.deepEqual(menuSnapshot(guest,[pool],false,unknown),[]);
+  assert.equal(unknown.size,0);
+  put(menu+4,root);
+  assert.deepEqual(menuSnapshot(guest,[pool,pool],false,unknown),[]);
+  assert.deepEqual([...unknown],[[menu,{menuId:9999,table:0xa00000}]]);
+});

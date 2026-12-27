@@ -665,6 +665,17 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual(report['io']['warmReadBytes'],0)
         self.assertLessEqual(report['maxRange'],128*1024)
 
+    def test_transform_range_capture(self):
+        trace=json.loads((REPORT/'scene-transform-range.json').read_bytes())
+        self.assertEqual(trace['wasmSha256'],recorded('scene-batched-24')['engine']['wasmSha256'])
+        self.assertEqual((trace['swaps'],trace['frames']),(50,50*531))
+        self.assertEqual((trace['reason'],trace['pc'],trace['stack'][0]),('unmapped','0x776190','0x728402'))
+        self.assertEqual(trace['indirect'][0],dict(ptr=trace['regs'][1],base='0xa423f8',offset=128))
+        for row in trace['steps']:
+            self.assertIn(dict(table='0xa29ab4',menuId=1036),row['candidates'])
+            self.assertIn(dict(table='0xa2a174',menuId=1003),row['candidates'])
+            self.assertEqual(row['programs'],row['index']*531)
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

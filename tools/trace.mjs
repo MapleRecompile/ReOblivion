@@ -27,6 +27,8 @@ const replay=process.argv.includes('--replay-strip');
 const traceScene=process.argv.includes('--trace-scene');
 const linkScene=process.argv.includes('--link-scene');
 const profileScene=process.argv.includes('--profile-scene');
+const followScene=process.argv.includes('--follow-scene');
+if (followScene && (!linkScene || profileScene)) throw Error('--follow-scene needs --link-scene without profiling');
 if (profileScene && !linkScene) throw Error('--profile-scene needs --link-scene');
 if (linkScene && !traceScene) throw Error('--link-scene needs --trace-scene');
 if (traceScene && (!worldRun || replay)) throw Error('--trace-scene needs --trace-new-game without --replay-strip');
@@ -64,7 +66,8 @@ const services=[];
 if (process.argv.includes('--unregistered-graph')) {
   if (!forms) throw Error('--unregistered-graph requires --trace-forms');
   const {unavailableGraph}=await import('./graph_fixture.mjs');
-  const {provider,events}=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
+  const {provider,events}=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout,
+    followScene?()=>build.sceneSwaps??0:undefined);
   services.push(provider);
   build.graphUnavailable=events;
 }
@@ -243,6 +246,20 @@ if (forms || process.argv.includes('--mock-renderer')) {
       lastDraw=frame.draws;
       build.presents++;
       pages.present();
+      if (followScene && frame.simulated?.backBuffer) {
+        const index=build.sceneSwaps=(build.sceneSwaps??0)+1;
+        const steps=build.sceneSteps??=[];
+        if (index===1 || index%10===0) {
+          const {startVA,endVA}=layout.regions.heap;
+          const candidates=new Map();
+          const menus=menuSnapshot(runtime.guest,[{base:Number(startVA),size:Number(endVA)-Number(startVA)}],
+            false,candidates);
+          steps.push({index,draws,programs:frame.simulated.draws,graph:build.graphUnavailable.length,
+            menus:menus.map(m=>m.menuId),candidates:[...candidates.values()]});
+        }
+        if (index===120) return {pending:'scene swap limit'};
+        return 0;
+      }
       if (profileScene && frame.simulated?.backBuffer) {
         if (!sampling) {
           sampling=true;
@@ -347,8 +364,10 @@ if (forms) {
   for (const [name,row] of Object.entries(readStats))
     row.pages64KiB=build.pageReuse.files[name.toLowerCase()]??0;
   const {startVA,endVA}=layout.regions.heap;
+  const candidates=followScene?new Map():undefined;
   const menus=menuSnapshot(runtime.guest,
-    [{base:Number(startVA),size:Number(endVA)-Number(startVA)}]);
+    [{base:Number(startVA),size:Number(endVA)-Number(startVA)}],false,candidates);
+  if (candidates) build.candidates=[...candidates.values()];
   build.hud=menus.filter(m=>m.menuId===1004);
   build.menus=menus.filter(m=>m.menuId!==1004);
 }

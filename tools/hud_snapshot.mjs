@@ -35,7 +35,7 @@ export function* menuBindings() {
     if (ids.length) yield [table,menuId,ids.slice()];
 }
 
-export function menuSnapshot(guest,pools,withRoot=false) {
+export function menuSnapshot(guest,pools,withRoot=false,unreviewed) {
   const mem=new DataView(guest.buffer,guest.byteOffset,guest.byteLength);
   const get=p=>mem.getUint32(p,true);
   const valid=(p,size)=>p>=0x10000 && p+size<=guest.length && !(p&3);
@@ -48,7 +48,11 @@ export function menuSnapshot(guest,pools,withRoot=false) {
       const root=base+i*4,menu=pool[i+17];
       if (!valid(menu,40) || get(menu+4)!==root) continue;
       const layout=layouts.get(get(menu));
-      if (!layout) continue;
+      if (!layout) {
+        // Candidate identities only, never infer fields from a different class.
+        if (unreviewed) unreviewed.set(menu,{table:get(menu),menuId:get(menu+32)});
+        continue;
+      }
       const [menuId,ids]=layout;
       if (get(menu+32)!==menuId || !valid(menu,40+ids.length*4)) continue;
       const children=new Set(),bound=[];
