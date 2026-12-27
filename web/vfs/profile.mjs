@@ -185,7 +185,10 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
         // from Data/Sound. Resolve the exact directory, never an alias.
         const fx=['fx','sound\\fx'].some(name=>
           path===root+'\\'+name || path.startsWith(root+'\\'+name+'\\'));
-        if (directory && mount && (fx || path.startsWith(root+'\\data\\'))) {
+        // The exterior loader probes Textures\ before Data\Textures\.
+        // Resolve metadata only, preserving the game's own fallback order.
+        const textureDir=path===root+'\\textures' || path.startsWith(root+'\\textures\\');
+        if (directory && mount && (fx || textureDir || path.startsWith(root+'\\data\\'))) {
           const rel=path.slice(root.length+1);
           return mount.has(rel) && mount.stat(rel).directory?{eax:16}:{eax:0xffffffff,error:3};
         }

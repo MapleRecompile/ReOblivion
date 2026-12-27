@@ -262,3 +262,20 @@ test('fresh player autosave queries stay within the Saves directory and never pr
     assert.ok(attr(p).pending,p);
   }
 });
+
+test('sewer exit texture directory probes do not expose mod directories at the install root',async()=>{
+  const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
+  const path='Data/Textures/Landscape/LOD/test.dds';
+  const mount=mountReadOnly([{id:'mod',source:{files:[{path,bytes:8}],
+    readAt(){throw Error('metadata only');}}}],1);
+  const {kernel,put}=fixture({mount});
+  const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);
+  for (const name of ['Textures\\','./Textures/Landscape/','tExtures/Landscape/LOD/']) {
+    assert.deepEqual(attr(name),{eax:0xffffffff,error:3});
+    assert.deepEqual(attr('Data/'+name.replace('./','')),{eax:16});
+  }
+  assert.deepEqual(attr(path),{eax:32});
+  assert.deepEqual(attr(path+'/'),{eax:0xffffffff,error:3});
+  for (const name of ['Textures2/','Textures/../Data/','Textures//','Z:/Textures/'])
+    assert.ok(attr(name).pending);
+});
