@@ -129,6 +129,10 @@ if (process.argv.includes('--pit-gear')) {
 const restoreDungeon=process.argv.includes('--restore-dungeon');
 const fromHall=process.argv.includes('--from-hall');
 if (fromHall && (!restoreDungeon || process.argv.includes('--magic-walk'))) throw Error('expected lower hall Continue');
+const cavern=process.argv.includes('--cavern-walk')?
+  (await import('./cavern_input.mjs')).cavernWalk(JSON.parse(process.env.REOBLIVION_CAVERN_PATH)):null;
+if (cavern && !fromHall) throw Error('cavern walk requires --from-hall');
+if (cavern) build.cavern=cavern.record;
 const magic=process.argv.includes('--magic-walk')?(await import('./magic_input.mjs')).magicWalk():null;
 if (magic && !restoreDungeon) throw Error('--magic-walk requires --restore-dungeon');
 if (magic) build.magic=magic.record;
@@ -167,7 +171,7 @@ if (dungeon) {
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,cavern,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
@@ -256,6 +260,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
           offscreen:!!surface,rect:rect?[0,4,8,12].map(i=>readWord(rect+i)):null};
       }
       const result=clear(...args);
+      if (build.cavern && !surface && flags===1 && color===0x171814) {
+        build.cavern.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
+        build.cavern.fogClears=(build.cavern.fogClears??0)+1;
+      }
       if (build.dungeon && !surface && flags===1 && color===0x181a15) {
         build.dungeon.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
         build.dungeon.fogClears=(build.dungeon.fogClears??0)+1;

@@ -1,0 +1,212 @@
+{
+  "mode": "Node, simulated display, Imperial Substructure Continue, 1.0.228",
+  "sourceWasmSha256": "1a3a43d396178f6a70058f4eff87d28c7ca1a072a0fc585b2ba4a9d51d79d4de",
+  "wasmSha256": "b2956854f2d34c77078628cdf29c889308b5c4d5056d2e7a6df65181077a4d72",
+  "quicksaveReadBytes": 685796,
+  "unchangedFiles": 4,
+  "sampledFrames": 4500,
+  "maxPositionDelta": 0.06709,
+  "state": {
+    "n": 100,
+    "id": "0x22ff6",
+    "back": "0x2485c",
+    "player": [
+      -2403.568115234375,
+      4063.42333984375,
+      -388.06591796875
+    ],
+    "mq": 52,
+    "cg": 30,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52
+    ],
+    "kills": 10,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      }
+    ],
+    "dead": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "audibleLoopStarts": 3,
+  "musicPackets": 77,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2651,
+    "samplePages": 557,
+    "peakPages": 36,
+    "peakAt": 3941,
+    "peak60Pages": 465,
+    "peak60Start": 3921,
+    "zeroDemandIntervals": 4404
+  },
+  "travel": {
+    "grid": "0x00038177",
+    "waypoints": 58,
+    "walkPolls": 3499,
+    "slope": 1896,
+    "door": "0x000381B8",
+    "down": 3936,
+    "up": 3938,
+    "range": 94.21,
+    "cell": "0x000380BD",
+    "reverseDoor": "0x0003816D",
+    "loading": 3939,
+    "entered": 3938,
+    "hud": 4042,
+    "firstFog": 3980,
+    "fogClears": 461,
+    "finalPosition": [
+      -365.17,
+      -12.92,
+      36.71
+    ]
+  },
+  "tutorials": [
+    {
+      "stage": 72,
+      "opened": 2525,
+      "clicked": 2585,
+      "closed": 2598
+    },
+    {
+      "stage": 76,
+      "opened": 3268,
+      "clicked": 3328,
+      "closed": 3346
+    }
+  ],
+  "combat": {
+    "rats": [
+      {
+        "ref": "0x00159838",
+        "attacks": [
+          861,
+          879,
+          897
+        ],
+        "dying": 910,
+        "effect": {
+          "n": 909,
+          "frames": 34056,
+          "active": 33066,
+          "peak": 32579,
+          "offset": 0,
+          "endedAt": 940,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 772.96
+        }
+      },
+      {
+        "ref": "0x00038174",
+        "attacks": [
+          2493,
+          2511,
+          2607
+        ],
+        "dying": 2620,
+        "effect": {
+          "n": 2619,
+          "frames": 34056,
+          "active": 33066,
+          "peak": 32579,
+          "offset": 0,
+          "endedAt": 2636,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 775.32
+        }
+      }
+    ],
+    "killDelta": 2
+  },
+  "doorAudio": {
+    "open": {
+      "n": 3936,
+      "frames": 62080,
+      "active": 59996,
+      "peak": 23197,
+      "offset": 0,
+      "endedAt": 4040,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 5679.93
+    },
+    "close": {
+      "n": 3979,
+      "frames": 24870,
+      "active": 24452,
+      "peak": 22932,
+      "offset": 0,
+      "endedAt": 4040,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 663.55
+    }
+  },
+  "doorPages": {
+    "keyToEntry": 3,
+    "entryThroughHUD": 462,
+    "afterHUD": 0
+  },
+  "reopened": {
+    "revisions": [
+      2,
+      4
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2668736,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

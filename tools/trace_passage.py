@@ -51,7 +51,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -60,6 +60,11 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     require(thief or not shaman,'shaman requires thief transfer')
     require(breach or not (thief or profile_container),'container trace requires breach walk')
     require(not breach or restore_gear,'breach walk requires restored gear')
+    env=dict(os.environ,REOBLIVION_SAVE_PROBE=work)
+    if cavern is not None:
+        require(from_hall,'cavern route requires west landing')
+        env['REOBLIVION_CAVERN_PATH']=json.dumps(cavern)
+        cmd.append('--cavern-walk')
     require(not from_hall or (restore_dungeon and not magic),'wrong hall checkpoint mode')
     require(not save_hall or hall,'saving requires hall walk')
     require(not hall or zombie,'hall walk requires ramp descent')
@@ -107,7 +112,7 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
             cmd.append('--save-gear')
     if scan:
         cmd.append('--scan-vtables')
-    result=subprocess.run(cmd,cwd=ROOT,env=dict(os.environ,REOBLIVION_SAVE_PROBE=work),
+    result=subprocess.run(cmd,cwd=ROOT,env=env,
                           stdout=subprocess.PIPE,timeout=1800)
     trace=json.loads(result.stdout)
     b=trace['build']

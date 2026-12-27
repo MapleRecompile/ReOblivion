@@ -11,7 +11,7 @@ from tools.passage_cache import digest, dungeon_checkpoint
 from tools.trace_passage import run, reopen, slots, number, page_demand, gear_sound, dungeon_rotation
 
 
-def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False):
+def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
@@ -29,7 +29,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     expected=before['zombie' if from_hall else 'dungeon']['save']['samples'][0]
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
-    duration=4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
+    duration=4500 if cavern else 4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
     require([r['n'] for r in rows]==[0,25,100] and
             [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=expected['mq'] if from_hall else 52)]
             and b['passage']['frames'][-1]['n']==duration,'missing dungeon observations')
@@ -80,6 +80,10 @@ def magic_summary(build):
     return dict(walkPolls=route['polls'],cast=casts[0],castPolls=route['castPolls'],effect=sound,
                 rat='0x00038819',targetedAt=target['n'],attacks=attacks,killed=killed,dead=died,
                 kills=rows[-1]['kills'],finalPosition=[round(trail[-1][k],2) for k in ('x','y','z')])
+
+
+# NPC_Rat_Death_01 through _04, 44.1 kHz mono.
+RAT_DEATH={(21445,20962,32768),(23707,23557,32768),(32143,32020,32579),(34056,33066,32579)}
 
 
 def death_sound(build,death,signatures,label):
@@ -176,8 +180,6 @@ def hall_summary(build):
                 'missing low health response')
         warning=dict(stage=72,opened=prompt['n'],clicked=clicks[-1][0],closed=closed)
     kills=[]
-    # NPC_Rat_Death_01 through _04, 44.1 kHz mono.
-    sounds={(21445,20962,32768),(23707,23557,32768),(32143,32020,32579),(34056,33066,32579)}
     for i,ref in enumerate([0x38172,0x38173,0x38171,0x38175,0x38176,0x38818],4):
         if initial['dead'][i] or not final['dead'][i]:
             continue
@@ -185,7 +187,7 @@ def hall_summary(build):
         died=next(r['n'] for r in states if r['n']>2200 and r['dead'][i])
         require(strikes and strikes[-1]<died and final['dead'][i]==2,'unconfirmed lower hall fight')
         kills.append(dict(ref=f'0x{ref:08X}',strikes=strikes,dying=died,
-                          effect=death_sound(build,died,sounds,'rat')))
+                          effect=death_sound(build,died,RAT_DEATH,'rat')))
     require(kills and final['kills']>=initial['kills']+len(kills) and
             len({k['effect']['n'] for k in kills})==len(kills),'missing hall kill credit')
     last=route['trail'][-1]
