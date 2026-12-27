@@ -1,0 +1,53 @@
+{
+  "mode": "Local image, logical pages from first Present after click through exterior HUD. Peak interval only, no HTTP or prefetch.",
+  "observations": [
+    {
+      "wasmSha256": "144e8af9ddb8ddf151d5bb2bea2f2b416073db07e29fb30ebfe3aa5a9e1e3604",
+      "click": 125,
+      "hud": 259,
+      "pages": 1760,
+      "peakAt": 229,
+      "peak": 261
+    },
+    {
+      "wasmSha256": "ad32fec233ae9d0bda7937d4a9cb9eb190de18c40f94d222ee013e84aea72728",
+      "click": 125,
+      "hud": 255,
+      "pages": 1821,
+      "peakAt": 229,
+      "peak": 261
+    },
+    {
+      "wasmSha256": "ad32fec233ae9d0bda7937d4a9cb9eb190de18c40f94d222ee013e84aea72728",
+      "click": 125,
+      "hud": 263,
+      "pages": 1794,
+      "peakAt": 231,
+      "peak": 261
+    }
+  ],
+  "pageBytes": 65536,
+  "commonPages": 261,
+  "archives": {
+    "data/oblivion - meshes.bsa": {
+      "pages": 27,
+      "runs": 8,
+      "uniqueContents": 27,
+      "encodedBytes": 1769472
+    },
+    "data/oblivion - sounds.bsa": {
+      "pages": 3,
+      "runs": 1,
+      "uniqueContents": 3,
+      "encodedBytes": 175966
+    },
+    "data/oblivion - textures - compressed.bsa": {
+      "pages": 231,
+      "runs": 24,
+      "uniqueContents": 231,
+      "encodedBytes": 15133875
+    }
+  },
+  "uniqueContents": 261,
+  "encodedBytes": 17079313
+}

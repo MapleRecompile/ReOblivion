@@ -1,0 +1,164 @@
+{
+  "mode": "Offline page service model, no HTTP, no merged reads, index assumed resident",
+  "door": "0x0004BED7",
+  "cell": "0x00005E3D",
+  "sourceWasm": [
+    "ad32fec233ae9d0bda7937d4a9cb9eb190de18c40f94d222ee013e84aea72728",
+    "ad32fec233ae9d0bda7937d4a9cb9eb190de18c40f94d222ee013e84aea72728"
+  ],
+  "observedPages": [
+    1820,
+    1761
+  ],
+  "commonPages": 1680,
+  "archivePages": {
+    "data/oblivion - sounds.bsa": 53,
+    "data/oblivion.esm": 12,
+    "data/oblivion - textures - compressed.bsa": 1341,
+    "data/music/explore/atmosphere_01.mp3": 2,
+    "data/oblivion - meshes.bsa": 353
+  },
+  "uniquePages": 1761,
+  "encodedBytes": 114725569,
+  "trials": [
+    {
+      "profile": "economy",
+      "rttMs": 150,
+      "leadMs": 3000,
+      "none": {
+        "serviceMs": 218870,
+        "prefetchBytes": 0,
+        "readyBytes": 0,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 588747
+      },
+      "adjacent": {
+        "serviceMs": 218538,
+        "prefetchBytes": 174197,
+        "readyBytes": 174197,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 588747
+      },
+      "previous": {
+        "serviceMs": 218538,
+        "prefetchBytes": 174197,
+        "readyBytes": 174197,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 588747
+      },
+      "geometry": {
+        "serviceMs": 218495,
+        "prefetchBytes": 196608,
+        "readyBytes": 196608,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 588747
+      },
+      "soundMesh": {
+        "serviceMs": 218538,
+        "prefetchBytes": 174197,
+        "readyBytes": 174197,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 588747
+      }
+    },
+    {
+      "profile": "balanced",
+      "rttMs": 80,
+      "leadMs": 3000,
+      "none": {
+        "serviceMs": 54760,
+        "prefetchBytes": 0,
+        "readyBytes": 0,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 2161611
+      },
+      "adjacent": {
+        "serviceMs": 54651,
+        "prefetchBytes": 1301699,
+        "readyBytes": 228678,
+        "lateBytes": 0,
+        "unusedBytes": 1073021,
+        "peakIssuedBytes1s": 2161611
+      },
+      "previous": {
+        "serviceMs": 54189,
+        "prefetchBytes": 1263921,
+        "readyBytes": 1198385,
+        "lateBytes": 0,
+        "unusedBytes": 65536,
+        "peakIssuedBytes1s": 2161611
+      },
+      "geometry": {
+        "serviceMs": 54198,
+        "prefetchBytes": 1308986,
+        "readyBytes": 1112378,
+        "lateBytes": 65536,
+        "unusedBytes": 131072,
+        "peakIssuedBytes1s": 2161819
+      },
+      "soundMesh": {
+        "serviceMs": 54147,
+        "prefetchBytes": 1285327,
+        "readyBytes": 1285327,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 2161611
+      }
+    },
+    {
+      "profile": "fast",
+      "rttMs": 30,
+      "leadMs": 3000,
+      "none": {
+        "serviceMs": 27370,
+        "prefetchBytes": 0,
+        "readyBytes": 0,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 4259605
+      },
+      "adjacent": {
+        "serviceMs": 27315,
+        "prefetchBytes": 2056809,
+        "readyBytes": 228678,
+        "lateBytes": 0,
+        "unusedBytes": 1828131,
+        "peakIssuedBytes1s": 4259605
+      },
+      "previous": {
+        "serviceMs": 26931,
+        "prefetchBytes": 2039684,
+        "readyBytes": 1843076,
+        "lateBytes": 0,
+        "unusedBytes": 196608,
+        "peakIssuedBytes1s": 4259605
+      },
+      "geometry": {
+        "serviceMs": 26902,
+        "prefetchBytes": 2095418,
+        "readyBytes": 1964346,
+        "lateBytes": 0,
+        "unusedBytes": 131072,
+        "peakIssuedBytes1s": 4259605
+      },
+      "soundMesh": {
+        "serviceMs": 26953,
+        "prefetchBytes": 2060136,
+        "readyBytes": 1749732,
+        "lateBytes": 0,
+        "unusedBytes": 310404,
+        "peakIssuedBytes1s": 4258763
+      }
+    }
+  ],
+  "exitClick": [
+    125,
+    125
+  ]
+}
