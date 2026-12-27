@@ -72,9 +72,15 @@ export function programLayout(translator,vs,ps,elements,streams,state) {
   // VS 1.1 uses implicit input semantics from D9WG. As with VS 2,
   // require an unambiguous declaration and a direct varying link.
   const supportedVertex=v.version.major===2 || (v.version.major===1 && v.version.minor===1);
-  if (v.kind!=='vertex' || p.kind!=='pixel' || !supportedVertex || p.version.major!==2 ||
+  // The inventory background uses PS 1.3 with two interpolated UVs.
+  // D9WG emits r0 as the sole color result for PS 1.x, so reflection
+  // contains no explicit oC register for that model.
+  const supportedPixel=p.version.major===1 && p.version.minor===3
+    ?p.colorOutputs.length===0
+    :p.version.major===2 && p.colorOutputs.length===1 && p.colorOutputs[0]===0;
+  if (v.kind!=='vertex' || p.kind!=='pixel' || !supportedVertex || !supportedPixel ||
       v.samplers.length || p.samplers.some(s=>!['2d','cube'].includes(s.type)||s.depth) ||
-      p.colorOutputs.length!==1 || p.colorOutputs[0]!==0 || p.writesDepth)
+      p.writesDepth)
     throw Error('unsupported shader pair');
   const link=translator.linkShaderSemantics(v,p);
   if (!link.ok || link.link) throw Error(link.error??'shader specialization required');

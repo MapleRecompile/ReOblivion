@@ -171,3 +171,21 @@ test('the observed VS 1.1 and PS 2.1 pair consumes position and UV only',()=>{
   ps.result.reflection.version.major=1;
   assert.throws(resolve,/unsupported/);
 });
+
+test('inventory background accepts implicit PS 1.3 r0 only with a valid varying link',()=>{
+  const elements=[[0,0,2,0,0,0],[0,12,1,0,5,0]];
+  const inputs=[{usage:0,usageIndex:0,location:0},{usage:5,usageIndex:0,location:1}];
+  const vs={result:{reflection:{kind:'vertex',version:{major:1,minor:1},inputs,samplers:[]}}};
+  const base={kind:'pixel',version:{major:1,minor:3},colorOutputs:[],writesDepth:false,
+    samplers:[0,1].map(index=>({index,type:'2d',depth:false}))};
+  const t={linkShaderSemantics:()=>({ok:true,link:null})};
+  const resolve=changes=>programLayout(t,vs,{result:{reflection:{...base,...changes}}},
+    elements,[{slot:0,stride:20}],{indexSize:2,cull:1,compare:4,mask:7});
+  assert.deepEqual(resolve(),[{slot:0,arrayStride:20,attributes:[
+    {shaderLocation:0,offset:0,format:'float32x3'},{shaderLocation:1,offset:12,format:'float32x2'}]}]);
+  for (const bad of [{version:{major:1,minor:2}},{version:{major:2,minor:0}},
+                     {colorOutputs:[0]},{writesDepth:true},{samplers:[{type:'3d'}]}])
+    assert.throws(()=>resolve(bad),/unsupported shader pair/);
+  t.linkShaderSemantics=()=>({ok:false,error:'missing UV'});
+  assert.throws(()=>resolve(),/missing UV/);
+});
