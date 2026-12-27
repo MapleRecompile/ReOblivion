@@ -2239,6 +2239,28 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_message_replies(self):
+        from tools.export.refine import message_replies
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='menu-factory')
+        starts=sorted(int(s,16) for s in row['messageSites'])
+        lengths={0x108ff1:18,0x18d683:21}
+        mapping={pe.hx(a):dict(endRva=pe.hx(a+lengths.get(a,11))) for a in starts}
+        def verify(im,seed=row):
+            return message_replies(im,seed,original_instructions(im,starts,mapping))
+        replies=verify(image)
+        self.assertEqual((len(starts),len(replies)),(37,25))
+        self.assertTrue({0x19fff0,0x1a0df0,0x1c3e10,0x1c46d0}<=replies.keys())
+        for at in (starts[0]+1,starts[0]+5,starts[0]+7,0x108ff1+8,0x18d683+8):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        with self.assertRaises(ValueError):
+            verify(image,dict(row,messageSitesSha256='0'*64))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_new_game_message(self):
         from tools.export.refine import new_game_message, verify_race_reply
         image,_,_=pe.load()

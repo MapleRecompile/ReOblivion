@@ -1,9 +1,14 @@
 // Exercise the real save/load click handlers with synthetic lists. Stop
-// before the shared message constructor. No dialogs or files are fabricated.
+// before constructing each dialog, then exercise its cancellation path.
 import assert from 'node:assert/strict';
-import {w,r,v,get,put,bytes,obj as menu,slot} from './stream_fixture.mjs';
+import {w,r,v,get,put,bytes,obj as menu,slot,cdecl} from './stream_fixture.mjs';
 
 const tile=menu+256,link=tile+64,trait=link+32,rows=trait+64,input=menu+2048;
+const registry=menu+4096,root=registry+256;
+put(0xabee6c,registry);
+v.setUint16(0xabee72,51,true);
+put(root,0xa273ac);
+put(root+0x44,menu);
 put(0xae14f0,input);
 put(0xad51d4,0);
 put(tile+0x18,link);
@@ -44,10 +49,19 @@ for (const [table,flag,onConfirm,onDelete] of [
     for (let n=0;n<200 && w.pc()!==0x56d020;n++)
       assert.equal(w.run(1),0,'unexpected stop at '+w.pc().toString(16));
     assert.equal(w.pc(),0x56d020);
-    assert.equal(get(r[4]+8),deleting?onDelete:onConfirm);
+    const reply=get(r[4]+8);
+    assert.equal(reply,deleting?onDelete:onConfirm);
     assert.equal(get(r[4]+12),1);
     if (load) assert.equal(get(menu+0x4c),menu+768);
     if (deleting || !load) assert.equal(get(menu+0x58),tile);
+
+    // Load uses button 2 to cancel. Save and both deletes use it to accept.
+    put(registry+4*(1038-1001),load?root:0);
+    put(registry+4*(1039-1001),load?0:root);
+    bytes[input+0xb0]=load && !deleting?2:1;
+    bytes[menu+flag]=1;
+    cdecl(reply);
+    assert.deepEqual([bytes[input+0xb0],bytes[menu+flag]],[0xff,0]);
   }
 }
-console.log('load and save selections, invalid rows, busy state and four confirmation callbacks passed');
+console.log('load and save selections, invalid rows, busy state and four cancellation callbacks passed');

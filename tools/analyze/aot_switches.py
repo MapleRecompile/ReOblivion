@@ -46,6 +46,12 @@ def extend_switches(image,graph,seed,ins,mapping):
     verified=[verify(image,start,site,ins) for start,site in sites]
     require(fingerprint(image,verified)==seed['sha256'],'changed switch targets or guards')
     forbidden={pc for start,site in sites for pc in range(start+1,site+1)}
+    if (0x1b199c,0x1b19a8) in sites:
+        # This recognized equality edge enters the selector with EDI=26.
+        require([ins(p) for p in (0x1b198d,0x1b1990,0x1b199c,0x1b19a1)]==[
+            ('cmp','edi, 0x1a'),('je','0x5b19a1'),('cmp','edi, 0x1a'),
+            ('movzx','eax, byte ptr [edi + 0x5b19f4]')],'changed menu equality edge')
+        forbidden.add(0x1b1990)
     constant=(0x2ab5,0x2ac1) in sites
     if constant:
         fixed_index_edge(ins,mapping)
@@ -57,6 +63,8 @@ def extend_switches(image,graph,seed,ins,mapping):
         require(not any(int(t,16) in forbidden and not
                     (t==row['endRva'] and row['exit']=='branch' and i==1)
                     for i,t in enumerate(row['targets'])),'original switch guard bypass')
+    if (0x1b199c,0x1b19a8) in sites:
+        forbidden.remove(0x1b19a1)
     reserved=set()
     for found,ranges in verified:
         for start,size in ranges:

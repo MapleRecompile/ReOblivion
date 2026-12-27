@@ -1009,6 +1009,32 @@ def menu_methods(image,constructors,row,ins):
     return methods
 
 
+def message_replies(image,row,ins):
+    # The second argument of the verified varargs message builder is a
+    # callback. Two callers set a global after pushing the text pointer.
+    stores={0x108ff1:('byte ptr [0xab5904], 0xff',7),
+            0x18d683:('dword ptr [0xae2710], 0x33',10)}
+    digest=hashlib.sha256()
+    entries={}
+    for addr in row['messageSites']:
+        site=int(addr,16)
+        target=word(image.data,site+1)-BASE
+        call=site+6
+        if site in stores:
+            operand,size=stores[site]
+            require(ins(call)==('mov',operand),'changed menu message store')
+            call+=size
+        require(inside(TEXT,target) and target%16==0 and
+                ins(site)==('push',hex(BASE+target)) and
+                ins(site+5) in [('push',r) for r in ('eax','ecx','edx','esi')] and
+                ins(call)==('call','0x56d020'),'bad message reply binding')
+        digest.update(image.data[site:call+5])
+        entries.setdefault(target,site)
+    require(len(entries)==25 and digest.hexdigest()==row['messageSitesSha256'],
+            'bad message reply table')
+    return entries
+
+
 def menu_slots(image,row,methods,ins):
     # menu_methods authenticates each factory, constructor, class hierarchy
     # and constant ID. Only the base Menu's 15 slots belong to this ABI.
@@ -2208,6 +2234,14 @@ def extend(image,mapping,seeds):
             new=extend_switches(image,g,batch,ins,mapping)
             require(not forbidden.intersection(new|g.direct),'overlapping or bypassed switch guard')
             forbidden.update(new)
+        if menus and 'messageSites' in menu_row:
+            for target,source in message_replies(image,menu_row,ins).items():
+                g.add(target,'message-reply',source)
+            g.walk()
+            require(not forbidden.intersection(g.direct),'message path bypasses switch guard')
+        if any(b=='0x001B19A8' for batch in batches for _,b in batch['guardsAndSites']):
+            incoming={p for p,(_,targets) in g.edges.items() if 0x1b19a1 in targets}
+            require(incoming=={0x1b1990,0x1b199f},'unexpected menu switch predecessor')
     require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')
     blocks=list(g.blocks())
     targets=g.known | {r for r,*_ in blocks}
