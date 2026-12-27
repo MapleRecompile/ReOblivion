@@ -64,20 +64,27 @@ export function scheduler(w,guest,locals,threads,critical,time) {
     if (wait?.failed) throw wait.error;
     next.wait=undefined;
   }
+  // Only successful synchronous imports can use the precomputed decision.
+  // Account for the live task list: CreateThread may have just grown it.
+  function completed(r,shouldYield) {
+    if (tasks.size>1 || current.suspended) {
+      current.pc=regs[8];
+      current.site=r.site;
+      current.esp=regs[4];
+      turns++;
+      if (shouldYield) turns=Infinity;
+    }
+    return r;
+  }
   function after(r) {
     const t=current;
     r.thread=t.id;
+    if (r.handled && r.reason===undefined) return completed(r,yieldAfter.has(r.symbol));
     if (tasks.size===1 && !t.suspended && r.reason!=='wait') return r;
     t.pc=regs[8];
     t.site=r.site;
     t.esp=regs[4];
     turns++;
-    // Most imports complete synchronously. Charge the turn and preserve
-    // the outgoing CPU context above even when no stop has to be processed.
-    if (r.handled && r.reason===undefined) {
-      if (yieldAfter.has(r.symbol)) turns=Infinity;
-      return r;
-    }
     if (r.reason==='returned' && t!==main) {
       const code=regs[0];
       if (t.esp!==t.end || get(locals.teb(t.id))!==0xffffffff || (w.flags()&0x400))
@@ -112,5 +119,5 @@ export function scheduler(w,guest,locals,threads,critical,time) {
                    address:wait.address,deadline:wait.deadline}};
     })};
   }
-  return {before,after,stats,current:()=>current};
+  return {before,after,completed,yields:symbol=>yieldAfter.has(symbol),stats,current:()=>current};
 }

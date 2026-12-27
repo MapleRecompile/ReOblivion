@@ -86,9 +86,9 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   mark?.('enter_and_init_tls');
   locals.attach(1,0);
   mark?.('attach');
-  const host=startupHost(w,table,{version,heaps,critical,modules,locals,
-    services:providers});
   const scheduling=threads?scheduler(w,guest,locals,threads,critical,time):undefined;
+  const host=startupHost(w,table,{version,heaps,critical,modules,locals,scheduling,
+    services:providers});
   const single=threads?null:{id:1,callbacks:callbackStack(w,guest,locals.teb(1))};
   const calls=new Map();
   // Both ends of the dynamic stub range are fixed when the module binds.
@@ -101,7 +101,11 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     if (!scheduling) return execute(budget,single);
     const idle=scheduling.before();
     if (idle) return idle;
-    const result=scheduling.after(execute(budget,scheduling.current()));
+    const event=execute(budget,scheduling.current());
+    // Only committed stdcall events already carry their scheduler thread.
+    // Callbacks, CPU queries, waits and other stops still go through after().
+    if (event.handled && event.reason===undefined && event.thread!==undefined) return event;
+    const result=scheduling.after(event);
     if (result.reason==='thread-exit') gui.retire(result.thread);
     return result;
   }

@@ -178,3 +178,37 @@ if (last && reason) {
   assert.equal('thread' in event,false);
   console.log('direct and legacy stop state agree at a stdcall boundary');
 }
+
+if (w.thread_prepare) {
+  // Arm one real import frame after each scheduler decision so that both
+  // threads use the live CPU window. Each successful return must charge
+  // exactly one turn, including the import that creates the second task.
+  let nextCall;
+  const driver={...w,run(budget) {
+    const [name,...args]=nextCall;
+    const stub=Number(imports.find(i=>i.name===name).stubVA);
+    regs[4]-=4*(1+args.length);
+    regs[8]=stub;
+    put(regs[4],0x6d22f1);
+    args.forEach((value,i)=>put(regs[4]+4+i*4,value));
+    return w.run(budget);
+  }};
+  const runtime=createRuntime(driver,{layout,imports});
+  function invoke(thread,name,...args) {
+    nextCall=[name,...args];
+    const event=runtime.step(1);
+    assert.equal(event.symbol,'kernel32.dll!'+name);
+    assert.equal(event.thread,thread);
+    assert.equal(event.next,0x6d22f1);
+    if (name==='GetCurrentThreadId') assert.equal(event.eax,thread);
+    return event;
+  }
+  const created=invoke(1,'CreateThread',0,0,entry,object,0,0);
+  for (let i=0;i<32;i++) invoke(2,'GetCurrentThreadId');
+  invoke(1,'GetCurrentThreadId');
+  invoke(1,'Sleep',0);
+  invoke(2,'GetCurrentThreadId');
+  assert.equal(created.thread,1);
+  assert.equal(runtime.stats().threads.switches,3);
+  console.log('scheduled stdcall commits charge exactly one turn and yield on creation and sleep');
+}

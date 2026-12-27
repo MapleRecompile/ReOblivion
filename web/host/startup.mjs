@@ -3,7 +3,7 @@
 export const XP_FIXTURE = Object.freeze({ major: 5, minor: 1, build: 2600, platform: 2,
                                          servicePack: 'Service Pack 3' });
 
-export function startupHost(w, imports, { version, heaps, modules, critical, thread:defaultThread=1, locals, services=[] } = {}) {
+export function startupHost(w, imports, { version, heaps, modules, critical, thread:defaultThread=1, scheduling, locals, services=[] } = {}) {
   const stubs = new Map();
   // Bind the counter once per symbol, even when multiple stubs alias it.
   // Only committed synchronous calls count here. Callback sequences finish
@@ -32,7 +32,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     if (!counter) counters.set(symbol,counter={count:0});
     const valid=(slot.callingConvention ?? (service && 'stdcall'))==='stdcall' &&
       (slot.stackWords ?? contract)===words;
-    return {symbol,selector,service,resolve,words,scalar,counter,valid,invokeFrame};
+    return {symbol,selector,service,resolve,words,scalar,counter,valid,invokeFrame,yielding:scheduling?.yields(symbol)};
   }
   for (const item of imports) {
     const id = Number(item.stubVA);
@@ -121,7 +121,10 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     binding.counter.count++;
     // Scheduled calls allocate all fields together. Keep events independent
     // because observers can retain them after the next guest import.
-    if (site!==undefined) return {handled:true,pc,symbol,esp,next,eax,site,thread};
+    if (site!==undefined) {
+      const event={handled:true,pc,symbol,esp,next,eax,site,thread};
+      return scheduling?scheduling.completed(event,binding.yielding):event;
+    }
     return {handled:true,pc,symbol,esp,next,eax};
   }
   function invoke(slot,binding,thread,pc,esp,next,cleanup,arg,site) {
