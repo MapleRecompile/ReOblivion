@@ -100,7 +100,8 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       action.space.push(elapsed);
     }
     if (guest[keyboard+17]&128) {
-      if (detour?.record.exterior) detour.record.exterior.polls.push(elapsed);
+      if (detour?.record.crossing) detour.record.crossing.polls.push(elapsed);
+      else if (detour?.record.exterior) detour.record.exterior.polls.push(elapsed);
       if (detour) detour.record.polls++;
       else if (sneak?.tripwire && elapsed>sneak.duration) sneak.tripwire.record.polls++;
       else if (sneak) sneak.record.polls++;
@@ -137,7 +138,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     if (cg!==last?.cg || mq!==last?.mq) stages.push({n,cg,mq});
     if (fromExterior) {
       detour.present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main,cursor});
-      if (detour.record.exterior) end=detour.record.exterior.end;
+      if (detour.record.exterior) end=detour.end;
       return;
     }
     if (restoreDungeon) {

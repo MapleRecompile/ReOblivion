@@ -1,6 +1,6 @@
 // Node diagnostic only. Check the allocation/retry protocol without a GPU.
 // Keep presentation opt-in so ordinary traces stop at the first Present.
-export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell,sceneSwaps,fromCavern=false,fromSubterrane=false,fromSanctum=false,fromSewer=false,leavingSewer}={}) {
+export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell,sceneSwaps,fromCavern=false,fromSubterrane=false,fromSanctum=false,fromSewer=false,cross=false,leavingSewer}={}) {
   let waiting=false,bytes;
   const surfaces=new WeakSet();
   let previousFog,exteriorSky=false;
@@ -52,9 +52,9 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
       // The Sanctum shares the Subterrane's RGB, but not its fog distances.
       const fog=cell===0x272f2?0x223129:cell===0x22288 || cell===0x22282?0x131c1c:cell===0x380bd?0x171814:cell===0x22ff6?0x181a15:0x121b1b;
       // The exterior has weather-driven clears instead of an XCLL RGB.
-      // Only allow this during the scripted exit into Tamriel (11,20).
+      // Only allow the exit and, on the longer route, the two adjacent cells.
       const travel=fromSewer && leavingSewer?.();
-      const outside=travel && cell===0x5e3d;
+      const outside=travel && (cell===0x5e3d || cross && (cell===0x5e3e || cell===0x5e1f));
       if (!outside) exteriorSky=false;
       if (outside && exteriorSky && !offscreen && flags===7 && color===0xff7f7f7f && z===1 && stencil===0)
         return 0;

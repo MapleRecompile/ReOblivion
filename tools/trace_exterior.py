@@ -129,14 +129,61 @@ def boundary(current):
     return result
 
 
+def crossing(trace,previous):
+    """Preserve partial measurements if the guest reaches a new call site."""
+    b,stop=trace['build'],trace['stop']
+    require(b['wasmSha256']==previous['wasmSha256'] and
+            b['saveProbe']==dict(before=[5,13],after=[5,13],recovered=0) and
+            b['saveDigests']==previous['saveDigests'] and not b.get('saveIO',{}).get('writes'),
+            'outdoor checkpoint changed on Continue')
+    result=dict(mode='Node, simulated display, outdoor autosave Continue, 1.0.228',
+                wasmSha256=b['wasmSha256'],sceneSwaps=b.get('sceneSwaps'),
+                stop={k:stop[k] for k in ('reason','symbol','pc','site') if k in stop})
+    leg=b['escape']
+    complete=stop['reason']=='player route collected'
+    if 'crossing' not in leg:
+        require(not complete,'missing crossing')
+        return result
+    step=movement(leg['exterior'],leg['hud'])
+    notice=leg['notice']
+    require(number(notice['active'])==0x1e724 and notice['stage']==20 and
+            notice['opened']<notice['click']<notice['closed']<=b['quest']['controlsAt'],
+            'missing outdoor notice')
+    route=leg['crossing']
+    cells=route['cells']
+    result.update(movement=step,notice=notice,cells=cells,polls=len(route['polls']),
+                  lastSample=route['samples'][-1] if route['samples'] else None)
+    if 'start' in route:
+        start=route['start']['n']
+        require(start==step['end']+8 and number(route['start']['id'])==0x5e3d,'wrong start')
+        first=b['pageReuse']['firstUse']['intervals']
+        offset=len(first)-b['sceneSwaps']+b['quest']['controlsAt']
+        require(offset>=0 and offset+start<=len(first),'missing crossing frame intervals')
+        window=first[offset+start:]
+        if window:
+            result['newPages']=dict(pageBytes=number(b['pageReuse']['pageBytes']),intervals=len(window),
+                                    unique=sum(window),peak=max(window),peakAt=start+1+window.index(max(window)))
+    if complete:
+        end=route['end']
+        require([number(row['id']) for row in cells]==[0x5e3d,0x5e3e,0x5e1f] and
+                route['polls']==list(range(route['start']['n'],route['release']['n'])) and
+                route['release']['n']+24==end==route['rest']['n']==b['sceneSwaps']-b['quest']['controlsAt'] and
+                number(route['rest']['id'])==0x5e1f and route['rest']['x']>=49152 and route['rest']['y']>=86016,
+                'incomplete outdoor travel')
+        result.update(rest=route['rest'],release=route['release'])
+    return result
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-gate',action='store_true')
+    parser.add_argument('--cross-water',action='store_true',help='Continue the new outdoor autosave and walk toward Vilverin')
     parser.add_argument('--from-wasm',help='source checkpoint Wasm SHA-256')
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--repeat',action='store_true',help='write the independent demand trace separately')
     args=parser.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
+    require(not (args.repeat and args.cross_water),'choose either --repeat or --cross-water')
     path=escape_path(os.environ['REOBLIVION_IMAGE'])
     key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
     with TemporaryDirectory(prefix='reoblivion-exterior-') as work:
@@ -144,8 +191,13 @@ def main():
         trace=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_sanctum=True,
                   from_key=True,from_sewer=True,escape=path,leave_sewer=True)
         report=boundary(trace)
+        if args.cross_water:
+            require('movement' in report,'crossing needs a completed sewer exit')
+            trace_before=trace['build']
+            trace=run(work,True,REPORT if args.report else None,cross_water=True)
+            report=crossing(trace,trace_before)
     if args.report:
-        name='repeat' if args.repeat else 'boundary'
+        name='water' if args.cross_water else 'repeat' if args.repeat else 'boundary'
         (REPORT/f'passage-exterior-{name}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps({k:v for k,v in report.items() if k!='doorRanges'}))
     if trace['stop']['reason']!='player route collected' or 'movement' not in report:

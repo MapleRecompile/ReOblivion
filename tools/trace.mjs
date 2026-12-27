@@ -179,11 +179,14 @@ if (restoreExterior && (!passage || !resume || restoreDungeon || walk || retreat
     ['--leave-sewer','--escape-walk','--restore-gear'].some(flag=>process.argv.includes(flag))))
   throw Error('--restore-exterior requires an independent passage Continue');
 const leaveSewer=process.argv.includes('--leave-sewer');
+const cross=process.argv.includes('--cross-water');
+if (cross && !restoreExterior) throw Error('--cross-water needs --restore-exterior');
 const saveGate=process.argv.includes('--save-gate');
 if (saveGate && (leaveSewer || restoreExterior)) throw Error('save before leaving the sewer');
 const escapeWalk=restoreExterior || leaveSewer || saveGate || process.argv.includes('--escape-walk')?
   (await import('./escape_input.mjs')).escapeWalk(restoreExterior?null:JSON.parse(process.env.REOBLIVION_ESCAPE_PATH),
-    leaveSewer,saveGate,restoreExterior?n=>n>100:undefined,restoreExterior):null;
+    leaveSewer,saveGate,restoreExterior?n=>n>100:undefined,restoreExterior,
+    cross?(await import('./exterior_walk.mjs')).crossWater():undefined):null;
 if (escapeWalk && !fromSewer && !restoreExterior) throw Error('escape needs the ladder checkpoint');
 if (escapeWalk) build.escape=escapeWalk.record;
 const saveSanctum=process.argv.includes('--save-sanctum');
@@ -263,7 +266,7 @@ if (quick && !(player && saveProbe)) throw Error('--trace-quicksave needs --trac
 if (player && !traceDone) throw Error('--trace-player needs --trace-done');
 if (player) {build.player=player.samples;build.playerPolls=player.polls;build.quest=player.quest;}
 if (gate?.passage) build.passage=gate.passage;
-const sceneLimit=escort?Math.max(gate.end,amulet?.duration??0)+240:player?480:120;
+const sceneLimit=cross?2800:escort?Math.max(gate.end,amulet?.duration??0)+240:player?480:120;
 const traceRace=traceDone || process.argv.includes('--trace-race');
 if (traceRace && !followScene) throw Error('--trace-race needs --follow-scene');
 if (resume && !saveProbe?.saves.list().length) throw Error('Continue needs an existing save probe');
@@ -309,7 +312,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
     return cell && readWord(cell+12);
   }:undefined;
   const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell,sceneSwaps:()=>build.sceneSwaps,
-    leavingSewer:()=>restoreExterior || leaveSewer && !!escapeWalk.record.result,fromCavern,fromSubterrane,fromSanctum,fromSewer:fromSewer || restoreExterior});
+    cross,leavingSewer:()=>restoreExterior || leaveSewer && !!escapeWalk.record.result,fromCavern,fromSubterrane,fromSanctum,fromSewer:fromSewer || restoreExterior});
   if (forms) {
     build.testPlugin=plugin.name;
     build.presents=0;

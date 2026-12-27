@@ -53,7 +53,7 @@ def write_tables(build,resume,folder):
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
         thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,from_chest=False,camp=None,subterrane=False,save_subterrane=False,from_subterrane=False,heal_camp=False,ambush=None,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=None,enter_sanctum=False,
-        save_sanctum=False,from_sanctum=False,amulet=None,defend=False,choose_class=False,exit_key=False,from_key=False,sewer=None,save_sewer=False,from_sewer=False,escape=None,save_gate=False,leave_sewer=False):
+        save_sanctum=False,from_sanctum=False,amulet=None,defend=False,choose_class=False,exit_key=False,from_key=False,sewer=None,save_sewer=False,from_sewer=False,escape=None,save_gate=False,leave_sewer=False,cross_water=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -153,7 +153,11 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     require(not hall or zombie,'hall walk requires ramp descent')
     require(not zombie or magic,'zombie walk requires magic tutorial')
     require(not magic or restore_dungeon,'magic walk requires dungeon restore')
-    if restore_dungeon:
+    if cross_water:
+        require(resume and not any((restore_dungeon,restore_gear,save_gear,gear,loot,combat,follow,escape)),
+                'crossing requires exterior Continue')
+        cmd.extend(['--trace-continue','--restore-exterior','--cross-water'])
+    elif restore_dungeon:
         require(resume and not any((restore_gear,save_gear,gear,loot,combat,follow)),'invalid dungeon restore')
         cmd.extend(['--trace-continue','--restore-dungeon'])
         if from_hall:

@@ -257,3 +257,30 @@ class Escape(unittest.TestCase):
             part[path[-1]]=value
             with self.subTest(path=path),self.assertRaises(ValueError):
                 verify_reload(bad,first)
+
+    def test_cross_water_requires_both_boundaries_and_unchanged_saves(self):
+        from tools.trace_exterior import crossing
+        step=dict(down=109,up=133,end=153,polls=list(range(109,133)),yaw=0,
+                  before=[47073,82958,294],after=[47073,82998,282],rest=[47073,83000,281])
+        route=dict(start=dict(n=161,id='0x5e3d'),polls=list(range(161,821)),
+                   cells=[dict(id=i) for i in (0x5e3d,0x5e3e,0x5e1f)],samples=[],
+                   release=dict(n=821),end=845,rest=dict(n=845,id=0x5e1f,x=49300,y=86155))
+        leg=dict(exterior=step,crossing=route,hud=0,
+                 notice=dict(active='0x1e724',stage=20,opened=86,click=106,closed=112))
+        old=dict(wasmSha256='a'*64,saveDigests={'autosave.ess':'x'})
+        counts=[0]*980
+        counts[296]=3
+        build=dict(deepcopy(old),escape=leg,saveProbe=dict(before=[5,13],after=[5,13],recovered=0),
+                   sceneSwaps=965,quest=dict(controlsAt=120),pageReuse=dict(pageBytes=65536,firstUse=dict(intervals=counts)))
+        trace=dict(build=build,stop=dict(reason='player route collected'))
+        result=crossing(trace,old)
+        self.assertEqual(result['newPages'],dict(pageBytes=65536,intervals=684,unique=3,peak=3,peakAt=162))
+        for key,value in [('cells',route['cells'][::2]),('end',844),('polls',route['polls'][:-1])]:
+            bad=deepcopy(trace)
+            bad['build']['escape']['crossing'][key]=value
+            with self.assertRaises(ValueError):
+                crossing(bad,old)
+        self.assertNotIn('rest',crossing(dict(build=build,stop=dict(reason='unmapped')),old))
+        build['saveDigests']['autosave.ess']='changed'
+        with self.assertRaises(ValueError):
+            crossing(trace,old)

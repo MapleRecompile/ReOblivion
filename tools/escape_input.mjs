@@ -30,7 +30,7 @@ function exitMessage(rt,n,record,leave) {
   }
 }
 
-export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true,fromExterior=false) {
+export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true,fromExterior=false,crossing) {
   if (!fromExterior && (path.length!==61 || path[0][0]!==129 || path[43][0]!==35 || path.at(-1)[0]!==0 ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite)))) throw Error('invalid sewer grid');
   const duration=6500;
@@ -67,6 +67,10 @@ export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true,fromE
     const state={id,cg,mq,menus,playerState:word(player+0xb0),kills:word(player+0x66c),
       dead:actors.map(a=>a?.dead),passive:passive?word(passive+0xb0):null,open:!!door && doorOpenBit(rt,door),
       amulet:acquiredItem(rt,0x250a0),stages:completedStages(rt,main)};
+    if (crossing && record.exterior?.rest) {
+      record.crossing=crossing.record;
+      return crossing.present(rt,n,{...state,x,y,z,pitch,yaw},record.exterior.end);
+    }
     const label=JSON.stringify(state);
     if (label!==last) {
       record.changes.push({n,x,y,z,...state});
@@ -189,5 +193,6 @@ export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true,fromE
     }
     return true;
   }
-  return {record,present,duration,fromExterior,resumeNotice,noticeMotion};
+  return {record,present,duration,fromExterior,resumeNotice,noticeMotion,
+    get end(){return crossing?crossing.record.end??duration:record.exterior?.end;}};
 }
