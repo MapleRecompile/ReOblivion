@@ -2060,5 +2060,10 @@
     "kind": "save-collision-visitor",
     "sourceRva": "0x000D5640",
     "evidence": "A direct callback argument to the recursive collision visitor counts matching bodies, with an Arrow exception for non-root nodes and an RTTI flag for derived collisions."
+  },
+  {
+    "kind": "collision-visitor-batch",
+    "sourceRva": "0x002F56C6",
+    "evidence": "Six immediate visitor arguments from the AOT scan. Check all three pushes and intervening non-stack stores at each call, plus the visitor register and recursive forwarding."
   }
 ]

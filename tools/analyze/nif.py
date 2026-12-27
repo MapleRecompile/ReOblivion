@@ -2385,3 +2385,31 @@ def save_collision_visitor(image,row,ins):
         ('or','byte ptr [edi], 2'),('inc','word ptr [edi + 2]'),
         ('inc','word ptr [edi + 4]'),('ret','')],'bad collision count callback')
     return [0xd0850]
+
+
+def collision_visitor_batch(image,row,ins):
+    require(int(row['sourceRva'],16)==0x2f56c6 and
+            [ins(p) for p in (0x2f56be,0x2f56c4,0x2f56c5,0x2f56c6,0x2f56c8,
+                              0x2f56fe,0x2f56ff,0x2f5700,0x2f5701)]==[
+        ('mov','ebp, dword ptr [esp + 0x18]'),('push','ebx'),('push','eax'),('call','ebp'),
+        ('add','esp, 8'),('push','ebp'),('push','ebx'),('push','eax'),('call','0x6f5680')],
+        'bad recursive collision callback')
+    targets=[]
+    for start,target,tmp,delta,node,stores in [
+        (0x799c4,0x798e0,'eax','4','ecx',[]),
+        (0x79ae2,0x799e0,'eax','4','ecx',[]),
+        (0x79c0e,0x79b10,'eax','4','ecx',[]),
+        (0xd56f7,0xd0930,'edx','0x10','ebx',[
+            (11,'dword ptr [esp + 0x20], 0xf'),(19,'byte ptr [esp + 0x1c], 1'),
+            (24,'dword ptr [esp + 0x24], esi')]),
+        (0xd5893,0xd0cb0,'ecx','0x2c','edi',[
+            (11,'dword ptr [esp + 0x44], esi'),(15,'dword ptr [esp + 0x48], eax'),
+            (19,'dword ptr [esp + 0x4c], ebx')]),
+        (0xd815e,0xd0a90,'eax','0x40','ebp',[])]:
+        call=stores[-1][0]+4 if stores else 11
+        require([ins(start+i) for i in (0,5,9,10,call)]==[
+            ('push',hex(BASE+target)),('lea',f'{tmp}, [esp + {delta}]'),('push',tmp),
+            ('push',node),('call','0x6f5680')] and
+            all(ins(start+i)==('mov',op) for i,op in stores),'bad immediate visitor argument')
+        targets.append(target)
+    return sorted(targets)

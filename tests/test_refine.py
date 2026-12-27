@@ -3142,6 +3142,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_collision_visitor_batch(self):
+        from tools.analyze.nif import collision_visitor_batch
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='collision-visitor-batch')
+        spans=[(0x2f56bb,0x2f56cb),(0x2f56fe,0x2f5706),(0x799c0,0x799d4),(0x79ade,0x79af2),(0x79c0a,0x79c1e),(0xd56f7,0xd5718),(0xd588a,0xd58af),(0xd815e,0xd816e)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return collision_visitor_batch(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x798e0,0x799e0,0x79b10,0xd0930,0xd0a90,0xd0cb0])
+        for at in (0x2f56c7,0x2f56fe,0x799c5,0x79ae3,0x79c0f,0xd56f8,0xd5705,
+                   0xd5714,0xd5894,0xd58a8,0xd815f,0xd816a):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()
