@@ -135,7 +135,7 @@ def page_dispatch(keys,last,loops=(),*,inline=False):
     return '\n'.join(lines)+'\n'
 
 
-def region_source(dest,mapping,pcs,*,indexed=False):
+def region_source(dest,mapping,pcs,*,indexed=False,front=False):
     """Rebuild hot code from the checked-in shard bodies, including side exits."""
     def require(condition,reason):
         if not condition:
@@ -152,7 +152,8 @@ def region_source(dest,mapping,pcs,*,indexed=False):
     body=[]
     for bucket,entries in groups.items():
         name=f'zone_{bucket:08x}'
-        body.extend([f'static __attribute__((noinline)) bool {name}(X86* c, uint32_t va, uint32_t& left, uint32_t& prev) {{',
+        linkage='' if front else 'static '
+        body.extend([f'{linkage}__attribute__((noinline)) bool {name}(X86* c, uint32_t va, uint32_t& left, uint32_t& prev) {{',
                      '    switch (va) {'])
         for pc in entries:
             row=mapping.get(hx(pc-0x400000))
@@ -185,14 +186,28 @@ def region_source(dest,mapping,pcs,*,indexed=False):
                     body.append(f'        if (c->eip == {t:#x}u) {{ --left; goto L_{t:08x}; }}')
             body.append('        return true;')
         body.extend(['    default: return false;','    }','}'])
-    body.append('bool region(X86* c,uint32_t va,uint32_t& left,uint32_t& prev) {')
+    zones='\n'.join(prefix+functions+body)+'\n'
+    return zones if front else zones+region_router(pcs,indexed=indexed)
+
+
+def region_router(pcs,*,indexed,front=False):
+    # Inlining the range lookup lets cold misses fall through to the page
+    # dispatcher without calling across translation units.
+    groups=sorted({pc & ~511 for pc in pcs})
+    body=[]
+    if front:
+        body.extend(f'bool zone_{bucket:08x}(X86*,uint32_t,uint32_t&,uint32_t&);'
+                    for bucket in groups)
+    linkage='static __attribute__((always_inline)) ' if front else ''
+    body.append(linkage+'bool region(X86* c,uint32_t va,uint32_t& left,uint32_t& prev) {')
     if indexed:
         # The expanded sample spans most of the executable. A sparse switch
         # can become a tree of comparisons on every block, including misses.
         # Use a byte per 512-byte range. Zero is reserved for the cold path.
         ids={bucket>>9:i for i,bucket in enumerate(groups,1)}
         lo,hi=min(ids),max(ids)
-        require(len(ids)<=255 and hi-lo<65536,'region index too large')
+        if len(ids)>255 or hi-lo>=65536:
+            raise ValueError('region index too large')
         table=','.join(str(ids.get(i,0)) for i in range(lo,hi+1))
         body.extend([f'    static constexpr unsigned char ids[]={{{table}}};',
                      f'    unsigned i=(va>>9)-{lo}u;',
@@ -204,7 +219,7 @@ def region_source(dest,mapping,pcs,*,indexed=False):
         key=ids[bucket>>9] if indexed else hex(bucket>>9)
         body.append(f'    case {key}u: return zone_{bucket:08x}(c,va,left,prev);')
     body.extend(['    default: return false;','    }','}'])
-    return '\n'.join(prefix+functions+body)+'\n'
+    return '\n'.join(body)+'\n'
 
 
 def check_entries(source, stage, objects, manifest):
@@ -255,10 +270,12 @@ def check_entries(source, stage, objects, manifest):
             raise ValueError('Overlapping or missing dispatch units')
         if 'sceneRegions' in manifest or 'regionIndex' in manifest or 'regions.cpp' in manifest['sources']:
             pcs=tuple(int(pc,16) for pc in manifest.get('sceneRegions',()))
-            indexed=manifest.get('regionIndex')=='u8'
+            front=manifest.get('regionIndex')=='u8-driver'
+            indexed=front or manifest.get('regionIndex')=='u8'
             if (('regionIndex' in manifest and not indexed) or 'regions.cpp' not in manifest['sources'] or 'sceneLoops' in manifest
                     or manifest.get('dispatch') not in ('pages-4k','pages-4k-inline')
-                    or region_source(source,mapping,pcs,indexed=indexed)!=(source/'regions.cpp').read_text()):
+                    or (front and region_router(pcs,indexed=True,front=True) not in (source/'driver.cpp').read_text())
+                    or region_source(source,mapping,pcs,indexed=indexed,front=front)!=(source/'regions.cpp').read_text()):
                 raise ValueError('Invalid region dispatch')
         if manifest.get('dispatch') in ('pages-4k','pages-4k-inline'):
             loops=[int(cycle[0],16) for cycle in manifest.get('sceneLoops',[])]

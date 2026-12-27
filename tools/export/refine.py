@@ -2579,7 +2579,7 @@ def link_scene_loops(dest,mapping,cycles=SCENE_LOOPS):
 
 
 def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatch=False,scene_regions=None,
-           expanded_regions=None,bulk_movs=None,container_regions=False):
+           expanded_regions=None,bulk_movs=None,container_regions=False,driver_regions=None):
     if bulk_movs is None:
         bulk_movs=post and not baseline
     require(not bulk_movs or post,'bulk MOVS requires post-window export')
@@ -2587,6 +2587,9 @@ def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatc
         scene_regions=post and not (baseline or inline_dispatch or scene_loops)
     if expanded_regions is None:
         expanded_regions=scene_regions
+    if driver_regions is None:
+        driver_regions=expanded_regions
+    require(not driver_regions or expanded_regions,'driver lookup requires expanded regions')
     require(not container_regions or expanded_regions,'container regions require expanded regions')
     require(not expanded_regions or scene_regions,'expanded regions require scene regions')
     require(not scene_regions or post and not baseline and not scene_loops,
@@ -2716,10 +2719,10 @@ def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatc
             manifest['sceneLoops']=[list(map(pe.hx,cycle)) for cycle in SCENE_LOOPS]
         if scene_regions:
             from tools.export import regions
-            pcs=regions.link_regions(dest,mapping,expanded=expanded_regions,container=container_regions)
+            pcs=regions.link_regions(dest,mapping,expanded=expanded_regions,container=container_regions,front=driver_regions)
             manifest['sceneRegions']=[pe.hx(pc) for pc in pcs]
             if expanded_regions:
-                manifest['regionIndex']='u8'
+                manifest['regionIndex']='u8-driver' if driver_regions else 'u8'
             manifest['generator']['tools/export/regions.py']=probe.sha(ROOT/'tools/export/regions.py')
         manifest.update(postWindowSha256=probe.sha(source),preWindowManifestSha256=probe.sha(src/'manifest.json'))
     else:
@@ -2751,6 +2754,7 @@ def main():
     cli.add_argument('--post-window',action='store_true')
     cli.add_argument('--bulk-movs',action=argparse.BooleanOptionalAction,help='Use bulk copies for disjoint forward guest REP MOVS')
     cli.add_argument('--container-regions',action='store_true',help='Add sampled container-menu paths to expanded regions')
+    cli.add_argument('--driver-regions',action=argparse.BooleanOptionalAction,help='Inline the region index in the driver')
     cli.add_argument('--expanded-regions',action=argparse.BooleanOptionalAction,help='Index the wider sample with one byte per address range')
     cli.add_argument('--scene-regions',action=argparse.BooleanOptionalAction,help='Link sampled branch paths within the block budget')
     cli.add_argument('--scene-loops',action='store_true',help='Link measured short scene cycles within the block budget')
@@ -2767,7 +2771,7 @@ def main():
         refine(src,new,args.post_window,baseline=args.baseline,scene_loops=args.scene_loops,
                inline_dispatch=args.inline_dispatch,scene_regions=args.scene_regions,
                expanded_regions=args.expanded_regions,bulk_movs=args.bulk_movs,
-               container_regions=args.container_regions)
+               container_regions=args.container_regions,driver_regions=args.driver_regions)
         if dest.exists():
             require(snapshot(dest)==snapshot(new),'different output present')
         else:

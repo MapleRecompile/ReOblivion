@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from tools.analyze.pe import BASE, hx
-from tools.build_client import region_source
+from tools.build_client import region_router, region_source
 
 
 class SceneRegions(unittest.TestCase):
@@ -73,17 +73,19 @@ class SceneRegions(unittest.TestCase):
             refine(None,None,post=True,scene_regions=False,expanded_regions=True)
         with self.assertRaisesRegex(ValueError,'container regions require'):
             refine(None,None,post=True,expanded_regions=False,container_regions=True)
+        with self.assertRaisesRegex(ValueError,'driver lookup requires'):
+            refine(None,None,post=True,expanded_regions=False,driver_regions=True)
         for pcs in [(),(BASE,BASE),(BASE+8,BASE),(BASE+4,)]:
             with self.assertRaises(ValueError):
                 region_source(None,{},pcs)
 
     @unittest.skipUnless(shutil.which('clang++'),'needs clang++')
     def test_edges(self):
-        for indexed in [False,True]:
-            with self.subTest(indexed=indexed):
-                self.edges(indexed)
+        for indexed,front in [(False,False),(True,False),(True,True)]:
+            with self.subTest(indexed=indexed,front=front):
+                self.edges(indexed,front)
 
-    def edges(self,indexed):
+    def edges(self,indexed,front):
         with tempfile.TemporaryDirectory() as tmp:
             dest=Path(tmp)
             lines=['using uint32_t=unsigned;', 'struct X86 { unsigned eip,n,fault; };',
@@ -99,7 +101,15 @@ class SceneRegions(unittest.TestCase):
                 lines.extend([f'__attribute__((noinline)) void fn_{pc:08x}(X86* c) {{',code,'}'])
             (dest/'src.cpp').write_text('\n'.join(lines))
             pcs=tuple(int(row['guestVA'],16) for row in mapping.values())
-            source=region_source(dest,mapping,pcs,indexed=indexed)
+            source=region_source(dest,mapping,pcs,indexed=indexed,front=front)
+            units=[]
+            if front:
+                self.assertNotIn('bool region(',source)
+                unit=dest/'regions.cpp'
+                unit.write_text(source)
+                units.append(unit)
+                source='\n'.join(lines[:2]+['extern unsigned reob_fault;',''])
+                source+=region_router(pcs,indexed=indexed,front=True)
             mapping[hx(0x1000)]['line']+=1
             with self.assertRaisesRegex(ValueError,'wrong region body'):
                 region_source(dest,mapping,pcs)
@@ -118,6 +128,6 @@ int main() {
 }
 """
             exe=dest/'check'
-            subprocess.run(['clang++','-std=c++20','-O2','-x','c++','-','-o',exe],
+            subprocess.run(['clang++','-std=c++20','-O2','-x','c++','-',*units,'-o',exe],
                            input=source,text=True,check=True)
             subprocess.run([exe],check=True)

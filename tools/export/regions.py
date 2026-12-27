@@ -4,7 +4,7 @@ The ordinary per-shard entries stay available at every block boundary. The
 profile chooses code layout only. A live EIP check decides each transfer.
 """
 from tools.analyze.pe import require
-from tools.build_client import region_source
+from tools.build_client import region_router, region_source
 
 # Selected from the 1.0.228 scene sample. See docs/performance.md. Group
 # within 512 bytes so each Wasm function and its switch stay small.
@@ -205,18 +205,20 @@ CONTAINER_PCS=(
 )
 
 
-def link_regions(dest,mapping,*,expanded=False,container=False):
+def link_regions(dest,mapping,*,expanded=False,container=False,front=False):
     pcs=EXPANDED_PCS if expanded else SCENE_PCS
     if container:
         require(expanded,'container regions require expanded regions')
         pcs=tuple(sorted(pcs+CONTAINER_PCS))
-    source=region_source(dest,mapping,pcs,indexed=expanded)
+    require(not front or expanded,'driver lookup requires expanded regions')
+    source=region_source(dest,mapping,pcs,indexed=expanded,front=front)
     driver=dest/'driver.cpp'
     code=driver.read_text()
     entry='extern "C" {'
     dispatch='if (!dispatch(&cpu, target))'
     require(code.count(entry)==code.count(dispatch)==1,'unexpected region dispatcher')
-    code=code.replace(entry,'bool region(X86*,uint32_t,uint32_t&,uint32_t&);\n'+entry)
+    router=region_router(pcs,indexed=True,front=True) if front else 'bool region(X86*,uint32_t,uint32_t&,uint32_t&);\n'
+    code=code.replace(entry,router+entry)
     lower=pcs[0] & ~4095
     upper=(pcs[-1] | 4095)+1
     fast=f'(target >= {lower:#x}u && target < {upper:#x}u) && region(&cpu,target,budget,previous)'

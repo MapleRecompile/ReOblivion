@@ -134,11 +134,11 @@ ABBA 中 29/29 组更快，中位节省 7.30 ms。BAAB 中 29/29 组更快，中
 
 两端的热点相距约 5.3 MiB。B 按 512 B 区间建立 11,167 B 的只读表，每项一字节。零或表外地址走普通分派，其余值选择区间，再匹配完整 PC。原有的译块、故障检查、边界让出和分支目标核对均保留。这里同时改动了覆盖范围和查表方式，无法将收益单独归因于其中一项。
 
-B 是目前 `--post-window` 的默认值，`--no-expanded-regions` 回到 27 个区间，`--no-scene-regions` 关闭全部区间直连。两侧独立重建均与各自对照 Wasm 逐字节相同。A 为 122,829,799 B，B 为 123,183,347 B，增加 353,548 B。输出目录需为空或内容完全一致。
+B 是当时 `--post-window` 的默认值，现用 `--no-driver-regions` 复测，`--no-expanded-regions` 回到 27 个区间，`--no-scene-regions` 关闭全部区间直连。两侧独立重建均与各自对照 Wasm 逐字节相同。A 为 122,829,799 B，B 为 123,183,347 B，增加 353,548 B。输出目录需为空或内容完全一致。
 
 ```sh
 .venv/bin/python -m tools.export.refine --post-window --no-expanded-regions --source generated/arena1024 --output generated/narrow
-.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/expanded
+.venv/bin/python -m tools.export.refine --post-window --no-driver-regions --source generated/arena1024 --output generated/expanded
 ./build.sh wasm --source generated/narrow --output build/narrow --cache build/obj-cache
 ./build.sh wasm --source generated/expanded --output build/expanded --cache build/obj-cache
 node tools/perf/scene_regions.mjs build/narrow build/expanded
@@ -624,3 +624,39 @@ ABBA 有 25/29 组更快，BAAB 有 24/29 组更快。组内中位节省量分�
 另在正式代码上测得 118 个有效间隔，平均 34.78 ms，P50 为 34.40 ms，P95 为 36.3 ms，最长 44.2 ms，每秒提交 28.75 次，0/118 达到 16.67 ms。三次运行均有 63,720 次可编程绘制、6,291 次提交和 65,536 B 新到达数据。同期其他 Chrome 测试也在加载，未隔离后台负载，比较以各进程内交错结果为准。仅在首尾回读 RGB，提交速率与实际显示帧率有别。
 
 单独加 `--scene-costs` 在 59 对间隔上测量。插桩帧平均同步 50.53 ms，其中 38,186 次 Wasm 入口合计 31.68 ms，可编程及固定绘制后端分别为 2.33 和 1.03 ms，宿主其余含绘制参数解码 15.48 ms。相邻无探针帧平均同步 39.12 ms，计时扰动 11.41 ms。Wasm 执行与高频宿主切换仍值得优先排查。以上未测 GPU 自身执行时间。
+
+## 在 run 中内联区间查找
+
+扩展区间覆盖的地址段很宽，大多数 512 B 段没有热点。旧版先调用 Wasm 的 `region()` 再查表。现在 `run()` 直接读取相同的字节索引，空段直接回到原页表。命中仍调用独立的区间函数核对完整 PC。未列出的 PC、跨区间退出、预算耗尽、故障及宿主调用都走原逻辑。构建时根据源映射和选择的 PC 独立重建并核验区间函数与索引。
+
+`--post-window` 在开启扩展区间时默认采用新版（B）。`--no-driver-regions` 保留旧版查表位置（A），`--no-expanded-regions` 和 `--no-scene-regions` 均自动禁用此项。已构建的 Wasm 不受影响。以下路径应为空或与导出内容完全一致。
+
+```sh
+.venv/bin/python -m tools.export.refine --post-window --no-driver-regions --source generated/arena1024 --output generated/region-call
+.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/region-inline
+for name in region-call region-inline; do
+  ./build.sh wasm --source generated/$name --output build/$name --cache build/obj-cache
+  .venv/bin/python -m tools.accept_winmain --build build/$name --image ../retro-gaming-site/game/oblivion.img \
+    --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --packed --scene-timing 120
+done
+for test in dispatch scene_regions scene_loops container_regions; do
+  node tools/perf/$test.mjs build/region-call build/region-inline
+done
+```
+
+[本机原始间隔、执行时间与摘要](../reports/tes4-1.0.228-cb6aa2fb/scene-driver-regions.json)基于 415,372 块。Node 25.6.0 冷路径 0x42d4c0 每轮 1,048,576 块，四进程次序 AB、BA、BA、AB，各进程 11 轮中位数再取中位，12.58 → 8.87 ms。0x9694e0 字符串比较 10,000 次，4.46 → 3.72 ms。三套 CPU 差分共 3,840 项，另通过 108 项 post-window 用例和线程、调试入口测试。
+
+无头 Chrome 159 WebGPU 640×480 角色创建场景。同模块交错实验在 B 的临时驱动中加入独立的旧查表函数（禁止内联），复制 `run()` 为 `run_old()`，仅替换查表函数调用。每次 Present 返回后按下一帧序号模 4 选择入口，取第 4 至 119 帧共 29 组。另用上面命令独立复测 A 与 B，取第 3 至 120 帧。单位 ms。
+
+| 次序 | 分支 | 平均间隔 | P50 | P95 | 最长 | 平均同步执行 |
+|---|---|---:|---:|---:|---:|---:|
+| ABBA | A | 40.43 | 39.35 | 48.80 | 54.00 | 40.28 |
+| ABBA | B | 39.02 | 37.95 | 48.60 | 66.60 | 38.95 |
+| BAAB | A | 39.90 | 39.35 | 45.70 | 47.40 | 39.77 |
+| BAAB | B | 39.04 | 38.45 | 45.90 | 50.10 | 38.98 |
+| 独立 | A | 40.18 | 39.50 | 46.10 | 51.20 | 40.05 |
+| 独立 | B | 36.03 | 35.50 | 40.60 | 47.70 | 35.92 |
+
+两种次序分别有 20/29、17/29 组更快，组内中位节省量都是 0.95 ms。合并平均间隔 40.16 → 39.03 ms，缩短 2.82%。两轮最长间隔均增加，BAAB 的 P95 略增，长帧有回退风险。正式 B 每秒提交 27.75 次，0/118 达到 16.67 ms 预算。
+
+四次均有 63,720 次可编程绘制、6,291 次提交和 65,536 B 新到达数据。场景运行时另有无头 Chrome 错峰加载，后台负载未隔离，独立测量只作参考，比较以进程内交错为主。帧间隔按 Present 计，未测显示器实际输出。A 和 B 重新独立构建均与各自测试模块逐字节相同，B 增加 4,222 B。
