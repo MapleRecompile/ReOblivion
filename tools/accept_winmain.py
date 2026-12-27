@@ -982,10 +982,11 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         paths+=['tools/contact_input.mjs']
     if perspective:
         paths+=['tools/perspective_input.mjs']
-    if dialogue:
-        paths+=['tools/dialogue_input.mjs']
     if gate:
-        paths+=['tools/player_items.mjs','tools/gate_input.mjs','web/audio.mjs','web/music.mjs','tests/host/gate_audio.mjs']
+        # Both routes load gate_input, including its static checkpoint helpers.
+        paths+=['tools/player_items.mjs','tools/gate_input.mjs','tools/passage_input.mjs',
+                'tools/dungeon_input.mjs','tools/dialogue_input.mjs',
+                'web/audio.mjs','web/music.mjs','tests/host/gate_audio.mjs']
     if inventory or pickup or gate:
         paths+=['tools/inventory_input.mjs']
     if pickup:
