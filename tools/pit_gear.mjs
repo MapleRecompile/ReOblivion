@@ -4,6 +4,9 @@ import {actorItemCount,baseWeapon,cellReference,completedStages,playerEquipped,p
 
 const swords=new Map([[0x47abf,'Steel Shortsword'],[0x66c44,"Renault's Akaviri Katana"]]);
 
+const inventoryNames=[...swords,[0x9310,'Weak Potion of Healing'],[0x9310,'Weak Potion of Healing (3)'],
+  [0x9310,'Weak Potion of Healing (2)']];
+
 // Tile's child list is not in drawing order. Confirm ownership throughout
 // the tree and never use a tile from a previous menu instance.
 function* children(view,root) {
@@ -25,7 +28,7 @@ function* children(view,root) {
 
 // Inventory rows have an item-name string. 0057C71F reads the string
 // pointer at +8. Keep only a matched form ID in diagnostic output.
-function weaponName({view,guest},tile) {
+function inventoryName({view,guest},tile) {
   const word=p=>view.getUint32(p,true);
   let node=word(tile+0x18);
   for (let i=0;node && i<256;i++,node=word(node)) {
@@ -33,7 +36,7 @@ function weaponName({view,guest},tile) {
     if (key<0xfaf || key>0xfbb) continue;
     const ptr=word(value+8);
     if (!ptr) continue;
-    for (const [id,name] of swords) {
+    for (const [id,name] of inventoryNames) {
       if (guest[ptr]!==name.charCodeAt(0) || guest[ptr+name.length]!==0) continue;
       if ([...name].every((c,j)=>guest[ptr+j]===c.charCodeAt(0))) return id;
     }
@@ -56,11 +59,11 @@ export function gearTarget(rt,container,owned,probe,source=0x32a15) {
     const id=trait(view,tile,0xfa8);
     if (container?id!==32:id<1001) continue;
     const visible=trait(view,tile,0xfa1),target=trait(view,tile,0xfc9);
-    if (probe && probe.rows.length<24) probe.rows.push({id,visible,target,form:container?0:weaponName(rt,tile)});
+    if (probe && probe.rows.length<24) probe.rows.push({id,visible,target,form:container?0:inventoryName(rt,tile)});
     if (visible===1 || target!==2) continue;
-    const form=container?0:weaponName(rt,tile);
+    const form=container?0:inventoryName(rt,tile);
     if (!container && !owned.includes(form)) continue;
-    rows.push({tile,id,form,center:tileCenter(view,tile)});
+    rows.push({tile,id,form,center:tileCenter(view,tile,{scrollable:form===0x9310})});
   }
   return rows.find(r=>r.form===0x47abf)??rows[0]??null;
 }

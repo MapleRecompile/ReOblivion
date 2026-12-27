@@ -103,3 +103,17 @@ test('gear save is not armed until the HUD settles and no quest modal is active'
   assert.equal(check.record.down,undefined);
   assert.deepEqual(check.record.samples,[]);
 });
+
+test('only exact healing potion stacks permit offscreen row lookup for scrolling',()=>{
+  const {read,guest}=fixture(false);
+  const data=new DataView(guest.buffer);
+  data.setFloat32(0x3000+128+2*48+16,1100,true);
+  assert.throws(()=>read([0x47abf]),/bounds/);
+  for (const label of ['Weak Potion of Healing','Weak Potion of Healing (3)','Weak Potion of Healing (2)']) {
+    guest.set(new TextEncoder().encode(label+'\0'),0x4000);
+    assert.deepEqual(read([0x9310]).center,[150,562]);
+    assert.equal(read([0x47abf]),null);
+  }
+  guest.set(new TextEncoder().encode('Weak Potion of Healing (20)\0'),0x4000);
+  assert.equal(read([0x9310]),null);
+});
