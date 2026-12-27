@@ -32,7 +32,7 @@ export function guestCom(guest,layout) {
     types.set(type,table);
     methods.forEach(([name,words],index)=>{
       if (!Number.isInteger(words) || words<1 || words>64) throw Error('invalid COM signature');
-      slots.set(type+'#'+index+'.'+name,{type,index,name,words,ptr:table});
+      slots.set(type+'#'+index+'.'+name,{type,index,name,words,ptr:table,vtable:types.get(type)});
       table+=4;
     });
   }
@@ -87,7 +87,7 @@ export function guestCom(guest,layout) {
   }
   function receiver(slot,ptr) {
     const obj=core.objects.get(ptr);
-    if (obj && obj.type===slot.type && get(ptr)===types.get(obj.type)) return obj;
+    if (obj && obj.type===slot.type && get(ptr)===slot.vtable) return obj;
   }
   function invoke(obj,slot,args,thread,frame,ptr) {
     return obj.run(slot.name,args,thread,frame,ptr)??{pending:'unimplemented COM method'};
@@ -102,8 +102,20 @@ export function guestCom(guest,layout) {
       return (ptr,thread,frame,read)=>{
         const obj=receiver(slot,ptr);
         if (!obj) return {pending:'invalid COM receiver'};
-        const args=[];
-        for (let p=frame.start+8;p<frame.end;p+=4) args.push(read(p));
+        // The validated signature includes the receiver. Construct fresh
+        // arrays at their final size for common draw and constant calls.
+        const p=frame.start+8;
+        let args;
+        switch (slot.words) {
+          case 1: args=[]; break;
+          case 2: args=[read(p)]; break;
+          case 3: args=[read(p),read(p+4)]; break;
+          case 4: args=[read(p),read(p+4),read(p+8)]; break;
+          case 5: args=[read(p),read(p+4),read(p+8),read(p+12)]; break;
+          default:
+            args=[];
+            for (let i=p;i<frame.end;i+=4) args.push(read(i));
+        }
         return invoke(obj,slot,args,thread,frame,ptr);
       };
     },

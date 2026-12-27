@@ -43,11 +43,19 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const slot=Object.freeze({...item});
     stubs.set(id,{slot,binding:fixed?bind(slot):null});
   }
-  // Static PE imports use contiguous 16-byte stubs. Keep the map for
-  // sparse tables and late-bound stubs outside the first dense range.
-  const first=stubs.keys().next().value;
-  const direct=[];
-  for (let p=first;p<=0xffffffff && stubs.has(p);p+=16) direct.push(stubs.get(p));
+  // PE and dynamic imports each use contiguous 16-byte stubs. Stop at
+  // the first hole in each range, retaining the map for sparse lookups.
+  function dense(start) {
+    const slots=[];
+    for (let p=start;p<=0xffffffff && stubs.has(p);p+=16) slots.push(stubs.get(p));
+    return slots;
+  }
+  const first=stubs.keys().next().value, direct=dense(first);
+  const dynamic=w.dynamic_base?.(), late=dynamic===first?[]:dense(dynamic);
+  function lookupLate(pc) {
+    const offset=(pc-dynamic)>>>4;
+    return offset<late.length?late[offset]:stubs.get(pc);
+  }
   const origin = w.guest() >>> 0;
   const bytes = w.capacity() >>> 0;
   const memory = new DataView(w.memory.buffer, origin, bytes);
@@ -84,7 +92,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     if ((stop?stop[0]:w.stop_reason()) !== 2) throw Error('no pending host call');
     const pc=cpu.getUint32(32,true);
     const index=(pc-first)>>>4;
-    const stub=index<direct.length && !(pc&15)?direct[index]:stubs.get(pc);
+    const stub=pc&15?undefined:index<direct.length?direct[index]:lookupLate(pc);
     if (!stub || (!stop && (w.pc()>>>0)!==pc)) throw Error('unexpected import or EIP');
     const binding=stub.binding??bind(stub.slot);
     const {symbol,words,scalar}=binding;

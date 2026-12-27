@@ -8,7 +8,8 @@ function fixture(mode) {
   const guest=new Uint8Array(0x90000);
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
   const com=guestCom(guest,layout);
-  com.define('Test','1'.repeat(32),[['Zero',1],['Many',64]]);
+  com.define('Test','1'.repeat(32),[['Zero',1],['Many',64],
+    ['One',2],['Two',3],['Three',4],['Four',5],['Five',6]]);
   com.define('Other','2'.repeat(32),[]);
   const cpu=new Uint32Array(guest.buffer,32,9);
   const w={memory:guest,guest:()=>0,capacity:()=>guest.length,regs:()=>32,cpu_bytes:()=>36,
@@ -24,7 +25,8 @@ function fixture(mode) {
       if (fn) return (...args)=>{ bound++; return fn(...args); };
     },
     call(...args) { fallback++; return com.provider.call(...args); }};
-  const host=startupHost(w,table,{services:[provider]});
+  const pe={name:'Static',dll:'kernel32.dll',stubVA:0x20000};
+  const host=startupHost(w,[pe,...table],{services:[provider]});
   const events=[];
   const ptr=com.make('Test',(...params)=>{
     events.push(params);
@@ -89,4 +91,25 @@ test('COM binding cannot bypass host stack validation',()=>{
   assert.throws(()=>host.handle(),/return PC/);
   assert.deepEqual(counts(),[0,0]);
   assert.deepEqual(events,[]);
+});
+
+test('short COM frames retain independent argument arrays and reread values after a wait',()=>{
+  function exercise(mode) {
+    const {arm,host,cpu,events,sp,ret}=fixture(mode);
+    for (let n=1;n<=5;n++) {
+      const values=Array.from({length:n},(_,i)=>0xffffffff-i);
+      arm(4+n,values);
+      if (n===1) {
+        assert.equal(host.handle().reason,'wait');
+        values[0]=0x80000000;
+        arm(4+n,values);
+      }
+      assert.equal(host.handle().eax,0xffffffff);
+      assert.deepEqual([cpu[4],cpu[8]],[sp+8+n*4,ret]);
+      assert.deepEqual(events[n][1],values);
+    }
+    assert.deepEqual(events[0][1],[0xffffffff]);
+    return events;
+  }
+  assert.deepEqual(exercise('fixed'),exercise('generic'));
 });

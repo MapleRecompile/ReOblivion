@@ -176,7 +176,8 @@ test('dense stdcall lookup matches exact addresses and falls back across holes',
   put(64,0x10000);
   put(68,0x1000);
   put(0x30000,0x10001);
-  const rows=[0x20000,0x20010,0x20030,0x1fff0,0xfffffff0]
+  w.dynamic_base=()=>0x30000;
+  const rows=[0x20000,0x20010,0x20030,0x1fff0,0xfffffff0,0x30000,0x30010,0x30030]
     .map((stubVA,i)=>({stubVA,name:'Test'+i,dll:'kernel32.dll'}));
   const services=[{words:()=>0,call:name=>Number(name.slice(4))}];
   const host=startupHost(w,rows,{services});
@@ -185,12 +186,12 @@ test('dense stdcall lookup matches exact addresses and falls back across holes',
     put(16,0x30000);
     assert.equal(host.handle().eax,i);
   }
-  for (const pc of [0x20001,0x2001f,0x20020,0xfffffff1,0]) {
+  for (const pc of [0x20001,0x2001f,0x20020,0x30001,0x3001f,0x30020,0xfffffff1,0]) {
     put(32,pc);
     const before=buffer.slice(0);
     assert.throws(()=>host.handle(),/unexpected import/);
     assert.deepEqual(buffer,before);
   }
-  assert.deepEqual([...host.completed().values()],[1,1,1,1,1]);
+  assert.deepEqual([...host.completed().values()],rows.map(()=>1));
   assert.throws(()=>startupHost(w,[...rows,rows[0]],{services}),/invalid stub/);
 });
