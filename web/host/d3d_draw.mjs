@@ -123,8 +123,12 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   let lighting;
   if ((colored || normalOnly) && render.get(137)) {
     const normal=normalMatrix(world);
+    // A packed color in the declaration need not be a lighting source.
+    // Ignore the specular selector while SPECULARENABLE is off.
+    const fromMaterial=normalOnly || !render.get(141) ||
+      (render.get(145)===0 && render.get(147)===0 && render.get(148)===0);
     if (!normal || render.get(29) ||
-        (colored && (!render.get(141) || render.get(145)!==1 || render.get(147)!==1 || render.get(148)!==0)))
+        (!fromMaterial && (render.get(145)!==1 || render.get(147)!==1 || render.get(148)!==0)))
       return unsupported('lit vertex colors');
     const enabled=[...lights.values()].filter(l=>l.enabled);
     // With lighting enabled but no active lights, vertex diffuse still
@@ -141,10 +145,11 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
       light.direct=values.slice(0,3);
       for (let i=0;i<3;i++) {
         lighting.ambient[i]+=values[8+i];
-        if (normalOnly) light.direct[i]*=material[i];
+        if (fromMaterial) light.direct[i]*=material[i];
       }
     }
-    if (normalOnly) {
+    if (fromMaterial) {
+      if (colored) lighting.material=true;
       diffuse[3]=material[3];
       for (let i=0;i<3;i++) lighting.ambient[i]*=material[4+i];
     }

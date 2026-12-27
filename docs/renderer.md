@@ -1274,3 +1274,9 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [第 23 阶段停点](../reports/tes4-1.0.228-cb6aa2fb/passage-ambient-stop-local.json)位于 0x006CB2BD。36 字节的顶点带有法线、BGRA 颜色和 UV。LIGHTING 开启，没有光源处于启用状态。现在保留光照路径，把直接光设为零，使用顶点色乘以全局环境光再加材质自发光，保留顶点透明度。禁用光照时仍直接使用顶点色。非方向光、超过两个方向光和其他不支持的材质来源继续报告具体停点。
 
 [Chrome 像素读回](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)的 ambientPixels 使用 0x80C08040。无环境光和自发光时得到 0x80000000，按 RGB 分别乘以 0.5、0.25、0.25 并让绿色增加 16/255 时得到 0x80603010，关闭光照后恢复 0x80C08040。
+
+### 带顶点色的声明使用材质光照
+
+[读档第 23 阶段](../reports/tes4-1.0.228-cb6aa2fb/passage-material-stop-local.json) 在 0x006CB2BD 提交 36 字节顶点，含法线、BGRA 和 UV。没有启用光源，开启了光照和顶点色，但漫反射、环境光、自发光的来源均为材质。此时应保留 36 字节步长和偏移 28 的 UV，使用法线着色入口，忽略偏移 24 的颜色字段。环境光和直接光各乘对应的材质系数，另加自发光，透明度取自材质漫反射。关闭 COLORVERTEX 时同样使用材质。不同颜色来源分别缓存渲染管线。
+
+[Chrome 读回](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json) 的第三个 ambientPixels 样本用一组带 0x80C08040 顶点色的测试数据，材质路径得到 0x40805020，随后关闭光照恢复 0x80C08040。验证使用合成图元。部分通道选顶点色、其余选材质的混用情况仍由诊断器报告。

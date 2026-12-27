@@ -66,23 +66,26 @@ export function fixedRenderer(device) {
       magFilter:mag===2?'linear':'nearest',mipmapFilter:mip===2?'linear':'nearest'}));
     return samplers.get(key);
   }
-  function prepare({blend,cull,compare,mask,write,image,colored,normalOnly,strip,indexSize,color}) {
+  function prepare({blend,cull,compare,mask,write,image,colored,normalOnly,strip,indexSize,color,lighting}) {
     const format=color?color.texture.format:'bgra8unorm';
     // Preserve the opaque alpha initialized by Clear for XRGB targets.
     if (color?.opaque) mask&=7;
     const stride=colored?36:normalOnly?32:20;
-    const key=[format,blend?.src,blend?.dst,cull,compare,mask,write,!!image,stride,strip?indexSize:0].join('/');
+    // A 36-byte declaration can select material lighting. In that case
+    // retain the UV offset but leave the packed color attribute unused.
+    const useColor=colored && !lighting?.material;
+    const key=[format,blend?.src,blend?.dst,cull,compare,mask,write,!!image,stride,!!useColor,strip?indexSize:0].join('/');
     if (pipelines.has(key)) return pipelines.get(key);
     const component=blendComponent(blend);
     const row={views:new WeakMap()};
     pipelines.set(key,row);
     row.ready=device.createRenderPipelineAsync({
       layout:'auto',
-      vertex:{module,entryPoint:colored?'colored':normalOnly?'normals':'vs',buffers:[{arrayStride:stride,
+      vertex:{module,entryPoint:useColor?'colored':(normalOnly || colored)?'normals':'vs',buffers:[{arrayStride:stride,
         attributes:[{shaderLocation:0,offset:0,format:'float32x3'},
           {shaderLocation:1,offset:stride-8,format:'float32x2'},
           ...(colored || normalOnly)?[{shaderLocation:2,offset:12,format:'float32x3'}]:[],
-          ...colored?[{shaderLocation:3,offset:24,format:'unorm8x4'}]:[]]}]},
+          ...useColor?[{shaderLocation:3,offset:24,format:'unorm8x4'}]:[]]}]},
       fragment:{module,entryPoint:image?'textured':'fs',targets:[{format,writeMask:mask,
         blend:blend?{color:component,alpha:component}:undefined}]},
       primitive:{topology:strip?'triangle-strip':'triangle-list',

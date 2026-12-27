@@ -174,14 +174,16 @@ async function verifyStrips(device,target,output,mipDraws,blendPixels,ambientPix
           for (let i=6;i<packed.length;i+=9) packed[i]=0x80c08040;
           const colored=await upload(data,false);
           try {
-            for (const ambient of [[0,0,0],[.5,.25,.25],null]) {
+            for (const [ambient,material] of [
+              [[0,0,0],false],[[.5,.25,.25],false],[[128/255,64/255,32/255],true],[null,false]
+            ]) {
               target.clear(7,0,1,0);
-              const lighting=ambient && {ambient,direct:[0,0,0],toward:[0,0,0],
+              const lighting=ambient && {material,ambient,direct:[0,0,0],toward:[0,0,0],
                 emissive:[0,ambient[0]?16/255:0,0],normal:identity.slice(0,12)};
               const status=await ready(()=>target.drawIndexed({vertices:colored,indices,indexSize:2,
                 offset:0,start:0,base:0,primitives:2,strip:true,colored:true,lighting,
                 viewport:[0,0,800,600,0,1],world:identity,view:identity,projection:identity,
-                diffuse:[1,1,1,1],cull:1,compare:8,mask:15,write:true}));
+                diffuse:[1,1,1,material?64/255:1],cull:1,compare:8,mask:15,write:true}));
               if (status!==0) throw Error('ambient submission');
               const copy=device.createCommandEncoder();
               copy.copyTextureToBuffer({texture:target.colorTexture(),origin:[400,300]},{buffer:output},[1,1]);

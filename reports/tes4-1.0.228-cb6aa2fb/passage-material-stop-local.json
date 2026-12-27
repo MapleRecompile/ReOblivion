@@ -1,0 +1,82 @@
+{
+  "wasmSha256": "fcefc4985bcc29a4db3f3ef34599b97c82dd81770c92c2a70270020af9328fb3",
+  "sceneSwaps": 858,
+  "stages": [
+    {
+      "n": 0,
+      "cg": 19,
+      "mq": 10
+    },
+    {
+      "n": 243,
+      "cg": 20,
+      "mq": 10
+    },
+    {
+      "n": 645,
+      "cg": 22,
+      "mq": 10
+    },
+    {
+      "n": 697,
+      "cg": 23,
+      "mq": 10
+    }
+  ],
+  "stop": {
+    "reason": "D3D9 indexed draw: lit vertex colors",
+    "site": "0x6cb2bd",
+    "symbol": "@com!IDirect3DDevice9#82.DrawIndexedPrimitive"
+  },
+  "elements": [
+    [
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      12,
+      2,
+      0,
+      3,
+      0
+    ],
+    [
+      0,
+      24,
+      4,
+      0,
+      10,
+      0
+    ],
+    [
+      0,
+      28,
+      1,
+      0,
+      5,
+      0
+    ]
+  ],
+  "stride": 36,
+  "lights": [],
+  "shaders": {
+    "vs": null,
+    "ps": null
+  },
+  "render": {
+    "29": 0,
+    "137": 1,
+    "139": "0xff000000",
+    "141": 1,
+    "143": 0,
+    "145": 0,
+    "146": 2,
+    "147": 0,
+    "148": 0
+  }
+}

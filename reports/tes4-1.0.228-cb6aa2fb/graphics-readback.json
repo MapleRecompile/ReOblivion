@@ -2,6 +2,7 @@
   "ambientPixels": [
     2147483648,
     2153787408,
+    1082150944,
     2160099392
   ],
   "bc": true,
@@ -29,7 +30,7 @@
     4294967295,
     4294901760
   ],
-  "fixedSha256": "47921031d1746f881d3c307b9ac16f976f4c081f2873c55fb35581e61d9ef86e",
+  "fixedSha256": "aed94b11acbf11401c99a26574a9d72f6a5584aebab97a1362fbc755beb71824",
   "limits": {
     "maxColorAttachments": 8,
     "maxSampledTexturesPerShaderStage": 16,
