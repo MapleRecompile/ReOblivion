@@ -1,3 +1,4 @@
+import {mathWords,mathImports} from './d3dx_math.mjs';
 import {encodeBC3} from './bc3.mjs';
 
 const invalid=0x8876086c;
@@ -14,7 +15,7 @@ function packedFormat(word) {
   if (flags===0x41 && bits===32 && r===0xff0000 && g===0xff00 && b===255 && a===0xff000000) return bgra8;
 }
 
-const signatures=new Map([['D3DXLoadSurfaceFromSurface',8],['D3DXGetImageInfoFromFileInMemory',3],['D3DXCreateTextureFromFileInMemory',4]]);
+const signatures=new Map([...mathWords,['D3DXLoadSurfaceFromSurface',8],['D3DXGetImageInfoFromFileInMemory',3],['D3DXCreateTextureFromFileInMemory',4]]);
 
 // DDS in-file mips are tightly packed, including a full compression block
 // for the 2x2 and 1x1 tail. This parser is independent of GPU features.
@@ -155,7 +156,9 @@ function convertSurface(data,format,from,target,destination,to) {
 
 export function d3dx(guest,graphics,bc=false) {
   const v=new DataView(guest.buffer,guest.byteOffset,guest.length);
+  const math=mathImports(v);
   function call(name,args,thread,frame) {
+    if (mathWords.has(name)) return math(name,args,frame);
     if (!signatures.has(name)) throw Error('unexpected D3DX method');
     if (name==='D3DXLoadSurfaceFromSurface') {
       const [dst,palette,rect,src,srcPalette,srcRect,filter,key]=args;

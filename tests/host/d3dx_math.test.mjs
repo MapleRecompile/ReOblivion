@@ -1,0 +1,64 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {d3dx} from '../../web/host/d3dx.mjs';
+
+const out=0x10005;
+function fixture() {
+  const mem=new Uint8Array(0x11000).fill(0xcc);
+  const v=new DataView(mem.buffer);
+  const read=(p,n)=>Array.from({length:n},(_,i)=>v.getFloat32(p+4*i,true));
+  const write=(p,values)=>values.forEach((x,i)=>v.setFloat32(p+4*i,x,true));
+  const api=d3dx(mem);
+  function call(name,args,frame) {
+    assert.equal(api.words(name),args.length);
+    return api.call(name,args,1,frame);
+  }
+  return {mem,call,read,write};
+}
+function close(actual,expected) {
+  assert.equal(actual.length,expected.length);
+  actual.forEach((x,i)=>assert.ok(Math.abs(x-expected[i])<2e-6,`index ${i}: ${x} vs ${expected[i]}`));
+}
+const rotation='D3DXMatrixRotationYawPitchRoll';
+const bits=x=>new Uint32Array(Float32Array.of(x).buffer)[0];
+test('D3DX angles rotate each basis vector in roll, pitch, yaw order',()=>{
+  const {mem,call,read}=fixture();
+  const q=Math.PI/2;
+  for (const angles of [[0,0,0],[q,0,0],[0,q,0],[0,0,q],[0.38,-0.13,2.1]]) {
+    const [yaw,pitch,roll]=angles.map(Math.fround);
+    assert.equal(call(rotation,[out,...angles.map(bits)]),out);
+    function turn(a,b,t) {
+      return [a*Math.cos(t)-b*Math.sin(t),a*Math.sin(t)+b*Math.cos(t)];
+    }
+    for (let i=0;i<3;i++) {
+      let [x,y,z]=[+(i===0),+(i===1),+(i===2)];
+      [x,y]=turn(x,y,roll);
+      [y,z]=turn(y,z,pitch);
+      [z,x]=turn(z,x,yaw);
+      close(read(out+16*i,4),[x,y,z,0]);
+    }
+    close(read(out+48,4),[0,0,0,1]);
+    assert.equal(mem[out-1],0xcc);
+    assert.equal(mem[out+64],0xcc);
+  }
+});
+test('D3DX rejects null, truncated and return-frame outputs without writes',()=>{
+  const {mem,call}=fixture();
+  for (const ptr of [0,65535,out,mem.length-63])
+    assert.equal(call(rotation,[ptr,0,0,0],{start:out+63,end:out+83}),0);
+  assert.ok(mem.every(x=>x===0xcc));
+});
+
+test('transpose snapshots overlapping data without quieting NaNs',()=>{
+  const {mem,call}=fixture();
+  const v=new DataView(mem.buffer);
+  const words=Array.from({length:16},(_,i)=>0x7f800001+i);
+  for (const offset of [0,4,-4,64]) {
+    words.forEach((x,i)=>v.setUint32(out+4*i,x,true));
+    assert.equal(call('D3DXMatrixTranspose',[out+offset,out]),out+offset);
+    words.forEach((x,i)=>assert.equal(v.getUint32(out+offset+16*(i%4)+4*(i>>2),true),x));
+  }
+  const original=mem.slice();
+  assert.equal(call('D3DXMatrixTranspose',[out,mem.length-63]),0);
+  assert.deepEqual(mem,original);
+});
