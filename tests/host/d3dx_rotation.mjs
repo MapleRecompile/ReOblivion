@@ -50,3 +50,20 @@ assert.equal(r[0],sp+0x10);
 assert.deepEqual([0,4,8].map(i=>v.getFloat32(sp+0x10+i,true)),[2,4,6]);
 assert.equal(rt.stats().calls['d3dx9_27.dll!D3DXVec3TransformCoord'],1);
 console.log('original scene position call applies translation and perspective division');
+
+// Original exterior import thunk, then in-place normalization at 006C7658.
+w.enter(0x974c14);
+r[4]=sp-16;
+[0x6c7658,sp+0x48,sp+0x58,sp+0xc0].forEach((x,i)=>put(sp-16+4*i,x));
+write(sp+0x58,[3,4,0,0]);
+write(sp+0xc0,[0,1,0,0, -1,0,0,0, 0,0,1,0, 10,20,30,1]);
+for (let i=0;i<8 && w.pc()!==0x6c7658;i++) rt.step(1);
+assert.equal(w.pc(),0x6c7658);
+assert.equal(r[4],sp);
+assert.equal(r[0],sp+0x48);
+assert.deepEqual([0,4,8,12].map(i=>v.getFloat32(sp+0x48+i,true)),[-4,3,0,0]);
+assert.equal(rt.stats().calls['d3dx9_27.dll!D3DXVec4Transform'],1);
+for (let i=0;i<8 && w.pc()!==0x6c7665;i++) rt.step(1);
+assert.equal(w.pc(),0x6c7665);
+assert.equal(r[4],sp);
+assert.ok(Math.abs(v.getFloat32(sp+0x48,true)+0.8)<1e-6);

@@ -17,8 +17,8 @@
     "destructorBoundaries": 4,
     "tablesWithGaps": 237,
     "missingVirtualCandidates": 540,
-    "unboundImports": 84,
-    "unboundImportsWithSites": 53,
+    "unboundImports": 83,
+    "unboundImportsWithSites": 52,
     "history": {
       "reports": 124,
       "targets": 121,
@@ -1255,7 +1255,6 @@
     "binkw32.dll!_BinkDoFrame@4",
     "binkw32.dll!_BinkCopyToBufferRect@44",
     "d3dx9_27.dll!D3DXCompileShader",
-    "d3dx9_27.dll!D3DXVec4Transform",
     "d3dx9_27.dll!D3DXCreateCubeTextureFromFileInMemory",
     "d3dx9_27.dll!D3DXCreateVolumeTextureFromFileInMemory",
     "d3dx9_27.dll!D3DXCreateTextureFromFileA",

@@ -1328,3 +1328,7 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 每个纹素在游戏内存中占一个字节，每级 mip 的行距按四字节对齐。只在上传时把锁定区域扩展为 rgba8unorm 的 (L, L, L, 255)。[Chrome WebGPU 读回](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)从宽 7 的纹理检查 5×2 子矩形，新增 40 字节逐值比较，含 BC 的总数为 151 字节。
 
 [闸门复测](../reports/tes4-1.0.228-cb6aa2fb/passage-exterior-boundary-local.json)越过空对象调用，加载菜单仍在。下一处[未映射入口](../reports/tes4-1.0.228-cb6aa2fb/passage-008618a0-cd36b33a2d2c-continue-stop-local.json)是表 0x00A58BC8 的第 3 槽 0x008618A0，调用返回地址为 0x00860FC7。
+
+### 室外 HUD 恢复后的四维变换
+
+0x006C7653 经 0x00974C14 调用 D3DXVec4Transform。宿主按行向量乘 4×4 矩阵，使用来宾给定的 W，保留四个结果，不做透视除法。复用矩阵乘法的暂存区，先完成全部读取再写 16 字节，允许输出与输入重叠。[Wasm 测试](../tests/host/d3dx_rotation.mjs)从实际导入跳板进入，检查返回地址、栈、方向向量和紧接着的原地归一化。[宿主测试](../tests/host/d3dx_math.test.mjs)另检查非单位 W、未对齐、越界、参数帧和矩阵别名。

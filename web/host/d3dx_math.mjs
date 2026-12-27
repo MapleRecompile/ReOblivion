@@ -1,7 +1,7 @@
 // D3DX9 uses row vectors and row-major storage. Inputs and outputs are
 // unaligned guest floats. Use a scratch view to reinterpret argument bits.
 export const mathWords=new Map([['D3DXMatrixRotationYawPitchRoll',4],['D3DXMatrixTranspose',2],
-  ['D3DXMatrixMultiply',3],['D3DXMatrixInverse',3],
+  ['D3DXVec4Transform',3],['D3DXMatrixMultiply',3],['D3DXMatrixInverse',3],
   ['D3DXVec3TransformNormal',3],['D3DXVec3TransformCoord',3],['D3DXVec3Normalize',2]]);
 
 export function mathImports(view) {
@@ -84,10 +84,14 @@ export function mathImports(view) {
       view.setFloat32(out+8,w,true);
       return out;
     }
-    if (!writable(out,64,frame)) return 0;
-    if (name==='D3DXMatrixMultiply') {
-      if (a<65536 || a+64>view.byteLength || b<65536 || b+64>view.byteLength) return 0;
-      for (let i=0;i<16;i+=4) {
+    const vector=name==='D3DXVec4Transform';
+    const size=vector?16:64;
+    if (!writable(out,size,frame)) return 0;
+    if (vector || name==='D3DXMatrixMultiply') {
+      if (a<65536 || a+size>view.byteLength || b<65536 || b+64>view.byteLength) return 0;
+      // A homogeneous vector is one matrix row. Preserve its supplied W
+      // and publish all four products without a perspective divide.
+      for (let i=0;i<size/4;i+=4) {
         const row=a+4*i;
         const x=view.getFloat32(row,true),y=view.getFloat32(row+4,true);
         const z=view.getFloat32(row+8,true),w=view.getFloat32(row+12,true);
@@ -97,7 +101,7 @@ export function mathImports(view) {
                        z*view.getFloat32(col+32,true)+w*view.getFloat32(col+48,true);
         }
       }
-      for (let i=0;i<16;i++) view.setFloat32(out+4*i,product[i],true);
+      for (let i=0;i<size/4;i++) view.setFloat32(out+4*i,product[i],true);
       return out;
     }
     if (name==='D3DXMatrixInverse') {

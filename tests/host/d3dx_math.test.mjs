@@ -140,3 +140,22 @@ test('inverse pivots rows and preserves all outputs on singular or invalid input
   assert.equal(call(inverse,[out,det,mem.length-63]),0);
   assert.deepEqual(mem,before);
 });
+
+test('homogeneous transform preserves W, aliases and unaligned rows',()=>{
+  const {mem,call,read,write}=fixture(),name='D3DXVec4Transform';
+  const m=out+35,p=mem.length-16;
+  for (const dest of [out,p,m+4]) {
+    write(m,[2,0,1,4, 0,3,0,-1, -2,1,1,2, 5,-2,1,1]);
+    write(p,[3,2,-1,2]);
+    const before=mem.slice();
+    assert.equal(call(name,[dest,p,m]),dest);
+    assert.deepEqual(read(dest,4),[18,1,4,10]);
+    assert.deepEqual(mem.slice(0,dest),before.slice(0,dest));
+    assert.deepEqual(mem.slice(dest+16),before.slice(dest+16));
+  }
+  const before=mem.slice();
+  for (const args of [[p+1,out,m],[out,p+1,m],[out,m,p],[0,p,m],[out,0,m],[out,p,0]])
+    assert.equal(call(name,args),0);
+  assert.equal(call(name,[out,p,m],{start:out+15,end:out+30}),0);
+  assert.deepEqual(mem,before);
+});
