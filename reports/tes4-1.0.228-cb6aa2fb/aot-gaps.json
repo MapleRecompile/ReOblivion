@@ -1,8 +1,8 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "a5e0588b3458f9883496b6c23c855d85e793255957d33ebb392ae4c7252b9bde",
+  "sourceMapSha256": "1be81c8624b250ddd3e9bab2e1d099dea5338ad2dbf6f20390b17490297e8b78",
   "totals": {
-    "blocks": 414910,
+    "blocks": 414914,
     "directEdgeGaps": 0,
     "indirectSites": 30254,
     "traps": 10,
@@ -16,13 +16,13 @@
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 4,
     "tablesWithGaps": 294,
-    "missingVirtualCandidates": 756,
+    "missingVirtualCandidates": 754,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 110,
-      "targets": 107,
-      "mapped": 107
+      "reports": 111,
+      "targets": 108,
+      "mapped": 108
     },
     "switchPreflight": {},
     "keyPreflight": {
@@ -31,7 +31,7 @@
     "virtualPreflight": {
       "inside-instruction": 8,
       "split-required": 1,
-      "review-table": 745,
+      "review-table": 743,
       "review-code": 1,
       "conflict": 1
     },
@@ -41,8 +41,8 @@
       "blocked": false
     },
     "virtualLookahead": {
-      "inputs": 818,
-      "addedBlocks": 10462,
+      "inputs": 816,
+      "addedBlocks": 10458,
       "additionalCandidates": 85,
       "blocked": false
     }
@@ -477,6 +477,13 @@
       ]
     },
     {
+      "target": "0x0079F2F0",
+      "status": "mapped",
+      "reports": [
+        "passage-0079f2f0-096c05f60d5f-continue-stop-local.json"
+      ]
+    },
+    {
       "target": "0x0079F590",
       "status": "mapped",
       "reports": [
@@ -801,7 +808,7 @@
       ]
     }
   ],
-  "wasmSha256": "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
+  "wasmSha256": "6091b52c59bb5921bc43748f1a3184fd674c99a9e21efd510323e4cfe6304bc0",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -843,6 +850,24 @@
         {
           "slot": 12,
           "target": "0x00705AB0",
+          "status": "missing"
+        }
+      ]
+    },
+    {
+      "table": "0x00A45F80",
+      "traceCandidate": true,
+      "msvcRTTI": false,
+      "deletingDestructor": false,
+      "destructorBoundary": false,
+      "stores": [
+        "0x0079F3D9"
+      ],
+      "slots": 13,
+      "missing": [
+        {
+          "slot": 1,
+          "target": "0x0079F2C0",
           "status": "missing"
         }
       ]
@@ -894,6 +919,7 @@
     "bb7ea311bee28929a33cdbace23df202eea5ba7eb9df00e40b11a76f4eaf662e",
     "db706c43d6e83db88f355509b67c406e5cf65ea16e3dd4d797a84d9db59f6917",
     "3850fa15b40b83072fd5f5fb752c06a539b1c34dc440a09042795b2b7cbb8583",
+    "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
     "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
     "4276f6044f950eba84b41039443a44610f67def72a0fa2000b1bb5ad6918b63e",
     "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",

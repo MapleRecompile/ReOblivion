@@ -1420,9 +1420,10 @@ class Evidence(unittest.TestCase):
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return box_bounds(im,row,original_instructions(im,starts,mapping))
-        self.assertEqual(verify(image),[0x1fcd30,0x39f430,0x39f440,0x39f470,0x39f4b0])
+        self.assertEqual(verify(image),[0x1fcd30,0x39f2f0,0x39f430,0x39f440,0x39f470,0x39f4b0,0x39f510])
         for at in (0x35123e,0x351243,0x351249,0x39f2cb,0x39f3db,0x39f3e4,0x645f74,0x645f8c,0x39f44a,0x39f45a,0x39f398,
-                   0x645fa4,0x645fa8,0x645fac,0x645fb0,0x39f437,0x39f493,0x39f4b1):
+                   0x645fa4,0x645fa8,0x645fac,0x645fb0,0x39f437,0x39f493,0x39f4b1,
+                   0x431114,0x431172,0x645f9c,0x645fa0,0x39f2f6,0x39f2fd,0x39f560,0x645f6c):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

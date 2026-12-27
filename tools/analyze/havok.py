@@ -205,7 +205,23 @@ def box_bounds(image,row,ins):
             hashlib.sha256(image.data[0x39f470:0x39f510]).hexdigest()==
             'dec04d8aa35a8a261b87cb16be55c498c822aca3669378bf1e0ee1f329bec9b4',
             'bad box support methods')
-    return [0x1fcd30,0x39f430,0x39f440,0x39f470,0x39f4b0]
+    # The same receiver supplies the scratch count and then fills that
+    # scratch space with eight float4 collision spheres, radius in w.
+    require(code(image,0x83110d,0x83111c)==[
+        ('mov','edx, dword ptr [edi]'),('push','eax'),('mov','ecx, edi'),
+        ('call','dword ptr [edx + 0x1c]'),('mov','eax, dword ptr [esp + 0xb0]')] and
+        code(image,0x83116b,0x831173)==[
+        ('mov','edx, dword ptr [edi]'),('push','eax'),('mov','ecx, edi'),
+        ('call','dword ptr [edx + 0x20]')] and
+        [word(image.data,t+4*i) for i in (7,8)]==[0x79f2f0,0x79f510] and
+        code(image,0x79f2f0,0x79f301)==[
+        ('mov','eax, dword ptr [esp + 4]'),('mov','dword ptr [eax], 8'),
+        ('mov','byte ptr [eax + 4], 1'),('ret','4')] and
+        hashlib.sha256(image.data[0x39f510:0x39f590]).hexdigest()==
+        '64060271e23cfe078a08123a908901e7b82d34ba9996747bf1d7375086fc1c76' and
+        all(word(image.data,0x645ef0+16*i+4*j)==(0xbf800000 if i & (1<<j) else 0x3f800000)
+            for i in range(8) for j in range(4)), 'bad box collision spheres')
+    return [0x1fcd30,0x39f2f0,0x39f430,0x39f440,0x39f470,0x39f4b0,0x39f510]
 
 
 def avoid_box(image,row,ins):

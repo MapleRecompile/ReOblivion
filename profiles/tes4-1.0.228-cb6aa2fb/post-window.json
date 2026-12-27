@@ -1250,7 +1250,7 @@
   {
     "kind": "box-bounds",
     "sourceRva": "0x0039F3D9",
-    "evidence": "BoxShape installs the table adjacent to its name. Slot +0x0c passes the half extents and inflated radius to the transformed box bounds routine used at 0x751247. The last four slots supply support vertices, vertex IDs, half extents and the shape dimension for convex pair creation."
+    "evidence": "BoxShape installs the table adjacent to its name. Slot +0x0c passes the half extents and inflated radius to the transformed box bounds routine used at 0x751247. The last four slots supply support vertices, vertex IDs, half extents and the shape dimension for convex pair creation. On dungeon Continue, 0x831112 asks slot 7 for the sphere count and 0x831170 uses slot 8 to fill the eight signed corners with the convex radius."
   },
   {
     "kind": "avoid-box",
