@@ -197,6 +197,10 @@ def table_runs(image,sites):
             addr=start+4*i
             if (i and addr in sites) or not inside(RDATA,addr,4):
                 break
+            # character_proxy() verifies four slots followed by two
+            # debug labels whose bytes also look like executable VAs.
+            if addr==0x641cd8 and data.startswith(b'Vel\0Pos\0bhkCharacterProxy\0',addr):
+                break
             target=word(data,addr)-BASE
             if not inside(TEXT,target):
                 break

@@ -140,6 +140,19 @@ class GapScan(unittest.TestCase):
         raw[0x1005]=0xb8 # mov eax, imm32 instead of push
         self.assertFalse(pairs())
 
+    def test_character_proxy_names_are_not_slots(self):
+        from tools.analyze.aot_gaps import table_runs
+        raw=bytearray(0x641d00)
+        raw[0x641cc8:0x641cd8]=bytes.fromhex('00f47600 40497500 304b7500 e0377500')
+        label=b'Vel\0Pos\0bhkCharacterProxy\0'
+        raw[0x641cd8:0x641cd8+len(label)]=label
+        img=SimpleNamespace(data=raw)
+        def slots():
+            return list(table_runs(img,{0x641cc8}))[0][1]
+        self.assertEqual(slots(),[0x36f400,0x354940,0x354b30,0x3537e0])
+        raw[0x641ce0]=0
+        self.assertEqual(len(slots()),6)
+
     def test_dispatch_through_stack_slot(self):
         raw=bytearray(0x3000)
         raw[0x1000:0x100b]=bytes.fromhex('6800124000 56 e8f5000000')
@@ -297,6 +310,26 @@ class GapScan(unittest.TestCase):
                 data[at]^=1
                 with self.subTest(at=at):
                     self.assertIsNone(havok_deleting(SimpleNamespace(data=data,md=image.md),table))
+        from tools.analyze.aot_virtuals import scene_slots
+        scene=next(b for b in json.loads((pe.CONFIG/'post-window.json').read_bytes())
+                   if b['kind']=='reviewed-scene-slots')
+        tables=scene['tables']
+        entries,digest=scene_slots(image,tables,ins)
+        self.assertEqual(len(entries),41)
+        self.assertEqual(digest,scene['sha256'])
+        self.assertFalse(set(entries)-set(starts))
+        for at in (*entries.values(),0x34c6f8):
+            with self.subTest(site=at),self.assertRaises(ValueError):
+                scene_slots(image,tables,lambda r:('nop','') if r==at else ins(r))
+        for t,p,n,indices in tables:
+            with self.subTest(table=t),self.assertRaises(ValueError):
+                scene_slots(image,[[t,p,n,[n]]],ins)
+            with self.assertRaises(ValueError):
+                scene_slots(image,[[t,p,n-1,[0]]],ins)
+        for at in (0x643d00+4*39,0x640288+4*11,0x77b1d0-pe.BASE):
+            data=bytearray(image.data)
+            data[at]^=16
+            self.assertNotEqual(scene_slots(SimpleNamespace(data=data),tables,ins)[1],digest)
         self.assertEqual(len(methods),36)
         self.assertFalse(methods-set(starts))
 

@@ -479,3 +479,39 @@ def record_iterator(image,ins):
             '0ac34990ede55bdd6ece908d5365dc265ac8432c168d63ed9d4b23406491a5c9',
             'changed record advance or handler call')
     return {0x426f40:0x427c58}
+
+
+def scene_slots(image,rows,ins):
+    """Verify explicitly reviewed non-RTTI tables, including their end boundaries."""
+    from tools.analyze.nif import stream_slots
+    nif={0x63ae20:'NiMaterialProperty',0x63dd68:'NiStringExtraData',
+         0x6429e0:'NiPathInterpolator',0x643d00:'NiBoolInterpolator'}
+    digest=hashlib.sha256()
+    entries={}
+    previous=0
+    for table,source,size,slots in rows:
+        t,p=int(table,16),int(source,16)
+        require(t>previous and inside(RDATA,t,4*(size+1)) and slots and
+                slots==sorted(set(slots)) and 0<=slots[0]<=slots[-1]<size,'invalid scene slots')
+        previous=t
+        receiver='eax' if t==0x640288 else 'esi'
+        require(ins(p)==('mov',f'dword ptr [{receiver}], {t+BASE:#x}'),'changed scene table store')
+        end=t+size*4
+        # The adjacent ray visitor has its own verified vptr store.
+        if t==0x640288:
+            require(end==0x6402b8 and ins(0x34c6f8)==('mov','dword ptr [esp + 0x14], 0xa402b8'),
+                    'bad ray visitor boundary')
+        else:
+            require(not inside(TEXT,word(image.data,end)-BASE),'unbounded scene table')
+        methods=[word(image.data,t+4*i)-BASE for i in range(size)]
+        require(all(m%16==0 and inside(TEXT,m,16) for m in methods),'invalid scene method')
+        digest.update(struct.pack('<IIII',t,p,size,len(slots)))
+        digest.update(image.data[t:end+4])
+        for slot in slots:
+            target=methods[slot]
+            if t in nif:
+                stream_slots(image,ins,{target:nif[t]},slot)
+            digest.update(struct.pack('<I',slot))
+            digest.update(image.data[target:target+16])
+            entries.setdefault(target,p)
+    return entries,digest.hexdigest()

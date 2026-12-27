@@ -1,12 +1,12 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "3ed58c7b5f1f44e0252fa4d7dc782d1359726f14f5b878a157f9b68202b4cd2d",
+  "sourceMapSha256": "a1bc9f5281b6f4d91ba117877680186478e7056b095e3b610ff5628a3871d9bc",
   "totals": {
-    "blocks": 412537,
+    "blocks": 413125,
     "directEdgeGaps": 0,
-    "indirectSites": 30115,
+    "indirectSites": 30182,
     "traps": 10,
-    "resumableCpuQueries": 447,
+    "resumableCpuQueries": 449,
     "guardedSwitchesWithGaps": 0,
     "missingSwitchTargets": 0,
     "missingResourceCallbacks": 0,
@@ -14,8 +14,8 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
-    "tablesWithGaps": 399,
-    "missingVirtualCandidates": 1047,
+    "tablesWithGaps": 390,
+    "missingVirtualCandidates": 1001,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
@@ -25,9 +25,9 @@
     },
     "switchPreflight": {},
     "virtualPreflight": {
-      "inside-instruction": 10,
+      "inside-instruction": 8,
       "split-required": 1,
-      "review-table": 1034,
+      "review-table": 990,
       "review-code": 1,
       "conflict": 1
     },
@@ -741,7 +741,7 @@
       ]
     }
   ],
-  "wasmSha256": "da75f4336c370cfbef89064e345ba45b953c11fcddf282c2a1faf67808e26d8a",
+  "wasmSha256": "49b01ef89b0e72f2cd17b769d08606b80d827f41e2a5d1f59fd90138b21dc1b6",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -767,316 +767,7 @@
   ],
   "globalCallbacks": [],
   "callbackGroups": [],
-  "traceTables": [
-    {
-      "table": "0x00A43D00",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x00787F78",
-        "0x00787FD1",
-        "0x0078839A",
-        "0x007884CD"
-      ],
-      "slots": 45,
-      "missing": [
-        {
-          "slot": 11,
-          "target": "0x00788410",
-          "status": "missing"
-        },
-        {
-          "slot": 12,
-          "target": "0x007885E0",
-          "status": "missing"
-        },
-        {
-          "slot": 31,
-          "target": "0x00788010",
-          "status": "missing"
-        },
-        {
-          "slot": 33,
-          "target": "0x00788140",
-          "status": "missing"
-        },
-        {
-          "slot": 34,
-          "target": "0x00788150",
-          "status": "missing"
-        },
-        {
-          "slot": 39,
-          "target": "0x0075EE70",
-          "status": "missing"
-        },
-        {
-          "slot": 40,
-          "target": "0x0075EE80",
-          "status": "missing"
-        },
-        {
-          "slot": 41,
-          "target": "0x00787F60",
-          "status": "missing"
-        },
-        {
-          "slot": 42,
-          "target": "0x0075EE90",
-          "status": "missing"
-        },
-        {
-          "slot": 43,
-          "target": "0x0075EEA0",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A3DD68",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x00729FAA",
-        "0x0072A0B7",
-        "0x0072A11D"
-      ],
-      "slots": 21,
-      "missing": [
-        {
-          "slot": 11,
-          "target": "0x0072A020",
-          "status": "missing"
-        },
-        {
-          "slot": 12,
-          "target": "0x0072A160",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A3AE20",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x006FFD6B",
-        "0x006FFE6D"
-      ],
-      "slots": 21,
-      "missing": [
-        {
-          "slot": 11,
-          "target": "0x00700060",
-          "status": "missing"
-        },
-        {
-          "slot": 12,
-          "target": "0x00700310",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A429E0",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x0077B0EF",
-        "0x0077C42E"
-      ],
-      "slots": 45,
-      "missing": [
-        {
-          "slot": 11,
-          "target": "0x0077BB80",
-          "status": "missing"
-        },
-        {
-          "slot": 12,
-          "target": "0x0077C8B0",
-          "status": "missing"
-        },
-        {
-          "slot": 32,
-          "target": "0x0077AFC0",
-          "status": "missing"
-        },
-        {
-          "slot": 33,
-          "target": "0x0077BA20",
-          "status": "missing"
-        },
-        {
-          "slot": 34,
-          "target": "0x0077BA30",
-          "status": "missing"
-        },
-        {
-          "slot": 39,
-          "target": "0x0077B1D0",
-          "status": "missing"
-        },
-        {
-          "slot": 40,
-          "target": "0x0077B200",
-          "status": "missing"
-        },
-        {
-          "slot": 41,
-          "target": "0x0077AFA0",
-          "status": "missing"
-        },
-        {
-          "slot": 42,
-          "target": "0x0077B230",
-          "status": "missing"
-        },
-        {
-          "slot": 43,
-          "target": "0x0077B260",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A4B138",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x007B6196",
-        "0x007B621B"
-      ],
-      "slots": 7,
-      "missing": [
-        {
-          "slot": 1,
-          "target": "0x007B6150",
-          "status": "missing"
-        },
-        {
-          "slot": 4,
-          "target": "0x007B62A0",
-          "status": "missing"
-        },
-        {
-          "slot": 6,
-          "target": "0x007B6580",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A4B2C4",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x007B70DD",
-        "0x007B718C"
-      ],
-      "slots": 4,
-      "missing": [
-        {
-          "slot": 2,
-          "target": "0x007B71D0",
-          "status": "missing"
-        },
-        {
-          "slot": 3,
-          "target": "0x007B7280",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A3A490",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x006F8FE2"
-      ],
-      "slots": 26,
-      "missing": [
-        {
-          "slot": 0,
-          "target": "0x006F9200",
-          "status": "missing"
-        },
-        {
-          "slot": 7,
-          "target": "0x006F9250",
-          "status": "missing"
-        },
-        {
-          "slot": 8,
-          "target": "0x007628E0",
-          "status": "missing"
-        },
-        {
-          "slot": 9,
-          "target": "0x007628F0",
-          "status": "missing"
-        },
-        {
-          "slot": 10,
-          "target": "0x006F9390",
-          "status": "missing"
-        },
-        {
-          "slot": 11,
-          "target": "0x006F8F10",
-          "status": "missing"
-        },
-        {
-          "slot": 12,
-          "target": "0x006F94C0",
-          "status": "missing"
-        },
-        {
-          "slot": 25,
-          "target": "0x0073D950",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A40288",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x0074DF1D"
-      ],
-      "slots": 12,
-      "missing": [
-        {
-          "slot": 6,
-          "target": "0x0074C080",
-          "status": "missing"
-        },
-        {
-          "slot": 11,
-          "target": "0x0074C090",
-          "status": "missing"
-        }
-      ]
-    }
-  ],
+  "traceTables": [],
   "traces": [
     "5f38e70a5781c814dd956b0d4ac68a19f7274e5a511e79cc6900d140d8204c45",
     "e15620a4e39bfb053bea2eb3b815b4f52a75eb9fdbf1bc5f4a2f6ba428556c9e",
