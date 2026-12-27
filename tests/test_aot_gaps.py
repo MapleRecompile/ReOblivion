@@ -52,3 +52,25 @@ class GapScan(unittest.TestCase):
         self.assertIn(pe.hx(int(after['pc'],0)),[e['target'] for e in group['entries']])
         self.assertEqual(len(group['entries']),6)
         self.assertEqual(scan['totals']['directEdgeGaps'],0)
+
+    @unittest.skipUnless(pe.EXE.exists() and (pe.ROOT/'generated/post/source-map.json').exists(),
+                         'requires staged post-window map')
+    def test_batch_targets_are_mapped_and_authenticated(self):
+        from tools.analyze.aot_switches import verify, fingerprint
+        from tools.analyze.renderer import original_instructions
+        image,_,_=pe.load()
+        mapping=json.loads((pe.ROOT/'generated/post/source-map.json').read_bytes())
+        starts=sorted(int(k,16) for k in mapping)
+        ins=original_instructions(image,starts,mapping)
+        seed=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_bytes())
+                  if r['kind']=='reviewed-switch-batch')
+        batch=[verify(image,int(a,16),int(b,16),ins) for a,b in seed['guardsAndSites']]
+        self.assertEqual(fingerprint(image,batch),seed['sha256'])
+        targets={t for row,_ in batch for t in row['targets']}
+        self.assertEqual(len(targets),755)
+        self.assertFalse(targets-set(starts))
+        for addr in [batch[0][0]['guard'],batch[0][0]['table'],batch[-1][0]['site'],
+                     next(row['byteMap'] for row,_ in batch if row['byteMap'])]:
+            data=bytearray(image.data)
+            data[addr]^=1
+            self.assertNotEqual(fingerprint(SimpleNamespace(data=data),batch),seed['sha256'])

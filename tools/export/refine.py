@@ -1696,6 +1696,7 @@ def extend(image,mapping,seeds):
     match_formats=False
     menus=None
     approved_switches=set()
+    batch=None
     for seed in seeds:
         if seed['kind']=='menu-factory':
             require(menus is None,'duplicate menu factory')
@@ -1790,6 +1791,10 @@ def extend(image,mapping,seeds):
         if seed['kind']=='four-receivers':
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
             four_receivers(image,g,original_instructions(image,starts,mapping))
+            continue
+        if seed['kind']=='reviewed-switch-batch':
+            require(batch is None,'duplicate switch batch')
+            batch=seed
             continue
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
@@ -2156,6 +2161,10 @@ def extend(image,mapping,seeds):
         g.walk()
     if any(s['kind']=='shader-parameters' for s in seeds):
         shader_parameters(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
+    if batch:
+        from tools.analyze.aot_switches import extend_switches
+        ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
+        extend_switches(image,g,batch,ins,mapping)
     require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')
     blocks=list(g.blocks())
     targets=g.known | {r for r,*_ in blocks}
