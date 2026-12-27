@@ -218,6 +218,26 @@ async function verifyStrips(device,target,output,mipDraws,blendPixels,ambientPix
             } finally {colored.destroy();}
           }
           target.clear(7,0x123456,1,0);
+          // With depth bound, NEVER rejects the strip. Detaching depth
+          // makes the same draw visible. Rebinding must restore rejection.
+          const small=await ready(()=>target.createRenderTexture(textureLayout(256,256,1,21)));
+          try {
+            const color={texture:small.texture,mip:0,width:256,height:256,opaque:false};
+            const packet={vertices,indices,indexSize:2,offset:0,start:0,base:0,primitives:2,
+              strip:true,normalOnly:true,viewport:[0,0,256,256,0,1],world:identity,view:identity,
+              projection:identity,diffuse:[1,0,0,1],cull:1,compare:1,mask:7,write:false,color};
+            for (const depth of [true,false,true]) {
+              target.clear(depth?7:1,0xff0000ff,1,0,color);
+              if (await ready(()=>target.drawIndexed({...packet,depth}))!==0) throw Error('depth toggle draw');
+              const enc=device.createCommandEncoder();
+              enc.copyTextureToBuffer({texture:small.texture,origin:[128,128]},{buffer:output},[1,1]);
+              device.queue.submit([enc.finish()]);
+              await output.mapAsync(GPUMapMode.READ);
+              const pixel=new DataView(output.getMappedRange()).getUint32(0,true);
+              output.unmap();
+              if (pixel!==(depth?0xff0000ff:0xffff0000)) throw Error('depth toggle '+pixel.toString(16));
+            }
+          } finally {small.destroy();}
           for (const format of [21,32,22,33]) {
             const layout=textureLayout(1600,1200,2,format);
             const gpu=await ready(()=>target.createRenderTexture(layout));

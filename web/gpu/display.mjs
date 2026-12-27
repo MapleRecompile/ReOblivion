@@ -186,7 +186,7 @@ export function display(device,canvas,{batch=true}={}) {
   function drawIndexed(packet,query) {
     flush();
     fixed??=fixedRenderer(device);
-    return fixed.draw(attachments(packet.color),packet,query);
+    return fixed.draw(packet.depth===false?current:attachments(packet.color),packet,query);
   }
   function close() {
     fixed?.close();

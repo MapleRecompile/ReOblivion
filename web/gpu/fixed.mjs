@@ -87,7 +87,7 @@ export function fixedRenderer(device) {
       magFilter:mag===2?'linear':'nearest',mipmapFilter:mip===2?'linear':'nearest'}));
     return samplers.get(key);
   }
-  function prepare({alphaTest,blend,cull,compare,mask,write,image,colored,colorOnly,normalOnly,strip,indexSize,color,lighting}) {
+  function prepare({depth=true,alphaTest,blend,cull,compare,mask,write,image,colored,colorOnly,normalOnly,strip,indexSize,color,lighting}) {
     const format=color?color.texture.format:'bgra8unorm';
     // Preserve the opaque alpha initialized by Clear for XRGB targets.
     if (color?.opaque) mask&=7;
@@ -95,7 +95,7 @@ export function fixedRenderer(device) {
     // A packed-color declaration can select material lighting. In that case
     // retain the UV offset but leave the packed color attribute unused.
     const useColor=colored && !lighting?.material;
-    const key=[format,blend?.src,blend?.dst,cull,compare,mask,write,!!alphaTest,!!image,stride,!!useColor,strip?indexSize:0].join('/');
+    const key=[format,depth,blend?.src,blend?.dst,cull,compare,mask,write,!!alphaTest,!!image,stride,!!useColor,strip?indexSize:0].join('/');
     if (pipelines.has(key)) return pipelines.get(key);
     const component=blendComponent(blend);
     const row={views:new WeakMap()};
@@ -111,7 +111,7 @@ export function fixedRenderer(device) {
         blend:blend?{color:component,alpha:component}:undefined}]},
       primitive:{topology:strip?'triangle-strip':'triangle-list',
         stripIndexFormat:strip?(indexSize===2?'uint16':'uint32'):undefined,frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
-      depthStencil:{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:comparisons[compare]}
+      depthStencil:depth?{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:comparisons[compare]}:undefined
     }).then(pipeline=>{
       row.bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
         entries:[{binding:0,resource:{buffer:uniform}}]});
@@ -167,7 +167,7 @@ export function fixedRenderer(device) {
     const pass=encoder.beginRenderPass({
       occlusionQuerySet:query?.set,
       colorAttachments:[{view:rtv,loadOp:'load',storeOp:'store'}],
-      depthStencilAttachment:{view:target.dsv,depthLoadOp:'load',depthStoreOp:'store',
+      depthStencilAttachment:packet.depth===false?undefined:{view:target.dsv,depthLoadOp:'load',depthStoreOp:'store',
         stencilLoadOp:'load',stencilStoreOp:'store'}
     });
     pass.setPipeline(row.pipeline);

@@ -1869,3 +1869,32 @@ test('occlusion query probe and creation agree when no sample counts are availab
   assert.equal(get(result+4),0xaaaaaaaa);
   assert.equal(dev(118,8,0).pending,'unimplemented COM method');
 });
+
+test('a color-only offscreen strip never inherits the main depth surface',()=>{
+  const {dev,call,get,target}=bufferFixture();
+  let packet;
+  target.createRenderTexture=()=>({texture:{},destroy(){}});
+  target.drawIndexed=value=>{packet=value;return 0;};
+  assert.equal(dev(26,128,8,0x112,0,out+4,0),0);
+  assert.equal(dev(27,8,0,101,1,out+8,0),0);
+  assert.equal(dev(100,0,get(out+4),0,32),0);
+  assert.equal(dev(104,get(out+8)),0);
+  assert.equal(dev(89,0x112),0);
+  assert.equal(dev(23,256,256,1,1,21,0,out+12,0),0);
+  assert.equal(call(get(out+12),18,[0,out+16]),0);
+  assert.equal(dev(40,out+20),0);
+  const depth=get(out+20);
+  assert.equal(dev(39,0),0);
+  assert.equal(dev(37,0,get(out+16)),0);
+  assert.equal(dev(41),0);
+  const draw=()=>dev(82,5,0,0,4,0,2);
+  assert.equal(draw(),0);
+  assert.equal(packet.depth,false);
+  assert.equal(packet.write,false);
+  assert.equal(dev(39,depth),0);
+  assert.match(draw().pending,/depth draw extent/);
+  assert.equal(dev(43,0,0,7,0,0x3f800000,0),0);
+  assert.equal(draw(),0);
+  assert.equal(packet.depth,true);
+  assert.equal(packet.write,true);
+});

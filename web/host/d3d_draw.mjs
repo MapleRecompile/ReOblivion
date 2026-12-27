@@ -25,7 +25,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   const colorOnly=fvf===0x142,colored=colorOnly || fvf===0x152,normalOnly=fvf===0x112,strip=primitive===5;
   if ((!strip && primitive!==4) || (program?program.elements.some(e=>e[0]!==0):
       (!colored && !normalOnly && fvf!==0x102))) return unsupported('topology or layout');
-  if (!depth && !program) return unsupported('attachments');
+  if (!depth && !program && !color) return unsupported('attachments');
   const vertices=buffers.binding(0),indices=buffers.binding(-1);
   if (!vertices || !indices) return invalid;
   const {offset,stride,buffer:vb}=vertices,ib=indices.buffer;
@@ -185,7 +185,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   const error=vb.ensure() || ib.ensure();
   if (error) return error;
   const viewport=state.drawViewport();
-  return target.drawIndexed({color,vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
+  return target.drawIndexed({color,depth,vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
     scissor:state.drawScissor(),viewport,world,view:state.transform(2),
-    projection:state.transform(3),textureTransform,colored,colorOnly,normalOnly,strip,lighting,repeat,mipFilter,filter,nullStage,image,diffuse,alphaTest,blend,cull,compare,mask,write:!!render.get(14)});
+    projection:state.transform(3),textureTransform,colored,colorOnly,normalOnly,strip,lighting,repeat,mipFilter,filter,nullStage,image,diffuse,alphaTest,blend,cull,compare,mask,write:depth && !!render.get(14)});
 }
