@@ -1875,5 +1875,10 @@
     "kind": "secondary-pass",
     "sourceRva": "0x004A6B67",
     "evidence": "At ESP+24 selector 100 maps to index 4 and 008A6BA6. The split at 148 protects two sparse ranges 78..141 and 154..398. Both tables default to 008A6FDF."
+  },
+  {
+    "kind": "screen-data-type",
+    "sourceRva": "0x002E2906",
+    "evidence": "After the 256x256 color clear, EDI points to a NiScreenElementsData instance. Its slot 1 returns 00B4828C, whose parent 00B49324 satisfies the NiTriShapeData comparison at 006E2910."
   }
 ]

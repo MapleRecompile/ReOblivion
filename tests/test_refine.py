@@ -4024,6 +4024,23 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_screen_data_type(self):
+        from tools.export.refine import screen_data_type
+        image,_,_=pe.load()
+        spans=[(0x2e2902,0x2e291e),(0x2f8fd6,0x2f8fea),(0x5ca290,0x5ca2a4),(0x5cbe50,0x5cbe64)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return screen_data_type(im,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),0x2f87a0)
+        for at in (0x2e2908,0x2e2911,0x2e2916,0x2e2919,0x2e291d,0x2f8fe4,0x2f87a1,
+                   0x5ca291,0x5ca29b,0x5cbe5b,0x63a494,0x63a584,0x63f03c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_secondary_pass(self):
         from tools.export.refine import secondary_pass
         image,_,_=pe.load()

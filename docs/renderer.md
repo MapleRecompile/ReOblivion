@@ -922,3 +922,7 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 ### 第 117 和 118 次提交
 
 [118 条实测](../reports/tes4-1.0.228-cb6aa2fb/scene-118-streamed.json)在第 43 条之后记录 75 条，共 69,961 个三角形，使用 9 组顶点和像素程序。前 7 组新增组合与 [本地模拟](../reports/tes4-1.0.228-cb6aa2fb/depth-equal-local-trace.json)中的每组摘要、三角形数和首次序号均一致。第 117 和 118 条使用同一组程序，均为加法混合，第二次改为 EQUAL。第 44 至 118 条整体改变了 232,897 个像素。
+
+### 离屏目标切换后的几何类型
+
+[本地模拟](../reports/tes4-1.0.228-cb6aa2fb/scene-type-local-trace.json)完成 [527 条场景绘制](performance.md#527-条场景绘制的-webgpu-提交开销)，切换到 256×256 目标并清除颜色后，006E2906 经虚表 00A3A490 查询 NiScreenElementsData。CRT 初始化函数 009CA290 建立父类 NiTriShapeData。静态导出仅加入已校验的类型访问器 006F87A0。Wasm 测试同时覆盖匹配父类与空父指针分支。

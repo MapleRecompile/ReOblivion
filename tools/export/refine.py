@@ -1070,6 +1070,23 @@ def secondary_pass(image,g,ins):
             'unguarded secondary pass')
 
 
+def screen_data_type(image,ins):
+    # Geometry packing queries the concrete data type and walks its parents.
+    getter=word(image.data,0x63a494)-BASE
+    require(ins(0x2f8fe2)==('mov','dword ptr [esi], 0xa3a490') and
+            ins(0x5ca290)==('push','0xb49324') and
+            verify_ni_type(image,'NiScreenElementsData',ins,0x5ca290,getter)==0xb4828c and
+            verify_ni_type(image,'NiTriShapeData',ins,0x5cbe50,word(image.data,0x63f03c)-BASE)==0xb49324,
+            'bad screen data inheritance')
+    require(ins(0x2e2902)==('mov','edx, dword ptr [edi]') and ins(0x2e2904)==('mov','ecx, edi') and
+            ins(0x2e2906)==('call','dword ptr [edx + 4]') and ins(0x2e2909)==('test','eax, eax') and
+            ins(0x2e290b)==('je','0x6e291e') and ins(0x2e2910)==('cmp','eax, 0xb49324') and
+            ins(0x2e2915)==('je','0x6e2978') and ins(0x2e2917)==('mov','eax, dword ptr [eax + 4]') and
+            ins(0x2e291a)==('test','eax, eax') and ins(0x2e291c)==('jne','0x6e2910'),
+            'bad screen geometry query')
+    return getter
+
+
 def scene_pass(image,g,ins):
     # Rebase the pass ID by 76. JA rejects underflow as well as IDs above 296.
     require([ins(r) for r in (0x4a3a25,0x4a3a29,0x4a3a2c,0x4a3a31,0x4a3a37,0x4a3a3e)]==[
@@ -1616,6 +1633,9 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x002D4C6E','unexpected vertex channel switch')
             approved_switches.add(0x2d4c6e)
             continue
+        if seed['kind']=='screen-data-type':
+            require(seed['sourceRva']=='0x002E2906','unexpected screen geometry type call')
+            continue
         if seed['kind']=='secondary-pass':
             require(seed['sourceRva']=='0x004A6B67','unexpected secondary pass switch')
             continue
@@ -1953,6 +1973,10 @@ def extend(image,mapping,seeds):
         scene_pass(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
     if any(s['kind']=='secondary-pass' for s in seeds):
         secondary_pass(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
+    if any(s['kind']=='screen-data-type' for s in seeds):
+        getter=screen_data_type(image,extended_instructions(image,g,original_instructions(image,starts,mapping)))
+        g.add(getter,'screen-data-type',0x2e2906)
+        g.walk()
     if any(s['kind']=='shader-parameters' for s in seeds):
         shader_parameters(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
     require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')
