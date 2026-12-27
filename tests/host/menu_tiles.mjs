@@ -18,7 +18,7 @@ mem.setUint32(root+0x10,parent,true);
 mem.setUint32(parent+0x10,0,true);
 const fields=new Uint32Array(w.memory.buffer,w.guest()+hud,40);
 const bindings=[...menuBindings()];
-assert.equal(bindings.length,23);
+assert.equal(bindings.length,25);
 for (const [table,menuId] of bindings) {
   w.enter(mem.getUint32(table+52,true));
   regs[1]=hud;

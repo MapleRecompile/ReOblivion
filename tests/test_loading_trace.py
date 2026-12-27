@@ -676,6 +676,17 @@ class LoadingTraceTests(unittest.TestCase):
             self.assertIn(dict(table='0xa2a174',menuId=1003),row['candidates'])
             self.assertEqual(row['programs'],row['index']*531)
 
+    def test_scene_120_local(self):
+        trace=json.loads((REPORT/'scene-120-local.json').read_bytes())
+        self.assertEqual((trace['reason'],trace['symbol'],trace['stack'][0]),
+                         ('scene swap limit','@com!IDirect3DDevice9#17.Present','0x6d22f1'))
+        self.assertEqual((trace['swaps'],trace['frames']),(120,120*531))
+        self.assertEqual([step['index'] for step in trace['steps']],[1,*range(10,121,10)])
+        for step in trace['steps']:
+            self.assertEqual(step['programs'],step['index']*531)
+            self.assertIn(1004,step['menus'])
+            self.assertIn(dict(table='0xa29ab4',menuId=1036),step['candidates'])
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

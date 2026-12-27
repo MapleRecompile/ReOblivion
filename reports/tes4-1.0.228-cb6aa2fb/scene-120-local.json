@@ -1,0 +1,404 @@
+{
+  "wasmSha256": "e3184352344e3c5ae3ee394a6b9d3083e0149a517d7432a7b48b08d29b887235",
+  "reason": "scene swap limit",
+  "steps": [
+    {
+      "index": 1,
+      "draws": 588,
+      "programs": 531,
+      "graph": 5,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "draws": 588,
+      "programs": 5310,
+      "graph": 13,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 20,
+      "draws": 588,
+      "programs": 10620,
+      "graph": 23,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 30,
+      "draws": 588,
+      "programs": 15930,
+      "graph": 33,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 40,
+      "draws": 588,
+      "programs": 21240,
+      "graph": 43,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 50,
+      "draws": 588,
+      "programs": 26550,
+      "graph": 53,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 60,
+      "draws": 588,
+      "programs": 31860,
+      "graph": 63,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 70,
+      "draws": 588,
+      "programs": 37170,
+      "graph": 73,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 80,
+      "draws": 588,
+      "programs": 42480,
+      "graph": 83,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 90,
+      "draws": 588,
+      "programs": 47790,
+      "graph": 93,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 100,
+      "draws": 588,
+      "programs": 53100,
+      "graph": 103,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 110,
+      "draws": 588,
+      "programs": 58410,
+      "graph": 113,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    },
+    {
+      "index": 120,
+      "draws": 588,
+      "programs": 63720,
+      "graph": 123,
+      "menus": [
+        1004,
+        1002,
+        1023,
+        1022,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa29ab4",
+          "menuId": 1036
+        },
+        {
+          "table": "0xa2a174",
+          "menuId": 1003
+        }
+      ]
+    }
+  ],
+  "swaps": 120,
+  "menus": [
+    {
+      "menuId": 1002,
+      "bound": [
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "menuId": 1023,
+      "bound": [
+        9,
+        1,
+        2,
+        3,
+        4,
+        5,
+        11,
+        12,
+        13,
+        23,
+        31,
+        32,
+        41,
+        42,
+        46,
+        47,
+        48,
+        61,
+        62,
+        63
+      ]
+    },
+    {
+      "menuId": 1022,
+      "bound": [
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "menuId": 1046,
+      "bound": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "table": "0xa29ab4",
+      "menuId": 1036
+    },
+    {
+      "table": "0xa2a174",
+      "menuId": 1003
+    }
+  ],
+  "pc": "0xce0980",
+  "symbol": "@com!IDirect3DDevice9#17.Present",
+  "caller": "0x6d22e0",
+  "stack": [
+    "0x6d22f1",
+    "0xd10080",
+    0,
+    0,
+    0,
+    0,
+    "0x6cdf4d",
+    "0x100bb2a8"
+  ],
+  "regs": [
+    "0xd10080",
+    "0xd00214",
+    "0xa376a0",
+    0,
+    "0x51ff5a4",
+    "0x30002af4",
+    "0x30002af0",
+    "0x100bbb9c"
+  ],
+  "frames": 63720,
+  "worldFX": 25,
+  "graph": 123,
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene"
+}

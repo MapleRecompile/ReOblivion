@@ -949,3 +949,9 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [Chrome 实测](../reports/tes4-1.0.228-cb6aa2fb/scene-present-streamed.json)经过原版菜单、新游戏确认、107 次加载呈现和场景合成。本次场景帧记录了 531 条可编程绘制及 57 条固定管线绘制。原版设备的 Present 成功返回 006D22F1。提交时同时复制后台缓冲区和画布，逐像素比对 640×480 的 BGRA。全部一致，量化后占 162 个 RGB 色格。加载帧计数不含本次场景呈现。
 
 此检查使用原版 1.0.228、测试插件 Check.esp、媒体图不可用的诊断处理和 25 个世界特效不可用的配置。它验证从原版调用到画布的传递，尚未对照原生 Windows 参考帧，也未验证连续交互。下一步分别检查连续呈现时的帧间隔、场景内容、鼠标和键盘响应。
+
+### 角色创建菜单和变换插值
+
+[本地长跟踪](../reports/tes4-1.0.228-cb6aa2fb/scene-transform-range.json)的第 1 至第 50 帧采样中发现两个由 TileMenu 和菜单互相指向的对象。用 PE 的 MSVC RTTI、虚表第 13 槽与原版控件注册代码交叉核对，00A29AB4 对应 RaceSexMenu（1036），00A2A174 对应 StatsMenu（1003）。前者由 005B3ED0 绑定 1、2、10、20、21、90，名字控件为 10，完成按钮为 90。Wasm 测试从 0057D29D 走原版父节点查找和控件绑定，涵盖 25 张表、6,450 个组合。
+
+第 50 次场景交换之后，007283FC 查询 NiTransformInterpolator 第 32 槽，按平移、旋转和缩放键求起止时间。补译 00776190 后，[后续跟踪](../reports/tes4-1.0.228-cb6aa2fb/scene-120-local.json)累计 63,720 次可编程绘制，在第 120 次场景 Present 请求处按预设停止。跟踪时未开启图形设备。媒体图缺失仍按原来的未注册状态返回，仅在场景持续推进时更新重试额度。新增的菜单控件布局在该次跟踪之后加入，所以旧记录仍将这两类菜单列在 candidates 中。
