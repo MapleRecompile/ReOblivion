@@ -129,6 +129,16 @@ def boundary(current):
     return result
 
 
+def check_water_route(route,step,last):
+    start,end=route['start']['n'],route['end']
+    require(start==step['end']+8 and number(route['start']['id'])==0x5e3d and
+            [number(row['id']) for row in route['cells']]==[0x5e3d,0x5e3e,0x5e1f] and
+            start<route['release']['n'] and route['polls']==list(range(start,route['release']['n'])) and
+            route['release']['n']+24==end==route['rest']['n']==last and
+            number(route['rest']['id'])==0x5e1f and route['rest']['x']>=49152 and route['rest']['y']>=86016,
+            'incomplete outdoor travel')
+
+
 def crossing(trace,previous):
     """Preserve partial measurements if the guest reaches a new call site."""
     b,stop=trace['build'],trace['stop']
@@ -164,12 +174,7 @@ def crossing(trace,previous):
             result['newPages']=dict(pageBytes=number(b['pageReuse']['pageBytes']),intervals=len(window),
                                     unique=sum(window),peak=max(window),peakAt=start+1+window.index(max(window)))
     if complete:
-        end=route['end']
-        require([number(row['id']) for row in cells]==[0x5e3d,0x5e3e,0x5e1f] and
-                route['polls']==list(range(route['start']['n'],route['release']['n'])) and
-                route['release']['n']+24==end==route['rest']['n']==b['sceneSwaps']-b['quest']['controlsAt'] and
-                number(route['rest']['id'])==0x5e1f and route['rest']['x']>=49152 and route['rest']['y']>=86016,
-                'incomplete outdoor travel')
+        check_water_route(route,step,b['sceneSwaps']-b['quest']['controlsAt'])
         result.update(rest=route['rest'],release=route['release'])
     return result
 

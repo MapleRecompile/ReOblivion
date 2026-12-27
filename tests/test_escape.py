@@ -284,3 +284,23 @@ class Escape(unittest.TestCase):
         build['saveDigests']['autosave.ess']='changed'
         with self.assertRaises(ValueError):
             crossing(trace,old)
+
+    def test_browser_water_peak_and_frame_timing_are_relative_to_second_keypress(self):
+        from tools.accept_exterior import check_water
+        cells=[dict(id=i) for i in (0x5e3d,0x5e3e,0x5e1f)]
+        leg=dict(start=dict(n=161,id=0x5e3d),polls=list(range(161,237)),cells=cells,
+                 release=dict(n=237),end=261,rest=dict(n=261,id=0x5e1f,x=49300,y=86155))
+        travel=dict(phase=dict(first=161,last=261,ms=1090,bytes=65536,waitMs=30),
+                    intervals=[10000]*99+[100000],demand=[0,65536]+[0]*98)
+        data=dict(travel=travel,leg=dict(crossing=leg),frames=381,origin=120,
+                  assets=dict(received=65540),phases=dict(walk=dict(bytes=4)))
+        step=dict(end=153)
+        result=check_water(data,step)
+        self.assertEqual((result['worstAt'],result['peakAt'],result['low1'],result['within60']),(261,163,10,99))
+        self.assertEqual((result['peakMs'],result['worstBytes']),(10,0))
+        for key,value in [('intervals',[10000]*100),('demand',[0]*99),('demand',[0]*100),
+                          ('phase',travel['phase']|dict(waitMs=1200))]:
+            bad=deepcopy(data)
+            bad['travel'][key]=value
+            with self.assertRaises(ValueError):
+                check_water(bad,step)

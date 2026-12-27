@@ -32,7 +32,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   const player=controls?.playerRoute({resume,quick,action});
   // Continuing outside still has a black loading fade at the first swap.
   // Compare the first player sample and all subsequent checkpoints instead.
-  const sequence=sceneSequence(device,dialogue?8240:exterior?1024:player?480:120,2,true,exterior?.restart?86:1);
+  const sequence=sceneSequence(device,dialogue?8240:exterior?.cross?2800:exterior?1024:player?480:120,2,true,exterior?.restart?86:1);
   const pending=new Set(),times=[];
   const tracked={...mount,readAt(...args) {
     const read=mount.readAt(...args);
@@ -78,7 +78,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     target.present=()=>{
       const status=present();
       if (status) return status;
-      if (++presents>(dialogue?9000:1024)) throw Error('scene presentation limit');
+      if (++presents>(dialogue?9000:exterior?.cross?3400:1024)) throw Error('scene presentation limit');
       if (exterior?.restart && !scene && presents%50===0) exterior.progress(presents,true);
       if (scene) {
         const frame=++trace.sceneSwaps;
@@ -98,7 +98,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     let deadline=200000000,stage;
     // Outdoor Continue loads the world before the first scene draw.
     // Reset the stall detector on loading-screen Presents as well.
-    let previousPresent=0;
+    let previousPresent=0,lastYield=performance.now();
     for (let i=0;;i++) {
       if (exterior?.restart && presents!==previousPresent) {
         previousPresent=presents;
@@ -110,7 +110,6 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       if (stop.symbol?.startsWith('kernel32.dll!')) observe(stop);
       player?.observe(rt,stop);
       if (swapped) {
-        swapped=false;
         if (dialogue) deadline=i+5000000;
         if (exterior) deadline=i+100000000;
         route.scenePresent(rt,trace.sceneSwaps);
@@ -124,10 +123,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
             fetch('/progress',{method:'POST',body}).catch(()=>{});
           }
         }
-        if (exterior) {
-          if (trace.sceneSwaps%50===0) exterior.progress(trace.sceneSwaps);
-          await scheduler.yield();
-        }
+        if (exterior && trace.sceneSwaps%50===0) exterior.progress(trace.sceneSwaps);
         if (sequence.returned(stop)) break;
         if (action) {
           const full=sequence.flushIfFull();
@@ -146,6 +142,13 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       } else if (!stop.handled && !stop.blocked && stop.reason!=='budget')
         throw Error(JSON.stringify({resume,menu,presents,frame:trace.sceneSwaps,pc:stop.pc?.toString(16),
           reason:stop.reason,symbol:stop.symbol,site:stop.site?.toString(16),detail:stop.detail}));
+      // Match the playable worker even while loading, before scene swaps
+      // start. Resolved file promises alone do not service music timers.
+      if (exterior && (swapped || !(i%2048) && performance.now()-lastYield>16)) {
+        await scheduler.yield();
+        lastYield=performance.now();
+      }
+      swapped=false;
     }
     while (pending.size) await Promise.all(pending);
     const {rows}=await sequence.finish();

@@ -5,19 +5,20 @@ import {openSaveStore} from '../../web/vfs/save_store.mjs';
 import {display} from '../../web/gpu/display.mjs';
 import {probeGraphics} from '../../web/gpu/probe.mjs';
 import {shaderCompiler} from '../../web/gpu/shaders.mjs';
+import {crossWater} from '../../tools/exterior_walk.mjs';
 import {escapeWalk} from '../../tools/escape_input.mjs';
 import {testPlugin} from './test_plugin.mjs';
 import {saveScene} from './save_scene.mjs';
 import '/vendor/d9wg.js';
 
-function gate(path,source,restart=false) {
+function gate(path,source,restart=false,cross=false) {
   let waited=0;
   const snapshots=new Map();
   const store='exterior-acceptance';
   let firstScene,context;
-  const detour=escapeWalk(path,true,false,()=>firstScene!==undefined,restart),leg=detour.record;
+  const detour=escapeWalk(path,true,false,()=>firstScene!==undefined,restart,cross?crossWater():undefined),leg=detour.record;
   return {
-    restart,
+    restart,cross,
     options:restart?{detour}:{passage:true,restoreDungeon:true,fromSanctum:true,fromSewer:true,detour},
     async open(plan) {
       context=plan;
@@ -50,7 +51,7 @@ function gate(path,source,restart=false) {
     checkpoint(n,programs,frame) {
       snapshots.set(frame,{received:source.stats().received,waited});
       if (n>leg.hud && (!restart || n>100) && programs>1) firstScene??=n;
-      return n===100 || n===firstScene+8 || n===firstScene+32;
+      return n===100 || n===firstScene+8 || n===firstScene+32 || cross && n===firstScene+52;
     },
     progress(frame,loading=false) {
       fetch('/progress',{method:'POST',body:(loading?'0 ':'1 ')+frame+' '+(leg.changes.at(-1)?.mq??0)+' '+Number(leg.hud!==undefined)});
@@ -63,6 +64,15 @@ function gate(path,source,restart=false) {
           waitMs:Math.round(end.waited-start.waited),bytes:end.received-start.received};
       }
       const step=leg.exterior;
+      function travel() {
+        const {start:{n:a},end:b}=leg.crossing;
+        const demand=[],intervals=[];
+        for (let i=origin+a;i<origin+b;i++) {
+          intervals.push(Math.round((times[i]-times[i-1])*1000));
+          demand.push(snapshots.get(i+1).received-snapshots.get(i).received);
+        }
+        return {phase:phase(a,b),intervals,demand};
+      }
       const db=await openSaveStore(store,context);
       const digests={},sizes={};
       try {
@@ -77,7 +87,8 @@ function gate(path,source,restart=false) {
         phases:{...(restart?{restored:phase(0,firstScene)}:
           {loading:phase(leg.click,leg.hud),scene:phase(leg.hud,firstScene)}),
           settle:phase(firstScene,step.down),walk:phase(step.down,step.end)},
-        images:rows.filter(r=>r.checked),intervals:times.slice(start+1).map((t,i)=>Math.round((t-times[start+i])*1000)),
+        ...(cross?{travel:travel()}:{}),
+        images:rows.filter(r=>r.checked),intervals:times.slice(start+1,origin+step.end).map((t,i)=>Math.round((t-times[start+i])*1000)),
         plays:audio.filter(e=>e.type==='play' && e.active && e.volume>-10000).map(({n,frames,channels,rate,loop})=>({n,frames,channels,rate,loop}))};
     }
   };
@@ -91,7 +102,7 @@ async function run(graphics,device) {
   const source=assets(config.files),plugin=testPlugin();
   const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
   const result=await saveScene(instance.exports,{...config,restored:true,player:true,gate:true},
-    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart));
+    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart,config.cross));
   if (config.preview) {
     const rgba=await target.readTarget({texture:target.colorTexture(),width:640,height:480,mip:0});
     for (let i=0;i<rgba.length;i+=4) {
