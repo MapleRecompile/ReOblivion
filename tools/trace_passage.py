@@ -40,13 +40,16 @@ def phase(b):
     g=b.get('playerResult',{}).get('gate') or b['gate']
     frames=b['passage']['frames']
     plays=[e for e in g['audio'] if e['type']=='play' and e['n']>=b['passage']['start']]
-    require(plays and b['music']['packets']>0 and any(
-        e['volume']>-10000 and number(e['active'])>number(e.get('skippedActive',0)) for e in plays),
-        'missing passage audio')
+    audible=[e for e in plays if e['volume']>-10000 and
+             number(e['active'])>number(e.get('skippedActive',0))]
+    require(audible and b['music']['packets']>0,'missing passage audio')
+    ambush=next((s['n'] for s in g['stages'] if s['cg']==23),None)
+    one_shots=[e for e in audible if ambush is not None and e['n']>=ambush and e['loop'] is False]
     return dict(sceneSwaps=b['sceneSwaps'],stages=[s for s in g['stages'] if s['cg']>=19],
                 sampledFrames=frames[-1]['n']-frames[0]['n'],
                 sampleMs=round(frames[-1]['ms']-frames[0]['ms'],2),
                 playsSinceCheckpoint=len(plays),musicPackets=b['music']['packets'],
+                nonSilentPlays=len(audible),oneShotsSinceAmbush=len(one_shots),
                 lastGuardPositions=g['party'][-1]['positions'])
 
 
@@ -102,6 +105,22 @@ def check(first,second):
                 rotationSwap=rotations[0]['swap'],walkPolls=walk['polls'],waypoints=len(walk['reached']))
 
 
+def finish(first,second):
+    report=check(first,second)
+    require(second['stop']['reason']=='player route collected','walk stopped')
+    require(report['wasmSha256']==report['firstWasmSha256'],'build changed during run')
+    walk=second['build']['passageWalk']
+    require(report['waypoints']==10 and walk.get('up')==walk['reached'][-1]['n'] and
+            walk['polls']>0 and walk['turn']<walk['down']<walk['up'],'walk incomplete')
+    require(report['first']['sampledFrames']==1096 and report['continued']['sampledFrames']==1100,
+            'truncated passage trace')
+    require([s['cg'] for s in report['continued']['stages']][:5]==[19,20,22,23,24],
+            'missing ambush')
+    require(report['continued']['oneShotsSinceAmbush']>0,'missing ambush audio')
+    report['releasedAt']=walk['up']
+    return report
+
+
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--report',action='store_true')
@@ -111,9 +130,7 @@ if __name__=='__main__':
         first=run(work,False)
         require(first['stop']['reason']=='player route collected','first route stopped')
         second=run(work,True)
-        report=check(first,second)
-        require(second['stop']['reason']=='player route collected','walk stopped')
-        require(report['wasmSha256']==report['firstWasmSha256'],'build changed during run')
+        report=finish(first,second)
         if args.report:
             (REPORT/'passage-local.json').write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report))
