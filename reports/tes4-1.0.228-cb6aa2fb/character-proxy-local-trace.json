@@ -1,0 +1,757 @@
+{
+  "wasmSha256": "b293b90569282005d9d101d7989856fb7be09102806f3ecc086993e454846712",
+  "plugin": "Check.esp",
+  "presentCalls": 319,
+  "master": {
+    "reads": 2831,
+    "bytes": 28742253,
+    "max": 59904,
+    "end": 247386351,
+    "pages64KiB": 722,
+    "fileBytes": 247386351
+  },
+  "stop": {
+    "heap": {
+      "used": 5962416,
+      "peak": 5962416,
+      "heaps": 1,
+      "freeRuns": 9
+    },
+    "virtual": {
+      "capacity": 872415232,
+      "reserved": 588025856,
+      "committed": 460095488,
+      "free": 284389376,
+      "peakReserved": 590684160,
+      "peakCommitted": 460791808,
+      "allocations": 398
+    },
+    "textures": {
+      "live": 685,
+      "created": 719,
+      "cpuBytes": 163153668,
+      "uploads": 5976,
+      "uploadedBytes": 170569316,
+      "targets": 3,
+      "targetBytes": 3686400
+    },
+    "reads": [
+      {
+        "thread": 1,
+        "site": "0x478d95",
+        "next": "0x478db6",
+        "result": 0,
+        "width": 32,
+        "height": 32,
+        "levels": 1,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 2,
+        "caller": "0x541c1f",
+        "source": "0xd17380",
+        "destination": "0xd173f0",
+        "texture": "0x14087f60",
+        "type": "0xa39da8",
+        "renderer": "0x1401747c",
+        "table": "0xa36160",
+        "getter": "0x69d5c0"
+      },
+      {
+        "thread": 1,
+        "site": "0x478d95",
+        "next": "0x478db6",
+        "result": 0,
+        "width": 32,
+        "height": 32,
+        "levels": 1,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 2,
+        "caller": "0x541c1f",
+        "source": "0xd17440",
+        "destination": "0xd174b0",
+        "texture": "0x1446d60c",
+        "type": "0xa39da8",
+        "renderer": "0x14205ec4",
+        "table": "0xa36160",
+        "getter": "0x69d5c0"
+      },
+      {
+        "thread": 1,
+        "site": "0x478d95",
+        "next": "0x478db6",
+        "result": 0,
+        "width": 32,
+        "height": 32,
+        "levels": 1,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 2,
+        "caller": "0x541c1f",
+        "source": "0xd17500",
+        "destination": "0xd17570",
+        "texture": "0x1446db4c",
+        "type": "0xa39da8",
+        "renderer": "0x142c36a0",
+        "table": "0xa36160",
+        "getter": "0x69d5c0"
+      },
+      {
+        "thread": 1,
+        "site": "0x478d95",
+        "next": "0x478db6",
+        "result": 0,
+        "width": 32,
+        "height": 32,
+        "levels": 1,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 2,
+        "caller": "0x541c1f",
+        "source": "0xd17900",
+        "destination": "0xd17970",
+        "texture": "0x14a28804",
+        "type": "0xa39da8",
+        "renderer": "0x101bbc80",
+        "table": "0xa36160",
+        "getter": "0x69d5c0"
+      },
+      {
+        "thread": 1,
+        "site": "0x478d95",
+        "next": "0x478db6",
+        "result": 0,
+        "width": 32,
+        "height": 32,
+        "levels": 1,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 2,
+        "caller": "0x541c1f",
+        "source": "0xd179c0",
+        "destination": "0xd17a30",
+        "texture": "0x14a27f88",
+        "type": "0xa39da8",
+        "renderer": "0x101bf204",
+        "table": "0xa36160",
+        "getter": "0x69d5c0"
+      },
+      {
+        "thread": 2,
+        "site": "0x478d95",
+        "next": "0x478db6",
+        "result": 0,
+        "width": 32,
+        "height": 32,
+        "levels": 1,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 2,
+        "caller": "0x541c1f",
+        "source": "0xd17a80",
+        "destination": "0xd17af0",
+        "texture": "0x14af28d8",
+        "type": "0xa39da8",
+        "renderer": "0x1076e628",
+        "table": "0xa36160",
+        "getter": "0x69d5c0"
+      },
+      {
+        "thread": 2,
+        "site": "0x478d95",
+        "next": "0x478db6",
+        "result": 0,
+        "width": 256,
+        "height": 256,
+        "levels": 1,
+        "usage": 0,
+        "format": "0x35545844",
+        "pool": 2,
+        "caller": "0x541c1f",
+        "source": "0xd17b70",
+        "destination": "0xd17c10",
+        "texture": "0x14a7690c",
+        "type": "0xa39da8",
+        "renderer": "0x14a6c594",
+        "table": "0xa36160",
+        "getter": "0x69d5c0"
+      }
+    ],
+    "copies": 7,
+    "thread": 1,
+    "reason": "unmapped",
+    "pc": "0x719f50",
+    "site": "0x719f50",
+    "candidates": [
+      {
+        "ptr": "0x107c5320",
+        "base": "0xa3d0fc",
+        "offset": 8
+      }
+    ],
+    "returnPC": "0x754e7f"
+  },
+  "source": "local image",
+  "display": "mock",
+  "intro": "unavailable",
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx",
+  "hud": [
+    {
+      "menuId": 1004,
+      "bound": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        14,
+        8,
+        91,
+        16,
+        18,
+        20
+      ]
+    }
+  ],
+  "pageReuse": {
+    "pageBytes": 65536,
+    "touches": 8445,
+    "unique": 2562,
+    "firstUse": {
+      "baseline": 1108,
+      "intervals": [
+        0,
+        0,
+        3,
+        0,
+        8,
+        177,
+        16,
+        17,
+        13,
+        4,
+        8,
+        2,
+        3,
+        2,
+        31,
+        9,
+        9,
+        8,
+        6,
+        5,
+        9,
+        5,
+        7,
+        3,
+        2,
+        1,
+        3,
+        3,
+        2,
+        0,
+        0,
+        2,
+        0,
+        0,
+        1,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        13,
+        5,
+        2,
+        4,
+        1,
+        2,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        48,
+        121,
+        80,
+        128,
+        84,
+        137,
+        18,
+        20,
+        7,
+        25,
+        5,
+        3,
+        2,
+        3,
+        6,
+        7,
+        1,
+        2,
+        0,
+        3,
+        41,
+        14,
+        60,
+        43,
+        20,
+        4,
+        3,
+        8,
+        25,
+        5,
+        26,
+        30,
+        9,
+        6,
+        13,
+        5,
+        3,
+        26,
+        21
+      ],
+      "peak": {
+        "present": 6,
+        "pages": 177,
+        "files": {
+          "data/oblivion - misc.bsa": 2,
+          "data/oblivion - meshes.bsa": 120,
+          "data/oblivion - textures - compressed.bsa": 55
+        },
+        "ranges": {
+          "data/oblivion - meshes.bsa": [
+            [
+              4476,
+              2
+            ],
+            [
+              5222,
+              8
+            ],
+            [
+              5292,
+              5
+            ],
+            [
+              5601,
+              10
+            ],
+            [
+              5642,
+              4
+            ],
+            [
+              5681,
+              8
+            ],
+            [
+              5690,
+              72
+            ],
+            [
+              5822,
+              4
+            ],
+            [
+              10108,
+              7
+            ]
+          ],
+          "data/oblivion - misc.bsa": [
+            [
+              96,
+              2
+            ]
+          ],
+          "data/oblivion - textures - compressed.bsa": [
+            [
+              12,
+              1
+            ],
+            [
+              17,
+              3
+            ],
+            [
+              1863,
+              1
+            ],
+            [
+              1953,
+              1
+            ],
+            [
+              7755,
+              2
+            ],
+            [
+              7760,
+              2
+            ],
+            [
+              7763,
+              1
+            ],
+            [
+              7765,
+              1
+            ],
+            [
+              13797,
+              6
+            ],
+            [
+              13817,
+              4
+            ],
+            [
+              17001,
+              5
+            ],
+            [
+              17022,
+              6
+            ],
+            [
+              17032,
+              5
+            ],
+            [
+              17040,
+              7
+            ],
+            [
+              17049,
+              5
+            ],
+            [
+              17072,
+              5
+            ]
+          ]
+        }
+      },
+      "pending": {}
+    },
+    "files": {
+      "data/oblivion.esm": 722,
+      "oblivion_default.ini": 1,
+      "data/oblivion - meshes.bsa": 606,
+      "data/oblivion - textures - compressed.bsa": 1062,
+      "data/oblivion - sounds.bsa": 4,
+      "data/oblivion - voices1.bsa": 28,
+      "data/oblivion - voices2.bsa": 37,
+      "data/oblivion - misc.bsa": 91,
+      "data/shaders/shaderpackage002.sdp": 11
+    },
+    "lru": [
+      {
+        "pages": 512,
+        "reloads": 31,
+        "hits": 5852
+      },
+      {
+        "pages": 1024,
+        "reloads": 14,
+        "hits": 5869
+      },
+      {
+        "pages": 1536,
+        "reloads": 0,
+        "hits": 5883
+      }
+    ]
+  },
+  "menus": [
+    {
+      "menuId": 1007,
+      "bound": []
+    },
+    {
+      "menuId": 1002,
+      "bound": [
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "menuId": 1046,
+      "bound": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "menuId": 1023,
+      "bound": [
+        9,
+        1,
+        2,
+        3,
+        4,
+        5,
+        11,
+        12,
+        13,
+        23,
+        31,
+        32,
+        41,
+        42,
+        46,
+        47,
+        48,
+        61,
+        62,
+        63
+      ]
+    },
+    {
+      "menuId": 1022,
+      "bound": [
+        9,
+        10,
+        11,
+        12
+      ]
+    }
+  ],
+  "loadingCalls": {
+    "total": 81643769,
+    "distinct": 86,
+    "top": [
+      {
+        "name": "kernel32.dll!GetLastError",
+        "count": 24794906
+      },
+      {
+        "name": "kernel32.dll!SetLastError",
+        "count": 24793829
+      },
+      {
+        "name": "kernel32.dll!TlsGetValue",
+        "count": 24793829
+      },
+      {
+        "name": "kernel32.dll!InterlockedIncrement",
+        "count": 2079382
+      },
+      {
+        "name": "kernel32.dll!LeaveCriticalSection",
+        "count": 1692067
+      },
+      {
+        "name": "kernel32.dll!EnterCriticalSection",
+        "count": 1691988
+      },
+      {
+        "name": "kernel32.dll!InterlockedDecrement",
+        "count": 714239
+      },
+      {
+        "name": "kernel32.dll!GetCurrentThreadId",
+        "count": 709252
+      },
+      {
+        "name": "@com!IDirect3DDevice9#57.SetRenderState",
+        "count": 56377
+      },
+      {
+        "name": "@com!IDirect3DDevice9#67.SetTextureStageState",
+        "count": 30756
+      },
+      {
+        "name": "@com!IDirect3DDevice9#44.SetTransform",
+        "count": 22742
+      },
+      {
+        "name": "@com!IDirect3DDevice9#100.SetStreamSource",
+        "count": 22530
+      }
+    ],
+    "other": 241872
+  },
+  "graphUnavailable": [
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    },
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    },
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    },
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    },
+    {
+      "thread": 1,
+      "clsid": "e436ebb3-524f-11ce-9f53-0020af0ba770",
+      "iid": "56a868a9-0ad4-11ce-b03a-0020af0ba770",
+      "context": 1
+    }
+  ],
+  "newGame": {
+    "buttons": [
+      5,
+      4
+    ],
+    "replies": [
+      2,
+      1
+    ],
+    "cancelled": true,
+    "clicks": 2,
+    "entry": "0x51e6e0",
+    "caller": "0x5a7a1c",
+    "waveUnavailable": 14,
+    "worldFXUnavailable": [
+      "data/sound/fx/ambient/fire_torchmounted_lp/amb_torchmounted_lp_03.wav",
+      "data/sound/fx/ambient/amb_dungeondrip_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeondrip_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon2d_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon2d_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav"
+    ]
+  },
+  "startPresent": 213,
+  "frames": {
+    "colorClears": 1,
+    "depthStencilClears": 318,
+    "draws": 29817,
+    "scissored": 5752,
+    "run": {
+      "count": 111,
+      "draws": 3927,
+      "first": 103
+    },
+    "menu": [
+      [
+        102,
+        0,
+        1
+      ],
+      [
+        103,
+        19,
+        1
+      ],
+      [
+        104,
+        19,
+        1
+      ],
+      [
+        105,
+        19,
+        1
+      ],
+      [
+        106,
+        19,
+        1
+      ],
+      [
+        107,
+        19,
+        1
+      ],
+      [
+        108,
+        19,
+        1
+      ],
+      [
+        109,
+        21,
+        1
+      ],
+      [
+        110,
+        21,
+        1
+      ],
+      [
+        111,
+        21,
+        1
+      ],
+      [
+        112,
+        21,
+        1
+      ],
+      [
+        113,
+        21,
+        1
+      ]
+    ],
+    "strips": 106,
+    "firstStrip": {
+      "primitives": 2,
+      "indexSize": 2,
+      "normalOnly": true,
+      "mipFilter": 2,
+      "secondLight": true,
+      "mipLevels": 8
+    }
+  }
+}

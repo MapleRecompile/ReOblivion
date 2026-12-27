@@ -16,7 +16,8 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('release', True, True), ('widths', True, True), ('streams', True, True),
                                      ('malleable', True, True), ('phantom', True, True),
                                      ('overlap', True, True), ('mopp', True, True), ('queries', True, True),
-                                     ('bc3', True, True), ('texture-reserve', True, True)]:
+                                     ('bc3', True, True), ('texture-reserve', True, True),
+                                     ('character-proxy', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -87,6 +88,23 @@ class LoadingTraceTests(unittest.TestCase):
             self.assertEqual(calls['total'],sum(row['count'] for row in top)+calls['other'])
             self.assertEqual({r['name'] for r in top[:3]},
                              {'kernel32.dll!'+s for s in ('GetLastError','SetLastError','TlsGetValue')})
+
+    def test_character_listener_loading(self):
+        for stage, pc, ret, base in [
+            ('contact-release', '0x754b30', '0x754ad4', '0xa41cc8'),
+            ('character-proxy', '0x719f50', '0x754e7f', '0xa3d0fc'),
+        ]:
+            with self.subTest(stage=stage):
+                report = json.loads((REPORT / f'{stage}-local-trace.json').read_bytes())
+                if stage == 'character-proxy':
+                    self.assertEqual(report['wasmSha256'], recorded(stage)['engine']['wasmSha256'])
+                stop = report['stop']
+                self.assertEqual((stop['thread'], stop['pc'], stop['returnPC']), (1, pc, ret))
+                slot = stop['candidates'][0]
+                self.assertEqual((slot['base'], slot['offset']), (base, 8))
+                self.assertEqual((stop['copies'], len(stop['reads'])), (7, 7))
+                self.assertTrue(all(r['source'] and r['destination'] and not r['result']
+                                    for r in stop['reads']))
 
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
