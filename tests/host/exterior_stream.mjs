@@ -55,3 +55,21 @@ assert.equal(get(info+12),0xaaaa0006);
 assert.equal(slot(owner,26,request),0);
 assert.equal(get(info+8),0x12345678);
 assert.equal(get(info+12),0xaaaa0006);
+
+// Active vertex and triangle counts occupy adjacent halfwords. The
+// renderer reads AX, then slot 25 exports a full-width index count.
+const mesh=owner+2048,result=mesh+128;
+put(mesh,0xa41138);
+put(mesh+0x48,info);
+for (const [vertices,triangles] of [[0,0],[15,12],[0xabcd,0xffff]]) {
+  put(mesh+0x58,0xeeeeeeee);
+  slot(mesh,19,vertices|0x12340000);
+  assert.equal(get(mesh+0x58),0xeeee0000+vertices);
+  slot(mesh,22,triangles|0x43210000);
+  assert.equal(slot(mesh,20)&0xffff,vertices);
+  assert.equal(slot(mesh,23)&0xffff,triangles);
+  for (let i=0;i<20;i+=4) put(result+i,0xcdcdcdcd);
+  slot(mesh,25,result,result+4,result+8,result+12);
+  assert.deepEqual([0,4,8,12,16].map(i=>get(result+i)),
+    [0xcdcd0000+triangles,0,info,3*triangles,0xcdcdcdcd]);
+}

@@ -3174,5 +3174,29 @@
       ]
     ],
     "sha256": "5989e802743427bdcbb1e15a5ee659a5c74fd50bba792d1d467e54e97c47a77b"
+  },
+  {
+    "kind": "reviewed-scene-slots",
+    "evidence": "Exterior drawing dispatches slot 23 of 00A41138 at 0085D86E. The constructor installs this 26-slot table at 007627D6. Slots 19/20 and 22/23 write and read adjacent active counts. Slot 25 exports the active triangle count, index data and index count. The following data names the active counters.",
+    "tables": [
+      [
+        "0x00641138",
+        "0x003627D6",
+        26,
+        [
+          0,
+          7,
+          10,
+          11,
+          12,
+          19,
+          20,
+          22,
+          23,
+          25
+        ]
+      ]
+    ],
+    "sha256": "2a2fc2ab0a50ab5926d0a5e8c88cc223b157f23dfb929e9c1cb22a261dc30389"
   }
 ]

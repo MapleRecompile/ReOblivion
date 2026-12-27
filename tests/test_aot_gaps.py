@@ -446,8 +446,15 @@ class GapScan(unittest.TestCase):
                 with self.subTest(at=at):
                     self.assertIsNone(havok_deleting(SimpleNamespace(data=data,md=image.md),table))
         from tools.analyze.aot_virtuals import scene_slots
-        scene=next(b for b in json.loads((pe.CONFIG/'post-window.json').read_bytes())
-                   if b['kind']=='reviewed-scene-slots')
+        scene,mesh=(b for b in json.loads((pe.CONFIG/'post-window.json').read_bytes())
+                    if b['kind']=='reviewed-scene-slots')
+        entries,digest=scene_slots(image,mesh['tables'],ins)
+        self.assertEqual((len(entries),digest),(10,mesh['sha256']))
+        self.assertFalse(set(entries)-set(starts))
+        self.assertEqual(entries[0x362830],0x3627d6)
+        self.assertEqual(ins(0x45d86e),('call','dword ptr [edx + 0x5c]'))
+        with self.assertRaises(ValueError):
+            scene_slots(image,mesh['tables'],lambda r:('nop','') if r==0x3627d6 else ins(r))
         tables=scene['tables']
         entries,digest=scene_slots(image,tables,ins)
         self.assertEqual(len(entries),47)
