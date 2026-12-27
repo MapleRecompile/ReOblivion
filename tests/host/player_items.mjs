@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {bytes as guest,v as view,put,dest as player,invoke} from './stream_fixture.mjs';
-import {cellReference,playerItemCount,questForm,doorOpenBit} from '../../tools/player_items.mjs';
+import {cellReference,playerItemCount,questForm,doorOpenBit,completedStages,pitActors} from '../../tools/player_items.mjs';
 
 const rt={guest,view};
 const base=player+2048,item=base+512,other=item+128,entry=other+128;
@@ -77,3 +77,46 @@ for (const present of [false,true]) {
   }
 }
 console.log('door bit matched 12 guest extra-data flag queries');
+
+const one=cg+256,two=one+512,table=two+512,world=table+512;
+const data=world+512,link=data+16,stage=link+16;
+guest.fill(0,one,stage+64);
+put(mq+0x40,stage);
+put(mq+0x44,link);
+put(link,stage+8);
+guest[stage]=15;
+guest[stage+8]=28;
+guest[mq+0x5c]=28;
+for (const flags of [0,1,2,3]) {
+  guest[stage+1]=flags&1;
+  guest[stage+9]=flags>>1;
+  assert.deepEqual(completedStages(rt,mq),[15,18,28].filter(id=>invoke(mq,0x51eaf0,id)&255));
+}
+put(cell+0x48,one);
+put(cell+0x4c,link);
+put(link,two);
+put(table+0x198,0x5d8470);
+put(base+12,0x4e870);
+put(0xad51b0,world);
+put(player+0x66c,7);
+for (const [p,id] of [[one,0x37e42],[two,0x37e41]]) {
+  put(p,table);
+  put(p+12,id);
+  put(p+28,base);
+}
+for (const count of [0,1,2,-1]) {
+  put(world+0x8c,count?data:0);
+  put(data,base);
+  put(data+4,count);
+  for (const status of [0,1,2,6]) {
+    put(one+0xb0,status);
+    const {states,deadCount,kills}=pitActors(rt);
+    assert.deepEqual(states,[status,0]);
+    assert.equal(kills,7);
+    assert.equal(deadCount,invoke(world,0x43d700,base)<<16>>16);
+    assert.equal([1,2].includes(states[0]),!!(invoke(one,0x5d8470,1)&255));
+  }
+}
+put(two+28,other);
+assert.throws(()=>pitActors(rt),/invalid pit actors/);
+console.log('quest completion, actor state and dead count matched guest queries');

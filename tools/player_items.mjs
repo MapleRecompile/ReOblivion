@@ -64,3 +64,30 @@ export function doorOpenBit({guest,view},reference) {
   const flags=find(view,word(list+4),p=>guest[p+4]===0x13,8);
   return !!(flags && (guest[flags+12]&4));
 }
+
+// MQ01 completes lower-numbered stages after stage 28. GetStageDone
+// (0051EAF0) checks the individual stage flag, independent of GetStage.
+export function completedStages({view,guest},quest) {
+  const stages=[];
+  find(view,quest+0x40,node=>{
+    const stage=view.getUint32(node,true);
+    if (!stage) return true;
+    if (guest[stage+1]) stages.push(guest[stage]);
+    return false;
+  });
+  return stages;
+}
+
+// GetDead(1), GetDeadCount and GetPCMiscStat(5) on the 1.0.228 layout.
+// Keep the raw actor states so dying (1) and dead (2) remain distinct.
+export function pitActors(rt) {
+  const {view}=rt,word=p=>view.getUint32(p,true);
+  const rats=[0x37e42,0x37e41].map(id=>cellReference(rt,id));
+  const base=rats[0] && word(rats[0]+28),world=word(0xad51b0),player=word(0xad51d4);
+  if (!world || !player || !base || word(base+12)!==0x4e870 ||
+      rats.some(p=>!p || word(p+28)!==base || word(word(p)+0x198)!==0x5d8470))
+    throw Error('invalid pit actors');
+  const row=find(view,world+0x8c,node=>word(node) && word(word(node))===base);
+  return {states:rats.map(p=>word(p+0xb0)),deadCount:row?view.getInt16(word(row)+4,true):0,
+    kills:word(player+0x66c)};
+}
