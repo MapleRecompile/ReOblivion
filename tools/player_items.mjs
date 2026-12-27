@@ -1,0 +1,40 @@
+// Read the live 1.0.228 structures without invoking the guest. The game's
+// GetItemCount entry may allocate a change list on first access.
+function find(view,node,match,link=4) {
+  const seen=new Set();
+  while (node) {
+    if (seen.size>=8192 || seen.has(node)) throw Error('invalid item list');
+    seen.add(node);
+    if (match(node)) return node;
+    node=view.getUint32(node+link,true);
+  }
+  return 0;
+}
+
+// 004C4040 iterates the current cell's embedded list of references.
+export function cellReference({view},id) {
+  const word=p=>view.getUint32(p,true);
+  const player=word(0xad51d4),cell=player && word(player+0x40);
+  if (!cell) throw Error('missing player cell');
+  const node=find(view,cell+0x48,node=>word(node) && word(word(node)+12)===id);
+  return node?word(node):0;
+}
+
+// 004EACF0 -> 004819A0 combines base count and the first matching
+// ExtraContainerChanges entry. Only the player's actor layout is used.
+export function playerItemCount({guest,view},item) {
+  const word=p=>view.getUint32(p,true),signed=p=>view.getInt32(p,true);
+  const player=word(0xad51d4),base=player && word(player+0x1c);
+  if (!item || !base || ![0x23,0x24].includes(guest[base+4])) throw Error('invalid player container');
+  const row=find(view,base+0x44+8,node=>word(node) && word(word(node)+4)===item);
+  const count=row?Math.abs(signed(word(row))):0;
+  const list=player+0x44;
+  if (!(guest[list+8+3]&4)) return count;
+  const extra=find(view,word(list+4),p=>guest[p+4]===0x1a,8);
+  const changes=extra && word(extra+12);
+  if (!changes || word(changes+4)!==player) throw Error('invalid container changes');
+  const change=find(view,word(changes),node=>word(node) && word(word(node)+8)===item);
+  if (!change) return count;
+  const delta=signed(word(change)+4);
+  return !count && !delta?1:count+delta;
+}
