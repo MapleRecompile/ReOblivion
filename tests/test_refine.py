@@ -3795,8 +3795,9 @@ class Evidence(unittest.TestCase):
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return transform_bounds(im,row,original_instructions(im,starts,mapping))
-        self.assertEqual(verify(image),[0x3b6260])
-        for at in (0x3b620d,0x3b621d,0x64b130,0x64b144,0x353566,0x3b6279,0x3b6291):
+        self.assertEqual(verify(image),[0x3b6260,0x3b6190])
+        for at in (0x3b620d,0x3b621d,0x64b130,0x64b144,0x353566,0x3b6279,0x3b6291,
+                   0x64b138,0x33ff86,0x33ffa9,0x3b6195,0x3b61a6,0x3b61b3,0x3b61d3,0x3b61d8):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

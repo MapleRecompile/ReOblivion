@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "d4bca69b71a6e89def33a66469ceec96a1b6602a72742be6ec9e75363a2a9352",
+  "sourceMapSha256": "babd2c4b7cc8c4268b6eadee643427a6c9cbbedea2efc6ac6ff1e2f6aed3aba9",
   "totals": {
-    "blocks": 411554,
+    "blocks": 411560,
     "directEdgeGaps": 0,
-    "indirectSites": 29981,
+    "indirectSites": 29983,
     "traps": 10,
     "resumableCpuQueries": 445,
     "guardedSwitchesWithGaps": 0,
@@ -15,20 +15,20 @@
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
     "tablesWithGaps": 421,
-    "missingVirtualCandidates": 1090,
+    "missingVirtualCandidates": 1089,
     "unboundImports": 85,
     "unboundImportsWithSites": 54,
     "history": {
-      "reports": 94,
-      "targets": 92,
-      "mapped": 92
+      "reports": 95,
+      "targets": 93,
+      "mapped": 93
     },
     "switchPreflight": {},
     "virtualPreflight": {
       "review-rtti": 2,
       "inside-instruction": 10,
       "split-required": 1,
-      "review-table": 1075,
+      "review-table": 1074,
       "review-code": 1,
       "conflict": 1
     },
@@ -432,6 +432,13 @@
       ]
     },
     {
+      "target": "0x007B6190",
+      "status": "mapped",
+      "reports": [
+        "gate-transform-stop-local.json"
+      ]
+    },
+    {
       "target": "0x007B71B0",
       "status": "mapped",
       "reports": [
@@ -686,7 +693,7 @@
       ]
     }
   ],
-  "wasmSha256": "48441af7baffbfbaedff1e2a0e18263391ad8cbe236e783c5501c069b5df031e",
+  "wasmSha256": "123a6ca0a5ae4558b539a7c39334c2395359a089cf2e6f515d9e96cbf54e7d83",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -829,6 +836,40 @@
       ]
     },
     {
+      "table": "0x00A4B138",
+      "traceCandidate": true,
+      "msvcRTTI": false,
+      "deletingDestructor": false,
+      "destructorBoundary": false,
+      "stores": [
+        "0x007B6196",
+        "0x007B621B"
+      ],
+      "slots": 7,
+      "missing": [
+        {
+          "slot": 1,
+          "target": "0x007B6150",
+          "status": "missing"
+        },
+        {
+          "slot": 4,
+          "target": "0x007B62A0",
+          "status": "missing"
+        },
+        {
+          "slot": 5,
+          "target": "0x007B63A0",
+          "status": "missing"
+        },
+        {
+          "slot": 6,
+          "target": "0x007B6580",
+          "status": "missing"
+        }
+      ]
+    },
+    {
       "table": "0x00A4B2C4",
       "traceCandidate": true,
       "msvcRTTI": false,
@@ -960,29 +1001,6 @@
           "status": "inside-block"
         }
       ]
-    },
-    {
-      "table": "0x00A58CC0",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x00865C9A"
-      ],
-      "slots": 39,
-      "missing": [
-        {
-          "slot": 0,
-          "target": "0x00866E70",
-          "status": "missing"
-        },
-        {
-          "slot": 12,
-          "target": "0x00865E80",
-          "status": "missing"
-        }
-      ]
     }
   ],
   "traces": [
@@ -1012,6 +1030,7 @@
     "c966df4e07af6fe1cba87babe7d087d32a7f4a06fbde80b029c138aef2788532",
     "12d4cfd8c6c195a9c29a05ca7b7c61e55922a80a310b3f0eccf3411cba2328af",
     "fb2a82b6308414f752321321a8689e392630ff71886b995a06ace2f448332019",
+    "48441af7baffbfbaedff1e2a0e18263391ad8cbe236e783c5501c069b5df031e",
     "24e7ff925c2c52926f0e21b796f52c4f2e829e5d6432c7420f4a76e782297e99",
     "aee9398a2b88c8204e1e974dce9d63d4ff87211df8644af790fbe7fac239bc0b",
     "b2e7a8d1d5dc2e70237d1fd774f77ea7c1e570b0c22ec6f09860d51a41807add",

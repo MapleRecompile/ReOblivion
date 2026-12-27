@@ -1,0 +1,38 @@
+{
+  "wasmSha256": "48441af7baffbfbaedff1e2a0e18263391ad8cbe236e783c5501c069b5df031e",
+  "route": "Node --trace-retreat, 38 KeyS polls around the table",
+  "sceneSwaps": 1077,
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x7b6190",
+    "site": "0x7b6190",
+    "esp": "0x51ff3ec",
+    "thread": 1,
+    "registers": [
+      "0xa4b138",
+      "0x13841a20",
+      "0x20000000",
+      0,
+      "0x51ff3ec",
+      "0xc001a0",
+      "0x13895ff0",
+      0
+    ],
+    "siteRva": "0x3b6190",
+    "candidates": [
+      {
+        "ptr": "0x13841a20",
+        "base": "0xa4b138",
+        "offset": 0
+      }
+    ]
+  },
+  "stack": [
+    "0x73ffaa",
+    1,
+    0,
+    "0x13895ff0",
+    0,
+    "0x7d3b98"
+  ]
+}

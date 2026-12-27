@@ -1646,7 +1646,7 @@
   {
     "kind": "havok-transform-bounds",
     "sourceRva": "0x003B621B",
-    "evidence": "TransformShp stores a child and an aligned local matrix. Phantom slot 5 requests shape slot 3, which composes the parent and local matrices before forwarding the tolerance and destination to child slot 3."
+    "evidence": "TransformShp stores a child and an aligned local matrix. Phantom slot 5 requests shape slot 3, which composes the parent and local matrices before forwarding the tolerance and destination to child slot 3. At 73FFA8 the phantom releases its last shape reference through slot 0. TransformShp drops the child at +12 before returning storage to allocator slot 5."
   },
   {
     "kind": "havok-contact-factory",

@@ -386,7 +386,25 @@ def transform_bounds(image,row,ins):
                 ('mov','eax, dword ptr [ebp + 0xc]'),('push','eax'),('lea','eax, [esp + 0x18]'),
                 ('push','eax'),('call','dword ptr [edx + 0xc]'),('pop','esi'),('mov','esp, ebp'),
                 ('pop','ebp'),('ret','0xc')],'bad transform shape bounds')
-    return [0x3b6260]
+    # The phantom base drops its +0x14 shape at the end of an overlap.
+    require(word(image.data,0x64b138)==0x7b6190 and
+            code(image,0x73ff84,0x73ffaa)==[
+                ('mov','ecx, dword ptr [esi + 0x14]'),('test','ecx, ecx'),('push','edi'),
+                ('mov','dword ptr [esi], 0xa3f314'),('je','0x73ffaa'),
+                ('cmp','word ptr [ecx + 4], 0'),('je','0x73ffaa'),('dec','word ptr [ecx + 6]'),
+                ('cmp','word ptr [ecx + 6], 0'),('jne','0x73ffaa'),('mov','eax, dword ptr [ecx]'),
+                ('push','1'),('call','dword ptr [eax]')],'bad phantom shape release')
+    require(code(image,0x7b6190,0x7b61da)==[
+        ('push','esi'),('mov','esi, ecx'),('mov','ecx, dword ptr [esi + 0xc]'),
+        ('mov','dword ptr [esi], 0xa4b138'),('cmp','word ptr [ecx + 4], 0'),
+        ('je','0x7b61b4'),('dec','word ptr [ecx + 6]'),('cmp','word ptr [ecx + 6], 0'),
+        ('jne','0x7b61b4'),('mov','eax, dword ptr [ecx]'),('push','1'),('call','dword ptr [eax]'),
+        ('test','byte ptr [esp + 8], 1'),('mov','dword ptr [esi], 0xa01ce4'),('je','0x7b61d4'),
+        ('movzx','eax, word ptr [esi + 4]'),('mov','ecx, dword ptr [0xb49468]'),
+        ('mov','edx, dword ptr [ecx]'),('push','0x24'),('push','eax'),('push','esi'),
+        ('call','dword ptr [edx + 0x14]'),('mov','eax, esi'),('pop','esi'),('ret','4')],
+        'bad transform shape release')
+    return [0x3b6260,0x3b6190]
 
 
 def contact_factory(image,row,ins):
