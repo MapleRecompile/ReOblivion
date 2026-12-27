@@ -3045,6 +3045,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_preview_release(self):
+        from tools.analyze.nif import preview_release
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='preview-release')
+        spans=[(0x118b9,0x118e7),(0x47aaf9,0x47ab31)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return preview_release(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x47b000])
+        for at in (0x118c2,0x118e6,0x47ab04,0x47ab12,0x65a3b4,0x47b004,0x47ada3,
+                   0x47adb3,0x47ade2,0x47ae35):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()

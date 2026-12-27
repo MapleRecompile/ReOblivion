@@ -2035,5 +2035,10 @@
     "kind": "additional-depth",
     "sourceRva": "0x002C94D7",
     "evidence": "The renderer resolves slot 4 of NiDX9AdditionalDepthStencilBufferData through the same base-type walk as the implicit buffer. The class shares the depth bind implementation. Pin its 16 slots, derived type, reset, surface release and deleting destructor."
+  },
+  {
+    "kind": "preview-release",
+    "sourceRva": "0x000118E5",
+    "evidence": "After unlocking and releasing the preview surface, the last reference dispatches slot zero of the six-view owner. Match the constructor, scalar delete and member release loop."
   }
 ]

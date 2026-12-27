@@ -2271,3 +2271,29 @@ def additional_depth(image,row,ins):
             'bad additional depth table')
     verify_destructor(image,methods[0],BASE+table)
     return sorted(methods[i] for i in (0,4,12,15))
+
+
+def preview_release(image,row,ins):
+    require(int(row['sourceRva'],16)==0x118e5 and
+            [ins(p) for p in (0x118c0,0x118ca,0x118cd,0x118d1,0x118d5,0x118dd,
+                              0x118df,0x118e1,0x118e3,0x118e5,0x47ab03,0x47ab05,
+                              0x47ab08,0x47ab0f,0x47ab1a,0x47ab1f)]==[
+        ('call','dword ptr [ecx + 0x38]'),('call','dword ptr [edx + 8]'),
+        ('mov','esi, dword ptr [esp + 0x30]'),('lea','eax, [esi + 4]'),
+        ('call','dword ptr [0x9eb07c]'),('jne','0x4118e7'),('mov','edx, dword ptr [esi]'),
+        ('push','1'),('mov','ecx, esi'),('call','dword ptr [edx]'),
+        ('push','6'),('lea','eax, [ebp + 8]'),('push','4'),('mov','dword ptr [ebp], 0xa5a3b4'),
+        ('call','0x962f5b'),('mov','dword ptr [ebp + 0x20], ebx')],'bad preview owner')
+    entry=word(image.data,0x65a3b4)-BASE
+    require(entry==0x47b000 and deleting_destructor(image,entry)==0x47ad80,
+            'bad preview deletion')
+    verify_destructor(image,entry,0xa5a3b4)
+    ops={p:(op,arg) for p,_,op,arg in image.md.disasm_lite(image.data[0x47adaf:0x47ae54],0x87adaf)}
+    require([ops.get(p) for p in (0x87adaf,0x87adb2,0x87adc1,0x87add5,0x87add7,0x87addd,
+                                   0x87ade1,0x87ade3,0x87ae04,0x87ae34,0x87ae41,0x87ae46)]==[
+        ('lea','edi, [ebp + 8]'),('mov','ebx, 6'),('call','dword ptr [0x9eb07c]'),
+        ('call','dword ptr [edx]'),('mov','dword ptr [edi], 0'),('add','edi, 4'),
+        ('jne','0x87adb7'),('mov','esi, dword ptr [ebp + 0x20]'),
+        ('call','dword ptr [edx]'),('push','6'),('call','0x960a9e'),('push','0xb493c8')],
+        'bad preview member cleanup')
+    return [entry]

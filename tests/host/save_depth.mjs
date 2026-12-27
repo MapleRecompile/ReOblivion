@@ -56,3 +56,27 @@ slot(data,15);
 assert.equal(get(data+16),0);
 assert.deepEqual(releases,[]);
 console.log('additional depth RTTI, unbound paths and auxiliary allocation release passed');
+
+// A preview owner may hold the same child in multiple face slots.
+// Only the final depth reference and the deleting owner should be freed.
+const owner=buf+2048,shared=owner+128;
+put(0xae8000,0);
+allocations.push([buf,24]);
+assert.equal(create(),buf);
+put(buf+4,1);
+put(shared+4,3);
+put(owner-4,0x12345678);
+put(owner+36,0x87654321);
+put(owner,0xa5a3b4);
+put(owner+4,0);
+[shared,0,0,0,0,shared,buf].forEach((child,i)=>put(owner+8+i*4,child));
+const objects=get(0xb493c8);
+releases.push(buf,owner);
+assert.equal(slot(owner,0,1),owner);
+assert.deepEqual(Array.from({length:7},(_,i)=>get(owner+8+i*4)),Array(7).fill(0));
+assert.equal(get(shared+4),1);
+assert.equal(get(0xb493c8),(objects-2)>>>0);
+assert.deepEqual([get(owner-4),get(owner+36)],[0x12345678,0x87654321]);
+assert.deepEqual(counts(),before);
+assert.deepEqual(releases,[]);
+console.log('preview owner releases shared faces and the final depth reference exactly once');
