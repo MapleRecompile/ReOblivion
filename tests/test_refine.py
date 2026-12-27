@@ -3841,6 +3841,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_body_contacts(self):
+        from tools.analyze.havok import body_contacts
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-body-contacts')
+        spans=[(0x428c49,0x428c50),(0x428c50,0x428c5a),(0x3a28d0,0x3a294e),(0x3a2950,0x3a298c)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return body_contacts(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3a25c0,0x3a2ba0,0x3a2f70])
+        for at in (0x428c4f,0x428c59,0x3a28fa,0x3a2972,0x3a2f74,0x3a25da,0x6483c8,0x6483d0):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

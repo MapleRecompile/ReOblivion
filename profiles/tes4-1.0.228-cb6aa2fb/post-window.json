@@ -1790,5 +1790,10 @@
     "kind": "havok-closest-point",
     "sourceRva": "0x003EB879",
     "evidence": "Two stack collectors initialize the same flag, threshold and distance sentinel. Slot 1 accepts a 32-byte contact record and keeps the nearest result."
+  },
+  {
+    "kind": "havok-body-contacts",
+    "sourceRva": "0x00428C57",
+    "evidence": "Optional collector at ebp+24 takes the expanded contact at esp+96. Construction and destruction agree on three methods. Slot 2 releases the deduplicated body list."
   }
 ]

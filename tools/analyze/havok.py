@@ -1188,3 +1188,25 @@ def closest_point(image,row,ins):
                 ('mov','eax, dword ptr [edx + 0x1c]'),('mov','dword ptr [ecx + 4], eax'),('ret','4')],
             'bad closest point methods')
     return [p-BASE for p in slots]
+
+
+def body_contacts(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x428c57 and [ins(a) for a in (
+            0x428c49,0x428c4c,0x428c4e,0x428c50,0x428c52,0x428c56,site)]==[
+        ('mov','ecx, dword ptr [ebp + 0x18]'),('test','ecx, ecx'),('je','0x828c5f'),
+        ('mov','edx, dword ptr [ecx]'),('lea','eax, [esp + 0x60]'),('push','eax'),
+        ('call','dword ptr [edx + 4]')],'bad expanded contact dispatch')
+    require(ins(0x3a28f8)==('mov','dword ptr [eax], 0xa483c4') and
+            ins(0x3a2970)==('mov','dword ptr [esi], 0xa483c4') and
+            ins(0x3a2904)==('mov','dword ptr [eax + 0x1a8], ecx') and
+            code(image,0x7a2f73,0x7a2f78)==[('call','0x7a2950')] and
+            code(image,0x7a25d0,0x7a25de)==[
+                ('mov','eax, dword ptr [esi + 0x1a4]'),('mov','ecx, dword ptr [eax + edi*4]'),
+                ('call','0x78dfc0')],'bad body list lifetime')
+    table=0x6483c4
+    slots=(0x7a2f70,0x7a2ba0,0x7a25c0)
+    require(inside(RDATA,table,16) and word(image.data,table+12)==0xaaaaaaab and
+            all(inside(TEXT,p-BASE) and word(image.data,table+i*4)==p for i,p in enumerate(slots)),
+            'bad body contact methods')
+    return sorted(p-BASE for p in slots)
