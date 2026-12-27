@@ -61,20 +61,26 @@ def local_walk(rows,start,limit=64):
 
 
 def guarded_switch(image,ops):
-    # Also recognize the flag-preserving MOV between CMP and JA in the
-    # save size and serialization selectors. Never accept INC/ADD here.
-    tail=ops[-5:]
-    if len(tail)>=4 and tail[-2][1]=='movzx':
-        branch=len(tail)-3
-    else:
-        branch=len(tail)-2
-    if branch>=2 and tail[branch-1][1]=='mov' and tail[branch-2][1]=='cmp':
-        dst=tail[branch-1][2].split(',')[0]
-        reg=tail[branch-2][2].split(',')[0]
-        if not dst.startswith('dword ptr [') and not (re.fullmatch('e[abcd]x|e[sd]i',dst) and dst!=reg):
+    # MSVC schedules register saves and stores between the unsigned CMP
+    # and JA. Only skip instructions preserving both EFLAGS and the index.
+    branch=len(ops)-(3 if len(ops)>=2 and ops[-2][1]=='movzx' else 2)
+    if branch<1 or ops[branch][1] not in ('ja','jae'):
+        return
+    for i in range(branch-1,max(-1,branch-6),-1):
+        if ops[i][1]!='cmp':
+            continue
+        reg=ops[i][2].split(',')[0]
+        if reg=='esp' or ops[-1][0]-ops[i][0]>40:
             return
-        del tail[branch-1]
-    return switch(image.data,tail,lambda _:False)
+        for _,op,arg in ops[i+1:branch]:
+            dst=arg.split(',')[0]
+            if op=='mov' and dst.startswith('dword ptr ['):
+                continue
+            if op not in ('mov','push','pop') or not re.fullmatch('e[abcd]x|e[sd]i|ebp',dst):
+                return
+            if op!='push' and dst==reg:
+                return
+        return switch(image.data,[ops[i],*ops[branch:]],lambda _:False)
 
 
 def audit(image,rows,stops,host,traces=(),focus=()):

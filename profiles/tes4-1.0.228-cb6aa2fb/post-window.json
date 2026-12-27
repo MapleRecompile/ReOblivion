@@ -2519,5 +2519,86 @@
       ]
     ],
     "sha256": "783e8ee990a72fa093786638c73e1d303e6b65c28f52a5c0c4da4e0d18b06d26"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "Unsigned range checks with register saves, restores or MOVs preserving both the index and flags. Includes the observed Continue target 0082EAD1 through 0082E8F9.",
+    "guardsAndSites": [
+      [
+        "0x00019DD8",
+        "0x00019DE6"
+      ],
+      [
+        "0x00045822",
+        "0x00045833"
+      ],
+      [
+        "0x0008D843",
+        "0x0008D849"
+      ],
+      [
+        "0x0008E55D",
+        "0x0008E581"
+      ],
+      [
+        "0x0010F6F4",
+        "0x0010F707"
+      ],
+      [
+        "0x001B0199",
+        "0x001B01A3"
+      ],
+      [
+        "0x001CF85D",
+        "0x001CF863"
+      ],
+      [
+        "0x00346547",
+        "0x00346552"
+      ],
+      [
+        "0x0042E8E7",
+        "0x0042E8F9"
+      ],
+      [
+        "0x0044A06C",
+        "0x0044A07A"
+      ],
+      [
+        "0x004B2ADD",
+        "0x004B2AF5"
+      ],
+      [
+        "0x004B49A7",
+        "0x004B49BA"
+      ]
+    ],
+    "sha256": "157be5893275eb97d66d38798e3f01ac856d020791fd29fa02955cb58ab6777d"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "Five-way nested selector entered from the preceding verified cases.",
+    "guardsAndSites": [
+      [
+        "0x004B539E",
+        "0x004B53A3"
+      ]
+    ],
+    "sha256": "36da0d224165397dfcf383f94448e8788db22bfe8aa218a60d44f56bedf224d4"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "Two verified shared tails after MOV BL, AL and PUSH ESI. Preserve the return cleanup and the direct call into 004F2DF0.",
+    "guardsAndSites": [
+      [
+        "0x000C6CC2",
+        "0x000C6CCC"
+      ],
+      [
+        "0x000F5C44",
+        "0x000F5C6A"
+      ]
+    ],
+    "sha256": "38c0e45252f5f88bb27f8e47eb8391ab5b0167a9623385003af6c46eaa79af42"
   }
 ]

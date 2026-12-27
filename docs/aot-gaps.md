@@ -10,7 +10,7 @@
 
 ```sh
 .venv/bin/python -m tools.analyze.aot_gaps --closure --virtual \
-  --trace reports/tes4-1.0.228-cb6aa2fb/save-collision-local.json --report
+  --trace reports/tes4-1.0.228-cb6aa2fb/save-constraints-local.json --report
 ```
 
 - 完整清单位于 `analysis/tes4-1.0.228-cb6aa2fb/aot-gaps.json`，每次覆盖，默认不入库。加 `--report` 更新[摘要](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps.json)。扫描器不写配置、源代码或 Wasm。用 `--source generated/名称 --build build/名称` 检查同一轮候选产物。工具分别校验 PE、地址表、停点清单和 Wasm 的摘要，使用者要确保两个目录来自同一轮构建。
@@ -56,3 +56,11 @@ node --test tests/host/modules.test.mjs
 - 本机[复扫](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps.json)耗时 4.21 秒。未发现直接缺边、可识别的有界表缺口或 `review-rtti` 候选。1,118 个虚函数候选中 1,105 个仍需表证据。绑定 CompareFileTime 后，还有 60 个未绑定导入有直接引用。
 
 后续优先用实际运行时的表地址和返回地址定位未识别候选。不要将所有看起来像代码指针的数值都当作函数入口。
+
+## 410,417 块构建
+
+[原版 Continue](../reports/tes4-1.0.228-cb6aa2fb/save-continue-local.json) 的槽 8 指向 0081D3C0。沿已验证的物理约束调用点复核七张九槽表，补齐 25 个原本缺少 MSVC RTTI 证据的目标。随后复核通用约束求解器的 26 路分派。
+
+[下一次读档](../reports/tes4-1.0.228-cb6aa2fb/save-constraints-local.json) 到达 0082EAD1。旧扫描模式漏掉 0082E8E7 的比较，因为 JA 前还有 PUSH ESI 和 PUSH EDI。现在允许在 CMP 与 JA 或 JAE 之间出现最多四条保持标志位和索引的 MOV、PUSH 或 POP 指令。扫描出 14 张新表，组合试走接着发现 1 张嵌套表。两处共享尾部只在已验证的指令边界拆分，保留原来的返回或调用边。
+
+[最新扫描](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps.json) 用时 4.49 秒。累计 103 张表，3,393 次分派，1,188 个不同目的地址。另测原版索引计算、17 个输入值和两个越界值。仍有 1,093 个虚表候选和 60 个有直接引用的未绑定导入。没有发现现有规则能识别的缺失分派表，仍可能存在新的编译器布局。

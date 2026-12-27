@@ -34,8 +34,23 @@ for (const [guard,site] of sites) {
     unique.add(expected);
   }
 }
-assert.equal(cases,3064);
-assert.equal(unique.size,1023);
+assert.equal(cases,3393);
+assert.equal(unique.size,1188);
+// The Continue path computes (a << 3 | b) - 9 before saving ESI/EDI.
+// Check every mapped pair and both unsigned default boundaries.
+for (let i=-1;i<=17;i++) {
+  w.enter(0x82e8d0);
+  put(r[4]+12,(i+9)>>3);
+  put(r[4]+16,(i+9)&7);
+  assert.equal(w.run(1),0);
+  if (i<0 || i>16) assert.equal(w.pc(),0x82ef31);
+  else {
+    assert.equal(w.pc(),0x82e8f2);
+    assert.equal(w.run(1),0);
+    assert.equal(w.pc(),get(0x82ef38+4*bytes[0x82ef54+i]));
+    if (i===2) assert.equal(w.pc(),0x82ead1);
+  }
+}
 // Invalid bytecodes must still enter the original INT3 default.
 for (const selector of [7,255]) {
   w.enter(0x81bac4);

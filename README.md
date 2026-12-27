@@ -96,6 +96,7 @@ S1 后执行 `python3 -m tools.analyze.pe`，以 pefile 和 Core 的映射逐字
 
 ## 并行验证
 
+- [AOT 批量缺口扫描和递归预检](docs/aot-gaps.md)
 - [B2 角色菜单退出后的 HUD](docs/renderer.md#hud-持续显示)与 [B3 自动存档跟踪](docs/saves.md)
 
 - [G0 着色器](docs/shaders.md)

@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "b47261544be093675f0b558d97028c683095dbd5f545d78fa254fdfc133a9d21",
+  "sourceMapSha256": "91b7e2de5cbf6755b45eb33f7787537ba88003efa946841b4afad895a584880c",
   "totals": {
-    "blocks": 409534,
+    "blocks": 410417,
     "directEdgeGaps": 0,
-    "indirectSites": 29893,
+    "indirectSites": 29904,
     "traps": 10,
     "resumableCpuQueries": 445,
     "guardedSwitchesWithGaps": 0,
@@ -31,15 +31,15 @@
   },
   "observations": [
     {
-      "target": "0x0081D3C0",
+      "target": "0x0082EAD1",
       "status": "mapped"
     }
   ],
-  "wasmSha256": "2c88ca272efe6fb6a7ab9e313ce6a867359f0ec9c7fdf63cad057d6e8afa4fb7",
+  "wasmSha256": "05f5f22e708c47a9b8d30bc8c477e325be0397a15819a6a1d09bd473161b41e3",
   "callbackGroups": [],
   "traceTables": [],
   "traces": [
-    "aa94cf4a8310ea67ce6f1a49d3104f3a04fb232f86437f927af60c75b58d68f1"
+    "e34ac609e4f2592783bb373e29975709d664e5c7096a78d2219741f1102de1fa"
   ],
   "pendingSwitches": [],
   "unboundWithSites": [

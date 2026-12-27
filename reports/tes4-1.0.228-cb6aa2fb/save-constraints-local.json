@@ -1,0 +1,154 @@
+{
+  "wasmSha256": "e34ac609e4f2592783bb373e29975709d664e5c7096a78d2219741f1102de1fa",
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done --trace-cubes --trace-continue",
+  "reason": "unmapped",
+  "saveOpens": [
+    {
+      "extension": "ess",
+      "access": "0x80000000",
+      "creation": 3,
+      "result": "0x62000030"
+    }
+  ],
+  "saveIO": {
+    "writes": 0,
+    "accepted": 0,
+    "events": [
+      {
+        "handle": "0x62000030",
+        "at": 0,
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "op": "ReadFile"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x20000",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "op": "ReadFile"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x40000",
+        "result": "0x40000",
+        "op": "SetFilePointer"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x40000",
+        "result": "0x99c33",
+        "op": "SetFilePointer"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x99c33",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": 10520,
+        "op": "ReadFile"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x9c54b",
+        "result": 1,
+        "requested": "0x1d000",
+        "bytes": 0,
+        "op": "ReadFile"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x9c54b",
+        "result": "0x9c54b",
+        "op": "SetFilePointer"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x9c54b",
+        "result": "0x24084",
+        "op": "SetFilePointer"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x24084",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "op": "ReadFile"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x44084",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "op": "ReadFile"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x64084",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "op": "ReadFile"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x84084",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x184c7",
+        "op": "ReadFile"
+      },
+      {
+        "handle": "0x62000030",
+        "at": "0x9c54b",
+        "result": 1,
+        "requested": 28672,
+        "bytes": 0,
+        "op": "ReadFile"
+      }
+    ]
+  },
+  "saveStats": {
+    "used": "0x9c54b",
+    "files": 1,
+    "writers": 0
+  },
+  "saveProbe": {
+    "before": [
+      1
+    ],
+    "after": [
+      1
+    ],
+    "recovered": 0
+  },
+  "pc": "0x82ead1",
+  "caller": "0x82ead1",
+  "stack": [
+    "0x102cfac0",
+    "0x51fbc20",
+    0,
+    "0x42b0ebb6",
+    0,
+    0,
+    0,
+    0
+  ],
+  "indirect": [],
+  "newGame": {
+    "buttons": [
+      4
+    ],
+    "replies": [
+      1
+    ],
+    "clicks": 1,
+    "entry": "0x45ea00",
+    "caller": "0x5a800d",
+    "resume": true
+  }
+}

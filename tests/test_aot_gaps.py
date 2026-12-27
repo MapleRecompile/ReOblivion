@@ -18,6 +18,17 @@ class GapScan(unittest.TestCase):
         self.assertEqual(guarded_switch(image,ops)['targets'],[0x1100,0x1120])
         for op in [('mov','eax, 7'),('add','edi, 7'),('mov','al, 7')]:
             self.assertIsNone(guarded_switch(image,ops[:1]+[(0x1003,*op)]+ops[2:]))
+        for ops2 in [
+            [('push','esi'),('push','edi')],[('pop','edi')],[('push','eax'),('mov','edi, eax')],
+            [('mov','dword ptr [esp + 4], edi')]*4
+        ]:
+            padded=[(0x1003+i,m,arg) for i,(m,arg) in enumerate(ops2)]
+            self.assertEqual(guarded_switch(image,ops[:1]+padded+ops[2:])['targets'],[0x1100,0x1120])
+        for op in [('pop','eax'),('mov','edi, eax'),('mov','ah, 1'),('popfd',''),('add','ebx, 1')]:
+            pad=[(0x1003,'push','esi'),(0x1004,*op)]
+            if op[1]=='edi, eax':
+                pad.append((0x1006,'mov','eax, edi'))
+            self.assertIsNone(guarded_switch(image,ops[:1]+pad+ops[2:]))
         raw[0x2007]=255
         self.assertIsNone(guarded_switch(image,ops))
 
@@ -118,7 +129,7 @@ class GapScan(unittest.TestCase):
                 self.assertEqual(fingerprint(image,group),seed['sha256'])
                 batch.extend(group)
         targets={t for row,_ in batch for t in row['targets']}
-        self.assertEqual(len(targets),1023)
+        self.assertEqual(len(targets),1188)
         from tools.analyze.aot_switches import fixed_index_edge
         fixed_index_edge(ins,mapping)
         for changed in (0x2ac8,0x2acd,0x2ab5,0x2aba):
