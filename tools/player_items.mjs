@@ -11,13 +11,27 @@ function find(view,node,match,link=4) {
   return 0;
 }
 
+function formInList(view,head,id) {
+  const word=p=>view.getUint32(p,true);
+  const node=find(view,head,node=>word(node) && word(word(node)+12)===id);
+  return node?word(node):0;
+}
+
+// 00505311 walks all quests, including ones other than the player's
+// current objective. 0051E760 reads the stage as an unsigned byte.
+export function questForm({view},id) {
+  const handler=view.getUint32(0xad76b4,true);
+  const quest=handler && formInList(view,handler+0x84,id);
+  if (!quest || view.getUint32(quest,true)!==0xa10224) throw Error('missing quest '+id.toString(16));
+  return quest;
+}
+
 // 004C4040 iterates the current cell's embedded list of references.
 export function cellReference({view},id) {
   const word=p=>view.getUint32(p,true);
   const player=word(0xad51d4),cell=player && word(player+0x40);
   if (!cell) throw Error('missing player cell');
-  const node=find(view,cell+0x48,node=>word(node) && word(word(node)+12)===id);
-  return node?word(node):0;
+  return formInList(view,cell+0x48,id);
 }
 
 // 004EACF0 -> 004819A0 combines base count and the first matching

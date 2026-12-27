@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {bytes as guest,v as view,put,dest as player,invoke} from './stream_fixture.mjs';
-import {cellReference,playerItemCount} from '../../tools/player_items.mjs';
+import {cellReference,playerItemCount,questForm} from '../../tools/player_items.mjs';
 
 const rt={guest,view};
 const base=player+2048,item=base+512,other=item+128,entry=other+128;
@@ -40,4 +40,22 @@ put(changes+4,other);
 assert.throws(()=>playerItemCount(rt,item),/changes/);
 guest[player+0x4f]=0;
 assert.equal(playerItemCount(rt,item),3);
+const handler=ref+128,mq=handler+512,cg=mq+128;
+put(0xad76b4,handler);
+put(handler+0x84,mq);
+put(handler+0x88,handler+256);
+put(handler+256,cg);
+put(handler+260,0);
+for (const [p,id] of [[mq,0x1e723],[cg,0x2466e]]) {
+  put(p,0xa10224);
+  put(p+12,id);
+  assert.equal(questForm(rt,id),p);
+  for (const stage of [0,6,10,200,255]) {
+    put(p+0x5c,(0x12345600|stage));
+    assert.equal(invoke(p,0x51e760),guest[p+0x5c]);
+  }
+}
+put(cg,0);
+assert.throws(()=>questForm(rt,0x2466e),/missing quest/);
+console.log('independent main and character generation quest lookup and unsigned stage reads passed');
 console.log('player cell lookup and 24 comparisons with the original item count method passed');
