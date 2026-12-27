@@ -11,7 +11,7 @@ import argparse
 
 from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
-from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
+from tools.analyze.evidence import RDATA, DATA, TEXT, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.cells import save_extra_data, save_header, save_file_mode, actor_pair_selector, cell_visitors
 from tools.analyze.crt import fmod_handlers
@@ -1007,6 +1007,26 @@ def menu_methods(image,constructors,row,ins):
             hashlib.sha256(b''.join(r.to_bytes(4,'little') for r in binders)).hexdigest()
             ==row['tileBindersSha256'],'bad menu tile binders')
     return methods
+
+
+def menu_slots(image,row,methods,ins):
+    # menu_methods authenticates each factory, constructor, class hierarchy
+    # and constant ID. Only the base Menu's 15 slots belong to this ABI.
+    base=vtable(image.data,0x625bdc)
+    require(base and len(base['targets'])==15 and len(methods)==47,'bad Menu slot count')
+    digest=hashlib.sha256()
+    entries={}
+    for menu in sorted(methods):
+        source=methods[menu][-1]
+        address=int(ins(source)[1].split(', ')[1],16)-BASE
+        payload=image.data[address:address+60]
+        digest.update(payload)
+        for offset in range(0,60,4):
+            target=word(payload,offset)-BASE
+            require(inside(TEXT,target) and target%16==0,'bad menu handler')
+            entries.setdefault(target,source)
+    require(len(entries)==334 and digest.hexdigest()==row['slotsSha256'],'changed menu handler tables')
+    return entries
 
 
 def region_data(image,row,ins):
@@ -2165,6 +2185,10 @@ def extend(image,mapping,seeds):
         g.walk()
     if any(s['kind']=='shader-parameters' for s in seeds):
         shader_parameters(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
+    if menus and 'slotsSha256' in menu_row:
+        for target,source in menu_slots(image,menu_row,methods,ins).items():
+            g.add(target,'menu-slot',source)
+        g.walk()
     if batches:
         from tools.analyze.aot_switches import extend_switches
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))

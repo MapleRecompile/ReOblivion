@@ -856,6 +856,8 @@
   },
   {
     "kind": "menu-factory",
+    "slotsSha256": "139fc09ca3f40196dad63601c03b483f01a81d8a4b740fffd2ba59ef1be48e00",
+    "slotsEvidence": "Menu has 15 slots. Hash all 47 concrete constructors' first 15 entries in ascending menu ID order. Exclude the adjacent word after LevelUpMenu, which points inside a CALL instruction.",
     "eventCallRva": "0x0017266F",
     "eventTableSha256": "819dd5195531df7809a133bc53b89344e29c9a4d4f20c963f8c50058c0f69656",
     "eventEvidence": "MainMenu hover invokes 00572650 with ID 4. CMP and JA bound 36 entries before PUSH ESI and JMP. Two pairs share destinations and ID 4 selects UIMenuFocus.",

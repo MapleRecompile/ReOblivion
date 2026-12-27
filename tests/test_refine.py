@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import verify_seed, extend, menu_factory, menu_methods, menu_input, race_character, race_editor
+from tools.export.refine import verify_seed, extend, menu_factory, menu_methods, menu_slots, menu_input, race_character, race_editor
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, source_texture_data,
@@ -721,6 +721,7 @@ class Evidence(unittest.TestCase):
             ins=original_instructions(im,sorted(sites),{pe.hx(r):dict(endRva=pe.hx(end))
                                                       for r,end in sites.items()})
             methods=menu_methods(im,constructors,row,ins)
+            self.assertEqual(len(menu_slots(im,row,methods,ins)),334)
             self.assertEqual(menu_input(im,row,ins,methods),[0x195c60,0x195e50,0x195e80,0x196170,0x197010,0x1a8050,0x1ade10,0x1adf30,0x1ae470,0x1aefb0,0x1af330,0x1b4060,0x1b4780,0x1bd760])
             self.assertEqual(race_character(im,row,ins,methods),0x1b4990)
             self.assertEqual(race_editor(im,ins),[0x17517d,0x1751b1,0x1751db,0x1751e7,
@@ -751,7 +752,7 @@ class Evidence(unittest.TestCase):
                    0x175bf6,0x175bfe,0x175c0a,0x175c11,0x175c28,0x629abc,0x629ad4,
                    0x176973,0x17697d,0x176982,0x176984,0x629ac0,0x629ae4,0x1bd7cb,
                    0x1b4995,0x1b49ae,0x17516d,0x175171,0x175179,0x1752a4,0x1752cc,
-                   0x628a9c,0x19ff84,0x19ff8c,0x19ff91,0x19ff9c):
+                   0x628d28,0x629d78,0x629764,0x628a9c,0x19ff84,0x19ff8c,0x19ff91,0x19ff9c):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
