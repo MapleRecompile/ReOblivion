@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {existsSync} from 'node:fs';
+import {indexedDraw} from '../../web/host/d3d_draw.mjs';
 import {deviceState,defaults} from '../../web/host/d3d_state.mjs';
 
 const reference=new URL('../../../Battlefield2_Recompile/web/gpu/d9wg_state.js',import.meta.url);
@@ -132,4 +133,42 @@ test('viewport depth snapshots preserve numeric bounds and raw guest readback in
   assert.deepEqual(state.stats().viewport,[0,0,320,200,0,0x3f800000]);
   assert.deepEqual(first,[7,13,300,210,-0,0.75]);
   assert.deepEqual(second,[7,13,300,210,0.25,0.5]);
+});
+
+test('programmable sampler updates preserve submitted packets and retry invalid states',()=>{
+  const state=deviceState({},640,480),packets=[];
+  const target={drawProgrammable:packet=>{packets.push(packet);return 0;}};
+  const buffer={gpu:{},size:2048,ensure:()=>0,format:101};
+  const stream={buffer,offset:0,stride:20},buffers={binding:()=>stream};
+  const samplers=[{index:15,type:'2d'},{index:0,type:'2d'}];
+  const program={elements:[[0,0,2,0,0,0]],ps:{result:{reflection:{samplers}}}};
+  let image={layout:{format:21}};
+  const textures={sample:i=>i===15?image:null};
+  const draw=()=>indexedDraw(target,buffers,textures,state,258,true,null,[4,0,0,4,0,2],program);
+  const set=(key,value)=>assert.equal(state.call('SetSamplerState',15,key,value),0);
+  assert.equal(draw(),0);
+  const original=packets[0].images[0];
+  const saved={...original};
+  for (const [key,value] of [[1,3],[2,2],[5,2],[6,2],[7,1],[8,0xbe800000]]) set(key,value);
+  assert.equal(draw(),0);
+  assert.deepEqual(packets[1].images[0],{...saved,u:'clamp-to-edge',v:'mirror-repeat',
+    mag:2,min:2,mip:1,bias:-0.25});
+  assert.deepEqual(packets[1].images[1],packets[0].images[1]);
+  assert.deepEqual(original,saved);
+  // The same sampler state must observe new bindings even without a write.
+  image=false;
+  assert.match(draw().pending,/texture 15 unavailable/);
+  image={layout:{format:21,cube:true}};
+  assert.equal(draw(),0);
+  assert.equal(packets[2].cubeMask,1<<15);
+  assert.equal(packets[2].images[0].image,image);
+  for (const [key,bad,good] of [[1,4,3],[2,0,2],[5,3,2],[6,0,2],[7,3,1],[8,0x7fc00000,0],[9,1,0],[11,1,0]]) {
+    set(key,bad);
+    assert.match(draw().pending,/programmable sampler 15/);
+    assert.match(draw().pending,/programmable sampler 15/);
+    set(key,good);
+    assert.equal(draw(),0);
+  }
+  assert.deepEqual(original,saved);
+  assert.equal(packets[1].images[0].bias,-0.25);
 });

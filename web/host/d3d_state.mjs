@@ -1,5 +1,7 @@
 // Store the original D3D DWORDs (including floats and colors) losslessly.
 // Stage and sampler keys use the same 64-slot stride as the BF2 executor.
+const addresses=[null,'repeat','mirror-repeat','clamp-to-edge'];
+const biasBits=new Uint32Array(1),biasFloat=new Float32Array(biasBits.buffer);
 const invalid=0x8876086c;
 const masks=0xffffffff, one=0x3f800000;
 export function defaults() {
@@ -30,6 +32,30 @@ export function deviceState(com,width,height) {
   const transforms=new Map();
   // D3DMATERIAL9 in SDK order, with immediate ownership of all 17 floats.
   const state=defaults(),{material}=state;
+  // Cache only decoded D3D state. Each submission still resolves the live
+  // texture and takes its own copy of these fields.
+  const drawSamplers=Array.from({length:16},()=>({valid:false}));
+  function drawSampler(index) {
+    if (!Number.isInteger(index) || index<0 || index>=drawSamplers.length) return null;
+    const slot=drawSamplers[index];
+    if (slot.valid) return slot;
+    const base=64*index,{sampler}=state;
+    const u=addresses[sampler.get(base+1)],v=addresses[sampler.get(base+2)];
+    const mag=sampler.get(base+5),min=sampler.get(base+6),mip=sampler.get(base+7);
+    biasBits[0]=sampler.get(base+8);
+    const bias=biasFloat[0];
+    if (!u || !v || ![1,2].includes(mag) || ![1,2].includes(min) ||
+        mip>2 || !Number.isFinite(bias) || bias< -16 || bias>15.99 ||
+        sampler.get(base+9) || sampler.get(base+11)) return null;
+    slot.u=u;
+    slot.v=v;
+    slot.mag=mag;
+    slot.min=min;
+    slot.mip=mip;
+    slot.bias=bias;
+    slot.valid=true;
+    return slot;
+  }
   const materialBytes=new Uint8Array(material.buffer);
   let viewport=[0,0,width,height,0,one],scissor=[0,0,width,height];
   // GetViewport returns the original DWORDs. Draw packets need numeric
@@ -91,6 +117,7 @@ export function deviceState(com,width,height) {
     writes++;
     if (map.get(key)!==value) {
       map.set(key,value);
+      if (map===state.sampler) drawSamplers[key>>>6].valid=false;
       changes++;
     }
     return 0;
@@ -173,7 +200,7 @@ export function deviceState(com,width,height) {
     material:material.slice()});
   // Only the synchronous draw decoder reads these live tables. Nothing in
   // the submitted packet may retain them across another guest call.
-  return {call,resetViewport,clearCoverage,drawScissor,lighting,drawState:()=>state,
+  return {call,resetViewport,clearCoverage,drawScissor,lighting,drawState:()=>state,drawSampler,
     drawViewport:()=>drawBounds.slice(),
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({
