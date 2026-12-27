@@ -15,9 +15,16 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
     throw RangeError('invalid TEB layout');
   const threads=new Map(), names=new Map(), used=new Uint8Array(1088);
   const put=(a,v)=>view.setUint32(a,v,true), get=a=>view.getUint32(a,true);
+  // Scalar imports often arrive in groups on one thread. Cache only the
+  // address, never the guest-owned TLS words or LastError.
+  let recent=0,address=0;
   function teb(thread) {
-    if (!threads.has(thread)) throw Error('unknown guest thread');
-    return threads.get(thread);
+    if (thread===recent && recent) return address;
+    const p=threads.get(thread);
+    if (p===undefined) throw Error('unknown guest thread');
+    recent=thread;
+    address=p;
+    return p;
   }
   function attach(thread,slot) {
     if (!Number.isInteger(slot) || slot<0 || slot>=threadSlots || thread!==(thread>>>0) ||
@@ -53,8 +60,9 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
     if (name==='SetLastError') return (thread,a)=>{ setError(thread,a); return 0; };
     if (name==='TlsGetValue') return (thread,a)=>{
       const p=teb(thread);
-      put(p+0x34,used[a]?0:87);
-      return used[a]?get(addr(p,a)):0;
+      if (!used[a]) { put(p+0x34,87); return 0; }
+      put(p+0x34,0);
+      return get(addr(p,a));
     };
   }
   function call(name,[a,b,c,d],thread,frame) {
@@ -107,5 +115,5 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
     }
   }
   return {attach,teb,setError,call,scalar,names:()=>Object.fromEntries(names),words:name=>contracts.get(name),
-          detach(thread) { teb(thread); threads.delete(thread); names.delete(thread); }};
+          detach(thread) { teb(thread); recent=0; threads.delete(thread); names.delete(thread); }};
 }

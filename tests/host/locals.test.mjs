@@ -118,3 +118,38 @@ test('scalar thread and reference count calls keep validation and wrapping arith
   assert.equal(mem.getUint32(p,true),0);
   assert.equal(state.scalar('InterlockedExchange'),undefined);
 });
+
+test('cached TEB follows live guest writes, detach and reassignment of both thread IDs',()=>{
+  const {state,mem,call}=setup();
+  const read=state.scalar('TlsGetValue'),error=state.scalar('GetLastError'),set=state.scalar('SetLastError');
+  for (let i=0;i<1088;i++) assert.equal(call('TlsAlloc'),i);
+  const first=65536,second=2*first,high=0x4000+4*(1087-64);
+  for (const [tid,base] of [[1,first],[2,second],[1,first]]) {
+    assert.equal(state.teb(tid),base);
+    mem.setUint32(base+0x34,0xffffffff,true);
+    assert.equal(error(tid),0xffffffff);
+    mem.setUint32(base+high,0x80000000+tid,true);
+    assert.equal(read(tid,1087),0x80000000+tid);
+    assert.equal(error(tid),0);
+  }
+  state.detach(1);
+  for (const tid of [0,1,undefined]) {
+    assert.throws(()=>error(tid),/unknown guest thread/);
+    assert.throws(()=>set(tid,77),/unknown guest thread/);
+    assert.throws(()=>read(tid,1087),/unknown guest thread/);
+  }
+  state.detach(2);
+  state.attach(1,1);
+  state.attach(2,0);
+  assert.equal(read(1,1087),0);
+  assert.equal(read(2,1087),0);
+  set(1,37);
+  assert.equal(mem.getUint32(second+0x34,true),37);
+  assert.equal(error(2),0);
+  assert.equal(call('TlsFree',[1087],2),1);
+  assert.equal(read(1,1087),0);
+  assert.equal(error(1),87);
+  assert.equal(call('TlsAlloc'),1087);
+  assert.equal(read(1,1087),0);
+  assert.equal(error(1),0);
+});
