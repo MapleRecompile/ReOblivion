@@ -38,7 +38,14 @@ async function verify(config,graphicsProfile,device) {
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
   let firstResult;
-  const afterFrame=async()=>{ firstResult=await verifyDraws(); };
+  let sceneDepth,sceneTargets;
+  const afterFrame=async()=>{
+    firstResult=await verifyDraws();
+    if (config.sceneStrip) {
+      sceneDepth=await (await import('./guest_texture.mjs')).verifyDepth(target,device);
+      sceneTargets=await verifyTargets();
+    }
+  };
   const personal=config.restartProfile?
     await (await import('../../web/vfs/profile_store.mjs')).openProfile('tes4-1.0.228:acceptance'):null;
   const revision=personal?.revision;
@@ -54,7 +61,7 @@ async function verify(config,graphicsProfile,device) {
     return {atUs:Math.round((at-loadingStart.at)*1000),bytes:arrivedBytes-loadingStart.bytes};
   }
   const menuFrame=config.menuFrame?(await import('./menu_frame.mjs')).menuFrame(
-    instance.exports,layout,device,canvas,target,createTexture,mount,newGame?125:config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored,newGame,config.loadingStrips?{start:markLoading,sample:sampleLoading,assets:config.loadingAssets}:null):null;
+    instance.exports,layout,device,canvas,target,createTexture,mount,newGame?125:config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored,newGame,config.loadingStrips?{start:markLoading,sample:sampleLoading,assets:config.loadingAssets,scene:config.sceneStrip,list:config.sceneList}:null):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
     instance.exports,layout,imports,menuFrame?.mount??mount,{personal,throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
       facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu,lighting:config.lighting,draws:config.draws,layers:config.layers,firstFrame:config.firstFrame,atmosphere:config.atmosphere,clouds:config.clouds,havok:config.havok,world:config.world,plugin,motion:config.motion,forms:config.forms,meshFields:config.meshFields,afterFrame,menuFrame})
@@ -87,11 +94,12 @@ async function verify(config,graphicsProfile,device) {
   if (config.environment) warm.push(['Data/Oblivion - Textures - Compressed.bsa',20480,result.ddsOffset]);
   if (config.effects) for (const [offset,n] of [[666501905,512],[665764864,512],[666167085,35328],[665848401,27648]])
     warm.push(['Data/Oblivion - Textures - Compressed.bsa',n,offset]);
-  if (config.restartProfile) await flushAssets();
+  if (config.restartProfile || config.sceneStrip) await flushAssets();
   const stats=assetsStats();
   const cache=archive?{assetCacheBytes:stats.cachedBytes,assetDecodedBytes:stats.decodedBytes,
     assetRestores:stats.restores}:{};
-  if (config.restartProfile) cache.assetDisk=stats.disk;
+  if (config.restartProfile || config.sceneStrip) cache.assetDisk=stats.disk;
+  if (config.sceneStrip) cache.assetStoredBytes=stats.storedBytes;
   if (config.facegen) warm.push(['Data/Oblivion - Misc.bsa',result.archiveReadBytes,result.archiveOffset]);
   if (config.atmosphere) warm.push(['Data/Oblivion - Meshes.bsa',result.meshBytes,685478637]);
   if (config.clouds) warm.push(...config.cloudReads);
@@ -99,14 +107,20 @@ async function verify(config,graphicsProfile,device) {
   for (const [path,count,offset=0] of warm) {
     const handle=mount.open(path);
     try { await mount.readAt(handle,offset,count); } finally { mount.close(handle); }
+    if (events.length!==before) throw Error('repeated transfer '+JSON.stringify({
+      path,count,offset,disk:stats.disk,arrived:arrived.bytes,scene:menuFrame?.result.scene
+    }));
   }
   if (archive) cache.warmRestores=assetsStats().restores-stats.restores;
-  if (events.length!==before) throw Error('repeated transfer');
+  if (config.sceneStrip) {
+    const disk=assetsStats().disk;
+    cache.warmDiskBytes=disk.restoredBytes+disk.restoredIndexBytes-stats.disk.restoredBytes-stats.disk.restoredIndexBytes;
+  }
   const gpu=graphicsProfile?{gpu:{bc:graphicsProfile.bc,fallback:graphicsProfile.fallback}}:{};
   if (verifyUpload) gpu.gpu.verifiedGuestBytes=result.uploadedBytes;
   if (verifyDraws) Object.assign(gpu.gpu,firstResult??await verifyDraws());
-  if (config.lighting) gpu.gpu.depthSamples=await (await import('./guest_texture.mjs')).verifyDepth(target,device);
-  if (verifyTargets) gpu.gpu.targetSamples=await verifyTargets();
+  if (config.lighting) gpu.gpu.depthSamples=sceneDepth??await (await import('./guest_texture.mjs')).verifyDepth(target,device);
+  if (verifyTargets) gpu.gpu.targetSamples=sceneTargets??await verifyTargets();
   if (canvas) {
     if (canvas.width!==640 || canvas.height!==480 || target.lost()) throw Error('guest display mismatch');
     target.close();

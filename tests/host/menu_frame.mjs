@@ -33,6 +33,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     // The earlier hook verifies a fixed set of startup uploads only.
     target.createTexture=createTexture;
     const {present,clear,drawIndexed}=target;
+    const scene=onLoading?.scene?(await import('./scene_strip.mjs')).sceneStrip(device,target,onLoading.list):null;
     const pixels=640*480,bytes=pixels*4;
     const out=device.createBuffer({size:(layers?.slots??2)*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     let clears=0,captured=false,draws=0,presents=0,scissored=0;
@@ -67,6 +68,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     }
     target.clear=(...args)=>{
       const status=clear(...args);
+      if (!status) scene?.clear(...args);
       if (!status && args[0]===7 && !args[4]) clears++;
       return status;
     };
@@ -74,7 +76,8 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       layers?.before(out,frames+1,draws,packet);
       const status=drawIndexed(packet);
       if (!status) {
-        if (result.loading && packet.strip) {
+        scene?.fixed(packet);
+        if (result.loading && packet.strip && !packet.color) {
           result.loading.strips++;
           result.loading.firstStrip??=[packet.primitives,packet.indexSize,packet.normalOnly,packet.mipFilter,
             !!packet.lighting?.second,packet.image?.layout.levels.length];
@@ -122,7 +125,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         {buffer:out,offset:i*bytes,bytesPerRow:2560},[640,480]));
       device.queue.submit([enc.finish()]);
       if (newGame && !result.loading && frames>=count) throw Error('missing New Game callback');
-      if (result.loading?result.loading.swaps<(onLoading.assets?16:4):frames<count || (route && !route.result.returned)) {
+      if (result.loading?scene || result.loading.swaps<(onLoading.assets?16:4):frames<count || (route && !route.result.returned)) {
         retry=true;
         return {pending:'io',ready:readback().then(()=>{draws=0;})};
       }
@@ -132,10 +135,19 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       return {pending:'menu frame captured'};
     };
     try {
-      for (let i=0;i<45000 && !captured && presents<240+count;i++) {
+      for (let i=0;i<(scene?150000:45000) && !captured && presents<(scene?1024:240+count);i++) {
         if (result.loading) runStart=performance.now();
-        const stop=rt.run({limit:2048,blockBudget:65536});
+        const stop=scene?.stepping?rt.step(65536):rt.run({limit:2048,blockBudget:65536});
         if (result.loading) runMs+=performance.now()-runStart;
+        if (scene?.submitted) {
+          result.scene=await scene.finish(stop);
+          if (!result.scene) continue;
+          result.scene.waitUs=Math.round(waitMs*1000);
+          result.scene.runUs=Math.round(runMs*1000);
+          captured=true;
+          break;
+        }
+        if (stop.handled || stop.blocked) continue;
         if (newGame?.result.entry && !result.loading) {
           if (stop.reason!=='budget' || stop.pc!==newGame.result.entry || retry) throw Error('unexpected New Game stop');
           if (onLoading) {
@@ -168,7 +180,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       }
       if (!captured) throw Error('missing menu Present '+presents+' draws='+draws);
       if (newGame) {
-        if (result.loading) await readback();
+        if (result.loading && !scene) await readback();
         result.newGame=onLoading?.assets?
           {...newGame.result,worldFXUnavailable:newGame.result.worldFXUnavailable.length}:newGame.result;
         draws=lastDraws;
@@ -189,6 +201,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         graphUnavailable:graph.events.length,
         pages:Object.fromEntries([...extra].map(([k,v])=>[k,[...v].sort((a,b)=>a-b)]))});
     } finally {
+      scene?.close();
       Object.assign(target,{present,clear,drawIndexed});
       out.destroy();
     }

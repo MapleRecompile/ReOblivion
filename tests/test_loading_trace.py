@@ -331,6 +331,43 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual((local['stop']['jumpSite'],local['stop']['pc']),('0x8737ef','0x873814'))
         self.assertNotIn('returnPC',local['stop'])
 
+    def test_scene_list_streamed(self):
+        report=recorded('scene-list')
+        frame=report['menuFrame']
+        scene=frame['scene']
+        loading=frame['loading']
+        local=json.loads((REPORT/'scene-alpha-local-trace.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'],local['wasmSha256'])
+        self.assertEqual(check_new_game(report,True,True,scene=True,lists=True),frame['frames'])
+        calls=[scene,*scene['following']]
+        simulated=local['frames']['simulated']
+        self.assertEqual(sum(row['primitives'] for row in calls[:-1]),simulated['primitives'])
+        self.assertEqual(sum(bool(row['alphaTest']) for row in calls),simulated['alphaDraws'])
+        self.assertEqual(calls[-1]['primitives'],local['stop']['draw']['arguments'][-1])
+        self.assertGreater(calls[-1]['changed'],0)
+        self.assertGreater(sum(row['changed'] for row in calls if row['alphaTest']),0)
+        for i,bad in [(0,dict(alphaTest=None)),(1,dict(alphaChanges=2)),(2,dict(prior=0)),
+                      (3,dict(strip=True)),(3,dict(changed=0))]:
+            rows=scene['following'].copy()
+            rows[i]={**rows[i],**bad}
+            broken=dict(frame,scene=dict(scene,following=rows))
+            with self.subTest(i=i,bad=bad),self.assertRaises(ValueError):
+                check_new_game(dict(report,menuFrame=broken),True,True,scene=True,lists=True)
+        check_loading_samples(loading,runtime=True)
+        check_pending_reads(loading,scene)
+        self.assertEqual(report['assetStoredBytes']+report['assetDecodedBytes'],report['assetCacheBytes'])
+        self.assertLessEqual(report['assetCacheBytes'],64*1024*1024)
+        self.assertEqual(report['assetDisk']['used']+report['assetDisk']['droppedBytes'],
+                         report['assetEncodedBytes']+report['assetIndexBytes'])
+        self.assertLessEqual(report['assetDisk']['used'],160*1024*1024)
+        self.assertGreater(report['warmDiskBytes'],0)
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        self.assertLessEqual(report['maxRange'],128*1024)
+        for bad in [dict(changed=0),dict(prior=0),dict(alphaChanges=1),dict(returnPC=0),
+                    dict(retries=0),dict(runUs=0),dict(waitUs=0),dict(textures=[])]:
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                check_new_game(dict(report,menuFrame=dict(frame,scene={**scene,**bad})),True,True,scene=True)
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

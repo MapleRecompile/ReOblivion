@@ -1,0 +1,80 @@
+// Observe the original device submission in order. The copies are read-only:
+// neither the guest color target nor the shared depth surface is replaced.
+export function sceneStrip(device,target,throughList=false) {
+  const pixels=640*480,bytes=pixels*4;
+  const out=device.createBuffer({size:2*bytes,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const draw=target.drawProgrammable;
+  const sequence=[];
+  let surface,depth,fixed=0,clear=0,retries=0,submitted=false,packet;
+  function copy(offset) {
+    const enc=device.createCommandEncoder();
+    enc.copyTextureToBuffer({texture:surface.texture,mipLevel:surface.mip},
+      {buffer:out,offset,bytesPerRow:2560},[640,480]);
+    device.queue.submit([enc.finish()]);
+  }
+  function check(color) {
+    if (!surface || color?.texture!==surface.texture || color.mip!==surface.mip ||
+        depth!==target.depthView()) throw Error('changed scene attachments');
+  }
+  target.drawProgrammable=function(p) {
+    check(p.color);
+    const i=sequence.length;
+    if (submitted || fixed!==1 || p.stride!==72 || p.indexSize!==2 ||
+        p.primitives!==[109,24,670,106,1720][i] || p.strip!==(i<4) ||
+        (!i && p.alphaTest) || (i===1 && (p.alphaTest?.func!==5 || p.alphaTest.reference!==100)) ||
+        p.base || p.offset || p.start || p.images.map(i=>i.s.index).join()!=='0,1,4')
+      throw Error('unexpected scene draw '+i+' '+JSON.stringify([p.stride,p.primitives,p.images.map(i=>i.s.index),p.alphaTest]));
+    if (!retries) copy(0);
+    const status=draw.call(target,p);
+    if (status?.pending==='io') retries++;
+    if (status===0) {
+      packet=p;
+      submitted=true;
+      copy(bytes);
+    }
+    return status;
+  };
+  return {
+    clear(flags,argb,z,stencil,color) {
+      if (!color) return;
+      if (sequence.length || flags!==7 || z!==1 || stencil || color.width!==640 || color.height!==480 ||
+          color.mip || color.texture.format!=='bgra8unorm') throw Error('unexpected scene clear');
+      surface=color;
+      clear=argb;
+      fixed=0;
+      depth=target.depthView();
+    },
+    fixed(p) {
+      if (!p.color) return;
+      check(p.color);
+      if (p.primitives!==38 || !p.strip) throw Error('unexpected scene fixed strip');
+      fixed++;
+    },
+    get stepping(){return sequence.length>0 || retries>0;},
+    get submitted(){return submitted;},
+    async finish(event) {
+      if (!event.handled || event.symbol!=='@com!IDirect3DDevice9#82.DrawIndexedPrimitive' ||
+          event.next!==0x6cbf2a || event.eax!==0 || (!sequence.length && !retries))
+        throw Error('scene call did not return '+JSON.stringify(event));
+      await out.mapAsync(GPUMapMode.READ);
+      const data=new Uint32Array(out.getMappedRange());
+      let prior=0,changed=0,alphaChanges=0;
+      for (let i=0;i<pixels;i++) {
+        if (data[i]!==clear) prior++;
+        if (data[i]!==data[i+pixels]) changed++;
+        if ((data[i]^data[i+pixels])>>>24) alphaChanges++;
+      }
+      out.unmap();
+      const result={prior,changed,alphaChanges,clear,fixed,retries,primitives:packet.primitives,
+        stride:packet.stride,indexSize:packet.indexSize,returnPC:event.next,
+        textures:packet.images.map(({image,s})=>[s.index,image.layout.format,image.layout.width,image.layout.height])};
+      if (!throughList) return result;
+      sequence.push({...result,strip:packet.strip,alphaTest:packet.alphaTest});
+      if (sequence.length===5) return {...sequence[0],following:sequence.slice(1)};
+      retries=0;
+      submitted=false;
+      return null;
+    },
+    close(){target.drawProgrammable=draw;out.destroy();}
+  };
+}

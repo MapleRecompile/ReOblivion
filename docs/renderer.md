@@ -859,11 +859,11 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 
 [同版 Chrome 采样](../reports/tes4-1.0.228-cb6aa2fb/shader-parameters-streamed.json)为 385,895 个基本块、344 个编译单元的构建。前 16 个加载帧 7,462 ms 接收 10,752,351 B，最大 Range 128 KiB，100 ms 峰值 320 KiB，1 s 峰值 2,094,592 B。最后两个提交间隔合计 5,015.8 ms，执行 2,004.9 ms，异步等待 3,008.1 ms。本机回环测试没有到达可编程场景，仍需单独实测 R2 和交互帧率。
 
-### 当前停止点
+### 首次隔离回放
 
 [新的分支](../web/host/d3d_draw.mjs)接受单流浮点布局、SM2 顶点和像素程序、二维纹理以及通过状态检查的索引条带。[WebGPU 后端](../web/gpu/programmable.mjs)在首次创建管线时让出执行，复用相同着色器、布局和渲染状态的管线，缓存上限 256 项。其他绘制状态仍可能在提交前停止。
 
-[模拟显示](../reports/tes4-1.0.228-cb6aa2fb/program-strip-local-trace.json)在 006CBF2A 返回前主动停下供回放。该条带含 109 个三角形，步长 72 B，16 位索引。采样器 0 是 64×64 DXT1，采样器 1 和 4 分别为 16×16 和 128×128 XRGB。两次[独立回放](shaders.md#从新游戏跟踪回放实际输入)均在 640×480 目标中观察到 7 个像素变化。这只说明该条带有输出。下一步让浏览器中的原版调用流持续执行到这次绘制并返回，保留前序颜色和深度，再核对后续条带和整帧结果。
+[模拟显示](../reports/tes4-1.0.228-cb6aa2fb/program-strip-local-trace.json)在 006CBF2A 返回前主动停下供回放。该条带含 109 个三角形，步长 72 B，16 位索引。采样器 0 是 64×64 DXT1，采样器 1 和 4 分别为 16×16 和 128×128 XRGB。两次[独立回放](shaders.md#从新游戏跟踪回放实际输入)均在 640×480 目标中观察到 7 个像素变化。这只说明该条带有输出。保留前序颜色和深度的实际调用验证见下文。
 
 [接入后本机 Chrome](../reports/tes4-1.0.228-cb6aa2fb/program-strip-streamed.json)前 16 个加载帧耗时 7,312 ms，接收 11,276,639 B。单次 Range 最大 128 KiB，100 ms 峰值 320 KiB，1 s 峰值 2,118,144 B。该窗口只计加载阶段，未计入此前下载的 Wasm 和菜单资源。
 
@@ -872,3 +872,21 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [本地跟踪](../reports/tes4-1.0.228-cb6aa2fb/scene-strip-local-trace.json)的 `--trace-scene` 选项只在核对两个程序摘要、顶点布局、绘制状态和常量后模拟提交，计数单列在 `frames.simulated`。这次模拟完成一条 109 个三角形的绘制，随后在 008737EF 通过选择值 4 跳到 00873814。
 
 008737EF 和 008738AA 都从属性字偏移 0x100 的第 10 至 12 位提取选择值。两张表分别从 00874150、0087416C 开始，七个入口共用代码，值 7 走默认分支。原版向状态 25 写入的比较函数依次为 8、2、3、4、5、6、7、1。[导出检查](../tools/analyze/renderer.py)校验掩码、范围、条件跳转和每个表项。[Wasm 测试](../tests/host/alpha_compare.mjs)在调用状态设置函数前核对两条路径的 32 组栈参数。构建增加到 385,903 个基本块，仍为 344 个编译单元。
+
+### 从分块冷启动连续绘制到首个三角形列表
+
+```sh
+.venv/bin/python -m tools.accept_winmain --packed --scene-list --image ../retro-gaming-site/game/oblivion.img --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+```
+
+[Chrome 测量](../reports/tes4-1.0.228-cb6aa2fb/scene-list-streamed.json)使用原版 1.0.228 和 Check.esp，继续沿用媒体和 25 项世界特效不可用的诊断配置。先经原版菜单取消再确认新游戏，验证 106 次加载呈现。进入离屏阶段后，[只读观察器](../tests/host/scene_strip.mjs)在每次提交前后复制 640×480 BGRA 目标。所有绘制使用同一颜色目标、mip 和深度视图，保留此前的清屏和 38 个三角形的固定管线条带。首条绘制之前已有 4,599 个像素不同于清屏色。
+
+| 顺序 | 图元 | 三角形数 | Alpha 测试 | 等待编译次数 | 颜色变化像素 |
+| ---: | --- | ---: | --- | ---: | ---: |
+| 1 | 条带 | 109 | 关 | 1 | 7 |
+| 2 | 条带 | 24 | 大于 100 | 1 | 0 |
+| 3 | 条带 | 670 | 大于 100 | 0 | 2 |
+| 4 | 条带 | 106 | 关 | 0 | 0 |
+| 5 | 列表 | 1,720 | 关 | 1 | 71 |
+
+五次调用均以 HRESULT 0 返回 006CBF2A。写掩码限制为 RGB，Alpha 通道无变化。变化数为各次提交前后的差异，不能相加得到总覆盖面积。零变化无法单独确定原因。较短的 `--scene-strip` 在第一次返回后结束。两种模式都在场景完整 Present 之前结束，仍需整帧和 Windows 对照。资源与时间统计见[性能记录](performance.md#首个三角形列表前的开销)。

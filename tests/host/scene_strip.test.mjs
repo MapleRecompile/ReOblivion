@@ -1,0 +1,94 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {sceneStrip} from './scene_strip.mjs';
+
+function fixture(t,throughList=false) {
+  for (const [name,value] of Object.entries({GPUBufferUsage:{MAP_READ:1,COPY_DST:2},GPUMapMode:{READ:1}})) {
+    const old=Object.getOwnPropertyDescriptor(globalThis,name);
+    if (!old) {
+      globalThis[name]=value;
+      t.after(()=>{delete globalThis[name];});
+    }
+  }
+  const clear=0x121b1b,pixels=640*480;
+  const image=new Uint32Array(pixels).fill(clear);
+  const color={texture:{format:'bgra8unorm'},width:640,height:480,mip:0};
+  const offsets=[];
+  let destroyed=false,attempts=0;
+  const device={
+    createBuffer({size}) {
+      const data=new ArrayBuffer(size);
+      return {data,mapAsync:async()=>{},getMappedRange:()=>data,unmap(){},destroy(){destroyed=true;}};
+    },
+    createCommandEncoder() {
+      let command;
+      return {copyTextureToBuffer(src,{buffer,offset,bytesPerRow},extent) {
+        assert.equal(src.texture,color.texture);
+        assert.deepEqual([src.mipLevel,bytesPerRow,...extent],[0,2560,640,480]);
+        command=()=>{offsets.push(offset);new Uint32Array(buffer.data,offset,pixels).set(image);};
+      },finish:()=>command};
+    },
+    queue:{submit:commands=>commands.forEach(run=>run())}
+  };
+  const depth={};
+  function draw() {
+    if (!attempts++) return {pending:'io',ready:Promise.resolve()};
+    image[1]^=1;
+    return 0;
+  }
+  const target={drawProgrammable:draw,depthView:()=>depth};
+  const scene=sceneStrip(device,target,throughList);
+  t.after(()=>{
+    scene.close();
+    assert.equal(target.drawProgrammable,draw);
+    assert.ok(destroyed);
+  });
+  const packet={color,strip:true,stride:72,indexSize:2,primitives:109,base:0,offset:0,start:0,
+    images:[0,1,4].map(index=>({s:{index},image:{layout:{format:22,width:16,height:16}}}))};
+  scene.clear(7,clear,1,0,color);
+  scene.fixed({color,strip:true,primitives:38});
+  image[0]^=1;
+  return {target,scene,offsets,packet};
+}
+
+test('scene copies surround one real submission across an asynchronous pipeline retry',async t=>{
+  const {target,scene,offsets,packet}=fixture(t);
+  assert.equal(scene.stepping,false);
+  await target.drawProgrammable(packet).ready;
+  assert.equal(scene.stepping,true);
+  assert.equal(scene.submitted,false);
+  assert.equal(target.drawProgrammable(packet),0);
+  assert.equal(scene.submitted,true);
+  assert.deepEqual(offsets,[0,640*480*4]);
+  const event={handled:true,symbol:'@com!IDirect3DDevice9#82.DrawIndexedPrimitive',next:0x6cbf2a,eax:0};
+  await assert.rejects(scene.finish({...event,next:0}),/did not return/);
+  const result=await scene.finish(event);
+  assert.deepEqual([result.prior,result.changed,result.alphaChanges,result.retries],[1,1,0,1]);
+  assert.throws(()=>target.drawProgrammable(packet),/unexpected scene draw/);
+});
+
+test('scene rejects replaced attachments before copying',t=>{
+  const {target,offsets,packet}=fixture(t);
+  assert.throws(()=>target.drawProgrammable({...packet,color:{...packet.color,texture:{}}}),/attachments/);
+  target.depthView=()=>({});
+  assert.throws(()=>target.drawProgrammable(packet),/attachments/);
+  assert.deepEqual(offsets,[]);
+});
+
+test('scene continues on cache hits and verifies a list after four strips',async t=>{
+  const {target,scene,packet,offsets}=fixture(t,true);
+  const event={handled:true,symbol:'@com!IDirect3DDevice9#82.DrawIndexedPrimitive',next:0x6cbf2a,eax:0};
+  let result;
+  for (const primitives of [109,24,670,106,1720]) {
+    assert.equal(scene.submitted,false);
+    const draw={...packet,primitives,strip:primitives!==1720,
+      alphaTest:[24,106].includes(primitives)?{func:5,reference:100}:null};
+    if (primitives===109) await target.drawProgrammable(draw).ready;
+    assert.equal(target.drawProgrammable(draw),0);
+    result=await scene.finish(event);
+    if (primitives!==1720) assert.equal(result,null);
+  }
+  assert.equal(offsets.length,10);
+  assert.deepEqual(result.following.map(p=>p.primitives),[24,670,106,1720]);
+  assert.equal(result.following.at(-1).strip,false);
+});
