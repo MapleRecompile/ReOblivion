@@ -1,11 +1,17 @@
 // Observe the original device submission in order. The copies are read-only:
 // neither the guest color target nor the shared depth surface is replaced.
-export function sceneStrip(device,target,throughList=false,throughPass=false) {
+export function sceneStrip(device,target,throughList=false,throughPass=false,drawCount=0) {
   const pixels=640*480,bytes=pixels*4;
   const out=device.createBuffer({size:2*bytes,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const draw=target.drawProgrammable;
   const sequence=[];
-  const tail={draws:0,primitives:0,lists:0,alphaDraws:0,retries:0};
+  const batch=()=>({draws:0,primitives:0,lists:0,alphaDraws:0,retries:0});
+  let tail=batch(),firstPass;
+  const programs=new Map();
+  async function digest(words) {
+    const data=await crypto.subtle.digest('SHA-256',words);
+    return Array.from(new Uint8Array(data),b=>b.toString(16).padStart(2,'0')).join('');
+  }
   let surface,depth,fixed=0,clear=0,retries=0,submitted=false,packet;
   function copy(offset) {
     const enc=device.createCommandEncoder();
@@ -33,7 +39,15 @@ export function sceneStrip(device,target,throughList=false,throughPass=false) {
         if (!p.strip) tail.lists++;
         if (p.alphaTest) tail.alphaDraws++;
         submitted=true;
-        if (tail.draws===38) copy(bytes);
+        if (firstPass) {
+          let stage=programs.get(p.vs);
+          if (!stage) programs.set(p.vs,stage=new Map());
+          if (!stage.has(p.ps)) stage.set(p.ps,{draws:0,primitives:0});
+          const row=stage.get(p.ps);
+          row.draws++;
+          row.primitives+=p.primitives;
+        }
+        if (tail.draws===(firstPass?drawCount-43:38)) copy(bytes);
       }
       return status;
     }
@@ -74,7 +88,7 @@ export function sceneStrip(device,target,throughList=false,throughPass=false) {
       if (!event.handled || event.symbol!=='@com!IDirect3DDevice9#82.DrawIndexedPrimitive' ||
           event.next!==0x6cbf2a || event.eax!==0 || (!sequence.length && !retries))
         throw Error('scene call did not return '+JSON.stringify(event));
-      if (sequence.length===5 && tail.draws<38) {
+      if (sequence.length===5 && tail.draws<(firstPass?drawCount-43:38)) {
         submitted=false;
         return null;
       }
@@ -87,8 +101,20 @@ export function sceneStrip(device,target,throughList=false,throughPass=false) {
         if ((data[i]^data[i+pixels])>>>24) alphaChanges++;
       }
       out.unmap();
-      if (sequence.length===5)
-        return {...sequence[0],following:sequence.slice(1),tail:{...tail,prior,changed,alphaChanges}};
+      if (sequence.length===5) {
+        const row={...tail,prior,changed,alphaChanges};
+        if (firstPass) {
+          row.programs=[];
+          for (const [vs,stage] of programs) for (const [ps,counts] of stage)
+            row.programs.push({...counts,vs:await digest(vs.words),ps:await digest(ps.words)});
+          return {...firstPass,extra:row};
+        }
+        firstPass={...sequence[0],following:sequence.slice(1),tail:row};
+        if (!drawCount) return firstPass;
+        tail=batch();
+        submitted=false;
+        return null;
+      }
       const result={prior,changed,alphaChanges,clear,fixed,retries,primitives:packet.primitives,
         stride:packet.stride,indexSize:packet.indexSize,returnPC:event.next,
         textures:packet.images.map(({image,s})=>[s.index,image.layout.format,image.layout.width,image.layout.height])};

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {sceneStrip} from './scene_strip.mjs';
 
-function fixture(t,throughList=false,throughPass=false) {
+function fixture(t,throughList=false,throughPass=false,drawCount=0) {
   for (const [name,value] of Object.entries({GPUBufferUsage:{MAP_READ:1,COPY_DST:2},GPUMapMode:{READ:1}})) {
     const old=Object.getOwnPropertyDescriptor(globalThis,name);
     if (!old) {
@@ -37,7 +37,7 @@ function fixture(t,throughList=false,throughPass=false) {
     return 0;
   }
   const target={drawProgrammable:draw,depthView:()=>depth};
-  const scene=sceneStrip(device,target,throughList,throughPass);
+  const scene=sceneStrip(device,target,throughList,throughPass,drawCount);
   t.after(()=>{
     scene.close();
     assert.equal(target.drawProgrammable,draw);
@@ -110,4 +110,27 @@ test('the 38 remaining draws verify each return with just one pair of copies',as
   assert.equal(offsets.length,12);
   const {draws,primitives,lists,alphaDraws}=result.tail;
   assert.deepEqual([draws,primitives,lists,alphaDraws],[38,456,1,3]);
+});
+
+test('extended capture tracks actual program pairs and performs one extra readback',async t=>{
+  const {target,scene,packet,offsets}=fixture(t,true,true,46);
+  const event={handled:true,symbol:'@com!IDirect3DDevice9#82.DrawIndexedPrimitive',next:0x6cbf2a,eax:0};
+  const vs={words:Uint8Array.of(1)},ps={words:Uint8Array.of(2)},other={words:Uint8Array.of(3)};
+  let result;
+  for (let i=0;i<46;i++) {
+    const draw={...packet,vs,ps:i===44?other:ps,primitives:[109,24,670,106,1720][i]??i,strip:i!==4,
+      alphaTest:i===1 || i===2?{func:5,reference:100}:null};
+    if (!i) await target.drawProgrammable(draw).ready;
+    assert.equal(target.drawProgrammable(draw),0);
+    result=await scene.finish(event);
+    if (i!==45) assert.equal(result,null);
+  }
+  assert.equal(offsets.length,14);
+  assert.equal(result.tail.draws,38);
+  assert.equal(result.extra.changed,1);
+  const [a,b]=result.extra.programs;
+  assert.equal(a.vs,b.vs);
+  assert.notEqual(a.ps,b.ps);
+  assert.equal(a.vs.length,64);
+  assert.deepEqual([a.draws,a.primitives,b.draws,b.primitives],[2,88,1,44]);
 });

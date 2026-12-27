@@ -423,6 +423,29 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual((stop['reason'],stop['jumpSite'],stop['pc']),('unmapped','0x8a6b67','0x8a6ba6'))
         self.assertNotIn('returnPC',stop)
 
+    def test_secondary_streamed(self):
+        report=recorded('scene-63')
+        frame=report['menuFrame']
+        local=json.loads((REPORT/'secondary-local-trace.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'],local['wasmSha256'])
+        def validate(extra):
+            row=dict(frame,scene=dict(frame['scene'],extra=extra))
+            return check_new_game(dict(report,menuFrame=row),True,True,scene=True,lists=True,
+                                  through_pass=True,draw_count=63)
+        extra=frame['scene']['extra']
+        self.assertEqual(validate(extra),frame['frames'])
+        check_loading_samples(frame['loading'],runtime=True)
+        check_pending_reads(frame['loading'],frame['scene'])
+        self.assertEqual(extra['draws'],local['frames']['simulated']['pairs']['428/460'])
+        self.assertEqual(extra['primitives'],local['frames']['simulated']['primitives']-22513)
+        self.assertEqual(len(extra['programs']),1)
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        self.assertLessEqual(report['maxRange'],128*1024)
+        for bad in [dict(draws=19),dict(primitives=0),dict(alphaChanges=1),
+                    dict(programs=[dict(extra['programs'][0],ps='')])]:
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                validate(dict(extra,**bad))
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

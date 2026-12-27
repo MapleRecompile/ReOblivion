@@ -33,7 +33,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     // The earlier hook verifies a fixed set of startup uploads only.
     target.createTexture=createTexture;
     const {present,clear,drawIndexed}=target;
-    const scene=onLoading?.scene?(await import('./scene_strip.mjs')).sceneStrip(device,target,onLoading.list,onLoading.pass):null;
+    const scene=onLoading?.scene?(await import('./scene_strip.mjs')).sceneStrip(device,target,onLoading.list,onLoading.pass,onLoading.drawCount):null;
     const pixels=640*480,bytes=pixels*4;
     const out=device.createBuffer({size:(layers?.slots??2)*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     let clears=0,captured=false,draws=0,presents=0,scissored=0;
