@@ -1,7 +1,7 @@
 import {menuSnapshot} from './hud_snapshot.mjs';
 
 // 0057C6B0 reads sorted TileValue nodes. Missing traits return zero.
-function trait(view,tile,id) {
+export function trait(view,tile,id) {
   const word=p=>view.getUint32(p,true);
   let next=word(tile+0x18);
   for (let i=0;next && i<256;i++) {

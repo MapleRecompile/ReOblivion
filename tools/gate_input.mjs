@@ -40,9 +40,11 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue}={}) {
+  retreat ||= !!dialogue;
   escort ||= retreat;
-  const end=retreat?1900:escort?1250:310,keys=[],states=[],stages=[],audio=[],party=[];
+  let end=dialogue?2800:retreat?1900:escort?1250:310;
+  const keys=[],states=[],stages=[],audio=[],party=[],checkpoints=[72,120,210];
   const actors=[[0x32a15,0x2349f],[0x32a16,0x23f2b],[0x32a17,0x23f2a],[0x32a18,0x23f2e]];
   let elapsed=0,door,prisoner,marker,tutorial,main;
   const back={polls:0};
@@ -70,7 +72,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress}={}) {
     if (guest[keyboard+17]&128) keys.push(elapsed);
     if (guest[keyboard+31]&128) back.polls++;
   }
-  function present(rt,n,{x,y,z,yaw}) {
+  function present(rt,n,{x,y,z,yaw,menus}) {
     if (n<72) return;
     elapsed=n;
     const {view,guest}=rt,word=p=>view.getUint32(p,true),f=p=>view.getFloat32(p,true);
@@ -131,6 +133,15 @@ export function gateRoute(send,{escort=false,retreat=false,progress}={}) {
         rt.receiveInput({type:'keyup',code:'KeyS'});
       }
     }
+    if (dialogue) {
+      dialogue.present(rt,n,cg,menus);
+      const event=dialogue.events.at(-1);
+      // Present already captured frame n. The next frame shows the selected topic.
+      if (event?.type==='click' && event.n===n) checkpoints.push(n+1);
+      const row=party.at(-1);
+      if (event?.type==='closed' && row?.cg>=19 && row.open===false && row.positions[2]?.[0]>450)
+        end=Math.min(end,n+3);
+    }
     if (n===75 || n===80) {
       const camera=word(word(0xad52dc)+0x280);
       if (!camera || word(camera)!==0xa3b528) throw Error('missing world camera');
@@ -151,7 +162,8 @@ export function gateRoute(send,{escort=false,retreat=false,progress}={}) {
       throw Error('missing prison dialogue');
     if (escort) checkEscort(stages,party);
     if (retreat) checkRetreat(stages,party,back);
-    return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{}),...(retreat?{back}:{})};
+    return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{}),...(retreat?{back}:{}),
+      ...(dialogue?{dialogue:dialogue.summary(stages,party,audio)}:{})};
   }
-  return {name:'gate',checkpoints:[72,120,210],end,states,stages,audio,party,back,soundProfile,tracksMovement:true,present,observe,summary};
+  return {name:'gate',checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,present,observe,summary};
 }
