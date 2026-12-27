@@ -58,7 +58,11 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
       if (!u || !v || ![1,2].includes(read(5)) || ![1,2].includes(read(6)) ||
           mip>2 || read(8) || read(9) || read(11)) return unsupported('programmable sampler '+s.index);
       const image=textures.sample(s.index);
-      if (!image || image.layout.format===28 || (color && image.texture===color.texture))
+      // A null binding is distinct from a busy or invalid resource (false).
+      // Never treat an incompatible 2D binding as an empty cube.
+      if (s.type==='cube') {
+        if (image!==null) return unsupported('bound cube sampler '+s.index);
+      } else if (!image || image.layout.format===28 || (color && image.texture===color.texture))
         return unsupported('programmable texture '+s.index);
       images.push({image,s,u,v,mip,mag:read(5),min:read(6)});
     }

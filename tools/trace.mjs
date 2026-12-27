@@ -114,7 +114,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
     target.drawProgrammable=packet=>{
       const {stride,start,offset,indexSize,base,primitives,viewport,cull,compare,write,mask}=packet;
       build.frames.programStrip={stride,start,offset,indexSize,base,primitives,viewport,cull,compare,write,mask,
-        offscreen:!!packet.color,images:packet.images.map(({image,s,u,v,mip,min,mag})=>({
+        offscreen:!!packet.color,images:packet.images.map(({image,s,u,v,mip,min,mag})=>image===null?{index:s.index,unbound:s.type}:({
           index:s.index,format:image.layout.format,width:image.layout.width,height:image.layout.height,
           lod:image.lod,u,v,mip,min,mag}))};
       if (replay) {
@@ -159,6 +159,11 @@ if (forms || process.argv.includes('--mock-renderer')) {
         } catch (error) {
           scene.nextHashes=hashes;
           return {pending:'program link: '+error.message};
+        }
+        for (const {image,s} of packet.images) if (image===null) {
+          const unbound=scene.unbound??={};
+          const key=s.type+'/'+s.index;
+          unbound[key]=(unbound[key]??0)+1;
         }
         if (compare!==4) {
           const tests=scene.depthTests??={};

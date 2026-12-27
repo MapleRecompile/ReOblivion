@@ -71,7 +71,7 @@ export function programLayout(translator,vs,ps,elements,streams,state) {
   // require an unambiguous declaration and a direct varying link.
   const supportedVertex=v.version.major===2 || (v.version.major===1 && v.version.minor===1);
   if (v.kind!=='vertex' || p.kind!=='pixel' || !supportedVertex || p.version.major!==2 ||
-      v.samplers.length || p.samplers.some(s=>s.type!=='2d'||s.depth) ||
+      v.samplers.length || p.samplers.some(s=>!['2d','cube'].includes(s.type)||s.depth) ||
       p.colorOutputs.length!==1 || p.colorOutputs[0]!==0 || p.writesDepth)
     throw Error('unsupported shader pair');
   const link=translator.linkShaderSemantics(v,p);
@@ -154,6 +154,19 @@ export function programRenderer(device) {
     if (!cache.has(key)) cache.set(key,texture.createView({baseMipLevel:mip,mipLevelCount:single?1:undefined}));
     return cache.get(key);
   }
+  let blackCube;
+  function cubeView(image) {
+    if (image!==null) throw Error('bound cube texture not supported');
+    if (!blackCube) {
+      const texture=device.createTexture({size:[1,1,6],format:'rgba8unorm',
+        usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING});
+      const data=new Uint8Array(24);
+      for (let i=3;i<data.length;i+=4) data[i]=255;
+      device.queue.writeTexture({texture},data,{bytesPerRow:4,rowsPerImage:1},[1,1,6]);
+      blackCube={texture,view:texture.createView({dimension:'cube'})};
+    }
+    return blackCube.view;
+  }
   function sample({u,v,mip,min,mag}) {
     const key=[u,v,mip,min,mag].join('/');
     const filter=n=>n===2?'linear':'nearest';
@@ -184,7 +197,7 @@ export function programRenderer(device) {
     const entries=[uniform(row,0,vs,constants.vs,width,height),uniform(row,1,row.pixel,constants.ps,width,height,alphaTest)];
     for (const item of packet.images) {
       const {image,s,mip}=item;
-      entries.push({binding:s.textureBinding,resource:view(image.texture,image.lod,!mip)},
+      entries.push({binding:s.textureBinding,resource:s.type==='cube'?cubeView(image):view(image.texture,image.lod,!mip)},
         {binding:s.samplerBinding,resource:sample(item)});
     }
     const group=device.createBindGroup({layout:row.pipeline.getBindGroupLayout(0),entries});
@@ -206,5 +219,5 @@ export function programRenderer(device) {
     device.queue.submit([enc.finish()]);
     return 0;
   }
-  return {draw,close(){for (const buffer of uniforms) buffer.destroy(); pipelines.clear();}};
+  return {draw,close(){blackCube?.texture.destroy();for (const buffer of uniforms) buffer.destroy(); pipelines.clear();}};
 }

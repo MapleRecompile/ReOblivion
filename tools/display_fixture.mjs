@@ -45,7 +45,7 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
         const {layout}=offscreen.texture;
         const level=layout.levels[offscreen.mip];
         if (!level || level.w!==offscreen.width || level.h!==offscreen.height ||
-            layout.opaque!==offscreen.opaque || flags!==7 || z!==1 || stencil!==0 ||
+            layout.opaque!==offscreen.opaque || ![1,7].includes(flags) || z!==1 || stencil!==0 ||
             !Number.isInteger(color) || color<0 || color>0xffffffff) unexpected();
         return 0;
       }

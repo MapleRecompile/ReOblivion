@@ -125,3 +125,9 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs bui
 ### VS 1.1 与 PS 2.1 混用
 
 [切换深度比较后的跟踪](../reports/tes4-1.0.228-cb6aa2fb/depth-equal-local-trace.json)完成 172 次模拟绘制，其中 56 次开启混合，23 次使用 EQUAL。下一组程序对应第 0 项 SLS1000.vso 和第 123 项 SLS1003.pso。转译器报告版本分别为 1.1 和 2.1，只用到偏移 0 的位置和偏移 40 的 UV。顶点常量区 112 B，像素常量区 48 B。该组合使用普通二维纹理，语义可直接连接。新路径接受 VS 1.1，继续校验每个语义、布局、采样器和颜色输出。
+
+### 未绑定的立方体采样器
+
+[第 451 次绘制](../reports/tes4-1.0.228-cb6aa2fb/legacy-material-local-trace.json)使用 SLS2039.vso 和 SLS2045.pso，采样器 0 是 2D，1 是 cube。宿主区分空绑定、忙碌资源和已绑定纹理。仅当 `textures.sample(1)` 返回 null 时才使用未绑定路径。参照工作区 v86 的 `viewForStage` 和 `fallbackViewFor`，每个渲染器按需创建一张 1×1×6 的不透明黑色立方体，避免额外请求。忙碌或类型不符时停下，尚未实现一般立方体资源的创建或上传。
+
+[再次模拟](../reports/tes4-1.0.228-cb6aa2fb/cube-sample-local-trace.json)在 451、452 两次绘制的槽 1 均观察到空绑定，随后到达第 527 条绘制及 256×256 的仅颜色清屏。该次清屏已由显示后端支持，模拟设备也需允许这一组合。

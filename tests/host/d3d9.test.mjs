@@ -1291,7 +1291,8 @@ test('shader constants validate register ranges, preserve raw words and isolate 
 test('program strip decoder validates geometry and sends live registers and sampler bindings on retry',()=>{
   const {guest,get,dev,target,put}=bufferFixture();
   const src=p+80,dst=out+4;
-  target.shaders={prepare:words=>({result:{reflection:{samplers:words[0]===0xffff0200?[{index:4}]:[]}}})};
+  const sampler={index:4,type:'2d'};
+  target.shaders={prepare:words=>({result:{reflection:{samplers:words[0]===0xffff0200?[sampler]:[]}}})};
   for (const [slot,token] of [[91,0xfffe0200],[106,0xffff0200]]) {
     put(src,token);
     put(src+4,0xffff);
@@ -1314,6 +1315,7 @@ test('program strip decoder validates geometry and sends live registers and samp
     assert.deepEqual(packet.elements,[[0,0,2,0,0,0],[0,12,1,0,5,0]]);
     assert.equal(packet.images[0].s.index,4);
     assert.equal(packet.images[0].u,'clamp-to-edge');
+    if (sampler.type==='cube') assert.equal(packet.images[0].image,null);
     assert.equal(packet.constants.vs.F[0],75);
     assert.deepEqual(packet.viewport,[0,0,640,480,0,1]);
     return ++submissions===1?{pending:'io',ready:Promise.resolve()}:0;
@@ -1360,4 +1362,11 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(57,20,11),0);
   assert.match(draw().pending,/blend mode/);
   assert.equal(submissions,16);
+  assert.equal(dev(57,27,0),0);
+  expectedBlend=undefined;
+  sampler.type='cube';
+  assert.match(draw().pending,/bound cube/);
+  assert.equal(dev(65,4,0),0);
+  assert.equal(draw(),0);
+  assert.equal(submissions,17);
 });
