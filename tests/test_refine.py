@@ -1718,6 +1718,23 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_heightfield_collection(self):
+        from tools.analyze.havok import heightfield_collection
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='heightfield-collection')
+        def verify(im):
+            mapping={pe.hx(0x351230):dict(endRva=pe.hx(0x35124a))}
+            return heightfield_collection(im,row,original_instructions(im,[0x351230],mapping))
+        self.assertEqual(verify(image),[0x358160,0x3584a0,0x3d4210,0x3d4250,0x3d55d0,0x3d6cb0,0x3d7530,0x3d7560,0x3d76a0])
+        for at in (0x351249,0x358040,0x35824f,0x3584c4,0x640b00,0x64bf90,0x3d423e,0x3d6cc6,0x3d754f,
+                   0x3d7565,0x3d7658,0x3d7705,0x3d7808,0x3d78a7):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_mesh_sections(self):
         from tools.analyze.havok import mesh_sections
         image,_,_=pe.load()

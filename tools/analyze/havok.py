@@ -1651,3 +1651,44 @@ def trap_contacts(image,row,ins):
         ('push','eax'),('call','0x52c010')] and all(code(image,p,p+1)==[('ret','')]
         for p in (0x52c5d3,0x52c5e4,0x52c5eb)),'bad trap callback')
     return [0x12c570]
+
+
+def heightfield_collection(image,row,ins):
+    """Sewer exit terrain, with two triangles per sampled grid square."""
+    from hashlib import sha256
+    require(int(row['sourceRva'],16)==0x351247 and
+            ins(0x351247)==('call','dword ptr [eax + 0xc]') and
+            code(image,0x7d7656,0x7d765c)==[('mov','dword ptr [esi], 0xa4bf84')],
+            'wrong exterior heightfield receiver')
+    table=[word(image.data,0x64bf84+4*i) for i in range(12)]
+    require(table==[0x7d7650,0x8073a0,0x800fa0,0x7d7530,0x8076d0,0x8073e0,
+                    0x8077e0,0x807370,0x818730,0x7d7560,0x7d76a0,0x7b5df0],
+            'changed heightfield collection table')
+    require(code(image,0x7d754d,0x7d7554)==[('call','dword ptr [edx + 0xc]'),('pop','esi'),('ret','0xc')] and
+            code(image,0x7d7564,0x7d756e)==[('test','al, 1'),('jne','0x7d756e'),('or','eax, 1'),('ret','4')] and
+            [arg for op,arg in code(image,0x7d76a0,0x7d783e) if op=='call']==[
+                'dword ptr [eax + 0x24]','dword ptr [edx + 0x24]','dword ptr [eax + 0x24]',
+                'dword ptr [edx + 0x24]','dword ptr [edx + 0x28]'] and
+            sha256(image.data[0x3d7530:0x3d78a9]).hexdigest()==
+            'a61efcc86699c89bfead5a55654abce2c8abf13d3478612c645719a4fee5e77a',
+            'changed heightfield traversal')
+    # The collection delegates bounds to this concrete field, not to
+    # the abstract table whose last two slots are pure virtual.
+    field=[word(image.data,0x640af4+4*i) for i in range(11)]
+    require(code(image,0x75803e,0x75804a)==[('mov','dword ptr [esi], 0xa40af4'),
+                ('mov','ecx, dword ptr [edi + 0x20]'),('mov','dword ptr [esi + 0x60], ecx')] and
+            field==[0x795ae0,0x465800,0x8abfc0,0x7d6cb0,0x7d6e40,0x7d4210,0x7d4250,0x758160,
+                    0x7d55d0,0x7584a0,0x757e00] and
+            code(image,0x7d6cc4,0x7d6cc7)==[('call','dword ptr [eax + 0x24]')] and
+            code(image,0x7d423c,0x7d423f)==[('call','dword ptr [edx + 0x18]')] and
+            sha256(image.data[0x3d4210:0x3d6e00]).hexdigest()==
+            'f42680d6f88b9dfe92dcba72b470d62895ca81071b842842de3d9c346b31adb9',
+            'changed terrain heightfield delegate')
+    require([arg for op,arg in code(image,0x758160,0x7583ca) if op=='call']==
+            ['0x7584a0']*4+['0x960cdf'] and
+            code(image,0x7584bd,0x7584cb)==[('mov','ecx, dword ptr [esi + 0x60]'),
+                ('lea','eax, [eax + eax*2]'),('pop','esi'),('fld','dword ptr [ecx + eax*4 + 8]'),('ret','8')] and
+            sha256(image.data[0x358160:0x3584cb]).hexdigest()==
+            '51da981c9a2b0a2bc8e303297e860b89be872cd736a0acd2e3b5d56f4fb14277',
+            'changed terrain sample stride')
+    return sorted([table[i]-BASE for i in (3,9,10)]+[field[i]-BASE for i in (3,5,6,7,8,9)])

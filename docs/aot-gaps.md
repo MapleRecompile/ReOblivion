@@ -457,3 +457,9 @@ export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
 此前仅向前回查四个相邻条件分支，漏掉了 0x007A27E4。现在从间接调用点逆向检查本地控制流，最多 128 字节、24 个前驱块。沿直接跳转、条件分支和顺序边寻找同一寄存器的绝对地址加载。截断跨调用、寄存器别名改写和具有隐式写入的路径，多个来源指向不同槽时不自动配对。结果仍是待审候选，不直接纳入编译。
 
 `tests.test_aot_gaps.GapScan.test_global_slot_survives_contact_dispatch_diamond_and_loop_reload` 使用原始指令重建缺少该回调时的局部图，确认能从 0x007A279D 追到 0x00B4889C，再定位 0x0052C570。改变循环重载槽、覆盖 ECX 或补回已编译入口后都不再报告该缺口。
+
+### 室外地形碰撞
+
+从[出口快存](saves.md)点击第四项，第一次运算在 [0x007D7530](../reports/tes4-1.0.228-cb6aa2fb/passage-007d7530-01c96ad26e05-continue-stop-local.json) 停止。0x00751247 调用表 0x00A4BF84 的第 3 槽。该方法把形状半径加到容差上，再调用内部高度场的同一槽。第一次补译的回放实测下一层为 [0x007D6CB0](../reports/tes4-1.0.228-cb6aa2fb/passage-007d6cb0-f50926e5afc9-continue-stop-local.json)，表为 0x00A40AF4，返回 0x007D7550。
+
+两张表共补九个入口。用 `node tests/host/heightfield.mjs` 构造 3×3 网格，检查反向行号、两个三角形的顶点顺序、换行和结束标志，比较首次计算与缓存复用时的包围盒、半径、容差、位移和相邻内存。415,902 块构建通过 109 项 Wasm 夹具，当时的 119 份历史报告覆盖 115 个不同地址。之后越过室外深度清屏才触发新的停点。

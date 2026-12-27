@@ -1258,6 +1258,11 @@
     "evidence": "Cavern load instantiates 00A4DC78 on the stack. Slots 7-11 delegate sphere, support and vertex queries to the children at +10 with stride 8. Triangle children from the section mesh supply three spheres."
   },
   {
+    "kind": "heightfield-collection",
+    "sourceRva": "0x00351247",
+    "evidence": "The first exterior load calls slot 3 of 00A4BF84 at 00751247. It adds the collection radius to the tolerance and delegates to the sampled field at +10. Slots 9 and 10 enumerate paired triangle keys and assemble a child from four height samples and a diagonal flag. The concrete field at 00A40AF4 supplies bounds and collision queries in slots 3, 5 through 8 and the reversed-row vertex sampler in slot 9."
+  },
+  {
     "kind": "mesh-sections",
     "sourceRva": "0x00351247",
     "evidence": "Natural Caverns loading reaches the bounds method at slot 3 of 00A4F0DC. Sections at +28 have paired mesh and filter words. Slot 9 enumerates keys via slot 10 and slot 11 reads the filter for the same high 12 bits."
