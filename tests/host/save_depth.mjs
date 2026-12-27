@@ -40,3 +40,19 @@ assert.deepEqual(allocations,[]);
 assert.deepEqual(releases,[]);
 assert.deepEqual(counts(),before);
 console.log('rejected DX9 depth surface releases its wrapper exactly once');
+
+// The explicit depth data inherits the same binder as the main surface.
+// A missing surface cannot bind and an absent parent cannot be reset.
+const data=buf+1024,extra=data+128;
+put(data,0xa37758);
+put(data+12,0);
+put(data+16,extra);
+put(data+20,0);
+assert.equal(slot(data,4),0xae7080);
+assert.equal(slot(data,14,0)&255,0);
+assert.equal(slot(data,12,0)&255,0);
+releases.push(extra);
+slot(data,15);
+assert.equal(get(data+16),0);
+assert.deepEqual(releases,[]);
+console.log('additional depth RTTI, unbound paths and auxiliary allocation release passed');

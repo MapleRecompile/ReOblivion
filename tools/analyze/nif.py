@@ -2251,3 +2251,23 @@ def save_depth(image,row,ins):
         ('test','al, al'),('pop','esi'),('jne','0x772c89'),('ret','4'),('mov','al, 1'),
         ('ret','4')],'bad save depth renderer call')
     return [0x302c70,0x302db0,0x372c60]
+
+
+def additional_depth(image,row,ins):
+    table=0x637758
+    methods=[word(image.data,table+4*i)-BASE for i in range(16)]
+    require(int(row['sourceRva'],16)==0x2c94d7 and
+            [ins(p) for p in (0x2d2a52,0x2d2a55,0x2d2a58,0x2d2a5e,0x2c94d7,
+                              0x2c94e0,0x2c94eb,0x2c950b,0x5c8070)]==[
+        ('mov','dword ptr [esi + 0xc], edi'),('mov','dword ptr [esi + 0x10], edi'),
+        ('mov','dword ptr [esi], 0xa37758'),('mov','dword ptr [esi + 0x14], edi'),
+        ('call','dword ptr [edx + 0x10]'),('cmp','eax, 0xae6fa4'),
+        ('mov','eax, dword ptr [eax + 4]'),('call','dword ptr [edx + 0x38]'),
+        ('push','0xae6fa4')] and
+            methods==[0x2d2f00,0x2d1fe0,0x2d1ff0,0x9ea40,0x2d2ae0]+[0x418730]*4+
+                     [0x2e2710,0x2e2710,0x2d20a0,0x2d21e0,0x2d2000,0x2d20b0,0x2d23f0] and
+            image.data.startswith(b'NiDX9AdditionalDepthStencilBufferData::Create>',table+64) and
+            verify_ni_type(image,'NiDX9AdditionalDepthStencilBufferData',ins,0x5c8070,methods[4])==0xae7080,
+            'bad additional depth table')
+    verify_destructor(image,methods[0],BASE+table)
+    return sorted(methods[i] for i in (0,4,12,15))

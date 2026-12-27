@@ -2030,5 +2030,10 @@
     "kind": "save-depth",
     "sourceRva": "0x00302D30",
     "evidence": "The save preview factory constructs NiDepthStencilBuffer, invokes inherited slot 21 and destroys the object if creation fails. Renderer slot 71 checks slot 1 against the CRT registered depth-buffer type before delegating to the D3D9 surface factory."
+  },
+  {
+    "kind": "additional-depth",
+    "sourceRva": "0x002C94D7",
+    "evidence": "The renderer resolves slot 4 of NiDX9AdditionalDepthStencilBufferData through the same base-type walk as the implicit buffer. The class shares the depth bind implementation. Pin its 16 slots, derived type, reset, surface release and deleting destructor."
   }
 ]
