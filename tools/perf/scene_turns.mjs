@@ -4,7 +4,9 @@ import {readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
-const [build='build/post',base='.',candidate='.']=process.argv.slice(2);
+// --poll checks guest state equally on legacy step and new poll runtimes.
+const poll=process.argv.includes('--poll');
+const [build='build/post',base='.',candidate='.']=process.argv.slice(2).filter(x=>x!=='--poll');
 const {layout}=JSON.parse(await readFile('generated/post/initializers/initializers.json'));
 const imports=JSON.parse(await readFile('profiles/tes4-1.0.228-cb6aa2fb/imports.json'));
 const module=await WebAssembly.compile(await readFile(join(build,'oblivion.wasm')));
@@ -19,13 +21,15 @@ async function prepare(dir) {
   const rt=createRuntime(w,{layout,imports});
   const regs=new Uint32Array(w.memory.buffer,w.regs(),9);
   const sp=regs[4]-64;
+  const next=poll?(rt.poll??rt.step):rt.step;
   function invoke(pc,arg,expected,words=1) {
     regs[4]=sp;
     regs[8]=pc;
     rt.view.setUint32(sp,ret,true);
     rt.view.setUint32(sp+4,arg,true);
-    const event=rt.step(65536);
-    if (!event.handled || event.thread!==1 || event.pc!==pc || event.eax!==expected ||
+    const event=next(65536);
+    if (!event.handled || event.reason || regs[0]!==expected ||
+        (!poll && (event.thread!==1 || event.pc!==pc || event.eax!==expected)) ||
         regs[8]!==ret || regs[4]!==sp+4*(words+1)) throw Error('unexpected import return');
   }
   invoke(id('InitializeCriticalSection'),lock,1);

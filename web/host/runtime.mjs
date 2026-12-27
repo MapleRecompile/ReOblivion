@@ -96,20 +96,27 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const firstUnbound=dynamicBase+16*(table.length-imports.length);
   const dynamicEnd=dynamicBase+65536;
   const stops=['budget','returned','import','unmapped','invalid','int3','rdtsc','cpuid','seh','div-error','unexpected-return'];
-  function step(budget=4096) {
+  // poll() reports full stops, but successful scheduled imports only need
+  // a completion flag in the play loop. step() always returns full events.
+  const success=Object.freeze({handled:true});
+  function poll(budget=4096) {
+    return turn(budget,success);
+  }
+  function step(budget=4096) { return turn(budget); }
+  function turn(budget,marker) {
     if (!Number.isInteger(budget) || budget<1 || budget>1e6) throw RangeError('block budget');
     if (!scheduling) return execute(budget,single);
     const idle=scheduling.before();
     if (idle) return idle;
-    const event=execute(budget,scheduling.current());
-    // Only committed stdcall events already carry their scheduler thread.
+    const event=execute(budget,scheduling.current(),marker);
+    // Committed stdcall events have already charged the scheduler.
     // Callbacks, CPU queries, waits and other stops still go through after().
-    if (event.handled && event.reason===undefined && event.thread!==undefined) return event;
+    if (event===success || event.handled && event.reason===undefined && event.thread!==undefined) return event;
     const result=scheduling.after(event);
     if (result.reason==='thread-exit') gui.retire(result.thread);
     return result;
   }
-  function execute(budget,{id,callbacks}) {
+  function execute(budget,{id,callbacks},marker) {
     const reason=w.run(budget);
     const pc=cpu[8], site=last?last[0]:w.last()>>>0, esp=registers[4];
     if ((reason===6 || reason===7) && resumeQuery(w,registers,time,pc,reason)) {
@@ -125,7 +132,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     if (reason!==2) return {reason:stops[reason]??'unknown-stop',pc,site,esp};
     if (pc>=firstUnbound && pc<dynamicEnd)
       return {reason:'unbound-dynamic-stub',pc,site,esp};
-    const result=host.handle(id,scheduling?site:undefined);
+    const result=host.handle(id,scheduling?site:undefined,marker);
     if (result.sequence) return callbacks.start({site,...result});
     if (result.handled) {
       // The unscheduled ABI includes the site but no thread field.
@@ -137,7 +144,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   function run({limit=16384,blockBudget=4096,observe}={}) {
     if (!Number.isInteger(limit) || limit<1 || limit>1e6) throw RangeError('call budget');
     for (let i=0;i<limit;i++) {
-      const result=step(blockBudget);
+      const result=turn(blockBudget,observe==null?success:undefined);
       observe?.(result);
       if (!result.handled && !result.blocked) return result;
     }
@@ -155,5 +162,5 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     if (threads?!threads.tasks.has(thread):thread!==1) return false;
     return gui.post(thread,msg);
   }
-  return {step,run,stats,saves,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
+  return {step,poll,run,stats,saves,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
 }

@@ -44,7 +44,7 @@ async function run(canvas,graphics,device) {
   };
   status('正在初始化原版引擎');
   for (let i=0;;i++) {
-    const stop=rt.step(65536);
+    const stop=rt.poll(65536);
     if (stop.reason==='io') {
       const begin=performance.now();
       await stop.ready;

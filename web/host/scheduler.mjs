@@ -66,10 +66,10 @@ export function scheduler(w,guest,locals,threads,critical,time) {
   }
   // Only successful synchronous imports can use the precomputed decision.
   // Account for the live task list: CreateThread may have just grown it.
-  function completed(r,shouldYield) {
+  function completed(r,shouldYield,site=r.site) {
     if (tasks.size>1 || current.suspended) {
       current.pc=regs[8];
-      current.site=r.site;
+      current.site=site;
       current.esp=regs[4];
       turns++;
       if (shouldYield) turns=Infinity;
