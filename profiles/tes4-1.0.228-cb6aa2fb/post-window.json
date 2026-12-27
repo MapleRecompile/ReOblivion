@@ -2482,5 +2482,26 @@
       ["0x006354F8", "0x002A0647", [0]]
     ],
     "sha256": "caa17a51d5434252844df053c01ee5c948314bd5aba68fbf393b2ee8eb5292ef"
+  },
+  {
+    "kind": "reviewed-virtual-batch",
+    "evidence": "Tile, TESForm and recharge list base destructors. Each stores its own vptr and conditionally releases the receiver.",
+    "tables": [
+      ["0x00626674", "0x0017CFF4", [0]],
+      ["0x0062993C", "0x001B2334", [0]],
+      ["0x00629BCC", "0x001BFCD4", [0]]
+    ],
+    "sha256": "c95e3ba6df3affdc4844729261065bb5225f64b6b9bc7d6edeaa06ac4d5495bc"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "TESRegionGrassObject slot 6 compares EAX against 7 before the eight-way dispatch. The unsigned default returns a constant via x87.",
+    "guardsAndSites": [
+      [
+        "0x0009E7C9",
+        "0x0009E7CE"
+      ]
+    ],
+    "sha256": "bb4915e0d178d7c9cddbd7e82be63d484a5d821f63d3fee72d8c3123bcf8b07e"
   }
 ]

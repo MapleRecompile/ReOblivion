@@ -118,7 +118,7 @@ class GapScan(unittest.TestCase):
                 self.assertEqual(fingerprint(image,group),seed['sha256'])
                 batch.extend(group)
         targets={t for row,_ in batch for t in row['targets']}
-        self.assertEqual(len(targets),989)
+        self.assertEqual(len(targets),997)
         from tools.analyze.aot_switches import fixed_index_edge
         fixed_index_edge(ins,mapping)
         for changed in (0x2ac8,0x2acd,0x2ab5,0x2aba):
@@ -158,7 +158,7 @@ class GapScan(unittest.TestCase):
                 data[at]^=1
                 with self.assertRaises(ValueError):
                     extend_virtuals(SimpleNamespace(data=data,md=image.md),None,seed,ins)
-        self.assertEqual(len(methods),24)
+        self.assertEqual(len(methods),27)
         self.assertFalse(methods-set(starts))
 
     def test_preflight_does_not_promote_splits_or_bypassed_guards(self):

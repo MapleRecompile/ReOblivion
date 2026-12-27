@@ -7,7 +7,7 @@ const destructors=[
   0x9fbe1c,0x9fc19c,0x9fc17c,0xa019a8,0xa01a3c,0xa05998,0xa059a8,
   0xa25bdc,0xa2650c,0xa2651c,0xa26530,0xa266c4,0xa284ac,0xa284b4,
   0xa299e8,0xa29c4c,0xa29c5c,0xa29cac,0xa29cbc,0xa29ce0,
-  0xa354c8,0xa354d8,0xa354e8,0xa354f8
+  0xa354c8,0xa354d8,0xa354e8,0xa354f8,0xa26674,0xa2993c,0xa29bcc
 ];
 const methods=new Set();
 function prepare(table,index) {
@@ -51,5 +51,5 @@ for (const table of [0xa354d8,0xa354e8]) {
   for (let n=0;n<10 && w.pc()!==0x444d40;n++) assert.equal(w.run(1),0);
   assert.deepEqual([w.pc(),r[1],get(r[4]+4)],[0x444d40,obj+12,item]);
 }
-assert.equal(methods.size,24);
-console.log('24 RTTI methods, destructor flags, grass object clone and list operations passed');
+assert.equal(methods.size,27);
+console.log('27 RTTI methods, destructor flags, grass object clone and list operations passed');
