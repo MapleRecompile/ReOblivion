@@ -896,3 +896,9 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [同一构建的本地模拟](../reports/tes4-1.0.228-cb6aa2fb/scene-list-local-trace.json)完成 43 次绘制，共 22,513 个三角形。选择值 98 位于 ESP+20，008A3A29 减去 76，再按无符号值检查是否大于 220。字节表 008A4374 把 22 映射到 8，地址表 008A4280 的第 8 项为 008A3B0A，下一次调用进入 0091BEF0。
 
 [导出器](../tools/export/refine.py)检查条件跳转、索引范围、两张表的摘要、所有目标和默认分支。[Wasm 测试](../tests/host/scene_pass.mjs)执行 76 至 296 的全部选择值、区间外输入和 98 对应调用的栈参数。加入这组入口后得到 388,615 个基本块和 346 个编译单元。
+
+### 43 次连续 WebGPU 绘制
+
+将上文的 `--scene-list` 换成 `--scene-pass` 即可复测。[实测报告](../reports/tes4-1.0.228-cb6aa2fb/scene-pass-streamed.json)先逐次验证前五条，再在同一离屏目标上执行 38 条，每条检查原版返回值和返回地址。后 38 条只在首尾复制颜色，合计 19,884 个三角形，新增一次编译等待，162,238 个像素的 RGB 发生变化，Alpha 均未改变。全段共有 41 条条带、2 条列表，5 次启用 Alpha 测试。尚未呈现完整场景。
+
+本次冷启动打包层共接收 155,455,116 B，其中引擎 20,619,094 B。新游戏加载窗口内 107 次 Present，耗时 69,577 ms，接收 95,845,818 B。最大 Range 128 KiB，100 ms 峰值 320 KiB，1 s 峰值 2,118,144 B。回读启动资源从 OPFS 恢复 6,578,599 B，未再次下载。

@@ -1,10 +1,11 @@
 // Observe the original device submission in order. The copies are read-only:
 // neither the guest color target nor the shared depth surface is replaced.
-export function sceneStrip(device,target,throughList=false) {
+export function sceneStrip(device,target,throughList=false,throughPass=false) {
   const pixels=640*480,bytes=pixels*4;
   const out=device.createBuffer({size:2*bytes,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const draw=target.drawProgrammable;
   const sequence=[];
+  const tail={draws:0,primitives:0,lists:0,alphaDraws:0,retries:0};
   let surface,depth,fixed=0,clear=0,retries=0,submitted=false,packet;
   function copy(offset) {
     const enc=device.createCommandEncoder();
@@ -19,6 +20,23 @@ export function sceneStrip(device,target,throughList=false) {
   target.drawProgrammable=function(p) {
     check(p.color);
     const i=sequence.length;
+    if (i===5) {
+      if (submitted || fixed!==1 || !throughPass || p.stride!==72 || p.indexSize!==2 ||
+          !p.primitives || p.images.map(i=>i.s.index).join()!=='0,1,4')
+        throw Error('unexpected scene pass draw '+tail.draws);
+      if (!tail.draws && !tail.retries) copy(0);
+      const status=draw.call(target,p);
+      if (status?.pending==='io') tail.retries++;
+      if (status===0) {
+        tail.draws++;
+        tail.primitives+=p.primitives;
+        if (!p.strip) tail.lists++;
+        if (p.alphaTest) tail.alphaDraws++;
+        submitted=true;
+        if (tail.draws===38) copy(bytes);
+      }
+      return status;
+    }
     if (submitted || fixed!==1 || p.stride!==72 || p.indexSize!==2 ||
         p.primitives!==[109,24,670,106,1720][i] || p.strip!==(i<4) ||
         (!i && p.alphaTest) || (i===1 && (p.alphaTest?.func!==5 || p.alphaTest.reference!==100)) ||
@@ -56,6 +74,10 @@ export function sceneStrip(device,target,throughList=false) {
       if (!event.handled || event.symbol!=='@com!IDirect3DDevice9#82.DrawIndexedPrimitive' ||
           event.next!==0x6cbf2a || event.eax!==0 || (!sequence.length && !retries))
         throw Error('scene call did not return '+JSON.stringify(event));
+      if (sequence.length===5 && tail.draws<38) {
+        submitted=false;
+        return null;
+      }
       await out.mapAsync(GPUMapMode.READ);
       const data=new Uint32Array(out.getMappedRange());
       let prior=0,changed=0,alphaChanges=0;
@@ -65,12 +87,14 @@ export function sceneStrip(device,target,throughList=false) {
         if ((data[i]^data[i+pixels])>>>24) alphaChanges++;
       }
       out.unmap();
+      if (sequence.length===5)
+        return {...sequence[0],following:sequence.slice(1),tail:{...tail,prior,changed,alphaChanges}};
       const result={prior,changed,alphaChanges,clear,fixed,retries,primitives:packet.primitives,
         stride:packet.stride,indexSize:packet.indexSize,returnPC:event.next,
         textures:packet.images.map(({image,s})=>[s.index,image.layout.format,image.layout.width,image.layout.height])};
       if (!throughList) return result;
       sequence.push({...result,strip:packet.strip,alphaTest:packet.alphaTest});
-      if (sequence.length===5) return {...sequence[0],following:sequence.slice(1)};
+      if (sequence.length===5 && !throughPass) return {...sequence[0],following:sequence.slice(1)};
       retries=0;
       submitted=false;
       return null;

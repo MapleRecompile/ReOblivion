@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {sceneStrip} from './scene_strip.mjs';
 
-function fixture(t,throughList=false) {
+function fixture(t,throughList=false,throughPass=false) {
   for (const [name,value] of Object.entries({GPUBufferUsage:{MAP_READ:1,COPY_DST:2},GPUMapMode:{READ:1}})) {
     const old=Object.getOwnPropertyDescriptor(globalThis,name);
     if (!old) {
@@ -37,7 +37,7 @@ function fixture(t,throughList=false) {
     return 0;
   }
   const target={drawProgrammable:draw,depthView:()=>depth};
-  const scene=sceneStrip(device,target,throughList);
+  const scene=sceneStrip(device,target,throughList,throughPass);
   t.after(()=>{
     scene.close();
     assert.equal(target.drawProgrammable,draw);
@@ -91,4 +91,23 @@ test('scene continues on cache hits and verifies a list after four strips',async
   assert.equal(offsets.length,10);
   assert.deepEqual(result.following.map(p=>p.primitives),[24,670,106,1720]);
   assert.equal(result.following.at(-1).strip,false);
+});
+
+test('the 38 remaining draws verify each return with just one pair of copies',async t=>{
+  const {target,scene,packet,offsets}=fixture(t,true,true);
+  const event={handled:true,symbol:'@com!IDirect3DDevice9#82.DrawIndexedPrimitive',next:0x6cbf2a,eax:0};
+  const counts=[109,24,670,106,1720,...Array(38).fill(12)];
+  let result;
+  for (const [i,primitives] of counts.entries()) {
+    const draw={...packet,primitives,strip:i!==4 && i!==15,
+      alphaTest:i===1 || i===2 || i>39?{func:5,reference:100}:null};
+    if (!i) await target.drawProgrammable(draw).ready;
+    assert.equal(target.drawProgrammable(draw),0);
+    if (i===25) await assert.rejects(scene.finish({...event,eax:1}),/did not return/);
+    result=await scene.finish(event);
+    if (i!==42) assert.equal(result,null);
+  }
+  assert.equal(offsets.length,12);
+  const {draws,primitives,lists,alphaDraws}=result.tail;
+  assert.deepEqual([draws,primitives,lists,alphaDraws],[38,456,1,3]);
 });

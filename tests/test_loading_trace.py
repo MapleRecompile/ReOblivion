@@ -389,6 +389,28 @@ class LoadingTraceTests(unittest.TestCase):
         stats=local['frames']['simulated']
         self.assertEqual([stats[k] for k in ('draws','lists','alphaDraws','primitives')],[43,2,5,22513])
 
+    def test_scene_pass_streamed(self):
+        report=recorded('scene-pass')
+        frame=report['menuFrame']
+        scene=frame['scene']
+        local=json.loads((REPORT/'scene-pass-local-trace.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'],local['wasmSha256'])
+        def validate(rows):
+            return check_new_game(dict(report,menuFrame=dict(frame,scene=rows)),True,True,
+                                  scene=True,lists=True,through_pass=True)
+        self.assertEqual(validate(scene),frame['frames'])
+        check_loading_samples(frame['loading'],runtime=True)
+        check_pending_reads(frame['loading'],scene)
+        tail=scene['tail']
+        self.assertEqual(tail['draws']+5,local['frames']['simulated']['draws'])
+        self.assertEqual(tail['primitives']+scene['primitives']+sum(r['primitives'] for r in scene['following']),
+                         local['frames']['simulated']['primitives'])
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        self.assertLessEqual(report['maxRange'],128*1024)
+        for bad in [dict(changed=0),dict(draws=37),dict(alphaChanges=1),dict(prior=0),dict(lists=2)]:
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                validate(dict(scene,tail={**tail,**bad}))
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

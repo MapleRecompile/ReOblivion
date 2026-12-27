@@ -71,7 +71,7 @@ def check_loading_samples(loading,*,runtime=False):
     require(previous_end<=io['elapsedMs']*1000+500,'loading sample beyond capture')
 
 
-def check_new_game(result,strips,assets,*,scene=False,lists=False):
+def check_new_game(result,strips,assets,*,scene=False,lists=False,through_pass=False):
     frame=result['menuFrame']
     count=frame.get('frames',0)
     game=frame.get('newGame',{})
@@ -102,6 +102,13 @@ def check_new_game(result,strips,assets,*,scene=False,lists=False):
                         abs(row['prior']-previous['prior'])<=previous['changed'],
                         'bad scene draw '+str(row))
                 previous=row
+        if through_pass:
+            tail=draw.get('tail',{})
+            require(tail.get('draws')==38 and tail.get('primitives')==19884 and
+                    tail.get('lists')==1 and tail.get('alphaDraws')==3 and
+                    tail.get('alphaChanges')==0 and 0<tail.get('changed',0)<640*480 and
+                    abs(tail['prior']-previous['prior'])<=previous['changed'],
+                    'bad remaining scene draws '+str(tail))
         last=frame['loading']['frames'][-1]
         require(all(type(draw.get(k)) is int and last[k]<=draw[k] for k in ('runUs','waitUs')) and
                 draw['runUs']+draw['waitUs']<=frame['loading']['io']['elapsedMs']*1000+502,
@@ -390,7 +397,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             frame=result.get('menuFrame',{})
             count=frame.get('frames',0) if meta['gameplay'] else 55 if meta['options'] else 120 if meta['menuRun'] else 1
             if meta['newGame']:
-                count=check_new_game(result,meta['loadingStrips'],meta['loadingAssets'],scene=meta['sceneStrip'],lists=meta['sceneList'])
+                count=check_new_game(result,meta['loadingStrips'],meta['loadingAssets'],scene=meta['sceneStrip'],lists=meta['sceneList'],through_pass=meta['scenePass'])
                 if meta['loadingStrips']:
                     check_loading_samples(frame['loading'],runtime=True)
                     check_pending_reads(frame['loading'],frame.get('scene'))
@@ -621,13 +628,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             name='loading-assets-streamed.json'
         if meta['sceneStrip']:
             name='scene-list-streamed.json' if meta['sceneList'] else 'scene-strip-streamed.json'
+        if meta['scenePass']:
+            name='scene-pass-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False, scene_pass=False):
+    scene_list=scene_list or scene_pass
     scene_strip=scene_strip or scene_list
     loading_assets=loading_assets or scene_strip
     loading_strips=loading_strips or loading_assets
@@ -677,7 +687,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restored=False,newGame=new_game,loadingStrips=loading_strips,loadingAssets=loading_assets,sceneStrip=scene_strip,sceneList=scene_list)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restored=False,newGame=new_game,loadingStrips=loading_strips,loadingAssets=loading_assets,sceneStrip=scene_strip,sceneList=scene_list,scenePass=scene_pass)).encode()
     reads=[]
 
     def template():
@@ -788,6 +798,7 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
+    target.add_argument('--scene-pass',action='store_true',help='Verify the first 43 programmable draws before the next scene pass')
     target.add_argument('--scene-list',action='store_true',help='Verify four programmable strips and the following indexed list')
     target.add_argument('--scene-strip',action='store_true',help='Continue loading to the first programmable scene draw and verify its return')
     target.add_argument('--loading-assets',action='store_true',help='Check 16 loading swaps and asset ranges with world FX unavailable')
@@ -808,6 +819,6 @@ if __name__=='__main__':
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay,args.restart_profile,args.new_game,args.loading_strips,args.loading_assets,args.scene_strip,args.scene_list))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay,args.restart_profile,args.new_game,args.loading_strips,args.loading_assets,args.scene_strip,args.scene_list,args.scene_pass))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))
