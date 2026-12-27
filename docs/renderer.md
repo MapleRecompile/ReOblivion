@@ -1183,3 +1183,13 @@ node tests/host/player_items.mjs
 在相对帧 72、106、136 记录物品状态。第 106 帧确认准星选中杯子后按下空格，第 108 帧松开。要求 DirectInput 读到两次空格，最终该引用不再显示模型、准星不再选中它，背包里同一基础物品的数量恰好增加 1。玩家的物品数取自角色基础容器与 ExtraContainerChanges 的第一条匹配记录。读取时不调用可能分配变更表的函数。独立测试对照 004819A0 的 24 种计数组合，并对照 0056C8E0 的 6 种界面状态。
 
 [Node 模拟显示记录](../reports/tes4-1.0.228-cb6aa2fb/pickup-local.json)在第 250 次场景呈现结束，杯子数量从 0 变成 1。此测试没有在拾取之后存档。
+
+### 浏览器拾取与读档复测
+
+```sh
+.venv/bin/python -m tools.accept_winmain --packed --pickup --report --image "$PWD/../retro-gaming-site/game/oblivion.img" --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
+
+[Chrome 拾取记录](../reports/tes4-1.0.228-cb6aa2fb/pickup-streamed.json)包含两次启动。第一次从新建角色开始，第二次在同一来源的隔离缓存中通过 Continue 读取拾取前的自动存档。两次都从地面杯子和背包数量 0 开始，空格操作后杯子模型消失，背包数量为 1。测试没有要求拾取后的物品状态跨启动保留。
+
+相对帧 72、106、136 分别在转向前、按下空格前和拾取完成后读回画面。每帧比较后台缓冲和画布的 307,200 个像素。新游戏跑到第 274 个场景帧，拾取前后有 266,097 个 RGB 像素变化。读档跑到第 256 帧，相应变化为 262,755 个像素。画面变化包含其他场景内容，物品归属由背包和场景状态共同验证。启动至测试完成在本机分别接收 156,018,865 和 500,739 字节。

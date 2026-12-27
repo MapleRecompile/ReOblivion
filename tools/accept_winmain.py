@@ -528,7 +528,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         result=verify(chrome,routes,ranges,meta,manifest_reads)
         result.update(wasmSha256=sha(wasm),translatorSha256=baseline['translatorSha256'])
         if report:
-            name=('contact-streamed.json' if meta['contact'] else
+            name=('pickup-streamed.json' if meta['pickup'] else
+                  'contact-streamed.json' if meta['contact'] else
                   'perspective-streamed.json' if meta['perspective'] else
                   'inventory-streamed.json' if meta['inventory'] else
                   'quicksave-streamed.json' if meta['quicksave'] else
@@ -822,9 +823,9 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False, scene_pass=False, scene_draws=0, scene_present=False, scene_frames=0, scene_immediate=0, race_name=False, race_done=False, race_closed=False, scene_timing=0, race_hud=False, restart_save=False, player=False, quicksave=False, inventory=False, perspective=False, contact=False):
-    require(sum((quicksave,inventory,perspective,contact))<=1,'choose one player route')
-    player=player or quicksave or inventory or perspective or contact
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False, scene_pass=False, scene_draws=0, scene_present=False, scene_frames=0, scene_immediate=0, race_name=False, race_done=False, race_closed=False, scene_timing=0, race_hud=False, restart_save=False, player=False, quicksave=False, inventory=False, perspective=False, contact=False, pickup=False):
+    require(sum((quicksave,inventory,perspective,contact,pickup))<=1,'choose one player route')
+    player=player or quicksave or inventory or perspective or contact or pickup
     restart_save=restart_save or player
     race_hud=race_hud or restart_save
     race_closed=race_closed or race_hud
@@ -888,7 +889,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restartSave=restart_save,player=player,quicksave=quicksave,inventory=inventory,perspective=perspective,contact=contact,restored=False,newGame=new_game,loadingStrips=loading_strips,loadingAssets=loading_assets,sceneStrip=scene_strip,sceneList=scene_list,scenePass=scene_pass,sceneDraws=scene_draws,scenePresent=scene_present,sceneFrames=scene_frames,sceneTiming=bool(scene_timing),sceneImmediate=bool(scene_immediate),raceName=race_name,raceDone=race_done,raceClosed=race_closed,hudFrames=4 if race_hud else 0)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restartSave=restart_save,player=player,quicksave=quicksave,inventory=inventory,perspective=perspective,contact=contact,pickup=pickup,restored=False,newGame=new_game,loadingStrips=loading_strips,loadingAssets=loading_assets,sceneStrip=scene_strip,sceneList=scene_list,scenePass=scene_pass,sceneDraws=scene_draws,scenePresent=scene_present,sceneFrames=scene_frames,sceneTiming=bool(scene_timing),sceneImmediate=bool(scene_immediate),raceName=race_name,raceDone=race_done,raceClosed=race_closed,hudFrames=4 if race_hud else 0)).encode()
     reads=[]
 
     def template():
@@ -932,8 +933,10 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         paths+=['tools/contact_input.mjs']
     if perspective:
         paths+=['tools/perspective_input.mjs']
-    if inventory:
+    if inventory or pickup:
         paths+=['tools/inventory_input.mjs']
+    if pickup:
+        paths+=['tools/player_items.mjs','tools/pickup_input.mjs']
     if player:
         paths+=['tools/player_input.mjs']
     if restart_save:
@@ -1028,6 +1031,7 @@ if __name__=='__main__':
     target.add_argument('--loading-assets',action='store_true',help='Check 16 loading swaps and asset ranges with world FX unavailable')
     target.add_argument('--loading-strips',action='store_true',help='Check four loading swaps after the New Game callback')
     target.add_argument('--new-game',action='store_true',help='Cancel and then confirm the original New Game dialog')
+    target.add_argument('--pickup',action='store_true',help='Aim at the prison cup, activate it and verify transfer into inventory')
     target.add_argument('--contact',action='store_true',help='Walk into a surface, sustain contact and back away')
     target.add_argument('--perspective',action='store_true',help='Switch perspectives and return using R and then the mouse wheel')
     target.add_argument('--inventory',action='store_true',help='Open the character menu, activate Inventory and return to the HUD')
@@ -1049,6 +1053,6 @@ if __name__=='__main__':
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay,args.restart_profile,args.new_game,args.loading_strips,args.loading_assets,args.scene_strip,args.scene_list,args.scene_pass,args.scene_draws,args.scene_present,args.scene_frames,args.scene_immediate,args.race_name,args.race_done,args.race_closed,args.scene_timing,args.race_hud,args.restart_save,args.player,args.quicksave,args.inventory,args.perspective,args.contact))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay,args.restart_profile,args.new_game,args.loading_strips,args.loading_assets,args.scene_strip,args.scene_list,args.scene_pass,args.scene_draws,args.scene_present,args.scene_frames,args.scene_immediate,args.race_name,args.race_done,args.race_closed,args.scene_timing,args.race_hud,args.restart_save,args.player,args.quicksave,args.inventory,args.perspective,args.contact,args.pickup))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

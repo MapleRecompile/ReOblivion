@@ -21,8 +21,10 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   const controls=config.player?await import('../../tools/player_input.mjs'):null;
   const quick=config.quicksave,slots=quick?2:1;
   const inventory=config.inventory?(await import('../../tools/inventory_input.mjs')).inventoryRoute():null;
-  const action=inventory??(config.perspective?(await import('../../tools/perspective_input.mjs')).perspectiveRoute():
-    config.contact?(await import('../../tools/contact_input.mjs')).contactRoute():null);
+  let action=inventory;
+  if (config.perspective) action=(await import('../../tools/perspective_input.mjs')).perspectiveRoute();
+  if (config.contact) action=(await import('../../tools/contact_input.mjs')).contactRoute();
+  if (config.pickup) action=(await import('../../tools/pickup_input.mjs')).pickupRoute();
   const player=controls?.playerRoute({resume,quick,action});
   const sequence=sceneSequence(device,player?480:120,2,true);
   const pending=new Set();

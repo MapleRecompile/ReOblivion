@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from tools.accept_save_scene import check_contact, check_perspective, check_quicksave, check_reads, check_resume, verify
+from tools.accept_save_scene import check_contact, check_pickup, check_perspective, check_quicksave, check_reads, check_resume, verify
 
 
 class SaveScene(unittest.TestCase):
@@ -64,6 +64,20 @@ class SaveScene(unittest.TestCase):
         for invalid in [dict(frame=246),dict(checked=0),dict(changed=0),dict(draws=0)]:
             with self.subTest(invalid=invalid),self.assertRaisesRegex(ValueError,'inventory capture'):
                 self.run_pair(closed=121,offset=162,inventory=invalid)
+
+    def test_pickup_needs_target_before_activation_and_exactly_one_new_cup(self):
+        ticks=[72,106,136]
+        samples=[dict(n=n,model=n!=136,selected=0x1fc19 if n==106 else 0,count=1 if n==136 else 0)
+                 for n in ticks]
+        frames=[dict(frame=120+n,programs=50,checked=640*480,changed=420) for n in ticks]
+        route=dict(keys=[106,107],reference=0x1fc19,form=0x1f1dc,moves=[[75,700,300]],states=samples)
+        run=dict(player=dict(pickup=route),pickupFrames=frames[:-1],last=frames[-1])
+        self.assertEqual(check_pickup(run,120),256)
+        for row,key,bad in [(route,'moves',[]),(route,'keys',[106]),(route,'form',0x1f1e3),
+                            (samples[1],'selected',0),(samples[1],'count',1),(samples[2],'count',2),
+                            (samples[2],'model',True),(frames[1],'changed',0),(frames[2],'checked',0)]:
+            with self.subTest(field=key),patch.dict(row,{key:bad}),self.assertRaises(ValueError):
+                check_pickup(run,120)
 
     def test_contact_requires_separation_and_paired_readbacks(self):
         ticks=[72,175,194,210,245]

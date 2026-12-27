@@ -6,6 +6,24 @@ from tools.accept_probe import check_browser
 from tools.analyze.pe import require
 
 
+def check_pickup(result,origin):
+    route=result['player'].get('pickup',{})
+    states=route.get('states',[])
+    frames=[*result.get('pickupFrames',[]),result['last']]
+    ticks=[72,106,136]
+    require(len(states)==len(frames)==len(ticks) and route.get('keys')==[106,107] and
+            route.get('reference')==0x1fc19 and route.get('form')==0x1f1dc and
+            route.get('moves'),'incomplete pickup route')
+    for n,state,frame in zip(ticks,states,frames):
+        require(state['n']==n and frame['frame']==origin+n and frame['checked']==640*480 and
+                frame['programs']>0 and (n==72 or frame['changed']>0),'missing pickup capture')
+    before,aim,after=states
+    require(before['model'] and aim['model'] and aim['selected']==route['reference'] and
+            not after['model'] and after['selected']!=route['reference'] and
+            before['count']==aim['count']==after['count']-1,'pickup transfer mismatch')
+    return origin+ticks[-1]
+
+
 def check_contact(result,origin):
     route=result['player'].get('contact',{})
     states=route.get('samples',[])
@@ -102,7 +120,9 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
                     'missing quest selection')
             if resume:
                 result['positionDelta']=check_resume(runs[0]['player'],player,quick)
-            if meta.get('contact'):
+            if meta.get('pickup'):
+                frames=check_pickup(result,quest['controlsAt'])
+            elif meta.get('contact'):
                 frames=check_contact(result,quest['controlsAt'])
             elif meta.get('perspective'):
                 frames=check_perspective(result,quest['controlsAt'])
