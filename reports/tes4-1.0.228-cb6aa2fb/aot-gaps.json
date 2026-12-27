@@ -10,7 +10,7 @@
     "guardedSwitchesWithGaps": 0,
     "missingSwitchTargets": 0,
     "missingResourceCallbacks": 0,
-    "globalCallbackSlots": 0,
+    "globalCallbackSlots": 2,
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
@@ -86,7 +86,54 @@
       ]
     }
   ],
-  "globalCallbacks": [],
+  "globalCallbacks": [
+    {
+      "slot": "0x00AD0BD8",
+      "entries": [
+        {
+          "site": "0x0072AA14",
+          "target": "0x0072A840",
+          "status": "missing",
+          "setter": "0x0072A520",
+          "store": "0x0072A524",
+          "argument": 1
+        },
+        {
+          "site": "0x0072AA45",
+          "target": "0x0072A5B0",
+          "status": "missing",
+          "setter": "0x0072A520",
+          "store": "0x0072A524",
+          "argument": 1
+        }
+      ],
+      "calls": [
+        {
+          "load": "0x00479059",
+          "site": "0x00479059"
+        }
+      ]
+    },
+    {
+      "slot": "0x00B48530",
+      "entries": [
+        {
+          "site": "0x0078C094",
+          "target": "0x0078BD20",
+          "status": "missing",
+          "setter": "0x00705FC0",
+          "store": "0x00705FCD",
+          "argument": 2
+        }
+      ],
+      "calls": [
+        {
+          "load": "0x00705FA1",
+          "site": "0x00705FAB"
+        }
+      ]
+    }
+  ],
   "callbackGroups": [],
   "traceTables": [],
   "traces": [

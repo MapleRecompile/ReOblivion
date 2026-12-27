@@ -105,6 +105,8 @@ def callback_source(image,rows,owner,start,ops):
                 return
             if m=='mov' and (match:=re.fullmatch(reg+', '+absolute,arg)):
                 return int(match[1],16),addr
+            if m=='pop' and arg not in aliases and re.fullmatch('e[abcd]x|e[sd]i|ebp',arg):
+                continue
             if m in ('test','cmp','push','nop'):
                 continue
             if m not in ('mov','lea','shr','shl','and','or','add','sub','xor','movzx') or arg.split(',')[0] in aliases:
@@ -114,6 +116,37 @@ def callback_source(image,rows,owner,start,ops):
             return
         tail=decode(image,prev,start)[:-1]
         start=prev
+
+
+def global_setter(image,rows,callee):
+    """Resolve simple mov-only stack argument setters, without calling them."""
+    if callee not in rows:
+        return {}
+    end,kind,_=rows[callee]
+    if kind!='return' or end-callee>64:
+        return {}
+    ops=decode(image,callee,end)
+    if not ops or ops[-1][1]!='ret':
+        return {}
+    regs={}
+    slots={}
+    for pc,m,s in ops[:-1]:
+        if m!='mov':
+            return {}
+        if load:=STACK.fullmatch(s):
+            reg=load[1]
+            offset=int(load[2],0)
+            if reg=='esp' or offset%4 or not 4<=offset<=32:
+                return {}
+            regs[reg]=offset//4
+        elif store:=re.fullmatch(r'dword ptr \[(0x[0-9a-f]+)\], (e\w\w)',s):
+            slot=int(store[1],16)
+            if store[2] not in regs or slot%4 or slot in slots:
+                return {}
+            slots[slot]=(regs[store[2]],pc)
+        else:
+            return {}
+    return slots
 
 
 def resource_callbacks(data,ops):
@@ -213,6 +246,8 @@ def audit(image,rows,stops,host,traces=(),focus=()):
     sites=defaultdict(set)
     callbacks=[]
     resources=defaultdict(list)
+    setters={}
+    forwarded={}
     stores=defaultdict(set)
     loads=defaultdict(list)
     switches=[]
@@ -234,6 +269,24 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         if push and kind=='call':
             for group,entry in resource_callbacks(image.data,ops):
                 resources[group].append(entry)
+            if edges:
+                callee=edges[0]
+                if callee not in setters:
+                    setters[callee]=global_setter(image,rows,callee)
+                for slot,(arg,store) in setters[callee].items():
+                    # Only accept uninterrupted 32-bit pushes up to the
+                    # direct call. A mapped argument is already covered.
+                    setup=ops[-1-arg:-1]
+                    if len(setup)!=arg or any(m!='push' or not re.fullmatch(
+                            r'0x[0-9a-f]+|-?\d+|e\w\w|dword ptr \[.+\]',s) for _,m,s in setup):
+                        continue
+                    pc,_,literal=setup[0]
+                    if not literal.startswith('0x'):
+                        continue
+                    addr=int(literal,16)-BASE
+                    if inside(TEXT,addr) and addr%16==0 and addr not in rows:
+                        stores[slot].add((pc,addr))
+                        forwarded[pc]=dict(setter=va(callee),store=va(store),argument=arg)
         for pc,m,s in ops:
             if m=='mov' and (match:=VPTR.fullmatch(s)):
                 addr=int(match[1],16)-BASE
@@ -271,7 +324,8 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         for (callee,arg,ext),group in sorted(resources.items())
         if any(target not in rows or target in observed for _,target,_ in group)]
     globals_found=[dict(slot=pe.hx(slot),
-        entries=[dict(site=va(p),target=va(t),status=status(t)) for p,t in sorted(stores[slot])],
+        entries=[dict(site=va(p),target=va(t),status=status(t),**forwarded.get(p,{}))
+                 for p,t in sorted(stores[slot])],
         calls=[dict(load=va(p),site=va(t)) for p,t in sorted(loads[slot])])
         for slot in sorted(stores.keys() & loads.keys())]
     # One traversal per distinct callee, not per argument. Keep weak
@@ -619,6 +673,8 @@ def main():
             print(group['callee'],group['extension'],'argument',group['argument'],','.join(targets[:8]))
     if brief.get('virtualReview'):
         print('RTTI candidates:',','.join(brief['virtualReview'][:8]))
+    for group in brief['globalCallbacks']:
+        print(group['slot'],'=>',','.join(sorted({e['target'] for e in group['entries']})))
     for g in brief['callbackGroups'] or [r for r in report['callbacks'] if r['dispatch']][:5]:
         print(g['callee'],'=>',','.join(e['target'] for e in g['entries'][:12]))
     for g in sorted(report['switches'],key=lambda s:-len(s['missing']))[:5]:

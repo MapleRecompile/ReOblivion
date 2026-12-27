@@ -81,6 +81,29 @@ class GapScan(unittest.TestCase):
         self.assertEqual([e['status'] for e in group['entries']],['inside-block','missing'])
         self.assertEqual(report['observations'],[])
 
+    def test_global_callback_setter_pairs_arguments_with_called_slots(self):
+        raw=bytearray(0x3000)
+        raw[0x1000:0x100f]=bytes.fromhex('6800124000 6810124000 e8f1000000')
+        raw[0x1100:0x1114]=bytes.fromhex('8b442404 8b4c2408 a300205000 890d04205000 c3')
+        raw[0x1120:0x112a]=bytes.fromhex('a104205000 85c0 5e 7402')
+        raw[0x112a:0x112c]=bytes.fromhex('ffd0')
+        raw[0x1130:0x1136]=bytes.fromhex('ff1500205000')
+        image=SimpleNamespace(data=raw,md=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32))
+        rows={0x1000:(0x100f,'call',(0x1100,0x100f)),0x1100:(0x1114,'return',()),
+              0x1120:(0x112a,'branch',(0x112c,0x112a)),0x112a:(0x112c,'indirect-call',()),
+              0x1130:(0x1136,'indirect-call',())}
+        def pairs():
+            return [(g['slot'],e['argument'],e['target']) for g in
+                    audit(image,rows,{},dict(unbound=[]))['globalCallbacks'] for e in g['entries']]
+        self.assertEqual(pairs(),[('0x00502000',1,'0x00401210'),('0x00502004',2,'0x00401200')])
+        raw[0x1127]=0x58 # pop eax destroys the loaded value
+        self.assertEqual(pairs(),[('0x00502000',1,'0x00401210')])
+        raw[0x1107]=6 # unaligned argument
+        self.assertFalse(pairs())
+        raw[0x1107]=8
+        raw[0x1005]=0xb8 # mov eax, imm32 instead of push
+        self.assertFalse(pairs())
+
     def test_dispatch_through_stack_slot(self):
         raw=bytearray(0x3000)
         raw[0x1000:0x100b]=bytes.fromhex('6800124000 56 e8f5000000')
