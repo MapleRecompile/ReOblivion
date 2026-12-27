@@ -83,7 +83,7 @@ def guarded_switch(image,ops):
             # register form leaves both the integer index and EFLAGS intact.
             if (op,arg)==('fstp','st(0)'):
                 continue
-            if op=='mov' and dst.startswith('dword ptr ['):
+            if op=='mov' and dst.startswith(('dword ptr [','word ptr [','byte ptr [')):
                 continue
             if op not in ('mov','push','pop') or not re.fullmatch('e[abcd]x|e[sd]i|ebp',dst):
                 return

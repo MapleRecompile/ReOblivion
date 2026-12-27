@@ -98,6 +98,16 @@ class GapScan(unittest.TestCase):
         data[0x5eb028]=ord('x')
         self.assertFalse(scan((12,'add','ecx, 0xf8')))
 
+    @unittest.skipUnless(pe.EXE.exists(),'requires staged 1.0.228 executable')
+    def test_ambush_byte_store_recovers_both_missing_arms_without_trace(self):
+        image,_,_=pe.load()
+        rows={0x26f10:(0x26f25,'branch',(0x26ff9,0x26f25)),
+              0x26f25:(0x26f33,'indirect-jump',()),
+              0x26ff9:(0x26ffd,'branch',(0x27010,0x26ffd))}
+        group,=audit(image,rows,{},dict(unbound=[]))['switches']
+        self.assertEqual((group['site'],group['count']),('0x00426F2C',55))
+        self.assertEqual(group['missing'],['0x00426F33','0x00426F5E'])
+
     def test_flag_preservation_and_range(self):
         raw=bytearray(0x3000)
         raw[0x2000:0x2008]=bytes.fromhex('00114000 20114000')
@@ -105,11 +115,12 @@ class GapScan(unittest.TestCase):
         ops=[(0x1000,'cmp','eax, 1'),(0x1003,'mov','edi, 7'),(0x1008,'ja','0x401040'),
              (0x100a,'jmp','dword ptr [eax*4 + 0x402000]')]
         self.assertEqual(guarded_switch(image,ops)['targets'],[0x1100,0x1120])
-        for op in [('mov','eax, 7'),('add','edi, 7'),('mov','al, 7'),
+        for op in [('mov','eax, 7'),('add','edi, 7'),('mov','al, 7'),('mov','ax, 7'),('inc','byte ptr [esp + 0x24]'),
                    ('fcomip','st(1)'),('fstp','dword ptr [eax]'),('fnstsw','ax')]:
             self.assertIsNone(guarded_switch(image,ops[:1]+[(0x1003,*op)]+ops[2:]))
         for ops2 in [
             [('fstp','st(0)')],
+            [('mov','byte ptr [esp + 0x24], 1')],[('mov','word ptr [ebx + 4], ax')],
             [('push','esi'),('push','edi')],[('pop','edi')],[('push','eax'),('mov','edi, eax')],
             [('mov','dword ptr [esp + 4], edi')]*4
         ]:
@@ -339,7 +350,9 @@ class GapScan(unittest.TestCase):
                 self.assertEqual(fingerprint(image,group),seed['sha256'])
                 batch.extend(group)
         targets={t for row,_ in batch for t in row['targets']}
-        self.assertEqual(len(targets),1243)
+        self.assertEqual(len(targets),1262)
+        self.assertIn(0x26f5e,targets)
+        self.assertEqual(sum(row['count'] for row,_ in batch),3533)
         from tools.analyze.aot_switches import fixed_index_edge
         fixed_index_edge(ins,mapping)
         for changed in (0x2ac8,0x2acd,0x2ab5,0x2aba):

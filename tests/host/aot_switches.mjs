@@ -18,7 +18,10 @@ for (const [guard,site] of sites) {
   const reg=bytes[jump+2]>>3&7;
   const table=get(jump+3);
   const remap=bytes[jump-7]===15 && bytes[jump-6]===0xb6;
-  const entry=remap?jump-7:jump;
+  // Some selectors save callee-saved registers after the bound check.
+  let entry=remap?jump-7:jump;
+  while (entry>start && [0x53,0x55,0x56,0x57].includes(bytes[entry-1]) &&
+         ![0x73,0x77].includes(bytes[entry-2]) && ![0x830f,0x870f].includes(get(entry-6)&65535)) entry--;
   const source=remap?bytes[jump-5]&7:reg;
   assert.notEqual(source,4);
   const inclusive=bytes[entry-2]===0x77 || (get(entry-6)&65535)===0x870f;
@@ -34,8 +37,40 @@ for (const [guard,site] of sites) {
     unique.add(expected);
   }
 }
-assert.equal(cases,3407);
-assert.equal(unique.size,1202);
+assert.equal(cases,3533);
+assert.equal(unique.size,1262);
+// Include the original prelude, CMP, MOV byte and unsigned JA. Check
+// the stack write even on the out-of-range branches, stopping at each arm.
+for (const [start,count,slot,selector,fallback,table] of [
+  [0x426f10,55,0x24,0x426f25,0x426ff9,0x427030],
+  [0x4d53fc,6,0x14,0x4d5417,0x4d5497,0x4d54a0],
+  [0x56c042,4,0x68,0x56c062,0x56c073,0x56c160],
+  [0x86fec6,13,0x24,0x86feec,0x8704e3,0x870524]
+]) for (let i=-1;i<=count;i++) {
+  w.enter(start);
+  const sp=r[4]-0x100;
+  r[4]=sp;
+  r[5]=obj;
+  r[6]=obj;
+  r[7]=0;
+  r[0]=obj+64;
+  put(obj,obj+32);
+  bytes[obj+4]=i+0x12;
+  put(obj+12,i+1);
+  bytes[obj+32]=i+0x91;
+  put(obj+0xd0,i);
+  bytes[sp+slot]=0xcd;
+  assert.equal(w.run(1),0);
+  assert.equal(bytes[sp+slot],start===0x4d53fc?0:start===0x56c042?i+0x91:1);
+  if (i<0 || i===count) assert.equal(w.pc(),fallback);
+  else {
+    assert.equal(w.pc(),selector);
+    const index=start===0x426f10?bytes[0x42703c+i]:i;
+    assert.equal(w.run(1),0);
+    assert.equal(w.pc(),get(table+4*index));
+    assert.equal(r[4],sp-(start===0x86fec6?4:0));
+  }
+}
 // The Continue path computes (a << 3 | b) - 9 before saving ESI/EDI.
 // Check every mapped pair and both unsigned default boundaries.
 for (let i=-1;i<=17;i++) {

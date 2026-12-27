@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "5758c18c6cfdf8096f70dca45797f13c051a2e72461b5e2255f7b60ec330c8aa",
+  "sourceMapSha256": "d57060a3b522f6cde5bec64ad12877baa197aa391522a8bbe90582415befb77e",
   "totals": {
-    "blocks": 414638,
+    "blocks": 414837,
     "directEdgeGaps": 0,
-    "indirectSites": 30246,
+    "indirectSites": 30254,
     "traps": 10,
     "resumableCpuQueries": 449,
     "guardedSwitchesWithGaps": 0,
@@ -20,9 +20,9 @@
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 108,
-      "targets": 105,
-      "mapped": 105
+      "reports": 109,
+      "targets": 106,
+      "mapped": 106
     },
     "switchPreflight": {},
     "keyPreflight": {
@@ -43,7 +43,7 @@
     "virtualLookahead": {
       "inputs": 818,
       "addedBlocks": 10462,
-      "additionalCandidates": 81,
+      "additionalCandidates": 85,
       "blocked": false
     }
   },
@@ -67,6 +67,13 @@
       "status": "mapped",
       "reports": [
         "save-rendered-local.json"
+      ]
+    },
+    {
+      "target": "0x00426F5E",
+      "status": "mapped",
+      "reports": [
+        "passage-00426f5e-35cd54f9d312-continue-stop-local.json"
       ]
     },
     {
@@ -787,7 +794,7 @@
       ]
     }
   ],
-  "wasmSha256": "35cd54f9d3123be8e364d62150653402d29c492cc428ae67fc03da0a61567ab4",
+  "wasmSha256": "fcefc4985bcc29a4db3f3ef34599b97c82dd81770c92c2a70270020af9328fb3",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -872,6 +879,7 @@
     "c4a19152824a08c6ad4e7b129d9149e1d4117d0ca8a32899280e30dac4db76c5",
     "6e55de96e913db9d95401d7f621515604cf520da4e38732d72ecaa8a78a593ff",
     "e92590729e05b43b1a66c5e1259fec6cf71c78316f7beff12122037023097f8f",
+    "35cd54f9d3123be8e364d62150653402d29c492cc428ae67fc03da0a61567ab4",
     "1374a0e866f1321defb7ee83219f32dbf152b14b4b3ca0800052798aa3127f3d",
     "7f225b1d11b3215175c4084ec83c59dc1acb1de76eba462f04eab0ea0f5f9a2c",
     "7f225b1d11b3215175c4084ec83c59dc1acb1de76eba462f04eab0ea0f5f9a2c",

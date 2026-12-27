@@ -2979,5 +2979,28 @@
       ["0x0066073C", "0x0055602E", "0x005560A0", "crt"],
       ["0x00660750", "0x005560DD", "0x00556120", "crt"]
     ]
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "00426F2C selected 00426F5E during the first ambush. Four unsigned selectors write a stack byte between CMP and JA without changing EFLAGS or the EAX/ECX index. Verify 78 inputs including the ExtraData byte map.",
+    "guardsAndSites": [
+      [
+        "0x00026F17",
+        "0x00026F2C"
+      ],
+      [
+        "0x000D5405",
+        "0x000D5417"
+      ],
+      [
+        "0x0016C059",
+        "0x0016C062"
+      ],
+      [
+        "0x0046FEDE",
+        "0x0046FEED"
+      ]
+    ],
+    "sha256": "3a0de5ea2a749c6f10716ad216219334775921ba6ad61e6f6964e06f06014277"
   }
 ]
