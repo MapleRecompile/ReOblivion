@@ -135,7 +135,7 @@ def page_dispatch(keys,last,loops=(),*,inline=False):
     return '\n'.join(lines)+'\n'
 
 
-def region_source(dest,mapping,pcs):
+def region_source(dest,mapping,pcs,*,indexed=False):
     """Rebuild hot code from the checked-in shard bodies, including side exits."""
     def require(condition,reason):
         if not condition:
@@ -185,10 +185,24 @@ def region_source(dest,mapping,pcs):
                     body.append(f'        if (c->eip == {t:#x}u) {{ --left; goto L_{t:08x}; }}')
             body.append('        return true;')
         body.extend(['    default: return false;','    }','}'])
-    body.extend(['bool region(X86* c,uint32_t va,uint32_t& left,uint32_t& prev) {',
-                 '    switch (va>>9) {'])
+    body.append('bool region(X86* c,uint32_t va,uint32_t& left,uint32_t& prev) {')
+    if indexed:
+        # The expanded sample spans most of the executable. A sparse switch
+        # can become a tree of comparisons on every block, including misses.
+        # Use a byte per 512-byte range. Zero is reserved for the cold path.
+        ids={bucket>>9:i for i,bucket in enumerate(groups,1)}
+        lo,hi=min(ids),max(ids)
+        require(len(ids)<=255 and hi-lo<65536,'region index too large')
+        table=','.join(str(ids.get(i,0)) for i in range(lo,hi+1))
+        body.extend([f'    static constexpr unsigned char ids[]={{{table}}};',
+                     f'    unsigned i=(va>>9)-{lo}u;',
+                     '    if(i>=sizeof(ids)) return false;',
+                     '    switch(ids[i]) {'])
+    else:
+        body.append('    switch (va>>9) {')
     for bucket in groups:
-        body.append(f'    case {bucket>>9:#x}u: return zone_{bucket:08x}(c,va,left,prev);')
+        key=ids[bucket>>9] if indexed else hex(bucket>>9)
+        body.append(f'    case {key}u: return zone_{bucket:08x}(c,va,left,prev);')
     body.extend(['    default: return false;','    }','}'])
     return '\n'.join(prefix+functions+body)+'\n'
 
@@ -239,11 +253,12 @@ def check_entries(source, stage, objects, manifest):
         bounds.sort()
         if len(keys) != manifest['shards'] or any(a[1] >= b[0] for a,b in zip(bounds,bounds[1:])):
             raise ValueError('Overlapping or missing dispatch units')
-        if 'sceneRegions' in manifest or 'regions.cpp' in manifest['sources']:
+        if 'sceneRegions' in manifest or 'regionIndex' in manifest or 'regions.cpp' in manifest['sources']:
             pcs=tuple(int(pc,16) for pc in manifest.get('sceneRegions',()))
-            if ('regions.cpp' not in manifest['sources'] or 'sceneLoops' in manifest
+            indexed=manifest.get('regionIndex')=='u8'
+            if (('regionIndex' in manifest and not indexed) or 'regions.cpp' not in manifest['sources'] or 'sceneLoops' in manifest
                     or manifest.get('dispatch') not in ('pages-4k','pages-4k-inline')
-                    or region_source(source,mapping,pcs)!=(source/'regions.cpp').read_text()):
+                    or region_source(source,mapping,pcs,indexed=indexed)!=(source/'regions.cpp').read_text()):
                 raise ValueError('Invalid region dispatch')
         if manifest.get('dispatch') in ('pages-4k','pages-4k-inline'):
             loops=[int(cycle[0],16) for cycle in manifest.get('sceneLoops',[])]

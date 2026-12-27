@@ -86,15 +86,15 @@ Chrome 159 无头 WebGPU 640×480，每次用新浏览器配置执行 `tools.acc
 
 ## 在同一段 Wasm 代码内执行高频分支
 
-`--post-window` 默认把场景里反复执行的 252 个译块按 512 B 对齐地址分到 27 个函数。原来的页分派和所有入口仍在。只有当前 EIP 精确命中本区另一条已译后继边、指令块预算尚有剩余并且没有待处理故障时，才从函数内继续。每次继续都要扣掉一个块，并刷新上次执行的 PC。侧出口、导入、等待与线程调度沿用原路径。程序逻辑、音频和绘制没有删减。
+早期 `--post-window` 把场景里反复执行的 252 个译块按 512 B 对齐地址分到 27 个函数。原来的页分派和所有入口仍在。只有当前 EIP 精确命中本区另一条已译后继边、指令块预算尚有剩余并且没有待处理故障时，才从函数内继续。每次继续都要扣掉一个块，并刷新上次执行的 PC。侧出口、导入、等待与线程调度沿用原路径。程序逻辑、音频和绘制没有删减。
 
 筛选使用 `--profile-scene` 的 12 个模拟场景间隔，临时保留全部 5,311 个入口的频次。197,542 个样本中，在 [0x6D3000, 0x715000) 内选取至少出现 30 次的入口，保留至少含两个候选且合计达到 400 次的区间。它们合计命中 120,692 次，约占 61.1%。采样频次只用来选择布局，不能代表运行时间占比。固定入口表见 [regions.py](../tools/export/regions.py)。构建器从封存的分片和源映射重建整份 `regions.cpp`，逐字核对。每个函数复用原译块的指令，仅修改局部名称与内联属性。
 
-复测时 A 用 `--no-scene-regions` 还原旧版。指定旧实验选项 `--baseline`、`--scene-loops` 或 `--inline-dispatch` 时也默认关闭区间直连。B 使用新的默认值。下列目录需为空或与导出内容完全相同。
+复测时 A 用 `--no-scene-regions` 还原旧版。指定旧实验选项 `--baseline`、`--scene-loops` 或 `--inline-dispatch` 时也默认关闭区间直连。B 使用当时的默认值，现在以 `--no-expanded-regions` 复测。下列目录需为空或与导出内容完全相同。
 
 ```sh
 .venv/bin/python -m tools.export.refine --post-window --no-scene-regions --source generated/arena1024 --output generated/plain
-.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/regions
+.venv/bin/python -m tools.export.refine --post-window --no-expanded-regions --source generated/arena1024 --output generated/regions
 ./build.sh wasm --source generated/plain --output build/plain --cache build/obj-cache
 ./build.sh wasm --source generated/regions --output build/regions --cache build/obj-cache
 .venv/bin/python -m unittest tests.test_scene_regions tests.test_page_dispatch tests.test_build_client
@@ -127,6 +127,41 @@ ABBA 中 29/29 组更快，中位节省 7.30 ms。BAAB 中 29/29 组更快，中
 ```
 
 118 个有效间隔，平均 46.28 ms，P50 45.8 ms，P95 51.4 ms，最长 64.2 ms。每秒提交 21.61 次，0/118 符合 60 Hz 预算。计时区间同步执行共 5451.6 ms，显式等待 8.4 ms。与两轮配对运行相比，绘制、常量写入、建组、图形提交及缓冲区上传统计完全相同。独立运行用于核对默认构建的行为，性能差值仍以同进程配对结果为准。
+
+## 扩大直连覆盖并索引分散的代码区间
+
+415,211 块版本再运行 12 个场景间隔的 `--profile-scene`，临时把 scene_blocks.mjs 的统计输出上限从 32 增至 10,000，采样周期仍为 128。5,270 个不同入口共采到 197,532 次。旧版 A 的 252 个入口只覆盖 120,360 次，未覆盖的高频地址包括 0057D444 的链表遍历、00933A40 的索引查询和 006C4571 的间接调用。新版 B 在整个代码段选取至少命中 10 次的入口，保留至少含两个候选且合计命中 100 次的 512 B 区间。共 150 个区间、1,238 个入口，含全部旧入口，覆盖 178,633 次，约 90.4%。该比例只描述执行频次。
+
+两端的热点相距约 5.3 MiB。B 按 512 B 区间建立 11,167 B 的只读表，每项一字节。零或表外地址走普通分派，其余值选择区间，再匹配完整 PC。原有的译块、故障检查、边界让出和分支目标核对均保留。这里同时改动了覆盖范围和查表方式，无法将收益单独归因于其中一项。
+
+B 是目前 `--post-window` 的默认值，`--no-expanded-regions` 回到 27 个区间，`--no-scene-regions` 关闭全部区间直连。两侧独立重建均与各自对照 Wasm 逐字节相同。A 为 122,829,799 B，B 为 123,183,347 B，增加 353,548 B。输出目录需为空或内容完全一致。
+
+```sh
+.venv/bin/python -m tools.export.refine --post-window --no-expanded-regions --source generated/arena1024 --output generated/narrow
+.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/expanded
+./build.sh wasm --source generated/narrow --output build/narrow --cache build/obj-cache
+./build.sh wasm --source generated/expanded --output build/expanded --cache build/obj-cache
+node tools/perf/scene_regions.mjs build/narrow build/expanded
+node tools/perf/scene_loops.mjs build/narrow build/expanded
+node tests/post_window.mjs build/expanded
+node tests/host/thread_context.mjs build/expanded
+.venv/bin/python -m unittest tests.test_scene_regions tests.test_page_dispatch tests.test_build_client
+```
+
+新增 780 次分段执行对照，覆盖查找成功、未命中、提前退出、跨区与动态导入。每次核对 CPU 全部字节、客体写入区、当前 PC、上一块地址和停止原因。原有 1,683 次差分、12 项 Python 测试和 105 个 Wasm 夹具通过。分片校验按清单的 `regionIndex` 字段重建生成代码，旧快照无需修改。
+
+### 同进程交替验证
+
+[频次、Wasm 摘要与逐帧记录](../reports/tes4-1.0.228-cb6aa2fb/scene-expanded.json)沿用前一节的 ABBA 和 BAAB 方法。每轮使用独立的无头 Chrome 159 配置，WebGPU 640×480，角色创建场景，`--packed --scene-timing 120`。在同一模块的两个入口之间切换，仅在 Present 返回后换入口。每轮第 4 至 119 帧分为 29 组。两轮均有并行 Node 回放，绝对耗时会受系统负载影响。每轮均有 63,720 次可编程绘制、6,291 次提交和 65,493,440 B 缓冲区上传，计时区间新增 65,536 B 下载。
+
+| 次序 | 版本 | 帧数 | 平均间隔 ms | P95 ms | 最长 ms | Present/秒 |
+|---|---|---:|---:|---:|---:|---:|
+| ABBA | A | 58 | 54.04 | 57.6 | 72.0 | 18.51 |
+| ABBA | B | 58 | 42.61 | 48.8 | 49.1 | 23.47 |
+| BAAB | A | 58 | 51.82 | 57.8 | 60.7 | 19.30 |
+| BAAB | B | 58 | 45.69 | 56.1 | 58.6 | 21.89 |
+
+ABBA 中 29/29 组更快，组内中位节省 11.25 ms。BAAB 中 27/29 组更快，组内中位节省 5.95 ms。两轮均只在首尾检查像素，统计的是提交间隔。全部配对间隔仍超过 16.67 ms，无法据此推断全程帧率。
 
 ## 新游戏加载中的线程局部存储
 
