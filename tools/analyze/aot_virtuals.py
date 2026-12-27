@@ -538,3 +538,29 @@ def shader_property_slots(image,rows,ins):
                 'wrong shader property slot')
         verify_ni_type(image,name,ins,init,getter)
     return entries,digest
+
+
+def map_releases(image,rows,ins):
+    """Map base destructor clears buckets, frees their storage and optionally this."""
+    require(ins(0x460f12)==('call','dword ptr [eax + 0x10]') and
+            ins(0x460f1a)==('call','dword ptr [edx + 0x18]') and
+            ins(0x460f2f)==('mov','dword ptr [esi + 0xc], 0'),'changed map clear')
+    entries={}
+    previous=0
+    for table,store,entry in rows:
+        t,p,q=(int(addr,16) for addr in (table,store,entry))
+        require(t>previous and inside(RDATA,t,28) and inside(TEXT,q,49) and q%16==0 and
+                [word(image.data,t+i) for i in (0,16,24)]==[q+BASE,0x465800,0x961362],
+                'changed map table')
+        previous=t
+        op,arg=ins(p)
+        require(op=='mov' and re.fullmatch(r'dword ptr \[e\w\w(?: \+ 0x[0-9a-f]+)?\], '+hex(t+BASE),arg),
+                'changed map store')
+        ops=[(m,s) for _,_,m,s in image.md.disasm_lite(image.data[q:q+49],q+BASE)]
+        require(ops==[('push','esi'),('mov','esi, ecx'),('mov',f'dword ptr [esi], {t+BASE:#x}'),
+            ('call','0x860ee0'),('mov','eax, dword ptr [esi + 8]'),('push','eax'),('call','0x401ec0'),
+            ('mov','al, byte ptr [esp + 0xc]'),('add','esp, 4'),('test','al, 1'),
+            ('je',hex(BASE+q+43)),('push','esi'),('call','0x401ec0'),('add','esp, 4'),
+            ('mov','eax, esi'),('pop','esi'),('ret','4')],'changed map destructor')
+        entries[q]=p
+    return entries

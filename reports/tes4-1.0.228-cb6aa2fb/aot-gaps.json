@@ -1,8 +1,8 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "2da385c9e56c6685e05be16ac5866d420d50ac089c9f905b723a4bab5121df57",
+  "sourceMapSha256": "de6a1ef8db4d173bb02e08fd50d7f8bc8833ee086b28f0c6844708bec4a401c9",
   "totals": {
-    "blocks": 413327,
+    "blocks": 413501,
     "directEdgeGaps": 0,
     "indirectSites": 30187,
     "traps": 10,
@@ -14,8 +14,8 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
-    "tablesWithGaps": 384,
-    "missingVirtualCandidates": 972,
+    "tablesWithGaps": 359,
+    "missingVirtualCandidates": 943,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
@@ -27,7 +27,7 @@
     "virtualPreflight": {
       "inside-instruction": 8,
       "split-required": 1,
-      "review-table": 961,
+      "review-table": 932,
       "review-code": 1,
       "conflict": 1
     },
@@ -748,7 +748,7 @@
       ]
     }
   ],
-  "wasmSha256": "bb7ea311bee28929a33cdbace23df202eea5ba7eb9df00e40b11a76f4eaf662e",
+  "wasmSha256": "969a3e8b149393ddc3e3220fb71def9ded369713d2d4a536ba811e4b48ea1382",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",

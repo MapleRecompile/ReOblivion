@@ -1845,7 +1845,7 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
             four_receivers(image,g,original_instructions(image,starts,mapping))
             continue
-        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','havok-deleting-batch','array-destructors','wave-io','key-array-releases','reversed-collectors','havok-restored-constraints','havok-simulation-scratch','havok-ray-visitor','havok-force-controller','global-callbacks','single-slot-releases','member-releases','vector-members','record-iterator','reviewed-scene-slots','shader-property-slots','quest-replies','sky-texture-replies','sort-comparators'):
+        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','havok-deleting-batch','array-destructors','wave-io','key-array-releases','reversed-collectors','havok-restored-constraints','havok-simulation-scratch','havok-ray-visitor','havok-force-controller','global-callbacks','single-slot-releases','member-releases','vector-members','record-iterator','reviewed-scene-slots','shader-property-slots','map-releases','quest-replies','sky-texture-replies','sort-comparators'):
             batches.append(seed)
             continue
         if seed['kind']=='guarded-switches':
@@ -2237,7 +2237,7 @@ def extend(image,mapping,seeds):
                 extend_virtuals(image,g,batch,ins)
                 require(not forbidden.intersection(g.direct),'virtual path bypasses switch guard')
                 continue
-            if batch['kind'] in ('message-replies','havok-deleting-batch','array-destructors','wave-io','key-array-releases','reversed-collectors','global-callbacks','single-slot-releases','member-releases','vector-members','record-iterator','reviewed-scene-slots','shader-property-slots','quest-replies','sky-texture-replies','sort-comparators'):
+            if batch['kind'] in ('message-replies','havok-deleting-batch','array-destructors','wave-io','key-array-releases','reversed-collectors','global-callbacks','single-slot-releases','member-releases','vector-members','record-iterator','reviewed-scene-slots','shader-property-slots','map-releases','quest-replies','sky-texture-replies','sort-comparators'):
                 if batch['kind']=='message-replies':
                     require(menus and 'slotsSha256' in menu_row,'missing menu slot evidence')
                     entries=message_replies(image,batch,ins)
@@ -2276,6 +2276,9 @@ def extend(image,mapping,seeds):
                     verify=scene_slots if batch['kind']=='reviewed-scene-slots' else shader_property_slots
                     entries,digest=verify(image,batch['tables'],ins)
                     require(entries and digest==batch['sha256'],'changed scene table evidence')
+                elif batch['kind']=='map-releases':
+                    from tools.analyze.aot_virtuals import map_releases
+                    entries=map_releases(image,batch['tables'],ins)
                 elif batch['kind']=='record-iterator':
                     from tools.analyze.aot_virtuals import record_iterator
                     entries=record_iterator(image,ins)

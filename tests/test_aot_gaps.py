@@ -340,6 +340,20 @@ class GapScan(unittest.TestCase):
         for at in (0x45d1f2,0x50b7b8,0x5dd595):
             with self.subTest(site=at),self.assertRaises(ValueError):
                 shader_property_slots(image,prop['tables'],lambda r:('nop','') if r==at else ins(r))
+        from tools.analyze.aot_virtuals import map_releases
+        maps=next(b['tables'] for b in json.loads((pe.CONFIG/'post-window.json').read_bytes())
+                  if b['kind']=='map-releases')
+        releases=map_releases(image,maps,ins)
+        self.assertEqual(len(releases),29)
+        self.assertFalse(set(releases)-set(starts))
+        for at in (0x460f12,0x460f1a,0x3034cd):
+            with self.subTest(site=at),self.assertRaises(ValueError):
+                map_releases(image,maps,lambda r:('nop','') if r==at else ins(r))
+        for at in (0x63b114,0x63b12c,0x303b35,0x303b3a,0x303b42,0x303b51,0x303b5f):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(offset=at),self.assertRaises(ValueError):
+                map_releases(SimpleNamespace(md=image.md,data=data),maps,ins)
         self.assertEqual(len(methods),36)
         self.assertFalse(methods-set(starts))
 
