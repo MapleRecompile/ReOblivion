@@ -38,3 +38,33 @@ test('short calls and long calls both contribute to deterministic block counts',
   assert.equal(stats.blocks[0].count,stats.samples);
   for (const bad of [1,2.5,0,65537]) assert.throws(()=>sceneBlocks(mock(),bad),RangeError);
 });
+
+test('paired profiling keeps sampling positions and records the live unsigned successor',()=>{
+  const a=mock(),b=mock();
+  const control=sceneBlocks(a,7,false),paired=sceneBlocks(b,7,true);
+  for (const n of [1,8,17,2,256,16,3796,1,2048]) {
+    assert.equal(paired.run(n),control.run(n));
+    assert.equal(b.pc(),a.pc());
+  }
+  const {targets,...snapshot}=paired.snapshot();
+  assert.deepEqual(snapshot,control.snapshot());
+  assert.equal(targets.length,snapshot.samples);
+  for (const [i,[src,dst,train,test]] of targets.entries()) {
+    assert.equal(dst,src+1);
+    assert.equal(train,Number(i<Math.floor(snapshot.samples/2)));
+    assert.equal(train+test,1);
+  }
+  assert.deepEqual(targets,paired.snapshot().targets);
+});
+
+test('paired profiling counts repeated edges without sampling a failed run',()=>{
+  let stop=false;
+  const profile=sceneBlocks({run:()=>stop?2:0,last:()=>0x401123,pc:()=>-16},2,true);
+  profile.run(512);
+  const first=profile.snapshot();
+  const split=Math.floor(first.samples/2);
+  assert.deepEqual(first.targets,[[0x401123,0xfffffff0,split,first.samples-split]]);
+  stop=true;
+  assert.equal(profile.run(512),2);
+  assert.deepEqual(profile.snapshot(),first);
+});

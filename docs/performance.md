@@ -734,3 +734,25 @@ for i in 1 2 3; do
   node tools/perf/scene_loops.mjs build/post build/post
 done
 ```
+
+## 采样实际返回地址与间接调用去向
+
+[配对采样结果](../reports/tes4-1.0.228-cb6aa2fb/scene-targets.json)来自 416,078 块、cd36b33a 构建。Node 模拟显示的新游戏角色创建场景，12 个间隔、6,903 次绘制。原周期 128 块，只有 `run(n)` 用尽预算时才记录最后退役块的 `last()` 和刚写入的 `pc()`，未另执行指令。共 199,461 对。按时间先后用前 99,730 对统计每个源 PC 的目标频率，同频时选低地址。其余 99,731 对用于验证，分母包含训练时没见过的源。
+
+| 退出类型 | 验证样本 | 首选命中率 | 前两项 | 前四项 | 首选且两端均为已选热块 | 筛选后命中数 |
+|---|---:|---:|---:|---:|---:|---:|
+| 返回 | 10,415 | 69.69% | 81.72% | 90.25% | 51.45% | 3,523 |
+| 间接调用 | 6,225 | 95.71% | 98.30% | 98.43% | 65.25% | 3,996 |
+| 间接跳转 | 144 | 63.19% | 74.31% | 81.94% | 34.03% | 49 |
+
+只选两端都已在热区间且首选目标在前半至少命中 10 次、占该源至少 80% 的边。共 138 条，后半命中 7,568/16,784 次。间接调用 0x6D817D → 0x6E03F0 命中 584/584，返回 0x6E0446 → 0x6D8197 命中 606/629。数据支持优先试验间接调用。直连仍须核对实际 EIP、预算和故障。同一场景内的验证不能代表换地图后的命中率，也不能据此推算帧率。
+
+以下命令用匹配的构建与导出目录采样。`--profile-targets` 只在开启块采样时生效。完整跟踪留在本机，仅保留统计结果。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post \
+  generated/post/initializers/initializers.json --trace-forms --unregistered-graph \
+  --trace-new-game --no-world-fx --trace-scene --link-scene --profile-scene \
+  --profile-targets > build/scene-targets-local.json
+.venv/bin/python -m tools.perf.scene_targets build/scene-targets-local.json generated/post
+```
