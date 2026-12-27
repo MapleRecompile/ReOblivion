@@ -343,7 +343,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
         if (player) {
           player.present(runtime,index);
           if (pitVoiceReads && gate.stages.at(-1)?.cg>=28) pitFrame=index-player.quest.controlsAt;
-          if (tableProbe && passage) tableProbe.passage(gate.stages.at(-1)?.cg);
+          if (tableProbe && passage) {
+            const stage=gate.stages.at(-1);
+            tableProbe.passage(stage?.cg,stage?.mq,player.samples.at(-1)?.menus,build.pitCombat,build.pitLoot);
+          }
           if (index===player.stopFrame()) {
             build.playerResult=controls.playerSummary(player);
             return {pending:'player route collected'};

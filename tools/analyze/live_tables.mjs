@@ -44,10 +44,21 @@ export function liveTables(rt,audit,wasmSha256) {
       seenTargets:distinct(rows),headTargets:distinct(rows.filter(t=>t.headStages)),rows};
   }
   const sampled=new Set();
-  function passage(cg) {
-    if (!Number.isInteger(cg) || cg<19 || cg>255 || sampled.has(cg)) return;
-    sampled.add(cg);
-    sample('passage-'+cg);
+  function once(stage) {
+    if (sampled.has(stage)) return;
+    sampled.add(stage);
+    sample(stage);
+  }
+  function passage(cg,mq,menus=[],combat,loot) {
+    if (!Number.isInteger(cg) || cg<19 || cg>255) return;
+    once('passage-'+cg);
+    // CharacterGen can stay at 29 throughout combat. Sample only the
+    // first presentation of each event, never the full heap every frame.
+    if (cg!==29) return;
+    if (mq===24 || mq===28) once('mq01-'+mq);
+    if (combat?.attacks.length) once('pit-attack');
+    if (combat?.closed && menus.includes(1011)) once('pit-notification');
+    if (loot?.activate && menus.includes(1008)) once('pit-container');
   }
   return {sample,passage,summary};
 }

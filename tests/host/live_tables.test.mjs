@@ -71,3 +71,18 @@ test('passage scans once per stage from 19 even if the stage returns',()=>{
   assert.deepEqual(probe.summary().stages.map(s=>s.stage),
     ['passage-19','passage-20','passage-22','passage-23','passage-24']);
 });
+
+test('sample combat and menu evidence once even when CharacterGen stays at 29',()=>{
+  const rt={guest:new Uint8Array(4),visitAllocations(){},visitCommitted(){}};
+  const probe=liveTables(rt,{imports:{wasmSha256:'x'},virtualPreflight:[],vtables:[]},'x');
+  probe.passage(28,24);
+  probe.passage(29,24);
+  probe.passage(29,28,[1011],{attacks:[]});
+  for (let i=0;i<10;i++) {
+    probe.passage(29,28,[1004],{closed:1,attacks:[3]});
+    probe.passage(29,28,[1011],{closed:1,attacks:[3]});
+    probe.passage(29,28,[1008],{closed:1,attacks:[3]},{activate:8});
+  }
+  assert.deepEqual(probe.summary().stages.map(s=>s.stage),
+    ['passage-28','passage-29','mq01-24','mq01-28','pit-attack','pit-notification','pit-container']);
+});
