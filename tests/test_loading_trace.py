@@ -40,7 +40,8 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('closest-point', True, True), ('matrix-pair', True, True),
                                      ('world-timer', True, True), ('bool-pose', True, True),
                                      ('target-parameters', True, True), ('scene-delta', True, True),
-                                     ('distance-scale', True, True), ('offscreen-draw', True, True)]:
+                                     ('distance-scale', True, True), ('offscreen-draw', True, True),
+                                     ('scene-directions', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -248,6 +249,28 @@ class LoadingTraceTests(unittest.TestCase):
             self.assertEqual(frames['offscreenDraws'],1)
             self.assertEqual(frames['firstOffscreenDraw'],dict(width=640,height=480,mip=0,
                 opaque=False,primitives=38,indexSize=2,strip=True,viewport=[0,0,640,480,0,1]))
+
+    def test_scene_dispatch_and_vector_imports(self):
+        report=recorded('scene-directions')
+        loading=report['menuFrame']['loading']
+        check_loading_samples(loading,runtime=True)
+        check_pending_reads(loading)
+        for stage,method,caller in [('scene-dispatch','TransformNormal','0x871a9b'),
+                                    ('scene-directions','TransformCoord','0x871405')]:
+            local=json.loads((REPORT/f'{stage}-local-trace.json').read_bytes())
+            self.assertEqual(local['wasmSha256'],report['engine']['wasmSha256'])
+            stop=local['stop']
+            self.assertEqual(stop['reason'],'unimplemented')
+            self.assertEqual(stop['symbol'],'d3dx9_27.dll!D3DXVec3'+method)
+            self.assertEqual(stop['returnPC'],caller)
+            self.assertEqual(stop['copies'],7)
+            self.assertGreaterEqual(local['frames']['offscreenDraws'],1)
+
+        after=json.loads((REPORT/'scene-coordinates-local-trace.json').read_bytes())
+        self.assertEqual(after['wasmSha256'],report['engine']['wasmSha256'])
+        self.assertEqual(after['stop']['symbol'],'@com!IDirect3DDevice9#86.reserved86')
+        self.assertEqual(after['stop']['returnPC'],'0x6d606c')
+        self.assertEqual(after['stop']['reason'],'unimplemented COM method')
 
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())

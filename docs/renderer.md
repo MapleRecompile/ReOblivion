@@ -824,3 +824,15 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [本地新游戏跟踪](../reports/tes4-1.0.228-cb6aa2fb/offscreen-draw-local-trace.json)使用原版 1.0.228、Check.esp 和模拟显示，记录了 25 次世界特效不可用、7 次成功表面复制和一次离屏绘制。该绘制使用 640×480 的第 0 级，16 位索引和包含 38 个三角形的条带。线程 1 随后在 00872621 跳到 0087302E。栈上的第一个值不是返回地址。0087260B 从栈偏移 0x14 读到 96，经 00873FB0 的字节映射得到 71，再从 00873C74 的第 71 项（从零计）取得目标地址。
 
 [改动前](../reports/tes4-1.0.228-cb6aa2fb/distance-scale-streamed.json)和[改动后](../reports/tes4-1.0.228-cb6aa2fb/offscreen-draw-streamed.json)分别用本机 HTTP 分块服务验证同一 Wasm 的前 16 个加载帧。后一次 7,341 ms 内收到 10,686,815 B，最大单次 Range 为 128 KiB，100 ms 和 1 s 的峰值分别为 320 KiB 和 2,052,608 B。异步等待共 3,579.4 ms，开始等待时只有纹理、只有网格、有多类读取、没有待处理读取分别占 964.6、962.0、1,647.8 和 5.0 ms。这些分组不证明等待由对应资源引起。最后两个提交间隔共 5,017.9 ms，执行本身占 2,272.4 ms。浏览器尚未运行到这次场景绘制，仍需单独验证真实 R2 和游玩帧率。
+
+### 场景分派和向量变换
+
+[分派测试](../tests/host/scene_dispatch.mjs)覆盖 415 个有效输入、紧邻上界的值和两种高位为 1 的值。207 个目标中，最后一个与越界路径共享 00873C5D。输入 96 的分支把四个参数和 ECX 传给 008ED080。导出器在场景代码可达后检查上下界、完整表摘要和指令边界，确认没有新的直接跳转绕过比较。
+
+[分派修复后](../reports/tes4-1.0.228-cb6aa2fb/scene-dispatch-local-trace.json)第一次停在 00871A96 调用的 D3DXVec3TransformNormal。[方向变换修复后](../reports/tes4-1.0.228-cb6aa2fb/scene-directions-local-trace.json)走完两次方向变换和归一化，进入 00871400 调用的 D3DXVec3TransformCoord。[Wasm 测试](../tests/host/d3dx_rotation.mjs)分别验证了原版方向循环和坐标调用点，包括返回指针、栈平衡、平移和透视除法。[宿主测试](../tests/host/d3dx_math.test.mjs)另测输入输出重叠、零长度和缓冲区边界。
+
+[同版 Wasm 的 Chrome 采样](../reports/tes4-1.0.228-cb6aa2fb/scene-directions-streamed.json)在补坐标变换之前记录。385,161 个基本块，343 个编译单元。前 16 个加载帧 7,376 ms 到达 10,555,743 B，最大 Range 128 KiB，100 ms 峰值 348,672 B，1 s 峰值 2,116,967 B。最后两个提交间隔共 5,211.8 ms，执行 2,536.8 ms，异步等待 2,670.8 ms。样本使用本地 HTTP 和 640×480，未覆盖后续世界场景。
+
+### 当前停止点
+
+[坐标变换修复后](../reports/tes4-1.0.228-cb6aa2fb/scene-coordinates-local-trace.json)线程 1 在 006D6066 通过设备表偏移 0x158 调用第 86 号槽 CreateVertexDeclaration，返回点 006D606C。当前宿主记录为 reserved86。原版在 006D6015 开始按 8 字节步长写入结束元素，流号 0xFF、类型 0x11，元素数组来自对象偏移 0x2C，输出位于偏移 0x30。下一步按同工作区的 `retro-gaming-site/glbridge/d3d9proxy/d3d9_proxy.c` 中 `device_create_vertex_declaration` 核对声明长度、结束标记、复制和引用计数，再接入设备绑定及 WebGPU 顶点布局。
