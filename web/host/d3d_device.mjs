@@ -1,3 +1,4 @@
+import {declarationFactory} from './d3d_declaration.mjs';
 import {indexedDraw} from './d3d_draw.mjs';
 import {bufferFactory} from './d3d_buffer.mjs';
 import {shaderFactory} from './d3d_shader.mjs';
@@ -28,6 +29,7 @@ const deviceSlots=slots(119,{
   68:['GetSamplerState',4],69:['SetSamplerState',4],
   75:['SetScissorRect',2],76:['GetScissorRect',2],
   81:['DrawPrimitive',4],82:['DrawIndexedPrimitive',7],
+  86:['CreateVertexDeclaration',3],87:['SetVertexDeclaration',2],88:['GetVertexDeclaration',2],
   89:['SetFVF',2],90:['GetFVF',2],91:['CreateVertexShader',3],
   100:['SetStreamSource',5],101:['GetStreamSource',5],104:['SetIndices',2],105:['GetIndices',2],
   106:['CreatePixelShader',3],118:['CreateQuery',3]
@@ -47,7 +49,8 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
   const shaders=shaderFactory(com);
   const buffers=bufferFactory(com,reserve,profile);
   const {get,put,span,retain,drop}=com;
-  let target,state,live=0,fvf=0;
+  const declarations=declarationFactory(com,profile);
+  let target,state,live=0;
   function attach(display) {
     if (target || !['resize','clear','present','lost','close'].every(k=>typeof display?.[k]==='function'))
       throw Error('invalid display attachment');
@@ -140,15 +143,16 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if (target.lost()) return lost;
           if (depth && color && (color.width!==params[0] || color.height!==params[1]))
             return {pending:'D3D9 depth draw extent'};
-          return indexedDraw(target,buffers,textures,state,fvf,depth,color,args);
+          return indexedDraw(target,buffers,textures,state,declarations.layout(),depth,color,args);
         case 'SetTexture': return target.lost()?lost:textures.bind(a,b);
         case 'SetStreamSource': return target.lost()?lost:buffers.bind(a,b,c,d);
         case 'SetIndices': return target.lost()?lost:buffers.bind(-1,a);
-        case 'SetFVF':
-          if (a!==0x102 && a!==0x112 && a!==0x152) return {pending:'unsupported D3D9 vertex format'};
-          fvf=a;
-          return 0;
-        case 'GetFVF': case 'GetStreamSource': case 'GetIndices': return invalid;
+        case 'CreateVertexDeclaration': return target.lost()?lost:declarations.create(live,a,b,frame);
+        case 'SetVertexDeclaration': return target.lost()?lost:declarations.bind(a);
+        case 'GetVertexDeclaration': return declarations.read(live,a,frame);
+        case 'SetFVF': return target.lost()?lost:declarations.setFVF(a);
+        case 'GetFVF': return write(a,[declarations.fvf()],frame);
+        case 'GetStreamSource': case 'GetIndices': return invalid;
         case 'CreateVertexBuffer': return buffers.create(live,target,false,args,frame);
         case 'CreateIndexBuffer': return buffers.create(live,target,true,args,frame);
         case 'CreateTexture': return textures.create(live,target,args,frame);
@@ -192,7 +196,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           state=deviceState(com,next[0],next[1]);
           textures.clearBindings();
           buffers.clearBindings();
-          fvf=0;
+          declarations.bind(0);
           buffers.evict();
           textures.evict();
           params=next;
@@ -231,7 +235,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     live=com.make(device,run,()=>{
       textures.clearBindings();
       buffers.clearBindings();
-      fvf=0;
+      declarations.bind(0);
       live=0;
       state=undefined;
       target.close();
@@ -245,5 +249,5 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     if (!live || live!==device || !target || target.lost()) return invalid;
     return textures.create(live,target,args,frame,initialize);
   }
-  return {create,attach,loadTexture,copySurface:textures.copySurface,drawSnapshot:()=>state?.snapshot(),stateStats:()=>state && {...state.stats(),...state.lighting(),fvf,bindings:buffers.bound()},bufferStats:buffers.stats,textureStats:textures.stats,shaderStats:shaders.stats};
+  return {create,attach,loadTexture,copySurface:textures.copySurface,drawSnapshot:()=>state?.snapshot(),stateStats:()=>state && {...state.stats(),...state.lighting(),fvf:declarations.fvf(),bindings:buffers.bound()},bufferStats:buffers.stats,textureStats:textures.stats,shaderStats:shaders.stats};
 }

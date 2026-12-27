@@ -1116,3 +1116,108 @@ test('indexed draws follow RT0 mip and reject feedback or incompatible depth',()
   assert.equal(packets[1].image.texture,texture);
   assert.equal(dev(42),0);
 });
+
+const positionUV=[0,0,0,0,2,0,0,0, 0,0,12,0,1,0,5,0, 255,0,0,0,17,0,0,0];
+test('declarations copy guest elements, expose counts and survive public release while bound',()=>{
+  const {dev,get,put,guest,call,events}=bufferFixture();
+  const src=p+65,dst=p+128,n=out+8;
+  guest.set(positionUV,src);
+  assert.equal(dev(86,src,out+4),0);
+  const ptr=get(out+4);
+  guest.fill(0xcc,src,src+24);
+  guest.set(Buffer.from('9cc513ddfa369840a8fbc7ed39dc8546','hex'),dst);
+  assert.equal(call(ptr,0,[dst,n]).eax,0);
+  assert.equal(get(n),ptr);
+  assert.equal(call(ptr,2,[]).eax,1);
+  assert.equal(call(ptr,3,[n]),0);
+  assert.equal(get(n),get(out));
+  assert.equal(dev(2).eax,2);
+  assert.equal(call(ptr,4,[0,n]),0);
+  assert.equal(get(n),3);
+  put(n,0);
+  assert.equal(call(ptr,4,[dst,dst+22]),invalid);
+  assert.equal(call(ptr,4,[dst,n]),0);
+  assert.deepEqual([...guest.slice(dst,dst+24)],positionUV);
+  assert.equal(get(n),3);
+  assert.equal(dev(87,ptr),0);
+  assert.equal(dev(87,get(out)),invalid);
+  assert.equal(dev(88,n),0);
+  assert.equal(get(n),ptr);
+  assert.equal(call(ptr,2,[]).eax,1);
+  assert.equal(call(ptr,2,[]).eax,0);
+  assert.equal(dev(87,ptr),invalid);
+  assert.equal(dev(88,n),0);
+  const again=get(n);
+  assert.equal(call(again,4,[src,n]),0);
+  assert.deepEqual([...guest.slice(src,src+24)],positionUV);
+  assert.equal(call(again,2,[]).eax,0);
+  assert.equal(dev(2).eax,0);
+  assert.equal(events.at(-1),'close');
+});
+
+test('declarations bound the scan to 64 elements and protect guest call frames',()=>{
+  const {dev,guest,call,get,put}=bufferFixture();
+  const src=p+64,dst=out+4;
+  put(dst,123);
+  guest.fill(0,src,src+8*66);
+  guest.set(positionUV.slice(-8),src+65*8);
+  assert.equal(dev(86,src,dst),invalid);
+  assert.equal(dev(86,0x50000-8,dst),invalid);
+  assert.equal(dev(86,0,dst),invalid);
+  guest.set(positionUV.slice(-8),src+64*8);
+  assert.equal(call(get(out),86,[src,dst],1,{start:src+511,end:src+513}),invalid);
+  assert.equal(dev(86,src,src+510),invalid);
+  for (const [offset,value,hr=invalid] of [[0,8],[2,1,0x80004005],[4,17,0x80004005],
+      [4,18],[5,1],[6,14],[7,16]]) {
+    guest[src+offset]=value;
+    assert.equal(dev(86,src,dst),hr);
+    guest[src+offset]=0;
+  }
+  assert.equal(get(dst),123);
+  assert.equal(dev(86,src,dst),0);
+  assert.equal(call(get(dst),4,[0,dst+4]),0);
+  assert.equal(get(dst+4),65);
+});
+
+test('FVF and explicit layouts switch independently and reset clears the current declaration',()=>{
+  const {dev,call,guest,get,target}=bufferFixture();
+  const dst=out+4;
+  assert.equal(dev(89,258),0);
+  assert.equal(dev(90,dst),0);
+  assert.equal(get(dst),258);
+  assert.equal(dev(88,dst),0);
+  const fvf=get(dst);
+  assert.equal(call(fvf,4,[p+80,dst]),0);
+  assert.deepEqual([...guest.slice(p+80,p+104)],positionUV);
+  assert.equal(dev(26,80,520,258,0,out+8,0),0);
+  assert.equal(dev(27,12,0,101,1,out+12,0),0);
+  assert.equal(dev(100,0,get(out+8),0,20),0);
+  assert.equal(dev(104,get(out+12)),0);
+  for (const [key,value] of [[1,2],[2,0],[5,0]]) assert.equal(dev(67,0,key,value),0);
+  let draws=0;
+  target.drawIndexed=()=>{draws++;return 0;};
+  assert.equal(dev(41),0);
+  for (const stream of [0,1]) {
+    guest[p+88]=stream;
+    assert.equal(dev(86,p+80,dst),0);
+    assert.equal(dev(87,get(dst)),0);
+    assert.equal(call(get(dst),2,[]).eax,0);
+    assert.equal(dev(90,dst),0);
+    assert.equal(get(dst),0);
+    const result=dev(82,4,0,0,4,0,2);
+    if (stream) assert.match(result.pending,/layout/);
+    else assert.equal(result,0);
+  }
+  assert.equal(draws,1);
+  assert.equal(dev(42),0);
+  for (const i of [8,12]) assert.equal(call(get(out+i),2,[]).eax,0);
+  assert.equal(dev(87,fvf),0);
+  assert.equal(dev(90,dst),0);
+  assert.equal(get(dst),258);
+  assert.equal(dev(16,p),0);
+  assert.equal(dev(88,dst),0);
+  assert.equal(get(dst),0);
+  assert.equal(dev(87,fvf),0);
+  assert.equal(dev(87,0),0);
+  assert.equal(call(fvf,2,[]).eax,0);
+});
