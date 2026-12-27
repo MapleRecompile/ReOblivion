@@ -27,9 +27,11 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
     check(p.color);
     const i=sequence.length;
     if (i===5) {
-      if (submitted || fixed!==1 || !throughPass || !(p.stride===72 || (firstPass && p.stride===88)) || p.indexSize!==2 ||
-          !p.primitives || p.images.map(i=>i.s.index).join()!=='0,1,4')
-        throw Error('unexpected scene pass draw '+tail.draws);
+      const number=firstPass?44+tail.draws:6+tail.draws;
+      const samplers=number<66?'0,1,4':p.ps.result.reflection.samplers.map(s=>s.index).join();
+      if (submitted || fixed!==1 || !throughPass || (p.stride!==72 && !(number>=66 && p.stride===88)) ||
+          p.indexSize!==2 || !p.primitives || p.images.map(i=>i.s.index).join()!==samplers)
+        throw Error('unexpected scene pass draw '+JSON.stringify([number,p.stride,p.primitives,p.indexSize]));
       if (!tail.draws && !tail.retries) copy(0);
       const status=draw.call(target,p);
       if (status?.pending==='io') tail.retries++;
@@ -48,6 +50,14 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
           const row=stage.get(p.ps);
           row.draws++;
           row.primitives+=p.primitives;
+          if (p.blend) {
+            row.blended=(row.blended??0)+1;
+            row.firstBlend??={...p.blend,base:p.base,write:p.write,mask:p.mask,primitives:p.primitives,draw:number};
+          }
+          if (p.compare!==4) {
+            const depth=row.depthTests??={};
+            depth[p.compare]=(depth[p.compare]??0)+1;
+          }
         }
         if (tail.draws===(firstPass?drawCount-43:38)) copy(bytes);
       }

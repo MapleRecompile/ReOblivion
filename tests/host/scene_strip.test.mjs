@@ -43,7 +43,7 @@ function fixture(t,throughList=false,throughPass=false,drawCount=0) {
     assert.equal(target.drawProgrammable,draw);
     assert.ok(destroyed);
   });
-  const packet={color,strip:true,stride:72,indexSize:2,primitives:109,base:0,offset:0,start:0,
+  const packet={color,strip:true,compare:4,stride:72,indexSize:2,primitives:109,base:0,offset:0,start:0,
     images:[0,1,4].map(index=>({s:{index},image:{layout:{format:22,width:16,height:16}}}))};
   scene.clear(7,clear,1,0,color);
   scene.fixed({color,strip:true,primitives:38});

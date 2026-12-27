@@ -463,6 +463,25 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual([programs[2][k] for k in ('vs','ps')],local['frames']['simulated']['nextHashes'])
         self.assertEqual(local['stop']['returnPC'],'0x6cc1f8')
 
+    def test_blended_materials(self):
+        report=recorded('scene-118')
+        frame=report['menuFrame']
+        check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=118)
+        check_loading_samples(frame['loading'],runtime=True)
+        check_pending_reads(frame['loading'],frame['scene'])
+        programs=frame['scene']['extra']['programs']
+        local=json.loads((REPORT/'depth-equal-local-trace.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'],local['wasmSha256'])
+        stats=local['frames']['simulated']
+        self.assertEqual(programs[-1]['firstBlend'],stats['firstBlend'])
+        self.assertEqual(programs[-1]['depthTests'],{'3':1})
+        self.assertEqual(programs[-1]['blended'],2)
+        self.assertEqual(programs[-1]['primitives'],109+24)
+        for link in stats['cpuLinks']:
+            if link['first']>116: continue
+            row=next(p for p in programs if p['first']==link['first'])
+            self.assertEqual({k:row[k] for k in link},link)
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]
