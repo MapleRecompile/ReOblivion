@@ -320,7 +320,18 @@ class GapScan(unittest.TestCase):
             with self.subTest(stride=target),self.assertRaises(ValueError):
                 key_array_releases(SimpleNamespace(data=data),ins)
 
-        from tools.analyze.aot_virtuals import member_releases, vector_members
+        from tools.analyze.aot_virtuals import member_releases, vector_members, record_iterator
+        self.assertEqual(record_iterator(image,ins),{0x426f40:0x427c58})
+        self.assertIn(0x426f40,starts)
+        for at in (0x427c58,0x427c5f,0x427841,0x4279b7,0x4279fc,0x4279ff):
+            with self.subTest(site=at),self.assertRaises(ValueError):
+                record_iterator(image,lambda r:('nop','') if r==at else ins(r))
+        for at in (0x426f68,0x426f71,0x426f95,0x426fa4):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(offset=at),self.assertRaises(ValueError):
+                record_iterator(SimpleNamespace(data=data),ins)
+
         seed=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_bytes())
                   if r['kind']=='vector-members')
         callbacks=vector_members(image,seed,ins)

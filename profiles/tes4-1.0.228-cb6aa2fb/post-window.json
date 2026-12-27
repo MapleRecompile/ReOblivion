@@ -2759,5 +2759,9 @@
       ["0x006245E4", "0x0015F41D", [0, 1, 19, 21]]
     ],
     "sha256": "bbfbf0998ddc492ac2664897c436a71aa20b061e7910d6be4b2bab125f3d12b2"
+  },
+  {
+    "kind": "record-iterator",
+    "evidence": "00827C50 passes 00826F40 as argument three. Both iterator paths call [ebp+16], clean up three arguments, and use the returned record pointer."
   }
 ]

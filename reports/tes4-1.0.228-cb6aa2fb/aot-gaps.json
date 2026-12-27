@@ -1,18 +1,18 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "7198768a406629ffa956f8c563cdfa4b3691e71679abf0034bb8157808546c70",
+  "sourceMapSha256": "3ed58c7b5f1f44e0252fa4d7dc782d1359726f14f5b878a157f9b68202b4cd2d",
   "totals": {
-    "blocks": 412531,
+    "blocks": 412537,
     "directEdgeGaps": 0,
-    "indirectSites": 30113,
+    "indirectSites": 30115,
     "traps": 10,
     "resumableCpuQueries": 447,
     "guardedSwitchesWithGaps": 0,
     "missingSwitchTargets": 0,
     "missingResourceCallbacks": 0,
     "globalCallbackSlots": 0,
-    "callbackGroupsWithDispatch": 1,
-    "missingCallbackCandidates": 1,
+    "callbackGroupsWithDispatch": 0,
+    "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
     "tablesWithGaps": 399,
     "missingVirtualCandidates": 1047,
@@ -741,7 +741,7 @@
       ]
     }
   ],
-  "wasmSha256": "f832cfd9fad0c178905280b1834d792a65e883595af37e5a4f971910db3fa96f",
+  "wasmSha256": "da75f4336c370cfbef89064e345ba45b953c11fcddf282c2a1faf67808e26d8a",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",

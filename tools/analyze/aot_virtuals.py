@@ -462,3 +462,20 @@ def vector_members(image,seed,ins):
             entries[target]=site
     require(digest.hexdigest()==seed['sha256'],'changed vector sites or members')
     return entries
+
+
+def record_iterator(image,ins):
+    """The wrapper passes one callback as the iterator's third cdecl argument."""
+    require([ins(p) for p in (0x427c50,0x427c54,0x427c58,0x427c5d,0x427c5e,0x427c5f,
+                              0x427c64,0x427840,0x427841)]==[
+        ('mov','eax, dword ptr [esp + 8]'),('mov','ecx, dword ptr [esp + 4]'),
+        ('push','0x826f40'),('push','eax'),('push','ecx'),('call','0x827840'),
+        ('add','esp, 0xc'),('push','ebp'),('mov','ebp, esp')],'changed record iterator')
+    for pc in (0x4279b7,0x4279f9):
+        require([ins(pc+i) for i in (0,3,6)]==[
+            ('call','dword ptr [ebp + 0x10]'),('add','esp, 0xc'),('mov','esi, eax')],
+            'changed record callback dispatch')
+    require(hashlib.sha256(image.data[0x426f40:0x426fa5]).hexdigest()==
+            '0ac34990ede55bdd6ece908d5365dc265ac8432c168d63ed9d4b23406491a5c9',
+            'changed record advance or handler call')
+    return {0x426f40:0x427c58}
