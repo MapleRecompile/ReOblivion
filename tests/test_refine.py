@@ -4024,6 +4024,32 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_secondary_pass(self):
+        from tools.export.refine import secondary_pass
+        image,_,_=pe.load()
+        starts=[0x4a6b3f,0x4a6cda]
+        mapping={pe.hx(r):dict(endRva=pe.hx(end)) for r,end in zip(starts,[0x4a6b6e,0x4a6cf8])}
+        def verify(im,direct=()):
+            found=[]
+            graph=SimpleNamespace(sizes=bytearray(0x4a7205),leaders=bytearray(0x4a7205),
+                add=lambda r,*_:found.append(r),walk=lambda:None,direct=direct)
+            secondary_pass(im,graph,original_instructions(im,starts,mapping))
+            return found
+        for at in (0x4a6b42,0x4a6b45,0x4a6b49,0x4a6b4f,0x4a6b56,0x4a6b59,0x4a6b5b,
+                   0x4a6b63,0x4a6b6a,0x4a6cdb,0x4a6ce0,0x4a6ce5,0x4a6ced,0x4a6cf4,
+                   0x4a706c,0x4a70a0,0x4a70df,0x4a70e0,0x4a7110,0x4a7204):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        for target in (0x4a6b60,0x4a6cea):
+            with self.assertRaisesRegex(ValueError,'unguarded'):
+                verify(image,[target])
+        found=verify(image)
+        self.assertEqual(len(set(found)),24)
+        self.assertEqual(found[4],0x4a6ba6)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_scene_pass(self):
         from tools.export.refine import scene_pass
         image,_,_=pe.load()

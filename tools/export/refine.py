@@ -1040,6 +1040,36 @@ def actor_values(image,graph,ins):
             graph.add(r,'actor-values',0x10f547)
 
 
+def secondary_pass(image,g,ins):
+    # Signed split at 148, then independent unsigned guards. Both sparse
+    # ranges share the same fallback to the main renderer.
+    require([ins(r) for r in (0x4a6b3f,0x4a6b43,0x4a6b48,0x4a6b4e,0x4a6b54,0x4a6b57,
+             0x4a6b5a,0x4a6b60,0x4a6b67,0x4a6cda,0x4a6cdf,0x4a6ce4,0x4a6cea,0x4a6cf1)]==[
+        ('mov','eax, dword ptr [esp + 0x18]'),('cmp','eax, 0x94'),('jg','0x8a6cda'),
+        ('je','0x8a6cbe'),('add','eax, -0x4e'),('cmp','eax, 0x3f'),('ja','0x8a6fdf'),
+        ('movzx','eax, byte ptr [eax + 0x8a70a0]'),('jmp','dword ptr [eax*4 + 0x8a706c]'),
+        ('add','eax, 0xffffff66'),('cmp','eax, 0xf4'),('ja','0x8a6fdf'),
+        ('movzx','edx, byte ptr [eax + 0x8a7110]'),('jmp','dword ptr [edx*4 + 0x8a70e0]')],
+        'bad secondary pass guard')
+    for site,limit,table,remap,end,digest in (
+            (0x4a6b67,0x4a6cbe,0x4a706c,0x4a70a0,0x4a70e0,
+             '6a2cccba7807b9323a00e4166ec399be5e39025f0076428bd520426199dc769f'),
+            (0x4a6cf1,0x4a6df5,0x4a70e0,0x4a7110,0x4a7205,
+             '18a13c52f6810d87fa2a17679ab657fcea18ac2ecd85498d210b696f49b28ce1')):
+        targets=[word(image.data,r)-BASE for r in range(table,remap,4)]
+        require(not any(g.sizes[table:end]) and not any(g.leaders[table:end]) and
+                set(image.data[remap:end])==set(range(len(targets))) and
+                len(set(targets))==len(targets) and targets[-1]==0x4a6fdf and
+                all(site+7<=r<limit for r in targets[:-1]) and
+                hashlib.sha256(image.data[table:end]).hexdigest()==digest,'bad secondary pass tables')
+        g.sizes[table:end]=bytes([TABLE])*(end-table)
+        for r in targets:
+            g.add(r,'secondary-pass',site)
+    g.walk()
+    require(not any(0x4a6b57<r<=0x4a6b67 or 0x4a6cdf<r<=0x4a6cf1 for r in g.direct),
+            'unguarded secondary pass')
+
+
 def scene_pass(image,g,ins):
     # Rebase the pass ID by 76. JA rejects underflow as well as IDs above 296.
     require([ins(r) for r in (0x4a3a25,0x4a3a29,0x4a3a2c,0x4a3a31,0x4a3a37,0x4a3a3e)]==[
@@ -1586,6 +1616,9 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x002D4C6E','unexpected vertex channel switch')
             approved_switches.add(0x2d4c6e)
             continue
+        if seed['kind']=='secondary-pass':
+            require(seed['sourceRva']=='0x004A6B67','unexpected secondary pass switch')
+            continue
         if seed['kind']=='scene-pass':
             require(seed['sourceRva']=='0x004A3A3E','unexpected scene pass switch')
             continue
@@ -1918,6 +1951,8 @@ def extend(image,mapping,seeds):
         alpha_compare(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
     if any(s['kind']=='scene-pass' for s in seeds):
         scene_pass(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
+    if any(s['kind']=='secondary-pass' for s in seeds):
+        secondary_pass(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
     if any(s['kind']=='shader-parameters' for s in seeds):
         shader_parameters(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
     require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')

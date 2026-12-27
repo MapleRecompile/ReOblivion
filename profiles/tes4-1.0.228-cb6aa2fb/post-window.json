@@ -1870,5 +1870,10 @@
     "kind": "scene-pass",
     "sourceRva": "0x004A3A3E",
     "evidence": "After 43 simulated draws, stack selector 98 at ESP+20 indexes byte 22 at 008A4374. Entry 8 of 008A4280 selects 008A3B0A and calls 0091BEF0. The unsigned range check permits selectors 76..296."
+  },
+  {
+    "kind": "secondary-pass",
+    "sourceRva": "0x004A6B67",
+    "evidence": "At ESP+24 selector 100 maps to index 4 and 008A6BA6. The split at 148 protects two sparse ranges 78..141 and 154..398. Both tables default to 008A6FDF."
   }
 ]
