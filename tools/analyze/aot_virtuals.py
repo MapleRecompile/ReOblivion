@@ -633,3 +633,46 @@ def scene_releases(image,rows,ins):
             require(q in entries,'missing aligned table restore')
         entries[q]=p
     return entries
+
+
+def restored_table_slots(image,rows,ins):
+    """Require independent construction, destruction and table-boundary evidence."""
+    from tools.analyze.renderer import verify_destructor, deleting_destructor as cleanup
+    data=image.data
+    digest=hashlib.sha256()
+    entries={}
+    previous_end=0
+
+    def store(p,t):
+        op,arg=ins(p)
+        require(op=='mov' and re.fullmatch(r'dword ptr \[e\w\w(?: \+ 0x[0-9a-f]+)?\], '+hex(t+BASE),arg),
+                'missing restored table store')
+        size=next(image.md.disasm_lite(data[p:p+15],p+BASE))[1]
+        digest.update(struct.pack('<I',p))
+        digest.update(data[p:p+size])
+
+    for table,source,count,slots,fence in rows:
+        t,p=int(table,16),int(source,16)
+        require(t>=previous_end and not t%4 and 2<=count<=256 and inside(RDATA,t,4*(count+1)) and
+                slots and slots==sorted(set(slots)) and 0<slots[0]<=slots[-1]<count,
+                'invalid restored table range')
+        previous_end=end=t+count*4
+        store(p,t)
+        if inside(TEXT,word(data,end)-BASE):
+            require(fence,'unbounded restored table')
+            store(int(fence,16),end)
+        else:
+            require(fence is None,'unexpected table fence')
+        methods=[word(data,t+i*4)-BASE for i in range(count)]
+        require(all(not q%16 and inside(TEXT,q,16) for q in methods),'invalid restored table method')
+        verify_destructor(image,methods[0],BASE+t)
+        start=cleanup(image,methods[0])
+        require(not start<=p<start+64,'store repeats destructor evidence')
+        digest.update(struct.pack('<III',t,count,len(slots)))
+        digest.update(data[t:end+4])
+        for i in slots:
+            q=methods[i]
+            digest.update(struct.pack('<I',i))
+            digest.update(data[q:q+16])
+            entries.setdefault(q,p)
+    return entries,digest.hexdigest()

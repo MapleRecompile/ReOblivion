@@ -37,8 +37,8 @@ for (const [guard,site] of sites) {
     unique.add(expected);
   }
 }
-assert.equal(cases,3649);
-assert.equal(unique.size,1290);
+assert.equal(cases,3714);
+assert.equal(unique.size,1306);
 // Include the original prelude, CMP, MOV byte and unsigned JA. Check
 // the stack write even on the out-of-range branches, stopping at each arm.
 for (const [start,count,slot,selector,fallback,table] of [

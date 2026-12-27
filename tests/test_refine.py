@@ -1718,6 +1718,37 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_restored_table_slots(self):
+        from tools.analyze.aot_virtuals import restored_table_slots
+        from tools.analyze.renderer import deleting_destructor
+        from tools.analyze.evidence import word
+        image,_,_=pe.load()
+        batch=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                   if r['kind']=='restored-table-slots')
+        rows=batch['tables']
+        def check(items,im=image):
+            starts=sorted({int(x,16) for r in items for x in (r[1],r[4]) if x})
+            mapping={pe.hx(p):dict(endRva=pe.hx(p+15)) for p in starts}
+            return restored_table_slots(im,items,original_instructions(im,starts,mapping))
+        entries,digest=check(rows)
+        self.assertEqual((len(rows),len(entries),digest),(46,153,batch['sha256']))
+        t,p,n,slots,fence=next(r for r in rows if r[4])
+        a=int(t,16)
+        cleanup=deleting_destructor(image,word(image.data,a)-pe.BASE)
+        store=next(pc-pe.BASE for pc,_,op,arg in image.md.disasm_lite(
+            image.data[cleanup:cleanup+64],cleanup+pe.BASE)
+            if op=='mov' and arg.endswith(', '+hex(a+pe.BASE)))
+        for row in ([t,p,n,slots,None],[t,p,n,[0],fence],[t,p,n,slots*2,fence],
+                    [t,pe.hx(store),n,slots,fence],[t,p,n,slots,p],[t,p,n,[n],fence]):
+            with self.subTest(row=row),self.assertRaises(ValueError):
+                check([row])
+        for addr in (a,a+4*slots[0],int(p,16),int(fence,16),store):
+            data=bytearray(image.data)
+            data[addr]^=1
+            with self.subTest(at=hex(addr)),self.assertRaises(ValueError):
+                check([[t,p,n,slots,fence]],SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_exterior_string_entry(self):
         from tools.analyze.renderer import exterior_string_entry
         image,_,_=pe.load()

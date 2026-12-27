@@ -1856,7 +1856,7 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
             four_receivers(image,g,original_instructions(image,starts,mapping))
             continue
-        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','havok-deleting-batch','array-destructors','wave-io','key-array-releases','reversed-collectors','havok-restored-constraints','havok-simulation-scratch','havok-ray-visitor','havok-force-controller','global-callbacks','single-slot-releases','member-releases','vector-members','record-iterator','reviewed-scene-slots','shader-property-slots','map-releases','ni-type-slots','scene-releases','quest-replies','sky-texture-replies','sort-comparators'):
+        if seed['kind'] in ('reviewed-switch-batch','restored-table-slots','message-replies','reviewed-virtual-batch','havok-deleting-batch','array-destructors','wave-io','key-array-releases','reversed-collectors','havok-restored-constraints','havok-simulation-scratch','havok-ray-visitor','havok-force-controller','global-callbacks','single-slot-releases','member-releases','vector-members','record-iterator','reviewed-scene-slots','shader-property-slots','map-releases','ni-type-slots','scene-releases','quest-replies','sky-texture-replies','sort-comparators'):
             batches.append(seed)
             continue
         if seed['kind']=='guarded-switches':
@@ -2242,6 +2242,15 @@ def extend(image,mapping,seeds):
                     g.add(target,batch['kind'],int(batch['sourceRva'],16))
                 g.walk()
                 require(not forbidden.intersection(g.direct),'Havok path bypasses switch guard')
+                continue
+            if batch['kind']=='restored-table-slots':
+                from tools.analyze.aot_virtuals import restored_table_slots
+                entries,digest=restored_table_slots(image,batch['tables'],ins)
+                require(entries and digest==batch['sha256'],'changed restored table evidence')
+                for target,source in entries.items():
+                    g.add(target,batch['kind'],source)
+                g.walk()
+                require(not forbidden.intersection(g.direct),'restored table bypasses switch guard')
                 continue
             if batch['kind']=='reviewed-virtual-batch':
                 from tools.analyze.aot_virtuals import extend_virtuals

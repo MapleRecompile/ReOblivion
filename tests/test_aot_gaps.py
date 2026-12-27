@@ -376,10 +376,16 @@ class GapScan(unittest.TestCase):
                 group=[verify(image,int(a,16),int(b,16),ins) for a,b in seed['guardsAndSites']]
                 self.assertEqual(fingerprint(image,group),seed['sha256'])
                 batch.extend(group)
+        from tools.analyze.aot_virtuals import restored_table_slots
+        restored=next(s for s in json.loads((pe.CONFIG/'post-window.json').read_bytes())
+                      if s['kind']=='restored-table-slots')
+        methods,digest=restored_table_slots(image,restored['tables'],ins)
+        self.assertEqual(digest,restored['sha256'])
+        self.assertFalse(set(methods)-set(starts))
         targets={t for row,_ in batch for t in row['targets']}
-        self.assertEqual(len(targets),1290)
+        self.assertEqual(len(targets),1306)
         self.assertIn(0x26f5e,targets)
-        self.assertEqual(sum(row['count'] for row,_ in batch),3649)
+        self.assertEqual(sum(row['count'] for row,_ in batch),3714)
         from tools.analyze.aot_switches import fixed_index_edge
         fixed_index_edge(ins,mapping)
         for changed in (0x2ac8,0x2acd,0x2ab5,0x2aba):
