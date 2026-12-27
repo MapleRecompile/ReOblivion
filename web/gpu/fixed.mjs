@@ -8,7 +8,8 @@ struct State {
   world:mat4x4f, view:mat4x4f, projection:mat4x4f,
   diffuse:vec4f, viewport:vec4f,
   ambient:vec4f, direct:vec4f, emissive:vec4f, toward:vec4f, normalMatrix:mat3x3f,
-  secondDirect:vec4f, secondToward:vec4f
+  secondDirect:vec4f, secondToward:vec4f,
+  uvAxes:vec4f, uvOffset:vec4f
 }
 @group(0) @binding(0) var<uniform> state:State;
 @group(1) @binding(0) var source:texture_2d<f32>;
@@ -18,7 +19,8 @@ fn project(position:vec3f,uv:vec2f,color:vec4f)->Vertex {
   let world=state.world*vec4f(position,1.);
   let clip=state.projection*(state.view*world);
   // D3D9 pixel centers are at integer window coordinates.
-  return Vertex(vec4f(clip.xy+vec2f(1.,-1.)*clip.w/state.viewport.zw,clip.zw),uv,color);
+  let tex=uv.x*state.uvAxes.xy+uv.y*state.uvAxes.zw+state.uvOffset.xy;
+  return Vertex(vec4f(clip.xy+vec2f(1.,-1.)*clip.w/state.viewport.zw,clip.zw),tex,color);
 }
 @vertex fn vs(@location(0) position:vec3f,@location(1) uv:vec2f)->Vertex {
   return project(position,uv,state.diffuse);
@@ -50,7 +52,7 @@ fn shade(position:vec3f,uv:vec2f,normal:vec3f,color:vec4f)->Vertex {
 const comparisons=[null,'never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
 
 export function fixedRenderer(device) {
-  const pipelines=new Map(),renderViews=new WeakMap(),data=new Float32Array(92);
+  const pipelines=new Map(),renderViews=new WeakMap(),data=new Float32Array(100);
   const uniform=device.createBuffer({size:data.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   const module=device.createShaderModule({code});
   const samplers=new Map();
@@ -113,8 +115,14 @@ export function fixedRenderer(device) {
       if (lighting.second) {
         data.set(lighting.second.direct,84);
         data.set(lighting.second.toward,88);
-      } else data.fill(0,84);
+      } else data.fill(0,84,92);
     }
+    // D3DTTFF_COUNT2 with a two-component vertex attribute uses
+    // (u,v,1) and the first two columns of the stage-zero matrix.
+    const uv=packet.textureTransform;
+    data[92]=uv?.[0]??1;data[93]=uv?.[1]??0;
+    data[94]=uv?.[4]??0;data[95]=uv?.[5]??1;
+    data[96]=uv?.[8]??0;data[97]=uv?.[9]??0;
     data.set(viewport.slice(0,4),52);
     // Submit before the next queue write can change a dynamic range.
     device.queue.writeBuffer(uniform,0,data);

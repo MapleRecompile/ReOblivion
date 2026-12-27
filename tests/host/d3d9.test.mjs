@@ -893,7 +893,7 @@ test('texture bindings retain managed storage, reject incompatible pools and dro
 });
 
 test('fixed texture sampling validates stage and lock state and restores evicted mips once',()=>{
-  const {target,call,dev,get,stats}=bufferFixture();
+  const {target,call,dev,get,stats,guest}=bufferFixture();
   let creates=0,uploads=0;
   target.createTexture=()=>({texture:++creates,upload:()=>uploads++,destroy(){}});
   let sampled;
@@ -918,6 +918,25 @@ test('fixed texture sampling validates stage and lock state and restores evicted
   assert.equal(dev(67,1,1,1),0);
   assert.equal(draw(),1);
   assert.deepEqual(sampled.filter,{u:1,v:1,mag:1,min:1});
+  // Stage zero at the end of the fourth emperor response.
+  for (const [k,v] of [[5,2],[6,2],[7,2]]) assert.equal(dev(69,0,k,v),0);
+  const matrix=Float32Array.of(0,1,0,0,1,0,0,0,-.125,-.125,1,0,0,0,0,1);
+  guest.set(new Uint8Array(matrix.buffer),p+64);
+  assert.equal(dev(44,16,p+64),0);
+  assert.equal(dev(67,0,24,2),0);
+  assert.equal(draw(),1);
+  const packet=sampled;
+  guest.fill(0,p+64,p+128);
+  assert.equal(dev(44,16,p+64),0);
+  assert.deepEqual(packet.textureTransform,matrix);
+  for (const mode of [1,3,4,0x102,0x103]) {
+    assert.equal(dev(67,0,24,mode),0);
+    assert.match(draw().pending,/texture coordinates/);
+  }
+  assert.equal(dev(67,0,24,0),0);
+  assert.equal(dev(69,0,7,0),0);
+  assert.equal(draw(),1);
+  assert.equal(sampled.textureTransform,undefined);
   for (const [k,v] of [[1,2],[2,3],[5,1],[6,2]]) assert.equal(dev(69,0,k,v),0);
   assert.equal(draw(),1);
   assert.deepEqual(sampled.filter,{u:2,v:3,mag:1,min:2});

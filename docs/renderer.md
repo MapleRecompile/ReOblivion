@@ -1096,7 +1096,7 @@ Tab 后的本地跟踪在 006CBF2A 遇到 MENUBG000.pso。shaderpackage002.sdp �
 
 菜单背景之后的固定管线绘制需要更完整的采样状态。像素级 U、V 支持分别使用重复、镜像重复和边缘钳制。缩小和放大可分别使用点过滤或线性过滤。按这四项及 mip 插值方式缓存采样器。绑定组仍核对基础 LOD 和是否限制单级，防止切回相同纹理时误用上一次状态。
 
-`tools.accept_graphics` 现在以四种不同颜色填入 2×2 纹理，在同一条带上固定 UV 为 (1.375, 1.875)，依次变更寻址、放大过滤并切回原始设置。[Chrome 像素记录](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)的 filterPixels 依次为红、绿、蓝、白、蓝白之间的插值和红。此前的 mip 选择、深度和立方体贴图读回同时通过。
+`tools.accept_graphics` 现在以四种不同颜色填入 2×2 纹理，在同一条带上固定 UV 为 (1.375, 1.875)，依次变更寻址、放大过滤并切回原始设置。[Chrome 像素记录](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)的 filterPixels 依次为红、绿、蓝、白、蓝白之间的插值和红。此前的 mip 选择、深度和立方体贴图读回同时通过。下文的 COUNT2 测试在最后一个红色样本前增加了两个经过坐标变换的样本。
 
 ### 从牢房打开物品栏并返回
 
@@ -1259,4 +1259,12 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 
 每个选择画面核对 307,200 个像素。两次的四轮回答均观察到 3、2、3、1 段语音候选，逐段 PCM 帧数一致。每个 Play 事件按原程序的起播位置、频率和音量送入离线 Web Audio 渲染，均核对双声道输出长度。新游戏第 2 个回答中的第一段从样本帧 13,992 开始，读档从 0 开始。离线渲染不覆盖实时听感。
 
-早先一次新游戏在场景帧 3,601、第四次点击之后停在 0x006CBF07 的 DrawIndexedPrimitive，报固定功能纹理坐标或采样器不支持。加入具体状态打印后，上述两次测试均未复现。该间歇性问题仍需采集状态。
+早先一次新游戏在场景帧 3,601、第四次点击之后停在 0x006CBF07 的 DrawIndexedPrimitive，报固定功能纹理坐标或采样器不支持。加入具体状态打印后，上述两次测试均未复现。后续 Node 跟踪捕获到同一调用点的具体状态，见下节。
+
+### 第四次选择后的二维纹理坐标变换
+
+[本地音频复测](../reports/tes4-1.0.228-cb6aa2fb/dialogue-audio-position-local.json)在第 2,482 次场景交换后捕获 0x006CBF07 的绘制参数。布局为 FVF 0x102，两个三角形，混合为 SRCALPHA / ONE。纹理级 0 使用第一组 UV，TEXTURETRANSFORMFLAGS 为 2，采样器本身可用。
+
+按 [D3D9 纹理坐标变换](https://learn.microsoft.com/en-us/windows/win32/direct3d9/texture-coordinate-transformations)的 COUNT2 规则，提交时快照 D3DTS_TEXTURE0，顶点阶段将 (u,v,1) 乘以矩阵前三行的前两列，再执行寻址与过滤。禁用时恢复单位变换。投影和自动生成坐标仍留作明确停点。
+
+`node --test tests/host/d3d9.test.mjs` 验证更换矩阵不会改写已提交的数据包。用 `tools.accept_graphics` 在 Chrome 对 2×2 的测试纹理读回，[filterPixels](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json) 末三项依次为平移后的绿、交换坐标并平移后的白、禁用后恢复的红。此测试独立于游戏资源。

@@ -236,12 +236,17 @@ async function verifyFilters(device,target,output) {
     // Constant UV forces magnification. Mirror maps V=1.875 to 0.125.
     vertices.upload(0,new Uint8Array(new Float32Array(
       quad.flatMap(([x,y])=>[x,y,.5,1.375,1.875])).buffer));
-    for (const [u,v,mag] of [[1,2,1],[2,2,1],[1,3,1],[3,3,1],[1,3,2],[1,2,1]]) {
+    // COUNT2 before addressing. Shift U to 1.625, then swap and
+    // translate both axes to (1.75,1.25). Restore the original red.
+    const shift=[...identity],swap=[0,1,0,0,1,0,0,0,-.125,-.125,1,0,0,0,0,1];
+    shift[8]=.25;
+    for (const [u,v,mag,textureTransform] of [[1,2,1],[2,2,1],[1,3,1],[3,3,1],[1,3,2],
+                                             [1,2,1,shift],[1,2,1,swap],[1,2,1]]) {
       target.clear(7,0,1,0);
       const status=await ready(()=>target.drawIndexed({vertices,indices,indexSize:2,strip:true,
         offset:0,start:0,base:0,primitives:2,viewport:[0,0,800,600,0,1],
         world:identity,view:identity,projection:identity,diffuse:[1,1,1,1],
-        image:{texture,lod:0},filter:{u,v,mag,min:1},cull:1,compare:8,mask:15,write:true}));
+        image:{texture,lod:0},textureTransform,filter:{u,v,mag,min:1},cull:1,compare:8,mask:15,write:true}));
       if (status!==0) throw Error('filter submission');
       const encoder=device.createCommandEncoder();
       encoder.copyTextureToBuffer({texture:target.colorTexture(),origin:[400,300]},{buffer:output},[1,1]);
