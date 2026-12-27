@@ -3,13 +3,13 @@
 当前适用 1.0.228 英文版。用已生成的 post 构建、对应的原版 PE 和本机 Wasm 做静态检查。无需启动游戏或下载资源。项目根目录下运行以下命令。
 
 ```sh
-.venv/bin/python -m tools.analyze.aot_gaps --preflight
+.venv/bin/python -m tools.analyze.aot_gaps --closure --virtual
 ```
 
-有运行记录时，传入一个或多个 `--trace`。也可以用 `--focus 0x006F56C6` 指定分派指令的客体 VA。旧记录可用于检查停点在新构建中是否已覆盖。输出中的地址按十六进制 VA 表示，导出配置使用 RVA，二者相差 0x400000。
+有运行记录时，传入一个或多个 `--trace`。也可以用 `--focus 0x006F56C6` 指定分派指令的客体 VA。旧记录可用于检查停点在新构建中是否已覆盖。常规清单中的地址按十六进制 VA 表示。`switchClosure.rounds[].guardsAndSites` 与导出配置使用 RVA，两种地址相差 0x400000。
 
 ```sh
-.venv/bin/python -m tools.analyze.aot_gaps --preflight \
+.venv/bin/python -m tools.analyze.aot_gaps --closure --virtual \
   --trace reports/tes4-1.0.228-cb6aa2fb/save-collision-local.json --report
 ```
 
@@ -19,16 +19,30 @@
 - `vtables` 按运行候选、MSVC RTTI、构造写入引用数排序。扫描寄存器相对的立即数表指针写入，遇到另一个已知表起点、非代码指针或 512 槽即停止。邻表、空槽、未运行的类、缺少 RTTI 都会影响结果。依据调用槽和构造函数确认后再加入配置。
 - `imports.unbound` 从默认宿主实际绑定获得。带有 `sites` 的项在映射中有直接 IAT 引用。参数限制、动态加载、COM 保留槽、文件缺失和设备故障仍依赖实跑。`indirect` 是间接转移站点总表，不能把每一项都当成缺失函数。`stops` 还包括宿主能恢复的 CPU 查询。
 
-## 本轮复核
+## 如何复核下一批
+
+1. `--closure` 包含 `--preflight`。每张表各自预检通过后，工具将 `review-batch` 的表放入同一个临时控制流图，检查组合后的冲突，再从新块中寻找下一轮有界分派。反复执行，直到没有新表或发现冲突。查看 `switchClosure.rounds` 的输入数、增加块数、地址对和摘要。若出现 `blocked`，先检查该轮的站点和冲突地址。首轮逐表预检排除的站点仍保留在 `switches`，不计入 `blocked`。即使试走成功，仍需核对原版指令和表范围，按依赖顺序配置并重新导出。
+2. `--virtual` 将多个表引用的同一目标合并，独立试走其直接后继。优先看摘要中的 `virtualReview`。在本地完整清单中按目标查找 `virtualPreflight`，从 `tables` 回查 `vtables` 的构造写入，核对类、实际槽位和调用约定。独立试走无法检查不同候选之间的重叠。
+3. `review-rtti` 代表有 MSVC 类型信息和表指针写入、按 16 字节对齐且试走未触发陷阱或冲突的候选。`review-table` 缺少上述两种表证据中的至少一种。`review-code` 需检查对齐或陷阱。`split-required` 位于现有块中的指令边界，`inside-instruction` 落在指令内部，`conflict` 在后继处冲突。不可直接将这些地址全部加入导出配置。例如 LevelUpMenu 表后紧邻的 0069252B 落在已有指令内部，不能据此推断第 16 个方法。
+4. 验证新构建时，先跑分派和菜单用例，再用之前的运行轨迹复查。只有执行真实路径才能确认间接调用目标、文件状态和宿主行为。扫描无法保证发现所有运行时停点。
+
+## 早期复核
 
 用[较早的存档停点](../reports/tes4-1.0.228-cb6aa2fb/save-extra-data-local.json)给 392,472 块构建排序。[扫描结果](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps-collision.json)列出 006F5680 的 6 个立即数回调。其中 004D0930 与[单独运行记录](../reports/tes4-1.0.228-cb6aa2fb/save-collision-local.json)吻合。此为回溯验证。复核后一次补译 6 个入口。随后从 60 张有缺口的表中补译 49 张，执行 2,481 次 Wasm 分派，逐项对照原始表数据，755 个不同目的地址均有映射。分派测试在执行目标块前停止，不能证明每条分支的完整行为。
 
 398,382 块构建仍有 14 张有缺口的表，共 107 个不同目标，包含新发现的分派。预检找到 1 张可继续审核、9 张后继冲突、3 张需拆分、1 张存在其他入口。另有 1,292 个未映射虚表候选和 61 个带直接引用的未绑定导入。各类会重叠，也可能不可达，不能相加为剩余停点数。
 
-[原版复跑](../reports/tes4-1.0.228-cb6aa2fb/aot-batch-autosave.json)到达预设的 120 次场景交换，成功关闭 640,972 字节的内存存档，包含一次 8 字节回写。该路线仍使用 Node 模拟显示、测试插件和全零预览。[完整读档与跨进程恢复](saves.md)尚未验证。
+## 408,726 块构建
+
+复核共享块边界、替代入口、嵌套分派及菜单后，累计 86 张表、3,030 次 Wasm 分派、989 个不同目标全部通过。最后一批在 408,686 块构建上预测新增 40 块，正式导出也增加了 40 块。当前扫描未发现直接边缺口或已识别有界表的未映射目标。10 个陷阱仍保留，其中包括无效字节码的原始 INT3。
+
+本机使用上述带跟踪的命令耗时 4.30 秒。448 张表中共 1,142 个不同虚函数候选，24 个进入优先复核，1,105 个还需确认表证据，10 个落在指令内部，另有 1 个需要拆块、1 个需要检查代码、1 个存在后继冲突。仍有 61 个未绑定导入带直接引用。
+
+[原版复跑](../reports/tes4-1.0.228-cb6aa2fb/aot-batch-autosave.json)到达预设的 120 次场景交换，成功关闭 641,056 字节的内存存档，包含一次 8 字节回写。该路线仍使用 Node 模拟显示、测试插件和全零预览，禁用部分世界特效。[完整读档与跨进程恢复](saves.md)尚未验证。
 
 ```sh
 .venv/bin/python -m unittest tests.test_aot_gaps
 node tests/host/aot_switches.mjs
+node tests/host/save_menus.mjs
 node --test tests/host/modules.test.mjs
 ```

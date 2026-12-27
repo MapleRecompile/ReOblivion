@@ -63,6 +63,12 @@ node --test tests/host/save_trace.test.mjs
 
 本轮跟踪使用模拟显示、全零预览、测试插件和禁用部分世界特效的诊断配置。仅提交操作记录。原版关闭句柄后继续运行，尚未验证完整 ESS 可以重载，每次运行的长度、场景序号和回写位置也可能不同。
 
+## 菜单与自动存档复测
+
+在 408,726 块构建中，导出器校验 47 个菜单类的 15 个公共虚函数槽，再按依赖顺序检查 37 处对话框参数绑定，共 25 个不同回调。存读档菜单用例用合成列表执行原版选择逻辑，涵盖忙碌状态、无效行、新建行不可删除和四种取消路径。测试先在对话框构造前读取回调，再模拟按钮值执行回调，确认菜单能解除忙碌状态。实际读档、覆盖和删除成功路径尚待验证。
+
+[复跑记录](../reports/tes4-1.0.228-cb6aa2fb/aot-batch-autosave.json)使用上面的诊断配置。第 90 次交换开始访问 ESS，7 次写入共接受 641,064 字节，其中包含 8 字节回写。到第 120 次交换，关闭后的内存文件为 641,056 字节，活动写者为零。
+
 ## 宿主约束
 
 - 每次创建运行时默认新建一个内存存档区。只处理当前虚拟玩家 Saves 目录的直接子文件，后缀为 .ess 或 .bak。搜索仅枚举 .ess，不经过 Mod、BSA、网络或系统目录。
@@ -73,6 +79,7 @@ node --test tests/host/save_trace.test.mjs
 
 ```sh
 node --test tests/vfs/{saves,profile,read_files,search}.mjs
+node tests/host/save_menus.mjs
 node tests/host/save_file_mode.mjs
 node tests/host/save_header.mjs
 node tests/host/save_extra_data.mjs

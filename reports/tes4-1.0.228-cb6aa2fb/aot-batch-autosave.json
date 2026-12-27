@@ -1,5 +1,5 @@
 {
-  "wasmSha256": "04b119186ac0ba0b54960b428411f318e1dfa2ecef08f2ca699c000d3d1845a2",
+  "wasmSha256": "8fcfd25ce9d777ae868099604188c183a6fa72712ebebf259fb41d5e28da6059",
   "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done --trace-cubes",
   "reason": "race done collected",
   "swaps": 120,
@@ -14,21 +14,21 @@
   ],
   "saveOpens": [
     {
-      "swap": 80,
+      "swap": 90,
       "extension": "ess",
       "access": "0xc0000000",
       "creation": 3,
       "result": "0xffffffff"
     },
     {
-      "swap": 80,
+      "swap": 90,
       "extension": "ess",
       "access": "0x40000000",
       "creation": 2,
       "result": "0x62000030"
     },
     {
-      "swap": 80,
+      "swap": 90,
       "extension": "ess",
       "access": "0xc0000000",
       "creation": 3,
@@ -37,7 +37,7 @@
   ],
   "saveIO": {
     "writes": 7,
-    "accepted": "0x9c7d4",
+    "accepted": "0x9c828",
     "events": [
       {
         "handle": "0x62000030",
@@ -90,13 +90,13 @@
         "handle": "0x62000034",
         "at": "0x9c000",
         "result": 1,
-        "requested": 1996,
-        "bytes": 1996,
+        "requested": 2080,
+        "bytes": 2080,
         "op": "WriteFile"
       },
       {
         "handle": "0x62000034",
-        "at": "0x9c7cc",
+        "at": "0x9c820",
         "result": "0x2407c",
         "op": "SetFilePointer"
       },
@@ -117,7 +117,7 @@
     ]
   },
   "saveStats": {
-    "used": "0x9c7cc",
+    "used": "0x9c820",
     "files": 1,
     "writers": 0
   }
