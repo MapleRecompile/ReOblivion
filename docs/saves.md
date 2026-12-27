@@ -507,3 +507,15 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 [首次过门](../reports/tes4-1.0.228-cb6aa2fb/passage-subterrane-save-local.json)使用延长后的 8,850 帧预算。玩家走过 38 个目标节点，第 7,785 帧准星指向 0x3816C 并按下空格。两帧后释放，落点与 XTEL 相符。第 7,855 帧首次使用目的地雾色，第 7,891 帧恢复 HUD。反向门为 0x26C36。第 8,705 帧按 F5，写入 709,380 字节，前一份宝箱快存转为备份。自动存档及其备份未变。[新进程 Continue](../reports/tes4-1.0.228-cb6aa2fb/passage-subterrane-restore-local.json)在第 0、25、100 帧核对任务、装备、17 次击杀和 3 瓶药水，最大位置偏差 0.08319 个游戏单位。
 
 [第二次独立过门](../reports/tes4-1.0.228-cb6aa2fb/passage-subterrane-repeat-local.json)用药后遇到第四名敌人，击杀数增至 18，背包余 1 瓶药水。保留首轮快存作为后续基准。两次开关门声音的源样本都从头开始且无剩余帧。DirectSound 的结束事件由下一次检查播放状态触发，加载中开门声音的结束通知延后到 12.51 和 15.08 秒，不能据此判断扬声器实际播放时长。
+
+## B4 · Imperial Subterrane 伏击与皇帝对话
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.trace_ambush --report
+.venv/bin/python -m tools.trace_ambush --meet-emperor --report
+```
+
+两条路线从第八次快存的临时副本开始。原版路网 0x164B3 的三段之间有两次单向落差。回放在节点 17、44 后继续向下层行走，按下层位置和高度检查落地。[首轮伏击](../reports/tes4-1.0.228-cb6aa2fb/passage-ambush-local.json)触发阶段 32、34，两名刺客死亡，三名护送角色存活。玩家击杀数保持 17。任务脚本可以在同一帧内从 36 推进到 40，按实际呈现帧记录阶段。若守卫在玩家下落期间发现玩家，停止按 W 后继续检查落地。
+
+[对话回放](../reports/tes4-1.0.228-cb6aa2fb/passage-emperor-local.json)在阶段 42 按左 Ctrl 退出之前保留的潜行状态，避免对目标执行扒窃。第 1,452 帧准星指向皇帝 0x32A18 时按空格。第 1,963 帧选择三项中的第一项，前后各三个语音缓冲区从零偏移自然结束。第 2,689 帧关闭对话，第 2,690 帧任务到达 44，出现 1032 号菜单。四份存档文件均未改变。运行环境为 Node 模拟显示，报告不含语音或存档原文。

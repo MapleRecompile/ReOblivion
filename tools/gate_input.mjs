@@ -88,6 +88,8 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     if ((!resumed && elapsed<72) || !r.handled || r.eax!==0 || !r.symbol?.endsWith('.GetDeviceState') ||
         view.getUint32(r.esp+8,true)!==256) return;
     const keyboard=view.getUint32(r.esp+12,true);
+    if (detour?.record.meeting && (guest[keyboard+29]&128)) detour.record.meeting.control.push(elapsed);
+    if (detour?.record.meeting && (guest[keyboard+57]&128)) detour.record.meeting.polls.push(elapsed);
     if (detour?.record.logs && guest[keyboard+57]&128) {
       const action=detour.record.chest?.down?detour.record.chest:detour.record.logs;
       action.space.push(elapsed);

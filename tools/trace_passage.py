@@ -51,7 +51,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,from_chest=False,camp=None,subterrane=False,save_subterrane=False,from_subterrane=False,heal_camp=False):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,from_chest=False,camp=None,subterrane=False,save_subterrane=False,from_subterrane=False,heal_camp=False,ambush=None,meet_emperor=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -62,6 +62,11 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     require(not breach or restore_gear,'breach walk requires restored gear')
     env=dict(os.environ,REOBLIVION_SAVE_PROBE=work)
     require(not from_cavern or (restore_dungeon and not from_hall and not magic),'wrong cavern checkpoint mode')
+    require(not meet_emperor or ambush is not None,'meeting requires ambush route')
+    if ambush is not None:
+        require(from_subterrane,'ambush requires the eighth F5')
+        cmd.append('--meet-emperor' if meet_emperor else '--ambush-walk')
+        env['REOBLIVION_AMBUSH_PATH']=json.dumps(ambush)
     if from_subterrane:
         require(restore_dungeon and not (from_chest or from_tripwire or from_cavern or from_hall or magic or camp is not None),
                 'wrong Subterrane checkpoint mode')

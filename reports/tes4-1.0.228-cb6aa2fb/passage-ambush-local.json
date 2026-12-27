@@ -1,0 +1,197 @@
+{
+  "mode": "Node, simulated display, Imperial Subterrane Continue, 1.0.228",
+  "sourceWasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "quicksaveReadBytes": 709380,
+  "unchangedFiles": 4,
+  "sampledFrames": 3300,
+  "maxPositionDelta": 0.07969,
+  "state": {
+    "n": 100,
+    "id": "0x22288",
+    "back": "0x2485c",
+    "player": [
+      3200.473388671875,
+      3204.999755859375,
+      -767.6573486328125
+    ],
+    "mq": 82,
+    "cg": 30,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52,
+      72,
+      73,
+      76,
+      80,
+      82
+    ],
+    "kills": 17,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": 37648,
+        "count": 3,
+        "equipped": false
+      }
+    ]
+  },
+  "audibleLoopStarts": 1,
+  "musicPackets": 110,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2318,
+    "samplePages": 201,
+    "peakPages": 12,
+    "peakAt": 997,
+    "peak60Pages": 59,
+    "peak60Start": 951,
+    "zeroDemandIntervals": 3175
+  },
+  "route": {
+    "grid": "0x000164B3",
+    "waypoints": 20,
+    "walkPolls": 1001,
+    "arrival": 1125,
+    "drops": [
+      {
+        "top": 17,
+        "bottom": 18,
+        "depart": 777,
+        "land": 870,
+        "height": 173.84
+      },
+      {
+        "top": 44,
+        "bottom": 85,
+        "depart": 1047,
+        "land": 1100,
+        "height": 196.21
+      }
+    ]
+  },
+  "encounter": {
+    "stages": {
+      "30": 100,
+      "32": 814,
+      "34": 934,
+      "40": 1136,
+      "42": 1276
+    },
+    "assassins": [
+      {
+        "actor": "0x000176FF",
+        "dying": 1096,
+        "dead": 1134
+      },
+      {
+        "actor": "0x00017708",
+        "dying": 997,
+        "dead": 1026
+      }
+    ],
+    "escortSurvivors": 3,
+    "playerKills": 17
+  },
+  "voiceBuffers": {
+    "count": 35,
+    "naturalEnds": 30,
+    "guestStops": [
+      {
+        "n": 993,
+        "frames": 29952,
+        "restoredFrames": 10208,
+        "end": "stop",
+        "at": 996,
+        "remaining": 18342
+      },
+      {
+        "n": 1080,
+        "frames": 26496,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1087,
+        "remaining": 594
+      },
+      {
+        "n": 1088,
+        "frames": 25344,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1095,
+        "remaining": 4311
+      },
+      {
+        "n": 1095,
+        "frames": 132480,
+        "restoredFrames": 7700,
+        "end": "stop",
+        "at": 1135,
+        "remaining": 37098
+      },
+      {
+        "n": 1204,
+        "frames": 96768,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1230,
+        "remaining": 865
+      }
+    ],
+    "restored": 92752,
+    "pendingAtLastFrame": 0
+  },
+  "reopened": {
+    "revisions": [
+      3,
+      8
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2769489,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}
