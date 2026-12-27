@@ -1,0 +1,59 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {compareFrames,sceneSequence} from './scene_sequence.mjs';
+
+test('identical RGB and changes to alpha alone do not count as a new scene image',()=>{
+  const n=4096,data=new Uint32Array(8*n);
+  const rows=Array.from({length:4},()=>({}));
+  for (let i=0;i<data.length;i++) data[i]=(i%n)<<8;
+  data[4*n]^=0xff000000;
+  data[5*n]^=0xff000000;
+  data[6*n+1]^=1;
+  data[7*n+1]^=1;
+  compareFrames(data,rows,n);
+  assert.deepEqual(rows.map(row=>row.changed),[null,0,0,1]);
+  assert.ok(rows.every(r=>r.checked===n && r.visible===n-1));
+  data[3*n]^=1;
+  assert.throws(()=>compareFrames(data,rows,n),/mismatch 1/);
+  assert.throws(()=>compareFrames(data.subarray(1),rows,n),/length/);
+  assert.throws(()=>compareFrames(data.fill(0),rows,n),/blank/);
+});
+
+test('deferred readbacks reserve distinct ranges and validate all guest returns before mapping',async t=>{
+  for (const [name,value] of Object.entries({GPUBufferUsage:{COPY_DST:1,MAP_READ:2},GPUMapMode:{READ:1}})) {
+    if (globalThis[name]) continue;
+    globalThis[name]=value;
+    t.after(()=>{delete globalThis[name];});
+  }
+  const n=640*480,offsets=[];
+  let maps=0,released=false;
+  const data=new Uint32Array(n*4);
+  const device={createBuffer({size}) {
+    assert.equal(size,data.byteLength);
+    return {async mapAsync(){maps++;},getMappedRange:()=>data.buffer,unmap(){},destroy(){released=true;}};
+  },createCommandEncoder:()=>({
+    copyTextureToBuffer({texture},{offset,bytesPerRow},extent) {
+      offsets.push(offset);
+      assert.deepEqual([bytesPerRow,...extent],[2560,640,480]);
+      data.set(texture,offset/4);
+    },finish(){}}),queue:{submit(){}}};
+  for (const invalid of [0,1,25,2.5]) assert.throws(()=>sceneSequence(device,invalid),RangeError);
+  const seq=sceneSequence(device,2);
+  const rgb=Uint32Array.from({length:n},(_,i)=>i);
+  const event={handled:true,eax:0,symbol:'@com!IDirect3DDevice9#17.Present',next:0x6d22f1};
+  seq.capture([rgb,rgb],{});
+  await assert.rejects(seq.finish(),/incomplete/);
+  await assert.rejects(async()=>seq.returned({...event,next:0}),/did not return/);
+  assert.equal(seq.returned(event),false);
+  rgb[100]^=123;
+  seq.capture([rgb,rgb],{});
+  assert.equal(seq.returned(event),true);
+  assert.equal(maps,0);
+  assert.throws(()=>seq.capture([rgb,rgb],{}),/unexpected/);
+  const {rows}=await seq.finish();
+  assert.equal(rows[1].changed,1);
+  assert.equal(maps,1);
+  assert.deepEqual(offsets,[0,n*4,n*8,n*12]);
+  seq.close();
+  assert.equal(released,true);
+});

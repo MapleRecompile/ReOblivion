@@ -33,7 +33,8 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     // The earlier hook verifies a fixed set of startup uploads only.
     target.createTexture=createTexture;
     const {present,clear,drawIndexed}=target;
-    const scene=onLoading?.scene?(await import('./scene_strip.mjs')).sceneStrip(device,target,onLoading.list,onLoading.pass,onLoading.drawCount):null;
+    const sequence=onLoading?.sceneFrames?(await import('./scene_sequence.mjs')).sceneSequence(device,onLoading.sceneFrames):null;
+    let scene=onLoading?.scene?(await import('./scene_strip.mjs')).sceneStrip(device,target,onLoading.list,onLoading.pass,onLoading.drawCount):null;
     const pixels=640*480,bytes=pixels*4;
     const out=device.createBuffer({size:(layers?.slots??2)*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     let clears=0,captured=false,draws=0,presents=0,scissored=0;
@@ -79,7 +80,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       const status=drawIndexed(packet);
       if (!status) {
         scene?.fixed(packet);
-        if (result.loading && packet.strip && !packet.color) {
+        if (result.loading && !result.scene?.back && packet.strip && !packet.color) {
           result.loading.strips++;
           result.loading.firstStrip??=[packet.primitives,packet.indexSize,packet.normalOnly,packet.mipFilter,
             !!packet.lighting?.second,packet.image?.layout.levels.length];
@@ -123,8 +124,15 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       lastDraws=draws;
       totalDraws+=draws;
       if (!result.loading) route?.present(rt,frames,draws);
-      const enc=device.createCommandEncoder();
       const images=[target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()];
+      if (sequence && result.scene?.back) {
+        const at=performance.now();
+        sequence.capture(images,{...onLoading.sample(at),runUs:Math.round((runMs+at-runStart)*1000),
+          waitUs:Math.round(waitMs*1000),draws,presents,programs:target.programStats()});
+        captured=true;
+        return 0;
+      }
+      const enc=device.createCommandEncoder();
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
         {buffer:out,offset:i*bytes,bytesPerRow:2560},[640,480]));
       device.queue.submit([enc.finish()]);
@@ -143,11 +151,34 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       return {pending:'menu frame captured'};
     };
     try {
-      for (let i=0;i<(scene?150000:45000) && !captured && presents<(scene?1024:240+count);i++) {
+      for (let i=0;i<(sequence?1500000:scene?150000:45000) && !captured && presents<(onLoading?.scene?1024:240+count);i++) {
         if (result.loading) runStart=performance.now();
-        const stop=scene?.stepping?rt.step(65536):rt.run({limit:2048,blockBudget:65536});
+        const stop=(scene?.stepping || (sequence && result.scene?.back))?rt.step(65536):rt.run({limit:2048,blockBudget:65536});
         if (result.loading) runMs+=performance.now()-runStart;
         if (captured && result.scene?.back) {
+          if (sequence) {
+            if (!sequence.returned(stop)) {
+              // Restore the renderer after inspecting the complete first draw stream.
+              scene?.close();
+              scene=null;
+              captured=false;
+              draws=0;
+              continue;
+            }
+            result.scene.sequence=await sequence.finish();
+            const rows=result.scene.sequence.rows;
+            result.scene.present=rows[0];
+            for (const row of rows) {
+              minVisible=Math.min(minVisible,row.visible);
+              minBins=Math.min(minBins,row.colorBins);
+              maxBin=Math.max(maxBin,row.largestBin);
+            }
+            const {checked,visible,colorBins,largestBin}=rows.at(-1);
+            Object.assign(result,{checked,visible,colorBins,largestBin});
+            result.scene.runUs=Math.round(runMs*1000);
+            result.scene.waitUs=Math.round(waitMs*1000);
+            break;
+          }
           if (!stop.handled || stop.eax!==0 || stop.symbol!=='@com!IDirect3DDevice9#17.Present' ||
               stop.next!==0x6d22f1) throw Error('scene Present did not return '+JSON.stringify(stop));
           await readback();
@@ -197,7 +228,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       }
       if (!captured) throw Error('missing menu Present '+presents+' draws='+draws);
       if (newGame) {
-        if (result.loading && !scene) await readback();
+        if (result.loading && !onLoading.scene) await readback();
         result.newGame=onLoading?.assets?
           {...newGame.result,worldFXUnavailable:newGame.result.worldFXUnavailable.length}:newGame.result;
         draws=lastDraws;
@@ -219,6 +250,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         pages:Object.fromEntries([...extra].map(([k,v])=>[k,[...v].sort((a,b)=>a-b)]))});
     } finally {
       scene?.close();
+      sequence?.close();
       Object.assign(target,{present,clear,drawIndexed});
       out.destroy();
     }

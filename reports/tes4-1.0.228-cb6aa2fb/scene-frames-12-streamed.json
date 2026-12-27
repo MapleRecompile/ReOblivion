@@ -1,0 +1,2426 @@
+{
+  "assetCacheBytes": 67098399,
+  "assetDecodedBytes": 0,
+  "assetDisk": {
+    "dropped": 0,
+    "droppedBytes": 0,
+    "queued": 0,
+    "restoredBytes": 1404208,
+    "restoredIndexBytes": 307664,
+    "restoredIndexes": 16,
+    "restoredPages": 25,
+    "used": 135075862,
+    "written": 2663
+  },
+  "assetEncodedBytes": 133101794,
+  "assetIndexBytes": 1974068,
+  "assetRanges": 1964,
+  "assetRawBytes": 167982521,
+  "assetRestores": 14,
+  "assetStoredBytes": 67098399,
+  "diagnosticBytes": 40842,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 436,
+    "catalog": "5fbdf4a9d17453a867428900a3bfe2420d36f80dcd3f660cebe7dbc325b11f7c",
+    "catalogBytes": 63103,
+    "encodedBytes": 20635600,
+    "objects": 2,
+    "wasmBytes": 114199194,
+    "wasmSha256": "e73bee485eab8b8e0fd9385fe70f3bde3251d1a999e160f342d966bb1857acb1"
+  },
+  "engineNetworkBytes": 20635600,
+  "gpu": {
+    "bc": true,
+    "canvasPixels": 307200,
+    "changedPixels": 2182,
+    "checkedPixels": 1813,
+    "depthSamples": 4,
+    "fallback": false,
+    "overlayPixels": 107,
+    "targetSamples": 6,
+    "verifiedGeometry": 2452,
+    "verifiedGuestBytes": 10028336,
+    "visibleDraws": 2
+  },
+  "io": {
+    "arrived": {
+      "bytes": 155799446,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 262144,
+          "peakBytes": 338449,
+          "samples": 1434
+        },
+        "1000": {
+          "p95Bytes": 2008064,
+          "peakBytes": 2183680,
+          "samples": 1425
+        },
+        "30000": {
+          "p95Bytes": 53484568,
+          "peakBytes": 57414168,
+          "samples": 1135
+        },
+        "5000": {
+          "p95Bytes": 9785856,
+          "peakBytes": 10066432,
+          "samples": 1385
+        }
+      }
+    },
+    "engineMs": 11378,
+    "peakInFlightBytes": 152064,
+    "startupMs": 132089,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 2062052,
+  "masterPages": 722,
+  "maxRange": 131072,
+  "menuFrame": {
+    "assetPages": {
+      "Data/Oblivion - Meshes.bsa": 607,
+      "Data/Oblivion - Misc.bsa": 91,
+      "Data/Oblivion - Sounds.bsa": 4,
+      "Data/Oblivion - Textures - Compressed.bsa": 1064,
+      "Data/Oblivion - Voices1.bsa": 28,
+      "Data/Oblivion - Voices2.bsa": 37,
+      "Data/Oblivion.esm": 722,
+      "Data/Shaders/shaderpackage002.sdp": 11,
+      "Oblivion_default.ini": 1
+    },
+    "bound": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "checked": 307200,
+    "checkedTotal": 67584000,
+    "clears": 1,
+    "colorBins": 388,
+    "draws": 57,
+    "first": 97,
+    "frames": 220,
+    "graphUnavailable": 0,
+    "largestBin": 33857,
+    "loading": {
+      "firstStrip": [
+        2,
+        2,
+        true,
+        2,
+        true,
+        8
+      ],
+      "frames": [
+        {
+          "atUs": 30300,
+          "bytes": 0,
+          "draws": 6,
+          "readbackUs": 2000,
+          "runUs": 19600,
+          "strips": 1,
+          "visible": 306916,
+          "waitUs": 10600
+        },
+        {
+          "atUs": 40900,
+          "bytes": 0,
+          "draws": 6,
+          "readbackUs": 3300,
+          "runUs": 28200,
+          "strips": 2,
+          "visible": 306916,
+          "waitUs": 12600
+        },
+        {
+          "atUs": 125900,
+          "bytes": 152064,
+          "draws": 15,
+          "readbackUs": 2000,
+          "runUs": 105900,
+          "strips": 3,
+          "visible": 307200,
+          "waitUs": 19600
+        },
+        {
+          "atUs": 130100,
+          "bytes": 152064,
+          "draws": 15,
+          "readbackUs": 2100,
+          "runUs": 108100,
+          "strips": 4,
+          "visible": 307200,
+          "waitUs": 21600
+        },
+        {
+          "atUs": 312800,
+          "bytes": 356453,
+          "draws": 15,
+          "readbackUs": 1800,
+          "runUs": 271000,
+          "strips": 5,
+          "visible": 307200,
+          "waitUs": 41300
+        },
+        {
+          "atUs": 996100,
+          "bytes": 438981,
+          "draws": 15,
+          "readbackUs": 2000,
+          "runUs": 869400,
+          "strips": 6,
+          "visible": 307200,
+          "waitUs": 125600
+        },
+        {
+          "atUs": 1184200,
+          "bytes": 829637,
+          "draws": 15,
+          "readbackUs": 2000,
+          "runUs": 895300,
+          "strips": 7,
+          "visible": 307200,
+          "waitUs": 287800
+        },
+        {
+          "atUs": 1283000,
+          "bytes": 1008043,
+          "draws": 15,
+          "readbackUs": 2200,
+          "runUs": 952200,
+          "strips": 8,
+          "visible": 307200,
+          "waitUs": 329700
+        },
+        {
+          "atUs": 1416200,
+          "bytes": 1335723,
+          "draws": 15,
+          "readbackUs": 3200,
+          "runUs": 994600,
+          "strips": 9,
+          "visible": 307200,
+          "waitUs": 420300
+        },
+        {
+          "atUs": 1540600,
+          "bytes": 1532331,
+          "draws": 15,
+          "readbackUs": 2200,
+          "runUs": 1017600,
+          "strips": 10,
+          "visible": 307200,
+          "waitUs": 521600
+        },
+        {
+          "atUs": 1644900,
+          "bytes": 1794475,
+          "draws": 15,
+          "readbackUs": 2100,
+          "runUs": 1042500,
+          "strips": 11,
+          "visible": 307200,
+          "waitUs": 601000
+        },
+        {
+          "atUs": 1777100,
+          "bytes": 1991083,
+          "draws": 15,
+          "readbackUs": 2100,
+          "runUs": 1071000,
+          "strips": 12,
+          "visible": 307200,
+          "waitUs": 704700
+        },
+        {
+          "atUs": 2061300,
+          "bytes": 2122155,
+          "draws": 91,
+          "readbackUs": 1900,
+          "runUs": 1341400,
+          "strips": 13,
+          "visible": 307200,
+          "waitUs": 718100
+        },
+        {
+          "atUs": 2538600,
+          "bytes": 2290113,
+          "draws": 91,
+          "readbackUs": 2000,
+          "runUs": 1756400,
+          "strips": 14,
+          "visible": 307200,
+          "waitUs": 780100
+        },
+        {
+          "atUs": 5134100,
+          "bytes": 6016504,
+          "draws": 238,
+          "readbackUs": 3100,
+          "runUs": 3087800,
+          "strips": 15,
+          "visible": 307200,
+          "waitUs": 2042800
+        },
+        {
+          "atUs": 7564300,
+          "bytes": 10621279,
+          "draws": 238,
+          "readbackUs": 3400,
+          "runUs": 4308600,
+          "strips": 16,
+          "visible": 307200,
+          "waitUs": 3250200
+        },
+        {
+          "atUs": 9995800,
+          "bytes": 15229791,
+          "draws": 238,
+          "readbackUs": 3300,
+          "runUs": 5707500,
+          "strips": 17,
+          "visible": 307200,
+          "waitUs": 4280900
+        },
+        {
+          "atUs": 10885300,
+          "bytes": 16933727,
+          "draws": 238,
+          "readbackUs": 2300,
+          "runUs": 6211100,
+          "strips": 18,
+          "visible": 307200,
+          "waitUs": 4665400
+        },
+        {
+          "atUs": 11566900,
+          "bytes": 18045498,
+          "draws": 238,
+          "readbackUs": 2600,
+          "runUs": 6664800,
+          "strips": 19,
+          "visible": 307200,
+          "waitUs": 4892000
+        },
+        {
+          "atUs": 12811900,
+          "bytes": 20355664,
+          "draws": 238,
+          "readbackUs": 37600,
+          "runUs": 7276800,
+          "strips": 20,
+          "visible": 307200,
+          "waitUs": 5524300
+        },
+        {
+          "atUs": 13629000,
+          "bytes": 21730203,
+          "draws": 238,
+          "readbackUs": 43700,
+          "runUs": 7824400,
+          "strips": 21,
+          "visible": 307200,
+          "waitUs": 5792900
+        },
+        {
+          "atUs": 14017400,
+          "bytes": 22057883,
+          "draws": 238,
+          "readbackUs": 5200,
+          "runUs": 8181000,
+          "strips": 22,
+          "visible": 307200,
+          "waitUs": 5824600
+        },
+        {
+          "atUs": 14715800,
+          "bytes": 22516635,
+          "draws": 238,
+          "readbackUs": 4800,
+          "runUs": 8815700,
+          "strips": 23,
+          "visible": 307200,
+          "waitUs": 5887900
+        },
+        {
+          "atUs": 15054000,
+          "bytes": 22713243,
+          "draws": 238,
+          "readbackUs": 6400,
+          "runUs": 9135900,
+          "strips": 24,
+          "visible": 307200,
+          "waitUs": 5905600
+        },
+        {
+          "atUs": 15155700,
+          "bytes": 22844315,
+          "draws": 238,
+          "readbackUs": 1900,
+          "runUs": 9231700,
+          "strips": 25,
+          "visible": 307199,
+          "waitUs": 5911300
+        },
+        {
+          "atUs": 15438200,
+          "bytes": 22975387,
+          "draws": 238,
+          "readbackUs": 7800,
+          "runUs": 9495900,
+          "strips": 26,
+          "visible": 307199,
+          "waitUs": 5929100
+        },
+        {
+          "atUs": 15798900,
+          "bytes": 23040923,
+          "draws": 238,
+          "readbackUs": 3900,
+          "runUs": 9821900,
+          "strips": 27,
+          "visible": 307199,
+          "waitUs": 5963400
+        },
+        {
+          "atUs": 16141600,
+          "bytes": 23171995,
+          "draws": 238,
+          "readbackUs": 2000,
+          "runUs": 10143400,
+          "strips": 28,
+          "visible": 307199,
+          "waitUs": 5984400
+        },
+        {
+          "atUs": 16494700,
+          "bytes": 23434139,
+          "draws": 238,
+          "readbackUs": 7400,
+          "runUs": 10465600,
+          "strips": 29,
+          "visible": 307199,
+          "waitUs": 6015100
+        },
+        {
+          "atUs": 16854600,
+          "bytes": 23499675,
+          "draws": 238,
+          "readbackUs": 2500,
+          "runUs": 10799200,
+          "strips": 30,
+          "visible": 307199,
+          "waitUs": 6041200
+        },
+        {
+          "atUs": 17222300,
+          "bytes": 23565211,
+          "draws": 238,
+          "readbackUs": 7700,
+          "runUs": 11130400,
+          "strips": 31,
+          "visible": 307199,
+          "waitUs": 6077300
+        },
+        {
+          "atUs": 17600000,
+          "bytes": 23565211,
+          "draws": 238,
+          "readbackUs": 6500,
+          "runUs": 11472500,
+          "strips": 32,
+          "visible": 307199,
+          "waitUs": 6112600
+        },
+        {
+          "atUs": 18324900,
+          "bytes": 23696283,
+          "draws": 238,
+          "readbackUs": 7000,
+          "runUs": 12134300,
+          "strips": 33,
+          "visible": 307199,
+          "waitUs": 6174900
+        },
+        {
+          "atUs": 18688800,
+          "bytes": 23696283,
+          "draws": 238,
+          "readbackUs": 6600,
+          "runUs": 12462800,
+          "strips": 34,
+          "visible": 307199,
+          "waitUs": 6210100
+        },
+        {
+          "atUs": 19043200,
+          "bytes": 23696283,
+          "draws": 238,
+          "readbackUs": 9800,
+          "runUs": 12781300,
+          "strips": 35,
+          "visible": 307199,
+          "waitUs": 6245800
+        },
+        {
+          "atUs": 19397500,
+          "bytes": 23761819,
+          "draws": 238,
+          "readbackUs": 6800,
+          "runUs": 13117300,
+          "strips": 36,
+          "visible": 307199,
+          "waitUs": 6263800
+        },
+        {
+          "atUs": 19747700,
+          "bytes": 23761819,
+          "draws": 238,
+          "readbackUs": 5000,
+          "runUs": 13431200,
+          "strips": 37,
+          "visible": 307199,
+          "waitUs": 6300000
+        },
+        {
+          "atUs": 20102200,
+          "bytes": 23958427,
+          "draws": 238,
+          "readbackUs": 6200,
+          "runUs": 13761500,
+          "strips": 38,
+          "visible": 307199,
+          "waitUs": 6323700
+        },
+        {
+          "atUs": 20451900,
+          "bytes": 23958427,
+          "draws": 238,
+          "readbackUs": 5700,
+          "runUs": 14075600,
+          "strips": 39,
+          "visible": 307199,
+          "waitUs": 6359000
+        },
+        {
+          "atUs": 20812700,
+          "bytes": 23958427,
+          "draws": 238,
+          "readbackUs": 6700,
+          "runUs": 14405200,
+          "strips": 40,
+          "visible": 307199,
+          "waitUs": 6390000
+        },
+        {
+          "atUs": 21181400,
+          "bytes": 23958427,
+          "draws": 238,
+          "readbackUs": 5800,
+          "runUs": 14752200,
+          "strips": 41,
+          "visible": 307199,
+          "waitUs": 6411100
+        },
+        {
+          "atUs": 21858700,
+          "bytes": 24810395,
+          "draws": 238,
+          "readbackUs": 3900,
+          "runUs": 15341600,
+          "strips": 42,
+          "visible": 307199,
+          "waitUs": 6498000
+        },
+        {
+          "atUs": 22196900,
+          "bytes": 25072539,
+          "draws": 238,
+          "readbackUs": 2400,
+          "runUs": 15649800,
+          "strips": 43,
+          "visible": 307199,
+          "waitUs": 6527900
+        },
+        {
+          "atUs": 22642100,
+          "bytes": 25269147,
+          "draws": 238,
+          "readbackUs": 3900,
+          "runUs": 16061000,
+          "strips": 44,
+          "visible": 307199,
+          "waitUs": 6561200
+        },
+        {
+          "atUs": 22983700,
+          "bytes": 25531291,
+          "draws": 238,
+          "readbackUs": 4700,
+          "runUs": 16374800,
+          "strips": 45,
+          "visible": 307199,
+          "waitUs": 6588300
+        },
+        {
+          "atUs": 23313700,
+          "bytes": 25596827,
+          "draws": 238,
+          "readbackUs": 4500,
+          "runUs": 16674500,
+          "strips": 46,
+          "visible": 307199,
+          "waitUs": 6618500
+        },
+        {
+          "atUs": 23628600,
+          "bytes": 25727899,
+          "draws": 238,
+          "readbackUs": 4000,
+          "runUs": 16967900,
+          "strips": 47,
+          "visible": 307199,
+          "waitUs": 6639900
+        },
+        {
+          "atUs": 23958200,
+          "bytes": 25793435,
+          "draws": 238,
+          "readbackUs": 4800,
+          "runUs": 17274400,
+          "strips": 48,
+          "visible": 307199,
+          "waitUs": 6662700
+        },
+        {
+          "atUs": 24292100,
+          "bytes": 25793435,
+          "draws": 238,
+          "readbackUs": 4400,
+          "runUs": 17571900,
+          "strips": 49,
+          "visible": 307199,
+          "waitUs": 6698700
+        },
+        {
+          "atUs": 24632400,
+          "bytes": 25858971,
+          "draws": 238,
+          "readbackUs": 4200,
+          "runUs": 17878800,
+          "strips": 50,
+          "visible": 307199,
+          "waitUs": 6731900
+        },
+        {
+          "atUs": 25298800,
+          "bytes": 25858971,
+          "draws": 238,
+          "readbackUs": 4900,
+          "runUs": 18452200,
+          "strips": 51,
+          "visible": 307199,
+          "waitUs": 6824700
+        },
+        {
+          "atUs": 25812000,
+          "bytes": 25858971,
+          "draws": 238,
+          "readbackUs": 4300,
+          "runUs": 18933000,
+          "strips": 52,
+          "visible": 307199,
+          "waitUs": 6855700
+        },
+        {
+          "atUs": 26148000,
+          "bytes": 25924507,
+          "draws": 238,
+          "readbackUs": 4000,
+          "runUs": 19243800,
+          "strips": 53,
+          "visible": 307199,
+          "waitUs": 6880700
+        },
+        {
+          "atUs": 26492300,
+          "bytes": 25924507,
+          "draws": 238,
+          "readbackUs": 4800,
+          "runUs": 19551400,
+          "strips": 54,
+          "visible": 307199,
+          "waitUs": 6916900
+        },
+        {
+          "atUs": 26840100,
+          "bytes": 25924507,
+          "draws": 238,
+          "readbackUs": 4700,
+          "runUs": 19862900,
+          "strips": 55,
+          "visible": 307199,
+          "waitUs": 6952800
+        },
+        {
+          "atUs": 27180300,
+          "bytes": 25924507,
+          "draws": 238,
+          "readbackUs": 4700,
+          "runUs": 20169100,
+          "strips": 56,
+          "visible": 307199,
+          "waitUs": 6986500
+        },
+        {
+          "atUs": 27523400,
+          "bytes": 25924507,
+          "draws": 238,
+          "readbackUs": 4200,
+          "runUs": 20476900,
+          "strips": 57,
+          "visible": 307199,
+          "waitUs": 7021800
+        },
+        {
+          "atUs": 27861700,
+          "bytes": 25924507,
+          "draws": 238,
+          "readbackUs": 4700,
+          "runUs": 20783700,
+          "strips": 58,
+          "visible": 307199,
+          "waitUs": 7053100
+        },
+        {
+          "atUs": 28209300,
+          "bytes": 25924507,
+          "draws": 238,
+          "readbackUs": 5200,
+          "runUs": 21095000,
+          "strips": 59,
+          "visible": 307199,
+          "waitUs": 7089100
+        },
+        {
+          "atUs": 28902000,
+          "bytes": 25924507,
+          "draws": 238,
+          "readbackUs": 5200,
+          "runUs": 21693900,
+          "strips": 60,
+          "visible": 307199,
+          "waitUs": 7182500
+        },
+        {
+          "atUs": 29248200,
+          "bytes": 25924507,
+          "draws": 238,
+          "readbackUs": 4400,
+          "runUs": 22004100,
+          "strips": 61,
+          "visible": 307199,
+          "waitUs": 7218100
+        },
+        {
+          "atUs": 29591800,
+          "bytes": 25924507,
+          "draws": 238,
+          "readbackUs": 5100,
+          "runUs": 22312000,
+          "strips": 62,
+          "visible": 307199,
+          "waitUs": 7253600
+        },
+        {
+          "atUs": 29932600,
+          "bytes": 25924507,
+          "draws": 238,
+          "readbackUs": 4900,
+          "runUs": 22616000,
+          "strips": 63,
+          "visible": 307199,
+          "waitUs": 7290200
+        },
+        {
+          "atUs": 30178800,
+          "bytes": 25990043,
+          "draws": 238,
+          "readbackUs": 2100,
+          "runUs": 22843600,
+          "strips": 64,
+          "visible": 307200,
+          "waitUs": 7308300
+        },
+        {
+          "atUs": 30324000,
+          "bytes": 25990043,
+          "draws": 238,
+          "readbackUs": 4600,
+          "runUs": 22981300,
+          "strips": 65,
+          "visible": 307200,
+          "waitUs": 7315700
+        },
+        {
+          "atUs": 30664100,
+          "bytes": 25990043,
+          "draws": 238,
+          "readbackUs": 4400,
+          "runUs": 23285700,
+          "strips": 66,
+          "visible": 307200,
+          "waitUs": 7350800
+        },
+        {
+          "atUs": 31009600,
+          "bytes": 25990043,
+          "draws": 238,
+          "readbackUs": 4700,
+          "runUs": 23594400,
+          "strips": 67,
+          "visible": 307200,
+          "waitUs": 7387300
+        },
+        {
+          "atUs": 31345900,
+          "bytes": 25990043,
+          "draws": 238,
+          "readbackUs": 4400,
+          "runUs": 23895000,
+          "strips": 68,
+          "visible": 307200,
+          "waitUs": 7422600
+        },
+        {
+          "atUs": 33152700,
+          "bytes": 29088667,
+          "draws": 238,
+          "readbackUs": 2300,
+          "runUs": 24523200,
+          "strips": 69,
+          "visible": 307200,
+          "waitUs": 8599400
+        },
+        {
+          "atUs": 36476300,
+          "bytes": 35728795,
+          "draws": 238,
+          "readbackUs": 2900,
+          "runUs": 25556700,
+          "strips": 70,
+          "visible": 307200,
+          "waitUs": 10886700
+        },
+        {
+          "atUs": 38610100,
+          "bytes": 39875995,
+          "draws": 238,
+          "readbackUs": 4600,
+          "runUs": 26124700,
+          "strips": 71,
+          "visible": 307200,
+          "waitUs": 12450700
+        },
+        {
+          "atUs": 41194200,
+          "bytes": 44898715,
+          "draws": 238,
+          "readbackUs": 2400,
+          "runUs": 26862600,
+          "strips": 72,
+          "visible": 307200,
+          "waitUs": 14293700
+        },
+        {
+          "atUs": 43995100,
+          "bytes": 50380187,
+          "draws": 238,
+          "readbackUs": 2200,
+          "runUs": 27612400,
+          "strips": 73,
+          "visible": 307200,
+          "waitUs": 16341500
+        },
+        {
+          "atUs": 47146900,
+          "bytes": 56538011,
+          "draws": 238,
+          "readbackUs": 2100,
+          "runUs": 28300200,
+          "strips": 74,
+          "visible": 307192,
+          "waitUs": 18803400
+        },
+        {
+          "atUs": 48171200,
+          "bytes": 58504091,
+          "draws": 238,
+          "readbackUs": 2000,
+          "runUs": 28554300,
+          "strips": 75,
+          "visible": 307192,
+          "waitUs": 19573100
+        },
+        {
+          "atUs": 49687800,
+          "bytes": 61453211,
+          "draws": 238,
+          "readbackUs": 2400,
+          "runUs": 28963300,
+          "strips": 76,
+          "visible": 307192,
+          "waitUs": 20679700
+        },
+        {
+          "atUs": 52192400,
+          "bytes": 66344859,
+          "draws": 238,
+          "readbackUs": 2200,
+          "runUs": 29748800,
+          "strips": 77,
+          "visible": 307192,
+          "waitUs": 22396200
+        },
+        {
+          "atUs": 54221500,
+          "bytes": 70101403,
+          "draws": 238,
+          "readbackUs": 2300,
+          "runUs": 30844800,
+          "strips": 78,
+          "visible": 307192,
+          "waitUs": 23325800
+        },
+        {
+          "atUs": 54445900,
+          "bytes": 70429083,
+          "draws": 238,
+          "readbackUs": 2300,
+          "runUs": 31042800,
+          "strips": 79,
+          "visible": 307192,
+          "waitUs": 23352100
+        },
+        {
+          "atUs": 54567700,
+          "bytes": 70625691,
+          "draws": 238,
+          "readbackUs": 2300,
+          "runUs": 31146600,
+          "strips": 80,
+          "visible": 307192,
+          "waitUs": 23370000
+        },
+        {
+          "atUs": 54684900,
+          "bytes": 70756763,
+          "draws": 238,
+          "readbackUs": 2400,
+          "runUs": 31247600,
+          "strips": 81,
+          "visible": 307192,
+          "waitUs": 23386100
+        },
+        {
+          "atUs": 54845900,
+          "bytes": 70953371,
+          "draws": 238,
+          "readbackUs": 2600,
+          "runUs": 31389300,
+          "strips": 82,
+          "visible": 307192,
+          "waitUs": 23405300
+        },
+        {
+          "atUs": 55075500,
+          "bytes": 71346587,
+          "draws": 238,
+          "readbackUs": 2500,
+          "runUs": 31586600,
+          "strips": 83,
+          "visible": 307192,
+          "waitUs": 23437300
+        },
+        {
+          "atUs": 55198000,
+          "bytes": 71477659,
+          "draws": 238,
+          "readbackUs": 5200,
+          "runUs": 31693700,
+          "strips": 84,
+          "visible": 307192,
+          "waitUs": 23452700
+        },
+        {
+          "atUs": 55390100,
+          "bytes": 71870875,
+          "draws": 238,
+          "readbackUs": 2700,
+          "runUs": 31788600,
+          "strips": 85,
+          "visible": 307192,
+          "waitUs": 23549600
+        },
+        {
+          "atUs": 55548700,
+          "bytes": 72001947,
+          "draws": 238,
+          "readbackUs": 5100,
+          "runUs": 31934000,
+          "strips": 86,
+          "visible": 307192,
+          "waitUs": 23562700
+        },
+        {
+          "atUs": 55735100,
+          "bytes": 72067483,
+          "draws": 238,
+          "readbackUs": 3900,
+          "runUs": 32098800,
+          "strips": 87,
+          "visible": 307192,
+          "waitUs": 23584100
+        },
+        {
+          "atUs": 55889900,
+          "bytes": 72264091,
+          "draws": 238,
+          "readbackUs": 6700,
+          "runUs": 32229400,
+          "strips": 88,
+          "visible": 307192,
+          "waitUs": 23608000
+        },
+        {
+          "atUs": 57087100,
+          "bytes": 74599835,
+          "draws": 238,
+          "readbackUs": 2100,
+          "runUs": 32658600,
+          "strips": 89,
+          "visible": 307192,
+          "waitUs": 24374200
+        },
+        {
+          "atUs": 57745800,
+          "bytes": 75845019,
+          "draws": 238,
+          "readbackUs": 2300,
+          "runUs": 32913800,
+          "strips": 90,
+          "visible": 307192,
+          "waitUs": 24776200
+        },
+        {
+          "atUs": 59674300,
+          "bytes": 79667099,
+          "draws": 238,
+          "readbackUs": 3000,
+          "runUs": 33492900,
+          "strips": 91,
+          "visible": 307192,
+          "waitUs": 26122700
+        },
+        {
+          "atUs": 60252600,
+          "bytes": 80823195,
+          "draws": 238,
+          "readbackUs": 3600,
+          "runUs": 33664700,
+          "strips": 92,
+          "visible": 307200,
+          "waitUs": 26528500
+        },
+        {
+          "atUs": 61177300,
+          "bytes": 82613659,
+          "draws": 238,
+          "readbackUs": 2200,
+          "runUs": 33998100,
+          "strips": 93,
+          "visible": 307200,
+          "waitUs": 27118500
+        },
+        {
+          "atUs": 61921500,
+          "bytes": 84015027,
+          "draws": 238,
+          "readbackUs": 23700,
+          "runUs": 34180400,
+          "strips": 94,
+          "visible": 307200,
+          "waitUs": 27679700
+        },
+        {
+          "atUs": 62122900,
+          "bytes": 84342707,
+          "draws": 238,
+          "readbackUs": 2700,
+          "runUs": 34308300,
+          "strips": 95,
+          "visible": 307200,
+          "waitUs": 27753000
+        },
+        {
+          "atUs": 62221900,
+          "bytes": 84473779,
+          "draws": 238,
+          "readbackUs": 2300,
+          "runUs": 34390200,
+          "strips": 96,
+          "visible": 307200,
+          "waitUs": 27770100
+        },
+        {
+          "atUs": 62368800,
+          "bytes": 84604851,
+          "draws": 238,
+          "readbackUs": 2400,
+          "runUs": 34530200,
+          "strips": 97,
+          "visible": 307200,
+          "waitUs": 27777000
+        },
+        {
+          "atUs": 63427000,
+          "bytes": 86657459,
+          "draws": 238,
+          "readbackUs": 2100,
+          "runUs": 34850800,
+          "strips": 98,
+          "visible": 307200,
+          "waitUs": 28513100
+        },
+        {
+          "atUs": 66343800,
+          "bytes": 86788531,
+          "draws": 238,
+          "readbackUs": 2300,
+          "runUs": 37760600,
+          "strips": 99,
+          "visible": 307200,
+          "waitUs": 28518900
+        },
+        {
+          "atUs": 67274200,
+          "bytes": 88623539,
+          "draws": 238,
+          "readbackUs": 2600,
+          "runUs": 38041100,
+          "strips": 100,
+          "visible": 307200,
+          "waitUs": 29167800
+        },
+        {
+          "atUs": 68206900,
+          "bytes": 90456915,
+          "draws": 238,
+          "readbackUs": 2800,
+          "runUs": 38287300,
+          "strips": 101,
+          "visible": 307200,
+          "waitUs": 29853000
+        },
+        {
+          "atUs": 68606800,
+          "bytes": 91243347,
+          "draws": 238,
+          "readbackUs": 7200,
+          "runUs": 38426500,
+          "strips": 102,
+          "visible": 307200,
+          "waitUs": 30113200
+        },
+        {
+          "atUs": 68811700,
+          "bytes": 91636563,
+          "draws": 238,
+          "readbackUs": 2500,
+          "runUs": 38525100,
+          "strips": 103,
+          "visible": 307200,
+          "waitUs": 30219300
+        },
+        {
+          "atUs": 69242400,
+          "bytes": 92488531,
+          "draws": 238,
+          "readbackUs": 8900,
+          "runUs": 38645600,
+          "strips": 104,
+          "visible": 307200,
+          "waitUs": 30529100
+        },
+        {
+          "atUs": 69443000,
+          "bytes": 92881747,
+          "draws": 238,
+          "readbackUs": 8400,
+          "runUs": 38719500,
+          "strips": 105,
+          "visible": 307200,
+          "waitUs": 30655600
+        },
+        {
+          "atUs": 69550200,
+          "bytes": 93078355,
+          "draws": 238,
+          "readbackUs": 2000,
+          "runUs": 38781800,
+          "strips": 106,
+          "visible": 307200,
+          "waitUs": 30700400
+        },
+        {
+          "atUs": 70352100,
+          "bytes": 94672211,
+          "draws": 238,
+          "readbackUs": 2300,
+          "runUs": 38930300,
+          "strips": 107,
+          "visible": 307200,
+          "waitUs": 31353200
+        }
+      ],
+      "io": {
+        "arrived": {
+          "bytes": 96107962,
+          "windowsMs": {
+            "100": {
+              "p95Bytes": 262144,
+              "peakBytes": 327680,
+              "samples": 792
+            },
+            "1000": {
+              "p95Bytes": 2031616,
+              "peakBytes": 2183680,
+              "samples": 783
+            },
+            "30000": {
+              "p95Bytes": 56689152,
+              "peakBytes": 57414168,
+              "samples": 493
+            },
+            "5000": {
+              "p95Bytes": 9827840,
+              "peakBytes": 10066432,
+              "samples": 743
+            }
+          }
+        },
+        "elapsedMs": 79250,
+        "peakInFlightBytes": 152064
+      },
+      "pendingAtWaitUs": {
+        "Data/Oblivion - Meshes.bsa": 6754900,
+        "Data/Oblivion - Misc.bsa": 6500,
+        "Data/Oblivion - Textures - Compressed.bsa": 21441900,
+        "Data/Oblivion.esm": 2600,
+        "multiple": 1821700,
+        "none": 6404700
+      },
+      "pendingReads": 0,
+      "start": 197,
+      "strips": 107,
+      "swaps": 107
+    },
+    "maxBin": 93712,
+    "minBins": 164,
+    "minVisible": 306916,
+    "newGame": {
+      "buttons": [
+        5,
+        4
+      ],
+      "caller": 5929500,
+      "cancelled": true,
+      "clicks": 2,
+      "entry": 5367520,
+      "replies": [
+        2,
+        1
+      ],
+      "waveUnavailable": 14,
+      "worldFXUnavailable": 25
+    },
+    "presents": 316,
+    "scene": {
+      "alphaChanges": 0,
+      "alphaTest": null,
+      "back": {
+        "alphaChanges": 0,
+        "changed": 307200,
+        "clear": 4279376667,
+        "depth": false,
+        "inputs": [
+          [
+            21,
+            256,
+            256
+          ],
+          [
+            21,
+            640,
+            480
+          ]
+        ],
+        "mask": 7,
+        "primitives": 2,
+        "prior": 0,
+        "ps": "3227649b86ff0a4cbc0a61cce33f72ff6054b6670c94cd46fc8bc59c3162b595",
+        "retries": 1,
+        "returnPC": 7126826,
+        "stride": 20,
+        "vs": "43e543cc7987828c09c503ce1596921a92aa08e0031713b5cb4c95534e4a5606"
+      },
+      "changed": 7,
+      "clear": 1186587,
+      "extra": {
+        "alphaChanges": 104858,
+        "alphaDraws": 0,
+        "changed": 307199,
+        "draws": 484,
+        "lists": 7,
+        "primitives": 364741,
+        "prior": 166857,
+        "programs": [
+          {
+            "draws": 20,
+            "first": 44,
+            "primitives": 7538,
+            "ps": "af4ea184ce556e53332a4c79924a0d5fb2ebc903cd8f2eafee7d7fad6c030abe",
+            "stride": 72,
+            "vs": "9d468ae834a36457b0e8dcbf4d3dcdb5ba548115812e268eca34d2b282cf4bf6"
+          },
+          {
+            "draws": 2,
+            "first": 64,
+            "primitives": 4596,
+            "ps": "a6cce1a795551da1ce8e4e5290670201d53bc36618c3e52cbce9b4d47276d731",
+            "stride": 72,
+            "vs": "9d468ae834a36457b0e8dcbf4d3dcdb5ba548115812e268eca34d2b282cf4bf6"
+          },
+          {
+            "draws": 9,
+            "first": 66,
+            "primitives": 11248,
+            "ps": "fbe0a2eee74ec107aa9816075fb24ec8cd5c9cbfefaae3597782120b8c6e15c3",
+            "stride": 88,
+            "vs": "665b0fc3002a10de9c47e708adae91b8305418ef9ec7f7d8d2eed6ec595cc418"
+          },
+          {
+            "draws": 7,
+            "first": 75,
+            "primitives": 14897,
+            "ps": "a6cce1a795551da1ce8e4e5290670201d53bc36618c3e52cbce9b4d47276d731",
+            "stride": 88,
+            "vs": "a1a71d4d138326033ec07f1d441537ec6f9772dee622d50ec6910c888567589a"
+          },
+          {
+            "draws": 1,
+            "first": 82,
+            "primitives": 198,
+            "ps": "0e19219c6a5a88d77ce872f99e1877390e3346ae4f50c3a5420119ee469252da",
+            "stride": 72,
+            "vs": "c26ce8edfd53dcec976be9c749f0fab214cb2a5f5f3fe619345d5ca5435457a4"
+          },
+          {
+            "draws": 24,
+            "first": 83,
+            "primitives": 8815,
+            "ps": "cfc51f13937c0926e19a2a6fe427fa055de68e1f75616d30581e5a92e9057649",
+            "stride": 72,
+            "vs": "ca1c1e4b54ca92dee6bfc9ce7316b61dc1c43b68906c54f53f8c1b3033d91f6e"
+          },
+          {
+            "draws": 9,
+            "first": 107,
+            "primitives": 21454,
+            "ps": "5771611b5c062e4ebbe72a4cb258c429f47eb687519621d201cef2582b7861e1",
+            "stride": 72,
+            "vs": "443392763903011bd5f00a7c15cd8d40642dca9b0cabe38c3349bdae24894e7a"
+          },
+          {
+            "draws": 1,
+            "first": 116,
+            "primitives": 1082,
+            "ps": "c0958f6555ff4510f17538369b8a97ce19b4ff2df6580a10e0c01135233e1400",
+            "stride": 88,
+            "vs": "7d2129c8f92fb5327b04ad7d10ec2133292d6960949b48fe6b2c1ea62bb29ebb"
+          },
+          {
+            "blended": 31,
+            "depthTests": {
+              "3": 3
+            },
+            "draws": 31,
+            "first": 117,
+            "firstBlend": {
+              "base": 372,
+              "draw": 117,
+              "dst": 2,
+              "mask": 7,
+              "primitives": 109,
+              "src": 2,
+              "write": false
+            },
+            "primitives": 16025,
+            "ps": "d0efd7017aecfa079bd3aa011886e2592fc0b70276ce0188f7b6b63d0a9be177",
+            "stride": 72,
+            "vs": "ffd813496a3c5ef9d4c2bbe7103f8cb700543e87b83be787f7bd17aa95880518"
+          },
+          {
+            "blended": 1,
+            "depthTests": {
+              "3": 1
+            },
+            "draws": 1,
+            "first": 148,
+            "firstBlend": {
+              "base": 0,
+              "draw": 148,
+              "dst": 2,
+              "mask": 7,
+              "primitives": 2267,
+              "src": 2,
+              "write": false
+            },
+            "primitives": 2267,
+            "ps": "bf6a3e42865f5cedf3fcc368412afb46e9861cc0c299015c3928d7d21bcd569f",
+            "stride": 72,
+            "vs": "03ca90f99263e95d657ae2100b6c5001d5889811925c7be948d73a1e7bad9ae9"
+          },
+          {
+            "blended": 15,
+            "depthTests": {
+              "3": 15
+            },
+            "draws": 15,
+            "first": 149,
+            "firstBlend": {
+              "base": 0,
+              "draw": 149,
+              "dst": 2,
+              "mask": 7,
+              "primitives": 167,
+              "src": 2,
+              "write": false
+            },
+            "primitives": 5193,
+            "ps": "217fadb4d6d9448a27ac14e147ad1510ddd2925402d9345657259bb640f86e3e",
+            "stride": 72,
+            "vs": "03ca90f99263e95d657ae2100b6c5001d5889811925c7be948d73a1e7bad9ae9"
+          },
+          {
+            "blended": 5,
+            "draws": 5,
+            "first": 164,
+            "firstBlend": {
+              "base": 0,
+              "draw": 164,
+              "dst": 2,
+              "mask": 7,
+              "primitives": 1410,
+              "src": 2,
+              "write": false
+            },
+            "primitives": 6150,
+            "ps": "d0efd7017aecfa079bd3aa011886e2592fc0b70276ce0188f7b6b63d0a9be177",
+            "stride": 88,
+            "vs": "7c8ad63d8516580b9727564a5986525a42d99f3b9990b3cdbfd76ea365e70501"
+          },
+          {
+            "blended": 3,
+            "depthTests": {
+              "3": 3
+            },
+            "draws": 3,
+            "first": 169,
+            "firstBlend": {
+              "base": 0,
+              "draw": 169,
+              "dst": 2,
+              "mask": 7,
+              "primitives": 1091,
+              "src": 2,
+              "write": false
+            },
+            "primitives": 6140,
+            "ps": "bf6a3e42865f5cedf3fcc368412afb46e9861cc0c299015c3928d7d21bcd569f",
+            "stride": 88,
+            "vs": "d6083c5a4ccc8833cf0c6ba0b3f89b81877de1a0dc970fc1edd42da399fee225"
+          },
+          {
+            "blended": 1,
+            "depthTests": {
+              "3": 1
+            },
+            "draws": 1,
+            "first": 172,
+            "firstBlend": {
+              "base": 0,
+              "draw": 172,
+              "dst": 2,
+              "mask": 7,
+              "primitives": 295,
+              "src": 2,
+              "write": false
+            },
+            "primitives": 295,
+            "ps": "c5119cc554b4fdf3db572a2610cbe24188967753158b65f32786c9586bd2fd19",
+            "stride": 72,
+            "vs": "213cbbd260a9e027eb501461a183230eba7dd57b0542f7e0ec5390ffaeaf2f87"
+          },
+          {
+            "blended": 12,
+            "depthTests": {
+              "3": 4
+            },
+            "draws": 12,
+            "first": 173,
+            "firstBlend": {
+              "base": 372,
+              "draw": 173,
+              "dst": 1,
+              "mask": 7,
+              "primitives": 109,
+              "src": 9,
+              "write": false
+            },
+            "primitives": 3710,
+            "ps": "f0949591d7f9abc9a63468e3ad99e945cbd260ff41f0c14009d6f0b692aa567c",
+            "stride": 72,
+            "vs": "e3f715a751c6ffbdebf0531dd982755ebee83f5e6a98df865fbc06a27250d75a"
+          },
+          {
+            "blended": 2,
+            "draws": 2,
+            "first": 185,
+            "firstBlend": {
+              "base": 0,
+              "draw": 185,
+              "dst": 1,
+              "mask": 7,
+              "primitives": 2329,
+              "src": 9,
+              "write": false
+            },
+            "primitives": 4596,
+            "ps": "eee6de503e8c2a23b5ce1988d291a9cc3191ec1135312d5b49736e639e40c16d",
+            "stride": 72,
+            "vs": "e334128e1516cb8493e9e39eba3351bff13ee2e6f5423eb5ee77ede0bd96054b"
+          },
+          {
+            "blended": 2,
+            "depthTests": {
+              "3": 1
+            },
+            "draws": 2,
+            "first": 187,
+            "firstBlend": {
+              "base": 372,
+              "draw": 187,
+              "dst": 1,
+              "mask": 7,
+              "primitives": 1720,
+              "src": 9,
+              "write": false
+            },
+            "primitives": 4029,
+            "ps": "8c566c0a480c260868cffcd1781cf616daf0b32accd440354fa47020202a6a4c",
+            "stride": 72,
+            "vs": "864d04af2a4fa48e0d28a776d3d2c6ccea576edbc0d3c51d2e7e3967e78b22e1"
+          },
+          {
+            "blended": 29,
+            "draws": 29,
+            "first": 198,
+            "firstBlend": {
+              "base": 0,
+              "draw": 198,
+              "dst": 1,
+              "mask": 7,
+              "primitives": 174,
+              "src": 9,
+              "write": false
+            },
+            "primitives": 14774,
+            "ps": "6ade9c55d9821fcf1d7704df9e89cdd395a6d131993d8d39992e377f3fc4ff56",
+            "stride": 72,
+            "vs": "864d04af2a4fa48e0d28a776d3d2c6ccea576edbc0d3c51d2e7e3967e78b22e1"
+          },
+          {
+            "blended": 9,
+            "draws": 9,
+            "first": 189,
+            "firstBlend": {
+              "base": 0,
+              "draw": 189,
+              "dst": 1,
+              "mask": 7,
+              "primitives": 1410,
+              "src": 9,
+              "write": false
+            },
+            "primitives": 11248,
+            "ps": "f0949591d7f9abc9a63468e3ad99e945cbd260ff41f0c14009d6f0b692aa567c",
+            "stride": 88,
+            "vs": "938aabc9d2d671fb825cd1b78d60dc3ab496f7a8df60bb77a672eb875de098f7"
+          },
+          {
+            "blended": 7,
+            "draws": 7,
+            "first": 227,
+            "firstBlend": {
+              "base": 0,
+              "draw": 227,
+              "dst": 1,
+              "mask": 7,
+              "primitives": 1091,
+              "src": 9,
+              "write": false
+            },
+            "primitives": 14897,
+            "ps": "eee6de503e8c2a23b5ce1988d291a9cc3191ec1135312d5b49736e639e40c16d",
+            "stride": 88,
+            "vs": "6b7aa12db78d5ef9c153266264bda0cc7411d2f10d84be9852f24fe7482b453c"
+          },
+          {
+            "blended": 20,
+            "depthTests": {
+              "3": 20
+            },
+            "draws": 20,
+            "first": 234,
+            "firstBlend": {
+              "base": 0,
+              "draw": 234,
+              "dst": 1,
+              "mask": 7,
+              "primitives": 167,
+              "src": 9,
+              "write": false
+            },
+            "primitives": 7538,
+            "ps": "d5f547700494801af3adda8e25adcaea13f0a0b71b913f0d4aba3b2654fcd08d",
+            "stride": 72,
+            "vs": "4fd8253fe361d02b7f59d96c3f7c4d2f1ae2b3e879336f32a694c1b5cc87b6b1"
+          },
+          {
+            "alphaWrites": 107,
+            "blended": 107,
+            "draws": 107,
+            "first": 254,
+            "firstBlend": {
+              "base": 0,
+              "draw": 254,
+              "dst": 2,
+              "mask": 15,
+              "primitives": 2267,
+              "src": 2,
+              "write": false
+            },
+            "primitives": 58354,
+            "ps": "14adc26649b2554ffe9b20a21b7361339e23b0b2c49d1e34970d5cff85f61aea",
+            "stride": 72,
+            "vs": "7924fd1e693d33e34a463191535e1e26f9932019fd330d6fd0cd8448078a68e6"
+          },
+          {
+            "alphaWrites": 3,
+            "blended": 3,
+            "depthTests": {
+              "3": 3
+            },
+            "draws": 3,
+            "first": 361,
+            "firstBlend": {
+              "base": 0,
+              "draw": 361,
+              "dst": 2,
+              "mask": 15,
+              "primitives": 2309,
+              "src": 2,
+              "write": false
+            },
+            "primitives": 6927,
+            "ps": "5a0d44009ec0b1ae44b72242e9b8188758e885bb9ae6fd280b70d4dfd55766c0",
+            "stride": 72,
+            "vs": "7924fd1e693d33e34a463191535e1e26f9932019fd330d6fd0cd8448078a68e6"
+          },
+          {
+            "alphaWrites": 66,
+            "blended": 66,
+            "depthTests": {
+              "3": 66
+            },
+            "draws": 66,
+            "first": 364,
+            "firstBlend": {
+              "base": 0,
+              "draw": 364,
+              "dst": 2,
+              "mask": 15,
+              "primitives": 167,
+              "src": 2,
+              "write": false
+            },
+            "primitives": 37381,
+            "ps": "6b84b7af216e8002b76c131e68802d1afd69f304bc0792c690654a097a1c8a70",
+            "stride": 72,
+            "vs": "d12eb4b6d750c5a4d6cccb882f78c2a41ce1da08e3c5031aea5913da49e85991"
+          },
+          {
+            "alphaWrites": 21,
+            "blended": 21,
+            "draws": 21,
+            "first": 430,
+            "firstBlend": {
+              "base": 0,
+              "draw": 430,
+              "dst": 2,
+              "mask": 15,
+              "primitives": 1410,
+              "src": 2,
+              "write": false
+            },
+            "primitives": 33503,
+            "ps": "14adc26649b2554ffe9b20a21b7361339e23b0b2c49d1e34970d5cff85f61aea",
+            "stride": 88,
+            "vs": "178b7fc7353899d755fe946a47c544cd0d004cc2f3431aa11275b235ca4c6010"
+          },
+          {
+            "blended": 2,
+            "draws": 2,
+            "first": 451,
+            "firstBlend": {
+              "base": 0,
+              "draw": 451,
+              "dst": 2,
+              "mask": 7,
+              "primitives": 465,
+              "src": 2,
+              "write": false
+            },
+            "primitives": 946,
+            "ps": "35a9e6cc542c99f577cd9c3d5b8911e76de48da0adce1520a441d00c9d05690a",
+            "stride": 72,
+            "unbound": {
+              "cube/1": 2
+            },
+            "vs": "df789a8f0f099de170c38f81c16395651f56d760d95c2e1dd7457db0d268d5f0"
+          },
+          {
+            "blended": 65,
+            "depthTests": {
+              "3": 2
+            },
+            "draws": 65,
+            "first": 453,
+            "firstBlend": {
+              "base": 0,
+              "draw": 453,
+              "dst": 6,
+              "mask": 7,
+              "primitives": 2329,
+              "src": 5,
+              "write": false
+            },
+            "primitives": 44584,
+            "ps": "1a891f7e6feeed306eddb77e427a8a36cd0b7147f42a720babdf1a2e5a52b9b8",
+            "stride": 72,
+            "vs": "ed543d1009e8e04b2ee30d85ddda436e3b82b68070387daee3397a61fb479b47"
+          },
+          {
+            "blended": 10,
+            "draws": 10,
+            "first": 518,
+            "firstBlend": {
+              "base": 0,
+              "draw": 518,
+              "dst": 6,
+              "mask": 7,
+              "primitives": 1410,
+              "src": 5,
+              "write": false
+            },
+            "primitives": 16356,
+            "ps": "1a891f7e6feeed306eddb77e427a8a36cd0b7147f42a720babdf1a2e5a52b9b8",
+            "stride": 88,
+            "vs": "080ba9d19ad3f1140b7f2b27191c69ede224344c14a521fb74a6954afe2f5903"
+          }
+        ],
+        "retries": 42
+      },
+      "fixed": 1,
+      "following": [
+        {
+          "alphaChanges": 0,
+          "alphaTest": {
+            "func": 5,
+            "reference": 100
+          },
+          "changed": 0,
+          "clear": 1186587,
+          "fixed": 1,
+          "indexSize": 2,
+          "primitives": 24,
+          "prior": 4606,
+          "retries": 1,
+          "returnPC": 7126826,
+          "stride": 72,
+          "strip": true,
+          "textures": [
+            [
+              0,
+              861165636,
+              256,
+              64
+            ],
+            [
+              1,
+              22,
+              16,
+              16
+            ],
+            [
+              4,
+              22,
+              128,
+              128
+            ]
+          ]
+        },
+        {
+          "alphaChanges": 0,
+          "alphaTest": {
+            "func": 5,
+            "reference": 100
+          },
+          "changed": 2,
+          "clear": 1186587,
+          "fixed": 1,
+          "indexSize": 2,
+          "primitives": 670,
+          "prior": 4606,
+          "retries": 0,
+          "returnPC": 7126826,
+          "stride": 72,
+          "strip": true,
+          "textures": [
+            [
+              0,
+              861165636,
+              256,
+              64
+            ],
+            [
+              1,
+              22,
+              16,
+              16
+            ],
+            [
+              4,
+              22,
+              128,
+              128
+            ]
+          ]
+        },
+        {
+          "alphaChanges": 0,
+          "alphaTest": null,
+          "changed": 0,
+          "clear": 1186587,
+          "fixed": 1,
+          "indexSize": 2,
+          "primitives": 106,
+          "prior": 4606,
+          "retries": 0,
+          "returnPC": 7126826,
+          "stride": 72,
+          "strip": true,
+          "textures": [
+            [
+              0,
+              894720068,
+              64,
+              64
+            ],
+            [
+              1,
+              22,
+              16,
+              16
+            ],
+            [
+              4,
+              22,
+              128,
+              128
+            ]
+          ]
+        },
+        {
+          "alphaChanges": 0,
+          "alphaTest": null,
+          "changed": 71,
+          "clear": 1186587,
+          "fixed": 1,
+          "indexSize": 2,
+          "primitives": 1720,
+          "prior": 4606,
+          "retries": 1,
+          "returnPC": 7126826,
+          "stride": 72,
+          "strip": false,
+          "textures": [
+            [
+              0,
+              894720068,
+              512,
+              512
+            ],
+            [
+              1,
+              894720068,
+              512,
+              512
+            ],
+            [
+              4,
+              22,
+              128,
+              128
+            ]
+          ]
+        }
+      ],
+      "indexSize": 2,
+      "present": {
+        "atUs": 78010300,
+        "bytes": 96042426,
+        "changed": null,
+        "checked": 307200,
+        "colorBins": 164,
+        "draws": 57,
+        "largestBin": 47958,
+        "presents": 305,
+        "programs": {
+          "avoidedBytes": 74224,
+          "bytes": 473072,
+          "draws": 531,
+          "groups": 279,
+          "writes": 690
+        },
+        "returnPC": 7152369,
+        "runUs": 41491400,
+        "visible": 307200,
+        "waitUs": 36414000
+      },
+      "primitives": 109,
+      "prior": 4599,
+      "programStats": {
+        "avoidedBytes": 74224,
+        "bytes": 473072,
+        "draws": 531,
+        "groups": 279,
+        "writes": 690
+      },
+      "retries": 1,
+      "returnPC": 7126826,
+      "runUs": 42607900,
+      "screen": {
+        "clear": 1186587,
+        "height": 256,
+        "passes": [
+          {
+            "alphaChanges": 0,
+            "changed": 65536,
+            "depth": false,
+            "input": [
+              21,
+              640,
+              480
+            ],
+            "mask": 7,
+            "primitives": 2,
+            "prior": 0,
+            "ps": "01d5485405ed9113afa6b2102d98af50e0080ccb540be11ca7c0634c268a7651",
+            "retries": 1,
+            "returnPC": 7126826,
+            "stride": 20,
+            "vs": "a28924862ca1eac50a3b01353d08e8970eb3b686672df133095348ca7d6017cb"
+          },
+          {
+            "alphaChanges": 0,
+            "changed": 32781,
+            "depth": false,
+            "input": [
+              21,
+              256,
+              256
+            ],
+            "mask": 7,
+            "primitives": 2,
+            "prior": 65536,
+            "ps": "d7592473417a588f712f8e2fc9bcd4236ccbcddda4d059bf300c9f88e54bc24c",
+            "retries": 1,
+            "returnPC": 7126826,
+            "stride": 20,
+            "vs": "a28924862ca1eac50a3b01353d08e8970eb3b686672df133095348ca7d6017cb"
+          },
+          {
+            "alphaChanges": 0,
+            "changed": 29093,
+            "depth": false,
+            "input": [
+              21,
+              256,
+              256
+            ],
+            "mask": 7,
+            "primitives": 2,
+            "prior": 65536,
+            "ps": "d7592473417a588f712f8e2fc9bcd4236ccbcddda4d059bf300c9f88e54bc24c",
+            "retries": 0,
+            "returnPC": 7126826,
+            "stride": 20,
+            "vs": "a28924862ca1eac50a3b01353d08e8970eb3b686672df133095348ca7d6017cb"
+          }
+        ],
+        "trailingFixed": [
+          {
+            "primitives": 2,
+            "strip": true
+          },
+          {
+            "primitives": 2,
+            "strip": true
+          }
+        ],
+        "width": 256
+      },
+      "sequence": {
+        "drainUs": 17000,
+        "rows": [
+          {
+            "atUs": 78010300,
+            "bytes": 96042426,
+            "changed": null,
+            "checked": 307200,
+            "colorBins": 164,
+            "draws": 57,
+            "largestBin": 47958,
+            "presents": 305,
+            "programs": {
+              "avoidedBytes": 74224,
+              "bytes": 473072,
+              "draws": 531,
+              "groups": 279,
+              "writes": 690
+            },
+            "returnPC": 7152369,
+            "runUs": 41491400,
+            "visible": 307200,
+            "waitUs": 36414000
+          },
+          {
+            "atUs": 78140700,
+            "bytes": 96042426,
+            "changed": 228386,
+            "checked": 307200,
+            "colorBins": 313,
+            "draws": 56,
+            "largestBin": 33895,
+            "presents": 306,
+            "programs": {
+              "avoidedBytes": 148448,
+              "bytes": 946144,
+              "draws": 1062,
+              "groups": 529,
+              "writes": 1380
+            },
+            "returnPC": 7152369,
+            "runUs": 41615300,
+            "visible": 307200,
+            "waitUs": 36414000
+          },
+          {
+            "atUs": 78254700,
+            "bytes": 96042426,
+            "changed": 222558,
+            "checked": 307200,
+            "colorBins": 384,
+            "draws": 56,
+            "largestBin": 34131,
+            "presents": 307,
+            "programs": {
+              "avoidedBytes": 222672,
+              "bytes": 1419216,
+              "draws": 1593,
+              "groups": 779,
+              "writes": 2070
+            },
+            "returnPC": 7152369,
+            "runUs": 41724200,
+            "visible": 307195,
+            "waitUs": 36414000
+          },
+          {
+            "atUs": 78366900,
+            "bytes": 96042426,
+            "changed": 90758,
+            "checked": 307200,
+            "colorBins": 388,
+            "draws": 57,
+            "largestBin": 34114,
+            "presents": 308,
+            "programs": {
+              "avoidedBytes": 296896,
+              "bytes": 1892288,
+              "draws": 2124,
+              "groups": 1029,
+              "writes": 2760
+            },
+            "returnPC": 7152369,
+            "runUs": 41826000,
+            "visible": 307195,
+            "waitUs": 36417900
+          },
+          {
+            "atUs": 78476900,
+            "bytes": 96107962,
+            "changed": 91739,
+            "checked": 307200,
+            "colorBins": 393,
+            "draws": 57,
+            "largestBin": 34078,
+            "presents": 309,
+            "programs": {
+              "avoidedBytes": 371120,
+              "bytes": 2365360,
+              "draws": 2655,
+              "groups": 1279,
+              "writes": 3450
+            },
+            "returnPC": 7152369,
+            "runUs": 41926400,
+            "visible": 307195,
+            "waitUs": 36421500
+          },
+          {
+            "atUs": 78589600,
+            "bytes": 96107962,
+            "changed": 92694,
+            "checked": 307200,
+            "colorBins": 389,
+            "draws": 57,
+            "largestBin": 34076,
+            "presents": 310,
+            "programs": {
+              "avoidedBytes": 445344,
+              "bytes": 2838432,
+              "draws": 3186,
+              "groups": 1529,
+              "writes": 4140
+            },
+            "returnPC": 7152369,
+            "runUs": 42032900,
+            "visible": 307195,
+            "waitUs": 36421500
+          },
+          {
+            "atUs": 78702200,
+            "bytes": 96107962,
+            "changed": 169831,
+            "checked": 307200,
+            "colorBins": 388,
+            "draws": 57,
+            "largestBin": 33899,
+            "presents": 311,
+            "programs": {
+              "avoidedBytes": 519568,
+              "bytes": 3311504,
+              "draws": 3717,
+              "groups": 1779,
+              "writes": 4830
+            },
+            "returnPC": 7152369,
+            "runUs": 42132900,
+            "visible": 307195,
+            "waitUs": 36427900
+          },
+          {
+            "atUs": 78807800,
+            "bytes": 96107962,
+            "changed": 23307,
+            "checked": 307200,
+            "colorBins": 388,
+            "draws": 57,
+            "largestBin": 33912,
+            "presents": 312,
+            "programs": {
+              "avoidedBytes": 593792,
+              "bytes": 3784576,
+              "draws": 4248,
+              "groups": 2029,
+              "writes": 5520
+            },
+            "returnPC": 7152369,
+            "runUs": 42228100,
+            "visible": 307195,
+            "waitUs": 36432300
+          },
+          {
+            "atUs": 78907500,
+            "bytes": 96107962,
+            "changed": 22982,
+            "checked": 307200,
+            "colorBins": 388,
+            "draws": 57,
+            "largestBin": 33918,
+            "presents": 313,
+            "programs": {
+              "avoidedBytes": 668016,
+              "bytes": 4257648,
+              "draws": 4779,
+              "groups": 2279,
+              "writes": 6210
+            },
+            "returnPC": 7152369,
+            "runUs": 42322700,
+            "visible": 307195,
+            "waitUs": 36432300
+          },
+          {
+            "atUs": 79007600,
+            "bytes": 96107962,
+            "changed": 22215,
+            "checked": 307200,
+            "colorBins": 388,
+            "draws": 57,
+            "largestBin": 33873,
+            "presents": 314,
+            "programs": {
+              "avoidedBytes": 742240,
+              "bytes": 4730720,
+              "draws": 5310,
+              "groups": 2529,
+              "writes": 6900
+            },
+            "returnPC": 7152369,
+            "runUs": 42417400,
+            "visible": 307195,
+            "waitUs": 36432300
+          },
+          {
+            "atUs": 79107100,
+            "bytes": 96107962,
+            "changed": 22013,
+            "checked": 307200,
+            "colorBins": 388,
+            "draws": 57,
+            "largestBin": 33861,
+            "presents": 315,
+            "programs": {
+              "avoidedBytes": 816464,
+              "bytes": 5203792,
+              "draws": 5841,
+              "groups": 2779,
+              "writes": 7590
+            },
+            "returnPC": 7152369,
+            "runUs": 42510500,
+            "visible": 307195,
+            "waitUs": 36432300
+          },
+          {
+            "atUs": 79210000,
+            "bytes": 96107962,
+            "changed": 18635,
+            "checked": 307200,
+            "colorBins": 388,
+            "draws": 57,
+            "largestBin": 33857,
+            "presents": 316,
+            "programs": {
+              "avoidedBytes": 890688,
+              "bytes": 5676864,
+              "draws": 6372,
+              "groups": 3029,
+              "writes": 8280
+            },
+            "returnPC": 7152369,
+            "runUs": 42607900,
+            "visible": 307195,
+            "waitUs": 36432300
+          }
+        ]
+      },
+      "stride": 72,
+      "strip": true,
+      "tail": {
+        "alphaChanges": 0,
+        "alphaDraws": 3,
+        "changed": 162238,
+        "draws": 38,
+        "lists": 1,
+        "primitives": 19884,
+        "prior": 4677,
+        "retries": 1
+      },
+      "textures": [
+        [
+          0,
+          827611204,
+          64,
+          64
+        ],
+        [
+          1,
+          22,
+          16,
+          16
+        ],
+        [
+          4,
+          22,
+          128,
+          128
+        ]
+      ],
+      "waitUs": 36432300
+    },
+    "scissored": 6005,
+    "totalDraws": 26505,
+    "visible": 307195
+  },
+  "profile": "balanced",
+  "ranges": 2416,
+  "result": {
+    "additionalTextures": 2,
+    "archiveOffset": 6708535,
+    "archiveReadBytes": 339968,
+    "archiveSha256": "ce3e08f4a8b78fee2e6ff1cfff9daf3bdcdfb8e8297d72de857dcfe269cf669d",
+    "arenaBytes": 393216,
+    "audioMethods": 7,
+    "buckets": 111,
+    "callbacks": 2,
+    "created": 29,
+    "ddsLevels": 9,
+    "ddsOffset": 666147335,
+    "ddsSha256": "41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a",
+    "desc": [
+      22,
+      1,
+      1,
+      0,
+      0,
+      0,
+      640,
+      480
+    ],
+    "descriptors": 30,
+    "draws": 10,
+    "flags": 84,
+    "formatChecks": 80,
+    "formats": 35,
+    "geometryBytes": 2452,
+    "globals": 66,
+    "gridEntries": 3025,
+    "hasGrace": 7,
+    "hits": 63,
+    "inserted": 60,
+    "keyboardBuffer": 32,
+    "keyboardBytes": 256,
+    "lightType": 3,
+    "live": 531,
+    "loadedGlobals": 67,
+    "logBytes": 732,
+    "masterBytes": 12288,
+    "masterEnd": 40960,
+    "menuId": 1007,
+    "meshBytes": 28672,
+    "methods": 9,
+    "modes": 6,
+    "modules": 470,
+    "motionKind": 6,
+    "mouseBytes": 20,
+    "pluginListBytes": 25,
+    "pluginReads": 1,
+    "present": [
+      640,
+      480,
+      22,
+      1,
+      0,
+      0,
+      1,
+      1694498816,
+      0,
+      1,
+      75,
+      0,
+      0,
+      1
+    ],
+    "presents": 2,
+    "probeValue": 123,
+    "programSha256": "9faf605310c249149be8c2a2f7f6009ce0ed695d798e26d7edb68d34aed6ab4f",
+    "ps": 237,
+    "registries": [
+      94,
+      76,
+      76
+    ],
+    "released": 2,
+    "renderCalls": [
+      112,
+      56,
+      40
+    ],
+    "renderPath": "BSSM_SV_2_0",
+    "samples": 193,
+    "shaderBytes": 671604,
+    "shaderCount": 533,
+    "shaderPackage": 2,
+    "shaderReads": 3,
+    "shaderSha256": "c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7",
+    "stateChanges": 9,
+    "stop": "Scene.Present",
+    "targetBytes": 3686400,
+    "targets": 3,
+    "texture": [
+      2,
+      1,
+      22,
+      1
+    ],
+    "textureReads": 18,
+    "threadEntry": "00475D30",
+    "threadSwitches": 34,
+    "transforms": [
+      2,
+      3
+    ],
+    "translations": 470,
+    "unavailableIntros": 4,
+    "uploadedBytes": 10028336,
+    "uploads": 116,
+    "vectorBytes": 32,
+    "vs": 296,
+    "workerPriority": -1,
+    "workerWait": "0042E33F"
+  },
+  "translatorJsBytes": 161942,
+  "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",
+  "warmDiskBytes": 6578599,
+  "warmRestores": 11
+}

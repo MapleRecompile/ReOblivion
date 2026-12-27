@@ -606,6 +606,27 @@ class LoadingTraceTests(unittest.TestCase):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 verify(dict(swap,**bad))
 
+    def test_scene_sequence_streamed(self):
+        report=recorded('scene-frames-12')
+        frame=report['menuFrame']
+        scene=frame['scene']
+        seq=scene['sequence']
+        def verify(rows):
+            edited=dict(scene,sequence=dict(seq,rows=rows))
+            return check_new_game(dict(report,menuFrame=dict(frame,scene=edited)),True,True,scene=True,
+                                  lists=True,through_pass=True,draw_count=531,present_scene=True,scene_frames=12)
+        rows=seq['rows']
+        self.assertEqual(verify(rows),frame['frames'])
+        check_pending_reads(frame['loading'],scene)
+        check_loading_samples(frame['loading'],runtime=True)
+        self.assertEqual(report['engine']['wasmSha256'],recorded('scene-present')['engine']['wasmSha256'])
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        self.assertLessEqual(report['maxRange'],128*1024)
+        for bad in (dict(atUs=rows[-2]['atUs']),dict(bytes=-1),dict(returnPC=0),dict(visible=0),
+                    dict(changed=640*480+1),dict(programs=rows[-2]['programs'])):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                verify(rows[:-1]+[dict(rows[-1],**bad)])
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]
