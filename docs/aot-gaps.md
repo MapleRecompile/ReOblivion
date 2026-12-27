@@ -463,3 +463,7 @@ export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
 从[出口快存](saves.md)点击第四项，第一次运算在 [0x007D7530](../reports/tes4-1.0.228-cb6aa2fb/passage-007d7530-01c96ad26e05-continue-stop-local.json) 停止。0x00751247 调用表 0x00A4BF84 的第 3 槽。该方法把形状半径加到容差上，再调用内部高度场的同一槽。第一次补译的回放实测下一层为 [0x007D6CB0](../reports/tes4-1.0.228-cb6aa2fb/passage-007d6cb0-f50926e5afc9-continue-stop-local.json)，表为 0x00A40AF4，返回 0x007D7550。
 
 两张表共补九个入口。用 `node tests/host/heightfield.mjs` 构造 3×3 网格，检查反向行号、两个三角形的顶点顺序、换行和结束标志，比较首次计算与缓存复用时的包围盒、半径、容差、位移和相邻内存。415,902 块构建通过 109 项 Wasm 夹具，当时的 119 份历史报告覆盖 115 个不同地址。之后越过室外深度清屏才触发新的停点。
+
+### 室外对象表赋值
+
+[0x008564A0](../reports/tes4-1.0.228-cb6aa2fb/passage-008564a0-a807ad719af6-continue-stop-local.json) 是表 0x00A58478 和 0x00A583C4 共用的第 3 槽。在更新条目之前调用方已经增加一次引用，返回前要释放临时引用。运行 `node tests/host/exterior_entry.mjs`，在两张表上检查空指针、替换、原指针重复赋值、清空、计数和相邻内存。415,915 块构建通过 110 项 Wasm 用例，快存回放继续到室外场景包围球更新。

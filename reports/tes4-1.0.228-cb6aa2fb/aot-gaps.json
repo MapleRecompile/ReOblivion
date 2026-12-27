@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "0ecca34fa445fc66c48426ab3666df48559a6d9f63bfa964c855297b995e7604",
+  "sourceMapSha256": "c2072357795e1e675f5dd03131e6219db799535fe7f17f59d66e723ced4f9c2d",
   "totals": {
-    "blocks": 415902,
+    "blocks": 415915,
     "directEdgeGaps": 0,
-    "indirectSites": 30356,
+    "indirectSites": 30360,
     "traps": 10,
     "resumableCpuQueries": 478,
     "guardedSwitchesWithGaps": 0,
@@ -15,14 +15,14 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 4,
-    "tablesWithGaps": 291,
+    "tablesWithGaps": 290,
     "missingVirtualCandidates": 734,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 119,
-      "targets": 115,
-      "mapped": 115
+      "reports": 120,
+      "targets": 116,
+      "mapped": 116
     },
     "switchPreflight": {},
     "keyPreflight": {
@@ -42,7 +42,7 @@
     },
     "virtualLookahead": {
       "inputs": 796,
-      "addedBlocks": 9890,
+      "addedBlocks": 9909,
       "additionalCandidates": 84,
       "blocked": false
     }
@@ -614,8 +614,7 @@
       "target": "0x007D7530",
       "status": "mapped",
       "reports": [
-        "passage-007d7530-01c96ad26e05-continue-stop-local.json",
-        "passage-exterior-boundary-local.json"
+        "passage-007d7530-01c96ad26e05-continue-stop-local.json"
       ]
     },
     {
@@ -745,6 +744,14 @@
       ]
     },
     {
+      "target": "0x008564A0",
+      "status": "mapped",
+      "reports": [
+        "passage-008564a0-a807ad719af6-continue-stop-local.json",
+        "passage-exterior-boundary-local.json"
+      ]
+    },
+    {
       "target": "0x008580F0",
       "status": "mapped",
       "reports": [
@@ -858,7 +865,7 @@
       ]
     }
   ],
-  "wasmSha256": "a807ad719af666211e9bb8a90e30d0e92de19de4c5b5e5a3db31bcd97516be9f",
+  "wasmSha256": "df216803e65b7fdd84eeaced1ab3d2cfbaa1cc5fad23d442d783753c99451266",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -984,6 +991,24 @@
           "status": "missing"
         }
       ]
+    },
+    {
+      "table": "0x00A58458",
+      "traceCandidate": true,
+      "msvcRTTI": false,
+      "deletingDestructor": false,
+      "destructorBoundary": false,
+      "stores": [
+        "0x00857572"
+      ],
+      "slots": 1,
+      "missing": [
+        {
+          "slot": 0,
+          "target": "0x00857830",
+          "status": "missing"
+        }
+      ]
     }
   ],
   "traces": [
@@ -1040,9 +1065,10 @@
     "14522e8f8b2e90bf45174d5844c9ac43592d14fda0b18e3fdbb9cc562488a4cc",
     "e1fa7d61ed82d854aff0f95ad9ea9b1f6468578e15ca734d24c435129437e3a7",
     "98c3a2b6d45321685100bce90bc362da9c2c2869befc81fabd42e2c3273f8fef",
+    "a807ad719af666211e9bb8a90e30d0e92de19de4c5b5e5a3db31bcd97516be9f",
     "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
     "4276f6044f950eba84b41039443a44610f67def72a0fa2000b1bb5ad6918b63e",
-    "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+    "a807ad719af666211e9bb8a90e30d0e92de19de4c5b5e5a3db31bcd97516be9f",
     "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",
     "b258dd7b4f7da77040d1a516985caca0db442e73158c8ef19f98daf5a0588084",
     "13db42511b4979904a30bfe6741ebec87c8880115f1facdb979126eb0293fec1",

@@ -1718,6 +1718,23 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_exterior_entry(self):
+        from tools.analyze.renderer import exterior_entry
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='exterior-entry')
+        def verify(im):
+            spans=[(0x4560a4,0x4560ae),(0x4560ae,0x4560b7)]
+            mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+            return exterior_entry(im,row,original_instructions(im,[a for a,b in spans],mapping))
+        self.assertEqual(verify(image),[0x4564a0])
+        for at in (0x4560aa,0x4560b6,0x4564ce,0x456502,0x456518,0x456539,0x45655f,0x658484,0x6583d0):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_heightfield_collection(self):
         from tools.analyze.havok import heightfield_collection
         image,_,_=pe.load()

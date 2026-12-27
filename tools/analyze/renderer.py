@@ -1262,3 +1262,19 @@ def cube_shader_modes(image,row,ins):
     require(entries==[0x4a0957,0x4a0988,0x4a09b6,0x4a09fe,0x4a0af8],
             'bad cube shader targets')
     return entries
+
+
+def exterior_entry(image,row,ins):
+    """Assign a key and a counted reference, consuming the caller's temporary."""
+    from hashlib import sha256
+    require(int(row['sourceRva'],16)==0x4560b4 and
+            [ins(i) for i in (0x4560a8,0x4560ae,0x4560b0,0x4560b1,0x4560b2,0x4560b4)]==[
+                ('call','dword ptr [0x9eb078]'),('mov','edx, dword ptr [esi]'),('push','ebp'),
+                ('push','edi'),('mov','ecx, esi'),('call','dword ptr [edx + 0xc]')],
+            'changed exterior assignment call')
+    require(word(image.data,0x6583d0)==word(image.data,0x658484)==0x8564a0 and
+            word(image.data,0x45655f)==word(image.data,0x4579e2)==0xa58478 and
+            sha256(image.data[0x4564a0:0x45653b]).hexdigest()==
+            'aa3023b08ff8f9d28344515a5fbf7fe56a807325969048b7bd578d2a37d40507',
+            'changed exterior assignment lifetime')
+    return [0x4564a0]
