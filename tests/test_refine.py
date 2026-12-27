@@ -1735,6 +1735,23 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_heightfield_tree(self):
+        from tools.analyze.havok import heightfield_tree
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='heightfield-tree')
+        def verify(im):
+            spans=[(0x3fa920,0x3fa928)]
+            mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+            return heightfield_tree(im,row,original_instructions(im,[a for a,b in spans],mapping))
+        self.assertEqual(verify(image),[0x3d6f10,0x3d6f40,0x3d6fe0,0x3d7040,0x3d7100])
+        for at in (0x3fa927,0x3d6fcb,0x3d7030,0x3d7074,0x3d72e9,0x3d74a3,0x64bf58):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_exterior_indexed_stream(self):
         from tools.analyze.renderer import exterior_indexed_stream
         image,_,_=pe.load()

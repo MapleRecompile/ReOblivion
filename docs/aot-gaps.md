@@ -496,3 +496,9 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 ### 出口加载的字符串键
 
 [0x008618A0](../reports/tes4-1.0.228-cb6aa2fb/passage-008618a0-cd36b33a2d2c-continue-stop-local.json) 的返回地址 0x00860FC7 对应 0x00860FC4 经 +0x0C 调用。表 0x00A58BC8 与 0x00A58B94 的第 3 槽都指向这个入口。校验构造时的表写入、析构包装与完整赋值方法，增加两个入口。用 `node tests/host/exterior_entry.mjs` 检查借用、空串与含高位字节串的独立复制，另查替换和自赋值对临时引用的消耗。
+
+### 室外地形包围盒查询
+
+[0x007D7100](../reports/tes4-1.0.228-cb6aa2fb/passage-007d7100-2f885fa4f30f-continue-stop-local.json) 来自 0x007FA925 对 0x00A4BF34 第 9 槽的调用。树对象 +0x0C 指向已验证的三角形集合，后者 +0x10 指向采样场。补齐第 5 至 9 槽。其中第 7 槽把球心和半径换成包围盒再调用第 9 槽。第 9 槽按格子追加成对编号，可以按顶点高度排除整个查询范围。
+
+`node tests/host/heightfield.mjs` 用 3×3 顶点网格验证两个方向的步长、8 个三角形键的先后顺序、高度过滤、网格外空结果和球体仅命中右下格的情况。预先写入一条旧结果，检查输出首项、容量、两侧哨兵和高度剔除时恢复的长度。

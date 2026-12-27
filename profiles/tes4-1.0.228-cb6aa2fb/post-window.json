@@ -1283,6 +1283,11 @@
     "evidence": "Exterior scene load at 008560B4 uses slot 3 of 00A58478. The same assignment method is present on 00A583C4. It stores a key at +4, replaces a counted reference at +8 and consumes the temporary reference acquired at 008560A8."
   },
   {
+    "kind": "heightfield-tree",
+    "sourceRva": "0x003FA925",
+    "evidence": "Exterior query at 007FA925 calls slot 9 of 00A4BF34. Its tree wraps the sampled collection at +0C. Slots 5 and 6 delegate to the field, slots 7 and 8 prepare overlapping box queries for slot 9."
+  },
+  {
     "kind": "heightfield-collection",
     "sourceRva": "0x00351247",
     "evidence": "The first exterior load calls slot 3 of 00A4BF84 at 00751247. It adds the collection radius to the tolerance and delegates to the sampled field at +10. Slots 9 and 10 enumerate paired triangle keys and assemble a child from four height samples and a diagonal flag. The concrete field at 00A40AF4 supplies bounds and collision queries in slots 3, 5 through 8 and the reversed-row vertex sampler in slot 9."

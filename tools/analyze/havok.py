@@ -1692,3 +1692,22 @@ def heightfield_collection(image,row,ins):
             '51da981c9a2b0a2bc8e303297e860b89be872cd736a0acd2e3b5d56f4fb14277',
             'changed terrain sample stride')
     return sorted([table[i]-BASE for i in (3,9,10)]+[field[i]-BASE for i in (3,5,6,7,8,9)])
+
+
+def heightfield_tree(image,row,ins):
+    """Check the terrain BV tree and all three paths into its AABB query."""
+    from hashlib import sha256
+    require(int(row['sourceRva'],16)==0x3fa925 and
+            [ins(p) for p in (0x3fa920,0x3fa922,0x3fa923,0x3fa925)]==[
+                ('mov','edx, dword ptr [ebx]'),('push','ecx'),('mov','ecx, ebx'),
+                ('call','dword ptr [edx + 0x24]')],'changed exterior BV query')
+    table=[word(image.data,0x64bf34+4*i) for i in range(10)]
+    require(table==[0x7d70d0,0x81e3f0,0x632e30,0x817cd0,0x7d6e40,0x7d6f10,
+                    0x7d6f40,0x7d6fe0,0x7d7040,0x7d7100] and
+            code(image,0x7d6fcb,0x7d6fd1)==[('mov','dword ptr [eax], 0xa4bf34')] and
+            code(image,0x7d702e,0x7d7031)==[('call','dword ptr [eax + 0x24]')] and
+            code(image,0x7d7072,0x7d7075)==[('call','dword ptr [edx + 0x24]')] and
+            sha256(image.data[0x3d6f10:0x3d7530]).hexdigest()==
+            '321d8833ccb0f36dca708af4dd3b1505065f4c127ef184c4458623f37d6b12de',
+            'changed sampled terrain BV tree')
+    return [q-BASE for q in table[5:]]

@@ -47,3 +47,33 @@ assert.equal(get(out+32),0xcccccccc);
 slot(shape,3,xf,0,out);
 assert.deepEqual(read(out),[9.75,-2.25,1.75]);
 assert.deepEqual(read(out+16),[14.25,22.25,10.25]);
+
+// Query the BV tree with a pre-populated output array and a zero origin.
+const tree=shape+768,box=tree+64,list=box+64,keys=list+32;
+put(tree,0xa4bf34);
+put(tree+12,shape);
+vector(field+48,[0.5,1/3,0.25,0]);
+vector(field+64,[0,0,0,0]);
+function query(lower,upper,expected,checkHeight=0) {
+  put(tree+16,checkHeight);
+  vector(box,lower);
+  vector(box+16,upper);
+  put(list,keys);
+  put(list+4,1);
+  put(list+8,0x80000009);
+  bytes.fill(0xcd,keys-4,keys+40);
+  slot(tree,upper.length?9:7,box,list);
+  assert.equal(get(list),keys);
+  assert.equal(get(list+4),1+expected.length);
+  assert.equal(get(list+8),0x80000009);
+  assert.equal(get(keys-4),0xcdcdcdcd);
+  assert.equal(get(keys),0xcdcdcdcd);
+  assert.equal(get(keys+36),0xcdcdcdcd);
+  assert.deepEqual(expected.map((_,i)=>get(keys+4+4*i)),expected);
+}
+const all=[0,1,0x10000,0x10001,2,3,0x10002,0x10003];
+query([0.5,0,1],[3.5,30,7],all);
+query([0.5,0,1],[3.5,30,7],all,1);
+query([0.5,60,1],[3.5,80,7],[],1);
+query([6,0,1],[8,30,7],[]);
+query([3,9,6,0.25],[],[0x10002,0x10003],1);

@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "ecc874b8252e3a7dd85783f5ccb2e0cde439d6e2277269fd24fa30f3a299fd8e",
+  "sourceMapSha256": "f06d1df6cfffe9cc0bf6b6efee05dba88ce5032a0a1f12ff6c0447171b568ede",
   "totals": {
-    "blocks": 416109,
+    "blocks": 416192,
     "directEdgeGaps": 0,
-    "indirectSites": 30379,
+    "indirectSites": 30386,
     "traps": 10,
     "resumableCpuQueries": 478,
     "guardedSwitchesWithGaps": 0,
@@ -16,13 +16,13 @@
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 4,
     "tablesWithGaps": 284,
-    "missingVirtualCandidates": 700,
+    "missingVirtualCandidates": 695,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
       "reports": 125,
       "targets": 121,
-      "mapped": 120
+      "mapped": 121
     },
     "switchPreflight": {},
     "keyPreflight": {
@@ -31,7 +31,7 @@
     "virtualPreflight": {
       "inside-instruction": 8,
       "split-required": 1,
-      "review-table": 689,
+      "review-table": 684,
       "review-code": 1,
       "conflict": 1
     },
@@ -41,8 +41,8 @@
       "blocked": false
     },
     "virtualLookahead": {
-      "inputs": 762,
-      "addedBlocks": 9747,
+      "inputs": 757,
+      "addedBlocks": 9664,
       "additionalCandidates": 84,
       "blocked": false
     }
@@ -612,7 +612,7 @@
     },
     {
       "target": "0x007D7100",
-      "status": "missing",
+      "status": "mapped",
       "reports": [
         "passage-007d7100-2f885fa4f30f-continue-stop-local.json",
         "passage-exterior-boundary-local.json"
@@ -900,7 +900,7 @@
       ]
     }
   ],
-  "wasmSha256": "2f885fa4f30f6ae5cabf6b217556a04aefc7bcb6dd1ae45e8fe3c389448ed979",
+  "wasmSha256": "dccabf7052fd9728e6f4580bc6e2eb79a2f8677ee0a177c8214f9b4f25d34990",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -1041,31 +1041,6 @@
         {
           "slot": 1,
           "target": "0x0081E3F0",
-          "status": "missing"
-        },
-        {
-          "slot": 5,
-          "target": "0x007D6F10",
-          "status": "missing"
-        },
-        {
-          "slot": 6,
-          "target": "0x007D6F40",
-          "status": "missing"
-        },
-        {
-          "slot": 7,
-          "target": "0x007D6FE0",
-          "status": "missing"
-        },
-        {
-          "slot": 8,
-          "target": "0x007D7040",
-          "status": "missing"
-        },
-        {
-          "slot": 9,
-          "target": "0x007D7100",
           "status": "missing"
         }
       ]
