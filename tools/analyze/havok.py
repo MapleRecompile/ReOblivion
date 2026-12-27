@@ -1340,3 +1340,29 @@ def controller_bounds(image,row,ins):
         ('movaps','xmmword ptr [eax + 0x10], xmm0'),('mov','esp, ebp'),
         ('pop','ebp'),('ret','0xc')],'bad controller bounds')
     return [0x3a6400]
+
+
+def triangle_support(image,row,ins):
+    require(int(row['sourceRva'],16)==0x42ff34 and
+            [ins(p) for p in (0x395daa,0x42ff21,0x42ff2e,0x42ff2f,0x42ff34,0x42ff37)]==[
+        ('mov','dword ptr [edx], 0xa45504'),('lea','edx, [esp + 0x74]'),('push','edx'),
+        ('movaps','xmmword ptr [esp + 0x78], xmm0'),('call','dword ptr [eax + 0x24]'),
+        ('mov','ecx, dword ptr [edi]')] and
+            [word(image.data,0x645528+i*4) for i in range(2)]==[0x806b00,0x8065a0],
+            'bad triangle support dispatch')
+    require(code(image,0x806b09,0x806b1b)==[
+        ('movaps','xmm3, xmmword ptr [ecx + 0x30]'),('movaps','xmm2, xmmword ptr [ecx + 0x10]'),
+        ('movaps','xmm5, xmmword ptr [ecx + 0x20]'),('mov','eax, dword ptr [ebp + 8]'),
+        ('movaps','xmm1, xmmword ptr [eax]')] and
+            code(image,0x806b61,0x806bb8)==[
+        ('addps','xmm0, xmm5'),('addps','xmm0, xmm2'),('movaps','xmmword ptr [esp], xmm0'),
+        ('fld','dword ptr [esp + 8]'),('fcomp','dword ptr [esp + 4]'),('fnstsw','ax'),
+        ('test','ah, 0x41'),('jne','0x806b85'),('fld','dword ptr [esp + 8]'),
+        ('mov','edx, 0x20'),('jmp','0x806b8e'),('fld','dword ptr [esp + 4]'),
+        ('mov','edx, 0x10'),('fld','dword ptr [esp]'),('fcomp','st(1)'),('fnstsw','ax'),
+        ('fstp','st(0)'),('test','ah, 0x41'),('jne','0x806b9e'),('xor','edx, edx'),
+        ('movaps','xmm0, xmmword ptr [edx + ecx + 0x10]'),('mov','eax, dword ptr [ebp + 0xc]'),
+        ('or','edx, 0x3f000000'),('movaps','xmmword ptr [eax], xmm0'),
+        ('mov','dword ptr [eax + 0xc], edx'),('mov','esp, ebp'),('pop','ebp'),('ret','8')],
+        'bad triangle support selection')
+    return [0x406b00]
