@@ -56,6 +56,14 @@ const profile=process.env.REOBLIVION_IMAGE?await imageProfile(process.env.REOBLI
 }):undefined;
 if (forms || process.argv.includes('--master'))
   profile.pluginPlan=await previewPlugins(profile.mount,plugin?[plugin.name,'Oblivion.esm']:['Oblivion.esm']);
+// Opt-in restart fixture only. The parent owns the temporary database.
+let saveProbe;
+if (process.env.REOBLIVION_SAVE_PROBE) {
+  if (!forms || !process.argv.includes('--trace-done')) throw Error('save probe needs --trace-done');
+  const {openProbe}=await import('./save_probe.mjs');
+  saveProbe=await openProbe(process.env.REOBLIVION_SAVE_PROBE,profile.pluginPlan);
+  profile.saves=saveProbe.saves;
+}
 const imports=await file('imports');
 const layout=process.argv[3]?JSON.parse(await readFile(process.argv[3])).layout:await file('layout');
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -81,10 +89,12 @@ if (forms || process.argv.includes('--diagnose-intro')) {
 const traceDone=process.argv.includes('--trace-done');
 const traceRace=traceDone || process.argv.includes('--trace-race');
 if (traceRace && !followScene) throw Error('--trace-race needs --follow-scene');
-const race=traceRace?(await import('./race_input.mjs')).raceRoute(w,layout.regions.heap,traceDone):null;
+const resume=process.argv.includes('--trace-continue');
+if (resume && !saveProbe?.saves.list().length) throw Error('Continue needs an existing save probe');
+const race=traceRace && !resume?(await import('./race_input.mjs')).raceRoute(w,layout.regions.heap,traceDone):null;
 if (race) build.race=race.result;
 const menuDriver=process.argv.includes('--step-menu')?{...w,run_watched:undefined}:w;
-const newGame=worldRun?(await import('./new_game_input.mjs')).newGameRoute(menuDriver,layout.regions.heap,race):null;
+const newGame=worldRun?(await import('./new_game_input.mjs')).newGameRoute(menuDriver,layout.regions.heap,race,{resume}):null;
 if (newGame) {
   services.push(newGame.provider);
   build.newGame=newGame.result;
@@ -464,9 +474,19 @@ if (stop.reason==='unmapped') {
   }
 }
 if (traceDone) build.saveStats=runtime.saves.stats();
+if (saveProbe) {
+  build.saveProbe=saveProbe.summary();
+  saveProbe.close();
+}
 const stack=[];
 for (let i=0;i<(stop.symbol==='user32.dll!CreateWindowExA'?13:8) && stop.esp+4*i+4<=runtime.guest.length;i++)
   stack.push(runtime.view.getUint32(stop.esp+4*i,true));
+if (['kernel32.dll!MoveFileA','kernel32.dll!DeleteFileA','kernel32.dll!CopyFileA'].includes(stop.symbol)) {
+  stop.paths=stack.slice(1,stop.symbol==='kernel32.dll!DeleteFileA'?2:3).map(p=>{
+    const data=runtime.guest.subarray(p,p+260),end=data.indexOf(0);
+    return end<1?undefined:new TextDecoder().decode(data.subarray(0,end));
+  });
+}
 if (['kernel32.dll!GetFileAttributesExA','kernel32.dll!GetFileAttributesA','kernel32.dll!CreateFileA','kernel32.dll!FindFirstFileA',
      'kernel32.dll!GetFullPathNameA','kernel32.dll!CreateDirectoryA'].includes(stop.symbol)) {
   const data=runtime.guest.subarray(stack[1],stack[1]+260);

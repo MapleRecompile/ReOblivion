@@ -1,0 +1,131 @@
+{
+  "wasmSha256": "aa94cf4a8310ea67ce6f1a49d3104f3a04fb232f86437f927af60c75b58d68f1",
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done --trace-cubes",
+  "reason": "race done collected",
+  "swaps": 120,
+  "symbol": "@com!IDirect3DDevice9#17.Present",
+  "simulatedReadbacks": [
+    {
+      "width": 256,
+      "height": 256,
+      "format": 22,
+      "mip": 0
+    }
+  ],
+  "saveOpens": [
+    {
+      "swap": 95,
+      "extension": "ess",
+      "access": "0xc0000000",
+      "creation": 3,
+      "result": "0xffffffff"
+    },
+    {
+      "swap": 95,
+      "extension": "ess",
+      "access": "0x40000000",
+      "creation": 2,
+      "result": "0x62000030"
+    },
+    {
+      "swap": 95,
+      "extension": "ess",
+      "access": "0xc0000000",
+      "creation": 3,
+      "result": "0x62000034"
+    }
+  ],
+  "saveIO": {
+    "writes": 7,
+    "accepted": "0x9c553",
+    "events": [
+      {
+        "handle": "0x62000030",
+        "at": 0,
+        "result": 1,
+        "op": "CloseHandle"
+      },
+      {
+        "handle": "0x62000034",
+        "at": 0,
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "tes4Signature": true,
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x20000",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x40000",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x60000",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x80000",
+        "result": 1,
+        "requested": "0x1c000",
+        "bytes": "0x1c000",
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x9c000",
+        "result": 1,
+        "requested": 1355,
+        "bytes": 1355,
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x9c54b",
+        "result": "0x2407c",
+        "op": "SetFilePointer"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x2407c",
+        "result": 1,
+        "requested": 8,
+        "bytes": 8,
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x24084",
+        "result": 1,
+        "op": "CloseHandle"
+      }
+    ]
+  },
+  "saveStats": {
+    "used": "0x9c54b",
+    "files": 1,
+    "writers": 0
+  },
+  "saveProbe": {
+    "before": [],
+    "after": [
+      1
+    ],
+    "recovered": 0
+  }
+}
