@@ -566,3 +566,11 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 进入场景至恢复 HUD 的区间首次使用 73 个 64 KiB 逻辑页，按整页计约 4.56 MiB。最高峰在第 1,955 帧，单个区间 19 页。恢复 HUD 后到回放结束还首次使用了 51 页。这些是本地镜像首次读取的页数，未扣除压缩和网络缓存，不能直接作为 R2 传输字节或带宽。
 
 [独立读档](../reports/tes4-1.0.228-cb6aa2fb/passage-sanctum-restore-local.json)通过新进程主菜单 Continue 读回全部 715,291 字节。前 100 帧位置最大偏差为 0.01123 个游戏单位，所在场景、返程门、CG 68、MQ 82、星座和物品均匹配。声音探针记录到一次可发声循环启动及 27 个音乐包。四个存档文件未改变，数据库重开后两个存档槽的版本分别为 3 和 10。
+
+### The Sanctum 铁门音效
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_sanctum_audio --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --report
+```
+
+[Chrome 离线混音报告](../reports/tes4-1.0.228-cb6aa2fb/sanctum-gate-audio-local.json)使用原版 0x92DAB 对应的单声道关门音效。工具从本地 Sounds.bsa 读取这一个成员，内存中解析后交给临时回环服务。Chrome 通过项目的 `audioOutput` 将 16 位 PCM 居中播放，另一路直接交给浏览器作为重采样参考。按等功率居中衰减逐个样本比较左右声道。在 44,100 Hz 和 48,000 Hz 下，左右声道均未丢失非零样本，最大绝对误差小于 4×10⁻⁸，尾部静音。报告只含统计数据。此测试隔离了混音和重采样，不涉及实际扬声器、游戏线程实时调度或场景的 3D 衰减。

@@ -1,0 +1,42 @@
+{
+  "mode": "Chrome OfflineAudioContext, centered mono, unity gain, no device output",
+  "sourceFrames": 72721,
+  "renders": [
+    {
+      "rate": 44100,
+      "frames": 72721,
+      "channels": [
+        {
+          "active": 72210,
+          "missing": 0,
+          "maxError": 3.6168847250550584e-08,
+          "tailPeak": 0
+        },
+        {
+          "active": 72210,
+          "missing": 0,
+          "maxError": 3.6168847250550584e-08,
+          "tailPeak": 0
+        }
+      ]
+    },
+    {
+      "rate": 48000,
+      "frames": 79153,
+      "channels": [
+        {
+          "active": 78874,
+          "missing": 0,
+          "maxError": 3.818317251269576e-08,
+          "tailPeak": 0
+        },
+        {
+          "active": 78874,
+          "missing": 0,
+          "maxError": 3.818317251269576e-08,
+          "tailPeak": 0
+        }
+      ]
+    }
+  ]
+}
