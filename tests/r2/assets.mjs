@@ -292,3 +292,50 @@ test('cold startup survives a scene larger than 128 MiB and a memory LRU rollove
   assert.equal(reopened.stats().disk.restoredPages,1);
   assert.equal(reopened.stats().disk.restoredIndexes,2);
 });
+
+test('a transient OPFS backlog does not force an index and pack download after restart', async()=>{
+  const {storage}=storageFixture('reoblivion-pages-v1');
+  const root=await storage.getDirectory(),dir=await root.getDirectoryHandle('reoblivion-pages-v1');
+  const get=dir.getFileHandle.bind(dir);
+  let resume;
+  const busy=new Promise(resolve=>{resume=resolve;});
+  dir.getFileHandle=async name=>{await busy;return get(name);};
+  const cache=await openPageCache(storage);
+  const payload=new Uint8Array(PAGE);
+  for (let i=0;i<64;i++)
+    cache.write({hash:i.toString(16).padStart(64,'0'),raw:PAGE,stored:PAGE,codec:0},payload);
+  const cold=setup({pageCache:cache});
+  const reader=await cold.open();
+  const result=await reader.readAt(file,PAGE-1,2);
+  assert.deepEqual(result,Uint8Array.of(97,98));
+  assert.equal(reader.stats().disk.queued,4*1024*1024);
+  resume();
+  await reader.flush();
+  const warm=setup({pageCache:await openPageCache(storage)});
+  const next=await warm.open();
+  const before=warm.reads.length;
+  assert.deepEqual(await next.readAt(file,PAGE-1,2),result);
+  assert.deepEqual(warm.reads.slice(before),[]);
+  assert.equal(reader.stats().disk.dropped,0);
+  assert.equal(reader.stats().disk.written,67);
+});
+
+test('bounded retries skip evicted wire pages and never read them back from the network',async()=>{
+  const {storage}=storageFixture('reoblivion-pages-v1');
+  const cache=await openPageCache(storage);
+  const page=i=>({hash:i.toString(16).padStart(64,'0'),raw:PAGE,stored:PAGE,codec:0});
+  const bytes=new Uint8Array(PAGE);
+  for (let i=0;i<64;i++) cache.write(page(i),bytes);
+  let lookups=0;
+  const resident=new Map([[64,bytes],[65,bytes]]);
+  for (let i=64;i<193;i++) cache.write(page(i),bytes,()=>{lookups++;return resident.get(i);});
+  resident.delete(64);
+  assert.equal(lookups,0);
+  assert.equal(cache.stats().dropped,1);
+  assert.equal(cache.stats().queued,4*1024*1024);
+  await cache.flush();
+  assert.equal(lookups,128);
+  assert.ok(!cache.has(page(64)));
+  assert.ok(cache.has(page(65)));
+  assert.deepEqual(cache.stats(),{queued:0,written:65,dropped:128,droppedBytes:128*PAGE,used:65*PAGE});
+});

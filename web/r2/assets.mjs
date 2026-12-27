@@ -103,6 +103,12 @@ export async function openAssets({
     files.set(name, file);
   }
 
+  // Build these closures outside the request scope. They retain a key,
+  // never the decoded response or its merged transport buffer.
+  const resident=(key,codec=0)=>()=>{
+    const entry=cache.get(key);
+    return (entry?.page?.codec??0)===codec?entry?.bytes:undefined;
+  };
   let restoredIndexes=0,restoredIndexBytes=0;
   async function loadIndex(path,hash,size) {
     // Index shards are uncompressed, content-addressed and smaller than a page.
@@ -117,7 +123,7 @@ export async function openAssets({
     }
     if (!data) {
       data=await check(await transport.readManifest(path),size,hash,'index');
-      pageCache?.write(page,data);
+      pageCache?.write(page,data,resident(path));
     }
     insert(path,data);
     return data;
@@ -150,7 +156,7 @@ export async function openAssets({
     if (local) {
       restoredPages++;
       restoredBytes+=page.stored;
-    } else pageCache?.write(page,bytes);
+    } else pageCache?.write(page,bytes,resident(page.key,page.codec));
     return raw;
   }
 
