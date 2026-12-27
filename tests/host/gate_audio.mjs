@@ -1,10 +1,12 @@
 import {audioOutput} from '../../web/audio.mjs';
 
+import {musicOutput} from '../../web/music.mjs';
+
 const button=document.querySelector('button');
-let live;
+let live,context;
 if (button) {
   await new Promise(resolve=>button.addEventListener('click',async()=>{
-    const context=new AudioContext();
+    context=new AudioContext();
     await context.resume();
     live=audioOutput(context);
     button.disabled=true;
@@ -32,12 +34,16 @@ async function render(event) {
   });
   return {id:event.id,frames:clip.length,rate:clip.sampleRate,channels};
 }
-const renders=[];
+const renders=[],music=musicOutput(context);
 const report=data=>fetch('/result',{method:'POST',body:JSON.stringify(data)});
 const worker=new Worker('/tests/host/packed-worker.mjs',{type:'module'});
 worker.onerror=event=>report({error:event.message});
 worker.onmessage=async({data})=>{
   try {
+    if (data.music) {
+      music.receive(data.music);
+      return;
+    }
     if (data.audio) {
       live?.receive(data.audio);
       if (button && data.audio.type==='play')
@@ -45,6 +51,6 @@ worker.onmessage=async({data})=>{
       if (data.audio.type==='play') renders.push(render(data.audio));
       return;
     }
-    report({...data,webAudio:await Promise.all(renders)});
-  } catch (e) {report({error:String(e)});}
+    report({...data,webAudio:await Promise.all(renders),soundtrack:await music.finish()});
+  } catch (e) {worker.terminate();report({error:String(e)});}
 };

@@ -477,6 +477,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                         'invalid override page set')
                 pages['Data/Oblivion.esm']=ids
                 expected.update(stop='Check.esp',pluginReads=1,loadedGlobals=67,hasGrace=7,probeValue=123)
+            if meta.get('gate'):
+                lock['files'].update({k:v for k,v in files.items() if k.startswith('data/music/') and k.endswith('.mp3')})
             if meta['menuFrame']:
                 expected.update(stop='Scene.Present' if meta['scenePresent'] else 'Scene.Strip' if meta['sceneStrip'] else 'Loading.Present' if meta['loadingStrips'] else 'NewGame.Start' if meta['newGame'] else 'MainMenu.Present')
             for path in pages:
@@ -940,7 +942,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     if perspective:
         paths+=['tools/perspective_input.mjs']
     if gate:
-        paths+=['tools/player_items.mjs','tools/gate_input.mjs','web/audio.mjs','tests/host/gate_audio.mjs']
+        paths+=['tools/player_items.mjs','tools/gate_input.mjs','web/audio.mjs','web/music.mjs','tests/host/gate_audio.mjs']
     if inventory or pickup or gate:
         paths+=['tools/inventory_input.mjs']
     if pickup:

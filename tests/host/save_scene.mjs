@@ -39,11 +39,12 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   try {
     if (db.recovered.length || before.length!==(resume?slots:0) || before.some(n=>n!==1) || saves.list().length!==before.length)
       throw Error('unexpected initial ESS generations');
-    const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout,()=>trace.sceneSwaps);
+    const graph=config.gate?null:unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout,()=>trace.sceneSwaps);
+    if (config.gate) action.soundProfile.music=music=>postMessage({music},music.bytes?[music.bytes.buffer]:[]);
     const race=resume?null:raceRoute(w,heap,true);
     const route=newGameRoute(w,heap,race,{resume});
     const rt=createRuntime(route.driver,{layout,imports,soundProfile:action?.soundProfile,graphicsProfile:{...graphicsProfile,cube:true},
-      profile:{mount:tracked,pluginPlan,saves},services:[graph.provider,unavailableBink(w,imports).provider,...(config.gate?[]:[route.provider])]});
+      profile:{mount:tracked,pluginPlan,saves},services:[unavailableBink(w,imports).provider,...(config.gate?[]:[graph.provider,route.provider])]});
     rt.attachDisplay(target);
     const mem=new DataView(rt.guest.buffer,rt.guest.byteOffset,rt.guest.byteLength);
     const word=at=>mem.getUint32(at,true);

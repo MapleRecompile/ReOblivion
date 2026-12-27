@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {musicOutput} from '../../web/music.mjs';
+
+// Check scheduling independently of browser decoder latency. The WebCodecs
+// acceptance route separately tests real frames from the mounted image.
+test('music scheduling bridges guest stalls and keeps only the unplayed part after pause',async t=>{
+  class Decoder {
+    constructor({output}) {this.output=output;}
+    configure(config) {assert.equal(config.codec,'mp3');}
+    decode() {
+      this.output({sampleRate:44100,numberOfChannels:2,numberOfFrames:1152,
+        copyTo(dst){dst.fill(0.25);},close(){}});
+    }
+    async flush() {}
+    close() {this.state='closed';}
+  }
+  for (const [name,value] of Object.entries({AudioDecoder:Decoder,EncodedAudioChunk:class {}})) {
+    const old=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{value,configurable:true});
+    t.after(()=>{if (old) Object.defineProperty(globalThis,name,old);else delete globalThis[name];});
+  }
+  const sources=[];
+  const ctx={currentTime:0,
+    createBuffer(ch,n,rate){return {duration:n/rate,copyToChannel(){}};},
+    createGain(){return {gain:{setValueAtTime(){},setTargetAtTime(){}},connect(){},disconnect(){}};},
+    createBufferSource() {
+      const source={connect(){},disconnect(){},stop(){this.stopped=true;},
+        start(time,skip){Object.assign(this,{time,skip});}};
+      sources.push(source);return source;
+    }};
+  const mixer=musicOutput(ctx);
+  const signal=(type,extra)=>mixer.receive({id:3,type,...extra});
+  const packet=n=>new Uint8Array(626*n);
+  signal('open',{volume:0});
+  signal('data',{bytes:packet(24),start:0});
+  assert.equal(sources.length,0);
+  signal('run');
+  assert.equal(sources.length,2);
+  const length=12*1152/44100;
+  assert.equal(sources[1].time,sources[0].time+length);
+  ctx.currentTime=sources[0].time+0.1;
+  signal('pause');
+  assert.ok(sources.every(x=>x.stopped));
+  ctx.currentTime+=5;
+  signal('run');
+  assert.ok(Math.abs(sources[2].skip-0.1)<1e-6);
+  assert.ok(Math.abs(sources[3].time-sources[2].time-length+0.1)<1e-6);
+  sources[0].onended();
+  assert.throws(()=>signal('data',{start:0,bytes:packet(1)}),/non-contiguous/);
+  signal('data',{bytes:packet(6),start:24*1152,last:true});
+  const report=await mixer.finish();
+  assert.equal(report.decoded,30*1152);
+  assert.equal(report.underruns,0);
+  assert.equal(sources.length,5);
+  assert.equal(sources[4].buffer.duration,length/2);
+  signal('close');
+  assert.ok(sources.every(x=>x.stopped));
+});

@@ -144,6 +144,9 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
             if resume:
                 result['positionDelta']=check_resume(runs[0]['player'],player,quick)
             if meta.get('gate'):
+                stream=result.get('soundtrack',{})
+                require(stream.get('runs',0)>0 and stream['decoded']>44100 and stream['nonzero']>0 and
+                        stream['peak']>0 and stream['packets']>=2,'missing music decode '+str(stream))
                 frames=check_gate(result,quest['controlsAt'])
             elif meta.get('pickup'):
                 frames=check_pickup(result,quest['controlsAt'])
