@@ -11,9 +11,31 @@ function resume(popped) {
   r.set(saved);
   r[4]+=4+popped;
 }
-assert.equal(tables.length,63);
+assert.equal(tables.length,64);
 for (const [table,,entry,kind] of tables) for (const flag of [0,1]) {
   const pc=Number(entry)+0x400000;
+  if (kind==='five-references') {
+    const [a,b,c,shared]=[48,64,80,96].map(offset=>obj+offset);
+    bytes.fill(0,obj,obj+128);
+    const counter=get(0xb493c8);
+    put(0xb493c8,9);
+    put(obj,Number(table)+0x400000);
+    put(obj+12,0x12345678);
+    put(obj+16,0x87654321);
+    for (const [offset,p] of [[8,a],[20,b],[24,shared],[28,0],[32,c]]) put(obj+offset,p);
+    for (const p of [a,b,c,shared]) {
+      put(p,0xa3af8c);
+      put(p+4,p===shared?2:1);
+    }
+    releases.push(c,b,a);
+    if (flag) releases.push(obj);
+    assert.equal(slot(obj,0,flag),obj);
+    assert.equal(releases.length,0);
+    assert.deepEqual([a,b,c,shared].map(p=>get(p+4)),[0,0,0,1]);
+    assert.deepEqual([get(obj),get(obj+12),get(obj+16),get(0xb493c8)],[0x9fba10,0x12345678,0x87654321,8]);
+    put(0xb493c8,counter);
+    continue;
+  }
   if (kind==='reference-array') {
     const header=obj+48,child=obj+96,shared=obj+112,last=obj+128;
     for (const size of [0,4]) {
@@ -85,4 +107,4 @@ for (const flag of [0,1]) {
   }
   assert.deepEqual([returned,r[0],r[4],get(obj),frees],[true,obj,sp+8,0x9fba10,flag]);
 }
-console.log('59 CRT, 1 reference array and 3 aligned release wrappers plus full bhkAvoidBox cleanup passed');
+console.log('59 CRT, 2 reference and 3 aligned release wrappers plus full bhkAvoidBox cleanup passed');

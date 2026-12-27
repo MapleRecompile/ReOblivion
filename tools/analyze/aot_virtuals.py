@@ -612,6 +612,19 @@ def scene_releases(image,rows,ins):
                 'changed scene release store')
         if kind=='crt':
             verify_destructor(image,q,t+BASE)
+        elif kind=='five-references':
+            # The one-slot derived vptr is installed only by the constructor.
+            # Cleanup restores the shared base after dropping the five fields.
+            require((t,p,q)==(0x658b58,0x4615ea,0x462ee0) and
+                    word(image.data,t+4)==0x863050 and
+                    ins(0x4615db)==('mov','dword ptr [esi], 0x9fba10') and
+                    image.data[0x462ee3:0x462ee8]==bytes.fromhex('e818000000') and
+                    image.data[0x462fd7:0x462fdd]==bytes.fromhex('c70710ba9f00') and
+                    hashlib.sha256(image.data[0x4615d0:0x461604]).hexdigest()==
+                    'b99413fa815edc13b29921937950e44fb563d9142f636aaf7e50423b4388ba04' and
+                    hashlib.sha256(image.data[q:0x462ff1]).hexdigest()==
+                    '296d01195973ce1bd901889a5dfdf1e997644596bd75d923e78fd0dcf43e99e1',
+                    'changed five-reference cleanup')
         elif kind=='reference-array':
             # The mapped non-deleting form has the same vptr, element
             # release and CRT iterator as this inlined deleting variant.

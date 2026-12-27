@@ -1,0 +1,17 @@
+{
+  "wasmSha256": "ec91a946266ecfc7422a494c8d9a89bb9c5828b994245df931d06fd6e837443e",
+  "probe": "tools.accept_exterior --sewer-returns 2",
+  "phase": "Chrome outdoor Continue, first door back to the sewers",
+  "progress": {"frame":350,"stage":100,"hud":true},
+  "stop": {
+    "resume": true,
+    "menu": 40,
+    "presents": 640,
+    "frame": 390,
+    "pc": "0x862ee0",
+    "reason": "unmapped",
+    "site": "0x862ee0"
+  },
+  "jsStack": ["saveScene (save_scene.mjs:143:15)", "run (exterior_worker.mjs:108:16)", "probeGraphics (probe.mjs:110:18)", "exterior_worker.mjs:123:23"],
+  "music": {"opened":3,"runs":3,"closed":2,"packets":48,"decoded":5778432,"nonzero":11555124,"peak":0.9873374104499817,"underruns":0}
+}
