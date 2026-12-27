@@ -1845,7 +1845,7 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
             four_receivers(image,g,original_instructions(image,starts,mapping))
             continue
-        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','havok-restored-constraints','havok-simulation-scratch'):
+        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','havok-restored-constraints','havok-simulation-scratch','global-callbacks'):
             batches.append(seed)
             continue
         if seed['kind']=='guarded-switches':
@@ -2234,12 +2234,17 @@ def extend(image,mapping,seeds):
                 extend_virtuals(image,g,batch,ins)
                 require(not forbidden.intersection(g.direct),'virtual path bypasses switch guard')
                 continue
-            if batch['kind']=='message-replies':
-                require(menus and 'slotsSha256' in menu_row,'missing menu slot evidence')
-                for target,source in message_replies(image,batch,ins).items():
-                    g.add(target,'message-reply',source)
+            if batch['kind'] in ('message-replies','global-callbacks'):
+                if batch['kind']=='message-replies':
+                    require(menus and 'slotsSha256' in menu_row,'missing menu slot evidence')
+                    entries=message_replies(image,batch,ins)
+                else:
+                    from tools.analyze.aot_virtuals import global_callbacks
+                    entries=global_callbacks(ins)
+                for target,source in entries.items():
+                    g.add(target,batch['kind'],source)
                 g.walk()
-                require(not forbidden.intersection(g.direct),'message path bypasses switch guard')
+                require(not forbidden.intersection(g.direct),'callback path bypasses switch guard')
                 continue
             for start,entries in SWITCH_JOINS.items():
                 if not any(int(site,16)==start for _,site in batch['guardsAndSites']):

@@ -32,6 +32,26 @@ class GapScan(unittest.TestCase):
         raw[0x2007]=255
         self.assertIsNone(guarded_switch(image,ops))
 
+    def test_global_callback_crosses_conditional_branches_only_with_intact_register(self):
+        raw=bytearray(0x3000)
+        raw[0x1000:0x100b]=bytes.fromhex('c705 00205000 00124000 c3')
+        raw[0x1100:0x1109]=bytes.fromhex('a1 00205000 85c0 7406')
+        raw[0x1109:0x110d]=bytes.fromhex('84d2 7402')
+        raw[0x110d:0x110f]=bytes.fromhex('ffd0')
+        image=SimpleNamespace(data=raw,md=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32))
+        rows={0x1000:(0x100b,'return',()),0x1100:(0x1109,'branch',(0x110f,0x1109)),
+              0x1109:(0x110d,'branch',(0x110f,0x110d)),0x110d:(0x110f,'indirect-call',(0x110f,)),
+              0x110f:(0x1110,'return',())}
+        def groups():
+            return audit(image,rows,{},dict(unbound=[]))['globalCallbacks']
+        group,=groups()
+        self.assertEqual(group['slot'],'0x00502000')
+        self.assertEqual(group['entries'][0]['target'],'0x00401200')
+        self.assertEqual(group['calls'],[dict(load='0x00401100',site='0x0040110D')])
+        for op in ('b001','b401','31c0','ffd3'):
+            raw[0x1109:0x110b]=bytes.fromhex(op)
+            self.assertEqual(groups(),[])
+
     def test_mapped_targets_interiors_and_unobserved_arguments(self):
         raw=bytearray(0x3000)
         raw[0x1000:0x1014]=bytes.fromhex('6800124000 6810124000 6820124000 e8ec000000')

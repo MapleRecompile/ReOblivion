@@ -2605,5 +2605,9 @@
     "kind": "havok-simulation-scratch",
     "sourceRva": "0x003BF3AF",
     "evidence": "Continue calls slot 3 at 007BF3AF. The installed 128 KiB scratch policy reserves a range in the thread arena and slot 6 restores its start or returns the overflow allocation."
+  },
+  {
+    "kind": "global-callbacks",
+    "evidence": "Two immediate callback stores in globals AAEAA4 and B48788. The guarded EAX calls use three and two caller-popped arguments. Continue reaches the latter at 007194C5."
   }
 ]

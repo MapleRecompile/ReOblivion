@@ -83,6 +83,39 @@ def guarded_switch(image,ops):
         return switch(image.data,[ops[i],*ops[branch:]],lambda _:False)
 
 
+def callback_source(image,rows,owner,start,ops):
+    # Walk backward only through the fallthrough of contiguous conditional
+    # branches. Keep register aliases and instructions with implicit outputs
+    # out of the proof. Other incoming paths still need manual review.
+    pc,_,reg=ops[-1]
+    absolute=r'dword ptr \[(0x[0-9a-f]+)\]'
+    if match:=re.fullmatch(absolute,reg):
+        return int(match[1],16),pc
+    if not re.fullmatch('e[abcd]x|e[sd]i|ebp',reg):
+        return
+    aliases={reg}
+    if reg[1] in 'abcd' and reg.endswith('x'):
+        aliases.update((reg[1:],reg[1]+'l',reg[1]+'h'))
+    else:
+        aliases.add(reg[1:])
+    tail=ops[:-1]
+    for _ in range(4):
+        for addr,m,arg in reversed(tail):
+            if pc-addr>64:
+                return
+            if m=='mov' and (match:=re.fullmatch(reg+', '+absolute,arg)):
+                return int(match[1],16),addr
+            if m in ('test','cmp','push','nop'):
+                continue
+            if m not in ('mov','lea','shr','shl','and','or','add','sub','xor','movzx') or arg.split(',')[0] in aliases:
+                return
+        prev=owner(start-1)
+        if prev is None or rows[prev][0]!=start or rows[prev][1]!='branch' or rows[prev][2][-1:]!=(start,):
+            return
+        tail=decode(image,prev,start)[:-1]
+        start=prev
+
+
 def audit(image,rows,stops,host,traces=(),focus=()):
     keys=sorted(rows)
     observed=set()
@@ -122,6 +155,8 @@ def audit(image,rows,stops,host,traces=(),focus=()):
     imports=defaultdict(list)
     sites=defaultdict(set)
     callbacks=[]
+    stores=defaultdict(set)
+    loads=defaultdict(list)
     switches=[]
     for start,(end,kind,edges) in rows.items():
         counts[kind]+=1
@@ -143,6 +178,10 @@ def audit(image,rows,stops,host,traces=(),focus=()):
                 addr=int(match[1],16)-BASE
                 if addr%4==0 and inside(RDATA,addr,4) and inside(TEXT,word(image.data,addr)-BASE):
                     sites[addr].add(pc)
+            if m=='mov' and (match:=re.fullmatch(r'dword ptr \[(0x[0-9a-f]+)\], (0x[0-9a-f]+)',s)):
+                slot,addr=int(match[1],16),int(match[2],16)-BASE
+                if slot%4==0 and inside(TEXT,addr) and addr%16==0 and addr not in rows:
+                    stores[slot].add((pc,addr))
             if push and m=='push' and s.startswith('0x'):
                 addr=int(s,16)-BASE
                 if inside(TEXT,addr) and addr%16==0 and addr not in rows:
@@ -150,6 +189,9 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         if not indirect_site:
             continue
         pc,m,s=ops[-1]
+        if m=='call' and (source:=callback_source(image,rows,owner,start,ops)):
+            slot,load=source
+            loads[slot].append((load,pc))
         indirect.append(dict(block=va(start),site=va(pc),op=m,operand=s))
         if m!='jmp' or not JUMP.fullmatch(s):
             continue
@@ -162,6 +204,10 @@ def audit(image,rows,stops,host,traces=(),focus=()):
             switches.append(dict(site=va(pc),guard=va(found['guard']),table=va(found['table']),
                                  count=found['count'],missing=[va(p) for p in gaps],
                                  split=[va(p) for p in gaps if status(p)=='inside-block']))
+    globals_found=[dict(slot=pe.hx(slot),
+        entries=[dict(site=va(p),target=va(t),status=status(t)) for p,t in sorted(stores[slot])],
+        calls=[dict(load=va(p),site=va(t)) for p,t in sorted(loads[slot])])
+        for slot in sorted(stores.keys() & loads.keys())]
     # One traversal per distinct callee, not per argument. Keep weak
     # constants separate from stack-loaded function pointers.
     groups=defaultdict(list)
@@ -224,12 +270,13 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         traps=counts['trap'],resumableCpuQueries=counts['cpu-query'],
         guardedSwitchesWithGaps=sum(bool(s['missing']) for s in switches),
         missingSwitchTargets=len({t for s in switches for t in s['missing']}),
+        globalCallbackSlots=len(globals_found),
         callbackGroupsWithDispatch=sum(bool(g['dispatch']) for g in callback_rows),
         missingCallbackCandidates=len({e['target'] for g in callback_rows if g['dispatch'] for e in g['entries']}),
         tablesWithGaps=len(virtual),missingVirtualCandidates=len({e['target'] for g in virtual for e in g['missing']}),
         unboundImports=len(host['unbound']),unboundImportsWithSites=sum(bool(r['sites']) for r in host['unbound']))
     return dict(totals=totals,observations=[dict(target=va(p),status=status(p)) for p in sorted(observed)],
-                direct=missing_direct,switches=switches,callbacks=callback_rows,vtables=virtual,
+                direct=missing_direct,switches=switches,globalCallbacks=globals_found,callbacks=callback_rows,vtables=virtual,
                 imports=host,stops=known_stops,indirect=indirect)
 
 
@@ -442,6 +489,7 @@ def main():
     path.write_text(json.dumps(report,indent=2)+'\n')
     brief={k:report[k] for k in ('executable','sourceMapSha256','totals','observations')}
     brief['wasmSha256']=host['wasmSha256']
+    brief['globalCallbacks']=report['globalCallbacks'][:12]
     brief['callbackGroups']=[r for r in report['callbacks'] if r['nearTrace'] and r['dispatch']][:8]
     brief['traceTables']=[r for r in report['vtables'] if r['traceCandidate']][:8]
     brief['traces']=[t.get('wasmSha256') or t.get('build',{}).get('wasmSha256') for t in traces]
