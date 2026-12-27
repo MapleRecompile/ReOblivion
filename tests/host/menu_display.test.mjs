@@ -174,11 +174,16 @@ test('only the confirmed exterior destination accepts weather clears',()=>{
   leaving=true;
   target.clear(2,0x223129,1,0,surface);
   target.clear(6,0x223129,1,0);
+  assert.throws(()=>target.clear(7,0xff7f7f7f,1,0),/unexpected frame/);
   target.clear(1,0x607599,1,0);
+  assert.equal(target.clear(7,0xff7f7f7f,1,0),0);
+  for (const args of [[7,0xff7f7f7e,1,0],[7,0xff7f7f7f,0,0],[7,0xff7f7f7f,1,1]])
+    assert.throws(()=>target.clear(...args),/unexpected frame/);
   for (const args of [[1,0x1000000,1,0],[1,0x607599,0,0],[2,0x607599,1,0],
                        [2,0x607599,1,0,{...surface,width:128}]])
     assert.throws(()=>target.clear(...args),/unexpected frame/);
   cell=0x5e3e;
+  assert.throws(()=>target.clear(7,0xff7f7f7f,1,0),/unexpected frame/);
   assert.throws(()=>target.clear(1,0x607599,1,0),/unexpected frame/);
   gpu.destroy();
 });

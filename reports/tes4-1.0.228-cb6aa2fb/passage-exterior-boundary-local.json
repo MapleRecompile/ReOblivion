@@ -1,6 +1,6 @@
 {
   "mode": "Node, simulated display, sewer exit diagnostic, 1.0.228",
-  "wasmSha256": "dccabf7052fd9728e6f4580bc6e2eb79a2f8677ee0a177c8214f9b4f25d34990",
+  "wasmSha256": "677bc647641729c02fdbb29f0b284b0cb260ffbc50e0b553ea866f0b42e093fd",
   "sourceRevisions": [
     4,
     13
@@ -23,7 +23,7 @@
       "position": [
         3736.308,
         2045.258,
-        6891.285
+        6891.25
       ],
       "state": {
         "cell": "0x272f2",
@@ -49,23 +49,38 @@
         "hud": true,
         "amulet": 1
       }
+    },
+    {
+      "n": 260,
+      "position": [
+        47073.25,
+        82958.094,
+        294.203
+      ],
+      "state": {
+        "cell": 24125,
+        "mq": 88,
+        "stage88": true,
+        "loading": false,
+        "hud": true,
+        "amulet": 1
+      }
     }
   ],
-  "sceneSwaps": 380,
-  "pendingPages": {
-    "data/music/explore/atmosphere_03.mp3": 1
-  },
+  "sceneSwaps": 388,
+  "pendingPages": {},
   "stop": {
-    "reason": "unexpected frame on mock display",
-    "pc": "0xce0f50",
-    "site": "0x6c99d1"
+    "reason": "unimplemented",
+    "symbol": "d3dx9_27.dll!D3DXVec4Transform",
+    "pc": "0xc00cc0",
+    "site": "0x974c14"
   },
   "lastClear": {
     "id": 24125,
     "flags": 7,
-    "color": "0xff7f7f7f",
-    "offscreen": false,
-    "swap": 380
+    "color": "0x638fbc",
+    "offscreen": true,
+    "swap": 388
   },
   "exteriorTarget": {
     "width": 256,
@@ -83,10 +98,11 @@
   "firstSky": {
     "id": 24125,
     "flags": 1,
-    "color": "0x638fbb",
+    "color": "0x638fbc",
     "offscreen": false,
-    "swap": 365
+    "swap": 349
   },
   "arrived": 156,
-  "loading": 156
+  "loading": 156,
+  "exteriorHUD": 260
 }

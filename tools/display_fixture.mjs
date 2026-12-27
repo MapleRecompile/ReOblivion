@@ -3,7 +3,7 @@
 export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell,sceneSwaps,fromCavern=false,fromSubterrane=false,fromSanctum=false,fromSewer=false,leavingSewer}={}) {
   let waiting=false,bytes;
   const surfaces=new WeakSet();
-  let previousFog;
+  let previousFog,exteriorSky=false;
   function unexpected() { throw Error('unexpected frame on mock display'); }
   const target={
     drawIndexed(packet) {
@@ -55,6 +55,9 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
       // Only allow this during the scripted exit into Tamriel (11,20).
       const travel=fromSewer && leavingSewer?.();
       const outside=travel && cell===0x5e3d;
+      if (!outside) exteriorSky=false;
+      if (outside && exteriorSky && !offscreen && flags===7 && color===0xff7f7f7f && z===1 && stencil===0)
+        return 0;
       const sky=outside && Number.isInteger(color) && color>=0 && color<=0xffffff;
       const sourceFog=outside?0x223129:cell===0x272f2?(fromSewer?0x121b1b:0x131c1c):cell===0x22282 && fromSanctum?0x121b1b:cell===0x22288?(fromSubterrane?0x121b1b:0x171814):cell===0x380bd?(fromCavern?0x121b1b:0x181a15):cell===0x22ff6?0x121b1b:undefined;
       if (world && offscreen && surfaces.has(offscreen.texture)) {
@@ -77,7 +80,10 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
         const frame=fromSewer && sceneSwaps?.();
         const loading=cell===0x272f2 && frame>=1 && frame<=2 && color===0x15140b;
         if (loading || sky || color===fog || (sourceFog!==undefined && color===previousFog && color===sourceFog)) {
-          if (flags===1) previousFog=color;
+          if (flags===1) {
+            previousFog=color;
+            exteriorSky=sky;
+          }
           return 0;
         }
       }
