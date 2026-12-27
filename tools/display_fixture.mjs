@@ -1,6 +1,6 @@
 // Node diagnostic only. Check the allocation/retry protocol without a GPU.
 // Keep presentation opt-in so ordinary traces stop at the first Present.
-export function mockDisplay({firstFrame=false,menu=false,world=false}={}) {
+export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false}={}) {
   let waiting=false,bytes;
   const surfaces=new WeakSet();
   function unexpected() { throw Error('unexpected frame on mock display'); }
@@ -16,14 +16,21 @@ export function mockDisplay({firstFrame=false,menu=false,world=false}={}) {
     },
     createBuffer(indices,size) {
       const shadow=new Uint8Array(size);
-      return {upload:(offset,data)=>shadow.set(data,offset),destroy(){}};
+      return {shadow:replay?shadow:undefined,upload:(offset,data)=>shadow.set(data,offset),destroy(){}};
     },
     createRenderTexture(layout) {
       const texture={layout};
       surfaces.add(texture);
       return {texture,destroy(){surfaces.delete(texture);}};
     },
-    createTexture() {
+    createTexture(layout) {
+      if (replay) {
+        const shadow=new Uint8Array(layout.bytes);
+        return {texture:{shadow},upload(i,rect,data) {
+          for (let r=0;r<rect.rows;r++)
+            shadow.set(data.subarray(r*rect.pitch,r*rect.pitch+rect.rowBytes),rect.start+r*rect.pitch);
+        },destroy(){}};
+      }
       bytes=[];
       return {upload:(i,rect,data)=>{bytes[i]=data.slice();},destroy(){}};
     },

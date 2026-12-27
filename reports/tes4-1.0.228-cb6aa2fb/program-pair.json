@@ -46,9 +46,9 @@
     }
   },
   "sources": {
-    "tests/host/program_pair.mjs": "eadfb46fe024e410acba549f92b27fbfb758f2721af509db4f8217453bd408bf",
-    "web/gpu/programmable.mjs": "97aade724a54a3b899bbded087f6f9117ef79449dc9e04b91674fd4aa4b793a6",
-    "web/gpu/shaders.mjs": "0a6dd98b5f86a1ee2167f88ca7442c7fcd434f3d284e860a881a9b1fffd1b9a8"
+    "tests/host/program_pair.mjs": "75accd9ff1873aeab5085fe4db6dfbe949697a838572b6048f3f729e66ad3321",
+    "web/gpu/programmable.mjs": "d9f5f76ccd09715662b1afee08cdee2c54af7a4204bee9ef690711c8259669ba",
+    "web/gpu/shaders.mjs": "cc06a334a2131775373e8ce29c68cdff762155c8526a9626096e7a5adad975e0"
   },
   "syntheticInputs": true,
   "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",

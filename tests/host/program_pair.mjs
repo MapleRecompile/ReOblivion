@@ -1,6 +1,7 @@
 import '/d9wg.js';
+import {textureLayout,region,gpuTexture} from '/texture.mjs';
 import {shaderCompiler} from '/shaders.mjs';
-import {linkStrip,packConstants} from '/programmable.mjs';
+import {floatLayout,programRenderer} from '/programmable.mjs';
 
 async function verify(device) {
   const translator=globalThis.D3D9ShaderPipeline;
@@ -22,8 +23,11 @@ async function verify(device) {
   const vs=await prepare('vs'),ps=await prepare('ps');
   const state={format:'bgra8unorm',cull:draw.render[22],mask:draw.render[168],
     compare:draw.render[23],write:!!draw.render[14],indexSize:2};
-  const {pipeline,layout}=await linkStrip(device,translator,vs,ps,draw.elements,draw.streams,state);
-  const size=32,entries=[];
+  const layout=floatLayout(draw.elements,draw.streams,vs.result.reflection.inputs);
+  const capture=draw.replay?await (await fetch('/strip')).json():null;
+  const width=capture?640:32,height=capture?480:32;
+  const banks={},images=[];
+  let vertices,indices;
   function buffer(data,usage) {
     const b=device.createBuffer({size:data.byteLength,usage:usage|GPUBufferUsage.COPY_DST});
     device.queue.writeBuffer(b,0,data);
@@ -33,42 +37,83 @@ async function verify(device) {
     const r=row.result.reflection;
     const constants=new Float32Array(r.floatRegionBytes/4);
     for (const [reg,data] of values) constants.set(data,reg*4);
-    const packed=packConstants(new Uint8Array(r.uniformBytes),r,
-      {F:new Uint8Array(constants.buffer),I:new Uint8Array(256),B:new Uint8Array(64)},size,size);
-    entries.push({binding,resource:{buffer:buffer(packed,GPUBufferUsage.UNIFORM)}});
+    banks[binding?'ps':'vs']={F:new Uint8Array(constants.buffer),I:new Uint8Array(256),B:new Uint8Array(64)};
   }
-  uniform(0,vs,[[0,[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]],
-    [13,[0,0,1,0]],[17,[0,0,1,2]],[18,[0,1,0,2]]]);
-  uniform(1,ps,[[1,[1,0,0,1]]]);
-  const sampler=device.createSampler();
-  for (const s of ps.result.reflection.samplers) {
-    const texture=device.createTexture({size:[1,1],format:'rgba8unorm',
-      usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
-    const pixel=s.index===1?[128,128,255,255]:[255,255,255,255];
-    device.queue.writeTexture({texture},Uint8Array.from(pixel),{},[1,1]);
-    entries.push({binding:s.textureBinding,resource:texture.createView()},
-      {binding:s.samplerBinding,resource:sampler});
+  if (capture) {
+    const decode=s=>Uint8Array.from(atob(s),v=>v.charCodeAt(0));
+    for (const stage of ['vs','ps']) banks[stage]=Object.fromEntries(
+      Object.entries(capture.banks[stage]).map(([kind,data])=>[kind,decode(data)]));
+    for (const [i,s] of ps.result.reflection.samplers.entries()) {
+      const row=capture.strip.images[i],{count,data}=capture.images[i];
+      if (s.index!==row.index) throw Error('sampler order');
+      const layout=textureLayout(row.width,row.height,count,row.format,true);
+      const gpu=gpuTexture(device,layout),bytes=decode(data);
+      if (bytes.length!==layout.bytes) throw Error('incomplete mip chain');
+      layout.levels.forEach((level,mip)=>{
+        const rect=region(layout,level);
+        gpu.upload(mip,rect,bytes.subarray(rect.start,rect.start+rect.length));
+      });
+      images.push({...row,s,image:{texture:gpu.texture,lod:row.lod}});
+    }
+    vertices=buffer(decode(capture.vertices),GPUBufferUsage.VERTEX);
+    const data=decode(capture.indices),padded=new Uint8Array(Math.ceil(data.length/4)*4);
+    padded.set(data);
+    indices=buffer(padded,GPUBufferUsage.INDEX);
+  } else {
+    uniform(0,vs,[[0,[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]],
+      [13,[0,0,1,0]],[17,[0,0,1,2]],[18,[0,1,0,2]]]);
+    uniform(1,ps,[[1,[1,0,0,1]]]);
+    for (const s of ps.result.reflection.samplers) {
+      const texture=device.createTexture({size:[1,1],format:'rgba8unorm',
+        usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+      const pixel=s.index===1?[128,128,255,255]:[255,255,255,255];
+      device.queue.writeTexture({texture},Uint8Array.from(pixel),{},[1,1]);
+      images.push({s,image:{texture,lod:0},u:'repeat',v:'repeat',mip:2,min:2,mag:2});
+    }
+    vertices=buffer(new Float32Array([[-.8,-.8],[.8,-.8],[0,.8]].flatMap(([x,y])=>
+      [x,y,.5, 0,0,1, 0,1,0,1, .5,.5, 1,0,0, 0,1,0])),GPUBufferUsage.VERTEX);
+    // Include opposite winding with a degenerate join so only one face passes culling.
+    indices=buffer(new Uint16Array([0,1,2,2,1,0]),GPUBufferUsage.INDEX);
   }
-  const group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries});
-  const vertices=buffer(new Float32Array([[-.8,-.8],[.8,-.8],[0,.8]].flatMap(([x,y])=>
-    [x,y,.5, 0,0,1, 0,1,0,1, .5,.5, 1,0,0, 0,1,0])),GPUBufferUsage.VERTEX);
-  // Include opposite winding with a degenerate join so only one face passes culling.
-  const indices=buffer(new Uint16Array([0,1,2,2,1,0]),GPUBufferUsage.INDEX);
-  const color=device.createTexture({size:[size,size],format:state.format,
+  const color=device.createTexture({size:[width,height],format:state.format,
     usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
-  const depth=device.createTexture({size:[size,size],format:'depth24plus-stencil8',
+  const depth=device.createTexture({size:[width,height],format:'depth24plus-stencil8',
     usage:GPUTextureUsage.RENDER_ATTACHMENT});
-  const output=device.createBuffer({size:512,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
-  const enc=device.createCommandEncoder();
-  const pass=enc.beginRenderPass({colorAttachments:[{view:color.createView(),loadOp:'clear',
-    clearValue:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),
+  const output=device.createBuffer({size:capture?width*height*4:512,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const clear=device.createCommandEncoder();
+  const pass=clear.beginRenderPass({colorAttachments:[{view:color.createView(),loadOp:'clear',
+    clearValue:capture?[18/255,27/255,27/255,0]:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),
     depthLoadOp:'clear',depthClearValue:1,depthStoreOp:'store',stencilLoadOp:'clear',stencilStoreOp:'store'}});
-  pass.setPipeline(pipeline);
-  pass.setBindGroup(0,group);
-  pass.setVertexBuffer(0,vertices);
-  pass.setIndexBuffer(indices,'uint16');
-  pass.drawIndexed(6);
   pass.end();
+  device.queue.submit([clear.finish()]);
+  const renderer=programRenderer(device);
+  const packet={vs,ps,elements:draw.elements,stride:72,constants:banks,images,vertices:{buffer:vertices},
+    indices:{buffer:indices},viewport:[0,0,width,height,0,1],offset:0,primitives:4,start:0,base:0,...state};
+  if (capture) {
+    const {images:info,...fields}=capture.strip;
+    Object.assign(packet,fields,{color:{texture:color,mip:0},scissor:capture.scissor});
+  }
+  const target={rtv:color.createView(),dsv:depth.createView()};
+  const submit=()=>renderer.draw(target,translator,packet);
+  try {
+    const first=submit();
+    if (first.pending!=='io') throw Error('missing compile barrier');
+    await first.ready;
+    const result=submit();
+    if (result!==0) throw Error(result.pending);
+    if (!capture && submit()!==0) throw Error('pipeline reuse failed');
+  } finally {renderer.close();}
+  const enc=device.createCommandEncoder();
+  if (capture) {
+    enc.copyTextureToBuffer({texture:color},{buffer:output,bytesPerRow:width*4},[width,height]);
+    device.queue.submit([enc.finish()]);
+    await output.mapAsync(GPUMapMode.READ);
+    const pixels=new Uint32Array(output.getMappedRange());
+    let changedPixels=0;
+    for (const pixel of pixels) if (pixel!==0x00121b1b) changedPixels++;
+    output.unmap();
+    return {layout,modules:compiler.stats().modules,primitives:packet.primitives,changedPixels};
+  }
   for (const [offset,origin] of [[0,[16,16]],[256,[0,0]]])
     enc.copyTextureToBuffer({texture:color,origin},{buffer:output,offset,bytesPerRow:256},[1,1]);
   device.queue.submit([enc.finish()]);
@@ -83,7 +128,7 @@ async function verify(device) {
 let device;
 try {
   const adapter=await navigator.gpu.requestAdapter();
-  device=await adapter.requestDevice();
+  device=await adapter.requestDevice({requiredFeatures:adapter.features.has('texture-compression-bc')?['texture-compression-bc']:[]});
   device.pushErrorScope('validation');
   const result=await verify(device);
   const error=await device.popErrorScope();

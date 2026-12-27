@@ -835,7 +835,7 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 
 ### 顶点声明调用点
 
-[坐标变换修复后](../reports/tes4-1.0.228-cb6aa2fb/scene-coordinates-local-trace.json)线程 1 在 006D6066 通过设备表偏移 0x158 调用第 86 号槽 CreateVertexDeclaration，返回点 006D606C。当前宿主记录为 reserved86。原版在 006D6015 开始按 8 字节步长写入结束元素，流号 0xFF、类型 0x11，元素数组来自对象偏移 0x2C，输出位于偏移 0x30。[宿主实现](../web/host/d3d_declaration.mjs)参考了同工作区 `retro-gaming-site/glbridge/d3d9proxy/d3d9_proxy.c` 中的 `device_create_vertex_declaration` 和 `decl_get_declaration`。
+[坐标变换修复后](../reports/tes4-1.0.228-cb6aa2fb/scene-coordinates-local-trace.json)线程 1 在 006D6066 通过设备表偏移 0x158 调用第 86 号槽 CreateVertexDeclaration，返回点 006D606C。该构建将它记录为 reserved86。原版在 006D6015 开始按 8 字节步长写入结束元素，流号 0xFF、类型 0x11，元素数组来自对象偏移 0x2C，输出位于偏移 0x30。[宿主实现](../web/host/d3d_declaration.mjs)参考了同工作区 `retro-gaming-site/glbridge/d3d9proxy/d3d9_proxy.c` 中的 `device_create_vertex_declaration` 和 `decl_get_declaration`。
 
 [设备测试](../tests/host/d3d9.test.mjs)验证了最多 64 项和额外的结束标记、调用栈保护、复制和公开引用计数。设备绑定保留内容，最后一个公开引用释放后再查询会创建新的来宾指针。GetDeclaration 的数量是含结束项的输出参数。只有逐字节匹配固定管线 0x102、0x112、0x152 的声明才能直接用于现有绘制，其余布局仍需按着色器语义处理。
 
@@ -853,8 +853,16 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 
 [绑定后](../reports/tes4-1.0.228-cb6aa2fb/shader-bindings-local-trace.json)参数值 23 通过 008B2BF2 的第 5 项跳到 008B2E7E。这里复制偏移 0x940、0x980 和 0x9C0 的三张矩阵，按行向量顺序相乘后转置。[参数测试](../tests/host/shader_parameters.mjs)检查 88 个有效值、三个越界值和 26 个目标。参数 11、12、23、24 分别验证原乘积、求逆、转置和逆转置，在下一次虚调用前检查栈和浮点结果。[宿主测试](../tests/host/d3dx_math.test.mjs)另测输入重叠、行交换、可选行列式及奇异矩阵。
 
-### 当前停止点
+### 首次可编程绘制的输入
 
-[首次可编程绘制](../reports/tes4-1.0.228-cb6aa2fb/shader-parameters-local-trace.json)通过 006CBF07 所在基本块调用 DrawIndexedPrimitive，返回点 006CBF2A。流 0 步长 72 B，按位置、法线、颜色、UV、切线、副切线排列。顶点程序实际使用位置、切线、副切线、法线、UV，对应字节偏移 0、48、60、12、40。像素阶段使用 0、1、4 号二维采样器。顶点和像素常量缓冲区分别为 352 B、112 B。当前宿主在提交前停止。
+[首次可编程绘制](../reports/tes4-1.0.228-cb6aa2fb/shader-parameters-local-trace.json)通过 006CBF07 所在基本块调用 DrawIndexedPrimitive，返回点 006CBF2A。流 0 步长 72 B，按位置、法线、颜色、UV、切线、副切线排列。顶点程序实际使用位置、切线、副切线、法线、UV，对应字节偏移 0、48、60、12、40。像素阶段使用 0、1、4 号二维采样器。顶点和像素常量缓冲区分别为 352 B、112 B。该构建在提交前停止。后续接入的可编程条带路径见下文。
 
 [同版 Chrome 采样](../reports/tes4-1.0.228-cb6aa2fb/shader-parameters-streamed.json)为 385,895 个基本块、344 个编译单元的构建。前 16 个加载帧 7,462 ms 接收 10,752,351 B，最大 Range 128 KiB，100 ms 峰值 320 KiB，1 s 峰值 2,094,592 B。最后两个提交间隔合计 5,015.8 ms，执行 2,004.9 ms，异步等待 3,008.1 ms。本机回环测试没有到达可编程场景，仍需单独实测 R2 和交互帧率。
+
+### 当前停止点
+
+[新的分支](../web/host/d3d_draw.mjs)接受单流浮点布局、SM2 顶点和像素程序、二维纹理以及通过状态检查的索引条带。[WebGPU 后端](../web/gpu/programmable.mjs)在首次创建管线时让出执行，复用相同着色器、布局和渲染状态的管线，缓存上限 256 项。其他绘制状态仍可能在提交前停止。
+
+[模拟显示](../reports/tes4-1.0.228-cb6aa2fb/program-strip-local-trace.json)在 006CBF2A 返回前主动停下供回放。该条带含 109 个三角形，步长 72 B，16 位索引。采样器 0 是 64×64 DXT1，采样器 1 和 4 分别为 16×16 和 128×128 XRGB。两次[独立回放](shaders.md#从新游戏跟踪回放实际输入)均在 640×480 目标中观察到 7 个像素变化。这只说明该条带有输出。下一步让浏览器中的原版调用流持续执行到这次绘制并返回，保留前序颜色和深度，再核对后续条带和整帧结果。
+
+[接入后本机 Chrome](../reports/tes4-1.0.228-cb6aa2fb/program-strip-streamed.json)前 16 个加载帧耗时 7,312 ms，接收 11,276,639 B。单次 Range 最大 128 KiB，100 ms 峰值 320 KiB，1 s 峰值 2,118,144 B。该窗口只计加载阶段，未计入此前下载的 Wasm 和菜单资源。

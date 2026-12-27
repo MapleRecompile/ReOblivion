@@ -65,3 +65,13 @@ node --test tests/host/programmable.test.mjs
 [跟踪记录](../reports/tes4-1.0.228-cb6aa2fb/shader-parameters-local-trace.json)中的摘要匹配第 2 号 SDP 包从零计数的第 70 和 193 项，分别是 SLS2023.vso 和 SLS2031.pso。验证器只向本地 Chrome 提供这两个程序，并按摘要检查转译器。着色器输入按 usage 和 usageIndex 连接，流 0 偏移顺序为 0、48、60、12、40，跳过未消费的颜色。像素程序使用三个 2D 纹理和采样器。
 
 [Chrome 读回](../reports/tes4-1.0.228-cb6aa2fb/program-pair.json)使用 32×32 的 BGRA 目标，合成三角形条带、常量和单像素纹理。原版程序组合成功，中心红色，外部蓝色。这个测试不覆盖原版顶点、游戏纹理或整帧场景。
+
+### 从新游戏跟踪回放实际输入
+
+```sh
+.venv/bin/python -m tools.accept_program_pair --image ../retro-gaming-site/game/oblivion.img --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --replay
+```
+
+需要当前 `build/post`、`generated/post`、原版镜像、同级 v86 转译器及支持 BC 纹理的浏览器。验收工具重跑 Check.esp 新游戏诊断，要求 Wasm、两个程序的摘要和[绘制参数](../reports/tes4-1.0.228-cb6aa2fb/program-strip-local-trace.json)一致。它通过内存管道取出该次绘制所需的顶点和索引、两阶段常量和三个纹理的 mip 数据。普通跟踪默认不会保留这些数据。Chrome 为这一次绘制单独清屏并调用与显示后端相同的 `programRenderer`。回放没有重建前序绘制写入的颜色或深度。
+
+[真实输入读回](../reports/tes4-1.0.228-cb6aa2fb/program-replay.json)只记录绘制参数、摘要和像素统计。验收要求没有 WebGPU 验证错误，且发生变化的像素数介于 0 和 307,200 之间，不含两端。覆盖面积随相机、场景时间和设备变化，不能将某次计数当作逐像素基准。未作 Windows 原版对照。

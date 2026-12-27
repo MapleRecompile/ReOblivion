@@ -35,3 +35,21 @@ test('constant packing overlays local DEFs and viewport without changing applica
   assert.ok(bank.F.slice(16).every(x=>!x) && bank.I.every(x=>!x) && bank.B.every(x=>!x));
   assert.throws(()=>packConstants(bytes,{...reflection,viewportOffset:48},bank,640,480));
 });
+
+test('real scene strip reaches the same shader pair and changes part of an isolated target',()=>{
+  const replay=report('program-replay'),local=report('program-strip-local-trace');
+  const {programStrip:strip}=local.frames;
+  assert.equal(replay.wasmSha256,local.wasmSha256);
+  assert.equal(replay.syntheticInputs,false);
+  assert.deepEqual(replay.layout,report('program-pair').layout);
+  assert.equal(replay.primitives,109);
+  assert.equal(replay.primitives,strip.primitives);
+  assert.equal(strip.offscreen,true);
+  assert.equal(strip.indexSize,2);
+  assert.equal(strip.stride,72);
+  assert.deepEqual(strip.viewport,[0,0,640,480,0,1]);
+  assert.deepEqual(strip.images.map(t=>[t.index,t.width,t.height,t.mip]),[[0,64,64,2],[1,16,16,0],[4,128,128,0]]);
+  assert.ok(replay.changedPixels>0 && replay.changedPixels<640*480);
+  for (const stage of ['vs','ps'])
+    assert.equal(replay.records[stage].sha256,local.stop.draw.shaders[stage].sha256);
+});

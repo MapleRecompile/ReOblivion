@@ -42,7 +42,7 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('target-parameters', True, True), ('scene-delta', True, True),
                                      ('distance-scale', True, True), ('offscreen-draw', True, True),
                                      ('scene-directions', True, True), ('vertex-converters', True, True),
-                                     ('shader-parameters', True, True)]:
+                                     ('shader-parameters', True, True), ('program-strip', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -311,6 +311,16 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual([i['usage'] for i in vs['inputs']],[0,6,7,3,5])
         self.assertEqual([s['index'] for s in ps['samplers']],[0,1,4])
         self.assertEqual([vs['uniformBytes'],ps['uniformBytes']],[352,112])
+
+    def test_program_strip_replay(self):
+        local=json.loads((REPORT/'program-strip-local-trace.json').read_bytes())
+        report=recorded('program-strip')
+        self.assertEqual(local['wasmSha256'],report['engine']['wasmSha256'])
+        check_loading_samples(report['menuFrame']['loading'],runtime=True)
+        check_pending_reads(report['menuFrame']['loading'])
+        self.assertEqual(local['stop']['reason'],'programmable strip needs WebGPU')
+        self.assertEqual(local['stop']['returnPC'],'0x6cbf2a')
+        self.assertEqual(local['frames']['programStrip']['primitives'],109)
 
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())

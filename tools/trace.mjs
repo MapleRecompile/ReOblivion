@@ -73,7 +73,8 @@ if (newGame) {
 }
 const runtime=createRuntime(newGame?.driver??w,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true}:undefined});
 if (forms || process.argv.includes('--mock-renderer')) {
-  const {target}=mockDisplay({menu:forms,world:worldRun});
+  const replay=process.argv.includes('--replay-strip');
+  const {target}=mockDisplay({menu:forms,world:worldRun,replay});
   if (forms) {
     build.testPlugin=plugin.name;
     build.presents=0;
@@ -98,6 +99,29 @@ if (forms || process.argv.includes('--mock-renderer')) {
       if (args[0]&1) frame.colorClears++;
       else frame.depthStencilClears++;
       return result;
+    };
+    target.drawProgrammable=packet=>{
+      const {stride,start,offset,indexSize,base,primitives,viewport,cull,compare,write,mask}=packet;
+      build.frames.programStrip={stride,start,offset,indexSize,base,primitives,viewport,cull,compare,write,mask,
+        offscreen:!!packet.color,images:packet.images.map(({image,s,u,v,mip,min,mag})=>({
+          index:s.index,format:image.layout.format,width:image.layout.width,height:image.layout.height,
+          lod:image.lod,u,v,mip,min,mag}))};
+      if (replay) {
+        // Private pipe to accept_program_pair. Never put guest data in the trace report.
+        if (base || offset || start || indexSize!==2 || primitives!==109) throw Error('unexpected strip');
+        const encode=data=>Buffer.from(data).toString('base64');
+        const indices=packet.indices.shadow.slice(0,(primitives+2)*2);
+        const count=1+Math.max(...new Uint16Array(indices.buffer));
+        const vertices=packet.vertices.shadow.slice(0,count*stride);
+        if (count>45 || vertices.length!==count*stride) throw Error('invalid vertex extent');
+        const banks=Object.fromEntries(['vs','ps'].map(stage=>[stage,
+          Object.fromEntries(Object.entries(packet.constants[stage]).map(([k,v])=>[k,encode(v)]))]));
+        const images=packet.images.map(({image})=>({count:image.layout.levels.length,
+          data:encode(image.texture.shadow)}));
+        replayStrip={vertices:encode(vertices),indices:encode(indices),banks,images,scissor:packet.scissor,
+          hashes:[sha(packet.vs.words),sha(packet.ps.words)]};
+      }
+      return {pending:'programmable strip needs WebGPU'};
     };
     target.drawIndexed=packet=>{
       const result=drawIndexed(packet);
@@ -174,7 +198,7 @@ function traceTexture(r) {
   if (log.length===32) log.shift();
   log.push(event);
 }
-let stop,initialCalls;
+let stop,initialCalls,replayStrip;
 let sliceLimit=forms?45000:8192;
 for (let slice=0;slice<sliceLimit;slice++) {
   try {
@@ -320,5 +344,8 @@ if (stop.symbol?.includes('PrivateProfile')) {
   };
   stop.ini=[1,2,stop.symbol.endsWith('IntA')?4:6].map(i=>read(stack[i]));
 }
-console.log(JSON.stringify({build,stamps,stop,stack,readStats,pools,failedReservations,guestBytes:layout.guestBytes,profileIniBytes:runtime.profileIni()?.length,...runtime.stats(),trail},
+if (process.argv.includes('--replay-strip')) {
+  if (!replayStrip) throw Error('strip unavailable: '+stop.reason);
+  console.log(JSON.stringify({strip:build.frames.programStrip,wasmSha256:build.wasmSha256,...replayStrip}));
+} else console.log(JSON.stringify({build,stamps,stop,stack,readStats,pools,failedReservations,guestBytes:layout.guestBytes,profileIniBytes:runtime.profileIni()?.length,...runtime.stats(),trail},
   (key,v)=>Number.isInteger(v)&&v>=65536?'0x'+v.toString(16):v,2));

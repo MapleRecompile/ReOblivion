@@ -1,5 +1,7 @@
-"""Rebuild the observed SM2 pair in Chrome with local bytecode and synthetic inputs."""
+"""Check the observed SM2 pair with synthetic data or a fresh local guest draw."""
 import argparse
+import os
+import subprocess
 import json
 from hashlib import sha256
 from pathlib import Path
@@ -12,7 +14,7 @@ from tools.image.resources import sdp_ranges
 from tools.image.source import open_source
 
 
-def check(image,chrome,report):
+def check(image,chrome,report,replay=False):
     trace=json.loads((REPORT/'shader-parameters-local-trace.json').read_bytes())
     draw=trace['stop']['draw']
     pipeline=ROOT.parent/'v86/src/browser/glbridge/d3d9-webgpu/d3d9_shader_pipeline.js'
@@ -21,6 +23,24 @@ def check(image,chrome,report):
     require(sha256(script).hexdigest()==baseline['translatorSha256'],'wrong translator')
     routes={'/':('text/html',lambda:PAGE),'/d9wg.js':('text/javascript',lambda:script),
             '/draw':('application/json',lambda:json.dumps(draw).encode())}
+    routes['/texture.mjs']=('text/javascript',(ROOT/'web/gpu/texture.mjs').read_bytes)
+    if replay:
+        result=subprocess.run(['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
+            '--trace-forms','--unregistered-graph','--trace-new-game','--no-world-fx','--replay-strip'],
+            cwd=ROOT,env={**os.environ,'REOBLIVION_IMAGE':str(image.resolve())},
+            stdout=subprocess.PIPE,check=True)
+        packet=json.loads(result.stdout)
+        require(packet['wasmSha256']==trace['wasmSha256'] and packet['hashes']==[
+            draw['shaders'][k]['sha256'] for k in ['vs','ps']],'replay build or shaders changed')
+        strip=packet['strip']
+        expected=json.loads((REPORT/'program-strip-local-trace.json').read_bytes())['frames']['programStrip']
+        for row in expected['images']:
+            if isinstance(row['format'],str):
+                row['format']=int(row['format'],16)
+        require(strip==expected and strip['offscreen'] and strip['viewport']==[0,0,640,480,0,1],
+                'replay resource or viewport change')
+        routes['/strip']=('application/json',lambda:json.dumps(packet).encode())
+        routes['/draw']=('application/json',lambda:json.dumps(dict(draw,replay=True)).encode())
     files={'worker.mjs':'tests/host/program_pair.mjs','shaders.mjs':'web/gpu/shaders.mjs',
            'programmable.mjs':'web/gpu/programmable.mjs'}
     for route,name in files.items():
@@ -39,15 +59,19 @@ def check(image,chrome,report):
     body,_=check_browser(None,chrome,routes=routes,expected=None)
     result=json.loads(body)
     require('error' not in result,body)
-    require(result['modules']==2 and result['center']=='ffff0000' and result['outside']=='ff0000ff',body)
+    require(result['modules']==2,body)
+    if replay:
+        require(result['primitives']==109 and 0<result['changedPixels']<640*480,body)
+    else:
+        require(result['center']=='ffff0000' and result['outside']=='ff0000ff',body)
     require(result['layout']==[dict(slot=0,arrayStride=72,attributes=[
         dict(shaderLocation=i,offset=offset,format='float32x2' if i==4 else 'float32x3')
         for i,offset in enumerate([0,48,60,12,40])])],'unexpected semantic layout')
     result.update(records=records,translatorSha256=baseline['translatorSha256'],
-                  wasmSha256=trace['wasmSha256'],syntheticInputs=True,
+                  wasmSha256=trace['wasmSha256'],syntheticInputs=not replay,
                   sources={name:sha(ROOT/name) for name in files.values()})
     if report:
-        (REPORT/'program-pair.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+        (REPORT/('program-replay.json' if replay else 'program-pair.json')).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
@@ -56,5 +80,6 @@ if __name__=='__main__':
     parser.add_argument('--image',type=Path,required=True)
     parser.add_argument('--chrome',type=Path,required=True)
     parser.add_argument('--report',action='store_true')
+    parser.add_argument('--replay',action='store_true')
     args=parser.parse_args()
-    check(args.image,args.chrome,args.report)
+    check(args.image,args.chrome,args.report,args.replay)
