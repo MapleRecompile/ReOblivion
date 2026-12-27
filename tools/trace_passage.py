@@ -60,6 +60,25 @@ def run(work, resume, directory=None,scan=False):
     return trace
 
 
+def check_reopen(build,stored):
+    revisions=sorted(build['saveProbe']['after'])
+    probe=stored['probe']
+    require(revisions==[1,2] and sorted(probe['before'])==revisions and
+            probe['before']==probe['after'] and not probe['recovered'],'wrong persisted generations')
+    require(stored['visible']==['autosave.ess','quicksave.ess'] and
+            stored['stats']==dict(files=3,used=number(build['saveStats']['used']),writers=0),
+            'wrong persisted save directory')
+    require(set(stored['digests'])=={'autosave.ess','quicksave.ess','autosave.bak'} and
+            stored['digests']==build['saveDigests'],'persisted save content mismatch')
+    return dict(revisions=revisions,verifiedFiles=3,visibleSlots=2,bytes=stored['stats']['used'])
+
+
+def reopen(work,second):
+    result=subprocess.run(['node','tools/passage_reopen.mjs',work],cwd=ROOT,
+                          stdout=subprocess.PIPE,check=True,timeout=90)
+    return check_reopen(second['build'],json.loads(result.stdout))
+
+
 def number(x):
     return int(str(x),0)
 
@@ -168,6 +187,7 @@ if __name__=='__main__':
         require(first['stop']['reason']=='player route collected','first route stopped')
         second=run(work,True,directory,args.scan_vtables)
         report=finish(first,second)
+        report['reopened']=reopen(work,second)
         if args.report:
             (REPORT/'passage-local.json').write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report))

@@ -5,9 +5,9 @@ import {join} from 'node:path';
 import {serialize,deserialize} from 'node:v8';
 import {restoreSaves} from '../web/vfs/save_store.mjs';
 
-export async function openProbe(dir,plan) {
-  const db=new DatabaseSync(join(dir,'probe.sqlite'));
-  db.exec('CREATE TABLE IF NOT EXISTS slots(name TEXT PRIMARY KEY, revision INTEGER, data BLOB)');
+export async function openProbe(dir,plan,{readOnly=false}={}) {
+  const db=new DatabaseSync(join(dir,'probe.sqlite'),{readOnly});
+  if (!readOnly) db.exec('CREATE TABLE IF NOT EXISTS slots(name TEXT PRIMARY KEY, revision INTEGER, data BLOB)');
   const insert=db.prepare('INSERT OR IGNORE INTO slots VALUES (?, ?, ?)');
   const update=db.prepare('UPDATE slots SET revision=?,data=? WHERE name=? AND revision=?');
   const storage={

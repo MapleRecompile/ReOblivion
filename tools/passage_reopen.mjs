@@ -1,0 +1,23 @@
+// Fresh process, same image and test layer as tools/trace.mjs, no guest execution.
+import {createHash} from 'node:crypto';
+import {openProbe} from './save_probe.mjs';
+import {imageProfile} from './profile_source.mjs';
+import {testPlugin} from '../tests/host/test_plugin.mjs';
+import {previewPlugins} from '../web/vfs/plugins.mjs';
+import {saveDir} from '../web/vfs/profile.mjs';
+
+const plugin=testPlugin();
+const profile=await imageProfile(process.env.REOBLIVION_IMAGE,{layers:[plugin.layer]});
+const plan=await previewPlugins(profile.mount,[plugin.name,'Oblivion.esm']);
+const probe=await openProbe(process.argv[2],plan,{readOnly:true});
+try {
+  const digests={};
+  for (const leaf of ['autosave.ess','quicksave.ess','autosave.bak']) {
+    const bytes=probe.saves.read(saveDir+'\\'+leaf);
+    if (bytes) digests[leaf]=createHash('sha256').update(bytes).digest('hex');
+  }
+  const visible=probe.saves.list().map(r=>r.path.toLowerCase()).sort();
+  console.log(JSON.stringify({digests,visible,stats:probe.saves.stats(),probe:probe.summary()}));
+} finally {
+  probe.close();
+}

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from tools.trace_passage import capture_unmapped, finish
+from tools.trace_passage import capture_unmapped, check_reopen, finish
 
 
 def pair():
@@ -42,6 +42,22 @@ def pair():
 
 
 class Passage(unittest.TestCase):
+    def test_reopen_requires_identical_bytes_and_only_two_visible_slots(self):
+        _,second=pair()
+        b=second['build']
+        stored=dict(digests=b['saveDigests'],stats=b['saveStats'],
+                    visible=['autosave.ess','quicksave.ess'],
+                    probe=dict(before=[2,1],after=[2,1],recovered=0))
+        self.assertEqual(check_reopen(b,stored)['verifiedFiles'],3)
+        for key,field,value in [('probe','recovered',1),('probe','after',[1,1]),
+                                ('stats','files',2),('stats','used',349),('stats','writers',1),
+                                ('visible',1,'autosave.bak'),
+                                *(('digests',leaf,'different') for leaf in b['saveDigests'])]:
+            current=deepcopy(stored)
+            current[key][field]=value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                check_reopen(b,current)
+
     def test_unmapped_summary_survives_a_failed_walk(self):
         a,b=pair()
         b.update(stop=dict(reason='unmapped',pc='0x77c4e0',private='not for reports'),
