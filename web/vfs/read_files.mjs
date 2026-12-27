@@ -81,7 +81,7 @@ export function readFiles(guest,profile={},process,sync) {
         }
         const handle=next;
         handles.set(handle,{pos:0,size:previous?prior.bytes:0,save:true,writer,readable,
-          dirty:!previous,input:writer?null:previous});
+          dirty:!previous || prior.bytes===0,input:writer?null:previous});
         next+=4;
         opens++;
         return {eax:handle,error:e!==3 && prior?183:0};

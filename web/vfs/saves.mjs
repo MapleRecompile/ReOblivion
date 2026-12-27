@@ -5,9 +5,10 @@ import {saveLeaf} from './profile.mjs';
 export function saveVolume({maxBytes=64*1024*1024,clock=Date.now}={}) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes<1 || maxBytes>0x7fffffff)
     throw RangeError('invalid save quota');
-  const files=new Map(),active=new Set();
+  const files=new Map(),active=new Set(),empty=new Map();
   let used=0;
-  const lookup=path=>files.get(saveLeaf(path)?.toLowerCase());
+  const keyOf=path=>saveLeaf(path)?.toLowerCase();
+  const lookup=path=>empty.get(keyOf(path))??files.get(keyOf(path));
   function create(path) {
     const leaf=saveLeaf(path);
     if (!leaf) throw Error('invalid save path');
@@ -22,7 +23,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now}={}) {
       closed=true;
     }
     return {
-      exists:files.has(key),
+      exists:files.has(key) || empty.has(key),
       write(at,bytes) {
         if (closed || !Number.isSafeInteger(at) || at<0 || !(bytes instanceof Uint8Array))
           throw Error('invalid save write');
@@ -48,13 +49,20 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now}={}) {
       },
       close() {
         finish();
-        if (failed || !size) return false;
+        if (failed) {empty.delete(key);return false;}
+        // The guest CRT creates, closes, and reopens the empty file in
+        // update mode. Keep that handle-visible state out of the save list.
+        if (!size) {
+          empty.set(key,{leaf,bytes:new Uint8Array(),modifiedMs:clock()});
+          return true;
+        }
+        empty.delete(key);
         const previous=files.get(key);
         used+=size-(previous?.bytes.length??0);
         files.set(key,{leaf,bytes:buffer.slice(0,size),modifiedMs:clock()});
         return true;
       },
-      abort:finish
+      abort() {finish();empty.delete(key);}
     };
   }
   function metadata(row) {
@@ -63,7 +71,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now}={}) {
   return {
     create,
     stat:path=>metadata(lookup(path)),
-    read:path=>lookup(path)?.bytes.slice(),
+    read:path=>files.get(keyOf(path))?.bytes.slice(),
     reader(path) {
       const row=lookup(path);
       // Each reader pins its original close generation without a full

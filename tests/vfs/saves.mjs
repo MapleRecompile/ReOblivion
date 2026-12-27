@@ -31,7 +31,8 @@ test('save staging isolates readers, profiles, buffers, backups and incomplete r
   const c=files.create(path);
   c.write(0,data);
   c.abort();
-  assert.equal(files.create(path).close(),false);
+  assert.equal(files.create(path).close(),true);
+  assert.equal(files.stat(path).bytes,0);
   assert.deepEqual(files.read(path),before);
   assert.deepEqual(files.stats(),{used:5,files:1,writers:0});
   const backup=files.create(path+'.bak');
@@ -70,7 +71,12 @@ test('original autosave open flags, seek and metadata share one isolated player 
   const write=(h,n)=>call('WriteFile',[h,buf,n,count,0]);
   const read=(h,n)=>call('ReadFile',[h,buf,n,count,0]);
   assert.deepEqual(open(3),{eax:0xffffffff,error:2});
-  const h=open(2).eax;
+  const created=open(2,0x40000000).eax;
+  assert.equal(close(created).eax,1);
+  assert.equal(saves.stat(path).bytes,0);
+  assert.deepEqual(saves.list(),[]);
+  assert.equal(saves.read(path),undefined);
+  const h=open(3).eax;
   assert.ok(h!==0xffffffff);
   assert.equal(open(2).error,32);
   const sample=Uint8Array.from({length:131072},(_,i)=>i&255);
@@ -82,7 +88,7 @@ test('original autosave open flags, seek and metadata share one isolated player 
   guest.fill(0,buf,buf+sample.length);
   assert.equal(read(h,sample.length).eax,1);
   assert.deepEqual(guest.slice(buf,buf+sample.length),sample);
-  assert.equal(saves.stat(path),undefined);
+  assert.equal(saves.stat(path).bytes,0);
   assert.equal(close(h).eax,1);
   assert.equal(kernel.call('GetFileAttributesA',[p]).eax,32);
   assert.equal(search.call('GetFileAttributesExA',[p,0,info]).eax,1);

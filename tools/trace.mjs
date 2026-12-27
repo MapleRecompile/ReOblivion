@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {performance} from 'node:perf_hooks';
 import {previewPlugins} from '../web/vfs/plugins.mjs';
+import {saveLeaf} from '../web/vfs/profile.mjs';
 import {imageProfile} from './profile_source.mjs';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -342,6 +343,17 @@ for (let slice=0;slice<sliceLimit;slice++) {
   try {
     stop=runtime.run({limit:2048,blockBudget:forms?65536:4096,observe(r){
       if (r.symbol==='@com!IDirect3DDevice9#23.CreateTexture') traceTexture(r);
+      if (traceDone && r.handled && r.symbol==='kernel32.dll!CreateFileA') {
+        const p=readWord(r.esp+4);
+        const path=runtime.guest.subarray(p,p+260);
+        const n=path.indexOf(0);
+        const leaf=n>0 && saveLeaf(String.fromCharCode(...path.subarray(0,n)));
+        if (leaf) {
+          const opens=build.saveOpens??=[];
+          if (opens.length<32) opens.push({swap:build.sceneSwaps,extension:leaf.slice(-3),
+            access:readWord(r.esp+8),creation:readWord(r.esp+20),result:r.eax});
+        }
+      }
       if (traceDone && r.symbol==='@com!IDirect3D9#10.CheckDeviceFormat' && readWord(r.esp+24)===5) {
         const calls=build.cubeFormats??=[];
         if (calls.length<40) calls.push([r.site,readWord(r.esp+20),readWord(r.esp+28),r.eax]);
