@@ -1,4 +1,6 @@
+import {healthPrompt} from './health_prompt.mjs';
 import {cellReference,completedStages} from './player_items.mjs';
+import {dungeonState} from './dungeon_input.mjs';
 import {activationTarget} from './inventory_input.mjs';
 
 const actors=[[0x491fc,0x51445],[0x387da,0x387d8],[0x387db,0x387d8],[0x387d9,0x521e3],
@@ -16,7 +18,8 @@ const hallPath=[[-160,3490,60],[-130,3990,70],[-180,4410,65],
   [-1761,4803,55],[-1967,4669,55],[-2198,4680,55],[-2404,4458,60],
   [-2401,4225,60],[-2406,4024,55]];
 
-export function zombieWalk(hall=false) {
+export function zombieWalk(hall=false,save=false) {
+  if (save && !hall) throw Error('saving requires lower hall');
   const record={changes:[],keys:[],trail:[],attacks:[],polls:0,reached:[]};
   const duration=hall?4200:2200;
   const tracked=hall?actors:actors.slice(0,7);
@@ -24,6 +27,7 @@ export function zombieWalk(hall=false) {
     record.hall=[];
     record.clicks=[];
   }
+  if (save) record.save={};
   let walking=false,last;
   function present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor},magic) {
     const {view}=rt,word=p=>view.getUint32(p,true),f=p=>view.getFloat32(p,true);
@@ -35,6 +39,34 @@ export function zombieWalk(hall=false) {
       walking=down;
       send({type:down?'keydown':'keyup',code:'KeyW'});
     };
+    if (save && n>4200) {
+      const slot=record.save;
+      if (slot.down && n===slot.down+2) {
+        slot.up=n;
+        send({type:'keyup',code:'F5'});
+      }
+      if (n!==4205 && n!==4350) return;
+      const state=record.changes.at(-1);
+      if (!state || !cell || word(cell+12)!==0x22ff6 || record.hall.length!==hallPath.length || walking || word(player+0xb0) ||
+          !menus.includes(1004) || menus.some(i=>[1001,1007,1008,1009,1011].includes(i)) ||
+          Math.hypot(x+2406,y-4024,z+388)>=160) return;
+      const dead=[];
+      for (const [id,base] of actors.slice(4)) {
+        const p=cellReference(rt,id);
+        if (!p || word(word(p+28)+12)!==base) return;
+        const status=word(p+0xb0);
+        if (status!==2 && (status!==0 || Math.hypot(f(p+44)-x,f(p+48)-y,f(p+52)-z)<300)) return;
+        dead.push(status);
+      }
+      const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus});
+      sample.dead=dead;
+      if (n===4205) {
+        slot.down=n;
+        slot.samples=[sample];
+        send({type:'keydown',code:'F5'});
+      } else if (slot.down) slot.samples.push(sample);
+      return;
+    }
     if (n===record.clicks?.at(-1)?.[0]+4 || n===record.attacks.at(-1)?.n+4) send({type:'mouseup',button:0});
     if (!cell || word(cell+12)!==0x22ff6 || menus.includes(1007)) return walk(false);
     if (magic.changes.at(-1)?.dead!==2) return;
@@ -54,30 +86,7 @@ export function zombieWalk(hall=false) {
     const target=activationTarget(rt);
     if (n%10===0) record.trail.push({n,x,y,z,yaw,pitch,actors:live.map(a=>a.pos.map(Math.round)),
       target:target?word(target+12):0});
-    if (hall && n>2200 && menus.includes(1011)) {
-      walk(false);
-      const root=word(word(0xabee6c)+40),menu=word(root+0x44);
-      if (!root || word(menu)!==0xa28384 || word(menu+4)!==root || word(menu+32)!==1011) return;
-      const active=word(player+0x5f4),callback=word(menu+0x28),arg=word(menu+0x34);
-      record.prompt??={n,cursor,callback,arg,active:active?word(active+12):0,stages:state.stages};
-      if (record.closed || callback || arg || !main || active!==main || cg!==30 || mq!==72 ||
-          !state.stages.includes(72) || !cursor || state.playerState || n>=duration-40 ||
-          menus.some(i=>[1001,1008,1009].includes(i))) return;
-      const step=n-record.prompt.n,top=[298,312,326,340,284,354,368,270][Math.floor(step/40)];
-      if (!top) return;
-      if ([15,17].includes(step%40)) send({type:'mousemove',dx:320-cursor[0],dy:top-cursor[1]});
-      if (step%40===20) {
-        record.clicks.push([n,...cursor]);
-        send({type:'mousedown',button:0});
-      }
-      return;
-    }
-    if (record.clicks?.length && !record.closed) {
-      record.closed=n;
-      record.button=word(0xae29dc);
-      record.payloadMatches=word(0xae29d8)===0;
-    }
-    if (record.closed && n<record.closed+8) return;
+    if (hall && n>2200 && healthPrompt(rt,n,record,state,{main,cursor,duration,walk})) return;
     if (n>=duration-40 || (n>=2160 && n<=2200) || state.playerState || !menus.includes(1004) ||
         menus.some(i=>[1001,1008,1009,1011].includes(i))) return walk(false);
     if (n%3) return;
@@ -110,5 +119,5 @@ export function zombieWalk(hall=false) {
       send({type:'mousedown',button:0});
     }
   }
-  return {present,record,duration};
+  return {present,record,duration:save?4350:duration};
 }

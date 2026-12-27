@@ -364,3 +364,19 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
 采样期间首次使用 156 个 64 KiB 页，共 9.75 MiB。单个间隔最多 9 页，连续 60 个间隔最多 21 页。4,107 个间隔未使用新页。这里不含启动和 HTTP 开销，不能由此推算 R2 的每秒传输量。
 
 下一扇加载门 0x381B8 位于 (-1998, 891, -421)，原版 XTEL 指向 ImperialDungeon05 的 0x3816D。用上节工具传入 `--start -2406 4024 -388 --end -1998 891 -421` 可查到经西北坡道和南侧走廊的候选路径。此次回放截至西侧楼梯下方，尚未通过这扇门。
+
+### 第四次 F5 与西侧楼梯检查点
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.trace_dungeon_restore --save-hall --cache-checkpoint --report \
+  --from-wasm 096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b
+.venv/bin/python -m tools.trace_dungeon_restore --from-hall --report \
+  --from-wasm 1a3a43d396178f6a70058f4eff87d28c7ca1a072a0fc585b2ba4a9d51d79d4de
+```
+
+第一条命令需要第三次 F5 的本地缓存。第二条命令使用本次实测的第四次 F5 摘要。用不同构建重新保存后，请改用保存时的 Wasm 摘要。若保存和读档使用同一个构建，读档时可省略 `--from-wasm`。两个缓存独立保存在 `build/passage-cache/<写入版本摘要>/dungeon` 和 `hall` 目录，每次运行都复制到隔离目录，未使用试玩页的用户存档。
+
+[存档回放](../reports/tes4-1.0.228-cb6aa2fb/passage-hall-save-local.json)在第 4,205 帧按下 F5，第 4,207 帧松开。第 4,350 帧再次确认位置、装备、任务和敌人状态。快速存档分 8 次写入，共 685,796 字节。原快速存档成为备份，两份自动存档的摘要保持不变。独立进程重新打开数据库，验证第 2 和第 4 代数据、4 个文件的内容摘要、存档头、主文件顺序和时间先后关系。
+
+保存时检查大厅的六只老鼠。仍在死亡动画中或有存活个体距玩家不足 300 单位时不发送 F5。部分个体可能逃到远处，因此保存和读档逐个比对实际状态。读档还会在恢复 HUD 的第 0、25、100 帧分别核对任务阶段、物品、击杀数和角色位置。

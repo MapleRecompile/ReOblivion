@@ -127,14 +127,18 @@ if (process.argv.includes('--pit-gear')) {
   build.pitGear=walk.gear.record;
 }
 const restoreDungeon=process.argv.includes('--restore-dungeon');
+const fromHall=process.argv.includes('--from-hall');
+if (fromHall && (!restoreDungeon || process.argv.includes('--magic-walk'))) throw Error('expected lower hall Continue');
 const magic=process.argv.includes('--magic-walk')?(await import('./magic_input.mjs')).magicWalk():null;
 if (magic && !restoreDungeon) throw Error('--magic-walk requires --restore-dungeon');
 if (magic) build.magic=magic.record;
 const hall=process.argv.includes('--hall-walk');
+const saveHall=process.argv.includes('--save-hall');
+if (saveHall && !hall) throw Error('--save-hall requires --hall-walk');
 if (hall && !process.argv.includes('--zombie-walk')) throw Error('--hall-walk requires --zombie-walk');
 if (process.argv.includes('--zombie-walk')) {
   if (!magic) throw Error('--zombie-walk requires --magic-walk');
-  magic.zombie=(await import('./zombie_input.mjs')).zombieWalk(hall);
+  magic.zombie=(await import('./zombie_input.mjs')).zombieWalk(hall,saveHall);
   build.zombie=magic.zombie.record;
 }
 const restoreGear=process.argv.includes('--restore-gear');
@@ -163,7 +167,7 @@ if (dungeon) {
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);

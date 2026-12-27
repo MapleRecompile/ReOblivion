@@ -55,3 +55,12 @@ test('third F5 places the dungeon after both autosaves and the prison equipment 
     ['quicksave.ess',save(5,'Imperial Substructure').subarray(0,100)]])
     assert.throws(()=>passageHeaders({...files,[leaf]:value},plan,true),/passage ESS/);
 });
+
+test('fourth F5 verifies both underground quick slots and leaves autosaves in the prison',()=>{
+  const files={'autosave.bak':save(1),'autosave.ess':save(3),
+    'quicksave.bak':save(5,'Imperial Substructure'),'quicksave.ess':save(6,'Imperial Substructure')};
+  assert.equal(passageHeaders(files,plan,true,true).verifiedHeaders,4);
+  assert.throws(()=>passageHeaders(files,plan,true),/location/);
+  files['quicksave.bak']=save(5);
+  assert.throws(()=>passageHeaders(files,plan,true,true),/location/);
+});

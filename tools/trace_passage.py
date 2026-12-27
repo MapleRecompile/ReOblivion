@@ -51,7 +51,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -60,18 +60,24 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     require(thief or not shaman,'shaman requires thief transfer')
     require(breach or not (thief or profile_container),'container trace requires breach walk')
     require(not breach or restore_gear,'breach walk requires restored gear')
+    require(not from_hall or (restore_dungeon and not magic),'wrong hall checkpoint mode')
+    require(not save_hall or hall,'saving requires hall walk')
     require(not hall or zombie,'hall walk requires ramp descent')
     require(not zombie or magic,'zombie walk requires magic tutorial')
     require(not magic or restore_dungeon,'magic walk requires dungeon restore')
     if restore_dungeon:
         require(resume and not any((restore_gear,save_gear,gear,loot,combat,follow)),'invalid dungeon restore')
         cmd.extend(['--trace-continue','--restore-dungeon'])
+        if from_hall:
+            cmd.append('--from-hall')
         if magic:
             cmd.append('--magic-walk')
         if zombie:
             cmd.append('--zombie-walk')
         if hall:
             cmd.append('--hall-walk')
+        if save_hall:
+            cmd.append('--save-hall')
     elif restore_gear:
         require(resume and not save_gear,'invalid restore mode')
         cmd.extend(['--trace-continue','--restore-gear'])
@@ -116,12 +122,13 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
 def check_reopen(build,stored):
     revisions=sorted(build['saveProbe']['after'])
     probe=stored['probe']
-    dungeon=bool(build.get('dungeon',{}).get('save',{}).get('down'))
+    hall=bool(build.get('zombie',{}).get('save',{}).get('down'))
+    dungeon=hall or bool(build.get('dungeon',{}).get('save',{}).get('down'))
     gear=dungeon or bool(build.get('gearCheck',{}).get('down'))
     names={'autosave.ess','quicksave.ess','autosave.bak'}
     if gear:
         names.add('quicksave.bak')
-    require(revisions==([2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
+    require(revisions==([2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
             probe['before']==probe['after'] and not probe['recovered'],'wrong persisted generations')
     require(stored['visible']==['autosave.ess','quicksave.ess'] and
             stored['stats']==dict(files=len(names),used=number(build['saveStats']['used']),writers=0),
@@ -454,11 +461,12 @@ def gear_audio(b,gear):
                 bladeUp=gear_sound(gate['audio'],gear['equipInput'],gear['returnedToHUD'],(21377,20802,32768)))
 
 
-def dungeon_rotation(before,after):
+def dungeon_rotation(before,after,*,hall=False):
     """Require a complete Continue, followed by a single F5 replacing only the quick slot."""
-    save=after['dungeon']['save']
+    step=4 if hall else 3
+    save=after['zombie' if hall else 'dungeon']['save']
     require(save.get('down') and save.get('up')==save['down']+2 and after['passage']['polls']==2 and
-            after['saveProbe']==dict(before=[2,2],after=[2,3],recovered=0) and
+            after['saveProbe']==dict(before=[2,step-1],after=[2,step],recovered=0) and
             after['saveStats']['files']==4,'missing dungeon F5')
     old,new=before['saveDigests'],after['saveDigests']
     require(len(old)==4 and set(new)==set(old) and

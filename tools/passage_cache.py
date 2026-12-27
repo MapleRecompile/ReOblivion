@@ -91,33 +91,36 @@ def gear_checkpoint(folder,work,wasm,verified=None):
     return data
 
 
-def dungeon_checkpoint(folder,work,key,verified=None):
-    """Keep the third F5 under the producing Wasm's digest, even across AOT fixes."""
+def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False):
+    """Keep each underground F5 under its producing Wasm digest, even across AOT fixes."""
+    step=4 if hall else 3
+    part='zombie' if hall else 'dungeon'
+    name='hall' if hall else 'dungeon'
     require(len(key)==64 and all(c in '0123456789abcdef' for c in key),'invalid source Wasm digest')
     parent=folder/key
-    saved=parent/'dungeon'
+    saved=parent/name
     work=Path(work)
     if verified is not None:
         b=verified['build']
-        require(b['wasmSha256']==key and b['saveProbe']==dict(before=[2,2],after=[2,3],recovered=0)
-                and b['dungeon']['save']['down'] and b['saveStats']['files']==4 and not b['saveStats']['writers']
+        require(b['wasmSha256']==key and b['saveProbe']==dict(before=[2,step-1],after=[2,step],recovered=0)
+                and b[part]['save']['down'] and b['saveStats']['files']==4 and not b['saveStats']['writers']
                 and len(b['saveDigests'])==4,'incomplete dungeon checkpoint')
         if saved.exists():
             return False
         parent.mkdir(mode=0o700,parents=True,exist_ok=True)
         keep=('wasmSha256','slots','saveProbe','saveStats','saveDigests')
         small={k:b[k] for k in keep}
-        small['dungeon']=dict(save=b['dungeon']['save'])
+        small[part]=dict(save=b[part]['save'])
         with TemporaryDirectory(dir=parent) as tmp:
             staging=Path(tmp)
-            copy_slots(work,staging,(2,3))
+            copy_slots(work,staging,(2,step))
             data=dict(build=small,database=digest(staging/'probe.sqlite'))
             (staging/'checkpoint.json').write_text(json.dumps(data))
             staging.rename(saved)
         return True
-    require(saved.is_dir(),'run --save-dungeon --cache-checkpoint for this Wasm first')
+    require(saved.is_dir(),f'run --save-{name} --cache-checkpoint for this Wasm first')
     data=json.loads((saved/'checkpoint.json').read_bytes())
     require(data['build']['wasmSha256']==key and data['database']==digest(saved/'probe.sqlite'),
             'changed dungeon checkpoint')
-    copy_slots(saved,work,(2,3))
+    copy_slots(saved,work,(2,step))
     return data

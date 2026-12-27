@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {zombieWalk} from '../../tools/zombie_input.mjs';
 import {passageCheckpoint} from '../../tools/passage_input.mjs';
 
-function fixture(hall=false) {
+function fixture(hall=false,save=false) {
   const player=0x10000,cell=0x11000,main=0x12000,zombie=0x20000;
   const values=new Map([[0xad51d4,player],[player+0x40,cell],[cell+12,0x22ff6]]);
   [[0x491fc,0x51445],[0x387da,0x387d8],[0x387db,0x387d8],[0x387d9,0x521e3],
@@ -13,7 +13,7 @@ function fixture(hall=false) {
     values.set(link,actor).set(link+4,i===9?0:link+8).set(actor+12,id).set(actor+28,actor+0x400);
     values.set(actor+0x40c,base).set(actor+44,1100).set(actor+48,i<4?2100-i*30:3900).set(actor+52,-65);
   });
-  const get=p=>values.get(p)??0,events=[],route=zombieWalk(hall);
+  const get=p=>values.get(p)??0,events=[],route=zombieWalk(hall,save);
   const guest=new Uint8Array(0x30000);
   const rt={guest,view:{getUint32:get,getFloat32:get},receiveInput:e=>events.push(e)};
   const state={x:1100,y:1960,z:-65,yaw:0,pitch:0,menus:[1004],cg:30,mq:52,main};
@@ -96,4 +96,30 @@ test('extend the hall only by request and click only the active low-health warni
   assert.equal(record.button,1);
   assert.equal(record.closed,3642);
   assert.deepEqual(record.clicks,[[3640,320,340]]);
+});
+
+test('fourth F5 allows a surviving distant rat but never a nearby or dying one',()=>{
+  for (const scenario of ['near','dying','far']) {
+    const {route,record,state,zombie,values,step,events}=fixture(true,true);
+    const checkpoint=passageCheckpoint(true,false,false,false,undefined,false,false,
+      {restoreDungeon:true,magic:{zombie:route}});
+    assert.equal(checkpoint.begin(0),4350);
+    Object.assign(state,{x:-2403,y:4061,z:-388});
+    record.hall.length=17;
+    for (let i=4;i<10;i++) values.set(zombie+0x1000*i+0xb0,2);
+    const rat=zombie+0x9000;
+    values.set(rat+0xb0,scenario==='dying'?1:0).set(rat+44,scenario==='near'?-2410:-3006)
+      .set(rat+48,4061).set(rat+52,-388);
+    step(4200);
+    step(4205);
+    step(4207);
+    step(4350);
+    if (scenario!=='far') {
+      assert.deepEqual(events,[]);
+      continue;
+    }
+    assert.deepEqual(events,[{type:'keydown',code:'F5'},{type:'keyup',code:'F5'}]);
+    assert.deepEqual(record.save.samples.map(s=>s.n),[4205,4350]);
+    assert.deepEqual(record.save.samples[0].dead,[2,2,2,2,2,0]);
+  }
 });

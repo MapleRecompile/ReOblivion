@@ -42,10 +42,10 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,magic}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,magic}={}) {
   const resumed=passage && !dialogue;
   const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,
-    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,magic}):null;
+    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,fromHall,magic}):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -127,6 +127,13 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       }
       if (n===0 || n===25 || n===100) {
         const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus});
+        if (fromHall) {
+          sample.dead=[0x38172,0x38173,0x38171,0x38175,0x38176,0x38818].map(id=>{
+            const p=cellReference(rt,id);
+            if (!p || word(word(p+28)+12)!==0x2509b) throw Error('missing hall rat');
+            return word(p+0xb0);
+          });
+        }
         (checkpoint.record.samples??=[]).push(sample);
         progress?.(sample);
       }

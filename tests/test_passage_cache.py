@@ -112,3 +112,27 @@ class PassageCache(unittest.TestCase):
             original.write_bytes(b'altered')
             with self.assertRaisesRegex(ValueError,'changed dungeon'):
                 dungeon_checkpoint(cache,copy,key)
+
+    def test_west_checkpoint_requires_distinct_fourth_generation(self):
+        from tools.passage_cache import dungeon_checkpoint
+        from tests.test_dungeon_save import checkpoint as dungeon_pair
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            work,copy,cache=(root/name for name in ('work','copy','cache'))
+            work.mkdir()
+            copy.mkdir()
+            _,b=dungeon_pair()
+            key=b['wasmSha256']='b'*64
+            b['zombie']=b.pop('dungeon')
+            with self.assertRaisesRegex(ValueError,'incomplete'):
+                dungeon_checkpoint(cache,work,key,dict(build=b),hall=True)
+            b['saveProbe'].update(before=[2,3],after=[2,4])
+            with closing(sqlite3.connect(work/'probe.sqlite')) as db:
+                db.execute('CREATE TABLE slots(revision INTEGER,data BLOB)')
+                db.executemany('INSERT INTO slots VALUES (?,?)',[(2,b'A'),(4,b'B')])
+                db.commit()
+            self.assertTrue(dungeon_checkpoint(cache,work,key,dict(build=b),hall=True))
+            with self.assertRaisesRegex(ValueError,'save-dungeon'):
+                dungeon_checkpoint(cache,copy,key)
+            saved=dungeon_checkpoint(cache,copy,key,hall=True)
+            self.assertEqual(saved['build']['zombie'],b['zombie'])

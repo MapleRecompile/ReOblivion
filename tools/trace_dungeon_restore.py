@@ -8,25 +8,30 @@ from tempfile import TemporaryDirectory
 from tools.accept_save_scene import check_reads
 from tools.analyze.pe import ROOT, REPORT, require
 from tools.passage_cache import digest, dungeon_checkpoint
-from tools.trace_passage import run, reopen, slots, number, page_demand, gear_sound
+from tools.trace_passage import run, reopen, slots, number, page_demand, gear_sound, dungeon_rotation
 
 
-def dungeon_restore(saved,current,magic=False,zombie=False,hall=False):
+def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
             number(b['quest']['activeForm'])==0x1e723,'dungeon Continue incomplete')
-    require(b['saveProbe']==dict(before=[2,3],after=[2,3],recovered=0) and
-            b['saveStats']==before['saveStats'] and slots(b)==slots(before) and
-            b['saveDigests']==before['saveDigests'] and not b.get('saveRotation') and
-            not b['passage']['polls'],'dungeon Continue modified saves')
-    read=check_reads(b['saveIO'],b['saveOpens'],slots(before)[True],True)
-    expected=before['dungeon']['save']['samples'][0]
+    revision=[2,4 if from_hall else 3]
+    if save_hall:
+        require(hall and not from_hall,'invalid hall save source')
+        read=dungeon_rotation(before,b,hall=True)
+    else:
+        require(b['saveProbe']==dict(before=revision,after=revision,recovered=0) and
+                b['saveStats']==before['saveStats'] and slots(b)==slots(before) and
+                b['saveDigests']==before['saveDigests'] and not b.get('saveRotation') and
+                not b['passage']['polls'],'dungeon Continue modified saves')
+        read=check_reads(b['saveIO'],b['saveOpens'],slots(before)[True],True)
+    expected=before['zombie' if from_hall else 'dungeon']['save']['samples'][0]
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
-    duration=4200 if hall else 2200 if zombie else 650 if magic else 100
+    duration=4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
     require([r['n'] for r in rows]==[0,25,100] and
-            [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=52)]
+            [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=expected['mq'] if from_hall else 52)]
             and b['passage']['frames'][-1]['n']==duration,'missing dungeon observations')
     deltas=[]
     for row in rows:
@@ -34,6 +39,10 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False):
                 number(row['id'])==0x22ff6 and number(row['back'])==0x2485c and
                 1004 in row['menus'] and not {1001,1007,1008,1009,1011}.intersection(row['menus']),
                 'dungeon state mismatch')
+        if from_hall:
+            require(row.get('dead')==expected['dead'] and len(row['dead'])==6 and
+                    all(v in (0,2) for v in row['dead']) and row['mq'] in (52,72) and 52 in row['stages'] and
+                    math.dist(row['player'],[-2406,4024,-388])<160,'invalid west landing restore')
         deltas.append(math.dist(row['player'],expected['player']))
     require(all(delta<2 for delta in deltas),'dungeon position mismatch')
     loops=[e for e in gate['audio'] if e['n']<=100 and e['type']=='play' and e['loop'] and e['volume']>-10000 and
@@ -41,7 +50,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False):
     require(loops and b['music']['packets']>0,'missing dungeon ambience')
     return dict(mode='Node, simulated display, Imperial Substructure Continue, 1.0.228',
                 sourceWasmSha256=before['wasmSha256'],wasmSha256=b['wasmSha256'],
-                quicksaveReadBytes=read,unchangedFiles=len(b['saveDigests']),sampledFrames=duration,
+                quicksaveReadBytes=read,unchangedFiles=sum(v==before['saveDigests'].get(k) for k,v in b['saveDigests'].items()),sampledFrames=duration,
                 maxPositionDelta=round(max(deltas),5),state=rows[-1],audibleLoopStarts=len(loops),
                 musicPackets=b['music']['packets'],logicalDemand=page_demand(b))
 
@@ -189,6 +198,25 @@ def hall_summary(build):
                 lowHealth=warning,rats=kills,killDelta=final['kills']-initial['kills'],finalPosition=[round(v,2) for v in pos])
 
 
+def hall_save_summary(build):
+    z=build['zombie']
+    save=z['save']
+    rows=save.get('samples',[])
+    final=z['changes'][-1]
+    require(save.get('down')==4205 and save.get('up')==4207 and
+            [row['n'] for row in rows]==[4205,4350] and len(final['dead'])==10 and
+            all(d in (0,2) for d in final['dead'][4:]) and
+            all(number(s['id'])==0x22ff6 and number(s['back'])==0x2485c and
+                s['dead']==final['dead'][4:] and s['cg']==30 and s['mq'] in (52,72) and 52 in s['stages'] and
+                all(s[k]==final[k] for k in ('cg','mq','stages','kills')) and
+                1004 in s['menus'] and not {1001,1007,1008,1009,1011}.intersection(s['menus']) and
+                math.dist(s['player'],[-2406,4024,-388])<160 for s in rows) and
+            rows[0]['items']==rows[1]['items'] and math.dist(rows[0]['player'],rows[1]['player'])<2,
+            'invalid west landing save')
+    return dict(down=save['down'],up=save['up'],state=rows[0],writes=build['saveIO']['writes'],
+                bytes=slots(build)[True],rotated=True)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-wasm',help='explicit SHA-256 of the build that wrote the checkpoint')
@@ -196,18 +224,26 @@ def main():
     parser.add_argument('--magic-walk',action='store_true',help='approach the magic tutorial rat after Continue')
     parser.add_argument('--zombie-walk',action='store_true',help='descend the ramp after the spell tutorial')
     parser.add_argument('--hall-walk',action='store_true',help='cross the lower rat hall and descend the west stairs')
+    parser.add_argument('--save-hall',action='store_true',help='make a fourth F5 on the west landing')
+    parser.add_argument('--cache-checkpoint',action='store_true',help='keep a verified private --save-hall checkpoint')
+    parser.add_argument('--from-hall',action='store_true',help='Continue from the fourth F5')
     args=parser.parse_args()
+    require(not args.cache_checkpoint or args.save_hall,'cache requires --save-hall')
+    if args.save_hall:
+        args.hall_walk=True
     if args.hall_walk:
         args.zombie_walk=True
     if args.zombie_walk:
         args.magic_walk=True
+    require(not args.from_hall or not args.magic_walk,'cannot replay upper ramps from the west landing')
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
     key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
     with TemporaryDirectory(prefix='reoblivion-dungeon-') as work:
-        saved=dungeon_checkpoint(ROOT/'build/passage-cache',work,key)
+        saved=dungeon_checkpoint(ROOT/'build/passage-cache',work,key,hall=args.from_hall)
         current=run(work,True,REPORT if args.report else None,restore_dungeon=True,
-                    magic=args.magic_walk,zombie=args.zombie_walk,hall=args.hall_walk)
-        report=dungeon_restore(saved,current,args.magic_walk,args.zombie_walk,args.hall_walk)
+                    magic=args.magic_walk,zombie=args.zombie_walk,hall=args.hall_walk,save_hall=args.save_hall,from_hall=args.from_hall)
+        report=dungeon_restore(saved,current,args.magic_walk,args.zombie_walk,args.hall_walk,
+                               save_hall=args.save_hall,from_hall=args.from_hall)
         if args.magic_walk:
             report['magic']=magic_summary(current['build'])
         if args.zombie_walk:
@@ -215,9 +251,15 @@ def main():
             report['ramps']=ramp_summary(current['build'],report['zombie'],args.hall_walk)
         if args.hall_walk:
             report['hall']=hall_summary(current['build'])
-        report['reopened']=reopen(work,saved)
+        if args.save_hall:
+            report['save']=hall_save_summary(current['build'])
+        report['reopened']=reopen(work,current if args.save_hall else saved)
+        if args.cache_checkpoint:
+            dungeon_checkpoint(ROOT/'build/passage-cache',work,current['build']['wasmSha256'],current,hall=True)
         if args.report:
             route='hall' if args.hall_walk else 'zombie' if args.zombie_walk else 'magic' if args.magic_walk else 'dungeon-restore'
+            if args.save_hall or args.from_hall:
+                route='hall-save' if args.save_hall else 'hall-restore'
             name=f'passage-{route}-local.json'
             (REPORT/name).write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report))

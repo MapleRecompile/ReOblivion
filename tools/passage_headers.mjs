@@ -32,12 +32,12 @@ function header(bytes,masters,inside) {
   return {days,ticks};
 }
 
-export function passageHeaders(files,plan,dungeon=false) {
+export function passageHeaders(files,plan,dungeon=false,hall=false) {
   const masters=plan.ordered.map(p=>p.key);
   const order=dungeon?['autosave.bak','autosave.ess','quicksave.bak','quicksave.ess']:files['quicksave.bak']
     ? ['autosave.bak','quicksave.bak','autosave.ess','quicksave.ess']
     : ['autosave.bak','quicksave.ess','autosave.ess'];
-  const timeline=order.map(leaf=>header(files[leaf],masters,dungeon && leaf==='quicksave.ess'));
+  const timeline=order.map(leaf=>header(files[leaf],masters,dungeon && (leaf==='quicksave.ess' || hall && leaf==='quicksave.bak')));
   requireField(timeline.slice(1).every((v,i)=>v.days>timeline[i].days && v.ticks>timeline[i].ticks),
     'clock progression');
   return {verifiedHeaders:timeline.length,characterAndLevel:true,location:true,

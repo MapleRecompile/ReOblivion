@@ -1,6 +1,6 @@
 // Checkpoint immediately after Baurus joins the party. No guest memory
 // writes: saving goes through the same F5 polling path as normal gameplay.
-export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,restoreDungeon=false,magic}={}) {
+export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,restoreDungeon=false,fromHall=false,magic}={}) {
   const record={resumed,polls:0,frames:[]};
   if (gear && !loot) throw Error('gear requires captain search');
   if (loot && !follow) throw Error('captain search requires pit walk');
@@ -13,7 +13,9 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
   const save=dungeon?.save;
   if (restoreDungeon && (!resumed || follow || check || dungeon)) throw Error('invalid dungeon checkpoint mode');
   if (magic && !restoreDungeon) throw Error('magic walk requires dungeon checkpoint');
-  const duration=magic?.zombie?magic.zombie.duration:magic?650:restoreDungeon?100:save?2400:dungeon?2100:shaman?1500:breach?850:restore?100:gear?2250:loot?1800:follow?1550:1100;
+  if (fromHall && (!restoreDungeon || magic)) throw Error('invalid west landing checkpoint');
+  const duration=magic?.zombie?magic.zombie.duration:magic?650:restoreDungeon?100:
+    save?2400:dungeon?2100:shaman?1500:breach?850:restore?100:gear?2250:loot?1800:follow?1550:1100;
   function begin(n) {
     if (record.start!==undefined || (n===0)!==resumed) throw Error('invalid passage start');
     record.start=n;
@@ -29,8 +31,8 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
   function summary(n) {
     const {start,polls,frames}=record;
     const anchor=frames.find(row=>row.n===start+(resumed?0:4));
-    if (n!==start+duration || polls!==(!resumed || check?.down || save?.down?2:0) ||
-        !anchor || (restoreDungeon?(anchor.cg!==30 || anchor.mq!==52):
+    if (n!==start+duration || polls!==(!resumed || check?.down || save?.down || magic?.zombie?.record.save?.down?2:0) ||
+        !anchor || (restoreDungeon?(anchor.cg!==30 || !(anchor.mq===52 || fromHall && anchor.mq===72)):
           !restore && (anchor.cg!==19 || anchor.mq!==10 || anchor.open)) ||
         !anchor.menus.includes(1004) || anchor.menus.includes(1009))
       throw Error('invalid passage checkpoint '+JSON.stringify({n,start,polls,anchor}));
