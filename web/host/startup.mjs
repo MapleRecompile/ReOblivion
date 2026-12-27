@@ -75,7 +75,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     }
     return missing;
   }
-  function handle(thread=defaultThread) {
+  function handle(thread=defaultThread,site) {
     if ((stop?stop[0]:w.stop_reason()) !== 2) throw Error('no pending host call');
     const pc=cpu.getUint32(32,true);
     const stub=stubs.get(pc);
@@ -92,22 +92,25 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     if (next < base || next >= imageEnd) throw RangeError('return PC');
     // Keep argument arrays, provider callbacks and pending events off the
     // frequent TLS / critical-section path. Both paths commit identically.
-    if (!scalar) return invoke(stub.slot,binding,thread,pc,esp,next,cleanup,arg);
+    if (!scalar) return invoke(stub.slot,binding,thread,pc,esp,next,cleanup,arg,site);
     const eax=scalar(thread,arg);
     if (eax?.waitFor)
       return {handled:false,pc,symbol,reason:'wait',owner:eax.waitFor,address:arg};
-    return commit(binding,pc,esp,next,cleanup,eax);
+    return commit(binding,pc,esp,next,cleanup,eax,site,thread);
   }
-  function commit(binding,pc,esp,next,cleanup,eax) {
+  function commit(binding,pc,esp,next,cleanup,eax,site,thread) {
     const {symbol}=binding;
     if (!Number.isInteger(eax)) throw Error('missing return value for '+symbol);
     cpu.setUint32(0, eax, true);
     cpu.setUint32(16, esp + cleanup, true);
     cpu.setUint32(32, next, true);
     binding.counter.count++;
-    return { handled: true, pc, symbol, esp, next, eax };
+    // Scheduled calls allocate all fields together. Keep events independent
+    // because observers can retain them after the next guest import.
+    if (site!==undefined) return {handled:true,pc,symbol,esp,next,eax,site,thread};
+    return {handled:true,pc,symbol,esp,next,eax};
   }
-  function invoke(slot,binding,thread,pc,esp,next,cleanup,arg) {
+  function invoke(slot,binding,thread,pc,esp,next,cleanup,arg,site) {
     const {symbol,selector,service,resolve,words}=binding;
     const pending=reason=>({handled:false,pc,symbol,reason});
     let eax;
@@ -157,7 +160,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
       eax = arg === 0 ? base : modules?.handle(arg);
       if (eax === undefined) return pending('named-module');
     }
-    return commit(binding,pc,esp,next,cleanup,eax);
+    return commit(binding,pc,esp,next,cleanup,eax,site,thread);
   }
   return { handle, importGaps, completed };
 }

@@ -2,6 +2,8 @@ import {callbackStack} from './callbacks.mjs';
 
 // One CPU and one JS event loop. Switch only between host turns. A blocked
 // call retains EIP and the entire stack frame until its own thread retries it.
+const yieldAfter=new Set(['kernel32.dll!Sleep','kernel32.dll!CreateThread',
+  'kernel32.dll!ResumeThread','kernel32.dll!ReleaseSemaphore']);
 export function scheduler(w,guest,locals,threads,critical,time) {
   const {main,tasks}=threads;
   const regs=new Uint32Array(w.memory.buffer,w.regs(),9);
@@ -70,6 +72,12 @@ export function scheduler(w,guest,locals,threads,critical,time) {
     t.site=r.site;
     t.esp=regs[4];
     turns++;
+    // Most imports complete synchronously. Charge the turn and preserve
+    // the outgoing CPU context above even when no stop has to be processed.
+    if (r.handled && r.reason===undefined) {
+      if (yieldAfter.has(r.symbol)) turns=Infinity;
+      return r;
+    }
     if (r.reason==='returned' && t!==main) {
       const code=regs[0];
       if (t.esp!==t.end || get(locals.teb(t.id))!==0xffffffff || (w.flags()&0x400))
@@ -89,8 +97,7 @@ export function scheduler(w,guest,locals,threads,critical,time) {
       }
       return {...r,reason:'budget',blocked:r.reason};
     }
-    if (r.reason==='budget' || (r.handled && ['kernel32.dll!Sleep','kernel32.dll!CreateThread',
-        'kernel32.dll!ResumeThread','kernel32.dll!ReleaseSemaphore'].includes(r.symbol))) turns=Infinity;
+    if (r.reason==='budget' || (r.handled && yieldAfter.has(r.symbol))) turns=Infinity;
     return r;
   }
   function stats() {

@@ -121,11 +121,11 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     if (reason!==2) return {reason:stops[reason]??'unknown-stop',pc,site,esp};
     if (pc>=firstUnbound && pc<dynamicEnd)
       return {reason:'unbound-dynamic-stub',pc,site,esp};
-    const result=host.handle(id);
+    const result=host.handle(id,scheduling?site:undefined);
     if (result.sequence) return callbacks.start({site,...result});
     if (result.handled) {
-      // startupHost returns a fresh event with the original ESP.
-      result.site=site;
+      // The unscheduled ABI includes the site but no thread field.
+      if (!scheduling) result.site=site;
       return result;
     }
     return {site,esp,...result};

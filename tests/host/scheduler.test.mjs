@@ -126,3 +126,26 @@ test('switches save the outgoing EIP even after an import rewrites the CPU windo
   regs[8]=0x401235;
   assert.deepEqual(q.stats().tasks.map(t=>t.pc),[0x401235,0x42e310]);
 });
+
+test('ordinary imports consume the exact quantum and the four yielding symbols end it',()=>{
+  const {q,run,start,regs}=fixture();
+  start();
+  run(2);
+  for (let i=0;i<32;i++) {
+    run(2);
+    regs[8]=0x401000+i;
+    const event={handled:true,pc:0x20000,symbol:'kernel32.dll!GetLastError',
+      esp:regs[4],next:regs[8],eax:0,site:0x968038,thread:2};
+    assert.equal(q.after(event),event);
+  }
+  run(1);
+  const saved=q.stats().tasks.find(t=>t.id===2);
+  assert.deepEqual([saved.pc,saved.site],[0x40101f,0x968038]);
+  for (const [id,name] of [[1,'Sleep'],[2,'CreateThread'],[1,'ResumeThread'],[2,'ReleaseSemaphore']]) {
+    run(id);
+    q.after({handled:true,symbol:'other.dll!'+name});
+    run(id);
+    assert.equal(q.after({handled:true,symbol:'kernel32.dll!'+name}).thread,id);
+  }
+  run(1);
+});

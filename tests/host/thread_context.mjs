@@ -155,5 +155,26 @@ if (last && reason) {
     return {event,cpu:cpu.slice()};
   }
   assert.deepEqual(invoke(true),invoke(false));
+  const threaded=createRuntime(w,{layout,imports});
+  const seen=[];
+  for (const name of ['GetCurrentThreadId','GetCurrentProcessId']) {
+    const stub=Number(imports.find(i=>i.name===name).stubVA);
+    const esp=regs[4]-16;
+    regs[4]=esp;
+    regs[8]=stub;
+    put(esp,0x6d22f1);
+    const event=threaded.step(1);
+    seen.push(event);
+    assert.deepEqual(event,{handled:true,pc:stub,symbol:'kernel32.dll!'+name,esp,
+      next:0x6d22f1,eax:1,site:w.last()>>>0,thread:1});
+  }
+  assert.notEqual(seen[0],seen[1]);
+  assert.equal(seen[0].symbol,'kernel32.dll!GetCurrentThreadId');
+  const single=createRuntime({...w,thread_prepare:undefined},{layout,imports});
+  regs[8]=pc;
+  put(regs[4],0x6d22f1);
+  const event=single.step(1);
+  assert.equal(event.site,w.last()>>>0);
+  assert.equal('thread' in event,false);
   console.log('direct and legacy stop state agree at a stdcall boundary');
 }

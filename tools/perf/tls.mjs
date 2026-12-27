@@ -10,8 +10,9 @@ import {createRuntime} from '../../web/host/runtime.mjs';
 const json=async path=>JSON.parse(await readFile(path));
 const {layout}=await json('generated/post/initializers/initializers.json');
 const imports=await json('profiles/tes4-1.0.228-cb6aa2fb/imports.json');
-const module=await WebAssembly.compile(await readFile(join(process.argv[2]??'build/post','oblivion.wasm')));
-const baseline=process.argv[3];
+const worker=process.argv.includes('--worker');
+const [dir='build/post',baseline]=process.argv.slice(2).filter(arg=>arg!=='--worker');
+const module=await WebAssembly.compile(await readFile(join(dir,'oblivion.wasm')));
 const iterations=100000,rounds=baseline?17:11;
 async function probe(runtime) {
   const w=(await WebAssembly.instantiate(module)).exports;
@@ -20,7 +21,7 @@ async function probe(runtime) {
   // enter() resets the whole TEB. Re-arm only the return frame and PC so
   // every call observes the same live TLS value and last error.
   w.enter(0x968038);
-  const stack=rt.registers[4],sentinel=get(stack);
+  const stack=rt.registers[4]-(worker?64:0),sentinel=get(rt.registers[4]);
   const cpu=new DataView(w.memory.buffer,w.regs(),36);
   function reset(pc) {
     rt.registers[4]=stack;
@@ -43,12 +44,24 @@ async function probe(runtime) {
   service('SetLastError',0x12345678);
   put(0xad3c4c,slot);
   put(0xb54658,get(0x9eb1e0));
+  // Keep one additional task in the scheduler without letting a worker
+  // perturb the CRT test stack. Retain events like the bounded trace history.
+  const history=new Array(128);
+  let serial=0;
+  function observe(event) {
+    if (event.thread!==1 || !Number.isInteger(event.site)) throw Error('unexpected event');
+    history[serial++%history.length]=event;
+  }
+  if (worker) {
+    assert.ok(service('CreateThread',0,0,0x475d30,0,4,0));
+    assert.deepEqual(rt.stats().threads.tasks.map(t=>t.suspended),[0,1]);
+  }
   const samples=[];
   function measure(round) {
     const begin=performance.now();
     for (let i=0;i<iterations;i++) {
       reset(0x968038);
-      if (rt.run({limit:4}).reason!=='returned' || rt.registers[0]!==value)
+      if (rt.run(worker?{limit:4,observe}:{limit:4}).reason!=='returned' || rt.registers[0]!==value)
         throw Error('CRT TLS lookup failed');
     }
     const elapsed=performance.now()-begin;
@@ -56,6 +69,12 @@ async function probe(runtime) {
     return elapsed;
   }
   function verify() {
+    if (worker) {
+      assert.equal(serial,(rounds+3)*iterations*4);
+      assert.equal(new Set(history).size,history.length);
+      assert.deepEqual(history.slice(0,4).map(e=>e.symbol),
+        ['kernel32.dll!GetLastError','kernel32.dll!TlsGetValue','kernel32.dll!SetLastError',undefined]);
+    }
     const calls=rt.stats().calls;
     for (const name of ['GetLastError','TlsGetValue','SetLastError'])
       assert.equal(calls['kernel32.dll!'+name],(rounds+3)*iterations+Number(name==='SetLastError'));
@@ -77,5 +96,5 @@ for (let r=-3;r<rounds;r++) {
 }
 for (const run of runs) run.verify();
 const median=values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)];
-console.log(JSON.stringify({iterations,rounds,medianMs:median(runs.at(-1).samples),
+console.log(JSON.stringify({iterations,rounds,...(worker?{worker:true}:{}),medianMs:median(runs.at(-1).samples),
   ...(baseline?{baselineMs:median(runs[0].samples),pairedRatio:median(ratios)}:{})}));
