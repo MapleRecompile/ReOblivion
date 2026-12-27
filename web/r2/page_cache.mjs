@@ -1,6 +1,8 @@
 // OPFS is an optional wire cache, not a source of file or Mod identity.
 // The caller resolves the current catalog first and checks the decoded hash.
 const MiB=1024*1024;
+// The startup pages and first scene exceed 128 MiB even on the wire.
+const diskLimit=160*MiB;
 const nameOf=p=>[p.hash,p.raw,p.stored,p.codec].join('.');
 const pattern=/^[a-f0-9]{64}\.([1-9]\d{0,4})\.([1-9]\d{0,4})\.[01]$/;
 
@@ -30,13 +32,13 @@ export async function openPageCache(storage=globalThis.navigator?.storage) {
         const old=files.get(name)??0;
         if (!old) {
           for (const [candidate,size] of files) {
-            if (used+bytes.length<=128*MiB && files.size<4096) break;
+            if (used+bytes.length<=diskLimit && files.size<4096) break;
             if (reading.has(candidate) || pending.has(candidate)) continue;
             await dir.removeEntry(candidate);
             used-=size;
             files.delete(candidate);
           }
-          if (used+bytes.length>128*MiB || files.size>=4096) { dropped++; return; }
+          if (used+bytes.length>diskLimit || files.size>=4096) { dropped++; return; }
         }
         const file=await dir.getFileHandle(name,{create:true});
         stream=await file.createWritable();

@@ -245,7 +245,7 @@ test('pending page copies are bounded and available before OPFS commit',async()=
 });
 
 test('disk eviction respects byte and file limits, protects reads and ignores unrelated names',async()=>{
-  for (const [count,size] of [[2048,PAGE],[4096,1]]) {
+  for (const [count,size] of [[2560,PAGE],[4096,1]]) {
     const {storage,files}=storageFixture('reoblivion-pages-v1');
     const page=i=>({hash:i.toString(16).padStart(64,'0'),raw:size,stored:size,codec:0});
     const payload=new Uint8Array(size);
@@ -264,4 +264,29 @@ test('disk eviction respects byte and file limits, protects reads and ignores un
     assert.ok(files.has('unrelated'));
     assert.equal(files.size,count+1);
   }
+});
+
+test('cold startup survives a scene larger than 128 MiB and a memory LRU rollover',async()=>{
+  const {storage,files}=storageFixture('reoblivion-pages-v1');
+  const pageCache=await openPageCache(storage);
+  const {open}=setup({cacheBytes:0,pageCache});
+  const reader=await open();
+  const cold=await reader.readAt(file,0,1);
+  await reader.flush();
+  assert.equal(files.size,2);
+  // Populate the directory with same-sized entries, sharing just one
+  // fixture buffer. Reopen so the directory scan includes these pages.
+  const payload=new Uint8Array(PAGE);
+  for (let i=0;i<2048;i++) files.set([i.toString(16).padStart(64,'0'),PAGE,PAGE,0].join('.'),payload);
+  const next=setup({cacheBytes:0,pageCache:await openPageCache(storage)});
+  const reopened=await next.open();
+  await reopened.readAt(file,PAGE,1);
+  await reopened.flush();
+  assert.ok(reopened.stats().disk.used>128*1024*1024);
+  assert.equal(reopened.stats().cachedBytes,0);
+  const before=next.reads.length;
+  assert.deepEqual(await reopened.readAt(file,0,1),cold);
+  assert.equal(next.reads.length,before);
+  assert.equal(reopened.stats().disk.restoredPages,1);
+  assert.equal(reopened.stats().disk.restoredIndexes,2);
 });
