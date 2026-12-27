@@ -138,6 +138,10 @@ if (fromCavern && (!restoreDungeon || fromHall || process.argv.includes('--magic
 if (fromHall && (!restoreDungeon || process.argv.includes('--magic-walk'))) throw Error('expected lower hall Continue');
 const sneakPath=process.argv.includes('--sneak-walk')?JSON.parse(process.env.REOBLIVION_SNEAK_PATH):null;
 const sneak=sneakPath?(await import('./sneak_input.mjs')).sneakWalk(sneakPath.slice(0,10)):null;
+const detour=process.argv.includes('--fire-walk')?
+  (await import('./fire_input.mjs')).fireWalk(JSON.parse(process.env.REOBLIVION_FIRE_PATH)):null;
+if (detour && !fromTripwire) throw Error('fire walk requires --from-tripwire');
+if (detour) build.fire=detour.record;
 const saveTripwire=process.argv.includes('--save-tripwire');
 if (saveTripwire || process.argv.includes('--tripwire-walk')) {
   if (!sneak) throw Error('expected sneak walk');
@@ -190,7 +194,7 @@ if (dungeon) {
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  trapState:fromTripwire?(await import('./tripwire_input.mjs')).trapState:undefined,
+  detour,trapState:fromTripwire?(await import('./tripwire_input.mjs')).trapState:undefined,
   escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');

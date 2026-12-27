@@ -22,6 +22,11 @@ test('tripwire reads the actual script and its indexed local, not the first vari
   view.setFloat64(item+40,2,true);
   assert.deepEqual(scriptState(rt,ref,0x51ac4),[2,20]);
   assert.throws(()=>scriptState(rt,ref,0x3f279),/wrong trap script/);
+  put(script+12,0x6a9cd);
+  view.setFloat64(item+8,1,true);
+  view.setFloat64(item+40,2.85,true);
+  assert.equal(scriptState(rt,ref,0x6a9cd,2),1);
+  put(script+12,0x51ac4);
   view.setFloat64(item+40,2.5,true);
   assert.throws(()=>scriptState(rt,ref,0x51ac4),/invalid trap stage/);
   put(head+4,head);

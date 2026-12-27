@@ -42,10 +42,10 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,trapState,cavern,sneak,magic}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,trapState,detour,cavern,sneak,magic}={}) {
   const resumed=passage && !dialogue;
   const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,
-    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,fromHall,fromCavern,fromTripwire,cavern,sneak,magic}):null;
+    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,fromHall,fromCavern,fromTripwire,detour,cavern,sneak,magic}):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -89,7 +89,8 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
         view.getUint32(r.esp+8,true)!==256) return;
     const keyboard=view.getUint32(r.esp+12,true);
     if (guest[keyboard+17]&128) {
-      if (sneak?.tripwire && elapsed>sneak.duration) sneak.tripwire.record.polls++;
+      if (detour) detour.record.polls++;
+      else if (sneak?.tripwire && elapsed>sneak.duration) sneak.tripwire.record.polls++;
       else if (sneak) sneak.record.polls++;
       else if (cavern) cavern.record.polls++;
       else if (magic?.zombie && elapsed>650) magic.zombie.record.polls++;
@@ -124,6 +125,11 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     if (restoreDungeon) {
       if (!n) end=checkpoint.begin(0);
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
+      if (detour && n>=100) {
+        detour.present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus});
+        if (n%50===0) progress?.({n,x,y,z,cg,mq,menus,node:detour.record.reached.at(-1)?.node,
+          fire:detour.record.trail.at(-1)?.fire});
+      }
       if (sneak && n>=100) {
         const section=n>sneak.duration?sneak.tripwire:sneak;
         section.present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor},sneak.record);

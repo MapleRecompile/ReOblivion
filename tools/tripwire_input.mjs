@@ -5,7 +5,7 @@ import {healthPrompt} from './health_prompt.mjs';
 // 004EB1C0 -> 004CDA20 -> 0041D430 resolves ExtraScript 0x12.
 // 004F0210 reads locals from the event list, by index (not list position).
 // All five scripts declare "triggered" at SLSD index 1 in the locked ESM.
-export function scriptState({view,guest},p,expected) {
+export function scriptState({view,guest},p,expected,triggerIndex=1) {
   const word=a=>view.getUint32(a,true);
   let count=0;
   for (let q=word(p+0x48);q;q=word(q+8)) {
@@ -19,7 +19,7 @@ export function scriptState({view,guest},p,expected) {
       const item=word(node);
       if (!item) continue;
       const index=word(item);
-      if (index===1) triggered=view.getFloat64(item+8,true);
+      if (index===triggerIndex) triggered=view.getFloat64(item+8,true);
       if (index===2 && expected===0x51ac4) damage=view.getFloat64(item+8,true);
     }
     if (!Number.isInteger(triggered) || triggered<0 || triggered>3) throw Error('invalid trap stage');
