@@ -85,6 +85,13 @@ def guarded_switch(image,ops):
                 continue
             if op=='mov' and dst.startswith(('dword ptr [','word ptr [','byte ptr [')):
                 continue
+            # MOV BL,1 at 005D5A1C sets an audio selector flag. A write to
+            # AL, AH or AX would instead corrupt the bounded EAX index.
+            if op=='mov' and re.fullmatch('[abcd][lhx]|[sd]i|bp',dst):
+                parent='e'+(dst[0]+'x' if dst[0] in 'abcd' and dst!='bp' else dst)
+                if parent==reg:
+                    return
+                continue
             if op not in ('mov','push','pop') or not re.fullmatch('e[abcd]x|e[sd]i|ebp',dst):
                 return
             if op!='push' and dst==reg:

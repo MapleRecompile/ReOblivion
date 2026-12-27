@@ -119,7 +119,7 @@ class GapScan(unittest.TestCase):
                    ('fcomip','st(1)'),('fstp','dword ptr [eax]'),('fnstsw','ax')]:
             self.assertIsNone(guarded_switch(image,ops[:1]+[(0x1003,*op)]+ops[2:]))
         for ops2 in [
-            [('fstp','st(0)')],
+            [('fstp','st(0)')],[('push','ebx'),('mov','bl, 1')],[('mov','cl, 1')],[('mov','dx, 7')],
             [('mov','byte ptr [esp + 0x24], 1')],[('mov','word ptr [ebx + 4], ax')],
             [('push','esi'),('push','edi')],[('pop','edi')],[('push','eax'),('mov','edi, eax')],
             [('mov','dword ptr [esp + 4], edi')]*4
@@ -350,9 +350,9 @@ class GapScan(unittest.TestCase):
                 self.assertEqual(fingerprint(image,group),seed['sha256'])
                 batch.extend(group)
         targets={t for row,_ in batch for t in row['targets']}
-        self.assertEqual(len(targets),1262)
+        self.assertEqual(len(targets),1290)
         self.assertIn(0x26f5e,targets)
-        self.assertEqual(sum(row['count'] for row,_ in batch),3533)
+        self.assertEqual(sum(row['count'] for row,_ in batch),3649)
         from tools.analyze.aot_switches import fixed_index_edge
         fixed_index_edge(ins,mapping)
         for changed in (0x2ac8,0x2acd,0x2ab5,0x2aba):

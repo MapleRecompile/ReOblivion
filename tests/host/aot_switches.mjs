@@ -1,4 +1,4 @@
-// Dispatch only. Never run a switch arm with synthetic arguments.
+// Stop the table sweep at each destination. Specific fixtures below also check returns.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {w,bytes,get,r,put,obj,invoke} from './stream_fixture.mjs';
@@ -37,8 +37,8 @@ for (const [guard,site] of sites) {
     unique.add(expected);
   }
 }
-assert.equal(cases,3533);
-assert.equal(unique.size,1262);
+assert.equal(cases,3649);
+assert.equal(unique.size,1290);
 // Include the original prelude, CMP, MOV byte and unsigned JA. Check
 // the stack write even on the out-of-range branches, stopping at each arm.
 for (const [start,count,slot,selector,fallback,table] of [
@@ -125,5 +125,22 @@ for (const first of [0x5fbf53,0x5fbf5a]) {
   put(r[4]+4,99);
   assert.equal(w.run(4),1);
   assert.deepEqual([get(obj+0x60),r[6],r[3],r[0]&255],[first===0x5fbf53?0:0x11223344,0x12345678,99,42]);
+}
+// Run the weapon sound selector with the original saved ESI and EDI slots.
+for (const [kind,up,down] of [
+  [0,0xa2a834,0xa2a820],[1,0xa2a834,0xa2a820],[2,0xa2a85c,0xa2a848],
+  [3,0xa2a85c,0xa2a848],[4,0xa2a8a8,0xa2a894],[5,0xa2a884,0xa2a870]
+]) for (const flag of [0,1]) {
+  w.enter(0x5d5a15);
+  const sp=r[4];
+  r[4]-=8;
+  r[7]=0x21;
+  r[6]=obj;
+  bytes[obj+0x90]=kind;
+  put(sp+8,flag);
+  assert.equal(w.run(2),0);
+  assert.equal(w.pc(),0x5d5b79);
+  assert.equal(w.run(12),1);
+  assert.equal(r[0],flag?up:down);
 }
 console.log(sites.length,'guarded tables,',cases,'Wasm dispatches,',unique.size,'distinct destinations');

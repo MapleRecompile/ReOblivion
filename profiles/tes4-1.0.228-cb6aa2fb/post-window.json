@@ -3002,5 +3002,32 @@
       ]
     ],
     "sha256": "3a0de5ea2a749c6f10716ad216219334775921ba6ad61e6f6964e06f06014277"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "005D5A2B selected the weapon sound at 005D5B79 during equip. The five EAX selectors set BL, CL or DL to 1 between CMP and JA, preserving the index and flags. Verify 116 inputs.",
+    "guardsAndSites": [
+      [
+        "0x00026D57",
+        "0x00026D65"
+      ],
+      [
+        "0x000E51FA",
+        "0x000E520C"
+      ],
+      [
+        "0x000E8AF1",
+        "0x000E8B03"
+      ],
+      [
+        "0x001D5A18",
+        "0x001D5A2B"
+      ],
+      [
+        "0x002D6575",
+        "0x002D6580"
+      ]
+    ],
+    "sha256": "3d08c72c1e79b41393e177904914cb243a8ce34dcfa9a667739b4b2da5277922"
   }
 ]

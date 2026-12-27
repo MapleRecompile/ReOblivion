@@ -1,0 +1,73 @@
+{
+  "mode": "Node, simulated display, private ESS, 1.0.228",
+  "phase": "Continue",
+  "wasmSha256": "fcefc4985bcc29a4db3f3ef34599b97c82dd81770c92c2a70270020af9328fb3",
+  "sceneSwaps": 2002,
+  "stages": [
+    {
+      "n": 766,
+      "cg": 24,
+      "mq": 10
+    },
+    {
+      "n": 861,
+      "cg": 26,
+      "mq": 10
+    },
+    {
+      "n": 931,
+      "cg": 27,
+      "mq": 10
+    },
+    {
+      "n": 1051,
+      "cg": 28,
+      "mq": 10
+    },
+    {
+      "n": 1150,
+      "cg": 29,
+      "mq": 10
+    },
+    {
+      "n": 1311,
+      "cg": 29,
+      "mq": 24
+    },
+    {
+      "n": 1318,
+      "cg": 29,
+      "mq": 28
+    },
+    {
+      "n": 1618,
+      "cg": 30,
+      "mq": 28
+    }
+  ],
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x5d5b79",
+    "site": "0x5d5b79",
+    "siteRva": "0x1d5b79",
+    "esp": "0x51ff4a0",
+    "thread": 1,
+    "registers": [
+      14,
+      5,
+      768,
+      1,
+      "0x51ff4a0",
+      0,
+      "0x10ab3018",
+      33
+    ],
+    "candidates": []
+  },
+  "stack": [
+    1,
+    "0x100badd8",
+    "0x107c095c",
+    "0x5d5cc7"
+  ]
+}
