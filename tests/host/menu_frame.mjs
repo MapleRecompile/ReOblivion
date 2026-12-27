@@ -35,6 +35,8 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     target.createTexture=createTexture;
     const {present,clear,drawIndexed}=target;
     const sequence=onLoading?.sceneFrames?(await import('./scene_sequence.mjs')).sceneSequence(device,onLoading.sceneFrames,undefined,onLoading.sceneTiming):null;
+    const measure=onLoading?.sceneCosts?(await import('../../tools/perf/scene_costs.mjs')).sceneCosts:null;
+    let costs;
     let scene=onLoading?.scene?(await import('./scene_strip.mjs')).sceneStrip(device,target,onLoading.list,onLoading.pass,onLoading.drawCount):null;
     const pixels=640*480,bytes=pixels*4;
     const out=device.createBuffer({size:(layers?.slots??2)*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
@@ -129,8 +131,11 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       const images=[target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()];
       if (sequence && result.scene?.back) {
         const at=performance.now();
-        sequence.capture(images,{...onLoading.sample(at),runUs:Math.round((runMs+at-runStart)*1000),
-          waitUs:Math.round(waitMs*1000),draws,presents,programs:target.programStats()});
+        const row={...onLoading.sample(at),runUs:Math.round((runMs+at-runStart)*1000),
+          waitUs:Math.round(waitMs*1000),draws,presents,programs:target.programStats()};
+        const sample=costs?.finish();
+        if (sample) row.costs=sample;
+        sequence.capture(images,row);
         captured=true;
         return 0;
       }
@@ -182,6 +187,10 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
               // Restore the renderer after inspecting the complete first draw stream.
               scene?.close();
               scene=null;
+              if (measure) {
+                costs??=measure(newGame.driver,target);
+                costs.begin(scenePresents+1);
+              }
               captured=false;
               draws=0;
               continue;
@@ -272,6 +281,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         pages:Object.fromEntries([...extra].map(([k,v])=>[k,[...v].sort((a,b)=>a-b)]))});
     } finally {
       scene?.close();
+      costs?.stop();
       sequence?.close();
       Object.assign(target,{present,clear,drawIndexed});
       out.destroy();

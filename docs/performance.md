@@ -176,6 +176,26 @@ Node 25.6.0 连跑 5 组，每组预热 3 轮并交错测 11 轮，以下为各�
 
 三轮各有 63,720 条可编程绘制，采样期间各收到 65,536 B。页分派复测平均每个间隔 51.78 ms，直连版为 52.27 ms，比复测基线长约 0.9%，仍超过 16.67 ms 预算约 35.6 ms。三轮均没有一个间隔达到预算。直连后 Wasm 增加 4,841 B，编码后增加 5,007 B。目前没有证据表明这些直连提高了整帧提交速率。独立扫描的中位耗时增加约 5.3%，实绘只测到一个短场景，没有达到计划中多路线、每组五次且每次 120 秒的要求，因此本轮保持默认页分派。
 
+### 实绘场景的 CPU 分项
+
+在同一宿主、同一构建和同一画质下，运行以下命令，另去掉 `--scene-costs` 做完整无探针对照。两份报告分别写到 `scene-costs-120-streamed.json` 和 `scene-timing-120-streamed.json`。
+
+```sh
+.venv/bin/python -m tools.accept_winmain --image ../retro-gaming-site/game/oblivion.img --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --packed --scene-timing 120 --scene-costs --report
+```
+
+第一个场景帧含绘制诊断，第二帧紧随其后，两帧均不计入分项。从第 3 帧起，奇数帧计时，偶数帧恢复原函数作对照。按帧号从上一帧 Present 至本帧 Present 归集，超出末尾的单个奇数帧不计入配对汇总。
+
+- `menuFrame.scene.sequence.rows[i].costs` 中的 `guestUs` 是同步调用 Wasm 入口的总时间，含 JS 入口开销。`drawUs` 是两种后端绘制方法同步执行时间，含命令编码、当场触发的提交和挂起前的工作。`fixedUs` 是其中的固定功能绘制时间。调用次数包括重试。
+- `menuFrame.scene.costSummary` 将测量帧的 `runUs` 增量分为 Wasm、可编程绘制、固定功能绘制和宿主其余四项。宿主其余包含图形参数校验、调度、Present、计时扰动和可能的 GC。异步等待单列，未测 GPU 实际执行时间。浏览器时钟粒度有限，应比较跨帧合计。
+- `measuredRunUs` 和 `controlRunUs` 可用于检查测量扰动。相邻帧的工作量也会变化，正式帧率仍用无探针运行。
+
+运行 `node --test tests/perf/scene_costs.test.mjs` 和 `.venv/bin/python -m unittest tests.test_scene_costs` 可检查采样窗口、重入、挂起、恢复、嵌套扣除和总量。
+
+[本机分项记录](../reports/tes4-1.0.228-cb6aa2fb/scene-costs-local.json)使用 Apple M1 Pro、无头 Chrome 159.0.8154.113、WebGPU 640×480，120 帧各 531 条可编程绘制，首尾像素均通过验证。59 个测量间隔平均调用 38,186 次 Wasm 入口。平均同步时间 63.77 ms，其中 Wasm 42.34 ms，可编程绘制 3.07 ms，固定功能绘制 0.83 ms，宿主其余 17.53 ms。相邻 59 个对照间隔平均同步时间 53.76 ms，说明高频读时钟带来明显干扰。不能将这 10.01 ms 差异全部归入某一项。
+
+单独关闭探针的一轮与另一条 Node 回放重叠。第 2 帧至第 120 帧共 6,533.3 ms，每秒提交 18.06 次，P95 为 57.6 ms。奇偶间隔均值分别为 55.25 和 55.48 ms。两轮都没有一个间隔达到 16.67 ms。以上没有测量实际屏幕显示或 1080p 游戏帧率。
+
 ### 将帧间隔与请求、到达、文件读取对齐
 
 在本地 Chrome 执行 1.0.228 打包场景测试。已有[60 帧记录](../reports/tes4-1.0.228-cb6aa2fb/scene-batched-60-streamed.json)时，只运行第二条命令即可离线生成[交互时间轴](../reports/tes4-1.0.228-cb6aa2fb/frame-network.html)和[分桶数据](../reports/tes4-1.0.228-cb6aa2fb/bandwidth.json)。原始记录来自 391,758 块构建，未启用角色确认路线的立方体纹理。复测时可更换帧数，在相邻文件中保存新记录。

@@ -139,6 +139,33 @@ def check_race_done(scene,*,closed=False,hud_frames=0):
             require(any(row.get('changed',0)>0 for row in rows[last:]),'static scene after menu removal')
 
 
+def scene_cost_summary(rows):
+    # The row's runUs is cumulative synchronous time. Subtract only disjoint
+    # ranges. IO waits and diagnostic readback outside execution stay separate.
+    totals={key:0 for key in ('guestUs','programmableUs','fixedUs','hostOtherUs','calls','drawCalls','fixedCalls')}
+    samples=measured=control=0
+    for i,row in enumerate(rows,1):
+        require(('costs' in row)==(i>=3 and i%2==1),'wrong scene cost window')
+        if i<3 or i==len(rows) and i%2:  # exclude a last unpaired sample
+            continue
+        run=row['runUs']-rows[i-2]['runUs']
+        if i%2==0:
+            control+=run
+            continue
+        c=row['costs']
+        other=run-c['guestUs']-c['drawUs']
+        require(c['calls']>0 and c['drawCalls']>0 and 0<=c['fixedCalls']<=c['drawCalls'] and
+                c['guestUs']>0 and 0<=c['fixedUs']<=c['drawUs'] and other>=0,'invalid scene cost counters')
+        samples+=1
+        measured+=run
+        for key in ('calls','drawCalls','fixedCalls','guestUs','fixedUs'):
+            totals[key]+=c[key]
+        totals['programmableUs']+=c['drawUs']-c['fixedUs']
+        totals['hostOtherUs']+=other
+    require(samples and control>0,'missing scene cost pairs')
+    return dict(pairs=samples,measuredRunUs=measured,controlRunUs=control,**totals)
+
+
 def check_scene_sequence(frame,count,*,timing=False):
     scene=frame['scene']
     seq=scene.get('sequence',{})
@@ -585,6 +612,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                     captured+=meta['hudFrames']
                     require(51<=captured<=meta['sceneFrames'],'race confirmation timed out')
                 count=check_new_game(result,meta['loadingStrips'],meta['loadingAssets'],scene=meta['sceneStrip'],lists=meta['sceneList'],through_pass=meta['scenePass'],draw_count=meta['sceneDraws'],present_scene=meta['scenePresent'],scene_frames=captured,scene_timing=meta['sceneTiming'])
+                if meta['sceneCosts']:
+                    frame['scene']['costSummary']=scene_cost_summary(frame['scene']['sequence']['rows'])
                 if meta['raceDone']:
                     check_race_done(frame['scene'],closed=meta['raceClosed'],hud_frames=meta['hudFrames'])
                 elif meta['raceName']:
@@ -826,7 +855,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         if meta['scenePresent']:
             name='scene-present-streamed.json'
         if meta['sceneFrames']:
-            kind='timing' if meta['sceneTiming'] else 'frames' if meta['sceneImmediate'] else 'batched'
+            kind='costs' if meta['sceneCosts'] else 'timing' if meta['sceneTiming'] else 'frames' if meta['sceneImmediate'] else 'batched'
             name=f"scene-{kind}-{meta['sceneFrames']}-streamed.json"
             if meta['raceDone']:
                 name='race-hud-streamed.json' if meta['hudFrames'] else 'race-closed-streamed.json' if meta['raceClosed'] else 'race-done-streamed.json'
@@ -838,7 +867,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False, scene_pass=False, scene_draws=0, scene_present=False, scene_frames=0, scene_immediate=0, race_name=False, race_done=False, race_closed=False, scene_timing=0, race_hud=False, restart_save=False, player=False, quicksave=False, inventory=False, perspective=False, contact=False, pickup=False, gate=False, listen=False, dialogue=False):
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False, scene_pass=False, scene_draws=0, scene_present=False, scene_frames=0, scene_immediate=0, race_name=False, race_done=False, race_closed=False, scene_timing=0, race_hud=False, restart_save=False, player=False, quicksave=False, inventory=False, perspective=False, contact=False, pickup=False, gate=False, listen=False, dialogue=False, scene_costs=False):
     gate=gate or dialogue
     require(not listen or gate,'--listen requires --gate')
     require(sum((quicksave,inventory,perspective,contact,pickup,gate))<=1,'choose one player route')
@@ -847,6 +876,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     race_hud=race_hud or restart_save
     race_closed=race_closed or race_hud
     race_done=race_done or race_closed
+    require(not scene_costs or scene_timing>=4,'--scene-costs requires --scene-timing of at least 4')
     require(not scene_timing or 3<=scene_timing<=120,'expected 3 to 120 scene timing frames')
     scene_frames=70 if race_done else 24 if race_name else scene_immediate or scene_timing or scene_frames
     if scene_frames:
@@ -906,7 +936,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restartSave=restart_save,player=player,quicksave=quicksave,inventory=inventory,perspective=perspective,contact=contact,pickup=pickup,gate=gate,dialogue=dialogue,listen=listen,restored=False,newGame=new_game,loadingStrips=loading_strips,loadingAssets=loading_assets,sceneStrip=scene_strip,sceneList=scene_list,scenePass=scene_pass,sceneDraws=scene_draws,scenePresent=scene_present,sceneFrames=scene_frames,sceneTiming=bool(scene_timing),sceneImmediate=bool(scene_immediate),raceName=race_name,raceDone=race_done,raceClosed=race_closed,hudFrames=4 if race_hud else 0)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restartSave=restart_save,player=player,quicksave=quicksave,inventory=inventory,perspective=perspective,contact=contact,pickup=pickup,gate=gate,dialogue=dialogue,listen=listen,restored=False,newGame=new_game,loadingStrips=loading_strips,loadingAssets=loading_assets,sceneStrip=scene_strip,sceneList=scene_list,scenePass=scene_pass,sceneDraws=scene_draws,scenePresent=scene_present,sceneFrames=scene_frames,sceneTiming=bool(scene_timing),sceneCosts=scene_costs,sceneImmediate=bool(scene_immediate),raceName=race_name,raceDone=race_done,raceClosed=race_closed,hudFrames=4 if race_hud else 0)).encode()
     reads=[]
 
     def template():
@@ -942,6 +972,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         paths+=['tests/host/scene_strip.mjs']
     if scene_frames:
         paths+=['tests/host/scene_sequence.mjs']
+    if scene_costs:
+        paths+=['tools/perf/scene_costs.mjs']
     if new_game:
         paths+=['tools/new_game_input.mjs']
     if race_name or race_done:
@@ -1038,6 +1070,7 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
+    cli.add_argument('--scene-costs',action='store_true',help='Time synchronous Wasm and draw calls on alternate scene timing frames')
     target.add_argument('--scene-timing',type=int,default=0,help='Time 3 to 120 scene swaps, verifying pixels only at the endpoints')
     target.add_argument('--scene-immediate',type=int,default=0,help='Compare 2 to 120 scene swaps with one submission per programmable draw')
     target.add_argument('--race-hud',action='store_true',help='Verify four additional swaps with the HUD after character creation closes')
