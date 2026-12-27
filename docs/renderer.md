@@ -1332,3 +1332,9 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 ### 室外 HUD 恢复后的四维变换
 
 0x006C7653 经 0x00974C14 调用 D3DXVec4Transform。宿主按行向量乘 4×4 矩阵，使用来宾给定的 W，保留四个结果，不做透视除法。复用矩阵乘法的暂存区，先完成全部读取再写 16 字节，允许输出与输入重叠。[Wasm 测试](../tests/host/d3dx_rotation.mjs)从实际导入跳板进入，检查返回地址、栈、方向向量和紧接着的原地归一化。[宿主测试](../tests/host/d3dx_math.test.mjs)另检查非单位 W、未对齐、越界、参数帧和矩阵别名。
+
+### 室外着色器的 MIPMAPLODBIAS
+
+恢复室外 HUD 后首个 W 轮询期间，0x006CE47C 提交的可编程绘制在采样器 0 上使用 0xBE800000（-0.25）。按浮点位模式解码每个像素采样器，非零时启用 v86 D9WG 的 `samplerLodBiasUniform`。偏移向量使用反射给出的长度和位置，跟在原常量和可选透明度测试参数之后。按寄存器号写入，每次清零空槽。偏移启用状态参与管线缓存键，具体值动态上传。非有限值和 WebGPU 支持范围外的偏移仍会停下。
+
+[Chrome 原版着色器对验证](../reports/tes4-1.0.228-cb6aa2fb/program-pair.json)使用合成的两级纹理。开启透明度相等测试，偏移 +3 选中透明层，读回蓝底。只把偏移改成 -0.25 后复用同一管线，选中不透明底层并读回红色。单元测试另查非连续采样器 0、4 和复用时清零。此验证未捕获实际室外帧。

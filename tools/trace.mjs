@@ -402,7 +402,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
         }
         const translator=target.shaders.translator;
         try {
-          const pixel=programs.pixel(translator,packet.ps,packet.alphaTest);
+          const pixel=programs.pixel(translator,packet.ps,packet.alphaTest,packet.lodBias);
           const layout=programLayout(translator,packet.vs,pixel,packet.elements,[{slot:0,stride}],packet);
           const vertex=programs.vertex(translator,packet.vs,layout);
           if (!linkScene && (packet.blend || !isDeepStrictEqual(layout,pair.layout) || !packet.color ||
@@ -411,7 +411,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
           for (const k of stages) {
             const ref=(k==='ps'?pixel.result:vertex).reflection;
             packConstants(new Uint8Array(ref.uniformBytes),ref,packet.constants[k],viewport[2],viewport[3],
-                          k==='ps'?packet.alphaTest:null);
+                          k==='ps'?packet.alphaTest:null,packet.images);
           }
         } catch (error) {
           scene.nextHashes=hashes;

@@ -1,6 +1,7 @@
 // XYZ and one UV set, optionally with normals and/or packed diffuse.
 // Other cascades and programmable shaders must not fall through this path.
 const invalid=0x8876086c;
+const biasBits=new Uint32Array(1),biasFloat=new Float32Array(biasBits.buffer);
 const unsupported=reason=>({pending:'D3D9 indexed draw: '+reason});
 
 // D3D's linear world rows become WGSL columns. The cofactor matrix
@@ -60,12 +61,15 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
         [28,152,175,194,195,206].some(k=>render.get(k)))
       return unsupported('programmable render state');
     const images=[];
+    let lodBias=false;
     for (const s of program.ps.result.reflection.samplers) {
       const read=id=>sampler.get(64*s.index+id);
       const address=v=>[null,'repeat','mirror-repeat','clamp-to-edge'][v];
       const u=address(read(1)),v=address(read(2)),mip=read(7);
+      biasBits[0]=read(8);
+      const bias=biasFloat[0];
       if (!u || !v || ![1,2].includes(read(5)) || ![1,2].includes(read(6)) ||
-          mip>2 || read(8) || read(9) || read(11)) return unsupported('programmable sampler '+s.index);
+          mip>2 || !Number.isFinite(bias) || bias< -16 || bias>15.99 || read(9) || read(11)) return unsupported('programmable sampler '+s.index);
       const image=textures.sample(s.index);
       // A null binding is distinct from a busy or invalid resource (false).
       // Never treat an incompatible 2D binding as an empty cube.
@@ -80,12 +84,13 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
           return unsupported('programmable texture '+s.index+' '+reason);
         }
       }
-      images.push({image,s,u,v,mip,mag:read(5),min:read(6)});
+      if (bias) lodBias=true;
+      images.push({image,s,u,v,mip,mag:read(5),min:read(6),bias});
     }
     const error=vb.ensure() || ib.ensure();
     if (error) return error;
     const viewport=state.drawViewport();
-    return target.drawProgrammable({...program,images,alphaTest,blend,strip,vertices:vb.gpu,indices:ib.gpu,color,
+    return target.drawProgrammable({...program,images,lodBias,alphaTest,blend,strip,vertices:vb.gpu,indices:ib.gpu,color,
       offset,stride,start,base,primitives,indexSize,viewport,
       scissor:state.drawScissor(),cull:render.get(22),compare:!zEnable && stencil?8:render.get(23),
       stencil,depth:!!zEnable || !!stencil,write:!!zEnable && !!render.get(14),

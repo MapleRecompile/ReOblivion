@@ -1,6 +1,10 @@
 {
   "additive": "ffff00ff",
   "alphaRejected": "ff0000ff",
+  "biased": [
+    "ff0000ff",
+    "ffff0000"
+  ],
   "center": "ffff0000",
   "fartherPassed": "ffff0000",
   "layout": [
@@ -50,8 +54,8 @@
     }
   },
   "sources": {
-    "tests/host/program_pair.mjs": "52b40eef60195e3d06dfda5d8269dc0162eaabc70ab87d12e8508709ae64b52b",
-    "web/gpu/programmable.mjs": "383024e94980c40e8edf71d3ec4fc82f7ec47b923071681b413b6a9c66d24c26",
+    "tests/host/program_pair.mjs": "15e6950ef5b20ccee30c083fc7bf46e78d4489884aa304db763c412deb5b85f0",
+    "web/gpu/programmable.mjs": "5a0cf6a32694f69a6d1c4b9ec287332b359cb5dc33d0bebc0102d428fe2a613b",
     "web/gpu/shaders.mjs": "cc06a334a2131775373e8ce29c68cdff762155c8526a9626096e7a5adad975e0"
   },
   "syntheticInputs": true,

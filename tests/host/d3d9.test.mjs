@@ -1532,6 +1532,17 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(submissions,19);
   let actual;
   target.drawProgrammable=packet=>{actual=packet;return 0;};
+  for (const [bits,bias] of [[0xbe800000,-0.25],[0x3fc00000,1.5],[0,0]]) {
+    assert.equal(dev(69,4,8,bits),0);
+    assert.equal(draw(),0);
+    assert.equal(actual.lodBias,bias!==0);
+    assert.equal(actual.images[0].bias,bias);
+  }
+  for (const bits of [0x7fc00000,0x7f800000,0x41800000]) {
+    assert.equal(dev(69,4,8,bits),0);
+    assert.match(draw().pending,/programmable sampler 4/);
+  }
+  assert.equal(dev(69,4,8,0),0);
   assert.equal(dev(39,depthSurface),0);
   call(depthSurface,2,[]);
   for (const [key,val] of [[52,1],[53,1],[54,1],[55,3],[56,3],[57,0xa5],[58,0xffffffff],[59,0x0f]])

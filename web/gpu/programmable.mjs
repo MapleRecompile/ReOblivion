@@ -24,12 +24,17 @@ function attributeLayout(elements,streams,inputs,packed) {
   return [...buffers.values()].sort((a,b)=>a.slot-b.slot);
 }
 
-export function packConstants(target,reflection,bank,width,height,alphaTest) {
+export function packConstants(target,reflection,bank,width,height,alphaTest,images) {
   const {floatRegionBytes:f,intRegionBytes:i,boolRegionBytes:b,uniformBytes,viewportOffset}=reflection;
   const vertex=reflection.kind==='vertex';
   const alpha=reflection.alphaTestOffset>=0;
+  const bias=reflection.samplerLodBiasOffset>=0;
+  const trailing=f+i+b+(vertex||alpha?16:0);
+  const count=bias?reflection.samplerBiasCount:0;
+  if (bias && (vertex || !images || reflection.samplerLodBiasOffset!==trailing ||
+      !(count>=4 && count<=16 && count%4===0))) throw Error('unsupported sampler bias layout');
   if (alpha!==!!alphaTest || (alpha && (vertex || reflection.alphaTestOffset!==f+i+b)) ||
-      target.length!==uniformBytes || f+i+b+(vertex||alpha?16:0)!==uniformBytes ||
+      target.length!==uniformBytes || trailing+4*count!==uniformBytes ||
       (vertex && viewportOffset!==f+i+b) || f>bank.F.length || i>bank.I.length || b>bank.B.length)
     throw Error('unsupported shader constant layout');
   target.set(bank.F.subarray(0,f));
@@ -47,6 +52,14 @@ export function packConstants(target,reflection,bank,width,height,alphaTest) {
         !Number.isInteger(func) || func<1 || func>8) throw Error('invalid alpha test');
     words.set([reference,func-1,0,0],reflection.alphaTestOffset/4);
   }
+  if (bias) {
+    floats.fill(0,trailing/4);
+    for (const {s,bias:value=0} of images) {
+      if (!Number.isInteger(s.index) || s.index<0 || s.index>=count || !Number.isFinite(value))
+        throw Error('invalid sampler bias');
+      floats[trailing/4+s.index]=value;
+    }
+  }
   return target;
 }
 
@@ -59,9 +72,16 @@ const alphaTestDiscard=`
     if ((relation & d9c.alpha_test.y) == 0u) { discard; }`;
 
 export function alphaProgram(translator,ps) {
-  const result=translator.specializeShader(ps.result,{alphaTestUniform:true,alphaTestDiscard});
-  if (!result.ok || !(result.reflection.alphaTestOffset>=0))
-    throw Error(result.error??'missing alpha-test uniform');
+  return pixelProgram(translator,ps,true,false);
+}
+
+export function pixelProgram(translator,ps,alpha,bias) {
+  const options=alpha?{alphaTestUniform:true,alphaTestDiscard}:{};
+  if (bias) options.samplerLodBiasUniform=true;
+  const result=translator.specializeShader(ps.result,options);
+  if (!result.ok || (alpha && !(result.reflection.alphaTestOffset>=0)) ||
+      (bias && !(result.reflection.samplerLodBiasOffset>=0)))
+    throw Error(result.error??'missing pixel uniform');
   return result;
 }
 
@@ -165,12 +185,16 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
 export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   const pipelines=new Map(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
   const variants=new WeakMap();
-  function alphaVariant(translator,ps) {
-    if (!variants.has(ps)) {
-      const result=alphaProgram(translator,ps);
-      variants.set(ps,{result,module:device.createShaderModule({code:result.wgsl})});
+  function pixelVariant(translator,ps,alpha,bias) {
+    const key=Number(!!alpha)+2*Number(!!bias);
+    if (!key) return ps;
+    if (!variants.has(ps)) variants.set(ps,[]);
+    const cache=variants.get(ps);
+    if (!cache[key]) {
+      const result=pixelProgram(translator,ps,alpha,bias);
+      cache[key]={result,module:device.createShaderModule({code:result.wgsl})};
     }
-    return variants.get(ps);
+    return cache[key];
   }
   let next=0;
   function id(row) {
@@ -206,10 +230,10 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     open=undefined;
     used.clear();
   }
-  function uniform(row,binding,stage,bank,w,h,alphaTest) {
+  function uniform(row,binding,stage,bank,w,h,alphaTest,images) {
     const ref=stage.result.reflection;
     const data=row.scratch[binding];
-    packConstants(data,ref,bank,w,h,alphaTest);
+    packConstants(data,ref,bank,w,h,alphaTest,images);
     const values=row.words[binding],last=previous[binding];
     let i=0;
     if (lengths[binding]===values.length) {
@@ -304,12 +328,12 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     const format=color?.texture.format??'bgra8unorm';
     const {alphaTest,strip=true,blend,depth=true}=packet;
     const s=packet.stencil;
-    let key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,depth,strip,!!alphaTest,blend?.src,blend?.dst].join('/');
+    let key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,depth,strip,!!alphaTest,!!packet.lodBias,blend?.src,blend?.dst].join('/');
     // Only the reference is dynamic. The masks and both faces belong to the pipeline.
     if (s) key+='/'+[s.fail,s.depthFail,s.pass,s.compare,s.readMask,s.writeMask].join('/');
     let row=pipelines.get(key);
     if (!row) {
-      try { row={pixel:alphaTest?alphaVariant(translator,ps):ps}; }
+      try { row={pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias)}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       row.ready=linkStrip(device,translator,vs,row.pixel,elements,[{slot:0,stride}],
         {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s}).then(({pipeline})=>{
@@ -337,7 +361,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
       cursor=uploaded=0;
     }
     uniform(row,0,vs,constants.vs,width,height);
-    uniform(row,1,row.pixel,constants.ps,width,height,alphaTest);
+    uniform(row,1,row.pixel,constants.ps,width,height,alphaTest,packet.images);
     // The last group is the common case. Revisit the cache only if one of
     // the views (including mip range) or sampler descriptors changed.
     const entries=row.entries;

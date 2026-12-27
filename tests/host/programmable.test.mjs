@@ -189,3 +189,20 @@ test('inventory background accepts implicit PS 1.3 r0 only with a valid varying 
   t.linkShaderSemantics=()=>({ok:false,error:'missing UV'});
   assert.throws(()=>resolve(),/missing UV/);
 });
+
+test('sampler bias vectors follow the alpha mask and clear sparse reused slots',()=>{
+  const bank={F:new Uint8Array(16),I:new Uint8Array(0),B:new Uint8Array(0)};
+  const bytes=new Uint8Array(64).fill(0xcd);
+  const ref={kind:'pixel',floatRegionBytes:16,intRegionBytes:0,boolRegionBytes:0,uniformBytes:64,
+    alphaTestOffset:16,samplerLodBiasOffset:32,samplerBiasCount:8,floatDefaults:[],intDefaults:[],boolDefaults:[]};
+  const alpha={reference:100,func:4};
+  const pack=(images,r=ref)=>packConstants(bytes,r,bank,640,480,alpha,images);
+  const items=[{s:{index:4},bias:1.5},{s:{index:0},bias:-0.25}];
+  pack(items);
+  assert.deepEqual([...new Uint32Array(bytes.buffer,16,4)],[100,3,0,0]);
+  assert.deepEqual([...new Float32Array(bytes.buffer,32)],[-0.25,0,0,0,1.5,0,0,0]);
+  pack([{s:{index:4},bias:2}]);
+  assert.deepEqual([...new Float32Array(bytes.buffer,32)],[0,0,0,0,2,0,0,0]);
+  assert.throws(()=>pack(items,{...ref,samplerLodBiasOffset:16}),/layout/);
+  assert.throws(()=>pack([{s:{index:8},bias:1}]),/bias/);
+});

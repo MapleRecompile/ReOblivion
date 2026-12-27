@@ -79,7 +79,7 @@ async function verify(device) {
     usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   const depth=device.createTexture({size:[width,height],format:'depth24plus-stencil8',
     usage:GPUTextureUsage.RENDER_ATTACHMENT});
-  const output=device.createBuffer({size:capture?width*height*4:1792,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const output=device.createBuffer({size:capture?width*height*4:2304,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const clear=device.createCommandEncoder();
   const pass=clear.beginRenderPass({colorAttachments:[{view:color.createView(),loadOp:'clear',
     clearValue:capture?[18/255,27/255,27/255,0]:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),
@@ -171,6 +171,33 @@ async function verify(device) {
       if (opaque.pending!=='io') throw Error('blend state missing from pipeline key');
       await opaque.ready;
       if (submit()!==0) throw Error('restoring opaque draw failed');
+      const diffuse=images.find(item=>item.s.index===0);
+      if (diffuse) {
+        // Sampler 0 supplies alpha. Reject the transparent mip over blue and
+        // accept the opaque base after changing only the bias.
+        const texture=device.createTexture({size:[2,2],mipLevelCount:2,format:'rgba8unorm',
+          usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+        device.queue.writeTexture({texture},new Uint8Array(16).fill(255),{bytesPerRow:8},[2,2]);
+        device.queue.writeTexture({texture,mipLevel:1},new Uint8Array(4),{},[1,1]);
+        diffuse.image={texture,lod:0};
+        for (const [i,u] of [0,6.4,3.2].entries())
+          device.queue.writeBuffer(vertices,72*i+40,new Float32Array([u,0.5]));
+        packet.lodBias=true;
+        const background=device.createCommandEncoder();
+        background.beginRenderPass({colorAttachments:[{view:target.rtv,loadOp:'clear',
+          clearValue:[0,0,1,1],storeOp:'store'}]}).end();
+        device.queue.submit([background.finish()]);
+        packet.alphaTest={func:3,reference:255};
+        diffuse.bias=3;
+        const biased=submit();
+        if (biased.pending!=='io') throw Error('missing bias variant');
+        await biased.ready;
+        if (submit()!==0) throw Error('bias draw failed');
+        sample(1792);
+        diffuse.bias=-0.25;
+        if (submit()!==0) throw Error('bias value recompiled');
+        sample(2048);
+      }
     }
   } finally {renderer.close();}
   const enc=device.createCommandEncoder();
@@ -194,6 +221,7 @@ async function verify(device) {
     alphaRejected:pixels.getUint32(512,true).toString(16),fartherPassed:pixels.getUint32(768,true).toString(16),
     listCenter:pixels.getUint32(1024,true).toString(16),
     additive:pixels.getUint32(1280,true).toString(16),
+    biased:images.some(t=>t.s.index===0)?[1792,2048].map(o=>pixels.getUint32(o,true).toString(16)):null,
     unequal:pixels.getUint32(1536,true).toString(16)};
   output.unmap();
   return result;

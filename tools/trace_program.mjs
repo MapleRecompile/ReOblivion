@@ -1,4 +1,4 @@
-import {alphaProgram,vertexProgram} from '../web/gpu/programmable.mjs';
+import {pixelProgram,vertexProgram} from '../web/gpu/programmable.mjs';
 
 // The shader compiler owns immutable copies of the token arrays. Cache only
 // artifacts of those copies. Layout checks and constant packing still run
@@ -12,13 +12,17 @@ export function tracePrograms(hash) {
       if (!hashes.has(words)) { hashes.set(words,hash(words)); stats.hashes++; }
       return hashes.get(words);
     },
-    pixel(translator,ps,alpha) {
-      if (!alpha) return ps;
-      if (!pixels.has(ps)) {
-        pixels.set(ps,{result:alphaProgram(translator,ps)});
-        stats.alphaVariants++;
+    pixel(translator,ps,alpha,bias) {
+      const key=Number(!!alpha)+2*Number(!!bias);
+      if (!key) return ps;
+      if (!pixels.has(ps)) pixels.set(ps,[]);
+      const cache=pixels.get(ps);
+      if (!cache[key]) {
+        cache[key]={result:pixelProgram(translator,ps,alpha,bias)};
+        if (alpha) stats.alphaVariants++;
+        if (bias) stats.biasVariants=(stats.biasVariants??0)+1;
       }
-      return pixels.get(ps);
+      return cache[key];
     },
     vertex(translator,vs,layout) {
       const locations=[];
