@@ -156,3 +156,44 @@ for (let id=0;id<=11;id++) {
   } else assert.deepEqual([status,regs[4],regs[3],regs[6]],[1,sp+12,123,345]);
 }
 console.log('translated gameplay actions and both general subtitle transitions passed');
+
+// Enter the real menu slot with an inactive editor. With focus, check the
+// character buffer before the menu refresh (which needs a live player).
+const editor=session+512,buffer=editor+64;
+fields[0]=0xa29ab4;
+put(hud+0x8ec,editor);
+put(editor+12,-1); // no font width constraint in this fixture
+put(editor+24,buffer);
+mem.setUint16(editor+30,32,true);
+function edit(key,expected,position,active=true) {
+  w.enter(mem.getUint32(fields[0]+48,true));
+  regs[1]=hud;
+  const sp=regs[4];
+  put(sp+4,key);
+  let status=0;
+  for (let i=0;i<256 && !status && w.pc()!==0x5b4940;i++) status=w.run(1);
+  if (active) assert.deepEqual([status,w.pc(),regs[1],regs[4]],[0,0x5b4940,hud,sp-8]);
+  else assert.deepEqual([status,regs[0]&255,regs[4]],[1,0,sp+8]);
+  assert.deepEqual([mem.getUint32(editor+4,true),mem.getUint16(editor+28,true)],
+    [position,expected.length]);
+  assert.equal(mem.getUint32(editor+24,true),buffer);
+  assert.deepEqual([...new Uint8Array(w.memory.buffer,w.guest()+buffer,expected.length+1)],
+    [...new TextEncoder().encode(expected),0]);
+}
+edit(114,'',0,false);
+mem.setUint8(editor,1);
+edit(114,'r',1);
+edit(101,'re',2);
+const special=0x80000000;
+edit(special+1,'re',1);
+edit(97,'rae',2);
+edit(special,'re',1);
+edit(special+5,'re',0);
+edit(special,'re',0);
+edit(special+2,'re',1);
+edit(special+7,'r',1);
+edit(special+6,'r',1);
+edit(special+8,'r',1);
+assert.equal(mem.getUint8(editor),0);
+edit(120,'r',1,false);
+console.log('translated name entry, navigation, backspace, delete and focus checks passed');

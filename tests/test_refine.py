@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import capstone
 
 from tools.analyze import pe
-from tools.export.refine import verify_seed, extend, menu_factory, menu_methods, menu_input
+from tools.export.refine import verify_seed, extend, menu_factory, menu_methods, menu_input, race_character, race_editor
 from tools.analyze.renderer import (original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
                                     program_factory, pixel_formats, pixel_loops, source_texture_data,
@@ -716,11 +716,15 @@ class Evidence(unittest.TestCase):
             constructors=menu_factory(im,g,row,original_instructions(im,starts,mapping))
             sites={**{r:r+192 for r in constructors.values()},0x184dba:0x184dd3,
                    0x17cbba:0x17cbc6,0x17d29d:0x17d2bc,0x16f060:0x16f068,0x176d10:0x176d30,
-                   0x175a98:0x175ac0,0x175b99:0x175bc1,0x17678e:0x1767ba}
+                   0x175a98:0x175ac0,0x175b99:0x175bc1,0x17678e:0x1767ba,
+                   0x176972:0x17698b,0x1bd7c9:0x1bd7d9,0x1b4990:0x1b49c5,0x17515e:0x17517d}
             ins=original_instructions(im,sorted(sites),{pe.hx(r):dict(endRva=pe.hx(end))
                                                       for r,end in sites.items()})
             methods=menu_methods(im,constructors,row,ins)
-            self.assertEqual(menu_input(im,row,ins,methods),[0x195c60,0x195e50,0x195e80,0x196170,0x197010,0x1a8050,0x1ade10,0x1adf30,0x1ae470,0x1aefb0,0x1af330])
+            self.assertEqual(menu_input(im,row,ins,methods),[0x195c60,0x195e50,0x195e80,0x196170,0x197010,0x1a8050,0x1ade10,0x1adf30,0x1ae470,0x1aefb0,0x1af330,0x1bd760])
+            self.assertEqual(race_character(im,row,ins,methods),0x1b4990)
+            self.assertEqual(race_editor(im,ins),[0x17517d,0x1751b1,0x1751db,0x1751e7,
+                                                  0x1751ef,0x175203,0x17520f,0x175215,0x175289])
             getters={getter:source for getter,_,_,_,source in methods.values()}
             self.assertEqual(len({r[1] for r in methods.values()}),45)
             self.assertEqual(len({r[2] for r in methods.values()}),47)
@@ -744,6 +748,8 @@ class Evidence(unittest.TestCase):
                    0x17cbbc,0x17cbc3,0x17d2a0,0x17d2b0,0x17d2bb,0x6284c9,0x16f063,0x16f067,
                    0x176d1d,0x176d26,0x176d28,0x176d2b,0x6284f0,0x6291d0,
                    0x175aaa,0x175abf,0x175bb3,0x175bc0,0x6291b0,0x6291b4,0x6296a0,0x6282f0,0x628304,0x629538,0x1767b9,0x1a8160,
+                   0x176973,0x17697d,0x176982,0x176984,0x629ac0,0x629ae4,0x1bd7cb,
+                   0x1b4995,0x1b49ae,0x17516d,0x175171,0x175179,0x1752a4,0x1752cc,
                    0x628a9c,0x19ff84,0x19ff8c,0x19ff91,0x19ff9c):
             data=bytearray(image.data)
             data[at]^=1

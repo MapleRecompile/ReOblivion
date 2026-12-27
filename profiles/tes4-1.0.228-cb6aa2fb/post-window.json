@@ -860,6 +860,8 @@
     "eventTableSha256": "819dd5195531df7809a133bc53b89344e29c9a4d4f20c963f8c50058c0f69656",
     "eventEvidence": "MainMenu hover invokes 00572650 with ID 4. CMP and JA bound 36 entries before PUSH ESI and JMP. Two pairs share destinations and ID 4 selects UIMenuFocus.",
     "mouseCallRva": "0x00175ABD",
+    "characterCallRva": "0x00176980",
+    "characterEvidence": "00576972 finds the focused tile owner. Slot +0x30 receives EDI and returns handled in AL. Menu 1036 checks editor +0x8EC before sending the character to 005750E0. Slot +12 uses tile ID 10 to enter editing.",
     "messageEvidence": "MainMenu ID 3 passes callback 005A7940 and button origin 1 to MessageMenu. It returns base + tile ID - 4 in InterfaceManager +0xB0 and transfers the callback from +0x5C to +0xB4 on destruction.",
     "gameplayEvidence": "Options ID 5 opens GameplayMenu 1020. Its +12 handler 00596170 subtracts 3, tests unsigned against 7 and dispatches IDs 3 through 10. IDs 3 and 4 toggle the general and dialogue subtitle settings.",
     "mouseEvidence": "00575ABD and 00575BBE resolve trait 4008 from the current tile and pass its integer ID and address through the owning menu's +12 and +16 slots. MainMenu ID 5 calls +20 then opens Options at 005AEE00.",

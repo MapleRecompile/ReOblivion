@@ -847,6 +847,37 @@ def menu_events(image,graph,row,ins):
         graph.add(target,'menu-event',site)
 
 
+def race_character(image,row,ins,methods):
+    site=int(row['characterCallRva'],16)
+    require(site==0x176980 and ins(site-14)==('call','0x57cb90') and
+            ins(site-9)==('test','eax, eax') and ins(site-7)==('je','0x57698b') and
+            ins(site-5)==('mov','edx, dword ptr [eax]') and ins(site-3)==('push','edi') and
+            ins(site-2)==('mov','ecx, eax') and ins(site)==('call','dword ptr [edx + 0x30]') and
+            ins(site+3)==('test','al, al') and ins(site+5)==('jne','0x576a1b'),
+            'bad menu character dispatch')
+    require(ins(methods[1036][-1])==('mov','dword ptr [esi], 0xa29ab4') and
+            word(image.data,0x629ae4)==0x5b4990,'bad RaceSexMenu character slot')
+    return 0x1b4990
+
+
+def race_editor(image,ins):
+    require(ins(0x1bd7c9)==('cmp','ebp, 0xa') and ins(0x1bd7cc)==('jne','0x5bd89d') and
+            ins(0x1bd7d4)==('call','0x5b3fb0') and
+            ins(0x1b4993)==('mov','ecx, dword ptr [esi + 0x8ec]') and
+            ins(0x1b4999)==('call','0x570f90') and ins(0x1b49a0)==('je','0x5b49bf') and
+            ins(0x1b49ac)==('push','eax') and ins(0x1b49ad)==('call','0x5750e0') and
+            ins(0x1b49b4)==('call','0x5b4940'),'bad name focus or character route')
+    targets=(0x17517d,0x1751db,0x1751ef,0x175215,0x175215,0x175203,
+             0x1751e7,0x1751b1,0x17520f,0x175289,0x175289)
+    require(ins(0x175165)==('lea','ecx, [edx - 0x80000000]') and
+            ins(0x17516b)==('cmp','ecx, 0xa') and ins(0x17516e)==('push','esi') and
+            ins(0x17516f)==('push','edi') and ins(0x175170)==('ja','0x575215') and
+            ins(0x175176)==('jmp','dword ptr [ecx*4 + 0x5752a4]') and
+            all(word(image.data,0x1752a4+4*i)==BASE+r for i,r in enumerate(targets)),
+            'bad editor key switch')
+    return sorted(set(targets))
+
+
 def menu_input(image,row,ins,methods):
     # The receiver and the tile live in consecutive InterfaceManager fields.
     # Both sites convert trait 0xfa8 and pass (id, tile) to the same owner.
@@ -860,7 +891,8 @@ def menu_input(image,row,ins,methods):
                 ins(base+36)==('push','eax') and
                 ins(base+37)==('call',f'dword ptr [{reg} + {slot:#x}]'),'bad menu mouse dispatch')
     entries=set()
-    for menu,table,reg,slots in ((1044,0xa291a4,'esi',(0x5a8050,0x5af330,0x597010)),
+    for menu,table,reg,slots in ((1036,0xa29ab4,'esi',(0x5bd760,0x597010,0x597010)),
+                                 (1044,0xa291a4,'esi',(0x5a8050,0x5af330,0x597010)),
                                  (1015,0xa29694,'esi',(0x5aefb0,0x597010,0x597010)),
                                  (1001,0xa2952c,'esi',(0x5ae470,0x5ade10,0x5adf30)),
                                  (1020,0xa282e4,'esi',(0x596170,0x595e50,0x595e80))):
@@ -1841,6 +1873,7 @@ def extend(image,mapping,seeds):
         methods=menu_methods(image,menus,menu_row,ins)
         for r in menu_input(image,menu_row,ins,methods):
             g.add(r,'menu-mouse',int(menu_row['mouseCallRva'],16))
+        g.add(race_character(image,menu_row,ins,methods),'menu-character',int(menu_row['characterCallRva'],16))
         for getter,binder,delete,update,source in methods.values():
             g.add(getter,'menu-id',source)
             g.add(binder,'menu-tile',source)
@@ -1850,6 +1883,8 @@ def extend(image,mapping,seeds):
         ins=extended_instructions(image,g,ins)
         menu_events(image,g,menu_row,ins)
         gameplay_actions(image,g,ins)
+        for target in race_editor(image,ins):
+            g.add(target,'editor-key',0x175176)
         g.walk()
     if render_buffer:
         require(render_buffer['sizeDispatchRva']=='0x002C61C9','different target size dispatch')
