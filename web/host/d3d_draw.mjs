@@ -23,7 +23,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   if (!count || !primitives || primitives>0xfffff) return invalid;
   const colored=fvf===0x152,normalOnly=fvf===0x112,strip=primitive===5;
   if ((!strip && primitive!==4) || (!colored && !normalOnly && fvf!==0x102)) return unsupported('topology or layout');
-  if (!depth || color) return unsupported('attachments');
+  if (!depth) return unsupported('attachments');
   const vertices=buffers.binding(0),indices=buffers.binding(-1);
   if (!vertices || !indices) return invalid;
   const {offset,stride,buffer:vb}=vertices,ib=indices.buffer;
@@ -52,6 +52,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
     repeat=sampler.get(1)===1;
     image=textures.sample(0);
     if (image===false) return invalid;
+    if (color && image.texture===color.texture) return unsupported('render target feedback');
     if (image.layout.format===28) return unsupported('alpha-only texture');
   } else if (stage.get(1)!==2 || stage.get(2)!==0 || stage.get(4)!==2 || stage.get(5)!==0)
     return unsupported('texture cascade');
@@ -111,7 +112,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) 
   if (error) return error;
   const viewport=state.drawViewport();
   const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
-  return target.drawIndexed({vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
+  return target.drawIndexed({color,vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
     scissor:state.drawScissor(),viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),
     projection:state.transform(3),colored,normalOnly,strip,lighting,repeat,mipFilter,nullStage,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
 }

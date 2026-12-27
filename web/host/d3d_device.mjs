@@ -138,6 +138,8 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'DrawIndexedPrimitive':
           if (!scene) return invalid;
           if (target.lost()) return lost;
+          if (depth && color && (color.width!==params[0] || color.height!==params[1]))
+            return {pending:'D3D9 depth draw extent'};
           return indexedDraw(target,buffers,textures,state,fvf,depth,color,args);
         case 'SetTexture': return target.lost()?lost:textures.bind(a,b);
         case 'SetStreamSource': return target.lost()?lost:buffers.bind(a,b,c,d);

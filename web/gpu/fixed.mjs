@@ -47,15 +47,18 @@ fn shade(position:vec3f,uv:vec2f,normal:vec3f,color:vec4f)->Vertex {
 const comparisons=[null,'never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
 
 export function fixedRenderer(device) {
-  const pipelines=new Map(),data=new Float32Array(92);
+  const pipelines=new Map(),renderViews=new WeakMap(),data=new Float32Array(92);
   const uniform=device.createBuffer({size:data.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   const module=device.createShaderModule({code});
   const samplers=['nearest','linear'].flatMap(mipmapFilter=>
     ['clamp-to-edge','repeat'].map(mode=>device.createSampler({
       magFilter:'linear',minFilter:'linear',mipmapFilter,addressModeU:mode,addressModeV:mode})));
-  function prepare({blend,cull,compare,mask,write,image,colored,normalOnly,strip,indexSize}) {
+  function prepare({blend,cull,compare,mask,write,image,colored,normalOnly,strip,indexSize,color}) {
+    const format=color?color.texture.format:'bgra8unorm';
+    // Preserve the opaque alpha initialized by Clear for XRGB targets.
+    if (color?.opaque) mask&=7;
     const stride=colored?36:normalOnly?32:20;
-    const key=[blend,cull,compare,mask,write,!!image,stride,strip?indexSize:0].join('/');
+    const key=[format,blend,cull,compare,mask,write,!!image,stride,strip?indexSize:0].join('/');
     if (pipelines.has(key)) return pipelines.get(key);
     const component={srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'};
     const row={views:new WeakMap()};
@@ -67,7 +70,7 @@ export function fixedRenderer(device) {
           {shaderLocation:1,offset:stride-8,format:'float32x2'},
           ...(colored || normalOnly)?[{shaderLocation:2,offset:12,format:'float32x3'}]:[],
           ...colored?[{shaderLocation:3,offset:24,format:'unorm8x4'}]:[]]}]},
-      fragment:{module,entryPoint:image?'textured':'fs',targets:[{format:'bgra8unorm',writeMask:mask,
+      fragment:{module,entryPoint:image?'textured':'fs',targets:[{format,writeMask:mask,
         blend:blend?{color:component,alpha:component}:undefined}]},
       primitive:{topology:strip?'triangle-strip':'triangle-list',
         stripIndexFormat:strip?(indexSize===2?'uint16':'uint32'):undefined,frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
@@ -105,9 +108,18 @@ export function fixedRenderer(device) {
     // Submit before the next queue write can change a dynamic range.
     device.queue.writeBuffer(uniform,0,data);
     const encoder=device.createCommandEncoder();
+    const {color}=packet;
+    let rtv=target.rtv;
+    if (color) {
+      rtv=renderViews.get(color);
+      if (!rtv) {
+        rtv=color.texture.createView({baseMipLevel:color.mip,mipLevelCount:1});
+        renderViews.set(color,rtv);
+      }
+    }
     const pass=encoder.beginRenderPass({
       occlusionQuerySet:query?.set,
-      colorAttachments:[{view:target.rtv,loadOp:'load',storeOp:'store'}],
+      colorAttachments:[{view:rtv,loadOp:'load',storeOp:'store'}],
       depthStencilAttachment:{view:target.dsv,depthLoadOp:'load',depthStoreOp:'store',
         stencilLoadOp:'load',stencilStoreOp:'store'}
     });

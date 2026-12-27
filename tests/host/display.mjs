@@ -52,10 +52,11 @@ export async function verifyDisplay() {
         }
       }
     }
-    const strips=await verifyStrips(device,target,output);
+    const mipDraws=[];
+    const strips=await verifyStrips(device,target,output,mipDraws);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return {present:samples,strips,offscreen};
+    return {present:samples,strips,offscreen,mipDraws};
   } finally {
     output.destroy();
     target.close();
@@ -63,7 +64,7 @@ export async function verifyDisplay() {
   }
 }
 
-async function verifyStrips(device,target,output) {
+async function verifyStrips(device,target,output,mipDraws) {
   async function ready(allocate) {
     const value=allocate();
     if (value?.pending!=='io') return value;
@@ -108,6 +109,32 @@ async function verifyStrips(device,target,output) {
           const data=new DataView(output.getMappedRange());
           samples.push([Type.BYTES_PER_ELEMENT,mipFilter,...origins.map((_,i)=>data.getUint32(i*256,true).toString(16))]);
           output.unmap();
+        }
+        if (Type===Uint16Array) {
+          target.clear(7,0x123456,1,0);
+          for (const format of [21,32,22,33]) {
+            const layout=textureLayout(1600,1200,2,format);
+            const gpu=await ready(()=>target.createRenderTexture(layout));
+            try {
+              const color={texture:gpu.texture,mip:1,opaque:layout.opaque,width:800,height:600};
+              target.clear(7,0x00121b1b,1,0,color);
+              const packet={vertices,indices,indexSize:2,offset:0,start:0,base:0,primitives:2,
+                strip:true,normalOnly:true,viewport:[0,0,800,600,0,1],scissor:[0,0,400,600],
+                world:identity,view:identity,projection:identity,diffuse:[1,0,0,0],
+                cull:1,compare:8,mask:15,write:true,blend:false,color};
+              if (await ready(()=>target.drawIndexed(packet))!==0) throw Error('offscreen strip');
+              const enc=device.createCommandEncoder();
+              for (const [i,x] of [[0,200],[1,600],[2,200]]) {
+                enc.copyTextureToBuffer({texture:i===2?target.colorTexture():gpu.texture,
+                  mipLevel:i===2?0:1,origin:[x,150]},{buffer:output,offset:i*256,bytesPerRow:256},[1,1]);
+              }
+              device.queue.submit([enc.finish()]);
+              await output.mapAsync(GPUMapMode.READ);
+              const view=new DataView(output.getMappedRange());
+              mipDraws.push([format,...[0,256,512].map(p=>view.getUint32(p,true))]);
+              output.unmap();
+            } finally { gpu.destroy(); }
+          }
         }
       } finally { indices.destroy(); }
     }

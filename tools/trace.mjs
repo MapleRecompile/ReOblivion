@@ -103,6 +103,12 @@ if (forms || process.argv.includes('--mock-renderer')) {
       const result=drawIndexed(packet);
       if (result===0) {
         frame.draws++;
+        if (packet.color) {
+          frame.offscreenDraws=(frame.offscreenDraws??0)+1;
+          const {width,height,mip,opaque}=packet.color;
+          frame.firstOffscreenDraw??={width,height,mip,opaque,primitives:packet.primitives,
+            indexSize:packet.indexSize,strip:packet.strip,viewport:packet.viewport};
+        }
         if (packet.nullStage) frame.nullStageDraws=(frame.nullStageDraws??0)+1;
         if (packet.strip) {
           frame.strips=(frame.strips??0)+1;

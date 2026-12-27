@@ -2,7 +2,7 @@
   "bc": true,
   "displaySha256": "23abcedb77ee2e0ca9265e8df0e57c7041d0cce6f00e38c108cca3b0019fe6b4",
   "fallback": false,
-  "fixedSha256": "5d56eb756637f0a04af286f3f2689cb5343b820cd67f63139869fc968eb87921",
+  "fixedSha256": "361bfbda93526af7b9c3ea79f358ba8a2f274139d85f9a87ed845272d000b3fa",
   "limits": {
     "maxColorAttachments": 8,
     "maxSampledTexturesPerShaderStage": 16,
@@ -11,6 +11,32 @@
     "maxVertexAttributes": 16,
     "maxVertexBuffers": 8
   },
+  "mipDraws": [
+    [
+      21,
+      16711680,
+      1186587,
+      4279383126
+    ],
+    [
+      32,
+      255,
+      1776402,
+      4279383126
+    ],
+    [
+      22,
+      4294901760,
+      4279376667,
+      4279383126
+    ],
+    [
+      33,
+      4278190335,
+      4279966482,
+      4279383126
+    ]
+  ],
   "offscreen": [
     [
       21,

@@ -1081,3 +1081,38 @@ for (const [format,flags,bits,masks,data,bgra] of [
   assert.equal(call(get(out+4),2,[]).eax,0);
   assert.equal(stats().cpuBytes,0);
 });
+
+test('indexed draws follow RT0 mip and reject feedback or incompatible depth',()=>{
+  const {dev,call,target,get}=bufferFixture();
+  const texture={format:'bgra8unorm'},packets=[];
+  target.createRenderTexture=()=>({texture,destroy(){}});
+  target.drawIndexed=packet=>{packets.push(packet);return 0;};
+  assert.equal(dev(18,0,0,0,out+24),0);
+  assert.equal(dev(26,80,520,258,0,out+4,0),0);
+  assert.equal(dev(27,12,0,101,1,out+8,0),0);
+  assert.equal(dev(23,1280,960,2,1,21,0,out+12,0),0);
+  const tex=get(out+12);
+  assert.equal(call(tex,18,[0,out+16]),0);
+  assert.equal(call(tex,18,[1,out+20]),0);
+  assert.equal(dev(100,0,get(out+4),0,20),0);
+  assert.equal(dev(104,get(out+8)),0);
+  assert.equal(dev(89,258),0);
+  assert.equal(dev(41),0);
+  for (const [k,v] of [[1,4],[2,2],[3,0],[4,4],[5,2],[6,0]]) assert.equal(dev(67,0,k,v),0);
+  for (const [k,v] of [[1,3],[2,3],[5,2],[6,2]]) assert.equal(dev(69,0,k,v),0);
+  const draw=()=>dev(82,4,0,0,4,0,2);
+  assert.equal(dev(37,0,get(out+16)),0);
+  assert.match(draw().pending,/depth draw extent/);
+  assert.equal(dev(37,0,get(out+20)),0);
+  assert.equal(draw(),0);
+  assert.equal(packets[0].color.texture,texture);
+  assert.equal(packets[0].color.mip,1);
+  assert.equal(dev(65,0,tex),0);
+  assert.match(draw().pending,/feedback/);
+  assert.equal(dev(37,0,get(out+24)),0);
+  assert.equal(draw(),0);
+  assert.equal(packets.length,2);
+  assert.equal(packets[1].color,undefined);
+  assert.equal(packets[1].image.texture,texture);
+  assert.equal(dev(42),0);
+});
