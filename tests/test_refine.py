@@ -1681,6 +1681,25 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_compound_support(self):
+        from tools.analyze.havok import compound_support
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='compound-support')
+        spans=[(0x3f3e1d,0x3f3e25),(0x431d0d,0x431d51),(0x407ace,0x407af4)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return compound_support(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3f38f0,0x3f3900,0x3f3ae0,0x3f3b60,0x3f3d20,0x406540,0x406680])
+        for at in (0x3f3e21,0x431d1b,0x431d50,0x64dc94,0x3f38f9,0x3f3925,
+                   0x3f3b0f,0x3f3b8f,0x3f3d58,0x407aea,0x645524,0x406546,0x406683):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_mesh_sections(self):
         from tools.analyze.havok import mesh_sections
         image,_,_=pe.load()

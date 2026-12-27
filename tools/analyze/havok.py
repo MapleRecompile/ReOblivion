@@ -1598,3 +1598,31 @@ def mesh_sections(image,row,ins):
             'e643d84f44ed42ac14c2bdd9d49889daa6ce34b68616add069e4893c0b1c2ef8',
             'changed mesh section traversal')
     return sorted(slots[i]-BASE for i in (3,9,10,11))
+
+
+def compound_support(image,row,ins):
+    """Temporary collection used by the cavern load, plus triangle sphere delegates."""
+    from hashlib import sha256
+    require(int(row['sourceRva'],16)==0x431d19 and
+            [ins(p) for p in (0x3f3e1d,0x431d10,0x431d16,0x431d17,0x431d19,0x431d4e)]==[
+                ('mov','dword ptr [esp + 0x20], 0xa4dc78'),('mov','edx, dword ptr [ebx]'),
+                ('push','eax'),('mov','ecx, ebx'),('call','dword ptr [edx + 0x2c]'),
+                ('call','dword ptr [eax + 0x24]')],'invalid compound support calls')
+    slots=[word(image.data,0x64dc78+4*i) for i in range(7,12)]
+    require(slots==[0x7f3b60,0x7f3900,0x7f3d20,0x7f3ae0,0x7f38f0] and
+            code(image,0x7f38f0,0x7f38fa)==[('mov','eax, dword ptr [ecx + 0x10]'),
+            ('mov','ecx, dword ptr [eax]'),('mov','edx, dword ptr [ecx]'),
+            ('jmp','dword ptr [edx + 0x2c]')],'invalid first child forwarding')
+    digest=sha256()
+    for a,b in [(0x3f38f0,0x3f3951),(0x3f3ae0,0x3f3b53),(0x3f3b60,0x3f3bab),(0x3f3d20,0x3f3dd5)]:
+        digest.update(image.data[a:b])
+    require(digest.hexdigest()=='e58919fbfa570b18d91283dc60b0cc819f45782bc42dd45266947e5b3faa2e6f',
+            'changed compound methods')
+    require(ins(0x407ae8)==('mov','dword ptr [ebx], 0xa45504') and
+            [word(image.data,0x645504+4*i) for i in (7,8)]==[0x806540,0x806680] and
+            code(image,0x806540,0x806551)==[('mov','eax, dword ptr [esp + 4]'),
+            ('mov','dword ptr [eax], 3'),('mov','byte ptr [eax + 4], 1'),('ret','4')] and
+            [op for op in code(image,0x806680,0x8066b7) if op[0]=='movaps' and op[1].startswith('xmm0,')]==[
+                ('movaps',f'xmm0, xmmword ptr [ecx + {off:#x}]') for off in (16,32,48)],
+            'invalid triangle sphere delegate')
+    return sorted([s-BASE for s in slots]+[0x406540,0x406680])

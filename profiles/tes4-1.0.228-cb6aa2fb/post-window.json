@@ -1248,6 +1248,11 @@
     "evidence": "Motion case 6 installs table 0xA4BC00. The rigid body stores the returned motion at +0x50 and calls slots +0x54 and +0x58 with adjacent 16-byte vectors."
   },
   {
+    "kind": "compound-support",
+    "sourceRva": "0x00431D19",
+    "evidence": "Cavern load instantiates 00A4DC78 on the stack. Slots 7-11 delegate sphere, support and vertex queries to the children at +10 with stride 8. Triangle children from the section mesh supply three spheres."
+  },
+  {
     "kind": "mesh-sections",
     "sourceRva": "0x00351247",
     "evidence": "Natural Caverns loading reaches the bounds method at slot 3 of 00A4F0DC. Sections at +28 have paired mesh and filter words. Slot 9 enumerates keys via slot 10 and slot 11 reads the filter for the same high 12 bits."
