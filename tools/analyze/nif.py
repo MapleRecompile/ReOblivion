@@ -2126,3 +2126,24 @@ def bool_pose(image,row,ins):
         ('cmp','al, byte ptr [0xa45d4c]'),('setne','al'),('ret','4')]
         and image.data[0x645d4c]==2,'bad boolean pose sentinel')
     return [0x387ff0]
+
+
+def transform_range(image,row,ins):
+    # The original code samples the transform at each end of the interval.
+    require(int(row['sourceRva'],16)==0x3283fc and
+            [ins(a) for a in (0x3283ee,0x3283f0,0x3283f4,0x3283f5,0x3283f9,0x3283fa,0x3283fc,
+                              0x328412,0x328421,0x32842d,0x32843c)]==[
+                ('mov','eax, dword ptr [ebx]'),('lea','ecx, [esp + 0x10]'),('push','ecx'),
+                ('lea','edx, [esp + 0x18]'),('push','edx'),('mov','ecx, ebx'),
+                ('call','dword ptr [eax + 0x80]'),('mov','edx, dword ptr [esp + 0x14]'),
+                ('call','dword ptr [eax + 0x4c]'),('mov','edx, dword ptr [esp + 0x10]'),
+                ('call','dword ptr [eax + 0x4c]')],'bad transform range call')
+    ops={a-BASE:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[0x376190:0x37633e],0x776190)}
+    require([ops.get(a) for a in (0x3761b8,0x3761c4,0x37620e,0x376223,0x3762d3,
+                                   0x376310,0x37631c,0x376323,0x37632f,0x37633b)]==[
+                ('mov','eax, dword ptr [edi + 0x2c]'),('movzx','edx, word ptr [eax + 0xa]'),
+                ('movzx','esi, word ptr [eax + 8]'),('cmp','ecx, 4'),
+                ('movzx','ecx, word ptr [eax + 0xc]'),('ret','8'),('mov','dword ptr [esi], 0'),
+                ('mov','dword ptr [ebp], 0'),('ret','8'),('ret','8')],'bad transform range keys')
+    stream_slots(image,ins,{0x376430:'NiTransformInterpolator'},19)
+    return stream_slots(image,ins,{0x376190:'NiTransformInterpolator'},32)
