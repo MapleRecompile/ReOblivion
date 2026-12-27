@@ -30,7 +30,7 @@ def check(chrome, report):
               '/probe.mjs': ('text/javascript', probe.read_bytes)}
     for name in ('tests/host/display.mjs','tests/host/guest_texture.mjs','tests/host/texture_gpu.mjs','web/gpu/display.mjs','web/gpu/texture.mjs','web/gpu/fixed.mjs','web/gpu/programmable.mjs'):
         routes['/'+name]=('text/javascript',(ROOT/name).read_bytes)
-    body, _ = check_browser(None, chrome, routes=routes, expected=None)
+    body, _ = check_browser(None, chrome, routes=routes, expected=None, max_result_bytes=8192)
     result = json.loads(body)
     require('error' not in result, body)
     require(result['depthSamples']==[4,4],'explicit and implicit depth samples')
@@ -53,6 +53,14 @@ def check(chrome, report):
     require(result['filterPixels']==[0xffff0000,0xff00ff00,0xff0000ff,0xffffffff,0xff4040ff,
                                      0xff00ff00,0xffffffff,0xffff0000,0x80008000,0x80c00000],
             'fixed sampler addressing or filtering '+str(result['filterPixels']))
+    expected_alpha=[]
+    for a in (128,64):
+        red=(a<<24)|0xff0000
+        for compare in (lambda x,y:False, int.__lt__, int.__eq__, int.__le__, int.__gt__,
+                        int.__ne__, int.__ge__, lambda x,y:True):
+            for ref in (a-1,a,a+1):
+                expected_alpha.append([red,red] if compare(a,ref) else [0xff0000ff,0xff00ff00])
+    require(result['alphaPixels']==expected_alpha,'fixed alpha test or discarded fragment depth')
     require(result['ambientPixels']==[0x80000000,0x80603010,0x40805020,0x80c08040]*2,
             'vertex ambient, emissive or alpha mismatch '+str(result['ambientPixels']))
     strips = result['strips']

@@ -43,15 +43,15 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
       return unsupported(program?'programmable blend mode':'blend mode');
     blend={src,dst};
   }
+  const func=render.get(25);
+  if (render.get(15) && !(func>=1 && func<=8)) return unsupported('alpha compare');
+  const alphaTest=render.get(15) && func!==8?{func,reference:render.get(24)&255}:null;
   if (program) {
     const zEnable=render.get(7);
     if (zEnable && !depth) return unsupported('attachments');
     if (![0,1].includes(zEnable) || render.get(8)!==3 || render.get(9)!==2 || !(render.get(23)>=1 && render.get(23)<=8) ||
         [28,52,152,175,194,195,206].some(k=>render.get(k)))
       return unsupported('programmable render state');
-    const func=render.get(25);
-    if (render.get(15) && !(func>=1 && func<=8)) return unsupported('alpha compare');
-    const alphaTest=render.get(15) && func!==8?{func,reference:render.get(24)&255}:null;
     const images=[];
     for (const s of program.ps.result.reflection.samplers) {
       const read=id=>sampler.get(64*s.index+id);
@@ -112,7 +112,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     if (image.layout.format===28) return unsupported('alpha-only texture');
   } else if (stage.get(1)!==2 || stage.get(2)!==0 || stage.get(4)!==2 || stage.get(5)!==0)
     return unsupported('texture cascade');
-  if (render.get(8)!==3 || render.get(9)!==2 || render.get(15) || render.get(26) ||
+  if (render.get(8)!==3 || render.get(9)!==2 || render.get(26) ||
       render.get(28) || render.get(52) || render.get(136)!==1 || render.get(151) ||
       render.get(152) || render.get(156) || render.get(167) ||
       render.get(175) || render.get(194) || render.get(195) || render.get(206) || render.get(7)!==1)
@@ -176,5 +176,5 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
   return target.drawIndexed({color,vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
     scissor:state.drawScissor(),viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),
-    projection:state.transform(3),textureTransform,colored,colorOnly,normalOnly,strip,lighting,repeat,mipFilter,filter,nullStage,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
+    projection:state.transform(3),textureTransform,colored,colorOnly,normalOnly,strip,lighting,repeat,mipFilter,filter,nullStage,image,diffuse,alphaTest,blend,cull,compare,mask,write:!!render.get(14)});
 }

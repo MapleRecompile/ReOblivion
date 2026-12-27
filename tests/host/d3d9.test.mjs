@@ -978,6 +978,39 @@ test('fixed texture sampling validates stage and lock state and restores evicted
   assert.equal(dev(42),0);
 });
 
+test('fixed 36-byte cavern draw tests alpha independently of blending and depth writes',()=>{
+  const {dev,get,target}=bufferFixture();
+  const packets=[];
+  target.drawIndexed=packet=>{packets.push(packet);return 0;};
+  assert.equal(dev(26,144,8,0x152,0,out+4,0),0);
+  assert.equal(dev(27,12,0,101,1,out+8,0),0);
+  assert.equal(dev(100,0,get(out+4),0,36),0);
+  assert.equal(dev(104,get(out+8)),0);
+  assert.equal(dev(89,0x152),0);
+  assert.equal(dev(41),0);
+  const draw=()=>dev(82,4,0,0,4,0,2);
+  for (const [key,value] of [[137,0],[14,0],[15,1],[19,5],[20,6],[22,2],[23,4],[24,0],[25,5],[27,1],[168,7]])
+    assert.equal(dev(57,key,value),0);
+  assert.equal(draw(),0);
+  assert.deepEqual(packets[0].alphaTest,{func:5,reference:0});
+  assert.deepEqual(packets[0].blend,{src:5,dst:6});
+  assert.equal(packets[0].write,false);
+  assert.equal(packets[0].mask,7);
+  assert.equal(dev(57,24,0x123480),0);
+  for (let func=1;func<=8;func++) {
+    assert.equal(dev(57,25,func),0);
+    assert.equal(draw(),0);
+    assert.deepEqual(packets.at(-1).alphaTest,func===8?null:{func,reference:128});
+  }
+  assert.equal(dev(57,25,0),0);
+  assert.match(draw().pending,/alpha compare/);
+  assert.equal(dev(57,15,0),0);
+  assert.equal(draw(),0);
+  assert.equal(packets.at(-1).alphaTest,null);
+  assert.deepEqual(packets[0].alphaTest,{func:5,reference:0});
+  assert.equal(dev(42),0);
+});
+
 test('36-byte FVF transforms normals independently of BGRA diffuse and translation',()=>{
   const {dev,get,target,guest}=bufferFixture();
   let packet;

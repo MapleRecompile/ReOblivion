@@ -1286,3 +1286,11 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 从西侧楼梯读档，经 0x381B8 到达 Natural Caverns 后，0x006E0245 调用 SetFVF，返回地址 0x006C4633，参数 0x142。该固定功能布局由 XYZ、D3DCOLOR 和一组 UV 组成。步幅为 24 字节，三个属性分别从 0、12、16 开始。颜色按 BGRA 解码，光照开启时没有法线提供方向光项，环境光、发射色和材质选择仍生效。切换到 0x152 时步幅恢复为 36 字节，法线、颜色和 UV 分别位于 12、24、28。
 
 `node --test tests/host/d3d9.test.mjs` 核对设备读回的声明、步幅、状态和提交参数。[Chrome Worker 像素回读](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)在相同颜色的两种合成布局上分别检查四组环境光和透明度，另以 2×2 纹理检查 24 字节布局的采样与坐标变换。偏移前后得到 0x80C00000 和 0x80008000。此处仅验证合成绘制，未对洞穴现场做浏览器截图对照。
+
+### 营地固定管线的 Alpha 测试
+
+第七次快存回放接近哥布林萨满时，[原始停点](../reports/tes4-1.0.228-cb6aa2fb/camp-alpha-stop-local.json)位于 0x006CB2BD 返回点。36 字节顶点含法线、BGRA 漫反射色和纹理坐标。两个可编程着色器均未绑定，原版开启了大于 0 的 Alpha 测试、源 Alpha 混合与 RGB 写入，并关闭深度写入。
+
+现在将固定管线最后一级的 Alpha 钳位后量化到 8 位，比较 D3DRS_ALPHAREF 的低 8 位。比较函数减一的三个低位分别选择小于、等于、大于。比较掩码和参考值放入原有均匀缓冲区尾部的两个空闲字，变更阈值无需创建新管线。关闭测试或 ALWAYS 仍用无丢弃指令的入口。
+
+[Chrome WebGPU 回读](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)中的 alphaPixels 依次覆盖无纹理和纹理调制，8 种函数各测试 3 个相邻阈值。每对结果的第一项是红色前景或蓝色背景，第二项是在更远处画绿色矩形后的结果。通过测试后红色遮挡绿色，被丢弃则应先蓝后绿。此项使用合成图元，独立于 Node 模拟显示回放。

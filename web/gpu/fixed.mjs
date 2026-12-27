@@ -9,7 +9,7 @@ struct State {
   diffuse:vec4f, viewport:vec4f,
   ambient:vec4f, direct:vec4f, emissive:vec4f, toward:vec4f, normalMatrix:mat3x3f,
   secondDirect:vec4f, secondToward:vec4f,
-  uvAxes:vec4f, uvOffset:vec4f
+  uvAxes:vec4f, uvOffset:vec2f, alphaTest:vec2u
 }
 @group(0) @binding(0) var<uniform> state:State;
 @group(1) @binding(0) var source:texture_2d<f32>;
@@ -55,11 +55,25 @@ fn shade(position:vec3f,uv:vec2f,normal:vec3f,color:vec4f)->Vertex {
 @fragment fn textured(in:Vertex)->@location(0) vec4f {
   return textureSample(source,filtering,in.uv)*in.color;
 }
+// Test the final stage alpha before color blending or depth writes.
+// The comparison mask uses bits 1, 2 and 4 for less, equal and greater.
+fn tested(color:vec4f)->vec4f {
+  let a8=u32(clamp(color.a,0.,1.)*255.+0.5);
+  let ref8=state.alphaTest.x;
+  let relation=select(select(4u,1u,a8<ref8),2u,a8==ref8);
+  if ((state.alphaTest.y & relation)==0u) { discard; }
+  return color;
+}
+@fragment fn fsTest(in:Vertex)->@location(0) vec4f {return tested(in.color);}
+@fragment fn texturedTest(in:Vertex)->@location(0) vec4f {
+  return tested(textureSample(source,filtering,in.uv)*in.color);
+}
 `;
 const comparisons=[null,'never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
 
 export function fixedRenderer(device) {
   const pipelines=new Map(),renderViews=new WeakMap(),data=new Float32Array(100);
+  const words=new Uint32Array(data.buffer);
   const uniform=device.createBuffer({size:data.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   const module=device.createShaderModule({code});
   const samplers=new Map();
@@ -73,7 +87,7 @@ export function fixedRenderer(device) {
       magFilter:mag===2?'linear':'nearest',mipmapFilter:mip===2?'linear':'nearest'}));
     return samplers.get(key);
   }
-  function prepare({blend,cull,compare,mask,write,image,colored,colorOnly,normalOnly,strip,indexSize,color,lighting}) {
+  function prepare({alphaTest,blend,cull,compare,mask,write,image,colored,colorOnly,normalOnly,strip,indexSize,color,lighting}) {
     const format=color?color.texture.format:'bgra8unorm';
     // Preserve the opaque alpha initialized by Clear for XRGB targets.
     if (color?.opaque) mask&=7;
@@ -81,7 +95,7 @@ export function fixedRenderer(device) {
     // A packed-color declaration can select material lighting. In that case
     // retain the UV offset but leave the packed color attribute unused.
     const useColor=colored && !lighting?.material;
-    const key=[format,blend?.src,blend?.dst,cull,compare,mask,write,!!image,stride,!!useColor,strip?indexSize:0].join('/');
+    const key=[format,blend?.src,blend?.dst,cull,compare,mask,write,!!alphaTest,!!image,stride,!!useColor,strip?indexSize:0].join('/');
     if (pipelines.has(key)) return pipelines.get(key);
     const component=blendComponent(blend);
     const row={views:new WeakMap()};
@@ -93,7 +107,7 @@ export function fixedRenderer(device) {
           {shaderLocation:1,offset:stride-8,format:'float32x2'},
           ...(!colorOnly && (colored || normalOnly))?[{shaderLocation:2,offset:12,format:'float32x3'}]:[],
           ...useColor?[{shaderLocation:3,offset:stride-12,format:'unorm8x4'}]:[]]}]},
-      fragment:{module,entryPoint:image?'textured':'fs',targets:[{format,writeMask:mask,
+      fragment:{module,entryPoint:(image?'textured':'fs')+(alphaTest?'Test':''),targets:[{format,writeMask:mask,
         blend:blend?{color:component,alpha:component}:undefined}]},
       primitive:{topology:strip?'triangle-strip':'triangle-list',
         stripIndexFormat:strip?(indexSize===2?'uint16':'uint32'):undefined,frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
@@ -133,6 +147,10 @@ export function fixedRenderer(device) {
     data[92]=uv?.[0]??1;data[93]=uv?.[1]??0;
     data[94]=uv?.[4]??0;data[95]=uv?.[5]??1;
     data[96]=uv?.[8]??0;data[97]=uv?.[9]??0;
+    if (packet.alphaTest) {
+      words[98]=packet.alphaTest.reference;
+      words[99]=packet.alphaTest.func-1;
+    }
     data.set(viewport.slice(0,4),52);
     // Submit before the next queue write can change a dynamic range.
     device.queue.writeBuffer(uniform,0,data);

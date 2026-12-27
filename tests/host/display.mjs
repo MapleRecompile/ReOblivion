@@ -111,10 +111,11 @@ export async function verifyDisplay() {
     }
     const mipDraws=[],blendPixels=[],ambientPixels=[];
     const strips=await verifyStrips(device,target,output,mipDraws,blendPixels,ambientPixels);
-    const filterPixels=await verifyFilters(device,target,output);
+    const alphaPixels=[];
+    const filterPixels=await verifyFilters(device,target,output,alphaPixels);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return {present:samples,strips,filterPixels,ambientPixels,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
+    return {present:samples,strips,filterPixels,alphaPixels,ambientPixels,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
   } finally {
     output.destroy();
     target.close();
@@ -243,7 +244,7 @@ async function verifyStrips(device,target,output,mipDraws,blendPixels,ambientPix
   return samples;
 }
 
-async function verifyFilters(device,target,output) {
+async function verifyFilters(device,target,output,alphaPixels) {
   const texture=device.createTexture({size:[2,2],format:'rgba8unorm',
     usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
   device.queue.writeTexture({texture},new Uint32Array([0xff0000ff,0xff00ff00,0xffff0000,0xffffffff]),
@@ -288,6 +289,36 @@ async function verifyFilters(device,target,output) {
       device.queue.submit([encoder.finish()]);
       await output.mapAsync(GPUMapMode.READ);
       pixels.push(new DataView(output.getMappedRange()).getUint32(0,true));
+      output.unmap();
+    }
+    // The red foreground is 128/255 alpha, or 64/255 after modulation.
+    // A farther green quad tests whether a discarded fragment wrote depth.
+    device.queue.writeTexture({texture},new Uint32Array(4).fill(0x80ffffff),{bytesPerRow:8},[2,2]);
+    vertices.upload(0,new Uint8Array(new Float32Array(
+      quad.flatMap(([x,y])=>[x,y,.5,.5,.5])).buffer));
+    const draw=async extra=>{
+      const status=await ready(()=>target.drawIndexed({vertices,indices,indexSize:2,strip:true,
+        offset:0,start:0,base:0,primitives:2,viewport:[0,0,800,600,0,1],
+        world:identity,view:identity,projection:identity,cull:1,compare:2,mask:15,write:true,...extra}));
+      if (status!==0) throw Error('alpha submission');
+    };
+    const sample=async offset=>{
+      const enc=device.createCommandEncoder();
+      enc.copyTextureToBuffer({texture:target.colorTexture(),origin:[400,300]},{buffer:output,offset},[1,1]);
+      device.queue.submit([enc.finish()]);
+    };
+    const far=[...identity];
+    far[14]=.25;
+    for (const textured of [false,true]) for (let func=1;func<=8;func++) for (const delta of [-1,0,1]) {
+      target.clear(7,0xff0000ff,1,0);
+      await draw({image:textured?{texture,lod:0}:null,diffuse:[1,0,0,128/255],
+        alphaTest:{func,reference:(textured?64:128)+delta}});
+      await sample(0);
+      await draw({diffuse:[0,1,0,1],projection:far});
+      await sample(256);
+      await output.mapAsync(GPUMapMode.READ);
+      const pair=new DataView(output.getMappedRange());
+      alphaPixels.push([pair.getUint32(0,true),pair.getUint32(256,true)]);
       output.unmap();
     }
   } finally {vertices.destroy();indices.destroy();texture.destroy();}
