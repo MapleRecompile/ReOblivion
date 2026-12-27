@@ -1,0 +1,92 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {guestCom} from '../../web/host/com.mjs';
+import {dynamicImports} from '../../web/host/modules.mjs';
+import {startupHost} from '../../web/host/startup.mjs';
+
+function fixture(mode) {
+  const guest=new Uint8Array(0x90000);
+  const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
+  const com=guestCom(guest,layout);
+  com.define('Test','1'.repeat(32),[['Zero',1],['Many',64]]);
+  com.define('Other','2'.repeat(32),[]);
+  const cpu=new Uint32Array(guest.buffer,32,9);
+  const w={memory:guest,guest:()=>0,capacity:()=>guest.length,regs:()=>32,cpu_bytes:()=>36,
+    module_count:()=>1,module_table:()=>128,stop_reason:()=>2,pc:()=>cpu[8],dynamic_base:()=>0x30000};
+  com.put(128,0x400000);
+  com.put(132,0x4000);
+  const table=dynamicImports(w,layout,[],[com.provider]);
+  com.bind(table);
+  let bound=0,fallback=0;
+  const provider={...com.provider,mutableBindings:mode==='mutable',
+    bindFrame:mode==='generic'?undefined:name=>{
+      const fn=com.provider.bindFrame(name);
+      if (fn) return (...args)=>{ bound++; return fn(...args); };
+    },
+    call(...args) { fallback++; return com.provider.call(...args); }};
+  const host=startupHost(w,table,{services:[provider]});
+  const events=[];
+  const ptr=com.make('Test',(...params)=>{
+    events.push(params);
+    if (events.length===1) return {pending:'wait',handle:7,deadline:12};
+    return 0xffffffff;
+  });
+  const other=com.make('Other',()=>0);
+  const sp=0x10003,ret=0x401000;
+  function arm(index,values=[]) {
+    cpu[4]=sp;
+    cpu[8]=table[index].stubVA;
+    [ret,ptr,...values].forEach((value,i)=>com.put(sp+4*i,value));
+  }
+  return {cpu,ptr,other,com,host,events,sp,ret,arm,counts:()=>[bound,fallback]};
+}
+
+test('fixed COM slots preserve the stdcall frame, retries and mutable interception',()=>{
+  function exercise(mode) {
+    const {cpu,ptr,other,com,host,events,sp,ret,arm,counts}=fixture(mode);
+    const values=Array.from({length:63},(_,i)=>0xffffffff-i);
+    arm(4,values);
+    const before=cpu.slice();
+    const wait=host.handle(5);
+    assert.equal(wait.reason,'wait');
+    assert.deepEqual(cpu,before);
+    assert.deepEqual([...host.completed()],[]);
+    const vtable=com.get(ptr);
+    com.put(ptr,0);
+    assert.equal(host.handle(5).reason,'invalid COM receiver');
+    com.put(ptr,vtable);
+    com.put(sp+4,other);
+    assert.equal(host.handle(5).reason,'invalid COM receiver');
+    assert.deepEqual(cpu,before);
+    values[62]=77;
+    arm(4,values);
+    const done=host.handle(5);
+    assert.deepEqual([cpu[0],cpu[4],cpu[8]],[0xffffffff,sp+260,ret]);
+    assert.equal(events[0][1][62],0xffffffff-62);
+    assert.deepEqual(events[1],['Many',values,5,{start:sp,end:sp+260},ptr]);
+    arm(3);
+    const zero=host.handle(1);
+    assert.deepEqual(events[2],['Zero',[],1,{start:sp,end:sp+8},ptr]);
+    arm(2);
+    assert.equal(host.handle(1).eax,0);
+    arm(3);
+    assert.equal(host.handle(1).reason,'invalid COM receiver');
+    assert.deepEqual(counts(),mode==='fixed'?[6,1]:[0,7]);
+    return {events,wait,done,zero,completed:host.completed()};
+  }
+  const fixed=exercise('fixed');
+  assert.deepEqual(exercise('generic'),fixed);
+  assert.deepEqual(exercise('mutable'),fixed);
+});
+
+test('COM binding cannot bypass host stack validation',()=>{
+  const {cpu,com,host,events,sp,arm,counts}=fixture('fixed');
+  arm(4);
+  cpu[4]=0x90000-259;
+  assert.throws(()=>host.handle(),/guest stack/);
+  cpu[4]=sp;
+  com.put(sp,0);
+  assert.throws(()=>host.handle(),/return PC/);
+  assert.deepEqual(counts(),[0,0]);
+  assert.deepEqual(events,[]);
+});

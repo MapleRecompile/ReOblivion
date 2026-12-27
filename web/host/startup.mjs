@@ -27,11 +27,12 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const resolve=modules && symbol==='kernel32.dll!GetProcAddress';
     const words=contract??(resolve?2:1);
     const scalar=fixed && (service===locals || service===critical) && service?.scalar?.(selector);
+    const invokeFrame=fixed && service?.dll==='@com' && service.bindFrame?.(selector);
     let counter=counters.get(symbol);
     if (!counter) counters.set(symbol,counter={count:0});
     const valid=(slot.callingConvention ?? (service && 'stdcall'))==='stdcall' &&
       (slot.stackWords ?? contract)===words;
-    return {symbol,selector,service,resolve,words,scalar,counter,valid};
+    return {symbol,selector,service,resolve,words,scalar,counter,valid,invokeFrame};
   }
   for (const item of imports) {
     const id = Number(item.stubVA);
@@ -111,16 +112,21 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const pending=reason=>({handled:false,pc,symbol,reason});
     let eax;
     if (service) {
-      const args=words ? [arg] : [];
-      for (let i=1;i<words;i++) args.push(read(esp+4+4*i));
-      const result = service.call(selector,args,thread,{start:esp,end:esp+cleanup});
+      const frame={start:esp,end:esp+cleanup};
+      let result;
+      if (binding.invokeFrame) result=binding.invokeFrame(arg,thread,frame,read);
+      else {
+        const args=words ? [arg] : [];
+        for (let i=1;i<words;i++) args.push(read(esp+4+4*i));
+        result=service.call(selector,args,thread,frame);
+      }
       if (typeof result === 'number') eax=result;
       else {
         if (result.sequence) return {sequence:result.sequence,pc,esp,thread,next,cleanup,symbol};
         if (result.pending==='io') return {...pending('io'),ready:result.ready};
         if (result.pending==='wait') return {...pending('wait'),handle:result.handle,deadline:result.deadline};
         if (result.pending) return pending(result.pending);
-        if (result.waitFor) return { ...pending('wait'), owner:result.waitFor,address:args[0] };
+        if (result.waitFor) return { ...pending('wait'), owner:result.waitFor,address:arg };
         if (result.error !== undefined) {
           if (!locals) throw Error('missing thread error state');
           locals.setError(thread,result.error);

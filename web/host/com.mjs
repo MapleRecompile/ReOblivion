@@ -85,12 +85,31 @@ export function guestCom(guest,layout) {
     for (const value of counts.values()) shared-=value;
     return shared;
   }
+  function receiver(slot,ptr) {
+    const obj=core.objects.get(ptr);
+    if (obj && obj.type===slot.type && get(ptr)===types.get(obj.type)) return obj;
+  }
+  function invoke(obj,slot,args,thread,frame,ptr) {
+    return obj.run(slot.name,args,thread,frame,ptr)??{pending:'unimplemented COM method'};
+  }
   const provider={dll:'@com',privateStubs:true,get dynamic(){return [...slots.keys()];},
     words:name=>slots.get(name)?.words,
+    // The stub signature is fixed, but receiver identity and its guest
+    // vtable must be checked anew, even when retrying a pending call.
+    bindFrame(name) {
+      const slot=slots.get(name);
+      if (slot.index<3) return; // IUnknown uses its original argument layout.
+      return (ptr,thread,frame,read)=>{
+        const obj=receiver(slot,ptr);
+        if (!obj) return {pending:'invalid COM receiver'};
+        const args=[];
+        for (let p=frame.start+8;p<frame.end;p+=4) args.push(read(p));
+        return invoke(obj,slot,args,thread,frame,ptr);
+      };
+    },
     call(name,args,thread,frame) {
-      const slot=slots.get(name), [ptr,iid,out]=args, obj=core.objects.get(ptr);
-      if (!obj || obj.type!==slot.type || get(ptr)!==types.get(obj.type))
-        return {pending:'invalid COM receiver'};
+      const slot=slots.get(name), [ptr,iid,out]=args, obj=receiver(slot,ptr);
+      if (!obj) return {pending:'invalid COM receiver'};
       if (slot.index===0) {
         if (!span(out,4,frame)) return {eax:0x80004003};
         if (!span(iid,16,frame)) { put(out,0); return {eax:0x80004003}; }
@@ -104,7 +123,7 @@ export function guestCom(guest,layout) {
       }
       if (slot.index===1) return {eax:reference(obj.identity,ptr,1)};
       if (slot.index===2) return {eax:reference(obj.identity,ptr,-1)};
-      return obj.run(slot.name,args.slice(1),thread,frame,ptr)??{pending:'unimplemented COM method'};
+      return invoke(obj,slot,args.slice(1),thread,frame,ptr);
     }};
   const apartments=new Map();
   const ole={dll:'ole32.dll',words:n=>n==='CoInitialize'?1:n==='CoUninitialize'?0:undefined,
