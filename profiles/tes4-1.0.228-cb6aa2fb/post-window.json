@@ -1815,5 +1815,10 @@
     "kind": "target-parameters",
     "sourceRva": "0x0046BAE8",
     "evidence": "The unsigned 0..24 range guard precedes PUSH ESI and an indexed jump. Index 4 at 0086BC35 queries both dimensions from virtual methods. The default returns after clearing the sixth output argument."
+  },
+  {
+    "kind": "texture-buffer",
+    "sourceRva": "0x002C9477",
+    "evidence": "Two NiDX9TextureBufferData constructors bind the same table. Confirm slot 4 returns its registered RTTI and slot 13 uses the shared color surface binder after the parent walk."
   }
 ]

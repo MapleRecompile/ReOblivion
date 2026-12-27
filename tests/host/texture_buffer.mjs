@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {dest as buffer,put,get,slot,cdecl,w,r,rt} from './stream_fixture.mjs';
+
+const renderer=buffer+128,surface=buffer+1024;
+put(buffer,0xa37610);
+cdecl(0x9c7ff0);
+cdecl(0x9c8010);
+const type=slot(buffer,4);
+assert.equal(type,0xae7088);
+assert.deepEqual([get(type),get(type+4),get(0xae6fbc),get(0xae6fc0)],
+                 [0xa377e8,0xae6fbc,0xa377d4,0]);
+put(buffer+12,surface);
+put(0xae6f94,1);
+put(0xae6f84,surface);
+// Null device: this path is valid only for the already-bound surface.
+// Stop inside the original target loop before iterating the next target.
+put(renderer+0x280,0);
+function check(parent,expected) {
+  put(type+4,parent);
+  w.enter(0x6c9473);
+  r[6]=buffer;
+  r[3]=1;
+  r[5]=renderer;
+  const sp=r[4],trace=[];
+  for (let i=0;i<40;i++) {
+    const pc=w.pc();
+    trace.push(pc);
+    if (pc===0x6c94ab || pc===0x6c94b3) break;
+    assert.equal(rt.step(1).reason,'budget',pc.toString(16));
+  }
+  assert.equal(trace.at(-1),expected?0x6c94ab:0x6c94b3);
+  assert.equal(trace.includes(0x6d2000),expected);
+  assert.equal(trace.includes(0x6c9548),expected);
+  assert.equal(r[4],sp);
+  if (expected) assert.equal(r[0]&255,1);
+}
+check(0,false);
+check(0xae6fbc,true);
+assert.equal(slot(buffer,13,0,2)&255,0);
+put(buffer+12,0);
+assert.equal(slot(buffer,13,0,1)&255,0);
+assert.equal(get(0xae6f84),surface);
+console.log('DX9 texture RTTI, parent walk and cached color target binding passed');

@@ -874,3 +874,27 @@ def texture_formats(image,graph):
     graph.sizes[table:table+92]=bytes([TABLE])*92
     for r in sorted(set(targets)):
         graph.add(r,'texture-format',pc)
+
+
+def texture_buffer(image,row,ins):
+    site=int(row['sourceRva'],16)
+    table=0x637610
+    require(site==0x2c9477 and inside(RDATA,table,64) and
+            ins(0x2d24e6)==ins(0x2d25d5)==('mov','dword ptr [esi], 0xa37610') and
+            ins(0x5c8010)==('push','0xae6fbc') and
+            verify_ni_type(image,'NiDX9TextureBufferData',ins,0x5c8010,word(image.data,table+16)-BASE)==0xae7088,
+            'bad DX9 texture buffer registration')
+    require(ins(0x5c7ff0)==('push','0') and ins(0x5c7ff2)==('push','0xa377d4') and
+            ins(0x5c7ff7)==('mov','ecx, 0xae6fbc') and ins(0x5c7ffc)==('call','0x708b40') and
+            image.data.startswith(b'NiDX92DBufferData\0',0x6377d4),'bad DX9 buffer parent')
+    require([ins(r) for r in (0x2c9473,0x2c9475,site,0x2c9480,0x2c9485,0x2c948b,
+                              0x2c949c,0x2c94a2,0x2c94a4,0x2c94a5,0x2c94a6,0x2c94a8)]==[
+        ('mov','eax, dword ptr [esi]'),('mov','ecx, esi'),('call','dword ptr [eax + 0x10]'),
+        ('cmp','eax, 0xae6fbc'),('je','0x6c9548'),('mov','eax, dword ptr [eax + 4]'),
+        ('mov','ecx, dword ptr [ebp + 0x280]'),('mov','edx, dword ptr [eax]'),
+        ('push','ebx'),('push','ecx'),('mov','ecx, eax'),('call','dword ptr [edx + 0x34]')],
+        'bad DX9 color buffer dispatch')
+    require(word(image.data,table+52)==0x6d2000 and
+            ins(0x2d2032)==('call','dword ptr [edx + 0x94]') and
+            ins(0x2d203f)==('mov','dword ptr [esi*4 + 0xae6f80], eax'),'bad color surface bind')
+    return [word(image.data,table+16)-BASE]

@@ -9,7 +9,7 @@ const groups={
   animation:'controllers blend_accum palette bone_lod morph_stream timed_offsets spline_transform controller_ticks',
   geometry:'geometry_submit component_widths additional_geometry mesh_variants skin_stream packed_stream scene_lists scene_clones property_clones extra_clones',
   streams:'reader_release mesh_factories file_version stream_registration memory_io stream_indices face_arrays facegen_stat archive_array array_elements furniture_stream',
-  effects:'material_stream particle_scene particle_data fallback_textures target_parameters d3dx_rotation fmod',
+  effects:'material_stream particle_scene particle_data fallback_textures target_parameters texture_buffer d3dx_rotation fmod',
   physics:'collision_shapes rigid_stream rigid_release list_children capsule motion_methods convex collision_visit blend_collision blend_rotation game_filter pair_listener agent_bridge agent_heap specialized_agents agent_sectors constraint_factory constraint_data simple_phantom character_proxy controller_state closest_point body_contacts world_timer mopp_query narrow_phase',
 };
 let count=0;

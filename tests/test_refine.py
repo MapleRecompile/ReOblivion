@@ -3943,6 +3943,26 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_texture_buffer(self):
+        from tools.analyze.renderer import texture_buffer
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='texture-buffer')
+        spans=[(0x2c9473,0x2c947a),(0x2c9480,0x2c948b),(0x2c948b,0x2c9492),
+               (0x2c949c,0x2c94ab),(0x2d2029,0x2d2038),(0x2d203c,0x2d2046),
+               (0x2d24dd,0x2d24f1),(0x2d25cc,0x2d25e0),(0x5c7ff0,0x5c8001),(0x5c8010,0x5c8024)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return texture_buffer(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x2d2480])
+        for at in (0x2c9479,0x2c9481,0x2c94aa,0x2d2034,0x2d24e8,0x2d25d7,0x5c8011,0x6377d4,0x637620,0x637644):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
