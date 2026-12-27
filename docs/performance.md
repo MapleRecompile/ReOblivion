@@ -451,6 +451,54 @@ ABBA 中 23/29 组更快，组内中位节省 1.20 ms。BAAB 中 26/29 组更快
 
 正式版另以 `--build build/stop-views --packed --scene-timing 120` 运行，不切换读取方式，不启用分项探针。118 个有效间隔平均 39.06 ms，P50 为 38.6 ms，P95 为 42.4 ms，最长 49.1 ms。每秒提交 25.60 次，0/118 达到 60 Hz 预算。同步执行 4599.4 ms，显式等待 7.4 ms。绘制、常量写入、提交和上传统计与两轮交替运行一致。加载期间另有两个 Node 进程运行地下路线，收益以同进程对照为准。
 
+### 对不重叠的正向 REP MOVS 使用批量复制
+
+[上节 CPU 采样](../reports/tes4-1.0.228-cb6aa2fb/scene-stop-views.json)中，`zone_006dba00` 函数位于栈顶 103 次。该区间包括 006DBB7B 和 006DBBB2 两处变长 `REP MOVSD`。原有 x86 辅助函数在至少 32 B 时尝试 `recomp_rep_bulk`，原驱动总是返回零并逐元素复制。现在普通 `--post-window` 导出时替换这一处空实现，`--no-bulk-movs` 可恢复原实现。如需复现前述旧版实验，两边都应添加 `--no-bulk-movs`。
+
+[批量复制钩子](../runtime/rep_movs.inc)仅接收正向 MOVS。按 64 位计算总字节数，检查整个源和目标区间处于客体内存且避开低 64 KiB。启用写监视、脏区记录、帧监视或出现任意重叠时，均不改动状态并返回原逐元素路径。反向、STOS 和不支持的宽度同样回退。成功时执行一次 Wasm `memory.copy`，按字节推进 ESI 和 EDI，清零 ECX。尾部的另一条 REP 仍正常执行。
+
+在 415,277 块快照上，A 为原驱动，B 为批量复制。除清单外只有 `driver.cpp` 不同。Wasm 增加 254 B。显式启用与默认构建的二进制和目标文件摘要均一致。对同一版本关闭批量复制后重建，也与原 A 逐字节相同。
+
+```sh
+.venv/bin/python -m tools.export.refine --post-window --no-bulk-movs --source generated/arena1024 --output generated/element
+.venv/bin/python -m tools.export.refine --post-window --bulk-movs --source generated/arena1024 --output generated/bulk
+./build.sh wasm --source generated/element --output build/element --cache build/obj-cache
+./build.sh wasm --source generated/bulk --output build/bulk --cache build/obj-cache
+.venv/bin/python -m unittest tests.test_rep_movs
+node tools/perf/rep_movs.mjs build/element build/bulk
+node tools/perf/scene_loops.mjs build/element build/bulk
+node tests/post_window.mjs build/bulk
+```
+
+直接调用钩子验证边界、超大计数、方向、重叠、监视与回退不改状态。另在译块 006DBB70 从每个块边界中断并恢复，7,072 种测试组合逐字节核对 CPU、客体写入区和控制流。原 1,683 次循环差分和 beaaf23 的 107 项 post-window 夹具通过。并行开发时新增的 007DED50 测试需要更晚的 AOT 覆盖，A、B 在该入口均报告未映射。因此此处的 transform_range 测试使用 beaaf23 版本。
+
+[微基准及 Chrome 逐帧测量](../reports/tes4-1.0.228-cb6aa2fb/scene-rep-movs.json)记录 6 个 Node 进程交替交换 A、B 命令行顺序。每进程预热 3 轮、计时 11 轮。每个行长按不超过 4 MiB 的最大整行数连续复制。各列为进程内中位数再取中位数，比值先在同一进程计算。
+
+| 行长 B | A ms | B ms | B ÷ A |
+|---:|---:|---:|---:|
+| 32 | 2.375 | 1.900 | 0.792 |
+| 36 | 2.303 | 1.891 | 0.806 |
+| 52 | 2.100 | 1.355 | 0.648 |
+| 64 | 2.219 | 0.913 | 0.426 |
+| 128 | 1.888 | 0.485 | 0.257 |
+| 256 | 1.850 | 0.295 | 0.163 |
+| 1024 | 1.779 | 0.153 | 0.089 |
+| 4096 | 1.791 | 0.140 | 0.077 |
+| 65536 | 1.757 | 0.101 | 0.058 |
+
+两次 Chrome 159 无头 WebGPU 640×480 角色创建测试各 120 帧。临时对照模块仅在第 2 帧统计实际钩子请求，此帧不计入对照。两轮在该帧均批量复制 14,342 次、3,204,328 B，STOS 回退 225 次。不统计不足 32 B 的逐元素复制。其中至少 16 KiB 的 24 次复制合计 2,064,312 B，占批量字节数的 64.4%。其余帧不更新这些计数器。A 和 B 在同一 Wasm 实例中按组交替，A 直接返回零，B 调用正式钩子。第 4 至 119 帧组成 29 个四帧组。每轮均有并行 Node 路线或构建负载。
+
+| 次序 | 方式 | 间隔数 | 平均 ms | P95 ms | 最长 ms | Present/秒 |
+|---|---|---:|---:|---:|---:|---:|
+| ABBA | A | 58 | 45.17 | 50.5 | 51.8 | 22.14 |
+| ABBA | B | 58 | 43.28 | 48.9 | 54.6 | 23.10 |
+| BAAB | A | 58 | 44.46 | 50.0 | 50.3 | 22.49 |
+| BAAB | B | 58 | 43.16 | 49.5 | 55.8 | 23.17 |
+
+ABBA 中 24/29 组更快，组内中位节省 1.55 ms。BAAB 中 21/29 组更快，组内中位节省 2.50 ms。每轮有 63,720 次可编程绘制和 6,291 次提交。只在首尾检查像素，统计的是提交间隔。合并两轮共 45/58 组更快，平均提交间隔缩短 3.56%。两次最长间隔均增加，全部配对间隔仍超过 16.67 ms。
+
+正式 B 另以 `--build build/fps-movs/f --packed --scene-timing 120` 运行，不切换执行方式，无临时计数器。118 个有效间隔平均 39.74 ms，P50 为 39.3 ms，P95 为 42.2 ms，最长 48.4 ms。每秒提交 25.16 次，0/118 达到 60 Hz 预算。同步执行 4677.1 ms，显式等待 9.2 ms。绘制、常量写入、提交和上传统计与两轮交替运行一致。另有 Node 路线回放并行，性能差值以同进程对照为准。
+
 ### 可编程绘制复用同一管线的材质绑定
 
 `--scene-timing 120` 的 63,720 条可编程绘制中，旧实现创建了 30,029 个绑定组。每条管线只保留最后一次绑定，切换 A → B → A 需要再次向 WebGPU 创建同样的对象。新实现在管线内依次按纹理视图和采样器对象查询，常量缓冲区和布局由管线固定，动态偏移仍逐次传入。视图包含 mip 范围，采样器包含寻址和过滤方式。缓存使用弱键，整个渲染器每新增 1,024 个组合便丢弃查找表，各管线原有的末次绑定仍可用。
