@@ -1,14 +1,22 @@
-// Isolated, in-memory stream staging. A successful close publishes a
-// candidate, not a durable save. No host or game mount is consulted.
+// Isolated stream staging. An optional commit hook must succeed before
+// close can publish the candidate. Never consult an asset mount.
 import {saveLeaf} from './profile.mjs';
 
-export function saveVolume({maxBytes=64*1024*1024,clock=Date.now}={}) {
+export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],commit}={}) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes<1 || maxBytes>0x7fffffff)
     throw RangeError('invalid save quota');
   const files=new Map(),active=new Set(),empty=new Map();
   let used=0;
   const keyOf=path=>saveLeaf(path)?.toLowerCase();
   const lookup=path=>empty.get(keyOf(path))??files.get(keyOf(path));
+  for (const row of initial) {
+    const key=keyOf(row.path);
+    if (!key || files.has(key) || !Number.isSafeInteger(row.modifiedMs) ||
+        !(row.bytes instanceof Uint8Array) || !row.bytes.length || used+row.bytes.length>maxBytes)
+      throw Error('invalid restored save');
+    files.set(key,{leaf:saveLeaf(row.path),bytes:new Uint8Array(row.bytes),modifiedMs:row.modifiedMs});
+    used+=row.bytes.length;
+  }
   function create(path) {
     const leaf=saveLeaf(path);
     if (!leaf) throw Error('invalid save path');
@@ -16,6 +24,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now}={}) {
     if (active.has(key)) return;
     active.add(key);
     let buffer=new Uint8Array(0),size=0,failed=false,closed=false;
+    let prepared;
     function finish() {
       if (closed) throw Error('closed save');
       active.delete(key);
@@ -27,6 +36,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now}={}) {
       write(at,bytes) {
         if (closed || !Number.isSafeInteger(at) || at<0 || !(bytes instanceof Uint8Array))
           throw Error('invalid save write');
+        if (prepared) throw Error('save commit in progress');
         if (failed) return false;
         if (!bytes.length) return true;
         const end=at+bytes.length;
@@ -47,7 +57,15 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now}={}) {
         if (closed) throw Error('closed save');
         return buffer.slice(at,Math.min(size,at+n));
       },
+      prepare() {
+        if (closed || prepared) throw Error('invalid save prepare');
+        if (!commit || !size || failed) return;
+        prepared={leaf,bytes:buffer.slice(0,size),modifiedMs:clock()};
+        return Promise.resolve().then(()=>commit({...prepared,bytes:prepared.bytes.slice()}))
+          .then(()=>{prepared.done=true;});
+      },
       close() {
+        if (commit && size && !failed && !prepared?.done) throw Error('uncommitted save');
         finish();
         if (failed) {empty.delete(key);return false;}
         // The guest CRT creates, closes, and reopens the empty file in
@@ -59,7 +77,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now}={}) {
         empty.delete(key);
         const previous=files.get(key);
         used+=size-(previous?.bytes.length??0);
-        files.set(key,{leaf,bytes:buffer.slice(0,size),modifiedMs:clock()});
+        files.set(key,prepared??{leaf,bytes:buffer.slice(0,size),modifiedMs:clock()});
         return true;
       },
       abort() {finish();empty.delete(key);}

@@ -129,6 +129,16 @@ export function readFiles(guest,profile={},process,sync) {
     }
     const file=handles.get(h);
     if (!file) return {eax:name==='GetFileSize'||name==='SetFilePointer'?invalid:0,error:6};
+    if (file.saving) {
+      const task=file.saving;
+      if (name!=='CloseHandle' || task.thread!==thread || task.sp!==frame?.start) return {eax:0,error:32};
+      if (!task.done) return {pending:'io',ready:task.ready};
+      if (task.error) {
+        handles.delete(h);
+        file.writer.abort();
+        return {eax:0,error:task.error};
+      }
+    }
     if (file.io && name!=='ReadFile') return {pending:'file busy'};
     switch (name) {
       case 'GetFileType': return {eax:1};
@@ -202,6 +212,17 @@ export function readFiles(guest,profile={},process,sync) {
         return {eax:file.pos};
       }
       case 'CloseHandle':
+        if (file.writer && file.dirty && !file.saving) {
+          const pending=file.writer.prepare();
+          if (pending) {
+            const task=file.saving={thread,sp:frame?.start};
+            task.ready=pending.then(()=>{task.done=true;},e=>{
+              task.error=e?.name==='QuotaExceededError'?112:e?.name==='SaveConflict'?32:5;
+              task.done=true;
+            });
+            return {pending:'io',ready:task.ready};
+          }
+        }
         if (file.source!==undefined) mount.close(file.source);
         handles.delete(h);
         if (file.writer) {
