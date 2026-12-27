@@ -2779,5 +2779,18 @@
       ["0x00658CC0", "0x00465C9A", 39, [0, 12]]
     ],
     "sha256": "efbd23caf608240bc46c882fcf3a9e9e57b5ddbafac3b529217224ffdb2dfa38"
+  },
+  {
+    "kind": "shader-property-slots",
+    "evidence": "The ambush dispatch at 0085D1F2 selects GeometryDecalShaderProperty slot 23. Verify that property, its two base tables, and particle, bolt and water properties against NiRTTI and the shared pass dispatch.",
+    "tables": [
+      ["0x0065A6C8", "0x0048042C", 26, [0, 1, 6, 23]],
+      ["0x0065AE30", "0x00488586", 26, [0, 1, 6, 23]],
+      ["0x0065B0B8", "0x0048B249", 26, [0, 1, 6, 12, 22, 23]],
+      ["0x0065BDD0", "0x00498029", 26, [0, 1, 6, 12, 22, 23]],
+      ["0x0065F130", "0x00505486", 26, [0, 1, 6, 12, 23]],
+      ["0x0065F2B8", "0x0050B7B8", 26, [0, 1, 6, 12, 23]]
+    ],
+    "sha256": "289326bd8e3d50bc2f2decc96e4b99290496dcd10e749c11f9bc69564fd75b85"
   }
 ]

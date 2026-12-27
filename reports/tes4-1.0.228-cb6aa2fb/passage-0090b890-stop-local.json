@@ -1,0 +1,146 @@
+{
+  "mode": "Node, simulated display, private ESS, 1.0.228",
+  "wasmSha256": "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
+  "firstWasmSha256": "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
+  "first": {
+    "sceneSwaps": 3437,
+    "stages": [
+      {
+        "n": 2206,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 2632,
+        "cg": 20,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 1096,
+    "sampleMs": 77518.6,
+    "playsSinceCheckpoint": 113,
+    "musicPackets": 137,
+    "nonSilentPlays": 109,
+    "oneShotsSinceAmbush": 0,
+    "lastGuardPositions": [
+      [
+        28,
+        2185,
+        -642
+      ],
+      [
+        43,
+        2264,
+        -642
+      ],
+      [
+        45,
+        1970,
+        -642
+      ],
+      [
+        23,
+        2085,
+        -642
+      ]
+    ]
+  },
+  "continued": {
+    "sceneSwaps": 743,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 149,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 514,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 550,
+        "cg": 23,
+        "mq": 10
+      },
+      {
+        "n": 596,
+        "cg": 24,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 600,
+    "sampleMs": 60417.98,
+    "playsSinceCheckpoint": 447,
+    "musicPackets": 58,
+    "nonSilentPlays": 404,
+    "oneShotsSinceAmbush": 127,
+    "lastGuardPositions": [
+      [
+        -111,
+        3247,
+        -780
+      ],
+      [
+        -40,
+        3159,
+        -834
+      ],
+      [
+        -23,
+        3055,
+        -825
+      ],
+      [
+        85,
+        2208,
+        -642
+      ]
+    ]
+  },
+  "positionDelta": 0.07121,
+  "quicksaveReadBytes": 642081,
+  "backupBytes": 640369,
+  "newAutosaveBytes": 662661,
+  "backupMatches": true,
+  "quickUnchanged": true,
+  "rotationSwap": 633,
+  "walkPolls": 465,
+  "waypoints": 10,
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x90b890",
+    "site": "0x90b890",
+    "esp": "0x51ff2b8",
+    "thread": 1,
+    "registers": [
+      "0x51ff2f8",
+      "0x14d2b148",
+      "0xa5f2b8",
+      "0x106e5050",
+      "0x51ff2b8",
+      "0x14d2b148",
+      "0x14d2aec0",
+      0
+    ],
+    "siteRva": "0x50b890",
+    "candidates": [
+      {
+        "ptr": "0x14d2b148",
+        "base": "0xa5f2b8",
+        "offset": 92
+      }
+    ]
+  },
+  "stack": [
+    "0x85d1f5",
+    "0x14d2aec0",
+    63,
+    "0x51ff2f8"
+  ]
+}

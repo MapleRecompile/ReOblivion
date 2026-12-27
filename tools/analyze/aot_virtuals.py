@@ -515,3 +515,26 @@ def scene_slots(image,rows,ins):
             digest.update(image.data[target:target+16])
             entries.setdefault(target,p)
     return entries,digest.hexdigest()
+
+
+def shader_property_slots(image,rows,ins):
+    from tools.analyze.renderer import verify_ni_type
+    entries,digest=scene_slots(image,rows,ins)
+    require([ins(p) for p in (0x45d1e5,0x45d1e6,0x45d1e7,0x45d1e8,0x45d1f2,0x45d1f5)]==[
+        ('push','eax'),('push','ecx'),('push','esi'),('mov','ecx, ebp'),
+        ('call','dword ptr [edx + 0x5c]'),('test','eax, eax')],'changed shader pass call')
+    classes=[
+        ('BSShaderLightingProperty',0x5dce70,0x4804a0,0x488460),
+        ('BSShaderProperty',0x5dcf10,0x488450,0x488460),
+        ('ParticleShaderProperty',0x5dcf60,0x48b4d0,0x48b670),
+        ('BoltShaderProperty',0x5dd140,0x498240,0x498bd0),
+        ('WaterShaderProperty',0x5dd550,0x5054d0,0x505620),
+        ('GeometryDecalShaderProperty',0x5dd590,0x50b7d0,0x50b890)]
+    require(len(rows)==len(classes),'missing shader property')
+    for (table,_,size,slots),(name,init,getter,render) in zip(rows,classes):
+        t=int(table,16)
+        require(size==26 and {1,23}.issubset(slots) and
+                [word(image.data,t+4*i)-BASE for i in (1,23)]==[getter,render],
+                'wrong shader property slot')
+        verify_ni_type(image,name,ins,init,getter)
+    return entries,digest

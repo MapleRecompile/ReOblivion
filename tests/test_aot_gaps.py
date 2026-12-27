@@ -330,6 +330,16 @@ class GapScan(unittest.TestCase):
             data=bytearray(image.data)
             data[at]^=16
             self.assertNotEqual(scene_slots(SimpleNamespace(data=data),tables,ins)[1],digest)
+        from tools.analyze.aot_virtuals import shader_property_slots
+        prop=next(b for b in json.loads((pe.CONFIG/'post-window.json').read_bytes())
+                  if b['kind']=='shader-property-slots')
+        entries,digest=shader_property_slots(image,prop['tables'],ins)
+        self.assertEqual(len(entries),29)
+        self.assertEqual(digest,prop['sha256'])
+        self.assertFalse(set(entries)-set(starts))
+        for at in (0x45d1f2,0x50b7b8,0x5dd595):
+            with self.subTest(site=at),self.assertRaises(ValueError):
+                shader_property_slots(image,prop['tables'],lambda r:('nop','') if r==at else ins(r))
         self.assertEqual(len(methods),36)
         self.assertFalse(methods-set(starts))
 

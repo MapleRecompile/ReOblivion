@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "a1bc9f5281b6f4d91ba117877680186478e7056b095e3b610ff5628a3871d9bc",
+  "sourceMapSha256": "2da385c9e56c6685e05be16ac5866d420d50ac089c9f905b723a4bab5121df57",
   "totals": {
-    "blocks": 413125,
+    "blocks": 413327,
     "directEdgeGaps": 0,
-    "indirectSites": 30182,
+    "indirectSites": 30187,
     "traps": 10,
     "resumableCpuQueries": 449,
     "guardedSwitchesWithGaps": 0,
@@ -14,20 +14,20 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
-    "tablesWithGaps": 390,
-    "missingVirtualCandidates": 1001,
+    "tablesWithGaps": 384,
+    "missingVirtualCandidates": 972,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 102,
-      "targets": 100,
-      "mapped": 100
+      "reports": 103,
+      "targets": 101,
+      "mapped": 101
     },
     "switchPreflight": {},
     "virtualPreflight": {
       "inside-instruction": 8,
       "split-required": 1,
-      "review-table": 990,
+      "review-table": 961,
       "review-code": 1,
       "conflict": 1
     },
@@ -739,9 +739,16 @@
       "reports": [
         "passage-switch-stop-local.json"
       ]
+    },
+    {
+      "target": "0x0090B890",
+      "status": "mapped",
+      "reports": [
+        "passage-0090b890-stop-local.json"
+      ]
     }
   ],
-  "wasmSha256": "49b01ef89b0e72f2cd17b769d08606b80d827f41e2a5d1f59fd90138b21dc1b6",
+  "wasmSha256": "bb7ea311bee28929a33cdbace23df202eea5ba7eb9df00e40b11a76f4eaf662e",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -807,6 +814,7 @@
     "6e55de96e913db9d95401d7f621515604cf520da4e38732d72ecaa8a78a593ff",
     "e92590729e05b43b1a66c5e1259fec6cf71c78316f7beff12122037023097f8f",
     "3850fa15b40b83072fd5f5fb752c06a539b1c34dc440a09042795b2b7cbb8583",
+    "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
     "4276f6044f950eba84b41039443a44610f67def72a0fa2000b1bb5ad6918b63e",
     "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",
     "b258dd7b4f7da77040d1a516985caca0db442e73158c8ef19f98daf5a0588084",
