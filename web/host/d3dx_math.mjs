@@ -1,6 +1,7 @@
 // D3DX9 uses row vectors and row-major storage. Inputs and outputs are
 // unaligned guest floats. Use a scratch view to reinterpret argument bits.
 export const mathWords=new Map([['D3DXMatrixRotationYawPitchRoll',4],['D3DXMatrixTranspose',2],
+  ['D3DXMatrixMultiply',3],['D3DXMatrixInverse',3],
   ['D3DXVec3TransformNormal',3],['D3DXVec3TransformCoord',3],['D3DXVec3Normalize',2]]);
 
 export function mathImports(view) {
@@ -10,6 +11,43 @@ export function mathImports(view) {
     return bits.getFloat32(0,true);
   }
   const scratch=new Uint32Array(16);
+  const product=new Float32Array(scratch.buffer);
+  const augmented=new Float64Array(32);
+  function invert(out,det,p) {
+    // Gauss-Jordan on [M | I] with partial pivoting. Delay publication
+    // until all pivots succeeded, including when out and p are identical.
+    for (let r=0;r<4;r++) for (let c=0;c<4;c++) {
+      augmented[8*r+c]=view.getFloat32(p+16*r+4*c,true);
+      augmented[8*r+4+c]=+(r===c);
+    }
+    let determinant=1;
+    for (let i=0;i<4;i++) {
+      const row=8*i;
+      let pivot=row;
+      for (let j=row+8;j<32;j+=8)
+        if (Math.abs(augmented[j+i])>Math.abs(augmented[pivot+i])) pivot=j;
+      const scale=augmented[pivot+i];
+      if (scale===0) return 0;
+      if (pivot!==row) {
+        determinant=-determinant;
+        for (let k=0;k<8;k++) {
+          const value=augmented[row+k];
+          augmented[row+k]=augmented[pivot+k];
+          augmented[pivot+k]=value;
+        }
+      }
+      determinant*=scale;
+      for (let k=0;k<8;k++) augmented[row+k]/=scale;
+      for (let j=0;j<32;j+=8) {
+        if (j===row) continue;
+        const factor=augmented[j+i];
+        for (let k=0;k<8;k++) augmented[j+k]-=factor*augmented[row+k];
+      }
+    }
+    if (det) view.setFloat32(det,determinant,true);
+    for (let i=0;i<16;i++) view.setFloat32(out+4*i,augmented[8*(i>>2)+4+(i&3)],true);
+    return out;
+  }
   function writable(p,n,frame) {
     return p>=65536 && p+n<=view.byteLength && (!frame || p+n<=frame.start || p>=frame.end);
   }
@@ -47,6 +85,26 @@ export function mathImports(view) {
       return out;
     }
     if (!writable(out,64,frame)) return 0;
+    if (name==='D3DXMatrixMultiply') {
+      if (a<65536 || a+64>view.byteLength || b<65536 || b+64>view.byteLength) return 0;
+      for (let i=0;i<16;i+=4) {
+        const row=a+4*i;
+        const x=view.getFloat32(row,true),y=view.getFloat32(row+4,true);
+        const z=view.getFloat32(row+8,true),w=view.getFloat32(row+12,true);
+        for (let j=0;j<4;j++) {
+          const col=b+4*j;
+          product[i+j]=x*view.getFloat32(col,true)+y*view.getFloat32(col+16,true)+
+                       z*view.getFloat32(col+32,true)+w*view.getFloat32(col+48,true);
+        }
+      }
+      for (let i=0;i<16;i++) view.setFloat32(out+4*i,product[i],true);
+      return out;
+    }
+    if (name==='D3DXMatrixInverse') {
+      if (b<65536 || b+64>view.byteLength ||
+          (a && (!writable(a,4,frame) || (a<out+64 && out<a+4)))) return 0;
+      return invert(out,a,b);
+    }
     if (name==='D3DXMatrixTranspose') {
       if (a<65536 || a+64>view.byteLength) return 0;
       // 008958D3 uses the same pointer for both arguments. Preserve all

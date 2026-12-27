@@ -105,3 +105,38 @@ test('coordinate transform includes translation and divides by the fourth compon
   assert.equal(call(name,[out,out,m],{start:out+8,end:out+16}),0);
   assert.deepEqual(mem,before);
 });
+
+const multiply='D3DXMatrixMultiply',inverse='D3DXMatrixInverse';
+test('row-major multiplication preserves order with either operand overlapping the output',()=>{
+  const {call,read,write,mem}=fixture();
+  const b=out+80;
+  for (const target of [out,out+4,b,b-4]) {
+    write(out,[1,0,0,0, 0,1,0,0, 0,0,1,0, 2,3,4,1]);
+    write(b,[0,2,0,0, -3,0,0,0, 0,0,4,0, 1,1,1,1]);
+    assert.equal(call(multiply,[target,out,b]),target);
+    close(read(target,16),[0,2,0,0, -3,0,0,0, 0,0,4,0, -8,5,17,1]);
+  }
+  const before=mem.slice();
+  assert.equal(call(multiply,[out,0,b]),0);
+  assert.equal(call(multiply,[out,b,mem.length-63]),0);
+  assert.deepEqual(mem,before);
+});
+
+test('inverse pivots rows and preserves all outputs on singular or invalid inputs',()=>{
+  const {call,read,write,mem}=fixture();
+  const a=out+80,det=out+160;
+  const m=[0,2,0,0, 3,0,0,0, 0,0,4,1, 0,0,6,2];
+  write(a,m);
+  assert.equal(call(inverse,[a,det,a]),a);
+  close(read(det,1),[-12]);
+  close(read(a,16),[0,1/3,0,0, 1/2,0,0,0, 0,0,1,-.5, 0,0,-3,2]);
+  assert.equal(call(inverse,[out,0,a]),out);
+  close(read(out,16),m);
+  write(a,m.slice(0,4).concat(m.slice(0,4),m.slice(8)));
+  const before=mem.slice();
+  assert.equal(call(inverse,[out,det,a]),0);
+  assert.equal(call(inverse,[out,det,out],{start:det+2,end:det+8}),0);
+  assert.equal(call(inverse,[out,out+60,out]),0);
+  assert.equal(call(inverse,[out,det,mem.length-63]),0);
+  assert.deepEqual(mem,before);
+});
