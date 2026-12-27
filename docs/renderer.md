@@ -761,8 +761,22 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 
 [状态 0 模拟加载](../reports/tes4-1.0.228-cb6aa2fb/controller-entry-local-trace.json)在 007EB879 调用表 00A4DC70 偏移 4 的 008329B0。[接触点测试](../tests/host/closest_point.mjs)检查第一个结果、距离减小、相等、增大、负值和 NaN。接受记录时两个 16 B 向量一起复制，阈值与距离同步更新。
 
-### 当前停止点
+### 最近接触点构建的停止点
 
-最近接触点构建的 374,415 个基本块分布在 338 个分派单元。[模拟加载](../reports/tes4-1.0.228-cb6aa2fb/closest-point-local-trace.json)使用原版 1.0.228 和 Check.esp，禁用部分世界特效。呈现计数从 212 增至 316，7 次表面复制都有有效源和目标，未记录纹理分配失败。线程 1 到达 00828C57，经表 00A483C4 偏移 4 调用 007A2BA0，返回点 00828C5A。下一步要核对该表在 007A28FA、007A2972 的两处引用及传入的接触记录。
+最近接触点构建的 374,415 个基本块分布在 338 个分派单元。[模拟加载](../reports/tes4-1.0.228-cb6aa2fb/closest-point-local-trace.json)使用原版 1.0.228 和 Check.esp，禁用部分世界特效。呈现计数从 212 增至 316，7 次表面复制都有有效源和目标，未记录纹理分配失败。线程 1 到达 00828C57，经表 00A483C4 偏移 4 调用 007A2BA0，返回点 00828C5A。
 
 [同一 Wasm 的 Chrome WebGPU 测试](../reports/tes4-1.0.228-cb6aa2fb/closest-point-streamed.json)验证了前 16 个加载帧。使用本地 HTTP，单次 Range 最大 128 KiB。加载阶段 7,363 ms 内到达 11,145,567 B，100 ms 窗口峰值 320 KiB，1 s 窗口峰值 2,118,144 B。模拟呈现计数与浏览器加载样本不能用于计算实际游玩帧率，也不能替代公网 R2 测试。
+
+### 刚体接触、定时偏移和矩阵设置
+
+[刚体接触测试](../tests/host/body_contacts.mjs)核对 007A28D0 的构造和 007A2950 的销毁。接触记录保留根形状指针和叶节点编号，同一刚体只增加一次引用。槽 2 清空三个并行数组并释放引用，重复清空安全。球形碰撞体分别验证了类型 1 和低 6 位层号 0x14 的记录路径。
+
+[刚体收集器构建](../reports/tes4-1.0.228-cb6aa2fb/body-contacts-local-trace.json)在 0053F051 停止。根据映射表和分派测试确定跳转位置为 0053F04A，报告的 jumpSite 来自静态分析。原版在读出字节映射后先保存 EDI，再按 EAX 跳转。此前的通用规则要求两条指令相邻。[定时偏移测试](../tests/host/timed_offsets.mjs)固定线程局部随机种子，逐个验证 -1 到 12 的映射、非法索引及计时器未到期的路径。
+
+[修复跳转后的模拟加载](../reports/tes4-1.0.228-cb6aa2fb/timed-offsets-local-trace.json)经 00974C68 请求 D3DXMatrixRotationYawPitchRoll。[只实现旋转的同一 Wasm](../reports/tes4-1.0.228-cb6aa2fb/rotation-only-local-trace.json)继续经 00974C44 请求 D3DXMatrixTranspose。按 [D3DX 的旋转约定](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dxmatrixrotationyawpitchroll)，行向量依次绕 Z、X、Y 轴旋转。宿主以双精度计算后写回单精度，未验证与微软库逐位相同。[原版函数测试](../tests/host/d3dx_rotation.mjs)经 00895820 调用两项导入，在同一地址转置，将矩阵复制到指定槽，越界索引不调用导入。
+
+### 世界计时器
+
+[矩阵构建](../reports/tes4-1.0.228-cb6aa2fb/matrix-pair-local-trace.json)在 007BFD11 经 00A4B8C4 槽 3 请求 007C71E0。[世界计时器测试](../tests/host/world_timer.mjs)使用原版模拟对象，检查时间达到 63 时起点移回 33，事件和时间步一起平移，步长和倒数保持一致。用例没有活动模拟岛。
+
+[计时器构建](../reports/tes4-1.0.228-cb6aa2fb/world-timer-local-trace.json)已越过该调用，进入粒子发射器更新。0076586B 通过 NiBoolInterpolator 表 00A43D00 偏移 0xB0 调用 00787FF0，返回点 00765871。两次构建各有配套的 [Chrome 加载间隔和接收量](performance.md#逐帧加载和分块接收)。

@@ -28,7 +28,8 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('overlap', True, True), ('mopp', True, True), ('queries', True, True),
                                      ('bc3', True, True), ('texture-reserve', True, True),
                                      ('character-proxy', True, True), ('proxy-contacts', True, True),
-                                     ('closest-point', True, True)]:
+                                     ('closest-point', True, True), ('matrix-pair', True, True),
+                                     ('world-timer', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -119,6 +120,43 @@ class LoadingTraceTests(unittest.TestCase):
                 self.assertEqual((stop['copies'], len(stop['reads'])), (7, 7))
                 self.assertTrue(all(r['source'] and r['destination'] and not r['result']
                                     for r in stop['reads']))
+
+    def test_timed_offsets_and_matrix_path(self):
+        def checkpoint(stage):
+            report=json.loads((REPORT/f'{stage}-local-trace.json').read_bytes())
+            self.assertEqual(report['stop']['copies'],7)
+            self.assertTrue(all(not x['result'] for x in report['stop']['reads']))
+            return report
+        jump=checkpoint('body-contacts')['stop']
+        self.assertEqual((jump['jumpSite'],jump['pc']),('0x53f04a','0x53f051'))
+        self.assertNotIn('returnPC',jump)
+        browser=recorded('matrix-pair')
+        check_loading_samples(browser['menuFrame']['loading'])
+        for stage,method,site,ret in [
+            ('timed-offsets','RotationYawPitchRoll','0x974c68','0x8958cb'),
+            ('rotation-only','Transpose','0x974c44','0x8958d8'),
+        ]:
+            report=checkpoint(stage)
+            self.assertEqual(report['wasmSha256'],browser['engine']['wasmSha256'])
+            stop=report['stop']
+            self.assertEqual((stop['reason'],stop['symbol'],stop['site'],stop['returnPC']),
+                             ('unimplemented','d3dx9_27.dll!D3DXMatrix'+method,site,ret))
+        final=checkpoint('matrix-pair')
+        self.assertEqual(final['wasmSha256'],browser['engine']['wasmSha256'])
+        stop=final['stop']
+        self.assertEqual((stop['pc'],stop['returnPC']),('0x7c71e0','0x7bfd14'))
+        slot=stop['candidates'][0]
+        self.assertEqual((slot['base'],slot['offset']),('0xa4b8c4',12))
+
+    def test_world_timer_capture(self):
+        browser=recorded('world-timer')
+        check_loading_samples(browser['menuFrame']['loading'])
+        report=json.loads((REPORT/'world-timer-local-trace.json').read_bytes())
+        self.assertEqual(report['wasmSha256'],browser['engine']['wasmSha256'])
+        stop=report['stop']
+        self.assertEqual((stop['pc'],stop['returnPC']),('0x787ff0','0x765871'))
+        slot=stop['candidates'][0]
+        self.assertEqual((slot['base'],slot['offset']),('0xa43d00',176))
 
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
