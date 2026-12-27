@@ -843,6 +843,31 @@ class LoadingTraceTests(unittest.TestCase):
             self.assertEqual(event['bytes'],event['requested'])
             self.assertEqual(int(event['bytes'],0),131072)
 
+    def test_autosave_close_after_backpatch(self):
+        trace=json.loads((REPORT/'autosave-closed-local.json').read_bytes())
+        self.assertEqual((trace['reason'],trace['swaps']),('race done collected',120))
+        self.assertEqual(trace['saveStats'],dict(files=1,writers=0,used='0x9ca26'))
+        io=trace['saveIO']
+        empty,*chunks,seek,patch,close=io['events']
+        self.assertEqual(empty['op'],'CloseHandle')
+        self.assertEqual(len(chunks),6)
+        self.assertTrue(chunks[0]['tes4Signature'])
+        size=0
+        for e in chunks:
+            self.assertEqual(e['op'],'WriteFile')
+            self.assertEqual(e['handle'],trace['saveOpens'][2]['result'])
+            self.assertEqual(int(str(e['at']),0),size)
+            self.assertEqual(e['result'],1)
+            self.assertEqual(e['requested'],e['bytes'])
+            size+=int(str(e['bytes']),0)
+        self.assertEqual(size,int(trace['saveStats']['used'],0))
+        self.assertEqual((seek['op'],seek['at'],seek['result']),('SetFilePointer',hex(size),'0x2407c'))
+        self.assertEqual((patch['op'],patch['at'],patch['bytes'],patch['result']),('WriteFile',seek['result'],8,1))
+        self.assertEqual((io['writes'],int(io['accepted'],0)),(7,size+8))
+        self.assertEqual((close['op'],close['at'],close['result']),('CloseHandle','0x24084',1))
+        for e in (seek,patch,close):
+            self.assertEqual(e['handle'],chunks[0]['handle'])
+
     def test_autosave_path_and_header(self):
         def trace(name):
             return json.loads((REPORT/f'{name}-local.json').read_bytes())

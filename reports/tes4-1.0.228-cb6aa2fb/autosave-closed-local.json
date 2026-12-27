@@ -1,0 +1,1493 @@
+{
+  "wasmSha256": "ab79ce50fa56474532b1ae3cf6c81ec3db04343116c53529afaba11d1e8bc4af",
+  "reason": "race done collected",
+  "simulatedReadbacks": [
+    {
+      "width": 256,
+      "height": 256,
+      "format": 22,
+      "mip": 0
+    }
+  ],
+  "saveIO": {
+    "writes": 7,
+    "accepted": "0x9ca2e",
+    "events": [
+      {
+        "handle": "0x62000030",
+        "at": 0,
+        "result": 1,
+        "op": "CloseHandle"
+      },
+      {
+        "handle": "0x62000034",
+        "at": 0,
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "tes4Signature": true,
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x20000",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x40000",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x60000",
+        "result": 1,
+        "requested": "0x20000",
+        "bytes": "0x20000",
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x80000",
+        "result": 1,
+        "requested": "0x1c000",
+        "bytes": "0x1c000",
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x9c000",
+        "result": 1,
+        "requested": 2598,
+        "bytes": 2598,
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x9ca26",
+        "result": "0x2407c",
+        "op": "SetFilePointer"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x2407c",
+        "result": 1,
+        "requested": 8,
+        "bytes": 8,
+        "op": "WriteFile"
+      },
+      {
+        "handle": "0x62000034",
+        "at": "0x24084",
+        "result": 1,
+        "op": "CloseHandle"
+      }
+    ]
+  },
+  "saveStats": {
+    "used": "0x9ca26",
+    "files": 1,
+    "writers": 0
+  },
+  "saveOpens": [
+    {
+      "swap": 81,
+      "extension": "ess",
+      "access": "0xc0000000",
+      "creation": 3,
+      "result": "0xffffffff"
+    },
+    {
+      "swap": 81,
+      "extension": "ess",
+      "access": "0x40000000",
+      "creation": 2,
+      "result": "0x62000030"
+    },
+    {
+      "swap": 81,
+      "extension": "ess",
+      "access": "0xc0000000",
+      "creation": 3,
+      "result": "0x62000034"
+    }
+  ],
+  "race": {
+    "states": [
+      {
+        "n": 1,
+        "cursor": [
+          311,
+          231
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 8,
+        "cursor": [
+          320,
+          240
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 9,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 10,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 11,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 12,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 13,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 14,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 15,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 16,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 17,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 18,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 19,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 20,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 21,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 22,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 23,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 24,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      }
+    ],
+    "callbacks": [
+      {
+        "pc": "0x5b4060",
+        "caller": "0x575c29",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5bd760",
+        "caller": "0x575ac0",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4990",
+        "caller": "0x576983",
+        "arg": 114
+      },
+      {
+        "pc": "0x5b4060",
+        "caller": "0x575c29",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      },
+      {
+        "pc": "0x5bd760",
+        "caller": "0x575ac0",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      }
+    ],
+    "bound": [
+      1,
+      2,
+      10,
+      20,
+      21,
+      90
+    ],
+    "playerMatchesKey": true,
+    "done": [
+      {
+        "n": 25,
+        "cursor": [
+          175,
+          74
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046
+        ],
+        "registered": [
+          1004,
+          1036
+        ],
+        "closeFlag": 0
+      },
+      {
+        "n": 29,
+        "cursor": [
+          254,
+          401
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046
+        ],
+        "registered": [
+          1004,
+          1036
+        ],
+        "closeFlag": 0
+      },
+      {
+        "n": 32,
+        "cursor": [
+          254,
+          401
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046,
+          1001
+        ],
+        "registered": [
+          1001,
+          1004,
+          1036
+        ],
+        "closeFlag": 0,
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 42,
+        "cursor": [
+          254,
+          401
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046,
+          1001
+        ],
+        "registered": [
+          1001,
+          1004,
+          1036
+        ],
+        "closeFlag": 0,
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 47,
+        "cursor": [
+          320,
+          264
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046,
+          1001
+        ],
+        "registered": [
+          1001,
+          1004,
+          1036
+        ],
+        "closeFlag": 0,
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 50,
+        "cursor": [
+          320,
+          264
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046,
+          1001
+        ],
+        "registered": [
+          1001,
+          1004,
+          1036
+        ],
+        "closeFlag": 0,
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 51,
+        "cursor": [
+          320,
+          264
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046,
+          1001
+        ],
+        "registered": [
+          1001,
+          1004,
+          1036
+        ],
+        "closeFlag": 0,
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 52,
+        "cursor": [
+          320,
+          264
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046
+        ],
+        "registered": [
+          1004,
+          1036
+        ],
+        "closeFlag": 0
+      },
+      {
+        "n": 53,
+        "cursor": [
+          320,
+          264
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046
+        ],
+        "registered": [
+          1004,
+          1036
+        ],
+        "closeFlag": 1
+      },
+      {
+        "n": 54,
+        "cursor": [
+          158,
+          428
+        ],
+        "menus": [
+          1004,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046
+        ],
+        "registered": [
+          1004
+        ],
+        "closeFlag": 1
+      },
+      {
+        "n": 55,
+        "cursor": [
+          206,
+          428
+        ],
+        "menus": [
+          1004,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046
+        ],
+        "registered": [
+          1004
+        ],
+        "closeFlag": 1
+      },
+      {
+        "n": 65,
+        "cursor": [
+          206,
+          428
+        ],
+        "menus": [
+          1004,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046
+        ],
+        "registered": [
+          1004
+        ],
+        "closeFlag": 1
+      },
+      {
+        "n": 80,
+        "cursor": [
+          206,
+          428
+        ],
+        "menus": [
+          1004,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046
+        ],
+        "registered": [
+          1004
+        ],
+        "closeFlag": 1
+      },
+      {
+        "n": 100,
+        "cursor": [
+          320,
+          240
+        ],
+        "menus": [
+          1004,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046
+        ],
+        "registered": [
+          1004
+        ],
+        "closeFlag": 1
+      },
+      {
+        "n": 120,
+        "cursor": [
+          320,
+          240
+        ],
+        "menus": [
+          1004,
+          1003,
+          1022,
+          1002,
+          1023,
+          1046
+        ],
+        "registered": [
+          1004
+        ],
+        "closeFlag": 1
+      }
+    ],
+    "message": {
+      "caller": "0x575ac0",
+      "id": 5,
+      "callback": "0x5b4730",
+      "origin": 1,
+      "bound": true
+    },
+    "reply": 2,
+    "confirmed": true,
+    "closing": true,
+    "confirmedAt": 53,
+    "closedAt": 54
+  },
+  "newGame": {
+    "buttons": [
+      5,
+      4
+    ],
+    "replies": [
+      2,
+      1
+    ],
+    "cancelled": true,
+    "clicks": 2,
+    "entry": "0x51e6e0",
+    "caller": "0x5a7a1c",
+    "waveUnavailable": 14,
+    "worldFXUnavailable": [
+      "data/sound/fx/ambient/fire_torchmounted_lp/amb_torchmounted_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeondrip_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeondrip_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_01.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon2d_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon2d_lp_08.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeonwind_lp_02.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav",
+      "data/sound/fx/ambient/amb_dungeon_lp_03.wav",
+      "data/sound/fx/ambient/amb_windlight_lp.wav",
+      "data/sound/fx/ambient/amb_windlight_lp.wav",
+      "data/sound/fx/ambient/amb_windlight_lp.wav",
+      "data/sound/fx/ambient/amb_windlight_lp.wav",
+      "data/sound/fx/ui/menu/ui_menu_cancel.wav",
+      "data/sound/fx/ui/menu/ui_menu_cancel.wav",
+      "data/sound/fx/ui/menu/ui_menu_cancel.wav",
+      "data/sound/fx/ui/menu/ui_menu_cancel.wav",
+      "data/sound/fx/ui/ui_message.wav",
+      "data/sound/fx/ui/ui_message.wav",
+      "data/sound/fx/ui/menu/ui_menu_ok.wav",
+      "data/sound/fx/ui/menu/ui_menu_ok.wav",
+      "data/sound/fx/ui/ui_questnew.wav",
+      "data/sound/fx/ui/ui_questnew.wav"
+    ]
+  },
+  "formats": [
+    [
+      "0x6c888e",
+      0,
+      24,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      23,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      22,
+      0
+    ],
+    [
+      "0x6c888e",
+      0,
+      25,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      26,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      21,
+      0
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x31545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x33545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x35545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      60,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      61,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      62,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      50,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      28,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      111,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      112,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      113,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      114,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      115,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      116,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      24,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      23,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      22,
+      0
+    ],
+    [
+      "0x6c888e",
+      0,
+      25,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      26,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      21,
+      0
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x31545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x33545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x35545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      60,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      61,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      62,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      50,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      28,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      111,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      112,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      113,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      114,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      115,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      116,
+      "0x8876086a"
+    ]
+  ],
+  "cube": {
+    "edge": 128,
+    "levels": 1,
+    "usage": 0,
+    "format": 21,
+    "pool": 1,
+    "site": "0x6d9250",
+    "result": 0
+  },
+  "renderCube": {
+    "edge": 256,
+    "levels": 1,
+    "usage": 1,
+    "format": 21,
+    "pool": 0,
+    "site": "0x6ddf43",
+    "result": 0
+  },
+  "depth": {
+    "site": "0x6c99fd",
+    "count": 1,
+    "flags": 2,
+    "color": "0x121b1b",
+    "z": 1,
+    "stencil": 0,
+    "offscreen": true,
+    "rect": [
+      0,
+      0,
+      640,
+      480
+    ]
+  },
+  "lastOffscreen": {
+    "site": "0x6c99fd",
+    "flags": 1,
+    "color": "0x121b1b",
+    "z": 1,
+    "stencil": 0,
+    "width": 256,
+    "height": 256,
+    "mip": 0,
+    "opaque": false,
+    "format": 21,
+    "count": 1,
+    "rect": [
+      0,
+      0,
+      256,
+      256
+    ]
+  },
+  "run": {
+    "count": 93,
+    "draws": 3137,
+    "first": 103
+  },
+  "steps": [
+    {
+      "index": 1,
+      "draws": 588,
+      "programs": 531,
+      "graph": 5,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046
+      ],
+      "candidates": []
+    },
+    {
+      "index": 10,
+      "draws": 588,
+      "programs": 5310,
+      "graph": 13,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046
+      ],
+      "candidates": []
+    },
+    {
+      "index": 20,
+      "draws": 588,
+      "programs": 10620,
+      "graph": 23,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046
+      ],
+      "candidates": []
+    },
+    {
+      "index": 30,
+      "draws": 589,
+      "programs": 15930,
+      "graph": 33,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046
+      ],
+      "candidates": []
+    },
+    {
+      "index": 40,
+      "draws": 602,
+      "programs": 21240,
+      "graph": 43,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046,
+        1001
+      ],
+      "candidates": []
+    },
+    {
+      "index": 50,
+      "draws": 613,
+      "programs": 26550,
+      "graph": 53,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046,
+        1001
+      ],
+      "candidates": []
+    },
+    {
+      "index": 60,
+      "draws": 150,
+      "programs": 28641,
+      "graph": 63,
+      "menus": [
+        1004,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa283e4",
+          "menuId": 1005
+        }
+      ]
+    },
+    {
+      "index": 70,
+      "draws": 150,
+      "programs": 29891,
+      "graph": 73,
+      "menus": [
+        1004,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa283e4",
+          "menuId": 1005
+        }
+      ]
+    },
+    {
+      "index": 80,
+      "draws": 150,
+      "programs": 31141,
+      "graph": 83,
+      "menus": [
+        1004,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa283e4",
+          "menuId": 1005
+        }
+      ]
+    },
+    {
+      "index": 90,
+      "draws": 153,
+      "programs": 32516,
+      "graph": 92,
+      "menus": [
+        1004,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa283e4",
+          "menuId": 1005
+        },
+        {
+          "table": "0xa28384",
+          "menuId": 1011
+        },
+        {
+          "table": "0xa286cc",
+          "menuId": 1010
+        }
+      ]
+    },
+    {
+      "index": 100,
+      "draws": 153,
+      "programs": 33766,
+      "graph": 102,
+      "menus": [
+        1004,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa283e4",
+          "menuId": 1005
+        },
+        {
+          "table": "0xa28384",
+          "menuId": 1011
+        },
+        {
+          "table": "0xa286cc",
+          "menuId": 1010
+        }
+      ]
+    },
+    {
+      "index": 110,
+      "draws": 153,
+      "programs": 35016,
+      "graph": 112,
+      "menus": [
+        1004,
+        1003,
+        1022,
+        1002,
+        1023,
+        1046
+      ],
+      "candidates": [
+        {
+          "table": "0xa283e4",
+          "menuId": 1005
+        },
+        {
+          "table": "0xa28384",
+          "menuId": 1011
+        },
+        {
+          "table": "0xa286cc",
+          "menuId": 1010
+        }
+      ]
+    }
+  ],
+  "swaps": 120,
+  "menus": [
+    {
+      "menuId": 1003,
+      "bound": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        31,
+        32,
+        41,
+        42,
+        51,
+        52,
+        60,
+        61
+      ]
+    },
+    {
+      "menuId": 1022,
+      "bound": [
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "menuId": 1002,
+      "bound": [
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "menuId": 1023,
+      "bound": [
+        9,
+        1,
+        2,
+        3,
+        4,
+        5,
+        11,
+        12,
+        13,
+        23,
+        31,
+        32,
+        41,
+        42,
+        46,
+        47,
+        48,
+        61,
+        62,
+        63
+      ]
+    },
+    {
+      "menuId": 1046,
+      "bound": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "table": "0xa283e4",
+      "menuId": 1005
+    },
+    {
+      "table": "0xa28384",
+      "menuId": 1011
+    },
+    {
+      "table": "0xa286cc",
+      "menuId": 1010
+    }
+  ],
+  "pc": "0xce0ae0",
+  "symbol": "@com!IDirect3DDevice9#17.Present",
+  "caller": "0x6d22e0",
+  "stack": [
+    "0x6d22f1",
+    "0xd10080",
+    0,
+    0,
+    0,
+    0,
+    "0x6cdf4d",
+    "0x100bb2a8"
+  ],
+  "regs": [
+    "0xd10080",
+    "0xd0026c",
+    "0xa376a0",
+    0,
+    "0x51ff5a4",
+    "0x30002af4",
+    "0x30002af0",
+    "0x100bbb9c"
+  ],
+  "presents": 423,
+  "unbound": {
+    "2d/1": 12
+  },
+  "frames": 36266,
+  "worldFX": 35,
+  "graph": 122,
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done --trace-cubes"
+}
