@@ -40,6 +40,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     const bound=mainMenuRun(rt.guest,layout.regions.heap);
     let lastDraws=0,frames=0,first=0,totalDraws=0,retry=false,minVisible=pixels,minBins=4096,maxBin=0;
     const colors=new Uint32Array(4096);
+    let submitted;
     async function readback() {
       await out.mapAsync(GPUMapMode.READ);
       const data=new Uint32Array(out.getMappedRange());
@@ -51,7 +52,6 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         if (pixel&0xffffff) visible++;
         colors[((pixel>>>12)&0xf00)|((pixel>>>8)&0xf0)|((pixel>>>4)&0xf)]++;
       }
-      if (result.loading) result.loading.frames.push({draws,visible,strips:result.loading.strips});
       layers?.check(data,frames,draws,rt);
       out.unmap();
       const colorBins=colors.filter(n=>n>0).length,largestBin=Math.max(...colors);
@@ -60,6 +60,10 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       minBins=Math.min(colorBins,minBins);
       maxBin=Math.max(largestBin,maxBin);
       Object.assign(result,{visible,colorBins,largestBin,checked:pixels});
+      if (result.loading) {
+        const readbackUs=onLoading.sample().atUs-submitted.atUs;
+        result.loading.frames.push({draws,visible,strips:result.loading.strips,...submitted,readbackUs});
+      }
     }
     target.clear=(...args)=>{
       const status=clear(...args);
@@ -93,6 +97,9 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       if (result.loading) {
         if (!draws) throw Error('empty loading swap');
         result.loading.swaps++;
+        // Timestamp before adding diagnostic copies. A retried Present
+        // returns above, so no frame or arrival can be counted twice.
+        submitted=onLoading.sample();
       } else {
         const ids=draws && clears && bound();
         if (!ids) {

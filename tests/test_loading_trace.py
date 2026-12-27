@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from tools.accept_winmain import check_new_game
+from tools.accept_winmain import check_new_game, check_loading_samples
 from tools.analyze.pe import REPORT
 
 
@@ -10,6 +10,16 @@ def recorded(stage):
 
 
 class LoadingTraceTests(unittest.TestCase):
+    def test_loading_sample_limits(self):
+        first=dict(atUs=500,bytes=12,readbackUs=300)
+        second=dict(atUs=800,bytes=20,readbackUs=700)
+        loading=dict(io={'arrived':{'bytes':24},'elapsedMs':1},frames=[first,second])
+        check_loading_samples(loading)
+        for bad in [dict(atUs=799),dict(bytes=11),dict(bytes=25),dict(readbackUs=-1),
+                    dict(readbackUs=701),dict(bytes=None),dict(atUs=1.5)]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                check_loading_samples(dict(loading,frames=[first,{**second,**bad}]))
+
     def test_loading_capture_points(self):
         for name, strips, assets in [('new-game', False, False), ('loading-strips', True, False),
                                      ('loading-assets', True, True), ('sphere', True, True),

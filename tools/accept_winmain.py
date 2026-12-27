@@ -40,6 +40,20 @@ def intervals(ranges):
     return result
 
 
+def check_loading_samples(loading):
+    previous_end=previous_bytes=0
+    io=loading['io']
+    for frame in loading['frames']:
+        at,received,cost=(frame.get(k) for k in ('atUs','bytes','readbackUs'))
+        require(all(type(x) is int for x in (at,received,cost)) and
+                at>=previous_end and cost>=0 and previous_bytes<=received<=io['arrived']['bytes'],
+                'invalid loading sample')
+        previous_end,previous_bytes=at+cost,received
+    # The worker rounds elapsed time to the nearest millisecond. Some
+    # pending reads can finish after the last sampled presentation.
+    require(previous_end<=io['elapsedMs']*1000+500,'loading sample beyond capture')
+
+
 def check_new_game(result,strips,assets):
     frame=result['menuFrame']
     count=frame.get('frames',0)
@@ -330,6 +344,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             count=frame.get('frames',0) if meta['gameplay'] else 55 if meta['options'] else 120 if meta['menuRun'] else 1
             if meta['newGame']:
                 count=check_new_game(result,meta['loadingStrips'],meta['loadingAssets'])
+                if meta['loadingStrips']:
+                    check_loading_samples(frame['loading'])
             if meta['options']:
                 opt=frame.get('options',{})
                 setting=[]

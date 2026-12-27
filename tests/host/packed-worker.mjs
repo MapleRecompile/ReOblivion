@@ -19,6 +19,7 @@ async function verify(config,graphicsProfile,device) {
   }
   const plugin=config.plugin?(await import('./test_plugin.mjs')).testPlugin({records:config.override}):null;
   const events=[];
+  let arrivedBytes=0;
   const start=performance.now();
   const {instance,mount,assetsStats,flushAssets}=await streamedClient({
     base:location.origin,engine,assets,layers:plugin?[plugin.layer]:[],
@@ -28,7 +29,10 @@ async function verify(config,graphicsProfile,device) {
       return {update:bytes=>hash.update(bytes),digest:()=>bytesToHex(hash.digest())};
     },
     transportOptions:{pacing:{profile:'balanced'},
-      onTransfer(kind,bytes){events.push({at:performance.now(),kind,bytes});}}
+      onTransfer(kind,bytes){
+        if (kind==='arrival') arrivedBytes+=bytes;
+        events.push({at:performance.now(),kind,bytes});
+      }}
   });
   const compiled=performance.now();
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
@@ -44,10 +48,13 @@ async function verify(config,graphicsProfile,device) {
     instance.exports,layout.regions.heap):null;
   let loadingStart;
   function markLoading() {
-    loadingStart={at:performance.now(),offset:events.length};
+    loadingStart={at:performance.now(),offset:events.length,bytes:arrivedBytes};
+  }
+  function sampleLoading() {
+    return {atUs:Math.round((performance.now()-loadingStart.at)*1000),bytes:arrivedBytes-loadingStart.bytes};
   }
   const menuFrame=config.menuFrame?(await import('./menu_frame.mjs')).menuFrame(
-    instance.exports,layout,device,canvas,target,createTexture,mount,newGame?125:config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored,newGame,config.loadingStrips?{start:markLoading,assets:config.loadingAssets}:null):null;
+    instance.exports,layout,device,canvas,target,createTexture,mount,newGame?125:config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored,newGame,config.loadingStrips?{start:markLoading,sample:sampleLoading,assets:config.loadingAssets}:null):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
     instance.exports,layout,imports,menuFrame?.mount??mount,{personal,throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
       facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu,lighting:config.lighting,draws:config.draws,layers:config.layers,firstFrame:config.firstFrame,atmosphere:config.atmosphere,clouds:config.clouds,havok:config.havok,world:config.world,plugin,motion:config.motion,forms:config.forms,meshFields:config.meshFields,afterFrame,menuFrame})
