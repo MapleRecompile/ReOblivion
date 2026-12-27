@@ -63,8 +63,10 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
       // A null binding is distinct from a busy or invalid resource (false).
       // Never treat an incompatible 2D binding as an empty cube.
       if (s.type==='cube') {
-        if (image!==null && (!image?.layout?.cube || image.texture===color?.texture))
-          return unsupported('bound cube sampler '+s.index);
+        if (image!==null && (!image?.layout?.cube || (color && image.texture===color.texture))) {
+          const reason=!image?'unavailable':!image.layout.cube?'2D '+image.layout.width+'x'+image.layout.height+' format '+image.layout.format:'feedback face '+color.face;
+          return unsupported('bound cube sampler '+s.index+' '+reason);
+        }
       } else if (image!==null || s.type!=='2d') {
         if (!image || image.layout.cube || image.layout.format===28 || (color && image.texture===color.texture)) {
           const reason=!image?'unavailable':image.layout.cube?'cube':image.layout.format===28?'A8':'feedback';

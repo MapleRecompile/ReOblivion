@@ -1369,7 +1369,7 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(57,27,0),0);
   expectedBlend=undefined;
   sampler.type='cube';
-  assert.match(draw().pending,/bound cube/);
+  assert.match(draw().pending,/bound cube sampler 4 2D 4x4 format 21/);
   assert.equal(dev(65,4,0),0);
   assert.equal(draw(),0);
   assert.equal(submissions,17);

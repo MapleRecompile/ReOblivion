@@ -36,7 +36,7 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
         },destroy(){}};
       }
       bytes=[];
-      return {upload:(i,rect,data,face=0)=>{(bytes[face]??=[])[i]=data.slice();},destroy(){}};
+      return {texture:{layout},upload:(i,rect,data,face=0)=>{(bytes[face]??=[])[i]=data.slice();},destroy(){}};
     },
     resize(w,h) {
       if (w!==640 || h!==480) throw Error('unexpected guest dimensions');

@@ -40,3 +40,12 @@ test('the world can clear back buffer color alone after the screen passes',()=>{
   for (const args of [[1,0,1,0],[1,0x121b1b,1,1],[1,0x121b1b,0,0],[7,0x121b1b,1,0]])
     assert.throws(()=>world.clear(...args),/unexpected frame/);
 });
+
+test('managed cubes have distinct identities from render targets and the back buffer',()=>{
+  const {target}=mockDisplay({world:true});
+  const layout={width:128,height:128,cube:true};
+  const a=target.createTexture(layout),b=target.createTexture(layout);
+  assert.ok(a.texture);
+  assert.notEqual(a.texture,b.texture);
+  assert.notEqual(a.texture,target.createRenderTexture(layout).texture);
+});
