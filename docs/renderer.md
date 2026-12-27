@@ -1280,3 +1280,9 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [读档第 23 阶段](../reports/tes4-1.0.228-cb6aa2fb/passage-material-stop-local.json) 在 0x006CB2BD 提交 36 字节顶点，含法线、BGRA 和 UV。没有启用光源，开启了光照和顶点色，但漫反射、环境光、自发光的来源均为材质。此时应保留 36 字节步长和偏移 28 的 UV，使用法线着色入口，忽略偏移 24 的颜色字段。环境光和直接光各乘对应的材质系数，另加自发光，透明度取自材质漫反射。关闭 COLORVERTEX 时同样使用材质。不同颜色来源分别缓存渲染管线。
 
 [Chrome 读回](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json) 的第三个 ambientPixels 样本用一组带 0x80C08040 顶点色的测试数据，材质路径得到 0x40805020，随后关闭光照恢复 0x80C08040。验证使用合成图元。部分通道选顶点色、其余选材质的混用情况仍由诊断器报告。
+
+### Natural Caverns 使用的 24 字节顶点
+
+从西侧楼梯读档，经 0x381B8 到达 Natural Caverns 后，0x006E0245 调用 SetFVF，返回地址 0x006C4633，参数 0x142。该固定功能布局由 XYZ、D3DCOLOR 和一组 UV 组成。步幅为 24 字节，三个属性分别从 0、12、16 开始。颜色按 BGRA 解码，光照开启时没有法线提供方向光项，环境光、发射色和材质选择仍生效。切换到 0x152 时步幅恢复为 36 字节，法线、颜色和 UV 分别位于 12、24、28。
+
+`node --test tests/host/d3d9.test.mjs` 核对设备读回的声明、步幅、状态和提交参数。[Chrome Worker 像素回读](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)在相同颜色的两种合成布局上分别检查四组环境光和透明度，另以 2×2 纹理检查 24 字节布局的采样与坐标变换。偏移前后得到 0x80C00000 和 0x80008000。此处仅验证合成绘制，未对洞穴现场做浏览器截图对照。

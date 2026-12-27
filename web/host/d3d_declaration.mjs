@@ -6,9 +6,10 @@ const end=[255,0,0,0,17,0,0,0];
 // Explicit declarations can be drawn there only on an exact layout match.
 function fixedElements(fvf) {
   const data=[0,0,0,0,2,0,0,0];
-  if (fvf&16) data.push(0,0,12,0,2,0,3,0);
-  if (fvf&64) data.push(0,0,24,0,4,0,10,0);
-  data.push(0,0,fvf===0x152?28:fvf===0x112?24:12,0,1,0,5,0,...end);
+  let offset=12;
+  if (fvf&16) {data.push(0,0,offset,0,2,0,3,0);offset+=12;}
+  if (fvf&64) {data.push(0,0,offset,0,4,0,10,0);offset+=4;}
+  data.push(0,0,offset,0,1,0,5,0,...end);
   return Uint8Array.from(data);
 }
 
@@ -17,7 +18,7 @@ export function declarationFactory(com,{limits={}}={}) {
   const {span,get,put,guest,view,retain,drop}=com;
   const streams=Math.min(8,limits.maxVertexBuffers??8);
   const live=new Map(),fixed=new Map();
-  for (const fvf of [0x102,0x112,0x152])
+  for (const fvf of [0x102,0x112,0x142,0x152])
     fixed.set(fvf,{bytes:fixedElements(fvf),fvf,layout:fvf});
   let current;
   // The device holds the data, not a public COM reference. If the guest

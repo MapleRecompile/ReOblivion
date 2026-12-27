@@ -169,30 +169,33 @@ async function verifyStrips(device,target,output,mipDraws,blendPixels,ambientPix
           output.unmap();
         }
         if (Type===Uint16Array) {
-          const data=new Float32Array(positions.flatMap(([x,y])=>[x,y,.5,0,0,1,0,0,0]));
-          const packed=new Uint32Array(data.buffer);
-          for (let i=6;i<packed.length;i+=9) packed[i]=0x80c08040;
-          const colored=await upload(data,false);
-          try {
-            for (const [ambient,material] of [
-              [[0,0,0],false],[[.5,.25,.25],false],[[128/255,64/255,32/255],true],[null,false]
-            ]) {
-              target.clear(7,0,1,0);
-              const lighting=ambient && {material,ambient,direct:[0,0,0],toward:[0,0,0],
-                emissive:[0,ambient[0]?16/255:0,0],normal:identity.slice(0,12)};
-              const status=await ready(()=>target.drawIndexed({vertices:colored,indices,indexSize:2,
-                offset:0,start:0,base:0,primitives:2,strip:true,colored:true,lighting,
-                viewport:[0,0,800,600,0,1],world:identity,view:identity,projection:identity,
-                diffuse:[1,1,1,material?64/255:1],cull:1,compare:8,mask:15,write:true}));
-              if (status!==0) throw Error('ambient submission');
-              const copy=device.createCommandEncoder();
-              copy.copyTextureToBuffer({texture:target.colorTexture(),origin:[400,300]},{buffer:output},[1,1]);
-              device.queue.submit([copy.finish()]);
-              await output.mapAsync(GPUMapMode.READ);
-              ambientPixels.push(new DataView(output.getMappedRange()).getUint32(0,true));
-              output.unmap();
-            }
-          } finally {colored.destroy();}
+          for (const colorOnly of [false,true]) {
+            const data=new Float32Array(positions.flatMap(([x,y])=>
+              colorOnly?[x,y,.5,0,0,0]:[x,y,.5,0,0,1,0,0,0]));
+            const packed=new Uint32Array(data.buffer);
+            for (let i=colorOnly?3:6;i<packed.length;i+=colorOnly?6:9) packed[i]=0x80c08040;
+            const colored=await upload(data,false);
+            try {
+              for (const [ambient,material] of [
+                [[0,0,0],false],[[.5,.25,.25],false],[[128/255,64/255,32/255],true],[null,false]
+              ]) {
+                target.clear(7,0,1,0);
+                const lighting=ambient && {material,ambient,direct:[0,0,0],toward:[0,0,0],
+                  emissive:[0,ambient[0]?16/255:0,0],normal:identity.slice(0,12)};
+                const status=await ready(()=>target.drawIndexed({vertices:colored,indices,indexSize:2,
+                  offset:0,start:0,base:0,primitives:2,strip:true,colored:true,colorOnly,lighting,
+                  viewport:[0,0,800,600,0,1],world:identity,view:identity,projection:identity,
+                  diffuse:[1,1,1,material?64/255:1],cull:1,compare:8,mask:15,write:true}));
+                if (status!==0) throw Error('ambient submission');
+                const copy=device.createCommandEncoder();
+                copy.copyTextureToBuffer({texture:target.colorTexture(),origin:[400,300]},{buffer:output},[1,1]);
+                device.queue.submit([copy.finish()]);
+                await output.mapAsync(GPUMapMode.READ);
+                ambientPixels.push(new DataView(output.getMappedRange()).getUint32(0,true));
+                output.unmap();
+              }
+            } finally {colored.destroy();}
+          }
           target.clear(7,0x123456,1,0);
           for (const format of [21,32,22,33]) {
             const layout=textureLayout(1600,1200,2,format);
@@ -251,7 +254,7 @@ async function verifyFilters(device,target,output) {
     await status.ready;
     return op();
   }
-  const vertices=await ready(()=>target.createBuffer(false,80));
+  const vertices=await ready(()=>target.createBuffer(false,96));
   const indices=await ready(()=>target.createBuffer(true,8));
   const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],pixels=[];
   try {
@@ -264,13 +267,21 @@ async function verifyFilters(device,target,output) {
     // translate both axes to (1.75,1.25). Restore the original red.
     const shift=[...identity],swap=[0,1,0,0,1,0,0,0,-.125,-.125,1,0,0,0,0,1];
     shift[8]=.25;
-    for (const [u,v,mag,textureTransform] of [[1,2,1],[2,2,1],[1,3,1],[3,3,1],[1,3,2],
-                                             [1,2,1,shift],[1,2,1,swap],[1,2,1]]) {
+    for (const [u,v,mag,textureTransform,colorOnly=false] of [
+      [1,2,1],[2,2,1],[1,3,1],[3,3,1],[1,3,2],[1,2,1,shift],[1,2,1,swap],[1,2,1],
+      [1,2,1,shift,true],[1,2,1,null,true]
+    ]) {
+      if (colorOnly) {
+        const data=new Float32Array(quad.flatMap(([x,y])=>[x,y,.5,0,1.375,1.875]));
+        const packed=new Uint32Array(data.buffer);
+        for (let i=3;i<packed.length;i+=6) packed[i]=0x80c08040;
+        vertices.upload(0,new Uint8Array(data.buffer));
+      }
       target.clear(7,0,1,0);
       const status=await ready(()=>target.drawIndexed({vertices,indices,indexSize:2,strip:true,
         offset:0,start:0,base:0,primitives:2,viewport:[0,0,800,600,0,1],
         world:identity,view:identity,projection:identity,diffuse:[1,1,1,1],
-        image:{texture,lod:0},textureTransform,filter:{u,v,mag,min:1},cull:1,compare:8,mask:15,write:true}));
+        colored:colorOnly,colorOnly,image:{texture,lod:0},textureTransform,filter:{u,v,mag,min:1},cull:1,compare:8,mask:15,write:true}));
       if (status!==0) throw Error('filter submission');
       const encoder=device.createCommandEncoder();
       encoder.copyTextureToBuffer({texture:target.colorTexture(),origin:[400,300]},{buffer:output},[1,1]);

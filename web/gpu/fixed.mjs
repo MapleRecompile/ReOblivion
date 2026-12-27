@@ -40,6 +40,13 @@ fn shade(position:vec3f,uv:vec2f,normal:vec3f,color:vec4f)->Vertex {
                    @location(2) normal:vec3f)->Vertex {
   return shade(position,uv,normal,state.diffuse);
 }
+@vertex fn ambientOnly(@location(0) position:vec3f,@location(1) uv:vec2f)->Vertex {
+  return shade(position,uv,vec3f(0.),state.diffuse);
+}
+@vertex fn diffuseOnly(@location(0) position:vec3f,@location(1) uv:vec2f,
+                       @location(3) bgra:vec4f)->Vertex {
+  return shade(position,uv,vec3f(0.),bgra.bgra);
+}
 @vertex fn colored(@location(0) position:vec3f,@location(1) uv:vec2f,
                    @location(2) normal:vec3f,@location(3) bgra:vec4f)->Vertex {
   return shade(position,uv,normal,bgra.bgra);
@@ -66,12 +73,12 @@ export function fixedRenderer(device) {
       magFilter:mag===2?'linear':'nearest',mipmapFilter:mip===2?'linear':'nearest'}));
     return samplers.get(key);
   }
-  function prepare({blend,cull,compare,mask,write,image,colored,normalOnly,strip,indexSize,color,lighting}) {
+  function prepare({blend,cull,compare,mask,write,image,colored,colorOnly,normalOnly,strip,indexSize,color,lighting}) {
     const format=color?color.texture.format:'bgra8unorm';
     // Preserve the opaque alpha initialized by Clear for XRGB targets.
     if (color?.opaque) mask&=7;
-    const stride=colored?36:normalOnly?32:20;
-    // A 36-byte declaration can select material lighting. In that case
+    const stride=colorOnly?24:colored?36:normalOnly?32:20;
+    // A packed-color declaration can select material lighting. In that case
     // retain the UV offset but leave the packed color attribute unused.
     const useColor=colored && !lighting?.material;
     const key=[format,blend?.src,blend?.dst,cull,compare,mask,write,!!image,stride,!!useColor,strip?indexSize:0].join('/');
@@ -81,11 +88,11 @@ export function fixedRenderer(device) {
     pipelines.set(key,row);
     row.ready=device.createRenderPipelineAsync({
       layout:'auto',
-      vertex:{module,entryPoint:useColor?'colored':(normalOnly || colored)?'normals':'vs',buffers:[{arrayStride:stride,
+      vertex:{module,entryPoint:colorOnly?(useColor?'diffuseOnly':'ambientOnly'):useColor?'colored':(normalOnly || colored)?'normals':'vs',buffers:[{arrayStride:stride,
         attributes:[{shaderLocation:0,offset:0,format:'float32x3'},
           {shaderLocation:1,offset:stride-8,format:'float32x2'},
-          ...(colored || normalOnly)?[{shaderLocation:2,offset:12,format:'float32x3'}]:[],
-          ...useColor?[{shaderLocation:3,offset:24,format:'unorm8x4'}]:[]]}]},
+          ...(!colorOnly && (colored || normalOnly))?[{shaderLocation:2,offset:12,format:'float32x3'}]:[],
+          ...useColor?[{shaderLocation:3,offset:stride-12,format:'unorm8x4'}]:[]]}]},
       fragment:{module,entryPoint:image?'textured':'fs',targets:[{format,writeMask:mask,
         blend:blend?{color:component,alpha:component}:undefined}]},
       primitive:{topology:strip?'triangle-strip':'triangle-list',

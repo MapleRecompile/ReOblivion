@@ -1,4 +1,4 @@
-// XYZ and one UV set, optionally with normals or normals and packed diffuse.
+// XYZ and one UV set, optionally with normals and/or packed diffuse.
 // Other cascades and programmable shaders must not fall through this path.
 const invalid=0x8876086c;
 const unsupported=reason=>({pending:'D3D9 indexed draw: '+reason});
@@ -21,7 +21,7 @@ export function normalMatrix(m) {
 export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,program) {
   const [primitive,rawBase,min,count,start,primitives]=args,base=rawBase|0;
   if (!count || !primitives || primitives>0xfffff) return invalid;
-  const colored=fvf===0x152,normalOnly=fvf===0x112,strip=primitive===5;
+  const colorOnly=fvf===0x142,colored=colorOnly || fvf===0x152,normalOnly=fvf===0x112,strip=primitive===5;
   if ((!strip && primitive!==4) || (program?program.elements.some(e=>e[0]!==0):
       (!colored && !normalOnly && fvf!==0x102))) return unsupported('topology or layout');
   if (!depth && !program) return unsupported('attachments');
@@ -29,7 +29,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   if (!vertices || !indices) return invalid;
   const {offset,stride,buffer:vb}=vertices,ib=indices.buffer;
   const indexSize=ib.format===101?2:4;
-  if ((program?(!stride || stride%4):stride!==(colored?36:normalOnly?32:20)) || offset%4) return unsupported('stride or offset');
+  if ((program?(!stride || stride%4):stride!==(colorOnly?24:colored?36:normalOnly?32:20)) || offset%4) return unsupported('stride or offset');
   if (min+count>0x100000000 || base+min<0 || offset+(base+min+count)*stride>vb.size ||
       (start+(strip?primitives+2:primitives*3))*indexSize>ib.size || vb.lock || ib.lock) return invalid;
   // WebGPU reserves the largest strip index as restart. D3D9 permits
@@ -122,7 +122,9 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   const diffuse=new Float32Array([1,1,1,1]),world=state.transform(256);
   let lighting;
   if ((colored || normalOnly) && render.get(137)) {
-    const normal=normalMatrix(world);
+    // No normal means no directional term. Keep ambient, emission
+    // and the selected material/vertex alpha independent of the world matrix.
+    const normal=colorOnly?new Float32Array(12):normalMatrix(world);
     // A packed color in the declaration need not be a lighting source.
     // Ignore the specular selector while SPECULARENABLE is off.
     const fromMaterial=normalOnly || !render.get(141) ||
@@ -174,5 +176,5 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
   return target.drawIndexed({color,vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
     scissor:state.drawScissor(),viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),
-    projection:state.transform(3),textureTransform,colored,normalOnly,strip,lighting,repeat,mipFilter,filter,nullStage,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
+    projection:state.transform(3),textureTransform,colored,colorOnly,normalOnly,strip,lighting,repeat,mipFilter,filter,nullStage,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
 }

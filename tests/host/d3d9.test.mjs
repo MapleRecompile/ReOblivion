@@ -1659,3 +1659,37 @@ test('system memory readback publishes once on the owning retry and shares the g
   assert.equal(heap.stats().used,base);
   assert.equal(dev(2).eax,0);
 });
+
+test('0x142 places packed color at 12 and UV at 16 without reading a normal',()=>{
+  const {dev,call,get,target,guest}=bufferFixture();
+  const dst=out+4;
+  assert.equal(dev(89,0x142),0);
+  assert.equal(dev(90,dst),0);
+  assert.equal(get(dst),0x142);
+  assert.equal(dev(88,dst),0);
+  const declaration=get(dst);
+  assert.equal(call(declaration,4,[p+80,dst]),0);
+  assert.equal(get(dst),4);
+  assert.deepEqual([...guest.slice(p+80,p+112)],[
+    0,0,0,0,2,0,0,0, 0,0,12,0,4,0,10,0, 0,0,16,0,1,0,5,0, 255,0,0,0,17,0,0,0]);
+  assert.equal(dev(26,96,8,0x142,0,out+8,0),0);
+  assert.equal(dev(27,12,0,101,1,out+12,0),0);
+  assert.equal(dev(100,0,get(out+8),0,24),0);
+  assert.equal(dev(104,get(out+12)),0);
+  for (const [key,value] of [[1,2],[2,0],[5,0]]) assert.equal(dev(67,0,key,value),0);
+  let packet;
+  target.drawIndexed=p=>{packet=p;return 0;};
+  assert.equal(dev(41),0);
+  const draw=()=>dev(82,4,0,0,4,0,2);
+  assert.equal(dev(57,137,0),0);
+  assert.equal(draw(),0);
+  assert.equal(packet.colorOnly,true);
+  assert.equal(packet.lighting,undefined);
+  assert.equal(dev(57,137,1),0);
+  assert.equal(dev(57,147,1),0);
+  assert.equal(draw(),0);
+  assert.deepEqual([...packet.lighting.normal],Array(12).fill(0));
+  assert.equal(dev(100,0,get(out+8),0,20),0);
+  assert.match(draw().pending,/stride/);
+  assert.equal(dev(42),0);
+});
