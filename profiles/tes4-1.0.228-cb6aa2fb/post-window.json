@@ -1940,5 +1940,10 @@
     "kind": "cube-shader-modes",
     "sourceRva": "0x004A0950",
     "evidence": "During cube rendering, slot 11 of the 00A5C8C8 shader table selects mode 2. The stack store preserves the unsigned comparison of the field at +A4 against 4."
+  },
+  {
+    "kind": "actor-transition",
+    "sourceRva": "0x001E665F",
+    "evidence": "After RaceSexMenu leaves the menu registry, the actor update reads byte 33. The unsigned 19..42 range selects one of twelve targets via a 24-byte map. Index 14 maps to target 6 at 005E6666."
   }
 ]

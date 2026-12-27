@@ -1657,6 +1657,7 @@ def extend(image,mapping,seeds):
                      'render-warning':render_warning,
                      'billboard-modes':billboard_modes,
                      'cube-shader-modes':cube_shader_modes,
+                     'actor-transition':actor_transition,
                      }
     dispatch_rows={}
     render_buffer=None
@@ -1984,6 +1985,16 @@ def extend(image,mapping,seeds):
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
         if kind=='shape-entries':
             verify_element_loop(ins)
+        if kind=='actor-transition':
+            # Three cases skip just the default assignment before the comparison.
+            old=0x1e6d2d
+            require(old in g.known and [ins(r) for r in (old,0x1e6d32,0x1e6d38)]==[
+                ('mov','byte ptr [esp + 0x13], 1'),('cmp','edi, dword ptr [0xadb4a0]'),
+                ('jne','0x5e6da1')],'bad actor transition join')
+            g.known.remove(old)
+            g.sizes[old:old+13]=bytes(13)
+            g.leaders[old]=0
+            g.add(old,'actor-default',0x1e6652)
         for r in check(image,row,ins):
             g.add(r,kind,int(row['sourceRva'],16))
         g.walk()
@@ -1996,9 +2007,13 @@ def extend(image,mapping,seeds):
             g.walk()
             require(not any(g.switches[pc]['guard']<r<=pc for pc in sites for r in g.direct),
                     'material color guard bypass')
-        if kind in ('billboard-modes','cube-shader-modes'):
-            guard,table,n=((0x340b2f,0x3411c0,24) if kind=='billboard-modes'
-                           else (0x4a0943,0x4a0c60,20))
+        # MOV or REP MOVSD between CMP and JA prevents the generic
+        # contiguous switch recognizer from matching these verified sites.
+        tables={'billboard-modes':(0x340b2f,0x3411c0,24),
+                'cube-shader-modes':(0x4a0943,0x4a0c60,20),
+                'actor-transition':(0x1e664a,0x1e7050,72)}
+        if kind in tables:
+            guard,table,n=tables[kind]
             require(not any(guard<r<=int(row['sourceRva'],16) for r in g.direct) and
                     not any(g.sizes[table:table+n]) and not any(g.leaders[table:table+n]),
                     kind+' guard bypass or overlapping table')
@@ -2203,6 +2218,22 @@ def dynamic_driver(driver,layout):
         f'(({guard}) || (target >= dynamic_base() && target < dynamic_base()+65536u))')
 
 
+def actor_transition(image,row,ins):
+    require(int(row['sourceRva'],16)==0x1e665f and
+            [ins(r) for r in (0x1e6643,0x1e6647,0x1e664a,0x1e664d,0x1e6652,0x1e6658,0x1e665f)]==[
+        ('movzx','eax, byte ptr [edi + 4]'),('add','eax, -0x13'),('cmp','eax, 0x17'),
+        ('mov','byte ptr [esp + 0x14], 0'),('ja','0x5e6d2d'),
+        ('movzx','edx, byte ptr [eax + 0x5e7080]'),('jmp','dword ptr [edx*4 + 0x5e7050]')],
+        'bad actor transition guard')
+    entries=[word(image.data,0x1e7050+4*i)-BASE for i in range(12)]
+    require(entries==[0x1e69f3,0x1e6735,0x1e6b19,0x1e6804,0x1e68e3,0x1e67a4,0x1e6666,
+                      0x1e68ab,0x1e6c2f,0x1e696b,0x1e6b80,0x1e6d2d] and
+            image.data[0x1e7080:0x1e7098]==bytes([0,1,2,3,11,11,4,5,11,11,11,11,11,11,
+                                                 6,7,11,11,11,8,11,9,11,10]),
+            'bad actor transition tables')
+    return entries[:-1]
+
+
 def add_threads(dest,manifest,seeds,mapping):
     starts={int(s['rva'],16) for s in seeds if s['kind']=='thread-entry'}
     require(starts and all(pe.hx(r) in mapping for r in starts),'untranslated thread entry')
@@ -2302,6 +2333,10 @@ def refine(src,dest,post=False,*,baseline=False,scene_loops=False):
         require(shared==[(0x99155,'fallthrough'),(0x99161,'fallthrough'),(0x99165,'branch')],
                 'bad distance scale split')
         replaced.add(0x99155)
+    if any(s['kind']=='actor-transition' for s in seeds):
+        shared=[(r,kind) for r,_,kind,_ in blocks if 0x1e6d2d<=r<0x1e6d3a]
+        require(shared==[(0x1e6d2d,'fallthrough'),(0x1e6d32,'branch')],'bad actor join split')
+        replaced.add(0x1e6d2d)
     if any(s['kind']=='mesh-variants' for s in seeds):
         shared=[(r,kind) for r,_,kind,_ in blocks if 0x14b0a1<=r<0x14b0ad]
         require(shared==[(0x14b0a1,'fallthrough'),(0x14b0a5,'branch')],'bad mesh join split')

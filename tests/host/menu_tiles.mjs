@@ -219,3 +219,32 @@ for (const table of [0,0xa2952c,0xa29ab4]) for (const reply of [0,1,2,3,255]) {
   else assert.deepEqual([regs[4],status],[sp+4,1]);
 }
 console.log('translated race confirmation, missing menu and wrong-class replies passed');
+
+// After character creation, a sparse 24-byte map selects 11 branches
+// and a shared default. Exercise both sides of the unsigned range check.
+const transitions=new Map([[19,0x5e69f3],[20,0x5e6735],[21,0x5e6b19],[22,0x5e6804],
+  [25,0x5e68e3],[26,0x5e67a4],[33,0x5e6666],[34,0x5e68ab],[38,0x5e6c2f],
+  [40,0x5e696b],[42,0x5e6b80]]);
+for (let value=0;value<256;value++) {
+  w.enter(0x5e6643);
+  regs[7]=tile;
+  mem.setUint8(tile+4,value);
+  mem.setUint8(regs[4]+0x14,99);
+  assert.equal(w.run(1),0);
+  assert.equal(mem.getUint8(regs[4]+0x14),0);
+  if (value>=19 && value<=42) {
+    assert.equal(w.pc(),0x5e6658);
+    assert.equal(w.run(1),0);
+  }
+  assert.equal(w.pc(),transitions.get(value)??0x5e6d2d);
+}
+for (const pc of [0x5e6d2d,0x5e6d32]) {
+  w.enter(pc);
+  const flag=regs[4]+0x13;
+  mem.setUint8(flag,0);
+  if (pc===0x5e6d2d) assert.equal(w.run(1),0);
+  assert.equal(w.pc(),0x5e6d32);
+  assert.equal(w.run(1),0);
+  assert.equal(mem.getUint8(flag),pc===0x5e6d2d?1:0);
+}
+console.log('actor transition, 256 selectors and shared default join passed');

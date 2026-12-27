@@ -2718,6 +2718,23 @@ class Evidence(unittest.TestCase):
                     verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_actor_transition(self):
+        from tools.export.refine import actor_transition
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='actor-transition')
+        def verify(im):
+            ins=original_instructions(im,[0x1e6643],{pe.hx(0x1e6643):dict(endRva=pe.hx(0x1e6666))})
+            return actor_transition(im,row,ins)
+        self.assertEqual(verify(image)[6],0x1e6666)
+        for at in (0x1e6646,0x1e6649,0x1e664c,0x1e6651,0x1e6653,0x1e665b,0x1e6662,
+                   0x1e7050,0x1e7068,0x1e707c,0x1e7080,0x1e708e,0x1e7097):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_cube_shader_modes(self):
         from tools.analyze.renderer import cube_shader_modes
         image,_,_=pe.load()
