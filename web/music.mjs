@@ -71,7 +71,12 @@ export function musicOutput(context) {
     const decoder=new AudioDecoder({output,error:e=>{error=e;}});
     decoder.configure({codec:'mp3',sampleRate:rate,numberOfChannels:2});
     function pause() {
-      if (playing && origin!==undefined) paused=Math.max(paused,context.currentTime-origin);
+      if (playing && origin!==undefined) {
+        // The audio clock can keep running after scheduled PCM runs out.
+        // Never skip samples still awaiting the network or the next batch.
+        const scheduled=(decoded-used)/rate;
+        paused=Math.max(paused,Math.min(scheduled,context.currentTime-origin));
+      }
       playing=false;origin=undefined;
       for (const entry of queue) {
         if (entry.source) {

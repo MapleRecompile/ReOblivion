@@ -4,7 +4,7 @@ import {musicOutput} from '../../web/music.mjs';
 
 // Check scheduling independently of browser decoder latency. The WebCodecs
 // acceptance route separately tests real frames from the mounted image.
-test('music scheduling bridges guest stalls and keeps only the unplayed part after pause',async t=>{
+function fixture(t) {
   class Decoder {
     constructor({output}) {this.output=output;}
     configure(config) {assert.equal(config.codec,'mp3');}
@@ -33,6 +33,11 @@ test('music scheduling bridges guest stalls and keeps only the unplayed part aft
   const signal=(type,extra)=>mixer.receive({id:3,type,...extra});
   const packet=n=>new Uint8Array(626*n);
   signal('open',{volume:0});
+  return {ctx,mixer,sources,signal,packet};
+}
+
+test('music scheduling bridges guest stalls and keeps only the unplayed part after pause',async t=>{
+  const {ctx,mixer,sources,signal,packet}=fixture(t);
   signal('data',{bytes:packet(24),start:0});
   assert.equal(sources.length,0);
   signal('run');
@@ -56,4 +61,22 @@ test('music scheduling bridges guest stalls and keeps only the unplayed part aft
   assert.equal(sources[4].buffer.duration,length/2);
   signal('close');
   assert.ok(sources.every(x=>x.stopped));
+});
+
+test('pausing during starvation never discards delayed samples or a partial batch',async t=>{
+  const {ctx,mixer,sources,signal,packet}=fixture(t);
+  signal('run');
+  signal('data',{bytes:packet(14),start:0});
+  assert.equal(sources.length,1);
+  ctx.currentTime=2;
+  sources[0].onended();
+  signal('pause');
+  signal('data',{bytes:packet(10),start:14*1152});
+  ctx.currentTime=3;
+  signal('run');
+  assert.equal(sources.length,2);
+  assert.equal(sources[1].skip,0);
+  assert.equal(sources[1].time,3.08);
+  assert.equal((await mixer.finish()).decoded,24*1152);
+  signal('close');
 });
