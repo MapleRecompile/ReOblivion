@@ -13,7 +13,7 @@ from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
-from tools.analyze.cells import actor_pair_selector, cell_visitors
+from tools.analyze.cells import save_file_mode, actor_pair_selector, cell_visitors
 from tools.analyze.crt import fmod_handlers
 from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags, alarm_masks, procedure_results
 from tools.analyze.havok import simplex_size, contact_directions, box_ray, triangle_support, controller_bounds, probe_origins, simplex_pairs, triangle_ray, world_timer, body_contacts, closest_point, controller_states, controller_state, proxy_contacts, character_proxy, contact_methods, convex_transform_shape, mopp_dispatch, mopp_query, avoid_box_phantom, phantom_listener, simple_phantom, malleable_methods, component_widths, spatial_deactivator, constraint_release, rigid_release, sphere_methods, specialized_agents, agent_switches, narrow_phase, island_methods, constraint_data, agent_heap, agent_methods, agent_records, agent_bridge, contact_factory, transform_bounds, phantom_bounds, pair_listener, game_filter, convex_methods, motion_methods, avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
@@ -1659,6 +1659,7 @@ def extend(image,mapping,seeds):
                      'cube-shader-modes':cube_shader_modes,
                      'actor-transition':actor_transition,
                      'masked-counters':masked_counters,
+                     'save-file-mode':save_file_mode,
                      'simplex-size':simplex_size,
                      'actor-pair-selector':actor_pair_selector,
                      'contact-directions':contact_directions,
@@ -1999,6 +2000,17 @@ def extend(image,mapping,seeds):
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
         if kind=='shape-entries':
             verify_element_loop(ins)
+        if kind=='save-file-mode':
+            # Newly constructed streams already have their return value
+            # in EAX. Only the existing-stream path copies EBX into it.
+            old=0x5c317
+            require(old in g.known and [ins(p) for p in (old,0x5c319,0x5c332)]==[
+                ('mov','eax, ebx'),('mov','ecx, dword ptr [esp + 0x634]'),
+                ('call','0x960cdf')],'bad save stream join')
+            g.known.remove(old)
+            g.sizes[old:old+32]=bytes(32)
+            g.leaders[old]=0
+            g.add(old,'save-existing',0x5bf5d)
         if kind=='actor-transition':
             # Three cases skip just the default assignment before the comparison.
             old=0x1e6d2d
@@ -2033,6 +2045,11 @@ def extend(image,mapping,seeds):
                     not any(g.sizes[table:table+n]) and not any(g.leaders[table:table+n]),
                     kind+' guard bypass or overlapping table')
             g.sizes[table:table+n]=bytes([TABLE])*n
+        if kind=='save-file-mode':
+            table=0x5c340
+            require(not any(g.sizes[table:table+16]) and not any(g.leaders[table:table+16]),
+                    'overlapping save mode table')
+            g.sizes[table:table+16]=bytes([TABLE])*16
         if kind=='cube-faces':
             for start,site,n in [(0x4bdd72,0x4bdd7b,6),(0x4bdf8d,0x4bdf96,5)]:
                 g.discover_switches([site])
@@ -2372,6 +2389,10 @@ def refine(src,dest,post=False,*,baseline=False,scene_loops=False):
         require(shared==[(0x99155,'fallthrough'),(0x99161,'fallthrough'),(0x99165,'branch')],
                 'bad distance scale split')
         replaced.add(0x99155)
+    if any(s['kind']=='save-file-mode' for s in seeds):
+        shared=[(r,kind) for r,_,kind,_ in blocks if 0x5c317<=r<0x5c337]
+        require(shared==[(0x5c317,'fallthrough'),(0x5c319,'call')],'bad save stream split')
+        replaced.add(0x5c317)
     if any(s['kind']=='actor-transition' for s in seeds):
         shared=[(r,kind) for r,_,kind,_ in blocks if 0x1e6d2d<=r<0x1e6d3a]
         require(shared==[(0x1e6d2d,'fallthrough'),(0x1e6d32,'branch')],'bad actor join split')

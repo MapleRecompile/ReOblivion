@@ -63,3 +63,28 @@ def actor_pair_selector(image,row,ins):
         ('mov','edi, 0xe'),('jmp','0x46f99d'),('mov','edi, 0x10'),
         ('mov','dword ptr [esp + 0x20], edi')],'bad actor selector tables')
     return sorted(set(targets))
+
+
+def save_file_mode(image,row,ins):
+    from tools.analyze.evidence import word
+    require(int(row['sourceRva'],16)==0x5c1aa and
+            [ins(p) for p in (0x5bf2b,0x5bf5a,0x5bf5d,0x5bf63,0x5bfc3,0x5bfc5,
+                              0x5c198,0x5c19f,0x5c1a6,0x5c1aa)]==[
+        ('mov','ebp, dword ptr [esp + 0x644]'),('cmp','ebp, 3'),('ja','0x45c317'),
+        ('jmp','0x45c1aa'),('test','ebp, ebp'),('jne','0x45bf5a'),
+        ('mov','ebp, dword ptr [esp + 0x64c]'),('mov','ebx, dword ptr [esp + 0x644]'),
+        ('mov','edi, dword ptr [esp + 0x10]'),('jmp','dword ptr [ebp*4 + 0x45c340]')],'bad save file selector')
+    targets=[word(image.data,0x5c340+4*i)-BASE for i in range(4)]
+    require(targets==[0x5c1b1,0x5c2b4,0x5c30c,0x5c317] and
+            image.data[0x5f6b68:0x5f6b71]==b'autosave\0' and
+            image.data[0x5f6b74:0x5f6b79]==b'.bak\0','bad save file table')
+    def ops(a,b):
+        return [(m,s) for _,_,m,s in image.md.disasm_lite(image.data[a:b],BASE+a)]
+    for start,mode,reg in [(0x5c276,1,'edx'),(0x5c2b4,0,'ecx')]:
+        require(ops(start,start+10)==[('push','0x154'),('call','0x401ea0')] and
+                ops(start+32,start+56)==[('push','0'),('push','0x20000'),('push',str(mode)),
+                  ('lea',reg+', [esp + 0x22c]'),('push',reg),('mov','ecx, eax'),
+                  ('call','0x42f170')],'bad save stream mode')
+    require(ops(0x5c30c,0x5c319)==[('mov','eax, dword ptr [ebx]'),('push','0'),('push','0'),
+            ('mov','ecx, ebx'),('call','dword ptr [eax + 0x18]'),('mov','eax, ebx')],'bad existing save stream')
+    return targets[:3]

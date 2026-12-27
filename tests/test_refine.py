@@ -2969,6 +2969,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_save_file_mode(self):
+        from tools.analyze.cells import save_file_mode
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='save-file-mode')
+        spans=[(0x5bf2b,0x5bf32),(0x5bf5a,0x5bf68),(0x5bfc3,0x5bfc7),(0x5c198,0x5c1b1),(0x5c317,0x5c319)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return save_file_mode(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x5c1b1,0x5c2b4,0x5c30c])
+        for at in (0x5bf2e,0x5bf5c,0x5bfc5,0x5c19b,0x5c1ac,0x5c340,0x5c344,
+                   0x5c348,0x5c34c,0x5c29e,0x5c2dc,0x5c316,0x5f6b68,0x5f6b74):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()

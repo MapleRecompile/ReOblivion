@@ -2015,5 +2015,10 @@
     "kind": "simplex-size",
     "sourceRva": "0x00445392",
     "evidence": "The solver at 00845370 reads the simplex size through +6C, accepting zero through four. The argument load between the unsigned guard and dispatch preserves the index. For four vertices it compares squared distance from the first face against the tolerance at +50, reducing coplanar input to three."
+  },
+  {
+    "kind": "save-file-mode",
+    "sourceRva": "0x0005C1AA",
+    "evidence": "The save routine takes the third argument as the file mode. Explicit paths and nonzero modes share the unsigned 0..3 guard. Only mode zero enters backup rotation, which reloads the original mode before dispatch. Modes 0 and 1 allocate 0x154 bytes and pass distinct access modes with a 128 KiB buffer to the same stream constructor."
   }
 ]
