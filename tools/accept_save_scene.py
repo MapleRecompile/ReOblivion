@@ -6,6 +6,29 @@ from tools.accept_probe import check_browser
 from tools.analyze.pe import require
 
 
+def check_gate(result,origin):
+    route=result['player'].get('gate',{})
+    plays=[e for e in route.get('audio',[]) if e['type']=='play']
+    rendered=result.get('webAudio',[])
+    require(any(e['frames']==658944 and e['rate']==44100 and e['bits']==16 and
+                e['channels']==1 and e['n']>=86 and e['volume']>-10000 and e['active']>500000 for e in plays) and
+            any(e['n']==0 and e['volume']>-10000 for e in plays) and
+            any(e['n']>=86 and e['frames']!=658944 and e['volume']>-10000 for e in plays) and
+            len(plays)==len(rendered) and route.get('forwardPolls')==125,
+            'missing gate audio '+str(route.get('audio'))[:360])
+    for event,clip in zip(plays,rendered):
+        require(event['id']==clip['id'] and event['rate']==clip['rate'] and len(clip['channels'])==2 and
+                clip['frames']==math.ceil((event['frames']-event['offset'])*event['rate']/event['frequency']) and
+                (event['volume']<=-10000 or any(ch['active']>0 and ch['rms']>0 and ch['peak']>0
+                 for ch in clip['channels'])),
+                'silent or incomplete dialogue '+str((event,clip))[:480])
+    shots=result.get('gateFrames',[])
+    require(len(shots)==3 and all(f['frame']==origin+tick and
+            f['checked']==640*480 and f['programs']>0 for f,tick in zip(shots,[72,120,210])),
+            'missing gate frame')
+    return origin+310
+
+
 def check_pickup(result,origin):
     route=result['player'].get('pickup',{})
     states=route.get('states',[])
@@ -120,7 +143,9 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
                     'missing quest selection')
             if resume:
                 result['positionDelta']=check_resume(runs[0]['player'],player,quick)
-            if meta.get('pickup'):
+            if meta.get('gate'):
+                frames=check_gate(result,quest['controlsAt'])
+            elif meta.get('pickup'):
                 frames=check_pickup(result,quest['controlsAt'])
             elif meta.get('contact'):
                 frames=check_contact(result,quest['controlsAt'])
@@ -164,6 +189,7 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
         meta['restored']=True
 
     response,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None,
-                                 timeout=900,max_result_bytes=65536,restart=audit)
+                                 timeout=900,max_result_bytes=262144 if meta.get('gate') else 65536,
+                                 restart=audit,visible=meta.get('listen',False))
     audit(response,sizes)
     return dict(first=runs[0],reopened=runs[1])

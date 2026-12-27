@@ -54,3 +54,49 @@ chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 4. 当前只覆盖全目标清屏与无裁剪呈现。颜色目标跨事件循环保留，Present 时才取得 [当前画布纹理](https://developer.mozilla.org/en-US/docs/Web/API/GPUCanvasContext/getCurrentTexture)并提交拷贝。仍须验证真实游戏的状态切换、绘制、交换链同步和丢失后的资源恢复。
 
 该版本在 Node 测试替身下曾停在 006C7090。观察到 006D2D1B 从全局对象 00AE8000 取到虚表 00A36BF0 的偏移 0x9C，返回地址 006D2D21。后续补译已检查构造函数写表、虚调用和返回指令，并继续到[三张纹理读回与首次线程请求](renderer.md)。
+
+## 牢门对白与音效
+
+1.0.228 英文版的 `--gate` 路线从原版菜单开始，先新建角色，再用独立启动的 Chrome 从同一个本地存档 Continue。两次都在 HUD 恢复后转向牢门，持续按 W 125 次键盘轮询。脚本观察 CharacterGen、MQ01、牢门、囚犯和标记点，不直接改任务阶段或播放文件。
+
+### 浏览器试听
+
+在已经构建 `build/post`、准备好浏览器测试依赖和本机镜像后，从仓库根目录运行以下命令。
+
+```sh
+.venv/bin/python -m tools.accept_winmain --packed --gate --listen \
+  --image "$PWD/../retro-gaming-site/game/oblivion.img" \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
+
+每次 Chrome 打开后点击 **Enable audio and start the prison route**。点击后才创建并恢复 AudioContext，然后启动 Worker。页面只显示试听状态，图像在离屏画布中验证。每次运行可能需要几分钟。两次启动用独立于日常浏览器的临时配置。去掉 `--listen` 并加 `--report` 可无声运行并更新[浏览器报告](../reports/tes4-1.0.228-cb6aa2fb/gate-streamed.json)。
+
+### 读取、解码和播放
+
+- WAV 路径使用 0x00691950 注册的原版 IOProc。WinMM 用 stdcall 回调打开资源并按 RIFF 块读取，跳过未知块及奇数字节填充。数据窗口为 16 KiB，回调内的 BSA 读取仍能等待异步资源页。短读、截断和超出父块范围的长度不会当成有效音频。
+- MP3 路径由原版解码器执行。它在 0x006921FB 返回后锁定 1,317,888 字节的 DirectSound 缓冲区。此路线的牢门对白解出 658,944 帧 44.1 kHz 单声道 PCM16，其中 612,315 个样本非零，绝对峰值 31,279。完整缓冲约 14.94 秒。游戏可能使用非零起始偏移，检查输出长度时应扣除该偏移。
+- 成功播放时复制一次已解码的缓冲区，转交主线程。Web Audio 使用整段 AudioBufferSourceNode，位置、音量和频率更新不重建音源。调整音量和声像时使用短渐变。移动播放位置才重新创建源并复用已有 AudioBuffer。宿主根据单调时钟、采样率和循环状态回答播放位置。普通缓冲区和 3D 接口分别计数，最后一个引用释放后归还内存。
+- Web Audio 当前支持声像、距离衰减和增益。尚未模拟多普勒效应、声锥、环境混响或边播放边重写的长流。原版 Bink 和 DirectShow 路径仍使用不可用诊断。其他历史图形验收路线可继续使用原有的音效不可用配置。
+
+### 复测与范围
+
+```sh
+export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
+node tools/trace.mjs build/post generated/post/initializers/initializers.json \
+  --trace-forms --unregistered-graph --trace-new-game --trace-scene --link-scene \
+  --follow-scene --trace-done --trace-cubes --trace-player --trace-gate
+node --test tests/host/{dsound,wave,audio}.test.mjs
+```
+
+[Node 记录](../reports/tes4-1.0.228-cb6aa2fb/gate-audio-local.json)在 422 次场景呈现后结束。76 次 Lock 与 Unlock 配对，包括对白和 WAV。Node 只记录信号和动作，使用模拟显示。浏览器额外核对三次 WebGPU 读回以及每个 Play 起点的离线双声道渲染。静音启动的循环音效可以在后续更新中淡入。自动验收不测实体扬声器、整场混音、后台标签页、音画同步和持续帧率。报告只含汇总数据，不保存 PCM 或原始音频。
+
+### 本机分块验收记录
+
+411,554 个块的构建使用本地 HTTP Range 源。以下数字只覆盖本次脚本运行。资源字节包括图形、场景和音频，既有的图形测试和此路线时长不同，不宜用两者差值推算音频带宽。
+
+| 路线 | 场景帧 | Play 快照 | 起始增益下非静音 | 引擎字节 | 资源字节 | 清单字节 | 最大 Range 字节 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 新游戏 | 452 | 77 | 58 | 20,990,908 | 139,768,460 | 2,156,828 | 131,072 |
+| Continue | 430 | 40 | 33 | 0 | 400,600 | 42,130 | 112,884 |
+
+两次运行中，首句对白在恢复控制后的第 99 和 100 帧开始。原程序分别指定了 5,984 和 0 帧的起始偏移。离线双声道输出各为 652,960 和 658,944 帧，均匹配预期。表中起始静音的音源在 Play 时均为游戏指定的 −100 dB。

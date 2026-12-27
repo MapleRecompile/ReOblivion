@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from tools.accept_save_scene import check_contact, check_pickup, check_perspective, check_quicksave, check_reads, check_resume, verify
+from tools.accept_save_scene import check_gate, check_contact, check_pickup, check_perspective, check_quicksave, check_reads, check_resume, verify
 
 
 class SaveScene(unittest.TestCase):
@@ -64,6 +64,21 @@ class SaveScene(unittest.TestCase):
         for invalid in [dict(frame=246),dict(checked=0),dict(changed=0),dict(draws=0)]:
             with self.subTest(invalid=invalid),self.assertRaisesRegex(ValueError,'inventory capture'):
                 self.run_pair(closed=121,offset=162,inventory=invalid)
+
+    def test_gate_requires_audible_voice_and_effects_and_full_render_after_seek(self):
+        events=[dict(type='play',id=i,n=n,rate=44100,frequency=44100,bits=16,volume=-300,
+                     frames=length,offset=10,channels=1,active=length-100)
+                for i,(n,length) in enumerate([(0,1000),(99,658944),(105,2000)])]
+        clips=[dict(id=e['id'],frames=e['frames']-10,rate=e['rate'],
+                    channels=[dict(active=900,peak=0.2,rms=0.1) for _ in range(2)]) for e in events]
+        shots=[dict(frame=120+n,checked=640*480,programs=10) for n in (72,120,210)]
+        result=dict(player=dict(gate=dict(audio=events,forwardPolls=125)),webAudio=clips,gateFrames=shots)
+        self.assertEqual(check_gate(result,120),430)
+        for obj,field,value in [(clips[1],'frames',658944),(clips[1],'channels',[dict(active=0)]*2),
+                                (events[1],'volume',-10000),(events[0],'n',99),(events[2],'n',0),
+                                (clips[0],'id',8),(shots[2],'programs',0)]:
+            with self.subTest(field=field),patch.dict(obj,{field:value}),self.assertRaises(ValueError):
+                check_gate(result,120)
 
     def test_pickup_needs_target_before_activation_and_exactly_one_new_cup(self):
         ticks=[72,106,136]

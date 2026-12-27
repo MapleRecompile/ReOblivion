@@ -25,6 +25,8 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   if (config.perspective) action=(await import('../../tools/perspective_input.mjs')).perspectiveRoute();
   if (config.contact) action=(await import('../../tools/contact_input.mjs')).contactRoute();
   if (config.pickup) action=(await import('../../tools/pickup_input.mjs')).pickupRoute();
+  if (config.gate) action=(await import('../../tools/gate_input.mjs')).gateRoute(audio=>
+    postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]));
   const player=controls?.playerRoute({resume,quick,action});
   const sequence=sceneSequence(device,player?480:120,2,true);
   const pending=new Set();
@@ -40,8 +42,8 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout,()=>trace.sceneSwaps);
     const race=resume?null:raceRoute(w,heap,true);
     const route=newGameRoute(w,heap,race,{resume});
-    const rt=createRuntime(route.driver,{layout,imports,graphicsProfile:{...graphicsProfile,cube:true},
-      profile:{mount:tracked,pluginPlan,saves},services:[graph.provider,unavailableBink(w,imports).provider,route.provider]});
+    const rt=createRuntime(route.driver,{layout,imports,soundProfile:action?.soundProfile,graphicsProfile:{...graphicsProfile,cube:true},
+      profile:{mount:tracked,pluginPlan,saves},services:[graph.provider,unavailableBink(w,imports).provider,...(config.gate?[]:[route.provider])]});
     rt.attachDisplay(target);
     const mem=new DataView(rt.guest.buffer,rt.guest.byteOffset,rt.guest.byteLength);
     const word=at=>mem.getUint32(at,true);
@@ -100,7 +102,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       if (!loading && route.result.entry) {
         if (stop.reason!=='budget' || stop.pc!==route.result.entry) throw Error('menu transition mismatch');
         loading=true;
-        route.continueRun({noWorldFX:true});
+        route.continueRun({noWorldFX:!config.gate});
       }
       if (stop.reason==='io') await stop.ready;
       else if (!stop.handled && !stop.blocked && stop.reason!=='budget')
