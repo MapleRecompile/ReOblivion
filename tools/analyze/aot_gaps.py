@@ -646,31 +646,48 @@ def switch_closure(image,rows,report):
 
 
 def read_traces(paths,history,executable):
-    """Use only top-level guest stop records from this executable's report directory."""
-    traces={p.resolve():json.loads(p.read_bytes()) for p in paths}
-    sources=defaultdict(list)
+    """Read each selected file once. Directory discovery requires a Wasm digest."""
+    files={}
     if history:
         for path in sorted(history.glob('*.json')):
-            key=path.resolve()
-            trace=traces.get(key)
-            if trace is None:
-                trace=json.loads(path.read_bytes())
-            if not isinstance(trace,dict):
+            if path.is_file():
+                files[path.resolve()]=(path.name,False)
+    for i,path in enumerate(paths,1):
+        # Use input numbers so equal filenames remain distinguishable without
+        # copying absolute paths into a report.
+        directory=path.is_dir()
+        for item in sorted(path.glob('*.json')) if directory else [path]:
+            if directory and not item.is_file():
                 continue
-            event=trace.get('stop',trace)
-            if not isinstance(event,dict) or event.get('reason')!='unmapped':
-                continue
-            if trace.get('executable',executable)!=executable or trace.get('profile',pe.PROFILE)!=pe.PROFILE:
-                continue
-            build=trace.get('build',{})
-            digest=trace.get('wasmSha256') or (build.get('wasmSha256') if isinstance(build,dict) else None)
-            if not isinstance(digest,str) or not re.fullmatch('[0-9a-fA-F]{64}',digest):
+            key=item.resolve()
+            label,explicit=files.get(key,(f'trace{i}/{item.name}',False))
+            files[key]=(label,explicit or not directory)
+    traces=[]
+    sources=defaultdict(list)
+    for path,(label,explicit) in files.items():
+        trace=json.loads(path.read_bytes())
+        if not isinstance(trace,dict):
+            continue
+        event=trace.get('stop',trace)
+        build=trace.get('build')
+        build=build if isinstance(build,dict) else {}
+        if not isinstance(event,dict):
+            continue
+        if any(info.get('executable',executable)!=executable or info.get('profile',pe.PROFILE)!=pe.PROFILE
+               for info in (trace,build)):
+            pe.require(not explicit,f'wrong trace profile or executable in {path}')
+            continue
+        if event.get('reason')=='unmapped':
+            digest=trace.get('wasmSha256') or build.get('wasmSha256')
+            if not explicit and (not isinstance(digest,str) or not re.fullmatch('[0-9a-fA-F]{64}',digest)):
                 continue
             pc=number(event.get('pc'))
             pe.require(type(pc) is int and 0<=pc<=0xffffffff,f'invalid guest PC in {path}')
-            sources[pe.hx(pc)].append(path.name)
-            traces[key]=trace
-    return list(traces.values()),sources
+            sources[pe.hx(pc)].append(label)
+        elif not explicit:
+            continue
+        traces.append(trace)
+    return traces,sources
 
 
 def history_check(source,manifest,sources):
@@ -682,7 +699,8 @@ def history_check(source,manifest,sources):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--trace',type=Path,action='append',default=[])
+    ap.add_argument('--trace',type=Path,action='append',default=[],
+                    help='trace file or directory of unmapped JSON reports (repeatable)')
     ap.add_argument('--history',action='store_true',help='include unmapped stops from this profile reports')
     ap.add_argument('--history-only',action='store_true',help='fail if any historical unmapped PC lacks an exported entry')
     ap.add_argument('--focus',type=lambda s:int(s,0)-BASE,action='append',default=[],help='guest VA in dispatcher')
@@ -699,11 +717,11 @@ def main():
     begin=time.perf_counter()
     manifest=json.loads((args.source/'manifest.json').read_bytes())
     if args.history_only:
-        if args.trace or args.focus or args.preflight or args.closure or args.virtual or args.report:
+        if args.focus or args.preflight or args.closure or args.virtual or args.report:
             ap.error('--history-only checks the source map alone. Use --history for a full audit.')
         expected=json.loads((pe.CONFIG/'inputs.lock.json').read_bytes())['files']['oblivion.exe']['sha256']
         pe.require(manifest['executable']==expected,'wrong executable')
-        _,sources=read_traces([],pe.REPORT,expected)
+        _,sources=read_traces(args.trace,pe.REPORT,expected)
         pe.require(sources,'no historical unmapped stops')
         missing=history_check(args.source,manifest,sources)
         for pc,names in sorted(missing.items()):

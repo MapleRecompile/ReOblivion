@@ -5,6 +5,7 @@ import csv
 
 def candidates(report):
     groups={}
+    reports={r['target']:r.get('reports',[]) for r in report['observations']}
     checks={row['target']:row['result'] for row in report['virtualPreflight']}
 
     def add(target,kind,source='',status='missing'):
@@ -63,7 +64,7 @@ def candidates(report):
                            evidence=' '.join(sorted(kinds)),references=len(row['sources']),
                            headSamples=heads[pc],tableSamples=samples[pc],
                            afterCheckpoint=' '.join(sorted(late.get(pc,()))),
-                           sitesOrSlots=' '.join(sorted(row['sources']))))
+                           sitesOrSlots=' '.join(sorted(row['sources'])),reports=' '.join(reports.get(pc,()))))
     return sorted(result,key=lambda r:(r['priority'],-r['headSamples'],not r['afterCheckpoint'],-r['tableSamples'],
                                        -r['references'],r['targetVA']))
 
@@ -75,7 +76,7 @@ def write_batch(report,directory):
             writer.writeheader()
             writer.writerows(rows)
     rows=candidates(report)
-    write('aot-unmapped.csv','priority targetVA status preflight evidence references headSamples tableSamples afterCheckpoint sitesOrSlots',rows)
+    write('aot-unmapped.csv','priority targetVA status preflight evidence references headSamples tableSamples afterCheckpoint sitesOrSlots reports',rows)
     imports=[dict(symbol=r['symbol'],iatRVA=r['iatRva'],sites=' '.join(r['sites']))
              for r in report['imports']['unbound'] if r['sites']]
     write('aot-unbound-imports.csv','symbol iatRVA sites',imports)

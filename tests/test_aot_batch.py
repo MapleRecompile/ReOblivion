@@ -11,7 +11,7 @@ class Batch(unittest.TestCase):
     def test_deduplication_and_priorities(self):
         def entry(target,status='missing'):
             return dict(target=target,site='0x401000',slot=0,status=status)
-        report=dict(observations=[entry('A'),entry('Z','mapped')],
+        report=dict(observations=[entry('A')|dict(reports=['a.json','trace1/a.json']),entry('Z','mapped')],
                     direct=[dict(block='0x401002',**entry('A'))],
                     switches=[dict(site='0x401010',missing=['B','C'],split=['C'])],
                     vtables=[dict(table='T',traceCandidate=True,missing=[entry('A'),entry('D')]),
@@ -27,6 +27,8 @@ class Batch(unittest.TestCase):
                 rows=list(csv.DictReader(f))
             self.assertEqual([r['targetVA'] for r in rows],['A','B','E','D','C'])
             self.assertEqual(rows[0]['priority'],'0-observed')
+            self.assertEqual(rows[0]['reports'],'a.json trace1/a.json')
+            self.assertEqual(rows[1]['reports'],'')
             self.assertEqual(rows[3]['sitesOrSlots'],'T[0] U[0]')
             self.assertEqual(rows[-1]['status'],'inside-block')
             with (Path(tmp)/'aot-unbound-imports.csv').open() as f:

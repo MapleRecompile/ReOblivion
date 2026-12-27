@@ -39,6 +39,30 @@ class GapScan(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'stale'):
                 history_check(root,manifest,sources)
 
+    def test_local_stop_directories_and_explicit_samples(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from tools.analyze.aot_gaps import read_traces
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            old=root/'old'
+            old.mkdir()
+            stop=dict(stop=dict(reason='unmapped',pc='0x401010'),build=dict(wasmSha256='a'*64))
+            first=root/'stop.json'
+            first.write_text(json.dumps(stop))
+            (old/first.name).write_text(json.dumps(stop))
+            wrong=old/'wrong.json'
+            wrong.write_text(json.dumps(stop|dict(build=stop['build']|dict(profile='other'))))
+            (old/'digestless.json').write_text(json.dumps(stop['stop']))
+            sample=old/'sample.json'
+            sample.write_text(json.dumps(dict(liveTables={},wasmSha256='b'*64)))
+            traces,sources=read_traces([old,first,old,sample],root,'exe')
+            self.assertEqual(sources,{'0x00401010':['stop.json','trace1/stop.json']})
+            self.assertEqual(len(traces),3)
+            self.assertEqual(sum('liveTables' in t for t in traces),1)
+            with self.assertRaisesRegex(ValueError,'wrong trace profile'):
+                read_traces([wrong],None,'exe')
+
     def test_delayed_callbacks_with_resource_path_and_register_setup(self):
         from tools.analyze.aot_gaps import resource_callbacks
         data=bytearray(0x5ec000)

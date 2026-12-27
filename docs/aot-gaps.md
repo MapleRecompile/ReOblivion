@@ -22,6 +22,17 @@
 .venv/bin/python -m tools.analyze.aot_gaps --history-only
 ```
 
+如果有一批未入库的运行记录，可以把目录直接交给两种检查。以下示例假设本地轨迹在 `build/traces/`。
+
+```sh
+.venv/bin/python -m tools.analyze.aot_gaps --history-only --trace build/traces/
+.venv/bin/python -m tools.analyze.aot_gaps --batch --trace build/traces/
+```
+
+`--trace` 可以重复指定文件或目录。目录仅检查第一层 JSON，要求有 Wasm 摘要和明确的 `unmapped` 停点。原始轨迹的 `build.profile` 和精简版的顶层版本如有冲突，会跳过该文件。显式指定的文件允许仅含表采样，版本不匹配则报错。同一路径多次出现只读一次。新日志以参数序号和文件名标识，例如 `trace1/a.json`。实际缺口的 CSV 行有 `reports` 列，可回查全部来源。
+
+用包含三份本机轨迹的目录复测，仅一份有未映射停点。连同仓库内 106 份报告，414,059 块的快照返回失败，列出 0x007050D0 及三份来源。414,555 块快照在相同输入下通过，103 个地址均有入口。两次耗时为 1.98 秒和 2.11 秒。单独用仓库记录完整扫描耗时 7.11 秒，剩余 762 个表候选中有 11 个需要先复核边界或代码，另有 53 个带调用点的未绑定导入。
+
 编译后再用对应的原版 PE、post 构建和本机 Wasm 做完整扫描。下列命令还会更新入库的摘要。
 
 ```sh
