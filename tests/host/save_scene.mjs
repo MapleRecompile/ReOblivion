@@ -21,7 +21,8 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   const controls=config.player?await import('../../tools/player_input.mjs'):null;
   const quick=config.quicksave,slots=quick?2:1;
   const inventory=config.inventory?(await import('../../tools/inventory_input.mjs')).inventoryRoute():null;
-  const action=inventory??(config.perspective?(await import('../../tools/perspective_input.mjs')).perspectiveRoute():null);
+  const action=inventory??(config.perspective?(await import('../../tools/perspective_input.mjs')).perspectiveRoute():
+    config.contact?(await import('../../tools/contact_input.mjs')).contactRoute():null);
   const player=controls?.playerRoute({resume,quick,action});
   const sequence=sceneSequence(device,player?480:120,2,true);
   const pending=new Set();
@@ -122,7 +123,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     return {resume,player:player?controls.playerSummary(player):undefined,entry:route.result.entry,menu,previews,menus,closedAt:race?.result.closedAt,
       before,after:db.revisions(),saveBytes:bytes.length,digest,frames:rows.length,first:rows[0],last:rows.at(-1),
       inventoryFrame:inventory?rows[player.quest.controlsAt+inventory.checkpoints[0]-1]:undefined,
-      perspectiveFrames:config.perspective?action.checkpoints.map(n=>rows[player.quest.controlsAt+n-1]):undefined,
+      ...(action && !inventory?{[action.name+'Frames']:action.checkpoints.map(n=>rows[player.quest.controlsAt+n-1])}:{}),
       saveOpens:trace.saveOpens,saveIO:trace.saveIO};
   } finally {sequence.close();db.close();}
 }

@@ -63,5 +63,5 @@ export function contactRoute() {
     return {forwardPolls:keys.forward.length,backPolls:keys.back.length,approach,spread,retreat,
       firstContact:states.find(s=>s.wall).n,samples:[start,pushing[0],pushing.at(-1),release,end]};
   }
-  return {name:'contact',tracksMovement:true,end:245,keys,states,present,observe,summary};
+  return {name:'contact',tracksMovement:true,checkpoints:[72,175,194,210],end:245,keys,states,present,observe,summary};
 }

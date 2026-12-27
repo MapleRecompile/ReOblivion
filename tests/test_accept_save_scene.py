@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from tools.accept_save_scene import check_perspective, check_quicksave, check_reads, check_resume, verify
+from tools.accept_save_scene import check_contact, check_perspective, check_quicksave, check_reads, check_resume, verify
 
 
 class SaveScene(unittest.TestCase):
@@ -64,6 +64,24 @@ class SaveScene(unittest.TestCase):
         for invalid in [dict(frame=246),dict(checked=0),dict(changed=0),dict(draws=0)]:
             with self.subTest(invalid=invalid),self.assertRaisesRegex(ValueError,'inventory capture'):
                 self.run_pair(closed=121,offset=162,inventory=invalid)
+
+    def test_contact_requires_separation_and_paired_readbacks(self):
+        ticks=[72,175,194,210,245]
+        samples=[dict(n=n,ground=True) for n in ticks]
+        for sample in samples[1:3]:
+            sample['wall']=dict(layer=1)
+        frames=[dict(frame=120+n,programs=45,checked=640*480,changed=0 if n==194 else 1000)
+                for n in ticks]
+        route=dict(forwardPolls=120,backPolls=20,approach=180,spread=0.5,retreat=60,
+                   firstContact=120,samples=samples)
+        run=dict(player=dict(contact=route),contactFrames=frames[:-1],last=frames[-1])
+        self.assertEqual(check_contact(run,120),365)
+        for row,key,bad in [(route,'forwardPolls',119),(route,'backPolls',0),(route,'spread',12),
+                            (route,'retreat',0),(route,'firstContact',180),(samples[1],'wall',{}),
+                            (samples[-1],'wall',dict(layer=1)),(samples[-1],'ground',False),
+                            (frames[2],'frame',293),(frames[3],'checked',0),(frames[1],'changed',0)]:
+            with self.subTest(field=key),patch.dict(row,{key:bad}),self.assertRaises(ValueError):
+                check_contact(run,120)
 
     def test_perspective_readbacks_follow_both_model_swaps(self):
         frames=[]

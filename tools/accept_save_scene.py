@@ -6,6 +6,26 @@ from tools.accept_probe import check_browser
 from tools.analyze.pe import require
 
 
+def check_contact(result,origin):
+    route=result['player'].get('contact',{})
+    states=route.get('samples',[])
+    frames=[*result.get('contactFrames',[]),result['last']]
+    ticks=[72,175,194,210,245]
+    require(len(states)==len(frames)==len(ticks) and route.get('forwardPolls')==120 and
+            route.get('backPolls')==20 and 72<route['firstContact']<=175 and
+            route['approach']>20 and 0<=route['spread']<12 and route['retreat']>10,
+            'incomplete contact route')
+    for n,state,frame in zip(ticks,states,frames):
+        require(state['n']==n and frame['frame']==origin+n and frame['checked']==640*480 and
+                frame['programs']>0 and (n not in (175,245) or frame['changed']>0),
+                'missing contact capture')
+        if n in (72,245):
+            require(state['ground'] and not state.get('wall'),'missing separation')
+        if n in (175,194):
+            require(state.get('wall',{}).get('layer')==1,'missing opposing surface')
+    return origin+ticks[-1]
+
+
 def check_perspective(result,origin):
     route=result['player'].get('perspective',{})
     states=route.get('states',[])
@@ -82,7 +102,9 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
                     'missing quest selection')
             if resume:
                 result['positionDelta']=check_resume(runs[0]['player'],player,quick)
-            if meta.get('perspective'):
+            if meta.get('contact'):
+                frames=check_contact(result,quest['controlsAt'])
+            elif meta.get('perspective'):
                 frames=check_perspective(result,quest['controlsAt'])
             elif meta.get('inventory'):
                 frame=result.get('inventoryFrame',{})
