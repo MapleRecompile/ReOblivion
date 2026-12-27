@@ -2010,5 +2010,10 @@
     "kind": "actor-pair-selector",
     "sourceRva": "0x0006F98A",
     "evidence": "At 0046F96F the signed type byte indexes a four-word table. The two moves between CMP and JA preserve flags. The bounded dispatch selects 14 for 0/1 or 16 for 2/3 and stores the second value beside the first. Missing pointers retain defaults 1 and 17."
+  },
+  {
+    "kind": "simplex-size",
+    "sourceRva": "0x00445392",
+    "evidence": "The solver at 00845370 reads the simplex size through +6C, accepting zero through four. The argument load between the unsigned guard and dispatch preserves the index. For four vertices it compares squared distance from the first face against the tolerance at +50, reducing coplanar input to three."
   }
 ]

@@ -1411,3 +1411,25 @@ def contact_directions(image,row,ins):
         ('mulps','xmm2, xmm1'),('movaps','xmmword ptr [edi], xmm2'),('jmp','0x71e77a')],
             'bad contact direction paths')
     return sorted(targets[:3])
+
+
+def simplex_size(image,row,ins):
+    require(int(row['sourceRva'],16)==0x445392 and
+            [ins(p) for p in (0x44537b,0x44537d,0x445380,0x445382,0x445383,0x445386,0x445389,
+                              0x44538f,0x445392,0x4458b6,0x4458bb,0x4458c1,0x4458ca)]==[
+        ('mov','esi, ecx'),('mov','eax, dword ptr [esi + 0x6c]'),('mov','eax, dword ptr [eax]'),
+        ('push','edi'),('or','edi, 0xffffffff'),('cmp','eax, 4'),('ja','0x8458b6'),
+        ('mov','ebx, dword ptr [ebp + 8]'),('jmp','dword ptr [eax*4 + 0x8458d0]'),
+        ('mov','edx, dword ptr [ebp + 0xc]'),('mov','dword ptr [edx], 3'),
+        ('mov','eax, 1'),('ret','8')],'bad simplex size dispatch')
+    targets=[word(image.data,0x4458d0+4*i)-BASE for i in range(5)]
+    require(targets==[0x44556e,0x44552c,0x4454e2,0x445457,0x445399] and
+            code(image,0x845399,0x8453a7)==[
+        ('mov','eax, dword ptr [esi + 0x68]'),('movaps','xmm1, xmmword ptr [eax + 0x10]'),
+        ('movaps','xmm0, xmmword ptr [eax]'),('movaps','xmm2, xmmword ptr [eax + 0x20]')] and
+            code(image,0x845435,0x845457)==[
+        ('fld','dword ptr [esp + 0x18]'),('fmul','dword ptr [esi + 0x50]'),('fcompp',''),
+        ('fnstsw','ax'),('test','ah, 1'),('jne','0x8458a2'),('cmp','edi, 3'),
+        ('jge','0x84588b'),('mov','eax, dword ptr [esi + 0x6c]'),('dec','dword ptr [eax]')],
+        'bad simplex size table or plane test')
+    return sorted(targets)

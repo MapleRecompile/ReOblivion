@@ -2949,6 +2949,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_simplex_size(self):
+        from tools.analyze.havok import simplex_size
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='simplex-size')
+        spans=[(0x445370,0x445399),(0x4458b6,0x4458cd)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return simplex_size(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x445399,0x445457,0x4454e2,0x44552c,0x44556e])
+        for at in (0x44537f,0x445388,0x445389,0x445391,0x445395,0x4458bd,0x4458d0,
+                   0x4458d4,0x4458d8,0x4458dc,0x4458e0,0x44539b,0x44543b,0x445444,
+                   0x445456):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()
