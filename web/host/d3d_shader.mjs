@@ -39,7 +39,16 @@ export function shaderFactory(com) {
     for (const bank of Object.values(constants))
       for (const data of Object.values(bank)) data.fill(0);
   }
+  // A single float register is a frequent 16-byte upload. Copy the
+  // original words, including NaN payloads, without a temporary subarray.
+  const vs=new DataView(constants.vs.F.buffer),ps=new DataView(constants.ps.F.buffer);
   function transfer(method,start,p,count,frame) {
+    if (count===1 && (method==='SetVertexShaderConstantF' || method==='SetPixelShaderConstantF')) {
+      const dst=method==='SetVertexShaderConstantF'?vs:ps,offset=start*16;
+      if (offset+16>dst.byteLength || !span(p,16,frame)) return invalid;
+      for (let i=0;i<16;i+=4) dst.setUint32(offset+i,get(p+i),true);
+      return 0;
+    }
     const stage=method.startsWith('SetVertex') || method.startsWith('GetVertex')?'vs':'ps';
     const kind=method.at(-1),bank=constants[stage][kind];
     const stride=kind==='B'?4:16,offset=start*stride,size=count*stride;

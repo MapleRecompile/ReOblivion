@@ -1350,6 +1350,23 @@ test('shader constants validate register ranges, preserve raw words and isolate 
   assert.equal(get(dst),0);
 });
 
+test('single float register writes match a multi-register copy even for unaligned NaN payloads',()=>{
+  const {dev,call,get,put,guest}=textureFixture();
+  const src=p+67,dst=p+128;
+  const words=[0x80000000,0x7fa00001,0xff812345,0x00000001];
+  for (const [slot,capacity] of [[94,256],[109,224]]) {
+    const reg=capacity-1;
+    words.forEach((x,i)=>put(src+4*i,x));
+    assert.equal(dev(slot,reg,src,1),0);
+    guest.fill(0,src,src+16);
+    assert.equal(dev(slot,capacity,src,1),invalid);
+    assert.equal(dev(slot,reg,guest.length-15,1),invalid);
+    assert.equal(call(get(out),slot,[reg,src,1],1,{start:src+15,end:src+19}),invalid);
+    assert.equal(dev(slot+1,reg-1,dst,2),0);
+    assert.deepEqual(Array.from({length:8},(_,i)=>get(dst+i*4)),[0,0,0,0,...words]);
+  }
+});
+
 test('program strip decoder validates geometry and sends live registers and sampler bindings on retry',()=>{
   const {guest,get,dev,target,put,call}=bufferFixture();
   const src=p+80,dst=out+4;
