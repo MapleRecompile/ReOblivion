@@ -97,5 +97,5 @@ export function declarationFactory(com,{limits={}}={}) {
     return 0;
   }
   return {create,bind,setFVF,read:(device,out,frame)=>span(out,4,frame)?expose(device,current,out):invalid,
-    fvf:()=>current?.fvf??0,layout:()=>current?.layout??0};
+    snapshot:()=>current?.bytes.slice(),fvf:()=>current?.fvf??0,layout:()=>current?.layout??0};
 }

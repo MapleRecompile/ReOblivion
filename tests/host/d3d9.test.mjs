@@ -1221,3 +1221,69 @@ test('FVF and explicit layouts switch independently and reset clears the current
   assert.equal(dev(87,0),0);
   assert.equal(call(fvf,2,[]).eax,0);
 });
+
+test('shader stage bindings retain compiled data independently of public COM references',()=>{
+  const {dev,call,guest,target,graphics,get}=textureFixture();
+  const code=p+64;
+  target.shaders={prepare:words=>({result:{reflection:{version:words[0]}}})};
+  for (const [stage,slot,version,other] of [['vs',91,0xfffe0200,107],['ps',106,0xffff0200,92]]) {
+    new Uint32Array(guest.buffer,code,2).set([version,0xffff]);
+    assert.equal(dev(slot,code,out+4),0);
+    const ptr=get(out+4);
+    assert.equal(dev(other,ptr),invalid);
+    assert.equal(dev(slot+1,ptr),0);
+    assert.equal(dev(slot+2,out+4),0);
+    assert.equal(get(out+4),ptr);
+    assert.equal(call(ptr,2,[]).eax,1);
+    assert.equal(call(ptr,2,[]).eax,0);
+    assert.equal(dev(slot+1,ptr),invalid);
+    assert.equal(dev(slot+2,out+4),0);
+    const next=get(out+4);
+    assert.equal(call(next,4,[0,out+8]),0);
+    assert.equal(get(out+8),8);
+    assert.equal(call(next,2,[]).eax,0);
+    const row=graphics.drawSnapshot().programs[stage];
+    assert.equal(row.reflection.version,version);
+    row.bytes.fill(0);
+    assert.equal(graphics.drawSnapshot().programs[stage].bytes[3],255);
+  }
+  assert.equal(graphics.shaderStats().live,0);
+  assert.equal(dev(41),0);
+  const draw=()=>dev(82,4,0,0,3,0,1);
+  assert.match(draw().pending,/programmable/);
+  assert.equal(dev(107,0),0);
+  assert.match(draw().pending,/programmable/);
+  assert.equal(dev(42),0);
+  assert.equal(dev(16,p),0);
+  assert.deepEqual(graphics.drawSnapshot().programs,{vs:null,ps:null});
+  assert.equal(dev(93,out+4),0);
+  assert.equal(get(out+4),0);
+  assert.equal(dev(2).eax,0);
+});
+
+test('shader constants validate register ranges, preserve raw words and isolate stages',()=>{
+  const {dev,call,get,put,guest}=textureFixture();
+  const src=p+67,dst=p+128;
+  for (const [slot,capacity,words] of [[94,256,4],[96,16,4],[98,16,1],[109,224,4],[111,16,4],[113,16,1]]) {
+    const values=[0,0x80000000,0x7f800012,0xffffffff,1,2,3,4].slice(0,words*2);
+    values.forEach((x,i)=>put(src+4*i,x));
+    assert.equal(dev(slot,capacity-2,src,2),0);
+    assert.equal(dev(slot,capacity-1,src,2),invalid);
+    assert.equal(dev(slot,0xffffffff,src,1),invalid);
+    assert.equal(dev(slot,0,src,0),invalid);
+    assert.equal(dev(slot,0,0,1),invalid);
+    assert.equal(call(get(out),slot+1,[0,dst,1],1,{start:dst+3,end:dst+8}),invalid);
+    guest.fill(0,src,src+32);
+    assert.equal(dev(slot+1,capacity-2,dst,2),0);
+    assert.deepEqual(values.map((_,i)=>get(dst+4*i)),words===1?[0,1]:values);
+  }
+  put(src,55);
+  assert.equal(dev(94,0,src,1),0);
+  assert.equal(dev(110,0,dst,1),0);
+  assert.equal(get(dst),0);
+  assert.equal(dev(95,0,dst,1),0);
+  assert.equal(get(dst),55);
+  assert.equal(dev(16,p),0);
+  assert.equal(dev(95,0,dst,1),0);
+  assert.equal(get(dst),0);
+});

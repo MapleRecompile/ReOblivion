@@ -30,6 +30,38 @@ export function shaderFactory(com) {
   com.define(types.ps,'dcdb3b6d025b1544b852ce5e8bccb289',methods);
   const live=new Map();
   const totals={vs:0,ps:0};
+  const bound={vs:null,ps:null};
+  const constants={};
+  for (const [stage,count] of [['vs',256],['ps',224]])
+    constants[stage]={F:new Uint8Array(16*count),I:new Uint8Array(16*16),B:new Uint8Array(4*16)};
+  function reset() {
+    bound.vs=bound.ps=null;
+    for (const bank of Object.values(constants))
+      for (const data of Object.values(bank)) data.fill(0);
+  }
+  function transfer(method,start,p,count,frame) {
+    const stage=method.startsWith('SetVertex') || method.startsWith('GetVertex')?'vs':'ps';
+    const kind=method.at(-1),bank=constants[stage][kind];
+    const stride=kind==='B'?4:16,offset=start*stride,size=count*stride;
+    if (!count || offset+size>bank.length || !span(p,size,frame)) return invalid;
+    if (method.startsWith('Get')) guest.set(bank.subarray(offset,offset+size),p);
+    else if (kind==='B') {
+      for (let i=0;i<size;i+=4) bank[offset+i]=get(p+i)?1:0;
+    } else bank.set(guest.subarray(p,p+size),offset);
+    return 0;
+  }
+  function bind(stage,ptr) {
+    const shader=live.get(ptr);
+    if (ptr && shader?.stage!==stage) return invalid;
+    bound[stage]=shader??null;
+    return 0;
+  }
+  function read(stage,out,frame) {
+    if (!span(out,4,frame)) return invalid;
+    const row=bound[stage];
+    if (!row) { put(out,0); return 0; }
+    return expose(row,out);
+  }
   function create(device,target,stage,p,out,frame) {
     if (p%4 || !span(p,8,frame) || !span(out,4,frame)) return invalid;
     const words=new Uint32Array(guest.buffer,guest.byteOffset+p,Math.min(65536,(guest.length-p)>>>2));
@@ -41,7 +73,17 @@ export function shaderFactory(com) {
     if (target.lost()) return 0x88760868;
     const compiled=target.shaders.prepare(words.subarray(0,parsed.count));
     if (compiled.pending) return compiled;
-    const bytes=guest.slice(p,p+size);
+    totals[stage]++;
+    return expose({device,stage,compiled,bytes:guest.slice(p,p+size)},out);
+  }
+  // Keep compiled modules bound independently of public COM references.
+  function expose(row,out) {
+    if (row.ptr) {
+      retain(row.ptr);
+      put(out,row.ptr);
+      return 0;
+    }
+    const {device,stage,bytes}=row,size=bytes.length;
     function query(method,[dest,length],thread,frame) {
       if (method==='GetDevice') {
         if (!span(dest,4,frame)) return invalid;
@@ -60,12 +102,12 @@ export function shaderFactory(com) {
         return 0;
       }
     }
-    const ptr=com.make(types[stage],query,()=>{live.delete(ptr);drop(device);});
+    const ptr=com.make(types[stage],query,()=>{row.ptr=0;live.delete(ptr);drop(device);});
     retain(device);
-    live.set(ptr,{stage,compiled});
-    totals[stage]++;
+    row.ptr=ptr;
+    live.set(ptr,row);
     put(out,ptr);
     return 0;
   }
-  return {create,lookup:ptr=>live.get(ptr),stats:()=>({...totals,live:live.size})};
+  return {create,bind,read,reset,transfer,bound,constants,stats:()=>({...totals,live:live.size})};
 }

@@ -31,8 +31,17 @@ const deviceSlots=slots(119,{
   81:['DrawPrimitive',4],82:['DrawIndexedPrimitive',7],
   86:['CreateVertexDeclaration',3],87:['SetVertexDeclaration',2],88:['GetVertexDeclaration',2],
   89:['SetFVF',2],90:['GetFVF',2],91:['CreateVertexShader',3],
+  92:['SetVertexShader',2],93:['GetVertexShader',2],
+  94:['SetVertexShaderConstantF',4],95:['GetVertexShaderConstantF',4],
+  96:['SetVertexShaderConstantI',4],97:['GetVertexShaderConstantI',4],
+  98:['SetVertexShaderConstantB',4],99:['GetVertexShaderConstantB',4],
   100:['SetStreamSource',5],101:['GetStreamSource',5],104:['SetIndices',2],105:['GetIndices',2],
-  106:['CreatePixelShader',3],118:['CreateQuery',3]
+  106:['CreatePixelShader',3],
+  107:['SetPixelShader',2],108:['GetPixelShader',2],
+  109:['SetPixelShaderConstantF',4],110:['GetPixelShaderConstantF',4],
+  111:['SetPixelShaderConstantI',4],112:['GetPixelShaderConstantI',4],
+  113:['SetPixelShaderConstantB',4],114:['GetPixelShaderConstantB',4],
+  118:['CreateQuery',3]
 });
 const chainSlots=slots(10,{3:['Present',6],4:['GetFrontBufferData',2],5:['GetBackBuffer',4],
   6:['GetRasterStatus',2],7:['GetDisplayMode',2],8:['GetDevice',2],9:['GetPresentParameters',2]});
@@ -138,11 +147,24 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       switch (method) {
         case 'CreateVertexShader': return shaders.create(live,target,'vs',a,b,frame);
         case 'CreatePixelShader': return shaders.create(live,target,'ps',a,b,frame);
+        case 'SetVertexShader': return target.lost()?lost:shaders.bind('vs',a);
+        case 'SetPixelShader': return target.lost()?lost:shaders.bind('ps',a);
+        case 'GetVertexShader': return shaders.read('vs',a,frame);
+        case 'GetPixelShader': return shaders.read('ps',a,frame);
+        case 'SetVertexShaderConstantF': case 'GetVertexShaderConstantF':
+        case 'SetPixelShaderConstantF': case 'GetPixelShaderConstantF':
+        case 'SetVertexShaderConstantI': case 'GetVertexShaderConstantI':
+        case 'SetPixelShaderConstantI': case 'GetPixelShaderConstantI':
+        case 'SetVertexShaderConstantB': case 'GetVertexShaderConstantB':
+        case 'SetPixelShaderConstantB': case 'GetPixelShaderConstantB':
+          return target.lost()?lost:shaders.transfer(method,a,b,c,frame);
         case 'DrawIndexedPrimitive':
           if (!scene) return invalid;
           if (target.lost()) return lost;
           if (depth && color && (color.width!==params[0] || color.height!==params[1]))
             return {pending:'D3D9 depth draw extent'};
+          if (shaders.bound.vs || shaders.bound.ps)
+            return {pending:'D3D9 indexed draw: programmable pipeline'};
           return indexedDraw(target,buffers,textures,state,declarations.layout(),depth,color,args);
         case 'SetTexture': return target.lost()?lost:textures.bind(a,b);
         case 'SetStreamSource': return target.lost()?lost:buffers.bind(a,b,c,d);
@@ -197,6 +219,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           textures.clearBindings();
           buffers.clearBindings();
           declarations.bind(0);
+          shaders.reset();
           buffers.evict();
           textures.evict();
           params=next;
@@ -236,6 +259,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       textures.clearBindings();
       buffers.clearBindings();
       declarations.bind(0);
+      shaders.reset();
       live=0;
       state=undefined;
       target.close();
@@ -249,5 +273,10 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     if (!live || live!==device || !target || target.lost()) return invalid;
     return textures.create(live,target,args,frame,initialize);
   }
-  return {create,attach,loadTexture,copySurface:textures.copySurface,drawSnapshot:()=>state?.snapshot(),stateStats:()=>state && {...state.stats(),...state.lighting(),fvf:declarations.fvf(),bindings:buffers.bound()},bufferStats:buffers.stats,textureStats:textures.stats,shaderStats:shaders.stats};
+  return {create,attach,loadTexture,copySurface:textures.copySurface,drawSnapshot:()=>state && ({
+    ...state.snapshot(),declaration:declarations.snapshot(),streams:buffers.bound(),
+    programs:Object.fromEntries(Object.entries(shaders.bound).map(([stage,row])=>[stage,row && {
+      bytes:row.bytes.slice(),reflection:row.compiled.result.reflection
+    }]))
+  }),stateStats:()=>state && {...state.stats(),...state.lighting(),fvf:declarations.fvf(),bindings:buffers.bound()},bufferStats:buffers.stats,textureStats:textures.stats,shaderStats:shaders.stats};
 }

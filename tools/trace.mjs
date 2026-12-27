@@ -229,8 +229,18 @@ if (forms) {
 const trail=Array.from({length:Math.min(serial,history.length)},(_,i)=>
   history[(Math.max(0,serial-history.length)+i)%history.length]);
 if (stop.symbol==='@com!IDirect3DDevice9#82.DrawIndexedPrimitive') {
-  const {render,stage,sampler,lights}=runtime.drawSnapshot();
-  stop.draw={render:Object.fromEntries(render),stage:Object.fromEntries([...stage].filter(([k])=>k<64)),
+  const {render,stage,sampler,lights,declaration,streams,programs}=runtime.drawSnapshot();
+  const elements=[];
+  if (declaration) {
+    const view=new DataView(declaration.buffer,declaration.byteOffset,declaration.byteLength);
+    for (let i=0;i<declaration.length-8;i+=8)
+      elements.push([view.getUint16(i,true),view.getUint16(i+2,true),...declaration.slice(i+4,i+8)]);
+  }
+  const shaders=Object.fromEntries(Object.entries(programs).map(([stage,row])=>[stage,row && {
+    sha256:createHash('sha256').update(row.bytes).digest('hex'),
+    inputs:row.reflection?.inputs,samplers:row.reflection?.samplers,uniformBytes:row.reflection?.uniformBytes
+  }]));
+  stop.draw={elements,streams,shaders,render:Object.fromEntries(render),stage:Object.fromEntries([...stage].filter(([k])=>k<64)),
     sampler:Object.fromEntries([...sampler].filter(([k])=>k<64)),
     lights:[...lights.values()].filter(l=>l.enabled).map(l=>l.type)};
 }
