@@ -4024,6 +4024,30 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_vertex_converter_registration(self):
+        from tools.analyze.renderer import vertex_converters,extended_instructions
+        image,_,_=pe.load()
+        starts=[(0x2d4240,0x2d42b7),(0x2d44e3,0x2d4549),(0x2d6090,0x2d626e),
+                (0x30d8e0,0x30d90d)]
+        found={}
+        graph=SimpleNamespace(sizes=bytearray(0x30d910),add=lambda r,kind,pc:found.update({r:pc}))
+        for a,b in starts:
+            for va,n,_,_ in image.md.disasm_lite(image.data[a:b],pe.BASE+a):
+                graph.sizes[va-pe.BASE]=n
+        def verify(im):
+            vertex_converters(graph,extended_instructions(im,graph,None))
+        for at in (0x2d6091,0x2d60eb,0x2d6106,0x2d6170,0x2d6223,
+                   0x2d625a,0x2d6264,0x30d908,0x2d4285,0x2d44ec,0x2d4532,0x2d4535):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        self.assertFalse(found)
+        verify(image)
+        self.assertEqual(len(found),29)
+        self.assertEqual(found[0x2d3300],0x2d60ea)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_vertex_channels(self):
         from tools.analyze.cfg import Graph,TABLE
         from tools.analyze.renderer import vertex_channels,extended_instructions

@@ -1012,3 +1012,37 @@ def vertex_channels(image,g,ins):
         guards.append((start,start+14))
     g.walk()
     require(not any(lo<pc<=hi for lo,hi in guards for pc in g.direct),'vertex channel guard bypass')
+
+
+def vertex_converters(g,ins):
+    # 006D6090 selects a destination row, then 0070D8E0 writes the
+    # conversion function at the source-format index. 006D4240 consumes
+    # those same two indices and calls it with one caller-popped pointer.
+    require([ins(r) for r in (0x2d6090,0x2d6095,0x2d60a3,0x2d6257,0x2d625d,0x2d6261,
+                              0x2d6262,0x2d6263,0x2d6266,0x30d901,0x30d904,0x30d906)]==[
+        ('mov','eax, dword ptr [0xae70a0]'),('mov','ecx, dword ptr [eax + 4]'),
+        ('mov','esi, dword ptr [ecx + eax*4]'),('mov','dword ptr [esp + 0xc], eax'),
+        ('lea','eax, [esp + 0xc]'),('push','eax'),('push','edx'),('lea','ecx, [esi + 4]'),
+        ('call','0x70d8e0'),('mov','ecx, dword ptr [ecx + 4]'),('mov','edx, dword ptr [edx]'),
+        ('mov','dword ptr [ecx + eax*4], edx')],'bad vertex converter registry')
+    require([ins(r) for r in (0x2d4275,0x2d427f,0x2d4283,0x2d44e3,0x2d44ea,
+                              0x2d452c,0x2d4530,0x2d4531,0x2d4533)]==[
+        ('mov','edx, dword ptr [0xae70a0]'),('mov','ecx, dword ptr [edx + 4]'),
+        ('mov','ebp, dword ptr [ecx + eax*4]'),('mov','eax, dword ptr [ebp + 8]'),
+        ('mov','ecx, dword ptr [eax + edx*4]'),('lea','edx, [esp + 0x10]'),
+        ('push','edx'),('call','ecx'),('add','esp, 4')],'bad vertex converter call')
+    rows=[(0x60ea,6,[0x3300]),(0x60f6,10,[0x30d0,0x3510,0x3620,0x3720,0x3840,
+           0x3960,0x3a80,0x3180]),(0x6165,10,[0x3d80,0x3d80,0x3dc0,0x3e70,
+           0x3f50,0x4060,0x3ba0]),(0x61d8,7,[0x5670,0x57a0,0x58b0,0x59c0,
+           0x5ad0,0x5be0,0x5cf0]),(0x621f,7,[0x4e70,0x4fb0,0x50d0,0x51f0,
+           0x5310,0x5430,0x5550])]
+    targets={}
+    for start,stride,group in rows:
+        for i,offset in enumerate(group):
+            pc=0x2d0000+start+i*stride
+            r=0x2d0000+offset
+            require(ins(pc)==('mov',f'eax, {BASE+r:#x}') and ins(pc+5)==('jmp','0x6d6255'),
+                    'bad vertex converter registration')
+            targets[r]=pc
+    for r,pc in targets.items():
+        g.add(r,'vertex-converter',pc)

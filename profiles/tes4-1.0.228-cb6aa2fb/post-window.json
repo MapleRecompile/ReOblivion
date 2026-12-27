@@ -1850,5 +1850,10 @@
     "kind": "vertex-channels",
     "sourceRva": "0x002D4C6E",
     "evidence": "After declaration creation, 006D4C62 guards the 15-entry dirty mask selector. The call at 006D4CF3 leads to the attribute+1 table at 006D454C and the two 1..4 influence-count tables at 006D458C and 006D459C."
+  },
+  {
+    "kind": "vertex-converters",
+    "sourceRva": "0x002D4531",
+    "evidence": "006D6090 registers converters by destination and source through 0070D8E0. The equal-width float case at 006D60EA supplies the observed 006D3300. Two color registrations share 006D3D80. Callers at 006D4531 pop the descriptor pointer."
   }
 ]
