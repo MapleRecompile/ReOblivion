@@ -744,6 +744,27 @@ class LoadingTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_race_done(dict(scene,race={**race,**change}),closed=True)
 
+    def test_post_creation_collision_route(self):
+        for name,pc,table,slot,ret in [
+                ('triangle-support','0x79f590','0xa45f80',5,'0x8064d7'),
+                ('box-ray','0x71e4f3',None,None,None),
+                ('contact-directions','0x46f998',None,None,None)]:
+            trace=json.loads((REPORT/f'{name}-local.json').read_bytes())
+            self.assertEqual((trace['reason'],trace['pc']),('unmapped',pc))
+            self.assertEqual(trace['race']['done'][-1]['registered'],[1004])
+            self.assertGreaterEqual(trace['swaps'],trace['race']['closedAt'])
+            if table:
+                self.assertEqual(trace['indirect'][0],dict(ptr=trace['regs'][1],base=table,offset=slot*4))
+                self.assertEqual(trace['stack'][0],ret)
+            elif name=='box-ray':
+                self.assertEqual(trace['regs'][:2],[8,2])
+            else:
+                self.assertEqual(trace['regs'][:2],[2,2])
+                last=trace['steps'][-1]
+                self.assertEqual(last['index'],60)
+                self.assertIn(1004,last['menus'])
+                self.assertFalse({1001,1036}.intersection(last['menus']))
+
     def test_continuous_scene_timing(self):
         report=recorded('scene-timing-119')
         frame=report['menuFrame']
