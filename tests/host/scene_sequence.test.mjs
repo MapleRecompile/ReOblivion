@@ -76,4 +76,14 @@ test('deferred readbacks reserve distinct ranges and validate all guest returns 
   assert.deepEqual(run.rows.map(r=>r.changed),[null,0,1,1,0]);
   assert.equal(maps,4);
   longer.close();
+
+  const timed=sceneSequence(device,70,2);
+  for (let i=0;i<3;i++) {
+    timed.capture([rgb,rgb],{});
+    assert.equal(timed.returned(event,i===2),i===2);
+    await timed.flushIfFull();
+  }
+  assert.throws(()=>timed.capture([rgb,rgb],{}),/unexpected/);
+  assert.equal((await timed.finish()).rows.length,3);
+  timed.close();
 });

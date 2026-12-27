@@ -164,7 +164,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
               newGame.scenePresent(rt,presents-result.loading.start-result.loading.swaps);
               result.scene.race=newGame.race.result;
             }
-            const complete=sequence.returned(stop);
+            const complete=sequence.returned(stop,newGame?.race?.result.confirmedAt===scenePresents+1);
             scenePresents++;
             if (!complete) {
               const full=sequence.flushIfFull();

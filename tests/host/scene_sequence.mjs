@@ -50,10 +50,11 @@ export function sceneSequence(device,count,batch=Math.min(count,24)) {
       device.queue.submit([enc.finish()]);
       rows.push(sample);
     },
-    returned(event) {
+    returned(event,stopHere=false) {
       if (!rows.length || rows.at(-1).returnPC || !event.handled || event.eax!==0 || event.symbol!=='@com!IDirect3DDevice9#17.Present' ||
           event.next!==0x6d22f1) throw Error('scene Present did not return '+JSON.stringify(event));
       rows.at(-1).returnPC=event.next;
+      if (stopHere) count=rows.length;
       return rows.length===count;
     },
     flushIfFull() {

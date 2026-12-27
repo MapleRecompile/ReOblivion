@@ -113,13 +113,19 @@ def check_race_done(scene):
     require(race.get('message')==dict(caller=0x575ac0,id=5,callback=0x5b4730,origin=1,bound=True)
             and race.get('reply')==2 and race.get('confirmed') and race.get('closing'),
             'missing race confirmation or menu close')
-    for n in (51,52):
-        menus=samples.get(n,{}).get('menus',[])
-        # The dialog closes first. RaceSexMenu is still registered while
-        # the original close handler starts its transition at swap 52.
-        require(1004 in menus and 1036 in menus and 1001 not in menus and
-                samples[n].get('registered')==[1004,1036],'unexpected race confirmation state')
-    require(samples[52].get('closeFlag')==1,'race close handler did not set its flag')
+    end=race.get('confirmedAt',0)
+    require(51<=end<=70 and end==len(scene.get('sequence',{}).get('rows',[])),
+            'race capture missed the confirmation boundary')
+    # Fade length depends on the guest clock. Check dialog removal at
+    # the observed transition, never assume a fixed presentation number.
+    row=samples.get(end,{})
+    menus=row.get('menus',[])
+    require(1004 in menus and 1001 not in menus and
+            row.get('registered')==([1004,1036] if 1036 in menus else [1004]),
+            'unexpected race confirmation state '+str(row))
+    require(row.get('closeFlag')==1 and
+            all(s.get('closeFlag')==0 for n,s in samples.items() if n<end),
+            'race close flag did not transition')
 
 
 def check_scene_sequence(frame,count):
@@ -523,7 +529,11 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             frame=result.get('menuFrame',{})
             count=frame.get('frames',0) if meta['gameplay'] else 55 if meta['options'] else 120 if meta['menuRun'] else 1
             if meta['newGame']:
-                count=check_new_game(result,meta['loadingStrips'],meta['loadingAssets'],scene=meta['sceneStrip'],lists=meta['sceneList'],through_pass=meta['scenePass'],draw_count=meta['sceneDraws'],present_scene=meta['scenePresent'],scene_frames=meta['sceneFrames'])
+                captured=meta['sceneFrames']
+                if meta['raceDone']:
+                    captured=frame.get('scene',{}).get('race',{}).get('confirmedAt',0)
+                    require(51<=captured<=meta['sceneFrames'],'race confirmation timed out')
+                count=check_new_game(result,meta['loadingStrips'],meta['loadingAssets'],scene=meta['sceneStrip'],lists=meta['sceneList'],through_pass=meta['scenePass'],draw_count=meta['sceneDraws'],present_scene=meta['scenePresent'],scene_frames=captured)
                 if meta['raceDone']:
                     check_race_done(frame['scene'])
                 elif meta['raceName']:
@@ -778,7 +788,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
           shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False, scene_pass=False, scene_draws=0, scene_present=False, scene_frames=0, scene_immediate=0, race_name=False, race_done=False):
-    scene_frames=52 if race_done else 24 if race_name else scene_immediate or scene_frames
+    scene_frames=70 if race_done else 24 if race_name else scene_immediate or scene_frames
     if scene_frames:
         require(2<=scene_frames<=120,'expected 2 to 120 scene frames')
         scene_present=True

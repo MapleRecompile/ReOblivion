@@ -697,7 +697,7 @@ class LoadingTraceTests(unittest.TestCase):
     def test_race_done(self):
         report=recorded('race-done')
         check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=531,
-                       present_scene=True,scene_frames=52)
+                       present_scene=True,scene_frames=len(report['menuFrame']['scene']['sequence']['rows']))
         frame=report['menuFrame']
         scene=frame['scene']
         check_pending_reads(frame['loading'],scene)
@@ -707,14 +707,28 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertLessEqual(report['maxRange'],128*1024)
         race=scene['race']
         events,samples=race['callbacks'],race['done']
-        for change in [dict(confirmed=False),dict(closing=False),dict(reply=1),
+        for change in [dict(confirmed=False),dict(closing=False),dict(reply=1),dict(confirmedAt=71),
                        dict(message=dict(race['message'],bound=False)),
                        dict(callbacks=[*events[:-1],dict(events[-1],doneTile=False)]),
                        dict(done=[*samples[:-1],dict(samples[-1],closeFlag=0)]),
                        dict(done=[dict(s,registered=[1004,1036]) if s['n']==42 else s for s in samples]),
-                       dict(done=[dict(s,menus=[1001,*s['menus']]) if s['n']==51 else s for s in samples])]:
+                       dict(done=[*samples[:-1],dict(samples[-1],menus=[1001,1004,1036])])]:
             with self.assertRaises(ValueError):
-                check_race_done(dict(race={**race,**change}))
+                check_race_done(dict(scene,race={**race,**change}))
+
+    def test_race_closed_capture(self):
+        trace=json.loads((REPORT/'race-closed-local.json').read_bytes())
+        race=trace['race']
+        rows={r['n']:r for r in race['done']}
+        self.assertEqual((trace['reason'],trace['swaps'],trace['pc']),('unmapped',54,'0x5e6666'))
+        self.assertEqual((race['reply'],race['confirmedAt']),(2,53))
+        self.assertTrue(race['closing'] and race['confirmed'])
+        self.assertEqual(rows[53]['registered'],[1004,1036])
+        self.assertEqual(rows[54]['registered'],[1004])
+        self.assertFalse({1001,1036}.intersection(rows[54]['menus']))
+        self.assertIn(1004,rows[54]['menus'])
+        self.assertEqual(rows[54]['closeFlag'],1)
+        self.assertEqual((trace['regs'][0],trace['regs'][2]),(14,6))
 
     def test_filtered_and_stepped_cube_draw(self):
         fast,stepped=[json.loads((REPORT/f'cube-material-{mode}local.json').read_bytes())
