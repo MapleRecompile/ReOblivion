@@ -4,7 +4,7 @@ import {guestCom} from '../../web/host/com.mjs';
 import {dynamicImports} from '../../web/host/modules.mjs';
 import {mediaGraph,musicFrames} from '../../web/host/media_graph.mjs';
 
-function fixture(source) {
+function fixture(source,timers) {
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
   const com=guestCom(new Uint8Array(0x90000),layout);
   const {guest,get,put}=com;
@@ -14,7 +14,7 @@ function fixture(source) {
   const mount=source??{has:p=>p==='data/music/test/source.mp3',stat:()=>({bytes:input.length}),
     open:()=>1,close:h=>closed.push(h),async readAt(h,p,n) {reads.push([p,n]);return input.slice(p,p+n);}};
   let time=0;
-  const service=mediaGraph(com,mount,()=>time,e=>events.push(e));
+  const service=mediaGraph(com,mount,()=>time,e=>events.push(e),timers);
   const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[com.provider]);
   com.bind(table);
   const cls=0x10000,iid=0x10100,out=0x10200,path=0x11000;
@@ -135,3 +135,54 @@ test('original death cue completes through RenderFile in bounded reads',
     for (const p of [control,event,graph]) call(p,2);
     assert.equal(events.at(-1).type,'close');
   });
+
+test('worker refills playing music without GetEvent, respecting pause, release and the page budget',async()=>{
+  let alarm;
+  const timers={
+    setTimeout(fn,ms) {assert.equal(alarm,undefined);return alarm={fn,ms};},
+    clearTimeout(id) {assert.equal(alarm,id);alarm=undefined;}
+  };
+  function fire() {
+    const {fn}=alarm;
+    alarm=undefined;
+    fn();
+  }
+  const {render,query,call,graph,advance,reads,events}=fixture(undefined,timers);
+  assert.equal(await render(),0);
+  assert.equal(alarm,undefined);
+  const control=query('b1');
+  call(control,7);
+  assert.equal(alarm.ms,0);
+  fire();
+  await new Promise(setImmediate);
+  assert.equal(reads.length,2);
+  const delay=Math.ceil(1000*(209*1152/44100-3));
+  assert.equal(alarm.ms,delay);
+  call(control,8);
+  assert.equal(alarm,undefined);
+  advance(10000);
+  call(control,7);
+  assert.equal(alarm.ms,delay);
+  advance(delay);
+  fire();
+  await new Promise(setImmediate);
+  assert.equal(alarm,undefined);
+  assert.deepEqual(events.filter(e=>e.type==='data').map(e=>e.start),[0,104*1152,209*1152]);
+  call(control,9);
+  for (const ptr of [control,graph]) call(ptr,2);
+  assert.equal(alarm,undefined);
+});
+
+test('release cancels a pending music wake before it can read a closed file',async()=>{
+  const pending=new Set();
+  const {render,query,call,graph,closed}=fixture(undefined,{
+    setTimeout(fn) {pending.add(fn);return fn;},clearTimeout(fn){pending.delete(fn);}
+  });
+  assert.equal(await render(),0);
+  const control=query('b1');
+  call(control,7);
+  assert.equal(pending.size,1);
+  for (const ptr of [control,graph]) call(ptr,2);
+  assert.deepEqual(closed,[1]);
+  assert.equal(pending.size,0);
+});

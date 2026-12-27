@@ -28,7 +28,9 @@ export function musicFrames(bytes,last) {
   return {count,offset};
 }
 
-export function mediaGraph(com,mount,now,emit) {
+// In the browser, a loading screen can stop guest GetEvent polling for
+// seconds. Keep the current stream fed on the worker's own task queue.
+export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope==='undefined'?null:globalThis) {
   const {guid,put,view,span}=com;
   com.define(graph,'a9'+suffix,[['AddFilter',3],['RemoveFilter',2],['EnumFilters',2],
     ['FindFilterByName',3],['ConnectDirect',4],['Reconnect',2],['Disconnect',2],
@@ -38,7 +40,22 @@ export function mediaGraph(com,mount,now,emit) {
   function create() {
     let file,volume=0,status=0,elapsed=0,stamp=0,reported=false;
     const send=(type,detail)=>emit({id,type,...detail});
+    let wake;
+    function cancelWake() {
+      if (wake!==undefined) timers.clearTimeout(wake);
+      wake=undefined;
+    }
+    function schedule() {
+      cancelWake();
+      if (!timers || status!==2 || !file || file.failed || file.loading || file.at>=file.bytes) return;
+      const ms=Math.ceil(1000*(file.samples/rate-position()-3));
+      wake=timers.setTimeout(()=>{
+        wake=undefined;
+        if (status===2 && file) read(file);
+      },Math.max(0,ms));
+    }
     function close() {
+      cancelWake();
       if (!file) return;
       mount.close(file.handle);
       file=null;
@@ -59,7 +76,10 @@ export function mediaGraph(com,mount,now,emit) {
         const start=track.samples;
         track.samples+=count*frameSamples;
         send('data',{start,last,bytes:all.subarray(0,offset)});
-      }).catch(e=>{track.failed=String(e);}).finally(()=>{track.loading=null;});
+      }).catch(e=>{track.failed=String(e);}).finally(()=>{
+        track.loading=null;
+        if (track===file) schedule();
+      });
     }
     function render(p,playlist,frame) {
       if (!p || playlist) return invalid;
@@ -118,10 +138,11 @@ export function mediaGraph(com,mount,now,emit) {
         return 0;
       }
       if (name==='Run') {
-        if (status!==2) {stamp=now();status=2;send('run');}
+        if (status!==2) {stamp=now();status=2;send('run');schedule();}
         return 0;
       }
       if (name==='Pause' || name==='Stop') {
+        cancelWake();
         elapsed=position();status=name==='Pause'?1:0;
         send(name.toLowerCase());return 0;
       }
