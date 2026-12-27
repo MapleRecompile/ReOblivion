@@ -1,7 +1,7 @@
 // Sample retired, translated blocks only. A geometrically distributed gap
 // permits restarting after an import without bias toward long guest runs.
 // Never return to the scheduler at an internal sampling boundary.
-export function sceneBlocks(driver,period=128,paired=globalThis.process?.argv?.includes('--profile-targets')) {
+export function sceneBlocks(driver,period=128,paired=globalThis.process?.argv?.includes('--profile-targets'),onSample) {
   if (!Number.isInteger(period) || period<2 || period>65536) throw RangeError('sample period');
   const hits=new Map();
   const edges=paired?[]:null;
@@ -21,6 +21,7 @@ export function sceneBlocks(driver,period=128,paired=globalThis.process?.argv?.i
       if (status) return status;
       const va=driver.last()>>>0;
       if (edges) edges.push(va,driver.pc()>>>0);
+      onSample?.(va);
       hits.set(va,(hits.get(va)??0)+1);
       samples++;
       budget-=n;
