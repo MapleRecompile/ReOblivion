@@ -1,4 +1,4 @@
-import {cellReference,questForm} from './player_items.mjs';
+import {cellReference,questForm,doorOpenBit} from './player_items.mjs';
 import {activationTarget} from './inventory_input.mjs';
 
 // Ordered as Renault (Renote in the ESM), Glenroy, Baurus and the Emperor.
@@ -21,12 +21,31 @@ export function checkEscort(stages,party) {
   }
 }
 
+export function checkRetreat(stages,party,back) {
+  const i=stages.findIndex(s=>s.cg===13);
+  const steps=stages.slice(i,i+5);
+  if (i<0 || steps.length!==5 || steps.some(({n,cg,mq},k)=>
+      cg!==13+k || mq!==10 || !(n>(steps[k-1]?.n??0))))
+    throw Error('missing cell entry stages');
+  if (!(back.turn===steps[0].n && back.down>back.turn && back.up===steps[1].n &&
+      back.polls>0 && back.up>back.down && back.at?.[0]-back.from?.[0]>300))
+    throw Error('missing retreat input or displacement');
+  // The cell lies on the positive X side of the gate at X=352.
+  const cleared=party.find(s=>s.cg===17 && s.n>=steps[4].n && s.open===true && s.player?.[0]>650);
+  const outside=party.find(s=>s.cg>=12 && s.n<back.down && s.open===false &&
+    [0,1,3].every(k=>s.positions[k]?.[0]<352));
+  if (!outside || !cleared || ![0,1,3].every(k=>cleared.positions[k]?.[0]>450))
+    throw Error('missing open gate or escort crossing');
+}
+
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,progress}={}) {
-  const end=escort?1250:310,keys=[],states=[],stages=[],audio=[],party=[];
+export function gateRoute(send,{escort=false,retreat=false,progress}={}) {
+  escort ||= retreat;
+  const end=retreat?1900:escort?1250:310,keys=[],states=[],stages=[],audio=[],party=[];
   const actors=[[0x32a15,0x2349f],[0x32a16,0x23f2b],[0x32a17,0x23f2a],[0x32a18,0x23f2e]];
   let elapsed=0,door,prisoner,marker,tutorial,main;
+  const back={polls:0};
   const soundProfile={emit(event) {
     const {type,id,channels,bits,rate,frequency,volume,loop,offset,pcm}=event;
     if (type==='update') {send?.(event);return;}
@@ -47,7 +66,9 @@ export function gateRoute(send,{escort=false,progress}={}) {
   function observe({guest,view},r) {
     if (elapsed<72 || !r.handled || r.eax!==0 || !r.symbol?.endsWith('.GetDeviceState') ||
         view.getUint32(r.esp+8,true)!==256) return;
-    if (guest[view.getUint32(r.esp+12,true)+17]&128) keys.push(elapsed);
+    const keyboard=view.getUint32(r.esp+12,true);
+    if (guest[keyboard+17]&128) keys.push(elapsed);
+    if (guest[keyboard+31]&128) back.polls++;
   }
   function present(rt,n,{x,y,z,yaw}) {
     if (n<72) return;
@@ -79,8 +100,36 @@ export function gateRoute(send,{escort=false,progress}={}) {
         return [44,48,52].map(i=>Math.round(f(p+i)));
       });
       const row={n,cg,mq,positions,doorFlags:word(door+8)};
+      if (retreat) Object.assign(row,{open:doorOpenBit(rt,door),player:[x,y,z].map(Math.round)});
       party.push(row);
       progress?.(row);
+    }
+    if (retreat && cg===13 && !back.turn) {
+      const zone=cellReference(rt,0x97a3b);
+      if (!zone || word(word(zone+28)+12)!==0x97a3c) throw Error('missing cell trigger');
+      Object.assign(back,{turn:n,from:[x,y,z],to:[44,48,52].map(i=>f(zone+i))});
+    }
+    if (back.turn && !back.up) {
+      const step=n-back.turn;
+      // Walk around the table at (637,-115) instead of aiming through it.
+      // Hold S and turn the view away from each successive waypoint.
+      if (!back.leg) back.leg=1;
+      if (back.leg===1 && x>568) back.leg=2;
+      if (back.leg===2 && x>777) back.leg=3;
+      if (step%6===0 && cg===13) {
+        const [tx,ty]=back.leg===1?[590,-10]:back.leg===2?[817,-8]:[back.to[0],-180];
+        const delta=Math.atan2(x-tx,y-ty)-yaw;
+        rt.receiveInput({type:'mousemove',dx:Math.round(Math.atan2(Math.sin(delta),Math.cos(delta))*500),dy:0});
+      }
+      if (step===9 && cg===13) {
+        back.down=n;
+        rt.receiveInput({type:'keydown',code:'KeyS'});
+      }
+      if (back.down && (cg>=14 || step>=270)) {
+        back.up=n;
+        back.at=[x,y,z];
+        rt.receiveInput({type:'keyup',code:'KeyS'});
+      }
     }
     if (n===75 || n===80) {
       const camera=word(word(0xad52dc)+0x280);
@@ -92,15 +141,17 @@ export function gateRoute(send,{escort=false,progress}={}) {
       rt.receiveInput({type:n===86?'keydown':'keyup',code:'KeyW'});
   }
   function summary() {
+    const approach=states.find(row=>row.n===310);
     if (elapsed!==end || keys.length!==125 || keys.some((n,i)=>n!==86+i) ||
-        !(states.at(-1).range<610 && states[0].range-states.at(-1).range>100))
+        !(approach?.range<610 && states[0].range-approach.range>100))
       throw Error('incomplete gate approach');
     const plays=audio.filter(e=>e.type==='play');
     if (!plays.some(e=>e.n>=86 && e.channels===1 && e.rate===44100 && e.bits===16 &&
         e.frames===658944 && e.active>500000 && e.peak>0 && e.volume> -10000 && !e.loop))
       throw Error('missing prison dialogue');
     if (escort) checkEscort(stages,party);
-    return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{})};
+    if (retreat) checkRetreat(stages,party,back);
+    return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{}),...(retreat?{back}:{})};
   }
-  return {name:'gate',checkpoints:[72,120,210],end,states,stages,audio,party,soundProfile,tracksMovement:true,present,observe,summary};
+  return {name:'gate',checkpoints:[72,120,210],end,states,stages,audio,party,back,soundProfile,tracksMovement:true,present,observe,summary};
 }

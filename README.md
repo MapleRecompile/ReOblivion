@@ -6,7 +6,7 @@
 
 Chrome Worker 已通过原版[连续 120 个主菜单帧](docs/renderer.md#连续-120-帧)、[Options 与 Gameplay 设置交互](docs/renderer.md#options-和-gameplay-交互)、[重启恢复与新游戏确认](docs/renderer.md#重启恢复与新游戏确认)。这些测试用原版代码绘制菜单，并向输入接口发送鼠标事件。在 1.0.228 的诊断配置中，Chrome 已从确认新游戏走到[确认角色姓名和点击完成](docs/renderer.md#确认角色创建)，在第 53 次场景呈现时核对了确认框消失和游戏写入的关闭标志。[启用立方体贴图的 Chrome 测试](docs/renderer.md#浏览器验证角色菜单退出)在第 54 次呈现时验证了角色菜单注销。该路径加载测试插件 Check.esp，世界音效按不可用处理。[独立的 24 帧实绘测试](docs/performance.md#临界区和引用计数)在 640×480 下约为 14.30 FPS。现已在 Chrome 诊断模式验证[选中任务、转向、行走、F5 存档和重启恢复](docs/renderer.md#选择任务后的-f5-存档与恢复)。[物品栏开关与返回牢房](docs/renderer.md#从牢房打开物品栏并返回)和[键盘及滚轮切换视角](docs/renderer.md#牢房内切换视角)已在新游戏和读档两条路线通过。[牢房内一处障碍的接触和退离](docs/renderer.md#浏览器中的牢房碰撞)也已通过 Chrome 新游戏与读档测试。[瞄准并拾取牢房杯子](docs/renderer.md#浏览器拾取与读档复测)已验证场景模型消失且背包增加一个物品。对话、完整碰撞、真实用户手势、音频和 60 FPS 尚未验收。
 
-[牢门对白与音效](docs/devices.md#牢门对白与音效)提供 `--gate --listen` 试听命令。该路线在新游戏和读档后启用游戏自己的 WAV 读取回调与 MP3 解码器，将 PCM 交给 Web Audio。自动检查使用离线渲染。
+[牢门对白与音效](docs/devices.md#牢门对白与音效)提供 `--gate --listen` 试听命令。该路线在新游戏和读档后启用游戏自己的 WAV 读取回调与 MP3 解码器，将 PCM 交给 Web Audio。自动检查使用离线渲染。另有[护卫队到达牢门的 Node 长路线](docs/renderer.md#牢门前的护卫队)，同时采集任务阶段、角色位置、背景音乐和对白。
 
 ### 早期构建记录
 

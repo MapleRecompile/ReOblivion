@@ -1193,3 +1193,36 @@ node tests/host/player_items.mjs
 [Chrome 拾取记录](../reports/tes4-1.0.228-cb6aa2fb/pickup-streamed.json)包含两次启动。第一次从新建角色开始，第二次在同一来源的隔离缓存中通过 Continue 读取拾取前的自动存档。两次都从地面杯子和背包数量 0 开始，空格操作后杯子模型消失，背包数量为 1。测试没有要求拾取后的物品状态跨启动保留。
 
 相对帧 72、106、136 分别在转向前、按下空格前和拾取完成后读回画面。每帧比较后台缓冲和画布的 307,200 个像素。新游戏跑到第 274 个场景帧，拾取前后有 266,097 个 RGB 像素变化。读档跑到第 256 帧，相应变化为 262,755 个像素。画面变化包含其他场景内容，物品归属由背包和场景状态共同验证。启动至测试完成在本机分别接收 156,018,865 和 500,739 字节。
+
+### 牢门前的护卫队
+
+从项目根目录运行以下命令。省略 `--trace-progress` 可关闭每 25 帧写到标准错误的观察记录。最终 JSON 仍写到标准输出。
+
+```sh
+export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
+node tools/trace.mjs build/post generated/post/initializers/initializers.json \
+  --trace-forms --trace-new-game --trace-scene --link-scene --follow-scene \
+  --trace-done --trace-cubes --trace-player --trace-escort --trace-progress
+```
+
+[护卫到达记录](../reports/tes4-1.0.228-cb6aa2fb/escort-local.json)来自 1.0.228，Node 模拟呈现 1,365 帧。以玩家取得控制为第 0 帧，按 W 向门靠近，核对 125 次键盘轮询和一段非静音的囚犯对白。MQ01 保持 10，CharacterGen 依次经过 6、9、10、12、13。读取 Renault、Glenroy、Baurus 和皇帝四个引用的坐标，分别检查移动距离，并检查除 Baurus 外三人都到达门口。脚本阶段和位置共同决定结果，阶段触发的具体帧号会变化。
+
+这条路线启用音乐、对白和音效。Node 统计音频事件和流量，未输出至扬声器。记录中的 `dialogueCandidates` 按时长和非循环播放筛选，不能确定说话人。浏览器播放与解码检查见[音频说明](devices.md#牢门对白与音效)。
+
+### 退到牢房内并让护卫进入
+
+把上一条命令的 `--trace-escort` 换成 `--trace-retreat`。这会保留前段的任务、对白与护卫检查，在 CharacterGen 到达 13 时定位触发区引用 0x00097A3B。路线仅发送鼠标转向和 S 键事件，不改任务阶段、门状态和人物坐标。
+
+[首次直退](../reports/tes4-1.0.228-cb6aa2fb/gate-table-contact-local.json)收到 126 次 S 键轮询，玩家停在桌前 X≈582，任务仍在 13。[绕桌复测](../reports/tes4-1.0.228-cb6aa2fb/gate-back-local.json)用 411,560 块的 Wasm，每 6 帧根据当前朝向修正一次鼠标，绕开桌子后在阶段 14 松开 S。原程序收到 41 次 S 键轮询，玩家从 X≈366 退到 X≈796。下表帧号从取得控制开始计数。
+
+| 相对帧 | 观测 |
+| ---: | --- |
+| 1,020 | 阶段 13，开始调整方向 |
+| 1,070 | 阶段 14，松开 S |
+| 1,075 | 首次在间隔 25 帧的采样中读到门已打开 |
+| 1,100 | Glenroy 的 X≈477，已穿过 X≈352 的门口 |
+| 1,113 / 1,153 / 1,181 | 依次进入阶段 15、16、17 |
+| 1,200 | Renault、Glenroy、皇帝的 X 分别为 762、678、693，Baurus 仍在门外 |
+| 1,900 | MQ01 仍为 10，CharacterGen 仍为 17，采集结束 |
+
+门状态取自门引用的 ExtraData 0x13 掩码 0x04，`node tests/host/player_items.mjs` 对照原版查询方法。这个持久标志无法判断开门动画播放到了哪一帧。长路线共 2,021 次模拟呈现，记录 299 次 DirectSound Play 和 96 个音乐包。尚未验证后续对话选项和浏览器实绘。
