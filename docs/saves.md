@@ -41,6 +41,13 @@ node --test tests/host/d3d9.test.mjs
 
 [392,022 块构建的跟踪](../reports/tes4-1.0.228-cb6aa2fb/save-texture-buffer-local.json)越过 NiDX9TextureBufferData，随后在 006DE4F7 调用 00A36210 的槽 0，目标为 006C63D0。该入口先按对象偏移 0x60 的大小更新内存计数。下一步须核对该对象的资源释放、页对齐和计数恢复，再继续追踪存档流。此时仍为 1 个写者、0 暂存字节、0 已关闭文件。
 
+## 额外数据的写入与读回
+
+00421CA0 预估记录长度，00422270 实际写入，004245C0 从流中读回。长度和写入两个选择器都按类型减 0x11 后做无符号范围检查。它们使用不同的 76 字节映射和各自的 30、43 个表项。原版在 CMP 与 JA 之间插入不改变标志的 MOV，故单独校验两条路径的范围、地址和表内容。
+
+- 额外脚本记录 0x12 在掩码 0x20 或 0x04000000 下写入。用空局部变量表、固定表单编号和短整数记录，比较长度预估和写入游标，并覆盖未知类型。
+- 单独把 0x2A 记录写入、读回到新列表、重新写出，再改值覆盖已有节点。管理器偏移 0x80 的字节为 31 至 89 时带有 BLOK 前缀。检查边界 30、31、89、90，带前缀长度为 11，其余为 5。这里验证的是一条记录的内存往返，尚未重启并读回完整 ESS。
+
 ## 宿主约束
 
 - 每次创建运行时默认新建一个内存存档区。只处理当前虚拟玩家 Saves 目录的直接子文件，后缀为 .ess 或 .bak。搜索仅枚举 .ess，不经过 Mod、BSA、网络或系统目录。
@@ -53,6 +60,7 @@ node --test tests/host/d3d9.test.mjs
 node --test tests/vfs/{saves,profile,read_files,search}.mjs
 node tests/host/save_file_mode.mjs
 node tests/host/save_header.mjs
+node tests/host/save_extra_data.mjs
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done --trace-cubes
 ```
 
