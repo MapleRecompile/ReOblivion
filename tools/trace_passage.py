@@ -50,7 +50,7 @@ def write_tables(build,resume,folder):
     return path
 
 
-def run(work, resume, directory=None,scan=False,follow=False):
+def run(work, resume, directory=None,scan=False,follow=False,combat=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -58,6 +58,8 @@ def run(work, resume, directory=None,scan=False,follow=False):
         cmd.extend(['--trace-continue','--walk-passage'])
         if follow:
             cmd.append('--follow-ambush')
+        if combat:
+            cmd.append('--pit-combat')
     if scan:
         cmd.append('--scan-vtables')
     result=subprocess.run(cmd,cwd=ROOT,env=dict(os.environ,REOBLIVION_SAVE_PROBE=work),
@@ -262,7 +264,34 @@ def pit_summary(b):
                       |dict(endedAt=stop['n'],remainingFrames=stop['remainingFrames']))
 
 
-def finish(first,second,follow=False):
+def combat_summary(b):
+    """Verify the quest response, approach, camera turn and sent input. Do not infer hits."""
+    action=b['pitCombat']
+    gate=b['playerResult']['gate']
+    samples={s['frame']-b['quest']['controlsAt']:s for s in b['player']}
+    require(all(action.get(key) in samples for key in ('clicked','closed','ready')) and
+            action.get('payloadMatches') and action.get('button')==1 and
+            action['opened']<action['clicked']<action['closed']<action['ready'] and
+            1011 in samples[action['clicked']]['menus'] and 1011 not in samples[action['closed']]['menus'],
+            'missing pit quest response')
+    attacks=action['attacks']
+    turns={n:(dx,r) for n,dx,r in action['turns']}
+    require(attacks and all(n in samples and n>action['ready'] and 1011 not in samples[n]['menus'] and n in turns and
+                           abs(turns[n][0])<140 and turns[n][1]<=165 for n in attacks),
+            'missing aimed attack input')
+    yaw=samples[action['ready']]['yaw']
+    require(any(abs(math.remainder(samples[n]['yaw']-yaw,2*math.pi))>0.2 for n in attacks),
+            'no player turn')
+    distances=[math.dist(row['player'],p) for row in gate['party'] if row['n']>=action['closed']
+               for p in row.get('rats',[]) if p]
+    require(distances and min(distances)<165<max(distances),'missing close rat encounter')
+    next_menu=next((n for n,s in sorted(samples.items()) if n>action['closed'] and 1011 in s['menus']),None)
+    return dict(opened=action['opened'],button=action['button'],closed=action['closed'],
+                readyInput=action['ready'],attackInputs=attacks,nearestRat=round(min(distances),2),
+                nextNotification=next_menu)
+
+
+def finish(first,second,follow=False,combat=False):
     report=check(first,second)
     require(second['stop']['reason']=='player route collected','walk stopped')
     require(report['wasmSha256']==report['firstWasmSha256'],'build changed during run')
@@ -275,10 +304,13 @@ def finish(first,second,follow=False):
             'missing ambush')
     require(report['continued']['oneShotsSinceAmbush']>0,'missing ambush audio')
     report['releasedAt']=walk['up']
+    require(not combat or follow,'combat requires a pit walk')
     if follow:
         report['pit']=pit_summary(second['build'])
         report['first']['logicalDemand']=page_demand(first['build'])
         report['continued']['logicalDemand']=page_demand(second['build'])
+        if combat:
+            report['combat']=combat_summary(second['build'])
     return report
 
 
@@ -287,16 +319,20 @@ if __name__=='__main__':
     cli.add_argument('--report',action='store_true')
     cli.add_argument('--scan-vtables',action='store_true',help='sample live table candidates at passage stages')
     cli.add_argument('--follow-ambush',action='store_true',help='descend to Baurus after the first ambush')
+    cli.add_argument('--pit-combat',action='store_true',help='follow Baurus and respond to the rat ambush')
     args=cli.parse_args()
+    follow=args.follow_ambush or args.pit_combat
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
     with TemporaryDirectory(prefix='reoblivion-passage-') as work:
         directory=REPORT if args.report else None
         first=run(work,False,directory,args.scan_vtables)
         require(first['stop']['reason']=='player route collected','first route stopped')
-        second=run(work,True,directory,args.scan_vtables,args.follow_ambush)
-        report=finish(first,second,args.follow_ambush)
+        second=run(work,True,directory,args.scan_vtables,follow,args.pit_combat)
+        report=finish(first,second,follow,args.pit_combat)
         report['reopened']=reopen(work,second)
         if args.report:
-            name='passage-pit-local.json' if args.follow_ambush else 'passage-local.json'
+            name='passage-pit-local.json' if follow else 'passage-local.json'
+            if args.pit_combat:
+                name='passage-combat-local.json'
             (REPORT/name).write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report))

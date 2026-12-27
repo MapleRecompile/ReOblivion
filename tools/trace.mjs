@@ -111,6 +111,11 @@ const walk=process.argv.includes('--walk-passage')?
 if (followAmbush && !walk) throw Error('--follow-ambush requires --walk-passage');
 if (walk && !(passage && resume)) throw Error('--walk-passage requires --trace-passage --trace-continue');
 if (walk) build.passageWalk=walk.route;
+if (process.argv.includes('--pit-combat')) {
+  if (!followAmbush) throw Error('--pit-combat requires --follow-ambush');
+  walk.combat=(await import('./pit_input.mjs')).pitCombat();
+  build.pitCombat=walk.combat.record;
+}
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   escort,retreat,dialogue,passage,walk,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined

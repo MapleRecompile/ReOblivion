@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from tools.trace_passage import capture_unmapped, check_reopen, finish, page_demand
+from tools.trace_passage import capture_unmapped, check_reopen, finish, page_demand, combat_summary
 
 
 def pair():
@@ -42,6 +42,27 @@ def pair():
 
 
 class Passage(unittest.TestCase):
+    def test_combat_inputs_need_reply_turn_and_nearby_target(self):
+        b=dict(quest=dict(controlsAt=120),
+               pitCombat=dict(payloadMatches=True,button=1,opened=10,clicked=30,closed=35,ready=43,
+                              turns=[[65,500,300],[85,30,99]],attacks=[85]),
+               player=[dict(frame=n+120,menus=[1011] if n in (30,100) else [1004],yaw=yaw)
+                       for n,yaw in [(30,0),(35,0),(43,0),(65,0),(85,1),(100,1)]],
+               playerResult=dict(gate=dict(party=[dict(n=n,player=[2,0,0],rats=[[d,0,0],None])
+                                                 for n,d in [(50,302),(75,101)]])))
+        self.assertEqual(combat_summary(b)['nextNotification'],100)
+        for path,value in [
+            (('pitCombat','button'),2),(('pitCombat','payloadMatches'),False),
+            (('player',4,'yaw'),2*3.141592653589793),(('player',4,'menus'),[1011]),
+            (('pitCombat','attacks'),[65]),(('playerResult','gate','party',1,'rats'),[None,None])]:
+            copy=deepcopy(b)
+            row=copy
+            for key in path[:-1]:
+                row=row[key]
+            row[path[-1]]=value
+            with self.subTest(path=path),self.assertRaises(ValueError):
+                combat_summary(copy)
+
     def test_demand_excludes_startup_and_tracks_overlapping_windows(self):
         b=dict(presents=160,startPresent=10,passage=dict(frames=[dict(n=4),dict(n=104)]),
                pageReuse=dict(pageBytes='0x10000',unique=234,firstUse=dict(

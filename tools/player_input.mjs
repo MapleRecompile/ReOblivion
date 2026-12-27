@@ -75,6 +75,7 @@ export function playerRoute({resume=false,quick=false,action}={}) {
       quest.controlsAt=frame;
     }
     const elapsed=frame-quest.controlsAt;
+    if (action?.tracksCursor && sample.menus.includes(1011)) sample.cursor=cursor;
     action?.present(rt,elapsed,sample);
     if (elapsed===2) {
       const active=word(player+0x5f4);

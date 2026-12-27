@@ -89,7 +89,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     if (guest[keyboard+31]&128) back.polls++;
     if (checkpoint && (guest[keyboard+63]&128)) checkpoint.record.polls++;
   }
-  function present(rt,n,{x,y,z,yaw,menus}) {
+  function present(rt,n,{x,y,z,yaw,menus,cursor}) {
     if (n<(resumed?0:72)) return;
     elapsed=n;
     const {view,guest}=rt,word=p=>view.getUint32(p,true),f=p=>view.getFloat32(p,true);
@@ -135,6 +135,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     if (checkpoint?.record.start!==undefined) {
       checkpoint.present(rt,n,{cg,mq,open:doorOpenBit(rt,door),player:[x,y,z],menus});
       walk?.present(rt,n,{x,y,z,yaw,menus},party.at(-1));
+      walk?.combat?.present(rt,n,{cg,mq,x,y,z,yaw,menus,cursor},party.at(-1));
       return;
     }
     if (retreat && cg===13 && !back.turn) {
@@ -198,5 +199,5 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{}),...(retreat?{back}:{}),
       ...(dialogue?{dialogue:dialogue.summary(stages,party,audio)}:{})};
   }
-  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,present,observe,summary};
+  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,tracksCursor:!!walk?.combat,present,observe,summary};
 }
