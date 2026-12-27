@@ -29,6 +29,9 @@ def candidates(report):
                 continue
             for row in group['entries']:
                 add(row['target'],kind,row['site'],row['status'])
+    for group in report.get('keyCallbacks',[]):
+        for row in group['entries']:
+            add(row['target'],'key-callback',row['site']+'@'+row['slot'],row['status'])
     for table in report['vtables']:
         for row in table['missing']:
             add(row['target'],'trace-table' if table['traceCandidate'] else 'table',

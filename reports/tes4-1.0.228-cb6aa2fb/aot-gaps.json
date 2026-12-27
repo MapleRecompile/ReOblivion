@@ -9,6 +9,7 @@
     "resumableCpuQueries": 449,
     "guardedSwitchesWithGaps": 0,
     "missingSwitchTargets": 0,
+    "missingKeyCallbacks": 73,
     "missingResourceCallbacks": 0,
     "globalCallbackSlots": 0,
     "callbackGroupsWithDispatch": 0,

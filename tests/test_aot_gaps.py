@@ -63,6 +63,27 @@ class GapScan(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'wrong trace profile'):
                 read_traces([wrong],None,'exe')
 
+    @unittest.skipUnless(pe.EXE.exists(),'requires staged 1.0.228 executable')
+    def test_indexed_key_registration_finds_an_unobserved_curvature_stop(self):
+        from tools.analyze.aot_batch import candidates
+        image,_,_=pe.load()
+        rows={0x2ea82c:(0x2ea875,'call',(0x2ea7c0,)),0x2ea7c0:(0x2ea818,'return',())}
+        def scan(mapping,data):
+            im=SimpleNamespace(data=data,md=image.md)
+            report=audit(im,mapping,{},dict(unbound=[]))
+            report['virtualPreflight']=[]
+            return {r['targetVA']:r for r in candidates(report)}
+        pc='0x006E9F00'
+        found=scan(rows,image.data)
+        self.assertEqual(found[pc]['sitesOrSlots'],'0x006EA7EF@0x00B4A578')
+        self.assertEqual(found[pc]['priority'],'2-structural')
+        self.assertNotIn(pc,scan(rows|{0x2e9f00:(0x2e9f79,'return',())},image.data))
+        for addr in [0x2ea82d,0x2ea82f,0x2ea86b,0x2ea7d0,0x2ea7f1]:
+            data=bytearray(image.data)
+            data[addr]^=1
+            with self.subTest(offset=hex(addr)):
+                self.assertNotIn(pc,scan(rows,data))
+
     def test_delayed_callbacks_with_resource_path_and_register_setup(self):
         from tools.analyze.aot_gaps import resource_callbacks
         data=bytearray(0x5ec000)

@@ -219,6 +219,48 @@ def table_runs(image,sites):
             yield table,slots
 
 
+def key_callbacks(image,rows,ops,status):
+    """1.0.228 animation keys. Match stride and registration stores at one common index."""
+    stride=[(int(m[1],16)-0xb4a2f0,number(m[2])) for _,op,s in ops if op=='mov' and
+            (m:=re.fullmatch(r'byte ptr \[(0x[0-9a-f]+)\], (0x[0-9a-f]+|[0-9]+)',s))]
+    stride=[s for s in stride if 0<=s[0]<36]
+    if len(stride)!=1:
+        return
+    index,size=stride[0]
+    if not 1<=size<=128:
+        return
+    group,key=divmod(index,6)
+    bases={0xb49f00+i*0x90 for i in range(7)}|{0xb4a318+i*0x90 for i in range(5)}
+    stores=[]
+    for pc,op,s in ops:
+        m=re.fullmatch(r'dword ptr \[(0x[0-9a-f]+)\], (0x[0-9a-f]+)',s)
+        if op=='mov' and m:
+            base=int(m[1],16)-index*4
+            if base in bases:
+                stores.append((pc,base,int(m[2],16)-BASE))
+    if not {0xb49f90,0xb4a260,0xb4a438,0xb4a4c8}<={base for _,base,_ in stores}:
+        return
+    # Some registrations delegate the last seven stores. Only infer the
+    # destination if the two constant arguments and full index math match.
+    if ops[-1][1]=='call' and ops[-1][2].startswith('0x'):
+        helper=number(ops[-1][2])-BASE
+        if helper in rows and rows[helper][1]=='return' and rows[helper][0]-helper==88 and (
+                [(m,s) for _,m,s in ops[:2]]==[('push',str(key)),('push',str(group))] and
+                all(m=='mov' and s.startswith(('byte ptr [0x','dword ptr [0x')) for _,m,s in ops[2:-1])):
+            body=decode(image,helper,rows[helper][0])
+            if [(m,s) for _,m,s in body[:5]]==[
+                    ('mov','eax, dword ptr [esp + 4]'),('mov','ecx, dword ptr [esp + 8]'),
+                    ('lea','eax, [eax + eax*2]'),('lea','eax, [ecx + eax*2]'),('shl','eax, 2')]:
+                for pc,op,s in body[5:]:
+                    m=re.fullmatch(r'dword ptr \[eax \+ (0x[0-9a-f]+)\], (0x[0-9a-f]+)',s)
+                    if op!='mov' or not m or int(m[1],16) not in bases:
+                        break
+                    stores.append((pc,int(m[1],16),int(m[2],16)-BASE))
+    return dict(group=group,key=key,stride=size,entries=[
+        dict(site=va(pc),slot=pe.hx(base+4*index),target=va(target),status=status(target))
+        for pc,base,target in stores if inside(TEXT,target)])
+
+
 def audit(image,rows,stops,host,traces=(),focus=()):
     keys=sorted(rows)
     observed=set()
@@ -258,6 +300,7 @@ def audit(image,rows,stops,host,traces=(),focus=()):
     imports=defaultdict(list)
     sites=defaultdict(set)
     callbacks=[]
+    key_groups=[]
     resources=defaultdict(list)
     setters={}
     forwarded={}
@@ -279,6 +322,8 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         ops=decode(image,start,end)
         if not ops:
             continue
+        if b'\xc6\x05' in raw and (registration:=key_callbacks(image,rows,ops,status)):
+            key_groups.append(registration)
         if push and kind=='call':
             for group,entry in resource_callbacks(image.data,ops):
                 resources[group].append(entry)
@@ -414,6 +459,7 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         traps=counts['trap'],resumableCpuQueries=counts['cpu-query'],
         guardedSwitchesWithGaps=sum(bool(s['missing']) for s in switches),
         missingSwitchTargets=len({t for s in switches for t in s['missing']}),
+        missingKeyCallbacks=len({e['target'] for g in key_groups for e in g['entries'] if e['status']!='mapped'}),
         missingResourceCallbacks=len({e['target'] for g in resource_groups for e in g['entries']
                                       if e['status']=='missing'}),
         globalCallbackSlots=len(globals_found),
@@ -422,7 +468,7 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         destructorBoundaries=len(fences),tablesWithGaps=len(virtual),missingVirtualCandidates=len({e['target'] for g in virtual for e in g['missing']}),
         unboundImports=len(host['unbound']),unboundImportsWithSites=sum(bool(r['sites']) for r in host['unbound']))
     return dict(totals=totals,observations=[dict(target=va(p),status=status(p)) for p in sorted(observed)],
-                resourceCallbacks=resource_groups,
+                keyCallbacks=key_groups,resourceCallbacks=resource_groups,
                 direct=missing_direct,switches=switches,globalCallbacks=globals_found,callbacks=callback_rows,vtables=virtual,
                 destructorBoundaries=fences,imports=host,stops=known_stops,indirect=indirect)
 
