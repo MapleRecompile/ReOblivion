@@ -730,6 +730,15 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual(rows[54]['closeFlag'],1)
         self.assertEqual((trace['regs'][0],trace['regs'][2]),(14,6))
 
+    def test_after_counters_capture(self):
+        trace=json.loads((REPORT/'after-counters-local.json').read_bytes())
+        self.assertEqual((trace['reason'],trace['pc'],trace['stack'][0]),
+                         ('unmapped','0x8071c0','0x8064d7'))
+        self.assertEqual(trace['indirect'][0],dict(ptr=trace['regs'][1],base='0xa45504',offset=20))
+        last=trace['race']['done'][-1]
+        self.assertEqual((last['n'],last['registered'],last['closeFlag']),(54,[1004],1))
+        self.assertFalse({1001,1036}.intersection(last['menus']))
+
     def test_filtered_and_stepped_cube_draw(self):
         fast,stepped=[json.loads((REPORT/f'cube-material-{mode}local.json').read_bytes())
                       for mode in ('','stepped-')]
