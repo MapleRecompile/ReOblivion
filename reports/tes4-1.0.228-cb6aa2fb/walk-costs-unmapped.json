@@ -1,0 +1,17 @@
+{
+  "wasmSha256": "a59f039a4ac153bc00c0ea6d65a31cc9153b9edc0e02bb52aa284564497e51dd",
+  "probe": "tools.perf.walk_costs --stride 8",
+  "phase": "Chrome gate Continue, exterior transition before walk sample completion",
+  "progress": {"frame":350, "stage":88, "hud":false},
+  "stop": {
+    "resume": true,
+    "menu": 40,
+    "presents": 641,
+    "frame": 396,
+    "pc": "0x701c70",
+    "reason": "unmapped",
+    "site": "0x701c70"
+  },
+  "jsStack": ["saveScene (instrumented save_scene.mjs:143:15)", "run (exterior_worker.mjs:93:16)", "probeGraphics (probe.mjs:110:18)", "exterior_worker.mjs:108:23"],
+  "music": {"opened":4,"runs":4,"closed":3,"packets":29,"decoded":3490560,"nonzero":6979376,"peak":0.9873374104499817,"underruns":0}
+}
