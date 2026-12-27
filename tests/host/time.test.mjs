@@ -56,3 +56,24 @@ test('UTC conversion uses exact FILETIME ticks and XP calendar fields',()=>{
   }
   assert.equal(guest[out+172],255);
 });
+
+test('autosave GetSystemTime matches FILETIME conversion and never overlaps the call frame',()=>{
+  const guest=new Uint8Array(0x11000).fill(0xa5);
+  const v=new DataView(guest.buffer);
+  let utc=Date.UTC(2024,1,29,23,59,59,999);
+  const {call,words}=processClock(guest,{utc:()=>utc});
+  assert.equal(words('GetSystemTime'),1);
+  assert.equal(call('GetSystemTime',[out]).eax,0);
+  assert.deepEqual(Array.from({length:8},(_,i)=>v.getUint16(out+2*i,true)),[2024,2,4,29,23,59,59,999]);
+  assert.equal(guest[out-1],0xa5);
+  assert.equal(guest[out+16],0xa5);
+  call('GetSystemTimeAsFileTime',[out+32]);
+  call('FileTimeToSystemTime',[out+32,out+48]);
+  assert.deepEqual(guest.slice(out,out+16),guest.slice(out+48,out+64));
+  const before=guest.slice();
+  assert.throws(()=>call('GetSystemTime',[out],1,{start:out+15,end:out+19}),RangeError);
+  assert.throws(()=>call('GetSystemTime',[0x10ff1]),RangeError);
+  utc=NaN;
+  assert.throws(()=>call('GetSystemTime',[out]),RangeError);
+  assert.deepEqual(guest,before);
+});

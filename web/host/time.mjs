@@ -1,5 +1,5 @@
 // Scheduling and QPC use one monotonic timeline. Calendar time is independent.
-const contracts=new Map([['GetSystemTimeAsFileTime',1],['GetTickCount',0],
+const contracts=new Map([['GetSystemTime',1],['GetSystemTimeAsFileTime',1],['GetTickCount',0],
   ['GetTimeZoneInformation',1],['FileTimeToLocalFileTime',2],['FileTimeToSystemTime',2],
   ['QueryPerformanceCounter',1],['QueryPerformanceFrequency',1]]);
 const epoch=116444736000000000n;
@@ -11,6 +11,12 @@ export function processClock(guest,{now=()=>performance.now(),utc=Date.now}={}) 
     if (!Number.isSafeInteger(ticks) || ticks<0) throw RangeError('invalid monotonic clock');
     last=Math.max(last,ticks);
     return last;
+  }
+  function writeCalendar(at,ms) {
+    const t=new Date(ms);
+    const values=[t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDay(),t.getUTCDate(),
+      t.getUTCHours(),t.getUTCMinutes(),t.getUTCSeconds(),t.getUTCMilliseconds()];
+    values.forEach((v,i)=>mem.setUint16(at+2*i,v,true));
   }
   function call(name,[p,q],thread,frame) {
     if (name==='GetTickCount') return {eax:Math.floor(microseconds()/1000)>>>0};
@@ -34,20 +40,24 @@ export function processClock(guest,{now=()=>performance.now(),utc=Date.now}={}) 
       if (ticks>=0x8000000000000000n) return {eax:0,error:87};
       if (size===8) mem.setBigUint64(q,ticks,true);
       else {
-        const t=new Date(Number(ticks/10000n-epoch/10000n));
-        const values=[t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDay(),t.getUTCDate(),
-          t.getUTCHours(),t.getUTCMinutes(),t.getUTCSeconds(),t.getUTCMilliseconds()];
-        values.forEach((v,i)=>mem.setUint16(q+2*i,v,true));
+        writeCalendar(q,Number(ticks/10000n-epoch/10000n));
       }
       return {eax:1};
     }
     let n;
     switch (name) {
+      case 'GetSystemTime':
       case 'GetSystemTimeAsFileTime': {
         const ms=utc();
         if (!Number.isSafeInteger(ms)) throw RangeError('invalid UTC');
         n=BigInt(ms)*10000n+epoch;
         if (n<0n || n>0xffffffffffffffffn) throw RangeError('invalid FILETIME');
+        if (name==='GetSystemTime') {
+          if (p+16>guest.length || (frame && p<frame.end && p+16>frame.start) || n>=0x8000000000000000n)
+            throw RangeError('invalid SYSTEMTIME output');
+          writeCalendar(p,ms);
+          return {eax:0};
+        }
         break;
       }
       case 'QueryPerformanceCounter': n=BigInt(microseconds()); break;
