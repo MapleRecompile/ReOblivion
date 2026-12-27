@@ -1,0 +1,61 @@
+import {assets} from './play-assets.mjs';
+import {createRuntime} from './host/runtime.mjs';
+import {mountReadOnly} from './vfs/readonly.mjs';
+import {previewPlugins} from './vfs/plugins.mjs';
+import {openSaveStore} from './vfs/save_store.mjs';
+import {display} from './gpu/display.mjs';
+import {probeGraphics} from './gpu/probe.mjs';
+import {shaderCompiler} from './gpu/shaders.mjs';
+import {testPlugin} from '../tests/host/test_plugin.mjs';
+import {unavailableBink} from '../tools/bink_fixture.mjs';
+import '/vendor/d9wg.js';
+
+const status=text=>postMessage({text});
+let runtime;
+const yieldTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
+async function run(canvas,graphics,device) {
+  status('正在载入 Wasm');
+  const [{files,layout,imports},{instance}]=await Promise.all([
+    fetch('/profile').then(r=>r.json()),WebAssembly.instantiateStreaming(fetch('/game.wasm'),{})
+  ]);
+  const w=instance.exports,plugin=testPlugin();
+  const mount=mountReadOnly([{id:'base',source:assets(files)},plugin.layer],1);
+  const pluginPlan=await previewPlugins(mount,[plugin.name,'Oblivion.esm']);
+  const db=await openSaveStore('ReOblivion-local',JSON.stringify(['tes4-1.0.228-cb6aa2fb',pluginPlan.ordered.map(p=>[p.key,p.provider])]));
+  const target=display(device,canvas,{batch:true});
+  target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
+  const soundProfile={lateVoiceReturnVA:0x6962ae,
+    emit:audio=>postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]),
+    music:music=>postMessage({music},music.bytes?[music.bytes.buffer]:[])};
+  const rt=runtime=createRuntime(w,{layout,imports,profile:{mount,pluginPlan,saves:db.saves},
+    graphicsProfile:{...graphics,cube:true},soundProfile,services:[unavailableBink(w,imports).provider]});
+  rt.attachDisplay(target);
+  let frames=0,seen=0,last=performance.now(),lastYield=last,lastFrame=0;
+  const present=target.present;
+  target.present=()=>{const code=present();if (!code) frames++;return code;};
+  status('正在初始化原版引擎');
+  for (let i=0;;i++) {
+    const stop=rt.step(65536);
+    if (stop.reason==='io') await stop.ready;
+    else if (!stop.handled && !stop.blocked && stop.reason!=='budget')
+      throw Error([stop.reason,stop.symbol,stop.detail,'0x'+stop.pc?.toString(16),stop.site?.toString(16)].filter(Boolean).join(' · '));
+    if (frames!==lastFrame || !(i%2048)) {
+      const now=performance.now();
+      if (now-last>=1000 || (frames===1 && !seen)) {
+        postMessage({frames,fps:Math.round((frames-seen)*1000/Math.max(1,now-last)),pc:w.pc().toString(16)});
+        last=now;seen=frames;
+      }
+      if (frames!==lastFrame || now-lastYield>16) {
+        lastFrame=frames;
+        await yieldTask();
+        lastYield=performance.now();
+      }
+    }
+  }
+}
+
+self.onmessage=({data})=>{
+  if (data.canvas) probeGraphics(navigator.gpu,(g,d)=>run(data.canvas,g,d))
+    .catch(e=>postMessage({error:String(e),stack:e.stack?.slice(0,400)}));
+  else if (data.input) runtime?.receiveInput(data.input);
+};

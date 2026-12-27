@@ -2,7 +2,7 @@
 // VFS cursor. Pausing silences scheduled nodes but retains their unplayed PCM.
 const rate=44100,frameSamples=1152,batchFrames=12;
 
-export function musicOutput(context) {
+export function musicOutput(context,destination=context?.destination) {
   const tracks=new Map();
   const stats={opened:0,runs:0,closed:0,packets:0,decoded:0,nonzero:0,peak:0,underruns:0};
   let error;
@@ -17,7 +17,7 @@ export function musicOutput(context) {
       if (playing) gain.gain.setTargetAtTime(level,context.currentTime,0.006);
       else gain.gain.setValueAtTime(level,context.currentTime);
     }
-    if (gain) {gain.connect(context.destination);setVolume(volume);}
+    if (gain) {gain.connect(destination);setVolume(volume);}
     function schedule(entry) {
       if (!context || !playing || entry.source) return;
       const now=context.currentTime;

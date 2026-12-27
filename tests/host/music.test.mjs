@@ -4,7 +4,7 @@ import {musicOutput} from '../../web/music.mjs';
 
 // Check scheduling independently of browser decoder latency. The WebCodecs
 // acceptance route separately tests real frames from the mounted image.
-function fixture(t) {
+function fixture(t,destination) {
   class Decoder {
     constructor({output}) {this.output=output;}
     configure(config) {assert.equal(config.codec,'mp3');}
@@ -23,13 +23,13 @@ function fixture(t) {
   const sources=[];
   const ctx={currentTime:0,
     createBuffer(ch,n,rate){return {duration:n/rate,copyToChannel(){}};},
-    createGain(){return {gain:{setValueAtTime(){},setTargetAtTime(){}},connect(){},disconnect(){}};},
+    createGain(){return {gain:{setValueAtTime(){},setTargetAtTime(){}},connect(to){assert.equal(to,destination);},disconnect(){}};},
     createBufferSource() {
       const source={connect(){},disconnect(){},stop(){this.stopped=true;},
         start(time,skip){Object.assign(this,{time,skip});}};
       sources.push(source);return source;
     }};
-  const mixer=musicOutput(ctx);
+  const mixer=musicOutput(ctx,destination);
   const signal=(type,extra)=>mixer.receive({id:3,type,...extra});
   const packet=n=>new Uint8Array(626*n);
   signal('open',{volume:0});
@@ -37,7 +37,7 @@ function fixture(t) {
 }
 
 test('music scheduling bridges guest stalls and keeps only the unplayed part after pause',async t=>{
-  const {ctx,mixer,sources,signal,packet}=fixture(t);
+  const {ctx,mixer,sources,signal,packet}=fixture(t,{master:true});
   signal('data',{bytes:packet(24),start:0});
   assert.equal(sources.length,0);
   signal('run');

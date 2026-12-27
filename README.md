@@ -2,6 +2,14 @@
 
 经典版 TES IV 的 x86 静态翻译与浏览器运行实验。[实施计划](docs/plan/ReOblivion-static-recompilation-plan.md)描述目标，以下命令用于当前已实现的步骤。完整游戏尚不可运行。
 
+## 本机交互试玩
+
+在本机已有 1.0.228 的 `build/post`、`generated/post`、Python 环境与相邻的 `../v86` 着色器转译器时，运行 `node tools/play.mjs`，用支持 WebGPU 的 Chrome 打开 [本机试玩页](http://127.0.0.1:8937/)。镜像默认取自 `../retro-gaming-site/game/oblivion.img`，可通过 `REOBLIVION_IMAGE` 指定。只监听回环地址。可在命令末尾指定其他端口，换端口会使用独立的浏览器存档。
+
+点击画面启用声音并锁定鼠标，Esc 释放鼠标。WASD 移动、空格交互、Tab 打开背包。游戏存档留在当前浏览器的 IndexedDB，与自动测试库分开。避免同时打开多份写入同一存档。窗口关闭后用 Ctrl+C 停止本地服务。
+
+此入口用原版引擎和空的 Check.esp 依赖测试插件，跳过 Bink 视频。Wasm 从本机整包流式编译，资源按需读取 64 KiB 页，内存最多缓存 2,048 页。服务在终端显示帧率、运行地址和异常。这里的吞吐量不能代表 R2 压缩部署。尚有未覆盖的路径，遇到运行中断请保留页面显示的地址。
+
 ## 批量查未映射地址
 
 在已有本机构建的情况下，运行 `.venv/bin/python -m tools.analyze.aot_gaps --history-only` 快速核对历史停点。运行 `.venv/bin/python -m tools.analyze.aot_gaps --batch` 还会列出静态候选、假设补译后可能遇到的下一批地址和带调用点的未绑定导入。两种命令都支持 `--trace 目录` 合并本机记录。详见[批量扫描和结果判读](docs/aot-gaps.md)。

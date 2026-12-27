@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReOblivion · 本地试玩</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141411;color:#eee3ca;font:14px/1.5 system-ui,sans-serif}
+main{width:min(96vw,calc((100dvh - 156px)*4/3),1152px);min-width:min(440px,96vw);margin:16px auto}
+header,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h1{font:normal 24px Georgia,serif;letter-spacing:.04em;margin:0 auto 0 0}
+small,footer{color:#c2b79f}button{background:#24231e;border:1px solid #74684c;border-radius:5px;padding:7px 14px;color:#eadaba;cursor:pointer}
+button:hover{border-color:#d8be81}section{position:relative;margin:12px 0;border:1px solid #645738;background:black}
+canvas{display:block;width:100%;aspect-ratio:4/3;outline:none}canvas:focus{cursor:none}canvas:fullscreen{object-fit:contain}
+#loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#d9bb80;background:#100f0e;pointer-events:none}
+#loading[hidden]{display:none}#status{margin-left:auto;color:#dac391}#error{overflow-wrap:anywhere;color:#ffbca6}
+</style></head><body><main>
+<header><h1>ReOblivion</h1><small>1.0.228 · 本地试玩</small><button id="sound">开启声音</button><button id="full">全屏</button></header>
+<section><canvas width="640" height="480" tabindex="0"></canvas><div id="loading">正在启动 WebGPU…</div></section>
+<footer><span>点击画面控制鼠标 · Esc 释放 · WASD 移动 · 空格互动 · Tab 背包</span><span id="status"></span></footer>
+<div id="error"></div>
+</main><script type="module" src="/web/play.mjs"></script></body></html>
