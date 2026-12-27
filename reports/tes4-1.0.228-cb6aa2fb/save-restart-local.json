@@ -1,0 +1,52 @@
+{
+  "command": "REOBLIVION_IMAGE=\"$PWD/../retro-gaming-site/game/oblivion.img\" .venv/bin/python -m tools.trace_restart",
+  "storage": "temporary SQLite",
+  "display": "Node simulated",
+  "first": {
+    "wasmSha256": "d6148f3777b0287d177dc50da6373d8cfe494eaae5096fbfcca56212a986553c",
+    "sceneSwaps": 120,
+    "saveProbe": {
+      "before": [],
+      "after": [
+        1
+      ],
+      "recovered": 0
+    },
+    "saveStats": {
+      "used": "0x9c4c4",
+      "files": 1,
+      "writers": 0
+    },
+    "fixedBlendCounts": null,
+    "reason": "race done collected",
+    "pc": "0xce0ae0",
+    "symbol": "@com!IDirect3DDevice9#17.Present"
+  },
+  "second": {
+    "wasmSha256": "d6148f3777b0287d177dc50da6373d8cfe494eaae5096fbfcca56212a986553c",
+    "sceneSwaps": 120,
+    "saveProbe": {
+      "before": [
+        1
+      ],
+      "after": [
+        1
+      ],
+      "recovered": 0
+    },
+    "saveStats": {
+      "used": "0x9c4c4",
+      "files": 1,
+      "writers": 0
+    },
+    "fixedBlendCounts": {
+      "5/6": 32796,
+      "5/2": 1
+    },
+    "reason": "scene swap limit",
+    "pc": "0xce0ae0",
+    "symbol": "@com!IDirect3DDevice9#17.Present",
+    "continue": true
+  },
+  "verifiedReadCoverage": 640196
+}
