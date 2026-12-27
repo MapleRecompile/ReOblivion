@@ -52,8 +52,22 @@ test('one source survives frame stalls and control changes, seeks reuse PCM, sta
   assert.equal(second.buffer,first.buffer);
   assert.equal(second.offset,1/44100);
   assert.equal(second.playbackRate.value,0.5);
+  ctx.currentTime+=0.1;
   sink.receive({type:'dispose',id:1});
   assert.ok(second.until>ctx.currentTime);
   second.onended();
   sink.close();
+});
+
+test('Stop before the first quantum never fades in a silent or quiet voice',()=>{
+  const ctx=context(),sink=audioOutput(ctx);
+  const event={type:'play',id:1,pcm:new Uint8Array(128).fill(255),bits:8,channels:1,
+    offset:0,volume:-10000,pan:0,frequency:44100,rate:44100,loop:false};
+  for (const type of ['stop','dispose']) {
+    ctx.currentTime+=1;
+    sink.receive(event);
+    sink.receive({type,id:1});
+    assert.equal(ctx.sources.at(-1).until,ctx.currentTime);
+    event.volume=-3318;
+  }
 });

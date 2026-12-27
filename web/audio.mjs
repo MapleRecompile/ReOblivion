@@ -35,7 +35,13 @@ export function audioOutput(context,destination=context.destination) {
     if (!voice) return;
     voices.delete(id);
     const t=context.currentTime;
-    voice.level.gain.cancelScheduledValues(t);
+    // A worker may deliver Play and Stop before the first audio quantum.
+    // Cancelling gain automation at that instant erases the initial volume
+    // and starts the fade at unity, even for a muted voice.
+    if (t===voice.start) {
+      voice.node.stop(t);
+      return;
+    }
     voice.level.gain.setTargetAtTime(0,t,0.002);
     voice.node.stop(t+0.012);
   }
@@ -54,15 +60,16 @@ export function audioOutput(context,destination=context.destination) {
         if (voices.get(id)?.node===node) voices.delete(id);
         node.disconnect();level.disconnect();stereo.disconnect();
       };
-      voices.set(id,{node,level,stereo});
-      apply(voices.get(id),settings,true);
-      node.start(0,event.offset/clip.sampleRate);
+      const voice={node,level,stereo,start:context.currentTime};
+      voices.set(id,voice);
+      apply(voice,settings,true);
+      node.start(voice.start,event.offset/clip.sampleRate);
     } else if (type==='update' && old) apply(old,event,false);
   }
   function apply(voice,event,fresh) {
     const {node,level,stereo}=voice;
     const {gain,pan}=voiceMix(event);
-    const t=context.currentTime;
+    const t=fresh?voice.start:context.currentTime;
     function adjust(param,value) {
       if (fresh) param.setValueAtTime(value,t);
       else param.setTargetAtTime(value,t,0.004);
