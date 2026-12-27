@@ -1,6 +1,6 @@
 import {programRenderer} from './programmable.mjs';
 import {fixedRenderer} from './fixed.mjs';
-import {gpuTexture} from './texture.mjs';
+import {gpuTexture,attachmentView} from './texture.mjs';
 
 // A single implicit DISCARD back buffer. Canvas textures are only borrowed
 // during Present. Keep the render target alive across JS event-loop turns.
@@ -70,7 +70,7 @@ export function display(device,canvas,{batch=true}={}) {
     flush();
     const desc={colorAttachments:[]};
     if (flags&1) {
-      const view=color?color.texture.createView({baseMipLevel:color.mip,mipLevelCount:1}):current.rtv;
+      const view=color?attachmentView(color):current.rtv;
       const alpha=color && !color.opaque?(argb>>>24)/255:1;
       desc.colorAttachments.push({view,loadOp:'clear',storeOp:'store',
         clearValue:[((argb>>>16)&255)/255,((argb>>>8)&255)/255,(argb&255)/255,alpha]});
@@ -94,7 +94,7 @@ export function display(device,canvas,{batch=true}={}) {
   // Scope validation and OOM separately. Do not publish the COM object
   // until both resolve. Calls retried after a yield claim the allocation once.
   function createRenderTexture(layout) {
-    const key=[layout.width,layout.height,layout.format,layout.levels.length].join('/');
+    const key=[layout.width,layout.height,layout.format,layout.levels.length,layout.cube?6:1].join('/');
     return acquire(key,()=>gpuTexture(device,layout,true,flush));
   }
   function createBuffer(indices,size) {

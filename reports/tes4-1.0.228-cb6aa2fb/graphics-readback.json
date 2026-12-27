@@ -1,8 +1,8 @@
 {
   "bc": true,
-  "displaySha256": "340efab45604330d850d0f72023b3821d6166c651a8148bd2b650f65686c9839",
+  "displaySha256": "c161e294e999e12ef16e62b7ae8adea6852549ccfcd1ceedaa603c713337b0af",
   "fallback": false,
-  "fixedSha256": "361bfbda93526af7b9c3ea79f358ba8a2f274139d85f9a87ed845272d000b3fa",
+  "fixedSha256": "22fac5966c647e1ac9da011ae80587258803a961c5734790892e87bac5f9c09f",
   "limits": {
     "maxColorAttachments": 8,
     "maxSampledTexturesPerShaderStage": 16,
@@ -164,8 +164,22 @@
       "ff000000"
     ]
   ],
-  "textureSha256": "598f0b228c312f0d17b03acf405e76f754be54d252359ba7687e276765e5bc20",
+  "textureSha256": "cc396215fac9e2ed236ee048dc782be43262f7aad7e07d8a340eb932abac57de",
   "uploads": {
+    "cube": [
+      168430090,
+      185273099,
+      202116108,
+      218959117,
+      235802126,
+      252645135,
+      4278190208,
+      4278190209,
+      4278190210,
+      4278190211,
+      4278190212,
+      4278190213
+    ],
     "formats": [
       22,
       21,

@@ -17,7 +17,7 @@ const deviceSlots=slots(119,{
   6:['GetDirect3D',2],7:['GetDeviceCaps',2],8:['GetDisplayMode',3],9:['GetCreationParameters',2],
   13:['CreateAdditionalSwapChain',3],14:['GetSwapChain',3],15:['GetNumberOfSwapChains',1],
   16:['Reset',2],17:['Present',5],18:['GetBackBuffer',5],
-  23:['CreateTexture',9],26:['CreateVertexBuffer',7],27:['CreateIndexBuffer',7],
+  23:['CreateTexture',9],25:['CreateCubeTexture',8],26:['CreateVertexBuffer',7],27:['CreateIndexBuffer',7],
   28:['CreateRenderTarget',9],29:['CreateDepthStencilSurface',9],
   37:['SetRenderTarget',3],38:['GetRenderTarget',3],39:['SetDepthStencilSurface',2],
   40:['GetDepthStencilSurface',2],41:['BeginScene',1],42:['EndScene',1],43:['Clear',7],
@@ -184,6 +184,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'CreateVertexBuffer': return buffers.create(live,target,false,args,frame);
         case 'CreateIndexBuffer': return buffers.create(live,target,true,args,frame);
         case 'CreateTexture': return textures.create(live,target,args,frame);
+        case 'CreateCubeTexture': return textures.createCube(live,target,args,frame);
         case 'EvictManagedResources': buffers.evict(); return textures.evict();
         case 'TestCooperativeLevel': return target.lost()?lost:0;
         case 'GetDirect3D': return write(a,[owner],frame,owner);

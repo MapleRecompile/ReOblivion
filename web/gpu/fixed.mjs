@@ -1,3 +1,5 @@
+import {attachmentView} from './texture.mjs';
+
 // D3D9 row-vector matrices occupy WGSL columns. Multiplying them in
 // reverse order applies world, view and projection without a CPU transpose.
 const code=`
@@ -113,7 +115,7 @@ export function fixedRenderer(device) {
     if (color) {
       rtv=renderViews.get(color);
       if (!rtv) {
-        rtv=color.texture.createView({baseMipLevel:color.mip,mipLevelCount:1});
+        rtv=attachmentView(color);
         renderViews.set(color,rtv);
       }
     }

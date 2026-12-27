@@ -217,3 +217,21 @@ test('flush on live resources, switching attachment and switching depth preserve
   assert.equal(renderer.stats().submissions,7);
   assert.deepEqual(commands,['write',...Array(7).fill('submit')]);
 });
+
+test('cube sampling and face rendering use separate views across a pass change',async t=>{
+  const {draw,renderer,packet,passes,groups}=setup(t,{batch:true});
+  const texture={createView:options=>({options})};
+  packet.images[0].image={texture,layout:{cube:true},lod:0};
+  await draw();
+  assert.equal(groups[0][0].resource.options.dimension,'cube');
+  packet.images[0].image=null;
+  for (const face of [0,5]) {
+    packet.color={texture,mip:1,face};
+    await draw();
+    await draw();
+    assert.deepEqual(passes.at(-1).colorAttachments[0].view.options,{
+      baseMipLevel:1,mipLevelCount:1,dimension:'2d',baseArrayLayer:face,arrayLayerCount:1});
+  }
+  assert.equal(passes.length,3);
+  renderer.close();
+});

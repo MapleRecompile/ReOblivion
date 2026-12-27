@@ -43,10 +43,10 @@ export function region(layout,level,rect) {
 // and row padding untouched. No staging buffer or readback on the hot path.
 export function gpuTexture(device,layout,render=false,beforeMutation) {
   const {width,height,gpuFormat,opaque,levels}=layout;
-  const texture=device.createTexture({size:[width,height],format:gpuFormat,mipLevelCount:levels.length,
+  const texture=device.createTexture({size:layout.cube?[width,height,6]:[width,height],format:gpuFormat,mipLevelCount:levels.length,
     usage:GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING |
       (render?GPUTextureUsage.RENDER_ATTACHMENT:0)});
-  function upload(mipLevel,rect,source) {
+  function upload(mipLevel,rect,source,face) {
     const {x,y,width,height,rows,rowBytes,pitch,length}=rect;
     if (source.length!==length) throw RangeError('incomplete texture upload');
     let data=source;
@@ -57,8 +57,17 @@ export function gpuTexture(device,layout,render=false,beforeMutation) {
       for (let i=3;i<data.length;i+=4) data[i]=255;
     }
     beforeMutation?.(texture);
-    device.queue.writeTexture({texture,mipLevel,origin:[x,y]},data,
+    device.queue.writeTexture({texture,mipLevel,origin:layout.cube?[x,y,face]:[x,y]},data,
       {bytesPerRow:opaque?rowBytes:pitch},[width,height]);
   }
   return {texture,upload,destroy(){beforeMutation?.(texture);texture.destroy();}};
+}
+
+// D3D9 cube faces use the same +X,-X,+Y,-Y,+Z,-Z layer order as WebGPU.
+// Rendering addresses a single 2D subresource, sampling uses the whole cube.
+export function attachmentView(color) {
+  const descriptor={baseMipLevel:color.mip,mipLevelCount:1};
+  if (color.face!==undefined)
+    Object.assign(descriptor,{dimension:'2d',baseArrayLayer:color.face,arrayLayerCount:1});
+  return color.texture.createView(descriptor);
 }

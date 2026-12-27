@@ -58,6 +58,8 @@ def check(chrome, report):
             else:
                 require(pixel == ('ff00ff00' if mode == 1 else 'ffff0000'), 'strip pixel')
     require(result['uploads']['verifiedBytes']==(111 if result['bc'] else 71),'texture upload bytes')
+    require(result['uploads']['cube']==[0x01010101*(10+i) for i in range(6)]+
+            [0xff000080+i for i in range(6)],'cube upload, face target or sampling order')
     result.update(textureSha256=sha(ROOT/'web/gpu/texture.mjs'))
     result.update(fixedSha256=sha(ROOT/'web/gpu/fixed.mjs'))
     result.update(probeSha256=sha(probe), displaySha256=sha(ROOT/'web/gpu/display.mjs'), worker='Chrome')

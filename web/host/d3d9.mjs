@@ -21,7 +21,7 @@ const pair=(fmt,back)=>fmt===22 && (back===22 || back===21);
 
 // A constrained discovery profile, not a claim that every D3D state already
 // renders. Initial tests cover one attachment, no MSAA, SM2 shader translation.
-function caps(com,p,frame,limits) {
+function caps(com,p,frame,limits,cube) {
   if (!com.span(p,304,frame)) return invalid;
   const bytes=new Uint8Array(304), view=new DataView(bytes.buffer);
   const words=(offset,...values)=>values.forEach((n,i)=>view.setUint32(offset+4*i,n,true));
@@ -30,7 +30,7 @@ function caps(com,p,frame,limits) {
   const samplers=Math.min(8,limits.maxSampledTexturesPerShaderStage??8);
   words(0,1,0,0,0,0,1,0,0x9a400); // HAL, interval one, hardware VP and rasterization
   words(32,0x70,0x1000010,255,0x33,0x33,255,0x20208);
-  words(60,4,0x3030300,0,0,7);
+  words(60,cube?0x804:4,0x3030300,cube?0x3030300:0,0,7);
   words(88,side,side,0,side,side,1);
   view.setFloat32(112,1e10,true);
   words(136,0xff,8,0xe,8,samplers,0,0,0,0,0);
@@ -43,9 +43,9 @@ function caps(com,p,frame,limits) {
   return 0;
 }
 
-export function direct3D(com,{bc=false,limits={}}={},windows=new Map(),reserve) {
+export function direct3D(com,{bc=false,cube=false,limits={}}={},windows=new Map(),reserve) {
   com.define(name,'cacbbd81d4646d42ae8dad0147f4275c',abi);
-  const devices=deviceFactory(com,windows,modes,(p,frame)=>caps(com,p,frame,limits),reserve,{bc,limits});
+  const devices=deviceFactory(com,windows,modes,(p,frame)=>caps(com,p,frame,limits,cube),reserve,{bc,limits});
   const {guest,span,put}=com;
   function display(p,index,frame) {
     if (!modes[index] || !span(p,16,frame)) return invalid;
@@ -75,9 +75,10 @@ export function direct3D(com,{bc=false,limits={}}={},windows=new Map(),reserve) 
     }
     if (b!==1) return unavailable;
     switch (method) {
-      case 'GetDeviceCaps': return caps(com,c,frame,limits);
+      case 'GetDeviceCaps': return caps(com,c,frame,limits,cube);
       case 'CheckDeviceType': return pair(c,d) || (e && c===22 && d===0)?0:unavailable;
       case 'CheckDeviceFormat': {
+        if (e===5) return cube && adapterFormat(c) && !(d&~0x280001) && color.has(f)?0:unavailable;
         if (!adapterFormat(c) || ![1,3].includes(e) || (d&~0x280003)) return unavailable;
         if (d&2) return !(d&1) && e===1 && depth.has(f)?0:unavailable;
         if (d&1) return color.has(f)?0:unavailable;

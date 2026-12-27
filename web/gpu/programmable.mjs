@@ -1,3 +1,5 @@
+import {attachmentView} from './texture.mjs';
+
 // D3DCOLOR is only usable with the matching BGRA program variant.
 export function floatLayout(elements,streams,inputs) {
   return attributeLayout(elements,streams,inputs,false);
@@ -208,8 +210,22 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     return cache.get(key);
   }
   let blackCube;
-  function cubeView(image) {
-    if (image!==null) throw Error('bound cube texture not supported');
+  const cubeFaces=new WeakMap();
+  function renderView(color) {
+    if (color.face===undefined) return view(color.texture,color.mip,true);
+    if (!cubeFaces.has(color)) cubeFaces.set(color,attachmentView(color));
+    return cubeFaces.get(color);
+  }
+  function cubeView(image,single) {
+    if (image!==null) {
+      if (!image?.layout?.cube) throw Error('invalid bound cube texture');
+      let cache=views.get(image.texture);
+      if (!cache) { cache=new Map(); views.set(image.texture,cache); }
+      const key=2*image.lod+(single?1:0);
+      if (!cache.has(key)) cache.set(key,image.texture.createView({dimension:'cube',
+        baseMipLevel:image.lod,mipLevelCount:single?1:undefined}));
+      return cache.get(key);
+    }
     if (!blackCube) {
       const texture=device.createTexture({size:[1,1,6],format:'rgba8unorm',
         usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING});
@@ -251,7 +267,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     if (row.error) return {pending:'WebGPU program: '+row.error};
     if (!row.pipeline) return {pending:'io',ready:row.ready};
     const [,,width,height]=viewport;
-    const rtv=color?view(color.texture,color.mip,true):target.rtv;
+    const rtv=color?renderView(color):target.rtv;
     const dsv=depth?target.dsv:null;
     if (open && (open.rtv!==rtv || open.dsv!==dsv)) flush();
     // Submit before reusing any byte referenced by a previous draw. The
@@ -269,7 +285,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     let pos=2;
     for (const item of packet.images) {
       const {image,s,mip}=item;
-      const texture=s.type==='cube'?cubeView(image):view(image.texture,image.lod,!mip);
+      const texture=s.type==='cube'?cubeView(image,!mip):view(image.texture,image.lod,!mip);
       const sampler=sample(item);
       if (entries[pos]?.resource!==texture || entries[pos+1]?.resource!==sampler) {
         row.group=null;

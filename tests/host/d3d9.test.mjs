@@ -1380,3 +1380,75 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.match(draw().pending,/programmable render state/);
   assert.equal(submissions,18);
 });
+
+test('cube render textures expose separate face/mip surfaces and share owner lifetime',()=>{
+  const {dev,call,target,put,get,heap,stats,invoke}=textureFixture({cube:true});
+  assert.equal(invoke(10,0,1,22,1,5,21),0);
+  assert.equal(invoke(10,0,1,22,2,5,75),0x8876086a);
+  assert.equal(invoke(10,0,1,22,1,5,0),0x8876086a);
+  let releases=0;
+  const texture={};
+  target.createRenderTexture=layout=>{
+    assert.equal(layout.cube,true);
+    assert.equal(layout.bytes,6*4*(256**2+128**2));
+    return {texture,destroy:()=>releases++};
+  };
+  const create=()=>dev(25,256,2,1,21,0,out+4,0);
+  assert.equal(create(),0);
+  const cube=get(out+4);
+  assert.equal(call(cube,10,[]),5);
+  assert.equal(call(cube,13,[]),2);
+  assert.equal(heap.stats().used,0);
+  const faces=[];
+  for (let face=0;face<6;face++) for (let mip=0;mip<2;mip++) {
+    assert.equal(call(cube,18,[face,mip,out+8]),0);
+    const ptr=get(out+8);
+    assert.equal(call(cube,18,[face,mip,out+8]),0);
+    assert.equal(get(out+8),ptr);
+    assert.equal(call(ptr,2,[]).eax,1);
+    assert.equal(call(ptr,12,[out+16]),0);
+    assert.deepEqual([get(out+40),get(out+44)],[256>>mip,256>>mip]);
+    faces.push(ptr);
+  }
+  assert.equal(new Set(faces).size,12);
+  put(out+8,42);
+  for (const args of [[6,0],[0,2]]) assert.equal(call(cube,18,[...args,out+8]),invalid);
+  assert.equal(get(out+8),42);
+  assert.equal(call(cube,19,[0,0,out+16,0,0]),invalid);
+  assert.equal(call(cube,2,[]).eax,12);
+  for (const ptr of faces) assert.equal(call(ptr,2,[]).eax,0);
+  assert.equal(releases,1);
+  assert.equal(stats().targetBytes,0);
+});
+
+test('managed cube locks map to disjoint faces and survive eviction',()=>{
+  const {dev,call,guest,get,target,stats,invoke}=textureFixture({cube:true});
+  const uploads=[];
+  target.createTexture=layout=>({destroy(){},upload(mip,rect,bytes,face){
+    uploads.push([face,mip,bytes[0]]);
+  }});
+  assert.equal(invoke(10,0,1,22,0,5,21),0);
+  assert.equal(dev(25,4,2,0,21,1,out+4,0),0);
+  const cube=get(out+4);
+  const touched=new Set();
+  for (let face=0;face<6;face++) for (let mip=0;mip<2;mip++) {
+    assert.equal(call(cube,19,[face,mip,out+16,0,0]),0);
+    const ptr=get(out+20);
+    touched.add(ptr);
+    guest[ptr]=face*2+mip;
+    assert.equal(call(cube,18,[face,mip,out+12]),0);
+    const surface=get(out+12);
+    assert.equal(call(surface,13,[out+32,0,0]),invalid);
+    assert.equal(call(surface,14,[]),0);
+    assert.equal(call(surface,2,[]).eax,0);
+    assert.equal(call(cube,20,[face,mip]),invalid);
+  }
+  assert.equal(touched.size,12);
+  assert.equal(stats().cpuBytes,6*80);
+  assert.equal(dev(5),0);
+  assert.equal(call(cube,9,[]),0);
+  const expected=Array.from({length:12},(_,i)=>[i>>1,i%2,i]);
+  assert.deepEqual(uploads,[...expected,...expected]);
+  assert.equal(call(cube,2,[]).eax,0);
+  assert.equal(stats().cpuBytes,0);
+});

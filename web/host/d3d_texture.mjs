@@ -4,7 +4,7 @@ import {textureLayout,region} from '../gpu/texture.mjs';
 const invalid=0x8876086c, exhausted=0x8876017c;
 const resource='IDirect3DResource9',base='IDirect3DBaseTexture9',texture='IDirect3DTexture9';
 const textureIID='2712c385e53d004f9b3af11ac38c18b5';
-const surface='IDirect3DSurface9';
+const surface='IDirect3DSurface9',cube='IDirect3DCubeTexture9';
 const readOnly=0x10,noDirty=0x8000;
 const methods=[['GetDevice',2],['SetPrivateData',5],['GetPrivateData',4],['FreePrivateData',2],
   ['SetPriority',2],['GetPriority',1],['PreLoad',1],['GetType',1],
@@ -16,6 +16,8 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
   com.ancestor(resource,'5dc0ee057d8f6243b999d1baf357c704');
   com.ancestor(base,'7ea80c583c1d544d991db7d3e3c298ce',resource);
   com.define(texture,textureIID,methods,base);
+  com.define(cube,'812ff3ff53d93a47922393d652aba93f',[...methods.slice(0,15),
+    ['GetCubeMapSurface',4],['LockRect',6],['UnlockRect',3],['AddDirtyRect',3]],base);
   const {guest,get,put,span,retain,drop}=com;
   const resources=new Map(),renderViews=new Map(),cpuViews=new Map(),bindings=new Map();
   function release(row) {
@@ -44,7 +46,11 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
   }
   const side=Math.min(4096,limits.maxTextureDimension2D??4096);
   let created=0,cpuBytes=0,uploads=0,uploadedBytes=0,targets=0,targetBytes=0;
-  function create(device,target,args,frame,initialize) {
+  function createCube(device,target,[edge,count,usage,format,pool,out,handle],frame) {
+    if (![21,22,32,33].includes(format)) return invalid;
+    return create(device,target,[edge,edge,count,usage,format,pool,out,handle],frame,undefined,true);
+  }
+  function create(device,target,args,frame,initialize,isCube=false) {
     const [w,h,count,usage,format,pool,out,handle]=args;
     if (!span(out,4,frame)) return invalid;
     const render=usage===1;
@@ -54,6 +60,17 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     const layout=textureLayout(w,h,count,format,bc,side);
     if (!layout) return invalid;
     const {levels}=layout;
+    if (isCube) {
+      layout.cube=true;
+      layout.bytes*=6;
+    }
+    // Keep the public mip chain per face. Locks, copies and CPU offsets
+    // are independent for all face/mip combinations.
+    const sub=isCube?Array.from({length:6},(_,face)=>levels.map(l=>({
+      ...l,face,offset:l.offset+face*(layout.bytes/6)
+    }))).flat():levels;
+    const index=(face,mip)=>face<6 && mip<levels.length?face*levels.length+mip:-1;
+    const views=new Map();
     let backing,ptr,gpu,copy,self,priority=0,lod=0;
     if (render) {
       if (!target.createRenderTexture) return {pending:'missing D3D9 render target storage'};
@@ -67,16 +84,16 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       if (!backing) return exhausted;
       ptr=backing.ptr;
     }
-    const locked=()=>levels.some(l=>l.lock);
+    const locked=()=>sub.some(l=>l.lock);
     function upload(i,rect) {
-      gpu.upload(i,rect,guest.subarray(ptr+rect.start,ptr+rect.start+rect.length));
+      gpu.upload(i%levels.length,rect,guest.subarray(ptr+rect.start,ptr+rect.start+rect.length),sub[i].face);
       uploads++;
       uploadedBytes+=rect.rows*rect.rowBytes;
     }
     function allocate() {
       gpu=target.createTexture(layout);
       // A recreated managed resource has to repopulate every mip.
-      if (copy) levels.forEach((l,i)=>upload(i,region(layout,l)));
+      if (copy) sub.forEach((l,i)=>upload(i,region(layout,l)));
     }
     function destroy() { gpu.destroy();gpu=undefined; }
     function parse(level,p,frame) {
@@ -84,7 +101,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       if (span(p,16,frame)) return region(layout,level,[get(p),get(p+4),get(p+8),get(p+12)]);
     }
     function lock(i,out,rectPtr,flags,frame) {
-      const l=levels[i];
+      const l=sub[i];
       if (render || !l || l.lock || !span(out,8,frame) || (out<ptr+layout.bytes && ptr<out+8) ||
           flags&~(readOnly|noDirty|0x800)) return invalid;
       const rect=parse(l,rectPtr,frame);
@@ -95,7 +112,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       return 0;
     }
     function unlock(i) {
-      const l=levels[i];
+      const l=sub[i];
       if (!l?.lock) return invalid;
       const {rect,flags}=l.lock;
       if (copy?.resident && !(flags&(readOnly|noDirty))) upload(i,rect);
@@ -114,12 +131,14 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       put(out,device);
       return 0;
     }
-    function view(i,out,frame) {
-      const l=levels[i];
+    function view(i,out,frame,face) {
+      const key=isCube?index(face,i):i;
+      const l=sub[key];
       if (!l || !span(out,4,frame)) return invalid;
-      if (l.surface) retain(l.surface);
+      let ptrView=views.get(key);
+      if (ptrView) retain(ptrView);
       else {
-        l.surface=com.make(surface,(op,[a,b,c],thread,f)=>{
+        ptrView=com.make(surface,(op,[a,b,c],thread,f)=>{
           switch (op) {
             case 'GetDevice': return owner(a,f);
             case 'GetType': return 1;
@@ -127,37 +146,41 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
               if (!span(a,16,f) || !span(b,4,f)) return 0x80004003;
               return com.query(self,a,b);
             case 'GetDesc': return describe(i,a,f);
-            case 'LockRect': return lock(i,a,b,c,f);
-            case 'UnlockRect': return unlock(i);
+            case 'LockRect': return lock(key,a,b,c,f);
+            case 'UnlockRect': return unlock(key);
           }
-        },()=>{renderViews.delete(l.surface);cpuViews.delete(l.surface);l.surface=0;drop(self);});
-        if (render) renderViews.set(l.surface,{ptr:l.surface,texture:gpu.texture,mip:i,
-          width:l.w,height:l.h,opaque:layout.opaque});
-        else cpuViews.set(l.surface,{level:l,format,start:ptr+l.offset,
-          changed(){ if (copy?.resident) upload(i,region(layout,l)); }});
+        },()=>{renderViews.delete(ptrView);cpuViews.delete(ptrView);views.delete(key);drop(self);});
+        views.set(key,ptrView);
+        if (render) renderViews.set(ptrView,{ptr:ptrView,texture:gpu.texture,mip:i,
+          width:l.w,height:l.h,opaque:layout.opaque,...(isCube?{face}:{})});
+        else cpuViews.set(ptrView,{level:l,format,start:ptr+l.offset,
+          changed(){ if (copy?.resident) upload(key,region(layout,l)); }});
         retain(self);
       }
-      put(out,l.surface);
+      put(out,ptrView);
       return 0;
     }
-    function run(op,[a,b,c,d],thread,f) {
+    function run(op,[a,b,c,d,e],thread,f) {
       switch (op) {
         case 'GetDevice': return owner(a,f);
-        case 'GetType': return 3;
+        case 'GetType': return isCube?5:3;
+        case 'GetCubeMapSurface': return view(b,c,f,a);
         case 'GetLevelCount': return levels.length;
         case 'GetLevelDesc': return describe(a,b,f);
         case 'GetSurfaceLevel': return view(a,b,f);
-        case 'LockRect': return lock(a,b,c,d,f);
-        case 'UnlockRect': return unlock(a);
+        case 'LockRect': return isCube?lock(index(a,b),c,d,e,f):lock(a,b,c,d,f);
+        case 'UnlockRect': return unlock(isCube?index(a,b):a);
         case 'GetPriority': return priority;
         case 'SetPriority': {const old=priority;if (copy) priority=a;return old;}
         case 'GetLOD': return lod;
         case 'SetLOD': {const old=lod;if (copy) lod=Math.min(a,levels.length-1);return old;}
         case 'PreLoad': copy?.ensure(); return 0;
         case 'AddDirtyRect': {
-          const rect=parse(levels[0],a,f);
+          const key=isCube?index(a,0):0;
+          if (key<0) return invalid;
+          const rect=parse(sub[key],isCube?b:a,f);
           if (render || !rect || locked()) return invalid;
-          if (copy?.resident) upload(0,rect);
+          if (copy?.resident) upload(key,rect);
           return 0;
         }
       }
@@ -188,7 +211,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
         if (initialize) levels.forEach((level,i)=>upload(i,region(layout,level)));
         copy=coreManagedCopy(allocate,destroy,locked,target.lost);
       }
-      self=com.make(texture,run,close);
+      self=com.make(isCube?cube:texture,run,close);
     } catch (e) {
       gpu?.destroy();
       backing?.dispose();
@@ -220,7 +243,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     for (const {copy} of resources.values()) copy?.evict();
     return 0;
   }
-  return {create,copySurface,evict,bind,clearBindings,sample,bound:stage=>bindings.has(stage),renderView:ptr=>renderViews.get(ptr),
+  return {create,createCube,copySurface,evict,bind,clearBindings,sample,bound:stage=>bindings.has(stage),renderView:ptr=>renderViews.get(ptr),
     hasTargets:()=>targets!==0 && [...resources.values()].some(r=>!r.pool && r.external),
     stats:()=>({live:resources.size,created,cpuBytes,uploads,uploadedBytes,targets,targetBytes})};
 }

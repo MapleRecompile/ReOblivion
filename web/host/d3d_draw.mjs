@@ -63,8 +63,9 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
       // A null binding is distinct from a busy or invalid resource (false).
       // Never treat an incompatible 2D binding as an empty cube.
       if (s.type==='cube') {
-        if (image!==null) return unsupported('bound cube sampler '+s.index);
-      } else if (!image || image.layout.format===28 || (color && image.texture===color.texture))
+        if (image!==null && (!image?.layout?.cube || image.texture===color?.texture))
+          return unsupported('bound cube sampler '+s.index);
+      } else if (!image || image.layout.cube || image.layout.format===28 || (color && image.texture===color.texture))
         return unsupported('programmable texture '+s.index);
       images.push({image,s,u,v,mip,mag:read(5),min:read(6)});
     }
@@ -95,6 +96,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     image=textures.sample(0);
     if (image===false) return invalid;
     if (color && image.texture===color.texture) return unsupported('render target feedback');
+    if (image.layout.cube) return unsupported('fixed cube texture');
     if (image.layout.format===28) return unsupported('alpha-only texture');
   } else if (stage.get(1)!==2 || stage.get(2)!==0 || stage.get(4)!==2 || stage.get(5)!==0)
     return unsupported('texture cascade');
