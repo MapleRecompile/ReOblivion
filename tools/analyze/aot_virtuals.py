@@ -128,3 +128,45 @@ def quest_replies(image,ins):
         (0x176fde,'mov','dword ptr [esi + 0xb4], 0'),(0x176fe8,'call','eax')]:
         require(ins(pc)==(m,s),f'changed quest reply path at {pc+BASE:#x}')
     return entries
+
+
+def sky_texture_replies(image,ins):
+    """Follow both path wrappers through the queued texture task to slot 2."""
+    entries={}
+    def check(va,m,s):
+        require(ins(va-BASE)==(m,s),f'changed sky texture path at {va:#x}')
+
+    # Arg 3 can be a register selected before the paths join. Keep both
+    # sides, and require the push at the merge as well as the call.
+    for first,second,left,right,reg,site,call,callee in (
+        (0x530b93,0x530b9a,0x536340,0x5363a0,'eax',0x530ba8,0x530baf,0x5381d0),
+        (0x53137d,0x53138e,0x536400,0x536430,'esi',0x5313aa,0x5313ad,0x535440),
+        (0x531ccd,0x531cde,0x536460,0x536490,'esi',0x531ce8,0x531cef,0x535440)):
+        for pc,addr in [(first,left),(second,right)]:
+            check(pc,'mov',f'{reg}, {addr:#x}')
+            entries[addr-BASE]=pc-BASE
+        check(site,'push',reg)
+        check(call,'call',hex(callee))
+    for site,target,call,callee in (
+        (0x538365,0x5364c0,0x53836f,0x5381d0),(0x538734,0x5364c0,0x53873e,0x5381d0),
+        (0x5383b0,0x5364f0,0x5383bb,0x535440),(0x53877e,0x5364f0,0x538789,0x535440),
+        (0x5383ca,0x5364f0,0x5383d1,0x5381d0),(0x538797,0x5364f0,0x53879e,0x5381d0),
+        (0x5386cd,0x536460,0x5386de,0x538d60),(0x5386f8,0x536490,0x53870f,0x538d60)):
+        check(site,'push',hex(target))
+        check(call,'call',hex(callee))
+        entries.setdefault(target-BASE,site-BASE)
+
+    require(word(image.data,0xa132a0-BASE+8)==0x538bd0,'changed texture task slot')
+    for pc,m,s in (
+        (0x535444,'mov','ecx, dword ptr [esp + 0xc]'),(0x535451,'push','ecx'),
+        (0x535460,'call','0x538d60'),(0x538259,'mov','edx, dword ptr [esp + 0x28]'),
+        (0x538268,'push','edx'),(0x538271,'call','0x538d60'),
+        (0x538d96,'mov','edx, dword ptr [esp + 0x24]'),(0x538d9f,'push','edx'),
+        (0x538da8,'call','0x538c50'),(0x538c99,'mov','dword ptr [esi], 0xa132a0'),
+        (0x538d08,'mov','edx, dword ptr [esp + 0x2c]'),(0x538d0f,'mov','dword ptr [esi + 0x24], edx'),
+        (0x538bd2,'mov','esi, ecx'),(0x538c36,'mov','eax, dword ptr [esi + 0x24]'),
+        (0x538c39,'test','eax, eax'),(0x538c3b,'je','0x538c46'),
+        (0x538c3d,'mov','ecx, dword ptr [esi + 0x20]'),(0x538c40,'push','ecx'),
+        (0x538c41,'call','eax'),(0x538c43,'add','esp, 4')):
+        check(pc,m,s)
+    return entries

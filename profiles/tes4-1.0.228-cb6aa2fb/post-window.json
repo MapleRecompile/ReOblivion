@@ -2623,5 +2623,9 @@
   {
     "kind": "quest-replies",
     "evidence": "GenericMenu records the selected button and payload. After closing quest_added.xml, 00576FE8 dispatches the pending callback once. The new game reaches 00651DB0. The other non-null registration selects 00651D90."
+  },
+  {
+    "kind": "sky-texture-replies",
+    "evidence": "Two path wrappers and direct calls to 00538D60 pass eight sky texture callbacks as argument 3. The task constructor stores the callback at +24h and slot 2 calls it with the loaded texture at +20h, then pops one argument."
   }
 ]
