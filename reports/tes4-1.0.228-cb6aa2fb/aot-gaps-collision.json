@@ -1,0 +1,71 @@
+{
+  "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
+  "sourceMapSha256": "ba84504ba22d527602ed15ae16dd6f27e2e4e61062fae870425868da731f3f38",
+  "totals": {
+    "blocks": 392472,
+    "directEdgeGaps": 0,
+    "indirectSites": 28959,
+    "traps": 9,
+    "resumableCpuQueries": 445,
+    "guardedSwitchesWithGaps": 60,
+    "missingSwitchTargets": 828,
+    "callbackGroupsWithDispatch": 1,
+    "missingCallbackCandidates": 6,
+    "tablesWithGaps": 478,
+    "missingVirtualCandidates": 1287,
+    "unboundImports": 93,
+    "unboundImportsWithSites": 61
+  },
+  "observations": [
+    {
+      "target": "0x004D0850",
+      "status": "mapped"
+    }
+  ],
+  "wasmSha256": "ea4de5b99a94e0ee1eff8b39cf6ad740162fdaf8cd333c9f8b718d91d3106382",
+  "callbackGroups": [
+    {
+      "callee": "0x006F5680",
+      "nearTrace": true,
+      "dispatch": [
+        "0x006F56C6"
+      ],
+      "entries": [
+        {
+          "site": "0x004799C4",
+          "target": "0x004798E0",
+          "status": "missing"
+        },
+        {
+          "site": "0x00479AE2",
+          "target": "0x004799E0",
+          "status": "missing"
+        },
+        {
+          "site": "0x00479C0E",
+          "target": "0x00479B10",
+          "status": "missing"
+        },
+        {
+          "site": "0x004D56F7",
+          "target": "0x004D0930",
+          "status": "missing"
+        },
+        {
+          "site": "0x004D5893",
+          "target": "0x004D0CB0",
+          "status": "missing"
+        },
+        {
+          "site": "0x004D815E",
+          "target": "0x004D0A90",
+          "status": "missing"
+        }
+      ]
+    }
+  ],
+  "traceTables": [],
+  "traces": [
+    "74c00eb096b478bc65f02d59ba6e5e5d9395164ca460703ad7b2feab10f6a1d5"
+  ]
+}

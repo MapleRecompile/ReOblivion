@@ -1,0 +1,272 @@
+"""Read-only AOT coverage audit against the current post-window dispatch map.
+
+All report addresses are guest VAs. A table or immediate is a lead, never
+permission to emit a new entry. Keep large candidate sets under analysis/.
+"""
+import argparse
+from bisect import bisect_right
+from collections import Counter, defaultdict
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import time
+
+from tools.analyze import pe
+from tools.analyze.evidence import BASE, TEXT, RDATA, JUMP, inside, switch, vtable, word
+
+va=lambda r:pe.hx(BASE+r)
+number=lambda x:int(x,0) if isinstance(x,str) else x
+# Prefilter only. Decode from known block starts before accepting hits.
+PUSH=re.compile(rb'\x68...[\x00]',re.S)
+STORE=re.compile(rb'\xc7[\x00-\x07\x40-\x47\x80-\x87]',re.S)
+VPTR=re.compile(r'dword ptr \[e\w\w(?: \+ 0x[0-9a-f]+)?\], (0x[0-9a-f]+)')
+STACK=re.compile(r'(e\w\w), dword ptr \[esp \+ (0x[0-9a-f]+|\d+)\]')
+
+
+def checked(source,manifest,name):
+    data=(source/name).read_bytes()
+    pe.require(hashlib.sha256(data).hexdigest()==manifest['files'][name],f'stale {name}')
+    return json.loads(data)
+
+
+def blocks(mapping):
+    return {int(k,16):(int(v['endRva'],16),v['exit'],tuple(int(x,16) for x in v['targets']))
+            for k,v in mapping.items()}
+
+
+def decode(image,start,end):
+    return [(p-BASE,m,s) for p,_,m,s in image.md.disasm_lite(image.data[start:end],BASE+start)]
+
+
+def local_walk(rows,start,limit=64):
+    # Follow control flow within one callee. At a call follow only its
+    # continuation. Do not borrow an indirect site from a nested helper.
+    seen=set()
+    work=[start]
+    for pc in work:
+        if pc not in rows or pc in seen:
+            continue
+        seen.add(pc)
+        yield pc
+        if len(seen)>=limit:
+            break
+        end,kind,edges=rows[pc]
+        if kind.endswith('call'):
+            if end in edges:
+                work.append(end)
+        else:
+            work.extend(edges)
+
+
+def guarded_switch(image,ops):
+    # Also recognize the flag-preserving MOV between CMP and JA in the
+    # save size and serialization selectors. Never accept INC/ADD here.
+    tail=ops[-5:]
+    if len(tail)>=4 and tail[-2][1]=='movzx':
+        branch=len(tail)-3
+    else:
+        branch=len(tail)-2
+    if branch>=2 and tail[branch-1][1]=='mov' and tail[branch-2][1]=='cmp':
+        dst=tail[branch-1][2].split(',')[0]
+        reg=tail[branch-2][2].split(',')[0]
+        if not dst.startswith('dword ptr [') and not (re.fullmatch('e[abcd]x|e[sd]i',dst) and dst!=reg):
+            return
+        del tail[branch-1]
+    return switch(image.data,tail,lambda _:False)
+
+
+def audit(image,rows,stops,host,traces=(),focus=()):
+    keys=sorted(rows)
+    observed=set()
+    returns=set()
+    tables=set()
+    context=set(focus)
+    for trace in traces:
+        event=trace.get('stop',trace)
+        if event.get('reason')=='unmapped':
+            observed.add(number(event['pc'])-BASE)
+        for c in event.get('candidates',trace.get('indirect',[])) or []:
+            if 'base' in c:
+                tables.add(number(c['base'])-BASE)
+        stack=trace.get('stack') or []
+        if stack:
+            returns.add(number(stack[0])-BASE)
+    def owner(p):
+        i=bisect_right(keys,p)-1
+        if i>=0 and p<rows[keys[i]][0]:
+            return keys[i]
+    def status(p):
+        if p in rows:
+            return 'mapped'
+        if not inside(TEXT,p):
+            return 'outside'
+        return 'inside-block' if owner(p) is not None else 'missing'
+    # The recorded return PC can locate the dispatcher even if the target
+    # was fixed by a newer build. No trace is required for the global scan.
+    for addr in returns:
+        p=owner(addr-1)
+        if p is not None and rows[p][0]==addr and rows[p][1].endswith('call'):
+            context.add(p)
+    counts=Counter()
+    missing_direct=[]
+    indirect=[]
+    imports=defaultdict(list)
+    sites=defaultdict(set)
+    callbacks=[]
+    switches=[]
+    for start,(end,kind,edges) in rows.items():
+        counts[kind]+=1
+        for p in edges:
+            if p not in rows:
+                missing_direct.append(dict(block=va(start),target=va(p),status=status(p)))
+        raw=image.data[start:end]
+        if kind.startswith('iat-') and len(raw)>=6 and raw[-6:-4] in (b'\xff\x15',b'\xff\x25'):
+            imports[word(image.data,end-4)-BASE].append(va(end-6))
+        indirect_site=kind in ('indirect-call','indirect-jump')
+        push=kind in ('call','iat-call') and PUSH.search(raw)
+        if not indirect_site and not push and not STORE.search(raw):
+            continue
+        ops=decode(image,start,end)
+        if not ops:
+            continue
+        for pc,m,s in ops:
+            if m=='mov' and (match:=VPTR.fullmatch(s)):
+                addr=int(match[1],16)-BASE
+                if addr%4==0 and inside(RDATA,addr,4) and inside(TEXT,word(image.data,addr)-BASE):
+                    sites[addr].add(pc)
+            if push and m=='push' and s.startswith('0x'):
+                addr=int(s,16)-BASE
+                if inside(TEXT,addr) and addr%16==0 and addr not in rows:
+                    callbacks.append((pc,addr,edges[0] if kind=='call' and edges else None))
+        if not indirect_site:
+            continue
+        pc,m,s=ops[-1]
+        indirect.append(dict(block=va(start),site=va(pc),op=m,operand=s))
+        if m!='jmp' or not JUMP.fullmatch(s):
+            continue
+        prev=owner(start-1)
+        if prev is not None and rows[prev][0]==start and start in rows[prev][2]:
+            ops=decode(image,prev,start)+ops
+        found=guarded_switch(image,ops)
+        if found:
+            gaps=sorted(set(found['targets'])-rows.keys())
+            switches.append(dict(site=va(pc),guard=va(found['guard']),table=va(found['table']),
+                                 count=found['count'],missing=[va(p) for p in gaps],
+                                 split=[va(p) for p in gaps if status(p)=='inside-block']))
+    # One traversal per distinct callee, not per argument. Keep weak
+    # constants separate from stack-loaded function pointers.
+    groups=defaultdict(list)
+    for pc,target,callee in callbacks:
+        groups[callee].append((pc,target))
+    callback_rows=[]
+    for callee,args in groups.items():
+        region=set(local_walk(rows,callee)) if callee is not None else set()
+        dispatch=[]
+        for pc in sorted(region):
+            if rows[pc][1]!='indirect-call':
+                continue
+            ops=decode(image,pc,rows[pc][0])
+            if not ops or not re.fullmatch('e[a-z]{2}',ops[-1][2]):
+                continue
+            reg=ops[-1][2]
+            prev=owner(pc-1)
+            if prev is not None and pc in rows[prev][2]:
+                ops=decode(image,prev,pc)+ops
+            for site,m,s in reversed(ops[:-1]):
+                if s.split(',')[0]!=reg or m in ('test','cmp','push'):
+                    continue
+                if m=='mov' and STACK.fullmatch(s):
+                    dispatch.append(va(ops[-1][0]))
+                break
+        callback_rows.append(dict(callee=va(callee) if callee is not None else None,
+            nearTrace=bool(context & region),dispatch=dispatch,
+            entries=[dict(site=va(p),target=va(t),status=status(t)) for p,t in sorted(args)]))
+    callback_rows.sort(key=lambda r:(not r['nearTrace'],not r['dispatch'],-len(r['entries']),r['callee'] or ''))
+    # MSVC RTTI and constructor stores are independent evidence. Without
+    # RTTI a contiguous run may include another adjacent table, so stop
+    # at every known table start and report the provenance.
+    for t in tables:
+        if inside(RDATA,t,4) and t%4==0:
+            sites[t]
+    virtual=[]
+    for t,refs in sorted(sites.items()):
+        rtti=vtable(image.data,t)
+        slots=[]
+        for i in range(512):
+            a=t+4*i
+            if (i and a in sites) or not inside(RDATA,a,4):
+                break
+            target=word(image.data,a)-BASE
+            if not inside(TEXT,target):
+                break
+            slots.append(target)
+        if not slots or (not rtti and len(slots)<2 and t not in tables):
+            continue
+        gaps=[dict(slot=i,target=va(p),status=status(p)) for i,p in enumerate(slots) if p not in rows]
+        if gaps:
+            virtual.append(dict(table=va(t),traceCandidate=t in tables,msvcRTTI=bool(rtti),
+                stores=[va(p) for p in sorted(refs)],slots=len(slots),missing=gaps))
+    virtual.sort(key=lambda r:(not r['traceCandidate'],not r['msvcRTTI'],-len(r['stores']),r['table']))
+    for row in host['unbound']:
+        row['sites']=imports[number(row['iatRva'])]
+    known_stops=[dict(site=va(number(k)),reason={5:'int3',6:'rdtsc',7:'cpuid'}.get(v,str(v)))
+                 for k,v in stops.items()]
+    totals=dict(blocks=len(rows),directEdgeGaps=len(missing_direct),indirectSites=len(indirect),
+        traps=counts['trap'],resumableCpuQueries=counts['cpu-query'],
+        guardedSwitchesWithGaps=sum(bool(s['missing']) for s in switches),
+        missingSwitchTargets=len({t for s in switches for t in s['missing']}),
+        callbackGroupsWithDispatch=sum(bool(g['dispatch']) for g in callback_rows),
+        missingCallbackCandidates=len({e['target'] for g in callback_rows if g['dispatch'] for e in g['entries']}),
+        tablesWithGaps=len(virtual),missingVirtualCandidates=len({e['target'] for g in virtual for e in g['missing']}),
+        unboundImports=len(host['unbound']),unboundImportsWithSites=sum(bool(r['sites']) for r in host['unbound']))
+    return dict(totals=totals,observations=[dict(target=va(p),status=status(p)) for p in sorted(observed)],
+                direct=missing_direct,switches=switches,callbacks=callback_rows,vtables=virtual,
+                imports=host,stops=known_stops,indirect=indirect)
+
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--trace',type=Path,action='append',default=[])
+    ap.add_argument('--focus',type=lambda s:int(s,0)-BASE,action='append',default=[],help='guest VA in dispatcher')
+    ap.add_argument('--source',type=Path,default=pe.ROOT/'generated/post')
+    ap.add_argument('--build',type=Path,default=pe.ROOT/'build/post')
+    ap.add_argument('--report',action='store_true')
+    args=ap.parse_args()
+    begin=time.perf_counter()
+    image,_,_=pe.load()
+    manifest=json.loads((args.source/'manifest.json').read_bytes())
+    pe.require(manifest['executable']==image.core_module.digest,'wrong executable')
+    rows=blocks(checked(args.source,manifest,'source-map.json'))
+    pe.require(len(rows)==manifest['blocks'],'wrong block count')
+    stops=checked(args.source,manifest,'stops.json')
+    host=json.loads(subprocess.check_output(['node',Path(__file__).with_name('import_gaps.mjs'),
+                                             args.source,args.build,pe.CONFIG]))
+    objects=json.loads((args.build/'objects.json').read_bytes())
+    pe.require(host['wasmSha256']==objects['wasm']['sha256'],'wrong Wasm digest')
+    traces=[json.loads(path.read_bytes()) for path in args.trace]
+    report=audit(image,rows,stops,host,traces,args.focus)
+    report['sourceMapSha256']=manifest['files']['source-map.json']
+    report['executable']=manifest['executable']
+    path=pe.ROOT/'analysis'/pe.PROFILE/'aot-gaps.json'
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(json.dumps(report,indent=2)+'\n')
+    brief={k:report[k] for k in ('executable','sourceMapSha256','totals','observations')}
+    brief['wasmSha256']=host['wasmSha256']
+    brief['callbackGroups']=[r for r in report['callbacks'] if r['nearTrace'] and r['dispatch']][:8]
+    brief['traceTables']=[r for r in report['vtables'] if r['traceCandidate']][:8]
+    brief['traces']=[t.get('wasmSha256') or t.get('build',{}).get('wasmSha256') for t in traces]
+    if args.report:
+        (pe.REPORT/'aot-gaps.json').write_text(json.dumps(brief,indent=2)+'\n')
+    print(json.dumps(brief['totals']))
+    for g in brief['callbackGroups'] or [r for r in report['callbacks'] if r['dispatch']][:5]:
+        print(g['callee'],'=>',','.join(e['target'] for e in g['entries'][:12]))
+    for g in sorted(report['switches'],key=lambda s:-len(s['missing']))[:5]:
+        if g['missing']:
+            print(g['site'],'switch:',len(g['missing']),'targets to review,',len(g['split']),'inside blocks')
+    print(f'{path.relative_to(pe.ROOT)} in {time.perf_counter()-begin:.2f}s')
+
+
+if __name__=='__main__':
+    main()

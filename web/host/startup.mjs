@@ -41,14 +41,29 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     throw Error('invalid guest version fixture');
   const info = version && Object.freeze({ ...version });
 
+  function unbound({service,resolve,symbol}) {
+    return !service && !resolve && !['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol);
+  }
+  // A binding is only a provider contract. Argument-specific fallback paths
+  // and dynamically created COM slots can still stop inside the provider.
+  function importGaps() {
+    const missing=[];
+    for (const slot of stubs.values()) {
+      if (slot.iatRva===undefined) continue;
+      const binding=slot.binding??bind(slot);
+      if (unbound(binding)) missing.push({symbol:binding.symbol,iatRva:slot.iatRva});
+    }
+    return missing;
+  }
   function handle(thread=defaultThread) {
     if (w.stop_reason() !== 2) throw Error('no pending host call');
     const pc = w.pc() >>> 0;
     const slot = stubs.get(pc);
     if (!slot || cpu.getUint32(32, true) !== pc) throw Error('unexpected import or EIP');
-    const {symbol,selector,service,contract,resolve,words,scalar}=slot.binding??bind(slot);
+    const binding=slot.binding??bind(slot);
+    const {symbol,selector,service,contract,resolve,words,scalar}=binding;
     const pending=reason=>({handled:false,pc,symbol,reason});
-    if (!service && !resolve && !['kernel32.dll!GetVersionExA','kernel32.dll!GetModuleHandleA'].includes(symbol))
+    if (unbound(binding))
       return pending('unimplemented');
     if ((slot.callingConvention ?? (service && 'stdcall')) !== 'stdcall' ||
         (slot.stackWords ?? contract) !== words)
@@ -111,5 +126,5 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     cpu.setUint32(32, next, true);
     return { handled: true, pc, symbol, esp, next, eax };
   }
-  return { handle };
+  return { handle, importGaps };
 }
