@@ -1915,5 +1915,10 @@
     "kind": "cube-camera",
     "sourceRva": "0x00464E06",
     "evidence": "BSCubeMapCamera slot 33 updates the camera and clears six references. With the original limited discovery profile, 006DDFFF deletes NiDX9RenderedCubeMapData on creation failure."
+  },
+  {
+    "kind": "buffer-release",
+    "sourceRva": "0x002D151F",
+    "evidence": "After releasing the failed cube, NiPointer decrements the last Ni2DBuffer reference. The slot zero destructor restores the constructor table 00A42050. Slot one agrees with the NiRTTI at 00B49EE0."
   }
 ]

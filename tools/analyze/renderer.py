@@ -1190,3 +1190,20 @@ def cube_camera_modes(image,ins):
         and [word(image.data,0x4be5e0+4*i) for i in range(4)]==[0x8be567,0x8be57c,0x8be57c,0x8be570],
         'bad cube camera switch or destructor')
     return [0x4be567,0x4be570]
+
+
+def buffer_release(image,row,ins):
+    # This table immediately follows another one. Bound only the deleting
+    # destructor reached from the shared NiPointer release path.
+    require(int(row['sourceRva'],16)==0x2d151f and
+            [ins(r) for r in (0x2d1501,0x2d1507,0x2d150b,0x2d1511,0x2d1513,0x2d1519,
+                              0x2d151b,0x2d151d,0x2d151f,0x372ba0,0x372ba6)]==[
+        ('mov','esi, dword ptr [ecx]'),('lea','eax, [esi + 4]'),('call','dword ptr [0x9eb07c]'),
+        ('test','eax, eax'),('jne','0x6d1521'),('mov','edx, dword ptr [esi]'),('push','1'),
+        ('mov','ecx, esi'),('call','dword ptr [edx]'),('mov','dword ptr [esi], 0xa42050'),
+        ('mov','dword ptr [esi + 0x10], eax')] and
+        [word(image.data,p) for p in (0x642050,0x642054)]==[0x772e50,0x772bb0],
+        'bad Ni2DBuffer release')
+    verify_ni_type(image,'Ni2DBuffer',ins,0x5cdd40,0x372bb0)
+    verify_destructor(image,0x372e50,0xa42050)
+    return [0x372e50,0x372bb0]

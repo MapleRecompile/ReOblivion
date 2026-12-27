@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {dest as buffer,put,get,slot,cdecl,w,r,rt} from './stream_fixture.mjs';
+import {dest as buffer,put,get,slot,cdecl,w,r,rt,invoke,releases} from './stream_fixture.mjs';
 
 const renderer=buffer+128,surface=buffer+1024;
 put(buffer,0xa37610);
@@ -81,3 +81,16 @@ for (const [mode,pc] of [0x8be567,0x8be57c,0x8be57c,0x8be570,0x8be57c].entries()
 assert.equal(cdecl(0x6d84e0,0x8876086c),0xa37a60);
 assert.equal(cdecl(0x6d84e0,0x88760821),0xa37ae0);
 console.log('cube camera type, four switch entries, fallback and D3D error strings passed');
+
+const holder=camera+1024,owned=holder+64;
+cdecl(0x9cdd40);
+assert.equal(invoke(owned,0x772b90),owned);
+assert.equal(slot(owned,1),0xb49ee0);
+put(holder,owned);
+put(owned+4,2);
+invoke(holder,0x6d1500);
+assert.equal(get(owned+4),1);
+releases.push(owned);
+invoke(holder,0x6d1500);
+assert.deepEqual(releases,[]);
+console.log('Ni2DBuffer last reference deletes exactly once');
