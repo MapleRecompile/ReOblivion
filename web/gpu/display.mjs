@@ -13,7 +13,7 @@ export function display(device,canvas,{batch=true}={}) {
   // Preserve queue order when the guest mutates a resource that is still
   // referenced by an unsubmitted render pass.
   const flush=resource=>programs?.flush(resource);
-  const release=row=>{row?.color?.destroy();row?.depth?.destroy();row?.cubeDepth?.destroy();};
+  const release=row=>{row?.color?.destroy();row?.depth?.destroy();row?.scratchDepth?.destroy();};
   device.lost.then(()=>{lost=true;});
   const configure=(width,height)=>{
     canvas.width=width;
@@ -80,15 +80,19 @@ export function display(device,canvas,{batch=true}={}) {
   function attachments(color) {
     if (explicitDepth) return {width:explicitDepth.width,height:explicitDepth.height,
       rtv:current.rtv,dsv:explicitDepth.dsv};
-    // A cube face can reuse the implicit scratch attachment only after a full clear.
-    if (color?.face===undefined || color.width!==256 || color.height!==256 ||
-        (current.width===256 && current.height===256)) return current;
-    if (!current.cubeDepth) {
-      current.cubeDepth=device.createTexture({size:[256,256],format:depthFormat,
+    if (!color || color.width===undefined || color.height===undefined ||
+        color.width===current.width && color.height===current.height) return current;
+    // The device requires a full clear after each small-target rebind.
+    // Retain just one exact-size attachment, independent of main depth.
+    const {width,height}=color;
+    if (current.scratch?.width!==width || current.scratch?.height!==height) {
+      flush();
+      current.scratchDepth?.destroy();
+      current.scratchDepth=device.createTexture({size:[width,height],format:depthFormat,
         usage:GPUTextureUsage.RENDER_ATTACHMENT});
-      current.faceTarget={width:256,height:256,dsv:current.cubeDepth.createView()};
+      current.scratch={width,height,dsv:current.scratchDepth.createView()};
     }
-    return current.faceTarget;
+    return current.scratch;
   }
   function clear(flags,argb,z,stencil,color) {
     flush();

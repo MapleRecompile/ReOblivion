@@ -1785,3 +1785,37 @@ test('0x142 places packed color at 12 and UV at 16 without reading a normal',()=
   assert.match(draw().pending,/stride/);
   assert.equal(dev(42),0);
 });
+
+test('smaller 2D render targets require all three clear bits on every rebind',()=>{
+  const {dev,call,get,target}=textureFixture();
+  const seen=[];
+  target.createRenderTexture=()=>({texture:{},destroy(){}});
+  target.clear=(flags,argb,z,stencil,surface)=>{
+    seen.push([flags,surface.width,surface.height]);
+    return 0;
+  };
+  assert.equal(dev(18,0,0,0,out+24),0);
+  const main=get(out+24);
+  const clear=flags=>dev(43,0,0,flags,0x223129,0x3f800000,0);
+  for (const [w,h] of [[320,240],[256,256],[1024,256]]) {
+    assert.equal(dev(23,w,h,1,1,21,0,out+4,0),0);
+    const tex=get(out+4);
+    assert.equal(call(tex,18,[0,out+8]),0);
+    const rt=get(out+8);
+    assert.equal(dev(37,0,rt),0);
+    for (const flags of [2,4,6]) assert.match(clear(flags).pending,/depth clear extent/);
+    if (w>640) assert.match(clear(7).pending,/depth clear extent/);
+    else {
+      assert.equal(clear(7),0);
+      assert.equal(clear(2),0);
+      assert.deepEqual(seen.at(-1),[2,w,h]);
+    }
+    assert.equal(dev(37,0,main),0);
+    assert.equal(dev(37,0,rt),0);
+    assert.match(clear(2).pending,/depth clear extent/);
+    assert.equal(dev(37,0,main),0);
+    call(rt,2,[]);
+    call(tex,2,[]);
+  }
+  call(main,2,[]);
+});

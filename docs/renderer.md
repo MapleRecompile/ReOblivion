@@ -1312,3 +1312,11 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 ```
 
 [Chrome Worker 读回](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)对三种上传和两种清屏分别校验 24、6、24、6、24 个浮点值。模板测试在四个蓝色像素上仅改写中间两个像素的模板低四位，保留高四位，按 0xA5 比较后读到蓝、红、红、蓝。使用合成数据，游戏回放在 Node 中验证绘制提交，仍需在浏览器里对照实际水面。
+
+### 从下水道切入 Tamriel 的离屏深度
+
+出口脚本把玩家切换到 0x5E3D 后，仍可能用旧雾色清深度和模板。随后在 256×256 的 A8R8G8B8 二维目标上执行覆盖整个视口的 Clear(7)。主深度面为 640×480，不能直接作为同一 WebGPU 渲染通道的附件。
+
+设备只在主深度绑定、二维目标不超过主表面、零级纹理且颜色、深度和模板均完整清除后允许这一用法。重新绑定需重新初始化。显式深度面仍须匹配尺寸。WebGPU 只保留一个临时深度附件，切换尺寸时先提交旧通道再回收纹理。原来的立方体规则不变。
+
+`node --test tests/host/d3d9.test.mjs` 检查重绑、部分标志、超尺寸和独立深度面。[Chrome WebGPU 回读](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)依次绘制 256×256 立方体、320×240 和 256×256 二维目标，对每张图检查末像素及主深度面的独立性。用例覆盖附件管理，尚未验证完整室外画面。

@@ -48,6 +48,9 @@ def boundary(current):
                 stop={k:stop[k] for k in ('reason','symbol','pc','site') if k in stop})
     if leg.get('lastClear'):
         result['lastClear']=leg['lastClear']
+    if leg.get('exteriorTarget'):
+        target=leg['exteriorTarget']
+        result['exteriorTarget']={k:target[k] for k in ('width','height','flags','format','mip','rect')}
     if leg.get('firstSky'):
         result['firstSky']=leg['firstSky']
     arrival=next((s for s in shifts if number(s['state']['cell'])==0x5e3d),None)

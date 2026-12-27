@@ -120,11 +120,13 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       put(out,ptr);
       return 0;
     }
-    // Only reuse the small attachment within a face whose depth and
-    // stencil were both cleared. Larger/partial combinations stay gated.
+    // A smaller 2D target can start a private depth interval on a full
+    // color/depth/stencil clear. Never assume preserved depth on rebind.
     const small=()=>color && (color.width!==params[0] || color.height!==params[1]);
     const cubeFace=()=>color?.face!==undefined && color.width===256 && color.height===256 &&
       !color.mip && params[0]>=256 && params[1]>=256;
+    const small2D=()=>color && color.face===undefined && !color.mip &&
+      color.width<=params[0] && color.height<=params[1];
     state=deviceState(com,params[0],params[1]);
     // Each implicit attachment has one live COM view while externally held.
     // Device and swap-chain queries for the back buffer alias that same view.
@@ -306,8 +308,8 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if ((c&6) && !depth) return invalid;
           if (coverage==='empty') return target.lost()?lost:0;
           if (coverage==='partial') return {pending:'D3D9 partial clear'};
-          if ((c&6) && (explicit?mismatch():small() && cubeDepth!==color && !(cubeFace() && (c&6)===6)))
-            return {pending:'D3D9 depth clear extent'};
+          if ((c&6) && (explicit?mismatch():small() && cubeDepth!==color && !(cubeFace() && (c&6)===6 || small2D() && c===7)))
+            return {pending:'D3D9 depth clear extent',width:color?.width,height:color?.height,mip:color?.mip,face:color?.face};
           if (target.lost()) return lost;
           const result=color?target.clear(c,d,z,f,color):target.clear(c,d,z,f);
           if (!result && !explicit && (c&6)===6 && small()) cubeDepth=color;

@@ -52,6 +52,24 @@ export async function verifyDisplay() {
               target.depthView()!==mainDepth) throw Error('cube depth or color alias');
           output.unmap();
         } finally { rt.destroy(); }
+        for (const [width,height] of [[320,240],[256,256]]) {
+          const layout=textureLayout(width,height,1,21);
+          await target.createRenderTexture(layout).ready;
+          const small=target.createRenderTexture(layout);
+          try {
+            const view={texture:small.texture,width,height,mip:0};
+            target.clear(7,0xff315abd,1,0,view);
+            target.clear(2,0,0.25,0,view);
+            const cmd=device.createCommandEncoder();
+            cmd.copyTextureToBuffer({texture:small.texture,origin:[width-1,height-1,0]},
+              {buffer:output,bytesPerRow:256},[1,1]);
+            device.queue.submit([cmd.finish()]);
+            await output.mapAsync(GPUMapMode.READ);
+            if (new DataView(output.getMappedRange()).getUint32(0,true)!==0xff315abd ||
+                target.depthView()!==mainDepth) throw Error('small 2D target alias');
+            output.unmap();
+          } finally { small.destroy(); }
+        }
         target.clear(6,0,0.5,0);
         const alloc=target.createDepthSurface(256,256);
         if (alloc.pending!=='io') throw Error('no depth allocation barrier');

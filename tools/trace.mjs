@@ -329,6 +329,8 @@ if (forms || process.argv.includes('--mock-renderer')) {
         frame.offscreenClears=(frame.offscreenClears??0)+1;
         frame.firstOffscreen??=entry;
         frame.lastOffscreen=entry;
+        if (leaveSewer && escapeWalk.record.result && flags===7 && (width!==640 || height!==480))
+          build.escape.exteriorTarget??=entry;
       }
       if (traceDone && flags===2) {
         const sp=runtime.registers[4],rect=readWord(sp+12);
