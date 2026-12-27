@@ -1945,5 +1945,10 @@
     "kind": "actor-transition",
     "sourceRva": "0x001E665F",
     "evidence": "After RaceSexMenu leaves the menu registry, the actor update reads byte 33. The unsigned 19..42 range selects one of twelve targets via a 24-byte map. Index 14 maps to target 6 at 005E6666."
+  },
+  {
+    "kind": "masked-counters",
+    "sourceRva": "0x002F669E",
+    "evidence": "After actor dispatch, the low six bits of [ESI+24h] select the 20..29 counter map. Value 26 selects entry 2 and increments 00B480A8 and 00B480B0."
   }
 ]

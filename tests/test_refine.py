@@ -2718,6 +2718,23 @@ class Evidence(unittest.TestCase):
                     verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_masked_counters(self):
+        from tools.export.refine import masked_counters
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='masked-counters')
+        def verify(im):
+            ins=original_instructions(im,[0x2f6685],{pe.hx(0x2f6685):dict(endRva=pe.hx(0x2f66a5))})
+            return masked_counters(im,row,ins)
+        self.assertEqual(verify(image),[0x2f66a5,0x2f66e6,0x2f6700,0x2f672b])
+        for at in (0x2f6687,0x2f668a,0x2f668d,0x2f6690,0x2f6692,0x2f669a,0x2f66a1,
+                   0x2f6950,0x2f6958,0x2f6960,0x2f6964,0x2f696a,0x2f696d):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_actor_transition(self):
         from tools.export.refine import actor_transition
         image,_,_=pe.load()

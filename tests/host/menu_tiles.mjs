@@ -248,3 +248,18 @@ for (const pc of [0x5e6d2d,0x5e6d32]) {
   assert.equal(mem.getUint8(flag),pc===0x5e6d2d?1:0);
 }
 console.log('actor transition, 256 selectors and shared default join passed');
+
+const counters=[0xb480a8,0xb480ac,0xb480b0,0xb480b4,0xb480b8];
+for (let value=0;value<64;value++) {
+  w.enter(0x6f6685);
+  regs[6]=tile;
+  mem.setUint32(tile+0x24,0xffffffc0|value,true);
+  for (const p of counters) mem.setUint32(p,0,true);
+  for (let i=0;i<4 && w.pc()!==0x6f672b;i++) assert.equal(w.run(1),0);
+  assert.equal(w.pc(),0x6f672b);
+  const first=value===21 || value===27,second=value===26,third=value===29;
+  assert.deepEqual(counters.map(p=>mem.getUint32(p,true)),[
+    +(value!==20),+first,+second,+third,first||second||third||value===20?0:value
+  ]);
+}
+console.log('masked counters cover all six-bit inputs and three distinct subcounts');

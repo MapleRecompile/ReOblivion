@@ -1658,6 +1658,7 @@ def extend(image,mapping,seeds):
                      'billboard-modes':billboard_modes,
                      'cube-shader-modes':cube_shader_modes,
                      'actor-transition':actor_transition,
+                     'masked-counters':masked_counters,
                      }
     dispatch_rows={}
     render_buffer=None
@@ -2007,11 +2008,12 @@ def extend(image,mapping,seeds):
             g.walk()
             require(not any(g.switches[pc]['guard']<r<=pc for pc in sites for r in g.direct),
                     'material color guard bypass')
-        # MOV or REP MOVSD between CMP and JA prevents the generic
-        # contiguous switch recognizer from matching these verified sites.
+        # Explicitly checked tables, including non-contiguous guards and
+        # sites discovered before the final dispatch pass.
         tables={'billboard-modes':(0x340b2f,0x3411c0,24),
                 'cube-shader-modes':(0x4a0943,0x4a0c60,20),
-                'actor-transition':(0x1e664a,0x1e7050,72)}
+                'actor-transition':(0x1e664a,0x1e7050,72),
+                'masked-counters':(0x2f668e,0x2f6950,30)}
         if kind in tables:
             guard,table,n=tables[kind]
             require(not any(guard<r<=int(row['sourceRva'],16) for r in g.direct) and
@@ -2216,6 +2218,19 @@ def dynamic_driver(driver,layout):
 '''
     return driver.replace(marker,code+marker).replace(guard,
         f'(({guard}) || (target >= dynamic_base() && target < dynamic_base()+65536u))')
+
+
+def masked_counters(image,row,ins):
+    require(int(row['sourceRva'],16)==0x2f669e and
+            [ins(r) for r in (0x2f6685,0x2f6688,0x2f668b,0x2f668e,0x2f6691,0x2f6697,0x2f669e)]==[
+        ('mov','eax, dword ptr [esi + 0x24]'),('and','eax, 0x3f'),('add','eax, -0x14'),
+        ('cmp','eax, 9'),('ja','0x6f671a'),('movzx','eax, byte ptr [eax + 0x6f6964]'),
+        ('jmp','dword ptr [eax*4 + 0x6f6950]')] and
+        [word(image.data,0x2f6950+4*i) for i in range(5)]==[
+            0x6f672b,0x6f66a5,0x6f66e6,0x6f6700,0x6f671a] and
+        image.data[0x2f6964:0x2f696e]==bytes([0,1,4,4,4,4,2,1,4,3]),
+        'bad masked counter table')
+    return [0x2f66a5,0x2f66e6,0x2f6700,0x2f672b]
 
 
 def actor_transition(image,row,ins):
