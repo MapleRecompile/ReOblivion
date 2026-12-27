@@ -202,6 +202,21 @@ class GapScan(unittest.TestCase):
             data[p]^=1
             self.assertIsNone(deleting_destructor(SimpleNamespace(md=image.md,data=data),0x65a3b8))
 
+    @unittest.skipUnless(pe.EXE.exists(),'requires staged PE')
+    def test_shader_neighbor_resets_split_contiguous_slots_without_mapped_stores(self):
+        from tools.analyze.aot_gaps import table_runs
+        image,_,_=pe.load()
+        def spans(im):
+            return [(t,len(slots),slots[0]) for t,slots in table_runs(im,{0x638f78})]
+        self.assertEqual(spans(image),[(0x638f78,24,0x2e5db0),(0x638fd8,24,0x2e5e10),
+                                       (0x639038,30,0x2e5f20)])
+        # A valid deleting wrapper for a different table does not qualify.
+        for at in (0x2e8159,0x2e5e18,0x2e5e21):
+            data=bytearray(image.data)
+            data[at]^=1
+            self.assertEqual(spans(SimpleNamespace(md=image.md,data=data)),
+                             [(0x638f78,48,0x2e5db0),(0x639038,30,0x2e5f20)])
+
     def test_preflight_does_not_promote_splits_or_bypassed_guards(self):
         from tools.analyze.aot_gaps import preflight
         from unittest.mock import patch

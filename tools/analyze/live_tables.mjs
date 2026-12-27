@@ -7,7 +7,7 @@ export function liveTables(rt,audit,wasmSha256) {
   const tables=new Map();
   for (const row of audit.vtables) {
     const targets=row.missing.filter(e=>eligible.has(e.target)).map(e=>e.target);
-    if (row.stores.length && targets.length)
+    if ((row.stores.length || row.destructorBoundary) && targets.length)
       tables.set(Number(row.table),{table:row.table,targets:[...new Set(targets)],hits:[]});
   }
   const words=new Uint32Array(rt.guest.buffer,rt.guest.byteOffset,rt.guest.byteLength/4);

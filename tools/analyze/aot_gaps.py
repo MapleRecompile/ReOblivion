@@ -116,6 +116,35 @@ def callback_source(image,rows,owner,start,ops):
         start=prev
 
 
+def table_runs(image,sites):
+    """Split contiguous code pointers even when a neighbor has no lifted store."""
+    from tools.analyze.renderer import verify_destructor
+    data=image.data
+    for start in sorted(sites):
+        table=start
+        slots=[]
+        for i in range(512):
+            addr=start+4*i
+            if (i and addr in sites) or not inside(RDATA,addr,4):
+                break
+            target=word(data,addr)-BASE
+            if not inside(TEXT,target):
+                break
+            # A wrapper alone could be a shared method. Its cleanup must
+            # restore this exact table before transferring control.
+            if i and target%16==0 and data[target:target+1]==b'\x56':
+                try:
+                    verify_destructor(image,target,addr+BASE)
+                except ValueError:
+                    pass
+                else:
+                    yield table,slots
+                    table,slots=addr,[]
+            slots.append(target)
+        if slots:
+            yield table,slots
+
+
 def audit(image,rows,stops,host,traces=(),focus=()):
     keys=sorted(rows)
     observed=set()
@@ -245,26 +274,19 @@ def audit(image,rows,stops,host,traces=(),focus=()):
             sites[t]
     from tools.analyze.aot_virtuals import deleting_destructor
     virtual=[]
-    for t,refs in sorted(sites.items()):
+    fences=[]
+    for t,slots in table_runs(image,sites):
+        refs=sites.get(t,())
         rtti=vtable(image.data,t)
-        slots=[]
-        for i in range(512):
-            a=t+4*i
-            if (i and a in sites) or not inside(RDATA,a,4):
-                break
-            target=word(image.data,a)-BASE
-            if not inside(TEXT,target):
-                break
-            slots.append(target)
-        if not slots:
-            continue
+        if t not in sites:
+            fences.append(dict(table=va(t),entry=va(slots[0]),slots=len(slots)))
         destructor=len(slots)==1 and bool(refs) and deleting_destructor(image,t)==slots[0]
-        if not rtti and len(slots)<2 and t not in tables and not destructor:
+        if not rtti and len(slots)<2 and t in sites and t not in tables and not destructor:
             continue
         gaps=[dict(slot=i,target=va(p),status=status(p)) for i,p in enumerate(slots) if p not in rows]
         if gaps:
             virtual.append(dict(table=va(t),traceCandidate=t in tables,msvcRTTI=bool(rtti),deletingDestructor=destructor,
-                stores=[va(p) for p in sorted(refs)],slots=len(slots),missing=gaps))
+                destructorBoundary=t not in sites,stores=[va(p) for p in sorted(refs)],slots=len(slots),missing=gaps))
     virtual.sort(key=lambda r:(not r['traceCandidate'],not r['msvcRTTI'],-len(r['stores']),r['table']))
     for row in host['unbound']:
         row['sites']=imports[number(row['iatRva'])]
@@ -277,11 +299,11 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         globalCallbackSlots=len(globals_found),
         callbackGroupsWithDispatch=sum(bool(g['dispatch']) for g in callback_rows),
         missingCallbackCandidates=len({e['target'] for g in callback_rows if g['dispatch'] for e in g['entries']}),
-        tablesWithGaps=len(virtual),missingVirtualCandidates=len({e['target'] for g in virtual for e in g['missing']}),
+        destructorBoundaries=len(fences),tablesWithGaps=len(virtual),missingVirtualCandidates=len({e['target'] for g in virtual for e in g['missing']}),
         unboundImports=len(host['unbound']),unboundImportsWithSites=sum(bool(r['sites']) for r in host['unbound']))
     return dict(totals=totals,observations=[dict(target=va(p),status=status(p)) for p in sorted(observed)],
                 direct=missing_direct,switches=switches,globalCallbacks=globals_found,callbacks=callback_rows,vtables=virtual,
-                imports=host,stops=known_stops,indirect=indirect)
+                destructorBoundaries=fences,imports=host,stops=known_stops,indirect=indirect)
 
 
 def observed_tables(report,traces):

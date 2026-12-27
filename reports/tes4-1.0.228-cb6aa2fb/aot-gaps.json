@@ -12,7 +12,8 @@
     "globalCallbackSlots": 0,
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
-    "tablesWithGaps": 417,
+    "destructorBoundaries": 5,
+    "tablesWithGaps": 421,
     "missingVirtualCandidates": 1091,
     "unboundImports": 92,
     "unboundImportsWithSites": 60,
@@ -129,97 +130,6 @@
   ],
   "virtualReview": [],
   "observedTables": [
-    {
-      "table": "0x00A38F78",
-      "samples": 10,
-      "headSamples": 10,
-      "stores": [
-        "0x006E5D9B",
-        "0x006E7FB4"
-      ],
-      "missing": [
-        {
-          "slot": 24,
-          "target": "0x006E5E10",
-          "status": "missing"
-        },
-        {
-          "slot": 36,
-          "target": "0x006E8310",
-          "status": "missing"
-        },
-        {
-          "slot": 37,
-          "target": "0x006E84F0",
-          "status": "missing"
-        },
-        {
-          "slot": 40,
-          "target": "0x006E8190",
-          "status": "missing"
-        },
-        {
-          "slot": 41,
-          "target": "0x006E81B0",
-          "status": "missing"
-        },
-        {
-          "slot": 43,
-          "target": "0x006E5E30",
-          "status": "missing"
-        },
-        {
-          "slot": 45,
-          "target": "0x006E5E90",
-          "status": "missing"
-        },
-        {
-          "slot": 47,
-          "target": "0x006E5EF0",
-          "status": "missing"
-        },
-        {
-          "slot": 48,
-          "target": "0x006E5F20",
-          "status": "missing"
-        },
-        {
-          "slot": 58,
-          "target": "0x006E86E0",
-          "status": "missing"
-        },
-        {
-          "slot": 59,
-          "target": "0x006E88C0",
-          "status": "missing"
-        },
-        {
-          "slot": 70,
-          "target": "0x006E86B0",
-          "status": "missing"
-        },
-        {
-          "slot": 71,
-          "target": "0x006E86D0",
-          "status": "missing"
-        },
-        {
-          "slot": 73,
-          "target": "0x006E5F40",
-          "status": "missing"
-        },
-        {
-          "slot": 75,
-          "target": "0x006E5FA0",
-          "status": "missing"
-        },
-        {
-          "slot": 77,
-          "target": "0x006E6000",
-          "status": "missing"
-        }
-      ]
-    },
     {
       "table": "0x00A36210",
       "samples": 10,
@@ -343,6 +253,26 @@
         {
           "slot": 12,
           "target": "0x006D2160",
+          "status": "missing"
+        }
+      ]
+    },
+    {
+      "table": "0x00A37C70",
+      "samples": 10,
+      "headSamples": 0,
+      "stores": [
+        "0x006D93E5"
+      ],
+      "missing": [
+        {
+          "slot": 0,
+          "target": "0x006D9200",
+          "status": "missing"
+        },
+        {
+          "slot": 10,
+          "target": "0x006D9730",
           "status": "missing"
         }
       ]

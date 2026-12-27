@@ -48,3 +48,18 @@ test('scan disjoint virtual spans and count known menu controls separately',()=>
   assert.deepEqual(stages[0].check,{main:1,hud:1});
   assert.deepEqual(rows[0].hits,[{stage:'test',head:0,inner:2}]);
 });
+
+test('a live table does not inherit the missing entries of its unmapped neighbor',()=>{
+  const words=Uint32Array.of(0xa38f78);
+  const rt={guest:new Uint8Array(words.buffer),visitAllocations(){},
+    visitCommitted(visit){visit(0,4,true);}};
+  const probe=liveTables(rt,{imports:{wasmSha256:'x'},
+    virtualPreflight:[{target:'0x006E5E10',result:'review-table'}],
+    vtables:[{table:'0x00A38FD8',destructorBoundary:true,stores:[],missing:[{target:'0x006E5E10'}]}]},'x');
+  probe.sample('first');
+  assert.equal(probe.summary().seenTargets,0);
+  words[0]=0xa38fd8;
+  probe.sample('second');
+  assert.equal(probe.summary().headTargets,1);
+  assert.deepEqual(probe.summary().rows[0].hits,[{stage:'second',head:1,inner:0}]);
+});
