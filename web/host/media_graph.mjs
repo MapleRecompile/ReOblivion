@@ -1,0 +1,153 @@
+// IGraphBuilder subset used by the retail soundtrack player. Only accept
+// mounted Data/Music tracks. No URL resolution, native filters or host paths.
+const graph='IGraphBuilder',suffix='68a856d40ace11b03a0020af0ba770';
+const automation=[['GetTypeInfoCount',2],['GetTypeInfo',4],['GetIDsOfNames',6],['Invoke',9]];
+const types=[
+  ['IMediaControl','b1',[['Run',1],['Pause',1],['Stop',1],['GetState',3]]],
+  ['IMediaPosition','b2',[['get_Duration',2],['put_CurrentPosition',3],['get_CurrentPosition',2]]],
+  ['IBasicAudio','b3',[['put_Volume',2],['get_Volume',2],['put_Balance',2],['get_Balance',2]]],
+  ['IMediaEvent','b6',[['GetEventHandle',2],['GetEvent',5],['WaitForCompletion',3],
+    ['CancelDefaultHandling',2],['RestoreDefaultHandling',2],['FreeEventParams',4]]]
+];
+const invalid=0x80070057,abort=0x80004004;
+const page=65536,rate=44100,frameSamples=1152;
+
+// All 28 original files consist of MPEG-1 Layer III stereo frames at
+// 192 kb/s and 44100 Hz. Carry partial frames across VFS pages.
+export function musicFrames(bytes,last) {
+  let offset=0,count=0;
+  while (offset+4<=bytes.length) {
+    if (bytes[offset]!==255 || bytes[offset+1]!==251 || (bytes[offset+2]&253)!==176 ||
+        bytes[offset+3]>>6===3) throw Error('unsupported soundtrack frame');
+    const end=offset+626+((bytes[offset+2]>>1)&1);
+    if (end>bytes.length) break;
+    count++;
+    offset=end;
+  }
+  if (last && offset!==bytes.length) throw Error('truncated soundtrack frame');
+  return {count,offset};
+}
+
+export function mediaGraph(com,mount,now,emit) {
+  const {guid,put,view,span}=com;
+  com.define(graph,'a9'+suffix,[['AddFilter',3],['RemoveFilter',2],['EnumFilters',2],
+    ['FindFilterByName',3],['ConnectDirect',4],['Reconnect',2],['Disconnect',2],
+    ['SetDefaultSyncSource',1],['Connect',3],['Render',2],['RenderFile',3]]);
+  for (const [name,code,slots] of types) com.define(name,code+suffix,[...automation,...slots]);
+
+  function create() {
+    let file,volume=0,status=0,elapsed=0,stamp=0,reported=false;
+    const send=(type,detail)=>emit({id,type,...detail});
+    function close() {
+      if (!file) return;
+      mount.close(file.handle);
+      file=null;
+      send('close');
+    }
+    function read(track) {
+      const n=Math.min(page,track.bytes-track.at);
+      if (!n || track.loading || track.failed) return;
+      track.loading=mount.readAt(track.handle,track.at,n).then(data=>{
+        if (track!==file) return;
+        if (data.length!==n) throw Error('short soundtrack read');
+        const all=new Uint8Array(track.tail.length+n);
+        all.set(track.tail);all.set(data,track.tail.length);
+        const last=track.at+n===track.bytes;
+        const {count,offset}=musicFrames(all,last);
+        track.tail=all.slice(offset);
+        track.at+=n;
+        const start=track.samples;
+        track.samples+=count*frameSamples;
+        send('data',{start,last,bytes:all.subarray(0,offset)});
+      }).catch(e=>{track.failed=String(e);}).finally(()=>{track.loading=null;});
+    }
+    function render(p,playlist,frame) {
+      if (!p || playlist) return invalid;
+      let path='';
+      for (let i=0;i<260;i++) {
+        if (!span(p+2*i,2,frame)) return invalid;
+        const c=view.getUint16(p+2*i,true);
+        if (!c) break;
+        if (i===259 || c<32 || c>126) return invalid;
+        path+=String.fromCharCode(c);
+      }
+      path=path.replaceAll('\\','/').toLowerCase();
+      if (!/^data\/music\/[a-z0-9 _-]+\/[a-z0-9 _()-]+\.mp3$/.test(path))
+        return {pending:'unsupported media path '+path};
+      if (!file) {
+        if (!mount.has(path)) return 0x80070002;
+        const bytes=mount.stat(path).bytes;
+        if (bytes<626 || bytes>64*1024*1024) return invalid;
+        file={path,bytes,handle:mount.open(path),at:0,samples:0,tail:new Uint8Array()};
+        send('open',{size:bytes,volume});
+        read(file);
+      }
+      if (file.path!==path) return invalid;
+      if (file.failed) return {pending:file.failed};
+      if (file.loading) return {pending:'io',ready:file.loading};
+      return 0;
+    }
+    function position() {
+      return elapsed+(status===2?(now()-stamp)/1000:0);
+    }
+    function run(name,[a,b,c,d],thread,frame) {
+      if (name==='RenderFile') return render(a,b,frame);
+      if (!file) return 0x80040227;
+      if (file.failed) return {pending:file.failed};
+      if (name==='put_Volume') {
+        if ((a|0)<-10000 || (a|0)>0) return invalid;
+        if (volume!==(a|0)) {volume=a|0;send('volume',{volume});}
+        return 0;
+      }
+      if (name==='get_Volume') {
+        if (!span(a,4,frame)) return invalid;
+        put(a,volume);return 0;
+      }
+      if (name==='put_CurrentPosition') {
+        if ((a|b)!==0 || status!==0) return invalid;
+        if (elapsed) {
+          if (file.loading) return {pending:'io',ready:file.loading};
+          Object.assign(file,{at:0,samples:0,tail:new Uint8Array()});
+          elapsed=0;reported=false;
+          send('open',{size:file.bytes,volume});
+          read(file);
+          return {pending:'io',ready:file.loading};
+        }
+        return 0;
+      }
+      if (name==='Run') {
+        if (status!==2) {stamp=now();status=2;send('run');}
+        return 0;
+      }
+      if (name==='Pause' || name==='Stop') {
+        elapsed=position();status=name==='Pause'?1:0;
+        send(name.toLowerCase());return 0;
+      }
+      if (name==='GetEvent') {
+        if (d || ![a,b,c].every(p=>span(p,4,frame))) return invalid;
+        if (status!==2 || reported) return abort;
+        const ahead=file.samples/rate-position();
+        if (file.at<file.bytes) {
+          if (ahead<3) read(file);
+          return abort;
+        }
+        if (ahead>0) return abort;
+        reported=true;
+        put(a,1);put(b,0);put(c,0);
+        return 0;
+      }
+      if (name==='FreeEventParams') return a===1 && !b && !c?0:invalid;
+    }
+    const id=com.make(graph,run,close);
+    for (const [name] of types) com.make(name,run,undefined,id);
+    return id;
+  }
+  return {dll:'ole32.dll',words:n=>n==='CoCreateInstance'?5:undefined,
+    call(name,[cls,outer,context,iid,out],thread,frame) {
+      if (outer || context!==1 || guid(cls)!=='b3eb36e44f52ce119f530020af0ba770' ||
+          guid(iid)!=='a9'+suffix) return {pending:'unknown COM activation'};
+      if (!span(out,4,frame) || [cls,iid].some(p=>out<p+16 && p<out+4)) return invalid;
+      put(out,create());
+      return 0;
+    }};
+}

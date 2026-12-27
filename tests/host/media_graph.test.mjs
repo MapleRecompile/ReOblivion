@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {guestCom} from '../../web/host/com.mjs';
+import {dynamicImports} from '../../web/host/modules.mjs';
+import {mediaGraph,musicFrames} from '../../web/host/media_graph.mjs';
+
+function fixture() {
+  const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
+  const com=guestCom(new Uint8Array(0x90000),layout);
+  const {guest,get,put}=com;
+  const events=[],reads=[],closed=[];
+  const input=new Uint8Array(627*300);
+  for (let i=0;i<300;i++) input.set([255,251,178,4],627*i);
+  const mount={has:p=>p==='data/music/test/source.mp3',stat:()=>({bytes:input.length}),
+    open:()=>1,close:h=>closed.push(h),async readAt(h,p,n) {reads.push([p,n]);return input.slice(p,p+n);}};
+  let time=0;
+  const service=mediaGraph(com,mount,()=>time,e=>events.push(e));
+  const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[com.provider]);
+  com.bind(table);
+  const cls=0x10000,iid=0x10100,out=0x10200,path=0x11000;
+  guest.set(Buffer.from('b3eb36e44f52ce119f530020af0ba770','hex'),cls);
+  guest.set(Buffer.from('a968a856d40ace11b03a0020af0ba770','hex'),iid);
+  assert.equal(service.call('CoCreateInstance',[cls,0,1,iid,out]),0);
+  const graph=get(out);
+  function call(ptr,slot,...args) {
+    const row=table.find(i=>i.stubVA===get(get(ptr)+4*slot));
+    assert.equal(row.stackWords,1+args.length);
+    const result=com.provider.call(row.name,[ptr,...args],1);
+    return result.eax??result;
+  }
+  function query(code) {
+    guest.set(Buffer.from(code+'68a856d40ace11b03a0020af0ba770','hex'),iid);
+    assert.equal(call(graph,0,iid,out),0);
+    return get(out);
+  }
+  async function render(name='Data/Music/Test/Source.mp3') {
+    guest.set(Buffer.from(name+'\0','utf16le'),path);
+    const result=call(graph,13,path,0);
+    if (result.pending!=='io') return result;
+    await result.ready;
+    return call(graph,13,path,0);
+  }
+  return {call,graph,render,query,reads,closed,input,events,out,get,put,advance:ms=>time+=ms};
+}
+
+test('DirectShow streams page-aligned reads and delivers complete MP3 frames across boundaries',async()=>{
+  const {render,call,query,graph,reads,input,closed,events,out,get,advance}=fixture();
+  assert.equal(await render(),0);
+  assert.deepEqual(reads,[[0,65536]]);
+  const control=query('b1'),position=query('b2'),audio=query('b3'),event=query('b6');
+  const poll=()=>call(event,8,out,out+4,out+8,0);
+  assert.equal(call(position,8,0,0),0);
+  assert.equal(call(audio,7,(-500)>>>0),0);
+  assert.equal(call(control,7),0);
+  assert.equal(poll(),0x80004004);
+  await new Promise(setImmediate);
+  assert.equal(reads.length,2);
+  assert.equal(call(control,8),0);
+  advance(10000);
+  assert.equal(poll(),0x80004004);
+  assert.equal(reads.length,2);
+  assert.equal(call(control,7),0);
+  advance(3000);
+  assert.equal(poll(),0x80004004);
+  await new Promise(setImmediate);
+  assert.deepEqual(reads,[[0,65536],[65536,65536],[131072,input.length-131072]]);
+  const data=events.filter(e=>e.type==='data');
+  assert.deepEqual(data.map(e=>e.start),[0,104*1152,209*1152]);
+  assert.equal(data.at(-1).last,true);
+  assert.deepEqual(Buffer.concat(data.map(e=>e.bytes)),Buffer.from(input));
+  advance(5000);
+  assert.equal(poll(),0);
+  assert.equal(get(out),1);
+  assert.equal(call(event,12,1,0,0),0);
+  assert.equal(poll(),0x80004004);
+  assert.equal(call(control,9),0);
+  for (const ptr of [event,position,control,audio,graph]) call(ptr,2);
+  assert.deepEqual(closed,[1]);
+  assert.deepEqual(events.filter(e=>e.type!=='data').map(e=>e.type),
+    ['open','volume','run','pause','run','stop','close']);
+});
+
+test('music graph rejects external paths and incomplete or unsupported frames',async()=>{
+  const {render,reads,input}=fixture();
+  for (const name of ['https://host/a.mp3','Data/Music/../source.mp3','Data/Music/Test/a.wav'])
+    assert.ok((await render(name)).pending);
+  assert.equal(await render('data/music/test/missing.mp3'),0x80070002);
+  assert.equal(reads.length,0);
+  assert.throws(()=>musicFrames(input.subarray(0,626),true),/truncated/);
+  input[2]=176;
+  assert.equal(musicFrames(input.subarray(0,626),true).count,1);
+  input[2]=0;
+  assert.throws(()=>musicFrames(input,true),/unsupported/);
+});

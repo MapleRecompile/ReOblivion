@@ -17,6 +17,7 @@ def index(image):
         for key, item in lock['files'].items():
             if item['role'] != 'playerAssets' or not (
                 key == 'oblivion_default.ini' or
+                (key.startswith('data/music/') and key.endswith('.mp3')) or
                 re.fullmatch(r'data/shaders/shaderpackage[0-9]{3}\.sdp', key) or
                 key.startswith('data/') and key.endswith(('.bsa', '.esm', '.esp'))
             ):
