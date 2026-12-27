@@ -2909,6 +2909,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_contact_directions(self):
+        from tools.analyze.havok import contact_directions
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='contact-directions')
+        spans=[(0x31e379,0x31e37d),(0x31e4be,0x31e4d8)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return contact_directions(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x31e4d8,0x31e4e2,0x31e4f3])
+        for at in (0x31e4c0,0x31e4c3,0x31e4c4,0x31e4cf,0x31e4d3,0x31e890,0x31e894,
+                   0x31e898,0x31e89c,0x31e8a2,0x31e8a8,0x31e4db,0x31e4ed,0x31e4f5,
+                   0x31e523,0x31e57a):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()

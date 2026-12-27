@@ -2000,5 +2000,10 @@
     "kind": "box-ray",
     "sourceRva": "0x004064D4",
     "evidence": "The same ray dispatcher used for triangles receives a BoxShape at slot 5 after character creation. The implementation inflates the three half extents by the convex radius, rejects endpoints on the same outside face or a start inside, then stores the closest fraction, face normal and invalid subshape ID."
+  },
+  {
+    "kind": "contact-directions",
+    "sourceRva": "0x0031E4D1",
+    "evidence": "The character contact branch subtracts 12 and bounds the unsigned index to 0..8 before mapping into four destinations. Values 12 and 16 copy the second vector, 14 tests bit zero first, and 20 clears the vertical component and normalizes the first vector before advancing."
   }
 ]

@@ -1391,3 +1391,23 @@ def box_ray(image,row,ins):
             all(code(image,p,p+3)==[('ret','0xc')] for p in (0x79f79c,0x79f823)),
             'bad inflated box ray test')
     return [0x39f590]
+
+
+def contact_directions(image,row,ins):
+    require(int(row['sourceRva'],16)==0x31e4d1 and
+            [ins(p) for p in (0x31e4be,0x31e4c1,0x31e4c4,0x31e4ca,0x31e4d1,0x31e379)]==[
+        ('add','eax, -0xc'),('cmp','eax, 8'),('ja','0x71e379'),
+        ('movzx','ecx, byte ptr [eax + 0x71e8a0]'),('jmp','dword ptr [ecx*4 + 0x71e890]'),
+        ('fld','dword ptr [esp + 0x2c]')],'bad contact direction selector')
+    targets=[word(image.data,0x31e890+4*i)-BASE for i in range(4)]
+    require(targets==[0x31e4e2,0x31e4d8,0x31e4f3,0x31e379] and
+            image.data[0x31e8a0:0x31e8a9]==bytes([0,3,1,3,0,3,3,3,2]) and
+            code(image,0x71e4d8,0x71e4fd)==[
+        ('test','byte ptr [ebx + 6], 1'),('je','0x71e379'),
+        ('movaps','xmm0, xmmword ptr [esp + 0xe0]'),('movaps','xmmword ptr [edi + 0x10], xmm0'),
+        ('jmp','0x71e379'),('mov','dword ptr [edi + 8], 0'),('movaps','xmm1, xmmword ptr [edi]')]
+            and code(image,0x71e521,0x71e525)==[('rsqrtss','xmm2, xmm0')]
+            and code(image,0x71e573,0x71e57e)==[
+        ('mulps','xmm2, xmm1'),('movaps','xmmword ptr [edi], xmm2'),('jmp','0x71e77a')],
+            'bad contact direction paths')
+    return sorted(targets[:3])
