@@ -43,6 +43,11 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const slot=Object.freeze({...item});
     stubs.set(id,{slot,binding:fixed?bind(slot):null});
   }
+  // Static PE imports use contiguous 16-byte stubs. Keep the map for
+  // sparse tables and late-bound stubs outside the first dense range.
+  const first=stubs.keys().next().value;
+  const direct=[];
+  for (let p=first;p<=0xffffffff && stubs.has(p);p+=16) direct.push(stubs.get(p));
   const origin = w.guest() >>> 0;
   const bytes = w.capacity() >>> 0;
   const memory = new DataView(w.memory.buffer, origin, bytes);
@@ -78,7 +83,8 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
   function handle(thread=defaultThread,site) {
     if ((stop?stop[0]:w.stop_reason()) !== 2) throw Error('no pending host call');
     const pc=cpu.getUint32(32,true);
-    const stub=stubs.get(pc);
+    const index=(pc-first)>>>4;
+    const stub=index<direct.length && !(pc&15)?direct[index]:stubs.get(pc);
     if (!stub || (!stop && (w.pc()>>>0)!==pc)) throw Error('unexpected import or EIP');
     const binding=stub.binding??bind(stub.slot);
     const {symbol,words,scalar}=binding;

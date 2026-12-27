@@ -1,7 +1,8 @@
 // Replay the five most frequent kernel32 imports from scene-blocks.json.
 // Both routes enter the actual Wasm stubs and validate the stdcall frame.
 import {readFile} from 'node:fs/promises';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {criticalSections} from '../../web/host/critical.mjs';
 import {threadLocals} from '../../web/host/locals.mjs';
@@ -23,8 +24,14 @@ locals.attach(1,0);
 const critical=criticalSections(guest);
 critical.call('InitializeCriticalSection',[lock],1);
 const compareStops=process.argv.includes('--stop-views');
+// A second checkout can supply the host dispatch under test. Both sides
+// then see the same scalar providers, CPU state and live stop address.
+const baseline=process.argv.indexOf('--baseline-host');
+const previous=baseline<0?null:(await import(pathToFileURL(
+  resolve(process.argv[baseline+1],'web/host/startup.mjs')))).startupHost;
+assert.ok(!(previous && compareStops),'select one comparison');
 const site=compareStops?new Uint32Array(w.memory.buffer,w.last_address(),1):null;
-const generic=compareStops
+const generic=previous?previous(w,imports,{locals,critical}):compareStops
   ?startupHost({...w,stop_address:undefined},imports,{locals,critical})
   :startupHost(w,imports,{locals:{...locals,scalar:null},critical:{...critical,scalar:null}});
 const scalar=startupHost(w,imports,{locals,critical});
@@ -74,5 +81,5 @@ for (let r=-3;r<rounds;r++) for (const i of (r%2?[1,0]:[0,1])) {
   assert.equal(memory.getUint32(lock+4,true),0xffffffff);
 }
 const [genericMs,scalarMs]=times.map(list=>list.sort((a,b)=>a-b)[5]);
-const timings=compareStops?{exportsMs:genericMs,viewsMs:scalarMs}:{genericMs,scalarMs};
+const timings=previous?{baselineMs:genericMs,currentMs:scalarMs}:compareStops?{exportsMs:genericMs,viewsMs:scalarMs}:{genericMs,scalarMs};
 console.log(JSON.stringify({rounds,calls:cycles*5,...timings}));
