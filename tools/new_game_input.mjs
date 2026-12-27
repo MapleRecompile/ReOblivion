@@ -8,7 +8,7 @@ export function newGameRoute(w,heap,race) {
   const pool={base:Number(heap.startVA),size:Number(heap.endVA)-Number(heap.startVA)};
   const result={buttons:[],replies:[]};
   const watch=watchMenu(w,(pc,r,get)=>{
-    if (race && result.entry) race.visit(pc,r);
+    if (race && result.entry) {race.visit(pc,r);return false;}
     if (pc===0x5ae470) {
       const sp=r[4],owner=r[1],id=get(sp+4);
       if (get(sp)!==0x575ac0 || get(owner)!==0xa2952c || get(owner+32)!==1001 ||

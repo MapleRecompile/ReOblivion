@@ -93,6 +93,35 @@ def check_race_name(scene):
                     'missing typed character')
 
 
+def check_race_done(scene):
+    race=scene.get('race',{})
+    events=race.get('callbacks',[])
+    split=next((i for i,e in enumerate(events) if e.get('arg')==90),len(events))
+    check_race_name(dict(race=dict(race,callbacks=events[:split])))
+    hits=events[split:]
+    require(2<=len(hits)<=16 and hits[0]['pc']==0x5b4060 and hits[0]['caller']==0x575c29 and
+            hits[-1]['pc']==0x5bd760 and hits[-1]['caller']==0x575ac0 and
+            all(e['pc']==0x5b4780 and e['caller']==0x5767ba for e in hits[1:-1]) and
+            all(e['arg']==90 and e.get('doneTile') is True for e in hits),'wrong race Done control')
+    samples={s['n']:s for s in race.get('done',[])}
+    for n in [32,42,47]:
+        row=samples.get(n,{})
+        require(1036 in row.get('menus',[]) and 1001 in row['menus'] and
+                row.get('registered')==[1001,1004,1036] and row.get('closeFlag')==0 and
+                row.get('callback')==0x5b4730 and row.get('origin')==1 and
+                {4,5}<=set(row['bound']),'missing race dialog')
+    require(race.get('message')==dict(caller=0x575ac0,id=5,callback=0x5b4730,origin=1,bound=True)
+            and race.get('reply')==2 and race.get('confirmed') and race.get('closing'),
+            'missing race confirmation or menu close')
+    for n in (51,52):
+        menus=samples.get(n,{}).get('menus',[])
+        # The dialog closes first. RaceSexMenu is still registered while
+        # the original close handler starts its transition at swap 52.
+        require(1004 in menus and 1036 in menus and 1001 not in menus and
+                samples[n].get('registered')==[1004,1036],'unexpected race confirmation state')
+    require(samples[52].get('closeFlag')==1,'race close handler did not set its flag')
+
+
 def check_scene_sequence(frame,count):
     scene=frame['scene']
     seq=scene.get('sequence',{})
@@ -495,7 +524,9 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             count=frame.get('frames',0) if meta['gameplay'] else 55 if meta['options'] else 120 if meta['menuRun'] else 1
             if meta['newGame']:
                 count=check_new_game(result,meta['loadingStrips'],meta['loadingAssets'],scene=meta['sceneStrip'],lists=meta['sceneList'],through_pass=meta['scenePass'],draw_count=meta['sceneDraws'],present_scene=meta['scenePresent'],scene_frames=meta['sceneFrames'])
-                if meta['raceName']:
+                if meta['raceDone']:
+                    check_race_done(frame['scene'])
+                elif meta['raceName']:
                     check_race_name(frame['scene'])
                 if meta['loadingStrips']:
                     check_loading_samples(frame['loading'],runtime=True)
@@ -736,7 +767,9 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         if meta['sceneFrames']:
             kind='frames' if meta['sceneImmediate'] else 'batched'
             name=f"scene-{kind}-{meta['sceneFrames']}-streamed.json"
-            if meta['raceName']:
+            if meta['raceDone']:
+                name='race-done-streamed.json'
+            elif meta['raceName']:
                 name='race-name-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
@@ -744,8 +777,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False, scene_pass=False, scene_draws=0, scene_present=False, scene_frames=0, scene_immediate=0, race_name=False):
-    scene_frames=24 if race_name else scene_immediate or scene_frames
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False, scene_pass=False, scene_draws=0, scene_present=False, scene_frames=0, scene_immediate=0, race_name=False, race_done=False):
+    scene_frames=52 if race_done else 24 if race_name else scene_immediate or scene_frames
     if scene_frames:
         require(2<=scene_frames<=120,'expected 2 to 120 scene frames')
         scene_present=True
@@ -803,7 +836,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restored=False,newGame=new_game,loadingStrips=loading_strips,loadingAssets=loading_assets,sceneStrip=scene_strip,sceneList=scene_list,scenePass=scene_pass,sceneDraws=scene_draws,scenePresent=scene_present,sceneFrames=scene_frames,sceneImmediate=bool(scene_immediate),raceName=race_name)).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restored=False,newGame=new_game,loadingStrips=loading_strips,loadingAssets=loading_assets,sceneStrip=scene_strip,sceneList=scene_list,scenePass=scene_pass,sceneDraws=scene_draws,scenePresent=scene_present,sceneFrames=scene_frames,sceneImmediate=bool(scene_immediate),raceName=race_name,raceDone=race_done)).encode()
     reads=[]
 
     def template():
@@ -841,7 +874,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         paths+=['tests/host/scene_sequence.mjs']
     if new_game:
         paths+=['tools/new_game_input.mjs']
-    if race_name:
+    if race_name or race_done:
         paths+=['tools/race_input.mjs']
     if restart_profile:
         paths+=['web/vfs/profile_store.mjs']
@@ -919,6 +952,7 @@ if __name__=='__main__':
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
     target.add_argument('--scene-immediate',type=int,default=0,help='Compare 2 to 120 scene swaps with one submission per programmable draw')
+    target.add_argument('--race-done',action='store_true',help='Name the character and confirm the original Done dialog')
     target.add_argument('--race-name',action='store_true',help='Click the character name and test typing through guest input')
     target.add_argument('--scene-frames',type=int,default=0,help='Capture 2 to 120 scene swaps with deferred readback')
     target.add_argument('--scene-present',action='store_true',help='Verify the first composed scene through the original Present call')
@@ -944,6 +978,6 @@ if __name__=='__main__':
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay,args.restart_profile,args.new_game,args.loading_strips,args.loading_assets,args.scene_strip,args.scene_list,args.scene_pass,args.scene_draws,args.scene_present,args.scene_frames,args.scene_immediate,args.race_name))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay,args.restart_profile,args.new_game,args.loading_strips,args.loading_assets,args.scene_strip,args.scene_list,args.scene_pass,args.scene_draws,args.scene_present,args.scene_frames,args.scene_immediate,args.race_name,args.race_done))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

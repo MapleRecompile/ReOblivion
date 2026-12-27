@@ -2,7 +2,7 @@ import {menuSnapshot} from './hud_snapshot.mjs';
 
 // 640x480 test route. Observe the guest edit buffer and tile owner, never
 // modify the guest player or call a menu handler from the host.
-export function raceRoute(w,heap) {
+export function raceRoute(w,heap,done=false) {
   const mem=new DataView(w.memory.buffer,w.guest(),w.capacity());
   const pool={base:Number(heap.startVA),size:Number(heap.endVA)-Number(heap.startVA)};
   const get=p=>mem.getUint32(p,true);
@@ -13,6 +13,17 @@ export function raceRoute(w,heap) {
       cursor=[Math.round(320+p.world[12]/2),Math.round(240-p.world[14]/2)];
   }
   function visit(pc,r) {
+    if (pc===0x5b4768) result.reply=r[0]&255;
+    if (pc===0x5b4140) result.confirmed=true;
+    if (pc===0x5b419d) result.closing=true;
+    if (pc===0x5ae470) {
+      const sp=r[4],owner=r[1],id=get(sp+4);
+      if (!done || get(owner)!==0xa2952c || get(owner+32)!==1001 || result.message)
+        throw Error('unexpected race dialog');
+      result.message={caller:get(sp),id,callback:get(owner+0x5c),origin:get(owner+0x60)&255,
+        bound:!!get(sp+8) && get(sp+8)===get(owner+36+4*id)};
+      return;
+    }
     if (pc===0x5b4986) {
       // After the original BSString assignment to the player's full name.
       const name=r[7]+0xa4;
@@ -26,10 +37,42 @@ export function raceRoute(w,heap) {
     const arg=get(sp+4);
     const event={pc,caller:get(sp),arg};
     if (pc!==0x5b4990) event.nameTile=arg===10 && get(sp+8)===get(owner+0x30);
+    if (arg===90) event.doneTile=get(sp+8)===get(owner+0x3c);
     if (result.callbacks.length>=16) throw Error('too many character creation callbacks');
     result.callbacks.push(event);
   }
   function present(rt,n,watch) {
+    if (done && n>24) {
+      const step={n,cursor};
+      if (n===25 || n===27) rt.receiveInput({type:'mousemove',dx:254-cursor[0],dy:401-cursor[1]});
+      if (n===29) {
+        watch.enable(true);
+        rt.receiveInput({type:'mousedown',button:0});
+      }
+      if (n===31) rt.receiveInput({type:'mouseup',button:0});
+      if (n===34) watch.enable(false);
+      if (n===42 || n===44) rt.receiveInput({type:'mousemove',dx:320-cursor[0],dy:264-cursor[1]});
+      if (n===47) {
+        watch.enable(true);
+        rt.receiveInput({type:'mousedown',button:0});
+      }
+      if (n===49) rt.receiveInput({type:'mouseup',button:0});
+      if (n>=51 && result.closing || n===70) watch.enable(false);
+      if ([25,29,32,42,47,50,51,52,54,55,65,80,100,120].includes(n)) {
+        const menus=menuSnapshot(rt.guest,[pool],true);
+        step.menus=menus.map(m=>m.menuId);
+        // Mirror the original Menu lookup at 0x57cf10. A fading menu can
+        // still have an owner in the heap after its callback has fired.
+        const table=get(0xabee6c),count=mem.getUint16(0xabee72,true);
+        if (!table || count<=35) throw Error('missing guest menu table');
+        step.registered=[1001,1004,1036].filter(id=>get(table+4*(id-1001)));
+        step.closeFlag=mem.getUint8(0xae349c);
+        const dialog=menus.find(m=>m.menuId===1001);
+        if (dialog) Object.assign(step,{bound:dialog.bound,callback:get(dialog.menu+0x5c),origin:get(dialog.menu+0x60)&255});
+        (result.done??=[]).push(step);
+      }
+      return;
+    }
     const rows=menuSnapshot(rt.guest,pinned?[{base:pinned.root,size:0x48}]:[pool],true)
       .filter(m=>m.menuId===1036);
     if (rows.length!==1 || pinned && rows[0].menu!==pinned.menu) throw Error('missing race menu owner');

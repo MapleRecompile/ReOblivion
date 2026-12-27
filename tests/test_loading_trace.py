@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from tools.accept_winmain import check_new_game, check_race_name, check_loading_samples, check_pending_reads
+from tools.accept_winmain import check_new_game, check_race_name, check_race_done, check_loading_samples, check_pending_reads
 from tools.analyze.pe import REPORT
 
 
@@ -693,6 +693,28 @@ class LoadingTraceTests(unittest.TestCase):
                        dict(states=[dict(s,focused=0) if s['n']==17 else s for s in states])]:
             with self.assertRaises(ValueError):
                 check_race_name(dict(race={**race,**change}))
+
+    def test_race_done(self):
+        report=recorded('race-done')
+        check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=531,
+                       present_scene=True,scene_frames=52)
+        frame=report['menuFrame']
+        scene=frame['scene']
+        check_pending_reads(frame['loading'],scene)
+        check_loading_samples(frame['loading'],runtime=True)
+        check_race_done(scene)
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        self.assertLessEqual(report['maxRange'],128*1024)
+        race=scene['race']
+        events,samples=race['callbacks'],race['done']
+        for change in [dict(confirmed=False),dict(closing=False),dict(reply=1),
+                       dict(message=dict(race['message'],bound=False)),
+                       dict(callbacks=[*events[:-1],dict(events[-1],doneTile=False)]),
+                       dict(done=[*samples[:-1],dict(samples[-1],closeFlag=0)]),
+                       dict(done=[dict(s,registered=[1004,1036]) if s['n']==42 else s for s in samples]),
+                       dict(done=[dict(s,menus=[1001,*s['menus']]) if s['n']==51 else s for s in samples])]:
+            with self.assertRaises(ValueError):
+                check_race_done(dict(race={**race,**change}))
 
     def test_constraint_release_capture(self):
         trace=json.loads((REPORT/'race-constraint-local.json').read_bytes())

@@ -77,9 +77,10 @@ if (forms || process.argv.includes('--diagnose-intro')) {
   services.push(provider);
   build.binkUnavailable=events;
 }
-const traceRace=process.argv.includes('--trace-race');
+const traceDone=process.argv.includes('--trace-done');
+const traceRace=traceDone || process.argv.includes('--trace-race');
 if (traceRace && !followScene) throw Error('--trace-race needs --follow-scene');
-const race=traceRace?(await import('./race_input.mjs')).raceRoute(w,layout.regions.heap):null;
+const race=traceRace?(await import('./race_input.mjs')).raceRoute(w,layout.regions.heap,traceDone):null;
 if (race) build.race=race.result;
 const newGame=worldRun?(await import('./new_game_input.mjs')).newGameRoute(w,layout.regions.heap,race):null;
 if (newGame) {
@@ -89,7 +90,7 @@ if (newGame) {
 const sampler=profileScene?(await import('./perf/scene_blocks.mjs')).sceneBlocks(w):null;
 let sampling,sceneCalls;
 const driver=profileScene?{...w,run:n=>sampling?sampler.run(n):newGame.driver.run(n)}:newGame?.driver??w;
-const runtime=createRuntime(driver,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true}:undefined});
+const runtime=createRuntime(driver,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true,cube:process.argv.includes('--trace-cubes')}:undefined});
 if (forms || process.argv.includes('--mock-renderer')) {
   const pairs=[];
   if (traceScene) for (const name of ['program-pair','scene-pass-pair']) {
@@ -117,6 +118,11 @@ if (forms || process.argv.includes('--mock-renderer')) {
         frame.offscreenClears=(frame.offscreenClears??0)+1;
         frame.firstOffscreen??=entry;
         frame.lastOffscreen=entry;
+      }
+      if (traceDone && flags===2) {
+        const sp=runtime.registers[4],rect=readWord(sp+12);
+        build.firstDepthOnly??={site:readWord(sp),count:readWord(sp+8),flags,color,z,stencil,
+          offscreen:!!surface,rect:rect?[0,4,8,12].map(i=>readWord(rect+i)):null};
       }
       const result=clear(...args);
       if (args[0]&1) frame.colorClears++;
@@ -255,7 +261,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
         const index=build.sceneSwaps=(build.sceneSwaps??0)+1;
         if (race) {
           newGame.scenePresent(runtime,index);
-          if (index===24) return {pending:'race input collected'};
+          if (index===(traceDone?120:24)) return {pending:traceDone?'race done collected':'race input collected'};
         }
         const steps=build.sceneSteps??=[];
         if (index===1 || index%10===0) {
@@ -332,6 +338,16 @@ for (let slice=0;slice<sliceLimit;slice++) {
   try {
     stop=runtime.run({limit:2048,blockBudget:forms?65536:4096,observe(r){
       if (r.symbol==='@com!IDirect3DDevice9#23.CreateTexture') traceTexture(r);
+      if (traceDone && r.symbol==='@com!IDirect3D9#10.CheckDeviceFormat' && readWord(r.esp+24)===5) {
+        const calls=build.cubeFormats??=[];
+        if (calls.length<40) calls.push([r.site,readWord(r.esp+20),readWord(r.esp+28),r.eax]);
+      }
+      if (traceDone && r.symbol==='@com!IDirect3DDevice9#25.CreateCubeTexture') {
+        const [edge,levels,usage,format,pool]=[8,12,16,20,24].map(i=>readWord(r.esp+i));
+        const request={edge,levels,usage,format,pool,site:r.site,result:r.eax};
+        build.firstCube??=request;
+        if (usage&1) build.renderCube??=request;
+      }
       if (r.symbol==='@com!IDirectSound8#4.GetCaps') {
         const desc=runtime.view.getUint32(r.esp+8,true);
         if (desc>=65536 && desc<=runtime.guest.length-4) r.size=runtime.view.getUint32(desc,true);

@@ -51,7 +51,8 @@ async function verify(config,graphicsProfile,device) {
   const revision=personal?.revision;
   if (personal && (revision!==(config.restored?2:0) || !!personal.existingIni!==config.restored))
     throw Error('unexpected initial profile revision '+revision);
-  const race=config.raceName?(await import('../../tools/race_input.mjs')).raceRoute(instance.exports,layout.regions.heap):null;
+  const race=config.raceName || config.raceDone?(await import('../../tools/race_input.mjs')).raceRoute(
+    instance.exports,layout.regions.heap,config.raceDone):null;
   const newGame=config.newGame?(await import('../../tools/new_game_input.mjs')).newGameRoute(
     instance.exports,layout.regions.heap,race):null;
   let loadingStart;
