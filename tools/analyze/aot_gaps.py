@@ -99,10 +99,10 @@ def guarded_switch(image,ops):
         return switch(image.data,[ops[i],ops[branch],*ops[selector:]],lambda _:False)
 
 
-def callback_source(image,rows,owner,start,ops):
-    # Walk backward only through the fallthrough of contiguous conditional
-    # branches. Keep register aliases and instructions with implicit outputs
-    # out of the proof. Other incoming paths still need manual review.
+def callback_source(image,rows,keys,start,ops):
+    # Review candidates only. Follow forward edges within a small window
+    # backwards, including diamonds that merge at the indirect call. Do not
+    # infer preservation across other calls, aliases, or implicit outputs.
     pc,_,reg=ops[-1]
     absolute=r'dword ptr \[(0x[0-9a-f]+)\]'
     if match:=re.fullmatch(absolute,reg):
@@ -114,11 +114,10 @@ def callback_source(image,rows,owner,start,ops):
         aliases.update((reg[1:],reg[1]+'l',reg[1]+'h'))
     else:
         aliases.add(reg[1:])
-    tail=ops[:-1]
-    for _ in range(4):
+    def scan(tail):
         for addr,m,arg in reversed(tail):
-            if pc-addr>64:
-                return
+            if pc-addr>128:
+                return False
             if m=='mov' and (match:=re.fullmatch(reg+', '+absolute,arg)):
                 return int(match[1],16),addr
             if m=='pop' and arg not in aliases and re.fullmatch('e[abcd]x|e[sd]i|ebp',arg):
@@ -126,12 +125,44 @@ def callback_source(image,rows,owner,start,ops):
             if m in ('test','cmp','push','nop'):
                 continue
             if m not in ('mov','lea','shr','shl','and','or','add','sub','xor','movzx') or arg.split(',')[0] in aliases:
+                return False
+        return True
+
+    local=scan(ops[:-1])
+    if local is not True:
+        return local or None
+    parents=defaultdict(list)
+    for prev in keys[bisect_right(keys,pc-129):bisect_right(keys,start-1)]:
+        end,kind,edges=rows[prev]
+        if kind not in ('branch','jump','fallthrough'):
+            continue
+        for target in edges:
+            if end<=target<=start:
+                parents[target].append(prev)
+    found=[]
+    seen=set()
+    work=[start]
+    for block in work:
+        for prev in parents[block]:
+            if prev in seen:
+                continue
+            seen.add(prev)
+            if len(seen)>24:
                 return
-        prev=owner(start-1)
-        if prev is None or rows[prev][0]!=start or rows[prev][1]!='branch' or rows[prev][2][-1:]!=(start,):
-            return
-        tail=decode(image,prev,start)[:-1]
-        start=prev
+            end,kind,_=rows[prev]
+            tail=decode(image,prev,end)
+            # LOOP also branches, but decrements ECX on both paths.
+            if not tail or (kind!='fallthrough' and not tail[-1][1].startswith('j')):
+                continue
+            result=scan(tail if kind=='fallthrough' else tail[:-1])
+            if result is True:
+                work.append(prev)
+            elif result:
+                found.append(result)
+    # Multiple definitions of the same slot (e.g. loop reloads) agree.
+    # Report the closest load. Conflicting slots require manual inspection.
+    if found and len({slot for slot,_ in found})==1:
+        return max(found,key=lambda pair:pair[1])
 
 
 def global_setter(image,rows,callee):
@@ -368,7 +399,7 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         if not indirect_site:
             continue
         pc,m,s=ops[-1]
-        if m=='call' and (source:=callback_source(image,rows,owner,start,ops)):
+        if m=='call' and (source:=callback_source(image,rows,keys,start,ops)):
             slot,load=source
             loads[slot].append((load,pc))
         indirect.append(dict(block=va(start),site=va(pc),op=m,operand=s))

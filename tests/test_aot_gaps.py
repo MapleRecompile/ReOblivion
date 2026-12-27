@@ -158,6 +158,33 @@ class GapScan(unittest.TestCase):
             raw[0x1109:0x110b]=bytes.fromhex(op)
             self.assertEqual(groups(),[])
 
+    def test_global_slot_survives_contact_dispatch_diamond_and_loop_reload(self):
+        # Reproduce the pre-fix graph without the handler in the map.
+        image,_,_=pe.load()
+        rows={0x12c5f0:(0x12c5fb,'return',())}
+        for start,end,kind,edges in [
+            (0x2770,0x278d,'branch',(0x27f7,0x278d)),(0x278d,0x2799,'branch',(0x27f7,0x2799)),
+            (0x2799,0x279d,'jump',(0x27a3,)),(0x279d,0x27a3,'fallthrough',(0x27a3,)),
+            (0x27a3,0x27b7,'branch',(0x27bc,0x27b7)),(0x27b7,0x27bc,'branch',(0x27e9,0x27bc)),
+            (0x27bc,0x27c9,'branch',(0x27d5,0x27c9)),(0x27c9,0x27d5,'jump',(0x27e4,)),
+            (0x27d5,0x27da,'branch',(0x27e9,0x27da)),(0x27da,0x27e4,'fallthrough',(0x27e4,)),
+            (0x27e4,0x27e6,'indirect-call',(0x27e6,))]:
+            rows[0x3a0000+start]=(0x3a0000+end,kind,tuple(0x3a0000+e for e in edges))
+        def scan(im):
+            return audit(im,rows,{},dict(unbound=[]))['globalCallbacks']
+        group,=scan(image)
+        self.assertEqual(group['slot'],'0x00B4889C')
+        self.assertEqual(group['entries'][0]['target'],'0x0052C570')
+        self.assertEqual(group['calls'],[dict(load='0x007A279D',site='0x007A27E4')])
+        data=bytearray(image.data)
+        data[0x3a279f]^=4  # the two loads disagree
+        self.assertEqual(scan(SimpleNamespace(data=data,md=image.md)),[])
+        data[0x3a279f]^=4
+        data[0x3a27ac:0x3a27af]=bytes.fromhex('31c990')  # ECX clobbered on both paths
+        self.assertEqual(scan(SimpleNamespace(data=data,md=image.md)),[])
+        rows[0x12c570]=(0x12c583,'call',(0x12b280,0x12c583))
+        self.assertEqual(scan(image),[])
+
     def test_mapped_targets_interiors_and_unobserved_arguments(self):
         raw=bytearray(0x3000)
         raw[0x1000:0x1014]=bytes.fromhex('6800124000 6810124000 6820124000 e8ec000000')
