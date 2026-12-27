@@ -4,14 +4,14 @@ import {guestCom} from '../../web/host/com.mjs';
 import {dynamicImports} from '../../web/host/modules.mjs';
 import {mediaGraph,musicFrames} from '../../web/host/media_graph.mjs';
 
-function fixture() {
+function fixture(source) {
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
   const com=guestCom(new Uint8Array(0x90000),layout);
   const {guest,get,put}=com;
   const events=[],reads=[],closed=[];
   const input=new Uint8Array(627*300);
   for (let i=0;i<300;i++) input.set([255,251,178,4],627*i);
-  const mount={has:p=>p==='data/music/test/source.mp3',stat:()=>({bytes:input.length}),
+  const mount=source??{has:p=>p==='data/music/test/source.mp3',stat:()=>({bytes:input.length}),
     open:()=>1,close:h=>closed.push(h),async readAt(h,p,n) {reads.push([p,n]);return input.slice(p,p+n);}};
   let time=0;
   const service=mediaGraph(com,mount,()=>time,e=>events.push(e));
@@ -82,7 +82,9 @@ test('DirectShow streams page-aligned reads and delivers complete MP3 frames acr
 
 test('music graph rejects external paths and incomplete or unsupported frames',async()=>{
   const {render,reads,input}=fixture();
-  for (const name of ['https://host/a.mp3','Data/Music/../source.mp3','Data/Music/Test/a.wav'])
+  for (const name of ['https://host/a.mp3','Data/Music/../source.mp3','Data/Music/Test/a.wav',
+    '../Data/Music/Test/source.mp3','././Data/Music/Test/source.mp3','.//Data/Music/Test/source.mp3',
+    './Data/Music/../source.mp3','./https://host/test/source.mp3'])
     assert.ok((await render(name)).pending);
   assert.equal(await render('data/music/test/missing.mp3'),0x80070002);
   assert.equal(reads.length,0);
@@ -92,3 +94,44 @@ test('music graph rejects external paths and incomplete or unsupported frames',a
   input[2]=0;
   assert.throws(()=>musicFrames(input,true),/unsupported/);
 });
+
+test('current directory prefix shares a mounted track and never restarts its read',async()=>{
+  const {render,reads}=fixture();
+  assert.equal(await render('.\\Data\\Music\\Test\\Source.mp3'),0);
+  assert.equal(await render('./data/music/test/source.mp3'),0);
+  assert.equal(await render(),0);
+  assert.deepEqual(reads,[[0,65536]]);
+});
+
+test('original death cue completes through RenderFile in bounded reads',
+  {skip:!process.env.REOBLIVION_IMAGE},async()=>{
+    const {imageProfile}=await import('../../tools/profile_source.mjs');
+    const reads=[];
+    const {mount}=await imageProfile(process.env.REOBLIVION_IMAGE,{
+      onRead({name,offset,size}) {
+        if (name.toLowerCase()==='data/music/special/death.mp3') reads.push([offset,size]);
+      }
+    });
+    let pending;
+    const {render,graph,call,query,out,events,advance}=fixture({
+      ...mount,readAt(...args) {return pending=mount.readAt(...args);}
+    });
+    assert.equal(await render('./data/music/special/death.mp3'),0);
+    assert.deepEqual(reads,[[0,65536]]);
+    const control=query('b1'),event=query('b6');
+    assert.equal(call(control,7),0);
+    const poll=()=>call(event,8,out,out+4,out+8,0);
+    for (let i=0;i<60 && !events.some(e=>e.last);i++) {
+      advance(250);
+      assert.equal(poll(),0x80004004);
+      await pending;
+      await new Promise(setImmediate);
+    }
+    assert.deepEqual(reads,[[0,65536],[65536,65536],[131072,65536],[196608,65536],[262144,61984]]);
+    assert.equal(events.filter(e=>e.type==='data').reduce((n,e)=>n+e.bytes.length,0),324128);
+    assert.equal(events.at(-1).last,true);
+    advance(15000);
+    assert.equal(poll(),0);
+    for (const p of [control,event,graph]) call(p,2);
+    assert.equal(events.at(-1).type,'close');
+  });

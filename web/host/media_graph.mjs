@@ -72,6 +72,8 @@ export function mediaGraph(com,mount,now,emit) {
         path+=String.fromCharCode(c);
       }
       path=path.replaceAll('\\','/').toLowerCase();
+      // Special tracks (e.g. death) use a single current-directory prefix.
+      if (path.startsWith('./')) path=path.slice(2);
       if (!/^data\/music\/[a-z0-9 _-]+\/[a-z0-9 _()-]+\.mp3$/.test(path))
         return {pending:'unsupported media path '+path};
       if (!file) {
