@@ -1,7 +1,7 @@
 from copy import deepcopy
 import unittest
 
-from tools.trace_gear_restore import breach_summary
+from tools.trace_gear_restore import breach_summary, container_summary, thief_summary
 
 
 def sample():
@@ -35,3 +35,45 @@ class Breach(unittest.TestCase):
             row[path[-1]]=bad
             with self.subTest(path=path),self.assertRaises(ValueError):
                 breach_summary(altered)
+
+    def test_take_all_requires_thief_target_inventory_delta_prompt_and_complete_effect(self):
+        valid=sample()
+        gate=valid['playerResult']['gate']
+        gate['stages']=[dict(n=682,mq=52)]
+        gate['audio']+=[
+            dict(n=634,id=10,type='play',loop=False,volume=-500,frames=43705,offset=0,
+                 active=42911,peak=30512,bits=16,rate=44100,channels=1),
+            dict(n=665,id=10,type='dispose',remainingFrames=0)]
+        valid['thief']=dict(click=631,button=32,probe=dict(direction=1,actor='0x26be1'),
+                            changes=[dict(n=611,source=1,count=2,menus=[1008]),
+                                     dict(n=635,source=0,count=3,menus=[1008]),
+                                     dict(n=648,source=0,count=3,menus=[1004]),
+                                     dict(n=682,source=0,count=3,menus=[1004,1011])])
+        self.assertEqual(thief_summary(valid)['after'],3)
+        for path,bad in [(('probe','direction'),0),(('probe','actor'),'0x32a15'),
+                         (('click',),636),(('button',),33),(('changes',0,'source'),0),
+                         (('changes',1,'count'),2),(('changes',2,'count'),4),
+                         (('changes',3,'menus'),[1004]),(('changes',3,'source'),1)]:
+            altered=deepcopy(valid)
+            row=altered['thief']
+            for k in path[:-1]:
+                row=row[k]
+            row[path[-1]]=bad
+            with self.subTest(path=path),self.assertRaises(ValueError):
+                thief_summary(altered)
+        gate['audio'][-1]['remainingFrames']=1
+        with self.assertRaises(ValueError):
+            thief_summary(valid)
+
+    def test_profile_is_scoped_to_the_activation_and_accounts_for_all_calls(self):
+        valid=sample()
+        profile=valid['containerProfile']=dict(activate=610,container=611,ms=500,waitMs=12,
+            waits=2,slices=31,period=128,samples='0x10000',distinct=5,blocks=[],pages=[],
+            calls=dict(total='0x10010',top=[dict(name='GetLastError',count='0x10000')],other=16))
+        self.assertEqual(container_summary(valid)['calls']['total'],65552)
+        for key,value in [('activate',605),('container',613),('waitMs',600),('slices',1)]:
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                container_summary(dict(valid,containerProfile=dict(profile,**{key:value})))
+        profile['calls']['other']=15
+        with self.assertRaises(ValueError):
+            container_summary(valid)

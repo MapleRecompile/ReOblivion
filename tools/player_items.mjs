@@ -115,7 +115,7 @@ export function playerEquipped(rt,item) {
 
 export function baseWeapon({view,guest},actor,id) {
   const word=p=>view.getUint32(p,true),base=actor && word(actor+0x1c);
-  if (!base || guest[base+4]!==0x23) throw Error('invalid NPC container');
+  if (!base || ![0x23,0x24].includes(guest[base+4])) throw Error('invalid actor container');
   const row=find(view,base+0x4c,p=>{
     const form=word(p) && word(word(p)+4);
     return form && guest[form+4]===0x21 && word(form+12)===id;

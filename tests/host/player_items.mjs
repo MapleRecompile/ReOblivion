@@ -135,6 +135,11 @@ put(item+12,0x47abf);
 guest[item+4]=0x21;
 assert.equal(baseWeapon(rt,player,0x47abf),item);
 assert.equal(baseWeapon(rt,player,0x66c44),0);
+guest[base+4]=0x24;
+assert.equal(baseWeapon(rt,player,0x47abf),item);
+guest[base+4]=0x21;
+assert.throws(()=>baseWeapon(rt,player,0x47abf),/invalid actor/);
+guest[base+4]=0x23;
 for (const bits of [0,4,8,16,24,32,255]) for (const index of [0,1]) {
   guest[instance+11]=index?0:bits;
   guest[instance+43]=index?bits:0;

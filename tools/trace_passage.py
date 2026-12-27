@@ -50,16 +50,22 @@ def write_tables(build,resume,folder):
     return path
 
 
-def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False):
+def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
+        thief=False,profile_container=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
+    require(breach or not (thief or profile_container),'container trace requires breach walk')
     require(not breach or restore_gear,'breach walk requires restored gear')
     if restore_gear:
         require(resume and not save_gear,'invalid restore mode')
         cmd.extend(['--trace-continue','--restore-gear'])
         if breach:
             cmd.append('--walk-breach')
+        if thief:
+            cmd.append('--take-thief')
+        if profile_container:
+            cmd.append('--profile-container')
     elif resume:
         cmd.extend(['--trace-continue','--walk-passage'])
         if follow:

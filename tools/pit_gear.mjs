@@ -41,7 +41,7 @@ function weaponName({view,guest},tile) {
   return 0;
 }
 
-export function gearTarget(rt,container,owned,probe) {
+export function gearTarget(rt,container,owned,probe,source=0x32a15) {
   const {view,guest}=rt,word=p=>view.getUint32(p,true);
   const root=word(word(0xabee6c)+(container?28:4));
   if (!root) return null;
@@ -50,7 +50,7 @@ export function gearTarget(rt,container,owned,probe) {
       word(menu+32)!==(container?1008:1002)) return null;
   // 0058E0F5: button 32 transfers in the direction selected at +64.
   if (probe && container) Object.assign(probe,{direction:guest[menu+0x64],actor:word(word(menu+0x44)+12)});
-  if (container && (!guest[menu+0x64] || word(menu+0x44)!==cellReference(rt,0x32a15))) return null;
+  if (container && (!guest[menu+0x64] || !word(menu+0x44) || word(menu+0x44)!==cellReference(rt,source))) return null;
   const rows=[];
   for (const tile of children(view,root)) {
     const id=trait(view,tile,0xfa8);

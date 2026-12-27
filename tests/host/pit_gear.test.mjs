@@ -34,7 +34,7 @@ function fixture(container) {
     p+=48;
   }
   guest.set(new TextEncoder().encode('Steel Shortsword'),0x4000);
-  return {guest,put,read:(owned=[])=>gearTarget({guest,view},container,owned)};
+  return {guest,put,read:(owned=[],source)=>gearTarget({guest,view},container,owned,undefined,source)};
 }
 
 test('take all requires the captain on the source side of the active container',()=>{
@@ -48,6 +48,17 @@ test('take all requires the captain on the source side of the active container',
   put(0x2244,0xa000);
   put(0x2800,0x2800);
   assert.throws(read,/menu tree/);
+});
+
+test('the thief and captain cannot substitute for one another on Take All',()=>{
+  const {read,put}=fixture(true);
+  assert.equal(read([],0x26be1),null);
+  put(0xa00c,0x26be1);
+  assert.equal(read(),null);
+  assert.equal(read([],0x26be1).id,32);
+  put(0x2244,0);
+  put(0x9048,0);
+  assert.equal(read([],0x26be1),null);
 });
 
 test('inventory choice requires a matching owned weapon and exact row label',()=>{

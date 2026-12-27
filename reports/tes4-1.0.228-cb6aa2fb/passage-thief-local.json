@@ -1,0 +1,134 @@
+{
+  "mode": "Node, simulated display, private second F5, 1.0.228",
+  "wasmSha256": "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
+  "gearRestore": {
+    "savedAt": 1886,
+    "rotationSwap": 2006,
+    "quicksaveReadBytes": 666753,
+    "playerWeapons": 2,
+    "equipped": "0x00047ABF",
+    "cg": 29,
+    "uninterruptedFinalStage": 30,
+    "loading": [
+      {
+        "swap": 1,
+        "cg": 29,
+        "mq": 28
+      },
+      {
+        "swap": 74,
+        "cg": 30,
+        "mq": 28
+      },
+      {
+        "swap": 120,
+        "cg": 30,
+        "mq": 28
+      }
+    ],
+    "restoredStages": [
+      30,
+      30,
+      30
+    ],
+    "mq": 28,
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28
+    ],
+    "deadCount": 2,
+    "kills": 2,
+    "maxPositionDelta": 0.13312,
+    "unchangedFiles": 4,
+    "sampledFrames": 850,
+    "nonSilentPlays": 60,
+    "musicPackets": 41,
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2650,
+      "samplePages": 62,
+      "peakPages": 9,
+      "peakAt": 722,
+      "peak60Pages": 17,
+      "peak60Start": 545,
+      "zeroDemandIntervals": 819
+    }
+  },
+  "reopened": {
+    "revisions": [
+      2,
+      2
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2612476,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  },
+  "breach": {
+    "start": 101,
+    "down": 107,
+    "up": 564,
+    "polls": 457,
+    "reached": [
+      130,
+      183,
+      259,
+      361,
+      471,
+      564
+    ],
+    "nonSilentOneShots": 35,
+    "finalPosition": [
+      1378.64,
+      3639.97,
+      -871.13
+    ],
+    "target": "0x00026BE1",
+    "range": 114,
+    "activate": 579,
+    "container": 580,
+    "effect": {
+      "n": 579,
+      "frames": 32594,
+      "active": 30232,
+      "peak": 23197,
+      "offset": 0,
+      "endedAt": 580,
+      "remainingFrames": 0,
+      "elapsedMs": 904.52
+    }
+  },
+  "thief": {
+    "click": 600,
+    "button": 32,
+    "dagger": "0x00047AC2",
+    "before": 0,
+    "after": 1,
+    "moved": 604,
+    "closed": 624,
+    "stage52": 722,
+    "effect": {
+      "n": 603,
+      "frames": 43705,
+      "active": 42911,
+      "peak": 30512,
+      "offset": 0,
+      "endedAt": 657,
+      "remainingFrames": 0,
+      "elapsedMs": 1003.93
+    }
+  }
+}

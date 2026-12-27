@@ -44,22 +44,82 @@ def breach_summary(build):
                 container=route['container'],effect=effect)
 
 
+def thief_summary(build):
+    route,thief=build['breach'],build['thief']
+    gate=build['playerResult']['gate']
+    rows=thief['changes']
+    click=thief.get('click',0)
+    probe=thief.get('probe',{})
+    require(rows and rows[0]['n']==route['container']<click and
+            all(a['n']<b['n'] for a,b in zip(rows,rows[1:])) and
+            thief.get('button')==32 and probe.get('direction')==1 and
+            number(probe.get('actor',0))==0x26be1,'wrong thief container or button')
+    # Changes are recorded on the first frame of each new state.
+    count=rows[0]['count']
+    moved=next((r['n'] for r in rows if r['source']==0),0)
+    closed=next((r['n'] for r in rows if 1008 not in r['menus']),0)
+    require(count>=0 and click<moved<=closed and
+            all((r['source'],r['count'])==((1,count) if r['n']<moved else (0,count+1))
+                and (1008 in r['menus'])==(r['n']<closed) for r in rows),
+            'incomplete thief dagger transfer')
+    prompt=next((s['n'] for s in gate['stages'] if s['mq']==52),0)
+    require(closed<=prompt and any(r['n']>=prompt and 1011 in r['menus'] for r in rows),
+            'missing stage 52 prompt')
+    effect=gear_sound(gate['audio'],click,closed,(43705,42911,30512))
+    return dict(click=click,button=32,dagger='0x00047AC2',before=count,after=count+1,
+                moved=moved,closed=closed,stage52=prompt,effect=effect)
+
+
+def container_summary(build):
+    profile,route=build['containerProfile'],build['breach']
+    require(profile['activate']==route['activate'] and profile['container']==route['container'] and
+            0<=profile['waitMs']<=profile['ms'] and profile['slices']>=profile['waits']>=0 and
+            number(profile['samples'])>0,'invalid container profile')
+    calls=profile['calls']
+    top=[dict(name=row['name'],count=number(row['count'])) for row in calls['top']]
+    require(number(calls['total'])==sum(row['count'] for row in top)+number(calls['other']),
+            'invalid container call counts')
+    return dict(activate=profile['activate'],container=profile['container'],
+                ms=round(profile['ms'],2),waitMs=round(profile['waitMs'],2),
+                waits=profile['waits'],slices=profile['slices'],period=profile['period'],
+                samples=number(profile['samples']),distinct=profile['distinct'],
+                blocks=profile['blocks'][:12],pages=profile['pages'][:12],
+                calls=dict(total=number(calls['total']),top=top,other=number(calls['other'])))
+
+
+def restore_report(previous,current,work,breach,thief,profile):
+    build=current['build']
+    report=dict(mode='Node, simulated display, private second F5, 1.0.228',
+                wasmSha256=build['wasmSha256'],gearRestore=gear_restore(previous,current,breach),
+                reopened=reopen(work,previous))
+    name='passage-gear-replay'
+    if breach:
+        report['breach']=breach_summary(build)
+        name='passage-breach'
+    if thief:
+        report['thief']=thief_summary(build)
+        name='passage-thief'
+    if profile:
+        report['containerProfile']=container_summary(build)
+        name+='-profile'
+    return name+'-local.json',report
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--walk-breach',action='store_true',help='walk through the broken wall toward the thief')
+    parser.add_argument('--take-thief',action='store_true',help='walk to the thief and use Take All')
+    parser.add_argument('--profile-container',action='store_true',help='sample blocks while opening the container')
     args=parser.parse_args()
+    walk=args.walk_breach or args.take_thief or args.profile_container
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
     with TemporaryDirectory(prefix='reoblivion-gear-') as work:
         previous=gear_checkpoint(ROOT/'build/passage-cache',work,ROOT/'build/post/oblivion.wasm')
-        current=run(work,True,REPORT if args.report else None,restore_gear=True,breach=args.walk_breach)
-        report=dict(mode='Node, simulated display, private second F5, 1.0.228',
-                    wasmSha256=current['build']['wasmSha256'],gearRestore=gear_restore(previous,current,args.walk_breach),
-                    reopened=reopen(work,previous))
-        if args.walk_breach:
-            report['breach']=breach_summary(current['build'])
+        current=run(work,True,REPORT if args.report else None,restore_gear=True,breach=walk,
+                    thief=args.take_thief,profile_container=args.profile_container)
+        name,report=restore_report(previous,current,work,walk,args.take_thief,args.profile_container)
         if args.report:
-            name='passage-breach-local.json' if args.walk_breach else 'passage-gear-replay-local.json'
             (REPORT/name).write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report))
 

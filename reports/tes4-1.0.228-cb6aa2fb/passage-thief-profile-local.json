@@ -1,0 +1,299 @@
+{
+  "mode": "Node, simulated display, private second F5, 1.0.228",
+  "wasmSha256": "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
+  "gearRestore": {
+    "savedAt": 1886,
+    "rotationSwap": 2006,
+    "quicksaveReadBytes": 666753,
+    "playerWeapons": 2,
+    "equipped": "0x00047ABF",
+    "cg": 29,
+    "uninterruptedFinalStage": 30,
+    "loading": [
+      {
+        "swap": 1,
+        "cg": 29,
+        "mq": 28
+      },
+      {
+        "swap": 67,
+        "cg": 30,
+        "mq": 28
+      },
+      {
+        "swap": 120,
+        "cg": 30,
+        "mq": 28
+      }
+    ],
+    "restoredStages": [
+      30,
+      30,
+      30
+    ],
+    "mq": 28,
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28
+    ],
+    "deadCount": 2,
+    "kills": 2,
+    "maxPositionDelta": 0.10461,
+    "unchangedFiles": 4,
+    "sampledFrames": 850,
+    "nonSilentPlays": 61,
+    "musicPackets": 37,
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2643,
+      "samplePages": 53,
+      "peakPages": 9,
+      "peakAt": 565,
+      "peak60Pages": 15,
+      "peak60Start": 465,
+      "zeroDemandIntervals": 823
+    }
+  },
+  "reopened": {
+    "revisions": [
+      2,
+      2
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2612476,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  },
+  "breach": {
+    "start": 101,
+    "down": 107,
+    "up": 456,
+    "polls": 349,
+    "reached": [
+      127,
+      167,
+      221,
+      308,
+      395,
+      456
+    ],
+    "nonSilentOneShots": 35,
+    "finalPosition": [
+      1379.34,
+      3643.42,
+      -871.0
+    ],
+    "target": "0x00026BE1",
+    "range": 110,
+    "activate": 471,
+    "container": 472,
+    "effect": {
+      "n": 471,
+      "frames": 32594,
+      "active": 30232,
+      "peak": 23197,
+      "offset": 0,
+      "endedAt": 472,
+      "remainingFrames": 0,
+      "elapsedMs": 1953.02
+    }
+  },
+  "thief": {
+    "click": 492,
+    "button": 32,
+    "dagger": "0x00047AC2",
+    "before": 0,
+    "after": 1,
+    "moved": 496,
+    "closed": 506,
+    "stage52": 565,
+    "effect": {
+      "n": 495,
+      "frames": 43705,
+      "active": 42911,
+      "peak": 30512,
+      "offset": 0,
+      "endedAt": 523,
+      "remainingFrames": 0,
+      "elapsedMs": 1038.87
+    }
+  },
+  "containerProfile": {
+    "activate": 471,
+    "container": 472,
+    "ms": 1819.13,
+    "waitMs": 64.8,
+    "waits": 68,
+    "slices": 907,
+    "period": 128,
+    "samples": 179485,
+    "distinct": 5359,
+    "blocks": [
+      {
+        "pc": "0x9694f0",
+        "count": 5001
+      },
+      {
+        "pc": "0x9694f4",
+        "count": 4831
+      },
+      {
+        "pc": "0x96809d",
+        "count": 3766
+      },
+      {
+        "pc": "0x9680a4",
+        "count": 3761
+      },
+      {
+        "pc": "0x96804e",
+        "count": 3744
+      },
+      {
+        "pc": "0x968038",
+        "count": 3723
+      },
+      {
+        "pc": "0x968040",
+        "count": 3668
+      },
+      {
+        "pc": "0x57c0d6",
+        "count": 3437
+      },
+      {
+        "pc": "0x714c37",
+        "count": 2262
+      },
+      {
+        "pc": "0x714c3b",
+        "count": 2220
+      },
+      {
+        "pc": "0x960eac",
+        "count": 2068
+      },
+      {
+        "pc": "0x960e9b",
+        "count": 2063
+      }
+    ],
+    "pages": [
+      {
+        "pc": "0x968000",
+        "count": 24638
+      },
+      {
+        "pc": "0x969000",
+        "count": 17829
+      },
+      {
+        "pc": "0x401000",
+        "count": 17326
+      },
+      {
+        "pc": "0x57c000",
+        "count": 16833
+      },
+      {
+        "pc": "0x960000",
+        "count": 13227
+      },
+      {
+        "pc": "0x402000",
+        "count": 11164
+      },
+      {
+        "pc": "0x961000",
+        "count": 10885
+      },
+      {
+        "pc": "0x578000",
+        "count": 8228
+      },
+      {
+        "pc": "0x582000",
+        "count": 8002
+      },
+      {
+        "pc": "0x57f000",
+        "count": 6807
+      },
+      {
+        "pc": "0x7a1000",
+        "count": 6791
+      },
+      {
+        "pc": "0x714000",
+        "count": 4501
+      }
+    ],
+    "calls": {
+      "total": 1711750,
+      "top": [
+        {
+          "name": "kernel32.dll!GetLastError",
+          "count": 477872
+        },
+        {
+          "name": "kernel32.dll!SetLastError",
+          "count": 477872
+        },
+        {
+          "name": "kernel32.dll!TlsGetValue",
+          "count": 477872
+        },
+        {
+          "name": "kernel32.dll!LeaveCriticalSection",
+          "count": 100076
+        },
+        {
+          "name": "kernel32.dll!EnterCriticalSection",
+          "count": 100075
+        },
+        {
+          "name": "kernel32.dll!InterlockedIncrement",
+          "count": 37997
+        },
+        {
+          "name": "kernel32.dll!InterlockedDecrement",
+          "count": 30588
+        },
+        {
+          "name": "kernel32.dll!GetCurrentThreadId",
+          "count": 4078
+        },
+        {
+          "name": "kernel32.dll!InitializeCriticalSection",
+          "count": 940
+        },
+        {
+          "name": "@com!IDirect3DDevice9#94.SetVertexShaderConstantF",
+          "count": 696
+        },
+        {
+          "name": "@com!IDirect3DDevice9#109.SetPixelShaderConstantF",
+          "count": 238
+        },
+        {
+          "name": "@com!IDirect3DDevice9#69.SetSamplerState",
+          "count": 220
+        }
+      ],
+      "other": 3226
+    }
+  }
+}

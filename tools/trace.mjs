@@ -132,7 +132,10 @@ if ((saveGear && !walk?.gear) || (restoreGear && (!passage || !resume || walk)))
   throw Error('expected --save-gear with --pit-gear or --restore-gear with passive Continue');
 const gearCheck=saveGear || restoreGear?(await import('./gear_checkpoint.mjs')).gearCheckpoint(restoreGear):null;
 if (gearCheck) build.gearCheck=gearCheck.record;
-const breach=process.argv.includes('--walk-breach')?(await import('./breach_input.mjs')).breachWalk():null;
+const thief=process.argv.includes('--take-thief')?(await import('./thief_input.mjs')).searchThief():null;
+const breach=process.argv.includes('--walk-breach')?(await import('./breach_input.mjs')).breachWalk(thief):null;
+if (thief && !breach) throw Error('--take-thief requires --walk-breach');
+if (thief) build.thief=thief.record;
 if (breach && !restoreGear) throw Error('--walk-breach requires --restore-gear');
 if (breach) build.breach=breach.record;
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
@@ -160,9 +163,12 @@ if (newGame) {
   if (!gate || noWorldFX) services.push(newGame.provider);
   build.newGame=newGame.result;
 }
-const sampler=profileScene?(await import('./perf/scene_blocks.mjs')).sceneBlocks(w):null;
+const profileContainer=process.argv.includes('--profile-container');
+if (profileContainer && !breach) throw Error('--profile-container requires --walk-breach');
+let windowStart,waitMs=0,waits=0,slices=0;
+const sampler=profileScene || profileContainer?(await import('./perf/scene_blocks.mjs')).sceneBlocks(w):null;
 let sampling,sceneCalls;
-const driver=profileScene?{...w,run:n=>sampling?sampler.run(n):newGame.driver.run(n)}:newGame?.driver??w;
+const driver=sampler?{...w,run:n=>sampling?sampler.run(n):newGame.driver.run(n)}:newGame?.driver??w;
 if (escort) {
   const music=build.music={events:[],packets:0,bytes:0};
   gate.soundProfile.music=({type,id,bytes,size})=>{
@@ -362,6 +368,19 @@ if (forms || process.argv.includes('--mock-renderer')) {
         if (player) {
           if (restoreGear && index<=120) gearCheck.loading(runtime,index);
           player.present(runtime,index);
+          if (profileContainer && !build.containerProfile) {
+            const {activate,container}=breach.record;
+            if (activate && !sampling) {
+              sceneCalls=runtime.stats().calls;
+              sampling=true;
+              windowStart=performance.now();
+            }
+            if (container && sampling) {
+              sampling=false;
+              build.containerProfile={ms:performance.now()-windowStart,waitMs,waits,slices,
+                activate,container,draws,...sampler.snapshot(),calls:hostCalls(sceneCalls,runtime.stats().calls)};
+            }
+          }
           if (pitVoiceReads && gate.stages.at(-1)?.cg>=28) pitFrame=index-player.quest.controlsAt;
           if (tableProbe && passage) {
             const stage=gate.stages.at(-1);
@@ -500,7 +519,13 @@ for (let slice=0;slice<sliceLimit;slice++) {
     pages.startDemand();
     newGame.continueRun({noWorldFX});
   }
-  if (stop.reason==='io') { await stop.ready; continue; }
+  if (profileContainer && sampling) slices++;
+  if (stop.reason==='io') {
+    const begin=profileContainer && sampling?performance.now():null;
+    await stop.ready;
+    if (begin!==null) {waitMs+=performance.now()-begin;waits++;}
+    continue;
+  }
   if (!['budget','call-budget'].includes(stop.reason)) break;
   await new Promise(resolve=>setImmediate(resolve));
 }
