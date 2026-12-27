@@ -13,7 +13,7 @@ export function display(device,canvas,{batch=true}={}) {
   // Preserve queue order when the guest mutates a resource that is still
   // referenced by an unsubmitted render pass.
   const flush=resource=>programs?.flush(resource);
-  const release=row=>{row?.color?.destroy();row?.depth?.destroy();};
+  const release=row=>{row?.color?.destroy();row?.depth?.destroy();row?.cubeDepth?.destroy();};
   device.lost.then(()=>{lost=true;});
   const configure=(width,height)=>{
     canvas.width=width;
@@ -66,6 +66,18 @@ export function display(device,canvas,{batch=true}={}) {
     current=candidate;
     return 0;
   }
+  // WebGPU requires equal attachment sizes. The D3D device only
+  // authorizes this scratch view after a full depth/stencil clear.
+  function attachments(color) {
+    if (color?.face===undefined || color.width!==256 || color.height!==256 ||
+        (current.width===256 && current.height===256)) return current;
+    if (!current.cubeDepth) {
+      current.cubeDepth=device.createTexture({size:[256,256],format:depthFormat,
+        usage:GPUTextureUsage.RENDER_ATTACHMENT});
+      current.faceTarget={width:256,height:256,dsv:current.cubeDepth.createView()};
+    }
+    return current.faceTarget;
+  }
   function clear(flags,argb,z,stencil,color) {
     flush();
     const desc={colorAttachments:[]};
@@ -75,7 +87,7 @@ export function display(device,canvas,{batch=true}={}) {
       desc.colorAttachments.push({view,loadOp:'clear',storeOp:'store',
         clearValue:[((argb>>>16)&255)/255,((argb>>>8)&255)/255,(argb&255)/255,alpha]});
     }
-    if (flags&6) desc.depthStencilAttachment={view:current.dsv,
+    if (flags&6) desc.depthStencilAttachment={view:attachments(color).dsv,
       depthLoadOp:flags&2?'clear':'load',depthClearValue:flags&2?z:1,depthStoreOp:'store',
       stencilLoadOp:flags&4?'clear':'load',stencilClearValue:stencil&255,stencilStoreOp:'store'};
     const encoder=device.createCommandEncoder();
@@ -134,7 +146,7 @@ export function display(device,canvas,{batch=true}={}) {
   function drawIndexed(packet,query) {
     flush();
     fixed??=fixedRenderer(device);
-    return fixed.draw(current,packet,query);
+    return fixed.draw(attachments(packet.color),packet,query);
   }
   function close() {
     fixed?.close();
@@ -148,6 +160,6 @@ export function display(device,canvas,{batch=true}={}) {
   }
   return {resize,clear,present,close,drawIndexed,drawProgrammable(packet) {
     programs??=programRenderer(device,{batch});
-    return programs.draw(current,this.shaders.translator,packet);
+    return programs.draw(packet.depth===false?current:attachments(packet.color),this.shaders.translator,packet);
   },flush,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
 }

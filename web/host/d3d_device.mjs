@@ -88,7 +88,12 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     if (!params) return invalid;
     const resize=target.resize(params[0],params[1]);
     if (resize!==0) return resize;
-    let scene=false,swap=0,color,depth=true;
+    let scene=false,swap=0,color,depth=true,cubeDepth;
+    // Only reuse the small attachment within a face whose depth and
+    // stencil were both cleared. Larger/partial combinations stay gated.
+    const small=()=>color && (color.width!==params[0] || color.height!==params[1]);
+    const cubeFace=()=>color?.face!==undefined && color.width===256 && color.height===256 &&
+      !color.mip && params[0]>=256 && params[1]>=256;
     state=deviceState(com,params[0],params[1]);
     // Each implicit attachment has one live COM view while externally held.
     // Device and swap-chain queries for the back buffer alias that same view.
@@ -120,6 +125,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       // reference only for a bound texture level, including across rebinds.
       if (next) retain(ptr);
       const previous=color;
+      if (next!==color) cubeDepth=undefined;
       color=next;
       state.resetViewport(next?.width??params[0],next?.height??params[1]);
       if (previous) drop(previous.ptr);
@@ -161,7 +167,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'DrawIndexedPrimitive':
           if (!scene) return invalid;
           if (target.lost()) return lost;
-          if (depth && color && (color.width!==params[0] || color.height!==params[1]))
+          if (depth && small() && cubeDepth!==color)
             return {pending:'D3D9 depth draw extent'};
           if (shaders.bound.vs || shaders.bound.ps) {
             if (!target.drawProgrammable || !shaders.bound.vs || !shaders.bound.ps || !declarations.elements())
@@ -200,6 +206,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'SetDepthStencilSurface':
           if (a && a!==attachments[1]) return invalid;
           if (target.lost()) return lost;
+          if (!a) cubeDepth=undefined;
           depth=!!a;
           return 0;
         case 'GetDepthStencilSurface':
@@ -254,10 +261,12 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if ((c&6) && !depth) return invalid;
           if (coverage==='empty') return target.lost()?lost:0;
           if (coverage==='partial') return {pending:'D3D9 partial clear'};
-          if ((c&6) && color && (color.width!==params[0] || color.height!==params[1]))
+          if ((c&6) && small() && cubeDepth!==color && !(cubeFace() && (c&6)===6))
             return {pending:'D3D9 depth clear extent'};
           if (target.lost()) return lost;
-          return color?target.clear(c,d,z,f,color):target.clear(c,d,z,f);
+          const result=color?target.clear(c,d,z,f,color):target.clear(c,d,z,f);
+          if (!result && (c&6)===6 && small()) cubeDepth=color;
+          return result;
         }
         default: return state.call(method,a,b,c,frame);
       }

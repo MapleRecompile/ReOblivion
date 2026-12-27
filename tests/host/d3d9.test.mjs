@@ -1411,6 +1411,22 @@ test('cube render textures expose separate face/mip surfaces and share owner lif
     faces.push(ptr);
   }
   assert.equal(new Set(faces).size,12);
+  assert.equal(dev(18,0,0,0,out+16),0);
+  const clear=flags=>dev(43,0,0,flags,0x30f1d,0x3f800000,0);
+  const seen=[];
+  target.clear=(flags,argb,z,stencil,surface)=>{seen.push([flags,surface.face]);return 0;};
+  assert.equal(dev(37,0,faces[0]),0);
+  assert.match(clear(2).pending,/depth clear extent/);
+  assert.equal(clear(7),0);
+  assert.equal(clear(2),0);
+  assert.equal(dev(37,0,faces[2]),0);
+  assert.match(clear(4).pending,/depth clear extent/);
+  assert.equal(clear(6),0);
+  assert.equal(dev(37,0,faces[1]),0);
+  assert.match(clear(7).pending,/depth clear extent/);
+  assert.deepEqual(seen,[[7,0],[2,0],[6,1]]);
+  assert.equal(dev(37,0,get(out+16)),0);
+  call(get(out+16),2,[]);
   put(out+8,42);
   for (const args of [[6,0],[0,2]]) assert.equal(call(cube,18,[...args,out+8]),invalid);
   assert.equal(get(out+8),42);

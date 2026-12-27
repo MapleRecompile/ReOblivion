@@ -30,6 +30,26 @@ export async function verifyDisplay() {
       if (pixel!==0xff000000+color) throw Error('BGRA mismatch '+pixel.toString(16));
       samples.push([w,h,pixel.toString(16)]);
       if (w===640) {
+        const cube={...textureLayout(256,256,1,21),cube:true};
+        await target.createRenderTexture(cube).ready;
+        const rt=target.createRenderTexture(cube),mainDepth=target.depthView();
+        try {
+          for (const face of [0,5]) {
+            const view={texture:rt.texture,width:256,height:256,mip:0,face};
+            target.clear(7,0x030f1d+face,1,0,view);
+            target.clear(2,0,0.5,0,view);
+          }
+          const enc=device.createCommandEncoder();
+          for (const [i,face] of [0,5].entries())
+            enc.copyTextureToBuffer({texture:rt.texture,origin:[255,255,face]},
+              {buffer:output,offset:i*256,bytesPerRow:256},[1,1]);
+          device.queue.submit([enc.finish()]);
+          await output.mapAsync(GPUMapMode.READ);
+          const data=new DataView(output.getMappedRange());
+          if (data.getUint32(0,true)!==0x030f1d || data.getUint32(256,true)!==0x030f22 ||
+              target.depthView()!==mainDepth) throw Error('cube depth or color alias');
+          output.unmap();
+        } finally { rt.destroy(); }
         for (const format of [21,22,32,33]) {
           const layout=textureLayout(w,h,1,format);
           const pending=target.createRenderTexture(layout);
