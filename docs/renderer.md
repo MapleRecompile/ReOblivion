@@ -747,8 +747,22 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 
 [角色物理代理测试](../tests/host/character_proxy.mjs)经 00A41CC8 的第 2 号槽更新空接触集合。偏移 8 处的刚体监听器移除时保留空位，偏移 12 处的碰撞监听器移除时压紧列表。重复操作须保留其他监听器并恢复临时分配游标。该用例不覆盖完整角色移动。
 
-### 当前停止点
+### 角色代理构建的停止点
 
 角色代理构建含 373,910 个基本块、338 个分派单元。[模拟加载](../reports/tes4-1.0.228-cb6aa2fb/character-proxy-local-trace.json)从 213 次呈现推进到 319 次，7 次表面复制均有源和目标，无分配失败记录。线程 1 在 00754E7C 调用监听器表 00A3D0FC 偏移 8 的 00719F50，返回点 00754E7F。
 
 [同一 Wasm 的 Chrome WebGPU 测试](../reports/tes4-1.0.228-cb6aa2fb/character-proxy-streamed.json)以本地 HTTP 分块读取资源，检查了前 16 个加载帧。单次 Range 最大 128 KiB，加载阶段到达 10,883,423 B，100 ms 窗口峰值 348,672 B，1 s 窗口峰值 2,094,592 B。这是本地加载测试，不能据此推断公网 R2 表现或游玩帧率。
+
+### 角色接触、状态切换和最近接触点
+
+[监听器测试](../tests/host/character_proxy.mjs)通过 00A3D0FC 的槽 2、3 检查接触进入和离开。只比较过滤字段的低 6 位，层号 0x14 会增加计数，移除时零值不会下溢。[模拟加载](../reports/tes4-1.0.228-cb6aa2fb/proxy-contacts-local-trace.json)随后到达控制器 0072083C 的状态分派。[同版本 Chrome 记录](../reports/tes4-1.0.228-cb6aa2fb/proxy-contacts-streamed.json)保留了 16 帧及网络到达量。
+
+[控制器测试](../tests/host/controller_state.mjs)覆盖状态 0、1、2、4、5、6 的编号。状态 0 在控制器偏移 0x1F4 的 0x100 位清零时切换到状态 2，将待处理状态重设为 11。测试给状态 2 安装计数回调，检查它收到控制器对象且只调用一次。完整状态 2 的运动仍待验证。
+
+[状态 0 模拟加载](../reports/tes4-1.0.228-cb6aa2fb/controller-entry-local-trace.json)在 007EB879 调用表 00A4DC70 偏移 4 的 008329B0。[接触点测试](../tests/host/closest_point.mjs)检查第一个结果、距离减小、相等、增大、负值和 NaN。接受记录时两个 16 B 向量一起复制，阈值与距离同步更新。
+
+### 当前停止点
+
+最近接触点构建的 374,415 个基本块分布在 338 个分派单元。[模拟加载](../reports/tes4-1.0.228-cb6aa2fb/closest-point-local-trace.json)使用原版 1.0.228 和 Check.esp，禁用部分世界特效。呈现计数从 212 增至 316，7 次表面复制都有有效源和目标，未记录纹理分配失败。线程 1 到达 00828C57，经表 00A483C4 偏移 4 调用 007A2BA0，返回点 00828C5A。下一步要核对该表在 007A28FA、007A2972 的两处引用及传入的接触记录。
+
+[同一 Wasm 的 Chrome WebGPU 测试](../reports/tes4-1.0.228-cb6aa2fb/closest-point-streamed.json)验证了前 16 个加载帧。使用本地 HTTP，单次 Range 最大 128 KiB。加载阶段 7,363 ms 内到达 11,145,567 B，100 ms 窗口峰值 320 KiB，1 s 窗口峰值 2,118,144 B。模拟呈现计数与浏览器加载样本不能用于计算实际游玩帧率，也不能替代公网 R2 测试。

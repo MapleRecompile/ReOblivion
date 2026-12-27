@@ -17,7 +17,8 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('malleable', True, True), ('phantom', True, True),
                                      ('overlap', True, True), ('mopp', True, True), ('queries', True, True),
                                      ('bc3', True, True), ('texture-reserve', True, True),
-                                     ('character-proxy', True, True)]:
+                                     ('character-proxy', True, True), ('proxy-contacts', True, True),
+                                     ('closest-point', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -90,18 +91,21 @@ class LoadingTraceTests(unittest.TestCase):
                              {'kernel32.dll!'+s for s in ('GetLastError','SetLastError','TlsGetValue')})
 
     def test_character_listener_loading(self):
-        for stage, pc, ret, base in [
-            ('contact-release', '0x754b30', '0x754ad4', '0xa41cc8'),
-            ('character-proxy', '0x719f50', '0x754e7f', '0xa3d0fc'),
+        for stage, pc, ret, base, offset in [
+            ('contact-release', '0x754b30', '0x754ad4', '0xa41cc8', 8),
+            ('character-proxy', '0x719f50', '0x754e7f', '0xa3d0fc', 8),
+            ('proxy-contacts', '0x7a4030', '0x72083f', '0xa484c4', 24),
+            ('controller-entry', '0x8329b0', '0x7eb87c', '0xa4dc70', 4),
+            ('closest-point', '0x7a2ba0', '0x828c5a', '0xa483c4', 4),
         ]:
             with self.subTest(stage=stage):
                 report = json.loads((REPORT / f'{stage}-local-trace.json').read_bytes())
-                if stage == 'character-proxy':
+                if stage in ('character-proxy', 'proxy-contacts', 'closest-point'):
                     self.assertEqual(report['wasmSha256'], recorded(stage)['engine']['wasmSha256'])
                 stop = report['stop']
                 self.assertEqual((stop['thread'], stop['pc'], stop['returnPC']), (1, pc, ret))
                 slot = stop['candidates'][0]
-                self.assertEqual((slot['base'], slot['offset']), (base, 8))
+                self.assertEqual((slot['base'], slot['offset']), (base, offset))
                 self.assertEqual((stop['copies'], len(stop['reads'])), (7, 7))
                 self.assertTrue(all(r['source'] and r['destination'] and not r['result']
                                     for r in stop['reads']))
