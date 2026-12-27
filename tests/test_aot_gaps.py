@@ -271,6 +271,25 @@ class GapScan(unittest.TestCase):
                 data[at]^=1
                 with self.assertRaises(ValueError):
                     extend_virtuals(SimpleNamespace(data=data,md=image.md),None,seed,ins)
+        from tools.analyze.aot_virtuals import havok_deleting, havok_releases_batch
+        batch=next(b for b in json.loads((pe.CONFIG/'post-window.json').read_bytes())
+                   if b['kind']=='havok-deleting-batch')
+        releases=havok_releases_batch(image,batch,ins)
+        self.assertEqual(len(releases),38)
+        self.assertFalse(set(releases)-set(starts))
+        with self.assertRaises(ValueError):
+            havok_releases_batch(image,batch,lambda p:('nop',''))
+        with self.assertRaises(ValueError):
+            havok_releases_batch(image,{**batch,'sha256':'0'*64},ins)
+        for table,kind in [(0x64b138,'child'),(0x64850c,'cleanup'),(0x640288,'leaf')]:
+            info=havok_deleting(image,table)
+            self.assertEqual(info['kind'],kind)
+            entry=int.from_bytes(image.data[table:table+4],'little')-pe.BASE
+            for at in (table,entry,entry+info['length']-2,entry+info['length']-7):
+                data=bytearray(image.data)
+                data[at]^=1
+                with self.subTest(at=at):
+                    self.assertIsNone(havok_deleting(SimpleNamespace(data=data,md=image.md),table))
         self.assertEqual(len(methods),27)
         self.assertFalse(methods-set(starts))
 

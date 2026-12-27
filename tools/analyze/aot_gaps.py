@@ -500,6 +500,7 @@ def virtual_preflight(image,rows,report):
     """Walk each unique candidate alone, keeping weaker evidence separate."""
     from tools.analyze.cfg import Graph, INTERIOR
     from tools.analyze.evidence import throw_helper
+    from tools.analyze.aot_virtuals import havok_deleting
 
     class Trial(Graph):
         def add(self,target,kind,source):
@@ -542,6 +543,15 @@ def virtual_preflight(image,rows,report):
             item['result']='review-rtti' if strong else 'review-table'
             if not strong and any(t.get('deletingDestructor') for t,_ in refs):
                 item['result']='review-destructor'
+            for t,e in refs:
+                if e['slot'] or not t['stores'] or len(t['missing'])>=t.get('slots',0):
+                    continue
+                match=havok_deleting(image,number(t['table'])-BASE)
+                if match:
+                    item['havokRelease']=dict(table=t['table'],**match)
+                    if not strong:
+                        item['result']='review-havok-release'
+                    break
     report['virtualPreflight']=trials
     report['totals']['virtualPreflight']=dict(Counter(t['result'] for t in trials))
 
@@ -720,6 +730,7 @@ def main():
                               dict(missing=len(s['missing'])) for s in report['switches'] if s['missing']]
     brief['unboundWithSites']=[r['symbol'] for r in host['unbound'] if r['sites']]
     if args.virtual:
+        brief['havokReleaseReview']=[t['target'] for t in report['virtualPreflight'] if 'havokRelease' in t]
         brief['virtualReview']=[t['target'] for t in report['virtualPreflight'] if t['result']=='review-rtti']
     if report.get('observedTables'):
         brief['observedTables']=report['observedTables'][:8]

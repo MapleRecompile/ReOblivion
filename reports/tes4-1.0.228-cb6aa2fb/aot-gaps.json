@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "babd2c4b7cc8c4268b6eadee643427a6c9cbbedea2efc6ac6ff1e2f6aed3aba9",
+  "sourceMapSha256": "10bd35eeb4bb04565e715411caa033e09fca60e621e4f492c644424a6974e855",
   "totals": {
-    "blocks": 411560,
+    "blocks": 412117,
     "directEdgeGaps": 0,
-    "indirectSites": 29983,
+    "indirectSites": 30063,
     "traps": 10,
     "resumableCpuQueries": 445,
     "guardedSwitchesWithGaps": 0,
@@ -14,8 +14,8 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
-    "tablesWithGaps": 421,
-    "missingVirtualCandidates": 1089,
+    "tablesWithGaps": 400,
+    "missingVirtualCandidates": 1052,
     "unboundImports": 85,
     "unboundImportsWithSites": 54,
     "history": {
@@ -28,7 +28,7 @@
       "review-rtti": 2,
       "inside-instruction": 10,
       "split-required": 1,
-      "review-table": 1074,
+      "review-table": 1037,
       "review-code": 1,
       "conflict": 1
     },
@@ -693,7 +693,7 @@
       ]
     }
   ],
-  "wasmSha256": "123a6ca0a5ae4558b539a7c39334c2395359a089cf2e6f515d9e96cbf54e7d83",
+  "wasmSha256": "13db42511b4979904a30bfe6741ebec87c8880115f1facdb979126eb0293fec1",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -958,16 +958,6 @@
       "slots": 12,
       "missing": [
         {
-          "slot": 0,
-          "target": "0x007C8D60",
-          "status": "missing"
-        },
-        {
-          "slot": 4,
-          "target": "0x007C4E10",
-          "status": "missing"
-        },
-        {
           "slot": 6,
           "target": "0x0074C080",
           "status": "missing"
@@ -1157,6 +1147,7 @@
     "d3dx9_27.dll!D3DXPlaneNormalize",
     "ole32.dll!CoCreateInstance"
   ],
+  "havokReleaseReview": [],
   "virtualReview": [
     "0x004BB410",
     "0x004BC580"

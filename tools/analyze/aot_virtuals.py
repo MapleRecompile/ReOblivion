@@ -314,3 +314,72 @@ def array_destructors(image,ins):
                         (op=='mov' and 'ptr [esp + ' in s),'unverified array destructor setup')
         require(target in entries,'missing array destructor call')
     return entries
+
+
+def havok_deleting(image,table):
+    """Recognize slot zero only for three complete Havok release sequences."""
+    if not inside(RDATA,table,8) or table%4:
+        return
+    entry=word(image.data,table)-BASE
+    if entry%16 or not inside(TEXT,entry,96) or not inside(TEXT,word(image.data,table+4)-BASE):
+        return
+    ops=[]
+    pcs=[]
+    for pc,n,m,s in image.md.disasm_lite(image.data[entry:entry+96],entry+BASE):
+        pcs.append(pc)
+        ops.append((m,s))
+        if m in ('ret','int3'):
+            break
+    if len(ops) not in (15,25,27):
+        return
+    size,vt=('eax','edx') if len(ops)>15 else ('edx','eax')
+    category=ops[-7][1]
+    if not re.fullmatch(r'(?:[1-9]|0x[0-9a-f]+)',category) or int(category,0)>0x3f:
+        return
+    if ops[-11:]!=[
+            ('je',hex(pcs[-3])),('movzx',f'{size}, word ptr [esi + 4]'),
+            ('mov','ecx, dword ptr [0xb49468]'),('mov',f'{vt}, dword ptr [ecx]'),
+            ('push',category),('push',size),('push','esi'),('call',f'dword ptr [{vt} + 0x14]'),
+            ('mov','eax, esi'),('pop','esi'),('ret','4')]:
+        return
+    prologue=[('push','esi'),('mov','esi, ecx')]
+    flag=('test','byte ptr [esp + 8], 1')
+    base=('mov','dword ptr [esi], 0xa01ce4')
+    if ops[:-11]==[('test','byte ptr [esp + 4], 1'),*prologue,base]:
+        kind='leaf'
+    elif len(ops)==15:
+        if (ops[:2]!=prologue or ops[3]!=flag or ops[2][0]!='call' or
+                not re.fullmatch(r'0x[0-9a-f]+',ops[2][1]) or not inside(TEXT,int(ops[2][1],16)-BASE)):
+            return
+        kind='cleanup'
+    else:
+        done=hex(pcs[-13])
+        nullable=len(ops)==27
+        offset=ops[2][1]
+        if not re.fullmatch(r'ecx, dword ptr \[esi \+ (?:8|0xc|0x10)\]',offset):
+            return
+        if ops[:-11]!=[*prologue,('mov',offset),*([('test','ecx, ecx')] if nullable else []),
+                ('mov',f'dword ptr [esi], {table+BASE:#x}'),*([('je',done)] if nullable else []),
+                ('cmp','word ptr [ecx + 4], 0'),('je',done),('dec','word ptr [ecx + 6]'),
+                ('cmp','word ptr [ecx + 6], 0'),('jne',done),('mov','eax, dword ptr [ecx]'),
+                ('push','1'),('call','dword ptr [eax]'),flag,base]:
+            return
+        kind='child'
+    return dict(kind=kind,category=int(category,0),length=pcs[-1]+n-(entry+BASE))
+
+
+def havok_releases_batch(image,seed,ins):
+    digest=hashlib.sha256()
+    entries={}
+    for table,store in seed['tables']:
+        t,p=int(table,16)-BASE,int(store,16)-BASE
+        info=havok_deleting(image,t)
+        require(info and ins(p)[0]=='mov' and re.fullmatch(
+            r'dword ptr \[e\w\w\], '+hex(t+BASE),ins(p)[1]),'bad Havok release table')
+        entry=word(image.data,t)-BASE
+        require(entry not in entries,'duplicate Havok release')
+        digest.update(struct.pack('<III',t,p,entry))
+        digest.update(image.data[entry:entry+info['length']])
+        entries[entry]=p
+    require(entries and digest.hexdigest()==seed['sha256'],'Havok release batch changed')
+    return entries
