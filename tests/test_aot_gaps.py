@@ -62,18 +62,25 @@ class GapScan(unittest.TestCase):
         mapping=json.loads((pe.ROOT/'generated/post/source-map.json').read_bytes())
         starts=sorted(int(k,16) for k in mapping)
         ins=original_instructions(image,starts,mapping)
-        seed=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_bytes())
-                  if r['kind']=='reviewed-switch-batch')
-        batch=[verify(image,int(a,16),int(b,16),ins) for a,b in seed['guardsAndSites']]
-        self.assertEqual(fingerprint(image,batch),seed['sha256'])
+        batch=[]
+        for seed in json.loads((pe.CONFIG/'post-window.json').read_bytes()):
+            if seed['kind']=='reviewed-switch-batch':
+                group=[verify(image,int(a,16),int(b,16),ins) for a,b in seed['guardsAndSites']]
+                self.assertEqual(fingerprint(image,group),seed['sha256'])
+                batch.extend(group)
         targets={t for row,_ in batch for t in row['targets']}
-        self.assertEqual(len(targets),755)
+        self.assertEqual(len(targets),865)
+        from tools.analyze.aot_switches import fixed_index_edge
+        fixed_index_edge(ins,mapping)
+        for changed in (0x2ac8,0x2acd,0x2ab5,0x2aba):
+            with self.assertRaises(ValueError):
+                fixed_index_edge(lambda r: ('mov','eax, 12') if r==changed else ins(r),mapping)
         self.assertFalse(targets-set(starts))
         for addr in [batch[0][0]['guard'],batch[0][0]['table'],batch[-1][0]['site'],
                      next(row['byteMap'] for row,_ in batch if row['byteMap'])]:
             data=bytearray(image.data)
             data[addr]^=1
-            self.assertNotEqual(fingerprint(SimpleNamespace(data=data),batch),seed['sha256'])
+            self.assertNotEqual(fingerprint(SimpleNamespace(data=data),batch),fingerprint(image,batch))
 
     def test_preflight_does_not_promote_splits_or_bypassed_guards(self):
         from tools.analyze.aot_gaps import preflight

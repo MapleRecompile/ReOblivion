@@ -2268,5 +2268,68 @@
       ]
     ],
     "sha256": "20111e6d902957618787d934aa76810a663ad0c42845c3781a9a92e659b14581"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "After the first batch, verify shared instruction boundaries and the constant index 7 path into the byte selector. Split original tails at 0x19EB31, 0x19EB32 and 0x1FBF5A.",
+    "guardsAndSites": [
+      [
+        "0x00002AB5",
+        "0x00002AC1"
+      ],
+      [
+        "0x0019EA53",
+        "0x0019EA60"
+      ],
+      [
+        "0x001A187F",
+        "0x001A1888"
+      ],
+      [
+        "0x001FBEF7",
+        "0x001FBEFF"
+      ],
+      [
+        "0x00206CD8",
+        "0x00206CEC"
+      ],
+      [
+        "0x00290B97",
+        "0x00290B9C"
+      ],
+      [
+        "0x003615DA",
+        "0x003615DF"
+      ],
+      [
+        "0x003BAC48",
+        "0x003BAC4D"
+      ],
+      [
+        "0x003BACF2",
+        "0x003BACF7"
+      ],
+      [
+        "0x00418B83",
+        "0x00418B8C"
+      ],
+      [
+        "0x0041A396",
+        "0x0041A39F"
+      ],
+      [
+        "0x0041C153",
+        "0x0041C163"
+      ],
+      [
+        "0x0042CAA4",
+        "0x0042CABB"
+      ],
+      [
+        "0x004B604A",
+        "0x004B6059"
+      ]
+    ],
+    "sha256": "fc12b62da6be045ebc7890c7e246609621347853a4287d98b83f06b0e5e82a74"
   }
 ]

@@ -29,14 +29,28 @@ def fingerprint(image,verified):
     return digest.hexdigest()
 
 
+def fixed_index_edge(ins,mapping):
+    # The null receiver path loads index 7 without executing CMP EAX,11.
+    # The sealed two-instruction block has no other way to reach its jump.
+    block=mapping['0x00002AC8']
+    require(block['endRva']=='0x00002ACF' and block['exit']=='jump' and
+            block['targets']==['0x00002ABA'] and
+            [ins(r) for r in (0x2aa8,0x2ab5,0x2aba,0x2ac8,0x2acd)]==[
+                ('je','0x402ac8'),('cmp','eax, 0xb'),('movzx','eax, byte ptr [eax + 0x402b00]'),
+                ('mov','eax, 7'),('jmp','0x402aba')],'unbounded alternate switch entry')
+
+
 def extend_switches(image,graph,seed,ins,mapping):
     sites=[(int(a,16),int(b,16)) for a,b in seed['guardsAndSites']]
     require(sites and sites==sorted(set(sites)),'duplicate or unordered switches')
     verified=[verify(image,start,site,ins) for start,site in sites]
     require(fingerprint(image,verified)==seed['sha256'],'changed switch targets or guards')
     forbidden={pc for start,site in sites for pc in range(start+1,site+1)}
-    for row in mapping.values():
-        if not row['targets']:
+    constant=(0x2ab5,0x2ac1) in sites
+    if constant:
+        fixed_index_edge(ins,mapping)
+    for key,row in mapping.items():
+        if not row['targets'] or (constant and key=='0x00002AC8'):
             continue
         # A conditional branch can legitimately fall through into the
         # guarded selector. No other original edge may enter its interior.
@@ -57,3 +71,4 @@ def extend_switches(image,graph,seed,ins,mapping):
             graph.add(target,'reviewed-switch',found['site'])
     graph.walk()
     require(not forbidden.intersection(graph.direct),'new switch guard bypass')
+    return forbidden

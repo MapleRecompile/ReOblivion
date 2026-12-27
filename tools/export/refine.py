@@ -1520,6 +1520,11 @@ def array_constructors(image,mapping):
         yield constructor-BASE,code[1][0]-BASE
 
 
+# Switch site -> sealed start, verified interior entries, old end.
+SWITCH_JOINS={0x19ea60:(0x19eb2a,0x19eb31,0x19eb32,0x19eb3b),
+              0x1fbeff:(0x1fbf53,0x1fbf5a,0x1fbf5f)}
+
+
 def extend(image,mapping,seeds):
     imports=json.loads((pe.CONFIG/'imports.json').read_text())
     g=Extension(image,{int(i['iatRva'],16):i['name'] for i in imports})
@@ -1696,7 +1701,7 @@ def extend(image,mapping,seeds):
     match_formats=False
     menus=None
     approved_switches=set()
-    batch=None
+    batches=[]
     for seed in seeds:
         if seed['kind']=='menu-factory':
             require(menus is None,'duplicate menu factory')
@@ -1793,8 +1798,7 @@ def extend(image,mapping,seeds):
             four_receivers(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='reviewed-switch-batch':
-            require(batch is None,'duplicate switch batch')
-            batch=seed
+            batches.append(seed)
             continue
         if seed['kind']=='guarded-switches':
             approved_switches.update(int(k,16) for k in seed['sites'])
@@ -2161,10 +2165,25 @@ def extend(image,mapping,seeds):
         g.walk()
     if any(s['kind']=='shader-parameters' for s in seeds):
         shader_parameters(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
-    if batch:
+    if batches:
         from tools.analyze.aot_switches import extend_switches
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
-        extend_switches(image,g,batch,ins,mapping)
+        forbidden=set()
+        for batch in batches:
+            for start,entries in SWITCH_JOINS.items():
+                if not any(int(site,16)==start for _,site in batch['guardsAndSites']):
+                    continue
+                old,*cuts,end=entries
+                require(old in g.known and int(mapping[pe.hx(old)]['endRva'],16)==end and
+                        set(cuts)<={p-BASE for p,_,_,_ in image.md.disasm_lite(image.data[old:end],BASE+old)},
+                        'invalid switch join boundary')
+                g.known.remove(old)
+                g.sizes[old:end]=bytes(end-old)
+                g.leaders[old]=0
+                g.add(old,'shared-switch-tail',start)
+            new=extend_switches(image,g,batch,ins,mapping)
+            require(not forbidden.intersection(new|g.direct),'overlapping or bypassed switch guard')
+            forbidden.update(new)
     require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')
     blocks=list(g.blocks())
     targets=g.known | {r for r,*_ in blocks}
@@ -2435,6 +2454,17 @@ def refine(src,dest,post=False,*,baseline=False,scene_loops=False):
         require(shared==[(0xe9ffe,'fallthrough'),(0xea006,'fallthrough'),(0xea00e,'jump')],
                 'bad script operator split')
         replaced.add(0xe9ffe)
+    for batch in (s for s in seeds if s['kind']=='reviewed-switch-batch'):
+        for _,site in batch['guardsAndSites']:
+            if int(site,16) not in SWITCH_JOINS:
+                continue
+            old,*cuts,end=SWITCH_JOINS[int(site,16)]
+            original=mapping[pe.hx(old)]
+            shared=[(r,sum(run[-1]),kind,list(edges)) for r,run,kind,edges in blocks if old<=r<end]
+            expected=[(p,q,'fallthrough',[q]) for p,q in zip([old]+cuts,cuts)]
+            expected.append((cuts[-1],end,original['exit'],[int(t,16) for t in original['targets']]))
+            require(shared==expected,f'changed switch tail {old:#x}')
+            replaced.add(old)
     additions=defaultdict(list)
     for row in blocks+queries:
         i=bisect_right(keys,row[0])-1

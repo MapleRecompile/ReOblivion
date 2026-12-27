@@ -1,14 +1,14 @@
 // Dispatch only. Never run a switch arm with synthetic arguments.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {w,bytes,get,r} from './stream_fixture.mjs';
+import {w,bytes,get,r,put,obj,invoke} from './stream_fixture.mjs';
 
 const profile=JSON.parse(await readFile(new URL(
   '../../profiles/tes4-1.0.228-cb6aa2fb/post-window.json',import.meta.url)));
-const batch=profile.find(s=>s.kind==='reviewed-switch-batch');
+const sites=profile.filter(s=>s.kind==='reviewed-switch-batch').flatMap(b=>b.guardsAndSites);
 let cases=0;
 const unique=new Set();
-for (const [guard,site] of batch.guardsAndSites) {
+for (const [guard,site] of sites) {
   const start=Number(guard)+0x400000,jump=Number(site)+0x400000;
   const cmp=bytes[start];
   assert.ok([0x83,0x81,0x3d].includes(cmp));
@@ -34,6 +34,22 @@ for (const [guard,site] of batch.guardsAndSites) {
     unique.add(expected);
   }
 }
-assert.equal(cases,2481);
-assert.equal(unique.size,755);
-console.log(batch.guardsAndSites.length,'guarded tables,',cases,'Wasm dispatches,',unique.size,'distinct destinations');
+assert.equal(cases,2639);
+assert.equal(unique.size,865);
+// Null receiver field enters the selector with a constant 7, bypassing CMP.
+put(obj+4,0);
+assert.equal(invoke(obj,0x402aa0),[3,0,1,2][bytes[0x402b00+7]]);
+// Entry at the last POP must preserve ESI from the stack and skip the
+// default store which clears the object's field on the other path.
+for (const first of [0x5fbf53,0x5fbf5a]) {
+  w.enter(first);
+  put(obj+0x60,0x11223344);
+  r[6]=obj;
+  r[3]=42;
+  r[4]-=8;
+  put(r[4],0x12345678);
+  put(r[4]+4,99);
+  assert.equal(w.run(4),1);
+  assert.deepEqual([get(obj+0x60),r[6],r[3],r[0]&255],[first===0x5fbf53?0:0x11223344,0x12345678,99,42]);
+}
+console.log(sites.length,'guarded tables,',cases,'Wasm dispatches,',unique.size,'distinct destinations');
