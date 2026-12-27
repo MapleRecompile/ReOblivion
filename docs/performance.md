@@ -765,7 +765,7 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs bui
 .venv/bin/python -m tools.perf.edge_trial generated/post \
   reports/tes4-1.0.228-cb6aa2fb/scene-targets.json generated/edge-trial
 ./build.sh wasm --source generated/edge-trial --output build/edge-trial --cache build/obj-cache
-node tests/perf/edge_trial.mjs build/edge-trial
+node tests/perf/fixtures/edge_trial.mjs build/edge-trial
 ```
 
 独立重建的 Wasm 与测试版逐字节一致。75 次 CPU 和栈差分覆盖预算切分、间接调用和返回预测命中、目标变化、动态导入与非法 PC。另将原有区间、短循环和容器差分的候选入口换为 `run_edges`，3,840 项通过。
