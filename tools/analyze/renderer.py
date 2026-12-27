@@ -898,3 +898,27 @@ def texture_buffer(image,row,ins):
             ins(0x2d2032)==('call','dword ptr [edx + 0x94]') and
             ins(0x2d203f)==('mov','dword ptr [esi*4 + 0xae6f80], eax'),'bad color surface bind')
     return [word(image.data,table+16)-BASE]
+
+
+def shader_accumulator(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x308a65 and [ins(r) for r in (
+            0x308a60,0x308a62,0x308a63,site,0x308a6d,0x308a72,0x308a74,
+            0x308a76,0x308a78,0x308a7a)]==[
+        ('mov','eax, dword ptr [edi]'),('push','ebx'),('mov','ecx, edi'),
+        ('call','dword ptr [eax + 0x4c]'),('call','0x6fd080'),('test','edi, edi'),
+        ('je','0x708a7d'),('mov','edx, dword ptr [edi]'),('mov','ecx, edi'),
+        ('call','dword ptr [edx + 0x50]')],'bad accumulator traversal')
+    table=0x6585e0
+    require(inside(RDATA,table,100) and ins(0x45afd9)==('mov','dword ptr [esi], 0xa585e0')
+            and ins(0x5dcb10)==('push','0xb4930c') and ins(0x5dcb15)==('push','0xa58644')
+            and verify_ni_type(image,'BSShaderAccumulator',ins,0x5dcb10,0x45b430)==0xb4f538,
+            'bad shader accumulator RTTI')
+    methods=(0x85cb00,0x85b430,0x818730,0x818730,0x818730,0x818730,0x7389c0,0x7387f0,
+             0x75e970,0x75f5c0,0x75e970,0x738800,0x6f1410,0x465800,0x6f11f0,0x465800,
+             0x818730,0x818730,0x465800,0x8580f0,0x85bdf0,0x738a50,0x85cb20,0x738840,0x859af0)
+    require(all(inside(TEXT,p-BASE) and word(image.data,table+4*i)==p for i,p in enumerate(methods))
+            and image.data[0x4580f0:0x4580f6]==bytes.fromhex('8a81b41b0000')
+            and image.data[0x45be0b:0x45be11]==bytes.fromhex('8a86b41b0000'),
+            'bad shader accumulator methods')
+    return sorted(set(p-BASE for p in methods))

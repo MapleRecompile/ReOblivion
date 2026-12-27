@@ -3963,6 +3963,27 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_shader_accumulator(self):
+        from tools.analyze.renderer import shader_accumulator
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='shader-accumulator')
+        spans=[(0x308a60,0x308a68),(0x308a68,0x308a72),(0x308a72,0x308a76),
+               (0x308a76,0x308a7d),(0x45afd7,0x45b0b7),(0x5dcb10,0x5dcb24)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return shader_accumulator(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[
+            0x65800,0x2f11f0,0x2f1410,0x3387f0,0x338800,0x338840,0x3389c0,0x338a50,
+            0x35e970,0x35f5c0,0x418730,0x4580f0,0x459af0,0x45b430,0x45bdf0,0x45cb00,0x45cb20])
+        for at in (0x308a67,0x308a6e,0x308a7c,0x45afdb,0x5dcb11,0x65862c,0x658640,0x4580f2,0x45be0d):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

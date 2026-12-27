@@ -1820,5 +1820,10 @@
     "kind": "texture-buffer",
     "sourceRva": "0x002C9477",
     "evidence": "Two NiDX9TextureBufferData constructors bind the same table. Confirm slot 4 returns its registered RTTI and slot 13 uses the shared color surface binder after the parent walk."
+  },
+  {
+    "kind": "shader-accumulator",
+    "sourceRva": "0x00308A65",
+    "evidence": "BSShaderAccumulator slots 19 and 20 bracket the scene walk. Both query the same active flag. Check its exact 25-entry table ending immediately before its registered name."
   }
 ]
