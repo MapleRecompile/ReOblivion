@@ -1,0 +1,80 @@
+{
+  "mode": "Node, simulated display, private second F5, 1.0.228",
+  "wasmSha256": "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
+  "gearRestore": {
+    "savedAt": 1886,
+    "rotationSwap": 2006,
+    "quicksaveReadBytes": 666753,
+    "playerWeapons": 2,
+    "equipped": "0x00047ABF",
+    "cg": 29,
+    "uninterruptedFinalStage": 30,
+    "loading": [
+      {
+        "swap": 1,
+        "cg": 29,
+        "mq": 28
+      },
+      {
+        "swap": 74,
+        "cg": 30,
+        "mq": 28
+      },
+      {
+        "swap": 120,
+        "cg": 30,
+        "mq": 28
+      }
+    ],
+    "restoredStages": [
+      30,
+      30,
+      30
+    ],
+    "mq": 28,
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28
+    ],
+    "deadCount": 2,
+    "kills": 2,
+    "maxPositionDelta": 0.12555,
+    "unchangedFiles": 4,
+    "sampledFrames": 100,
+    "nonSilentPlays": 12,
+    "musicPackets": 26,
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2593,
+      "samplePages": 8,
+      "peakPages": 3,
+      "peakAt": 8,
+      "peak60Pages": 7,
+      "peak60Start": 1,
+      "zeroDemandIntervals": 96
+    }
+  },
+  "reopened": {
+    "revisions": [
+      2,
+      2
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2612476,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

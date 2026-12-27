@@ -549,6 +549,9 @@ if __name__=='__main__':
             third=run(work,True,directory,restore_gear=True)
             report['gearRestore']=gear_restore(second,third)
         report['reopened']=reopen(work,second)
+        if args.gear_roundtrip and args.cache_checkpoint:
+            from tools.passage_cache import gear_checkpoint
+            gear_checkpoint(ROOT/'build/passage-cache',work,ROOT/'build/post/oblivion.wasm',second)
         if args.report:
             name='passage-pit-local.json' if follow else 'passage-local.json'
             if args.gear_roundtrip:

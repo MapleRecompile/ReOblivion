@@ -14,15 +14,15 @@ def digest(file):
         return hashlib.file_digest(stream,'sha256').hexdigest()
 
 
-def copy_slots(source,destination):
+def copy_slots(source,destination,revision=1):
     path=destination/'probe.sqlite'
     require(not path.exists(),'checkpoint destination must be empty')
     with closing(sqlite3.connect((source/'probe.sqlite').resolve().as_uri()+'?mode=ro',uri=True)) as db:
         with closing(sqlite3.connect(path)) as out:
             db.backup(out)
             slots=out.execute('SELECT revision,length(data) FROM slots').fetchall()
-            require(len(slots)==2 and all(rev==1 and size>0 for rev,size in slots),
-                    'expected only the two initial saves')
+            require(len(slots)==2 and all(rev==revision and size>0 for rev,size in slots),
+                    f'expected two generation {revision} saves')
 
 
 def checkpoint(folder,work,wasm,create):
@@ -56,3 +56,35 @@ def checkpoint(folder,work,wasm,create):
         (staging/'checkpoint.json').write_text(json.dumps(data))
         staging.rename(saved)
     return first,False
+
+
+def gear_checkpoint(folder,work,wasm,verified=None):
+    """Keep a validated second F5 independent of the opening checkpoint."""
+    key=digest(wasm)
+    parent=folder/key
+    saved=parent/'gear'
+    work=Path(work)
+    if verified is not None:
+        b=verified['build']
+        require(b['wasmSha256']==key and b['saveProbe']==dict(before=[1,1],after=[2,2],recovered=0)
+                and b['gearCheck']['down'] and b['saveStats']['files']==4 and not b['saveStats']['writers']
+                and len(b['saveDigests'])==4,'incomplete gear checkpoint')
+        if saved.exists():
+            return False
+        parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+        fields=('wasmSha256','quest','slots','saveProbe','saveStats','saveDigests','saveRotation','gearCheck')
+        small={k:b[k] for k in fields}
+        small['pitGear']=dict(clicks=[c for c in b['pitGear']['clicks'] if c['kind']=='equip'])
+        with TemporaryDirectory(dir=parent) as tmp:
+            staging=Path(tmp)
+            copy_slots(work,staging,2)
+            data=dict(build=small,database=digest(staging/'probe.sqlite'))
+            (staging/'checkpoint.json').write_text(json.dumps(data))
+            staging.rename(saved)
+        return True
+    require(saved.is_dir(),'run --gear-roundtrip --cache-checkpoint for this Wasm first')
+    data=json.loads((saved/'checkpoint.json').read_bytes())
+    require(data['build']['wasmSha256']==key and data['database']==digest(saved/'probe.sqlite'),
+            'changed gear checkpoint')
+    copy_slots(saved,work,2)
+    return data
