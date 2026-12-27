@@ -2,7 +2,7 @@ import {menuSnapshot} from './hud_snapshot.mjs';
 
 // 640x480 test route. Observe the guest edit buffer and tile owner, never
 // modify the guest player or call a menu handler from the host.
-export function raceRoute(w,heap,done=false) {
+export function raceRoute(w,heap,done=false,followHud=false) {
   const mem=new DataView(w.memory.buffer,w.guest(),w.capacity());
   const pool={base:Number(heap.startVA),size:Number(heap.endVA)-Number(heap.startVA)};
   const get=p=>mem.getUint32(p,true);
@@ -59,7 +59,7 @@ export function raceRoute(w,heap,done=false) {
       if (n===49) rt.receiveInput({type:'mouseup',button:0});
       if (n>=51 && result.closing || n===70) watch.enable(false);
       if (!result.confirmedAt && result.closing && mem.getUint8(0xae349c)===1) result.confirmedAt=n;
-      if ((result.confirmedAt && !result.closedAt) || [25,29,32,42,47,50,51,52,54,55,65,80,100,120].includes(n)) {
+      if ((result.confirmedAt && (!result.closedAt || followHud)) || [25,29,32,42,47,50,51,52,54,55,65,80,100,120].includes(n)) {
         const menus=menuSnapshot(rt.guest,[pool],true);
         step.menus=menus.map(m=>m.menuId);
         // Mirror the original Menu lookup at 0x57cf10. A fading menu can

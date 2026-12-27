@@ -174,7 +174,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
               result.scene.race=newGame.race.result;
             }
             const finishAt=newGame?.race?.result[onLoading.raceClosed?'closedAt':'confirmedAt'];
-            const complete=sequence.returned(stop,finishAt===scenePresents+1);
+            const complete=sequence.returned(stop,finishAt && finishAt+(onLoading.hudFrames??0)===scenePresents+1);
             scenePresents++;
             if (!complete) {
               const full=sequence.flushIfFull();

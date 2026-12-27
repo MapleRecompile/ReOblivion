@@ -716,6 +716,51 @@ class LoadingTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_race_done(dict(scene,race={**race,**change}))
 
+    def test_browser_hud_follow(self):
+        report=recorded('race-hud')
+        frame=report['menuFrame']
+        scene=frame['scene']
+        rows=scene['sequence']['rows']
+        check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=531,
+                       present_scene=True,scene_frames=len(rows))
+        check_loading_samples(frame['loading'],runtime=True)
+        check_pending_reads(frame['loading'],scene)
+        check_race_done(scene,closed=True,hud_frames=4)
+        self.assertEqual(report['gpu']['verifiedCubeFaces'],18)
+        self.assertLessEqual(report['maxRange'],128*1024)
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        local=json.loads((REPORT/'simplex-size-local.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'],local['wasmSha256'])
+        self.assertTrue(all(row['changed']>0 for row in rows[-4:]))
+        samples={s['n']:s for s in local['race']['done']}
+        for n in [65,80]:
+            self.assertEqual(samples[n]['registered'],[1004])
+            self.assertNotIn(1036,samples[n]['menus'])
+        self.assertEqual(local['symbol'],'kernel32.dll!GetFileAttributesA')
+
+    def test_hud_follow_guards(self):
+        # Exercise failure cases independently of the actual browser capture.
+        scene=recorded('race-closed')['menuFrame']['scene']
+        race=scene['race']
+        rows=scene['sequence']['rows']
+        last=race['done'][-1]
+        for i in range(1,5):
+            race['done'].append(dict(last,n=race['closedAt']+i))
+            rows.append(dict(rows[-1],changed=int(i==3)))
+        check_race_done(scene,closed=True,hud_frames=4)
+        with self.assertRaises(ValueError):
+            check_race_done(scene,closed=True)
+        for updates in [dict(registered=[1004,1036]),dict(menus=[1001,1004]),
+                        dict(menus=[]),dict(closeFlag=0),dict(n=0)]:
+            step=race['done'][-2]
+            race['done'][-2]={**step,**updates}
+            with self.assertRaises(ValueError):
+                check_race_done(scene,closed=True,hud_frames=4)
+            race['done'][-2]=step
+        rows[-2]['changed']=0
+        with self.assertRaises(ValueError):
+            check_race_done(scene,closed=True,hud_frames=4)
+
     def test_streamed_race_closed(self):
         report=recorded('race-closed')
         frame=report['menuFrame']
