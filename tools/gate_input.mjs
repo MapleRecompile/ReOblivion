@@ -1,10 +1,31 @@
 import {cellReference,questForm} from './player_items.mjs';
 import {activationTarget} from './inventory_input.mjs';
 
+// Ordered as Renault (Renote in the ESM), Glenroy, Baurus and the Emperor.
+export function checkEscort(stages,party) {
+  const required=[6,9,10,12,13];
+  let next=0;
+  for (const {cg,mq} of stages) {
+    if (cg===required[next] && mq===10) next++;
+  }
+  const start=party[0],arrival=party.find(row=>row.cg>=13);
+  if (next!==required.length || !start || !arrival || start.cg!==6 ||
+      ![start,arrival].every(row=>row.positions.length===4 &&
+        row.positions.every(p=>p?.length===3 && p.every(Number.isFinite))))
+    throw Error('incomplete escort progression');
+  for (let i=0;i<4;i++) {
+    const p=arrival.positions[i];
+    if (Math.hypot(...p.map((v,k)=>v-start.positions[i][k]))<400 ||
+        (i!==2 && Math.hypot(p[0]-352,p[1]+64)>350))
+      throw Error('escort did not approach the cell');
+  }
+}
+
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send) {
-  const end=310,keys=[],states=[],stages=[],audio=[];
+export function gateRoute(send,{escort=false,progress}={}) {
+  const end=escort?1250:310,keys=[],states=[],stages=[],audio=[],party=[];
+  const actors=[[0x32a15,0x2349f],[0x32a16,0x23f2b],[0x32a17,0x23f2a],[0x32a18,0x23f2e]];
   let elapsed=0,door,prisoner,marker,tutorial,main;
   const soundProfile={emit(event) {
     const {type,id,channels,bits,rate,frequency,volume,loop,offset,pcm}=event;
@@ -50,6 +71,17 @@ export function gateRoute(send) {
       if (![...npc,range].every(Number.isFinite)) throw Error('invalid prison position');
       states.push({n,x,y,z,range,npc,target:target?word(target+12):0});
     }
+    if (escort && (n===72 || n%25===0)) {
+      const positions=actors.map(([ref,base])=>{
+        const p=cellReference(rt,ref);
+        if (!p) return null;
+        if (word(word(p+28)+12)!==base) throw Error('unexpected escort actor');
+        return [44,48,52].map(i=>Math.round(f(p+i)));
+      });
+      const row={n,cg,mq,positions,doorFlags:word(door+8)};
+      party.push(row);
+      progress?.(row);
+    }
     if (n===75 || n===80) {
       const camera=word(word(0xad52dc)+0x280);
       if (!camera || word(camera)!==0xa3b528) throw Error('missing world camera');
@@ -67,7 +99,8 @@ export function gateRoute(send) {
     if (!plays.some(e=>e.n>=86 && e.channels===1 && e.rate===44100 && e.bits===16 &&
         e.frames===658944 && e.active>500000 && e.peak>0 && e.volume> -10000 && !e.loop))
       throw Error('missing prison dialogue');
-    return {forwardPolls:keys.length,stages,audio,states};
+    if (escort) checkEscort(stages,party);
+    return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{})};
   }
-  return {name:'gate',checkpoints:[72,120,210],end,states,stages,audio,soundProfile,tracksMovement:true,present,observe,summary};
+  return {name:'gate',checkpoints:[72,120,210],end,states,stages,audio,party,soundProfile,tracksMovement:true,present,observe,summary};
 }

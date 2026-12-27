@@ -22,6 +22,7 @@ const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
 mark('instantiate');
 const readStats={};
 const forms=process.argv.includes('--trace-forms');
+const escort=process.argv.includes('--trace-escort');
 const worldRun=process.argv.includes('--trace-new-game');
 const noWorldFX=process.argv.includes('--no-world-fx');
 const replay=process.argv.includes('--replay-strip');
@@ -34,7 +35,8 @@ if (profileScene && !linkScene) throw Error('--profile-scene needs --link-scene'
 if (linkScene && !traceScene) throw Error('--link-scene needs --trace-scene');
 if (traceScene && (!worldRun || replay)) throw Error('--trace-scene needs --trace-new-game without --replay-strip');
 if (noWorldFX && !worldRun) throw Error('--no-world-fx needs --trace-new-game');
-if (worldRun && (!forms || !process.argv.includes('--unregistered-graph') || process.argv.includes('--menu-run')))
+if (escort && (noWorldFX || process.argv.includes('--unregistered-graph'))) throw Error('--trace-escort requires music and effects');
+if (worldRun && (!forms || (!escort && !process.argv.includes('--unregistered-graph')) || process.argv.includes('--menu-run')))
   throw Error('--trace-new-game needs --trace-forms --unregistered-graph without --menu-run');
 const menuRun=worldRun || process.argv.includes('--menu-run');
 if (menuRun && !forms) throw Error('--menu-run requires --trace-forms');
@@ -93,7 +95,9 @@ const inventory=process.argv.includes('--trace-inventory')?(await import('./inve
 const perspective=process.argv.includes('--trace-perspective')?(await import('./perspective_input.mjs')).perspectiveRoute():null;
 const contact=process.argv.includes('--trace-contact')?(await import('./contact_input.mjs')).contactRoute():null;
 const pickup=process.argv.includes('--trace-pickup')?(await import('./pickup_input.mjs')).pickupRoute():null;
-const gate=process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute():null;
+const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
+  escort,progress:row=>{if (row.n%100===0) console.error(JSON.stringify(row));}
+}):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
 if (actions.length && (!controls || quick || actions.length>1))
@@ -102,7 +106,7 @@ const player=controls?.playerRoute({resume,quick,action:actions[0]});
 if (quick && !(player && saveProbe)) throw Error('--trace-quicksave needs --trace-player and save probe');
 if (player && !traceDone) throw Error('--trace-player needs --trace-done');
 if (player) {build.player=player.samples;build.playerPolls=player.polls;build.quest=player.quest;}
-const sceneLimit=player?480:120;
+const sceneLimit=escort?gate.end+240:player?480:120;
 const traceRace=traceDone || process.argv.includes('--trace-race');
 if (traceRace && !followScene) throw Error('--trace-race needs --follow-scene');
 if (resume && !saveProbe?.saves.list().length) throw Error('Continue needs an existing save probe');
@@ -117,6 +121,13 @@ if (newGame) {
 const sampler=profileScene?(await import('./perf/scene_blocks.mjs')).sceneBlocks(w):null;
 let sampling,sceneCalls;
 const driver=profileScene?{...w,run:n=>sampling?sampler.run(n):newGame.driver.run(n)}:newGame?.driver??w;
+if (escort) {
+  const music=build.music={events:[],packets:0,bytes:0};
+  gate.soundProfile.music=({type,id,bytes,size})=>{
+    if (bytes) {music.packets++;music.bytes+=bytes.length;}
+    else if (type!=='volume') music.events.push({n:build.sceneSwaps??0,type,id,size});
+  };
+}
 const runtime=createRuntime(driver,{profile,layout,imports,mark,services,soundProfile:gate?.soundProfile,graphicsProfile:forms?{bc:true,cube:process.argv.includes('--trace-cubes')}:undefined});
 let tableProbe;
 if (process.argv.includes('--scan-vtables')) {
@@ -323,7 +334,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
           const candidates=new Map();
           const menus=menuSnapshot(runtime.guest,[{base:Number(startVA),size:Number(endVA)-Number(startVA)}],
             false,candidates);
-          steps.push({index,draws,programs:frame.simulated.draws,graph:build.graphUnavailable.length,
+          steps.push({index,draws,programs:frame.simulated.draws,graph:build.graphUnavailable?.length??0,
             menus:menus.map(m=>m.menuId),candidates:[...candidates.values()]});
         }
         if (index===sceneLimit) return {pending:'scene swap limit'};
@@ -432,7 +443,7 @@ for (let slice=0;slice<sliceLimit;slice++) {
     if (stop.pc!==newGame.result.entry || stop.reason!=='budget') throw Error('New Game stop mismatch');
     // Charge the loading trace separately from startup and dialog input.
     // This transition is observed only once. Keep the presentation cap.
-    sliceLimit=slice+1+75000;
+    sliceLimit=slice+1+(escort?240000:75000);
     build.startPresent=build.presents;
     initialCalls=runtime.stats().calls;
     tableProbe?.sample('menu');
@@ -515,7 +526,7 @@ if (stop.reason==='unmapped') {
     }
   }
 }
-if (gate && !build.playerResult) build.gate={states:gate.states,stages:gate.stages,audio:gate.audio};
+if (gate && !build.playerResult) build.gate={states:gate.states,stages:gate.stages,audio:gate.audio,party:gate.party};
 if (pickup && !build.playerResult) build.pickup={states:pickup.states,keys:pickup.keys};
 if (contact && !build.playerResult) build.contact={states:contact.states.slice(-6),keys:contact.keys};
 if (perspective) build.perspective={states:perspective.states,keys:perspective.keys,wheel:perspective.wheel};
