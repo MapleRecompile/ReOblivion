@@ -1,4 +1,4 @@
-"""Probe the original fourth exit button and retain the first outdoor boundary."""
+"""Verify the original fourth exit button, exterior HUD, movement and page demand."""
 import argparse
 import json
 import math
@@ -27,6 +27,45 @@ def selection(leg):
     closed=next((r['n'] for r in leg['changes'] if r['n']>click and 1001 not in r['menus']),None)
     require(closed and closed==leg.get('result',{}).get('n'),'menu did not close')
     return dict(gate=gate,callback=choice['callback'],opened=choice['opened'],click=click,button=7,closed=closed)
+
+
+def movement(step,hud):
+    """Separate motion after sampled W input from vertical settling at spawn."""
+    down,up=step['down'],step['up']
+    require(not step.get('interrupted') and down>=hud+8 and up==down+24 and step['end']==up+20 and
+            step['polls']==list(range(down,up)),'incomplete exterior input')
+    start,finish,rest=step['before'],step['after'],step['rest']
+    require(all(len(p)==3 and all(map(math.isfinite,p)) for p in (start,finish,rest)) and
+            math.isfinite(step['yaw']),'invalid exterior sample')
+    dx,dy=finish[0]-start[0],finish[1]-start[1]
+    forward=dx*math.sin(step['yaw'])+dy*math.cos(step['yaw'])
+    drift=math.dist(finish[:2],rest[:2])
+    require(forward>10 and drift<forward/2,'no controlled exterior movement')
+    return dict(down=down,up=up,polls=len(step['polls']),end=step['end'],
+                forward=round(forward,3),drift=round(drift,3),
+                positions=[[round(v,3) for v in p] for p in (start,finish,rest)])
+
+
+def loading_pages(build,click,hud):
+    """First file-page touches after clicking through the restored HUD Present."""
+    pages=build['pageReuse']
+    first=pages['firstUse']
+    counts=first['intervals']
+    require(len(counts)==build['presents']-build['startPresent'],'incomplete page intervals')
+    # Demand starts at Continue. Scene numbering starts later at the first
+    # backbuffer draw and stays enabled. Controls have their own frame zero.
+    offset=len(counts)-build['sceneSwaps']+build['quest']['controlsAt']
+    require(0<=offset+click<offset+hud<=len(counts),'invalid exit page interval')
+    window=counts[offset+click:offset+hud]
+    peak=max(window)
+    at=click+1+window.index(peak)
+    result=dict(pageBytes=number(pages['pageBytes']),first=click+1,last=hud,
+                unique=sum(window),peak=peak,peakAt=at)
+    highest=first.get('peak')
+    if highest and highest['present']==offset+at:
+        require(sum(highest['files'].values())==peak,'inconsistent peak page counts')
+        result['peakByFile']=highest['files']
+    return result
 
 
 def boundary(current):
@@ -68,6 +107,15 @@ def boundary(current):
                             not {1001,1007,1008,1009,1011}.intersection(r['menus'])),None)
             if recovered:
                 result['exteriorHUD']=recovered['n']
+                if 'intervals' in b['pageReuse']['firstUse']:
+                    result['loadingPages']=loading_pages(b,choice['click'],recovered['n'])
+                step=leg.get('exterior')
+                if step and 'rest' in step and stop['reason']=='player route collected':
+                    result['movement']=movement(step,recovered['n'])
+                    if 'doorRanges' in leg:
+                        from tools.trace_cavern import door_ranges
+                        result['doorRanges']=door_ranges(b,dict(keyToEntry=0,
+                            entryThroughHUD=result['loadingPages']['unique']),section='escape')
     if stop.get('path')=='Textures\\':
         result['stop']['path']=stop['path']
     return result
@@ -78,6 +126,7 @@ def main():
     parser.add_argument('--from-gate',action='store_true')
     parser.add_argument('--from-wasm',help='source checkpoint Wasm SHA-256')
     parser.add_argument('--report',action='store_true')
+    parser.add_argument('--repeat',action='store_true',help='write the independent demand trace separately')
     args=parser.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
     path=escape_path(os.environ['REOBLIVION_IMAGE'])
@@ -88,9 +137,10 @@ def main():
                   from_key=True,from_sewer=True,escape=path,leave_sewer=True)
         report=boundary(trace)
     if args.report:
-        (REPORT/'passage-exterior-boundary-local.json').write_text(json.dumps(report,indent=2)+'\n')
-    print(json.dumps(report))
-    if trace['stop']['reason']!='player route collected' or 'exteriorHUD' not in report:
+        name='repeat' if args.repeat else 'boundary'
+        (REPORT/f'passage-exterior-{name}-local.json').write_text(json.dumps(report,indent=2)+'\n')
+    print(json.dumps({k:v for k,v in report.items() if k!='doorRanges'}))
+    if trace['stop']['reason']!='player route collected' or 'movement' not in report:
         raise SystemExit(1)
 
 

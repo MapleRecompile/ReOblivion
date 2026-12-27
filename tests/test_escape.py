@@ -115,3 +115,45 @@ class Escape(unittest.TestCase):
         row['stages']=[84]
         with self.assertRaises(ValueError):
             boundary(trace)
+
+    def test_exterior_move_requires_the_polled_direction_and_release(self):
+        from tools.trace_exterior import movement
+        step=dict(down=808,up=832,end=852,polls=list(range(808,832)),yaw=0,
+                  before=[100,100,301],after=[100,150,294],rest=[100,154,290])
+        self.assertEqual(movement(step,800)['forward'],50)
+        for change in [dict(interrupted=True),dict(polls=step['polls'][1:]),dict(end=850),dict(up=834),
+                       dict(after=[100,100,210]),dict(rest=[100,200,294]),dict(yaw=3.14)]:
+            with self.subTest(change=change),self.assertRaises(ValueError):
+                movement(step|change,800)
+
+    def test_exit_page_window_excludes_click_and_includes_hud(self):
+        from tools.trace_exterior import loading_pages
+        counts=[0,0,0,0,0,4,3,2,4,6]
+        greatest=dict(present=9,pages=4,files={'mesh':3,'sound':1})
+        first=dict(intervals=counts,peak=greatest)
+        b=dict(presents=14,startPresent=4,sceneSwaps=8,quest=dict(controlsAt=2),
+               pageReuse=dict(pageBytes='0x10000',firstUse=first))
+        # Frame 2 is Present 6. Only Presents 7..9 belong in the result.
+        self.assertEqual(loading_pages(b,2,5),dict(pageBytes=65536,first=3,last=5,unique=9,
+            peak=4,peakAt=5,peakByFile={'mesh':3,'sound':1}))
+        greatest.update(present=10,pages=6,files={'mesh':6})
+        self.assertNotIn('peakByFile',loading_pages(b,2,5))
+        with self.assertRaises(ValueError):
+            loading_pages(b,2,7)
+
+    def test_prefetch_training_requires_an_exit_and_a_completed_walk(self):
+        from tools.perf.door_demand import pages
+        name='data/oblivion - meshes.bsa'
+        report=dict(review=dict(click=125,button=7,gate=dict(id='0x0004BED7')),arrived=156,exteriorHUD=260,
+                    changes=[dict(n=260,state=dict(cell=0x5e3d,hud=True,loading=False))],
+                    loadingPages=dict(first=126,last=260,unique=2,pageBytes=65536),
+                    movement=dict(polls=24),doorRanges=[[name,5,1],[name,3,1]])
+        self.assertEqual(pages(report,'exterior'),[(name,5),(name,3)])
+        for path,key,value in [('review','button',6),('loadingPages','first',125),
+                               ('loadingPages','last',259),('loadingPages','unique',3)]:
+            bad=deepcopy(report)
+            bad[path][key]=value
+            with self.assertRaises(ValueError):
+                pages(bad,'exterior')
+        with self.assertRaises(ValueError):
+            pages(report|dict(movement=None),'exterior')

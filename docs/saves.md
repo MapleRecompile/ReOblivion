@@ -689,4 +689,24 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 - [第十三次快存](../reports/tes4-1.0.228-cb6aa2fb/passage-escape-save-local.json)在第 3,783 帧写入，等 165 帧再开闸门菜单。第十二次快存留作备份，第四次自动存档不变。[独立重启](../reports/tes4-1.0.228-cb6aa2fb/passage-escape-restore-local.json)读到 723,745 字节，位置最大偏差 1.40312 个游戏单位，控制恢复前后的角色和任务一致。
 - 读旧快存时给对应命令附加 `--from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b`。第十二、十三次回放样本均来自该构建。不会迁移或覆盖旧数据库。
 - 室外诊断从原菜单第四个按钮点击离开。0x4F6A10 将选择交给脚本，菜单消失后返回字节可能已重置。另查 MQ01 第 88 阶段和位置，验证角色到达 Tamriel 的 (11,20) 格、0x5E3D 区域并保留护符。加载中同时存在 1004 和 1007 菜单，不能仅凭 1004 判断恢复控制。
-- [切区记录](../reports/tes4-1.0.228-cb6aa2fb/passage-exterior-boundary-local.json)写明加载状态、未完成的取页需求与实际停点。遇到停点时诊断命令仍以非零返回。命令不加 `--from-gate` 会从第十二次 F5 重走整段。
+- [切区记录](../reports/tes4-1.0.228-cb6aa2fb/passage-exterior-boundary-local.json)写明加载状态、取页需求与实际停止原因。遇到停点时诊断命令仍以非零返回。命令不加 `--from-gate` 会从第十二次 F5 重走整段。
+
+#### 验证室外移动
+
+从相同的私有闸门快存独立重启两次，第一次生成[出口回放](../reports/tes4-1.0.228-cb6aa2fb/passage-exterior-boundary-local.json)，第二次使用单独的[复测记录](../reports/tes4-1.0.228-cb6aa2fb/passage-exterior-repeat-local.json)。两次都从副本加载，不写回用户浏览器存档。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+key=01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
+.venv/bin/python -m tools.trace_exterior --from-gate --from-wasm "$key" --report
+.venv/bin/python -m tools.trace_exterior --from-gate --from-wasm "$key" --report --repeat
+.venv/bin/python -m tools.perf.door_demand --transition exterior
+```
+
+从第一个状态正常、任务和护符正确、无加载和对话的 HUD 帧开始等待 8 帧。用普通输入事件按住 W 24 帧，再松开 20 帧。逐帧检查来宾的键盘轮询序号。将 XY 位移投影到按键前的朝向，要求前进超过 10 个游戏单位，松键后的水平移动小于该距离的一半。排除落地时的 Z 轴变化。记录中 `movement` 是移动通过的证据。只有 `arrived` 或 `exteriorHUD` 仍会返回失败。
+
+两次对照使用相同的 ad32fec233ae 构建，均在第 125 帧点击，157 帧到达，261 帧恢复 HUD，269 帧按键，293 帧松键，313 帧结束。沿朝向分别移动 175.940 和 167.029，松键后分别移动 8.481 和 9.207。帧号以恢复操作为起点。读序保存在 `doorRanges`，用于[模拟带宽](packing.md#闸门到-tamriel-的集中读取)。
+
+补齐[地形交点回调](aot-gaps.md#室外行走时的最近地形交点)后的 a59f039a4ac1 构建另行复测。第 155 帧到达，258 帧恢复 HUD，266 至 289 帧连续读到 W，前进 177.448，松键后 20 帧移动 9.092。到 HUD 新增 1,773 页，第 228 帧达到 261 页峰值。未覆盖前两份同版本带宽样本。
+
+此处使用模拟显示。没有完成从室外再进室内的往返、室外保存重载、浏览器实绘或实时音频验收。

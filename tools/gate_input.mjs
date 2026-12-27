@@ -98,6 +98,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       action.space.push(elapsed);
     }
     if (guest[keyboard+17]&128) {
+      if (detour?.record.exterior) detour.record.exterior.polls.push(elapsed);
       if (detour) detour.record.polls++;
       else if (sneak?.tripwire && elapsed>sneak.duration) sneak.tripwire.record.polls++;
       else if (sneak) sneak.record.polls++;
@@ -137,6 +138,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
       if (detour && n>=100) {
         detour.present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main,cursor});
+        if (detour.record.exterior) end=detour.record.exterior.end;
         if (detour.record.farewell && detour.record.save) end=detour.record.save.down+150;
         if (n%50===0) progress?.({n,x,y,z,cg,mq,menus,node:detour.record.reached.at(-1)?.node,
           state:detour.record.changes?.at(-1)?.playerState,dead:detour.record.changes?.at(-1)?.dead,

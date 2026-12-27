@@ -35,7 +35,7 @@ export function escapeWalk(path,leave=false,save=false) {
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('invalid sewer grid');
   const duration=6500;
   const record={changes:[],keys:[],reached:[],attacks:[],trail:[],polls:0};
-  let walking=false,last;
+  let walking=false,last,ready;
   function present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main}) {
     const word=p=>rt.view.getUint32(p,true),player=word(0xad51d4),cell=word(player+0x40);
     const id=cell && word(cell+12),live=id===0x272f2 && menus.includes(1004) && !menus.includes(1007);
@@ -81,6 +81,29 @@ export function escapeWalk(path,leave=false,save=false) {
     if (record.click && !menus.includes(1001)) record.result??={n,button:rt.guest[0xab5904]};
     if (live && record.exit && !record.click && menus.includes(1001) && n>record.exit.down+15 && n%5===0)
       exitMessage(rt,n,record,leave && cg===88 && mq===84 && state.amulet.count===1);
+    if (leave && record.result) {
+      const outside=id===0x5e3d && mq===88 && state.stages.includes(88) && state.amulet.count===1 &&
+        !state.playerState && menus.includes(1004) && !menus.some(i=>[1001,1007,1008,1009,1011].includes(i));
+      if (!outside) {
+        ready=undefined;
+        if (record.exterior) record.exterior.interrupted=true;
+        return walk(false);
+      }
+      ready??=n;
+      record.hud??=n;
+      if (n===ready+8 && !record.exterior && n+44<duration) {
+        record.exterior={down:n,before:[x,y,z],yaw,polls:[],end:n+44};
+        walk(true);
+      }
+      const step=record.exterior;
+      if (step && n===step.down+24) {
+        step.up=n;
+        step.after=[x,y,z];
+        walk(false);
+      }
+      if (step && n===step.end) step.rest=[x,y,z];
+      return;
+    }
     if (!live || state.playerState || record.exit || n>=duration-50 ||
         menus.some(i=>[1001,1008,1009,1011].includes(i))) return walk(false);
     if (n%3) return;

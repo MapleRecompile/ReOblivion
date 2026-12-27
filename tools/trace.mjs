@@ -689,6 +689,11 @@ if (tableProbe) {
 if (initialCalls) build.loadingCalls=hostCalls(initialCalls,runtime.stats().calls);
 if (forms) {
   build.pageReuse=pages.snapshot();
+  if (leaveSewer && escapeWalk.record.exterior && stop.reason==='player route collected') {
+    const {click,hud}=escapeWalk.record;
+    const offset=build.pageReuse.firstUse.intervals.length-build.sceneSwaps+player.quest.controlsAt;
+    escapeWalk.record.doorRanges=pages.firstRanges(offset+click+1,offset+hud);
+  }
   if (sewer && sewer.record.hatch && stop.reason==='player route collected') {
     const {hatch,changes}=sewer.record;
     const loading=changes.find(r=>r.n>hatch.down && r.menus.includes(1007));

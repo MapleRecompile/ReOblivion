@@ -1,6 +1,6 @@
 {
   "mode": "Node, simulated display, sewer exit diagnostic, 1.0.228",
-  "wasmSha256": "677bc647641729c02fdbb29f0b284b0cb260ffbc50e0b553ea866f0b42e093fd",
+  "wasmSha256": "ad32fec233ae9d0bda7937d4a9cb9eb190de18c40f94d222ee013e84aea72728",
   "sourceRevisions": [
     4,
     13
@@ -15,15 +15,15 @@
     "opened": 103,
     "click": 125,
     "button": 7,
-    "closed": 154
+    "closed": 155
   },
   "changes": [
     {
-      "n": 154,
+      "n": 155,
       "position": [
         3736.308,
         2045.258,
-        6891.25
+        6891.255
       ],
       "state": {
         "cell": "0x272f2",
@@ -35,7 +35,7 @@
       }
     },
     {
-      "n": 156,
+      "n": 157,
       "position": [
         47073.23,
         82958.086,
@@ -51,7 +51,7 @@
       }
     },
     {
-      "n": 260,
+      "n": 261,
       "position": [
         47073.25,
         82958.094,
@@ -67,20 +67,20 @@
       }
     }
   ],
-  "sceneSwaps": 388,
+  "sceneSwaps": 433,
   "pendingPages": {},
   "stop": {
-    "reason": "unimplemented",
-    "symbol": "d3dx9_27.dll!D3DXVec4Transform",
-    "pc": "0xc00cc0",
-    "site": "0x974c14"
+    "reason": "player route collected",
+    "symbol": "@com!IDirect3DDevice9#17.Present",
+    "pc": "0xce0db0",
+    "site": "0x6d22e0"
   },
   "lastClear": {
     "id": 24125,
-    "flags": 7,
-    "color": "0x638fbc",
-    "offscreen": true,
-    "swap": 388
+    "flags": 6,
+    "color": "0x638ebb",
+    "offscreen": false,
+    "swap": 432
   },
   "exteriorTarget": {
     "width": 256,
@@ -100,9 +100,3259 @@
     "flags": 1,
     "color": "0x638fbc",
     "offscreen": false,
-    "swap": 349
+    "swap": 351
   },
-  "arrived": 156,
-  "loading": 156,
-  "exteriorHUD": 260
+  "arrived": 157,
+  "loading": 157,
+  "exteriorHUD": 261,
+  "loadingPages": {
+    "pageBytes": 65536,
+    "first": 126,
+    "last": 261,
+    "unique": 1820,
+    "peak": 261,
+    "peakAt": 232,
+    "peakByFile": {
+      "data/oblivion - textures - compressed.bsa": 231,
+      "data/oblivion - meshes.bsa": 27,
+      "data/oblivion - sounds.bsa": 3
+    }
+  },
+  "movement": {
+    "down": 269,
+    "up": 293,
+    "polls": 24,
+    "end": 313,
+    "forward": 175.94,
+    "drift": 8.481,
+    "positions": [
+      [
+        47073.25,
+        82958.094,
+        294.312
+      ],
+      [
+        47199.199,
+        83080.961,
+        231.06
+      ],
+      [
+        47205.766,
+        83086.328,
+        228.47
+      ]
+    ]
+  },
+  "doorRanges": [
+    [
+      "data/oblivion - sounds.bsa",
+      1651,
+      4
+    ],
+    [
+      "data/oblivion.esm",
+      589,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12975,
+      3
+    ],
+    [
+      "data/music/explore/atmosphere_07.mp3",
+      0,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9690,
+      3
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      4847,
+      8
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11650,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10370,
+      1
+    ],
+    [
+      "data/oblivion.esm",
+      593,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13063,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12970,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13453,
+      6
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13491,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13463,
+      6
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13568,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13427,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13189,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13470,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13197,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13172,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13355,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13482,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13358,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13353,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13410,
+      6
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13308,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13416,
+      6
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13405,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13293,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12919,
+      4
+    ],
+    [
+      "data/oblivion.esm",
+      591,
+      1
+    ],
+    [
+      "data/oblivion.esm",
+      582,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13459,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13194,
+      3
+    ],
+    [
+      "data/oblivion.esm",
+      587,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13105,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13496,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13311,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12989,
+      6
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12965,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13285,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13580,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12995,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13109,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13437,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13318,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13558,
+      4
+    ],
+    [
+      "data/oblivion.esm",
+      584,
+      2
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      4547,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13053,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13151,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13395,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13469,
+      1
+    ],
+    [
+      "data/oblivion.esm",
+      588,
+      1
+    ],
+    [
+      "data/oblivion.esm",
+      592,
+      1
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      2923,
+      5
+    ],
+    [
+      "data/oblivion.esm",
+      594,
+      1
+    ],
+    [
+      "data/oblivion.esm",
+      586,
+      1
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      2921,
+      2
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      1275,
+      4
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      3355,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      16344,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      16349,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      16354,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      16341,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      16379,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      16361,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2046,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2630,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5908,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3338,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5910,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2518,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5849,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2449,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5852,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2452,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5854,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10367,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5856,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2507,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5858,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2510,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5860,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2653,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5848,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5827,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2594,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5830,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2640,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10368,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5914,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5916,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5915,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2620,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5416,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      17046,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5417,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2390,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5410,
+      6
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2395,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10386,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2531,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2387,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      17067,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2610,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      17013,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2501,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3340,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2546,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2052,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6101,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6095,
+      6
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5600,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5592,
+      8
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2405,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2415,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7759,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2543,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2523,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2466,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2401,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2637,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2608,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2493,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2624,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2485,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2556,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2411,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2511,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2419,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2635,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2575,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2647,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10382,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2475,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2581,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2505,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2562,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2455,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2434,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2428,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2579,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2453,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2445,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2627,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2462,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2553,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2432,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2490,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2539,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2617,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      393,
+      7
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11112,
+      20
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11285,
+      12
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11190,
+      10
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11162,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11132,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11160,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10972,
+      8
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11330,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11056,
+      21
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11249,
+      13
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11000,
+      11
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10953,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11077,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11155,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11297,
+      14
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10882,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      400,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      666,
+      7
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11181,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11281,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11186,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11169,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10980,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10952,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11201,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10947,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10957,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10991,
+      6
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11244,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10997,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11044,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11311,
+      8
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11080,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11109,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11015,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11346,
+      1
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      1282,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      750,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2210,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18094,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2215,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      696,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2221,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18076,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2205,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      1008,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      1493,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9638,
+      7
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9591,
+      6
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      1870,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2200,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18110,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10490,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2267,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      2316,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      2760,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      2820,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      3168,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9177,
+      8
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9381,
+      11
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9185,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9096,
+      8
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9139,
+      20
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9104,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      3183,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9188,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9107,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      3184,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      3677,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9187,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9106,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      3719,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      3771,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      3953,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9629,
+      6
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9584,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4036,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4202,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4216,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4307,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6394,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6575,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15334,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15351,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6868,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11379,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11052,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6889,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6953,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6965,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2199,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18093,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2277,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6975,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7019,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7028,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7089,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7114,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8280,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8250,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8207,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8274,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8262,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8331,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8252,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8321,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7115,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7138,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15326,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15322,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15344,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15340,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7140,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7223,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9192,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9110,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7317,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7429,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3755,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3731,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7625,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7640,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7678,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7687,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7667,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2248,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18070,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2560,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2223,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7752,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7902,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7945,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2292,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18084,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2592,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2249,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8010,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2290,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18065,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2427,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2285,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18045,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2470,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8091,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8103,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8126,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9443,
+      12
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4374,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9425,
+      12
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4212,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8132,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8155,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9259,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18504,
+      9
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18523,
+      11
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9263,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9256,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9250,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9258,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9267,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8197,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8083,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18081,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2574,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9237,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9174,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8306,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8313,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8316,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8362,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9392,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9238,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9214,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8364,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11622,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8408,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2767,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2688,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8617,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8647,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14398,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14441,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8618,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8726,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8296,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8159,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8230,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8303,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14339,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8264,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8154,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8306,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8350,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14295,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8818,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8891,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8894,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8798,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8992,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9134,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9284,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9286,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9299,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9378,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8969,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      16492,
+      8
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8971,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9402,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3771,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3740,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9403,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3638,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3700,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9268,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9422,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9440,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3772,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9449,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8786,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15992,
+      31
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8787,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10175,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8785,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8791,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3789,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3763,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9468,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8792,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9504,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1011,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1018,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1017,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9510,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18534,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9507,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9514,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9509,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9506,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9508,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9516,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9533,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3713,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3794,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9534,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9546,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9545,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9552,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9561,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9578,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8457,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8564,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10070,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      997,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8393,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8445,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10115,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1016,
+      1
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      2918,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9591,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3741,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9592,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7638,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7734,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7620,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9629,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9641,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9571,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9647,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9646,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10169,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9398,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      9396,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9663,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13177,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13398,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9680,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9688,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1013,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1003,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      993,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1035,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10170,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9769,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3635,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3683,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9800,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      413,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      359,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9814,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3761,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3685,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9917,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9998,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10045,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      981,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      966,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10051,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      998,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1020,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      952,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      944,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      965,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10053,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      951,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10440,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1485,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1446,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10437,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10191,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1431,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1430,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10419,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10894,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11241,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10425,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11020,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10427,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10413,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10895,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11365,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11022,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10235,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8685,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8654,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10237,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10241,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8597,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10416,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11345,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10924,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10415,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10238,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10240,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10152,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8769,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8719,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10239,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10417,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10424,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10403,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1469,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1408,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1406,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1411,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10392,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8073,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8044,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10234,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3954,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10393,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3955,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10412,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10423,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10407,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10401,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10396,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15505,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15557,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10275,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4622,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4715,
+      6
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4732,
+      11
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4894,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4625,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4749,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4730,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4621,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4745,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4752,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4634,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13780,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13778,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4628,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4756,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4772,
+      11
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4875,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14092,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14097,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4632,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4788,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4769,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4627,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4784,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4791,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9485,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      405,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      111,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7117,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8267,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2784,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2722,
+      6
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8373,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      999,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14340,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7631,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1032,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8489,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8577,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7722,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14287,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7625,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7736,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14343,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7733,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8747,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8803,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      8814,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9141,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      988,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      984,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9559,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10610,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10559,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10609,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10566,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1026,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      979,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2809,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9733,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      976,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3680,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1006,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3660,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9862,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      992,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9943,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9950,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7742,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7639,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9966,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14248,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9982,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2320,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2303,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2305,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2318,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10028,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7721,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7626,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10041,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      6571,
+      11
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      6142,
+      11
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10359,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      6582,
+      9
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5889,
+      11
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10362,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      6418,
+      10
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      6545,
+      11
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10346,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5648,
+      11
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5818,
+      11
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10291,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      6265,
+      10
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5829,
+      10
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10327,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      6275,
+      9
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5574,
+      11
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10330,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      6481,
+      10
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5491,
+      11
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10353,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5602,
+      10
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5792,
+      11
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10285,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5612,
+      10
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5551,
+      11
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10288,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8892,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3798,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8978,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3687,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3769,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      3732,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14721,
+      17
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14783,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14738,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14851,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14772,
+      8
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14827,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14796,
+      3
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      1636,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14753,
+      5
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14917,
+      2
+    ],
+    [
+      "data/music/explore/atmosphere_07.mp3",
+      1,
+      1
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      4337,
+      2
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      266,
+      2
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      3595,
+      2
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      4332,
+      1
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      255,
+      1
+    ]
+  ]
 }
