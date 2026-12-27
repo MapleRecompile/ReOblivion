@@ -3,6 +3,7 @@ import {pageReuse} from './perf/page_reuse.mjs';
 import {menuSnapshot,mainMenuRun} from './hud_snapshot.mjs';
 import {mockDisplay} from './display_fixture.mjs';
 import {createHash} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
 import {performance} from 'node:perf_hooks';
 import {previewPlugins} from '../web/vfs/plugins.mjs';
 import {imageProfile} from './profile_source.mjs';
@@ -22,6 +23,9 @@ const readStats={};
 const forms=process.argv.includes('--trace-forms');
 const worldRun=process.argv.includes('--trace-new-game');
 const noWorldFX=process.argv.includes('--no-world-fx');
+const replay=process.argv.includes('--replay-strip');
+const traceScene=process.argv.includes('--trace-scene');
+if (traceScene && (!worldRun || replay)) throw Error('--trace-scene needs --trace-new-game without --replay-strip');
 if (noWorldFX && !worldRun) throw Error('--no-world-fx needs --trace-new-game');
 if (worldRun && (!forms || !process.argv.includes('--unregistered-graph') || process.argv.includes('--menu-run')))
   throw Error('--trace-new-game needs --trace-forms --unregistered-graph without --menu-run');
@@ -73,7 +77,9 @@ if (newGame) {
 }
 const runtime=createRuntime(newGame?.driver??w,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true}:undefined});
 if (forms || process.argv.includes('--mock-renderer')) {
-  const replay=process.argv.includes('--replay-strip');
+  const pair=traceScene?JSON.parse(await readFile(new URL(
+    '../reports/tes4-1.0.228-cb6aa2fb/program-pair.json',import.meta.url))):null;
+  const {floatLayout,packConstants}=traceScene?await import('../web/gpu/programmable.mjs'):{};
   const {target}=mockDisplay({menu:forms,world:worldRun,replay});
   if (forms) {
     build.testPlugin=plugin.name;
@@ -120,6 +126,28 @@ if (forms || process.argv.includes('--mock-renderer')) {
           data:encode(image.texture.shadow)}));
         replayStrip={vertices:encode(vertices),indices:encode(indices),banks,images,scissor:packet.scissor,
           hashes:[sha(packet.vs.words),sha(packet.ps.words)]};
+      }
+      if (traceScene) {
+        // Only simulate the program and vertex layout already linked on a real device.
+        const scene=frame.simulated??={draws:0,primitives:0};
+        const stages=['vs','ps'];
+        const hashes=stages.map(k=>sha(packet[k].words));
+        if (stages.some((k,i)=>hashes[i]!==pair.records[k].sha256)) {
+          scene.nextHashes=hashes;
+          return {pending:'unverified shader pair'};
+        }
+        const layout=floatLayout(packet.elements,[{slot:0,stride}],packet.vs.result.reflection.inputs);
+        if (!isDeepStrictEqual(layout,pair.layout) || !packet.color || indexSize!==2 ||
+            ![1,2,3].includes(cull) || compare!==4 || !write || mask!==7)
+          return {pending:'unverified program layout or state'};
+        for (const k of stages) {
+          const ref=packet[k].result.reflection;
+          packConstants(new Uint8Array(ref.uniformBytes),ref,packet.constants[k],viewport[2],viewport[3]);
+        }
+        scene.draws++;
+        scene.primitives+=primitives;
+        frame.draws++;
+        return 0;
       }
       return {pending:'programmable strip needs WebGPU'};
     };

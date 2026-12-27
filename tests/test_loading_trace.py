@@ -322,6 +322,15 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual(local['stop']['returnPC'],'0x6cbf2a')
         self.assertEqual(local['frames']['programStrip']['primitives'],109)
 
+    def test_scene_strip_simulation(self):
+        local=json.loads((REPORT/'scene-strip-local-trace.json').read_bytes())
+        replay=json.loads((REPORT/'program-strip-local-trace.json').read_bytes())
+        self.assertEqual(local['wasmSha256'],replay['wasmSha256'])
+        self.assertEqual(local['frames']['programStrip'],replay['frames']['programStrip'])
+        self.assertEqual(local['frames']['simulated'],dict(draws=1,primitives=109))
+        self.assertEqual((local['stop']['jumpSite'],local['stop']['pc']),('0x8737ef','0x873814'))
+        self.assertNotIn('returnPC',local['stop'])
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]
