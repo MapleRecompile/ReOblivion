@@ -716,6 +716,22 @@ class LoadingTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_race_done(dict(race={**race,**change}))
 
+    def test_filtered_and_stepped_cube_draw(self):
+        fast,stepped=[json.loads((REPORT/f'cube-material-{mode}local.json').read_bytes())
+                      for mode in ('','stepped-')]
+        self.assertEqual(fast['wasmSha256'],stepped['wasmSha256'])
+        self.assertTrue(120<fast['run']['count']<240)
+        for trace in (fast,stepped):
+            game=trace['newGame']
+            self.assertEqual((game['buttons'],game['replies']),([5,4],[2,1]))
+            self.assertEqual(trace['race']['reply'],2)
+            self.assertTrue(trace['race']['closing'] and trace['race']['confirmed'])
+            self.assertEqual(trace['unbound'],{'2d/1':2})
+            self.assertEqual((trace['pc'],trace['regs'][0]),('0x8a09b6',2))
+            self.assertEqual(trace['renderCube'],dict(edge=256,levels=1,usage=1,format=21,
+                                                      pool=0,site='0x6ddf43',result=0))
+            self.assertFalse({1001,1036}.intersection(m['menuId'] for m in trace['menus']))
+
     def test_constraint_release_capture(self):
         trace=json.loads((REPORT/'race-constraint-local.json').read_bytes())
         self.assertEqual((trace['reason'],trace['swaps'],trace['pc'],trace['stack'][:2]),

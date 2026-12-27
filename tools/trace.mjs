@@ -82,7 +82,8 @@ const traceRace=traceDone || process.argv.includes('--trace-race');
 if (traceRace && !followScene) throw Error('--trace-race needs --follow-scene');
 const race=traceRace?(await import('./race_input.mjs')).raceRoute(w,layout.regions.heap,traceDone):null;
 if (race) build.race=race.result;
-const newGame=worldRun?(await import('./new_game_input.mjs')).newGameRoute(w,layout.regions.heap,race):null;
+const menuDriver=process.argv.includes('--step-menu')?{...w,run_watched:undefined}:w;
+const newGame=worldRun?(await import('./new_game_input.mjs')).newGameRoute(menuDriver,layout.regions.heap,race):null;
 if (newGame) {
   services.push(newGame.provider);
   build.newGame=newGame.result;
@@ -292,7 +293,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
           run.draws+=draws;
           run.count++;
           newGame?.present(runtime,run.count,draws);
-          if (run.count===120) return {pending:'120 menu presentations'};
+          // The native fade waits on elapsed time. A fast mock display
+          // may still be waiting for the second reply at swap 120.
+          const cap=newGame?240:120;
+          if (run.count===cap) return {pending:cap+' menu presentations'};
         } else if (run.count) return {pending:'menu continuity broken'};
       }
       return build.presents>=(menuRun?360:180)?{pending:'trace presentation limit'}:0;
