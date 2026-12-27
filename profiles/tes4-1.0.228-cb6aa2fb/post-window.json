@@ -1906,7 +1906,7 @@
   {
     "kind": "transform-range",
     "sourceRva": "0x003283FC",
-    "evidence": "After 50 scene swaps, EBX owns the NiTransformInterpolator table 00A423F8. Slot 32 returns the first and last key times, then 00728421 and 0072843C sample both times through the verified transform update slot."
+    "evidence": "After 50 scene swaps, EBX owns the NiTransformInterpolator table 00A423F8. Slot 32 returns the first and last key times, then 00728421 and 0072843C sample both times through the verified transform update slot. Approaching the tripwire at 2346 swaps selects NiBSplineCompTransformInterpolator table 00A437A0. Its slot 32 is shared with NiBSplineCompFloatInterpolator. Both use 007DED50 for the paired sentinel or stored interval."
   },
   {
     "kind": "havok-constraint-release",

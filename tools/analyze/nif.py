@@ -2165,7 +2165,21 @@ def transform_range(image,row,ins):
                 ('movzx','ecx, word ptr [eax + 0xc]'),('ret','8'),('mov','dword ptr [esi], 0'),
                 ('mov','dword ptr [ebp], 0'),('ret','8'),('ret','8')],'bad transform range keys')
     stream_slots(image,ins,{0x376430:'NiTransformInterpolator'},19)
-    return stream_slots(image,ins,{0x376190:'NiTransformInterpolator'},32)
+    # The cavern patrol selects a compressed transform instead of a key track.
+    # The same interval reader is inherited by the compressed float type.
+    spline={a-BASE:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[0x3ded50:0x3ded9b],0x7ded50)}
+    require(word(image.data,0x63a9dc)==0x7f7fffff and
+            [spline.get(a) for a in (0x3ded50,0x3ded56,0x3ded5d,0x3ded68,0x3ded6a,0x3ded70,0x3ded7b,
+                                     0x3ded7d,0x3ded83,0x3ded8a,0x3ded8d,0x3ded90,0x3ded92,0x3ded95,0x3ded98)]==[
+                ('fld','dword ptr [0xa3a9dc]'),('mov','edx, dword ptr [esp + 4]'),
+                ('mov','esi, dword ptr [esp + 0xc]'),('jp','0x7ded8d'),('fld','dword ptr [0xa3a9dc]'),
+                ('fchs',''),('jp','0x7ded8d'),('mov','dword ptr [edx], 0'),('mov','dword ptr [esi], 0'),
+                ('ret','8'),('mov','eax, dword ptr [ecx + 0xc]'),('mov','dword ptr [edx], eax'),
+                ('mov','ecx, dword ptr [ecx + 0x10]'),('mov','dword ptr [esi], ecx'),('ret','8')],
+            'bad spline range reader')
+    stream_slots(image,ins,{0x385b70:'NiBSplineCompTransformInterpolator'},19)
+    return stream_slots(image,ins,{0x376190:'NiTransformInterpolator',
+        0x3ded50:'NiBSplineCompTransformInterpolator NiBSplineCompFloatInterpolator'},32)
 
 
 def geometry_release(image,row,ins):

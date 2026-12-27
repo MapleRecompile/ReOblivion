@@ -3386,14 +3386,15 @@ class Evidence(unittest.TestCase):
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='transform-range')
-        spans=[(0x3283ee,0x32843f),(0x375f78,0x375f7e)]
+        spans=[(0x3283ee,0x32843f),(0x375f78,0x375f7e),(0x385b23,0x385b29),(0x3863df,0x3863e5)]
         starts=[a for a,b in spans]
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return transform_range(im,row,original_instructions(im,starts,mapping))
-        self.assertEqual(verify(image),[0x376190])
+        self.assertEqual(verify(image),[0x376190,0x3ded50])
         for at in (0x3283f3,0x3283f8,0x3283fe,0x328415,0x328423,0x328430,0x32843e,0x375f7a,
-                   0x642444,0x642478,0x3761ba,0x3761c7,0x376211,0x376225,0x3762d6,0x376311,0x37633c):
+                   0x642444,0x642478,0x3761ba,0x3761c7,0x376211,0x376225,0x3762d6,0x376311,0x37633c,
+                   0x385b25,0x3863e1,0x6437ec,0x643820,0x6439a0,0x63a9dc,0x3ded68,0x3ded8f,0x3ded99):
             data=bytearray(image.data)
             data[at]^=1
             with self.subTest(at=hex(at)),self.assertRaises(ValueError):

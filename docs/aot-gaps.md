@@ -439,3 +439,9 @@ export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
 [主线程停点](../reports/tes4-1.0.228-cb6aa2fb/passage-007f38f0-e1fa7d61ed82-continue-stop-local.json)发生在 0x00831D19 通过 0x00A4DC78 第 11 槽调用的方法中。该方法直接跳到第一个子形状的同一槽，保留原来的返回地址和输出参数。第 7、8 槽分别汇总碰撞球数和球数据。第 9 槽在所有子形状中选择支撑点，第 10 槽按组合索引找回顶点。此组还包含 0x00A45504 三角形的第 7、8 槽。
 
 用 `node tests/host/compound_support.mjs` 在两个子三角形上检查首顶点转发、6 个球的顺序和半径、输出边界、正负轴方向的支撑点，以及由选出的索引取回同一顶点。此次增加 29 个译块。415,277 块构建覆盖 114 份历史报告中的 111 个不同停点，余下 816 个待审候选、85 个试展开候选、53 个带调用点的未绑定导入。
+
+### 巡逻区的压缩样条时间区间
+
+[主线程停点](../reports/tes4-1.0.228-cb6aa2fb/passage-007ded50-14522e8f8b2e-continue-stop-local.json)出现在哥布林跑动触发区之后。0x007283FC 通过 EBX 的第 32 槽调用，返回地址 0x00728402。实测表 0x00A437A0 属于 NiBSplineCompTransformInterpolator。此前同一调用点已经覆盖 NiTransformInterpolator，但其时间来自关键帧。压缩样条读的是实例偏移 +12 和 +16 两个浮点数。调用方提供成对的 FLT_MAX 和 -FLT_MAX 时返回两个零。
+
+`tests/host/transform_range.mjs` 对压缩变换和压缩浮点两个表分别执行实际 Wasm 方法，检查正常值、两种单侧哨兵、成对哨兵和相邻字保护。四个新增译块令总数达到 415,281。115 份历史报告的 112 个不同停点全部已映射，另有 815 个待审候选、85 个试展开候选和 53 个带调用点的未绑定导入。

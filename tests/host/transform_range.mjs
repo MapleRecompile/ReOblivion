@@ -49,3 +49,20 @@ assert.equal(w.run(1),0);
 assert.deepEqual([w.pc(),r[1],get(sp-12),get(sp-8),get(sp-4)],[slot,obj,0x728402,sp+20,sp+16]);
 for (let i=0;i<128 && w.pc()!==0x728402;i++) assert.equal(w.run(1),0);
 assert.deepEqual([w.pc(),r[4],f(sp+20),f(sp+16)],[0x728402,sp,-5,11]);
+
+// Spline slot 32 returns zeroes for the paired FLT_MAX/-FLT_MAX
+// sentinel and the stored interval for any other pair.
+for (const table of [0xa437a0,0xa43920]) {
+  put(obj,table);
+  const spline=get(table+0x80);
+  assert.equal(spline,0x7ded50);
+  set(obj+12,-2.5);
+  set(obj+16,6.75);
+  for (const [lo,hi,start,end] of [[f(0xa3a9dc),-f(0xa3a9dc),0,0],
+    [0,-f(0xa3a9dc),-2.5,6.75],[f(0xa3a9dc),1,-2.5,6.75],[1,2,-2.5,6.75]]) {
+    set(dest,lo);
+    set(dest+4,hi);
+    invoke(obj,spline,dest,dest+4);
+    assert.deepEqual([-4,0,4,8].map(i=>f(dest+i)),[-10,start,end,-20]);
+  }
+}
