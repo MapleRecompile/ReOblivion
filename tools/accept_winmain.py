@@ -40,6 +40,16 @@ def intervals(ranges):
     return result
 
 
+def check_pending_reads(loading):
+    # Each wait is assigned once, even with concurrent reads. Per-bucket
+    # microsecond rounding can differ from the cumulative wait counter.
+    buckets=loading.get('pendingAtWaitUs')
+    require(isinstance(buckets,dict) and all(type(t) is int and t>=0 for t in buckets.values()),
+            'invalid worker wait buckets')
+    require(abs(sum(buckets.values())-loading['frames'][-1]['waitUs'])<=(len(buckets)+1)//2,
+            'inconsistent worker wait totals')
+
+
 def check_loading_samples(loading,*,runtime=False):
     previous_end=previous_bytes=previous_at=run=wait=0
     io=loading['io']
@@ -353,6 +363,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                 count=check_new_game(result,meta['loadingStrips'],meta['loadingAssets'])
                 if meta['loadingStrips']:
                     check_loading_samples(frame['loading'],runtime=True)
+                    check_pending_reads(frame['loading'])
             if meta['options']:
                 opt=frame.get('options',{})
                 setting=[]

@@ -10,16 +10,16 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
   const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
   const result={},extra=new Map();
   let tracking=false;
-  const pending=new Set();
+  const pending=new Map(),waitByFile=new Map();
   const tracked={...mount,readAt(h,pos,size) {
-    const task=readAt(h,pos,size);
-    pending.add(task);
+    const name=mount.info(h).path;
+    const task=readAt(h,pos,size,name);
+    pending.set(task,name);
     const done=()=>pending.delete(task);
     task.then(done,done);
     return task;
   }};
-  async function readAt(h,pos,size) {
-    const name=mount.info(h).path;
+  async function readAt(h,pos,size,name) {
     const data=await mount.readAt(h,pos,size);
     if (tracking && data.length && (/\.bsa$/i.test(name) || (onLoading && name==='Data/Oblivion.esm'))) {
       if (!extra.has(name)) extra.set(name,new Set());
@@ -151,9 +151,18 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         if (stop.reason==='io') {
           // Includes diagnostic readbacks, timer sleeps and asset reads.
           // This measures worker suspension, not network latency.
-          const start=result.loading?performance.now():0;
+          if (!result.loading) {await stop.ready;continue;}
+          // Snapshot before yielding. Pending reads may finish before a
+          // timer or a GPU operation wakes the scheduler. Count once.
+          const files=new Set(pending.values());
+          const sole=files.size===1?files.values().next().value:null;
+          const key=!files.size?'none':files.size>1?'multiple':
+            /^Data\/Oblivion(?: - [\w -]+\.bsa|\.esm)$/i.test(sole)?sole:'other';
+          const start=performance.now();
           await stop.ready;
-          if (result.loading) waitMs+=performance.now()-start;
+          const spent=performance.now()-start;
+          waitMs+=spent;
+          waitByFile.set(key,(waitByFile.get(key)??0)+spent);
         } else if (!['budget','call-budget'].includes(stop.reason))
           throw Error('menu '+stop.reason+' @'+stop.pc.toString(16)+' '+stop.symbol+' presents='+presents+' draws='+draws+' history='+JSON.stringify(history.slice(-6)));
       }
@@ -171,7 +180,9 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       // Drain only reads already issued, without advancing the guest PC.
       if (result.loading) {
         result.loading.pendingReads=pending.size;
-        while (pending.size) await Promise.all(pending);
+        result.loading.pendingAtWaitUs=Object.fromEntries(
+          [...waitByFile].map(([name,ms])=>[name,Math.round(ms*1000)]));
+        while (pending.size) await Promise.all(pending.keys());
       }
       Object.assign(result,layers?.result,{presents,clears,draws,scissored,first,frames,totalDraws,
         minVisible,minBins,maxBin,checkedTotal:frames*pixels,

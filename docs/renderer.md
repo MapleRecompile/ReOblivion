@@ -810,3 +810,9 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [场景收集器构建](../reports/tes4-1.0.228-cb6aa2fb/accumulator-local-trace.json)在 00708969 通过 ShadowSceneNode 的第 31 号槽调用 00866700。返回点 0070896C。这个位置在六个裁剪平面的检查之后。
 
 [可见节点测试](../tests/host/visible_nodes.mjs)设置一个带五个子项的 NiNode。启用一个裁剪平面时，跳过空项、隐藏项和界外项，按顺序收集 NiTriShape 和 NiTriStrips。禁用该平面后收集三项。另一路经实际分派进入阴影节点，检查全局相机、引用计数和场景标志，停止在创建渲染对象之前。该测试未验证阴影绘制结果。
+
+### 场景时间回调和距离计算
+
+[可见网格构建](../reports/tes4-1.0.228-cb6aa2fb/visible-nodes-local-trace.json)在 0086B761 通过全局指针 00B4F1A4 调用 00404A90。指针由 0040E4C2 写入。[时间回调测试](../tests/host/scene_delta.mjs)检查了两种模式、空回调、调用方清栈和 x87 返回值。
+
+[时间回调构建](../reports/tes4-1.0.228-cb6aa2fb/scene-delta-local-trace.json)在 00499136 停止。004990FD 按节点偏移 0x290 的字节减二查表。比较和无符号跳转之间的 FSTP 保留整数标志。两个分支进入 00499161 执行反向除法，另一个经 00499165 跳过除法。[距离计算测试](../tests/host/distance_scale.mjs)检查了全部 256 个字节值及对象匹配的特殊路径。

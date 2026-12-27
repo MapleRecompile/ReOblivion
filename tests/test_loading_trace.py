@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from tools.accept_winmain import check_new_game, check_loading_samples
+from tools.accept_winmain import check_new_game, check_loading_samples, check_pending_reads
 from tools.analyze.pe import REPORT
 
 
@@ -39,7 +39,7 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('character-proxy', True, True), ('proxy-contacts', True, True),
                                      ('closest-point', True, True), ('matrix-pair', True, True),
                                      ('world-timer', True, True), ('bool-pose', True, True),
-                                     ('target-parameters', True, True)]:
+                                     ('target-parameters', True, True), ('scene-delta', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -212,6 +212,21 @@ class LoadingTraceTests(unittest.TestCase):
         slot=stop['candidates'][0]
         self.assertEqual((slot['base'],slot['offset']),('0xa58cc0',124))
         self.assertEqual(local['frames']['offscreenClears'],1)
+
+    def test_scene_callback_and_pending_reads(self):
+        before=json.loads((REPORT/'visible-nodes-local-trace.json').read_bytes())
+        self.assertEqual((before['stop']['pc'],before['stop']['returnPC']),('0x404a90','0x86b767'))
+        local=json.loads((REPORT/'scene-delta-local-trace.json').read_bytes())
+        self.assertEqual((local['stop']['pc'],local['stop']['jumpSite']),('0x499136','0x4990fd'))
+        self.assertNotIn('returnPC',local['stop'])
+        report=recorded('scene-delta')
+        self.assertEqual(local['wasmSha256'],report['engine']['wasmSha256'])
+        loading=report['menuFrame']['loading']
+        check_loading_samples(loading,runtime=True)
+        check_pending_reads(loading)
+        for buckets in [None,{},dict(none=-1),dict(none=0.1),dict(multiple=10**7)]:
+            with self.subTest(buckets=buckets), self.assertRaises(ValueError):
+                check_pending_reads(dict(loading,pendingAtWaitUs=buckets))
 
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
