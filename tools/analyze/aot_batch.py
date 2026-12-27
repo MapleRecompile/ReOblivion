@@ -54,7 +54,7 @@ def candidates(report):
             priority='5-boundary-or-code'
         elif kinds & {'direct','switch'}:
             priority='1-control-flow'
-        elif check in ('review-rtti','review-destructor') or kinds-{'trace-table','table'}:
+        elif check in ('review-rtti','review-destructor','review-havok-release') or kinds-{'trace-table','table'}:
             priority='2-structural'
         elif 'trace-table' in kinds or heads[pc] or late.get(pc):
             priority='3-trace-table'
@@ -76,7 +76,13 @@ def write_batch(report,directory):
             writer.writeheader()
             writer.writerows(rows)
     rows=candidates(report)
-    write('aot-unmapped.csv','priority targetVA status preflight evidence references headSamples tableSamples afterCheckpoint sitesOrSlots reports',rows)
+    columns='priority targetVA status preflight evidence references headSamples tableSamples afterCheckpoint sitesOrSlots reports'
+    write('aot-unmapped.csv',columns,rows)
+    if 'virtualLookahead' in report:
+        trial=report['virtualLookahead']
+        write('aot-lookahead.csv',columns+' viaVA viaSite',trial['candidates'])
+        print('aot-lookahead.csv',len(trial['candidates']),'conditional candidates',
+              'blocked at '+','.join(trial['blocked']) if 'blocked' in trial else '')
     imports=[dict(symbol=r['symbol'],iatRVA=r['iatRva'],sites=' '.join(r['sites']))
              for r in report['imports']['unbound'] if r['sites']]
     write('aot-unbound-imports.csv','symbol iatRVA sites',imports)

@@ -31,6 +31,16 @@ class Batch(unittest.TestCase):
             self.assertEqual(rows[1]['reports'],'')
             self.assertEqual(rows[3]['sitesOrSlots'],'T[0] U[0]')
             self.assertEqual(rows[-1]['status'],'inside-block')
+            trial=Path(tmp)/'aot-lookahead.csv'
+            report['virtualLookahead']=dict(candidates=[dict(targetVA='H',viaVA='D',viaSite='S')])
+            write_batch(report,Path(tmp))
+            with trial.open() as f:
+                row,=list(csv.DictReader(f))
+                self.assertEqual((row['targetVA'],row['viaVA'],row['viaSite']),('H','D','S'))
+            report['virtualLookahead']=dict(candidates=[],blocked=['D'])
+            write_batch(report,Path(tmp))
+            with trial.open() as f:
+                self.assertEqual(list(csv.DictReader(f)),[])
             with (Path(tmp)/'aot-unbound-imports.csv').open() as f:
                 self.assertEqual(list(csv.DictReader(f)),
                                  [dict(symbol='used',iatRVA='0x4100',sites='0x401030')])

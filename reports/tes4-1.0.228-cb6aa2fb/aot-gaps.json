@@ -35,6 +35,12 @@
       "rounds": 0,
       "addedBlocks": 0,
       "blocked": false
+    },
+    "virtualLookahead": {
+      "inputs": 751,
+      "addedBlocks": 9872,
+      "additionalCandidates": 81,
+      "blocked": false
     }
   },
   "observations": [

@@ -242,6 +242,34 @@ class GapScan(unittest.TestCase):
         self.assertEqual(trials[2]['references'],2)
         self.assertEqual(trials[4]['conflicts'],['0x00401001'])
 
+    def test_lookahead_includes_switch_witness_and_rejects_combined_overlap(self):
+        from tools.analyze.aot_gaps import virtual_lookahead
+        from unittest.mock import patch
+        raw=bytearray(0x3000)
+        raw[0x1000]=0xc3
+        raw[0x1100:0x110d]=bytes.fromhex('83f801 7707 ff248500204000 c3')
+        raw[0x1200]=0xc3
+        raw[0x2000:0x2008]=bytes.fromhex('00124000 0c114000')
+        image=SimpleNamespace(data=raw,iat_names={},md=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32))
+        rows={0x1000:(0x1001,'return',())}
+        report=audit(image,rows,{},dict(unbound=[]))
+        report['virtualPreflight']=[dict(target='0x00401100',result='review-table'),
+                                    dict(target='0x00401200',result='review-code')]
+        with patch('tools.analyze.evidence.throw_helper',return_value=(None,None)):
+            result=virtual_lookahead(image,rows,report)
+            self.assertEqual((result['inputs'],result['addedBlocks']),(1,3))
+            entry,=result['candidates']
+            self.assertEqual((entry['targetVA'],entry['viaVA'],entry['viaSite'],entry['preflight']),
+                             ('0x00401200','0x00401100','0x00401105','review-batch'))
+            self.assertEqual(list(rows),[0x1000])
+            self.assertEqual(report['switches'],[])
+            # The second seed is now inside an immediate of the first.
+            raw[0x1100:0x1114]=bytes([0x90]*14)+bytes.fromhex('b8 00c30000 c3')
+            report['virtualPreflight'][1]=dict(target='0x00401110',result='review-table')
+            result=virtual_lookahead(image,rows,report)
+            self.assertIn('blocked',result)
+            self.assertEqual(result['candidates'],[])
+
     def test_held_out_collision_stop(self):
         def report(name):
             return json.loads((pe.REPORT/(name+'.json')).read_bytes())

@@ -579,6 +579,83 @@ def virtual_preflight(image,rows,report):
     report['totals']['virtualPreflight']=dict(Counter(t['result'] for t in trials))
 
 
+def virtual_lookahead(image,rows,report,traces=(),focus=()):
+    """Re-audit one hypothetical combined lift. Never modify the export or primary rows."""
+    from tools.analyze.aot_batch import candidates
+    from tools.analyze.cfg import Graph, INTERIOR
+    from tools.analyze.evidence import throw_helper
+
+    class Trial(Graph):
+        def add(self,target,kind,source):
+            if target not in rows:
+                super().add(target,kind,source)
+
+    seeds=[number(t['target'])-BASE for t in report['virtualPreflight']
+           if t['result'] in ('review-table','review-destructor','review-rtti','review-havok-release')]
+    result=dict(inputs=len(seeds),addedBlocks=0,candidates=[])
+    if not seeds:
+        return result
+    graph=Trial(image,{p-BASE:n for p,n in image.iat_names.items()})
+    graph.throw=throw_helper(image)
+    for pc,(end,_,_) in rows.items():
+        graph.sizes[pc:end]=bytes([INTERIOR])*(end-pc)
+        graph.leaders[pc]=1
+    for pc in seeds:
+        graph.add(pc,'virtual',pc)
+    graph.walk()
+    if graph.gaps or graph.rejected or graph.traps:
+        result['blocked']=[va(e['rva']) for e in (graph.gaps+graph.rejected)[:8]]+[
+            va(pc) for pc in sorted(graph.traps)[:8]]
+        return result
+    added={p:(sum(run[-1]),kind,edges) for p,run,kind,edges in graph.blocks()}
+    if any(kind=='gap' for _,kind,_ in added.values()):
+        result['blocked']=[va(p) for p,(_,kind,_) in added.items() if kind=='gap'][:8]
+        return result
+    # Retain all original table boundaries and incoming edges. The private
+    # host list keeps speculative import sites out of the measured CSV.
+    combined=rows|added
+    trial=audit(image,combined,{},dict(unbound=[]),traces,focus)
+    preflight(image,combined,trial)
+    virtual_preflight(image,combined,trial)
+    known={entry['targetVA'] for entry in candidates(report)}
+    extra=[entry for entry in candidates(trial) if entry['targetVA'] not in known]
+    # One shortest witness through newly decoded direct edges. A shared
+    # helper may be reached from several inputs. Keep just one example.
+    origins={pc:pc for pc in seeds}
+    queue=list(seeds)
+    for pc in queue:
+        for target in added[pc][2]:
+            if target in added and target not in origins:
+                origins[target]=origins[pc]
+                queue.append(target)
+    starts=sorted(origins)
+    witnesses={}
+    def witness(target,site):
+        addr=number(site)-BASE
+        index=bisect_right(starts,addr)-1
+        if index>=0 and addr<added[starts[index]][0]:
+            witnesses.setdefault(target,(va(origins[starts[index]]),site))
+    for table in trial['vtables']:
+        for slot in table['missing']:
+            for store in table['stores']:
+                witness(slot['target'],store)
+    checks=defaultdict(set)
+    for group in trial['switches']:
+        for pc in group['missing']:
+            checks[pc].add(group['preflight'])
+            witness(pc,group['site'])
+    for entry in extra:
+        pc=entry['targetVA']
+        entry['viaVA'],entry['viaSite']=witnesses.get(pc,('',''))
+        flags=checks[pc]
+        if flags:
+            entry['preflight']=' '.join(sorted(flags|{entry['preflight']})).strip()
+            if flags!={'review-batch'}:
+                entry['priority']='5-boundary-or-code'
+    result.update(addedBlocks=len(added),candidates=sorted(extra,key=lambda e:e['priority']))
+    return result
+
+
 def switch_closure(image,rows,report):
     """Try successive groups in one private graph. Never write export seeds."""
     from tools.analyze.aot_switches import extend_switches, fingerprint, verify
@@ -758,6 +835,11 @@ def main():
         report['switchClosure']=closure
         report['totals']['dryRun']=dict(rounds=len(closure['rounds']),addedBlocks=closure['addedBlocks'],
                                         blocked='blocked' in closure)
+    if args.batch:
+        trial=virtual_lookahead(image,rows,report,traces,args.focus)
+        report['virtualLookahead']=trial
+        report['totals']['virtualLookahead']=dict(inputs=trial['inputs'],addedBlocks=trial['addedBlocks'],
+            additionalCandidates=len(trial['candidates']),blocked='blocked' in trial)
     report['sourceMapSha256']=manifest['files']['source-map.json']
     report['executable']=manifest['executable']
     path=pe.ROOT/'analysis'/pe.PROFILE/'aot-gaps.json'
