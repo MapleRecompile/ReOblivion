@@ -16,12 +16,13 @@ from tools.trace_exterior import boundary
 from tools.trace_passage import run
 
 
-def capture(key):
+def capture(key,timing=None):
     path=escape_path(os.environ['REOBLIVION_IMAGE'])
     options=os.environ.get('NODE_OPTIONS','')+' --import=./tools/perf/walk_blocks.mjs'
     with TemporaryDirectory(prefix='reoblivion-walk-') as work:
         dungeon_checkpoint(ROOT/'build/passage-cache',work,key,gate=True)
-        with patch.dict(os.environ,NODE_OPTIONS=options.strip()):
+        with patch.dict(os.environ,NODE_OPTIONS=options.strip(),
+                        REOBLIVION_WALK_TIMING=str(timing.resolve()) if timing else ''):
             trace=run(work,True,restore_dungeon=True,from_sanctum=True,from_key=True,
                       from_sewer=True,escape=path,leave_sewer=True)
     report=boundary(trace)
@@ -137,10 +138,18 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--from-wasm',required=True)
     cli.add_argument('--output',type=Path,required=True)
+    cli.add_argument('--time-build',type=Path,help='time one compatible Wasm build without block sampling')
     args=cli.parse_args()
-    data=capture(args.from_wasm)
-    require(data['wasm']==json.loads((ROOT/'build/post/objects.json').read_bytes())['wasm']['sha256'],
+    data=capture(args.from_wasm,args.time_build)
+    build=args.time_build or ROOT/'build/post'
+    require(data['wasm']==json.loads((build/'objects.json').read_bytes())['wasm']['sha256'],
             'unexpected Wasm revision')
-    report=analyze(data,ROOT/'generated/post')
+    if args.time_build:
+        report=normalize(data)
+        frames=report['sample']['frames']
+        require(len(frames)==44 and all(row['elapsedUs']>0 for row in frames),'incomplete timing')
+        print(report['wasm'],frames[0]['elapsedUs'],sum(r['elapsedUs'] for r in frames[1:]))
+    else:
+        report=analyze(data,ROOT/'generated/post')
+        print(report['samples'],report['entries'],report['coverage']['edges'])
     args.output.write_text(json.dumps(report,indent=2)+'\n')
-    print(report['samples'],report['entries'],report['coverage']['edges'])

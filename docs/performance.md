@@ -908,3 +908,36 @@ key=01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
 按样本顺序等分，使用源码映射的静态后继和实际目标交叉核对。只看前半，将缺失的桶内边按频次排序，最多补 64 个入口且不超过 255 个桶。前半可新增 372,471 条样本内直连边，后半仅 53,277 条，其中 43,519 条来自 0x691E70 与 0x691E90。前后半按样本量划分，首间隔会显著影响排序。选择少量高频循环比根据全程总数直接扩展全部候选更值得先测。边数表示代码布局允许的静态连接，真实执行仍检查预算、故障与 EIP。
 
 同机有 Chrome 长测，Node 路线与 Chrome 的负载和时间推进不同，样本频次也不等于耗时。首间隔的突增不能直接归因给 Chrome 的某一帧。
+
+### 可选的室外查找和搬运循环直连
+
+`--walk-regions` 仅用于已启用大范围区域的 post-window 导出。按上节前半样本中排名最高的四条未直连桶内边，增加 0x459310、0x459314、0x691E70 和 0x691E90。保留每个块的原译文，在同一 512 字节区间内按实际 EIP 跳转。每个后继仍单独扣减预算并更新最后 PC，遇到故障或预算耗尽即退出。没有把逐字节读取改为批量复制，源和目标重叠时的读取次序不变。默认构建保持原样。
+
+在上述检查点和镜像环境下，使用与 `generated/post` 相同的 `generated/arena1024` 输入。两版的源文件清单只有 driver.cpp 与 regions.cpp 的摘要不同。候选通过独立构建校验，增加 1,466 字节。以下命令从仓库根目录执行，基线为 a559c930。循环测试交换两个目录的先后顺序，各测三次。
+
+```sh
+.venv/bin/python -m tools.export.refine --source generated/arena1024 --output generated/walk --post-window --walk-regions
+JOBS=1 .venv/bin/python -m tools.build_client --source generated/walk --output build/walk --cache build/obj-cache
+node tools/perf/walk_loops.mjs build/post build/walk
+node tools/perf/walk_loops.mjs build/walk build/post
+.venv/bin/python -m tools.perf.walk_blocks --from-wasm "$key" --time-build build/post --output build/walk-base.json
+.venv/bin/python -m tools.perf.walk_blocks --from-wasm "$key" --time-build build/walk --output build/walk-candidate.json
+```
+
+[循环差分和两次完整回放数据](../reports/tes4-1.0.228-cb6aa2fb/walk-loops.json)。在两个真实 Wasm 实例之间逐次比较短循环每个可能的预算拆分、提前命中、源耗尽、未对齐和重叠。1,284 项检查覆盖 CPU 的所有字节、可写测试区、状态和最后 PC。原场景区域另做 780 项差分，线程上下文与轮询停点回归通过。
+
+| 循环 | 每次迭代数 | 基线 ms | 候选 64bdb87e ms |
+|---|---:|---:|---:|
+| DWORD 查找 | 8 | 0.2375 | 0.0608 |
+| DWORD 查找 | 256 | 4.3494 | 1.3366 |
+| 字节搬运 | 8 | 0.1723 | 0.0728 |
+| 字节搬运 | 256 | 4.9250 | 1.8081 |
+
+每轮 1,000 次完整循环，交错预热 3 轮，计时 17 轮后取中位数，表中再对六个进程取中位数。以下为另两次 Node 模拟显示的完整室外路线。只在 Present 读时钟，仍计入口次数，但不拆分预算采样。P95 使用最接近秩法。时间单位 ms。
+
+| 构建 | 首间隔 | 后 43 间隔平均 | 全程 P50 | 全程 P95 | 入口次数 | 绘制次数 |
+|---|---:|---:|---:|---:|---:|---:|
+| 基线 | 931.937 | 68.792 | 67.744 | 88.534 | 2,958,197 | 32,233 |
+| 候选 | 628.964 | 59.279 | 55.891 | 78.890 | 2,983,136 | 32,616 |
+
+两版均通过实际出门、行走与松键检查。基线先跑、候选后跑，各一次，同时另有 Chrome 长测。移动距离分别为 179.205 和 162.436，实际工作量和同机负载有差异。首间隔缩短约 303 ms 仍需复测，不能把全部差异归给直连。两次均为 0/44 达到 16.67 ms。本次未用 Chrome 验证候选，不改变正式构建。

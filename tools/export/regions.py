@@ -205,11 +205,19 @@ CONTAINER_PCS=(
 )
 
 
-def link_regions(dest,mapping,*,expanded=False,container=False,front=False):
+# Two previously cold 512-byte buckets from the exterior walk. Reuse the
+# original block bodies and check the live successor at each iteration.
+WALK_PCS=(0x459310,0x459314,0x691e70,0x691e90)
+
+
+def link_regions(dest,mapping,*,expanded=False,container=False,walk=False,front=False):
     pcs=EXPANDED_PCS if expanded else SCENE_PCS
     if container:
         require(expanded,'container regions require expanded regions')
         pcs=tuple(sorted(pcs+CONTAINER_PCS))
+    if walk:
+        require(expanded,'walk regions require expanded regions')
+        pcs=tuple(sorted(pcs+WALK_PCS))
     require(not front or expanded,'driver lookup requires expanded regions')
     source=region_source(dest,mapping,pcs,indexed=expanded,front=front)
     driver=dest/'driver.cpp'

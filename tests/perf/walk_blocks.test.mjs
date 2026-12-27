@@ -58,3 +58,20 @@ test('reject discontinuous intervals and missing or ambiguous hook locations',as
   assert.throws(()=>instrument(source+source),/unexpected trace/);
   assert.throws(()=>instrument(''),/unexpected trace/);
 });
+
+test('timing uses one clock reading per Present and never splits a driver entry',()=>{
+  const runs=[];
+  let time=1;
+  const probe=walkBlocks({run(n){runs.push(n);return 0;}},128,()=>time);
+  probe.present(0,1,()=>({}));
+  let result;
+  for (let i=1;i<=44;i++) {
+    probe.driver.run(65536);
+    time+=i;
+    result=probe.present(i,2,()=>({}));
+  }
+  assert.deepEqual(runs,new Array(44).fill(65536));
+  assert.equal(result.frames.length,44);
+  assert.deepEqual(result.frames[43],{entries:1,draws:2,elapsedUs:44000});
+  assert.equal(result.samples,undefined);
+});

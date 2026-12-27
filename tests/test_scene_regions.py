@@ -64,6 +64,18 @@ class SceneRegions(unittest.TestCase):
         self.assertTrue(all(int(p,16) in CONTAINER_PCS for p in counts))
         self.assertEqual(sum(counts.values()),144584)
 
+    def test_walk_sample(self):
+        from tools.export.regions import WALK_PCS, CONTAINER_PCS, EXPANDED_PCS
+        path=Path(__file__).resolve().parents[1]/'reports/tes4-1.0.228-cb6aa2fb/walk-blocks.json'
+        edges=json.loads(path.read_bytes())['coverage']['trainingLeaders'][:4]
+        selected={(int(row['src'],16),int(row['dst'],16)) for row in edges}
+        self.assertEqual(len(selected),4)
+        for a,b in selected:
+            self.assertIn((b,a),selected)
+            self.assertEqual(a>>9,b>>9)
+        self.assertEqual(tuple(sorted(src for src,_ in selected)),WALK_PCS)
+        self.assertTrue(set(WALK_PCS).isdisjoint(CONTAINER_PCS+EXPANDED_PCS))
+
     def test_bad_inputs(self):
         from tools.export.refine import refine
         for args in [dict(post=False),dict(post=True,baseline=True),dict(post=True,scene_loops=True)]:
@@ -71,6 +83,8 @@ class SceneRegions(unittest.TestCase):
                 refine(None,None,**args,scene_regions=True)
         with self.assertRaisesRegex(ValueError,'expanded regions require'):
             refine(None,None,post=True,scene_regions=False,expanded_regions=True)
+        with self.assertRaisesRegex(ValueError,'walk regions require'):
+            refine(None,None,post=True,expanded_regions=False,walk_regions=True)
         with self.assertRaisesRegex(ValueError,'container regions require'):
             refine(None,None,post=True,expanded_regions=False,container_regions=True)
         with self.assertRaisesRegex(ValueError,'driver lookup requires'):
