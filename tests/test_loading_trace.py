@@ -411,6 +411,18 @@ class LoadingTraceTests(unittest.TestCase):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 validate(dict(scene,tail={**tail,**bad}))
 
+    def test_second_pass_trace(self):
+        second=json.loads((REPORT/'second-pass-local-trace.json').read_bytes())
+        browser=recorded('scene-pass')
+        self.assertEqual(second['wasmSha256'],browser['engine']['wasmSha256'])
+        stats=second['frames']['simulated']
+        self.assertEqual(stats['pairs'],{'70/193':43,'428/460':20})
+        self.assertEqual(sum(stats['pairs'].values()),stats['draws'])
+        self.assertEqual(stats['primitives'],30051)
+        stop=second['stop']
+        self.assertEqual((stop['reason'],stop['jumpSite'],stop['pc']),('unmapped','0x8a6b67','0x8a6ba6'))
+        self.assertNotIn('returnPC',stop)
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

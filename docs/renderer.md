@@ -902,3 +902,7 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 将上文的 `--scene-list` 换成 `--scene-pass` 即可复测。[实测报告](../reports/tes4-1.0.228-cb6aa2fb/scene-pass-streamed.json)先逐次验证前五条，再在同一离屏目标上执行 38 条，每条检查原版返回值和返回地址。后 38 条只在首尾复制颜色，合计 19,884 个三角形，新增一次编译等待，162,238 个像素的 RGB 发生变化，Alpha 均未改变。全段共有 41 条条带、2 条列表，5 次启用 Alpha 测试。尚未呈现完整场景。
 
 本次冷启动打包层共接收 155,455,116 B，其中引擎 20,619,094 B。新游戏加载窗口内 107 次 Present，耗时 69,577 ms，接收 95,845,818 B。最大 Range 128 KiB，100 ms 峰值 320 KiB，1 s 峰值 2,118,144 B。回读启动资源从 OPFS 恢复 6,578,599 B，未再次下载。
+
+### 当前停止点
+
+[本地模拟继续运行](../reports/tes4-1.0.228-cb6aa2fb/second-pass-local-trace.json)时，第一组程序提交 43 次，第二组 20 次，共 30,051 个三角形。后 20 次尚未在原版调用流中做 WebGPU 验证。008A6B60 读取 008A70A0 的字节，008A6B67 根据该值从 008A706C 取地址。索引 4 到达尚未导出的 008A6BA6，后面调用 00927690。下一步需核对该表的条件跳转、默认目标和参数传递。
