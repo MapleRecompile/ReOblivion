@@ -2748,5 +2748,16 @@
     "kind": "vector-members",
     "evidence": "At 00769D64 the MSVC vector helper constructs 12-byte elements through 00768DB0. Seven direct callers supply nine reviewed element constructors or unwind callbacks to the same helper.",
     "sha256": "b2d9902b7ab710f0fa5b7a2c27c3c353333ba92172c142be8b783b7631d332b8"
+  },
+  {
+    "kind": "reviewed-virtual-batch",
+    "evidence": "The CRT vector constructors install grass pointer map and BSTECreateTask tables. Verify the base and derived destructors, NiTask identity and completion, and the derived task dispatch and cleanup.",
+    "tables": [
+      ["0x00601D48", "0x000BC53F", [0]],
+      ["0x00601E9C", "0x000BC570", [0]],
+      ["0x00624584", "0x0015F4C3", [0, 1, 21]],
+      ["0x006245E4", "0x0015F41D", [0, 1, 19, 21]]
+    ],
+    "sha256": "bbfbf0998ddc492ac2664897c436a71aa20b061e7910d6be4b2bab125f3d12b2"
   }
 ]

@@ -297,7 +297,7 @@ class GapScan(unittest.TestCase):
                 data[at]^=1
                 with self.subTest(at=at):
                     self.assertIsNone(havok_deleting(SimpleNamespace(data=data,md=image.md),table))
-        self.assertEqual(len(methods),27)
+        self.assertEqual(len(methods),36)
         self.assertFalse(methods-set(starts))
 
         from tools.analyze.aot_virtuals import reversed_collectors, key_array_releases
