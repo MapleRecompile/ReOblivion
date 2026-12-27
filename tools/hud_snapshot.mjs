@@ -93,3 +93,21 @@ export function mainMenuRun(guest,heap) {
     return main.bound;
   };
 }
+
+// TES4 1.0.228 keeps live TileMenu pointers in menuId-1001 order.
+// Full pool discovery remains available at the final stop. During play,
+// missing or inconsistent slots must never resurrect a retired owner.
+export function activeMenuSnapshot({guest,view},unreviewed) {
+  const table=view.getUint32(0xabee6c,true),count=view.getUint16(0xabee72,true);
+  if (count>128 || (count && (table<0x10000 || (table&3) || table+4*count>guest.length)))
+    throw Error('invalid live menu table');
+  const roots=[];
+  for (let i=0;i<count;i++) {
+    const root=view.getUint32(table+4*i,true);
+    if (!root || (root&3) || root<0x10000 || root+0x48>guest.length) continue;
+    const menu=view.getUint32(root+0x44,true);
+    if (menu<0x10000 || menu+36>guest.length || view.getUint32(menu+32,true)!==1001+i) continue;
+    roots.push({base:root,size:0x48});
+  }
+  return menuSnapshot(guest,roots,false,unreviewed);
+}

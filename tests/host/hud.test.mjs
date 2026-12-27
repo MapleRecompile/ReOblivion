@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {menuSnapshot,mainMenuRun} from '../../tools/hud_snapshot.mjs';
+import {menuSnapshot,mainMenuRun,activeMenuSnapshot} from '../../tools/hud_snapshot.mjs';
 
 test('HUD requires reciprocal menu ownership and unique descendants',()=>{
   const mem=new Uint32Array(0x20000/4);
@@ -101,4 +101,36 @@ test('unknown menu tables report candidate IDs only after reciprocal root valida
   put(menu+4,root);
   assert.deepEqual(menuSnapshot(guest,[pool,pool],false,unknown),[]);
   assert.deepEqual([...unknown],[[menu,{menuId:9999,table:0xa00000}]]);
+});
+
+test('live HUD scan follows replacement, checks slot and reciprocal links, and ignores retired roots',()=>{
+  const guest=new Uint8Array(0xb00000),view=new DataView(guest.buffer),rt={guest,view};
+  const put=(p,x)=>view.setUint32(p,x,true),table=0x20000;
+  const unknown=new Map(),read=()=>activeMenuSnapshot(rt,unknown);
+  assert.deepEqual(read(),[]);
+  put(0xabee6c,table);
+  view.setUint16(0xabee72,60,true);
+  function install(root,menu,id,vtable) {
+    put(root,0xa273ac);put(root+0x44,menu);
+    put(menu,vtable);put(menu+4,root);put(menu+32,id);
+    put(menu+40,menu+256);put(menu+272,root);
+    put(table+4*(id-1001),root);
+  }
+  install(0x30000,0x31000,1004,0xa284c4);
+  install(0x32000,0x33000,1009,0xa27e34);
+  assert.deepEqual(read(),menuSnapshot(guest,[{base:0x30000,size:0x4000}]));
+  put(table+32,0);put(table+16,0x32000);
+  assert.deepEqual(read(),[{menuId:1004,bound:[1]}]);
+  install(0x34000,0x35000,1004,0xa00000);
+  assert.deepEqual(read(),[]);
+  assert.deepEqual([...unknown.values()],[{menuId:1004,table:0xa00000}]);
+  put(0x35000,0xa284c4);put(0x35004,0x30000);
+  assert.deepEqual(read(),[]);
+  put(table+12,0xfffffffc);
+  assert.deepEqual(read(),[]);
+  put(0xabee6c,guest.length-4);
+  assert.throws(read,/table/);
+  view.setUint16(0xabee72,129,true);
+  put(0xabee6c,table);
+  assert.throws(read,/table/);
 });

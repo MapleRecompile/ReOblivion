@@ -1,6 +1,6 @@
 import {hostCalls} from './perf/host_calls.mjs';
 import {pageReuse} from './perf/page_reuse.mjs';
-import {menuSnapshot,mainMenuRun} from './hud_snapshot.mjs';
+import {menuSnapshot,mainMenuRun,activeMenuSnapshot} from './hud_snapshot.mjs';
 import {mockDisplay} from './display_fixture.mjs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
@@ -337,8 +337,8 @@ if (forms || process.argv.includes('--mock-renderer')) {
         if (index===1 || index%10===0) {
           const {startVA,endVA}=layout.regions.heap;
           const candidates=new Map();
-          const menus=menuSnapshot(runtime.guest,[{base:Number(startVA),size:Number(endVA)-Number(startVA)}],
-            false,candidates);
+          const menus=player?.quest.controlsAt?activeMenuSnapshot(runtime,candidates):
+            menuSnapshot(runtime.guest,[{base:Number(startVA),size:Number(endVA)-Number(startVA)}],false,candidates);
           steps.push({index,draws,programs:frame.simulated.draws,graph:build.graphUnavailable?.length??0,
             menus:menus.map(m=>m.menuId),candidates:[...candidates.values()]});
         }
