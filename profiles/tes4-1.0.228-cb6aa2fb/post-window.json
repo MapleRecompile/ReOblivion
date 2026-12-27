@@ -2005,5 +2005,10 @@
     "kind": "contact-directions",
     "sourceRva": "0x0031E4D1",
     "evidence": "The character contact branch subtracts 12 and bounds the unsigned index to 0..8 before mapping into four destinations. Values 12 and 16 copy the second vector, 14 tests bit zero first, and 20 clears the vertical component and normalizes the first vector before advancing."
+  },
+  {
+    "kind": "actor-pair-selector",
+    "sourceRva": "0x0006F98A",
+    "evidence": "At 0046F96F the signed type byte indexes a four-word table. The two moves between CMP and JA preserve flags. The bounded dispatch selects 14 for 0/1 or 16 for 2/3 and stores the second value beside the first. Missing pointers retain defaults 1 and 17."
   }
 ]

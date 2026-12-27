@@ -2929,6 +2929,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_actor_pair_selector(self):
+        from tools.analyze.cells import actor_pair_selector
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='actor-pair-selector')
+        spans=[(0x6f94b,0x6f95e),(0x6f964,0x6f991),(0x6f9a1,0x6f9a7)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return actor_pair_selector(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x6f991,0x6f998])
+        for at in (0x6f94c,0x6f95a,0x6f96e,0x6f972,0x6f978,0x6f980,0x6f985,
+                   0x6f98d,0x70174,0x70178,0x7017c,0x70180,0x6b4258,0x6b4264,
+                   0x6f992,0x6f999,0x6f9a0):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()

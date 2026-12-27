@@ -42,3 +42,24 @@ def cell_visitors(image,row,ins):
             'bad cell predicate context')
         targets.append(pc)
     return targets
+
+
+def actor_pair_selector(image,row,ins):
+    from tools.analyze.evidence import word
+    require(int(row['sourceRva'],16)==0x6f98a and
+            [ins(p) for p in (0x6f94b,0x6f952,0x6f956,0x6f964,0x6f966,0x6f968,0x6f96b,0x6f96d,
+                              0x6f96f,0x6f976,0x6f979,0x6f980,0x6f984,0x6f98a,0x6f9a1)]==[
+        ('mov','edi, 0x11'),('mov','dword ptr [esp + 0x24], edi'),
+        ('mov','dword ptr [esp + 0x20], 1'),('cmp','eax, ebx'),('je','0x46f9a1'),
+        ('mov','eax, dword ptr [eax + 8]'),('cmp','eax, ebx'),('je','0x46f9a1'),
+        ('movsx','eax, byte ptr [eax + 0x90]'),('cmp','eax, 3'),
+        ('mov','ecx, dword ptr [eax*4 + 0xab4258]'),('mov','dword ptr [esp + 0x1c], ecx'),
+        ('ja','0x47015a'),('jmp','dword ptr [eax*4 + 0x470174]'),
+        ('mov','ecx, dword ptr [0xad51d4]')],'bad actor selector')
+    targets=[word(image.data,0x70174+i*4)-BASE for i in range(4)]
+    require(targets==[0x6f991,0x6f991,0x6f998,0x6f998] and
+            [word(image.data,0x6b4258+i*4) for i in range(4)]==[2,3,2,3] and
+            [(m,s) for _,_,m,s in image.md.disasm_lite(image.data[0x6f991:0x6f9a1],0x46f991)]==[
+        ('mov','edi, 0xe'),('jmp','0x46f99d'),('mov','edi, 0x10'),
+        ('mov','dword ptr [esp + 0x20], edi')],'bad actor selector tables')
+    return sorted(set(targets))
