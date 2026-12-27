@@ -191,9 +191,12 @@ async function verifyStrips(device,target,output,mipDraws,blendPixels) {
               mipDraws.push([format,...[0,256,512].map(p=>view.getUint32(p,true))]);
               output.unmap();
               // Identical geometry and target. Only the blend pair changes.
-              if (format===21) for (const [src,dst] of [[2,2],[5,6],[9,1],[2,1],[2,2]]) {
+              if (format===21) for (const [src,dst] of [[2,2],[5,6],[9,1],[2,1],[2,2],[5,2]]) {
                 target.clear(7,0xff0000ff,1,0,color);
                 packet.blend={src,dst};
+                // Continue uses SRCALPHA/ONE. Half alpha must add half
+                // the red contribution without reducing destination blue.
+                if (src===5 && dst===2) packet.diffuse=[1,0,0,0.5];
                 if (await ready(()=>target.drawIndexed(packet))!==0) throw Error('blend submission');
                 const copy=device.createCommandEncoder();
                 copy.copyTextureToBuffer({texture:gpu.texture,mipLevel:1,origin:[200,150]},

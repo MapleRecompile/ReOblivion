@@ -891,6 +891,26 @@ class LoadingTraceTests(unittest.TestCase):
         slot,=second['indirect']
         self.assertEqual((slot['base'],slot['offset']),('0xa53f7c',32))
 
+    def test_continue_closes_before_resumed_hud_and_uses_source_alpha_add(self):
+        trace=json.loads((REPORT/'save-resumed-local.json').read_bytes())
+        previous=json.loads((REPORT/'save-release-local.json').read_bytes())
+        self.assertEqual(previous['reason'],'D3D9 indexed draw: blend mode')
+        self.assertEqual(previous['wasmSha256'],trace['wasmSha256'])
+        self.assertEqual(trace['saveStats'],previous['saveStats'])
+        self.assertEqual(trace['saveProbe'],dict(before=[1],after=[1],recovered=0))
+        self.assertTrue(trace['newGame']['resume'])
+        self.assertEqual(trace['saveIO']['writes'],0)
+        close=trace['saveIO']['events'][-1]
+        self.assertEqual((close['op'],close['result'],close['handle']),
+                         ('CloseHandle',1,trace['saveOpens'][0]['result']))
+        self.assertEqual((trace['reason'],trace['swaps']),('scene swap limit',120))
+        self.assertEqual(trace['steps'][-1]['index'],120)
+        self.assertIn(1004,trace['steps'][-1]['menus'])
+        self.assertGreater(trace['steps'][-1]['draws'],0)
+        self.assertGreater(trace['fixedBlendCounts']['5/2'],0)
+        gpu=json.loads((REPORT/'graphics-readback.json').read_bytes())
+        self.assertIn(gpu['blendPixels'][-1],(0xff7f00ff,0xff8000ff))
+
     def test_autosave_path_and_header(self):
         def trace(name):
             return json.loads((REPORT/f'{name}-local.json').read_bytes())

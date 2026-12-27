@@ -47,7 +47,8 @@ def check(chrome, report):
         [21,0x00ff0000,0x00121b1b,0xff123456],[32,0x000000ff,0x001b1b12,0xff123456],
         [22,0xffff0000,0xff121b1b,0xff123456],[33,0xff0000ff,0xff1b1b12,0xff123456]],
         'offscreen mip strip, scissor or back buffer isolation')
-    require(result['blendPixels']==[0xffff00ff,0xff0000ff,0,0x00ff0000,0xffff00ff],
+    require(result['blendPixels'][:-1]==[0xffff00ff,0xff0000ff,0,0x00ff0000,0xffff00ff] and
+            result['blendPixels'][-1] in (0xff7f00ff,0xff8000ff),
             'fixed blend factors or pipeline cache mismatch')
     strips = result['strips']
     require([r[:2] for r in strips] == [[n, m] for n in (2, 4) for m in (2, 0, 1, None)],
