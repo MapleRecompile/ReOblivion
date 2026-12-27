@@ -259,6 +259,31 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
       minFilter:filter(min),magFilter:filter(mag),mipmapFilter:filter(mip)}));
     return samplers.get(key);
   }
+  // The pipeline fixes uniform buffers, binding numbers and layout. The
+  // ordered views and samplers identify everything else. Weak keys avoid
+  // pinning old textures when a material disappears. Cap live permutations
+  // across all pipelines, even if the guest keeps every texture resident.
+  let groups=new WeakMap(),cached=0;
+  function bindGroup(row) {
+    let node=groups.get(row);
+    if (!node) groups.set(row,node=new WeakMap());
+    const entries=row.entries;
+    for (let i=2;i<entries.length;i++) {
+      const key=entries[i].resource;
+      let next=node.get(key);
+      if (!next) node.set(key,next=new WeakMap());
+      node=next;
+    }
+    if (node.group) return node.group;
+    row.layout??=row.pipeline.getBindGroupLayout(0);
+    node.group=device.createBindGroup({layout:row.layout,entries});
+    stats.groups++;
+    if (++cached===1024) {
+      groups=new WeakMap();
+      cached=0;
+    }
+    return node.group;
+  }
   function draw(target,translator,packet) {
     const {vs,ps,elements,constants,stride,color,indexSize,cull,mask,compare,write,viewport}=packet;
     const format=color?.texture.format??'bgra8unorm';
@@ -295,8 +320,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     }
     uniform(row,0,vs,constants.vs,width,height);
     uniform(row,1,row.pixel,constants.ps,width,height,alphaTest);
-    // Retain only the last bind group per cached pipeline. Views include
-    // the mip range and samplers include the address and filter modes.
+    // The last group is the common case. Revisit the cache only if one of
+    // the views (including mip range) or sampler descriptors changed.
     const entries=row.entries;
     let pos=2;
     for (const item of packet.images) {
@@ -311,10 +336,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
       }
       pos+=2;
     }
-    if (!row.group) {
-      row.group=device.createBindGroup({layout:row.pipeline.getBindGroupLayout(0),entries});
-      stats.groups++;
-    }
+    row.group??=bindGroup(row);
     if (!open) {
       const enc=device.createCommandEncoder();
       const pass=enc.beginRenderPass({
@@ -350,5 +372,6 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     black.clear();
     for (const buffer of new Set(uniforms)) buffer.destroy();
     pipelines.clear();
+    groups=new WeakMap();
   }};
 }

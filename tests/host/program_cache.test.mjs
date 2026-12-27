@@ -10,8 +10,9 @@ function setup(t,options) {
     t.after(()=>{delete globalThis[name];});
   }
   const writes=[],groups=[],textures=[],pipelines=[],passes=[];
-  const commands=[],scissors=[],dynamic=[];
+  const commands=[],scissors=[],dynamic=[],bound=[];
   const pass={setPipeline(){},setBindGroup(i,g,offsets,start,count){
+    bound.push(g.id);
     if (offsets) dynamic.push([...offsets.slice(start,start+count)]);
   },setViewport(){},setScissorRect(...region){scissors.push(region);},setVertexBuffer(){},
     setIndexBuffer(){},drawIndexed(){},end(){}};
@@ -23,12 +24,12 @@ function setup(t,options) {
       return row;
     },
     createSampler:options=>({options}),
-    createBindGroup(desc){groups.push(structuredClone(desc.entries.slice(2)));return {};},
+    createBindGroup(desc){groups.push(structuredClone(desc.entries.slice(2)));return {id:groups.length};},
     createBindGroupLayout:({entries})=>entries,
     createPipelineLayout:({bindGroupLayouts})=>bindGroupLayouts,
     createRenderPipelineAsync:async({layout,depthStencil})=>{
       pipelines.push(depthStencil);
-      assert.deepEqual(layout[0].map(e=>e.binding),[0,1,2,3]);
+      assert.deepEqual(layout[0].map(e=>e.binding),[0,1,...ps.result.reflection.samplers.flatMap(s=>[s.textureBinding,s.samplerBinding])]);
       assert.equal(layout[0][1].buffer.type,'uniform');
       assert.equal(layout[0][0].buffer.hasDynamicOffset,!!options?.batch);
       assert.equal(layout[0][1].buffer.hasDynamicOffset,!!options?.batch);
@@ -64,7 +65,7 @@ function setup(t,options) {
     }
     assert.equal(status,0);
   }
-  return {draw,renderer,packet,writes,groups,textures,pipelines,passes,commands,scissors,dynamic};
+  return {draw,renderer,packet,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
 }
 
 test('an unbound programmable cube provides six opaque black faces and is released',async t=>{
@@ -247,4 +248,53 @@ test('null 2D samplers reuse a single opaque black pixel',async t=>{
   assert.equal(groups[0][0].resource.options.dimension,'2d');
   renderer.close();
   assert.ok(textures[0].destroyed);
+});
+
+test('revisiting a material binds the original ordered views with fresh dynamic offsets',async t=>{
+  const {draw,renderer,packet,bound,dynamic}=setup(t,{batch:true});
+  const [first]=packet.images;
+  first.s.type='2d';
+  const second={...first,s:{type:'2d',textureBinding:4,samplerBinding:5}};
+  packet.ps.result.reflection.samplers.push(second.s);
+  packet.images.push(second);
+  const a={createView:()=>({})},b={createView:()=>({})};
+  first.image={texture:a,lod:0};
+  second.image={texture:b,lod:0};
+  await draw();
+  second.mag=1;
+  await draw();
+  second.mag=2;
+  second.image.lod=1;
+  await draw();
+  second.image.lod=0;
+  [first.image,second.image]=[second.image,first.image];
+  await draw();
+  [first.image,second.image]=[second.image,first.image];
+  packet.constants.ps.F[0]=11;
+  renderer.flush();
+  await draw();
+  assert.deepEqual(bound,[1,2,3,4,1]);
+  assert.notDeepEqual(dynamic.at(-1),dynamic[0]);
+  assert.equal(renderer.stats().groups,4);
+  renderer.close();
+});
+
+test('the material cache rotates after 1024 distinct groups without dropping draws',async t=>{
+  const {draw,renderer,packet,bound}=setup(t,{batch:true});
+  const item=packet.images[0];
+  item.s.type='2d';
+  const image=()=>({texture:{createView:()=>({})},lod:0});
+  const first=image();
+  item.image=first;
+  await draw();
+  for (let i=1;i<1024;i++) {
+    item.image=image();
+    await draw();
+  }
+  item.image=first;
+  await draw();
+  await draw();
+  assert.deepEqual(bound.slice(-3),[1024,1025,1025]);
+  assert.equal(renderer.stats().draws,1026);
+  renderer.close();
 });
