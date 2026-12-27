@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 try:
-    from tools.pack.engine import build, verify, SIZES
+    from tools.pack.engine import block_size, build, verify, SIZES
 except ModuleNotFoundError as error:
     if error.name!='compression':
         raise
@@ -12,6 +12,22 @@ except ModuleNotFoundError as error:
 
 
 class EnginePack(unittest.TestCase):
+    def test_index_budget(self):
+        self.assertEqual(block_size(80169350),256<<10)
+        self.assertEqual(block_size(121323062),1<<20)
+        with self.assertRaisesRegex(ValueError,'bootstrap limit'):
+            block_size(512<<20)
+        with TemporaryDirectory() as folder:
+            root=Path(folder)
+            wasm=root/'large.wasm'
+            with wasm.open('wb') as stream:
+                stream.write(b'\0asm\x01\0\0\0')
+                stream.truncate(121323062)
+            meta=build(wasm,root/'auto')
+            self.assertEqual(meta['blockBytes'],1<<20)
+            self.assertEqual(meta['blocks'],116)
+            self.assertLessEqual(meta['catalogBytes'],65536)
+
     def test_roundtrip(self):
         with TemporaryDirectory() as folder:
             root=Path(folder)

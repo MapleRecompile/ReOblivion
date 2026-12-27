@@ -483,7 +483,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
                 name=path.lower()
                 lock['files'][name]=files[name]
         meta['assets']=assets.run(src,lock,temp/'data')
-    meta['engine']=engine.build(wasm,temp/'client',262144)
+    meta['engine']=engine.build(wasm,temp/'client')
     if meta['programs']:
         pipeline=ROOT.parent/'v86/src/browser/glbridge/d3d9-webgpu/d3d9_shader_pipeline.js'
         script=pipeline.read_bytes()

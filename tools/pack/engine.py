@@ -11,6 +11,18 @@ from tools.pack.assets import OBJECT, put, decode, encode, checked
 SIZES=(256<<10,1<<20)
 
 
+def block_size(length):
+    # Bound the compact JSON before writing any packs. A chunk row with
+    # two SHA-256 hex strings fits 148 bytes including its comma. At a
+    # boundary each nonfinal object contains > OBJECT - size bytes.
+    for size in SIZES:
+        blocks=(length+size-1)//size
+        objects=1+length//(OBJECT-size)
+        if 256+148*blocks+96*objects<=65536:
+            return size
+    raise ValueError('engine index exceeds bootstrap limit')
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -79,7 +91,9 @@ def verify(wasm,root,index,length):
                 blockBytes=meta['blockBytes'],objects=len(meta['objects']),catalog=index,catalogBytes=length)
 
 
-def build(wasm,root,size):
+def build(wasm,root,size=None):
+    if size is None:
+        size=block_size(wasm.stat().st_size)
     root.mkdir(parents=True,exist_ok=False)
     return verify(wasm,root,*pack(wasm,root,size))
 
@@ -88,14 +102,17 @@ def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--wasm',type=Path,default=ROOT/'build/web/oblivion.wasm')
     cli.add_argument('--output',type=Path)
-    cli.add_argument('--kib',type=int,choices=[256,1024],default=256)
+    cli.add_argument('--kib',type=int,choices=[256,1024],help="force chunk size instead of choosing by index budget")
     cli.add_argument('--report',action='store_true')
     args=cli.parse_args()
     if args.output:
-        print(json.dumps(build(args.wasm,args.output,args.kib<<10),sort_keys=True))
+        print(json.dumps(build(args.wasm,args.output,args.kib<<10 if args.kib else None),sort_keys=True))
         return
     results=[]
+    minimum=block_size(args.wasm.stat().st_size)
     for size in SIZES:
+        if size<minimum:
+            continue
         with TemporaryDirectory() as tmp:
             first=build(args.wasm,Path(tmp)/'a',size)
             if first!=build(args.wasm,Path(tmp)/'b',size):

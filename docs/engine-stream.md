@@ -7,7 +7,11 @@ python3 -m tools.pack.engine --wasm build/web/oblivion.wasm
 node tools/pack/stream_engine.mjs build/web/oblivion.wasm
 ```
 
-第一条对每种大小分别打包两次并完整还原。第二条使用临时目录，在本机回环地址只提供所选的索引与内容寻址的引擎对象。两个实验均随结束清理。若要保留一份本地候选，可用 `--kib 1024 --output build/engine-local` 指向不存在的目录。
+两条命令先按当前 Wasm 长度和 JSON 行长度上界判断 64 KiB 索引预算。默认优先 256 KiB，预算不够时切换到 1 MiB。第一条对预算内的大小分别打包两次并完整还原。第二条使用临时目录，在本机回环地址只提供所选的索引与内容寻址的引擎对象。两个实验均随结束清理。若要保留一份本地候选，可用 `--kib 1024 --output build/engine-local` 指向不存在的目录。
+
+## 410,735 块的 post 构建
+
+`PYTHON=.venv/bin/python node tools/pack/stream_engine.mjs build/post/oblivion.wasm` 对 121,323,062 B 的模块自动选用 1 MiB，共 116 个压缩块，索引 17,106 B，编码后 20,938,143 B。回环平衡档实测 230 次 Range，最大 131,072 B，从请求到完成编译 10.793 秒，1 秒接收峰值 2,374,215 B。验证通过后进入 GetVersionExA。块大小只影响引擎的解压、校验和缓存粒度，调度器继续拆分请求，游戏资源仍按 64 KiB 分页。
 
 ## 同一个 80,169,350 字节模块
 

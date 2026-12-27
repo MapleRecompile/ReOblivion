@@ -18,7 +18,7 @@ import { ioMetrics } from '../perf/metrics.mjs';
 
 async function measure(root,wasm,kib) {
   const release=JSON.parse(execFileSync(process.env.PYTHON ?? 'python3',
-    ['-m','tools.pack.engine','--wasm',wasm,'--output',root,'--kib',String(kib)],{encoding:'utf8'}));
+    ['-m','tools.pack.engine','--wasm',wasm,'--output',root,...(kib?['--kib',String(kib)]:[])],{encoding:'utf8'}));
   const indexPath='/catalog/'+release.catalog+'.json';
   const data=await readFile(join(root,indexPath));
   const objects=new Map(JSON.parse(data).objects.map(([id,n])=>['/engine/'+id+'.pack',n]));
@@ -81,8 +81,8 @@ if (![0,1,2].includes(readAhead)) throw RangeError('ahead');
 const wasm=resolve(positionals[0] ?? 'build/web/oblivion.wasm');
 const temp=await mkdtemp(join(tmpdir(),'reob-engine-'));
 try {
-  const results=[];
-  for(const kib of [256,1024]) results.push(await measure(join(temp,String(kib)),wasm,kib));
+  const results=[await measure(join(temp,'auto'),wasm)];
+  if (results[0].release.blockBytes<1048576) results.push(await measure(join(temp,'1024'),wasm,1024));
   console.log(JSON.stringify(results,null,2));
 } finally {
   await rm(temp,{recursive:true,force:true});
