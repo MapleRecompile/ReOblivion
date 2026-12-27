@@ -1258,6 +1258,11 @@
     "evidence": "Cavern load instantiates 00A4DC78 on the stack. Slots 7-11 delegate sphere, support and vertex queries to the children at +10 with stride 8. Triangle children from the section mesh supply three spheres."
   },
   {
+    "kind": "exterior-bounds",
+    "sourceRva": "0x004B7E52",
+    "evidence": "At the sewer exit 008B7E52 passes a 16-byte bound to slot 39 of 00A5F540. Slots 39 to 41 store, configure and expose the sphere at +284. Slots 30, 33 and 34 propagate to +108. Slots 6 and 12 delegate to the base node and extend its viewer output."
+  },
+  {
     "kind": "exterior-entry",
     "sourceRva": "0x004560B4",
     "evidence": "Exterior scene load at 008560B4 uses slot 3 of 00A58478. The same assignment method is present on 00A583C4. It stores a key at +4, replaces a counted reference at +8 and consumes the temporary reference acquired at 008560A8."

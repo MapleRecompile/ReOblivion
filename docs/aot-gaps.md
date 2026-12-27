@@ -467,3 +467,9 @@ export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
 ### 室外对象表赋值
 
 [0x008564A0](../reports/tes4-1.0.228-cb6aa2fb/passage-008564a0-a807ad719af6-continue-stop-local.json) 是表 0x00A58478 和 0x00A583C4 共用的第 3 槽。在更新条目之前调用方已经增加一次引用，返回前要释放临时引用。运行 `node tests/host/exterior_entry.mjs`，在两张表上检查空指针、替换、原指针重复赋值、清空、计数和相邻内存。415,915 块构建通过 110 项 Wasm 用例，快存回放继续到室外场景包围球更新。
+
+### 室外包围球
+
+[0x009348F0](../reports/tes4-1.0.228-cb6aa2fb/passage-009348f0-df216803e65b-continue-stop-local.json) 由 0x008B7E52 把四个 32 位数按值传给 0x00A5F540 的第 39 槽。按原构造函数和同表槽位逐个复核 8 个入口，补译后越过该调用，开始查找 Tamriel 的远景文件。
+
+`node tests/host/exterior_bounds.mjs` 在两个接收者上比较 +0x108、+0x284 的四个分量，检查 +0x280 写入只占 16 位，以及零标志下第 33、34 槽能否恢复包围球。415,937 块构建通过 111 项 Wasm 测试，批量扫描时 120 份历史记录的 117 个不同地址已有映射。

@@ -1278,3 +1278,22 @@ def exterior_entry(image,row,ins):
             'aa3023b08ff8f9d28344515a5fbf7fe56a807325969048b7bd578d2a37d40507',
             'changed exterior assignment lifetime')
     return [0x4564a0]
+
+
+def exterior_bounds(image,row,ins):
+    """The terrain scene object keeps a second sphere outside the base node."""
+    from hashlib import sha256
+    require(int(row['sourceRva'],16)==0x4b7e52 and
+            [ins(i) for i in (0x4b7e3e,0x4b7e40,0x4b7e4d,0x4b7e50,0x4b7e52)]==[
+                ('mov','eax, dword ptr [esi]'),('sub','esp, 0x10'),('mov','dword ptr [ecx + 0xc], edx'),
+                ('mov','ecx, esi'),('call','dword ptr [eax + 0x9c]')],
+            'changed exterior bound call')
+    slots={6:0x9349e0,12:0x934a10,30:0x934930,33:0x934960,34:0x9349a0,
+           39:0x9348f0,40:0x934950,41:0x934780}
+    require(word(image.data,0x5348cf)==0xa5f540 and
+            all(word(image.data,0x65f540+4*i)==pc for i,pc in slots.items()) and
+            all(word(image.data,0x65f468+4*i)==slots[i] for i in (30,39,40,41)) and
+            sha256(image.data[0x534780:0x534b00]).hexdigest()==
+            'faf44863f89279e7a1924527ce474db379d03c1c4e0d1e952ebcb9ce8b3b1e83',
+            'changed exterior bound table')
+    return sorted(pc-BASE for pc in slots.values())
