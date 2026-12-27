@@ -4024,6 +4024,37 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_vertex_channels(self):
+        from tools.analyze.cfg import Graph,TABLE
+        from tools.analyze.renderer import vertex_channels,extended_instructions
+        image,_,_=pe.load()
+        def verify(at=None,bypass=None):
+            data=bytearray(image.data)
+            if at is not None:
+                data[at]^=1
+            im=SimpleNamespace(data=data,md=image.md)
+            g=Graph(im,{})
+            for stop in (0x2d4cf8,0x345910,0x347870):
+                g.sizes[stop]=1
+            g.add(0x2d4c50,'entry',None)
+            g.walk()
+            g.discover_switches([0x2d4c6e])
+            g.walk()
+            if bypass is not None:
+                g.direct.add(bypass)
+            vertex_channels(im,g,extended_instructions(im,g,None))
+            self.assertFalse(g.gaps or g.rejected)
+            self.assertEqual(g.sizes[0x2d454c:0x2d45ac],bytes([TABLE])*96)
+            self.assertTrue(g.leaders[0x2d44db])
+        verify()
+        for at in (0x2d4da6,0x2d42a4,0x2d4550,0x2d42ff,0x2d43a6,0x2d458c,0x2d45a8):
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(at)
+        for pc in (0x2d4c67,0x2d42aa,0x2d4303,0x2d43ae):
+            with self.subTest(pc=hex(pc)),self.assertRaises(ValueError):
+                verify(bypass=pc)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_scene_dispatch(self):
         from tools.export.refine import scene_dispatch
         image,_,_=pe.load()

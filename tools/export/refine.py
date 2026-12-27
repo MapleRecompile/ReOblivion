@@ -21,7 +21,7 @@ from tools.analyze.allocator import aligned_heap, heap_factories, havok_registri
 from tools.analyze.nif import bool_pose, constraint_factory, array_elements, blend_accum, collision_callbacks, blend_rotation, particle_methods, particle_scene, scene_clones, extra_clones, collision_visit, capsule_methods, list_children, spline_float, spline_transform, fallback_textures, byte_vectors, face_arrays, triangle_indices, stream_indices, stream_writers, memory_io, stream_registration, property_clones, triangle_clones, skin_parts, shape_entries, scene_list_release, strip_submissions, path_sampling, collision_shapes, sequence_states, blend_slots, sequence_bindings, flip_updates, blend_inputs, transform_updates, controller_updates, palette_objects, transform_keys, sequence_arrays, stream_types, color_array, stream_callback, stream_release, texture_map
 from tools.analyze.renderer import (scene_delta, visible_nodes, pp_lighting_property, sky_property, texture_resolver, singleton_geometry, render_pass, original_instructions, ni_table, render_states, renderer_maps,
                                     texture_formats, source_formats, shader_factory, shader_tables,
-                                    program_factory, pixel_formats, pixel_loops, verify_destructor,
+                                    program_factory, pixel_formats, pixel_loops, verify_destructor, vertex_channels,
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
                                     extended_instructions, constant_maps, shader_family, shader_objects,
                                     default_effects, rendered_texture, target_sizes, verify_ni_type, implicit_depth, texture_buffer, shader_accumulator, geometry_manager)
@@ -1551,6 +1551,10 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x0010F547','unexpected actor value switch')
             actor_values(image,g,original_instructions(image,starts,mapping))
             continue
+        if seed['kind']=='vertex-channels':
+            require(seed['sourceRva']=='0x002D4C6E','unexpected vertex channel switch')
+            approved_switches.add(0x2d4c6e)
+            continue
         if seed['kind']=='scene-dispatch':
             require(seed['sourceRva']=='0x00472621','unexpected scene dispatch switch')
             continue
@@ -1871,6 +1875,8 @@ def extend(image,mapping,seeds):
         scene_dispatch(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
         g.walk()
         require(not any(0x47260f<r<=0x472621 for r in g.direct),'unguarded scene dispatch')
+    if any(s['kind']=='vertex-channels' for s in seeds):
+        vertex_channels(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
     require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')
     blocks=list(g.blocks())
     targets=g.known | {r for r,*_ in blocks}

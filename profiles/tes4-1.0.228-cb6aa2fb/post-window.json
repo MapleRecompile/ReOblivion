@@ -1845,5 +1845,10 @@
     "kind": "scene-dispatch",
     "sourceRva": "0x00472621",
     "evidence": "After the first indexed offscreen draw, 0087260B reads selector 96. The unsigned guard bounds the byte map at 00873FB0 to 415 entries. Index 71 selects 0087302E via 00873C74. Index 206 and the out-of-range path share the original failure return."
+  },
+  {
+    "kind": "vertex-channels",
+    "sourceRva": "0x002D4C6E",
+    "evidence": "After declaration creation, 006D4C62 guards the 15-entry dirty mask selector. The call at 006D4CF3 leads to the attribute+1 table at 006D454C and the two 1..4 influence-count tables at 006D458C and 006D459C."
   }
 ]

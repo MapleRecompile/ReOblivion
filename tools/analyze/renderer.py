@@ -971,3 +971,44 @@ def scene_delta(image,row,ins):
         ('mov','ecx, 0xad5064'),('call','0x4029e0'),('fmul','dword ptr [0x9eb734]'),('ret','')],
         'bad scene time callback')
     return [0x4a90]
+
+
+def vertex_channels(image,g,ins):
+    """Follow the dirty mask, attribute source and two skin weight counts."""
+    site=0x2d4c6e
+    require(g.switches.get(site)==dict(site=site,guard=0x2d4c62,default=0x2d4cd7,
+            count=15,byteMap=0x2d4d98,table=0x2d4d7c,
+            targets=[0x2d4c75,0x2d4c8a,0x2d4cc9,0x2d4cd0,0x2d4cb4,0x2d4c9f,0x2d4cd7]) and
+            image.data[0x2d4d98:0x2d4da7]==bytes([0,6,6,1,2]+[3]*8+[4,5]) and
+            ins(0x2d4cf3)==('call','0x6d4240'),'bad vertex channel mask')
+    g.walk()
+
+    # PUSH and MOV do not change the flags from CMP. EDX+1 maps the
+    # unsigned sentinel to zero. Selectors 5..12 share the UV reader.
+    require([ins(r) for r in (0x2d4294,0x2d429f,0x2d42a2,0x2d42a5,0x2d42a6,0x2d42aa,0x2d42b0)]==[
+        ('mov','edx, dword ptr [ebx + 8]'),('lea','esi, [edx + 1]'),('cmp','esi, 0xf'),
+        ('push','edi'),('mov','edi, dword ptr [esp + 0x48]'),('ja','0x6d4495'),
+        ('jmp','dword ptr [esi*4 + 0x6d454c]')],'bad vertex source guard')
+    def resolve(jump,table,targets):
+        end=table+4*len(targets)
+        require(not any(g.sizes[table:end]) and not any(g.leaders[table:end]) and
+                [word(image.data,p)-BASE for p in range(table,end,4)]==targets,
+                'bad vertex source table')
+        g.sizes[table:end]=bytes([TABLE])*(end-table)
+        for r in sorted(set(targets)):
+            g.add(r,'vertex-channel',jump)
+    resolve(0x2d42b0,0x2d454c,[0x2d42b7,0x2d42c3,0x2d42f5,0x2d438d,0x2d42dc,
+                              0x2d4428]+[0x2d4441]*8+[0x2d4475,0x2d4466])
+    g.walk()
+    guards=[(0x2d4c62,site),(0x2d429f,0x2d42b0)]
+    for start,default,table,targets in [
+            (0x2d42f9,0x6d4381,0x2d458c,[0x2d430e,0x2d432f,0x2d4350,0x2d436d]),
+            (0x2d43a0,0x6d441f,0x2d459c,[0x2d43b5,0x2d43d3,0x2d43f1,0x2d440a])]:
+        require([ins(start+i) for i in (0,4,5,10,12,14)]==[
+            ('movzx','eax, word ptr [edi + 0x24]'),('dec','eax'),('mov','edx, 3'),
+            ('cmp','eax, edx'),('ja',hex(default)),('jmp',f'dword ptr [eax*4 + {table+BASE:#x}]')],
+            'bad vertex influence count')
+        resolve(start+14,table,targets)
+        guards.append((start,start+14))
+    g.walk()
+    require(not any(lo<pc<=hi for lo,hi in guards for pc in g.direct),'vertex channel guard bypass')
