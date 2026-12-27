@@ -2020,5 +2020,10 @@
     "kind": "save-file-mode",
     "sourceRva": "0x0005C1AA",
     "evidence": "The save routine takes the third argument as the file mode. Explicit paths and nonzero modes share the unsigned 0..3 guard. Only mode zero enters backup rotation, which reloads the original mode before dispatch. Modes 0 and 1 allocate 0x154 bytes and pass distinct access modes with a 128 KiB buffer to the same stream constructor."
+  },
+  {
+    "kind": "save-header",
+    "sourceRva": "0x0005FC10",
+    "evidence": "The save serializer passes the 12-byte TES4SAVEGAME signature to the stream callback at offset 8. The constructor binds 0042EB70, which adapts the caller-cleaned arguments to BSFile slot 15. The method adds only the bytes accepted by the buffered writer to the stream total."
   }
 ]

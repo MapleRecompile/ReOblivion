@@ -88,3 +88,21 @@ def save_file_mode(image,row,ins):
     require(ops(0x5c30c,0x5c319)==[('mov','eax, dword ptr [ebx]'),('push','0'),('push','0'),
             ('mov','ecx, ebx'),('call','dword ptr [eax + 0x18]'),('mov','eax, ebx')],'bad existing save stream')
     return targets[:3]
+
+
+def save_header(image,row,ins):
+    from tools.analyze.evidence import word
+    require(int(row['sourceRva'],16)==0x5fc10 and
+            [ins(p) for p in (0x5fc00,0x5fc02,0x5fc07,0x5fc10,0x5fc13,
+                              0x2f1ac,0x2f1b9,0x2eb3f,0x2eb44,0x2eb4b)]==[
+        ('push','0xc'),('push','0x9f4bdc'),('push','edi'),('call','dword ptr [edi + 8]'),
+        ('add','esp, 0x14'),('mov','dword ptr [esi], 0x9f216c'),
+        ('mov','dword ptr [esi + 8], 0x42eb70'),('call','0x70a3e0'),
+        ('add','dword ptr [esi + 0x148], eax'),('ret','8')] and
+            image.data[0x5f4bdc:0x5f4be8]==b'TES4SAVEGAME' and
+            word(image.data,0x5f21a8)==0x42eb30,'bad save header dispatch')
+    require([(m,s) for _,_,m,s in image.md.disasm_lite(image.data[0x2eb70:0x2eb84],0x42eb70)]==[
+        ('mov','edx, dword ptr [esp + 0xc]'),('mov','ecx, dword ptr [esp + 4]'),
+        ('mov','eax, dword ptr [ecx]'),('push','edx'),('mov','edx, dword ptr [esp + 0xc]'),
+        ('push','edx'),('call','dword ptr [eax + 0x3c]'),('ret','')],'bad save write callback')
+    return [0x2eb70]
