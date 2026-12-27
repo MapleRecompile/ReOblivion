@@ -1064,3 +1064,31 @@ def contact_methods(image,row,ins):
                 ('push','0x1f'),('push','edx'),('push','esi'),('call','dword ptr [eax + 0x14]')],
             'bad contact manager deallocation')
     return sorted(m-BASE for m in slots)
+
+
+def character_proxy(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x354ad1 and [ins(a) for a in (0x354a9e,0x354aa4,0x354aae,0x354aaf,site)]==[
+        ('mov','eax, dword ptr [esi]'),('push','ecx'),('push','ebx'),('mov','ecx, esi'),
+        ('call','dword ptr [eax + 8]')],'bad proxy collector dispatch')
+    methods=set()
+    for store,offset,table,slots in (
+            (0x36f3aa,0,0xa41cc8,(0x76f400,0x754940,0x754b30,0x7537e0)),
+            (0x36f3b0,8,0xa41cb4,(0x76f3e0,0x465800,0x754780,0x4c05c0,0x465800)),
+            (0x36f3b7,12,0xa41ca0,(0x76f3f0,0x465800,0x754860,0x4c05c0,0x465800))):
+        displacement={0:'',8:'8',12:'0xc'}[offset]
+        receiver=f'esi + {displacement}' if offset else 'esi'
+        require(ins(store)==('mov',f'dword ptr [{receiver}], {table:#x}') and
+                inside(RDATA,table-BASE,4*len(slots)) and all(inside(TEXT,p-BASE) and
+                word(image.data,table-BASE+4*i)==p for i,p in enumerate(slots)),
+                'bad character proxy subobject')
+        if offset:
+            require(code(image,slots[0],slots[0]+8)==[
+                ('sub',f'ecx, {displacement}'),('jmp','0x76f400')],
+                'bad proxy listener adjustment')
+        methods.update(p-BASE for p in slots)
+    require(image.data.startswith(b'Vel\0Pos\0bhkCharacterProxy\0',0x641cd8)
+            and code(image,0x754b45,0x754b48)==[('lea','ebx, [esi + 8]')]
+            and code(image,0x754b7c,0x754b7f)==[('lea','ebx, [esi + 0xc]')]
+            and code(image,0x7551ab,0x7551ae)==[('ret','8')],'bad proxy listener layout')
+    return sorted(methods)

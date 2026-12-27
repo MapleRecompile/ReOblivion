@@ -1765,5 +1765,10 @@
     "kind": "havok-contact-methods",
     "sourceRva": "0x003CFD39",
     "evidence": "The removed pair tail dispatches slot 6 of the agent contact manager after sector removal. Its 12 entries end before two FLT_MAX constants. Slot 6 invokes the deleting destructor with flag one."
+  },
+  {
+    "kind": "havok-character-proxy",
+    "sourceRva": "0x00354AD1",
+    "evidence": "The bhkCharacterProxy constructor installs the main table at +0, a body listener at +8 and phantom listener at +12. Their adjustment thunks share a deleting destructor. The caller constructs two local collectors for slot 2."
   }
 ]
