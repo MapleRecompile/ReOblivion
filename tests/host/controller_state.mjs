@@ -33,3 +33,22 @@ for (const flag of [1,0]) {
   assert.equal(get(next+0x64),1);
 }
 console.log('controller state switches to 2, consumes the pending state and forwards exactly once');
+
+for (const [index,ctor,vtable] of [
+  [1,0x7a3a50,0xa48470],[2,0x7a36e0,0xa48448],[4,0,0xa3d0d8],
+  [5,0x7a3c20,0xa48498],[6,0x7a3400,0xa4841c]
+]) {
+  const entry=collidable+index*64;
+  bytes.fill(0,entry,entry+64);
+  if (ctor) {
+    assert.equal(invoke(entry,ctor),entry);
+    assert.equal(get(entry+4),0x10000);
+  } else {
+    // 71ADE7 sets the table inline, without a standalone constructor.
+    put(entry,vtable);
+  }
+  assert.equal(get(entry),vtable);
+  put(manager+8+index*4,entry);
+  assert.equal(slot(invoke(manager,0x772180,index),2),index);
+}
+console.log('registered controller state IDs agree with their virtual getters');

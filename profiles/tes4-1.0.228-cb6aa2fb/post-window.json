@@ -1780,5 +1780,10 @@
     "kind": "havok-controller-state",
     "sourceRva": "0x0032083C",
     "evidence": "The controller resolves its current state through the pointer array at manager+8, then invokes slot 6. The constructor binds seven entries and sets a reset flag at +8."
+  },
+  {
+    "kind": "havok-controller-states",
+    "sourceRva": "0x0032083C",
+    "evidence": "Each state pushed to 007701F0 has a matching slot 2 constant. State 4 is constructed inline. State 0 has a separate constructor and was verified at the same dispatch."
   }
 ]

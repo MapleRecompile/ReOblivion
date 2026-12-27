@@ -1139,3 +1139,28 @@ def controller_state(image,row,ins):
             all(inside(TEXT,p-BASE) and word(image.data,table+4*i)==p for i,p in enumerate(slots)),
             'bad controller state methods')
     return sorted({p-BASE for p in slots})
+
+
+def controller_states(image,row,ins):
+    require(int(row['sourceRva'],16)==0x32083c and
+            ins(0x32083c)==('call','dword ptr [edx + 0x18]'),'bad state dispatcher')
+    methods=set()
+    for index,store,push,register,table,getter,update in (
+            (1,0x3a3a58,0x31ad56,0x31ad5d,0xa48470,0x63a1d0,0x7a3a60),
+            (2,0x3a36e8,0x31ada7,0x31adae,0xa48448,0x800fa0,0x7a3700),
+            (4,0x31ade7,0x31addb,0x31adf4,0xa3d0d8,0x8a6780,0x7a3220),
+            (5,0x3a3c28,0x31ad08,0x31ad0f,0xa48498,0x7a3c10,0x7a3c30),
+            (6,0x3a3408,0x31ae3b,0x31ae42,0xa4841c,0x803500,0x7a3410)):
+        obj='edi' if index==4 else 'eax'
+        if index!=4:
+            require(ins(push-13)==('call',hex(BASE+store-8)),'bad registered constructor')
+        require(ins(store)==('mov',f'dword ptr [{obj}], {table:#x}') and
+                ins(push)==('push',str(index)) and ins(register)==('call','0x7701f0') and
+                code(image,getter,getter+6)==[('mov',f'eax, {index}'),('ret','')],
+                'bad controller state registration')
+        slots=(0x71ab30,0x465800,getter,0x7c8d20,0x7c8d20,0x7c8d10,update)
+        require(inside(RDATA,table-BASE,28) and all(inside(TEXT,p-BASE) and
+                word(image.data,table-BASE+i*4)==p for i,p in enumerate(slots)),
+                'bad registered state methods')
+        methods.update(p-BASE for p in slots)
+    return sorted(methods)

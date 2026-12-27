@@ -3799,6 +3799,30 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_controller_states(self):
+        from tools.analyze.havok import controller_states
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-controller-states')
+        spans=[(0x320837,0x32083f),(0x31acec,0x31ad00),(0x31ad00,0x31ad14),
+               (0x31ad3a,0x31ad4e),(0x31ad4e,0x31ad62),(0x31ad89,0x31ad9f),
+               (0x31ad9f,0x31adb3),(0x31add9,0x31adf9),(0x31ae1f,0x31ae33),
+               (0x31ae33,0x31ae47),(0x3a36e0,0x3a36f6),(0x3a3400,0x3a340f),
+               (0x3a3a50,0x3a3a5f),(0x3a3c20,0x3a3c2f)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return controller_states(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[
+            0x65800,0x23a1d0,0x31ab30,0x3a3220,0x3a3410,0x3a3700,0x3a3a60,
+            0x3a3c10,0x3a3c30,0x3c8d10,0x3c8d20,0x400fa0,0x403500,0x4a6780])
+        for at in (0x31acfc,0x31ada8,0x31adf5,0x31ade9,0x3a340a,0x23a1d1,0x648460):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
