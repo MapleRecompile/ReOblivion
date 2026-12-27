@@ -75,3 +75,19 @@ for (const [table,offsets] of [
   }
 }
 console.log('four single-slot destructors, member ownership and conditional self release passed');
+
+for (const flag of [0,1]) for (const refs of [0,2]) {
+  const member=obj+512;
+  bytes.fill(0,obj,member+8);
+  put(obj,0xa58de8);
+  if (refs) {
+    put(obj+0xf8,member);
+    put(member+4,refs);
+  }
+  if (flag) releases.push(obj);
+  assert.equal(slot(obj,0,flag),obj);
+  assert.equal(get(obj),0x9fba10);
+  assert.equal(get(member+4),refs?refs-1:0);
+  assert.deepEqual(releases,[]);
+}
+console.log('Exception-registered cleanup, shared member and conditional release passed');

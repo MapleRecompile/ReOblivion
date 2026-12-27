@@ -345,6 +345,12 @@ class GapScan(unittest.TestCase):
         from tools.analyze.aot_virtuals import deleting_destructor
         image,_,_=pe.load()
         self.assertEqual(deleting_destructor(image,0x65a3b8),0x47b7d0)
+        self.assertEqual(deleting_destructor(image,0x658de8),0x46b3b0)
+        for p in (0x658de8,0x46b3b4,0x46b3c1,0x46a590,0x46a5b4):
+            data=bytearray(image.data)
+            data[p]^=1
+            with self.subTest(at=p):
+                self.assertIsNone(deleting_destructor(SimpleNamespace(md=image.md,data=data),0x658de8))
         for p in (0x65a3b8,0x47b7d4,0x47b7dc,0x47b7e1,0x47b7ec,0x47b2da):
             data=bytearray(image.data)
             data[p]^=1

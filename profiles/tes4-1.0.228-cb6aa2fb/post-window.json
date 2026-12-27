@@ -2618,7 +2618,7 @@
   },
   {
     "kind": "single-slot-releases",
-    "evidence": "Continue calls slot 0 at 0087B607 with the scalar delete flag. Four one-slot tables have an immediate vptr store, the same conditional CRT release sequence, and cleanup installing the original table."
+    "evidence": "Continue calls slot 0 at 0087B607 with the scalar delete flag. Five one-slot tables have an immediate vptr store, the same conditional CRT release sequence, and cleanup installing the original table. During the ambush 008662FB selects the fifth at 00A58DE8, whose cleanup restores the table after exception registration."
   },
   {
     "kind": "quest-replies",

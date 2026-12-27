@@ -248,3 +248,9 @@ REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img" \
 [0x00723E15 的调用](../reports/tes4-1.0.228-cb6aa2fb/passage-path-stop-local.json)选择 0x00A429E0 的第 19 槽。该目标 0x0077C4E0 已出现在上一轮静态扫描的 `review-table` 候选中。用 NiStream 注册的 NiPathInterpolator 构造写入、已有方法和两个变换混合调用点复核，补译路径采样及其直接依赖共 144 块。
 
 `node tests/host/path_interpolator.mjs` 验证同一时间戳复用位置缓存、按标志输出四元数、保持缩放不变、不同时间且无路径时返回失败。`node tests/host/spline_transform.mjs` 复测已有压缩样条。412,331 块构建覆盖 100 份记录的 98 个历史地址，另有 1,044 个虚调用候选。
+
+### 第 28 阶段的单槽析构
+
+[过场后的对象释放](../reports/tes4-1.0.228-cb6aa2fb/passage-seh-stop-local.json)由 0x008662FB 调用 0x00A58DE8 的槽 0。包装函数 0x0086B3B0 调用 0x0086A590。后者先登记异常处理，直到偏移 34 才恢复原表。对这类序言复用已有的析构校验，要求 64 字节内、第一次调用或分支之前恢复这张表。导出还核对 0x0086B108 的构造写入和实测分派序列。
+
+对 412,331 块的旧构建运行 `--virtual`，没有提供跟踪或历史输入，新增的唯一 `review-destructor` 候选是 0x0086B3B0。重建后 `node tests/host/aot_virtuals.mjs` 验证两种释放标志和成员引用计数。412,420 块构建快速检查用时 1.19 秒，完整扫描用时 4.91 秒，101 份报告中的 99 个地址均为已导出入口。新代码也引入了可见的虚表，候选总数为 1,045。

@@ -24,6 +24,15 @@ def deleting_destructor(image,table):
                  ('pop','esi'),('ret','4')]:
         return
     cleanup=int(ops[2][1],16)-BASE
+    if data[cleanup:cleanup+3]==b'\x6a\xff\x68':
+        # MSVC exception registration delays the vptr store beyond byte 20.
+        # Require a straight-line restore of this exact table before any call.
+        from tools.analyze.renderer import verify_destructor
+        try:
+            verify_destructor(image,entry,BASE+table)
+        except ValueError:
+            return
+        return entry
     if not inside(TEXT,cleanup,20):
         return
     prefix=[(m,o) for _,_,m,o in image.md.disasm_lite(data[cleanup:cleanup+20],BASE+cleanup)]
@@ -113,8 +122,11 @@ def single_slot_releases(image,ins):
     require([ins(p) for p in (0x47b601,0x47b603,0x47b605,0x47b607)]==[
         ('mov','edx, dword ptr [edi]'),('push','1'),('mov','ecx, edi'),
         ('call','dword ptr [edx]')],'bad release call')
+    require([ins(p) for p in (0x4662f5,0x4662f7,0x4662f9,0x4662fb)]==[
+        ('mov','edx, dword ptr [esi]'),('push','1'),('mov','ecx, esi'),
+        ('call','dword ptr [edx]')],'bad ambush release call')
     entries={}
-    for table,store,expected in [(0x638984,0x2e1044,0x2e1090),(0x65a3b8,0x47b2b2,0x47b7d0),
+    for table,store,expected in [(0x658de8,0x46b108,0x46b3b0),(0x638984,0x2e1044,0x2e1090),(0x65a3b8,0x47b2b2,0x47b7d0),
                                   (0x65b978,0x49593e,0x495a30),(0x65f44c,0x53314a,0x533760)]:
         require(ins(store)==('mov',f'dword ptr [esi], {table+BASE:#x}') and
                 deleting_destructor(image,table)==expected,'changed scalar deleting method')
