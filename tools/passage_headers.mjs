@@ -4,7 +4,7 @@ function requireField(ok,field) {
   if (!ok) throw Error('unexpected passage ESS '+field);
 }
 
-function header(bytes,masters,inside) {
+function header(bytes,masters,place) {
   requireField(bytes instanceof Uint8Array && bytes.length>=100,'length');
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const word=i=>view.getUint32(i,true);
@@ -12,7 +12,7 @@ function header(bytes,masters,inside) {
   requireField(matches(0,'TES4SAVEGAME') && bytes[12]===0 && bytes[13]===125,'signature or version');
   const end=38+word(34);
   requireField(bytes[42]===2 && matches(43,'r\0') && view.getUint16(45,true)===1,'character or level');
-  const place=inside?'Imperial Substructure\0':'Imperial Prison\0';
+  place+='\0';
   const start=48+place.length;
   requireField(bytes[47]===place.length && matches(48,place) && bytes.length>=start+36,'location');
   const days=view.getFloat32(start,true),ticks=word(start+4);
@@ -32,12 +32,17 @@ function header(bytes,masters,inside) {
   return {days,ticks};
 }
 
-export function passageHeaders(files,plan,dungeon=false,hall=false) {
+export function passageHeaders(files,plan,dungeon=false,hall=false,cavern=false) {
   const masters=plan.ordered.map(p=>p.key);
   const order=dungeon?['autosave.bak','autosave.ess','quicksave.bak','quicksave.ess']:files['quicksave.bak']
     ? ['autosave.bak','quicksave.bak','autosave.ess','quicksave.ess']
     : ['autosave.bak','quicksave.ess','autosave.ess'];
-  const timeline=order.map(leaf=>header(files[leaf],masters,dungeon && (leaf==='quicksave.ess' || hall && leaf==='quicksave.bak')));
+  const timeline=order.map(leaf=>{
+    const current=leaf==='quicksave.ess';
+    const underground=dungeon && (current || hall && leaf==='quicksave.bak');
+    return header(files[leaf],masters,cavern && current?'Natural Caverns':
+      underground?'Imperial Substructure':'Imperial Prison');
+  });
   requireField(timeline.slice(1).every((v,i)=>v.days>timeline[i].days && v.ticks>timeline[i].ticks),
     'clock progression');
   return {verifiedHeaders:timeline.length,characterAndLevel:true,location:true,

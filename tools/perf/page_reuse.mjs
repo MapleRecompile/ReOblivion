@@ -68,5 +68,22 @@ export function pageReuse(capacities=[512,1024,1536]) {
       [...files].map(([name,ids])=>[name,ids.size])),
       lru:caches.map(({pages,reloads})=>({pages,reloads,hits:touches-unique-reloads}))};
   }
-  return {read,snapshot,startDemand,present};
+  // Inclusive, one-based Present numbers. Preserve order across archives.
+  function firstRanges(first,last) {
+    if (!demand || !Number.isInteger(first) || !Number.isInteger(last) ||
+        first<1 || first>last || last>demand.intervals.length) throw RangeError('invalid page interval');
+    const before=n=>demand.intervals.slice(0,n).reduce((a,b)=>a+b,demand.baseline);
+    const start=before(first-1),end=before(last),ordered=new Array(end-start);
+    for (const [name,ids] of files)
+      for (const [page,id] of ids)
+        if (id>=start && id<end) ordered[id-start]=[name,page];
+    const ranges=[];
+    for (const [name,page] of ordered) {
+      const prev=ranges.at(-1);
+      if (prev && prev[0]===name && prev[1]+prev[2]===page) prev[2]++;
+      else ranges.push([name,page,1]);
+    }
+    return ranges;
+  }
+  return {read,snapshot,startDemand,present,firstRanges};
 }

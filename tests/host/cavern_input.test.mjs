@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {cavernWalk} from '../../tools/cavern_input.mjs';
 
 const path=Array.from({length:59},(_,i)=>[i===58?319:145+i,0,100*i,-400]);
-function scene() {
+function scene(save=false) {
   const player=0x10000,cell=0x11000,door=0x12000,manager=0x13000,tile=0x14000;
   const fields=new Map([[0xad51d4,player],[player+0x40,cell],[cell+12,0x22ff6],
     [0xae14f0,manager],[manager+0x1c,1],[manager+0x68,tile],
@@ -14,7 +14,7 @@ function scene() {
       .set(p+268,i?0x2509b:0x2485c).set(p+48,5900).set(p+52,-400).set(p+0xb0,2);
   });
   const read=p=>fields.get(p)??0;
-  const route=cavernWalk(path),events=[];
+  const route=cavernWalk(path,save),events=[];
   const guest=new Uint8Array(0x20000);
   guest.set([76,1],0x19000);
   const rt={guest,view:{getUint32:read,getFloat32:read,getUint16:read},receiveInput:e=>events.push(e)};
@@ -88,4 +88,22 @@ test('hotkey tutorial follows the active stage and releases even if the cell unl
   step(2928);
   assert.equal(record.hotkeys.closed,2926);
   assert.deepEqual(events.map(e=>e.type),['mousemove','mousedown','mouseup']);
+});
+
+test('fifth F5 requires a safe destination, releases after two polls and samples the settled HUD',()=>{
+  const {step,record,state,fields,cell,door,events}=scene(true);
+  record.down=3900;
+  assert.throws(()=>step(4505),/wrong dungeon cell/);
+  fields.set(cell+12,0x380bd).set(door+12,0x3816d);
+  state.menus.push(1011);
+  assert.throws(()=>step(4505),/unsafe cavern/);
+  assert.equal(events.length,0);
+  state.menus.pop();
+  state.mq=76;
+  step(4505);
+  step(4507);
+  step(4550);
+  step(4650);
+  assert.deepEqual(events,[{type:'keydown',code:'F5'},{type:'keyup',code:'F5'}]);
+  assert.deepEqual(record.save.samples.map(r=>r.n),[4505,4550,4650]);
 });

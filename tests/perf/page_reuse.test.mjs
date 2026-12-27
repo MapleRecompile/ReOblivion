@@ -86,3 +86,23 @@ test('two cold loading traces identify identical peak page sets across presentat
     assert.ok((run.frames??run).nullStageDraws>0);
   }
 });
+
+test('window preserves first-touch order across files, excluding startup, pending and repeated pages',()=>{
+  const pages=pageReuse();
+  const read=(name,page,count=1)=>pages.read({name,offset:page*65536,size:count*65536});
+  read('A',1);
+  assert.throws(()=>pages.firstRanges(1,1),RangeError);
+  pages.startDemand();
+  read('B',8);
+  pages.present();
+  read('a',1,3);
+  read('B',8,2);
+  read('A',4);
+  pages.present();
+  read('A',5);
+  pages.present();
+  read('A',6);
+  assert.deepEqual(pages.firstRanges(2,3),[['a',2,2],['b',9,1],['a',4,2]]);
+  assert.deepEqual(pages.firstRanges(3,3),[['a',5,1]]);
+  for (const pair of [[0,1],[2,1],[2,4],[1,2.5]]) assert.throws(()=>pages.firstRanges(...pair),RangeError);
+});

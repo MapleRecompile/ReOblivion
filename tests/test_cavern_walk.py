@@ -94,3 +94,38 @@ class CavernWalk(unittest.TestCase):
         audio[-1].update(type='stop',remainingFrames=15)
         with self.assertRaisesRegex(ValueError,'interrupted'):
             door_audio(build,travel)
+
+    def test_cavern_quicksave_requires_fifth_revision_and_stable_destination(self):
+        from tests.test_dungeon_save import checkpoint
+        from tools.trace_passage import dungeon_rotation
+        from tools.trace_cavern import save_summary
+        a,b=checkpoint()
+        b['cavern']=b.pop('dungeon')
+        with self.assertRaisesRegex(ValueError,'F5'):
+            dungeon_rotation(a,b,cavern=True)
+        b['saveProbe'].update(before=[2,4],after=[2,5])
+        self.assertEqual(dungeon_rotation(a,b,cavern=True),140)
+        final=dict(cg=30,mq=76,kills=13,stages=[52,72,76])
+        b['cavern']['changes']=[final]
+        rows=[dict(final,n=n,id=0x380bd,back=0x2485c,player=[-366,-13,37],items=[1],menus=[1004])
+              for n in (4505,4550,4650)]
+        b['cavern']['save'].update(down=4505,up=4507,samples=rows)
+        self.assertEqual(save_summary(b)['bytes'],140)
+        for key,value in [('mq',72),('menus',[1004,1011]),('id',0x22ff6),('items',[]),
+                          ('player',[-366,-13,40]),('back',0)]:
+            changed=deepcopy(b)
+            changed['cavern']['save']['samples'][1][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                save_summary(changed)
+
+    def test_door_ranges_match_first_use_counts_and_locked_files(self):
+        from tools.trace_cavern import door_ranges
+        counts=dict(keyToEntry=1,entryThroughHUD=1,afterHUD=9)
+        def verify(ranges):
+            return door_ranges(dict(pageReuse=dict(pageBytes='0x10000'),cavern=dict(doorRanges=ranges)),counts)
+        name='data/oblivion - meshes.bsa'
+        self.assertEqual(verify([[name,3,2]]),[[name,3,2]])
+        for rows in [[[name,3,1]],[[name,3,1],[name,3,1]],[[name,-1,2]],[[name,999999,2]],
+                     [['quicksave.ess',0,2]],[['oblivion.exe',0,2]]]:
+            with self.subTest(rows=rows),self.assertRaises(ValueError):
+                verify(rows)

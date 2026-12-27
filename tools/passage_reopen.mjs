@@ -22,7 +22,7 @@ try {
   }
   const visible=probe.saves.list().map(r=>r.path.toLowerCase()).sort();
   const latest=Math.max(...probe.summary().after);
-  const headers=passageHeaders(files,plan,latest>=3,latest===4);
+  const headers=passageHeaders(files,plan,latest>=3,latest>=4,latest===5);
   console.log(JSON.stringify({digests,visible,headers,stats:probe.saves.stats(),probe:probe.summary()}));
 } finally {
   probe.close();

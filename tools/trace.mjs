@@ -128,9 +128,14 @@ if (process.argv.includes('--pit-gear')) {
 }
 const restoreDungeon=process.argv.includes('--restore-dungeon');
 const fromHall=process.argv.includes('--from-hall');
+const fromCavern=process.argv.includes('--from-cavern');
+if (fromCavern && (!restoreDungeon || fromHall || process.argv.includes('--magic-walk')))
+  throw Error('expected Natural Caverns Continue');
 if (fromHall && (!restoreDungeon || process.argv.includes('--magic-walk'))) throw Error('expected lower hall Continue');
+const saveCavern=process.argv.includes('--save-cavern');
 const cavern=process.argv.includes('--cavern-walk')?
-  (await import('./cavern_input.mjs')).cavernWalk(JSON.parse(process.env.REOBLIVION_CAVERN_PATH)):null;
+  (await import('./cavern_input.mjs')).cavernWalk(JSON.parse(process.env.REOBLIVION_CAVERN_PATH),saveCavern):null;
+if (saveCavern && !cavern) throw Error('--save-cavern requires --cavern-walk');
 if (cavern && !fromHall) throw Error('cavern walk requires --from-hall');
 if (cavern) build.cavern=cavern.record;
 const magic=process.argv.includes('--magic-walk')?(await import('./magic_input.mjs')).magicWalk():null;
@@ -171,7 +176,7 @@ if (dungeon) {
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,cavern,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,cavern,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
@@ -227,7 +232,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
     const player=readWord(0xad51d4),cell=player && readWord(player+0x40);
     return cell && readWord(cell+12);
   }:undefined;
-  const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell});
+  const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell,fromCavern});
   if (forms) {
     build.testPlugin=plugin.name;
     build.presents=0;
@@ -580,6 +585,14 @@ if (tableProbe) {
 if (initialCalls) build.loadingCalls=hostCalls(initialCalls,runtime.stats().calls);
 if (forms) {
   build.pageReuse=pages.snapshot();
+  if (cavern && stop.reason==='player route collected') {
+    const {down,changes}=cavern.record;
+    const loading=changes.find(r=>r.n>down && r.menus.includes(1007));
+    const hud=changes.find(r=>r.n>loading?.n && r.id===0x380bd && r.menus.includes(1004) &&
+      !r.menus.some(i=>[1001,1007,1008,1009,1011].includes(i)));
+    const offset=build.pageReuse.firstUse.intervals.length-cavern.duration;
+    if (hud) cavern.record.doorRanges=pages.firstRanges(offset+down,offset+hud.n);
+  }
   for (const [name,row] of Object.entries(readStats))
     row.pages64KiB=build.pageReuse.files[name.toLowerCase()]??0;
   const {startVA,endVA}=layout.regions.heap;

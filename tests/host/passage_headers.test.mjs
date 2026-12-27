@@ -64,3 +64,12 @@ test('fourth F5 verifies both underground quick slots and leaves autosaves in th
   files['quicksave.bak']=save(5);
   assert.throws(()=>passageHeaders(files,plan,true,true),/location/);
 });
+
+test('fifth F5 crosses into Natural Caverns with only the previous quick slot underground',()=>{
+  const files={'autosave.bak':save(1),'autosave.ess':save(3),
+    'quicksave.bak':save(6,'Imperial Substructure'),'quicksave.ess':save(7,'Natural Caverns')};
+  assert.equal(passageHeaders(files,plan,true,true,true).verifiedHeaders,4);
+  assert.throws(()=>passageHeaders(files,plan,true,true),/location/);
+  files['quicksave.bak']=save(6,'Natural Caverns');
+  assert.throws(()=>passageHeaders(files,plan,true,true,true),/location/);
+});

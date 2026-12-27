@@ -91,11 +91,12 @@ def gear_checkpoint(folder,work,wasm,verified=None):
     return data
 
 
-def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False):
+def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False):
     """Keep each underground F5 under its producing Wasm digest, even across AOT fixes."""
-    step=4 if hall else 3
-    part='zombie' if hall else 'dungeon'
-    name='hall' if hall else 'dungeon'
+    require(not (hall and cavern),'conflicting dungeon checkpoints')
+    step=5 if cavern else 4 if hall else 3
+    name='cavern' if cavern else 'hall' if hall else 'dungeon'
+    part='zombie' if hall else name
     require(len(key)==64 and all(c in '0123456789abcdef' for c in key),'invalid source Wasm digest')
     parent=folder/key
     saved=parent/name

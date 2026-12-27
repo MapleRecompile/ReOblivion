@@ -1,14 +1,15 @@
+import {dungeonState} from './dungeon_input.mjs';
 import {healthPrompt} from './health_prompt.mjs';
 import {cellReference,completedStages} from './player_items.mjs';
 import {activationTarget} from './inventory_input.mjs';
 
 // The route is computed by interior_path from this copy of the master.
 // Aim and movement are ordinary input events. Never assign a guest position.
-export function cavernWalk(path) {
+export function cavernWalk(path,save=false) {
   if (path.length!==59 || path[0][0]!==145 || path.at(-1)[0]!==319 ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('wrong cavern route');
   const record={changes:[],trail:[],reached:[],keys:[],polls:0,attacks:[],clicks:[]};
-  const duration=4500;
+  const duration=save?4650:4500;
   let walking=false,last;
   function present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor}) {
     const word=p=>rt.view.getUint32(p,true),read=p=>rt.view.getFloat32(p,true);
@@ -20,6 +21,23 @@ export function cavernWalk(path) {
       record.keys.push([n,down]);
       key('KeyW',walking=down);
     };
+    if (n>4500) {
+      if (n===record.save?.down+2) {
+        record.save.up=n;
+        key('F5',false);
+      }
+      if (save && [4505,4550,4650].includes(n)) {
+        const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus},true);
+        if (!record.down || sample.back!==0x2485c || word(player+0xb0) || !menus.includes(1004) ||
+            menus.some(i=>[1001,1008,1009,1011].includes(i))) throw Error('unsafe cavern checkpoint');
+        if (n===4505) {
+          record.save={down:n,samples:[]};
+          key('F5',true);
+        }
+        record.save.samples.push(sample);
+      }
+      return;
+    }
     if (n===record.down+2) {
       record.up=n;
       key('Space',false);
@@ -47,7 +65,7 @@ export function cavernWalk(path) {
       record.trail.push({n,id,x,y,z,yaw,pitch,back:back && word(word(back+28)+12),
         target:target && word(target+12),actors:live.map(r=>r.pos.map(Math.round))});
     }
-    if (!active || n<110 || n>=duration-40 || state.playerState || !menus.includes(1004) ||
+    if (!active || n<110 || n>=4460 || state.playerState || !menus.includes(1004) ||
         menus.some(i=>[1001,1008,1009].includes(i))) return walk(false);
     const popup=mq===76?record.hotkeys??={clicks:[]}:record;
     if (healthPrompt(rt,n,popup,state,{main,cursor,duration,walk,hotkeys:true}) || n%3) return;

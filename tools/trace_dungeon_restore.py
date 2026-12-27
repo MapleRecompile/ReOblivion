@@ -11,13 +11,19 @@ from tools.passage_cache import digest, dungeon_checkpoint
 from tools.trace_passage import run, reopen, slots, number, page_demand, gear_sound, dungeon_rotation
 
 
-def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False):
+def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False,
+                    save_cavern=False,from_cavern=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
             number(b['quest']['activeForm'])==0x1e723,'dungeon Continue incomplete')
-    revision=[2,4 if from_hall else 3]
-    if save_hall:
+    require(not from_cavern or not (magic or zombie or hall or save_hall or from_hall or cavern),
+            'invalid cavern restore mode')
+    revision=[2,5 if from_cavern else 4 if from_hall else 3]
+    if save_cavern:
+        require(cavern and from_hall and not save_hall,'invalid cavern save source')
+        read=dungeon_rotation(before,b,cavern=True)
+    elif save_hall:
         require(hall and not from_hall,'invalid hall save source')
         read=dungeon_rotation(before,b,hall=True)
     else:
@@ -26,19 +32,22 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
                 b['saveDigests']==before['saveDigests'] and not b.get('saveRotation') and
                 not b['passage']['polls'],'dungeon Continue modified saves')
         read=check_reads(b['saveIO'],b['saveOpens'],slots(before)[True],True)
-    expected=before['zombie' if from_hall else 'dungeon']['save']['samples'][0]
+    expected=before['cavern' if from_cavern else 'zombie' if from_hall else 'dungeon']['save']['samples'][0]
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
-    duration=4500 if cavern else 4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
+    duration=4650 if save_cavern else 4500 if cavern else 4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
     require([r['n'] for r in rows]==[0,25,100] and
-            [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=expected['mq'] if from_hall else 52)]
+            [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=76 if from_cavern else expected['mq'] if from_hall else 52)]
             and b['passage']['frames'][-1]['n']==duration,'missing dungeon observations')
     deltas=[]
     for row in rows:
         require(all(row[k]==expected[k] for k in ('id','back','cg','mq','stages','kills','items')) and
-                number(row['id'])==0x22ff6 and number(row['back'])==0x2485c and
+                number(row['id'])==(0x380bd if from_cavern else 0x22ff6) and number(row['back'])==0x2485c and
                 1004 in row['menus'] and not {1001,1007,1008,1009,1011}.intersection(row['menus']),
                 'dungeon state mismatch')
+        if from_cavern:
+            require(row['mq']==76 and {52,76}.issubset(row['stages']) and
+                    math.dist(row['player'],[-366,-13,44])<60,'invalid cavern restore')
         if from_hall:
             require(row.get('dead')==expected['dead'] and len(row['dead'])==6 and
                     all(v in (0,2) for v in row['dead']) and row['mq'] in (52,72) and 52 in row['stages'] and
@@ -48,7 +57,8 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     loops=[e for e in gate['audio'] if e['n']<=100 and e['type']=='play' and e['loop'] and e['volume']>-10000 and
            number(e['active'])>number(e.get('skippedActive',0))]
     require(loops and b['music']['packets']>0,'missing dungeon ambience')
-    return dict(mode='Node, simulated display, Imperial Substructure Continue, 1.0.228',
+    place='Natural Caverns' if from_cavern else 'Imperial Substructure'
+    return dict(mode=f'Node, simulated display, {place} Continue, 1.0.228',
                 sourceWasmSha256=before['wasmSha256'],wasmSha256=b['wasmSha256'],
                 quicksaveReadBytes=read,unchangedFiles=sum(v==before['saveDigests'].get(k) for k,v in b['saveDigests'].items()),sampledFrames=duration,
                 maxPositionDelta=round(max(deltas),5),state=rows[-1],audibleLoopStarts=len(loops),

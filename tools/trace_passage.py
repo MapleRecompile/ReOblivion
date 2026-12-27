@@ -51,7 +51,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -61,6 +61,12 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     require(breach or not (thief or profile_container),'container trace requires breach walk')
     require(not breach or restore_gear,'breach walk requires restored gear')
     env=dict(os.environ,REOBLIVION_SAVE_PROBE=work)
+    require(not from_cavern or (restore_dungeon and not from_hall and not magic),'wrong cavern checkpoint mode')
+    if from_cavern:
+        cmd.append('--from-cavern')
+    if save_cavern:
+        require(cavern is not None,'saving requires cavern route')
+        cmd.append('--save-cavern')
     if cavern is not None:
         require(from_hall,'cavern route requires west landing')
         env['REOBLIVION_CAVERN_PATH']=json.dumps(cavern)
@@ -127,13 +133,14 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
 def check_reopen(build,stored):
     revisions=sorted(build['saveProbe']['after'])
     probe=stored['probe']
-    hall=bool(build.get('zombie',{}).get('save',{}).get('down'))
+    cavern=bool(build.get('cavern',{}).get('save',{}).get('down'))
+    hall=cavern or bool(build.get('zombie',{}).get('save',{}).get('down'))
     dungeon=hall or bool(build.get('dungeon',{}).get('save',{}).get('down'))
     gear=dungeon or bool(build.get('gearCheck',{}).get('down'))
     names={'autosave.ess','quicksave.ess','autosave.bak'}
     if gear:
         names.add('quicksave.bak')
-    require(revisions==([2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
+    require(revisions==([2,5] if cavern else [2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
             probe['before']==probe['after'] and not probe['recovered'],'wrong persisted generations')
     require(stored['visible']==['autosave.ess','quicksave.ess'] and
             stored['stats']==dict(files=len(names),used=number(build['saveStats']['used']),writers=0),
@@ -466,10 +473,11 @@ def gear_audio(b,gear):
                 bladeUp=gear_sound(gate['audio'],gear['equipInput'],gear['returnedToHUD'],(21377,20802,32768)))
 
 
-def dungeon_rotation(before,after,*,hall=False):
+def dungeon_rotation(before,after,*,hall=False,cavern=False):
     """Require a complete Continue, followed by a single F5 replacing only the quick slot."""
-    step=4 if hall else 3
-    save=after['zombie' if hall else 'dungeon']['save']
+    require(not (hall and cavern),'conflicting dungeon saves')
+    step=5 if cavern else 4 if hall else 3
+    save=after['cavern' if cavern else 'zombie' if hall else 'dungeon']['save']
     require(save.get('down') and save.get('up')==save['down']+2 and after['passage']['polls']==2 and
             after['saveProbe']==dict(before=[2,step-1],after=[2,step],recovered=0) and
             after['saveStats']['files']==4,'missing dungeon F5')

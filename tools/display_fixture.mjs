@@ -1,6 +1,6 @@
 // Node diagnostic only. Check the allocation/retry protocol without a GPU.
 // Keep presentation opt-in so ordinary traces stop at the first Present.
-export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell}={}) {
+export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell,fromCavern=false}={}) {
   let waiting=false,bytes;
   const surfaces=new WeakSet();
   let previousFog;
@@ -50,7 +50,7 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
       // renderer also passes this color when clearing only depth/stencil.
       const cell=world && currentCell?.();
       const fog=cell===0x380bd?0x171814:cell===0x22ff6?0x181a15:0x121b1b;
-      const sourceFog=cell===0x380bd?0x181a15:cell===0x22ff6?0x121b1b:undefined;
+      const sourceFog=cell===0x380bd?(fromCavern?0x121b1b:0x181a15):cell===0x22ff6?0x121b1b:undefined;
       if (world && offscreen && surfaces.has(offscreen.texture)) {
         const {layout}=offscreen.texture;
         // The previous scene can finish a depth-only clear after the cell

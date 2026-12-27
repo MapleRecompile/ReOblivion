@@ -9,10 +9,11 @@ from tempfile import TemporaryDirectory
 from tools.analyze.interior_path import interior_grid, route
 from tools.analyze.pe import REPORT, ROOT, require
 from tools.image.source import open_source
+from tools.pack.assets import PAGE, PROFILE
 from tools.passage_cache import digest, dungeon_checkpoint
 from tools.trace_dungeon_restore import dungeon_restore, death_sound, RAT_DEATH
 from tools.trace_gear_restore import dungeon_demand
-from tools.trace_passage import number, reopen, run, gear_sound
+from tools.trace_passage import number, reopen, run, gear_sound, slots
 
 
 def cavern_path(image):
@@ -129,32 +130,83 @@ def door_audio(b,travel):
     return result
 
 
-def check(saved,current,path,work):
-    report=dungeon_restore(saved,current,from_hall=True,cavern=True)
+def save_summary(b):
+    save=b['cavern']['save']
+    rows=save['samples']
+    final=b['cavern']['changes'][-1]
+    require(save['down']==4505 and save['up']==4507 and [r['n'] for r in rows]==[4505,4550,4650] and
+            all(number(r['id'])==0x380bd and number(r['back'])==0x2485c and
+                r['cg']==30 and r['mq']==76 and {52,76}.issubset(r['stages']) and
+                all(r[k]==final[k] for k in ('cg','mq','stages','kills')) and
+                1004 in r['menus'] and not {1001,1007,1008,1009,1011}.intersection(r['menus']) and
+                math.dist(r['player'],[-366,-13,44])<60 and math.dist(r['player'],rows[0]['player'])<2 and
+                rows[0]['items']==r['items'] for r in rows),'invalid cavern save')
+    return dict(down=save['down'],up=save['up'],state=rows[0],writes=b['saveIO']['writes'],
+                bytes=slots(b)[True],rotated=True)
+
+
+def door_ranges(b,counts):
+    """First-use runs from key-down through HUD. No guest paths or payloads."""
+    lock=json.loads((ROOT/'profiles'/PROFILE/'inputs.lock.json').read_bytes())
+    expected=counts['keyToEntry']+counts['entryThroughHUD']
+    require(number(b['pageReuse']['pageBytes'])==PAGE and expected>0,'invalid door page counts')
+    seen=set()
+    ranges=[]
+    for name,start,count in b['cavern']['doorRanges']:
+        start,count=number(start),number(count)
+        item=lock['files'].get(name)
+        require(item and item['role']=='playerAssets' and 0<=start and 0<count<=expected and
+                (start+count-1)*PAGE<item['bytes'],'invalid door asset range')
+        for page in range(start,start+count):
+            require((name,page) not in seen,'duplicate door page')
+            seen.add((name,page))
+        ranges.append([name,start,count])
+    require(len(seen)==expected,'incomplete door ranges')
+    return ranges
+
+
+def check(saved,current,path,work,*,save=False):
+    report=dungeon_restore(saved,current,from_hall=True,cavern=True,save_cavern=save)
     b=current['build']
     report['travel']=travel_summary(b,walk_summary(b,path))
     report['tutorials']=tutorial_summary(b['cavern'])
     report['combat']=encounters(b,report['travel']['down'])
     report['doorAudio']=door_audio(b,report['travel'])
     report['doorPages']=dungeon_demand(b,report['travel'])
-    report['reopened']=reopen(work,saved)
+    report['doorRanges']=door_ranges(b,report['doorPages'])
+    if save:
+        report['save']=save_summary(b)
+    report['reopened']=reopen(work,current if save else saved)
     return report
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--from-wasm',help='SHA-256 of the fourth F5 build')
+    parser.add_argument('--from-wasm',help='SHA-256 of the source F5 build')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--save-cavern',action='store_true',help='issue a fifth F5 after entering Natural Caverns')
+    mode.add_argument('--from-cavern',action='store_true',help='Continue from the fifth F5')
+    parser.add_argument('--cache-checkpoint',action='store_true',help='retain verified fifth F5 privately')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
-    path=cavern_path(os.environ['REOBLIVION_IMAGE'])
+    require(not args.cache_checkpoint or args.save_cavern,'cache requires --save-cavern')
+    path=None if args.from_cavern else cavern_path(os.environ['REOBLIVION_IMAGE'])
     key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
     with TemporaryDirectory(prefix='reoblivion-cavern-') as work:
-        saved=dungeon_checkpoint(ROOT/'build/passage-cache',work,key,hall=True)
-        current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_hall=True,cavern=path)
-        report=check(saved,current,path,work)
+        saved=dungeon_checkpoint(ROOT/'build/passage-cache',work,key,hall=not args.from_cavern,cavern=args.from_cavern)
+        current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_hall=not args.from_cavern,
+                    cavern=path,save_cavern=args.save_cavern,from_cavern=args.from_cavern)
+        if args.from_cavern:
+            report=dungeon_restore(saved,current,from_cavern=True)
+            report['reopened']=reopen(work,saved)
+        else:
+            report=check(saved,current,path,work,save=args.save_cavern)
+        if args.cache_checkpoint:
+            dungeon_checkpoint(ROOT/'build/passage-cache',work,current['build']['wasmSha256'],current,cavern=True)
     if args.report:
-        (REPORT/'passage-cavern-local.json').write_text(json.dumps(report,indent=2)+'\n')
+        suffix='-restore' if args.from_cavern else '-save' if args.save_cavern else ''
+        (REPORT/f'passage-cavern{suffix}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
 
 
