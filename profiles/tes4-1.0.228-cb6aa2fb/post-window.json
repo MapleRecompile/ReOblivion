@@ -1965,5 +1965,10 @@
     "kind": "simplex-pairs",
     "sourceRva": "0x0042F617",
     "evidence": "The collision solver combines both vertex counts as (a << 3) | b, subtracts 9 and bounds the result by 24. A point pair selects 0082FE80, computes the separation and rejoins after the default result assignment."
+  },
+  {
+    "kind": "sequence-poses",
+    "sourceRva": "0x00315877",
+    "evidence": "After the controller ID matches, 00715877 requests a pose interpolator from slot 36, then passes it to 00714C80. The same seven controller tables already provide the sequence binding methods. NiTransformController constructs a 56-byte NiTransformInterpolator using the live local transform."
   }
 ]

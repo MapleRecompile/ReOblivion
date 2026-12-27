@@ -2165,3 +2165,32 @@ def geometry_release(image,row,ins):
         ('mov','eax, dword ptr [ecx + 8]'),('push','eax'),('call','0x401ec0'),('pop','ecx'),
         ('ret','4')],'bad geometry block ownership')
     return [0x3455a0]
+
+
+def sequence_poses(image,row,ins):
+    require(int(row['sourceRva'],16)==0x315877 and
+            [ins(p) for p in (0x315858,0x31585e,0x315861,0x315863,0x315865,0x315867,0x315876,
+                              0x315877,0x315882,0x315885)]==[
+        ('call','dword ptr [eax + 0x80]'),('mov','ecx, dword ptr [edi + 8]'),
+        ('mov','edx, dword ptr [esi]'),('cmp','eax, ecx'),('mov','ecx, esi'),('je','0x715876'),
+        ('push','ebx'),('call','dword ptr [edx + 0x90]'),('push','eax'),('call','0x714c80')],
+        'bad pose interpolator call')
+    methods=set()
+    for name,table,target in [
+            ('NiTransformController',0xa3ad38,0x6ff110),
+            ('NiMultiTargetTransformController',0xa3c828,0x7297b0),
+            ('NiVisController',0xa42230,0x7dda60),
+            ('NiTextureTransformController',0xa42518,0x7bbb00),
+            ('NiPSysEmitterCtlr',0xa41608,0x764c60),
+            ('NiPSysGravityStrengthCtlr',0xa48e08,0x812170),
+            ('NiFlipController',0xa3f128,0x7bbb00)]:
+        require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {table:#x}') and
+                word(image.data,table-BASE+144)==target,'bad pose method for '+name)
+        methods.add(target-BASE)
+    code={r:(op,arg) for r,_,op,arg in image.md.disasm_lite(image.data[0x2ff110:0x2ff1da],0x6ff110)}
+    require([code.get(p) for p in (0x6ff129,0x6ff12d,0x6ff138,0x6ff13d,0x6ff143,0x6ff175,
+                                    0x6ff183,0x6ff1ad,0x6ff1c2)]==[
+        ('mov','esi, dword ptr [ecx + 0x30]'),('lea','eax, [esi + 0x118]'),('call','0x7248c0'),
+        ('fld','dword ptr [esi + 0x148]'),('add','esi, 0x13c'),('push','0x38'),('call','0x401ea0'),
+        ('call','0x776010'),('ret','4')],'bad local transform pose')
+    return sorted(methods)
