@@ -1,0 +1,51 @@
+import {saveLeaf} from '../web/vfs/profile.mjs';
+
+// Observe completed calls only. The Win32 byte count, the file cursor and
+// the allocator's capacity are different, especially on a header rewrite.
+export function saveTrace(build,guest,word) {
+  const handles=new Map(),signature=new TextEncoder().encode('TES4SAVEGAME');
+  return ({symbol,esp,eax,handled})=>{
+    if (!handled) return;
+    const h=word(esp+4);
+    if (symbol==='kernel32.dll!CreateFileA') {
+      const path=guest.subarray(h,h+260),n=path.indexOf(0);
+      const leaf=n>0 && saveLeaf(String.fromCharCode(...path.subarray(0,n)));
+      if (!leaf) return;
+      const opens=build.saveOpens??=[];
+      if (opens.length<32) opens.push({swap:build.sceneSwaps,extension:leaf.slice(-3),
+        access:word(esp+8),creation:word(esp+20),result:eax});
+      if ((eax>>>0)!==0xffffffff) handles.set(eax,{pos:0});
+      return;
+    }
+    const file=handles.get(h);
+    if (!file) return;
+    const at=file.pos;
+    const log=build.saveIO??={writes:0,accepted:0,events:[]};
+    const event={handle:h,at,result:eax};
+    switch (symbol) {
+      case 'kernel32.dll!SetFilePointer':
+        if ((eax>>>0)!==0xffffffff) file.pos=eax;
+        break;
+      case 'kernel32.dll!ReadFile':
+      case 'kernel32.dll!WriteFile': {
+        event.requested=word(esp+12);
+        event.bytes=eax?word(word(esp+16)):0;
+        if (symbol==='kernel32.dll!WriteFile') {
+          log.writes++;
+          log.accepted+=event.bytes;
+          if (!at && event.bytes>=signature.length) {
+            const p=word(esp+8);
+            event.tes4Signature=signature.every((value,i)=>guest[p+i]===value);
+          }
+        }
+        file.pos+=event.bytes;
+        break;
+      }
+      case 'kernel32.dll!CloseHandle':
+        if (eax) handles.delete(h);
+        break;
+      default: return;
+    }
+    if (log.events.length<64) log.events.push({...event,op:symbol.split('!')[1]});
+  };
+}

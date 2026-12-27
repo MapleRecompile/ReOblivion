@@ -56,4 +56,4 @@ node tests/host/save_header.mjs
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done --trace-cubes
 ```
 
-跟踪输出中的 `build.saveOpens` 仅记录扩展名、调用方式、返回句柄和场景序号。检查 `build.saveStats` 中的已关闭文件数、活动写者数和缓冲占用。原始停点的 `stop.path` 可能包含虚拟玩家路径，提交诊断记录前应确认没有真实玩家信息。
+跟踪输出中的 `build.saveOpens` 仅记录扩展名、调用方式、返回句柄和场景序号。检查 `build.saveStats` 中的已关闭文件数、活动写者数和缓冲占用。[首次非零占用](../reports/tes4-1.0.228-cb6aa2fb/save-rendered-local.json)发生在清理预览图后，停在 00421E12。0x20000 是暂存分配容量，不能从中推断文件长度。新跟踪通过 `build.saveIO` 记录前 64 个读写、定位、关闭事件和成功写入的累计字节数。重复写入相同位置也会累计。首个完整签名只记录匹配结果。原始停点的 `stop.path` 可能包含虚拟玩家路径，提交诊断记录前应确认没有真实玩家信息。

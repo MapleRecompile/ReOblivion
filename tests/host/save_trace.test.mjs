@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {saveTrace} from '../../tools/save_trace.mjs';
+import {saveDir} from '../../web/vfs/profile.mjs';
+
+test('save trace measures accepted bytes and seeks without recording guest names or payload',()=>{
+  const guest=new Uint8Array(100000),v=new DataView(guest.buffer),build={sceneSwaps:87};
+  const trace=saveTrace(build,guest,p=>v.getUint32(p,true));
+  const sp=66000,name=67000,buf=68000,count=69000,h=0x62000000;
+  function observe(op,result,args,handled=true) {
+    args.forEach((x,i)=>v.setUint32(sp+4+i*4,x,true));
+    trace({symbol:'kernel32.dll!'+op,eax:result,esp:sp,handled});
+  }
+  const text=(p,str)=>guest.set(new TextEncoder().encode(str+'\0'),p);
+  text(name,'other.ess');
+  observe('CreateFileA',h,[name,0x40000000,3,0,2]);
+  observe('CloseHandle',1,[h]);
+  assert.equal(build.saveOpens,undefined);
+  text(name,saveDir+'\\private.ess');
+  observe('CreateFileA',h,[name,0xc0000000,3,0,3]);
+  text(buf,'TES4SAVEGAME-secret');
+  v.setUint32(count,12,true);
+  const write=[h,buf,20,count,0];
+  observe('WriteFile',1,write,false);
+  observe('WriteFile',1,write);
+  observe('SetFilePointer',3,[h,3,0,0]);
+  observe('WriteFile',0,write);
+  observe('ReadFile',1,write);
+  observe('CloseHandle',1,[h]);
+  observe('WriteFile',1,write);
+  assert.equal(build.saveOpens.length,1);
+  assert.deepEqual(build.saveIO.events.map(e=>e.at),[0,12,3,3,15]);
+  assert.equal(build.saveIO.events[0].tes4Signature,true);
+  assert.equal(build.saveIO.events[2].bytes,0);
+  assert.deepEqual([build.saveIO.writes,build.saveIO.accepted],[2,12]);
+  assert.doesNotMatch(JSON.stringify(build),/private|secret|TES4SAVEGAME/);
+});
