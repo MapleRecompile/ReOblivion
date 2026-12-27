@@ -145,6 +145,10 @@ node tools/perf/dispatch.mjs build/post build/linked
 
 在 `tools.accept_winmain` 使用 `--build build/linked --packed --scene-frames 23 --report`，将输出的 scene-batched-23-streamed.json 单独存为[直连实验记录](../reports/tes4-1.0.228-cb6aa2fb/scene-loops-23-streamed.json)。Chrome 640×480 共执行 12,213 次可编程绘制。22 个帧间隔的 RGB 均有变化，总计 1,625.5 ms，约 13.53 FPS，P95 为 81.8 ms，最长 91.8 ms。首尾之间新增 65,536 B，缓存样本复读新增 0 B。此前 14.30 FPS 的样本来自较早构建，帧数与系统负载也不同。没有证据表明该开关能提高实际场景帧率。
 
+### 指定本机解码器目录
+
+如果默认路径 `../retro-gaming-site/remaple/client` 不存在，在 `tools.accept_winmain --packed` 命令前设置 `REOBLIVION_ZSTD_DIR`，指向含 `zstd.mjs` 和 `zstd.wasm` 的目录。服务器核对两个固定 SHA-256 后使用同一份内存副本，任一文件不符即停止测试。
+
 ### 七个场景循环的分派对照
 
 在上面的 `--scene-loops` 实验中新增五个循环。0x006D3390 按索引搬运顶点，0x006D4103 逐字节复制，0x006D7620 查找链表，0x006D34F0 和 0x006D3480 分别按步长搬运两个和四个 32 位字段。0x006D3385 的顺序边要求源块结束地址和唯一后继都等于下一块入口。每条直连仍执行生成的原版块，逐块扣预算并检查故障与出口。去掉 `--scene-loops` 即回到默认页分派。

@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import zlib
 import json
+import os
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
@@ -315,6 +316,19 @@ def menu_reads(src,pages,page_size):
     return warm
 
 
+def decoder_routes(routes):
+    # Serve exactly the bytes checked, even if the local files change later.
+    directory=Path(os.environ.get('REOBLIVION_ZSTD_DIR',ROOT.parent/'retro-gaming-site/remaple/client'))
+    for name,digest in {
+        'zstd.mjs':'3aa8e8b3dc2f359ba973d02e18f874b1cb647c78aad553a21143ade68bc86138',
+        'zstd.wasm':'f0d53cab811262b0bdfef3e3633e5674393a3338440ba75ae846c7e27af6e004'
+    }.items():
+        payload=(directory/name).read_bytes()
+        require(hashlib.sha256(payload).hexdigest()==digest,'unexpected decoder')
+        mime='application/wasm' if name.endswith('wasm') else 'text/javascript'
+        routes['/vendor/'+name]=(mime,lambda payload=payload:payload)
+
+
 def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
     from tools.image.source import open_source
     from tools.pack import assets, engine
@@ -507,14 +521,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         dep=ROOT/'tools/pack/worker/node_modules/@noble/hashes'/path
         require(dep.is_file(),'install locked worker dependencies first')
         routes['/vendor/'+path]=('text/javascript',dep.read_bytes)
-    for name,digest in {
-        'zstd.mjs':'3aa8e8b3dc2f359ba973d02e18f874b1cb647c78aad553a21143ade68bc86138',
-        'zstd.wasm':'f0d53cab811262b0bdfef3e3633e5674393a3338440ba75ae846c7e27af6e004'
-    }.items():
-        dep=ROOT.parent/'retro-gaming-site/remaple/client'/name
-        require(sha(dep)==digest,'unexpected decoder')
-        mime='application/wasm' if name.endswith('wasm') else 'text/javascript'
-        routes['/vendor/'+name]=(mime,dep.read_bytes)
+    decoder_routes(routes)
     ranges={}
     manifest_reads=[]
     def read_manifest(path):
