@@ -144,3 +144,23 @@ test('F5 is sent after the stop sample and never repeated on Continue',()=>{
     assert.throws(()=>playerSummary(route),/F5/);
   }
 });
+
+test('only a route that tracks its own movement can add W after the initial walk',()=>{
+  for (const tracksMovement of [false,true]) {
+    const observed=[];
+    const action={tracksMovement,end:245,present(){},observe(){observed.push(1);}};
+    const {rt,put,route}=fixture({action});
+    route.quest.controlsAt=120;
+    const event={handled:true,eax:0,esp:0x40000,symbol:'keyboard.GetDeviceState'};
+    put(event.esp+8,256);
+    put(event.esp+12,0x50000);
+    rt.guest[0x50000+17]=128;
+    for (const frame of [160,195]) {
+      route.present(rt,frame);
+      route.observe(rt,event);
+    }
+    assert.equal(route.polls.down,tracksMovement?1:2);
+    assert.equal(observed.length,2);
+    assert.equal(route.stopFrame(),365);
+  }
+});

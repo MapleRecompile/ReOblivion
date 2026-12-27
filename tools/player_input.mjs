@@ -15,7 +15,9 @@ export function playerRoute({resume=false,quick=false,action}={}) {
     const word=p=>rt.view.getUint32(p,true),size=word(r.esp+8),dst=word(r.esp+12);
     if (size===256) {
       polls.keys++;
-      if (rt.guest[dst+17]) polls.down++;
+      // Keep the initial walk independent of a later action that also holds W.
+      if (rt.guest[dst+17] && !(action?.tracksMovement && samples.at(-1).frame>=quest.controlsAt+72))
+        polls.down++;
       if (quick && rt.guest[dst+63]) polls.f5=(polls.f5??0)+1;
     } else if (size===20 || size===16) {
       polls.mouse++;

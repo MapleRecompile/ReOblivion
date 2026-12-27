@@ -1,0 +1,129 @@
+{
+  "wasmSha256": "146ebc01b0dc4f1c612bfcd0f05f6afa1227a3414478a9cb35ff7b151e6be9c3",
+  "command": "node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done --trace-cubes --trace-player --trace-contact",
+  "sceneSwaps": 358,
+  "player": {
+    "quest": {
+      "opened": 86,
+      "cursor": [
+        320,
+        312
+      ],
+      "closed": 113,
+      "button": 1,
+      "payloadMatches": true,
+      "controlsAt": 113,
+      "activeForm": "0x1e723",
+      "selected": true
+    },
+    "polls": {
+      "keys": 272,
+      "mouse": 272,
+      "down": 15,
+      "motion": [
+        [
+          101,
+          0,
+          72
+        ],
+        [
+          133,
+          64,
+          16
+        ],
+        [
+          143,
+          -64,
+          -16
+        ]
+      ]
+    },
+    "yaw": 0.12800002098083496,
+    "pitch": 0.03200000151991844,
+    "returned": 0,
+    "forward": 73.75752842545232,
+    "drift": 0,
+    "contact": {
+      "forwardPolls": 120,
+      "backPolls": 20,
+      "approach": 190.2097360523859,
+      "spread": 0.20911792245101424,
+      "retreat": 75.13040981184406,
+      "firstContact": 117,
+      "samples": [
+        {
+          "n": 72,
+          "x": 639.67822265625,
+          "y": -36.84178924560547,
+          "z": -114.27732849121094,
+          "ground": true
+        },
+        {
+          "n": 175,
+          "x": 826.1849365234375,
+          "y": 39.52895736694336,
+          "z": -108.51099395751953,
+          "ground": true,
+          "wall": {
+            "normal": [
+              -0.9956849217414856,
+              -0.059025391936302185,
+              0.07160636782646179
+            ],
+            "distance": 0.465536892414093,
+            "layer": 1
+          }
+        },
+        {
+          "n": 194,
+          "x": 825.8496704101562,
+          "y": 41.64246368408203,
+          "z": -109.18518829345703,
+          "ground": true,
+          "wall": {
+            "normal": [
+              -0.9956849217414856,
+              -0.059025391936302185,
+              0.07160636782646179
+            ],
+            "distance": 0.48929035663604736,
+            "layer": 1
+          }
+        },
+        {
+          "n": 210,
+          "x": 825.7891235351562,
+          "y": 41.82485580444336,
+          "z": -109.28701782226562,
+          "ground": true,
+          "wall": {
+            "normal": [
+              -0.9956849217414856,
+              -0.059025391936302185,
+              0.07160636782646179
+            ],
+            "distance": 0.4960630536079407,
+            "layer": 1
+          }
+        },
+        {
+          "n": 245,
+          "x": 750.870849609375,
+          "y": 32.753944396972656,
+          "z": -114.09293365478516,
+          "ground": true
+        }
+      ]
+    },
+    "before": [
+      567.9227905273438,
+      -53.92021560668945,
+      -107.52942657470703
+    ],
+    "after": [
+      639.67822265625,
+      -36.84178924560547,
+      -114.27732849121094
+    ]
+  }
+}
