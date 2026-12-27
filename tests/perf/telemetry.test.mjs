@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTelemetry } from '../../web/telemetry.mjs';
-import { frameMetrics, ioMetrics } from '../../tools/perf/metrics.mjs';
+import { frameMetrics, ioMetrics, transferTimeline } from '../../tools/perf/metrics.mjs';
 
 test('60 Hz content on 120 Hz display, including exact window endpoints', () => {
   let now = 0;
@@ -103,4 +103,28 @@ test('monotonic clock, strict observation IDs and counter validation', () => {
   assert.throws(() => run.io(0, 'arrival', -1), /bytes/);
   now = 0;
   assert.throws(() => run.snapshot(), /monotonic/);
+});
+
+test('align reads, requests and outstanding bytes across empty 100 ms buckets', () => {
+  const log=transferTimeline(10);
+  log.read(10);
+  log.transfer({at:109.9,kind:'request',bytes:120});
+  log.transfer({at:110,kind:'arrival',bytes:20});
+  log.read(112);
+  log.transfer({at:310,kind:'request',bytes:50});
+  log.transfer({at:310,kind:'cancel',bytes:30});
+  log.transfer({at:312,kind:'arrival',bytes:120});
+  const {bins,loadingUs,elapsedUs}=log.finish(145.25,515);
+  assert.deepEqual(bins,[[120,0,120,1,0],[0,20,120,1,0],[0,0,100,0,0],
+    [50,120,150,0,30],[0,0,0,0,0],[0,0,0,0,0]]);
+  assert.equal(loadingUs,135250);
+  assert.equal(elapsedUs,505000);
+});
+
+test('reject incomplete or non-monotonic network timelines', () => {
+  const log=transferTimeline(10);
+  log.transfer({at:12,kind:'request',bytes:10});
+  assert.throws(()=>log.read(11),/clock/);
+  assert.throws(()=>log.finish(11,20),/incomplete/);
+  assert.throws(()=>log.transfer({at:20,kind:'arrival',bytes:11}),/missing/);
 });

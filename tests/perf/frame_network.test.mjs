@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {summarize} from '../../tools/perf/frame_network.mjs';
+
+const dir=new URL('../../reports/tes4-1.0.228-cb6aa2fb/',import.meta.url);
+const load=async file=>JSON.parse(await readFile(new URL(file,dir),'utf8'));
+
+test('reproduce 100 ms timeline and align the load clock to Present timestamps',async()=>{
+  const run=await load('scene-batched-60-streamed.json');
+  const report=summarize(run);
+  assert.deepEqual(report,await load('bandwidth.json'));
+  const {scene,timeline}=report;
+  assert.equal(scene.frame_ms.length,59);
+  assert.equal(scene.frames[0].atUs,timeline.loadingUs+run.menuFrame.scene.present.atUs);
+  assert.equal(scene.fps,59e6/(scene.frames.at(-1).atUs-scene.frames[0].atUs));
+  assert.equal(scene.worst10sFps,null);
+  assert.equal(scene.changedIntervals,59);
+  assert.ok(report.reads>0);
+  assert.ok(report.requested.windowsMs[1000].peakBytes<=2.25*1024**2);
+  assert.ok(report.requested.windowsMs[5000].peakBytes<=10.25*1024**2);
+  assert.equal(report.cache.warmReadBytes,0);
+});
+
+test('reject lost transfers, backwards clocks and missing bins',async()=>{
+  const run=await load('scene-batched-60-streamed.json');
+  const {timeline}=run.io;
+  run.io.arrived.bytes++;
+  assert.throws(()=>summarize(run),/totals/);
+  run.io.arrived.bytes--;
+  run.menuFrame.scene.sequence.rows[1].atUs=0;
+  assert.throws(()=>summarize(run),/timestamp/);
+  timeline.bins.pop();
+  assert.throws(()=>summarize(run),/duration/);
+});

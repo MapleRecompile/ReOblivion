@@ -2,7 +2,7 @@ import {sha256} from '/vendor/sha2.js';
 import {bytesToHex} from '/vendor/utils.js';
 import {streamedClient} from '../../web/r2/client.mjs';
 import {verifyWinMain} from './winmain.mjs';
-import {ioMetrics} from '../../tools/perf/metrics.mjs';
+import {ioMetrics,transferTimeline} from '../../tools/perf/metrics.mjs';
 
 async function verify(config,graphicsProfile,device) {
   const {layout,imports,file,engine,assets,archive,loadIcon,throughWindow,devices,graphics}=config;
@@ -21,6 +21,7 @@ async function verify(config,graphicsProfile,device) {
   const events=[];
   let arrivedBytes=0;
   const start=performance.now();
+  const timeline=config.sceneFrames?transferTimeline(start):null;
   const {instance,mount,assetsStats,flushAssets}=await streamedClient({
     base:location.origin,engine,assets,layers:plugin?[plugin.layer]:[],
     loadZstd:async()=> (await import('/vendor/zstd.mjs')).default(),
@@ -31,7 +32,9 @@ async function verify(config,graphicsProfile,device) {
     transportOptions:{pacing:{profile:'balanced'},
       onTransfer(kind,bytes){
         if (kind==='arrival') arrivedBytes+=bytes;
-        events.push({at:performance.now(),kind,bytes});
+        const event={at:performance.now(),kind,bytes};
+        events.push(event);
+        timeline?.transfer(event);
       }}
   });
   const compiled=performance.now();
@@ -62,8 +65,12 @@ async function verify(config,graphicsProfile,device) {
   function sampleLoading(at=performance.now()) {
     return {atUs:Math.round((at-loadingStart.at)*1000),bytes:arrivedBytes-loadingStart.bytes};
   }
+  const observed=timeline?{...mount,readAt(...args) {
+    timeline.read(performance.now());
+    return mount.readAt(...args);
+  }}:mount;
   const menuFrame=config.menuFrame?(await import('./menu_frame.mjs')).menuFrame(
-    instance.exports,layout,device,canvas,target,createTexture,mount,newGame?125:config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored,newGame,config.loadingStrips?{start:markLoading,sample:sampleLoading,assets:config.loadingAssets,scene:config.sceneStrip,list:config.sceneList,pass:config.scenePass,drawCount:config.sceneDraws,presentScene:config.scenePresent,sceneFrames:config.sceneFrames,raceClosed:config.raceClosed}:null):null;
+    instance.exports,layout,device,canvas,target,createTexture,observed,newGame?125:config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored,newGame,config.loadingStrips?{start:markLoading,sample:sampleLoading,assets:config.loadingAssets,scene:config.sceneStrip,list:config.sceneList,pass:config.scenePass,drawCount:config.sceneDraws,presentScene:config.scenePresent,sceneFrames:config.sceneFrames,raceClosed:config.raceClosed}:null):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
     instance.exports,layout,imports,menuFrame?.mount??mount,{personal,throughAudio:true,graphicsProfile:config.raceClosed?{...graphicsProfile,cube:true}:graphicsProfile,target,verifyUpload,renderer:config.renderer,
       facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu,lighting:config.lighting,draws:config.draws,layers:config.layers,firstFrame:config.firstFrame,atmosphere:config.atmosphere,clouds:config.clouds,havok:config.havok,world:config.world,plugin,motion:config.motion,forms:config.forms,meshFields:config.meshFields,afterFrame,menuFrame})
@@ -128,7 +135,8 @@ async function verify(config,graphicsProfile,device) {
     if (canvas.width!==640 || canvas.height!==480 || target.lost()) throw Error('guest display mismatch');
     target.close();
   }
-  return {result,menuFrame:menuFrame?.result,...cache,...gpu,io:{arrived,peakInFlightBytes,engineMs:Math.round(compiled-start),
+  return {result,menuFrame:menuFrame?.result,...cache,...gpu,io:{arrived,peakInFlightBytes,
+    ...(timeline?{timeline:timeline.finish(loadingStart.at,end),requested}:{}),engineMs:Math.round(compiled-start),
     startupMs:Math.round(end-compiled),warmReadBytes:0}};
 }
 try {

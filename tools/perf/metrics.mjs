@@ -98,3 +98,41 @@ export function ioMetrics({ io, start, end }) {
   return { requested: summarize(requested), arrived: summarize(arrived),
     inFlightBytes, peakInFlightBytes };
 }
+
+// Keep one counter per time bucket, even when the guest issues many tiny reads.
+// Each bucket includes its left edge. Preserve outstanding bytes over idle gaps.
+export function transferTimeline(start) {
+  const bins = [];
+  let last = start, pending = 0;
+  function bucket(at) {
+    if (!Number.isFinite(at) || at < last) throw RangeError('timeline clock');
+    last = at;
+    const index = Math.floor((at - start) / 100);
+    while (bins.length <= index) bins.push([0, 0, pending, 0, 0]);
+    return bins[index];
+  }
+  return {
+    read(at) { bucket(at)[3]++; },
+    transfer({at, kind, bytes}) {
+      const bin = bucket(at);
+      if (kind === 'request') {
+        bin[0] += bytes;
+        pending += bytes;
+        bin[2] = Math.max(bin[2], pending);
+      } else {
+        if (kind === 'arrival') bin[1] += bytes;
+        else if (kind === 'cancel') bin[4] += bytes;
+        else throw Error('unknown transfer');
+        pending -= bytes;
+        if (pending < 0) throw Error('missing request bytes');
+      }
+    },
+    finish(loading, end) {
+      if (pending || !(loading >= start && loading <= end)) throw Error('incomplete timeline');
+      bucket(end);
+      return {stepMs:100, loadingUs:Math.round((loading-start)*1000),
+        elapsedUs:Math.round((end-start)*1000),
+        columns:['requestedBytes','arrivedBytes','peakInFlightBytes','reads','cancelledBytes'], bins};
+    }
+  };
+}

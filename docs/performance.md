@@ -144,3 +144,27 @@ node tools/perf/dispatch.mjs build/post build/linked
 本机 Node 每轮 524,288 次迭代，预热 3 轮，交替执行 11 轮后取中位数。00714C37 查找由 8.31 降至 2.23 ms，006D34B8 复制由 5.20 降至 2.30 ms。独立的 0042D4C0 扫描对照运行 1,048,576 个块，耗时由 7.28 增至 7.62 ms，反序复测由 7.25 增至 7.62 ms。长循环不能代表游戏内实际迭代次数。该选项默认关闭。
 
 在 `tools.accept_winmain` 使用 `--build build/linked --packed --scene-frames 23 --report`，将输出的 scene-batched-23-streamed.json 单独存为[直连实验记录](../reports/tes4-1.0.228-cb6aa2fb/scene-loops-23-streamed.json)。Chrome 640×480 共执行 12,213 次可编程绘制。22 个帧间隔的 RGB 均有变化，总计 1,625.5 ms，约 13.53 FPS，P95 为 81.8 ms，最长 91.8 ms。首尾之间新增 65,536 B，缓存样本复读新增 0 B。此前 14.30 FPS 的样本来自较早构建，帧数与系统负载也不同。没有证据表明该开关能提高实际场景帧率。
+
+### 将帧间隔与请求、到达、文件读取对齐
+
+在本地 Chrome 执行 1.0.228 打包场景测试。已有[60 帧记录](../reports/tes4-1.0.228-cb6aa2fb/scene-batched-60-streamed.json)时，只运行第二条命令即可离线生成[交互时间轴](../reports/tes4-1.0.228-cb6aa2fb/frame-network.html)和[分桶数据](../reports/tes4-1.0.228-cb6aa2fb/bandwidth.json)。原始记录来自 391,758 块构建，未启用角色确认路线的立方体纹理。复测时可更换帧数，在相邻文件中保存新记录。
+
+```sh
+.venv/bin/python -m tools.accept_winmain --image ../retro-gaming-site/game/oblivion.img --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --packed --scene-frames 60 --report
+node tools/perf/frame_network.mjs reports/tes4-1.0.228-cb6aa2fb/scene-batched-60-streamed.json
+```
+
+从创建流式客户端起，用同一个 Worker 的时钟记录每 100 ms 的请求字节、到达字节、在途峰值、挂载层 readAt 调用次数和取消字节。分桶左闭右开，空闲桶继承未完成请求。加载起点偏移量与原版 Present 时间相加即可对齐。滑动峰值从原始传输事件计算，P95 从每 100 ms 采样的完整窗口计算。缓存复读位于统计区间之后。未启用推测预取，未单独测量网络阻塞时长。
+
+| 本次冷启动与场景采样 | 实测 |
+|---|---:|
+| 到达总量 / 最大 Range | 156,002,997 B / 128 KiB |
+| 1 秒请求峰值 / 5 秒请求峰值 | 2,118,144 B / 10,000,896 B |
+| 1 秒到达 P95 / 在途峰值 | 2,029,984 B / 156,899 B |
+| 挂载层读取 / 缓存样本新增传输 | 6,650 次 / 0 B |
+| 59 个帧间隔 / 平均 Present 频率 | 5,018.7 ms / 11.76 Hz |
+| P95 / P99 / 1% low | 105.9 ms / 140.1 ms / 7.14 FPS |
+
+所有相邻画面都有像素变化，所有间隔都超过 50 ms。第 5 帧前收到场景内唯一新增的 64 KiB，当次间隔 88.7 ms。四个超过 100 ms 的间隔均没有新到达量。最慢的第 25 和 49 帧紧随 24 帧读回批次切换，分别用时 140.1 和 125.4 ms。首尾间累计执行 4,583.2 ms，包含 Wasm 与同步宿主调用。显式挂起 5.8 ms，包含定时器等多种等待。其余时间包括检查和批量读回。下一步应单独测量执行热点与去掉读回后的帧间隔。
+
+此记录覆盖角色创建界面，没有测量显示器实际刷新、十秒低谷、连续游玩或公网 R2。当前平均帧率离 60 FPS 仍有较大差距。
