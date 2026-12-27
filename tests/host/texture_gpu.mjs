@@ -3,7 +3,7 @@ import {gpuTexture,textureLayout,region,attachmentView} from '../../web/gpu/text
 // Pack unrelated rows at independent aligned offsets, then map once after
 // overwriting the guest source. Padding is deliberately excluded from checks.
 export async function verifyTextureUploads(device,profile) {
-  const cases=[[22,0,4,2],[21,1,4,4],[32,1,4,2],[33,0,4,4],[28,0,5,3]];
+  const cases=[[22,0,4,2],[21,1,4,4],[32,1,4,2],[33,0,4,4],[28,0,5,3],[50,0,7,3]];
   if (profile.bc) cases.push([0x31545844,2,8,8],[0x33545844,2,8,8],[0x35545844,3,8,8]);
   const output=device.createBuffer({size:cases.length*1024,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const encoder=device.createCommandEncoder(), resources=[], checks=[];
@@ -21,8 +21,12 @@ export async function verifyTextureUploads(device,profile) {
       bytes.fill(0);
       encoder.copyTextureToBuffer({texture:gpu.texture,mipLevel:mip,origin:[rect.x,rect.y]},
         {buffer:output,offset:i*1024,bytesPerRow:256},[rect.width,rect.height]);
-      for (let y=0;y<rect.rows;y++) for (let x=0;x<rect.rowBytes;x++)
-        checks.push([i*1024+y*256+x,layout.opaque && x%4===3?255:expected[y*rect.pitch+x]]);
+      for (let y=0;y<rect.rows;y++) for (let x=0;x<rect.rowBytes;x++) {
+        const value=expected[y*rect.pitch+x],base=i*1024+y*256;
+        if (format===50) {
+          for (let c=0;c<4;c++) checks.push([base+4*x+c,c===3?255:value]);
+        } else checks.push([base+x,layout.opaque && x%4===3?255:value]);
+      }
     }
     device.queue.submit([encoder.finish()]);
     await output.mapAsync(GPUMapMode.READ);

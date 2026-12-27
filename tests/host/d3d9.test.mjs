@@ -66,6 +66,8 @@ test('adapter flags follow the tested format subset and failed checks preserve o
     assert.equal(invoke(10,0,1,22,0,3,format),0);
     assert.equal(setup().invoke(10,0,1,22,0,3,format),0x8876086a);
   }
+  assert.equal(invoke(10,0,1,22,0,3,50),0);
+  assert.equal(invoke(10,0,1,22,1,3,50),0x8876086a);
   for (const format of [81,114,116]) {
     assert.equal(invoke(10,0,1,22,0,3,format),0);
     assert.equal(invoke(10,0,1,22,1,3,format),format===81?0x8876086a:0);
@@ -1818,4 +1820,24 @@ test('smaller 2D render targets require all three clear bits on every rebind',()
     call(tex,2,[]);
   }
   call(main,2,[]);
+});
+
+test('exterior L8 creation and locks keep a one-byte texel and padded rows',()=>{
+  const {texture,dev,call,guest,get,uploads}=textureFixture();
+  for (const [w,h,pitch] of [[64,64,64],[7,3,8]]) {
+    assert.equal(texture(w,h,1,50),0);
+    const tex=get(out+4);
+    assert.equal(call(tex,17,[0,p]),0);
+    assert.equal(get(p),50);
+    assert.equal(call(tex,19,[0,p,0,0]),0);
+    assert.equal(get(p),pitch);
+    guest.fill(127,get(p+4),get(p+4)+pitch*h);
+    assert.equal(call(tex,20,[0]),0);
+    const upload=uploads.at(-1);
+    assert.equal(upload.rect.rowBytes,w);
+    assert.equal(upload.bytes.length,pitch*(h-1)+w);
+    assert.equal(upload.bytes.at(-1),127);
+    assert.equal(call(tex,2,[]).eax,0);
+  }
+  assert.equal(dev(23,64,64,1,1,50,0,out+4,0),invalid);
 });

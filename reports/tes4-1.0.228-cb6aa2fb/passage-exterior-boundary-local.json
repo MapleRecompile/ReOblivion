@@ -1,6 +1,6 @@
 {
   "mode": "Node, simulated display, sewer exit diagnostic, 1.0.228",
-  "wasmSha256": "2de09bf42d62e3c069d48c7f464b6b29a525f913c9ce436b1fc54f1fccd1f2e4",
+  "wasmSha256": "cd36b33a2d2cceac9dddb23e3797322bb2acacafaef9352d245f81440d38f66f",
   "sourceRevisions": [
     4,
     13
@@ -15,15 +15,15 @@
     "opened": 103,
     "click": 125,
     "button": 7,
-    "closed": 152
+    "closed": 155
   },
   "changes": [
     {
-      "n": 152,
+      "n": 155,
       "position": [
         3736.308,
         2045.258,
-        6891.263
+        6891.25
       ],
       "state": {
         "cell": "0x272f2",
@@ -35,7 +35,7 @@
       }
     },
     {
-      "n": 154,
+      "n": 157,
       "position": [
         47073.23,
         82958.086,
@@ -51,23 +51,22 @@
       }
     }
   ],
-  "sceneSwaps": 286,
+  "sceneSwaps": 348,
   "pendingPages": {
-    "data/oblivion - meshes.bsa": 20,
-    "data/oblivion - textures - compressed.bsa": 206,
-    "data/oblivion - sounds.bsa": 3
+    "data/oblivion - textures - compressed.bsa": 188,
+    "data/oblivion - meshes.bsa": 25
   },
   "stop": {
     "reason": "unmapped",
-    "pc": "0x896710",
-    "site": "0x896710"
+    "pc": "0x8618a0",
+    "site": "0x8618a0"
   },
   "lastClear": {
     "id": 24125,
     "flags": 6,
     "color": "0x223129",
     "offscreen": false,
-    "swap": 285
+    "swap": 347
   },
   "exteriorTarget": {
     "width": 256,
@@ -82,6 +81,6 @@
       256
     ]
   },
-  "arrived": 154,
-  "loading": 154
+  "arrived": 157,
+  "loading": 157
 }

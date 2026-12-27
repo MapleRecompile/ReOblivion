@@ -414,7 +414,7 @@
       "ff000000"
     ]
   ],
-  "textureSha256": "624efc1ce212b7fa08a43eb01758dfdc639a430ffe5bb9ba1b48c587d94fda67",
+  "textureSha256": "9ad0d0bc0665d347716db37b4d613e32136a0a8783c00d4e5f3533b433d4e1d5",
   "uploads": {
     "cube": [
       168430090,
@@ -436,11 +436,12 @@
       32,
       33,
       28,
+      50,
       827611204,
       861165636,
       894720068
     ],
-    "verifiedBytes": 111,
+    "verifiedBytes": 151,
     "water": [
       24,
       6,

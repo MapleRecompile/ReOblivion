@@ -1320,3 +1320,11 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 设备只在主深度绑定、二维目标不超过主表面、零级纹理且颜色、深度和模板均完整清除后允许这一用法。重新绑定需重新初始化。显式深度面仍须匹配尺寸。WebGPU 只保留一个临时深度附件，切换尺寸时先提交旧通道再回收纹理。原来的立方体规则不变。
 
 `node --test tests/host/d3d9.test.mjs` 检查重绑、部分标志、超尺寸和独立深度面。[Chrome WebGPU 回读](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)依次绘制 256×256 立方体、320×240 和 256×256 二维目标，对每张图检查末像素及主深度面的独立性。用例覆盖附件管理，尚未验证完整室外画面。
+
+### 室外加载使用的 L8 灰度纹理
+
+从闸门快存继续，加载线程 1 请求 64×64、格式 50、usage 0、pool 1 的纹理。原先 CreateTexture 返回 0x8876086C，随后 0x004C2858 块在 0x004C2865 经空对象调用 +0x14，PC 变为 0。现允许普通 L8 二维纹理，仍拒绝把它当作渲染目标。
+
+每个纹素在游戏内存中占一个字节，每级 mip 的行距按四字节对齐。只在上传时把锁定区域扩展为 rgba8unorm 的 (L, L, L, 255)。[Chrome WebGPU 读回](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)从宽 7 的纹理检查 5×2 子矩形，新增 40 字节逐值比较，含 BC 的总数为 151 字节。
+
+[闸门复测](../reports/tes4-1.0.228-cb6aa2fb/passage-exterior-boundary-local.json)越过空对象调用，加载菜单仍在。下一处[未映射入口](../reports/tes4-1.0.228-cb6aa2fb/passage-008618a0-cd36b33a2d2c-continue-stop-local.json)是表 0x00A58BC8 的第 3 槽 0x008618A0，调用返回地址为 0x00860FC7。

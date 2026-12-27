@@ -81,6 +81,7 @@ export function direct3D(com,{bc=false,cube=false,limits={}}={},windows=new Map(
         if (e===5) return cube && adapterFormat(c) && !(d&~0x280001) && color.has(f)?0:unavailable;
         if (!adapterFormat(c) || ![1,3].includes(e) || (d&~0x280003)) return unavailable;
         if (d&2) return !(d&1) && e===1 && depth.has(f)?0:unavailable;
+        if (e===3 && f===50) return d&1?unavailable:0;
         if (e===3 && [81,114,116].includes(f))
           return d===0 || (d===1 && f!==81)?0:unavailable;
         if (d&1) return color.has(f)?0:unavailable;

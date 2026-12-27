@@ -76,7 +76,7 @@ def check(chrome, report):
                 require(a == 255 and b == 0 and 50 <= r <= 115 and abs(r+g-255) <= 1, 'mip interpolation')
             else:
                 require(pixel == ('ff00ff00' if mode == 1 else 'ffff0000'), 'strip pixel')
-    require(result['uploads']['verifiedBytes']==(111 if result['bc'] else 71),'texture upload bytes')
+    require(result['uploads']['verifiedBytes']==(151 if result['bc'] else 111),'texture upload bytes')
     require(result['uploads']['water']==[24,6,24,6,24],'water texture upload or float attachment')
     require(result['uploads']['cube']==[0x01010101*(10+i) for i in range(6)]+
             [0xff000080+i for i in range(6)],'cube upload, face target or sampling order')
