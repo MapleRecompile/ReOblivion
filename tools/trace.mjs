@@ -462,6 +462,10 @@ if (['kernel32.dll!GetFileAttributesExA','kernel32.dll!GetFileAttributesA','kern
   const data=runtime.guest.subarray(stack[1],stack[1]+260);
   const end=data.indexOf(0);
   if (end>0) stop.path=new TextDecoder().decode(data.subarray(0,end));
+  if (stop.symbol==='kernel32.dll!CreateFileA') {
+    const [, ,access,share,security,creation,flags,template]=stack;
+    stop.open={access,share,security,creation,flags,template};
+  }
 }
 // At the NiStream indirect call the return address adds one word to ESP.
 // The type count is a uint16 at caller ESP+0x14. Inspect only that table.

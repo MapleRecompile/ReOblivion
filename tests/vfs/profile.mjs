@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {profileServices,documents,userIni} from '../../web/vfs/profile.mjs';
+import {profileServices,documents,userIni,saveDir,saveLeaf} from '../../web/vfs/profile.mjs';
 import {guestLogs} from '../../web/vfs/logs.mjs';
 
 function fixture(options) {
@@ -241,4 +241,24 @@ test('durable writes resume once, failures preserve the previous personal INI',a
   assert.deepEqual(snapshot(),writes[1]);
   writes[1].fill(0);
   assert.equal(snapshot().at(-1),49);
+});
+
+test('fresh player autosave queries stay within the Saves directory and never probe a mod',()=>{
+  const {kernel,put,dir}=fixture({mount:{has(){throw Error('unexpected asset lookup');}}});
+  const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);
+  const path=saveDir+'\\autosave.ess';
+  assert.deepEqual(attr(path),{eax:0xffffffff,error:3});
+  for (const folder of [documents+'\\My Games',documents+'\\My Games\\Oblivion',saveDir])
+    assert.equal(dir(folder).eax,1);
+  assert.deepEqual(attr(saveDir),{eax:16});
+  for (const leaf of ['autosave.ess','AutoSave.BAK','Save 1 - Player.ESS']) {
+    const p=saveDir.toUpperCase().replaceAll('\\','/')+'/'+leaf;
+    assert.equal(saveLeaf(p),leaf);
+    assert.deepEqual(attr(p),{eax:0xffffffff,error:2});
+  }
+  for (const p of ['autosave.ess',path.replace('Player','Other'),path.replace('Saves','Saves2'),
+    ...['../autosave.ess','tmp/a.ess','sub\\a.ess','x:meta.ess','CON.ess','auto.esp','*.ess','a.ess/'].map(n=>saveDir+'/'+n)]) {
+    assert.equal(saveLeaf(p),undefined);
+    assert.ok(attr(p).pending,p);
+  }
 });
