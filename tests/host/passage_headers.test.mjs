@@ -120,3 +120,14 @@ test('eighth quicksave changes only the current location to Imperial Subterrane'
   files['quicksave.bak']=save(10,'Imperial Subterrane');
   assert.throws(check,/location/);
 });
+
+test('ninth quicksave retains the first Subterrane backup and the cavern autosave',()=>{
+  const files={'autosave.bak':save(3),'quicksave.bak':save(11,'Imperial Subterrane'),
+    'quicksave.ess':save(12,'Imperial Subterrane'),'autosave.ess':save(8,'Natural Caverns')};
+  const check=()=>passageHeaders(files,plan,true,true,false,false,false,false,false,true);
+  assert.equal(check().verifiedHeaders,4);
+  files['quicksave.bak']=save(11,'Natural Caverns');
+  assert.throws(check,/location/);
+  files['quicksave.bak']=save(12,'Imperial Subterrane');
+  assert.throws(check,/progression/);
+});
