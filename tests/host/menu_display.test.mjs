@@ -24,6 +24,10 @@ test('world diagnostic only accepts a live render target level with matching met
   for (const change of [{mip:1},{width:320},{height:240},{texture:{}},{opaque:true}])
     assert.throws(()=>clear({...surface,...change}),/unexpected frame/);
   assert.throws(()=>mockDisplay({menu:true}).target.clear(7,0x121b1b,1,0,surface),/unexpected frame/);
+  assert.equal(target.clear(2,0x121b1b,1,0,surface),0);
+  for (const args of [[2,0x121b1b,1,0],[2,0,1,0,surface],[2,0x121b1b,0,0,surface],
+                       [2,0x121b1b,1,1,surface],[2,0x121b1b,1,0,{...surface,mip:1}]])
+    assert.throws(()=>target.clear(...args),/unexpected frame/);
   gpu.destroy();
   assert.throws(()=>clear(surface),/unexpected frame/);
 });
