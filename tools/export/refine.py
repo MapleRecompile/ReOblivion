@@ -2497,7 +2497,13 @@ def fast_image_dispatch(code):
     return code.replace(marker,bounds+'\n'+marker).replace(original,fast)
 
 
-def add_threads(dest,manifest,seeds,mapping,*,inline=False):
+def add_bulk_movs(code,hook):
+    stub='int recomp_rep_bulk(X86 *, uint32_t, int) { return 0; }'
+    require(code.count(stub)==1,'unexpected REP bulk hook')
+    return code.replace(stub,hook)
+
+
+def add_threads(dest,manifest,seeds,mapping,*,inline=False,bulk_movs=False):
     starts={int(s['rva'],16) for s in seeds if s['kind']=='thread-entry'}
     require(starts and all(pe.hx(r) in mapping for r in starts),'untranslated thread entry')
     layout=json.loads((dest/'initializers/initializers.json').read_bytes())['layout']
@@ -2516,6 +2522,10 @@ def add_threads(dest,manifest,seeds,mapping,*,inline=False):
     init+='uint32_t thread_entry(uint32_t target) { return '+entries+'; }\n'
     template=ROOT/'runtime/threads.inc'
     driver_code=code[:start]+init+template.read_text()+'\n'+code[end:]
+    if bulk_movs:
+        hook=ROOT/'runtime/rep_movs.inc'
+        driver_code=add_bulk_movs(driver_code,hook.read_text())
+        manifest['generator']['runtime/rep_movs.inc']=probe.sha(hook)
     driver.write_text(fast_image_dispatch(driver_code) if inline else driver_code)
     manifest['generator']['runtime/threads.inc']=probe.sha(template)
     manifest['exports'].extend(['thread_entry','thread_prepare','thread_switch','thread_retire',
@@ -2568,7 +2578,10 @@ def link_scene_loops(dest,mapping,cycles=SCENE_LOOPS):
 
 
 def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatch=False,scene_regions=None,
-           expanded_regions=None):
+           expanded_regions=None,bulk_movs=None):
+    if bulk_movs is None:
+        bulk_movs=post and not baseline
+    require(not bulk_movs or post,'bulk MOVS requires post-window export')
     if scene_regions is None:
         scene_regions=post and not (baseline or inline_dispatch or scene_loops)
     if expanded_regions is None:
@@ -2695,7 +2708,7 @@ def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatc
             stream.write(json.dumps(k)+':'+json.dumps(mapping[k],separators=(',',':')))
         stream.write('\n}\n')
     if post:
-        add_threads(dest,manifest,seeds,mapping,inline=inline_dispatch)
+        add_threads(dest,manifest,seeds,mapping,inline=inline_dispatch,bulk_movs=bulk_movs)
         if scene_loops:
             touched=sorted(set(touched)|link_scene_loops(dest,mapping))
             manifest['sceneLoops']=[list(map(pe.hx,cycle)) for cycle in SCENE_LOOPS]
@@ -2734,6 +2747,7 @@ def main():
     cli.add_argument('--source',type=Path,default=ROOT/'generated/client')
     cli.add_argument('--output',type=Path,default=ROOT/'generated/refined')
     cli.add_argument('--post-window',action='store_true')
+    cli.add_argument('--bulk-movs',action=argparse.BooleanOptionalAction,help='Use bulk copies for disjoint forward guest REP MOVS')
     cli.add_argument('--expanded-regions',action=argparse.BooleanOptionalAction,help='Index the wider sample with one byte per address range')
     cli.add_argument('--scene-regions',action=argparse.BooleanOptionalAction,help='Link sampled branch paths within the block budget')
     cli.add_argument('--scene-loops',action='store_true',help='Link measured short scene cycles within the block budget')
@@ -2749,7 +2763,7 @@ def main():
         shutil.copytree(src,new)
         refine(src,new,args.post_window,baseline=args.baseline,scene_loops=args.scene_loops,
                inline_dispatch=args.inline_dispatch,scene_regions=args.scene_regions,
-               expanded_regions=args.expanded_regions)
+               expanded_regions=args.expanded_regions,bulk_movs=args.bulk_movs)
         if dest.exists():
             require(snapshot(dest)==snapshot(new),'different output present')
         else:
