@@ -1317,3 +1317,19 @@ def exterior_stream(image,row,ins):
             '82b00d478dad6fbc72a4e250ea84e272599777fb72c228c40dce1d2bc280161e',
             'changed exterior stream table')
     return sorted(pc-BASE for pc in slots.values())
+
+
+def exterior_indexed_stream(image,row,ins):
+    """The indexed variant checks the required count via its slot 42."""
+    from hashlib import sha256
+    require(int(row['sourceRva'],16)==0x47e9d2 and
+            [ins(p) for p in (0x47e9cd,0x47e9cf,0x47e9d0,0x47e9d2)]==[
+                ('mov','eax, dword ptr [esi]'),('push','edi'),('mov','ecx, esi'),
+                ('call','dword ptr [eax + 0x68]')],'changed indexed stream call')
+    slots={6:0x896690,12:0x8965f0,26:0x896710,42:0x8962a0,43:0x8962c0,44:0x896600}
+    require(all(word(image.data,p)==0xa5bbd8 for p in (0x4965bf,0x4965e2,0x49664b,0x4966dd)) and
+            all(word(image.data,0x65bbd8+4*i)==pc for i,pc in slots.items()) and
+            sha256(image.data[0x4962a0:0x496980]).hexdigest()==
+            '99c94af0830da61d597c915a8271998a85dca4cfcdc9d0b84e186e944556a5d2',
+            'changed indexed stream methods')
+    return sorted(pc-BASE for pc in slots.values())

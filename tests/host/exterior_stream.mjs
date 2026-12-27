@@ -34,3 +34,24 @@ assert.equal(get(info+12),0xccccef12);
 put(node+0x300,info);
 assert.equal(slot(node,39),info);
 assert.equal(slot(node,40),0x12345678);
+
+// The indexed variant shifts the pointer accessors by one slot and
+// checks the requested count before touching the element storage.
+const owner=node+2048,request=owner+1024,descriptor=request+640;
+put(owner,0xa5bbd8);
+put(owner+0x300,0);
+assert.equal(slot(owner,26,0),0);
+slot(owner,43,0x12345678,6);
+assert.equal(slot(owner,42),0);
+put(request+0x208,descriptor);
+put(descriptor+8,7);
+assert.equal(slot(owner,26,request),0);
+put(owner+0x300,info);
+put(info+12,0xaaaa0000);
+slot(owner,43,0x12345678,0xbeef0006);
+assert.equal(slot(owner,41),0x12345678);
+assert.equal(slot(owner,42),6);
+assert.equal(get(info+12),0xaaaa0006);
+assert.equal(slot(owner,26,request),0);
+assert.equal(get(info+8),0x12345678);
+assert.equal(get(info+12),0xaaaa0006);

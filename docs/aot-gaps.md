@@ -477,3 +477,18 @@ export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
 ### 室外加载线程的引用更新
 
 [0x00895BE0](../reports/tes4-1.0.228-cb6aa2fb/passage-00895be0-9389d0c0fd5f-continue-stop-local.json) 的接收者附近出现两个相同的目标指针。实际调用 0x00555F92 使用 +0x7C，即 0x00A5B980 第 31 槽。以构造和析构时的写表位置为界，补齐这张表的 17 个缺口。用 `node tests/host/exterior_stream.mjs` 比较替换和自赋值的计数、空指针、半字写入和模式变换。416,038 块构建通过 112 项 Wasm 回归，加载线程继续到 0x00A5BBD8 第 26 槽。
+
+### 带索引的室外对象
+
+[0x00896710](../reports/tes4-1.0.228-cb6aa2fb/passage-00896710-2de09bf42d62-continue-stop-local.json) 从 0x0087E9D2 进入，使用表 0x00A5BBD8 第 26 槽。此处第 42 槽读取 +0x300 对象的半字数量，第 43 槽更新数据指针和数量。表中共补六个入口。扩展 `tests/host/exterior_stream.mjs` 检查无数据、数量不足、指针读回以及写入时相邻半字未改变。
+
+在 [AOT 扫描摘要](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps.json) 和[出口回放](../reports/tes4-1.0.228-cb6aa2fb/passage-exterior-boundary-local.json)中分别查看已覆盖的历史地址和最近一次执行结果。检查点来源与运行版本分开保存，使用原闸门快存的复测命令如下。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.trace_exterior --from-gate --report \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
+.venv/bin/python -m tools.analyze.aot_gaps --batch --report
+```
+
+读出 `arrived` 表示原版脚本已经传送玩家。仅在加载菜单退出且任务、护符、所在格、HUD 和玩家状态满足条件时记录 `exteriorHUD`。继续进行室外移动与返回测试前，还要验证键鼠输入确实改变玩家位置。
