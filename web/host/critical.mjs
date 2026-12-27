@@ -7,12 +7,43 @@ export function criticalSections(guest) {
     ['DeleteCriticalSection',1],['EnterCriticalSection',1],['LeaveCriticalSection',1],
     ['TryEnterCriticalSection',1]]);
   function sync(p,r) {
-    const fields=[0,r.depth-1,r.depth,r.owner,0,r.spin];
-    fields.forEach((v,i)=>mem.setUint32(p+4*i,v,true));
+    mem.setUint32(p,0,true);
+    mem.setUint32(p+4,r.depth-1,true);
+    mem.setUint32(p+8,r.depth,true);
+    mem.setUint32(p+12,r.owner,true);
+    mem.setUint32(p+16,0,true);
+    mem.setUint32(p+20,r.spin,true);
+  }
+  function check(p,thread) {
+    if (!thread || thread!==(thread>>>0)) throw Error('critical section caller');
+    if (p!==(p>>>0) || p<65536 || p%4 || p+24>guest.length) throw RangeError('critical section address');
+  }
+  function change(p,thread,leave,probe=false) {
+    check(p,thread);
+    const r=records.get(p);
+    if (!r) throw Error('unknown critical section');
+    if (leave) {
+      if (r.owner!==thread) throw Error('leave by non-owner');
+      if (--r.depth===0) r.owner=0;
+    } else {
+      if (r.owner && r.owner!==thread) return probe?0:{waitFor:r.owner};
+      r.owner=thread;
+      r.depth++;
+    }
+    sync(p,r);
+    return leave?0:1;
+  }
+  function scalar(name) {
+    if (name==='EnterCriticalSection') return (thread,p)=>change(p,thread,false);
+    if (name==='LeaveCriticalSection') return (thread,p)=>change(p,thread,true);
   }
   function call(name,[p,spin=0],thread) {
-    if (!words.has(name) || !thread || thread!==(thread>>>0)) throw Error('critical section caller');
-    if (p!==(p>>>0) || p<65536 || p%4 || p+24>guest.length) throw RangeError('critical section address');
+    if (!words.has(name)) throw Error('critical section caller');
+    if (name==='EnterCriticalSection' || name==='LeaveCriticalSection' || name==='TryEnterCriticalSection') {
+      const result=change(p,thread,name==='LeaveCriticalSection',name==='TryEnterCriticalSection');
+      return typeof result==='number'?{eax:result}:result;
+    }
+    check(p,thread);
     let r=records.get(p);
     if (name.startsWith('Initialize')) {
       if (r) throw Error('already initialized');
@@ -22,24 +53,10 @@ export function criticalSections(guest) {
       return {eax:1};
     }
     if (!r) throw Error('unknown critical section');
-    if (name==='DeleteCriticalSection') {
-      if (r.depth) throw Error('delete while owned');
-      records.delete(p);
-      return {eax:0};
-    }
-    if (name==='LeaveCriticalSection') {
-      if (r.owner!==thread) throw Error('leave by non-owner');
-      if (--r.depth===0) r.owner=0;
-      sync(p,r);
-      return {eax:0};
-    }
-    if (r.owner && r.owner!==thread)
-      return name==='TryEnterCriticalSection' ? {eax:0} : {waitFor:r.owner};
-    r.owner=thread;
-    r.depth++;
-    sync(p,r);
-    return {eax:1};
+    if (r.depth) throw Error('delete while owned');
+    records.delete(p);
+    return {eax:0};
   }
-  return {call, words: name=>words.get(name), count:()=>records.size,
+  return {call,scalar, words: name=>words.get(name), count:()=>records.size,
     available:(p,id)=>!records.get(p)?.owner || records.get(p).owner===id};
 }

@@ -34,9 +34,21 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
   }
   const addr=(p,i)=>i<64 ? p+0xe10+4*i : p+0x4000+4*(i-64);
   function setError(thread,error) { put(teb(thread)+0x34,error); }
-  // Scalar variants for the CRT getter. The host has already validated
+  function interlocked(a,delta,exchange) {
+    if (!Number.isInteger(a) || a<65536 || a+4>guest.length || a%4) throw RangeError('unaligned or invalid interlocked address');
+    const old=get(a);
+    const result=delta?(old+delta)>>>0:exchange;
+    put(a,result);
+    return delta?result:old;
+  }
+  // Scalar variants for high-frequency calls. The host has already validated
   // stdcall, the return address and all arguments before calling these.
   function scalar(name) {
+    if (name==='GetCurrentThreadId') return thread=>{teb(thread);return thread;};
+    if (name==='InterlockedIncrement' || name==='InterlockedDecrement') {
+      const delta=name==='InterlockedIncrement'?1:-1;
+      return (thread,a)=>{teb(thread);return interlocked(a,delta);};
+    }
     if (name==='GetLastError') return thread=>get(teb(thread)+0x34);
     if (name==='SetLastError') return (thread,a)=>{ setError(thread,a); return 0; };
     if (name==='TlsGetValue') return (thread,a)=>{
@@ -88,13 +100,9 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
         if (name==='TlsFree') used[a]=0;
         else put(addr(p,a),b);
         return {eax:1};
-      case 'InterlockedIncrement': case 'InterlockedDecrement': case 'InterlockedExchange': {
-        if (a<65536 || a+4>guest.length || a%4) throw RangeError('unaligned or invalid interlocked address');
-        const old=get(a), exchange=name==='InterlockedExchange';
-        const result=exchange ? b : (old+(name==='InterlockedIncrement'?1:-1))>>>0;
-        put(a,result);
-        return {eax:exchange ? old : result};
-      }
+      case 'InterlockedIncrement': return {eax:interlocked(a,1)};
+      case 'InterlockedDecrement': return {eax:interlocked(a,-1)};
+      case 'InterlockedExchange': return {eax:interlocked(a,0,b)};
       default: throw Error('unexpected thread service');
     }
   }

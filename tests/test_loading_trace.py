@@ -651,6 +651,20 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual(report['io']['warmReadBytes'],0)
         self.assertLessEqual(report['maxRange'],128*1024)
 
+    def test_scene_24_frames(self):
+        report=recorded('scene-batched-24')
+        frame=report['menuFrame']
+        check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=531,
+                       present_scene=True,scene_frames=24)
+        scene=frame['scene']
+        check_pending_reads(frame['loading'],scene)
+        check_loading_samples(frame['loading'],runtime=True)
+        rows=scene['sequence']['rows']
+        self.assertTrue(all(r['changed'] for r in rows[1:]))
+        self.assertEqual(rows[-1]['programs']['draws'],531*24)
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        self.assertLessEqual(report['maxRange'],128*1024)
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

@@ -104,3 +104,17 @@ test('scalar CRT calls match ordinary TLS and last-error handling across threads
   }
   assert.throws(()=>read(3,0),/unknown guest thread/);
 });
+
+test('scalar thread and reference count calls keep validation and wrapping arithmetic',()=>{
+  const {state,mem}=setup(),p=0x12000;
+  const increase=state.scalar('InterlockedIncrement'),decrease=state.scalar('InterlockedDecrement');
+  assert.equal(state.scalar('GetCurrentThreadId')(2),2);
+  assert.equal(decrease(1,p),0xffffffff);
+  assert.equal(mem.getUint32(p,true),0xffffffff);
+  assert.equal(increase(2,p),0);
+  for (const addr of [0,p+1,mem.byteLength]) assert.throws(()=>increase(1,addr),/address/);
+  state.detach(2);
+  assert.throws(()=>decrease(2,p),/unknown guest thread/);
+  assert.equal(mem.getUint32(p,true),0);
+  assert.equal(state.scalar('InterlockedExchange'),undefined);
+});

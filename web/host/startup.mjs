@@ -17,7 +17,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const contract=service?.words(selector);
     const resolve=modules && symbol==='kernel32.dll!GetProcAddress';
     const words=contract??(resolve?2:1);
-    const scalar=fixed && service===locals && locals?.scalar?.(selector);
+    const scalar=fixed && (service===locals || service===critical) && service?.scalar?.(selector);
     return {symbol,selector,service,contract,resolve,words,scalar};
   }
   for (const item of imports) {
@@ -59,8 +59,11 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const next = read(esp), arg = words ? read(esp + 4) : undefined;
     if (next < base || next >= imageEnd) throw RangeError('return PC');
     let eax;
-    if (scalar) eax=scalar(thread,arg);
-    else if (service) {
+    if (scalar) {
+      const value=scalar(thread,arg);
+      if (value?.waitFor) return {...pending('wait'),owner:value.waitFor,address:arg};
+      eax=value;
+    } else if (service) {
       const args=words ? [arg] : [];
       for (let i=1;i<words;i++) args.push(read(esp+4+4*i));
       const result = service.call(selector,args,thread,{start:esp,end:esp+cleanup});
