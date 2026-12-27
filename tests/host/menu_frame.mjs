@@ -7,7 +7,8 @@ import {mainMenuRun} from '../../tools/hud_snapshot.mjs';
 export function menuFrame(w,layout,device,canvas,target,createTexture,mount,count=1,layers=count===120?menuLayers(device,target):null,restored=false,newGame=null,onLoading=null) {
   const route=newGame??([55,155].includes(count)?optionsRoute(w,layout.regions.heap,count===155,restored):null);
   if (newGame?count!==125:![1,55,120,155].includes(count)) throw RangeError('invalid menu frame count');
-  const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout);
+  let scenePresents=0;
+  const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout,()=>scenePresents);
   const result={},extra=new Map();
   let tracking=false;
   const pending=new Map(),waitByFile=new Map();
@@ -152,7 +153,8 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       return {pending:'menu frame captured'};
     };
     try {
-      for (let i=0;i<(sequence?1500000:scene?150000:45000) && !captured && presents<(onLoading?.scene?1024:240+count);i++) {
+      const limit=sequence?1500000+Math.max(0,onLoading.sceneFrames-24)*65536:scene?150000:45000;
+      for (let i=0;i<limit && !captured && presents<(onLoading?.scene?1024:240+count);i++) {
         if (result.loading) runStart=performance.now();
         const stop=(scene?.stepping || (sequence && result.scene?.back))?rt.step(65536):rt.run({limit:2048,blockBudget:65536});
         if (result.loading) runMs+=performance.now()-runStart;
@@ -162,7 +164,11 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
               newGame.scenePresent(rt,presents-result.loading.start-result.loading.swaps);
               result.scene.race=newGame.race.result;
             }
-            if (!sequence.returned(stop)) {
+            const complete=sequence.returned(stop);
+            scenePresents++;
+            if (!complete) {
+              const full=sequence.flushIfFull();
+              if (full) await full;
               // Restore the renderer after inspecting the complete first draw stream.
               scene?.close();
               scene=null;

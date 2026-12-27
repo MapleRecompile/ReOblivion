@@ -37,7 +37,7 @@ test('deferred readbacks reserve distinct ranges and validate all guest returns 
       assert.deepEqual([bytesPerRow,...extent],[2560,640,480]);
       data.set(texture,offset/4);
     },finish(){}}),queue:{submit(){}}};
-  for (const invalid of [0,1,25,2.5]) assert.throws(()=>sceneSequence(device,invalid),RangeError);
+  for (const invalid of [0,1,121,2.5]) assert.throws(()=>sceneSequence(device,invalid),RangeError);
   const seq=sceneSequence(device,2);
   const rgb=Uint32Array.from({length:n},(_,i)=>i);
   const event={handled:true,eax:0,symbol:'@com!IDirect3DDevice9#17.Present',next:0x6d22f1};
@@ -56,4 +56,24 @@ test('deferred readbacks reserve distinct ranges and validate all guest returns 
   assert.deepEqual(offsets,[0,n*4,n*8,n*12]);
   seq.close();
   assert.equal(released,true);
+
+  for (const batch of [0,1.5,25,6]) assert.throws(()=>sceneSequence(device,5,batch),RangeError);
+  const longer=sceneSequence(device,5,2);
+  for (let i=0;i<5;i++) {
+    // Compare the first image of each batch with the last of its predecessor.
+    if (i===2 || i===3) rgb[0]^=1;
+    longer.capture([rgb,rgb],{});
+    assert.throws(()=>longer.capture([rgb,rgb],{}),/unexpected/);
+    assert.equal(longer.returned(event),i===4);
+    assert.throws(()=>longer.returned(event),/did not return/);
+    const pending=longer.flushIfFull();
+    if (i===1 || i===3) {
+      assert.throws(()=>longer.capture([rgb,rgb],{}),/unexpected/);
+      await pending;
+    } else assert.equal(pending,undefined);
+  }
+  const run=await longer.finish();
+  assert.deepEqual(run.rows.map(r=>r.changed),[null,0,1,1,0]);
+  assert.equal(maps,4);
+  longer.close();
 });

@@ -1,6 +1,6 @@
-// Keep both copies until the end of the short run. Never serialize the
-// measured Present calls on mapAsync or count an identical image twice.
-export function compareFrames(words,rows,pixels) {
+// Keep both copies until the end of a short run. For longer input routes,
+// retain only the previous RGB image across readback batches.
+export function compareFrames(words,rows,pixels,previous) {
   if (words.length!==2*pixels*rows.length) throw Error('scene capture length');
   const bins=new Uint32Array(4096);
   for (let i=0;i<rows.length;i++) {
@@ -11,41 +11,57 @@ export function compareFrames(words,rows,pixels) {
       const v=words[j];
       if (v!==words[j+pixels]) throw Error('scene swap mismatch '+i+' at '+(j-base));
       if (v&0xffffff) visible++;
-      if (i && ((v^words[j-2*pixels])&0xffffff)) changed++;
+      if ((i || previous) && ((v^(i?words[j-2*pixels]:previous[j]))&0xffffff)) changed++;
       bins[((v>>>12)&0xf00)|((v>>>8)&0xf0)|((v>>>4)&15)]++;
     }
     const colorBins=bins.filter(x=>x>0).length,largestBin=Math.max(...bins);
     if (!visible || colorBins<=1 || largestBin>=pixels-1000) throw Error('blank scene '+i);
-    Object.assign(rows[i],{checked:pixels,visible,colorBins,largestBin,changed:i?changed:null});
+    Object.assign(rows[i],{checked:pixels,visible,colorBins,largestBin,changed:i || previous?changed:null});
   }
 }
 
-export function sceneSequence(device,count) {
-  if (!Number.isInteger(count) || count<2 || count>24) throw RangeError('scene frames');
+export function sceneSequence(device,count,batch=Math.min(count,24)) {
+  if (!Number.isInteger(count) || count<2 || count>120 ||
+      !Number.isInteger(batch) || batch<1 || batch>Math.min(count,24)) throw RangeError('scene frames');
   const rows=[],pixels=640*480,bytes=pixels*4;
-  const buffer=device.createBuffer({size:2*count*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  const buffer=device.createBuffer({size:2*batch*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  let offset=0,previous,drainUs=0,mapping=false;
+  async function drain() {
+    const size=rows.length-offset;
+    if (!size || mapping || !rows.at(-1).returnPC) throw Error('invalid readback boundary');
+    mapping=true;
+    const start=performance.now();
+    await buffer.mapAsync(GPUMapMode.READ);
+    drainUs+=Math.round((performance.now()-start)*1000);
+    try {
+      const words=new Uint32Array(buffer.getMappedRange(),0,2*size*pixels);
+      compareFrames(words,rows.slice(offset),pixels,previous);
+      if (rows.length<count) previous=words.slice(-pixels);
+      offset=rows.length;
+    } finally {buffer.unmap();mapping=false;}
+  }
   return {
     capture(images,sample) {
-      if (rows.length>=count || images.length!==2) throw Error('unexpected scene swap');
+      if (mapping || rows.length>=count || rows.length-offset>=batch || images.length!==2 ||
+          rows.length && !rows.at(-1).returnPC) throw Error('unexpected scene swap');
       const enc=device.createCommandEncoder();
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
-        {buffer,offset:(2*rows.length+i)*bytes,bytesPerRow:2560},[640,480]));
+        {buffer,offset:(2*(rows.length-offset)+i)*bytes,bytesPerRow:2560},[640,480]));
       device.queue.submit([enc.finish()]);
       rows.push(sample);
     },
     returned(event) {
-      if (!event.handled || event.eax!==0 || event.symbol!=='@com!IDirect3DDevice9#17.Present' ||
+      if (!rows.length || rows.at(-1).returnPC || !event.handled || event.eax!==0 || event.symbol!=='@com!IDirect3DDevice9#17.Present' ||
           event.next!==0x6d22f1) throw Error('scene Present did not return '+JSON.stringify(event));
       rows.at(-1).returnPC=event.next;
       return rows.length===count;
     },
+    flushIfFull() {
+      if (rows.length-offset===batch && rows.length<count) return drain();
+    },
     async finish() {
       if (rows.length!==count || rows.some(r=>!r.returnPC)) throw Error('incomplete scene capture');
-      const start=performance.now();
-      await buffer.mapAsync(GPUMapMode.READ);
-      const drainUs=Math.round((performance.now()-start)*1000);
-      try {compareFrames(new Uint32Array(buffer.getMappedRange()),rows,pixels);}
-      finally {buffer.unmap();}
+      await drain();
       return {rows,drainUs};
     },
     close(){buffer.destroy();}

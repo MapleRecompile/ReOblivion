@@ -97,7 +97,7 @@ def check_scene_sequence(frame,count):
     scene=frame['scene']
     seq=scene.get('sequence',{})
     rows=seq.get('rows',[])
-    require(len(rows)==count and 2<=count<=24 and rows[0]==scene['present'] and
+    require(len(rows)==count and 2<=count<=120 and rows[0]==scene['present'] and
             rows[0]['programs']==scene['programStats'] and seq['drainUs']>=0,'invalid scene run')
     for i,row in enumerate(rows):
         require(row['returnPC']==0x6d22f1 and row['presents']==frame['presents']-count+i+1 and
@@ -747,7 +747,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
           shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False, scene_pass=False, scene_draws=0, scene_present=False, scene_frames=0, scene_immediate=0, race_name=False):
     scene_frames=24 if race_name else scene_immediate or scene_frames
     if scene_frames:
-        require(2<=scene_frames<=24,'expected 2 to 24 scene frames')
+        require(2<=scene_frames<=120,'expected 2 to 120 scene frames')
         scene_present=True
     if scene_present:
         scene_draws=531
@@ -918,9 +918,9 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
-    target.add_argument('--scene-immediate',type=int,default=0,help='Compare 2 to 24 scene swaps with one submission per programmable draw')
+    target.add_argument('--scene-immediate',type=int,default=0,help='Compare 2 to 120 scene swaps with one submission per programmable draw')
     target.add_argument('--race-name',action='store_true',help='Click the character name and test typing through guest input')
-    target.add_argument('--scene-frames',type=int,default=0,help='Capture 2 to 24 scene swaps with deferred readback')
+    target.add_argument('--scene-frames',type=int,default=0,help='Capture 2 to 120 scene swaps with deferred readback')
     target.add_argument('--scene-present',action='store_true',help='Verify the first composed scene through the original Present call')
     target.add_argument('--scene-draws',type=int,default=0,help='Verify programmable scene draws and subsequent screen passes')
     target.add_argument('--scene-pass',action='store_true',help='Verify the first 43 programmable draws before the next scene pass')
