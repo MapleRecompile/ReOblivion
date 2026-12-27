@@ -1164,3 +1164,27 @@ def controller_states(image,row,ins):
                 'bad registered state methods')
         methods.update(p-BASE for p in slots)
     return sorted(methods)
+
+
+def closest_point(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3eb879 and [ins(a) for a in (
+            0x3eb86a,0x3eb86d,0x3eb86f,0x3eb873,0x3eb874,site)]==[
+        ('mov','ecx, dword ptr [ebp + 0x14]'),('mov','edx, dword ptr [ecx]'),
+        ('lea','eax, [esp + 0x30]'),('push','eax'),
+        ('movaps','xmmword ptr [esp + 0x44], xmm0'),('call','dword ptr [edx + 4]')],
+        'bad closest point dispatch')
+    for ctor,offset in ((0x3fca3a,0x40),(0x428bab,0x30)):
+        for delta,field,size,value in ((0,0,'dword',0xa4dc70),(8,8,'byte',0),
+                                       (13,44,'dword',0x7f7fffff),(21,4,'dword',0x7f7fffff)):
+            literal=hex(value) if value else '0'
+            require(ins(ctor+delta)==('mov',f'{size} ptr [esp + {offset+field:#x}], {literal}'),
+                    'bad closest point collector initialization')
+    table=0x64dc70
+    slots=(0x526d50,0x8329b0)
+    require(inside(RDATA,table,8) and all(inside(TEXT,p-BASE) and
+            word(image.data,table+4*i)==p for i,p in enumerate(slots)) and
+            code(image,0x8329db,0x8329e4)==[
+                ('mov','eax, dword ptr [edx + 0x1c]'),('mov','dword ptr [ecx + 4], eax'),('ret','4')],
+            'bad closest point methods')
+    return [p-BASE for p in slots]

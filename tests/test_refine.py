@@ -3823,6 +3823,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_closest_point(self):
+        from tools.analyze.havok import closest_point
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-closest-point')
+        spans=[(0x3eb86a,0x3eb87c),(0x3fca07,0x3fca5d),(0x428b70,0x428bd1)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return closest_point(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x126d50,0x4329b0])
+        for at in (0x3eb87b,0x3fca3e,0x428bb7,0x428bbf,0x64dc74,0x4329e0):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

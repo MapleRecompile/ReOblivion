@@ -1785,5 +1785,10 @@
     "kind": "havok-controller-states",
     "sourceRva": "0x0032083C",
     "evidence": "Each state pushed to 007701F0 has a matching slot 2 constant. State 4 is constructed inline. State 0 has a separate constructor and was verified at the same dispatch."
+  },
+  {
+    "kind": "havok-closest-point",
+    "sourceRva": "0x003EB879",
+    "evidence": "Two stack collectors initialize the same flag, threshold and distance sentinel. Slot 1 accepts a 32-byte contact record and keeps the nearest result."
   }
 ]
