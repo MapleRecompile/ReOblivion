@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {bytes as guest,v as view,put,dest as player,invoke} from './stream_fixture.mjs';
-import {cellReference,playerItemCount,questForm} from '../../tools/player_items.mjs';
+import {cellReference,playerItemCount,questForm,doorOpenBit} from '../../tools/player_items.mjs';
 
 const rt={guest,view};
 const base=player+2048,item=base+512,other=item+128,entry=other+128;
@@ -59,3 +59,21 @@ put(cg,0);
 assert.throws(()=>questForm(rt,0x2466e),/missing quest/);
 console.log('independent main and character generation quest lookup and unsigned stage reads passed');
 console.log('player cell lookup and 24 comparisons with the original item count method passed');
+
+assert.throws(()=>doorOpenBit(rt,ref),/invalid door/);
+put(ref+28,other);
+guest[other+4]=0x18;
+put(ref+0x48,extra);
+put(extra+8,node);
+guest[node+4]=0x13;
+put(node+8,0);
+invoke(0xad5b00,0x401000); // Initialize the guest's extra-data lock.
+for (const present of [false,true]) {
+  guest[ref+0x4e]=present?8:0;
+  for (const bits of [0,1,4,5,0xfb,255]) {
+    guest[node+12]=bits;
+    assert.equal(doorOpenBit(rt,ref),present && !!(bits&4));
+    assert.equal(doorOpenBit(rt,ref),!!(invoke(ref+0x44,0x41e210,4)&255));
+  }
+}
+console.log('door bit matched 12 guest extra-data flag queries');

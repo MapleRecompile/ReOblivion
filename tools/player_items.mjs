@@ -52,3 +52,15 @@ export function playerItemCount({guest,view},item) {
   const delta=signed(word(change)+4);
   return !count && !delta?1:count+delta;
 }
+
+// 004D35BB -> 0041E210 reads flag 4 from extra type 0x13. This is the
+// persistent open bit only. Animated opening and closing use other checks.
+export function doorOpenBit({guest,view},reference) {
+  const word=p=>view.getUint32(p,true);
+  if (!reference || !word(reference+28) || guest[word(reference+28)+4]!==0x18)
+    throw Error('invalid door reference');
+  const list=reference+0x44;
+  if (!(guest[list+8+2]&8)) return false;
+  const flags=find(view,word(list+4),p=>guest[p+4]===0x13,8);
+  return !!(flags && (guest[flags+12]&4));
+}
