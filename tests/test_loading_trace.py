@@ -381,6 +381,14 @@ class LoadingTraceTests(unittest.TestCase):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 check_new_game(dict(report,menuFrame=dict(frame,scene={**scene,**bad})),True,True,scene=True)
 
+    def test_scene_pass_dispatch(self):
+        local=json.loads((REPORT/'scene-list-local-trace.json').read_bytes())
+        self.assertEqual(local['wasmSha256'],recorded('scene-list')['engine']['wasmSha256'])
+        self.assertEqual((local['stop']['jumpSite'],local['stop']['pc']),('0x8a3a3e','0x8a3b0a'))
+        self.assertNotIn('returnPC',local['stop'])
+        stats=local['frames']['simulated']
+        self.assertEqual([stats[k] for k in ('draws','lists','alphaDraws','primitives')],[43,2,5,22513])
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

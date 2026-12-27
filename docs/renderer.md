@@ -890,3 +890,9 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 | 5 | 列表 | 1,720 | 关 | 1 | 71 |
 
 五次调用均以 HRESULT 0 返回 006CBF2A。写掩码限制为 RGB，Alpha 通道无变化。变化数为各次提交前后的差异，不能相加得到总覆盖面积。零变化无法单独确定原因。较短的 `--scene-strip` 在第一次返回后结束。两种模式都在场景完整 Present 之前结束，仍需整帧和 Windows 对照。资源与时间统计见[性能记录](performance.md#首个三角形列表前的开销)。
+
+### 下一组渲染分支
+
+[同一构建的本地模拟](../reports/tes4-1.0.228-cb6aa2fb/scene-list-local-trace.json)完成 43 次绘制，共 22,513 个三角形。选择值 98 位于 ESP+20，008A3A29 减去 76，再按无符号值检查是否大于 220。字节表 008A4374 把 22 映射到 8，地址表 008A4280 的第 8 项为 008A3B0A，下一次调用进入 0091BEF0。
+
+[导出器](../tools/export/refine.py)检查条件跳转、索引范围、两张表的摘要、所有目标和默认分支。[Wasm 测试](../tests/host/scene_pass.mjs)执行 76 至 296 的全部选择值、区间外输入和 98 对应调用的栈参数。加入这组入口后得到 388,615 个基本块和 346 个编译单元。

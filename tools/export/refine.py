@@ -1040,6 +1040,28 @@ def actor_values(image,graph,ins):
             graph.add(r,'actor-values',0x10f547)
 
 
+def scene_pass(image,g,ins):
+    # Rebase the pass ID by 76. JA rejects underflow as well as IDs above 296.
+    require([ins(r) for r in (0x4a3a25,0x4a3a29,0x4a3a2c,0x4a3a31,0x4a3a37,0x4a3a3e)]==[
+        ('mov','eax, dword ptr [esp + 0x14]'),('add','eax, -0x4c'),('cmp','eax, 0xdc'),
+        ('ja','0x8a4247'),('movzx','eax, byte ptr [eax + 0x8a4374]'),
+        ('jmp','dword ptr [eax*4 + 0x8a4280]')],'bad scene pass guard')
+    table,remap,end=0x4a4280,0x4a4374,0x4a4451
+    targets=[word(image.data,r)-BASE for r in range(table,remap,4)]
+    require(not any(g.sizes[table:end]) and not any(g.leaders[table:end]) and
+            set(image.data[remap:end])==set(range(len(targets))) and
+            len(set(targets))==61 and targets[-1]==0x4a4247 and
+            all(0x4a3a45<=r<0x4a400a for r in targets[:-1]) and
+            hashlib.sha256(image.data[table:end]).hexdigest()==
+            '504e4c01f9302737ab4bd981530acf76df3265455bc3fd768abef91e7e0fdbbd',
+            'bad scene pass tables')
+    g.sizes[table:end]=bytes([TABLE])*(end-table)
+    for r in targets:
+        g.add(r,'scene-pass',0x4a3a3e)
+    g.walk()
+    require(not any(0x4a3a2c<r<=0x4a3a3e for r in g.direct),'unguarded scene pass')
+
+
 def scene_dispatch(image,graph,ins):
     # 415 unsigned selectors feed a compact byte remap. The final pointer
     # is also the JA destination, an already decoded failure epilogue.
@@ -1564,6 +1586,9 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x002D4C6E','unexpected vertex channel switch')
             approved_switches.add(0x2d4c6e)
             continue
+        if seed['kind']=='scene-pass':
+            require(seed['sourceRva']=='0x004A3A3E','unexpected scene pass switch')
+            continue
         if seed['kind']=='scene-dispatch':
             require(seed['sourceRva']=='0x00472621','unexpected scene dispatch switch')
             continue
@@ -1891,6 +1916,8 @@ def extend(image,mapping,seeds):
         g.walk()
     if any(s['kind']=='alpha-compare' for s in seeds):
         alpha_compare(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
+    if any(s['kind']=='scene-pass' for s in seeds):
+        scene_pass(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
     if any(s['kind']=='shader-parameters' for s in seeds):
         shader_parameters(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
     require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')
