@@ -160,8 +160,16 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       throw Error('missing HUD '+menus);
     if (exterior) {
       controls.playerSummary(player);
+      let samples;
+      if (config.soakSeconds) {
+        const {soak}=await import('./exterior_soak.mjs');
+        Object.assign(target,{present,readTarget,drawIndexed,drawProgrammable});
+        samples=await soak({rt,device,canvas,target,source:exterior.source,memory:exterior.memory,
+          audio:action.audio,seconds:config.soakSeconds});
+        while (pending.size) await Promise.all(pending);
+      }
       return exterior.finish({before,after:db.revisions(),rows,times,origin:player.quest.controlsAt,
-        trace,menus,entry:route.result.entry,audio:action.audio});
+        trace,menus,entry:route.result.entry,soak:samples,audio:action.audio});
     }
     const auto=saves.stat(saveDir+'\\autosave.ess'),stats=saves.stats();
     const bytes=saves.read(saveDir+(quick?'\\quicksave.ess':'\\autosave.ess'));

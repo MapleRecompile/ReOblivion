@@ -39,7 +39,7 @@ def server_routes(source,path,checkpoint,preview):
             '/vendor/d9wg.js':('text/javascript',(ROOT.parent/'v86/src/browser/glbridge/d3d9-webgpu/d3d9_shader_pipeline.js').read_bytes)}
     modules=[*ROOT.glob('web/host/*.mjs'),*ROOT.glob('web/vfs/*.mjs'),*ROOT.glob('web/gpu/*.mjs')]
     for folder,names in [('web','audio music play-assets telemetry'),('third_party/RecompCore/web','managed com wait'),
-                         ('tests/host','save_scene scene_sequence test_plugin scene_memory exterior_worker exterior_audio'),
+                         ('tests/host','save_scene scene_sequence test_plugin scene_memory exterior_worker exterior_audio exterior_soak'),
                          ('tools','graph_fixture bink_fixture hud_snapshot new_game_input race_input menu_input save_trace '
                                   'player_input gate_input escape_input exterior_walk exterior_return passage_input player_items dungeon_input '
                                   'inventory_input dialogue_input perf/metrics')]:
@@ -74,9 +74,40 @@ def process_tree_rss(pid,listing):
     return dict(processes=len(seen),rssKiB=sum(resident[p] for p in seen))
 
 
-def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0):
+def check_soak(data,rss,seconds):
+    rows=data['soak']
+    require(len(rows)==seconds//30+1 and set(rss)==set(range(len(rows))) and
+            rows[0]['frame']==rows[0]['elapsedMs']==0 and data['clock']['seconds']>=seconds,
+            'missing outdoor soak samples')
+    for i,row in enumerate(rows):
+        row.update(rss[i])
+        gpu=row['gpu']
+        require(row['cell']==0x5e3d and row['stage']==100 and
+                math.dist(row['position'][:2],rows[0]['position'][:2])<10 and
+                gpu['total']==gpu['buffers']+gpu['images']+gpu['depth']>0 and
+                row['files']>0 and row['objects']>0 and row['threads']>0 and row['rssKiB']>0 and
+                0<=row['elapsedMs']-i*30000<10000,'invalid outdoor soak sample')
+        if not i:
+            continue
+        last=rows[i-1]
+        t=row['timing']
+        require(t['intervals']==row['frame']-last['frame']>1 and
+                abs(t['ms']-(row['elapsedMs']-last['elapsedMs']))<0.001 and
+                abs(t['fps']*t['ms']/1000-t['intervals'])<0.001 and t['longestMs']<=10000 and
+                row['received']>=last['received'] and row['switches']>=last['switches'] and
+                0<=row['waitMs']+row['yieldMs']<=t['ms']+1,'incomplete outdoor timing')
+        images=row['images']
+        require([r['frame'] for r in images]==[row['frame']-1,row['frame']] and
+                all(r['checked']==640*480 and r['visible']>0 and r['programs']>0 and
+                    r['returnPC']==0x6d22f1 for r in images) and images[-1]['changed']>0,
+                'invalid soak image pair')
+
+
+def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0):
+    require(type(soak) is int and 0<=soak<=1800 and not soak%30 and
+            not (soak and (cross or returns)),'invalid soak duration or route')
     require(type(returns) is int and 0<=returns<=10 and not (cross and returns),'invalid exterior route')
-    restart=bool(restart or cross or returns)
+    restart=bool(restart or cross or returns or soak)
     wasm=ROOT/'build/post/oblivion.wasm'
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
@@ -95,7 +126,7 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0):
                 browser=pid
 
         def progress(stage,frame,mq,status):
-            if returns and browser and stage and status==2:
+            if browser and stage and (returns and status==2 or soak and status==3):
                 listing=subprocess.check_output(['ps','-Ao','pid=,ppid=,rss='],text=True)
                 rss[frame]=process_tree_rss(browser,listing)
                 print('residency',frame,rss[frame],flush=True)
@@ -116,17 +147,20 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0):
             profile['restart']=True
             profile['cross']=cross
             profile['returns']=returns
+            profile['soakSeconds']=soak
             del profile['path']
             routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
-        raw,_=check_browser(wasm,chrome,routes=routes,expected=None,timeout=600+returns*90,autoplay=True,
+        raw,_=check_browser(wasm,chrome,routes=routes,expected=None,timeout=600+returns*90+soak,autoplay=True,
                             restart=reboot if restart else None,
-                            progress=progress,max_result_bytes=2500000,on_launch=launched if returns else None)
+                            progress=progress,max_result_bytes=2500000,on_launch=launched if returns or soak else None)
     data=json.loads(raw)
     require('error' not in data,raw[:1700])
     if preview:
-        name='exterior-returns.png' if returns else 'exterior-water.png' if cross else 'exterior-restart.png' if restart else 'exterior-preview.png'
+        name='exterior-soak.png' if soak else 'exterior-returns.png' if returns else 'exterior-water.png' if cross else 'exterior-restart.png' if restart else 'exterior-preview.png'
         (ROOT/'build'/name).write_bytes(base64.b64decode(data.pop('preview'),validate=True))
     require(digest(wasm)==sha,'build changed during capture')
+    if soak:
+        check_soak(data,rss,soak)
     if returns:
         samples=data['leg']['crossing']['samples']
         require(set(rss)=={row['n'] for row in samples},'missing Chrome memory samples')
@@ -299,16 +333,17 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-wasm',required=True)
     parser.add_argument('--chrome',required=True)
+    parser.add_argument('--soak-seconds',type=int,default=0,help='outdoor endurance after Continue, 30 to 1800 seconds in 30 second increments')
     parser.add_argument('--sewer-returns',type=int,choices=range(1,11),default=0,help='restart and repeat the sewer entry and exit')
     parser.add_argument('--cross-water',action='store_true',help='restart and continue across the water toward Vilverin')
     parser.add_argument('--restart',action='store_true',help='restart Chrome and Continue from its new autosave')
     parser.add_argument('--preview',action='store_true')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
-    args.restart |= args.cross_water or bool(args.sewer_returns)
-    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns)
+    args.restart |= args.cross_water or bool(args.sewer_returns or args.soak_seconds)
+    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds)
     if args.report:
-        name='exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
+        name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
         (REPORT/name).write_text(json.dumps(result,indent=2)+'\n')
     summary=result['reload'] if args.restart else result
     print(json.dumps({k:summary[k] for k in ('timing','phases','music','movement','travel') if k in summary}))

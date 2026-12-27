@@ -23,7 +23,7 @@ function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false)
   const extension=returns?sewerReturns(returns):cross?crossWater():undefined;
   const detour=escapeWalk(path,true,false,()=>firstScene!==undefined,restart,extension),leg=detour.record;
   return {
-    restart,cross,returns,
+    restart,cross,returns,source,memory,
     options:restart?{detour}:{passage:true,restoreDungeon:true,fromSanctum:true,fromSewer:true,detour},
     async open(plan) {
       context=plan;
@@ -69,7 +69,7 @@ function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false)
     progress(frame,loading=false) {
       fetch('/progress',{method:'POST',body:(loading?'0 ':'1 ')+frame+' '+(leg.changes.at(-1)?.mq??0)+' '+Number(leg.hud!==undefined)});
     },
-    async finish({before,after,rows,times,origin,trace,menus,entry,audio}) {
+    async finish({before,after,rows,times,origin,trace,menus,entry,soak,audio}) {
       const start=origin+leg.exterior.down-1;
       function phase(a,b) {
         const start=snapshots.get(origin+a),end=snapshots.get(origin+b);
@@ -100,7 +100,7 @@ function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false)
           digests[name]=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).toHex();
         }
       } finally {db.close();}
-      return {before,after,origin,entry,menus,leg,firstScene,digests,sizes,frames:rows.length,saveIO:trace.saveIO,opens:trace.saveOpens,
+      return {before,after,origin,entry,menus,leg,firstScene,soak,digests,sizes,frames:rows.length,saveIO:trace.saveIO,opens:trace.saveOpens,
         phases:{...(restart?{restored:phase(0,firstScene)}:
           {loading:phase(leg.click,leg.hud),scene:phase(leg.hud,firstScene)}),
           settle:phase(firstScene,step.down),walk:phase(step.down,step.end)},
@@ -116,7 +116,7 @@ async function run(graphics,device) {
   const [config,{instance}]=await Promise.all([fetch('/profile').then(r=>r.json()),
     WebAssembly.instantiateStreaming(fetch('/probe.wasm'),{})]);
   const canvas=new OffscreenCanvas(1,1),target=display(device,canvas,{batch:true});
-  const memory=config.returns?trackDisplayMemory(target):undefined;
+  const memory=config.returns || config.soakSeconds?trackDisplayMemory(target):undefined;
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const source=assets(config.files),plugin=testPlugin();
   const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
