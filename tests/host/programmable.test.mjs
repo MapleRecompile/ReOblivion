@@ -119,3 +119,26 @@ test('scene discovery validates the same layout, semantics and state as WebGPU',
   };
   assert.equal(alphaProgram(t,ps).reflection.alphaTestOffset,112);
 });
+
+test('packed skin indices stay four normalized bytes with BGRA swizzling in the vertex program',async()=>{
+  const {elements,streams,shaders}=report('skin-input-local-trace').stop.draw;
+  const vs={result:{reflection:{kind:'vertex',version:{major:2},...shaders.vs}}};
+  const ps={result:{reflection:{kind:'pixel',version:{major:2},colorOutputs:[0],...shaders.ps}}};
+  const state={indexSize:2,cull:2,mask:7,compare:4,write:true,format:'bgra8unorm'};
+  const t={linkShaderSemantics:()=>({ok:true}),specializeShader:(source,options)=>{
+    assert.equal(source,vs.result);
+    assert.deepEqual(options,{bgraInputLocations:[6]});
+    return {...source,ok:true,wgsl:'converted'};
+  }};
+  const device={createRenderPipelineAsync:async d=>d,createShaderModule:({code})=>code};
+  const {pipeline,layout}=await linkStrip(device,t,vs,ps,elements,streams,state);
+  assert.equal(pipeline.vertex.module,'converted');
+  assert.equal(layout[0].arrayStride,88);
+  assert.deepEqual(layout[0].attributes.map(a=>a.offset),[0,64,76,28,56,12,24]);
+  assert.deepEqual(layout[0].attributes.at(-1),{offset:24,format:'unorm8x4',shaderLocation:6});
+  const changed=type=>elements.map(e=>e[4]===2?[0,24,type,0,2,0]:e);
+  assert.throws(()=>programLayout(t,vs,ps,changed(5),streams,state),/unsupported/);
+  assert.throws(()=>programLayout(t,vs,ps,elements,[{slot:0,stride:84}],state),/unsupported/);
+  t.specializeShader=()=>({ok:true,reflection:{uniformBytes:0}});
+  await assert.rejects(linkStrip(device,t,vs,ps,elements,streams,state),/vertex variant/);
+});

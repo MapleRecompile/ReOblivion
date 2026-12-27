@@ -1,6 +1,9 @@
-// Float attributes for the SM2 program pair reached by the scene trace.
-// Packed attributes require a separate input-conversion shader variant.
+// D3DCOLOR is only usable with the matching BGRA program variant.
 export function floatLayout(elements,streams,inputs) {
+  return attributeLayout(elements,streams,inputs,false);
+}
+
+function attributeLayout(elements,streams,inputs,packed) {
   const formats=['float32','float32x2','float32x3','float32x4'];
   const buffers=new Map(),locations=new Set();
   for (const {usage,usageIndex,location} of inputs) {
@@ -9,11 +12,12 @@ export function floatLayout(elements,streams,inputs) {
     locations.add(location);
     const [slot,offset,type,method]=matches[0];
     const stream=streams.find(s=>s.slot===slot);
-    if (!stream || slot<0 || !formats[type] || method || offset<0 || offset%4 ||
-        stream.stride%4 || offset+4*(type+1)>stream.stride || stream.stride>2048)
+    const color=packed && type===4;
+    if (!stream || slot<0 || (!color && !formats[type]) || method || offset<0 || offset%4 ||
+        stream.stride%4 || offset+(color?4:4*(type+1))>stream.stride || stream.stride>2048)
       throw Error('unsupported vertex stream or attribute format');
     if (!buffers.has(slot)) buffers.set(slot,{slot,arrayStride:stream.stride,attributes:[]});
-    buffers.get(slot).attributes.push({shaderLocation:location,format:formats[type],offset});
+    buffers.get(slot).attributes.push({shaderLocation:location,format:color?'unorm8x4':formats[type],offset});
   }
   return [...buffers.values()].sort((a,b)=>a.slot-b.slot);
 }
@@ -67,20 +71,34 @@ export function programLayout(translator,vs,ps,elements,streams,state) {
     throw Error('unsupported shader pair');
   const link=translator.linkShaderSemantics(v,p);
   if (!link.ok || link.link) throw Error(link.error??'shader specialization required');
-  const layout=floatLayout(elements,streams,v.inputs);
+  const layout=attributeLayout(elements,streams,v.inputs,true);
   const {indexSize,cull,mask,compare}=state;
   if (![2,4].includes(indexSize) || ![1,2,3].includes(cull) || compare!==4 || mask<0 || mask>15)
     throw Error('unsupported strip state');
   return layout;
 }
 
+// This changes only vertex input conversion. Never change constant offsets
+// or the sampler bindings established when the guest created the shader.
+export function vertexProgram(translator,vs,layout) {
+  const bgraInputLocations=layout.flatMap(b=>b.attributes.filter(a=>a.format==='unorm8x4')
+    .map(a=>a.shaderLocation));
+  if (!bgraInputLocations.length) return vs.result;
+  const result=translator.specializeShader(vs.result,{bgraInputLocations});
+  if (!result.ok || result.reflection.uniformBytes!==vs.result.reflection.uniformBytes)
+    throw Error(result.error??'invalid D3DCOLOR vertex variant');
+  return result;
+}
+
 export async function linkStrip(device,translator,vs,ps,elements,streams,state) {
   const layout=programLayout(translator,vs,ps,elements,streams,state);
-  const v=vs.result.reflection,p=ps.result.reflection;
+  const program=vertexProgram(translator,vs,layout);
+  const module=program===vs.result?vs.module:device.createShaderModule({code:program.wgsl});
+  const v=program.reflection,p=ps.result.reflection;
   const {format,indexSize,cull,mask,write}=state;
   const pipeline=await device.createRenderPipelineAsync({
     layout:'auto',
-    vertex:{module:vs.module,entryPoint:v.entryPoint,
+    vertex:{module,entryPoint:v.entryPoint,
       buffers:layout.map(({arrayStride,attributes})=>({arrayStride,attributes}))},
     fragment:{module:ps.module,entryPoint:p.entryPoint,targets:[{format,writeMask:mask}]},
     primitive:{...(state.strip===false?{topology:'triangle-list'}:

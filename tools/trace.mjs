@@ -84,7 +84,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
     const url=new URL('../reports/tes4-1.0.228-cb6aa2fb/'+name+'.json',import.meta.url);
     pairs.push(JSON.parse(await readFile(url)));
   }
-  const {programLayout,alphaProgram,packConstants}=traceScene?await import('../web/gpu/programmable.mjs'):{};
+  const {programLayout,alphaProgram,vertexProgram,packConstants}=traceScene?await import('../web/gpu/programmable.mjs'):{};
   const {target}=mockDisplay({menu:forms,world:worldRun,replay});
   if (forms) {
     build.testPlugin=plugin.name;
@@ -147,11 +147,12 @@ if (forms || process.argv.includes('--mock-renderer')) {
         try {
           const pixel=packet.alphaTest?{result:alphaProgram(translator,packet.ps)}:packet.ps;
           const layout=programLayout(translator,packet.vs,pixel,packet.elements,[{slot:0,stride}],packet);
+          const vertex=vertexProgram(translator,packet.vs,layout);
           if (!linkScene && (!isDeepStrictEqual(layout,pair.layout) || !packet.color ||
               indexSize!==2 || !write || mask!==7))
             return {pending:'unverified program layout or state'};
           for (const k of stages) {
-            const ref=(k==='ps'?pixel:packet.vs).result.reflection;
+            const ref=(k==='ps'?pixel.result:vertex).reflection;
             packConstants(new Uint8Array(ref.uniformBytes),ref,packet.constants[k],viewport[2],viewport[3],
                           k==='ps'?packet.alphaTest:null);
           }
