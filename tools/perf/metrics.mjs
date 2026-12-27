@@ -88,15 +88,33 @@ export function ioMetrics({ io, start, end }) {
     }
     peakInFlightBytes = Math.max(peakInFlightBytes, inFlightBytes);
   }
-  function summarize(events) {
-    return {
-      bytes: events.reduce((sum, row) => sum + row.bytes, 0),
-      windowsMs: Object.fromEntries([100, 1000, 5000, 30000].map(width =>
-        [width, windowStats(events, start, end, width)]))
-    };
-  }
-  return { requested: summarize(requested), arrived: summarize(arrived),
+  return { requested: summarizeTransfers(requested,start,end), arrived: summarizeTransfers(arrived,start,end),
     inFlightBytes, peakInFlightBytes };
+}
+
+function summarizeTransfers(events,start,end) {
+  return {
+    bytes: events.reduce((sum, row) => sum + row.bytes, 0),
+    windowsMs: Object.fromEntries([100, 1000, 5000, 30000].map(width =>
+      [width, windowStats(events, start, end, width)]))
+  };
+}
+
+// Measure GPU submission cadence. These timestamps cannot establish scanout.
+// A download that started before the interval still contributes at arrival.
+export function presentWindow(times,transfers,first,last) {
+  if (!Number.isInteger(first) || !Number.isInteger(last) || first<1 || last>times.length || last<=first)
+    throw RangeError('presentation bounds');
+  const start=times[first-1],end=times[last-1];
+  const events=times.slice(first-1,last).map((present,i)=>{
+    if (!Number.isFinite(present) || (i && present<times[first+i-2]))
+      throw Error('presentation clock');
+    return {present,visibleFrame:first+i};
+  });
+  if (!(end>start)) throw Error('presentation duration');
+  const {frame_ms,...cadence}=frameMetrics({frames:{events},start,end});
+  const arrivals=transfers.filter(e=>e.kind==='arrival' && e.at>=start && e.at<end);
+  return {first,last,durationMs:end-start,cadence,arrived:summarizeTransfers(arrivals,start,end)};
 }
 
 // Keep one counter per time bucket, even when the guest issues many tiny reads.
