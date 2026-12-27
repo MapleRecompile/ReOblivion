@@ -77,8 +77,11 @@ if (newGame) {
 }
 const runtime=createRuntime(newGame?.driver??w,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true}:undefined});
 if (forms || process.argv.includes('--mock-renderer')) {
-  const pair=traceScene?JSON.parse(await readFile(new URL(
-    '../reports/tes4-1.0.228-cb6aa2fb/program-pair.json',import.meta.url))):null;
+  const pairs=[];
+  if (traceScene) for (const name of ['program-pair','scene-pass-pair']) {
+    const url=new URL('../reports/tes4-1.0.228-cb6aa2fb/'+name+'.json',import.meta.url);
+    pairs.push(JSON.parse(await readFile(url)));
+  }
   const {floatLayout,packConstants}=traceScene?await import('../web/gpu/programmable.mjs'):{};
   const {target}=mockDisplay({menu:forms,world:worldRun,replay});
   if (forms) {
@@ -132,7 +135,8 @@ if (forms || process.argv.includes('--mock-renderer')) {
         const scene=frame.simulated??={draws:0,primitives:0};
         const stages=['vs','ps'];
         const hashes=stages.map(k=>sha(packet[k].words));
-        if (stages.some((k,i)=>hashes[i]!==pair.records[k].sha256)) {
+        const pair=pairs.find(row=>stages.every((k,i)=>hashes[i]===row.records[k].sha256));
+        if (!pair) {
           scene.nextHashes=hashes;
           return {pending:'unverified shader pair'};
         }
@@ -152,6 +156,9 @@ if (forms || process.argv.includes('--mock-renderer')) {
           scene.alphaDraws=(scene.alphaDraws??0)+1;
           scene.firstAlpha??={...packet.alphaTest,primitives};
         }
+        const counts=scene.pairs??={};
+        const key=pair.records.vs.index+'/'+pair.records.ps.index;
+        counts[key]=(counts[key]??0)+1;
         scene.draws++;
         scene.primitives+=primitives;
         frame.draws++;

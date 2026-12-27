@@ -39,7 +39,8 @@ test('constant packing overlays local DEFs and viewport without changing applica
 test('real scene strip reaches the same shader pair and changes part of an isolated target',()=>{
   const replay=report('program-replay'),local=report('program-strip-local-trace');
   const {programStrip:strip}=local.frames;
-  const accepted=[local.wasmSha256,report('scene-alpha-local-trace').wasmSha256];
+  const accepted=[local.wasmSha256,report('scene-alpha-local-trace').wasmSha256,
+    report('scene-pass-local-trace').wasmSha256];
   assert.ok(accepted.includes(replay.wasmSha256));
   assert.equal(replay.syntheticInputs,false);
   assert.deepEqual(replay.layout,report('program-pair').layout);
@@ -72,4 +73,23 @@ test('alpha comparison mask and dynamic reference occupy one separate pixel regi
   assert.equal(pair.alphaRejected,'ff0000ff');
   assert.equal(pair.fartherPassed,'ffff0000');
   assert.equal(pair.listCenter,'ffff0000');
+});
+
+test('second pass pair matches the guest declaration and both observed program digests',()=>{
+  const local=report('scene-pass-local-trace'),pair=report('scene-pass-pair');
+  const {shaders,elements,streams}=local.stop.draw;
+  assert.equal(local.frames.simulated.draws,43);
+  assert.equal(local.frames.programStrip.primitives,167);
+  assert.equal(local.wasmSha256,pair.wasmSha256);
+  assert.deepEqual(pair.records.vs.alsoMatches,[390]);
+  assert.deepEqual([pair.records.vs.index,pair.records.ps.index],[428,460]);
+  for (const [i,k] of ['vs','ps'].entries()) {
+    assert.equal(shaders[k].sha256,local.frames.simulated.nextHashes[i]);
+    assert.equal(shaders[k].sha256,pair.records[k].sha256);
+  }
+  assert.deepEqual(floatLayout(elements,streams,shaders.vs.inputs),pair.layout);
+  assert.equal(pair.syntheticInputs,true);
+  assert.equal(pair.alphaRejected,'ff0000ff');
+  assert.equal(pair.listCenter,'ffff0000');
+  assert.equal(pair.fartherPassed,'ffff0000');
 });

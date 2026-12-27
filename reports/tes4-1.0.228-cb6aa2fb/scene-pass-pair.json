@@ -1,0 +1,62 @@
+{
+  "alphaRejected": "ff0000ff",
+  "center": "ffff0000",
+  "fartherPassed": "ffff0000",
+  "layout": [
+    {
+      "arrayStride": 72,
+      "attributes": [
+        {
+          "format": "float32x3",
+          "offset": 0,
+          "shaderLocation": 0
+        },
+        {
+          "format": "float32x3",
+          "offset": 48,
+          "shaderLocation": 1
+        },
+        {
+          "format": "float32x3",
+          "offset": 60,
+          "shaderLocation": 2
+        },
+        {
+          "format": "float32x3",
+          "offset": 12,
+          "shaderLocation": 3
+        },
+        {
+          "format": "float32x2",
+          "offset": 40,
+          "shaderLocation": 4
+        }
+      ],
+      "slot": 0
+    }
+  ],
+  "listCenter": "ffff0000",
+  "modules": 2,
+  "outside": "ff0000ff",
+  "records": {
+    "ps": {
+      "index": 460,
+      "sha256": "af4ea184ce556e53332a4c79924a0d5fb2ebc903cd8f2eafee7d7fad6c030abe"
+    },
+    "vs": {
+      "alsoMatches": [
+        390
+      ],
+      "index": 428,
+      "sha256": "9d468ae834a36457b0e8dcbf4d3dcdb5ba548115812e268eca34d2b282cf4bf6"
+    }
+  },
+  "sources": {
+    "tests/host/program_pair.mjs": "fdc0b0961d0f7ca6b277065222f86b76e5f60926c4de5742521f6ec71c7e25f3",
+    "web/gpu/programmable.mjs": "2c30542b360c74ca0c89b1e63c83586ae6c7c29bd797269d7d8ecb457b188251",
+    "web/gpu/shaders.mjs": "cc06a334a2131775373e8ce29c68cdff762155c8526a9626096e7a5adad975e0"
+  },
+  "syntheticInputs": true,
+  "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",
+  "wasmSha256": "088e66174c5785684cd3a898b678bd6a18885bd09694b7f28db95996adf20f52"
+}

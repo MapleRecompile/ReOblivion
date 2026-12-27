@@ -14,8 +14,9 @@ from tools.image.resources import sdp_ranges
 from tools.image.source import open_source
 
 
-def check(image,chrome,report,replay=False):
-    trace=json.loads((REPORT/'shader-parameters-local-trace.json').read_bytes())
+def check(image,chrome,report,replay=False,next_pair=False):
+    stage_name='scene-pass' if next_pair else 'shader-parameters'
+    trace=json.loads((REPORT/f'{stage_name}-local-trace.json').read_bytes())
     draw=trace['stop']['draw']
     pipeline=ROOT.parent/'v86/src/browser/glbridge/d3d9-webgpu/d3d9_shader_pipeline.js'
     baseline=json.loads((REPORT/'shaders-v86-offline.json').read_bytes())
@@ -49,12 +50,15 @@ def check(image,chrome,report,replay=False):
     with open_source(image,image=True) as source:
         path=next(p for p in source.files if p.lower()=='data/shaders/shaderpackage002.sdp')
         spans=list(sdp_ranges(source,path))
-        for stage,index in [('vs',70),('ps',193)]:
+        for stage,index in ([('vs',428),('ps',460)] if next_pair else [('vs',70),('ps',193)]):
             offset,length=spans[index]
             data=source.read_at(path,offset,length)
             digest=sha256(data).hexdigest()
             require(digest==draw['shaders'][stage]['sha256'],'shader mismatch')
             records[stage]=dict(index=index,sha256=digest)
+            if next_pair and stage=='vs':
+                require(source.read_at(path,*spans[390])==data,'expected identical vertex bytecode')
+                records[stage]['alsoMatches']=[390]
             routes['/'+stage]=('application/octet-stream',lambda data=data:data)
     body,_=check_browser(None,chrome,routes=routes,expected=None)
     result=json.loads(body)
@@ -72,7 +76,8 @@ def check(image,chrome,report,replay=False):
                   wasmSha256=packet['wasmSha256'] if replay else trace['wasmSha256'],syntheticInputs=not replay,
                   sources={name:sha(ROOT/name) for name in files.values()})
     if report:
-        (REPORT/('program-replay.json' if replay else 'program-pair.json')).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+        name='scene-pass-pair.json' if next_pair else 'program-replay.json' if replay else 'program-pair.json'
+        (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
@@ -81,6 +86,8 @@ if __name__=='__main__':
     parser.add_argument('--image',type=Path,required=True)
     parser.add_argument('--chrome',type=Path,required=True)
     parser.add_argument('--report',action='store_true')
-    parser.add_argument('--replay',action='store_true')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--replay',action='store_true')
+    mode.add_argument('--next-pair',action='store_true',help='Link the shaders reached after 43 scene draws')
     args=parser.parse_args()
-    check(args.image,args.chrome,args.report,args.replay)
+    check(**vars(args))
