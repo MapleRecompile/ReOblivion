@@ -141,3 +141,46 @@ test('DirectSound cursor follows elapsed time, frequency, stop, seek, loop and n
   assert.equal(read(9),0);
   assert.equal(read(4),0);
 });
+
+test('unchanged commits produce no audio traffic and source-only deferred changes still flush',()=>{
+  const {call,dev,out,desc,events,get,put,guest,fmt}=fixture();
+  assert.equal(call(dev,3,desc,out,0),0);
+  const id=get(out);
+  function query(ptr,iid) {
+    guest.set(Buffer.from(iid,'hex'),fmt);
+    assert.equal(call(ptr,0,fmt,out),0);
+    return get(out);
+  }
+  const spatial=query(id,'86fa9a278149ce11a5210020af0be560');
+  put(desc+4,0x91);put(desc+8,0);put(desc+16,0);
+  assert.equal(call(dev,3,desc,out,0),0);
+  const primary=get(out),listener=query(primary,'84fa9a278149ce11a5210020af0be560');
+  const one=0x3f800000;
+  call(id,12,0,0,1);
+  for (let i=0;i<1000;i++) {
+    call(listener,14,0,0,0,1);
+    call(spatial,19,0,0,0,1);
+    call(listener,17);
+    call(id,12,0,0,1);
+    call(primary,15,0);
+    call(id,15,0);
+  }
+  assert.equal(events.length,1);
+  call(spatial,19,one,0,0,1);
+  assert.equal(events.length,1);
+  call(listener,17);
+  assert.equal(events.length,2);
+  assert.deepEqual(events[1].spatial.Position,[1,0,0]);
+  call(listener,14,one,0,0,1);
+  call(spatial,19,0,one,0,1);
+  call(listener,17);
+  assert.equal(events.length,3);
+  assert.deepEqual(events[2].spatial.ear.Position,[1,0,0]);
+  assert.deepEqual(events[2].spatial.Position,[0,1,0]);
+  call(spatial,19,one,0,0,1);
+  call(spatial,19,0,one,0,0);
+  call(listener,17);
+  assert.equal(events.length,3);
+  call(primary,15,(-300)>>>0);
+  assert.equal(events.at(-1).volume,-300);
+});

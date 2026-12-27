@@ -20,15 +20,27 @@ function float(word) {
   return converter.getFloat32(0,true);
 }
 
+function replaceVector(state,key,data) {
+  if (data.every((v,i)=>v===state[key][i])) return false;
+  state[key]=data;
+  return true;
+}
+
+function applyDeferred(state,pending) {
+  let changed=false;
+  for (const [key,data] of pending) if (replaceVector(state,key,data)) changed=true;
+  pending.clear();
+  return changed;
+}
+
 function listenerState({span,view},notify) {
   const current={Position:[0,0,0],Velocity:[0,0,0],Orientation:[0,0,1,0,1,0],
     DistanceFactor:[1],RolloffFactor:[1],DopplerFactor:[1]};
   const pending=new Map();
   function call(name,args,thread,frame) {
     if (name==='CommitDeferredSettings') {
-      for (const [key,data] of pending) current[key]=data;
-      pending.clear();
-      notify(true);
+      // Flush pending sources even if the listener itself did not move.
+      notify(true,applyDeferred(current,pending));
       return 0;
     }
     const key=name.slice(3);
@@ -40,7 +52,10 @@ function listenerState({span,view},notify) {
           (['DopplerFactor','RolloffFactor'].includes(key) && (data[0]<0 || data[0]>10)))
         return invalid;
       if (mode) pending.set(key,data);
-      else { current[key]=data; pending.delete(key); notify(false); }
+      else {
+        pending.delete(key);
+        if (replaceVector(current,key,data)) notify(false,true);
+      }
       return 0;
     }
     const data=current[key], n=data.length/args.length;
@@ -63,13 +78,14 @@ export function directSound(com,windows,options={}) {
   function create() {
     const state={window:0,level:1,primary:0,flags:0,volume:0};
     const voices=new Set();
-    const notify=commit=>{for (const update of voices) update(commit);};
+    const notify=(commit,moved)=>{for (const update of voices) update(commit,moved);};
     const spatial=listenerState(com,notify);
     function primary(name,[a],thread,frame) {
       if (name==='GetVolume' || name==='SetVolume') {
         if (!(state.flags&0x80)) return 0x8878001e;
         if (name==='SetVolume') {
           if ((a|0)<-10000 || (a|0)>0) return invalid;
+          if (state.volume===(a|0)) return 0;
           state.volume=a|0;
           notify(false);
         } else {
@@ -147,7 +163,7 @@ function secondary(com,{reserve,now=()=>performance.now(),emit},device,ear,voice
   guest.fill(bits===8?128:0,base,base+bytes);
   const format=guest.slice(fmt,fmt+16);
   const params={Position:[0,0,0],Velocity:[0,0,0],MinDistance:[1],MaxDistance:[1e9],Mode:[0]};
-  const deferred={};
+  const deferred=new Map();
   const controls={Volume:0,Pan:0,Frequency:rate};
   let locked,playing=false,loop=false,stamp=0,index=0;
   function advance() {
@@ -164,13 +180,10 @@ function secondary(com,{reserve,now=()=>performance.now(),emit},device,ear,voice
     return {id,volume:controls.Volume+device.volume,pan:controls.Pan,frequency:controls.Frequency,
       loop,spatial:flags&16?structuredClone({ear,...params}):undefined};
   }
-  function update(commit=false) {
-    if (commit) {
-      for (const key of Object.keys(deferred)) {
-        params[key]=deferred[key];
-        delete deferred[key];
-      }
-    }
+  function update(commit=false,listenerMoved) {
+    const changed=commit && deferred.size && applyDeferred(params,deferred);
+    if (!playing || !emit) return;
+    if (listenerMoved!==undefined && !changed && (!listenerMoved || !(flags&16))) return;
     advance();
     if (playing) emit?.({type:'update',...settings()});
   }
@@ -181,8 +194,11 @@ function secondary(com,{reserve,now=()=>performance.now(),emit},device,ear,voice
       const data=args.slice(0,-1).map(x=>key==='Mode'?x:float(x));
       if (args.at(-1)>1 || !data.every(Number.isFinite) || (key==='Mode' && data[0]>2) ||
           (key.endsWith('Distance') && data[0]<=0)) return invalid;
-      if (args.at(-1)) deferred[key]=data;
-      else {delete deferred[key];params[key]=data;update();}
+      if (args.at(-1)) deferred.set(key,data);
+      else {
+        deferred.delete(key);
+        if (replaceVector(params,key,data)) update();
+      }
     } else {
       if (!span(args[0],params[key].length*4,frame)) return invalid;
       if (key==='Mode') put(args[0],params[key][0]);
@@ -212,6 +228,7 @@ function secondary(com,{reserve,now=()=>performance.now(),emit},device,ear,voice
     }
     if (name==='Play') {
       if (a || b || c>1 || locked) return invalid;
+      if (playing && loop===!!c) return 0;
       loop=!!c;
       if (playing) update();
       else {
@@ -262,6 +279,7 @@ function secondary(com,{reserve,now=()=>performance.now(),emit},device,ear,voice
       const value=key==='Frequency'?(a||rate):a|0;
       if (key==='Frequency'?(value<100 || value>200000):
           (value< -10000 || value>(key==='Pan'?10000:0))) return invalid;
+      if (controls[key]===value) return 0;
       controls[key]=value;
       update();
     } else {
