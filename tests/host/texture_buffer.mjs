@@ -94,3 +94,18 @@ releases.push(owned);
 invoke(holder,0x6d1500);
 assert.deepEqual(releases,[]);
 console.log('Ni2DBuffer last reference deletes exactly once');
+
+for (const [entry,choices,fallback] of [
+  [0x8bdd69,[0x8bdd9a,0x8bdd82,0x8bddc9,0x8bddb2,0x8bdde8,0x8bdde1],0x8bddfe],
+  [0x8bdf8d,[0x8be07e,0x8bdfdb,0x8be1dc,0x8be139,0x8be294],0x8be2ae]
+]) {
+  for (const [face,pc] of [...choices,fallback].entries()) {
+    w.enter(entry);
+    put(r[4]+0x18,face);
+    r[6]=face;
+    assert.equal(w.run(1),0);
+    if (face<choices.length) assert.equal(w.run(1),0);
+    assert.equal(w.pc(),pc);
+  }
+}
+console.log('cube face masks, orientations and both unsigned defaults passed');

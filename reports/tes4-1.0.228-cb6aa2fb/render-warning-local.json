@@ -1,0 +1,1003 @@
+{
+  "wasmSha256": "f276fc0078dac0fcf92393976d6d7c283b859515ef9fed30e3de134839541b54",
+  "reason": "unmapped",
+  "race": {
+    "states": [
+      {
+        "n": 1,
+        "cursor": [
+          311,
+          231
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 8,
+        "cursor": [
+          320,
+          240
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 9,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 10,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 11,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 12,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 13,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 14,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 15,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 16,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 17,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 18,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 19,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 20,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 21,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 22,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 23,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 24,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      }
+    ],
+    "callbacks": [
+      {
+        "pc": "0x5b4060",
+        "caller": "0x575c29",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5bd760",
+        "caller": "0x575ac0",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4990",
+        "caller": "0x576983",
+        "arg": 114
+      },
+      {
+        "pc": "0x5b4060",
+        "caller": "0x575c29",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      },
+      {
+        "pc": "0x5bd760",
+        "caller": "0x575ac0",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      }
+    ],
+    "bound": [
+      1,
+      2,
+      10,
+      20,
+      21,
+      90
+    ],
+    "playerMatchesKey": true,
+    "done": [
+      {
+        "n": 25,
+        "cursor": [
+          175,
+          74
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022
+        ],
+        "registered": [
+          1004,
+          1036
+        ],
+        "closeFlag": 0
+      },
+      {
+        "n": 29,
+        "cursor": [
+          254,
+          401
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022
+        ],
+        "registered": [
+          1004,
+          1036
+        ],
+        "closeFlag": 0
+      },
+      {
+        "n": 32,
+        "cursor": [
+          254,
+          401
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022,
+          1001
+        ],
+        "registered": [
+          1001,
+          1004,
+          1036
+        ],
+        "closeFlag": 0,
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 42,
+        "cursor": [
+          254,
+          401
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022,
+          1001
+        ],
+        "registered": [
+          1001,
+          1004,
+          1036
+        ],
+        "closeFlag": 0,
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 47,
+        "cursor": [
+          320,
+          264
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022,
+          1001
+        ],
+        "registered": [
+          1001,
+          1004,
+          1036
+        ],
+        "closeFlag": 0,
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 50,
+        "cursor": [
+          320,
+          264
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022,
+          1001
+        ],
+        "registered": [
+          1001,
+          1004,
+          1036
+        ],
+        "closeFlag": 0,
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 51,
+        "cursor": [
+          320,
+          264
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022
+        ],
+        "registered": [
+          1004,
+          1036
+        ],
+        "closeFlag": 0
+      },
+      {
+        "n": 52,
+        "cursor": [
+          320,
+          264
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022
+        ],
+        "registered": [
+          1004,
+          1036
+        ],
+        "closeFlag": 1
+      }
+    ],
+    "message": {
+      "caller": "0x575ac0",
+      "id": 5,
+      "callback": "0x5b4730",
+      "origin": 1,
+      "bound": true
+    },
+    "reply": 2,
+    "confirmed": true,
+    "closing": true
+  },
+  "formats": [
+    [
+      "0x6c888e",
+      0,
+      24,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      23,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      22,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      25,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      26,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      21,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x31545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x33545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x35545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      60,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      61,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      62,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      50,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      28,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      111,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      112,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      113,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      114,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      115,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      116,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      24,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      23,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      22,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      25,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      26,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      21,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x31545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x33545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      "0x35545844",
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      60,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      61,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      62,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      50,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      28,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      111,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      112,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      113,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      114,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      115,
+      "0x8876086a"
+    ],
+    [
+      "0x6c888e",
+      0,
+      116,
+      "0x8876086a"
+    ]
+  ],
+  "cube": {
+    "edge": 256,
+    "levels": 1,
+    "usage": 1,
+    "format": 0,
+    "pool": 0,
+    "site": "0x6ddf43",
+    "result": "0x8876086c"
+  },
+  "renderCube": {
+    "edge": 256,
+    "levels": 1,
+    "usage": 1,
+    "format": 0,
+    "pool": 0,
+    "site": "0x6ddf43",
+    "result": "0x8876086c"
+  },
+  "depth": {
+    "site": "0x6c99fd",
+    "count": 1,
+    "flags": 2,
+    "color": "0x121b1b",
+    "z": 1,
+    "stencil": 0,
+    "offscreen": true,
+    "rect": [
+      0,
+      0,
+      640,
+      480
+    ]
+  },
+  "lastOffscreen": {
+    "site": "0x6c99fd",
+    "flags": 1,
+    "color": "0x121b1b",
+    "z": 1,
+    "stencil": 0,
+    "width": 256,
+    "height": 256,
+    "mip": 0,
+    "opaque": false,
+    "format": 21,
+    "count": 1,
+    "rect": [
+      0,
+      0,
+      256,
+      256
+    ]
+  },
+  "steps": [
+    {
+      "index": 1,
+      "draws": 588,
+      "programs": 531,
+      "graph": 5,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": []
+    },
+    {
+      "index": 10,
+      "draws": 588,
+      "programs": 5310,
+      "graph": 13,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": []
+    },
+    {
+      "index": 20,
+      "draws": 588,
+      "programs": 10620,
+      "graph": 23,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": []
+    },
+    {
+      "index": 30,
+      "draws": 589,
+      "programs": 15930,
+      "graph": 33,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": []
+    },
+    {
+      "index": 40,
+      "draws": 602,
+      "programs": 21240,
+      "graph": 43,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022,
+        1001
+      ],
+      "candidates": []
+    },
+    {
+      "index": 50,
+      "draws": 613,
+      "programs": 26550,
+      "graph": 53,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022,
+        1001
+      ],
+      "candidates": []
+    }
+  ],
+  "swaps": 52,
+  "menus": [
+    {
+      "menuId": 1003,
+      "bound": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        31,
+        32,
+        41,
+        42,
+        51,
+        52,
+        60,
+        61
+      ]
+    },
+    {
+      "menuId": 1002,
+      "bound": [
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "menuId": 1046,
+      "bound": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "menuId": 1023,
+      "bound": [
+        9,
+        1,
+        2,
+        3,
+        4,
+        5,
+        11,
+        12,
+        13,
+        23,
+        31,
+        32,
+        41,
+        42,
+        46,
+        47,
+        48,
+        61,
+        62,
+        63
+      ]
+    },
+    {
+      "menuId": 1022,
+      "bound": [
+        9,
+        10,
+        11,
+        12
+      ]
+    }
+  ],
+  "candidates": [],
+  "pc": "0x404960",
+  "caller": "0x404960",
+  "stack": [
+    "0x86c3c8",
+    "0xa58e24",
+    0,
+    256,
+    "0x200d6c80",
+    0,
+    "0x100bb2a8",
+    2
+  ],
+  "indirect": [],
+  "regs": [
+    "0x404960",
+    "0x51ff448",
+    0,
+    0,
+    "0x51ff420",
+    0,
+    0,
+    "0x21000678"
+  ],
+  "presents": 352,
+  "frames": 27206,
+  "worldFX": 33,
+  "graph": 56,
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done"
+}

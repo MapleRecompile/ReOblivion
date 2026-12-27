@@ -1920,5 +1920,15 @@
     "kind": "buffer-release",
     "sourceRva": "0x002D151F",
     "evidence": "After releasing the failed cube, NiPointer decrements the last Ni2DBuffer reference. The slot zero destructor restores the constructor table 00A42050. Slot one agrees with the NiRTTI at 00B49EE0."
+  },
+  {
+    "kind": "cube-faces",
+    "sourceRva": "0x004BDD7B",
+    "evidence": "The original cube camera selects a face mask using six entries and orients five faces via the adjacent second switch. Face 5 takes the default orientation."
+  },
+  {
+    "kind": "render-warning",
+    "sourceRva": "0x0046C3C6",
+    "evidence": "On creation failure, the renderer calls the original warning function installed by 0040E4B8 with the texture diagnostic and a null argument."
   }
 ]

@@ -1207,3 +1207,29 @@ def buffer_release(image,row,ins):
     verify_ni_type(image,'Ni2DBuffer',ins,0x5cdd40,0x372bb0)
     verify_destructor(image,0x372e50,0xa42050)
     return [0x372e50,0x372bb0]
+
+
+def cube_faces(image,row,ins):
+    require(int(row['sourceRva'],16)==0x4bdd7b and
+            [ins(r) for r in (0x4bdd69,0x4bdd70,0x4bdd72,0x4bdd75,0x4bdd7b,0x4bddfe,
+                              0x4bdf8d,0x4bdf90,0x4bdf96)]==[
+        ('mov','esi, dword ptr [esp + 0x18]'),('xor','eax, eax'),('cmp','esi, 5'),
+        ('ja','0x8bddfe'),('jmp','dword ptr [esi*4 + 0x8be324]'),('and','eax, dword ptr [esp + 0x2c]'),
+        ('cmp','esi, 4'),('ja','0x8be2ae'),('jmp','dword ptr [esi*4 + 0x8be33c]')],
+        'bad cube face guards')
+    require([word(image.data,0x4be324+i*4) for i in range(11)]==[
+        0x8bdd9a,0x8bdd82,0x8bddc9,0x8bddb2,0x8bdde8,0x8bdde1,
+        0x8be07e,0x8bdfdb,0x8be1dc,0x8be139,0x8be294],'bad cube face tables')
+    return []
+
+
+def render_warning(image,row,ins):
+    require(int(row['sourceRva'],16)==0x46c3c6 and
+            [ins(r) for r in (0xe4b8,0x46c3b7,0x46c3bc,0x46c3be,0x46c3c0,0x46c3c1,0x46c3c6,
+                              0x46c3c8)]==[
+        ('mov','dword ptr [0xb4f170], 0x404960'),('mov','eax, dword ptr [0xb4f170]'),
+        ('test','eax, eax'),('je','0x86c3cb'),('push','ebx'),('push','0xa58e24'),
+        ('call','eax'),('add','esp, 8')] and
+        image.data.startswith(b'Unable to create rendered texture\0',0x658e24),
+        'bad renderer warning callback')
+    return [0x4960]
