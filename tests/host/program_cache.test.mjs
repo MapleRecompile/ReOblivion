@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {programRenderer} from '../../web/gpu/programmable.mjs';
 
 function setup(t) {
-  for (const [name,flags] of Object.entries({GPUBufferUsage:{UNIFORM:1,COPY_DST:2},
+  for (const [name,flags] of Object.entries({GPUShaderStage:{VERTEX:1,FRAGMENT:2},GPUBufferUsage:{UNIFORM:1,COPY_DST:2},
       GPUTextureUsage:{TEXTURE_BINDING:4,COPY_DST:2}})) {
     if (globalThis[name]) continue;
     globalThis[name]=flags;
@@ -21,7 +21,14 @@ function setup(t) {
     },
     createSampler:options=>({options}),
     createBindGroup(desc){groups.push(structuredClone(desc.entries.slice(2)));return {};},
-    createRenderPipelineAsync:async()=>({getBindGroupLayout:()=>({})}),
+    createBindGroupLayout:({entries})=>entries,
+    createPipelineLayout:({bindGroupLayouts})=>bindGroupLayouts,
+    createRenderPipelineAsync:async({layout})=>{
+      assert.deepEqual(layout[0].map(e=>e.binding),[0,1,2,3]);
+      assert.equal(layout[0][1].buffer.type,'uniform');
+      assert.equal(layout[0][2].texture.viewDimension,s.type);
+      return {getBindGroupLayout:i=>layout[i]};
+    },
     createCommandEncoder:()=>({beginRenderPass:()=>pass,finish:()=>({})}),
     queue:{writeBuffer(buffer,offset,bytes){writes.push({buffer,offset,bytes:bytes.slice()});},
       writeTexture({texture},bytes,layout,size){Object.assign(texture,{bytes,layout,size});},submit(){}}
@@ -64,4 +71,55 @@ test('an unbound programmable cube provides six opaque black faces and is releas
   await assert.rejects(draw(),/bound cube/);
   renderer.close();
   assert.equal(cube.destroyed,true);
+});
+
+test('uniform reuse follows the actual shared buffer across pipeline and value changes',async t=>{
+  const {draw,renderer,packet,writes,groups}=setup(t);
+  await draw();
+  await draw();
+  assert.deepEqual(renderer.stats(),{draws:2,writes:2,bytes:48,avoidedBytes:48,groups:1});
+  packet.constants.ps.F[0]=3;
+  await draw();
+  assert.equal(groups.length,1);
+  assert.equal(writes[2].bytes[0],3);
+  packet.compare=3;
+  packet.constants.ps.F[0]=4;
+  await draw();
+  packet.compare=4;
+  packet.constants.ps.F[0]=3;
+  await draw();
+  assert.deepEqual(writes.map(row=>row.bytes[0]),[0,0,3,4,3]);
+  assert.equal(groups.length,2);
+  assert.equal(writes[2].buffer,writes[4].buffer);
+  packet.viewport[2]=320;
+  await draw();
+  assert.equal(writes.length,6);
+  assert.equal(new Float32Array(writes[5].bytes.buffer)[4],320);
+  assert.equal(renderer.stats().avoidedBytes+renderer.stats().bytes,6*48);
+  renderer.close();
+});
+
+test('bind group reuse is invalidated by image, mip and sampler changes',async t=>{
+  const {draw,renderer,packet,groups}=setup(t);
+  const item=packet.images[0];
+  item.s.type='2d';
+  const texture=()=>({createView:options=>({options})});
+  item.image={texture:texture(),lod:0};
+  await draw();
+  await draw();
+  assert.equal(groups.length,1);
+  item.image.lod=1;
+  await draw();
+  assert.equal(groups[1][0].resource.options.baseMipLevel,1);
+  item.mag=1;
+  await draw();
+  assert.equal(groups[2][1].resource.options.magFilter,'nearest');
+  item.image.texture=texture();
+  await draw();
+  assert.equal(groups.length,4);
+  item.mip=0;
+  await draw();
+  assert.equal(groups[4][0].resource.options.mipLevelCount,1);
+  assert.equal(renderer.stats().writes,2);
+  renderer.close();
 });

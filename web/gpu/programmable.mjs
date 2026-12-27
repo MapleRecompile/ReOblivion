@@ -108,8 +108,19 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
   const {format,indexSize,cull,mask,write,blend}=state;
   const component=blend && {srcFactor:factors[blend.src],dstFactor:factors[blend.dst],operation:'add'};
   if (blend && (!component.srcFactor || !component.dstFactor)) throw Error('unsupported blend factors');
+  // D9WG reserves both constant banks even for a texture-only pixel shader.
+  // Auto layout omits statically unused bindings, rejecting that bind group.
+  const entries=[
+    {binding:0,visibility:GPUShaderStage.VERTEX,buffer:{type:'uniform'}},
+    {binding:1,visibility:GPUShaderStage.FRAGMENT,buffer:{type:'uniform'}}
+  ];
+  for (const s of p.samplers) {
+    entries.push({binding:s.textureBinding,visibility:GPUShaderStage.FRAGMENT,texture:{viewDimension:s.type}},
+      {binding:s.samplerBinding,visibility:GPUShaderStage.FRAGMENT,sampler:{type:'filtering'}});
+  }
+  const group=device.createBindGroupLayout({entries});
   const pipeline=await device.createRenderPipelineAsync({
-    layout:'auto',
+    layout:device.createPipelineLayout({bindGroupLayouts:[group]}),
     vertex:{module,entryPoint:v.entryPoint,
       buffers:layout.map(({arrayStride,attributes})=>({arrayStride,attributes}))},
     fragment:{module:ps.module,entryPoint:p.entryPoint,targets:[{format,writeMask:mask,
@@ -139,13 +150,29 @@ export function programRenderer(device) {
   }
   const uniforms=['vs','ps'].map(()=>device.createBuffer({
     size:8192,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}));
+  // The GPU buffers are shared by all pipelines, so a per-pipeline
+  // dirty flag would reuse stale values on an A -> B -> A switch.
+  const previous=uniforms.map(()=>new Uint32Array(2048));
+  const lengths=[0,0];
+  const stats={draws:0,writes:0,bytes:0,avoidedBytes:0,groups:0};
   function uniform(row,binding,stage,bank,w,h,alphaTest) {
     const ref=stage.result.reflection;
     const data=row.scratch[binding];
     packConstants(data,ref,bank,w,h,alphaTest);
-    const buffer=uniforms[binding];
-    device.queue.writeBuffer(buffer,0,data);
-    return {binding,resource:{buffer,size:data.length}};
+    const values=row.words[binding],last=previous[binding];
+    let i=0;
+    if (lengths[binding]===values.length) {
+      while (i<values.length && last[i]===values[i]) i++;
+      if (i===values.length) {
+        stats.avoidedBytes+=data.length;
+        return;
+      }
+    }
+    device.queue.writeBuffer(uniforms[binding],0,data);
+    last.set(values);
+    lengths[binding]=values.length;
+    stats.writes++;
+    stats.bytes+=data.length;
   }
   function view(texture,mip,single) {
     let cache=views.get(texture);
@@ -186,6 +213,8 @@ export function programRenderer(device) {
       row.ready=linkStrip(device,translator,vs,row.pixel,elements,[{slot:0,stride}],
         {format,indexSize,cull,mask,compare,write,strip,blend}).then(({pipeline})=>{
           row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
+          row.words=row.scratch.map(bytes=>new Uint32Array(bytes.buffer));
+          row.entries=uniforms.map((buffer,binding)=>({binding,resource:{buffer,size:row.scratch[binding].length}}));
           row.pipeline=pipeline;
         }).catch(error=>{row.error=String(error);});
       pipelines.set(key,row);
@@ -194,13 +223,27 @@ export function programRenderer(device) {
     if (row.error) return {pending:'WebGPU program: '+row.error};
     if (!row.pipeline) return {pending:'io',ready:row.ready};
     const [,,width,height]=viewport;
-    const entries=[uniform(row,0,vs,constants.vs,width,height),uniform(row,1,row.pixel,constants.ps,width,height,alphaTest)];
+    uniform(row,0,vs,constants.vs,width,height);
+    uniform(row,1,row.pixel,constants.ps,width,height,alphaTest);
+    // Retain only the last bind group per cached pipeline. Views include
+    // the mip range and samplers include the address and filter modes.
+    const entries=row.entries;
+    let pos=2;
     for (const item of packet.images) {
       const {image,s,mip}=item;
-      entries.push({binding:s.textureBinding,resource:s.type==='cube'?cubeView(image):view(image.texture,image.lod,!mip)},
-        {binding:s.samplerBinding,resource:sample(item)});
+      const texture=s.type==='cube'?cubeView(image):view(image.texture,image.lod,!mip);
+      const sampler=sample(item);
+      if (entries[pos]?.resource!==texture || entries[pos+1]?.resource!==sampler) {
+        row.group=null;
+        entries[pos]={binding:s.textureBinding,resource:texture};
+        entries[pos+1]={binding:s.samplerBinding,resource:sampler};
+      }
+      pos+=2;
     }
-    const group=device.createBindGroup({layout:row.pipeline.getBindGroupLayout(0),entries});
+    if (!row.group) {
+      row.group=device.createBindGroup({layout:row.pipeline.getBindGroupLayout(0),entries});
+      stats.groups++;
+    }
     const enc=device.createCommandEncoder();
     const pass=enc.beginRenderPass({
       colorAttachments:[{view:color?view(color.texture,color.mip,true):target.rtv,
@@ -209,7 +252,7 @@ export function programRenderer(device) {
         stencilLoadOp:'load',stencilStoreOp:'store'}
     });
     pass.setPipeline(row.pipeline);
-    pass.setBindGroup(0,group);
+    pass.setBindGroup(0,row.group);
     pass.setViewport(...viewport);
     if (packet.scissor) pass.setScissorRect(...packet.scissor);
     pass.setVertexBuffer(0,packet.vertices.buffer,packet.offset);
@@ -217,7 +260,8 @@ export function programRenderer(device) {
     pass.drawIndexed(strip?packet.primitives+2:packet.primitives*3,1,packet.start,packet.base);
     pass.end();
     device.queue.submit([enc.finish()]);
+    stats.draws++;
     return 0;
   }
-  return {draw,close(){blackCube?.texture.destroy();for (const buffer of uniforms) buffer.destroy(); pipelines.clear();}};
+  return {draw,stats:()=>({...stats}),close(){blackCube?.texture.destroy();for (const buffer of uniforms) buffer.destroy(); pipelines.clear();}};
 }

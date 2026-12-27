@@ -482,6 +482,35 @@ class LoadingTraceTests(unittest.TestCase):
             row=next(p for p in programs if p['first']==link['first'])
             self.assertEqual({k:row[k] for k in link},link)
 
+    def test_scene_527_streamed(self):
+        report=recorded('scene-527')
+        frame=report['menuFrame']
+        scene=frame['scene']
+        check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=527)
+        check_loading_samples(frame['loading'],runtime=True)
+        check_pending_reads(frame['loading'],scene)
+        local=json.loads((REPORT/'scene-type-local-trace.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'],local['wasmSha256'])
+        stats=local['frames']['simulated']
+        extra=scene['extra']
+        programs={p['first']:p for p in extra['programs']}
+        self.assertEqual(len(programs),len(stats['cpuLinks'])+1)
+        for link in stats['cpuLinks']:
+            self.assertEqual({k:programs[link['first']][k] for k in link},link)
+        self.assertEqual(programs[451]['unbound'],{'cube/1':2})
+        self.assertEqual(extra['primitives']+22513,stats['primitives'])
+        self.assertEqual(extra['lists']+2,stats['lists'])
+        self.assertEqual(sum(p.get('blended',0) for p in programs.values()),stats['blended'])
+        self.assertTrue(0<extra['alphaChanges']<=extra['changed'])
+        counters=scene['programStats']
+        self.assertEqual(counters['draws'],stats['draws'])
+        self.assertLess(counters['writes'],2*stats['draws'])
+        self.assertLess(counters['groups'],stats['draws'])
+        self.assertGreater(counters['avoidedBytes'],0)
+        self.assertEqual(counters['bytes']+counters['avoidedBytes'],546304)
+        self.assertLessEqual(report['maxRange'],128*1024)
+        self.assertEqual(report['io']['warmReadBytes'],0)
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

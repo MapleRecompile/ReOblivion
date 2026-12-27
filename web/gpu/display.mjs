@@ -142,5 +142,5 @@ export function display(device,canvas) {
   return {resize,clear,present,close,drawIndexed,drawProgrammable(packet) {
     programs??=programRenderer(device);
     return programs.draw(current,this.shaders.translator,packet);
-  },createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
+  },programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
 }

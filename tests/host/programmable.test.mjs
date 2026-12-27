@@ -96,6 +96,9 @@ test('second pass pair matches the guest declaration and both observed program d
   assert.equal(pair.fartherPassed,'ffff0000');
 });
 
+globalThis.GPUShaderStage??={VERTEX:1,FRAGMENT:2};
+const mockLayouts={createBindGroupLayout:d=>d,createPipelineLayout:d=>d};
+
 test('scene discovery validates the same layout, semantics and state as WebGPU',async()=>{
   const {elements,streams,shaders}=report('secondary-local-trace').stop.draw;
   const stage=(kind,info)=>({result:{reflection:{kind,version:{major:2},...info}}});
@@ -103,12 +106,12 @@ test('scene discovery validates the same layout, semantics and state as WebGPU',
   const state={indexSize:2,cull:2,mask:7,compare:4,write:true,format:'bgra8unorm'};
   const t={linkShaderSemantics:()=>({ok:true})};
   const check=(opts=state)=>programLayout(t,vs,ps,elements,streams,opts);
-  const linked=await linkStrip({createRenderPipelineAsync:async desc=>desc},t,vs,ps,elements,streams,state);
+  const linked=await linkStrip({...mockLayouts,createRenderPipelineAsync:async desc=>desc},t,vs,ps,elements,streams,state);
   assert.deepEqual(check(),linked.layout);
   assert.equal(linked.pipeline.vertex.buffers[0].arrayStride,72);
   const modes=['never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
   for (const [i,expected] of modes.entries()) {
-    const device={createRenderPipelineAsync:async desc=>desc};
+    const device={...mockLayouts,createRenderPipelineAsync:async desc=>desc};
     const draw=await linkStrip(device,t,vs,ps,elements,streams,{...state,compare:i+1,write:false});
     assert.equal(draw.pipeline.depthStencil.depthCompare,expected);
     assert.equal(draw.pipeline.depthStencil.depthWriteEnabled,false);
@@ -139,7 +142,7 @@ test('packed skin indices stay four normalized bytes with BGRA swizzling in the 
     assert.deepEqual(options,{bgraInputLocations:[6]});
     return {...source,ok:true,wgsl:'converted'};
   }};
-  const device={createRenderPipelineAsync:async d=>d,createShaderModule:({code})=>code};
+  const device={...mockLayouts,createRenderPipelineAsync:async d=>d,createShaderModule:({code})=>code};
   const {pipeline,layout}=await linkStrip(device,t,vs,ps,elements,streams,state);
   assert.equal(pipeline.vertex.module,'converted');
   assert.equal(layout[0].arrayStride,88);

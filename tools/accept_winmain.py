@@ -112,13 +112,20 @@ def check_new_game(result,strips,assets,*,scene=False,lists=False,through_pass=F
         if draw_count:
             extra=draw.get('extra',{})
             programs=extra.get('programs',[])
-            require(extra.get('draws')==draw_count-43 and extra.get('alphaChanges')==0 and
+            allow_alpha=any(row.get('alphaWrites',0)>0 for row in programs)
+            require(extra.get('draws')==draw_count-43 and
+                    0<=extra.get('alphaChanges',-1)<=(extra['changed'] if allow_alpha else 0) and
                     0<=extra.get('changed',-1)<640*480 and abs(extra['prior']-tail['prior'])<=tail['changed'] and
                     all(sum(row[k] for row in programs)==extra[k] for k in ('draws','primitives')),
                     'bad extended scene draws '+str(extra))
             pair=json.loads((REPORT/'scene-pass-pair.json').read_bytes())['records']
             require(programs and all(programs[0][k]==pair[k]['sha256'] for k in ('vs','ps')),
                     'unexpected second program pair')
+            stats=draw.get('programStats')
+            if stats is not None:
+                require(stats['draws']==draw_count and 0<stats['groups']<=draw_count and
+                        0<stats['writes']<=draw_count*2 and stats['bytes']>0 and stats['avoidedBytes']>=0,
+                        'invalid scene upload counters')
         last=frame['loading']['frames'][-1]
         require(all(type(draw.get(k)) is int and last[k]<=draw[k] for k in ('runUs','waitUs')) and
                 draw['runUs']+draw['waitUs']<=frame['loading']['io']['elapsedMs']*1000+502,

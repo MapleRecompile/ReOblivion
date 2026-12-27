@@ -50,6 +50,12 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
           const row=stage.get(p.ps);
           row.draws++;
           row.primitives+=p.primitives;
+          if (p.mask&8) row.alphaWrites=(row.alphaWrites??0)+1;
+          for (const item of p.images) if (item.image===null) {
+            const unbound=row.unbound??={};
+            const key=item.s.type+'/'+item.s.index;
+            unbound[key]=(unbound[key]??0)+1;
+          }
           if (p.blend) {
             row.blended=(row.blended??0)+1;
             row.firstBlend??={...p.blend,base:p.base,write:p.write,mask:p.mask,primitives:p.primitives,draw:number};
@@ -119,7 +125,7 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
           row.programs=[];
           for (const [vs,stage] of programs) for (const [ps,counts] of stage)
             row.programs.push({...counts,vs:await digest(vs.words),ps:await digest(ps.words)});
-          return {...firstPass,extra:row};
+          return {...firstPass,extra:row,programStats:target.programStats?.()};
         }
         firstPass={...sequence[0],following:sequence.slice(1),tail:row};
         if (!drawCount) return firstPass;
