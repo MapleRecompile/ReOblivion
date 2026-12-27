@@ -2718,6 +2718,23 @@ class Evidence(unittest.TestCase):
                     verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_cube_shader_modes(self):
+        from tools.analyze.renderer import cube_shader_modes
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='cube-shader-modes')
+        def verify(im):
+            ins=original_instructions(im,[0x4a08f0],{pe.hx(0x4a08f0):dict(endRva=pe.hx(0x4a0957))})
+            return cube_shader_modes(im,row,ins)
+        self.assertEqual(verify(image),[0x4a0957,0x4a0988,0x4a09b6,0x4a09fe,0x4a0af8])
+        for at in (0x65c8f4,0x4a092a,0x4a093c,0x4a093f,0x4a0945,0x4a0949,0x4a094b,
+                   0x4a0953,0x4a0c60,0x4a0c68,0x4a0c70):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_billboard_modes(self):
         from tools.analyze.renderer import billboard_modes
         image,_,_=pe.load()

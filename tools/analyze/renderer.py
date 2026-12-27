@@ -1248,3 +1248,17 @@ def billboard_modes(image,row,ins):
     require(entries==[0x340b4f,0x340e32,0x340f27,0x340b4f,0x340f27,0x3410a9],
             'bad billboard orientation table')
     return sorted(set(entries))
+
+
+def cube_shader_modes(image,row,ins):
+    require(int(row['sourceRva'],16)==0x4a0950 and word(image.data,0x65c8c8+44)==0x8a08f0 and
+            [ins(r) for r in (0x4a090b,0x4a0928,0x4a0938,0x4a093a,0x4a093d,0x4a0943,
+                              0x4a0946,0x4a094a,0x4a0950)]==[
+        ('mov','ebx, ecx'),('mov','eax, dword ptr [ebx + 0x70]'),('mov','ebp, eax'),
+        ('inc','dword ptr [ebp + 0x60]'),('mov','eax, dword ptr [ebx + 0xa4]'),
+        ('cmp','eax, 4'),('mov','dword ptr [esp + 0x18], ebp'),('ja','0x8a0bf4'),
+        ('jmp','dword ptr [eax*4 + 0x8a0c60]')],'bad cube shader selector')
+    entries=[word(image.data,0x4a0c60+4*i)-BASE for i in range(5)]
+    require(entries==[0x4a0957,0x4a0988,0x4a09b6,0x4a09fe,0x4a0af8],
+            'bad cube shader targets')
+    return entries

@@ -124,3 +124,17 @@ for (const [mode,pc] of modes.entries()) {
   assert.equal(w.pc(),pc);
 }
 console.log('billboard orientation modes preserve flags through the matrix copy');
+
+for (const [mode,pc] of [0x8a0957,0x8a0988,0x8a09b6,0x8a09fe,0x8a0af8,0x8a0bf4].entries()) {
+  w.enter(0x8a0938);
+  r[0]=camera;
+  r[3]=renderer;
+  put(camera+0x60,10);
+  put(renderer+0xa4,mode);
+  assert.equal(w.run(1),0);
+  assert.equal(get(camera+0x60),11);
+  assert.equal(get(r[4]+0x18),camera);
+  if (mode<5) assert.equal(w.run(1),0);
+  assert.equal(w.pc(),pc);
+}
+console.log('all five shader modes and the out-of-range branch passed');

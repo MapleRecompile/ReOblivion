@@ -1935,5 +1935,10 @@
     "kind": "billboard-modes",
     "sourceRva": "0x00340B48",
     "evidence": "Rendering the first cube face reaches NiBillboardNode mode 2. The intervening copy of nine float values preserves the unsigned comparison against 5. Modes 0 and 3 share a destination, as do 2 and 4."
+  },
+  {
+    "kind": "cube-shader-modes",
+    "sourceRva": "0x004A0950",
+    "evidence": "During cube rendering, slot 11 of the 00A5C8C8 shader table selects mode 2. The stack store preserves the unsigned comparison of the field at +A4 against 4."
   }
 ]
