@@ -101,3 +101,35 @@ test('sparse lights retain enable state when replaced and default to +Z on first
   assert.equal(state.call('GetLight',0,3),0x8876086c);
   assert.equal(state.call('GetLightEnable',0,3),0x8876086c);
 });
+
+test('viewport depth snapshots preserve numeric bounds and raw guest readback independently',()=>{
+  const view=new DataView(new ArrayBuffer(128));
+  const put=(p,x)=>view.setUint32(p,x,true),get=p=>view.getUint32(p,true);
+  const state=deviceState({view,put,get,span:(p,n)=>p>0 && p+n<=128},640,480);
+  const src=1,dst=41;
+  const words=[7,13,300,210,0x80000000,0x3f400000];
+  words.forEach((word,i)=>put(src+i*4,word));
+  assert.equal(state.call('SetViewport',src),0);
+  const first=state.drawViewport();
+  assert.deepEqual(first,[7,13,300,210,-0,0.75]);
+  state.drawViewport().fill(42);
+  for (const [lo,hi] of [[0x3f700000,0x3f400000],[0x7fc00001,0x3f800000],[0,0x7f800000]]) {
+    put(src+16,lo);
+    put(src+20,hi);
+    assert.equal(state.call('SetViewport',src),0x8876086c);
+    assert.deepEqual(state.drawViewport(),first);
+    assert.equal(state.call('GetViewport',dst),0);
+    assert.deepEqual(words.map((_,i)=>get(dst+i*4)),words);
+    assert.deepEqual(state.stats().viewport,words);
+  }
+  put(src+16,0x3e800000);
+  put(src+20,0x3f000000);
+  assert.equal(state.call('SetViewport',src),0);
+  const second=state.drawViewport();
+  assert.deepEqual(second,[7,13,300,210,0.25,0.5]);
+  state.resetViewport(320,200);
+  assert.deepEqual(state.drawViewport(),[0,0,320,200,0,1]);
+  assert.deepEqual(state.stats().viewport,[0,0,320,200,0,0x3f800000]);
+  assert.deepEqual(first,[7,13,300,210,-0,0.75]);
+  assert.deepEqual(second,[7,13,300,210,0.25,0.5]);
+});

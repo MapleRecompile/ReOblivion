@@ -78,9 +78,8 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     const error=vb.ensure() || ib.ensure();
     if (error) return error;
     const viewport=state.drawViewport();
-    const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
     return target.drawProgrammable({...program,images,alphaTest,blend,strip,vertices:vb.gpu,indices:ib.gpu,color,
-      offset,stride,start,base,primitives,indexSize,viewport:[...viewport.slice(0,4),...z],
+      offset,stride,start,base,primitives,indexSize,viewport,
       scissor:state.drawScissor(),cull:render.get(22),compare:render.get(23),depth:!!zEnable,write:!!zEnable && !!render.get(14),
       mask:render.get(168)&(color?.opaque?7:15)});
   }
@@ -173,8 +172,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   const error=vb.ensure() || ib.ensure();
   if (error) return error;
   const viewport=state.drawViewport();
-  const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
   return target.drawIndexed({color,vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
-    scissor:state.drawScissor(),viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),
+    scissor:state.drawScissor(),viewport,world,view:state.transform(2),
     projection:state.transform(3),textureTransform,colored,colorOnly,normalOnly,strip,lighting,repeat,mipFilter,filter,nullStage,image,diffuse,alphaTest,blend,cull,compare,mask,write:!!render.get(14)});
 }
