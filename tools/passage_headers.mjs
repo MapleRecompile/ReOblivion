@@ -36,23 +36,23 @@ function header(bytes,masters,place) {
 // from one table, including consecutive saves taken in the same cell.
 const quickLocations=[null,'Imperial Prison','Imperial Prison',
   'Imperial Substructure','Imperial Substructure','Natural Caverns','Natural Caverns',
-  'Natural Caverns','Imperial Subterrane','Imperial Subterrane','The Sanctum'];
+  'Natural Caverns','Imperial Subterrane','Imperial Subterrane','The Sanctum','The Sanctum'];
 
-export function passageHeaders(files,plan,quick=files['quicksave.bak']?2:1,auto=quick>=6?3:2) {
+export function passageHeaders(files,plan,quick=files['quicksave.bak']?2:1,auto=quick>=11?4:quick>=6?3:2) {
   requireField(Number.isInteger(quick) && quick>0 && quick<quickLocations.length &&
-    (auto===2 && quick<=5 || auto===3 && quick>=5) && !!files['quicksave.bak']===(quick>1),'generations');
+    (auto===2 && quick<=5 || auto===3 && quick>=5 && quick<=10 || auto===4 && quick>=10) && !!files['quicksave.bak']===(quick>1),'generations');
   const masters=plan.ordered.map(p=>p.key);
   const locations={
-    'autosave.bak':'Imperial Prison',
-    'autosave.ess':auto===3?'Natural Caverns':'Imperial Prison',
+    'autosave.bak':auto===4?'Natural Caverns':'Imperial Prison',
+    'autosave.ess':auto===4?'The Sanctum':auto===3?'Natural Caverns':'Imperial Prison',
     'quicksave.bak':quickLocations[quick-1],
     'quicksave.ess':quickLocations[quick]
   };
   // The second autosave falls between F5 #1 and #2, the third between
-  // #5 and #6. Each backup contains the previous version of its slot.
+  // #5 and #6, and the fourth between #10 and #11.
   const order=['autosave.bak','quicksave.ess'];
   if (quick>1) order.splice(1,0,'quicksave.bak');
-  const lastQuickBeforeAuto=auto===3?5:1;
+  const lastQuickBeforeAuto=auto===4?10:auto===3?5:1;
   order.splice(quick<=lastQuickBeforeAuto?order.length:quick===lastQuickBeforeAuto+1?2:1,0,'autosave.ess');
   const timeline=order.map(leaf=>header(files[leaf],masters,locations[leaf]));
   requireField(timeline.slice(1).every((v,i)=>v.days>timeline[i].days && v.ticks>timeline[i].ticks),

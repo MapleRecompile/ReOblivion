@@ -144,3 +144,17 @@ test('tenth quicksave moves to The Sanctum and keeps the birthsign backup',()=>{
   files['quicksave.bak']=save(13,'Imperial Subterrane');
   assert.throws(check,/progression/);
 });
+
+test('fourth autosave follows the Sanctum entrance and precedes the exit key F5',()=>{
+  const files={'autosave.bak':save(8,'Natural Caverns'),'quicksave.bak':save(12,'Imperial Subterrane'),
+    'quicksave.ess':save(13,'The Sanctum'),'autosave.ess':save(14,'The Sanctum')};
+  assert.equal(passageHeaders(files,plan,10,4).verifiedHeaders,4);
+  files['quicksave.bak']=files['quicksave.ess'];
+  files['quicksave.ess']=save(15,'The Sanctum');
+  assert.equal(passageHeaders(files,plan,11,4).verifiedHeaders,4);
+  assert.throws(()=>passageHeaders(files,plan,11,3),/generations/);
+  files['autosave.ess']=save(16,'The Sanctum');
+  assert.throws(()=>passageHeaders(files,plan,11,4),/progression/);
+  files['autosave.bak']=save(8);
+  assert.throws(()=>passageHeaders(files,plan,11,4),/location/);
+});

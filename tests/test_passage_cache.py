@@ -254,3 +254,27 @@ class PassageCache(unittest.TestCase):
                 dungeon_checkpoint(cache,copy,key,sign=True)
             loaded=dungeon_checkpoint(cache,copy,key,sanctum=True)
             self.assertEqual(loaded['build']['sanctum'],b['sanctum'])
+
+    def test_exit_key_slot_requires_both_rotations(self):
+        from tools.passage_cache import dungeon_checkpoint
+        from tests.test_dungeon_save import checkpoint
+        with TemporaryDirectory() as tmp:
+            work,copy,cache=(Path(tmp)/name for name in ('work','copy','cache'))
+            work.mkdir()
+            copy.mkdir()
+            _,b=checkpoint()
+            key=b['wasmSha256']='e'*64
+            b['amulet']=b.pop('dungeon')
+            b['saveProbe'].update(before=[3,10],after=[3,11])
+            with closing(sqlite3.connect(work/'probe.sqlite')) as db:
+                db.execute('CREATE TABLE slots(revision INTEGER,data BLOB)')
+                db.executemany('INSERT INTO slots VALUES (?,?)',[(4,b'A'),(11,b'B')])
+                db.commit()
+            with self.assertRaisesRegex(ValueError,'incomplete'):
+                dungeon_checkpoint(cache,work,key,dict(build=b),exit_key=True)
+            b['saveProbe']['after']=[4,11]
+            self.assertTrue(dungeon_checkpoint(cache,work,key,dict(build=b),exit_key=True))
+            with self.assertRaisesRegex(ValueError,'conflicting'):
+                dungeon_checkpoint(cache,copy,key,exit_key=True,sanctum=True)
+            loaded=dungeon_checkpoint(cache,copy,key,exit_key=True)
+            self.assertEqual(loaded['build']['amulet'],b['amulet'])

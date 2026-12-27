@@ -94,30 +94,35 @@ def gear_checkpoint(folder,work,wasm,verified=None):
 # Private directory, trace section containing the F5 samples, quicksave
 # generation. Later saves may include a trace of an earlier section.
 DUNGEON_SAVES=(
-    ('sanctum','sanctum',10), ('sign','ambush',9), ('subterrane','camp',8),
+    ('exit_key','amulet',11), ('sanctum','sanctum',10), ('sign','ambush',9), ('subterrane','camp',8),
     ('chest','fire',7), ('tripwire','tripwire',6), ('cavern','cavern',5),
     ('hall','zombie',4), ('dungeon','dungeon',3),
 )
 
 
-def dungeon_slot(*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False,sanctum=False):
-    flags=dict(hall=hall,cavern=cavern,tripwire=tripwire,chest=chest,subterrane=subterrane,sign=sign,sanctum=sanctum,dungeon=True)
+def autosave_at(step):
+    # The patrol and the last conversation with Baurus each add one autosave.
+    return 2+int(step>=6)+int(step>=11)
+
+
+def dungeon_slot(*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False,sanctum=False,exit_key=False):
+    flags=dict(hall=hall,cavern=cavern,tripwire=tripwire,chest=chest,subterrane=subterrane,sign=sign,sanctum=sanctum,exit_key=exit_key,dungeon=True)
     return next(slot for slot in DUNGEON_SAVES if flags[slot[0]])
 
 
-def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False,sanctum=False):
+def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False,sanctum=False,exit_key=False):
     """Keep each underground F5 under its producing Wasm digest, even across AOT fixes."""
-    require(sum((hall,cavern,tripwire,chest,subterrane,sign,sanctum))<=1,'conflicting dungeon checkpoints')
+    require(sum((hall,cavern,tripwire,chest,subterrane,sign,sanctum,exit_key))<=1,'conflicting dungeon checkpoints')
     name,part,step=dungeon_slot(hall=hall,cavern=cavern,tripwire=tripwire,chest=chest,
-                                subterrane=subterrane,sign=sign,sanctum=sanctum)
-    auto=3 if step>=6 else 2
+                                subterrane=subterrane,sign=sign,sanctum=sanctum,exit_key=exit_key)
+    auto=autosave_at(step)
     require(len(key)==64 and all(c in '0123456789abcdef' for c in key),'invalid source Wasm digest')
     parent=folder/key
     saved=parent/name
     work=Path(work)
     if verified is not None:
         b=verified['build']
-        require(b['wasmSha256']==key and b['saveProbe']==dict(before=[3 if step>=7 else 2,step-1],after=[auto,step],recovered=0)
+        require(b['wasmSha256']==key and b['saveProbe']==dict(before=[autosave_at(step-1),step-1],after=[auto,step],recovered=0)
                 and b[part]['save']['down'] and b['saveStats']['files']==4 and not b['saveStats']['writers']
                 and len(b['saveDigests'])==4,'incomplete dungeon checkpoint')
         if saved.exists():
@@ -133,7 +138,8 @@ def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False,t
             (staging/'checkpoint.json').write_text(json.dumps(data))
             staging.rename(saved)
         return True
-    require(saved.is_dir(),f'run --save-{name} --cache-checkpoint for this Wasm first')
+    option='--exit-key' if exit_key else f'--save-{name}'
+    require(saved.is_dir(),f'run {option} --cache-checkpoint for this Wasm first')
     data=json.loads((saved/'checkpoint.json').read_bytes())
     require(data['build']['wasmSha256']==key and data['database']==digest(saved/'probe.sqlite'),
             'changed dungeon checkpoint')

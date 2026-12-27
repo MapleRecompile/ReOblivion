@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 from tools.accept_save_scene import check_reads
 from tools.analyze.pe import ROOT, REPORT, require
-from tools.passage_cache import DUNGEON_SAVES
+from tools.passage_cache import DUNGEON_SAVES, autosave_at
 
 
 def capture_unmapped(trace,resume,directory=None):
@@ -200,7 +200,7 @@ def check_reopen(build,stored):
     if quick<6 and build.get('sneak',{}).get('down'):
         expected=[3,5]
     else:
-        expected=[3,quick] if quick>=6 else sorted((2,quick))
+        expected=sorted((autosave_at(quick),quick))
     names={'autosave.ess','quicksave.ess','autosave.bak'}
     if expected!=[1,2]:
         names.add('quicksave.bak')
