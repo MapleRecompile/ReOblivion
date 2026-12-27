@@ -15,7 +15,7 @@ from tools.image.source import open_source
 from tools.pack.assets import selected, PAGE
 from tools.passage_cache import dungeon_checkpoint, digest
 from tools.trace_escape import escape_path
-from tools.trace_exterior import transition, movement, check_water_route
+from tools.trace_exterior import transition, movement, check_water_route, check_sewer_returns, check_return_saves
 
 PAGE_HTML=b'<!DOCTYPE html><script type=module src="/tests/host/exterior_audio.mjs"></script>'
 SLOTS="""import {DatabaseSync} from 'node:sqlite';
@@ -39,9 +39,9 @@ def server_routes(source,path,checkpoint,preview):
             '/vendor/d9wg.js':('text/javascript',(ROOT.parent/'v86/src/browser/glbridge/d3d9-webgpu/d3d9_shader_pipeline.js').read_bytes)}
     modules=[*ROOT.glob('web/host/*.mjs'),*ROOT.glob('web/vfs/*.mjs'),*ROOT.glob('web/gpu/*.mjs')]
     for folder,names in [('web','audio music play-assets telemetry'),('third_party/RecompCore/web','managed com wait'),
-                         ('tests/host','save_scene scene_sequence test_plugin exterior_worker exterior_audio'),
+                         ('tests/host','save_scene scene_sequence test_plugin scene_memory exterior_worker exterior_audio'),
                          ('tools','graph_fixture bink_fixture hud_snapshot new_game_input race_input menu_input save_trace '
-                                  'player_input gate_input escape_input exterior_walk passage_input player_items dungeon_input '
+                                  'player_input gate_input escape_input exterior_walk exterior_return passage_input player_items dungeon_input '
                                   'inventory_input dialogue_input perf/metrics')]:
         modules.extend(ROOT/folder/(name+'.mjs') for name in names.split())
     for module in modules:
@@ -54,8 +54,29 @@ def server_routes(source,path,checkpoint,preview):
     return routes
 
 
-def check(image,chrome,key,preview=False,restart=False,cross=False):
-    restart=restart or cross
+def process_tree_rss(pid,listing):
+    """Sum RSS for our disposable browser and descendants, in KiB."""
+    children={}
+    resident={}
+    for line in listing.splitlines():
+        if line.strip():
+            child,parent,kib=map(int,line.split())
+            children.setdefault(parent,[]).append(child)
+            resident[child]=kib
+    require(pid in resident,'Chrome process unavailable')
+    work=[pid]
+    seen=set()
+    while work:
+        child=work.pop()
+        if child not in seen:
+            seen.add(child)
+            work.extend(children.get(child,()))
+    return dict(processes=len(seen),rssKiB=sum(resident[p] for p in seen))
+
+
+def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0):
+    require(type(returns) is int and 0<=returns<=10 and not (cross and returns),'invalid exterior route')
+    restart=bool(restart or cross or returns)
     wasm=ROOT/'build/post/oblivion.wasm'
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
@@ -66,6 +87,21 @@ def check(image,chrome,key,preview=False,restart=False,cross=False):
     with open_source(image,image=True) as source:
         routes=server_routes(source,path,checkpoint,preview)
         first=None
+        rss={}
+        browser=None
+        def launched(launch,pid):
+            nonlocal browser
+            if launch:
+                browser=pid
+
+        def progress(stage,frame,mq,status):
+            if returns and browser and stage and status==2:
+                listing=subprocess.check_output(['ps','-Ao','pid=,ppid=,rss='],text=True)
+                rss[frame]=process_tree_rss(browser,listing)
+                print('residency',frame,rss[frame],flush=True)
+            else:
+                print('scene',stage,frame,mq,status,flush=True)
+
         def reboot(raw,_sizes):
             nonlocal first
             data=json.loads(raw)
@@ -79,26 +115,34 @@ def check(image,chrome,key,preview=False,restart=False,cross=False):
             profile=json.loads(routes['/profile'][1]())
             profile['restart']=True
             profile['cross']=cross
+            profile['returns']=returns
             del profile['path']
             routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
-        raw,_=check_browser(wasm,chrome,routes=routes,expected=None,timeout=600,autoplay=True,
+        raw,_=check_browser(wasm,chrome,routes=routes,expected=None,timeout=600+returns*90,autoplay=True,
                             restart=reboot if restart else None,
-                            progress=lambda *a:print('scene',*a,flush=True),max_result_bytes=2500000)
+                            progress=progress,max_result_bytes=2500000,on_launch=launched if returns else None)
     data=json.loads(raw)
     require('error' not in data,raw[:1700])
     if preview:
-        name='exterior-water.png' if cross else 'exterior-restart.png' if restart else 'exterior-preview.png'
+        name='exterior-returns.png' if returns else 'exterior-water.png' if cross else 'exterior-restart.png' if restart else 'exterior-preview.png'
         (ROOT/'build'/name).write_bytes(base64.b64decode(data.pop('preview'),validate=True))
     require(digest(wasm)==sha,'build changed during capture')
+    if returns:
+        samples=data['leg']['crossing']['samples']
+        require(set(rss)=={row['n'] for row in samples},'missing Chrome memory samples')
+        for row in samples:
+            row.update(rss[row['n']])
     if restart:
-        return dict(exit=first,reload=verify_reload(data,first,cross))
+        return dict(exit=first,reload=verify_reload(data,first,cross,returns))
     return verify(data,sha,info['build'])
 
 
-def check_images(data,step,restart=False,cross=False):
+def check_images(data,step,restart=False,cross=False,returns=0):
     origin=data['origin']
     ticks=[86 if restart else 1,origin+100,origin+step['down'],origin+step['up'],origin+step['end']]
-    if cross:
+    if returns:
+        ticks.extend(origin+d['hud']+40 for d in data['leg']['crossing']['doors'])
+    if cross or returns:
         ticks.append(origin+data['leg']['crossing']['end'])
     images=data['images']
     require(data['frames']==ticks[-1] and [r['frame'] for r in images]==ticks and
@@ -194,14 +238,28 @@ def check_water(data,step):
                 peakMs=times[demand.index(max(demand))]/1000,nonempty=sum(x>0 for x in demand))
 
 
-def verify_reload(data,first,cross=False):
+def verify_reload(data,first,cross=False,returns=0):
     leg=data['leg']
-    require(data['entry']==0x45ea00 and data['before']==data['after']==first['after']==[5,13] and
-            data['digests']==first['digests'] and data['sizes']==first['sizes'] and
-            1004 in data['menus'] and 1007 not in data['menus'],'exterior saves changed on restart')
-    size=data['sizes']['autosave.ess']
+    require(data['entry']==0x45ea00 and data['before']==first['after']==[5,13] and
+            1004 in data['menus'] and 1007 not in data['menus'],'wrong exterior restart')
+    size=first['sizes']['autosave.ess']
     opens=[o for o in data['opens'] if o.get('auto') and o['creation']==3 and o['access']==0x80000000]
-    read=check_reads(data['saveIO'],opens,size,False)
+    returned={}
+    io=data['saveIO']
+    if returns:
+        sizes=check_return_saves(returns,data['after'],first['digests'],data['digests'],
+                                 data['rotations'],data['opens'],io)
+        require(sizes[-2:]==[data['sizes'][name] for name in ('autosave.bak','autosave.ess')],
+                'autosave sizes changed on reopen')
+        returned['autosaveBytes']=sizes
+        # Validate the original Continue handle independently of later autosaves.
+        readers={o['result'] for o in opens}
+        events=[e for e in io['events'] if e['handle'] in readers]
+        io=dict(events=events,writes=sum(e['op']=='WriteFile' for e in events))
+    else:
+        require(data['after']==data['before'] and data['digests']==first['digests'] and
+                data['sizes']==first['sizes'],'exterior saves changed on restart')
+    read=check_reads(io,opens,size,False)
     rows=leg['changes']
     notice=leg['notice']
     require(notice['active']==0x1e724 and notice['stage']==20 and
@@ -217,14 +275,23 @@ def verify_reload(data,first,cross=False):
     position=step['positions'][0]
     distance=math.dist(position,first['movement']['positions'][0])
     require(distance<3,'unexpected exterior restart position')
-    timing=check_images(data,step,True,cross)
+    if returns:
+        returned['roundTrips']=check_sewer_returns(leg['crossing'],step,data['frames']-data['origin'],returns)
+        transitions=data['transitions']
+        require(len(transitions)==2*returns and
+                sum(t['bytes'] for t in transitions)+sum(p['bytes'] for p in data['phases'].values())<=data['assets']['received'],
+                'inconsistent door demand')
+        for door,phase in zip(returned['roundTrips']['doors'],transitions):
+            require(phase['first']==door['down'] and phase['last']==door['hud']+40 and phase['ms']>0 and
+                    0<=phase['waitMs']<=phase['ms']+1 and phase['bytes']>=0,'invalid door phase')
+    timing=check_images(data,step,True,cross,returns)
     check_audio(data,True)
     check_phases(data['phases'],[0,data['firstScene'],step['down'],step['end']],
                  data['intervals'],data['assets']['received'],True)
     return dict(mode='Chrome restart, Continue without seeding, 1.0.228',wasmSha256=first['wasmSha256'],
                 autoBytes=read,notice=notice,cell=rows[0]['id'],stage=rows[0]['mq'],amulet=rows[0]['amulet']['count'],
                 distance=round(distance,4),timing=timing,movement=step,
-                **({'travel':check_water(data,step)} if cross else {}),
+                **returned,**({'travel':check_water(data,step)} if cross else {}),
                 **{k:v for k,v in data.items() if k not in ('leg','saveIO','opens','travel')})
 
 
@@ -232,15 +299,16 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-wasm',required=True)
     parser.add_argument('--chrome',required=True)
+    parser.add_argument('--sewer-returns',type=int,choices=range(1,11),default=0,help='restart and repeat the sewer entry and exit')
     parser.add_argument('--cross-water',action='store_true',help='restart and continue across the water toward Vilverin')
     parser.add_argument('--restart',action='store_true',help='restart Chrome and Continue from its new autosave')
     parser.add_argument('--preview',action='store_true')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
-    args.restart |= args.cross_water
-    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water)
+    args.restart |= args.cross_water or bool(args.sewer_returns)
+    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns)
     if args.report:
-        name='exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
+        name='exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
         (REPORT/name).write_text(json.dumps(result,indent=2)+'\n')
     summary=result['reload'] if args.restart else result
     print(json.dumps({k:summary[k] for k in ('timing','phases','music','movement','travel') if k in summary}))

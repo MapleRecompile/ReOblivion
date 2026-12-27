@@ -1,0 +1,278 @@
+{
+  "mode": "Node, simulated display, outdoor autosave Continue, 1.0.228",
+  "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+  "sceneSwaps": 661,
+  "stop": {
+    "reason": "player route collected",
+    "symbol": "@com!IDirect3DDevice9#17.Present",
+    "pc": "0xce0db0",
+    "site": "0x6d22e0"
+  },
+  "movement": {
+    "down": 109,
+    "up": 133,
+    "polls": 24,
+    "end": 153,
+    "forward": 115.153,
+    "drift": 7.913,
+    "positions": [
+      [
+        47073.246,
+        82958.094,
+        294.605
+      ],
+      [
+        47155.129,
+        83039.062,
+        251.834
+      ],
+      [
+        47161,
+        83044.367,
+        249.366
+      ]
+    ]
+  },
+  "notice": {
+    "opened": 86,
+    "active": "0x1e724",
+    "stage": 20,
+    "clicks": [
+      [
+        106,
+        320,
+        326
+      ]
+    ],
+    "click": 106,
+    "closed": 111
+  },
+  "cells": [
+    {
+      "n": 154,
+      "id": 24125,
+      "x": 47161,
+      "y": 83044.3671875,
+      "z": 249.37548828125
+    },
+    {
+      "n": 209,
+      "id": "0x272f2",
+      "x": 3840.48046875,
+      "y": 2044.3311767578125,
+      "z": 6894.6923828125
+    },
+    {
+      "n": 366,
+      "id": 24125,
+      "x": 47073.25,
+      "y": 82958.09375,
+      "z": 294.2025146484375
+    },
+    {
+      "n": 422,
+      "id": "0x272f2",
+      "x": 3840.48046875,
+      "y": 2044.3311767578125,
+      "z": 6894.6923828125
+    },
+    {
+      "n": 478,
+      "id": 24125,
+      "x": 47073.25,
+      "y": 82958.09375,
+      "z": 294.2025146484375
+    }
+  ],
+  "polls": 3,
+  "lastSample": {
+    "n": 521,
+    "id": 24125,
+    "heap": "0x1283750",
+    "reserved": "0x2bce0000",
+    "files": 9,
+    "objects": 3388,
+    "buffers": 1730,
+    "bufferBytes": "0x1793c0c",
+    "shaders": 531,
+    "textures": 1012,
+    "cpuBytes": "0x117be6cc",
+    "targetBytes": "0x890000"
+  },
+  "autosaveBytes": [
+    734568,
+    738127,
+    735205,
+    738837
+  ],
+  "returns": {
+    "count": 2,
+    "doors": [
+      {
+        "id": 41877,
+        "range": 172.05954869009904,
+        "down": 207,
+        "space": [
+          207,
+          208
+        ],
+        "up": 209,
+        "arrival": {
+          "n": 209,
+          "id": "0x272f2",
+          "x": 3840.48046875,
+          "y": 2044.3311767578125,
+          "z": 6894.6923828125
+        },
+        "loading": 210,
+        "hud": 313,
+        "position": [
+          3840.480224609375,
+          2044.3310546875,
+          6891.51953125
+        ]
+      },
+      {
+        "id": "0x4bed7",
+        "range": 31.781820766608778,
+        "down": 364,
+        "space": [
+          364,
+          365
+        ],
+        "up": 366,
+        "arrival": {
+          "n": 366,
+          "id": 24125,
+          "x": 47073.25,
+          "y": 82958.09375,
+          "z": 294.2025146484375
+        },
+        "hud": 369,
+        "position": [
+          47073.25,
+          82958.09375,
+          294.3282165527344
+        ]
+      },
+      {
+        "id": 41877,
+        "range": 58.479517949126524,
+        "down": 420,
+        "space": [
+          420,
+          421
+        ],
+        "up": 422,
+        "arrival": {
+          "n": 422,
+          "id": "0x272f2",
+          "x": 3840.48046875,
+          "y": 2044.3311767578125,
+          "z": 6894.6923828125
+        },
+        "hud": 425,
+        "position": [
+          3840.480224609375,
+          2044.3310546875,
+          6891.5205078125
+        ]
+      },
+      {
+        "id": "0x4bed7",
+        "range": 31.732592084189484,
+        "down": 476,
+        "space": [
+          476,
+          477
+        ],
+        "up": 478,
+        "arrival": {
+          "n": 478,
+          "id": 24125,
+          "x": 47073.25,
+          "y": 82958.09375,
+          "z": 294.2025146484375
+        },
+        "hud": 481,
+        "position": [
+          47073.25,
+          82958.09375,
+          294.3156433105469
+        ]
+      }
+    ],
+    "samples": [
+      {
+        "n": 193,
+        "id": 24125,
+        "heap": "0x1055870",
+        "reserved": "0x2a2d3000",
+        "files": 9,
+        "objects": 2850,
+        "buffers": 1297,
+        "bufferBytes": "0x167a8a8",
+        "shaders": 531,
+        "textures": 905,
+        "cpuBytes": "0xfc9b458",
+        "targetBytes": "0x890000"
+      },
+      {
+        "n": 353,
+        "id": "0x272f2",
+        "heap": "0x127bf60",
+        "reserved": "0x2b6e7000",
+        "files": 9,
+        "objects": 3371,
+        "buffers": 1724,
+        "bufferBytes": "0x16e4600",
+        "shaders": 531,
+        "textures": 998,
+        "cpuBytes": "0x11153b28",
+        "targetBytes": "0x810000"
+      },
+      {
+        "n": 409,
+        "id": 24125,
+        "heap": "0x12828b0",
+        "reserved": "0x2bcef000",
+        "files": 9,
+        "objects": 3391,
+        "buffers": 1730,
+        "bufferBytes": "0x1792d6c",
+        "shaders": 531,
+        "textures": 1012,
+        "cpuBytes": "0x117be6cc",
+        "targetBytes": "0x890000"
+      },
+      {
+        "n": 465,
+        "id": "0x272f2",
+        "heap": "0x127c210",
+        "reserved": "0x2b586000",
+        "files": 9,
+        "objects": 3375,
+        "buffers": 1726,
+        "bufferBytes": "0x16e48b0",
+        "shaders": 531,
+        "textures": 996,
+        "cpuBytes": "0x10fa9080",
+        "targetBytes": "0x810000"
+      },
+      {
+        "n": 521,
+        "id": 24125,
+        "heap": "0x1283750",
+        "reserved": "0x2bce0000",
+        "files": 9,
+        "objects": 3388,
+        "buffers": 1730,
+        "bufferBytes": "0x1793c0c",
+        "shaders": 531,
+        "textures": 1012,
+        "cpuBytes": "0x117be6cc",
+        "targetBytes": "0x890000"
+      }
+    ]
+  }
+}

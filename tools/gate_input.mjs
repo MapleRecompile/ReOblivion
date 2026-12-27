@@ -93,7 +93,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     if (detour?.record.meeting && (guest[keyboard+29]&128)) detour.record.meeting.control.push(elapsed);
     if (detour?.record.meeting && (guest[keyboard+57]&128)) detour.record.meeting.polls.push(elapsed);
     if (guest[keyboard+18]&128) detour?.record.jumps?.at(-1)?.polls.push(elapsed);
-    const door=detour?.record.exit??detour?.record.hatch??detour?.record.door;
+    const door=detour?.record.crossing?.doors?.at(-1)??detour?.record.exit??detour?.record.hatch??detour?.record.door;
     if (door?.space && (guest[keyboard+57]&128)) door.space.push(elapsed);
     if (detour?.record.logs && guest[keyboard+57]&128) {
       const action=detour.record.chest?.down?detour.record.chest:detour.record.logs;

@@ -1,6 +1,6 @@
 // Node diagnostic only. Check the allocation/retry protocol without a GPU.
 // Keep presentation opt-in so ordinary traces stop at the first Present.
-export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell,sceneSwaps,fromCavern=false,fromSubterrane=false,fromSanctum=false,fromSewer=false,cross=false,leavingSewer}={}) {
+export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell,sceneSwaps,fromCavern=false,fromSubterrane=false,fromSanctum=false,fromSewer=false,cross=false,returning=false,leavingSewer}={}) {
   let waiting=false,bytes;
   const surfaces=new WeakSet();
   let previousFog,exteriorSky=false;
@@ -55,10 +55,14 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
       // Only allow the exit and, on the longer route, the two adjacent cells.
       const travel=fromSewer && leavingSewer?.();
       const outside=travel && (cell===0x5e3d || cross && (cell===0x5e3e || cell===0x5e1f));
-      if (!outside) exteriorSky=false;
-      if (outside && exteriorSky && !offscreen && flags===7 && color===0xff7f7f7f && z===1 && stencil===0)
+      // At the return door the guest has switched cells but the outdoor
+      // pass can still clear depth. Its weather RGB may change between
+      // passes. Retire this allowance on the first interior fog clear.
+      const finishingSky=returning && travel && cell===0x272f2 && exteriorSky;
+      if (!outside && !finishingSky) exteriorSky=false;
+      if ((outside || finishingSky) && exteriorSky && !offscreen && flags===7 && color===0xff7f7f7f && z===1 && stencil===0)
         return 0;
-      const sky=outside && Number.isInteger(color) && color>=0 && color<=0xffffff;
+      const sky=(outside || finishingSky && color!==fog) && Number.isInteger(color) && color>=0 && color<=0xffffff;
       const sourceFog=outside?0x223129:cell===0x272f2?(fromSewer?0x121b1b:0x131c1c):cell===0x22282 && fromSanctum?0x121b1b:cell===0x22288?(fromSubterrane?0x121b1b:0x171814):cell===0x380bd?(fromCavern?0x121b1b:0x181a15):cell===0x22ff6?0x121b1b:undefined;
       if (world && offscreen && surfaces.has(offscreen.texture)) {
         const {layout}=offscreen.texture;

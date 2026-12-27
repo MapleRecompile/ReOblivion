@@ -139,12 +139,79 @@ def check_water_route(route,step,last):
             'incomplete outdoor travel')
 
 
-def crossing(trace,previous):
+def check_sewer_returns(route,step,last,count):
+    require(type(count) is int and 1<=count<=10 and route['count']==count and
+            len(route['doors'])==2*count and len(route['samples'])==len(route['cells'])==2*count+1,
+            'incomplete door sequence')
+    cells=[0x5e3d]+[0x272f2,0x5e3d]*count
+    require([number(row['id']) for row in route['cells']]==cells and
+            [number(row['id']) for row in route['samples']]==cells,'unexpected cell order')
+    start=step['end']
+    require(route['cells'][0]['n']==start+1 and route['samples'][0]['n']==start+40,
+            'missing baseline after outdoor walk')
+    for i,door in enumerate(route['doors']):
+        expected=(0xa395,0x4bed7)[i%2]
+        landing=([3840.48,2044.33,6894.69],[47073.25,82958.09,294.20])[i%2]
+        activation(door,expected,limit=180 if expected==0xa395 else 140)
+        arrival=door['arrival']
+        require(start+48<=door['down']<arrival['n']<=door['hud'] and
+                (door['down']<door['loading']<door['hud'] if 'loading' in door else
+                 door['hud']>=arrival['n']+3) and
+                arrival==route['cells'][i+1] and math.dist([arrival[k] for k in 'xyz'],landing)<3 and
+                route['samples'][i+1]['n']==door['hud']+40,'wrong door landing or load')
+        start=door['hud']
+    require(last==route['end']==start+60,'incomplete final exterior')
+    return dict(count=count,doors=route['doors'],samples=route['samples'])
+
+
+def check_return_saves(count,after,old,new,rotations,opens,io):
+    """The game rotates autosave for every door, including hot returns."""
+    total=2*count
+    require(after==[5+total,13] and all(old[k]==new[k] for k in ('quicksave.ess','quicksave.bak'))
+            and new['autosave.ess']!=new['autosave.bak']
+            and all(new[k] not in old.values() for k in ('autosave.ess','autosave.bak')),
+            'unexpected sewer save generations')
+    moves=[r for r in rotations if r['op']=='move']
+    require(len(moves)==total and all(r['auto'] and r['backup'] and r['result']==1 for r in moves)
+            and all(a['swap']<b['swap'] for a,b in zip(moves,moves[1:])),
+            'missing automatic backup')
+    writers={o['result']:o['swap'] for o in opens if o.get('auto') and number(o['access'])==0xc0000000
+             and number(o['result'])!=0xffffffff}
+    require(list(writers.values())==[r['swap'] for r in moves],'missing autosave handles')
+    sizes=[]
+    closed=set()
+    written=accepted=0
+    for e in io['events']:
+        handle=e['handle']
+        if e['op']=='CloseHandle' and handle in writers:
+            require(e['result']==1 and len(sizes)==len(closed)+1 and handle not in closed,
+                    'incomplete autosave close')
+            closed.add(handle)
+        if e['op']!='WriteFile':
+            continue
+        at,n=number(e['at']),number(e['bytes'])
+        require(handle in writers and handle not in closed and not e['quick'] and e['result']==1
+                and n>0 and n==number(e['requested']) and writers[handle]==moves[len(closed)]['swap'],
+                'unexpected save write')
+        if len(sizes)==len(closed):
+            require(at==0 and e.get('tes4Signature'),'missing autosave header')
+            sizes.append(0)
+        require(0<=at<=sizes[-1],'autosave write gap')
+        sizes[-1]=max(sizes[-1],at+n)
+        written+=1
+        accepted+=n
+    require(len(closed)==total and written==io['writes'] and accepted==number(io['accepted']),
+            'incomplete autosave sequence')
+    return sizes
+
+
+def crossing(trace,previous,returns=0):
     """Preserve partial measurements if the guest reaches a new call site."""
     b,stop=trace['build'],trace['stop']
     require(b['wasmSha256']==previous['wasmSha256'] and
-            b['saveProbe']==dict(before=[5,13],after=[5,13],recovered=0) and
-            b['saveDigests']==previous['saveDigests'] and not b.get('saveIO',{}).get('writes'),
+            b['saveProbe']['before']==[5,13] and not b['saveProbe']['recovered'] and
+            (returns or (b['saveProbe']['after']==[5,13] and b['saveDigests']==previous['saveDigests']
+                         and not b.get('saveIO',{}).get('writes'))),
             'outdoor checkpoint changed on Continue')
     result=dict(mode='Node, simulated display, outdoor autosave Continue, 1.0.228',
                 wasmSha256=b['wasmSha256'],sceneSwaps=b.get('sceneSwaps'),
@@ -163,6 +230,14 @@ def crossing(trace,previous):
     cells=route['cells']
     result.update(movement=step,notice=notice,cells=cells,polls=len(route['polls']),
                   lastSample=route['samples'][-1] if route['samples'] else None)
+    if returns:
+        if complete:
+            result['autosaveBytes']=check_return_saves(returns,b['saveProbe']['after'],previous['saveDigests'],
+                b['saveDigests'],b['saveRotation'],b['saveOpens'],b['saveIO'])
+            require(result['autosaveBytes'][-1]==number(next(s['bytes'] for s in b['slots'] if not s['quick'])),
+                    'unexpected final autosave size')
+            result['returns']=check_sewer_returns(route,step,b['sceneSwaps']-b['quest']['controlsAt'],returns)
+        return result
     if 'start' in route:
         start=route['start']['n']
         require(start==step['end']+8 and number(route['start']['id'])==0x5e3d,'wrong start')
@@ -182,13 +257,14 @@ def crossing(trace,previous):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-gate',action='store_true')
+    parser.add_argument('--sewer-returns',type=int,choices=range(1,11),default=0,help='walk back through both sewer doors after Continue')
     parser.add_argument('--cross-water',action='store_true',help='Continue the new outdoor autosave and walk toward Vilverin')
     parser.add_argument('--from-wasm',help='source checkpoint Wasm SHA-256')
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--repeat',action='store_true',help='write the independent demand trace separately')
     args=parser.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
-    require(not (args.repeat and args.cross_water),'choose either --repeat or --cross-water')
+    require(sum(map(bool,(args.repeat,args.cross_water,args.sewer_returns)))<=1,'choose one exterior route')
     path=escape_path(os.environ['REOBLIVION_IMAGE'])
     key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
     with TemporaryDirectory(prefix='reoblivion-exterior-') as work:
@@ -196,13 +272,13 @@ def main():
         trace=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_sanctum=True,
                   from_key=True,from_sewer=True,escape=path,leave_sewer=True)
         report=boundary(trace)
-        if args.cross_water:
+        if args.cross_water or args.sewer_returns:
             require('movement' in report,'crossing needs a completed sewer exit')
             trace_before=trace['build']
-            trace=run(work,True,REPORT if args.report else None,cross_water=True)
-            report=crossing(trace,trace_before)
+            trace=run(work,True,REPORT if args.report else None,cross_water=args.cross_water,sewer_returns=args.sewer_returns)
+            report=crossing(trace,trace_before,args.sewer_returns)
     if args.report:
-        name='water' if args.cross_water else 'repeat' if args.repeat else 'boundary'
+        name='returns' if args.sewer_returns else 'water' if args.cross_water else 'repeat' if args.repeat else 'boundary'
         (REPORT/f'passage-exterior-{name}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps({k:v for k,v in report.items() if k!='doorRanges'}))
     if trace['stop']['reason']!='player route collected' or 'movement' not in report:

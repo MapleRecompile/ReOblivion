@@ -50,9 +50,9 @@ def passage(leg,path):
                 secretWall=steps[3]['n'],corridor=steps[4]['n'])
 
 
-def activation(action,reference):
+def activation(action,reference,*,limit=140):
     require(action and number(action['id'])==reference and action['up']==action['down']+2 and
-            action['space']==[action['down'],action['down']+1] and 0<action['range']<140,
+            action['space']==[action['down'],action['down']+1] and 0<action['range']<limit,
             'invalid sewer door input')
     return dict(id=f'0x{reference:08X}',down=action['down'],range=round(action['range'],2))
 

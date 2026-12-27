@@ -187,3 +187,18 @@ test('only the confirmed exterior destination accepts weather clears',()=>{
   assert.throws(()=>target.clear(1,0x607599,1,0),/unexpected frame/);
   gpu.destroy();
 });
+
+test('a sewer return can finish clearing outdoor depth only until the first indoor fog',()=>{
+  let cell=0x5e3d;
+  const {target}=mockDisplay({world:true,fromSewer:true,returning:true,currentCell:()=>cell,leavingSewer:()=>true});
+  const gpu=target.createRenderTexture({levels:[{w:640,h:480}],opaque:false});
+  const surface={texture:gpu.texture,mip:0,width:640,height:480,opaque:false};
+  target.clear(1,0x628ab6,1,0);
+  cell=0x272f2;
+  assert.equal(target.clear(2,0x628ab6,1,0,surface),0);
+  assert.equal(target.clear(6,0x628bb6,1,0),0);
+  assert.throws(()=>target.clear(2,0x1000000,1,0,surface),/unexpected frame/);
+  target.clear(1,0x223129,1,0);
+  assert.throws(()=>target.clear(2,0x628ab6,1,0,surface),/unexpected frame/);
+  gpu.destroy();
+});

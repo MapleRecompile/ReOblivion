@@ -32,7 +32,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   const player=controls?.playerRoute({resume,quick,action});
   // Continuing outside still has a black loading fade at the first swap.
   // Compare the first player sample and all subsequent checkpoints instead.
-  const sequence=sceneSequence(device,dialogue?8240:exterior?.cross?2800:exterior?1024:player?480:120,2,true,exterior?.restart?86:1);
+  const sequence=sceneSequence(device,dialogue || exterior?.returns?8240:exterior?.cross?2800:exterior?1024:player?480:120,2,true,exterior?.restart?86:1);
   const pending=new Set(),times=[];
   const tracked={...mount,readAt(...args) {
     const read=mount.readAt(...args);
@@ -53,7 +53,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     rt.attachDisplay(target);
     const mem=new DataView(rt.guest.buffer,rt.guest.byteOffset,rt.guest.byteLength);
     const word=at=>mem.getUint32(at,true);
-    const observe=saveTrace(trace,rt.guest,word),bound=mainMenuRun(rt.guest,heap);
+    const observe=saveTrace(trace,rt.guest,word,exterior?.returns),bound=mainMenuRun(rt.guest,heap);
     const {drawIndexed,drawProgrammable,present,readTarget}=target;
     let menu=0,draws=0,programs=0,scene=false,loading=false,swapped=false,presents=0;
     const previews=[];
@@ -78,7 +78,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     target.present=()=>{
       const status=present();
       if (status) return status;
-      if (++presents>(dialogue?9000:exterior?.cross?3400:1024)) throw Error('scene presentation limit');
+      if (++presents>(dialogue || exterior?.returns?9000:exterior?.cross?3400:1024)) throw Error('scene presentation limit');
       if (exterior?.restart && !scene && presents%50===0) exterior.progress(presents,true);
       if (scene) {
         const frame=++trace.sceneSwaps;

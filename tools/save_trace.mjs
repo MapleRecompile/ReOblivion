@@ -2,7 +2,7 @@ import {saveLeaf} from '../web/vfs/profile.mjs';
 
 // Observe completed calls only. The Win32 byte count, the file cursor and
 // the allocator's capacity are different, especially on a header rewrite.
-export function saveTrace(build,guest,word) {
+export function saveTrace(build,guest,word,roundTrips=0) {
   const handles=new Map(),signature=new TextEncoder().encode('TES4SAVEGAME');
   return ({symbol,esp,eax,handled})=>{
     if (!handled) return;
@@ -15,7 +15,7 @@ export function saveTrace(build,guest,word) {
       if (!source) return;
       const move=symbol==='kernel32.dll!MoveFileA';
       const events=build.saveRotation??=[];
-      if (events.length<32) events.push({swap:build.sceneSwaps,op:move?'move':'delete',
+      if (events.length<32+4*roundTrips) events.push({swap:build.sceneSwaps,op:move?'move':'delete',
         auto:source==='autosave.ess',quick:source==='quicksave.ess',
         backup:move && source.endsWith('.ess') && leaf(word(esp+8))===source.slice(0,-4)+'.bak',result:eax});
       return;
@@ -32,7 +32,7 @@ export function saveTrace(build,guest,word) {
       if (!leaf) return;
       const opens=build.saveOpens??=[];
       const quick=/^quicksave\.ess$/i.test(leaf);
-      if (opens.length<32) opens.push({swap:build.sceneSwaps,extension:leaf.slice(-3),quick,auto:/^autosave\.ess$/i.test(leaf),
+      if (opens.length<32+6*roundTrips) opens.push({swap:build.sceneSwaps,extension:leaf.slice(-3),quick,auto:/^autosave\.ess$/i.test(leaf),
         access:word(esp+8),creation:word(esp+20),result:eax});
       if ((eax>>>0)!==0xffffffff) handles.set(eax,{pos:0,quick});
       return;
@@ -66,6 +66,6 @@ export function saveTrace(build,guest,word) {
         break;
       default: return;
     }
-    if (log.events.length<128) log.events.push({...event,op:symbol.split('!')[1]});
+    if (log.events.length<128+32*roundTrips) log.events.push({...event,op:symbol.split('!')[1]});
   };
 }

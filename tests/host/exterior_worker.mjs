@@ -5,20 +5,24 @@ import {openSaveStore} from '../../web/vfs/save_store.mjs';
 import {display} from '../../web/gpu/display.mjs';
 import {probeGraphics} from '../../web/gpu/probe.mjs';
 import {shaderCompiler} from '../../web/gpu/shaders.mjs';
+import {trackDisplayMemory} from './scene_memory.mjs';
+import {sewerReturns} from '../../tools/exterior_return.mjs';
 import {crossWater} from '../../tools/exterior_walk.mjs';
 import {escapeWalk} from '../../tools/escape_input.mjs';
 import {testPlugin} from './test_plugin.mjs';
 import {saveScene} from './save_scene.mjs';
 import '/vendor/d9wg.js';
 
-function gate(path,source,restart=false,cross=false) {
+function gate(path,source,restart=false,cross=false,returns=0,memory) {
   let waited=0;
   const snapshots=new Map();
   const store='exterior-acceptance';
   let firstScene,context;
-  const detour=escapeWalk(path,true,false,()=>firstScene!==undefined,restart,cross?crossWater():undefined),leg=detour.record;
+  const checks=[];
+  const extension=returns?sewerReturns(returns):cross?crossWater():undefined;
+  const detour=escapeWalk(path,true,false,()=>firstScene!==undefined,restart,extension),leg=detour.record;
   return {
-    restart,cross,
+    restart,cross,returns,
     options:restart?{detour}:{passage:true,restoreDungeon:true,fromSanctum:true,fromSewer:true,detour},
     async open(plan) {
       context=plan;
@@ -50,8 +54,13 @@ function gate(path,source,restart=false,cross=false) {
     wait(ms) {waited+=ms;},
     checkpoint(n,programs,frame) {
       snapshots.set(frame,{received:source.stats().received,waited});
+      if (returns && n===(leg.crossing?.doors.at(-1)?.hud??leg.exterior?.end)+40) {
+        snapshots.get(frame).gpu=memory();
+        checks.push(fetch('/progress',{method:'POST',body:'1 '+n+' 100 2'}));
+      }
       if (n>leg.hud && (!restart || n>100) && programs>1) firstScene??=n;
-      return n===100 || n===firstScene+8 || n===firstScene+32 || cross && n===firstScene+52;
+      return n===100 || n===firstScene+8 || n===firstScene+32 ||
+        !!extension && n===firstScene+52 || !!returns && n===leg.crossing?.doors.at(-1)?.hud+40;
     },
     progress(frame,loading=false) {
       fetch('/progress',{method:'POST',body:(loading?'0 ':'1 ')+frame+' '+(leg.changes.at(-1)?.mq??0)+' '+Number(leg.hud!==undefined)});
@@ -64,6 +73,10 @@ function gate(path,source,restart=false,cross=false) {
           waitMs:Math.round(end.waited-start.waited),bytes:end.received-start.received};
       }
       const step=leg.exterior;
+      if (returns) {
+        await Promise.all(checks);
+        for (const sample of leg.crossing.samples) sample.gpu=snapshots.get(origin+sample.n).gpu;
+      }
       function travel() {
         const {start:{n:a},end:b}=leg.crossing;
         const demand=[],intervals=[];
@@ -88,6 +101,7 @@ function gate(path,source,restart=false,cross=false) {
           {loading:phase(leg.click,leg.hud),scene:phase(leg.hud,firstScene)}),
           settle:phase(firstScene,step.down),walk:phase(step.down,step.end)},
         ...(cross?{travel:travel()}:{}),
+        ...(returns?{rotations:trace.saveRotation,transitions:leg.crossing.doors.map(d=>phase(d.down,d.hud+40))}:{}),
         images:rows.filter(r=>r.checked),intervals:times.slice(start+1,origin+step.end).map((t,i)=>Math.round((t-times[start+i])*1000)),
         plays:audio.filter(e=>e.type==='play' && e.active && e.volume>-10000).map(({n,frames,channels,rate,loop})=>({n,frames,channels,rate,loop}))};
     }
@@ -98,11 +112,12 @@ async function run(graphics,device) {
   const [config,{instance}]=await Promise.all([fetch('/profile').then(r=>r.json()),
     WebAssembly.instantiateStreaming(fetch('/probe.wasm'),{})]);
   const canvas=new OffscreenCanvas(1,1),target=display(device,canvas,{batch:true});
+  const memory=config.returns?trackDisplayMemory(target):undefined;
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const source=assets(config.files),plugin=testPlugin();
   const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
   const result=await saveScene(instance.exports,{...config,restored:true,player:true,gate:true},
-    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart,config.cross));
+    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart,config.cross,config.returns,memory));
   if (config.preview) {
     const rgba=await target.readTarget({texture:target.colorTexture(),width:640,height:480,mip:0});
     for (let i=0;i<rgba.length;i+=4) {

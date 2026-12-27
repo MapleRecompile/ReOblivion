@@ -29,7 +29,7 @@ def execute(work, command, *, expect=None):
     return result.stdout
 
 
-def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90, restart=None, max_result_bytes=4096, visible=False, progress=None, autoplay=False):
+def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90, restart=None, max_result_bytes=4096, visible=False, progress=None, autoplay=False, on_launch=None):
     # Streaming compilation avoids giant inline scripts and synchronous
     # WebAssembly.Module on Chrome's main thread. Only expose the chosen file.
     done=threading.Event()
@@ -142,6 +142,8 @@ await fetch("/result",{method:"POST",body:result});
                         '--user-data-dir='+work+'/chrome',origin+'/'],stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL) as process:
                     try:
+                        if on_launch:
+                            on_launch(launch,process.pid)
                         finished=done.wait(timeout)
                         require(not rejected, f'browser result exceeds {max_result_bytes} bytes: {rejected}')
                         require(finished and len(events)==1 and (expected is None or events==[expected]),

@@ -180,12 +180,15 @@ if (restoreExterior && (!passage || !resume || restoreDungeon || walk || retreat
   throw Error('--restore-exterior requires an independent passage Continue');
 const leaveSewer=process.argv.includes('--leave-sewer');
 const cross=process.argv.includes('--cross-water');
-if (cross && !restoreExterior) throw Error('--cross-water needs --restore-exterior');
+const returns=process.argv.includes('--sewer-returns')?Number(process.argv[process.argv.indexOf('--sewer-returns')+1]):0;
+if (process.argv.includes('--sewer-returns') && (!returns || cross)) throw Error('invalid return mode');
+if ((cross || returns) && !restoreExterior) throw Error('outdoor travel needs --restore-exterior');
 const saveGate=process.argv.includes('--save-gate');
 if (saveGate && (leaveSewer || restoreExterior)) throw Error('save before leaving the sewer');
 const escapeWalk=restoreExterior || leaveSewer || saveGate || process.argv.includes('--escape-walk')?
   (await import('./escape_input.mjs')).escapeWalk(restoreExterior?null:JSON.parse(process.env.REOBLIVION_ESCAPE_PATH),
     leaveSewer,saveGate,restoreExterior?n=>n>100:undefined,restoreExterior,
+    returns?(await import('./exterior_return.mjs')).sewerReturns(returns):
     cross?(await import('./exterior_walk.mjs')).crossWater():undefined):null;
 if (escapeWalk && !fromSewer && !restoreExterior) throw Error('escape needs the ladder checkpoint');
 if (escapeWalk) build.escape=escapeWalk.record;
@@ -266,7 +269,7 @@ if (quick && !(player && saveProbe)) throw Error('--trace-quicksave needs --trac
 if (player && !traceDone) throw Error('--trace-player needs --trace-done');
 if (player) {build.player=player.samples;build.playerPolls=player.polls;build.quest=player.quest;}
 if (gate?.passage) build.passage=gate.passage;
-const sceneLimit=cross?2800:escort?Math.max(gate.end,amulet?.duration??0)+240:player?480:120;
+const sceneLimit=returns?7000:cross?2800:escort?Math.max(gate.end,amulet?.duration??0)+240:player?480:120;
 const traceRace=traceDone || process.argv.includes('--trace-race');
 if (traceRace && !followScene) throw Error('--trace-race needs --follow-scene');
 if (resume && !saveProbe?.saves.list().length) throw Error('Continue needs an existing save probe');
@@ -312,7 +315,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
     return cell && readWord(cell+12);
   }:undefined;
   const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell,sceneSwaps:()=>build.sceneSwaps,
-    cross,leavingSewer:()=>restoreExterior || leaveSewer && !!escapeWalk.record.result,fromCavern,fromSubterrane,fromSanctum,fromSewer:fromSewer || restoreExterior});
+    cross,returning:!!returns,leavingSewer:()=>restoreExterior || leaveSewer && !!escapeWalk.record.result,fromCavern,fromSubterrane,fromSanctum,fromSewer:fromSewer || restoreExterior});
   if (forms) {
     build.testPlugin=plugin.name;
     build.presents=0;
@@ -346,7 +349,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
         build.firstDepthOnly??={site:readWord(sp),count:readWord(sp+8),flags,color,z,stencil,
           offscreen:!!surface,rect:rect?[0,4,8,12].map(i=>readWord(rect+i)):null};
       }
-      if (leaveSewer && escapeWalk.record.result) {
+      if (returns || leaveSewer && escapeWalk.record.result) {
         const id=currentCell();
         const item={id,flags,color,offscreen:!!surface,swap:build.sceneSwaps};
         build.escape.lastClear=item;
@@ -631,7 +634,7 @@ function traceTexture(r) {
   if (log.length===32) log.shift();
   log.push(event);
 }
-const traceSave=traceDone?saveTrace(build,runtime.guest,readWord):null;
+const traceSave=traceDone?saveTrace(build,runtime.guest,readWord,returns):null;
 let stop,initialCalls,replayStrip;
 let sliceLimit=forms?45000:8192;
 for (let slice=0;slice<sliceLimit;slice++) {

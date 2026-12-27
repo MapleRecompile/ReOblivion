@@ -304,3 +304,62 @@ class Escape(unittest.TestCase):
             bad['travel'][key]=value
             with self.assertRaises(ValueError):
                 check_water(bad,step)
+
+    def test_return_requires_each_xtel_hud_and_correct_target(self):
+        from tools.trace_exterior import check_sewer_returns
+        cells=[dict(n=154,id=0x5e3d),dict(n=206,id=0x272f2,x=3840,y=2044,z=6895),
+               dict(n=297,id=0x5e3d,x=47073,y=82958,z=294)]
+        doors=[dict(id=ref,down=n,up=n+2,range=90,space=[n,n+1],arrival=cells[i+1].copy(),loading=n+3,hud=h)
+               for i,(n,h,ref) in enumerate([(204,247,0xa395),(295,420,0x4bed7)])]
+        route=dict(count=1,cells=cells,doors=doors,end=480,
+                   samples=[dict(n=n,id=c['id']) for c,n in zip(cells,[193,287,460])])
+        self.assertEqual(check_sewer_returns(route,dict(end=153),480,1)['count'],1)
+        del doors[1]['loading']
+        self.assertEqual(check_sewer_returns(route,dict(end=153),480,1)['count'],1)
+        doors[1]['hud']=299
+        route['samples'][2]['n']=339
+        route['end']=359
+        with self.assertRaises(ValueError):
+            check_sewer_returns(route,dict(end=153),359,1)
+        doors[1]['hud']=420
+        route['samples'][2]['n']=460
+        route['end']=480
+        for key,value in [('id',0x4bed7),('down',154),('space',[204]),('loading',250),('hud',250),
+                          ('arrival',cells[1]|dict(z=6800))]:
+            bad=deepcopy(route)
+            bad['doors'][0][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                check_sewer_returns(bad,dict(end=153),480,1)
+        with self.assertRaises(ValueError):
+            check_sewer_returns(route,dict(end=153),480,2)
+
+    def test_hot_door_autosaves_are_separate_from_continued_and_quick_saves(self):
+        from tools.trace_exterior import check_return_saves
+        old={'quicksave.ess':'q','quicksave.bak':'b','autosave.ess':'a','autosave.bak':'z'}
+        new=old|{'autosave.ess':'outside','autosave.bak':'inside'}
+        moves=[dict(op='move',auto=True,backup=True,result=1,swap=n) for n in (20,50)]
+        opens=[dict(auto=True,access='0xc0000000',result=i,swap=r['swap']) for i,r in enumerate(moves)]
+        events=[]
+        for i in range(2):
+            write=dict(op='WriteFile',result=1,quick=False,handle=i)
+            events.extend([dict(write,at=0,tes4Signature=True,bytes=100+i,requested=100+i),
+                           dict(write,at=10,bytes=8,requested=8),dict(handle=i,op='CloseHandle',result=1)])
+        io=dict(events=events,writes=4,accepted=217)
+        args=[1,[7,13],old,new,moves,opens,io]
+        self.assertEqual(check_return_saves(*args),[100,101])
+        for i,replacement in [(1,[6,13]),(3,new|{'quicksave.ess':'changed'}),(4,moves[:1]),
+                              (5,opens[1:]),(6,io|{'events':events[:-1]})]:
+            with self.subTest(i=i),self.assertRaises(ValueError):
+                check_return_saves(*args[:i],replacement,*args[i+1:])
+        for k,v in [('quick',True),('at',101),('bytes',0),('handle',1)]:
+            change=deepcopy(io)
+            change['events'][1][k]=v
+            with self.subTest(k=k),self.assertRaises(ValueError):
+                check_return_saves(*args[:-1],change)
+
+    def test_browser_rss_includes_only_the_disposable_chrome_subtree(self):
+        from tools.accept_exterior import process_tree_rss
+        listing='   7 1 300\n  13  12   100\n 12 7 150\n  14 7 25\n 35 1 5000\n'
+        self.assertEqual(process_tree_rss(7,listing),dict(rssKiB=575,processes=4))
+        with self.assertRaises(ValueError):
+            process_tree_rss(999,listing)
