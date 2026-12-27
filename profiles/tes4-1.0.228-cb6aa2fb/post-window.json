@@ -1970,5 +1970,10 @@
     "kind": "sequence-poses",
     "sourceRva": "0x00315877",
     "evidence": "After the controller ID matches, 00715877 requests a pose interpolator from slot 36, then passes it to 00714C80. The same seven controller tables already provide the sequence binding methods. NiTransformController constructs a 56-byte NiTransformInterpolator using the live local transform."
+  },
+  {
+    "kind": "pose-values",
+    "sourceRva": "0x003DDA7E",
+    "evidence": "Visibility, texture transform, flip and gravity pose factories read one scalar through the owning controller before constructing a constant interpolator. The texture transform getter accepts five components."
   }
 ]

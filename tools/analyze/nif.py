@@ -2194,3 +2194,17 @@ def sequence_poses(image,row,ins):
         ('fld','dword ptr [esi + 0x148]'),('add','esi, 0x13c'),('push','0x38'),('call','0x401ea0'),
         ('call','0x776010'),('ret','4')],'bad local transform pose')
     return sorted(methods)
+
+
+def pose_values(image,row,ins):
+    require(int(row['sourceRva'],16)==0x3dda7e and
+            [ins(p) for p in (0x3dda7e,0x3ddaa4,0x3bbb1e,0x3bbb44,0x412177,0x412191)]==[
+        ('call','dword ptr [eax + 0xa8]'),('call','0x787fc0'),('call','dword ptr [eax + 0xa8]'),
+        ('call','0x75ee40'),('call','dword ptr [eax + 0xac]'),('call','0x75ee40')],
+        'bad pose value call')
+    getters=[word(image.data,t+slot) for t,slot in
+             ((0x642230,168),(0x642518,168),(0x63f128,168),(0x648e08,172))]
+    require(getters==[0x774910,0x777270,0x73dfe0,0x7aaa50] and
+            [word(image.data,0x377338+4*i) for i in range(5)]==
+            [0x7772ad,0x7772cb,0x7772e9,0x7772f9,0x777318],'bad controller values')
+    return sorted(p-BASE for p in getters)

@@ -2780,7 +2780,8 @@ class Evidence(unittest.TestCase):
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='sequence-poses')
-        spans=[(0x315853,0x31588a),(0x2ffb08,0x2ffb0e),(0x329cd4,0x329cda),(0x374b98,0x374b9e),(0x3775ea,0x3775f0),(0x36521b,0x365221),(0x3aaa78,0x3aaa7e),(0x33e740,0x33e746)]
+        spans=[(0x315853,0x31588a),(0x2ffb08,0x2ffb0e),(0x329cd4,0x329cda),(0x374b98,0x374b9e),
+               (0x3775ea,0x3775f0),(0x36521b,0x365221),(0x3aaa78,0x3aaa7e),(0x33e740,0x33e746)]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
@@ -2788,6 +2789,25 @@ class Evidence(unittest.TestCase):
         self.assertEqual(verify(image),[0x2ff110,0x3297b0,0x364c60,0x3bbb00,0x3dda60,0x412170])
         for at in (0x31585a,0x315868,0x315879,0x315886,0x2ffb0a,0x63adc8,0x63c8b8,
                    0x6422c0,0x2ff12b,0x2ff139,0x2ff176,0x2ff1ae):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_pose_values(self):
+        from tools.analyze.nif import pose_values
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='pose-values')
+        spans=[(0x3dda60,0x3ddaa9),(0x3bbb00,0x3bbb49),(0x412170,0x412196)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return pose_values(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x33dfe0,0x374910,0x377270,0x3aaa50])
+        for at in (0x3dda80,0x3ddaa5,0x3bbb20,0x3bbb45,0x412179,0x412192,0x6422d8,
+                   0x6425c0,0x63f1d0,0x648eb4,0x377338,0x377348):
             data=bytearray(image.data)
             data[at]^=1
             with self.subTest(at=hex(at)),self.assertRaises(ValueError):
