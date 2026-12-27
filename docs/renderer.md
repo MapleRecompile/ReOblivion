@@ -816,3 +816,11 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [可见网格构建](../reports/tes4-1.0.228-cb6aa2fb/visible-nodes-local-trace.json)在 0086B761 通过全局指针 00B4F1A4 调用 00404A90。指针由 0040E4C2 写入。[时间回调测试](../tests/host/scene_delta.mjs)检查了两种模式、空回调、调用方清栈和 x87 返回值。
 
 [时间回调构建](../reports/tes4-1.0.228-cb6aa2fb/scene-delta-local-trace.json)在 00499136 停止。004990FD 按节点偏移 0x290 的字节减二查表。比较和无符号跳转之间的 FSTP 保留整数标志。两个分支进入 00499161 执行反向除法，另一个经 00499165 跳过除法。[距离计算测试](../tests/host/distance_scale.mjs)检查了全部 256 个字节值及对象匹配的特殊路径。
+
+### 首次离屏索引绘制
+
+[距离计算构建](../reports/tes4-1.0.228-cb6aa2fb/distance-scale-local-trace.json)到达 DrawIndexedPrimitive，返回点 006CBF2A。此前绘制路径拒绝已绑定的纹理表面。现在使用第 0 个颜色目标所绑定的 mip 级别，检查深度尺寸和读写冲突，管线按实际颜色格式缓存。XRGB 和 XBGR 保留清屏写入的不透明 alpha。[独立 WebGPU 测试](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)对四种格式的第 1 级分别读回绘制区、裁剪外区域和原后备缓冲区。
+
+[本地新游戏跟踪](../reports/tes4-1.0.228-cb6aa2fb/offscreen-draw-local-trace.json)使用原版 1.0.228、Check.esp 和模拟显示，记录了 25 次世界特效不可用、7 次成功表面复制和一次离屏绘制。该绘制使用 640×480 的第 0 级，16 位索引和包含 38 个三角形的条带。线程 1 随后在 00872621 跳到 0087302E。栈上的第一个值不是返回地址。0087260B 从栈偏移 0x14 读到 96，经 00873FB0 的字节映射得到 71，再从 00873C74 的第 71 项（从零计）取得目标地址。
+
+[改动前](../reports/tes4-1.0.228-cb6aa2fb/distance-scale-streamed.json)和[改动后](../reports/tes4-1.0.228-cb6aa2fb/offscreen-draw-streamed.json)分别用本机 HTTP 分块服务验证同一 Wasm 的前 16 个加载帧。后一次 7,341 ms 内收到 10,686,815 B，最大单次 Range 为 128 KiB，100 ms 和 1 s 的峰值分别为 320 KiB 和 2,052,608 B。异步等待共 3,579.4 ms，开始等待时只有纹理、只有网格、有多类读取、没有待处理读取分别占 964.6、962.0、1,647.8 和 5.0 ms。这些分组不证明等待由对应资源引起。最后两个提交间隔共 5,017.9 ms，执行本身占 2,272.4 ms。浏览器尚未运行到这次场景绘制，仍需单独验证真实 R2 和游玩帧率。

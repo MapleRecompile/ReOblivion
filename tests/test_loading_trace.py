@@ -39,7 +39,8 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('character-proxy', True, True), ('proxy-contacts', True, True),
                                      ('closest-point', True, True), ('matrix-pair', True, True),
                                      ('world-timer', True, True), ('bool-pose', True, True),
-                                     ('target-parameters', True, True), ('scene-delta', True, True)]:
+                                     ('target-parameters', True, True), ('scene-delta', True, True),
+                                     ('distance-scale', True, True), ('offscreen-draw', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -227,6 +228,26 @@ class LoadingTraceTests(unittest.TestCase):
         for buckets in [None,{},dict(none=-1),dict(none=0.1),dict(multiple=10**7)]:
             with self.subTest(buckets=buckets), self.assertRaises(ValueError):
                 check_pending_reads(dict(loading,pendingAtWaitUs=buckets))
+
+    def test_offscreen_indexed_draw(self):
+        for stage in ('distance-scale','offscreen-draw'):
+            local=json.loads((REPORT/f'{stage}-local-trace.json').read_bytes())
+            report=recorded(stage)
+            self.assertEqual(local['wasmSha256'],report['engine']['wasmSha256'])
+            loading=report['menuFrame']['loading']
+            check_loading_samples(loading,runtime=True)
+            check_pending_reads(loading)
+            stop=local['stop']
+            if stage=='distance-scale':
+                self.assertEqual(stop['reason'],'D3D9 indexed draw: attachments')
+                self.assertEqual(stop['returnPC'],'0x6cbf2a')
+                continue
+            self.assertEqual((stop['jumpSite'],stop['pc']),('0x872621','0x87302e'))
+            self.assertNotIn('returnPC',stop)
+            frames=local['frames']
+            self.assertEqual(frames['offscreenDraws'],1)
+            self.assertEqual(frames['firstOffscreenDraw'],dict(width=640,height=480,mip=0,
+                opaque=False,primitives=38,indexSize=2,strip=True,viewport=[0,0,640,480,0,1]))
 
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
