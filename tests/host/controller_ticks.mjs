@@ -62,3 +62,17 @@ for (const [table,field] of [[0xa49148,24],[0xa49428,64],[0xa49370,72],[0xa49598
   }
 }
 console.log('emitter speed, initial radius, lifetime and declination updates passed');
+
+// The emitter can use a cached value only when the channel is constant.
+// A false pose is distinct from an unset value. Key data takes precedence.
+for (const table of [0xa43d00,0xa43c48]) {
+  put(bool,table);
+  for (const data of [0,src+1408]) for (const value of [0,1,2]) {
+    put(bool+16,data);
+    bytes[bool+12]=value;
+    assert.equal(slot(bool,44,0)&255,Number(!data && value!==2));
+    assert.equal(get(bool+16),data);
+    assert.equal(bytes[bool+12],value);
+  }
+}
+console.log('boolean and timeline interpolators distinguish constant false, unset and keyed channels');

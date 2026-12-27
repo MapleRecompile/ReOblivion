@@ -3900,6 +3900,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_bool_pose(self):
+        from tools.analyze.nif import bool_pose
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='bool-pose')
+        spans=[(0x365865,0x365871),(0x365871,0x365879),(0x365879,0x36588b),
+               (0x387ebc,0x387edf),(0x38839a,0x3883c8)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return bool_pose(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x387ff0])
+        for at in (0x365868,0x36586d,0x36588a,0x387ebe,0x643db0,0x643cf8,0x387ffe,0x645d4c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

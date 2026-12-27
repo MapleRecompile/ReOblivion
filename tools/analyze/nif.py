@@ -2105,3 +2105,24 @@ def constraint_factory(image,row,ins):
     require(digest.hexdigest()=='c8e1396b35f001b47db9b8192f798e5a57fda77cfaa23561008318ff6c9ac8aa',
             'changed constraint table or methods')
     return sorted(entries)
+
+
+def bool_pose(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x36586b and [ins(r) for r in (
+            0x365865,0x365867,0x365869,site,0x365871,0x365873,0x36587c,0x365888)]==[
+        ('mov','eax, dword ptr [edi]'),('push','0'),('mov','ecx, edi'),
+        ('call','dword ptr [eax + 0xb0]'),('test','al, al'),('je','0x765a41'),
+        ('mov','edx, dword ptr [edi]'),('call','dword ptr [edx + 0x60]')],
+        'bad emitter pose check')
+    for name,table,sample in [('NiBoolInterpolator',0xa43d00,0x788230),
+                              ('NiBoolTimelineInterpolator',0xa43c48,0x787c20)]:
+        require(ins(TYPES[name][5])==('mov',f'dword ptr [esi], {table:#x}') and
+                word(image.data,table-BASE+96)==sample and
+                word(image.data,table-BASE+176)==0x787ff0,'bad boolean pose slot')
+    operations=[(m,op) for a,n,m,op in image.md.disasm_lite(image.data[0x387ff0:0x38800b],0x787ff0)]
+    require(operations==[('mov','eax, dword ptr [ecx + 0x10]'),('test','eax, eax'),
+        ('je','0x787ffc'),('xor','al, al'),('ret','4'),('mov','al, byte ptr [ecx + 0xc]'),
+        ('cmp','al, byte ptr [0xa45d4c]'),('setne','al'),('ret','4')]
+        and image.data[0x645d4c]==2,'bad boolean pose sentinel')
+    return [0x387ff0]

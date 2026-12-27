@@ -1805,5 +1805,10 @@
     "kind": "havok-world-timer",
     "sourceRva": "0x003BFD11",
     "evidence": "The world member at +0x5C receives the world and time record in slot 3. The constructor installs 33 and 63 and slot 2 writes the former into four time fields."
+  },
+  {
+    "kind": "bool-pose",
+    "sourceRva": "0x0036586B",
+    "evidence": "The particle emitter calls slot 44 with index zero, then samples a posed channel through slot 24. Both boolean interpolators share the query but implement different sampling methods."
   }
 ]
