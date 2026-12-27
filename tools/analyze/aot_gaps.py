@@ -82,7 +82,7 @@ def audit(image,rows,stops,host,traces=(),focus=()):
     observed=set()
     returns=set()
     tables=set()
-    context=set(focus)
+    context=set()
     for trace in traces:
         event=trace.get('stop',trace)
         if event.get('reason')=='unmapped':
@@ -103,6 +103,7 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         if not inside(TEXT,p):
             return 'outside'
         return 'inside-block' if owner(p) is not None else 'missing'
+    context.update(owner(addr) for addr in focus)
     # The recorded return PC can locate the dispatcher even if the target
     # was fixed by a newer build. No trace is required for the global scan.
     for addr in returns:
@@ -226,6 +227,61 @@ def audit(image,rows,stops,host,traces=(),focus=()):
                 imports=host,stops=known_stops,indirect=indirect)
 
 
+def preflight(image,rows,report):
+    """Dry-run each missing switch independently, without mutating the export."""
+    from tools.analyze.cfg import Graph, INTERIOR, TABLE
+    from tools.analyze.evidence import throw_helper
+
+    class Trial(Graph):
+        def add(self,target,kind,source):
+            if target not in rows:
+                super().add(target,kind,source)
+
+    # Reuse the sealed block mask, but isolate newly walked paths so a
+    # rejected table cannot make a later trial look safe.
+    mask=bytearray(TEXT[1])
+    incoming=set()
+    for p,(end,kind,edges) in rows.items():
+        mask[p:end]=bytes([INTERIOR])*(end-p)
+        for index,target in enumerate(edges):
+            if not (kind=='branch' and index==1 and target==end):
+                incoming.add(target)
+    iat={p-BASE:name for p,name in image.iat_names.items()}
+    throw=throw_helper(image)
+    def trial(item):
+        if item['split']:
+            return 'split-required'
+        start=number(item['guard'])-BASE
+        site=number(item['site'])-BASE
+        if any(r in incoming for r in range(start+1,site+1)):
+            return 'guard-bypass'
+        verified=guarded_switch(image,decode(image,start,site+7))
+        if not verified or verified['site']!=site:
+            return 'review-selector'
+        graph=Trial(image,iat)
+        graph.throw=throw
+        graph.sizes[:]=mask
+        for addr,n in [(verified['table'],4*len(verified['targets'])),
+                       (verified['byteMap'],verified['count'])]:
+            if addr is not None and inside(TEXT,addr,n):
+                if any(graph.sizes[addr:addr+n]):
+                    return 'table-overlap'
+                graph.sizes[addr:addr+n]=bytes([TABLE])*n
+        for target in sorted(set(verified['targets'])):
+            graph.add(target,'switch',site)
+        graph.walk()
+        if graph.rejected or graph.gaps:
+            item['conflicts']=[va(r['rva']) for r in (graph.rejected+graph.gaps)[:3]]
+            return 'conflict'
+        if any(r in graph.direct for r in range(start+1,site+1)):
+            return 'guard-bypass'
+        return 'review-batch'
+    pending=[s for s in report['switches'] if s['missing']]
+    for entry in pending:
+        entry['preflight']=trial(entry)
+    report['totals']['switchPreflight']=dict(Counter(s['preflight'] for s in pending))
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--trace',type=Path,action='append',default=[])
@@ -233,6 +289,7 @@ def main():
     ap.add_argument('--source',type=Path,default=pe.ROOT/'generated/post')
     ap.add_argument('--build',type=Path,default=pe.ROOT/'build/post')
     ap.add_argument('--report',action='store_true')
+    ap.add_argument('--preflight',action='store_true',help='walk direct successors of each switch candidate')
     args=ap.parse_args()
     begin=time.perf_counter()
     image,_,_=pe.load()
@@ -247,6 +304,8 @@ def main():
     pe.require(host['wasmSha256']==objects['wasm']['sha256'],'wrong Wasm digest')
     traces=[json.loads(path.read_bytes()) for path in args.trace]
     report=audit(image,rows,stops,host,traces,args.focus)
+    if args.preflight:
+        preflight(image,rows,report)
     report['sourceMapSha256']=manifest['files']['source-map.json']
     report['executable']=manifest['executable']
     path=pe.ROOT/'analysis'/pe.PROFILE/'aot-gaps.json'
@@ -257,6 +316,9 @@ def main():
     brief['callbackGroups']=[r for r in report['callbacks'] if r['nearTrace'] and r['dispatch']][:8]
     brief['traceTables']=[r for r in report['vtables'] if r['traceCandidate']][:8]
     brief['traces']=[t.get('wasmSha256') or t.get('build',{}).get('wasmSha256') for t in traces]
+    brief['pendingSwitches']=[{k:v for k,v in s.items() if k not in ('missing','split')} |
+                              dict(missing=len(s['missing'])) for s in report['switches'] if s['missing']]
+    brief['unboundWithSites']=[r['symbol'] for r in host['unbound'] if r['sites']]
     if args.report:
         (pe.REPORT/'aot-gaps.json').write_text(json.dumps(brief,indent=2)+'\n')
     print(json.dumps(brief['totals']))

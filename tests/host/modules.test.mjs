@@ -63,3 +63,15 @@ test('late-only modules require an explicit load and release balanced references
   assert.equal(api.address(h,p+9),undefined);
   assert.equal(api.provider.call('FreeLibrary',[h]).error,6);
 });
+
+test('import inventory uses real startup bindings without dispatching or counting dynamic stubs',async()=>{
+  const {startupHost}=await import('../../web/host/startup.mjs');
+  const w={memory:{buffer:new ArrayBuffer(65536)},guest:()=>0,capacity:()=>65536,
+    cpu_bytes:()=>36,module_count:()=>1,regs:()=>0,module_table:()=>64};
+  const services=[{words:n=>n==='Provided'?0:undefined,call(){assert.fail('unexpected execution');}}];
+  const rows=['Provided','GetProcAddress','GetModuleHandleA','GetVersionExA','Absent','Late']
+    .map((name,i)=>({name,dll:'kernel32.dll',stubVA:0x20000+16*i,iatRva:i===5?undefined:i*4}));
+  const host=startupHost(w,rows,{services,modules:{}});
+  assert.deepEqual(host.importGaps(),[{symbol:'kernel32.dll!Absent',iatRva:16}]);
+  assert.equal(new Uint8Array(w.memory.buffer).some(Boolean),false);
+});

@@ -1,0 +1,251 @@
+{
+  "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
+  "sourceMapSha256": "d8f5ec98f8641410776ccec0c93a880dd1368c1cf6142bf5a1a6dc74f904378b",
+  "totals": {
+    "blocks": 398382,
+    "directEdgeGaps": 0,
+    "indirectSites": 29364,
+    "traps": 9,
+    "resumableCpuQueries": 445,
+    "guardedSwitchesWithGaps": 14,
+    "missingSwitchTargets": 107,
+    "callbackGroupsWithDispatch": 0,
+    "missingCallbackCandidates": 0,
+    "tablesWithGaps": 484,
+    "missingVirtualCandidates": 1292,
+    "unboundImports": 93,
+    "unboundImportsWithSites": 61,
+    "switchPreflight": {
+      "guard-bypass": 1,
+      "conflict": 9,
+      "review-batch": 1,
+      "split-required": 3
+    }
+  },
+  "observations": [
+    {
+      "target": "0x004D0930",
+      "status": "mapped"
+    }
+  ],
+  "wasmSha256": "04b119186ac0ba0b54960b428411f318e1dfa2ecef08f2ca699c000d3d1845a2",
+  "callbackGroups": [],
+  "traceTables": [],
+  "traces": [
+    "ea4de5b99a94e0ee1eff8b39cf6ad740162fdaf8cd333c9f8b718d91d3106382"
+  ],
+  "pendingSwitches": [
+    {
+      "site": "0x00402AC1",
+      "guard": "0x00402AB5",
+      "table": "0x00402AF0",
+      "count": 12,
+      "preflight": "guard-bypass",
+      "missing": 4
+    },
+    {
+      "site": "0x0059EA60",
+      "guard": "0x0059EA53",
+      "table": "0x0059EB68",
+      "count": 19,
+      "conflicts": [
+        "0x0059EB32",
+        "0x0059EB31",
+        "0x0059EB32"
+      ],
+      "preflight": "conflict",
+      "missing": 19
+    },
+    {
+      "site": "0x005A1888",
+      "guard": "0x005A187F",
+      "table": "0x005A1B8C",
+      "count": 5,
+      "conflicts": [
+        "0x005A1A3E",
+        "0x005A1A3E",
+        "0x005A1A3E"
+      ],
+      "preflight": "conflict",
+      "missing": 5
+    },
+    {
+      "site": "0x005FBEFF",
+      "guard": "0x005FBEF7",
+      "table": "0x005FBF60",
+      "count": 5,
+      "conflicts": [
+        "0x005FBF5A"
+      ],
+      "preflight": "conflict",
+      "missing": 5
+    },
+    {
+      "site": "0x00606CEC",
+      "guard": "0x00606CD8",
+      "table": "0x006077B8",
+      "count": 16,
+      "conflicts": [
+        "0x00606E43",
+        "0x00606E43",
+        "0x00606E43"
+      ],
+      "preflight": "conflict",
+      "missing": 5
+    },
+    {
+      "site": "0x00690B9C",
+      "guard": "0x00690B97",
+      "table": "0x0069134C",
+      "count": 9,
+      "preflight": "review-batch",
+      "missing": 5
+    },
+    {
+      "site": "0x007615DF",
+      "guard": "0x007615DA",
+      "table": "0x0076187C",
+      "count": 5,
+      "conflicts": [
+        "0x007616B2"
+      ],
+      "preflight": "conflict",
+      "missing": 5
+    },
+    {
+      "site": "0x007BAC4D",
+      "guard": "0x007BAC48",
+      "table": "0x007BAE8C",
+      "count": 5,
+      "conflicts": [
+        "0x007BAC79",
+        "0x007BAC79",
+        "0x007BAC79"
+      ],
+      "preflight": "conflict",
+      "missing": 5
+    },
+    {
+      "site": "0x007BACF7",
+      "guard": "0x007BACF2",
+      "table": "0x007BAEA0",
+      "count": 5,
+      "conflicts": [
+        "0x007BAD23",
+        "0x007BAD23",
+        "0x007BAD23"
+      ],
+      "preflight": "conflict",
+      "missing": 5
+    },
+    {
+      "site": "0x00818B8C",
+      "guard": "0x00818B83",
+      "table": "0x0081A284",
+      "count": 17,
+      "preflight": "split-required",
+      "missing": 17
+    },
+    {
+      "site": "0x0081A39F",
+      "guard": "0x0081A396",
+      "table": "0x0081C304",
+      "count": 17,
+      "preflight": "split-required",
+      "missing": 17
+    },
+    {
+      "site": "0x0081C163",
+      "guard": "0x0081C153",
+      "table": "0x0081C364",
+      "count": 17,
+      "preflight": "split-required",
+      "missing": 8
+    },
+    {
+      "site": "0x0082CABB",
+      "guard": "0x0082CAA4",
+      "table": "0x0082D494",
+      "count": 14,
+      "conflicts": [
+        "0x0082D437"
+      ],
+      "preflight": "conflict",
+      "missing": 6
+    },
+    {
+      "site": "0x008B6059",
+      "guard": "0x008B604A",
+      "table": "0x008B60C8",
+      "count": 12,
+      "conflicts": [
+        "0x008B6069"
+      ],
+      "preflight": "conflict",
+      "missing": 1
+    }
+  ],
+  "unboundWithSites": [
+    "advapi32.dll!RegCreateKeyExA",
+    "advapi32.dll!RegSetValueExA",
+    "comctl32.dll!InitCommonControlsEx",
+    "comctl32.dll!ImageList_Destroy",
+    "comctl32.dll!ImageList_LoadImageA",
+    "kernel32.dll!CompareStringA",
+    "kernel32.dll!SetEndOfFile",
+    "kernel32.dll!SetStdHandle",
+    "kernel32.dll!IsBadCodePtr",
+    "kernel32.dll!GetDriveTypeA",
+    "kernel32.dll!ExitProcess",
+    "kernel32.dll!CompareStringW",
+    "kernel32.dll!CompareFileTime",
+    "kernel32.dll!SystemTimeToTzSpecificLocalTime",
+    "kernel32.dll!LocalFree",
+    "kernel32.dll!FormatMessageA",
+    "kernel32.dll!OutputDebugStringA",
+    "kernel32.dll!FlushFileBuffers",
+    "kernel32.dll!TerminateProcess",
+    "kernel32.dll!RtlUnwind",
+    "kernel32.dll!IsBadReadPtr",
+    "kernel32.dll!MoveFileA",
+    "kernel32.dll!LCMapStringA",
+    "kernel32.dll!IsBadWritePtr",
+    "kernel32.dll!SetEnvironmentVariableA",
+    "kernel32.dll!IsValidLocale",
+    "kernel32.dll!EnumSystemLocalesA",
+    "kernel32.dll!GetLocaleInfoA",
+    "kernel32.dll!GetStringTypeA",
+    "user32.dll!SendMessageA",
+    "user32.dll!MessageBoxA",
+    "user32.dll!GetClassLongA",
+    "user32.dll!GetWindowLongA",
+    "user32.dll!UpdateWindow",
+    "user32.dll!LoadCursorA",
+    "user32.dll!SetWindowPos",
+    "user32.dll!ShowWindow",
+    "user32.dll!ShowCursor",
+    "user32.dll!SetForegroundWindow",
+    "winmm.dll!mmioAscend",
+    "winmm.dll!mmioRead",
+    "winmm.dll!mmioClose",
+    "winmm.dll!mmioAdvance",
+    "winmm.dll!mmioGetInfo",
+    "winmm.dll!mmioOpenA",
+    "binkw32.dll!_BinkWait@4",
+    "binkw32.dll!_BinkNextFrame@4",
+    "binkw32.dll!_BinkClose@4",
+    "binkw32.dll!_BinkSetSoundSystem@8",
+    "binkw32.dll!_BinkPause@8",
+    "binkw32.dll!_BinkOpen@8",
+    "binkw32.dll!_BinkDoFrame@4",
+    "binkw32.dll!_BinkCopyToBufferRect@44",
+    "d3dx9_27.dll!D3DXCompileShader",
+    "d3dx9_27.dll!D3DXVec4Transform",
+    "d3dx9_27.dll!D3DXCreateCubeTextureFromFileInMemory",
+    "d3dx9_27.dll!D3DXCreateVolumeTextureFromFileInMemory",
+    "d3dx9_27.dll!D3DXCreateTextureFromFileA",
+    "d3dx9_27.dll!D3DXPlaneTransform",
+    "d3dx9_27.dll!D3DXPlaneNormalize",
+    "ole32.dll!CoCreateInstance"
+  ]
+}

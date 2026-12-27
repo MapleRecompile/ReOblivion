@@ -74,3 +74,14 @@ class GapScan(unittest.TestCase):
             data=bytearray(image.data)
             data[addr]^=1
             self.assertNotEqual(fingerprint(SimpleNamespace(data=data),batch),seed['sha256'])
+
+    def test_preflight_does_not_promote_splits_or_bypassed_guards(self):
+        from tools.analyze.aot_gaps import preflight
+        from unittest.mock import patch
+        image=SimpleNamespace(iat_names={})
+        def item():
+            return dict(guard='0x401000',site='0x401007',missing=['0x401030'],split=[])
+        report=dict(totals={},switches=[item(),dict(item(),split=['0x401030'])])
+        with patch('tools.analyze.evidence.throw_helper',return_value=(None,None)):
+            preflight(image,{0x1050:(0x1055,'jump',(0x1007,))},report)
+        self.assertEqual(report['totals']['switchPreflight'],{'guard-bypass':1,'split-required':1})
