@@ -2451,5 +2451,36 @@
       ]
     ],
     "sha256": "1a817a94d06f1e21f3fd4725388decf7e11e0efa7ace7f5dda3c76f614117db5"
+  },
+  {
+    "kind": "reviewed-virtual-batch",
+    "evidence": "MSVC vptr stores, class descriptors and reviewed slots (table RVA, store RVA, slot indices). Deleting destructors, region grass clone and update, video mode allocation and pointer list release.",
+    "tables": [
+      ["0x005FBE1C", "0x0009C274", [0]],
+      ["0x005FC17C", "0x0009E4A5", [2, 5, 6]],
+      ["0x005FC19C", "0x0009EA5E", [0]],
+      ["0x006019A8", "0x000B431F", [0]],
+      ["0x00601A3C", "0x000B4350", [0]],
+      ["0x00605998", "0x000F1084", [0]],
+      ["0x006059A8", "0x000F106D", [0]],
+      ["0x00625BDC", "0x00177CA4", [0]],
+      ["0x0062650C", "0x0017B31C", [0]],
+      ["0x0062651C", "0x0017B308", [0, 1]],
+      ["0x00626530", "0x0017B253", [0, 1]],
+      ["0x006266C4", "0x0017D08D", [0]],
+      ["0x006284AC", "0x00198EEE", [0]],
+      ["0x006284B4", "0x00198EBE", [0]],
+      ["0x006299E8", "0x001B29DD", [0]],
+      ["0x00629C4C", "0x001C0598", [0]],
+      ["0x00629C5C", "0x001BFF6D", [0]],
+      ["0x00629CAC", "0x001C1BF0", [0]],
+      ["0x00629CBC", "0x001C1BDC", [0]],
+      ["0x00629CE0", "0x001C1DD9", [0]],
+      ["0x006354C8", "0x002A05D1", [0]],
+      ["0x006354D8", "0x002A0590", [0, 2]],
+      ["0x006354E8", "0x002A049B", [0, 2]],
+      ["0x006354F8", "0x002A0647", [0]]
+    ],
+    "sha256": "caa17a51d5434252844df053c01ee5c948314bd5aba68fbf393b2ee8eb5292ef"
   }
 ]

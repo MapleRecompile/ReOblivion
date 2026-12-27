@@ -1843,7 +1843,7 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
             four_receivers(image,g,original_instructions(image,starts,mapping))
             continue
-        if seed['kind'] in ('reviewed-switch-batch','message-replies'):
+        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch'):
             batches.append(seed)
             continue
         if seed['kind']=='guarded-switches':
@@ -2220,6 +2220,11 @@ def extend(image,mapping,seeds):
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
         forbidden=set()
         for batch in batches:
+            if batch['kind']=='reviewed-virtual-batch':
+                from tools.analyze.aot_virtuals import extend_virtuals
+                extend_virtuals(image,g,batch,ins)
+                require(not forbidden.intersection(g.direct),'virtual path bypasses switch guard')
+                continue
             if batch['kind']=='message-replies':
                 require(menus and 'slotsSha256' in menu_row,'missing menu slot evidence')
                 for target,source in message_replies(image,batch,ins).items():

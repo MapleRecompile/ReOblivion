@@ -131,6 +131,36 @@ class GapScan(unittest.TestCase):
             data[addr]^=1
             self.assertNotEqual(fingerprint(SimpleNamespace(data=data),batch),fingerprint(image,batch))
 
+    @unittest.skipUnless(pe.EXE.exists() and (pe.ROOT/'generated/post/source-map.json').exists(),
+                         'requires staged post-window map')
+    def test_virtual_batches_are_mapped_and_authenticated(self):
+        from tools.analyze.aot_virtuals import verified_slots, extend_virtuals
+        from tools.analyze.renderer import original_instructions
+        image,_,_=pe.load()
+        mapping=json.loads((pe.ROOT/'generated/post/source-map.json').read_bytes())
+        starts=sorted(int(k,16) for k in mapping)
+        ins=original_instructions(image,starts,mapping)
+        methods=set()
+        for seed in json.loads((pe.CONFIG/'post-window.json').read_bytes()):
+            if seed['kind']!='reviewed-virtual-batch':
+                continue
+            rows=seed['tables']
+            targets,digest=verified_slots(image,rows,ins)
+            methods.update(targets)
+            self.assertEqual(digest,seed['sha256'])
+            table,store,slots=rows[0]
+            with self.assertRaises(ValueError):
+                verified_slots(image,[[table,store,[512]]],ins)
+            with self.assertRaises(ValueError):
+                verified_slots(image,rows,lambda p:('mov','dword ptr [eax], 0x123456'))
+            for at in (int(table,16)+4*slots[0],next(iter(targets))):
+                data=bytearray(image.data)
+                data[at]^=1
+                with self.assertRaises(ValueError):
+                    extend_virtuals(SimpleNamespace(data=data,md=image.md),None,seed,ins)
+        self.assertEqual(len(methods),24)
+        self.assertFalse(methods-set(starts))
+
     def test_preflight_does_not_promote_splits_or_bypassed_guards(self):
         from tools.analyze.aot_gaps import preflight
         from unittest.mock import patch
