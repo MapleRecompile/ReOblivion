@@ -42,3 +42,17 @@ test('save trace measures accepted bytes and seeks without recording guest names
   assert.deepEqual(build.saveIO.events.slice(-3).map(e=>e.quick),[false,true,true]);
   assert.doesNotMatch(JSON.stringify(build),/private|secret|TES4SAVEGAME|quicksave/i);
 });
+
+test('save trace ignores unrelated imports without touching their stack frames',()=>{
+  const guest=new Uint8Array(100000),v=new DataView(guest.buffer);
+  const trace=saveTrace({},guest,p=>v.getUint32(p,true));
+  const sp=66000,name=67000;
+  v.setUint32(sp+4,name,true);
+  guest.set(new TextEncoder().encode(saveDir+'\\autosave.ess\0'),name);
+  const other={symbol:'kernel32.dll!GetLastError',handled:true,esp:guest.length-4};
+  trace(other);
+  trace({...other,symbol:'kernel32.dll!ReadFile'});
+  trace({symbol:'kernel32.dll!CreateFileA',handled:true,esp:sp,eax:0x62000000});
+  for (let i=0;i<1000;i++) trace(other);
+  assert.throws(()=>trace({...other,symbol:'kernel32.dll!ReadFile'}),RangeError);
+});

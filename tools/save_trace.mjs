@@ -6,6 +6,11 @@ export function saveTrace(build,guest,word) {
   const handles=new Map(),signature=new TextEncoder().encode('TES4SAVEGAME');
   return ({symbol,esp,eax,handled})=>{
     if (!handled) return;
+    // Most observations are TLS and synchronization calls. In particular
+    // a zero-argument import may have no addressable stack word after ESP.
+    if (symbol!=='kernel32.dll!CreateFileA' && (!handles.size ||
+        (symbol!=='kernel32.dll!SetFilePointer' && symbol!=='kernel32.dll!ReadFile' &&
+         symbol!=='kernel32.dll!WriteFile' && symbol!=='kernel32.dll!CloseHandle'))) return;
     const h=word(esp+4);
     if (symbol==='kernel32.dll!CreateFileA') {
       const path=guest.subarray(h,h+260),n=path.indexOf(0);
