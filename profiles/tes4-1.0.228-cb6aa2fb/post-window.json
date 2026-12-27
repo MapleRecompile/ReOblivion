@@ -2635,5 +2635,11 @@
   {
     "kind": "reversed-collectors",
     "evidence": "Continued walking reaches 00832425 calling slot 1 of 00A4D5C0. Stack adapters at 007E8CD6, 007E8E79 and 007E8C93 select separate two-slot tables. The two contact variants reverse the normal and swap identifiers. The pair variant exchanges two arguments."
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "The prison voice decoder reaches selector 15 at 0069C67B. CMP EAX,15 and JA bound all sixteen synthesis phases. PUSH EBX and PUSH EBP after the guard preserve EAX.",
+    "guardsAndSites": [["0x0029C66A", "0x0029C67B"]],
+    "sha256": "7d1727d34f14500b81a7c9531e781e7e2cfd9a216771ceaa2fcdd2a3c19c9204"
   }
 ]

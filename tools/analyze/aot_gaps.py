@@ -64,6 +64,11 @@ def guarded_switch(image,ops):
     # MSVC schedules register saves and stores between the unsigned CMP
     # and JA. Only skip instructions preserving both EFLAGS and the index.
     branch=len(ops)-(3 if len(ops)>=2 and ops[-2][1]=='movzx' else 2)
+    # A bounded selector may save callee registers after the range test.
+    # Retain every original address for the exporter's incoming-edge audit.
+    selector=branch+1
+    while branch>0 and selector-branch<=4 and ops[branch][1]=='push' and ops[branch][2] in ('ebx','ebp','esi','edi'):
+        branch-=1
     if branch<1 or ops[branch][1] not in ('ja','jae'):
         return
     for i in range(branch-1,max(-1,branch-6),-1):
@@ -80,7 +85,7 @@ def guarded_switch(image,ops):
                 return
             if op!='push' and dst==reg:
                 return
-        return switch(image.data,[ops[i],*ops[branch:]],lambda _:False)
+        return switch(image.data,[ops[i],ops[branch],*ops[selector:]],lambda _:False)
 
 
 def callback_source(image,rows,owner,start,ops):

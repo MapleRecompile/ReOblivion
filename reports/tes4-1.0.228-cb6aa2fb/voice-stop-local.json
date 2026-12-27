@@ -1,0 +1,24 @@
+{
+  "wasmSha256": "146ebc01b0dc4f1c612bfcd0f05f6afa1227a3414478a9cb35ff7b151e6be9c3",
+  "route": "Node --trace-gate, DirectSound secondary PCM Lock, MP3 synthesis phase 15",
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x0069D302",
+    "site": "0x0069D302",
+    "registers": [
+      15,
+      "0x1440b4d8",
+      "0xb2b93364",
+      "0x15008f7c",
+      "0x51fdc64",
+      "0x1500a1a8",
+      "0x1440b4d8",
+      "0x1440b4d8"
+    ]
+  },
+  "stack": [
+    "0x1500a1a8",
+    "0x15008f7c",
+    "0x33255a1c"
+  ]
+}
