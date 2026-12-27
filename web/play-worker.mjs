@@ -19,7 +19,7 @@ async function run(canvas,graphics,device) {
   const [{files,layout,imports},response]=await Promise.all([
     fetch('/profile').then(r=>r.json()),fetch('/game.wasm')
   ]);
-  if (!response.ok) throw Error(response.status===409?'Wasm 已更新，请重启本机服务':'Wasm HTTP '+response.status);
+  if (!response.ok) throw Error(response.status===409?'构建正在更新，请稍后重试。若内存布局发生变化，请重启本机服务':'Wasm HTTP '+response.status);
   const wasmSha256=response.headers.get('X-ReOblivion-Wasm');
   const {instance}=await WebAssembly.instantiateStreaming(response,{});
   const w=instance.exports,plugin=testPlugin();
