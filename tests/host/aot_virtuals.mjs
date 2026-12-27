@@ -53,3 +53,25 @@ for (const table of [0xa354d8,0xa354e8]) {
 }
 assert.equal(methods.size,27);
 console.log('27 RTTI methods, destructor flags, grass object clone and list operations passed');
+
+for (const [table,offsets] of [
+  [0xa38984,[8,24]],[0xa5a3b8,[12,16]],[0xa5b978,[8]],[0xa5f44c,[12,36,48]]
+]) {
+  for (const owned of [0,1]) for (const flag of [0,1]) {
+    bytes.fill(0,obj,obj+128);
+    put(obj,table);
+    if (table===0xa5a3b8) bytes[obj+8]=owned;
+    if (table===0xa5f44c) bytes[obj+52]=owned;
+    for (const off of offsets) {
+      const ptr=item+off*4;
+      put(obj+off,ptr);
+      if (owned || (table!==0xa5a3b8 && off!==48)) releases.push(ptr);
+    }
+    if (flag) releases.push(obj);
+    assert.equal(slot(obj,0,flag),obj);
+    assert.equal(get(obj),0x9fba10);
+    if (table===0xa5a3b8) assert.deepEqual([get(obj+12),get(obj+16)],[0,0]);
+    assert.deepEqual(releases,[]);
+  }
+}
+console.log('four single-slot destructors, member ownership and conditional self release passed');

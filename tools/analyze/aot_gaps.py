@@ -243,6 +243,7 @@ def audit(image,rows,stops,host,traces=(),focus=()):
     for t in tables:
         if inside(RDATA,t,4) and t%4==0:
             sites[t]
+    from tools.analyze.aot_virtuals import deleting_destructor
     virtual=[]
     for t,refs in sorted(sites.items()):
         rtti=vtable(image.data,t)
@@ -255,11 +256,14 @@ def audit(image,rows,stops,host,traces=(),focus=()):
             if not inside(TEXT,target):
                 break
             slots.append(target)
-        if not slots or (not rtti and len(slots)<2 and t not in tables):
+        if not slots:
+            continue
+        destructor=len(slots)==1 and bool(refs) and deleting_destructor(image,t)==slots[0]
+        if not rtti and len(slots)<2 and t not in tables and not destructor:
             continue
         gaps=[dict(slot=i,target=va(p),status=status(p)) for i,p in enumerate(slots) if p not in rows]
         if gaps:
-            virtual.append(dict(table=va(t),traceCandidate=t in tables,msvcRTTI=bool(rtti),
+            virtual.append(dict(table=va(t),traceCandidate=t in tables,msvcRTTI=bool(rtti),deletingDestructor=destructor,
                 stores=[va(p) for p in sorted(refs)],slots=len(slots),missing=gaps))
     virtual.sort(key=lambda r:(not r['traceCandidate'],not r['msvcRTTI'],-len(r['stores']),r['table']))
     for row in host['unbound']:
@@ -379,6 +383,8 @@ def virtual_preflight(image,rows,report):
             item['result']='review-code'
         else:
             item['result']='review-rtti' if strong else 'review-table'
+            if not strong and any(t.get('deletingDestructor') for t,_ in refs):
+                item['result']='review-destructor'
     report['virtualPreflight']=trials
     report['totals']['virtualPreflight']=dict(Counter(t['result'] for t in trials))
 

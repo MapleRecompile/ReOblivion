@@ -192,6 +192,16 @@ class GapScan(unittest.TestCase):
         self.assertEqual(len(methods),27)
         self.assertFalse(methods-set(starts))
 
+    @unittest.skipUnless(pe.EXE.exists(),'requires staged PE')
+    def test_single_slot_release_needs_thunk_and_matching_cleanup(self):
+        from tools.analyze.aot_virtuals import deleting_destructor
+        image,_,_=pe.load()
+        self.assertEqual(deleting_destructor(image,0x65a3b8),0x47b7d0)
+        for p in (0x65a3b8,0x47b7d4,0x47b7dc,0x47b7e1,0x47b7ec,0x47b2da):
+            data=bytearray(image.data)
+            data[p]^=1
+            self.assertIsNone(deleting_destructor(SimpleNamespace(md=image.md,data=data),0x65a3b8))
+
     def test_preflight_does_not_promote_splits_or_bypassed_guards(self):
         from tools.analyze.aot_gaps import preflight
         from unittest.mock import patch

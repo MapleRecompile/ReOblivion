@@ -3,8 +3,32 @@ import hashlib
 import re
 import struct
 
-from tools.analyze.evidence import vtable
+from tools.analyze.evidence import vtable, inside, TEXT, RDATA, word
 from tools.analyze.pe import BASE, require
+
+
+def deleting_destructor(image,table):
+    # Require the complete scalar deleting thunk, not a pointer adjacent
+    # to an unrelated data word. Its cleanup must reinstall this vptr.
+    data=image.data
+    if not inside(RDATA,table,8):
+        return
+    entry=word(data,table)-BASE
+    if entry%16 or not inside(TEXT,entry,30) or inside(TEXT,word(data,table+4)-BASE):
+        return
+    ops=[(m,o) for _,_,m,o in image.md.disasm_lite(data[entry:entry+30],BASE+entry)]
+    if len(ops)!=11 or ops[:2]!=[('push','esi'),('mov','esi, ecx')] or ops[2][0]!='call' or not ops[2][1].startswith('0x'):
+        return
+    if ops[3:]!=[('test','byte ptr [esp + 8], 1'),('je',hex(BASE+entry+24)),
+                 ('push','esi'),('call','0x401ec0'),('add','esp, 4'),('mov','eax, esi'),
+                 ('pop','esi'),('ret','4')]:
+        return
+    cleanup=int(ops[2][1],16)-BASE
+    if not inside(TEXT,cleanup,20):
+        return
+    prefix=[(m,o) for _,_,m,o in image.md.disasm_lite(data[cleanup:cleanup+20],BASE+cleanup)]
+    if prefix[:2]==ops[:2] and ('mov',f'dword ptr [esi], {table+BASE:#x}') in prefix[2:5]:
+        return entry
 
 
 def verified_slots(image,rows,ins):
@@ -66,4 +90,17 @@ def global_callbacks(ins):
                 ins(load)==('mov',f'eax, dword ptr [{slot:#x}]') and
                 all(ins(p)==(m,s) for p,m,s in ops),'changed global callback dispatch')
         entries[target-BASE]=store
+    return entries
+
+
+def single_slot_releases(image,ins):
+    require([ins(p) for p in (0x47b601,0x47b603,0x47b605,0x47b607)]==[
+        ('mov','edx, dword ptr [edi]'),('push','1'),('mov','ecx, edi'),
+        ('call','dword ptr [edx]')],'bad release call')
+    entries={}
+    for table,store,expected in [(0x638984,0x2e1044,0x2e1090),(0x65a3b8,0x47b2b2,0x47b7d0),
+                                  (0x65b978,0x49593e,0x495a30),(0x65f44c,0x53314a,0x533760)]:
+        require(ins(store)==('mov',f'dword ptr [esi], {table+BASE:#x}') and
+                deleting_destructor(image,table)==expected,'changed scalar deleting method')
+        entries[expected]=store
     return entries

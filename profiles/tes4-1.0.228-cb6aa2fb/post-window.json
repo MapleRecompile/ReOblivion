@@ -2615,5 +2615,9 @@
     "evidence": "Allocation callback dispatch. Nonzero EDI is compared to 13. The zero path preserves EDI under the guest calling convention across four calls. Check all incoming edges to both paths.",
     "guardsAndSites": [["0x00005787", "0x00005790"]],
     "sha256": "05aebdc5123f62169b6d2d8d63b530d14927d5004a8d3b0b8e664333725dc256"
+  },
+  {
+    "kind": "single-slot-releases",
+    "evidence": "Continue calls slot 0 at 0087B607 with the scalar delete flag. Four one-slot tables have an immediate vptr store, the same conditional CRT release sequence, and cleanup installing the original table."
   }
 ]
