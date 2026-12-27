@@ -80,3 +80,30 @@ assert.deepEqual([get(owner-4),get(owner+36)],[0x12345678,0x87654321]);
 assert.deepEqual(counts(),before);
 assert.deepEqual(releases,[]);
 console.log('preview owner releases shared faces and the final depth reference exactly once');
+
+// A one-argument stdcall probe in slot 2 lets us count each guest Release.
+// InterlockedDecrement changes the synthetic receiver's table pointer, so
+// a second call on the same reference also fails the dispatch check.
+const table=owner+256,texture=table+16,surface=table+32;
+put(table+8,get(0x9eb07c));
+for (const reset of [true,false]) {
+  put(texture,table);
+  put(surface,table);
+  put(data,0xa37610);
+  put(data+12,surface);
+  put(data+16,extra);
+  put(data+20,texture);
+  const previous=get(0xb493c8);
+  assert.equal(slot(data,4),0xae7088);
+  releases.push(extra);
+  if (reset) slot(data,15);
+  else {
+    releases.push(data);
+    assert.equal(slot(data,0,1),data);
+  }
+  assert.deepEqual([get(texture),get(surface)],[table-1,table-1]);
+  assert.deepEqual([get(data+12),get(data+16),get(data+20)],[0,0,0]);
+  assert.equal(get(0xb493c8),(previous-Number(!reset))>>>0);
+  assert.deepEqual(releases,[]);
+}
+console.log('texture buffer reset and deletion each release both guest COM references once');

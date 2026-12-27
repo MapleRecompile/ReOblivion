@@ -2040,5 +2040,10 @@
     "kind": "preview-release",
     "sourceRva": "0x000118E5",
     "evidence": "After unlocking and releasing the preview surface, the last reference dispatches slot zero of the six-view owner. Match the constructor, scalar delete and member release loop."
+  },
+  {
+    "kind": "texture-buffer-release",
+    "sourceRva": "0x00372C0E",
+    "evidence": "The preview owner drops its color buffer. Verify NiDX9TextureBufferData RTTI and texture AddRef/GetSurfaceLevel before translating both the final and reset release methods."
   }
 ]

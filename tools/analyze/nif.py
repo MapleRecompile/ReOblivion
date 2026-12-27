@@ -2297,3 +2297,32 @@ def preview_release(image,row,ins):
         ('call','dword ptr [edx]'),('push','6'),('call','0x960a9e'),('push','0xb493c8')],
         'bad preview member cleanup')
     return [entry]
+
+
+def texture_buffer_release(image,row,ins):
+    table=0x637610
+    require(int(row['sourceRva'],16)==0x372c0e and
+            [ins(p) for p in (0x372bfa,0x372c02,0x372c08,0x372c0a,0x372c0c,0x372c0e,
+                              0x2d24e6,0x2d24f7,0x2d24fd,0x2d2502,0x2d2508,0x5c8010)]==[
+        ('lea','eax, [esi + 4]'),('jne','0x772c10'),('mov','edx, dword ptr [esi]'),
+        ('push','1'),('mov','ecx, esi'),('call','dword ptr [edx]'),
+        ('mov','dword ptr [esi], 0xa37610'),('mov','dword ptr [esi + 0x14], edi'),
+        ('call','dword ptr [eax + 4]'),('lea','ebx, [esi + 0xc]'),
+        ('call','dword ptr [ecx + 0x48]'),('push','0xae6fbc')],'bad texture buffer setup')
+    destructor,getter,release=[word(image.data,table+4*i)-BASE for i in (0,4,15)]
+    require((destructor,getter,release)==(0x2d2490,0x2d2480,0x2d2690) and
+            image.data.startswith(b'NiDX9TextureBufferData::Create>',table+64) and
+            verify_ni_type(image,'NiDX9TextureBufferData',ins,0x5c8010,getter)==0xae7088,
+            'bad texture buffer type')
+    require(deleting_destructor(image,destructor)==0x2d2420,'bad texture destructor')
+    verify_destructor(image,destructor,BASE+table)
+    for start,end in [(0x2d2420,0x2d247d),(release,release+64)]:
+        ops=image.md.disasm_lite(image.data[start:end],BASE+start)
+        fields=[(op,arg) for _,_,op,arg in ops if op=='call' or arg.startswith('dword ptr [esi +')]
+        receiver='ecx' if start==release else 'edx'
+        cleanup=[('call',f'dword ptr [{receiver} + 8]'),('mov','dword ptr [esi + 0xc], 0'),
+                 ('call','0x401ec0'),('mov','dword ptr [esi + 0x10], 0')]
+        texture=[('call','dword ptr [ecx + 8]'),('mov','dword ptr [esi + 0x14], 0')]
+        require(fields==(cleanup+texture if start==release else
+                         texture+cleanup+[('call','dword ptr [0x9eb07c]')]),'bad texture cleanup')
+    return [destructor,release]

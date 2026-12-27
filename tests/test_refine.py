@@ -3064,6 +3064,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_texture_buffer_release(self):
+        from tools.analyze.nif import texture_buffer_release
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='texture-buffer-release')
+        spans=[(0x372bfa,0x372c10),(0x2d24dd,0x2d250b),(0x5c8010,0x5c8024)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return texture_buffer_release(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x2d2490,0x2d2690])
+        for at in (0x372c0f,0x2d24e8,0x2d24ff,0x2d250a,0x637610,0x63764c,0x2d2435,
+                   0x2d26c6,0x5c801b):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()
