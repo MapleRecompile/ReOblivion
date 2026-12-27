@@ -31,6 +31,10 @@ export function musicFrames(bytes,last) {
 // In the browser, a loading screen can stop guest GetEvent polling for
 // seconds. Keep the current stream fed on the worker's own task queue.
 export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope==='undefined'?null:globalThis) {
+  // One 64 KiB packet lasts ~2.73 s. Allow two refill periods for
+  // worker / VFS stalls at cell switches. Keep reads serial and stop
+  // when the remaining lead first crosses this threshold.
+  const refillSeconds=timers?6:3;
   const {guid,put,view,span}=com;
   com.define(graph,'a9'+suffix,[['AddFilter',3],['RemoveFilter',2],['EnumFilters',2],
     ['FindFilterByName',3],['ConnectDirect',4],['Reconnect',2],['Disconnect',2],
@@ -45,10 +49,11 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
       if (wake!==undefined) timers.clearTimeout(wake);
       wake=undefined;
     }
-    function schedule() {
+    function schedule(refilling=false) {
       cancelWake();
       if (!timers || status!==2 || !file || file.failed || file.loading || file.at>=file.bytes) return;
-      const ms=Math.ceil(1000*(file.samples/rate-position()-3));
+      const ms=Math.ceil(1000*(file.samples/rate-position()-refillSeconds));
+      if (refilling && ms<=0) return read(file);
       wake=timers.setTimeout(()=>{
         wake=undefined;
         if (status===2 && file) read(file);
@@ -78,7 +83,7 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
         send('data',{start,last,bytes:all.subarray(0,offset)});
       }).catch(e=>{track.failed=String(e);}).finally(()=>{
         track.loading=null;
-        if (track===file) schedule();
+        if (track===file) schedule(true);
       });
     }
     function render(p,playlist,frame) {
@@ -151,7 +156,7 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
         if (status!==2 || reported) return abort;
         const ahead=file.samples/rate-position();
         if (file.at<file.bytes) {
-          if (ahead<3) read(file);
+          if (ahead<refillSeconds) read(file);
           return abort;
         }
         if (ahead>0) return abort;

@@ -4,13 +4,13 @@ import {guestCom} from '../../web/host/com.mjs';
 import {dynamicImports} from '../../web/host/modules.mjs';
 import {mediaGraph,musicFrames} from '../../web/host/media_graph.mjs';
 
-function fixture(source,timers) {
+function fixture(source,timers,frames=300) {
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
   const com=guestCom(new Uint8Array(0x90000),layout);
   const {guest,get,put}=com;
   const events=[],reads=[],closed=[];
-  const input=new Uint8Array(627*300);
-  for (let i=0;i<300;i++) input.set([255,251,178,4],627*i);
+  const input=new Uint8Array(627*frames);
+  for (let i=0;i<frames;i++) input.set([255,251,178,4],627*i);
   const mount=source??{has:p=>p==='data/music/test/source.mp3',stat:()=>({bytes:input.length}),
     open:()=>1,close:h=>closed.push(h),async readAt(h,p,n) {reads.push([p,n]);return input.slice(p,p+n);}};
   let time=0;
@@ -147,7 +147,7 @@ test('worker refills playing music without GetEvent, respecting pause, release a
     alarm=undefined;
     fn();
   }
-  const {render,query,call,graph,advance,reads,events}=fixture(undefined,timers);
+  const {render,query,call,graph,advance,reads,events}=fixture(undefined,timers,400);
   assert.equal(await render(),0);
   assert.equal(alarm,undefined);
   const control=query('b1');
@@ -155,8 +155,8 @@ test('worker refills playing music without GetEvent, respecting pause, release a
   assert.equal(alarm.ms,0);
   fire();
   await new Promise(setImmediate);
-  assert.equal(reads.length,2);
-  const delay=Math.ceil(1000*(209*1152/44100-3));
+  assert.deepEqual(reads,[[0,65536],[65536,65536],[131072,65536]]);
+  const delay=Math.ceil(1000*(313*1152/44100-6));
   assert.equal(alarm.ms,delay);
   call(control,8);
   assert.equal(alarm,undefined);
@@ -167,7 +167,7 @@ test('worker refills playing music without GetEvent, respecting pause, release a
   fire();
   await new Promise(setImmediate);
   assert.equal(alarm,undefined);
-  assert.deepEqual(events.filter(e=>e.type==='data').map(e=>e.start),[0,104*1152,209*1152]);
+  assert.deepEqual(events.filter(e=>e.type==='data').map(e=>e.start),[0,104*1152,209*1152,313*1152]);
   call(control,9);
   for (const ptr of [control,graph]) call(ptr,2);
   assert.equal(alarm,undefined);
