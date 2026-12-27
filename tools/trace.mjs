@@ -116,6 +116,11 @@ if (process.argv.includes('--pit-combat')) {
   walk.combat=(await import('./pit_input.mjs')).pitCombat();
   build.pitCombat=walk.combat.record;
 }
+if (process.argv.includes('--pit-loot')) {
+  if (!walk?.combat) throw Error('--pit-loot requires --pit-combat');
+  walk.loot=(await import('./pit_loot.mjs')).pitLoot();
+  build.pitLoot=walk.loot.record;
+}
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   escort,retreat,dialogue,passage,walk,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined

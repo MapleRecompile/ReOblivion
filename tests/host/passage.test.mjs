@@ -99,3 +99,12 @@ test('the optional pit walk waits for stage 28 and Baurus, then tracks a separat
   at(1200,26,3118);
   assert.equal(events.filter(e=>e.type==='keyup').length,2);
 });
+
+test('only the extended pit route gets the extra combat and interaction window',()=>{
+  assert.throws(()=>passageCheckpoint(true,false,true),/requires pit walk/);
+  const cp=passageCheckpoint(true,true,true);
+  assert.equal(cp.begin(0),1800);
+  cp.present({},0,state);
+  assert.throws(()=>cp.summary(1550),/checkpoint/);
+  cp.summary(1800);
+});

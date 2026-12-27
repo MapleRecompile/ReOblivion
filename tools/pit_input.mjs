@@ -3,7 +3,7 @@
 export function pitCombat() {
   const record={attacks:[],turns:[]};
   let payload,held,awaitingUpdate=false;
-  function present(rt,n,{cg,mq,x,y,z,yaw,menus,cursor},party) {
+  function present(rt,n,{cg,mq,x,y,z,yaw,menus,cursor},party,extended=false) {
     const word=p=>rt.view.getUint32(p,true);
     const button=down=>rt.receiveInput({type:down?'mousedown':'mouseup',button:0});
     if (held && n>=held+4) {
@@ -12,7 +12,7 @@ export function pitCombat() {
     }
     if (record.ready && n===record.ready+2) rt.receiveInput({type:'keyup',code:'KeyF'});
     if (cg===29 && mq===24) awaitingUpdate=true;
-    if (cg!==29 || mq!==28) return;
+    if (record.completed || (cg!==29 && !(extended && cg===30)) || mq!==28) return;
     if (!record.closed && menus.includes(1011)) {
       const root=word(word(0xabee6c)+40),menu=word(root+0x44);
       if (!root || word(menu)!==0xa28384 || word(menu+4)!==root || word(menu+32)!==1011) return;
@@ -51,7 +51,7 @@ export function pitCombat() {
       record.ready=n;
       rt.receiveInput({type:'keydown',code:'KeyF'});
     }
-    if (dt<15 || dt%5!==0 || n>1545) return;
+    if (dt<15 || dt%(extended?3:5)!==0 || n>(extended?1785:1545)) return;
     const targets=(party?.rats??[]).filter(Boolean).map(([rx,ry,rz])=>({
       delta:Math.atan2(rx-x,ry-y)-yaw,range:Math.hypot(rx-x,ry-y,rz-z)
     })).sort((a,b)=>a.range-b.range);

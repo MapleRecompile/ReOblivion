@@ -1,9 +1,10 @@
 // Checkpoint immediately after Baurus joins the party. No guest memory
 // writes: saving goes through the same F5 polling path as normal gameplay.
-export function passageCheckpoint(resumed,follow=false) {
+export function passageCheckpoint(resumed,follow=false,loot=false) {
   const record={resumed,polls:0,frames:[]};
+  if (loot && !follow) throw Error('captain search requires pit walk');
   if (follow && !resumed) throw Error('ambush follow requires Continue');
-  const duration=follow?1550:1100;
+  const duration=loot?1800:follow?1550:1100;
   function begin(n) {
     if (record.start!==undefined || (n===0)!==resumed) throw Error('invalid passage start');
     record.start=n;

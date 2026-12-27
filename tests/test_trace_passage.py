@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from tools.trace_passage import capture_unmapped, check_reopen, finish, page_demand, combat_summary
+from tools.trace_passage import capture_unmapped, check_reopen, finish, page_demand, combat_summary, loot_summary
 
 
 def pair():
@@ -42,6 +42,26 @@ def pair():
 
 
 class Passage(unittest.TestCase):
+    def test_captain_requires_verified_deaths_and_a_later_container(self):
+        route=dict(changes=[
+            dict(n=70,states=[0,0],deadCount=0,kills=4,stages=[24],menus=[1004]),
+            dict(n=93,states=[1,2],deadCount=2,kills=6,stages=[15,24,28],menus=[1004]),
+            dict(n=165,states=[2,2],deadCount=2,kills=6,stages=[15,18,24,28],menus=[1004,1008])],
+            prompt=dict(n=95,callback=0,arg=0),clicks=[[115,320,312]],closed=127,button=1,payloadMatches=True,
+            activate=160,target='0x32a15')
+        def check(sample):
+            return loot_summary(dict(pitLoot=sample,pitCombat=dict(attacks=[80],completed=93)))
+        self.assertEqual(check(route)['playerKillDelta'],2)
+        for index,field,value in [(0,'states',[1,0]),(1,'states',[6,2]),(1,'deadCount',1),(1,'kills',5),
+                                  (1,'stages',[24,28]),(2,'menus',[1004]),(2,'stages',[15,24,28])]:
+            bad=deepcopy(route)
+            bad['changes'][index][field]=value
+            with self.assertRaises(ValueError):
+                check(bad)
+        for change in [dict(target='0x37e42'),dict(activate=166),dict(button=2),dict(payloadMatches=False)]:
+            with self.assertRaises(ValueError):
+                check(route|change)
+
     def test_combat_inputs_need_reply_turn_and_nearby_target(self):
         b=dict(quest=dict(controlsAt=120),
                pitCombat=dict(payloadMatches=True,button=1,opened=10,clicked=30,closed=35,ready=43,

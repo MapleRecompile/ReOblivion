@@ -1,0 +1,252 @@
+{
+  "mode": "Node, simulated display, private ESS, 1.0.228",
+  "wasmSha256": "fcefc4985bcc29a4db3f3ef34599b97c82dd81770c92c2a70270020af9328fb3",
+  "firstWasmSha256": "35cd54f9d3123be8e364d62150653402d29c492cc428ae67fc03da0a61567ab4",
+  "first": {
+    "sceneSwaps": 3486,
+    "stages": [
+      {
+        "n": 2239,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 2668,
+        "cg": 20,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 1096,
+    "sampleMs": 81837.43,
+    "playsSinceCheckpoint": 102,
+    "musicPackets": 142,
+    "nonSilentPlays": 97,
+    "oneShotsSinceAmbush": 0,
+    "lastGuardPositions": [
+      [
+        39,
+        2186,
+        -642
+      ],
+      [
+        43,
+        2264,
+        -642
+      ],
+      [
+        45,
+        1973,
+        -642
+      ],
+      [
+        15,
+        2087,
+        -642
+      ]
+    ],
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2889,
+      "samplePages": 2,
+      "peakPages": 1,
+      "peakAt": 2328,
+      "peak60Pages": 2,
+      "peak60Start": 2280,
+      "zeroDemandIntervals": 1094
+    }
+  },
+  "continued": {
+    "sceneSwaps": 1920,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 291,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 684,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 740,
+        "cg": 23,
+        "mq": 10
+      },
+      {
+        "n": 783,
+        "cg": 24,
+        "mq": 10
+      },
+      {
+        "n": 902,
+        "cg": 26,
+        "mq": 10
+      },
+      {
+        "n": 971,
+        "cg": 27,
+        "mq": 10
+      },
+      {
+        "n": 1089,
+        "cg": 28,
+        "mq": 10
+      },
+      {
+        "n": 1177,
+        "cg": 29,
+        "mq": 10
+      },
+      {
+        "n": 1340,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1351,
+        "cg": 29,
+        "mq": 28
+      }
+    ],
+    "sampledFrames": 1800,
+    "sampleMs": 137259.89,
+    "playsSinceCheckpoint": 1144,
+    "musicPackets": 81,
+    "nonSilentPlays": 1086,
+    "oneShotsSinceAmbush": 719,
+    "lastGuardPositions": [
+      [
+        -96,
+        3280,
+        -815
+      ],
+      null,
+      null,
+      null
+    ],
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2899,
+      "samplePages": 248,
+      "peakPages": 21,
+      "peakAt": 1179,
+      "peak60Pages": 55,
+      "peak60Start": 761,
+      "zeroDemandIntervals": 1678
+    }
+  },
+  "positionDelta": 0.06142,
+  "quicksaveReadBytes": 654242,
+  "backupBytes": 640248,
+  "newAutosaveBytes": 662771,
+  "backupMatches": true,
+  "quickUnchanged": true,
+  "rotationSwap": 803,
+  "walkPolls": 655,
+  "waypoints": 10,
+  "pit": {
+    "turn": 1100,
+    "polls": 131,
+    "releasedAt": 1205,
+    "waypoints": 4,
+    "ratMovement": [
+      1344,
+      552
+    ],
+    "mainStages": [
+      {
+        "n": 1340,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1351,
+        "cg": 29,
+        "mq": 28
+      }
+    ],
+    "warningReadAt": 1143,
+    "landing": [
+      19.32,
+      3099.53,
+      -834.12
+    ],
+    "nearestBaurus": 417.32,
+    "stage29": 1177,
+    "voice": {
+      "n": 1146,
+      "frames": 130176,
+      "offset": 0,
+      "active": 114818,
+      "peak": 23472,
+      "endedAt": 1176,
+      "remainingFrames": 0
+    }
+  },
+  "combat": {
+    "opened": 1351,
+    "button": 1,
+    "closed": 1383,
+    "readyInput": 1391,
+    "attackInputs": [
+      1440,
+      1458,
+      1479,
+      1506,
+      1524,
+      1542
+    ],
+    "nearestRat": 65.89,
+    "nextNotification": 1633
+  },
+  "reopened": {
+    "revisions": [
+      1,
+      2
+    ],
+    "verifiedFiles": 3,
+    "visibleSlots": 2,
+    "bytes": 1957261,
+    "headers": {
+      "verifiedHeaders": 3,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  },
+  "loot": {
+    "deathsAt": 1550,
+    "stage15": 1633,
+    "deadCountDelta": 2,
+    "playerKillDelta": 2,
+    "stages": [
+      5,
+      10,
+      15,
+      24,
+      28
+    ],
+    "opened": 1633,
+    "closed": 1663,
+    "button": 1,
+    "activate": 1700,
+    "target": "0x00032A15",
+    "container": 1701
+  },
+  "releasedAt": 741,
+  "liveTableStages": [
+    "mq01-24",
+    "mq01-28",
+    "pit-attack",
+    "pit-notification",
+    "pit-container"
+  ]
+}

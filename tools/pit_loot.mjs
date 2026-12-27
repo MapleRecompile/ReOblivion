@@ -1,0 +1,86 @@
+import {activationTarget} from './inventory_input.mjs';
+import {cellReference,completedStages,pitActors} from './player_items.mjs';
+
+export function pitLoot() {
+  const record={changes:[],aim:[],clicks:[]};
+  let last,held,walking=false;
+  function present(rt,n,{cg,mq,main,x,y,yaw,pitch,menus,cursor},combat) {
+    const {view}=rt,word=p=>view.getUint32(p,true),f=p=>view.getFloat32(p,true);
+    const key=(code,down)=>rt.receiveInput({type:down?'keydown':'keyup',code});
+    const walk=down=>{
+      if (walking!==down) key('KeyW',walking=down);
+    };
+    if (held && n>=held+4) {
+      rt.receiveInput({type:'mouseup',button:0});
+      held=undefined;
+    }
+    if (record.activate && n===record.activate+2) key('Space',false);
+    if (![29,30].includes(cg) || mq<24) return walk(false);
+    const state={...pitActors(rt),stages:completedStages(rt,main),menus};
+    const label=JSON.stringify(state);
+    if (last!==label) {
+      record.changes.push({n,...state});
+      last=label;
+    }
+    const before=record.changes[0];
+    if (combat.closed && !combat.completed && state.states.some(v=>v===0)) {
+      // A ragdoll may be closer than the surviving rat.
+      return [0x37e42,0x37e41].map((id,i)=>{
+        if (state.states[i]!==0) return null;
+        const p=cellReference(rt,id);
+        return [44,48,52].map(off=>f(p+off));
+      });
+    }
+    if (!combat.closed || !state.stages.includes(15) || state.deadCount-before.deadCount!==2 ||
+        !state.states.every(v=>v===1 || v===2)) return [];
+    combat.completed??=n;
+    if (menus.includes(1011)) {
+      walk(false);
+      const root=word(word(0xabee6c)+40),menu=word(root+0x44);
+      if (record.closed || !root || word(menu)!==0xa28384 || word(menu+4)!==root || word(menu+32)!==1011) return;
+      const callback=word(menu+0x28),arg=word(menu+0x34);
+      record.prompt??={n,callback,arg};
+      if (callback || arg || word(word(0xad51d4)+0x5f4)!==main || mq!==28) return;
+      const step=n-record.prompt.n;
+      const top=[312,326,340,298][Math.floor(step/40)];
+      if (!top || !cursor) return;
+      if ([15,17].includes(step%40)) rt.receiveInput({type:'mousemove',dx:320-cursor[0],dy:top-cursor[1]});
+      if (step%40===20) {
+        record.clicks.push([n,...cursor]);
+        held=n;
+        rt.receiveInput({type:'mousedown',button:0});
+      }
+      return;
+    }
+    if (!record.clicks.length || !menus.includes(1004) || menus.includes(1009)) return walk(false);
+    if (!record.closed) {
+      record.closed=n;
+      record.button=word(0xae29dc);
+      record.payloadMatches=word(0xae29d8)===0;
+    }
+    if (!record.payloadMatches || record.button!==1 || record.activate || n>1790) return walk(false);
+    const ref=cellReference(rt,0x32a15);
+    if (!ref || word(word(ref+28)+12)!==0x2349f || word(ref+0xb0)!==2) return walk(false);
+    const range=Math.hypot(f(ref+44)-x,f(ref+48)-y);
+    const target=activationTarget(rt);
+    if (target===ref && range<145) {
+      walk(false);
+      record.activate=n;
+      record.target=word(target+12);
+      key('Space',true);
+      return;
+    }
+    if ((n-record.closed)%5) return;
+    const camera=word(word(0xad52dc)+0x280);
+    if (!camera || word(camera)!==0xa3b528) throw Error('missing pit camera');
+    const [a,b,c]=[0,4,8].map(i=>f(ref+44+i)-f(camera+0x170+i));
+    const angle=Math.atan2(a,b)-yaw;
+    const dx=Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*500);
+    const dy=Math.round((Math.atan2(-c-15,Math.hypot(a,b))-pitch)*500);
+    if (!Number.isFinite(dx+dy+range)) throw Error('invalid pit direction');
+    record.aim.push([n,Math.round(range),dx,dy,target?word(target+12):0]);
+    if (dx || dy) rt.receiveInput({type:'mousemove',dx,dy});
+    walk(range>100 && Math.abs(dx)<100);
+  }
+  return {record,present};
+}

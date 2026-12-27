@@ -54,7 +54,7 @@ export function liveTables(rt,audit,wasmSha256) {
     once('passage-'+cg);
     // CharacterGen can stay at 29 throughout combat. Sample only the
     // first presentation of each event, never the full heap every frame.
-    if (cg!==29) return;
+    if (cg!==29 && cg!==30) return;
     if (mq===24 || mq===28) once('mq01-'+mq);
     if (combat?.attacks.length) once('pit-attack');
     if (combat?.closed && menus.includes(1011)) once('pit-notification');

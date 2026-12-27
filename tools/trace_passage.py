@@ -50,7 +50,7 @@ def write_tables(build,resume,folder):
     return path
 
 
-def run(work, resume, directory=None,scan=False,follow=False,combat=False):
+def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -60,6 +60,8 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False):
             cmd.append('--follow-ambush')
         if combat:
             cmd.append('--pit-combat')
+        if loot:
+            cmd.append('--pit-loot')
     if scan:
         cmd.append('--scan-vtables')
     result=subprocess.run(cmd,cwd=ROOT,env=dict(os.environ,REOBLIVION_SAVE_PROBE=work),
@@ -291,19 +293,53 @@ def combat_summary(b):
                 nextNotification=next_menu)
 
 
-def finish(first,second,follow=False,combat=False):
+def loot_summary(b):
+    """Cross-check the individual flags hidden behind the maximum MQ01 stage."""
+    route=b['pitLoot']
+    changes=route['changes']
+    attack=b['pitCombat']
+    require(changes and changes[0]['states']==[0,0] and 15 not in changes[0]['stages'] and
+            all(a['n']<c['n'] for a,c in zip(changes,changes[1:])),'invalid initial rat state')
+    before=changes[0]
+    deaths=[c for c in changes if c['deadCount']-before['deadCount']==2 and
+            len(c['states'])==2 and all(v in (1,2) for v in c['states'])]
+    done=next((c for c in deaths if c['n']==attack.get('completed')),None)
+    require(done and attack['attacks'] and attack['attacks'][-1]<deaths[0]['n'] and
+            done['kills']-before['kills']==2 and 15 in done['stages'] and 18 not in done['stages'],
+            'missing two player kills or MQ01 stage 15')
+    prompt=route.get('prompt')
+    require(prompt and not prompt['arg'] and not prompt['callback'] and
+            route.get('button')==1 and route.get('payloadMatches') and route['clicks'] and
+            done['n']<=prompt['n']<route['clicks'][-1][0]<route.get('closed',0),
+            'missing post-combat reply')
+    result=dict(deathsAt=deaths[0]['n'],stage15=done['n'],deadCountDelta=done['deadCount']-before['deadCount'],
+                playerKillDelta=done['kills']-before['kills'],stages=done['stages'],
+                opened=prompt['n'],closed=route['closed'],button=route['button'])
+    activation=route.get('activate')
+    require(activation and activation>route['closed'] and number(route['target'])==0x32a15,
+            'missing captain activation')
+    require(not any(18 in c['stages'] or 1008 in c['menus'] for c in changes if c['n']<=activation),
+            'container already open or captain already activated')
+    container=next((c for c in changes if c['n']>activation and 1008 in c['menus'] and
+                    18 in c['stages']),None)
+    require(container,'missing container or MQ01 stage 18')
+    return result|dict(activate=activation,target='0x00032A15',container=container['n'])
+
+
+def finish(first,second,follow=False,combat=False,loot=False):
     report=check(first,second)
     require(second['stop']['reason']=='player route collected','walk stopped')
     require(report['wasmSha256']==report['firstWasmSha256'],'build changed during run')
     walk=second['build']['passageWalk']
     require(report['waypoints']==10 and walk.get('up')==walk['reached'][-1]['n'] and
             walk['polls']>0 and walk['turn']<walk['down']<walk['up'],'walk incomplete')
-    require(report['first']['sampledFrames']==1096 and report['continued']['sampledFrames']==(1550 if follow else 1100),
+    require(report['first']['sampledFrames']==1096 and report['continued']['sampledFrames']==(1800 if loot else 1550 if follow else 1100),
             'truncated passage trace')
     require([s['cg'] for s in report['continued']['stages']][:5]==[19,20,22,23,24],
             'missing ambush')
     require(report['continued']['oneShotsSinceAmbush']>0,'missing ambush audio')
     report['releasedAt']=walk['up']
+    require(not loot or combat,'loot requires combat')
     require(not combat or follow,'combat requires a pit walk')
     if follow:
         report['pit']=pit_summary(second['build'])
@@ -311,6 +347,8 @@ def finish(first,second,follow=False,combat=False):
         report['continued']['logicalDemand']=page_demand(second['build'])
         if combat:
             report['combat']=combat_summary(second['build'])
+        if loot:
+            report['loot']=loot_summary(second['build'])
     return report
 
 
@@ -320,19 +358,23 @@ if __name__=='__main__':
     cli.add_argument('--scan-vtables',action='store_true',help='sample live table candidates at passage stages')
     cli.add_argument('--follow-ambush',action='store_true',help='descend to Baurus after the first ambush')
     cli.add_argument('--pit-combat',action='store_true',help='follow Baurus and respond to the rat ambush')
+    cli.add_argument('--pit-loot',action='store_true',help='check rat deaths and search the captain')
     args=cli.parse_args()
-    follow=args.follow_ambush or args.pit_combat
+    combat=args.pit_combat or args.pit_loot
+    follow=args.follow_ambush or combat
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
     with TemporaryDirectory(prefix='reoblivion-passage-') as work:
         directory=REPORT if args.report else None
         first=run(work,False,directory,args.scan_vtables)
         require(first['stop']['reason']=='player route collected','first route stopped')
-        second=run(work,True,directory,args.scan_vtables,follow,args.pit_combat)
-        report=finish(first,second,follow,args.pit_combat)
+        second=run(work,True,directory,args.scan_vtables,follow,combat,args.pit_loot)
+        report=finish(first,second,follow,combat,args.pit_loot)
         report['reopened']=reopen(work,second)
         if args.report:
             name='passage-pit-local.json' if follow else 'passage-local.json'
-            if args.pit_combat:
+            if args.pit_loot:
+                name='passage-loot-local.json'
+            elif args.pit_combat:
                 name='passage-combat-local.json'
             (REPORT/name).write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report))
