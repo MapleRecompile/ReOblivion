@@ -69,7 +69,7 @@ class GapScan(unittest.TestCase):
                 self.assertEqual(fingerprint(image,group),seed['sha256'])
                 batch.extend(group)
         targets={t for row,_ in batch for t in row['targets']}
-        self.assertEqual(len(targets),865)
+        self.assertEqual(len(targets),872)
         from tools.analyze.aot_switches import fixed_index_edge
         fixed_index_edge(ins,mapping)
         for changed in (0x2ac8,0x2acd,0x2ab5,0x2aba):

@@ -2331,5 +2331,16 @@
       ]
     ],
     "sha256": "fc12b62da6be045ebc7890c7e246609621347853a4287d98b83f06b0e5e82a74"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "Verified unsigned bounds, original instruction boundaries, table payloads, predecessor guards and direct control-flow closure. Newly exposed seven-way selector. Its first arm starts after a three-byte load in the preceding extended block. Preserve the original INT3 default.",
+    "guardsAndSites": [
+      [
+        "0x0041BAD6",
+        "0x0041BADF"
+      ]
+    ],
+    "sha256": "7192912f9b6a021727b6e4e9313e27bdea278dd09735dc2468575e8c45e50e2e"
   }
 ]

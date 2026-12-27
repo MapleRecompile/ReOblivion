@@ -34,8 +34,19 @@ for (const [guard,site] of sites) {
     unique.add(expected);
   }
 }
-assert.equal(cases,2639);
-assert.equal(unique.size,865);
+assert.equal(cases,2646);
+assert.equal(unique.size,872);
+// Invalid bytecodes must still enter the original INT3 default.
+for (const selector of [7,255]) {
+  w.enter(0x81bac4);
+  r[1]=obj;
+  bytes[obj+0x1a]=selector;
+  assert.equal(w.run(1),0);
+  assert.equal(w.pc(),0x81bad0);
+  assert.equal(w.run(2),0);
+  assert.equal(w.pc(),0x81c0e6);
+  assert.equal(w.run(1),5);
+}
 // Null receiver field enters the selector with a constant 7, bypassing CMP.
 put(obj+4,0);
 assert.equal(invoke(obj,0x402aa0),[3,0,1,2][bytes[0x402b00+7]]);
