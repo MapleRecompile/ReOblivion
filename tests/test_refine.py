@@ -2695,6 +2695,27 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_rendered_cube(self):
+        from tools.analyze.renderer import rendered_cube
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='rendered-cube')
+        spans=[(0x2c60c9,0x2c60df),(0x2ddee9,0x2ddef7),(0x2ddf43,0x2ddf6c),
+               (0x371cf2,0x371d1a),(0x5cdc80,0x5cdc95)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return rendered_cube(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x371cb0,0x371cc0,0x371d40,0x371d50])
+        for at in (0x2c60db,0x2ddef0,0x2ddef3,0x2ddf58,0x2ddf6b,0x371cfd,0x371d02,
+                   0x371d11,0x5cdc81,0x5cdc86,0x641f40,0x641f8c,0x641f90,
+                   0x371cb2,0x371cc8,0x371d41,0x371d54,0x371d93,0x371da6):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_transform_range(self):
         from tools.analyze.nif import transform_range
         image,_,_=pe.load()

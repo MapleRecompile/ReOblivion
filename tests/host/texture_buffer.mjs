@@ -41,3 +41,24 @@ put(buffer+12,0);
 assert.equal(slot(buffer,13,0,1)&255,0);
 assert.equal(get(0xae6f84),surface);
 console.log('DX9 texture RTTI, parent walk and cached color target binding passed');
+
+// Only the first of six face buffers determines the rendered texture's
+// dimensions. Give each field a different value to detect swapped slots.
+const cube=surface+128,face=cube+1024;
+cdecl(0x9cdc80);
+put(cube,0xa41f40);
+for (let i=0;i<6;i++) {
+  put(cube+0x204+4*i,face+32*i);
+  put(face+32*i+8,256+i);
+  put(face+32*i+12,128+i);
+}
+assert.equal(slot(cube,1),0xb49e80);
+assert.deepEqual([get(0xb49e80),get(0xb49e84)],[0xa41f98,0xb49790]);
+assert.deepEqual([slot(cube,19),slot(cube,20)],[256,128]);
+w.enter(0x6ddee9);
+r[7]=cube;
+r[6]=renderer;
+for (let i=0;i<10 && w.pc()!==0x6d8770;i++) assert.equal(w.run(1),0);
+assert.deepEqual([w.pc(),get(renderer+0x54),get(renderer+0x58),get(renderer+0x5c)],
+  [0x6d8770,256,256,1]);
+console.log('rendered cube RTTI, face buffer slots and square edge propagation passed');

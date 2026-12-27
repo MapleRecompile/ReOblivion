@@ -1895,5 +1895,10 @@
     "kind": "havok-constraint-release",
     "sourceRva": "0x0032AD59",
     "evidence": "After the race dialog returns 2, 0072AD03 detaches a wrapped hkConstraintInstance. The last managed reference tail calls slot zero with delete flag 1. The destructor drops both entities and constraint data before freeing with category 41."
+  },
+  {
+    "kind": "rendered-cube",
+    "sourceRva": "0x002DDEEE",
+    "evidence": "After the race dialog closes, the renderer queries NiRenderedCubeMap slot 19. It uses face zero for both dimensions and passes the edge to IDirect3DDevice9 slot 25. The constructor and destructor manage six buffer references at offset 0x204."
   }
 ]

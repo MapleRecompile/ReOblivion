@@ -1093,3 +1093,35 @@ def alpha_compare(image,g,ins):
     g.walk()
     require(not any(start+15<r<=site for r in g.direct for start,site,_ in tables),
             'alpha compare guard bypass')
+
+
+def rendered_cube(image,row,ins):
+    site=int(row['sourceRva'],16)
+    table=0xa41f40
+    slot=lambda i:word(image.data,table-BASE+i*4)-BASE
+    require(site==0x2ddeee and ins(0x371cfc)==('push','6') and ins(0x371cfe)==('push','4') and
+            ins(0x371d00)==('lea','eax, [esi + 0x204]') and ins(0x371d0f)==('mov','dword ptr [esi], 0xa41f40') and
+            ins(0x371d15)==('call','0x962f5b') and ins(0x5cdc85)==('push','0xa41f98') and
+            ins(0x5cdc80)==('push','0xb49790'),'bad cube reference array')
+    verify_ni_type(image,'NiRenderedCubeMap',ins,0x5cdc80,slot(1))
+    require(ins(site-5)==('mov','eax, dword ptr [edi]') and ins(site-2)==('mov','ecx, edi') and
+            ins(site)==('call','dword ptr [eax + 0x4c]') and
+            ins(site+3)==('mov','dword ptr [esi + 0x58], eax') and
+            ins(site+6)==('mov','dword ptr [esi + 0x54], eax') and
+            ins(0x2ddf56)==('mov','ecx, dword ptr [esi + 0x54]') and
+            ins(0x2ddf5d)==('push','ecx') and ins(0x2ddf69)==('call','dword ptr [edx + 0x64]') and
+            ins(0x2c60cf)==('call','dword ptr [eax + 0x4c]') and
+            ins(0x2c60d9)==('call','dword ptr [edx + 0x50]'),'bad cube size dispatch')
+    require([slot(i) for i in (0,1,19,20)]==[0x371d50,0x371d40,0x371cb0,0x371cc0],
+            'bad rendered cube slots')
+    for i,field in [(19,'8'),(20,'0xc')]:
+        r=slot(i)
+        require([(m,o) for _,_,m,o in image.md.disasm_lite(image.data[r:r+10],BASE+r)]==[
+            ('mov','eax, dword ptr [ecx + 0x204]'),('mov',f'eax, dword ptr [eax + {field}]'),
+            ('ret','')],'bad cube face dimension')
+    require(deleting_destructor(image,slot(0))==0x371d70 and
+            [(m,o) for _,_,m,o in image.md.disasm_lite(image.data[0x371d8d:0x371dac],0x771d8d)]==[
+            ('push','0x6d1500'),('push','6'),('push','4'),('lea','eax, [esi + 0x204]'),
+            ('push','eax'),('mov','dword ptr [esp + 0x20], 0'),('call','0x960a9e'),('mov','ecx, esi')],
+            'bad cube destructor')
+    return sorted(slot(i) for i in (0,1,19,20))
