@@ -1,0 +1,469 @@
+{
+  "first": {
+    "after": [
+      1
+    ],
+    "assetEncodedBytes": 133232866,
+    "before": [],
+    "closedAt": 54,
+    "digest": "5ffe5f86192be7024a9fb0187179e0cf921da662646761b74d48de29cc3e4baa",
+    "disk": {
+      "dropped": 0,
+      "droppedBytes": 0,
+      "queued": 0,
+      "restoredBytes": 1671130,
+      "restoredIndexBytes": 344318,
+      "restoredIndexes": 18,
+      "restoredPages": 34,
+      "used": 135206934,
+      "written": 2665
+    },
+    "engineNetworkBytes": 20965721,
+    "entry": 5367520,
+    "first": {
+      "changed": null,
+      "checked": 307200,
+      "colorBins": 168,
+      "draws": 57,
+      "frame": 1,
+      "largestBin": 40908,
+      "presents": 312,
+      "programs": 531,
+      "returnPC": 7152369,
+      "visible": 307200
+    },
+    "frames": 284,
+    "gpu": {
+      "bc": true,
+      "fallback": false
+    },
+    "inventoryFrame": {
+      "changed": 307198,
+      "checked": 307200,
+      "colorBins": 648,
+      "draws": 94,
+      "frame": 248,
+      "largestBin": 59335,
+      "presents": 559,
+      "programs": 45,
+      "returnPC": 7152369,
+      "visible": 306891
+    },
+    "io": {
+      "arrived": {
+        "bytes": 156214642,
+        "windowsMs": {
+          "100": {
+            "p95Bytes": 262144,
+            "peakBytes": 513946,
+            "samples": 1724
+          },
+          "1000": {
+            "p95Bytes": 1987072,
+            "peakBytes": 2233520,
+            "samples": 1715
+          },
+          "30000": {
+            "p95Bytes": 51121152,
+            "peakBytes": 54964224,
+            "samples": 1425
+          },
+          "5000": {
+            "p95Bytes": 9586688,
+            "peakBytes": 9982464,
+            "samples": 1675
+          }
+        }
+      },
+      "engineMs": 11410,
+      "peakInFlightBytes": 393216,
+      "runMs": 161059
+    },
+    "last": {
+      "changed": 305619,
+      "checked": 307200,
+      "colorBins": 394,
+      "draws": 25,
+      "frame": 284,
+      "largestBin": 132418,
+      "presents": 595,
+      "programs": 99,
+      "returnPC": 7152369,
+      "visible": 307186
+    },
+    "manifestBytes": 2016055,
+    "maxRange": 131072,
+    "menu": 101,
+    "menus": [
+      1004,
+      1003,
+      1046,
+      1023,
+      1022,
+      1002
+    ],
+    "opens": 3,
+    "player": {
+      "after": [
+        628.5451049804688,
+        -39.24036407470703,
+        -113.70054626464844
+      ],
+      "before": [
+        567.91796875,
+        -53.91991424560547,
+        -107.57658386230469
+      ],
+      "drift": 0,
+      "forward": 62.378487056656446,
+      "inventory": {
+        "keys": {
+          "F2": [
+            95,
+            96
+          ],
+          "Tab": [
+            75,
+            76,
+            135,
+            136
+          ]
+        },
+        "states": [
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 1,
+            "n": 72,
+            "top": 0,
+            "visible": 1
+          },
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 3,
+            "n": 76,
+            "top": 1,
+            "visible": 1
+          },
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 5,
+            "n": 79,
+            "top": 1,
+            "visible": 1
+          },
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 2,
+            "n": 80,
+            "top": 1,
+            "visible": 1
+          },
+          {
+            "active": true,
+            "enabled": true,
+            "mode": 2,
+            "n": 96,
+            "top": 1,
+            "visible": 2
+          },
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 4,
+            "n": 136,
+            "top": 0,
+            "visible": 2
+          },
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 1,
+            "n": 148,
+            "top": 0,
+            "visible": 1
+          }
+        ]
+      },
+      "pitch": 0.03200000151991844,
+      "polls": {
+        "down": 15,
+        "keys": 198,
+        "motion": [
+          [
+            110,
+            0,
+            72
+          ],
+          [
+            142,
+            64,
+            16
+          ],
+          [
+            152,
+            -64,
+            -16
+          ]
+        ],
+        "mouse": 198
+      },
+      "quest": {
+        "activeForm": 124707,
+        "button": 1,
+        "closed": 122,
+        "controlsAt": 122,
+        "cursor": [
+          320,
+          312
+        ],
+        "opened": 95,
+        "payloadMatches": true,
+        "selected": true
+      },
+      "returned": 0,
+      "yaw": 0.12800002098083496
+    },
+    "previews": [
+      {
+        "bytes": 262144,
+        "height": 256,
+        "variation": true,
+        "width": 256
+      }
+    ],
+    "ranges": 2194,
+    "resume": false,
+    "saveBytes": 641625,
+    "writes": 7
+  },
+  "reopened": {
+    "after": [
+      1
+    ],
+    "assetEncodedBytes": 65536,
+    "before": [
+      1
+    ],
+    "digest": "5ffe5f86192be7024a9fb0187179e0cf921da662646761b74d48de29cc3e4baa",
+    "disk": {
+      "dropped": 0,
+      "droppedBytes": 0,
+      "queued": 0,
+      "restoredBytes": 129780234,
+      "restoredIndexBytes": 2176772,
+      "restoredIndexes": 109,
+      "restoredPages": 2516,
+      "used": 135272470,
+      "written": 1
+    },
+    "engineNetworkBytes": 0,
+    "entry": 4581888,
+    "first": {
+      "changed": null,
+      "checked": 307200,
+      "colorBins": 83,
+      "draws": 280,
+      "frame": 1,
+      "largestBin": 60308,
+      "presents": 248,
+      "programs": 714,
+      "returnPC": 7152369,
+      "visible": 307200
+    },
+    "frames": 282,
+    "gpu": {
+      "bc": true,
+      "fallback": false
+    },
+    "inventoryFrame": {
+      "changed": 307196,
+      "checked": 307200,
+      "colorBins": 654,
+      "draws": 105,
+      "frame": 246,
+      "largestBin": 57335,
+      "presents": 493,
+      "programs": 45,
+      "returnPC": 7152369,
+      "visible": 306832
+    },
+    "io": {
+      "arrived": {
+        "bytes": 107523,
+        "windowsMs": {
+          "100": {
+            "p95Bytes": 0,
+            "peakBytes": 65536,
+            "samples": 999
+          },
+          "1000": {
+            "p95Bytes": 0,
+            "peakBytes": 65536,
+            "samples": 990
+          },
+          "30000": {
+            "p95Bytes": 65536,
+            "peakBytes": 65536,
+            "samples": 700
+          },
+          "5000": {
+            "p95Bytes": 65536,
+            "peakBytes": 65536,
+            "samples": 950
+          }
+        }
+      },
+      "engineMs": 3051,
+      "peakInFlightBytes": 65536,
+      "runMs": 96862
+    },
+    "last": {
+      "changed": 305618,
+      "checked": 307200,
+      "colorBins": 397,
+      "draws": 24,
+      "frame": 282,
+      "largestBin": 129550,
+      "presents": 529,
+      "programs": 101,
+      "returnPC": 7152369,
+      "visible": 307186
+    },
+    "manifestBytes": 41987,
+    "maxRange": 65536,
+    "menu": 40,
+    "menus": [
+      1004,
+      1003,
+      1046,
+      1023,
+      1022,
+      1002
+    ],
+    "opens": 1,
+    "player": {
+      "after": [
+        615.531005859375,
+        -42.394142150878906,
+        -112.39492797851562
+      ],
+      "before": [
+        567.9640502929688,
+        -53.92275619506836,
+        -107.64491271972656
+      ],
+      "drift": 0,
+      "forward": 48.94373824049532,
+      "inventory": {
+        "keys": {
+          "F2": [
+            95,
+            96
+          ],
+          "Tab": [
+            75,
+            76,
+            135,
+            136
+          ]
+        },
+        "states": [
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 1,
+            "n": 72,
+            "top": 0,
+            "visible": 1
+          },
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 3,
+            "n": 76,
+            "top": 1,
+            "visible": 1
+          },
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 5,
+            "n": 80,
+            "top": 1,
+            "visible": 1
+          },
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 2,
+            "n": 81,
+            "top": 1,
+            "visible": 1
+          },
+          {
+            "active": true,
+            "enabled": true,
+            "mode": 2,
+            "n": 96,
+            "top": 1,
+            "visible": 2
+          },
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 4,
+            "n": 136,
+            "top": 0,
+            "visible": 2
+          },
+          {
+            "active": false,
+            "enabled": true,
+            "mode": 1,
+            "n": 153,
+            "top": 0,
+            "visible": 1
+          }
+        ]
+      },
+      "pitch": 0.03200000151991844,
+      "polls": {
+        "down": 15,
+        "keys": 196,
+        "motion": [
+          [
+            140,
+            64,
+            16
+          ],
+          [
+            150,
+            -64,
+            -16
+          ]
+        ],
+        "mouse": 196
+      },
+      "quest": {
+        "activeForm": null,
+        "controlsAt": 120,
+        "resumedHUD": true
+      },
+      "returned": 0,
+      "yaw": 0.12800002098083496
+    },
+    "positionDelta": 0.08246464718719955,
+    "previews": [],
+    "ranges": 1,
+    "readCoverage": 641625,
+    "resume": true,
+    "saveBytes": 641625,
+    "writes": 0
+  },
+  "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",
+  "wasmSha256": "af8ecac4c716482e6b4b2038c3b820f6f7b591fe28e609b8e8240230ae50bcbb"
+}

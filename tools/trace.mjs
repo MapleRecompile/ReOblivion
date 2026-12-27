@@ -89,8 +89,10 @@ if (forms || process.argv.includes('--diagnose-intro')) {
 const traceDone=process.argv.includes('--trace-done');
 const controls=process.argv.includes('--trace-player')?await import('./player_input.mjs'):null;
 const resume=process.argv.includes('--trace-continue');
+const inventory=process.argv.includes('--trace-inventory')?(await import('./inventory_input.mjs')).inventoryRoute():null;
 const quick=process.argv.includes('--trace-quicksave');
-const player=controls?.playerRoute({resume,quick});
+if (inventory && (!controls || quick)) throw Error('--trace-inventory needs --trace-player without --trace-quicksave');
+const player=controls?.playerRoute({resume,quick,inventory});
 if (quick && !(player && saveProbe)) throw Error('--trace-quicksave needs --trace-player and save probe');
 if (player && !traceDone) throw Error('--trace-player needs --trace-done');
 if (player) {build.player=player.samples;build.playerPolls=player.polls;build.quest=player.quest;}
@@ -507,6 +509,7 @@ if (stop.reason==='unmapped') {
     }
   }
 }
+if (inventory) build.inventory={states:inventory.states,keys:inventory.keys};
 if (traceDone) build.saveStats=runtime.saves.stats();
 if (saveProbe) {
   build.saveProbe=saveProbe.summary();

@@ -39,3 +39,38 @@ export function inventoryState({guest,view}) {
   }
   return {mode,top,visible,enabled,active};
 }
+
+// Additional controls start only after the original walking test has
+// sampled its release interval. Frame numbers here are relative to HUD.
+export function inventoryRoute() {
+  const states=[],keys={Tab:[],F2:[]};
+  let elapsed=0;
+  function observe(rt,r) {
+    if (elapsed<75 || r.eax!==0 || !r.handled || !r.symbol?.endsWith('.GetDeviceState') ||
+        rt.view.getUint32(r.esp+8,true)!==256) return;
+    const p=rt.view.getUint32(r.esp+12,true);
+    if (rt.guest[p+15]) keys.Tab.push(elapsed);
+    if (rt.guest[p+60]) keys.F2.push(elapsed);
+  }
+  function present(rt,n) {
+    if (!(n>=72)) return;
+    elapsed=n;
+    const state=inventoryState(rt);
+    const prev=states.at(-1);
+    if (!prev || Object.keys(state).some(k=>state[k]!==prev[k]))
+      states.push({n,...state});
+    if ([75,77,95,97,135,137].includes(n))
+      rt.receiveInput({type:[75,95,135].includes(n)?'keydown':'keyup',code:n===95||n===97?'F2':'Tab'});
+  }
+  function summary() {
+    const at=n=>states.findLast(row=>row.n<=n);
+    const hud=row=>row?.mode===1 && row.top===0 && !row.active;
+    const opened=at(95),active=at(126);
+    if (elapsed!==162 || !hud(at(75)) || opened?.mode!==2 || opened.top!==1 || opened.active ||
+        !active?.active || active.visible!==2 || active.mode!==2 || !at(135)?.active ||
+        !hud(at(162)) || keys.Tab.join()!=='75,76,135,136' || keys.F2.join()!=='95,96')
+      throw Error('incomplete inventory route '+JSON.stringify({states,keys}));
+    return {keys,states};
+  }
+  return {keys,states,observe,present,summary};
+}

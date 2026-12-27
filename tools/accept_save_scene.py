@@ -66,7 +66,14 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
                     'missing quest selection')
             if resume:
                 result['positionDelta']=check_resume(runs[0]['player'],player,quick)
-            frames=quest['controlsAt']+(105 if quick and not resume else 72)
+            if meta.get('inventory'):
+                frame=result.get('inventoryFrame',{})
+                require(frame.get('frame')==quest['controlsAt']+126 and frame['checked']==640*480 and
+                        frame['changed']>0 and frame['draws']>0 and player.get('inventory'),
+                        'missing inventory capture')
+                frames=quest['controlsAt']+162
+            else:
+                frames=quest['controlsAt']+(105 if quick and not resume else 72)
             require(120<=frames<=480,'player frame limit')
         require(result['resume']==resume and result['entry']==(0x45ea00 if resume else 0x51e6e0)
                 and result['before']==(generations if resume else []) and result['after']==generations

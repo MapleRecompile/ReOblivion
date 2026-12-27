@@ -105,4 +105,20 @@ test('deferred readbacks reserve distinct ranges and validate all guest returns 
   assert.equal(result.rows.at(-1).changed,1);
   assert.ok(result.rows.slice(1,-1).every(r=>r.returnPC===event.next && !('checked' in r)));
   measured.close();
+
+  const extra=sceneSequence(device,480,2,true);
+  const startMaps=maps;
+  for (let i=0;i<8;i++) {
+    rgb[12]^=123;
+    extra.capture([rgb,rgb],{frame:i+1},i===7,i===4);
+    assert.equal(extra.returned(event),i===7);
+    await extra.flushIfFull();
+  }
+  const snapshot=await extra.finish();
+  assert.equal(snapshot.endpointsOnly,undefined);
+  const checkpoints=snapshot.rows;
+  assert.equal(maps,startMaps+2);
+  assert.deepEqual(checkpoints.filter(r=>r.checked).map(r=>r.frame),[1,5,8]);
+  assert.equal(checkpoints.at(-1).changed,1);
+  extra.close();
 });

@@ -26,7 +26,7 @@ export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnl
   if (endpointsOnly) batch=2;
   const rows=[],pending=[],pixels=640*480,bytes=pixels*4;
   const buffer=device.createBuffer({size:2*batch*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
-  let previous,drainUs=0,mapping=false;
+  let previous,drainUs=0,mapping=false,hasIntermediate=false;
   async function drain() {
     const size=pending.length;
     if (!size || mapping || !rows.at(-1).returnPC) throw Error('invalid readback boundary');
@@ -42,7 +42,7 @@ export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnl
     } finally {buffer.unmap();mapping=false;}
   }
   return {
-    capture(images,sample,last=false) {
+    capture(images,sample,last=false,checkpoint=false) {
       if (mapping || rows.length>=count || pending.length>=batch || images.length!==2 ||
           rows.length && !rows.at(-1).returnPC) throw Error('unexpected scene swap');
       if (last) {
@@ -50,7 +50,10 @@ export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnl
         count=rows.length+1;
       }
       rows.push(sample);
-      if (endpointsOnly && rows.length!==1 && rows.length!==count) return;
+      if (endpointsOnly && rows.length!==1 && rows.length!==count) {
+        if (!checkpoint) return;
+        hasIntermediate=true;
+      }
       const enc=device.createCommandEncoder();
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
         {buffer,offset:(2*pending.length+i)*bytes,bytesPerRow:2560},[640,480]));
@@ -71,7 +74,7 @@ export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnl
     async finish() {
       if (rows.length!==count || rows.some(r=>!r.returnPC)) throw Error('incomplete scene capture');
       await drain();
-      return {rows,drainUs,...(endpointsOnly?{endpointsOnly:true}:{})};
+      return {rows,drainUs,...(endpointsOnly && !hasIntermediate?{endpointsOnly:true}:{})};
     },
     close(){buffer.destroy();}
   };

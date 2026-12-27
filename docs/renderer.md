@@ -1097,3 +1097,24 @@ Tab 后的本地跟踪在 006CBF2A 遇到 MENUBG000.pso。shaderpackage002.sdp �
 菜单背景之后的固定管线绘制需要更完整的采样状态。像素级 U、V 支持分别使用重复、镜像重复和边缘钳制。缩小和放大可分别使用点过滤或线性过滤。按这四项及 mip 插值方式缓存采样器。绑定组仍核对基础 LOD 和是否限制单级，防止切回相同纹理时误用上一次状态。
 
 `tools.accept_graphics` 现在以四种不同颜色填入 2×2 纹理，在同一条带上固定 UV 为 (1.375, 1.875)，依次变更寻址、放大过滤并切回原始设置。[Chrome 像素记录](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)的 filterPixels 依次为红、绿、蓝、白、蓝白之间的插值和红。此前的 mip 选择、深度和立方体贴图读回同时通过。
+
+### 从牢房打开物品栏并返回
+
+1.0.228 诊断配置沿用前面的角色创建、任务选择、转向和行走测试。Node 使用模拟显示，Chrome 走分块读取和 WebGPU，并在重启后用 Continue 读取自动存档。物品栏和 F5 是两条独立路线。项目根目录下的复现命令如下。
+
+```sh
+export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
+node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done --trace-cubes --trace-player --trace-inventory
+.venv/bin/python -m tools.accept_winmain --packed --inventory --report --image "$REOBLIVION_IMAGE" --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
+
+以恢复操作的场景帧 controlsAt 为起点。第 75 帧按 Tab 打开角色菜单，第 95 帧按 F2 切换物品栏，第 135 帧再按 Tab 返回。每次按下后隔两帧释放。两次启动中，DirectInput 都在相对帧 75、76、135、136 读到 Tab，在 95、96 读到 F2。第 96 帧物品栏激活，菜单栈顶为 1，物品栏根节点的可见值为 2，控件 9 到 13 均属于菜单 1002。第 162 帧已回到 HUD，栈顶为 0。
+
+[Chrome 验收记录](../reports/tes4-1.0.228-cb6aa2fb/inventory-streamed.json)逐帧核对 Present 返回，仅读回场景首帧、物品栏激活后的相对帧 126 和末帧。三处各比对后台缓冲与画布的全部 640×480 像素，并排除空白画面。两次物品栏读回分别位于场景第 248 和 246 帧，绘制次数为 94 和 105。输入由测试发送，未核对原版截图、物品操作或真实键盘手势。
+
+| 本机路线 | 场景帧 | 引擎、清单及资源合计字节 | 引擎和资源 Range 总次数 | 单段最大字节 | 到达量最高的 1 秒窗口（字节） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 新游戏 | 284 | 156,214,642 | 2,194 | 131,072 | 2,233,520 |
+| 保留缓存并重启读档 | 282 | 107,523 | 1 | 65,536 | 65,536 |
+
+流量覆盖整个启动和场景测试。第二次命中引擎缓存，只取了 41,987 字节清单和 65,536 字节资源。上述数据来自本机服务，不能推算实际 R2 延迟或 60 FPS 下的带宽峰值。
