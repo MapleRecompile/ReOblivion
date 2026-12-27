@@ -81,6 +81,17 @@ class GapScan(unittest.TestCase):
         self.assertEqual([e['status'] for e in group['entries']],['inside-block','missing'])
         self.assertEqual(report['observations'],[])
 
+    def test_dispatch_through_stack_slot(self):
+        raw=bytearray(0x3000)
+        raw[0x1000:0x100b]=bytes.fromhex('6800124000 56 e8f5000000')
+        image=SimpleNamespace(data=raw,md=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32))
+        rows={0x1000:(0x100b,'call',(0x1100,0x100b)),0x1100:(0x1106,'indirect-call',())}
+        for sib,expected in [(0x24,['0x00401102']),(0x84,[]),(0x21,[])]:
+            raw[0x1100:0x1106]=bytes([0x50,0x55,0xff,0x54,sib,0x24])
+            report=audit(image,rows,{},dict(unbound=[]),[dict(stack=['0x401106'])])
+            self.assertEqual(report['callbacks'][0]['dispatch'],expected)
+            self.assertEqual(report['totals']['missingCallbackCandidates'],len(expected))
+
     def test_closure_discovers_nested_table_and_blocks_late_bypass(self):
         from tools.analyze.aot_gaps import switch_closure
         from unittest.mock import patch

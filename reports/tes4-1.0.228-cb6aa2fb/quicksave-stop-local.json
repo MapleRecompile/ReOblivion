@@ -1,0 +1,11 @@
+{
+  "wasmSha256": "512a7a4e13dc5d5a20ed24131b42e0f78fe13236487eb50f7defa268200e07aa",
+  "route": "Node simulated display, Continue with autosave and F5 save after choosing quest and walking",
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x00451FC0",
+    "site": "0x00451FC0",
+    "candidates": []
+  },
+  "stack": ["0x006055CB"]
+}

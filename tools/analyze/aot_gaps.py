@@ -287,6 +287,11 @@ def audit(image,rows,stops,host,traces=(),focus=()):
             if rows[pc][1]!='indirect-call':
                 continue
             ops=decode(image,pc,rows[pc][0])
+            if ops and re.fullmatch(r'dword ptr \[esp \+ (?:0x[0-9a-f]+|\d+)\]',ops[-1][2]):
+                # A direct call through a stack slot needs no register load.
+                # It could still be a local. Rank only, never auto-lift.
+                dispatch.append(va(ops[-1][0]))
+                continue
             if not ops or not re.fullmatch('e[a-z]{2}',ops[-1][2]):
                 continue
             reg=ops[-1][2]

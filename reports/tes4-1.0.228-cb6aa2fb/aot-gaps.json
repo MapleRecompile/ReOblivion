@@ -11,8 +11,8 @@
     "missingSwitchTargets": 0,
     "missingResourceCallbacks": 0,
     "globalCallbackSlots": 0,
-    "callbackGroupsWithDispatch": 0,
-    "missingCallbackCandidates": 0,
+    "callbackGroupsWithDispatch": 3,
+    "missingCallbackCandidates": 13,
     "destructorBoundaries": 5,
     "tablesWithGaps": 421,
     "missingVirtualCandidates": 1091,
@@ -33,6 +33,10 @@
     }
   },
   "observations": [
+    {
+      "target": "0x00451FC0",
+      "status": "missing"
+    },
     {
       "target": "0x004D9660",
       "status": "mapped"
@@ -83,7 +87,77 @@
     }
   ],
   "globalCallbacks": [],
-  "callbackGroups": [],
+  "callbackGroups": [
+    {
+      "callee": "0x00605590",
+      "nearTrace": true,
+      "dispatch": [
+        "0x006055C7"
+      ],
+      "entries": [
+        {
+          "site": "0x004169A9",
+          "target": "0x00416450",
+          "status": "missing"
+        },
+        {
+          "site": "0x004574EA",
+          "target": "0x0044CD70",
+          "status": "missing"
+        },
+        {
+          "site": "0x0045750B",
+          "target": "0x0044CD70",
+          "status": "missing"
+        },
+        {
+          "site": "0x00457523",
+          "target": "0x0044CD70",
+          "status": "missing"
+        },
+        {
+          "site": "0x00458FE6",
+          "target": "0x00451FC0",
+          "status": "missing"
+        },
+        {
+          "site": "0x0058A3A7",
+          "target": "0x00589900",
+          "status": "missing"
+        },
+        {
+          "site": "0x00599613",
+          "target": "0x00598830",
+          "status": "missing"
+        },
+        {
+          "site": "0x005C9B4B",
+          "target": "0x005C9990",
+          "status": "missing"
+        },
+        {
+          "site": "0x00607CBF",
+          "target": "0x006029F0",
+          "status": "missing"
+        },
+        {
+          "site": "0x00607D1A",
+          "target": "0x006029F0",
+          "status": "missing"
+        },
+        {
+          "site": "0x00607E1A",
+          "target": "0x006029F0",
+          "status": "missing"
+        },
+        {
+          "site": "0x00607E6F",
+          "target": "0x006029F0",
+          "status": "missing"
+        }
+      ]
+    }
+  ],
   "traceTables": [],
   "traces": [
     "f6e250c396065714ed704695c06bf03bcbcf1b0c23b1cbbcae91dacebaa8f4b7",
@@ -91,7 +165,8 @@
     "05f5f22e708c47a9b8d30bc8c477e325be0397a15819a6a1d09bd473161b41e3",
     "aa94cf4a8310ea67ce6f1a49d3104f3a04fb232f86437f927af60c75b58d68f1",
     "e34ac609e4f2592783bb373e29975709d664e5c7096a78d2219741f1102de1fa",
-    "d6148f3777b0287d177dc50da6373d8cfe494eaae5096fbfcca56212a986553c"
+    "d6148f3777b0287d177dc50da6373d8cfe494eaae5096fbfcca56212a986553c",
+    "512a7a4e13dc5d5a20ed24131b42e0f78fe13236487eb50f7defa268200e07aa"
   ],
   "pendingSwitches": [],
   "unboundWithSites": [

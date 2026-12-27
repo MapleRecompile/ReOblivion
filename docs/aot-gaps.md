@@ -138,3 +138,7 @@ REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img" \
 - 00536400、00536430、00536460、00536490、005364C0、005364F0 根据结果是否为空更新不同节点 +100h 的位 0x20。
 
 导出增加 67 块。用 `node tests/host/sky_texture_replies.mjs` 从真实槽 2 进入，测试空回调、缺失天空对象、成功和空结果、重复赋值与栈平衡。夹具省略场景绑定，未验证室外画面。[复扫摘要](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps.json)中已识别的资源回调缺口为 0，仍需运行路径验证其他间接调用。
+
+### 直接通过栈槽调用
+
+[两份存档时的停点](../reports/tes4-1.0.228-cb6aa2fb/quicksave-stop-local.json)返回到 006055CB。006055C7 直接执行 `call dword ptr [esp+24h]`，没有先加载到寄存器。扫描器现在将这种常量偏移的栈槽调用也列入 dispatch。旧构建复扫发现 3 组共 13 个不同候选，其中 7 个属于 00605590 的有序插入。栈槽也可能是局部变量，仍须检查入参位置。复扫时追加 `--trace reports/tes4-1.0.228-cb6aa2fb/quicksave-stop-local.json`。
