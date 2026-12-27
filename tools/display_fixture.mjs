@@ -50,8 +50,8 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
       // renderer also passes this color when clearing only depth/stencil.
       const cell=world && currentCell?.();
       // The Sanctum shares the Subterrane's RGB, but not its fog distances.
-      const fog=cell===0x22288 || cell===0x22282?0x131c1c:cell===0x380bd?0x171814:cell===0x22ff6?0x181a15:0x121b1b;
-      const sourceFog=cell===0x22282 && fromSanctum?0x121b1b:cell===0x22288?(fromSubterrane?0x121b1b:0x171814):cell===0x380bd?(fromCavern?0x121b1b:0x181a15):cell===0x22ff6?0x121b1b:undefined;
+      const fog=cell===0x272f2?0x223129:cell===0x22288 || cell===0x22282?0x131c1c:cell===0x380bd?0x171814:cell===0x22ff6?0x181a15:0x121b1b;
+      const sourceFog=cell===0x272f2?0x131c1c:cell===0x22282 && fromSanctum?0x121b1b:cell===0x22288?(fromSubterrane?0x121b1b:0x171814):cell===0x380bd?(fromCavern?0x121b1b:0x181a15):cell===0x22ff6?0x121b1b:undefined;
       if (world && offscreen && surfaces.has(offscreen.texture)) {
         const {layout}=offscreen.texture;
         // The previous scene can finish a depth-only clear after the cell

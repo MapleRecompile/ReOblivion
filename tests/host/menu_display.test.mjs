@@ -132,3 +132,16 @@ test('a direct Sanctum Continue retires the menu clear on the first room frame',
   target.clear(1,0x131c1c,1,0);
   assert.throws(()=>target.clear(1,0x121b1b,1,0),/unexpected frame/);
 });
+
+test('sewer clear uses its own XCLL color and retires the previous Sanctum color',()=>{
+  let cell=0x22282;
+  const {target}=mockDisplay({world:true,currentCell:()=>cell,fromSanctum:true});
+  target.clear(1,0x131c1c,1,0);
+  assert.throws(()=>target.clear(1,0x223129,1,0),/unexpected frame/);
+  cell=0x272f2;
+  target.clear(6,0x131c1c,1,0);
+  assert.throws(()=>target.clear(1,0x121b1b,1,0),/unexpected frame/);
+  target.clear(1,0x223129,1,0);
+  target.clear(6,0x223129,1,0);
+  assert.throws(()=>target.clear(1,0x131c1c,1,0),/unexpected frame/);
+});
