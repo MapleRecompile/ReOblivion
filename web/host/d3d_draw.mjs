@@ -97,7 +97,10 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
         ![1,2,3].includes(sampler.get(1)) || ![1,2,3].includes(sampler.get(2)) ||
         ![1,2].includes(sampler.get(5)) || ![1,2].includes(sampler.get(6)) ||
         sampler.get(7)>2 || sampler.get(8) || sampler.get(9) || sampler.get(11))
-      return unsupported('texture coordinates or sampler');
+      return unsupported('texture coordinates or sampler '+JSON.stringify({
+        fvf,stage:[11,24,28].map(i=>stage.get(i)),wrap:render.get(128),
+        sampler:[1,2,5,6,7,8,9,10,11].map(i=>sampler.get(i)),
+        lighting:render.get(137),blend,primitives}));
     filter={u:sampler.get(1),v:sampler.get(2),mag:sampler.get(5),min:sampler.get(6)};
     mipFilter=sampler.get(7);
     repeat=sampler.get(1)===1;

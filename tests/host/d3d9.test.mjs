@@ -940,7 +940,12 @@ test('fixed texture sampling validates stage and lock state and restores evicted
     assert.equal(sampled.mipFilter,mode);
   }
   assert.equal(dev(69,0,7,3),0);
-  assert.match(draw().pending,/sampler/);
+  const unsupported=draw().pending;
+  assert.match(unsupported,/sampler/);
+  const snapshot=JSON.parse(unsupported.slice(unsupported.indexOf('{')));
+  assert.deepEqual(snapshot.stage,[0,0,1]);
+  assert.deepEqual(snapshot.sampler,[3,3,2,2,3,0,0,1,0]);
+  assert.equal(snapshot.fvf,258);
   assert.equal(dev(69,0,7,0),0);
   assert.equal(uploads,5);
   assert.equal(stats().live,2);
