@@ -108,3 +108,13 @@ test('extended attributes match the find record without reading contents or allo
   assert.deepEqual(guest.slice(out,out+36),before);
   assert.equal(count(),0);
 });
+
+test('death menu XBoxSaves probe reports a missing directory without touching the ESS profile',()=>{
+  const {search,guest,dest,count}=fixture();
+  for (const name of ['XBoxSaves\\*.*','./xboxsaves/*.*','C:\\Games\\Oblivion\\XBOXSAVES\\*.*'])
+    assert.deepEqual(search(name),{eax:0xffffffff,error:3});
+  for (const name of ['../XBoxSaves/*.*','XBoxSaves/../*.*','C:/XBoxSaves/*.*','XBoxSaves/*.ess'])
+    assert.ok(search(name).pending);
+  assert.equal(count(),0);
+  assert.ok(guest.subarray(dest,dest+320).every(b=>b===0x55));
+});
