@@ -2045,5 +2045,10 @@
     "kind": "texture-buffer-release",
     "sourceRva": "0x00372C0E",
     "evidence": "The preview owner drops its color buffer. Verify NiDX9TextureBufferData RTTI and texture AddRef/GetSurfaceLevel before translating both the final and reset release methods."
+  },
+  {
+    "kind": "rendered-texture-release",
+    "sourceRva": "0x002DE4F7",
+    "evidence": "NiRenderedTexture releases the data installed at +0x10c by the DX9 surface constructor. Reverse its size and page slack accounting, unlink from renderer slot 96 and release the texture through the base destructor."
   }
 ]

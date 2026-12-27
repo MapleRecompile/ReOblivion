@@ -1,7 +1,7 @@
 // Save preview depth buffer. Test the actual factory, its NiRTTI check,
 // resource accounting, and cleanup after the renderer rejects a format.
 import assert from 'node:assert/strict';
-import {dest as buf,bytes,get,put,slot,cdecl,allocations,releases} from './stream_fixture.mjs';
+import {dest as buf,bytes,get,put,slot,cdecl,allocations,releases,w,r,rt} from './stream_fixture.mjs';
 
 const format=buf+64,renderer=buf+256;
 const create=()=>cdecl(0x702cc0,17,9,0,format);
@@ -107,3 +107,49 @@ for (const reset of [true,false]) {
   assert.deepEqual(releases,[]);
 }
 console.log('texture buffer reset and deletion each release both guest COM references once');
+
+// Use the renderer's real lookup table, removal routine and free-list lock.
+const dx=buf+4096,map=dx+0x8c0,buckets=dx+0x1000,entry=buckets+32;
+const other=entry+16,rendered=entry+64,state=dx+0x2000;
+w.enter(get(0x9eb064));
+r[4]-=8;
+put(r[4],0x818730);
+put(r[4]+4,0xad7f00);
+assert.equal(rt.run().reason,'returned');
+put(dx,0xa36bf0);
+put(dx+0x8ac,state);
+put(state,0xa386d0);
+put(map,0xa36b98);
+put(map+4,4);
+put(map+8,buckets);
+for (const [size,padding,del] of [[0,0,0],[262144,0,1],[4097,4095,1],[4095,1,0]]) {
+  put(0xae69fc,123+size);
+  put(0xae6a00,456+padding);
+  put(0xad7ef0,0);
+  put(rendered+0x10c,data);
+  put(texture,table);
+  put(data,0xa36210);
+  put(data+4,rendered);
+  put(data+8,dx);
+  put(data+0x50,size?texture:0);
+  put(data+0x60,size);
+  const collision=padding!==0;
+  put(map+12,collision?2:1);
+  put(buckets,collision?other:entry);
+  put(other,entry);
+  put(other+4,rendered+4);
+  put(entry,0);
+  put(entry+4,rendered);
+  put(entry+8,data);
+  if (del) releases.push(data);
+  assert.equal(slot(data,0,del),data);
+  assert.deepEqual([get(0xae69fc),get(0xae6a00)],[123,456]);
+  assert.deepEqual([get(rendered+0x10c),get(data+0x50),get(texture)],[0,0,size?table-1:table]);
+  assert.equal(get(map+12),Number(collision));
+  assert.equal(get(buckets),collision?other:0);
+  if (collision) assert.equal(get(other),0);
+  assert.deepEqual([get(0xad7ef0),get(entry),get(entry+4),get(entry+8)],[entry,0,0,0]);
+  assert.equal(get(0xad7f00+0x7c),0);
+  assert.deepEqual(releases,[]);
+}
+console.log('rendered texture bytes, page slack, collision unlink and renderer free list passed');

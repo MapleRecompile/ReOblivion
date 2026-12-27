@@ -2326,3 +2326,37 @@ def texture_buffer_release(image,row,ins):
         require(fields==(cleanup+texture if start==release else
                          texture+cleanup+[('call','dword ptr [0x9eb07c]')]),'bad texture cleanup')
     return [destructor,release]
+
+
+def rendered_texture_release(image,row,ins):
+    require(int(row['sourceRva'],16)==0x2de4f7 and
+            [ins(p) for p in (0x2de4e3,0x2de4eb,0x2de4f3,0x2de4f5,0x2de4f7,
+                              0x2c62e6,0x2c62ec,0x2c62fa,0x2c6317,0x2c631a,
+                              0x2c61f8,0x2c61fe,0x2c6209,0x2c6216,0x2c6227)]==[
+        ('mov','ecx, dword ptr [esi + 0x10c]'),('mov','dword ptr [esi], 0xa38630'),
+        ('mov','eax, dword ptr [ecx]'),('push','1'),('call','dword ptr [eax]'),
+        ('mov','dword ptr [esi], 0xa36210'),('mov','dword ptr [esi + 0x60], 0'),
+        ('call','0x6c60b0'),('mov','eax, dword ptr [esi + 4]'),
+        ('mov','dword ptr [eax + 0x10c], esi'),('mov','dword ptr [ebp + 0x60], eax'),
+        ('add','dword ptr [0xae69fc], eax'),('and','eax, 0xfffff000'),('add','eax, 0x1000'),
+        ('mov','dword ptr [0xae6a00], eax')],'bad rendered texture owner')
+    entry=word(image.data,0x636210)-BASE
+    require(entry==0x2c63d0 and image.data.startswith(b'NiDX9RenderedTextureData::CreateSurf>',0x636238)
+            and word(image.data,0x636bf0+384)==0x6cd270 and
+            [ins(p) for p in (0x2cd274,0x2cd282,0x2cd288,0x2d874c,0x2d8758)]==[
+        ('mov','dword ptr [eax + 0x10c], 0'),('add','ecx, 0x8c0'),('jmp','0x6e2f60'),
+        ('call','dword ptr [edx + 0xe8]'),('call','dword ptr [ecx + 8]')],
+        'bad rendered texture unlink')
+    ops=image.md.disasm_lite(image.data[entry:entry+93],BASE+entry)
+    require([(m,s) for _,_,m,s in ops]==[
+        ('push','esi'),('mov','esi, ecx'),('mov','eax, dword ptr [esi + 0x60]'),
+        ('mov','dword ptr [esi], 0xa36210'),('sub','dword ptr [0xae69fc], eax'),
+        ('mov','ecx, dword ptr [esi + 0x60]'),('mov','eax, ecx'),('and','eax, 0xfffff000'),
+        ('xor','edx, edx'),('cmp','eax, ecx'),('je','0x6c63fb'),('sub','eax, ecx'),
+        ('add','eax, 0x1000'),('mov','edx, eax'),('sub','dword ptr [0xae6a00], edx'),
+        ('mov','ecx, dword ptr [esi + 8]'),('mov','eax, dword ptr [esi + 4]'),
+        ('mov','edx, dword ptr [ecx]'),('push','eax'),('call','dword ptr [edx + 0x180]'),
+        ('mov','ecx, esi'),('call','0x6d8730'),('test','byte ptr [esp + 8], 1'),
+        ('je','0x6c6427'),('push','esi'),('call','0x401ec0'),('add','esp, 4'),
+        ('mov','eax, esi'),('pop','esi'),('ret','4')],'bad rendered texture deletion')
+    return [entry]

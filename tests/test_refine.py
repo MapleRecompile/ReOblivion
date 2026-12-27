@@ -3083,6 +3083,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_rendered_texture_release(self):
+        from tools.analyze.nif import rendered_texture_release
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='rendered-texture-release')
+        spans=[(0x2de4e0,0x2de4f9),(0x2c62e6,0x2c62ff),(0x2c6317,0x2c6328),(0x2c61f8,0x2c6237),(0x2cd270,0x2cd28d),(0x2d8740,0x2d875b)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return rendered_texture_release(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x2c63d0])
+        for at in (0x2de4e5,0x2de4f8,0x2c62e8,0x2c631c,0x2c6200,0x2c6228,0x636210,
+                   0x636d70,0x2cd284,0x2d875a,0x2c63e9,0x2c63fd,0x2c640c,0x2c6413,
+                   0x2c641b):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()
