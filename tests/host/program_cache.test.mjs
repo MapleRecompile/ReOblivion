@@ -11,7 +11,8 @@ function setup(t,options) {
   }
   const writes=[],groups=[],textures=[],pipelines=[],passes=[];
   const commands=[],scissors=[],dynamic=[],bound=[];
-  const pass={setPipeline(){},setBindGroup(i,g,offsets,start,count){
+  const references=[];
+  const pass={setStencilReference(value){references.push(value);},setPipeline(){},setBindGroup(i,g,offsets,start,count){
     bound.push(g.id);
     if (offsets) dynamic.push([...offsets.slice(start,start+count)]);
   },setViewport(){},setScissorRect(...region){scissors.push(region);},setVertexBuffer(){},
@@ -65,7 +66,7 @@ function setup(t,options) {
     }
     assert.equal(status,0);
   }
-  return {draw,renderer,packet,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
+  return {draw,renderer,packet,references,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
 }
 
 test('an unbound programmable cube provides six opaque black faces and is released',async t=>{
@@ -297,4 +298,26 @@ test('the material cache rotates after 1024 distinct groups without dropping dra
   assert.deepEqual(bound.slice(-3),[1024,1025,1025]);
   assert.equal(renderer.stats().draws,1026);
   renderer.close();
+});
+
+test('programmable stencil references are dynamic but masks and operations select a pipeline',async t=>{
+  const {packet,draw,renderer,references,pipelines}=setup(t,{batch:true});
+  await draw();
+  const s=packet.stencil={compare:3,fail:1,pass:1,depthFail:1,readMask:255,writeMask:255,reference:0};
+  await draw();
+  s.reference=5;
+  await draw();
+  s.pass=3;
+  s.writeMask=15;
+  await draw();
+  delete packet.stencil;
+  await draw();
+  renderer.flush();
+  assert.deepEqual(references,[0,5,5]);
+  assert.equal(pipelines.length,3);
+  assert.equal(pipelines[0].stencilFront,undefined);
+  assert.equal(pipelines[1].stencilFront.compare,'equal');
+  assert.equal(pipelines[1].stencilBack.passOp,'keep');
+  assert.equal(pipelines[2].stencilWriteMask,15);
+  assert.equal(pipelines[2].stencilBack.passOp,'replace');
 });

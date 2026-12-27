@@ -82,7 +82,11 @@ export async function probeGraphics(gpu=navigator.gpu,use) {
   const adapter=await gpu?.requestAdapter();
   if (!adapter) throw Error('WebGPU adapter unavailable');
   const bc=adapter.features.has('texture-compression-bc');
-  const device=await adapter.requestDevice({requiredFeatures:bc?['texture-compression-bc']:[]});
+  const floatFilter=adapter.features.has('float32-filterable');
+  const requiredFeatures=[];
+  if (bc) requiredFeatures.push('texture-compression-bc');
+  if (floatFilter) requiredFeatures.push('float32-filterable');
+  const device=await adapter.requestDevice({requiredFeatures});
   const errors=[], rows=[];
   device.addEventListener('uncapturederror',e=>errors.push(e.error.message));
   try {
@@ -99,7 +103,7 @@ export async function probeGraphics(gpu=navigator.gpu,use) {
     if (errors.length) throw Error(errors.join(','));
     const {maxTextureDimension2D,maxTextureDimension3D,maxVertexBuffers,maxVertexAttributes,
       maxColorAttachments,maxSampledTexturesPerShaderStage}=device.limits;
-    const profile={rows,bc,fallback:adapter.info?.isFallbackAdapter??null,
+    const profile={rows,bc,floatFilter,fallback:adapter.info?.isFallbackAdapter??null,
       limits:{maxTextureDimension2D,maxTextureDimension3D,maxVertexBuffers,maxVertexAttributes,
         maxColorAttachments,maxSampledTexturesPerShaderStage}};
     if (!use) return profile;

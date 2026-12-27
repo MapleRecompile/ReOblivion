@@ -1,3 +1,4 @@
+import {programDepth} from '../../web/gpu/programmable.mjs';
 import {verifyDepth} from './guest_texture.mjs';
 import {textureLayout} from '../../web/gpu/texture.mjs';
 import {display} from '../../web/gpu/display.mjs';
@@ -113,9 +114,10 @@ export async function verifyDisplay() {
     const strips=await verifyStrips(device,target,output,mipDraws,blendPixels,ambientPixels);
     const alphaPixels=[];
     const filterPixels=await verifyFilters(device,target,output,alphaPixels);
+    const stencil=await verifyStencil(device);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return {present:samples,strips,filterPixels,alphaPixels,ambientPixels,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
+    return {stencil,present:samples,strips,filterPixels,alphaPixels,ambientPixels,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
   } finally {
     output.destroy();
     target.close();
@@ -323,4 +325,44 @@ async function verifyFilters(device,target,output,alphaPixels) {
     }
   } finally {vertices.destroy();indices.destroy();texture.destroy();}
   return pixels;
+}
+
+async function verifyStencil(device) {
+  const color=device.createTexture({size:[4,1],format:'rgba8unorm',
+    usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
+  const depth=device.createTexture({size:[4,1],format:'depth24plus-stencil8',usage:GPUTextureUsage.RENDER_ATTACHMENT});
+  const out=device.createBuffer({size:16,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  try {
+    const module=device.createShaderModule({code:`
+      @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
+        let pt=array(vec2f(-1.,-1.),vec2f(3.,-1.),vec2f(-1.,3.));
+        return vec4f(pt[i],0.5,1.);
+      }
+      @fragment fn fs()->@location(0) vec4f {return vec4f(1.,0.,0.,1.);}`});
+    const make=(compare,pass,readMask,writeMask,mask)=>device.createRenderPipelineAsync({
+      layout:'auto',vertex:{module,entryPoint:'vs'},fragment:{module,entryPoint:'fs',
+        targets:[{format:color.format,writeMask:mask}]},
+      depthStencil:programDepth({compare:4,write:false,stencil:{compare,pass,fail:1,depthFail:1,readMask,writeMask}})});
+    const mark=await make(8,3,255,15,0),test=await make(3,1,255,255,15);
+    const enc=device.createCommandEncoder();
+    const pass=enc.beginRenderPass({colorAttachments:[{view:color.createView(),
+      loadOp:'clear',storeOp:'store',clearValue:[0,0,1,1]}],depthStencilAttachment:{
+        view:depth.createView(),depthLoadOp:'clear',depthStoreOp:'store',depthClearValue:1,
+        stencilLoadOp:'clear',stencilStoreOp:'store',stencilClearValue:0xa0}});
+    pass.setPipeline(mark);
+    pass.setStencilReference(5);
+    pass.setScissorRect(1,0,2,1);
+    pass.draw(3);
+    pass.setPipeline(test);
+    pass.setScissorRect(0,0,4,1);
+    pass.setStencilReference(0xa5);
+    pass.draw(3);
+    pass.end();
+    enc.copyTextureToBuffer({texture:color},{buffer:out},[4,1]);
+    device.queue.submit([enc.finish()]);
+    await out.mapAsync(GPUMapMode.READ);
+    const result=[...new Uint32Array(out.getMappedRange())];
+    out.unmap();
+    return result;
+  } finally {color.destroy();depth.destroy();out.destroy();}
 }

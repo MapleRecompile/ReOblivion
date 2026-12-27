@@ -231,6 +231,7 @@
     2160066560
   ],
   "fixedSha256": "57f526f1607e21269b32048a6079b05fdfb5b2dfe5651a19177b6392e2781a13",
+  "floatFilter": true,
   "limits": {
     "maxColorAttachments": 8,
     "maxSampledTexturesPerShaderStage": 16,
@@ -303,7 +304,8 @@
       "fffedcba"
     ]
   ],
-  "probeSha256": "e05c9ae4a3c04d500b617d9e953d2d62662f31184b9b5ec00a4bdf1ffdfb3d2e",
+  "probeSha256": "13c8094b67fe33e9a448c253678039a999ed1acadfe49cd0b7958aed4ff2339d",
+  "programmableSha256": "d0af92404feca6dd19fdc74a765aa96c73d24f737b05023a8dc3eb66d76017e6",
   "readbacks": [
     [
       256,
@@ -347,6 +349,12 @@
       "format": "rgba8unorm",
       "verifiedPixels": 64
     }
+  ],
+  "stencil": [
+    4294901760,
+    4278190335,
+    4278190335,
+    4294901760
   ],
   "strips": [
     [
@@ -406,7 +414,7 @@
       "ff000000"
     ]
   ],
-  "textureSha256": "cc396215fac9e2ed236ee048dc782be43262f7aad7e07d8a340eb932abac57de",
+  "textureSha256": "624efc1ce212b7fa08a43eb01758dfdc639a430ffe5bb9ba1b48c587d94fda67",
   "uploads": {
     "cube": [
       168430090,
@@ -432,7 +440,14 @@
       861165636,
       894720068
     ],
-    "verifiedBytes": 111
+    "verifiedBytes": 111,
+    "water": [
+      24,
+      6,
+      24,
+      6,
+      24
+    ]
   },
   "worker": "Chrome"
 }

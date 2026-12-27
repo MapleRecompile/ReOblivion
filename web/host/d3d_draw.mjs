@@ -49,8 +49,15 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   if (program) {
     const zEnable=render.get(7);
     if (zEnable && !depth) return unsupported('attachments');
+    let stencil;
+    if (render.get(52)) {
+      if (!depth || render.get(185) || [53,54,55,56].some(k=>!(render.get(k)>=1 && render.get(k)<=8)))
+        return unsupported('programmable render state: stencil');
+      stencil={fail:render.get(53),depthFail:render.get(54),pass:render.get(55),compare:render.get(56),
+        reference:render.get(57)&255,readMask:render.get(58)&255,writeMask:render.get(59)&255};
+    }
     if (![0,1].includes(zEnable) || render.get(8)!==3 || render.get(9)!==2 || !(render.get(23)>=1 && render.get(23)<=8) ||
-        [28,52,152,175,194,195,206].some(k=>render.get(k)))
+        [28,152,175,194,195,206].some(k=>render.get(k)))
       return unsupported('programmable render state');
     const images=[];
     for (const s of program.ps.result.reflection.samplers) {
@@ -80,7 +87,8 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     const viewport=state.drawViewport();
     return target.drawProgrammable({...program,images,alphaTest,blend,strip,vertices:vb.gpu,indices:ib.gpu,color,
       offset,stride,start,base,primitives,indexSize,viewport,
-      scissor:state.drawScissor(),cull:render.get(22),compare:render.get(23),depth:!!zEnable,write:!!zEnable && !!render.get(14),
+      scissor:state.drawScissor(),cull:render.get(22),compare:!zEnable && stencil?8:render.get(23),
+      stencil,depth:!!zEnable || !!stencil,write:!!zEnable && !!render.get(14),
       mask:render.get(168)&(color?.opaque?7:15)});
   }
   // D3DTA_TEXTURE as COLORARG1 with a null texture stops the cascade.

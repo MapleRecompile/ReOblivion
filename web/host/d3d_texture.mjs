@@ -60,7 +60,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     const render=usage===1;
     if (handle || (!render && (usage || (pool!==1 && pool!==2))))
       return {pending:'unsupported D3D9 texture usage or pool'};
-    if (render && (pool!==0 || initialize || ![21,22,32,33].includes(format))) return invalid;
+    if (render && (pool!==0 || initialize || ![21,22,32,33,114,116].includes(format))) return invalid;
     const layout=textureLayout(w,h,count,format,bc,side);
     if (!layout) return invalid;
     const {levels}=layout;

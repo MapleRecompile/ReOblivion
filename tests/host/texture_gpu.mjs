@@ -29,7 +29,7 @@ export async function verifyTextureUploads(device,profile) {
     const data=new Uint8Array(output.getMappedRange());
     for (const [p,v] of checks) if (data[p]!==v) throw Error('texture readback byte '+p);
     output.unmap();
-    return {formats:cases.map(row=>row[0]),verifiedBytes:checks.length,cube:await verifyCube(device)};
+    return {formats:cases.map(row=>row[0]),verifiedBytes:checks.length,water:await verifyWater(device),cube:await verifyCube(device)};
   } finally {
     output.destroy();
     for (const resource of resources) resource.destroy();
@@ -81,4 +81,63 @@ async function verifyCube(device) {
     read.unmap();
     return values;
   } finally {image.destroy();result.destroy();read.destroy();}
+}
+
+// The water simulation writes native little-endian float data. Also exercise
+// an odd pitch and a partial L16 update, and an independent R32F attachment.
+async function verifyWater(device) {
+  const output=device.createBuffer({size:2560,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  const enc=device.createCommandEncoder(),owned=[],cases=[];
+  try {
+    for (const [index,format] of [81,114,116,114,116].entries()) {
+      const render=index>=3;
+      const layout=textureLayout(5,2,1,format);
+      const image=gpuTexture(device,layout,render);
+      owned.push(image);
+      const rect=region(layout,layout.levels[0],[1,0,4,2]);
+      const data=new Uint8Array(rect.length+1).subarray(1);
+      const input=new DataView(data.buffer,1);
+      const values=[];
+      for (let y=0;y<2;y++) {
+        const expected=[];
+        if (format===81) {
+          for (const [x,v] of (y?[1234,0,65535]:[65535,32768,1]).entries()) {
+            input.setUint16(y*rect.pitch+2*x,v,true);
+            const c=Math.fround(v/65535);
+            expected.push(c,c,c,1);
+          }
+        } else for (let i=0;i<rect.rowBytes/4;i++) {
+          const value=(y*12+i-8)*0.125;
+          input.setFloat32(y*rect.pitch+i*4,value,true);
+          expected.push(render?0.375:value);
+        }
+        values.push(expected);
+      }
+      if (render) {
+        enc.beginRenderPass({colorAttachments:[{view:image.texture.createView(),
+          loadOp:'clear',storeOp:'store',clearValue:[0.375,0.375,0.375,0.375]}]}).end();
+      } else {
+        const original=data.slice();
+        image.upload(0,rect,data);
+        if (data.some((v,i)=>original[i]!==v)) throw Error('modified guest texture');
+        data.fill(0);
+      }
+      enc.copyTextureToBuffer({texture:image.texture,origin:[1,0]},
+        {buffer:output,offset:index*512,bytesPerRow:256},[3,2]);
+      cases.push(values);
+    }
+    device.queue.submit([enc.finish()]);
+    await output.mapAsync(GPUMapMode.READ);
+    const data=new Float32Array(output.getMappedRange());
+    const counts=cases.map((rows,i)=>{
+      for (const [y,expected] of rows.entries())
+        if (expected.some((v,j)=>v!==data[i*128+y*64+j])) throw Error('water texture '+i+' row '+y);
+      return rows[0].length*rows.length;
+    });
+    output.unmap();
+    return counts;
+  } finally {
+    for (const image of owned) image.destroy();
+    output.destroy();
+  }
 }

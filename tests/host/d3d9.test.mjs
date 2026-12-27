@@ -66,6 +66,11 @@ test('adapter flags follow the tested format subset and failed checks preserve o
     assert.equal(invoke(10,0,1,22,0,3,format),0);
     assert.equal(setup().invoke(10,0,1,22,0,3,format),0x8876086a);
   }
+  for (const format of [81,114,116]) {
+    assert.equal(invoke(10,0,1,22,0,3,format),0);
+    assert.equal(invoke(10,0,1,22,1,3,format),format===81?0x8876086a:0);
+    assert.equal(invoke(10,0,1,22,1,5,format),0x8876086a);
+  }
   assert.equal(invoke(10,0,1,22,2,1,75),0);
   assert.equal(invoke(12,0,1,22,21,80),0);
   assert.equal(invoke(12,0,1,22,21,77),0x8876086a);
@@ -210,6 +215,30 @@ function textureFixture(profile) {
   const texture=(w=5,h=3,levels=0,fmt=28,pool=1)=>f.dev(23,w,h,levels,0,fmt,pool,out+4,0);
   return {...f,texture,uploads,destroyed:()=>destroyed};
 }
+
+test('water map locks retain D3D byte pitches while float targets stay GPU-only',()=>{
+  const {texture,dev,call,guest,get,uploads,target}=textureFixture();
+  for (const [format,height,pitch] of [[81,1,256],[116,16,2048],[114,16,512]]) {
+    assert.equal(texture(128,height,1,format),0);
+    const tex=get(out+4);
+    assert.equal(call(tex,19,[0,p,0,0]),0);
+    assert.equal(get(p),pitch);
+    guest.fill(42,get(p+4),get(p+4)+height*pitch);
+    assert.equal(call(tex,20,[0]),0);
+    assert.equal(uploads.at(-1).bytes.length,height*pitch);
+    assert.equal(uploads.at(-1).bytes.at(-1),42);
+    assert.equal(call(tex,2,[]).eax,0);
+  }
+  target.createRenderTexture=layout=>({texture:layout,destroy(){}});
+  for (const format of [114,116]) {
+    assert.equal(dev(23,128,128,1,1,format,0,out+4,0),0);
+    const tex=get(out+4);
+    assert.equal(call(tex,19,[0,p,0,0]),invalid);
+    assert.equal(call(tex,17,[0,p]),0);
+    assert.equal(get(p),format);
+    assert.equal(call(tex,2,[]).eax,0);
+  }
+});
 
 test('managed mip surfaces alias the texture lock, respect pitch and release their parent',()=>{
   const {texture,call,guest,put,get,uploads,stats,heap,destroyed}=textureFixture();
@@ -1485,6 +1514,8 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(65,4,0),0);
   assert.equal(draw(),0);
   assert.equal(submissions,17);
+  assert.equal(dev(40,p),0);
+  const depthSurface=get(p);
   assert.equal(dev(39,0),0);
   assert.match(draw().pending,/attachments/);
   assert.equal(dev(57,7,0),0);
@@ -1497,6 +1528,17 @@ test('program strip decoder validates geometry and sends live registers and samp
   sampler.type='2d';
   assert.equal(draw(),0);
   assert.equal(submissions,19);
+  let actual;
+  target.drawProgrammable=packet=>{actual=packet;return 0;};
+  assert.equal(dev(39,depthSurface),0);
+  call(depthSurface,2,[]);
+  for (const [key,val] of [[52,1],[53,1],[54,1],[55,3],[56,3],[57,0xa5],[58,0xffffffff],[59,0x0f]])
+    assert.equal(dev(57,key,val),0);
+  assert.equal(draw(),0);
+  assert.deepEqual(actual.stencil,{fail:1,depthFail:1,pass:3,compare:3,reference:165,readMask:255,writeMask:15});
+  assert.equal(actual.depth,true);
+  assert.equal(actual.compare,8);
+  assert.equal(actual.write,false);
 });
 
 test('cube render textures expose separate face/mip surfaces and share owner lifetime',()=>{

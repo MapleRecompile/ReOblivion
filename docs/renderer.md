@@ -1294,3 +1294,21 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 现在将固定管线最后一级的 Alpha 钳位后量化到 8 位，比较 D3DRS_ALPHAREF 的低 8 位。比较函数减一的三个低位分别选择小于、等于、大于。比较掩码和参考值放入原有均匀缓冲区尾部的两个空闲字，变更阈值无需创建新管线。关闭测试或 ALWAYS 仍用无丢弃指令的入口。
 
 [Chrome WebGPU 回读](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)中的 alphaPixels 依次覆盖无纹理和纹理调制，8 种函数各测试 3 个相邻阈值。每对结果的第一项是红色前景或蓝色背景，第二项是在更远处画绿色矩形后的结果。通过测试后红色遮挡绿色，被丢弃则应先蓝后绿。此项使用合成图元，独立于 Node 模拟显示回放。
+
+### 下水道水面纹理与模板测试
+
+从圣所过井盖进入 0x272F2 后，模拟显示最初在 0x881F6E 间接调用空指针。CreateTexture 返回值表明水面数据和渲染目标的格式未受支持。补齐后遇到 0x6CBF07 的可编程绘制，D3DRS_STENCILENABLE 打开，比较方式为 EQUAL，参考值为 0。两处均保留原始控制流。
+
+| D3D9 格式 | 来宾每像素 | WebGPU | 支持范围 |
+|---|---:|---|---|
+| 81 L16 | 2 B | rgba32float | 只在上传时按小端归一化到 RGB，A 为 1，跳过行末填充 |
+| 114 R32F | 4 B | r32float | 2D 采样和渲染目标 |
+| 116 A32B32G32R32F | 16 B | rgba32float | 2D 采样和渲染目标，来宾内存顺序为 RGBA |
+
+可编程管线为两面使用同一套 D3D9 模板操作，在管线键中加入比较、三种操作和读写掩码。参考值按次提交。无深度模板附件、双面独立模板模式仍会停下。设备提供 `float32-filterable` 时启用，本机支持。未验证不支持该特性的设备对这些浮点纹理的过滤采样，也未验证浮点混合。
+
+```sh
+.venv/bin/python -m tools.accept_graphics --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --report
+```
+
+[Chrome Worker 读回](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)对三种上传和两种清屏分别校验 24、6、24、6、24 个浮点值。模板测试在四个蓝色像素上仅改写中间两个像素的模板低四位，保留高四位，按 0xA5 比较后读到蓝、红、红、蓝。使用合成数据，游戏回放在 Node 中验证绘制提交，仍需在浏览器里对照实际水面。

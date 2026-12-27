@@ -3,6 +3,8 @@
 const formats=new Map([
   [21,['bgra8unorm',4,1,false]], [22,['bgra8unorm',4,1,true]],
   [32,['rgba8unorm',4,1,false]], [33,['rgba8unorm',4,1,true]],
+  // L16 is expanded on upload. Keep its x86 lock pitch and offsets in bytes.
+  [81,['rgba32float',2,1,false]], [114,['r32float',4,1,false]], [116,['rgba32float',16,1,false]],
   [28,['r8unorm',1,1,false]], [0x31545844,['bc1-rgba-unorm',8,4,false]],
   [0x33545844,['bc2-rgba-unorm',16,4,false]], [0x35545844,['bc3-rgba-unorm',16,4,false]]
 ]);
@@ -50,7 +52,17 @@ export function gpuTexture(device,layout,render=false,beforeMutation) {
     const {x,y,width,height,rows,rowBytes,pitch,length}=rect;
     if (source.length!==length) throw RangeError('incomplete texture upload');
     let data=source;
-    if (opaque) {
+    if (layout.format===81) {
+      const view=new DataView(source.buffer,source.byteOffset,source.byteLength);
+      data=new Float32Array(width*height*4);
+      for (let row=0,i=0;row<rows;row++) for (let col=0;col<width;col++) {
+        const luma=view.getUint16(row*pitch+col*2,true)/65535;
+        data[i++]=luma;
+        data[i++]=luma;
+        data[i++]=luma;
+        data[i++]=1;
+      }
+    } else if (opaque) {
       data=new Uint8Array(rows*rowBytes);
       for (let row=0;row<rows;row++)
         data.set(source.subarray(row*pitch,row*pitch+rowBytes),row*rowBytes);
@@ -58,7 +70,7 @@ export function gpuTexture(device,layout,render=false,beforeMutation) {
     }
     beforeMutation?.(texture);
     device.queue.writeTexture({texture,mipLevel,origin:layout.cube?[x,y,face]:[x,y]},data,
-      {bytesPerRow:opaque?rowBytes:pitch},[width,height]);
+      {bytesPerRow:layout.format===81?width*16:opaque?rowBytes:pitch},[width,height]);
   }
   return {texture,upload,destroy(){beforeMutation?.(texture);texture.destroy();}};
 }

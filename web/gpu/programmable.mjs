@@ -115,12 +115,27 @@ export function blendComponent(blend) {
   return {srcFactor,dstFactor,operation:'add'};
 }
 
+const operations=[null,'keep','zero','replace','increment-clamp','decrement-clamp','invert','increment-wrap','decrement-wrap'];
+
+export function programDepth(state) {
+  if (state.depth===false) return;
+  const result={format:'depth24plus-stencil8',depthWriteEnabled:state.write,depthCompare:comparisons[state.compare]};
+  const s=state.stencil;
+  if (s) {
+    const face={compare:comparisons[s.compare],failOp:operations[s.fail],
+      depthFailOp:operations[s.depthFail],passOp:operations[s.pass]};
+    Object.assign(result,{stencilFront:face,stencilBack:face,
+      stencilReadMask:s.readMask,stencilWriteMask:s.writeMask});
+  }
+  return result;
+}
+
 export async function linkStrip(device,translator,vs,ps,elements,streams,state) {
   const layout=programLayout(translator,vs,ps,elements,streams,state);
   const program=vertexProgram(translator,vs,layout);
   const module=program===vs.result?vs.module:device.createShaderModule({code:program.wgsl});
   const v=program.reflection,p=ps.result.reflection;
-  const {format,indexSize,cull,mask,write,blend}=state;
+  const {format,indexSize,cull,mask,blend}=state;
   const component=blendComponent(blend);
   // D9WG reserves both constant banks even for a texture-only pixel shader.
   // Auto layout omits statically unused bindings, rejecting that bind group.
@@ -142,7 +157,7 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
     primitive:{...(state.strip===false?{topology:'triangle-list'}:
       {topology:'triangle-strip',stripIndexFormat:indexSize===2?'uint16':'uint32'}),
       frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
-    depthStencil:state.depth===false?undefined:{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:comparisons[state.compare]}
+    depthStencil:programDepth(state)
   });
   return {pipeline,layout};
 }
@@ -288,13 +303,16 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     const {vs,ps,elements,constants,stride,color,indexSize,cull,mask,compare,write,viewport}=packet;
     const format=color?.texture.format??'bgra8unorm';
     const {alphaTest,strip=true,blend,depth=true}=packet;
-    const key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,depth,strip,!!alphaTest,blend?.src,blend?.dst].join('/');
+    const s=packet.stencil;
+    let key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,depth,strip,!!alphaTest,blend?.src,blend?.dst].join('/');
+    // Only the reference is dynamic. The masks and both faces belong to the pipeline.
+    if (s) key+='/'+[s.fail,s.depthFail,s.pass,s.compare,s.readMask,s.writeMask].join('/');
     let row=pipelines.get(key);
     if (!row) {
       try { row={pixel:alphaTest?alphaVariant(translator,ps):ps}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       row.ready=linkStrip(device,translator,vs,row.pixel,elements,[{slot:0,stride}],
-        {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch}).then(({pipeline})=>{
+        {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s}).then(({pipeline})=>{
           row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
           row.reserve=aligned(row.scratch[0].length)+row.scratch[1].length;
           if (batch && row.reserve>capacity) throw Error('constant pair exceeds upload buffer');
@@ -349,6 +367,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     }
     const {pass}=open;
     pass.setPipeline(row.pipeline);
+    if (s) pass.setStencilReference(s.reference);
     if (batch) {
       used.add(packet.vertices.buffer);
       used.add(packet.indices.buffer);

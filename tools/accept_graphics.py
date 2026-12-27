@@ -33,6 +33,7 @@ def check(chrome, report):
     body, _ = check_browser(None, chrome, routes=routes, expected=None, max_result_bytes=8192)
     result = json.loads(body)
     require('error' not in result, body)
+    require(result['stencil']==[0xffff0000,0xff0000ff,0xff0000ff,0xffff0000],'stencil mask and reference')
     require(result['depthSamples']==[4,4],'explicit and implicit depth samples')
     require(result['readbacks']==[[256,256,0,262144],[73,3,1,876]],'BGRA readback and row padding')
     rows = result['rows']
@@ -76,8 +77,10 @@ def check(chrome, report):
             else:
                 require(pixel == ('ff00ff00' if mode == 1 else 'ffff0000'), 'strip pixel')
     require(result['uploads']['verifiedBytes']==(111 if result['bc'] else 71),'texture upload bytes')
+    require(result['uploads']['water']==[24,6,24,6,24],'water texture upload or float attachment')
     require(result['uploads']['cube']==[0x01010101*(10+i) for i in range(6)]+
             [0xff000080+i for i in range(6)],'cube upload, face target or sampling order')
+    result.update(programmableSha256=sha(ROOT/'web/gpu/programmable.mjs'))
     result.update(textureSha256=sha(ROOT/'web/gpu/texture.mjs'))
     result.update(fixedSha256=sha(ROOT/'web/gpu/fixed.mjs'))
     result.update(probeSha256=sha(probe), displaySha256=sha(ROOT/'web/gpu/display.mjs'), worker='Chrome')
