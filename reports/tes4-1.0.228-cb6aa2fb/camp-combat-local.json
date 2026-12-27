@@ -1,0 +1,324 @@
+{
+  "mode": "Node, simulated display, 1.0.228, combat only, seventh F5, initial 7050-frame budget",
+  "unassisted": {
+    "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+    "frames": 7050,
+    "doorReached": false,
+    "lastNode": 194,
+    "waypoints": 35,
+    "walkPolls": 6075,
+    "combat": {
+      "fallen": [
+        {
+          "ref": "0x0003B543",
+          "firstInput": 489,
+          "dying": 913,
+          "dead": 958,
+          "sound": {
+            "n": 912,
+            "frames": 50127,
+            "endedAt": 935,
+            "naturalEnd": true
+          }
+        },
+        {
+          "ref": "0x0003B52F",
+          "firstInput": 1104,
+          "dying": 1408,
+          "dead": 1474,
+          "sound": {
+            "n": 1407,
+            "frames": 43903,
+            "endedAt": 1436,
+            "naturalEnd": true
+          }
+        },
+        {
+          "ref": "0x0003B52E",
+          "firstInput": 2007,
+          "dying": 3211,
+          "dead": 3242,
+          "sound": {
+            "n": 3210,
+            "frames": 50127,
+            "endedAt": 3226,
+            "naturalEnd": true
+          }
+        }
+      ],
+      "killDelta": 3,
+      "attacks": 40,
+      "casts": 9,
+      "castPolls": 27,
+      "spellSounds": [
+        {
+          "n": 489,
+          "frames": 142450,
+          "endedAt": 547,
+          "naturalEnd": true
+        },
+        {
+          "n": 558,
+          "frames": 142450,
+          "endedAt": 609,
+          "naturalEnd": true
+        },
+        {
+          "n": 627,
+          "frames": 142450,
+          "endedAt": 680,
+          "naturalEnd": true
+        },
+        {
+          "n": 696,
+          "frames": 142450,
+          "pausedAt": 712,
+          "resumedAt": 783,
+          "resumeOffset": 45185,
+          "endedAt": 821,
+          "naturalEnd": true
+        },
+        {
+          "n": 2007,
+          "frames": 142450,
+          "guestStop": 2030,
+          "remainingFrames": 88906,
+          "naturalEnd": false
+        },
+        {
+          "n": 2076,
+          "frames": 142450,
+          "endedAt": 2142,
+          "naturalEnd": true
+        },
+        {
+          "n": 2148,
+          "frames": 142450,
+          "endedAt": 2220,
+          "naturalEnd": true
+        },
+        {
+          "n": 2319,
+          "frames": 142450,
+          "endedAt": 2407,
+          "naturalEnd": true
+        }
+      ],
+      "tutorials": [
+        {
+          "stage": 73,
+          "opened": 712,
+          "clicked": 772,
+          "closed": 783
+        },
+        {
+          "stage": 72,
+          "opened": 2858,
+          "clicked": 2918,
+          "closed": 2940
+        }
+      ]
+    },
+    "fixedAlpha": {
+      "5/0": 74,
+      "5/25": 514
+    },
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2442,
+      "samplePages": 236,
+      "peakPages": 9,
+      "peakAt": 598,
+      "peak60Pages": 27,
+      "peak60Start": 801,
+      "zeroDemandIntervals": 6911
+    }
+  },
+  "withPotions": {
+    "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+    "frames": 7050,
+    "doorReached": false,
+    "lastNode": 195,
+    "waypoints": 36,
+    "walkPolls": 6054,
+    "combat": {
+      "fallen": [
+        {
+          "ref": "0x0003B543",
+          "firstInput": 654,
+          "dying": 1087,
+          "dead": 1130,
+          "sound": {
+            "n": 1086,
+            "frames": 43903,
+            "endedAt": 1105,
+            "naturalEnd": true
+          }
+        },
+        {
+          "ref": "0x0003B52F",
+          "firstInput": 1515,
+          "dying": 1633,
+          "dead": 1719,
+          "sound": {
+            "n": 1632,
+            "frames": 43903,
+            "endedAt": 1673,
+            "naturalEnd": true
+          }
+        },
+        {
+          "ref": "0x0003B52E",
+          "firstInput": 2157,
+          "dying": 3239,
+          "dead": 3290,
+          "sound": {
+            "n": 3238,
+            "frames": 50127,
+            "endedAt": 3268,
+            "naturalEnd": true
+          }
+        }
+      ],
+      "killDelta": 3,
+      "attacks": 33,
+      "casts": 9,
+      "castPolls": 27,
+      "spellSounds": [
+        {
+          "n": 654,
+          "frames": 142450,
+          "endedAt": 709,
+          "naturalEnd": true
+        },
+        {
+          "n": 723,
+          "frames": 142450,
+          "endedAt": 778,
+          "naturalEnd": true
+        },
+        {
+          "n": 792,
+          "frames": 142450,
+          "endedAt": 848,
+          "naturalEnd": true
+        },
+        {
+          "n": 861,
+          "frames": 142450,
+          "pausedAt": 878,
+          "resumedAt": 950,
+          "resumeOffset": 45779,
+          "endedAt": 986,
+          "naturalEnd": true
+        },
+        {
+          "n": 2157,
+          "frames": 142450,
+          "guestStop": 2180,
+          "remainingFrames": 85205,
+          "naturalEnd": false
+        },
+        {
+          "n": 2226,
+          "frames": 142450,
+          "endedAt": 2293,
+          "naturalEnd": true
+        },
+        {
+          "n": 2298,
+          "frames": 142450,
+          "endedAt": 2373,
+          "naturalEnd": true
+        },
+        {
+          "n": 2469,
+          "frames": 142450,
+          "endedAt": 2553,
+          "naturalEnd": true
+        }
+      ],
+      "tutorials": [
+        {
+          "stage": 36,
+          "opened": 112,
+          "clicked": 132,
+          "closed": 152
+        },
+        {
+          "stage": 73,
+          "opened": 878,
+          "clicked": 938,
+          "closed": 950
+        },
+        {
+          "stage": 72,
+          "opened": 2958,
+          "clicked": 3018,
+          "closed": 3039
+        }
+      ]
+    },
+    "fixedAlpha": {
+      "5/0": 76,
+      "5/25": 465
+    },
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2457,
+      "samplePages": 252,
+      "peakPages": 10,
+      "peakAt": 112,
+      "peak60Pages": 23,
+      "peak60Start": 973,
+      "zeroDemandIntervals": 6908
+    },
+    "healing": {
+      "form": "0x00009310",
+      "keys": [
+        [
+          110,
+          "Tab"
+        ],
+        [
+          260,
+          "Tab"
+        ]
+      ],
+      "scrolls": 8,
+      "counts": [
+        [
+          100,
+          3
+        ],
+        [
+          228,
+          2
+        ],
+        [
+          248,
+          1
+        ]
+      ],
+      "clicks": [
+        224,
+        244
+      ],
+      "hud": 283,
+      "sounds": [
+        {
+          "n": 227,
+          "frames": 16146,
+          "endedAt": 247,
+          "naturalEnd": true
+        },
+        {
+          "n": 247,
+          "frames": 16040,
+          "endedAt": 270,
+          "naturalEnd": true
+        }
+      ]
+    }
+  }
+}
