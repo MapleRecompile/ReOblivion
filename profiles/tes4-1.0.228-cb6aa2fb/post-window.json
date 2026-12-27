@@ -2508,5 +2508,16 @@
     "kind": "havok-restored-constraints",
     "sourceRva": "0x00410C57",
     "evidence": "Continue reaches the count-dependent layout query at 0081D3C0. Seven constructors install nine-slot constraint tables with shared base methods and four-word layout queries, including one forwarding wrapper."
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "Generic constraint data solver selector. The stack store between CMP EAX,25 and JA preserves the flags and EAX. All 26 destinations have disjoint table payload and valid direct successors.",
+    "guardsAndSites": [
+      [
+        "0x0040493E",
+        "0x0040494B"
+      ]
+    ],
+    "sha256": "783e8ee990a72fa093786638c73e1d303e6b65c28f52a5c0c4da4e0d18b06d26"
   }
 ]
