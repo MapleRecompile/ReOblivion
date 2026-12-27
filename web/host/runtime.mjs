@@ -1,5 +1,6 @@
 import {d3dx} from './d3dx.mjs';
 import {direct3D} from './d3d9.mjs';
+import {waveReader} from './wave.mjs';
 import {directSound} from './dsound.mjs';
 import {inputEvents} from './input_events.mjs';
 import {guestCom} from './com.mjs';
@@ -63,7 +64,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     ? virtual.reserveBacking(bytes) : undefined) ?? heaps.reserve(bytes);
   const sound=directSound(com,gui.windows,{...soundProfile,reserve:reserveGraphics,now:()=>time.microseconds()/1000});
   const graphics=direct3D(com,graphicsProfile,gui.windows,reserveGraphics);
-  const providers=[...services,fileVersion(guest,virtual),d3dx(guest,graphics,graphicsProfile?.bc),graphics.provider,com.ole,input.provider,sound.provider,gui.user,gui.gdi,files,search,hive,...(threads?[threads]:[]),sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
+  const providers=[...services,fileVersion(guest,virtual),d3dx(guest,graphics,graphicsProfile?.bc),graphics.provider,com.ole,input.provider,sound.provider,waveReader(com,heaps.reserve),gui.user,gui.gdi,files,search,hive,...(threads?[threads]:[]),sync,time,virtual,codePages(guest),englishLocale(guest),process,guestLogs(guest),...config,...desktop(guest,{windows:gui.windows}),com.provider];
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   providers.push(modules.provider);
