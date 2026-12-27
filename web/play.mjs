@@ -53,6 +53,12 @@ worker.onmessage=({data})=>{
     const now=performance.now(),mib=n=>(n/1048576).toFixed(1);
     const status=$('#status'),{underruns}=music.stats();
     status.title='累计资源 '+mib(data.received)+' MiB · 缓存 '+data.pages+' 页 · 音乐缓冲不足 '+underruns+' 次';
+    if (data.worst) {
+      const {ms,waitMs,yieldMs,received}=data.worst;
+      status.title+='\n最近 '+data.intervals+' 个提交间隔中，'+data.overBudget+' 个超过 60 FPS 预算'+
+        ' · P99 '+data.p99Ms+' ms\n最慢 '+ms+' ms · 异步等待 '+waitMs+' ms · 主动让出 '+yieldMs+
+        ' ms · 收到 '+(received/1024).toFixed(1)+' KiB';
+    }
     if (data.frames) {
       loading.hidden=true;
       const latency=data.p95Ms===null?'':' · P95 '+data.p95Ms+' ms';

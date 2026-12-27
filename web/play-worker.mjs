@@ -39,14 +39,17 @@ async function run(canvas,graphics,device) {
   const present=target.present;
   target.present=()=>{
     const code=present();
-    if (!code) {metrics.present(performance.now());swapped=true;}
+    if (!code) {metrics.present(performance.now(),source.stats().received);swapped=true;}
     return code;
   };
   status('正在初始化原版引擎');
   for (let i=0;;i++) {
     const stop=rt.step(65536);
-    if (stop.reason==='io') await stop.ready;
-    else if (!stop.handled && !stop.blocked && stop.reason!=='budget') {
+    if (stop.reason==='io') {
+      const begin=performance.now();
+      await stop.ready;
+      metrics.wait(performance.now()-begin);
+    } else if (!stop.handled && !stop.blocked && stop.reason!=='budget') {
       let saved;
       if (stop.reason==='unmapped' && wasmSha256) {
         const {pc,site,reason}=stop;
@@ -61,8 +64,10 @@ async function run(canvas,graphics,device) {
       if (row) postMessage({...row,pc:w.pc().toString(16)});
       if (swapped || now-lastYield>16) {
         swapped=false;
+        const begin=performance.now();
         await yieldTask();
         lastYield=performance.now();
+        metrics.yield(lastYield-begin);
       }
     }
   }
