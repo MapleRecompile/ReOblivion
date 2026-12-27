@@ -148,7 +148,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
           const pixel=packet.alphaTest?{result:alphaProgram(translator,packet.ps)}:packet.ps;
           const layout=programLayout(translator,packet.vs,pixel,packet.elements,[{slot:0,stride}],packet);
           const vertex=vertexProgram(translator,packet.vs,layout);
-          if (!linkScene && (!isDeepStrictEqual(layout,pair.layout) || !packet.color ||
+          if (!linkScene && (packet.blend || !isDeepStrictEqual(layout,pair.layout) || !packet.color ||
               indexSize!==2 || !write || mask!==7))
             return {pending:'unverified program layout or state'};
           for (const k of stages) {
@@ -159,6 +159,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
         } catch (error) {
           scene.nextHashes=hashes;
           return {pending:'program link: '+error.message};
+        }
+        if (packet.blend) {
+          scene.blended=(scene.blended??0)+1;
+          scene.firstBlend??={...packet.blend,write,mask,base,primitives,draw:scene.draws+1};
         }
         if (!packet.strip) {
           scene.lists=(scene.lists??0)+1;

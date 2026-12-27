@@ -109,3 +109,9 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs bui
 [第 66 次绘制](../reports/tes4-1.0.228-cb6aa2fb/skin-input-local-trace.json)在 006CC1D3 经 DrawIndexedPrimitive 提交 1,410 个三角形，返回点 006CC1F8。像素程序是之前的 SLS2031.pso，顶点程序切换到第 71 项 SLS2024.vso，常量缓冲为 4,144 B。顶点流的前 12 B 为位置，接下来 12 B 为三个权重，偏移 24 处的四个索引使用 D3DCOLOR。其余输入为法线、UV、切线和副切线。声明中偏移 40 的颜色未被该程序读取。
 
 [程序布局](../web/gpu/programmable.mjs)参考工作区 v86 的 `d3d9_executor.js`。D3DCOLOR 由 WebGPU 的 `unorm8x4` 读取。按声明语义找到的第 6 号输入通过 `bgraInputLocations` 在顶点入口交换红蓝分量。转换随管线缓存，不复制顶点缓冲。此路径拒绝尚未支持的 UBYTE4 和超出流步长的属性。
+
+### 可编程加法混合
+
+[蒙皮输入修复后的本地跟踪](../reports/tes4-1.0.228-cb6aa2fb/skin-stream-local-trace.json)模拟了 116 次绘制，共 92,341 个三角形。下一次条带以 372 为基准顶点，使用 45 个顶点提交 109 个三角形，关闭深度写入，启用 ONE 加 ONE，写掩码为 RGB。
+
+后端仅在 ADD 模式且未指定独立 Alpha 运算时接受 D3DBLEND 枚举值 1 至 10。混合因子与深度写入、颜色掩码分别参与管线缓存键。对特殊因子和其他运算仍返回诊断。[合成验收](../reports/tes4-1.0.228-cb6aa2fb/program-pair.json)先保留蓝色背景，再叠加红色三角形，中心读回 FFFF00FF，关闭混合后再次绘制为红色。

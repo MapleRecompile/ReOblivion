@@ -79,7 +79,7 @@ async function verify(device) {
     usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   const depth=device.createTexture({size:[width,height],format:'depth24plus-stencil8',
     usage:GPUTextureUsage.RENDER_ATTACHMENT});
-  const output=device.createBuffer({size:capture?width*height*4:1280,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const output=device.createBuffer({size:capture?width*height*4:1536,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const clear=device.createCommandEncoder();
   const pass=clear.beginRenderPass({colorAttachments:[{view:color.createView(),loadOp:'clear',
     clearValue:capture?[18/255,27/255,27/255,0]:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),
@@ -141,6 +141,24 @@ async function verify(device) {
       await list.ready;
       if (submit()!==0 || submit()!==0) throw Error('list pipeline reuse failed');
       sample(1024);
+      const base=device.createCommandEncoder();
+      base.beginRenderPass({colorAttachments:[{view:target.rtv,loadOp:'clear',
+        clearValue:[0,0,1,1],storeOp:'store'}]}).end();
+      device.queue.submit([base.finish()]);
+      packet.strip=true;
+      packet.primitives=4;
+      packet.write=false;
+      packet.blend={src:2,dst:2};
+      const additive=submit();
+      if (additive.pending!=='io') throw Error('missing additive pipeline');
+      await additive.ready;
+      if (submit()!==0) throw Error('additive draw failed');
+      sample(1280);
+      packet.blend=undefined;
+      const opaque=submit();
+      if (opaque.pending!=='io') throw Error('blend state missing from pipeline key');
+      await opaque.ready;
+      if (submit()!==0) throw Error('restoring opaque draw failed');
     }
   } finally {renderer.close();}
   const enc=device.createCommandEncoder();
@@ -162,7 +180,8 @@ async function verify(device) {
   const result={layout,center:pixels.getUint32(0,true).toString(16),
     outside:pixels.getUint32(256,true).toString(16),modules:compiler.stats().modules,
     alphaRejected:pixels.getUint32(512,true).toString(16),fartherPassed:pixels.getUint32(768,true).toString(16),
-    listCenter:pixels.getUint32(1024,true).toString(16)};
+    listCenter:pixels.getUint32(1024,true).toString(16),
+    additive:pixels.getUint32(1280,true).toString(16)};
   output.unmap();
   return result;
 }

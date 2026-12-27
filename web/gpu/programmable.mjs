@@ -90,17 +90,25 @@ export function vertexProgram(translator,vs,layout) {
   return result;
 }
 
+// D3DBLEND_ZERO through D3DBLEND_INVDESTCOLOR, ADD only. WebGPU
+// evaluates color factors using the alpha component for the alpha equation.
+const factors=[null,'zero','one','src','one-minus-src','src-alpha','one-minus-src-alpha',
+  'dst-alpha','one-minus-dst-alpha','dst','one-minus-dst'];
+
 export async function linkStrip(device,translator,vs,ps,elements,streams,state) {
   const layout=programLayout(translator,vs,ps,elements,streams,state);
   const program=vertexProgram(translator,vs,layout);
   const module=program===vs.result?vs.module:device.createShaderModule({code:program.wgsl});
   const v=program.reflection,p=ps.result.reflection;
-  const {format,indexSize,cull,mask,write}=state;
+  const {format,indexSize,cull,mask,write,blend}=state;
+  const component=blend && {srcFactor:factors[blend.src],dstFactor:factors[blend.dst],operation:'add'};
+  if (blend && (!component.srcFactor || !component.dstFactor)) throw Error('unsupported blend factors');
   const pipeline=await device.createRenderPipelineAsync({
     layout:'auto',
     vertex:{module,entryPoint:v.entryPoint,
       buffers:layout.map(({arrayStride,attributes})=>({arrayStride,attributes}))},
-    fragment:{module:ps.module,entryPoint:p.entryPoint,targets:[{format,writeMask:mask}]},
+    fragment:{module:ps.module,entryPoint:p.entryPoint,targets:[{format,writeMask:mask,
+      blend:blend?{color:component,alpha:component}:undefined}]},
     primitive:{...(state.strip===false?{topology:'triangle-list'}:
       {topology:'triangle-strip',stripIndexFormat:indexSize===2?'uint16':'uint32'}),
       frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
@@ -151,14 +159,14 @@ export function programRenderer(device) {
   function draw(target,translator,packet) {
     const {vs,ps,elements,constants,stride,color,indexSize,cull,mask,compare,write,viewport}=packet;
     const format=color?.texture.format??'bgra8unorm';
-    const {alphaTest,strip=true}=packet;
-    const key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,strip,!!alphaTest].join('/');
+    const {alphaTest,strip=true,blend}=packet;
+    const key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,strip,!!alphaTest,blend?.src,blend?.dst].join('/');
     let row=pipelines.get(key);
     if (!row) {
       try { row={pixel:alphaTest?alphaVariant(translator,ps):ps}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       row.ready=linkStrip(device,translator,vs,row.pixel,elements,[{slot:0,stride}],
-        {format,indexSize,cull,mask,compare,write,strip}).then(({pipeline})=>{
+        {format,indexSize,cull,mask,compare,write,strip,blend}).then(({pipeline})=>{
           row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
           row.pipeline=pipeline;
         }).catch(error=>{row.error=String(error);});

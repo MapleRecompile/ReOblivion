@@ -1306,10 +1306,11 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(27,8,0,101,1,dst,0),0);
   assert.equal(dev(104,get(dst)),0);
   assert.equal(dev(41),0);
-  let submissions=0,expectedAlpha=null,expectedStrip=true;
+  let submissions=0,expectedAlpha=null,expectedStrip=true,expectedBlend;
   target.drawProgrammable=packet=>{
     assert.deepEqual(packet.alphaTest,expectedAlpha);
     assert.equal(packet.strip,expectedStrip);
+    assert.deepEqual(packet.blend,expectedBlend);
     assert.deepEqual(packet.elements,[[0,0,2,0,0,0],[0,12,1,0,5,0]]);
     assert.equal(packet.images[0].s.index,4);
     assert.equal(packet.images[0].u,'clamp-to-edge');
@@ -1345,4 +1346,18 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(82,4,0,0,4,1,1),0);
   assert.match(dev(82,3,0,0,4,0,1).pending,/topology/);
   assert.equal(submissions,12);
+  expectedStrip=true;
+  assert.equal(dev(57,27,1),0);
+  for (const [src,dst] of [[2,2],[5,6],[1,10],[7,8]]) {
+    assert.equal(dev(57,19,src),0);
+    assert.equal(dev(57,20,dst),0);
+    expectedBlend={src,dst};
+    assert.equal(draw(),0);
+  }
+  assert.equal(dev(57,171,2),0);
+  assert.match(draw().pending,/blend mode/);
+  assert.equal(dev(57,171,1),0);
+  assert.equal(dev(57,20,11),0);
+  assert.match(draw().pending,/blend mode/);
+  assert.equal(submissions,16);
 });

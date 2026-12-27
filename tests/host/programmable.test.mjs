@@ -73,6 +73,7 @@ test('alpha comparison mask and dynamic reference occupy one separate pixel regi
   assert.equal(pair.alphaRejected,'ff0000ff');
   assert.equal(pair.fartherPassed,'ffff0000');
   assert.equal(pair.listCenter,'ffff0000');
+  assert.equal(pair.additive,'ffff00ff');
 });
 
 test('second pass pair matches the guest declaration and both observed program digests',()=>{
