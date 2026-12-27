@@ -29,13 +29,18 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const scalar=fixed && (service===locals || service===critical) && service?.scalar?.(selector);
     let counter=counters.get(symbol);
     if (!counter) counters.set(symbol,counter={count:0});
-    return {symbol,selector,service,contract,resolve,words,scalar,counter};
+    const valid=(slot.callingConvention ?? (service && 'stdcall'))==='stdcall' &&
+      (slot.stackWords ?? contract)===words;
+    return {symbol,selector,service,resolve,words,scalar,counter,valid};
   }
   for (const item of imports) {
     const id = Number(item.stubVA);
     if (!Number.isSafeInteger(id) || id < 65536 || id % 16 || stubs.has(id))
       throw Error('invalid stub address');
-    stubs.set(id,Object.freeze({...item,binding:fixed?bind(item):null}));
+    // PE imports and late-bound COM entries carry different metadata.
+    // Keep one shape at the lookup site, even after both have executed.
+    const slot=Object.freeze({...item});
+    stubs.set(id,{slot,binding:fixed?bind(slot):null});
   }
   const origin = w.guest() >>> 0;
   const bytes = w.capacity() >>> 0;
@@ -59,9 +64,9 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
   // and dynamically created COM slots can still stop inside the provider.
   function importGaps() {
     const missing=[];
-    for (const slot of stubs.values()) {
+    for (const {slot,binding:cached} of stubs.values()) {
       if (slot.iatRva===undefined) continue;
-      const binding=slot.binding??bind(slot);
+      const binding=cached??bind(slot);
       if (unbound(binding)) missing.push({symbol:binding.symbol,iatRva:slot.iatRva});
     }
     return missing;
@@ -69,27 +74,40 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
   function handle(thread=defaultThread) {
     if (w.stop_reason() !== 2) throw Error('no pending host call');
     const pc = w.pc() >>> 0;
-    const slot = stubs.get(pc);
-    if (!slot || cpu.getUint32(32, true) !== pc) throw Error('unexpected import or EIP');
-    const binding=slot.binding??bind(slot);
-    const {symbol,selector,service,contract,resolve,words,scalar}=binding;
-    const pending=reason=>({handled:false,pc,symbol,reason});
-    if (unbound(binding))
-      return pending('unimplemented');
-    if ((slot.callingConvention ?? (service && 'stdcall')) !== 'stdcall' ||
-        (slot.stackWords ?? contract) !== words)
+    const stub = stubs.get(pc);
+    if (!stub || cpu.getUint32(32, true) !== pc) throw Error('unexpected import or EIP');
+    const binding=stub.binding??bind(stub.slot);
+    const {symbol,words,scalar}=binding;
+    if (!scalar && unbound(binding)) return {handled:false,pc,symbol,reason:'unimplemented'};
+    if (!binding.valid)
       throw Error('unexpected startup signature');
     const esp = cpu.getUint32(16, true);
     const cleanup = 4 * (words+1);
     if (!fits(esp, cleanup)) throw RangeError('guest stack');
     const next = read(esp), arg = words ? read(esp + 4) : undefined;
     if (next < base || next >= imageEnd) throw RangeError('return PC');
+    // Keep argument arrays, provider callbacks and pending events off the
+    // frequent TLS / critical-section path. Both paths commit identically.
+    if (!scalar) return invoke(stub.slot,binding,thread,pc,esp,next,cleanup,arg);
+    const eax=scalar(thread,arg);
+    if (eax?.waitFor)
+      return {handled:false,pc,symbol,reason:'wait',owner:eax.waitFor,address:arg};
+    return commit(binding,pc,esp,next,cleanup,eax);
+  }
+  function commit(binding,pc,esp,next,cleanup,eax) {
+    const {symbol}=binding;
+    if (!Number.isInteger(eax)) throw Error('missing return value for '+symbol);
+    cpu.setUint32(0, eax, true);
+    cpu.setUint32(16, esp + cleanup, true);
+    cpu.setUint32(32, next, true);
+    binding.counter.count++;
+    return { handled: true, pc, symbol, esp, next, eax };
+  }
+  function invoke(slot,binding,thread,pc,esp,next,cleanup,arg) {
+    const {symbol,selector,service,resolve,words}=binding;
+    const pending=reason=>({handled:false,pc,symbol,reason});
     let eax;
-    if (scalar) {
-      const value=scalar(thread,arg);
-      if (value?.waitFor) return {...pending('wait'),owner:value.waitFor,address:arg};
-      eax=value;
-    } else if (service) {
+    if (service) {
       const args=words ? [arg] : [];
       for (let i=1;i<words;i++) args.push(read(esp+4+4*i));
       const result = service.call(selector,args,thread,{start:esp,end:esp+cleanup});
@@ -130,13 +148,7 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
       eax = arg === 0 ? base : modules?.handle(arg);
       if (eax === undefined) return pending('named-module');
     }
-    if (!Number.isInteger(eax)) throw Error('missing return value for '+symbol);
-    // Commit the return only after validation and output have succeeded.
-    cpu.setUint32(0, eax, true);
-    cpu.setUint32(16, esp + cleanup, true);
-    cpu.setUint32(32, next, true);
-    binding.counter.count++;
-    return { handled: true, pc, symbol, esp, next, eax };
+    return commit(binding,pc,esp,next,cleanup,eax);
   }
   return { handle, importGaps, completed };
 }

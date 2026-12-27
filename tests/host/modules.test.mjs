@@ -104,3 +104,34 @@ test('completed counts include aliases exactly once per successful return, also 
     assert.deepEqual([...host.completed()],[['kernel32.dll!Test',2]]);
   }
 });
+
+test('fixed scalar bindings validate each frame before committing a return',async()=>{
+  const {startupHost}=await import('../../web/host/startup.mjs');
+  const buffer=new ArrayBuffer(0x40000),view=new DataView(buffer);
+  const put=(p,v)=>view.setUint32(p,v,true);
+  const w={memory:{buffer},guest:()=>0,capacity:()=>buffer.byteLength,pc:()=>view.getUint32(32,true),
+    stop_reason:()=>2,cpu_bytes:()=>36,module_count:()=>1,regs:()=>0,module_table:()=>64};
+  put(64,0x10000);
+  put(68,0x1000);
+  const rows=[0,1].map(stackWords=>({name:'TlsGetValue',dll:'kernel32.dll',stubVA:0x20000+16*stackWords,stackWords}));
+  let calls=0;
+  const locals={words:()=>1,scalar:()=> (thread,arg)=>{calls++;return thread+arg;}};
+  const host=startupHost(w,rows,{locals});
+  put(32,0x20000);
+  put(16,0x30000);
+  assert.throws(()=>host.handle(),/signature/);
+  put(32,0x20010);
+  assert.throws(()=>host.handle(),/return PC/);
+  put(16,0x3fffc);
+  assert.throws(()=>host.handle(),/stack/);
+  assert.equal(calls,0);
+  assert.equal(host.completed().size,0);
+  put(16,0x30000);
+  put(0x30000,0x10001);
+  put(0x30004,11);
+  assert.deepEqual(host.handle(2),{handled:true,pc:0x20010,symbol:'kernel32.dll!TlsGetValue',
+    esp:0x30000,next:0x10001,eax:13});
+  assert.equal(view.getUint32(16,true),0x30008);
+  assert.equal(calls,1);
+  assert.equal(host.completed().get('kernel32.dll!TlsGetValue'),1);
+});
