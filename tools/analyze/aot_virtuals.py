@@ -122,6 +122,44 @@ def single_slot_releases(image,ins):
     return entries
 
 
+def member_release_offset(image,table):
+    """Identify a scalar deleting thunk with an embedded smart pointer."""
+    if not inside(RDATA,table,4):
+        return
+    target=word(image.data,table)-BASE
+    if target%16 or not inside(TEXT,target,40):
+        return
+    body=image.data[target:target+40]
+    if not body.startswith(bytes.fromhex('56 8b f1 8d 4e')):
+        return
+    offset=body[5]
+    if not 8<=offset<=124 or offset%4:
+        return
+    ops=[(m,s) for _,_,m,s in image.md.disasm_lite(body,target+BASE)]
+    displacement=str(offset) if offset<10 else hex(offset)
+    if ops==[('push','esi'),('mov','esi, ecx'),('lea',f'ecx, [esi + {displacement}]'),
+             ('call','0x6d1500'),('mov','ecx, esi'),('call','0x54f970'),
+             ('test','byte ptr [esp + 8], 1'),('je',hex(target+BASE+34)),
+             ('push','esi'),('call','0x401ec0'),('add','esp, 4'),
+             ('mov','eax, esi'),('pop','esi'),('ret','4')]:
+        return offset
+
+
+def member_releases(image,ins):
+    """Slot zero releases a reference-counted member, then the base and optionally this."""
+    require([ins(p) for p in (0x35f60f,0x35f611,0x35f613,0x35f615)]==[
+        ('mov','edx, dword ptr [esi]'),('push','1'),('mov','ecx, esi'),
+        ('call','dword ptr [edx]')],'changed member delete dispatch')
+    entries={}
+    for table,store,target,offset in [(0x640e2c,0x35fd2b,0x360eb0,8),
+                                      (0x64fed8,0x4118c1,0x411bc0,40)]:
+        require(ins(store)==('mov',f'dword ptr [esi], {table+BASE:#x}') and
+                word(image.data,table)==target+BASE,'changed member release table')
+        require(member_release_offset(image,table)==offset,'changed member release sequence')
+        entries[target]=store
+    return entries
+
+
 def quest_replies(image,ins):
     """The two non-null reply parameters of quest_added.xml in this build."""
     path=0xa3071c

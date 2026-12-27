@@ -315,6 +315,19 @@ class GapScan(unittest.TestCase):
             with self.subTest(stride=target),self.assertRaises(ValueError):
                 key_array_releases(SimpleNamespace(data=data),ins)
 
+        from tools.analyze.aot_virtuals import member_releases
+        members=member_releases(image,ins)
+        self.assertEqual(members,{0x360eb0:0x35fd2b,0x411bc0:0x4118c1})
+        self.assertFalse(set(members)-set(starts))
+        for at in (0x35f615,*members.values()):
+            with self.subTest(site=at),self.assertRaises(ValueError):
+                member_releases(image,lambda r:('nop','') if r==at else ins(r))
+        for at in (0x640e2c,0x64fed8,0x360eb5,0x360ebe,0x411bd8,0x411be6):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(offset=at),self.assertRaises(ValueError):
+                member_releases(SimpleNamespace(md=image.md,data=data),ins)
+
         targets=reversed_collectors(image,ins)
         self.assertEqual(set(targets),{0x428a60,0x428ad0,0x428b40})
         self.assertFalse(set(targets)-set(starts))

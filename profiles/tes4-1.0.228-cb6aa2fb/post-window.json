@@ -2739,5 +2739,9 @@
       ]
     ],
     "sha256": "187a9947b0c165870373f6c5187836ae1296c1bd9673d7a87c5c78c88709f7c0"
+  },
+  {
+    "kind": "member-releases",
+    "evidence": "Ambush cleanup calls slot zero at 0075F615. Two verified tables install wrappers that release a child at +8 or +40 before base cleanup and optional CRT deletion."
   }
 ]

@@ -377,7 +377,7 @@ def audit(image,rows,stops,host,traces=(),focus=()):
     for t in tables:
         if inside(RDATA,t,4) and t%4==0:
             sites[t]
-    from tools.analyze.aot_virtuals import deleting_destructor
+    from tools.analyze.aot_virtuals import deleting_destructor, member_release_offset
     virtual=[]
     fences=[]
     for t,slots in table_runs(image,sites):
@@ -385,7 +385,10 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         rtti=vtable(image.data,t)
         if t not in sites:
             fences.append(dict(table=va(t),entry=va(slots[0]),slots=len(slots)))
-        destructor=len(slots)==1 and bool(refs) and deleting_destructor(image,t)==slots[0]
+        # A one-entry table can abut the next constructor's table. The
+        # member release wrapper restores the base vptr, not its own.
+        destructor=bool(refs) and (member_release_offset(image,t) is not None or
+                                   (len(slots)==1 and deleting_destructor(image,t)==slots[0]))
         if not rtti and len(slots)<2 and t in sites and t not in tables and not destructor:
             continue
         gaps=[dict(slot=i,target=va(p),status=status(p)) for i,p in enumerate(slots) if p not in rows]
@@ -545,7 +548,7 @@ def virtual_preflight(image,rows,report):
             item['result']='review-code'
         else:
             item['result']='review-rtti' if strong else 'review-table'
-            if not strong and any(t.get('deletingDestructor') for t,_ in refs):
+            if not strong and any(t.get('deletingDestructor') and e['slot']==0 for t,e in refs):
                 item['result']='review-destructor'
             for t,e in refs:
                 if e['slot'] or not t['stores'] or len(t['missing'])>=t.get('slots',0):
