@@ -18,10 +18,12 @@ export function floatLayout(elements,streams,inputs) {
   return [...buffers.values()].sort((a,b)=>a.slot-b.slot);
 }
 
-export function packConstants(target,reflection,bank,width,height) {
+export function packConstants(target,reflection,bank,width,height,alphaTest) {
   const {floatRegionBytes:f,intRegionBytes:i,boolRegionBytes:b,uniformBytes,viewportOffset}=reflection;
   const vertex=reflection.kind==='vertex';
-  if (target.length!==uniformBytes || f+i+b+(vertex?16:0)!==uniformBytes ||
+  const alpha=reflection.alphaTestOffset>=0;
+  if (alpha!==!!alphaTest || (alpha && (vertex || reflection.alphaTestOffset!==f+i+b)) ||
+      target.length!==uniformBytes || f+i+b+(vertex||alpha?16:0)!==uniformBytes ||
       (vertex && viewportOffset!==f+i+b) || f>bank.F.length || i>bank.I.length || b>bank.B.length)
     throw Error('unsupported shader constant layout');
   target.set(bank.F.subarray(0,f));
@@ -33,8 +35,22 @@ export function packConstants(target,reflection,bank,width,height) {
   for (const d of reflection.intDefaults) words.set(d.values,f/4+d.register*4);
   for (const d of reflection.boolDefaults) words[(f+i)/4+d.register]=+d.value;
   if (vertex) floats.set([width,height,0,0],viewportOffset/4);
+  if (alpha) {
+    const {reference,func}=alphaTest;
+    if (!Number.isInteger(reference) || reference<0 || reference>255 ||
+        !Number.isInteger(func) || func<1 || func>8) throw Error('invalid alpha test');
+    words.set([reference,func-1,0,0],reflection.alphaTestOffset/4);
+  }
   return target;
 }
+
+// D3DCMPFUNC minus one is the pass mask for less, equal and greater.
+// Specialize once per pixel program. Both the mask and reference are dynamic.
+const alphaTestDiscard=`
+    let a8 = u32(clamp(result.color0.a,0.0,1.0)*255.0+0.5);
+    let ref8 = d9c.alpha_test.x;
+    let relation = select(select(4u,1u,a8 < ref8),2u,a8 == ref8);
+    if ((relation & d9c.alpha_test.y) == 0u) { discard; }`;
 
 export async function linkStrip(device,translator,vs,ps,elements,streams,state) {
   const v=vs.result.reflection,p=ps.result.reflection;
@@ -62,6 +78,16 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
 
 export function programRenderer(device) {
   const pipelines=new Map(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
+  const variants=new WeakMap();
+  function alphaVariant(translator,ps) {
+    if (!variants.has(ps)) {
+      const result=translator.specializeShader(ps.result,{alphaTestUniform:true,alphaTestDiscard});
+      if (!result.ok || !(result.reflection.alphaTestOffset>=0))
+        throw Error(result.error??'missing alpha-test uniform');
+      variants.set(ps,{result,module:device.createShaderModule({code:result.wgsl})});
+    }
+    return variants.get(ps);
+  }
   let next=0;
   function id(row) {
     if (!ids.has(row)) ids.set(row,++next);
@@ -69,10 +95,10 @@ export function programRenderer(device) {
   }
   const uniforms=['vs','ps'].map(()=>device.createBuffer({
     size:8192,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}));
-  function uniform(row,binding,stage,bank,w,h) {
+  function uniform(row,binding,stage,bank,w,h,alphaTest) {
     const ref=stage.result.reflection;
     const data=row.scratch[binding];
-    packConstants(data,ref,bank,w,h);
+    packConstants(data,ref,bank,w,h,alphaTest);
     const buffer=uniforms[binding];
     device.queue.writeBuffer(buffer,0,data);
     return {binding,resource:{buffer,size:data.length}};
@@ -94,13 +120,15 @@ export function programRenderer(device) {
   function draw(target,translator,packet) {
     const {vs,ps,elements,constants,stride,color,indexSize,cull,mask,compare,write,viewport}=packet;
     const format=color?.texture.format??'bgra8unorm';
-    const key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write].join('/');
+    const {alphaTest}=packet;
+    const key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,!!alphaTest].join('/');
     let row=pipelines.get(key);
     if (!row) {
-      row={};
-      row.ready=linkStrip(device,translator,vs,ps,elements,[{slot:0,stride}],
+      try { row={pixel:alphaTest?alphaVariant(translator,ps):ps}; }
+      catch (error) { return {pending:'WebGPU program: '+error}; }
+      row.ready=linkStrip(device,translator,vs,row.pixel,elements,[{slot:0,stride}],
         {format,indexSize,cull,mask,compare,write}).then(({pipeline})=>{
-          row.scratch=[vs,ps].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
+          row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
           row.pipeline=pipeline;
         }).catch(error=>{row.error=String(error);});
       pipelines.set(key,row);
@@ -109,7 +137,7 @@ export function programRenderer(device) {
     if (row.error) return {pending:'WebGPU program: '+row.error};
     if (!row.pipeline) return {pending:'io',ready:row.ready};
     const [,,width,height]=viewport;
-    const entries=[uniform(row,0,vs,constants.vs,width,height),uniform(row,1,ps,constants.ps,width,height)];
+    const entries=[uniform(row,0,vs,constants.vs,width,height),uniform(row,1,row.pixel,constants.ps,width,height,alphaTest)];
     for (const item of packet.images) {
       const {image,s,mip}=item;
       entries.push({binding:s.textureBinding,resource:view(image.texture,image.lod,!mip)},

@@ -53,3 +53,21 @@ test('real scene strip reaches the same shader pair and changes part of an isola
   for (const stage of ['vs','ps'])
     assert.equal(replay.records[stage].sha256,local.stop.draw.shaders[stage].sha256);
 });
+
+test('alpha comparison mask and dynamic reference occupy one separate pixel register',()=>{
+  const bank={F:new Uint8Array(16).fill(0x80),I:new Uint8Array(),B:new Uint8Array()};
+  const reflection={kind:'pixel',floatRegionBytes:16,intRegionBytes:0,boolRegionBytes:0,
+    uniformBytes:32,alphaTestOffset:16,floatDefaults:[],intDefaults:[],boolDefaults:[]};
+  const bytes=new Uint8Array(32);
+  const pack=(func,reference)=>packConstants(bytes,reflection,bank,32,32,{func,reference});
+  for (let func=1;func<=8;func++) for (const reference of [0,100,255]) {
+    pack(func,reference);
+    assert.deepEqual(new Uint32Array(bytes.buffer,16),Uint32Array.of(reference,func-1,0,0));
+    assert.deepEqual(bytes.subarray(0,16),bank.F);
+  }
+  for (const args of [[0,1],[9,1],[5,-1],[5,256],[5,.5]]) assert.throws(()=>pack(...args));
+  assert.throws(()=>packConstants(bytes,reflection,bank,32,32));
+  const pair=report('program-pair');
+  assert.equal(pair.alphaRejected,'ff0000ff');
+  assert.equal(pair.fartherPassed,'ffff0000');
+});

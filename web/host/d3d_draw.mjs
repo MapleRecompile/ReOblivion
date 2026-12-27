@@ -38,8 +38,11 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   const {render,stage,sampler,material,lights}=state.drawState();
   if (program) {
     if (render.get(7)!==1 || render.get(8)!==3 || render.get(9)!==2 || render.get(23)!==4 ||
-        [15,28,52,152,175,194,195,206].some(k=>render.get(k)) || render.get(27))
+        [28,52,152,175,194,195,206].some(k=>render.get(k)) || render.get(27))
       return unsupported('programmable render state');
+    const func=render.get(25);
+    if (render.get(15) && !(func>=1 && func<=8)) return unsupported('alpha compare');
+    const alphaTest=render.get(15) && func!==8?{func,reference:render.get(24)&255}:null;
     const images=[];
     for (const s of program.ps.result.reflection.samplers) {
       const read=id=>sampler.get(64*s.index+id);
@@ -56,7 +59,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     if (error) return error;
     const viewport=state.drawViewport();
     const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
-    return target.drawProgrammable({...program,images,vertices:vb.gpu,indices:ib.gpu,color,
+    return target.drawProgrammable({...program,images,alphaTest,vertices:vb.gpu,indices:ib.gpu,color,
       offset,stride,start,base,primitives,indexSize,viewport:[...viewport.slice(0,4),...z],
       scissor:state.drawScissor(),cull:render.get(22),compare:render.get(23),write:!!render.get(14),
       mask:render.get(168)&(color?.opaque?7:15)});

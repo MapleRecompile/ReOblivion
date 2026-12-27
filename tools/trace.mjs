@@ -144,6 +144,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
           const ref=packet[k].result.reflection;
           packConstants(new Uint8Array(ref.uniformBytes),ref,packet.constants[k],viewport[2],viewport[3]);
         }
+        if (packet.alphaTest) {
+          scene.alphaDraws=(scene.alphaDraws??0)+1;
+          scene.firstAlpha??={...packet.alphaTest,primitives};
+        }
         scene.draws++;
         scene.primitives+=primitives;
         frame.draws++;

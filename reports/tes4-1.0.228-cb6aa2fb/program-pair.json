@@ -1,5 +1,7 @@
 {
+  "alphaRejected": "ff0000ff",
   "center": "ffff0000",
+  "fartherPassed": "ffff0000",
   "layout": [
     {
       "arrayStride": 72,
@@ -46,8 +48,8 @@
     }
   },
   "sources": {
-    "tests/host/program_pair.mjs": "75accd9ff1873aeab5085fe4db6dfbe949697a838572b6048f3f729e66ad3321",
-    "web/gpu/programmable.mjs": "d9f5f76ccd09715662b1afee08cdee2c54af7a4204bee9ef690711c8259669ba",
+    "tests/host/program_pair.mjs": "412d687a094092f2eb2720cd00b3d2d470be063929f750a2ccb1fd4c30d15309",
+    "web/gpu/programmable.mjs": "c14b2ae339436171b6a9c08065952b08695d88bb5edd6dc92a4d0890a9b45026",
     "web/gpu/shaders.mjs": "cc06a334a2131775373e8ce29c68cdff762155c8526a9626096e7a5adad975e0"
   },
   "syntheticInputs": true,

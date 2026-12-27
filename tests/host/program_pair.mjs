@@ -79,7 +79,7 @@ async function verify(device) {
     usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   const depth=device.createTexture({size:[width,height],format:'depth24plus-stencil8',
     usage:GPUTextureUsage.RENDER_ATTACHMENT});
-  const output=device.createBuffer({size:capture?width*height*4:512,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const output=device.createBuffer({size:capture?width*height*4:1024,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const clear=device.createCommandEncoder();
   const pass=clear.beginRenderPass({colorAttachments:[{view:color.createView(),loadOp:'clear',
     clearValue:capture?[18/255,27/255,27/255,0]:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),
@@ -101,7 +101,33 @@ async function verify(device) {
     await first.ready;
     const result=submit();
     if (result!==0) throw Error(result.pending);
-    if (!capture && submit()!==0) throw Error('pipeline reuse failed');
+    if (!capture) {
+      if (submit()!==0) throw Error('pipeline reuse failed');
+      // Reject a nearer fragment, then draw farther away. The latter
+      // can only reach the color buffer if discard also preserved depth.
+      const reset=device.createCommandEncoder();
+      reset.beginRenderPass({colorAttachments:[{view:target.rtv,loadOp:'clear',
+        clearValue:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:target.dsv,
+        depthLoadOp:'clear',depthClearValue:1,depthStoreOp:'store',stencilLoadOp:'clear',stencilStoreOp:'store'}}).end();
+      device.queue.submit([reset.finish()]);
+      packet.viewport[5]=.25;
+      packet.alphaTest={func:5,reference:255};
+      const variant=submit();
+      if (variant.pending!=='io') throw Error('missing alpha variant');
+      await variant.ready;
+      const rejected=submit();
+      if (rejected!==0) throw Error(rejected.pending);
+      function sample(offset) {
+        const e=device.createCommandEncoder();
+        e.copyTextureToBuffer({texture:color,origin:[16,16]},{buffer:output,offset,bytesPerRow:256},[1,1]);
+        device.queue.submit([e.finish()]);
+      }
+      sample(512);
+      packet.viewport[5]=1;
+      packet.alphaTest={func:4,reference:255};
+      if (submit()!==0) throw Error('dynamic alpha comparison recompiled');
+      sample(768);
+    }
   } finally {renderer.close();}
   const enc=device.createCommandEncoder();
   if (capture) {
@@ -120,7 +146,8 @@ async function verify(device) {
   await output.mapAsync(GPUMapMode.READ);
   const pixels=new DataView(output.getMappedRange());
   const result={layout,center:pixels.getUint32(0,true).toString(16),
-    outside:pixels.getUint32(256,true).toString(16),modules:compiler.stats().modules};
+    outside:pixels.getUint32(256,true).toString(16),modules:compiler.stats().modules,
+    alphaRejected:pixels.getUint32(512,true).toString(16),fartherPassed:pixels.getUint32(768,true).toString(16)};
   output.unmap();
   return result;
 }
