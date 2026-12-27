@@ -2,13 +2,28 @@ import {cellReference,completedStages} from './player_items.mjs';
 import {activationTarget} from './inventory_input.mjs';
 
 const actors=[[0x491fc,0x51445],[0x387da,0x387d8],[0x387db,0x387d8],[0x387d9,0x521e3],
-  [0x38172,0x2509b],[0x38173,0x2509b],[0x38171,0x2509b]];
+  [0x38172,0x2509b],[0x38173,0x2509b],[0x38171,0x2509b],
+  [0x38175,0x2509b],[0x38176,0x2509b],[0x38818,0x2509b]];
 // The two ramps are joined by a narrow westbound tunnel.
 const path=[[1080,340,55],[1110,760,65],[1115,1320,85],[1110,1840,75],
   [1030,2160,75],[475,2176,65],[-155,2176,55],[-160,2560,65],[-160,3060,65]];
 
-export function zombieWalk() {
+const hallPath=[[-160,3490,60],[-130,3990,70],[-180,4410,65],
+  // The corner at -1056,4608 blocks a direct line. Follow the north
+  // side via PGRD 119,123,124,126,127,132, then the stairs at 133.
+  [-410,4540,50],[-783,4625,55],[-904,4696,45],[-1039,4761,45],
+  [-1183,4737,55],[-1298,4776,55],[-1430,4793,45],[-1583,4805,50],
+  [-1761,4803,55],[-1967,4669,55],[-2198,4680,55],[-2404,4458,60],
+  [-2401,4225,60],[-2406,4024,55]];
+
+export function zombieWalk(hall=false) {
   const record={changes:[],keys:[],trail:[],attacks:[],polls:0,reached:[]};
+  const duration=hall?4200:2200;
+  const tracked=hall?actors:actors.slice(0,7);
+  if (hall) {
+    record.hall=[];
+    record.clicks=[];
+  }
   let walking=false,last;
   function present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor},magic) {
     const {view}=rt,word=p=>view.getUint32(p,true),f=p=>view.getFloat32(p,true);
@@ -20,10 +35,10 @@ export function zombieWalk() {
       walking=down;
       send({type:down?'keydown':'keyup',code:'KeyW'});
     };
-    if (n===record.attacks.at(-1)?.n+4) send({type:'mouseup',button:0});
+    if (n===record.clicks?.at(-1)?.[0]+4 || n===record.attacks.at(-1)?.n+4) send({type:'mouseup',button:0});
     if (!cell || word(cell+12)!==0x22ff6 || menus.includes(1007)) return walk(false);
     if (magic.changes.at(-1)?.dead!==2) return;
-    const live=actors.map(([id,base])=>{
+    const live=tracked.map(([id,base])=>{
       const p=cellReference(rt,id);
       if (!p || word(word(p+28)+12)!==base) throw Error('missing ramp actor '+id.toString(16));
       const pos=[44,48,52].map(i=>f(p+i));
@@ -39,24 +54,47 @@ export function zombieWalk() {
     const target=activationTarget(rt);
     if (n%10===0) record.trail.push({n,x,y,z,yaw,pitch,actors:live.map(a=>a.pos.map(Math.round)),
       target:target?word(target+12):0});
-    if (menus.includes(1011)) {
+    if (hall && n>2200 && menus.includes(1011)) {
+      walk(false);
       const root=word(word(0xabee6c)+40),menu=word(root+0x44);
-      if (root && word(menu)===0xa28384 && word(menu+4)===root && word(menu+32)===1011)
-        record.prompt??={n,cursor,callback:word(menu+0x28),arg:word(menu+0x34)};
+      if (!root || word(menu)!==0xa28384 || word(menu+4)!==root || word(menu+32)!==1011) return;
+      const active=word(player+0x5f4),callback=word(menu+0x28),arg=word(menu+0x34);
+      record.prompt??={n,cursor,callback,arg,active:active?word(active+12):0,stages:state.stages};
+      if (record.closed || callback || arg || !main || active!==main || cg!==30 || mq!==72 ||
+          !state.stages.includes(72) || !cursor || state.playerState || n>=duration-40 ||
+          menus.some(i=>[1001,1008,1009].includes(i))) return;
+      const step=n-record.prompt.n,top=[298,312,326,340,284,354,368,270][Math.floor(step/40)];
+      if (!top) return;
+      if ([15,17].includes(step%40)) send({type:'mousemove',dx:320-cursor[0],dy:top-cursor[1]});
+      if (step%40===20) {
+        record.clicks.push([n,...cursor]);
+        send({type:'mousedown',button:0});
+      }
+      return;
     }
-    if (n>=2160 || state.playerState || !menus.includes(1004) ||
+    if (record.clicks?.length && !record.closed) {
+      record.closed=n;
+      record.button=word(0xae29dc);
+      record.payloadMatches=word(0xae29d8)===0;
+    }
+    if (record.closed && n<record.closed+8) return;
+    if (n>=duration-40 || (n>=2160 && n<=2200) || state.playerState || !menus.includes(1004) ||
         menus.some(i=>[1001,1008,1009,1011].includes(i))) return walk(false);
     if (n%3) return;
     const zombie=live[0];
     // Fleeing rats can run all the way back to the entrance. Defend
     // against those still in reach without turning back through the walls.
-    const foe=!zombie.dead?zombie:live.slice(1).filter(a=>!a.dead && a.distance<200)
+    const foe=!zombie.dead?zombie:live.slice(1).filter(a=>!a.dead && a.distance<200 &&
+      Math.abs(a.pos[2]-z)<96)
       .sort((a,b)=>a.distance-b.distance)[0];
     const fighting=foe && foe.distance<255;
-    let goal=path[record.reached.length];
+    const lower=hall && n>2200;
+    if (lower && record.reached.length!==path.length) return walk(false);
+    const points=lower?hallPath:path,reached=lower?record.hall:record.reached;
+    let goal=points[reached.length];
     if (!fighting && goal && Math.hypot(goal[0]-x,goal[1]-y)<=goal[2]) {
-      record.reached.push({n,x,y,z});
-      goal=path[record.reached.length];
+      reached.push({n,x,y,z});
+      goal=points[reached.length];
     }
     if (fighting) goal=foe.pos;
     if (!goal) return walk(false);
@@ -72,5 +110,5 @@ export function zombieWalk() {
       send({type:'mousedown',button:0});
     }
   }
-  return {present,record};
+  return {present,record,duration};
 }

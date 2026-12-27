@@ -11,7 +11,7 @@ from tools.passage_cache import digest, dungeon_checkpoint
 from tools.trace_passage import run, reopen, slots, number, page_demand, gear_sound
 
 
-def dungeon_restore(saved,current,magic=False,zombie=False):
+def dungeon_restore(saved,current,magic=False,zombie=False,hall=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
@@ -24,7 +24,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False):
     expected=before['dungeon']['save']['samples'][0]
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
-    duration=2200 if zombie else 650 if magic else 100
+    duration=4200 if hall else 2200 if zombie else 650 if magic else 100
     require([r['n'] for r in rows]==[0,25,100] and
             [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=52)]
             and b['passage']['frames'][-1]['n']==duration,'missing dungeon observations')
@@ -73,6 +73,15 @@ def magic_summary(build):
                 kills=rows[-1]['kills'],finalPosition=[round(trail[-1][k],2) for k in ('x','y','z')])
 
 
+def death_sound(build,death,signatures,label):
+    audio=build['playerResult']['gate']['audio']
+    played=[tuple(number(e[k]) for k in ('frames','active','peak')) for e in audio
+            if e['type']=='play' and death-2<=e['n']<=death+2]
+    matching=[sig for sig in played if sig in signatures]
+    require(len(matching)==1,f'missing {label} death sound')
+    return gear_sound(audio,death-2,death+3,matching[0])
+
+
 def zombie_summary(build,magic):
     route=build['zombie']
     rows,trail,attacks=route['changes'],route['trail'],route['attacks']
@@ -93,19 +102,17 @@ def zombie_summary(build,magic):
             all(0<=a['range']<161 for a in attacks) and
             all(b['n']-a['n']>=18 for a,b in zip(attacks,attacks[1:])), 'missing close zombie encounter')
     # NPC_Zombie_Death_01 / _02. The game selects one of the two clips.
-    audio=build['playerResult']['gate']['audio']
-    signatures={(77440,74467,31801),(64640,62145,31631)}
-    played=[tuple(number(e[k]) for k in ('frames','active','peak')) for e in audio
-            if e['type']=='play' and death-2<=e['n']<=death+2]
-    matching=[sig for sig in played if sig in signatures]
-    require(len(matching)==1,'missing zombie death sound')
-    sound=gear_sound(audio,death-2,death+3,matching[0])
-    return dict(walkPolls=route['polls'],zombie='0x000491FC',targetedAt=focus,attacks=strikes,
-                dying=death,dead=dead,effect=sound,killsBefore=rows[0]['kills'],killsAfter=rows[-1]['kills'],
-                finalPosition=[round(trail[-1][k],2) for k in ('x','y','z')])
+    sound=death_sound(build,death,{(77440,74467,31801),(64640,62145,31631)},'zombie')
+    bottom=next((p for p in trail if p['n']==2200),None)
+    require(bottom,'missing ramp end sample')
+    until=next(r for r in reversed(rows) if r['n']<=2200)
+    polls=sum(b[0]-a[0] for a,b in zip(keys[::2],keys[1::2]) if b[0]<=2200)
+    return dict(walkPolls=polls,zombie='0x000491FC',targetedAt=focus,attacks=strikes,
+                dying=death,dead=dead,effect=sound,killsBefore=rows[0]['kills'],killsAfter=until['kills'],
+                finalPosition=[round(bottom[k],2) for k in ('x','y','z')])
 
 
-def ramp_summary(build,fight):
+def ramp_summary(build,fight,hall=False):
     route=build['zombie']
     reached=route['reached']
     goals=[(1080,340,55),(1110,760,65),(1115,1320,85),(1110,1840,75),(1030,2160,75),
@@ -117,10 +124,69 @@ def ramp_summary(build,fight):
             reached[0]['z']>80 and -130<reached[3]['z']<0 and -330<reached[-1]['z']<-210,
             'incomplete tunnel crossing')
     trail=route['trail']
-    require(trail[-1]['n']==2200 and reached[-1]['n']<=route['keys'][-1][0]<=2160 and
-            math.dist(fight['finalPosition'],[-160,3060,-260])<160,'missing lower ramp arrival')
+    bottom=next((t for t in trail if t['n']==2200),None)
+    keys=[k for k in route['keys'] if k[0]<=2200]
+    require(bottom and trail[-1]['n']==(4200 if hall else 2200) and keys and not keys[-1][1] and
+            reached[-1]['n']<=keys[-1][0]<=2160 and
+            math.dist([bottom[k] for k in ('x','y','z')],[-160,3060,-260])<160,'missing lower ramp arrival')
     return dict(top=reached[0]['n'],firstDescent=reached[2]['n'],tunnel=reached[5]['n'],
                 secondDescent=reached[7]['n'],arrival=reached[-1]['n'])
+
+
+def hall_summary(build):
+    route=build['zombie']
+    goals=[(-160,3490,60),(-130,3990,70),(-180,4410,65),(-410,4540,50),
+           (-783,4625,55),(-904,4696,45),(-1039,4761,45),(-1183,4737,55),(-1298,4776,55),
+           (-1430,4793,45),(-1583,4805,50),(-1761,4803,55),(-1967,4669,55),(-2198,4680,55),
+           (-2404,4458,60),(-2401,4225,60),(-2406,4024,55)]
+    reached=route['hall']
+    require(len(reached)==len(goals) and 2200<reached[0]['n']<reached[-1]['n']<=4160 and
+            all(a['n']<b['n'] for a,b in zip(reached,reached[1:])) and
+            all(math.hypot(p['x']-x,p['y']-y)<=radius and -470<p['z']<-165
+                for p,(x,y,radius) in zip(reached,goals)) and
+            reached[9]['z']>-310 and reached[-1]['z']<-340,'incomplete lower hall')
+    states=route['changes']
+    initial=next(r for r in reversed(states) if r['n']<=2200)
+    final=states[-1]
+    require(len(initial['dead'])==len(final['dead'])==10 and
+            not final['playerState'] and 1004 in final['menus'] and
+            not {1001,1007,1008,1009,1011}.intersection(final['menus']),'missing lower hall HUD')
+    # Stage 72 only fires if health gets low. Never accept a different
+    # tutorial or a menu that vanished before the click.
+    warning=None
+    if any(1011 in s['menus'] for s in states if s['n']>2200) or route.get('prompt'):
+        prompt=route.get('prompt')
+        clicks=route.get('clicks')
+        closed=route.get('closed',0)
+        require(prompt and number(prompt['active'])==0x1e723 and not prompt['callback'] and
+                not prompt['arg'] and 72 in prompt['stages'] and
+                route.get('button')==1 and route.get('payloadMatches') and clicks and
+                2200<prompt['n']<clicks[0][0]<=clicks[-1][0]<closed<=4160 and
+                any(s['n']==prompt['n'] and s['mq']==72 and 1011 in s['menus'] for s in states) and
+                any(s['n']==closed and 1011 not in s['menus'] for s in states),
+                'missing low health response')
+        warning=dict(stage=72,opened=prompt['n'],clicked=clicks[-1][0],closed=closed)
+    kills=[]
+    # NPC_Rat_Death_01 through _04, 44.1 kHz mono.
+    sounds={(21445,20962,32768),(23707,23557,32768),(32143,32020,32579),(34056,33066,32579)}
+    for i,ref in enumerate([0x38172,0x38173,0x38171,0x38175,0x38176,0x38818],4):
+        if initial['dead'][i] or not final['dead'][i]:
+            continue
+        strikes=[a['n'] for a in route['attacks'] if a['n']>2200 and number(a['id'])==ref]
+        died=next(r['n'] for r in states if r['n']>2200 and r['dead'][i])
+        require(strikes and strikes[-1]<died and final['dead'][i]==2,'unconfirmed lower hall fight')
+        kills.append(dict(ref=f'0x{ref:08X}',strikes=strikes,dying=died,
+                          effect=death_sound(build,died,sounds,'rat')))
+    require(kills and final['kills']>=initial['kills']+len(kills) and
+            len({k['effect']['n'] for k in kills})==len(kills),'missing hall kill credit')
+    last=route['trail'][-1]
+    pos=[last[k] for k in ('x','y','z')]
+    require(last['n']==4200 and math.dist(pos,[-2406,4024,-388])<160,'lost west stair landing')
+    keys=[k for k in route['keys'] if k[0]>2200]
+    require(keys and keys[0][1] and not keys[-1][1] and keys[-1][0]<=4160,'missing lower hall movement')
+    return dict(arrival=reached[-1]['n'],westCorner=reached[6]['n'],stairs=reached[10]['n'],
+                walkPolls=sum(b[0]-a[0] for a,b in zip(keys[::2],keys[1::2])),
+                lowHealth=warning,rats=kills,killDelta=final['kills']-initial['kills'],finalPosition=[round(v,2) for v in pos])
 
 
 def main():
@@ -129,7 +195,10 @@ def main():
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--magic-walk',action='store_true',help='approach the magic tutorial rat after Continue')
     parser.add_argument('--zombie-walk',action='store_true',help='descend the ramp after the spell tutorial')
+    parser.add_argument('--hall-walk',action='store_true',help='cross the lower rat hall and descend the west stairs')
     args=parser.parse_args()
+    if args.hall_walk:
+        args.zombie_walk=True
     if args.zombie_walk:
         args.magic_walk=True
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
@@ -137,16 +206,18 @@ def main():
     with TemporaryDirectory(prefix='reoblivion-dungeon-') as work:
         saved=dungeon_checkpoint(ROOT/'build/passage-cache',work,key)
         current=run(work,True,REPORT if args.report else None,restore_dungeon=True,
-                    magic=args.magic_walk,zombie=args.zombie_walk)
-        report=dungeon_restore(saved,current,args.magic_walk,args.zombie_walk)
+                    magic=args.magic_walk,zombie=args.zombie_walk,hall=args.hall_walk)
+        report=dungeon_restore(saved,current,args.magic_walk,args.zombie_walk,args.hall_walk)
         if args.magic_walk:
             report['magic']=magic_summary(current['build'])
         if args.zombie_walk:
             report['zombie']=zombie_summary(current['build'],report['magic'])
-            report['ramps']=ramp_summary(current['build'],report['zombie'])
+            report['ramps']=ramp_summary(current['build'],report['zombie'],args.hall_walk)
+        if args.hall_walk:
+            report['hall']=hall_summary(current['build'])
         report['reopened']=reopen(work,saved)
         if args.report:
-            route='zombie' if args.zombie_walk else 'magic' if args.magic_walk else 'dungeon-restore'
+            route='hall' if args.hall_walk else 'zombie' if args.zombie_walk else 'magic' if args.magic_walk else 'dungeon-restore'
             name=f'passage-{route}-local.json'
             (REPORT/name).write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report))

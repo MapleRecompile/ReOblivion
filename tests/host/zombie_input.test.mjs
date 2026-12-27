@@ -3,20 +3,22 @@ import assert from 'node:assert/strict';
 import {zombieWalk} from '../../tools/zombie_input.mjs';
 import {passageCheckpoint} from '../../tools/passage_input.mjs';
 
-function fixture() {
+function fixture(hall=false) {
   const player=0x10000,cell=0x11000,main=0x12000,zombie=0x20000;
   const values=new Map([[0xad51d4,player],[player+0x40,cell],[cell+12,0x22ff6]]);
   [[0x491fc,0x51445],[0x387da,0x387d8],[0x387db,0x387d8],[0x387d9,0x521e3],
-    [0x38172,0x2509b],[0x38173,0x2509b],[0x38171,0x2509b]].forEach(([id,base],i)=>{
+    [0x38172,0x2509b],[0x38173,0x2509b],[0x38171,0x2509b],
+    [0x38175,0x2509b],[0x38176,0x2509b],[0x38818,0x2509b]].forEach(([id,base],i)=>{
     const actor=zombie+i*0x1000,link=cell+0x48+i*8;
-    values.set(link,actor).set(link+4,i===6?0:link+8).set(actor+12,id).set(actor+28,actor+0x400);
+    values.set(link,actor).set(link+4,i===9?0:link+8).set(actor+12,id).set(actor+28,actor+0x400);
     values.set(actor+0x40c,base).set(actor+44,1100).set(actor+48,i<4?2100-i*30:3900).set(actor+52,-65);
   });
-  const get=p=>values.get(p)??0,events=[],route=zombieWalk();
-  const rt={view:{getUint32:get,getFloat32:get},receiveInput:e=>events.push(e)};
+  const get=p=>values.get(p)??0,events=[],route=zombieWalk(hall);
+  const guest=new Uint8Array(0x30000);
+  const rt={guest,view:{getUint32:get,getFloat32:get},receiveInput:e=>events.push(e)};
   const state={x:1100,y:1960,z:-65,yaw:0,pitch:0,menus:[1004],cg:30,mq:52,main};
   const step=(n,dead=2)=>route.present(rt,n,state,{changes:[{dead}]});
-  return {step,state,events,values,zombie,player,cell,record:route.record};
+  return {step,state,events,values,zombie,player,cell,guest,route,record:route.record};
 }
 
 test('the ramp starts only after the first fight and validates each live reference',()=>{
@@ -25,7 +27,7 @@ test('the ramp starts only after the first fight and validates each live referen
   assert.deepEqual(f.events,[]);
   f.values.set(f.zombie+0x40c,0x123);
   assert.throws(()=>f.step(654),/ramp actor/);
-  const route={restoreDungeon:true,magic:{zombie:true}};
+  const route={restoreDungeon:true,magic:{zombie:zombieWalk()}};
   const check=passageCheckpoint(true,false,false,false,undefined,false,false,route);
   assert.equal(check.begin(0),2200);
 });
@@ -60,4 +62,38 @@ test('rats that ran back to the entrance cannot pull the player out of the west 
   assert.deepEqual(f.record.keys,[[660,true],[684,false]]);
   assert.equal(f.record.reached.length,9);
   assert.deepEqual(f.record.attacks,[]);
+});
+
+test('extend the hall only by request and click only the active low-health warning',()=>{
+  const {state,guest,route,values,player,events,step,record}=fixture(true);
+  const check=passageCheckpoint(true,false,false,false,undefined,false,false,
+    {restoreDungeon:true,magic:{zombie:route}});
+  assert.equal(check.begin(0),4200);
+  const root=0x15100,menu=0x15300,stage=0x15500;
+  values.set(0xabee6c,0x15000).set(0x15000+40,root).set(root+0x44,menu)
+    .set(menu,0xa28384).set(menu+4,root).set(menu+32,1011)
+    .set(player+0x5f4,state.main).set(state.main+12,0x1e723).set(state.main+0x40,stage);
+  guest.set([72,1],stage);
+  state.cursor=[320,240];
+  state.menus.push(1011);
+  step(3500);
+  step(3520);
+  state.mq=72;
+  values.set(menu+0x28,1);
+  step(3560);
+  values.set(menu+0x28,0).set(player+0x5f4,0);
+  step(3600);
+  assert.deepEqual(events,[]);
+  values.set(player+0x5f4,state.main);
+  step(3635);
+  state.cursor=[320,340];
+  step(3640);
+  values.set(0xae29dc,1);
+  state.menus.pop();
+  step(3642);
+  step(3644);
+  assert.deepEqual(events.map(e=>e.type),['mousemove','mousedown','mouseup']);
+  assert.equal(record.button,1);
+  assert.equal(record.closed,3642);
+  assert.deepEqual(record.clicks,[[3640,320,340]]);
 });

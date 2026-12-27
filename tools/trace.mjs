@@ -130,9 +130,11 @@ const restoreDungeon=process.argv.includes('--restore-dungeon');
 const magic=process.argv.includes('--magic-walk')?(await import('./magic_input.mjs')).magicWalk():null;
 if (magic && !restoreDungeon) throw Error('--magic-walk requires --restore-dungeon');
 if (magic) build.magic=magic.record;
+const hall=process.argv.includes('--hall-walk');
+if (hall && !process.argv.includes('--zombie-walk')) throw Error('--hall-walk requires --zombie-walk');
 if (process.argv.includes('--zombie-walk')) {
   if (!magic) throw Error('--zombie-walk requires --magic-walk');
-  magic.zombie=(await import('./zombie_input.mjs')).zombieWalk();
+  magic.zombie=(await import('./zombie_input.mjs')).zombieWalk(hall);
   build.zombie=magic.zombie.record;
 }
 const restoreGear=process.argv.includes('--restore-gear');
