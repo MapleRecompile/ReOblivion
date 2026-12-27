@@ -105,20 +105,30 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   function step(budget=4096) { return turn(budget); }
   function turn(budget,marker) {
     if (!Number.isInteger(budget) || budget<1 || budget>1e6) throw RangeError('block budget');
-    if (!scheduling) return execute(budget,single);
-    const idle=scheduling.before();
+    const idle=scheduling?.before();
     if (idle) return idle;
-    const event=execute(budget,scheduling.current(),marker);
-    // Committed stdcall events have already charged the scheduler.
-    // Callbacks, CPU queries, waits and other stops still go through after().
-    if (event===success || event.handled && event.reason===undefined && event.thread!==undefined) return event;
+    const task=scheduling?scheduling.current():single;
+    const reason=w.run(budget);
+    const pc=cpu[8], site=last?last[0]:w.last()>>>0, esp=registers[4];
+    let event;
+    if (reason===2 && (pc<firstUnbound || pc>=dynamicEnd)) {
+      const result=host.handle(task.id,scheduling?site:undefined,marker);
+      if (result.handled) {
+        // Committed stdcall imports already charged their scheduler turn.
+        if (!scheduling) result.site=site;
+        return result;
+      }
+      event=result.sequence?task.callbacks.start({site,...result}):{site,esp,...result};
+    } else {
+      event=stop(reason,pc,site,esp,task.callbacks);
+    }
+    if (!scheduling) return event;
     const result=scheduling.after(event);
     if (result.reason==='thread-exit') gui.retire(result.thread);
     return result;
   }
-  function execute(budget,{id,callbacks},marker) {
-    const reason=w.run(budget);
-    const pc=cpu[8], site=last?last[0]:w.last()>>>0, esp=registers[4];
+  function stop(reason,pc,site,esp,callbacks) {
+    if (reason===2) return {reason:'unbound-dynamic-stub',pc,site,esp};
     if ((reason===6 || reason===7) && resumeQuery(w,registers,time,pc,reason)) {
       const symbol='x86!'+stops[reason];
       calls.set(symbol,(calls.get(symbol)??0)+1);
@@ -129,17 +139,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
       if (!event.callback) calls.set(event.symbol,(calls.get(event.symbol)??0)+1);
       return event;
     }
-    if (reason!==2) return {reason:stops[reason]??'unknown-stop',pc,site,esp};
-    if (pc>=firstUnbound && pc<dynamicEnd)
-      return {reason:'unbound-dynamic-stub',pc,site,esp};
-    const result=host.handle(id,scheduling?site:undefined,marker);
-    if (result.sequence) return callbacks.start({site,...result});
-    if (result.handled) {
-      // The unscheduled ABI includes the site but no thread field.
-      if (!scheduling) result.site=site;
-      return result;
-    }
-    return {site,esp,...result};
+    return {reason:stops[reason]??'unknown-stop',pc,site,esp};
   }
   function run({limit=16384,blockBudget=4096,observe}={}) {
     if (!Number.isInteger(limit) || limit<1 || limit>1e6) throw RangeError('call budget');
