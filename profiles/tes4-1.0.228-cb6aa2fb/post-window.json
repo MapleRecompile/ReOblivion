@@ -1855,5 +1855,10 @@
     "kind": "vertex-converters",
     "sourceRva": "0x002D4531",
     "evidence": "006D6090 registers converters by destination and source through 0070D8E0. The equal-width float case at 006D60EA supplies the observed 006D3300. Two color registrations share 006D3D80. Callers at 006D4531 pop the descriptor pointer."
+  },
+  {
+    "kind": "shader-parameters",
+    "sourceRva": "0x004B2BF2",
+    "evidence": "006C44BD returns from the pixel shader bind before the constant walk. Parameter 23 selects 008B2E7E through the 88-byte remap at 008B3750. Four flag-preserving instructions separate CMP from JA."
   }
 ]

@@ -1046,3 +1046,29 @@ def vertex_converters(g,ins):
             targets[r]=pc
     for r,pc in targets.items():
         g.add(r,'vertex-converter',pc)
+
+
+def shader_parameters(image,g,ins):
+    # The saves, receiver copy and local initialization between CMP and JA
+    # leave the integer condition flags intact. Only the MOVZX writes ECX.
+    require([ins(r) for r in (0x4b2bd0,0x4b2bd3,0x4b2bd6,0x4b2bd9,0x4b2bda,0x4b2bdb,
+                              0x4b2bdd,0x4b2be5,0x4b2beb,0x4b2bf2,0x4b36e2)]==[
+        ('mov','ebx, dword ptr [eax + 0x10]'),('lea','eax, [ebx - 1]'),('cmp','eax, 0x57'),
+        ('push','esi'),('push','edi'),('mov','edx, ecx'),('mov','dword ptr [esp + 0x14], 0'),
+        ('ja','0x8b36d8'),('movzx','ecx, byte ptr [eax + 0x8b3750]'),
+        ('jmp','dword ptr [ecx*4 + 0x8b36e8]'),('ret','0x2c')],'bad shader parameter guard')
+    table,remap,end=0x4b36e8,0x4b3750,0x4b37a8
+    entries=[0x2bf9,0x2c5f,0x2cd8,0x2d12,0x2db4,0x2e7e,0x2f8e,0x3052,0x312c,
+             0x315c,0x31b3,0x320d,0x3267,0x32c1,0x3308,0x3389,0x3402,0x348a,
+             0x34b9,0x34e5,0x3511,0x353d,0x357d,0x3592,0x3635,0x36d8]
+    mapping=[i//2 for i in range(12)]*2+[6+i//4 for i in range(44)]+[25]*4+[
+             17,18,19,20,21,25,25,22,22,23,23,23,23,23,24,6]
+    require(not any(g.sizes[table:end]) and not any(g.leaders[table:end]) and
+            image.data[remap:end]==bytes(mapping) and
+            [word(image.data,r)-0x8b0000 for r in range(table,remap,4)]==entries,
+            'bad shader parameter tables')
+    g.sizes[table:end]=bytes([TABLE])*(end-table)
+    for offset in entries:
+        g.add(0x4b0000+offset,'shader-parameter',0x4b2bf2)
+    g.walk()
+    require(not any(0x4b2bd6<r<=0x4b2bf2 for r in g.direct),'shader parameter guard bypass')
