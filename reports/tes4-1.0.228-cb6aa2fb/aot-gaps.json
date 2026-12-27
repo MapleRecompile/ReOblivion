@@ -1,14 +1,14 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "7ee5f15b75e3f9240810ce2d47b0dd4aabf5dffb510e2b30f398d7bc3aca2ac0",
+  "sourceMapSha256": "d1426385b1c88d7bc7b1eec8f81adb1c33aa9fb8cf5751b4e4253984cc67c620",
   "totals": {
-    "blocks": 411302,
+    "blocks": 411441,
     "directEdgeGaps": 0,
-    "indirectSites": 29966,
+    "indirectSites": 29976,
     "traps": 10,
     "resumableCpuQueries": 445,
-    "guardedSwitchesWithGaps": 2,
-    "missingSwitchTargets": 9,
+    "guardedSwitchesWithGaps": 0,
+    "missingSwitchTargets": 0,
     "missingResourceCallbacks": 0,
     "globalCallbackSlots": 0,
     "callbackGroupsWithDispatch": 0,
@@ -23,9 +23,7 @@
       "targets": 90,
       "mapped": 90
     },
-    "switchPreflight": {
-      "review-batch": 2
-    },
+    "switchPreflight": {},
     "virtualPreflight": {
       "inside-instruction": 10,
       "split-required": 1,
@@ -34,8 +32,8 @@
       "conflict": 1
     },
     "dryRun": {
-      "rounds": 2,
-      "addedBlocks": 139,
+      "rounds": 0,
+      "addedBlocks": 0,
       "blocked": false
     }
   },
@@ -673,7 +671,7 @@
       ]
     }
   ],
-  "wasmSha256": "fb2a82b6308414f752321321a8689e392630ff71886b995a06ace2f448332019",
+  "wasmSha256": "f791fb8c8dd212a5899221cf5b2b72e9621cc30ef0fa052d3110a4c191b4ff5d",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -1066,24 +1064,7 @@
     "30813b3bfda1e08dff7a7fdc038afe70b3108e5461fad9057aae2b681280911f",
     "96c349a92746326e2f433fa3f30c23fe563da5edbc2160f117addbde179df00c"
   ],
-  "pendingSwitches": [
-    {
-      "site": "0x00607ED0",
-      "guard": "0x00607EC5",
-      "table": "0x006080D8",
-      "count": 8,
-      "preflight": "review-batch",
-      "missing": 4
-    },
-    {
-      "site": "0x008B5C05",
-      "guard": "0x008B5BFA",
-      "table": "0x008B5CD8",
-      "count": 8,
-      "preflight": "review-batch",
-      "missing": 5
-    }
-  ],
+  "pendingSwitches": [],
   "unboundWithSites": [
     "advapi32.dll!RegCreateKeyExA",
     "advapi32.dll!RegSetValueExA",

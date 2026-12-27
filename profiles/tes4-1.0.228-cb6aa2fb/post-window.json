@@ -2641,5 +2641,17 @@
     "evidence": "The prison voice decoder reaches selector 15 at 0069C67B. CMP EAX,15 and JA bound all sixteen synthesis phases. PUSH EBX and PUSH EBP after the guard preserve EAX.",
     "guardsAndSites": [["0x0029C66A", "0x0029C67B"]],
     "sha256": "7d1727d34f14500b81a7c9531e781e7e2cfd9a216771ceaa2fcdd2a3c19c9204"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "Unsigned EAX and ECX are each bounded to 7 before two callee register saves at 00607ECE and 008B5C03.",
+    "guardsAndSites": [["0x00207EC5", "0x00207ED0"], ["0x004B5BFA", "0x004B5C05"]],
+    "sha256": "0c9e3466207b61529a315ea92f37e831ba6d49133f90d4be61b2bea3b77c91f1"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "The preceding batch reaches the unsigned 0..3 EAX selector at 008B3C88.",
+    "guardsAndSites": [["0x004B3C83", "0x004B3C88"]],
+    "sha256": "855d1c09f7456fef35391fd01bb5f91ce41f036e3c0907abc6d3fcd250221e7f"
   }
 ]
