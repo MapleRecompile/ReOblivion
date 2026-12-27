@@ -85,6 +85,10 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const scheduling=threads?scheduler(w,guest,locals,threads,critical,time):undefined;
   const single=threads?null:{id:1,callbacks:callbackStack(w,guest,locals.teb(1))};
   const calls=new Map();
+  // Both ends of the dynamic stub range are fixed when the module binds.
+  const dynamicBase=w.dynamic_base?.()??Infinity;
+  const firstUnbound=dynamicBase+16*(table.length-imports.length);
+  const dynamicEnd=dynamicBase+65536;
   const stops=['budget','returned','import','unmapped','invalid','int3','rdtsc','cpuid','seh','div-error','unexpected-return'];
   function step(budget=4096) {
     if (!Number.isInteger(budget) || budget<1 || budget>1e6) throw RangeError('block budget');
@@ -109,13 +113,11 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
       return event;
     }
     if (reason!==2) return {reason:stops[reason]??'unknown-stop',pc,site,esp};
-    if (w.dynamic_base && pc>=w.dynamic_base() && pc<w.dynamic_base()+65536 &&
-        pc>=w.dynamic_base()+16*(table.length-imports.length))
+    if (pc>=firstUnbound && pc<dynamicEnd)
       return {reason:'unbound-dynamic-stub',pc,site,esp};
     const result=host.handle(id);
     if (result.sequence) return callbacks.start({site,...result});
     if (result.handled) {
-      calls.set(result.symbol,(calls.get(result.symbol)??0)+1);
       // startupHost returns a fresh event with the original ESP.
       result.site=site;
       return result;
@@ -133,7 +135,9 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   }
   function stats() {
     const {callbacks}=scheduling?.current()??single;
-    return {calls:Object.fromEntries(calls),heap:heaps.stats(),criticalSections:critical.count(),
+    const totals=host.completed();
+    for (const [name,n] of calls) totals.set(name,(totals.get(name)??0)+n);
+    return {calls:Object.fromEntries(totals),heap:heaps.stats(),criticalSections:critical.count(),
             virtual:virtual.stats(),exceptionFilter:process.filter(),semaphores:sync.count(),registry:hive.stats(),readFiles:files.stats(),searchHandles:search.count(),
             renderState:graphics.stateStats(),buffers:graphics.bufferStats(),textures:graphics.textureStats(),shaders:graphics.shaderStats(),libraries:modules.references(),com:com.stats(),apartments:com.apartments(),sound:sound.stats(),input:input.stats(),callbackDepth:callbacks.depth(),threads:scheduling?.stats(),threadNames:locals.names(),windows:[...gui.windows.values()].map(win=>({...win}))};
   }

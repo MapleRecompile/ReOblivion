@@ -5,6 +5,15 @@ export const XP_FIXTURE = Object.freeze({ major: 5, minor: 1, build: 2600, platf
 
 export function startupHost(w, imports, { version, heaps, modules, critical, thread:defaultThread=1, locals, services=[] } = {}) {
   const stubs = new Map();
+  // Bind the counter once per symbol, even when multiple stubs alias it.
+  // Only committed synchronous calls count here. Callback sequences finish
+  // in the runtime, and blocked calls will retry the original frame.
+  const counters=new Map();
+  function completed() {
+    const result=new Map();
+    for (const [name,counter] of counters) if (counter.count) result.set(name,counter.count);
+    return result;
+  }
   const providers = [heaps,critical,locals,...services].filter(Boolean);
   const absentXP = new Set(['FlsAlloc','FlsGetValue','FlsSetValue','FlsFree']);
   // The provider set is normally fixed for the lifetime of one guest. A
@@ -18,7 +27,9 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     const resolve=modules && symbol==='kernel32.dll!GetProcAddress';
     const words=contract??(resolve?2:1);
     const scalar=fixed && (service===locals || service===critical) && service?.scalar?.(selector);
-    return {symbol,selector,service,contract,resolve,words,scalar};
+    let counter=counters.get(symbol);
+    if (!counter) counters.set(symbol,counter={count:0});
+    return {symbol,selector,service,contract,resolve,words,scalar,counter};
   }
   for (const item of imports) {
     const id = Number(item.stubVA);
@@ -124,7 +135,8 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     cpu.setUint32(0, eax, true);
     cpu.setUint32(16, esp + cleanup, true);
     cpu.setUint32(32, next, true);
+    binding.counter.count++;
     return { handled: true, pc, symbol, esp, next, eax };
   }
-  return { handle, importGaps };
+  return { handle, importGaps, completed };
 }

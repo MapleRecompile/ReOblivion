@@ -75,3 +75,32 @@ test('import inventory uses real startup bindings without dispatching or countin
   assert.deepEqual(host.importGaps(),[{symbol:'kernel32.dll!Absent',iatRva:16}]);
   assert.equal(new Uint8Array(w.memory.buffer).some(Boolean),false);
 });
+
+test('completed counts include aliases exactly once per successful return, also with mutable providers',async()=>{
+  const {startupHost}=await import('../../web/host/startup.mjs');
+  for (const mutableBindings of [false,true]) {
+    const buffer=new ArrayBuffer(0x40000),view=new DataView(buffer);
+    const put=(p,v)=>view.setUint32(p,v,true);
+    const w={memory:{buffer},guest:()=>0,capacity:()=>buffer.byteLength,pc:()=>view.getUint32(32,true),
+      stop_reason:()=>2,cpu_bytes:()=>36,module_count:()=>1,regs:()=>0,module_table:()=>64};
+    put(64,0x10000);
+    put(68,0x1000);
+    const rows=[0x20000,0x20010].map(stubVA=>({name:'Test',dll:'kernel32.dll',stubVA}));
+    let result={pending:'wait',handle:1,deadline:Infinity};
+    const host=startupHost(w,rows,{services:[{mutableBindings,words:()=>0,call:()=>result}]});
+    const arm=pc=>{put(32,pc);put(16,0x30000);put(0x30000,0x10001);};
+    arm(0x20000);
+    assert.equal(host.handle().reason,'wait');
+    assert.equal(host.completed().size,0);
+    result=77;
+    assert.equal(host.handle().eax,77);
+    const before=host.completed();
+    arm(0x20010);
+    assert.equal(host.handle().eax,77);
+    arm(0x20000);
+    result={sequence:[]};
+    assert.deepEqual(host.handle().sequence,[]);
+    assert.equal(before.get('kernel32.dll!Test'),1);
+    assert.deepEqual([...host.completed()],[['kernel32.dll!Test',2]]);
+  }
+});
