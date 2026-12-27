@@ -52,3 +52,22 @@ class InteriorPath(unittest.TestCase):
                      grid([(0,1,2,1)],[1]),grid([(0,1,float('nan'),0)],[])]:
             with self.assertRaises(ValueError):
                 parse_grid(data)
+
+    def test_exclusions_cover_segment_interiors_tangency_and_vertical_clearance(self):
+        start,end=(0,0,0),(10,0,0)
+        graph=([start,end,(5,0,5),(5,6,0)],[[1,2,3],[],[1],[1]])
+        self.assertEqual(route(graph,start,end),[0,1])
+        zones=[(5,1,0,1)]
+        self.assertEqual(route(graph,start,end,zones),[0,2,1])
+        zones.append((5,0,5,1))
+        self.assertEqual(route(graph,start,end,zones),[0,3,1])
+        with self.assertRaisesRegex(ValueError,'disconnected'):
+            route(graph,start,end,zones+[(5,6,0,1)])
+
+    def test_exclusions_reject_invalid_spheres_and_unsafe_single_node(self):
+        point=(1,2,3)
+        for zone in [(1,2,3),(1,2,3,0),(1,2,3,-1),(1,2,float('inf'),1),(1,2,3,float('nan'))]:
+            with self.assertRaisesRegex(ValueError,'positive radius'):
+                route(([point],[[]]),point,point,[zone])
+        with self.assertRaisesRegex(ValueError,'endpoint'):
+            route(([point],[[]]),point,point,[(1,2,3,1)])

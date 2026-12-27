@@ -89,13 +89,29 @@ def parse_grid(data):
     return coords,links
 
 
-def route(grid,start,end):
+def intersects(a,b,zone):
+    """Test the closed segment against a spherical exclusion in world units."""
+    x,y,z,radius=zone
+    delta=tuple(q-p for p,q in zip(a,b))
+    length2=sum(d*d for d in delta)
+    offset=tuple(q-p for p,q in zip(a,(x,y,z)))
+    t=sum(q*d for q,d in zip(offset,delta))/length2 if length2 else 0
+    t=max(0,min(t,1))
+    return math.hypot(*(q-t*d for q,d in zip(offset,delta)))<=radius
+
+
+def route(grid,start,end,avoid=()):
     coords,links=grid
     def nearest(point):
         if len(point)!=3 or not all(map(math.isfinite,point)):
             raise ValueError('expected finite x y z')
         return min(range(len(coords)),key=lambda i:math.dist(point,coords[i]))
     begin,goal=nearest(start),nearest(end)
+    for zone in avoid:
+        if len(zone)!=4 or not all(map(math.isfinite,zone)) or zone[-1]<=0:
+            raise ValueError('expected finite x y z and positive radius')
+        if any(intersects(coords[i],coords[i],zone) for i in (begin,goal)):
+            raise ValueError('grid endpoint inside excluded sphere')
     queue=[(0,begin)]
     distance={begin:0}
     parent={}
@@ -110,7 +126,8 @@ def route(grid,start,end):
             return list(reversed(path))
         for j in links[i]:
             total=cost+math.dist(coords[i],coords[j])
-            if total<distance.get(j,math.inf):
+            if total<distance.get(j,math.inf) and not any(
+                    intersects(coords[i],coords[j],zone) for zone in avoid):
                 distance[j]=total
                 parent[j]=i
                 heapq.heappush(queue,(total,j))
@@ -123,12 +140,14 @@ def main():
     parser.add_argument('--cell',type=lambda s:int(s,0),required=True)
     parser.add_argument('--start',nargs=3,type=float,required=True)
     parser.add_argument('--end',nargs=3,type=float,required=True)
+    parser.add_argument('--avoid',nargs=4,type=float,action='append',default=[],
+                        metavar=('X','Y','Z','RADIUS'),help='exclude grid segments touching a sphere (repeatable)')
     args=parser.parse_args()
     if not args.image:
         parser.error('set REOBLIVION_IMAGE or supply --image')
     with open_source(args.image,image=True) as source:
         form,grid=interior_grid(source,args.cell)
-    ids=route(grid,args.start,args.end)
+    ids=route(grid,args.start,args.end,args.avoid)
     print(json.dumps(dict(cell=hex(args.cell),grid=hex(form),points=len(grid[0]),
                           path=[[i,*map(round,grid[0][i])] for i in ids])))
 
