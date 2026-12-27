@@ -1289,7 +1289,7 @@ test('shader constants validate register ranges, preserve raw words and isolate 
 });
 
 test('program strip decoder validates geometry and sends live registers and sampler bindings on retry',()=>{
-  const {guest,get,dev,target,put}=bufferFixture();
+  const {guest,get,dev,target,put,call}=bufferFixture();
   const src=p+80,dst=out+4;
   const sampler={index:4,type:'2d'};
   target.shaders={prepare:words=>({result:{reflection:{samplers:words[0]===0xffff0200?[sampler]:[]}}})};
@@ -1317,17 +1317,19 @@ test('program strip decoder validates geometry and sends live registers and samp
     assert.deepEqual(packet.elements,[[0,0,2,0,0,0],[0,12,1,0,5,0]]);
     assert.equal(packet.images[0].s.index,4);
     assert.equal(packet.images[0].u,'clamp-to-edge');
-    if (sampler.type==='cube') assert.equal(packet.images[0].image,null);
+    if (sampler.type==='cube' || submissions===18) assert.equal(packet.images[0].image,null);
     assert.equal(packet.constants.vs.F[0],75);
     assert.deepEqual(packet.viewport,[0,0,640,480,0,1]);
     return ++submissions===1?{pending:'io',ready:Promise.resolve()}:0;
   };
   const draw=(n=2)=>dev(82,5,0,0,4,0,n);
   assert.equal(draw(3),invalid);
-  assert.match(draw().pending,/texture 4/);
   target.createTexture=()=>({texture:{},upload(){},destroy(){}});
   assert.equal(dev(23,4,4,1,0,21,1,dst,0),0);
   assert.equal(dev(65,4,get(dst)),0);
+  assert.equal(call(get(dst),19,[0,out+32,0,0]),0);
+  assert.match(draw().pending,/texture 4 unavailable/);
+  assert.equal(call(get(dst),20,[0]),0);
   assert.equal(dev(69,4,1,3),0);
   put(src,75);
   assert.equal(dev(94,0,src,1),0);
@@ -1379,6 +1381,10 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(57,52,1),0);
   assert.match(draw().pending,/programmable render state/);
   assert.equal(submissions,18);
+  assert.equal(dev(57,52,0),0);
+  sampler.type='2d';
+  assert.equal(draw(),0);
+  assert.equal(submissions,19);
 });
 
 test('cube render textures expose separate face/mip surfaces and share owner lifetime',()=>{

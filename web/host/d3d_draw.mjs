@@ -65,8 +65,12 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
       if (s.type==='cube') {
         if (image!==null && (!image?.layout?.cube || image.texture===color?.texture))
           return unsupported('bound cube sampler '+s.index);
-      } else if (!image || image.layout.cube || image.layout.format===28 || (color && image.texture===color.texture))
-        return unsupported('programmable texture '+s.index);
+      } else if (image!==null || s.type!=='2d') {
+        if (!image || image.layout.cube || image.layout.format===28 || (color && image.texture===color.texture)) {
+          const reason=!image?'unavailable':image.layout.cube?'cube':image.layout.format===28?'A8':'feedback';
+          return unsupported('programmable texture '+s.index+' '+reason);
+        }
+      }
       images.push({image,s,u,v,mip,mag:read(5),min:read(6)});
     }
     const error=vb.ensure() || ib.ensure();

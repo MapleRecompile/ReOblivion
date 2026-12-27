@@ -235,3 +235,16 @@ test('cube sampling and face rendering use separate views across a pass change',
   assert.equal(passes.length,3);
   renderer.close();
 });
+
+test('null 2D samplers reuse a single opaque black pixel',async t=>{
+  const {draw,renderer,packet,textures,groups}=setup(t);
+  packet.images[0].s.type='2d';
+  await draw();
+  await draw();
+  assert.equal(textures.length,1);
+  assert.deepEqual(textures[0].size,[1,1,1]);
+  assert.deepEqual([...textures[0].bytes],[0,0,0,255]);
+  assert.equal(groups[0][0].resource.options.dimension,'2d');
+  renderer.close();
+  assert.ok(textures[0].destroyed);
+});

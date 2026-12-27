@@ -209,7 +209,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     if (!cache.has(key)) cache.set(key,texture.createView({baseMipLevel:mip,mipLevelCount:single?1:undefined}));
     return cache.get(key);
   }
-  let blackCube;
+  const black=new Map();
   const cubeFaces=new WeakMap();
   function renderView(color) {
     if (color.face===undefined) return view(color.texture,color.mip,true);
@@ -226,15 +226,19 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
         baseMipLevel:image.lod,mipLevelCount:single?1:undefined}));
       return cache.get(key);
     }
-    if (!blackCube) {
-      const texture=device.createTexture({size:[1,1,6],format:'rgba8unorm',
+    return blackView('cube');
+  }
+  function blackView(dimension) {
+    if (!black.has(dimension)) {
+      const layers=dimension==='cube'?6:1,size=[1,1,layers];
+      const texture=device.createTexture({size,format:'rgba8unorm',
         usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING});
-      const data=new Uint8Array(24);
+      const data=new Uint8Array(4*layers);
       for (let i=3;i<data.length;i+=4) data[i]=255;
-      device.queue.writeTexture({texture},data,{bytesPerRow:4,rowsPerImage:1},[1,1,6]);
-      blackCube={texture,view:texture.createView({dimension:'cube'})};
+      device.queue.writeTexture({texture},data,{bytesPerRow:4,rowsPerImage:1},size);
+      black.set(dimension,{texture,view:texture.createView({dimension})});
     }
-    return blackCube.view;
+    return black.get(dimension).view;
   }
   function sample({u,v,mip,min,mag}) {
     const key=[u,v,mip,min,mag].join('/');
@@ -285,7 +289,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     let pos=2;
     for (const item of packet.images) {
       const {image,s,mip}=item;
-      const texture=s.type==='cube'?cubeView(image,!mip):view(image.texture,image.lod,!mip);
+      const texture=s.type==='cube'?cubeView(image,!mip):
+        image===null?blackView('2d'):view(image.texture,image.lod,!mip);
       const sampler=sample(item);
       if (entries[pos]?.resource!==texture || entries[pos+1]?.resource!==sampler) {
         row.group=null;
@@ -329,7 +334,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   }
   return {draw,flush,stats:()=>({...stats}),close(){
     flush();
-    blackCube?.texture.destroy();
+    for (const row of black.values()) row.texture.destroy();
+    black.clear();
     for (const buffer of new Set(uniforms)) buffer.destroy();
     pipelines.clear();
   }};
