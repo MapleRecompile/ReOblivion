@@ -1995,5 +1995,10 @@
     "kind": "triangle-support",
     "sourceRva": "0x0042FF34",
     "evidence": "The simplex solver passes its transformed direction to slot 9 of the triangle created at 00795DAA. Three projected vertices compete for the maximum. The winning byte offset is encoded in lane four, matching the vertex IDs consumed by slot 10."
+  },
+  {
+    "kind": "box-ray",
+    "sourceRva": "0x004064D4",
+    "evidence": "The same ray dispatcher used for triangles receives a BoxShape at slot 5 after character creation. The implementation inflates the three half extents by the convex radius, rejects endpoints on the same outside face or a start inside, then stores the closest fraction, face normal and invalid subshape ID."
   }
 ]

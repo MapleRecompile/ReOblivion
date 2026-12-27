@@ -1366,3 +1366,28 @@ def triangle_support(image,row,ins):
         ('mov','dword ptr [eax + 0xc], edx'),('mov','esp, ebp'),('pop','ebp'),('ret','8')],
         'bad triangle support selection')
     return [0x406b00]
+
+
+def box_ray(image,row,ins):
+    require(int(row['sourceRva'],16)==0x4064d4 and
+            ins(0x39f3d9)==('mov','dword ptr [ecx], 0xa45f80') and
+            ins(0x4064d4)==('call','dword ptr [edx + 0x14]') and
+            ins(0x4064d7)==('cmp','byte ptr [eax], 0') and
+            word(image.data,0x645f94)==0x79f590 and word(image.data,0x645f98)==0x8064b0,
+            'bad box ray dispatch')
+    require(code(image,0x79f5de,0x79f600)==[
+        ('mov','edx, dword ptr [ecx + 0xc]'),('movaps','xmm0, xmmword ptr [ecx + 0x10]'),
+        ('movaps','xmm2, xmmword ptr [0xa3cf00]'),('mov','esi, dword ptr [ebp + 0xc]'),
+        ('mov','dword ptr [esp + 0x1c], edx'),('movss','xmm1, dword ptr [esp + 0x1c]'),
+        ('shufps','xmm1, xmm1, 0'),('addps','xmm0, xmm1')] and
+            code(image,0x79f643,0x79f65b)==[
+        ('jne','0x79f7dc'),('test','ebx, edx'),('jne','0x79f7dc'),('mov','edx, ebx'),
+        ('or','edx, ecx'),('je','0x79f7dc')] and
+            code(image,0x79f747,0x79f75b)==[
+        ('mov','dword ptr [eax + 0x14], ecx'),('mov','ecx, dword ptr fs:[0x2c]'),
+        ('movaps','xmmword ptr [eax], xmm0'),('mov','dword ptr [eax + 0x10], 0xffffffff')] and
+            code(image,0x79f793,0x79f796)==[('mov','byte ptr [eax], 1')] and
+            code(image,0x79f81c,0x79f81f)==[('mov','byte ptr [eax], 0')] and
+            all(code(image,p,p+3)==[('ret','0xc')] for p in (0x79f79c,0x79f823)),
+            'bad inflated box ray test')
+    return [0x39f590]

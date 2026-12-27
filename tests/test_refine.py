@@ -2890,6 +2890,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_box_ray(self):
+        from tools.analyze.havok import box_ray
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='box-ray')
+        spans=[(0x39f3d9,0x39f3df),(0x4064d4,0x4064da)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return box_ray(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x39f590])
+        for at in (0x39f3db,0x4064d6,0x645f94,0x645f98,0x39f5e0,0x39f5e4,0x39f644,
+                   0x39f656,0x39f749,0x39f75a,0x39f795,0x39f79d,0x39f81e,0x39f824):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()
