@@ -2653,5 +2653,9 @@
     "evidence": "The preceding batch reaches the unsigned 0..3 EAX selector at 008B3C88.",
     "guardsAndSites": [["0x004B3C83", "0x004B3C88"]],
     "sha256": "855d1c09f7456fef35391fd01bb5f91ce41f036e3c0907abc6d3fcd250221e7f"
+  },
+  {
+    "kind": "key-array-releases",
+    "evidence": "Prison gate approach calls 006EC5D0 from 00781EDD. Three adjacent indexed release paths pass one array pointer and clean up four stack bytes. Verify each initializer and all eight distinct destructor iterators, including stride and header release."
   }
 ]

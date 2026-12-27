@@ -1,0 +1,24 @@
+{
+  "wasmSha256": "fb2a82b6308414f752321321a8689e392630ff71886b995a06ace2f448332019",
+  "route": "Node --trace-gate, after the voice decoder completed Lock and Unlock",
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x006EC5D0",
+    "site": "0x006EC5D0",
+    "registers": [
+      "0x6ec5d0",
+      "0x2618a86c",
+      "0xa42ff0",
+      "0xc001a0",
+      "0x51ff520",
+      "0x51ff5c0",
+      "0x2618a86c",
+      "0x1428eec0"
+    ]
+  },
+  "stack": [
+    "0x781edf",
+    "0x1428eec0",
+    "0x27eb9150"
+  ]
+}

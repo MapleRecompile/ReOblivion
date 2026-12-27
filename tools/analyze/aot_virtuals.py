@@ -259,3 +259,29 @@ def reversed_collectors(image,ins):
                 'changed stack collector store or slot')
         entries[target]=source
     return entries
+
+
+def key_array_releases(image,ins):
+    """Three indexed cleanup tables used when releasing animation keys."""
+    for pc,reg,index,table,arg in (
+            (0x381ed5,'eax','eax',0xb4a200,'edi'),
+            (0x381eec,'ecx','ecx',0xb4a1e8,'eax'),
+            (0x381f03,'ecx','edx',0xb4a1d0,'eax')):
+        require(ins(pc)==('mov',f'{reg}, dword ptr [{index}*4 + {table:#x}]') and
+                ins(pc+7)==('push',arg) and ins(pc+8)==('call',reg) and
+                ins(pc+10)==('add','esp, 4'),'changed key release dispatch')
+    entries={}
+    for source,slot,target,size in (
+            (0x2e95cb,0xb4a1d8,0x2efe30,16), (0x2ea85f,0xb4a1f0,0x2ea2c0,64),
+            (0x2eb43b,0xb4a208,0x2eb140,36), (0x2ec44b,0xb4a210,0x2ec060,72),
+            (0x2ecc0b,0xb4a1d4,0x2efa00,8),  (0x2ed41b,0xb4a204,0x2ec5d0,20),
+            (0x2ee1cf,0xb4a1f4,0x2edd80,76), (0x2ef16b,0xb4a1dc,0x2eed90,28)):
+        require(ins(source)==('mov',f'dword ptr [{slot:#x}], {BASE+target:#x}'),
+                'changed key array release registration')
+        # Null guard, count at array[-4], CRT destructor iterator, free header.
+        code=(bytes.fromhex('8b44240485c0741f8b48fc568d70fc6810314600516a')+
+              bytes([size,0x50,0xe8])+struct.pack('<i',0x560a9e-target-29)+
+              bytes.fromhex('56e8')+struct.pack('<i',0x1ec0-target-35)+bytes.fromhex('83c4045ec3'))
+        require(image.data[target:target+len(code)]==code,'changed key array release body')
+        entries[target]=source
+    return entries
