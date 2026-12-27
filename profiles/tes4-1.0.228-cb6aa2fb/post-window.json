@@ -1248,6 +1248,11 @@
     "evidence": "Motion case 6 installs table 0xA4BC00. The rigid body stores the returned motion at +0x50 and calls slots +0x54 and +0x58 with adjacent 16-byte vectors."
   },
   {
+    "kind": "mesh-sections",
+    "sourceRva": "0x00351247",
+    "evidence": "Natural Caverns loading reaches the bounds method at slot 3 of 00A4F0DC. Sections at +28 have paired mesh and filter words. Slot 9 enumerates keys via slot 10 and slot 11 reads the filter for the same high 12 bits."
+  },
+  {
     "kind": "box-bounds",
     "sourceRva": "0x0039F3D9",
     "evidence": "BoxShape installs the table adjacent to its name. Slot +0x0c passes the half extents and inflated radius to the transformed box bounds routine used at 0x751247. The last four slots supply support vertices, vertex IDs, half extents and the shape dimension for convex pair creation. On dungeon Continue, 0x831112 asks slot 7 for the sphere count and 0x831170 uses slot 8 to fill the eight signed corners with the convex radius."

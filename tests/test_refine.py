@@ -1681,6 +1681,25 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_mesh_sections(self):
+        from tools.analyze.havok import mesh_sections
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='mesh-sections')
+        spans=[(0x351230,0x35124a),(0x407e8c,0x407ef0)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return mesh_sections(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x407970,0x407a00,0x407c70,0x407c90])
+        for at in (0x351243,0x351249,0x407e93,0x64f0e8,0x64f108,0x64f10c,
+                   0x4079ca,0x407a3a,0x407c79,0x407d15,0x407d75,0x407de3):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_cell_filters(self):
         from tools.analyze.cells import CELL_FILTERS,cell_filters
         image,_,_=pe.load()

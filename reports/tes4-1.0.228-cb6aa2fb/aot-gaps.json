@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "8c7e57070562b75131d98047200ec92aff438ff75d47e7134165adee15f77fa7",
+  "sourceMapSha256": "f5c114f73701042a81f7ea4058ceebeb16d9f6800efe88faba0768f51d42d7be",
   "totals": {
-    "blocks": 415211,
+    "blocks": 415248,
     "directEdgeGaps": 0,
-    "indirectSites": 30285,
+    "indirectSites": 30286,
     "traps": 10,
     "resumableCpuQueries": 449,
     "guardedSwitchesWithGaps": 0,
@@ -15,14 +15,14 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 4,
-    "tablesWithGaps": 294,
-    "missingVirtualCandidates": 754,
+    "tablesWithGaps": 293,
+    "missingVirtualCandidates": 750,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 112,
-      "targets": 109,
-      "mapped": 109
+      "reports": 113,
+      "targets": 110,
+      "mapped": 110
     },
     "switchPreflight": {},
     "keyPreflight": {
@@ -31,7 +31,7 @@
     "virtualPreflight": {
       "inside-instruction": 8,
       "split-required": 1,
-      "review-table": 743,
+      "review-table": 739,
       "review-code": 1,
       "conflict": 1
     },
@@ -41,8 +41,8 @@
       "blocked": false
     },
     "virtualLookahead": {
-      "inputs": 816,
-      "addedBlocks": 10458,
+      "inputs": 812,
+      "addedBlocks": 10421,
       "additionalCandidates": 85,
       "blocked": false
     }
@@ -625,6 +625,13 @@
       ]
     },
     {
+      "target": "0x00807C90",
+      "status": "mapped",
+      "reports": [
+        "passage-00807c90-98c3a2b6d453-continue-stop-local.json"
+      ]
+    },
+    {
       "target": "0x00809680",
       "status": "mapped",
       "reports": [
@@ -815,7 +822,7 @@
       ]
     }
   ],
-  "wasmSha256": "98c3a2b6d45321685100bce90bc362da9c2c2869befc81fabd42e2c3273f8fef",
+  "wasmSha256": "e1fa7d61ed82d854aff0f95ad9ea9b1f6468578e15ca734d24c435129437e3a7",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -928,6 +935,7 @@
     "db706c43d6e83db88f355509b67c406e5cf65ea16e3dd4d797a84d9db59f6917",
     "3850fa15b40b83072fd5f5fb752c06a539b1c34dc440a09042795b2b7cbb8583",
     "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
+    "98c3a2b6d45321685100bce90bc362da9c2c2869befc81fabd42e2c3273f8fef",
     "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
     "4276f6044f950eba84b41039443a44610f67def72a0fa2000b1bb5ad6918b63e",
     "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",

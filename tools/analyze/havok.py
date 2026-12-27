@@ -1574,3 +1574,27 @@ def force_controller(image,row,ins):
             code(image,0x76c7e5,0x76c7e9)==[('pop','esi'),('ret','4')],
             'changed force controller methods')
     return [0x36c370,0x36c360,0x36c770]
+
+
+def mesh_sections(image,row,ins):
+    """Mesh sections use a 12-bit section and a 20-bit local triangle key."""
+    from hashlib import sha256
+    require(int(row['sourceRva'],16)==0x351247 and
+            [ins(i) for i in (0x351239,0x35123b,0x35123f,0x351240,0x351242,0x351247,0x407e91)]==[
+                ('mov','eax, dword ptr [ecx]'),('lea','edx, [esp + 0x20]'),('push','edx'),
+                ('push','0'),('push','0xad12e0'),('call','dword ptr [eax + 0xc]'),
+                ('mov','dword ptr [ebx], 0xa4f0dc')],'wrong mesh bounds receiver')
+    slots=[word(image.data,0x64f0dc+4*i) for i in range(13)]
+    require(slots==[0x807f60,0x8073a0,0x807960,0x807c90,0x8076d0,0x8073e0,0x8077e0,
+                    0x807370,0x818730,0x807970,0x807a00,0x807c70,0x40490fdb],'wrong mesh table')
+    require(code(image,0x8079c4,0x8079cb)==[('push','eax'),('push','esi'),('mov','ecx, edi'),
+                ('call','dword ptr [edx + 0x28]')] and
+            code(image,0x807c70,0x807c81)==[('mov','eax, dword ptr [esp + 4]'),
+                ('mov','ecx, dword ptr [ecx + 0x28]'),('shr','eax, 0x14'),
+                ('mov','eax, dword ptr [ecx + eax*8 + 4]'),('ret','4')] and
+            code(image,0x807d74,0x807d79)==[('call','0x718d20')] and
+            code(image,0x807de2,0x807de5)==[('ret','0xc')] and
+            sha256(image.data[0x407970:0x407de5]).hexdigest()==
+            'e643d84f44ed42ac14c2bdd9d49889daa6ce34b68616add069e4893c0b1c2ef8',
+            'changed mesh section traversal')
+    return sorted(slots[i]-BASE for i in (3,9,10,11))
