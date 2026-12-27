@@ -1795,5 +1795,10 @@
     "kind": "havok-body-contacts",
     "sourceRva": "0x00428C57",
     "evidence": "Optional collector at ebp+24 takes the expanded contact at esp+96. Construction and destruction agree on three methods. Slot 2 releases the deduplicated body list."
+  },
+  {
+    "kind": "timed-offsets",
+    "sourceRva": "0x0013F04A",
+    "evidence": "0053F010 decrements the timer at +0x1C8 before selecting offsets. Signed input -1..12 maps to four routines. PUSH EDI between MOVZX and the jump preserves EAX and is balanced by POP EDI at 0053F1CD."
   }
 ]

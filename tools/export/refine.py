@@ -1040,6 +1040,26 @@ def actor_values(image,graph,ins):
             graph.add(r,'actor-values',0x10f547)
 
 
+def timed_offsets(image,graph,ins):
+    # PUSH EDI preserves the remapped EAX. Only in-range inputs execute
+    # this save, and all four cases share the corresponding POP EDI.
+    require([ins(r) for r in (0x13f034,0x13f038,0x13f039,0x13f03c,0x13f042,
+                              0x13f049,0x13f04a,0x13f1ce)]==[
+        ('mov','eax, dword ptr [esp + 8]'),('inc','eax'),('cmp','eax, 0xd'),
+        ('ja','0x53f1ce'),('movzx','eax, byte ptr [eax + 0x53f200]'),
+        ('push','edi'),('jmp','dword ptr [eax*4 + 0x53f1f0]'),
+        ('fld','dword ptr [esi + 0x1cc]')],'bad timed offset guard')
+    targets=[0x13f051,0x13f17f,0x13f0ce,0x13f12c]
+    table=0x13f1f0
+    require(not any(graph.sizes[table:table+30]) and image.data[0x13f1cd]==0x5f and
+            image.data[table+16:table+30]==bytes([0,0,1,2,3,2,0,0,0,0,2,2,2,2]) and
+            [word(image.data,table+i)-BASE for i in range(0,16,4)]==targets,
+            'bad timed offset table')
+    graph.sizes[table:table+30]=bytes([TABLE])*30
+    for r in targets:
+        graph.add(r,'timed-offsets',0x13f04a)
+
+
 def component_switch(image,graph,ins):
     # The extra entry after the unsigned range check is only reachable
     # when EBX == 7. Both cleanup calls preserve the nonvolatile EBX.
@@ -1451,6 +1471,10 @@ def extend(image,mapping,seeds):
         if seed['kind']=='actor-values':
             require(seed['sourceRva']=='0x0010F547','unexpected actor value switch')
             actor_values(image,g,original_instructions(image,starts,mapping))
+            continue
+        if seed['kind']=='timed-offsets':
+            require(seed['sourceRva']=='0x0013F04A','unexpected timed offset switch')
+            timed_offsets(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='component-switch':
             require(seed['sourceRva']=='0x0015C117','unexpected component switch')
