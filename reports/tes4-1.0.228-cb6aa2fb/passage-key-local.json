@@ -1,0 +1,626 @@
+{
+  "mode": "Node, simulated display, The Sanctum Continue, 1.0.228",
+  "sourceWasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "quicksaveReadBytes": 715291,
+  "unchangedFiles": 0,
+  "sampledFrames": 11000,
+  "maxPositionDelta": 0.00232,
+  "state": {
+    "n": 100,
+    "id": "0x22282",
+    "back": "0x1cb91",
+    "player": [
+      2812.340087890625,
+      7465.86572265625,
+      -1186.1610107421875
+    ],
+    "mq": 82,
+    "cg": 68,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52,
+      72,
+      73,
+      76,
+      80,
+      82
+    ],
+    "kills": 17,
+    "sign": "0x1fd91",
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": 37648,
+        "count": 3,
+        "equipped": false
+      }
+    ]
+  },
+  "audibleLoopStarts": 1,
+  "musicPackets": 119,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2307,
+    "samplePages": 294,
+    "peakPages": 10,
+    "peakAt": 112,
+    "peak60Pages": 36,
+    "peak60Start": 1152,
+    "zeroDemandIntervals": 10841
+  },
+  "walk": {
+    "grid": "0x00032A71",
+    "waypoints": 22,
+    "walkPolls": 585,
+    "trigger": 764,
+    "distance": 293.19
+  },
+  "healing": {
+    "form": "0x00009310",
+    "keys": [
+      [
+        110,
+        "Tab"
+      ],
+      [
+        312,
+        "Tab"
+      ]
+    ],
+    "scrolls": 8,
+    "counts": [
+      [
+        100,
+        3
+      ],
+      [
+        228,
+        2
+      ],
+      [
+        272,
+        1
+      ]
+    ],
+    "clicks": [
+      224,
+      268
+    ],
+    "hud": 332,
+    "sounds": [
+      {
+        "n": 227,
+        "frames": 16146,
+        "endedAt": 246,
+        "naturalEnd": true
+      },
+      {
+        "n": 271,
+        "frames": 16040,
+        "endedAt": 291,
+        "naturalEnd": true
+      }
+    ],
+    "tutorial": [
+      112,
+      151
+    ]
+  },
+  "gate": {
+    "door": "0x0001760F",
+    "stages": {
+      "68": 100,
+      "70": 764,
+      "71": 859,
+      "72": 976,
+      "73": 1266,
+      "74": 1267,
+      "80": 2969,
+      "84": 3180,
+      "85": 3253,
+      "86": 3424,
+      "87": 8471,
+      "88": 10703
+    },
+    "closed": 764,
+    "sound": {
+      "n": 763,
+      "frames": 72721,
+      "active": 72210,
+      "peak": 32768,
+      "offset": 0,
+      "endedAt": 816,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 1688.13
+    }
+  },
+  "transfer": {
+    "speaker": "0x00032A18",
+    "opened": 1267,
+    "closed": 2909,
+    "activation": 1266,
+    "item": "0x000250A0",
+    "count": 1,
+    "equipped": false,
+    "voices": [
+      {
+        "n": 1267,
+        "frames": 436608,
+        "restoredFrames": 11044,
+        "end": "ended",
+        "at": 1983,
+        "remaining": 0
+      },
+      {
+        "n": 2003,
+        "frames": 255744,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 2440,
+        "remaining": 0
+      },
+      {
+        "n": 2457,
+        "frames": 233856,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 2860,
+        "remaining": 0
+      }
+    ]
+  },
+  "ambush": {
+    "controlsDisabled": 1267,
+    "controlsRestored": 2969,
+    "glenroy": {
+      "dying": 1267,
+      "dead": 2950
+    },
+    "emperor": {
+      "dying": 2968,
+      "dead": 3008
+    },
+    "assassin": {
+      "dying": 3122,
+      "dead": 3179
+    },
+    "playerKills": 17
+  },
+  "voices": {
+    "count": 68,
+    "naturalEnds": 53,
+    "guestStops": [
+      {
+        "n": 1152,
+        "frames": 36864,
+        "restoredFrames": 5764,
+        "end": "stop",
+        "at": 1163,
+        "remaining": 17421
+      },
+      {
+        "n": 1252,
+        "frames": 25344,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1263,
+        "remaining": 4530
+      },
+      {
+        "n": 1254,
+        "frames": 125568,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1266,
+        "remaining": 90046
+      },
+      {
+        "n": 1264,
+        "frames": 27648,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1266,
+        "remaining": 8423
+      },
+      {
+        "n": 1265,
+        "frames": 27648,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1266,
+        "remaining": 13096
+      },
+      {
+        "n": 2914,
+        "frames": 25344,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2914,
+        "remaining": 25335
+      },
+      {
+        "n": 2917,
+        "frames": 26496,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2917,
+        "remaining": 26486
+      },
+      {
+        "n": 2926,
+        "frames": 25344,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2932,
+        "remaining": 12737
+      },
+      {
+        "n": 2933,
+        "frames": 36864,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2933,
+        "remaining": 36793
+      },
+      {
+        "n": 2937,
+        "frames": 35712,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2937,
+        "remaining": 35706
+      },
+      {
+        "n": 2967,
+        "frames": 25344,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2967,
+        "remaining": 25291
+      },
+      {
+        "n": 2969,
+        "frames": 301824,
+        "restoredFrames": 7876,
+        "end": "stop",
+        "at": 3015,
+        "remaining": 211506
+      },
+      {
+        "n": 3017,
+        "frames": 36864,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 3035,
+        "remaining": 9269
+      },
+      {
+        "n": 3040,
+        "frames": 81792,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 3068,
+        "remaining": 43446
+      },
+      {
+        "n": 3118,
+        "frames": 198144,
+        "restoredFrames": 7128,
+        "end": "stop",
+        "at": 3121,
+        "remaining": 190594
+      }
+    ],
+    "cancelledAtMinimumGain": [],
+    "restoredFrames": 82632,
+    "pendingAtLastFrame": 0
+  },
+  "defence": {
+    "attacks": 6,
+    "aimed": 6,
+    "first": 2976,
+    "last": 3114,
+    "guard": "0x00032A17",
+    "opened": 3452,
+    "closed": 8497,
+    "replies": [
+      4244,
+      5904,
+      6064,
+      6932,
+      7984
+    ],
+    "naturalEnds": 14,
+    "classMenu": 8471,
+    "tutorial": 8472
+  },
+  "profession": {
+    "dialogueResumed": 8668,
+    "tutorial": [
+      8497,
+      8590
+    ],
+    "activeQuest": 0,
+    "previous": "0x230e6",
+    "recommended": 2098,
+    "done": 8604,
+    "confirm": 8624,
+    "applied": {
+      "n": 8665,
+      "id": 2098
+    }
+  },
+  "phasePages": {
+    "approach": {
+      "through": 764,
+      "pages": 70,
+      "peak": 10
+    },
+    "meetEmperor": {
+      "through": 1267,
+      "pages": 97,
+      "peak": 8
+    },
+    "lastWords": {
+      "through": 2969,
+      "pages": 19,
+      "peak": 5
+    },
+    "combat": {
+      "through": 3180,
+      "pages": 13,
+      "peak": 2
+    },
+    "baurus": {
+      "through": 8471,
+      "pages": 59,
+      "peak": 4
+    },
+    "class": {
+      "through": 8665,
+      "pages": 2,
+      "peak": 1
+    },
+    "afterClass": {
+      "through": 11000,
+      "pages": 34,
+      "peak": 9
+    }
+  },
+  "farewell": {
+    "speaker": "0x00032A17",
+    "opened": 8668,
+    "closed": 10733,
+    "clicks": [
+      {
+        "n": 8960,
+        "kind": "reply",
+        "id": 101,
+        "center": [
+          215,
+          328
+        ],
+        "count": 1
+      },
+      {
+        "n": 9484,
+        "kind": "reply",
+        "id": 101,
+        "center": [
+          155,
+          328
+        ],
+        "count": 2
+      },
+      {
+        "n": 9712,
+        "kind": "reply",
+        "id": 101,
+        "center": [
+          244,
+          328
+        ],
+        "count": 1
+      }
+    ],
+    "key": "0x0001E702",
+    "received": 7981,
+    "nextQuest": "0x0001E724",
+    "stages": [
+      10,
+      20
+    ],
+    "handoff": 10703,
+    "voices": [
+      {
+        "n": 8668,
+        "frames": 207360,
+        "restoredFrames": 6688,
+        "end": "ended",
+        "at": 8953,
+        "remaining": 0
+      },
+      {
+        "n": 8964,
+        "frames": 368640,
+        "restoredFrames": 6292,
+        "end": "ended",
+        "at": 9481,
+        "remaining": 0
+      },
+      {
+        "n": 9488,
+        "frames": 149760,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 9709,
+        "remaining": 0
+      },
+      {
+        "n": 9716,
+        "frames": 343296,
+        "restoredFrames": 5764,
+        "end": "ended",
+        "at": 10210,
+        "remaining": 0
+      },
+      {
+        "n": 10211,
+        "frames": 338688,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 10702,
+        "remaining": 0
+      }
+    ]
+  },
+  "save": {
+    "down": 10850,
+    "up": 10852,
+    "state": {
+      "n": 10850,
+      "id": "0x22282",
+      "back": "0x1cb91",
+      "player": [
+        2773.20166015625,
+        10236.6806640625,
+        -1442.099609375
+      ],
+      "mq": 84,
+      "cg": 88,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1024,
+        1046
+      ],
+      "stages": [
+        5,
+        10,
+        15,
+        18,
+        20,
+        22,
+        24,
+        28,
+        34,
+        36,
+        52,
+        60,
+        62,
+        72,
+        73,
+        76,
+        80,
+        82,
+        84
+      ],
+      "kills": 17,
+      "sign": "0x1fd91",
+      "items": [
+        {
+          "id": "0x47abf",
+          "count": 1,
+          "equipped": true
+        },
+        {
+          "id": "0x66c44",
+          "count": 0,
+          "equipped": false
+        },
+        {
+          "id": "0x47ac2",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x159826",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": 37648,
+          "count": 1,
+          "equipped": false
+        }
+      ],
+      "profession": 2098,
+      "key": {
+        "id": "0x1e702",
+        "count": 1,
+        "equipped": false
+      },
+      "amulet": {
+        "id": "0x250a0",
+        "count": 1,
+        "equipped": false
+      },
+      "next": 20,
+      "completed": [
+        10,
+        20
+      ],
+      "active": "0x1e724"
+    }
+  },
+  "reopened": {
+    "revisions": [
+      4,
+      11
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2854677,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

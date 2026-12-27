@@ -135,6 +135,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
       if (detour && n>=100) {
         detour.present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main,cursor});
+        if (detour.record.farewell && detour.record.save) end=detour.record.save.down+150;
         if (n%50===0) progress?.({n,x,y,z,cg,mq,menus,node:detour.record.reached.at(-1)?.node,
           state:detour.record.changes?.at(-1)?.playerState,dead:detour.record.changes?.at(-1)?.dead,
           fire:detour.record.trail.at(-1)?.fire,logs:detour.record.logs?.changes.at(-1)});

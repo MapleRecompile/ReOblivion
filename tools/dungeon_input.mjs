@@ -1,6 +1,6 @@
 import {tileCenter} from './dialogue_input.mjs';
 import {activationTarget,trait} from './inventory_input.mjs';
-import {acquiredItem,completedStages,cellReference} from './player_items.mjs';
+import {acquiredItem,completedStages,cellReference,questForm} from './player_items.mjs';
 
 // The old cell can unload at any point following Space. Never dereference
 // a cached actor or door while the loading menu owns the display.
@@ -85,7 +85,14 @@ export function dungeonState(rt,n,{x,y,z,main,mq,cg,menus},cavern=false,subterra
   if (id!==(sanctum?0x22282:subterrane?0x22288:cavern?0x380bd:0x22ff6) || menus.includes(1007)) throw Error('wrong dungeon cell');
   const sign=sanctum && word(player+0x644);
   const back=cellReference(rt,sanctum?0x22812:subterrane?0x26c36:cavern?0x3816d:0x25041);
-  return {n,id,back:back && word(word(back+28)+12),player:[x,y,z],mq,cg,menus,
+  const extra={};
+  if (sanctum && cg===88) {
+    const active=word(player+0x5f4),objective=questForm(rt,0x1e724);
+    const form=word(word(player+28)+0x104);
+    Object.assign(extra,{profession:form && word(form+12),key:acquiredItem(rt,0x1e702),amulet:acquiredItem(rt,0x250a0),
+      next:rt.guest[objective+0x5c],completed:completedStages(rt,objective),active:active && word(active+12)});
+  }
+  return {n,id,back:back && word(word(back+28)+12),player:[x,y,z],mq,cg,menus,...extra,
     stages:completedStages(rt,main),kills:word(player+0x66c),
     ...(sanctum?{sign:sign && word(sign+12)}:{}),
     items:[0x47abf,0x66c44,0x47ac2,0x159826,...(subterrane || sanctum?[0x9310]:[])].map(id=>acquiredItem(rt,id))};

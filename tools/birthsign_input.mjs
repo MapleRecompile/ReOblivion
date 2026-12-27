@@ -63,7 +63,7 @@ export function birthsignInput(rt,n,record,menus) {
 
 // Baurus initiates another conversation when the emperor releases the
 // player. Respond to forced choices, then use the PC goodbye button.
-export function guardDialogue(rt,n,record,menus) {
+export function guardDialogue(rt,n,record,menus,expectedReplies=null) {
   const {view}=rt,word=p=>view.getUint32(p,true),manager=word(0xae14f0);
   const send=e=>rt.receiveInput(e),last=record.clicks.at(-1);
   if (n===last?.n+3) send({type:'mouseup',button:0});
@@ -88,6 +88,8 @@ export function guardDialogue(rt,n,record,menus) {
   if (last?.kind==='goodbye' || record.clicks.length>=5) return;
   const leave=exit && (record.clicks.length || !count);
   if (!leave && !count) return;
+  if (expectedReplies && (leave ? record.clicks.length!==expectedReplies.length :
+      count!==expectedReplies[record.clicks.length])) return;
   const item=leave?{tile:goodbye,id:3,center:tileCenter(view,goodbye)}:firstChoice(view,pane);
   const {tile,id,center}=item;
   if (trait(view,tile,0xfa8)!==id) return;

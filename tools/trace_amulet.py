@@ -27,7 +27,7 @@ def amulet_path(image):
     return [[i,*map(round,points[i])] for i in ids]
 
 
-def passage(leg,path):
+def passage(leg,path,frames):
     steps,keys,trail=leg['reached'],leg['keys'],leg['trail']
     rows=leg['changes']
     trigger=next((r for r in rows if r['cg']==70),None)
@@ -43,7 +43,7 @@ def passage(leg,path):
             all(s['node']==node and keys[0][0]<s['n']<=trigger['n'] and
                 math.hypot(s['x']-x,s['y']-y)<54 and abs(s['z']-z)<78
                 for s,(node,x,y,z) in zip(steps,path[1:])) and
-            [r['n'] for r in trail]==list(range(100,11201 if 'attacks' in leg else 4301,10)),
+            [r['n'] for r in trail]==list(range(100,frames+1,10)),
             'incomplete Sanctum passage')
     return dict(grid='0x00032A71',waypoints=len(steps),walkPolls=leg['polls'],trigger=trigger['n'],
                 distance=round(math.dist([trigger[k] for k in 'xyz'],trigger['emperor']),2))
@@ -211,12 +211,57 @@ def phase_pages(intervals,frames,stages,applied):
     return rows
 
 
-def check(saved,current,path,work,defend=False,choose=False):
-    report=dungeon_restore(saved,current,from_sanctum=True,amulet=True,defend=defend,choose_class=choose)
+def farewell(leg,stages,selection,audio):
+    rows,guard=leg['changes'],leg['farewell']
+    key_at=next((r['n'] for r in rows if r['key']['count']),None)
+    require(key_at and 88 in stages and guard['opened']==selection['dialogueResumed'] and
+            leg['guard']['clicks'][3]['n']<key_at<=leg['guard']['clicks'][4]['n']<stages[87] and
+            selection['applied']['n']<guard['opened']<stages[88]<=guard['closed'] and
+            guard['events'] and all(number(e['speaker'])==0x32a17 for e in guard['events']) and
+            all(number(r['key']['id'])==0x1e702 and not r['key']['equipped'] and
+                r['key']['count']==int(r['n']>=key_at) for r in rows),'missing CGExitKey transfer')
+    require(all((r['next']==0 and not r['completed']) if r['n']<stages[88] else
+                (r['next']==20 and r['completed']==[10,20] and number(r['active'])==0x1e724)
+                for r in rows),'wrong MQ02 handoff')
+    clicks=guard['clicks']
+    replies=[c for c in clicks if c['kind']=='reply']
+    require([c['count'] for c in replies]==[1,2,1] and clicks[:3]==replies and
+            all(c['id']==101 for c in replies) and
+            (len(clicks)==3 or len(clicks)==4 and clicks[-1]['kind']=='goodbye' and clicks[-1]['id']==3 and
+             stages[88]<=clicks[-1]['n']<guard['closed']),'invalid farewell input')
+    clips=voices([e for e in audio if e['n']<guard['closed']],guard['opened'])
+    bounds=[guard['opened']-1]+[c['n'] for c in replies]+[stages[88]]
+    require(len(clips)==5 and all(c.get('end')=='ended' and c['remaining']==0 for c in clips) and
+            [sum(a<c['n'] and c['at']<=b for c in clips) for a,b in zip(bounds,bounds[1:])]==[1,1,1,2],
+            'interrupted farewell voice')
+    return dict(speaker='0x00032A17',opened=guard['opened'],closed=guard['closed'],clicks=clicks,
+                key='0x0001E702',received=key_at,nextQuest='0x0001E724',stages=[10,20],
+                handoff=stages[88],voices=clips)
+
+
+def key_save(leg,selection):
+    save=leg['save']
+    samples=save['samples']
+    down=save['down']
+    require(leg['farewell']['closed']+80<=down and down%50==0 and save['up']==down+2 and
+            [s['n'] for s in samples]==list(range(down,down+151,50)) and
+            all(s['cg']==88 and s['mq']==84 and 84 in s['stages'] and s['next']==20 and
+                s['completed']==[10,20] and number(s['active'])==0x1e724 and number(s['id'])==0x22282 and
+                number(s['back'])==0x1cb91 and number(s['sign'])==0x1fd91 and
+                s['profession']==selection['applied']['id'] and s['key']==leg['changes'][-1]['key'] and
+                s['amulet']==leg['changes'][-1]['amulet'] and 1004 in s['menus'] and
+                not {1001,1007,1008,1009,1011,1030}.intersection(s['menus']) and
+                math.dist(s['player'],samples[0]['player'])<2 and s['items']==samples[0]['items']
+                for s in samples),'invalid Sanctum exit save')
+    return dict(down=down,up=save['up'],state=samples[0])
+
+
+def check(saved,current,path,work,defend=False,choose=False,exit_key=False):
+    report=dungeon_restore(saved,current,from_sanctum=True,amulet=True,defend=defend,choose_class=choose,exit_key=exit_key)
     b=current['build']
     leg=b['amulet']
     audio=b['playerResult']['gate']['audio']
-    report['walk']=passage(leg,path)
+    report['walk']=passage(leg,path,report['sampledFrames'])
     report['healing']=healing_summary(leg,audio)
     report['gate']=gate_sequence(leg,report['walk']['trigger'],audio)
     stages=report['gate']['stages']
@@ -229,7 +274,10 @@ def check(saved,current,path,work,defend=False,choose=False):
         report['profession']=profession(leg,report['defence'])
         report['phasePages']=phase_pages(b['pageReuse']['firstUse']['intervals'],report['sampledFrames'],
                                          stages,report['profession']['applied']['n'])
-    report['reopened']=reopen(work,saved)
+    if exit_key:
+        report['farewell']=farewell(leg,stages,report['profession'],audio)
+        report['save']=key_save(leg,report['profession'])
+    report['reopened']=reopen(work,current if exit_key else saved)
     return report
 
 
@@ -239,19 +287,32 @@ def main():
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--defend-sanctum',action='store_true')
     parser.add_argument('--choose-class',action='store_true',help='accept the original game recommendation')
+    parser.add_argument('--exit-key',action='store_true',help='finish the second conversation and save')
+    parser.add_argument('--cache-checkpoint',action='store_true',help='keep the eleventh F5 privately')
+    parser.add_argument('--from-key',action='store_true',help='cold Continue from the exit key save')
     args=parser.parse_args()
-    defend=args.defend_sanctum or args.choose_class
+    choose=args.choose_class or args.exit_key
+    defend=args.defend_sanctum or choose
+    require(not args.cache_checkpoint or args.exit_key,'cache requires --exit-key')
+    require(not (defend and args.from_key),'conflicting Sanctum routes')
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
-    path=amulet_path(os.environ['REOBLIVION_IMAGE'])
+    path=None if args.from_key else amulet_path(os.environ['REOBLIVION_IMAGE'])
     folder=ROOT/'build/passage-cache'
     key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
     with TemporaryDirectory(prefix='reoblivion-amulet-') as work:
-        saved=dungeon_checkpoint(folder,work,key,sanctum=True)
+        saved=dungeon_checkpoint(folder,work,key,sanctum=not args.from_key,exit_key=args.from_key)
         current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_sanctum=True,amulet=path,
-                    defend=defend,choose_class=args.choose_class)
-        report=check(saved,current,path,work,defend,args.choose_class)
+                    defend=defend,choose_class=choose,exit_key=args.exit_key,from_key=args.from_key)
+        if args.from_key:
+            report=dungeon_restore(saved,current,from_sanctum=True,from_key=True)
+            report['reopened']=reopen(work,saved)
+        else:
+            report=check(saved,current,path,work,defend,choose,args.exit_key)
+        if args.cache_checkpoint:
+            dungeon_checkpoint(folder,work,current['build']['wasmSha256'],current,exit_key=True)
     if args.report:
-        name='class' if args.choose_class else 'defence' if defend else 'amulet'
+        name=('key-restore' if args.from_key else 'key' if args.exit_key else
+              'class' if choose else 'defence' if defend else 'amulet')
         (REPORT/f'passage-{name}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
 

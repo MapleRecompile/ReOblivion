@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from tools.accept_save_scene import check_reads
 from tools.analyze.pe import ROOT, REPORT, require
-from tools.passage_cache import digest, dungeon_checkpoint, dungeon_slot
+from tools.passage_cache import autosave_at, digest, dungeon_checkpoint, dungeon_slot
 from tools.trace_passage import run, reopen, slots, number, page_demand, gear_sound, dungeon_rotation, verify_rotation
 
 
@@ -18,13 +18,18 @@ def patrol_rotations(before,b,swap):
     require(mid['saveProbe']==dict(before=[2,5],after=[3,5],recovered=0) and
             mid['saveStats']['files']==4 and save['down']==4505 and save['up']==4507,
             'invalid intermediate autosave')
+    return paired_rotations(before,b,swap,mid,save)
+
+
+def paired_rotations(before,b,swap,mid,save):
+    """Validate one guest autosave followed by an independent F5."""
     events=b['saveIO']['events']
     writes=[e for e in events if e['op']=='WriteFile']
     require(len(writes)==b['saveIO']['writes'] and any(e['quick'] for e in writes),
-            'incomplete patrol save log')
+            'incomplete paired save log')
     # Continue reads the old quicksave. After the autosave, F5 opens and
     # closes the old slot again before it starts writing the new handle.
-    require(not writes[0]['quick'],'missing patrol autosave')
+    require(not writes[0]['quick'],'missing scripted autosave')
     start=events.index(writes[0])+1
     cut=next(i for i in range(start,len(events)) if events[i]['quick'])
     def part(state,log,rotation):
@@ -39,11 +44,13 @@ def patrol_rotations(before,b,swap):
 
 def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False,
                     save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False,save_chest=False,from_chest=False,camp=False,subterrane=False,save_subterrane=False,from_subterrane=False,ambush=False,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=False,enter_sanctum=False,
-                    save_sanctum=False,from_sanctum=False,amulet=False,defend=False,choose_class=False):
+                    save_sanctum=False,from_sanctum=False,amulet=False,defend=False,choose_class=False,exit_key=False,from_key=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
-            number(b['quest']['activeForm'])==0x1e723,'dungeon Continue incomplete')
+            number(b['quest']['activeForm'])==(0x1e724 if from_key else 0x1e723),'dungeon Continue incomplete')
+    require(not exit_key or choose_class,'exit key requires class selection')
+    require(not from_key or from_sanctum and not amulet,'invalid exit key restore')
     require(not choose_class or defend,'class requires the defence route')
     require(not defend or amulet,'defence requires the amulet route')
     require(not amulet or from_sanctum,'amulet needs Sanctum Continue')
@@ -76,10 +83,21 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     require(not from_cavern or not (magic or zombie or hall or save_hall or from_hall or cavern),
             'invalid cavern restore mode')
     _,part,step=dungeon_slot(hall=from_hall,cavern=from_cavern,tripwire=from_tripwire,chest=from_chest,
-                             subterrane=from_subterrane,sign=from_sign,sanctum=from_sanctum)
-    revision=[3 if step>=6 else 2,step]
+                             subterrane=from_subterrane,sign=from_sign,sanctum=from_sanctum,exit_key=from_key)
+    revision=[autosave_at(step),step]
     require((not save_tripwire or tripwire) and (not tripwire or sneak),'wrong patrol checkpoint')
-    if save_sanctum:
+    if exit_key:
+        leg=b['amulet']
+        save,mid=leg.get('save'),leg.get('beforeSave')
+        stage=next((r['n'] for r in leg['changes'] if r['cg']==88),None)
+        require(stage and save and mid and save['up']==save['down']+2 and
+                stage<save['down']<=21850 and b['passage']['polls']==2 and
+                mid['saveProbe']==dict(before=[3,10],after=[4,10],recovered=0) and
+                b['saveProbe']==dict(before=[3,10],after=[4,11],recovered=0) and
+                all(v['saveStats']['files']==4 and not v['saveStats']['writers'] for v in (mid,b)),
+                'missing exit key save pair')
+        read=paired_rotations(before,b,b['quest']['controlsAt']+stage-1,mid,save)
+    elif save_sanctum:
         require(b['passage']['polls']==2 and b['saveProbe']==dict(before=[3,9],after=[3,10],recovered=0)
                 and b['saveStats']['files']==4 and b['sanctum'].get('save',{}).get('down')==4205,
                 'missing Sanctum save')
@@ -123,11 +141,11 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
     duration=next((frames for enabled,frames in (
-        (defend,11200),(amulet,4300),(save_sanctum,4350),(sanctum,4200),(save_sign,8350),(choose_sign,6150),(meet_emperor,3900),(ambush,3300),(save_subterrane,8850),(subterrane,8700),(camp,6200),(save_chest,2250),(push_logs,2100),(fire,1050),
+        (exit_key,b['amulet']['save']['down']+150 if exit_key else 0),(defend,11200),(amulet,4300),(save_sanctum,4350),(sanctum,4200),(save_sign,8350),(choose_sign,6150),(meet_emperor,3900),(ambush,3300),(save_subterrane,8850),(subterrane,8700),(camp,6200),(save_chest,2250),(push_logs,2100),(fire,1050),
         (save_tripwire or save_cavern,4650),(tripwire or cavern,4500),(sneak,1100),
         (save_hall,4350),(hall,4200),(zombie,2200),(magic,650)) if enabled),100)
     require([r['n'] for r in rows]==[0,25,100] and
-            [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=expected['cg'] if from_sanctum or from_sign else 30,mq=82 if from_sanctum or from_subterrane or from_tripwire else 76 if from_cavern else expected['mq'] if from_hall else 52)]
+            [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=expected['cg'] if from_sanctum or from_sign else 30,mq=84 if from_key else 82 if from_sanctum or from_subterrane or from_tripwire else 76 if from_cavern else expected['mq'] if from_hall else 52)]
             and b['passage']['frames'][-1]['n']==duration,'missing dungeon observations')
     deltas=[]
     for row in rows:
@@ -135,7 +153,12 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
                 number(row['id'])==(0x22282 if from_sanctum else 0x22288 if from_subterrane else 0x380bd if from_cavern else 0x22ff6) and number(row['back'])==(0x1cb91 if from_sanctum else 0x2485c) and
                 1004 in row['menus'] and not {1001,1007,1008,1009,1011}.intersection(row['menus']),
                 'dungeon state mismatch')
-        if from_sanctum:
+        if from_key:
+            require(row['cg']==88 and row['mq']==84 and number(row['active'])==0x1e724 and
+                    row['next']==20 and {10,20}.issubset(row['completed']) and
+                    all(row[k]==expected[k] for k in ('sign','key','amulet','profession','completed','active')),
+                    'invalid exit key restore')
+        elif from_sanctum:
             require(58<=row['cg']<=68 and row['mq']==82 and {76,80,82}.issubset(row['stages']) and
                     number(row['sign'])==number(expected['sign'])==0x1fd91 and
                     math.dist(row['player'],[2812.34,7463.91,-1184.023])<60,'invalid Sanctum restore')

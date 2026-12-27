@@ -161,10 +161,11 @@ const ambush=meetEmperor || process.argv.includes('--ambush-walk')?
   (await import('./ambush_input.mjs')).ambushWalk(JSON.parse(process.env.REOBLIVION_AMBUSH_PATH),meetEmperor,chooseSign,saveSign):null;
 if (ambush && (!fromSubterrane || fromSign)) throw Error('ambush requires Subterrane checkpoint');
 if (ambush) build.ambush=ambush.record;
-const chooseClass=process.argv.includes('--choose-class');
+const exitKey=process.argv.includes('--exit-key');
+const chooseClass=exitKey || process.argv.includes('--choose-class');
 const defend=chooseClass || process.argv.includes('--defend-sanctum');
 const amulet=defend || process.argv.includes('--amulet-walk')?
-  (await import('./amulet_input.mjs')).amuletWalk(JSON.parse(process.env.REOBLIVION_AMULET_PATH),defend,chooseClass):null;
+  (await import('./amulet_input.mjs')).amuletWalk(JSON.parse(process.env.REOBLIVION_AMULET_PATH),defend,chooseClass,exitKey):null;
 if (amulet && !fromSanctum) throw Error('amulet needs Sanctum checkpoint');
 if (amulet) build.amulet=amulet.record;
 const saveSanctum=process.argv.includes('--save-sanctum');
@@ -485,6 +486,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
         if (player) {
           if (restoreGear && index<=120) gearCheck.loading(runtime,index);
           player.present(runtime,index);
+          if (exitKey && amulet.record.save && !amulet.record.beforeSave) {
+            const middle=amulet.record.beforeSave={saveStats:runtime.saves.stats()};
+            captureSlots(middle);
+          }
           if (saveTripwire && index===player.quest.controlsAt+sneak.duration) {
             const middle=build.tripwire.beforeSave={saveStats:runtime.saves.stats()};
             captureSlots(middle);

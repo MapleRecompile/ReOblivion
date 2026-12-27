@@ -1,7 +1,7 @@
 import unittest
 from copy import deepcopy
 
-from tools.trace_amulet import assassination, last_words, gate_sequence, profession, defence, phase_pages
+from tools.trace_amulet import assassination, last_words, gate_sequence, profession, defence, phase_pages, farewell, key_save
 
 
 def encounter():
@@ -111,3 +111,40 @@ class Amulet(unittest.TestCase):
         self.assertEqual(rows['approach']['peak'],4)
         with self.assertRaises(ValueError):
             phase_pages(samples,12,stages,8)
+
+    def test_key_arrives_before_class_then_the_second_dialogue_advances_both_stages(self):
+        def state(n,count,next_stage):
+            return dict(n=n,key=dict(id=0x1e702,count=count,equipped=False),next=next_stage,
+                        completed=[10,20] if next_stage else [],active=0x1e724 if next_stage else 0)
+        rows=[state(100,0,0),state(149,1,0),state(500,1,20)]
+        guard=dict(opened=200,closed=512,events=[dict(speaker=0x32a17)],
+                   clicks=[dict(n=n,id=101,kind='reply',count=count) for n,count in [(250,1),(300,2),(350,1)]])
+        leg=dict(changes=rows,guard=dict(clicks=[dict(n=n) for n in range(110,151,10)]),farewell=guard)
+        selection=dict(applied=dict(n=190,id=0x832),dialogueResumed=200)
+        audio=[]
+        for n in (200,255,305,355,405):
+            audio.append(dict(n=n,type='play',id=n,frames=11520,active=10000,peak=32768,volume=-100,
+                              offset=0,rate=44100,bits=16,channels=1,loop=False))
+            audio.append(dict(n=n+20,type='ended',id=n,remainingFrames=0))
+        def check():
+            return farewell(leg,{87:160,88:500},selection,audio)
+        self.assertEqual(check()['received'],149)
+        for row,k,v in [(rows[1],'n',151),(rows[-1],'completed',[20]),(rows[-1],'active',0x1e723),
+                        (guard['events'][0],'speaker',0x32a18),(guard['clicks'][1],'count',1)]:
+            old=row[k]
+            row[k]=v
+            with self.subTest(k=k),self.assertRaises(ValueError):
+                check()
+            row[k]=old
+        audio.pop()
+        with self.assertRaises(ValueError):
+            check()
+        rows[-1]['amulet']=dict(id=0x250a0,count=1,equipped=False)
+        samples=[dict(rows[-1],n=n,cg=88,mq=84,stages=[84],id=0x22282,back=0x1cb91,sign=0x1fd91,
+                      profession=0x832,menus=[1004],player=[2700,10230,-1442],items=[])
+                 for n in range(600,751,50)]
+        leg['save']=dict(down=600,up=602,samples=samples)
+        self.assertEqual(key_save(leg,selection)['down'],600)
+        samples[-1]['profession']=0x910
+        with self.assertRaises(ValueError):
+            key_save(leg,selection)

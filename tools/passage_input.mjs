@@ -37,8 +37,10 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
   function summary(n) {
     const {start,polls,frames}=record;
     const anchor=frames.find(row=>row.n===start+(resumed?0:4));
-    if (n!==start+duration || polls!==(!resumed || check?.down || save?.down || detour?.record.save?.down || cavern?.record.save?.down || sneak?.tripwire?.record.save?.down || magic?.zombie?.record.save?.down?2:0) ||
-        !anchor || (restoreDungeon?((fromSanctum?!(anchor.cg>=58 && anchor.cg<=68):fromSign?![50,52].includes(anchor.cg):anchor.cg!==30) || (fromSanctum || fromSubterrane?anchor.mq!==82:fromCavern?anchor.mq!==(fromTripwire?82:76):!(anchor.mq===52 || fromHall && anchor.mq===72))):
+    const end=detour?.record.farewell && detour.record.save ? detour.record.save.down+150 : start+duration;
+    const hasKey=fromSanctum && anchor?.cg===88 && anchor.mq===84;
+    if (n!==end || polls!==(!resumed || check?.down || save?.down || detour?.record.save?.down || cavern?.record.save?.down || sneak?.tripwire?.record.save?.down || magic?.zombie?.record.save?.down?2:0) ||
+        !anchor || (restoreDungeon? !hasKey && ((fromSanctum?!(anchor.cg>=58 && anchor.cg<=68):fromSign?![50,52].includes(anchor.cg):anchor.cg!==30) || (fromSanctum || fromSubterrane?anchor.mq!==82:fromCavern?anchor.mq!==(fromTripwire?82:76):!(anchor.mq===52 || fromHall && anchor.mq===72))):
           !restore && (anchor.cg!==19 || anchor.mq!==10 || anchor.open)) ||
         !anchor.menus.includes(1004) || anchor.menus.includes(1009))
       throw Error('invalid passage checkpoint '+JSON.stringify({n,start,polls,anchor}));
