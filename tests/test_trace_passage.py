@@ -1,6 +1,10 @@
 import unittest
 from copy import deepcopy
-from tools.trace_passage import finish
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from tools.trace_passage import capture_unmapped, finish
 
 
 def pair():
@@ -38,6 +42,21 @@ def pair():
 
 
 class Passage(unittest.TestCase):
+    def test_unmapped_summary_survives_a_failed_walk(self):
+        a,b=pair()
+        b.update(stop=dict(reason='unmapped',pc='0x77c4e0',private='not for reports'),
+                 stack=[1,2,3,4,5])
+        with TemporaryDirectory() as tmp, patch('builtins.print'):
+            self.assertIsNone(capture_unmapped(a,False,Path(tmp)))
+            record=capture_unmapped(b,True,Path(tmp))
+            self.assertEqual(record['stack'],[1,2,3,4])
+            self.assertEqual(record['stop'],dict(reason='unmapped',pc='0x77c4e0'))
+            self.assertNotIn('saveDigests',record)
+            self.assertEqual(record,json.loads((Path(tmp)/'passage-0077c4e0-stop-local.json').read_text()))
+            self.assertFalse((Path(tmp)/'passage-local.json').exists())
+            with self.assertRaisesRegex(ValueError,'walk stopped'):
+                finish(a,b)
+
     def test_resume_and_rotation_are_both_required(self):
         a,b=pair()
         self.assertEqual(finish(a,b)['quicksaveReadBytes'],120)

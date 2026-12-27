@@ -10,7 +10,27 @@ from tools.accept_save_scene import check_reads
 from tools.analyze.pe import ROOT, REPORT, require
 
 
-def run(work, resume):
+def capture_unmapped(trace,resume,directory=None):
+    stop=trace['stop']
+    if stop['reason']!='unmapped':
+        return
+    pc=number(stop['pc'])
+    require(0<=pc<=0xffffffff,'invalid stop address')
+    b=trace['build']
+    gate=b.get('playerResult',{}).get('gate') or b.get('gate') or {}
+    record=dict(mode='Node, simulated display, private ESS, 1.0.228',
+                phase='Continue' if resume else 'New Game',wasmSha256=b['wasmSha256'],
+                sceneSwaps=b.get('sceneSwaps'),stages=gate.get('stages',[])[-8:],
+                stop={k:stop[k] for k in ('reason','pc','site','siteRva','esp','thread','registers','candidates')
+                      if k in stop},stack=trace.get('stack',[])[:4])
+    print(json.dumps(record),flush=True)
+    if directory is not None:
+        path=directory/f'passage-{pc:08x}-stop-local.json'
+        path.write_text(json.dumps(record,indent=2)+'\n')
+    return record
+
+
+def run(work, resume, directory=None):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -21,6 +41,7 @@ def run(work, resume):
     trace=json.loads(result.stdout)
     b=trace['build']
     print('Continue' if resume else 'New Game',b.get('sceneSwaps'),trace['stop']['reason'][:120],flush=True)
+    capture_unmapped(trace,resume,directory)
     result.check_returncode()
     return trace
 
@@ -127,9 +148,10 @@ if __name__=='__main__':
     args=cli.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
     with TemporaryDirectory(prefix='reoblivion-passage-') as work:
-        first=run(work,False)
+        directory=REPORT if args.report else None
+        first=run(work,False,directory)
         require(first['stop']['reason']=='player route collected','first route stopped')
-        second=run(work,True)
+        second=run(work,True,directory)
         report=finish(first,second)
         if args.report:
             (REPORT/'passage-local.json').write_text(json.dumps(report,indent=2)+'\n')
