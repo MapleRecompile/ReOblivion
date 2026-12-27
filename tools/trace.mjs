@@ -133,7 +133,10 @@ if ((saveGear && !walk?.gear) || (restoreGear && (!passage || !resume || walk)))
 const gearCheck=saveGear || restoreGear?(await import('./gear_checkpoint.mjs')).gearCheckpoint(restoreGear):null;
 if (gearCheck) build.gearCheck=gearCheck.record;
 const thief=process.argv.includes('--take-thief')?(await import('./thief_input.mjs')).searchThief():null;
-const breach=process.argv.includes('--walk-breach')?(await import('./breach_input.mjs')).breachWalk(thief):null;
+const shaman=process.argv.includes('--search-shaman')?(await import('./shaman_input.mjs')).searchShaman():null;
+if (shaman && !thief) throw Error('--search-shaman requires --take-thief');
+if (shaman) build.shaman=shaman.record;
+const breach=process.argv.includes('--walk-breach')?(await import('./breach_input.mjs')).breachWalk(thief,shaman):null;
 if (thief && !breach) throw Error('--take-thief requires --walk-breach');
 if (thief) build.thief=thief.record;
 if (breach && !restoreGear) throw Error('--walk-breach requires --restore-gear');

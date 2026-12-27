@@ -1,6 +1,7 @@
 """Recheck the second F5 on a temporary copy, skipping the preceding walk."""
 import argparse
 import json
+import math
 import os
 from tempfile import TemporaryDirectory
 
@@ -44,16 +45,14 @@ def breach_summary(build):
                 container=route['container'],effect=effect)
 
 
-def thief_summary(build):
-    route,thief=build['breach'],build['thief']
-    gate=build['playerResult']['gate']
-    rows=thief['changes']
-    click=thief.get('click',0)
-    probe=thief.get('probe',{})
-    require(rows and rows[0]['n']==route['container']<click and
+def transfer_summary(loot,container,actor,audio):
+    rows=loot['changes']
+    click=loot.get('click',0)
+    probe=loot.get('probe',{})
+    require(rows and rows[0]['n']==container<click and
             all(a['n']<b['n'] for a,b in zip(rows,rows[1:])) and
-            thief.get('button')==32 and probe.get('direction')==1 and
-            number(probe.get('actor',0))==0x26be1,'wrong thief container or button')
+            loot.get('button')==32 and probe.get('direction')==1 and
+            number(probe.get('actor',0))==actor,'wrong container or button')
     # Changes are recorded on the first frame of each new state.
     count=rows[0]['count']
     moved=next((r['n'] for r in rows if r['source']==0),0)
@@ -61,13 +60,69 @@ def thief_summary(build):
     require(count>=0 and click<moved<=closed and
             all((r['source'],r['count'])==((1,count) if r['n']<moved else (0,count+1))
                 and (1008 in r['menus'])==(r['n']<closed) for r in rows),
-            'incomplete thief dagger transfer')
+            'incomplete inventory transfer')
+    effect=gear_sound(audio,click,closed,(43705,42911,30512))
+    return dict(click=click,button=32,before=count,after=count+1,moved=moved,closed=closed,effect=effect)
+
+
+def thief_summary(build):
+    gate=build['playerResult']['gate']
+    rows=build['thief']['changes']
+    loot=transfer_summary(build['thief'],build['breach']['container'],0x26be1,gate['audio'])
     prompt=next((s['n'] for s in gate['stages'] if s['mq']==52),0)
-    require(closed<=prompt and any(r['n']>=prompt and 1011 in r['menus'] for r in rows),
+    require(loot['closed']<=prompt and any(r['n']>=prompt and 1011 in r['menus'] for r in rows),
             'missing stage 52 prompt')
-    effect=gear_sound(gate['audio'],click,closed,(43705,42911,30512))
-    return dict(click=click,button=32,dagger='0x00047AC2',before=count,after=count+1,
-                moved=moved,closed=closed,stage52=prompt,effect=effect)
+    return dict(loot,dagger='0x00047AC2',stage52=prompt)
+
+
+def shaman_summary(build,thief):
+    route=build['shaman']
+    prompt=route.get('prompt',{})
+    clicks=route['clicks']
+    opened=prompt.get('n',0)
+    require(opened==thief['stage52'] and number(prompt['active'])==0x1e723 and
+            prompt['callback']==prompt['arg']==0 and clicks and
+            opened<clicks[0][0]<=clicks[-1][0]<route.get('closed',0)<route.get('ready',0) and
+            route.get('button')==1 and route.get('payloadMatches') is True,'unconfirmed stage 52 prompt')
+    keys=route['keys']
+    require(keys and len(keys)%2==0 and all(down is (i%2==0) for i,(_,down) in enumerate(keys)) and
+            all(a[0]<b[0] for a,b in zip(keys,keys[1:])) and
+            route['polls']==sum(b[0]-a[0] for a,b in zip(keys[::2],keys[1::2])),
+            'incomplete corridor movement')
+    rows=route['changes']
+    died=next((r['n'] for r in rows if r['dead']==2),0)
+    attacks=route['attacks']
+    require(rows and rows[0]['dead']==0 and all(r['corpse']==2 for r in rows) and
+            route['ready']<keys[0][0]<route.get('activate',0) and
+            any(r['n']==route['closed'] and 52 in r['stages'] and 1011 not in r['menus'] for r in rows),
+            'missing corridor actors or prompt response')
+    # The rat can wander out of the corridor before the player reaches it.
+    # Distinguish an uneventful walk from a fight that never finished.
+    if attacks:
+        require(rows[-1]['dead']==2 and rows[-1]['kills']==rows[0]['kills']+1 and
+                keys[0][0]<attacks[0]<=attacks[-1]<died<route['activate'],
+                'missing corridor rat kill')
+    else:
+        trail=[p for p in route['trail'] if keys[0][0]<=p['n']<=route['activate']]
+        require(trail and all(r['dead']==0 and r['kills']==rows[0]['kills'] for r in rows) and
+                all(math.dist([p['x'],p['y'],p['z']],p['rat'])>155 for p in trail),
+                'unexpected corridor combat')
+    aim,door=route.get('aim',{}),route.get('door',{})
+    require(number(aim.get('target',0))==0x15985a and 0<=aim['range']<145 and
+            route['activate']<route.get('container',0),'missing shaman container')
+    audio=build['playerResult']['gate']['audio']
+    effect=gear_sound(audio,route['activate'],route['container']+1,(32594,30232,23197))
+    loot=transfer_summary(route['loot'],route['container'],0x15985a,audio)
+    require(loot['before']==0 and loot['closed']<=route.get('leave',0)<door.get('n',0) and
+            number(door['ref'])==0x248b2 and 0<=door['range']<138 and
+            (door['x']-2240)**2+(door['y']-2944)**2<138**2 and -910<door['z']<-750,
+            'missing key or corridor door')
+    return dict(prompt=opened,confirmed=route['closed'],ready=route['ready'],walkPolls=route['polls'],
+                attacks=attacks,rat='0x00037E40',dead=died or None,kills=rows[-1]['kills'],
+                target='0x0015985A',range=round(aim['range'],2),activate=route['activate'],
+                container=route['container'],effect=effect,loot=dict(loot,key='0x00159826'),
+                door=dict(n=door['n'],target='0x000248B2',range=round(door['range'],2),
+                          position=[round(door[k],2) for k in ('x','y','z')]))
 
 
 def container_summary(build):
@@ -87,10 +142,10 @@ def container_summary(build):
                 calls=dict(total=number(calls['total']),top=top,other=number(calls['other'])))
 
 
-def restore_report(previous,current,work,breach,thief,profile):
+def restore_report(previous,current,work,breach,thief,profile,shaman=False):
     build=current['build']
     report=dict(mode='Node, simulated display, private second F5, 1.0.228',
-                wasmSha256=build['wasmSha256'],gearRestore=gear_restore(previous,current,breach),
+                wasmSha256=build['wasmSha256'],gearRestore=gear_restore(previous,current,breach,shaman),
                 reopened=reopen(work,previous))
     name='passage-gear-replay'
     if breach:
@@ -99,6 +154,9 @@ def restore_report(previous,current,work,breach,thief,profile):
     if thief:
         report['thief']=thief_summary(build)
         name='passage-thief'
+    if shaman:
+        report['shaman']=shaman_summary(build,report['thief'])
+        name='passage-shaman'
     if profile:
         report['containerProfile']=container_summary(build)
         name+='-profile'
@@ -111,14 +169,17 @@ def main():
     parser.add_argument('--walk-breach',action='store_true',help='walk through the broken wall toward the thief')
     parser.add_argument('--take-thief',action='store_true',help='walk to the thief and use Take All')
     parser.add_argument('--profile-container',action='store_true',help='sample blocks while opening the container')
+    parser.add_argument('--search-shaman',action='store_true',help='clear the corridor, take the key and approach the door')
     args=parser.parse_args()
+    if args.search_shaman:
+        args.take_thief=True
     walk=args.walk_breach or args.take_thief or args.profile_container
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
     with TemporaryDirectory(prefix='reoblivion-gear-') as work:
         previous=gear_checkpoint(ROOT/'build/passage-cache',work,ROOT/'build/post/oblivion.wasm')
         current=run(work,True,REPORT if args.report else None,restore_gear=True,breach=walk,
-                    thief=args.take_thief,profile_container=args.profile_container)
-        name,report=restore_report(previous,current,work,walk,args.take_thief,args.profile_container)
+                    thief=args.take_thief,profile_container=args.profile_container,shaman=args.search_shaman)
+        name,report=restore_report(previous,current,work,walk,args.take_thief,args.profile_container,args.search_shaman)
         if args.report:
             (REPORT/name).write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report))

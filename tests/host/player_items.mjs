@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {bytes as guest,v as view,put,dest as player,invoke} from './stream_fixture.mjs';
-import {cellReference,playerItemCount,questForm,doorOpenBit,completedStages,pitActors,playerEquipped,baseWeapon} from '../../tools/player_items.mjs';
+import {cellReference,playerItemCount,questForm,doorOpenBit,completedStages,pitActors,playerEquipped,baseWeapon,baseKey} from '../../tools/player_items.mjs';
 
 const rt={guest,view};
 const base=player+2048,item=base+512,other=item+128,entry=other+128;
@@ -137,6 +137,11 @@ assert.equal(baseWeapon(rt,player,0x47abf),item);
 assert.equal(baseWeapon(rt,player,0x66c44),0);
 guest[base+4]=0x24;
 assert.equal(baseWeapon(rt,player,0x47abf),item);
+assert.equal(baseKey(rt,player,0x47abf),0);
+guest[item+4]=0x27;
+assert.equal(baseWeapon(rt,player,0x47abf),0);
+assert.equal(baseKey(rt,player,0x47abf),item);
+guest[item+4]=0x21;
 guest[base+4]=0x21;
 assert.throws(()=>baseWeapon(rt,player,0x47abf),/invalid actor/);
 guest[base+4]=0x23;

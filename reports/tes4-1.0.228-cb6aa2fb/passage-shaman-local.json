@@ -1,0 +1,187 @@
+{
+  "mode": "Node, simulated display, private second F5, 1.0.228",
+  "wasmSha256": "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
+  "gearRestore": {
+    "savedAt": 1886,
+    "rotationSwap": 2006,
+    "quicksaveReadBytes": 666753,
+    "playerWeapons": 2,
+    "equipped": "0x00047ABF",
+    "cg": 29,
+    "uninterruptedFinalStage": 30,
+    "loading": [
+      {
+        "swap": 1,
+        "cg": 29,
+        "mq": 28
+      },
+      {
+        "swap": 84,
+        "cg": 30,
+        "mq": 28
+      },
+      {
+        "swap": 120,
+        "cg": 30,
+        "mq": 28
+      }
+    ],
+    "restoredStages": [
+      30,
+      30,
+      30
+    ],
+    "mq": 28,
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28
+    ],
+    "deadCount": 2,
+    "kills": 2,
+    "maxPositionDelta": 0.14673,
+    "unchangedFiles": 4,
+    "sampledFrames": 1500,
+    "nonSilentPlays": 118,
+    "musicPackets": 43,
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2659,
+      "samplePages": 74,
+      "peakPages": 9,
+      "peakAt": 674,
+      "peak60Pages": 14,
+      "peak60Start": 672,
+      "zeroDemandIntervals": 1460
+    }
+  },
+  "reopened": {
+    "revisions": [
+      2,
+      2
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2612476,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  },
+  "breach": {
+    "start": 101,
+    "down": 107,
+    "up": 529,
+    "polls": 422,
+    "reached": [
+      128,
+      170,
+      236,
+      333,
+      441,
+      529
+    ],
+    "nonSilentOneShots": 36,
+    "finalPosition": [
+      1378.94,
+      3641.69,
+      -870.98
+    ],
+    "target": "0x00026BE1",
+    "range": 112,
+    "activate": 544,
+    "container": 545,
+    "effect": {
+      "n": 544,
+      "frames": 32594,
+      "active": 30232,
+      "peak": 23197,
+      "offset": 0,
+      "endedAt": 545,
+      "remainingFrames": 0,
+      "elapsedMs": 945.38
+    }
+  },
+  "thief": {
+    "click": 565,
+    "button": 32,
+    "before": 0,
+    "after": 1,
+    "moved": 569,
+    "closed": 587,
+    "effect": {
+      "n": 568,
+      "frames": 43705,
+      "active": 42911,
+      "peak": 30512,
+      "offset": 0,
+      "endedAt": 616,
+      "remainingFrames": 0,
+      "elapsedMs": 996.23
+    },
+    "dagger": "0x00047AC2",
+    "stage52": 674
+  },
+  "shaman": {
+    "prompt": 674,
+    "confirmed": 713,
+    "ready": 721,
+    "walkPolls": 304,
+    "attacks": [],
+    "rat": "0x00037E40",
+    "dead": null,
+    "kills": 2,
+    "target": "0x0015985A",
+    "range": 143.86,
+    "activate": 971,
+    "container": 972,
+    "effect": {
+      "n": 971,
+      "frames": 32594,
+      "active": 30232,
+      "peak": 23197,
+      "offset": 0,
+      "endedAt": 972,
+      "remainingFrames": 0,
+      "elapsedMs": 941.13
+    },
+    "loot": {
+      "click": 992,
+      "button": 32,
+      "before": 0,
+      "after": 1,
+      "moved": 996,
+      "closed": 1014,
+      "effect": {
+        "n": 995,
+        "frames": 43705,
+        "active": 42911,
+        "peak": 30512,
+        "offset": 0,
+        "endedAt": 1043,
+        "remainingFrames": 0,
+        "elapsedMs": 998.78
+      },
+      "key": "0x00159826"
+    },
+    "door": {
+      "n": 1099,
+      "target": "0x000248B2",
+      "range": 137.44,
+      "position": [
+        2103.46,
+        2959.68,
+        -869.78
+      ]
+    }
+  }
+}

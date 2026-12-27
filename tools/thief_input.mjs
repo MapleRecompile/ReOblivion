@@ -4,16 +4,20 @@ import {actorItemCount,baseWeapon,cellReference,playerItemCount} from './player_
 
 // Only take items when the guest actually offers the dead thief's inventory.
 export function searchThief() {
+  return takeBody(0x26be1,0x27338,0x47ac2,baseWeapon);
+}
+
+export function takeBody(ref,base,id,lookup) {
   const record={changes:[]};
   let last;
   function present(rt,n,menus,opened) {
     if (!opened) return;
     const {view}=rt,word=p=>view.getUint32(p,true);
-    const actor=cellReference(rt,0x26be1);
-    if (!actor || word(word(actor+28)+12)!==0x27338 || word(actor+0xb0)!==2)
-      throw Error('missing dead thief');
-    const item=baseWeapon(rt,actor,0x47ac2);
-    if (!item) throw Error('missing thief dagger');
+    const actor=cellReference(rt,ref);
+    if (!actor || word(word(actor+28)+12)!==base || word(actor+0xb0)!==2)
+      throw Error('missing body '+ref.toString(16));
+    const item=lookup(rt,actor,id);
+    if (!item) throw Error('missing inventory item '+id.toString(16));
     const source=actorItemCount(rt,actor,item),count=playerItemCount(rt,item);
     const key=[source,count,...menus].join('/');
     if (key!==last) {
@@ -23,7 +27,7 @@ export function searchThief() {
     if (record.click && n===record.click+3) rt.receiveInput({type:'mouseup',button:0});
     if (record.click || source!==1 || n-opened<16 || (n-opened)%4 || !menus.includes(1008) ||
         menus.includes(1011) || menus.includes(1009)) return;
-    const probe={rows:[]},row=gearTarget(rt,true,[],probe,0x26be1);
+    const probe={rows:[]},row=gearTarget(rt,true,[],probe,ref);
     record.probe=probe;
     if (!row) return;
     const manager=word(0xae14f0);

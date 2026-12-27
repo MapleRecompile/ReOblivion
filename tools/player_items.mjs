@@ -113,12 +113,16 @@ export function playerEquipped(rt,item) {
   return !!(node && word(node));
 }
 
-export function baseWeapon({view,guest},actor,id) {
+export const baseWeapon=(rt,actor,id)=>baseItem(rt,actor,id,0x21);
+// The 1.0.228 form table at 00AB25BC maps KEYM to type 0x27.
+export const baseKey=(rt,actor,id)=>baseItem(rt,actor,id,0x27);
+
+function baseItem({view,guest},actor,id,type) {
   const word=p=>view.getUint32(p,true),base=actor && word(actor+0x1c);
   if (!base || ![0x23,0x24].includes(guest[base+4])) throw Error('invalid actor container');
   const row=find(view,base+0x4c,p=>{
     const form=word(p) && word(word(p)+4);
-    return form && guest[form+4]===0x21 && word(form+12)===id;
+    return form && guest[form+4]===type && word(form+12)===id;
   });
   return row?word(word(row)+4):0;
 }

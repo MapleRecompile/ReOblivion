@@ -1,6 +1,6 @@
 // Checkpoint immediately after Baurus joins the party. No guest memory
 // writes: saving goes through the same F5 polling path as normal gameplay.
-export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false) {
+export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false) {
   const record={resumed,polls:0,frames:[]};
   if (gear && !loot) throw Error('gear requires captain search');
   if (loot && !follow) throw Error('captain search requires pit walk');
@@ -8,7 +8,8 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
   const restore=check?.restore;
   if (check && (!resumed || (restore?follow:!gear))) throw Error('invalid gear checkpoint mode');
   if (breach && !restore) throw Error('breach walk requires restored gear');
-  const duration=breach?850:restore?100:gear?2250:loot?1800:follow?1550:1100;
+  if (shaman && !breach) throw Error('shaman requires breach');
+  const duration=shaman?1500:breach?850:restore?100:gear?2250:loot?1800:follow?1550:1100;
   function begin(n) {
     if (record.start!==undefined || (n===0)!==resumed) throw Error('invalid passage start');
     record.start=n;

@@ -43,7 +43,7 @@ export function checkRetreat(stages,party,back) {
 // Watch the other prisoner and the tutorial quest separately from MQ01.
 export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach}={}) {
   const resumed=passage && !dialogue;
-  const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach):null;
+  const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,!!breach?.shaman):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -139,7 +139,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       walk?.present(rt,n,{x,y,z,yaw,menus},party.at(-1));
       const live=walk?.loot?.present(rt,n,{cg,mq,main,x,y,z,yaw,pitch,menus,cursor},walk.combat.record);
       walk?.gear?.present(rt,n,{menus,main,cursor},walk.loot.record);
-      breach?.present(rt,n,{x,y,z,yaw,pitch,menus,cg,mq});
+      breach?.present(rt,n,{x,y,z,yaw,pitch,menus,cg,mq,cursor,main});
       gearCheck?.present(rt,n,{cg,mq,main,x,y,z,menus},walk?.gear?.record.hud);
       walk?.combat?.present(rt,n,{cg,mq,x,y,z,yaw,menus,cursor},live?{rats:live}:party.at(-1),!!walk.loot);
       return;
@@ -205,5 +205,5 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{}),...(retreat?{back}:{}),
       ...(dialogue?{dialogue:dialogue.summary(stages,party,audio)}:{})};
   }
-  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,tracksCursor:!!walk?.combat,present,observe,summary};
+  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,tracksCursor:!!walk?.combat || !!breach?.shaman,present,observe,summary};
 }
