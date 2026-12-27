@@ -72,7 +72,7 @@ node --test tests/host/programmable.test.mjs
 .venv/bin/python -m tools.accept_program_pair --image ../retro-gaming-site/game/oblivion.img --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --replay
 ```
 
-需要当前 `build/post`、`generated/post`、原版镜像、同级 v86 转译器及支持 BC 纹理的浏览器。验收工具重跑 Check.esp 新游戏诊断，要求 Wasm、两个程序的摘要和[绘制参数](../reports/tes4-1.0.228-cb6aa2fb/program-strip-local-trace.json)一致。它通过内存管道取出该次绘制所需的顶点和索引、两阶段常量和三个纹理的 mip 数据。普通跟踪默认不会保留这些数据。Chrome 为这一次绘制单独清屏并调用与显示后端相同的 `programRenderer`。回放没有重建前序绘制写入的颜色或深度。
+需要当前 `build/post`、`generated/post`、原版镜像、同级 v86 转译器及支持 BC 纹理的浏览器。验收工具重跑 Check.esp 新游戏诊断，核对正在构建的 Wasm 摘要，要求两个程序的摘要和[绘制参数](../reports/tes4-1.0.228-cb6aa2fb/program-strip-local-trace.json)一致。它通过内存管道取出该次绘制所需的顶点和索引、两阶段常量和三个纹理的 mip 数据。普通跟踪默认不会保留这些数据。Chrome 为这一次绘制单独清屏并调用与显示后端相同的 `programRenderer`。回放没有重建前序绘制写入的颜色或深度。
 
 [真实输入读回](../reports/tes4-1.0.228-cb6aa2fb/program-replay.json)只记录绘制参数、摘要和像素统计。验收要求没有 WebGPU 验证错误，且发生变化的像素数介于 0 和 307,200 之间，不含两端。覆盖面积随相机、场景时间和设备变化，不能将某次计数当作逐像素基准。未作 Windows 原版对照。
 
@@ -83,3 +83,9 @@ node --test tests/host/programmable.test.mjs
 [实现](../web/gpu/programmable.mjs)使用工作区 v86 的 `specializeShader`、`alphaTestUniform` 和 `alphaTestDiscard`。按像素程序缓存一个开启测试的变体。关闭测试和 ALWAYS 共用原程序。比较函数减一得到三位掩码，低至高对应小于、等于、大于。每次绘制只需在像素常量尾部的 16 B 中更新参考值和掩码，改变参考值或比较方式不必重新编译。
 
 [合成输入验收](../reports/tes4-1.0.228-cb6aa2fb/program-pair.json)先用大于 255 的条件拒绝近处片元，中心保持蓝色。再改为小于等于 255，远处片元通过深度测试，中心变为红色。测试复用了同一条开启 Alpha 测试的管线。报告中的 modules 统计由原始程序编译器生成的两个模块，不含运行时变体。
+
+### 条带与列表
+
+[启用 Alpha 测试后的本地跟踪](../reports/tes4-1.0.228-cb6aa2fb/scene-alpha-local-trace.json)模拟完成 4 条条带，共 909 个三角形，其中 2 条使用 Alpha 测试。接下来的调用使用类型 4，978 个顶点，1,720 个三角形。16 位索引需要读取 5,160 项。类型 5 条带读取的索引数为三角形数加二。
+
+两种拓扑使用不同的 WebGPU 管线，只有条带指定 stripIndexFormat 并排除可能触发重启的索引。合成几何验收用六个索引绘制两个朝向相反的三角形，保留原深度，核对中心像素和管线复用。

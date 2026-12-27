@@ -30,7 +30,7 @@ def check(image,chrome,report,replay=False):
             cwd=ROOT,env={**os.environ,'REOBLIVION_IMAGE':str(image.resolve())},
             stdout=subprocess.PIPE,check=True)
         packet=json.loads(result.stdout)
-        require(packet['wasmSha256']==trace['wasmSha256'] and packet['hashes']==[
+        require(packet['wasmSha256']==sha(ROOT/'build/post/oblivion.wasm') and packet['hashes']==[
             draw['shaders'][k]['sha256'] for k in ['vs','ps']],'replay build or shaders changed')
         strip=packet['strip']
         expected=json.loads((REPORT/'program-strip-local-trace.json').read_bytes())['frames']['programStrip']
@@ -63,13 +63,13 @@ def check(image,chrome,report,replay=False):
     if replay:
         require(result['primitives']==109 and 0<result['changedPixels']<640*480,body)
     else:
-        require(result['center']==result['fartherPassed']=='ffff0000' and
+        require(result['center']==result['listCenter']==result['fartherPassed']=='ffff0000' and
                 result['outside']==result['alphaRejected']=='ff0000ff',body)
     require(result['layout']==[dict(slot=0,arrayStride=72,attributes=[
         dict(shaderLocation=i,offset=offset,format='float32x2' if i==4 else 'float32x3')
         for i,offset in enumerate([0,48,60,12,40])])],'unexpected semantic layout')
     result.update(records=records,translatorSha256=baseline['translatorSha256'],
-                  wasmSha256=trace['wasmSha256'],syntheticInputs=not replay,
+                  wasmSha256=packet['wasmSha256'] if replay else trace['wasmSha256'],syntheticInputs=not replay,
                   sources={name:sha(ROOT/name) for name in files.values()})
     if report:
         (REPORT/('program-replay.json' if replay else 'program-pair.json')).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')

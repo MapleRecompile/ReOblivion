@@ -22,8 +22,8 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   const [primitive,rawBase,min,count,start,primitives]=args,base=rawBase|0;
   if (!count || !primitives || primitives>0xfffff) return invalid;
   const colored=fvf===0x152,normalOnly=fvf===0x112,strip=primitive===5;
-  if (program?(!strip || program.elements.some(e=>e[0]!==0)):
-      ((!strip && primitive!==4) || (!colored && !normalOnly && fvf!==0x102))) return unsupported('topology or layout');
+  if ((!strip && primitive!==4) || (program?program.elements.some(e=>e[0]!==0):
+      (!colored && !normalOnly && fvf!==0x102))) return unsupported('topology or layout');
   if (!depth) return unsupported('attachments');
   const vertices=buffers.binding(0),indices=buffers.binding(-1);
   if (!vertices || !indices) return invalid;
@@ -59,7 +59,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     if (error) return error;
     const viewport=state.drawViewport();
     const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
-    return target.drawProgrammable({...program,images,alphaTest,vertices:vb.gpu,indices:ib.gpu,color,
+    return target.drawProgrammable({...program,images,alphaTest,strip,vertices:vb.gpu,indices:ib.gpu,color,
       offset,stride,start,base,primitives,indexSize,viewport:[...viewport.slice(0,4),...z],
       scissor:state.drawScissor(),cull:render.get(22),compare:render.get(23),write:!!render.get(14),
       mask:render.get(168)&(color?.opaque?7:15)});

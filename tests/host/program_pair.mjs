@@ -79,7 +79,7 @@ async function verify(device) {
     usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   const depth=device.createTexture({size:[width,height],format:'depth24plus-stencil8',
     usage:GPUTextureUsage.RENDER_ATTACHMENT});
-  const output=device.createBuffer({size:capture?width*height*4:1024,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const output=device.createBuffer({size:capture?width*height*4:1280,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const clear=device.createCommandEncoder();
   const pass=clear.beginRenderPass({colorAttachments:[{view:color.createView(),loadOp:'clear',
     clearValue:capture?[18/255,27/255,27/255,0]:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),
@@ -127,6 +127,20 @@ async function verify(device) {
       packet.alphaTest={func:4,reference:255};
       if (submit()!==0) throw Error('dynamic alpha comparison recompiled');
       sample(768);
+      // A two-triangle list uses all six indices. Clear only color so
+      // the list must also pass the original less-equal depth test.
+      const blue=device.createCommandEncoder();
+      blue.beginRenderPass({colorAttachments:[{view:target.rtv,loadOp:'clear',
+        clearValue:[0,0,1,1],storeOp:'store'}]}).end();
+      device.queue.submit([blue.finish()]);
+      packet.alphaTest=null;
+      packet.strip=false;
+      packet.primitives=2;
+      const list=submit();
+      if (list.pending!=='io') throw Error('list reused strip pipeline');
+      await list.ready;
+      if (submit()!==0 || submit()!==0) throw Error('list pipeline reuse failed');
+      sample(1024);
     }
   } finally {renderer.close();}
   const enc=device.createCommandEncoder();
@@ -147,7 +161,8 @@ async function verify(device) {
   const pixels=new DataView(output.getMappedRange());
   const result={layout,center:pixels.getUint32(0,true).toString(16),
     outside:pixels.getUint32(256,true).toString(16),modules:compiler.stats().modules,
-    alphaRejected:pixels.getUint32(512,true).toString(16),fartherPassed:pixels.getUint32(768,true).toString(16)};
+    alphaRejected:pixels.getUint32(512,true).toString(16),fartherPassed:pixels.getUint32(768,true).toString(16),
+    listCenter:pixels.getUint32(1024,true).toString(16)};
   output.unmap();
   return result;
 }

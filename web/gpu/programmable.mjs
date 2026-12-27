@@ -69,7 +69,8 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
     vertex:{module:vs.module,entryPoint:v.entryPoint,
       buffers:layout.map(({arrayStride,attributes})=>({arrayStride,attributes}))},
     fragment:{module:ps.module,entryPoint:p.entryPoint,targets:[{format,writeMask:mask}]},
-    primitive:{topology:'triangle-strip',stripIndexFormat:indexSize===2?'uint16':'uint32',
+    primitive:{...(state.strip===false?{topology:'triangle-list'}:
+      {topology:'triangle-strip',stripIndexFormat:indexSize===2?'uint16':'uint32'}),
       frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
     depthStencil:{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:'less-equal'}
   });
@@ -120,14 +121,14 @@ export function programRenderer(device) {
   function draw(target,translator,packet) {
     const {vs,ps,elements,constants,stride,color,indexSize,cull,mask,compare,write,viewport}=packet;
     const format=color?.texture.format??'bgra8unorm';
-    const {alphaTest}=packet;
-    const key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,!!alphaTest].join('/');
+    const {alphaTest,strip=true}=packet;
+    const key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,strip,!!alphaTest].join('/');
     let row=pipelines.get(key);
     if (!row) {
       try { row={pixel:alphaTest?alphaVariant(translator,ps):ps}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       row.ready=linkStrip(device,translator,vs,row.pixel,elements,[{slot:0,stride}],
-        {format,indexSize,cull,mask,compare,write}).then(({pipeline})=>{
+        {format,indexSize,cull,mask,compare,write,strip}).then(({pipeline})=>{
           row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
           row.pipeline=pipeline;
         }).catch(error=>{row.error=String(error);});
@@ -157,7 +158,7 @@ export function programRenderer(device) {
     if (packet.scissor) pass.setScissorRect(...packet.scissor);
     pass.setVertexBuffer(0,packet.vertices.buffer,packet.offset);
     pass.setIndexBuffer(packet.indices.buffer,indexSize===2?'uint16':'uint32');
-    pass.drawIndexed(packet.primitives+2,1,packet.start,packet.base);
+    pass.drawIndexed(strip?packet.primitives+2:packet.primitives*3,1,packet.start,packet.base);
     pass.end();
     device.queue.submit([enc.finish()]);
     return 0;

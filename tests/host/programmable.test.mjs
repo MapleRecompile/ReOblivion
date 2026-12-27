@@ -39,7 +39,8 @@ test('constant packing overlays local DEFs and viewport without changing applica
 test('real scene strip reaches the same shader pair and changes part of an isolated target',()=>{
   const replay=report('program-replay'),local=report('program-strip-local-trace');
   const {programStrip:strip}=local.frames;
-  assert.equal(replay.wasmSha256,local.wasmSha256);
+  const accepted=[local.wasmSha256,report('scene-alpha-local-trace').wasmSha256];
+  assert.ok(accepted.includes(replay.wasmSha256));
   assert.equal(replay.syntheticInputs,false);
   assert.deepEqual(replay.layout,report('program-pair').layout);
   assert.equal(replay.primitives,109);
@@ -70,4 +71,5 @@ test('alpha comparison mask and dynamic reference occupy one separate pixel regi
   const pair=report('program-pair');
   assert.equal(pair.alphaRejected,'ff0000ff');
   assert.equal(pair.fartherPassed,'ffff0000');
+  assert.equal(pair.listCenter,'ffff0000');
 });

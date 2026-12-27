@@ -35,6 +35,7 @@
       "slot": 0
     }
   ],
+  "listCenter": "ffff0000",
   "modules": 2,
   "outside": "ff0000ff",
   "records": {
@@ -48,8 +49,8 @@
     }
   },
   "sources": {
-    "tests/host/program_pair.mjs": "412d687a094092f2eb2720cd00b3d2d470be063929f750a2ccb1fd4c30d15309",
-    "web/gpu/programmable.mjs": "c14b2ae339436171b6a9c08065952b08695d88bb5edd6dc92a4d0890a9b45026",
+    "tests/host/program_pair.mjs": "fdc0b0961d0f7ca6b277065222f86b76e5f60926c4de5742521f6ec71c7e25f3",
+    "web/gpu/programmable.mjs": "2c30542b360c74ca0c89b1e63c83586ae6c7c29bd797269d7d8ecb457b188251",
     "web/gpu/shaders.mjs": "cc06a334a2131775373e8ce29c68cdff762155c8526a9626096e7a5adad975e0"
   },
   "syntheticInputs": true,
