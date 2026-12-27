@@ -1,0 +1,33 @@
+# B3 · 自动存档的文件路径与写入
+
+当前证据来自用户提供的 1.0.228 镜像。浏览器实绘已检查[角色菜单注销后的四帧](renderer.md#hud-持续显示)，后续文件调用通过 Node 模拟显示设备跟踪。运行原版程序时只使用虚拟的 Player 配置。**关闭进程会丢失内存存档。** 此阶段不应拿唯一一份真实存档测试。
+
+## 调用顺序
+
+1. [首次查询](../reports/tes4-1.0.228-cb6aa2fb/autosave-probe-local.json)在第 90 次场景呈现后由 CRT 调用 GetFileAttributesA，路径为玩家目录下的 `My Games\Oblivion\Saves\autosave.ess`。另一轮在第 84 帧遇到同一 API。按调用和路径匹配，帧序号只作参考。
+2. [存档文件选择](../reports/tes4-1.0.228-cb6aa2fb/save-attributes-local.json)在 0045C1AA 按第三个参数分派。模式 0 进入备份路径，模式 1 构造流后复位，模式 2 复用现有流并复位，模式 3 返回传入的流。构造时申请 0x154 字节对象并指定 128 KiB 缓冲。新构造的流保留 EAX 并从 0045C319 进入公共返回路径，复用时从 0045C317 复制 EBX。跳过这两字节的区别会改变返回值。
+3. [首次打开](../reports/tes4-1.0.228-cb6aa2fb/save-file-mode-local.json)在 0097215E 前调用 CreateFileA，读写权限为 0xC0000000，共享标志 3，创建方式 3，普通文件属性 128。新配置中没有旧文件，返回找不到文件，后续行为交给原版代码。
+4. [首次签名回调](../reports/tes4-1.0.228-cb6aa2fb/save-open-local.json)在 0045FC10 通过流对象偏移 8 的回调进入 0042EB70，参数包含地址 009F4BDC 和长度 12。回调将数据和长度传给槽 15。原版 BSFile 使用实际接受的字节数更新计数。Wasm 夹具核对原始签名、后续非对齐数据、禁用写入时的零返回值和缓冲区边界。进入回调本身不能证明文件已经保存。
+
+5. [打开顺序记录](../reports/tes4-1.0.228-cb6aa2fb/save-header-local.json)显示原版先按读写模式打开现有文件，失败后按只写模式新建并关闭空文件，再以读写方式打开。旧实现将空文件当作失败，导致第三次打开返回无效句柄。此记录保留修复前的实际结果。虚拟目录现已单独保留空文件状态，允许重新打开，同时保护上一份非空数据。原版在 0045FC8B 前通过 GetSystemTime 取得 UTC 时间。宿主与 FILETIME 转换共用同一个日历编码函数。
+
+6. [修复后的复测](../reports/tes4-1.0.228-cb6aa2fb/save-reopen-local.json)在同一份 Wasm 上得到两个不同的有效句柄。原版读取系统时间后继续到 GetLocalTime，返回地址 0045FDC8。该虚拟 XP 系统使用 UTC 时区，两次调用分别取各自的当前时间。此时仍有一个活动写者，暂存字节为零，尚无已关闭的存档。
+
+7. [通过两次时间查询后的记录](../reports/tes4-1.0.228-cb6aa2fb/save-calendar-local.json)已到达 00772C60。接收对象的虚表为 00A3B050，偏移 0x54，原版返回地址 00702D33。当前有一个成功重开的写句柄，宿主尚未收到暂存字节。下次需验证槽 21 的返回值及其对后续文件刷写的影响。
+
+## 宿主约束
+
+- 每次创建运行时默认新建一个内存存档区。只处理当前虚拟玩家 Saves 目录的直接子文件，后缀为 .ess 或 .bak。搜索仅枚举 .ess，不经过 Mod、BSA、网络或系统目录。
+- 同一文件最多一个写者。临时缓冲按需增长，默认总额度 64 MiB。空间不足时返回错误 112 并阻止发布。未完成的写入、空文件或中止不会替换旧的已发布内容。空文件可以按名称重新打开，尚未发布时不出现在存档列表中。已打开的读者保留原有版本，重新打开才能读到新内容。
+- 成功关闭后仅在运行时中发布候选文件。尚未验证完整的备份改名和刷盘协议，尚未实现跨重启恢复、侧车校验和真实读档。不能把候选文件当作已验证的有效存档。
+
+## 复测
+
+```sh
+node --test tests/vfs/{saves,profile,read_files,search}.mjs
+node tests/host/save_file_mode.mjs
+node tests/host/save_header.mjs
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done --trace-cubes
+```
+
+跟踪输出中的 `build.saveOpens` 仅记录扩展名、调用方式、返回句柄和场景序号。检查 `build.saveStats` 中的已关闭文件数、活动写者数和缓冲占用。原始停点的 `stop.path` 可能包含虚拟玩家路径，提交诊断记录前应确认没有真实玩家信息。

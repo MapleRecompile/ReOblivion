@@ -96,6 +96,8 @@ S1 后执行 `python3 -m tools.analyze.pe`，以 pefile 和 Core 的映射逐字
 
 ## 并行验证
 
+- [B2 角色菜单退出后的 HUD](docs/renderer.md#hud-持续显示)与 [B3 自动存档跟踪](docs/saves.md)
+
 - [G0 着色器](docs/shaders.md)
 - [P0 性能采样](docs/performance.md)和 [Chrome 60 帧交互时间轴](reports/tes4-1.0.228-cb6aa2fb/frame-network.html)
 - [N1 限速](docs/pacing.md) 与 [Range 校验](docs/transport.md)

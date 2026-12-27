@@ -789,6 +789,44 @@ class LoadingTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_race_done(dict(scene,race={**race,**change}),closed=True)
 
+    def test_autosave_path_and_header(self):
+        def trace(name):
+            return json.loads((REPORT/f'{name}-local.json').read_bytes())
+        probe=trace('autosave-probe')
+        opened=trace('save-file-mode')
+        self.assertEqual(probe['path'],r'C:\Documents and Settings\Player\My Documents\My Games\Oblivion\Saves\autosave.ess')
+        self.assertEqual(probe['symbol'],'kernel32.dll!GetFileAttributesA')
+        self.assertEqual(probe['path'],opened['path'])
+        self.assertEqual(opened['symbol'],'kernel32.dll!CreateFileA')
+        self.assertEqual([opened['open'][k] for k in ('access','share','creation','flags','template')],
+                         ['0xc0000000',3,3,128,0])
+        selector=trace('save-attributes')
+        self.assertEqual((selector['pc'],selector['regs'][5]),('0x45c1b1',0))
+        callback=trace('save-open')
+        self.assertEqual(callback['wasmSha256'],opened['wasmSha256'])
+        self.assertEqual(callback['pc'],'0x42eb70')
+        self.assertEqual(callback['stack'][:4],['0x45fc13',callback['regs'][7],'0x9f4bdc',12])
+        self.assertEqual(callback['saveStats']['files'],0)
+        failed=trace('save-header')
+        retry=trace('save-reopen')
+        self.assertEqual(failed['wasmSha256'],retry['wasmSha256'])
+        self.assertEqual(failed['saveOpens'][-1]['result'],'0xffffffff')
+        self.assertEqual(failed['symbol'],'kernel32.dll!GetSystemTime')
+        self.assertEqual(retry['symbol'],'kernel32.dll!GetLocalTime')
+        self.assertEqual(retry['stack'][0],'0x45fdc8')
+        opens=retry['saveOpens']
+        self.assertEqual([(o['extension'],o['access'],o['creation']) for o in opens],[
+            ('ess','0xc0000000',3),('ess','0x40000000',2),('ess','0xc0000000',3)])
+        self.assertEqual(opens[0]['result'],'0xffffffff')
+        self.assertTrue(all(0x62000000<=int(o['result'],16)<0x63000000 for o in opens[1:]))
+        self.assertNotEqual(opens[1]['result'],opens[2]['result'])
+        self.assertEqual(retry['saveStats'],dict(files=0,writers=1,used=0))
+        after=trace('save-calendar')
+        self.assertEqual(after['wasmSha256'],retry['wasmSha256'])
+        self.assertEqual((after['pc'],after['stack'][0]),('0x772c60','0x702d33'))
+        self.assertEqual(after['indirect'][0],dict(ptr=after['regs'][1],base='0xa3b050',offset=84))
+        self.assertEqual(after['saveStats'],retry['saveStats'])
+
     def test_post_creation_collision_route(self):
         for name,pc,table,slot,ret in [
                 ('triangle-support','0x79f590','0xa45f80',5,'0x8064d7'),
