@@ -3954,6 +3954,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_ray_visitor(self):
+        from tools.analyze.havok import ray_visitor
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-ray-visitor')
+        spans=[(0x34c6f4,0x34c705),(0x3caea4,0x3caeb4),(0x3b6196,0x3b619c),(0x3f3e1d,0x3f3e25)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return ray_visitor(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3c2b00,0x3b63a0,0x3f3ad0])
+        for at in (0x34c6fc,0x3caeb0,0x6402bc,0x3c2c46,0x3c2cb5,0x64b14c,0x64dc8c,0x3b64e6,0x3f3ad6):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_simulation_scratch(self):
         from tools.analyze.havok import simulation_scratch
         image,_,_=pe.load()

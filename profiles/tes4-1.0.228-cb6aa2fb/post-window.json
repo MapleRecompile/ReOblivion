@@ -2710,5 +2710,10 @@
       ["0x00A55930", "0x0084A44A"]
     ],
     "sha256": "b5a15ba6f0f50c012beff8d59e36fcc7d2e66092773b215627f7c95df061c439"
+  },
+  {
+    "kind": "havok-ray-visitor",
+    "sourceRva": "0x003CAEAE",
+    "evidence": "After the stage 22 autosave, 007CAEAE dispatches A402B8 slot 1. Check the stack visitor and two remaining transform and no-hit shape ray methods in slot 5."
   }
 ]

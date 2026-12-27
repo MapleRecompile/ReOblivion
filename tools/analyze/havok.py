@@ -1503,3 +1503,34 @@ def simulation_scratch(image,row,ins):
             '62eae20b3dabafc659dc1dc68c3e30e741c1e06b412b39e27a9244f704eef086',
             'changed simulation scratch methods')
     return [0x418760,0x4187d0]
+
+
+def ray_visitor(image,row,ins):
+    """The stack visitor receives a broad-phase handle and a ray index."""
+    import hashlib
+    require(int(row['sourceRva'],16)==0x3caeae and
+            [ins(p) for p in (0x34c6f4,0x34c6f8,0x34c700,0x3caea4,0x3caea8,
+                              0x3caeaa,0x3caeac,0x3caead,0x3caeae,0x3caeb1)]==[
+                ('lea','ecx, [esp + 0x14]'),('mov','dword ptr [esp + 0x14], 0xa402b8'),
+                ('call','0x7c29f0'),('mov','ecx, dword ptr [esp + 0x14]'),
+                ('mov','edx, dword ptr [edx]'),('mov','eax, dword ptr [ecx]'),
+                ('push','edi'),('push','edx'),('call','dword ptr [eax + 4]'),
+                ('fld','dword ptr [ebx + edi*4]')] and
+            [word(image.data,t) for t in (0x6402b8,0x6402bc)]==[0x66d960,0x7c2b00],
+            'changed ray visitor dispatch')
+    require(hashlib.sha256(image.data[0x3c2b00:0x3c2cb7]).hexdigest()==
+            '28a32dc24c754612741036b42f84965c46ad553bf47bf6e45f2290c222cbae98' and
+            code(image,0x7c2c44,0x7c2c4a)==[('call','dword ptr [eax + 0x14]'),('cmp','byte ptr [eax], 0')] and
+            all(code(image,p,p+3)==[('ret','8')] for p in (0x7c2c96,0x7c2ca5,0x7c2cb4)),
+            'changed ray visitor')
+    # Independently check two still-missing shape slot 5 methods. One
+    # transforms and delegates to its child, the other returns a miss.
+    require(ins(0x3b6196)==('mov','dword ptr [esi], 0xa4b138') and
+            ins(0x3f3e1d)==('mov','dword ptr [esp + 0x20], 0xa4dc78') and
+            [word(image.data,t+20) for t in (0x64b138,0x64dc78)]==[0x7b63a0,0x7f3ad0] and
+            hashlib.sha256(image.data[0x3b63a0:0x3b657f]).hexdigest()==
+            '0d02211eaae57c4c1bfe49b254e6cb0cb35d25018672005da482fba3522863f7' and
+            code(image,0x7b64e4,0x7b64e7)==[('call','dword ptr [edx + 0x14]')] and
+            code(image,0x7f3ad0,0x7f3ada)==[('mov','eax, dword ptr [esp + 4]'),
+                ('mov','byte ptr [eax], 0'),('ret','0xc')],'changed shape ray methods')
+    return [0x3c2b00,0x3b63a0,0x3f3ad0]

@@ -1,0 +1,137 @@
+{
+  "mode": "Node, simulated display, private ESS, 1.0.228",
+  "wasmSha256": "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",
+  "firstWasmSha256": "13db42511b4979904a30bfe6741ebec87c8880115f1facdb979126eb0293fec1",
+  "first": {
+    "sceneSwaps": 3774,
+    "stages": [
+      {
+        "n": 2524,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 2984,
+        "cg": 20,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 1096,
+    "sampleMs": 99253.54,
+    "playsSinceCheckpoint": 122,
+    "musicPackets": 141,
+    "lastGuardPositions": [
+      [
+        43,
+        2184,
+        -642
+      ],
+      [
+        47,
+        2279,
+        -642
+      ],
+      [
+        45,
+        1971,
+        -642
+      ],
+      [
+        21,
+        2098,
+        -642
+      ]
+    ]
+  },
+  "continued": {
+    "sceneSwaps": 879,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 261,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 668,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 721,
+        "cg": 23,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 750,
+    "sampleMs": 46132.48,
+    "playsSinceCheckpoint": 472,
+    "musicPackets": 47,
+    "lastGuardPositions": [
+      [
+        -245,
+        2923,
+        -714
+      ],
+      [
+        -160,
+        2739,
+        -700
+      ],
+      [
+        -96,
+        2488,
+        -706
+      ],
+      [
+        88,
+        2220,
+        -642
+      ]
+    ]
+  },
+  "positionDelta": 0.08667,
+  "quicksaveReadBytes": 641912,
+  "backupBytes": 640482,
+  "newAutosaveBytes": 662605,
+  "backupMatches": true,
+  "quickUnchanged": true,
+  "rotationSwap": 787,
+  "walkPolls": 636,
+  "waypoints": 10,
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x76c770",
+    "site": "0x76c770",
+    "esp": "0x51ff4c8",
+    "thread": 1,
+    "registers": [
+      "0x4265c201",
+      "0x1455dcc0",
+      "0xa41a58",
+      "0x4265c28e",
+      "0x51ff4c8",
+      0,
+      "0x1455dcc0",
+      "0x145631c0"
+    ],
+    "siteRva": "0x36c770",
+    "candidates": [
+      {
+        "ptr": "0x1455dcc0",
+        "base": "0xa41a58",
+        "offset": 84
+      }
+    ]
+  },
+  "stack": [
+    "0x4755cc",
+    "0x4265c28e",
+    "0x145631c0",
+    "0x145631c0"
+  ]
+}

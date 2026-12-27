@@ -1,12 +1,12 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "10bd35eeb4bb04565e715411caa033e09fca60e621e4f492c644424a6974e855",
+  "sourceMapSha256": "52dd4d50f70f241b6d4d249ccb82c93894070a42f8c98b02d680e03da44b6e00",
   "totals": {
-    "blocks": 412117,
+    "blocks": 412137,
     "directEdgeGaps": 0,
-    "indirectSites": 30063,
+    "indirectSites": 30066,
     "traps": 10,
-    "resumableCpuQueries": 445,
+    "resumableCpuQueries": 447,
     "guardedSwitchesWithGaps": 0,
     "missingSwitchTargets": 0,
     "missingResourceCallbacks": 0,
@@ -14,21 +14,21 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
-    "tablesWithGaps": 400,
-    "missingVirtualCandidates": 1052,
-    "unboundImports": 85,
-    "unboundImportsWithSites": 54,
+    "tablesWithGaps": 399,
+    "missingVirtualCandidates": 1049,
+    "unboundImports": 84,
+    "unboundImportsWithSites": 53,
     "history": {
-      "reports": 95,
-      "targets": 93,
-      "mapped": 93
+      "reports": 97,
+      "targets": 95,
+      "mapped": 94
     },
     "switchPreflight": {},
     "virtualPreflight": {
       "review-rtti": 2,
       "inside-instruction": 10,
       "split-required": 1,
-      "review-table": 1037,
+      "review-table": 1034,
       "review-code": 1,
       "conflict": 1
     },
@@ -348,6 +348,13 @@
       ]
     },
     {
+      "target": "0x0076C770",
+      "status": "missing",
+      "reports": [
+        "passage-motion-stop-local.json"
+      ]
+    },
+    {
       "target": "0x00771CB0",
       "status": "mapped",
       "reports": [
@@ -457,6 +464,13 @@
       "status": "mapped",
       "reports": [
         "phantom-local-trace.json"
+      ]
+    },
+    {
+      "target": "0x007C2B00",
+      "status": "mapped",
+      "reports": [
+        "passage-ray-stop-local.json"
       ]
     },
     {
@@ -693,7 +707,7 @@
       ]
     }
   ],
-  "wasmSha256": "13db42511b4979904a30bfe6741ebec87c8880115f1facdb979126eb0293fec1",
+  "wasmSha256": "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -836,6 +850,35 @@
       ]
     },
     {
+      "table": "0x00A41A58",
+      "traceCandidate": true,
+      "msvcRTTI": false,
+      "deletingDestructor": false,
+      "destructorBoundary": false,
+      "stores": [
+        "0x0076C4AD",
+        "0x0076C606"
+      ],
+      "slots": 30,
+      "missing": [
+        {
+          "slot": 0,
+          "target": "0x0076C370",
+          "status": "missing"
+        },
+        {
+          "slot": 1,
+          "target": "0x0076C360",
+          "status": "missing"
+        },
+        {
+          "slot": 21,
+          "target": "0x0076C770",
+          "status": "missing"
+        }
+      ]
+    },
+    {
       "table": "0x00A4B138",
       "traceCandidate": true,
       "msvcRTTI": false,
@@ -855,11 +898,6 @@
         {
           "slot": 4,
           "target": "0x007B62A0",
-          "status": "missing"
-        },
-        {
-          "slot": 5,
-          "target": "0x007B63A0",
           "status": "missing"
         },
         {
@@ -968,29 +1006,6 @@
           "status": "missing"
         }
       ]
-    },
-    {
-      "table": "0x00A41CC8",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x0076F3AA"
-      ],
-      "slots": 6,
-      "missing": [
-        {
-          "slot": 4,
-          "target": "0x006C6556",
-          "status": "inside-block"
-        },
-        {
-          "slot": 5,
-          "target": "0x00736F50",
-          "status": "inside-block"
-        }
-      ]
     }
   ],
   "traces": [
@@ -1031,6 +1046,8 @@
     "c4a19152824a08c6ad4e7b129d9149e1d4117d0ca8a32899280e30dac4db76c5",
     "6e55de96e913db9d95401d7f621515604cf520da4e38732d72ecaa8a78a593ff",
     "e92590729e05b43b1a66c5e1259fec6cf71c78316f7beff12122037023097f8f",
+    "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",
+    "13db42511b4979904a30bfe6741ebec87c8880115f1facdb979126eb0293fec1",
     "a040c113be736145d5ce4361a350bc20f0016ee32fa5a06a298dc74522131415",
     "e27aee037897ab0f5df22fe3fecfcfe59eeb14fdfe05b3d0b028aecce978d1ca",
     "1e07ae875c2136f9a504d28e0a2aa2c3ef22814fd0bdf4e88ba6708a31d3724c",
@@ -1112,7 +1129,6 @@
     "kernel32.dll!TerminateProcess",
     "kernel32.dll!RtlUnwind",
     "kernel32.dll!IsBadReadPtr",
-    "kernel32.dll!MoveFileA",
     "kernel32.dll!LCMapStringA",
     "kernel32.dll!IsBadWritePtr",
     "kernel32.dll!SetEnvironmentVariableA",
