@@ -1,0 +1,200 @@
+"""Continue from the Sanctum entrance and witness the last ambush."""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from tools.accept_sanctum_audio import GATE_PCM
+from tools.analyze.interior_path import interior_grid, route
+from tools.analyze.pe import REPORT, ROOT, require
+from tools.image.source import open_source
+from tools.passage_cache import digest, dungeon_checkpoint
+from tools.trace_dungeon_restore import dungeon_restore
+from tools.trace_ambush import voices
+from tools.trace_camp import drinking_sounds, healing
+from tools.trace_passage import gear_sound, number, reopen, run
+from tools.trace_sanctum import route_audio
+
+
+def amulet_path(image):
+    with open_source(Path(image),image=True) as source:
+        form,(points,edges)=interior_grid(source,0x22282)
+    require(form==0x32a71 and len(points)==183,'unexpected Sanctum grid')
+    ids=route((points,edges),points[0],points[108])
+    require(len(ids)==25 and ids[6]==22,'unexpected Sanctum passage')
+    return [[i,*map(round,points[i])] for i in ids]
+
+
+def passage(leg,path):
+    steps,keys,trail=leg['reached'],leg['keys'],leg['trail']
+    rows=leg['changes']
+    trigger=next((r for r in rows if r['cg']==70),None)
+    require(trigger and trigger['emperor'] and math.dist([trigger[k] for k in 'xyz'],trigger['emperor'])<300,
+            'missing stage 70 proximity')
+    require(keys and len(keys)%2==0 and 100<=keys[0][0]<keys[-1][0] and
+            all(down is (i%2==0) for i,(_,down) in enumerate(keys)) and
+            all(a[0]<b[0] for a,b in zip(keys,keys[1:])) and
+            leg['polls']==sum(b[0]-a[0] for a,b in zip(keys[::2],keys[1::2])),
+            'missing Sanctum passage input')
+    require(20<=len(steps)<len(path) and
+            all(a['n']<b['n'] for a,b in zip(steps,steps[1:])) and
+            all(s['node']==node and keys[0][0]<s['n']<=trigger['n'] and
+                math.hypot(s['x']-x,s['y']-y)<54 and abs(s['z']-z)<78
+                for s,(node,x,y,z) in zip(steps,path[1:])) and
+            [r['n'] for r in trail]==list(range(100,5501 if 'attacks' in leg else 3201,10)),
+            'incomplete Sanctum passage')
+    return dict(grid='0x00032A71',waypoints=len(steps),walkPolls=leg['polls'],trigger=trigger['n'],
+                distance=round(math.dist([trigger[k] for k in 'xyz'],trigger['emperor']),2))
+
+
+def gate_sequence(leg,trigger,audio):
+    rows=leg['changes']
+    stages={}
+    for r in rows:
+        stages.setdefault(r['cg'],r['n'])
+    tutorial=next((r['n'] for r in rows if r['mq']==84),None)
+    require(rows[0]['n']==100 and list(stages)[:5]==[68,70,71,72,73] and trigger==stages[70] and
+            all(a['n']<b['n'] and a['cg']<=b['cg'] for a,b in zip(rows,rows[1:])) and
+            all(number(r['id'])==0x22282 and not r['playerState'] and
+                (r['mq']==82 if not tutorial or r['n']<tutorial else r['mq']==84 and r['cg']==87 and
+                 84 in r['stages'] and 1030 in r['menus']) and
+                r['open']==(r['n']<trigger) and 1007 not in r['menus'] and
+                r['dead'][1]==0 for r in rows),'invalid final ambush progression')
+    sound=gear_sound(audio,trigger-2,trigger+2,GATE_PCM)
+    require(sound.get('naturalEnd') and sound['endedAt']<=stages[72],'gate did not finish closing')
+    return dict(door='0x0001760F',stages=stages,closed=trigger,sound=sound)
+
+
+def healing_summary(leg,audio):
+    result=healing(leg)
+    result['sounds']=drinking_sounds(result['clicks'],audio)
+    notices=leg['notices']
+    if notices:
+        notice,=notices
+        prompt=notice['prompt']
+        require(notice['stage']==36 and 36 not in leg['changes'][0]['stages'] and
+                36 in prompt['stages'] and not prompt['callback'] and not prompt['arg'] and
+                number(prompt['active'])==0x1e723 and notice['button']==1 and notice['payloadMatches'] and
+                result['keys'][0][0]<prompt['n']<notice['clicks'][0][0]<notice['closed']<result['hud'],
+                'invalid alchemy tutorial')
+        result['tutorial']=[prompt['n'],notice['closed']]
+    return result
+
+
+def last_words(leg,stages,audio):
+    rows=leg['changes']
+    events=leg['events']
+    require(74 in stages and events and events[0]['n']==stages[74] and
+            events[-1]['type']=='closed' and events[-1]['cg']==74 and
+            all(e['type']=='menu' and number(e['speaker'])==0x32a18 for e in events[:-1]),
+            'missing emperor conversation')
+    opened,closed=stages[74],events[-1]['n']
+    require(all(number(r['amulet']['id'])==0x250a0 and not r['amulet']['equipped'] and
+                r['amulet']['count']==int(r['n']>=opened) for r in rows),'wrong Amulet of Kings transfer')
+    if 'down' in leg:
+        require(stages[73]<=leg['down']<opened and leg['up']==leg['down']+2 and
+                (number(leg['activated'])==0x32a18 if 'activated' in leg else
+                 any(0<=leg['down']-p['n']<10 and number(p['target'])==0x32a18 for p in leg['trail'])),
+                'missing emperor activation')
+    speech=[e for e in audio if opened<=e['n']<closed]
+    clips=voices(speech,opened)
+    require([c['frames'] for c in clips]==[436608,255744,233856] and
+            all(c.get('end')=='ended' and c['remaining']==0 for c in clips) and
+            all(a['at']<=b['n'] for a,b in zip(clips,clips[1:])),'incomplete final speech')
+    return dict(speaker='0x00032A18',opened=opened,closed=closed,activation=leg.get('down'),
+                item='0x000250A0',count=1,equipped=False,voices=clips)
+
+
+def assassination(leg,stages,closed):
+    rows=leg['changes']
+    require([s for s in stages if 74<=s<=84 and s!=76]==[74,80,84],
+            'incomplete assassination stages')
+    require(all(r['disabled']==int(r['cg']==74) for r in rows if 73<=r['cg']<=84),
+            'player controls were not restored correctly')
+    transfer=next(r for r in rows if r['n']==stages[74])
+    require(transfer['assassin'] and math.dist(transfer['assassin'],[3104,10369,-1389])<8,
+            'assassin never reached the hidden entrance')
+    def death(i):
+        dying=next((r['n'] for r in rows if r['dead'][i]==1),0)
+        dead=next((r['n'] for r in rows if r['dead'][i]==2),0)
+        require(0<dying<dead and all(r['dead'][i]==2 for r in rows if r['n']>=dead),
+                'missing actor death')
+        return dict(dying=dying,dead=dead)
+    glenroy,emperor,assassin=map(death,(0,2,3))
+    require(closed<=emperor['dying']<=stages[80] and stages[80]<=assassin['dying'] and
+            max(assassin['dead'],emperor['dead'],glenroy['dead'])<=stages[84] and
+            all(r['kills']==17 for r in rows if r['n']<stages[80]) and rows[-1]['kills'] in (17,18),
+            'wrong ambush timing')
+    return dict(controlsDisabled=stages[74],controlsRestored=stages[80],
+                glenroy=glenroy,emperor=emperor,assassin=assassin,playerKills=rows[-1]['kills'])
+
+
+def defence(leg,stages,ambush,audio):
+    attacks=leg['attacks']
+    require(attacks and all(ambush['controlsRestored']<=a['n']<ambush['assassin']['dying'] and
+            number(a['id'])==0x1e703 and 0<a['range']<154 for a in attacks) and
+            all(b['n']-a['n']>=18 for a,b in zip(attacks,attacks[1:])),'invalid final combat input')
+    aimed=sum(number(a['target'])==0x1e703 for a in attacks)
+    require(aimed>0,'assassin never under crosshair')
+    guard=leg['guard']
+    clicks=guard['clicks']
+    require(84 in stages and 85 in stages and 86 in stages and 87 in stages and
+            stages[84]<stages[85]<stages[86]<=guard['opened']<stages[87]<=guard['closed'] and
+            len(clicks)==5 and all(c['kind']=='reply' and c['id']==101 and c['count']==1 for c in clicks)
+            and all(number(e['speaker'])==0x32a17 for e in guard['events']),'incomplete Baurus dialogue')
+    clips=voices([e for e in audio if e['n']<stages[87]],guard['opened'])
+    require(len(clips)==14 and all(c.get('end')=='ended' and c['remaining']==0 for c in clips),
+            'incomplete Baurus voice')
+    boundaries=[guard['opened']-1]+[c['n'] for c in clicks]+[stages[87]]
+    require([sum(a<c['n'] and c['at']<=b for c in clips) for a,b in zip(boundaries,boundaries[1:])]
+            ==[2,5,1,2,3,1],'wrong speech order')
+    screen=next((r for r in leg['changes'] if r['mq']==84),None)
+    require(screen and stages[87]<=screen['n'] and {1011,1030}.issubset(screen['menus']) and
+            1009 not in leg['changes'][-1]['menus'],'missing class tutorial')
+    return dict(attacks=len(attacks),aimed=aimed,first=attacks[0]['n'],last=attacks[-1]['n'],
+                guard='0x00032A17',opened=guard['opened'],closed=guard['closed'],
+                replies=boundaries[1:-1],naturalEnds=len(clips),classMenu=stages[87],tutorial=screen['n'])
+
+
+def check(saved,current,path,work,defend=False):
+    report=dungeon_restore(saved,current,from_sanctum=True,amulet=True,defend=defend)
+    b=current['build']
+    leg=b['amulet']
+    audio=b['playerResult']['gate']['audio']
+    report['walk']=passage(leg,path)
+    report['healing']=healing_summary(leg,audio)
+    report['gate']=gate_sequence(leg,report['walk']['trigger'],audio)
+    stages=report['gate']['stages']
+    report['transfer']=last_words(leg,stages,audio)
+    report['ambush']=assassination(leg,stages,report['transfer']['closed'])
+    report['voices']=route_audio(audio)
+    if defend:
+        report['defence']=defence(leg,stages,report['ambush'],audio)
+    report['reopened']=reopen(work,saved)
+    return report
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--from-wasm',help='SHA-256 of the source checkpoint build')
+    parser.add_argument('--report',action='store_true')
+    parser.add_argument('--defend-sanctum',action='store_true')
+    args=parser.parse_args()
+    require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
+    path=amulet_path(os.environ['REOBLIVION_IMAGE'])
+    folder=ROOT/'build/passage-cache'
+    key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
+    with TemporaryDirectory(prefix='reoblivion-amulet-') as work:
+        saved=dungeon_checkpoint(folder,work,key,sanctum=True)
+        current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_sanctum=True,amulet=path,defend=args.defend_sanctum)
+        report=check(saved,current,path,work,args.defend_sanctum)
+    if args.report:
+        name='defence' if args.defend_sanctum else 'amulet'
+        (REPORT/f'passage-{name}-local.json').write_text(json.dumps(report,indent=2)+'\n')
+    print(json.dumps(report))
+
+
+if __name__=='__main__':
+    main()

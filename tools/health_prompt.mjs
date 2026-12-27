@@ -10,7 +10,7 @@ export function healthPrompt(rt,n,record,state,{main,cursor,duration,walk,hotkey
     if (!root || word(menu)!==0xa28384 || word(menu+4)!==root || word(menu+32)!==1011) return true;
     const active=word(player+0x5f4),callback=word(menu+0x28),arg=word(menu+0x34);
     record.prompt??={n,cursor,callback,arg,active:active?word(active+12):0,stages:state.stages};
-    if (record.closed || callback || arg || !main || active!==main || cg!==30 || !(mq===72 || hotkeys && mq===76 ||
+    if (record.closed || callback || arg || !main || active!==main || (cg!==30 && !(cg===68 && resourceStage===36)) || !(mq===72 || hotkeys && mq===76 ||
           sneak && (mq===80 || mq===82) || lateHealth && mq===82 && state.stages.includes(72) ||
           mq===82 && [36,72,73,74].includes(resourceStage) && state.stages.includes(resourceStage)) ||
         !state.stages.includes(mq) || !cursor || state.playerState || n>=duration-40 ||

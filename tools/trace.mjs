@@ -161,6 +161,11 @@ const ambush=meetEmperor || process.argv.includes('--ambush-walk')?
   (await import('./ambush_input.mjs')).ambushWalk(JSON.parse(process.env.REOBLIVION_AMBUSH_PATH),meetEmperor,chooseSign,saveSign):null;
 if (ambush && (!fromSubterrane || fromSign)) throw Error('ambush requires Subterrane checkpoint');
 if (ambush) build.ambush=ambush.record;
+const defend=process.argv.includes('--defend-sanctum');
+const amulet=defend || process.argv.includes('--amulet-walk')?
+  (await import('./amulet_input.mjs')).amuletWalk(JSON.parse(process.env.REOBLIVION_AMULET_PATH),defend):null;
+if (amulet && !fromSanctum) throw Error('amulet needs Sanctum checkpoint');
+if (amulet) build.amulet=amulet.record;
 const saveSanctum=process.argv.includes('--save-sanctum');
 const enterSanctum=saveSanctum || process.argv.includes('--enter-sanctum');
 const sanctum=enterSanctum || process.argv.includes('--sanctum-walk')?
@@ -225,7 +230,7 @@ if (dungeon) {
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
-  detour:sanctum??ambush??camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
+  detour:amulet??sanctum??ambush??camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
   escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');

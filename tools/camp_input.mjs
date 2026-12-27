@@ -16,12 +16,17 @@ export function campActors(rt,{x,y,z}) {
   });
 }
 
-function healAtChest(rt,n,heal) {
+export function healAtChest(rt,n,heal,settleMs=0) {
   const {view}=rt,word=p=>view.getUint32(p,true),manager=word(0xae14f0);
   const send=e=>rt.receiveInput(e);
   const ui=inventoryState(rt),count=acquiredItem(rt,0x9310).count;
   const [down,code]=heal.keys.at(-1)??[];
-  if (count!==heal.counts.at(-1)?.[1]) heal.counts.push([n,count]);
+  if (count!==heal.counts.at(-1)?.[1]) {
+    heal.counts.push([n,count]);
+    // Measure from the guest inventory change, not the earlier mouse
+    // press. At fast menu rates 15 frames may be shorter than one gulp.
+    if (settleMs && heal.clicks.length) heal.nextAction=performance.now()+settleMs;
+  }
   function key(code) {
     heal.keys.push([n,code]);
     send({type:'keydown',code});
@@ -36,6 +41,7 @@ function healAtChest(rt,n,heal) {
   }
   if (!ui.active && ui.top===1 && n-down>16 && code==='Tab') key('F2');
   if (!ui.active || ui.visible!==2 || n-down<18 || n%4) return;
+  if (settleMs && performance.now()<heal.nextAction) return;
   if (count===1 && heal.clicks.length===2 && n-heal.clicks[1].n>15) {
     key('Tab');
     heal.leave=n;

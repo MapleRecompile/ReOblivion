@@ -1,0 +1,329 @@
+{
+  "mode": "Node, simulated display, The Sanctum Continue, 1.0.228",
+  "sourceWasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "quicksaveReadBytes": 715291,
+  "unchangedFiles": 4,
+  "sampledFrames": 3200,
+  "maxPositionDelta": 0.01575,
+  "state": {
+    "n": 100,
+    "id": "0x22282",
+    "back": "0x1cb91",
+    "player": [
+      2812.340087890625,
+      7465.86572265625,
+      -1186.1429443359375
+    ],
+    "mq": 82,
+    "cg": 68,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52,
+      72,
+      73,
+      76,
+      80,
+      82
+    ],
+    "kills": 17,
+    "sign": "0x1fd91",
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": 37648,
+        "count": 3,
+        "equipped": false
+      }
+    ]
+  },
+  "audibleLoopStarts": 1,
+  "musicPackets": 79,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2210,
+    "samplePages": 193,
+    "peakPages": 10,
+    "peakAt": 112,
+    "peak60Pages": 36,
+    "peak60Start": 1118,
+    "zeroDemandIntervals": 3101
+  },
+  "walk": {
+    "grid": "0x00032A71",
+    "waypoints": 22,
+    "walkPolls": 465,
+    "trigger": 697,
+    "distance": 295.74
+  },
+  "healing": {
+    "form": "0x00009310",
+    "keys": [
+      [
+        110,
+        "Tab"
+      ],
+      [
+        272,
+        "Tab"
+      ]
+    ],
+    "scrolls": 8,
+    "counts": [
+      [
+        100,
+        3
+      ],
+      [
+        220,
+        2
+      ],
+      [
+        244,
+        1
+      ]
+    ],
+    "clicks": [
+      216,
+      240
+    ],
+    "hud": 282,
+    "sounds": [
+      {
+        "n": 219,
+        "frames": 16146,
+        "endedAt": 226,
+        "naturalEnd": true
+      },
+      {
+        "n": 243,
+        "frames": 17937,
+        "endedAt": 257,
+        "naturalEnd": true
+      }
+    ],
+    "tutorial": [
+      112,
+      142
+    ]
+  },
+  "gate": {
+    "door": "0x0001760F",
+    "stages": {
+      "68": 100,
+      "70": 697,
+      "71": 794,
+      "72": 905,
+      "73": 1230,
+      "74": 1231,
+      "80": 2911,
+      "84": 3131
+    },
+    "closed": 697,
+    "sound": {
+      "n": 696,
+      "frames": 72721,
+      "active": 72210,
+      "peak": 32768,
+      "offset": 0,
+      "endedAt": 749,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 1673.45
+    }
+  },
+  "transfer": {
+    "speaker": "0x00032A18",
+    "opened": 1231,
+    "closed": 2833,
+    "activation": 1230,
+    "item": "0x000250A0",
+    "count": 1,
+    "equipped": false,
+    "voices": [
+      {
+        "n": 1231,
+        "frames": 436608,
+        "restoredFrames": 7876,
+        "end": "ended",
+        "at": 1914,
+        "remaining": 0
+      },
+      {
+        "n": 1934,
+        "frames": 255744,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 2367,
+        "remaining": 0
+      },
+      {
+        "n": 2386,
+        "frames": 233856,
+        "restoredFrames": 0,
+        "end": "ended",
+        "at": 2787,
+        "remaining": 0
+      }
+    ]
+  },
+  "ambush": {
+    "controlsDisabled": 1231,
+    "controlsRestored": 2911,
+    "glenroy": {
+      "dying": 1231,
+      "dead": 2890
+    },
+    "emperor": {
+      "dying": 2910,
+      "dead": 2957
+    },
+    "assassin": {
+      "dying": 3076,
+      "dead": 3130
+    },
+    "playerKills": 17
+  },
+  "voices": {
+    "count": 30,
+    "naturalEnds": 20,
+    "guestStops": [
+      {
+        "n": 1162,
+        "frames": 25344,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1170,
+        "remaining": 13575
+      },
+      {
+        "n": 2838,
+        "frames": 25344,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2838,
+        "remaining": 25298
+      },
+      {
+        "n": 2862,
+        "frames": 23040,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2862,
+        "remaining": 23032
+      },
+      {
+        "n": 2876,
+        "frames": 23040,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2876,
+        "remaining": 23032
+      },
+      {
+        "n": 2909,
+        "frames": 25344,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2909,
+        "remaining": 25284
+      },
+      {
+        "n": 2911,
+        "frames": 301824,
+        "restoredFrames": 7524,
+        "end": "stop",
+        "at": 3012,
+        "remaining": 127022
+      },
+      {
+        "n": 2955,
+        "frames": 29952,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2963,
+        "remaining": 16849
+      },
+      {
+        "n": 2964,
+        "frames": 23040,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2971,
+        "remaining": 10946
+      },
+      {
+        "n": 2990,
+        "frames": 36864,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 3001,
+        "remaining": 19913
+      },
+      {
+        "n": 3002,
+        "frames": 26496,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 3007,
+        "remaining": 17703
+      }
+    ],
+    "cancelledAtMinimumGain": [],
+    "restoredFrames": 20944,
+    "pendingAtLastFrame": 0
+  },
+  "reopened": {
+    "revisions": [
+      3,
+      10
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2785243,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

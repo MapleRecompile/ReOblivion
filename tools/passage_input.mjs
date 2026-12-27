@@ -19,7 +19,7 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
   if (fromSanctum && (!restoreDungeon || fromSubterrane || fromCavern || fromHall || magic))
     throw Error('invalid Sanctum checkpoint');
   if (fromSign && (!fromSubterrane || !restoreDungeon)) throw Error('invalid birthsign checkpoint');
-  if (detour && !fromSubterrane && (!fromTripwire || !fromCavern || sneak)) throw Error('invalid fire checkpoint');
+  if (detour && !fromSanctum && !fromSubterrane && (!fromTripwire || !fromCavern || sneak)) throw Error('invalid fire checkpoint');
   const duration=detour?detour.duration:sneak?sneak.tripwire?.duration??sneak.duration:cavern?cavern.duration:magic?.zombie?magic.zombie.duration:magic?650:restoreDungeon?100:
     save?2400:dungeon?2100:shaman?1500:breach?850:restore?100:gear?2250:loot?1800:follow?1550:1100;
   function begin(n) {

@@ -284,5 +284,5 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{}),...(retreat?{back}:{}),
       ...(dialogue?{dialogue:dialogue.summary(stages,party,audio)}:{})};
   }
-  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,tracksCursor:!!detour?.record.casts || !!sneak || !!cavern || !!magic || !!walk?.combat || !!breach?.shaman,present,observe,summary};
+  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,tracksCursor:!!detour?.record.heal || !!detour?.record.casts || !!sneak || !!cavern || !!magic || !!walk?.combat || !!breach?.shaman,present,observe,summary};
 }
