@@ -15,9 +15,12 @@ let runtime;
 const yieldTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
 async function run(canvas,graphics,device) {
   status('正在载入 Wasm');
-  const [{files,layout,imports},{instance}]=await Promise.all([
-    fetch('/profile').then(r=>r.json()),WebAssembly.instantiateStreaming(fetch('/game.wasm'),{})
+  const [{files,layout,imports},response]=await Promise.all([
+    fetch('/profile').then(r=>r.json()),fetch('/game.wasm')
   ]);
+  if (!response.ok) throw Error(response.status===409?'Wasm 已更新，请重启本机服务':'Wasm HTTP '+response.status);
+  const wasmSha256=response.headers.get('X-ReOblivion-Wasm');
+  const {instance}=await WebAssembly.instantiateStreaming(response,{});
   const w=instance.exports,plugin=testPlugin();
   const mount=mountReadOnly([{id:'base',source:assets(files)},plugin.layer],1);
   const pluginPlan=await previewPlugins(mount,[plugin.name,'Oblivion.esm']);
@@ -37,8 +40,16 @@ async function run(canvas,graphics,device) {
   for (let i=0;;i++) {
     const stop=rt.step(65536);
     if (stop.reason==='io') await stop.ready;
-    else if (!stop.handled && !stop.blocked && stop.reason!=='budget')
-      throw Error([stop.reason,stop.symbol,stop.detail,'0x'+stop.pc?.toString(16),stop.site?.toString(16)].filter(Boolean).join(' · '));
+    else if (!stop.handled && !stop.blocked && stop.reason!=='budget') {
+      let saved;
+      if (stop.reason==='unmapped' && wasmSha256) {
+        const {pc,site,reason}=stop;
+        const ok=await fetch('/unmapped',{method:'POST',body:JSON.stringify({pc,site,reason,wasmSha256}),
+          signal:AbortSignal.timeout(2000)}).then(r=>r.ok,()=>false);
+        saved=ok?'已记录停点':'停点未保存';
+      }
+      throw Error([stop.reason,stop.symbol,stop.detail,'0x'+stop.pc?.toString(16),stop.site?.toString(16),saved].filter(Boolean).join(' · '));
+    }
     if (frames!==lastFrame || !(i%2048)) {
       const now=performance.now();
       if (now-last>=1000 || (frames===1 && !seen)) {

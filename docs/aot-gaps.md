@@ -391,6 +391,19 @@ export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
 
 414,837 块构建的 [扫描摘要](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps.json) 覆盖 109 份记录的 106 个不同停点。当前直接边缺口、已识别跳转表缺口均为零，仍有 829 个待审核候选。联合试走后另有 85 个候选，未绑定且有调用点的系统导入有 53 个。
 
+### 试玩页面的未映射地址
+
+本机 `node tools/play.mjs` 启动时核对构建清单与实际 Wasm 的 SHA-256。浏览器从 Wasm 响应取得该摘要。遇到 `unmapped` 时，Worker 在停止前向同一服务报告 PC 和最后执行的位置。服务只接受同源请求、当前摘要和两个 32 位地址。按构建与 PC 留下首次记录，每次启动最多接收 256 个不同目标，文件位于 Git 忽略的 `build/play-stops/`。已有页面需在下次启动游戏时加载新版 Worker。运行中换了构建则须重启本地服务。
+
+出现“已记录停点”后，用以下两条命令分别做快速比对和完整分析。
+
+```sh
+.venv/bin/python -m tools.analyze.aot_gaps --history-only --trace build/play-stops
+.venv/bin/python -m tools.analyze.aot_gaps --batch --trace build/play-stops
+```
+
+同一条路径遇到第一个未映射地址就停止。跨多次试玩可以累计多个不同停点。页面不会越过未知调用，也不会把观测直接写入翻译配置。非映射类异常仍显示在页面和本机终端。
+
 ### 装备音效与窄寄存器写入
 
 [短剑装备停点](../reports/tes4-1.0.228-cb6aa2fb/passage-005d5b79-fcefc4985bcc-continue-stop-local.json)出现在 0x005D5B79。原版在比较 EAX 后保存 EBX，写入 BL，再用 JA 排除越界索引。扫描器现在会检查窄寄存器所属的完整寄存器。BL 不影响 EAX，AL、AH、AX 仍会使这个范围证明失效。
