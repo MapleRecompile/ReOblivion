@@ -91,20 +91,20 @@ def gear_checkpoint(folder,work,wasm,verified=None):
     return data
 
 
-def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False,tripwire=False,chest=False):
+def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False):
     """Keep each underground F5 under its producing Wasm digest, even across AOT fixes."""
-    require(sum((hall,cavern,tripwire,chest))<=1,'conflicting dungeon checkpoints')
-    step=7 if chest else 6 if tripwire else 5 if cavern else 4 if hall else 3
-    auto=3 if tripwire or chest else 2
-    name='chest' if chest else 'tripwire' if tripwire else 'cavern' if cavern else 'hall' if hall else 'dungeon'
-    part='fire' if chest else 'zombie' if hall else name
+    require(sum((hall,cavern,tripwire,chest,subterrane))<=1,'conflicting dungeon checkpoints')
+    name,part,step=next((name,part,n) for enabled,name,part,n in (
+        (subterrane,'subterrane','camp',8),(chest,'chest','fire',7),(tripwire,'tripwire','tripwire',6),
+        (cavern,'cavern','cavern',5),(hall,'hall','zombie',4),(True,'dungeon','dungeon',3)) if enabled)
+    auto=3 if step>=6 else 2
     require(len(key)==64 and all(c in '0123456789abcdef' for c in key),'invalid source Wasm digest')
     parent=folder/key
     saved=parent/name
     work=Path(work)
     if verified is not None:
         b=verified['build']
-        require(b['wasmSha256']==key and b['saveProbe']==dict(before=[3 if chest else 2,step-1],after=[auto,step],recovered=0)
+        require(b['wasmSha256']==key and b['saveProbe']==dict(before=[3 if step>=7 else 2,step-1],after=[auto,step],recovered=0)
                 and b[part]['save']['down'] and b['saveStats']['files']==4 and not b['saveStats']['writers']
                 and len(b['saveDigests'])==4,'incomplete dungeon checkpoint')
         if saved.exists():

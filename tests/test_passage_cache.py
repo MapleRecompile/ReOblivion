@@ -185,3 +185,26 @@ class PassageCache(unittest.TestCase):
             self.assertEqual(loaded['build']['fire'],b['fire'])
             with self.assertRaisesRegex(ValueError,'conflicting'):
                 dungeon_checkpoint(cache,copy,key,chest=True,tripwire=True)
+
+    def test_subterrane_checkpoint_requires_eighth_quicksave_and_separate_cache(self):
+        from tools.passage_cache import dungeon_checkpoint
+        from tests.test_dungeon_save import checkpoint
+        with TemporaryDirectory() as tmp:
+            work,copy,cache=(Path(tmp)/name for name in ('work','copy','cache'))
+            work.mkdir()
+            copy.mkdir()
+            _,b=checkpoint()
+            key=b['wasmSha256']='e'*64
+            b['camp']=b.pop('dungeon')
+            b['saveProbe'].update(before=[3,7],after=[3,8])
+            with closing(sqlite3.connect(work/'probe.sqlite')) as db:
+                db.execute('CREATE TABLE slots(revision INTEGER,data BLOB)')
+                db.executemany('INSERT INTO slots VALUES (?,?)',[(3,b'A'),(8,b'B')])
+                db.commit()
+            self.assertTrue(dungeon_checkpoint(cache,work,key,dict(build=b),subterrane=True))
+            with self.assertRaisesRegex(ValueError,'conflicting'):
+                dungeon_checkpoint(cache,copy,key,chest=True,subterrane=True)
+            with self.assertRaisesRegex(ValueError,'save-chest'):
+                dungeon_checkpoint(cache,copy,key,chest=True)
+            loaded=dungeon_checkpoint(cache,copy,key,subterrane=True)
+            self.assertEqual(loaded['build']['camp'],b['camp'])
