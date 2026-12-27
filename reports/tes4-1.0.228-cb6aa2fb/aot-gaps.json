@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "528fed59072443459799cb106a97c813fa848947c003f1790be2e95618913218",
+  "sourceMapSha256": "1eac88eed56068d47ee0a8c2ffef34018e52790f496964b81bdf7fdd73301580",
   "totals": {
-    "blocks": 415937,
+    "blocks": 416038,
     "directEdgeGaps": 0,
-    "indirectSites": 30360,
+    "indirectSites": 30371,
     "traps": 10,
     "resumableCpuQueries": 478,
     "guardedSwitchesWithGaps": 0,
@@ -15,14 +15,14 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 4,
-    "tablesWithGaps": 289,
-    "missingVirtualCandidates": 726,
+    "tablesWithGaps": 287,
+    "missingVirtualCandidates": 708,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 120,
-      "targets": 117,
-      "mapped": 117
+      "reports": 123,
+      "targets": 119,
+      "mapped": 118
     },
     "switchPreflight": {},
     "keyPreflight": {
@@ -31,7 +31,7 @@
     "virtualPreflight": {
       "inside-instruction": 8,
       "split-required": 1,
-      "review-table": 715,
+      "review-table": 697,
       "review-code": 1,
       "conflict": 1
     },
@@ -41,8 +41,8 @@
       "blocked": false
     },
     "virtualLookahead": {
-      "inputs": 788,
-      "addedBlocks": 9887,
+      "inputs": 770,
+      "addedBlocks": 9786,
       "additionalCandidates": 84,
       "blocked": false
     }
@@ -807,6 +807,21 @@
       ]
     },
     {
+      "target": "0x00895BE0",
+      "status": "mapped",
+      "reports": [
+        "passage-00895be0-9389d0c0fd5f-continue-stop-local.json"
+      ]
+    },
+    {
+      "target": "0x00896710",
+      "status": "missing",
+      "reports": [
+        "passage-00896710-2de09bf42d62-continue-stop-local.json",
+        "passage-exterior-boundary-local.json"
+      ]
+    },
+    {
       "target": "0x008A09B6",
       "status": "mapped",
       "reports": [
@@ -871,7 +886,7 @@
       ]
     }
   ],
-  "wasmSha256": "9389d0c0fd5f6d19f7ca77e4f00c9b5772e8816fe52f9cbd1742d848310b38d7",
+  "wasmSha256": "2de09bf42d62e3c069d48c7f464b6b29a525f913c9ce436b1fc54f1fccd1f2e4",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -913,6 +928,50 @@
         {
           "slot": 12,
           "target": "0x00705AB0",
+          "status": "missing"
+        }
+      ]
+    },
+    {
+      "table": "0x00A5BBD8",
+      "traceCandidate": true,
+      "msvcRTTI": false,
+      "deletingDestructor": false,
+      "destructorBoundary": false,
+      "stores": [
+        "0x008965BD",
+        "0x008965E0"
+      ],
+      "slots": 45,
+      "missing": [
+        {
+          "slot": 6,
+          "target": "0x00896690",
+          "status": "missing"
+        },
+        {
+          "slot": 12,
+          "target": "0x008965F0",
+          "status": "missing"
+        },
+        {
+          "slot": 26,
+          "target": "0x00896710",
+          "status": "missing"
+        },
+        {
+          "slot": 42,
+          "target": "0x008962A0",
+          "status": "missing"
+        },
+        {
+          "slot": 43,
+          "target": "0x008962C0",
+          "status": "missing"
+        },
+        {
+          "slot": 44,
+          "target": "0x00896600",
           "status": "missing"
         }
       ]
@@ -1072,9 +1131,12 @@
     "e1fa7d61ed82d854aff0f95ad9ea9b1f6468578e15ca734d24c435129437e3a7",
     "98c3a2b6d45321685100bce90bc362da9c2c2869befc81fabd42e2c3273f8fef",
     "a807ad719af666211e9bb8a90e30d0e92de19de4c5b5e5a3db31bcd97516be9f",
+    "9389d0c0fd5f6d19f7ca77e4f00c9b5772e8816fe52f9cbd1742d848310b38d7",
+    "2de09bf42d62e3c069d48c7f464b6b29a525f913c9ce436b1fc54f1fccd1f2e4",
     "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
     "df216803e65b7fdd84eeaced1ab3d2cfbaa1cc5fad23d442d783753c99451266",
     "4276f6044f950eba84b41039443a44610f67def72a0fa2000b1bb5ad6918b63e",
+    "2de09bf42d62e3c069d48c7f464b6b29a525f913c9ce436b1fc54f1fccd1f2e4",
     "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",
     "b258dd7b4f7da77040d1a516985caca0db442e73158c8ef19f98daf5a0588084",
     "13db42511b4979904a30bfe6741ebec87c8880115f1facdb979126eb0293fec1",

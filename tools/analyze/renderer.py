@@ -1297,3 +1297,23 @@ def exterior_bounds(image,row,ins):
             'faf44863f89279e7a1924527ce474db379d03c1c4e0d1e952ebcb9ce8b3b1e83',
             'changed exterior bound table')
     return sorted(pc-BASE for pc in slots.values())
+
+
+def exterior_stream(image,row,ins):
+    """Streamed scene object's counted owner and neighboring attribute methods."""
+    from hashlib import sha256
+    require(int(row['sourceRva'],16)==0x155f92 and
+            [ins(p) for p in (0x155f8f,0x155f91,0x155f92)]==[
+                ('mov','edx, dword ptr [ecx]'),('push','eax'),('call','dword ptr [edx + 0x7c]')],
+            'wrong exterior stream owner call')
+    slots={6:0x895f00,12:0x895a20,23:0x895f90,27:0x895b70,28:0x895b90,29:0x895bb0,
+           31:0x895be0,32:0x895b20,33:0x895b30,34:0x896160,35:0x896180,36:0x895db0,
+           37:0x895e60,38:0x895b50,39:0x895c20,40:0x896280,41:0x895c30}
+    require(word(image.data,0x495a7b)==word(image.data,0x495c71)==0xa5b980 and
+            all(word(image.data,0x65b980+4*i)==pc for i,pc in slots.items()) and
+            word(image.data,0x65b980+4*30)==0x895bd0 and
+            word(image.data,0x65bb00+4*31)==0x895be0 and
+            sha256(image.data[0x495a20:0x496480]).hexdigest()==
+            '82b00d478dad6fbc72a4e250ea84e272599777fb72c228c40dce1d2bc280161e',
+            'changed exterior stream table')
+    return sorted(pc-BASE for pc in slots.values())

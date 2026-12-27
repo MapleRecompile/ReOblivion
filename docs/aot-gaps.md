@@ -473,3 +473,7 @@ export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
 [0x009348F0](../reports/tes4-1.0.228-cb6aa2fb/passage-009348f0-df216803e65b-continue-stop-local.json) 由 0x008B7E52 把四个 32 位数按值传给 0x00A5F540 的第 39 槽。按原构造函数和同表槽位逐个复核 8 个入口，补译后越过该调用，开始查找 Tamriel 的远景文件。
 
 `node tests/host/exterior_bounds.mjs` 在两个接收者上比较 +0x108、+0x284 的四个分量，检查 +0x280 写入只占 16 位，以及零标志下第 33、34 槽能否恢复包围球。415,937 块构建通过 111 项 Wasm 测试，批量扫描时 120 份历史记录的 117 个不同地址已有映射。
+
+### 室外加载线程的引用更新
+
+[0x00895BE0](../reports/tes4-1.0.228-cb6aa2fb/passage-00895be0-9389d0c0fd5f-continue-stop-local.json) 的接收者附近出现两个相同的目标指针。实际调用 0x00555F92 使用 +0x7C，即 0x00A5B980 第 31 槽。以构造和析构时的写表位置为界，补齐这张表的 17 个缺口。用 `node tests/host/exterior_stream.mjs` 比较替换和自赋值的计数、空指针、半字写入和模式变换。416,038 块构建通过 112 项 Wasm 回归，加载线程继续到 0x00A5BBD8 第 26 槽。

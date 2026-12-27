@@ -1718,6 +1718,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_exterior_stream(self):
+        from tools.analyze.renderer import exterior_stream
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='exterior-stream')
+        def verify(im):
+            mapping={pe.hx(0x155f86):dict(endRva=pe.hx(0x155f95))}
+            return exterior_stream(im,row,original_instructions(im,[0x155f86],mapping))
+        result=verify(image)
+        self.assertEqual(len(set(result)),17)
+        self.assertIn(0x495be0,result)
+        for at in (0x155f94,0x495a7b,0x495bf0,0x495bfd,0x495c09,0x495c71,0x65b9fc):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_exterior_bounds(self):
         from tools.analyze.renderer import exterior_bounds
         image,_,_=pe.load()
