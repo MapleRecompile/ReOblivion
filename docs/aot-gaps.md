@@ -492,3 +492,7 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 ```
 
 读出 `arrived` 表示原版脚本已经传送玩家。仅在加载菜单退出且任务、护符、所在格、HUD 和玩家状态满足条件时记录 `exteriorHUD`。继续进行室外移动与返回测试前，还要验证键鼠输入确实改变玩家位置。
+
+### 出口加载的字符串键
+
+[0x008618A0](../reports/tes4-1.0.228-cb6aa2fb/passage-008618a0-cd36b33a2d2c-continue-stop-local.json) 的返回地址 0x00860FC7 对应 0x00860FC4 经 +0x0C 调用。表 0x00A58BC8 与 0x00A58B94 的第 3 槽都指向这个入口。校验构造时的表写入、析构包装与完整赋值方法，增加两个入口。用 `node tests/host/exterior_entry.mjs` 检查借用、空串与含高位字节串的独立复制，另查替换和自赋值对临时引用的消耗。

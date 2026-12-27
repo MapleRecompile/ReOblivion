@@ -1258,6 +1258,11 @@
     "evidence": "Cavern load instantiates 00A4DC78 on the stack. Slots 7-11 delegate sphere, support and vertex queries to the children at +10 with stride 8. Triangle children from the section mesh supply three spheres."
   },
   {
+    "kind": "exterior-string-entry",
+    "sourceRva": "0x00460FC4",
+    "evidence": "Exit loading reaches slot 3 of 00A58BC8 via 00860FC4. The entry borrows or copies the key according to byte +10 and consumes a temporary counted reference. Slot 0 is the paired deleting destructor."
+  },
+  {
     "kind": "exterior-indexed-stream",
     "sourceRva": "0x0047E9D2",
     "evidence": "Thread 3 loads an exterior object via slot 26 of 00A5BBD8. The receiving method rejects null inputs and compares the required count at argument +208, +8 against slot 42. The paired setter in slot 43 writes a pointer and a 16-bit count."

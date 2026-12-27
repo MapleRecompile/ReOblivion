@@ -1,6 +1,6 @@
 {
   "mode": "Node, simulated display, sewer exit diagnostic, 1.0.228",
-  "wasmSha256": "cd36b33a2d2cceac9dddb23e3797322bb2acacafaef9352d245f81440d38f66f",
+  "wasmSha256": "2f885fa4f30f6ae5cabf6b217556a04aefc7bcb6dd1ae45e8fe3c389448ed979",
   "sourceRevisions": [
     4,
     13
@@ -23,7 +23,7 @@
       "position": [
         3736.308,
         2045.258,
-        6891.25
+        6891.323
       ],
       "state": {
         "cell": "0x272f2",
@@ -51,22 +51,22 @@
       }
     }
   ],
-  "sceneSwaps": 348,
+  "sceneSwaps": 363,
   "pendingPages": {
-    "data/oblivion - textures - compressed.bsa": 188,
-    "data/oblivion - meshes.bsa": 25
+    "data/oblivion - textures - compressed.bsa": 196,
+    "data/oblivion - meshes.bsa": 27
   },
   "stop": {
     "reason": "unmapped",
-    "pc": "0x8618a0",
-    "site": "0x8618a0"
+    "pc": "0x7d7100",
+    "site": "0x7d7100"
   },
   "lastClear": {
     "id": 24125,
     "flags": 6,
     "color": "0x223129",
     "offscreen": false,
-    "swap": 347
+    "swap": 362
   },
   "exteriorTarget": {
     "width": 256,

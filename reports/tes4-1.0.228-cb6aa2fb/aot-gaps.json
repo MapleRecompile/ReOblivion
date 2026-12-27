@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "70b21418040ae6440c45a1405dbd938282b49096fbc3e588efde0da56a008bbe",
+  "sourceMapSha256": "ecc874b8252e3a7dd85783f5ccb2e0cde439d6e2277269fd24fa30f3a299fd8e",
   "totals": {
-    "blocks": 416078,
+    "blocks": 416109,
     "directEdgeGaps": 0,
-    "indirectSites": 30375,
+    "indirectSites": 30379,
     "traps": 10,
     "resumableCpuQueries": 478,
     "guardedSwitchesWithGaps": 0,
@@ -15,14 +15,14 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 4,
-    "tablesWithGaps": 286,
-    "missingVirtualCandidates": 702,
+    "tablesWithGaps": 284,
+    "missingVirtualCandidates": 700,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 124,
-      "targets": 120,
-      "mapped": 119
+      "reports": 125,
+      "targets": 121,
+      "mapped": 120
     },
     "switchPreflight": {},
     "keyPreflight": {
@@ -31,7 +31,7 @@
     "virtualPreflight": {
       "inside-instruction": 8,
       "split-required": 1,
-      "review-table": 691,
+      "review-table": 689,
       "review-code": 1,
       "conflict": 1
     },
@@ -41,8 +41,8 @@
       "blocked": false
     },
     "virtualLookahead": {
-      "inputs": 764,
-      "addedBlocks": 9778,
+      "inputs": 762,
+      "addedBlocks": 9747,
       "additionalCandidates": 84,
       "blocked": false
     }
@@ -611,6 +611,14 @@
       ]
     },
     {
+      "target": "0x007D7100",
+      "status": "missing",
+      "reports": [
+        "passage-007d7100-2f885fa4f30f-continue-stop-local.json",
+        "passage-exterior-boundary-local.json"
+      ]
+    },
+    {
       "target": "0x007D7530",
       "status": "mapped",
       "reports": [
@@ -759,10 +767,9 @@
     },
     {
       "target": "0x008618A0",
-      "status": "missing",
+      "status": "mapped",
       "reports": [
-        "passage-008618a0-cd36b33a2d2c-continue-stop-local.json",
-        "passage-exterior-boundary-local.json"
+        "passage-008618a0-cd36b33a2d2c-continue-stop-local.json"
       ]
     },
     {
@@ -893,7 +900,7 @@
       ]
     }
   ],
-  "wasmSha256": "cd36b33a2d2cceac9dddb23e3797322bb2acacafaef9352d245f81440d38f66f",
+  "wasmSha256": "2f885fa4f30f6ae5cabf6b217556a04aefc7bcb6dd1ae45e8fe3c389448ed979",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -1021,6 +1028,49 @@
       ]
     },
     {
+      "table": "0x00A4BF34",
+      "traceCandidate": true,
+      "msvcRTTI": false,
+      "deletingDestructor": false,
+      "destructorBoundary": false,
+      "stores": [
+        "0x007D6FCB"
+      ],
+      "slots": 10,
+      "missing": [
+        {
+          "slot": 1,
+          "target": "0x0081E3F0",
+          "status": "missing"
+        },
+        {
+          "slot": 5,
+          "target": "0x007D6F10",
+          "status": "missing"
+        },
+        {
+          "slot": 6,
+          "target": "0x007D6F40",
+          "status": "missing"
+        },
+        {
+          "slot": 7,
+          "target": "0x007D6FE0",
+          "status": "missing"
+        },
+        {
+          "slot": 8,
+          "target": "0x007D7040",
+          "status": "missing"
+        },
+        {
+          "slot": 9,
+          "target": "0x007D7100",
+          "status": "missing"
+        }
+      ]
+    },
+    {
       "table": "0x00A58458",
       "traceCandidate": true,
       "msvcRTTI": false,
@@ -1052,29 +1102,6 @@
         {
           "slot": 0,
           "target": "0x00862EE0",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A58BC8",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x00863614"
-      ],
-      "slots": 7,
-      "missing": [
-        {
-          "slot": 0,
-          "target": "0x00863620",
-          "status": "missing"
-        },
-        {
-          "slot": 3,
-          "target": "0x008618A0",
           "status": "missing"
         }
       ]
@@ -1130,6 +1157,7 @@
     "3850fa15b40b83072fd5f5fb752c06a539b1c34dc440a09042795b2b7cbb8583",
     "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
     "f50926e5afc9f12b3f57de7e6ccd44aaafacd1a485869c02c057e56c298d5b51",
+    "2f885fa4f30f6ae5cabf6b217556a04aefc7bcb6dd1ae45e8fe3c389448ed979",
     "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
     "14522e8f8b2e90bf45174d5844c9ac43592d14fda0b18e3fdbb9cc562488a4cc",
     "e1fa7d61ed82d854aff0f95ad9ea9b1f6468578e15ca734d24c435129437e3a7",
@@ -1141,7 +1169,7 @@
     "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
     "df216803e65b7fdd84eeaced1ab3d2cfbaa1cc5fad23d442d783753c99451266",
     "4276f6044f950eba84b41039443a44610f67def72a0fa2000b1bb5ad6918b63e",
-    "cd36b33a2d2cceac9dddb23e3797322bb2acacafaef9352d245f81440d38f66f",
+    "2f885fa4f30f6ae5cabf6b217556a04aefc7bcb6dd1ae45e8fe3c389448ed979",
     "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",
     "b258dd7b4f7da77040d1a516985caca0db442e73158c8ef19f98daf5a0588084",
     "13db42511b4979904a30bfe6741ebec87c8880115f1facdb979126eb0293fec1",

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {dest as owner,put,get,slot} from './stream_fixture.mjs';
+import {dest as owner,put,get,slot,bytes,allocations} from './stream_fixture.mjs';
 
 const entry=owner+32,old=owner+64,fresh=owner+96;
-for (const table of [0xa58478,0xa583c4]) {
+for (const table of [0xa58478,0xa583c4,0xa58b94,0xa58bc8]) {
   put(owner,table);
   put(entry,0x12345678);
   put(entry+12,0x87654321);
@@ -22,4 +22,19 @@ for (const table of [0xa58478,0xa583c4]) {
     assert.equal(get(entry),0x12345678);
     assert.equal(get(entry+12),0x87654321);
   }
+}
+
+// With the copy flag set, even an empty key owns a distinct buffer.
+const key=owner+128,owned=owner+256;
+put(owner+0x10,1);
+for (const text of [[],[65,0xfe,97]]) {
+  const data=[...text,0];
+  bytes.set(data,key);
+  put(entry+8,0);
+  allocations.push([owned,data.length]);
+  slot(owner,3,entry,key,0);
+  assert.equal(allocations.length,0);
+  assert.equal(get(entry+4),owned);
+  bytes[key]^=0xff;
+  assert.deepEqual(Array.from(bytes.slice(owned-1,owned+data.length+1)),[0xcd,...data,0xcd]);
 }

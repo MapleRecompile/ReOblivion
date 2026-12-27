@@ -1333,3 +1333,22 @@ def exterior_indexed_stream(image,row,ins):
             '99c94af0830da61d597c915a8271998a85dca4cfcdc9d0b84e186e944556a5d2',
             'changed indexed stream methods')
     return sorted(pc-BASE for pc in slots.values())
+
+
+def exterior_string_entry(image,row,ins):
+    """Recover the string-keyed map assignment and its deleting destructor."""
+    from hashlib import sha256
+    require(int(row['sourceRva'],16)==0x460fc4 and
+            [ins(i) for i in (0x460fb8,0x460fbe,0x460fc0,0x460fc1,0x460fc2,0x460fc4)]==[
+                ('call','dword ptr [0x9eb078]'),('mov','edx, dword ptr [esi]'),('push','ebp'),
+                ('push','edi'),('mov','ecx, esi'),('call','dword ptr [edx + 0xc]')],
+            'changed exterior string assignment call')
+    require(word(image.data,0x658bc8)==0x863620 and
+            word(image.data,0x658bd4)==word(image.data,0x658ba0)==0x8618a0 and
+            word(image.data,0x463616)==0xa58bc8 and
+            sha256(image.data[0x463600:0x463640]).hexdigest()==
+            '661ca4e247c9f703791c1fdb43db50524b1cd551f85a96d3982a5ab2ddc12a57' and
+            sha256(image.data[0x4618a0:0x461990]).hexdigest()==
+            '5200ea14d10540f1d533777b5e4ff3e14c1ee798a46ee1481c4857199694eb53',
+            'changed exterior string ownership')
+    return [0x4618a0,0x463620]
