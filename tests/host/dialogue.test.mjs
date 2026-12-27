@@ -58,6 +58,12 @@ test('four distinct prompts must produce new audible replies and return to the q
   const party=[{n:250,cg:19,open:false,positions:[null,null,[560]]}];
   const check=()=>checkDialogue(events,stages,party,audio);
   assert.equal(check().replies.length,4);
+  // One Present can observe the quest transition ahead of menu removal.
+  stages[1].n=205;
+  assert.equal(check().guardInside,250);
+  stages[1].n=179;
+  assert.throws(check,/incomplete/);
+  stages[1].n=207;
   for (const patch of [{volume:-10000},{active:0},{offset:115200},{loop:true},{n:208}]) {
     const prior=audio[1];
     audio[1]={...prior,...patch};

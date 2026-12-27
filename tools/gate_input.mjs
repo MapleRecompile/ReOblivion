@@ -43,7 +43,7 @@ export function checkRetreat(stages,party,back) {
 export function gateRoute(send,{escort=false,retreat=false,progress,dialogue}={}) {
   retreat ||= !!dialogue;
   escort ||= retreat;
-  let end=dialogue?2800:retreat?1900:escort?1250:310;
+  let end=dialogue?8000:retreat?1900:escort?1250:310;
   const keys=[],states=[],stages=[],audio=[],party=[],checkpoints=[72,120,210];
   const actors=[[0x32a15,0x2349f],[0x32a16,0x23f2b],[0x32a17,0x23f2a],[0x32a18,0x23f2e]];
   let elapsed=0,door,prisoner,marker,tutorial,main;

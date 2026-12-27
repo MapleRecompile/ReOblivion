@@ -80,6 +80,31 @@ class SaveScene(unittest.TestCase):
             with self.subTest(field=field),patch.dict(obj,{field:value}),self.assertRaises(ValueError):
                 check_gate(result,120)
 
+    def test_dialogue_checks_every_choice_frame_before_condensing_the_report(self):
+        clicks=[1280,1400,1550,1720]
+        replies=[dict(click=n,clips=[dict(n=n+5,frames=115200,offset=0,peak=12000)]) for n in clicks]
+        events=[dict(type='play',id=i,n=n,rate=44100,frequency=44100,bits=16,volume=-393,
+                     frames=length,offset=0,channels=1,active=length-100)
+                for i,(n,length) in enumerate([(0,1024),(99,658944)]+[(n+5,115200) for n in clicks])]
+        clips=[dict(id=e['id'],frames=e['frames'],rate=e['rate'],
+                    channels=[dict(active=900,peak=0.2,rms=0.1)]*2) for e in events]
+        shots=[dict(frame=121+n,checked=640*480,programs=10,changed=21000)
+               for n in [72,120,210]+[c+1 for c in clicks]]
+        gate=dict(audio=events,forwardPolls=125,states=[],party=[dict(n=1875)],
+                  dialogue=dict(replies=replies,guardInside=1875))
+        result=dict(player=dict(gate=gate),menus=[1004],webAudio=clips,gateFrames=shots)
+        for row,fields in [(shots[5],dict(changed=0)),(shots[6],dict(frame=999)),
+                           (replies[1],dict(clips=[])),(result,dict(menus=[1004,1009]))]:
+            with self.subTest(fields=fields),patch.dict(row,fields),self.assertRaises(ValueError):
+                check_gate(result,121,True)
+            self.assertIn('webAudio',result)
+        self.assertEqual(check_gate(result,121,True),1999)
+        self.assertEqual(gate['playCount'],6)
+        self.assertEqual(gate['audioFrames'],sum(e['frames'] for e in events))
+        self.assertNotIn('webAudio',result)
+        self.assertNotIn('audio',gate)
+        self.assertEqual(gate['party'],[dict(n=1875)])
+
     def test_pickup_needs_target_before_activation_and_exactly_one_new_cup(self):
         ticks=[72,106,136]
         samples=[dict(n=n,model=n!=136,selected=0x1fc19 if n==106 else 0,count=1 if n==136 else 0)

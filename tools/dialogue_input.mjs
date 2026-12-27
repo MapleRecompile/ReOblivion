@@ -131,8 +131,9 @@ export function checkDialogue(events,stages,party,audio) {
   const exit=party.find(s=>s.cg>=19 && s.open===false && s.positions[2]?.[0]>450);
   if (clicks.map(e=>e.count).join()!=='1,2,1,2' || last?.type!=='closed' ||
       next<1 || stages[next-1].cg!==17 || stages[next+1]?.cg!==19 ||
-      !(stages[next].n>=last.n && exit?.n>=stages[next+1].n))
-    throw Error('incomplete emperor dialogue or guard entry');
+      !(stages[next].n>clicks.at(-1).n && last.n>clicks.at(-1).n && exit?.n>=stages[next+1].n && exit.n>=last.n))
+    throw Error('incomplete emperor dialogue or guard entry '+JSON.stringify({
+      last,clicks:clicks.map(e=>e.count),stages:stages.slice(-4),final:party.at(-1)}));
   const replies=[];
   let start=-1;
   for (const click of clicks) {

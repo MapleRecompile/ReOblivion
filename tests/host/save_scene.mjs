@@ -9,10 +9,11 @@ import {newGameRoute} from '../../tools/new_game_input.mjs';
 import {raceRoute} from '../../tools/race_input.mjs';
 import {saveTrace} from '../../tools/save_trace.mjs';
 import {sceneSequence} from './scene_sequence.mjs';
+import {presentWindow} from '../../tools/perf/metrics.mjs';
 
 // Drive the actual menu on both launches. Only the origin's IndexedDB
 // and the disposable engine/page caches survive the Chrome restart.
-export async function saveScene(w,config,mount,plugin,graphicsProfile,device,canvas,target) {
+export async function saveScene(w,config,mount,plugin,graphicsProfile,device,canvas,target,transfers) {
   const {layout,imports,restored:resume}=config,heap=layout.regions.heap;
   const pluginPlan=await previewPlugins(mount,[plugin.name,'Oblivion.esm']);
   const context=JSON.stringify(['tes4-1.0.228-cb6aa2fb',pluginPlan.ordered.map(p=>[p.key,p.provider])]);
@@ -25,11 +26,12 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   if (config.perspective) action=(await import('../../tools/perspective_input.mjs')).perspectiveRoute();
   if (config.contact) action=(await import('../../tools/contact_input.mjs')).contactRoute();
   if (config.pickup) action=(await import('../../tools/pickup_input.mjs')).pickupRoute();
+  const dialogue=config.dialogue?(await import('../../tools/dialogue_input.mjs')).emperorDialogue():null;
   if (config.gate) action=(await import('../../tools/gate_input.mjs')).gateRoute(audio=>
-    postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]));
+    postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]),{dialogue});
   const player=controls?.playerRoute({resume,quick,action});
-  const sequence=sceneSequence(device,player?480:120,2,true);
-  const pending=new Set();
+  const sequence=sceneSequence(device,dialogue?8240:player?480:120,2,true);
+  const pending=new Set(),times=[];
   const tracked={...mount,readAt(...args) {
     const read=mount.readAt(...args);
     pending.add(read);
@@ -73,9 +75,10 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     target.present=()=>{
       const status=present();
       if (status) return status;
-      if (++presents>1024) throw Error('scene presentation limit');
+      if (++presents>(dialogue?9000:1024)) throw Error('scene presentation limit');
       if (scene) {
         const frame=++trace.sceneSwaps;
+        if (dialogue) times.push(performance.now());
         sequence.capture([target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()],
           {presents,draws,programs,frame},player && frame===player.stopFrame(),
           action?.checkpoints.includes(frame-player.quest.controlsAt));
@@ -86,14 +89,29 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       draws=programs=0;
       return 0;
     };
-    for (let i=0;i<200000000;i++) {
+    // The opening conversation alone can take the run beyond 200M host
+    // calls. Keep startup bounded, then detect a stall between Presents.
+    let deadline=200000000,stage;
+    for (let i=0;;i++) {
+      if (i>=deadline) throw Error('scene step limit '+JSON.stringify({resume,presents,
+        frame:trace.sceneSwaps,stage:action?.stages?.at(-1),dialogue:dialogue?.events.at(-1)}));
       const stop=rt.step(65536);
       if (stop.symbol?.startsWith('kernel32.dll!')) observe(stop);
       player?.observe(rt,stop);
       if (swapped) {
         swapped=false;
+        if (dialogue) deadline=i+5000000;
         route.scenePresent(rt,trace.sceneSwaps);
         player?.present(rt,trace.sceneSwaps);
+        if (dialogue) {
+          const cg=action.stages.at(-1)?.cg;
+          if (cg && (cg!==stage || action.checkpoints.at(-1)===trace.sceneSwaps-player.quest.controlsAt ||
+              trace.sceneSwaps%500===0)) {
+            stage=cg;
+            const body=[Number(!!resume),trace.sceneSwaps,cg,action.checkpoints.length-3].join(' ');
+            fetch('/progress',{method:'POST',body}).catch(()=>{});
+          }
+        }
         if (sequence.returned(stop)) break;
         if (action) {
           const full=sequence.flushIfFull();
@@ -125,7 +143,16 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
         db.revisions().some(n=>n!==1) || !trace.saveIO) throw Error('ESS not committed '+JSON.stringify(stats));
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
       v=>v.toString(16).padStart(2,'0')).join('');
-    return {resume,player:player?controls.playerSummary(player):undefined,entry:route.result.entry,menu,previews,menus,closedAt:race?.result.closedAt,
+    const result=player?controls.playerSummary(player):undefined;
+    let timing;
+    if (dialogue) {
+      const origin=player.quest.controlsAt,events=dialogue.events;
+      timing={
+        gameplay:presentWindow(times,transfers,origin,rows.length),
+        conversation:presentWindow(times,transfers,origin+events[0].n,origin+events.at(-1).n)
+      };
+    }
+    return {resume,player:result,timing,entry:route.result.entry,menu,previews,menus,closedAt:race?.result.closedAt,
       before,after:db.revisions(),saveBytes:bytes.length,digest,frames:rows.length,first:rows[0],last:rows.at(-1),
       inventoryFrame:inventory?rows[player.quest.controlsAt+inventory.checkpoints[0]-1]:undefined,
       ...(action && !inventory?{[action.name+'Frames']:action.checkpoints.map(n=>rows[player.quest.controlsAt+n-1])}:{}),

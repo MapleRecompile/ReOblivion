@@ -41,7 +41,7 @@ async function verify(config,graphicsProfile,device) {
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
   if (config.restartSave) {
     const {saveScene}=await import('./save_scene.mjs');
-    const run=await saveScene(instance.exports,config,mount,plugin,graphicsProfile,device,canvas,target);
+    const run=await saveScene(instance.exports,config,mount,plugin,graphicsProfile,device,canvas,target,events);
     await flushAssets();
     const end=performance.now();
     const {arrived,requested,peakInFlightBytes,inFlightBytes}=ioMetrics({io:{events,dropped:0},start,end});

@@ -1,12 +1,13 @@
 """Check two Chrome launches on one private origin with no save transfer."""
 import json
 import math
+import sys
 
 from tools.accept_probe import check_browser
 from tools.analyze.pe import require
 
 
-def check_gate(result,origin):
+def check_gate(result,origin,dialogue=False):
     route=result['player'].get('gate',{})
     plays=[e for e in route.get('audio',[]) if e['type']=='play']
     rendered=result.get('webAudio',[])
@@ -23,9 +24,26 @@ def check_gate(result,origin):
                  for ch in clip['channels'])),
                 'silent or incomplete dialogue '+str((event,clip))[:480])
     shots=result.get('gateFrames',[])
-    require(len(shots)==3 and all(f['frame']==origin+tick and
-            f['checked']==640*480 and f['programs']>0 for f,tick in zip(shots,[72,120,210])),
+    ticks=[72,120,210]
+    if dialogue:
+        conversation=route.get('dialogue',{})
+        replies=conversation.get('replies',[])
+        require(len(replies)==4 and all(r['clips'] for r in replies) and
+                1009 not in result['menus'],'incomplete dialogue capture')
+        ticks.extend(r['click']+1 for r in replies)
+        require(len(shots)==7 and all(f['changed']>0 for f in shots[3:]),'missing dialogue images')
+    require(len(shots)==len(ticks) and all(f['frame']==origin+tick and
+            f['checked']==640*480 and f['programs']>0 for f,tick in zip(shots,ticks)),
             'missing gate frame')
+    if dialogue:
+        # All PCM snapshots have been checked above. Store per-reply metrics
+        # and the selected images' pixel counts, without repeating the buffer log.
+        route['playCount']=len(plays)
+        route['audioFrames']=sum(clip['frames'] for clip in rendered)
+        del route['audio'],result['webAudio']
+        route['states']=[s for s in route['states'] if s['n'] in (72,210,310)]
+        route['party']=[s for s in route['party'] if s['n']%100==0 or s['n']==conversation['guardInside']]
+        return origin+conversation['guardInside']+3
     return origin+310
 
 
@@ -147,7 +165,7 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
                 stream=result.get('soundtrack',{})
                 require(stream.get('runs',0)>0 and stream['decoded']>44100 and stream['nonzero']>0 and
                         stream['peak']>0 and stream['packets']>=2,'missing music decode '+str(stream))
-                frames=check_gate(result,quest['controlsAt'])
+                frames=check_gate(result,quest['controlsAt'],meta.get('dialogue',False))
             elif meta.get('pickup'):
                 frames=check_pickup(result,quest['controlsAt'])
             elif meta.get('contact'):
@@ -162,7 +180,7 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
                 frames=quest['controlsAt']+162
             else:
                 frames=quest['controlsAt']+(105 if quick and not resume else 72)
-            require(120<=frames<=480,'player frame limit')
+            require(120<=frames<=(8240 if meta.get('dialogue') else 480),'player frame limit')
         require(result['resume']==resume and result['entry']==(0x45ea00 if resume else 0x51e6e0)
                 and result['before']==(generations if resume else []) and result['after']==generations
                 and result['frames']==result['last']['frame']==frames and 1004 in result['menus']
@@ -191,8 +209,13 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
         manifest_reads.clear()
         meta['restored']=True
 
+    def progress(resume,frame,stage,choices):
+        print(f'Continue={resume} frame={frame} CharacterGen={stage} choices={choices}',file=sys.stderr,flush=True)
+
     response,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None,
-                                 timeout=900,max_result_bytes=262144 if meta.get('gate') else 65536,
+                                 progress=progress if meta.get('dialogue') else None,
+                                 timeout=1800 if meta.get('dialogue') else 900,
+                                 max_result_bytes=4194304 if meta.get('dialogue') else 262144 if meta.get('gate') else 65536,
                                  restart=audit,visible=meta.get('listen',False))
     audit(response,sizes)
     return dict(first=runs[0],reopened=runs[1])

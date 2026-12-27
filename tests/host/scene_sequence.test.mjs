@@ -87,8 +87,8 @@ test('deferred readbacks reserve distinct ranges and validate all guest returns 
   assert.equal((await timed.finish()).rows.length,3);
   timed.close();
 
-  assert.throws(()=>sceneSequence(device,3041,undefined,true),RangeError);
-  const measured=sceneSequence(device,3040,undefined,true);
+  assert.throws(()=>sceneSequence(device,8241,undefined,true),RangeError);
+  const measured=sceneSequence(device,8240,undefined,true);
   const baseline=[maps,offsets.length];
   for (let i=0;i<210;i++) {
     if (i===30) rgb[12]^=123;

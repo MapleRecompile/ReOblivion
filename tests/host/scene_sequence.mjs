@@ -21,7 +21,7 @@ export function compareFrames(words,rows,pixels,previous) {
 }
 
 export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnly=false) {
-  if (!Number.isInteger(count) || count<2 || count>(endpointsOnly?3040:120) ||
+  if (!Number.isInteger(count) || count<2 || count>(endpointsOnly?8240:120) ||
       !Number.isInteger(batch) || batch<1 || batch>Math.min(count,24)) throw RangeError('scene frames');
   if (endpointsOnly) batch=2;
   const rows=[],pending=[],pixels=640*480,bytes=pixels*4;
