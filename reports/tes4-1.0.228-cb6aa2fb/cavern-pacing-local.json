@@ -1,0 +1,139 @@
+{
+  "mode": "Offline page service model, no HTTP, no merged reads, index assumed resident",
+  "door": "0x000381B8",
+  "cell": "0x000380BD",
+  "sourceWasm": [
+    "b2956854f2d34c77078628cdf29c889308b5c4d5056d2e7a6df65181077a4d72",
+    "b2956854f2d34c77078628cdf29c889308b5c4d5056d2e7a6df65181077a4d72"
+  ],
+  "keyDown": [
+    3120,
+    3039
+  ],
+  "observedPages": [
+    452,
+    467
+  ],
+  "commonPages": 447,
+  "archivePages": {
+    "data/oblivion - sounds.bsa": 42,
+    "data/oblivion - textures - compressed.bsa": 255,
+    "data/oblivion - meshes.bsa": 169,
+    "data/music/dungeon/dungeon_05.mp3": 1
+  },
+  "uniquePages": 467,
+  "encodedBytes": 30333448,
+  "trials": [
+    {
+      "profile": "economy",
+      "rttMs": 150,
+      "leadMs": 3000,
+      "none": {
+        "serviceMs": 57881,
+        "prefetchBytes": 0,
+        "readyBytes": 0,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 588102
+      },
+      "adjacent": {
+        "serviceMs": 57592,
+        "prefetchBytes": 203297,
+        "readyBytes": 151650,
+        "lateBytes": 0,
+        "unusedBytes": 51647,
+        "peakIssuedBytes1s": 588102
+      },
+      "previous": {
+        "serviceMs": 57485,
+        "prefetchBytes": 217186,
+        "readyBytes": 151650,
+        "lateBytes": 65536,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 588102
+      },
+      "geometry": {
+        "serviceMs": 57756,
+        "prefetchBytes": 196608,
+        "readyBytes": 65536,
+        "lateBytes": 0,
+        "unusedBytes": 131072,
+        "peakIssuedBytes1s": 588102
+      }
+    },
+    {
+      "profile": "balanced",
+      "rttMs": 80,
+      "leadMs": 3000,
+      "none": {
+        "serviceMs": 14513,
+        "prefetchBytes": 0,
+        "readyBytes": 0,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 2162000
+      },
+      "adjacent": {
+        "serviceMs": 14441,
+        "prefetchBytes": 1302139,
+        "readyBytes": 151650,
+        "lateBytes": 0,
+        "unusedBytes": 1150489,
+        "peakIssuedBytes1s": 2162000
+      },
+      "previous": {
+        "serviceMs": 13973,
+        "prefetchBytes": 1263313,
+        "readyBytes": 1132241,
+        "lateBytes": 0,
+        "unusedBytes": 131072,
+        "peakIssuedBytes1s": 2162028
+      },
+      "geometry": {
+        "serviceMs": 13950,
+        "prefetchBytes": 1310720,
+        "readyBytes": 1114112,
+        "lateBytes": 65536,
+        "unusedBytes": 131072,
+        "peakIssuedBytes1s": 2162000
+      }
+    },
+    {
+      "profile": "fast",
+      "rttMs": 30,
+      "leadMs": 3000,
+      "none": {
+        "serviceMs": 7246,
+        "prefetchBytes": 0,
+        "readyBytes": 0,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 4259152
+      },
+      "adjacent": {
+        "serviceMs": 7210,
+        "prefetchBytes": 2096598,
+        "readyBytes": 151650,
+        "lateBytes": 0,
+        "unusedBytes": 1944948,
+        "peakIssuedBytes1s": 4259152
+      },
+      "previous": {
+        "serviceMs": 6788,
+        "prefetchBytes": 2055468,
+        "readyBytes": 1924396,
+        "lateBytes": 0,
+        "unusedBytes": 131072,
+        "peakIssuedBytes1s": 4258118
+      },
+      "geometry": {
+        "serviceMs": 6778,
+        "prefetchBytes": 2097152,
+        "readyBytes": 1966080,
+        "lateBytes": 0,
+        "unusedBytes": 131072,
+        "peakIssuedBytes1s": 4259152
+      }
+    }
+  ]
+}

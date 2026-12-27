@@ -44,3 +44,26 @@ python3.14 -m tools.pack.assets --image ../retro-gaming-site/game/oblivion.img -
 | BSA 64 KiB | 48,709,396 | 40,573,288 | 61,254 |
 | ESM 64 KiB | 8,311,023 | 6,614,687 | 10,414 |
 | ESM 128 KiB | 8,311,023 | 6,595,209 | 5,248 |
+
+### Natural Caverns 加载门的离线取页对照
+
+先按 [第五次快存](saves.md)生成带有 doorRanges 的保存回放。用同一份第四次 F5 副本单独再走一次。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.trace_cavern --repeat --report \
+  --from-wasm 1a3a43d396178f6a70058f4eff87d28c7ca1a072a0fc585b2ba4a9d51d79d4de
+.venv/bin/python -m tools.perf.door_demand
+```
+
+[第一次](../reports/tes4-1.0.228-cb6aa2fb/passage-cavern-save-local.json)和[第二次](../reports/tes4-1.0.228-cb6aa2fb/passage-cavern-repeat-local.json)分别在第 3,120 和 3,039 帧按键，从此刻到 HUD 恢复，进程首次读到 452 和 467 页，其中 447 页相同。第二次按 N0 编码和内容去重后为 30,333,448 字节。为复现这个数字，工具离线分块校验所涉及的本地原文件，再单独编码选中的页。不会生成整包，也不访问 R2。
+
+[模拟结果](../reports/tes4-1.0.228-cb6aa2fb/cavern-pacing-local.json)使用 web/r2/pacing.mjs。假定目录和索引常驻，第一次的页序只用于预测，第二次的需求页均在按键时到期。按键前 3 秒开始，预取上限 2 MiB，每个独立页占用一个请求槽固定 RTT，发起受令牌桶限制。按键时提升在途命中并取消无关任务，取消前已发起的请求按整页收费。忽略其他流量、请求合并、CPU 解码和逐帧依赖。表中是按键后剩余的模拟服务时间，单位为毫秒，不能作为浏览器加载时间或实测到达带宽。
+
+| 档位与 RTT | 不预取 | 从预测首页顺读 | 沿上次首次使用顺序 | 只预测网格和纹理 |
+| --- | ---: | ---: | ---: | ---: |
+| economy，150 ms | 57,881 | 57,592 | 57,485 | 57,756 |
+| balanced，80 ms | 14,513 | 14,441 | 13,973 | 13,950 |
+| fast，30 ms | 7,246 | 7,210 | 6,788 | 6,778 |
+
+balanced 下顺读浪费 1,150,489 字节，按上次顺序浪费 131,072 字节，占预取量 10.38%，略高于计划的 10% 目标。只取网格和纹理在 economy 下浪费了三分之二。当前不在试玩页默认启用。应再采更多独立过门和中途转身轨迹，对照实际索引、缓存和音频请求，在相同速率预算内确认收益。

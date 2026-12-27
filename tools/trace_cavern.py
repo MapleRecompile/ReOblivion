@@ -186,6 +186,7 @@ def main():
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--save-cavern',action='store_true',help='issue a fifth F5 after entering Natural Caverns')
     mode.add_argument('--from-cavern',action='store_true',help='Continue from the fifth F5')
+    mode.add_argument('--repeat',action='store_true',help='record a separate door demand comparison')
     parser.add_argument('--cache-checkpoint',action='store_true',help='retain verified fifth F5 privately')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
@@ -205,7 +206,7 @@ def main():
         if args.cache_checkpoint:
             dungeon_checkpoint(ROOT/'build/passage-cache',work,current['build']['wasmSha256'],current,cavern=True)
     if args.report:
-        suffix='-restore' if args.from_cavern else '-save' if args.save_cavern else ''
+        suffix='-restore' if args.from_cavern else '-save' if args.save_cavern else '-repeat' if args.repeat else ''
         (REPORT/f'passage-cavern{suffix}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
 

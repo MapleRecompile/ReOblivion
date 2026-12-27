@@ -1,0 +1,66 @@
+"""Replay a second verified door trace against an earlier one, without fetching or writing packs."""
+from collections import Counter
+from functools import cache
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+
+from tools.analyze.pe import REPORT, ROOT, require
+from tools.pack.assets import PAGE, PROFILE, encode, open_source, selected
+from tools.trace_cavern import door_ranges
+
+
+def pages(report):
+    require(report['travel']['door']=='0x000381B8' and report['travel']['cell']=='0x000380BD',
+            'wrong transition')
+    build=dict(pageReuse=dict(pageBytes=report['logicalDemand']['pageBytes']),cavern=report)
+    runs=door_ranges(build,report['doorPages'])
+    return [(name,i) for name,start,count in runs for i in range(start,start+count)]
+
+
+def compare(source,first,second):
+    previous,current=pages(first),pages(second)
+    names={name for name,_ in previous+current}
+    lock=json.loads((ROOT/'profiles'/PROFILE/'inputs.lock.json').read_bytes())
+    assets={name.casefold():(name,item) for name,item in selected(source,lock) if name.casefold() in names}
+    for name,item in assets.values():
+        digest=hashlib.sha256()
+        for offset in range(0,item['bytes'],4<<20):
+            digest.update(source.read_at(name,offset,4<<20))
+        require(digest.hexdigest()==item['sha256'],'door archive hash mismatch')
+
+    @cache
+    def size(name,page):
+        data=source.read_at(assets[name][0],page*PAGE,PAGE)
+        return hashlib.sha256(data).hexdigest(),len(encode(data)[1])
+
+    def unique(sequence):
+        return dict(size(*row) for row in sequence)
+
+    # An adjacent reader starts at the same predicted first page but
+    # continues linearly in that archive instead of following past jumps.
+    name,start=previous[0]
+    linear=[(name,start+i) for i in range(64) if (start+i)*PAGE<assets[name][1]['bytes']]
+    train,demand,adjacent=map(unique,[previous,current,linear])
+    geometry=unique((name,page) for name,page in previous
+                    if name in ('data/oblivion - meshes.bsa','data/oblivion - textures - compressed.bsa'))
+    data=dict(demand=list(demand.items()),previous=list(train.items()),adjacent=list(adjacent.items()),
+              geometry=list(geometry.items()))
+    run=subprocess.run(['node','tools/perf/door_pacing.mjs'],cwd=ROOT,input=json.dumps(data),
+                       text=True,stdout=subprocess.PIPE,check=True,timeout=20)
+    return dict(mode='Offline page service model, no HTTP, no merged reads, index assumed resident',
+                door=first['travel']['door'],cell=first['travel']['cell'],
+                sourceWasm=[r['wasmSha256'] for r in (first,second)],
+                keyDown=[r['travel']['down'] for r in (first,second)],
+                observedPages=[len(previous),len(current)],commonPages=len(set(previous)&set(current)),
+                archivePages=dict(Counter(name for name,_ in current)),uniquePages=len(demand),
+                encodedBytes=sum(demand.values()),trials=json.loads(run.stdout))
+
+
+if __name__=='__main__':
+    reports=[json.loads((REPORT/f'passage-cavern{suffix}-local.json').read_bytes()) for suffix in ('-save','-repeat')]
+    with open_source(Path(os.environ['REOBLIVION_IMAGE']),image=True) as source:
+        report=compare(source,*reports)
+    print(json.dumps(report,indent=2))
