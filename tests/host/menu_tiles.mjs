@@ -197,3 +197,25 @@ edit(special+8,'r',1);
 assert.equal(mem.getUint8(editor),0);
 edit(120,'r',1,false);
 console.log('translated name entry, navigation, backspace, delete and focus checks passed');
+
+// Resolve the menu from the live table and let the guest RTTI cast and
+// InterfaceManager consume the answer. Only the second button closes it.
+const interfaceManager=session+1024,roots=interfaceManager+512;
+put(0xae14f0,interfaceManager);
+put(0xabee6c,roots);
+mem.setUint16(0xabee72,51,true);
+put(root+0x44,hud);
+for (const table of [0,0xa2952c,0xa29ab4]) for (const reply of [0,1,2,3,255]) {
+  put(roots+(1036-1001)*4,table?root:0);
+  fields[0]=table;
+  mem.setUint8(interfaceManager+0xb0,reply);
+  w.enter(0x5b4730);
+  const sp=regs[4];
+  let status=0;
+  for (let i=0;i<1024 && !status && w.pc()!==0x5b4140;i++) status=w.run(1);
+  const valid=table===0xa29ab4;
+  assert.equal(mem.getUint8(interfaceManager+0xb0),valid?255:reply,w.pc().toString(16));
+  if (valid && reply===2) assert.deepEqual([w.pc(),regs[4],status],[0x5b4140,sp,0]);
+  else assert.deepEqual([regs[4],status],[sp+4,1]);
+}
+console.log('translated race confirmation, missing menu and wrong-class replies passed');

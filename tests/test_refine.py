@@ -2239,19 +2239,23 @@ class Evidence(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_new_game_message(self):
-        from tools.export.refine import new_game_message
+        from tools.export.refine import new_game_message, verify_race_reply
         image,_,_=pe.load()
         spans=[(0x1a80be,0x1a80cb),(0x16d0cc,0x16d0d1),(0x1ae0bb,0x1ae0c9),
-               (0x1ae1fb,0x1ae206),(0x1adbc4,0x1adbcd),(0x1ae4b6,0x1ae4cc)]
+               (0x1ae1fb,0x1ae206),(0x1adbc4,0x1adbcd),(0x1ae4b6,0x1ae4cc),
+               (0x1bd89f,0x1bd8a8),(0x1be080,0x1be090),(0x1be116,0x1be123),(0x1b4730,0x1b4772)]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             out=[]
             new_game_message(im,SimpleNamespace(add=lambda r,*_:out.append(r)),
                              original_instructions(im,starts,mapping))
+            verify_race_reply(im,original_instructions(im,starts,mapping))
             return out
-        self.assertEqual(verify(image),[0x1a7940])
-        for at in (0x1a80bf,0x1a80c1,0x16d0cd,0x1ae0c8,0x1ae205,0x1adbc9,0x1ae4bd,0x1ae4c3):
+        self.assertEqual(verify(image),[0x1a7940,0x1b4730])
+        for at in (0x1bd8a1,0x1bd8a5,0x1be083,0x1be08b,0x1be117,0x1be119,0x1be11f,
+                   0x1b4731,0x1b4736,0x1b4744,0x1b4749,0x1b4758,0x1b4764,0x1b4769,
+                   0x1b476b,0x1b476d,0x1b4771,0x6be901,0x6b5a35,0x1a80bf,0x1a80c1,0x16d0cd,0x1ae0c8,0x1ae205,0x1adbc9,0x1ae4bd,0x1ae4c3):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

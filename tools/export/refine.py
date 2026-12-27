@@ -805,6 +805,24 @@ def new_game_message(image,graph,ins):
             ins(0x1ae4c1)==('mov','byte ptr [eax + 0xb0], cl') and
             ins(0x1ae4c7)==('call','0x5adbf0'),'bad message button result')
     graph.add(0x1a7940,'new-game-message',0x1a80c0)
+    require(ins(0x1bd89f)==('cmp','ebp, 0x5a') and ins(0x1bd8a2)==('jne','0x5bd7e2') and
+            ins(0x1be080)==('test','eax, eax') and ins(0x1be082)==('je','0x5be13b') and
+            ins(0x1be088)==('test','bl, bl') and ins(0x1be08a)==('jne','0x5be13b') and
+            ins(0x1be116)==('push','1') and ins(0x1be118)==('push','0x5b4730') and
+            ins(0x1be11d)==('push','esi') and ins(0x1be11e)==('call','0x56d020'),
+            'bad race confirmation dialog')
+    graph.add(0x1b4730,'race-message',0x1be118)
+
+
+def verify_race_reply(image,ins):
+    require(ins(0x1b4730)==('push','0x40c') and ins(0x1b4735)==('call','0x57cf10') and
+            ins(0x1b473f)==('je','0x5b4771') and ins(0x1b4743)==('push','0xabe8f8') and
+            ins(0x1b4748)==('push','0xab5a2c') and ins(0x1b4751)==('call','0x57cb90') and
+            ins(0x1b4757)==('call','0x96183e') and ins(0x1b4761)==('je','0x5b4771') and
+            ins(0x1b4763)==('call','0x56d100') and ins(0x1b4768)==('cmp','al, 2') and
+            ins(0x1b476a)==('jne','0x5b4771') and ins(0x1b476c)==('jmp','0x5b4140') and
+            ins(0x1b4771)==('ret','') and image.data[0x6be900:0x6be912]==b'.?AVRaceSexMenu@@\0' and
+            image.data[0x6b5a34:0x6b5a3f]==b'.?AVMenu@@\0','bad race confirmation callback')
 
 
 def gameplay_actions(image,graph,ins):
@@ -1948,6 +1966,7 @@ def extend(image,mapping,seeds):
     if menus:
         new_game_message(image,g,extended_instructions(image,g,ins))
         g.walk()
+        verify_race_reply(image,extended_instructions(image,g,ins))
     for kind,check in dispatch_checks.items():
         if kind not in dispatch_rows:
             continue

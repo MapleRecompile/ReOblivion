@@ -862,6 +862,7 @@
     "mouseCallRva": "0x00175ABD",
     "pressCallRva": "0x00175C26",
     "pressEvidence": "00575BF3 checks InterfaceManager tile and menu, then owner +0x24 equals 1. Slot +8 receives ID and tile on mouse down, slot +0x20 receives the same arguments while held.",
+    "confirmationEvidence": "RaceSexMenu click ID 90 checks its text and calls the MessageMenu builder at 005BE11E with origin 1 and callback 005B4730. The callback checks the live menu class and transfers to 005B4140 only for reply 2.",
     "characterCallRva": "0x00176980",
     "characterEvidence": "00576972 finds the focused tile owner. Slot +0x30 receives EDI and returns handled in AL. Menu 1036 checks editor +0x8EC before sending the character to 005750E0. Slot +12 uses tile ID 10 to enter editing.",
     "messageEvidence": "MainMenu ID 3 passes callback 005A7940 and button origin 1 to MessageMenu. It returns base + tile ID - 4 in InterfaceManager +0xB0 and transfers the callback from +0x5C to +0xB4 on destruction.",
