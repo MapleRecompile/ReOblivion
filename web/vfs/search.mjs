@@ -71,9 +71,11 @@ export function fileSearch(guest,{mount,pluginPlan,saves}={}) {
       check(arg,n+1);
       let path=String.fromCharCode(...bytes.subarray(0,n)).replaceAll('\\','/').toLowerCase();
       if (!stat && path===saveSearch) return begin(saves?.list()??[]);
-      if (stat && saveLeaf(path)) {
+      if (saveLeaf(path)) {
         const row=saves?.stat(path);
         if (!row) return fail(2);
+        // The save comparator queries each exact path for its FILETIME.
+        if (!stat) return begin([row]);
         check(out,36);
         guest.set(attributes(row,36),out);
         return {eax:1};

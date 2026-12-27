@@ -113,6 +113,16 @@ test('original autosave open flags, seek and metadata share one isolated player 
   assert.equal(close(failed).error,112);
   assert.equal(saves.read(path)[7],99);
   assert.equal(stats().handles,0);
+  setPath(path.toUpperCase());
+  const exact=search.call('FindFirstFileA',[p,info]).eax;
+  assert.notEqual(exact,0xffffffff);
+  assert.equal(view.getBigUint64(info+20,true),116444736123450000n);
+  assert.equal(bits(info+32),sample.length);
+  assert.equal(search.call('FindNextFileA',[exact,info]).error,18);
+  assert.equal(search.call('FindClose',[exact]).eax,1);
+  setPath(saveDir+'\\missing.ess');
+  assert.deepEqual(search.call('FindFirstFileA',[p,info]),{eax:0xffffffff,error:2});
+  assert.equal(search.count(),0);
   setPath(saveDir+'\\*.ess');
   const cursor=search.call('FindFirstFileA',[p,info]).eax;
   assert.equal(bits(info+32),sample.length);
