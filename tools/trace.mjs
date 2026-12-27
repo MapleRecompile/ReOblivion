@@ -103,6 +103,12 @@ const sampler=profileScene?(await import('./perf/scene_blocks.mjs')).sceneBlocks
 let sampling,sceneCalls;
 const driver=profileScene?{...w,run:n=>sampling?sampler.run(n):newGame.driver.run(n)}:newGame?.driver??w;
 const runtime=createRuntime(driver,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true,cube:process.argv.includes('--trace-cubes')}:undefined});
+let tableProbe;
+if (process.argv.includes('--scan-vtables')) {
+  const {liveTables}=await import('./analyze/live_tables.mjs');
+  const audit=JSON.parse(await readFile(new URL('../analysis/tes4-1.0.228-cb6aa2fb/aot-gaps.json',import.meta.url)));
+  tableProbe=liveTables(runtime,audit,build.wasmSha256);
+}
 if (forms || process.argv.includes('--mock-renderer')) {
   const pairs=[];
   if (traceScene) for (const name of ['program-pair','scene-pass-pair']) {
@@ -282,6 +288,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
       pages.present();
       if (followScene && frame.simulated?.backBuffer) {
         const index=build.sceneSwaps=(build.sceneSwaps??0)+1;
+        if (tableProbe && [1,60,100].includes(index)) tableProbe.sample('scene-'+index);
         if (race) {
           newGame.scenePresent(runtime,index);
           if (index===(traceDone?120:24)) return {pending:traceDone?'race done collected':'race input collected'};
@@ -403,6 +410,7 @@ for (let slice=0;slice<sliceLimit;slice++) {
     sliceLimit=slice+1+75000;
     build.startPresent=build.presents;
     initialCalls=runtime.stats().calls;
+    tableProbe?.sample('menu');
     pages.startDemand();
     newGame.continueRun({noWorldFX});
   }
@@ -411,6 +419,10 @@ for (let slice=0;slice<sliceLimit;slice++) {
   await new Promise(resolve=>setImmediate(resolve));
 }
 mark('stop');
+if (tableProbe) {
+  tableProbe.sample('stop');
+  build.liveTables=tableProbe.summary();
+}
 if (initialCalls) build.loadingCalls=hostCalls(initialCalls,runtime.stats().calls);
 if (forms) {
   build.pageReuse=pages.snapshot();

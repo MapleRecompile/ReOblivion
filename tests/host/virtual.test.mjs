@@ -182,3 +182,28 @@ test('graphics reservations grow down around live regions and cannot be released
   assert.equal(vm.stats().committed,0x18000);
   assert.equal(virtualMemory(guest,layout).reserveBacking(page),undefined);
 });
+
+test('diagnostic walk omits inaccessible, uncommitted, freed and graphics pages',()=>{
+  const guest=new Uint8Array(0x90000);
+  const vm=virtualMemory(guest,{...layout,regions:{...layout.regions,
+    largeVirtual:{startVA:0x60000,endVA:0x90000}}});
+  const walk=()=>{
+    const spans=[];
+    vm.visitCommitted((...span)=>spans.push(span));
+    return spans;
+  };
+  const gpu=vm.reserveBacking(page);
+  assert.ok(gpu);
+  const alloc=(addr,n,type,access)=>vm.call('VirtualAlloc',[addr,n,type,access]).eax;
+  assert.equal(alloc(start,65536,0x2000,4),start);
+  assert.deepEqual(walk(),[]);
+  assert.equal(alloc(start,4*page,0x1000,2),start);
+  assert.equal(alloc(start+page,page,0x1000,1),start+page);
+  assert.equal(alloc(start+65536,page,0x3000,4),start+65536);
+  assert.deepEqual(walk(),[[start,page,true],[start+2*page,2*page,false],[start+65536,page,true]]);
+  vm.call('VirtualFree',[start,0,0x8000]);
+  assert.deepEqual(walk(),[[start+65536,page,true]]);
+  vm.call('VirtualFree',[start+65536,page,0x4000]);
+  assert.deepEqual(walk(),[]);
+  gpu.dispose();
+});

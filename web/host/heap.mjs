@@ -120,5 +120,11 @@ export function guestHeaps(memory, { startVA, endVA }) {
       release(ptr,length);
     }};
   }
-  return { call,reserve,words:name=>signatures.get(name),stats:()=>({used,peak,heaps:heaps.size,freeRuns:free.length}) };
+  // Suspended-guest diagnostics only. Exclude free ranges, alignment
+  // padding, handles and the separate graphics reservations.
+  function visitAllocations(visit) {
+    for (const heap of heaps.values())
+      for (const [address,block] of heap) visit(address,block.size);
+  }
+  return { call,reserve,visitAllocations,words:name=>signatures.get(name),stats:()=>({used,peak,heaps:heaps.size,freeRuns:free.length}) };
 }

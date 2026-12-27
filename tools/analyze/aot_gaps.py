@@ -284,6 +284,37 @@ def audit(image,rows,stops,host,traces=(),focus=()):
                 imports=host,stops=known_stops,indirect=indirect)
 
 
+def observed_tables(report,traces):
+    """Intersect runtime hints with the current audit. Never promote an entry."""
+    digest=report['imports']['wasmSha256']
+    hits=defaultdict(list)
+    targets=defaultdict(set)
+    for trace in traces:
+        source=trace.get('build',trace)
+        if source.get('wasmSha256')!=digest:
+            continue
+        for key in ('liveTables','newGame','resume'):
+            sample=source.get(key)
+            if not isinstance(sample,dict):
+                continue
+            for row in sample.get('rows',[]):
+                hits[row['table']].extend(row['hits'])
+                targets[row['table']].update(row['targets'])
+    ranked=[]
+    for table in report['vtables']:
+        samples=hits.get(table['table'])
+        if not samples:
+            continue
+        missing=[e for e in table['missing'] if e['target'] in targets[table['table']]]
+        if not missing:
+            continue
+        ranked.append(dict(table=table['table'],samples=len(samples),
+                           headSamples=sum(bool(s['head']) for s in samples),
+                           stores=table['stores'],missing=missing))
+    ranked.sort(key=lambda r:(-r['headSamples'],-r['samples'],r['table']))
+    return ranked
+
+
 def preflight(image,rows,report):
     """Dry-run each missing switch independently, without mutating the export."""
     from tools.analyze.cfg import Graph, INTERIOR, TABLE
@@ -479,6 +510,8 @@ def main():
     pe.require(host['wasmSha256']==objects['wasm']['sha256'],'wrong Wasm digest')
     traces=[json.loads(path.read_bytes()) for path in args.trace]
     report=audit(image,rows,stops,host,traces,args.focus)
+    if traces:
+        report['observedTables']=observed_tables(report,traces)
     if args.preflight or args.closure:
         preflight(image,rows,report)
     if args.virtual:
@@ -504,6 +537,11 @@ def main():
     brief['unboundWithSites']=[r['symbol'] for r in host['unbound'] if r['sites']]
     if args.virtual:
         brief['virtualReview']=[t['target'] for t in report['virtualPreflight'] if t['result']=='review-rtti']
+    if report.get('observedTables'):
+        brief['observedTables']=report['observedTables'][:8]
+        for row in brief['observedTables']:
+            print(row['table'],'samples',row['samples'],'at allocation start',row['headSamples'],
+                  'missing slots',len(row['missing']))
     if args.report:
         (pe.REPORT/'aot-gaps.json').write_text(json.dumps(brief,indent=2)+'\n')
     print(json.dumps(brief['totals']))

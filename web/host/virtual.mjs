@@ -188,6 +188,17 @@ export function virtualMemory(guest, layout) {
     }
   }
 
+  // Inspect only readable, committed guest spans. Preserve reservation
+  // boundaries and distinguish an interior span after a hole.
+  function visitCommitted(visit) {
+    for (let i=0;i<pages;) {
+      const entry=owners[i];
+      if (access[i]<2 || !entry || entry.backing) {i++;continue;}
+      const first=i++;
+      while (owners[i]===entry && access[i]>=2) i++;
+      visit(va(first),(i-first)*PAGE,va(first)===entry.base);
+    }
+  }
   const handlers = { VirtualAlloc: allocate, VirtualFree: free, VirtualProtect: protect, VirtualQuery: query };
   function call(name, args) {
     if (!signatures.has(name)) return { pending: 'unsupported virtual memory call' };
@@ -196,7 +207,7 @@ export function virtualMemory(guest, layout) {
     return handlers[name](args);
   }
   return {
-    words: name => signatures.get(name), call, writable, reserveBacking,
+    words: name => signatures.get(name), call, writable, reserveBacking, visitCommitted,
     stats: () => ({ capacity, reserved, committed, free: capacity - reserved,
       peakReserved, peakCommitted, allocations })
   };

@@ -1,16 +1,19 @@
 """Run two fresh Wasm guests and discard the temporary private save database."""
+import argparse
 import json
 import os
 import subprocess
 from tempfile import TemporaryDirectory
 
-from tools.analyze.pe import ROOT, require
+from tools.analyze.pe import ROOT, PROFILE, require
 
 
-def run(directory,resume):
+def run(directory,resume,scan=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--unregistered-graph','--trace-new-game','--no-world-fx',
          '--trace-scene','--link-scene','--follow-scene','--trace-done','--trace-cubes']
+    if scan:
+        cmd.append('--scan-vtables')
     if resume:
         cmd.append('--trace-continue')
     env=dict(os.environ,REOBLIVION_SAVE_PROBE=directory)
@@ -48,10 +51,37 @@ def check(first,second):
     print(f'Continue read all {end} bytes. World state still requires independent validation.')
 
 
+def record_tables(trace,previous=None,folder=ROOT/'analysis'/PROFILE):
+    build,stop=trace['build'],trace['stop']
+    digest=build['wasmSha256']
+    data=build['liveTables']
+    name='resume' if previous else 'newGame'
+    result=previous or {'wasmSha256':digest}
+    require(result['wasmSha256']==digest,'mixed live table builds')
+    result[name]=data
+    print(f"{name}: {data['seenTargets']} candidate targets, {data['headTargets']} at allocation starts")
+    # Keep usable evidence even if the following acceptance check fails.
+    # Never persist the full stack, guest paths or player data.
+    if stop['reason']=='unmapped':
+        event=dict(reason='unmapped',pc=stop['pc'],
+                   candidates=[{'base':row['base']} for row in stop.get('candidates',[])])
+        result['stop']=event
+        result['stack']=trace.get('stack',[])[:1]
+    (folder/'live-tables.json').write_text(json.dumps(result,indent=2)+'\n')
+    return result
+
+
 if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--scan-vtables',action='store_true',help='rank static AOT candidates observed in live heap allocations')
+    args=cli.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to an absolute image path')
     with TemporaryDirectory(prefix='reoblivion-restart-') as work:
-        first=run(work,False)
+        first=run(work,False,args.scan_vtables)
+        if args.scan_vtables:
+            evidence=record_tables(first)
         require(first['stop']['reason']=='race done collected','did not reach the autosave checkpoint')
-        second=run(work,True)
+        second=run(work,True,args.scan_vtables)
+        if args.scan_vtables:
+            record_tables(second,evidence)
         check(first,second)
