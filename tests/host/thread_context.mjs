@@ -74,3 +74,29 @@ assert.equal(w.thread_prepare(1,entry,0),child);
 assert.equal(get(sp-4),0);
 assert.equal(get(sp+4),0);
 console.log('Thread thunk, initial wait, full context round trip, pending query and slot reuse verified');
+
+const filter=new Uint8Array(w.memory.buffer,w.watch_filter(),4096);
+const start=0x8be555,camera=object+0x800;
+function startWatch() {
+  w.enter(start);
+  regs[6]=camera;
+  put(camera+0x280,0);
+}
+filter[0x560]=1;
+startWatch();
+assert.equal(w.run_watched(12),0);
+assert.equal(w.watch_left(),11);
+assert.equal(w.pc(),0x8be560);
+assert.equal(w.run_watched(1),0);
+assert.equal(w.watch_left(),0);
+assert.equal(w.pc(),0x8be567);
+const snapshot=cpu.slice();
+startWatch();
+assert.equal(w.run(2),0);
+assert.deepEqual(cpu,snapshot);
+w.enter(0x74b960);
+regs[6]=object;
+assert.equal(w.run_watched(7),6);
+assert.equal(w.pc(),0x74b96c);
+assert.equal(w.watch_left(),6);
+console.log('filtered Wasm scan preserves CPU, exact budget and RDTSC stop');

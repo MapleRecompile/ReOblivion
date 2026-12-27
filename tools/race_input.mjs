@@ -99,5 +99,6 @@ export function raceRoute(w,heap,done=false) {
     if (n===20) rt.receiveInput({type:'keyup',code:'KeyR'});
     if (n===22) watch.enable(false);
   }
-  return {draw,present,visit,result};
+  const sites=[0x5b4768,0x5b4140,0x5b419d,0x5ae470,0x5b4986,0x5bd760,0x5b4990,0x5b4060,0x5b4780];
+  return {draw,present,visit,result,sites};
 }

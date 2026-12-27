@@ -27,7 +27,7 @@ export function newGameRoute(w,heap,race) {
       throw Error('unexpected New Game transition '+JSON.stringify(result));
     Object.assign(result,{clicks:main.length,entry:pc,caller:get(r[4]),waveUnavailable:wave.opens});
     return true;
-  });
+  },[0x5ae470,0x5a7947,0x51e6e0,...(race?.sites??[])]);
   const clicks=[[6,11,-168,138],[25,29,168,-114],[54,58,-168,114],[76,80,168,-138]];
   function present(rt,n,draws) {
     if (n===25 || n===76 || n===54) {

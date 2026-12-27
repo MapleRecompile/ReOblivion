@@ -1,16 +1,23 @@
 import {menuSnapshot} from './hud_snapshot.mjs';
 
-// Diagnostic driver only. Use single-block slices inside the original run
-// budget while the mouse is active. Do not change the scheduling boundary.
-export function watchMenu(w,visit) {
+// Diagnostic driver only. A caller that supplies all callback addresses
+// can scan blocks inside Wasm without crossing the scheduling boundary.
+export function watchMenu(w,visit,sites) {
   const guest=new DataView(w.memory.buffer,w.guest(),w.capacity());
   const regs=new Uint32Array(w.memory.buffer,w.regs(),8);
   const get=p=>guest.getUint32(p,true);
   const events=[];
   let active=false;
+  const filtered=!!w.run_watched && (!visit || Array.isArray(sites));
+  if (filtered) {
+    const flags=new Uint8Array(w.memory.buffer,w.watch_filter(),4096);
+    flags.fill(0);
+    for (const pc of [0x5af330,0x5a8050,0x5aefb0,0x596170,0x5aee00,...(sites??[])])
+      flags[pc&4095]=1;
+  }
   function run(budget) {
     if (!active) return w.run(budget);
-    for (let i=0;i<budget;i++) {
+    while (budget>0) {
       const pc=w.pc()>>>0;
       if (visit?.(pc,regs,get)) return 0;
       if (pc===0x5af330 || pc===0x5a8050 || pc===0x5aefb0 || pc===0x596170 || pc===0x5aee00) {
@@ -25,8 +32,9 @@ export function watchMenu(w,visit) {
         events.push(row);
         if (events.length>32) throw Error('too many menu events');
       }
-      const status=w.run(1);
+      const status=filtered?w.run_watched(budget):w.run(1);
       if (status) return status;
+      budget=filtered?w.watch_left():budget-1;
     }
     return 0;
   }

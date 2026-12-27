@@ -54,3 +54,21 @@ uint32_t thread_retire(uint32_t slot) {
     contexts[slot] = {};
     return 1;
 }
+
+// Diagnostic only. Keep run() unchanged for ordinary game execution.
+// A low-bit collision just causes another JS-side exact PC check.
+uint32_t run(uint32_t budget);
+static uint8_t pc_filter[4096];
+static uint32_t watched_left;
+uint8_t *watch_filter() { return pc_filter; }
+uint32_t watch_left() { return watched_left; }
+uint32_t run_watched(uint32_t budget) {
+    uint32_t status = Budget;
+    while (budget) {
+        --budget;
+        status = run(1);
+        if (status != Budget || pc_filter[cpu.eip & 4095u]) break;
+    }
+    watched_left = budget;
+    return status;
+}

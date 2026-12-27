@@ -108,3 +108,26 @@ test('New Game requires the matching dialog, tile, ordered replies and native ca
   assert.equal(exercise().entry,0x51e6e0);
   for (const fault of ['reply','caller','flag']) assert.throws(()=>exercise(fault),/unexpected New Game transition/);
 });
+
+test('filtered callback tracking tolerates alias PCs and preserves the remaining budget',()=>{
+  const w=guest(),pcs=[0x40ab34,0x402222,0x401234,0x402234,0x411234,0x601234];
+  let i=0,left;
+  w.pc=()=>pcs[i];
+  w.watch_filter=()=>0x10000;
+  const flags=new Uint8Array(w.memory.buffer,w.watch_filter(),4096);
+  w.watch_left=()=>left;
+  w.run_watched=n=>{
+    do { i++; n--; } while (n && !flags[pcs[i]&4095]);
+    left=n;
+    return 0;
+  };
+  const visited=[];
+  const watch=watchMenu(w,pc=>{visited.push(pc);return pc===0x411234;},[0x411234]);
+  watch.enable(true);
+  assert.equal(watch.driver.run(3),0);
+  assert.equal(i,3);
+  assert.equal(watch.driver.run(2),0);
+  assert.equal(i,4);
+  assert.equal(left,1);
+  assert.deepEqual(visited,[pcs[0],pcs[2],pcs[3],pcs[4]]);
+});
