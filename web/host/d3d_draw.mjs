@@ -88,15 +88,17 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   // Do not validate unused samplers or replace a locked texture with diffuse.
   const nullStage=stage.get(2)===2 && !textures.bound(0);
   if (!nullStage && stage.get(65)!==1) return unsupported('texture cascade');
-  let image,repeat=false,mipFilter=0;
+  let image,repeat=false,mipFilter=0,filter;
   if (nullStage) {
     image=null;
   } else if (stage.get(1)===4 && stage.get(2)===2 && stage.get(3)===0 &&
       stage.get(4)===4 && stage.get(5)===2 && stage.get(6)===0) {
     if (stage.get(11) || stage.get(24) || stage.get(28)!==1 || render.get(128) ||
-        ![1,3].includes(sampler.get(1)) || sampler.get(2)!==sampler.get(1) || sampler.get(5)!==2 || sampler.get(6)!==2 ||
+        ![1,2,3].includes(sampler.get(1)) || ![1,2,3].includes(sampler.get(2)) ||
+        ![1,2].includes(sampler.get(5)) || ![1,2].includes(sampler.get(6)) ||
         sampler.get(7)>2 || sampler.get(8) || sampler.get(9) || sampler.get(11))
       return unsupported('texture coordinates or sampler');
+    filter={u:sampler.get(1),v:sampler.get(2),mag:sampler.get(5),min:sampler.get(6)};
     mipFilter=sampler.get(7);
     repeat=sampler.get(1)===1;
     image=textures.sample(0);
@@ -161,5 +163,5 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
   return target.drawIndexed({color,vertices:vb.gpu,indices:ib.gpu,indexSize,base,offset,start,primitives,
     scissor:state.drawScissor(),viewport:[...viewport.slice(0,4),...z],world,view:state.transform(2),
-    projection:state.transform(3),colored,normalOnly,strip,lighting,repeat,mipFilter,nullStage,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
+    projection:state.transform(3),colored,normalOnly,strip,lighting,repeat,mipFilter,filter,nullStage,image,diffuse,blend,cull,compare,mask,write:!!render.get(14)});
 }

@@ -111,9 +111,10 @@ export async function verifyDisplay() {
     }
     const mipDraws=[],blendPixels=[];
     const strips=await verifyStrips(device,target,output,mipDraws,blendPixels);
+    const filterPixels=await verifyFilters(device,target,output);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return {present:samples,strips,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
+    return {present:samples,strips,filterPixels,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
   } finally {
     output.destroy();
     target.close();
@@ -213,4 +214,42 @@ async function verifyStrips(device,target,output,mipDraws,blendPixels) {
     }
   } finally { vertices.destroy(); texture.destroy(); }
   return samples;
+}
+
+async function verifyFilters(device,target,output) {
+  const texture=device.createTexture({size:[2,2],format:'rgba8unorm',
+    usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+  device.queue.writeTexture({texture},new Uint32Array([0xff0000ff,0xff00ff00,0xffff0000,0xffffffff]),
+    {bytesPerRow:8},[2,2]);
+  async function ready(op) {
+    const status=op();
+    if (status?.pending!=='io') return status;
+    await status.ready;
+    return op();
+  }
+  const vertices=await ready(()=>target.createBuffer(false,80));
+  const indices=await ready(()=>target.createBuffer(true,8));
+  const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],pixels=[];
+  try {
+    indices.upload(0,new Uint8Array(new Uint16Array([0,1,2,3]).buffer));
+    const quad=[[-.8,.8],[-.8,-.8],[.8,.8],[.8,-.8]];
+    // Constant UV forces magnification. Mirror maps V=1.875 to 0.125.
+    vertices.upload(0,new Uint8Array(new Float32Array(
+      quad.flatMap(([x,y])=>[x,y,.5,1.375,1.875])).buffer));
+    for (const [u,v,mag] of [[1,2,1],[2,2,1],[1,3,1],[3,3,1],[1,3,2],[1,2,1]]) {
+      target.clear(7,0,1,0);
+      const status=await ready(()=>target.drawIndexed({vertices,indices,indexSize:2,strip:true,
+        offset:0,start:0,base:0,primitives:2,viewport:[0,0,800,600,0,1],
+        world:identity,view:identity,projection:identity,diffuse:[1,1,1,1],
+        image:{texture,lod:0},filter:{u,v,mag,min:1},cull:1,compare:8,mask:15,write:true}));
+      if (status!==0) throw Error('filter submission');
+      const encoder=device.createCommandEncoder();
+      encoder.copyTextureToBuffer({texture:target.colorTexture(),origin:[400,300]},{buffer:output},[1,1]);
+      device.queue.submit([encoder.finish()]);
+      await output.mapAsync(GPUMapMode.READ);
+      pixels.push(new DataView(output.getMappedRange()).getUint32(0,true));
+      output.unmap();
+    }
+  } finally {vertices.destroy();indices.destroy();texture.destroy();}
+  return pixels;
 }

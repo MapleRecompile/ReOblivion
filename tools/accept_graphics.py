@@ -50,6 +50,8 @@ def check(chrome, report):
     require(result['blendPixels'][:-1]==[0xffff00ff,0xff0000ff,0,0x00ff0000,0xffff00ff] and
             result['blendPixels'][-1] in (0xff7f00ff,0xff8000ff),
             'fixed blend factors or pipeline cache mismatch')
+    require(result['filterPixels']==[0xffff0000,0xff00ff00,0xff0000ff,0xffffffff,0xff4040ff,0xffff0000],
+            'fixed sampler addressing or filtering '+str(result['filterPixels']))
     strips = result['strips']
     require([r[:2] for r in strips] == [[n, m] for n in (2, 4) for m in (2, 0, 1, None)],
             'strip coverage')

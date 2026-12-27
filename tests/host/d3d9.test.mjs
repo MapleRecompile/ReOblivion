@@ -916,7 +916,16 @@ test('fixed texture sampling validates stage and lock state and restores evicted
   assert.equal(dev(65,0,image),0);
   assert.match(draw().pending,/cascade/);
   assert.equal(dev(67,1,1,1),0);
-  assert.match(draw().pending,/sampler/);
+  assert.equal(draw(),1);
+  assert.deepEqual(sampled.filter,{u:1,v:1,mag:1,min:1});
+  for (const [k,v] of [[1,2],[2,3],[5,1],[6,2]]) assert.equal(dev(69,0,k,v),0);
+  assert.equal(draw(),1);
+  assert.deepEqual(sampled.filter,{u:2,v:3,mag:1,min:2});
+  for (const [k,v] of [[1,4],[2,4],[5,3],[6,3]]) {
+    assert.equal(dev(69,0,k,v),0);
+    assert.match(draw().pending,/sampler/);
+    assert.equal(dev(69,0,k,1),0);
+  }
   for (const [k,v] of [[1,3],[2,3],[5,2],[6,2]]) assert.equal(dev(69,0,k,v),0);
   assert.equal(call(image,19,[0,out+16,0,0]),0);
   assert.equal(draw(),invalid);

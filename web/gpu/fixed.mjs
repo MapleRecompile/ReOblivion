@@ -53,9 +53,17 @@ export function fixedRenderer(device) {
   const pipelines=new Map(),renderViews=new WeakMap(),data=new Float32Array(92);
   const uniform=device.createBuffer({size:data.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   const module=device.createShaderModule({code});
-  const samplers=['nearest','linear'].flatMap(mipmapFilter=>
-    ['clamp-to-edge','repeat'].map(mode=>device.createSampler({
-      magFilter:'linear',minFilter:'linear',mipmapFilter,addressModeU:mode,addressModeV:mode})));
+  const samplers=new Map();
+  const address=[null,'repeat','mirror-repeat','clamp-to-edge'];
+  function sampler(filter,repeat,mip) {
+    const fallback=repeat?1:3;
+    const {u=fallback,v=fallback,min=2,mag=2}=filter??{};
+    const key=u|(v<<2)|(min<<4)|(mag<<6)|((mip===2)<<8);
+    if (!samplers.has(key)) samplers.set(key,device.createSampler({
+      addressModeU:address[u],addressModeV:address[v],minFilter:min===2?'linear':'nearest',
+      magFilter:mag===2?'linear':'nearest',mipmapFilter:mip===2?'linear':'nearest'}));
+    return samplers.get(key);
+  }
   function prepare({blend,cull,compare,mask,write,image,colored,normalOnly,strip,indexSize,color}) {
     const format=color?color.texture.format:'bgra8unorm';
     // Preserve the opaque alpha initialized by Clear for XRGB targets.
@@ -130,13 +138,14 @@ export function fixedRenderer(device) {
     pass.setBindGroup(0,row.bind);
     if (packet.image) {
       const {texture,lod}=packet.image;
+      const filtering=sampler(packet.filter,repeat,mipFilter);
       let cached=row.views.get(texture);
-      if (cached?.lod!==lod || cached.repeat!==repeat || cached.mipFilter!==mipFilter) {
+      if (cached?.lod!==lod || cached.filtering!==filtering || cached.mipFilter!==mipFilter) {
         // MIPFILTER=NONE restricts the view to the currently selected LOD.
         const view=texture.createView({baseMipLevel:lod,mipLevelCount:mipFilter?undefined:1});
         const group=device.createBindGroup({layout:row.pipeline.getBindGroupLayout(1),
-          entries:[{binding:0,resource:view},{binding:1,resource:samplers[+repeat+(mipFilter===2?2:0)]}]});
-        cached={group,lod,repeat,mipFilter};
+          entries:[{binding:0,resource:view},{binding:1,resource:filtering}]});
+        cached={group,lod,filtering,mipFilter};
         row.views.set(texture,cached);
       }
       pass.setBindGroup(1,cached.group);
