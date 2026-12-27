@@ -4,12 +4,15 @@ import {gpuTexture} from './texture.mjs';
 
 // A single implicit DISCARD back buffer. Canvas textures are only borrowed
 // during Present. Keep the render target alive across JS event-loop turns.
-export function display(device,canvas) {
+export function display(device,canvas,{batch=true}={}) {
   const context=canvas.getContext('webgpu');
   if (!context) throw Error('no WebGPU canvas');
   const format='bgra8unorm', depthFormat='depth24plus-stencil8';
   let current,stage,fixed,programs,lost=false;
   const allocations=new Map();
+  // Preserve queue order when the guest mutates a resource that is still
+  // referenced by an unsubmitted render pass.
+  const flush=resource=>programs?.flush(resource);
   const release=row=>{row?.color?.destroy();row?.depth?.destroy();};
   device.lost.then(()=>{lost=true;});
   const configure=(width,height)=>{
@@ -58,11 +61,13 @@ export function display(device,canvas) {
       if (current) configure(current.width,current.height);
       throw e;
     }
+    flush();
     release(current);
     current=candidate;
     return 0;
   }
   function clear(flags,argb,z,stencil,color) {
+    flush();
     const desc={colorAttachments:[]};
     if (flags&1) {
       const view=color?color.texture.createView({baseMipLevel:color.mip,mipLevelCount:1}):current.rtv;
@@ -79,6 +84,7 @@ export function display(device,canvas) {
     return 0;
   }
   function present() {
+    flush();
     const encoder=device.createCommandEncoder();
     encoder.copyTextureToTexture({texture:current.color},{texture:context.getCurrentTexture()},
       [current.width,current.height]);
@@ -89,15 +95,15 @@ export function display(device,canvas) {
   // until both resolve. Calls retried after a yield claim the allocation once.
   function createRenderTexture(layout) {
     const key=[layout.width,layout.height,layout.format,layout.levels.length].join('/');
-    return acquire(key,()=>gpuTexture(device,layout,true));
+    return acquire(key,()=>gpuTexture(device,layout,true,flush));
   }
   function createBuffer(indices,size) {
     if (size>device.limits.maxBufferSize) return null;
     return acquire((indices?'ib/':'vb/')+size,()=>{
       const usage=indices?GPUBufferUsage.INDEX:GPUBufferUsage.VERTEX;
       const buffer=device.createBuffer({size,usage:usage|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});
-      return {buffer,upload:(offset,data)=>device.queue.writeBuffer(buffer,offset,data),
-        destroy:()=>buffer.destroy()};
+      return {buffer,upload(offset,data){flush(buffer);device.queue.writeBuffer(buffer,offset,data);},
+        destroy(){flush(buffer);buffer.destroy();}};
     });
   }
   function acquire(key,allocate) {
@@ -126,6 +132,7 @@ export function display(device,canvas) {
     return row.gpu;
   }
   function drawIndexed(packet,query) {
+    flush();
     fixed??=fixedRenderer(device);
     return fixed.draw(current,packet,query);
   }
@@ -140,7 +147,7 @@ export function display(device,canvas) {
     context.unconfigure();
   }
   return {resize,clear,present,close,drawIndexed,drawProgrammable(packet) {
-    programs??=programRenderer(device);
+    programs??=programRenderer(device,{batch});
     return programs.draw(current,this.shaders.translator,packet);
-  },programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout)};
+  },flush,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
 }

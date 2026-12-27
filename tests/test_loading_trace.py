@@ -627,6 +627,30 @@ class LoadingTraceTests(unittest.TestCase):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 verify(rows[:-1]+[dict(rows[-1],**bad)])
 
+    def test_batched_scene_streamed(self):
+        report=recorded('scene-batched-12')
+        reference=recorded('scene-frames-12')
+        frame=report['menuFrame']
+        self.assertEqual(report['engine'],reference['engine'])
+        check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=531,
+                       present_scene=True,scene_frames=12)
+        scene=frame['scene']
+        check_pending_reads(frame['loading'],scene)
+        check_loading_samples(frame['loading'],runtime=True)
+        baseline=reference['menuFrame']['scene']
+        self.assertEqual(scene['extra']['programs'],baseline['extra']['programs'])
+        self.assertEqual(scene['back']['inputs'],baseline['back']['inputs'])
+        rows=scene['sequence']['rows']
+        for row,ref in zip(rows,baseline['sequence']['rows']):
+            self.assertEqual(row['programs']['draws'],ref['programs']['draws'])
+            self.assertEqual(row['checked'],ref['checked'])
+        self.assertTrue(all(row['changed'] for row in rows[1:]))
+        stats=rows[-1]['programs']
+        self.assertLess(stats['submissions'],stats['draws']//5)
+        self.assertLess(stats['uploads'],stats['writes']//5)
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        self.assertLessEqual(report['maxRange'],128*1024)
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

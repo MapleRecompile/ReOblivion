@@ -111,8 +111,8 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
   // D9WG reserves both constant banks even for a texture-only pixel shader.
   // Auto layout omits statically unused bindings, rejecting that bind group.
   const entries=[
-    {binding:0,visibility:GPUShaderStage.VERTEX,buffer:{type:'uniform'}},
-    {binding:1,visibility:GPUShaderStage.FRAGMENT,buffer:{type:'uniform'}}
+    {binding:0,visibility:GPUShaderStage.VERTEX,buffer:{type:'uniform',hasDynamicOffset:!!state.batch}},
+    {binding:1,visibility:GPUShaderStage.FRAGMENT,buffer:{type:'uniform',hasDynamicOffset:!!state.batch}}
   ];
   for (const s of p.samplers) {
     entries.push({binding:s.textureBinding,visibility:GPUShaderStage.FRAGMENT,texture:{viewDimension:s.type}},
@@ -133,7 +133,7 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
   return {pipeline,layout};
 }
 
-export function programRenderer(device) {
+export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   const pipelines=new Map(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
   const variants=new WeakMap();
   function alphaVariant(translator,ps) {
@@ -148,13 +148,35 @@ export function programRenderer(device) {
     if (!ids.has(row)) ids.set(row,++next);
     return ids.get(row);
   }
-  const uniforms=['vs','ps'].map(()=>device.createBuffer({
-    size:8192,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}));
+  const usage=GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST;
+  const arena=batch?device.createBuffer({size:capacity,usage}):null;
+  const uniforms=batch?[arena,arena]:[0,1].map(()=>device.createBuffer({size:8192,usage}));
+  const staging=batch?new Uint8Array(capacity):null;
+  const offsets=new Uint32Array(2);
+  const alignment=device.limits?.minUniformBufferOffsetAlignment??256;
+  const aligned=n=>Math.ceil(n/alignment)*alignment;
+  let cursor=0,uploaded=0,open;
+  const used=new Set();
   // The GPU buffers are shared by all pipelines, so a per-pipeline
   // dirty flag would reuse stale values on an A -> B -> A switch.
   const previous=uniforms.map(()=>new Uint32Array(2048));
   const lengths=[0,0];
   const stats={draws:0,writes:0,bytes:0,avoidedBytes:0,groups:0};
+  if (batch) Object.assign(stats,{submissions:0,uploads:0,uploadBytes:0});
+  function flush(resource) {
+    if (!open || (resource && !used.has(resource))) return;
+    open.pass.end();
+    if (cursor!==uploaded) {
+      device.queue.writeBuffer(arena,uploaded,staging,uploaded,cursor-uploaded);
+      stats.uploads++;
+      stats.uploadBytes+=cursor-uploaded;
+      uploaded=cursor;
+    }
+    device.queue.submit([open.enc.finish()]);
+    if (batch) stats.submissions++;
+    open=undefined;
+    used.clear();
+  }
   function uniform(row,binding,stage,bank,w,h,alphaTest) {
     const ref=stage.result.reflection;
     const data=row.scratch[binding];
@@ -168,7 +190,11 @@ export function programRenderer(device) {
         return;
       }
     }
-    device.queue.writeBuffer(uniforms[binding],0,data);
+    if (batch) {
+      offsets[binding]=aligned(cursor);
+      staging.set(data,offsets[binding]);
+      cursor=offsets[binding]+data.length;
+    } else device.queue.writeBuffer(uniforms[binding],0,data);
     last.set(values);
     lengths[binding]=values.length;
     stats.writes++;
@@ -211,8 +237,10 @@ export function programRenderer(device) {
       try { row={pixel:alphaTest?alphaVariant(translator,ps):ps}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       row.ready=linkStrip(device,translator,vs,row.pixel,elements,[{slot:0,stride}],
-        {format,indexSize,cull,mask,compare,write,depth,strip,blend}).then(({pipeline})=>{
+        {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch}).then(({pipeline})=>{
           row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
+          row.reserve=aligned(row.scratch[0].length)+row.scratch[1].length;
+          if (batch && row.reserve>capacity) throw Error('constant pair exceeds upload buffer');
           row.words=row.scratch.map(bytes=>new Uint32Array(bytes.buffer));
           row.entries=uniforms.map((buffer,binding)=>({binding,resource:{buffer,size:row.scratch[binding].length}}));
           row.pipeline=pipeline;
@@ -223,6 +251,16 @@ export function programRenderer(device) {
     if (row.error) return {pending:'WebGPU program: '+row.error};
     if (!row.pipeline) return {pending:'io',ready:row.ready};
     const [,,width,height]=viewport;
+    const rtv=color?view(color.texture,color.mip,true):target.rtv;
+    const dsv=depth?target.dsv:null;
+    if (open && (open.rtv!==rtv || open.dsv!==dsv)) flush();
+    // Submit before reusing any byte referenced by a previous draw. The
+    // next queue write follows that submission even if the GPU is behind.
+    if (batch && aligned(cursor)+row.reserve>capacity) {
+      flush();
+      lengths.fill(0);
+      cursor=uploaded=0;
+    }
     uniform(row,0,vs,constants.vs,width,height);
     uniform(row,1,row.pixel,constants.ps,width,height,alphaTest);
     // Retain only the last bind group per cached pipeline. Views include
@@ -244,24 +282,39 @@ export function programRenderer(device) {
       row.group=device.createBindGroup({layout:row.pipeline.getBindGroupLayout(0),entries});
       stats.groups++;
     }
-    const enc=device.createCommandEncoder();
-    const pass=enc.beginRenderPass({
-      colorAttachments:[{view:color?view(color.texture,color.mip,true):target.rtv,
-        loadOp:'load',storeOp:'store'}],
-      depthStencilAttachment:!depth?undefined:{view:target.dsv,depthLoadOp:'load',depthStoreOp:'store',
-        stencilLoadOp:'load',stencilStoreOp:'store'}
-    });
+    if (!open) {
+      const enc=device.createCommandEncoder();
+      const pass=enc.beginRenderPass({
+        colorAttachments:[{view:rtv,loadOp:'load',storeOp:'store'}],
+        depthStencilAttachment:!depth?undefined:{view:dsv,depthLoadOp:'load',depthStoreOp:'store',
+          stencilLoadOp:'load',stencilStoreOp:'store'}
+      });
+      open={enc,pass,rtv,dsv,scissor:false};
+      if (color) used.add(color.texture);
+    }
+    const {pass}=open;
     pass.setPipeline(row.pipeline);
-    pass.setBindGroup(0,row.group);
+    if (batch) {
+      used.add(packet.vertices.buffer);
+      used.add(packet.indices.buffer);
+      for (const {image} of packet.images) if (image) used.add(image.texture);
+      pass.setBindGroup(0,row.group,offsets,0,2);
+    } else pass.setBindGroup(0,row.group);
     pass.setViewport(...viewport);
     if (packet.scissor) pass.setScissorRect(...packet.scissor);
+    else if (open.scissor) pass.setScissorRect(0,0,color?.width??target.width,color?.height??target.height);
+    open.scissor=!!packet.scissor;
     pass.setVertexBuffer(0,packet.vertices.buffer,packet.offset);
     pass.setIndexBuffer(packet.indices.buffer,indexSize===2?'uint16':'uint32');
     pass.drawIndexed(strip?packet.primitives+2:packet.primitives*3,1,packet.start,packet.base);
-    pass.end();
-    device.queue.submit([enc.finish()]);
+    if (!batch) flush();
     stats.draws++;
     return 0;
   }
-  return {draw,stats:()=>({...stats}),close(){blackCube?.texture.destroy();for (const buffer of uniforms) buffer.destroy(); pipelines.clear();}};
+  return {draw,flush,stats:()=>({...stats}),close(){
+    flush();
+    blackCube?.texture.destroy();
+    for (const buffer of new Set(uniforms)) buffer.destroy();
+    pipelines.clear();
+  }};
 }

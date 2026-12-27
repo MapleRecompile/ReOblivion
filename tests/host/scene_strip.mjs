@@ -17,6 +17,7 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
   }
   let surface,depth,fixed=0,clear=0,retries=0,submitted=false,packet;
   function copy(offset) {
+    target.flush?.();
     const enc=device.createCommandEncoder();
     enc.copyTextureToBuffer({texture:surface.texture,mipLevel:surface.mip},
       {buffer:out,offset,bytesPerRow:surface.width*4},[surface.width,surface.height]);

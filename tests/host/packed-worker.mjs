@@ -7,7 +7,7 @@ import {ioMetrics} from '../../tools/perf/metrics.mjs';
 async function verify(config,graphicsProfile,device) {
   const {layout,imports,file,engine,assets,archive,loadIcon,throughWindow,devices,graphics}=config;
   const canvas=config.display?new OffscreenCanvas(1,1):undefined;
-  const target=canvas?(await import('../../web/gpu/display.mjs')).display(device,canvas):undefined;
+  const target=canvas?(await import('../../web/gpu/display.mjs')).display(device,canvas,{batch:!config.sceneImmediate}):undefined;
   const createTexture=target?.createTexture;
   const verifyUpload=config.texture?(await import('./guest_texture.mjs')).captureUpload(target,device):undefined;
   const verifyDraws=config.draws?(await import('./guest_texture.mjs')).captureDraws(target,device,config.layers,config.firstFrame?canvas:null):undefined;

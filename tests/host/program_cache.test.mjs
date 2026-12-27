@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {programRenderer} from '../../web/gpu/programmable.mjs';
 
-function setup(t) {
+function setup(t,options) {
   for (const [name,flags] of Object.entries({GPUShaderStage:{VERTEX:1,FRAGMENT:2},GPUBufferUsage:{UNIFORM:1,COPY_DST:2},
       GPUTextureUsage:{TEXTURE_BINDING:4,COPY_DST:2}})) {
     if (globalThis[name]) continue;
@@ -10,7 +10,10 @@ function setup(t) {
     t.after(()=>{delete globalThis[name];});
   }
   const writes=[],groups=[],textures=[],pipelines=[],passes=[];
-  const pass={setPipeline(){},setBindGroup(){},setViewport(){},setVertexBuffer(){},
+  const commands=[],scissors=[],dynamic=[];
+  const pass={setPipeline(){},setBindGroup(i,g,offsets,start,count){
+    if (offsets) dynamic.push([...offsets.slice(start,start+count)]);
+  },setViewport(){},setScissorRect(...region){scissors.push(region);},setVertexBuffer(){},
     setIndexBuffer(){},drawIndexed(){},end(){}};
   const device={
     createBuffer:()=>({destroy(){}}),
@@ -27,12 +30,18 @@ function setup(t) {
       pipelines.push(depthStencil);
       assert.deepEqual(layout[0].map(e=>e.binding),[0,1,2,3]);
       assert.equal(layout[0][1].buffer.type,'uniform');
+      assert.equal(layout[0][0].buffer.hasDynamicOffset,!!options?.batch);
+      assert.equal(layout[0][1].buffer.hasDynamicOffset,!!options?.batch);
       assert.equal(layout[0][2].texture.viewDimension,s.type);
       return {getBindGroupLayout:i=>layout[i]};
     },
     createCommandEncoder:()=>({beginRenderPass:desc=>{passes.push(desc);return pass;},finish:()=>({})}),
-    queue:{writeBuffer(buffer,offset,bytes){writes.push({buffer,offset,bytes:bytes.slice()});},
-      writeTexture({texture},bytes,layout,size){Object.assign(texture,{bytes,layout,size});},submit(){}}
+    queue:{writeBuffer(buffer,offset,bytes,start=0,count=bytes.length){
+        writes.push({buffer,offset,bytes:bytes.slice(start,start+count)});
+        commands.push('write');
+      },
+      writeTexture({texture},bytes,layout,size){Object.assign(texture,{bytes,layout,size});},
+      submit(){commands.push('submit');}}
   };
   const reflection={version:{major:2},floatDefaults:[],intDefaults:[],boolDefaults:[],
     floatRegionBytes:16,intRegionBytes:0,boolRegionBytes:0,uniformBytes:16,samplers:[]};
@@ -44,17 +53,18 @@ function setup(t) {
   const packet={vs,ps,stride:12,elements:[[0,0,2,0,0,0]],images:[{image:null,s,u:'repeat',
     v:'repeat',mip:2,min:2,mag:2}],constants:{vs:bank(),ps:bank()},indexSize:2,strip:true,write:true,
     viewport:[0,0,640,480,0,1],cull:2,compare:4,mask:7,vertices:{},indices:{},offset:0,start:0,base:0,primitives:3};
-  const renderer=programRenderer(device);
+  const renderer=programRenderer(device,options);
+  const target={rtv:{},dsv:{},width:640,height:480};
   const translator={linkShaderSemantics:()=>({ok:true})};
   async function draw() {
-    let status=renderer.draw({},translator,packet);
+    let status=renderer.draw(target,translator,packet);
     if (status.pending==='io') {
       await status.ready;
-      status=renderer.draw({},translator,packet);
+      status=renderer.draw(target,translator,packet);
     }
     assert.equal(status,0);
   }
-  return {draw,renderer,packet,writes,groups,textures,pipelines,passes};
+  return {draw,renderer,packet,writes,groups,textures,pipelines,passes,commands,scissors,dynamic};
 }
 
 test('an unbound programmable cube provides six opaque black faces and is released',async t=>{
@@ -136,4 +146,74 @@ test('switching depth off separates pipelines and omits the depth attachment',as
   assert.deepEqual(pipelines.map(Boolean),[true,false]);
   assert.equal(renderer.stats().groups,2);
   renderer.close();
+});
+
+test('dynamic uniforms snapshot live constants, reuse equal values and reset the scissor',async t=>{
+  const {draw,renderer,packet,writes,commands,groups,dynamic,scissors}=setup(t,{batch:true});
+  packet.scissor=[10,20,30,40];
+  packet.constants.vs.F[0]=8;
+  await draw();
+  packet.scissor=null;
+  packet.constants.ps.F[0]=42;
+  await draw();
+  packet.constants.ps.F[0]=73;
+  packet.constants.vs.F[0]=9;
+  await draw();
+  await draw();
+  assert.deepEqual(commands,[]);
+  assert.deepEqual(scissors,[[10,20,30,40],[0,0,640,480]]);
+  assert.deepEqual(dynamic,[[0,256],[0,512],[768,1024],[768,1024]]);
+  renderer.flush();
+  renderer.flush();
+  assert.deepEqual(commands,['write','submit']);
+  assert.equal(groups.length,1);
+  assert.deepEqual(dynamic.map(pair=>pair.map(offset=>writes[0].bytes[offset])),[[8,0],[8,42],[9,73],[9,73]]);
+  assert.equal(renderer.stats().uploadBytes,1040);
+  renderer.close();
+});
+
+test('arena wrap submits outstanding readers before overwriting both constant banks',async t=>{
+  const {draw,renderer,packet,commands,writes,dynamic}=setup(t,{batch:true,capacity:784});
+  await draw();
+  packet.constants.ps.F[0]=5;
+  await draw();
+  assert.deepEqual(commands,[]);
+  packet.constants.ps.F[0]=9;
+  await draw();
+  assert.deepEqual(commands,['write','submit']);
+  renderer.close();
+  assert.deepEqual(commands,['write','submit','write','submit']);
+  assert.deepEqual(dynamic,[[0,256],[0,512],[0,256]]);
+  assert.equal(writes[0].bytes[512],5);
+  assert.equal(writes[1].bytes[256],9);
+});
+
+test('flush on live resources, switching attachment and switching depth preserves pass order',async t=>{
+  const {draw,renderer,packet,commands,passes,writes}=setup(t,{batch:true});
+  const texture=()=>({createView:()=>({})});
+  const source=texture();
+  packet.images[0].image={texture:source,lod:0};
+  packet.images[0].s.type='2d';
+  packet.vertices.buffer={};
+  packet.indices.buffer={};
+  packet.color={texture:texture(),width:640,height:480,mip:0};
+  for (const resource of [packet.vertices.buffer,packet.indices.buffer,source,packet.color.texture]) {
+    await draw();
+    const before=commands.length;
+    renderer.flush({});
+    assert.equal(commands.length,before);
+    renderer.flush(resource);
+    assert.equal(commands.at(-1),'submit');
+  }
+  assert.equal(writes.length,1);
+  await draw();
+  packet.color.texture=texture();
+  await draw();
+  packet.depth=false;
+  await draw();
+  assert.equal(passes.length,7);
+  assert.ok(!passes.at(-1).depthStencilAttachment);
+  renderer.close();
+  assert.equal(renderer.stats().submissions,7);
+  assert.deepEqual(commands,['write',...Array(7).fill('submit')]);
 });
