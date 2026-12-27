@@ -84,14 +84,14 @@ export function enterDungeon(save=false) {
   return {present,record};
 }
 
-export function dungeonState(rt,n,{x,y,z,main,mq,cg,menus},cavern=false,subterrane=false,sanctum=false) {
+export function dungeonState(rt,n,{x,y,z,main,mq,cg,menus},cavern=false,subterrane=false,sanctum=false,sewer=false) {
   const word=p=>rt.view.getUint32(p,true),player=word(0xad51d4);
   const cell=word(player+0x40),id=cell && word(cell+12);
-  if (id!==(sanctum?0x22282:subterrane?0x22288:cavern?0x380bd:0x22ff6) || menus.includes(1007)) throw Error('wrong dungeon cell');
-  const sign=sanctum && word(player+0x644);
-  const back=cellReference(rt,sanctum?0x22812:subterrane?0x26c36:cavern?0x3816d:0x25041);
+  if (id!==(sewer?0x272f2:sanctum?0x22282:subterrane?0x22288:cavern?0x380bd:0x22ff6) || menus.includes(1007)) throw Error('wrong dungeon cell');
+  const sign=(sanctum || sewer) && word(player+0x644);
+  const back=cellReference(rt,sewer?0x666b7:sanctum?0x22812:subterrane?0x26c36:cavern?0x3816d:0x25041);
   const extra={};
-  if (sanctum && cg===88) {
+  if ((sanctum || sewer) && cg===88) {
     const active=word(player+0x5f4),objective=questForm(rt,0x1e724);
     const form=word(word(player+28)+0x104);
     Object.assign(extra,{profession:form && word(form+12),key:acquiredItem(rt,0x1e702),amulet:acquiredItem(rt,0x250a0),
@@ -99,8 +99,8 @@ export function dungeonState(rt,n,{x,y,z,main,mq,cg,menus},cavern=false,subterra
   }
   return {n,id,back:back && word(word(back+28)+12),player:[x,y,z],mq,cg,menus,...extra,
     stages:completedStages(rt,main),kills:word(player+0x66c),
-    ...(sanctum?{sign:sign && word(sign+12)}:{}),
-    items:[0x47abf,0x66c44,0x47ac2,0x159826,...(subterrane || sanctum?[0x9310]:[])].map(id=>acquiredItem(rt,id))};
+    ...(sanctum || sewer?{sign:sign && word(sign+12)}:{}),
+    items:[0x47abf,0x66c44,0x47ac2,0x159826,...(subterrane || sanctum || sewer?[0x9310]:[])].map(id=>acquiredItem(rt,id))};
 }
 
 function saveInside(rt,n,state,record) {

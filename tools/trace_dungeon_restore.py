@@ -44,11 +44,13 @@ def paired_rotations(before,b,swap,mid,save):
 
 def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False,
                     save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False,save_chest=False,from_chest=False,camp=False,subterrane=False,save_subterrane=False,from_subterrane=False,ambush=False,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=False,enter_sanctum=False,
-                    save_sanctum=False,from_sanctum=False,amulet=False,defend=False,choose_class=False,exit_key=False,from_key=False,sewer=False):
+                    save_sanctum=False,from_sanctum=False,amulet=False,defend=False,choose_class=False,exit_key=False,from_key=False,sewer=False,save_sewer=False,from_sewer=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
             number(b['quest']['activeForm'])==(0x1e724 if from_key else 0x1e723),'dungeon Continue incomplete')
+    require(not from_sewer or from_key and not sewer,'invalid sewer restore')
+    require(not save_sewer or sewer,'missing sewer route')
     require(not sewer or from_key,'sewer requires exit key restore')
     require(not exit_key or choose_class,'exit key requires class selection')
     require(not from_key or from_sanctum and not amulet,'invalid exit key restore')
@@ -84,10 +86,15 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     require(not from_cavern or not (magic or zombie or hall or save_hall or from_hall or cavern),
             'invalid cavern restore mode')
     _,part,step=dungeon_slot(hall=from_hall,cavern=from_cavern,tripwire=from_tripwire,chest=from_chest,
-                             subterrane=from_subterrane,sign=from_sign,sanctum=from_sanctum,exit_key=from_key)
+                             subterrane=from_subterrane,sign=from_sign,sanctum=from_sanctum,exit_key=from_key,sewer=from_sewer)
     revision=[autosave_at(step),step]
     require((not save_tripwire or tripwire) and (not tripwire or sneak),'wrong patrol checkpoint')
-    if exit_key:
+    if save_sewer:
+        require(b['passage']['polls']==2 and b['saveProbe']==dict(before=[4,11],after=[4,12],recovered=0)
+                and b['saveStats']['files']==4 and b['sewer'].get('save',{}).get('down')==2450,
+                'missing sewer save')
+        read=verify_rotation(before,b,b['quest']['controlsAt']+2450,quick=True)
+    elif exit_key:
         leg=b['amulet']
         save,mid=leg.get('save'),leg.get('beforeSave')
         stage=next((r['n'] for r in leg['changes'] if r['cg']==88),None)
@@ -151,7 +158,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     deltas=[]
     for row in rows:
         require(all(row[k]==expected[k] for k in ('id','back','cg','mq','stages','kills','items')) and
-                number(row['id'])==(0x22282 if from_sanctum else 0x22288 if from_subterrane else 0x380bd if from_cavern else 0x22ff6) and number(row['back'])==(0x1cb91 if from_sanctum else 0x2485c) and
+                number(row['id'])==(0x272f2 if from_sewer else 0x22282 if from_sanctum else 0x22288 if from_subterrane else 0x380bd if from_cavern else 0x22ff6) and number(row['back'])==(0x28f3e if from_sewer else 0x1cb91 if from_sanctum else 0x2485c) and
                 1004 in row['menus'] and not {1001,1007,1008,1009,1011}.intersection(row['menus']),
                 'dungeon state mismatch')
         if from_key:
@@ -192,7 +199,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     loops=[e for e in gate['audio'] if e['n']<=100 and e['type']=='play' and e['loop'] and e['volume']>-10000 and
            number(e['active'])>number(e.get('skippedActive',0))]
     require(loops and b['music']['packets']>0,'missing dungeon ambience')
-    place='The Sanctum' if from_sanctum else 'Imperial Subterrane' if from_subterrane else 'Natural Caverns' if from_cavern else 'Imperial Substructure'
+    place='Sewers' if from_sewer else 'The Sanctum' if from_sanctum else 'Imperial Subterrane' if from_subterrane else 'Natural Caverns' if from_cavern else 'Imperial Substructure'
     return dict(mode=f'Node, simulated display, {place} Continue, 1.0.228',
                 sourceWasmSha256=before['wasmSha256'],wasmSha256=b['wasmSha256'],
                 quicksaveReadBytes=read,unchangedFiles=sum(v==before['saveDigests'].get(k) for k,v in b['saveDigests'].items()),sampledFrames=duration,

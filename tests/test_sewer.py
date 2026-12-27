@@ -53,3 +53,19 @@ class Sewer(unittest.TestCase):
         leg['firstFog']=231
         with self.assertRaises(ValueError):
             transition(leg,door)
+
+    def test_ladder_save_preserves_character_and_consumes_key(self):
+        from tools.trace_sewer import checkpoint
+        row=dict(id=0x272f2,back=0x28f3e,menus=[1004],key=dict(id=0x1e702,count=0,equipped=False),
+                 mq=84,cg=88,sign=0x1fd91,profession=2098,next=20,active=0x1e724,completed=[10,20],
+                 amulet=dict(count=1),items=[],stages=[84],kills=17,player=[-2596,1077,6875])
+        b=dict(passage=dict(samples=[deepcopy(row)]),saveStats=dict(writers=0),saveIO=dict(writes=1),
+               slots=[dict(quick=True,bytes=10),dict(quick=False,bytes=20)],
+               sewer=dict(save=dict(down=2450,up=2452,samples=[dict(row,n=n) for n in (2450,2500,2600)])))
+        self.assertEqual(checkpoint(b)['bytes'],10)
+        for k,v in [('back',0),('profession',1),('menus',[1004,1007]),('player',[0,0,0]),
+                    ('key',dict(id=0x1e702,count=1,equipped=False)),('amulet',dict(count=0))]:
+            changed=deepcopy(b)
+            changed['sewer']['save']['samples'][1][k]=v
+            with self.subTest(k=k),self.assertRaises(ValueError):
+                checkpoint(changed)

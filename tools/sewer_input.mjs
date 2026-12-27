@@ -1,15 +1,15 @@
-import {keyMessage} from './dungeon_input.mjs';
+import {dungeonState,keyMessage} from './dungeon_input.mjs';
 import {activationTarget} from './inventory_input.mjs';
 import {acquiredItem,cellReference,completedStages,doorOpenBit,questForm} from './player_items.mjs';
 
-export function sewerWalk(path) {
+export function sewerWalk(path,save=false) {
   if (path.length!==24 || path[0][0]!==108 || path[3][0]!==182 || path[4][0]!==116 ||
       path.at(-1)[0]!==144 || !path.every(row=>row.length===4 && row.every(Number.isFinite)))
     throw Error('invalid secret passage');
   const record={changes:[],keys:[],jumps:[],reached:[],trail:[],polls:0};
   const duration=2600;
   let walking=false,last,objective;
-  function present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus}) {
+  function present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main}) {
     const word=p=>rt.view.getUint32(p,true),player=word(0xad51d4),cell=word(player+0x40);
     const id=cell && word(cell+12),live=!!cell && menus.includes(1004) && !menus.includes(1007);
     const send=e=>rt.receiveInput(e);
@@ -18,6 +18,19 @@ export function sewerWalk(path) {
       walking=down;
       record.keys.push([n,down]);
       send({type:down?'keydown':'keyup',code:'KeyW'});
+    }
+    if (save && n===record.save?.down+2) {
+      record.save.up=n;
+      send({type:'keyup',code:'F5'});
+    }
+    if (save && [2450,2500,2600].includes(n) && record.hatch && live && id===0x272f2 &&
+        cg===88 && mq===84 && !word(player+0xb0) && !menus.some(i=>[1001,1008,1009,1011].includes(i))) {
+      const sample=dungeonState(rt,n,{x,y,z,cg,mq,menus,main},false,false,false,true);
+      if (n===2450 && sample.next===20 && sample.amulet.count===1 && !sample.key.count) {
+        record.save={down:n,samples:[]};
+        send({type:'keydown',code:'F5'});
+      }
+      record.save?.samples.push(sample);
     }
     const jump=record.jumps.at(-1);
     if (n===jump?.down+2) {

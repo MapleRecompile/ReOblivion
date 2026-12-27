@@ -1,0 +1,1292 @@
+{
+  "mode": "Node, simulated display, The Sanctum Continue, 1.0.228",
+  "sourceWasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "quicksaveReadBytes": 721879,
+  "unchangedFiles": 2,
+  "sampledFrames": 2600,
+  "maxPositionDelta": 0.21594,
+  "state": {
+    "n": 100,
+    "id": "0x22282",
+    "back": "0x1cb91",
+    "player": [
+      2773.20166015625,
+      10236.6806640625,
+      -1442.3155517578125
+    ],
+    "mq": 84,
+    "cg": 88,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "profession": 2098,
+    "key": {
+      "id": "0x1e702",
+      "count": 1,
+      "equipped": false
+    },
+    "amulet": {
+      "id": "0x250a0",
+      "count": 1,
+      "equipped": false
+    },
+    "next": 20,
+    "completed": [
+      10,
+      20
+    ],
+    "active": "0x1e724",
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      36,
+      52,
+      60,
+      62,
+      72,
+      73,
+      76,
+      80,
+      82,
+      84
+    ],
+    "kills": 17,
+    "sign": "0x1fd91",
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 0,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": 37648,
+        "count": 1,
+        "equipped": false
+      }
+    ]
+  },
+  "audibleLoopStarts": 1,
+  "musicPackets": 49,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2508,
+    "samplePages": 513,
+    "peakPages": 50,
+    "peakAt": 1445,
+    "peak60Pages": 439,
+    "peak60Start": 1423,
+    "zeroDemandIntervals": 2515
+  },
+  "walk": {
+    "waypoints": 23,
+    "walkPolls": 1269,
+    "jumps": [
+      216,
+      309
+    ],
+    "secretWall": 363,
+    "corridor": 441
+  },
+  "door": {
+    "id": "0x0002282E",
+    "down": 1080,
+    "range": 137.68,
+    "consumed": 1081,
+    "confirmed": 1096,
+    "opened": 1119
+  },
+  "hatch": {
+    "id": "0x000270E2",
+    "down": 1440,
+    "range": 114.78,
+    "loading": 1443,
+    "entered": 1442,
+    "hud": 1546,
+    "cell": "0x000272F2",
+    "ladder": "0x000666B7",
+    "firstFog": 1482,
+    "fogClears": 1057,
+    "position": [
+      -2595.823,
+      1077.309,
+      6877.335
+    ]
+  },
+  "doorPages": {
+    "keyToEntry": 2,
+    "entryThroughHUD": 437,
+    "afterHUD": 34
+  },
+  "audio": {
+    "effects": {
+      "key": {
+        "n": 1080,
+        "frames": 13257,
+        "active": 12397,
+        "peak": 32768,
+        "offset": 0,
+        "endedAt": 1102,
+        "remainingFrames": 0,
+        "naturalEnd": true,
+        "elapsedMs": 305.62
+      },
+      "enter": {
+        "n": 1440,
+        "frames": 60281,
+        "active": 55751,
+        "peak": 32320,
+        "offset": 0,
+        "endedAt": 1544,
+        "remainingFrames": 0,
+        "naturalEnd": true,
+        "elapsedMs": 5244.87
+      },
+      "arrive": {
+        "n": 1481,
+        "frames": 84205,
+        "active": 72003,
+        "peak": 26905,
+        "offset": 0,
+        "endedAt": 1590,
+        "remainingFrames": 0,
+        "naturalEnd": true,
+        "elapsedMs": 1939.16
+      }
+    },
+    "audibleLoopStarts": 2
+  },
+  "doorRanges": [
+    [
+      "data/oblivion - sounds.bsa",
+      1411,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11527,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11613,
+      2
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      4685,
+      15
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      4682,
+      3
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      4746,
+      7
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      4706,
+      9
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      4957,
+      7
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      4734,
+      7
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9764,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      442,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      218,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      4698,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4907,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4904,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9900,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      122,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      481,
+      6
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      1233,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5396,
+      12
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5375,
+      21
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6773,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2714,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6875,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5411,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5372,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7267,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5426,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5417,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7337,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2740,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2811,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7389,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7396,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7611,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7623,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7630,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5416,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5408,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7637,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7661,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7669,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7694,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7730,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7767,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7781,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7785,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7789,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7819,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7847,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7894,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7915,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7919,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7950,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7959,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7968,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5429,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5422,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      7980,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8004,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8013,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8042,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8045,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8050,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8060,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8064,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8071,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8089,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8101,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8113,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      5412,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8116,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8127,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8165,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8173,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2734,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2831,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2733,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2836,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8178,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8203,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8210,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8215,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8275,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8305,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8314,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8335,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8482,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10513,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4868,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1519,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1518,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1517,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1523,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4874,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4872,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      4866,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1521,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1526,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8730,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8784,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8954,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8957,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      18539,
+      19
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8959,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8953,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8956,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8955,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      11552,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      13825,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12358,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12356,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12361,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10678,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10681,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12363,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12362,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      12357,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      10680,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15265,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15264,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      15267,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1509,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1508,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9097,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8854,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7882,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7885,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8855,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7873,
+      9
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7945,
+      21
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8858,
+      6
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8876,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10134,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8850,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8868,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8885,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8873,
+      3
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8853,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10135,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8869,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8884,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8877,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7883,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7886,
+      5
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8852,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8864,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      8888,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9331,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2810,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9430,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14495,
+      4
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2852,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      14428,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2804,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9457,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7624,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2735,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7726,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2776,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9461,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9467,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9480,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2808,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2689,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9484,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9498,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6236,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6147,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      29,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      23,
+      3
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      31,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      19,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9566,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7732,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      7616,
+      4
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9570,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5912,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      26,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      28,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9628,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      5215,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9635,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9682,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9721,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9809,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      6150,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9859,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2759,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      2663,
+      2
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      27,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9870,
+      2
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      9976,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10024,
+      1
+    ],
+    [
+      "data/oblivion - meshes.bsa",
+      10066,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      994,
+      1
+    ],
+    [
+      "data/oblivion - textures - compressed.bsa",
+      1021,
+      1
+    ],
+    [
+      "data/oblivion - sounds.bsa",
+      1564,
+      3
+    ]
+  ],
+  "save": {
+    "down": 2450,
+    "up": 2452,
+    "state": {
+      "n": 2450,
+      "id": "0x272f2",
+      "back": "0x28f3e",
+      "player": [
+        -2595.823486328125,
+        1076.489501953125,
+        6874.9833984375
+      ],
+      "mq": 84,
+      "cg": 88,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1046
+      ],
+      "profession": 2098,
+      "key": {
+        "id": "0x1e702",
+        "count": 0,
+        "equipped": false
+      },
+      "amulet": {
+        "id": "0x250a0",
+        "count": 1,
+        "equipped": false
+      },
+      "next": 20,
+      "completed": [
+        10,
+        20
+      ],
+      "active": "0x1e724",
+      "stages": [
+        5,
+        10,
+        15,
+        18,
+        20,
+        22,
+        24,
+        28,
+        34,
+        36,
+        52,
+        60,
+        62,
+        72,
+        73,
+        76,
+        80,
+        82,
+        84
+      ],
+      "kills": 17,
+      "sign": "0x1fd91",
+      "items": [
+        {
+          "id": "0x47abf",
+          "count": 1,
+          "equipped": true
+        },
+        {
+          "id": "0x66c44",
+          "count": 0,
+          "equipped": false
+        },
+        {
+          "id": "0x47ac2",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x159826",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": 37648,
+          "count": 1,
+          "equipped": false
+        }
+      ]
+    },
+    "writes": 8,
+    "bytes": 722724,
+    "rotated": true
+  },
+  "reopened": {
+    "revisions": [
+      4,
+      12
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2862110,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

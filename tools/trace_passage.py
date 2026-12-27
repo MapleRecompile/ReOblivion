@@ -53,7 +53,7 @@ def write_tables(build,resume,folder):
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
         thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,from_chest=False,camp=None,subterrane=False,save_subterrane=False,from_subterrane=False,heal_camp=False,ambush=None,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=None,enter_sanctum=False,
-        save_sanctum=False,from_sanctum=False,amulet=None,defend=False,choose_class=False,exit_key=False,from_key=False,sewer=None):
+        save_sanctum=False,from_sanctum=False,amulet=None,defend=False,choose_class=False,exit_key=False,from_key=False,sewer=None,save_sewer=False,from_sewer=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -65,9 +65,13 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     env=dict(os.environ,REOBLIVION_SAVE_PROBE=work)
     require(not from_cavern or (restore_dungeon and not from_hall and not magic),'wrong cavern checkpoint mode')
     require(not save_sign or choose_sign,'save requires birthsign')
+    require(not save_sewer or sewer is not None,'missing sewer route')
+    if from_sewer:
+        require(from_key and sewer is None,'invalid sewer restore')
+        cmd.append('--from-sewer')
     if sewer is not None:
         require(from_key,'sewer requires exit key checkpoint')
-        cmd.append('--sewer-walk')
+        cmd.append('--save-sewer' if save_sewer else '--sewer-walk')
         env['REOBLIVION_SEWER_PATH']=json.dumps(sewer)
     require(not exit_key or choose_class,'exit key requires class selection')
     require(not from_key or from_sanctum and amulet is None,'invalid exit key restore')

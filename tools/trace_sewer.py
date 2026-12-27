@@ -11,9 +11,10 @@ from tools.analyze.interior_path import interior_grid, route
 from tools.analyze.pe import REPORT, ROOT, require
 from tools.image.source import open_source
 from tools.passage_cache import digest, dungeon_checkpoint
+from tools.trace_cavern import door_ranges
 from tools.trace_dungeon_restore import dungeon_restore
 from tools.trace_gear_restore import dungeon_demand
-from tools.trace_passage import gear_sound, number, reopen, run
+from tools.trace_passage import gear_sound, number, reopen, run, slots
 
 
 def sewer_path(image):
@@ -108,8 +109,24 @@ def sewer_audio(audio,door,hatch):
     return dict(effects=effects,audibleLoopStarts=len(loops))
 
 
-def check(saved,current,path,work):
-    report=dungeon_restore(saved,current,from_sanctum=True,from_key=True,sewer=True)
+def checkpoint(b):
+    save=b['sewer']['save']
+    rows=save['samples']
+    initial=b['passage']['samples'][0]
+    require(save['down']==2450 and save['up']==2452 and [s['n'] for s in rows]==[2450,2500,2600] and
+            all(number(s['id'])==0x272f2 and number(s['back'])==0x28f3e and
+                1004 in s['menus'] and not {1001,1007,1008,1009,1011}.intersection(s['menus']) and
+                number(s['key']['id'])==0x1e702 and not s['key']['count'] and not s['key']['equipped'] and
+                all(s[k]==initial[k] for k in ('mq','cg','sign','profession','next','active','completed',
+                                              'amulet','items','stages','kills')) and
+                math.dist(s['player'],[-2596,1077,6875])<8 and math.dist(s['player'],rows[0]['player'])<2
+                for s in rows),'invalid sewer save')
+    return dict(down=save['down'],up=save['up'],state=rows[0],writes=b['saveIO']['writes'],
+                bytes=slots(b)[True],rotated=True)
+
+
+def check(saved,current,path,work,save=False):
+    report=dungeon_restore(saved,current,from_sanctum=True,from_key=True,sewer=True,save_sewer=save)
     b=current['build']
     leg=b['sewer']
     report['walk']=passage(leg,path)
@@ -117,25 +134,42 @@ def check(saved,current,path,work):
     report['hatch']=transition(leg,report['door'])
     report['doorPages']=dungeon_demand(b,report['hatch'])
     report['audio']=sewer_audio(b['playerResult']['gate']['audio'],report['door'],report['hatch'])
-    report['reopened']=reopen(work,saved)
+    report['doorRanges']=door_ranges(b,report['doorPages'],section='sewer')
+    if save:
+        report['save']=checkpoint(b)
+    report['reopened']=reopen(work,current if save else saved)
     return report
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--from-wasm',help='SHA-256 of the exit key checkpoint build')
+    parser.add_argument('--from-wasm',help='SHA-256 of the source checkpoint build')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--save-sewer',action='store_true')
+    mode.add_argument('--from-sewer',action='store_true')
+    mode.add_argument('--repeat',action='store_true',help='record a separate door demand comparison')
+    parser.add_argument('--cache-checkpoint',action='store_true')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
-    path=sewer_path(os.environ['REOBLIVION_IMAGE'])
+    require(not args.cache_checkpoint or args.save_sewer,'cache requires --save-sewer')
+    path=None if args.from_sewer else sewer_path(os.environ['REOBLIVION_IMAGE'])
+    folder=ROOT/'build/passage-cache'
     key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
     with TemporaryDirectory(prefix='reoblivion-sewer-') as work:
-        saved=dungeon_checkpoint(ROOT/'build/passage-cache',work,key,exit_key=True)
+        saved=dungeon_checkpoint(folder,work,key,exit_key=not args.from_sewer,sewer=args.from_sewer)
         current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_sanctum=True,
-                    from_key=True,sewer=path)
-        report=check(saved,current,path,work)
+                    from_key=True,sewer=path,save_sewer=args.save_sewer,from_sewer=args.from_sewer)
+        if args.from_sewer:
+            report=dungeon_restore(saved,current,from_sanctum=True,from_key=True,from_sewer=True)
+            report['reopened']=reopen(work,saved)
+        else:
+            report=check(saved,current,path,work,args.save_sewer)
+        if args.cache_checkpoint:
+            dungeon_checkpoint(folder,work,current['build']['wasmSha256'],current,sewer=True)
     if args.report:
-        (REPORT/'passage-sewer-local.json').write_text(json.dumps(report,indent=2)+'\n')
+        suffix='-restore' if args.from_sewer else '-save' if args.save_sewer else '-repeat' if args.repeat else ''
+        (REPORT/f'passage-sewer{suffix}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
 
 

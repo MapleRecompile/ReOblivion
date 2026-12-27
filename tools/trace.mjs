@@ -129,7 +129,8 @@ if (process.argv.includes('--pit-gear')) {
 }
 const restoreDungeon=process.argv.includes('--restore-dungeon');
 const fromHall=process.argv.includes('--from-hall');
-const fromSanctum=process.argv.includes('--from-sanctum');
+const fromSewer=process.argv.includes('--from-sewer');
+const fromSanctum=fromSewer || process.argv.includes('--from-sanctum');
 const fromSign=process.argv.includes('--from-sign');
 const fromSubterrane=fromSign || process.argv.includes('--from-subterrane');
 const fromChest=process.argv.includes('--from-chest');
@@ -168,9 +169,10 @@ const amulet=defend || process.argv.includes('--amulet-walk')?
   (await import('./amulet_input.mjs')).amuletWalk(JSON.parse(process.env.REOBLIVION_AMULET_PATH),defend,chooseClass,exitKey):null;
 if (amulet && !fromSanctum) throw Error('amulet needs Sanctum checkpoint');
 if (amulet) build.amulet=amulet.record;
-const sewer=process.argv.includes('--sewer-walk')?
-  (await import('./sewer_input.mjs')).sewerWalk(JSON.parse(process.env.REOBLIVION_SEWER_PATH)):null;
-if (sewer && (!fromSanctum || amulet)) throw Error('sewer needs exit key checkpoint');
+const saveSewer=process.argv.includes('--save-sewer');
+const sewer=saveSewer || process.argv.includes('--sewer-walk')?
+  (await import('./sewer_input.mjs')).sewerWalk(JSON.parse(process.env.REOBLIVION_SEWER_PATH),saveSewer):null;
+if (sewer && (!fromSanctum || amulet || fromSewer)) throw Error('sewer needs exit key checkpoint');
 if (sewer) build.sewer=sewer.record;
 const saveSanctum=process.argv.includes('--save-sanctum');
 const enterSanctum=saveSanctum || process.argv.includes('--enter-sanctum');
@@ -237,7 +239,7 @@ if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
   detour:sewer??amulet??sanctum??ambush??camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
-  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,fromSewer,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
@@ -293,7 +295,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
     const player=readWord(0xad51d4),cell=player && readWord(player+0x40);
     return cell && readWord(cell+12);
   }:undefined;
-  const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell,fromCavern,fromSubterrane,fromSanctum});
+  const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell,sceneSwaps:()=>build.sceneSwaps,fromCavern,fromSubterrane,fromSanctum,fromSewer});
   if (forms) {
     build.testPlugin=plugin.name;
     build.presents=0;
@@ -671,6 +673,14 @@ if (tableProbe) {
 if (initialCalls) build.loadingCalls=hostCalls(initialCalls,runtime.stats().calls);
 if (forms) {
   build.pageReuse=pages.snapshot();
+  if (sewer && sewer.record.hatch && stop.reason==='player route collected') {
+    const {hatch,changes}=sewer.record;
+    const loading=changes.find(r=>r.n>hatch.down && r.menus.includes(1007));
+    const hud=changes.find(r=>r.n>loading?.n && r.id===0x272f2 && r.menus.includes(1004) &&
+      !r.menus.some(i=>[1001,1007,1008,1009,1011].includes(i)));
+    const offset=build.pageReuse.firstUse.intervals.length-sewer.duration;
+    if (hud) sewer.record.doorRanges=pages.firstRanges(offset+hatch.down,offset+hud.n);
+  }
   if (leaveCamp && camp.record.travel && stop.reason==='player route collected') {
     const {down,travel}=camp.record;
     const loading=travel.find(r=>r.menus.includes(1007));

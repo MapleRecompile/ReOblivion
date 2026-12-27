@@ -145,3 +145,20 @@ test('sewer clear uses its own XCLL color and retires the previous Sanctum color
   target.clear(6,0x223129,1,0);
   assert.throws(()=>target.clear(1,0x131c1c,1,0),/unexpected frame/);
 });
+
+test('direct Sewers Continue allows the loading clear only during the first two swaps',()=>{
+  let cell=0,swap=1;
+  const {target}=mockDisplay({world:true,currentCell:()=>cell,sceneSwaps:()=>swap,fromSewer:true});
+  assert.throws(()=>target.clear(1,0x15140b,1,0),/unexpected frame/);
+  cell=0x272f2;
+  target.clear(1,0x223129,1,0);
+  target.clear(1,0x15140b,1,0);
+  swap=2;
+  target.clear(6,0x15140b,1,0);
+  swap=3;
+  assert.throws(()=>target.clear(1,0x131c1c,1,0),/unexpected frame/);
+  target.clear(1,0x223129,1,0);
+  assert.throws(()=>target.clear(1,0x15140b,1,0),/unexpected frame/);
+  const walk=mockDisplay({world:true,currentCell:()=>cell,fromSanctum:true});
+  assert.throws(()=>walk.target.clear(1,0x15140b,1,0),/unexpected frame/);
+});

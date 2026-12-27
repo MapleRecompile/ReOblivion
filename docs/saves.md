@@ -642,3 +642,17 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tool
 ```
 
 [离线结果](../reports/tes4-1.0.228-cb6aa2fb/sewer-audio-local.json)使用镜像中的钥匙落下、井盖开启、井盖关闭三段原始 PCM，按帧数、活跃样本数和峰值与同一次玩法回放匹配。Chrome 在 44.1 和 48 kHz 下，左右声道相对原生重采样参考均未丢失非零样本，最大绝对误差小于 4.1×10⁻⁸。井盖开启段原有 60,281 帧，在 48 kHz 下为 65,612 帧。Node 第 1,700 到第 1,725 帧的 25 次 Present 已耗时 2,703 ms，计时包含加载等待。离线测试不覆盖该等待期间的实时音频调度。
+
+#### 第十二次 F5 和梯子旁冷启动
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.trace_sewer --save-sewer --cache-checkpoint --report
+.venv/bin/python -m tools.trace_sewer --from-sewer --report
+```
+
+第一条使用同一构建的第十一次 F5 副本。若从旧构建迁移，用 `--from-wasm` 指定源存档的 Wasm 摘要，新建的检查点仍归入实际运行的构建。第二条从第十二次 F5 的副本单独启动，省去重新走密道和过井盖的时间。
+
+- [保存回放](../reports/tes4-1.0.228-cb6aa2fb/passage-sewer-save-local.json)在第 1,546 帧看到下水道 HUD，等到第 2,450 帧才按 F5。快存为 722,724 字节。第四次自动存档没有变化，上一次 The Sanctum 快存进入备份。四个文件在重新打开数据库后均通过摘要、位置、主文件顺序和时钟检查。
+- [独立读档](../reports/tes4-1.0.228-cb6aa2fb/passage-sewer-restore-local.json)在恢复控制的第 0、25、100 帧核对职业、星座、任务、装备、护符和钥匙消耗状态，最大位置差 0.00684 个游戏单位。两次环境循环启动且音乐有 19 个数据包。此处只检查音频事件。
+- Node 显示校验在直接读档的第 1、2 次场景交换期间允许额外的 0x15140B 清屏色，此后恢复 0x223129。步行过井盖的校验不接受这个过渡色。此约束只用于模拟显示，未改动 WebGPU 渲染器。
