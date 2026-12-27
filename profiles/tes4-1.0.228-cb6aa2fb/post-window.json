@@ -1775,5 +1775,10 @@
     "kind": "havok-proxy-contacts",
     "sourceRva": "0x00354E7C",
     "evidence": "Proxy listener array at +0x80 dispatches slot 2. Construction and teardown bind the same six methods to the +0x1f0 subobject."
+  },
+  {
+    "kind": "havok-controller-state",
+    "sourceRva": "0x0032083C",
+    "evidence": "The controller resolves its current state through the pointer array at manager+8, then invokes slot 6. The constructor binds seven entries and sets a reset flag at +8."
   }
 ]

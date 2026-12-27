@@ -1117,3 +1117,25 @@ def proxy_contacts(image,row,ins):
             ('mov','eax, dword ptr [edx + 0x1c]'),('and','eax, 0x3f'),('cmp','al, 0x14')],
             'bad proxy contact filter')
     return sorted(p-BASE for p in slots)
+
+
+def controller_state(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x32083c and [ins(a) for a in (
+            0x320825,0x32082b,0x320831,0x320832,0x320837,0x320839,0x32083a,site)]==[
+        ('mov','eax, dword ptr [esi + 0x1ec]'),('mov','ecx, dword ptr [esi + 0x1e8]'),
+        ('push','eax'),('call','0x772180'),('mov','edx, dword ptr [eax]'),
+        ('push','esi'),('mov','ecx, eax'),('call','dword ptr [edx + 0x18]')]
+        and code(image,0x772180,0x77218b)==[
+            ('mov','eax, dword ptr [esp + 4]'),('mov','eax, dword ptr [ecx + eax*4 + 8]'),
+            ('ret','4')],'bad controller state lookup')
+    require([ins(a) for a in (0x3a4000,0x3a4002,0x3a4007,0x3a400b,0x3a4011)]==[
+        ('mov','eax, ecx'),('mov','ecx, 1'),('mov','word ptr [eax + 6], cx'),
+        ('mov','dword ptr [eax], 0xa484c4'),('mov','byte ptr [eax + 8], cl')],
+        'bad controller state constructor')
+    slots=(0x71ab30,0x465800,0x818730,0x7c8d20,0x7c8d20,0x7c8d10,0x7a4030)
+    table=0x6484c4
+    require(inside(RDATA,table,32) and word(image.data,table+28)==0x34000000 and
+            all(inside(TEXT,p-BASE) and word(image.data,table+4*i)==p for i,p in enumerate(slots)),
+            'bad controller state methods')
+    return sorted({p-BASE for p in slots})
