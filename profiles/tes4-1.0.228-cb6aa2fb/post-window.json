@@ -2055,5 +2055,10 @@
     "kind": "save-extra-data",
     "sourceRva": "0x00021CF8",
     "evidence": "Extra-data size and writer selectors both normalize types 0x11 through 0x5c. The instruction between each CMP and JA preserves the flags. Verify the independent byte maps and all in-range dispatch arms."
+  },
+  {
+    "kind": "save-collision-visitor",
+    "sourceRva": "0x000D5640",
+    "evidence": "A direct callback argument to the recursive collision visitor counts matching bodies, with an Arrow exception for non-root nodes and an RTTI flag for derived collisions."
   }
 ]

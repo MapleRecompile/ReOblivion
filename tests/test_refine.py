@@ -3123,6 +3123,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_save_collision_visitor(self):
+        from tools.analyze.nif import save_collision_visitor
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='save-collision-visitor')
+        spans=[(0xd5631,0xd5661),(0x2f568d,0x2f56cb),(0x2f56fe,0x2f5706)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return save_collision_visitor(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0xd0850])
+        for at in (0xd5641,0xd5654,0xd565d,0x2f56c7,0x2f56fe,0xd0874,0xd08a0,
+                   0x5f931c,0xd08ba,0xd08fe,0xd0926):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()

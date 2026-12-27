@@ -2360,3 +2360,28 @@ def rendered_texture_release(image,row,ins):
         ('je','0x6c6427'),('push','esi'),('call','0x401ec0'),('add','esp, 4'),
         ('mov','eax, esi'),('pop','esi'),('ret','4')],'bad rendered texture deletion')
     return [entry]
+
+
+def save_collision_visitor(image,row,ins):
+    require(int(row['sourceRva'],16)==0xd5640 and
+            [ins(p) for p in (0xd5632,0xd5638,0xd563d,0xd5640,0xd5645,0xd5649,0xd564a,
+                              0xd564b,0xd5653,0xd5658,0xd565c,0x2f568f,0x2f56be,
+                              0x2f56c4,0x2f56c5,0x2f56c6,0x2f56c8,0x2f56fe,0x2f5701)]==[
+        ('mov','dword ptr [esi + 8], ecx'),('call','0x498b10'),
+        ('mov','dword ptr [esi + 0x10], eax'),('push','0x4d0850'),
+        ('lea','eax, [esp + 0x2c]'),('push','eax'),('push','edi'),
+        ('mov','dword ptr [esp + 0x3c], 0xf'),('mov','byte ptr [esp + 0x38], 1'),
+        ('mov','dword ptr [esp + 0x40], esi'),('call','0x6f5680'),('call','0x498b10'),
+        ('mov','ebp, dword ptr [esp + 0x18]'),('push','ebx'),('push','eax'),
+        ('call','ebp'),('add','esp, 8'),('push','ebp'),('call','0x6f5680')],
+        'bad collision count visitor')
+    ops={p-BASE:(m,s) for p,_,m,s in image.md.disasm_lite(image.data[0xd0850:0xd092d],0x4d0850)}
+    require(image.data[0x5f931c:0x5f9322]==b'Arrow\0' and
+            [ops.get(p) for p in (0xd085e,0xd0873,0xd0883,0xd088f,0xd089f,0xd08a4,
+                                  0xd08ad,0xd08b8,0xd08e7,0xd08fd,0xd091b,0xd0924,0xd092c)]==[
+        ('mov','edi, dword ptr [eax + 0xc]'),('cmp','eax, 0xadc43c'),('or','byte ptr [edi], 8'),
+        ('cmp','ebp, dword ptr [edi + 0x10]'),('mov','edi, 0x9f931c'),('mov','ecx, 6'),
+        ('je','0x4d0928'),('call','dword ptr [edx + 0x190]'),('push','0xb492fc'),
+        ('or','byte ptr [edi], 2'),('inc','word ptr [edi + 2]'),
+        ('inc','word ptr [edi + 4]'),('ret','')],'bad collision count callback')
+    return [0xd0850]

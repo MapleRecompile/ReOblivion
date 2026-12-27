@@ -62,3 +62,33 @@ for (const recurse of [0,1]) {
   assert.equal(get(collision+68),2-recurse);
 }
 console.log('collision removal respects forced traversal, recursion and shared references');
+
+// The save traversal distinguishes the root, non-root Arrow nodes, and
+// two body counters. Use real NiNode, bhkCollisionObject and rigid body
+// vtables with a TESObjectREFR receiver for the owner query.
+const summary=root+2500,ref=summary+32,body=ref+32,physics=body+64,info=physics+128;
+put(ref,0xa02bfc);
+put(body,0xa12154);
+put(body+8,physics);
+put(physics+0x54,info);
+put(state+4,1);
+put(state+8,15);
+put(state+12,summary);
+put(summary+8,ref);
+put(summary+16,collision);
+for (const [node,object] of [[root,collision],[child,collision+64]]) {
+  put(node+0x190,object);
+  put(object+16,body);
+}
+put(root+8,0x9f931c);
+for (const [name,active,expected] of [[0x9f931c,0,1],[0,0,2],[0,1,2],[0x9f931c,1,1]]) {
+  put(child+8,name);
+  bytes[info+0x28]=active;
+  put(summary,0);
+  put(summary+4,0);
+  cdecl(0x6f5680,root,state,0x4d0850);
+  assert.equal(bytes[summary],2);
+  assert.equal(v.getUint16(summary+2,true),active?expected:0);
+  assert.equal(v.getUint16(summary+4,true),active?0:expected);
+}
+console.log('save collision counters preserve the root and skip non-root Arrow nodes');
