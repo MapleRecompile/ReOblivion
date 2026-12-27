@@ -21,7 +21,7 @@
 
 [绑定记录](../reports/tes4-1.0.228-cb6aa2fb/save-surface-local.json)与创建记录的 Wasm 完全相同。新增宿主实现后，原版通过 00A37758 的槽 4 查询 NiDX9AdditionalDepthStencilBufferData。该类继承的绑定路径检查类型描述符的父链，再将表面交给设备。391,973 块构建补齐了类型查询、重置和释放入口。测试覆盖原版创建失败后的清理、内存计数、尺寸不符、引用计数和重新绑定。
 
-[深度绑定后的跟踪](../reports/tes4-1.0.228-cb6aa2fb/save-additional-depth-local.json)在 004117C3 前请求创建 256×256 的 X8R8G8B8 系统内存表面。紧随其后的调用依次为 GetRenderTargetData 和带只读标志的 LockRect。此时仍有一个活动写者，宿主暂存字节数为零。
+[深度绑定后的跟踪](../reports/tes4-1.0.228-cb6aa2fb/save-additional-depth-local.json)在 004117C3 前请求创建 256×256 的 X8R8G8B8 系统内存表面。紧随其后的调用依次为 GetRenderTargetData 和带 `D3DLOCK_NOSYSLOCK`（0x800）标志的 LockRect。此时仍有一个活动写者，宿主暂存字节数为零。
 
 [Chrome 独立读回](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)先清除主缓冲区至深度 0.5，再分配 256×256 表面并清除至 1。对每个表面使用两个正样本和两个负对照，验证深度及模板比较。恢复主缓冲区后仍可匹配 0.5。这项验证使用合成画面，尚未验证真实预览像素是否写入 ESS。
 
@@ -30,6 +30,12 @@ node tests/host/save_depth.mjs
 node --test tests/host/d3d9.test.mjs
 .venv/bin/python -m tools.accept_graphics --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
+
+## 预览图读回
+
+- 设备槽 36 创建系统内存表面，槽 32 仅接受尺寸和格式相同的 X8R8G8B8 渲染纹理视图及系统内存目标。先提交积压的绘制，再异步映射临时 GPU 缓冲区。只有原线程重试相同调用时才复制到客体。没有为每帧 Present 加入读回。
+- [Chrome 测试](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)逐像素核对 256×256 和 73×3 的合成色块及不同颜色的右下角。前者为 262,144 字节，后者从第一级 mip 读回并去除行尾填充，得到 876 字节。
+- [Node 调用跟踪](../reports/tes4-1.0.228-cb6aa2fb/save-readback-local.json)用全零像素测试控制流。原版在 00411895 每次取 BGRX 的第 2、1、0 字节，转成连续 RGB。随后解锁、释放表面，在 004118E5 释放预览对象。宿主仍没有收到文件内容。该跟踪不能证明真实游戏画面或 ESS 正确。
 
 ## 宿主约束
 

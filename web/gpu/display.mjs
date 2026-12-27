@@ -121,6 +121,30 @@ export function display(device,canvas,{batch=true}={}) {
     const key=[layout.width,layout.height,layout.format,layout.levels.length,layout.cube?6:1].join('/');
     return acquire(key,()=>gpuTexture(device,layout,true,flush));
   }
+  async function readTarget({texture,mip,face=0,width,height}) {
+    // X8R8G8B8 already has the guest's B,G,R,X byte order. WebGPU
+    // requires 256-byte row alignment even for a narrow texture mip.
+    if (texture.format!=='bgra8unorm') throw Error('unsupported readback format');
+    const pitch=width*4,stride=Math.ceil(pitch/256)*256;
+    flush();
+    const buffer=device.createBuffer({size:stride*height,
+      usage:GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ});
+    try {
+      const enc=device.createCommandEncoder();
+      enc.copyTextureToBuffer({texture,mipLevel:mip,origin:[0,0,face]},
+        {buffer,bytesPerRow:stride},[width,height]);
+      device.queue.submit([enc.finish()]);
+      await buffer.mapAsync(GPUMapMode.READ);
+      const src=new Uint8Array(buffer.getMappedRange());
+      if (stride===pitch) return src.slice();
+      const bytes=new Uint8Array(pitch*height);
+      for (let y=0;y<height;y++) bytes.set(src.subarray(y*stride,y*stride+pitch),y*pitch);
+      return bytes;
+    } finally {
+      buffer.unmap();
+      buffer.destroy();
+    }
+  }
   function createBuffer(indices,size) {
     if (size>device.limits.maxBufferSize) return null;
     return acquire((indices?'ib/':'vb/')+size,()=>{
@@ -173,5 +197,5 @@ export function display(device,canvas,{batch=true}={}) {
   return {resize,clear,present,close,drawIndexed,drawProgrammable(packet) {
     programs??=programRenderer(device,{batch});
     return programs.draw(packet.depth===false?current:attachments(packet.color),this.shaders.translator,packet);
-  },flush,createDepthSurface,bindDepthSurface,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>explicitDepth?.dsv??current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
+  },flush,readTarget,createDepthSurface,bindDepthSurface,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>explicitDepth?.dsv??current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
 }

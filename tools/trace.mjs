@@ -105,6 +105,12 @@ if (forms || process.argv.includes('--mock-renderer')) {
     build.testPlugin=plugin.name;
     build.presents=0;
     const frame=build.frames={colorClears:0,depthStencilClears:0,draws:0,scissored:0};
+    // Diagnostic-only black pixels. Never mistake a trace for GPU proof.
+    if (process.argv.includes('--trace-done')) target.readTarget=async view=>{
+      const {width,height,format,mip}=view;
+      (build.simulatedReadbacks??=[]).push({width,height,format,mip});
+      return new Uint8Array(width*height*4);
+    };
     const {clear,drawIndexed}=target;
     let lastDraw=0;
     const bound=menuRun?mainMenuRun(runtime.guest,layout.regions.heap):null;

@@ -34,6 +34,7 @@ def check(chrome, report):
     result = json.loads(body)
     require('error' not in result, body)
     require(result['depthSamples']==[4,4],'explicit and implicit depth samples')
+    require(result['readbacks']==[[256,256,0,262144],[73,3,1,876]],'BGRA readback and row padding')
     rows = result['rows']
     require(len(rows) == 4 and all(r['draws'] == 5 and r['verifiedPixels'] == 64 for r in rows),
             'incomplete render coverage')

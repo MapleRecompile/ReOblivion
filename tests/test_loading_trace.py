@@ -802,6 +802,18 @@ class LoadingTraceTests(unittest.TestCase):
         gpu=json.loads((REPORT/'graphics-readback.json').read_bytes())
         self.assertEqual(gpu['depthSamples'],[4,4])
 
+    def test_preview_readback(self):
+        before=json.loads((REPORT/'save-additional-depth-local.json').read_bytes())
+        after=json.loads((REPORT/'save-readback-local.json').read_bytes())
+        self.assertEqual(before['wasmSha256'],after['wasmSha256'])
+        self.assertEqual(before['stack'][0],'0x4117c3')
+        self.assertEqual(before['stack'][2:6],[256,256,22,2])
+        self.assertEqual(after['simulatedReadbacks'],[dict(width=256,height=256,format=22,mip=0)])
+        self.assertEqual((after['pc'],after['stack'][:2]),('0x87b000',['0x4118e7',1]))
+        self.assertEqual(after['saveStats'],dict(files=0,writers=1,used=0))
+        gpu=json.loads((REPORT/'graphics-readback.json').read_bytes())
+        self.assertEqual(gpu['readbacks'],[[256,256,0,262144],[73,3,1,876]])
+
     def test_autosave_path_and_header(self):
         def trace(name):
             return json.loads((REPORT/f'{name}-local.json').read_bytes())

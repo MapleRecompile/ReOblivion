@@ -19,6 +19,7 @@ const deviceSlots=slots(119,{
   16:['Reset',2],17:['Present',5],18:['GetBackBuffer',5],
   23:['CreateTexture',9],25:['CreateCubeTexture',8],26:['CreateVertexBuffer',7],27:['CreateIndexBuffer',7],
   28:['CreateRenderTarget',9],29:['CreateDepthStencilSurface',9],
+  32:['GetRenderTargetData',3],36:['CreateOffscreenPlainSurface',7],
   37:['SetRenderTarget',3],38:['GetRenderTarget',3],39:['SetDepthStencilSurface',2],
   40:['GetDepthStencilSurface',2],41:['BeginScene',1],42:['EndScene',1],43:['Clear',7],
   44:['SetTransform',3],45:['GetTransform',3],46:['MultiplyTransform',3],
@@ -233,6 +234,8 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if (a) return invalid;
           return color?write(b,[color.ptr],frame,color.ptr):getSurface(0,b,frame);
         case 'GetBackBuffer': return a || b || c?invalid:getSurface(0,d,frame);
+        case 'CreateOffscreenPlainSurface': return textures.createOffscreen(live,target,args,frame);
+        case 'GetRenderTargetData': return textures.readTarget(target,a,b,t);
         case 'CreateDepthStencilSurface': return createDepth(args,frame);
         case 'SetDepthStencilSurface': {
           const next=depthSurfaces.get(a);

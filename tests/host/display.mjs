@@ -9,7 +9,7 @@ export async function verifyDisplay() {
   const target=display(device,canvas);
   const context=canvas.getContext('webgpu');
   const output=device.createBuffer({size:3*256,usage:GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST});
-  const samples=[],offscreen=[],depthSamples=[];
+  const samples=[],offscreen=[],depthSamples=[],readbacks=[];
   device.pushErrorScope('validation');
   try {
     for (const [w,h,color] of [[640,480,0x123456],[800,600,0xfedcba]]) {
@@ -68,6 +68,25 @@ export async function verifyDisplay() {
           target.bindDepthSurface();
           preview.destroy();
         }
+        for (const [width,height,mip] of [[256,256,0],[73,3,1]]) {
+          const layout=textureLayout(width<<mip,height<<mip,mip+1,22);
+          await target.createRenderTexture(layout).ready;
+          const gpu=target.createRenderTexture(layout);
+          try {
+            const view={texture:gpu.texture,mip,width,height,opaque:true};
+            target.clear(1,0x1234ab,1,0,view);
+            device.queue.writeTexture({texture:gpu.texture,mipLevel:mip,origin:[width-1,height-1]},
+              Uint8Array.of(5,6,7,255),{},[1,1]);
+            const bytes=await target.readTarget(view);
+            if (bytes.length!==width*height*4) throw Error('readback pitch');
+            const pixels=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+            for (let i=0;i<bytes.length;i+=4) {
+              const expected=i===bytes.length-4?0xff070605:0xff1234ab;
+              if (pixels.getUint32(i,true)!==expected) throw Error('readback pixel '+i);
+            }
+            readbacks.push([width,height,mip,bytes.length]);
+          } finally { gpu.destroy(); }
+        }
         for (const format of [21,22,32,33]) {
           const layout=textureLayout(w,h,1,format);
           const pending=target.createRenderTexture(layout);
@@ -94,7 +113,7 @@ export async function verifyDisplay() {
     const strips=await verifyStrips(device,target,output,mipDraws);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return {present:samples,strips,offscreen,mipDraws,depthSamples};
+    return {present:samples,strips,offscreen,mipDraws,depthSamples,readbacks};
   } finally {
     output.destroy();
     target.close();

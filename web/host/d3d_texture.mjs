@@ -50,7 +50,11 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     if (![21,22,32,33].includes(format)) return invalid;
     return create(device,target,[edge,edge,count,usage,format,pool,out,handle],frame,undefined,true);
   }
-  function create(device,target,args,frame,initialize,isCube=false) {
+  function createOffscreen(device,target,[w,h,format,pool,out,shared],frame) {
+    if (pool!==2 || format!==22 || shared) return invalid;
+    return create(device,target,[w,h,1,0,format,pool,out,0],frame,undefined,false,true);
+  }
+  function create(device,target,args,frame,initialize,isCube=false,standalone=false) {
     const [w,h,count,usage,format,pool,out,handle]=args;
     if (!span(out,4,frame)) return invalid;
     const render=usage===1;
@@ -102,7 +106,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     }
     function lock(i,out,rectPtr,flags,frame) {
       const l=sub[i];
-      if (render || !l || l.lock || !span(out,8,frame) || (out<ptr+layout.bytes && ptr<out+8) ||
+      if (render || !l || l.lock || l.readback || !span(out,8,frame) || (out<ptr+layout.bytes && ptr<out+8) ||
           flags&~(readOnly|noDirty|0x800)) return invalid;
       const rect=parse(l,rectPtr,frame);
       if (!rect) return invalid;
@@ -131,6 +135,20 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       put(out,device);
       return 0;
     }
+    function surfaceMethods(i,key) {
+      return (op,[a,b,c],thread,f)=>{
+        switch (op) {
+          case 'GetDevice': return owner(a,f);
+          case 'GetType': return 1;
+          case 'GetContainer':
+            if (!span(a,16,f) || !span(b,4,f)) return 0x80004003;
+            return com.query(standalone?device:self,a,b);
+          case 'GetDesc': return describe(i,a,f);
+          case 'LockRect': return lock(key,a,b,c,f);
+          case 'UnlockRect': return unlock(key);
+        }
+      };
+    }
     function view(i,out,frame,face) {
       const key=isCube?index(face,i):i;
       const l=sub[key];
@@ -138,22 +156,11 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       let ptrView=views.get(key);
       if (ptrView) retain(ptrView);
       else {
-        ptrView=com.make(surface,(op,[a,b,c],thread,f)=>{
-          switch (op) {
-            case 'GetDevice': return owner(a,f);
-            case 'GetType': return 1;
-            case 'GetContainer':
-              if (!span(a,16,f) || !span(b,4,f)) return 0x80004003;
-              return com.query(self,a,b);
-            case 'GetDesc': return describe(i,a,f);
-            case 'LockRect': return lock(key,a,b,c,f);
-            case 'UnlockRect': return unlock(key);
-          }
-        },()=>{renderViews.delete(ptrView);cpuViews.delete(ptrView);views.delete(key);drop(self);});
+        ptrView=com.make(surface,surfaceMethods(i,key),()=>{renderViews.delete(ptrView);cpuViews.delete(ptrView);views.delete(key);drop(self);});
         views.set(key,ptrView);
-        if (render) renderViews.set(ptrView,{ptr:ptrView,texture:gpu.texture,mip:i,
+        if (render) renderViews.set(ptrView,{ptr:ptrView,texture:gpu.texture,mip:i,format,
           width:l.w,height:l.h,opaque:layout.opaque,...(isCube?{face}:{})});
-        else cpuViews.set(ptrView,{level:l,format,start:ptr+l.offset,
+        else cpuViews.set(ptrView,{level:l,format,pool,start:ptr+l.offset,
           changed(){ if (copy?.resident) upload(key,region(layout,l)); }});
         retain(self);
       }
@@ -211,6 +218,19 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
         if (initialize) levels.forEach((level,i)=>upload(i,region(layout,level)));
         copy=coreManagedCopy(allocate,destroy,locked,target.lost);
       }
+      if (standalone) {
+        self=com.make(surface,surfaceMethods(0,0),()=>{
+          cpuViews.delete(self);
+          backing.dispose();
+          cpuBytes-=layout.bytes;
+          drop(device);
+        });
+        retain(device);
+        cpuViews.set(self,{level:sub[0],format,pool,start:ptr,changed(){}});
+        cpuBytes+=layout.bytes;
+        put(out,self);
+        return 0;
+      }
       self=com.make(isCube?cube:texture,run,close);
     } catch (e) {
       gpu?.destroy();
@@ -229,7 +249,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
   function copySurface(dst,src,convert) {
     const a=cpuViews.get(src),b=cpuViews.get(dst);
     if (!a || !b) return {pending:'unsupported D3DX surface storage'};
-    if (a.level.lock || b.level.lock || src===dst) return invalid;
+    if (a.level.lock || b.level.lock || a.level.readback || b.level.readback || src===dst) return invalid;
     const from=a.level,to=b.level;
     if (from.w!==to.w || from.h!==to.h) return {pending:'unsupported D3DX surface scaling'};
     const source=guest.subarray(a.start,a.start+from.size),target=guest.subarray(b.start,b.start+to.size);
@@ -239,11 +259,35 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     b.changed();
     return 0;
   }
+  // The scheduler retries the same COM call after mapAsync. Publish bytes
+  // only on that retry, never from a callback into possibly recycled storage.
+  function readTarget(target,src,dst,thread) {
+    const view=renderViews.get(src),row=cpuViews.get(dst);
+    if (!view || row?.pool!==2 || row.format!==22 || row.format!==view.format) return invalid;
+    const l=row.level;
+    if (l.lock || view.width!==l.w || view.height!==l.h) return invalid;
+    if (!target.readTarget) return {pending:'missing D3D9 render target readback'};
+    let job=l.readback;
+    if (job && (job.src!==src || job.thread!==thread)) return invalid;
+    if (!job) {
+      if (target.lost()) return 0x88760868;
+      job=l.readback={src,thread};
+      job.ready=Promise.resolve(target.readTarget(view)).then(bytes=>{job.bytes=bytes;},
+        error=>{job.error=error;}).finally(()=>{job.done=true;});
+    }
+    if (!job.done) return {pending:'io',ready:job.ready};
+    l.readback=undefined;
+    if (target.lost()) return 0x88760868;
+    if (job.error) throw job.error;
+    if (!(job.bytes instanceof Uint8Array) || job.bytes.length!==l.size) return invalid;
+    guest.set(job.bytes,row.start);
+    return 0;
+  }
   function evict() {
     for (const {copy} of resources.values()) copy?.evict();
     return 0;
   }
-  return {create,createCube,copySurface,evict,bind,clearBindings,sample,bound:stage=>bindings.has(stage),renderView:ptr=>renderViews.get(ptr),
+  return {create,createCube,createOffscreen,readTarget,copySurface,evict,bind,clearBindings,sample,bound:stage=>bindings.has(stage),renderView:ptr=>renderViews.get(ptr),
     hasTargets:()=>targets!==0 && [...resources.values()].some(r=>!r.pool && r.external),
     stats:()=>({live:resources.size,created,cpuBytes,uploads,uploadedBytes,targets,targetBytes})};
 }
