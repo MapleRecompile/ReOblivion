@@ -109,11 +109,11 @@ export async function verifyDisplay() {
         }
       }
     }
-    const mipDraws=[];
-    const strips=await verifyStrips(device,target,output,mipDraws);
+    const mipDraws=[],blendPixels=[];
+    const strips=await verifyStrips(device,target,output,mipDraws,blendPixels);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return {present:samples,strips,offscreen,mipDraws,depthSamples,readbacks};
+    return {present:samples,strips,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
   } finally {
     output.destroy();
     target.close();
@@ -121,7 +121,7 @@ export async function verifyDisplay() {
   }
 }
 
-async function verifyStrips(device,target,output,mipDraws) {
+async function verifyStrips(device,target,output,mipDraws,blendPixels) {
   async function ready(allocate) {
     const value=allocate();
     if (value?.pending!=='io') return value;
@@ -190,6 +190,19 @@ async function verifyStrips(device,target,output,mipDraws) {
               const view=new DataView(output.getMappedRange());
               mipDraws.push([format,...[0,256,512].map(p=>view.getUint32(p,true))]);
               output.unmap();
+              // Identical geometry and target. Only the blend pair changes.
+              if (format===21) for (const [src,dst] of [[2,2],[5,6],[9,1],[2,1],[2,2]]) {
+                target.clear(7,0xff0000ff,1,0,color);
+                packet.blend={src,dst};
+                if (await ready(()=>target.drawIndexed(packet))!==0) throw Error('blend submission');
+                const copy=device.createCommandEncoder();
+                copy.copyTextureToBuffer({texture:gpu.texture,mipLevel:1,origin:[200,150]},
+                  {buffer:output,bytesPerRow:256},[1,1]);
+                device.queue.submit([copy.finish()]);
+                await output.mapAsync(GPUMapMode.READ);
+                blendPixels.push(new DataView(output.getMappedRange()).getUint32(0,true));
+                output.unmap();
+              }
             } finally { gpu.destroy(); }
           }
         }

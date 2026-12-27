@@ -36,19 +36,19 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   // it as a vertex, so exclude ranges that could reference that value.
   if (strip && min+count>=2**(indexSize*8)) return unsupported('strip restart index');
   const {render,stage,sampler,material,lights}=state.drawState();
+  let blend;
+  if (render.get(27)) {
+    const src=render.get(19),dst=render.get(20);
+    if (render.get(171)!==1 || !(src>=1 && src<=10 && dst>=1 && dst<=10))
+      return unsupported(program?'programmable blend mode':'blend mode');
+    blend={src,dst};
+  }
   if (program) {
     const zEnable=render.get(7);
     if (zEnable && !depth) return unsupported('attachments');
     if (![0,1].includes(zEnable) || render.get(8)!==3 || render.get(9)!==2 || !(render.get(23)>=1 && render.get(23)<=8) ||
         [28,52,152,175,194,195,206].some(k=>render.get(k)))
       return unsupported('programmable render state');
-    let blend;
-    if (render.get(27)) {
-      const src=render.get(19),dst=render.get(20);
-      if (render.get(171)!==1 || src<1 || src>10 || dst<1 || dst>10)
-        return unsupported('programmable blend mode');
-      blend={src,dst};
-    }
     const func=render.get(25);
     if (render.get(15) && !(func>=1 && func<=8)) return unsupported('alpha compare');
     const alphaTest=render.get(15) && func!==8?{func,reference:render.get(24)&255}:null;
@@ -109,9 +109,6 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
       render.get(152) || render.get(156) || render.get(167) ||
       render.get(175) || render.get(194) || render.get(195) || render.get(206) || render.get(7)!==1)
     return unsupported('render state');
-  const blend=!!render.get(27);
-  if (blend && (render.get(19)!==5 || render.get(20)!==6 || render.get(171)!==1))
-    return unsupported('blend mode');
   const cull=render.get(22),compare=render.get(23),mask=render.get(168);
   if (cull<1 || cull>3 || compare<1 || compare>8 || mask>15) return invalid;
   const diffuse=new Float32Array([1,1,1,1]),world=state.transform(256);

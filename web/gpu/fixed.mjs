@@ -1,3 +1,4 @@
+import {blendComponent} from './programmable.mjs';
 import {attachmentView} from './texture.mjs';
 
 // D3D9 row-vector matrices occupy WGSL columns. Multiplying them in
@@ -60,9 +61,9 @@ export function fixedRenderer(device) {
     // Preserve the opaque alpha initialized by Clear for XRGB targets.
     if (color?.opaque) mask&=7;
     const stride=colored?36:normalOnly?32:20;
-    const key=[format,blend,cull,compare,mask,write,!!image,stride,strip?indexSize:0].join('/');
+    const key=[format,blend?.src,blend?.dst,cull,compare,mask,write,!!image,stride,strip?indexSize:0].join('/');
     if (pipelines.has(key)) return pipelines.get(key);
-    const component={srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'};
+    const component=blendComponent(blend);
     const row={views:new WeakMap()};
     pipelines.set(key,row);
     row.ready=device.createRenderPipelineAsync({

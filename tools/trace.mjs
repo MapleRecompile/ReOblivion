@@ -247,6 +247,11 @@ if (forms || process.argv.includes('--mock-renderer')) {
       return {pending:'programmable strip needs WebGPU'};
     };
     target.drawIndexed=packet=>{
+      if (resume && packet.blend) {
+        const counts=build.fixedBlendCounts??={};
+        const key=packet.blend.src+'/'+packet.blend.dst;
+        counts[key]=(counts[key]??0)+1;
+      }
       const result=drawIndexed(packet);
       if (result===0) {
         frame.draws++;

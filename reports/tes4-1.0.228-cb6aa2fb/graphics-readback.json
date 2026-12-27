@@ -1,12 +1,19 @@
 {
   "bc": true,
+  "blendPixels": [
+    4294902015,
+    4278190335,
+    0,
+    16711680,
+    4294902015
+  ],
   "depthSamples": [
     4,
     4
   ],
   "displaySha256": "b9acaaea428adee677ac992a5672b229cc8e69b6a92435a3d5b95edf805becc4",
   "fallback": false,
-  "fixedSha256": "22fac5966c647e1ac9da011ae80587258803a961c5734790892e87bac5f9c09f",
+  "fixedSha256": "2cb2a915adecac7e2894abfe4c7bf6393d2fac4c8f7531e6c6241bfdd35086bc",
   "limits": {
     "maxColorAttachments": 8,
     "maxSampledTexturesPerShaderStage": 16,

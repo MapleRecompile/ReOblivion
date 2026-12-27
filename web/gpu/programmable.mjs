@@ -102,14 +102,20 @@ export function vertexProgram(translator,vs,layout) {
 const factors=[null,'zero','one','src','one-minus-src','src-alpha','one-minus-src-alpha',
   'dst-alpha','one-minus-dst-alpha','dst','one-minus-dst'];
 
+export function blendComponent(blend) {
+  if (!blend) return;
+  const srcFactor=factors[blend.src],dstFactor=factors[blend.dst];
+  if (!srcFactor || !dstFactor) throw Error('unsupported blend factors');
+  return {srcFactor,dstFactor,operation:'add'};
+}
+
 export async function linkStrip(device,translator,vs,ps,elements,streams,state) {
   const layout=programLayout(translator,vs,ps,elements,streams,state);
   const program=vertexProgram(translator,vs,layout);
   const module=program===vs.result?vs.module:device.createShaderModule({code:program.wgsl});
   const v=program.reflection,p=ps.result.reflection;
   const {format,indexSize,cull,mask,write,blend}=state;
-  const component=blend && {srcFactor:factors[blend.src],dstFactor:factors[blend.dst],operation:'add'};
-  if (blend && (!component.srcFactor || !component.dstFactor)) throw Error('unsupported blend factors');
+  const component=blendComponent(blend);
   // D9WG reserves both constant banks even for a texture-only pixel shader.
   // Auto layout omits statically unused bindings, rejecting that bind group.
   const entries=[
