@@ -13,7 +13,7 @@ from tools.trace_sewer import activation
 
 
 def selection(leg):
-    gate=activation(leg['exit'],0x4bed7)
+    gate=activation(leg.get('exit'),0x4bed7)
     choice=review(leg)
     message=leg['message']
     button=message['buttons'][-1]
@@ -59,6 +59,15 @@ def boundary(current):
                 arrival['state']['amulet']==1 and math.dist(arrival['position'],[47073.23,82958.086,301.77])<3,
                 'unexpected exterior arrival')
         result['arrived']=arrival['n']
+        loading=next((r['n'] for r in rows if 1007 in r['menus']),None)
+        if loading:
+            result['loading']=loading
+            recovered=next((r for r in rows if r['n']>loading and r['n']>=arrival['n'] and
+                            number(r['id'])==0x5e3d and r['mq']==88 and 88 in r['stages'] and
+                            r['amulet']['count']==1 and not r['playerState'] and 1004 in r['menus'] and
+                            not {1001,1007,1008,1009,1011}.intersection(r['menus'])),None)
+            if recovered:
+                result['exteriorHUD']=recovered['n']
     if stop.get('path')=='Textures\\':
         result['stop']['path']=stop['path']
     return result
@@ -81,7 +90,7 @@ def main():
     if args.report:
         (REPORT/'passage-exterior-boundary-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
-    if trace['stop']['reason']!='player route collected' or 'arrived' not in report:
+    if trace['stop']['reason']!='player route collected' or 'exteriorHUD' not in report:
         raise SystemExit(1)
 
 

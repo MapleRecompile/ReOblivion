@@ -93,3 +93,25 @@ class Escape(unittest.TestCase):
         leg['changes'].pop()
         with self.assertRaises(ValueError):
             selection(leg)
+
+    def test_arrival_under_loading_screen_does_not_count_as_exterior_hud(self):
+        from tools.trace_exterior import boundary
+        _,leg=walk()
+        for b in leg['message']['buttons']:
+            b.update(hover=b['i']==7,focus=int(b['i']==7))
+        leg['message']['cursor']=[320,240]
+        leg.update(click=710,result=dict(n=740,button=255))
+        row=dict(leg['changes'][-1],n=740,menus=[1004,1007],id=0x5e3d,mq=88,stages=[84,88],
+                 x=47073.23,y=82958.086,z=301.77)
+        leg['changes'].append(row)
+        trace=dict(build=dict(escape=leg,wasmSha256='a'*64,saveProbe=dict(before=[4,13]),sceneSwaps=900,
+                              pageReuse=dict(firstUse=dict(pending={}))),stop=dict(reason='unmapped'))
+        self.assertEqual(boundary(trace)['arrived'],740)
+        self.assertNotIn('exteriorHUD',boundary(trace))
+        leg['changes'].append(dict(row,n=800,menus=[1004,1011]))
+        self.assertNotIn('exteriorHUD',boundary(trace))
+        leg['changes'].append(dict(row,n=810,menus=[1004]))
+        self.assertEqual(boundary(trace)['exteriorHUD'],810)
+        row['stages']=[84]
+        with self.assertRaises(ValueError):
+            boundary(trace)
