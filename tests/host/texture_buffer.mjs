@@ -62,3 +62,22 @@ for (let i=0;i<10 && w.pc()!==0x6d8770;i++) assert.equal(w.run(1),0);
 assert.deepEqual([w.pc(),get(renderer+0x54),get(renderer+0x58),get(renderer+0x5c)],
   [0x6d8770,256,256,1]);
 console.log('rendered cube RTTI, face buffer slots and square edge propagation passed');
+
+const camera=cube+2048;
+cdecl(0x9dd530);
+put(camera,0xa5e2a8);
+assert.equal(slot(camera,1),0xb53b80);
+for (const [mode,pc] of [0x8be567,0x8be57c,0x8be57c,0x8be570,0x8be57c].entries()) {
+  w.enter(0x8be555);
+  r[6]=camera;
+  put(camera+0x280,mode);
+  assert.equal(w.run(1),0);
+  if (mode<=3) {
+    assert.equal(w.pc(),0x8be560);
+    assert.equal(w.run(1),0);
+  }
+  assert.equal(w.pc(),pc);
+}
+assert.equal(cdecl(0x6d84e0,0x8876086c),0xa37a60);
+assert.equal(cdecl(0x6d84e0,0x88760821),0xa37ae0);
+console.log('cube camera type, four switch entries, fallback and D3D error strings passed');

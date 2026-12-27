@@ -1159,3 +1159,34 @@ def d3d_errors(image,row,ins):
             image.data[0x2d862c:0x2d8678]==bytes([0,1,11,11,11,2,3]+[11]*62+list(range(4,11))),
             'bad HRESULT table')
     return sorted(slots[:-1])
+
+
+def cube_camera(image,row,ins):
+    require(int(row['sourceRva'],16)==0x464e06 and
+            [ins(r) for r in (0x464df7,0x464dfd,0x464e03,0x464e05,0x464e06,
+                              0x4bd3b0,0x4bd3bf,0x4bd3c5)]==[
+        ('mov','ecx, dword ptr [esi + 0x2c8]'),('mov','eax, dword ptr [esi + 0x2cc]'),
+        ('mov','edx, dword ptr [ecx]'),('push','eax'),('call','dword ptr [edx + 0x84]'),
+        ('mov','dword ptr [ebp], 0xa5e2a8'),('lea','edi, [ebp + 0x284]'),('mov','ebx, 6')]
+        and word(image.data,0x65e32c)==0x8be510 and word(image.data,0x65e2ac)==0x8bd4e0,
+        'bad cube camera dispatch')
+    verify_ni_type(image,'BSCubeMapCamera',ins,0x5dd530,0x4bd4e0)
+    require([ins(r) for r in (0x2ddfd9,0x2ddfec,0x2ddff1,0x2ddff7,0x2ddff9,0x2ddffb,
+                              0x2ddffd,0x2ddfff)]==[
+        ('mov','dword ptr [esi], 0xa384f0'),('call','0x6dded0'),('cmp','eax, edi'),
+        ('jne','0x6de00a'),('mov','edx, dword ptr [esi]'),('push','1'),('mov','ecx, esi'),
+        ('call','dword ptr [edx]')] and word(image.data,0x6384f0)==0x6de0f0,
+        'bad failed cube release')
+    return [0x2de0f0,0x4bd4e0,0x4be510]
+
+
+def cube_camera_modes(image,ins):
+    require([ins(r) for r in (0x4be555,0x4be55b,0x4be55e,0x4be560,0x4be5a6,0x4be5ac,0x4be5d7,
+                              0x2de0f6,0x2de132,0x2de137,0x2de13f,0x2de14a)]==[
+        ('mov','eax, dword ptr [esi + 0x280]'),('cmp','eax, 3'),('ja','0x8be57c'),
+        ('jmp','dword ptr [eax*4 + 0x8be5e0]'),('lea','edi, [esi + 0x284]'),
+        ('mov','ebx, 6'),('jne','0x8be5b1'),('mov','dword ptr [esi], 0xa384f0'),
+        ('call','0x6c6060'),('test','byte ptr [esp + 8], 1'),('call','0x401ec0'),('ret','4')]
+        and [word(image.data,0x4be5e0+4*i) for i in range(4)]==[0x8be567,0x8be57c,0x8be57c,0x8be570],
+        'bad cube camera switch or destructor')
+    return [0x4be567,0x4be570]

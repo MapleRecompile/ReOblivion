@@ -2718,6 +2718,29 @@ class Evidence(unittest.TestCase):
                     verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_cube_camera(self):
+        from tools.analyze.renderer import cube_camera,cube_camera_modes
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='cube-camera')
+        spans=[(0x2ddfd9,0x2de001),(0x2de0f0,0x2de14d),(0x464df7,0x464e0c),
+               (0x4bd3ab,0x4bd3ca),(0x4be555,0x4be567),(0x4be57c,0x4be5e0),
+               (0x5dd530,0x5dd545)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            ins=original_instructions(im,starts,mapping)
+            return cube_camera(im,row,ins),cube_camera_modes(im,ins)
+        self.assertEqual(verify(image),([0x2de0f0,0x4bd4e0,0x4be510],[0x4be567,0x4be570]))
+        for at in (0x2ddfdb,0x2ddfed,0x2ddffc,0x2de133,0x2de140,0x2de14b,
+                   0x464df9,0x464e08,0x4bd3b2,0x4bd3c6,0x4be557,0x4be55d,0x4be563,
+                   0x4be5ad,0x4be5d8,0x4be5e0,0x4be5ec,0x65e32c,0x65e2ac,0x6384f0):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_rendered_cube(self):
         from tools.analyze.renderer import rendered_cube
         image,_,_=pe.load()

@@ -1910,5 +1910,10 @@
     "kind": "d3d-errors",
     "sourceRva": "0x002D8599",
     "evidence": "006D84E0 handles D3D errors through two unsigned, bounded tables. A device without cube support reached 8876086C, index 75 selecting entry 10."
+  },
+  {
+    "kind": "cube-camera",
+    "sourceRva": "0x00464E06",
+    "evidence": "BSCubeMapCamera slot 33 updates the camera and clears six references. With the original limited discovery profile, 006DDFFF deletes NiDX9RenderedCubeMapData on creation failure."
   }
 ]
