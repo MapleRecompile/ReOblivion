@@ -548,6 +548,20 @@ class LoadingTraceTests(unittest.TestCase):
                 self.assertEqual((row['vs'],row['ps']),(link['vs'],link['ps']))
         self.assertEqual(report['io']['warmReadBytes'],0)
 
+    def test_screen_repeat_local(self):
+        first=json.loads((REPORT/'screen-compose-local-trace.json').read_bytes())
+        repeated=json.loads((REPORT/'scene-repeat-local-trace.json').read_bytes())
+        self.assertEqual(first['wasmSha256'],repeated['wasmSha256'])
+        once=first['frames']['simulated']
+        total=repeated['frames']['simulated']
+        self.assertEqual((once['draws'],once['backBuffer'],once['noDepth']),(531,1,4))
+        self.assertEqual(total['firstBackBuffer'],once['firstBackBuffer'])
+        for key in ('draws','backBuffer','noDepth','lists','primitives','alphaDraws','blended'):
+            self.assertEqual(total[key],29*once[key])
+        self.assertEqual(repeated['stop']['reason'],'COM activation limit')
+        self.assertEqual(len(repeated['graphUnavailable']),32)
+        self.assertEqual(repeated['stop']['returnPC'],'0x6932e7')
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]
