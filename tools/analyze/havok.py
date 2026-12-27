@@ -1295,3 +1295,22 @@ def simplex_pairs(image,row,ins):
             image.data[0x43032c:0x430345]==bytes([0,1,2,3]+[10]*4+[4,5,6]+[10]*5+[7,8]+[10]*6+[9]),
             'bad simplex tables')
     return targets[:-1]
+
+
+def probe_origins(image,row,ins):
+    require(int(row['sourceRva'],16)==0x270f55 and
+            [ins(p) for p in (0x270f33,0x270f35,0x270f38,0x270f3b,0x270f3d,0x270f40,
+                              0x270f43,0x270f47,0x270f4b,0x270f4f,0x270f55,
+                              0x271144,0x27114e,0x271154,0x271157,0x271277,0x271278,0x27127b)]==[
+        ('xor','edi, edi'),('cmp','edi, 5'),('mov','edx, dword ptr [ebp + 0xc]'),
+        ('mov','eax, dword ptr [edx]'),('mov','ecx, dword ptr [edx + 4]'),
+        ('mov','edx, dword ptr [edx + 8]'),('mov','dword ptr [esp + 0x1c], eax'),
+        ('mov','dword ptr [esp + 0x20], ecx'),('mov','dword ptr [esp + 0x24], edx'),
+        ('ja','0x671144'),('jmp','dword ptr [edi*4 + 0x6715f4]'),
+        ('fld','dword ptr [esp + 0x1c]'),('fmul','dword ptr [0x9f4c34]'),
+        ('lea','eax, [edi + edi*2]'),('shl','eax, 4'),('inc','edi'),('cmp','edi, 6'),
+        ('jl','0x670f35')],'bad origin selector')
+    targets=[word(image.data,0x2715f4+4*i)-BASE for i in range(6)]
+    require(targets==[0x270f5c,0x270f6d,0x270f84,0x270ff3,0x271062,0x2710ce] and
+            word(image.data,0x5eb534)==0x3f000000,'bad origin table')
+    return targets

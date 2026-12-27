@@ -1980,5 +1980,10 @@
     "kind": "pose-counts",
     "sourceRva": "0x00315847",
     "evidence": "The pose scan bounds its unsigned 16-bit index with slot 29 before reading slot 32. Single controllers return one, emitters two and the multi-target controller returns the count at offset 68."
+  },
+  {
+    "kind": "probe-origins",
+    "sourceRva": "0x00270F55",
+    "evidence": "The six 48-byte query records use two vertical offsets and four displaced origins. EDI is compared with five before the flag-preserving position copy. All paths join at the conversion to physics units and advance the same six-iteration loop."
   }
 ]

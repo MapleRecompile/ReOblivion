@@ -2833,6 +2833,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_probe_origins(self):
+        from tools.analyze.havok import probe_origins
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='probe-origins')
+        spans=[(0x270f33,0x270f5c),(0x271144,0x27115a),(0x271277,0x271281)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return probe_origins(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x270f5c,0x270f6d,0x270f84,0x270ff3,0x271062,0x2710ce])
+        for at in (0x270f37,0x270f49,0x270f4f,0x270f57,0x271150,0x271159,0x27127a,
+                   0x27127d,0x2715f4,0x271608,0x5eb534):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()
