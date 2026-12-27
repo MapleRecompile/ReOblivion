@@ -1,6 +1,6 @@
 // Scheduling and QPC use one monotonic timeline. Calendar time is independent.
 const contracts=new Map([['GetLocalTime',1],['GetSystemTime',1],['GetSystemTimeAsFileTime',1],['GetTickCount',0],
-  ['GetTimeZoneInformation',1],['FileTimeToLocalFileTime',2],['FileTimeToSystemTime',2],
+  ['GetTimeZoneInformation',1],['CompareFileTime',2],['FileTimeToLocalFileTime',2],['FileTimeToSystemTime',2],
   ['QueryPerformanceCounter',1],['QueryPerformanceFrequency',1]]);
 const epoch=116444736000000000n;
 export function processClock(guest,{now=()=>performance.now(),utc=Date.now}={}) {
@@ -22,6 +22,12 @@ export function processClock(guest,{now=()=>performance.now(),utc=Date.now}={}) 
     if (name==='GetTickCount') return {eax:Math.floor(microseconds()/1000)>>>0};
     if (!(p>=65536 && p+8<=guest.length) || (frame && p<frame.end && p+8>frame.start))
       throw RangeError('invalid clock output');
+    if (name==='CompareFileTime') {
+      if (!(q>=65536 && q+8<=guest.length) || (frame && q<frame.end && q+8>frame.start))
+        throw RangeError('invalid FILETIME input');
+      const a=mem.getBigUint64(p,true),b=mem.getBigUint64(q,true);
+      return {eax:a<b?0xffffffff:a>b?1:0};
+    }
     if (name==='GetTimeZoneInformation') {
       if (p+172>guest.length || (frame && p<frame.end && p+172>frame.start))
         throw RangeError('invalid time zone output');

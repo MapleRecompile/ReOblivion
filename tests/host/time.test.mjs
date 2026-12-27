@@ -81,3 +81,18 @@ test('autosave GetSystemTime matches FILETIME conversion and never overlaps the 
   assert.throws(()=>call('GetSystemTime',[out]),RangeError);
   assert.deepEqual(guest,before);
 });
+
+test('CompareFileTime preserves sub-millisecond order and unsigned high words',()=>{
+  const guest=new Uint8Array(0x12000);
+  const view=new DataView(guest.buffer),clock=processClock(guest);
+  assert.equal(clock.words('CompareFileTime'),2);
+  const q=out+9;
+  view.setBigUint64(out,0x8000000000000000n,true);
+  view.setBigUint64(q,0x7fffffffffffffffn,true);
+  const cmp=(a,b)=>clock.call('CompareFileTime',[a,b]).eax;
+  assert.equal(cmp(out,q),1);
+  assert.equal(cmp(q,out),0xffffffff);
+  assert.equal(cmp(q,q),0);
+  assert.throws(()=>cmp(out,guest.length-7),RangeError);
+  assert.throws(()=>clock.call('CompareFileTime',[out,q],1,{start:q+7,end:q+12}),RangeError);
+});
