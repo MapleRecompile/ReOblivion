@@ -756,3 +756,27 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs bui
   --profile-targets > build/scene-targets-local.json
 .venv/bin/python -m tools.perf.scene_targets build/scene-targets-local.json generated/post
 ```
+
+## 动态目标直连试验
+
+在上述 416,078 块源码的独立副本中增加 `run_edges` 入口。沿用原查表与已验证的区间函数。区间返回时，只有末块在 138 个预测源内、实际 EIP 等于预测地址、仍有预算且无故障时才直接进入目标区间。扣除一个块预算，若目标区间拒绝入口则退回该预算。只尝试一次，不递归串接。原 `run` 及生产生成器均未更改。以下命令需要与采样时源映射相同的目录，或用新的匹配报告重新选边。
+
+```sh
+.venv/bin/python -m tools.perf.edge_trial generated/post \
+  reports/tes4-1.0.228-cb6aa2fb/scene-targets.json generated/edge-trial
+./build.sh wasm --source generated/edge-trial --output build/edge-trial --cache build/obj-cache
+node tests/perf/edge_trial.mjs build/edge-trial
+```
+
+独立重建的 Wasm 与测试版逐字节一致。75 次 CPU 和栈差分覆盖预算切分、间接调用和返回预测命中、目标变化、动态导入与非法 PC。另将原有区间、短循环和容器差分的候选入口换为 `run_edges`，3,840 项通过。
+
+[实绘间隔与同步执行](../reports/tes4-1.0.228-cb6aa2fb/scene-edge-trial.json)使用无头 Chrome 159、WebGPU 640×480 角色创建场景，两次独立配置顺序运行 `--packed --scene-timing 120`。临时测试路由在每次 Present 返回后按下一帧序号模 4 切换同一模块的 A（`run`）和 B（`run_edges`）。统计第 4 至 119 帧，每种次序 29 组。同期有其他任务在运行，后台负载未隔离。单位 ms。
+
+| 次序 | 分支 | 平均间隔 | P50 | P95 | 最长 | 平均同步执行 |
+|---|---|---:|---:|---:|---:|---:|
+| ABBA | A | 35.49 | 35.00 | 40.90 | 42.80 | 35.45 |
+| ABBA | B | 35.54 | 34.95 | 40.20 | 44.60 | 35.39 |
+| BAAB | A | 37.32 | 37.05 | 41.50 | 45.20 | 37.21 |
+| BAAB | B | 36.97 | 36.70 | 39.10 | 42.90 | 36.92 |
+
+合并平均间隔 36.41 → 36.26 ms，差 0.15 ms。按次序分别有 15/29 和 19/29 组更快。ABBA 的均值和最长间隔反而增加，不能确认稳定改善。两次均有 63,720 次可编程绘制、6,291 次提交及 65,536 B 新到达数据，A、B 各 0/116 个间隔达到 16.67 ms。只测提交间隔。此实现仍在区间返回后检查末块并重新进入目标的区间分派，较高的目标命中率没有转化为明确的帧耗收益。仅保留独立性能试验，不纳入正式构建。
