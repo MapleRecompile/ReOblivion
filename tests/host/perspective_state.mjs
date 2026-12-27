@@ -50,3 +50,37 @@ for (const [i,value] of [10,20,30].entries()) {
 assert.equal(w.run(1),0);
 assert.deepEqual([0x14,0xc,0x10].map(offset=>v.getFloat32(r[4]+offset,true)),[9,19,29]);
 console.log('player models, perspective flag, reciprocal culling and world camera translation passed');
+
+// Default action 14 consumes R, including the released edge. F is a
+// different action. Test this through the original binding resolver.
+const input=cull+1024;
+bytes.fill(0,input,input+0x2000);
+invoke(input,0x403630,3);
+assert.equal(bytes[input+0x1b7e+14],0x13);
+for (const [key,previous,current,expected] of [
+  [0x21,0,128,[0,0,0]],[0x13,0,128,[1,1,0]],
+  [0x13,128,128,[1,0,0]],[0x13,128,0,[0,0,1]]
+]) {
+  bytes[input+0x18f4+key]=current;
+  bytes[input+0x19f4+key]=previous;
+  assert.deepEqual([0,1,2].map(edge=>invoke(input,0x4034d0,14,edge)),expected);
+}
+// A tap toggles immediately on release. The threshold itself and longer
+// holds must not toggle the saved perspective.
+v.setFloat32(0xadd000,0.5,true);
+for (const seconds of [0.03,0.49,0.5,0.51]) {
+  for (const start of [0,1]) {
+    bytes[player+0x588]=start;
+    v.setFloat32(0xae4c18,seconds,true);
+    w.enter(0x65d6c6);
+    r[3]=player;
+    assert.equal(w.run(1),0);
+    assert.equal(w.pc(),seconds<0.5?0x65d6d9:0x65d6f5);
+    if (seconds<0.5) {
+      assert.equal(w.run(1),0);
+      assert.equal(w.pc(),0x65d713);
+      assert.equal(bytes[player+0x588],1-start);
+    }
+  }
+}
+console.log('default R binding, key edges and short tap threshold passed');
