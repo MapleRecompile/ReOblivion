@@ -37,6 +37,8 @@ node --test tests/host/d3d9.test.mjs
 - [Chrome 测试](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)逐像素核对 256×256 和 73×3 的合成色块及不同颜色的右下角。前者为 262,144 字节，后者从第一级 mip 读回并去除行尾填充，得到 876 字节。
 - [Node 调用跟踪](../reports/tes4-1.0.228-cb6aa2fb/save-readback-local.json)用全零像素测试控制流。原版在 00411895 每次取 BGRX 的第 2、1、0 字节，转成连续 RGB。随后解锁、释放表面，在 004118E5 释放预览对象。宿主仍没有收到文件内容。该跟踪不能证明真实游戏画面或 ESS 正确。
 
+[预览对象释放跟踪](../reports/tes4-1.0.228-cb6aa2fb/save-owner-local.json)已进入六个颜色槽和一个深度槽的清理过程，并从 00772C0E 调用 NiDX9TextureBufferData 的析构入口。独立 Wasm 测试用坐标生成彩色输入，逐字节对比 256×256 共 196,608 字节的 RGB、3×2 和零宽输入，检查目标偏移与首尾哨兵。对象释放测试核对共享引用和深度内存计数。
+
 ## 宿主约束
 
 - 每次创建运行时默认新建一个内存存档区。只处理当前虚拟玩家 Saves 目录的直接子文件，后缀为 .ess 或 .bak。搜索仅枚举 .ess，不经过 Mod、BSA、网络或系统目录。
