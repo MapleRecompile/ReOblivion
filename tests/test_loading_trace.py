@@ -823,6 +823,26 @@ class LoadingTraceTests(unittest.TestCase):
             self.assertEqual(trace['simulatedReadbacks'],[dict(width=256,height=256,format=22,mip=0)])
             self.assertEqual(trace['saveStats'],dict(files=0,writers=1,used=0))
 
+    def test_autosave_write_checkpoints(self):
+        capacity=json.loads((REPORT/'save-rendered-local.json').read_bytes())
+        self.assertEqual(capacity['pc'],'0x421e12')
+        self.assertEqual(capacity['saveStats'],dict(files=0,writers=1,used='0x20000'))
+        trace=json.loads((REPORT/'save-extra-data-local.json').read_bytes())
+        self.assertEqual((trace['pc'],trace['stack'][0]),('0x4d0850','0x6f56c8'))
+        self.assertEqual(trace['saveStats'],dict(files=0,writers=1,used='0x40000'))
+        io=trace['saveIO']
+        self.assertEqual((io['writes'],int(io['accepted'],0)),(2,262144))
+        empty,first,second=io['events']
+        self.assertEqual(empty['op'],'CloseHandle')
+        self.assertEqual(empty['handle'],trace['saveOpens'][1]['result'])
+        self.assertNotEqual(empty['handle'],first['handle'])
+        self.assertTrue(first['tes4Signature'])
+        for event,offset in [(first,0),(second,'0x20000')]:
+            self.assertEqual(event['handle'],trace['saveOpens'][2]['result'])
+            self.assertEqual((event['op'],event['result'],event['at']),('WriteFile',1,offset))
+            self.assertEqual(event['bytes'],event['requested'])
+            self.assertEqual(int(event['bytes'],0),131072)
+
     def test_autosave_path_and_header(self):
         def trace(name):
             return json.loads((REPORT/f'{name}-local.json').read_bytes())
