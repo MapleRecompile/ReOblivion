@@ -61,6 +61,30 @@ class GapScan(unittest.TestCase):
             self.assertEqual(blocked['blocked']['reason'],'cross-group guard bypass')
         self.assertEqual(len(rows),3)
 
+    def test_virtual_preflight_deduplicates_and_checks_instruction_boundaries(self):
+        from tools.analyze.aot_gaps import virtual_preflight
+        from unittest.mock import patch
+        raw=bytearray(0x3000)
+        raw[0x1000:0x1006]=bytes.fromhex('b801000000 c3')
+        raw[0x1100]=0xc3
+        raw[0x1110]=0xcc
+        raw[0x1120:0x1125]=bytes.fromhex('e9 dcfeffff') # Branch into immediate
+        raw[0x1130]=0xc3
+        image=SimpleNamespace(data=raw,iat_names={},md=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32))
+        rows={0x1000:(0x1006,'return',())}
+        def table(addr,targets,rtti):
+            return dict(table=addr,msvcRTTI=rtti,stores=['0x401200'],
+                        missing=[dict(slot=i,target=hex(t+0x400000)) for i,t in enumerate(targets)])
+        report=dict(totals={},vtables=[table('0x402000',[0x1001,0x1005,0x1100,0x1110,0x1120,0x1130],False),
+                                      table('0x402100',[0x1100],True)])
+        with patch('tools.analyze.evidence.throw_helper',return_value=(None,None)):
+            virtual_preflight(image,rows,report)
+        trials=report['virtualPreflight']
+        self.assertEqual([t['result'] for t in trials],['inside-instruction','split-required','review-rtti',
+                                                      'review-code','conflict','review-table'])
+        self.assertEqual(trials[2]['references'],2)
+        self.assertEqual(trials[4]['conflicts'],['0x00401001'])
+
     def test_held_out_collision_stop(self):
         def report(name):
             return json.loads((pe.REPORT/(name+'.json')).read_bytes())

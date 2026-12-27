@@ -282,6 +282,54 @@ def preflight(image,rows,report):
     report['totals']['switchPreflight']=dict(Counter(s['preflight'] for s in pending))
 
 
+def virtual_preflight(image,rows,report):
+    """Walk each unique candidate alone, keeping weaker evidence separate."""
+    from tools.analyze.cfg import Graph, INTERIOR
+    from tools.analyze.evidence import throw_helper
+
+    class Trial(Graph):
+        def add(self,target,kind,source):
+            if target not in rows:
+                super().add(target,kind,source)
+
+    keys=sorted(rows)
+    mask=bytearray(TEXT[1])
+    for pc,(end,_,_) in rows.items():
+        mask[pc:end]=bytes([INTERIOR])*(end-pc)
+    iat={p-BASE:name for p,name in image.iat_names.items()}
+    throw=throw_helper(image)
+    groups=defaultdict(list)
+    for table in report['vtables']:
+        for entry in table['missing']:
+            groups[number(entry['target'])-BASE].append((table,entry))
+    trials=[]
+    for target,refs in sorted(groups.items()):
+        strong=any(t['msvcRTTI'] and t['stores'] for t,_ in refs)
+        item=dict(target=va(target),references=len(refs),rttiStore=strong,
+                  tables=[dict(table=t['table'],slot=e['slot']) for t,e in refs])
+        trials.append(item)
+        if mask[target]:
+            start=keys[bisect_right(keys,target)-1]
+            item['block']=va(start)
+            boundary=any(pc==target for pc,_,_ in decode(image,start,rows[start][0]))
+            item['result']='split-required' if boundary else 'inside-instruction'
+            continue
+        graph=Trial(image,iat)
+        graph.throw=throw
+        graph.sizes[:]=mask
+        graph.add(target,'virtual',target)
+        graph.walk()
+        item.update(exits=len(graph.edges),indirect=len(graph.indirect),traps=len(graph.traps))
+        if graph.gaps or graph.rejected:
+            item.update(result='conflict',conflicts=[va(r['rva']) for r in (graph.gaps+graph.rejected)[:3]])
+        elif target%16 or graph.traps:
+            item['result']='review-code'
+        else:
+            item['result']='review-rtti' if strong else 'review-table'
+    report['virtualPreflight']=trials
+    report['totals']['virtualPreflight']=dict(Counter(t['result'] for t in trials))
+
+
 def switch_closure(image,rows,report):
     """Try successive groups in one private graph. Never write export seeds."""
     from tools.analyze.aot_switches import extend_switches, fingerprint, verify
@@ -357,6 +405,7 @@ def main():
     ap.add_argument('--report',action='store_true')
     ap.add_argument('--preflight',action='store_true',help='walk direct successors of each switch candidate')
     ap.add_argument('--closure',action='store_true',help='dry-run grouped switches and rescan newly reached blocks')
+    ap.add_argument('--virtual',action='store_true',help='check virtual targets independently')
     args=ap.parse_args()
     begin=time.perf_counter()
     image,_,_=pe.load()
@@ -373,6 +422,8 @@ def main():
     report=audit(image,rows,stops,host,traces,args.focus)
     if args.preflight or args.closure:
         preflight(image,rows,report)
+    if args.virtual:
+        virtual_preflight(image,rows,report)
     if args.closure:
         closure=switch_closure(image,rows,report)
         report['switchClosure']=closure
@@ -391,9 +442,13 @@ def main():
     brief['pendingSwitches']=[{k:v for k,v in s.items() if k not in ('missing','split')} |
                               dict(missing=len(s['missing'])) for s in report['switches'] if s['missing']]
     brief['unboundWithSites']=[r['symbol'] for r in host['unbound'] if r['sites']]
+    if args.virtual:
+        brief['virtualReview']=[t['target'] for t in report['virtualPreflight'] if t['result']=='review-rtti']
     if args.report:
         (pe.REPORT/'aot-gaps.json').write_text(json.dumps(brief,indent=2)+'\n')
     print(json.dumps(brief['totals']))
+    if brief.get('virtualReview'):
+        print('RTTI candidates:',','.join(brief['virtualReview'][:8]))
     for g in brief['callbackGroups'] or [r for r in report['callbacks'] if r['dispatch']][:5]:
         print(g['callee'],'=>',','.join(e['target'] for e in g['entries'][:12]))
     for g in sorted(report['switches'],key=lambda s:-len(s['missing']))[:5]:
