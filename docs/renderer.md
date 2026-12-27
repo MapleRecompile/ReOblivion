@@ -914,3 +914,7 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 用 `--packed --scene-draws 63` 复测[原版调用流](../reports/tes4-1.0.228-cb6aa2fb/scene-63-streamed.json)。后 20 条的两个程序摘要均与[第二组程序](../reports/tes4-1.0.228-cb6aa2fb/scene-pass-pair.json)匹配。共 7,538 个三角形，等待编译一次，首尾 RGB 改变 156,884 个像素，Alpha 不变。此阶段继续使用最初的离屏目标，不能将相邻两组像素变化数相加估计覆盖率。
 
 107 次加载呈现的窗口耗时 69,874 ms，接收 96,107,962 B，1 s 到达峰值 2,118,144 B。此窗口包括第 63 次提交后的检查。冷启动打包层共接收 155,733,049 B。启动资源热读没有额外请求。
+
+### 第一条蒙皮绘制
+
+[66 次连续绘制](../reports/tes4-1.0.228-cb6aa2fb/scene-66-streamed.json)继续使用同一组 WebGPU 附件。在第 64、65 条，程序组合改为新的像素程序，两条共 4,596 个三角形。第 66 条切换到 [88 B 布局](shaders.md#88-b-蒙皮顶点与-d3dcolor)，提交 1,410 个三角形后返回 006CC1F8。第 44 至 66 条整体改变了 157,266 个像素。这次没有单独测量最后一条的覆盖率。

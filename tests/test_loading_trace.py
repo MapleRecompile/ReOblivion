@@ -446,6 +446,23 @@ class LoadingTraceTests(unittest.TestCase):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 validate(dict(extra,**bad))
 
+    def test_skin_input_streamed(self):
+        report=recorded('scene-66')
+        local=json.loads((REPORT/'skin-input-local-trace.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'],local['wasmSha256'])
+        scene=report['menuFrame']['scene']
+        check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=66)
+        check_loading_samples(report['menuFrame']['loading'],runtime=True)
+        check_pending_reads(report['menuFrame']['loading'],scene)
+        programs=scene['extra']['programs']
+        self.assertEqual([row['first'] for row in programs],[44,64,66])
+        self.assertEqual([row['stride'] for row in programs],[72,72,88])
+        self.assertEqual([row['primitives'] for row in programs],[7538,4596,1410])
+        link=local['frames']['simulated']['cpuLinks'][0]
+        self.assertEqual({k:programs[1][k] for k in link},link)
+        self.assertEqual([programs[2][k] for k in ('vs','ps')],local['frames']['simulated']['nextHashes'])
+        self.assertEqual(local['stop']['returnPC'],'0x6cc1f8')
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

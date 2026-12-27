@@ -27,13 +27,14 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
     check(p.color);
     const i=sequence.length;
     if (i===5) {
-      if (submitted || fixed!==1 || !throughPass || p.stride!==72 || p.indexSize!==2 ||
+      if (submitted || fixed!==1 || !throughPass || !(p.stride===72 || (firstPass && p.stride===88)) || p.indexSize!==2 ||
           !p.primitives || p.images.map(i=>i.s.index).join()!=='0,1,4')
         throw Error('unexpected scene pass draw '+tail.draws);
       if (!tail.draws && !tail.retries) copy(0);
       const status=draw.call(target,p);
       if (status?.pending==='io') tail.retries++;
       if (status===0) {
+        packet=p;
         tail.draws++;
         tail.primitives+=p.primitives;
         if (!p.strip) tail.lists++;
@@ -42,7 +43,8 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
         if (firstPass) {
           let stage=programs.get(p.vs);
           if (!stage) programs.set(p.vs,stage=new Map());
-          if (!stage.has(p.ps)) stage.set(p.ps,{draws:0,primitives:0});
+          if (!stage.has(p.ps)) stage.set(p.ps,{draws:0,primitives:0,first:43+tail.draws,stride:p.stride});
+          if (stage.get(p.ps).stride!==p.stride) throw Error('unexpected layout change');
           const row=stage.get(p.ps);
           row.draws++;
           row.primitives+=p.primitives;
@@ -86,7 +88,7 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
     get submitted(){return submitted;},
     async finish(event) {
       if (!event.handled || event.symbol!=='@com!IDirect3DDevice9#82.DrawIndexedPrimitive' ||
-          event.next!==0x6cbf2a || event.eax!==0 || (!sequence.length && !retries))
+          event.next!==(packet.stride===88?0x6cc1f8:0x6cbf2a) || event.eax!==0 || (!sequence.length && !retries))
         throw Error('scene call did not return '+JSON.stringify(event));
       if (sequence.length===5 && tail.draws<(firstPass?drawCount-43:38)) {
         submitted=false;
