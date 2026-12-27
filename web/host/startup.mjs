@@ -47,6 +47,9 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
   const memory = new DataView(w.memory.buffer, origin, bytes);
   if (w.cpu_bytes() < 36 || w.module_count() !== 1) throw Error('unexpected guest ABI');
   const cpu = new DataView(w.memory.buffer, w.regs() >>> 0, 36);
+  // Read the live stop reason directly, including for pending retries.
+  // Standalone callers still need a checked stop even without runtime.step.
+  const stop=w.stop_address?new Uint32Array(w.memory.buffer,w.stop_address(),1):null;
   const module = new DataView(w.memory.buffer, w.module_table() >>> 0, 12);
   const base = module.getUint32(0, true), imageEnd = base + module.getUint32(4, true);
   const fits = (p, n) => Number.isSafeInteger(p) && p >= 65536 && p <= bytes - n;
@@ -72,10 +75,10 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     return missing;
   }
   function handle(thread=defaultThread) {
-    if (w.stop_reason() !== 2) throw Error('no pending host call');
-    const pc = w.pc() >>> 0;
-    const stub = stubs.get(pc);
-    if (!stub || cpu.getUint32(32, true) !== pc) throw Error('unexpected import or EIP');
+    if ((stop?stop[0]:w.stop_reason()) !== 2) throw Error('no pending host call');
+    const pc=cpu.getUint32(32,true);
+    const stub=stubs.get(pc);
+    if (!stub || (!stop && (w.pc()>>>0)!==pc)) throw Error('unexpected import or EIP');
     const binding=stub.binding??bind(stub.slot);
     const {symbol,words,scalar}=binding;
     if (!scalar && unbound(binding)) return {handled:false,pc,symbol,reason:'unimplemented'};

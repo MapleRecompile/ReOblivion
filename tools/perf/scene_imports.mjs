@@ -22,7 +22,11 @@ const locals=threadLocals(guest,layout);
 locals.attach(1,0);
 const critical=criticalSections(guest);
 critical.call('InitializeCriticalSection',[lock],1);
-const generic=startupHost(w,imports,{locals:{...locals,scalar:null},critical:{...critical,scalar:null}});
+const compareStops=process.argv.includes('--stop-views');
+const site=compareStops?new Uint32Array(w.memory.buffer,w.last_address(),1):null;
+const generic=compareStops
+  ?startupHost({...w,stop_address:undefined},imports,{locals,critical})
+  :startupHost(w,imports,{locals:{...locals,scalar:null},critical:{...critical,scalar:null}});
 const scalar=startupHost(w,imports,{locals,critical});
 const stub=name=>Number(imports.find(i=>i.name===name).stubVA);
 const enter=stub('EnterCriticalSection'),leave=stub('LeaveCriticalSection');
@@ -36,6 +40,7 @@ function arm(pc,arg) {
 }
 function invoke(host,pc,arg,expected) {
   arm(pc,arg);
+  if (compareStops && (host===generic?w.last()>>>0:site[0])!==0) throw Error('import site');
   const event=host.handle(1);
   if (!event.handled || event.eax!==expected || cpu[0]!==expected || cpu[8]!==ret ||
       cpu[4]!==sp+(pc===tid?4:8)) throw Error('unexpected import return');
@@ -69,4 +74,5 @@ for (let r=-3;r<rounds;r++) for (const i of (r%2?[1,0]:[0,1])) {
   assert.equal(memory.getUint32(lock+4,true),0xffffffff);
 }
 const [genericMs,scalarMs]=times.map(list=>list.sort((a,b)=>a-b)[5]);
-console.log(JSON.stringify({rounds,calls:cycles*5,genericMs,scalarMs}));
+const timings=compareStops?{exportsMs:genericMs,viewsMs:scalarMs}:{genericMs,scalarMs};
+console.log(JSON.stringify({rounds,calls:cycles*5,...timings}));

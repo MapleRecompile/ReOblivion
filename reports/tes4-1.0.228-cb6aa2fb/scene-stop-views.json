@@ -1,0 +1,179 @@
+{
+  "profile": "tes4-1.0.228-cb6aa2fb",
+  "blocks": 415277,
+  "host": "11cab35",
+  "environment": "Apple M1 Pro, Chrome 159, WebGPU 640x480, 120 frames per fresh profile, scene-timing, character creation",
+  "original": {
+    "sha256": "b2956854f2d34c77078628cdf29c889308b5c4d5056d2e7a6df65181077a4d72",
+    "bytes": 123229008
+  },
+  "shared": {
+    "sha256": "14522e8f8b2e90bf45174d5844c9ac43592d14fda0b18e3fdbb9cc562488a4cc",
+    "bytes": 123229090
+  },
+  "cpu": {
+    "runtime": "Node 25.6.0, inspector Profiler, original module, simulated first 12 intervals",
+    "requestedPeriodUs": 100,
+    "samples": 3697,
+    "elapsedUs": 758772,
+    "topWasmLeaves": {
+      "region(X86*, unsigned int, unsigned int&, unsigned int&)": 155,
+      "js-to-wasm:i:i": 153,
+      "dispatch(X86*, unsigned int)": 112,
+      "zone_006dba00(X86*, unsigned int, unsigned int&, unsigned int&)": 103,
+      "zone_006d3200(X86*, unsigned int, unsigned int&, unsigned int&)": 84,
+      "zone_00714c00(X86*, unsigned int, unsigned int&, unsigned int&)": 62,
+      "zone_006d8000(X86*, unsigned int, unsigned int&, unsigned int&)": 60,
+      "stop_reason": 58,
+      "run": 56,
+      "zone_006d3400(X86*, unsigned int, unsigned int&, unsigned int&)": 54,
+      "pc": 52,
+      "zone_00717000(X86*, unsigned int, unsigned int&, unsigned int&)": 46,
+      "zone_006dfe00(X86*, unsigned int, unsigned int&, unsigned int&)": 41,
+      "last": 39,
+      "zone_00933a00(X86*, unsigned int, unsigned int&, unsigned int&)": 39,
+      "fn_00716f30(X86*)": 38,
+      "zone_006d4000(X86*, unsigned int, unsigned int&, unsigned int&)": 35,
+      "zone_0057d400(X86*, unsigned int, unsigned int&, unsigned int&)": 34,
+      "zone_00532400(X86*, unsigned int, unsigned int&, unsigned int&)": 23,
+      "unit_006d674c(X86*, unsigned int)": 21,
+      "zone_006c4400(X86*, unsigned int, unsigned int&, unsigned int&)": 21,
+      "zone_006cbe00(X86*, unsigned int, unsigned int&, unsigned int&)": 19,
+      "zone_006d7600(X86*, unsigned int, unsigned int&, unsigned int&)": 19,
+      "unit_006d0900(X86*, unsigned int)": 17
+    },
+    "hostCalls": 465399,
+    "distinct": 76
+  },
+  "micro": [
+    {
+      "rounds": 11,
+      "calls": 100000,
+      "exportsMs": 13.663083000000142,
+      "viewsMs": 5.723958000000039
+    },
+    {
+      "rounds": 11,
+      "calls": 100000,
+      "exportsMs": 9.164416000000017,
+      "viewsMs": 5.479874999999993
+    },
+    {
+      "rounds": 11,
+      "calls": 100000,
+      "exportsMs": 9.525083000000052,
+      "viewsMs": 5.666999999999973
+    },
+    {
+      "rounds": 11,
+      "calls": 100000,
+      "exportsMs": 12.446915999999987,
+      "viewsMs": 6.156709000000092
+    },
+    {
+      "rounds": 11,
+      "calls": 100000,
+      "exportsMs": 12.632208999999989,
+      "viewsMs": 5.883249999999975
+    },
+    {
+      "rounds": 11,
+      "calls": 100000,
+      "exportsMs": 9.400792000000024,
+      "viewsMs": 5.830249999999978
+    },
+    {
+      "rounds": 11,
+      "calls": 100000,
+      "exportsMs": 9.391249999999957,
+      "viewsMs": 5.655292000000031
+    }
+  ],
+  "timing": "Intervals end at frames 3 to 120. Paired runs use frames 4 through 119 inclusive, 29 groups of 4. A reads last(), pc(), stop_reason(), B reads memory views. Both use the shared module. Per-group reduction is mean(A)-mean(B). Durations in us unless marked ms.",
+  "runs": [
+    {
+      "kind": "abba",
+      "wasm": "14522e8f8b2e90bf45174d5844c9ac43592d14fda0b18e3fdbb9cc562488a4cc",
+      "encodedBytes": 21203517,
+      "intervalUs": [48200, 47800, 49400, 47000, 43600, 43800, 40600, 39300, 42200, 40700, 38800, 40200, 41200, 42400, 38900, 39000, 41700, 41200, 39700, 39400, 40300, 40900, 39100, 39600, 40100, 40300, 41300, 40100, 40300, 40400, 40800, 38600, 41800, 41100, 39100, 39500, 39500, 41200, 40100, 39500, 42100, 40900, 40500, 39700, 42000, 41300, 41700, 39700, 44100, 42100, 39400, 42400, 43600, 39800, 37600, 40400, 39700, 39100, 38600, 40400, 40100, 38400, 38600, 39000, 39100, 39400, 37800, 39000, 40000, 43300, 43900, 43700, 39000, 39500, 39100, 38700, 41100, 39100, 45200, 40200, 40200, 39500, 37900, 38400, 38300, 38700, 37900, 38900, 38600, 38900, 37300, 39000, 41600, 39200, 36600, 37100, 41400, 40400, 39500, 38100, 40400, 39900, 38500, 39500, 39800, 39700, 38900, 41200, 39500, 41300, 39100, 40900, 41100, 43400, 40700, 41500, 41100, 40500],
+      "programs": {
+        "draws": 63720,
+        "writes": 82824,
+        "bytes": 56771728,
+        "avoidedBytes": 8903792,
+        "groups": 163,
+        "submissions": 6291,
+        "uploads": 3291,
+        "uploadBytes": 65493440
+      },
+      "changedPixels": 303295,
+      "receivedBytes": 65536,
+      "runUs": 4765000,
+      "waitUs": 7200,
+      "A": {
+        "n": 58,
+        "mean": 40813.8,
+        "p50": 40400.0,
+        "p95": 43800,
+        "p99": 47800,
+        "maximum": 47800,
+        "within60Hz": 0,
+        "perSecond": 24.5
+      },
+      "B": {
+        "n": 58,
+        "mean": 39941.4,
+        "p50": 39450.0,
+        "p95": 45200,
+        "p99": 49400,
+        "maximum": 49400,
+        "within60Hz": 0,
+        "perSecond": 25.04
+      },
+      "groupsFaster": 23,
+      "medianReductionUs": 1200.0
+    },
+    {
+      "kind": "baab",
+      "wasm": "14522e8f8b2e90bf45174d5844c9ac43592d14fda0b18e3fdbb9cc562488a4cc",
+      "encodedBytes": 21203517,
+      "intervalUs": [48000, 50800, 49800, 47200, 41600, 42800, 42800, 42400, 41700, 39400, 42100, 41200, 41000, 40800, 40300, 43000, 39200, 39200, 41500, 40400, 40600, 39700, 41400, 41900, 40900, 40200, 40900, 41300, 39400, 40800, 41000, 41100, 41900, 39500, 41400, 40300, 39300, 40400, 41200, 43100, 41300, 40700, 41600, 40800, 39800, 39200, 43500, 48900, 44100, 46700, 43000, 41500, 38900, 40000, 40500, 41000, 38600, 39000, 41800, 40300, 38700, 40500, 41500, 40800, 40200, 40700, 41400, 42200, 40800, 39000, 41700, 40400, 40100, 40800, 41800, 41000, 40600, 38800, 39800, 40100, 39800, 39100, 39500, 40800, 38900, 38500, 40800, 41900, 40600, 39600, 41900, 41300, 39000, 38500, 40000, 40000, 40100, 39900, 39500, 41000, 40600, 39600, 41700, 39600, 39200, 38800, 40700, 40400, 38700, 38600, 39700, 40000, 37800, 40400, 41300, 40100, 39600, 39900],
+      "programs": {
+        "draws": 63720,
+        "writes": 82824,
+        "bytes": 56771728,
+        "avoidedBytes": 8903792,
+        "groups": 163,
+        "submissions": 6291,
+        "uploads": 3291,
+        "uploadBytes": 65493440
+      },
+      "changedPixels": 303284,
+      "receivedBytes": 65536,
+      "runUs": 4822200,
+      "waitUs": 7500,
+      "A": {
+        "n": 58,
+        "mean": 41519.0,
+        "p50": 41200.0,
+        "p95": 47200,
+        "p99": 49800,
+        "maximum": 49800,
+        "within60Hz": 0,
+        "perSecond": 24.09
+      },
+      "B": {
+        "n": 58,
+        "mean": 40258.6,
+        "p50": 39850.0,
+        "p95": 44100,
+        "p99": 50800,
+        "maximum": 50800,
+        "within60Hz": 0,
+        "perSecond": 24.84
+      },
+      "groupsFaster": 26,
+      "medianReductionUs": 1300.0
+    }
+  ]
+}

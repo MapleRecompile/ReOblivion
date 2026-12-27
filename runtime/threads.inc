@@ -9,6 +9,11 @@ static Context contexts[thread_slots];
 static bool live[thread_slots];
 static uint32_t current;
 
+// Stable addresses of the current context, including after thread_switch.
+// Host views read these fields only after run() has returned.
+const uint32_t* last_address() { return &previous; }
+const Stop* stop_address() { return &reason; }
+
 void enter(uint32_t target) {
     for (auto& used : live) used = false;
     current = 0;

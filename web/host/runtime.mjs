@@ -38,6 +38,9 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   // The fixed CPU window keeps EIP immediately after the eight GPRs.
   // Thread switches copy into this window. Keep the public GPR view narrow.
   const cpu=new Uint32Array(w.memory.buffer,w.regs(),9);
+  // Older snapshots expose only last(). Thread switches restore the
+  // current context in place, just as they do for cpu above.
+  const last=w.last_address?new Uint32Array(w.memory.buffer,w.last_address(),1):null;
   const registers=cpu.subarray(0,8);
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
   // Leave the CRT heap and initial game allocation at stable addresses
@@ -104,7 +107,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   }
   function execute(budget,{id,callbacks}) {
     const reason=w.run(budget);
-    const pc=cpu[8], site=w.last()>>>0, esp=registers[4];
+    const pc=cpu[8], site=last?last[0]:w.last()>>>0, esp=registers[4];
     if ((reason===6 || reason===7) && resumeQuery(w,registers,time,pc,reason)) {
       const symbol='x86!'+stops[reason];
       calls.set(symbol,(calls.get(symbol)??0)+1);

@@ -2519,7 +2519,7 @@ def add_threads(dest,manifest,seeds,mapping,*,inline=False):
     driver.write_text(fast_image_dispatch(driver_code) if inline else driver_code)
     manifest['generator']['runtime/threads.inc']=probe.sha(template)
     manifest['exports'].extend(['thread_entry','thread_prepare','thread_switch','thread_retire',
-                                'watch_filter','watch_left','run_watched'])
+                                'watch_filter','watch_left','run_watched','last_address','stop_address'])
 
 
 # Short, measured cycles in the 1.0.228 scene profile. Only use the translated

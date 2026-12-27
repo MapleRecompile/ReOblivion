@@ -409,7 +409,7 @@ node tools/perf/frame_network.mjs reports/tes4-1.0.228-cb6aa2fb/scene-timing-120
 
 ### 从共享 CPU 窗口读取 EIP
 
-Wasm 的 `regs()` 指向固定 CPU 窗口。八个通用寄存器之后的第九个 32 位字是 EIP。线程切换把新现场写入同一窗口。运行时在 `run` 返回后直接取 EIP，调度器在宿主调用结束后再次从窗口读取，保存已经变更的续点。公开的 `registers` 仍只有八项，宿主导入入口仍核对 `w.pc()` 与 CPU 窗口中的地址。
+Wasm 的 `regs()` 指向固定 CPU 窗口。八个通用寄存器之后的第九个 32 位字是 EIP。线程切换把新现场写入同一窗口。运行时在 `run` 返回后直接取 EIP，调度器在宿主调用结束后再次从窗口读取，保存已经变更的续点。公开的 `registers` 仍只有八项，当时的宿主导入入口仍核对 `w.pc()` 与 CPU 窗口中的地址，新版在下节改用直接读取。
 
 在保留 4d20bff 的 `web` 和对应的 `third_party` 依赖的基线目录下，用 Node 25.6.0 运行 `node tools/perf/tls.mjs build/post <基线目录>`。两端共用同一份编译好的 414,910 块模块，各自使用独立 CPU 和内存。每进程预热 3 轮后交错测 17 轮，每轮 100,000 次 CRT 查询，校验 TLS、LastError 和调用次数。以下为五个进程各自的配对耗时比中位数。反向用基线目录的脚本加载新宿主作为对照。
 
@@ -419,6 +419,35 @@ Wasm 的 `regs()` 指向固定 CPU 窗口。八个通用寄存器之后的第九
 | 旧版 ÷ 新版 | 1.215、1.220、1.234、1.191、1.189 | 1.215 |
 
 这段查询在单线程条件下节约约 17% 时间。调度器的多线程路径另由 `node --test tests/host/scheduler.test.mjs` 检查。运行 `node tests/host/runtime.mjs build/refined` 与 `node tests/host/thread_context.mjs build/post` 核对启动、挂起、线程上下文、观察点提前停止和继续执行。该测试不推断整帧加速比例。
+
+### 直接读取驱动停止状态
+
+在 415,277 块基线上，临时用 Node Inspector 的 CPU Profiler 采样前 12 个模拟场景间隔。沿用 `--profile-scene` 的起止点，采样期间将原块级采样器换成透传 `driver.run`，目标周期 100 μs。区间处理了 465,399 次宿主调用。3,697 个 CPU 样本中，`stop_reason()` 位于栈顶 58 次，`pc()` 52 次，`last()` 39 次。另有 153 次位于 JS 至 Wasm 的调用包装，包含正常执行入口等调用，不能都归为状态读取。采样用来定位热点，耗时另行测量。
+
+`--post-window` 驱动新增 `last_address()` 和 `stop_address()` 两个导出，各返回一个固定 32 位字段的地址。宿主初始化时创建视图，每次执行后读取最后完成的块，在处理导入及重试前核对当前停止原因，从原有 CPU 视图读取 EIP。线程切换在原址保存和恢复字段，不缓存上次读到的值。旧 Wasm 保留原查询路径。原版逻辑、调度边界、调用帧检查和各个调试导出均保留。除清单外，两个封存快照只有 `driver.cpp` 不同，Wasm 增加 82 B。
+
+```sh
+.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/stop-views
+./build.sh wasm --source generated/stop-views --output build/stop-views --cache build/obj-cache
+node tests/post_window.mjs build/stop-views
+node tests/host/thread_context.mjs build/stop-views
+node tests/host/runtime.mjs build/refined
+node --test tests/host/{modules,scheduler,critical,threads}.test.mjs
+node tools/perf/scene_imports.mjs build/stop-views --stop-views
+```
+
+107 个 post-window 夹具和 15 项宿主模块测试通过。另核对旧版回退、线程切换、挂起重试、观察点、RDTSC 停止与恢复。导入微基准两边均使用标量绑定并检查真实 stdcall 调用帧，比较三个导出查询和直接读取。每轮 100,000 次导入，预热 3 轮后交替计时 11 轮。7 个新进程的中位数分别为 9.53 和 5.72 ms，进程内比值的中位数为 0.595。
+
+[CPU 采样、微基准和逐帧记录](../reports/tes4-1.0.228-cb6aa2fb/scene-stop-views.json)包含两次 640×480 角色创建场景的 Chrome 159 无头 WebGPU 验收。每次 `--packed --scene-timing 120` 使用同一个带新导出的模块和同一份运行时，每次 Present 返回后交替选择 A（导出查询）和 B（内存视图）。第 4 至 119 帧组成 29 个四帧组。两轮均有其他 Node 路线并行，绝对值受负载影响。每轮有 63,720 次可编程绘制和 6,291 次提交，计时区间新增下载 65,536 B。
+
+| 次序 | 读取方式 | 间隔数 | 平均 ms | P95 ms | 最长 ms | Present/秒 |
+|---|---|---:|---:|---:|---:|---:|
+| ABBA | A | 58 | 40.81 | 43.8 | 47.8 | 24.50 |
+| ABBA | B | 58 | 39.94 | 45.2 | 49.4 | 25.04 |
+| BAAB | A | 58 | 41.52 | 47.2 | 49.8 | 24.09 |
+| BAAB | B | 58 | 40.26 | 44.1 | 50.8 | 24.84 |
+
+ABBA 中 23/29 组更快，组内中位节省 1.20 ms。BAAB 中 26/29 组更快，组内中位节省 1.30 ms。两轮只在首尾检查像素，统计的是提交间隔。全部配对间隔仍超过 16.67 ms，未证明长帧稳定改善。
 
 ### 可编程绘制复用同一管线的材质绑定
 

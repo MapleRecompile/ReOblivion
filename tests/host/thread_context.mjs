@@ -10,6 +10,13 @@ const view=new DataView(w.memory.buffer,w.guest(),w.capacity());
 const get=p=>view.getUint32(p,true), put=(p,v)=>view.setUint32(p,v,true);
 const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
 const regs=new Uint32Array(cpu.buffer,cpu.byteOffset,9);
+// Bind the optional views once. Both must follow switches in place.
+const last=w.last_address && new Uint32Array(w.memory.buffer,w.last_address(),1);
+const reason=w.stop_address && new Uint32Array(w.memory.buffer,w.stop_address(),1);
+function checkStop() {
+  if (last) assert.equal(last[0],w.last()>>>0);
+  if (reason) assert.equal(reason[0],w.stop_reason());
+}
 const object=0x9000000,entry=0x475d30,main=0xe00000,child=0xe10000;
 w.initialize_sections();
 w.bind_imports();
@@ -17,6 +24,7 @@ w.enter(0x74b960);
 regs[6]=object;
 put(object+0x1a4,object+0x400);
 assert.equal(w.run(1),6); // Leave a real RDTSC continuation pending.
+checkStop();
 assert.equal(w.pc(),0x74b96c);
 const site=w.last();
 const tls=p=>get(get(p+0x2c));
@@ -33,6 +41,7 @@ assert.equal(get(child),0xffffffff);
 assert.notEqual(tls(child),tls(main));
 assert.equal(get(tls(child)),get(0xb56000));
 assert.equal(w.thread_switch(1),1);
+checkStop();
 assert.equal(regs[8],entry);
 assert.equal(get(regs[4]),0x20000);
 assert.equal(get(regs[4]+4),object);
@@ -45,6 +54,7 @@ put(object+0x28,0x60000000);
 assert.equal(w.run(1),0);
 assert.equal(w.pc(),0x42e310);
 assert.equal(w.run(16),2);
+checkStop();
 assert.equal(w.pc(),get(0x9eb0b8));
 assert.deepEqual([get(regs[4]),get(regs[4]+4),get(regs[4]+8)],[0x42e33f,0x60000000,0xffffffff]);
 assert.equal(w.thread_retire(1),0);
@@ -52,6 +62,7 @@ assert.equal(w.thread_retire(1),0);
 const waiting=cpu.slice();
 cpu.fill(0x5a);
 assert.equal(w.thread_switch(0),1);
+checkStop();
 assert.equal(w.thread_retire(1),0);
 assert.deepEqual(cpu,saved);
 assert.equal(get(tls(main)),0xfeed);
@@ -59,7 +70,9 @@ assert.equal(get(main),regs[4]-8);
 assert.equal(w.last(),site);
 assert.equal(w.run(1),6);
 assert.equal(w.resume_cpu(w.pc(),6),1);
+checkStop();
 assert.equal(w.thread_switch(1),1);
+checkStop();
 assert.ok(cpu.every(v=>v===0x5a));
 assert.equal(w.stop_reason(),2);
 cpu.set(waiting);
@@ -67,8 +80,10 @@ cpu.set(waiting);
 regs[8]=0x475d3c;
 regs[4]=sp;
 assert.equal(w.run(2),1);
+checkStop();
 assert.equal(regs[4],sp+8);
 assert.equal(w.thread_switch(0),1);
+checkStop();
 assert.equal(w.pc(),0x74b96e);
 assert.equal(w.thread_retire(1),1);
 assert.equal(w.thread_switch(1),0);
@@ -87,6 +102,7 @@ function startWatch() {
 filter[0x560]=1;
 startWatch();
 assert.equal(w.run_watched(12),0);
+checkStop();
 assert.equal(w.watch_left(),11);
 assert.equal(w.pc(),0x8be560);
 assert.equal(w.run_watched(1),0);
@@ -99,6 +115,7 @@ assert.deepEqual(cpu,snapshot);
 w.enter(0x74b960);
 regs[6]=object;
 assert.equal(w.run_watched(7),6);
+checkStop();
 assert.equal(w.pc(),0x74b96c);
 assert.equal(w.watch_left(),6);
 console.log('filtered Wasm scan preserves CPU, exact budget and RDTSC stop');
@@ -116,5 +133,27 @@ assert.equal(stopped.reason,'budget');
 assert.deepEqual([stopped.pc,w.pc(),regs[8]],[0x8be560,0x8be560,0x8be560]);
 watch.enable(false);
 const resumed=rt.step(1);
+checkStop();
 assert.deepEqual([resumed.pc,w.pc(),regs[8]],[0x8be567,0x8be567,0x8be567]);
 console.log('runtime and debug driver agree on watched and resumed EIP');
+
+// Enter the same stdcall frame through both binding paths. The view path
+// must not call back into Wasm to obtain an already exposed word.
+if (last && reason) {
+  const pc=Number(imports.find(i=>i.name==='GetCurrentThreadId').stubVA);
+  function invoke(direct) {
+    const unexpected=()=>assert.fail('redundant Wasm status query');
+    const driver=direct?{...w,last:unexpected,pc:unexpected,stop_reason:unexpected}:
+                        {...w,last_address:undefined,stop_address:undefined};
+    const runtime=createRuntime(driver,{layout,imports});
+    regs[8]=pc;
+    put(regs[4],0x6d22f1);
+    const event=runtime.step(1);
+    checkStop();
+    assert.equal(event.symbol,'kernel32.dll!GetCurrentThreadId');
+    assert.equal(event.eax,1);
+    return {event,cpu:cpu.slice()};
+  }
+  assert.deepEqual(invoke(true),invoke(false));
+  console.log('direct and legacy stop state agree at a stdcall boundary');
+}

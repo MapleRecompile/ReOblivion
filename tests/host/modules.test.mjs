@@ -135,3 +135,34 @@ test('fixed scalar bindings validate each frame before committing a return',asyn
   assert.equal(calls,1);
   assert.equal(host.completed().get('kernel32.dll!TlsGetValue'),1);
 });
+
+test('host rechecks the live stop word and EIP on every pending retry',async()=>{
+  const {startupHost}=await import('../../web/host/startup.mjs');
+  const buffer=new ArrayBuffer(0x40000),view=new DataView(buffer);
+  const put=(p,v)=>view.setUint32(p,v,true);
+  const unexpected=()=>assert.fail('redundant Wasm status query');
+  const w={memory:{buffer},guest:()=>0,capacity:()=>buffer.byteLength,pc:unexpected,
+    stop_reason:unexpected,stop_address:()=>80,cpu_bytes:()=>36,module_count:()=>1,
+    regs:()=>0,module_table:()=>64};
+  put(64,0x10000);
+  put(68,0x1000);
+  put(16,0x30000);
+  put(32,0x20000);
+  put(0x30000,0x10001);
+  const rows=[{name:'Test',dll:'kernel32.dll',stubVA:0x20000}];
+  let calls=0;
+  const host=startupHost(w,rows,{services:[{words:()=>0,
+    call:()=>++calls===1?{pending:'wait',handle:1,deadline:Infinity}:55}]});
+  assert.throws(()=>host.handle(),/no pending host call/);
+  put(80,2);
+  assert.equal(host.handle().reason,'wait');
+  put(80,6);
+  assert.throws(()=>host.handle(),/no pending host call/);
+  put(32,0x20001);
+  put(80,2);
+  assert.throws(()=>host.handle(),/unexpected import/);
+  put(32,0x20000);
+  assert.equal(host.handle().eax,55);
+  assert.equal(calls,2);
+  assert.equal(host.completed().get('kernel32.dll!Test'),1);
+});
