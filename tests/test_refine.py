@@ -2718,6 +2718,25 @@ class Evidence(unittest.TestCase):
                     verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_triangle_ray(self):
+        from tools.analyze.havok import triangle_ray
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='triangle-ray')
+        spans=[(0x395d97,0x395db2),(0x4064b0,0x4064dc)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return triangle_ray(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x4071c0])
+        for at in (0x395dac,0x4064ba,0x4064d6,0x4064d9,0x645518,0x64551c,0x660f94,
+                   0x4071cb,0x407243,0x40726e,0x407278,0x407291,0x4072a5):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()

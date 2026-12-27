@@ -1258,3 +1258,22 @@ def world_timer(image,row,ins):
             and all(inside(TEXT,p-BASE) and word(image.data,table+i*4)==p for i,p in enumerate(slots)),
             'bad world timer methods')
     return sorted(p-BASE for p in slots)
+
+
+def triangle_ray(image,row,ins):
+    require(int(row['sourceRva'],16)==0x4064d4 and
+            [ins(r) for r in (0x395daa,0x4064b9,0x4064ca,0x4064ce,0x4064d3,0x4064d4,0x4064d7)]==[
+        ('mov','dword ptr [edx], 0xa45504'),('mov','edx, dword ptr [ecx]'),('push','eax'),
+        ('push','eax'),('push','eax'),('call','dword ptr [edx + 0x14]'),('cmp','byte ptr [eax], 0')]
+        and [word(image.data,p) for p in (0x645518,0x64551c,0x660f94)]==[0x8071c0,0x8064b0,0],
+        'bad triangle ray dispatch')
+    require(code(image,0x8071c9,0x8071d6)==[
+        ('mov','edx, dword ptr [ebp + 0xc]'),('movaps','xmm0, xmmword ptr [edx]'),
+        ('movaps','xmm1, xmmword ptr [edx + 0x10]'),('subps','xmm1, xmm0')] and
+        code(image,0x807240,0x80724a)==[('movaps','xmm0, xmmword ptr [ecx + 0x40]'),
+        ('mulps','xmm2, xmm1'),('mulps','xmm0, xmm2')] and
+        code(image,0x80726c,0x807279)==[('fcomp','dword ptr [0xa60f94]'),('fnstsw','ax'),
+        ('test','ah, 5'),('jnp','0x807286')] and
+        code(image,0x807290,0x807295)==[('call','0x8066c0')] and
+        code(image,0x8072a4,0x8072a7)==[('ret','0xc')],'bad triangle ray normal test')
+    return [0x4071c0]
