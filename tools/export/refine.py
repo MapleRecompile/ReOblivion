@@ -1845,7 +1845,7 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
             four_receivers(image,g,original_instructions(image,starts,mapping))
             continue
-        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','key-array-releases','reversed-collectors','havok-restored-constraints','havok-simulation-scratch','global-callbacks','single-slot-releases','quest-replies','sky-texture-replies','sort-comparators'):
+        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','wave-io','key-array-releases','reversed-collectors','havok-restored-constraints','havok-simulation-scratch','global-callbacks','single-slot-releases','quest-replies','sky-texture-replies','sort-comparators'):
             batches.append(seed)
             continue
         if seed['kind']=='guarded-switches':
@@ -2234,10 +2234,19 @@ def extend(image,mapping,seeds):
                 extend_virtuals(image,g,batch,ins)
                 require(not forbidden.intersection(g.direct),'virtual path bypasses switch guard')
                 continue
-            if batch['kind'] in ('message-replies','key-array-releases','reversed-collectors','global-callbacks','single-slot-releases','quest-replies','sky-texture-replies','sort-comparators'):
+            if batch['kind'] in ('message-replies','wave-io','key-array-releases','reversed-collectors','global-callbacks','single-slot-releases','quest-replies','sky-texture-replies','sort-comparators'):
                 if batch['kind']=='message-replies':
                     require(menus and 'slotsSha256' in menu_row,'missing menu slot evidence')
                     entries=message_replies(image,batch,ins)
+                elif batch['kind']=='wave-io':
+                    require(ins(0x291ad3)==('mov','dword ptr [esp + 0x9c], 0x564157') and
+                            ins(0x291ade)==('mov','dword ptr [esp + 0xa0], 0x691950') and
+                            ins(0x291b9f)==('call','dword ptr [0x9eb2d0]') and
+                            hashlib.sha256(image.data[0x291950:0x291a7c]).hexdigest()==
+                            'd4998387e545784517af7a08c756765521f1edf107187525aeb5feb4d0d64047',
+                            'changed wave IOProc registration or selector')
+                    entries={0x291950:0x291ade}
+                    entries.update({word(image.data,0x291a68+4*i)-BASE:0x29195e for i in range(5)})
                 elif batch['kind']=='key-array-releases':
                     from tools.analyze.aot_virtuals import key_array_releases
                     entries=key_array_releases(image,ins)

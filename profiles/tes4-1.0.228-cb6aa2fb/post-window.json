@@ -2657,5 +2657,9 @@
   {
     "kind": "key-array-releases",
     "evidence": "Prison gate approach calls 006EC5D0 from 00781EDD. Three adjacent indexed release paths pass one array pointer and clean up four stack bytes. Verify each initializer and all eight distinct destructor iterators, including stride and header release."
+  },
+  {
+    "kind": "wave-io",
+    "evidence": "The WAV MMIOINFO registers 00691950 at +8 before mmioOpenA. Verify the full stdcall callback and the five branches for read, unsupported write, seek, open and close."
   }
 ]
