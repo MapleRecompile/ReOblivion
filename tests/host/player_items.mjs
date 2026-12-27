@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {bytes as guest,v as view,put,dest as player,invoke} from './stream_fixture.mjs';
-import {cellReference,playerItemCount,questForm,doorOpenBit,completedStages,pitActors} from '../../tools/player_items.mjs';
+import {cellReference,playerItemCount,questForm,doorOpenBit,completedStages,pitActors,playerEquipped,baseWeapon} from '../../tools/player_items.mjs';
 
 const rt={guest,view};
 const base=player+2048,item=base+512,other=item+128,entry=other+128;
@@ -120,3 +120,25 @@ for (const count of [0,1,2,-1]) {
 put(two+28,other);
 assert.throws(()=>pitActors(rt),/invalid pit actors/);
 console.log('quest completion, actor state and dead count matched guest queries');
+
+const instances=stage+64,instance=instances+16;
+guest.fill(0,instances,instance+128);
+put(extra+8,0);
+put(changes+4,player);
+put(player+0x48,extra);
+guest[player+0x4f]=4;
+put(delta,instances);
+put(instances,instance);
+put(instances+4,instances+8);
+put(instances+8,instance+32);
+put(item+12,0x47abf);
+guest[item+4]=0x21;
+assert.equal(baseWeapon(rt,player,0x47abf),item);
+assert.equal(baseWeapon(rt,player,0x66c44),0);
+for (const bits of [0,4,8,16,24,32,255]) for (const index of [0,1]) {
+  guest[instance+11]=index?0:bits;
+  guest[instance+43]=index?bits:0;
+  for (const query of [item,other])
+    assert.equal(playerEquipped(rt,query),!!invoke(changes,0x47f5e0,query,0));
+}
+console.log('weapon lookup and worn instances matched the guest GetEquipped helper');
