@@ -63,6 +63,7 @@ test('autosave GetSystemTime matches FILETIME conversion and never overlaps the 
   let utc=Date.UTC(2024,1,29,23,59,59,999);
   const {call,words}=processClock(guest,{utc:()=>utc});
   assert.equal(words('GetSystemTime'),1);
+  assert.equal(words('GetLocalTime'),1);
   assert.equal(call('GetSystemTime',[out]).eax,0);
   assert.deepEqual(Array.from({length:8},(_,i)=>v.getUint16(out+2*i,true)),[2024,2,4,29,23,59,59,999]);
   assert.equal(guest[out-1],0xa5);
@@ -70,7 +71,10 @@ test('autosave GetSystemTime matches FILETIME conversion and never overlaps the 
   call('GetSystemTimeAsFileTime',[out+32]);
   call('FileTimeToSystemTime',[out+32,out+48]);
   assert.deepEqual(guest.slice(out,out+16),guest.slice(out+48,out+64));
+  assert.equal(call('GetLocalTime',[out+80]).eax,0);
+  assert.deepEqual(guest.slice(out,out+16),guest.slice(out+80,out+96));
   const before=guest.slice();
+  assert.throws(()=>call('GetLocalTime',[out],1,{start:out+10,end:out+19}),RangeError);
   assert.throws(()=>call('GetSystemTime',[out],1,{start:out+15,end:out+19}),RangeError);
   assert.throws(()=>call('GetSystemTime',[0x10ff1]),RangeError);
   utc=NaN;
