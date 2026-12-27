@@ -64,3 +64,30 @@ test('only the single hovered confirmation for this pending key use receives a c
   step(1024);
   assert.deepEqual(events,[{type:'mousedown',button:0},{type:'mouseup',button:0}]);
 });
+
+test('only the completed stage 34 tutorial permits a reply and a single F5 in the new cell',()=>{
+  for (const scenario of ['callback','wrong-stage','other-cell','valid']) {
+    const player=0x10000,cell=0x11000,main=0x12000,stage=0x13000,menu=0x14000;
+    const table=0x15000,root=0x16000,door=0x17000;
+    const fields=new Map([[0xad51d4,player],[player+0x40,cell],[cell+12,scenario==='other-cell'?0x1fbb9:0x22ff6],
+      [player+0x5f4,main],[main+12,0x1e723],[main+0x40,stage],[cell+0x48,door],
+      [door+12,0x25041],[door+28,door+256],[door+268,0x2485c],[0xabee6c,table],[table+40,root],
+      [root+0x44,menu],[menu,0xa28384],[menu+4,root],[menu+32,1011],[0xae29dc,1],
+      [menu+0x28,scenario==='callback'?0x651db0:0]]);
+    const guest=new Uint8Array(0x20000);
+    guest.set([scenario==='wrong-stage'?52:34,1],stage);
+    const events=[],route=enterDungeon(true);
+    const rt={guest,view:{getUint32:p=>fields.get(p)??0},receiveInput:e=>events.push(e)};
+    route.record.down=1000;
+    for (let n=1050;n<1150;n++) {
+      const menus=n<1080?[1004,1011]:n===1107?[1007]:[1004];
+      route.present(rt,n,{x:14,y:383,z:130,menus,main,mq:52,cg:30,cursor:[320,298]});
+    }
+    assert.deepEqual(events.map(e=>e.code??e.type),scenario==='valid'?
+      ['mousemove','mousemove','mousedown','mouseup','F5','F5']:[]);
+    if (scenario==='valid') {
+      assert.equal(route.record.save.down,1105);
+      assert.equal(route.record.save.up,1107);
+    }
+  }
+});

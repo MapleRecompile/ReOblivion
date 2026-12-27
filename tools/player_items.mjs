@@ -52,15 +52,27 @@ export function actorItemCount({guest,view},actor,item) {
   return !count && !delta?1:count+delta;
 }
 
-function changedItem({guest,view},actor,item) {
+function changedItem({guest,view},actor,item,byID=false) {
   const word=p=>view.getUint32(p,true);
   const list=actor+0x44;
   if (!(guest[list+8+3]&4)) return 0;
   const extra=find(view,word(list+4),p=>guest[p+4]===0x1a,8);
   const changes=extra && word(extra+12);
   if (!changes || word(changes+4)!==actor) throw Error('invalid container changes');
-  const change=find(view,word(changes),node=>word(node) && word(word(node)+8)===item);
+  const change=find(view,word(changes),node=>{
+    const form=word(node) && word(word(node)+8);
+    return byID?form && word(form+12)===item:form===item;
+  });
   return change?word(change):0;
+}
+
+// No references to the original corpses are needed after leaving their cell.
+export function acquiredItem(rt,id) {
+  const word=p=>rt.view.getUint32(p,true);
+  const entry=changedItem(rt,word(0xad51d4),id,true);
+  if (!entry) return {id,count:0,equipped:false};
+  const form=word(entry+8);
+  return {id,count:playerItemCount(rt,form),equipped:playerEquipped(rt,form)};
 }
 
 // 004D35BB -> 0041E210 reads flag 4 from extra type 0x13. This is the

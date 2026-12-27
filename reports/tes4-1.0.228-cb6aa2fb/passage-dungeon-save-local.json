@@ -1,0 +1,323 @@
+{
+  "mode": "Node, simulated display, private second F5, 1.0.228",
+  "wasmSha256": "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
+  "gearRestore": {
+    "savedAt": 1886,
+    "rotationSwap": 2006,
+    "quicksaveReadBytes": 666753,
+    "playerWeapons": 2,
+    "equipped": "0x00047ABF",
+    "cg": 29,
+    "uninterruptedFinalStage": 30,
+    "loading": [
+      {
+        "swap": 1,
+        "cg": 29,
+        "mq": 28
+      },
+      {
+        "swap": 83,
+        "cg": 30,
+        "mq": 28
+      },
+      {
+        "swap": 120,
+        "cg": 30,
+        "mq": 28
+      }
+    ],
+    "restoredStages": [
+      30,
+      30,
+      30
+    ],
+    "mq": 28,
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28
+    ],
+    "deadCount": 2,
+    "kills": 2,
+    "maxPositionDelta": 0.18549,
+    "unchangedFiles": 2,
+    "sampledFrames": 2400,
+    "nonSilentPlays": 137,
+    "musicPackets": 59,
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2943,
+      "samplePages": 353,
+      "peakPages": 27,
+      "peakAt": 999,
+      "peak60Pages": 264,
+      "peak60Start": 999,
+      "zeroDemandIntervals": 2292
+    }
+  },
+  "reopened": {
+    "revisions": [
+      2,
+      3
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2649693,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  },
+  "breach": {
+    "start": 101,
+    "down": 107,
+    "up": 415,
+    "polls": 308,
+    "reached": [
+      130,
+      182,
+      257,
+      310,
+      369,
+      415
+    ],
+    "nonSilentOneShots": 38,
+    "finalPosition": [
+      1380.43,
+      3643.56,
+      -870.94
+    ],
+    "target": "0x00026BE1",
+    "range": 104,
+    "activate": 430,
+    "container": 431,
+    "effect": {
+      "n": 430,
+      "frames": 32594,
+      "active": 30232,
+      "peak": 23197,
+      "offset": 0,
+      "endedAt": 431,
+      "remainingFrames": 0,
+      "elapsedMs": 2321.44
+    }
+  },
+  "thief": {
+    "click": 451,
+    "button": 32,
+    "before": 0,
+    "after": 1,
+    "moved": 455,
+    "closed": 465,
+    "effect": {
+      "n": 454,
+      "frames": 43705,
+      "active": 42911,
+      "peak": 30512,
+      "offset": 0,
+      "endedAt": 481,
+      "remainingFrames": 0,
+      "elapsedMs": 1027.83
+    },
+    "dagger": "0x00047AC2",
+    "stage52": 512
+  },
+  "shaman": {
+    "prompt": 512,
+    "confirmed": 542,
+    "ready": 550,
+    "walkPolls": 322,
+    "attacks": [],
+    "rat": "0x00037E40",
+    "dead": null,
+    "kills": 2,
+    "target": "0x0015985A",
+    "range": 144.0,
+    "activate": 782,
+    "container": 783,
+    "effect": {
+      "n": 782,
+      "frames": 32594,
+      "active": 30232,
+      "peak": 23197,
+      "offset": 0,
+      "endedAt": 783,
+      "remainingFrames": 0,
+      "elapsedMs": 930.9
+    },
+    "loot": {
+      "click": 803,
+      "button": 32,
+      "before": 0,
+      "after": 1,
+      "moved": 807,
+      "closed": 824,
+      "effect": {
+        "n": 806,
+        "frames": 43705,
+        "active": 42911,
+        "peak": 30512,
+        "offset": 0,
+        "endedAt": 855,
+        "remainingFrames": 0,
+        "elapsedMs": 1005.24
+      },
+      "key": "0x00159826"
+    },
+    "door": {
+      "n": 945,
+      "target": "0x000248B2",
+      "range": 136.2,
+      "position": [
+        2104.8,
+        2960.48,
+        -869.75
+      ]
+    }
+  },
+  "dungeon": {
+    "down": 953,
+    "up": 955,
+    "click": 968,
+    "callback": "0x004AE820",
+    "button": 4,
+    "entered": 996,
+    "loading": 997,
+    "hud": 1100,
+    "cell": "0x00022FF6",
+    "firstFog": 1058,
+    "fogClears": 1303,
+    "nextPrompt": 1122,
+    "reverseDoor": "0x00025041",
+    "finalPosition": [
+      14.05,
+      383.35,
+      130.6
+    ],
+    "effects": {
+      "message": {
+        "n": 953,
+        "frames": 119906,
+        "active": 236972,
+        "peak": 32767,
+        "offset": 0,
+        "endObserved": true,
+        "endedAt": 1098,
+        "remainingFrames": 0,
+        "elapsedMs": 8907.69
+      },
+      "ok": {
+        "n": 971,
+        "frames": 89856,
+        "active": 178509,
+        "peak": 32767,
+        "offset": 0,
+        "endObserved": true,
+        "endedAt": 1098,
+        "remainingFrames": 0,
+        "elapsedMs": 8697.36
+      }
+    },
+    "firstUsePages": {
+      "keyToEntry": 3,
+      "entryThroughHUD": 267,
+      "afterHUD": 15
+    }
+  },
+  "dungeonSave": {
+    "confirmed": 1194,
+    "savedAt": 1219,
+    "rotationSwap": 1339,
+    "effects": {
+      "prompt": {
+        "n": 1121,
+        "frames": 132720,
+        "active": 258506,
+        "peak": 27072,
+        "offset": 0,
+        "endObserved": true,
+        "endedAt": 1209,
+        "remainingFrames": 0,
+        "elapsedMs": 3034.21
+      },
+      "accept": {
+        "n": 1186,
+        "frames": 40000,
+        "active": 67715,
+        "peak": 32397,
+        "offset": 0,
+        "endObserved": true,
+        "endedAt": 1211,
+        "remainingFrames": 0,
+        "elapsedMs": 954.16
+      }
+    },
+    "bytes": 679348,
+    "state": {
+      "n": 1219,
+      "id": "0x22ff6",
+      "back": "0x2485c",
+      "player": [
+        14.049185752868652,
+        383.3469543457031,
+        130.59994506835938
+      ],
+      "mq": 52,
+      "cg": 30,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1022,
+        1023,
+        1024,
+        1046
+      ],
+      "stages": [
+        5,
+        10,
+        15,
+        18,
+        20,
+        22,
+        24,
+        28,
+        34,
+        52
+      ],
+      "kills": 2,
+      "items": [
+        {
+          "id": "0x47abf",
+          "count": 1,
+          "equipped": true
+        },
+        {
+          "id": "0x66c44",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x47ac2",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x159826",
+          "count": 1,
+          "equipped": false
+        }
+      ]
+    }
+  }
+}

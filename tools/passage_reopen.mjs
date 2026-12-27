@@ -21,7 +21,7 @@ try {
     }
   }
   const visible=probe.saves.list().map(r=>r.path.toLowerCase()).sort();
-  const headers=passageHeaders(files,plan);
+  const headers=passageHeaders(files,plan,probe.summary().after.includes(3));
   console.log(JSON.stringify({digests,visible,headers,stats:probe.saves.stats(),probe:probe.summary()}));
 } finally {
   probe.close();

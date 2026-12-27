@@ -126,13 +126,17 @@ if (process.argv.includes('--pit-gear')) {
   walk.gear=(await import('./pit_gear.mjs')).pitGear();
   build.pitGear=walk.gear.record;
 }
+const restoreDungeon=process.argv.includes('--restore-dungeon');
 const restoreGear=process.argv.includes('--restore-gear');
+if (restoreDungeon && (!passage || !resume || walk || restoreGear)) throw Error('expected passive dungeon Continue');
 const saveGear=process.argv.includes('--save-gear');
 if ((saveGear && !walk?.gear) || (restoreGear && (!passage || !resume || walk)))
   throw Error('expected --save-gear with --pit-gear or --restore-gear with passive Continue');
 const gearCheck=saveGear || restoreGear?(await import('./gear_checkpoint.mjs')).gearCheckpoint(restoreGear):null;
 if (gearCheck) build.gearCheck=gearCheck.record;
 const thief=process.argv.includes('--take-thief')?(await import('./thief_input.mjs')).searchThief():null;
+const saveDungeon=process.argv.includes('--save-dungeon');
+if (saveDungeon && !process.argv.includes('--enter-dungeon')) throw Error('--save-dungeon requires --enter-dungeon');
 const dungeon=process.argv.includes('--enter-dungeon');
 const shaman=process.argv.includes('--search-shaman')?(await import('./shaman_input.mjs')).searchShaman(dungeon?1850:1500):null;
 if (shaman && !thief) throw Error('--search-shaman requires --take-thief');
@@ -144,12 +148,12 @@ if (breach && !restoreGear) throw Error('--walk-breach requires --restore-gear')
 if (breach) build.breach=breach.record;
 if (dungeon) {
   if (!shaman) throw Error('--enter-dungeon requires --search-shaman');
-  breach.dungeon=(await import('./dungeon_input.mjs')).enterDungeon();
+  breach.dungeon=(await import('./dungeon_input.mjs')).enterDungeon(saveDungeon);
   build.dungeon=breach.dungeon.record;
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  escort,retreat,dialogue,passage,walk,gearCheck,breach,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
@@ -201,7 +205,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
   const {programLayout,packConstants}=traceScene?await import('../web/gpu/programmable.mjs'):{};
   const programs=traceScene?(await import('./trace_program.mjs')).tracePrograms(sha):null;
   if (programs) build.programCache=programs.stats;
-  const currentCell=breach?.dungeon?()=>{
+  const currentCell=restoreDungeon || breach?.dungeon?()=>{
     const player=readWord(0xad51d4),cell=player && readWord(player+0x40);
     return cell && readWord(cell+12);
   }:undefined;

@@ -82,3 +82,33 @@ class PassageCache(unittest.TestCase):
             wasm.write_bytes(b'new')
             with self.assertRaisesRegex(ValueError,'gear-roundtrip'):
                 gear_checkpoint(cache,copy,wasm)
+
+    def test_dungeon_cache_rejects_wrong_generation_digest_and_path(self):
+        from tools.passage_cache import dungeon_checkpoint
+        from tests.test_dungeon_save import checkpoint as dungeon_pair
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            work,copy,cache=(root/name for name in ('work','copy','cache'))
+            work.mkdir()
+            copy.mkdir()
+            _,b=dungeon_pair()
+            key=b['wasmSha256']='a'*64
+            with self.assertRaisesRegex(ValueError,'digest'):
+                dungeon_checkpoint(cache,work,'../other')
+            with closing(sqlite3.connect(work/'probe.sqlite')) as db:
+                db.execute('CREATE TABLE slots(revision INTEGER,data BLOB)')
+                db.executemany('INSERT INTO slots VALUES (2,?)',[(b'A',),(b'B',)])
+                db.commit()
+                with self.assertRaisesRegex(ValueError,'generation'):
+                    dungeon_checkpoint(cache,work,key,dict(build=b))
+                db.execute('UPDATE slots SET revision=3 WHERE rowid=2')
+                db.commit()
+            self.assertTrue(dungeon_checkpoint(cache,work,key,dict(build=b)))
+            self.assertFalse(dungeon_checkpoint(cache,work,key,dict(build=b)))
+            saved=dungeon_checkpoint(cache,copy,key)
+            self.assertEqual(saved['build']['dungeon'],b['dungeon'])
+            original=cache/key/'dungeon'/'probe.sqlite'
+            self.assertFalse(original.samefile(copy/'probe.sqlite'))
+            original.write_bytes(b'altered')
+            with self.assertRaisesRegex(ValueError,'changed dungeon'):
+                dungeon_checkpoint(cache,copy,key)

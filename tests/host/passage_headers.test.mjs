@@ -3,17 +3,19 @@ import assert from 'node:assert/strict';
 import {passageHeaders} from '../../tools/passage_headers.mjs';
 
 const plan={ordered:[{key:'oblivion.esm'},{key:'check.esp'}]};
-function save(n) {
-  const end=100+256*192*3;
+function save(n,place='Imperial Prison') {
+  const start=49+place.length,end=start+36+256*192*3;
   const b=Buffer.alloc(end+32);
   b.write('TES4SAVEGAME\x00\x7d',0,'latin1');
   b.writeUInt32LE(end-38,34);
-  b.write('\x02r\0\x01\x00\x10Imperial Prison\0',42,'latin1');
-  b.writeFloatLE(1+n/50,64);
-  b.writeUInt32LE(n*1000,68);
-  b.writeUInt32LE(end-92,88);
-  b.writeUInt32LE(256,92);
-  b.writeUInt32LE(192,96);
+  b.write('\x02r\0\x01\x00',42,'latin1');
+  b[47]=place.length+1;
+  b.write(place+'\0',48,'latin1');
+  b.writeFloatLE(1+n/50,start);
+  b.writeUInt32LE(n*1000,start+4);
+  b.writeUInt32LE(end-start-28,start+24);
+  b.writeUInt32LE(256,start+28);
+  b.writeUInt32LE(192,start+32);
   b.write('\x02\x0cOblivion.esm\x09Check.esp',end,'latin1');
   return b;
 }
@@ -42,4 +44,14 @@ test('second F5 moves the first quicksave ahead of the new autosave in the save 
   assert.equal(passageHeaders(files,plan).verifiedHeaders,4);
   for (const [leaf,n] of [['quicksave.bak',3],['quicksave.ess',3],['autosave.ess',1]])
     assert.throws(()=>passageHeaders({...files,[leaf]:save(n)},plan),/progression/);
+});
+
+test('third F5 places the dungeon after both autosaves and the prison equipment checkpoint',()=>{
+  const files={'autosave.bak':save(1),'autosave.ess':save(3),'quicksave.bak':save(4),
+    'quicksave.ess':save(5,'Imperial Substructure')};
+  assert.equal(passageHeaders(files,plan,true).verifiedHeaders,4);
+  assert.throws(()=>passageHeaders(files,plan),/location/);
+  for (const [leaf,value] of [['quicksave.bak',save(2)],['quicksave.ess',save(5)],
+    ['quicksave.ess',save(5,'Imperial Substructure').subarray(0,100)]])
+    assert.throws(()=>passageHeaders({...files,[leaf]:value},plan,true),/passage ESS/);
 });

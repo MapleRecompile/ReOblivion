@@ -1,11 +1,12 @@
 import {tileCenter} from './dialogue_input.mjs';
 import {activationTarget,trait} from './inventory_input.mjs';
-import {cellReference} from './player_items.mjs';
+import {acquiredItem,completedStages,cellReference} from './player_items.mjs';
 
 // The old cell can unload at any point following Space. Never dereference
 // a cached actor or door while the loading menu owns the display.
-export function enterDungeon() {
+export function enterDungeon(save=false) {
   const record={changes:[],trail:[]};
+  if (save) record.save={clicks:[]};
   let last;
   function present(rt,n,state,door) {
     const {menus,x,y,z,cg,mq}=state;
@@ -55,6 +56,15 @@ export function enterDungeon() {
         }
       }
     }
+    if (save) {
+      if (n===record.save.clicks.at(-1)?.[0]+4) rt.receiveInput({type:'mouseup',button:0});
+      if (n===record.save.down+2) {
+        record.save.up=n;
+        rt.receiveInput({type:'keyup',code:'F5'});
+      }
+      if (id===0x22ff6 && menus.includes(1004) && !menus.includes(1007))
+        saveInside(rt,n,state,record.save);
+    }
     const snapshot={id,menus,cg,mq};
     const label=JSON.stringify(snapshot);
     if (label!==last) {
@@ -67,4 +77,50 @@ export function enterDungeon() {
     }
   }
   return {present,record};
+}
+
+export function dungeonState(rt,n,{x,y,z,main,mq,cg,menus}) {
+  const word=p=>rt.view.getUint32(p,true),player=word(0xad51d4);
+  const cell=word(player+0x40),id=cell && word(cell+12);
+  if (id!==0x22ff6 || menus.includes(1007)) throw Error('expected Imperial Substructure');
+  const back=cellReference(rt,0x25041);
+  return {n,id,back:back && word(word(back+28)+12),player:[x,y,z],mq,cg,menus,
+    stages:completedStages(rt,main),kills:word(player+0x66c),
+    items:[0x47abf,0x66c44,0x47ac2,0x159826].map(id=>acquiredItem(rt,id))};
+}
+
+function saveInside(rt,n,state,record) {
+  const {main,mq,cg,menus,cursor}=state;
+  const word=p=>rt.view.getUint32(p,true),player=word(0xad51d4);
+  const send=e=>rt.receiveInput(e);
+  if (menus.some(id=>[1001,1008,1009].includes(id))) return;
+  if (menus.includes(1011)) {
+    const root=word(word(0xabee6c)+40),menu=word(root+0x44);
+    if (!root || word(menu)!==0xa28384 || word(menu+4)!==root || word(menu+32)!==1011) return;
+    const callback=word(menu+0x28),arg=word(menu+0x34),active=word(player+0x5f4);
+    record.prompt??={n,callback,arg,active:active?word(active+12):0,cursor,stages:completedStages(rt,main)};
+    if (record.closed || callback || arg || active!==main || cg!==30 || mq!==52 || !cursor ||
+        !record.prompt.stages.includes(34)) return;
+    const step=n-record.prompt.n,top=[298,312,326,340,284][Math.floor(step/40)];
+    if (!top) return;
+    if ([15,17].includes(step%40)) send({type:'mousemove',dx:320-cursor[0],dy:top-cursor[1]});
+    if (step%40===20) {
+      record.clicks.push([n,...cursor]);
+      send({type:'mousedown',button:0});
+    }
+    return;
+  }
+  if (!record.clicks.length) return;
+  if (!record.closed) {
+    record.closed=n;
+    record.button=word(0xae29dc);
+    record.payloadMatches=word(0xae29d8)===0;
+  }
+  if (record.payloadMatches && record.button===1 && n===record.closed+25 &&
+      cellReference(rt,0x25041) && cg===30 && mq===52) {
+    record.down=n;
+    record.samples=[dungeonState(rt,n,state)];
+    send({type:'keydown',code:'F5'});
+  }
+  if (record.down && n===2400) record.samples.push(dungeonState(rt,n,state));
 }

@@ -295,3 +295,19 @@ HUD 可控时、再过 25 帧和 100 帧分别核对两把武器的归属、数�
 - 原版 UI_Message.wav 和 UI_Menu_OK.wav 分别为 119,906、89,856 个采样帧。两次均为非静音的 44.1 kHz、16 位立体声，从偏移 0 开始，第 1,780 帧释放时均剩余 0 帧。这里只核对 DirectSound 事件，未做设备听测。
 
 按 Present 结束时刻分段，按空格到切区前首次使用 3 页，切区到恢复 HUD 的区间首次使用 265 页，往后至第 2,100 帧为 0 页。整段连续 60 帧峰值为 268 页，约 16.75 MiB，单帧峰值 29 页。每页 64 KiB。这是本地逻辑读取量，60 帧不等于一秒。R2 预取对照还需测量同一时间轴上的缓存命中、实际到达量、额外流量和省下的等待时间。
+
+### 地下通道存档与独立 Continue
+
+以下命令使用测试专用存档。环境变量 `REOBLIVION_IMAGE` 指向本机的原版镜像。第一次命令为当前 Wasm 建立装备缓存，已有该缓存时从第二条开始。
+
+```sh
+.venv/bin/python -m tools.trace_passage --gear-roundtrip --cache-checkpoint
+.venv/bin/python -m tools.trace_gear_restore --save-dungeon --cache-checkpoint --report
+.venv/bin/python -m tools.trace_dungeon_restore --report
+```
+
+[写入记录](../reports/tes4-1.0.228-cb6aa2fb/passage-dungeon-save-local.json)中第三次 F5 在第 1,219 帧按下。此处 MQ01 最高阶段仍为 52，需要单独检查阶段 34 已完成。点击仅限空回调、空参数、主线激活且所在区域正确的教学提示。确认返回值为 1 后等待 25 帧。提示与确认音效均从头开始播放，释放时剩余 0 个采样帧。写入前后比对已装备的短剑、第二件武器、匕首、钥匙和击杀数。自动档及其备份的哈希均未改变，旧快速存档成为 quicksave.bak。新位置字符串长度有变化，按实际长度读取双时钟、截图边界和插件列表。
+
+[独立读档记录](../reports/tes4-1.0.228-cb6aa2fb/passage-dungeon-restore-local.json)使用修复碰撞盒入口后的 Wasm。可用 `--from-wasm 096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b` 明确选择原构建写入的测试缓存。该选项只查找本机 `build/passage-cache/<摘要>/dungeon/`，先核对数据库摘要和两个槽的代数，再从副本加载。源、目标构建分别记录，不替换源缓存。未指定时只用当前构建。
+
+本次完整读取 679,348 字节，重新打开数据库核对四个文件。进入 HUD 后第 0、25、100 帧核对反向门、任务阶段、击杀、背包和装备，最大位置差 0.10138 游戏单位。记录了 3 个非静音循环音源启动事件及 29 个音乐包。HUD 后 100 个区间新增 2 个逻辑页，冷启动和加载过程另计。这里只验证 Node 模拟显示下的游戏状态和音频事件，浏览器设备输出、R2 传输、室外往返仍待实测。

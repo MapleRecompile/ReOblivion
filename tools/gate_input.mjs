@@ -1,5 +1,6 @@
 import {cellReference,questForm,doorOpenBit} from './player_items.mjs';
 import {passageCheckpoint} from './passage_input.mjs';
+import {dungeonState} from './dungeon_input.mjs';
 import {activationTarget} from './inventory_input.mjs';
 
 // Ordered as Renault (Renote in the ESM), Glenroy, Baurus and the Emperor.
@@ -41,9 +42,10 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false}={}) {
   const resumed=passage && !dialogue;
-  const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,!!breach?.shaman,!!breach?.dungeon):null;
+  const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,
+    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon}):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -96,18 +98,30 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     elapsed=n;
     const {view,guest}=rt,word=p=>view.getUint32(p,true),f=p=>view.getFloat32(p,true);
     if (n===(resumed?0:72)) {
+      tutorial=questForm(rt,0x2466e);
+      main=questForm(rt,0x1e723);
+    }
+    if (!restoreDungeon && n===(resumed?0:72)) {
       door=cellReference(rt,0x1fc44);
       prisoner=cellReference(rt,0x1fc43);
       marker=cellReference(rt,0x4f702);
-      tutorial=questForm(rt,0x2466e);
-      main=questForm(rt,0x1e723);
       if (!door || !prisoner || !marker || word(word(door+28)+12)!==0x32b42 ||
           word(word(prisoner+28)+12)!==0x25200) throw Error('missing prison actors or gate');
     }
     const cg=guest[tutorial+0x5c],mq=guest[main+0x5c],last=stages.at(-1);
     if (cg!==last?.cg || mq!==last?.mq) stages.push({n,cg,mq});
+    if (restoreDungeon) {
+      if (!n) end=checkpoint.begin(0);
+      checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
+      if (n===0 || n===25 || n===100) {
+        const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus});
+        (checkpoint.record.samples??=[]).push(sample);
+        progress?.(sample);
+      }
+      return;
+    }
     if (breach?.dungeon && breach.shaman.record.door) {
-      const state={x,y,z,cg,mq,menus};
+      const state={x,y,z,cg,mq,menus,main,cursor};
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
       breach.dungeon.present(rt,n,state,breach.shaman.record.door);
       if (n%25===0) progress?.({n,cg,mq,player:[x,y,z].map(Math.round),cell:breach.dungeon.record.changes.at(-1)?.id});

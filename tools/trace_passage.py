@@ -51,15 +51,19 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
+    require(not save_dungeon or dungeon,'saving inside requires dungeon entry')
     require(shaman or not dungeon,'dungeon requires shaman key')
     require(thief or not shaman,'shaman requires thief transfer')
     require(breach or not (thief or profile_container),'container trace requires breach walk')
     require(not breach or restore_gear,'breach walk requires restored gear')
-    if restore_gear:
+    if restore_dungeon:
+        require(resume and not any((restore_gear,save_gear,gear,loot,combat,follow)),'invalid dungeon restore')
+        cmd.extend(['--trace-continue','--restore-dungeon'])
+    elif restore_gear:
         require(resume and not save_gear,'invalid restore mode')
         cmd.extend(['--trace-continue','--restore-gear'])
         if breach:
@@ -70,6 +74,8 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
             cmd.append('--search-shaman')
         if dungeon:
             cmd.append('--enter-dungeon')
+        if save_dungeon:
+            cmd.append('--save-dungeon')
         if profile_container:
             cmd.append('--profile-container')
     elif resume:
@@ -101,11 +107,12 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
 def check_reopen(build,stored):
     revisions=sorted(build['saveProbe']['after'])
     probe=stored['probe']
-    gear=bool(build.get('gearCheck',{}).get('down'))
+    dungeon=bool(build.get('dungeon',{}).get('save',{}).get('down'))
+    gear=dungeon or bool(build.get('gearCheck',{}).get('down'))
     names={'autosave.ess','quicksave.ess','autosave.bak'}
     if gear:
         names.add('quicksave.bak')
-    require(revisions==([2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
+    require(revisions==([2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
             probe['before']==probe['after'] and not probe['recovered'],'wrong persisted generations')
     require(stored['visible']==['autosave.ess','quicksave.ess'] and
             stored['stats']==dict(files=len(names),used=number(build['saveStats']['used']),writers=0),
@@ -436,18 +443,56 @@ def gear_audio(b,gear):
                 bladeUp=gear_sound(gate['audio'],gear['equipInput'],gear['returnedToHUD'],(21377,20802,32768)))
 
 
-def gear_restore(second,third,breach=False,shaman=False,dungeon=False):
+def dungeon_rotation(before,after):
+    """Require a complete Continue, followed by a single F5 replacing only the quick slot."""
+    save=after['dungeon']['save']
+    require(save.get('down') and save.get('up')==save['down']+2 and after['passage']['polls']==2 and
+            after['saveProbe']==dict(before=[2,2],after=[2,3],recovered=0) and
+            after['saveStats']['files']==4,'missing dungeon F5')
+    old,new=before['saveDigests'],after['saveDigests']
+    require(len(old)==4 and set(new)==set(old) and
+            all(old[k]==new[k] for k in ('autosave.ess','autosave.bak')) and
+            new['quicksave.bak']==old['quicksave.ess'] and new['quicksave.ess'] not in old.values() and
+            slots(before)[False]==slots(after)[False],'wrong dungeon save backup')
+    swap=after['quest']['controlsAt']+save['down']
+    changes=after.get('saveRotation',[])
+    require([r['op'] for r in changes]==['delete','move'] and changes[1]['quick'] and changes[1]['backup']
+            and all(r['swap']==swap and r['result']==1 and not r['auto'] for r in changes),
+            'wrong dungeon rotation')
+    io=after['saveIO']
+    events=io['events']
+    writes=[e for e in events if e['op']=='WriteFile']
+    handles={e['result'] for e in after['saveOpens'] if e.get('swap')==swap and e['quick']
+             and number(e['result'])!=0xffffffff}
+    require(writes and len(writes)==io['writes'] and writes[0].get('tes4Signature') and
+            all(e['handle'] in handles and e['quick'] and e['result']==1 and
+                e['bytes']==e['requested'] for e in writes) and events[-1]['op']=='CloseHandle' and
+            events[-1]['handle']==writes[-1]['handle'] and events[-1]['result']==1,'incomplete dungeon write')
+    end=0
+    for e in writes:
+        require(number(e['at'])<=end,'gap in dungeon save')
+        end=max(end,number(e['at'])+number(e['bytes']))
+    require(end==slots(after)[True],'wrong dungeon save length')
+    return check_reads(dict(events=events[:events.index(writes[0])],writes=0),
+                       after['saveOpens'],slots(before)[True],True)
+
+
+def gear_restore(second,third,breach=False,shaman=False,dungeon=False,save_dungeon=False):
     """Compare actual guest inventories after another independent Continue."""
     before,after=second['build'],third['build']
     require(third['stop']['reason']=='player route collected' and
             before['wasmSha256']==after['wasmSha256'] and after['newGame']['resume'] and
             after['quest']['resumedHUD'] and number(before['quest']['activeForm'])==
             number(after['quest']['activeForm'])==0x1e723,'gear Continue incomplete')
-    require(after['saveProbe']==dict(before=[2,2],after=[2,2],recovered=0) and
-            after['saveStats']==before['saveStats'] and slots(after)==slots(before) and
-            after['saveDigests']==before['saveDigests'] and not after.get('saveRotation') and
-            not after['passage']['polls'],'gear restore changed save volume')
-    read=check_reads(after['saveIO'],after['saveOpens'],slots(before)[True],True)
+    if save_dungeon:
+        require(dungeon,'saving requires dungeon entry')
+        read=dungeon_rotation(before,after)
+    else:
+        require(after['saveProbe']==dict(before=[2,2],after=[2,2],recovered=0) and
+                after['saveStats']==before['saveStats'] and slots(after)==slots(before) and
+                after['saveDigests']==before['saveDigests'] and not after.get('saveRotation') and
+                not after['passage']['polls'],'gear restore changed save volume')
+        read=check_reads(after['saveIO'],after['saveOpens'],slots(before)[True],True)
     checkpoint=before['gearCheck']
     saved=checkpoint['samples']
     restored=after['gearCheck']['samples']
@@ -485,14 +530,14 @@ def gear_restore(second,third,breach=False,shaman=False,dungeon=False):
         require(delta<2,'gear position mismatch')
         deltas.append(delta)
     stage=phase(after)
-    require(stage['sampledFrames']==(2100 if dungeon else 1500 if shaman else 850 if breach else 100),'incomplete restored HUD interval')
+    require(stage['sampledFrames']==(2400 if save_dungeon else 2100 if dungeon else 1500 if shaman else 850 if breach else 100),'incomplete restored HUD interval')
     return dict(savedAt=checkpoint['down'],rotationSwap=before['saveRotation'][1]['swap'],
                 quicksaveReadBytes=read,playerWeapons=len(expected),equipped=f'0x{form:08X}',
                 cg=original['cg'],uninterruptedFinalStage=saved[-1]['cg'],
                 loading=loading,restoredStages=[r['cg'] for r in restored],
                 mq=original['mq'],stages=original['stages'],
                 deadCount=original['rats']['deadCount'],kills=original['rats']['kills'],
-                maxPositionDelta=round(max(deltas),5),unchangedFiles=len(after['saveDigests']),
+                maxPositionDelta=round(max(deltas),5),unchangedFiles=sum(before['saveDigests'].get(k)==v for k,v in after['saveDigests'].items()),
                 sampledFrames=stage['sampledFrames'],nonSilentPlays=stage['nonSilentPlays'],
                 musicPackets=stage['musicPackets'],logicalDemand=page_demand(after))
 

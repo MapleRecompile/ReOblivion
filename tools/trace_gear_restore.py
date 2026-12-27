@@ -6,8 +6,8 @@ import os
 from tempfile import TemporaryDirectory
 
 from tools.analyze.pe import ROOT, REPORT, require
-from tools.passage_cache import gear_checkpoint
-from tools.trace_passage import run, gear_restore, reopen, number, gear_sound
+from tools.passage_cache import gear_checkpoint,dungeon_checkpoint
+from tools.trace_passage import run, gear_restore, reopen, number, gear_sound, slots
 
 
 def breach_summary(build):
@@ -148,19 +148,23 @@ def key_message(build,shaman):
 
 def message_effects(audio,reply):
     """The UI can retain its stereo buffers across a cell transition."""
+    return stereo_effects(audio,[
+        ('message',reply['down'],reply['click'],119906,0x39dac,32767),
+        ('ok',reply['click'],reply['click']+12,89856,0x2b94d,32767)])
+
+
+def stereo_effects(audio,clips):
     result={}
-    for label,start,end,frames,active in [
-            ('message',reply['down'],reply['click'],119906,0x39dac),
-            ('ok',reply['click'],reply['click']+12,89856,0x2b94d)]:
+    for label,start,end,frames,active,peak in clips:
         matches=[(i,e) for i,e in enumerate(audio) if e['type']=='play' and start<=e['n']<end
-                 and number(e['frames'])==frames and number(e['active'])==active and e['peak']==32767]
+                 and number(e['frames'])==frames and number(e['active'])==active and e['peak']==peak]
         require(len(matches)==1,'missing or ambiguous key effect')
         i,play=matches[0]
         require(not play['loop'] and play['offset']==0 and play['volume']>-10000 and
                 (play['channels'],play['rate'],play['frequency'],play['bits'])==(2,44100,44100,16),
                 'invalid key use sound')
         next_event=next((e for e in audio[i+1:] if e['id']==play['id']),None)
-        result[label]=dict(n=play['n'],frames=frames,active=active,peak=32767,offset=0,endObserved=False)
+        result[label]=dict(n=play['n'],frames=frames,active=active,peak=peak,offset=0,endObserved=False)
         if next_event:
             elapsed=next_event['ms']-play['ms']
             if next_event['type'] in ('stop','dispose'):
@@ -185,7 +189,7 @@ def dungeon_summary(build,shaman):
     hud=next((r['n'] for r in changes if r['n']>loading and r['n']>=entered['n'] and 1004 in r['menus']
               and not set(r['menus']).intersection([1001,1007,1008,1009,1011])),0)
     settled=[p for p in trail if p['n']>=hud and number(p['id'])==0x22ff6 and number(p['back'])==0x2485c]
-    require(loading and hud>loading and len(settled)>=6 and settled[-1]['n']==2100 and
+    require(loading and hud>loading and len(settled)>=6 and settled[-1]['n']==(2400 if route.get('save') else 2100) and
             all(math.dist([p['x'],p['y'],p['z']],[14.077,383.274,133.227])<60 for p in settled[-6:]),
             'missing dungeon HUD or reverse door')
     require(entered['n']<=route.get('firstFog',0)<=hud and route.get('fogClears',0)>0,
@@ -198,7 +202,7 @@ def dungeon_summary(build,shaman):
 
 def dungeon_demand(build,travel):
     # firstUse records the interval ending at each Present. The route's
-    # sample 0 provides the baseline, followed by intervals 1..2100.
+    # sample 0 provides the baseline, followed by intervals 1..length.
     length=build['passage']['frames'][-1]['n']
     tail=build['pageReuse']['firstUse']['intervals'][-length:]
     start,entered,hud=(travel[k] for k in ('down','entered','hud'))
@@ -224,11 +228,40 @@ def container_summary(build):
                 calls=dict(total=number(calls['total']),top=top,other=number(calls['other'])))
 
 
-def restore_report(previous,current,work,breach,thief,profile,shaman=False,dungeon=False):
+def dungeon_save(build,report):
+    save=build['dungeon']['save']
+    prompt=save.get('prompt',{})
+    clicks=save['clicks']
+    require(prompt.get('n')==report['dungeon']['nextPrompt'] and number(prompt.get('active',0))==0x1e723 and
+            prompt['callback']==prompt['arg']==0 and clicks and prompt['n']<clicks[0][0]<=clicks[-1][0]<
+            save['closed']==save['down']-25 and save['button']==1 and save['payloadMatches'] is True,
+            'missing dungeon tutorial confirmation')
+    samples=save['samples']
+    require([r['n'] for r in samples]==[save['down'],2400] and
+            {28,34,52}.issubset(prompt['stages']),'missing dungeon checkpoint samples')
+    equipped=number(report['gearRestore']['equipped'])
+    for row in samples:
+        items=row['items']
+        require(row['stages']==prompt['stages'] and row['mq']==52 and row['cg']==30 and
+                row['kills']==report['shaman']['kills'] and number(row['id'])==0x22ff6 and
+                number(row['back'])==0x2485c and 1004 in row['menus'] and
+                not {1001,1007,1008,1009,1011}.intersection(row['menus']) and
+                math.dist(row['player'],report['dungeon']['finalPosition'])<2 and
+                [number(w['id']) for w in items]==[0x47abf,0x66c44,0x47ac2,0x159826] and
+                all(w['count']==1 and w['equipped'] is (number(w['id'])==equipped) for w in items),
+                'wrong dungeon save state')
+    effects=stereo_effects(build['playerResult']['gate']['audio'],[
+        ('prompt',prompt['n']-1,clicks[0][0],0x20670,0x3f1ca,27072),
+        ('accept',clicks[-1][0],save['closed'],40000,0x10883,32397)])
+    return dict(confirmed=save['closed'],savedAt=save['down'],rotationSwap=build['saveRotation'][1]['swap'],
+                effects=effects,bytes=slots(build)[True],state=samples[0])
+
+
+def restore_report(previous,current,work,breach,thief,profile,shaman=False,dungeon=False,save_dungeon=False):
     build=current['build']
     report=dict(mode='Node, simulated display, private second F5, 1.0.228',
-                wasmSha256=build['wasmSha256'],gearRestore=gear_restore(previous,current,breach,shaman,dungeon),
-                reopened=reopen(work,previous))
+                wasmSha256=build['wasmSha256'],gearRestore=gear_restore(previous,current,breach,shaman,dungeon,save_dungeon),
+                reopened=reopen(work,current if save_dungeon else previous))
     name='passage-gear-replay'
     if breach:
         report['breach']=breach_summary(build)
@@ -244,6 +277,9 @@ def restore_report(previous,current,work,breach,thief,profile,shaman=False,dunge
         report['dungeon']['effects']=message_effects(build['playerResult']['gate']['audio'],report['dungeon'])
         report['dungeon']['firstUsePages']=dungeon_demand(build,report['dungeon'])
         name='passage-dungeon'
+    if save_dungeon:
+        report['dungeonSave']=dungeon_save(build,report)
+        name+='-save'
     if profile:
         report['containerProfile']=container_summary(build)
         name+='-profile'
@@ -258,7 +294,13 @@ def main():
     parser.add_argument('--profile-container',action='store_true',help='sample blocks while opening the container')
     parser.add_argument('--search-shaman',action='store_true',help='clear the corridor, take the key and approach the door')
     parser.add_argument('--enter-dungeon',action='store_true',help='use the key and verify entry into Imperial Substructure')
+    parser.add_argument('--save-dungeon',action='store_true',help='confirm the next tutorial and save inside')
+    parser.add_argument('--cache-checkpoint',action='store_true',help='keep verified dungeon F5 privately')
     args=parser.parse_args()
+    if args.cache_checkpoint and not args.save_dungeon:
+        parser.error('--cache-checkpoint requires --save-dungeon')
+    if args.save_dungeon:
+        args.enter_dungeon=True
     if args.enter_dungeon:
         args.search_shaman=True
     if args.search_shaman:
@@ -268,8 +310,12 @@ def main():
     with TemporaryDirectory(prefix='reoblivion-gear-') as work:
         previous=gear_checkpoint(ROOT/'build/passage-cache',work,ROOT/'build/post/oblivion.wasm')
         current=run(work,True,REPORT if args.report else None,restore_gear=True,breach=walk,
-                    thief=args.take_thief,profile_container=args.profile_container,shaman=args.search_shaman,dungeon=args.enter_dungeon)
-        name,report=restore_report(previous,current,work,walk,args.take_thief,args.profile_container,args.search_shaman,args.enter_dungeon)
+                    thief=args.take_thief,profile_container=args.profile_container,shaman=args.search_shaman,dungeon=args.enter_dungeon,
+                    save_dungeon=args.save_dungeon)
+        name,report=restore_report(previous,current,work,walk,args.take_thief,args.profile_container,
+                                   args.search_shaman,args.enter_dungeon,args.save_dungeon)
+        if args.cache_checkpoint:
+            dungeon_checkpoint(ROOT/'build/passage-cache',work,report['wasmSha256'],current)
         if args.report:
             (REPORT/name).write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report))
