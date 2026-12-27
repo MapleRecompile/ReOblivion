@@ -1,0 +1,133 @@
+{
+  "mode": "Node, simulated display, private ESS, 1.0.228",
+  "wasmSha256": "1374a0e866f1321defb7ee83219f32dbf152b14b4b3ca0800052798aa3127f3d",
+  "firstWasmSha256": "bb7ea311bee28929a33cdbace23df202eea5ba7eb9df00e40b11a76f4eaf662e",
+  "first": {
+    "sceneSwaps": 3896,
+    "stages": [
+      {
+        "n": 2632,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 3019,
+        "cg": 20,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 1096,
+    "sampleMs": 81379.95,
+    "playsSinceCheckpoint": 96,
+    "musicPackets": 139,
+    "nonSilentPlays": 91,
+    "oneShotsSinceAmbush": 0,
+    "lastGuardPositions": [
+      [
+        44,
+        2183,
+        -642
+      ],
+      [
+        44,
+        2260,
+        -642
+      ],
+      [
+        45,
+        1971,
+        -642
+      ],
+      [
+        20,
+        2091,
+        -642
+      ]
+    ]
+  },
+  "continued": {
+    "sceneSwaps": 1220,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 204,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 669,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 720,
+        "cg": 23,
+        "mq": 10
+      },
+      {
+        "n": 765,
+        "cg": 24,
+        "mq": 10
+      },
+      {
+        "n": 860,
+        "cg": 26,
+        "mq": 10
+      },
+      {
+        "n": 927,
+        "cg": 27,
+        "mq": 10
+      },
+      {
+        "n": 1038,
+        "cg": 28,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 1100,
+    "sampleMs": 101689.06,
+    "playsSinceCheckpoint": 822,
+    "musicPackets": 71,
+    "nonSilentPlays": 774,
+    "oneShotsSinceAmbush": 465,
+    "lastGuardPositions": [
+      [
+        -139,
+        3252,
+        -823
+      ],
+      null,
+      [
+        -14,
+        3275,
+        -834
+      ],
+      null
+    ]
+  },
+  "positionDelta": 0.07304,
+  "quicksaveReadBytes": 641896,
+  "backupBytes": 640798,
+  "newAutosaveBytes": 662261,
+  "backupMatches": true,
+  "quickUnchanged": true,
+  "rotationSwap": 788,
+  "walkPolls": 635,
+  "waypoints": 10,
+  "reopened": {
+    "revisions": [
+      1,
+      2
+    ],
+    "verifiedFiles": 3,
+    "visibleSlots": 2,
+    "bytes": 1944955
+  },
+  "releasedAt": 721,
+  "status": "cross-build diagnostic"
+}

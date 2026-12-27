@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 import os
+import re
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -25,8 +26,17 @@ def capture_unmapped(trace,resume,directory=None):
                       if k in stop},stack=trace.get('stack',[])[:4])
     print(json.dumps(record),flush=True)
     if directory is not None:
-        path=directory/f'passage-{pc:08x}-stop-local.json'
-        path.write_text(json.dumps(record,indent=2)+'\n')
+        digest=record['wasmSha256']
+        require(re.fullmatch('[a-f0-9]{64}',digest),'invalid Wasm digest')
+        phase='continue' if resume else 'new'
+        path=directory/f'passage-{pc:08x}-{digest[:12]}-{phase}-stop-local.json'
+        # Keep the first stop for this build and phase. Later occurrences
+        # still print their own context, without replacing earlier evidence.
+        try:
+            with path.open('x') as output:
+                output.write(json.dumps(record,indent=2)+'\n')
+        except FileExistsError:
+            pass
     return record
 
 

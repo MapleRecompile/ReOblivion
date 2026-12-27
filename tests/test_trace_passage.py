@@ -60,6 +60,7 @@ class Passage(unittest.TestCase):
 
     def test_unmapped_summary_survives_a_failed_walk(self):
         a,b=pair()
+        b['build']['wasmSha256']='a'*64
         b.update(stop=dict(reason='unmapped',pc='0x77c4e0',private='not for reports'),
                  stack=[1,2,3,4,5])
         with TemporaryDirectory() as tmp, patch('builtins.print'):
@@ -68,7 +69,16 @@ class Passage(unittest.TestCase):
             self.assertEqual(record['stack'],[1,2,3,4])
             self.assertEqual(record['stop'],dict(reason='unmapped',pc='0x77c4e0'))
             self.assertNotIn('saveDigests',record)
-            self.assertEqual(record,json.loads((Path(tmp)/'passage-0077c4e0-stop-local.json').read_text()))
+            path=Path(tmp)/'passage-0077c4e0-aaaaaaaaaaaa-continue-stop-local.json'
+            b['stack']=[9]
+            capture_unmapped(b,True,Path(tmp))
+            self.assertEqual(record,json.loads(path.read_text()))
+            b['build']['wasmSha256']='b'*64
+            capture_unmapped(b,True,Path(tmp))
+            self.assertEqual(len(list(Path(tmp).glob('*-stop-local.json'))),2)
+            b['build']['wasmSha256']='../unexpected'
+            with self.assertRaisesRegex(ValueError,'invalid Wasm'):
+                capture_unmapped(b,True,Path(tmp))
             self.assertFalse((Path(tmp)/'passage-local.json').exists())
             with self.assertRaisesRegex(ValueError,'walk stopped'):
                 finish(a,b)
