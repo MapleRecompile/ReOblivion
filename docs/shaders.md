@@ -121,3 +121,7 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs bui
 [第 117 次之后](../reports/tes4-1.0.228-cb6aa2fb/scene-add-local-trace.json)，原版设置状态 23 为 3。第 118 次提交以 417 为基准顶点，22 个顶点构成 24 个三角形。它继续使用 ONE 加 ONE，关闭深度写入，只在深度等于目标中已有值时通过。当前可编程路径支持全部八种比较方式，并把该状态纳入管线缓存键。
 
 [合成验收](../reports/tes4-1.0.228-cb6aa2fb/program-pair.json)先写入 0.5 深度，清除颜色并保留深度。使用 EQUAL 绘制较近的三角形，中心保持蓝色。恢复原视口深度范围，三角形加到背景上得到品红色。切换回 LESS_EQUAL 时必须使用另一条管线。
+
+### VS 1.1 与 PS 2.1 混用
+
+[切换深度比较后的跟踪](../reports/tes4-1.0.228-cb6aa2fb/depth-equal-local-trace.json)完成 172 次模拟绘制，其中 56 次开启混合，23 次使用 EQUAL。下一组程序对应第 0 项 SLS1000.vso 和第 123 项 SLS1003.pso。转译器报告版本分别为 1.1 和 2.1，只用到偏移 0 的位置和偏移 40 的 UV。顶点常量区 112 B，像素常量区 48 B。该组合使用普通二维纹理，语义可直接连接。新路径接受 VS 1.1，继续校验每个语义、布局、采样器和颜色输出。

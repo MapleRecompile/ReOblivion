@@ -151,3 +151,20 @@ test('packed skin indices stay four normalized bytes with BGRA swizzling in the 
   t.specializeShader=()=>({ok:true,reflection:{uniformBytes:0}});
   await assert.rejects(linkStrip(device,t,vs,ps,elements,streams,state),/vertex variant/);
 });
+
+test('the observed VS 1.1 and PS 2.1 pair consumes position and UV only',()=>{
+  const {elements,streams,shaders}=report('depth-equal-local-trace').stop.draw;
+  const vs={result:{reflection:{...shaders.vs,kind:'vertex',version:{major:1,minor:1}}}};
+  const ps={result:{reflection:{...shaders.ps,kind:'pixel',version:{major:2,minor:1},colorOutputs:[0]}}};
+  const t={linkShaderSemantics:()=>({ok:true})};
+  const state={indexSize:2,mask:7,compare:3,cull:2};
+  const resolve=()=>programLayout(t,vs,ps,elements,streams,state);
+  assert.deepEqual(resolve(),[{slot:0,arrayStride:72,attributes:[
+    {shaderLocation:0,offset:0,format:'float32x3'},
+    {shaderLocation:1,offset:40,format:'float32x2'}]}]);
+  vs.result.reflection.version.minor=0;
+  assert.throws(resolve,/unsupported/);
+  vs.result.reflection.version.minor=1;
+  ps.result.reflection.version.major=1;
+  assert.throws(resolve,/unsupported/);
+});

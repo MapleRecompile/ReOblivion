@@ -67,7 +67,10 @@ const comparisons=[null,'never','less','equal','less-equal','greater','not-equal
 
 export function programLayout(translator,vs,ps,elements,streams,state) {
   const v=vs.result.reflection,p=ps.result.reflection;
-  if (v.kind!=='vertex' || p.kind!=='pixel' || v.version.major!==2 || p.version.major!==2 ||
+  // VS 1.1 uses implicit input semantics from D9WG. As with VS 2,
+  // require an unambiguous declaration and a direct varying link.
+  const supportedVertex=v.version.major===2 || (v.version.major===1 && v.version.minor===1);
+  if (v.kind!=='vertex' || p.kind!=='pixel' || !supportedVertex || p.version.major!==2 ||
       v.samplers.length || p.samplers.some(s=>s.type!=='2d'||s.depth) ||
       p.colorOutputs.length!==1 || p.colorOutputs[0]!==0 || p.writesDepth)
     throw Error('unsupported shader pair');
