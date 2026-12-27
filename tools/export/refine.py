@@ -2501,7 +2501,8 @@ def add_threads(dest,manifest,seeds,mapping):
 
 # Short, measured cycles in the 1.0.228 scene profile. Only use the translated
 # functions themselves. Every side exit must return to the normal PC checks.
-SCENE_LOOPS=((0x714c37,0x714c3b),(0x6d34b8,))
+SCENE_LOOPS=((0x714c37,0x714c3b),(0x6d34b8,),(0x6d3390,0x6d3385),
+             (0x6d4103,),(0x6d7620,0x6d7624),(0x6d34f0,),(0x6d3480,))
 
 
 def link_scene_loops(dest,mapping,cycles=SCENE_LOOPS):
@@ -2518,9 +2519,12 @@ def link_scene_loops(dest,mapping,cycles=SCENE_LOOPS):
         body=[declaration+' {','    for (;;) {']
         for pc,nxt in zip(cycle,cycle[1:]+cycle[:1]):
             row=mapping[pe.hx(pc-BASE)]
-            require(row['unit']==unit and row['exit']=='branch' and
-                    row['entry']==f'fn_{pc:08x}' and row['guestVA']==pe.hx(pc) and
-                    len(row['targets'])==2 and pe.hx(nxt-BASE) in row['targets'],
+            successor=pe.hx(nxt-BASE)
+            branch=row['exit']=='branch' and len(row['targets'])==2 and successor in row['targets']
+            fallthrough=(row['exit']=='fallthrough' and row['targets']==[successor] and
+                         row.get('endRva')==successor)
+            require(row['unit']==unit and row['entry']==f'fn_{pc:08x}' and
+                    row['guestVA']==pe.hx(pc) and (branch or fallthrough),
                     'unverified scene loop edge')
             i=row['line']-1
             require(lines[i].startswith(f'__attribute__((noinline)) void fn_{pc:08x}('),

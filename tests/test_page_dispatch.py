@@ -75,9 +75,11 @@ class PageDispatch(unittest.TestCase):
             a,b=cycle
             mapping={'0x00003100':row(a,b,1),'0x00003104':row(b,a,2)}
             for bad in [dict(exit='return'),dict(entry='fn_00403100'),dict(unit='other.cpp'),
-                        dict(targets=['0x00003108']),dict(line=1)]:
+                        dict(targets=['0x00003108']),dict(line=1),
+                        dict(exit='fallthrough',endRva='0x00003108',targets=['0x00003100'])]:
                 with self.assertRaises(ValueError):
                     link_scene_loops(root,{**mapping,'0x00003104':{**mapping['0x00003104'],**bad}},[cycle])
+            mapping['0x00003100'].update(exit='fallthrough',endRva='0x00003104',targets=['0x00003104'])
             self.assertEqual(link_scene_loops(root,mapping,[cycle]),{unit.name})
             self.assertEqual(driver.read_text(),'dispatch(&cpu, target, budget, previous)')
             source='using uint32_t=unsigned; struct X86 {unsigned eip,n;}; unsigned reob_fault;\n'
