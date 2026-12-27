@@ -59,3 +59,42 @@ for (const shared of [true,false]) for (const [table,secondary] of [
   assert.deepEqual([get(body-4),get(body+256)],[0xabababab,0xcdcdcdcd]);
 }
 console.log('rigid body retain, last release, saved motion and ordered deactivator/body frees passed');
+
+// Last release of a wrapped hkConstraintInstance. Observe the two entity
+// decrements and the constraint data decrement before its category-41 free.
+const joint=heap+128,data=joint+64,left=data+64,right=left+64;
+for (const refs of [0,1,2]) for (const alias of [false,true]) {
+  bytes.fill(0,joint-4,right+64);
+  put(wrapper+8,joint);
+  put(joint-4,0x76543210);
+  put(joint+40,0x12345678);
+  put(joint,0xa4ac08);
+  put(joint+4,refs===0?0x10000:refs*65536+40);
+  put(joint+12,data);
+  put(joint+16,left);
+  put(joint+20,alias?left:right);
+  for (const p of [data,left,right]) put(p+4,0x30010);
+  if (refs!==1) {
+    invoke(wrapper,0x72ad20,0);
+    assert.deepEqual([get(joint),get(joint+4)],[0xa4ac08,refs===0?0x10000:0x10028]);
+    for (const p of [data,left,right]) assert.equal(get(p+4),0x30010);
+  } else {
+    w.enter(0x72ad20);
+    const sp=r[4];
+    put(sp+4,0);
+    r[1]=wrapper;
+    for (let i=0;i<128 && w.pc()!==0x401dd0;i++) assert.equal(w.run(1),0);
+    assert.deepEqual([w.pc(),r[1],get(r[4]),get(r[4]+4),get(r[4]+8),get(r[4]+12)],
+      [0x401dd0,heap,0x7b5370,joint,40,41]);
+    assert.deepEqual([get(data+4),get(left+4),get(right+4)],
+      [0x20010,alias?0x10010:0x20010,alias?0x30010:0x20010]);
+    const savedRegs=r.slice();
+    w.enter(get(r[4]));
+    r.set(savedRegs);
+    r[4]+=16;
+    assert.equal(w.run(8),1);
+    assert.deepEqual([r[4],r[0],get(joint),get(joint+4)],[sp+8,joint,0xa01ce4,40]);
+  }
+  assert.deepEqual([get(joint-4),get(joint+40)],[0x76543210,0x12345678]);
+}
+console.log('constraint final release, shared entities and category-41 free passed');

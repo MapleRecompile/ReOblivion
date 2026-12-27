@@ -1890,5 +1890,10 @@
     "kind": "transform-range",
     "sourceRva": "0x003283FC",
     "evidence": "After 50 scene swaps, EBX owns the NiTransformInterpolator table 00A423F8. Slot 32 returns the first and last key times, then 00728421 and 0072843C sample both times through the verified transform update slot."
+  },
+  {
+    "kind": "havok-constraint-release",
+    "sourceRva": "0x0032AD59",
+    "evidence": "After the race dialog returns 2, 0072AD03 detaches a wrapped hkConstraintInstance. The last managed reference tail calls slot zero with delete flag 1. The destructor drops both entities and constraint data before freeing with category 41."
   }
 ]

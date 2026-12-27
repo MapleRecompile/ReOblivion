@@ -3493,6 +3493,27 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_constraint_release(self):
+        from tools.analyze.havok import constraint_release
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-constraint-release')
+        spans=[(0x32acff,0x32ad06),(0x32ad20,0x32ad5b),
+               (0x3b52c0,0x3b5300),(0x3b5380,0x3b53a4)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return constraint_release(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3b5310])
+        for at in (0x32ad02,0x32ad05,0x32ad47,0x32ad55,0x32ad5a,0x3b52ca,0x3b52d1,
+                   0x3b53a0,0x64ac08,0x64ac21,0x3b531a,0x3b5321,0x3b532d,0x3b5342,
+                   0x3b5354,0x3b5357,0x3b536a,0x3b536f,0x3b5374):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_rigid_release(self):
         from tools.analyze.havok import rigid_release
         image,_,_=pe.load()

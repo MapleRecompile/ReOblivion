@@ -782,6 +782,34 @@ def sphere_methods(image,row,ins):
     return sorted(slots)
 
 
+def constraint_release(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x32ad59 and [ins(p) for p in
+            (0x32acff,0x32ad01,0x32ad03,0x32ad20,0x32ad3d,0x32ad44,0x32ad48,
+             0x32ad4d,0x32ad4f,0x32ad51,site)]==[
+        ('mov','eax, dword ptr [esi]'),('push','0'),('call','dword ptr [eax + 0x50]'),
+        ('mov','ecx, dword ptr [ecx + 8]'),('cmp','word ptr [ecx + 4], 0'),
+        ('dec','word ptr [ecx + 6]'),('cmp','word ptr [ecx + 6], 0'),
+        ('jne','0x72ad3a'),('mov','eax, dword ptr [ecx]'),
+        ('mov','dword ptr [esp + 4], 1'),('jmp','dword ptr [eax]')],
+        'bad constraint reference dispatch')
+    require(ins(0x3b539e)==ins(0x3b52c8)==('mov','dword ptr [esi], 0xa4ac08') and
+            word(image.data,0x64ac08)==0x7b5310 and
+            image.data[0x64ac1c:0x64ac31]==b'hkConstraintInstance\0' and
+            all(image.data[0x3b52c0+a:0x3b52c0+b]==image.data[0x3b5310+a:0x3b5310+b]
+                for a,b in ((0,0x10),(0x15,0x1c),(0x21,0x40))) and
+            code(image,0x7b5320,0x7b5325)==code(image,0x7b532c,0x7b5331)==[('call','0x78dfc0')] and
+            ins(0x3b52d0)==ins(0x3b52dc)==('call','0x78dfc0') and
+            ins(0x3b52fe)==('call','dword ptr [eax]'),'bad constraint instance destructor')
+    require(code(image,0x7b5350,0x7b5376)==[
+        ('test','byte ptr [esp + 8], 1'),('mov','dword ptr [esi], 0xa01ce4'),
+        ('je','0x7b5370'),('movzx','eax, word ptr [esi + 4]'),
+        ('mov','ecx, dword ptr [0xb49468]'),('mov','edx, dword ptr [ecx]'),
+        ('push','0x29'),('push','eax'),('push','esi'),('call','dword ptr [edx + 0x14]'),
+        ('mov','eax, esi'),('pop','esi'),('ret','4')],'bad constraint deallocation')
+    return [0x3b5310]
+
+
 def rigid_release(image,row,ins):
     import hashlib
     site=int(row['sourceRva'],16)

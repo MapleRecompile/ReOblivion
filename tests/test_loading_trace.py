@@ -694,6 +694,17 @@ class LoadingTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_race_name(dict(race={**race,**change}))
 
+    def test_constraint_release_capture(self):
+        trace=json.loads((REPORT/'race-constraint-local.json').read_bytes())
+        self.assertEqual((trace['reason'],trace['swaps'],trace['pc'],trace['stack'][:2]),
+                         ('unmapped',54,'0x7b5310',['0x72ad06',1]))
+        self.assertEqual(trace['indirect'][0],dict(ptr=trace['regs'][1],base='0xa4ac08',offset=0))
+        self.assertEqual(trace['depth'],dict(site='0x6c99fd',count=1,flags=2,color='0x121b1b',
+                                              z=1,stencil=0,offscreen=True,rect=[0,0,640,480]))
+        self.assertEqual(trace['race']['reply'],2)
+        self.assertTrue(trace['race']['confirmed'] and trace['race']['closing'])
+        self.assertFalse({1036,1001}.intersection(m['menuId'] for m in trace['menus']))
+
     def test_transform_range_capture(self):
         trace=json.loads((REPORT/'scene-transform-range.json').read_bytes())
         self.assertEqual(trace['wasmSha256'],recorded('scene-batched-24')['engine']['wasmSha256'])

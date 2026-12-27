@@ -1,0 +1,754 @@
+{
+  "wasmSha256": "49e7cca3db5a1593d6eb871cf83363669f037fc416cb8b43703d1f5bd190f6cf",
+  "reason": "unmapped",
+  "race": {
+    "states": [
+      {
+        "n": 1,
+        "cursor": [
+          311,
+          231
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 8,
+        "cursor": [
+          320,
+          240
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 9,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 10,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 11,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 12,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 13,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 14,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 15,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 16,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 17,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 18,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 19,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 20,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 21,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 22,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 23,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 24,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      }
+    ],
+    "callbacks": [
+      {
+        "pc": "0x5b4060",
+        "caller": "0x575c29",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5bd760",
+        "caller": "0x575ac0",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4990",
+        "caller": "0x576983",
+        "arg": 114
+      },
+      {
+        "pc": "0x5b4060",
+        "caller": "0x575c29",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      },
+      {
+        "pc": "0x5bd760",
+        "caller": "0x575ac0",
+        "arg": 90,
+        "nameTile": false,
+        "doneTile": true
+      }
+    ],
+    "bound": [
+      1,
+      2,
+      10,
+      20,
+      21,
+      90
+    ],
+    "playerMatchesKey": true,
+    "done": [
+      {
+        "n": 25,
+        "cursor": [
+          175,
+          74
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022
+        ]
+      },
+      {
+        "n": 29,
+        "cursor": [
+          254,
+          401
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022
+        ]
+      },
+      {
+        "n": 32,
+        "cursor": [
+          254,
+          401
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022,
+          1001
+        ],
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 42,
+        "cursor": [
+          254,
+          401
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022,
+          1001
+        ],
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 47,
+        "cursor": [
+          320,
+          264
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022,
+          1001
+        ],
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      },
+      {
+        "n": 50,
+        "cursor": [
+          320,
+          264
+        ],
+        "menus": [
+          1004,
+          1036,
+          1003,
+          1002,
+          1046,
+          1023,
+          1022,
+          1001
+        ],
+        "bound": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "callback": "0x5b4730",
+        "origin": 1
+      }
+    ],
+    "glyphs": [
+      [
+        500,
+        125,
+        6
+      ],
+      [
+        175,
+        65,
+        1
+      ],
+      [
+        254,
+        393,
+        4
+      ],
+      [
+        50,
+        237,
+        4
+      ],
+      [
+        50,
+        284,
+        3
+      ],
+      [
+        50,
+        330,
+        10
+      ],
+      [
+        50,
+        191,
+        4
+      ],
+      [
+        50,
+        144,
+        3
+      ],
+      [
+        50,
+        98,
+        4
+      ],
+      [
+        175,
+        253,
+        5
+      ],
+      [
+        175,
+        110,
+        8
+      ],
+      [
+        175,
+        203,
+        7
+      ],
+      [
+        175,
+        157,
+        4
+      ],
+      [
+        188,
+        196,
+        40
+      ],
+      [
+        306,
+        262,
+        3
+      ],
+      [
+        310,
+        238,
+        2
+      ]
+    ],
+    "message": {
+      "caller": "0x575ac0",
+      "id": 5,
+      "callback": "0x5b4730",
+      "origin": 1,
+      "bound": true
+    },
+    "reply": 2,
+    "confirmed": true,
+    "closing": true
+  },
+  "depth": {
+    "site": "0x6c99fd",
+    "count": 1,
+    "flags": 2,
+    "color": "0x121b1b",
+    "z": 1,
+    "stencil": 0,
+    "offscreen": true,
+    "rect": [
+      0,
+      0,
+      640,
+      480
+    ]
+  },
+  "lastOffscreen": {
+    "site": "0x6c99fd",
+    "flags": 1,
+    "color": "0x121b1b",
+    "z": 1,
+    "stencil": 0,
+    "width": 256,
+    "height": 256,
+    "mip": 0,
+    "opaque": false,
+    "format": 21,
+    "count": 1,
+    "rect": [
+      0,
+      0,
+      256,
+      256
+    ]
+  },
+  "steps": [
+    {
+      "index": 1,
+      "draws": 588,
+      "programs": 531,
+      "graph": 5,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": []
+    },
+    {
+      "index": 10,
+      "draws": 588,
+      "programs": 5310,
+      "graph": 13,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": []
+    },
+    {
+      "index": 20,
+      "draws": 588,
+      "programs": 10620,
+      "graph": 23,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": []
+    },
+    {
+      "index": 30,
+      "draws": 589,
+      "programs": 15930,
+      "graph": 33,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": []
+    },
+    {
+      "index": 40,
+      "draws": 602,
+      "programs": 21240,
+      "graph": 43,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022,
+        1001
+      ],
+      "candidates": []
+    },
+    {
+      "index": 50,
+      "draws": 613,
+      "programs": 26550,
+      "graph": 53,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022,
+        1001
+      ],
+      "candidates": []
+    }
+  ],
+  "swaps": 54,
+  "menus": [
+    {
+      "menuId": 1003,
+      "bound": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        31,
+        32,
+        41,
+        42,
+        51,
+        52,
+        60,
+        61
+      ]
+    },
+    {
+      "menuId": 1002,
+      "bound": [
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "menuId": 1046,
+      "bound": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "menuId": 1023,
+      "bound": [
+        9,
+        1,
+        2,
+        3,
+        4,
+        5,
+        11,
+        12,
+        13,
+        23,
+        31,
+        32,
+        41,
+        42,
+        46,
+        47,
+        48,
+        61,
+        62,
+        63
+      ]
+    },
+    {
+      "menuId": 1022,
+      "bound": [
+        9,
+        10,
+        11,
+        12
+      ]
+    }
+  ],
+  "candidates": [],
+  "pc": "0x7b5310",
+  "caller": "0x7b5310",
+  "stack": [
+    "0x72ad06",
+    1,
+    0,
+    "0x40e91a0",
+    "0x7329b0",
+    0,
+    "0x22002010",
+    "0x40e91a0"
+  ],
+  "indirect": [
+    {
+      "ptr": "0x27eb0f20",
+      "base": "0xa4ac08",
+      "offset": 0
+    }
+  ],
+  "regs": [
+    "0xa4ac08",
+    "0x27eb0f20",
+    0,
+    0,
+    "0x51ff354",
+    "0xc001a0",
+    "0x40e91a0",
+    0
+  ],
+  "frames": 27456,
+  "worldFX": 33,
+  "graph": 58,
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done"
+}
