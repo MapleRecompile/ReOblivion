@@ -454,6 +454,7 @@ if (stop.reason==='unmapped') {
     }
   }
 }
+if (traceDone) build.saveStats=runtime.saves.stats();
 const stack=[];
 for (let i=0;i<(stop.symbol==='user32.dll!CreateWindowExA'?13:8) && stop.esp+4*i+4<=runtime.guest.length;i++)
   stack.push(runtime.view.getUint32(stop.esp+4*i,true));

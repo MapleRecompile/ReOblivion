@@ -884,7 +884,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     paths=['web/host/'+name+'.mjs' for name in (
         'callbacks','com','d3d9','d3dx','d3dx_math','bc3','d3d_device','d3d_declaration','d3d_buffer','d3d_draw','d3d_shader','d3d_state','d3d_texture','dinput','dsound','device_state','input_events','codepage','cpu','critical','desktop','file_version','heap','locale','locals','modules','process','runtime',
         'registry','scheduler','semaphore','startup','threads','time','virtual','windows')]
-    paths+=['web/vfs/'+name+'.mjs' for name in ('profile','logs','readonly','read_files','search')]
+    paths+=['web/vfs/'+name+'.mjs' for name in ('profile','logs','readonly','read_files','search','saves')]
     paths+=['third_party/RecompCore/web/com.mjs','third_party/RecompCore/web/wait.mjs','third_party/RecompCore/web/managed.mjs','web/gpu/texture.mjs']
     paths+=['tests/host/worker.mjs','tests/host/winmain.mjs']
     if archive:

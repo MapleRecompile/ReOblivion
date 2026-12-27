@@ -1,4 +1,4 @@
-import {localData,documents} from './profile.mjs';
+import {localData,documents,saveLeaf} from './profile.mjs';
 import {relative} from './readonly.mjs';
 
 export const listPath=localData+'\\Oblivion\\Plugins.txt';
@@ -60,8 +60,33 @@ export function readFiles(guest,profile={},process,sync) {
       check(h,n+1);
       const path=String.fromCharCode(...text.subarray(0,n)).replaceAll('\\','/');
       const list=path.toLowerCase()===listKey || path.toLowerCase()===listAlias;
-      // The one observed output is process-private and never goes to an
-      // archive mount or the host filesystem.
+      if (profile.saves && saveLeaf(path)) {
+        const readable=b===0x80000000 || b===0xc0000000;
+        const writable=b===0x40000000 || b===0xc0000000;
+        if ((!readable && !writable) || c!==3 || ![2,3,4].includes(e) || (!writable && e!==3) || f!==128 || g)
+          return {pending:'unsupported save file mode'};
+        if (d) {
+          check(d,12);
+          if (get(d)!==12 || get(d+4)) return {pending:'custom file security'};
+        }
+        const prior=profile.saves.stat(path);
+        if (e===3 && !prior) return {eax:invalid,error:2};
+        if (next>=limit) return {eax:invalid,error:8};
+        const writer=writable?profile.saves.create(path):null;
+        if (writable && !writer) return {eax:invalid,error:32};
+        const previous=e!==2 && prior?profile.saves.reader(path):null;
+        if (writer && previous && !writer.write(0,previous(0,prior.bytes))) {
+          writer.abort();
+          return {eax:invalid,error:112};
+        }
+        const handle=next;
+        handles.set(handle,{pos:0,size:previous?prior.bytes:0,save:true,writer,readable,
+          dirty:!previous,input:writer?null:previous});
+        next+=4;
+        opens++;
+        return {eax:handle,error:e!==3 && prior?183:0};
+      }
+      // Process-private renderer output never reaches an asset provider.
       if (path.toLowerCase()===reportKey) {
         if (b!==0x40000000 || c!==3 || e!==2 || f!==128 || g)
           return {pending:'unsupported renderer log mode'};
@@ -113,12 +138,17 @@ export function readFiles(guest,profile={},process,sync) {
       case 'WriteFile': {
         if (e) return {pending:'overlapped write'};
         check(d,4);
-        if (!file.output) return {eax:0,error:5};
+        if (!file.output && !file.writer) return {eax:0,error:5};
         if (c) {
           check(b,c);
           if (b<d+4 && d<b+c) throw RangeError('overlapping write count');
-          if (file.pos+c>file.output.length) {put(d,0);return {eax:0,error:112};}
-          file.output.set(guest.subarray(b,b+c),file.pos);
+          if (file.writer) {
+            file.dirty=true;
+            if (!file.writer.write(file.pos,guest.subarray(b,b+c))) {put(d,0);return {eax:0,error:112};}
+          } else {
+            if (file.pos+c>file.output.length) {put(d,0);return {eax:0,error:112};}
+            file.output.set(guest.subarray(b,b+c),file.pos);
+          }
           file.pos+=c;
           file.size=Math.max(file.pos,file.size);
         }
@@ -126,7 +156,7 @@ export function readFiles(guest,profile={},process,sync) {
         return {eax:1};
       }
       case 'ReadFile': {
-        if (file.output) return {eax:0,error:5};
+        if (file.output || (file.save && !file.readable)) return {eax:0,error:5};
         if (e) return {pending:'overlapped read'};
         check(d,4);
         const n=Math.max(0,Math.min(c,file.size-file.pos));
@@ -136,7 +166,9 @@ export function readFiles(guest,profile={},process,sync) {
         if (n) {
           check(b,n);
           if (b<d+4 && d<b+n) throw RangeError('overlapping file outputs');
-          if (file.source===undefined) guest.set(data.subarray(file.pos,file.pos+n),b);
+          if (file.save) guest.set(file.writer?file.writer.read(file.pos,n):
+            file.input(file.pos,n),b);
+          else if (file.source===undefined) guest.set(data.subarray(file.pos,file.pos+n),b);
           else {
             // Keep the guest call, outputs and cursor intact until its exact retry.
             if (!file.io) {
@@ -172,6 +204,10 @@ export function readFiles(guest,profile={},process,sync) {
       case 'CloseHandle':
         if (file.source!==undefined) mount.close(file.source);
         handles.delete(h);
+        if (file.writer) {
+          if (!file.dirty) file.writer.abort();
+          else if (!file.writer.close()) return {eax:0,error:112};
+        }
         return {eax:1};
     }
   }

@@ -14,7 +14,7 @@ export const saveDir=documents+'\\My Games\\Oblivion\\Saves';
 // Validate the original leaf before any folding or extension matching.
 export function saveLeaf(path) {
   const prefix=key(saveDir)+'\\';
-  if (!key(path).startsWith(prefix)) return;
+  if (typeof path!=='string' || !/^[ -~]{1,259}$/.test(path) || !key(path).startsWith(prefix)) return;
   const leaf=path.slice(prefix.length);
   if (!/^[^\\/]+\.(?:ess|bak)$/i.test(leaf)) return;
   try { return relative(leaf); } catch { return; }
@@ -33,7 +33,7 @@ function absolute(name) {
   return root+'\\'+key(relative(tail));
 }
 
-export function profileServices(guest,{gameIni,mount,existingIni,saveIni,archiveInvalidation}={}) {
+export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,archiveInvalidation}={}) {
   const userKey=key(userIni);
   const userDir=userKey.slice(0,userKey.lastIndexOf('\\'));
   const template='Oblivion_default.ini';
@@ -190,9 +190,9 @@ export function profileServices(guest,{gameIni,mount,existingIni,saveIni,archive
           return mount.has(rel) && mount.stat(rel).directory?{eax:16}:{eax:0xffffffff,error:3};
         }
         if (directory) return {pending:'unmounted directory attributes'};
-        // A fresh player has no ESS or backup files. Do not ask the
-        // read-only game mount, even if a mod mentions the same basename.
-        if (saveLeaf(path)) return {eax:0xffffffff,error:dirs.has(key(saveDir))?2:3};
+        // Never resolve player files from game assets or mods.
+        if (saveLeaf(path)) return saves?.stat(path)?{eax:32}:
+          {eax:0xffffffff,error:dirs.has(key(saveDir))?2:3};
         if (path===absolute('ArchiveInvalidation.txt'))
           return archiveInvalidation instanceof Uint8Array?{eax:32}:{eax:0xffffffff,error:2};
         if (mount && path.startsWith(root+'\\') &&

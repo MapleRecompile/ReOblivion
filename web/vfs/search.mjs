@@ -1,5 +1,5 @@
 import {GAME_DIR} from '../host/process.mjs';
-import {saveDir} from './profile.mjs';
+import {saveDir,saveLeaf} from './profile.mjs';
 import {relative} from './readonly.mjs';
 
 const words=new Map([['FindFirstFileA',2],['FindNextFileA',2],['FindClose',1],['GetFileAttributesExA',3]]);
@@ -20,7 +20,7 @@ export function fatMillis(stamp) {
   return ms;
 }
 
-export function fileSearch(guest,{mount,pluginPlan}={}) {
+export function fileSearch(guest,{mount,pluginPlan,saves}={}) {
   const handles=new Map(), modified=new Map();
   let next=0x63000000;
   for (const row of pluginPlan?.ordered??[]) modified.set('data/'+row.key,row.modifiedMs);
@@ -33,7 +33,7 @@ export function fileSearch(guest,{mount,pluginPlan}={}) {
     function attributes(row,size) {
       const output=new Uint8Array(size), v=new DataView(output.buffer);
       v.setUint32(0,row.directory?16:32,true);
-      const ms=modified.get(row.path.toLowerCase()) ??
+      const ms=row.modifiedMs??modified.get(row.path.toLowerCase()) ??
         (row.fatTime!=null?fatMillis(row.fatTime):undefined);
       if (ms!==undefined) v.setBigUint64(20,BigInt(ms)*10000n+116444736000000000n,true);
       if (!row.directory) {
@@ -51,6 +51,15 @@ export function fileSearch(guest,{mount,pluginPlan}={}) {
       guest.set(output,dest);
       return true;
     }
+    function begin(rows) {
+      if (!rows.length) return {eax:invalid,error:2};
+      if (next>=0x64000000) return {eax:invalid,error:8};
+      if (!emit(rows[0])) return {pending:'non-ASCII search result'};
+      const h=next;
+      next+=4;
+      handles.set(h,{rows,i:1});
+      return {eax:h};
+    }
     const stat=name==='GetFileAttributesExA';
     if (stat || name==='FindFirstFileA') {
       const fail=error=>({eax:stat?0:invalid,error});
@@ -61,9 +70,14 @@ export function fileSearch(guest,{mount,pluginPlan}={}) {
       if (n<0) return fail(206);
       check(arg,n+1);
       let path=String.fromCharCode(...bytes.subarray(0,n)).replaceAll('\\','/').toLowerCase();
-      // This isolated, read-only profile starts with an empty Saves directory.
-      // Never enumerate the installation or a host directory for player saves.
-      if (!stat && path===saveSearch) return {eax:invalid,error:2};
+      if (!stat && path===saveSearch) return begin(saves?.list()??[]);
+      if (stat && saveLeaf(path)) {
+        const row=saves?.stat(path);
+        if (!row) return fail(2);
+        check(out,36);
+        guest.set(attributes(row,36),out);
+        return {eax:1};
+      }
       if (path.startsWith(base)) path=path.slice(base.length);
       if (path.startsWith('./')) path=path.slice(2);
       if (stat) {
@@ -91,14 +105,7 @@ export function fileSearch(guest,{mount,pluginPlan}={}) {
         try { relative(dir); } catch { return {eax:invalid,error:123}; }
         if (!mount.has(dir) || !mount.stat(dir).directory) return {eax:invalid,error:3};
       }
-      const rows=mount.list(dir,mask);
-      if (!rows.length) return {eax:invalid,error:2};
-      if (next>=0x64000000) return {eax:invalid,error:8};
-      if (!emit(rows[0])) return {pending:'non-ASCII search result'};
-      const h=next;
-      next+=4;
-      handles.set(h,{rows,i:1});
-      return {eax:h};
+      return begin(mount.list(dir,mask));
     }
     const cursor=handles.get(arg);
     if (!cursor) return {eax:0,error:6};

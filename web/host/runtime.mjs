@@ -9,6 +9,7 @@ import {threadHandles} from './threads.mjs';
 import {callbackStack} from './callbacks.mjs';
 import {fileVersion} from './file_version.mjs';
 import {windowClasses} from './windows.mjs';
+import {saveVolume} from '../vfs/saves.mjs';
 import {fileSearch} from '../vfs/search.mjs';
 import {readFiles} from '../vfs/read_files.mjs';
 import {registry} from './registry.mjs';
@@ -45,6 +46,8 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const time=processClock(guest,clock);
   const process=processInfo(guest,virtual,layout,heaps);
   const sync=semaphores(guest,time);
+  const saves=profile?.saves??saveVolume();
+  profile={...profile,saves};
   const config=profileServices(guest,profile);
   const hive=registry(guest);
   const threads=w.thread_prepare?threadHandles(w,guest,layout,locals,time,sync):undefined;
@@ -135,5 +138,5 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     if (threads?!threads.tasks.has(thread):thread!==1) return false;
     return gui.post(thread,msg);
   }
-  return {step,run,stats,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
+  return {step,run,stats,saves,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
 }
