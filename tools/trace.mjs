@@ -73,7 +73,7 @@ if (newGame) {
 }
 const runtime=createRuntime(newGame?.driver??w,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true}:undefined});
 if (forms || process.argv.includes('--mock-renderer')) {
-  const {target}=mockDisplay({menu:forms});
+  const {target}=mockDisplay({menu:forms,world:worldRun});
   if (forms) {
     build.testPlugin=plugin.name;
     build.presents=0;
@@ -84,6 +84,16 @@ if (forms || process.argv.includes('--mock-renderer')) {
     if (bound) frame.run={count:0,draws:0};
     frame.menu=[];
     target.clear=(...args)=>{
+      const [flags,color,z,stencil,surface]=args;
+      if (surface) {
+        const sp=runtime.registers[4],count=readWord(sp+8),rect=readWord(sp+12);
+        const {width,height,mip,opaque,texture}=surface;
+        const entry={site:readWord(sp),flags,color,z,stencil,width,height,mip,opaque,
+          format:texture.layout.format,count,rect:count===1?[0,4,8,12].map(i=>readWord(rect+i)):null};
+        frame.offscreenClears=(frame.offscreenClears??0)+1;
+        frame.firstOffscreen??=entry;
+        frame.lastOffscreen=entry;
+      }
       const result=clear(...args);
       if (args[0]&1) frame.colorClears++;
       else frame.depthStencilClears++;

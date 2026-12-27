@@ -1,7 +1,8 @@
 // Node diagnostic only. Check the allocation/retry protocol without a GPU.
 // Keep presentation opt-in so ordinary traces stop at the first Present.
-export function mockDisplay({firstFrame=false,menu=false}={}) {
+export function mockDisplay({firstFrame=false,menu=false,world=false}={}) {
   let waiting=false,bytes;
+  const surfaces=new WeakSet();
   function unexpected() { throw Error('unexpected frame on mock display'); }
   const target={
     drawIndexed(packet) {
@@ -17,7 +18,11 @@ export function mockDisplay({firstFrame=false,menu=false}={}) {
       const shadow=new Uint8Array(size);
       return {upload:(offset,data)=>shadow.set(data,offset),destroy(){}};
     },
-    createRenderTexture:()=>({destroy(){}}),
+    createRenderTexture(layout) {
+      const texture={layout};
+      surfaces.add(texture);
+      return {texture,destroy(){surfaces.delete(texture);}};
+    },
     createTexture() {
       bytes=[];
       return {upload:(i,rect,data)=>{bytes[i]=data.slice();},destroy(){}};
@@ -29,6 +34,14 @@ export function mockDisplay({firstFrame=false,menu=false}={}) {
       return {pending:'io',ready:Promise.resolve()};
     },
     clear(flags,color,z,stencil,offscreen) {
+      if (world && offscreen && surfaces.has(offscreen.texture)) {
+        const {layout}=offscreen.texture;
+        const level=layout.levels[offscreen.mip];
+        if (!level || level.w!==offscreen.width || level.h!==offscreen.height ||
+            layout.opaque!==offscreen.opaque || flags!==7 || z!==1 || stencil!==0 ||
+            !Number.isInteger(color) || color<0 || color>0xffffffff) unexpected();
+        return 0;
+      }
       if ((flags!==6 && !(menu && flags===7)) || color!==0xff000000 || z!==1 || stencil!==0 || offscreen) unexpected();
       return 0;
     },

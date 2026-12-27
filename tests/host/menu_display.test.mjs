@@ -14,3 +14,16 @@ test('menu diagnostic accepts observed color clear without weakening earlier che
       assert.throws(()=>target.clear(...args),/unexpected frame/);
   }
 });
+
+test('world diagnostic only accepts a live render target level with matching metadata',()=>{
+  const target=mockDisplay({menu:true,world:true}).target;
+  const gpu=target.createRenderTexture({levels:[{w:640,h:480}],opaque:false});
+  const surface={texture:gpu.texture,mip:0,width:640,height:480,opaque:false};
+  const clear=s=>target.clear(7,0x121b1b,1,0,s);
+  assert.equal(clear(surface),0);
+  for (const change of [{mip:1},{width:320},{height:240},{texture:{}},{opaque:true}])
+    assert.throws(()=>clear({...surface,...change}),/unexpected frame/);
+  assert.throws(()=>mockDisplay({menu:true}).target.clear(7,0x121b1b,1,0,surface),/unexpected frame/);
+  gpu.destroy();
+  assert.throws(()=>clear(surface),/unexpected frame/);
+});
