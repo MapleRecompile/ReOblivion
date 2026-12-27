@@ -39,6 +39,8 @@ node --test tests/host/d3d9.test.mjs
 
 [预览对象释放跟踪](../reports/tes4-1.0.228-cb6aa2fb/save-owner-local.json)已进入六个颜色槽和一个深度槽的清理过程，并从 00772C0E 调用 NiDX9TextureBufferData 的析构入口。独立 Wasm 测试用坐标生成彩色输入，逐字节对比 256×256 共 196,608 字节的 RGB、3×2 和零宽输入，检查目标偏移与首尾哨兵。对象释放测试核对共享引用和深度内存计数。
 
+[392,022 块构建的跟踪](../reports/tes4-1.0.228-cb6aa2fb/save-texture-buffer-local.json)越过 NiDX9TextureBufferData，随后在 006DE4F7 调用 00A36210 的槽 0，目标为 006C63D0。该入口先按对象偏移 0x60 的大小更新内存计数。下一步须核对该对象的资源释放、页对齐和计数恢复，再继续追踪存档流。此时仍为 1 个写者、0 暂存字节、0 已关闭文件。
+
 ## 宿主约束
 
 - 每次创建运行时默认新建一个内存存档区。只处理当前虚拟玩家 Saves 目录的直接子文件，后缀为 .ess 或 .bak。搜索仅枚举 .ess，不经过 Mod、BSA、网络或系统目录。
