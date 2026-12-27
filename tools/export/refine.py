@@ -2564,7 +2564,11 @@ def link_scene_loops(dest,mapping,cycles=SCENE_LOOPS):
     return touched
 
 
-def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatch=False):
+def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatch=False,scene_regions=None):
+    if scene_regions is None:
+        scene_regions=post and not (baseline or inline_dispatch or scene_loops)
+    require(not scene_regions or post and not baseline and not scene_loops,
+            'scene regions require post-window pages without scene loops')
     require(not inline_dispatch or post and not baseline,'inline dispatch requires post-window page dispatch')
     require(not scene_loops or post and not baseline,'scene loops require post-window page dispatch')
     manifest=snapshot(src)
@@ -2688,6 +2692,11 @@ def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatc
         if scene_loops:
             touched=sorted(set(touched)|link_scene_loops(dest,mapping))
             manifest['sceneLoops']=[list(map(pe.hx,cycle)) for cycle in SCENE_LOOPS]
+        if scene_regions:
+            from tools.export import regions
+            regions.link_regions(dest,mapping)
+            manifest['sceneRegions']=[pe.hx(pc) for pc in regions.SCENE_PCS]
+            manifest['generator']['tools/export/regions.py']=probe.sha(ROOT/'tools/export/regions.py')
         manifest.update(postWindowSha256=probe.sha(source),preWindowManifestSha256=probe.sha(src/'manifest.json'))
     else:
         layout=json.loads((pe.CONFIG/'layout.json').read_text())
@@ -2716,6 +2725,7 @@ def main():
     cli.add_argument('--source',type=Path,default=ROOT/'generated/client')
     cli.add_argument('--output',type=Path,default=ROOT/'generated/refined')
     cli.add_argument('--post-window',action='store_true')
+    cli.add_argument('--scene-regions',action=argparse.BooleanOptionalAction,help='Link sampled branch paths within the block budget')
     cli.add_argument('--scene-loops',action='store_true',help='Link measured short scene cycles within the block budget')
     cli.add_argument('--inline-dispatch',action='store_true',help='Inline the page router and check special PCs outside the image')
     cli.add_argument('--baseline',action='store_true',help='retain the binary-search shard dispatcher')
@@ -2728,7 +2738,7 @@ def main():
         new=Path(work)/'client'
         shutil.copytree(src,new)
         refine(src,new,args.post_window,baseline=args.baseline,scene_loops=args.scene_loops,
-               inline_dispatch=args.inline_dispatch)
+               inline_dispatch=args.inline_dispatch,scene_regions=args.scene_regions)
         if dest.exists():
             require(snapshot(dest)==snapshot(new),'different output present')
         else:

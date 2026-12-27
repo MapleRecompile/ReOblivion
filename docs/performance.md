@@ -29,7 +29,7 @@
 
 ```sh
 .venv/bin/python -m tools.export.refine --post-window --baseline --source generated/arena1024 --output generated/binary
-.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/paged
+.venv/bin/python -m tools.export.refine --post-window --no-scene-regions --source generated/arena1024 --output generated/paged
 ./build.sh wasm --source generated/binary --output build/binary --cache build/obj-cache
 ./build.sh wasm --source generated/paged --output build/paged --cache build/obj-cache
 node tools/perf/dispatch.mjs build/binary build/paged
@@ -43,10 +43,10 @@ node tools/perf/dispatch.mjs build/binary build/paged
 
 在 `--post-window --inline-dispatch` 导出中将 4 KiB 页选择内联到 `run`，每个客体块少一次 Wasm 函数调用。编译期断言要求返回哨兵低于映像起点、整个映像位于导入桩之前。循环用一次无符号区间判断识别映像内 PC，只有区间外地址才检查哨兵、导入桩对齐和范围。页内仍按完整 PC 匹配入口，故障检查、预算、上一个块地址与调度边界不变。
 
-默认保留原页分派与原地址检查。`--baseline` 仍选择二分查找。上面的二分对照以及下文早期短循环实验均使用旧页分派。两种页分派的复测命令如下，输出目录需与已有构建分开。
+单独对照分派器时加上 `--no-scene-regions`，保留原页分派与原地址检查。`--baseline` 仍选择二分查找。上面的二分对照以及下文早期短循环实验均使用旧页分派。两种页分派的复测命令如下，输出目录需与已有构建分开。
 
 ```sh
-.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/page-call
+.venv/bin/python -m tools.export.refine --post-window --no-scene-regions --source generated/arena1024 --output generated/page-call
 .venv/bin/python -m tools.export.refine --post-window --inline-dispatch --source generated/arena1024 --output generated/page-inline
 ./build.sh wasm --source generated/page-call --output build/page-call --cache build/obj-cache
 ./build.sh wasm --source generated/page-inline --output build/page-inline --cache build/obj-cache
@@ -83,6 +83,40 @@ Chrome 159 无头 WebGPU 640×480，每次用新浏览器配置执行 `tools.acc
 第一次 B 在资源缓存审计失败，磁盘已用与丢弃字节之和超过本次唯一资源与索引大小 64,496 B。该次未纳入统计，没有放宽审计。表中 B 为完整通过审计的复测，末段与一次 Node 冷读档启动时间相邻，按有并行负载标记。三次有效样本在统计区间内各新增 65,536 B。B 的编码体积从 21,131,361 增至 21,136,030 B。
 
 微基准中六个循环的中位耗时均下降，但本次场景样本未证明提交速率和长帧同步改善，保留为可选实验。B 的平均提交间隔仍是 60 Hz 预算的 3.29 倍。单场景结果不能代表全程表现。
+
+## 在同一段 Wasm 代码内执行高频分支
+
+`--post-window` 默认把场景里反复执行的 252 个译块按 512 B 对齐地址分到 27 个函数。原来的页分派和所有入口仍在。只有当前 EIP 精确命中本区另一条已译后继边、指令块预算尚有剩余并且没有待处理故障时，才从函数内继续。每次继续都要扣掉一个块，并刷新上次执行的 PC。侧出口、导入、等待与线程调度沿用原路径。程序逻辑、音频和绘制没有删减。
+
+筛选使用 `--profile-scene` 的 12 个模拟场景间隔，临时保留全部 5,311 个入口的频次。197,542 个样本中，在 [0x6D3000, 0x715000) 内选取至少出现 30 次的入口，保留至少含两个候选且合计达到 400 次的区间。它们合计命中 120,692 次，约占 61.1%。采样频次只用来选择布局，不能代表运行时间占比。固定入口表见 [regions.py](../tools/export/regions.py)。构建器从封存的分片和源映射重建整份 `regions.cpp`，逐字核对。每个函数复用原译块的指令，仅修改局部名称与内联属性。
+
+复测时 A 用 `--no-scene-regions` 还原旧版。指定旧实验选项 `--baseline`、`--scene-loops` 或 `--inline-dispatch` 时也默认关闭区间直连。B 使用新的默认值。下列目录需为空或与导出内容完全相同。
+
+```sh
+.venv/bin/python -m tools.export.refine --post-window --no-scene-regions --source generated/arena1024 --output generated/plain
+.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/regions
+./build.sh wasm --source generated/plain --output build/plain --cache build/obj-cache
+./build.sh wasm --source generated/regions --output build/regions --cache build/obj-cache
+.venv/bin/python -m unittest tests.test_scene_regions tests.test_page_dispatch tests.test_build_client
+node tools/perf/scene_loops.mjs build/plain build/regions
+node tests/post_window.mjs build/regions
+node tests/host/thread_context.mjs build/regions
+```
+
+在 414,914 块快照中，Wasm 从 122,698,989 增至 122,772,435 B。11 项 Python 回归和 104 个 post-window 夹具通过。1,683 次差分覆盖在各个块边界中断及恢复，逐字节比较 CPU 与写入区，并核对 PC、最后完成的块和停止原因。独立 C++ 夹具覆盖回边、跨区出口、故障和单步预算。线程恢复和调试观察点另行验证。
+
+### Chrome 配对计时
+
+[频次和逐帧记录](../reports/tes4-1.0.228-cb6aa2fb/scene-regions.json)来自 Apple M1 Pro、Chrome 159 无头 WebGPU、640×480 角色创建场景。两次独立启动均用 `--packed --scene-timing 120`。每次在同一 Wasm 实例中交替执行旧版 `run` 和临时导出名为 `alternate` 的新版 `run`，共用 CPU、内存、调度器和渲染器。首帧诊断结束后，在每次 Present 返回时选择下一帧的执行函数。ABBA 轮在已提交帧数除以 4 余 0 或 1 时选新版，其余选旧版。BAAB 轮相反。第 4 至 119 帧组成 29 个完整的四帧组，每组比较两端和中间的平均间隔。两轮都只在首尾读回像素，排除前两帧噪声。每轮有 63,720 次可编程绘制，6,291 次图形提交，新增下载 65,536 B。
+
+| 次序 | 执行路径 | 帧数 | 平均间隔 ms | P95 ms | 最长 ms | Present/秒 |
+|---|---|---:|---:|---:|---:|---:|
+| ABBA | A | 58 | 55.19 | 59.8 | 61.1 | 18.12 |
+| ABBA | B | 58 | 47.76 | 52.7 | 54.3 | 20.94 |
+| BAAB | A | 58 | 52.44 | 60.1 | 66.5 | 19.07 |
+| BAAB | B | 58 | 44.89 | 49.1 | 50.9 | 22.28 |
+
+ABBA 中 29/29 组更快，中位节省 7.30 ms。BAAB 中 29/29 组更快，中位节省 6.90 ms。两次加载期间都有并行的 Node 回放。BAAB 轮回放结束时距验收退出约 9 秒，可能与计时部分重叠。这里测量的是提交间隔，未逐帧验证画面独立性。全部配对间隔仍超过 16.67 ms，距离全程 60 FPS 仍有明显差距。
 
 ## 新游戏加载中的线程局部存储
 
@@ -174,7 +208,7 @@ Chrome 159 无头 WebGPU 640×480，每次用新浏览器配置执行 `tools.acc
 
 ### 短循环分发实验
 
-`--scene-loops` 是 1.0.228 的可选构建参数。先按通常步骤保留 `build/post`，然后构建实验目录。回归和微基准使用相同的输入与编译选项。
+`--scene-loops` 是 1.0.228 的可选构建参数。先用 `--no-scene-regions` 导出旧基线并构建为 `build/post`，然后构建实验目录。回归和微基准使用相同的输入与编译选项。
 
 ```sh
 .venv/bin/python -m tools.export.refine --post-window --scene-loops --source generated/arena1024 --output generated/linked

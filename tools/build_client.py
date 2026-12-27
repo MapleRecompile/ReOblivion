@@ -1,6 +1,7 @@
 """Build a sealed C++ snapshot with only Python's standard library and emsdk."""
 import argparse
 from bisect import bisect_right
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -134,6 +135,64 @@ def page_dispatch(keys,last,loops=(),*,inline=False):
     return '\n'.join(lines)+'\n'
 
 
+def region_source(dest,mapping,pcs):
+    """Rebuild hot code from the checked-in shard bodies, including side exits."""
+    def require(condition,reason):
+        if not condition:
+            raise ValueError(reason)
+    def hx(x):
+        return f'0x{x:08X}'
+    require(pcs and tuple(sorted(set(pcs)))==pcs,'unordered or duplicate region PC')
+    groups=defaultdict(list)
+    for pc in pcs:
+        groups[pc & ~511].append(pc)
+    units={}
+    prefix=None
+    functions=[]
+    body=[]
+    for bucket,entries in groups.items():
+        name=f'zone_{bucket:08x}'
+        body.extend([f'static __attribute__((noinline)) bool {name}(X86* c, uint32_t va, uint32_t& left, uint32_t& prev) {{',
+                     '    switch (va) {'])
+        for pc in entries:
+            row=mapping.get(hx(pc-0x400000))
+            require(row and row['guestVA']==hx(pc) and row['entry']==f'fn_{pc:08x}',
+                    'unverified region entry')
+            unit=row['unit']
+            if unit not in units:
+                lines=(dest/unit).read_text().splitlines()
+                units[unit]=lines
+                header=lines[:lines.index('void reob_stop(X86*,unsigned,unsigned);')+1]
+                if prefix is None:
+                    prefix=header
+                require(prefix==header,'different region helpers')
+            lines=units[unit]
+            i=row['line']-1
+            marker=f'__attribute__((noinline)) void fn_{pc:08x}('
+            require(0<=i<len(lines) and lines[i].startswith(marker),'wrong region body')
+            # Reuse the exact translated instructions. Only change the
+            # definition's name and linkage, keeping the cold shard intact.
+            functions.append(lines[i].replace(marker,f'__attribute__((always_inline)) static void hot_{pc:08x}('))
+            functions.extend(lines[i+1:lines.index('}',i+1)+1])
+            targets=sorted(set(int(t,16)+0x400000 for t in row['targets']).intersection(entries))
+            body.extend([f'    case {pc:#x}u:',f'    L_{pc:08x}:',
+                         f'        hot_{pc:08x}(c);',f'        prev={pc:#x}u;'])
+            # run() already charged this entry. Charge again only on an
+            # exact, translated successor with budget and no pending fault.
+            if targets:
+                body.append('        if (!left || reob_fault) return true;')
+                for t in targets:
+                    body.append(f'        if (c->eip == {t:#x}u) {{ --left; goto L_{t:08x}; }}')
+            body.append('        return true;')
+        body.extend(['    default: return false;','    }','}'])
+    body.extend(['bool region(X86* c,uint32_t va,uint32_t& left,uint32_t& prev) {',
+                 '    switch (va>>9) {'])
+    for bucket in groups:
+        body.append(f'    case {bucket>>9:#x}u: return zone_{bucket:08x}(c,va,left,prev);')
+    body.extend(['    default: return false;','    }','}'])
+    return '\n'.join(prefix+functions+body)+'\n'
+
+
 def check_entries(source, stage, objects, manifest):
     if 'source-map.json' not in manifest['files']:
         return
@@ -180,6 +239,12 @@ def check_entries(source, stage, objects, manifest):
         bounds.sort()
         if len(keys) != manifest['shards'] or any(a[1] >= b[0] for a,b in zip(bounds,bounds[1:])):
             raise ValueError('Overlapping or missing dispatch units')
+        if 'sceneRegions' in manifest or 'regions.cpp' in manifest['sources']:
+            pcs=tuple(int(pc,16) for pc in manifest.get('sceneRegions',()))
+            if ('regions.cpp' not in manifest['sources'] or 'sceneLoops' in manifest
+                    or manifest.get('dispatch') not in ('pages-4k','pages-4k-inline')
+                    or region_source(source,mapping,pcs)!=(source/'regions.cpp').read_text()):
+                raise ValueError('Invalid region dispatch')
         if manifest.get('dispatch') in ('pages-4k','pages-4k-inline'):
             loops=[int(cycle[0],16) for cycle in manifest.get('sceneLoops',[])]
             inline=manifest['dispatch']=='pages-4k-inline'
