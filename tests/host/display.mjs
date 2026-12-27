@@ -1,3 +1,4 @@
+import {textureLayout} from '../../web/gpu/texture.mjs';
 import {display} from '../../web/gpu/display.mjs';
 
 export async function verifyDisplay() {
@@ -7,7 +8,7 @@ export async function verifyDisplay() {
   const target=display(device,canvas);
   const context=canvas.getContext('webgpu');
   const output=device.createBuffer({size:3*256,usage:GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST});
-  const samples=[];
+  const samples=[],offscreen=[];
   device.pushErrorScope('validation');
   try {
     for (const [w,h,color] of [[640,480,0x123456],[800,600,0xfedcba]]) {
@@ -28,11 +29,33 @@ export async function verifyDisplay() {
       output.unmap();
       if (pixel!==0xff000000+color) throw Error('BGRA mismatch '+pixel.toString(16));
       samples.push([w,h,pixel.toString(16)]);
+      if (w===640) {
+        for (const format of [21,22,32,33]) {
+          const layout=textureLayout(w,h,1,format);
+          const pending=target.createRenderTexture(layout);
+          await pending.ready;
+          const gpu=target.createRenderTexture(layout);
+          try {
+            // 006C99FD clears a full target with zero alpha. XRGB formats
+            // must still read as opaque. The original back buffer stays put.
+            target.clear(7,0x00121b1b,1,0,{texture:gpu.texture,mip:0,opaque:layout.opaque});
+            const pass=device.createCommandEncoder();
+            for (const [i,texture,origin] of [[0,gpu.texture,[0,0]],[1,gpu.texture,[639,479]],
+                                               [2,target.colorTexture(),[320,240]]])
+              pass.copyTextureToBuffer({texture,origin},{buffer:output,offset:i*256,bytesPerRow:256},[1,1]);
+            device.queue.submit([pass.finish()]);
+            await output.mapAsync(GPUMapMode.READ);
+            const view=new DataView(output.getMappedRange());
+            offscreen.push([format,...[0,256,512].map(p=>view.getUint32(p,true))]);
+            output.unmap();
+          } finally { gpu.destroy(); }
+        }
+      }
     }
     const strips=await verifyStrips(device,target,output);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return {present:samples,strips};
+    return {present:samples,strips,offscreen};
   } finally {
     output.destroy();
     target.close();
