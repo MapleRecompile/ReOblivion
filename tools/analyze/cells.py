@@ -15,6 +15,11 @@ def cell_visitors(image,row,ins):
             ins(0x1d4dfa)==('call','dword ptr [eax + 0x174]') and
             ins(0x1d4df0)==ins(0x1d4e02)==ins(0x1d4e0e)==('push','eax') and
             ins(0x1d4e03)==('call','0x4a7af0'),'bad cell visitor selection')
+    check_forwarding(ins)
+    return original_predicates(image)
+
+
+def check_forwarding(ins):
     require(ins(0x431ea)==('mov','edi, dword ptr [esp + 0x20]') and
             ins(0x431ee)==('test','edi, edi') and ins(0x431f0)==('je','0x44324f') and
             ins(0x431fb)==('jne','0x44322e') and
@@ -30,6 +35,9 @@ def cell_visitors(image,row,ins):
             ins(0xc4131)==('add','esp, 8') and ins(0xc4134)==('test','al, al') and
             ins(0xc4136)==('jne','0x4c4159') and ins(0xc4156)==('ret','0x18'),
             'bad cell predicate call')
+
+
+def original_predicates(image):
     targets=[]
     for pc,reg,fail in ((0x2314c0,'edi',0x231578),(0x231580,'ebx',0x23163a)):
         def decode(start,n):
@@ -141,3 +149,36 @@ def save_extra_data(image,row,ins):
           '00012a2a2a2a2a2a2a2a02022a0304050607082a092a0a0b0c0d0e0f1011122a1314152a1617'
           '182a191a2a2a1b1c2a2a1d2a2a2a2a1e021f2a20212a2a2223022a24252a262a2a2a27282a29')
     return sorted(sizes+writes)
+
+# Context push, seven-argument call, predicate, null rejection, plain RET, context.
+# 0055B0C0 checks the second argument first. The other six check the first.
+CELL_FILTERS=(
+    (0x15c94a,0x15c97b,0x15b0c0,0x15b0f2,0x15b0f6,'edi'),
+    (0x215ae8,0x215b1a,0x2158a0,0x2159a5,0x2159a9,'esi'),
+    (0x21f9ee,0x21fa24,0x21f990,0x21f9d3,0x21f9d6,'esi'),
+    (0x223801,0x223822,0x21faf0,0x21fc07,0x21fc0a,'edi'),
+    (0x237041,0x237064,0x235630,0x235aa3,0x235aaa,'edi'),
+    (0x237233,0x237255,0x235ab0,0x235c56,0x235c59,'ebx'),
+    (0x243cac,0x243cd2,0x23f080,0x23f160,0x23f163,'esi'),
+)
+
+
+def cell_filters(image,row,ins):
+    from hashlib import sha256
+    require(int(row['sourceRva'],16)==0xc412d,'incorrect predicate call')
+    check_forwarding(ins)
+    digest=sha256()
+    for start,site,pc,fail,ret,reg in CELL_FILTERS:
+        require(ins(start)==('push',reg) and ins(start+1)==('push',hex(BASE+pc)) and
+                ins(site)==('call','0x4431e0'),'invalid cell predicate arguments')
+        ops=[(m,s) for _,_,m,s in image.md.disasm_lite(image.data[pc:pc+20],BASE+pc)]
+        tail=[(m,s) for _,_,m,s in image.md.disasm_lite(image.data[fail:ret+1],BASE+fail)]
+        require(('je',hex(BASE+fail)) in ops and ('xor','al, al') in tail and
+                tail[-1]==('ret',''),'invalid cell predicate rejection')
+        # Seal the reviewed stack setup, including nested method calls,
+        # and the predicate through its early rejection return.
+        digest.update(image.data[start:site+5])
+        digest.update(image.data[pc:ret+1])
+    require(digest.hexdigest()=='439dcd2ad28476616b9ea1d7755ec73cff9e00e88ec1b2cd616cf1c75553d720',
+            'changed cell predicates')
+    return [r[2] for r in CELL_FILTERS]

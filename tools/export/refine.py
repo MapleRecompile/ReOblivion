@@ -13,7 +13,7 @@ from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, TEXT, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
-from tools.analyze.cells import save_extra_data, save_header, save_file_mode, actor_pair_selector, cell_visitors
+from tools.analyze.cells import save_extra_data, save_header, save_file_mode, actor_pair_selector, cell_visitors, cell_filters
 from tools.analyze.crt import fmod_handlers
 from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags, alarm_masks, procedure_results
 from tools.analyze.havok import force_controller, ray_visitor, simplex_size, contact_directions, box_ray, triangle_support, controller_bounds, probe_origins, simplex_pairs, triangle_ray, world_timer, body_contacts, closest_point, controller_states, controller_state, proxy_contacts, character_proxy, contact_methods, convex_transform_shape, mopp_dispatch, mopp_query, avoid_box_phantom, phantom_listener, simple_phantom, malleable_methods, component_widths, spatial_deactivator, constraint_release, rigid_release, sphere_methods, specialized_agents, agent_switches, narrow_phase, island_methods, constraint_data, restored_constraints, simulation_scratch, agent_heap, agent_methods, agent_records, agent_bridge, contact_factory, transform_bounds, phantom_bounds, pair_listener, game_filter, convex_methods, motion_methods, avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
@@ -1677,6 +1677,7 @@ def extend(image,mapping,seeds):
                      'fmod-handlers':fmod_handlers,
                      'list-comparators':list_comparators,
                      'cell-visitors':cell_visitors,
+                     'cell-filters':cell_filters,
                      'blend-accum':blend_accum,
                      'array-elements':array_elements,
                      'constraint-factory':constraint_factory,

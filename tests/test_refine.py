@@ -1681,6 +1681,26 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_cell_filters(self):
+        from tools.analyze.cells import CELL_FILTERS,cell_filters
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='cell-filters')
+        spans=[(a,b+5) for a,b,*_ in CELL_FILTERS]+[
+            (0x431e0,0x43254),(0xc4040,0xc4057),(0xc4127,0xc4159)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return cell_filters(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x15b0c0,0x2158a0,0x21f990,0x21faf0,0x235630,0x235ab0,0x23f080])
+        for at in (0x15c94c,0x215b1b,0x21f9ef,0x223802,0x237041,0x237234,0x243cad,
+                   0x23704c,0x431ed,0xc4130,0x235639,0x235aa5,0x235c59):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_cell_visitors(self):
         from tools.analyze.cells import cell_visitors
         image,_,_=pe.load()

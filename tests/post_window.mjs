@@ -7,7 +7,7 @@ const cwd=fileURLToPath(new URL('../',import.meta.url));
 const build=process.argv[2]??'build/post';
 const groups={
   driver:'dispatch_window',
-  menus:'aot_switches aot_virtuals aot_callbacks menu_tiles schedule conditions loading_forms save_file_mode save_header save_depth save_extra_data save_menus effect_order equipment_types inventory_sort list_comparators',
+  menus:'aot_switches aot_virtuals aot_callbacks cell_filters menu_tiles schedule conditions loading_forms save_file_mode save_header save_depth save_extra_data save_menus effect_order equipment_types inventory_sort list_comparators',
   animation:'controllers blend_accum palette bone_lod morph_stream timed_offsets actor_pair_selector transform_range spline_transform controller_ticks sequence_poses',
   geometry:'vertex_channels vertex_converters geometry_submit component_widths additional_geometry mesh_variants skin_stream packed_stream scene_lists scene_clones property_clones extra_clones',
   streams:'reader_release mesh_factories file_version stream_registration memory_io stream_indices face_arrays facegen_stat archive_array array_elements furniture_stream',
