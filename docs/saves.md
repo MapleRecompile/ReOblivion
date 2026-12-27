@@ -668,3 +668,11 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tool
 - 第 1,044、1,062、1,080 帧攻击 0x66A04，击杀从 17 增至 18，沿途的被动老鼠存活。死亡音效第 1,094 帧开始，第 1,114 帧自然结束。
 - 第 1,806 帧对隧道门 0x66686 按空格，下一帧读到开启标志。第 3,414 帧激活闸门 0x4BED7，下一帧出现四选项菜单。两个输入均由游戏轮询两次。隧道单声道音效和闸门双声道音效均从零偏移播放至自然结束。
 - 保持菜单到第 6,500 帧，确认回调为 0x4F6A10、四个按钮均可用，四个存档摘要未变化。这条测试停在离开前，独立于选择离开后的室外验收。
+
+#### 闸门音效对照
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_sanctum_audio --exit --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --report
+```
+
+四次回放都在操作隧道门两帧后播放 79,564 帧的单声道开门声。按键同帧另有偶发的短音效，不能用来确认开门。闸门弹出菜单对应 119,906 帧的双声道提示声。[Chrome 离线对照](../reports/tes4-1.0.228-cb6aa2fb/escape-audio-local.json)将左右声道分别与浏览器原生重采样比较，单声道居中时计入等功率声像增益。两段音效在 44.1 和 48 kHz 均没有缺失非零采样，最大绝对差小于 4×10⁻⁸。未测量设备输出或加载时实时回调的间隔。

@@ -171,15 +171,15 @@
   },
   "effects": {
     "tunnel": {
-      "n": 1806,
-      "frames": 10256,
-      "active": 9584,
-      "peak": 13818,
+      "n": 1808,
+      "frames": 79564,
+      "active": 79335,
+      "peak": 32767,
       "offset": 0,
-      "endedAt": 1813,
+      "endedAt": 1893,
       "remainingFrames": 0,
       "naturalEnd": true,
-      "elapsedMs": 212.78
+      "elapsedMs": 1836.23
     },
     "review": {
       "n": 3414,

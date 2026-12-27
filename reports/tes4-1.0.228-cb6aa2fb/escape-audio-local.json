@@ -1,0 +1,86 @@
+{
+  "tunnel": {
+    "mode": "Chrome OfflineAudioContext, centered mono, unity gain, no device output",
+    "sourceFrames": 79564,
+    "renders": [
+      {
+        "rate": 44100,
+        "frames": 79564,
+        "channels": [
+          {
+            "active": 79335,
+            "missing": 0,
+            "maxError": 2.8520576789148322e-08,
+            "tailPeak": 0
+          },
+          {
+            "active": 79335,
+            "missing": 0,
+            "maxError": 2.8520576789148322e-08,
+            "tailPeak": 0
+          }
+        ]
+      },
+      {
+        "rate": 48000,
+        "frames": 86601,
+        "channels": [
+          {
+            "active": 86486,
+            "missing": 0,
+            "maxError": 3.780791635321634e-08,
+            "tailPeak": 0
+          },
+          {
+            "active": 86486,
+            "missing": 0,
+            "maxError": 3.780791635321634e-08,
+            "tailPeak": 0
+          }
+        ]
+      }
+    ]
+  },
+  "review": {
+    "mode": "Chrome OfflineAudioContext, centered stereo, unity gain, no device output",
+    "sourceFrames": 119906,
+    "renders": [
+      {
+        "rate": 44100,
+        "frames": 119906,
+        "channels": [
+          {
+            "active": 118806,
+            "missing": 0,
+            "maxError": 1.0849456424200671e-17,
+            "tailPeak": 0
+          },
+          {
+            "active": 118485,
+            "missing": 0,
+            "maxError": 0,
+            "tailPeak": 0
+          }
+        ]
+      },
+      {
+        "rate": 48000,
+        "frames": 130510,
+        "channels": [
+          {
+            "active": 129330,
+            "missing": 0,
+            "maxError": 3.033820760953841e-18,
+            "tailPeak": 0
+          },
+          {
+            "active": 129145,
+            "missing": 0,
+            "maxError": 0,
+            "tailPeak": 0
+          }
+        ]
+      }
+    ]
+  }
+}

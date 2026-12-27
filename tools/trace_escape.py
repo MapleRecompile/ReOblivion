@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from tools.accept_sanctum_audio import EXIT_PCM
 from tools.analyze.interior_path import interior_grid, route
 from tools.analyze.pe import REPORT, ROOT, require
 from tools.passage_cache import digest, dungeon_checkpoint
@@ -101,8 +102,8 @@ def check(saved,current,path,work):
             number(leg['trail'][-1]['target'])==0x4bed7,'unexpected gate dismissal')
     door,gate=leg['door']['down'],leg['exit']['down']
     audio=b['playerResult']['gate']['audio']
-    report['effects']=dict(tunnel=gear_sound(audio,door-1,door+3,(10256,9584,13818)),
-                           review=gear_sound(audio,gate-1,gate+3,(119906,236972,32767),channels=2))
+    report['effects']=dict(tunnel=gear_sound(audio,door+1,door+4,EXIT_PCM['tunnel']),
+                           review=gear_sound(audio,gate-1,gate+3,EXIT_PCM['review'],channels=2))
     require(all(e.get('naturalEnd') for e in report['effects'].values()),'missing sewer sound completion')
     report['reopened']=reopen(work,saved)
     return report
