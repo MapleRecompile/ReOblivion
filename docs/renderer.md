@@ -780,3 +780,17 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [矩阵构建](../reports/tes4-1.0.228-cb6aa2fb/matrix-pair-local-trace.json)在 007BFD11 经 00A4B8C4 槽 3 请求 007C71E0。[世界计时器测试](../tests/host/world_timer.mjs)使用原版模拟对象，检查时间达到 63 时起点移回 33，事件和时间步一起平移，步长和倒数保持一致。用例没有活动模拟岛。
 
 [计时器构建](../reports/tes4-1.0.228-cb6aa2fb/world-timer-local-trace.json)已越过该调用，进入粒子发射器更新。0076586B 通过 NiBoolInterpolator 表 00A43D00 偏移 0xB0 调用 00787FF0，返回点 00765871。两次构建各有配套的 [Chrome 加载间隔和接收量](performance.md#逐帧加载和分块接收)。
+
+### 粒子发射器和渲染目标参数
+
+[发射器布尔通道测试](../tests/host/controller_ticks.mjs)经普通和时间线插值器方法表，确认未设置的值 2 与固定的值 0、1 分开处理。存在关键帧数据时，即使缓存了布尔值也不能当作常量。[模拟跟踪](../reports/tes4-1.0.228-cb6aa2fb/bool-pose-local-trace.json)记录了 25 次世界特效不可用，线程 1 进入 0086BC35。按原版 0086BAE8 的跳转表和 EAX 的值 4 确定其来源。
+
+[渲染目标测试](../tests/host/target_parameters.mjs)逐项检查 25 个索引跳向 23 个分支入口。完整执行了越界、固定 256×256 和索引 4 的尺寸查询，后者使用合成对象绑定三个原版读取方法。尚未逐项执行其他分支的完整参数计算。
+
+### 当前停止点
+
+[渲染目标参数构建](../reports/tes4-1.0.228-cb6aa2fb/target-parameters-local-trace.json)含 374,866 个基本块，339 个分派单元。原版 1.0.228、Check.esp、模拟显示、部分世界特效和媒体不可用路径。呈现计数从 211 增至 316，仍有 25 次世界特效不可用记录。7 次表面复制均成功，渲染目标从 3 个增至 4 个，目标存储从 3,686,400 B 增至 4,915,200 B。
+
+线程 1 在 006C9477 经 00A37610 偏移 0x10 调用 006D2480，返回点 006C947A。原版该方法返回 00AE7088。009C8010 使用名称 00A377E8（NiDX9TextureBufferData）和父类型 00AE6FBC 初始化它。006C9480 正在沿父类型检查 00AE6FBC。接下来要核验构造函数的表写入、类型返回值和父类型分支。
+
+[同版本本地 Chrome WebGPU](../reports/tes4-1.0.228-cb6aa2fb/target-parameters-streamed.json)检查前 16 个加载帧，7,278 ms 内到达 11,080,031 B。单次 Range 最大 128 KiB，100 ms 峰值 320 KiB，1 s 峰值 2,139,136 B。最后两段提交间隔合计 5,012.7 ms，其中运行时执行 1,947.7 ms、异步等待 3,063.9 ms。[计时口径](performance.md#逐帧加载和分块接收)不能区分所有等待来源，也不能用于证明 60 FPS。

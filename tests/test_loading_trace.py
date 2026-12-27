@@ -38,7 +38,8 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('bc3', True, True), ('texture-reserve', True, True),
                                      ('character-proxy', True, True), ('proxy-contacts', True, True),
                                      ('closest-point', True, True), ('matrix-pair', True, True),
-                                     ('world-timer', True, True), ('bool-pose', True, True)]:
+                                     ('world-timer', True, True), ('bool-pose', True, True),
+                                     ('target-parameters', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -176,6 +177,20 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual((stop['jumpSite'],stop['pc']),('0x86bae8','0x86bc35'))
         self.assertNotIn('returnPC',stop)
         self.assertEqual(len(report['newGame']['worldFXUnavailable']),25)
+
+    def test_target_parameter_capture(self):
+        browser=recorded('target-parameters')
+        check_loading_samples(browser['menuFrame']['loading'],runtime=True)
+        report=json.loads((REPORT/'target-parameters-local-trace.json').read_bytes())
+        self.assertEqual(report['wasmSha256'],browser['engine']['wasmSha256'])
+        self.assertLessEqual(browser['maxRange'],128*1024)
+        stop=report['stop']
+        self.assertEqual((stop['pc'],stop['returnPC']),('0x6d2480','0x6c947a'))
+        slot=stop['candidates'][0]
+        self.assertEqual((slot['base'],slot['offset']),('0xa37610',16))
+        self.assertEqual((stop['textures']['targets'],stop['textures']['targetBytes']),(4,4915200))
+        self.assertEqual((stop['copies'],len(stop['reads'])),(7,7))
+        self.assertTrue(all(x['source'] and x['destination'] and not x['result'] for x in stop['reads']))
 
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())

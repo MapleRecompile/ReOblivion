@@ -1,0 +1,447 @@
+{
+  "assetCacheBytes": 67075242,
+  "assetDecodedBytes": 17027311,
+  "assetEncodedBytes": 48724615,
+  "assetIndexBytes": 1323316,
+  "assetRanges": 1070,
+  "assetRawBytes": 83572153,
+  "assetRestores": 3,
+  "diagnosticBytes": 7013,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 421,
+    "catalog": "4aa9dbb2cee92de4895e5fd9096cd773ab128640f40294ae1450840b2f6925fa",
+    "catalogBytes": 60942,
+    "encodedBytes": 20229004,
+    "objects": 2,
+    "wasmBytes": 110227412,
+    "wasmSha256": "5b96f79f6deb18320dde31bfdbd56eed33b7e05600064ad269cc4c012ba8dc96"
+  },
+  "engineNetworkBytes": 20229004,
+  "gpu": {
+    "bc": true,
+    "canvasPixels": 307200,
+    "changedPixels": 2182,
+    "checkedPixels": 1813,
+    "depthSamples": 4,
+    "fallback": false,
+    "overlayPixels": 107,
+    "targetSamples": 6,
+    "verifiedGeometry": 2452,
+    "verifiedGuestBytes": 10028336,
+    "visibleDraws": 2
+  },
+  "io": {
+    "arrived": {
+      "bytes": 70362758,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 251488,
+          "peakBytes": 327680,
+          "samples": 626
+        },
+        "1000": {
+          "p95Bytes": 1940226,
+          "peakBytes": 2139136,
+          "samples": 617
+        },
+        "30000": {
+          "p95Bytes": 42337955,
+          "peakBytes": 42510122,
+          "samples": 327
+        },
+        "5000": {
+          "p95Bytes": 8986525,
+          "peakBytes": 9180772,
+          "samples": 577
+        }
+      }
+    },
+    "engineMs": 11416,
+    "peakInFlightBytes": 152064,
+    "startupMs": 51234,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 1409139,
+  "masterPages": 722,
+  "maxRange": 131072,
+  "menuFrame": {
+    "assetPages": {
+      "Data/Oblivion - Meshes.bsa": 134,
+      "Data/Oblivion - Misc.bsa": 91,
+      "Data/Oblivion - Sounds.bsa": 4,
+      "Data/Oblivion - Textures - Compressed.bsa": 249,
+      "Data/Oblivion - Voices1.bsa": 28,
+      "Data/Oblivion - Voices2.bsa": 37,
+      "Data/Oblivion.esm": 722,
+      "Data/Shaders/shaderpackage002.sdp": 11,
+      "Oblivion_default.ini": 1
+    },
+    "bound": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "checked": 307200,
+    "checkedTotal": 36864000,
+    "clears": 1,
+    "colorBins": 270,
+    "draws": 238,
+    "first": 97,
+    "frames": 120,
+    "graphUnavailable": 0,
+    "largestBin": 24676,
+    "loading": {
+      "firstStrip": [
+        2,
+        2,
+        true,
+        2,
+        true,
+        8
+      ],
+      "frames": [
+        {
+          "atUs": 21200,
+          "bytes": 0,
+          "draws": 6,
+          "readbackUs": 1800,
+          "runUs": 14500,
+          "strips": 1,
+          "visible": 306916,
+          "waitUs": 6700
+        },
+        {
+          "atUs": 30700,
+          "bytes": 0,
+          "draws": 6,
+          "readbackUs": 2200,
+          "runUs": 22300,
+          "strips": 2,
+          "visible": 306916,
+          "waitUs": 8400
+        },
+        {
+          "atUs": 98000,
+          "bytes": 152064,
+          "draws": 15,
+          "readbackUs": 4200,
+          "runUs": 83600,
+          "strips": 3,
+          "visible": 307196,
+          "waitUs": 14400
+        },
+        {
+          "atUs": 104000,
+          "bytes": 152064,
+          "draws": 15,
+          "readbackUs": 1900,
+          "runUs": 85400,
+          "strips": 4,
+          "visible": 307196,
+          "waitUs": 18600
+        },
+        {
+          "atUs": 251300,
+          "bytes": 356453,
+          "draws": 15,
+          "readbackUs": 2500,
+          "runUs": 212400,
+          "strips": 5,
+          "visible": 307196,
+          "waitUs": 38900
+        },
+        {
+          "atUs": 820700,
+          "bytes": 438981,
+          "draws": 15,
+          "readbackUs": 2000,
+          "runUs": 701000,
+          "strips": 6,
+          "visible": 307196,
+          "waitUs": 119000
+        },
+        {
+          "atUs": 999900,
+          "bytes": 829637,
+          "draws": 15,
+          "readbackUs": 2100,
+          "runUs": 720600,
+          "strips": 7,
+          "visible": 307196,
+          "waitUs": 278600
+        },
+        {
+          "atUs": 1106500,
+          "bytes": 1008043,
+          "draws": 15,
+          "readbackUs": 6500,
+          "runUs": 762600,
+          "strips": 8,
+          "visible": 307196,
+          "waitUs": 343200
+        },
+        {
+          "atUs": 1238100,
+          "bytes": 1335723,
+          "draws": 15,
+          "readbackUs": 6200,
+          "runUs": 794000,
+          "strips": 9,
+          "visible": 307196,
+          "waitUs": 443400
+        },
+        {
+          "atUs": 1362600,
+          "bytes": 1532331,
+          "draws": 15,
+          "readbackUs": 2100,
+          "runUs": 810500,
+          "strips": 10,
+          "visible": 307196,
+          "waitUs": 551400
+        },
+        {
+          "atUs": 1470300,
+          "bytes": 1794475,
+          "draws": 15,
+          "readbackUs": 8900,
+          "runUs": 831400,
+          "strips": 11,
+          "visible": 307196,
+          "waitUs": 638200
+        },
+        {
+          "atUs": 1599900,
+          "bytes": 1991083,
+          "draws": 15,
+          "readbackUs": 7900,
+          "runUs": 854600,
+          "strips": 12,
+          "visible": 307196,
+          "waitUs": 744500
+        },
+        {
+          "atUs": 1842000,
+          "bytes": 2122155,
+          "draws": 91,
+          "readbackUs": 5200,
+          "runUs": 1075400,
+          "strips": 13,
+          "visible": 307196,
+          "waitUs": 765500
+        },
+        {
+          "atUs": 2247200,
+          "bytes": 2290113,
+          "draws": 91,
+          "readbackUs": 10700,
+          "runUs": 1412200,
+          "strips": 14,
+          "visible": 307196,
+          "waitUs": 833700
+        },
+        {
+          "atUs": 4799000,
+          "bytes": 6146399,
+          "draws": 238,
+          "readbackUs": 3300,
+          "runUs": 2497800,
+          "strips": 15,
+          "visible": 307196,
+          "waitUs": 2299300
+        },
+        {
+          "atUs": 7259900,
+          "bytes": 10948959,
+          "draws": 238,
+          "readbackUs": 17300,
+          "runUs": 3359900,
+          "strips": 16,
+          "visible": 307196,
+          "waitUs": 3897600
+        }
+      ],
+      "io": {
+        "arrived": {
+          "bytes": 11080031,
+          "windowsMs": {
+            "100": {
+              "p95Bytes": 262144,
+              "peakBytes": 327680,
+              "samples": 72
+            },
+            "1000": {
+              "p95Bytes": 2030439,
+              "peakBytes": 2139136,
+              "samples": 63
+            },
+            "30000": {
+              "p95Bytes": null,
+              "peakBytes": 11080031,
+              "samples": 0
+            },
+            "5000": {
+              "p95Bytes": 8417694,
+              "peakBytes": 8724382,
+              "samples": 23
+            }
+          }
+        },
+        "elapsedMs": 7278,
+        "peakInFlightBytes": 152064
+      },
+      "pendingReads": 0,
+      "start": 200,
+      "strips": 16,
+      "swaps": 16
+    },
+    "maxBin": 93891,
+    "minBins": 211,
+    "minVisible": 306916,
+    "newGame": {
+      "buttons": [
+        5,
+        4
+      ],
+      "caller": 5929500,
+      "cancelled": true,
+      "clicks": 2,
+      "entry": 5367520,
+      "replies": [
+        2,
+        1
+      ],
+      "waveUnavailable": 14,
+      "worldFXUnavailable": 21
+    },
+    "presents": 216,
+    "scissored": 213,
+    "totalDraws": 4306,
+    "visible": 307196
+  },
+  "profile": "balanced",
+  "ranges": 1507,
+  "result": {
+    "additionalTextures": 2,
+    "archiveOffset": 6708535,
+    "archiveReadBytes": 339968,
+    "archiveSha256": "ce3e08f4a8b78fee2e6ff1cfff9daf3bdcdfb8e8297d72de857dcfe269cf669d",
+    "arenaBytes": 393216,
+    "audioMethods": 7,
+    "buckets": 111,
+    "callbacks": 2,
+    "created": 29,
+    "ddsLevels": 9,
+    "ddsOffset": 666147335,
+    "ddsSha256": "41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a",
+    "desc": [
+      22,
+      1,
+      1,
+      0,
+      0,
+      0,
+      640,
+      480
+    ],
+    "descriptors": 30,
+    "draws": 10,
+    "flags": 84,
+    "formatChecks": 80,
+    "formats": 35,
+    "geometryBytes": 2452,
+    "globals": 66,
+    "gridEntries": 3025,
+    "hasGrace": 7,
+    "hits": 63,
+    "inserted": 60,
+    "keyboardBuffer": 32,
+    "keyboardBytes": 256,
+    "lightType": 3,
+    "live": 531,
+    "loadedGlobals": 67,
+    "logBytes": 732,
+    "masterBytes": 12288,
+    "masterEnd": 40960,
+    "menuId": 1007,
+    "meshBytes": 28672,
+    "methods": 9,
+    "modes": 6,
+    "modules": 470,
+    "motionKind": 6,
+    "mouseBytes": 20,
+    "pluginListBytes": 25,
+    "pluginReads": 1,
+    "present": [
+      640,
+      480,
+      22,
+      1,
+      0,
+      0,
+      1,
+      1694498816,
+      0,
+      1,
+      75,
+      0,
+      0,
+      1
+    ],
+    "presents": 2,
+    "probeValue": 123,
+    "programSha256": "9faf605310c249149be8c2a2f7f6009ce0ed695d798e26d7edb68d34aed6ab4f",
+    "ps": 237,
+    "registries": [
+      94,
+      76,
+      76
+    ],
+    "released": 2,
+    "renderCalls": [
+      112,
+      56,
+      40
+    ],
+    "renderPath": "BSSM_SV_2_0",
+    "samples": 193,
+    "shaderBytes": 671604,
+    "shaderCount": 533,
+    "shaderPackage": 2,
+    "shaderReads": 3,
+    "shaderSha256": "c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7",
+    "stateChanges": 9,
+    "stop": "Loading.Present",
+    "targetBytes": 3686400,
+    "targets": 3,
+    "texture": [
+      2,
+      1,
+      22,
+      1
+    ],
+    "textureReads": 18,
+    "threadEntry": "00475D30",
+    "threadSwitches": 34,
+    "transforms": [
+      2,
+      3
+    ],
+    "translations": 470,
+    "unavailableIntros": 4,
+    "uploadedBytes": 10028336,
+    "uploads": 116,
+    "vectorBytes": 32,
+    "vs": 296,
+    "workerPriority": -1,
+    "workerWait": "0042E33F"
+  },
+  "translatorJsBytes": 161942,
+  "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",
+  "warmRestores": 187
+}
