@@ -1290,7 +1290,7 @@
   {
     "kind": "heightfield-collection",
     "sourceRva": "0x00351247",
-    "evidence": "The first exterior load calls slot 3 of 00A4BF84 at 00751247. It adds the collection radius to the tolerance and delegates to the sampled field at +10. Slots 9 and 10 enumerate paired triangle keys and assemble a child from four height samples and a diagonal flag. The concrete field at 00A40AF4 supplies bounds and collision queries in slots 3, 5 through 8 and the reversed-row vertex sampler in slot 9."
+    "evidence": "The first exterior load calls slot 3 of 00A4BF84 at 00751247. It adds the collection radius to the tolerance and delegates to the sampled field at +10. Slots 9 and 10 enumerate paired triangle keys and assemble a child from four height samples and a diagonal flag. The concrete field at 00A40AF4 supplies bounds and collision queries in slots 3, 5 through 8 and the reversed-row vertex sampler in slot 9. The stack collector at 007D422F installs 00A4BEBC. The slot zero call at 007D5005 records the closest hit in 007D6E00."
   },
   {
     "kind": "mesh-sections",

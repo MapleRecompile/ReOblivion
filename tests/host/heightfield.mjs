@@ -77,3 +77,27 @@ query([0.5,0,1],[3.5,30,7],all,1);
 query([0.5,60,1],[3.5,80,7],[],1);
 query([6,0,1],[8,30,7],[]);
 query([3,9,6,0.25],[],[0x10002,0x10003],1);
+
+// A stack collector keeps the first strictly closest, ordered hit.
+const collector=shape+1100,candidate=(collector+63)&~15,closest=candidate+64;
+put(collector,0xa4bebc);
+vector(collector+4,[0.5]);
+put(collector+8,0xaaaaaa00);
+put(collector+12,closest);
+bytes.fill(0xcc,closest-4,closest+28);
+let expected=bytes.slice(closest,closest+24),limit=0.5;
+for (const fraction of [0.75,0.5,NaN,0.25,0.4]) {
+  vector(candidate,[1,2,3,4]);
+  put(candidate+16,0x12345678);
+  vector(candidate+20,[fraction]);
+  slot(collector,0,0,candidate);
+  if (fraction<limit) {
+    limit=fraction;
+    expected=bytes.slice(candidate,candidate+24);
+  }
+  assert.equal(v.getFloat32(collector+4,true),limit);
+  assert.equal(get(collector+8),limit<0.5?0xaaaaaa01:0xaaaaaa00);
+  assert.deepEqual(bytes.slice(closest,closest+24),expected);
+  assert.equal(get(closest-4),0xcccccccc);
+  assert.equal(get(closest+24),0xcccccccc);
+}

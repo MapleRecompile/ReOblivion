@@ -1,8 +1,8 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "7272e6505cee8bf6643541e186fd700f1ed586d6114cc95a5b61e48e7979698c",
+  "sourceMapSha256": "0904b1e59be8d4f67e6b3d6461f9f753f2909e6c3fa265ce2c5ae59128b87ffc",
   "totals": {
-    "blocks": 418663,
+    "blocks": 418666,
     "directEdgeGaps": 0,
     "indirectSites": 30540,
     "traps": 10,
@@ -15,14 +15,14 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 4,
-    "tablesWithGaps": 236,
-    "missingVirtualCandidates": 530,
+    "tablesWithGaps": 235,
+    "missingVirtualCandidates": 529,
     "unboundImports": 83,
     "unboundImportsWithSites": 52,
     "history": {
-      "reports": 126,
-      "targets": 123,
-      "mapped": 123
+      "reports": 127,
+      "targets": 124,
+      "mapped": 124
     },
     "switchPreflight": {},
     "keyPreflight": {
@@ -31,7 +31,7 @@
     "virtualPreflight": {
       "inside-instruction": 8,
       "split-required": 1,
-      "review-table": 519,
+      "review-table": 518,
       "review-code": 1,
       "conflict": 1
     },
@@ -41,8 +41,8 @@
       "blocked": false
     },
     "virtualLookahead": {
-      "inputs": 592,
-      "addedBlocks": 7253,
+      "inputs": 591,
+      "addedBlocks": 7250,
       "additionalCandidates": 76,
       "blocked": false
     }
@@ -625,6 +625,13 @@
       ]
     },
     {
+      "target": "0x007D6E00",
+      "status": "mapped",
+      "reports": [
+        "passage-007d6e00-ad32fec233ae-continue-stop-local.json"
+      ]
+    },
+    {
       "target": "0x007D7100",
       "status": "mapped",
       "reports": [
@@ -913,7 +920,7 @@
       ]
     }
   ],
-  "wasmSha256": "ad32fec233ae9d0bda7937d4a9cb9eb190de18c40f94d222ee013e84aea72728",
+  "wasmSha256": "a59f039a4ac153bc00c0ea6d65a31cc9153b9edc0e02bb52aa284564497e51dd",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -1147,6 +1154,7 @@
     "3850fa15b40b83072fd5f5fb752c06a539b1c34dc440a09042795b2b7cbb8583",
     "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
     "f50926e5afc9f12b3f57de7e6ccd44aaafacd1a485869c02c057e56c298d5b51",
+    "ad32fec233ae9d0bda7937d4a9cb9eb190de18c40f94d222ee013e84aea72728",
     "2f885fa4f30f6ae5cabf6b217556a04aefc7bcb6dd1ae45e8fe3c389448ed979",
     "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
     "14522e8f8b2e90bf45174d5844c9ac43592d14fda0b18e3fdbb9cc562488a4cc",

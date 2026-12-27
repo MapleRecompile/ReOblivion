@@ -1691,7 +1691,13 @@ def heightfield_collection(image,row,ins):
             sha256(image.data[0x358160:0x3584cb]).hexdigest()==
             '51da981c9a2b0a2bc8e303297e860b89be872cd736a0acd2e3b5d56f4fb14277',
             'changed terrain sample stride')
-    return sorted([table[i]-BASE for i in (3,9,10)]+[field[i]-BASE for i in (3,5,6,7,8,9)])
+    require(code(image,0x7d422f,0x7d4237)==[('mov','dword ptr [esp + 0xc], 0xa4bebc')] and
+            code(image,0x7d5005,0x7d5007)==[('call','dword ptr [edx]')] and
+            word(image.data,0x64bebc)==0x7d6e00 and
+            sha256(image.data[0x3d6e00:0x3d6e35]).hexdigest()==
+            '2641328c928d4f3a59d31c9ee8f625036ce4069899f6915505cb869d47acb513',
+            'changed terrain closest hit collector')
+    return sorted([0x3d6e00]+[table[i]-BASE for i in (3,9,10)]+[field[i]-BASE for i in (3,5,6,7,8,9)])
 
 
 def heightfield_tree(image,row,ins):

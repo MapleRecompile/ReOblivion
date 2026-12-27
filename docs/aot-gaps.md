@@ -524,3 +524,9 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 [0x00762830](../reports/tes4-1.0.228-cb6aa2fb/passage-00762830-144e8af9ddb8-continue-stop-local.json) 由 0x0085D86E 经 +0x5C 调用，返回后只取 AX。0x007627D6 安装的 0x00A41138 共 26 槽，末尾紧接字段名。本批补齐其中 10 个入口。第 19/20 槽写读 +0x58 的活动顶点数，第 22/23 槽写读 +0x5A 的活动三角形数。第 25 槽导出半字数量、零、索引数据指针及 32 位索引数量。
 
 `node tests/host/exterior_stream.mjs` 检查三组非负计数，最大三角形数 65,535 对应 196,605 个索引，两个半字和输出缓冲的哨兵互不干扰。
+
+### 室外行走时的最近地形交点
+
+一次回放已读取 18 次 W，在 [0x007D6E00](../reports/tes4-1.0.228-cb6aa2fb/passage-007d6e00-ad32fec233ae-continue-stop-local.json) 停下。0x007D422F 为栈上的接收器安装 0x00A4BEBC，0x007D5005 调用第 0 槽，栈顶返回地址为 0x007D5007。现在同时核对安装指令、调用、槽值和方法体。
+
+`node tests/host/heightfield.mjs` 通过该槽依次传入 0.75、0.5、NaN、0.25、0.4，初始上限 0.5。只接受 0.25，检查上限、单字节命中标志、24 字节交点和两端哨兵。批量复查中 127 份历史记录的 124 个不同目标均已映射，尚有 529 个虚表候选目标待查。
