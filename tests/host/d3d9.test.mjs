@@ -690,8 +690,8 @@ test('Clear validates D3DRECT lists, clips signed coordinates and preserves part
   assert.deepEqual(events,[[640,480]]);
 });
 
-function bufferFixture() {
-  const f=fixture(),uploads=[],destroyed=[];
+function bufferFixture(profile) {
+  const f=fixture(profile),uploads=[],destroyed=[];
   f.target.createBuffer=(indices,size)=>({
     upload:(offset,data)=>uploads.push({indices,size,offset,data:[...data]}),
     destroy:()=>destroyed.push(size)
@@ -1432,7 +1432,7 @@ test('single float register writes match a multi-register copy even for unaligne
 });
 
 test('program strip decoder validates geometry and sends live registers and sampler bindings on retry',()=>{
-  const {guest,get,dev,target,put,call}=bufferFixture();
+  const {guest,get,dev,target,put,call}=bufferFixture({cube:true});
   const src=p+80,dst=out+4;
   const sampler={index:4,type:'2d'};
   target.shaders={prepare:words=>({result:{reflection:{samplers:words[0]===0xffff0200?[sampler]:[]}}})};
@@ -1552,6 +1552,16 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(actual.depth,true);
   assert.equal(actual.compare,8);
   assert.equal(actual.write,false);
+  assert.equal(dev(25,4,1,0,21,1,dst,0),0);
+  assert.equal(dev(65,4,get(dst)),0);
+  assert.equal(draw(),0);
+  assert.equal(actual.cubeMask,16);
+  assert.equal(actual.images[0].s.type,'cube');
+  assert.equal(sampler.type,'2d');
+  assert.equal(dev(65,4,0),0);
+  assert.equal(draw(),0);
+  assert.equal(actual.cubeMask,0);
+  assert.equal(actual.images[0].s.type,'2d');
 });
 
 test('cube render textures expose separate face/mip surfaces and share owner lifetime',()=>{

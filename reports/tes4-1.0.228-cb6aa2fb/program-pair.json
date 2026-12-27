@@ -6,6 +6,12 @@
     "ffff0000"
   ],
   "center": "ffff0000",
+  "cubeSwitch": [
+    "ff0000ff",
+    "ffff0000",
+    "ff0000ff",
+    "ffff0000"
+  ],
   "fartherPassed": "ffff0000",
   "layout": [
     {
@@ -54,8 +60,8 @@
     }
   },
   "sources": {
-    "tests/host/program_pair.mjs": "15e6950ef5b20ccee30c083fc7bf46e78d4489884aa304db763c412deb5b85f0",
-    "web/gpu/programmable.mjs": "5a0cf6a32694f69a6d1c4b9ec287332b359cb5dc33d0bebc0102d428fe2a613b",
+    "tests/host/program_pair.mjs": "36597f138d9ff875a526b9efdae02838f4582088c1bb84176ccb116151ffbe7f",
+    "web/gpu/programmable.mjs": "2e9e7047dc5548ff56f86553589d75f0d6ba46c8b518c1c364d6ae04c6ddf6ef",
     "web/gpu/shaders.mjs": "cc06a334a2131775373e8ce29c68cdff762155c8526a9626096e7a5adad975e0"
   },
   "syntheticInputs": true,

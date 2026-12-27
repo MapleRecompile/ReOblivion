@@ -12,13 +12,13 @@ export function tracePrograms(hash) {
       if (!hashes.has(words)) { hashes.set(words,hash(words)); stats.hashes++; }
       return hashes.get(words);
     },
-    pixel(translator,ps,alpha,bias) {
-      const key=Number(!!alpha)+2*Number(!!bias);
+    pixel(translator,ps,alpha,bias,cubeMask=0) {
+      const key=Number(!!alpha)+2*Number(!!bias)+4*cubeMask;
       if (!key) return ps;
-      if (!pixels.has(ps)) pixels.set(ps,[]);
+      if (!pixels.has(ps)) pixels.set(ps,Object.create(null));
       const cache=pixels.get(ps);
       if (!cache[key]) {
-        cache[key]={result:pixelProgram(translator,ps,alpha,bias)};
+        cache[key]={result:pixelProgram(translator,ps,alpha,bias,cubeMask)};
         if (alpha) stats.alphaVariants++;
         if (bias) stats.biasVariants=(stats.biasVariants??0)+1;
       }

@@ -131,3 +131,9 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs bui
 [第 451 次绘制](../reports/tes4-1.0.228-cb6aa2fb/legacy-material-local-trace.json)使用 SLS2039.vso 和 SLS2045.pso，采样器 0 是 2D，1 是 cube。宿主区分空绑定、忙碌资源和已绑定纹理。仅当 `textures.sample(1)` 返回 null 时才使用未绑定路径。参照工作区 v86 的 `viewForStage` 和 `fallbackViewFor`，每个渲染器按需创建一张 1×1×6 的不透明黑色立方体，避免额外请求。忙碌或类型不符时停下，尚未实现一般立方体资源的创建或上传。
 
 [再次模拟](../reports/tes4-1.0.228-cb6aa2fb/cube-sample-local-trace.json)在 451、452 两次绘制的槽 1 均观察到空绑定，随后到达第 527 条绘制及 256×256 的仅颜色清屏。该次清屏已由显示后端支持，模拟设备也需允许这一组合。
+
+### 室外自动档的立方体纹理
+
+从帝都下水道外的自动档继续游戏时，调用点 `0x6cbf07` 的 PS 2.1 在槽 0 绑定了 256×256 的 A8R8G8B8 立方体，原始反射将该槽标为二维。参照工作区 v86 的 D3D9 WebGPU 执行器，按本次绑定用 `legacySamplerTypes` 特化采样指令。宿主保留原来的反射，按槽号创建 16 位掩码，着色器和管线的缓存键都包含该掩码。变体必须保留槽位、纹理和采样器绑定编号。忙碌资源、回读当前渲染目标以及声明为立方体却绑定二维图的情况仍会停下。
+
+[Chrome 像素检查](../reports/tes4-1.0.228-cb6aa2fb/program-pair.json)用本地着色器和合成输入，在 alpha 测试与 mip 偏置均开启时，从二维切到立方体再切回二维。透明与不透明的立方体分别留下蓝底和红色，恢复二维后切换 mip 也依次得到蓝、红。此测试检查维度和缓存复用，六个面颜色相同，不能验证面朝向。

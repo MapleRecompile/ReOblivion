@@ -61,8 +61,8 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
         [28,152,175,194,195,206].some(k=>render.get(k)))
       return unsupported('programmable render state');
     const images=[];
-    let lodBias=false;
-    for (const s of program.ps.result.reflection.samplers) {
+    let lodBias=false,cubeMask=0;
+    for (let s of program.ps.result.reflection.samplers) {
       const read=id=>sampler.get(64*s.index+id);
       const address=v=>[null,'repeat','mirror-repeat','clamp-to-edge'][v];
       const u=address(read(1)),v=address(read(2)),mip=read(7);
@@ -71,6 +71,12 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
       if (!u || !v || ![1,2].includes(read(5)) || ![1,2].includes(read(6)) ||
           mip>2 || !Number.isFinite(bias) || bias< -16 || bias>15.99 || read(9) || read(11)) return unsupported('programmable sampler '+s.index);
       const image=textures.sample(s.index);
+      // D9WG can rebuild sampling expressions from the prepared shader.
+      // Specialize only the current draw. The next one can rebind a 2D view.
+      if (s.type==='2d' && !s.depth && image?.layout?.cube && s.index>=0 && s.index<16) {
+        cubeMask|=1<<s.index;
+        s={...s,type:'cube'};
+      }
       // A null binding is distinct from a busy or invalid resource (false).
       // Never treat an incompatible 2D binding as an empty cube.
       if (s.type==='cube') {
@@ -90,7 +96,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     const error=vb.ensure() || ib.ensure();
     if (error) return error;
     const viewport=state.drawViewport();
-    return target.drawProgrammable({...program,images,lodBias,alphaTest,blend,strip,vertices:vb.gpu,indices:ib.gpu,color,
+    return target.drawProgrammable({...program,images,lodBias,cubeMask,alphaTest,blend,strip,vertices:vb.gpu,indices:ib.gpu,color,
       offset,stride,start,base,primitives,indexSize,viewport,
       scissor:state.drawScissor(),cull:render.get(22),compare:!zEnable && stencil?8:render.get(23),
       stencil,depth:!!zEnable || !!stencil,write:!!zEnable && !!render.get(14),

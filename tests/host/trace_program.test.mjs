@@ -37,3 +37,22 @@ test('a failed specialization leaves no cached result',()=>{
   for (let i=0;i<2;i++) assert.throws(()=>cache.pixel(bad,ps,true),/failed/);
   assert.equal(cache.stats.alphaVariants,0);
 });
+
+test('sparse cube overrides preserve slots and cache independently of bias and alpha',()=>{
+  const variants=tracePrograms(()=>0);
+  const samplers=[0,4].map(index=>({index,type:'2d',textureBinding:index*2,samplerBinding:index*2+1}));
+  const ps={result:{reflection:{samplers}}};
+  const translator={specializeShader(_,options) {
+    return {ok:true,reflection:{alphaTestOffset:0,samplerLodBiasOffset:16,
+      samplers:samplers.map(s=>({...s,type:options.legacySamplerTypes[s.index]??s.type}))}};
+  }};
+  const cube=variants.pixel(translator,ps,true,true,16);
+  assert.deepEqual(cube.result.reflection.samplers.map(s=>s.type),['2d','cube']);
+  assert.equal(variants.pixel(translator,ps,true,true,16),cube);
+  assert.notEqual(variants.pixel(translator,ps,false,true,16),cube);
+  assert.notEqual(variants.pixel(translator,ps,true,true,17),cube);
+  assert.equal(variants.pixel(translator,ps,false,false,0),ps);
+  const bad={specializeShader:()=>({ok:true,reflection:{samplers}})};
+  assert.throws(()=>variants.pixel(bad,ps,false,false,1),/incompatible cube/);
+  assert.equal(variants.pixel(translator,ps,false,false,1).result.reflection.samplers[0].type,'cube');
+});

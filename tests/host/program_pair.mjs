@@ -79,7 +79,7 @@ async function verify(device) {
     usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   const depth=device.createTexture({size:[width,height],format:'depth24plus-stencil8',
     usage:GPUTextureUsage.RENDER_ATTACHMENT});
-  const output=device.createBuffer({size:capture?width*height*4:2304,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const output=device.createBuffer({size:capture?width*height*4:3328,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const clear=device.createCommandEncoder();
   const pass=clear.beginRenderPass({colorAttachments:[{view:color.createView(),loadOp:'clear',
     clearValue:capture?[18/255,27/255,27/255,0]:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),
@@ -197,6 +197,39 @@ async function verify(device) {
         diffuse.bias=-0.25;
         if (submit()!==0) throw Error('bias value recompiled');
         sample(2048);
+        // Keep the same shader, blend, bias and alpha state. Change only
+        // the sampler dimension, then rebind the original 2D texture.
+        const clearBlue=()=>{
+          const encoder=device.createCommandEncoder();
+          encoder.beginRenderPass({colorAttachments:[{view:target.rtv,loadOp:'clear',
+            clearValue:[0,0,1,1],storeOp:'store'}]}).end();
+          device.queue.submit([encoder.finish()]);
+        };
+        const cube=device.createTexture({size:[2,2,6],format:'rgba8unorm',
+          usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+        const original={s:diffuse.s,image:diffuse.image};
+        packet.cubeMask=1;
+        diffuse.s={...diffuse.s,type:'cube'};
+        diffuse.image={texture:cube,layout:{cube:true},lod:0};
+        clearBlue();
+        const variant=submit();
+        if (variant.pending!=='io') throw Error('missing cube variant '+variant.pending);
+        await variant.ready;
+        if (submit()!==0) throw Error('cube draw failed');
+        sample(2304);
+        device.queue.writeTexture({texture:cube},new Uint8Array(96).fill(255),
+          {bytesPerRow:8,rowsPerImage:2},[2,2,6]);
+        if (submit()!==0) throw Error('cube draw recompiled');
+        sample(2560);
+        packet.cubeMask=0;
+        Object.assign(diffuse,original);
+        clearBlue();
+        diffuse.bias=3;
+        if (submit()!==0) throw Error('2D variant lost');
+        sample(2816);
+        diffuse.bias=-0.25;
+        if (submit()!==0) throw Error('2D bias recompiled');
+        sample(3072);
       }
     }
   } finally {renderer.close();}
@@ -221,6 +254,7 @@ async function verify(device) {
     alphaRejected:pixels.getUint32(512,true).toString(16),fartherPassed:pixels.getUint32(768,true).toString(16),
     listCenter:pixels.getUint32(1024,true).toString(16),
     additive:pixels.getUint32(1280,true).toString(16),
+    cubeSwitch:images.some(t=>t.s.index===0)?[2304,2560,2816,3072].map(o=>pixels.getUint32(o,true).toString(16)):null,
     biased:images.some(t=>t.s.index===0)?[1792,2048].map(o=>pixels.getUint32(o,true).toString(16)):null,
     unequal:pixels.getUint32(1536,true).toString(16)};
   output.unmap();

@@ -75,13 +75,27 @@ export function alphaProgram(translator,ps) {
   return pixelProgram(translator,ps,true,false);
 }
 
-export function pixelProgram(translator,ps,alpha,bias) {
+export function pixelProgram(translator,ps,alpha,bias,cubeMask=0) {
   const options=alpha?{alphaTestUniform:true,alphaTestDiscard}:{};
   if (bias) options.samplerLodBiasUniform=true;
+  if (cubeMask) {
+    options.legacySamplerTypes={};
+    for (let i=0;i<16;i++) if (cubeMask&(1<<i)) options.legacySamplerTypes[i]='cube';
+  }
   const result=translator.specializeShader(ps.result,options);
   if (!result.ok || (alpha && !(result.reflection.alphaTestOffset>=0)) ||
       (bias && !(result.reflection.samplerLodBiasOffset>=0)))
     throw Error(result.error??'missing pixel uniform');
+  if (cubeMask) {
+    const samplers=result.reflection.samplers;
+    const base=ps.result.reflection.samplers;
+    if (base.length!==samplers.length || base.some((s,i)=>{
+      const next=samplers[i];
+      return s.index!==next.index || s.textureBinding!==next.textureBinding ||
+        s.samplerBinding!==next.samplerBinding || next.depth ||
+        next.type!==(cubeMask&(1<<s.index)?'cube':s.type);
+    })) throw Error('incompatible cube specialization');
+  }
   return result;
 }
 
@@ -185,13 +199,13 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
 export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   const pipelines=new Map(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
   const variants=new WeakMap();
-  function pixelVariant(translator,ps,alpha,bias) {
-    const key=Number(!!alpha)+2*Number(!!bias);
+  function pixelVariant(translator,ps,alpha,bias,cubeMask=0) {
+    const key=Number(!!alpha)+2*Number(!!bias)+4*cubeMask;
     if (!key) return ps;
-    if (!variants.has(ps)) variants.set(ps,[]);
+    if (!variants.has(ps)) variants.set(ps,Object.create(null));
     const cache=variants.get(ps);
     if (!cache[key]) {
-      const result=pixelProgram(translator,ps,alpha,bias);
+      const result=pixelProgram(translator,ps,alpha,bias,cubeMask);
       cache[key]={result,module:device.createShaderModule({code:result.wgsl})};
     }
     return cache[key];
@@ -328,12 +342,12 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     const format=color?.texture.format??'bgra8unorm';
     const {alphaTest,strip=true,blend,depth=true}=packet;
     const s=packet.stencil;
-    let key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,depth,strip,!!alphaTest,!!packet.lodBias,blend?.src,blend?.dst].join('/');
+    let key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,depth,strip,!!alphaTest,!!packet.lodBias,packet.cubeMask??0,blend?.src,blend?.dst].join('/');
     // Only the reference is dynamic. The masks and both faces belong to the pipeline.
     if (s) key+='/'+[s.fail,s.depthFail,s.pass,s.compare,s.readMask,s.writeMask].join('/');
     let row=pipelines.get(key);
     if (!row) {
-      try { row={pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias)}; }
+      try { row={pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask)}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       row.ready=linkStrip(device,translator,vs,row.pixel,elements,[{slot:0,stride}],
         {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s}).then(({pipeline})=>{
