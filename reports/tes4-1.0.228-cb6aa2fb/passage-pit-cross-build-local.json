@@ -1,0 +1,191 @@
+{
+  "mode": "Node, simulated display, private ESS, 1.0.228",
+  "wasmSha256": "35cd54f9d3123be8e364d62150653402d29c492cc428ae67fc03da0a61567ab4",
+  "firstWasmSha256": "1374a0e866f1321defb7ee83219f32dbf152b14b4b3ca0800052798aa3127f3d",
+  "first": {
+    "sceneSwaps": 4321,
+    "stages": [
+      {
+        "n": 3075,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 3557,
+        "cg": 20,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 1096,
+    "sampleMs": 70966.94,
+    "playsSinceCheckpoint": 118,
+    "musicPackets": 122,
+    "nonSilentPlays": 113,
+    "oneShotsSinceAmbush": 0,
+    "lastGuardPositions": [
+      [
+        40,
+        2182,
+        -642
+      ],
+      [
+        41,
+        2268,
+        -642
+      ],
+      [
+        45,
+        1975,
+        -642
+      ],
+      [
+        17,
+        2080,
+        -642
+      ]
+    ]
+  },
+  "continued": {
+    "sceneSwaps": 1670,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 189,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 579,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 625,
+        "cg": 23,
+        "mq": 10
+      },
+      {
+        "n": 663,
+        "cg": 24,
+        "mq": 10
+      },
+      {
+        "n": 737,
+        "cg": 26,
+        "mq": 10
+      },
+      {
+        "n": 798,
+        "cg": 27,
+        "mq": 10
+      },
+      {
+        "n": 897,
+        "cg": 28,
+        "mq": 10
+      },
+      {
+        "n": 964,
+        "cg": 29,
+        "mq": 10
+      },
+      {
+        "n": 1019,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1026,
+        "cg": 29,
+        "mq": 28
+      }
+    ],
+    "sampledFrames": 1550,
+    "sampleMs": 125337.35,
+    "playsSinceCheckpoint": 745,
+    "musicPackets": 79,
+    "nonSilentPlays": 697,
+    "oneShotsSinceAmbush": 364,
+    "lastGuardPositions": [
+      [
+        -247,
+        3233,
+        -824
+      ],
+      null,
+      null,
+      null
+    ]
+  },
+  "positionDelta": 0.06895,
+  "quicksaveReadBytes": 642183,
+  "backupBytes": 640665,
+  "newAutosaveBytes": 662680,
+  "backupMatches": true,
+  "quickUnchanged": true,
+  "rotationSwap": 698,
+  "walkPolls": 539,
+  "waypoints": 10,
+  "pit": {
+    "turn": 900,
+    "polls": 81,
+    "releasedAt": 987,
+    "waypoints": 4,
+    "ratMovement": [
+      37,
+      126
+    ],
+    "mainStages": [
+      {
+        "n": 1019,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1026,
+        "cg": 29,
+        "mq": 28
+      }
+    ],
+    "warningReadAt": 936,
+    "landing": [
+      20.14,
+      3102.39,
+      -834.12
+    ],
+    "nearestBaurus": 559.92,
+    "stage29": 964,
+    "voice": {
+      "n": 939,
+      "frames": 130176,
+      "offset": 0,
+      "active": 114818,
+      "peak": 23472,
+      "endedAt": 964,
+      "remainingFrames": 0
+    }
+  },
+  "reopened": {
+    "revisions": [
+      1,
+      2
+    ],
+    "verifiedFiles": 3,
+    "visibleSlots": 2,
+    "bytes": 1945528,
+    "headers": {
+      "verifiedHeaders": 3,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  },
+  "status": "cross-build diagnostic",
+  "releasedAt": 625
+}

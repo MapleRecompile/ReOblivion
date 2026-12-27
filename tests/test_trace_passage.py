@@ -42,6 +42,47 @@ def pair():
 
 
 class Passage(unittest.TestCase):
+    def test_pit_requires_motion_warning_and_stage_change(self):
+        a,b=pair()
+        build=b['build']
+        build['passage']['frames'][-1]['n']=1550
+        gate=build['playerResult']['gate']
+        gate['stages'].extend([dict(n=1000,cg=28,mq=10),dict(n=1250,cg=29,mq=10),
+                               dict(n=1300,cg=29,mq=24),dict(n=1350,cg=29,mq=28)])
+        build['pitVoiceReads']=[dict(n=1080,name='Data/Oblivion - Voices2.bsa',offset=pos,size=size)
+                                for pos,size in [(660958403,3584),(661531350,20992),(661552342,512)]]
+        gate['party']=[dict(n=n,player=[10,y,-834],rats=[[n,0,0],[n,5,6]],positions=[None,None,[10,3260,-834],None])
+                       for n,y in [(1025,2100),(1150,3100)]]
+        build['passageWalk']['follow']=dict(turn=1000,down=1006,up=1150,polls=144,
+            reached=[dict(n=1050),dict(n=1080),dict(n=1110),dict(n=1150,x=10,y=3100,z=-834)])
+        gate['audio'].extend([dict(n=1100,type='play',id='a',volume=-1300,loop=False,
+                                   channels=1,bits=16,rate=44100,frames=hex(117504),offset=0,
+                                   active=hex(90244),peak=22556),
+                              dict(n=1170,type='stop',id='a',remainingFrames=0)])
+        with self.assertRaisesRegex(ValueError,'truncated'):
+            finish(a,b)
+        self.assertEqual(finish(a,b,True)['pit']['voice']['frames'],117504)
+        for path,value in [
+            (('stages',-3,'cg'),30),(('stages',-1,'mq'),25),(('party',-1,'positions',2),None),
+            (('audio',-2,'frames'),117505),(('audio',-2,'offset'),5280),
+            (('audio',-2,'active'),0),(('audio',-1,'remainingFrames'),400),
+            (('audio',-1,'id'),'b'),(('audio',-1,'type'),'seek')]:
+            row=gate
+            for field in path[:-1]:
+                row=row[field]
+            old=row[path[-1]]
+            row[path[-1]]=value
+            with self.subTest(path=path),self.assertRaises(ValueError):
+                finish(a,b,True)
+            row[path[-1]]=old
+        build['pitVoiceReads'][-1]['offset']+=1
+        with self.assertRaisesRegex(ValueError,'resources'):
+            finish(a,b,True)
+        build['pitVoiceReads'][-1]['offset']-=1
+        build['passageWalk']['follow']['reached'][-1]['z']=-642
+        with self.assertRaisesRegex(ValueError,'landing'):
+            finish(a,b,True)
+
     def test_reopen_requires_identical_bytes_and_only_two_visible_slots(self):
         _,second=pair()
         b=second['build']

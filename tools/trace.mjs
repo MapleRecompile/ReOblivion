@@ -21,6 +21,8 @@ function mark(stage) { stamps.push({stage,ms:Math.round((performance.now()-start
 const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
 mark('instantiate');
 const readStats={};
+const pitVoiceReads=process.argv.includes('--follow-ambush')?[]:null;
+let pitFrame;
 const forms=process.argv.includes('--trace-forms');
 const passage=process.argv.includes('--trace-passage');
 const resume=process.argv.includes('--trace-continue');
@@ -52,6 +54,8 @@ const profile=process.env.REOBLIVION_IMAGE?await imageProfile(process.env.REOBLI
   layers:plugin?[plugin.layer]:[],
   onRead({name,offset,size}) {
     pages?.read({name,offset,size});
+    if (pitVoiceReads && pitFrame!==undefined && /^data\/oblivion - voices[12]\.bsa$/i.test(name))
+      pitVoiceReads.push({n:pitFrame,name,offset,size});
     const row=readStats[name]??={reads:0,bytes:0,max:0};
     row.reads++;
     row.bytes+=size;
@@ -107,6 +111,7 @@ const walk=process.argv.includes('--walk-passage')?
 if (followAmbush && !walk) throw Error('--follow-ambush requires --walk-passage');
 if (walk && !(passage && resume)) throw Error('--walk-passage requires --trace-passage --trace-continue');
 if (walk) build.passageWalk=walk.route;
+if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   escort,retreat,dialogue,passage,walk,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
@@ -332,6 +337,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
         const index=build.sceneSwaps=(build.sceneSwaps??0)+1;
         if (player) {
           player.present(runtime,index);
+          if (pitVoiceReads && gate.stages.at(-1)?.cg>=28) pitFrame=index-player.quest.controlsAt;
           if (tableProbe && passage) tableProbe.passage(gate.stages.at(-1)?.cg);
           if (index===player.stopFrame()) {
             build.playerResult=controls.playerSummary(player);

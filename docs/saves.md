@@ -184,3 +184,9 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs bui
 只读重开时，`tools/passage_headers.mjs` 还检查此测试路线生成的三个文件。核对 1.0.228 签名和版本、角色创建脚本输入的名字、等级 1、Imperial Prison 场景、截图尺寸与头部边界。按实际挂载顺序逐项核对主文件和测试插件。依次比较旧自动档、快速档、新自动档，检查游戏日数和累计时间均前进。报告只输出通过标志和数量。该检查仅用于固定路线，不会对用户存档强制应用这些名字或地点。
 
 `node --test tests/host/passage_headers.test.mjs` 包括头部损坏、插件错序、截断和时钟未前进。实际读档测试首次核对的三个文件合计 1,945,757 B。文件头一致性不能代替读档后核对背包及装备。
+
+### 从伏击处继续下楼
+
+设置本机 `REOBLIVION_IMAGE` 后运行 `.venv/bin/python -m tools.trace_passage --follow-ambush --report`。首轮保留原来的快速存档测试。Continue 走完 10 个路点后，在阶段 28 等到 Baurus 可见，第二次按住 W，沿坑底楼梯再走 4 个路点。收集至第 1,550 帧。核对下楼高度、Baurus 距离跨过 800、CharacterGen 进入 29、MQ01 进入 24 和 28，以及两只老鼠的位置变化。这条路线不关闭新出现的任务提示框。
+
+[跨构建复跑](../reports/tes4-1.0.228-cb6aa2fb/passage-pit-cross-build-local.json)使用 414,555 块构建的档和 414,638 块构建的引擎。读档位置偏差 0.06895，三个存档文件共 1,945,528 B，独立只读重开通过。玩家在第 987 帧抵达坑底，主线第 1,026 帧推进到 28。此后停留在菜单 1011。

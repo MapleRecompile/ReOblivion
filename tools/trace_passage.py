@@ -50,12 +50,14 @@ def write_tables(build,resume,folder):
     return path
 
 
-def run(work, resume, directory=None,scan=False):
+def run(work, resume, directory=None,scan=False,follow=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
     if resume:
         cmd.extend(['--trace-continue','--walk-passage'])
+        if follow:
+            cmd.append('--follow-ambush')
     if scan:
         cmd.append('--scan-vtables')
     result=subprocess.run(cmd,cwd=ROOT,env=dict(os.environ,REOBLIVION_SAVE_PROBE=work),
@@ -86,7 +88,8 @@ def check_reopen(build,stored):
 def reopen(work,second):
     result=subprocess.run(['node','tools/passage_reopen.mjs',work],cwd=ROOT,
                           stdout=subprocess.PIPE,check=True,timeout=90)
-    return check_reopen(second['build'],json.loads(result.stdout))
+    stored=json.loads(result.stdout)
+    return check_reopen(second['build'],stored)|dict(headers=stored['headers'])
 
 
 def number(x):
@@ -169,19 +172,87 @@ def check(first,second):
                 rotationSwap=rotations[0]['swap'],walkPolls=walk['polls'],waypoints=len(walk['reached']))
 
 
-def finish(first,second):
+def warning_reads(reads,start,end):
+    # Local offsets in the locked Voices2 BSA, not physical image addresses.
+    # A sector-padded final read may extend past the member. Do not count
+    # overlapping reads twice or accept a gap in the requested byte range.
+    spans=sorted((number(r['offset']),number(r['size']),r['n']) for r in reads
+                 if start<=r['n']<end and r['name'].lower()=='data/oblivion - voices2.bsa')
+    latest=start
+    for offset,size in [(660958403,3534),(661531350,21316)]:
+        cursor=offset
+        for pos,count,n in spans:
+            if pos<=cursor<pos+count:
+                latest=max(latest,n)
+                cursor=pos+count
+                if cursor>=offset+size:
+                    break
+        require(cursor>=offset+size,'incomplete warning resources')
+    return latest
+
+
+def pit_summary(b):
+    """Require real input, a lower floor, the Baurus approach and the quest's response."""
+    walk=b['passageWalk']
+    leg=walk['follow']
+    gate=b.get('playerResult',{}).get('gate') or b['gate']
+    stages=gate['stages']
+    start=next((s['n'] for s in stages if s['cg']==28),None)
+    end=next((s['n'] for s in stages if s['cg']==29 and s['mq']==10),None)
+    require(start is not None and end is not None and walk['up']<start<=leg['turn']<end,
+            'missing Baurus stage transition')
+    require(leg['polls']>0 and len(leg['reached'])==4 and
+            leg['turn']<leg['down']<leg['up']==leg['reached'][-1]['n'],'incomplete pit walk')
+    arrival=leg['reached'][-1]
+    require(math.hypot(arrival['x']-28,arrival['y']-3148)<=52 and
+            -860<arrival['z']<-800,'wrong pit landing')
+    distances=[math.dist(row['player'],row['positions'][2]) for row in gate['party']
+               if leg['down']<=row['n']<end and row['positions'][2]]
+    require(distances and max(distances)>800>min(distances),'missing Baurus approach')
+    # Check the actual INFO 00015136 reads. The DirectSound allocation
+    # can be longer than the 102 MPEG frames in the compressed member.
+    loaded=warning_reads(b['pitVoiceReads'],leg['down'],end)
+    audio=gate['audio']
+    warnings=[(i,e) for i,e in enumerate(audio) if e['type']=='play' and loaded<=e['n']<end
+              and e.get('channels')==1 and e.get('bits')==16 and e.get('rate')==44100
+              and number(e.get('frames',0))>=102*1152 and number(e['frames'])%1152==0
+              and e.get('loop') is False]
+    require(len(warnings)==1,'missing or ambiguous pit warning')
+    i,voice=warnings[0]
+    require(voice['volume']>-10000 and number(voice['active'])>0 and voice['offset']==0,
+            'silent or late pit warning')
+    stop=next((e for e in audio[i+1:] if e['id']==voice['id']),None)
+    require(stop and stop['type'] in ('stop','dispose') and stop.get('remainingFrames')==0,
+            'interrupted pit warning')
+    mq=[row for row in stages if row['n']>=end and row['mq'] in (24,28)]
+    require([e['mq'] for e in mq[:2]]==[24,28],'missing rat ambush')
+    rats=[row['rats'] for row in gate['party'] if row.get('rats') and all(row['rats'])]
+    require(rats and len(rats[0])==2 and all(math.dist(a,b)>30 for a,b in zip(rats[0],rats[-1])),
+            'missing rat movement')
+    return dict(turn=leg['turn'],polls=leg['polls'],releasedAt=leg['up'],waypoints=len(leg['reached']),
+                ratMovement=[round(math.dist(a,b)) for a,b in zip(rats[0],rats[-1])],
+                mainStages=mq[:2],warningReadAt=loaded,
+                landing=[round(arrival[k],2) for k in ('x','y','z')],
+                nearestBaurus=round(min(distances),2),stage29=end,
+                voice={k:number(voice[k]) for k in ('n','frames','offset','active','peak','restoredFrames') if k in voice}
+                      |dict(endedAt=stop['n'],remainingFrames=stop['remainingFrames']))
+
+
+def finish(first,second,follow=False):
     report=check(first,second)
     require(second['stop']['reason']=='player route collected','walk stopped')
     require(report['wasmSha256']==report['firstWasmSha256'],'build changed during run')
     walk=second['build']['passageWalk']
     require(report['waypoints']==10 and walk.get('up')==walk['reached'][-1]['n'] and
             walk['polls']>0 and walk['turn']<walk['down']<walk['up'],'walk incomplete')
-    require(report['first']['sampledFrames']==1096 and report['continued']['sampledFrames']==1100,
+    require(report['first']['sampledFrames']==1096 and report['continued']['sampledFrames']==(1550 if follow else 1100),
             'truncated passage trace')
     require([s['cg'] for s in report['continued']['stages']][:5]==[19,20,22,23,24],
             'missing ambush')
     require(report['continued']['oneShotsSinceAmbush']>0,'missing ambush audio')
     report['releasedAt']=walk['up']
+    if follow:
+        report['pit']=pit_summary(second['build'])
     return report
 
 
@@ -189,15 +260,17 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--report',action='store_true')
     cli.add_argument('--scan-vtables',action='store_true',help='sample live table candidates at passage stages')
+    cli.add_argument('--follow-ambush',action='store_true',help='descend to Baurus after the first ambush')
     args=cli.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
     with TemporaryDirectory(prefix='reoblivion-passage-') as work:
         directory=REPORT if args.report else None
         first=run(work,False,directory,args.scan_vtables)
         require(first['stop']['reason']=='player route collected','first route stopped')
-        second=run(work,True,directory,args.scan_vtables)
-        report=finish(first,second)
+        second=run(work,True,directory,args.scan_vtables,args.follow_ambush)
+        report=finish(first,second,args.follow_ambush)
         report['reopened']=reopen(work,second)
         if args.report:
-            (REPORT/'passage-local.json').write_text(json.dumps(report,indent=2)+'\n')
+            name='passage-pit-local.json' if args.follow_ambush else 'passage-local.json'
+            (REPORT/name).write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report))
