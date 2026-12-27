@@ -9,9 +9,9 @@ async function verify(config,graphicsProfile,device) {
   const canvas=config.display?new OffscreenCanvas(1,1):undefined;
   const target=canvas?(await import('../../web/gpu/display.mjs')).display(device,canvas,{batch:!config.sceneImmediate}):undefined;
   const createTexture=target?.createTexture;
-  const verifyUpload=config.texture?(await import('./guest_texture.mjs')).captureUpload(target,device,!!config.raceClosed):undefined;
-  const verifyDraws=config.draws?(await import('./guest_texture.mjs')).captureDraws(target,device,config.layers,config.firstFrame?canvas:null):undefined;
-  const verifyTargets=config.targets?(await import('./guest_texture.mjs')).captureTargets(target,device):undefined;
+  const verifyUpload=!config.restartSave && config.texture?(await import('./guest_texture.mjs')).captureUpload(target,device,!!config.raceClosed):undefined;
+  const verifyDraws=!config.restartSave && config.draws?(await import('./guest_texture.mjs')).captureDraws(target,device,config.layers,config.firstFrame?canvas:null):undefined;
+  const verifyTargets=!config.restartSave && config.targets?(await import('./guest_texture.mjs')).captureTargets(target,device):undefined;
   if (config.programs) {
     await import('/vendor/d9wg.js');
     const {shaderCompiler}=await import('../../web/gpu/shaders.mjs');
@@ -39,6 +39,18 @@ async function verify(config,graphicsProfile,device) {
   });
   const compiled=performance.now();
   if (assetsStats().cachedBytes!==0) throw Error('eager data fetch');
+  if (config.restartSave) {
+    const {saveScene}=await import('./save_scene.mjs');
+    const run=await saveScene(instance.exports,config,mount,plugin,graphicsProfile,device,canvas,target);
+    await flushAssets();
+    const end=performance.now();
+    const {arrived,requested,peakInFlightBytes,inFlightBytes}=ioMetrics({io:{events,dropped:0},start,end});
+    if (inFlightBytes || requested.bytes!==arrived.bytes || target.lost() || canvas.width!==640 || canvas.height!==480)
+      throw Error('streaming or display mismatch');
+    target.close();
+    return {...run,io:{arrived,peakInFlightBytes,engineMs:Math.round(compiled-start),runMs:Math.round(end-compiled)},
+      gpu:{bc:graphicsProfile.bc,fallback:graphicsProfile.fallback},disk:assetsStats().disk};
+  }
   const probe=loadIcon?await import('./archives.mjs'):archive?await import('./archive.mjs'):null;
   let firstResult;
   let sceneDepth,sceneTargets;

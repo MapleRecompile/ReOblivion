@@ -97,12 +97,29 @@ node --test tests/host/save_trace.test.mjs
 
 读档路线有一次固定管线绘制使用 SRCALPHA / ONE。D3D9 状态 19 和 20 现参与 WebGPU 固定管线缓存键。固定管线与可编程管线共用十种源和目标因子，限 ADD 操作，仍拒绝独立 Alpha 混合。[Chrome 合成像素回读](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)在同一几何和目标上切换混合因子，验证透明度、颜色乘积、再次使用已有管线和半透明红色叠加到蓝色。
 
+## Chrome 同源重启与真实 WebGPU 回读
+
+[双启动记录](../reports/tes4-1.0.228-cb6aa2fb/save-restart-streamed.json)使用 410,735 块构建、本机回环服务、平衡档和一次性 Chrome 配置。首次从空 IndexedDB 进入 New Game，走完创建角色流程，读回一张有颜色变化的 256×256 渲染目标，原版程序生成了 640,857 B 的自动存档。浏览器进程退出，再从同一源启动，确认 Continue 点击和 0045EA00 入口。同一存档的读取区间覆盖全部字节，句柄正常关闭，写入次数为零。两次取出的内容摘要相同，代数均为 1。
+
+两次均验证 120 次客体 Present 调用正常返回，首尾帧各比对 307,200 个像素，要求画布与后备缓冲一致。最后 HUD 1004 仍注册，确认框和角色菜单均已撤销注册。这里的 120 是呈现次数，未测量稳态 FPS。测试仍使用 Check.esp、不可用的视频和声音服务，尚未核对玩家位置、任务和物品。临时配置随测试清理，报告不含存档文件和像素。
+
+| 调度器统计 | 新游戏 | 重启继续 |
+|---|---:|---:|
+| 引擎包 B | 20,938,143 | 0 |
+| 资源包 B | 133,232,866 | 0 |
+| 目录和索引 B | 2,016,055 | 41,987 |
+| Range 次数 | 2,195 | 0 |
+| 最大 Range B | 131,072 | 0 |
+
+统计仅覆盖打包客户端的传输正文。重启复用 OPFS 中的引擎、2,512 个资源页和 107 个索引分片。没有模拟公网 R2、缓存驱逐或新区域探索。
+
 ## 复测
 
 ```sh
 node --test tests/vfs/{saves,profile,read_files,search}.mjs
 node --test tests/vfs/save_store.mjs
 .venv/bin/python -m tools.accept_save_store
+.venv/bin/python -m tools.accept_winmain --packed --restart-save --image ../retro-gaming-site/game/oblivion.img --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --report
 REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img" .venv/bin/python -m tools.trace_restart
 node tests/host/save_menus.mjs
 node tests/host/save_file_mode.mjs

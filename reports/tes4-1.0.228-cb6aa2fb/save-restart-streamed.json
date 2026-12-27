@@ -1,0 +1,209 @@
+{
+  "first": {
+    "after": [
+      1
+    ],
+    "assetEncodedBytes": 133232866,
+    "before": [],
+    "closedAt": 54,
+    "digest": "e535a98951f11a9e5100e01b67a219c1b7c9f7e307d11ed66bec898fdadad27b",
+    "disk": {
+      "dropped": 0,
+      "droppedBytes": 0,
+      "queued": 0,
+      "restoredBytes": 1540058,
+      "restoredIndexBytes": 323326,
+      "restoredIndexes": 17,
+      "restoredPages": 32,
+      "used": 135206934,
+      "written": 2665
+    },
+    "engineNetworkBytes": 20938143,
+    "entry": 5367520,
+    "first": {
+      "changed": null,
+      "checked": 307200,
+      "colorBins": 182,
+      "draws": 57,
+      "frame": 1,
+      "largestBin": 34075,
+      "presents": 307,
+      "programs": 531,
+      "returnPC": 7152369,
+      "visible": 307200
+    },
+    "frames": 120,
+    "gpu": {
+      "bc": true,
+      "fallback": false
+    },
+    "io": {
+      "arrived": {
+        "bytes": 156187064,
+        "windowsMs": {
+          "100": {
+            "p95Bytes": 262144,
+            "peakBytes": 392039,
+            "samples": 1557
+          },
+          "1000": {
+            "p95Bytes": 1987072,
+            "peakBytes": 2162688,
+            "samples": 1548
+          },
+          "30000": {
+            "p95Bytes": 52501528,
+            "peakBytes": 56427008,
+            "samples": 1258
+          },
+          "5000": {
+            "p95Bytes": 9696768,
+            "peakBytes": 9982464,
+            "samples": 1508
+          }
+        }
+      },
+      "engineMs": 11368,
+      "peakInFlightBytes": 196608,
+      "runMs": 144411
+    },
+    "last": {
+      "changed": 307126,
+      "checked": 307200,
+      "colorBins": 338,
+      "draws": 28,
+      "frame": 120,
+      "largestBin": 77157,
+      "presents": 426,
+      "programs": 125,
+      "returnPC": 7152369,
+      "visible": 306847
+    },
+    "manifestBytes": 2016055,
+    "maxRange": 131072,
+    "menu": 97,
+    "menus": [
+      1004,
+      1003,
+      1046,
+      1023,
+      1022,
+      1002
+    ],
+    "opens": 3,
+    "previews": [
+      {
+        "bytes": 262144,
+        "height": 256,
+        "variation": true,
+        "width": 256
+      }
+    ],
+    "ranges": 2195,
+    "resume": false,
+    "saveBytes": 640857,
+    "writes": 7
+  },
+  "reopened": {
+    "after": [
+      1
+    ],
+    "assetEncodedBytes": 0,
+    "before": [
+      1
+    ],
+    "digest": "e535a98951f11a9e5100e01b67a219c1b7c9f7e307d11ed66bec898fdadad27b",
+    "disk": {
+      "dropped": 0,
+      "droppedBytes": 0,
+      "queued": 0,
+      "restoredBytes": 129518090,
+      "restoredIndexBytes": 2134788,
+      "restoredIndexes": 107,
+      "restoredPages": 2512,
+      "used": 135206934,
+      "written": 0
+    },
+    "engineNetworkBytes": 0,
+    "entry": 4581888,
+    "first": {
+      "changed": null,
+      "checked": 307200,
+      "colorBins": 57,
+      "draws": 280,
+      "frame": 1,
+      "largestBin": 50547,
+      "presents": 249,
+      "programs": 714,
+      "returnPC": 7152369,
+      "visible": 307200
+    },
+    "frames": 120,
+    "gpu": {
+      "bc": true,
+      "fallback": false
+    },
+    "io": {
+      "arrived": {
+        "bytes": 41987,
+        "windowsMs": {
+          "100": {
+            "p95Bytes": 0,
+            "peakBytes": 24881,
+            "samples": 939
+          },
+          "1000": {
+            "p95Bytes": 0,
+            "peakBytes": 24881,
+            "samples": 930
+          },
+          "30000": {
+            "p95Bytes": 0,
+            "peakBytes": 41987,
+            "samples": 640
+          },
+          "5000": {
+            "p95Bytes": 0,
+            "peakBytes": 41987,
+            "samples": 890
+          }
+        }
+      },
+      "engineMs": 3141,
+      "peakInFlightBytes": 24881,
+      "runMs": 90790
+    },
+    "last": {
+      "changed": 307200,
+      "checked": 307200,
+      "colorBins": 403,
+      "draws": 25,
+      "frame": 120,
+      "largestBin": 125594,
+      "presents": 368,
+      "programs": 125,
+      "returnPC": 7152369,
+      "visible": 307186
+    },
+    "manifestBytes": 41987,
+    "maxRange": 0,
+    "menu": 42,
+    "menus": [
+      1004,
+      1003,
+      1002,
+      1046,
+      1023,
+      1022
+    ],
+    "opens": 1,
+    "previews": [],
+    "ranges": 0,
+    "readCoverage": 640857,
+    "resume": true,
+    "saveBytes": 640857,
+    "writes": 0
+  },
+  "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",
+  "wasmSha256": "d6148f3777b0287d177dc50da6373d8cfe494eaae5096fbfcca56212a986553c"
+}
