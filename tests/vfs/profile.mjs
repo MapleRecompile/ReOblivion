@@ -279,3 +279,18 @@ test('sewer exit texture directory probes do not expose mod directories at the i
   for (const name of ['Textures2/','Textures/../Data/','Textures//','Z:/Textures/'])
     assert.ok(attr(name).pending);
 });
+
+test('DistantLOD lookup leaves archive fallback and mod precedence to the guest',async()=>{
+  const {mountReadOnly}=await import('../../web/vfs/readonly.mjs');
+  const path='DistantLOD/Tamriel_7_20.lod';
+  const mount=mountReadOnly([{id:'mod',source:{files:[{path:'Data/'+path,bytes:24}],
+    readAt(){throw Error('metadata only');}}}],1);
+  const {kernel,put}=fixture({mount});
+  const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);
+  for (const name of ['DistantLOD\\',path,'./distantlod/Tamriel_-7_20.LOD'])
+    assert.deepEqual(attr(name),{eax:0xffffffff,error:3});
+  assert.deepEqual(attr('Data/DistantLOD/'),{eax:16});
+  assert.deepEqual(attr('Data/'+path),{eax:32});
+  for (const name of ['Z:/'+path,path+'.dll','DistantLOD/sub/test.lod','DistantLOD/../a.lod'])
+    assert.ok(attr(name).pending);
+});

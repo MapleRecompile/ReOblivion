@@ -188,7 +188,8 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
         // The exterior loader probes Textures\ before Data\Textures\.
         // Resolve metadata only, preserving the game's own fallback order.
         const textureDir=path===root+'\\textures' || path.startsWith(root+'\\textures\\');
-        if (directory && mount && (fx || textureDir || path.startsWith(root+'\\data\\'))) {
+        const lodRoot=root+'\\distantlod';
+        if (directory && mount && (fx || textureDir || path===lodRoot || path.startsWith(root+'\\data\\'))) {
           const rel=path.slice(root.length+1);
           return mount.has(rel) && mount.stat(rel).directory?{eax:16}:{eax:0xffffffff,error:3};
         }
@@ -205,7 +206,9 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
         // live in Data and must not satisfy an install-root mesh lookup.
         const texture=path.endsWith('.dds') &&
           ['characters','facegen','textures'].some(dir=>path.startsWith(root+'\\'+dir+'\\'));
-        if (mount && (texture || (path.startsWith(root+'\\meshes\\') && /\.(?:nif|tri|egm|egt)$/.test(path)) ||
+        const distant=path.startsWith(lodRoot+'\\') &&
+          /^[^\\]+\.lod$/.test(path.slice(lodRoot.length+1));
+        if (mount && (texture || distant || (path.startsWith(root+'\\meshes\\') && /\.(?:nif|tri|egm|egt)$/.test(path)) ||
             (fx && path.endsWith('.wav')))) {
           const rel=path.slice(root.length+1);
           if (mount.has(rel)) return {eax:mount.stat(rel).directory?16:32};
