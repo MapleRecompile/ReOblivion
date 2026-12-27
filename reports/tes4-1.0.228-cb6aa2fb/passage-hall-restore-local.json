@@ -1,0 +1,102 @@
+{
+  "mode": "Node, simulated display, Imperial Substructure Continue, 1.0.228",
+  "sourceWasmSha256": "1a3a43d396178f6a70058f4eff87d28c7ca1a072a0fc585b2ba4a9d51d79d4de",
+  "wasmSha256": "98c3a2b6d45321685100bce90bc362da9c2c2869befc81fabd42e2c3273f8fef",
+  "quicksaveReadBytes": 685796,
+  "unchangedFiles": 4,
+  "sampledFrames": 100,
+  "maxPositionDelta": 0.06367,
+  "state": {
+    "n": 100,
+    "id": "0x22ff6",
+    "back": "0x2485c",
+    "player": [
+      -2403.568359375,
+      4063.42333984375,
+      -388.0622863769531
+    ],
+    "mq": 52,
+    "cg": 30,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52
+    ],
+    "kills": 10,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      }
+    ],
+    "dead": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "audibleLoopStarts": 3,
+  "musicPackets": 26,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2087,
+    "samplePages": 4,
+    "peakPages": 3,
+    "peakAt": 1,
+    "peak60Pages": 4,
+    "peak60Start": 1,
+    "zeroDemandIntervals": 98
+  },
+  "reopened": {
+    "revisions": [
+      2,
+      4
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2668736,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}
