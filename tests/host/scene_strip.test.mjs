@@ -137,8 +137,8 @@ test('extended capture tracks actual program pairs and performs one extra readba
   assert.deepEqual([a.draws,a.primitives,b.draws,b.primitives],[2,88,1,44]);
 });
 
-test('screen quads copy each smaller destination and retain the first scene readback',async t=>{
-  const {target,scene,packet,offsets}=fixture(t,true,true,530);
+for (const count of [530,531]) test('screen passes through draw '+count+' preserve the first readback',async t=>{
+  const {target,scene,packet,offsets}=fixture(t,true,true,count);
   const event={handled:true,symbol:'@com!IDirect3DDevice9#82.DrawIndexedPrimitive',next:0x6cbf2a,eax:0};
   const vs={words:Uint8Array.of(1)},ps={words:Uint8Array.of(2),
     result:{reflection:{samplers:packet.images.map(i=>i.s)}}};
@@ -161,6 +161,18 @@ test('screen quads copy each smaller destination and retain the first scene read
     assert.equal(target.drawProgrammable(quad),0);
     result=await scene.finish(event);
     if (i<2) assert.equal(result,null);
+  }
+  if (count===531) {
+    assert.equal(result,null);
+    target.colorTexture=()=>packet.color.texture;
+    scene.clear(1,0x121b1b,1,0);
+    const back={...quad,color:null,viewport:[0,0,640,480,0,1],images:packet.images.slice(0,2)};
+    assert.throws(()=>target.drawProgrammable({...back,depth:true}),/back buffer composite/);
+    assert.equal(target.drawProgrammable(back),0);
+    result=await scene.finish(event);
+    assert.equal(result.back.changed,1);
+    assert.equal(result.back.clear,0xff121b1b);
+    assert.deepEqual(offsets.splice(-2),[0,640*480*4]);
   }
   assert.equal(result.extra.draws,484);
   assert.deepEqual(result.screen.passes.map(p=>p.changed),[1,1,1]);

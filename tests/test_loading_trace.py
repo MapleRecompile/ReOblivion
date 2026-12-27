@@ -562,6 +562,50 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual(len(repeated['graphUnavailable']),32)
         self.assertEqual(repeated['stop']['returnPC'],'0x6932e7')
 
+    def test_screen_composite_streamed(self):
+        report=recorded('scene-531')
+        frame=report['menuFrame']
+        local=json.loads((REPORT/'screen-compose-local-trace.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'],local['wasmSha256'])
+        scene=frame['scene']
+        def verify(back):
+            row=dict(frame,scene=dict(scene,back=back))
+            check_new_game(dict(report,menuFrame=row),True,True,scene=True,lists=True,
+                           through_pass=True,draw_count=531)
+        back=scene['back']
+        verify(back)
+        check_loading_samples(frame['loading'],runtime=True)
+        check_pending_reads(frame['loading'],scene)
+        link=local['frames']['simulated']['cpuLinks'][-1]
+        self.assertEqual((back['vs'],back['ps']),(link['vs'],link['ps']))
+        self.assertEqual(back['changed'],640*480)
+        self.assertEqual(scene['programStats']['draws'],531)
+        for bad in (dict(inputs=back['inputs'][::-1]),dict(depth=True),dict(changed=0),dict(alphaChanges=1)):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                verify(dict(back,**bad))
+
+    def test_scene_present_streamed(self):
+        report=recorded('scene-present')
+        frame=report['menuFrame']
+        scene=frame['scene']
+        self.assertEqual(report['result']['stop'],'Scene.Present')
+        self.assertEqual(report['engine']['wasmSha256'],recorded('scene-531')['engine']['wasmSha256'])
+        def verify(swap):
+            row=dict(frame,scene=dict(scene,present=swap))
+            return check_new_game(dict(report,menuFrame=row),True,True,scene=True,lists=True,
+                                  through_pass=True,draw_count=531,present_scene=True)
+        swap=scene['present']
+        self.assertEqual(verify(swap),frame['frames'])
+        check_loading_samples(frame['loading'],runtime=True)
+        check_pending_reads(frame['loading'],scene)
+        self.assertEqual(swap['presents'],frame['loading']['start']+frame['loading']['swaps']+1)
+        self.assertEqual(swap['checked'],640*480)
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        self.assertLessEqual(report['maxRange'],128*1024)
+        for bad in (dict(returnPC=0),dict(checked=0),dict(presents=0),dict(visible=0),dict(colorBins=1)):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                verify(dict(swap,**bad))
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

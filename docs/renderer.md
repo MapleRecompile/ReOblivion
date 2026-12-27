@@ -926,3 +926,26 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 ### 离屏目标切换后的几何类型
 
 [本地模拟](../reports/tes4-1.0.228-cb6aa2fb/scene-type-local-trace.json)完成 [527 条场景绘制](performance.md#527-条场景绘制的-webgpu-提交开销)，切换到 256×256 目标并清除颜色后，006E2906 经虚表 00A3A490 查询 NiScreenElementsData。CRT 初始化函数 009CA290 建立父类 NiTriShapeData。静态导出仅加入已校验的类型访问器 006F87A0。Wasm 测试同时覆盖匹配父类与空父指针分支。
+
+### 场景合成与后台缓冲区
+
+在 1.0.228 诊断配置下，`--packed --scene-draws 530` 先执行 527 条可编程绘制，再执行两条固定管线条带和三次 256×256 处理。第 528 至 530 条绘制均为两个三角形的列表，使用 20 字节顶点。原版解绑深度表面并关闭 Z 测试。WebGPU 同时省略管线的深度状态和渲染通道的深度附件，切回深度测试时重新使用原管线。仍会拒绝启用深度测试却没有附件的请求。
+
+[三次读回](../reports/tes4-1.0.228-cb6aa2fb/scene-530-streamed.json)分别有 65,536、32,781 和 29,093 个像素发生变化，Alpha 均不变。首条采样 640×480，随后两条分别读取 256×256 纹理，复用同一对着色器。[第 531 条](../reports/tes4-1.0.228-cb6aa2fb/scene-531-streamed.json)将处理结果与 640×480 原场景合成到后台缓冲区，307,200 个像素的 RGB 都发生了变化。此处的分辨率是测试配置。
+
+[本地调用跟踪](../reports/tes4-1.0.228-cb6aa2fb/scene-repeat-local-trace.json)连续执行 29 轮合成，共 15,399 条可编程绘制。第 33 次请求创建媒体图时，诊断夹具达到 32 次上限，返回地址 006932E7。这条跟踪只模拟图形提交，不能用于判断帧率或画面是否正确。
+
+### 首次场景呈现
+
+在仓库根目录使用已生成的 `build/post` 和本地原版镜像复测。
+
+```sh
+.venv/bin/python -m tools.accept_winmain \
+  --image ../retro-gaming-site/game/oblivion.img \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --packed --scene-present --report
+```
+
+[Chrome 实测](../reports/tes4-1.0.228-cb6aa2fb/scene-present-streamed.json)经过原版菜单、新游戏确认、107 次加载呈现和场景合成。本次场景帧记录了 531 条可编程绘制及 57 条固定管线绘制。原版设备的 Present 成功返回 006D22F1。提交时同时复制后台缓冲区和画布，逐像素比对 640×480 的 BGRA。全部一致，量化后占 162 个 RGB 色格。加载帧计数不含本次场景呈现。
+
+此检查使用原版 1.0.228、测试插件 Check.esp、媒体图不可用的诊断处理和 25 个世界特效不可用的配置。它验证从原版调用到画布的传递，尚未对照原生 Windows 参考帧，也未验证连续交互。下一步分别检查连续呈现时的帧间隔、场景内容、鼠标和键盘响应。

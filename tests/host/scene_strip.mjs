@@ -3,7 +3,7 @@
 export function sceneStrip(device,target,throughList=false,throughPass=false,drawCount=0) {
   let pixels=640*480,bytes=pixels*4;
   const mainCount=Math.min(527,drawCount);
-  let main,screen;
+  let main,screen,back;
   const trailingFixed=[];
   const out=device.createBuffer({size:2*bytes,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const draw=target.drawProgrammable;
@@ -27,6 +27,21 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
         depth!==target.depthView()) throw Error('changed scene attachments');
   }
   target.drawProgrammable=function(p) {
+    if (back) {
+      if (submitted || p.color || p.depth!==false || p.write || p.strip || p.stride!==20 ||
+          p.indexSize!==2 || p.primitives!==2 || p.images.map(i=>i.s.index).join()!=='0,1' ||
+          p.viewport.join()!=='0,0,640,480,0,1' || target.colorTexture()!==surface.texture)
+        throw Error('unexpected back buffer composite');
+      if (!back.retries) copy(0);
+      const status=draw.call(target,p);
+      if (status?.pending==='io') back.retries++;
+      if (status===0) {
+        packet=p;
+        submitted=true;
+        copy(bytes);
+      }
+      return status;
+    }
     if (screen && p.color?.texture!==surface.texture) {
       if (submitted || screen.retries || !screen.passes.length || p.color?.width!==256 ||
           p.color.height!==256 || p.color.mip || p.color.texture.format!=='bgra8unorm')
@@ -109,7 +124,18 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
   };
   return {
     clear(flags,argb,z,stencil,color) {
-      if (!color) return;
+      if (!color) {
+        if (!screen) return;
+        if (back && flags===6 && z===1 && !stencil) return;
+        if (back || flags!==1 || screen.passes.length!==3 || argb!==0x121b1b)
+          throw Error('unexpected back buffer clear');
+        surface={texture:target.colorTexture(),mip:0,width:640,height:480};
+        clear=(argb|0xff000000)>>>0;
+        pixels=surface.width*surface.height;
+        bytes=pixels*4;
+        back={clear,retries:0};
+        return;
+      }
       if (main) {
         if (screen || flags!==1 || color.width!==256 || color.height!==256 || color.mip ||
             color.texture===surface.texture || color.texture.format!=='bgra8unorm')
@@ -157,6 +183,15 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
         if ((data[i]^data[i+pixels])>>>24) alphaChanges++;
       }
       out.unmap();
+      if (back) {
+        submitted=false;
+        delete screen.retries;
+        Object.assign(back,{prior,changed,alphaChanges,returnPC:event.next,depth:packet.depth,
+          mask:packet.mask,stride:packet.stride,primitives:packet.primitives,
+          inputs:packet.images.map(({image:{layout:l}})=>[l.format,l.width,l.height]),
+          vs:await digest(packet.vs.words),ps:await digest(packet.ps.words)});
+        return {...main,screen,back,programStats:target.programStats?.()};
+      }
       if (screen) {
         const image=packet.images[0].image;
         screen.passes.push({prior,changed,alphaChanges,returnPC:event.next,depth:packet.depth,retries:screen.retries,

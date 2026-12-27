@@ -100,7 +100,7 @@ export async function verifyInput(w,layout,imports,mount,
   if (menuFrame) {
     check(mesh.stop==='Check.esp','main menu requires override milestone');
     await menuFrame.run(rt);
-    mesh.stop=menuFrame.result.scene?'Scene.Strip':menuFrame.result.loading?'Loading.Present':menuFrame.result.newGame?'NewGame.Start':'MainMenu.Present';
+    mesh.stop=menuFrame.result.scene?.present?'Scene.Present':menuFrame.result.scene?'Scene.Strip':menuFrame.result.loading?'Loading.Present':menuFrame.result.newGame?'NewGame.Start':'MainMenu.Present';
   }
   return {stop:stop.symbol,...throughAudio?{audioMethods:audio.length}:{},callbacks:types.length,methods:results.length,
     keyboardBytes:kb.format,keyboardBuffer:kb.capacity,mouseBytes:mouse.format,...graphics,...display,...texture,...info,...member,...worker,...shaders,...dds,...modules,...offscreen,...intro,...menu,...lit,...geometry,...overlay,...frame,...mesh};

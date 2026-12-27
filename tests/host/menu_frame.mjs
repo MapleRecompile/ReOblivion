@@ -61,7 +61,9 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       minBins=Math.min(colorBins,minBins);
       maxBin=Math.max(largestBin,maxBin);
       Object.assign(result,{visible,colorBins,largestBin,checked:pixels});
-      if (result.loading) {
+      if (result.scene?.back) {
+        result.scene.present={visible,colorBins,largestBin,checked:pixels,draws:lastDraws,presents};
+      } else if (result.loading) {
         const readbackUs=onLoading.sample().atUs-submitted.atUs;
         result.loading.frames.push({draws,visible,strips:result.loading.strips,...submitted,readbackUs});
       }
@@ -97,7 +99,9 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       if (status) return status;
       presents++;
       history.push([presents,draws,clears]);
-      if (result.loading) {
+      if (result.scene?.back) {
+        if (!onLoading.presentScene || !draws) throw Error('unexpected scene presentation');
+      } else if (result.loading) {
         if (!draws) throw Error('empty loading swap');
         result.loading.swaps++;
         // Timestamp before adding diagnostic copies. A retried Present
@@ -124,6 +128,10 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
         {buffer:out,offset:i*bytes,bytesPerRow:2560},[640,480]));
       device.queue.submit([enc.finish()]);
+      if (result.scene?.back) {
+        captured=true;
+        return 0;
+      }
       if (newGame && !result.loading && frames>=count) throw Error('missing New Game callback');
       if (result.loading?scene || result.loading.swaps<(onLoading.assets?16:4):frames<count || (route && !route.result.returned)) {
         retry=true;
@@ -139,9 +147,18 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         if (result.loading) runStart=performance.now();
         const stop=scene?.stepping?rt.step(65536):rt.run({limit:2048,blockBudget:65536});
         if (result.loading) runMs+=performance.now()-runStart;
+        if (captured && result.scene?.back) {
+          if (!stop.handled || stop.eax!==0 || stop.symbol!=='@com!IDirect3DDevice9#17.Present' ||
+              stop.next!==0x6d22f1) throw Error('scene Present did not return '+JSON.stringify(stop));
+          await readback();
+          result.scene.present.returnPC=stop.next;
+          result.scene.runUs=Math.round(runMs*1000);
+          result.scene.waitUs=Math.round(waitMs*1000);
+          break;
+        }
         if (scene?.submitted) {
           result.scene=await scene.finish(stop);
-          if (!result.scene) continue;
+          if (!result.scene || onLoading.presentScene && result.scene.back) continue;
           result.scene.waitUs=Math.round(waitMs*1000);
           result.scene.runUs=Math.round(runMs*1000);
           captured=true;
