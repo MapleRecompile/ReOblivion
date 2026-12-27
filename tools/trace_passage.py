@@ -359,16 +359,29 @@ if __name__=='__main__':
     cli.add_argument('--follow-ambush',action='store_true',help='descend to Baurus after the first ambush')
     cli.add_argument('--pit-combat',action='store_true',help='follow Baurus and respond to the rat ambush')
     cli.add_argument('--pit-loot',action='store_true',help='check rat deaths and search the captain')
+    cli.add_argument('--cache-checkpoint',action='store_true',
+                     help='reuse the private New Game checkpoint for this Wasm in build/passage-cache')
     args=cli.parse_args()
     combat=args.pit_combat or args.pit_loot
     follow=args.follow_ambush or combat
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
     with TemporaryDirectory(prefix='reoblivion-passage-') as work:
         directory=REPORT if args.report else None
-        first=run(work,False,directory,args.scan_vtables)
+        def start():
+            return run(work,False,directory,args.scan_vtables)
+        reused=False
+        if args.cache_checkpoint:
+            from tools.passage_cache import checkpoint
+            first,reused=checkpoint(ROOT/'build/passage-cache',work,ROOT/'build/post/oblivion.wasm',start)
+            if reused:
+                print('Using a private copy of the cached F5 checkpoint',flush=True)
+        else:
+            first=start()
         require(first['stop']['reason']=='player route collected','first route stopped')
         second=run(work,True,directory,args.scan_vtables,follow,combat,args.pit_loot)
         report=finish(first,second,follow,combat,args.pit_loot)
+        if args.cache_checkpoint:
+            report['reusedCheckpoint']=reused
         report['reopened']=reopen(work,second)
         if args.report:
             name='passage-pit-local.json' if follow else 'passage-local.json'
