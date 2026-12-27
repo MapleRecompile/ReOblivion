@@ -22,8 +22,13 @@ function invoke(p,pc,...args) {
 export function cdecl(pc,...args) {
   return callGuest(0,pc,args,0);
 }
-function callGuest(p,pc,args,popped) {
+export function cdeclWithTls(index,value,pc,...args) {
+  return callGuest(0,pc,args,0,[index,value]);
+}
+function callGuest(p,pc,args,popped,tls) {
   w.enter(pc);
+  // enter reinitializes the main thread's TEB.
+  if (tls) assert.equal(rt.locals.call('TlsSetValue',tls,1).eax,1);
   const sp=r[4];
   r[1]=p;
   args.forEach((x,i)=>put(sp+4+i*4,x));

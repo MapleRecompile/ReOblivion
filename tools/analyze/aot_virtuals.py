@@ -170,3 +170,55 @@ def sky_texture_replies(image,ins):
         (0x538c41,'call','eax'),(0x538c43,'add','esp, 4')):
         check(pc,m,s)
     return entries
+
+
+def sort_comparators(image,ins):
+    """Check reviewed argument positions and caller cleanup at each sorter."""
+    entries={}
+    def check(va,m,s):
+        require(ins(va-BASE)==(m,s),f'changed comparator path at {va:#x}')
+
+    def registration(site,target,callee,index):
+        check(site,'push',hex(target))
+        pushes=1
+        for pc,_,op,arg in image.md.disasm_lite(image.data[site-BASE+5:site-BASE+32],site+5):
+            check(pc,op,arg)
+            if op=='call':
+                require(arg==hex(callee) and pushes==index,'changed comparator argument')
+                entries.setdefault(target-BASE,site-BASE)
+                return
+            if op=='push':
+                pushes+=1
+            else:
+                require(op in ('mov','lea','add') and not arg.startswith('esp,'),
+                        'unexpected comparator setup')
+        raise ValueError('missing comparator registration')
+
+    for site,target in [(0x4169a9,0x416450),(0x458fe6,0x451fc0),(0x58a3a7,0x589900),
+                        (0x599613,0x598830),(0x5c9b4b,0x5c9990)]:
+        registration(site,target,0x605590,2)
+    for site in (0x4574ea,0x45750b,0x457523):
+        registration(site,0x44cd70,0x605590,2)
+    for site in (0x607cbf,0x607d1a,0x607e1a,0x607e6f):
+        registration(site,0x6029f0,0x605590,2)
+    # The callback stays on the stack across an intervening two-argument call.
+    for pc,m,s in [(0x5c7040,'push','0x5c60a0'),(0x5c7045,'push','edi'),
+                   (0x5c7046,'push','2'),(0x5c7048,'call','0x559c90'),
+                   (0x5c704d,'add','esp, 8'),(0x5c7050,'push','eax'),
+                   (0x5c7051,'lea','ecx, [esp + 0x20]'),(0x5c7055,'call','0x605590')]:
+        check(pc,m,s)
+    entries[0x1c60a0]=0x1c7040
+    for site in (0x859da7,0x859deb,0x859e23,0x859e5b,0x859e93,0x85c43a,0x85c462):
+        registration(site,0x859800,0x8583d0,1)
+    for site,target in [(0x68e56d,0x68dcc0),(0x6a047e,0x6a0240),(0x768471,0x767cb0),
+                        (0x76a3c9,0x768540),(0x76a61f,0x768580)]:
+        registration(site,target,0x963ef0,4)
+
+    for pc,m,s in [(0x6055c5,'push','eax'),(0x6055c6,'push','ebp'),
+                   (0x6055c7,'call','dword ptr [esp + 0x24]'),(0x6055cb,'add','esp, 8'),
+                   (0x605644,'ret','8'),(0x858452,'push','eax'),(0x858456,'push','ecx'),
+                   (0x858457,'call','dword ptr [esp + 0x2c]'),(0x85845f,'add','esp, 8'),
+                   (0x963f88,'push','edi'),(0x963f89,'push','ebx'),
+                   (0x963f8a,'call','dword ptr [esp + 0x128]'),(0x963f91,'add','esp, 8')]:
+        check(pc,m,s)
+    return entries

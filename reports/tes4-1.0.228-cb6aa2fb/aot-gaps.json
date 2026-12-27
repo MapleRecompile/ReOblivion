@@ -1,18 +1,18 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "fa8b4e03a08368e33953ac0dc8cbc3be7fedbdcff7b372d3dbadcfca0a5aed62",
+  "sourceMapSha256": "e79587c933b03feaa8946f7b8e8eab436e6788210f969a9660d2404a789b984d",
   "totals": {
-    "blocks": 410814,
+    "blocks": 410988,
     "directEdgeGaps": 0,
-    "indirectSites": 29939,
+    "indirectSites": 29946,
     "traps": 10,
     "resumableCpuQueries": 445,
     "guardedSwitchesWithGaps": 0,
     "missingSwitchTargets": 0,
     "missingResourceCallbacks": 0,
     "globalCallbackSlots": 0,
-    "callbackGroupsWithDispatch": 3,
-    "missingCallbackCandidates": 13,
+    "callbackGroupsWithDispatch": 0,
+    "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
     "tablesWithGaps": 421,
     "missingVirtualCandidates": 1091,
@@ -35,7 +35,7 @@
   "observations": [
     {
       "target": "0x00451FC0",
-      "status": "missing"
+      "status": "mapped"
     },
     {
       "target": "0x004D9660",
@@ -62,7 +62,7 @@
       "status": "mapped"
     }
   ],
-  "wasmSha256": "512a7a4e13dc5d5a20ed24131b42e0f78fe13236487eb50f7defa268200e07aa",
+  "wasmSha256": "e08f3ff06a42f90229b40ee128443b6a4a0dcae74e67a43e8a9afaa2d0a65284",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -87,77 +87,7 @@
     }
   ],
   "globalCallbacks": [],
-  "callbackGroups": [
-    {
-      "callee": "0x00605590",
-      "nearTrace": true,
-      "dispatch": [
-        "0x006055C7"
-      ],
-      "entries": [
-        {
-          "site": "0x004169A9",
-          "target": "0x00416450",
-          "status": "missing"
-        },
-        {
-          "site": "0x004574EA",
-          "target": "0x0044CD70",
-          "status": "missing"
-        },
-        {
-          "site": "0x0045750B",
-          "target": "0x0044CD70",
-          "status": "missing"
-        },
-        {
-          "site": "0x00457523",
-          "target": "0x0044CD70",
-          "status": "missing"
-        },
-        {
-          "site": "0x00458FE6",
-          "target": "0x00451FC0",
-          "status": "missing"
-        },
-        {
-          "site": "0x0058A3A7",
-          "target": "0x00589900",
-          "status": "missing"
-        },
-        {
-          "site": "0x00599613",
-          "target": "0x00598830",
-          "status": "missing"
-        },
-        {
-          "site": "0x005C9B4B",
-          "target": "0x005C9990",
-          "status": "missing"
-        },
-        {
-          "site": "0x00607CBF",
-          "target": "0x006029F0",
-          "status": "missing"
-        },
-        {
-          "site": "0x00607D1A",
-          "target": "0x006029F0",
-          "status": "missing"
-        },
-        {
-          "site": "0x00607E1A",
-          "target": "0x006029F0",
-          "status": "missing"
-        },
-        {
-          "site": "0x00607E6F",
-          "target": "0x006029F0",
-          "status": "missing"
-        }
-      ]
-    }
-  ],
+  "callbackGroups": [],
   "traceTables": [],
   "traces": [
     "f6e250c396065714ed704695c06bf03bcbcf1b0c23b1cbbcae91dacebaa8f4b7",

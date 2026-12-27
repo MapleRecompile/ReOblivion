@@ -2627,5 +2627,9 @@
   {
     "kind": "sky-texture-replies",
     "evidence": "Two path wrappers and direct calls to 00538D60 pass eight sky texture callbacks as argument 3. The task constructor stores the callback at +24h and slot 2 calls it with the loaded texture at +20h, then pops one argument."
+  },
+  {
+    "kind": "sort-comparators",
+    "evidence": "Continue with two saves sorts by FILETIME at 00451FC0. Sorted insertion 00605590, list sort 008583D0 and array sort 00963EF0 take a comparator at argument 2, 1 and 4 respectively. Each passes two values and pops eight bytes."
   }
 ]
