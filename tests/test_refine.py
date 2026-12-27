@@ -4005,6 +4005,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_scene_delta(self):
+        from tools.analyze.renderer import scene_delta
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='scene-delta')
+        spans=[(0xe482,0xe4d1),(0x46b756,0x46b75f),(0x46b75f,0x46b767),
+               (0x46b767,0x46b76c),(0x46b76c,0x46b772),(0x46b772,0x46b793)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return scene_delta(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x4a90])
+        for at in (0xe4c4,0xe4c8,0x46b760,0x46b763,0x46b769,0x46b774,0x4a99,0x4aa3,0x4abb):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

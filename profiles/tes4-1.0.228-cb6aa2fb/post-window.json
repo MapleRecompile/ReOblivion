@@ -1830,5 +1830,10 @@
     "kind": "visible-nodes",
     "sourceRva": "0x00308969",
     "evidence": "After the sixth plane test, slot 31 visits a ShadowSceneNode, NiNode or triangle geometry. The shadow path brackets its NiNode traversal with the NiAlphaAccumulator begin and end methods."
+  },
+  {
+    "kind": "scene-delta",
+    "sourceRva": "0x0046B761",
+    "evidence": "The startup store at 0040E4C2 supplies the optional cdecl time callback. The scene caller pushes 1, cleans the argument and consumes ST(0) at +0xE0. A missing callback supplies zero."
   }
 ]

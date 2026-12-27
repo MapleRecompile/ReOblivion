@@ -952,3 +952,22 @@ def visible_nodes(image,row,ins):
         ('mov','edx, dword ptr [esi]'),('mov','ecx, esi'),('call','dword ptr [edx + 0x50]')],
         'bad alpha traversal')
     return [0x268b30,0x301340,0x338760,0x338840,0x338b50,0x3415d0,0x3b6b90,0x465e70,0x466700]
+
+
+def scene_delta(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x46b761 and [ins(r) for r in (
+        0xe4c2,0x46b756,0x46b75b,0x46b75d,0x46b75f,site,0x46b767,
+        0x46b76a,0x46b76c,0x46b772,0x46b778)]==[
+        ('mov','dword ptr [0xb4f1a4], 0x404a90'),('mov','eax, dword ptr [0xb4f1a4]'),
+        ('test','eax, eax'),('je','0x86b76c'),('push','1'),('call','dword ptr [0xb4f1a4]'),
+        ('add','esp, 4'),('jmp','0x86b772'),('fld','dword ptr [0xa60f94]'),
+        ('fadd','dword ptr [ebp + 0xe0]'),('fst','dword ptr [ebp + 0xe0]')],
+        'bad scene time dispatch')
+    require([(m,op) for a,n,m,op in image.md.disasm_lite(image.data[0x4a90:0x4ac0],0x404a90)]==[
+        ('mov','al, byte ptr [esp + 4]'),('test','al, al'),('je','0x404aaf'),
+        ('call','0x56c2e0'),('test','al, al'),('jne','0x404aa8'),
+        ('fld','dword ptr [0xad7ee4]'),('ret',''),('fld','dword ptr [0xa60f94]'),('ret',''),
+        ('mov','ecx, 0xad5064'),('call','0x4029e0'),('fmul','dword ptr [0x9eb734]'),('ret','')],
+        'bad scene time callback')
+    return [0x4a90]
