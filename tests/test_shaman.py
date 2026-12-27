@@ -58,3 +58,18 @@ class Shaman(unittest.TestCase):
         route['trail'][0]['rat']=[1400,3040,-870]
         with self.assertRaises(ValueError):
             shaman_summary(valid,dict(stage52=700))
+
+    def test_death_animation_can_end_after_loot_but_kill_must_precede_activation(self):
+        build=sample()
+        rows=build['shaman']['changes']
+        rows.insert(-1,dict(rows[-1],dead=1))
+        rows[-1]['n']=1175
+        self.assertEqual(shaman_summary(build,dict(stage52=700))['dead'],1175)
+        for key,value in [('n',1100),('kills',2)]:
+            altered=deepcopy(build)
+            altered['shaman']['changes'][-2][key]=value
+            with self.assertRaises(ValueError):
+                shaman_summary(altered,dict(stage52=700))
+        rows[-1]['n']=1201
+        with self.assertRaises(ValueError):
+            shaman_summary(build,dict(stage52=700))

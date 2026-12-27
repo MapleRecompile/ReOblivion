@@ -99,8 +99,13 @@ def shaman_summary(build,thief):
     # The rat can wander out of the corridor before the player reaches it.
     # Distinguish an uneventful walk from a fight that never finished.
     if attacks:
+        # The kill is credited on the fatal hit. The dying animation can
+        # finish after the container closes, while walking to the door.
+        killed=next((r['n'] for r in rows if r['dead'] in (1,2) and r['kills']==rows[0]['kills']+1),0)
         require(rows[-1]['dead']==2 and rows[-1]['kills']==rows[0]['kills']+1 and
-                keys[0][0]<attacks[0]<=attacks[-1]<died<route['activate'],
+                all(a['dead']<=b['dead'] for a,b in zip(rows,rows[1:])) and
+                keys[0][0]<attacks[0]<=attacks[-1]<killed<route['activate'] and
+                killed<=died<=route.get('door',{}).get('n',0),
                 'missing corridor rat kill')
     else:
         trail=[p for p in route['trail'] if keys[0][0]<=p['n']<=route['activate']]
