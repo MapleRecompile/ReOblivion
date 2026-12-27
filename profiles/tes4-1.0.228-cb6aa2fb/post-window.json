@@ -1248,6 +1248,11 @@
     "evidence": "Motion case 6 installs table 0xA4BC00. The rigid body stores the returned motion at +0x50 and calls slots +0x54 and +0x58 with adjacent 16-byte vectors."
   },
   {
+    "kind": "trap-contacts",
+    "sourceRva": "0x003A27E4",
+    "evidence": "Stepping under the hanging maces calls 0052C570 through ECX at 007A27E4. The setter at 0052C5F0 installs the global callback in 00B4889C. For layers 14 and 16 the loop selects event 0 or 1 and a 48-byte record. The callee resolves both owners and uses separate event handlers."
+  },
+  {
     "kind": "compound-support",
     "sourceRva": "0x00431D19",
     "evidence": "Cavern load instantiates 00A4DC78 on the stack. Slots 7-11 delegate sphere, support and vertex queries to the children at +10 with stride 8. Triangle children from the section mesh supply three spheres."

@@ -1681,6 +1681,24 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_trap_contacts(self):
+        from tools.analyze.havok import trap_contacts
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text()) if r['kind']=='trap-contacts')
+        spans=[(0x12c5f0,0x12c5fb),(0x3a2782,0x3a27f7)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return trap_contacts(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x12c570])
+        for at in (0x12c5f2,0x12c5f6,0x3a2784,0x3a279f,0x3a27b4,0x3a27b9,0x3a27cb,
+                   0x3a27dd,0x3a27e5,0x3a27e8,0x3a27f2,0x12c578,0x12c585,0x12c5c6,0x12c5da):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_compound_support(self):
         from tools.analyze.havok import compound_support
         image,_,_=pe.load()

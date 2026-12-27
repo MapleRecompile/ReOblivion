@@ -445,3 +445,9 @@ export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
 [主线程停点](../reports/tes4-1.0.228-cb6aa2fb/passage-007ded50-14522e8f8b2e-continue-stop-local.json)出现在哥布林跑动触发区之后。0x007283FC 通过 EBX 的第 32 槽调用，返回地址 0x00728402。实测表 0x00A437A0 属于 NiBSplineCompTransformInterpolator。此前同一调用点已经覆盖 NiTransformInterpolator，但其时间来自关键帧。压缩样条读的是实例偏移 +12 和 +16 两个浮点数。调用方提供成对的 FLT_MAX 和 -FLT_MAX 时返回两个零。
 
 `tests/host/transform_range.mjs` 对压缩变换和压缩浮点两个表分别执行实际 Wasm 方法，检查正常值、两种单侧哨兵、成对哨兵和相邻字保护。四个新增译块令总数达到 415,281。115 份历史报告的 112 个不同停点全部已映射，另有 815 个待审候选、85 个试展开候选和 53 个带调用点的未绑定导入。
+
+### 摆锤的碰撞回调
+
+[主线程停点](../reports/tes4-1.0.228-cb6aa2fb/passage-0052c570-004c1847e686-continue-stop-local.json)发生于通过前两个摆锤附近。0x0052C5F0 把 0x0052C570 写入全局槽 0x00B4889C。0x007A2782 首次读取，0x007A279D 在下一轮重新读取。碰撞层低六位为 14 或 16 时，0x007A27E4 将 48 字节记录的地址及事件号 0 或 1 传入同一回调，返回后调用方清理两个参数。
+
+`tests/host/trap_contacts.mjs` 在实际 Wasm 执行注册和第二条记录的两条分支，验证未解析到碰撞对象时原路返回，并拒绝不匹配的层和事件号。扩展增加 91 个译块，415,372 块版本的 108 项夹具通过，116 份历史记录中的 113 个不同停点均已映射。

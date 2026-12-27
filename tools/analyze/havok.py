@@ -1626,3 +1626,28 @@ def compound_support(image,row,ins):
                 ('movaps',f'xmm0, xmmword ptr [ecx + {off:#x}]') for off in (16,32,48)],
             'invalid triangle sphere delegate')
     return sorted([s-BASE for s in slots]+[0x406540,0x406680])
+
+
+def trap_contacts(image,row,ins):
+    # Contact records at +1bc have a parallel event vector (+1b0). Both
+    # branches pass the record address followed by the event kind to cdecl.
+    require(int(row['sourceRva'],16)==0x3a27e4 and
+            ins(0x12c5f0)==('mov','dword ptr [0xb4889c], 0x52c570') and
+            ins(0x12c5fa)==('ret','') and ins(0x3a2782)==ins(0x3a279d)==('mov','ecx, dword ptr [0xb4889c]') and
+            [ins(a) for a in (0x3a278b,0x3a27af,0x3a27b2,0x3a27b7,0x3a27bc,0x3a27c9,0x3a27cf,0x3a27d0,
+                              0x3a27d2,0x3a27d5,0x3a27da,0x3a27db,0x3a27e1,0x3a27e3,0x3a27e4,0x3a27e6,0x3a27f0)]==[
+                ('je','0x7a27f7'),('and','eax, 0x3f'),('cmp','eax, 0xe'),('cmp','eax, 0x10'),
+                ('mov','eax, dword ptr [esi + 0x1b0]'),('mov','edx, dword ptr [esi + 0x1bc]'),
+                ('push','eax'),('add','edx, ebx'),('push','edx'),('cmp','eax, 1'),('push','eax'),
+                ('mov','eax, dword ptr [esi + 0x1bc]'),('add','eax, ebx'),('push','eax'),('call','ecx'),
+                ('add','esp, 8'),('add','ebx, 0x30')],'bad trap contact dispatch')
+    require(code(image,0x52c572,0x52c58e)==[
+        ('mov','ebp, dword ptr [esp + 0xc]'),('mov','eax, dword ptr [ebp + 0x28]'),
+        ('push','esi'),('push','edi'),('push','eax'),('xor','bl, bl'),('call','0x52b280'),
+        ('mov','ecx, dword ptr [ebp + 0x20]'),('push','ecx'),('mov','esi, eax'),('call','0x52b280')] and
+        code(image,0x52c5b8,0x52c5ca)==[('mov','eax, dword ptr [esp + 0x18]'),('test','eax, eax'),
+        ('jne','0x52c5d4'),('push','0'),('push','edi'),('push','esi'),('push','ebp'),('call','0x52bbc0')] and
+        code(image,0x52c5d4,0x52c5de)==[('mov','eax, dword ptr [ebp + 0x28]'),('push','edi'),
+        ('push','eax'),('call','0x52c010')] and all(code(image,p,p+1)==[('ret','')]
+        for p in (0x52c5d3,0x52c5e4,0x52c5eb)),'bad trap callback')
+    return [0x12c570]
