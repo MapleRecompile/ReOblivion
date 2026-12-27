@@ -1770,5 +1770,10 @@
     "kind": "havok-character-proxy",
     "sourceRva": "0x00354AD1",
     "evidence": "The bhkCharacterProxy constructor installs the main table at +0, a body listener at +8 and phantom listener at +12. Their adjustment thunks share a deleting destructor. The caller constructs two local collectors for slot 2."
+  },
+  {
+    "kind": "havok-proxy-contacts",
+    "sourceRva": "0x00354E7C",
+    "evidence": "Proxy listener array at +0x80 dispatches slot 2. Construction and teardown bind the same six methods to the +0x1f0 subobject."
   }
 ]

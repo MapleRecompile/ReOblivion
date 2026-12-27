@@ -3763,6 +3763,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_proxy_contacts(self):
+        from tools.analyze.havok import proxy_contacts
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-proxy-contacts')
+        spans=[(0x31cfc0,0x31d017),(0x3210f9,0x32113e),(0x354e67,0x354e70),(0x354e70,0x354e7f)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return proxy_contacts(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x319f50,0x319f90,0x31c490,0x31c790,0x31d150,0x31da40])
+        for at in (0x31cffa,0x32110f,0x354e7e,0x63d110,0x31d152,0x319f5e,0x319f9c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

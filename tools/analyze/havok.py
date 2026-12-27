@@ -1092,3 +1092,28 @@ def character_proxy(image,row,ins):
             and code(image,0x754b7c,0x754b7f)==[('lea','ebx, [esi + 0xc]')]
             and code(image,0x7551ab,0x7551ae)==[('ret','8')],'bad proxy listener layout')
     return sorted(methods)
+
+
+def proxy_contacts(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x354e7c and [ins(a) for a in (0x354e67,0x354e70,0x354e76,0x354e79,0x354e7b,site)]==[
+        ('mov','ebx, dword ptr [esi + 0x84]'),('mov','ecx, dword ptr [esi + 0x80]'),
+        ('mov','ecx, dword ptr [ecx + ebx*4]'),('mov','edx, dword ptr [ecx]'),
+        ('push','ebp'),('call','dword ptr [edx + 8]')],'bad proxy contact dispatch')
+    require(ins(0x321109)==('mov','dword ptr [esi + 0x1f0], 0xa3d0fc') and
+            ins(0x31cfdc)==('lea','ebp, [esi + 0x1f0]') and
+            ins(0x31cff7)==('mov','dword ptr [ebp], 0xa3d0fc') and
+            ins(0x3210ff)==('mov','dword ptr [esi + 0x1e0], 0xa3d114'),
+            'bad proxy contact listener layout')
+    slots=(0x71d150,0x71da40,0x719f50,0x719f90,0x71c790,0x71c490)
+    table=0x63d0fc
+    require(inside(RDATA,table,24) and all(inside(TEXT,p-BASE) and
+            word(image.data,table+4*i)==p for i,p in enumerate(slots)) and
+            code(image,slots[0],0x71d15b)==[('sub','ecx, 0x1f0'),('jmp','0x71e8b0')],
+            'bad proxy contact listener methods')
+    for entry in slots[2:4]:
+        require(code(image,entry,entry+15)==[
+            ('mov','eax, dword ptr [esp + 4]'),('mov','edx, dword ptr [eax + 0x28]'),
+            ('mov','eax, dword ptr [edx + 0x1c]'),('and','eax, 0x3f'),('cmp','al, 0x14')],
+            'bad proxy contact filter')
+    return sorted(p-BASE for p in slots)

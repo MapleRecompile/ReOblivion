@@ -33,3 +33,27 @@ for (let i=0;i<2;i++) {
   assert.deepEqual([get(connections+32),get(connections+36),get(connections+48)],[0,first,first]);
 }
 console.log('empty collectors detach both proxy listeners and restore the scratch cursor');
+
+// Slots 2 and 3 on the controller's listener receive one contact record.
+// The upper bits of the collision filter must not affect the layer check.
+const controller=connections+128,listener=controller+0x1f0;
+const record=controller+1024,collidable=record+64,count=listener+0x64;
+bytes.fill(0,controller,collidable+64);
+put(listener,0xa3d0fc);
+put(record+0x28,collidable);
+put(count+4,0x12345678);
+for (const [method,layer,expected] of [
+  [2,0x15,0], [2,0x14,1], [2,0xffffffd4,2], [3,0x13,2],
+  [3,0x54,1], [3,0x14,0], [3,0x14,0]
+]) {
+  put(collidable+0x1c,layer);
+  slot(listener,method,record);
+  assert.equal(get(count),expected);
+  assert.equal(get(count+4),0x12345678);
+}
+// With the flag set the add path adjusts ECX back to the controller.
+// The null backing object at controller+8 returns without updating motion.
+bytes[listener+0x61]=1;
+slot(listener,2,record);
+assert.equal(get(count),1);
+console.log('character contact listener masks layer bits and guards against underflow');
