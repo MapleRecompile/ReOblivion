@@ -44,3 +44,15 @@ class FireDetour(unittest.TestCase):
             with self.subTest(key=key),self.assertRaises(ValueError):
                 log_summary(build)
             obj[key]=old
+
+    def test_chest_loops_match_every_paused_buffer(self):
+        from tools.trace_fire import chest_loops
+        play=dict(n=0,id=1,type='play',loop=True,volume=-500,rate=44100,channels=1,bits=16,
+                  offset=100,frames=5000,active=4000,peak=31000,positionOrigin=dict(method='SetCurrentPosition'))
+        audio=[play,dict(play,id=2),dict(n=12,id=1,type='stop'),dict(n=12,id=2,type='stop'),
+               dict(play,n=35,offset=0),dict(play,id=2,n=35,offset=4200,volume=-10000)]
+        self.assertEqual(chest_loops(audio,12,35),dict(paused=2,resumed=2,audible=1))
+        for fields in [dict(id=3),dict(offset=5000),dict(active=5000),dict(n=36),dict(n=34),
+                       dict(loop=False),dict(positionOrigin={})]:
+            with self.subTest(fields=fields),self.assertRaises(ValueError):
+                chest_loops(audio[:-1]+[dict(audio[-1],**fields)],12,35)

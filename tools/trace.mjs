@@ -129,7 +129,8 @@ if (process.argv.includes('--pit-gear')) {
 }
 const restoreDungeon=process.argv.includes('--restore-dungeon');
 const fromHall=process.argv.includes('--from-hall');
-const fromTripwire=process.argv.includes('--from-tripwire');
+const fromChest=process.argv.includes('--from-chest');
+const fromTripwire=fromChest || process.argv.includes('--from-tripwire');
 const fromCavern=fromTripwire || process.argv.includes('--from-cavern');
 if (fromTripwire && (process.argv.includes('--from-cavern') || process.argv.includes('--sneak-walk')))
   throw Error('incompatible cavern checkpoint');
@@ -138,9 +139,11 @@ if (fromCavern && (!restoreDungeon || fromHall || process.argv.includes('--magic
 if (fromHall && (!restoreDungeon || process.argv.includes('--magic-walk'))) throw Error('expected lower hall Continue');
 const sneakPath=process.argv.includes('--sneak-walk')?JSON.parse(process.env.REOBLIVION_SNEAK_PATH):null;
 const sneak=sneakPath?(await import('./sneak_input.mjs')).sneakWalk(sneakPath.slice(0,10)):null;
-const pushLogs=process.argv.includes('--push-logs');
+const saveChest=process.argv.includes('--save-chest');
+const pushLogs=saveChest || process.argv.includes('--push-logs');
 const detour=pushLogs || process.argv.includes('--fire-walk')?
-  (await import('./fire_input.mjs')).fireWalk(JSON.parse(process.env.REOBLIVION_FIRE_PATH),pushLogs):null;
+  (await import('./fire_input.mjs')).fireWalk(JSON.parse(process.env.REOBLIVION_FIRE_PATH),pushLogs,saveChest):null;
+if (fromChest && (detour || process.argv.includes('--from-tripwire'))) throw Error('conflicting chest checkpoint');
 if (detour && !fromTripwire) throw Error('fire walk requires --from-tripwire');
 if (detour) build.fire=detour.record;
 const saveTripwire=process.argv.includes('--save-tripwire');
@@ -195,7 +198,8 @@ if (dungeon) {
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  detour,trapState:fromTripwire?(await import('./tripwire_input.mjs')).trapState:undefined,
+  chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
+  detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
   escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');

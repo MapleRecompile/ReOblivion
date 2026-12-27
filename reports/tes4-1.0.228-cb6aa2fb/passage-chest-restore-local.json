@@ -1,0 +1,107 @@
+{
+  "mode": "Node, simulated display, Natural Caverns Continue, 1.0.228",
+  "sourceWasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "quicksaveReadBytes": 701544,
+  "unchangedFiles": 4,
+  "sampledFrames": 100,
+  "maxPositionDelta": 0.13769,
+  "state": {
+    "n": 100,
+    "id": "0x380bd",
+    "back": "0x2485c",
+    "player": [
+      4538.169921875,
+      1430.467041015625,
+      -482.47802734375
+    ],
+    "mq": 82,
+    "cg": 30,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52,
+      76,
+      80,
+      82
+    ],
+    "kills": 14,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      }
+    ],
+    "chest": {
+      "source": 0,
+      "count": 3,
+      "rolling": 2,
+      "destroyed": true,
+      "runners": [
+        2,
+        2
+      ]
+    }
+  },
+  "audibleLoopStarts": 11,
+  "musicPackets": 22,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2209,
+    "samplePages": 2,
+    "peakPages": 1,
+    "peakAt": 47,
+    "peak60Pages": 2,
+    "peak60Start": 13,
+    "zeroDemandIntervals": 98
+  },
+  "reopened": {
+    "revisions": [
+      3,
+      7
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2756958,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

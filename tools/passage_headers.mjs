@@ -32,7 +32,7 @@ function header(bytes,masters,place) {
   return {days,ticks};
 }
 
-export function passageHeaders(files,plan,dungeon=false,hall=false,cavern=false,patrol=false,tripwire=false) {
+export function passageHeaders(files,plan,dungeon=false,hall=false,cavern=false,patrol=false,tripwire=false,chest=false) {
   const masters=plan.ordered.map(p=>p.key);
   const order=tripwire?['autosave.bak','quicksave.bak','autosave.ess','quicksave.ess']:
     patrol?['autosave.bak','quicksave.bak','quicksave.ess','autosave.ess']:
@@ -42,7 +42,7 @@ export function passageHeaders(files,plan,dungeon=false,hall=false,cavern=false,
   const timeline=order.map(leaf=>{
     const current=leaf==='quicksave.ess';
     const underground=dungeon && (current || hall && leaf==='quicksave.bak');
-    const natural=tripwire?leaf!=='autosave.bak':cavern && current || patrol && leaf==='autosave.ess';
+    const natural=tripwire || chest?leaf!=='autosave.bak':cavern && current || patrol && leaf==='autosave.ess';
     return header(files[leaf],masters,natural?'Natural Caverns':
       underground?'Imperial Substructure':'Imperial Prison');
   });

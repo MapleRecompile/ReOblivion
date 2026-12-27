@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {bytes as guest,v as view,put,dest as player,invoke} from './stream_fixture.mjs';
-import {cellReference,playerItemCount,questForm,doorOpenBit,completedStages,pitActors,playerEquipped,baseWeapon,baseKey} from '../../tools/player_items.mjs';
+import {cellReference,playerItemCount,questForm,doorOpenBit,completedStages,pitActors,playerEquipped,baseWeapon,baseKey,chestPotion} from '../../tools/player_items.mjs';
 
 const rt={guest,view};
 const base=player+2048,item=base+512,other=item+128,entry=other+128;
@@ -152,3 +152,37 @@ for (const bits of [0,4,8,16,24,32,255]) for (const index of [0,1]) {
     assert.equal(playerEquipped(rt,query),!!invoke(changes,0x47f5e0,query,0));
 }
 console.log('weapon lookup and worn instances matched the guest GetEquipped helper');
+
+const box=instance+256,boxBase=box+256;
+guest.fill(0,box,boxBase+256);
+put(box,0xa302ac);
+put(box+28,boxBase);
+put(boxBase+0x2c,entry);
+put(boxBase+0x4c,0);
+put(entry,3);
+put(base+0x4c,0);
+guest[player+0x4f]=0;
+guest[boxBase+4]=0x17;
+put(item+12,0x9310);
+guest[item+4]=0x28;
+put(changes+4,box);
+put(box+0x48,extra);
+guest[box+0x4f]=4;
+for (const n of [0,-1,-3,2]) {
+  put(delta+4,n);
+  const count=invoke(changes,0x4819a0,item)|0;
+  assert.equal(count,3+n);
+  assert.deepEqual(chestPotion(rt,box,0x9310),{source:count,count:0});
+}
+put(changes+4,player);
+assert.throws(()=>chestPotion(rt,box,0x9310),/changes/);
+guest[box+0x4f]=0;
+guest[player+0x4f]=4;
+put(delta+4,3);
+assert.deepEqual(chestPotion(rt,box,0x9310),{source:3,count:3});
+assert.throws(()=>chestPotion(rt,box,0x9311),/missing chest potion/);
+guest[item+4]=0x27;
+assert.throws(()=>chestPotion(rt,box,0x9310),/missing chest potion/);
+guest[boxBase+4]=0x23;
+assert.throws(()=>chestPotion(rt,box,0x9310),/invalid chest base/);
+console.log('chest contents and delta counts matched the guest GetItemCount helper');

@@ -38,11 +38,15 @@ def patrol_rotations(before,b,swap):
 
 
 def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False,
-                    save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False):
+                    save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False,save_chest=False,from_chest=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
             number(b['quest']['activeForm'])==0x1e723,'dungeon Continue incomplete')
+    require(not save_chest or push_logs,'missing log approach')
+    if from_chest:
+        require(not (from_tripwire or fire),'conflicting chest checkpoint')
+        from_tripwire=True
     require(not push_logs or fire,'missing fire route')
     require(not fire or from_tripwire,'invalid fire restore mode')
     if from_tripwire:
@@ -50,9 +54,14 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
         from_cavern=True
     require(not from_cavern or not (magic or zombie or hall or save_hall or from_hall or cavern),
             'invalid cavern restore mode')
-    revision=[3,6] if from_tripwire else [2,5 if from_cavern else 4 if from_hall else 3]
+    revision=[3,7] if from_chest else [3,6] if from_tripwire else [2,5 if from_cavern else 4 if from_hall else 3]
     require((not save_tripwire or tripwire) and (not tripwire or sneak),'wrong patrol checkpoint')
-    if sneak:
+    if save_chest:
+        require(b['passage']['polls']==2 and b['saveProbe']==dict(before=[3,6],after=[3,7],recovered=0)
+                and b['saveStats']['files']==4 and b['fire'].get('save',{}).get('down')==2105,
+                'missing health chest save')
+        read=verify_rotation(before,b,b['quest']['controlsAt']+2105,quick=True)
+    elif sneak:
         require(from_cavern and not save_cavern and b['passage']['polls']==(2 if save_tripwire else 0) and
                 b['saveProbe']==dict(before=[2,5],after=[3,6 if save_tripwire else 5],recovered=0) and
                 b['saveStats']['files']==4,'missing patrol autosave')
@@ -72,10 +81,10 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
                 b['saveDigests']==before['saveDigests'] and not b.get('saveRotation') and
                 not b['passage']['polls'],'dungeon Continue modified saves')
         read=check_reads(b['saveIO'],b['saveOpens'],slots(before)[True],True)
-    expected=before['tripwire' if from_tripwire else 'cavern' if from_cavern else 'zombie' if from_hall else 'dungeon']['save']['samples'][0]
+    expected=before['fire' if from_chest else 'tripwire' if from_tripwire else 'cavern' if from_cavern else 'zombie' if from_hall else 'dungeon']['save']['samples'][0]
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
-    duration=2100 if push_logs else 1050 if fire else 4650 if save_tripwire or save_cavern else 4500 if tripwire or cavern else 1100 if sneak else 4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
+    duration=2250 if save_chest else 2100 if push_logs else 1050 if fire else 4650 if save_tripwire or save_cavern else 4500 if tripwire or cavern else 1100 if sneak else 4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
     require([r['n'] for r in rows]==[0,25,100] and
             [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=82 if from_tripwire else 76 if from_cavern else expected['mq'] if from_hall else 52)]
             and b['passage']['frames'][-1]['n']==duration,'missing dungeon observations')
@@ -85,7 +94,12 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
                 number(row['id'])==(0x380bd if from_cavern else 0x22ff6) and number(row['back'])==0x2485c and
                 1004 in row['menus'] and not {1001,1007,1008,1009,1011}.intersection(row['menus']),
                 'dungeon state mismatch')
-        if from_tripwire:
+        if from_chest:
+            state=row['chest']
+            require(row['mq']==82 and state==expected['chest'] and state['count']>=3 and state['source']==0 and
+                    state['runners']==[2,2] and state['rolling']==2 and state['destroyed'] and
+                    math.dist(row['player'],[4645,1510,-464])<165,'invalid chest restore')
+        elif from_tripwire:
             require(row['mq']==82 and {76,80,82}.issubset(row['stages']) and
                     all(row[k]==expected[k] for k in ('dead','scripts')) and
                     number(row['wire'])&0x2000 and math.dist(row['player'],[2085,1654,-292])<100,

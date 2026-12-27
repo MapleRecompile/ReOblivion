@@ -30,11 +30,17 @@ def fire_path(image,*,push=False):
     return [[i,*map(round,grid[0][i])] for i in ids]
 
 
-def crossing(leg,path,*,push=False):
+def crossing(leg,path,*,push=False,save=False):
     rows,keys,steps=leg['trail'],leg['keys'],leg['reached']
-    end=2100 if push else 1050
+    end=2250 if save else 2100 if push else 1050
+    chest=leg.get('chest',{})
+    if save:
+        require(chest.get('opened') and chest.get('closed') and chest['opened']<chest['closed'],
+                'missing health chest interface')
+    def visible(row):
+        return row['hud'] or save and chest['opened']<=row['n']<chest['closed']
     require([r['n'] for r in rows]==list(range(100,end+1)) and
-            all(number(r['id'])==0x380bd and r['cg']==30 and r['mq']==82 and r['hud']
+            all(number(r['id'])==0x380bd and r['cg']==30 and r['mq']==82 and visible(r)
                 and r['dead']==r['fire']==0 and (push or r['rolling']==0) for r in rows),'interrupted fire detour')
     pos=[(r['x'],r['y'],r['z']) for r in rows]
     require(all(not intersects(a,b,FIRE) for a,b in zip(pos,pos[1:])),'fire exclusion crossed')
@@ -47,7 +53,8 @@ def crossing(leg,path,*,push=False):
             all(s['node']==node and 100<=s['n']<end-50 and
                 math.dist(pos[s['n']-100][:2],(x,y))<32 and abs(pos[s['n']-100][2]-z)<65
                 for s,(node,x,y,z) in zip(steps,path[1:])) and
-            all(math.dist(point,path[-1][1:])<80 for point in pos[-50:]),'missed fire detour waypoint')
+            all(math.dist(point,(4645,1510,-464))<165 if save else math.dist(point,path[-1][1:])<80
+                for point in pos[-50:]),'missed fire detour waypoint')
     return dict(reached=steps,walkPolls=leg['polls'],samples=len(rows),fireActivated=False,logsTriggered=bool(rows[-1]['rolling']),
                 minimumSampleDistance=round(min(math.dist(p,FIRE[:3]) for p in pos),2),
                 exclusionRadius=FIRE[-1],finalPosition=[round(v,2) for v in pos[-1]])
@@ -107,30 +114,121 @@ def log_summary(build):
                 effect=effect,completedOneShots=plays,deathVoices=voices)
 
 
-def check(saved,current,path,work,*,push=False):
-    report=dungeon_restore(saved,current,from_tripwire=True,fire=True,push_logs=push)
-    report['detour']=crossing(current['build']['fire'],path,push=push)
+def chest_loops(audio,opened,closed):
+    playing={}
+    paused={}
+    for event in audio:
+        if event['n']>closed:
+            break
+        key=event['id']
+        if event['type']=='play':
+            playing[key]=event
+        elif event['type'] in ('stop','dispose','ended'):
+            prior=playing.pop(key,None)
+            if event['n']==opened and event['type']=='stop' and prior and prior['loop']:
+                paused[key]=prior
+    require(paused,'no paused chest ambience')
+    audible=0
+    for key,prior in paused.items():
+        resumed=playing.get(key)
+        require(resumed and resumed['n']==closed and resumed['loop'] and
+                all(resumed[k]==prior[k] for k in ('rate','channels','bits','frames','active','peak')) and
+                0<=number(resumed['offset'])<number(prior['frames']) and
+                resumed.get('positionOrigin',{}).get('method')=='SetCurrentPosition',
+                'lost or changed chest ambience')
+        if resumed['volume']>-10000 and number(resumed['active'])>0:
+            audible+=1
+    require(audible,'silent chest ambience')
+    return dict(paused=len(paused),resumed=len(paused),audible=audible)
+
+
+def chest_summary(build):
+    from tools.trace_passage import slots, gear_sound
+    leg=build['fire']
+    chest=leg['chest']
+    down,opened,closed=chest.get('down'),chest.get('opened'),chest.get('closed')
+    # Opening a container can poll DirectInput a second time within one Present.
+    polls=chest['space']
+    require(down and leg['reached'][-1]['n']<down and chest['aim'] and chest['aim'][-1]['n']==down and
+            number(chest['aim'][-1]['target'])==0x51d72 and 0<chest['aim'][-1]['range']<142 and
+            polls==sorted(polls) and set(polls)=={down,down+1} and chest.get('up')==down+2,'wrong chest input')
+    probe=chest.get('probe',{})
+    click=chest.get('click')
+    require(opened and click and closed and down<opened<=click-16<click<closed<2105 and
+            number(probe['actor'])==0x51d72 and probe['direction'] and chest['button']==32,
+            'wrong chest transfer')
+    changes=chest['changes']
+    before=changes[0]['count']
+    require(changes[0]['n']<=down and all(a['n']<b['n'] for a,b in zip(changes,changes[1:])) and
+            any(r['n']==opened and 1008 in r['menus'] for r in changes) and
+            any(r['n']==closed and 1008 not in r['menus'] for r in changes) and
+            all((r['source'],r['count'])==((3,before) if r['n']<=click else (0,before+3))
+                for r in changes),'wrong potion counts')
+    save=leg['save']
+    rows=save['samples']
+    require((save['down'],save['up'])==(2105,2107) and [r['n'] for r in rows]==[2105,2150,2250] and
+            all(r['chest']==dict(rolling=2,destroyed=True,runners=[2,2],source=0,count=before+3)
+                and number(r['id'])==0x380bd and r['mq']==82 and r['cg']==30 and
+                r['kills']==leg['logs']['changes'][-1]['kills'] and
+                math.dist(r['player'],rows[0]['player'])<2 and 1004 in r['menus'] and 1008 not in r['menus']
+                for r in rows),'wrong chest checkpoint')
+    audio=build['playerResult']['gate']['audio']
+    effects=[gear_sound(audio,down,opened+2,(46491,43768,18550)),
+             gear_sound(audio,click,closed+1,(43705,42911,30512))]
+    require(all(e.get('naturalEnd') for e in effects),'incomplete chest sounds')
+    # This wall-time span is between two observed audio events. It includes
+    # any delay in opening the UI and is not a GPU or a network measurement.
+    play=next(e for e in audio if e['type']=='play' and e['n']==effects[0]['n'] and number(e['frames'])==46491)
+    pause=next(e for e in audio if e['type']=='stop' and e['n']==opened)
+    elapsed=pause['ms']-play['ms']
+    intervals=build['pageReuse']['firstUse']['intervals'][-2250:]
+    return dict(effects=effects,ambience=chest_loops(audio,opened,closed),spacePolls=polls,
+                openSoundToFirstStopMs=round(elapsed,2),pagesUntilMenu=sum(intervals[down:opened]),
+                down=down,up=chest['up'],opened=opened,clicked=click,closed=closed,button=32,
+                ref='0x00051D72',potion='0x00009310',before=before,after=before+3,source=0,
+                save=dict(down=save['down'],up=save['up'],bytes=slots(build)[True],state=rows[0]))
+
+
+def check(saved,current,path,work,*,push=False,save=False):
+    report=dungeon_restore(saved,current,from_tripwire=True,fire=True,push_logs=push,save_chest=save)
+    report['detour']=crossing(current['build']['fire'],path,push=push,save=save)
     if push:
         report['logs']=log_summary(current['build'])
-    report['reopened']=reopen(work,saved)
+    if save:
+        report['chest']=chest_summary(current['build'])
+    report['reopened']=reopen(work,current if save else saved)
     return report
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--from-wasm',help='SHA-256 of the sixth F5 build')
+    parser.add_argument('--from-wasm',help='SHA-256 of the source checkpoint build')
     parser.add_argument('--push-logs',action='store_true',help='push the log pile and descend to the chests')
+    parser.add_argument('--save-chest',action='store_true',help='push logs, loot healing chest and press F5')
+    parser.add_argument('--cache-checkpoint',action='store_true',help='retain verified seventh F5 privately')
+    parser.add_argument('--from-chest',action='store_true',help='Continue from the seventh F5')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
-    path=fire_path(os.environ['REOBLIVION_IMAGE'],push=args.push_logs)
+    push=args.push_logs or args.save_chest
+    require(not args.cache_checkpoint or args.save_chest,'cache requires --save-chest')
+    require(not (push and args.from_chest),'cannot push the logs from the bottom of the ramp')
+    path=None if args.from_chest else fire_path(os.environ['REOBLIVION_IMAGE'],push=push)
     key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
     with TemporaryDirectory(prefix='reoblivion-fire-') as work:
-        saved=dungeon_checkpoint(ROOT/'build/passage-cache',work,key,tripwire=True)
-        current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_tripwire=True,fire=path,push_logs=args.push_logs)
-        report=check(saved,current,path,work,push=args.push_logs)
+        folder=ROOT/'build/passage-cache'
+        saved=dungeon_checkpoint(folder,work,key,tripwire=not args.from_chest,chest=args.from_chest)
+        current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_tripwire=not args.from_chest,
+                    fire=path,push_logs=push,save_chest=args.save_chest,from_chest=args.from_chest)
+        if args.from_chest:
+            report=dungeon_restore(saved,current,from_chest=True)
+            report['reopened']=reopen(work,saved)
+        else:
+            report=check(saved,current,path,work,push=push,save=args.save_chest)
+        if args.cache_checkpoint:
+            dungeon_checkpoint(folder,work,current['build']['wasmSha256'],current,chest=True)
     if args.report:
-        name='logs' if args.push_logs else 'fire'
+        name='chest-restore' if args.from_chest else 'chest-save' if args.save_chest else 'logs' if push else 'fire'
         (REPORT/f'passage-{name}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
 

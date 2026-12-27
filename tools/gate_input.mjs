@@ -42,7 +42,7 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,trapState,detour,cavern,sneak,magic}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,trapState,chestState,detour,cavern,sneak,magic}={}) {
   const resumed=passage && !dialogue;
   const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,
     !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,fromHall,fromCavern,fromTripwire,detour,cavern,sneak,magic}):null;
@@ -88,7 +88,10 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     if ((!resumed && elapsed<72) || !r.handled || r.eax!==0 || !r.symbol?.endsWith('.GetDeviceState') ||
         view.getUint32(r.esp+8,true)!==256) return;
     const keyboard=view.getUint32(r.esp+12,true);
-    if (detour?.record.logs && guest[keyboard+57]&128) detour.record.logs.space.push(elapsed);
+    if (detour?.record.logs && guest[keyboard+57]&128) {
+      const action=detour.record.chest?.down?detour.record.chest:detour.record.logs;
+      action.space.push(elapsed);
+    }
     if (guest[keyboard+17]&128) {
       if (detour) detour.record.polls++;
       else if (sneak?.tripwire && elapsed>sneak.duration) sneak.tripwire.record.polls++;
@@ -127,7 +130,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       if (!n) end=checkpoint.begin(0);
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
       if (detour && n>=100) {
-        detour.present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus});
+        detour.present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main});
         if (n%50===0) progress?.({n,x,y,z,cg,mq,menus,node:detour.record.reached.at(-1)?.node,
           fire:detour.record.trail.at(-1)?.fire,logs:detour.record.logs?.changes.at(-1)});
       }
@@ -149,7 +152,8 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       }
       if (n===0 || n===25 || n===100) {
         const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus},fromCavern);
-        if (fromTripwire) {
+        if (chestState) sample.chest=chestState(rt);
+        else if (fromTripwire) {
           const {actors,wire,scripts}=trapState(rt,{x,y,z});
           Object.assign(sample,{dead:actors.map(a=>a.dead),wire,scripts});
         }

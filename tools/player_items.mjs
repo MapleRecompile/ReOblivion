@@ -41,10 +41,30 @@ export function playerItemCount(rt,item) {
 }
 
 export function actorItemCount({guest,view},actor,item) {
-  const word=p=>view.getUint32(p,true),signed=p=>view.getInt32(p,true);
+  const word=p=>view.getUint32(p,true);
   const base=actor && word(actor+0x1c);
   if (!item || !base || ![0x23,0x24].includes(guest[base+4])) throw Error('invalid player container');
-  const row=find(view,base+0x44+8,node=>word(node) && word(word(node)+4)===item);
+  return countItem({guest,view},actor,item,base+0x4c);
+}
+
+// 004CD4D0 selects TESContainer at +24h on CONT, +44h on actors.
+// The list head is another 8 bytes into TESContainer. ALCH is type 28h.
+export function chestPotion({guest,view},ref,id) {
+  const word=p=>view.getUint32(p,true),base=ref && word(ref+0x1c);
+  if (!base || guest[base+4]!==0x17) throw Error('invalid chest base');
+  const list=base+0x2c;
+  const row=find(view,list,node=>{
+    const form=word(node) && word(word(node)+4);
+    return form && guest[form+4]===0x28 && word(form+12)===id;
+  });
+  if (!row) throw Error('missing chest potion');
+  const item=word(word(row)+4);
+  return {source:countItem({guest,view},ref,item,list),count:playerItemCount({guest,view},item)};
+}
+
+function countItem({guest,view},actor,item,list) {
+  const word=p=>view.getUint32(p,true),signed=p=>view.getInt32(p,true);
+  const row=find(view,list,node=>word(node) && word(word(node)+4)===item);
   const count=row?Math.abs(signed(word(row))):0;
   const entry=changedItem({guest,view},actor,item);
   if (!entry) return count;

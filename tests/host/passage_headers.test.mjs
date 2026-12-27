@@ -95,3 +95,14 @@ test('a sixth F5 follows the patrol autosave, retaining the cavern entrance as b
   files['quicksave.bak']=save(8,'Natural Caverns');
   assert.throws(check,/progression/);
 });
+
+test('seventh quicksave follows both the patrol autosave and sixth quicksave',()=>{
+  const files={'autosave.bak':save(3),'quicksave.bak':save(9,'Natural Caverns'),
+    'quicksave.ess':save(10,'Natural Caverns'),'autosave.ess':save(8,'Natural Caverns')};
+  const check=()=>passageHeaders(files,plan,true,true,false,false,false,true);
+  assert.equal(check().verifiedHeaders,4);
+  files['quicksave.bak']=save(7,'Natural Caverns');
+  assert.throws(check,/progression/);
+  files['quicksave.bak']=save(9,'Imperial Substructure');
+  assert.throws(check,/location/);
+});

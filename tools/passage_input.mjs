@@ -34,7 +34,7 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
   function summary(n) {
     const {start,polls,frames}=record;
     const anchor=frames.find(row=>row.n===start+(resumed?0:4));
-    if (n!==start+duration || polls!==(!resumed || check?.down || save?.down || cavern?.record.save?.down || sneak?.tripwire?.record.save?.down || magic?.zombie?.record.save?.down?2:0) ||
+    if (n!==start+duration || polls!==(!resumed || check?.down || save?.down || detour?.record.save?.down || cavern?.record.save?.down || sneak?.tripwire?.record.save?.down || magic?.zombie?.record.save?.down?2:0) ||
         !anchor || (restoreDungeon?(anchor.cg!==30 || (fromCavern?anchor.mq!==(fromTripwire?82:76):!(anchor.mq===52 || fromHall && anchor.mq===72))):
           !restore && (anchor.cg!==19 || anchor.mq!==10 || anchor.open)) ||
         !anchor.menus.includes(1004) || anchor.menus.includes(1009))

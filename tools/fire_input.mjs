@@ -1,16 +1,18 @@
 import {cellReference} from './player_items.mjs';
 import {scriptState} from './tripwire_input.mjs';
+import {lootChest} from './chest_input.mjs';
 import {activationTarget} from './inventory_input.mjs';
 
-export function fireWalk(path,push=false) {
+export function fireWalk(path,push=false,save=false) {
   if (path.length!==(push?15:7) || path[0][0]!==11 || path[6][0]!==65 ||
       (push && (path[8][0]!==69 || path.at(-1)[0]!==79)) ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('invalid fire path');
-  const record={trail:[],keys:[],reached:[],polls:0},duration=push?2100:1050;
+  const record={trail:[],keys:[],reached:[],polls:0},duration=save?2250:push?2100:1050;
+  if (save) record.chest={aim:[],changes:[],space:[]};
   const log=push?record.logs={changes:[],space:[],aim:[],positions:[]}:null;
   let last;
   let walking=false;
-  function present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus}) {
+  function present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main}) {
     const word=p=>rt.view.getUint32(p,true);
     const player=word(0xad51d4),cell=word(player+0x40),id=cell && word(cell+12);
     const flame=cellReference(rt,0x486cf),logs=cellReference(rt,0x3b49e);
@@ -43,6 +45,8 @@ export function fireWalk(path,push=false) {
         rt.receiveInput({type:'keyup',code:'Space'});
       }
     }
+    if (save && record.reached.at(-1)?.node===79 && !dead && id===0x380bd)
+      return lootChest(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main},record,walk);
     if (!hud || dead || id!==0x380bd || n>=duration-50) return walk(false);
     if (n%3) return;
     let goal=path[record.reached.length+1];

@@ -51,7 +51,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,from_chest=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -62,14 +62,18 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     require(not breach or restore_gear,'breach walk requires restored gear')
     env=dict(os.environ,REOBLIVION_SAVE_PROBE=work)
     require(not from_cavern or (restore_dungeon and not from_hall and not magic),'wrong cavern checkpoint mode')
+    if from_chest:
+        require(not from_tripwire and fire is None,'conflicting chest checkpoint')
+        from_tripwire=True
     if from_tripwire:
         require(restore_dungeon and not (from_cavern or from_hall or magic or sneak),
                 'wrong tripwire checkpoint mode')
-        cmd.append('--from-tripwire')
+        cmd.append('--from-chest' if from_chest else '--from-tripwire')
+    require(not save_chest or push_logs,'chest requires log route')
     require(not push_logs or fire is not None,'logs require fire detour')
     if fire is not None:
         require(from_tripwire,'fire walk requires tripwire checkpoint')
-        cmd.append('--push-logs' if push_logs else '--fire-walk')
+        cmd.append('--save-chest' if save_chest else '--push-logs' if push_logs else '--fire-walk')
         env['REOBLIVION_FIRE_PATH']=json.dumps(fire)
     if tripwire or save_tripwire:
         require(sneak is not None,'tripwire requires patrol approach')
@@ -149,7 +153,8 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
 def check_reopen(build,stored):
     revisions=sorted(build['saveProbe']['after'])
     probe=stored['probe']
-    wire=bool(build.get('tripwire',{}).get('save',{}).get('down'))
+    chest=bool(build.get('fire',{}).get('save',{}).get('down'))
+    wire=chest or bool(build.get('tripwire',{}).get('save',{}).get('down'))
     patrol=wire or bool(build.get('sneak',{}).get('down'))
     cavern=patrol or bool(build.get('cavern',{}).get('save',{}).get('down'))
     hall=cavern or bool(build.get('zombie',{}).get('save',{}).get('down'))
@@ -158,7 +163,7 @@ def check_reopen(build,stored):
     names={'autosave.ess','quicksave.ess','autosave.bak'}
     if gear:
         names.add('quicksave.bak')
-    require(revisions==([3,6] if wire else [3,5] if patrol else [2,5] if cavern else [2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
+    require(revisions==([3,7] if chest else [3,6] if wire else [3,5] if patrol else [2,5] if cavern else [2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
             probe['before']==probe['after'] and not probe['recovered'],'wrong persisted generations')
     require(stored['visible']==['autosave.ess','quicksave.ess'] and
             stored['stats']==dict(files=len(names),used=number(build['saveStats']['used']),writers=0),
