@@ -2178,13 +2178,15 @@ class Evidence(unittest.TestCase):
                  if r['kind']=='path-sampling')
         spans=[(0x37b99b,0x37b9d6),(0x37c2fd,0x37c319),
                *((p-11,p+62) for p in (0x2ed087,0x2ea837,0x2ee1a7,0x2f0137)),
-               *((p,p+47) for p in (0x2ed010,0x2ea7c0,0x2edf60,0x2f00c0))]
+               *((p,p+57) for p in (0x2ed010,0x2ea7c0,0x2edf60,0x2f00c0))]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return path_sampling(im,row,original_instructions(im,starts,mapping))
-        self.assertEqual(verify(image),[0x2e9e60,0x2ea0b0,0x2ecd10,0x2ed660,0x2edb70,0x2efd60,0x4155c0])
-        for at in (0x37b99d,0x37b9c8,0x37c308,0x37c315,0x2ea82d,0x2ea7eb,0x2edf77,0x2f00eb):
+        self.assertEqual(verify(image),[0x2e9610,0x2e9e60,0x2e9f00,0x2ea0b0,0x2ecd10,
+                                        0x2ed660,0x2ed700,0x2edb70,0x2efd60,0x4155c0])
+        for at in (0x37b99d,0x37b9c8,0x37c308,0x37c315,0x2ea82d,0x2ea7eb,0x2edf77,0x2f00eb,
+                   0x2e9975,0x2e9996,0x2ea7f5,0x2edf95):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):

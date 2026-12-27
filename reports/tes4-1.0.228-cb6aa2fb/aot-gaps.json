@@ -1,8 +1,8 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "68724ff0d7f2df538a74339086da8d10fd88b31d2f54e47e8d738e25dd21d2a9",
+  "sourceMapSha256": "e784603c7d32439e69118be41796c3bd66a78e573475a67d78f29e20ffb9c9df",
   "totals": {
-    "blocks": 414555,
+    "blocks": 414558,
     "directEdgeGaps": 0,
     "indirectSites": 30239,
     "traps": 10,
@@ -19,9 +19,9 @@
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 106,
-      "targets": 103,
-      "mapped": 103
+      "reports": 107,
+      "targets": 104,
+      "mapped": 104
     },
     "switchPreflight": {},
     "virtualPreflight": {
@@ -203,6 +203,13 @@
       "status": "mapped",
       "reports": [
         "cube-failure-local.json"
+      ]
+    },
+    {
+      "target": "0x006E9F00",
+      "status": "mapped",
+      "reports": [
+        "passage-006e9f00-1374a0e866f1-continue-stop-local.json"
       ]
     },
     {
@@ -769,7 +776,7 @@
       ]
     }
   ],
-  "wasmSha256": "1374a0e866f1321defb7ee83219f32dbf152b14b4b3ca0800052798aa3127f3d",
+  "wasmSha256": "db706c43d6e83db88f355509b67c406e5cf65ea16e3dd4d797a84d9db59f6917",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -854,6 +861,7 @@
     "c4a19152824a08c6ad4e7b129d9149e1d4117d0ca8a32899280e30dac4db76c5",
     "6e55de96e913db9d95401d7f621515604cf520da4e38732d72ecaa8a78a593ff",
     "e92590729e05b43b1a66c5e1259fec6cf71c78316f7beff12122037023097f8f",
+    "1374a0e866f1321defb7ee83219f32dbf152b14b4b3ca0800052798aa3127f3d",
     "7f225b1d11b3215175c4084ec83c59dc1acb1de76eba462f04eab0ea0f5f9a2c",
     "7f225b1d11b3215175c4084ec83c59dc1acb1de76eba462f04eab0ea0f5f9a2c",
     "bb7ea311bee28929a33cdbace23df202eea5ba7eb9df00e40b11a76f4eaf662e",

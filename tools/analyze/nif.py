@@ -1074,20 +1074,31 @@ def path_sampling(image,row,ins):
             ins(0x37c312)==('call','dword ptr [esp + 0x1c]') and
             ins(0x37c316)==('fstp','dword ptr [esi + 0x34]'),'bad path scalar dispatch')
     entries=set()
-    for key,site,helper,derivative,scalar in (
-            (1,0x2ed087,0x2ed010,0x6ecd10,0x8155c0),
-            (2,0x2ea837,0x2ea7c0,0x6e9e60,0x6ea0b0),
-            (3,0x2ee1a7,0x2edf60,0x6ed660,0x6edb70),
-            (5,0x2f0137,0x2f00c0,0x6efd60,0x8155c0)):
+    # Curvature uses both derivatives of the same segment. ESI is
+    # preserved over the first call. The second output follows the first.
+    ops={pc:(op,args) for pc,_,op,args in image.md.disasm_lite(image.data[0x2e9960:0x2e9997],0x6e9960)}
+    require(ops.get(0x6e9963)==('mov','eax, dword ptr [esp + 0x40]') and
+            ops.get(0x6e9972)==('mov','esi, dword ptr [eax*4 + 0xb4a570]') and
+            [ops.get(pc) for pc in (0x6e997e,0x6e9982,0x6e9983,0x6e9984,0x6e9985,0x6e9986,
+                                    0x6e998d,0x6e9991,0x6e9992,0x6e9993,0x6e9994,0x6e9995)]==[
+                ('lea','ecx, [esp + 0x10]'),('push','ecx'),('push','edi'),('push','ebx'),('push','ebp'),
+                ('call','dword ptr [eax*4 + 0xb4a158]'),('lea','edx, [esp + 0x2c]'),('push','edx'),
+                ('push','edi'),('push','ebx'),('push','ebp'),('call','esi')],'bad curvature dispatch')
+    for key,site,helper,derivative,scalar,second in (
+            (1,0x2ed087,0x2ed010,0x6ecd10,0x8155c0,0x6e9610),
+            (2,0x2ea837,0x2ea7c0,0x6e9e60,0x6ea0b0,0x6e9f00),
+            (3,0x2ee1a7,0x2edf60,0x6ed660,0x6edb70,0x6ed700),
+            (5,0x2f0137,0x2f00c0,0x6efd60,0x8155c0,0x6e9610)):
         require(ins(site-11)==('push',str(key)) and ins(site-9)==('push','1') and
                 ins(site+57)==('call',hex(BASE+helper)) and
                 ins(helper+8)==('lea','eax, [eax + eax*2]') and
                 ins(helper+11)==('lea','eax, [ecx + eax*2]') and
                 ins(helper+14)==('shl','eax, 2') and
                 ins(helper+17)==('mov',f'dword ptr [eax + 0xb4a020], {scalar:#x}') and
-                ins(helper+37)==('mov',f'dword ptr [eax + 0xb4a140], {derivative:#x}'),
+                ins(helper+37)==('mov',f'dword ptr [eax + 0xb4a140], {derivative:#x}') and
+                ins(helper+47)==('mov',f'dword ptr [eax + 0xb4a558], {second:#x}'),
                 'bad path table registration')
-        entries.update((derivative-BASE,scalar-BASE))
+        entries.update((derivative-BASE,scalar-BASE,second-BASE))
     return sorted(entries)
 
 
