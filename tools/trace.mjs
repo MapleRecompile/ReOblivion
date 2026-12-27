@@ -93,10 +93,11 @@ const inventory=process.argv.includes('--trace-inventory')?(await import('./inve
 const perspective=process.argv.includes('--trace-perspective')?(await import('./perspective_input.mjs')).perspectiveRoute():null;
 const contact=process.argv.includes('--trace-contact')?(await import('./contact_input.mjs')).contactRoute():null;
 const pickup=process.argv.includes('--trace-pickup')?(await import('./pickup_input.mjs')).pickupRoute():null;
+const gate=process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute():null;
 const quick=process.argv.includes('--trace-quicksave');
-const actions=[inventory,perspective,contact,pickup].filter(Boolean);
+const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
 if (actions.length && (!controls || quick || actions.length>1))
-  throw Error('use --trace-player with only one of inventory, perspective, contact, pickup or quicksave');
+  throw Error('use --trace-player with only one of inventory, perspective, contact, pickup, gate or quicksave');
 const player=controls?.playerRoute({resume,quick,action:actions[0]});
 if (quick && !(player && saveProbe)) throw Error('--trace-quicksave needs --trace-player and save probe');
 if (player && !traceDone) throw Error('--trace-player needs --trace-done');
@@ -110,13 +111,13 @@ if (race) build.race=race.result;
 const menuDriver=process.argv.includes('--step-menu')?{...w,run_watched:undefined}:w;
 const newGame=worldRun?(await import('./new_game_input.mjs')).newGameRoute(menuDriver,layout.regions.heap,race,{resume}):null;
 if (newGame) {
-  services.push(newGame.provider);
+  if (!gate || noWorldFX) services.push(newGame.provider);
   build.newGame=newGame.result;
 }
 const sampler=profileScene?(await import('./perf/scene_blocks.mjs')).sceneBlocks(w):null;
 let sampling,sceneCalls;
 const driver=profileScene?{...w,run:n=>sampling?sampler.run(n):newGame.driver.run(n)}:newGame?.driver??w;
-const runtime=createRuntime(driver,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true,cube:process.argv.includes('--trace-cubes')}:undefined});
+const runtime=createRuntime(driver,{profile,layout,imports,mark,services,soundProfile:gate?.soundProfile,graphicsProfile:forms?{bc:true,cube:process.argv.includes('--trace-cubes')}:undefined});
 let tableProbe;
 if (process.argv.includes('--scan-vtables')) {
   const {liveTables}=await import('./analyze/live_tables.mjs');
@@ -514,6 +515,7 @@ if (stop.reason==='unmapped') {
     }
   }
 }
+if (gate && !build.playerResult) build.gate={states:gate.states,stages:gate.stages,audio:gate.audio};
 if (pickup && !build.playerResult) build.pickup={states:pickup.states,keys:pickup.keys};
 if (contact && !build.playerResult) build.contact={states:contact.states.slice(-6),keys:contact.keys};
 if (perspective) build.perspective={states:perspective.states,keys:perspective.keys,wheel:perspective.wheel};

@@ -1,0 +1,2537 @@
+{
+  "wasmSha256": "48441af7baffbfbaedff1e2a0e18263391ad8cbe236e783c5501c069b5df031e",
+  "command": "node tools/trace.mjs build/contact generated/contact/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --trace-scene --link-scene --follow-scene --trace-done --trace-cubes --trace-player --trace-gate",
+  "sceneSwaps": 422,
+  "player": {
+    "quest": {
+      "opened": 86,
+      "cursor": [
+        320,
+        312
+      ],
+      "closed": 112,
+      "button": 1,
+      "payloadMatches": true,
+      "controlsAt": 112,
+      "activeForm": "0x1e723",
+      "selected": true
+    },
+    "polls": {
+      "keys": 336,
+      "mouse": 336,
+      "down": 15,
+      "motion": [
+        [
+          101,
+          0,
+          72
+        ],
+        [
+          132,
+          64,
+          16
+        ],
+        [
+          142,
+          -64,
+          -16
+        ],
+        [
+          187,
+          -1508,
+          0
+        ],
+        [
+          192,
+          -1,
+          0
+        ]
+      ]
+    },
+    "yaw": 0.12800002098083496,
+    "pitch": 0.03200000151991844,
+    "returned": 0,
+    "forward": 126.45358904999534,
+    "drift": 0,
+    "gate": {
+      "forwardPolls": 125,
+      "stages": [
+        {
+          "n": 72,
+          "cg": 6,
+          "mq": 10
+        }
+      ],
+      "audio": [
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd130a0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -3521,
+          "loop": false,
+          "offset": 0,
+          "frames": 33152,
+          "peak": 24129,
+          "active": 31330
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd13130",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1671,
+          "loop": false,
+          "offset": 0,
+          "frames": "0x15f00",
+          "peak": 32767,
+          "active": "0x2b94d"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd13290",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1362,
+          "loop": false,
+          "offset": 0,
+          "frames": "0x1d462",
+          "peak": 32767,
+          "active": "0x39dac"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd130a0"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd13790",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1671,
+          "loop": false,
+          "offset": 0,
+          "frames": "0x15f00",
+          "peak": 32767,
+          "active": "0x2b94d"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd13b50",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -3521,
+          "loop": false,
+          "offset": 0,
+          "frames": 33152,
+          "peak": 24228,
+          "active": 31584
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd13ce0",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1671,
+          "loop": false,
+          "offset": 0,
+          "frames": "0x15f00",
+          "peak": 32767,
+          "active": "0x2b94d"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd13d00",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1362,
+          "loop": false,
+          "offset": 0,
+          "frames": "0x1d462",
+          "peak": 32767,
+          "active": "0x39dac"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd13130"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd13b50"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14060",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1671,
+          "loop": false,
+          "offset": 0,
+          "frames": "0x15f00",
+          "peak": 32767,
+          "active": "0x2b94d"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd141e0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -2419,
+          "loop": true,
+          "offset": 15616,
+          "frames": "0x17106",
+          "peak": 10627,
+          "active": "0x170a4"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14210",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -10000,
+          "loop": true,
+          "offset": 1333,
+          "frames": "0x6ed37",
+          "peak": 6971,
+          "active": "0x6cdae"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14240",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1935,
+          "loop": true,
+          "offset": 9630,
+          "frames": 53200,
+          "peak": 32705,
+          "active": 53195
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14270",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 1284,
+          "frames": "0x37000",
+          "peak": 32392,
+          "active": "0x36fc6"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd142a0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1935,
+          "loop": true,
+          "offset": 454,
+          "frames": 53200,
+          "peak": 32705,
+          "active": 53195
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd142d0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 16000,
+          "frequency": 16000,
+          "volume": -1626,
+          "loop": true,
+          "offset": 1052,
+          "frames": "0x14493",
+          "peak": 28701,
+          "active": "0x14486"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14300",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 5853,
+          "frames": "0x29300",
+          "peak": 24428,
+          "active": "0x292f4"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14330",
+          "channels": 2,
+          "bits": 16,
+          "rate": 11025,
+          "frequency": 11025,
+          "volume": -1054,
+          "loop": true,
+          "offset": 4930,
+          "frames": "0x1761f",
+          "peak": 4201,
+          "active": "0x2eb3f"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14350",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1626,
+          "loop": true,
+          "offset": 35,
+          "frames": "0x19c44",
+          "peak": 13817,
+          "active": "0x19c13"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14380",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 6279,
+          "frames": "0x33800",
+          "peak": 24509,
+          "active": "0x337e0"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd143b0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 697,
+          "frames": "0x19c44",
+          "peak": 13817,
+          "active": "0x19c13"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14210"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd141e0"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14240"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14270"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd142a0"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd142d0"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14380"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14300"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd143b0"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14350"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14210"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd141e0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14240"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14270"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd142a0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd142d0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14380"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14300"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd143b0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14350"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14210",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -10000,
+          "loop": true,
+          "offset": 3328,
+          "frames": "0x6ed37",
+          "peak": 6971,
+          "active": "0x6cdae"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd141e0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -2419,
+          "loop": true,
+          "offset": 9458,
+          "frames": "0x17106",
+          "peak": 10627,
+          "active": "0x170a4"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14240",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1935,
+          "loop": true,
+          "offset": 11230,
+          "frames": 53200,
+          "peak": 32705,
+          "active": 53195
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14270",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 972,
+          "frames": "0x37000",
+          "peak": 32392,
+          "active": "0x36fc6"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd142a0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1935,
+          "loop": true,
+          "offset": 2820,
+          "frames": 53200,
+          "peak": 32705,
+          "active": 53195
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd142d0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 16000,
+          "frequency": 16000,
+          "volume": -1626,
+          "loop": true,
+          "offset": 10512,
+          "frames": "0x14493",
+          "peak": 28701,
+          "active": "0x14486"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14380",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 12706,
+          "frames": "0x33800",
+          "peak": 24509,
+          "active": "0x337e0"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14300",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 5696,
+          "frames": "0x29300",
+          "peak": 24428,
+          "active": "0x292f4"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd143b0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 6663,
+          "frames": "0x19c44",
+          "peak": 13817,
+          "active": "0x19c13"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14330"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14350",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1626,
+          "loop": true,
+          "offset": 10086,
+          "frames": "0x19c44",
+          "peak": 13817,
+          "active": "0x19c13"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14210"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd141e0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14240"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14270"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd142a0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd142d0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14380"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14300"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd143b0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14350"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd14060"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd13d00"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd13ce0"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd13790"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd13290"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd19140",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1935,
+          "loop": false,
+          "offset": 0,
+          "frames": 40000,
+          "peak": 32397,
+          "active": "0x10883"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd19140"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd19250",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1935,
+          "loop": false,
+          "offset": 0,
+          "frames": 40000,
+          "peak": 32397,
+          "active": "0x10883"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd19280",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1362,
+          "loop": false,
+          "offset": 0,
+          "frames": "0x1d462",
+          "peak": 32767,
+          "active": "0x39dac"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd19250"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd19280"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd19480",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1671,
+          "loop": false,
+          "offset": 0,
+          "frames": "0x15f00",
+          "peak": 32767,
+          "active": "0x2b94d"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd19480"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd18140"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd18160"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14210",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -10000,
+          "loop": true,
+          "offset": 5188,
+          "frames": "0x6ed37",
+          "peak": 6971,
+          "active": "0x6cdae"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd141e0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -2419,
+          "loop": true,
+          "offset": 10183,
+          "frames": "0x17106",
+          "peak": 10627,
+          "active": "0x170a4"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14240",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1935,
+          "loop": true,
+          "offset": 8240,
+          "frames": 53200,
+          "peak": 32705,
+          "active": 53195
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14270",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 15417,
+          "frames": "0x37000",
+          "peak": 32392,
+          "active": "0x36fc6"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd142a0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1935,
+          "loop": true,
+          "offset": 7685,
+          "frames": 53200,
+          "peak": 32705,
+          "active": 53195
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd142d0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 16000,
+          "frequency": 16000,
+          "volume": -1626,
+          "loop": true,
+          "offset": 9672,
+          "frames": "0x14493",
+          "peak": 28701,
+          "active": "0x14486"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14380",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 14980,
+          "frames": "0x33800",
+          "peak": 24509,
+          "active": "0x337e0"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14300",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 15834,
+          "frames": "0x29300",
+          "peak": 24428,
+          "active": "0x292f4"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd143b0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 15986,
+          "frames": "0x19c44",
+          "peak": 13817,
+          "active": "0x19c13"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14330"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14350",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1626,
+          "loop": true,
+          "offset": 11831,
+          "frames": "0x19c44",
+          "peak": 13817,
+          "active": "0x19c13"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14210"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14270"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14300"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd143b0"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd19890",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1274,
+          "loop": false,
+          "offset": 0,
+          "frames": "0x20670",
+          "peak": 26678,
+          "active": "0x3f286"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14210"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd141e0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14240"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14270"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd142a0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd142d0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14380"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14300"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd143b0"
+        },
+        {
+          "n": 0,
+          "type": "stop",
+          "id": "0xd14350"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd19890"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd19a40",
+          "channels": 2,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1935,
+          "loop": false,
+          "offset": 0,
+          "frames": 40000,
+          "peak": 32397,
+          "active": "0x10883"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14210",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -10000,
+          "loop": true,
+          "offset": 8433,
+          "frames": "0x6ed37",
+          "peak": 6971,
+          "active": "0x6cdae"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd141e0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -2419,
+          "loop": true,
+          "offset": 14734,
+          "frames": "0x17106",
+          "peak": 10627,
+          "active": "0x170a4"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14240",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1935,
+          "loop": true,
+          "offset": 1814,
+          "frames": 53200,
+          "peak": 32705,
+          "active": 53195
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14270",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 10231,
+          "frames": "0x37000",
+          "peak": 32392,
+          "active": "0x36fc6"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd142a0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1935,
+          "loop": true,
+          "offset": 6683,
+          "frames": 53200,
+          "peak": 32705,
+          "active": 53195
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd142d0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 16000,
+          "frequency": 16000,
+          "volume": -1626,
+          "loop": true,
+          "offset": 4530,
+          "frames": "0x14493",
+          "peak": 28701,
+          "active": "0x14486"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14380",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -2375,
+          "loop": true,
+          "offset": 15325,
+          "frames": "0x33800",
+          "peak": 24509,
+          "active": "0x337e0"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14300",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 14754,
+          "frames": "0x29300",
+          "peak": 24428,
+          "active": "0x292f4"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd143b0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -10000,
+          "loop": true,
+          "offset": 7741,
+          "frames": "0x19c44",
+          "peak": 13817,
+          "active": "0x19c13"
+        },
+        {
+          "n": 0,
+          "type": "seek",
+          "id": "0xd14330"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd14350",
+          "channels": 1,
+          "bits": 16,
+          "rate": 22050,
+          "frequency": 22050,
+          "volume": -1626,
+          "loop": true,
+          "offset": 7098,
+          "frames": "0x19c44",
+          "peak": 13817,
+          "active": "0x19c13"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd19a40"
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd19b00",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1616,
+          "loop": false,
+          "offset": 0,
+          "frames": 41956,
+          "peak": 23932,
+          "active": 38386
+        },
+        {
+          "n": 0,
+          "type": "play",
+          "id": "0xd19b30",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1577,
+          "loop": false,
+          "offset": 0,
+          "frames": 41956,
+          "peak": 23932,
+          "active": 38386
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd19b00"
+        },
+        {
+          "n": 0,
+          "type": "dispose",
+          "id": "0xd19b30"
+        },
+        {
+          "n": 88,
+          "type": "play",
+          "id": "0xd1a010",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1603,
+          "loop": false,
+          "offset": 0,
+          "frames": 41956,
+          "peak": 23932,
+          "active": 38386
+        },
+        {
+          "n": 92,
+          "type": "play",
+          "id": "0xd1a040",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1626,
+          "loop": false,
+          "offset": 0,
+          "frames": 43866,
+          "peak": 9229,
+          "active": 42092
+        },
+        {
+          "n": 96,
+          "type": "play",
+          "id": "0xd1a070",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1597,
+          "loop": false,
+          "offset": 0,
+          "frames": 43866,
+          "peak": 9229,
+          "active": 42092
+        },
+        {
+          "n": 97,
+          "type": "dispose",
+          "id": "0xd1a010"
+        },
+        {
+          "n": 98,
+          "type": "dispose",
+          "id": "0xd1a040"
+        },
+        {
+          "n": 99,
+          "type": "play",
+          "id": "0xd1a0d0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1574,
+          "loop": false,
+          "offset": 0,
+          "frames": 43060,
+          "peak": 20149,
+          "active": 41921
+        },
+        {
+          "n": 99,
+          "type": "play",
+          "id": "0xd1a100",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1515,
+          "loop": false,
+          "offset": 0,
+          "frames": 41956,
+          "peak": 23932,
+          "active": 38386
+        },
+        {
+          "n": 99,
+          "type": "play",
+          "id": "0xd1a0a0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -393,
+          "loop": false,
+          "offset": 28116,
+          "frames": "0xa0e00",
+          "peak": 31279,
+          "active": "0x957db"
+        },
+        {
+          "n": 99,
+          "type": "dispose",
+          "id": "0xd1a070"
+        },
+        {
+          "n": 102,
+          "type": "play",
+          "id": "0xd1a190",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1608,
+          "loop": false,
+          "offset": 0,
+          "frames": 39774,
+          "peak": 15909,
+          "active": 37502
+        },
+        {
+          "n": 102,
+          "type": "play",
+          "id": "0xd1a1c0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1495,
+          "loop": false,
+          "offset": 0,
+          "frames": 39774,
+          "peak": 15909,
+          "active": 37502
+        },
+        {
+          "n": 105,
+          "type": "play",
+          "id": "0xd1a1f0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1548,
+          "loop": false,
+          "offset": 0,
+          "frames": 43866,
+          "peak": 9229,
+          "active": 42092
+        },
+        {
+          "n": 105,
+          "type": "play",
+          "id": "0xd1a220",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1495,
+          "loop": false,
+          "offset": 0,
+          "frames": 37276,
+          "peak": 12141,
+          "active": 35414
+        },
+        {
+          "n": 105,
+          "type": "dispose",
+          "id": "0xd1a100"
+        },
+        {
+          "n": 105,
+          "type": "dispose",
+          "id": "0xd1a0d0"
+        },
+        {
+          "n": 108,
+          "type": "play",
+          "id": "0xd1a250",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1503,
+          "loop": false,
+          "offset": 0,
+          "frames": 37276,
+          "peak": 12141,
+          "active": 35414
+        },
+        {
+          "n": 108,
+          "type": "dispose",
+          "id": "0xd1a220"
+        },
+        {
+          "n": 108,
+          "type": "dispose",
+          "id": "0xd1a1f0"
+        },
+        {
+          "n": 108,
+          "type": "dispose",
+          "id": "0xd1a1c0"
+        },
+        {
+          "n": 108,
+          "type": "dispose",
+          "id": "0xd1a190"
+        },
+        {
+          "n": 109,
+          "type": "play",
+          "id": "0xd1a280",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1581,
+          "loop": false,
+          "offset": 0,
+          "frames": 41956,
+          "peak": 23932,
+          "active": 38386
+        },
+        {
+          "n": 111,
+          "type": "play",
+          "id": "0xd1a2b0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1568,
+          "loop": false,
+          "offset": 0,
+          "frames": 43060,
+          "peak": 20149,
+          "active": 41921
+        },
+        {
+          "n": 112,
+          "type": "play",
+          "id": "0xd1a2e0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1500,
+          "loop": false,
+          "offset": 0,
+          "frames": 31565,
+          "peak": 10696,
+          "active": 29252
+        },
+        {
+          "n": 112,
+          "type": "dispose",
+          "id": "0xd1a250"
+        },
+        {
+          "n": 114,
+          "type": "play",
+          "id": "0xd1a310",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1576,
+          "loop": false,
+          "offset": 0,
+          "frames": 37276,
+          "peak": 12141,
+          "active": 35414
+        },
+        {
+          "n": 115,
+          "type": "play",
+          "id": "0xd1a340",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1508,
+          "loop": false,
+          "offset": 0,
+          "frames": 43060,
+          "peak": 20149,
+          "active": 41921
+        },
+        {
+          "n": 116,
+          "type": "dispose",
+          "id": "0xd1a280"
+        },
+        {
+          "n": 118,
+          "type": "play",
+          "id": "0xd1a370",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1626,
+          "loop": false,
+          "offset": 0,
+          "frames": 41956,
+          "peak": 23932,
+          "active": 38386
+        },
+        {
+          "n": 118,
+          "type": "dispose",
+          "id": "0xd1a310"
+        },
+        {
+          "n": 118,
+          "type": "dispose",
+          "id": "0xd1a2e0"
+        },
+        {
+          "n": 118,
+          "type": "dispose",
+          "id": "0xd1a2b0"
+        },
+        {
+          "n": 119,
+          "type": "play",
+          "id": "0xd1a3a0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1507,
+          "loop": false,
+          "offset": 0,
+          "frames": 37276,
+          "peak": 12141,
+          "active": 35414
+        },
+        {
+          "n": 119,
+          "type": "dispose",
+          "id": "0xd1a340"
+        },
+        {
+          "n": 121,
+          "type": "play",
+          "id": "0xd1a3d0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1553,
+          "loop": false,
+          "offset": 0,
+          "frames": 43866,
+          "peak": 9229,
+          "active": 42092
+        },
+        {
+          "n": 124,
+          "type": "play",
+          "id": "0xd1a400",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1577,
+          "loop": false,
+          "offset": 0,
+          "frames": 43060,
+          "peak": 20149,
+          "active": 41921
+        },
+        {
+          "n": 124,
+          "type": "dispose",
+          "id": "0xd1a370"
+        },
+        {
+          "n": 125,
+          "type": "dispose",
+          "id": "0xd1a3a0"
+        },
+        {
+          "n": 128,
+          "type": "play",
+          "id": "0xd1a430",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1612,
+          "loop": false,
+          "offset": 0,
+          "frames": 31565,
+          "peak": 10696,
+          "active": 29252
+        },
+        {
+          "n": 128,
+          "type": "dispose",
+          "id": "0xd1a400"
+        },
+        {
+          "n": 128,
+          "type": "dispose",
+          "id": "0xd1a3d0"
+        },
+        {
+          "n": 131,
+          "type": "play",
+          "id": "0xd1a460",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1622,
+          "loop": false,
+          "offset": 0,
+          "frames": 36590,
+          "peak": 28653,
+          "active": 35199
+        },
+        {
+          "n": 133,
+          "type": "dispose",
+          "id": "0xd1a430"
+        },
+        {
+          "n": 134,
+          "type": "play",
+          "id": "0xd1a490",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1567,
+          "loop": false,
+          "offset": 0,
+          "frames": 39774,
+          "peak": 15909,
+          "active": 37502
+        },
+        {
+          "n": 136,
+          "type": "dispose",
+          "id": "0xd1a460"
+        },
+        {
+          "n": 137,
+          "type": "play",
+          "id": "0xd1a4c0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1593,
+          "loop": false,
+          "offset": 0,
+          "frames": 37276,
+          "peak": 12141,
+          "active": 35414
+        },
+        {
+          "n": 138,
+          "type": "dispose",
+          "id": "0xd1a490"
+        },
+        {
+          "n": 139,
+          "type": "dispose",
+          "id": "0xd1a4c0"
+        },
+        {
+          "n": 140,
+          "type": "play",
+          "id": "0xd1a4f0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1549,
+          "loop": false,
+          "offset": 0,
+          "frames": 36590,
+          "peak": 28653,
+          "active": 35199
+        },
+        {
+          "n": 143,
+          "type": "play",
+          "id": "0xd1a520",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1642,
+          "loop": false,
+          "offset": 0,
+          "frames": 43866,
+          "peak": 9229,
+          "active": 42092
+        },
+        {
+          "n": 146,
+          "type": "play",
+          "id": "0xd1a550",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1617,
+          "loop": false,
+          "offset": 0,
+          "frames": 36590,
+          "peak": 28653,
+          "active": 35199
+        },
+        {
+          "n": 146,
+          "type": "dispose",
+          "id": "0xd1a4f0"
+        },
+        {
+          "n": 148,
+          "type": "dispose",
+          "id": "0xd1a550"
+        },
+        {
+          "n": 148,
+          "type": "dispose",
+          "id": "0xd1a520"
+        },
+        {
+          "n": 149,
+          "type": "play",
+          "id": "0xd1a580",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1644,
+          "loop": false,
+          "offset": 0,
+          "frames": 31565,
+          "peak": 10696,
+          "active": 29252
+        },
+        {
+          "n": 153,
+          "type": "play",
+          "id": "0xd1a5b0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1546,
+          "loop": false,
+          "offset": 0,
+          "frames": 36590,
+          "peak": 28653,
+          "active": 35199
+        },
+        {
+          "n": 155,
+          "type": "dispose",
+          "id": "0xd1a580"
+        },
+        {
+          "n": 156,
+          "type": "play",
+          "id": "0xd1a5e0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1594,
+          "loop": false,
+          "offset": 0,
+          "frames": 36590,
+          "peak": 28653,
+          "active": 35199
+        },
+        {
+          "n": 158,
+          "type": "dispose",
+          "id": "0xd1a5e0"
+        },
+        {
+          "n": 158,
+          "type": "dispose",
+          "id": "0xd1a5b0"
+        },
+        {
+          "n": 159,
+          "type": "play",
+          "id": "0xd1a610",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1587,
+          "loop": false,
+          "offset": 0,
+          "frames": 41809,
+          "peak": 14914,
+          "active": 39723
+        },
+        {
+          "n": 163,
+          "type": "play",
+          "id": "0xd1a640",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1553,
+          "loop": false,
+          "offset": 0,
+          "frames": 41956,
+          "peak": 23932,
+          "active": 38386
+        },
+        {
+          "n": 167,
+          "type": "play",
+          "id": "0xd1a670",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1625,
+          "loop": false,
+          "offset": 0,
+          "frames": 37276,
+          "peak": 12141,
+          "active": 35414
+        },
+        {
+          "n": 167,
+          "type": "dispose",
+          "id": "0xd1a610"
+        },
+        {
+          "n": 168,
+          "type": "dispose",
+          "id": "0xd1a0a0"
+        },
+        {
+          "n": 168,
+          "type": "dispose",
+          "id": "0xd1a640"
+        },
+        {
+          "n": 170,
+          "type": "play",
+          "id": "0xd1a6a0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1572,
+          "loop": false,
+          "offset": 0,
+          "frames": 41809,
+          "peak": 14914,
+          "active": 39723
+        },
+        {
+          "n": 170,
+          "type": "dispose",
+          "id": "0xd1a670"
+        },
+        {
+          "n": 174,
+          "type": "play",
+          "id": "0xd1a6d0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1629,
+          "loop": false,
+          "offset": 0,
+          "frames": 43866,
+          "peak": 9229,
+          "active": 42092
+        },
+        {
+          "n": 178,
+          "type": "play",
+          "id": "0xd1a700",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1642,
+          "loop": false,
+          "offset": 0,
+          "frames": 36590,
+          "peak": 28653,
+          "active": 35199
+        },
+        {
+          "n": 178,
+          "type": "dispose",
+          "id": "0xd1a6d0"
+        },
+        {
+          "n": 178,
+          "type": "dispose",
+          "id": "0xd1a6a0"
+        },
+        {
+          "n": 181,
+          "type": "play",
+          "id": "0xd1a730",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1594,
+          "loop": false,
+          "offset": 0,
+          "frames": 43060,
+          "peak": 20149,
+          "active": 41921
+        },
+        {
+          "n": 185,
+          "type": "play",
+          "id": "0xd1a760",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1565,
+          "loop": false,
+          "offset": 0,
+          "frames": 31565,
+          "peak": 10696,
+          "active": 29252
+        },
+        {
+          "n": 186,
+          "type": "dispose",
+          "id": "0xd1a700"
+        },
+        {
+          "n": 188,
+          "type": "dispose",
+          "id": "0xd1a760"
+        },
+        {
+          "n": 188,
+          "type": "dispose",
+          "id": "0xd1a730"
+        },
+        {
+          "n": 189,
+          "type": "play",
+          "id": "0xd1a790",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1619,
+          "loop": false,
+          "offset": 0,
+          "frames": 43060,
+          "peak": 20149,
+          "active": 41921
+        },
+        {
+          "n": 192,
+          "type": "play",
+          "id": "0xd1a7c0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1637,
+          "loop": false,
+          "offset": 0,
+          "frames": 43060,
+          "peak": 20149,
+          "active": 41921
+        },
+        {
+          "n": 195,
+          "type": "play",
+          "id": "0xd1a7f0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1561,
+          "loop": false,
+          "offset": 0,
+          "frames": 39774,
+          "peak": 15909,
+          "active": 37502
+        },
+        {
+          "n": 196,
+          "type": "dispose",
+          "id": "0xd1a790"
+        },
+        {
+          "n": 197,
+          "type": "dispose",
+          "id": "0xd1a7f0"
+        },
+        {
+          "n": 197,
+          "type": "dispose",
+          "id": "0xd1a7c0"
+        },
+        {
+          "n": 198,
+          "type": "play",
+          "id": "0xd1a820",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1584,
+          "loop": false,
+          "offset": 0,
+          "frames": 31565,
+          "peak": 10696,
+          "active": 29252
+        },
+        {
+          "n": 201,
+          "type": "play",
+          "id": "0xd1a850",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1640,
+          "loop": false,
+          "offset": 0,
+          "frames": 36590,
+          "peak": 28653,
+          "active": 35199
+        },
+        {
+          "n": 201,
+          "type": "dispose",
+          "id": "0xd1a820"
+        },
+        {
+          "n": 204,
+          "type": "play",
+          "id": "0xd1a880",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1588,
+          "loop": false,
+          "offset": 0,
+          "frames": 43866,
+          "peak": 9229,
+          "active": 42092
+        },
+        {
+          "n": 205,
+          "type": "dispose",
+          "id": "0xd1a850"
+        },
+        {
+          "n": 207,
+          "type": "play",
+          "id": "0xd1a8b0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1559,
+          "loop": false,
+          "offset": 0,
+          "frames": 37276,
+          "peak": 12141,
+          "active": 35414
+        },
+        {
+          "n": 207,
+          "type": "dispose",
+          "id": "0xd1a880"
+        },
+        {
+          "n": 208,
+          "type": "play",
+          "id": "0xd1a8e0",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -393,
+          "loop": false,
+          "offset": "0x14110",
+          "frames": "0x7e900",
+          "peak": 31833,
+          "active": "0x75328"
+        },
+        {
+          "n": 208,
+          "type": "dispose",
+          "id": "0xd1a8b0"
+        },
+        {
+          "n": 210,
+          "type": "play",
+          "id": "0xd1a910",
+          "channels": 1,
+          "bits": 16,
+          "rate": 44100,
+          "frequency": 44100,
+          "volume": -1603,
+          "loop": false,
+          "offset": 0,
+          "frames": 39774,
+          "peak": 15909,
+          "active": 37502
+        },
+        {
+          "n": 214,
+          "type": "dispose",
+          "id": "0xd1a910"
+        },
+        {
+          "n": 268,
+          "type": "dispose",
+          "id": "0xd1a8e0"
+        }
+      ],
+      "states": [
+        {
+          "n": 72,
+          "x": 690.8079833984375,
+          "y": -24.08099365234375,
+          "z": -114.6250228881836,
+          "range": 744.1685720336037,
+          "npc": [
+            -250.63975524902344,
+            -68.51545715332031,
+            -107.70989990234375
+          ],
+          "target": 0
+        },
+        {
+          "n": 80,
+          "x": 690.8079833984375,
+          "y": -24.08099365234375,
+          "z": -114.2984390258789,
+          "range": 744.1407815996484,
+          "npc": [
+            -250.63975524902344,
+            -68.51545715332031,
+            -107.70989990234375
+          ],
+          "target": 0
+        },
+        {
+          "n": 90,
+          "x": 642.8231201171875,
+          "y": -29.769311904907227,
+          "z": -114.1380386352539,
+          "range": 696.0201621886109,
+          "npc": [
+            -250.63975524902344,
+            -68.51545715332031,
+            -107.70989990234375
+          ],
+          "target": 0
+        },
+        {
+          "n": 100,
+          "x": 503.07794189453125,
+          "y": -46.718692779541016,
+          "z": -100.64883422851562,
+          "range": 554.7363969220792,
+          "npc": [
+            -229.74749755859375,
+            -76.886474609375,
+            -105.51456451416016
+          ],
+          "target": 0
+        },
+        {
+          "n": 110,
+          "x": 382.9690246582031,
+          "y": -94.96915435791016,
+          "z": -51.75796890258789,
+          "range": 431.02665983430757,
+          "npc": [
+            -133.4207000732422,
+            -83.53754425048828,
+            -96.54174041748047
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 120,
+          "x": 366.64630126953125,
+          "y": -108.27052307128906,
+          "z": -43.39534378051758,
+          "range": 415.2505290888616,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 130,
+          "x": 366.8243103027344,
+          "y": -110.93169403076172,
+          "z": -42.8343391418457,
+          "range": 415.58449885406424,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 140,
+          "x": 366.7997131347656,
+          "y": -110.56170654296875,
+          "z": -42.743980407714844,
+          "range": 415.54053096132776,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 150,
+          "x": 366.7949523925781,
+          "y": -110.48969268798828,
+          "z": -42.72639083862305,
+          "range": 415.53204013850325,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 160,
+          "x": 366.79412841796875,
+          "y": -110.47705078125,
+          "z": -42.72330093383789,
+          "range": 415.53056272794055,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 170,
+          "x": 366.7939147949219,
+          "y": -110.4740982055664,
+          "z": -42.72257995605469,
+          "range": 415.5301965747188,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 180,
+          "x": 366.7939147949219,
+          "y": -110.47339630126953,
+          "z": -42.7224006652832,
+          "range": 415.53016038524504,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 190,
+          "x": 366.7939147949219,
+          "y": -110.47325134277344,
+          "z": -42.72236251831055,
+          "range": 415.5301529341636,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 200,
+          "x": 366.7939147949219,
+          "y": -110.47322082519531,
+          "z": -42.722354888916016,
+          "range": 415.53015135738895,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 210,
+          "x": 366.7939147949219,
+          "y": -110.47322082519531,
+          "z": -42.722354888916016,
+          "range": 415.53015135738895,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 220,
+          "x": 368.0672302246094,
+          "y": -110.26209259033203,
+          "z": -43.214141845703125,
+          "range": 416.7796334271976,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 230,
+          "x": 368.0672302246094,
+          "y": -110.26209259033203,
+          "z": -43.214134216308594,
+          "range": 416.77963357225565,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 240,
+          "x": 368.0672302246094,
+          "y": -110.26209259033203,
+          "z": -43.214134216308594,
+          "range": 416.77963357225565,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 250,
+          "x": 368.0672302246094,
+          "y": -110.26209259033203,
+          "z": -43.214134216308594,
+          "range": 416.77963357225565,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 260,
+          "x": 368.0672302246094,
+          "y": -110.26209259033203,
+          "z": -43.214134216308594,
+          "range": 416.77963357225565,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 270,
+          "x": 368.0672302246094,
+          "y": -110.26209259033203,
+          "z": -43.214134216308594,
+          "range": 416.77963357225565,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 280,
+          "x": 368.0672302246094,
+          "y": -110.26209259033203,
+          "z": -43.21413040161133,
+          "range": 416.77963364478467,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 290,
+          "x": 368.0672302246094,
+          "y": -110.26209259033203,
+          "z": -43.21412658691406,
+          "range": 416.7796337173138,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 300,
+          "x": 368.0672302246094,
+          "y": -110.26209259033203,
+          "z": -43.21412658691406,
+          "range": 416.7796337173138,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        },
+        {
+          "n": 310,
+          "x": 368.0672302246094,
+          "y": -110.26209259033203,
+          "z": -43.21412658691406,
+          "range": 416.7796337173138,
+          "npc": [
+            -47.89540100097656,
+            -88.09490203857422,
+            -42.95359802246094
+          ],
+          "target": "0x1fc44"
+        }
+      ]
+    },
+    "before": [
+      567.9246826171875,
+      -53.92033386230469,
+      -107.51119995117188
+    ],
+    "after": [
+      690.8079833984375,
+      -24.08099365234375,
+      -115.08258056640625
+    ]
+  },
+  "replayCommand": "node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --trace-scene --link-scene --follow-scene --trace-done --trace-cubes --trace-player --trace-gate",
+  "soundCalls": {
+    "Lock": 76,
+    "Unlock": 76,
+    "Play": 242,
+    "GetStatus": 5535,
+    "Stop": 30,
+    "SetFrequency": 11,
+    "SetPosition3D": 384,
+    "Release3D": 49
+  }
+}
