@@ -1,0 +1,1482 @@
+{
+  "assetCacheBytes": 67098399,
+  "assetDecodedBytes": 0,
+  "assetDisk": {
+    "dropped": 23,
+    "droppedBytes": 659132,
+    "queued": 0,
+    "restoredBytes": 1469744,
+    "restoredIndexBytes": 286672,
+    "restoredIndexes": 15,
+    "restoredPages": 26,
+    "used": 135072090,
+    "written": 2650
+  },
+  "assetEncodedBytes": 133757154,
+  "assetIndexBytes": 1974068,
+  "assetRanges": 1971,
+  "assetRawBytes": 168637881,
+  "assetRestores": 14,
+  "assetStoredBytes": 67098399,
+  "diagnosticBytes": 27496,
+  "engine": {
+    "blockBytes": 262144,
+    "blocks": 433,
+    "catalog": "5fba0af315d11326a0f57ec6ce08b947efa742515782ca0dc04110e0d6631069",
+    "catalogBytes": 62670,
+    "encodedBytes": 20551643,
+    "objects": 2,
+    "wasmBytes": 113262258,
+    "wasmSha256": "cfd138765693cc5664e1be133e4d15f09f3e27c3d39dd41dfebc739a5b5957d7"
+  },
+  "engineNetworkBytes": 20551643,
+  "gpu": {
+    "bc": true,
+    "canvasPixels": 307200,
+    "changedPixels": 2182,
+    "checkedPixels": 1813,
+    "depthSamples": 4,
+    "fallback": false,
+    "overlayPixels": 107,
+    "targetSamples": 6,
+    "verifiedGeometry": 2452,
+    "verifiedGuestBytes": 10028336,
+    "visibleDraws": 2
+  },
+  "io": {
+    "arrived": {
+      "bytes": 156370416,
+      "windowsMs": {
+        "100": {
+          "p95Bytes": 131072,
+          "peakBytes": 327680,
+          "samples": 5629
+        },
+        "1000": {
+          "p95Bytes": 1111706,
+          "peakBytes": 1966080,
+          "samples": 5620
+        },
+        "30000": {
+          "p95Bytes": 21984701,
+          "peakBytes": 26922496,
+          "samples": 5330
+        },
+        "5000": {
+          "p95Bytes": 4781252,
+          "peakBytes": 8398850,
+          "samples": 5580
+        }
+      }
+    },
+    "engineMs": 36520,
+    "peakInFlightBytes": 262144,
+    "startupMs": 526384,
+    "warmReadBytes": 0
+  },
+  "manifestBytes": 2061619,
+  "masterPages": 722,
+  "maxRange": 131072,
+  "menuFrame": {
+    "assetPages": {
+      "Data/Oblivion - Meshes.bsa": 606,
+      "Data/Oblivion - Misc.bsa": 91,
+      "Data/Oblivion - Sounds.bsa": 4,
+      "Data/Oblivion - Textures - Compressed.bsa": 1075,
+      "Data/Oblivion - Voices1.bsa": 28,
+      "Data/Oblivion - Voices2.bsa": 37,
+      "Data/Oblivion.esm": 722,
+      "Data/Shaders/shaderpackage002.sdp": 11,
+      "Oblivion_default.ini": 1
+    },
+    "bound": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "checked": 307200,
+    "checkedTotal": 62976000,
+    "clears": 1,
+    "colorBins": 352,
+    "draws": 238,
+    "first": 97,
+    "frames": 205,
+    "graphUnavailable": 0,
+    "largestBin": 28800,
+    "loading": {
+      "firstStrip": [
+        2,
+        2,
+        true,
+        2,
+        true,
+        8
+      ],
+      "frames": [
+        {
+          "atUs": 64700,
+          "bytes": 0,
+          "draws": 6,
+          "readbackUs": 7100,
+          "runUs": 23900,
+          "strips": 1,
+          "visible": 306916,
+          "waitUs": 40300
+        },
+        {
+          "atUs": 90300,
+          "bytes": 0,
+          "draws": 6,
+          "readbackUs": 31000,
+          "runUs": 42600,
+          "strips": 2,
+          "visible": 306916,
+          "waitUs": 47200
+        },
+        {
+          "atUs": 270600,
+          "bytes": 217600,
+          "draws": 15,
+          "readbackUs": 10200,
+          "runUs": 134600,
+          "strips": 3,
+          "visible": 307200,
+          "waitUs": 135400
+        },
+        {
+          "atUs": 285700,
+          "bytes": 217600,
+          "draws": 15,
+          "readbackUs": 115500,
+          "runUs": 139500,
+          "strips": 4,
+          "visible": 307200,
+          "waitUs": 145600
+        },
+        {
+          "atUs": 538100,
+          "bytes": 356453,
+          "draws": 15,
+          "readbackUs": 2800,
+          "runUs": 268000,
+          "strips": 5,
+          "visible": 307200,
+          "waitUs": 269500
+        },
+        {
+          "atUs": 1171100,
+          "bytes": 438981,
+          "draws": 15,
+          "readbackUs": 3500,
+          "runUs": 858500,
+          "strips": 6,
+          "visible": 307200,
+          "waitUs": 311400
+        },
+        {
+          "atUs": 1346400,
+          "bytes": 829637,
+          "draws": 15,
+          "readbackUs": 2900,
+          "runUs": 881800,
+          "strips": 7,
+          "visible": 307200,
+          "waitUs": 463400
+        },
+        {
+          "atUs": 1445400,
+          "bytes": 1008043,
+          "draws": 15,
+          "readbackUs": 7300,
+          "runUs": 926700,
+          "strips": 8,
+          "visible": 307200,
+          "waitUs": 517400
+        },
+        {
+          "atUs": 1970000,
+          "bytes": 1335723,
+          "draws": 15,
+          "readbackUs": 3600,
+          "runUs": 975200,
+          "strips": 9,
+          "visible": 307200,
+          "waitUs": 993500
+        },
+        {
+          "atUs": 2150200,
+          "bytes": 1532331,
+          "draws": 15,
+          "readbackUs": 4100,
+          "runUs": 992100,
+          "strips": 10,
+          "visible": 307200,
+          "waitUs": 1156800
+        },
+        {
+          "atUs": 2468600,
+          "bytes": 1794475,
+          "draws": 15,
+          "readbackUs": 14200,
+          "runUs": 1053100,
+          "strips": 11,
+          "visible": 307200,
+          "waitUs": 1414100
+        },
+        {
+          "atUs": 2560500,
+          "bytes": 1991083,
+          "draws": 15,
+          "readbackUs": 3200,
+          "runUs": 1117400,
+          "strips": 12,
+          "visible": 307200,
+          "waitUs": 1441600
+        },
+        {
+          "atUs": 3265900,
+          "bytes": 2995115,
+          "draws": 91,
+          "readbackUs": 2200,
+          "runUs": 1503000,
+          "strips": 13,
+          "visible": 307200,
+          "waitUs": 1760600
+        },
+        {
+          "atUs": 3305400,
+          "bytes": 3126187,
+          "draws": 91,
+          "readbackUs": 6800,
+          "runUs": 1524500,
+          "strips": 14,
+          "visible": 307200,
+          "waitUs": 1778500
+        },
+        {
+          "atUs": 10238700,
+          "bytes": 7612391,
+          "draws": 236,
+          "readbackUs": 30300,
+          "runUs": 3221000,
+          "strips": 15,
+          "visible": 307200,
+          "waitUs": 7012200
+        },
+        {
+          "atUs": 10296800,
+          "bytes": 7743463,
+          "draws": 236,
+          "readbackUs": 2300,
+          "runUs": 3274000,
+          "strips": 16,
+          "visible": 307200,
+          "waitUs": 7017300
+        },
+        {
+          "atUs": 16183600,
+          "bytes": 10972511,
+          "draws": 236,
+          "readbackUs": 3100,
+          "runUs": 3928800,
+          "strips": 17,
+          "visible": 307186,
+          "waitUs": 12249000
+        },
+        {
+          "atUs": 18317100,
+          "bytes": 12652895,
+          "draws": 238,
+          "readbackUs": 2900,
+          "runUs": 4337200,
+          "strips": 18,
+          "visible": 307186,
+          "waitUs": 13973000
+        },
+        {
+          "atUs": 21922700,
+          "bytes": 15360863,
+          "draws": 238,
+          "readbackUs": 47000,
+          "runUs": 5202700,
+          "strips": 19,
+          "visible": 307186,
+          "waitUs": 16711200
+        },
+        {
+          "atUs": 23415700,
+          "bytes": 16816720,
+          "draws": 238,
+          "readbackUs": 43400,
+          "runUs": 5722800,
+          "strips": 20,
+          "visible": 307186,
+          "waitUs": 17681600
+        },
+        {
+          "atUs": 25921800,
+          "bytes": 19764123,
+          "draws": 238,
+          "readbackUs": 19100,
+          "runUs": 6584300,
+          "strips": 21,
+          "visible": 307186,
+          "waitUs": 19323700
+        },
+        {
+          "atUs": 28438800,
+          "bytes": 21402523,
+          "draws": 238,
+          "readbackUs": 32200,
+          "runUs": 8364600,
+          "strips": 22,
+          "visible": 307186,
+          "waitUs": 20057200
+        },
+        {
+          "atUs": 30850000,
+          "bytes": 22451099,
+          "draws": 238,
+          "readbackUs": 8400,
+          "runUs": 10065700,
+          "strips": 23,
+          "visible": 307200,
+          "waitUs": 20763500
+        },
+        {
+          "atUs": 31038300,
+          "bytes": 22451099,
+          "draws": 238,
+          "readbackUs": 12900,
+          "runUs": 10185300,
+          "strips": 24,
+          "visible": 307200,
+          "waitUs": 20832000
+        },
+        {
+          "atUs": 33620400,
+          "bytes": 22909851,
+          "draws": 238,
+          "readbackUs": 9600,
+          "runUs": 12020300,
+          "strips": 25,
+          "visible": 307200,
+          "waitUs": 21576900
+        },
+        {
+          "atUs": 35118500,
+          "bytes": 23040923,
+          "draws": 238,
+          "readbackUs": 11500,
+          "runUs": 12979700,
+          "strips": 26,
+          "visible": 307200,
+          "waitUs": 22114500
+        },
+        {
+          "atUs": 37152200,
+          "bytes": 23106459,
+          "draws": 238,
+          "readbackUs": 7500,
+          "runUs": 13973100,
+          "strips": 27,
+          "visible": 307200,
+          "waitUs": 23154000
+        },
+        {
+          "atUs": 38713500,
+          "bytes": 23237531,
+          "draws": 238,
+          "readbackUs": 3000,
+          "runUs": 14993500,
+          "strips": 28,
+          "visible": 307200,
+          "waitUs": 23694100
+        },
+        {
+          "atUs": 40092800,
+          "bytes": 23499675,
+          "draws": 238,
+          "readbackUs": 10900,
+          "runUs": 15821200,
+          "strips": 29,
+          "visible": 307200,
+          "waitUs": 24244300
+        },
+        {
+          "atUs": 41942700,
+          "bytes": 23565211,
+          "draws": 238,
+          "readbackUs": 10000,
+          "runUs": 16819700,
+          "strips": 30,
+          "visible": 307200,
+          "waitUs": 25094000
+        },
+        {
+          "atUs": 44455600,
+          "bytes": 23630747,
+          "draws": 238,
+          "readbackUs": 20500,
+          "runUs": 18053300,
+          "strips": 31,
+          "visible": 307200,
+          "waitUs": 26372000
+        },
+        {
+          "atUs": 46141300,
+          "bytes": 23761819,
+          "draws": 238,
+          "readbackUs": 8900,
+          "runUs": 19139400,
+          "strips": 32,
+          "visible": 307200,
+          "waitUs": 26970600
+        },
+        {
+          "atUs": 46318600,
+          "bytes": 23761819,
+          "draws": 238,
+          "readbackUs": 6100,
+          "runUs": 19300300,
+          "strips": 33,
+          "visible": 307200,
+          "waitUs": 26987000
+        },
+        {
+          "atUs": 48862900,
+          "bytes": 23827355,
+          "draws": 238,
+          "readbackUs": 17300,
+          "runUs": 21271600,
+          "strips": 34,
+          "visible": 307200,
+          "waitUs": 27558000
+        },
+        {
+          "atUs": 51537600,
+          "bytes": 23892891,
+          "draws": 238,
+          "readbackUs": 27000,
+          "runUs": 22729300,
+          "strips": 35,
+          "visible": 307200,
+          "waitUs": 28773200
+        },
+        {
+          "atUs": 54156700,
+          "bytes": 23892891,
+          "draws": 238,
+          "readbackUs": 54600,
+          "runUs": 24048600,
+          "strips": 36,
+          "visible": 307200,
+          "waitUs": 30071200
+        },
+        {
+          "atUs": 56295900,
+          "bytes": 23958427,
+          "draws": 238,
+          "readbackUs": 16500,
+          "runUs": 25468700,
+          "strips": 37,
+          "visible": 307200,
+          "waitUs": 30788900
+        },
+        {
+          "atUs": 58528100,
+          "bytes": 23958427,
+          "draws": 238,
+          "readbackUs": 35400,
+          "runUs": 26640700,
+          "strips": 38,
+          "visible": 307200,
+          "waitUs": 31848600
+        },
+        {
+          "atUs": 59772000,
+          "bytes": 24155035,
+          "draws": 238,
+          "readbackUs": 9200,
+          "runUs": 27535500,
+          "strips": 39,
+          "visible": 307200,
+          "waitUs": 32196300
+        },
+        {
+          "atUs": 61310200,
+          "bytes": 24220571,
+          "draws": 238,
+          "readbackUs": 10800,
+          "runUs": 28371600,
+          "strips": 40,
+          "visible": 307200,
+          "waitUs": 32896800
+        },
+        {
+          "atUs": 62035200,
+          "bytes": 24220571,
+          "draws": 238,
+          "readbackUs": 9900,
+          "runUs": 28897400,
+          "strips": 41,
+          "visible": 307200,
+          "waitUs": 33095500
+        },
+        {
+          "atUs": 64549200,
+          "bytes": 24220571,
+          "draws": 238,
+          "readbackUs": 28400,
+          "runUs": 30862500,
+          "strips": 42,
+          "visible": 307200,
+          "waitUs": 33642400
+        },
+        {
+          "atUs": 67137500,
+          "bytes": 24220571,
+          "draws": 238,
+          "readbackUs": 8900,
+          "runUs": 32041900,
+          "strips": 43,
+          "visible": 307200,
+          "waitUs": 35050500
+        },
+        {
+          "atUs": 69681700,
+          "bytes": 25072539,
+          "draws": 238,
+          "readbackUs": 7200,
+          "runUs": 33626400,
+          "strips": 44,
+          "visible": 307200,
+          "waitUs": 36008300
+        },
+        {
+          "atUs": 71439200,
+          "bytes": 25334683,
+          "draws": 238,
+          "readbackUs": 2900,
+          "runUs": 34912000,
+          "strips": 45,
+          "visible": 307200,
+          "waitUs": 36476800
+        },
+        {
+          "atUs": 72793200,
+          "bytes": 25531291,
+          "draws": 238,
+          "readbackUs": 10700,
+          "runUs": 35812400,
+          "strips": 46,
+          "visible": 307200,
+          "waitUs": 36929500
+        },
+        {
+          "atUs": 74084000,
+          "bytes": 25793435,
+          "draws": 238,
+          "readbackUs": 10200,
+          "runUs": 36631800,
+          "strips": 47,
+          "visible": 307200,
+          "waitUs": 37400300
+        },
+        {
+          "atUs": 76773400,
+          "bytes": 25990043,
+          "draws": 238,
+          "readbackUs": 11100,
+          "runUs": 38177100,
+          "strips": 48,
+          "visible": 307196,
+          "waitUs": 38541000
+        },
+        {
+          "atUs": 77020400,
+          "bytes": 25990043,
+          "draws": 238,
+          "readbackUs": 10100,
+          "runUs": 38349700,
+          "strips": 49,
+          "visible": 307196,
+          "waitUs": 38615100
+        },
+        {
+          "atUs": 79517400,
+          "bytes": 26121115,
+          "draws": 238,
+          "readbackUs": 66400,
+          "runUs": 40489200,
+          "strips": 50,
+          "visible": 307196,
+          "waitUs": 38971100
+        },
+        {
+          "atUs": 82078600,
+          "bytes": 26186651,
+          "draws": 238,
+          "readbackUs": 8600,
+          "runUs": 41753600,
+          "strips": 51,
+          "visible": 307196,
+          "waitUs": 40267200
+        },
+        {
+          "atUs": 84697100,
+          "bytes": 26186651,
+          "draws": 238,
+          "readbackUs": 7500,
+          "runUs": 43022800,
+          "strips": 52,
+          "visible": 307196,
+          "waitUs": 41616100
+        },
+        {
+          "atUs": 87008500,
+          "bytes": 26252187,
+          "draws": 238,
+          "readbackUs": 9600,
+          "runUs": 44185700,
+          "strips": 53,
+          "visible": 307196,
+          "waitUs": 42764000
+        },
+        {
+          "atUs": 89791200,
+          "bytes": 26252187,
+          "draws": 238,
+          "readbackUs": 88200,
+          "runUs": 46045400,
+          "strips": 54,
+          "visible": 307196,
+          "waitUs": 43686300
+        },
+        {
+          "atUs": 91874400,
+          "bytes": 26317723,
+          "draws": 238,
+          "readbackUs": 6500,
+          "runUs": 48007100,
+          "strips": 55,
+          "visible": 307200,
+          "waitUs": 43807300
+        },
+        {
+          "atUs": 95488600,
+          "bytes": 26317723,
+          "draws": 238,
+          "readbackUs": 37500,
+          "runUs": 51608600,
+          "strips": 56,
+          "visible": 307200,
+          "waitUs": 43819700
+        },
+        {
+          "atUs": 99096100,
+          "bytes": 26317723,
+          "draws": 238,
+          "readbackUs": 10200,
+          "runUs": 55058000,
+          "strips": 57,
+          "visible": 307200,
+          "waitUs": 43977200
+        },
+        {
+          "atUs": 105457800,
+          "bytes": 26317723,
+          "draws": 238,
+          "readbackUs": 431200,
+          "runUs": 61323500,
+          "strips": 58,
+          "visible": 307200,
+          "waitUs": 44073000
+        },
+        {
+          "atUs": 106715200,
+          "bytes": 26317723,
+          "draws": 238,
+          "readbackUs": 49200,
+          "runUs": 62069800,
+          "strips": 59,
+          "visible": 307200,
+          "waitUs": 44584000
+        },
+        {
+          "atUs": 107120600,
+          "bytes": 26383259,
+          "draws": 238,
+          "readbackUs": 2600,
+          "runUs": 62412000,
+          "strips": 60,
+          "visible": 307196,
+          "waitUs": 44647000
+        },
+        {
+          "atUs": 110112000,
+          "bytes": 26383259,
+          "draws": 238,
+          "readbackUs": 23600,
+          "runUs": 64445900,
+          "strips": 61,
+          "visible": 307196,
+          "waitUs": 45603400
+        },
+        {
+          "atUs": 114183200,
+          "bytes": 26383259,
+          "draws": 238,
+          "readbackUs": 122700,
+          "runUs": 68106200,
+          "strips": 62,
+          "visible": 307196,
+          "waitUs": 46013600
+        },
+        {
+          "atUs": 116758700,
+          "bytes": 26383259,
+          "draws": 238,
+          "readbackUs": 24900,
+          "runUs": 70414700,
+          "strips": 63,
+          "visible": 307196,
+          "waitUs": 46280000
+        },
+        {
+          "atUs": 119530400,
+          "bytes": 26448795,
+          "draws": 238,
+          "readbackUs": 21300,
+          "runUs": 72281800,
+          "strips": 64,
+          "visible": 307196,
+          "waitUs": 47182700
+        },
+        {
+          "atUs": 122763600,
+          "bytes": 26448795,
+          "draws": 238,
+          "readbackUs": 20000,
+          "runUs": 74705800,
+          "strips": 65,
+          "visible": 307200,
+          "waitUs": 47989800
+        },
+        {
+          "atUs": 125422700,
+          "bytes": 26448795,
+          "draws": 238,
+          "readbackUs": 27600,
+          "runUs": 76902500,
+          "strips": 66,
+          "visible": 307200,
+          "waitUs": 48450200
+        },
+        {
+          "atUs": 128159300,
+          "bytes": 26448795,
+          "draws": 238,
+          "readbackUs": 19000,
+          "runUs": 78807100,
+          "strips": 67,
+          "visible": 307200,
+          "waitUs": 49280500
+        },
+        {
+          "atUs": 131066900,
+          "bytes": 26448795,
+          "draws": 238,
+          "readbackUs": 16600,
+          "runUs": 80955300,
+          "strips": 68,
+          "visible": 307200,
+          "waitUs": 50036500
+        },
+        {
+          "atUs": 133585800,
+          "bytes": 26448795,
+          "draws": 238,
+          "readbackUs": 35500,
+          "runUs": 82876700,
+          "strips": 69,
+          "visible": 307200,
+          "waitUs": 50631600
+        },
+        {
+          "atUs": 136100100,
+          "bytes": 26448795,
+          "draws": 238,
+          "readbackUs": 12300,
+          "runUs": 84782300,
+          "strips": 70,
+          "visible": 307200,
+          "waitUs": 51238100
+        },
+        {
+          "atUs": 137814100,
+          "bytes": 26579867,
+          "draws": 238,
+          "readbackUs": 2700,
+          "runUs": 86122400,
+          "strips": 71,
+          "visible": 307200,
+          "waitUs": 51605500
+        },
+        {
+          "atUs": 138982700,
+          "bytes": 26579867,
+          "draws": 238,
+          "readbackUs": 14700,
+          "runUs": 87112200,
+          "strips": 72,
+          "visible": 307200,
+          "waitUs": 51783100
+        },
+        {
+          "atUs": 141471600,
+          "bytes": 26579867,
+          "draws": 238,
+          "readbackUs": 17400,
+          "runUs": 89209400,
+          "strips": 73,
+          "visible": 307200,
+          "waitUs": 52168100
+        },
+        {
+          "atUs": 144136400,
+          "bytes": 26579867,
+          "draws": 238,
+          "readbackUs": 11400,
+          "runUs": 91461100,
+          "strips": 74,
+          "visible": 307200,
+          "waitUs": 52574700
+        },
+        {
+          "atUs": 146859000,
+          "bytes": 26579867,
+          "draws": 238,
+          "readbackUs": 19400,
+          "runUs": 93372900,
+          "strips": 75,
+          "visible": 307200,
+          "waitUs": 53384400
+        },
+        {
+          "atUs": 149449500,
+          "bytes": 26579867,
+          "draws": 238,
+          "readbackUs": 7200,
+          "runUs": 94761300,
+          "strips": 76,
+          "visible": 307200,
+          "waitUs": 54568600
+        },
+        {
+          "atUs": 152212100,
+          "bytes": 26579867,
+          "draws": 238,
+          "readbackUs": 8300,
+          "runUs": 95960100,
+          "strips": 77,
+          "visible": 307200,
+          "waitUs": 56129100
+        },
+        {
+          "atUs": 153051300,
+          "bytes": 26710939,
+          "draws": 238,
+          "readbackUs": 2100,
+          "runUs": 96647600,
+          "strips": 78,
+          "visible": 307200,
+          "waitUs": 56279700
+        },
+        {
+          "atUs": 154847000,
+          "bytes": 26710939,
+          "draws": 238,
+          "readbackUs": 8200,
+          "runUs": 97815500,
+          "strips": 79,
+          "visible": 307200,
+          "waitUs": 56906600
+        },
+        {
+          "atUs": 157475000,
+          "bytes": 26710939,
+          "draws": 238,
+          "readbackUs": 72300,
+          "runUs": 99480500,
+          "strips": 80,
+          "visible": 307200,
+          "waitUs": 57868700
+        },
+        {
+          "atUs": 159984700,
+          "bytes": 26710939,
+          "draws": 238,
+          "readbackUs": 7900,
+          "runUs": 101300500,
+          "strips": 81,
+          "visible": 307200,
+          "waitUs": 58556800
+        },
+        {
+          "atUs": 162508800,
+          "bytes": 26710939,
+          "draws": 238,
+          "readbackUs": 13800,
+          "runUs": 103393400,
+          "strips": 82,
+          "visible": 307200,
+          "waitUs": 58985300
+        },
+        {
+          "atUs": 165038000,
+          "bytes": 26710939,
+          "draws": 238,
+          "readbackUs": 7700,
+          "runUs": 104535300,
+          "strips": 83,
+          "visible": 307200,
+          "waitUs": 60371100
+        },
+        {
+          "atUs": 167862000,
+          "bytes": 27408283,
+          "draws": 238,
+          "readbackUs": 4300,
+          "runUs": 105974400,
+          "strips": 84,
+          "visible": 307200,
+          "waitUs": 61754500
+        },
+        {
+          "atUs": 168040200,
+          "bytes": 27604891,
+          "draws": 238,
+          "readbackUs": 8300,
+          "runUs": 106052800,
+          "strips": 85,
+          "visible": 307200,
+          "waitUs": 61850900
+        },
+        {
+          "atUs": 170130600,
+          "bytes": 29612955,
+          "draws": 238,
+          "readbackUs": 5800,
+          "runUs": 106327000,
+          "strips": 86,
+          "visible": 307200,
+          "waitUs": 63664700
+        },
+        {
+          "atUs": 172796700,
+          "bytes": 33086363,
+          "draws": 238,
+          "readbackUs": 47000,
+          "runUs": 107011600,
+          "strips": 87,
+          "visible": 307200,
+          "waitUs": 65641600
+        },
+        {
+          "atUs": 175286700,
+          "bytes": 36449691,
+          "draws": 238,
+          "readbackUs": 60300,
+          "runUs": 107567400,
+          "strips": 88,
+          "visible": 307200,
+          "waitUs": 67561200
+        },
+        {
+          "atUs": 179858100,
+          "bytes": 40596891,
+          "draws": 238,
+          "readbackUs": 5800,
+          "runUs": 108120700,
+          "strips": 89,
+          "visible": 307200,
+          "waitUs": 71576300
+        },
+        {
+          "atUs": 181620800,
+          "bytes": 41907611,
+          "draws": 238,
+          "readbackUs": 4000,
+          "runUs": 108348800,
+          "strips": 90,
+          "visible": 307200,
+          "waitUs": 73109800
+        },
+        {
+          "atUs": 183555100,
+          "bytes": 43283867,
+          "draws": 238,
+          "readbackUs": 9300,
+          "runUs": 108719400,
+          "strips": 91,
+          "visible": 307199,
+          "waitUs": 74672300
+        },
+        {
+          "atUs": 185931100,
+          "bytes": 45685147,
+          "draws": 238,
+          "readbackUs": 2900,
+          "runUs": 109062600,
+          "strips": 92,
+          "visible": 307199,
+          "waitUs": 76703300
+        },
+        {
+          "atUs": 194066900,
+          "bytes": 51166619,
+          "draws": 238,
+          "readbackUs": 3100,
+          "runUs": 109688300,
+          "strips": 93,
+          "visible": 307199,
+          "waitUs": 84211100
+        },
+        {
+          "atUs": 194257900,
+          "bytes": 51166619,
+          "draws": 238,
+          "readbackUs": 3600,
+          "runUs": 109821900,
+          "strips": 94,
+          "visible": 307199,
+          "waitUs": 84268500
+        },
+        {
+          "atUs": 204554200,
+          "bytes": 57193371,
+          "draws": 238,
+          "readbackUs": 3800,
+          "runUs": 110324100,
+          "strips": 95,
+          "visible": 307199,
+          "waitUs": 94061100
+        },
+        {
+          "atUs": 208814300,
+          "bytes": 59487131,
+          "draws": 238,
+          "readbackUs": 3000,
+          "runUs": 110545400,
+          "strips": 96,
+          "visible": 307199,
+          "waitUs": 98099400
+        },
+        {
+          "atUs": 209800400,
+          "bytes": 59945883,
+          "draws": 238,
+          "readbackUs": 2100,
+          "runUs": 110615700,
+          "strips": 97,
+          "visible": 307199,
+          "waitUs": 99015100
+        },
+        {
+          "atUs": 212272900,
+          "bytes": 61977499,
+          "draws": 238,
+          "readbackUs": 2900,
+          "runUs": 110892800,
+          "strips": 98,
+          "visible": 307199,
+          "waitUs": 101209500
+        },
+        {
+          "atUs": 216355900,
+          "bytes": 64664475,
+          "draws": 238,
+          "readbackUs": 4000,
+          "runUs": 111183800,
+          "strips": 99,
+          "visible": 307199,
+          "waitUs": 105000000
+        },
+        {
+          "atUs": 217547400,
+          "bytes": 65319835,
+          "draws": 238,
+          "readbackUs": 2600,
+          "runUs": 111265900,
+          "strips": 100,
+          "visible": 307199,
+          "waitUs": 106109400
+        },
+        {
+          "atUs": 219151400,
+          "bytes": 66869147,
+          "draws": 238,
+          "readbackUs": 2700,
+          "runUs": 111630800,
+          "strips": 101,
+          "visible": 307199,
+          "waitUs": 107347200
+        },
+        {
+          "atUs": 220167800,
+          "bytes": 67458971,
+          "draws": 238,
+          "readbackUs": 2000,
+          "runUs": 111816700,
+          "strips": 102,
+          "visible": 307200,
+          "waitUs": 108177700
+        },
+        {
+          "atUs": 221665400,
+          "bytes": 68704155,
+          "draws": 238,
+          "readbackUs": 11900,
+          "runUs": 112292900,
+          "strips": 103,
+          "visible": 307200,
+          "waitUs": 109198000
+        },
+        {
+          "atUs": 224263800,
+          "bytes": 70887835,
+          "draws": 238,
+          "readbackUs": 8800,
+          "runUs": 113180000,
+          "strips": 104,
+          "visible": 307200,
+          "waitUs": 110848000
+        },
+        {
+          "atUs": 226848200,
+          "bytes": 72722843,
+          "draws": 238,
+          "readbackUs": 3000,
+          "runUs": 114463200,
+          "strips": 105,
+          "visible": 307200,
+          "waitUs": 112147500
+        },
+        {
+          "atUs": 230806800,
+          "bytes": 74185627,
+          "draws": 238,
+          "readbackUs": 3300,
+          "runUs": 115555300,
+          "strips": 106,
+          "visible": 307200,
+          "waitUs": 115012200
+        },
+        {
+          "atUs": 231952500,
+          "bytes": 75255195,
+          "draws": 238,
+          "readbackUs": 27200,
+          "runUs": 115814200,
+          "strips": 107,
+          "visible": 307200,
+          "waitUs": 115898400
+        },
+        {
+          "atUs": 234729700,
+          "bytes": 78159771,
+          "draws": 238,
+          "readbackUs": 2900,
+          "runUs": 116332800,
+          "strips": 108,
+          "visible": 307200,
+          "waitUs": 118154300
+        },
+        {
+          "atUs": 234784400,
+          "bytes": 78159771,
+          "draws": 238,
+          "readbackUs": 8800,
+          "runUs": 116382000,
+          "strips": 109,
+          "visible": 307200,
+          "waitUs": 118159700
+        },
+        {
+          "atUs": 237797900,
+          "bytes": 80453531,
+          "draws": 238,
+          "readbackUs": 4200,
+          "runUs": 116739200,
+          "strips": 110,
+          "visible": 307200,
+          "waitUs": 120814400
+        },
+        {
+          "atUs": 240056200,
+          "bytes": 82089371,
+          "draws": 238,
+          "readbackUs": 3600,
+          "runUs": 117037600,
+          "strips": 111,
+          "visible": 307200,
+          "waitUs": 122773700
+        },
+        {
+          "atUs": 244048900,
+          "bytes": 84735923,
+          "draws": 238,
+          "readbackUs": 4700,
+          "runUs": 117582900,
+          "strips": 112,
+          "visible": 307200,
+          "waitUs": 126219000
+        },
+        {
+          "atUs": 244615500,
+          "bytes": 85260211,
+          "draws": 238,
+          "readbackUs": 2900,
+          "runUs": 117872000,
+          "strips": 113,
+          "visible": 307200,
+          "waitUs": 126496000
+        },
+        {
+          "atUs": 247119100,
+          "bytes": 87443891,
+          "draws": 238,
+          "readbackUs": 3300,
+          "runUs": 118270700,
+          "strips": 114,
+          "visible": 307200,
+          "waitUs": 128599000
+        }
+      ],
+      "io": {
+        "arrived": {
+          "bytes": 96828858,
+          "windowsMs": {
+            "100": {
+              "p95Bytes": 131072,
+              "peakBytes": 327680,
+              "samples": 3090
+            },
+            "1000": {
+              "p95Bytes": 1114112,
+              "peakBytes": 1966080,
+              "samples": 3081
+            },
+            "30000": {
+              "p95Bytes": 22386200,
+              "peakBytes": 26922496,
+              "samples": 2791
+            },
+            "5000": {
+              "p95Bytes": 4979104,
+              "peakBytes": 7054336,
+              "samples": 3041
+            }
+          }
+        },
+        "elapsedMs": 309071,
+        "peakInFlightBytes": 262144
+      },
+      "pendingAtWaitUs": {
+        "Data/Oblivion - Meshes.bsa": 20427900,
+        "Data/Oblivion - Misc.bsa": 14300,
+        "Data/Oblivion - Textures - Compressed.bsa": 68217900,
+        "Data/Oblivion.esm": 17400,
+        "multiple": 4884600,
+        "none": 43481700
+      },
+      "pendingReads": 0,
+      "start": 187,
+      "strips": 114,
+      "swaps": 114
+    },
+    "maxBin": 93458,
+    "minBins": 211,
+    "minVisible": 306916,
+    "newGame": {
+      "buttons": [
+        5,
+        4
+      ],
+      "caller": 5929500,
+      "cancelled": true,
+      "clicks": 2,
+      "entry": 5367520,
+      "replies": [
+        2,
+        1
+      ],
+      "waveUnavailable": 14,
+      "worldFXUnavailable": 25
+    },
+    "presents": 301,
+    "scene": {
+      "alphaChanges": 0,
+      "changed": 7,
+      "clear": 1186587,
+      "fixed": 1,
+      "indexSize": 2,
+      "primitives": 109,
+      "prior": 4599,
+      "retries": 1,
+      "returnPC": 7126826,
+      "runUs": 171687700,
+      "stride": 72,
+      "textures": [
+        [
+          0,
+          827611204,
+          64,
+          64
+        ],
+        [
+          1,
+          22,
+          16,
+          16
+        ],
+        [
+          4,
+          22,
+          128,
+          128
+        ]
+      ],
+      "waitUs": 137043800
+    },
+    "scissored": 6190,
+    "totalDraws": 26985,
+    "visible": 307200
+  },
+  "profile": "balanced",
+  "ranges": 2419,
+  "result": {
+    "additionalTextures": 2,
+    "archiveOffset": 6708535,
+    "archiveReadBytes": 339968,
+    "archiveSha256": "ce3e08f4a8b78fee2e6ff1cfff9daf3bdcdfb8e8297d72de857dcfe269cf669d",
+    "arenaBytes": 393216,
+    "audioMethods": 7,
+    "buckets": 111,
+    "callbacks": 2,
+    "created": 29,
+    "ddsLevels": 9,
+    "ddsOffset": 666147335,
+    "ddsSha256": "41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a",
+    "desc": [
+      22,
+      1,
+      1,
+      0,
+      0,
+      0,
+      640,
+      480
+    ],
+    "descriptors": 30,
+    "draws": 10,
+    "flags": 84,
+    "formatChecks": 80,
+    "formats": 35,
+    "geometryBytes": 2452,
+    "globals": 66,
+    "gridEntries": 3025,
+    "hasGrace": 7,
+    "hits": 63,
+    "inserted": 60,
+    "keyboardBuffer": 32,
+    "keyboardBytes": 256,
+    "lightType": 3,
+    "live": 531,
+    "loadedGlobals": 67,
+    "logBytes": 732,
+    "masterBytes": 12288,
+    "masterEnd": 40960,
+    "menuId": 1007,
+    "meshBytes": 28672,
+    "methods": 9,
+    "modes": 6,
+    "modules": 470,
+    "motionKind": 6,
+    "mouseBytes": 20,
+    "pluginListBytes": 25,
+    "pluginReads": 1,
+    "present": [
+      640,
+      480,
+      22,
+      1,
+      0,
+      0,
+      1,
+      1694498816,
+      0,
+      1,
+      75,
+      0,
+      0,
+      1
+    ],
+    "presents": 2,
+    "probeValue": 123,
+    "programSha256": "9faf605310c249149be8c2a2f7f6009ce0ed695d798e26d7edb68d34aed6ab4f",
+    "ps": 237,
+    "registries": [
+      94,
+      76,
+      76
+    ],
+    "released": 2,
+    "renderCalls": [
+      112,
+      56,
+      40
+    ],
+    "renderPath": "BSSM_SV_2_0",
+    "samples": 193,
+    "shaderBytes": 671604,
+    "shaderCount": 533,
+    "shaderPackage": 2,
+    "shaderReads": 3,
+    "shaderSha256": "c9762edef264f285244897eec7d466a06d8d803239f970c746d1dc4102ef5aa7",
+    "stateChanges": 9,
+    "stop": "Scene.Strip",
+    "targetBytes": 3686400,
+    "targets": 3,
+    "texture": [
+      2,
+      1,
+      22,
+      1
+    ],
+    "textureReads": 18,
+    "threadEntry": "00475D30",
+    "threadSwitches": 34,
+    "transforms": [
+      2,
+      3
+    ],
+    "translations": 470,
+    "unavailableIntros": 4,
+    "uploadedBytes": 10028336,
+    "uploads": 116,
+    "vectorBytes": 32,
+    "vs": 296,
+    "workerPriority": -1,
+    "workerWait": "0042E33F"
+  },
+  "translatorJsBytes": 161942,
+  "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",
+  "warmDiskBytes": 6578599,
+  "warmRestores": 11
+}

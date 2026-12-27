@@ -331,6 +331,19 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual((local['stop']['jumpSite'],local['stop']['pc']),('0x8737ef','0x873814'))
         self.assertNotIn('returnPC',local['stop'])
 
+    def test_scene_strip_streamed(self):
+        report=recorded('scene-strip')
+        frame=report['menuFrame']
+        scene=frame['scene']
+        self.assertEqual(report['engine']['wasmSha256'],recorded('program-strip')['engine']['wasmSha256'])
+        self.assertEqual(check_new_game(report,True,True,scene=True),frame['frames'])
+        check_loading_samples(frame['loading'],runtime=True)
+        check_pending_reads(frame['loading'],scene)
+        disk=report['assetDisk']
+        self.assertEqual(disk['used']+disk['droppedBytes'],report['assetEncodedBytes']+report['assetIndexBytes'])
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        self.assertGreater(report['warmDiskBytes'],0)
+
     def test_scene_list_streamed(self):
         report=recorded('scene-list')
         frame=report['menuFrame']
