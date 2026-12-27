@@ -744,6 +744,29 @@ class LoadingTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_race_done(dict(scene,race={**race,**change}),closed=True)
 
+    def test_post_creation_poses_and_bounds(self):
+        rows=[
+            ('simplex-pairs',54,'0x6ff110','0xa3ad38',36,'0x71587d'),
+            ('sequence-poses',54,'0x729610','0xa3c828',29,'0x71584a'),
+            ('pose-counts',55,'0x670f5c',None,None,None),
+            ('probe-origins',55,'0x7a6400','0xa4850c',3,'0x753567'),
+            ('controller-bounds',55,'0x806b00','0xa45504',9,'0x82ff37'),
+        ]
+        for name,swaps,pc,base,slot,ret in rows:
+            with self.subTest(name=name):
+                trace=json.loads((REPORT/f'{name}-local.json').read_bytes())
+                self.assertEqual((trace['reason'],trace['swaps'],trace['pc']),('unmapped',swaps,pc))
+                race=trace['race']
+                self.assertEqual((race['reply'],race['closedAt']),(2,54))
+                self.assertEqual(race['done'][-1]['registered'],[1004])
+                self.assertFalse({1001,1036}.intersection(race['done'][-1]['menus']))
+                if base:
+                    self.assertEqual(trace['indirect'][0],dict(ptr=trace['regs'][1],base=base,offset=slot*4))
+                    self.assertEqual(trace['stack'][0],ret)
+                else:
+                    self.assertEqual(trace['regs'][7],0)
+                    self.assertEqual(trace['wasmSha256'],recorded('scene-batched-60')['engine']['wasmSha256'])
+
     def test_race_closed_capture(self):
         trace=json.loads((REPORT/'race-closed-local.json').read_bytes())
         race=trace['race']

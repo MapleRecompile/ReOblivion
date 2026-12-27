@@ -1,6 +1,6 @@
 # P0 采集接口
 
-在仓库根目录运行 `node --test tests/perf/*.mjs`。测试使用合成时钟，只验证统计口径，尚无游戏帧率、网络或采集开销实测。
+在仓库根目录运行 `node --test tests/perf/*.mjs`。合成时钟测试验证统计口径，另有 [Chrome 场景实测](../reports/tes4-1.0.228-cb6aa2fb/frame-network.html)可离线检查请求、读取和帧间隔的对应关系。
 
 - 每个场景创建 `createTelemetry({ build, profile, environment, trace })`（`web/telemetry.mjs`）。环境记录 CPU、GPU、浏览器版本、供电、刷新率、DPR、实际渲染尺寸、画质、路线及缓存模式。默认时钟是 `performance.now()`，自定义 `clock` 必须返回同一时间轴的单调毫秒数。正式测量和完整追踪分开跑，并对照关闭采集的开销。
 - 每次实际呈现调用 `frame(frameId, visibleFrame, {scene, cell})`。观测号严格递增。游戏内容编号只在独立新画面时递增，重显沿用旧号，空帧、插值和页面动画传 `null`。调用时刻记为 present，需要用浏览器呈现轨迹核验。开启 trace 可附加 inputTime、guestBegin、submit、ioWait（毫秒）、uploadBytes、queueDepth。
