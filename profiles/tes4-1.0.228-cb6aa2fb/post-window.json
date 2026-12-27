@@ -2743,5 +2743,10 @@
   {
     "kind": "member-releases",
     "evidence": "Ambush cleanup calls slot zero at 0075F615. Two verified tables install wrappers that release a child at +8 or +40 before base cleanup and optional CRT deletion."
+  },
+  {
+    "kind": "vector-members",
+    "evidence": "At 00769D64 the MSVC vector helper constructs 12-byte elements through 00768DB0. Seven direct callers supply nine reviewed element constructors or unwind callbacks to the same helper.",
+    "sha256": "b2d9902b7ab710f0fa5b7a2c27c3c353333ba92172c142be8b783b7631d332b8"
   }
 ]

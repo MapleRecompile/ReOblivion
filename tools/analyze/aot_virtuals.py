@@ -433,3 +433,32 @@ def havok_releases_batch(image,seed,ins):
         entries[entry]=p
     require(entries and digest.hexdigest()==seed['sha256'],'Havok release batch changed')
     return entries
+
+
+def vector_members(image,seed,ins):
+    """MSVC vector construction. An optional unwind destructor precedes the constructor."""
+    require([ins(p) for p in (0x562f7a,0x562f7d,0x562f7f,0x562f82)]==[
+        ('mov','esi, dword ptr [ebp + 8]'),('mov','ecx, esi'),
+        ('call','dword ptr [ebp + 0x14]'),('add','esi, dword ptr [ebp + 0xc]')],
+        'changed vector dispatch')
+    entries={}
+    digest=hashlib.sha256()
+    groups=[(0x0bc83b,0x0bc84c,[(0x0bc5e0,8)]),
+            (0x15f627,0x15f63a,[(0x15f440,160),(0x15f410,26)]),
+            (0x1967df,0x1967f0,[(0x196700,163)]),
+            (0x369d56,0x369d64,[(0x368db0,13)]),
+            (0x397b52,0x397b60,[(0x397940,8)]),
+            (0x3b4129,0x3b413c,[(0x3b3f00,147),(0x3b3ed0,29)]),
+            (0x548109,0x548117,[(0x5475e0,20)])]
+    for start,call,group in groups:
+        require(ins(call)==('call','0x962f5b'),'changed vector helper')
+        digest.update(image.data[start:call+5])
+        for i,(target,size) in enumerate(group):
+            site=start+5*i
+            require(ins(site)==('push',hex(BASE+target)),'changed vector member')
+            body=image.data[target:target+size]
+            require(body[-1:]==b'\xc3','changed vector member return')
+            digest.update(body)
+            entries[target]=site
+    require(digest.hexdigest()==seed['sha256'],'changed vector sites or members')
+    return entries

@@ -1,0 +1,169 @@
+{
+  "mode": "Node, simulated display, private ESS, 1.0.228",
+  "wasmSha256": "3850fa15b40b83072fd5f5fb752c06a539b1c34dc440a09042795b2b7cbb8583",
+  "firstWasmSha256": "e5c470665ea76f4466ad9839d8186977e867f79aa3062c9cd728e8a824e54a09",
+  "first": {
+    "sceneSwaps": 4071,
+    "stages": [
+      {
+        "n": 2816,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 3257,
+        "cg": 20,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 1096,
+    "sampleMs": 71869.17,
+    "playsSinceCheckpoint": 94,
+    "musicPackets": 129,
+    "nonSilentPlays": 89,
+    "oneShotsSinceAmbush": 0,
+    "lastGuardPositions": [
+      [
+        41,
+        2185,
+        -642
+      ],
+      [
+        41,
+        2266,
+        -642
+      ],
+      [
+        45,
+        1974,
+        -642
+      ],
+      [
+        20,
+        2081,
+        -642
+      ]
+    ]
+  },
+  "continued": {
+    "sceneSwaps": 938,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 226,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 666,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 715,
+        "cg": 23,
+        "mq": 10
+      },
+      {
+        "n": 767,
+        "cg": 24,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 800,
+    "sampleMs": 54143.92,
+    "playsSinceCheckpoint": 501,
+    "musicPackets": 49,
+    "nonSilentPlays": 462,
+    "oneShotsSinceAmbush": 133,
+    "lastGuardPositions": [
+      [
+        -232,
+        3328,
+        -817
+      ],
+      [
+        -212,
+        3156,
+        -835
+      ],
+      [
+        -207,
+        3228,
+        -834
+      ],
+      [
+        97,
+        2215,
+        -642
+      ]
+    ]
+  },
+  "positionDelta": 0.07758,
+  "quicksaveReadBytes": 642481,
+  "backupBytes": 641111,
+  "newAutosaveBytes": 663145,
+  "backupMatches": true,
+  "quickUnchanged": true,
+  "rotationSwap": 785,
+  "walkPolls": 632,
+  "waypoints": 10,
+  "phase": "Continue",
+  "sceneSwaps": 938,
+  "stages": [
+    {
+      "n": 0,
+      "cg": 19,
+      "mq": 10
+    },
+    {
+      "n": 226,
+      "cg": 20,
+      "mq": 10
+    },
+    {
+      "n": 666,
+      "cg": 22,
+      "mq": 10
+    },
+    {
+      "n": 715,
+      "cg": 23,
+      "mq": 10
+    },
+    {
+      "n": 767,
+      "cg": 24,
+      "mq": 10
+    }
+  ],
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x768db0",
+    "site": "0x768db0",
+    "siteRva": "0x368db0",
+    "esp": "0x51fea2c",
+    "thread": 1,
+    "registers": [
+      0,
+      "0x14c498fc",
+      0,
+      163,
+      "0x51fea2c",
+      "0x51fea5c",
+      "0x14c498fc",
+      0
+    ],
+    "candidates": []
+  },
+  "stack": [
+    "0x962f82",
+    0,
+    "0x14c498fc",
+    163
+  ]
+}

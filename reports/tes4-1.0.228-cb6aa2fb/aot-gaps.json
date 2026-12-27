@@ -1,34 +1,34 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "baafdf40d2a5ed0d10515f0ec13dca92c724b620da9579aa2c09dfe8713102f9",
+  "sourceMapSha256": "9b8fa6761ce5a152011ab1b18edd5331d0ebbaa41fc79b04b38eba1c739a89fc",
   "totals": {
-    "blocks": 412420,
+    "blocks": 412471,
     "directEdgeGaps": 0,
-    "indirectSites": 30101,
+    "indirectSites": 30109,
     "traps": 10,
     "resumableCpuQueries": 447,
     "guardedSwitchesWithGaps": 0,
     "missingSwitchTargets": 0,
     "missingResourceCallbacks": 0,
     "globalCallbackSlots": 0,
-    "callbackGroupsWithDispatch": 0,
-    "missingCallbackCandidates": 0,
+    "callbackGroupsWithDispatch": 1,
+    "missingCallbackCandidates": 1,
     "destructorBoundaries": 5,
-    "tablesWithGaps": 400,
-    "missingVirtualCandidates": 1045,
+    "tablesWithGaps": 403,
+    "missingVirtualCandidates": 1056,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 101,
-      "targets": 99,
-      "mapped": 99
+      "reports": 102,
+      "targets": 100,
+      "mapped": 100
     },
     "switchPreflight": {},
     "virtualPreflight": {
-      "review-rtti": 2,
+      "review-rtti": 9,
       "inside-instruction": 10,
       "split-required": 1,
-      "review-table": 1030,
+      "review-table": 1034,
       "review-code": 1,
       "conflict": 1
     },
@@ -352,6 +352,13 @@
       "status": "mapped",
       "reports": [
         "passage-delete-stop-local.json"
+      ]
+    },
+    {
+      "target": "0x00768DB0",
+      "status": "mapped",
+      "reports": [
+        "passage-00768db0-stop-local.json"
       ]
     },
     {
@@ -735,7 +742,7 @@
       ]
     }
   ],
-  "wasmSha256": "3850fa15b40b83072fd5f5fb752c06a539b1c34dc440a09042795b2b7cbb8583",
+  "wasmSha256": "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -1109,6 +1116,7 @@
     "c4a19152824a08c6ad4e7b129d9149e1d4117d0ca8a32899280e30dac4db76c5",
     "6e55de96e913db9d95401d7f621515604cf520da4e38732d72ecaa8a78a593ff",
     "e92590729e05b43b1a66c5e1259fec6cf71c78316f7beff12122037023097f8f",
+    "3850fa15b40b83072fd5f5fb752c06a539b1c34dc440a09042795b2b7cbb8583",
     "4276f6044f950eba84b41039443a44610f67def72a0fa2000b1bb5ad6918b63e",
     "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",
     "b258dd7b4f7da77040d1a516985caca0db442e73158c8ef19f98daf5a0588084",
@@ -1233,6 +1241,13 @@
   "havokReleaseReview": [],
   "virtualReview": [
     "0x004BB410",
-    "0x004BC580"
+    "0x004BC580",
+    "0x0055F350",
+    "0x0055F370",
+    "0x0055F3F0",
+    "0x0055F430",
+    "0x0055F4E0",
+    "0x0055F660",
+    "0x0055F880"
   ]
 }
