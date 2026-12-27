@@ -3984,6 +3984,27 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_visible_nodes(self):
+        from tools.analyze.renderer import visible_nodes
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='visible-nodes')
+        spans=[(0x302623,0x302641),(0x30895f,0x308964),(0x308964,0x30896c),
+               (0x32c02b,0x32c033),(0x3315eb,0x3315f3),(0x338748,0x33875a),
+               (0x465c9a,0x465cfe),(0x5ca5f0,0x5ca604),(0x5cbe20,0x5cbe34),(0x5dcc00,0x5dcc14)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return visible_nodes(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[
+            0x268b30,0x301340,0x338760,0x338840,0x338b50,0x3415d0,0x3b6b90,0x465e70,0x466700])
+        for at in (0x308961,0x30896b,0x465c9c,0x658d3c,0x63e8ac,0x5dcc01,0x63ef9c,0x4668de,0x4668ea):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()

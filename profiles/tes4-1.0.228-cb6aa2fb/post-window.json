@@ -1825,5 +1825,10 @@
     "kind": "shader-accumulator",
     "sourceRva": "0x00308A65",
     "evidence": "BSShaderAccumulator slots 19 and 20 bracket the scene walk. Both query the same active flag. Check its exact 25-entry table ending immediately before its registered name."
+  },
+  {
+    "kind": "visible-nodes",
+    "sourceRva": "0x00308969",
+    "evidence": "After the sixth plane test, slot 31 visits a ShadowSceneNode, NiNode or triangle geometry. The shadow path brackets its NiNode traversal with the NiAlphaAccumulator begin and end methods."
   }
 ]

@@ -922,3 +922,33 @@ def shader_accumulator(image,row,ins):
             and image.data[0x45be0b:0x45be11]==bytes.fromhex('8a86b41b0000'),
             'bad shader accumulator methods')
     return sorted(set(p-BASE for p in methods))
+
+
+def visible_nodes(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x308969 and [ins(r) for r in (
+            0x30895f,0x308962,0x308964,0x308966,0x308967,site)]==[
+        ('cmp','ecx, 6'),('jne','0x70896c'),('mov','edx, dword ptr [ebx]'),
+        ('push','esi'),('mov','ecx, ebx'),('call','dword ptr [edx + 0x7c]')],
+        'bad visibility dispatch')
+    for store,table,target in [(0x465c9a,0xa58cc0,0x866700),(0x302636,0xa3af90,0x701340),
+                               (0x32c02b,0xa3e100,0x7415d0),(0x3315eb,0xa3e830,0x7415d0)]:
+        require(ins(store)==('mov',f'dword ptr [esi], {table:#x}') and
+                word(image.data,table-BASE+124)==target,'bad visible node method')
+    require(ins(0x5dcc00)==('push','0xb48418') and
+            verify_ni_type(image,'ShadowSceneNode',ins,0x5dcc00,word(image.data,0x658cc4)-BASE)==0xb4f604 and
+            verify_ni_type(image,'NiNode',ins,0x5ca5f0,word(image.data,0x63af94)-BASE)==0xb48418,
+            'bad shadow node type chain')
+    table=0x63ef50
+    require(ins(0x338748)==('mov','dword ptr [esi], 0xa3ef50') and
+            verify_ni_type(image,'NiAlphaAccumulator',ins,0x5cbe20,word(image.data,table+4)-BASE)==0xb4930c
+            and [word(image.data,table+i) for i in (76,80,88,92)]==[0x668b30,0x7b6b90,0x738b50,0x738840],
+            'bad alpha accumulator methods')
+    require([(m,op) for a,n,m,op in image.md.disasm_lite(
+            image.data[0x4668d4:0x4668f5],0x8668d4)]==[
+        ('mov','eax, dword ptr [esp + 0x18]'),('mov','edx, dword ptr [esi]'),('push','eax'),
+        ('mov','ecx, esi'),('call','dword ptr [edx + 0x4c]'),('mov','ecx, dword ptr [esp + 0x50]'),
+        ('push','ecx'),('mov','ecx, dword ptr [esp + 0x14]'),('call','0x701340'),
+        ('mov','edx, dword ptr [esi]'),('mov','ecx, esi'),('call','dword ptr [edx + 0x50]')],
+        'bad alpha traversal')
+    return [0x268b30,0x301340,0x338760,0x338840,0x338b50,0x3415d0,0x3b6b90,0x465e70,0x466700]
