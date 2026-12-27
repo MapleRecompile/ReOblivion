@@ -3953,6 +3953,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_simulation_scratch(self):
+        from tools.analyze.havok import simulation_scratch
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-simulation-scratch')
+        spans=[(0x3bf3a8,0x3bf3b5),(0x418740,0x418755)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return simulation_scratch(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x418760,0x4187d0])
+        for at in (0x3bf3b1,0x41874b,0x418753,0x653d50,0x653d5c,0x41878a,0x4187f2):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_restored_constraints(self):
         from tools.analyze.havok import restored_constraints
         image,_,_=pe.load()

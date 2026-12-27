@@ -10,6 +10,8 @@
 
 ```sh
 .venv/bin/python -m tools.analyze.aot_gaps --closure --virtual \
+  --trace reports/tes4-1.0.228-cb6aa2fb/save-contact-local.json \
+  --trace reports/tes4-1.0.228-cb6aa2fb/save-continue-local.json \
   --trace reports/tes4-1.0.228-cb6aa2fb/save-constraints-local.json --report
 ```
 
@@ -63,4 +65,10 @@ node --test tests/host/modules.test.mjs
 
 [下一次读档](../reports/tes4-1.0.228-cb6aa2fb/save-constraints-local.json) 到达 0082EAD1。旧扫描模式漏掉 0082E8E7 的比较，因为 JA 前还有 PUSH ESI 和 PUSH EDI。现在允许在 CMP 与 JA 或 JAE 之间出现最多四条保持标志位和索引的 MOV、PUSH 或 POP 指令。扫描出 14 张新表，组合试走接着发现 1 张嵌套表。两处共享尾部只在已验证的指令边界拆分，保留原来的返回或调用边。
 
-[最新扫描](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps.json) 用时 4.49 秒。累计 103 张表，3,393 次分派，1,188 个不同目的地址。另测原版索引计算、17 个输入值和两个越界值。仍有 1,093 个虚表候选和 60 个有直接引用的未绑定导入。没有发现现有规则能识别的缺失分派表，仍可能存在新的编译器布局。
+该构建扫描用时 4.49 秒。累计 103 张表，3,393 次分派，1,188 个不同目的地址。另测原版索引计算、17 个输入值和两个越界值。仍有 1,093 个虚表候选和 60 个有直接引用的未绑定导入。没有发现现有规则能识别的缺失分派表，仍可能存在新的编译器布局。
+
+## 410,424 块构建
+
+[继续读档](../reports/tes4-1.0.228-cb6aa2fb/save-contact-local.json)越过索引分派后，007BF3AF 通过 00A53D44 的槽 3 请求 128 KiB 临时空间。该表还有一个未映射的槽 6 负责释放。两者已补译，`node tests/host/agent_heap.mjs` 覆盖恰好足够与差一字节两种 TLS 空间边界，并核对溢出时传给分配器的字节数和释放指针。
+
+[最新扫描](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps.json)用时 4.38 秒。上述三个读档停点均已映射，还剩 1,091 个虚表候选和 60 个带调用点的未绑定导入。

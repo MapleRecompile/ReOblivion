@@ -1,25 +1,25 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "91b7e2de5cbf6755b45eb33f7787537ba88003efa946841b4afad895a584880c",
+  "sourceMapSha256": "741b6c9f6f5f53a76cac7af1a2516a47e2e0540e967d812c14ae12c31a3c0a39",
   "totals": {
-    "blocks": 410417,
+    "blocks": 410424,
     "directEdgeGaps": 0,
-    "indirectSites": 29904,
+    "indirectSites": 29906,
     "traps": 10,
     "resumableCpuQueries": 445,
     "guardedSwitchesWithGaps": 0,
     "missingSwitchTargets": 0,
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
-    "tablesWithGaps": 418,
-    "missingVirtualCandidates": 1093,
+    "tablesWithGaps": 417,
+    "missingVirtualCandidates": 1091,
     "unboundImports": 92,
     "unboundImportsWithSites": 60,
     "switchPreflight": {},
     "virtualPreflight": {
       "inside-instruction": 10,
       "split-required": 1,
-      "review-table": 1080,
+      "review-table": 1078,
       "review-code": 1,
       "conflict": 1
     },
@@ -31,14 +31,24 @@
   },
   "observations": [
     {
+      "target": "0x00818760",
+      "status": "mapped"
+    },
+    {
+      "target": "0x0081D3C0",
+      "status": "mapped"
+    },
+    {
       "target": "0x0082EAD1",
       "status": "mapped"
     }
   ],
-  "wasmSha256": "05f5f22e708c47a9b8d30bc8c477e325be0397a15819a6a1d09bd473161b41e3",
+  "wasmSha256": "41b5f8e5b9d00a06f9385574dabac99b90343bf8208ff74d921b22fb2bc13b76",
   "callbackGroups": [],
   "traceTables": [],
   "traces": [
+    "05f5f22e708c47a9b8d30bc8c477e325be0397a15819a6a1d09bd473161b41e3",
+    "aa94cf4a8310ea67ce6f1a49d3104f3a04fb232f86437f927af60c75b58d68f1",
     "e34ac609e4f2592783bb373e29975709d664e5c7096a78d2219741f1102de1fa"
   ],
   "pendingSwitches": [],

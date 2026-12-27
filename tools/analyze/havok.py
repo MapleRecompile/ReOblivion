@@ -1468,3 +1468,20 @@ def restored_constraints(image,row,ins):
     require(digest.hexdigest()=='c033ba1f059d55facab346e9239d94c50a12524a282cb218a295332a31bcbabf',
             'changed restored constraints')
     return sorted(methods)
+
+
+def simulation_scratch(image,row,ins):
+    import hashlib
+    require(int(row['sourceRva'],16)==0x3bf3af and
+            [ins(p) for p in (0x3bf3a8,0x3bf3aa,0x3bf3af,0x3bf3b2)]==[
+                ('mov','eax, dword ptr [ecx]'),('push','edi'),
+                ('call','dword ptr [eax + 0xc]'),('cmp','eax, 1')],'bad simulation scratch request')
+    require(ins(0x418748)==('mov','dword ptr [eax], 0xa53d44') and
+            ins(0x41874e)==('mov','dword ptr [eax + 8], 0x20000') and
+            [word(image.data,0x653d44+4*i) for i in range(7)]==[
+                0x7c8cd0,0x465800,0x463110,0x818760,0x818730,0x63a1d0,0x8187d0],
+            'bad simulation scratch table')
+    require(hashlib.sha256(image.data[0x418740:0x4187fe]).hexdigest()==
+            '62eae20b3dabafc659dc1dc68c3e30e741c1e06b412b39e27a9244f704eef086',
+            'changed simulation scratch methods')
+    return [0x418760,0x4187d0]

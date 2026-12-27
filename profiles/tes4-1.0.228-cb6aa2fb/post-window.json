@@ -2600,5 +2600,10 @@
       ]
     ],
     "sha256": "38c0e45252f5f88bb27f8e47eb8391ab5b0167a9623385003af6c46eaa79af42"
+  },
+  {
+    "kind": "havok-simulation-scratch",
+    "sourceRva": "0x003BF3AF",
+    "evidence": "Continue calls slot 3 at 007BF3AF. The installed 128 KiB scratch policy reserves a range in the thread arena and slot 6 restores its start or returns the overflow allocation."
   }
 ]
