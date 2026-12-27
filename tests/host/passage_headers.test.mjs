@@ -1,0 +1,38 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {passageHeaders} from '../../tools/passage_headers.mjs';
+
+const plan={ordered:[{key:'oblivion.esm'},{key:'check.esp'}]};
+function save(n) {
+  const end=100+256*192*3;
+  const b=Buffer.alloc(end+32);
+  b.write('TES4SAVEGAME\x00\x7d',0,'latin1');
+  b.writeUInt32LE(end-38,34);
+  b.write('\x02r\0\x01\x00\x10Imperial Prison\0',42,'latin1');
+  b.writeFloatLE(1+n/50,64);
+  b.writeUInt32LE(n*1000,68);
+  b.writeUInt32LE(end-92,88);
+  b.writeUInt32LE(256,92);
+  b.writeUInt32LE(192,96);
+  b.write('\x02\x0cOblivion.esm\x09Check.esp',end,'latin1');
+  return b;
+}
+
+test('pit save metadata uses the active plugin order and both clocks, without exporting player data',()=>{
+  const files={'autosave.bak':save(1),'quicksave.ess':save(2),'autosave.ess':save(3)};
+  assert.deepEqual(passageHeaders(files,plan),{verifiedHeaders:3,characterAndLevel:true,
+    location:true,masters:2,gameClockAdvanced:true,elapsedTicksAdvanced:true});
+  const changed=b=>passageHeaders({...files,'quicksave.ess':b},plan);
+  for (const i of [0,13,34,42,43,44,45,47,48,63,88,92,96,147556,147557,147558,147571]) {
+    const b=save(2);
+    b[i]^=1;
+    assert.throws(()=>changed(b),/passage ESS/);
+  }
+  for (const i of [64,68]) {
+    const b=save(2);
+    save(1).copy(b,i,i,i+4);
+    assert.throws(()=>changed(b),/progression/);
+  }
+  assert.throws(()=>changed(save(2).subarray(0,147572)),/master/);
+  assert.throws(()=>passageHeaders(files,{ordered:[...plan.ordered].reverse()}),/master/);
+});
