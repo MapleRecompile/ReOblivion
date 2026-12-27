@@ -48,13 +48,14 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
     clear(flags,color,z,stencil,offscreen) {
       // XCLL fog RGB in the 1.0.228 master, bytes 8..10. D3D9's
       // renderer also passes this color when clearing only depth/stencil.
-      const dungeon=world && currentCell?.()===0x22ff6;
-      const fog=dungeon?0x181a15:0x121b1b;
+      const cell=world && currentCell?.();
+      const fog=cell===0x380bd?0x171814:cell===0x22ff6?0x181a15:0x121b1b;
+      const sourceFog=cell===0x380bd?0x181a15:cell===0x22ff6?0x121b1b:undefined;
       if (world && offscreen && surfaces.has(offscreen.texture)) {
         const {layout}=offscreen.texture;
         // The previous scene can finish a depth-only clear after the cell
         // pointer switches. No color attachment is written by this call.
-        const depthOnly=flags===2 && (color===fog || (dungeon && color===0x121b1b)) &&
+        const depthOnly=flags===2 && (color===fog || (sourceFog!==undefined && color===sourceFog)) &&
           offscreen.width===640 && offscreen.height===480;
         const level=layout.levels[offscreen.mip];
         if (!level || level.w!==offscreen.width || level.h!==offscreen.height ||
@@ -65,7 +66,7 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
       if (world && !offscreen && (flags===1 || flags===6) && z===1 && stencil===0) {
         // The renderer may still be finishing the previous cell. Retire
         // its color as soon as the first destination color clear arrives.
-        if (color===fog || (dungeon && color===previousFog)) {
+        if (color===fog || (sourceFog!==undefined && color===previousFog && color===sourceFog)) {
           if (flags===1) previousFog=color;
           return 0;
         }
