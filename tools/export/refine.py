@@ -890,7 +890,19 @@ def menu_input(image,row,ins,methods):
                 ins(base+30)==('mov','ecx, dword ptr [esi + 0x9c]') and
                 ins(base+36)==('push','eax') and
                 ins(base+37)==('call',f'dword ptr [{reg} + {slot:#x}]'),'bad menu mouse dispatch')
-    entries=set()
+    site=int(row['pressCallRva'],16)
+    require(site==0x175c26 and ins(0x175bf3)==('mov','ecx, dword ptr [esi + 0x98]') and
+            ins(0x175bf9)==('test','ecx, ecx') and ins(0x175bfb)==('je','0x575c2e') and
+            ins(0x175bfd)==('mov','eax, dword ptr [esi + 0x9c]') and
+            ins(0x175c03)==('test','eax, eax') and ins(0x175c05)==('je','0x575c2e') and
+            ins(0x175c07)==('cmp','dword ptr [eax + 0x24], 1') and ins(0x175c0b)==('jne','0x575c2e') and
+            ins(0x175c0d)==('mov','edi, dword ptr [eax]') and ins(0x175c0f)==('push','ecx') and
+            ins(0x175c10)==('push','0xfa8') and ins(0x175c15)==('call','0x57c6b0') and
+            ins(0x175c1a)==('call','0x9610c4') and ins(0x175c1f)==('mov','ecx, dword ptr [esi + 0x9c]') and
+            ins(0x175c25)==('push','eax') and ins(site)==('call','dword ptr [edi + 8]') and
+            word(image.data,0x629abc)==0x5b4060 and word(image.data,0x629ad4)==0x5b4780,
+            'bad RaceSexMenu press or hold dispatch')
+    entries={0x1b4060,0x1b4780}
     for menu,table,reg,slots in ((1036,0xa29ab4,'esi',(0x5bd760,0x597010,0x597010)),
                                  (1044,0xa291a4,'esi',(0x5a8050,0x5af330,0x597010)),
                                  (1015,0xa29694,'esi',(0x5aefb0,0x597010,0x597010)),
@@ -1872,7 +1884,8 @@ def extend(image,mapping,seeds):
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
         methods=menu_methods(image,menus,menu_row,ins)
         for r in menu_input(image,menu_row,ins,methods):
-            g.add(r,'menu-mouse',int(menu_row['mouseCallRva'],16))
+            source={0x1b4060:0x175c26,0x1b4780:0x1767b7,0x195c60:0x1767b7}.get(r,int(menu_row['mouseCallRva'],16))
+            g.add(r,'menu-mouse',source)
         g.add(race_character(image,menu_row,ins,methods),'menu-character',int(menu_row['characterCallRva'],16))
         for getter,binder,delete,update,source in methods.values():
             g.add(getter,'menu-id',source)
@@ -1883,6 +1896,10 @@ def extend(image,mapping,seeds):
         ins=extended_instructions(image,g,ins)
         menu_events(image,g,menu_row,ins)
         gameplay_actions(image,g,ins)
+        require(not any(0x175165<r<=0x175176 for r in g.direct) and
+                not any(g.sizes[0x1752a4:0x1752d0]) and not any(g.leaders[0x1752a4:0x1752d0]),
+                'overlapping editor switch or interior entry')
+        g.sizes[0x1752a4:0x1752d0]=bytes([TABLE])*44
         for target in race_editor(image,ins):
             g.add(target,'editor-key',0x175176)
         g.walk()
