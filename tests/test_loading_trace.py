@@ -789,6 +789,19 @@ class LoadingTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_race_done(dict(scene,race={**race,**change}),closed=True)
 
+    def test_save_preview_depth_dispatch(self):
+        depth=json.loads((REPORT/'save-depth-local.json').read_bytes())
+        bound=json.loads((REPORT/'save-surface-local.json').read_bytes())
+        self.assertEqual(depth['wasmSha256'],bound['wasmSha256'])
+        self.assertEqual(depth['symbol'],'@com!IDirect3DDevice9#29.CreateDepthStencilSurface')
+        self.assertEqual(depth['stack'][0],'0x6d2bbf')
+        self.assertEqual(depth['stack'][2:],[256,256,75,0,0,1])
+        self.assertEqual((bound['pc'],bound['stack'][0]),('0x6d2ae0','0x6c94da'))
+        self.assertEqual(bound['indirect'][0],dict(ptr=bound['regs'][1],base='0xa37758',offset=16))
+        self.assertEqual(bound['saveStats'],dict(files=0,writers=1,used=0))
+        gpu=json.loads((REPORT/'graphics-readback.json').read_bytes())
+        self.assertEqual(gpu['depthSamples'],[4,4])
+
     def test_autosave_path_and_header(self):
         def trace(name):
             return json.loads((REPORT/f'{name}-local.json').read_bytes())
