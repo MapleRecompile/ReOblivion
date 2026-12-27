@@ -55,7 +55,8 @@ test('the active dungeon cell determines fog RGB for the diagnostic clears',()=>
   const {target}=mockDisplay({menu:true,world:true,currentCell:()=>id});
   const {texture}=target.createRenderTexture({levels:[{w:640,h:480}],opaque:false});
   const surface={texture,mip:0,width:640,height:480,opaque:false};
-  for (const [cell,rgb,wrong] of [[0x1fbb9,0x121b1b,0x181a15],[0x22ff6,0x181a15,0x121b1b],[0x380bd,0x171814,0x181a15]]) {
+  for (const [cell,rgb,wrong] of [[0x1fbb9,0x121b1b,0x181a15],[0x22ff6,0x181a15,0x121b1b],[0x380bd,0x171814,0x181a15],
+      [0x22288,0x131c1c,0x171814]]) {
     id=cell;
     for (const flags of [1,2,6]) {
       const s=flags===2?surface:undefined;
@@ -81,6 +82,11 @@ test('the previous back buffer color expires on the first destination color clea
   assert.equal(target.clear(1,0x181a15,1,0),0);
   assert.equal(target.clear(1,0x171814,1,0),0);
   assert.throws(()=>target.clear(1,0x181a15,1,0),/unexpected frame/);
+  cell=0x22288;
+  assert.throws(()=>target.clear(1,0x121b1b,1,0),/unexpected frame/);
+  assert.equal(target.clear(1,0x171814,1,0),0);
+  assert.equal(target.clear(1,0x131c1c,1,0),0);
+  assert.throws(()=>target.clear(1,0x171814,1,0),/unexpected frame/);
 });
 
 test('direct cavern Continue can finish the initial scene with no intervening hall',()=>{

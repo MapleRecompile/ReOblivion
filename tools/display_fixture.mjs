@@ -49,8 +49,8 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
       // XCLL fog RGB in the 1.0.228 master, bytes 8..10. D3D9's
       // renderer also passes this color when clearing only depth/stencil.
       const cell=world && currentCell?.();
-      const fog=cell===0x380bd?0x171814:cell===0x22ff6?0x181a15:0x121b1b;
-      const sourceFog=cell===0x380bd?(fromCavern?0x121b1b:0x181a15):cell===0x22ff6?0x121b1b:undefined;
+      const fog=cell===0x22288?0x131c1c:cell===0x380bd?0x171814:cell===0x22ff6?0x181a15:0x121b1b;
+      const sourceFog=cell===0x22288?0x171814:cell===0x380bd?(fromCavern?0x121b1b:0x181a15):cell===0x22ff6?0x121b1b:undefined;
       if (world && offscreen && surfaces.has(offscreen.texture)) {
         const {layout}=offscreen.texture;
         // The previous scene can finish a depth-only clear after the cell
