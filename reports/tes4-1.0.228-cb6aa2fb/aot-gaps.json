@@ -808,7 +808,7 @@
       ]
     }
   ],
-  "wasmSha256": "6091b52c59bb5921bc43748f1a3184fd674c99a9e21efd510323e4cfe6304bc0",
+  "wasmSha256": "466bc82f26a780da8f41d9a2637ee106846dbb7b02336cb438f8b002c7806b6c",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
