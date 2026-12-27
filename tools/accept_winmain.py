@@ -71,6 +71,28 @@ def check_loading_samples(loading,*,runtime=False):
     require(previous_end<=io['elapsedMs']*1000+500,'loading sample beyond capture')
 
 
+def check_race_name(scene):
+    race=scene.get('race',{})
+    states=race.get('states',[])
+    require(race.get('bound')==[1,2,10,20,21,90] and
+            [s['n'] for s in states]==[1,*range(8,25)],'missing RaceSexMenu bindings or samples')
+    events=race.get('callbacks',[])
+    require(3<=len(events)<=16 and events[0]==dict(pc=0x5b4060,caller=0x575c29,arg=10,nameTile=True)
+            and all(e==dict(pc=0x5b4780,caller=0x5767ba,arg=10,nameTile=True) for e in events[1:-2])
+            and events[-2:]==[dict(pc=0x5bd760,caller=0x575ac0,arg=10,nameTile=True),
+                              dict(pc=0x5b4990,caller=0x576983,arg=114)],
+            'wrong name tile or character callback '+str(race))
+    require(race.get('playerMatchesKey') is True,'player name assignment missing '+str(race))
+    for s in states:
+        if s['n']<=12:
+            require(not s['focused'] and not s['length'],'name editor already active')
+        if 16<=s['n']<=18:
+            require(s['focused']==1 and not s['length'],'name editor did not gain focus')
+        if s['n']>=21:
+            require(s['focused']==1 and s['length']==1 and s.get('matchesKey') is True,
+                    'missing typed character')
+
+
 def check_scene_sequence(frame,count):
     scene=frame['scene']
     seq=scene.get('sequence',{})
@@ -473,6 +495,8 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             count=frame.get('frames',0) if meta['gameplay'] else 55 if meta['options'] else 120 if meta['menuRun'] else 1
             if meta['newGame']:
                 count=check_new_game(result,meta['loadingStrips'],meta['loadingAssets'],scene=meta['sceneStrip'],lists=meta['sceneList'],through_pass=meta['scenePass'],draw_count=meta['sceneDraws'],present_scene=meta['scenePresent'],scene_frames=meta['sceneFrames'])
+                if meta['raceName']:
+                    check_race_name(frame['scene'])
                 if meta['loadingStrips']:
                     check_loading_samples(frame['loading'],runtime=True)
                     check_pending_reads(frame['loading'],frame.get('scene'))
@@ -712,14 +736,16 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
         if meta['sceneFrames']:
             kind='frames' if meta['sceneImmediate'] else 'batched'
             name=f"scene-{kind}-{meta['sceneFrames']}-streamed.json"
+            if meta['raceName']:
+                name='race-name-streamed.json'
         (REPORT/name).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
     print(json.dumps(result))
 
 
 def check(build, image, chrome, report, packed=False, archive=False, load_icon=False, window=False,
           devices=False, graphics=False, display=False, texture=False, renderer=False, facegen=False, thread=False, facegen_worker=False,
-          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False, scene_pass=False, scene_draws=0, scene_present=False, scene_frames=0, scene_immediate=0):
-    scene_frames=scene_immediate or scene_frames
+          shader_package=False, environment=False, effects=False, programs=False, targets=False, diagnose_intro=False, loading_menu=False, lighting=False, draws=False, layers=False, first_frame=False, atmosphere=False, clouds=False, havok=False, world=False, plugin=False, motion=False, forms=False, override=False, menu_frame=False, menu_run=False, options=False, gameplay=False, restart_profile=False, new_game=False, loading_strips=False, loading_assets=False, scene_strip=False, scene_list=False, scene_pass=False, scene_draws=0, scene_present=False, scene_frames=0, scene_immediate=0, race_name=False):
+    scene_frames=24 if race_name else scene_immediate or scene_frames
     if scene_frames:
         require(2<=scene_frames<=24,'expected 2 to 24 scene frames')
         scene_present=True
@@ -777,7 +803,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
                             throughWindow=window,devices=devices,graphics=graphics,display=display,texture=texture,
                             renderer=renderer,facegen=facegen,thread=thread,runWorker=facegen_worker,
                             loadShaders=shader_package,environment=environment,effects=effects,programs=programs,targets=targets,
-                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restored=False,newGame=new_game,loadingStrips=loading_strips,loadingAssets=loading_assets,sceneStrip=scene_strip,sceneList=scene_list,scenePass=scene_pass,sceneDraws=scene_draws,scenePresent=scene_present,sceneFrames=scene_frames,sceneImmediate=bool(scene_immediate))).encode()
+                            diagnoseIntro=diagnose_intro,loadingMenu=loading_menu,lighting=lighting,draws=draws,layers=layers,firstFrame=first_frame,atmosphere=atmosphere,clouds=clouds,havok=havok,world=world,plugin=plugin,motion=motion,forms=forms,override=override,menuFrame=menu_frame,menuRun=menu_run,options=options,gameplay=gameplay,restartProfile=restart_profile,restored=False,newGame=new_game,loadingStrips=loading_strips,loadingAssets=loading_assets,sceneStrip=scene_strip,sceneList=scene_list,scenePass=scene_pass,sceneDraws=scene_draws,scenePresent=scene_present,sceneFrames=scene_frames,sceneImmediate=bool(scene_immediate),raceName=race_name)).encode()
     reads=[]
 
     def template():
@@ -815,6 +841,8 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
         paths+=['tests/host/scene_sequence.mjs']
     if new_game:
         paths+=['tools/new_game_input.mjs']
+    if race_name:
+        paths+=['tools/race_input.mjs']
     if restart_profile:
         paths+=['web/vfs/profile_store.mjs']
     if menu_frame:
@@ -891,6 +919,7 @@ if __name__=='__main__':
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
     target.add_argument('--scene-immediate',type=int,default=0,help='Compare 2 to 24 scene swaps with one submission per programmable draw')
+    target.add_argument('--race-name',action='store_true',help='Click the character name and test typing through guest input')
     target.add_argument('--scene-frames',type=int,default=0,help='Capture 2 to 24 scene swaps with deferred readback')
     target.add_argument('--scene-present',action='store_true',help='Verify the first composed scene through the original Present call')
     target.add_argument('--scene-draws',type=int,default=0,help='Verify programmable scene draws and subsequent screen passes')
@@ -915,6 +944,6 @@ if __name__=='__main__':
     args=cli.parse_args()
     if not args.build:
         post=any((args.archive,args.load_icon,args.window,args.devices,args.graphics,args.display,
-                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay,args.restart_profile,args.new_game,args.loading_strips,args.loading_assets,args.scene_strip,args.scene_list,args.scene_pass,args.scene_draws,args.scene_present,args.scene_frames,args.scene_immediate))
+                  args.texture,args.renderer,args.facegen,args.thread,args.facegen_worker,args.shader_package,args.environment,args.effects,args.programs,args.targets,args.diagnose_intro,args.loading_menu,args.lighting,args.draws,args.layers,args.first_frame,args.atmosphere,args.clouds,args.havok,args.world,args.plugin,args.motion,args.forms,args.override,args.menu_frame,args.menu_run,args.options,args.gameplay,args.restart_profile,args.new_game,args.loading_strips,args.loading_assets,args.scene_strip,args.scene_list,args.scene_pass,args.scene_draws,args.scene_present,args.scene_frames,args.scene_immediate,args.race_name))
         args.build=ROOT/('build/post' if post else 'build/refined')
     check(**vars(args))

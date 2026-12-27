@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from tools.accept_winmain import check_new_game, check_loading_samples, check_pending_reads
+from tools.accept_winmain import check_new_game, check_race_name, check_loading_samples, check_pending_reads
 from tools.analyze.pe import REPORT
 
 
@@ -664,6 +664,35 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual(rows[-1]['programs']['draws'],531*24)
         self.assertEqual(report['io']['warmReadBytes'],0)
         self.assertLessEqual(report['maxRange'],128*1024)
+
+    def test_race_name(self):
+        report=recorded('race-name')
+        trace=json.loads((REPORT/'race-name-local.json').read_bytes())
+        self.assertEqual(trace['wasmSha256'],report['engine']['wasmSha256'])
+        self.assertEqual((trace['reason'],trace['swaps']),('race input collected',24))
+        check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=531,
+                       present_scene=True,scene_frames=24)
+        frame=report['menuFrame']
+        scene=frame['scene']
+        check_pending_reads(frame['loading'],scene)
+        check_loading_samples(frame['loading'],runtime=True)
+        check_race_name(scene)
+        race=scene['race']
+        local=trace['race']
+        for event in local['callbacks']:
+            for key in ('pc','caller'):
+                event[key]=int(event[key],16)
+        self.assertEqual(local,race)
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        self.assertLessEqual(report['maxRange'],128*1024)
+        events,states=race['callbacks'],race['states']
+        for change in [dict(playerMatchesKey=False),dict(callbacks=events[1:]),
+                       dict(callbacks=[*events[:-1],dict(events[-1],arg=115)]),
+                       dict(callbacks=[dict(events[0],nameTile=False),*events[1:]]),
+                       dict(states=[*states[:-1],dict(states[-1],matchesKey=False)]),
+                       dict(states=[dict(s,focused=0) if s['n']==17 else s for s in states])]:
+            with self.assertRaises(ValueError):
+                check_race_name(dict(race={**race,**change}))
 
     def test_transform_range_capture(self):
         trace=json.loads((REPORT/'scene-transform-range.json').read_bytes())

@@ -3,11 +3,12 @@ import {menuSnapshot} from './hud_snapshot.mjs';
 
 // Drive New -> No -> New -> Yes. Observe the guest callback consuming the
 // reply and stop at its own call into the new-game path before world loading.
-export function newGameRoute(w,heap) {
+export function newGameRoute(w,heap,race) {
   const wave=unavailableMenuWave(w);
   const pool={base:Number(heap.startVA),size:Number(heap.endVA)-Number(heap.startVA)};
   const result={buttons:[],replies:[]};
   const watch=watchMenu(w,(pc,r,get)=>{
+    if (race && result.entry) race.visit(pc,r);
     if (pc===0x5ae470) {
       const sp=r[4],owner=r[1],id=get(sp+4);
       if (get(sp)!==0x575ac0 || get(owner)!==0xa2952c || get(owner+32)!==1001 ||
@@ -50,5 +51,6 @@ export function newGameRoute(w,heap) {
     watch.enable(false);
     if (noWorldFX) result.worldFXUnavailable=wave.declineWorldFX();
   }
-  return {driver:watch.driver,provider:wave.provider,present,result,continueRun};
+  return {driver:watch.driver,provider:wave.provider,present,result,continueRun,
+    race,scenePresent:(rt,n)=>race?.present(rt,n,watch)};
 }

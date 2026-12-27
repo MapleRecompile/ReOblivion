@@ -80,6 +80,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       const status=drawIndexed(packet);
       if (!status) {
         scene?.fixed(packet);
+        newGame?.race?.draw(packet);
         if (result.loading && !result.scene?.back && packet.strip && !packet.color) {
           result.loading.strips++;
           result.loading.firstStrip??=[packet.primitives,packet.indexSize,packet.normalOnly,packet.mipFilter,
@@ -157,6 +158,10 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         if (result.loading) runMs+=performance.now()-runStart;
         if (captured && result.scene?.back) {
           if (sequence) {
+            if (newGame?.race) {
+              newGame.scenePresent(rt,presents-result.loading.start-result.loading.swaps);
+              result.scene.race=newGame.race.result;
+            }
             if (!sequence.returned(stop)) {
               // Restore the renderer after inspecting the complete first draw stream.
               scene?.close();

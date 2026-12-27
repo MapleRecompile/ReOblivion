@@ -77,7 +77,11 @@ if (forms || process.argv.includes('--diagnose-intro')) {
   services.push(provider);
   build.binkUnavailable=events;
 }
-const newGame=worldRun?(await import('./new_game_input.mjs')).newGameRoute(w,layout.regions.heap):null;
+const traceRace=process.argv.includes('--trace-race');
+if (traceRace && !followScene) throw Error('--trace-race needs --follow-scene');
+const race=traceRace?(await import('./race_input.mjs')).raceRoute(w,layout.regions.heap):null;
+if (race) build.race=race.result;
+const newGame=worldRun?(await import('./new_game_input.mjs')).newGameRoute(w,layout.regions.heap,race):null;
 if (newGame) {
   services.push(newGame.provider);
   build.newGame=newGame.result;
@@ -222,6 +226,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
       const result=drawIndexed(packet);
       if (result===0) {
         frame.draws++;
+        race?.draw(packet);
         if (packet.color) {
           frame.offscreenDraws=(frame.offscreenDraws??0)+1;
           const {width,height,mip,opaque}=packet.color;
@@ -248,6 +253,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
       pages.present();
       if (followScene && frame.simulated?.backBuffer) {
         const index=build.sceneSwaps=(build.sceneSwaps??0)+1;
+        if (race) {
+          newGame.scenePresent(runtime,index);
+          if (index===24) return {pending:'race input collected'};
+        }
         const steps=build.sceneSteps??=[];
         if (index===1 || index%10===0) {
           const {startVA,endVA}=layout.regions.heap;

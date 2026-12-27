@@ -4,7 +4,7 @@
 
 ## 当前可重复的启动检查点
 
-Chrome Worker 已通过原版[连续 120 个主菜单帧](docs/renderer.md#连续-120-帧)、[Options 与 Gameplay 设置交互](docs/renderer.md#options-和-gameplay-交互)、[重启恢复与新游戏确认](docs/renderer.md#重启恢复与新游戏确认)。这些测试用原版代码绘制菜单，并向输入接口发送鼠标事件。在 1.0.228 的诊断配置中，确认新游戏后，Chrome 已通过[首个场景合成和呈现](docs/renderer.md#首次场景呈现)。该路径加载测试插件 Check.esp，25 个世界特效不可用。角色创建、牢房交互、真实用户手势、音频和 60 FPS 尚未验收。
+Chrome Worker 已通过原版[连续 120 个主菜单帧](docs/renderer.md#连续-120-帧)、[Options 与 Gameplay 设置交互](docs/renderer.md#options-和-gameplay-交互)、[重启恢复与新游戏确认](docs/renderer.md#重启恢复与新游戏确认)。这些测试用原版代码绘制菜单，并向输入接口发送鼠标事件。在 1.0.228 的诊断配置中，Chrome 已从确认新游戏走到[角色姓名输入](docs/renderer.md#角色姓名输入)，核对了编辑框和玩家姓名。该路径加载测试插件 Check.esp，世界音效按不可用处理。[独立的 24 帧实绘测试](docs/performance.md#临界区和引用计数)在 640×480 下约为 14.30 FPS。完成角色创建、牢房交互、真实用户手势、音频和 60 FPS 尚未验收。
 
 ### 早期构建记录
 

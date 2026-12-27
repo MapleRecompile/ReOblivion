@@ -1,0 +1,385 @@
+{
+  "wasmSha256": "c09181687f890ec26e731bc88889041e213cc9abfc853118aed09010b42d8aaf",
+  "reason": "race input collected",
+  "race": {
+    "states": [
+      {
+        "n": 1,
+        "cursor": [
+          311,
+          231
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 8,
+        "cursor": [
+          320,
+          240
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 9,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 10,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 11,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 12,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 13,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 14,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 0,
+        "length": 0
+      },
+      {
+        "n": 15,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 16,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 17,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 18,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 0
+      },
+      {
+        "n": 19,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 20,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 21,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 22,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 23,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      },
+      {
+        "n": 24,
+        "cursor": [
+          175,
+          74
+        ],
+        "focused": 1,
+        "length": 1,
+        "matchesKey": true
+      }
+    ],
+    "callbacks": [
+      {
+        "pc": "0x5b4060",
+        "caller": "0x575c29",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4780",
+        "caller": "0x5767ba",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5bd760",
+        "caller": "0x575ac0",
+        "arg": 10,
+        "nameTile": true
+      },
+      {
+        "pc": "0x5b4990",
+        "caller": "0x576983",
+        "arg": 114
+      }
+    ],
+    "bound": [
+      1,
+      2,
+      10,
+      20,
+      21,
+      90
+    ],
+    "playerMatchesKey": true
+  },
+  "steps": [
+    {
+      "index": 1,
+      "draws": 588,
+      "programs": 531,
+      "graph": 5,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": []
+    },
+    {
+      "index": 10,
+      "draws": 588,
+      "programs": 5310,
+      "graph": 13,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": []
+    },
+    {
+      "index": 20,
+      "draws": 588,
+      "programs": 10620,
+      "graph": 23,
+      "menus": [
+        1004,
+        1036,
+        1003,
+        1002,
+        1046,
+        1023,
+        1022
+      ],
+      "candidates": []
+    }
+  ],
+  "swaps": 24,
+  "menus": [
+    {
+      "menuId": 1036,
+      "bound": [
+        1,
+        2,
+        10,
+        20,
+        21,
+        90
+      ]
+    },
+    {
+      "menuId": 1003,
+      "bound": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        31,
+        32,
+        41,
+        42,
+        51,
+        52,
+        60,
+        61
+      ]
+    },
+    {
+      "menuId": 1002,
+      "bound": [
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "menuId": 1046,
+      "bound": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "menuId": 1023,
+      "bound": [
+        9,
+        1,
+        2,
+        3,
+        4,
+        5,
+        11,
+        12,
+        13,
+        23,
+        31,
+        32,
+        41,
+        42,
+        46,
+        47,
+        48,
+        61,
+        62,
+        63
+      ]
+    },
+    {
+      "menuId": 1022,
+      "bound": [
+        9,
+        10,
+        11,
+        12
+      ]
+    }
+  ],
+  "candidates": [],
+  "pc": "0xce0980",
+  "symbol": "@com!IDirect3DDevice9#17.Present",
+  "caller": "0x6d22e0",
+  "stack": [
+    "0x6d22f1",
+    "0xd10080",
+    0,
+    0,
+    0,
+    0,
+    "0x6cdf4d",
+    "0x100bb2a8"
+  ],
+  "regs": [
+    "0xd10080",
+    "0xd00214",
+    "0xa376a0",
+    0,
+    "0x51ff5a4",
+    "0x30002af4",
+    "0x30002af0",
+    "0x100bbb9c"
+  ],
+  "frames": 12744,
+  "worldFX": 27,
+  "graph": 27,
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-race"
+}
