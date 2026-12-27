@@ -9,6 +9,36 @@ from tools.analyze.aot_gaps import audit, guarded_switch
 
 
 class GapScan(unittest.TestCase):
+    def test_history_deduplicates_paths_and_checks_exact_entry_boundaries(self):
+        from hashlib import sha256
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from tools.analyze.aot_gaps import read_traces, history_check
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            def save(name,data):
+                path=root/(name+'.json')
+                path.write_text(json.dumps(data))
+                return path
+            trace=dict(reason='unmapped',pc='0x401000',wasmSha256='a'*64)
+            first=save('a',trace)
+            save('b',dict(build=dict(wasmSha256='b'*64),stop=dict(reason='unmapped',pc=0x401000)))
+            save('c',trace|dict(pc='0x401001'))
+            save('wrong',trace|dict(executable='different'))
+            save('wrong-profile',trace|dict(profile='different'))
+            save('summary',dict(observations=[trace]))
+            save('host',trace|dict(reason='host'))
+            save('no-build',trace|dict(wasmSha256=None))
+            traces,sources=read_traces([first],root,'exe')
+            self.assertEqual(len(traces),3)
+            self.assertEqual(sources,{'0x00401000':['a.json','b.json'],'0x00401001':['c.json']})
+            path=save('source-map',{'0x00001000':dict(endRva='0x00001008')})
+            manifest=dict(blocks=1,files={path.name:sha256(path.read_bytes()).hexdigest()})
+            self.assertEqual(history_check(root,manifest,sources),{'0x00401001':['c.json']})
+            path.write_text('{}')
+            with self.assertRaisesRegex(ValueError,'stale'):
+                history_check(root,manifest,sources)
+
     def test_delayed_callbacks_with_resource_path_and_register_setup(self):
         from tools.analyze.aot_gaps import resource_callbacks
         data=bytearray(0x5ec000)

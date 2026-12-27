@@ -607,9 +607,46 @@ def switch_closure(image,rows,report):
     return result
 
 
+def read_traces(paths,history,executable):
+    """Use only top-level guest stop records from this executable's report directory."""
+    traces={p.resolve():json.loads(p.read_bytes()) for p in paths}
+    sources=defaultdict(list)
+    if history:
+        for path in sorted(history.glob('*.json')):
+            key=path.resolve()
+            trace=traces.get(key)
+            if trace is None:
+                trace=json.loads(path.read_bytes())
+            if not isinstance(trace,dict):
+                continue
+            event=trace.get('stop',trace)
+            if not isinstance(event,dict) or event.get('reason')!='unmapped':
+                continue
+            if trace.get('executable',executable)!=executable or trace.get('profile',pe.PROFILE)!=pe.PROFILE:
+                continue
+            build=trace.get('build',{})
+            digest=trace.get('wasmSha256') or (build.get('wasmSha256') if isinstance(build,dict) else None)
+            if not isinstance(digest,str) or not re.fullmatch('[0-9a-fA-F]{64}',digest):
+                continue
+            pc=number(event.get('pc'))
+            pe.require(type(pc) is int and 0<=pc<=0xffffffff,f'invalid guest PC in {path}')
+            sources[pe.hx(pc)].append(path.name)
+            traces[key]=trace
+    return list(traces.values()),sources
+
+
+def history_check(source,manifest,sources):
+    """Check exported entry points without needing the PE or a compiled Wasm."""
+    mapping=checked(source,manifest,'source-map.json')
+    pe.require(len(mapping)==manifest['blocks'],'wrong block count')
+    return {pc:names for pc,names in sources.items() if pe.hx(number(pc)-BASE) not in mapping}
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--trace',type=Path,action='append',default=[])
+    ap.add_argument('--history',action='store_true',help='include unmapped stops from this profile reports')
+    ap.add_argument('--history-only',action='store_true',help='fail if any historical unmapped PC lacks an exported entry')
     ap.add_argument('--focus',type=lambda s:int(s,0)-BASE,action='append',default=[],help='guest VA in dispatcher')
     ap.add_argument('--source',type=Path,default=pe.ROOT/'generated/post')
     ap.add_argument('--build',type=Path,default=pe.ROOT/'build/post')
@@ -619,8 +656,22 @@ def main():
     ap.add_argument('--virtual',action='store_true',help='check virtual targets independently')
     args=ap.parse_args()
     begin=time.perf_counter()
-    image,_,_=pe.load()
     manifest=json.loads((args.source/'manifest.json').read_bytes())
+    if args.history_only:
+        if args.trace or args.focus or args.preflight or args.closure or args.virtual or args.report:
+            ap.error('--history-only checks the source map alone. Use --history for a full audit.')
+        expected=json.loads((pe.CONFIG/'inputs.lock.json').read_bytes())['files']['oblivion.exe']['sha256']
+        pe.require(manifest['executable']==expected,'wrong executable')
+        _,sources=read_traces([],pe.REPORT,expected)
+        pe.require(sources,'no historical unmapped stops')
+        missing=history_check(args.source,manifest,sources)
+        for pc,names in sorted(missing.items()):
+            print(pc,'not an entry',*names)
+        print(f'{sum(map(len,sources.values()))} reports, {len(sources)-len(missing)}/{len(sources)} exported entries in {time.perf_counter()-begin:.2f}s')
+        if missing:
+            raise SystemExit(1)
+        return
+    image,_,_=pe.load()
     pe.require(manifest['executable']==image.core_module.digest,'wrong executable')
     rows=blocks(checked(args.source,manifest,'source-map.json'))
     pe.require(len(rows)==manifest['blocks'],'wrong block count')
@@ -629,8 +680,14 @@ def main():
                                              args.source,args.build,pe.CONFIG]))
     objects=json.loads((args.build/'objects.json').read_bytes())
     pe.require(host['wasmSha256']==objects['wasm']['sha256'],'wrong Wasm digest')
-    traces=[json.loads(path.read_bytes()) for path in args.trace]
+    traces,sources=read_traces(args.trace,pe.REPORT if args.history else None,manifest['executable'])
     report=audit(image,rows,stops,host,traces,args.focus)
+    if args.history:
+        for row in report['observations']:
+            if row['target'] in sources:
+                row['reports']=sources[row['target']]
+        report['totals']['history']=dict(reports=sum(map(len,sources.values())),targets=len(sources),
+            mapped=sum(r['status']=='mapped' for r in report['observations'] if 'reports' in r))
     if traces:
         report['observedTables']=observed_tables(report,traces)
     if args.preflight or args.closure:
@@ -667,6 +724,9 @@ def main():
     if args.report:
         (pe.REPORT/'aot-gaps.json').write_text(json.dumps(brief,indent=2)+'\n')
     print(json.dumps(brief['totals']))
+    for row in brief['observations']:
+        if row['status']!='mapped':
+            print(row['target'],row['status'],*row.get('reports',[]))
     for group in brief['resourceCallbacks']:
         targets=sorted({e['target'] for e in group['entries'] if e['status']!='mapped'})
         if targets:
