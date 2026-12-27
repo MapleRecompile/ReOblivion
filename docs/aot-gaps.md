@@ -46,3 +46,13 @@ node tests/host/aot_switches.mjs
 node tests/host/save_menus.mjs
 node --test tests/host/modules.test.mjs
 ```
+
+## 409,113 块构建
+
+从上一版的 24 个 `review-rtti` 候选出发，核对 MSVC 类型描述符、已映射的虚表指针写入、槽下标、表前缀和目标指令。第一批正式导出新增 153 块。新出现的 3 个列表基类析构函数与区域草对象的八路分派再增加 234 块。
+
+- `node tests/host/aot_virtuals.mjs` 验证 27 个不同方法入口。空容器分别测试释放与保留接收者两种标志。草对象测试克隆、复用和空引用分支。指针列表释放测试停在共用内存池入口。
+- `node tests/host/aot_switches.mjs` 累计验证 87 张表、3,038 次分派及 997 个不同目标。
+- 本机[复扫](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps.json)耗时 4.21 秒。未发现直接缺边、可识别的有界表缺口或 `review-rtti` 候选。1,118 个虚函数候选中 1,105 个仍需表证据。绑定 CompareFileTime 后，还有 60 个未绑定导入有直接引用。
+
+后续优先用实际运行时的表地址和返回地址定位未识别候选。不要将所有看起来像代码指针的数值都当作函数入口。

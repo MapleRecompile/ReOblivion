@@ -1,23 +1,22 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "df3051d3f71dc572d67c64ffc583e6c775a39ff2c06454e85adfaafcd7fb805d",
+  "sourceMapSha256": "870ad205258db3305b1b377e2a8f497fbaa723f18856862d713980444bcd58e8",
   "totals": {
-    "blocks": 408726,
+    "blocks": 409113,
     "directEdgeGaps": 0,
-    "indirectSites": 29836,
+    "indirectSites": 29864,
     "traps": 10,
     "resumableCpuQueries": 445,
     "guardedSwitchesWithGaps": 0,
     "missingSwitchTargets": 0,
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
-    "tablesWithGaps": 448,
-    "missingVirtualCandidates": 1142,
-    "unboundImports": 93,
-    "unboundImportsWithSites": 61,
+    "tablesWithGaps": 424,
+    "missingVirtualCandidates": 1118,
+    "unboundImports": 92,
+    "unboundImportsWithSites": 60,
     "switchPreflight": {},
     "virtualPreflight": {
-      "review-rtti": 24,
       "inside-instruction": 10,
       "split-required": 1,
       "review-table": 1105,
@@ -36,7 +35,7 @@
       "status": "mapped"
     }
   ],
-  "wasmSha256": "8fcfd25ce9d777ae868099604188c183a6fa72712ebebf259fb41d5e28da6059",
+  "wasmSha256": "aa94cf4a8310ea67ce6f1a49d3104f3a04fb232f86437f927af60c75b58d68f1",
   "callbackGroups": [],
   "traceTables": [],
   "traces": [
@@ -56,7 +55,6 @@
     "kernel32.dll!GetDriveTypeA",
     "kernel32.dll!ExitProcess",
     "kernel32.dll!CompareStringW",
-    "kernel32.dll!CompareFileTime",
     "kernel32.dll!SystemTimeToTzSpecificLocalTime",
     "kernel32.dll!LocalFree",
     "kernel32.dll!FormatMessageA",
@@ -106,30 +104,5 @@
     "d3dx9_27.dll!D3DXPlaneNormalize",
     "ole32.dll!CoCreateInstance"
   ],
-  "virtualReview": [
-    "0x0049C330",
-    "0x0049E6D0",
-    "0x0049E990",
-    "0x0049E9B0",
-    "0x0049ED20",
-    "0x004B4030",
-    "0x004B4380",
-    "0x004F0100",
-    "0x004F1F60",
-    "0x00578A60",
-    "0x0057AE00",
-    "0x0057B000",
-    "0x0057B210",
-    "0x0057D0A0",
-    "0x00598A00",
-    "0x00598F10",
-    "0x005B2370",
-    "0x005BFCF0",
-    "0x005C1950",
-    "0x005C1B80",
-    "0x006A0270",
-    "0x006A0400",
-    "0x006A0A20",
-    "0x00781080"
-  ]
+  "virtualReview": []
 }
