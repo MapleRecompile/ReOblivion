@@ -9,6 +9,20 @@ from tools.analyze.aot_gaps import audit, guarded_switch
 
 
 class GapScan(unittest.TestCase):
+    def test_delayed_callbacks_with_resource_path_and_register_setup(self):
+        from tools.analyze.aot_gaps import resource_callbacks
+        data=bytearray(0x5ec000)
+        data[0x5eb020:0x5eb029]=b'file.DDS\0'
+        args=[(1,'push','0x401010'),(6,'push','0x9eb020'),(11,'push','edx')]
+        call=(18,'call','0x402000')
+        def scan(mid):
+            return list(resource_callbacks(data,args+[mid,call]))
+        self.assertEqual(scan((12,'add','ecx, 0xf8')),[((0x402000,3,'dds'),(1,0x1010,0x5eb020))])
+        for change in [(12,'add','esp, 4'),(12,'pop','eax'),(12,'call','eax'),(12,'mov','esp, ebp')]:
+            self.assertFalse(scan(change))
+        data[0x5eb028]=ord('x')
+        self.assertFalse(scan((12,'add','ecx, 0xf8')))
+
     def test_flag_preservation_and_range(self):
         raw=bytearray(0x3000)
         raw[0x2000:0x2008]=bytes.fromhex('00114000 20114000')

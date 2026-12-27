@@ -116,6 +116,34 @@ def callback_source(image,rows,owner,start,ops):
         start=prev
 
 
+def resource_callbacks(data,ops):
+    """Find a possible delayed callback beside a literal resource path.
+
+    Retain already lifted siblings as controls. Restrict argument indexing
+    to an uninterrupted suffix with only pushes and register setup.
+    """
+    if len(ops)<3 or ops[-1][1]!='call' or not ops[-1][2].startswith('0x'):
+        return
+    args=[]
+    for pc,m,s in reversed(ops[:-1]):
+        if m in ('mov','lea','add') and re.match(r'^e(?:[abcd]x|si|di|bp), ',s):
+            continue
+        if m!='push':
+            break
+        args.append(int(s,16) if s.startswith('0x') else None)
+        if len(args)<2 or not args[-1] or not args[-2]:
+            continue
+        target,path=args[-1]-BASE,args[-2]-BASE
+        if target%16 or not inside(TEXT,target) or not inside(RDATA,path):
+            continue
+        end=data.find(b'\0',path,min(path+260,RDATA[1]))
+        if end<=path:
+            continue
+        match=re.fullmatch(rb'[ -~]+\.(xml|dds|nif|wav)',data[path:end],re.I)
+        if match:
+            yield (int(ops[-1][2],16),len(args),match[1].lower().decode()),(pc,target,path)
+
+
 def table_runs(image,sites):
     """Split contiguous code pointers even when a neighbor has no lifted store."""
     from tools.analyze.renderer import verify_destructor
@@ -184,6 +212,7 @@ def audit(image,rows,stops,host,traces=(),focus=()):
     imports=defaultdict(list)
     sites=defaultdict(set)
     callbacks=[]
+    resources=defaultdict(list)
     stores=defaultdict(set)
     loads=defaultdict(list)
     switches=[]
@@ -202,6 +231,9 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         ops=decode(image,start,end)
         if not ops:
             continue
+        if push and kind=='call':
+            for group,entry in resource_callbacks(image.data,ops):
+                resources[group].append(entry)
         for pc,m,s in ops:
             if m=='mov' and (match:=VPTR.fullmatch(s)):
                 addr=int(match[1],16)-BASE
@@ -233,6 +265,11 @@ def audit(image,rows,stops,host,traces=(),focus=()):
             switches.append(dict(site=va(pc),guard=va(found['guard']),table=va(found['table']),
                                  count=found['count'],missing=[va(p) for p in gaps],
                                  split=[va(p) for p in gaps if status(p)=='inside-block']))
+    resource_groups=[dict(callee=pe.hx(callee),argument=arg,extension=ext,
+        entries=[dict(site=va(pc),target=va(target),pathVA=va(path),status=status(target),
+                      observed=target in observed) for pc,target,path in sorted(group)])
+        for (callee,arg,ext),group in sorted(resources.items())
+        if any(target not in rows or target in observed for _,target,_ in group)]
     globals_found=[dict(slot=pe.hx(slot),
         entries=[dict(site=va(p),target=va(t),status=status(t)) for p,t in sorted(stores[slot])],
         calls=[dict(load=va(p),site=va(t)) for p,t in sorted(loads[slot])])
@@ -296,12 +333,15 @@ def audit(image,rows,stops,host,traces=(),focus=()):
         traps=counts['trap'],resumableCpuQueries=counts['cpu-query'],
         guardedSwitchesWithGaps=sum(bool(s['missing']) for s in switches),
         missingSwitchTargets=len({t for s in switches for t in s['missing']}),
+        missingResourceCallbacks=len({e['target'] for g in resource_groups for e in g['entries']
+                                      if e['status']=='missing'}),
         globalCallbackSlots=len(globals_found),
         callbackGroupsWithDispatch=sum(bool(g['dispatch']) for g in callback_rows),
         missingCallbackCandidates=len({e['target'] for g in callback_rows if g['dispatch'] for e in g['entries']}),
         destructorBoundaries=len(fences),tablesWithGaps=len(virtual),missingVirtualCandidates=len({e['target'] for g in virtual for e in g['missing']}),
         unboundImports=len(host['unbound']),unboundImportsWithSites=sum(bool(r['sites']) for r in host['unbound']))
     return dict(totals=totals,observations=[dict(target=va(p),status=status(p)) for p in sorted(observed)],
+                resourceCallbacks=resource_groups,
                 direct=missing_direct,switches=switches,globalCallbacks=globals_found,callbacks=callback_rows,vtables=virtual,
                 destructorBoundaries=fences,imports=host,stops=known_stops,indirect=indirect)
 
@@ -550,6 +590,7 @@ def main():
     path.write_text(json.dumps(report,indent=2)+'\n')
     brief={k:report[k] for k in ('executable','sourceMapSha256','totals','observations')}
     brief['wasmSha256']=host['wasmSha256']
+    brief['resourceCallbacks']=report['resourceCallbacks'][:12]
     brief['globalCallbacks']=report['globalCallbacks'][:12]
     brief['callbackGroups']=[r for r in report['callbacks'] if r['nearTrace'] and r['dispatch']][:8]
     brief['traceTables']=[r for r in report['vtables'] if r['traceCandidate']][:8]
@@ -567,6 +608,10 @@ def main():
     if args.report:
         (pe.REPORT/'aot-gaps.json').write_text(json.dumps(brief,indent=2)+'\n')
     print(json.dumps(brief['totals']))
+    for group in brief['resourceCallbacks']:
+        targets=sorted({e['target'] for e in group['entries'] if e['status']!='mapped'})
+        if targets:
+            print(group['callee'],group['extension'],'argument',group['argument'],','.join(targets[:8]))
     if brief.get('virtualReview'):
         print('RTTI candidates:',','.join(brief['virtualReview'][:8]))
     for g in brief['callbackGroups'] or [r for r in report['callbacks'] if r['dispatch']][:5]:

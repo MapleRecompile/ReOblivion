@@ -9,6 +9,7 @@
     "resumableCpuQueries": 445,
     "guardedSwitchesWithGaps": 0,
     "missingSwitchTargets": 0,
+    "missingResourceCallbacks": 3,
     "globalCallbackSlots": 0,
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
@@ -58,6 +59,71 @@
     }
   ],
   "wasmSha256": "bea2e101d5680766f3689035127ea39f1cc37e3b600bf06e5aefd320e29017ad",
+  "resourceCallbacks": [
+    {
+      "callee": "0x00535440",
+      "argument": 3,
+      "extension": "dds",
+      "entries": [
+        {
+          "site": "0x005383B0",
+          "target": "0x005364F0",
+          "pathVA": "0x00A13050",
+          "status": "missing",
+          "observed": false
+        },
+        {
+          "site": "0x0053877E",
+          "target": "0x005364F0",
+          "pathVA": "0x00A13050",
+          "status": "missing",
+          "observed": false
+        }
+      ]
+    },
+    {
+      "callee": "0x00538D60",
+      "argument": 3,
+      "extension": "dds",
+      "entries": [
+        {
+          "site": "0x005386CD",
+          "target": "0x00536460",
+          "pathVA": "0x00A12E30",
+          "status": "missing",
+          "observed": false
+        },
+        {
+          "site": "0x005386F8",
+          "target": "0x00536490",
+          "pathVA": "0x00A12E30",
+          "status": "missing",
+          "observed": false
+        }
+      ]
+    },
+    {
+      "callee": "0x0056E860",
+      "argument": 2,
+      "extension": "xml",
+      "entries": [
+        {
+          "site": "0x006566CB",
+          "target": "0x00651D90",
+          "pathVA": "0x00A3071C",
+          "status": "mapped",
+          "observed": false
+        },
+        {
+          "site": "0x0065678F",
+          "target": "0x00651DB0",
+          "pathVA": "0x00A3071C",
+          "status": "mapped",
+          "observed": true
+        }
+      ]
+    }
+  ],
   "globalCallbacks": [],
   "callbackGroups": [],
   "traceTables": [],
