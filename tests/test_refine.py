@@ -3103,6 +3103,26 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_save_extra_data(self):
+        from tools.analyze.cells import save_extra_data
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='save-extra-data')
+        spans=[(0x21ce1,0x21cff),(0x2231c,0x2235d)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return save_extra_data(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x21cff,0x21d09,0x21d0e,0x21d11,0x21d1b,0x21d20,0x21d2e,0x21de7,0x21df4,0x21dfc,0x21e07,0x21e12,0x21e46,0x21e57,0x21eb5,0x21ef7,0x21f38,0x21f57,0x21f8d,0x21fa1,0x21fe1,0x22013,0x22024,0x2204c,0x22087,0x22096,0x220af,0x2210e,0x22149,0x22151,0x2235d,0x22393,0x223c0,0x223ed,0x2241a,0x2244d,0x2247a,0x224d4,0x22507,0x2253c,0x22570,0x225b1,0x225ef,0x2261f,0x22639,0x22687,0x226d4,0x227c1,0x22833,0x22889,0x2289a,0x228a6,0x22943,0x229cb,0x22a5a,0x22b25,0x22b9b,0x22bda,0x22c3a,0x22cab,0x22d01,0x22d6e,0x22db4,0x22e23,0x22e6d,0x22f5d,0x23013,0x2305d,0x2309e,0x230cb,0x23105,0x2312a,0x2315c])
+        for at in (0x21ce7,0x21cea,0x21ceb,0x21cf4,0x21cfb,0x221b0,0x22225,
+                   0x2226f,0x22343,0x22344,0x22349,0x22352,0x22359,0x2325c,
+                   0x23305,0x2334f):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()

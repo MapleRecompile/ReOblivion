@@ -106,3 +106,38 @@ def save_header(image,row,ins):
         ('mov','eax, dword ptr [ecx]'),('push','edx'),('mov','edx, dword ptr [esp + 0xc]'),
         ('push','edx'),('call','dword ptr [eax + 0x3c]'),('ret','')],'bad save write callback')
     return [0x2eb70]
+
+
+def save_extra_data(image,row,ins):
+    from tools.analyze.evidence import word
+    require(int(row['sourceRva'],16)==0x21cf8 and
+            [ins(p) for p in (0x21ce1,0x21ce5,0x21ce8,0x21ceb,0x21cef,0x21cf1,0x21cf8,
+                              0x2233a,0x2233e,0x22341,0x22344,0x22349,0x2234f,0x22356)]==[
+        ('movzx','eax, byte ptr [ebp + 4]'),('add','eax, -0x11'),('cmp','eax, 0x4b'),
+        ('mov','dword ptr [esp + 0x14], esi'),('ja','0x421d2e'),
+        ('movzx','eax, byte ptr [eax + 0x422224]'),('jmp','dword ptr [eax*4 + 0x4221ac]'),
+        ('movzx','eax, byte ptr [esi + 4]'),('add','eax, -0x11'),('cmp','eax, 0x4b'),
+        ('mov','edi, 0x200000'),('ja','0x42315c'),('movzx','eax, byte ptr [eax + 0x423304]'),
+        ('jmp','dword ptr [eax*4 + 0x423258]')],'bad extra data selectors')
+
+    def check(table,targets,expected):
+        start=table+4*len(targets)
+        selectors=image.data[start:start+76]
+        require(selectors.hex()==expected and set(selectors)==set(range(len(targets))) and
+                [word(image.data,table+4*i)-BASE for i in range(len(targets))]==targets,
+                'bad extra data table')
+    sizes=[0x22096,0x21e12,0x21f38,0x21e57,0x21eb5,0x21ef7,0x22149,0x21f57,0x21df4,0x21dfc,
+            0x21e07,0x21cff,0x21d09,0x21d11,0x21fe1,0x22087,0x21e46,0x21f8d,0x21fa1,0x21de7,
+            0x22013,0x21d20,0x22024,0x2204c,0x220af,0x2210e,0x21d1b,0x22151,0x21d0e,0x21d2e]
+    check(0x221ac,sizes,
+          '00011d1d1d1d1d1d1d1d1d1d1d0203040506071d1d1d08090a0b060c06060c1d0d0e0f1d1d10'
+          '061d11121d1d13141d1d151d1d1d1d161d061d17181d1d19151d1d1a061d0c1d1d1d1b1c1d15')
+    writes=[0x22db4,0x22639,0x2261f,0x22943,0x226d4,0x227c1,0x228a6,0x22833,0x229cb,0x2289a,
+            0x22570,0x225b1,0x225ef,0x2235d,0x22393,0x223c0,0x223ed,0x2241a,0x2244d,0x2247a,
+            0x22b9b,0x22d6e,0x22889,0x22687,0x224d4,0x22a5a,0x22b25,0x2253c,0x22bda,0x22e23,
+            0x22c3a,0x22cab,0x22d01,0x22e6d,0x22f5d,0x23013,0x22507,0x2305d,0x2309e,0x230cb,
+            0x23105,0x2312a,0x2315c]
+    check(0x23258,writes,
+          '00012a2a2a2a2a2a2a2a02022a0304050607082a092a0a0b0c0d0e0f1011122a1314152a1617'
+          '182a191a2a2a1b1c2a2a1d2a2a2a2a1e021f2a20212a2a2223022a24252a262a2a2a27282a29')
+    return sorted(sizes+writes)

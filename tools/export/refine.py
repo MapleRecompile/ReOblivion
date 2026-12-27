@@ -13,7 +13,7 @@ from tools.analyze import pe
 from tools.analyze.pe import BASE, ROOT, PROFILE, require
 from tools.analyze.evidence import RDATA, DATA, inside, word, vtable, crt_seeds
 from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
-from tools.analyze.cells import save_header, save_file_mode, actor_pair_selector, cell_visitors
+from tools.analyze.cells import save_extra_data, save_header, save_file_mode, actor_pair_selector, cell_visitors
 from tools.analyze.crt import fmod_handlers
 from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags, alarm_masks, procedure_results
 from tools.analyze.havok import simplex_size, contact_directions, box_ray, triangle_support, controller_bounds, probe_origins, simplex_pairs, triangle_ray, world_timer, body_contacts, closest_point, controller_states, controller_state, proxy_contacts, character_proxy, contact_methods, convex_transform_shape, mopp_dispatch, mopp_query, avoid_box_phantom, phantom_listener, simple_phantom, malleable_methods, component_widths, spatial_deactivator, constraint_release, rigid_release, sphere_methods, specialized_agents, agent_switches, narrow_phase, island_methods, constraint_data, agent_heap, agent_methods, agent_records, agent_bridge, contact_factory, transform_bounds, phantom_bounds, pair_listener, game_filter, convex_methods, motion_methods, avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
@@ -1659,6 +1659,7 @@ def extend(image,mapping,seeds):
                      'cube-shader-modes':cube_shader_modes,
                      'actor-transition':actor_transition,
                      'masked-counters':masked_counters,
+                     'save-extra-data':save_extra_data,
                      'rendered-texture-release':rendered_texture_release,
                      'texture-buffer-release':texture_buffer_release,
                      'preview-release':preview_release,
@@ -2051,6 +2052,13 @@ def extend(image,mapping,seeds):
                     not any(g.sizes[table:table+n]) and not any(g.leaders[table:table+n]),
                     kind+' guard bypass or overlapping table')
             g.sizes[table:table+n]=bytes([TABLE])*n
+        if kind=='save-extra-data':
+            for guard,site,table,end in [(0x21ce8,0x21cf8,0x221ac,0x22270),
+                                         (0x22341,0x22356,0x23258,0x23350)]:
+                require(not any(guard<r<=site for r in g.direct) and
+                        not any(g.sizes[table:end]) and not any(g.leaders[table:end]),
+                        'extra data guard bypass or overlapping table')
+                g.sizes[table:end]=bytes([TABLE])*(end-table)
         if kind=='save-file-mode':
             table=0x5c340
             require(not any(g.sizes[table:table+16]) and not any(g.leaders[table:table+16]),

@@ -2050,5 +2050,10 @@
     "kind": "rendered-texture-release",
     "sourceRva": "0x002DE4F7",
     "evidence": "NiRenderedTexture releases the data installed at +0x10c by the DX9 surface constructor. Reverse its size and page slack accounting, unlink from renderer slot 96 and release the texture through the base destructor."
+  },
+  {
+    "kind": "save-extra-data",
+    "sourceRva": "0x00021CF8",
+    "evidence": "Extra-data size and writer selectors both normalize types 0x11 through 0x5c. The instruction between each CMP and JA preserves the flags. Verify the independent byte maps and all in-range dispatch arms."
   }
 ]
