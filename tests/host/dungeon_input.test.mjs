@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {enterDungeon} from '../../tools/dungeon_input.mjs';
+import {enterDungeon,keyMessage} from '../../tools/dungeon_input.mjs';
 
 test('only a matching actionable door starts travel, with a key release during cell unload',()=>{
   const events=[],route=enterDungeon();
@@ -62,6 +62,16 @@ test('only the single hovered confirmation for this pending key use receives a c
   step(1020);
   step(1023);
   step(1024);
+  assert.deepEqual(events,[{type:'mousedown',button:0},{type:'mouseup',button:0}]);
+  events.length=0;
+  const exit={down:1100};
+  const confirm=(n,id)=>keyMessage(rt,n,exit,[1001],id,0x22282,0x2282e);
+  confirm(1112,0x22282); // the prison door is still pending
+  fields.set(cell+12,0x22282).set(door+12,0x2282e);
+  confirm(1116,0x1fbb9);
+  assert.deepEqual(events,[]);
+  confirm(1120,0x22282);
+  confirm(1123,0x22282);
   assert.deepEqual(events,[{type:'mousedown',button:0},{type:'mouseup',button:0}]);
 });
 

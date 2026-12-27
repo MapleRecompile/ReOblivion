@@ -168,6 +168,10 @@ const amulet=defend || process.argv.includes('--amulet-walk')?
   (await import('./amulet_input.mjs')).amuletWalk(JSON.parse(process.env.REOBLIVION_AMULET_PATH),defend,chooseClass,exitKey):null;
 if (amulet && !fromSanctum) throw Error('amulet needs Sanctum checkpoint');
 if (amulet) build.amulet=amulet.record;
+const sewer=process.argv.includes('--sewer-walk')?
+  (await import('./sewer_input.mjs')).sewerWalk(JSON.parse(process.env.REOBLIVION_SEWER_PATH)):null;
+if (sewer && (!fromSanctum || amulet)) throw Error('sewer needs exit key checkpoint');
+if (sewer) build.sewer=sewer.record;
 const saveSanctum=process.argv.includes('--save-sanctum');
 const enterSanctum=saveSanctum || process.argv.includes('--enter-sanctum');
 const sanctum=enterSanctum || process.argv.includes('--sanctum-walk')?
@@ -232,7 +236,7 @@ if (dungeon) {
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
-  detour:amulet??sanctum??ambush??camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
+  detour:sewer??amulet??sanctum??ambush??camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
   escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
@@ -322,6 +326,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
           offscreen:!!surface,rect:rect?[0,4,8,12].map(i=>readWord(rect+i)):null};
       }
       const result=clear(...args);
+      if (sewer && !surface && flags===1 && color===0x223129 && currentCell()===0x272f2) {
+        build.sewer.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
+        build.sewer.fogClears=(build.sewer.fogClears??0)+1;
+      }
       if (enterSanctum && !surface && flags===1 && color===0x131c1c && currentCell()===0x22282) {
         build.sanctum.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
         build.sanctum.fogClears=(build.sanctum.fogClears??0)+1;
