@@ -1534,3 +1534,27 @@ def ray_visitor(image,row,ins):
             code(image,0x7f3ad0,0x7f3ada)==[('mov','eax, dword ptr [esp + 4]'),
                 ('mov','byte ptr [eax], 0'),('ret','0xc')],'changed shape ray methods')
     return [0x3c2b00,0x3b63a0,0x3f3ad0]
+
+
+def force_controller(image,row,ins):
+    import hashlib
+    require(int(row['sourceRva'],16)==0x755c9 and
+            [ins(r) for r in (0x755c4,0x755c6,0x755c7,0x755c9,0x755cc,0x755d1)]==[
+                ('mov','edx, dword ptr [esi]'),('push','ebx'),('mov','ecx, esi'),
+                ('call','dword ptr [edx + 0x54]'),('mov','esi, dword ptr [esi + 0x34]'),
+                ('jne','0x4755c4')],'bad force update loop')
+    table=0x641a58
+    require(all(ins(p)==('mov','dword ptr [ebx], 0xa41a58') and
+                ins(p-5)==('call','0x7250b0') for p in (0x36c4ad,0x36c606)) and
+            [word(image.data,table+i*4) for i in (0,1,21,25)]==
+            [0x76c370,0x76c360,0x76c770,0x724ce0],'bad force controller table')
+    verify_ni_type(image,'bhkForceController',ins,0x5cda10,0x36c360)
+    require(hashlib.sha256(image.data[0x36c370:0x36c3a5]).hexdigest()==
+            '8eeebe3cff6c14bbbd986ec165a6ba7cb0835d8da22fc458510692d9b79429bd' and
+            code(image,0x76c3a0,0x76c3a5)==[('jmp','0x725190')] and
+            hashlib.sha256(image.data[0x36c770:0x36c7e9]).hexdigest()==
+            '1c6ea573db7b67f79a5809b986623fcc054d52f8c1261ecfa3ca8887429604d4' and
+            code(image,0x76c7c3,0x76c7c6)==[('call','dword ptr [edx + 0x64]')] and
+            code(image,0x76c7e5,0x76c7e9)==[('pop','esi'),('ret','4')],
+            'changed force controller methods')
+    return [0x36c370,0x36c360,0x36c770]

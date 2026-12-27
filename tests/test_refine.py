@@ -3954,6 +3954,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_force_controller(self):
+        from tools.analyze.havok import force_controller
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-force-controller')
+        spans=[(0x755c4,0x755d3),(0x36c4a8,0x36c4b3),(0x36c601,0x36c60c),(0x5cda10,0x5cda25)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return force_controller(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x36c370,0x36c360,0x36c770])
+        for at in (0x755cb,0x36c4af,0x36c608,0x641a58,0x641aac,0x641ad1,0x36c361,0x36c392,0x36c7c5):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_ray_visitor(self):
         from tools.analyze.havok import ray_visitor
         image,_,_=pe.load()

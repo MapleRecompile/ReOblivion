@@ -2715,5 +2715,10 @@
     "kind": "havok-ray-visitor",
     "sourceRva": "0x003CAEAE",
     "evidence": "After the stage 22 autosave, 007CAEAE dispatches A402B8 slot 1. Check the stack visitor and two remaining transform and no-hit shape ray methods in slot 5."
+  },
+  {
+    "kind": "havok-force-controller",
+    "sourceRva": "0x000755C9",
+    "evidence": "Stage 23 traverses the controller list at 004755C9. Verify both constructors and the NiRTTI of bhkForceController for slots 0, 1 and 21."
   }
 ]

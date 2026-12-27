@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "52dd4d50f70f241b6d4d249ccb82c93894070a42f8c98b02d680e03da44b6e00",
+  "sourceMapSha256": "ade8fd8e314a13e10698b67cd5eda953b4325808f916dfe3075535a473df8469",
   "totals": {
-    "blocks": 412137,
+    "blocks": 412163,
     "directEdgeGaps": 0,
-    "indirectSites": 30066,
+    "indirectSites": 30068,
     "traps": 10,
     "resumableCpuQueries": 447,
     "guardedSwitchesWithGaps": 0,
@@ -14,21 +14,21 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
-    "tablesWithGaps": 399,
-    "missingVirtualCandidates": 1049,
+    "tablesWithGaps": 398,
+    "missingVirtualCandidates": 1046,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
       "reports": 97,
       "targets": 95,
-      "mapped": 94
+      "mapped": 95
     },
     "switchPreflight": {},
     "virtualPreflight": {
       "review-rtti": 2,
       "inside-instruction": 10,
       "split-required": 1,
-      "review-table": 1034,
+      "review-table": 1031,
       "review-code": 1,
       "conflict": 1
     },
@@ -349,7 +349,7 @@
     },
     {
       "target": "0x0076C770",
-      "status": "missing",
+      "status": "mapped",
       "reports": [
         "passage-motion-stop-local.json"
       ]
@@ -707,7 +707,7 @@
       ]
     }
   ],
-  "wasmSha256": "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",
+  "wasmSha256": "e5c470665ea76f4466ad9839d8186977e867f79aa3062c9cd728e8a824e54a09",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -850,35 +850,6 @@
       ]
     },
     {
-      "table": "0x00A41A58",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x0076C4AD",
-        "0x0076C606"
-      ],
-      "slots": 30,
-      "missing": [
-        {
-          "slot": 0,
-          "target": "0x0076C370",
-          "status": "missing"
-        },
-        {
-          "slot": 1,
-          "target": "0x0076C360",
-          "status": "missing"
-        },
-        {
-          "slot": 21,
-          "target": "0x0076C770",
-          "status": "missing"
-        }
-      ]
-    },
-    {
       "table": "0x00A4B138",
       "traceCandidate": true,
       "msvcRTTI": false,
@@ -1004,6 +975,29 @@
           "slot": 11,
           "target": "0x0074C090",
           "status": "missing"
+        }
+      ]
+    },
+    {
+      "table": "0x00A41CC8",
+      "traceCandidate": true,
+      "msvcRTTI": false,
+      "deletingDestructor": false,
+      "destructorBoundary": false,
+      "stores": [
+        "0x0076F3AA"
+      ],
+      "slots": 6,
+      "missing": [
+        {
+          "slot": 4,
+          "target": "0x006C6556",
+          "status": "inside-block"
+        },
+        {
+          "slot": 5,
+          "target": "0x00736F50",
+          "status": "inside-block"
         }
       ]
     }

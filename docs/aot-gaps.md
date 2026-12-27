@@ -220,3 +220,9 @@ REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img" \
 [阶段 22 的停点](../reports/tes4-1.0.228-cb6aa2fb/passage-ray-stop-local.json)与 412,117 块构建中已有的虚调用候选一致。0x0074C6F8 把 0x00A402B8 写入栈对象。0x007CAEAE 传入句柄和射线索引，调用槽 1 的 0x007C2B00，三个出口均清栈 8 字节。随同补译两个形状的槽 5，分别是变换后委托给子对象和直接返回未命中。两者是静态复核的候选。
 
 412,137 块构建通过 `node tests/host/ray_visitor.mjs` 的正负偏移空句柄、命中和未命中用例。用原有第 19 阶段存档作输入，[复跑](../reports/tes4-1.0.228-cb6aa2fb/passage-motion-stop-local.json)经过全部 10 个路点，任务进入 23，随后在控制器列表的 0x004755C9 停下。
+
+### 首次伏击中的 bhkForceController
+
+[阶段 23 调用记录](../reports/tes4-1.0.228-cb6aa2fb/passage-motion-stop-local.json)中，0x004755C9 遍历控制器链，向 0x00A41A58 的第 21 槽传入一个时间参数。两个构造点 0x0076C4AD、0x0076C606 安装同一张表。CRT 中的 NiRTTI 初始化和取类型函数共同确认 bhkForceController。将槽 0、1、21 一起导出，新增 26 块。第 21 槽是这次运行观察到的入口。
+
+`node tests/host/force_controller.mjs` 验证类型查询、禁用状态、没有目标时的时间步初始化，以及不释放外层分配的析构路径。输入变化测试另行覆盖槽偏移、构造表写入、类名和指令体。412,163 块构建的完整扫描覆盖 97 份报告的 95 个历史地址。
