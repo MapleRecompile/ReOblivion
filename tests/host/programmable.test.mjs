@@ -74,6 +74,7 @@ test('alpha comparison mask and dynamic reference occupy one separate pixel regi
   assert.equal(pair.fartherPassed,'ffff0000');
   assert.equal(pair.listCenter,'ffff0000');
   assert.equal(pair.additive,'ffff00ff');
+  assert.equal(pair.unequal,'ff0000ff');
 });
 
 test('second pass pair matches the guest declaration and both observed program digests',()=>{
@@ -105,7 +106,14 @@ test('scene discovery validates the same layout, semantics and state as WebGPU',
   const linked=await linkStrip({createRenderPipelineAsync:async desc=>desc},t,vs,ps,elements,streams,state);
   assert.deepEqual(check(),linked.layout);
   assert.equal(linked.pipeline.vertex.buffers[0].arrayStride,72);
-  for (const bad of [{indexSize:1},{cull:0},{mask:16},{compare:8}])
+  const modes=['never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
+  for (const [i,expected] of modes.entries()) {
+    const device={createRenderPipelineAsync:async desc=>desc};
+    const draw=await linkStrip(device,t,vs,ps,elements,streams,{...state,compare:i+1,write:false});
+    assert.equal(draw.pipeline.depthStencil.depthCompare,expected);
+    assert.equal(draw.pipeline.depthStencil.depthWriteEnabled,false);
+  }
+  for (const bad of [{indexSize:1},{cull:0},{mask:16},{compare:9},{compare:0}])
     assert.throws(()=>check({...state,...bad}),/state/);
   t.linkShaderSemantics=()=>({ok:true,link:{}});
   assert.throws(()=>check(),/specialization/);

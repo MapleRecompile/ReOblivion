@@ -63,6 +63,8 @@ export function alphaProgram(translator,ps) {
   return result;
 }
 
+const comparisons=[null,'never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
+
 export function programLayout(translator,vs,ps,elements,streams,state) {
   const v=vs.result.reflection,p=ps.result.reflection;
   if (v.kind!=='vertex' || p.kind!=='pixel' || v.version.major!==2 || p.version.major!==2 ||
@@ -73,7 +75,7 @@ export function programLayout(translator,vs,ps,elements,streams,state) {
   if (!link.ok || link.link) throw Error(link.error??'shader specialization required');
   const layout=attributeLayout(elements,streams,v.inputs,true);
   const {indexSize,cull,mask,compare}=state;
-  if (![2,4].includes(indexSize) || ![1,2,3].includes(cull) || compare!==4 || mask<0 || mask>15)
+  if (![2,4].includes(indexSize) || ![1,2,3].includes(cull) || !comparisons[compare] || mask<0 || mask>15)
     throw Error('unsupported strip state');
   return layout;
 }
@@ -112,7 +114,7 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
     primitive:{...(state.strip===false?{topology:'triangle-list'}:
       {topology:'triangle-strip',stripIndexFormat:indexSize===2?'uint16':'uint32'}),
       frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
-    depthStencil:{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:'less-equal'}
+    depthStencil:{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:comparisons[state.compare]}
   });
   return {pipeline,layout};
 }

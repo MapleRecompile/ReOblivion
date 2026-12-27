@@ -68,7 +68,7 @@ def check(image,chrome,report,replay=False,next_pair=False):
         require(result['primitives']==109 and 0<result['changedPixels']<640*480,body)
     else:
         require(result['center']==result['listCenter']==result['fartherPassed']=='ffff0000' and
-                result['outside']==result['alphaRejected']=='ff0000ff' and result['additive']=='ffff00ff',body)
+                result['outside']==result['alphaRejected']==result['unequal']=='ff0000ff' and result['additive']=='ffff00ff',body)
     require(result['layout']==[dict(slot=0,arrayStride=72,attributes=[
         dict(shaderLocation=i,offset=offset,format='float32x2' if i==4 else 'float32x3')
         for i,offset in enumerate([0,48,60,12,40])])],'unexpected semantic layout')

@@ -50,11 +50,12 @@
     }
   },
   "sources": {
-    "tests/host/program_pair.mjs": "a0612e4ce67f58acbd7d1f07a4db1df42e380864efa2c74a3bee4d9f636ff4e7",
-    "web/gpu/programmable.mjs": "3b106ee9522cb297b079a8888e3798fe7736b11d0f83f9b3032bb3e280648a7d",
+    "tests/host/program_pair.mjs": "52b40eef60195e3d06dfda5d8269dc0162eaabc70ab87d12e8508709ae64b52b",
+    "web/gpu/programmable.mjs": "383024e94980c40e8edf71d3ec4fc82f7ec47b923071681b413b6a9c66d24c26",
     "web/gpu/shaders.mjs": "cc06a334a2131775373e8ce29c68cdff762155c8526a9626096e7a5adad975e0"
   },
   "syntheticInputs": true,
   "translatorSha256": "f3b2a2bc7eca96aeb6c1ef255aa16af4a129ec781baaf9218598db051f2c4873",
+  "unequal": "ff0000ff",
   "wasmSha256": "cfd138765693cc5664e1be133e4d15f09f3e27c3d39dd41dfebc739a5b5957d7"
 }

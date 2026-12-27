@@ -37,7 +37,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   if (strip && min+count>=2**(indexSize*8)) return unsupported('strip restart index');
   const {render,stage,sampler,material,lights}=state.drawState();
   if (program) {
-    if (render.get(7)!==1 || render.get(8)!==3 || render.get(9)!==2 || render.get(23)!==4 ||
+    if (render.get(7)!==1 || render.get(8)!==3 || render.get(9)!==2 || !(render.get(23)>=1 && render.get(23)<=8) ||
         [28,52,152,175,194,195,206].some(k=>render.get(k)))
       return unsupported('programmable render state');
     let blend;

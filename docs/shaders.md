@@ -115,3 +115,9 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs bui
 [蒙皮输入修复后的本地跟踪](../reports/tes4-1.0.228-cb6aa2fb/skin-stream-local-trace.json)模拟了 116 次绘制，共 92,341 个三角形。下一次条带以 372 为基准顶点，使用 45 个顶点提交 109 个三角形，关闭深度写入，启用 ONE 加 ONE，写掩码为 RGB。
 
 后端仅在 ADD 模式且未指定独立 Alpha 运算时接受 D3DBLEND 枚举值 1 至 10。混合因子与深度写入、颜色掩码分别参与管线缓存键。对特殊因子和其他运算仍返回诊断。[合成验收](../reports/tes4-1.0.228-cb6aa2fb/program-pair.json)先保留蓝色背景，再叠加红色三角形，中心读回 FFFF00FF，关闭混合后再次绘制为红色。
+
+### 重绘同一深度
+
+[第 117 次之后](../reports/tes4-1.0.228-cb6aa2fb/scene-add-local-trace.json)，原版设置状态 23 为 3。第 118 次提交以 417 为基准顶点，22 个顶点构成 24 个三角形。它继续使用 ONE 加 ONE，关闭深度写入，只在深度等于目标中已有值时通过。当前可编程路径支持全部八种比较方式，并把该状态纳入管线缓存键。
+
+[合成验收](../reports/tes4-1.0.228-cb6aa2fb/program-pair.json)先写入 0.5 深度，清除颜色并保留深度。使用 EQUAL 绘制较近的三角形，中心保持蓝色。恢复原视口深度范围，三角形加到背景上得到品红色。切换回 LESS_EQUAL 时必须使用另一条管线。

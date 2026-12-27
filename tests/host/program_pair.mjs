@@ -79,7 +79,7 @@ async function verify(device) {
     usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   const depth=device.createTexture({size:[width,height],format:'depth24plus-stencil8',
     usage:GPUTextureUsage.RENDER_ATTACHMENT});
-  const output=device.createBuffer({size:capture?width*height*4:1536,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const output=device.createBuffer({size:capture?width*height*4:1792,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const clear=device.createCommandEncoder();
   const pass=clear.beginRenderPass({colorAttachments:[{view:color.createView(),loadOp:'clear',
     clearValue:capture?[18/255,27/255,27/255,0]:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),
@@ -149,11 +149,23 @@ async function verify(device) {
       packet.primitives=4;
       packet.write=false;
       packet.blend={src:2,dst:2};
+      // Existing geometry is at depth .5. Nearer fragments must fail
+      // EQUAL even though they would pass LESS_EQUAL.
+      packet.compare=3;
+      packet.viewport[5]=.25;
       const additive=submit();
       if (additive.pending!=='io') throw Error('missing additive pipeline');
       await additive.ready;
       if (submit()!==0) throw Error('additive draw failed');
+      sample(1536);
+      packet.viewport[5]=1;
+      if (submit()!==0) throw Error('equal-depth draw failed');
       sample(1280);
+      packet.compare=4;
+      const otherDepth=submit();
+      if (otherDepth.pending!=='io') throw Error('missing depth comparison in pipeline key');
+      await otherDepth.ready;
+      if (submit()!==0) throw Error('restoring depth comparison failed');
       packet.blend=undefined;
       const opaque=submit();
       if (opaque.pending!=='io') throw Error('blend state missing from pipeline key');
@@ -181,7 +193,8 @@ async function verify(device) {
     outside:pixels.getUint32(256,true).toString(16),modules:compiler.stats().modules,
     alphaRejected:pixels.getUint32(512,true).toString(16),fartherPassed:pixels.getUint32(768,true).toString(16),
     listCenter:pixels.getUint32(1024,true).toString(16),
-    additive:pixels.getUint32(1280,true).toString(16)};
+    additive:pixels.getUint32(1280,true).toString(16),
+    unequal:pixels.getUint32(1536,true).toString(16)};
   output.unmap();
   return result;
 }

@@ -160,6 +160,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
           scene.nextHashes=hashes;
           return {pending:'program link: '+error.message};
         }
+        if (compare!==4) {
+          const tests=scene.depthTests??={};
+          tests[compare]=(tests[compare]??0)+1;
+        }
         if (packet.blend) {
           scene.blended=(scene.blended??0)+1;
           scene.firstBlend??={...packet.blend,write,mask,base,primitives,draw:scene.draws+1};
