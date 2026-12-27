@@ -1125,3 +1125,37 @@ def rendered_cube(image,row,ins):
             ('push','eax'),('mov','dword ptr [esp + 0x20], 0'),('call','0x960a9e'),('mov','ecx, esi')],
             'bad cube destructor')
     return sorted(slot(i) for i in (0,1,19,20))
+
+
+def cube_pixels(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3b7cfd and
+            [ins(p) for p in (0x3b7ce1,0x3b7ce3,0x3b7ceb,0x3b7cf1,0x3b7cf2,
+                              0x3b7cf4,0x3b7cf6,0x3b7cfa,0x3b7cfb,site,0x3b7d00)]==[
+                ('mov','eax, dword ptr [ebx]'),('test','eax, eax'),('je','0x7b7cf6'),
+                ('push','ecx'),('mov','ecx, ebx'),('call','eax'),('lea','edx, [esp + 0x44]'),
+                ('push','edx'),('mov','ecx, ebx'),('call','dword ptr [ebx + 4]'),
+                ('mov','dword ptr [esp + 0x14], 4')],'bad block decoder calls')
+    for p,a,b in [(0x3b7bab,'0x7b7460','0x7b7720'),(0x3b7bba,'0x7b7340','0x7b7720'),
+                  (0x3b7bc9,'0','0x7b78d0')]:
+        require(ins(p)==('mov','dword ptr [ebx], '+a) and
+                ins(p+6)==('mov','dword ptr [ebx + 4], '+b),'bad decoder pair')
+    return [0x3b7340,0x3b7460,0x3b7720,0x3b78d0]
+
+
+def d3d_errors(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x2d8599 and
+            [ins(p) for p in (0x2d854f,0x2d8554,0x2d8557,0x2d855d,
+                              0x2d8588,0x2d858d,0x2d8590,0x2d8592,site)]==[
+        ('add','eax, 0x7789f7e6'),('cmp','eax, 4'),('ja','0x6d85e2'),
+        ('jmp','dword ptr [eax*4 + 0x6d85e8]'),('add','eax, 0x7789f7df'),
+        ('cmp','eax, 0x4b'),('ja','0x6d85e2'),('movzx','eax, byte ptr [eax + 0x6d862c]'),
+        ('jmp','dword ptr [eax*4 + 0x6d85fc]')],'bad HRESULT selector')
+    slots=[word(image.data,0x2d85e8+4*i)-BASE for i in range(17)]
+    require(slots==[0x2d857c,0x2d8576,0x2d8570,0x2d856a,0x2d8564,
+                    0x2d85a0,0x2d85dc,0x2d85a6,0x2d85b8,0x2d85d6,0x2d85ca,
+                    0x2d85ac,0x2d85b2,0x2d85d0,0x2d85c4,0x2d85be,0x2d85e2] and
+            image.data[0x2d862c:0x2d8678]==bytes([0,1,11,11,11,2,3]+[11]*62+list(range(4,11))),
+            'bad HRESULT table')
+    return sorted(slots[:-1])

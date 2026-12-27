@@ -2695,6 +2695,29 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_cube_decoder_and_hresult_tables(self):
+        from tools.analyze.renderer import cube_pixels, d3d_errors
+        image,_,_=pe.load()
+        seeds=json.loads((pe.CONFIG/'post-window.json').read_text())
+        spans=[(0x2d854f,0x2d8564),(0x2d8588,0x2d85a0),
+               (0x3b7bab,0x3b7bd6),(0x3b7ce1,0x3b7d08)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        for kind,check,changes,count in [
+                ('cube-pixels',cube_pixels,[0x3b7bad,0x3b7bc3,0x3b7bd2,0x3b7cec,0x3b7cf5,0x3b7cff],4),
+                ('d3d-errors',d3d_errors,[0x2d8556,0x2d855e,0x2d8589,0x2d858f,0x2d8595,0x2d859c,
+                                         0x2d85e8,0x2d8624,0x2d862c,0x2d8677],16)]:
+            row=next(r for r in seeds if r['kind']==kind)
+            def verify(im):
+                return check(im,row,original_instructions(im,starts,mapping))
+            self.assertEqual(len(set(verify(image))),count)
+            for at in changes:
+                data=bytearray(image.data)
+                data[at]^=1
+                with self.assertRaises(ValueError):
+                    verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_rendered_cube(self):
         from tools.analyze.renderer import rendered_cube
         image,_,_=pe.load()

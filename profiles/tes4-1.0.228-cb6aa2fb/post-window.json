@@ -1900,5 +1900,15 @@
     "kind": "rendered-cube",
     "sourceRva": "0x002DDEEE",
     "evidence": "After the race dialog closes, the renderer queries NiRenderedCubeMap slot 19. It uses face zero for both dimensions and passes the edge to IDirect3DDevice9 slot 25. The constructor and destructor manage six buffer references at offset 0x204."
+  },
+  {
+    "kind": "cube-pixels",
+    "sourceRva": "0x003B7CFD",
+    "evidence": "The six-face managed texture path chooses a pair of block decoders. EBX+0 is optional alpha, EBX+4 writes color. The 128x128 environment cube hits the 007B78D0 path."
+  },
+  {
+    "kind": "d3d-errors",
+    "sourceRva": "0x002D8599",
+    "evidence": "006D84E0 handles D3D errors through two unsigned, bounded tables. A device without cube support reached 8876086C, index 75 selecting entry 10."
   }
 ]

@@ -24,7 +24,7 @@ from tools.analyze.renderer import (scene_delta, visible_nodes, pp_lighting_prop
                                     program_factory, pixel_formats, pixel_loops, verify_destructor, vertex_channels, vertex_converters, shader_parameters, alpha_compare,
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
                                     extended_instructions, constant_maps, shader_family, shader_objects,
-                                    default_effects, rendered_texture, rendered_cube, target_sizes, verify_ni_type, implicit_depth, texture_buffer, shader_accumulator, geometry_manager)
+                                    default_effects, rendered_texture, rendered_cube, cube_pixels, d3d_errors, target_sizes, verify_ni_type, implicit_depth, texture_buffer, shader_accumulator, geometry_manager)
 from tools.build_client import page_dispatch, snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -1649,6 +1649,8 @@ def extend(image,mapping,seeds):
                      'transform-range':transform_range,
                      'havok-constraint-release':constraint_release,
                      'rendered-cube':rendered_cube,
+                     'cube-pixels':cube_pixels,
+                     'd3d-errors':d3d_errors,
                      }
     dispatch_rows={}
     render_buffer=None
