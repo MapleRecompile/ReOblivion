@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from tools.accept_save_scene import check_reads
 from tools.analyze.pe import ROOT, REPORT, require
-from tools.passage_cache import digest, dungeon_checkpoint
+from tools.passage_cache import digest, dungeon_checkpoint, dungeon_slot
 from tools.trace_passage import run, reopen, slots, number, page_demand, gear_sound, dungeon_rotation, verify_rotation
 
 
@@ -38,11 +38,15 @@ def patrol_rotations(before,b,swap):
 
 
 def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False,
-                    save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False,save_chest=False,from_chest=False,camp=False,subterrane=False,save_subterrane=False,from_subterrane=False,ambush=False,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=False,enter_sanctum=False):
+                    save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False,save_chest=False,from_chest=False,camp=False,subterrane=False,save_subterrane=False,from_subterrane=False,ambush=False,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=False,enter_sanctum=False,
+                    save_sanctum=False,from_sanctum=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
             number(b['quest']['activeForm'])==0x1e723,'dungeon Continue incomplete')
+    require(not from_sanctum or not (from_sign or from_subterrane or from_chest or from_cavern or
+            from_tripwire or from_hall or magic),'conflicting Sanctum restore')
+    require(not save_sanctum or enter_sanctum,'cannot save before entering the Sanctum')
     require(not enter_sanctum or sanctum,'missing Sanctum route')
     require(not sanctum or from_sign,'Sanctum requires birthsign checkpoint')
     require(not save_sign or choose_sign,'missing star sign choice')
@@ -68,9 +72,16 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
         from_cavern=True
     require(not from_cavern or not (magic or zombie or hall or save_hall or from_hall or cavern),
             'invalid cavern restore mode')
-    revision=[3,9] if from_sign else [3,8] if from_subterrane else [3,7] if from_chest else [3,6] if from_tripwire else [2,5 if from_cavern else 4 if from_hall else 3]
+    _,part,step=dungeon_slot(hall=from_hall,cavern=from_cavern,tripwire=from_tripwire,chest=from_chest,
+                             subterrane=from_subterrane,sign=from_sign,sanctum=from_sanctum)
+    revision=[3 if step>=6 else 2,step]
     require((not save_tripwire or tripwire) and (not tripwire or sneak),'wrong patrol checkpoint')
-    if save_sign:
+    if save_sanctum:
+        require(b['passage']['polls']==2 and b['saveProbe']==dict(before=[3,9],after=[3,10],recovered=0)
+                and b['saveStats']['files']==4 and b['sanctum'].get('save',{}).get('down')==4205,
+                'missing Sanctum save')
+        read=verify_rotation(before,b,b['quest']['controlsAt']+4205,quick=True)
+    elif save_sign:
         require(b['passage']['polls']==2 and b['saveProbe']==dict(before=[3,8],after=[3,9],recovered=0)
                 and b['saveStats']['files']==4 and b['ambush'].get('save',{}).get('down')==8205,
                 'missing birthsign save')
@@ -105,23 +116,27 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
                 b['saveDigests']==before['saveDigests'] and not b.get('saveRotation') and
                 not b['passage']['polls'],'dungeon Continue modified saves')
         read=check_reads(b['saveIO'],b['saveOpens'],slots(before)[True],True)
-    expected=before['ambush' if from_sign else 'camp' if from_subterrane else 'fire' if from_chest else 'tripwire' if from_tripwire else 'cavern' if from_cavern else 'zombie' if from_hall else 'dungeon']['save']['samples'][0]
+    expected=before[part]['save']['samples'][0]
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
     duration=next((frames for enabled,frames in (
-        (sanctum,4200),(save_sign,8350),(choose_sign,6150),(meet_emperor,3900),(ambush,3300),(save_subterrane,8850),(subterrane,8700),(camp,6200),(save_chest,2250),(push_logs,2100),(fire,1050),
+        (save_sanctum,4350),(sanctum,4200),(save_sign,8350),(choose_sign,6150),(meet_emperor,3900),(ambush,3300),(save_subterrane,8850),(subterrane,8700),(camp,6200),(save_chest,2250),(push_logs,2100),(fire,1050),
         (save_tripwire or save_cavern,4650),(tripwire or cavern,4500),(sneak,1100),
         (save_hall,4350),(hall,4200),(zombie,2200),(magic,650)) if enabled),100)
     require([r['n'] for r in rows]==[0,25,100] and
-            [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=expected['cg'] if from_sign else 30,mq=82 if from_subterrane or from_tripwire else 76 if from_cavern else expected['mq'] if from_hall else 52)]
+            [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=expected['cg'] if from_sanctum or from_sign else 30,mq=82 if from_sanctum or from_subterrane or from_tripwire else 76 if from_cavern else expected['mq'] if from_hall else 52)]
             and b['passage']['frames'][-1]['n']==duration,'missing dungeon observations')
     deltas=[]
     for row in rows:
         require(all(row[k]==expected[k] for k in ('id','back','cg','mq','stages','kills','items')) and
-                number(row['id'])==(0x22288 if from_subterrane else 0x380bd if from_cavern else 0x22ff6) and number(row['back'])==0x2485c and
+                number(row['id'])==(0x22282 if from_sanctum else 0x22288 if from_subterrane else 0x380bd if from_cavern else 0x22ff6) and number(row['back'])==(0x1cb91 if from_sanctum else 0x2485c) and
                 1004 in row['menus'] and not {1001,1007,1008,1009,1011}.intersection(row['menus']),
                 'dungeon state mismatch')
-        if from_sign:
+        if from_sanctum:
+            require(58<=row['cg']<=68 and row['mq']==82 and {76,80,82}.issubset(row['stages']) and
+                    number(row['sign'])==number(expected['sign'])==0x1fd91 and
+                    math.dist(row['player'],[2812.34,7463.91,-1184.023])<60,'invalid Sanctum restore')
+        elif from_sign:
             require(row['cg'] in (50,52) and row['mq']==82 and {76,80,82}.issubset(row['stages']) and
                     number(row['sign'])==number(expected['sign'])==0x1fd91 and
                     math.dist(row['player'],[1395,5072,-944])<775,'invalid birthsign restore')
@@ -150,7 +165,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     loops=[e for e in gate['audio'] if e['n']<=100 and e['type']=='play' and e['loop'] and e['volume']>-10000 and
            number(e['active'])>number(e.get('skippedActive',0))]
     require(loops and b['music']['packets']>0,'missing dungeon ambience')
-    place='Imperial Subterrane' if from_subterrane else 'Natural Caverns' if from_cavern else 'Imperial Substructure'
+    place='The Sanctum' if from_sanctum else 'Imperial Subterrane' if from_subterrane else 'Natural Caverns' if from_cavern else 'Imperial Substructure'
     return dict(mode=f'Node, simulated display, {place} Continue, 1.0.228',
                 sourceWasmSha256=before['wasmSha256'],wasmSha256=b['wasmSha256'],
                 quicksaveReadBytes=read,unchangedFiles=sum(v==before['saveDigests'].get(k) for k,v in b['saveDigests'].items()),sampledFrames=duration,

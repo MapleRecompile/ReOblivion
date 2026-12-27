@@ -91,12 +91,25 @@ def gear_checkpoint(folder,work,wasm,verified=None):
     return data
 
 
+# Private directory, trace section containing the F5 samples, quicksave
+# generation. Later saves may include a trace of an earlier section.
+DUNGEON_SAVES=(
+    ('sanctum','sanctum',10), ('sign','ambush',9), ('subterrane','camp',8),
+    ('chest','fire',7), ('tripwire','tripwire',6), ('cavern','cavern',5),
+    ('hall','zombie',4), ('dungeon','dungeon',3),
+)
+
+
+def dungeon_slot(*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False,sanctum=False):
+    flags=dict(hall=hall,cavern=cavern,tripwire=tripwire,chest=chest,subterrane=subterrane,sign=sign,sanctum=sanctum,dungeon=True)
+    return next(slot for slot in DUNGEON_SAVES if flags[slot[0]])
+
+
 def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False,sanctum=False):
     """Keep each underground F5 under its producing Wasm digest, even across AOT fixes."""
     require(sum((hall,cavern,tripwire,chest,subterrane,sign,sanctum))<=1,'conflicting dungeon checkpoints')
-    name,part,step=next((name,part,n) for enabled,name,part,n in (
-        (sanctum,'sanctum','sanctum',10),(sign,'sign','ambush',9),(subterrane,'subterrane','camp',8),(chest,'chest','fire',7),(tripwire,'tripwire','tripwire',6),
-        (cavern,'cavern','cavern',5),(hall,'hall','zombie',4),(True,'dungeon','dungeon',3)) if enabled)
+    name,part,step=dungeon_slot(hall=hall,cavern=cavern,tripwire=tripwire,chest=chest,
+                                subterrane=subterrane,sign=sign,sanctum=sanctum)
     auto=3 if step>=6 else 2
     require(len(key)==64 and all(c in '0123456789abcdef' for c in key),'invalid source Wasm digest')
     parent=folder/key

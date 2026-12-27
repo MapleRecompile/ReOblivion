@@ -122,3 +122,13 @@ test('Subterrane and Sanctum share 0x131c1c, older dungeon colors are invalid th
       assert.throws(()=>target.clear(flags,stale,1,0),/unexpected frame/);
   }
 });
+
+test('a direct Sanctum Continue retires the menu clear on the first room frame',()=>{
+  let cell=0;
+  const {target}=mockDisplay({world:true,currentCell:()=>cell,fromSanctum:true});
+  target.clear(1,0x121b1b,1,0);
+  cell=0x22282;
+  target.clear(1,0x121b1b,1,0);
+  target.clear(1,0x131c1c,1,0);
+  assert.throws(()=>target.clear(1,0x121b1b,1,0),/unexpected frame/);
+});

@@ -1,0 +1,362 @@
+{
+  "mode": "Node, simulated display, Imperial Subterrane Continue, 1.0.228",
+  "sourceWasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "quicksaveReadBytes": 711387,
+  "unchangedFiles": 2,
+  "sampledFrames": 4350,
+  "maxPositionDelta": 0.00665,
+  "state": {
+    "n": 100,
+    "id": "0x22288",
+    "back": "0x2485c",
+    "player": [
+      1555.4556884765625,
+      5051.6005859375,
+      -930.1004028320312
+    ],
+    "mq": 82,
+    "cg": 50,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52,
+      72,
+      73,
+      76,
+      80,
+      82
+    ],
+    "kills": 17,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": 37648,
+        "count": 3,
+        "equipped": false
+      }
+    ],
+    "sign": "0x1fd91"
+  },
+  "audibleLoopStarts": 1,
+  "musicPackets": 113,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2401,
+    "samplePages": 280,
+    "peakPages": 19,
+    "peakAt": 1955,
+    "peak60Pages": 73,
+    "peak60Start": 1910,
+    "zeroDemandIntervals": 4217
+  },
+  "walk": {
+    "grid": "0x000164B3",
+    "waypoints": 52,
+    "walkPolls": 1626,
+    "arrival": 1950,
+    "position": [
+      785.88,
+      6414.12,
+      -1186.1
+    ]
+  },
+  "escort": {
+    "stages": {
+      "50": 100,
+      "52": 1040,
+      "54": 1623
+    },
+    "distanceAtUnlock": 491.97,
+    "actorPositionSource": "unlock frame",
+    "departedBeforePlayer": {
+      "glenroy": 1808,
+      "baurus": 1949,
+      "emperor": 1877
+    },
+    "assassins": [
+      {
+        "ref": "0x0001774A",
+        "initial": 2,
+        "final": 2,
+        "dead": 100
+      },
+      {
+        "ref": "0x00017734",
+        "initial": 0,
+        "final": 2,
+        "dead": 308
+      },
+      {
+        "ref": "0x0001772E",
+        "initial": 0,
+        "final": 2,
+        "dead": 369
+      },
+      {
+        "ref": "0x0001770C",
+        "initial": 5,
+        "final": 2,
+        "dead": 994
+      },
+      {
+        "ref": "0x00017752",
+        "initial": 5,
+        "final": 2,
+        "dead": 1437
+      },
+      {
+        "ref": "0x00017754",
+        "initial": 5,
+        "final": 2,
+        "dead": 1527
+      }
+    ],
+    "playerKills": 17
+  },
+  "transition": {
+    "door": "0x000226A2",
+    "reverseDoor": "0x00022812",
+    "cell": "0x00022282",
+    "down": 1950,
+    "up": 1952,
+    "polls": [
+      1950,
+      1951
+    ],
+    "range": 112.83,
+    "entered": 1952,
+    "loading": 1953,
+    "firstFog": 1952,
+    "fogClears": 2298,
+    "hud": 2056,
+    "stages": {
+      "68": 2615,
+      "66": 2475,
+      "65": 2451,
+      "64": 2389,
+      "62": 2288,
+      "60": 2202,
+      "59": 2107,
+      "58": 2072,
+      "56": 2071,
+      "54": 1952
+    },
+    "escortSurvivors": 3,
+    "finalPosition": [
+      2812.34,
+      7465.87,
+      -1186.16
+    ]
+  },
+  "doorPages": {
+    "keyToEntry": 0,
+    "entryThroughHUD": 73,
+    "afterHUD": 51
+  },
+  "voices": {
+    "count": 44,
+    "naturalEnds": 35,
+    "guestStops": [
+      {
+        "n": 280,
+        "frames": 39168,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 292,
+        "remaining": 4678
+      },
+      {
+        "n": 335,
+        "frames": 25344,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 335,
+        "remaining": 24156
+      },
+      {
+        "n": 690,
+        "frames": 71424,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 703,
+        "remaining": 37126
+      },
+      {
+        "n": 859,
+        "frames": 27648,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 872,
+        "remaining": 8413
+      },
+      {
+        "n": 1398,
+        "frames": 48384,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1410,
+        "remaining": 10413
+      },
+      {
+        "n": 1469,
+        "frames": 48384,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1482,
+        "remaining": 3082
+      },
+      {
+        "n": 1483,
+        "frames": 29952,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 1486,
+        "remaining": 20524
+      },
+      {
+        "n": 2683,
+        "frames": 124416,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2683,
+        "remaining": 124396
+      },
+      {
+        "n": 2714,
+        "frames": 160128,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 2714,
+        "remaining": 160105
+      }
+    ],
+    "cancelledAtMinimumGain": [],
+    "restoredFrames": 57288,
+    "pendingAtLastFrame": 0
+  },
+  "save": {
+    "down": 4205,
+    "up": 4207,
+    "bytes": 715291,
+    "state": {
+      "n": 4205,
+      "id": "0x22282",
+      "back": "0x1cb91",
+      "player": [
+        2812.340087890625,
+        7465.86572265625,
+        -1186.15869140625
+      ],
+      "mq": 82,
+      "cg": 68,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1022,
+        1023,
+        1046
+      ],
+      "stages": [
+        5,
+        10,
+        15,
+        18,
+        20,
+        22,
+        24,
+        28,
+        34,
+        52,
+        72,
+        73,
+        76,
+        80,
+        82
+      ],
+      "kills": 17,
+      "sign": "0x1fd91",
+      "items": [
+        {
+          "id": "0x47abf",
+          "count": 1,
+          "equipped": true
+        },
+        {
+          "id": "0x66c44",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x47ac2",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x159826",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": 37648,
+          "count": 3,
+          "equipped": false
+        }
+      ]
+    }
+  },
+  "reopened": {
+    "revisions": [
+      3,
+      10
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2785243,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

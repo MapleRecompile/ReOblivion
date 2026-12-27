@@ -1,6 +1,6 @@
 // Node diagnostic only. Check the allocation/retry protocol without a GPU.
 // Keep presentation opt-in so ordinary traces stop at the first Present.
-export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell,fromCavern=false,fromSubterrane=false}={}) {
+export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell,fromCavern=false,fromSubterrane=false,fromSanctum=false}={}) {
   let waiting=false,bytes;
   const surfaces=new WeakSet();
   let previousFog;
@@ -51,7 +51,7 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
       const cell=world && currentCell?.();
       // The Sanctum shares the Subterrane's RGB, but not its fog distances.
       const fog=cell===0x22288 || cell===0x22282?0x131c1c:cell===0x380bd?0x171814:cell===0x22ff6?0x181a15:0x121b1b;
-      const sourceFog=cell===0x22288?(fromSubterrane?0x121b1b:0x171814):cell===0x380bd?(fromCavern?0x121b1b:0x181a15):cell===0x22ff6?0x121b1b:undefined;
+      const sourceFog=cell===0x22282 && fromSanctum?0x121b1b:cell===0x22288?(fromSubterrane?0x121b1b:0x171814):cell===0x380bd?(fromCavern?0x121b1b:0x181a15):cell===0x22ff6?0x121b1b:undefined;
       if (world && offscreen && surfaces.has(offscreen.texture)) {
         const {layout}=offscreen.texture;
         // The previous scene can finish a depth-only clear after the cell

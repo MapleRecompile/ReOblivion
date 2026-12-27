@@ -1,6 +1,6 @@
 // Checkpoint immediately after Baurus joins the party. No guest memory
 // writes: saving goes through the same F5 polling path as normal gameplay.
-export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,detour,cavern,sneak,magic}={}) {
+export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,fromSanctum=false,detour,cavern,sneak,magic}={}) {
   const record={resumed,polls:0,frames:[]};
   if (gear && !loot) throw Error('gear requires captain search');
   if (loot && !follow) throw Error('captain search requires pit walk');
@@ -16,6 +16,8 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
   if (fromHall && (!restoreDungeon || magic)) throw Error('invalid west landing checkpoint');
   if (fromCavern && (!restoreDungeon || fromHall || cavern || magic)) throw Error('invalid cavern checkpoint');
   if (sneak && !fromCavern) throw Error('invalid patrol checkpoint');
+  if (fromSanctum && (!restoreDungeon || fromSubterrane || fromCavern || fromHall || magic))
+    throw Error('invalid Sanctum checkpoint');
   if (fromSign && (!fromSubterrane || !restoreDungeon)) throw Error('invalid birthsign checkpoint');
   if (detour && !fromSubterrane && (!fromTripwire || !fromCavern || sneak)) throw Error('invalid fire checkpoint');
   const duration=detour?detour.duration:sneak?sneak.tripwire?.duration??sneak.duration:cavern?cavern.duration:magic?.zombie?magic.zombie.duration:magic?650:restoreDungeon?100:
@@ -36,7 +38,7 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
     const {start,polls,frames}=record;
     const anchor=frames.find(row=>row.n===start+(resumed?0:4));
     if (n!==start+duration || polls!==(!resumed || check?.down || save?.down || detour?.record.save?.down || cavern?.record.save?.down || sneak?.tripwire?.record.save?.down || magic?.zombie?.record.save?.down?2:0) ||
-        !anchor || (restoreDungeon?((fromSign?![50,52].includes(anchor.cg):anchor.cg!==30) || (fromSubterrane?anchor.mq!==82:fromCavern?anchor.mq!==(fromTripwire?82:76):!(anchor.mq===52 || fromHall && anchor.mq===72))):
+        !anchor || (restoreDungeon?((fromSanctum?!(anchor.cg>=58 && anchor.cg<=68):fromSign?![50,52].includes(anchor.cg):anchor.cg!==30) || (fromSanctum || fromSubterrane?anchor.mq!==82:fromCavern?anchor.mq!==(fromTripwire?82:76):!(anchor.mq===52 || fromHall && anchor.mq===72))):
           !restore && (anchor.cg!==19 || anchor.mq!==10 || anchor.open)) ||
         !anchor.menus.includes(1004) || anchor.menus.includes(1009))
       throw Error('invalid passage checkpoint '+JSON.stringify({n,start,polls,anchor}));

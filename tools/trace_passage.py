@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from tools.accept_save_scene import check_reads
 from tools.analyze.pe import ROOT, REPORT, require
+from tools.passage_cache import DUNGEON_SAVES
 
 
 def capture_unmapped(trace,resume,directory=None):
@@ -51,7 +52,8 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,from_chest=False,camp=None,subterrane=False,save_subterrane=False,from_subterrane=False,heal_camp=False,ambush=None,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=None,enter_sanctum=False):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,from_chest=False,camp=None,subterrane=False,save_subterrane=False,from_subterrane=False,heal_camp=False,ambush=None,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=None,enter_sanctum=False,
+        save_sanctum=False,from_sanctum=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -63,10 +65,15 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     env=dict(os.environ,REOBLIVION_SAVE_PROBE=work)
     require(not from_cavern or (restore_dungeon and not from_hall and not magic),'wrong cavern checkpoint mode')
     require(not save_sign or choose_sign,'save requires birthsign')
+    if from_sanctum:
+        require(restore_dungeon and not (from_sign or from_subterrane or from_cavern or from_chest or
+                from_tripwire or from_hall or magic),'conflicting Sanctum checkpoint')
+        cmd.append('--from-sanctum')
+    require(not save_sanctum or enter_sanctum,'cannot save before entering the Sanctum')
     require(not enter_sanctum or sanctum is not None,'missing Sanctum route')
     if sanctum is not None:
         require(from_sign,'Sanctum approach requires the ninth F5')
-        cmd.append('--enter-sanctum' if enter_sanctum else '--sanctum-walk')
+        cmd.append('--save-sanctum' if save_sanctum else '--enter-sanctum' if enter_sanctum else '--sanctum-walk')
         env['REOBLIVION_SANCTUM_PATH']=json.dumps(sanctum)
     if from_sign:
         require(not from_subterrane and ambush is None,'invalid birthsign checkpoint')
@@ -181,19 +188,17 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
 def check_reopen(build,stored):
     revisions=sorted(build['saveProbe']['after'])
     probe=stored['probe']
-    sign=bool(build.get('ambush',{}).get('save',{}).get('down'))
-    subterrane=sign or bool(build.get('camp',{}).get('save',{}).get('down'))
-    chest=subterrane or bool(build.get('fire',{}).get('save',{}).get('down'))
-    wire=chest or bool(build.get('tripwire',{}).get('save',{}).get('down'))
-    patrol=wire or bool(build.get('sneak',{}).get('down'))
-    cavern=patrol or bool(build.get('cavern',{}).get('save',{}).get('down'))
-    hall=cavern or bool(build.get('zombie',{}).get('save',{}).get('down'))
-    dungeon=hall or bool(build.get('dungeon',{}).get('save',{}).get('down'))
-    gear=dungeon or bool(build.get('gearCheck',{}).get('down'))
+    quick=next((step for _,part,step in DUNGEON_SAVES if build.get(part,{}).get('save',{}).get('down')),
+               2 if build.get('gearCheck',{}).get('down') else 1)
+    # The patrol script can write its autosave independently of F5.
+    if quick<6 and build.get('sneak',{}).get('down'):
+        expected=[3,5]
+    else:
+        expected=[3,quick] if quick>=6 else sorted((2,quick))
     names={'autosave.ess','quicksave.ess','autosave.bak'}
-    if gear:
+    if expected!=[1,2]:
         names.add('quicksave.bak')
-    require(revisions==([3,9] if sign else [3,8] if subterrane else [3,7] if chest else [3,6] if wire else [3,5] if patrol else [2,5] if cavern else [2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
+    require(revisions==expected and sorted(probe['before'])==revisions and
             probe['before']==probe['after'] and not probe['recovered'],'wrong persisted generations')
     require(stored['visible']==['autosave.ess','quicksave.ess'] and
             stored['stats']==dict(files=len(names),used=number(build['saveStats']['used']),writers=0),

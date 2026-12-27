@@ -1,7 +1,7 @@
 import unittest
 from copy import deepcopy
 
-from tools.trace_sanctum import encounter, movement, route_audio, transition
+from tools.trace_sanctum import checkpoint, encounter, movement, route_audio, transition
 
 
 def approach():
@@ -84,3 +84,20 @@ class Sanctum(unittest.TestCase):
         for events in [[play],[play,stop],[play,dict(stop,n=108),dict(release,n=108)]]:
             with self.assertRaisesRegex(ValueError,'muted voice'):
                 route_audio(events+speech)
+
+    def test_tenth_save_keeps_the_birthsign_gear_and_task_history(self):
+        expected=dict(items=[dict(id=0x9310,count=3)],stages=[76,80,82])
+        pos=[2812,7464,-1186]
+        rows=[dict(n=n,id=0x22282,back=0x1cb91,sign=0x1fd91,cg=68,mq=82,kills=17,menus=[1004],
+                   player=pos,**expected) for n in [4205,4250,4350]]
+        b=dict(sanctum=dict(changes=[dict(cg=68)],save=dict(down=4205,up=4207,samples=rows)),
+               passage=dict(samples=[expected]),saveStats=dict(writers=0),
+               slots=[dict(quick=True,bytes=711999),dict(quick=False,bytes=697000)])
+        arrival=dict(finalPosition=pos)
+        self.assertEqual(checkpoint(b,arrival)['bytes'],711999)
+        for k,v in [('back',0x2485c),('id',0x22288),('sign',0),('items',[]),('stages',[82]),
+                    ('cg',54),('player',[1555,5051,-930]),('menus',[1004,1007])]:
+            copy=deepcopy(b)
+            copy['sanctum']['save']['samples'][1][k]=v
+            with self.subTest(field=k),self.assertRaisesRegex(ValueError,'invalid Sanctum'):
+                checkpoint(copy,arrival)
