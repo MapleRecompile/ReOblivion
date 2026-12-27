@@ -184,6 +184,13 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     function run(method,args,t,frame) {
       const [a,b,c,d,e,f]=args;
       switch (method) {
+        case 'CreateQuery':
+          // No sample-count readback on this adapter. The guest checks
+          // the output pointer at 00859617 and handles unavailable queries.
+          if (a!==9) return;
+          if (b && !span(b,4,frame)) return invalid;
+          if (b) put(b,0);
+          return 0x8876086a; // D3DERR_NOTAVAILABLE, also for capability probes
         case 'CreateVertexShader': return shaders.create(live,target,'vs',a,b,frame);
         case 'CreatePixelShader': return shaders.create(live,target,'ps',a,b,frame);
         case 'SetVertexShader': return target.lost()?lost:shaders.bind('vs',a);

@@ -1852,3 +1852,20 @@ test('exterior L8 creation and locks keep a one-byte texel and padded rows',()=>
   }
   assert.equal(dev(23,64,64,1,1,50,0,out+4,0),invalid);
 });
+
+test('occlusion query probe and creation agree when no sample counts are available',()=>{
+  const {attach,target,create,dev,put,get,call}=fixture();
+  attach(target);
+  assert.equal(create(),0);
+  const result=out+8;
+  put(result,0xdeadbeef);
+  put(result+4,0xaaaaaaaa);
+  assert.equal(dev(118,9,0),0x8876086a);
+  assert.equal(dev(118,9,1),invalid);
+  assert.equal(call(get(out),118,[9,result],1,{start:result+3,end:result+12}),invalid);
+  assert.equal(get(result),0xdeadbeef);
+  assert.equal(dev(118,9,result),0x8876086a);
+  assert.equal(get(result),0);
+  assert.equal(get(result+4),0xaaaaaaaa);
+  assert.equal(dev(118,8,0).pending,'unimplemented COM method');
+});
