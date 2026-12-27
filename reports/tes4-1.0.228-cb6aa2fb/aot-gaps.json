@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "b183a2d7f72280f57e34d12d2951f755c1f47eba6a4c3a7015457f6736466f48",
+  "sourceMapSha256": "c3ae7437234f6073c700feb78461ef46027968cc2244472765d76601c463edbd",
   "totals": {
-    "blocks": 412187,
+    "blocks": 412331,
     "directEdgeGaps": 0,
-    "indirectSites": 30068,
+    "indirectSites": 30072,
     "traps": 10,
     "resumableCpuQueries": 447,
     "guardedSwitchesWithGaps": 0,
@@ -15,20 +15,20 @@
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
     "tablesWithGaps": 398,
-    "missingVirtualCandidates": 1045,
+    "missingVirtualCandidates": 1044,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 99,
-      "targets": 97,
-      "mapped": 97
+      "reports": 100,
+      "targets": 98,
+      "mapped": 98
     },
     "switchPreflight": {},
     "virtualPreflight": {
       "review-rtti": 2,
       "inside-instruction": 10,
       "split-required": 1,
-      "review-table": 1030,
+      "review-table": 1029,
       "review-code": 1,
       "conflict": 1
     },
@@ -390,6 +390,13 @@
       ]
     },
     {
+      "target": "0x0077C4E0",
+      "status": "mapped",
+      "reports": [
+        "passage-path-stop-local.json"
+      ]
+    },
+    {
       "target": "0x00787FF0",
       "status": "mapped",
       "reports": [
@@ -721,7 +728,7 @@
       ]
     }
   ],
-  "wasmSha256": "b258dd7b4f7da77040d1a516985caca0db442e73158c8ef19f98daf5a0588084",
+  "wasmSha256": "afd4aabcd3e528ef3b6ff62257192fcddfa0579ae5cdfb8cdd3abc99e0e13517",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -864,6 +871,70 @@
       ]
     },
     {
+      "table": "0x00A429E0",
+      "traceCandidate": true,
+      "msvcRTTI": false,
+      "deletingDestructor": false,
+      "destructorBoundary": false,
+      "stores": [
+        "0x0077B0EF",
+        "0x0077C42E"
+      ],
+      "slots": 45,
+      "missing": [
+        {
+          "slot": 11,
+          "target": "0x0077BB80",
+          "status": "missing"
+        },
+        {
+          "slot": 12,
+          "target": "0x0077C8B0",
+          "status": "missing"
+        },
+        {
+          "slot": 32,
+          "target": "0x0077AFC0",
+          "status": "missing"
+        },
+        {
+          "slot": 33,
+          "target": "0x0077BA20",
+          "status": "missing"
+        },
+        {
+          "slot": 34,
+          "target": "0x0077BA30",
+          "status": "missing"
+        },
+        {
+          "slot": 39,
+          "target": "0x0077B1D0",
+          "status": "missing"
+        },
+        {
+          "slot": 40,
+          "target": "0x0077B200",
+          "status": "missing"
+        },
+        {
+          "slot": 41,
+          "target": "0x0077AFA0",
+          "status": "missing"
+        },
+        {
+          "slot": 42,
+          "target": "0x0077B230",
+          "status": "missing"
+        },
+        {
+          "slot": 43,
+          "target": "0x0077B260",
+          "status": "missing"
+        }
+      ]
+    },
+    {
       "table": "0x00A4B138",
       "traceCandidate": true,
       "msvcRTTI": false,
@@ -991,29 +1062,6 @@
           "status": "missing"
         }
       ]
-    },
-    {
-      "table": "0x00A41CC8",
-      "traceCandidate": true,
-      "msvcRTTI": false,
-      "deletingDestructor": false,
-      "destructorBoundary": false,
-      "stores": [
-        "0x0076F3AA"
-      ],
-      "slots": 6,
-      "missing": [
-        {
-          "slot": 4,
-          "target": "0x006C6556",
-          "status": "inside-block"
-        },
-        {
-          "slot": 5,
-          "target": "0x00736F50",
-          "status": "inside-block"
-        }
-      ]
     }
   ],
   "traces": [
@@ -1056,6 +1104,7 @@
     "e92590729e05b43b1a66c5e1259fec6cf71c78316f7beff12122037023097f8f",
     "4276f6044f950eba84b41039443a44610f67def72a0fa2000b1bb5ad6918b63e",
     "8acac68fd937c6599f0805106b495d86cf85c3b342c976f7902b1245879d7383",
+    "b258dd7b4f7da77040d1a516985caca0db442e73158c8ef19f98daf5a0588084",
     "13db42511b4979904a30bfe6741ebec87c8880115f1facdb979126eb0293fec1",
     "e5c470665ea76f4466ad9839d8186977e867f79aa3062c9cd728e8a824e54a09",
     "a040c113be736145d5ce4361a350bc20f0016ee32fa5a06a298dc74522131415",

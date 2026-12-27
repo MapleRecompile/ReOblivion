@@ -1576,7 +1576,7 @@
   {
     "kind": "spline-transform",
     "sourceRva": "0x00323E15",
-    "evidence": "The single-input blend passes a time, target and transform output through slot 19. The compressed spline interpolator reuses cached values at equal time and samples three optional channels via 007874D0."
+    "evidence": "The single-input blend passes a time, target and transform output through slot 19. The compressed spline interpolator reuses cached values at equal time and samples three optional channels via 007874D0. During the ambush the same 00723E15 dispatch selects NiPathInterpolator. Verify its cached and sampled translation and rotation paths."
   },
   {
     "kind": "spline-float",

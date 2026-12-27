@@ -242,3 +242,9 @@ REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img" \
 在修复前的 412,175 块构建上，只用 `--virtual`，不输入任何历史记录或跟踪。新的 `review-destructor` 检查筛出 0x00760EB0 和 0x00811BC0 两项，后者的成员在 +40。仅将结论用于槽 0。导出另行核对构造写入、槽地址、调用约定和整个包装函数。运行 `node tests/host/member_release.mjs` 验证空成员、共享和末次引用、两种释放标志、析构计数和释放顺序。
 
 412,187 块构建覆盖 99 份记录的 97 个历史地址，剩余 1,045 个虚调用候选。
+
+### 伏击中的路径动画
+
+[0x00723E15 的调用](../reports/tes4-1.0.228-cb6aa2fb/passage-path-stop-local.json)选择 0x00A429E0 的第 19 槽。该目标 0x0077C4E0 已出现在上一轮静态扫描的 `review-table` 候选中。用 NiStream 注册的 NiPathInterpolator 构造写入、已有方法和两个变换混合调用点复核，补译路径采样及其直接依赖共 144 块。
+
+`node tests/host/path_interpolator.mjs` 验证同一时间戳复用位置缓存、按标志输出四元数、保持缩放不变、不同时间且无路径时返回失败。`node tests/host/spline_transform.mjs` 复测已有压缩样条。412,331 块构建覆盖 100 份记录的 98 个历史地址，另有 1,044 个虚调用候选。

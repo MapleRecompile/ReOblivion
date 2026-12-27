@@ -1633,7 +1633,15 @@ def spline_transform(image,row,ins):
         ('lea','edx, [ebx + 0x1c]'),('fsub','dword ptr [ebx + 0xc]'),
         ('fld','dword ptr [ebx + 0x10]'),('fdivp','st(1)'),
         *[('call','0x7874d0')]*3,('ret','0xc')],'bad compressed transform update')
-    return stream_slots(image,ins,{0x385b70:'NiBSplineCompTransformInterpolator'},19)
+    path={a-BASE:(m,o) for a,_,m,o in image.md.disasm_lite(image.data[0x37c4e0:0x37c692],0x77c4e0)}
+    require([path.get(a) for a in (0x37c4e0,0x37c4ea,0x37c4f5,0x37c501,0x37c568,0x37c57d,
+             0x37c589,0x37c58c,0x37c5ba,0x37c5cc,0x37c664,0x37c67a,0x37c68f)]==[
+        ('fld','dword ptr [esp + 4]'),('fld','dword ptr [esi + 8]'),('jp','0x77c58c'),
+        ('lea','ecx, [esi + 0x4c]'),('call','0x46a300'),('call','0x46a3a0'),('ret','0xc'),
+        ('mov','eax, dword ptr [esi + 0x1c]'),('call','0x77b080'),('ret','0xc'),
+        ('call','0x46a300'),('call','0x46a3a0'),('ret','0xc')],'bad path transform update')
+    return stream_slots(image,ins,{0x385b70:'NiBSplineCompTransformInterpolator',
+                                  0x37c4e0:'NiPathInterpolator'},19)
 
 
 def spline_float(image,row,ins):

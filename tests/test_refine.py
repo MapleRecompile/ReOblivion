@@ -3344,13 +3344,14 @@ class Evidence(unittest.TestCase):
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
                  if r['kind']=='spline-transform')
-        spans=[(0x323e00,0x323e18),(0x32417a,0x324192),(0x385b23,0x385b29)]
+        spans=[(0x323e00,0x323e18),(0x32417a,0x324192),(0x385b23,0x385b29),(0x37c42e,0x37c434)]
         starts=sorted(a for a,b in spans)
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return spline_transform(im,row,original_instructions(im,starts,mapping))
-        self.assertEqual(verify(image),[0x385b70])
-        for at in (0x323e17,0x324191,0x385b25,0x6437ec,0x385b7c,0x385bf4,0x385bfc,0x385c20,0x385c6c,0x385cc6):
+        self.assertEqual(verify(image),[0x37c4e0,0x385b70])
+        for at in (0x37c430,0x642a2c,0x37c4f5,0x37c569,0x37c5bb,0x37c68f,
+                   0x323e17,0x324191,0x385b25,0x6437ec,0x385b7c,0x385bf4,0x385bfc,0x385c20,0x385c6c,0x385cc6):
             data=bytearray(image.data)
             data[at]^=1
             with self.assertRaises(ValueError):
