@@ -224,6 +224,7 @@ test('unavailable storage, low quota and write errors do not break verified read
     assert.deepEqual(await reader.readAt(file,PAGE-1,2),Uint8Array.of(97,98));
     await reader.flush();
     assert.equal(reader.stats().disk.dropped,3);
+    assert.equal(reader.stats().disk.droppedBytes,reader.stats().storedBytes);
     assert.equal(reader.stats().disk.queued,0);
     assert.equal(files.size,0);
   }
@@ -237,6 +238,7 @@ test('pending page copies are bounded and available before OPFS commit',async()=
   for (let i=0;i<65;i++) cache.write(page(i),bytes.fill(i));
   assert.equal(cache.stats().queued,4*1024*1024);
   assert.equal(cache.stats().dropped,1);
+  assert.equal(cache.stats().droppedBytes,PAGE);
   assert.equal((await cache.read(page(63)))[0],63);
   await cache.flush();
   assert.equal(cache.stats().written,64);

@@ -12,7 +12,8 @@ export async function openPageCache(storage=globalThis.navigator?.storage) {
     const root=await storage.getDirectory();
     const dir=await root.getDirectoryHandle('reoblivion-pages-v1',{create:true});
     const files=new Map(),pending=new Map(),reading=new Set();
-    let used=0,queued=0,written=0,dropped=0;
+    let used=0,queued=0,written=0,dropped=0,droppedBytes=0;
+    function drop(bytes) { dropped++; droppedBytes+=bytes.length; }
     for await (const [name,entry] of dir.entries()) {
       const match=pattern.exec(name);
       if (!match || entry.kind!=='file' || +match[1]>65536 || +match[2]>+match[1]) continue;
@@ -28,7 +29,7 @@ export async function openPageCache(storage=globalThis.navigator?.storage) {
     async function store(name,bytes) {
       let stream;
       try {
-        if (!(allowance>=bytes.length)) { dropped++; return; }
+        if (!(allowance>=bytes.length)) { drop(bytes); return; }
         const old=files.get(name)??0;
         if (!old) {
           for (const [candidate,size] of files) {
@@ -38,7 +39,7 @@ export async function openPageCache(storage=globalThis.navigator?.storage) {
             used-=size;
             files.delete(candidate);
           }
-          if (used+bytes.length>diskLimit || files.size>=4096) { dropped++; return; }
+          if (used+bytes.length>diskLimit || files.size>=4096) { drop(bytes); return; }
         }
         const file=await dir.getFileHandle(name,{create:true});
         stream=await file.createWritable();
@@ -51,7 +52,7 @@ export async function openPageCache(storage=globalThis.navigator?.storage) {
         written++;
       } catch {
         allowance=0;
-        dropped++;
+        drop(bytes);
         await stream?.abort().catch(()=>{});
       } finally {
         pending.delete(name);
@@ -84,7 +85,7 @@ export async function openPageCache(storage=globalThis.navigator?.storage) {
         const name=nameOf(page);
         if (pending.has(name)) return;
         if (!(allowance>=bytes.length) || queued+bytes.length>4*MiB || pending.size>=128) {
-          dropped++;
+          drop(bytes);
           return;
         }
         // Keep exactly one immutable page, never a whole merged response.
@@ -94,7 +95,7 @@ export async function openPageCache(storage=globalThis.navigator?.storage) {
         tail=tail.then(()=>store(name,owned));
       },
       flush:()=>tail,
-      stats:()=>({written,dropped,queued,used})
+      stats:()=>({written,dropped,droppedBytes,queued,used})
     };
   } catch { return null; }
 }
