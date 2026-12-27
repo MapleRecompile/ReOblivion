@@ -1800,5 +1800,10 @@
     "kind": "timed-offsets",
     "sourceRva": "0x0013F04A",
     "evidence": "0053F010 decrements the timer at +0x1C8 before selecting offsets. Signed input -1..12 maps to four routines. PUSH EDI between MOVZX and the jump preserves EAX and is balanced by POP EDI at 0053F1CD."
+  },
+  {
+    "kind": "havok-world-timer",
+    "sourceRva": "0x003BFD11",
+    "evidence": "The world member at +0x5C receives the world and time record in slot 3. The constructor installs 33 and 63 and slot 2 writes the former into four time fields."
   }
 ]

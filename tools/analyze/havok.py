@@ -1210,3 +1210,23 @@ def body_contacts(image,row,ins):
             all(inside(TEXT,p-BASE) and word(image.data,table+i*4)==p for i,p in enumerate(slots)),
             'bad body contact methods')
     return sorted(p-BASE for p in slots)
+
+
+def world_timer(image,row,ins):
+    site=int(row['sourceRva'],16)
+    require(site==0x3bfd11 and [ins(a) for a in (
+            0x3bfd06,0x3bfd09,0x3bfd0b,0x3bfd0f,0x3bfd10,site)]==[
+        ('mov','ecx, dword ptr [esi + 0x5c]'),('mov','edx, dword ptr [ecx]'),
+        ('lea','eax, [esp + 0x24]'),('push','eax'),('push','esi'),('call','dword ptr [edx + 0xc]')],
+        'bad world timer dispatch')
+    require(ins(0x3c7068)==('mov','dword ptr [eax], 0xa4b8c4') and
+            ins(0x3c706e)==('mov','dword ptr [eax + 8], 0x42040000') and
+            ins(0x3c7075)==('mov','dword ptr [eax + 0xc], 0x427c0000') and
+            code(image,0x7c7245,0x7c7248)==[('fcomp','dword ptr [ebp + 0xc]')],
+            'bad world timer thresholds')
+    table=0x64b8c4
+    slots=(0x7c8cd0,0x465800,0x7c7040,0x7c71e0)
+    require(inside(RDATA,table,16) and image.data.startswith(b'StCheckDeact\0',table+16)
+            and all(inside(TEXT,p-BASE) and word(image.data,table+i*4)==p for i,p in enumerate(slots)),
+            'bad world timer methods')
+    return sorted(p-BASE for p in slots)

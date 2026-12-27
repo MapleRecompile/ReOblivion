@@ -3882,6 +3882,24 @@ class Evidence(unittest.TestCase):
             verify(image)
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_world_timer(self):
+        from tools.analyze.havok import world_timer
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-world-timer')
+        spans=[(0x3bfd06,0x3bfd14),(0x3c7060,0x3c707d)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return world_timer(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x65800,0x3c7040,0x3c71e0,0x3c8cd0])
+        for at in (0x3bfd08,0x3bfd13,0x3c706a,0x3c7074,0x3c707b,0x3c7247,0x64b8d0,0x64b8d4):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
