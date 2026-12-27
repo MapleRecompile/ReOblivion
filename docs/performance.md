@@ -39,6 +39,51 @@ node tools/perf/dispatch.mjs build/binary build/paged
 - 本机 333,536 块、281 个翻译单元的对照快照，除清单外仅 `dispatch.inc` 不同。共核对 6,146,380 个地址。固定执行 1,048,576 次 0042D4C0 字符串扫描循环，交替顺序运行两版本。跳过 3 次预热后，各取 11 次的中位数。两轮分别为 46.39 → 7.50 ms、47.01 → 7.86 ms。检查计数耗尽处和读到终止符后的 PC、指针与低字节结果。
 - 同版本本地镜像启动均运行到 004FDFE0，停止时八个通用寄存器和栈顶八个字相同。两次读取主文件均为 2,827 次、28,701,293 B，涉及 722 个页。模拟 Present 请求分别为 8 次和 5 次，受加载耗时影响。未由这些数字推算场景帧率或整段启动加速比。
 
+### 把页分派内联到 Wasm 执行循环
+
+在 `--post-window --inline-dispatch` 导出中将 4 KiB 页选择内联到 `run`，每个客体块少一次 Wasm 函数调用。编译期断言要求返回哨兵低于映像起点、整个映像位于导入桩之前。循环用一次无符号区间判断识别映像内 PC，只有区间外地址才检查哨兵、导入桩对齐和范围。页内仍按完整 PC 匹配入口，故障检查、预算、上一个块地址与调度边界不变。
+
+默认保留原页分派与原地址检查。`--baseline` 仍选择二分查找。上面的二分对照以及下文早期短循环实验均使用旧页分派。两种页分派的复测命令如下，输出目录需与已有构建分开。
+
+```sh
+.venv/bin/python -m tools.export.refine --post-window --source generated/arena1024 --output generated/page-call
+.venv/bin/python -m tools.export.refine --post-window --inline-dispatch --source generated/arena1024 --output generated/page-inline
+./build.sh wasm --source generated/page-call --output build/page-call --cache build/obj-cache
+./build.sh wasm --source generated/page-inline --output build/page-inline --cache build/obj-cache
+node tools/perf/dispatch.mjs build/page-call build/page-inline
+node tools/perf/scene_loops.mjs build/page-call build/page-inline
+node tests/post_window.mjs build/page-inline
+node tests/host/thread_context.mjs build/page-inline
+node tests/host/cpu.mjs build/page-inline
+```
+
+[配对测量和逐帧记录](../reports/tes4-1.0.228-cb6aa2fb/dispatch-inline.json)使用 115e4b7 的 414,910 块配置。A 为原页分派，B 为内联加区间检查。两边均未启用 `--scene-loops`。除清单外，仅 `driver.cpp` 和 `dispatch.inc` 不同。Wasm 从 122,696,211 增至 122,700,217 B。通过 21 个边界用例、1,683 次逐段 CPU 和内存差分、103 个 post-window 夹具（含边界用例）、线程恢复、调试观察点和 RDTSC 回归。
+
+Node 25.6.0 依次正向、反向运行两项微基准，重复 5 组。每次交错预热 3 轮、计时 11 轮。下表时间为各版本 10 个进程内中位数的中位数，最后一列先在进程内相除再取中位数。0042D4C0 每轮 1,048,576 个块，其他每轮 524,288 次循环。
+
+| 入口 | A ms | B ms | B ÷ A |
+|---|---:|---:|---:|
+| 0042D4C0 | 7.659 | 6.570 | 0.859 |
+| 00714C37 | 8.499 | 7.375 | 0.872 |
+| 006D34B8 | 6.395 | 5.225 | 0.840 |
+| 006D34F0 | 6.828 | 4.844 | 0.703 |
+| 006D3480 | 5.904 | 5.159 | 0.901 |
+| 006D4103 | 4.534 | 3.999 | 0.882 |
+
+启动实验按 `tools/bench/startup.mjs` 的单次采样方法，临时副本将早期布局换为 `generated/post/initializers/initializers.json` 中的 1 GiB 布局。五组 ABBA 共 20 个新进程，均在 FindWindowA 停止并核对 818,569 次事件、50 个符号、1 次等待和 12,766 B 的配置文件。每组两次 B 的总时间除以两次 A 的总时间，中位比值 0.951。同期存在 Node 长路线、打包和构建负载，个别启动接近 1.9 秒，不把启动差异归因于单个改动。
+
+Chrome 159 无头 WebGPU 640×480，每次用新浏览器配置执行 `tools.accept_winmain --packed --scene-timing 120`，未启用分项探针。角色创建场景每帧 531 次可编程绘制，120 帧合计 63,720 次。首尾回读检查 RGB，首帧回读后的首个间隔不计入统计。第 3 至第 120 次 Present 的 118 个间隔按时间顺序保留。提交速率不代表显示器刷新率，未逐帧验证独立画面。
+
+| 版本 | 平均 ms | P50 ms | P95 ms | P99 ms | 最长 ms | 提交/秒 | ≤16.67 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A（有并行回放） | 53.91 | 53.30 | 59.70 | 61.20 | 62.20 | 18.55 | 0/118 |
+| B（有并行回放） | 54.86 | 53.90 | 62.00 | 64.50 | 85.90 | 18.23 | 0/118 |
+| A | 53.37 | 52.80 | 58.60 | 61.20 | 62.20 | 18.74 | 0/118 |
+
+第一次 B 在资源缓存审计失败，磁盘已用与丢弃字节之和超过本次唯一资源与索引大小 64,496 B。该次未纳入统计，没有放宽审计。表中 B 为完整通过审计的复测，末段与一次 Node 冷读档启动时间相邻，按有并行负载标记。三次有效样本在统计区间内各新增 65,536 B。B 的编码体积从 21,131,361 增至 21,136,030 B。
+
+微基准中六个循环的中位耗时均下降，但本次场景样本未证明提交速率和长帧同步改善，保留为可选实验。B 的平均提交间隔仍是 60 Hz 预算的 3.29 倍。单场景结果不能代表全程表现。
+
 ## 新游戏加载中的线程局部存储
 
 [跟踪工具](../tools/trace.mjs)在确认新游戏以及跟踪停止时各读取一次运行时累计调用数。两次快照的差值写入 `build.loadingCalls`，列出最常见的 12 项和其余调用数。该指标用于排序，不能直接推断耗时比例。

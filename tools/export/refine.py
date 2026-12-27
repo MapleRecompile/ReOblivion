@@ -2475,7 +2475,26 @@ def actor_transition(image,row,ins):
     return entries[:-1]
 
 
-def add_threads(dest,manifest,seeds,mapping):
+def fast_image_dispatch(code):
+    """Only out-of-image PCs can be imports or the return sentinel."""
+    marker='uint32_t run(uint32_t budget) {'
+    guards="""        if (target == return_sentinel) return reason = Returned;
+        if (((target >= stub_base && target < stub_end) || (target >= dynamic_base() && target < dynamic_base()+65536u)) && !(target & 15))
+            return reason = NeedsHost;
+"""
+    original=guards+"""        if (target < image_base || target - image_base >= image_size)
+            return reason = InvalidPC;
+"""
+    require(code.count(marker)==1 and code.count(original)==1,'unexpected dispatch guards')
+    # dynamic_driver already asserts stub_end <= dynamic_base().
+    bounds='static_assert(return_sentinel < image_base && image_base <= stub_base && image_size <= stub_base - image_base);'
+    fast=('        if (target - image_base >= image_size) {\n'
+          +''.join('    '+line for line in guards.splitlines(keepends=True))
+          +'            return reason = InvalidPC;\n        }\n')
+    return code.replace(marker,bounds+'\n'+marker).replace(original,fast)
+
+
+def add_threads(dest,manifest,seeds,mapping,*,inline=False):
     starts={int(s['rva'],16) for s in seeds if s['kind']=='thread-entry'}
     require(starts and all(pe.hx(r) in mapping for r in starts),'untranslated thread entry')
     layout=json.loads((dest/'initializers/initializers.json').read_bytes())['layout']
@@ -2493,7 +2512,8 @@ def add_threads(dest,manifest,seeds,mapping):
     init+=f"static constexpr unsigned thread_slots = {layout['threadSlots']};\n"
     init+='uint32_t thread_entry(uint32_t target) { return '+entries+'; }\n'
     template=ROOT/'runtime/threads.inc'
-    driver.write_text(code[:start]+init+template.read_text()+'\n'+code[end:])
+    driver_code=code[:start]+init+template.read_text()+'\n'+code[end:]
+    driver.write_text(fast_image_dispatch(driver_code) if inline else driver_code)
     manifest['generator']['runtime/threads.inc']=probe.sha(template)
     manifest['exports'].extend(['thread_entry','thread_prepare','thread_switch','thread_retire',
                                 'watch_filter','watch_left','run_watched'])
@@ -2544,7 +2564,8 @@ def link_scene_loops(dest,mapping,cycles=SCENE_LOOPS):
     return touched
 
 
-def refine(src,dest,post=False,*,baseline=False,scene_loops=False):
+def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatch=False):
+    require(not inline_dispatch or post and not baseline,'inline dispatch requires post-window page dispatch')
     require(not scene_loops or post and not baseline,'scene loops require post-window page dispatch')
     manifest=snapshot(src)
     require(manifest['scope']=='discovered-cfg' and bool(manifest.get('observedSha256'))==post
@@ -2650,9 +2671,9 @@ def refine(src,dest,post=False,*,baseline=False,scene_loops=False):
             'missing CPU continuation')
     if post and not baseline:
         code=page_dispatch(sorted(dispatch_keys),max(BASE+int(k,16) for k in mapping),
-                           [cycle[0] for cycle in SCENE_LOOPS] if scene_loops else ())
+                           [cycle[0] for cycle in SCENE_LOOPS] if scene_loops else (),inline=inline_dispatch)
         manifest['generator']['tools/build_client.py']=probe.sha(ROOT/'tools/build_client.py')
-        manifest['dispatch']='pages-4k'
+        manifest['dispatch']='pages-4k-inline' if inline_dispatch else 'pages-4k'
     else:
         code=bulk.dispatch(sorted(dispatch_keys))
     (dest/'dispatch.inc').write_text(code)
@@ -2663,7 +2684,7 @@ def refine(src,dest,post=False,*,baseline=False,scene_loops=False):
             stream.write(json.dumps(k)+':'+json.dumps(mapping[k],separators=(',',':')))
         stream.write('\n}\n')
     if post:
-        add_threads(dest,manifest,seeds,mapping)
+        add_threads(dest,manifest,seeds,mapping,inline=inline_dispatch)
         if scene_loops:
             touched=sorted(set(touched)|link_scene_loops(dest,mapping))
             manifest['sceneLoops']=[list(map(pe.hx,cycle)) for cycle in SCENE_LOOPS]
@@ -2696,6 +2717,7 @@ def main():
     cli.add_argument('--output',type=Path,default=ROOT/'generated/refined')
     cli.add_argument('--post-window',action='store_true')
     cli.add_argument('--scene-loops',action='store_true',help='Link measured short scene cycles within the block budget')
+    cli.add_argument('--inline-dispatch',action='store_true',help='Inline the page router and check special PCs outside the image')
     cli.add_argument('--baseline',action='store_true',help='retain the binary-search shard dispatcher')
     args=cli.parse_args()
     src,dest=args.source,args.output.absolute()
@@ -2705,7 +2727,8 @@ def main():
     with TemporaryDirectory(dir=dest.parent) as work:
         new=Path(work)/'client'
         shutil.copytree(src,new)
-        refine(src,new,args.post_window,baseline=args.baseline,scene_loops=args.scene_loops)
+        refine(src,new,args.post_window,baseline=args.baseline,scene_loops=args.scene_loops,
+               inline_dispatch=args.inline_dispatch)
         if dest.exists():
             require(snapshot(dest)==snapshot(new),'different output present')
         else:

@@ -92,7 +92,7 @@ def reject_imports(path):
             stream.seek(size, os.SEEK_CUR)
 
 
-def page_dispatch(keys,last,loops=()):
+def page_dispatch(keys,last,loops=(),*,inline=False):
     """Route each 4 KiB page to the same shard as the binary dispatcher.
 
     The shard still matches the complete VA. A hole in the CFG must never
@@ -108,7 +108,10 @@ def page_dispatch(keys,last,loops=()):
             raise ValueError('invalid loop entry')
         extra=', uint32_t& left, uint32_t& previous'
         lines.extend(f'uint32_t cycle_{pc:08x}(X86*, uint32_t, uint32_t*);' for pc in loops)
-    lines+=['static bool dispatch(X86* c, uint32_t va'+extra+') {',
+    # The page switch is large enough that clang normally emits a second
+    # Wasm function call per guest block. Leave the shard functions alone.
+    hint=' __attribute__((always_inline))' if inline else ''
+    lines+=['static bool'+hint+' dispatch(X86* c, uint32_t va'+extra+') {',
             f'    if (va < {keys[0]:#x}u || va > {last:#x}u) return false;',
             '    switch (va >> 12) {']
     for page in range(keys[0]>>12,(last>>12)+1):
@@ -177,9 +180,10 @@ def check_entries(source, stage, objects, manifest):
         bounds.sort()
         if len(keys) != manifest['shards'] or any(a[1] >= b[0] for a,b in zip(bounds,bounds[1:])):
             raise ValueError('Overlapping or missing dispatch units')
-        if manifest.get('dispatch') == 'pages-4k':
+        if manifest.get('dispatch') in ('pages-4k','pages-4k-inline'):
             loops=[int(cycle[0],16) for cycle in manifest.get('sceneLoops',[])]
-            if definitions != page_dispatch(sorted(keys), bounds[-1][1],loops):
+            inline=manifest['dispatch']=='pages-4k-inline'
+            if definitions != page_dispatch(sorted(keys), bounds[-1][1],loops,inline=inline):
                 raise ValueError('Invalid page dispatch')
         elif 'dispatch' in manifest or [(int(r,16), int(n,16)) for r,n in starts] != [(k,k) for k in sorted(keys)]:
             raise ValueError('Invalid unit dispatch')

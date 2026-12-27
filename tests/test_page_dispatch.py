@@ -8,11 +8,11 @@ import unittest
 from tools.build_client import page_dispatch as dispatch
 
 
-def check_routes(keys,last):
+def check_routes(keys,last,*,inline=False):
     # Return the selected shard key. This isolates routing from the per-unit
     # switches that still reject non-entry addresses.
     source=['using uint32_t=unsigned; struct X86 { unsigned selected; };']
-    source.append(dispatch(keys,last))
+    source.append(dispatch(keys,last,inline=inline))
     for key in keys:
         source.append(f'bool unit_{key:08x}(X86* c, unsigned) {{ c->selected={key}u; return true; }}')
     source.append('constexpr unsigned keys[]={'+','.join(map(str,keys))+'};')
@@ -45,6 +45,17 @@ class PageDispatch(unittest.TestCase):
                       0x407fff,0x408001,0x40a0ff],0x40b092)
         check_routes([0x401fff],0x401fff)
         check_routes([0x401004],0x40ab00)
+        check_routes([0x401004,0x401101,0x405000,0x405fff],0x40ab00,inline=True)
+
+    def test_inline_image_guards(self):
+        from tools.export.refine import fast_image_dispatch, refine
+        for post,baseline in [(False,False),(True,True)]:
+            with self.assertRaisesRegex(ValueError,'inline dispatch requires'):
+                refine(None,None,post,baseline=baseline,inline_dispatch=True)
+        with self.assertRaises(ValueError):
+            fast_image_dispatch('uint32_t run(uint32_t budget) { return 0; }')
+        self.assertIn('always_inline',dispatch([0x401000],0x402000,inline=True))
+        self.assertNotIn('always_inline',dispatch([0x401000],0x402000))
 
     def test_loop_pages(self):
         for loops in [[0x400fff],[0x407001],[0x401000,0x401000]]:
