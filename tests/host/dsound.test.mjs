@@ -53,11 +53,11 @@ test('sound caps, primary volume, deferred listener and shared COM lifetime',()=
   assert.deepEqual(api.stats(),[]);
 });
 
-function fixture({size=2000,lateVoiceReturnVA}={}) {
+function fixture({size=2000,lateVoiceReturnVA,traceEnds}={}) {
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
   const api=guestCom(new Uint8Array(0x90000),layout),events=[];
   let ms=0,released=0;
-  const ds=directSound(api,new Map(),{now:()=>ms,emit:e=>events.push(e),lateVoiceReturnVA,
+  const ds=directSound(api,new Map(),{now:()=>ms,emit:e=>events.push(e),lateVoiceReturnVA,traceEnds,
     reserve:bytes=>bytes===size?{ptr:0x18000,dispose(){released++;}}:undefined});
   const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[api.provider]);
   api.bind(table);
@@ -229,5 +229,23 @@ test('1.0.228 restores only a late first mono speech start and keeps the guest c
     assert.equal(get(out),2*(expected+441));
     assert.equal(call(id,18),0);
     assert.equal(play().offset,offset);
+  }
+});
+
+test('opt-in end diagnostics measure pending one-shot frames on Stop and Release',()=>{
+  for (const [command,ms,loop,expected] of [[18,20,0,800],[2,45,0,550],[2,110,0,0],
+                                            [18,120,0,0],[2,20,1,undefined]]) {
+    const {call,dev,out,desc,events,get,advance}=fixture({traceEnds:true});
+    assert.equal(call(dev,3,desc,out,0),0);
+    const id=get(out);
+    assert.equal(call(id,12,0,0,loop),0);
+    advance(ms);
+    assert.equal(call(id,command),0);
+    assert.equal(events.at(-1).type,command===2?'dispose':'stop');
+    assert.equal(events.at(-1).remainingFrames,expected);
+    if (command===18) {
+      assert.equal(call(id,12,0,0,0),0);
+      assert.equal(events.at(-1).offset,expected?1000-expected:0);
+    }
   }
 });

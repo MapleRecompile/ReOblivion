@@ -52,10 +52,11 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
   let elapsed=0,door,prisoner,marker,tutorial,main;
   const back={polls:0};
   // This route and its menu/quest addresses target 1.0.228 only.
-  const soundProfile={lateVoiceReturnVA:0x6962ae,emit(event) {
+  const soundProfile={lateVoiceReturnVA:0x6962ae,traceEnds:!!walk?.route.follow,emit(event) {
     const {type,id,channels,bits,rate,frequency,volume,loop,offset,pcm}=event;
     if (type==='update') {send?.(event);return;}
     const row={n:elapsed,type,id};
+    if (event.remainingFrames!==undefined) row.remainingFrames=event.remainingFrames;
     if (pcm) {
       let peak=0,active=0;
       const samples=bits===16?new Int16Array(pcm.buffer,pcm.byteOffset,pcm.byteLength/2):pcm;

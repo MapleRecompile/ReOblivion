@@ -148,7 +148,7 @@ const sourceSlots=[['GetAllParameters',2],['GetConeAngles',3],['GetConeOrientati
   ['SetConeOrientation',5],['SetConeOutsideVolume',3],['SetMaxDistance',3],
   ['SetMinDistance',3],['SetMode',3],['SetPosition',5],['SetVelocity',5]];
 
-function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA},device,ear,voices,desc,out,flags,frame) {
+function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA,traceEnds},device,ear,voices,desc,out,flags,frame) {
   const {get,put,span,view,guest}=com;
   const bytes=get(desc+8),fmt=get(desc+16);
   if (!span(fmt,16,frame) || bytes<4 || bytes>0xfffffff || (flags&0x50)===0x50) return invalid;
@@ -178,6 +178,16 @@ function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA
       if (loop) index%=frames;
       else {playing=false;index=0;}
     }
+  }
+  // Measure outstanding source frames at a guest Stop or final Release.
+  // Never send additional playback commands when collecting diagnostics.
+  function endEvent(type) {
+    const event={type,id};
+    if (traceEnds && started && !loop) {
+      if (type==='dispose') advance();
+      event.remainingFrames=playing?frames-Math.floor(index):0;
+    }
+    return event;
   }
   function settings() {
     return {id,volume:controls.Volume+device.volume,pan:controls.Pan,frequency:controls.Frequency,
@@ -251,8 +261,9 @@ function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA
     }
     if (name==='Stop') {
       if (playing) rememberPosition(name,frame);
+      const event=emit && endEvent('stop');
       playing=false;
-      emit?.({type:'stop',id});
+      emit?.(event);
       return 0;
     }
     if (name==='GetStatus') {
@@ -303,7 +314,7 @@ function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA
   }
   const id=com.make(buffer,run,()=>{
     voices.delete(update);
-    emit?.({type:'dispose',id});
+    emit?.(endEvent('dispose'));
     backing.dispose();
   });
   com.make('IDirectSoundBuffer8',run,undefined,id);
