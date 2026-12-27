@@ -66,7 +66,7 @@ export function scheduler(w,guest,locals,threads,critical,time) {
     const t=current;
     r.thread=t.id;
     if (tasks.size===1 && !t.suspended && r.reason!=='wait') return r;
-    t.pc=w.pc()>>>0;
+    t.pc=regs[8];
     t.site=r.site;
     t.esp=regs[4];
     turns++;

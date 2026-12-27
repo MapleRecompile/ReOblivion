@@ -112,3 +112,17 @@ test('sleep and suspend release the CPU, failed async operations return to their
   assert.throws(q.before,/read failed/);
   assert.equal(q.current().id,2);
 });
+
+test('switches save the outgoing EIP even after an import rewrites the CPU window',()=>{
+  const {q,run,start,regs}=fixture();
+  regs[8]=0x401234;
+  start();
+  run(2);
+  regs[8]=0x475d30;
+  assert.deepEqual(q.stats().tasks.map(t=>t.pc),[0x401234,0x475d30]);
+  regs[8]=0x42e310;
+  q.after({reason:'budget'});
+  run(1);
+  regs[8]=0x401235;
+  assert.deepEqual(q.stats().tasks.map(t=>t.pc),[0x401235,0x42e310]);
+});

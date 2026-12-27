@@ -35,7 +35,10 @@ import {virtualMemory,allocatorLayout} from './virtual.mjs';
 export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, profile, services=[], graphicsProfile, soundProfile, mark}) {
   if (w.capacity()!==layout.guestBytes) throw Error('guest layout mismatch');
   const guest=new Uint8Array(w.memory.buffer,w.guest(),w.capacity());
-  const registers=new Uint32Array(w.memory.buffer,w.regs(),8);
+  // The fixed CPU window keeps EIP immediately after the eight GPRs.
+  // Thread switches copy into this window. Keep the public GPR view narrow.
+  const cpu=new Uint32Array(w.memory.buffer,w.regs(),9);
+  const registers=cpu.subarray(0,8);
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
   // Leave the CRT heap and initial game allocation at stable addresses
   // across trials. Extra guest bytes are available for fixed-address pools.
@@ -101,7 +104,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   }
   function execute(budget,{id,callbacks}) {
     const reason=w.run(budget);
-    const pc=w.pc()>>>0, site=w.last()>>>0, esp=registers[4];
+    const pc=cpu[8], site=w.last()>>>0, esp=registers[4];
     if ((reason===6 || reason===7) && resumeQuery(w,registers,time,pc,reason)) {
       const symbol='x86!'+stops[reason];
       calls.set(symbol,(calls.get(symbol)??0)+1);

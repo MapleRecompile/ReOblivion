@@ -1,3 +1,5 @@
+import {createRuntime} from '../../web/host/runtime.mjs';
+import {watchMenu} from '../../tools/menu_input.mjs';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
@@ -100,3 +102,19 @@ assert.equal(w.run_watched(7),6);
 assert.equal(w.pc(),0x74b96c);
 assert.equal(w.watch_left(),6);
 console.log('filtered Wasm scan preserves CPU, exact budget and RDTSC stop');
+
+// The debug driver returns early at a watched PC. The runtime must expose
+// that exact EIP and resume from the same CPU window after disabling it.
+const {layout}=JSON.parse(await readFile('generated/post/initializers/initializers.json'));
+const imports=JSON.parse(await readFile('profiles/tes4-1.0.228-cb6aa2fb/imports.json'));
+const watch=watchMenu(w,pc=>pc===0x8be560,[0x8be560]);
+const rt=createRuntime(watch.driver,{layout,imports});
+startWatch();
+watch.enable(true);
+const stopped=rt.step(12);
+assert.equal(stopped.reason,'budget');
+assert.deepEqual([stopped.pc,w.pc(),regs[8]],[0x8be560,0x8be560,0x8be560]);
+watch.enable(false);
+const resumed=rt.step(1);
+assert.deepEqual([resumed.pc,w.pc(),regs[8]],[0x8be567,0x8be567,0x8be567]);
+console.log('runtime and debug driver agree on watched and resumed EIP');
