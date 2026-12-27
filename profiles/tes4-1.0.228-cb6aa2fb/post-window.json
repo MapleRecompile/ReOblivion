@@ -1810,5 +1810,10 @@
     "kind": "bool-pose",
     "sourceRva": "0x0036586B",
     "evidence": "The particle emitter calls slot 44 with index zero, then samples a posed channel through slot 24. Both boolean interpolators share the query but implement different sampling methods."
+  },
+  {
+    "kind": "target-parameters",
+    "sourceRva": "0x0046BAE8",
+    "evidence": "The unsigned 0..24 range guard precedes PUSH ESI and an indexed jump. Index 4 at 0086BC35 queries both dimensions from virtual methods. The default returns after clearing the sixth output argument."
   }
 ]

@@ -1040,6 +1040,27 @@ def actor_values(image,graph,ins):
             graph.add(r,'actor-values',0x10f547)
 
 
+def target_parameters(image,graph,ins):
+    # A nonvolatile save after JA leaves the guarded index intact. Unlike
+    # timed_offsets there is no byte remap. Two pairs share an entry.
+    require([ins(r) for r in (0x46bad0,0x46bad4,0x46bada,0x46bade,
+                              0x46bae1,0x46bae7,0x46bae8,0x46c024)]==[
+        ('mov','eax, dword ptr [esp + 0x18]'),('mov','dword ptr [eax], 0'),
+        ('mov','eax, dword ptr [esp + 8]'),('cmp','eax, 0x18'),('ja','0x86c024'),
+        ('push','esi'),('jmp','dword ptr [eax*4 + 0x86c028]'),('ret','0x1c')],
+        'bad target parameter guard')
+    targets=[0x46baef,0x46bb1b,0x46bbc1,0x46bbed,0x46bc35,0x46bc9a,0x46bd1f,0x46be34,
+             0x46be60,0x46bd4f,0x46bd7c,0x46bdaa,0x46be04,0x46bdd8,0x46be8c,0x46beb8,
+             0x46beb8,0x46bee8,0x46bee8,0x46befe,0x46bf2e,0x46bf76,0x46bfa2,0x46bfce,0x46bffb]
+    table=0x46c028
+    require(not any(graph.sizes[table:table+100]) and
+            [word(image.data,table+i)-BASE for i in range(0,100,4)]==targets,
+            'bad target parameter table')
+    graph.sizes[table:table+100]=bytes([TABLE])*100
+    for r in sorted(set(targets)):
+        graph.add(r,'target-parameters',0x46bae8)
+
+
 def timed_offsets(image,graph,ins):
     # PUSH EDI preserves the remapped EAX. Only in-range inputs execute
     # this save, and all four cases share the corresponding POP EDI.
@@ -1473,6 +1494,10 @@ def extend(image,mapping,seeds):
         if seed['kind']=='actor-values':
             require(seed['sourceRva']=='0x0010F547','unexpected actor value switch')
             actor_values(image,g,original_instructions(image,starts,mapping))
+            continue
+        if seed['kind']=='target-parameters':
+            require(seed['sourceRva']=='0x0046BAE8','unexpected target parameter switch')
+            target_parameters(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='timed-offsets':
             require(seed['sourceRva']=='0x0013F04A','unexpected timed offset switch')
