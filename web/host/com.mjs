@@ -45,7 +45,7 @@ export function guestCom(guest,layout) {
     }
     ready=true;
   }
-  function make(type,run,dispose,owner=0) {
+  function make(type,run,dispose,owner=0,{separateCount=false}={}) {
     if (!ready || !types.has(type) || next+16>end) throw Error('invalid COM allocation');
     const identity=owner?core.objects.get(owner)?.identity:{ptr:next,views:new Map()};
     if (!identity || identity.views.has(interfaces[type][0])) throw Error('invalid COM view');
@@ -56,6 +56,12 @@ export function guestCom(guest,layout) {
     identity.views.set(interfaces[type][0],ptr);
     const obj=core.objects.get(ptr);
     obj.identity=identity;
+    // Some clients release each interface to zero. Keep the aggregate
+    // owner alive until the last independently counted view is released.
+    if (separateCount) {
+      identity.separate??=new Map();
+      identity.separate.set(ptr,0);
+    }
     obj.dispose=()=>{
       put(ptr,0);
       if (ptr===identity.ptr) {
@@ -65,6 +71,19 @@ export function guestCom(guest,layout) {
       dispose?.();
     };
     return ptr;
+  }
+  function reference(identity,ptr,delta) {
+    const counts=identity.separate;
+    const separate=counts?.has(ptr);
+    const n=separate?counts.get(ptr)+delta:0;
+    if (n<0) throw Error('unbalanced COM view release');
+    if (separate) counts.set(ptr,n);
+    const total=delta>0?core.retain(identity.ptr):core.drop(identity.ptr);
+    if (separate) return n;
+    if (!counts) return total;
+    let shared=total;
+    for (const value of counts.values()) shared-=value;
+    return shared;
   }
   const provider={dll:'@com',privateStubs:true,get dynamic(){return [...slots.keys()];},
     words:name=>slots.get(name)?.words,
@@ -77,14 +96,14 @@ export function guestCom(guest,layout) {
         if (!span(iid,16,frame)) { put(out,0); return {eax:0x80004003}; }
         const view=obj.identity.views.get(guid(iid));
         if (view) {
-          core.retain(obj.identity.ptr);
+          reference(obj.identity,view,1);
           put(out,view);
           return {eax:0};
         }
         return {eax:core.query(obj.identity.ptr,iid,out)};
       }
-      if (slot.index===1) return {eax:core.retain(obj.identity.ptr)};
-      if (slot.index===2) return {eax:core.drop(obj.identity.ptr)};
+      if (slot.index===1) return {eax:reference(obj.identity,ptr,1)};
+      if (slot.index===2) return {eax:reference(obj.identity,ptr,-1)};
       return obj.run(slot.name,args.slice(1),thread,frame,ptr)??{pending:'unimplemented COM method'};
     }};
   const apartments=new Map();

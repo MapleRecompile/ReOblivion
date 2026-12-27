@@ -52,3 +52,92 @@ test('sound caps, primary volume, deferred listener and shared COM lifetime',()=
   assert.equal(invoke(dev,2),0);
   assert.deepEqual(api.stats(),[]);
 });
+
+function fixture() {
+  const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
+  const api=guestCom(new Uint8Array(0x90000),layout),events=[];
+  let ms=0,released=0;
+  const ds=directSound(api,new Map(),{now:()=>ms,emit:e=>events.push(e),
+    reserve:bytes=>bytes===2000?{ptr:0x18000,dispose(){released++;}}:undefined});
+  const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[api.provider]);
+  api.bind(table);
+  const {get,put,view}=api,out=0x10000,desc=0x11000,fmt=0x12000;
+  const call=(ptr,index,...args)=>{
+    const row=table.find(x=>x.stubVA===get(get(ptr)+4*index));
+    assert.equal(row.stackWords,args.length+1);
+    const result=api.provider.call(row.name,[ptr,...args],1);
+    return typeof result==='number'?result:result.eax;
+  };
+  ds.provider.call('#11',[0,out,0]);
+  const dev=get(out);
+  put(desc,36);put(desc+4,0x200b0);put(desc+8,2000);put(desc+16,fmt);
+  put(fmt,0x10001);put(fmt+4,10000);put(fmt+8,20000);put(fmt+12,0x100002);
+  return {...api,view,out,desc,dev,fmt,call,events,advance:t=>ms+=t,released:()=>released};
+}
+
+test('secondary PCM lock, wrap, transfer ownership and shared 3D buffer lifetime',()=>{
+  const {call,dev,out,desc,fmt,events,get,put,guest,released}=fixture();
+  put(fmt+8,123);
+  assert.equal(call(dev,3,desc,out,0),0x88780064);
+  put(fmt+8,20000);
+  assert.equal(call(dev,3,desc,out,0),0);
+  const id=get(out);
+  assert.equal(call(id,11,1996,8,out,out+4,0,0,0),0x80070057);
+  assert.equal(call(id,11,1996,8,out,out+4,out+8,out+12,0),0);
+  const parts=[0,4,8,12].map(n=>get(out+n));
+  assert.deepEqual(parts,[0x18000+1996,4,0x18000,4]);
+  assert.equal(call(id,19,1,2,3,4),0x80070057);
+  assert.equal(call(id,19,...parts),0);
+  assert.equal(call(id,11,0,0,out,out+4,0,0,2),0);
+  assert.equal(get(out+4),2000);
+  assert.equal(call(id,11,0,0,out,out+4,0,0,2),0x80070057);
+  guest[get(out)]=42;
+  assert.equal(call(id,19,get(out),2000,0,0),0);
+  guest.set(Buffer.from('49a425682475824d920f50e36ab3ab1e','hex'),fmt);
+  assert.equal(call(id,0,fmt,out),0);
+  const upgraded=get(out);
+  guest.set(Buffer.from('86fa9a278149ce11a5210020af0be560','hex'),fmt);
+  assert.equal(call(upgraded,0,fmt,out),0);
+  const spatial=get(out);
+  assert.equal(call(spatial,19,0x3f800000,0,0,0),0);
+  assert.equal(call(upgraded,12,0,0,0),0);
+  assert.equal(call(upgraded,2),1);
+  const [play]=events;
+  assert.deepEqual(play.spatial.Position,[1,0,0]);
+  assert.equal(play.pcm[0],42);
+  assert.equal(play.pcm.byteLength,2000);
+  structuredClone(play,{transfer:[play.pcm.buffer]});
+  assert.equal(guest[0x18000],42);
+  assert.equal(call(id,2),0);
+  assert.equal(released(),0);
+  assert.equal(call(spatial,2),0);
+  assert.equal(released(),1);
+  assert.equal(events.at(-1).type,'dispose');
+});
+
+test('DirectSound cursor follows elapsed time, frequency, stop, seek, loop and natural end',()=>{
+  const {call,dev,out,desc,events,get,advance}=fixture();
+  assert.equal(call(dev,3,desc,out,0),0);
+  const id=get(out);
+  const read=slot=>{assert.equal(slot===4?call(id,4,out,0):call(id,slot,out),0);return get(out);};
+  assert.equal(call(id,12,0,0,0),0);
+  advance(20);
+  assert.equal(read(4),400);
+  assert.equal(call(id,17,20000),0);
+  advance(10);
+  assert.equal(read(4),800);
+  assert.equal(call(id,18),0);
+  advance(1000);
+  assert.equal(read(4),800);
+  assert.equal(read(9),0);
+  assert.equal(call(id,12,0,0,1),0);
+  assert.equal(events.at(-1).offset,400);
+  advance(40);
+  assert.equal(read(4),400);
+  assert.equal(read(9),5);
+  assert.equal(call(id,13,1000),0);
+  assert.equal(call(id,12,0,0,0),0);
+  advance(26);
+  assert.equal(read(9),0);
+  assert.equal(read(4),0);
+});
