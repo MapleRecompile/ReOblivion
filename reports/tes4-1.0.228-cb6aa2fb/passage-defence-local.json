@@ -4,8 +4,8 @@
   "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
   "quicksaveReadBytes": 715291,
   "unchangedFiles": 4,
-  "sampledFrames": 5500,
-  "maxPositionDelta": 0.00708,
+  "sampledFrames": 6900,
+  "maxPositionDelta": 0.00879,
   "state": {
     "n": 100,
     "id": "0x22282",
@@ -13,7 +13,7 @@
     "player": [
       2812.340087890625,
       7465.86572265625,
-      -1186.151611328125
+      -1186.16748046875
     ],
     "mq": 82,
     "cg": 68,
@@ -74,23 +74,23 @@
     ]
   },
   "audibleLoopStarts": 1,
-  "musicPackets": 115,
+  "musicPackets": 103,
   "logicalDemand": {
     "pageBytes": 65536,
     "processPages": 2284,
-    "samplePages": 264,
+    "samplePages": 273,
     "peakPages": 10,
     "peakAt": 112,
-    "peak60Pages": 62,
-    "peak60Start": 779,
-    "zeroDemandIntervals": 5355
+    "peak60Pages": 30,
+    "peak60Start": 1303,
+    "zeroDemandIntervals": 6741
   },
   "walk": {
     "grid": "0x00032A71",
     "waypoints": 22,
-    "walkPolls": 375,
-    "trigger": 527,
-    "distance": 288.55
+    "walkPolls": 579,
+    "trigger": 822,
+    "distance": 296.11
   },
   "healing": {
     "form": "0x00009310",
@@ -100,7 +100,7 @@
         "Tab"
       ],
       [
-        252,
+        328,
         "Tab"
       ]
     ],
@@ -111,281 +111,265 @@
         3
       ],
       [
-        220,
+        236,
         2
       ],
       [
-        240,
+        284,
         1
       ]
     ],
     "clicks": [
-      216,
-      236
+      232,
+      280
     ],
-    "hud": 260,
+    "hud": 352,
     "sounds": [
       {
-        "n": 219,
-        "frames": 16146,
-        "endedAt": 227,
+        "n": 235,
+        "frames": 17937,
+        "endedAt": 258,
         "naturalEnd": true
       },
       {
-        "n": 239,
-        "frames": 16146,
-        "endedAt": 248,
+        "n": 283,
+        "frames": 17937,
+        "endedAt": 308,
         "naturalEnd": true
       }
     ],
     "tutorial": [
       112,
-      143
+      153
     ]
   },
   "gate": {
     "door": "0x0001760F",
     "stages": {
       "68": 100,
-      "70": 527,
-      "71": 609,
-      "72": 708,
-      "73": 835,
-      "74": 837,
-      "80": 2100,
-      "84": 2324,
-      "85": 2452,
-      "86": 2676,
-      "87": 4833
+      "70": 822,
+      "71": 926,
+      "72": 1052,
+      "73": 1407,
+      "74": 1408,
+      "80": 3583,
+      "84": 3769,
+      "85": 3867,
+      "86": 4104,
+      "87": 5679
     },
-    "closed": 527,
+    "closed": 822,
     "sound": {
-      "n": 526,
+      "n": 821,
       "frames": 72721,
       "active": 72210,
       "peak": 32768,
       "offset": 0,
-      "endedAt": 568,
+      "endedAt": 879,
       "remainingFrames": 0,
       "naturalEnd": true,
-      "elapsedMs": 1679.08
+      "elapsedMs": 1672.8
     }
   },
   "transfer": {
     "speaker": "0x00032A18",
-    "opened": 837,
-    "closed": 1969,
-    "activation": null,
+    "opened": 1408,
+    "closed": 3496,
+    "activation": 1407,
     "item": "0x000250A0",
     "count": 1,
     "equipped": false,
     "voices": [
       {
-        "n": 837,
+        "n": 1409,
         "frames": 436608,
-        "restoredFrames": 25916,
+        "restoredFrames": 8624,
         "end": "ended",
-        "at": 1461,
+        "at": 2332,
         "remaining": 0
       },
       {
-        "n": 1473,
+        "n": 2358,
         "frames": 255744,
         "restoredFrames": 0,
         "end": "ended",
-        "at": 1715,
+        "at": 2906,
         "remaining": 0
       },
       {
-        "n": 1718,
+        "n": 2929,
         "frames": 233856,
         "restoredFrames": 0,
         "end": "ended",
-        "at": 1944,
+        "at": 3435,
         "remaining": 0
       }
     ]
   },
   "ambush": {
-    "controlsDisabled": 837,
-    "controlsRestored": 2100,
+    "controlsDisabled": 1408,
+    "controlsRestored": 3583,
     "glenroy": {
-      "dying": 837,
-      "dead": 2022
+      "dying": 1408,
+      "dead": 3551
     },
     "emperor": {
-      "dying": 2099,
-      "dead": 2151
+      "dying": 3582,
+      "dead": 3626
     },
     "assassin": {
-      "dying": 2255,
-      "dead": 2323
+      "dying": 3707,
+      "dead": 3768
     },
     "playerKills": 17
   },
   "voices": {
-    "count": 64,
-    "naturalEnds": 47,
+    "count": 60,
+    "naturalEnds": 45,
     "guestStops": [
       {
-        "n": 710,
+        "n": 1329,
+        "frames": 40320,
+        "restoredFrames": 5720,
+        "end": "stop",
+        "at": 1346,
+        "remaining": 12506
+      },
+      {
+        "n": 1353,
         "frames": 77184,
         "restoredFrames": 0,
         "end": "stop",
-        "at": 710,
-        "remaining": 77075
+        "at": 1407,
+        "remaining": 2565
       },
       {
-        "n": 814,
-        "frames": 169344,
-        "restoredFrames": 12716,
+        "n": 3526,
+        "frames": 46080,
+        "restoredFrames": 0,
         "end": "stop",
-        "at": 825,
-        "remaining": 119440
+        "at": 3541,
+        "remaining": 19839
       },
       {
-        "n": 817,
-        "frames": 80640,
-        "restoredFrames": 11616,
-        "end": "stop",
-        "at": 836,
-        "remaining": 15044
-      },
-      {
-        "n": 2098,
+        "n": 3581,
         "frames": 25344,
         "restoredFrames": 0,
         "end": "stop",
-        "at": 2098,
-        "remaining": 25276
+        "at": 3581,
+        "remaining": 25280
       },
       {
-        "n": 2100,
+        "n": 3583,
         "frames": 301824,
-        "restoredFrames": 8712,
+        "restoredFrames": 10252,
         "end": "stop",
-        "at": 2200,
-        "remaining": 135564
+        "at": 3620,
+        "remaining": 235212
       },
       {
-        "n": 2154,
+        "n": 3620,
+        "frames": 27648,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 3624,
+        "remaining": 17927
+      },
+      {
+        "n": 3646,
+        "frames": 29952,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 3657,
+        "remaining": 13519
+      },
+      {
+        "n": 3658,
+        "frames": 25344,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 3663,
+        "remaining": 16846
+      },
+      {
+        "n": 3664,
+        "frames": 26496,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 3674,
+        "remaining": 10444
+      },
+      {
+        "n": 3670,
+        "frames": 66816,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 3687,
+        "remaining": 37989
+      },
+      {
+        "n": 3675,
         "frames": 36864,
         "restoredFrames": 0,
         "end": "stop",
-        "at": 2161,
-        "remaining": 27400
+        "at": 3692,
+        "remaining": 4786
       },
       {
-        "n": 2162,
+        "n": 3688,
         "frames": 25344,
         "restoredFrames": 0,
         "end": "stop",
-        "at": 2172,
-        "remaining": 11240
+        "at": 3699,
+        "remaining": 4128
       },
       {
-        "n": 2173,
+        "n": 3693,
         "frames": 25344,
         "restoredFrames": 0,
         "end": "stop",
-        "at": 2180,
-        "remaining": 15358
+        "at": 3699,
+        "remaining": 13536
       },
       {
-        "n": 2181,
-        "frames": 17280,
-        "restoredFrames": 0,
-        "end": "stop",
-        "at": 2190,
-        "remaining": 386
-      },
-      {
-        "n": 2191,
-        "frames": 23040,
-        "restoredFrames": 0,
-        "end": "stop",
-        "at": 2196,
-        "remaining": 13633
-      },
-      {
-        "n": 2197,
-        "frames": 29952,
-        "restoredFrames": 0,
-        "end": "stop",
-        "at": 2203,
-        "remaining": 13633
-      },
-      {
-        "n": 2201,
-        "frames": 25344,
-        "restoredFrames": 0,
-        "end": "stop",
-        "at": 2209,
-        "remaining": 7329
-      },
-      {
-        "n": 2204,
-        "frames": 29952,
-        "restoredFrames": 0,
-        "end": "stop",
-        "at": 2209,
-        "remaining": 18211
-      },
-      {
-        "n": 2210,
-        "frames": 32256,
-        "restoredFrames": 0,
-        "end": "stop",
-        "at": 2219,
-        "remaining": 11646
-      },
-      {
-        "n": 2211,
-        "frames": 27648,
-        "restoredFrames": 7304,
-        "end": "stop",
-        "at": 2219,
-        "remaining": 11326
-      },
-      {
-        "n": 2221,
-        "frames": 33408,
-        "restoredFrames": 7040,
-        "end": "stop",
-        "at": 2238,
-        "remaining": 11088
-      },
-      {
-        "n": 2239,
+        "n": 3700,
         "frames": 27648,
         "restoredFrames": 0,
         "end": "stop",
-        "at": 2254,
-        "remaining": 5761
+        "at": 3706,
+        "remaining": 16857
+      },
+      {
+        "n": 3710,
+        "frames": 51840,
+        "restoredFrames": 0,
+        "end": "stop",
+        "at": 3710,
+        "remaining": 51725
       }
     ],
     "cancelledAtMinimumGain": [],
-    "restoredFrames": 183744,
+    "restoredFrames": 77132,
     "pendingAtLastFrame": 0
   },
   "defence": {
-    "attacks": 9,
-    "aimed": 8,
-    "first": 2100,
-    "last": 2244,
+    "attacks": 7,
+    "aimed": 7,
+    "first": 3591,
+    "last": 3699,
     "guard": "0x00032A17",
-    "opened": 2678,
-    "closed": 4854,
+    "opened": 4106,
+    "closed": 5700,
     "replies": [
-      3004,
-      3716,
-      3792,
-      4176,
-      4624
+      4344,
+      4880,
+      4940,
+      5220,
+      5532
     ],
     "naturalEnds": 14,
-    "classMenu": 4833,
-    "tutorial": 4834
+    "classMenu": 5679,
+    "tutorial": 5680
   },
   "reopened": {
     "revisions": [

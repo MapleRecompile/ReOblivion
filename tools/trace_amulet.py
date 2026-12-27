@@ -43,7 +43,7 @@ def passage(leg,path):
             all(s['node']==node and keys[0][0]<s['n']<=trigger['n'] and
                 math.hypot(s['x']-x,s['y']-y)<54 and abs(s['z']-z)<78
                 for s,(node,x,y,z) in zip(steps,path[1:])) and
-            [r['n'] for r in trail]==list(range(100,5501 if 'attacks' in leg else 3201,10)),
+            [r['n'] for r in trail]==list(range(100,11201 if 'attacks' in leg else 4301,10)),
             'incomplete Sanctum passage')
     return dict(grid='0x00032A71',waypoints=len(steps),walkPolls=leg['polls'],trigger=trigger['n'],
                 distance=round(math.dist([trigger[k] for k in 'xyz'],trigger['emperor']),2))
@@ -55,11 +55,19 @@ def gate_sequence(leg,trigger,audio):
     for r in rows:
         stages.setdefault(r['cg'],r['n'])
     tutorial=next((r['n'] for r in rows if r['mq']==84),None)
+    applied=leg.get('profession',{}).get('applied',{}).get('n')
+    def main_quest(r):
+        if not tutorial or r['n']<tutorial:
+            return r['mq']==82
+        if r['mq']!=84 or 84 not in r['stages']:
+            return False
+        if applied and r['n']>=applied:
+            return r['cg'] in (87,88) and 1030 not in r['menus']
+        return r['cg']==87 and 1030 in r['menus']
     require(rows[0]['n']==100 and list(stages)[:5]==[68,70,71,72,73] and trigger==stages[70] and
             all(a['n']<b['n'] and a['cg']<=b['cg'] for a,b in zip(rows,rows[1:])) and
             all(number(r['id'])==0x22282 and not r['playerState'] and
-                (r['mq']==82 if not tutorial or r['n']<tutorial else r['mq']==84 and r['cg']==87 and
-                 84 in r['stages'] and 1030 in r['menus']) and
+                main_quest(r) and
                 r['open']==(r['n']<trigger) and 1007 not in r['menus'] and
                 r['dead'][1]==0 for r in rows),'invalid final ambush progression')
     sound=gear_sound(audio,trigger-2,trigger+2,GATE_PCM)
@@ -137,7 +145,7 @@ def defence(leg,stages,ambush,audio):
             number(a['id'])==0x1e703 and 0<a['range']<154 for a in attacks) and
             all(b['n']-a['n']>=18 for a,b in zip(attacks,attacks[1:])),'invalid final combat input')
     aimed=sum(number(a['target'])==0x1e703 for a in attacks)
-    require(aimed>0,'assassin never under crosshair')
+    require(aimed==len(attacks),'attack outside assassin crosshair')
     guard=leg['guard']
     clicks=guard['clicks']
     require(84 in stages and 85 in stages and 86 in stages and 87 in stages and
@@ -152,14 +160,59 @@ def defence(leg,stages,ambush,audio):
             ==[2,5,1,2,3,1],'wrong speech order')
     screen=next((r for r in leg['changes'] if r['mq']==84),None)
     require(screen and stages[87]<=screen['n'] and {1011,1030}.issubset(screen['menus']) and
-            1009 not in leg['changes'][-1]['menus'],'missing class tutorial')
+            any(r['n']==guard['closed'] and 1009 not in r['menus'] and 1030 in r['menus']
+                for r in leg['changes']),'missing class tutorial')
     return dict(attacks=len(attacks),aimed=aimed,first=attacks[0]['n'],last=attacks[-1]['n'],
                 guard='0x00032A17',opened=guard['opened'],closed=guard['closed'],
                 replies=boundaries[1:-1],naturalEnds=len(clips),classMenu=stages[87],tutorial=screen['n'])
 
 
-def check(saved,current,path,work,defend=False):
-    report=dungeon_restore(saved,current,from_sanctum=True,amulet=True,defend=defend)
+def profession(leg,guard):
+    record=leg['profession']
+    notice=record['notice']
+    prompt=notice.get('prompt',{})
+    require(prompt and guard['closed']<=record['opened']<=prompt['n'] and guard['tutorial']<=prompt['n']
+            and 84 in prompt['stages'] and number(prompt['active']) in (0,0x1e723) and
+            not prompt['callback'] and not prompt['arg'] and notice.get('button')==1 and
+            notice.get('payloadMatches') and notice['clicks'] and
+            all(prompt['n']<click[0]<notice['closed'] for click in notice['clicks']),
+            'invalid class tutorial acknowledgement')
+    clicks=record['clicks']
+    require([(c['kind'],c['button']) for c in clicks]==[('done',4),('confirm',5)]
+            and number(record.get('callback',0))==0x589b30,'missing class confirmation')
+    done,confirm=[c['n'] for c in clicks]
+    initial=record['initial']
+    applied=record.get('applied')
+    require(applied and initial['id'] and initial['id']==record['chosen']==applied['id'] and
+            notice['closed']<initial['n']<=done<confirm<applied['n'],'wrong recommended class')
+    def menus(n):
+        return next(r['menus'] for r in reversed(leg['changes']) if r['n']<=n)
+    require(1030 in menus(done) and not {1011,1001,1009}.intersection(menus(done)) and
+            {1030,1001}.issubset(menus(confirm)) and 1030 not in menus(applied['n']),
+            'class menu sequence mismatch')
+    resumed=next((r['n'] for r in leg['changes'] if r['n']>applied['n'] and 1009 in r['menus']),None)
+    return dict(dialogueResumed=resumed,tutorial=[prompt['n'],notice['closed']],activeQuest=prompt['active'],previous=initial['previous'],
+                recommended=initial['id'],done=done,confirm=confirm,applied=applied)
+
+
+def phase_pages(intervals,frames,stages,applied):
+    """Include the interval ending at each observed milestone in that phase."""
+    stops=[('approach',stages[70]),('meetEmperor',stages[74]),('lastWords',stages[80]),
+           ('combat',stages[84]),('baurus',stages[87]),('class',applied),('afterClass',frames)]
+    require(0<frames<=len(intervals),'missing route intervals')
+    tail=intervals[-frames:]
+    rows={}
+    start=0
+    for name,end in stops:
+        require(start<end<=frames,'invalid route boundary')
+        counts=tail[start:end]
+        rows[name]=dict(through=end,pages=sum(counts),peak=max(counts))
+        start=end
+    return rows
+
+
+def check(saved,current,path,work,defend=False,choose=False):
+    report=dungeon_restore(saved,current,from_sanctum=True,amulet=True,defend=defend,choose_class=choose)
     b=current['build']
     leg=b['amulet']
     audio=b['playerResult']['gate']['audio']
@@ -172,6 +225,10 @@ def check(saved,current,path,work,defend=False):
     report['voices']=route_audio(audio)
     if defend:
         report['defence']=defence(leg,stages,report['ambush'],audio)
+    if choose:
+        report['profession']=profession(leg,report['defence'])
+        report['phasePages']=phase_pages(b['pageReuse']['firstUse']['intervals'],report['sampledFrames'],
+                                         stages,report['profession']['applied']['n'])
     report['reopened']=reopen(work,saved)
     return report
 
@@ -181,17 +238,20 @@ def main():
     parser.add_argument('--from-wasm',help='SHA-256 of the source checkpoint build')
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--defend-sanctum',action='store_true')
+    parser.add_argument('--choose-class',action='store_true',help='accept the original game recommendation')
     args=parser.parse_args()
+    defend=args.defend_sanctum or args.choose_class
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
     path=amulet_path(os.environ['REOBLIVION_IMAGE'])
     folder=ROOT/'build/passage-cache'
     key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
     with TemporaryDirectory(prefix='reoblivion-amulet-') as work:
         saved=dungeon_checkpoint(folder,work,key,sanctum=True)
-        current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_sanctum=True,amulet=path,defend=args.defend_sanctum)
-        report=check(saved,current,path,work,args.defend_sanctum)
+        current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_sanctum=True,amulet=path,
+                    defend=defend,choose_class=args.choose_class)
+        report=check(saved,current,path,work,defend,args.choose_class)
     if args.report:
-        name='defence' if args.defend_sanctum else 'amulet'
+        name='class' if args.choose_class else 'defence' if defend else 'amulet'
         (REPORT/f'passage-{name}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
 

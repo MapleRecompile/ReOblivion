@@ -1,3 +1,4 @@
+import {classInput} from './class_input.mjs';
 import {guardDialogue} from './birthsign_input.mjs';
 import {healAtChest} from './camp_input.mjs';
 import {healthPrompt} from './health_prompt.mjs';
@@ -7,12 +8,14 @@ import {activationTarget} from './inventory_input.mjs';
 
 const actors=[0x32a16,0x32a17,0x32a18,0x1e703,0x1d10d,0x1d0f4,0x1d0f0,0x1d0ef];
 
-export function amuletWalk(path,defend=false) {
+export function amuletWalk(path,defend=false,choose=false) {
   if (path.length!==25 || path[0][0]!==0 || path.at(-1)[0]!==108 ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('invalid Sanctum passage');
-  const duration=defend?5500:3200;
+  // A longer fight can delay the class menu beyond frame 5500.
+  const duration=defend?11200:4300;
   const dialogue=emperorDialogue();
   const record={changes:[],reached:[],trail:[],keys:[],polls:0,events:dialogue.events,menus:[],heal:{keys:[],clicks:[],counts:[]},notices:[]};
+  if (choose) record.profession={clicks:[],notice:{clicks:[]}};
   if (defend) {
     record.attacks=[];
     record.guard={events:[],clicks:[]};
@@ -61,7 +64,10 @@ export function amuletWalk(path,defend=false) {
     if (n===record.attacks?.at(-1)?.n+4) rt.receiveInput({type:'mouseup',button:0});
     if (defend && cg>=86) {
       walk(false);
-      return guardDialogue(rt,n,record.guard,menus);
+      guardDialogue(rt,n,record.guard,menus);
+      if (choose && cg>=87 && record.guard.closed)
+        classInput(rt,n,record.profession,state,{main,cursor,duration,walk});
+      return;
     }
     if (menus.includes(1009)) {
       walk(false);

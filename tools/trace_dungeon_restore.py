@@ -39,11 +39,12 @@ def patrol_rotations(before,b,swap):
 
 def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False,
                     save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False,save_chest=False,from_chest=False,camp=False,subterrane=False,save_subterrane=False,from_subterrane=False,ambush=False,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=False,enter_sanctum=False,
-                    save_sanctum=False,from_sanctum=False,amulet=False,defend=False):
+                    save_sanctum=False,from_sanctum=False,amulet=False,defend=False,choose_class=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
             number(b['quest']['activeForm'])==0x1e723,'dungeon Continue incomplete')
+    require(not choose_class or defend,'class requires the defence route')
     require(not defend or amulet,'defence requires the amulet route')
     require(not amulet or from_sanctum,'amulet needs Sanctum Continue')
     require(not from_sanctum or not (from_sign or from_subterrane or from_chest or from_cavern or
@@ -122,7 +123,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
     duration=next((frames for enabled,frames in (
-        (defend,5500),(amulet,3200),(save_sanctum,4350),(sanctum,4200),(save_sign,8350),(choose_sign,6150),(meet_emperor,3900),(ambush,3300),(save_subterrane,8850),(subterrane,8700),(camp,6200),(save_chest,2250),(push_logs,2100),(fire,1050),
+        (defend,11200),(amulet,4300),(save_sanctum,4350),(sanctum,4200),(save_sign,8350),(choose_sign,6150),(meet_emperor,3900),(ambush,3300),(save_subterrane,8850),(subterrane,8700),(camp,6200),(save_chest,2250),(push_logs,2100),(fire,1050),
         (save_tripwire or save_cavern,4650),(tripwire or cavern,4500),(sneak,1100),
         (save_hall,4350),(hall,4200),(zombie,2200),(magic,650)) if enabled),100)
     require([r['n'] for r in rows]==[0,25,100] and

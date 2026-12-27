@@ -1,6 +1,6 @@
 // Only stage 72 (low health) and explicitly enabled tutorials.
 // The owning input loop releases any mouse press even if the cell unloads.
-export function healthPrompt(rt,n,record,state,{main,cursor,duration,walk,hotkeys=false,sneak=false,lateHealth=false,resourceStage}) {
+export function healthPrompt(rt,n,record,state,{main,cursor,duration,walk,hotkeys=false,sneak=false,lateHealth=false,resourceStage,classTutorial=false}) {
   const word=p=>rt.view.getUint32(p,true),player=word(0xad51d4);
   const {menus,cg,mq}=state;
   const send=e=>rt.receiveInput(e);
@@ -10,9 +10,14 @@ export function healthPrompt(rt,n,record,state,{main,cursor,duration,walk,hotkey
     if (!root || word(menu)!==0xa28384 || word(menu+4)!==root || word(menu+32)!==1011) return true;
     const active=word(player+0x5f4),callback=word(menu+0x28),arg=word(menu+0x34);
     record.prompt??={n,cursor,callback,arg,active:active?word(active+12):0,stages:state.stages};
-    if (record.closed || callback || arg || !main || active!==main || (cg!==30 && !(cg===68 && resourceStage===36)) || !(mq===72 || hotkeys && mq===76 ||
-          sneak && (mq===80 || mq===82) || lateHealth && mq===82 && state.stages.includes(72) ||
-          mq===82 && [36,72,73,74].includes(resourceStage) && state.stages.includes(resourceStage)) ||
+    // The active quest can be cleared when the class tutorial opens.
+    const allowed=classTutorial
+      ? cg===87 && mq===84 && menus.includes(1030) && main && word(main+12)===0x1e723 && (!active || active===main)
+      : active===main && (cg===30 || cg===68 && resourceStage===36) &&
+        (mq===72 || hotkeys && mq===76 || sneak && (mq===80 || mq===82) ||
+         lateHealth && mq===82 && state.stages.includes(72) ||
+         mq===82 && [36,72,73,74].includes(resourceStage) && state.stages.includes(resourceStage));
+    if (record.closed || callback || arg || !main || !allowed ||
         !state.stages.includes(mq) || !cursor || state.playerState || n>=duration-40 ||
         menus.some(i=>[1001,1008,1009].includes(i))) return true;
     const step=n-record.prompt.n,top=[298,312,326,340,284,354,368,270][Math.floor(step/40)];

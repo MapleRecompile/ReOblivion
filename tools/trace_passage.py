@@ -53,7 +53,7 @@ def write_tables(build,resume,folder):
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
         thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,from_chest=False,camp=None,subterrane=False,save_subterrane=False,from_subterrane=False,heal_camp=False,ambush=None,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=None,enter_sanctum=False,
-        save_sanctum=False,from_sanctum=False,amulet=None,defend=False):
+        save_sanctum=False,from_sanctum=False,amulet=None,defend=False,choose_class=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -65,10 +65,11 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     env=dict(os.environ,REOBLIVION_SAVE_PROBE=work)
     require(not from_cavern or (restore_dungeon and not from_hall and not magic),'wrong cavern checkpoint mode')
     require(not save_sign or choose_sign,'save requires birthsign')
+    require(not choose_class or defend,'class requires the defence route')
     require(not defend or amulet is not None,'defence requires the amulet route')
     if amulet is not None:
         require(from_sanctum,'amulet needs the tenth F5')
-        cmd.append('--defend-sanctum' if defend else '--amulet-walk')
+        cmd.append('--choose-class' if choose_class else '--defend-sanctum' if defend else '--amulet-walk')
         env['REOBLIVION_AMULET_PATH']=json.dumps(amulet)
     if from_sanctum:
         require(restore_dungeon and not (from_sign or from_subterrane or from_cavern or from_chest or

@@ -161,9 +161,10 @@ const ambush=meetEmperor || process.argv.includes('--ambush-walk')?
   (await import('./ambush_input.mjs')).ambushWalk(JSON.parse(process.env.REOBLIVION_AMBUSH_PATH),meetEmperor,chooseSign,saveSign):null;
 if (ambush && (!fromSubterrane || fromSign)) throw Error('ambush requires Subterrane checkpoint');
 if (ambush) build.ambush=ambush.record;
-const defend=process.argv.includes('--defend-sanctum');
+const chooseClass=process.argv.includes('--choose-class');
+const defend=chooseClass || process.argv.includes('--defend-sanctum');
 const amulet=defend || process.argv.includes('--amulet-walk')?
-  (await import('./amulet_input.mjs')).amuletWalk(JSON.parse(process.env.REOBLIVION_AMULET_PATH),defend):null;
+  (await import('./amulet_input.mjs')).amuletWalk(JSON.parse(process.env.REOBLIVION_AMULET_PATH),defend,chooseClass):null;
 if (amulet && !fromSanctum) throw Error('amulet needs Sanctum checkpoint');
 if (amulet) build.amulet=amulet.record;
 const saveSanctum=process.argv.includes('--save-sanctum');
@@ -242,7 +243,7 @@ if (quick && !(player && saveProbe)) throw Error('--trace-quicksave needs --trac
 if (player && !traceDone) throw Error('--trace-player needs --trace-done');
 if (player) {build.player=player.samples;build.playerPolls=player.polls;build.quest=player.quest;}
 if (passage) build.passage=gate.passage;
-const sceneLimit=escort?gate.end+240:player?480:120;
+const sceneLimit=escort?Math.max(gate.end,amulet?.duration??0)+240:player?480:120;
 const traceRace=traceDone || process.argv.includes('--trace-race');
 if (traceRace && !followScene) throw Error('--trace-race needs --follow-scene');
 if (resume && !saveProbe?.saves.list().length) throw Error('Continue needs an existing save probe');
