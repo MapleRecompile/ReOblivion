@@ -146,10 +146,14 @@ export function checkDialogue(events,stages,party,audio) {
       throw Error('unconfirmed emperor reply');
     const plays=audio.filter(e=>e.type==='play' && e.n>=click.n && e.n<end.n &&
       e.channels===1 && e.rate===44100 && e.bits===16 && !e.loop && e.volume> -10000 &&
-      Number(e.frames)%1152===0 && Number(e.frames)>Number(e.offset) && Number(e.active)>0 && e.peak>0);
+      Number(e.frames)%1152===0 && Number(e.offset)>=0 && Number(e.frames)>Number(e.offset) &&
+      Number(e.active)>(Number(e.offset)?Number(e.skippedActive):0) && e.peak>0);
     if (!plays.length) throw Error('silent emperor reply');
     replies.push({click:click.n,response:response.n,until:end.n,
-      clips:plays.map(({n,frames,offset,peak})=>({n,frames:Number(frames),offset:Number(offset),peak}))});
+      clips:plays.map(({n,frames,offset,peak,skippedActive,skippedPeak,positionOrigin})=>({
+        n,frames:Number(frames),offset:Number(offset),peak,
+        ...(Number(offset)?{skippedActive,skippedPeak,positionOrigin}:{})
+      }))});
     start=click.n;
   }
   return {events,replies,guardInside:exit.n};

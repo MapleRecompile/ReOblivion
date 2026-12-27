@@ -1,0 +1,95 @@
+{
+  "wasmSha256": "13db42511b4979904a30bfe6741ebec87c8880115f1facdb979126eb0293fec1",
+  "mode": "Node trace-dialogue, simulated display, 1.0.228",
+  "before": {
+    "sceneSwaps": 2482,
+    "stop": "D3D9 indexed draw: texture coordinates or sampler {\"fvf\":258,\"stage\":[0,2,1],\"wrap\":0,\"sampler\":[1,1,2,2,2,0,0,1,0],\"lighting\":1,\"blend\":{\"src\":5,\"dst\":2},\"primitives\":2}",
+    "stages": [
+      6,
+      9,
+      10,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+    ],
+    "plays": 320,
+    "loopSeeks": 41,
+    "voiceSeeks": [
+      {
+        "n": 99,
+        "frames": 658944,
+        "requested": 14520,
+        "offset": 14520,
+        "returnVA": "0x6962ae",
+        "skippedActive": 12948,
+        "skippedPeak": 26954
+      },
+      {
+        "n": 1199,
+        "frames": 194688,
+        "requested": 17204,
+        "offset": 17204,
+        "returnVA": "0x6962ae",
+        "skippedActive": 15750,
+        "skippedPeak": 9712
+      },
+      {
+        "n": 1419,
+        "frames": 108288,
+        "requested": 12716,
+        "offset": 12716,
+        "returnVA": "0x6962ae",
+        "skippedActive": 12348,
+        "skippedPeak": 19606
+      },
+      {
+        "n": 1459,
+        "frames": 207360,
+        "requested": 8844,
+        "offset": 8844,
+        "returnVA": "0x6962ae",
+        "skippedActive": 8378,
+        "skippedPeak": 16202
+      },
+      {
+        "n": 1539,
+        "frames": 96768,
+        "requested": 12496,
+        "offset": 12496,
+        "returnVA": "0x6962ae",
+        "skippedActive": 11908,
+        "skippedPeak": 31987
+      },
+      {
+        "n": 1589,
+        "frames": 156672,
+        "requested": 7040,
+        "offset": 7040,
+        "returnVA": "0x6962ae",
+        "skippedActive": 6612,
+        "skippedPeak": 29796
+      },
+      {
+        "n": 1649,
+        "frames": 182016,
+        "requested": 12760,
+        "offset": 12760,
+        "returnVA": "0x6962ae",
+        "skippedActive": 12223,
+        "skippedPeak": 29332
+      },
+      {
+        "n": 2039,
+        "frames": 172800,
+        "requested": 9548,
+        "offset": 9548,
+        "returnVA": "0x6962ae",
+        "skippedActive": 9010,
+        "skippedPeak": 19081
+      }
+    ]
+  }
+}

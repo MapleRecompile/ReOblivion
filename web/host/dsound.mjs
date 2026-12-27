@@ -165,7 +165,10 @@ function secondary(com,{reserve,now=()=>performance.now(),emit},device,ear,voice
   const params={Position:[0,0,0],Velocity:[0,0,0],MinDistance:[1],MaxDistance:[1e9],Mode:[0]};
   const deferred=new Map();
   const controls={Volume:0,Pan:0,Frequency:rate};
-  let locked,playing=false,loop=false,stamp=0,index=0;
+  let locked,playing=false,loop=false,stamp=0,index=0,positionOrigin;
+  function rememberPosition(method,frame) {
+    if (emit) positionOrigin={method,returnVA:frame?.start?get(frame.start):undefined};
+  }
   function advance() {
     if (!playing) return;
     const t=now();
@@ -234,11 +237,13 @@ function secondary(com,{reserve,now=()=>performance.now(),emit},device,ear,voice
       else {
         playing=true;
         stamp=now();
-        emit?.({type:'play',...settings(),channels,rate,bits,offset:Math.floor(index),pcm:guest.slice(base,base+bytes)});
+        emit?.({type:'play',...settings(),channels,rate,bits,offset:Math.floor(index),
+          ...(index>=1?{positionOrigin}:{}),pcm:guest.slice(base,base+bytes)});
       }
       return 0;
     }
     if (name==='Stop') {
+      if (playing) rememberPosition(name,frame);
       playing=false;
       emit?.({type:'stop',id});
       return 0;
@@ -251,6 +256,7 @@ function secondary(com,{reserve,now=()=>performance.now(),emit},device,ear,voice
     if (name==='SetCurrentPosition') {
       if (a>=bytes) return invalid;
       index=Math.floor(a/align);
+      rememberPosition(name,frame);
       if (playing) emit?.({type:'seek',id,offset:index});
       return 0;
     }

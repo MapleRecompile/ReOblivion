@@ -54,13 +54,20 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue}={}
     const row={n:elapsed,type,id};
     if (pcm) {
       let peak=0,active=0;
-      const samples=bits===16?new Int16Array(pcm.buffer):pcm;
-      for (const x of samples) {
+      const samples=bits===16?new Int16Array(pcm.buffer,pcm.byteOffset,pcm.byteLength/2):pcm;
+      let skippedPeak=0,skippedActive=0;
+      for (let i=0;i<samples.length;i++) {
+        const x=samples[i];
         const v=Math.abs(bits===16?x:x-128);
         if (v) active++;
         peak=Math.max(peak,v);
+        if (i<offset*channels) {
+          if (v) skippedActive++;
+          skippedPeak=Math.max(skippedPeak,v);
+        }
       }
       Object.assign(row,{channels,bits,rate,frequency,volume,loop,offset,frames:samples.length/channels,peak,active});
+      if (offset) Object.assign(row,{skippedPeak,skippedActive,positionOrigin:event.positionOrigin});
     }
     audio.push(row);
     send?.(event);

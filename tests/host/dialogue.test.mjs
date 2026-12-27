@@ -64,12 +64,18 @@ test('four distinct prompts must produce new audible replies and return to the q
   stages[1].n=179;
   assert.throws(check,/incomplete/);
   stages[1].n=207;
-  for (const patch of [{volume:-10000},{active:0},{offset:115200},{loop:true},{n:208}]) {
+  for (const patch of [{volume:-10000},{active:0},{offset:115200},{loop:true},{n:208},
+                       {offset:-1},{offset:99000},{offset:99000,skippedActive:98500}]) {
     const prior=audio[1];
     audio[1]={...prior,...patch};
     assert.throws(check,/silent/);
     audio[1]=prior;
   }
+  const positionOrigin={method:'SetCurrentPosition',returnVA:0x6962ae};
+  Object.assign(audio[1],{offset:500,skippedActive:129,skippedPeak:120,positionOrigin});
+  const [clip]=check().replies[1].clips;
+  assert.deepEqual(clip.positionOrigin,positionOrigin);
+  assert.equal(clip.skippedActive,129);
   events[5].speaker=0x32a17;
   assert.throws(check,/unconfirmed/);
   events[5].speaker=0x32a18;

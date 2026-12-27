@@ -65,7 +65,7 @@ function fixture() {
   const call=(ptr,index,...args)=>{
     const row=table.find(x=>x.stubVA===get(get(ptr)+4*index));
     assert.equal(row.stackWords,args.length+1);
-    const result=api.provider.call(row.name,[ptr,...args],1);
+    const result=api.provider.call(row.name,[ptr,...args],1,{start:0x14000,end:0x14000+4*(args.length+2)});
     return typeof result==='number'?result:result.eax;
   };
   ds.provider.call('#11',[0,out,0]);
@@ -132,6 +132,7 @@ test('DirectSound cursor follows elapsed time, frequency, stop, seek, loop and n
   assert.equal(read(9),0);
   assert.equal(call(id,12,0,0,1),0);
   assert.equal(events.at(-1).offset,400);
+  assert.equal(events.at(-1).positionOrigin.method,'Stop');
   advance(40);
   assert.equal(read(4),400);
   assert.equal(read(9),5);
@@ -183,4 +184,22 @@ test('unchanged commits produce no audio traffic and source-only deferred change
   assert.equal(events.length,3);
   call(primary,15,(-300)>>>0);
   assert.equal(events.at(-1).volume,-300);
+});
+
+test('a pre-play position comes from the validated guest call frame and is not reused after completion',()=>{
+  const {call,dev,out,desc,events,get,put,advance}=fixture();
+  assert.equal(call(dev,3,desc,out,0),0);
+  const id=get(out),sp=0x14000;
+  put(sp,0x6962ae);
+  const play=()=>call(id,12,0,0,0);
+  const seek=events.length;
+  assert.equal(call(id,13,514),0);
+  assert.equal(events.length,seek);
+  assert.equal(play(),0);
+  assert.equal(events.at(-1).offset,257);
+  assert.deepEqual(events.at(-1).positionOrigin,{method:'SetCurrentPosition',returnVA:0x6962ae});
+  advance(200);
+  assert.equal(play(),0);
+  assert.equal(events.at(-1).offset,0);
+  assert.equal(events.at(-1).positionOrigin,undefined);
 });

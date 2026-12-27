@@ -48,3 +48,16 @@ test('recorded retreat passes while the straight path stops at stage 13',async()
   const stopped=await load('table-contact');
   assert.throws(()=>checkRetreat(stopped.stages,[],stopped.back),/stages/);
 });
+
+test('offset diagnostics count interleaved samples only inside the supplied view',async()=>{
+  const {gateRoute}=await import('../../tools/gate_input.mjs');
+  const route=gateRoute();
+  const samples=Int16Array.of(32000,0,-120,19,0,5100,-4000,31000);
+  const origin={method:'SetCurrentPosition',returnVA:0x6962ae};
+  route.soundProfile.emit({type:'play',id:1,channels:2,bits:16,offset:2,positionOrigin:origin,
+    pcm:new Uint8Array(samples.buffer,2,12)});
+  const row=route.audio[0];
+  assert.deepEqual([row.frames,row.active,row.peak,row.skippedActive,row.skippedPeak],[3,4,5100,2,120]);
+  assert.deepEqual(row.positionOrigin,origin);
+  assert.equal(row.pcm,undefined);
+});

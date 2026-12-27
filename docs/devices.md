@@ -116,3 +116,11 @@ Worker 首次读取 64 KiB，播放余量小于 3 秒时，在下一次事件轮
   --image "$PWD/../retro-gaming-site/game/oblivion.img" \
   --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
+
+### 对白起播位置
+
+[本机跟踪](../reports/tes4-1.0.228-cb6aa2fb/dialogue-audio-position-local.json)在第四次选择后的绘制停点前记录 320 个 Play。41 段循环声由 0x0069D883 随机选取开头。另有 8 段 44.1 kHz 单声道、16 位、帧数为 1,152 整数倍的非循环声音，第一次 Play 就从 7,040 至 17,204 帧处开始。8 段被跳过的开头都有非零样本。
+
+1.0.228 的 0x0069622B 用预定时间减当前时间。差小于 −125 ms 时，0x006962AB 调用 SetCurrentPosition，返回地址为 0x006962AE。按本次格式，迟到每毫秒向前移动 44 帧。原先的 Chrome 新游戏记录里 13,992 帧的偏移也符合该规律，但当时没有采集调用地址。
+
+跟踪区分主动定位与 Stop 后继续。统计跳过样本时按交错声道计数，offset 和 frames 均为每声道帧数。对话检查要求实际起播点之后仍有非零样本。此项不能验证扬声器输出或同步。
