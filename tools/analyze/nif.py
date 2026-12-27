@@ -2208,3 +2208,21 @@ def pose_values(image,row,ins):
             [word(image.data,0x377338+4*i) for i in range(5)]==
             [0x7772ad,0x7772cb,0x7772e9,0x7772f9,0x777318],'bad controller values')
     return sorted(p-BASE for p in getters)
+
+
+def pose_counts(image,row,ins):
+    require(int(row['sourceRva'],16)==0x315847 and
+            [ins(p) for p in (0x315841,0x315843,0x315845,0x315847,0x31584a,0x31584d,
+                              0x315869,0x31586a,0x31586d,0x315870,0x315872)]==[
+        ('mov','edx, dword ptr [esi]'),('mov','ecx, esi'),('xor','ebx, ebx'),
+        ('call','dword ptr [edx + 0x74]'),('test','ax, ax'),('jbe','0x7158da'),
+        ('inc','ebx'),('call','dword ptr [edx + 0x74]'),('movzx','eax, ax'),
+        ('cmp','ebx, eax'),('jb','0x715853')],'bad pose scan')
+    tables=(0x63c828,0x641608,0x63ad38,0x642230,0x642518,0x63f128,0x648e08)
+    require([word(image.data,t+116) for t in tables]==[0x729610,0x77af90]+[0x787f50]*5,
+            'bad pose count slots')
+    for target,value in [(0x329610,'word ptr [ecx + 0x44]'),(0x37af90,'2'),(0x387f50,'1')]:
+        ops=image.md.disasm_lite(image.data[target:target+5],BASE+target)
+        require([(op,arg) for _,_,op,arg in ops]==[('mov','ax, '+value),('ret','')],
+                'bad pose count return')
+    return [0x329610,0x37af90,0x387f50]

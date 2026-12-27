@@ -56,3 +56,16 @@ assert.equal(scalar(0xa41608,1,true),0);
 assert.equal(slot(ctrl,36,2),0);
 assert.deepEqual(allocations,[]);
 console.log('visibility, gravity, flip, UV transforms and emitter pose values passed');
+
+for (const table of [0xa3ad38,0xa42230,0xa42518,0xa3f128,0xa48e08,0xa41608]) {
+  put(ctrl,table);
+  assert.equal(slot(ctrl,29)&65535,table===0xa41608?2:1);
+}
+put(ctrl,0xa3c828);
+put(ctrl+0x3c,targets);
+for (const count of [0,1,2,257,65535]) {
+  put(ctrl+0x44,0x77770000+count);
+  assert.equal(slot(ctrl,29)&65535,count);
+}
+for (const i of [0,1,2,257]) assert.equal(slot(ctrl,32,i),targets+i*48);
+console.log('controller channel counts and multi-target blend strides passed');

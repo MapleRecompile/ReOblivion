@@ -1975,5 +1975,10 @@
     "kind": "pose-values",
     "sourceRva": "0x003DDA7E",
     "evidence": "Visibility, texture transform, flip and gravity pose factories read one scalar through the owning controller before constructing a constant interpolator. The texture transform getter accepts five components."
+  },
+  {
+    "kind": "pose-counts",
+    "sourceRva": "0x00315847",
+    "evidence": "The pose scan bounds its unsigned 16-bit index with slot 29 before reading slot 32. Single controllers return one, emitters two and the multi-target controller returns the count at offset 68."
   }
 ]

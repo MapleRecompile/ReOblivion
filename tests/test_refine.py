@@ -2814,6 +2814,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_pose_counts(self):
+        from tools.analyze.nif import pose_counts
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='pose-counts')
+        spans=[(0x315841,0x315874)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return pose_counts(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x329610,0x37af90,0x387f50])
+        for at in (0x315849,0x31584e,0x31586c,0x31586f,0x315873,0x63c89c,0x64167c,
+                   0x63adac,0x329613,0x37af93,0x387f52):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()
