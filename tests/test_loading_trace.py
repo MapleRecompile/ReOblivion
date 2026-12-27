@@ -511,6 +511,26 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertLessEqual(report['maxRange'],128*1024)
         self.assertEqual(report['io']['warmReadBytes'],0)
 
+    def test_screen_passes(self):
+        before=json.loads((REPORT/'screen-draw-local-trace.json').read_bytes())
+        after=json.loads((REPORT/'screen-passes-local-trace.json').read_bytes())
+        self.assertEqual(before['wasmSha256'],after['wasmSha256'])
+        stop=before['stop']
+        self.assertEqual(stop['reason'],'D3D9 indexed draw: attachments')
+        self.assertEqual([stop['draw']['render'][k] for k in ('7','14','52')],[0,0,0])
+        self.assertEqual(before['frames']['lastOffscreen']['rect'],[0,0,256,256])
+        stats=after['frames']['simulated']
+        self.assertEqual((stats['noDepth'],stats['draws'],stats['lists']),(3,530,12))
+        self.assertEqual(stats['firstNoDepth']['draw'],528)
+        self.assertEqual(stats['firstNoDepth']['viewport'],[0,0,256,256,0,1])
+        self.assertEqual(stats['primitives']-before['frames']['simulated']['primitives'],6)
+        first,second=stats['cpuLinks'][-2:]
+        self.assertEqual(first['vs'],second['vs'])
+        self.assertNotEqual(first['ps'],second['ps'])
+        for stage in ('vs','ps'):
+            self.assertEqual(first[stage],stop['draw']['shaders'][stage]['sha256'])
+        self.assertEqual(after['stop']['returnPC'],'0x6c99fd')
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

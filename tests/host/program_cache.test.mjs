@@ -9,7 +9,7 @@ function setup(t) {
     globalThis[name]=flags;
     t.after(()=>{delete globalThis[name];});
   }
-  const writes=[],groups=[],textures=[];
+  const writes=[],groups=[],textures=[],pipelines=[],passes=[];
   const pass={setPipeline(){},setBindGroup(){},setViewport(){},setVertexBuffer(){},
     setIndexBuffer(){},drawIndexed(){},end(){}};
   const device={
@@ -23,13 +23,14 @@ function setup(t) {
     createBindGroup(desc){groups.push(structuredClone(desc.entries.slice(2)));return {};},
     createBindGroupLayout:({entries})=>entries,
     createPipelineLayout:({bindGroupLayouts})=>bindGroupLayouts,
-    createRenderPipelineAsync:async({layout})=>{
+    createRenderPipelineAsync:async({layout,depthStencil})=>{
+      pipelines.push(depthStencil);
       assert.deepEqual(layout[0].map(e=>e.binding),[0,1,2,3]);
       assert.equal(layout[0][1].buffer.type,'uniform');
       assert.equal(layout[0][2].texture.viewDimension,s.type);
       return {getBindGroupLayout:i=>layout[i]};
     },
-    createCommandEncoder:()=>({beginRenderPass:()=>pass,finish:()=>({})}),
+    createCommandEncoder:()=>({beginRenderPass:desc=>{passes.push(desc);return pass;},finish:()=>({})}),
     queue:{writeBuffer(buffer,offset,bytes){writes.push({buffer,offset,bytes:bytes.slice()});},
       writeTexture({texture},bytes,layout,size){Object.assign(texture,{bytes,layout,size});},submit(){}}
   };
@@ -53,7 +54,7 @@ function setup(t) {
     }
     assert.equal(status,0);
   }
-  return {draw,renderer,packet,writes,groups,textures};
+  return {draw,renderer,packet,writes,groups,textures,pipelines,passes};
 }
 
 test('an unbound programmable cube provides six opaque black faces and is released',async t=>{
@@ -121,5 +122,18 @@ test('bind group reuse is invalidated by image, mip and sampler changes',async t
   await draw();
   assert.equal(groups[4][0].resource.options.mipLevelCount,1);
   assert.equal(renderer.stats().writes,2);
+  renderer.close();
+});
+
+test('switching depth off separates pipelines and omits the depth attachment',async t=>{
+  const {draw,renderer,packet,pipelines,passes}=setup(t);
+  packet.write=false;
+  for (const depth of [true,false,true]) {
+    packet.depth=depth;
+    await draw();
+    assert.equal(!!passes.at(-1).depthStencilAttachment,depth);
+  }
+  assert.deepEqual(pipelines.map(Boolean),[true,false]);
+  assert.equal(renderer.stats().groups,2);
   renderer.close();
 });

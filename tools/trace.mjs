@@ -165,7 +165,14 @@ if (forms || process.argv.includes('--mock-renderer')) {
           const key=s.type+'/'+s.index;
           unbound[key]=(unbound[key]??0)+1;
         }
-        if (compare!==4) {
+        if (!packet.color) {
+          scene.backBuffer=(scene.backBuffer??0)+1;
+          scene.firstBackBuffer??={...frame.programStrip,draw:scene.draws+1,strip:packet.strip,depth:packet.depth};
+        }
+        if (!packet.depth) {
+          scene.noDepth=(scene.noDepth??0)+1;
+          scene.firstNoDepth??={...frame.programStrip,draw:scene.draws+1,strip:packet.strip};
+        } else if (compare!==4) {
           const tests=scene.depthTests??={};
           tests[compare]=(tests[compare]??0)+1;
         }

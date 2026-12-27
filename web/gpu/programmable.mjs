@@ -128,7 +128,7 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
     primitive:{...(state.strip===false?{topology:'triangle-list'}:
       {topology:'triangle-strip',stripIndexFormat:indexSize===2?'uint16':'uint32'}),
       frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
-    depthStencil:{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:comparisons[state.compare]}
+    depthStencil:state.depth===false?undefined:{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:comparisons[state.compare]}
   });
   return {pipeline,layout};
 }
@@ -204,14 +204,14 @@ export function programRenderer(device) {
   function draw(target,translator,packet) {
     const {vs,ps,elements,constants,stride,color,indexSize,cull,mask,compare,write,viewport}=packet;
     const format=color?.texture.format??'bgra8unorm';
-    const {alphaTest,strip=true,blend}=packet;
-    const key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,strip,!!alphaTest,blend?.src,blend?.dst].join('/');
+    const {alphaTest,strip=true,blend,depth=true}=packet;
+    const key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,depth,strip,!!alphaTest,blend?.src,blend?.dst].join('/');
     let row=pipelines.get(key);
     if (!row) {
       try { row={pixel:alphaTest?alphaVariant(translator,ps):ps}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       row.ready=linkStrip(device,translator,vs,row.pixel,elements,[{slot:0,stride}],
-        {format,indexSize,cull,mask,compare,write,strip,blend}).then(({pipeline})=>{
+        {format,indexSize,cull,mask,compare,write,depth,strip,blend}).then(({pipeline})=>{
           row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
           row.words=row.scratch.map(bytes=>new Uint32Array(bytes.buffer));
           row.entries=uniforms.map((buffer,binding)=>({binding,resource:{buffer,size:row.scratch[binding].length}}));
@@ -248,7 +248,7 @@ export function programRenderer(device) {
     const pass=enc.beginRenderPass({
       colorAttachments:[{view:color?view(color.texture,color.mip,true):target.rtv,
         loadOp:'load',storeOp:'store'}],
-      depthStencilAttachment:{view:target.dsv,depthLoadOp:'load',depthStoreOp:'store',
+      depthStencilAttachment:!depth?undefined:{view:target.dsv,depthLoadOp:'load',depthStoreOp:'store',
         stencilLoadOp:'load',stencilStoreOp:'store'}
     });
     pass.setPipeline(row.pipeline);

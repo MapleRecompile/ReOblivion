@@ -1307,9 +1307,11 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(27,8,0,101,1,dst,0),0);
   assert.equal(dev(104,get(dst)),0);
   assert.equal(dev(41),0);
-  let submissions=0,expectedAlpha=null,expectedStrip=true,expectedBlend;
+  let submissions=0,expectedAlpha=null,expectedStrip=true,expectedBlend,expectedDepth=true;
   target.drawProgrammable=packet=>{
     assert.deepEqual(packet.alphaTest,expectedAlpha);
+    assert.equal(packet.depth,expectedDepth);
+    if (!expectedDepth) assert.equal(packet.write,false);
     assert.equal(packet.strip,expectedStrip);
     assert.deepEqual(packet.blend,expectedBlend);
     assert.deepEqual(packet.elements,[[0,0,2,0,0,0],[0,12,1,0,5,0]]);
@@ -1369,4 +1371,12 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(65,4,0),0);
   assert.equal(draw(),0);
   assert.equal(submissions,17);
+  assert.equal(dev(39,0),0);
+  assert.match(draw().pending,/attachments/);
+  assert.equal(dev(57,7,0),0);
+  expectedDepth=false;
+  assert.equal(draw(),0);
+  assert.equal(dev(57,52,1),0);
+  assert.match(draw().pending,/programmable render state/);
+  assert.equal(submissions,18);
 });

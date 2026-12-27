@@ -24,7 +24,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   const colored=fvf===0x152,normalOnly=fvf===0x112,strip=primitive===5;
   if ((!strip && primitive!==4) || (program?program.elements.some(e=>e[0]!==0):
       (!colored && !normalOnly && fvf!==0x102))) return unsupported('topology or layout');
-  if (!depth) return unsupported('attachments');
+  if (!depth && !program) return unsupported('attachments');
   const vertices=buffers.binding(0),indices=buffers.binding(-1);
   if (!vertices || !indices) return invalid;
   const {offset,stride,buffer:vb}=vertices,ib=indices.buffer;
@@ -37,7 +37,9 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   if (strip && min+count>=2**(indexSize*8)) return unsupported('strip restart index');
   const {render,stage,sampler,material,lights}=state.drawState();
   if (program) {
-    if (render.get(7)!==1 || render.get(8)!==3 || render.get(9)!==2 || !(render.get(23)>=1 && render.get(23)<=8) ||
+    const zEnable=render.get(7);
+    if (zEnable && !depth) return unsupported('attachments');
+    if (![0,1].includes(zEnable) || render.get(8)!==3 || render.get(9)!==2 || !(render.get(23)>=1 && render.get(23)<=8) ||
         [28,52,152,175,194,195,206].some(k=>render.get(k)))
       return unsupported('programmable render state');
     let blend;
@@ -72,7 +74,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
     return target.drawProgrammable({...program,images,alphaTest,blend,strip,vertices:vb.gpu,indices:ib.gpu,color,
       offset,stride,start,base,primitives,indexSize,viewport:[...viewport.slice(0,4),...z],
-      scissor:state.drawScissor(),cull:render.get(22),compare:render.get(23),write:!!render.get(14),
+      scissor:state.drawScissor(),cull:render.get(22),compare:render.get(23),depth:!!zEnable,write:!!zEnable && !!render.get(14),
       mask:render.get(168)&(color?.opaque?7:15)});
   }
   // D3DTA_TEXTURE as COLORARG1 with a null texture stops the cascade.

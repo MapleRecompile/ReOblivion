@@ -49,6 +49,7 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
             !Number.isInteger(color) || color<0 || color>0xffffffff) unexpected();
         return 0;
       }
+      if (world && !offscreen && flags===1 && color===0x121b1b && z===1 && stencil===0) return 0;
       if ((flags!==6 && !(menu && flags===7)) || color!==0xff000000 || z!==1 || stencil!==0 || offscreen) unexpected();
       return 0;
     },

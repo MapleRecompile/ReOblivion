@@ -27,3 +27,11 @@ test('world diagnostic only accepts a live render target level with matching met
   gpu.destroy();
   assert.throws(()=>clear(surface),/unexpected frame/);
 });
+
+test('the world can clear back buffer color alone after the screen passes',()=>{
+  const world=mockDisplay({world:true,menu:true}).target;
+  assert.equal(world.clear(1,0x121b1b,1,0),0);
+  assert.throws(()=>mockDisplay({menu:true}).target.clear(1,0x121b1b,1,0),/unexpected frame/);
+  for (const args of [[1,0,1,0],[1,0x121b1b,1,1],[1,0x121b1b,0,0],[7,0x121b1b,1,0]])
+    assert.throws(()=>world.clear(...args),/unexpected frame/);
+});
