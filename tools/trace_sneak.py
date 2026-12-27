@@ -15,11 +15,12 @@ from tools.trace_dungeon_restore import dungeon_restore
 from tools.trace_passage import gear_sound, number, reopen, run, slots
 
 
-def patrol_path(image):
+def patrol_path(image,*,tripwire=False):
     with open_source(Path(image),image=True) as source:
         form,grid=interior_grid(source,0x380bd)
-    path=route(grid,(-366,-13,44),(4384,6144,64))[:10]
-    require(form==0x3b511 and path[0]==19 and path[-1]==31 and len(path)==10,'wrong patrol grid')
+    path=route(grid,(-366,-13,44),(4384,6144,64))[:31 if tripwire else 10]
+    require(form==0x3b511 and path[0]==19 and path[9]==31 and len(path)==(31 if tripwire else 10) and
+            (not tripwire or path[-1]==11),'wrong patrol grid')
     return [[i,*map(round,grid[0][i])] for i in path]
 
 
@@ -54,20 +55,27 @@ def approach(leg,path):
                 finalPosition=[round(trail[-1][k],2) for k in ('x','y','z')])
 
 
-def check(saved,current,path,work):
+def check(saved,current,path,work,*,tripwire=False,save=False):
     b=current['build']
-    trip=approach(b['sneak'],path)
-    report=dungeon_restore(saved,current,from_cavern=True,sneak=True)
+    trip=approach(b['sneak'],path[:10])
+    report=dungeon_restore(saved,current,from_cavern=True,sneak=True,tripwire=tripwire,save_tripwire=save)
     gate=b['playerResult']['gate']
-    require(gate['stages']==[dict(n=0,cg=30,mq=76)]+[
+    require([r for r in gate['stages'] if not tripwire or r['n']<=1100]==[dict(n=0,cg=30,mq=76)]+[
         dict(n=p['opened'],cg=30,mq=p['stage']) for p in trip['tutorials']],'unexpected patrol stages')
     for prompt in trip['tutorials']:
         effect=gear_sound(gate['audio'],prompt['clicked'],prompt['closed']+1,(40000,0x10883,32397),channels=2)
         require(effect.get('naturalEnd'),'missing tutorial audio completion')
         prompt['effect']=effect
     report['approach']=trip
+    writes=[r for r in b['saveIO']['events'] if r['op']=='WriteFile']
     report['autosave']=dict(swap=b['saveRotation'][1]['swap'],bytes=slots(b)[False],
-                            writes=b['saveIO']['writes'],rotated=True)
+                            writes=sum(not r['quick'] for r in writes),rotated=True)
+    if tripwire:
+        from tools.trace_tripwire import crossing
+        report['tripwire']=crossing(b,path)
+    if save:
+        from tools.trace_tripwire import saved_state
+        report['save']=saved_state(b,writes)
     report['reopened']=reopen(work,current)
     return report
 
@@ -75,17 +83,33 @@ def check(saved,current,path,work):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-wasm',help='SHA-256 of the fifth F5 build')
+    parser.add_argument('--from-tripwire',action='store_true',help='Continue from the sixth F5')
+    parser.add_argument('--tripwire-walk',action='store_true',help='continue past the chained mace trap')
+    parser.add_argument('--save-tripwire',action='store_true',help='press F5 beyond the swinging maces')
+    parser.add_argument('--cache-checkpoint',action='store_true',help='retain verified sixth quicksave privately')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
-    path=patrol_path(os.environ['REOBLIVION_IMAGE'])
+    require(not args.cache_checkpoint or args.save_tripwire,'cache requires --save-tripwire')
+    tripwire=args.tripwire_walk or args.save_tripwire
+    require(not (args.from_tripwire and tripwire),'cannot replay the entrance from the far side')
+    path=None if args.from_tripwire else patrol_path(os.environ['REOBLIVION_IMAGE'],tripwire=tripwire)
     key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
     with TemporaryDirectory(prefix='reoblivion-patrol-') as work:
-        saved=dungeon_checkpoint(ROOT/'build/passage-cache',work,key,cavern=True)
-        current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_cavern=True,sneak=path)
-        report=check(saved,current,path,work)
+        saved=dungeon_checkpoint(ROOT/'build/passage-cache',work,key,cavern=not args.from_tripwire,
+                                 tripwire=args.from_tripwire)
+        current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_cavern=not args.from_tripwire,
+                    sneak=path,tripwire=tripwire,save_tripwire=args.save_tripwire,from_tripwire=args.from_tripwire)
+        if args.from_tripwire:
+            report=dungeon_restore(saved,current,from_tripwire=True)
+            report['reopened']=reopen(work,saved)
+        else:
+            report=check(saved,current,path,work,tripwire=tripwire,save=args.save_tripwire)
+        if args.cache_checkpoint:
+            dungeon_checkpoint(ROOT/'build/passage-cache',work,current['build']['wasmSha256'],current,tripwire=True)
     if args.report:
-        (REPORT/'passage-sneak-local.json').write_text(json.dumps(report,indent=2)+'\n')
+        name='tripwire-restore' if args.from_tripwire else 'tripwire-save' if args.save_tripwire else 'tripwire' if tripwire else 'sneak'
+        (REPORT/f'passage-{name}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
 
 

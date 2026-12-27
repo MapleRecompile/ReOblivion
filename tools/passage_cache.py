@@ -91,11 +91,12 @@ def gear_checkpoint(folder,work,wasm,verified=None):
     return data
 
 
-def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False):
+def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False,tripwire=False):
     """Keep each underground F5 under its producing Wasm digest, even across AOT fixes."""
-    require(not (hall and cavern),'conflicting dungeon checkpoints')
-    step=5 if cavern else 4 if hall else 3
-    name='cavern' if cavern else 'hall' if hall else 'dungeon'
+    require(sum((hall,cavern,tripwire))<=1,'conflicting dungeon checkpoints')
+    step=6 if tripwire else 5 if cavern else 4 if hall else 3
+    auto=3 if tripwire else 2
+    name='tripwire' if tripwire else 'cavern' if cavern else 'hall' if hall else 'dungeon'
     part='zombie' if hall else name
     require(len(key)==64 and all(c in '0123456789abcdef' for c in key),'invalid source Wasm digest')
     parent=folder/key
@@ -103,7 +104,7 @@ def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False):
     work=Path(work)
     if verified is not None:
         b=verified['build']
-        require(b['wasmSha256']==key and b['saveProbe']==dict(before=[2,step-1],after=[2,step],recovered=0)
+        require(b['wasmSha256']==key and b['saveProbe']==dict(before=[2,step-1],after=[auto,step],recovered=0)
                 and b[part]['save']['down'] and b['saveStats']['files']==4 and not b['saveStats']['writers']
                 and len(b['saveDigests'])==4,'incomplete dungeon checkpoint')
         if saved.exists():
@@ -114,7 +115,7 @@ def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False):
         small[part]=dict(save=b[part]['save'])
         with TemporaryDirectory(dir=parent) as tmp:
             staging=Path(tmp)
-            copy_slots(work,staging,(2,step))
+            copy_slots(work,staging,(auto,step))
             data=dict(build=small,database=digest(staging/'probe.sqlite'))
             (staging/'checkpoint.json').write_text(json.dumps(data))
             staging.rename(saved)
@@ -123,5 +124,5 @@ def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False):
     data=json.loads((saved/'checkpoint.json').read_bytes())
     require(data['build']['wasmSha256']==key and data['database']==digest(saved/'probe.sqlite'),
             'changed dungeon checkpoint')
-    copy_slots(saved,work,(2,step))
+    copy_slots(saved,work,(auto,step))
     return data

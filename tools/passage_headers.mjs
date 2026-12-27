@@ -32,16 +32,18 @@ function header(bytes,masters,place) {
   return {days,ticks};
 }
 
-export function passageHeaders(files,plan,dungeon=false,hall=false,cavern=false,patrol=false) {
+export function passageHeaders(files,plan,dungeon=false,hall=false,cavern=false,patrol=false,tripwire=false) {
   const masters=plan.ordered.map(p=>p.key);
-  const order=patrol?['autosave.bak','quicksave.bak','quicksave.ess','autosave.ess']:
+  const order=tripwire?['autosave.bak','quicksave.bak','autosave.ess','quicksave.ess']:
+    patrol?['autosave.bak','quicksave.bak','quicksave.ess','autosave.ess']:
     dungeon?['autosave.bak','autosave.ess','quicksave.bak','quicksave.ess']:files['quicksave.bak']
     ? ['autosave.bak','quicksave.bak','autosave.ess','quicksave.ess']
     : ['autosave.bak','quicksave.ess','autosave.ess'];
   const timeline=order.map(leaf=>{
     const current=leaf==='quicksave.ess';
     const underground=dungeon && (current || hall && leaf==='quicksave.bak');
-    return header(files[leaf],masters,(cavern && current || patrol && leaf==='autosave.ess')?'Natural Caverns':
+    const natural=tripwire?leaf!=='autosave.bak':cavern && current || patrol && leaf==='autosave.ess';
+    return header(files[leaf],masters,natural?'Natural Caverns':
       underground?'Imperial Substructure':'Imperial Prison');
   });
   requireField(timeline.slice(1).every((v,i)=>v.days>timeline[i].days && v.ticks>timeline[i].ticks),

@@ -42,10 +42,10 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,fromCavern=false,cavern,sneak,magic}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,trapState,cavern,sneak,magic}={}) {
   const resumed=passage && !dialogue;
   const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,
-    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,fromHall,fromCavern,cavern,sneak,magic}):null;
+    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,fromHall,fromCavern,fromTripwire,cavern,sneak,magic}):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -89,7 +89,8 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
         view.getUint32(r.esp+8,true)!==256) return;
     const keyboard=view.getUint32(r.esp+12,true);
     if (guest[keyboard+17]&128) {
-      if (sneak) sneak.record.polls++;
+      if (sneak?.tripwire && elapsed>sneak.duration) sneak.tripwire.record.polls++;
+      else if (sneak) sneak.record.polls++;
       else if (cavern) cavern.record.polls++;
       else if (magic?.zombie && elapsed>650) magic.zombie.record.polls++;
       else if (magic) magic.record.polls++;
@@ -98,6 +99,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       else keys.push(elapsed);
     }
     if (sneak && (guest[keyboard+29]&128)) sneak.record.crouchPolls++;
+    if (sneak?.tripwire && (guest[keyboard+46]&128)) sneak.tripwire.record.castPolls++;
     if (magic && (guest[keyboard+46]&128)) magic.record.castPolls++;
     if (guest[keyboard+31]&128) back.polls++;
     if (checkpoint && (guest[keyboard+63]&128)) checkpoint.record.polls++;
@@ -123,8 +125,10 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       if (!n) end=checkpoint.begin(0);
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
       if (sneak && n>=100) {
-        sneak.present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor});
-        if (n%50===0) progress?.({n,x,y,z,cg,mq,menus,node:sneak.record.reached.at(-1)?.node});
+        const section=n>sneak.duration?sneak.tripwire:sneak;
+        section.present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor},sneak.record);
+        if (n%50===0) progress?.({n,x,y,z,cg,mq,menus,node:section.record.reached.at(-1)?.node,
+          dead:section.record.changes.at(-1)?.dead});
       }
       if (cavern && n>=100) {
         cavern.present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor});
@@ -138,6 +142,10 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       }
       if (n===0 || n===25 || n===100) {
         const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus},fromCavern);
+        if (fromTripwire) {
+          const {actors,wire,scripts}=trapState(rt,{x,y,z});
+          Object.assign(sample,{dead:actors.map(a=>a.dead),wire,scripts});
+        }
         if (fromHall) {
           sample.dead=[0x38172,0x38173,0x38171,0x38175,0x38176,0x38818].map(id=>{
             const p=cellReference(rt,id);

@@ -51,7 +51,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -62,6 +62,13 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     require(not breach or restore_gear,'breach walk requires restored gear')
     env=dict(os.environ,REOBLIVION_SAVE_PROBE=work)
     require(not from_cavern or (restore_dungeon and not from_hall and not magic),'wrong cavern checkpoint mode')
+    if from_tripwire:
+        require(restore_dungeon and not (from_cavern or from_hall or magic or sneak),
+                'wrong tripwire checkpoint mode')
+        cmd.append('--from-tripwire')
+    if tripwire or save_tripwire:
+        require(sneak is not None,'tripwire requires patrol approach')
+        cmd.append('--save-tripwire' if save_tripwire else '--tripwire-walk')
     if sneak is not None:
         require(from_cavern,'patrol requires cavern checkpoint')
         env['REOBLIVION_SNEAK_PATH']=json.dumps(sneak)
@@ -137,7 +144,8 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
 def check_reopen(build,stored):
     revisions=sorted(build['saveProbe']['after'])
     probe=stored['probe']
-    patrol=bool(build.get('sneak',{}).get('down'))
+    wire=bool(build.get('tripwire',{}).get('save',{}).get('down'))
+    patrol=wire or bool(build.get('sneak',{}).get('down'))
     cavern=patrol or bool(build.get('cavern',{}).get('save',{}).get('down'))
     hall=cavern or bool(build.get('zombie',{}).get('save',{}).get('down'))
     dungeon=hall or bool(build.get('dungeon',{}).get('save',{}).get('down'))
@@ -145,7 +153,7 @@ def check_reopen(build,stored):
     names={'autosave.ess','quicksave.ess','autosave.bak'}
     if gear:
         names.add('quicksave.bak')
-    require(revisions==([3,5] if patrol else [2,5] if cavern else [2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
+    require(revisions==([3,6] if wire else [3,5] if patrol else [2,5] if cavern else [2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
             probe['before']==probe['after'] and not probe['recovered'],'wrong persisted generations')
     require(stored['visible']==['autosave.ess','quicksave.ess'] and
             stored['stats']==dict(files=len(names),used=number(build['saveStats']['used']),writers=0),
@@ -489,7 +497,7 @@ def dungeon_rotation(before,after,*,hall=False,cavern=False):
     return verify_rotation(before,after,after['quest']['controlsAt']+save['down'],quick=True)
 
 
-def verify_rotation(before,after,swap,*,quick):
+def verify_rotation(before,after,swap,*,quick,continued=True):
     """Both F5 and scripted autosaves rotate one slot after reading the quicksave."""
     old,new=before['saveDigests'],after['saveDigests']
     slot,other=('quicksave','autosave') if quick else ('autosave','quicksave')
@@ -516,6 +524,9 @@ def verify_rotation(before,after,swap,*,quick):
         require(number(e['at'])<=end,'gap in dungeon save')
         end=max(end,number(e['at'])+number(e['bytes']))
     require(end==slots(after)[quick],'wrong dungeon save length')
+    if not continued:
+        require(not any(e['op']=='ReadFile' for e in events),'unexpected read between saves')
+        return end
     return check_reads(dict(events=events[:events.index(writes[0])],writes=0),
                        after['saveOpens'],slots(before)[True],True)
 

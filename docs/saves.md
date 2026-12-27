@@ -433,3 +433,21 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
 [1,100 帧回放](../reports/tes4-1.0.228-cb6aa2fb/passage-sneak-local.json)在新 Wasm 上读回第五次快存。按洞穴路径网格 0x3B511 前进，见到首只巡逻哥布林 0x3B526 后停下。以实际任务和界面事件驱动输入，帧号仅用于记录。第 592 帧弹出 MQ01 阶段 80 提示，第 625 帧关闭。第 633 帧按左 Ctrl，第 635 帧松开，两次 DirectInput 轮询确认。第 661 帧进入阶段 82，第 734 帧关闭提示。两次确认音均从零偏移开始，40,000 个立体声采样帧自然播放完毕。哥布林已开始巡逻，玩家和它均存活，击杀数未增加。
 
 阶段 80 的脚本在提示前写入自动存档。复验本次写入的 694,725 字节及句柄关闭，自动存档版本从 2 增至 3，原文件保留为备份，快存及其备份摘要不变。独立进程再次检查四个文件及时间顺序。此处没有通过 Continue 重新加载新自动存档，也尚未越过巡逻区。
+
+### Natural Caverns 绊线、连锁摆锤与第六次快存
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.trace_sneak --save-tripwire --cache-checkpoint --report \
+  --from-wasm b2956854f2d34c77078628cdf29c889308b5c4d5056d2e7a6df65181077a4d72
+.venv/bin/python -m tools.trace_sneak --from-tripwire --report \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
+```
+
+从第五次 F5 的本地副本起步。改用 `--tripwire-walk` 并去掉 `--cache-checkpoint` 可只走到机关后。第二条命令需要第六次 F5 生成时的 Wasm 摘要。存档仅保留在本地缓存。
+
+[4,650 帧回放](../reports/tes4-1.0.228-cb6aa2fb/passage-tripwire-save-local.json)沿网格走过 30 个目标点。第 2,817 帧触发巡逻区，第 3,119 帧绊线断开。三座摆锤依次启动，脚本伤害值先为 20，随后各自降至 5。核对了绊线、三次摆动、一次施法和哥布林死亡的音效，每段均从零偏移开始并自然结束。0x3B513 死亡，击杀数变为 14。若战斗中弹出低生命值提示，主线最高阶段仍可能是 82，需按新增的阶段 72 和实际弹窗识别。此次没有弹窗，提示暂停后按原采样偏移续播由构造测试覆盖。
+
+阶段 80 自动存档写入 695,635 字节。停在火焰前的节点 11 附近，第 4,505 帧按 F5，第 4,507 帧释放。快存写入 696,849 字节。分别核验两次各 8 笔写入和两组备份，版本从 [2,5] 经 [3,5] 变为 [3,6]。HUD 采样区间新增 159 页，连续 60 帧峰值 24 页，共 1.5 MiB。这是逻辑读取量，实际 R2 请求速率仍待测。
+
+[新进程 Continue](../reports/tes4-1.0.228-cb6aa2fb/passage-tripwire-restore-local.json)在第 0、25、100 帧核对主线阶段 82、击杀数、物品与装备、两名哥布林的生死、绊线标记和三座摆锤的脚本状态。最大位置偏差 0.12871 个游戏单位，四个文件摘要不变。观察到非静音循环声启动和 22 个音乐包。以上使用 Node 模拟显示，未测浏览器实际渲染和扬声器输出。

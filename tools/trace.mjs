@@ -1,3 +1,4 @@
+import {saveDir} from '../web/vfs/profile.mjs';
 import {hostCalls} from './perf/host_calls.mjs';
 import {pageReuse} from './perf/page_reuse.mjs';
 import {menuSnapshot,mainMenuRun,activeMenuSnapshot} from './hud_snapshot.mjs';
@@ -128,12 +129,21 @@ if (process.argv.includes('--pit-gear')) {
 }
 const restoreDungeon=process.argv.includes('--restore-dungeon');
 const fromHall=process.argv.includes('--from-hall');
-const fromCavern=process.argv.includes('--from-cavern');
+const fromTripwire=process.argv.includes('--from-tripwire');
+const fromCavern=fromTripwire || process.argv.includes('--from-cavern');
+if (fromTripwire && (process.argv.includes('--from-cavern') || process.argv.includes('--sneak-walk')))
+  throw Error('incompatible cavern checkpoint');
 if (fromCavern && (!restoreDungeon || fromHall || process.argv.includes('--magic-walk')))
   throw Error('expected Natural Caverns Continue');
 if (fromHall && (!restoreDungeon || process.argv.includes('--magic-walk'))) throw Error('expected lower hall Continue');
-const sneak=process.argv.includes('--sneak-walk')?
-  (await import('./sneak_input.mjs')).sneakWalk(JSON.parse(process.env.REOBLIVION_SNEAK_PATH)):null;
+const sneakPath=process.argv.includes('--sneak-walk')?JSON.parse(process.env.REOBLIVION_SNEAK_PATH):null;
+const sneak=sneakPath?(await import('./sneak_input.mjs')).sneakWalk(sneakPath.slice(0,10)):null;
+const saveTripwire=process.argv.includes('--save-tripwire');
+if (saveTripwire || process.argv.includes('--tripwire-walk')) {
+  if (!sneak) throw Error('expected sneak walk');
+  sneak.tripwire=(await import('./tripwire_input.mjs')).tripwireWalk(sneakPath,saveTripwire);
+  build.tripwire=sneak.tripwire.record;
+}
 if (sneak && !fromCavern) throw Error('sneak walk requires --from-cavern');
 if (sneak) build.sneak=sneak.record;
 const saveCavern=process.argv.includes('--save-cavern');
@@ -180,7 +190,8 @@ if (dungeon) {
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  trapState:fromTripwire?(await import('./tripwire_input.mjs')).trapState:undefined,
+  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
@@ -420,6 +431,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
         if (player) {
           if (restoreGear && index<=120) gearCheck.loading(runtime,index);
           player.present(runtime,index);
+          if (saveTripwire && index===player.quest.controlsAt+sneak.duration) {
+            const middle=build.tripwire.beforeSave={saveStats:runtime.saves.stats()};
+            captureSlots(middle);
+          }
           if (profileContainer && !build.containerProfile) {
             const {activate,container}=breach.record;
             if (activate && !sampling) {
@@ -667,18 +682,20 @@ if (pickup && !build.playerResult) build.pickup={states:pickup.states,keys:picku
 if (contact && !build.playerResult) build.contact={states:contact.states.slice(-6),keys:contact.keys};
 if (perspective) build.perspective={states:perspective.states,keys:perspective.keys,wheel:perspective.wheel};
 if (inventory) build.inventory={states:inventory.states,keys:inventory.keys};
-if (traceDone) build.saveStats=runtime.saves.stats();
-if (saveProbe) {
-  build.saveProbe=saveProbe.summary();
+function captureSlots(out) {
+  out.saveProbe=saveProbe.summary();
   if (passage) {
-    const {saveDir}=await import('../web/vfs/profile.mjs');
-    build.saveDigests={};
+    out.saveDigests={};
     for (const leaf of ['autosave.ess','quicksave.ess','autosave.bak','quicksave.bak']) {
       const bytes=runtime.saves.read(saveDir+'\\'+leaf);
-      if (bytes) build.saveDigests[leaf]=sha(bytes);
+      if (bytes) out.saveDigests[leaf]=sha(bytes);
     }
   }
-  if (quick || passage) build.slots=runtime.saves.list().map(({path,bytes})=>({quick:/^quicksave\.ess$/i.test(path),bytes}));
+  if (quick || passage) out.slots=runtime.saves.list().map(({path,bytes})=>({quick:/^quicksave\.ess$/i.test(path),bytes}));
+}
+if (traceDone) build.saveStats=runtime.saves.stats();
+if (saveProbe) {
+  captureSlots(build);
   saveProbe.close();
 }
 const stack=[];

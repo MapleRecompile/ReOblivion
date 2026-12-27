@@ -136,3 +136,28 @@ class PassageCache(unittest.TestCase):
                 dungeon_checkpoint(cache,copy,key)
             saved=dungeon_checkpoint(cache,copy,key,hall=True)
             self.assertEqual(saved['build']['zombie'],b['zombie'])
+
+    def test_tripwire_cache_requires_both_script_save_and_sixth_f5(self):
+        from tools.passage_cache import dungeon_checkpoint
+        from tests.test_dungeon_save import checkpoint
+        with TemporaryDirectory() as tmp:
+            work,copy,cache=(Path(tmp)/name for name in ('work','copy','cache'))
+            work.mkdir()
+            copy.mkdir()
+            _,b=checkpoint()
+            key=b['wasmSha256']='c'*64
+            b['tripwire']=b.pop('dungeon')
+            b['saveProbe'].update(before=[2,5],after=[3,6])
+            with closing(sqlite3.connect(work/'probe.sqlite')) as db:
+                db.execute('CREATE TABLE slots(revision INTEGER,data BLOB)')
+                db.executemany('INSERT INTO slots VALUES (?,?)',[(2,b'A'),(6,b'B')])
+                db.commit()
+                with self.assertRaisesRegex(ValueError,'generation'):
+                    dungeon_checkpoint(cache,work,key,dict(build=b),tripwire=True)
+                db.execute('UPDATE slots SET revision=3 WHERE revision=2')
+                db.commit()
+            self.assertTrue(dungeon_checkpoint(cache,work,key,dict(build=b),tripwire=True))
+            loaded=dungeon_checkpoint(cache,copy,key,tripwire=True)
+            self.assertEqual(loaded['build']['saveProbe']['after'],[3,6])
+            with self.assertRaisesRegex(ValueError,'conflicting'):
+                dungeon_checkpoint(cache,copy,key,cavern=True,tripwire=True)

@@ -1,0 +1,323 @@
+{
+  "mode": "Node, simulated display, Natural Caverns Continue, 1.0.228",
+  "sourceWasmSha256": "b2956854f2d34c77078628cdf29c889308b5c4d5056d2e7a6df65181077a4d72",
+  "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "quicksaveReadBytes": 694587,
+  "unchangedFiles": 0,
+  "sampledFrames": 4650,
+  "maxPositionDelta": 0.24616,
+  "state": {
+    "n": 100,
+    "id": "0x380bd",
+    "back": "0x2485c",
+    "player": [
+      -365.7451171875,
+      -12.953106880187988,
+      36.93001937866211
+    ],
+    "mq": 76,
+    "cg": 30,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52,
+      76
+    ],
+    "kills": 13,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      }
+    ]
+  },
+  "audibleLoopStarts": 7,
+  "musicPackets": 85,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2345,
+    "samplePages": 159,
+    "peakPages": 11,
+    "peakAt": 622,
+    "peak60Pages": 24,
+    "peak60Start": 3126,
+    "zeroDemandIntervals": 4561
+  },
+  "approach": {
+    "grid": "0x0003B511",
+    "patrol": "0x0003B526",
+    "waypoints": 5,
+    "walkPolls": 508,
+    "tutorials": [
+      {
+        "stage": 80,
+        "opened": 622,
+        "clicked": 642,
+        "closed": 656,
+        "effect": {
+          "n": 646,
+          "frames": 40000,
+          "active": 67715,
+          "peak": 32397,
+          "offset": 0,
+          "endedAt": 673,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 908.46
+        }
+      },
+      {
+        "stage": 82,
+        "opened": 698,
+        "clicked": 758,
+        "closed": 772,
+        "effect": {
+          "n": 762,
+          "frames": 40000,
+          "active": 67715,
+          "peak": 32397,
+          "offset": 0,
+          "endedAt": 789,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 907.13
+        }
+      }
+    ],
+    "down": 664,
+    "up": 666,
+    "crouchPolls": 2,
+    "finalPosition": [
+      751.83,
+      244.33,
+      -292.09
+    ]
+  },
+  "autosave": {
+    "swap": 741,
+    "bytes": 695635,
+    "writes": 8,
+    "rotated": true
+  },
+  "tripwire": {
+    "zone": 2817,
+    "wire": 3119,
+    "maces": [
+      {
+        "ref": "0x00051ACB",
+        "start": 3119,
+        "forward": 3140,
+        "reduced": 3234,
+        "sound": {
+          "n": 3120,
+          "frames": 62876,
+          "endedAt": 3148,
+          "naturalEnd": true
+        }
+      },
+      {
+        "ref": "0x00051ACC",
+        "start": 3140,
+        "forward": 3159,
+        "reduced": 3251,
+        "sound": {
+          "n": 3141,
+          "frames": 62876,
+          "endedAt": 3167,
+          "naturalEnd": true
+        }
+      },
+      {
+        "ref": "0x00051ACA",
+        "start": 3159,
+        "forward": 3178,
+        "reduced": 3264,
+        "sound": {
+          "n": 3160,
+          "frames": 62876,
+          "endedAt": 3186,
+          "naturalEnd": true
+        }
+      }
+    ],
+    "snap": {
+      "n": 3120,
+      "frames": 28115,
+      "endedAt": 3134,
+      "naturalEnd": true
+    },
+    "combat": {
+      "castPolls": 3,
+      "spellSounds": [
+        {
+          "n": 2820,
+          "frames": 142450,
+          "endedAt": 2890,
+          "naturalEnd": true
+        }
+      ],
+      "fallen": [
+        {
+          "ref": "0x0003B513",
+          "dying": 3272,
+          "effect": {
+            "n": 3271,
+            "frames": 43903,
+            "endedAt": 3292,
+            "naturalEnd": true
+          }
+        }
+      ]
+    },
+    "waypoints": 30,
+    "walkPolls": 2487,
+    "attacks": 8,
+    "dead": [
+      0,
+      2
+    ],
+    "killDelta": 1,
+    "finalPosition": [
+      2042.98,
+      1653.66,
+      -292.58
+    ]
+  },
+  "save": {
+    "down": 4505,
+    "up": 4507,
+    "state": {
+      "n": 4505,
+      "id": "0x380bd",
+      "back": "0x2485c",
+      "player": [
+        2042.9779052734375,
+        1653.65966796875,
+        -292.58392333984375
+      ],
+      "mq": 82,
+      "cg": 30,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1046
+      ],
+      "stages": [
+        5,
+        10,
+        15,
+        18,
+        20,
+        22,
+        24,
+        28,
+        34,
+        52,
+        76,
+        80,
+        82
+      ],
+      "kills": 14,
+      "items": [
+        {
+          "id": "0x47abf",
+          "count": 1,
+          "equipped": true
+        },
+        {
+          "id": "0x66c44",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x47ac2",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x159826",
+          "count": 1,
+          "equipped": false
+        }
+      ],
+      "dead": [
+        0,
+        2
+      ],
+      "wire": 8203,
+      "scripts": [
+        1,
+        1,
+        [
+          3,
+          5
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          3,
+          5
+        ]
+      ]
+    },
+    "writes": 8,
+    "bytes": 696849,
+    "rotated": true
+  },
+  "reopened": {
+    "revisions": [
+      3,
+      6
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2750001,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}
