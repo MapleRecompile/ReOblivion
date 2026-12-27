@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "e784603c7d32439e69118be41796c3bd66a78e573475a67d78f29e20ffb9c9df",
+  "sourceMapSha256": "5758c18c6cfdf8096f70dca45797f13c051a2e72461b5e2255f7b60ec330c8aa",
   "totals": {
-    "blocks": 414558,
+    "blocks": 414638,
     "directEdgeGaps": 0,
-    "indirectSites": 30239,
+    "indirectSites": 30246,
     "traps": 10,
     "resumableCpuQueries": 449,
     "guardedSwitchesWithGaps": 0,
@@ -15,20 +15,20 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 4,
-    "tablesWithGaps": 295,
-    "missingVirtualCandidates": 762,
+    "tablesWithGaps": 294,
+    "missingVirtualCandidates": 756,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 107,
-      "targets": 104,
-      "mapped": 104
+      "reports": 108,
+      "targets": 105,
+      "mapped": 105
     },
     "switchPreflight": {},
     "virtualPreflight": {
       "inside-instruction": 8,
       "split-required": 1,
-      "review-table": 751,
+      "review-table": 745,
       "review-code": 1,
       "conflict": 1
     },
@@ -38,8 +38,8 @@
       "blocked": false
     },
     "virtualLookahead": {
-      "inputs": 751,
-      "addedBlocks": 9872,
+      "inputs": 745,
+      "addedBlocks": 9792,
       "additionalCandidates": 81,
       "blocked": false
     }
@@ -373,6 +373,13 @@
       "status": "mapped",
       "reports": [
         "spline-local-trace.json"
+      ]
+    },
+    {
+      "target": "0x0075EEC0",
+      "status": "mapped",
+      "reports": [
+        "passage-0075eec0-db706c43d6e8-continue-stop-local.json"
       ]
     },
     {
@@ -777,7 +784,7 @@
       ]
     }
   ],
-  "wasmSha256": "db706c43d6e83db88f355509b67c406e5cf65ea16e3dd4d797a84d9db59f6917",
+  "wasmSha256": "35cd54f9d3123be8e364d62150653402d29c492cc428ae67fc03da0a61567ab4",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -866,6 +873,7 @@
     "7f225b1d11b3215175c4084ec83c59dc1acb1de76eba462f04eab0ea0f5f9a2c",
     "7f225b1d11b3215175c4084ec83c59dc1acb1de76eba462f04eab0ea0f5f9a2c",
     "bb7ea311bee28929a33cdbace23df202eea5ba7eb9df00e40b11a76f4eaf662e",
+    "db706c43d6e83db88f355509b67c406e5cf65ea16e3dd4d797a84d9db59f6917",
     "3850fa15b40b83072fd5f5fb752c06a539b1c34dc440a09042795b2b7cbb8583",
     "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
     "4276f6044f950eba84b41039443a44610f67def72a0fa2000b1bb5ad6918b63e",

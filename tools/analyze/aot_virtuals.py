@@ -485,7 +485,7 @@ def scene_slots(image,rows,ins):
     """Verify explicitly reviewed non-RTTI tables, including their end boundaries."""
     from tools.analyze.nif import stream_slots
     nif={0x63ae20:'NiMaterialProperty',0x63dd68:'NiStringExtraData',
-         0x6429e0:'NiPathInterpolator',0x643d00:'NiBoolInterpolator'}
+         0x640d68:'NiFloatInterpolator',0x6429e0:'NiPathInterpolator',0x643d00:'NiBoolInterpolator'}
     digest=hashlib.sha256()
     entries={}
     previous=0

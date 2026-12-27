@@ -388,7 +388,7 @@ class GapScan(unittest.TestCase):
                    if b['kind']=='reviewed-scene-slots')
         tables=scene['tables']
         entries,digest=scene_slots(image,tables,ins)
-        self.assertEqual(len(entries),41)
+        self.assertEqual(len(entries),47)
         self.assertEqual(digest,scene['sha256'])
         self.assertFalse(set(entries)-set(starts))
         for at in (*entries.values(),0x34c6f8):

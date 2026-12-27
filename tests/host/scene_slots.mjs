@@ -3,7 +3,7 @@ import {bytes,put,slot,dest} from './stream_fixture.mjs';
 
 const obj=dest,other=obj+512,a=other+512,b=a+48;
 bytes.fill(0,obj,b+48);
-for (const table of [0xa3dd68,0xa3ae20,0xa43d00,0xa429e0]) {
+for (const table of [0xa3dd68,0xa3ae20,0xa43d00,0xa429e0,0xa40d68]) {
   put(obj,table);
   put(other,table);
   assert.equal(slot(obj,11,other)&255,1,table.toString(16));
@@ -37,7 +37,17 @@ put(obj+28,b);
 assert.deepEqual(keys(0xa429e0,0),[11,12,1,13,14]);
 assert.deepEqual(keys(0xa429e0,1),[21,22,0,23,24]);
 assert.deepEqual(keys(0xa429e0,2),[0,0,6,0,0]);
+// NiFloatInterpolator::GetChannelPosed. A cached finite value only
+// counts without a key data object. -FLT_MAX is the invalid sentinel.
+put(obj,0xa40d68);
+put(obj+16,0);
+for (const [value,posed] of [[0xff7fffff,0],[0,1],[0x3f800000,1],[0xbf800000,1]]) {
+  put(obj+12,value);
+  assert.equal(slot(obj,44,0)&255,posed);
+}
+put(obj+16,a);
+assert.equal(slot(obj,44,0)&255,0);
 put(obj,0xa40288);
 assert.equal(slot(obj,6,0,0,0,0)&65535,0);
 assert.equal(slot(obj,11,0,0,0,0,0,0,0),1);
-console.log('Scene object comparisons, boolean and path channels, and phantom listener returns passed');
+console.log('Scene object comparisons, float, boolean and path channels, and phantom listener returns passed');

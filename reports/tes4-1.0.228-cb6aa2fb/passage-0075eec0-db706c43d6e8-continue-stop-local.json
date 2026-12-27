@@ -1,0 +1,79 @@
+{
+  "mode": "Node, simulated display, private ESS, 1.0.228",
+  "phase": "Continue",
+  "wasmSha256": "db706c43d6e83db88f355509b67c406e5cf65ea16e3dd4d797a84d9db59f6917",
+  "sceneSwaps": 1172,
+  "stages": [
+    {
+      "n": 574,
+      "cg": 22,
+      "mq": 10
+    },
+    {
+      "n": 622,
+      "cg": 23,
+      "mq": 10
+    },
+    {
+      "n": 659,
+      "cg": 24,
+      "mq": 10
+    },
+    {
+      "n": 758,
+      "cg": 26,
+      "mq": 10
+    },
+    {
+      "n": 815,
+      "cg": 27,
+      "mq": 10
+    },
+    {
+      "n": 911,
+      "cg": 28,
+      "mq": 10
+    },
+    {
+      "n": 991,
+      "cg": 29,
+      "mq": 10
+    },
+    {
+      "n": 1051,
+      "cg": 29,
+      "mq": 24
+    }
+  ],
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x75eec0",
+    "site": "0x75eec0",
+    "siteRva": "0x35eec0",
+    "esp": "0x51ff5b0",
+    "thread": 1,
+    "registers": [
+      "0xa40d68",
+      "0x21240f90",
+      0,
+      "0x2c0085dc",
+      "0x51ff5b0",
+      0,
+      "0x21240f90",
+      "0x21240f60"
+    ],
+    "candidates": [
+      {
+        "ptr": "0x21240f90",
+        "base": "0xa40d68",
+        "offset": 176
+      }
+    ]
+  },
+  "stack": [
+    "0x7658be",
+    0,
+    "0x43642a9f",
+    "0x13d51d80"
+  ]
+}

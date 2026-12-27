@@ -2766,19 +2766,20 @@
   },
   {
     "kind": "reviewed-scene-slots",
-    "evidence": "Nine scene tables with verified stores and boundaries. Match NiStream identities and the separate stack ray visitor boundary. Rows are table RVA, store RVA, slot count and reviewed indices.",
+    "evidence": "Ten scene tables with verified stores and boundaries, including NiFloatInterpolator slot 44 at the 007658B8 dispatch. Match NiStream identities and the separate stack ray visitor boundary. Rows are table RVA, store RVA, slot count and reviewed indices.",
     "tables": [
       ["0x0063A490", "0x002F8FE2", 26, [0, 7, 8, 9, 10, 11, 12, 25]],
       ["0x0063AE20", "0x002FFD6B", 21, [11, 12]],
       ["0x0063DD68", "0x00329FAA", 21, [11, 12]],
       ["0x00640288", "0x0034DF1D", 12, [6, 11]],
+      ["0x00640D68", "0x0035F26A", 45, [11, 12, 31, 33, 34, 44]],
       ["0x006429E0", "0x0037C42E", 45, [11, 12, 32, 33, 34, 39, 40, 41, 42, 43]],
       ["0x00643D00", "0x0038839A", 45, [11, 12, 31, 33, 34, 39, 40, 41, 42, 43]],
       ["0x0064B138", "0x003B621B", 7, [1, 4, 6]],
       ["0x0064B2C4", "0x003B718C", 4, [2, 3]],
       ["0x00658CC0", "0x00465C9A", 39, [0, 12]]
     ],
-    "sha256": "efbd23caf608240bc46c882fcf3a9e9e57b5ddbafac3b529217224ffdb2dfa38"
+    "sha256": "2ea410c724f8445112915dc7482b34b39cd34cdea30b3fcfb2ab59e01465ab3a"
   },
   {
     "kind": "shader-property-slots",
