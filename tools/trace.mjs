@@ -26,6 +26,8 @@ const noWorldFX=process.argv.includes('--no-world-fx');
 const replay=process.argv.includes('--replay-strip');
 const traceScene=process.argv.includes('--trace-scene');
 const linkScene=process.argv.includes('--link-scene');
+const profileScene=process.argv.includes('--profile-scene');
+if (profileScene && !linkScene) throw Error('--profile-scene needs --link-scene');
 if (linkScene && !traceScene) throw Error('--link-scene needs --trace-scene');
 if (traceScene && (!worldRun || replay)) throw Error('--trace-scene needs --trace-new-game without --replay-strip');
 if (noWorldFX && !worldRun) throw Error('--no-world-fx needs --trace-new-game');
@@ -77,7 +79,10 @@ if (newGame) {
   services.push(newGame.provider);
   build.newGame=newGame.result;
 }
-const runtime=createRuntime(newGame?.driver??w,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true}:undefined});
+const sampler=profileScene?(await import('./perf/scene_blocks.mjs')).sceneBlocks(w):null;
+let sampling,sceneCalls;
+const driver=profileScene?{...w,run:n=>sampling?sampler.run(n):newGame.driver.run(n)}:newGame?.driver??w;
+const runtime=createRuntime(driver,{profile,layout,imports,mark,services,graphicsProfile:forms?{bc:true}:undefined});
 if (forms || process.argv.includes('--mock-renderer')) {
   const pairs=[];
   if (traceScene) for (const name of ['program-pair','scene-pass-pair']) {
@@ -238,6 +243,16 @@ if (forms || process.argv.includes('--mock-renderer')) {
       lastDraw=frame.draws;
       build.presents++;
       pages.present();
+      if (profileScene && frame.simulated?.backBuffer) {
+        if (!sampling) {
+          sampling=true;
+          sceneCalls=runtime.stats().calls;
+        } else if (frame.simulated.backBuffer===13) {
+          build.sceneProfile={...sampler.snapshot(),calls:hostCalls(sceneCalls,runtime.stats().calls),
+            intervals:12,draws:frame.simulated.draws};
+          return {pending:'scene profile collected'};
+        }
+      }
       if (bound && frame.colorClears && !newGame?.result.entry) {
         const run=frame.run;
         if (draws && bound()) {

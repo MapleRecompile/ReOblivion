@@ -1,0 +1,325 @@
+{
+  "wasmSha256": "e73bee485eab8b8e0fd9385fe70f3bde3251d1a999e160f342d966bb1857acb1",
+  "reason": "scene profile collected",
+  "period": 128,
+  "samples": 198379,
+  "distinct": 5299,
+  "blocks": [
+    {
+      "pc": "0x714c3b",
+      "count": 13047
+    },
+    {
+      "pc": "0x714c37",
+      "count": 12989
+    },
+    {
+      "pc": "0x6d34b8",
+      "count": 7894
+    },
+    {
+      "pc": "0x6d3390",
+      "count": 5426
+    },
+    {
+      "pc": "0x6d3385",
+      "count": 5399
+    },
+    {
+      "pc": "0x6d4103",
+      "count": 4389
+    },
+    {
+      "pc": "0x6dff70",
+      "count": 3011
+    },
+    {
+      "pc": "0x6dffc3",
+      "count": 2855
+    },
+    {
+      "pc": "0x6dffb2",
+      "count": 2326
+    },
+    {
+      "pc": "0x6dff83",
+      "count": 2270
+    },
+    {
+      "pc": "0x6dffbf",
+      "count": 2268
+    },
+    {
+      "pc": "0x6d7620",
+      "count": 1993
+    },
+    {
+      "pc": "0x6d8100",
+      "count": 1938
+    },
+    {
+      "pc": "0x6d8132",
+      "count": 1895
+    },
+    {
+      "pc": "0x6d7624",
+      "count": 1678
+    },
+    {
+      "pc": "0x6d34f0",
+      "count": 1635
+    },
+    {
+      "pc": "0x6e0403",
+      "count": 1267
+    },
+    {
+      "pc": "0x6d3480",
+      "count": 1249
+    },
+    {
+      "pc": "0x6e0444",
+      "count": 1228
+    },
+    {
+      "pc": "0x6d817d",
+      "count": 1209
+    },
+    {
+      "pc": "0x6d816b",
+      "count": 1191
+    },
+    {
+      "pc": "0x6d8108",
+      "count": 1187
+    },
+    {
+      "pc": "0x6d8197",
+      "count": 1178
+    },
+    {
+      "pc": "0x6e0446",
+      "count": 1178
+    },
+    {
+      "pc": "0x6d8160",
+      "count": 1148
+    },
+    {
+      "pc": "0x6e03f0",
+      "count": 1139
+    },
+    {
+      "pc": "0x6d8117",
+      "count": 1120
+    },
+    {
+      "pc": "0x6d40f3",
+      "count": 1109
+    },
+    {
+      "pc": "0x6d40fa",
+      "count": 1109
+    },
+    {
+      "pc": "0x6d410c",
+      "count": 1049
+    },
+    {
+      "pc": "0x6d40ef",
+      "count": 1026
+    },
+    {
+      "pc": "0x6d4135",
+      "count": 1012
+    }
+  ],
+  "pages": [
+    {
+      "pc": "0x714000",
+      "count": 26178
+    },
+    {
+      "pc": "0x6d3000",
+      "count": 21778
+    },
+    {
+      "pc": "0x6df000",
+      "count": 20886
+    },
+    {
+      "pc": "0x6d8000",
+      "count": 14107
+    },
+    {
+      "pc": "0x6d7000",
+      "count": 12689
+    },
+    {
+      "pc": "0x6d4000",
+      "count": 10399
+    },
+    {
+      "pc": "0x6e0000",
+      "count": 7419
+    },
+    {
+      "pc": "0x57d000",
+      "count": 6090
+    },
+    {
+      "pc": "0x933000",
+      "count": 5178
+    },
+    {
+      "pc": "0x6c4000",
+      "count": 5028
+    },
+    {
+      "pc": "0x6d6000",
+      "count": 2758
+    },
+    {
+      "pc": "0x934000",
+      "count": 2587
+    },
+    {
+      "pc": "0x6d1000",
+      "count": 2546
+    },
+    {
+      "pc": "0x700000",
+      "count": 2174
+    },
+    {
+      "pc": "0x6fd000",
+      "count": 2100
+    },
+    {
+      "pc": "0x6cc000",
+      "count": 1937
+    },
+    {
+      "pc": "0x571000",
+      "count": 1840
+    },
+    {
+      "pc": "0x475000",
+      "count": 1832
+    },
+    {
+      "pc": "0x871000",
+      "count": 1775
+    },
+    {
+      "pc": "0x87f000",
+      "count": 1690
+    },
+    {
+      "pc": "0x57c000",
+      "count": 1670
+    },
+    {
+      "pc": "0x872000",
+      "count": 1661
+    },
+    {
+      "pc": "0x6f1000",
+      "count": 1596
+    },
+    {
+      "pc": "0x6cb000",
+      "count": 1415
+    },
+    {
+      "pc": "0x961000",
+      "count": 1410
+    },
+    {
+      "pc": "0x401000",
+      "count": 1214
+    },
+    {
+      "pc": "0x85d000",
+      "count": 1124
+    },
+    {
+      "pc": "0x706000",
+      "count": 1035
+    },
+    {
+      "pc": "0x554000",
+      "count": 1012
+    },
+    {
+      "pc": "0x85a000",
+      "count": 931
+    },
+    {
+      "pc": "0x858000",
+      "count": 861
+    },
+    {
+      "pc": "0x708000",
+      "count": 791
+    }
+  ],
+  "calls": {
+    "total": 465553,
+    "distinct": 76,
+    "top": [
+      {
+        "name": "kernel32.dll!EnterCriticalSection",
+        "count": 62636
+      },
+      {
+        "name": "kernel32.dll!LeaveCriticalSection",
+        "count": 62636
+      },
+      {
+        "name": "kernel32.dll!InterlockedIncrement",
+        "count": 62042
+      },
+      {
+        "name": "kernel32.dll!InterlockedDecrement",
+        "count": 61344
+      },
+      {
+        "name": "kernel32.dll!GetCurrentThreadId",
+        "count": 53830
+      },
+      {
+        "name": "@com!IDirect3DDevice9#94.SetVertexShaderConstantF",
+        "count": 44868
+      },
+      {
+        "name": "@com!IDirect3DDevice9#109.SetPixelShaderConstantF",
+        "count": 17856
+      },
+      {
+        "name": "d3dx9_27.dll!D3DXMatrixMultiply",
+        "count": 12648
+      },
+      {
+        "name": "d3dx9_27.dll!D3DXVec3TransformCoord",
+        "count": 12372
+      },
+      {
+        "name": "@com!IDirect3DDevice9#69.SetSamplerState",
+        "count": 10526
+      },
+      {
+        "name": "@com!IDirect3DDevice9#100.SetStreamSource",
+        "count": 7054
+      },
+      {
+        "name": "@com!IDirect3DDevice9#104.SetIndices",
+        "count": 7054
+      }
+    ],
+    "other": 50687
+  },
+  "intervals": 12,
+  "draws": 6903,
+  "command": "REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --profile-scene"
+}
