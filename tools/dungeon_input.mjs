@@ -79,14 +79,14 @@ export function enterDungeon(save=false) {
   return {present,record};
 }
 
-export function dungeonState(rt,n,{x,y,z,main,mq,cg,menus},cavern=false) {
+export function dungeonState(rt,n,{x,y,z,main,mq,cg,menus},cavern=false,subterrane=false) {
   const word=p=>rt.view.getUint32(p,true),player=word(0xad51d4);
   const cell=word(player+0x40),id=cell && word(cell+12);
-  if (id!==(cavern?0x380bd:0x22ff6) || menus.includes(1007)) throw Error('wrong dungeon cell');
-  const back=cellReference(rt,cavern?0x3816d:0x25041);
+  if (id!==(subterrane?0x22288:cavern?0x380bd:0x22ff6) || menus.includes(1007)) throw Error('wrong dungeon cell');
+  const back=cellReference(rt,subterrane?0x26c36:cavern?0x3816d:0x25041);
   return {n,id,back:back && word(word(back+28)+12),player:[x,y,z],mq,cg,menus,
     stages:completedStages(rt,main),kills:word(player+0x66c),
-    items:[0x47abf,0x66c44,0x47ac2,0x159826].map(id=>acquiredItem(rt,id))};
+    items:[0x47abf,0x66c44,0x47ac2,0x159826,...(subterrane?[0x9310]:[])].map(id=>acquiredItem(rt,id))};
 }
 
 function saveInside(rt,n,state,record) {

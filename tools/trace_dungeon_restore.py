@@ -38,11 +38,16 @@ def patrol_rotations(before,b,swap):
 
 
 def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False,
-                    save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False,save_chest=False,from_chest=False):
+                    save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False,save_chest=False,from_chest=False,camp=False,subterrane=False,save_subterrane=False,from_subterrane=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
             number(b['quest']['activeForm'])==0x1e723,'dungeon Continue incomplete')
+    require(not save_subterrane or subterrane,'missing Subterrane transition')
+    require(not from_subterrane or not (from_chest or from_tripwire or from_cavern or from_hall or magic or camp),
+            'conflicting Subterrane checkpoint')
+    require(not subterrane or camp,'Subterrane requires camp route')
+    require(not camp or from_chest,'camp requires health chest checkpoint')
     require(not save_chest or push_logs,'missing log approach')
     if from_chest:
         require(not (from_tripwire or fire),'conflicting chest checkpoint')
@@ -54,9 +59,14 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
         from_cavern=True
     require(not from_cavern or not (magic or zombie or hall or save_hall or from_hall or cavern),
             'invalid cavern restore mode')
-    revision=[3,7] if from_chest else [3,6] if from_tripwire else [2,5 if from_cavern else 4 if from_hall else 3]
+    revision=[3,8] if from_subterrane else [3,7] if from_chest else [3,6] if from_tripwire else [2,5 if from_cavern else 4 if from_hall else 3]
     require((not save_tripwire or tripwire) and (not tripwire or sneak),'wrong patrol checkpoint')
-    if save_chest:
+    if save_subterrane:
+        require(b['passage']['polls']==2 and b['saveProbe']==dict(before=[3,7],after=[3,8],recovered=0)
+                and b['saveStats']['files']==4 and b['camp'].get('save',{}).get('down')==8705,
+                'missing Subterrane save')
+        read=verify_rotation(before,b,b['quest']['controlsAt']+8705,quick=True)
+    elif save_chest:
         require(b['passage']['polls']==2 and b['saveProbe']==dict(before=[3,6],after=[3,7],recovered=0)
                 and b['saveStats']['files']==4 and b['fire'].get('save',{}).get('down')==2105,
                 'missing health chest save')
@@ -81,20 +91,26 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
                 b['saveDigests']==before['saveDigests'] and not b.get('saveRotation') and
                 not b['passage']['polls'],'dungeon Continue modified saves')
         read=check_reads(b['saveIO'],b['saveOpens'],slots(before)[True],True)
-    expected=before['fire' if from_chest else 'tripwire' if from_tripwire else 'cavern' if from_cavern else 'zombie' if from_hall else 'dungeon']['save']['samples'][0]
+    expected=before['camp' if from_subterrane else 'fire' if from_chest else 'tripwire' if from_tripwire else 'cavern' if from_cavern else 'zombie' if from_hall else 'dungeon']['save']['samples'][0]
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
-    duration=2250 if save_chest else 2100 if push_logs else 1050 if fire else 4650 if save_tripwire or save_cavern else 4500 if tripwire or cavern else 1100 if sneak else 4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
+    duration=next((frames for enabled,frames in (
+        (save_subterrane,8850),(subterrane,8700),(camp,6200),(save_chest,2250),(push_logs,2100),(fire,1050),
+        (save_tripwire or save_cavern,4650),(tripwire or cavern,4500),(sneak,1100),
+        (save_hall,4350),(hall,4200),(zombie,2200),(magic,650)) if enabled),100)
     require([r['n'] for r in rows]==[0,25,100] and
-            [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=82 if from_tripwire else 76 if from_cavern else expected['mq'] if from_hall else 52)]
+            [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=82 if from_subterrane or from_tripwire else 76 if from_cavern else expected['mq'] if from_hall else 52)]
             and b['passage']['frames'][-1]['n']==duration,'missing dungeon observations')
     deltas=[]
     for row in rows:
         require(all(row[k]==expected[k] for k in ('id','back','cg','mq','stages','kills','items')) and
-                number(row['id'])==(0x380bd if from_cavern else 0x22ff6) and number(row['back'])==0x2485c and
+                number(row['id'])==(0x22288 if from_subterrane else 0x380bd if from_cavern else 0x22ff6) and number(row['back'])==0x2485c and
                 1004 in row['menus'] and not {1001,1007,1008,1009,1011}.intersection(row['menus']),
                 'dungeon state mismatch')
-        if from_chest:
+        if from_subterrane:
+            require(row['cg']==30 and row['mq']==82 and {76,80,82}.issubset(row['stages']) and
+                    math.dist(row['player'],[3200.538,3203.458,-760.789])<60,'invalid Subterrane restore')
+        elif from_chest:
             state=row['chest']
             require(row['mq']==82 and state==expected['chest'] and state['count']>=3 and state['source']==0 and
                     state['runners']==[2,2] and state['rolling']==2 and state['destroyed'] and
@@ -116,7 +132,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     loops=[e for e in gate['audio'] if e['n']<=100 and e['type']=='play' and e['loop'] and e['volume']>-10000 and
            number(e['active'])>number(e.get('skippedActive',0))]
     require(loops and b['music']['packets']>0,'missing dungeon ambience')
-    place='Natural Caverns' if from_cavern else 'Imperial Substructure'
+    place='Imperial Subterrane' if from_subterrane else 'Natural Caverns' if from_cavern else 'Imperial Substructure'
     return dict(mode=f'Node, simulated display, {place} Continue, 1.0.228',
                 sourceWasmSha256=before['wasmSha256'],wasmSha256=b['wasmSha256'],
                 quicksaveReadBytes=read,unchangedFiles=sum(v==before['saveDigests'].get(k) for k,v in b['saveDigests'].items()),sampledFrames=duration,

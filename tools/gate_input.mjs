@@ -42,10 +42,10 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,trapState,chestState,detour,cavern,sneak,magic}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,trapState,chestState,detour,cavern,sneak,magic}={}) {
   const resumed=passage && !dialogue;
   const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,
-    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,fromHall,fromCavern,fromTripwire,detour,cavern,sneak,magic}):null;
+    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,detour,cavern,sneak,magic}):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -105,6 +105,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     }
     if (sneak && (guest[keyboard+29]&128)) sneak.record.crouchPolls++;
     if (sneak?.tripwire && (guest[keyboard+46]&128)) sneak.tripwire.record.castPolls++;
+    if (detour?.record.casts && (guest[keyboard+46]&128)) detour.record.castPolls++;
     if (magic && (guest[keyboard+46]&128)) magic.record.castPolls++;
     if (guest[keyboard+31]&128) back.polls++;
     if (checkpoint && (guest[keyboard+63]&128)) checkpoint.record.polls++;
@@ -130,8 +131,9 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       if (!n) end=checkpoint.begin(0);
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
       if (detour && n>=100) {
-        detour.present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main});
+        detour.present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main,cursor});
         if (n%50===0) progress?.({n,x,y,z,cg,mq,menus,node:detour.record.reached.at(-1)?.node,
+          state:detour.record.changes?.at(-1)?.playerState,dead:detour.record.changes?.at(-1)?.dead,
           fire:detour.record.trail.at(-1)?.fire,logs:detour.record.logs?.changes.at(-1)});
       }
       if (sneak && n>=100) {
@@ -151,7 +153,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
         if (n%50===0) progress?.({n,x,y,z,cg,mq,menus});
       }
       if (n===0 || n===25 || n===100) {
-        const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus},fromCavern);
+        const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus},fromCavern,fromSubterrane);
         if (chestState) sample.chest=chestState(rt);
         else if (fromTripwire) {
           const {actors,wire,scripts}=trapState(rt,{x,y,z});
@@ -275,5 +277,5 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{}),...(retreat?{back}:{}),
       ...(dialogue?{dialogue:dialogue.summary(stages,party,audio)}:{})};
   }
-  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,tracksCursor:!!sneak || !!cavern || !!magic || !!walk?.combat || !!breach?.shaman,present,observe,summary};
+  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,tracksCursor:!!detour?.record.casts || !!sneak || !!cavern || !!magic || !!walk?.combat || !!breach?.shaman,present,observe,summary};
 }

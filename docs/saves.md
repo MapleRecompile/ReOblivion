@@ -493,3 +493,17 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 首轮预算 7,050 帧。两次击杀数都从 14 增至 17，三段死亡音效分别自然结束。未用药的一轮中，第 696 帧施法的缓冲区被低魔法提示暂停，关闭后从样本 45,185 继续。第 2,007 帧施法后由游戏主动停止并释放缓冲区，单列记录。用药的一轮中，滚轮向下翻到药水行，确认鼠标焦点后在第 224、244 帧点击，第 228、248 帧观察到数量从 3 变 2 再变 1。两次吞咽声分别于第 247、270 帧自然结束。音频数据来自缓冲区事件，未试听扬声器输出。
 
 两次分别经过 35、36 个目标节点，均在抵达门前耗尽旧预算。途中进程首次读取 236、252 个 64 KiB 逻辑页，连续 60 帧峰值为 27、23 页。这里未计入开门加载，也未模拟压缩、缓存淘汰或网络传输。
+
+### Imperial Subterrane 的第八次快存
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.trace_camp --save-subterrane --cache-checkpoint --report
+.venv/bin/python -m tools.trace_camp --from-subterrane --report
+```
+
+以上命令默认按当前 Wasm 摘要查找私有快存。若使用本次第七或第八次快存，可追加 `--from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b`。第一条回放加 `--heal-camp` 会先喝两瓶药。已有的缓存不会被覆盖。只过门可用 `--enter-subterrane`，只到出口坡底可直接运行 `tools.trace_camp`。
+
+[首次过门](../reports/tes4-1.0.228-cb6aa2fb/passage-subterrane-save-local.json)使用延长后的 8,850 帧预算。玩家走过 38 个目标节点，第 7,785 帧准星指向 0x3816C 并按下空格。两帧后释放，落点与 XTEL 相符。第 7,855 帧首次使用目的地雾色，第 7,891 帧恢复 HUD。反向门为 0x26C36。第 8,705 帧按 F5，写入 709,380 字节，前一份宝箱快存转为备份。自动存档及其备份未变。[新进程 Continue](../reports/tes4-1.0.228-cb6aa2fb/passage-subterrane-restore-local.json)在第 0、25、100 帧核对任务、装备、17 次击杀和 3 瓶药水，最大位置偏差 0.08319 个游戏单位。
+
+[第二次独立过门](../reports/tes4-1.0.228-cb6aa2fb/passage-subterrane-repeat-local.json)用药后遇到第四名敌人，击杀数增至 18，背包余 1 瓶药水。保留首轮快存作为后续基准。两次开关门声音的源样本都从头开始且无剩余帧。DirectSound 的结束事件由下一次检查播放状态触发，加载中开门声音的结束通知延后到 12.51 和 15.08 秒，不能据此判断扬声器实际播放时长。

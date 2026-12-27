@@ -129,9 +129,12 @@ if (process.argv.includes('--pit-gear')) {
 }
 const restoreDungeon=process.argv.includes('--restore-dungeon');
 const fromHall=process.argv.includes('--from-hall');
+const fromSubterrane=process.argv.includes('--from-subterrane');
 const fromChest=process.argv.includes('--from-chest');
 const fromTripwire=fromChest || process.argv.includes('--from-tripwire');
 const fromCavern=fromTripwire || process.argv.includes('--from-cavern');
+if (fromSubterrane && (!restoreDungeon || fromCavern || fromHall || process.argv.includes('--magic-walk')))
+  throw Error('expected Imperial Subterrane Continue');
 if (fromTripwire && (process.argv.includes('--from-cavern') || process.argv.includes('--sneak-walk')))
   throw Error('incompatible cavern checkpoint');
 if (fromCavern && (!restoreDungeon || fromHall || process.argv.includes('--magic-walk')))
@@ -141,6 +144,12 @@ const sneakPath=process.argv.includes('--sneak-walk')?JSON.parse(process.env.REO
 const sneak=sneakPath?(await import('./sneak_input.mjs')).sneakWalk(sneakPath.slice(0,10)):null;
 const saveChest=process.argv.includes('--save-chest');
 const pushLogs=saveChest || process.argv.includes('--push-logs');
+const saveSubterrane=process.argv.includes('--save-subterrane');
+const leaveCamp=saveSubterrane || process.argv.includes('--enter-subterrane');
+const camp=leaveCamp || process.argv.includes('--camp-walk')?
+  (await import('./camp_input.mjs')).campWalk(JSON.parse(process.env.REOBLIVION_CAMP_PATH),leaveCamp,saveSubterrane,process.argv.includes('--heal-camp')):null;
+if (camp && !fromChest) throw Error('camp requires chest checkpoint');
+if (camp) build.camp=camp.record;
 const detour=pushLogs || process.argv.includes('--fire-walk')?
   (await import('./fire_input.mjs')).fireWalk(JSON.parse(process.env.REOBLIVION_FIRE_PATH),pushLogs,saveChest):null;
 if (fromChest && (detour || process.argv.includes('--from-tripwire'))) throw Error('conflicting chest checkpoint');
@@ -199,8 +208,8 @@ if (dungeon) {
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
-  detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
-  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  detour:camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
+  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
@@ -256,7 +265,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
     const player=readWord(0xad51d4),cell=player && readWord(player+0x40);
     return cell && readWord(cell+12);
   }:undefined;
-  const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell,fromCavern});
+  const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell,fromCavern,fromSubterrane});
   if (forms) {
     build.testPlugin=plugin.name;
     build.presents=0;
@@ -289,6 +298,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
           offscreen:!!surface,rect:rect?[0,4,8,12].map(i=>readWord(rect+i)):null};
       }
       const result=clear(...args);
+      if (leaveCamp && !surface && flags===1 && color===0x131c1c) {
+        build.camp.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
+        build.camp.fogClears=(build.camp.fogClears??0)+1;
+      }
       if (build.cavern && !surface && flags===1 && color===0x171814) {
         build.cavern.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
         build.cavern.fogClears=(build.cavern.fogClears??0)+1;
@@ -407,6 +420,11 @@ if (forms || process.argv.includes('--mock-renderer')) {
         counts[key]=(counts[key]??0)+1;
       }
       const result=drawIndexed(packet);
+      if (result===0 && packet.alphaTest && build.camp) {
+        const counts=build.camp.fixedAlpha??={};
+        const key=packet.alphaTest.func+'/'+packet.alphaTest.reference;
+        counts[key]=(counts[key]??0)+1;
+      }
       if (result===0) {
         frame.draws++;
         race?.draw(packet);
@@ -613,6 +631,14 @@ if (tableProbe) {
 if (initialCalls) build.loadingCalls=hostCalls(initialCalls,runtime.stats().calls);
 if (forms) {
   build.pageReuse=pages.snapshot();
+  if (leaveCamp && camp.record.travel && stop.reason==='player route collected') {
+    const {down,travel}=camp.record;
+    const loading=travel.find(r=>r.menus.includes(1007));
+    const hud=travel.find(r=>r.n>loading?.n && r.id===0x22288 && r.menus.includes(1004) &&
+      !r.menus.some(i=>[1001,1007,1008,1009,1011].includes(i)));
+    const offset=build.pageReuse.firstUse.intervals.length-camp.duration;
+    if (hud) camp.record.doorRanges=pages.firstRanges(offset+down,offset+hud.n);
+  }
   if (cavern && stop.reason==='player route collected') {
     const {down,changes}=cavern.record;
     const loading=changes.find(r=>r.n>down && r.menus.includes(1007));

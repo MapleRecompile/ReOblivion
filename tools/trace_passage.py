@@ -51,7 +51,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,from_chest=False):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,from_chest=False,camp=None,subterrane=False,save_subterrane=False,from_subterrane=False,heal_camp=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -62,6 +62,19 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     require(not breach or restore_gear,'breach walk requires restored gear')
     env=dict(os.environ,REOBLIVION_SAVE_PROBE=work)
     require(not from_cavern or (restore_dungeon and not from_hall and not magic),'wrong cavern checkpoint mode')
+    if from_subterrane:
+        require(restore_dungeon and not (from_chest or from_tripwire or from_cavern or from_hall or magic or camp is not None),
+                'wrong Subterrane checkpoint mode')
+        cmd.append('--from-subterrane')
+    require(not save_subterrane or subterrane,'saving requires Subterrane entry')
+    require(not subterrane or camp is not None,'missing camp route')
+    if heal_camp:
+        require(camp is not None,'healing requires camp route')
+        cmd.append('--heal-camp')
+    if camp is not None:
+        require(from_chest,'camp requires health chest checkpoint')
+        cmd.append('--save-subterrane' if save_subterrane else '--enter-subterrane' if subterrane else '--camp-walk')
+        env['REOBLIVION_CAMP_PATH']=json.dumps(camp)
     if from_chest:
         require(not from_tripwire and fire is None,'conflicting chest checkpoint')
         from_tripwire=True
@@ -153,7 +166,8 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
 def check_reopen(build,stored):
     revisions=sorted(build['saveProbe']['after'])
     probe=stored['probe']
-    chest=bool(build.get('fire',{}).get('save',{}).get('down'))
+    subterrane=bool(build.get('camp',{}).get('save',{}).get('down'))
+    chest=subterrane or bool(build.get('fire',{}).get('save',{}).get('down'))
     wire=chest or bool(build.get('tripwire',{}).get('save',{}).get('down'))
     patrol=wire or bool(build.get('sneak',{}).get('down'))
     cavern=patrol or bool(build.get('cavern',{}).get('save',{}).get('down'))
@@ -163,7 +177,7 @@ def check_reopen(build,stored):
     names={'autosave.ess','quicksave.ess','autosave.bak'}
     if gear:
         names.add('quicksave.bak')
-    require(revisions==([3,7] if chest else [3,6] if wire else [3,5] if patrol else [2,5] if cavern else [2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
+    require(revisions==([3,8] if subterrane else [3,7] if chest else [3,6] if wire else [3,5] if patrol else [2,5] if cavern else [2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
             probe['before']==probe['after'] and not probe['recovered'],'wrong persisted generations')
     require(stored['visible']==['autosave.ess','quicksave.ess'] and
             stored['stats']==dict(files=len(names),used=number(build['saveStats']['used']),writers=0),

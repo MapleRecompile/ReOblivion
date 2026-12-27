@@ -1,6 +1,6 @@
 // Checkpoint immediately after Baurus joins the party. No guest memory
 // writes: saving goes through the same F5 polling path as normal gameplay.
-export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,detour,cavern,sneak,magic}={}) {
+export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,detour,cavern,sneak,magic}={}) {
   const record={resumed,polls:0,frames:[]};
   if (gear && !loot) throw Error('gear requires captain search');
   if (loot && !follow) throw Error('captain search requires pit walk');
@@ -35,7 +35,7 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
     const {start,polls,frames}=record;
     const anchor=frames.find(row=>row.n===start+(resumed?0:4));
     if (n!==start+duration || polls!==(!resumed || check?.down || save?.down || detour?.record.save?.down || cavern?.record.save?.down || sneak?.tripwire?.record.save?.down || magic?.zombie?.record.save?.down?2:0) ||
-        !anchor || (restoreDungeon?(anchor.cg!==30 || (fromCavern?anchor.mq!==(fromTripwire?82:76):!(anchor.mq===52 || fromHall && anchor.mq===72))):
+        !anchor || (restoreDungeon?(anchor.cg!==30 || (fromSubterrane?anchor.mq!==82:fromCavern?anchor.mq!==(fromTripwire?82:76):!(anchor.mq===52 || fromHall && anchor.mq===72))):
           !restore && (anchor.cg!==19 || anchor.mq!==10 || anchor.open)) ||
         !anchor.menus.includes(1004) || anchor.menus.includes(1009))
       throw Error('invalid passage checkpoint '+JSON.stringify({n,start,polls,anchor}));

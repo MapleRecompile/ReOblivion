@@ -148,14 +148,14 @@ def save_summary(b):
                 bytes=slots(b)[True],rotated=True)
 
 
-def door_ranges(b,counts):
+def door_ranges(b,counts,*,section='cavern'):
     """First-use runs from key-down through HUD. No guest paths or payloads."""
     lock=json.loads((ROOT/'profiles'/PROFILE/'inputs.lock.json').read_bytes())
     expected=counts['keyToEntry']+counts['entryThroughHUD']
     require(number(b['pageReuse']['pageBytes'])==PAGE and expected>0,'invalid door page counts')
     seen=set()
     ranges=[]
-    for name,start,count in b['cavern']['doorRanges']:
+    for name,start,count in b[section]['doorRanges']:
         start,count=number(start),number(count)
         item=lock['files'].get(name)
         require(item and item['role']=='playerAssets' and 0<=start and 0<count<=expected and

@@ -106,3 +106,17 @@ test('seventh quicksave follows both the patrol autosave and sixth quicksave',()
   files['quicksave.bak']=save(9,'Imperial Substructure');
   assert.throws(check,/location/);
 });
+
+test('eighth quicksave changes only the current location to Imperial Subterrane',()=>{
+  const files={'autosave.bak':save(3),'quicksave.bak':save(10,'Natural Caverns'),
+    'quicksave.ess':save(11,'Imperial Subterrane'),'autosave.ess':save(8,'Natural Caverns')};
+  const check=()=>passageHeaders(files,plan,true,true,false,false,false,false,true);
+  assert.equal(check().verifiedHeaders,4);
+  files['quicksave.ess']=save(11,'Natural Caverns');
+  assert.throws(check,/location/);
+  files['quicksave.ess']=save(10,'Imperial Subterrane');
+  assert.throws(check,/progression/);
+  files['quicksave.ess']=save(11,'Imperial Subterrane');
+  files['quicksave.bak']=save(10,'Imperial Subterrane');
+  assert.throws(check,/location/);
+});

@@ -99,3 +99,14 @@ test('direct cavern Continue can finish the initial scene with no intervening ha
   target.clear(1,0x171814,1,0);
   assert.throws(()=>target.clear(1,0x121b1b,1,0),/unexpected frame/);
 });
+
+test('direct Subterrane Continue retires the initial fog without passing through the caverns',()=>{
+  let cell=0;
+  const {target}=mockDisplay({world:true,currentCell:()=>cell,fromSubterrane:true});
+  target.clear(1,0x121b1b,1,0);
+  cell=0x22288;
+  assert.throws(()=>target.clear(1,0x171814,1,0),/unexpected frame/);
+  target.clear(1,0x121b1b,1,0);
+  target.clear(1,0x131c1c,1,0);
+  assert.throws(()=>target.clear(1,0x121b1b,1,0),/unexpected frame/);
+});
