@@ -50,7 +50,7 @@ def write_tables(build,resume,folder):
     return path
 
 
-def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False):
+def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -62,6 +62,8 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
             cmd.append('--pit-combat')
         if loot:
             cmd.append('--pit-loot')
+        if gear:
+            cmd.append('--pit-gear')
     if scan:
         cmd.append('--scan-vtables')
     result=subprocess.run(cmd,cwd=ROOT,env=dict(os.environ,REOBLIVION_SAVE_PROBE=work),
@@ -326,19 +328,83 @@ def loot_summary(b):
     return result|dict(activate=activation,target='0x00032A15',container=container['n'])
 
 
-def finish(first,second,follow=False,combat=False,loot=False):
+def gear_sound(audio,start,end,signature):
+    """Check a single 1.0.228 PCM effect and its guest buffer lifetime."""
+    plays=[(i,row) for i,row in enumerate(audio)
+           if row['type']=='play' and start<=row['n']<end and
+           tuple(number(row[k]) for k in ('frames','active','peak'))==signature]
+    require(len(plays)==1,'missing or ambiguous gear effect')
+    i,play=plays[0]
+    require(play['loop'] is False and play['volume']>-10000 and play['offset']==0 and
+            (play['rate'],play['bits'],play['channels'])==(44100,16,1),'silent or late gear effect')
+    stop=next((e for e in audio[i+1:] if e['id']==play['id']),None)
+    require(stop and stop['type'] in ('stop','dispose') and stop.get('remainingFrames')==0 and
+            stop['n']>=play['n'],'interrupted gear effect')
+    return {k:number(play[k]) for k in ('n','frames','active','peak','offset')}|dict(
+        endedAt=stop['n'],remainingFrames=stop['remainingFrames'])
+
+
+def gear_summary(b):
+    """Require a real transfer from Renault and a newly worn weapon on return to the HUD."""
+    action=b['pitGear']
+    changes=action['changes']
+    take=[e for e in action['clicks'] if e['kind']=='take']
+    equip=[e for e in action['clicks'] if e['kind']=='equip']
+    require(changes and len(take)==1 and len(equip)==1 and take[0]['id']==32 and equip[0]['id']>=1001,
+            'missing Take All or inventory item click')
+    take,equip=take[0],equip[0]
+    form=number(equip['form'])
+    require(form in (0x47abf,0x66c44) and
+            changes[0]['n']<=take['n']<action.get('taken',0)<action.get('journal',0)<equip['n']<
+            action.get('equipped',0)<action.get('leave',0)<action.get('hud',0) and
+            all(a['n']<c['n'] for a,c in zip(changes,changes[1:])),'invalid gear interaction order')
+
+    def at(n):
+        return next(row for row in reversed(changes) if row['n']<=n)
+
+    def weapon(row):
+        items=[w for w in row['weapons'] if number(w['id'])==form]
+        require(len(items)==1,'missing weapon sample')
+        return items[0]
+
+    source=at(take['n'])
+    before,after=weapon(source),weapon(at(action['taken']))
+    require(1008 in source['menus'] and 18 in source['stages'] and before['source']==1 and
+            not before['count'] and not before['equipped'] and after['source']==0 and after['count']==1
+            and not after['equipped'],'weapon did not transfer from captain')
+    row=at(equip['n'])
+    require(row['ui']['active'] and row['ui']['visible']==2 and 1011 not in row['menus'] and
+            {20,22}.issubset(row['stages']) and not weapon(row)['equipped'],'inventory not ready')
+    last=changes[-1]
+    require(weapon(at(action['equipped']))['equipped'] and weapon(last)['equipped'] and
+            weapon(last)['count']==1 and last['ui']['mode']==1 and not last['ui']['top'] and
+            1008 not in last['menus'],'weapon not equipped on HUD')
+    return dict(form=f'0x{form:08X}',takeInput=take['n'],transferred=action['taken'],
+                journal=action['journal'],equipInput=equip['n'],equipped=action['equipped'],
+                returnedToHUD=action['hud'],playerCount=weapon(last)['count'],stages=last['stages'])
+
+
+def gear_audio(b,gear):
+    gate=b.get('playerResult',{}).get('gate') or b['gate']
+    return dict(takeAll=gear_sound(gate['audio'],gear['takeInput'],gear['journal'],(43705,42911,30512)),
+                bladeUp=gear_sound(gate['audio'],gear['equipInput'],gear['returnedToHUD'],(21377,20802,32768)))
+
+
+def finish(first,second,follow=False,combat=False,loot=False,gear=False):
     report=check(first,second)
     require(second['stop']['reason']=='player route collected','walk stopped')
     require(report['wasmSha256']==report['firstWasmSha256'],'build changed during run')
     walk=second['build']['passageWalk']
     require(report['waypoints']==10 and walk.get('up')==walk['reached'][-1]['n'] and
             walk['polls']>0 and walk['turn']<walk['down']<walk['up'],'walk incomplete')
-    require(report['first']['sampledFrames']==1096 and report['continued']['sampledFrames']==(1800 if loot else 1550 if follow else 1100),
+    expected=2250 if gear else 1800 if loot else 1550 if follow else 1100
+    require(report['first']['sampledFrames']==1096 and report['continued']['sampledFrames']==expected,
             'truncated passage trace')
     require([s['cg'] for s in report['continued']['stages']][:5]==[19,20,22,23,24],
             'missing ambush')
     require(report['continued']['oneShotsSinceAmbush']>0,'missing ambush audio')
     report['releasedAt']=walk['up']
+    require(not gear or loot,'gear requires loot')
     require(not loot or combat,'loot requires combat')
     require(not combat or follow,'combat requires a pit walk')
     if follow:
@@ -349,6 +415,9 @@ def finish(first,second,follow=False,combat=False,loot=False):
             report['combat']=combat_summary(second['build'])
         if loot:
             report['loot']=loot_summary(second['build'])
+        if gear:
+            report['gear']=gear_summary(second['build'])
+            report['gearAudio']=gear_audio(second['build'],report['gear'])
     return report
 
 
@@ -359,10 +428,12 @@ if __name__=='__main__':
     cli.add_argument('--follow-ambush',action='store_true',help='descend to Baurus after the first ambush')
     cli.add_argument('--pit-combat',action='store_true',help='follow Baurus and respond to the rat ambush')
     cli.add_argument('--pit-loot',action='store_true',help='check rat deaths and search the captain')
+    cli.add_argument('--pit-gear',action='store_true',help='take and equip a weapon from the captain')
     cli.add_argument('--cache-checkpoint',action='store_true',
                      help='reuse the private New Game checkpoint for this Wasm in build/passage-cache')
     args=cli.parse_args()
-    combat=args.pit_combat or args.pit_loot
+    loot=args.pit_loot or args.pit_gear
+    combat=args.pit_combat or loot
     follow=args.follow_ambush or combat
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
     with TemporaryDirectory(prefix='reoblivion-passage-') as work:
@@ -378,14 +449,16 @@ if __name__=='__main__':
         else:
             first=start()
         require(first['stop']['reason']=='player route collected','first route stopped')
-        second=run(work,True,directory,args.scan_vtables,follow,combat,args.pit_loot)
-        report=finish(first,second,follow,combat,args.pit_loot)
+        second=run(work,True,directory,args.scan_vtables,follow,combat,loot,args.pit_gear)
+        report=finish(first,second,follow,combat,loot,args.pit_gear)
         if args.cache_checkpoint:
             report['reusedCheckpoint']=reused
         report['reopened']=reopen(work,second)
         if args.report:
             name='passage-pit-local.json' if follow else 'passage-local.json'
-            if args.pit_loot:
+            if args.pit_gear:
+                name='passage-gear-local.json'
+            elif args.pit_loot:
                 name='passage-loot-local.json'
             elif args.pit_combat:
                 name='passage-combat-local.json'

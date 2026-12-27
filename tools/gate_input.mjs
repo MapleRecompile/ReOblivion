@@ -43,7 +43,7 @@ export function checkRetreat(stages,party,back) {
 // Watch the other prisoner and the tutorial quest separately from MQ01.
 export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk}={}) {
   const resumed=passage && !dialogue;
-  const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot):null;
+  const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -136,6 +136,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       checkpoint.present(rt,n,{cg,mq,open:doorOpenBit(rt,door),player:[x,y,z],menus});
       walk?.present(rt,n,{x,y,z,yaw,menus},party.at(-1));
       const live=walk?.loot?.present(rt,n,{cg,mq,main,x,y,z,yaw,pitch,menus,cursor},walk.combat.record);
+      walk?.gear?.present(rt,n,{menus,main,cursor},walk.loot.record);
       walk?.combat?.present(rt,n,{cg,mq,x,y,z,yaw,menus,cursor},live?{rats:live}:party.at(-1),!!walk.loot);
       return;
     }
