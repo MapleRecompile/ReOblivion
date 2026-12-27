@@ -1040,6 +1040,37 @@ def actor_values(image,graph,ins):
             graph.add(r,'actor-values',0x10f547)
 
 
+def distance_scale(image,graph,ins):
+    # The x87 store between CMP and JA preserves the integer flags. The
+    # table indexes the unsigned difference of the node byte and two.
+    require([ins(r) for r in (0x990ea,0x990f1,0x990f4,0x990f7,0x990fb,0x990fd)]==[
+        ('movzx','eax, byte ptr [esi + 0x290]'),('add','eax, -2'),('cmp','eax, 5'),
+        ('fstp','dword ptr [esp + 0x14]'),('ja','0x499155'),
+        ('jmp','dword ptr [eax*4 + 0x4993f8]')],'bad distance scale guard')
+    table=0x993f8
+    targets=[0x99128,0x99136,0x99155,0x99155,0x99120,0x99104]
+    require(not any(graph.sizes[table:table+24]) and
+            [word(image.data,table+i)-BASE for i in range(0,24,4)]==targets,
+            'bad distance scale table')
+    # Cases 2 and 3 join at FDIVR. Case 6 already has a zero on the
+    # floating-point stack and joins after it, at the distance calculation.
+    old,end=0x99155,0x9919e
+    branches=[(m,arg) for _,_,m,arg in image.md.disasm_lite(
+        image.data[0x99120:old],0x499120) if m=='jmp']
+    require(old in graph.known and not any(graph.leaders[old+1:end]) and
+            branches==[('jmp','0x499165'),('jmp','0x499161'),('jmp','0x499161')] and
+            [ins(r) for r in (old,0x9915b,0x99161,0x99165,0x9919c)]==[
+        ('fld','dword ptr [0xad9bcc]'),('fmul','dword ptr [0xab3688]'),
+        ('fdivr','dword ptr [esp + 0x30]'),('fld','dword ptr [esp + 0x14]'),
+        ('jp','0x4991a6')],'bad distance scale joins')
+    graph.known.remove(old)
+    graph.sizes[old:end]=bytes(end-old)
+    graph.leaders[old]=0
+    graph.sizes[table:table+24]=bytes([TABLE])*24
+    for r in sorted(set(targets)):
+        graph.add(r,'distance-scale',0x990fd)
+
+
 def target_parameters(image,graph,ins):
     # A nonvolatile save after JA leaves the guarded index intact. Unlike
     # timed_offsets there is no byte remap. Two pairs share an entry.
@@ -1498,6 +1529,10 @@ def extend(image,mapping,seeds):
         if seed['kind']=='actor-values':
             require(seed['sourceRva']=='0x0010F547','unexpected actor value switch')
             actor_values(image,g,original_instructions(image,starts,mapping))
+            continue
+        if seed['kind']=='distance-scale':
+            require(seed['sourceRva']=='0x000990FD','unexpected distance scale switch')
+            distance_scale(image,g,original_instructions(image,starts,mapping))
             continue
         if seed['kind']=='target-parameters':
             require(seed['sourceRva']=='0x0046BAE8','unexpected target parameter switch')
@@ -1980,6 +2015,11 @@ def refine(src,dest,post=False,*,baseline=False):
         shared=[(r,kind) for r,_,kind,_ in blocks if 0x17bd55<=r<0x17bd6a]
         require(shared==[(0x17bd55,'fallthrough'),(0x17bd58,'return')],'bad menu epilogue split')
         replaced.add(0x17bd55)
+    if any(s['kind']=='distance-scale' for s in seeds):
+        shared=[(r,kind) for r,_,kind,_ in blocks if 0x99155<=r<0x9919e]
+        require(shared==[(0x99155,'fallthrough'),(0x99161,'fallthrough'),(0x99165,'branch')],
+                'bad distance scale split')
+        replaced.add(0x99155)
     if any(s['kind']=='mesh-variants' for s in seeds):
         shared=[(r,kind) for r,_,kind,_ in blocks if 0x14b0a1<=r<0x14b0ad]
         require(shared==[(0x14b0a1,'fallthrough'),(0x14b0a5,'branch')],'bad mesh join split')

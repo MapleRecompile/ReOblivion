@@ -1835,5 +1835,10 @@
     "kind": "scene-delta",
     "sourceRva": "0x0046B761",
     "evidence": "The startup store at 0040E4C2 supplies the optional cdecl time callback. The scene caller pushes 1, cleans the argument and consumes ST(0) at +0xE0. A missing callback supplies zero."
+  },
+  {
+    "kind": "distance-scale",
+    "sourceRva": "0x000990FD",
+    "evidence": "Node selector +0x290 ranges from 2 to 7. FSTP leaves CMP flags intact. Three jumps enter the old default block at 00499161 or 00499165 depending on the x87 stack."
   }
 ]

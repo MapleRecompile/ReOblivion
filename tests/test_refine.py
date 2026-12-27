@@ -4024,6 +4024,35 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_distance_scale(self):
+        from tools.export.refine import distance_scale
+        image,_,_=pe.load()
+        spans=[(0x990b4,0x990fd),(0x990fd,0x99104),(0x99155,0x9919e)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        targets=[]
+        graph=SimpleNamespace(sizes=bytearray(0x99410),leaders=bytearray(0x99410),
+                              known={0x99155},add=lambda r,*_:targets.append(r))
+        def verify(im):
+            distance_scale(im,graph,original_instructions(im,starts,mapping))
+        for at in (0x990ed,0x990f3,0x990f6,0x990f7,0x990fb,0x99100,0x99127,
+                   0x99135,0x99154,0x99164,0x99168,0x993fc,0x9940c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        graph.leaders[0x99164]=1
+        with self.assertRaises(ValueError):
+            verify(image)
+        self.assertFalse(targets)
+        graph.leaders[0x99164]=0
+        verify(image)
+        self.assertEqual(targets,[0x99104,0x99120,0x99128,0x99136,0x99155])
+        self.assertFalse(graph.known)
+        with self.assertRaises(ValueError):
+            verify(image)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_family_rejects_wrong_parent_fence_and_grass_dispatch(self):
         from tools.analyze.renderer import shader_family
         image, _, _ = pe.load()
