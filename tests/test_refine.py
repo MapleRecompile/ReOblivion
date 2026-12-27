@@ -2737,6 +2737,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_geometry_release(self):
+        from tools.analyze.nif import geometry_release
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='geometry-release')
+        spans=[(0x3455c0,0x3455e0),(0x345812,0x345835)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return geometry_release(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3455a0])
+        for at in (0x3455c1,0x3455d2,0x3455de,0x345814,0x34582e,0x345831,0x63f8a4,
+                   0x3455a7,0x3455aa,0x3455b1,0x3455b4,0x3455ba):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()

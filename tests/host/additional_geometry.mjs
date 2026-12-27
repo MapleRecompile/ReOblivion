@@ -1,6 +1,6 @@
 // Read extra geometry stream descriptors via the actual NiStream factory.
 import assert from 'node:assert/strict';
-import {obj,src,dest,nif,stream,v,bytes,get,put,invoke,slot,allocations} from './stream_fixture.mjs';
+import {obj,src,dest,nif,stream,v,bytes,get,put,invoke,slot,allocations,releases} from './stream_fixture.mjs';
 
 invoke(stream,0x811150,0);
 for (const count of [0,2]) {
@@ -41,3 +41,16 @@ for (const count of [0,2]) {
     assert.equal(get(p),0xcdcdcdcd);
 }
 console.log('additional geometry factory, empty and two packed stream descriptor round trips passed');
+
+const block=dest+1024,stored=block+128,other=stored+128;
+allocations.push([block,16]);
+assert.equal(slot(obj,20),block);
+assert.deepEqual([get(block),get(block+4),get(block+8),bytes[block+12]],[0xa3f898,0,0,0]);
+for (const owned of [0,1]) for (const explicit of [0,other]) {
+  put(block+8,stored);
+  bytes[block+12]=owned;
+  releases.push(explicit || (owned?stored:0));
+  slot(block,3,explicit);
+  assert.deepEqual(releases,[]);
+}
+console.log('additional geometry block allocation and explicit/owned/borrowed releases passed');

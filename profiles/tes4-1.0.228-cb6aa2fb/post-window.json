@@ -1955,5 +1955,10 @@
     "kind": "triangle-ray",
     "sourceRva": "0x004064D4",
     "evidence": "After the actor transition, the collector at 008064B0 calls slot 5 of the triangle initialized at 00795DAA. The ray direction is normalized and tested against the face normal before entering 008066C0."
+  },
+  {
+    "kind": "geometry-release",
+    "sourceRva": "0x0034582C",
+    "evidence": "NiAdditionalGeometryData removes an owned block through the fourth slot of the 16-byte object created by 007455C0. An explicit pointer overrides the ownership fallback. The owner itself is freed by the caller."
   }
 ]

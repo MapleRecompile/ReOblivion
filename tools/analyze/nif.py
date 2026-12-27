@@ -2147,3 +2147,21 @@ def transform_range(image,row,ins):
                 ('mov','dword ptr [ebp], 0'),('ret','8'),('ret','8')],'bad transform range keys')
     stream_slots(image,ins,{0x376430:'NiTransformInterpolator'},19)
     return stream_slots(image,ins,{0x376190:'NiTransformInterpolator'},32)
+
+
+def geometry_release(image,row,ins):
+    require(int(row['sourceRva'],16)==0x34582c and
+            [ins(p) for p in (0x3455c0,0x3455c2,0x3455d0,0x3455d9,0x3455dc,0x345812,0x345815,
+                              0x345818,0x345827,0x345829,0x34582a,0x34582c,0x34582f,0x345830)]==[
+        ('push','0x10'),('call','0x401ea0'),('mov','dword ptr [eax], 0xa3f898'),
+        ('mov','dword ptr [eax + 8], ecx'),('mov','byte ptr [eax + 0xc], cl'),
+        ('mov','ecx, dword ptr [esi + 0x20]'),('mov','edi, dword ptr [ecx + ebp*4]'),
+        ('xor','ebx, ebx'),('mov','edx, dword ptr [edi]'),('push','ebx'),('mov','ecx, edi'),
+        ('call','dword ptr [edx + 0xc]'),('push','edi'),('call','0x401ec0')] and
+        word(image.data,0x63f8a4)==0x7455a0,'bad additional geometry release')
+    ops=[(op,arg) for _,_,op,arg in image.md.disasm_lite(image.data[0x3455a0:0x3455bc],0x7455a0)]
+    require(ops==[('mov','eax, dword ptr [esp + 4]'),('test','eax, eax'),('jne','0x7455b2'),
+        ('mov','dl, byte ptr [ecx + 0xc]'),('test','dl, dl'),('je','0x7455b2'),
+        ('mov','eax, dword ptr [ecx + 8]'),('push','eax'),('call','0x401ec0'),('pop','ecx'),
+        ('ret','4')],'bad geometry block ownership')
+    return [0x3455a0]
