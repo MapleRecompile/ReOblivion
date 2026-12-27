@@ -190,3 +190,5 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs bui
 设置本机 `REOBLIVION_IMAGE` 后运行 `.venv/bin/python -m tools.trace_passage --follow-ambush --report`。首轮保留原来的快速存档测试。Continue 走完 10 个路点后，在阶段 28 等到 Baurus 可见，第二次按住 W，沿坑底楼梯再走 4 个路点。收集至第 1,550 帧。核对下楼高度、Baurus 距离跨过 800、CharacterGen 进入 29、MQ01 进入 24 和 28，以及两只老鼠的位置变化。这条路线不关闭新出现的任务提示框。
 
 [跨构建复跑](../reports/tes4-1.0.228-cb6aa2fb/passage-pit-cross-build-local.json)使用 414,555 块构建的档和 414,638 块构建的引擎。读档位置偏差 0.06895，三个存档文件共 1,945,528 B，独立只读重开通过。玩家在第 987 帧抵达坑底，主线第 1,026 帧推进到 28。此后停留在菜单 1011。
+
+[同构建验收](../reports/tes4-1.0.228-cb6aa2fb/passage-pit-local.json)在 414,638 块版本通过。第 1,050 帧开始第二段转向，第 1,082 帧读完警告资源，下一帧从零播放并补回迟到的 17,292 帧，释放时没有剩余帧。第 1,103 帧教学任务进入 29，第 1,118 帧抵达坑底，第 1,220 帧主线进入 28。新游戏、Continue 和独立重开存档库三项都通过，三份文件共 1,943,388 B。

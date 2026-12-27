@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from tools.trace_passage import capture_unmapped, check_reopen, finish
+from tools.trace_passage import capture_unmapped, check_reopen, finish, page_demand
 
 
 def pair():
@@ -42,10 +42,23 @@ def pair():
 
 
 class Passage(unittest.TestCase):
+    def test_demand_excludes_startup_and_tracks_overlapping_windows(self):
+        b=dict(presents=160,startPresent=10,passage=dict(frames=[dict(n=4),dict(n=104)]),
+               pageReuse=dict(pageBytes='0x10000',unique=234,firstUse=dict(
+                   baseline=4,pending={},intervals=[200]+[0]*49+[1]+[0]*39+[10]+[0]*58+[19])))
+        self.assertEqual(page_demand(b),dict(pageBytes=65536,processPages=234,samplePages=30,
+            peakPages=19,peakAt=104,peak60Pages=29,peak60Start=45,zeroDemandIntervals=97))
+        b['pageReuse']['firstUse']['pending']={'unflushed':1}
+        with self.assertRaisesRegex(ValueError,'page trace'):
+            page_demand(b)
+
     def test_pit_requires_motion_warning_and_stage_change(self):
         a,b=pair()
         build=b['build']
         build['passage']['frames'][-1]['n']=1550
+        for t in [a,b]:
+            t['build'].update(presents=2000,startPresent=100,pageReuse=dict(pageBytes=65536,
+                unique=100,firstUse=dict(intervals=[0]*1900,baseline=100,pending={})))
         gate=build['playerResult']['gate']
         gate['stages'].extend([dict(n=1000,cg=28,mq=10),dict(n=1250,cg=29,mq=10),
                                dict(n=1300,cg=29,mq=24),dict(n=1350,cg=29,mq=28)])

@@ -103,6 +103,30 @@ def slots(b):
     return sizes
 
 
+def page_demand(b):
+    """Logical first-use pages over the final presentation intervals, not HTTP traffic."""
+    reuse=b['pageReuse']
+    demand=reuse['firstUse']
+    intervals=demand['intervals']
+    frames=b['passage']['frames']
+    start=frames[0]['n']
+    length=frames[-1]['n']-start
+    require(number(reuse['pageBytes'])==65536 and not demand['pending'] and
+            len(intervals)==b['presents']-b['startPresent'] and
+            60<=length<=len(intervals) and all(type(p) is int and p>=0 for p in intervals) and
+            demand['baseline']+sum(intervals)==reuse['unique'],'invalid first-use page trace')
+    tail=intervals[-length:]
+    rolling=peak=sum(tail[:60])
+    first=0
+    for i in range(60,length):
+        rolling+=tail[i]-tail[i-60]
+        if rolling>peak:
+            first,peak=i-59,rolling
+    return dict(pageBytes=number(reuse['pageBytes']),processPages=reuse['unique'],samplePages=sum(tail),
+                peakPages=max(tail),peakAt=start+1+tail.index(max(tail)),
+                peak60Pages=peak,peak60Start=start+1+first,zeroDemandIntervals=tail.count(0))
+
+
 def phase(b):
     g=b.get('playerResult',{}).get('gate') or b['gate']
     frames=b['passage']['frames']
@@ -253,6 +277,8 @@ def finish(first,second,follow=False):
     report['releasedAt']=walk['up']
     if follow:
         report['pit']=pit_summary(second['build'])
+        report['first']['logicalDemand']=page_demand(first['build'])
+        report['continued']['logicalDemand']=page_demand(second['build'])
     return report
 
 
