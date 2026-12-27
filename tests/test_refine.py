@@ -3007,6 +3007,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_save_depth(self):
+        from tools.analyze.nif import save_depth
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='save-depth')
+        spans=[(0x302cdb,0x302d3f),(0x2cd209,0x2cd23c),(0x5ca610,0x5ca625)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return save_depth(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x302c70,0x302db0,0x372c60])
+        for at in (0x302cde,0x302d06,0x302d32,0x2cd20b,0x2cd211,0x63b050,0x63b054,
+                   0x63b0a4,0x636d0c,0x63b0a8,0x372c62,0x372c68,0x372c7d,0x372c8c):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()

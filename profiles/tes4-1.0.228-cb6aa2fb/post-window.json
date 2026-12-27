@@ -2025,5 +2025,10 @@
     "kind": "save-header",
     "sourceRva": "0x0005FC10",
     "evidence": "The save serializer passes the 12-byte TES4SAVEGAME signature to the stream callback at offset 8. The constructor binds 0042EB70, which adapts the caller-cleaned arguments to BSFile slot 15. The method adds only the bytes accepted by the buffered writer to the stream total."
+  },
+  {
+    "kind": "save-depth",
+    "sourceRva": "0x00302D30",
+    "evidence": "The save preview factory constructs NiDepthStencilBuffer, invokes inherited slot 21 and destroys the object if creation fails. Renderer slot 71 checks slot 1 against the CRT registered depth-buffer type before delegating to the D3D9 surface factory."
   }
 ]

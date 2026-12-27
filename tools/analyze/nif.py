@@ -2226,3 +2226,28 @@ def pose_counts(image,row,ins):
         require([(op,arg) for _,_,op,arg in ops]==[('mov','ax, '+value),('ret','')],
                 'bad pose count return')
     return [0x329610,0x37af90,0x387f50]
+
+
+def save_depth(image,row,ins):
+    table=0x63b050
+    require(int(row['sourceRva'],16)==0x302d30 and
+            [ins(p) for p in (0x302cdb,0x302ce1,0x302cff,0x302d04,0x302d22,0x302d23,
+                              0x302d30,0x302d33,0x302d35,0x302d3d,0x2cd209,0x2cd210,0x2cd237)]==[
+        ('cmp','dword ptr [edi + 4], 0xf'),('push','0x18'),('call','0x772b90'),
+        ('mov','dword ptr [esi], 0xa3b050'),('push','edi'),('mov','ecx, esi'),
+        ('call','dword ptr [edx + 0x54]'),('test','al, al'),('jne','0x702d52'),
+        ('call','dword ptr [eax]'),('call','dword ptr [eax + 4]'),('cmp','eax, 0xb48428'),
+        ('call','0x6d2af0')],'bad save depth factory')
+    require([word(image.data,table+4*i) for i in (0,1,21)]==[0x702db0,0x702c70,0x772c60] and
+            word(image.data,0x642050+84)==0x772c60 and word(image.data,0x636bf0+284)==0x6cd1f0 and
+            verify_ni_type(image,'NiDepthStencilBuffer',ins,0x5ca610,0x302c70)==0xb48428,
+            'bad save depth tables')
+    verify_destructor(image,0x302db0,0xa3b050)
+    require([(m,s) for _,_,m,s in image.md.disasm_lite(image.data[0x372c60:0x372c8e],0x772c60)]==[
+        ('mov','eax, dword ptr [ecx + 0x10]'),('test','eax, eax'),('jne','0x772c89'),
+        ('mov','eax, dword ptr [0xae8000]'),('test','eax, eax'),('je','0x772c89'),
+        ('mov','edx, dword ptr [eax]'),('push','esi'),('mov','esi, dword ptr [esp + 8]'),
+        ('push','esi'),('push','ecx'),('mov','ecx, eax'),('call','dword ptr [edx + 0x11c]'),
+        ('test','al, al'),('pop','esi'),('jne','0x772c89'),('ret','4'),('mov','al, 1'),
+        ('ret','4')],'bad save depth renderer call')
+    return [0x302c70,0x302db0,0x372c60]
