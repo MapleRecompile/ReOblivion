@@ -13,7 +13,7 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
   const save=dungeon?.save;
   if (restoreDungeon && (!resumed || follow || check || dungeon)) throw Error('invalid dungeon checkpoint mode');
   if (magic && !restoreDungeon) throw Error('magic walk requires dungeon checkpoint');
-  const duration=magic?650:restoreDungeon?100:save?2400:dungeon?2100:shaman?1500:breach?850:restore?100:gear?2250:loot?1800:follow?1550:1100;
+  const duration=magic?.zombie?2200:magic?650:restoreDungeon?100:save?2400:dungeon?2100:shaman?1500:breach?850:restore?100:gear?2250:loot?1800:follow?1550:1100;
   function begin(n) {
     if (record.start!==undefined || (n===0)!==resumed) throw Error('invalid passage start');
     record.start=n;

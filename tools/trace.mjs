@@ -130,6 +130,11 @@ const restoreDungeon=process.argv.includes('--restore-dungeon');
 const magic=process.argv.includes('--magic-walk')?(await import('./magic_input.mjs')).magicWalk():null;
 if (magic && !restoreDungeon) throw Error('--magic-walk requires --restore-dungeon');
 if (magic) build.magic=magic.record;
+if (process.argv.includes('--zombie-walk')) {
+  if (!magic) throw Error('--zombie-walk requires --magic-walk');
+  magic.zombie=(await import('./zombie_input.mjs')).zombieWalk();
+  build.zombie=magic.zombie.record;
+}
 const restoreGear=process.argv.includes('--restore-gear');
 if (restoreDungeon && (!passage || !resume || walk || restoreGear)) throw Error('expected passive dungeon Continue');
 const saveGear=process.argv.includes('--save-gear');

@@ -89,7 +89,8 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
         view.getUint32(r.esp+8,true)!==256) return;
     const keyboard=view.getUint32(r.esp+12,true);
     if (guest[keyboard+17]&128) {
-      if (magic) magic.record.polls++;
+      if (magic?.zombie && elapsed>650) magic.zombie.record.polls++;
+      else if (magic) magic.record.polls++;
       else if (breach) breach.observe();
       else if (walk) walk.observe();
       else keys.push(elapsed);
@@ -119,7 +120,9 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       if (!n) end=checkpoint.begin(0);
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
       if (magic && n>=100) {
-        magic.present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor});
+        const sample={x,y,z,yaw,pitch,main,cg,mq,menus,cursor};
+        if (magic.zombie && n>650) magic.zombie.present(rt,n,sample,magic.record);
+        else magic.present(rt,n,sample);
         if (n%50===0) progress?.({n,x,y,z,cg,mq,menus});
       }
       if (n===0 || n===25 || n===100) {

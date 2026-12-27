@@ -51,7 +51,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -60,12 +60,15 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     require(thief or not shaman,'shaman requires thief transfer')
     require(breach or not (thief or profile_container),'container trace requires breach walk')
     require(not breach or restore_gear,'breach walk requires restored gear')
+    require(not zombie or magic,'zombie walk requires magic tutorial')
     require(not magic or restore_dungeon,'magic walk requires dungeon restore')
     if restore_dungeon:
         require(resume and not any((restore_gear,save_gear,gear,loot,combat,follow)),'invalid dungeon restore')
         cmd.extend(['--trace-continue','--restore-dungeon'])
         if magic:
             cmd.append('--magic-walk')
+        if zombie:
+            cmd.append('--zombie-walk')
     elif restore_gear:
         require(resume and not save_gear,'invalid restore mode')
         cmd.extend(['--trace-continue','--restore-gear'])

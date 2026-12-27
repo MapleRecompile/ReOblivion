@@ -1,0 +1,169 @@
+{
+  "mode": "Node, simulated display, Imperial Substructure Continue, 1.0.228",
+  "sourceWasmSha256": "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
+  "wasmSha256": "466bc82f26a780da8f41d9a2637ee106846dbb7b02336cb438f8b002c7806b6c",
+  "quicksaveReadBytes": 679348,
+  "unchangedFiles": 4,
+  "sampledFrames": 2200,
+  "maxPositionDelta": 0.10066,
+  "state": {
+    "n": 100,
+    "id": "0x22ff6",
+    "back": "0x2485c",
+    "player": [
+      14.0132474899292,
+      383.44036865234375,
+      130.61068725585938
+    ],
+    "mq": 52,
+    "cg": 30,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52
+    ],
+    "kills": 2,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      }
+    ]
+  },
+  "audibleLoopStarts": 3,
+  "musicPackets": 77,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2212,
+    "samplePages": 112,
+    "peakPages": 6,
+    "peakAt": 390,
+    "peak60Pages": 21,
+    "peak60Start": 994,
+    "zeroDemandIntervals": 2138
+  },
+  "magic": {
+    "walkPolls": 216,
+    "cast": 279,
+    "castPolls": 3,
+    "effect": {
+      "n": 279,
+      "frames": 142450,
+      "active": 140542,
+      "peak": 31270,
+      "offset": 0,
+      "endedAt": 372,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 3237.97
+    },
+    "rat": "0x00038819",
+    "targetedAt": 340,
+    "attacks": [
+      339,
+      357,
+      375,
+      393,
+      411
+    ],
+    "killed": 426,
+    "dead": 495,
+    "kills": 3,
+    "finalPosition": [
+      717.3,
+      293.55,
+      130.01
+    ]
+  },
+  "zombie": {
+    "walkPolls": 648,
+    "zombie": "0x000491FC",
+    "targetedAt": 1030,
+    "attacks": [
+      1026,
+      1044,
+      1071,
+      1089,
+      1107,
+      1125,
+      1143,
+      1161
+    ],
+    "dying": 1168,
+    "dead": 1186,
+    "effect": {
+      "n": 1167,
+      "frames": 77440,
+      "active": 74467,
+      "peak": 31801,
+      "offset": 0,
+      "endedAt": 1182,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 1808.54
+    },
+    "killsBefore": 3,
+    "killsAfter": 4,
+    "finalPosition": [
+      -159.84,
+      3016.68,
+      -261.8
+    ]
+  },
+  "ramps": {
+    "top": 786,
+    "firstDescent": 939,
+    "tunnel": 1230,
+    "secondDescent": 1356,
+    "arrival": 1419
+  },
+  "reopened": {
+    "revisions": [
+      2,
+      3
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2649693,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}
