@@ -278,3 +278,27 @@ class PassageCache(unittest.TestCase):
                 dungeon_checkpoint(cache,copy,key,exit_key=True,sanctum=True)
             loaded=dungeon_checkpoint(cache,copy,key,exit_key=True)
             self.assertEqual(loaded['build']['amulet'],b['amulet'])
+
+    def test_sewer_slot_keeps_fourth_autosave(self):
+        from tools.passage_cache import dungeon_checkpoint
+        from tests.test_dungeon_save import checkpoint
+        with TemporaryDirectory() as tmp:
+            work,copy,cache=(Path(tmp)/name for name in ('work','copy','cache'))
+            work.mkdir()
+            copy.mkdir()
+            _,b=checkpoint()
+            key=b['wasmSha256']='f'*64
+            b['sewer']=b.pop('dungeon')
+            b['saveProbe'].update(before=[4,11],after=[5,12])
+            with closing(sqlite3.connect(work/'probe.sqlite')) as db:
+                db.execute('CREATE TABLE slots(revision INTEGER,data BLOB)')
+                db.executemany('INSERT INTO slots VALUES (?,?)',[(4,b'A'),(12,b'B')])
+                db.commit()
+            with self.assertRaisesRegex(ValueError,'incomplete'):
+                dungeon_checkpoint(cache,work,key,dict(build=b),sewer=True)
+            b['saveProbe']['after']=[4,12]
+            self.assertTrue(dungeon_checkpoint(cache,work,key,dict(build=b),sewer=True))
+            with self.assertRaisesRegex(ValueError,'conflicting'):
+                dungeon_checkpoint(cache,copy,key,exit_key=True,sewer=True)
+            loaded=dungeon_checkpoint(cache,copy,key,sewer=True)
+            self.assertEqual(loaded['build']['sewer'],b['sewer'])

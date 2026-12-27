@@ -158,3 +158,14 @@ test('fourth autosave follows the Sanctum entrance and precedes the exit key F5'
   files['autosave.bak']=save(8);
   assert.throws(()=>passageHeaders(files,plan,11,4),/location/);
 });
+
+test('Sewers F5 follows the last Sanctum quicksave without rotating autosave',()=>{
+  const files={'autosave.bak':save(8,'Natural Caverns'),'autosave.ess':save(14,'The Sanctum'),
+    'quicksave.bak':save(15,'The Sanctum'),'quicksave.ess':save(16,'Sewers')};
+  const check=()=>passageHeaders(files,plan,12,4);
+  assert.equal(check().verifiedHeaders,4);
+  files['quicksave.bak']=save(13,'The Sanctum');
+  assert.throws(check,/progression/);
+  files['quicksave.bak']=save(15,'Sewers');
+  assert.throws(check,/location/);
+});

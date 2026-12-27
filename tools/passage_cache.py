@@ -94,7 +94,7 @@ def gear_checkpoint(folder,work,wasm,verified=None):
 # Private directory, trace section containing the F5 samples, quicksave
 # generation. Later saves may include a trace of an earlier section.
 DUNGEON_SAVES=(
-    ('exit_key','amulet',11), ('sanctum','sanctum',10), ('sign','ambush',9), ('subterrane','camp',8),
+    ('sewer','sewer',12), ('exit_key','amulet',11), ('sanctum','sanctum',10), ('sign','ambush',9), ('subterrane','camp',8),
     ('chest','fire',7), ('tripwire','tripwire',6), ('cavern','cavern',5),
     ('hall','zombie',4), ('dungeon','dungeon',3),
 )
@@ -105,16 +105,16 @@ def autosave_at(step):
     return 2+int(step>=6)+int(step>=11)
 
 
-def dungeon_slot(*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False,sanctum=False,exit_key=False):
-    flags=dict(hall=hall,cavern=cavern,tripwire=tripwire,chest=chest,subterrane=subterrane,sign=sign,sanctum=sanctum,exit_key=exit_key,dungeon=True)
+def dungeon_slot(*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False,sanctum=False,exit_key=False,sewer=False):
+    flags=dict(hall=hall,cavern=cavern,tripwire=tripwire,chest=chest,subterrane=subterrane,sign=sign,sanctum=sanctum,exit_key=exit_key,sewer=sewer,dungeon=True)
     return next(slot for slot in DUNGEON_SAVES if flags[slot[0]])
 
 
-def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False,sanctum=False,exit_key=False):
+def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False,sanctum=False,exit_key=False,sewer=False):
     """Keep each underground F5 under its producing Wasm digest, even across AOT fixes."""
-    require(sum((hall,cavern,tripwire,chest,subterrane,sign,sanctum,exit_key))<=1,'conflicting dungeon checkpoints')
+    require(sum((hall,cavern,tripwire,chest,subterrane,sign,sanctum,exit_key,sewer))<=1,'conflicting dungeon checkpoints')
     name,part,step=dungeon_slot(hall=hall,cavern=cavern,tripwire=tripwire,chest=chest,
-                                subterrane=subterrane,sign=sign,sanctum=sanctum,exit_key=exit_key)
+                                subterrane=subterrane,sign=sign,sanctum=sanctum,exit_key=exit_key,sewer=sewer)
     auto=autosave_at(step)
     require(len(key)==64 and all(c in '0123456789abcdef' for c in key),'invalid source Wasm digest')
     parent=folder/key
