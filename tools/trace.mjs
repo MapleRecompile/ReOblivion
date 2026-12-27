@@ -138,8 +138,9 @@ if (fromCavern && (!restoreDungeon || fromHall || process.argv.includes('--magic
 if (fromHall && (!restoreDungeon || process.argv.includes('--magic-walk'))) throw Error('expected lower hall Continue');
 const sneakPath=process.argv.includes('--sneak-walk')?JSON.parse(process.env.REOBLIVION_SNEAK_PATH):null;
 const sneak=sneakPath?(await import('./sneak_input.mjs')).sneakWalk(sneakPath.slice(0,10)):null;
-const detour=process.argv.includes('--fire-walk')?
-  (await import('./fire_input.mjs')).fireWalk(JSON.parse(process.env.REOBLIVION_FIRE_PATH)):null;
+const pushLogs=process.argv.includes('--push-logs');
+const detour=pushLogs || process.argv.includes('--fire-walk')?
+  (await import('./fire_input.mjs')).fireWalk(JSON.parse(process.env.REOBLIVION_FIRE_PATH),pushLogs):null;
 if (detour && !fromTripwire) throw Error('fire walk requires --from-tripwire');
 if (detour) build.fire=detour.record;
 const saveTripwire=process.argv.includes('--save-tripwire');

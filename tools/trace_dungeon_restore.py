@@ -38,11 +38,12 @@ def patrol_rotations(before,b,swap):
 
 
 def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False,
-                    save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False):
+                    save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
             number(b['quest']['activeForm'])==0x1e723,'dungeon Continue incomplete')
+    require(not push_logs or fire,'missing fire route')
     require(not fire or from_tripwire,'invalid fire restore mode')
     if from_tripwire:
         require(not (from_cavern or sneak or save_cavern),'incompatible cavern checkpoint')
@@ -74,7 +75,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     expected=before['tripwire' if from_tripwire else 'cavern' if from_cavern else 'zombie' if from_hall else 'dungeon']['save']['samples'][0]
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
-    duration=1050 if fire else 4650 if save_tripwire or save_cavern else 4500 if tripwire or cavern else 1100 if sneak else 4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
+    duration=2100 if push_logs else 1050 if fire else 4650 if save_tripwire or save_cavern else 4500 if tripwire or cavern else 1100 if sneak else 4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
     require([r['n'] for r in rows]==[0,25,100] and
             [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=82 if from_tripwire else 76 if from_cavern else expected['mq'] if from_hall else 52)]
             and b['passage']['frames'][-1]['n']==duration,'missing dungeon observations')

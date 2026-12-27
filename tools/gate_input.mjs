@@ -54,11 +54,11 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
   let elapsed=0,door,prisoner,marker,tutorial,main;
   const back={polls:0};
   // This route and its menu/quest addresses target 1.0.228 only.
-  const soundProfile={lateVoiceReturnVA:0x6962ae,traceEnds:!!walk?.route.follow || !!breach || !!magic || !!cavern || !!sneak,emit(event) {
+  const soundProfile={lateVoiceReturnVA:0x6962ae,traceEnds:!!walk?.route.follow || !!breach || !!magic || !!cavern || !!sneak || !!detour,emit(event) {
     const {type,id,channels,bits,rate,frequency,volume,loop,offset,pcm}=event;
     if (type==='update') {send?.(event);return;}
     const row={n:elapsed,type,id};
-    if (breach || magic || cavern || sneak) row.ms=performance.now();
+    if (breach || magic || cavern || sneak || detour) row.ms=performance.now();
     if (event.remainingFrames!==undefined) row.remainingFrames=event.remainingFrames;
     if (pcm) {
       let peak=0,active=0;
@@ -81,13 +81,14 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     audio.push(row);
     send?.(event);
   }};
-  if (magic || cavern || sneak) soundProfile.onNaturalEnd=id=>{
+  if (magic || cavern || sneak || detour) soundProfile.onNaturalEnd=id=>{
     audio.push({n:elapsed,type:'ended',id,ms:performance.now(),remainingFrames:0});
   };
   function observe({guest,view},r) {
     if ((!resumed && elapsed<72) || !r.handled || r.eax!==0 || !r.symbol?.endsWith('.GetDeviceState') ||
         view.getUint32(r.esp+8,true)!==256) return;
     const keyboard=view.getUint32(r.esp+12,true);
+    if (detour?.record.logs && guest[keyboard+57]&128) detour.record.logs.space.push(elapsed);
     if (guest[keyboard+17]&128) {
       if (detour) detour.record.polls++;
       else if (sneak?.tripwire && elapsed>sneak.duration) sneak.tripwire.record.polls++;
@@ -128,7 +129,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       if (detour && n>=100) {
         detour.present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus});
         if (n%50===0) progress?.({n,x,y,z,cg,mq,menus,node:detour.record.reached.at(-1)?.node,
-          fire:detour.record.trail.at(-1)?.fire});
+          fire:detour.record.trail.at(-1)?.fire,logs:detour.record.logs?.changes.at(-1)});
       }
       if (sneak && n>=100) {
         const section=n>sneak.duration?sneak.tripwire:sneak;

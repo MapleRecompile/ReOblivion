@@ -1,10 +1,14 @@
 import {cellReference} from './player_items.mjs';
 import {scriptState} from './tripwire_input.mjs';
+import {activationTarget} from './inventory_input.mjs';
 
-export function fireWalk(path) {
-  if (path.length!==7 || path[0][0]!==11 || path.at(-1)[0]!==65 ||
+export function fireWalk(path,push=false) {
+  if (path.length!==(push?15:7) || path[0][0]!==11 || path[6][0]!==65 ||
+      (push && (path[8][0]!==69 || path.at(-1)[0]!==79)) ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('invalid fire path');
-  const record={trail:[],keys:[],reached:[],polls:0},duration=1050;
+  const record={trail:[],keys:[],reached:[],polls:0},duration=push?2100:1050;
+  const log=push?record.logs={changes:[],space:[],aim:[],positions:[]}:null;
+  let last;
   let walking=false;
   function present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus}) {
     const word=p=>rt.view.getUint32(p,true);
@@ -22,12 +26,46 @@ export function fireWalk(path) {
       record.keys.push([n,down]);
       rt.receiveInput({type:down?'keydown':'keyup',code:'KeyW'});
     }
+    if (log) {
+      const dust=cellReference(rt,0x1760f1);
+      const runners=[0x3b518,0x3b51a].map(i=>cellReference(rt,i));
+      if (!dust || !runners.every(Boolean)) throw Error('missing log chain');
+      const state={rolling,destroyed:!!(word(logs+8)&0x2000),dust:scriptState(rt,dust,0x6033d),
+        run:scriptState(rt,runners[0],0x51d73),dead:runners.map(p=>word(p+0xb0))};
+      const label=JSON.stringify(state);
+      if (last!==label) {
+        last=label;
+        log.changes.push({n,...state,kills:word(player+0x66c)});
+      }
+      if (n%10===0) log.positions.push({n,actors:runners.map(p=>[44,48,52].map(i=>Math.round(rt.view.getFloat32(p+i,true))))});
+      if (n===log.down+2) {
+        log.up=n;
+        rt.receiveInput({type:'keyup',code:'Space'});
+      }
+    }
     if (!hud || dead || id!==0x380bd || n>=duration-50) return walk(false);
     if (n%3) return;
     let goal=path[record.reached.length+1];
     if (goal && Math.hypot(goal[1]-x,goal[2]-y)<32 && Math.abs(goal[3]-z)<65) {
       record.reached.push({n,node:goal[0]});
       goal=path[record.reached.length+1];
+    }
+    if (log && record.reached.at(-1)?.node===69 && rolling!==2) {
+      if (log.down) return walk(false);
+      const range=Math.hypot(3640-x,1253-y),angle=Math.atan2(3640-x,1253-y)-yaw;
+      const dx=Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*500);
+      const dy=Math.round((Math.atan2(z+102+255,range)-pitch)*500);
+      const target=activationTarget(rt);
+      log.aim.push({n,range,yaw,pitch,target:target && word(target+12)});
+      if (target===logs && range<145 && n<duration-60) {
+        walk(false);
+        log.down=n;
+        rt.receiveInput({type:'keydown',code:'Space'});
+      } else {
+        if (dx || dy) rt.receiveInput({type:'mousemove',dx,dy});
+        walk(range>80 && Math.abs(dx)<100);
+      }
+      return;
     }
     if (!goal) return walk(false);
     const angle=Math.atan2(goal[1]-x,goal[2]-y)-yaw;

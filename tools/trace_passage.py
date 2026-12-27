@@ -51,7 +51,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -66,9 +66,10 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
         require(restore_dungeon and not (from_cavern or from_hall or magic or sneak),
                 'wrong tripwire checkpoint mode')
         cmd.append('--from-tripwire')
+    require(not push_logs or fire is not None,'logs require fire detour')
     if fire is not None:
         require(from_tripwire,'fire walk requires tripwire checkpoint')
-        cmd.append('--fire-walk')
+        cmd.append('--push-logs' if push_logs else '--fire-walk')
         env['REOBLIVION_FIRE_PATH']=json.dumps(fire)
     if tripwire or save_tripwire:
         require(sneak is not None,'tripwire requires patrol approach')

@@ -21,3 +21,26 @@ class FireDetour(unittest.TestCase):
         for change in [dict(polls=499),dict(reached=leg['reached'][:1]),dict(keys=[[100,True]])]:
             with self.subTest(change=change),self.assertRaises(ValueError):
                 crossing(dict(leg,**change),path)
+
+    def test_log_activation_requires_crosshair_dust_and_completed_effects(self):
+        from tools.trace_fire import log_summary
+        changes=[dict(n=n,rolling=r,destroyed=bool(r),dust=d,run=a,dead=dead,kills=14)
+                 for n,r,d,a,dead in [(100,0,0,0,[0,0]),(501,1,0,0,[0,0]),(511,1,2,0,[0,0]),
+                                   (521,1,3,1,[0,0]),(530,1,3,1,[1,1]),(560,1,3,1,[2,2]),(610,2,3,1,[2,2])]]
+        log=dict(down=500,up=502,space=[500,501],changes=changes,
+                 aim=[dict(n=500,target=0x3b49e,range=124)],
+                 positions=[dict(n=i,actors=[[i,0,0],[i,2,0]]) for i in (100,540)])
+        leg=dict(logs=log,trail=changes,reached=[{}]*7+[dict(n=499),dict(n=698)])
+        play=dict(type='play',id=1,n=504,loop=False,volume=-500,channels=1,offset=0,
+                  rate=44100,bits=16,frames=253873,peak=32768,active=248221)
+        audio=[play,dict(play,id=2,n=530,frames=43903,peak=32616,active=43863),
+               dict(type='ended',id=2,n=550,remainingFrames=0),dict(type='ended',id=1,n=609,remainingFrames=0)]
+        build=dict(fire=leg,playerResult=dict(gate=dict(audio=audio)))
+        self.assertEqual(log_summary(build)['completedOneShots'],2)
+        for obj,key,value in [(log,'space',[500]),(log['aim'][0],'target',0x51d72),(changes[2],'dust',0),
+                              (changes[1],'destroyed',False),(audio[2],'remainingFrames',5),(changes[-1],'kills',15)]:
+            old=obj[key]
+            obj[key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                log_summary(build)
+            obj[key]=old
