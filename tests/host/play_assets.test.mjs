@@ -37,3 +37,12 @@ test('local play rejects bad ranges before fetch and does not cache failed pages
   assert.equal(count,3);
   assert.deepEqual(src.stats(),{received:65536,hits:0,pages:1});
 });
+
+test('play pages are isolated by mount version and keep legacy requests unversioned',async()=>{
+  const reads=[];
+  const read=async url=>{reads.push(url);return response(0);};
+  const a='a'.repeat(64),b='b'.repeat(64);
+  for (const version of [undefined,a,b]) await assets(files,read,2,version).readAt(path,0,4);
+  assert.deepEqual(reads,['/asset/0/0','/asset/'+a+'/0/0','/asset/'+b+'/0/0']);
+  for (const bad of [null,{},'../',a+'/0',a.slice(1)]) assert.throws(()=>assets(files,read,2,bad),/version/);
+});

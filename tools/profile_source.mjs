@@ -47,5 +47,8 @@ export async function imageProfile(path,{onRead,layers=[]}={}) {
       } finally { await file.close(); }
     }
   };
-  return {mount:mountReadOnly([{id:'base',source},...layers],1)};
+  // Identify the ordered base page namespace without disclosing file
+  // identity or physical offsets to the browser. Overlays are not cached here.
+  const assetVersion=createHash('sha256').update(JSON.stringify([identity,source.files,65536])).digest('hex');
+  return {mount:mountReadOnly([{id:'base',source},...layers],1),assetVersion};
 }

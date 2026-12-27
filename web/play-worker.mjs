@@ -16,14 +16,14 @@ let runtime;
 const yieldTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
 async function run(canvas,graphics,device) {
   status('正在载入 Wasm');
-  const [{files,layout,imports},response]=await Promise.all([
+  const [{files,layout,imports,assetVersion},response]=await Promise.all([
     fetch('/profile').then(r=>r.json()),fetch('/game.wasm')
   ]);
   if (!response.ok) throw Error(response.status===409?'构建正在更新，请稍后重试。若内存布局发生变化，请重启本机服务':'Wasm HTTP '+response.status);
   const wasmSha256=response.headers.get('X-ReOblivion-Wasm');
   const {instance}=await WebAssembly.instantiateStreaming(response,{});
   const w=instance.exports,plugin=testPlugin();
-  const source=assets(files),metrics=playMetrics(performance.now());
+  const source=assets(files,fetch,2048,assetVersion),metrics=playMetrics(performance.now());
   const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
   const pluginPlan=await previewPlugins(mount,[plugin.name,'Oblivion.esm']);
   const db=await openSaveStore('ReOblivion-local',JSON.stringify(['tes4-1.0.228-cb6aa2fb',pluginPlan.ordered.map(p=>[p.key,p.provider])]));

@@ -8,10 +8,10 @@ import {imageProfile} from './profile_source.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const profile=root+'profiles/tes4-1.0.228-cb6aa2fb/';
-const {mount}=await imageProfile(process.env.REOBLIVION_IMAGE??root+'../retro-gaming-site/game/oblivion.img');
+const {mount,assetVersion}=await imageProfile(process.env.REOBLIVION_IMAGE??root+'../retro-gaming-site/game/oblivion.img');
 const files=Object.values(JSON.parse(await readFile(profile+'inputs.lock.json')).files).filter(x=>x.role==='playerAssets');
 const {layout,acquire,capture}=await playBuild(root);
-const config=JSON.stringify({files,imports:JSON.parse(await readFile(profile+'imports.json')),layout});
+const config=JSON.stringify({files,assetVersion,imports:JSON.parse(await readFile(profile+'imports.json')),layout});
 const routes=new Map([
   ['/',[root+'web/play.html','text/html; charset=utf-8']],
   ['/vendor/d9wg.js',[root+'../v86/src/browser/glbridge/d3d9-webgpu/d3d9_shader_pipeline.js','text/javascript']]
@@ -48,21 +48,33 @@ const server=createServer(async(req,res)=>{
       const {file,size,sha}=verified;
       try {
         if (res.destroyed) return await file.close();
-        res.writeHead(200,{'Content-Type':'application/wasm','Content-Length':size,
-          'X-ReOblivion-Wasm':sha});
+        // Revalidate this stable URL against the just-verified build, even
+        // when the browser still has the previous promotion in its cache.
+        const tag='"'+sha+'"';
+        res.setHeader('Cache-Control','private, no-cache');
+        res.setHeader('ETag',tag);
+        res.setHeader('X-ReOblivion-Wasm',sha);
+        if (req.headers['if-none-match']===tag) {
+          await file.close();
+          res.writeHead(304);
+          return res.end();
+        }
+        res.writeHead(200,{'Content-Type':'application/wasm','Content-Length':size});
         const stream=file.createReadStream({start:0});
         res.on('close',()=>stream.destroy());
         return stream.on('error',()=>res.destroy()).pipe(res);
       } catch (e) {await file.close();throw e;}
     }
     if (path==='/profile') {res.setHeader('Content-Type','application/json');return res.end(config);}
-    const match=/^\/asset\/(\d+)\/(\d+)$/.exec(path);
+    const match=/^\/asset\/(?:([a-f0-9]{64})\/)?(\d+)\/(\d+)$/.exec(path);
     if (match) {
-      const file=files[+match[1]],offset=Number(match[2])*65536;
+      if (match[1] && match[1]!==assetVersion) return error(409);
+      const file=files[+match[2]],offset=Number(match[3])*65536;
       if (!file || !Number.isSafeInteger(offset) || offset>=file.bytes) return error(416);
       const h=mount.open(file.path);
       try {
         const bytes=await mount.readAt(h,offset,Math.min(65536,file.bytes-offset));
+        if (match[1]) res.setHeader('Cache-Control','private, max-age=3600');
         res.setHeader('Content-Type','application/octet-stream');
         return res.end(bytes);
       } finally {mount.close(h);}

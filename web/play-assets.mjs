@@ -1,4 +1,7 @@
-export function assets(files,requestPage=fetch,capacity=2048) {
+export function assets(files,requestPage=fetch,capacity=2048,version) {
+  if (version!==undefined && (typeof version!=='string' || !/^[a-f0-9]{64}$/.test(version)))
+    throw TypeError('invalid asset version');
+  const base=version?'/asset/'+version+'/':'/asset/';
   if (!Number.isSafeInteger(capacity) || capacity<1) throw RangeError('invalid page cache capacity');
   const ids=new Map(files.map((row,i)=>[row.path,i])),cache=new Map();
   let received=0,hits=0;
@@ -11,7 +14,7 @@ export function assets(files,requestPage=fetch,capacity=2048) {
       cache.set(key,value);
       return value;
     }
-    const request=requestPage('/asset/'+key).then(async res=>{
+    const request=requestPage(base+key).then(async res=>{
       if (!res.ok) throw Error('asset '+key+' HTTP '+res.status);
       const bytes=new Uint8Array(await res.arrayBuffer());
       if (bytes.length!==Math.min(65536,files[id].bytes-index*65536)) throw Error('short page '+key);
