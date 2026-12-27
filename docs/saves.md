@@ -237,3 +237,13 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs bui
   --trace analysis/tes4-1.0.228-cb6aa2fb/passage-new-tables.json \
   --trace analysis/tes4-1.0.228-cb6aa2fb/passage-resume-tables.json
 ```
+
+### 装备后第二次 F5 与重启恢复
+
+运行 `.venv/bin/python -m tools.trace_passage --gear-roundtrip --report`。已设置原版镜像时，该命令依次执行新游戏、第一次 F5、Continue 到坑底、战斗、搜刮、装备、第二次 F5、独立进程 Continue 和最后的只读复核。可加 `--cache-checkpoint` 复用同一 Wasm 对应的第一个 F5。自动测试只使用独立的临时 SQLite 库，不读取浏览器中的玩家存档。
+
+[1.0.228 实测记录](../reports/tes4-1.0.228-cb6aa2fb/passage-gear-restore-local.json)复用了第一段检查点。第二段在恢复控制后的第 1,866 帧返回 HUD，第 1,886 帧按下 F5，第 1,888 帧松开。对应的场景呈现编号为 2,006。游戏先把旧快速档改名为 quicksave.bak，随后创建并写完新快速档。自动档与快速档均为第二代。另起进程核对四份文件的摘要、角色与等级、地点、主文件顺序和两种时钟的先后顺序，总计 2,612,476 字节。存档菜单仅有两个可见槽位。
+
+第三段从原版主菜单 Continue，完整读取 666,753 字节的快速档并关闭文件。游戏加载后第一帧的教学任务阶段为 29，与 F5 时一致。第 83 帧推进到 30，主线始终是 28。先前只观察第 120 帧的 HUD 会漏掉这次变化。验收要求场景首帧严格匹配，直到 HUD 都不能倒退或超过第二段在原地等待时观察到的阶段。
+
+HUD 可控时、再过 25 帧和 100 帧分别核对两把武器的归属、数量、装备实例、各项主线完成标志、两只老鼠的死亡状态和玩家击杀数。钢短剑仍为装备状态，武士刀在背包中，最大位置偏差 0.13922 个游戏单位。检查了 12 次非静音音效提交和 25 个音乐数据包。第三段没有改动四份文件。该结果覆盖 Node 模拟显示和本项目内的存档往返，未验证浏览器实绘、实际听感或 Windows 导回。

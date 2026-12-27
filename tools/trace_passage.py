@@ -50,11 +50,14 @@ def write_tables(build,resume,folder):
     return path
 
 
-def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False):
+def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
-    if resume:
+    if restore_gear:
+        require(resume and not save_gear,'invalid restore mode')
+        cmd.extend(['--trace-continue','--restore-gear'])
+    elif resume:
         cmd.extend(['--trace-continue','--walk-passage'])
         if follow:
             cmd.append('--follow-ambush')
@@ -64,6 +67,8 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
             cmd.append('--pit-loot')
         if gear:
             cmd.append('--pit-gear')
+        if save_gear:
+            cmd.append('--save-gear')
     if scan:
         cmd.append('--scan-vtables')
     result=subprocess.run(cmd,cwd=ROOT,env=dict(os.environ,REOBLIVION_SAVE_PROBE=work),
@@ -81,14 +86,18 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
 def check_reopen(build,stored):
     revisions=sorted(build['saveProbe']['after'])
     probe=stored['probe']
-    require(revisions==[1,2] and sorted(probe['before'])==revisions and
+    gear=bool(build.get('gearCheck',{}).get('down'))
+    names={'autosave.ess','quicksave.ess','autosave.bak'}
+    if gear:
+        names.add('quicksave.bak')
+    require(revisions==([2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
             probe['before']==probe['after'] and not probe['recovered'],'wrong persisted generations')
     require(stored['visible']==['autosave.ess','quicksave.ess'] and
-            stored['stats']==dict(files=3,used=number(build['saveStats']['used']),writers=0),
+            stored['stats']==dict(files=len(names),used=number(build['saveStats']['used']),writers=0),
             'wrong persisted save directory')
-    require(set(stored['digests'])=={'autosave.ess','quicksave.ess','autosave.bak'} and
+    require(set(stored['digests'])==names and
             stored['digests']==build['saveDigests'],'persisted save content mismatch')
-    return dict(revisions=revisions,verifiedFiles=3,visibleSlots=2,bytes=stored['stats']['used'])
+    return dict(revisions=revisions,verifiedFiles=len(names),visibleSlots=2,bytes=stored['stats']['used'])
 
 
 def reopen(work,second):
@@ -150,7 +159,7 @@ def phase(b):
                 lastGuardPositions=g['party'][-1]['positions'])
 
 
-def check(first,second):
+def check(first,second,save_gear=False):
     a,b=first['build'],second['build']
     require(first['stop']['reason']=='player route collected' and
             a['saveProbe']==dict(before=[],after=[1,1],recovered=0) and
@@ -163,27 +172,46 @@ def check(first,second):
     distance=math.dist(saved['player'],loaded['player'])
     require(distance<2 and b['newGame']['resume'] and b['quest']['resumedHUD'] and
             number(a['quest']['activeForm'])==number(b['quest']['activeForm'])==0x1e723
-            and not b['passage']['polls'],'player/quest mismatch')
+            and b['passage']['polls']==(2 if save_gear else 0),'player/quest mismatch')
     require(any(o['quick'] and o['swap']>=a['quest']['controlsAt']+saved['n']
                 and number(o['result'])!=0xffffffff for o in a['saveOpens']) and
             any(e['quick'] and e.get('tes4Signature') for e in a['saveIO']['events']),
             'missing quicksave signature or open')
-    # Only the quicksave is read-only in this run. The autosave is rotated
-    # and rewritten after the player has walked down both flights.
+    # Continue must finish reading the old quicksave before the second F5.
     quick=[e for e in b['saveIO']['events'] if e['quick']]
+    if save_gear:
+        cut=next((i for i,e in enumerate(quick) if e['op']=='WriteFile'),None)
+        require(cut is not None,'missing gear write')
+        quick=quick[:cut]
     check_reads(dict(events=quick,writes=sum(e['op']=='WriteFile' for e in quick)),
                 b['saveOpens'],initial[True],True)
-    require(b['saveProbe']['before']==[1,1] and sorted(b['saveProbe']['after'])==[1,2] and
-            not b['saveProbe']['recovered'] and b['saveStats']['files']==3 and
-            number(b['saveStats']['used'])==sum(latest.values())+initial[False] and
-            initial[True]==latest[True] and any(not e['quick'] and e.get('tes4Signature')
+    require(b['saveProbe']['before']==[1,1] and sorted(b['saveProbe']['after'])==([2,2] if save_gear else [1,2]) and
+            not b['saveProbe']['recovered'] and b['saveStats']['files']==(4 if save_gear else 3) and
+            number(b['saveStats']['used'])==sum(latest.values())+initial[False]+(initial[True] if save_gear else 0) and
+            (save_gear or initial[True]==latest[True]) and any(not e['quick'] and e.get('tes4Signature')
             for e in b['saveIO']['events']),'missing automatic save replacement')
     rotations=b['saveRotation']
-    require(len(rotations)==1 and rotations[0]['op']=='move' and rotations[0]['auto'] and
+    require(len(rotations)==(2 if save_gear else 1) and rotations[0]['op']=='move' and rotations[0]['auto'] and
             rotations[0]['backup'] and rotations[0]['result']==1,'invalid backup rotation')
     hashes,updated=a['saveDigests'],b['saveDigests']
     require(hashes['autosave.ess']==updated['autosave.bak']!=updated['autosave.ess'] and
-            hashes['quicksave.ess']==updated['quicksave.ess'],'backup or quicksave changed')
+            hashes['quicksave.ess']==updated.get('quicksave.bak' if save_gear else 'quicksave.ess'),
+            'backup or quicksave changed')
+    if save_gear:
+        rotation=rotations[1]
+        checkpoint=b['gearCheck']
+        swap=b['quest']['controlsAt']+checkpoint['down']
+        require(not checkpoint['restore'] and b['pitGear']['hud']<checkpoint['down']==checkpoint['up']-2
+                and rotations[0]['swap']<swap<=rotation['swap']<=b['sceneSwaps']
+                and rotation['op']=='move' and rotation['quick'] and not rotation['auto']
+                and rotation['backup'] and rotation['result']==1,'wrong quicksave rotation')
+        writes=[e for e in b['saveIO']['events'] if e['quick'] and e['op']=='WriteFile']
+        require(updated['quicksave.ess']!=hashes['quicksave.ess'] and
+                any(o['quick'] and o.get('swap',-1)>=swap and o['result']==writes[0]['handle']
+                    and number(o['result'])!=0xffffffff for o in b['saveOpens']) and
+                writes[0].get('tes4Signature') and
+                all(e['result']==1 and e['requested']==e['bytes'] for e in writes) and
+                max(number(e['at'])+number(e['bytes']) for e in writes)==latest[True],'incomplete gear save')
     fresh,continued=phase(a),phase(b)
     require([s['cg'] for s in fresh['stages']]==[19,20] and
             [s['cg'] for s in continued['stages']][:3]==[19,20,22] and
@@ -198,7 +226,7 @@ def check(first,second):
                 wasmSha256=b['wasmSha256'],firstWasmSha256=a['wasmSha256'],
                 first=fresh,continued=continued,positionDelta=round(distance,5),
                 quicksaveReadBytes=initial[True],backupBytes=initial[False],
-                newAutosaveBytes=latest[False],backupMatches=True,quickUnchanged=True,
+                newAutosaveBytes=latest[False],backupMatches=True,quickUnchanged=not save_gear,
                 rotationSwap=rotations[0]['swap'],walkPolls=walk['polls'],waypoints=len(walk['reached']))
 
 
@@ -390,8 +418,70 @@ def gear_audio(b,gear):
                 bladeUp=gear_sound(gate['audio'],gear['equipInput'],gear['returnedToHUD'],(21377,20802,32768)))
 
 
-def finish(first,second,follow=False,combat=False,loot=False,gear=False):
-    report=check(first,second)
+def gear_restore(second,third):
+    """Compare actual guest inventories after another independent Continue."""
+    before,after=second['build'],third['build']
+    require(third['stop']['reason']=='player route collected' and
+            before['wasmSha256']==after['wasmSha256'] and after['newGame']['resume'] and
+            after['quest']['resumedHUD'] and number(before['quest']['activeForm'])==
+            number(after['quest']['activeForm'])==0x1e723,'gear Continue incomplete')
+    require(after['saveProbe']==dict(before=[2,2],after=[2,2],recovered=0) and
+            after['saveStats']==before['saveStats'] and slots(after)==slots(before) and
+            after['saveDigests']==before['saveDigests'] and not after.get('saveRotation') and
+            not after['passage']['polls'],'gear restore changed save volume')
+    read=check_reads(after['saveIO'],after['saveOpens'],slots(before)[True],True)
+    checkpoint=before['gearCheck']
+    saved=checkpoint['samples']
+    restored=after['gearCheck']['samples']
+    require([r['n'] for r in saved]==[checkpoint['down'],2250] and after['gearCheck']['restore']
+            and [r['n'] for r in restored]==[0,25,100],'missing equipment samples')
+    original=saved[0]
+    form=number(next(c['form'] for c in before['pitGear']['clicks'] if c['kind']=='equip'))
+    expected={0x47abf,0x66c44}
+    require(form in expected and {15,18,20,22,24,28}.issubset(original['stages']) and
+            original['rats']['deadCount']>=2 and original['rats']['kills']>=2 and
+            original['rats']['states']==[2,2],'invalid saved pit state')
+    # The first accepted HUD is at least 120 scene swaps after loading.
+    # Require exact equality at the first world swap, then check every
+    # transition leading up to the HUD against the uninterrupted run.
+    loading=after['gearCheck']['loading']
+    require(len(loading)>=2 and loading[0]['swap']==1 and loading[-1]['swap']==120 and
+            after['quest']['controlsAt']==120 and
+            all(a['swap']<b['swap'] for a,b in zip(loading,loading[1:])) and
+            all(row['mq']==original['mq'] for row in loading) and
+            original['cg'] in (29,30) and loading[0]['cg']==original['cg'] and
+            loading[-1]['cg']==restored[0]['cg'] and
+            all(a['cg']<=b['cg']<=saved[-1]['cg']<=30 for a,b in zip(loading+restored,(loading+restored)[1:])),
+            'restored tutorial stage mismatch')
+    deltas=[]
+    for row in saved+restored:
+        require(row['mq']==original['mq']==28 and
+                row['stages']==original['stages'] and row['rats']==original['rats'] and
+                1004 in row['menus'] and not {1008,1009,1011}.intersection(row['menus']),
+                'restored task, combat or HUD mismatch')
+        items=row['weapons']
+        require(len(items)==2 and {number(w['id']) for w in items}==expected and
+                all(w['count']==1 and w['source']==0 and w['equipped'] is (number(w['id'])==form)
+                    for w in items),'restored gear mismatch')
+        delta=math.dist(original['player'],row['player'])
+        require(delta<2,'gear position mismatch')
+        deltas.append(delta)
+    stage=phase(after)
+    require(stage['sampledFrames']==100,'incomplete restored HUD interval')
+    return dict(savedAt=checkpoint['down'],rotationSwap=before['saveRotation'][1]['swap'],
+                quicksaveReadBytes=read,playerWeapons=len(expected),equipped=f'0x{form:08X}',
+                cg=original['cg'],uninterruptedFinalStage=saved[-1]['cg'],
+                loading=loading,restoredStages=[r['cg'] for r in restored],
+                mq=original['mq'],stages=original['stages'],
+                deadCount=original['rats']['deadCount'],kills=original['rats']['kills'],
+                maxPositionDelta=round(max(deltas),5),unchangedFiles=len(after['saveDigests']),
+                sampledFrames=stage['sampledFrames'],nonSilentPlays=stage['nonSilentPlays'],
+                musicPackets=stage['musicPackets'],logicalDemand=page_demand(after))
+
+
+def finish(first,second,follow=False,combat=False,loot=False,gear=False,save_gear=False):
+    require(not save_gear or gear,'gear save requires gear route')
+    report=check(first,second,save_gear)
     require(second['stop']['reason']=='player route collected','walk stopped')
     require(report['wasmSha256']==report['firstWasmSha256'],'build changed during run')
     walk=second['build']['passageWalk']
@@ -429,10 +519,12 @@ if __name__=='__main__':
     cli.add_argument('--pit-combat',action='store_true',help='follow Baurus and respond to the rat ambush')
     cli.add_argument('--pit-loot',action='store_true',help='check rat deaths and search the captain')
     cli.add_argument('--pit-gear',action='store_true',help='take and equip a weapon from the captain')
+    cli.add_argument('--gear-roundtrip',action='store_true',help='save after equipping and verify a fresh Continue')
     cli.add_argument('--cache-checkpoint',action='store_true',
                      help='reuse the private New Game checkpoint for this Wasm in build/passage-cache')
     args=cli.parse_args()
-    loot=args.pit_loot or args.pit_gear
+    gear=args.pit_gear or args.gear_roundtrip
+    loot=args.pit_loot or gear
     combat=args.pit_combat or loot
     follow=args.follow_ambush or combat
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
@@ -449,14 +541,19 @@ if __name__=='__main__':
         else:
             first=start()
         require(first['stop']['reason']=='player route collected','first route stopped')
-        second=run(work,True,directory,args.scan_vtables,follow,combat,loot,args.pit_gear)
-        report=finish(first,second,follow,combat,loot,args.pit_gear)
+        second=run(work,True,directory,args.scan_vtables,follow,combat,loot,gear,args.gear_roundtrip)
+        report=finish(first,second,follow,combat,loot,gear,args.gear_roundtrip)
         if args.cache_checkpoint:
             report['reusedCheckpoint']=reused
+        if args.gear_roundtrip:
+            third=run(work,True,directory,restore_gear=True)
+            report['gearRestore']=gear_restore(second,third)
         report['reopened']=reopen(work,second)
         if args.report:
             name='passage-pit-local.json' if follow else 'passage-local.json'
-            if args.pit_gear:
+            if args.gear_roundtrip:
+                name='passage-gear-restore-local.json'
+            elif args.pit_gear:
                 name='passage-gear-local.json'
             elif args.pit_loot:
                 name='passage-loot-local.json'

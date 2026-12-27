@@ -56,3 +56,18 @@ test('save trace ignores unrelated imports without touching their stack frames',
   for (let i=0;i<1000;i++) trace(other);
   assert.throws(()=>trace({...other,symbol:'kernel32.dll!ReadFile'}),RangeError);
 });
+
+test('the quick slot must rotate to its own backup',()=>{
+  const guest=new Uint8Array(100000),v=new DataView(guest.buffer),build={sceneSwaps:1982};
+  const trace=saveTrace(build,guest,p=>v.getUint32(p,true));
+  const esp=66000;
+  for (const dest of ['Quicksave.bak','autosave.bak']) {
+    for (const [i,leaf] of ['QuickSave.ESS',dest].entries()) {
+      const p=67000+i*512;
+      guest.set(new TextEncoder().encode(saveDir+'\\'+leaf+'\0'),p);
+      v.setUint32(esp+4*(i+1),p,true);
+    }
+    trace({symbol:'kernel32.dll!MoveFileA',handled:true,esp,eax:1});
+  }
+  assert.deepEqual(build.saveRotation.map(r=>[r.auto,r.quick,r.backup]),[[false,true,true],[false,true,false]]);
+});

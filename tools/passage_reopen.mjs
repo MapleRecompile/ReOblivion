@@ -13,7 +13,7 @@ const plan=await previewPlugins(profile.mount,[plugin.name,'Oblivion.esm']);
 const probe=await openProbe(process.argv[2],plan,{readOnly:true});
 try {
   const digests={},files={};
-  for (const leaf of ['autosave.ess','quicksave.ess','autosave.bak']) {
+  for (const leaf of ['autosave.ess','quicksave.ess','autosave.bak','quicksave.bak']) {
     const bytes=probe.saves.read(saveDir+'\\'+leaf);
     if (bytes) {
       files[leaf]=bytes;

@@ -16,7 +16,8 @@ export function saveTrace(build,guest,word) {
       const move=symbol==='kernel32.dll!MoveFileA';
       const events=build.saveRotation??=[];
       if (events.length<32) events.push({swap:build.sceneSwaps,op:move?'move':'delete',
-        auto:source==='autosave.ess',backup:move && leaf(word(esp+8))==='autosave.bak',result:eax});
+        auto:source==='autosave.ess',quick:source==='quicksave.ess',
+        backup:move && source.endsWith('.ess') && leaf(word(esp+8))===source.slice(0,-4)+'.bak',result:eax});
       return;
     }
     // Most observations are TLS and synchronization calls. In particular
@@ -65,6 +66,6 @@ export function saveTrace(build,guest,word) {
         break;
       default: return;
     }
-    if (log.events.length<64) log.events.push({...event,op:symbol.split('!')[1]});
+    if (log.events.length<128) log.events.push({...event,op:symbol.split('!')[1]});
   };
 }

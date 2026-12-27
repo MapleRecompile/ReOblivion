@@ -64,3 +64,31 @@ test('only the gear route extends past the captain interaction',()=>{
   assert.throws(()=>passageCheckpoint(true,true,false,true),/requires captain/);
   assert.equal(passageCheckpoint(true,true,true,true).begin(0),2250);
 });
+
+test('a gear restore uses a shorter passive window without changing the original stage 19 gate',()=>{
+  const state={cg:30,mq:28,open:false,menus:[1004],player:[-100,3340,-821]};
+  const rt={receiveInput(){assert.fail('unexpected key on Continue');}};
+  const restore=passageCheckpoint(true,false,false,false,{restore:true});
+  assert.equal(restore.begin(0),100);
+  for (let n=0;n<=100;n++) restore.present(rt,n,state);
+  restore.summary(100);
+  restore.record.polls=1;
+  assert.throws(()=>restore.summary(100),/invalid passage/);
+  assert.throws(()=>passageCheckpoint(true,true,false,false,{restore:true}),/invalid gear/);
+  const normal=passageCheckpoint(true);
+  normal.begin(0);
+  normal.present(rt,0,state);
+  assert.throws(()=>normal.summary(1100),/invalid passage/);
+});
+
+test('gear save is not armed until the HUD settles and no quest modal is active',async()=>{
+  const {gearCheckpoint}=await import('../../tools/gear_checkpoint.mjs');
+  const check=gearCheckpoint();
+  const rt={receiveInput(){assert.fail('premature save');}};
+  check.present(rt,1700,{menus:[1004]},undefined);
+  check.present(rt,1719,{menus:[1004]},1700);
+  for (const menus of [[1004,1011],[1004,1008],[1004,1009],[]])
+    check.present(rt,1720,{menus},1700);
+  assert.equal(check.record.down,undefined);
+  assert.deepEqual(check.record.samples,[]);
+});

@@ -32,7 +32,10 @@ function header(bytes,masters) {
 
 export function passageHeaders(files,plan) {
   const masters=plan.ordered.map(p=>p.key);
-  const timeline=['autosave.bak','quicksave.ess','autosave.ess'].map(leaf=>header(files[leaf],masters));
+  const order=files['quicksave.bak']
+    ? ['autosave.bak','quicksave.bak','autosave.ess','quicksave.ess']
+    : ['autosave.bak','quicksave.ess','autosave.ess'];
+  const timeline=order.map(leaf=>header(files[leaf],masters));
   requireField(timeline.slice(1).every((v,i)=>v.days>timeline[i].days && v.ticks>timeline[i].ticks),
     'clock progression');
   return {verifiedHeaders:timeline.length,characterAndLevel:true,location:true,

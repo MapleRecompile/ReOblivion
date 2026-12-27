@@ -1,0 +1,348 @@
+{
+  "mode": "Node, simulated display, private ESS, 1.0.228",
+  "wasmSha256": "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
+  "firstWasmSha256": "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
+  "first": {
+    "sceneSwaps": 4321,
+    "stages": [
+      {
+        "n": 3068,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 3568,
+        "cg": 20,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 1096,
+    "sampleMs": 66709.6,
+    "playsSinceCheckpoint": 110,
+    "musicPackets": 119,
+    "nonSilentPlays": 105,
+    "oneShotsSinceAmbush": 0,
+    "lastGuardPositions": [
+      [
+        39,
+        2186,
+        -642
+      ],
+      [
+        44,
+        2261,
+        -642
+      ],
+      [
+        45,
+        1971,
+        -642
+      ],
+      [
+        18,
+        2086,
+        -642
+      ]
+    ],
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2896,
+      "samplePages": 32,
+      "peakPages": 2,
+      "peakAt": 3106,
+      "peak60Pages": 7,
+      "peak60Start": 3105,
+      "zeroDemandIntervals": 1068
+    }
+  },
+  "continued": {
+    "sceneSwaps": 2370,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 336,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 654,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 703,
+        "cg": 23,
+        "mq": 10
+      },
+      {
+        "n": 763,
+        "cg": 24,
+        "mq": 10
+      },
+      {
+        "n": 891,
+        "cg": 26,
+        "mq": 10
+      },
+      {
+        "n": 958,
+        "cg": 27,
+        "mq": 10
+      },
+      {
+        "n": 1070,
+        "cg": 28,
+        "mq": 10
+      },
+      {
+        "n": 1146,
+        "cg": 29,
+        "mq": 10
+      },
+      {
+        "n": 1207,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1213,
+        "cg": 29,
+        "mq": 28
+      },
+      {
+        "n": 2014,
+        "cg": 30,
+        "mq": 28
+      }
+    ],
+    "sampledFrames": 2250,
+    "sampleMs": 155095.21,
+    "playsSinceCheckpoint": 927,
+    "musicPackets": 88,
+    "nonSilentPlays": 875,
+    "oneShotsSinceAmbush": 454,
+    "lastGuardPositions": [
+      [
+        -49,
+        3381,
+        -820
+      ],
+      null,
+      null,
+      null
+    ],
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2947,
+      "samplePages": 299,
+      "peakPages": 21,
+      "peakAt": 1148,
+      "peak60Pages": 72,
+      "peak60Start": 750,
+      "zeroDemandIntervals": 2110
+    }
+  },
+  "positionDelta": 0.07338,
+  "quicksaveReadBytes": 642131,
+  "backupBytes": 640662,
+  "newAutosaveBytes": 662930,
+  "backupMatches": true,
+  "quickUnchanged": false,
+  "rotationSwap": 773,
+  "walkPolls": 620,
+  "waypoints": 10,
+  "releasedAt": 706,
+  "pit": {
+    "turn": 1075,
+    "polls": 141,
+    "releasedAt": 1172,
+    "waypoints": 4,
+    "ratMovement": [
+      1422,
+      757
+    ],
+    "mainStages": [
+      {
+        "n": 1207,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1213,
+        "cg": 29,
+        "mq": 28
+      }
+    ],
+    "warningReadAt": 1115,
+    "landing": [
+      19.31,
+      3098.08,
+      -834.12
+    ],
+    "nearestBaurus": 651.7,
+    "stage29": 1146,
+    "voice": {
+      "n": 1118,
+      "frames": 130176,
+      "offset": 0,
+      "active": 114818,
+      "peak": 23472,
+      "endedAt": 1146,
+      "remainingFrames": 0
+    }
+  },
+  "combat": {
+    "opened": 1213,
+    "button": 1,
+    "closed": 1245,
+    "readyInput": 1253,
+    "attackInputs": [
+      1302,
+      1356,
+      1374,
+      1392
+    ],
+    "nearestRat": 59.64,
+    "nextNotification": 1498
+  },
+  "loot": {
+    "deathsAt": 1402,
+    "stage15": 1498,
+    "deadCountDelta": 2,
+    "playerKillDelta": 2,
+    "stages": [
+      5,
+      10,
+      15,
+      24,
+      28
+    ],
+    "opened": 1498,
+    "closed": 1529,
+    "button": 1,
+    "activate": 1579,
+    "target": "0x00032A15",
+    "container": 1580
+  },
+  "gear": {
+    "form": "0x00047ABF",
+    "takeInput": 1600,
+    "transferred": 1629,
+    "journal": 1775,
+    "equipInput": 1835,
+    "equipped": 1839,
+    "returnedToHUD": 1866,
+    "playerCount": 1,
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28
+    ]
+  },
+  "gearAudio": {
+    "takeAll": {
+      "n": 1603,
+      "frames": 43705,
+      "active": 42911,
+      "peak": 30512,
+      "offset": 0,
+      "endedAt": 1658,
+      "remainingFrames": 0
+    },
+    "bladeUp": {
+      "n": 1838,
+      "frames": 21377,
+      "active": 20802,
+      "peak": 32768,
+      "offset": 0,
+      "endedAt": 1859,
+      "remainingFrames": 0
+    }
+  },
+  "reusedCheckpoint": true,
+  "gearRestore": {
+    "savedAt": 1886,
+    "rotationSwap": 2006,
+    "quicksaveReadBytes": 666753,
+    "playerWeapons": 2,
+    "equipped": "0x00047ABF",
+    "cg": 29,
+    "uninterruptedFinalStage": 30,
+    "loading": [
+      {
+        "swap": 1,
+        "cg": 29,
+        "mq": 28
+      },
+      {
+        "swap": 83,
+        "cg": 30,
+        "mq": 28
+      },
+      {
+        "swap": 120,
+        "cg": 30,
+        "mq": 28
+      }
+    ],
+    "restoredStages": [
+      30,
+      30,
+      30
+    ],
+    "mq": 28,
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28
+    ],
+    "deadCount": 2,
+    "kills": 2,
+    "maxPositionDelta": 0.13922,
+    "unchangedFiles": 4,
+    "sampledFrames": 100,
+    "nonSilentPlays": 12,
+    "musicPackets": 25,
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 2589,
+      "samplePages": 1,
+      "peakPages": 1,
+      "peakAt": 10,
+      "peak60Pages": 1,
+      "peak60Start": 1,
+      "zeroDemandIntervals": 99
+    }
+  },
+  "reopened": {
+    "revisions": [
+      2,
+      2
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2612476,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

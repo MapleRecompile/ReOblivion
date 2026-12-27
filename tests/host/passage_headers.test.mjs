@@ -36,3 +36,10 @@ test('pit save metadata uses the active plugin order and both clocks, without ex
   assert.throws(()=>changed(save(2).subarray(0,147572)),/master/);
   assert.throws(()=>passageHeaders(files,{ordered:[...plan.ordered].reverse()}),/master/);
 });
+
+test('second F5 moves the first quicksave ahead of the new autosave in the save timeline',()=>{
+  const files={'autosave.bak':save(1),'quicksave.bak':save(2),'autosave.ess':save(3),'quicksave.ess':save(4)};
+  assert.equal(passageHeaders(files,plan).verifiedHeaders,4);
+  for (const [leaf,n] of [['quicksave.bak',3],['quicksave.ess',3],['autosave.ess',1]])
+    assert.throws(()=>passageHeaders({...files,[leaf]:save(n)},plan),/progression/);
+});

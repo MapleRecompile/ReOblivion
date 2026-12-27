@@ -126,9 +126,15 @@ if (process.argv.includes('--pit-gear')) {
   walk.gear=(await import('./pit_gear.mjs')).pitGear();
   build.pitGear=walk.gear.record;
 }
+const restoreGear=process.argv.includes('--restore-gear');
+const saveGear=process.argv.includes('--save-gear');
+if ((saveGear && !walk?.gear) || (restoreGear && (!passage || !resume || walk)))
+  throw Error('expected --save-gear with --pit-gear or --restore-gear with passive Continue');
+const gearCheck=saveGear || restoreGear?(await import('./gear_checkpoint.mjs')).gearCheckpoint(restoreGear):null;
+if (gearCheck) build.gearCheck=gearCheck.record;
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  escort,retreat,dialogue,passage,walk,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  escort,retreat,dialogue,passage,walk,gearCheck,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
@@ -351,6 +357,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
       if (followScene && frame.simulated?.backBuffer) {
         const index=build.sceneSwaps=(build.sceneSwaps??0)+1;
         if (player) {
+          if (restoreGear && index<=120) gearCheck.loading(runtime,index);
           player.present(runtime,index);
           if (pitVoiceReads && gate.stages.at(-1)?.cg>=28) pitFrame=index-player.quest.controlsAt;
           if (tableProbe && passage) {
@@ -578,7 +585,7 @@ if (saveProbe) {
   if (passage) {
     const {saveDir}=await import('../web/vfs/profile.mjs');
     build.saveDigests={};
-    for (const leaf of ['autosave.ess','quicksave.ess','autosave.bak']) {
+    for (const leaf of ['autosave.ess','quicksave.ess','autosave.bak','quicksave.bak']) {
       const bytes=runtime.saves.read(saveDir+'\\'+leaf);
       if (bytes) build.saveDigests[leaf]=sha(bytes);
     }
