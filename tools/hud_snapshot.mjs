@@ -10,6 +10,7 @@ const layouts=new Map([
   // Each position is a pointer field from +0x28. Nulls are untouched gaps.
   [0xa276f4,[1040,[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]]], // Alchemy
   [0xa27b0c,[1008,[11,12,13,14,15]]], // Container
+  [0xa27e34,[1009,[1,2,3,4,5,6,7,14,15,8,9,13,12,16]]], // Dialog
   [0xa27ef4,[1043,[1,2,3,31,32,33,34,14,15,36,16,17,18,19,21,22,23]]], // EffectSetting
   [0xa27fdc,[1042,[null,null,null,null,null,2,24,3,5,13,4,6,7,8,9,10,12,11,14,15,16,17,20,22,26,25]]], // Enchantment
   [0xa28794,[1002,[9,10,11,12,13]]], // Inventory
