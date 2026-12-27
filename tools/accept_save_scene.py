@@ -6,8 +6,52 @@ from tools.accept_probe import check_browser
 from tools.analyze.pe import require
 
 
+def check_quicksave(player,io,opens):
+    quest=player['quest']
+    require(quest.get('selected') and quest.get('activeForm') and player['polls'].get('f5')==2 and
+            math.dist(player['atSave'],player['before'])>2,'missing F5 after movement')
+    require(any(o.get('quick') and o['swap']>=quest['controlsAt']+74 and
+                int(str(o['result']),0)!=0xffffffff for o in opens) and
+            any(e.get('quick') and e.get('tes4Signature') for e in io['events']),
+            'missing quicksave write')
+
+
+def check_resume(first,player,quick):
+    if quick:
+        quest=player['quest']
+        require(quest.get('resumedHUD') and first['quest'].get('activeForm') and
+                quest.get('activeForm')==first['quest']['activeForm'],'quest not restored')
+    distance=math.dist(player['before'],first['atSave' if quick else 'before'])
+    require(distance<2,'unexpected player position after Continue')
+    return distance
+
+
+def check_reads(io,opens,size,quick):
+    require(not io['writes'],'save changed after Continue')
+    end=0
+    for opened in opens:
+        if opened.get('quick',False)!=quick or int(str(opened['result']),0)==0xffffffff:
+            continue
+        events=[e for e in io['events'] if e['handle']==opened['result'] and e['result']==1
+                and e.get('quick',False)==quick]
+        if not events or events[-1]['op']!='CloseHandle':
+            continue
+        end=0
+        reads=sorted((int(str(e['at']),0),int(str(e['bytes']),0))
+                     for e in events if e['op']=='ReadFile')
+        for start,n in reads:
+            if start>end:
+                break
+            end=max(end,start+n)
+        if end==size and size>0:
+            return end
+    raise ValueError('incomplete read of expected save')
+
+
 def verify(chrome,routes,ranges,meta,manifest_reads):
     runs=[]
+    quick=meta.get('quicksave',False)
+    generations=[1,1] if quick else [1]
     def audit(response,sizes):
         result=json.loads(response)
         require('error' not in result,'save scene: '+response[:600])
@@ -21,13 +65,11 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
                     (quest.get('selected') and quest.get('payloadMatches') and quest.get('button')==1),
                     'missing quest selection')
             if resume:
-                distance=math.dist(player['before'],runs[0]['player']['before'])
-                result['positionDelta']=distance
-                require(distance<2,'unexpected player position after Continue')
-            frames=quest['controlsAt']+72
+                result['positionDelta']=check_resume(runs[0]['player'],player,quick)
+            frames=quest['controlsAt']+(105 if quick and not resume else 72)
             require(120<=frames<=480,'player frame limit')
         require(result['resume']==resume and result['entry']==(0x45ea00 if resume else 0x51e6e0)
-                and result['before']==([1] if resume else []) and result['after']==[1]
+                and result['before']==(generations if resume else []) and result['after']==generations
                 and result['frames']==result['last']['frame']==frames and 1004 in result['menus']
                 and result['last']['checked']==640*480 and result['last']['changed']>0,
                 'missing save or HUD '+response[:800])
@@ -35,15 +77,11 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
         opens=result.pop('saveOpens')
         if resume:
             require(result['digest']==runs[0]['digest'] and result['saveBytes']==runs[0]['saveBytes']
-                    and not io['writes'],'autosave changed after Continue')
-            events=[e for e in io['events'] if e['handle']==opens[0]['result'] and e['result']==1]
-            end=0
-            for start,size in sorted((e['at'],e['bytes']) for e in events if e['op']=='ReadFile'):
-                require(start<=end,'missing autosave interval')
-                end=max(end,start+size)
-            require(end==result['saveBytes'] and events[-1]['op']=='CloseHandle','incomplete autosave read')
-            result['readCoverage']=end
+                    and not io['writes'],'save changed after Continue')
+            result['readCoverage']=check_reads(io,opens,result['saveBytes'],quick)
         else:
+            if quick:
+                check_quicksave(result['player'],io,opens)
             require(io['writes'] and any(e.get('tes4Signature') for e in io['events'])
                     and any(p['variation'] for p in result['previews']),'missing ESS or preview '+response[:600])
         result.update(writes=io['writes'],opens=len(opens))

@@ -89,7 +89,9 @@ if (forms || process.argv.includes('--diagnose-intro')) {
 const traceDone=process.argv.includes('--trace-done');
 const controls=process.argv.includes('--trace-player')?await import('./player_input.mjs'):null;
 const resume=process.argv.includes('--trace-continue');
-const player=controls?.playerRoute({resume});
+const quick=process.argv.includes('--trace-quicksave');
+const player=controls?.playerRoute({resume,quick});
+if (quick && !(player && saveProbe)) throw Error('--trace-quicksave needs --trace-player and save probe');
 if (player && !traceDone) throw Error('--trace-player needs --trace-done');
 if (player) {build.player=player.samples;build.playerPolls=player.polls;build.quest=player.quest;}
 const sceneLimit=player?480:120;
@@ -296,7 +298,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
         const index=build.sceneSwaps=(build.sceneSwaps??0)+1;
         if (player) {
           player.present(runtime,index);
-          if (index===player.quest.controlsAt+72) {
+          if (index===player.stopFrame()) {
             build.playerResult=controls.playerSummary(player);
             return {pending:'player route collected'};
           }
@@ -508,6 +510,7 @@ if (stop.reason==='unmapped') {
 if (traceDone) build.saveStats=runtime.saves.stats();
 if (saveProbe) {
   build.saveProbe=saveProbe.summary();
+  if (quick) build.slots=runtime.saves.list().map(({path,bytes})=>({quick:/^quicksave\.ess$/i.test(path),bytes}));
   saveProbe.close();
 }
 const stack=[];

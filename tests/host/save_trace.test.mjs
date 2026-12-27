@@ -33,5 +33,12 @@ test('save trace measures accepted bytes and seeks without recording guest names
   assert.equal(build.saveIO.events[0].tes4Signature,true);
   assert.equal(build.saveIO.events[2].bytes,0);
   assert.deepEqual([build.saveIO.writes,build.saveIO.accepted],[2,12]);
-  assert.doesNotMatch(JSON.stringify(build),/private|secret|TES4SAVEGAME/);
+  assert.equal(build.saveOpens[0].quick,false);
+  text(name,saveDir+'\\QuickSave.ESS');
+  observe('CreateFileA',h,[name,0x80000000,3,0,3]);
+  observe('ReadFile',1,write);
+  observe('CloseHandle',1,[h]);
+  assert.equal(build.saveOpens[1].quick,true);
+  assert.deepEqual(build.saveIO.events.slice(-3).map(e=>e.quick),[false,true,true]);
+  assert.doesNotMatch(JSON.stringify(build),/private|secret|TES4SAVEGAME|quicksave/i);
 });

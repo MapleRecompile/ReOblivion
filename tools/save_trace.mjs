@@ -12,16 +12,17 @@ export function saveTrace(build,guest,word) {
       const leaf=n>0 && saveLeaf(String.fromCharCode(...path.subarray(0,n)));
       if (!leaf) return;
       const opens=build.saveOpens??=[];
-      if (opens.length<32) opens.push({swap:build.sceneSwaps,extension:leaf.slice(-3),
+      const quick=/^quicksave\.ess$/i.test(leaf);
+      if (opens.length<32) opens.push({swap:build.sceneSwaps,extension:leaf.slice(-3),quick,
         access:word(esp+8),creation:word(esp+20),result:eax});
-      if ((eax>>>0)!==0xffffffff) handles.set(eax,{pos:0});
+      if ((eax>>>0)!==0xffffffff) handles.set(eax,{pos:0,quick});
       return;
     }
     const file=handles.get(h);
     if (!file) return;
     const at=file.pos;
     const log=build.saveIO??={writes:0,accepted:0,events:[]};
-    const event={handle:h,at,result:eax};
+    const event={handle:h,at,result:eax,quick:file.quick};
     switch (symbol) {
       case 'kernel32.dll!SetFilePointer':
         if ((eax>>>0)!==0xffffffff) file.pos=eax;

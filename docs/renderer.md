@@ -1062,3 +1062,20 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [本机 Chrome WebGPU 分块实测](../reports/tes4-1.0.228-cb6aa2fb/player-streamed.json)中，新游戏和 Continue 分别完成 225、192 次呈现，起点相距 0.047 个游戏单位，向前移动 48.04、47.60 个单位，松键后采样的水平漂移均为 0。新游戏选中的任务为 0x1E723。自动存档早于这次选择，继续读档时当前任务为空，仍需用选择任务后创建的存档验证任务恢复。
 
 冷启动收到 156,118,701 字节，最忙的 1 秒收到 2,118,144 字节。保留缓存再次启动收到 369,667 字节，其中资源为 3 次范围请求共 327,680 字节，其余为索引。这是本机回环网络下的短场景，尚未测量远端 R2 延迟和持续帧率。
+
+### 选择任务后的 F5 存档与恢复
+
+在 1.0.228 诊断模式中，先按上节路线选择任务并前进，在恢复控制后第 74 次呈现时采样位置并按下 F5，第 76 次松开。新游戏运行到第 105 次，Continue 仍在恢复控制后第 72 次结束。使用临时数据库，只在两次启动间保留。两种测试都从原始菜单进入 Continue，不指定文件，也不改客体的存档时间或排序。
+
+```sh
+export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
+.venv/bin/python -m tools.trace_restart --quicksave
+.venv/bin/python -m tools.accept_winmain --packed --quicksave --report \
+  --image "$REOBLIVION_IMAGE" --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
+
+验收检查两份存档均已提交，快速存档在移动后产生，写入 TES4 文件头。Continue 必须通过快速存档句柄读取覆盖整个文件的字节区间、关闭句柄、无新写入，恢复同一活动任务，起始位置与按下 F5 时相差小于 2 个游戏单位。另检查两轮 Chrome 的快速存档摘要一致。只区分快速存档和其他存档，不报告文件名。
+
+[410,988 块版本的 Chrome 记录](../reports/tes4-1.0.228-cb6aa2fb/quicksave-streamed.json)中，两轮完成 246、192 次呈现。首次前进 58.34 个单位，重启后完整读取 640,795 字节，活动任务均为 0x1E723，位置相差 0.2031。另一次 Node 模拟显示复测读取 641,471 字节，位置相差约 0.0001。两套运行各自创建存档。
+
+Chrome 本机回环冷启动至场景结束共接收 156,786,050 字节，1 秒窗口峰值 1,891,046 字节。热启动没有重新请求引擎，只取 1 个 131,072 字节资源块和 41,987 字节索引。诊断运行阶段分别耗时 496.47 和 82.42 秒，含加载和输入测试，冷启动较前一轮慢，原因尚未定位。该记录不能证明 60 FPS、远端 R2 性能、完整世界状态、覆盖已有快速存档或玩家角色切换。

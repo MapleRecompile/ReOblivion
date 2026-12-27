@@ -1,7 +1,7 @@
 // TES4 1.0.228 only. Both startup paths store the result of 00653B80
 // at 00AD51D4 before registering form 14. Observe the guest, never set
 // its transform directly.
-export function playerRoute({resume=false}={}) {
+export function playerRoute({resume=false,quick=false}={}) {
   const samples=[],polls={keys:0,mouse:0,down:0,motion:[]};
   let cursor,payload;
   const quest={};
@@ -15,6 +15,7 @@ export function playerRoute({resume=false}={}) {
     if (size===256) {
       polls.keys++;
       if (rt.guest[dst+17]) polls.down++;
+      if (quick && rt.guest[dst+63]) polls.f5=(polls.f5??0)+1;
     } else if (size===20 || size===16) {
       polls.mouse++;
       if (word(dst) || word(dst+4))
@@ -80,13 +81,16 @@ export function playerRoute({resume=false}={}) {
       rt.receiveInput({type:'mousemove',dx:elapsed===20?64:-64,dy:elapsed===20?16:-16});
     if (elapsed===40) rt.receiveInput({type:'keydown',code:'KeyW'});
     if (elapsed===55) rt.receiveInput({type:'keyup',code:'KeyW'});
+    if (quick && !resume && (elapsed===74 || elapsed===76))
+      rt.receiveInput({type:elapsed===74?'keydown':'keyup',code:'F5'});
   }
-  return {samples,present,polls,observe,draw,quest,resume};
+  const stopFrame=()=>quest.controlsAt+(quick && !resume?105:72);
+  return {samples,present,polls,observe,draw,quest,resume,quick,stopFrame};
 }
 
 // Compare against state sampled before the input. The caller must verify
 // presentation separately, since a mock display can also drive the guest.
-export function playerSummary({samples,polls,quest,resume}) {
+export function playerSummary({samples,polls,quest,resume,quick}) {
   const at=n=>samples.find(s=>s.frame===quest.controlsAt+n);
   const start=at(20),turn=at(29),back=at(39),end=at(62),rest=at(72);
   const direct=resume && quest.resumedHUD && !quest.opened && !quest.closed;
@@ -101,6 +105,10 @@ export function playerSummary({samples,polls,quest,resume}) {
       yaw<0.05 || pitch<0.01 || returned>0.005 || forward<2 || drift>2 ||
       !rest.menus.includes(1004) || rest.menus.includes(1011))
     throw Error('player input mismatch '+JSON.stringify({yaw,pitch,returned,forward,drift,polls}));
+  const save=quick && !resume?at(74):null;
+  if (quick && (resume?polls.f5:!save || polls.f5!==2 || !quest.activeForm))
+    throw Error('unexpected F5 input or missing quest');
   return {quest,polls,yaw,pitch,returned,forward,drift,
+    ...(save?{atSave:[save.x,save.y,save.z]}:{}),
     before:[back.x,back.y,back.z],after:[end.x,end.y,end.z]};
 }

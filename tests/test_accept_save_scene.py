@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from tools.accept_save_scene import verify
+from tools.accept_save_scene import check_quicksave, check_reads, check_resume, verify
 
 
 class SaveScene(unittest.TestCase):
@@ -54,3 +54,31 @@ class SaveScene(unittest.TestCase):
         for change in [dict(gap=1),dict(digest='other'),dict(warm_engine=1),dict(variation=False)]:
             with self.subTest(change=change),self.assertRaises(ValueError):
                 self.run_pair(**change)
+
+    def test_quick_requires_post_movement_write_and_same_quest(self):
+        first=dict(quest=dict(controlsAt=120,selected=True,activeForm='0x1e723'),
+                   polls=dict(f5=2),before=[1,2,3],atSave=[50,2,3])
+        opened=dict(quick=True,swap=194,result='0x62000030')
+        io=dict(events=[dict(quick=True,tes4Signature=True)])
+        check_quicksave(first,io,[opened])
+        for invalid in [dict(quick=False),dict(swap=193),dict(result='0xffffffff')]:
+            with self.subTest(invalid=invalid),self.assertRaises(ValueError):
+                check_quicksave(first,io,[dict(opened,**invalid)])
+        resume=dict(quest=dict(resumedHUD=True,activeForm='0x1e723'),before=[50.5,2,3])
+        self.assertAlmostEqual(check_resume(first,resume,True),0.5)
+        with self.assertRaisesRegex(ValueError,'position'):
+            check_resume(first,dict(resume,before=first['before']),True)
+        for wrong in [None,'0x1e724']:
+            with self.assertRaisesRegex(ValueError,'quest'):
+                check_resume(first,dict(resume,quest=dict(resume['quest'],activeForm=wrong)),True)
+
+    def test_read_coverage_is_specific_to_the_quicksave(self):
+        opens=[dict(result=8,quick=False),dict(result=9,quick=True)]
+        def events(h,quick,n):
+            return [dict(handle=h,result=1,quick=quick,op='ReadFile',at=0,bytes=n),
+                    dict(handle=h,result=1,quick=quick,op='CloseHandle')]
+        auto,quick=events(8,False,19),events(9,True,'0x13')
+        self.assertEqual(check_reads(dict(writes=0,events=auto+quick),opens,19,True),19)
+        for wrong in [[],events(9,True,18),quick[:-1],events(9,False,19)]:
+            with self.assertRaisesRegex(ValueError,'incomplete'):
+                check_reads(dict(writes=0,events=auto+wrong),opens,19,True)

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {playerRoute,playerSummary} from '../../tools/player_input.mjs';
 
-function fixture() {
+function fixture(options) {
   const guest=new Uint8Array(0xb00000),view=new DataView(guest.buffer);
   const put=(p,n)=>view.setUint32(p,n,true);
   const player=0x10000,events=[];
@@ -13,7 +13,7 @@ function fixture() {
   view.setUint16(0xabee72,60,true);
   put(0x2000c,0x30000);
   const rt={guest,view,receiveInput:event=>events.push(event)};
-  return {rt,put,events,route:playerRoute()};
+  return {rt,put,events,route:playerRoute(options)};
 }
 
 test('observe player form and transform without modifying guest memory',()=>{
@@ -113,4 +113,34 @@ test('only Continue can start movement from HUD without a quest notification',()
   assert.equal(loaded.quest.activeForm,null);
   assert.deepEqual(events.map(e=>e.type),['mousemove','mousemove','keydown','keyup']);
   assert.throws(()=>playerSummary(loaded),/player input mismatch/);
+});
+
+test('F5 is sent after the stop sample and never repeated on Continue',()=>{
+  for (const resume of [false,true]) {
+    const {route,events,rt,put}=fixture({resume,quick:true});
+    route.quest.controlsAt=120;
+    if (resume) route.quest.resumedHUD=true;
+    else Object.assign(route.quest,{closed:120,payloadMatches:true,selected:true,button:1});
+    put(0x105f4,0x70000);
+    put(0x7000c,124707);
+    const call={handled:true,eax:0,esp:0x40000,symbol:'keyboard.GetDeviceState'};
+    put(call.esp+8,256);
+    put(call.esp+12,0x50000);
+    for (let n=120;n<=route.stopFrame();n++) {
+      rt.view.setFloat32(0x10028,n===149?0.12:0,true);
+      rt.view.setFloat32(0x10020,n===149?0.03:0,true);
+      rt.view.setFloat32(0x10030,n<170?0:n===194?40.5:40,true);
+      route.present(rt,n);
+      rt.guest[0x50000+17]=n>=160 && n<175?128:0;
+      rt.guest[0x50000+63]=events.at(-1)?.code==='F5' && events.at(-1).type==='keydown'?128:0;
+      route.observe(rt,call);
+    }
+    route.polls.motion=[[140,64,16],[150,-64,-16]];
+    const result=playerSummary(route);
+    assert.equal(route.stopFrame(),resume?192:225);
+    assert.deepEqual(result.atSave,resume?undefined:[0,40.5,0]);
+    assert.deepEqual(events.filter(e=>e.code==='F5').map(e=>e.type),resume?[]:['keydown','keyup']);
+    route.polls.f5=1;
+    assert.throws(()=>playerSummary(route),/F5/);
+  }
 });

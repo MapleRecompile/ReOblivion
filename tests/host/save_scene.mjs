@@ -19,7 +19,8 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   const db=await openSaveStore('tes4-1.0.228:acceptance',context);
   const {saves}=db,before=db.revisions(),trace={sceneSwaps:0};
   const controls=config.player?await import('../../tools/player_input.mjs'):null;
-  const player=controls?.playerRoute({resume});
+  const quick=config.quicksave,slots=quick?2:1;
+  const player=controls?.playerRoute({resume,quick});
   const sequence=sceneSequence(device,player?480:120,2,true);
   const pending=new Set();
   const tracked={...mount,readAt(...args) {
@@ -29,7 +30,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     return read;
   }};
   try {
-    if (db.recovered.length || before.join()!==(resume?'1':'') || saves.list().length!==Number(resume))
+    if (db.recovered.length || before.length!==(resume?slots:0) || before.some(n=>n!==1) || saves.list().length!==before.length)
       throw Error('unexpected initial ESS generations');
     const graph=unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout,()=>trace.sceneSwaps);
     const race=resume?null:raceRoute(w,heap,true);
@@ -68,7 +69,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       if (scene) {
         const frame=++trace.sceneSwaps;
         sequence.capture([target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()],
-          {presents,draws,programs,frame},player && frame===player.quest.controlsAt+72);
+          {presents,draws,programs,frame},player && frame===player.stopFrame());
         swapped=true;
       } else if (!loading && draws && bound()) {
         route.present(rt,++menu,draws);
@@ -104,9 +105,11 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     if (!table || mem.getUint16(0xabee72,true)<=35 || !word(table+12) || !menus.includes(1004) ||
         [1001,1036].some(id=>word(table+4*(id-1001))) || (!resume && !race.result.closedAt))
       throw Error('missing HUD '+menus);
-    const bytes=saves.read(saveDir+'\\autosave.ess'),stats=saves.stats();
-    if (stats.writers || stats.files!==1 || !bytes || bytes.length!==stats.used ||
-        db.revisions().join()!=='1' || !trace.saveIO) throw Error('ESS not committed '+JSON.stringify(stats));
+    const auto=saves.stat(saveDir+'\\autosave.ess'),stats=saves.stats();
+    const bytes=saves.read(saveDir+(quick?'\\quicksave.ess':'\\autosave.ess'));
+    if (stats.writers || stats.files!==slots || !auto?.bytes || !bytes?.length ||
+        bytes.length+(quick?auto.bytes:0)!==stats.used || db.revisions().length!==slots ||
+        db.revisions().some(n=>n!==1) || !trace.saveIO) throw Error('ESS not committed '+JSON.stringify(stats));
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
       v=>v.toString(16).padStart(2,'0')).join('');
     return {resume,player:player?controls.playerSummary(player):undefined,entry:route.result.entry,menu,previews,menus,closedAt:race?.result.closedAt,
