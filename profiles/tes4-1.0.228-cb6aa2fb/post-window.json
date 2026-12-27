@@ -2608,7 +2608,7 @@
   },
   {
     "kind": "global-callbacks",
-    "evidence": "Two immediate callback stores in globals AAEAA4 and B48788. The guarded EAX calls use three and two caller-popped arguments. Continue reaches the latter at 007194C5."
+    "evidence": "Two immediate callback stores in globals AAEAA4 and B48788. The guarded EAX calls use three and two caller-popped arguments. Continue reaches the latter at 007194C5. Setters 0072A520 and 00705FC0 store the selected transform and shutdown callback in AD0BD8 and B48530. The dispatch sites call with four and zero arguments."
   },
   {
     "kind": "reviewed-switch-batch",

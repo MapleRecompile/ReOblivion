@@ -90,6 +90,22 @@ def global_callbacks(ins):
                 ins(load)==('mov',f'eax, dword ptr [{slot:#x}]') and
                 all(ins(p)==(m,s) for p,m,s in ops),'changed global callback dispatch')
         entries[target-BASE]=store
+    # The first setter stores argument one. The second setter registers
+    # an initialization/shutdown pair, of which only shutdown was missing.
+    for pc,m,s in [
+        (0x72aa14,'push','0x72a840'),(0x72aa19,'call','0x72a520'),
+        (0x72aa45,'push','0x72a5b0'),(0x72aa4a,'call','0x72a520'),
+        (0x72a520,'mov','eax, dword ptr [esp + 4]'),(0x72a524,'mov','dword ptr [0xad0bd8], eax'),
+        (0x72a529,'ret',''),(0x47904d,'push','ebx'),(0x47904e,'push','edi'),
+        (0x47904f,'push','ecx'),(0x479058,'push','edx'),
+        (0x479059,'call','dword ptr [0xad0bd8]'),(0x47905f,'add','esp, 0x10'),
+        (0x78c094,'push','0x78bd20'),(0x78c099,'push','0x78b810'),(0x78c09e,'call','0x705fc0'),
+        (0x705fc4,'mov','ecx, dword ptr [esp + 8]'),(0x705fcd,'mov','dword ptr [0xb48530], ecx'),
+        (0x705fd3,'ret',''),(0x705fa1,'mov','eax, dword ptr [0xb48530]'),
+        (0x705fa6,'test','eax, eax'),(0x705fa8,'pop','esi'),
+        (0x705fa9,'je','0x705fad'),(0x705fab,'call','eax')]:
+        require(ins(pc-BASE)==(m,s),f'changed global setter path at {pc:#x}')
+    entries.update({0x32a840:0x32aa14,0x32a5b0:0x32aa45,0x38bd20:0x38c094})
     return entries
 
 

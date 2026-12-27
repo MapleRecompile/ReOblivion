@@ -1,16 +1,16 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "e79587c933b03feaa8946f7b8e8eab436e6788210f969a9660d2404a789b984d",
+  "sourceMapSha256": "bf55714570e79b78b8a595b72539ad8697e804bcc8a3ffaf2bd8952d4b0b7375",
   "totals": {
-    "blocks": 410988,
+    "blocks": 411226,
     "directEdgeGaps": 0,
-    "indirectSites": 29946,
+    "indirectSites": 29963,
     "traps": 10,
     "resumableCpuQueries": 445,
     "guardedSwitchesWithGaps": 0,
     "missingSwitchTargets": 0,
     "missingResourceCallbacks": 0,
-    "globalCallbackSlots": 2,
+    "globalCallbackSlots": 0,
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
@@ -62,7 +62,7 @@
       "status": "mapped"
     }
   ],
-  "wasmSha256": "e08f3ff06a42f90229b40ee128443b6a4a0dcae74e67a43e8a9afaa2d0a65284",
+  "wasmSha256": "af8ecac4c716482e6b4b2038c3b820f6f7b591fe28e609b8e8240230ae50bcbb",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -86,54 +86,7 @@
       ]
     }
   ],
-  "globalCallbacks": [
-    {
-      "slot": "0x00AD0BD8",
-      "entries": [
-        {
-          "site": "0x0072AA14",
-          "target": "0x0072A840",
-          "status": "missing",
-          "setter": "0x0072A520",
-          "store": "0x0072A524",
-          "argument": 1
-        },
-        {
-          "site": "0x0072AA45",
-          "target": "0x0072A5B0",
-          "status": "missing",
-          "setter": "0x0072A520",
-          "store": "0x0072A524",
-          "argument": 1
-        }
-      ],
-      "calls": [
-        {
-          "load": "0x00479059",
-          "site": "0x00479059"
-        }
-      ]
-    },
-    {
-      "slot": "0x00B48530",
-      "entries": [
-        {
-          "site": "0x0078C094",
-          "target": "0x0078BD20",
-          "status": "missing",
-          "setter": "0x00705FC0",
-          "store": "0x00705FCD",
-          "argument": 2
-        }
-      ],
-      "calls": [
-        {
-          "load": "0x00705FA1",
-          "site": "0x00705FAB"
-        }
-      ]
-    }
-  ],
+  "globalCallbacks": [],
   "callbackGroups": [],
   "traceTables": [],
   "traces": [

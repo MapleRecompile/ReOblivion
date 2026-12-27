@@ -14,7 +14,9 @@
   --trace reports/tes4-1.0.228-cb6aa2fb/save-scratch-local.json \
   --trace reports/tes4-1.0.228-cb6aa2fb/save-contact-local.json \
   --trace reports/tes4-1.0.228-cb6aa2fb/save-continue-local.json \
-  --trace reports/tes4-1.0.228-cb6aa2fb/save-constraints-local.json --report
+  --trace reports/tes4-1.0.228-cb6aa2fb/save-constraints-local.json \
+  --trace reports/tes4-1.0.228-cb6aa2fb/quest-reply-local.json \
+  --trace reports/tes4-1.0.228-cb6aa2fb/quicksave-stop-local.json --report
 ```
 
 - 完整清单位于 `analysis/tes4-1.0.228-cb6aa2fb/aot-gaps.json`，每次覆盖，默认不入库。加 `--report` 更新[摘要](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps.json)。扫描器不写配置、源代码或 Wasm。用 `--source generated/名称 --build build/名称` 检查同一轮候选产物。工具分别校验 PE、地址表、停点清单和 Wasm 的摘要，使用者要确保两个目录来自同一轮构建。
@@ -122,7 +124,7 @@ REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img" \
 
 [初始任务提示停点](../reports/tes4-1.0.228-cb6aa2fb/quest-reply-local.json)发生在第 121 次模拟场景呈现之后。原版 GenericMenu 1011 的槽 3 记录按钮号和任务指针。菜单关闭后，00576FD4 读取待处理回调，清空保存它的字段，在 00576FE8 间接调用。注册函数 0056E860 收到的第二个参数可能为空，也可能指向 00651D90 或 00651DB0。前者仅在第二个按钮选中时继续，后者直接检查任务指针。均由原程序更新玩家任务。导出器核对两个注册点及传参、保存和最终调用指令。
 
-本批补译两个入口及其直接后继，共增加 12 块。`node tests/host/quest_replies.mjs` 从两个入口执行，检查空任务、不同按钮、选择结果和栈清理。此前五个停点加上 00651DB0 均已映射。将文首带跟踪的命令加上 `--trace reports/tes4-1.0.228-cb6aa2fb/quest-reply-local.json` 可复查。只有同版本的运行表记录才能参与当前排序。
+本批补译两个入口及其直接后继，共增加 12 块。`node tests/host/quest_replies.mjs` 从两个入口执行，检查空任务、不同按钮、选择结果和栈清理。此前五个停点加上 00651DB0 均已映射。文首带跟踪的命令已包含此记录。只有同版本的运行表记录才能参与当前排序。
 
 ### 资源加载和菜单的延迟回调
 
@@ -141,7 +143,7 @@ REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img" \
 
 ### 直接通过栈槽调用
 
-[两份存档时的停点](../reports/tes4-1.0.228-cb6aa2fb/quicksave-stop-local.json)返回到 006055CB。006055C7 直接执行 `call dword ptr [esp+24h]`，没有先加载到寄存器。扫描器现在将这种常量偏移的栈槽调用也列入 dispatch。旧构建复扫发现 3 组共 13 个不同候选，其中 7 个属于 00605590 的有序插入。栈槽也可能是局部变量，仍须检查入参位置。复扫时追加 `--trace reports/tes4-1.0.228-cb6aa2fb/quicksave-stop-local.json`。
+[两份存档时的停点](../reports/tes4-1.0.228-cb6aa2fb/quicksave-stop-local.json)返回到 006055CB。006055C7 直接执行 `call dword ptr [esp+24h]`，没有先加载到寄存器。扫描器现在将这种常量偏移的栈槽调用也列入 dispatch。旧构建复扫发现 3 组共 13 个不同候选，其中 7 个属于 00605590 的有序插入。栈槽也可能是局部变量，仍须检查入参位置。文首复扫命令已包含这份记录。
 
 ## 410,988 块构建
 
@@ -154,3 +156,9 @@ REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img" \
 `globalCallbacks` 现在也配对通过简单函数写入的参数。只认 64 字节以内、由若干条 mov 和末尾 ret 组成的单块函数。参数取自四字节对齐的正栈偏移，注册点必须连续压栈。记录 setter、store 和 argument，分别表示被调用的函数、写入指令与参数序号。加载到寄存器后，允许弹出到无关寄存器。若目标寄存器被覆盖，放弃配对。
 
 410,988 块上找到两个槽。00AD0BD8 的调用点 00479059 对应 0072A520 的第一个参数。00B48530 的调用点 00705FAB 对应 00705FC0 的第二个参数。00AD0BD4 有注册但未发现直接按该地址调用，不计入本组。
+
+## 411,226 块构建
+
+已核对上述两个槽的赋值、调用参数和清栈，补译 0072A840、0072A5B0 和 0078BD20，增加 238 块，含直接后继。`node tests/host/registered_transforms.mjs` 调用注册函数，再读出槽地址，在 Wasm 中测试两种变换的零长度输入以及两点的旋转、缩放、平移和输出边界。退出回调仅验证未初始化时安全返回。尚未在场景中实测这三条路径。
+
+[复扫结果](../reports/tes4-1.0.228-cb6aa2fb/aot-gaps.json)中配对成功的全局回调缺口降到 0。仅计入具备调用证据的配对。仍有 1,091 个未复核的虚方法候选，60 个未绑定的导入有引用位置。没有在无证据时批量修改虚表或导入绑定。
