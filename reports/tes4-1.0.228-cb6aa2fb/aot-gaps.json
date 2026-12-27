@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "bf55714570e79b78b8a595b72539ad8697e804bcc8a3ffaf2bd8952d4b0b7375",
+  "sourceMapSha256": "9500cd3ec977c6beadd5bf7ce1f78d6bfab9c4a578f33bb27cef00687c271ff2",
   "totals": {
-    "blocks": 411226,
+    "blocks": 411232,
     "directEdgeGaps": 0,
-    "indirectSites": 29963,
+    "indirectSites": 29966,
     "traps": 10,
     "resumableCpuQueries": 445,
     "guardedSwitchesWithGaps": 0,
@@ -14,20 +14,20 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
-    "tablesWithGaps": 421,
-    "missingVirtualCandidates": 1091,
+    "tablesWithGaps": 419,
+    "missingVirtualCandidates": 1088,
     "unboundImports": 92,
     "unboundImportsWithSites": 60,
     "history": {
-      "reports": 90,
-      "targets": 88,
-      "mapped": 88
+      "reports": 91,
+      "targets": 89,
+      "mapped": 89
     },
     "switchPreflight": {},
     "virtualPreflight": {
       "inside-instruction": 10,
       "split-required": 1,
-      "review-table": 1078,
+      "review-table": 1075,
       "review-code": 1,
       "conflict": 1
     },
@@ -523,6 +523,13 @@
       ]
     },
     {
+      "target": "0x00828A60",
+      "status": "mapped",
+      "reports": [
+        "walk-contact-stop-local.json"
+      ]
+    },
+    {
       "target": "0x0082EAD1",
       "status": "mapped",
       "reports": [
@@ -657,7 +664,7 @@
       ]
     }
   ],
-  "wasmSha256": "af8ecac4c716482e6b4b2038c3b820f6f7b591fe28e609b8e8240230ae50bcbb",
+  "wasmSha256": "146ebc01b0dc4f1c612bfcd0f05f6afa1227a3414478a9cb35ff7b151e6be9c3",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -1044,6 +1051,7 @@
     "e14c022d9ae61ccc204bcf3a69b3b470b68c98ed990c9eb3e5c7385993507b91",
     "a8f08f6bef4a844444968fd9adfdeff36cb85682e4fe51b23ee0c823ba9283ba",
     "f76961b4a6c73adec1afb8b677cafb3014e9453845181e39366d58c502710596",
+    "af8ecac4c716482e6b4b2038c3b820f6f7b591fe28e609b8e8240230ae50bcbb",
     "3c089423096f1c78b188b23f8e37d6d6ec97db8a031ec992d4328aa5fdd21c0f",
     "30813b3bfda1e08dff7a7fdc038afe70b3108e5461fad9057aae2b681280911f",
     "96c349a92746326e2f433fa3f30c23fe563da5edbc2160f117addbde179df00c"

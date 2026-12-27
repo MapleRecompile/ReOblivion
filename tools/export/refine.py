@@ -1845,7 +1845,7 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
             four_receivers(image,g,original_instructions(image,starts,mapping))
             continue
-        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','havok-restored-constraints','havok-simulation-scratch','global-callbacks','single-slot-releases','quest-replies','sky-texture-replies','sort-comparators'):
+        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','reversed-collectors','havok-restored-constraints','havok-simulation-scratch','global-callbacks','single-slot-releases','quest-replies','sky-texture-replies','sort-comparators'):
             batches.append(seed)
             continue
         if seed['kind']=='guarded-switches':
@@ -2234,10 +2234,13 @@ def extend(image,mapping,seeds):
                 extend_virtuals(image,g,batch,ins)
                 require(not forbidden.intersection(g.direct),'virtual path bypasses switch guard')
                 continue
-            if batch['kind'] in ('message-replies','global-callbacks','single-slot-releases','quest-replies','sky-texture-replies','sort-comparators'):
+            if batch['kind'] in ('message-replies','reversed-collectors','global-callbacks','single-slot-releases','quest-replies','sky-texture-replies','sort-comparators'):
                 if batch['kind']=='message-replies':
                     require(menus and 'slotsSha256' in menu_row,'missing menu slot evidence')
                     entries=message_replies(image,batch,ins)
+                elif batch['kind']=='reversed-collectors':
+                    from tools.analyze.aot_virtuals import reversed_collectors
+                    entries=reversed_collectors(image,ins)
                 elif batch['kind']=='sort-comparators':
                     from tools.analyze.aot_virtuals import sort_comparators
                     entries=sort_comparators(image,ins)

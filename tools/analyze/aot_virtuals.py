@@ -238,3 +238,24 @@ def sort_comparators(image,ins):
                    (0x963f8a,'call','dword ptr [esp + 0x128]'),(0x963f91,'add','esp, 8')]:
         check(pc,m,s)
     return entries
+
+
+def reversed_collectors(image,ins):
+    """Three two-slot stack adapters. Do not infer one long vtable from adjacency."""
+    data=image.data
+    require(ins(0x432425)==('call','dword ptr [edx + 4]'),'changed contact dispatch')
+    require(ins(0x3e8e61)==('mov','edx, 0xa4d5c8'),'changed cast collector table')
+    require(hashlib.sha256(data[0x428a60:0x428b62]).hexdigest()==
+            '6d8d72956b23ed3361e40f483942225eb3360b2f70f87325f11e6e7b78cba0e9',
+            'changed collector forwarding code')
+    require(struct.unpack_from('<4I',data,0x64d650)==(0x80000000,)*3+(0,),'changed contact sign mask')
+    entries={}
+    for source,operand,table,release,target in (
+        (0x3e8cd6,'0xa4d5c0',0x64d5c0,0x526d50,0x428a60),
+        (0x3e8e79,'edx',0x64d5c8,0x526d50,0x428ad0),
+        (0x3e8c93,'0xa4d5d0',0x64d5d0,0x52ba70,0x428b40)):
+        require(ins(source)==('mov','dword ptr [esp + 0x10], '+operand) and
+                struct.unpack_from('<2I',data,table)==(release,BASE+target),
+                'changed stack collector store or slot')
+        entries[target]=source
+    return entries

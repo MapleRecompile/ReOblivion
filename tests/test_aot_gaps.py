@@ -270,6 +270,19 @@ class GapScan(unittest.TestCase):
         self.assertEqual(len(methods),27)
         self.assertFalse(methods-set(starts))
 
+        from tools.analyze.aot_virtuals import reversed_collectors
+        targets=reversed_collectors(image,ins)
+        self.assertEqual(set(targets),{0x428a60,0x428ad0,0x428b40})
+        self.assertFalse(set(targets)-set(starts))
+        for at in (0x432425,0x3e8e61,*targets.values()):
+            with self.subTest(site=at),self.assertRaises(ValueError):
+                reversed_collectors(image,lambda r:('nop','') if r==at else ins(r))
+        for at in (0x64d5c4,0x64d5cc,0x64d5d4,0x64d650,0x428ab7,0x428b2b,0x428b52):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(offset=at),self.assertRaises(ValueError):
+                reversed_collectors(SimpleNamespace(data=data),ins)
+
     @unittest.skipUnless(pe.EXE.exists(),'requires staged PE')
     def test_single_slot_release_needs_thunk_and_matching_cleanup(self):
         from tools.analyze.aot_virtuals import deleting_destructor

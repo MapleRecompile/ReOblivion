@@ -1,0 +1,12 @@
+{
+  "wasmSha256": "af8ecac4c716482e6b4b2038c3b820f6f7b591fe28e609b8e8240230ae50bcbb",
+  "route": "Node simulated display, new game and quest reply, resume W at controlsAt + 75 after the short walk",
+  "sceneSwaps": 211,
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x00828A60",
+    "site": "0x00828A60",
+    "candidates": [{"ptr": "0x051FEE9C", "base": "0x00A4D5C0", "offset": 4}]
+  },
+  "stack": ["0x00832428", "0x051FEC30", "0x107C1E44"]
+}
