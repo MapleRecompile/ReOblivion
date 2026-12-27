@@ -25,6 +25,8 @@ const worldRun=process.argv.includes('--trace-new-game');
 const noWorldFX=process.argv.includes('--no-world-fx');
 const replay=process.argv.includes('--replay-strip');
 const traceScene=process.argv.includes('--trace-scene');
+const linkScene=process.argv.includes('--link-scene');
+if (linkScene && !traceScene) throw Error('--link-scene needs --trace-scene');
 if (traceScene && (!worldRun || replay)) throw Error('--trace-scene needs --trace-new-game without --replay-strip');
 if (noWorldFX && !worldRun) throw Error('--no-world-fx needs --trace-new-game');
 if (worldRun && (!forms || !process.argv.includes('--unregistered-graph') || process.argv.includes('--menu-run')))
@@ -82,7 +84,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
     const url=new URL('../reports/tes4-1.0.228-cb6aa2fb/'+name+'.json',import.meta.url);
     pairs.push(JSON.parse(await readFile(url)));
   }
-  const {floatLayout,packConstants}=traceScene?await import('../web/gpu/programmable.mjs'):{};
+  const {programLayout,alphaProgram,packConstants}=traceScene?await import('../web/gpu/programmable.mjs'):{};
   const {target}=mockDisplay({menu:forms,world:worldRun,replay});
   if (forms) {
     build.testPlugin=plugin.name;
@@ -131,22 +133,31 @@ if (forms || process.argv.includes('--mock-renderer')) {
           hashes:[sha(packet.vs.words),sha(packet.ps.words)]};
       }
       if (traceScene) {
-        // Only simulate the program and vertex layout already linked on a real device.
+        // The default requires a recorded browser link. In discovery mode,
+        // keep CPU-only links separate until they can be verified on WebGPU.
         const scene=frame.simulated??={draws:0,primitives:0};
         const stages=['vs','ps'];
         const hashes=stages.map(k=>sha(packet[k].words));
         const pair=pairs.find(row=>stages.every((k,i)=>hashes[i]===row.records[k].sha256));
-        if (!pair) {
+        if (!pair && !linkScene) {
           scene.nextHashes=hashes;
           return {pending:'unverified shader pair'};
         }
-        const layout=floatLayout(packet.elements,[{slot:0,stride}],packet.vs.result.reflection.inputs);
-        if (!isDeepStrictEqual(layout,pair.layout) || !packet.color || indexSize!==2 ||
-            ![1,2,3].includes(cull) || compare!==4 || !write || mask!==7)
-          return {pending:'unverified program layout or state'};
-        for (const k of stages) {
-          const ref=packet[k].result.reflection;
-          packConstants(new Uint8Array(ref.uniformBytes),ref,packet.constants[k],viewport[2],viewport[3]);
+        const translator=target.shaders.translator;
+        try {
+          const pixel=packet.alphaTest?{result:alphaProgram(translator,packet.ps)}:packet.ps;
+          const layout=programLayout(translator,packet.vs,pixel,packet.elements,[{slot:0,stride}],packet);
+          if (!linkScene && (!isDeepStrictEqual(layout,pair.layout) || !packet.color ||
+              indexSize!==2 || !write || mask!==7))
+            return {pending:'unverified program layout or state'};
+          for (const k of stages) {
+            const ref=(k==='ps'?pixel:packet.vs).result.reflection;
+            packConstants(new Uint8Array(ref.uniformBytes),ref,packet.constants[k],viewport[2],viewport[3],
+                          k==='ps'?packet.alphaTest:null);
+          }
+        } catch (error) {
+          scene.nextHashes=hashes;
+          return {pending:'program link: '+error.message};
         }
         if (!packet.strip) {
           scene.lists=(scene.lists??0)+1;
@@ -156,9 +167,21 @@ if (forms || process.argv.includes('--mock-renderer')) {
           scene.alphaDraws=(scene.alphaDraws??0)+1;
           scene.firstAlpha??={...packet.alphaTest,primitives};
         }
-        const counts=scene.pairs??={};
-        const key=pair.records.vs.index+'/'+pair.records.ps.index;
-        counts[key]=(counts[key]??0)+1;
+        if (pair) {
+          const counts=scene.pairs??={};
+          const key=pair.records.vs.index+'/'+pair.records.ps.index;
+          counts[key]=(counts[key]??0)+1;
+        } else {
+          const links=scene.cpuLinks??=[];
+          let row=links.find(r=>r.vs===hashes[0] && r.ps===hashes[1]);
+          if (!row) {
+            if (links.length>=128) return {pending:'scene program limit'};
+            row={vs:hashes[0],ps:hashes[1],first:scene.draws+1,draws:0,primitives:0};
+            links.push(row);
+          }
+          row.draws++;
+          row.primitives+=primitives;
+        }
         scene.draws++;
         scene.primitives+=primitives;
         frame.draws++;

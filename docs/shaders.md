@@ -95,3 +95,11 @@ node --test tests/host/programmable.test.mjs
 [分支表修复后的跟踪](../reports/tes4-1.0.228-cb6aa2fb/scene-pass-local-trace.json)在第 44 条绘制提交前观察到新的程序组合。它使用 167 个三角形、两个 512×512 DXT5 纹理和一张 128×128 XRGB 纹理。顶点常量区为 464 B，像素常量区为 112 B。
 
 给 `tools.accept_program_pair` 增加 `--next-pair` 可以复测[第二组程序](../reports/tes4-1.0.228-cb6aa2fb/scene-pass-pair.json)。像素程序为包内第 460 项 PAR2016.pso。顶点程序选用第 428 项 PAR2020.vso，并逐字节核对与第 390 项 SKIN2012.vso 相同，仅凭字节码无法确认游戏采用的资源名。此次使用合成输入测试条带、列表、丢弃和深度。后续本地模拟按两个阶段的摘要配对，禁止混用其他组合。
+
+### 追踪未经浏览器验证的程序组合
+
+[第二组实际分支](../reports/tes4-1.0.228-cb6aa2fb/secondary-local-trace.json)在第 64 次绘制前停下。该次条带有 2,329 个三角形，顶点程序与上一组字节码相同，像素程序已更换。默认 `--trace-scene` 仍只模拟已记录的组合。增加 `--link-scene` 会让 Node 跟踪调用与 WebGPU 相同的 `programLayout`、`alphaProgram` 和 `packConstants`。对未记录的组合，另记 `frames.simulated.cpuLinks`，包括两个 SHA-256、首次绘制序号、调用数和三角形数。校验失败时在该次提交前停止。CPU 检查不含设备管线创建和像素输出。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene
+```

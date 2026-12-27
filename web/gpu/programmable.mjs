@@ -52,7 +52,14 @@ const alphaTestDiscard=`
     let relation = select(select(4u,1u,a8 < ref8),2u,a8 == ref8);
     if ((relation & d9c.alpha_test.y) == 0u) { discard; }`;
 
-export async function linkStrip(device,translator,vs,ps,elements,streams,state) {
+export function alphaProgram(translator,ps) {
+  const result=translator.specializeShader(ps.result,{alphaTestUniform:true,alphaTestDiscard});
+  if (!result.ok || !(result.reflection.alphaTestOffset>=0))
+    throw Error(result.error??'missing alpha-test uniform');
+  return result;
+}
+
+export function programLayout(translator,vs,ps,elements,streams,state) {
   const v=vs.result.reflection,p=ps.result.reflection;
   if (v.kind!=='vertex' || p.kind!=='pixel' || v.version.major!==2 || p.version.major!==2 ||
       v.samplers.length || p.samplers.some(s=>s.type!=='2d'||s.depth) ||
@@ -61,9 +68,16 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
   const link=translator.linkShaderSemantics(v,p);
   if (!link.ok || link.link) throw Error(link.error??'shader specialization required');
   const layout=floatLayout(elements,streams,v.inputs);
-  const {format,indexSize,cull,mask,compare,write}=state;
+  const {indexSize,cull,mask,compare}=state;
   if (![2,4].includes(indexSize) || ![1,2,3].includes(cull) || compare!==4 || mask<0 || mask>15)
     throw Error('unsupported strip state');
+  return layout;
+}
+
+export async function linkStrip(device,translator,vs,ps,elements,streams,state) {
+  const layout=programLayout(translator,vs,ps,elements,streams,state);
+  const v=vs.result.reflection,p=ps.result.reflection;
+  const {format,indexSize,cull,mask,write}=state;
   const pipeline=await device.createRenderPipelineAsync({
     layout:'auto',
     vertex:{module:vs.module,entryPoint:v.entryPoint,
@@ -82,9 +96,7 @@ export function programRenderer(device) {
   const variants=new WeakMap();
   function alphaVariant(translator,ps) {
     if (!variants.has(ps)) {
-      const result=translator.specializeShader(ps.result,{alphaTestUniform:true,alphaTestDiscard});
-      if (!result.ok || !(result.reflection.alphaTestOffset>=0))
-        throw Error(result.error??'missing alpha-test uniform');
+      const result=alphaProgram(translator,ps);
       variants.set(ps,{result,module:device.createShaderModule({code:result.wgsl})});
     }
     return variants.get(ps);

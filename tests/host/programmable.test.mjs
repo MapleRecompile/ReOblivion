@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {floatLayout,packConstants} from '../../web/gpu/programmable.mjs';
+import {floatLayout,packConstants,programLayout,alphaProgram,linkStrip} from '../../web/gpu/programmable.mjs';
 
 const report=name=>JSON.parse(readFileSync(new URL(
   '../../reports/tes4-1.0.228-cb6aa2fb/'+name+'.json',import.meta.url)));
@@ -92,4 +92,30 @@ test('second pass pair matches the guest declaration and both observed program d
   assert.equal(pair.alphaRejected,'ff0000ff');
   assert.equal(pair.listCenter,'ffff0000');
   assert.equal(pair.fartherPassed,'ffff0000');
+});
+
+test('scene discovery validates the same layout, semantics and state as WebGPU',async()=>{
+  const {elements,streams,shaders}=report('secondary-local-trace').stop.draw;
+  const stage=(kind,info)=>({result:{reflection:{kind,version:{major:2},...info}}});
+  const vs=stage('vertex',shaders.vs),ps=stage('pixel',{...shaders.ps,colorOutputs:[0]});
+  const state={indexSize:2,cull:2,mask:7,compare:4,write:true,format:'bgra8unorm'};
+  const t={linkShaderSemantics:()=>({ok:true})};
+  const check=(opts=state)=>programLayout(t,vs,ps,elements,streams,opts);
+  const linked=await linkStrip({createRenderPipelineAsync:async desc=>desc},t,vs,ps,elements,streams,state);
+  assert.deepEqual(check(),linked.layout);
+  assert.equal(linked.pipeline.vertex.buffers[0].arrayStride,72);
+  for (const bad of [{indexSize:1},{cull:0},{mask:16},{compare:8}])
+    assert.throws(()=>check({...state,...bad}),/state/);
+  t.linkShaderSemantics=()=>({ok:true,link:{}});
+  assert.throws(()=>check(),/specialization/);
+  t.linkShaderSemantics=()=>({ok:false,error:'missing varying'});
+  await assert.rejects(linkStrip({},t,vs,ps,elements,streams,state),/missing varying/);
+  t.specializeShader=()=>({ok:true,reflection:{alphaTestOffset:-1}});
+  assert.throws(()=>alphaProgram(t,ps),/uniform/);
+  t.specializeShader=(_,opts)=>{
+    assert.equal(opts.alphaTestUniform,true);
+    assert.match(opts.alphaTestDiscard,/discard/);
+    return {ok:true,reflection:{alphaTestOffset:112}};
+  };
+  assert.equal(alphaProgram(t,ps).reflection.alphaTestOffset,112);
 });
