@@ -6,7 +6,8 @@ import csv
 def candidates(report):
     groups={}
     reports={r['target']:r.get('reports',[]) for r in report['observations']}
-    checks={row['target']:row['result'] for row in report['virtualPreflight']}
+    checks={row['target']:row['result'] for kind in ('virtualPreflight','keyPreflight')
+            for row in report.get(kind,[])}
 
     def add(target,kind,source='',status='missing'):
         if status=='mapped':

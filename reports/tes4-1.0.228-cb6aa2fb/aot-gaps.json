@@ -25,6 +25,9 @@
       "mapped": 105
     },
     "switchPreflight": {},
+    "keyPreflight": {
+      "review-key": 73
+    },
     "virtualPreflight": {
       "inside-instruction": 8,
       "split-required": 1,
@@ -38,8 +41,8 @@
       "blocked": false
     },
     "virtualLookahead": {
-      "inputs": 745,
-      "addedBlocks": 9792,
+      "inputs": 818,
+      "addedBlocks": 10462,
       "additionalCandidates": 81,
       "blocked": false
     }

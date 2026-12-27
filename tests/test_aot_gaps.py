@@ -248,6 +248,7 @@ class GapScan(unittest.TestCase):
         raw[0x1110]=0xcc
         raw[0x1120:0x1125]=bytes.fromhex('e9 dcfeffff') # Branch into immediate
         raw[0x1130]=0xc3
+        raw[0x1140]=0xc3
         image=SimpleNamespace(data=raw,iat_names={},md=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32))
         rows={0x1000:(0x1006,'return',())}
         def table(addr,targets,rtti):
@@ -255,13 +256,20 @@ class GapScan(unittest.TestCase):
                         missing=[dict(slot=i,target=hex(t+0x400000)) for i,t in enumerate(targets)])
         report=dict(totals={},vtables=[table('0x402000',[0x1001,0x1005,0x1100,0x1110,0x1120,0x1130],False),
                                       table('0x402100',[0x1100],True)])
+        report['keyCallbacks']=[dict(entries=[
+            dict(target=hex(0x400000+t),slot=hex(slot),status='mapped' if t==0x1000 else 'missing')
+            for slot,t in enumerate([0x1000,0x1001,0x1100,0x1120,0x1140,0x1140])])]
         with patch('tools.analyze.evidence.throw_helper',return_value=(None,None)):
             virtual_preflight(image,rows,report)
         trials=report['virtualPreflight']
         self.assertEqual([t['result'] for t in trials],['inside-instruction','split-required','review-rtti',
                                                       'review-code','conflict','review-table'])
-        self.assertEqual(trials[2]['references'],2)
+        self.assertEqual(trials[2]['references'],3)
         self.assertEqual(trials[4]['conflicts'],['0x00401001'])
+        keys=report['keyPreflight']
+        self.assertEqual([t['result'] for t in keys],['inside-instruction','review-rtti','conflict','review-key'])
+        self.assertIs(keys[1],trials[2])
+        self.assertEqual(keys[-1]['keySlots'],['0x4','0x5'])
 
     def test_lookahead_includes_switch_witness_and_rejects_combined_overlap(self):
         from tools.analyze.aot_gaps import virtual_lookahead
@@ -284,6 +292,13 @@ class GapScan(unittest.TestCase):
                              ('0x00401200','0x00401100','0x00401105','review-batch'))
             self.assertEqual(list(rows),[0x1000])
             self.assertEqual(report['switches'],[])
+            report['keyPreflight']=[dict(target='0x00401100',result='review-key'),
+                                    dict(target='0x00401200',result='conflict')]
+            original=report.pop('virtualPreflight')
+            report['virtualPreflight']=[]
+            self.assertEqual(virtual_lookahead(image,rows,report),result)
+            report['virtualPreflight']=original
+            del report['keyPreflight']
             # The second seed is now inside an immediate of the first.
             raw[0x1100:0x1114]=bytes([0x90]*14)+bytes.fromhex('b8 00c30000 c3')
             report['virtualPreflight'][1]=dict(target='0x00401110',result='review-table')

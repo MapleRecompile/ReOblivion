@@ -586,12 +586,26 @@ def virtual_preflight(image,rows,report):
     for table in report['vtables']:
         for entry in table['missing']:
             groups[number(entry['target'])-BASE].append((table,entry))
+    # Registration stores are independent of virtual dispatch. Decode a
+    # shared target once, retaining both kinds of evidence in the report.
+    registrations=defaultdict(list)
+    for group in report.get('keyCallbacks',[]):
+        for entry in group['entries']:
+            if entry['status']!='mapped':
+                registrations[number(entry['target'])-BASE].append(entry['slot'])
     trials=[]
-    for target,refs in sorted(groups.items()):
+    callbacks=[]
+    for target in sorted(groups.keys() | registrations.keys()):
+        refs=groups.get(target,[])
         strong=any(t['msvcRTTI'] and t['stores'] for t,_ in refs)
         item=dict(target=va(target),references=len(refs),rttiStore=strong,
                   tables=[dict(table=t['table'],slot=e['slot']) for t,e in refs])
-        trials.append(item)
+        if refs:
+            trials.append(item)
+        if target in registrations:
+            item['keySlots']=sorted(set(registrations[target]))
+            item['references']+=len(item['keySlots'])
+            callbacks.append(item)
         if mask[target]:
             start=keys[bisect_right(keys,target)-1]
             item['block']=va(start)
@@ -609,6 +623,9 @@ def virtual_preflight(image,rows,report):
         elif target%16 or graph.traps:
             item['result']='review-code'
         else:
+            if not refs:
+                item['result']='review-key'
+                continue
             item['result']='review-rtti' if strong else 'review-table'
             if not strong and any(t.get('deletingDestructor') and e['slot']==0 for t,e in refs):
                 item['result']='review-destructor'
@@ -621,6 +638,8 @@ def virtual_preflight(image,rows,report):
                     if not strong:
                         item['result']='review-havok-release'
                     break
+    report['keyPreflight']=callbacks
+    report['totals']['keyPreflight']=dict(Counter(t['result'] for t in callbacks))
     report['virtualPreflight']=trials
     report['totals']['virtualPreflight']=dict(Counter(t['result'] for t in trials))
 
@@ -638,6 +657,8 @@ def virtual_lookahead(image,rows,report,traces=(),focus=()):
 
     seeds=[number(t['target'])-BASE for t in report['virtualPreflight']
            if t['result'] in ('review-table','review-destructor','review-rtti','review-havok-release')]
+    seeds.extend(number(t['target'])-BASE for t in report.get('keyPreflight',[])
+                 if t['result']=='review-key')
     result=dict(inputs=len(seeds),addedBlocks=0,candidates=[])
     if not seeds:
         return result
@@ -685,6 +706,10 @@ def virtual_lookahead(image,rows,report,traces=(),focus=()):
         for slot in table['missing']:
             for store in table['stores']:
                 witness(slot['target'],store)
+    for kind in ('callbacks','globalCallbacks','resourceCallbacks','keyCallbacks'):
+        for group in trial[kind]:
+            for entry in group['entries']:
+                witness(entry['target'],entry['site'])
     checks=defaultdict(set)
     for group in trial['switches']:
         for pc in group['missing']:
