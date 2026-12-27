@@ -866,3 +866,9 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 [模拟显示](../reports/tes4-1.0.228-cb6aa2fb/program-strip-local-trace.json)在 006CBF2A 返回前主动停下供回放。该条带含 109 个三角形，步长 72 B，16 位索引。采样器 0 是 64×64 DXT1，采样器 1 和 4 分别为 16×16 和 128×128 XRGB。两次[独立回放](shaders.md#从新游戏跟踪回放实际输入)均在 640×480 目标中观察到 7 个像素变化。这只说明该条带有输出。下一步让浏览器中的原版调用流持续执行到这次绘制并返回，保留前序颜色和深度，再核对后续条带和整帧结果。
 
 [接入后本机 Chrome](../reports/tes4-1.0.228-cb6aa2fb/program-strip-streamed.json)前 16 个加载帧耗时 7,312 ms，接收 11,276,639 B。单次 Range 最大 128 KiB，100 ms 峰值 320 KiB，1 s 峰值 2,118,144 B。该窗口只计加载阶段，未计入此前下载的 Wasm 和菜单资源。
+
+### Alpha 比较函数的两条分支
+
+[本地跟踪](../reports/tes4-1.0.228-cb6aa2fb/scene-strip-local-trace.json)的 `--trace-scene` 选项只在核对两个程序摘要、顶点布局、绘制状态和常量后模拟提交，计数单列在 `frames.simulated`。这次模拟完成一条 109 个三角形的绘制，随后在 008737EF 通过选择值 4 跳到 00873814。
+
+008737EF 和 008738AA 都从属性字偏移 0x100 的第 10 至 12 位提取选择值。两张表分别从 00874150、0087416C 开始，七个入口共用代码，值 7 走默认分支。原版向状态 25 写入的比较函数依次为 8、2、3、4、5、6、7、1。[导出检查](../tools/analyze/renderer.py)校验掩码、范围、条件跳转和每个表项。[Wasm 测试](../tests/host/alpha_compare.mjs)在调用状态设置函数前核对两条路径的 32 组栈参数。构建增加到 385,903 个基本块，仍为 344 个编译单元。

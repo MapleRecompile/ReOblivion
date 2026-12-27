@@ -1072,3 +1072,24 @@ def shader_parameters(image,g,ins):
         g.add(0x4b0000+offset,'shader-parameter',0x4b2bf2)
     g.walk()
     require(not any(0x4b2bd6<r<=0x4b2bf2 for r in g.direct),'shader parameter guard bypass')
+
+def alpha_compare(image,g,ins):
+    # Both alpha-test paths extract a 3-bit comparison. Selector seven
+    # takes the default NEVER branch without touching either jump table.
+    tables=((0x4737d7,0x4737ef,0x474150),(0x473896,0x4738aa,0x47416c))
+    entries=[0x4737f6,0x4738b1,0x473800,0x47380a,0x473814,0x47381e,0x473828]
+    for start,site,table in tables:
+        require([ins(r) for r in (start,start+2,start+9,start+12,start+15,start+18,site)]==[
+            ('xor','eax, eax'),('mov','ax, word ptr [esi + 0x100]'),('shr','eax, 0xa'),
+            ('and','eax, 7'),('cmp','eax, 6'),('ja','0x8738b8'),
+            ('jmp',f'dword ptr [eax*4 + {BASE+table:#x}]')],'bad alpha compare guard')
+        end=table+4*len(entries)
+        require(not any(g.sizes[table:end]) and not any(g.leaders[table:end]) and
+                [word(image.data,r)-BASE for r in range(table,end,4)]==entries,
+                'bad alpha compare table')
+        g.sizes[table:end]=bytes([TABLE])*(end-table)
+        for entry in entries:
+            g.add(entry,'alpha-compare',site)
+    g.walk()
+    require(not any(start+15<r<=site for r in g.direct for start,site,_ in tables),
+            'alpha compare guard bypass')

@@ -1860,5 +1860,10 @@
     "kind": "shader-parameters",
     "sourceRva": "0x004B2BF2",
     "evidence": "006C44BD returns from the pixel shader bind before the constant walk. Parameter 23 selects 008B2E7E through the 88-byte remap at 008B3750. Four flag-preserving instructions separate CMP from JA."
+  },
+  {
+    "kind": "alpha-compare",
+    "sourceRva": "0x004737EF",
+    "evidence": "After the 109-primitive strip, selector 4 enters 00873814 from 008737EF. Both this jump and 008738AA use bits 10..12 and identical seven-entry tables at 00874150 and 0087416C. Selector 7 goes to 008738B8."
   }
 ]

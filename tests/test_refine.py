@@ -4024,6 +4024,32 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_alpha_compare(self):
+        from tools.analyze.renderer import alpha_compare
+        image,_,_=pe.load()
+        spans=[(0x4737d4,0x4737f6),(0x473893,0x4738b1)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im,direct=()):
+            found=[]
+            graph=SimpleNamespace(sizes=bytearray(0x474188),leaders=bytearray(0x474188),
+                add=lambda r,*_:found.append(r),walk=lambda:None,direct=direct)
+            alpha_compare(im,graph,original_instructions(im,starts,mapping))
+            return found
+        for at in (0x4737df,0x4737e2,0x4737e5,0x4737e8,0x4737e9,0x4737f2,
+                   0x47389e,0x4738a1,0x4738a4,0x4738a7,0x4738a8,0x4738ad,
+                   0x474150,0x47416b,0x47416c,0x474187):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        for r in (0x4737ef,0x4738aa):
+            with self.assertRaisesRegex(ValueError,'guard bypass'):
+                verify(image,[r])
+        found=verify(image)
+        self.assertEqual(found,[0x4737f6,0x4738b1,0x473800,0x47380a,0x473814,0x47381e,0x473828]*2)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_shader_parameters(self):
         from tools.analyze.renderer import shader_parameters
         image,_,_=pe.load()
