@@ -2260,6 +2260,9 @@ def extend(image,mapping,seeds):
             new=extend_switches(image,g,batch,ins,mapping)
             require(not forbidden.intersection(new|g.direct),'overlapping or bypassed switch guard')
             forbidden.update(new)
+        if any(b=='0x00005790' for batch in batches for _,b in batch.get('guardsAndSites',())):
+            from tools.analyze.aot_switches import verify_allocation_edges
+            verify_allocation_edges(g)
         if any(b=='0x001B19A8' for batch in batches for _,b in batch.get('guardsAndSites',())):
             incoming={p for p,(_,targets) in g.edges.items() if 0x1b19a1 in targets}
             require(incoming=={0x1b1990,0x1b199f},'unexpected menu switch predecessor')

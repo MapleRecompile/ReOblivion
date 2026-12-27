@@ -2609,5 +2609,11 @@
   {
     "kind": "global-callbacks",
     "evidence": "Two immediate callback stores in globals AAEAA4 and B48788. The guarded EAX calls use three and two caller-popped arguments. Continue reaches the latter at 007194C5."
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "Allocation callback dispatch. Nonzero EDI is compared to 13. The zero path preserves EDI under the guest calling convention across four calls. Check all incoming edges to both paths.",
+    "guardsAndSites": [["0x00005787", "0x00005790"]],
+    "sha256": "05aebdc5123f62169b6d2d8d63b530d14927d5004a8d3b0b8e664333725dc256"
   }
 ]

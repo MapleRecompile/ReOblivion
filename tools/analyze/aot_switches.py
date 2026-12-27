@@ -40,6 +40,15 @@ def fixed_index_edge(ins,mapping):
                 ('mov','eax, 7'),('jmp','0x402aba')],'unbounded alternate switch entry')
 
 
+def verify_allocation_edges(graph):
+    # The conditional and each call in this path end a block. Forbid any
+    # extra edge into the zero-index path, including a split at an interior PC.
+    edges={(p,t) for p,(_,targets) in graph.edges.items() for t in targets if 0x572b<t<=0x5790}
+    require(edges=={(0x573c,0x5787),(0x573c,0x573e),(0x5743,0x5745),(0x5751,0x5756),
+                    (0x5770,0x5775),(0x5780,0x5785),(0x5785,0x5790),(0x578a,0x5790)},
+            'unexpected allocation callback entry')
+
+
 def extend_switches(image,graph,seed,ins,mapping):
     sites=[(int(a,16),int(b,16)) for a,b in seed['guardsAndSites']]
     require(sites and sites==sorted(set(sites)),'duplicate or unordered switches')
@@ -52,6 +61,16 @@ def extend_switches(image,graph,seed,ins,mapping):
             ('cmp','edi, 0x1a'),('je','0x5b19a1'),('cmp','edi, 0x1a'),
             ('movzx','eax, byte ptr [edi + 0x5b19f4]')],'changed menu equality edge')
         forbidden.add(0x1b1990)
+    allocation=(0x5787,0x5790) in sites
+    if allocation:
+        # JNE takes non-zero EDI to CMP. The fallthrough keeps EDI=0
+        # across GlobalMemoryStatus and three callee-save x86 calls.
+        require(hashlib.sha256(image.data[0x572b:0x5797]).hexdigest()==
+                '4ef6384f05d1b67d5a970da8f7178d95ec308644365186f77ebe79ee71b434a9' and
+                [ins(p) for p in (0x5732,0x573c,0x5785)]==[
+                    ('test','edi, edi'),('jne','0x405787'),('jmp','0x405790')],
+                'changed allocation alternate path')
+        verify_allocation_edges(graph)
     constant=(0x2ab5,0x2ac1) in sites
     if constant:
         fixed_index_edge(ins,mapping)
@@ -65,6 +84,8 @@ def extend_switches(image,graph,seed,ins,mapping):
                     for i,t in enumerate(row['targets'])),'original switch guard bypass')
     if (0x1b199c,0x1b19a8) in sites:
         forbidden.remove(0x1b19a1)
+    if allocation:
+        forbidden.remove(0x5790)
     reserved=set()
     for found,ranges in verified:
         for start,size in ranges:

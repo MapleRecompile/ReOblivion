@@ -34,8 +34,8 @@ for (const [guard,site] of sites) {
     unique.add(expected);
   }
 }
-assert.equal(cases,3393);
-assert.equal(unique.size,1188);
+assert.equal(cases,3407);
+assert.equal(unique.size,1202);
 // The Continue path computes (a << 3 | b) - 9 before saving ESI/EDI.
 // Check every mapped pair and both unsigned default boundaries.
 for (let i=-1;i<=17;i++) {
@@ -49,6 +49,19 @@ for (let i=-1;i<=17;i++) {
     assert.equal(w.run(1),0);
     assert.equal(w.pc(),get(0x82ef38+4*bytes[0x82ef54+i]));
     if (i===2) assert.equal(w.pc(),0x82ead1);
+  }
+}
+// Exercise both entries to the allocation diagnostic table, stopping
+// before reporting a failure. EDI is callee-saved on the zero path.
+for (const i of [0,1,13,14,0xffffffff]) {
+  w.enter(i===0?0x405785:0x405787);
+  r[7]=i;
+  assert.equal(w.run(1),0);
+  if (i>13) assert.equal(w.pc(),0x405a67);
+  else {
+    assert.equal(w.pc(),0x405790);
+    assert.equal(w.run(1),0);
+    assert.equal(w.pc(),get(0x405ac4+i*4));
   }
 }
 // Invalid bytecodes must still enter the original INT3 default.
