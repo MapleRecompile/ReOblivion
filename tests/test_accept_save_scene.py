@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from tools.accept_save_scene import check_quicksave, check_reads, check_resume, verify
+from tools.accept_save_scene import check_perspective, check_quicksave, check_reads, check_resume, verify
 
 
 class SaveScene(unittest.TestCase):
@@ -64,6 +64,21 @@ class SaveScene(unittest.TestCase):
         for invalid in [dict(frame=246),dict(checked=0),dict(changed=0),dict(draws=0)]:
             with self.subTest(invalid=invalid),self.assertRaisesRegex(ValueError,'inventory capture'):
                 self.run_pair(closed=121,offset=162,inventory=invalid)
+
+    def test_perspective_readbacks_follow_both_model_swaps(self):
+        frames=[]
+        states=[]
+        for i,n in enumerate([75,110,150,185,210]):
+            frames.append(dict(frame=120+n,programs=50,checked=640*480,changed=150000))
+            states.append(dict(n=n,third=i%2,bodyCulled=1-i%2,armsCulled=i%2,freeLook=0))
+        route=dict(keys=[75,115],wheel=[[150,-120],[190,1200]],states=states)
+        run=dict(player=dict(perspective=route),perspectiveFrames=frames[:-1],last=frames[-1])
+        self.assertEqual(check_perspective(run,120),330)
+        for row,field,value in [(route,'keys',[]),(route,'wheel',[]),(frames[2],'frame',269),
+                                (frames[3],'programs',0),(frames[4],'changed',0),
+                                (states[1],'bodyCulled',1),(states[3],'freeLook',1)]:
+            with self.subTest(field=field),patch.dict(row,{field:value}),self.assertRaises(ValueError):
+                check_perspective(run,120)
 
     def test_restart_evidence(self):
         self.assertEqual(self.run_pair()['reopened']['readCoverage'],10)

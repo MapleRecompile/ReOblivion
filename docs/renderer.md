@@ -1118,3 +1118,23 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json --
 | 保留缓存并重启读档 | 282 | 107,523 | 1 | 65,536 | 65,536 |
 
 流量覆盖整个启动和场景测试。第二次命中引擎缓存，只取了 41,987 字节清单和 65,536 字节资源。上述数据来自本机服务，不能推算实际 R2 延迟或 60 FPS 下的带宽峰值。
+
+### 牢房内切换视角
+
+1.0.228 默认键位由 00403630 初始化。0065D677 查询动作 14，对应扫描码 0x13，即 R。0065D6C6 在松开时比较按住时长和阈值，短按翻转玩家偏移 0x588 的标志。长按可进入自由观察，单看画面后退不能证明视角切换。运行 `node tests/host/perspective_state.mjs` 可用已编译的原版代码验证键位、按键边沿、0.5 秒边界、模型选择、剔除位和相机位置读取。
+
+继承任务提示、转向、行走、松键停稳的路线。以 controlsAt 为起点，第 75 和 115 帧各按 R 一帧，第 150 和 190 帧分别输入滚轮增量 −120 和 +1200。只统计 DirectInput 成功轮询的结果。以下命令分别运行 Node 模拟显示和 Chrome 分块读取。后者还会在独立进程里从自动存档继续。
+
+```sh
+export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
+node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done --trace-cubes --trace-player --trace-perspective
+.venv/bin/python -m tools.accept_winmain --packed --perspective --report --image "$REOBLIVION_IMAGE" --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
+
+在相对帧 75、110、150、185、210 依次检查第一、第三、第一、第三、第一人称。检查玩家 0x5D0 与 0x3C 指向的两套模型，要求各自偏移 0x100 的最低位互补，且 00AE475D 自由观察标志为零。读取 00AD52DC 指向场景图的 0x280 字段，确认 NiCamera 虚表，并将相机世界坐标减去玩家坐标后投影到玩家后方。连续两次往返都要求后移超过 10 个游戏单位，回到第一人称时相对位置距切换前不超过 10 个单位。这个容差用于排除静止相机和角色整体位移造成的误判。
+
+Node 在第 331 次场景呈现完成本次测试。五次后向投影约为 3.72、150.00、3.77、150.00 和 3.72 个单位。
+
+[Chrome 验收记录](../reports/tes4-1.0.228-cb6aa2fb/perspective-streamed.json)使用 411,226 块构建。新游戏和继续读档分别完成 348 和 330 次场景呈现。两条路线各检查五次视角帧和一次场景首帧，每次对比后台缓冲与画布的 307,200 个像素。四次视角变化相对前一检查点均改变超过 302,900 个 RGB 像素。两次第三人称的后向投影都约为 150，三次第一人称在 3.71 至 3.78 之间。未对照原版截图或检验每根骨骼的姿势。
+
+本机冷启动和保留缓存重启分别接收 156,345,714 和 762,883 字节。两条路线最大 Range 均为 128 KiB，最高 1 秒窗口到达量分别为 2,139,136 和 131,072 字节。测试会暂停读取 GPU 缓冲，未测量持续帧率。

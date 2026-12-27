@@ -90,9 +90,11 @@ const traceDone=process.argv.includes('--trace-done');
 const controls=process.argv.includes('--trace-player')?await import('./player_input.mjs'):null;
 const resume=process.argv.includes('--trace-continue');
 const inventory=process.argv.includes('--trace-inventory')?(await import('./inventory_input.mjs')).inventoryRoute():null;
+const perspective=process.argv.includes('--trace-perspective')?(await import('./perspective_input.mjs')).perspectiveRoute():null;
 const quick=process.argv.includes('--trace-quicksave');
-if (inventory && (!controls || quick)) throw Error('--trace-inventory needs --trace-player without --trace-quicksave');
-const player=controls?.playerRoute({resume,quick,inventory});
+if ((inventory || perspective) && (!controls || quick || inventory && perspective))
+  throw Error('use --trace-player with only one of inventory, perspective or quicksave');
+const player=controls?.playerRoute({resume,quick,action:inventory??perspective});
 if (quick && !(player && saveProbe)) throw Error('--trace-quicksave needs --trace-player and save probe');
 if (player && !traceDone) throw Error('--trace-player needs --trace-done');
 if (player) {build.player=player.samples;build.playerPolls=player.polls;build.quest=player.quest;}
@@ -509,6 +511,7 @@ if (stop.reason==='unmapped') {
     }
   }
 }
+if (perspective) build.perspective={states:perspective.states,keys:perspective.keys,wheel:perspective.wheel};
 if (inventory) build.inventory={states:inventory.states,keys:inventory.keys};
 if (traceDone) build.saveStats=runtime.saves.stats();
 if (saveProbe) {

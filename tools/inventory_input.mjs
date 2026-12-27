@@ -72,5 +72,5 @@ export function inventoryRoute() {
       throw Error('incomplete inventory route '+JSON.stringify({states,keys}));
     return {keys,states};
   }
-  return {keys,states,observe,present,summary};
+  return {name:'inventory',end:162,checkpoints:[126],keys,states,observe,present,summary};
 }

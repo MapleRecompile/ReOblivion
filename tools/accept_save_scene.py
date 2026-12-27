@@ -6,6 +6,22 @@ from tools.accept_probe import check_browser
 from tools.analyze.pe import require
 
 
+def check_perspective(result,origin):
+    route=result['player'].get('perspective',{})
+    states=route.get('states',[])
+    frames=[*result.get('perspectiveFrames',[]),result['last']]
+    ticks=[75,110,150,185,210]
+    require(route.get('keys')==[75,115] and route.get('wheel')==[[150,-120],[190,1200]] and
+            len(states)==len(frames)==len(ticks),'incomplete perspective inputs')
+    for i,(n,state,frame) in enumerate(zip(ticks,states,frames)):
+        require(state['n']==n and state['third']==i%2 and not state['freeLook'] and
+                state['armsCulled']==i%2 and state['bodyCulled']==1-i%2,
+                'unexpected player model')
+        require(frame['frame']==origin+n and frame['checked']==640*480 and frame['programs']>0 and
+                (not i or frame['changed']>0),'missing perspective capture')
+    return origin+ticks[-1]
+
+
 def check_quicksave(player,io,opens):
     quest=player['quest']
     require(quest.get('selected') and quest.get('activeForm') and player['polls'].get('f5')==2 and
@@ -66,7 +82,9 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
                     'missing quest selection')
             if resume:
                 result['positionDelta']=check_resume(runs[0]['player'],player,quick)
-            if meta.get('inventory'):
+            if meta.get('perspective'):
+                frames=check_perspective(result,quest['controlsAt'])
+            elif meta.get('inventory'):
                 frame=result.get('inventoryFrame',{})
                 require(frame.get('frame')==quest['controlsAt']+126 and frame['checked']==640*480 and
                         frame['changed']>0 and frame['draws']>0 and player.get('inventory'),

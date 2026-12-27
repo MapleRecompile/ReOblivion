@@ -21,7 +21,8 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   const controls=config.player?await import('../../tools/player_input.mjs'):null;
   const quick=config.quicksave,slots=quick?2:1;
   const inventory=config.inventory?(await import('../../tools/inventory_input.mjs')).inventoryRoute():null;
-  const player=controls?.playerRoute({resume,quick,inventory});
+  const action=inventory??(config.perspective?(await import('../../tools/perspective_input.mjs')).perspectiveRoute():null);
+  const player=controls?.playerRoute({resume,quick,action});
   const sequence=sceneSequence(device,player?480:120,2,true);
   const pending=new Set();
   const tracked={...mount,readAt(...args) {
@@ -71,7 +72,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
         const frame=++trace.sceneSwaps;
         sequence.capture([target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()],
           {presents,draws,programs,frame},player && frame===player.stopFrame(),
-          !!inventory && frame===player.quest.controlsAt+126);
+          action?.checkpoints.includes(frame-player.quest.controlsAt));
         swapped=true;
       } else if (!loading && draws && bound()) {
         route.present(rt,++menu,draws);
@@ -88,7 +89,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
         route.scenePresent(rt,trace.sceneSwaps);
         player?.present(rt,trace.sceneSwaps);
         if (sequence.returned(stop)) break;
-        if (inventory) {
+        if (action) {
           const full=sequence.flushIfFull();
           if (full) await full;
         }
@@ -120,7 +121,8 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       v=>v.toString(16).padStart(2,'0')).join('');
     return {resume,player:player?controls.playerSummary(player):undefined,entry:route.result.entry,menu,previews,menus,closedAt:race?.result.closedAt,
       before,after:db.revisions(),saveBytes:bytes.length,digest,frames:rows.length,first:rows[0],last:rows.at(-1),
-      inventoryFrame:inventory?rows[player.quest.controlsAt+125]:undefined,
+      inventoryFrame:inventory?rows[player.quest.controlsAt+inventory.checkpoints[0]-1]:undefined,
+      perspectiveFrames:config.perspective?action.checkpoints.map(n=>rows[player.quest.controlsAt+n-1]):undefined,
       saveOpens:trace.saveOpens,saveIO:trace.saveIO};
   } finally {sequence.close();db.close();}
 }
