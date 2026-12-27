@@ -87,9 +87,14 @@ if (forms || process.argv.includes('--diagnose-intro')) {
   build.binkUnavailable=events;
 }
 const traceDone=process.argv.includes('--trace-done');
+const controls=process.argv.includes('--trace-player')?await import('./player_input.mjs'):null;
+const resume=process.argv.includes('--trace-continue');
+const player=controls?.playerRoute({resume});
+if (player && !traceDone) throw Error('--trace-player needs --trace-done');
+if (player) {build.player=player.samples;build.playerPolls=player.polls;build.quest=player.quest;}
+const sceneLimit=player?480:120;
 const traceRace=traceDone || process.argv.includes('--trace-race');
 if (traceRace && !followScene) throw Error('--trace-race needs --follow-scene');
-const resume=process.argv.includes('--trace-continue');
 if (resume && !saveProbe?.saves.list().length) throw Error('Continue needs an existing save probe');
 const race=traceRace && !resume?(await import('./race_input.mjs')).raceRoute(w,layout.regions.heap,traceDone):null;
 if (race) build.race=race.result;
@@ -262,6 +267,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
       if (result===0) {
         frame.draws++;
         race?.draw(packet);
+        player?.draw(packet);
         if (packet.color) {
           frame.offscreenDraws=(frame.offscreenDraws??0)+1;
           const {width,height,mip,opaque}=packet.color;
@@ -288,10 +294,18 @@ if (forms || process.argv.includes('--mock-renderer')) {
       pages.present();
       if (followScene && frame.simulated?.backBuffer) {
         const index=build.sceneSwaps=(build.sceneSwaps??0)+1;
+        if (player) {
+          player.present(runtime,index);
+          if (index===player.quest.controlsAt+72) {
+            build.playerResult=controls.playerSummary(player);
+            return {pending:'player route collected'};
+          }
+          if (index===sceneLimit) return {pending:'player timeout'};
+        }
         if (tableProbe && [1,60,100].includes(index)) tableProbe.sample('scene-'+index);
         if (race) {
           newGame.scenePresent(runtime,index);
-          if (index===(traceDone?120:24)) return {pending:traceDone?'race done collected':'race input collected'};
+          if (index===(traceDone?sceneLimit:24)) return {pending:traceDone?'race done collected':'race input collected'};
         }
         const steps=build.sceneSteps??=[];
         if (index===1 || index%10===0) {
@@ -302,7 +316,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
           steps.push({index,draws,programs:frame.simulated.draws,graph:build.graphUnavailable.length,
             menus:menus.map(m=>m.menuId),candidates:[...candidates.values()]});
         }
-        if (index===120) return {pending:'scene swap limit'};
+        if (index===sceneLimit) return {pending:'scene swap limit'};
         return 0;
       }
       if (profileScene && frame.simulated?.backBuffer) {
@@ -371,6 +385,7 @@ let sliceLimit=forms?45000:8192;
 for (let slice=0;slice<sliceLimit;slice++) {
   try {
     stop=runtime.run({limit:2048,blockBudget:forms?65536:4096,observe(r){
+      if (player) player.observe(runtime,r);
       if (r.symbol==='@com!IDirect3DDevice9#23.CreateTexture') traceTexture(r);
       if (traceSave && r.symbol?.startsWith('kernel32.dll!')) traceSave(r);
       if (traceDone && r.symbol==='@com!IDirect3D9#10.CheckDeviceFormat' && readWord(r.esp+24)===5) {

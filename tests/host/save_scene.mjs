@@ -18,7 +18,9 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   const context=JSON.stringify(['tes4-1.0.228-cb6aa2fb',pluginPlan.ordered.map(p=>[p.key,p.provider])]);
   const db=await openSaveStore('tes4-1.0.228:acceptance',context);
   const {saves}=db,before=db.revisions(),trace={sceneSwaps:0};
-  const frames=120,sequence=sceneSequence(device,frames,2,true);
+  const controls=config.player?await import('../../tools/player_input.mjs'):null;
+  const player=controls?.playerRoute({resume});
+  const sequence=sceneSequence(device,player?480:120,2,true);
   const pending=new Set();
   const tracked={...mount,readAt(...args) {
     const read=mount.readAt(...args);
@@ -48,7 +50,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     };
     target.drawIndexed=packet=>{
       const status=drawIndexed(packet);
-      if (!status) {draws++;race?.draw(packet);}
+      if (!status) {draws++;race?.draw(packet);player?.draw(packet);}
       return status;
     };
     target.drawProgrammable=packet=>{
@@ -64,8 +66,9 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       if (status) return status;
       if (++presents>1024) throw Error('scene presentation limit');
       if (scene) {
+        const frame=++trace.sceneSwaps;
         sequence.capture([target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()],
-          {presents,draws,programs,frame:++trace.sceneSwaps});
+          {presents,draws,programs,frame},player && frame===player.quest.controlsAt+72);
         swapped=true;
       } else if (!loading && draws && bound()) {
         route.present(rt,++menu,draws);
@@ -76,9 +79,11 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     for (let i=0;i<200000000;i++) {
       const stop=rt.step(65536);
       if (stop.symbol?.startsWith('kernel32.dll!')) observe(stop);
+      player?.observe(rt,stop);
       if (swapped) {
         swapped=false;
         route.scenePresent(rt,trace.sceneSwaps);
+        player?.present(rt,trace.sceneSwaps);
         if (sequence.returned(stop)) break;
       }
       if (!loading && route.result.entry) {
@@ -104,8 +109,8 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
         db.revisions().join()!=='1' || !trace.saveIO) throw Error('ESS not committed '+JSON.stringify(stats));
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
       v=>v.toString(16).padStart(2,'0')).join('');
-    return {resume,entry:route.result.entry,menu,previews,menus,closedAt:race?.result.closedAt,
-      before,after:db.revisions(),saveBytes:bytes.length,digest,frames,first:rows[0],last:rows.at(-1),
+    return {resume,player:player?controls.playerSummary(player):undefined,entry:route.result.entry,menu,previews,menus,closedAt:race?.result.closedAt,
+      before,after:db.revisions(),saveBytes:bytes.length,digest,frames:rows.length,first:rows[0],last:rows.at(-1),
       saveOpens:trace.saveOpens,saveIO:trace.saveIO};
   } finally {sequence.close();db.close();}
 }

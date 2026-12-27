@@ -21,7 +21,7 @@ export function compareFrames(words,rows,pixels,previous) {
 }
 
 export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnly=false) {
-  if (!Number.isInteger(count) || count<2 || count>120 ||
+  if (!Number.isInteger(count) || count<2 || count>(endpointsOnly?480:120) ||
       !Number.isInteger(batch) || batch<1 || batch>Math.min(count,24)) throw RangeError('scene frames');
   if (endpointsOnly) batch=2;
   const rows=[],pending=[],pixels=640*480,bytes=pixels*4;
@@ -42,9 +42,13 @@ export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnl
     } finally {buffer.unmap();mapping=false;}
   }
   return {
-    capture(images,sample) {
+    capture(images,sample,last=false) {
       if (mapping || rows.length>=count || pending.length>=batch || images.length!==2 ||
           rows.length && !rows.at(-1).returnPC) throw Error('unexpected scene swap');
+      if (last) {
+        if (!endpointsOnly || !rows.length) throw Error('invalid final endpoint');
+        count=rows.length+1;
+      }
       rows.push(sample);
       if (endpointsOnly && rows.length!==1 && rows.length!==count) return;
       const enc=device.createCommandEncoder();

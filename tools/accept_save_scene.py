@@ -1,5 +1,6 @@
 """Check two Chrome launches on one private origin with no save transfer."""
 import json
+import math
 
 from tools.accept_probe import check_browser
 from tools.analyze.pe import require
@@ -11,9 +12,23 @@ def verify(chrome,routes,ranges,meta,manifest_reads):
         result=json.loads(response)
         require('error' not in result,'save scene: '+response[:600])
         resume=bool(runs)
+        frames=120
+        if meta.get('player'):
+            require(result.get('player',{}).get('forward',0)>0,'missing player motion')
+            player=result['player']
+            quest=player['quest']
+            require((resume and quest.get('resumedHUD') and not quest.get('opened')) or
+                    (quest.get('selected') and quest.get('payloadMatches') and quest.get('button')==1),
+                    'missing quest selection')
+            if resume:
+                distance=math.dist(player['before'],runs[0]['player']['before'])
+                result['positionDelta']=distance
+                require(distance<2,'unexpected player position after Continue')
+            frames=quest['controlsAt']+72
+            require(120<=frames<=480,'player frame limit')
         require(result['resume']==resume and result['entry']==(0x45ea00 if resume else 0x51e6e0)
                 and result['before']==([1] if resume else []) and result['after']==[1]
-                and result['frames']==result['last']['frame']==120 and 1004 in result['menus']
+                and result['frames']==result['last']['frame']==frames and 1004 in result['menus']
                 and result['last']['checked']==640*480 and result['last']['changed']>0,
                 'missing save or HUD '+response[:800])
         io=result.pop('saveIO')

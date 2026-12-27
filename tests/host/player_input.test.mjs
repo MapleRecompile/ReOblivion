@@ -1,0 +1,116 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {playerRoute,playerSummary} from '../../tools/player_input.mjs';
+
+function fixture() {
+  const guest=new Uint8Array(0xb00000),view=new DataView(guest.buffer);
+  const put=(p,n)=>view.setUint32(p,n,true);
+  const player=0x10000,events=[];
+  put(0xad51d4,player);
+  for (const [offset,value] of [[0,0xa302ac],[12,0x14],[24,0xa302a4],[92,0xa3025c],[104,0xa30228]])
+    put(player+offset,value);
+  put(0xabee6c,0x20000);
+  view.setUint16(0xabee72,60,true);
+  put(0x2000c,0x30000);
+  const rt={guest,view,receiveInput:event=>events.push(event)};
+  return {rt,put,events,route:playerRoute()};
+}
+
+test('observe player form and transform without modifying guest memory',()=>{
+  const {rt,events,put,route}=fixture();
+  rt.view.setFloat32(0x1002c,120.5,true);
+  const clone=rt.guest.slice();
+  for (let n=1;n<=120;n++) route.present(rt,n);
+  assert.equal(route.samples.at(-1).x,120.5);
+  assert.deepEqual(route.samples.at(-1).menus,[1004]);
+  assert.deepEqual(events,[]);
+  assert.deepEqual(rt.guest,clone);
+  put(0x1000c,0x15);
+  assert.throws(()=>route.present(rt,121),/PlayerCharacter/);
+  put(0x1000c,0x14);
+  put(0x1005c,0);
+  assert.throws(()=>route.present(rt,121),/PlayerCharacter/);
+});
+
+test('relative mouse and DIK_W observations count successful DirectInput reads only',()=>{
+  const {rt,put,route}=fixture();
+  route.present(rt,90);
+  const call={handled:true,eax:0,esp:0x40000,symbol:'@com!IDirectInputDevice8A#9.GetDeviceState'};
+  put(call.esp+8,20);
+  put(call.esp+12,0x50000);
+  put(0x50000,64);
+  put(0x50004,-16);
+  route.observe(rt,{...call,eax:1});
+  route.observe(rt,call);
+  put(call.esp+8,256);
+  rt.guest[0x50000+17]=128;
+  route.observe(rt,call);
+  assert.deepEqual(route.polls,{keys:1,mouse:1,down:1,motion:[[90,64,-16]]});
+});
+
+test('click only the verified quest notification, then turn and walk after it closes',()=>{
+  const {rt,events,put,route}=fixture();
+  put(0x20028,0x31000);
+  put(0x31044,0x32000);
+  put(0x32000,0xa28384);
+  put(0x32004,0x31000);
+  put(0x32020,1011);
+  put(0x32034,0x70000);
+  put(0x32028,0x651db0);
+  const world=new Float32Array(16);
+  world[14]=-48;
+  route.draw({world,image:{layout:{width:32,height:32}}});
+  for (let i=90;i<120;i++) route.present(rt,i);
+  assert.deepEqual(events.slice(-2),[{type:'mousedown',button:0},{type:'mouseup',button:0}]);
+  assert.deepEqual(events[0],{type:'mousemove',dx:0,dy:48});
+  put(0x20028,0);
+  put(0xae29dc,1);
+  put(0xae29d8,0x70000);
+  put(0x105f4,0x70000);
+  for (let i=120;i<180;i++) route.present(rt,i);
+  assert.equal(route.quest.selected,true);
+  assert.equal(route.quest.payloadMatches,true);
+  assert.deepEqual(events.slice(-4).map(e=>e.type),['mousemove','mousemove','keydown','keyup']);
+  put(0x20028,0x31000);
+  put(0x32028,0x651d90);
+  assert.throws(()=>playerRoute().present(rt,90),/quest menu/);
+});
+
+test('movement needs a quest reply, two mouse samples, a return turn and a stable stop',()=>{
+  const quest={closed:100,controlsAt:100,payloadMatches:true,selected:true,button:1};
+  const polls={down:15,motion:[[120,64,16],[130,-64,-16]]};
+  const samples=[20,29,39,62,72].map(n=>({frame:100+n,yaw:n===29?0.128:0,pitch:n===29?0.032:0,
+    x:0,y:n>40?42:0,z:1,menus:[1004]}));
+  const check=()=>playerSummary({samples,polls,quest});
+  assert.equal(check().forward,42);
+  for (const [row,key,bad] of [[quest,'selected',false],[quest,'button',2],[polls,'down',0],
+      [polls,'motion',[[120,64,16]]],[samples[1],'yaw',0],[samples[2],'yaw',0.2],
+      [samples[3],'y',0],[samples[4],'y',55],[samples[4],'menus',[1004,1011]]]) {
+    const good=row[key];
+    row[key]=bad;
+    assert.throws(check);
+    row[key]=good;
+  }
+});
+
+test('only Continue can start movement from HUD without a quest notification',()=>{
+  const {rt,put,events}=fixture();
+  const fresh=playerRoute(),loaded=playerRoute({resume:true});
+  for (let i=86;i<120;i++) loaded.present(rt,i);
+  assert.equal(loaded.quest.controlsAt,undefined);
+  put(0x20000,0x40000);
+  loaded.present(rt,120);
+  assert.equal(loaded.quest.controlsAt,undefined);
+  put(0x20000,0);
+  for (let i=121;i<=193;i++) {
+    fresh.present(rt,i);
+    loaded.present(rt,i);
+  }
+  assert.equal(fresh.quest.controlsAt,undefined);
+  assert.equal(loaded.quest.controlsAt,121);
+  assert.equal(loaded.quest.resumedHUD,true);
+  assert.equal(loaded.quest.closed,undefined);
+  assert.equal(loaded.quest.activeForm,null);
+  assert.deepEqual(events.map(e=>e.type),['mousemove','mousemove','keydown','keyup']);
+  assert.throws(()=>playerSummary(loaded),/player input mismatch/);
+});

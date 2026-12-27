@@ -1036,3 +1036,29 @@ Chrome 本机回环冷启动至 24 次场景呈现共收到 155,932,166 B，包�
 [浏览器记录](../reports/tes4-1.0.228-cb6aa2fb/race-hud-streamed.json)在第 54 帧确认注销，随后四帧依次有 76,413、200,654、172,670 和 159,666 个 RGB 像素变化。最后一次呈现累计 28,387 次可编程绘制。冷启动至第 58 帧共接收 156,088,691 B，1 秒峰值 2,118,144 B，缓存样本复读未新增传输。场景首尾之间新增 64 KiB。
 
 [同构建 Node 记录](../reports/tes4-1.0.228-cb6aa2fb/simplex-size-local.json)使用模拟显示设备，第 65 和 80 次采样仍保留 HUD。第 84 次呈现后停在 GetFileAttributesA。浏览器没有执行到这次文件查询，当前也没有验证玩家行走或物品栏交互。
+
+### 任务提示与牢房操作
+
+410,747 块构建增加了[任务提示回调](aot-gaps.md#410747-块构建)。HUD 1004 出现后还可能有 GenericMenu 1011 拦截输入。只等待或重复发送移动事件会停在提示上。最初的 360 次模拟场景交换中，DirectInput 读到 5 次相对位移和 55 次 W 键按住状态，角色仍停在原地。
+
+诊断读取 00AD51D4，并核对玩家表单号 14h、四个 PlayerCharacter 虚表地址及其偏移。00653B80 的返回值由两条启动路径保存，槽 120 的实现通过 0061BB90 读取偏移 28h 的旋转分量。位置取 2Ch 起的三个浮点数。测试从原版内存只读采样，不直接写入任务、位置或控制标志。
+
+1. 识别任务菜单，核对 TileMenu 与 GenericMenu 双向所有权、回调 00651DB0 和非空任务参数。在 640×480 下从绘制包获取当前光标位置，通过鼠标事件点击第一个按钮 (320,312)。
+2. 新游戏以原版菜单注销作为起点。检查 00AE29DC 的按钮号为 1，00AE29D8 的任务指针和菜单的参数一致，随后核对玩家偏移 5F4h 处的当前任务。Continue 若没有再弹出初始通知，等到第 120 次交换且只在 HUD 存在、确认框、角色和主菜单均已注销时开始操作。两轮转向前的位置须相差小于 2 个游戏单位。
+3. 在第 20、30 次交换分别发送 (64,16) 和相反的鼠标位移。要求俯仰和水平角先增加，再回到初始方向的 0.005 弧度范围内。第 40 次按下 W，第 55 次松开。要求 DirectInput 读到 15 次按住状态，沿原朝向前进超过 2 个单位，松开后第 62 至 72 次交换间水平漂移不超过 2 个单位。此时 HUD 应仍在，任务提示应已关闭。
+4. 按场景交换次数设置 480 次上限。WebGPU 测试等待每次 Present 正常返回，仅回读首尾两对画面。停止点根据任务提示实际关闭时间或读档后进入 HUD 的时间决定，避免把固定帧数当成交互完成。
+
+```sh
+export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
+node tools/trace.mjs build/post generated/post/initializers/initializers.json \
+  --trace-forms --unregistered-graph --trace-new-game --no-world-fx \
+  --trace-scene --link-scene --follow-scene --trace-done --trace-cubes --trace-player
+.venv/bin/python -m tools.accept_winmain --packed --player --report \
+  --image "$REOBLIVION_IMAGE" --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
+
+第一条路线使用模拟显示，成功时输出 `build.playerResult`。如需比较两次独立启动的本地表现，运行 `.venv/bin/python -m tools.trace_restart --player`。已有同版静态预检数据时可以加 `--scan-vtables` 同步记录候选表。第二条使用隔离的本机 Chrome、分块传输和一次性 IndexedDB，分别运行新游戏和继续读档。仍使用测试插件及不可用的视频、声音服务。输入由测试驱动注入宿主队列。位移只说明此处能向前走，尚未验证碰撞边界、物品栏、对话或完整任务流程。
+
+[本机 Chrome WebGPU 分块实测](../reports/tes4-1.0.228-cb6aa2fb/player-streamed.json)中，新游戏和 Continue 分别完成 225、192 次呈现，起点相距 0.047 个游戏单位，向前移动 48.04、47.60 个单位，松键后采样的水平漂移均为 0。新游戏选中的任务为 0x1E723。自动存档早于这次选择，继续读档时当前任务为空，仍需用选择任务后创建的存档验证任务恢复。
+
+冷启动收到 156,118,701 字节，最忙的 1 秒收到 2,118,144 字节。保留缓存再次启动收到 369,667 字节，其中资源为 3 次范围请求共 327,680 字节，其余为索引。这是本机回环网络下的短场景，尚未测量远端 R2 延迟和持续帧率。

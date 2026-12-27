@@ -87,15 +87,16 @@ test('deferred readbacks reserve distinct ranges and validate all guest returns 
   assert.equal((await timed.finish()).rows.length,3);
   timed.close();
 
-  const measured=sceneSequence(device,60,undefined,true);
+  assert.throws(()=>sceneSequence(device,481,undefined,true),RangeError);
+  const measured=sceneSequence(device,480,undefined,true);
   const baseline=[maps,offsets.length];
-  for (let i=0;i<60;i++) {
+  for (let i=0;i<210;i++) {
     if (i===30) rgb[12]^=123;
-    measured.capture([rgb,rgb],{presents:i+1});
-    assert.equal(measured.returned(event),i===59);
+    measured.capture([rgb,rgb],{presents:i+1},i===209);
+    assert.equal(measured.returned(event),i===209);
     assert.equal(measured.flushIfFull(),undefined);
     assert.equal(maps,baseline[0]);
-    assert.equal(offsets.length-baseline[1],i===59?4:2);
+    assert.equal(offsets.length-baseline[1],i===209?4:2);
   }
   const result=await measured.finish();
   assert.equal(result.endpointsOnly,true);
