@@ -1,8 +1,8 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "1e5b5b59715ebba356d40042394290c30163207f72bb3752511e4c1418b00864",
+  "sourceMapSha256": "8cbfa8db0b1f9d2cc31ec080f3439af614b8b29ab99b62598272c015216710a2",
   "totals": {
-    "blocks": 410735,
+    "blocks": 410747,
     "directEdgeGaps": 0,
     "indirectSites": 29937,
     "traps": 10,
@@ -37,6 +37,10 @@
       "status": "mapped"
     },
     {
+      "target": "0x00651DB0",
+      "status": "mapped"
+    },
+    {
       "target": "0x00818760",
       "status": "mapped"
     },
@@ -53,7 +57,7 @@
       "status": "mapped"
     }
   ],
-  "wasmSha256": "d6148f3777b0287d177dc50da6373d8cfe494eaae5096fbfcca56212a986553c",
+  "wasmSha256": "bea2e101d5680766f3689035127ea39f1cc37e3b600bf06e5aefd320e29017ad",
   "globalCallbacks": [],
   "callbackGroups": [],
   "traceTables": [],
@@ -128,154 +132,5 @@
     "d3dx9_27.dll!D3DXPlaneNormalize",
     "ole32.dll!CoCreateInstance"
   ],
-  "virtualReview": [],
-  "observedTables": [
-    {
-      "table": "0x00A36210",
-      "samples": 10,
-      "headSamples": 0,
-      "stores": [
-        "0x006C6044",
-        "0x006C6066",
-        "0x006C62E6",
-        "0x006C63D6"
-      ],
-      "missing": [
-        {
-          "slot": 9,
-          "target": "0x006D90D0",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A36878",
-      "samples": 10,
-      "headSamples": 0,
-      "stores": [
-        "0x006CEB35",
-        "0x006D06B3"
-      ],
-      "missing": [
-        {
-          "slot": 0,
-          "target": "0x006C8A20",
-          "status": "missing"
-        },
-        {
-          "slot": 1,
-          "target": "0x006C8A50",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A36880",
-      "samples": 10,
-      "headSamples": 0,
-      "stores": [
-        "0x006CEB93",
-        "0x006D068B"
-      ],
-      "missing": [
-        {
-          "slot": 0,
-          "target": "0x006C8A80",
-          "status": "missing"
-        },
-        {
-          "slot": 1,
-          "target": "0x006C8AB0",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A36890",
-      "samples": 10,
-      "headSamples": 0,
-      "stores": [
-        "0x006DA8F8"
-      ],
-      "missing": [
-        {
-          "slot": 0,
-          "target": "0x006C8D90",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A3689C",
-      "samples": 10,
-      "headSamples": 0,
-      "stores": [
-        "0x006CEACD",
-        "0x006D072E"
-      ],
-      "missing": [
-        {
-          "slot": 0,
-          "target": "0x006CD700",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A368A8",
-      "samples": 10,
-      "headSamples": 0,
-      "stores": [
-        "0x006CEAE9",
-        "0x006D06F9"
-      ],
-      "missing": [
-        {
-          "slot": 0,
-          "target": "0x006CD730",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A37718",
-      "samples": 10,
-      "headSamples": 0,
-      "stores": [
-        "0x006D2DB5"
-      ],
-      "missing": [
-        {
-          "slot": 0,
-          "target": "0x006D29E0",
-          "status": "missing"
-        },
-        {
-          "slot": 12,
-          "target": "0x006D2160",
-          "status": "missing"
-        }
-      ]
-    },
-    {
-      "table": "0x00A37C70",
-      "samples": 10,
-      "headSamples": 0,
-      "stores": [
-        "0x006D93E5"
-      ],
-      "missing": [
-        {
-          "slot": 0,
-          "target": "0x006D9200",
-          "status": "missing"
-        },
-        {
-          "slot": 10,
-          "target": "0x006D9730",
-          "status": "missing"
-        }
-      ]
-    }
-  ]
+  "virtualReview": []
 }

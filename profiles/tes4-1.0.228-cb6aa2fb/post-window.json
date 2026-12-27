@@ -2619,5 +2619,9 @@
   {
     "kind": "single-slot-releases",
     "evidence": "Continue calls slot 0 at 0087B607 with the scalar delete flag. Four one-slot tables have an immediate vptr store, the same conditional CRT release sequence, and cleanup installing the original table."
+  },
+  {
+    "kind": "quest-replies",
+    "evidence": "GenericMenu records the selected button and payload. After closing quest_added.xml, 00576FE8 dispatches the pending callback once. The new game reaches 00651DB0. The other non-null registration selects 00651D90."
   }
 ]

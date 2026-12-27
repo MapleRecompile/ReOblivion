@@ -104,3 +104,27 @@ def single_slot_releases(image,ins):
                 deleting_destructor(image,table)==expected,'changed scalar deleting method')
         entries[expected]=store
     return entries
+
+
+def quest_replies(image,ins):
+    """The two non-null reply parameters of quest_added.xml in this build."""
+    path=0xa3071c
+    require(image.data[path-BASE:path-BASE+16].lower()==b'quest_added.xml\0','changed quest menu')
+    entries={}
+    for site,target in [(0x2566cb,0x651d90),(0x25678f,0x651db0)]:
+        require(ins(site)==('push',hex(target)) and ins(site+5)==('push',hex(path)) and
+                ins(site+10)==('call','0x56e860'),'changed quest callback registration')
+        entries[target-BASE]=site
+    # Check the forwarded argument, menu storage, return payload and
+    # one-shot indirect call. The callback itself takes no stack arguments.
+    for pc,m,s in [
+        (0x16e8ce,'mov','edx, dword ptr [esp + 0x14]'),
+        (0x16e8e4,'push','edx'),(0x16e8e5,'push','eax'),(0x16e8e6,'call','0x596850'),
+        (0x196bb3,'mov','ecx, dword ptr [esp + 0x88]'),(0x196bc1,'mov','dword ptr [esi + 0x28], ecx'),
+        (0x1966bb,'mov','ecx, dword ptr [edi + 0x34]'),(0x1966be,'push','ebx'),
+        (0x1966bf,'mov','dword ptr [0xae29d8], ecx'),(0x1966c5,'mov','dword ptr [0xae29dc], ebx'),
+        (0x1966cb,'call','0x596560'),(0x176fd4,'mov','eax, dword ptr [esi + 0xb4]'),
+        (0x176fda,'test','eax, eax'),(0x176fdc,'je','0x576fea'),
+        (0x176fde,'mov','dword ptr [esi + 0xb4], 0'),(0x176fe8,'call','eax')]:
+        require(ins(pc)==(m,s),f'changed quest reply path at {pc+BASE:#x}')
+    return entries

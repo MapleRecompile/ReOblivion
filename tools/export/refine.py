@@ -1845,7 +1845,7 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
             four_receivers(image,g,original_instructions(image,starts,mapping))
             continue
-        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','havok-restored-constraints','havok-simulation-scratch','global-callbacks','single-slot-releases'):
+        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','havok-restored-constraints','havok-simulation-scratch','global-callbacks','single-slot-releases','quest-replies'):
             batches.append(seed)
             continue
         if seed['kind']=='guarded-switches':
@@ -2234,10 +2234,13 @@ def extend(image,mapping,seeds):
                 extend_virtuals(image,g,batch,ins)
                 require(not forbidden.intersection(g.direct),'virtual path bypasses switch guard')
                 continue
-            if batch['kind'] in ('message-replies','global-callbacks','single-slot-releases'):
+            if batch['kind'] in ('message-replies','global-callbacks','single-slot-releases','quest-replies'):
                 if batch['kind']=='message-replies':
                     require(menus and 'slotsSha256' in menu_row,'missing menu slot evidence')
                     entries=message_replies(image,batch,ins)
+                elif batch['kind']=='quest-replies':
+                    from tools.analyze.aot_virtuals import quest_replies
+                    entries=quest_replies(image,ins)
                 elif batch['kind']=='single-slot-releases':
                     from tools.analyze.aot_virtuals import single_slot_releases
                     entries=single_slot_releases(image,ins)

@@ -1,0 +1,12 @@
+{
+  "wasmSha256": "d6148f3777b0287d177dc50da6373d8cfe494eaae5096fbfcca56212a986553c",
+  "route": "Node mock display, new game, first quest notification, first button at (320,312)",
+  "sceneSwaps": 121,
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x00651DB0",
+    "site": "0x00651DB0",
+    "candidates": []
+  },
+  "stack": ["0x00576FEA"]
+}
