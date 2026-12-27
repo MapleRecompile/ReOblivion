@@ -81,6 +81,7 @@ export function playerRoute({resume=false,quick=false,action}={}) {
       quest.activeForm=active?word(active+12):null;
       if (quest.opened) quest.selected=active===payload;
     }
+    if (action?.passive) return;
     if (elapsed===20 || elapsed===30)
       rt.receiveInput({type:'mousemove',dx:elapsed===20?64:-64,dy:elapsed===20?16:-16});
     if (elapsed===40) rt.receiveInput({type:'keydown',code:'KeyW'});
@@ -100,6 +101,10 @@ export function playerSummary({samples,polls,quest,resume,quick,action}) {
   const direct=resume && quest.resumedHUD && !quest.opened && !quest.closed;
   if (!rest || !direct && (!quest.closed || !quest.payloadMatches || !quest.selected || quest.button!==1))
     throw Error('incomplete quest reply '+JSON.stringify(quest));
+  if (action?.passive) {
+    if (!direct || polls.down || polls.motion.some(([frame])=>frame<quest.controlsAt+72)) throw Error('unexpected movement on Continue');
+    return {quest,polls,[action.name]:action.summary()};
+  }
   const dx=end.x-back.x,dy=end.y-back.y;
   const forward=dx*Math.sin(back.yaw)+dy*Math.cos(back.yaw);
   const drift=Math.hypot(rest.x-end.x,rest.y-end.y);

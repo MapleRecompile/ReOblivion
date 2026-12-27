@@ -22,10 +22,12 @@ const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
 mark('instantiate');
 const readStats={};
 const forms=process.argv.includes('--trace-forms');
-const dialogue=process.argv.includes('--trace-dialogue')?
+const passage=process.argv.includes('--trace-passage');
+const resume=process.argv.includes('--trace-continue');
+const dialogue=(!resume && passage) || process.argv.includes('--trace-dialogue')?
   (await import('./dialogue_input.mjs')).emperorDialogue(process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined):null;
 const retreat=!!dialogue || process.argv.includes('--trace-retreat');
-const escort=retreat || process.argv.includes('--trace-escort');
+const escort=passage || retreat || process.argv.includes('--trace-escort');
 const worldRun=process.argv.includes('--trace-new-game');
 const noWorldFX=process.argv.includes('--no-world-fx');
 const replay=process.argv.includes('--replay-strip');
@@ -93,13 +95,17 @@ if (forms || process.argv.includes('--diagnose-intro')) {
 }
 const traceDone=process.argv.includes('--trace-done');
 const controls=process.argv.includes('--trace-player')?await import('./player_input.mjs'):null;
-const resume=process.argv.includes('--trace-continue');
+if (passage && (!saveProbe || process.argv.includes('--trace-dialogue') ||
+    (!resume && saveProbe.saves.list().length))) throw Error('--trace-passage requires a private save probe, empty for New Game');
 const inventory=process.argv.includes('--trace-inventory')?(await import('./inventory_input.mjs')).inventoryRoute():null;
 const perspective=process.argv.includes('--trace-perspective')?(await import('./perspective_input.mjs')).perspectiveRoute():null;
 const contact=process.argv.includes('--trace-contact')?(await import('./contact_input.mjs')).contactRoute():null;
 const pickup=process.argv.includes('--trace-pickup')?(await import('./pickup_input.mjs')).pickupRoute():null;
+const walk=process.argv.includes('--walk-passage')?(await import('./passage_walk.mjs')).passageWalk():null;
+if (walk && !(passage && resume)) throw Error('--walk-passage requires --trace-passage --trace-continue');
+if (walk) build.passageWalk=walk.route;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  escort,retreat,dialogue,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  escort,retreat,dialogue,passage,walk,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
@@ -109,6 +115,7 @@ const player=controls?.playerRoute({resume,quick,action:actions[0]});
 if (quick && !(player && saveProbe)) throw Error('--trace-quicksave needs --trace-player and save probe');
 if (player && !traceDone) throw Error('--trace-player needs --trace-done');
 if (player) {build.player=player.samples;build.playerPolls=player.polls;build.quest=player.quest;}
+if (passage) build.passage=gate.passage;
 const sceneLimit=escort?gate.end+240:player?480:120;
 const traceRace=traceDone || process.argv.includes('--trace-race');
 if (traceRace && !followScene) throw Error('--trace-race needs --follow-scene');
@@ -448,7 +455,7 @@ for (let slice=0;slice<sliceLimit;slice++) {
     if (stop.pc!==newGame.result.entry || stop.reason!=='budget') throw Error('New Game stop mismatch');
     // Charge the loading trace separately from startup and dialog input.
     // This transition is observed only once. Keep the presentation cap.
-    sliceLimit=slice+1+(dialogue?520000:retreat?360000:escort?240000:75000);
+    sliceLimit=slice+1+(passage?720000:dialogue?520000:retreat?360000:escort?240000:75000);
     build.startPresent=build.presents;
     initialCalls=runtime.stats().calls;
     tableProbe?.sample('menu');
@@ -540,7 +547,15 @@ if (inventory) build.inventory={states:inventory.states,keys:inventory.keys};
 if (traceDone) build.saveStats=runtime.saves.stats();
 if (saveProbe) {
   build.saveProbe=saveProbe.summary();
-  if (quick) build.slots=runtime.saves.list().map(({path,bytes})=>({quick:/^quicksave\.ess$/i.test(path),bytes}));
+  if (passage) {
+    const {saveDir}=await import('../web/vfs/profile.mjs');
+    build.saveDigests={};
+    for (const leaf of ['autosave.ess','quicksave.ess','autosave.bak']) {
+      const bytes=runtime.saves.read(saveDir+'\\'+leaf);
+      if (bytes) build.saveDigests[leaf]=sha(bytes);
+    }
+  }
+  if (quick || passage) build.slots=runtime.saves.list().map(({path,bytes})=>({quick:/^quicksave\.ess$/i.test(path),bytes}));
   saveProbe.close();
 }
 const stack=[];

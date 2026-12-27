@@ -1,4 +1,5 @@
 import {cellReference,questForm,doorOpenBit} from './player_items.mjs';
+import {passageCheckpoint} from './passage_input.mjs';
 import {activationTarget} from './inventory_input.mjs';
 
 // Ordered as Renault (Renote in the ESM), Glenroy, Baurus and the Emperor.
@@ -40,10 +41,12 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk}={}) {
+  const resumed=passage && !dialogue;
+  const checkpoint=passage?passageCheckpoint(resumed):null;
   retreat ||= !!dialogue;
-  escort ||= retreat;
-  let end=dialogue?8000:retreat?1900:escort?1250:310;
+  escort ||= retreat || passage;
+  let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
   const keys=[],states=[],stages=[],audio=[],party=[],checkpoints=[72,120,210];
   const actors=[[0x32a15,0x2349f],[0x32a16,0x23f2b],[0x32a17,0x23f2a],[0x32a18,0x23f2e]];
   let elapsed=0,door,prisoner,marker,tutorial,main;
@@ -75,17 +78,21 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue}={}
     send?.(event);
   }};
   function observe({guest,view},r) {
-    if (elapsed<72 || !r.handled || r.eax!==0 || !r.symbol?.endsWith('.GetDeviceState') ||
+    if ((!resumed && elapsed<72) || !r.handled || r.eax!==0 || !r.symbol?.endsWith('.GetDeviceState') ||
         view.getUint32(r.esp+8,true)!==256) return;
     const keyboard=view.getUint32(r.esp+12,true);
-    if (guest[keyboard+17]&128) keys.push(elapsed);
+    if (guest[keyboard+17]&128) {
+      if (walk) walk.route.polls++;
+      else keys.push(elapsed);
+    }
     if (guest[keyboard+31]&128) back.polls++;
+    if (checkpoint && (guest[keyboard+63]&128)) checkpoint.record.polls++;
   }
   function present(rt,n,{x,y,z,yaw,menus}) {
-    if (n<72) return;
+    if (n<(resumed?0:72)) return;
     elapsed=n;
     const {view,guest}=rt,word=p=>view.getUint32(p,true),f=p=>view.getFloat32(p,true);
-    if (n===72) {
+    if (n===(resumed?0:72)) {
       door=cellReference(rt,0x1fc44);
       prisoner=cellReference(rt,0x1fc43);
       marker=cellReference(rt,0x4f702);
@@ -111,9 +118,15 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue}={}
         return [44,48,52].map(i=>Math.round(f(p+i)));
       });
       const row={n,cg,mq,positions,doorFlags:word(door+8)};
-      if (retreat) Object.assign(row,{open:doorOpenBit(rt,door),player:[x,y,z].map(Math.round)});
+      if (retreat || passage) Object.assign(row,{open:doorOpenBit(rt,door),player:[x,y,z].map(Math.round)});
       party.push(row);
       progress?.(row);
+    }
+    if (resumed && n===0) end=checkpoint.begin(0);
+    if (checkpoint?.record.start!==undefined) {
+      checkpoint.present(rt,n,{cg,mq,open:doorOpenBit(rt,door),player:[x,y,z],menus});
+      walk?.present(rt,n,{x,y,z,yaw,menus},party.at(-1));
+      return;
     }
     if (retreat && cg===13 && !back.turn) {
       const zone=cellReference(rt,0x97a3b);
@@ -149,7 +162,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue}={}
       if (event?.type==='click' && event.n===n) checkpoints.push(n+1);
       const row=party.at(-1);
       if (event?.type==='closed' && row?.cg>=19 && row.open===false && row.positions[2]?.[0]>450)
-        end=Math.min(end,n+3);
+        end=checkpoint?checkpoint.begin(n):Math.min(end,n+3);
     }
     if (n===75 || n===80) {
       const camera=word(word(0xad52dc)+0x280);
@@ -161,6 +174,8 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue}={}
       rt.receiveInput({type:n===86?'keydown':'keyup',code:'KeyW'});
   }
   function summary() {
+    checkpoint?.summary(elapsed);
+    if (resumed) return {stages,audio,states,party};
     const approach=states.find(row=>row.n===310);
     if (elapsed!==end || keys.length!==125 || keys.some((n,i)=>n!==86+i) ||
         !(approach?.range<610 && states[0].range-approach.range>100))
@@ -174,5 +189,5 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue}={}
     return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{}),...(retreat?{back}:{}),
       ...(dialogue?{dialogue:dialogue.summary(stages,party,audio)}:{})};
   }
-  return {name:'gate',checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,present,observe,summary};
+  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,present,observe,summary};
 }

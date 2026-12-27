@@ -164,3 +164,14 @@ test('only a route that tracks its own movement can add W after the initial walk
     assert.equal(route.stopFrame(),365);
   }
 });
+
+test('passive Continue observes the restored HUD before any synthetic turn or walk',()=>{
+  const action={name:'gate',passive:true,present(){},summary:()=>({stage:19}),end:1100};
+  const {events,route,rt}=fixture({resume:true,action});
+  for (let i=86;i<=1220;i++) route.present(rt,i);
+  assert.equal(route.stopFrame(),1220);
+  assert.deepEqual(events,[]);
+  assert.equal(playerSummary(route).gate.stage,19);
+  route.polls.down++;
+  assert.throws(()=>playerSummary(route),/unexpected movement/);
+});

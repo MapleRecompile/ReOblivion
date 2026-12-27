@@ -1,0 +1,27 @@
+// Checkpoint immediately after Baurus joins the party. No guest memory
+// writes: saving goes through the same F5 polling path as normal gameplay.
+export function passageCheckpoint(resumed) {
+  const record={resumed,polls:0,frames:[]};
+  const duration=1100;
+  function begin(n) {
+    if (record.start!==undefined || (n===0)!==resumed) throw Error('invalid passage start');
+    record.start=n;
+    return n+duration;
+  }
+  function present(rt,n,{cg,mq,open,player,menus}) {
+    const dt=n-record.start;
+    if (dt===4 || dt%25===0) record.frames.push({
+      n,cg,mq,open,player,menus,ms:performance.now()});
+    if (!resumed && (dt===4 || dt===6))
+      rt.receiveInput({type:dt===4?'keydown':'keyup',code:'F5'});
+  }
+  function summary(n) {
+    const {start,polls,frames}=record;
+    const anchor=frames.find(row=>row.n===start+(resumed?0:4));
+    if (n!==start+duration || polls!==(resumed?0:2) ||
+        !anchor || anchor.cg!==19 || anchor.mq!==10 || anchor.open ||
+        !anchor.menus.includes(1004) || anchor.menus.includes(1009))
+      throw Error('invalid passage checkpoint '+JSON.stringify({n,start,polls,anchor}));
+  }
+  return {record,begin,present,summary};
+}

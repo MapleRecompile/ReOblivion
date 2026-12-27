@@ -1,0 +1,119 @@
+"""Verify a guest F5 checkpoint and the following automatic save on Continue."""
+import argparse
+import json
+import math
+import os
+import subprocess
+from tempfile import TemporaryDirectory
+
+from tools.accept_save_scene import check_reads
+from tools.analyze.pe import ROOT, REPORT, require
+
+
+def run(work, resume):
+    cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
+         '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
+         '--trace-done','--trace-cubes','--trace-player','--trace-passage']
+    if resume:
+        cmd.extend(['--trace-continue','--walk-passage'])
+    result=subprocess.run(cmd,cwd=ROOT,env=dict(os.environ,REOBLIVION_SAVE_PROBE=work),
+                          stdout=subprocess.PIPE,timeout=1800)
+    trace=json.loads(result.stdout)
+    b=trace['build']
+    print('Continue' if resume else 'New Game',b.get('sceneSwaps'),trace['stop']['reason'][:120],flush=True)
+    result.check_returncode()
+    return trace
+
+
+def number(x):
+    return int(str(x),0)
+
+
+def slots(b):
+    sizes={row['quick']:number(row['bytes']) for row in b['slots']}
+    require(len(b['slots'])==2 and set(sizes)=={True,False} and min(sizes.values())>0 and
+            not b['saveStats']['writers'],'missing closed save slots')
+    return sizes
+
+
+def phase(b):
+    g=b.get('playerResult',{}).get('gate') or b['gate']
+    frames=b['passage']['frames']
+    plays=[e for e in g['audio'] if e['type']=='play' and e['n']>=b['passage']['start']]
+    require(plays and b['music']['packets']>0 and any(
+        e['volume']>-10000 and number(e['active'])>number(e.get('skippedActive',0)) for e in plays),
+        'missing passage audio')
+    return dict(sceneSwaps=b['sceneSwaps'],stages=[s for s in g['stages'] if s['cg']>=19],
+                sampledFrames=frames[-1]['n']-frames[0]['n'],
+                sampleMs=round(frames[-1]['ms']-frames[0]['ms'],2),
+                playsSinceCheckpoint=len(plays),musicPackets=b['music']['packets'],
+                lastGuardPositions=g['party'][-1]['positions'])
+
+
+def check(first,second):
+    a,b=first['build'],second['build']
+    require(first['stop']['reason']=='player route collected' and
+            a['saveProbe']==dict(before=[],after=[1,1],recovered=0) and
+            a['passage']['polls']==2 and a['quest']['selected'],'missing F5 checkpoint')
+    initial,latest=slots(a),slots(b)
+    saved,loaded=(x['passage']['frames'][0] for x in (a,b))
+    require(saved['n']==a['passage']['start']+4 and loaded['n']==0 and
+            all(f['cg']==19 and f['mq']==10 and not f['open'] and 1004 in f['menus']
+                and 1009 not in f['menus'] for f in (saved,loaded)),'wrong restore state')
+    distance=math.dist(saved['player'],loaded['player'])
+    require(distance<2 and b['newGame']['resume'] and b['quest']['resumedHUD'] and
+            number(a['quest']['activeForm'])==number(b['quest']['activeForm'])==0x1e723
+            and not b['passage']['polls'],'player/quest mismatch')
+    require(any(o['quick'] and o['swap']>=a['quest']['controlsAt']+saved['n']
+                and number(o['result'])!=0xffffffff for o in a['saveOpens']) and
+            any(e['quick'] and e.get('tes4Signature') for e in a['saveIO']['events']),
+            'missing quicksave signature or open')
+    # Only the quicksave is read-only in this run. The autosave is rotated
+    # and rewritten after the player has walked down both flights.
+    quick=[e for e in b['saveIO']['events'] if e['quick']]
+    check_reads(dict(events=quick,writes=sum(e['op']=='WriteFile' for e in quick)),
+                b['saveOpens'],initial[True],True)
+    require(b['saveProbe']['before']==[1,1] and sorted(b['saveProbe']['after'])==[1,2] and
+            not b['saveProbe']['recovered'] and b['saveStats']['files']==3 and
+            number(b['saveStats']['used'])==sum(latest.values())+initial[False] and
+            initial[True]==latest[True] and any(not e['quick'] and e.get('tes4Signature')
+            for e in b['saveIO']['events']),'missing automatic save replacement')
+    rotations=b['saveRotation']
+    require(len(rotations)==1 and rotations[0]['op']=='move' and rotations[0]['auto'] and
+            rotations[0]['backup'] and rotations[0]['result']==1,'invalid backup rotation')
+    hashes,updated=a['saveDigests'],b['saveDigests']
+    require(hashes['autosave.ess']==updated['autosave.bak']!=updated['autosave.ess'] and
+            hashes['quicksave.ess']==updated['quicksave.ess'],'backup or quicksave changed')
+    fresh,continued=phase(a),phase(b)
+    require([s['cg'] for s in fresh['stages']]==[19,20] and
+            [s['cg'] for s in continued['stages']][:3]==[19,20,22] and
+            all(p and p[1]>1850 and p[2]<-600 for p in fresh['lastGuardPositions']),
+            'incomplete party or quest progression')
+    walk=b['passageWalk']
+    require(walk['polls']>0 and len(walk['reached'])>=8 and
+            any(y>1150 and z<-400 for _,x,y,z,_ in walk['trail']) and
+            any(x<380 and y>1500 and z<-600 for _,x,y,z,_ in walk['trail']),
+            'missing tunnel or stair movement')
+    return dict(mode='Node, simulated display, private ESS, 1.0.228',
+                wasmSha256=b['wasmSha256'],firstWasmSha256=a['wasmSha256'],
+                first=fresh,continued=continued,positionDelta=round(distance,5),
+                quicksaveReadBytes=initial[True],backupBytes=initial[False],
+                newAutosaveBytes=latest[False],backupMatches=True,quickUnchanged=True,
+                rotationSwap=rotations[0]['swap'],walkPolls=walk['polls'],waypoints=len(walk['reached']))
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--report',action='store_true')
+    args=cli.parse_args()
+    require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
+    with TemporaryDirectory(prefix='reoblivion-passage-') as work:
+        first=run(work,False)
+        require(first['stop']['reason']=='player route collected','first route stopped')
+        second=run(work,True)
+        report=check(first,second)
+        require(second['stop']['reason']=='player route collected','walk stopped')
+        require(report['wasmSha256']==report['firstWasmSha256'],'build changed during run')
+        if args.report:
+            (REPORT/'passage-local.json').write_text(json.dumps(report,indent=2)+'\n')
+        print(json.dumps(report))
