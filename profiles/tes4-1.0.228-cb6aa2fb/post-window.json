@@ -1930,5 +1930,10 @@
     "kind": "render-warning",
     "sourceRva": "0x0046C3C6",
     "evidence": "On creation failure, the renderer calls the original warning function installed by 0040E4B8 with the texture diagnostic and a null argument."
+  },
+  {
+    "kind": "billboard-modes",
+    "sourceRva": "0x00340B48",
+    "evidence": "Rendering the first cube face reaches NiBillboardNode mode 2. The intervening copy of nine float values preserves the unsigned comparison against 5. Modes 0 and 3 share a destination, as do 2 and 4."
   }
 ]

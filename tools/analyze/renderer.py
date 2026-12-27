@@ -1233,3 +1233,18 @@ def render_warning(image,row,ins):
         image.data.startswith(b'Unable to create rendered texture\0',0x658e24),
         'bad renderer warning callback')
     return [0x4960]
+
+
+def billboard_modes(image,row,ins):
+    # The constant matrix copy between CMP and JA preserves EFLAGS.
+    require(int(row['sourceRva'],16)==0x340b48 and
+            [ins(r) for r in (0x340b15,0x340b17,0x340b2c,0x340b2f,0x340b32,0x340b37,0x340b3c,
+                              0x340b40,0x340b42,0x340b48)]==[
+        ('xor','eax, eax'),('mov','al, byte ptr [ebp + 0x280]'),('and','eax, 7'),('cmp','eax, 5'),
+        ('mov','ecx, 9'),('mov','esi, 0xad0b10'),('lea','edi, [esp + 0x38]'),
+        ('rep movsd','dword ptr es:[edi], dword ptr [esi]'),('ja','0x740d4d'),
+        ('jmp','dword ptr [eax*4 + 0x7411c0]')],'bad billboard mode guard')
+    entries=[word(image.data,0x3411c0+4*i)-BASE for i in range(6)]
+    require(entries==[0x340b4f,0x340e32,0x340f27,0x340b4f,0x340f27,0x3410a9],
+            'bad billboard orientation table')
+    return sorted(set(entries))

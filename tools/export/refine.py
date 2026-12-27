@@ -24,7 +24,7 @@ from tools.analyze.renderer import (scene_delta, visible_nodes, pp_lighting_prop
                                     program_factory, pixel_formats, pixel_loops, verify_destructor, vertex_channels, vertex_converters, shader_parameters, alpha_compare,
                                     source_texture_data, image_readers, dds_header, vertex_declaration,
                                     extended_instructions, constant_maps, shader_family, shader_objects,
-                                    default_effects, rendered_texture, rendered_cube, cube_pixels, d3d_errors, cube_camera, cube_camera_modes, buffer_release, cube_faces, render_warning, target_sizes, verify_ni_type, implicit_depth, texture_buffer, shader_accumulator, geometry_manager)
+                                    default_effects, rendered_texture, rendered_cube, cube_pixels, d3d_errors, cube_camera, cube_camera_modes, buffer_release, cube_faces, render_warning, billboard_modes, target_sizes, verify_ni_type, implicit_depth, texture_buffer, shader_accumulator, geometry_manager)
 from tools.build_client import page_dispatch, snapshot
 from tools.export import bulk, probe
 from tools.export.fp import X87Adapter
@@ -1655,6 +1655,7 @@ def extend(image,mapping,seeds):
                      'buffer-release':buffer_release,
                      'cube-faces':cube_faces,
                      'render-warning':render_warning,
+                     'billboard-modes':billboard_modes,
                      }
     dispatch_rows={}
     render_buffer=None
@@ -1994,6 +1995,11 @@ def extend(image,mapping,seeds):
             g.walk()
             require(not any(g.switches[pc]['guard']<r<=pc for pc in sites for r in g.direct),
                     'material color guard bypass')
+        if kind=='billboard-modes':
+            require(not any(0x340b2f<r<=0x340b48 for r in g.direct) and
+                    not any(g.sizes[0x3411c0:0x3411d8]) and not any(g.leaders[0x3411c0:0x3411d8]),
+                    'billboard guard bypass or overlapping table')
+            g.sizes[0x3411c0:0x3411d8]=bytes([TABLE])*24
         if kind=='cube-faces':
             for start,site,n in [(0x4bdd72,0x4bdd7b,6),(0x4bdf8d,0x4bdf96,5)]:
                 g.discover_switches([site])

@@ -109,3 +109,18 @@ for (const [entry,choices,fallback] of [
   }
 }
 console.log('cube face masks, orientations and both unsigned defaults passed');
+
+const modes=[0x740b4f,0x740e32,0x740f27,0x740b4f,0x740f27,0x7410a9,0x740d4d,0x740d4d];
+for (const [mode,pc] of modes.entries()) {
+  w.enter(0x740b13);
+  r[0]=owned;
+  r[5]=camera;
+  put(camera+0x280,0xf8|mode);
+  for (let i=0;i<9;i++) put(0xad0b10+4*i,123+i);
+  assert.equal(w.run(1),0);
+  assert.equal(r[0],mode);
+  for (let i=0;i<9;i++) assert.equal(get(r[4]+0x38+4*i),123+i);
+  if (mode<6) assert.equal(w.run(1),0);
+  assert.equal(w.pc(),pc);
+}
+console.log('billboard orientation modes preserve flags through the matrix copy');

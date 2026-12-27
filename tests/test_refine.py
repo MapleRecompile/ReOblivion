@@ -2718,6 +2718,23 @@ class Evidence(unittest.TestCase):
                     verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_billboard_modes(self):
+        from tools.analyze.renderer import billboard_modes
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='billboard-modes')
+        def verify(im):
+            ins=original_instructions(im,[0x340b13],{pe.hx(0x340b13):dict(endRva=pe.hx(0x340b4f))})
+            return billboard_modes(im,row,ins)
+        self.assertEqual(verify(image),[0x340b4f,0x340e32,0x340f27,0x3410a9])
+        for at in (0x340b19,0x340b2e,0x340b31,0x340b33,0x340b38,0x340b40,
+                   0x340b43,0x340b4b,0x3411c0,0x3411cc,0x3411d4):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_cube_faces(self):
         from tools.analyze.renderer import cube_faces,render_warning,buffer_release
         image,_,_=pe.load()
