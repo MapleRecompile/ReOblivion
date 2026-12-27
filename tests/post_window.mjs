@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const cwd=fileURLToPath(new URL('../',import.meta.url));
+const build=process.argv[2]??'build/post';
 const groups={
   menus:'menu_tiles schedule conditions loading_forms effect_order equipment_types inventory_sort list_comparators',
   animation:'controllers blend_accum palette bone_lod morph_stream timed_offsets transform_range spline_transform controller_ticks',
@@ -15,7 +16,7 @@ const groups={
 let count=0;
 function run(name,...args) {
   console.log('Running',name,...args);
-  execFileSync(process.execPath,['tests/host/'+name+'.mjs','build/post',...args],{cwd,stdio:'inherit'});
+  execFileSync(process.execPath,['tests/host/'+name+'.mjs',build,...args],{cwd,stdio:'inherit'});
   count++;
 }
 for (const address of ['0x965270','0x962120']) run('copy',address);

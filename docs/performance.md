@@ -126,3 +126,19 @@ node tools/perf/dispatch.mjs build/binary build/paged
 `node tools/perf/scene_imports.mjs` 交替执行带参数数组和预绑定标量的两种宿主路径。每轮 100,000 次真实 Wasm 导入，均匀覆盖临界区进入和退出、当前线程号、引用计数增减。单独验证有竞争时的调用帧以及重试。预热三轮后各取十一轮的中位数。两次结果为 16.15 → 12.40 ms 和 11.36 → 10.35 ms，包含测试用的堆栈设置与结果校验。
 
 [24 帧 Chrome 记录](../reports/tes4-1.0.228-cb6aa2fb/scene-batched-24-streamed.json)可通过 `--packed --scene-frames 24 --report` 复测。 23 个间隔均有 RGB 变化，共 1,608.4 ms，约 14.30 FPS，P95 为 76.0 ms，最长 96.6 ms。最后映射另耗时 11.1 ms。场景首尾之间新增下载 65,536 B。与此前 12 帧记录相比，预热比例及背景负载不同，不能把全部差值归因于宿主改动。
+
+### 短循环分发实验
+
+`--scene-loops` 是 1.0.228 的可选构建参数。先按通常步骤保留 `build/post`，然后构建实验目录。回归和微基准使用相同的输入与编译选项。
+
+```sh
+.venv/bin/python -m tools.export.refine --post-window --scene-loops --source generated/arena1024 --output generated/linked
+JOBS=4 ./build.sh wasm --source generated/linked --output build/linked --cache build/obj-cache
+node tests/post_window.mjs build/linked
+node tools/perf/scene_loops.mjs build/post build/linked
+node tools/perf/dispatch.mjs build/post build/linked
+```
+
+导出时验证入口、分支、目标和所属翻译单元。只在对应的 4 KiB 代码页检查循环首地址。命中后直接调用同一个翻译单元里的原版基本块，按原有预算逐块计数。遇到侧出口、异常或预算用尽即停止直连，保留最后执行的 PC。普通分发仍能从循环中的任一已知基本块恢复。合成测试包括查找命中与未命中、重叠读写、非对齐地址、负步长、零步长和在任意块边界让出后恢复。两种 Wasm 的 573 次 CPU、内存及停止状态对照均一致。
+
+本机 Node 每轮 524,288 次迭代，预热 3 轮，交替执行 11 轮后取中位数。00714C37 查找由 8.31 降至 2.23 ms，006D34B8 复制由 5.20 降至 2.30 ms。独立的 0042D4C0 扫描对照运行 1,048,576 个块，耗时由 7.28 增至 7.62 ms，反序复测由 7.25 增至 7.62 ms。长循环不能代表游戏内实际迭代次数。该选项默认关闭。

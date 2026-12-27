@@ -2176,7 +2176,49 @@ def add_threads(dest,manifest,seeds,mapping):
     manifest['exports'].extend(['thread_entry','thread_prepare','thread_switch','thread_retire'])
 
 
-def refine(src,dest,post=False,*,baseline=False):
+# Short, measured cycles in the 1.0.228 scene profile. Only use the translated
+# functions themselves. Every side exit must return to the normal PC checks.
+SCENE_LOOPS=((0x714c37,0x714c3b),(0x6d34b8,))
+
+
+def link_scene_loops(dest,mapping,cycles=SCENE_LOOPS):
+    driver=dest/'driver.cpp'
+    code=driver.read_text()
+    touched=set()
+    for cycle in cycles:
+        first=cycle[0]
+        name=f'cycle_{first:08x}'
+        unit=mapping[pe.hx(first-BASE)]['unit']
+        path=dest/unit
+        lines=path.read_text().splitlines(keepends=True)
+        declaration=f'uint32_t {name}(X86* c, uint32_t left, uint32_t* last)'
+        body=[declaration+' {','    for (;;) {']
+        for pc,nxt in zip(cycle,cycle[1:]+cycle[:1]):
+            row=mapping[pe.hx(pc-BASE)]
+            require(row['unit']==unit and row['exit']=='branch' and
+                    row['entry']==f'fn_{pc:08x}' and row['guestVA']==pe.hx(pc) and
+                    len(row['targets'])==2 and pe.hx(nxt-BASE) in row['targets'],
+                    'unverified scene loop edge')
+            i=row['line']-1
+            require(lines[i].startswith(f'__attribute__((noinline)) void fn_{pc:08x}('),
+                    'wrong scene loop function')
+            lines[i]=lines[i].replace('noinline','always_inline')
+            # The outer run loop already charged the first block. Debit
+            # another only when we actually take an in-cycle edge.
+            body.extend([f'        fn_{pc:08x}(c);',f'        *last = {pc:#x}u;',
+                         f'        if (!left || c->eip != {nxt:#x}u || reob_fault) return left;',
+                         '        --left;'])
+        body+=['    }','}']
+        path.write_text(''.join(lines)+'\n'.join(body)+'\n')
+        touched.add(unit)
+    check='dispatch(&cpu, target)'
+    require(code.count(check)==1,'unknown loop dispatcher')
+    driver.write_text(code.replace(check,'dispatch(&cpu, target, budget, previous)'))
+    return touched
+
+
+def refine(src,dest,post=False,*,baseline=False,scene_loops=False):
+    require(not scene_loops or post and not baseline,'scene loops require post-window page dispatch')
     manifest=snapshot(src)
     require(manifest['scope']=='discovered-cfg' and bool(manifest.get('observedSha256'))==post
             and not manifest.get('postWindowSha256'),'unexpected source stage')
@@ -2261,7 +2303,8 @@ def refine(src,dest,post=False,*,baseline=False):
     require(sum(reason in (6,7) for reason in stops.values())==manifest['cpuContinuations'],
             'missing CPU continuation')
     if post and not baseline:
-        code=page_dispatch(sorted(dispatch_keys),max(BASE+int(k,16) for k in mapping))
+        code=page_dispatch(sorted(dispatch_keys),max(BASE+int(k,16) for k in mapping),
+                           [cycle[0] for cycle in SCENE_LOOPS] if scene_loops else ())
         manifest['generator']['tools/build_client.py']=probe.sha(ROOT/'tools/build_client.py')
         manifest['dispatch']='pages-4k'
     else:
@@ -2275,6 +2318,9 @@ def refine(src,dest,post=False,*,baseline=False):
         stream.write('\n}\n')
     if post:
         add_threads(dest,manifest,seeds,mapping)
+        if scene_loops:
+            touched=sorted(set(touched)|link_scene_loops(dest,mapping))
+            manifest['sceneLoops']=[list(map(pe.hx,cycle)) for cycle in SCENE_LOOPS]
         manifest.update(postWindowSha256=probe.sha(source),preWindowManifestSha256=probe.sha(src/'manifest.json'))
     else:
         layout=json.loads((pe.CONFIG/'layout.json').read_text())
@@ -2303,6 +2349,7 @@ def main():
     cli.add_argument('--source',type=Path,default=ROOT/'generated/client')
     cli.add_argument('--output',type=Path,default=ROOT/'generated/refined')
     cli.add_argument('--post-window',action='store_true')
+    cli.add_argument('--scene-loops',action='store_true',help='Link measured short scene cycles within the block budget')
     cli.add_argument('--baseline',action='store_true',help='retain the binary-search shard dispatcher')
     args=cli.parse_args()
     src,dest=args.source,args.output.absolute()
@@ -2312,7 +2359,7 @@ def main():
     with TemporaryDirectory(dir=dest.parent) as work:
         new=Path(work)/'client'
         shutil.copytree(src,new)
-        refine(src,new,args.post_window,baseline=args.baseline)
+        refine(src,new,args.post_window,baseline=args.baseline,scene_loops=args.scene_loops)
         if dest.exists():
             require(snapshot(dest)==snapshot(new),'different output present')
         else:

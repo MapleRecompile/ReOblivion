@@ -45,3 +45,62 @@ class PageDispatch(unittest.TestCase):
                       0x407fff,0x408001,0x40a0ff],0x40b092)
         check_routes([0x401fff],0x401fff)
         check_routes([0x401004],0x40ab00)
+
+    def test_loop_pages(self):
+        for loops in [[0x400fff],[0x407001],[0x401000,0x401000]]:
+            with self.assertRaises(ValueError):
+                dispatch([0x401000],0x407000,loops)
+        code=dispatch([0x401000],0x407000,[0x404111])
+        self.assertIn('case 0x403u:\n        return unit_00401000',code)
+        self.assertIn('case 0x404u:\n        if (va == 0x404111u)',code)
+
+    @unittest.skipUnless(shutil.which('clang++'),'needs clang++')
+    def test_loop_edges_and_budgets(self):
+        from tools.export.refine import link_scene_loops
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            unit=root/'unit.cpp'
+            driver=root/'driver.cpp'
+            driver.write_text('dispatch(&cpu, target)')
+            unit.write_text(
+                '__attribute__((noinline)) void fn_00403100(X86* c) { c->eip=0x403104; }\n'
+                '__attribute__((noinline)) void fn_00403104(X86* c) {\n'
+                '    if (++c->n==3) reob_fault=1;\n'
+                '    c->eip=c->n==2 ? 0x403108 : 0x403100;\n}\n')
+            cycle=(0x403100,0x403104)
+            def row(pc,target,line):
+                return dict(guestVA=f'0x{pc:08X}',unit=unit.name,line=line,
+                            exit='branch',entry=f'fn_{pc:08x}',
+                            targets=[f'0x{target-0x400000:08X}','0x00003108'])
+            a,b=cycle
+            mapping={'0x00003100':row(a,b,1),'0x00003104':row(b,a,2)}
+            for bad in [dict(exit='return'),dict(entry='fn_00403100'),dict(unit='other.cpp'),
+                        dict(targets=['0x00003108']),dict(line=1)]:
+                with self.assertRaises(ValueError):
+                    link_scene_loops(root,{**mapping,'0x00003104':{**mapping['0x00003104'],**bad}},[cycle])
+            self.assertEqual(link_scene_loops(root,mapping,[cycle]),{unit.name})
+            self.assertEqual(driver.read_text(),'dispatch(&cpu, target, budget, previous)')
+            source='using uint32_t=unsigned; struct X86 {unsigned eip,n;}; unsigned reob_fault;\n'
+            source+=unit.read_text()+dispatch([0x401000],0x405000,[a])
+            source+="""
+bool unit_00401000(X86*,unsigned) {return false;}
+int main() {
+    for (unsigned i=0;i<7;i++) {
+        X86 cpu{0x403100,0};
+        unsigned left=i, last=0;
+        if (!dispatch(&cpu,cpu.eip,left,last)) return 1;
+        unsigned used=i<4 ? i+1 : 4;
+        if (cpu.n!=used/2 || left!=i+1-used || last!=(used%2?0x403100:0x403104)) return 2;
+        if (cpu.eip!=(used==4?0x403108:used%2?0x403104:0x403100)) return 3;
+        if (dispatch(&cpu,0x403101,left,last)) return 4;
+    }
+    X86 cpu{0x403100,2};
+    unsigned left=9,last=0;
+    if (!dispatch(&cpu,cpu.eip,left,last)) return 5;
+    return !(reob_fault && left==8 && last==0x403104 && cpu.n==3);
+}
+"""
+            exe=root/'test'
+            subprocess.run(['clang++','-std=c++20','-O2','-x','c++','-','-o',exe],
+                           input=source,text=True,check=True)
+            subprocess.run([exe],check=True)

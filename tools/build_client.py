@@ -92,7 +92,7 @@ def reject_imports(path):
             stream.seek(size, os.SEEK_CUR)
 
 
-def page_dispatch(keys,last):
+def page_dispatch(keys,last,loops=()):
     """Route each 4 KiB page to the same shard as the binary dispatcher.
 
     The shard still matches the complete VA. A hole in the CFG must never
@@ -102,15 +102,27 @@ def page_dispatch(keys,last):
             last-keys[0]<2**24):
         raise ValueError('invalid page dispatch range')
     lines=[f'bool unit_{k:08x}(X86*, uint32_t);' for k in keys]
-    lines+=['static bool dispatch(X86* c, uint32_t va) {',
+    extra=''
+    if loops:
+        if len(set(loops))!=len(loops) or any(not keys[0]<=pc<=last for pc in loops):
+            raise ValueError('invalid loop entry')
+        extra=', uint32_t& left, uint32_t& previous'
+        lines.extend(f'uint32_t cycle_{pc:08x}(X86*, uint32_t, uint32_t*);' for pc in loops)
+    lines+=['static bool dispatch(X86* c, uint32_t va'+extra+') {',
             f'    if (va < {keys[0]:#x}u || va > {last:#x}u) return false;',
             '    switch (va >> 12) {']
     for page in range(keys[0]>>12,(last>>12)+1):
         lines.append(f'    case {page:#x}u:')
+        # Only loop pages pay for exact header checks. Don't merge a
+        # preceding ordinary page into a page with a loop.
+        for pc in loops:
+            if pc>>12==page:
+                lines.append(f'        if (va == {pc:#x}u) {{ left = cycle_{pc:08x}(c,left,&previous); return true; }}')
         first=max(0,bisect_right(keys,page<<12)-1)
         final=bisect_right(keys,(page<<12)+4095)-1
         # Consecutive pages with the same sole target share a case body.
-        if first==final and page<(last>>12) and (final+1==len(keys) or keys[final+1]>=((page+2)<<12)):
+        if (first==final and page<(last>>12) and not any(pc>>12==page+1 for pc in loops)
+                and (final+1==len(keys) or keys[final+1]>=((page+2)<<12))):
             continue
         for i in range(first,final):
             lines.append(f'        if (va < {keys[i+1]:#x}u) return unit_{keys[i]:08x}(c,va);')
@@ -166,7 +178,8 @@ def check_entries(source, stage, objects, manifest):
         if len(keys) != manifest['shards'] or any(a[1] >= b[0] for a,b in zip(bounds,bounds[1:])):
             raise ValueError('Overlapping or missing dispatch units')
         if manifest.get('dispatch') == 'pages-4k':
-            if definitions != page_dispatch(sorted(keys), bounds[-1][1]):
+            loops=[int(cycle[0],16) for cycle in manifest.get('sceneLoops',[])]
+            if definitions != page_dispatch(sorted(keys), bounds[-1][1],loops):
                 raise ValueError('Invalid page dispatch')
         elif 'dispatch' in manifest or [(int(r,16), int(n,16)) for r,n in starts] != [(k,k) for k in sorted(keys)]:
             raise ValueError('Invalid unit dispatch')
