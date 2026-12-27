@@ -744,6 +744,28 @@ class LoadingTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_race_done(dict(scene,race={**race,**change}),closed=True)
 
+    def test_endpoint_timing(self):
+        report=recorded('scene-timing-120')
+        frame=report['menuFrame']
+        scene=frame['scene']
+        rows=scene['sequence']['rows']
+        def check(timing=True):
+            return check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=531,
+                                  present_scene=True,scene_frames=120,scene_timing=timing)
+        count=check()
+        self.assertEqual(frame['checkedTotal'],(count-118)*640*480)
+        check_loading_samples(frame['loading'],runtime=True)
+        check_pending_reads(frame['loading'],scene)
+        with self.assertRaises(ValueError):
+            check(False)
+        for i,key,value in [(50,'checked',640*480),(77,'returnPC',0),(45,'draws',0),
+                            (-1,'changed',0),(-1,'checked',0)]:
+            old=rows[i]
+            rows[i]={**old,key:value}
+            with self.subTest(i=i,key=key),self.assertRaises(ValueError):
+                check()
+            rows[i]=old
+
     def test_post_creation_poses_and_bounds(self):
         rows=[
             ('simplex-pairs',54,'0x6ff110','0xa3ad38',36,'0x71587d'),

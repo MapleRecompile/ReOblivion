@@ -168,3 +168,16 @@ node tools/perf/frame_network.mjs reports/tes4-1.0.228-cb6aa2fb/scene-batched-60
 所有相邻画面都有像素变化，所有间隔都超过 50 ms。第 5 帧前收到场景内唯一新增的 64 KiB，当次间隔 88.7 ms。四个超过 100 ms 的间隔均没有新到达量。最慢的第 25 和 49 帧紧随 24 帧读回批次切换，分别用时 140.1 和 125.4 ms。首尾间累计执行 4,583.2 ms，包含 Wasm 与同步宿主调用。显式挂起 5.8 ms，包含定时器等多种等待。其余时间包括检查和批量读回。下一步应单独测量执行热点与去掉读回后的帧间隔。
 
 此记录覆盖角色创建界面，没有测量显示器实际刷新、十秒低谷、连续游玩或公网 R2。当前平均帧率离 60 FPS 仍有较大差距。
+
+### 首尾读回的 120 帧对照
+
+在浏览器运行 `--packed --scene-timing 120 --report`。同一场景仅在第 1 和第 120 次 Present 复制后台缓冲与画布，在最后一次返回后统一映射。第 2 次调用作为计时起点，最后一个时间戳早于末帧复制。中间每次检查提交增量、原版返回值、返回地址和时间顺序。像素检查只覆盖首尾。工具对空白、完全相同或前后台不一致的首尾结果报错。用以下命令复测，第二行可离线重建[计时图](../reports/tes4-1.0.228-cb6aa2fb/timing-frame-network.html)及[带宽数据](../reports/tes4-1.0.228-cb6aa2fb/timing-bandwidth.json)。
+
+```sh
+.venv/bin/python -m tools.accept_winmain --image ../retro-gaming-site/game/oblivion.img --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --packed --scene-timing 120 --report
+node tools/perf/frame_network.mjs reports/tes4-1.0.228-cb6aa2fb/scene-timing-120-streamed.json
+```
+
+[Chrome 记录](../reports/tes4-1.0.228-cb6aa2fb/scene-timing-120-streamed.json)使用 391,772 块构建。第 2 至 120 帧共 8,140.2 ms，118 个间隔平均每秒提交 14.50 次，P95 为 75.7 ms，P99 为 77.6 ms，最长 79.9 ms。首尾有 302,623 个 RGB 像素发生变化。中间帧未读回，无法求出实际画面变化次数或显示帧率。样本不足 10 秒。最终映射等待 24.5 ms，位于计时窗口外。
+
+同一窗口同步执行 7,487.7 ms，显式等待 4.9 ms，下载 64 KiB。全部间隔超过 50 ms，即使不做中间帧读回，仍需降低游戏与宿主同步执行开销。完整冷启动累计 156,009,341 B，1 秒到达峰值 2,139,136 B。与上面的 60 帧记录所用的构建和时长不同，不能把两者的速度差全部归因于减少读回。

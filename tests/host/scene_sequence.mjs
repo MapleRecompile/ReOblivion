@@ -20,14 +20,15 @@ export function compareFrames(words,rows,pixels,previous) {
   }
 }
 
-export function sceneSequence(device,count,batch=Math.min(count,24)) {
+export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnly=false) {
   if (!Number.isInteger(count) || count<2 || count>120 ||
       !Number.isInteger(batch) || batch<1 || batch>Math.min(count,24)) throw RangeError('scene frames');
-  const rows=[],pixels=640*480,bytes=pixels*4;
+  if (endpointsOnly) batch=2;
+  const rows=[],pending=[],pixels=640*480,bytes=pixels*4;
   const buffer=device.createBuffer({size:2*batch*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
-  let offset=0,previous,drainUs=0,mapping=false;
+  let previous,drainUs=0,mapping=false;
   async function drain() {
-    const size=rows.length-offset;
+    const size=pending.length;
     if (!size || mapping || !rows.at(-1).returnPC) throw Error('invalid readback boundary');
     mapping=true;
     const start=performance.now();
@@ -35,35 +36,38 @@ export function sceneSequence(device,count,batch=Math.min(count,24)) {
     drainUs+=Math.round((performance.now()-start)*1000);
     try {
       const words=new Uint32Array(buffer.getMappedRange(),0,2*size*pixels);
-      compareFrames(words,rows.slice(offset),pixels,previous);
+      compareFrames(words,pending,pixels,previous);
       if (rows.length<count) previous=words.slice(-pixels);
-      offset=rows.length;
+      pending.length=0;
     } finally {buffer.unmap();mapping=false;}
   }
   return {
     capture(images,sample) {
-      if (mapping || rows.length>=count || rows.length-offset>=batch || images.length!==2 ||
+      if (mapping || rows.length>=count || pending.length>=batch || images.length!==2 ||
           rows.length && !rows.at(-1).returnPC) throw Error('unexpected scene swap');
+      rows.push(sample);
+      if (endpointsOnly && rows.length!==1 && rows.length!==count) return;
       const enc=device.createCommandEncoder();
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
-        {buffer,offset:(2*(rows.length-offset)+i)*bytes,bytesPerRow:2560},[640,480]));
+        {buffer,offset:(2*pending.length+i)*bytes,bytesPerRow:2560},[640,480]));
       device.queue.submit([enc.finish()]);
-      rows.push(sample);
+      pending.push(sample);
     },
     returned(event,stopHere=false) {
       if (!rows.length || rows.at(-1).returnPC || !event.handled || event.eax!==0 || event.symbol!=='@com!IDirect3DDevice9#17.Present' ||
           event.next!==0x6d22f1) throw Error('scene Present did not return '+JSON.stringify(event));
       rows.at(-1).returnPC=event.next;
+      if (stopHere && endpointsOnly) throw Error('unexpected timing cutoff');
       if (stopHere) count=rows.length;
       return rows.length===count;
     },
     flushIfFull() {
-      if (rows.length-offset===batch && rows.length<count) return drain();
+      if (pending.length===batch && rows.length<count) return drain();
     },
     async finish() {
       if (rows.length!==count || rows.some(r=>!r.returnPC)) throw Error('incomplete scene capture');
       await drain();
-      return {rows,drainUs};
+      return {rows,drainUs,...(endpointsOnly?{endpointsOnly:true}:{})};
     },
     close(){buffer.destroy();}
   };

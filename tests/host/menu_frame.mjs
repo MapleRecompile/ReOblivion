@@ -34,7 +34,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     // The earlier hook verifies a fixed set of startup uploads only.
     target.createTexture=createTexture;
     const {present,clear,drawIndexed}=target;
-    const sequence=onLoading?.sceneFrames?(await import('./scene_sequence.mjs')).sceneSequence(device,onLoading.sceneFrames):null;
+    const sequence=onLoading?.sceneFrames?(await import('./scene_sequence.mjs')).sceneSequence(device,onLoading.sceneFrames,undefined,onLoading.sceneTiming):null;
     let scene=onLoading?.scene?(await import('./scene_strip.mjs')).sceneStrip(device,target,onLoading.list,onLoading.pass,onLoading.drawCount):null;
     const pixels=640*480,bytes=pixels*4;
     const out=device.createBuffer({size:(layers?.slots??2)*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
@@ -181,6 +181,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
             const rows=result.scene.sequence.rows;
             result.scene.present=rows[0];
             for (const row of rows) {
+              if (onLoading.sceneTiming && !row.checked) continue;
               minVisible=Math.min(minVisible,row.visible);
               minBins=Math.min(minBins,row.colorBins);
               maxBin=Math.max(maxBin,row.largestBin);
@@ -257,7 +258,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         while (pending.size) await Promise.all(pending.keys());
       }
       Object.assign(result,layers?.result,{presents,clears,draws,scissored,first,frames,totalDraws,
-        minVisible,minBins,maxBin,checkedTotal:frames*pixels,
+        minVisible,minBins,maxBin,checkedTotal:(frames-(onLoading?.sceneTiming?onLoading.sceneFrames-2:0))*pixels,
         graphUnavailable:graph.events.length,
         pages:Object.fromEntries([...extra].map(([k,v])=>[k,[...v].sort((a,b)=>a-b)]))});
     } finally {

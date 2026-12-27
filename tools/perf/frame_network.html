@@ -24,7 +24,7 @@ input{width:100%;accent-color:#007872}footer{font-size:14px;border-top:1px solid
 <input type="range" min="0" step="1" aria-label="查看时间桶">
 <output></output>
 <footer><p id="detail"></p>
-<p>时间从分块客户端启动算起。帧间隔取相邻两次原版 Present 调用的时间差，归到后一次调用所在的时间格。浅色背景标出场景区间，横虚线为 60 Hz 预算。竖虚线标记批次切换后的首帧。每 24 帧批量读回图像，结果包含诊断开销。文件读取次数包含缓存命中。</p>
+<p id="method">时间从分块客户端启动算起。帧间隔取相邻两次原版 Present 调用的时间差，归到后一次调用所在的时间格。浅色背景标出场景区间，横虚线为 60 Hz 预算。竖虚线标记批次切换后的首帧。每 24 帧批量读回图像，结果包含诊断开销。文件读取次数包含缓存命中。</p>
 <small id="hash"></small></footer>
 </main>
 <script>
@@ -34,6 +34,10 @@ const {scene:s,timeline:{bins,stepMs},arrived,requested}=data;
 const fixed=x=>x.toFixed(2), mib=x=>fixed(x/1048576), kib=x=>fixed(x/1024);
 const start=s.frames[0].atUs/1000,end=s.frames.at(-1).atUs/1000;
 $('#summary').textContent='角色创建场景采样 '+s.frames.length+' 帧，'+s.changedIntervals+' 次画面变化。首尾之间新增 '+kib(s.arrivedBytes)+' KiB，超过 16.67 ms 的间隔有 '+s.overMs['16.67']+' 个。';
+if (s.firstSwap) {
+  $('#summary').textContent='以第 2 帧为起点，计时 '+s.frame_ms.length+' 个间隔。首尾画面有 '+s.endpointChanged+' 个 RGB 像素不同，计时区间新增 '+kib(s.arrivedBytes)+' KiB。';
+  $('#method').textContent='只读回第 1 帧和最后一帧。中间逐次检查游戏 Present 返回和绘制计数，未检查像素变化。计时区间内无诊断图像复制或映射。横虚线为 60 Hz 预算，频率表示提交速度，无法据此判断实际显示帧率。';
+}
 for (const [label,value] of [['场景 Present / 秒',fixed(s.fps)],['P99 帧间隔',fixed(s.p99Ms)+' ms'],['冷启动到达量',mib(arrived.bytes)+' MiB'],['1 秒到达峰值',mib(arrived.windowsMs[1000].peakBytes)+' MiB']]) {
   const item=document.createElement('div'),v=document.createElement('strong');
   item.textContent=label; v.textContent=value; item.append(v); $('#metrics').append(item);
@@ -41,7 +45,7 @@ for (const [label,value] of [['场景 Present / 秒',fixed(s.fps)],['P99 帧间�
 $('#detail').textContent='1 秒请求峰值 '+mib(requested.windowsMs[1000].peakBytes)+' MiB，1 秒到达 P95 为 '+mib(arrived.windowsMs[1000].p95Bytes)+' MiB。在途峰值 '+kib(data.peakInFlightBytes)+' KiB，缓存复读样本新增 '+data.cache.warmReadBytes+' B。';
 $('#hash').textContent='Wasm SHA-256　'+data.wasmSha256.slice(0,16)+'…';
 const svg=$('svg'),slider=$('input'),buckets=bins.map(()=>[]);
-s.frame_ms.forEach((dt,i)=>buckets[Math.floor(s.frames[i+1].atUs/1000/stepMs)].push({dt,frame:i+2}));
+s.frame_ms.forEach((dt,i)=>buckets[Math.floor(s.frames[i+1].atUs/1000/stepMs)].push({dt,frame:i+1+(s.firstSwap??1)}));
 let zoom=true,left,right,width,unit,marker;
 function el(tag,attrs,str) {
   const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -65,7 +69,7 @@ function draw() {
   const x=ms=>(ms/stepMs-left)*unit;
   el('rect',{x:x(start),y:36,width:x(end)-x(start),height:333,fill:'#e4ebe5'});
   const label=(x,y,str,anchor='start')=>el('text',{x,y,fill:'#334b51','font-size':13,'text-anchor':anchor},str);
-  if (zoom) for (let i=24;i<s.frames.length;i+=24) {
+  if (zoom && !s.firstSwap) for (let i=24;i<s.frames.length;i+=24) {
     const at=x(s.frames[i].atUs/1000);
     el('path',{d:'M'+at+' 35v334',stroke:'#9a7771','stroke-dasharray':'2 4'});
     label(at,28,'#'+(i+1),'middle');

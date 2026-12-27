@@ -33,3 +33,19 @@ test('reject lost transfers, backwards clocks and missing bins',async()=>{
   timeline.bins.pop();
   assert.throws(()=>summarize(run),/duration/);
 });
+
+test('exclude the first copy, preserve all timed swaps and withhold unobserved frame changes',async()=>{
+  const run=await load('scene-timing-120-streamed.json');
+  const report=summarize(run);
+  assert.deepEqual(report,await load('timing-bandwidth.json'));
+  const {scene}=report,rows=run.menuFrame.scene.sequence.rows;
+  assert.equal(scene.firstSwap,2);
+  assert.equal(scene.frame_ms.length,118);
+  assert.equal(scene.fps,118e6/(rows.at(-1).atUs-rows[1].atUs));
+  assert.equal(scene.endpointChanged,rows.at(-1).changed);
+  assert.equal(scene.changedIntervals,null);
+  assert.equal(scene.runUs,rows.at(-1).runUs-rows[1].runUs);
+  assert.equal(scene.arrivedBytes,rows.at(-1).bytes-rows[1].bytes);
+  rows[2].changed=0;
+  assert.throws(()=>summarize(run),/endpoint/);
+});
