@@ -592,3 +592,44 @@ def ni_type_slots(image,rows,ins):
             verify_destructor(image,q,BASE+t)
             entries[q]=p
     return entries
+
+
+def scene_releases(image,rows,ins):
+    from tools.analyze.renderer import verify_destructor,verify_ni_type
+    require([ins(p) for p in (0x31d0d6,0x31d0d8,0x31d0da,0x31d0dc)]==[
+        ('mov','eax, dword ptr [edi]'),('push','1'),('mov','ecx, edi'),
+        ('call','dword ptr [eax]')],'bad scene release dispatch')
+    verify_ni_type(image,'bhkAvoidBox',ins,0x5ca7b0,0x304e00)
+    entries={}
+    previous=0
+    for table,store,target,kind in rows:
+        t,p,q=(int(x,16) for x in (table,store,target))
+        require(t>previous and inside(RDATA,t,4) and q%16==0 and
+                word(image.data,t)==q+BASE and q not in entries,'changed scene release table')
+        previous=t
+        op,arg=ins(p)
+        require(op=='mov' and re.fullmatch(r'dword ptr \[e\w\w(?: \+ 0x[0-9a-f]+)?\], '+hex(t+BASE),arg),
+                'changed scene release store')
+        if kind=='crt':
+            verify_destructor(image,q,t+BASE)
+        else:
+            require(kind=='aligned' and inside(TEXT,q,44),'invalid scene release kind')
+            body=image.data[q:q+44]
+            cleanup=q+8+int.from_bytes(body[4:8],'little',signed=True)
+            require(inside(TEXT,cleanup,64) and
+                [(m,s) for _,_,m,s in image.md.disasm_lite(body,q+BASE)]==[
+                    ('push','esi'),('mov','esi, ecx'),('call',hex(BASE+cleanup)),
+                    ('test','byte ptr [esp + 8], 1'),('je',hex(BASE+q+38)),
+                    ('test','esi, esi'),('je',hex(BASE+q+38)),('movzx','eax, byte ptr [esi - 1]'),
+                    ('mov','ecx, esi'),('sub','ecx, eax'),('push','ecx'),('mov','ecx, 0xaae940'),
+                    ('call','0x401dd0'),('mov','eax, esi'),('pop','esi'),('ret','4')],
+                'changed aligned release')
+            for _,_,m,s in image.md.disasm_lite(image.data[cleanup:cleanup+64],cleanup+BASE):
+                if m in ('ret','call','int3') or m.startswith('j'):
+                    break
+                if m=='mov' and s in (f'dword ptr [esi], {t+BASE:#x}',f'dword ptr [ecx], {t+BASE:#x}'):
+                    entries[q]=p
+                    break
+            require(q in entries,'missing aligned table restore')
+        entries[q]=p
+    return entries
