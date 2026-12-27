@@ -3163,5 +3163,16 @@
       ]
     ],
     "sha256": "2aac48823a8c6ae469a54e07a9c6ae184a90dbb8a7965938c7b2759105cd7f3b"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "First outdoor movement selects 00496B97. The intervening FLD from read-only memory preserves EDI and EFLAGS. Four arms consume both x87 values and join after two default pops at 00496C03.",
+    "guardsAndSites": [
+      [
+        "0x00096B85",
+        "0x00096B90"
+      ]
+    ],
+    "sha256": "5989e802743427bdcbb1e15a5ee659a5c74fd50bba792d1d467e54e97c47a77b"
   }
 ]

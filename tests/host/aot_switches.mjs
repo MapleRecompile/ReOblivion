@@ -37,8 +37,8 @@ for (const [guard,site] of sites) {
     unique.add(expected);
   }
 }
-assert.equal(cases,3714);
-assert.equal(unique.size,1306);
+assert.equal(cases,3718);
+assert.equal(unique.size,1310);
 // Include the original prelude, CMP, MOV byte and unsigned JA. Check
 // the stack write even on the out-of-range branches, stopping at each arm.
 for (const [start,count,slot,selector,fallback,table] of [
@@ -144,3 +144,20 @@ for (const [kind,up,down] of [
   assert.equal(r[0],flag?up:down);
 }
 console.log(sites.length,'guarded tables,',cases,'Wasm dispatches,',unique.size,'distinct destinations');
+
+// The two FLDs straddle the compare. Valid arms store the x87 values;
+// the default path consumes both without changing the four output words.
+for (const i of [0,1,2,3,4,0xffffffff]) {
+  w.enter(0x496b7f);
+  const sp=r[4]-128;
+  r[4]=sp;
+  r[7]=i;
+  bytes.fill(0xcd,sp+12,sp+36);
+  for (let n=0;n<5 && w.pc()!==0x496c03;n++) assert.equal(w.run(1),0);
+  assert.equal(w.pc(),0x496c03);
+  const sign=i&1?0xc7b40000:0x47b40000;
+  const a=get(0x9fb1fc),b=get(0xa60f94);
+  const expected=i<2?[0x48b40000,a,sign,b]:i<4?[a,0x47200000,b,sign]:Array(4).fill(0xcdcdcdcd);
+  assert.deepEqual([12,16,20,24,28,32].map(k=>get(sp+k)),[0xcdcdcdcd,...expected,0xcdcdcdcd]);
+  assert.equal(r[4],sp);
+}

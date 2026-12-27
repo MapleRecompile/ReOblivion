@@ -116,10 +116,11 @@ class GapScan(unittest.TestCase):
              (0x100a,'jmp','dword ptr [eax*4 + 0x402000]')]
         self.assertEqual(guarded_switch(image,ops)['targets'],[0x1100,0x1120])
         for op in [('mov','eax, 7'),('add','edi, 7'),('mov','al, 7'),('mov','ax, 7'),('inc','byte ptr [esp + 0x24]'),
+                   ('fld','dword ptr [eax]'),('fld','dword ptr [0x402000]'),
                    ('fcomip','st(1)'),('fstp','dword ptr [eax]'),('fnstsw','ax')]:
             self.assertIsNone(guarded_switch(image,ops[:1]+[(0x1003,*op)]+ops[2:]))
         for ops2 in [
-            [('fstp','st(0)')],[('push','ebx'),('mov','bl, 1')],[('mov','cl, 1')],[('mov','dx, 7')],
+            [('fld','dword ptr [0x9fb1fc]')],[('fstp','st(0)')],[('push','ebx'),('mov','bl, 1')],[('mov','cl, 1')],[('mov','dx, 7')],
             [('mov','byte ptr [esp + 0x24], 1')],[('mov','word ptr [ebx + 4], ax')],
             [('push','esi'),('push','edi')],[('pop','edi')],[('push','eax'),('mov','edi, eax')],
             [('mov','dword ptr [esp + 4], edi')]*4
@@ -383,9 +384,9 @@ class GapScan(unittest.TestCase):
         self.assertEqual(digest,restored['sha256'])
         self.assertFalse(set(methods)-set(starts))
         targets={t for row,_ in batch for t in row['targets']}
-        self.assertEqual(len(targets),1306)
+        self.assertEqual(len(targets),1310)
         self.assertIn(0x26f5e,targets)
-        self.assertEqual(sum(row['count'] for row,_ in batch),3714)
+        self.assertEqual(sum(row['count'] for row,_ in batch),3718)
         from tools.analyze.aot_switches import fixed_index_edge
         fixed_index_edge(ins,mapping)
         for changed in (0x2ac8,0x2acd,0x2ab5,0x2aba):

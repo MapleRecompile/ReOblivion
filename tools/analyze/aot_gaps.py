@@ -81,6 +81,11 @@ def guarded_switch(image,ops):
             dst=arg.split(',')[0]
             # MSVC can pop the x87 stack between CMP and JA. This exact
             # register form leaves both the integer index and EFLAGS intact.
+            # A scheduled x87 load from a static float also preserves
+            # integer flags and the index. Keep the load in the guest block.
+            if op=='fld' and (addr:=re.fullmatch(r'dword ptr \[(0x[0-9a-f]+)\]',arg)) and inside(
+                    RDATA,int(addr[1],16)-BASE,4):
+                continue
             if (op,arg)==('fstp','st(0)'):
                 continue
             if op=='mov' and dst.startswith(('dword ptr [','word ptr [','byte ptr [')):
