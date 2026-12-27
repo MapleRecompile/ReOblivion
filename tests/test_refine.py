@@ -4024,6 +4024,30 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_scene_dispatch(self):
+        from tools.export.refine import scene_dispatch
+        image,_,_=pe.load()
+        spans=[(0x47260b,0x47261a),(0x47261a,0x472628),(0x473c5d,0x473c74)]
+        starts=[a for a,b in spans]
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        targets=[]
+        graph=SimpleNamespace(sizes=bytearray(0x474150),add=lambda r,*_:targets.append(r))
+        def verify(im):
+            scene_dispatch(im,graph,original_instructions(im,starts,mapping))
+        for at in (0x47260e,0x472610,0x472615,0x47261d,0x472624,0x473c72,
+                   0x473c74,0x473d90,0x473fac,0x473fb0+96,0x473fb0+414):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)), self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+        self.assertFalse(targets)
+        verify(image)
+        self.assertEqual(len(set(targets)),207)
+        self.assertEqual((targets[71],targets[-1]),(0x47302e,0x473c5d))
+        with self.assertRaises(ValueError):
+            verify(image)
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_distance_scale(self):
         from tools.export.refine import distance_scale
         image,_,_=pe.load()

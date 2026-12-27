@@ -1040,6 +1040,27 @@ def actor_values(image,graph,ins):
             graph.add(r,'actor-values',0x10f547)
 
 
+def scene_dispatch(image,graph,ins):
+    # 415 unsigned selectors feed a compact byte remap. The final pointer
+    # is also the JA destination, an already decoded failure epilogue.
+    require([ins(r) for r in (0x47260b,0x47260f,0x472614,0x47261a,0x472621,0x473c71)]==[
+        ('mov','eax, dword ptr [esp + 0x14]'),('cmp','eax, 0x19e'),('ja','0x873c5d'),
+        ('movzx','eax, byte ptr [eax + 0x873fb0]'),('jmp','dword ptr [eax*4 + 0x873c74]'),
+        ('ret','0x1c')],'bad scene dispatch guard')
+    table,remap,end=0x473c74,0x473fb0,0x473fb0+415
+    targets=[word(image.data,r)-BASE for r in range(table,remap,4)]
+    require(not any(graph.sizes[table:end]) and
+            set(image.data[remap:end])==set(range(len(targets))) and
+            len(set(targets))==207 and targets[-1]==0x473c5d and
+            all(0x472628<=r<0x473c5d for r in targets[:-1]) and
+            hashlib.sha256(image.data[table:end]).hexdigest()==
+            '8fb5dc070461a80bc8420f22c27cd9bedbc2fbf55aec6abe5a9b71c579bb015f',
+            'bad scene dispatch tables')
+    graph.sizes[table:end]=bytes([TABLE])*(end-table)
+    for r in targets:
+        graph.add(r,'scene-dispatch',0x472621)
+
+
 def distance_scale(image,graph,ins):
     # The x87 store between CMP and JA preserves the integer flags. The
     # table indexes the unsigned difference of the node byte and two.
@@ -1530,6 +1551,9 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x0010F547','unexpected actor value switch')
             actor_values(image,g,original_instructions(image,starts,mapping))
             continue
+        if seed['kind']=='scene-dispatch':
+            require(seed['sourceRva']=='0x00472621','unexpected scene dispatch switch')
+            continue
         if seed['kind']=='distance-scale':
             require(seed['sourceRva']=='0x000990FD','unexpected distance scale switch')
             distance_scale(image,g,original_instructions(image,starts,mapping))
@@ -1843,6 +1867,10 @@ def extend(image,mapping,seeds):
         g.walk()
         g.add(dds_header(image,g,original_instructions(image,starts,mapping)),'dds-header',0x3bab45)
         g.walk()
+    if any(s['kind']=='scene-dispatch' for s in seeds):
+        scene_dispatch(image,g,extended_instructions(image,g,original_instructions(image,starts,mapping)))
+        g.walk()
+        require(not any(0x47260f<r<=0x472621 for r in g.direct),'unguarded scene dispatch')
     require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')
     blocks=list(g.blocks())
     targets=g.known | {r for r,*_ in blocks}

@@ -1840,5 +1840,10 @@
     "kind": "distance-scale",
     "sourceRva": "0x000990FD",
     "evidence": "Node selector +0x290 ranges from 2 to 7. FSTP leaves CMP flags intact. Three jumps enter the old default block at 00499161 or 00499165 depending on the x87 stack."
+  },
+  {
+    "kind": "scene-dispatch",
+    "sourceRva": "0x00472621",
+    "evidence": "After the first indexed offscreen draw, 0087260B reads selector 96. The unsigned guard bounds the byte map at 00873FB0 to 415 entries. Index 71 selects 0087302E via 00873C74. Index 206 and the out-of-range path share the original failure return."
   }
 ]
