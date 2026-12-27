@@ -1168,3 +1168,18 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json --
 | Continue | 365 | 153 | 205.04 | 0.224 | 45.06 | 435,203 |
 
 距离以游戏单位计。两次运行都在后退后解除前方接触并保持地面支撑。测试只覆盖这个方向的一处障碍。按键持续帧数相同，物理步长及位移并不完全相同。
+
+### 准星瞄准与拾取
+
+在 1.0.228 的 ImperialDungeon01 中测试 LowerCupTan01。沿着 004C4040 使用的玩家所在单元引用链查找 0001FC19，再核对基础物品 0001F1DC。按当前 NiCamera 世界坐标和杯子位置计算鼠标转角。用宿主鼠标事件逐次修正，未改写相机或物品。0065D7C9 查询 0056C8E0 的激活目标，测试同步检查界面管理器的指针、图层状态和选中引用，避免对准其他物体时发出操作。
+
+```sh
+export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
+node tools/trace.mjs build/post generated/post/initializers/initializers.json --trace-forms --unregistered-graph --trace-new-game --no-world-fx --trace-scene --link-scene --follow-scene --trace-done --trace-cubes --trace-player --trace-pickup
+node tests/host/inventory_state.mjs
+node tests/host/player_items.mjs
+```
+
+在相对帧 72、106、136 记录物品状态。第 106 帧确认准星选中杯子后按下空格，第 108 帧松开。要求 DirectInput 读到两次空格，最终该引用不再显示模型、准星不再选中它，背包里同一基础物品的数量恰好增加 1。玩家的物品数取自角色基础容器与 ExtraContainerChanges 的第一条匹配记录。读取时不调用可能分配变更表的函数。独立测试对照 004819A0 的 24 种计数组合，并对照 0056C8E0 的 6 种界面状态。
+
+[Node 模拟显示记录](../reports/tes4-1.0.228-cb6aa2fb/pickup-local.json)在第 250 次场景呈现结束，杯子数量从 0 变成 1。此测试没有在拾取之后存档。

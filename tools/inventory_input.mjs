@@ -14,13 +14,25 @@ function trait(view,tile,id) {
   return 0;
 }
 
+function interfaceEnabled(view,manager) {
+  const layer=view.getUint32(manager+0x68,true);
+  return !!view.getUint32(manager+0x1c,true) && !!layer && trait(view,layer,0xfae)===2;
+}
+
+// 0065D7C9 uses 0056C8E0 to resolve the activation target. A pointer can
+// remain in the interface manager while the HUD layer is disabled.
+export function activationTarget({view}) {
+  const manager=view.getUint32(0xae14f0,true);
+  return manager && interfaceEnabled(view,manager)?view.getUint32(manager+0xc8,true):0;
+}
+
 // Mirror the InventoryMenu keyboard handler's active-menu check at
 // 0056F700, without calling into or modifying the running guest.
 export function inventoryState({guest,view}) {
   const word=p=>view.getUint32(p,true);
   const manager=word(0xae14f0);
   if (!manager) throw Error('missing interface manager');
-  const mode=guest[manager+8],layer=word(manager+0x68);
+  const mode=guest[manager+8];
   let top=0;
   for (let i=0;i<10;i++) {
     const id=word(manager+0xe0+4*i);
@@ -30,7 +42,7 @@ export function inventoryState({guest,view}) {
   const table=word(0xabee6c);
   const root=table && view.getUint16(0xabee72,true)>1?word(table+4):0;
   const visible=root?trait(view,root,0xfa1):0;
-  const enabled=!!word(manager+0x1c) && !!layer && trait(view,layer,0xfae)===2;
+  const enabled=interfaceEnabled(view,manager);
   const active=enabled && (top===1002 || top===1 && !!root && visible!==1);
   if (active) {
     const [menu]=menuSnapshot(guest,[{base:root,size:0x48}]);

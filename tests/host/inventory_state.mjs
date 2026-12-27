@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {bytes as guest,v as view,put,obj,cdecl} from './stream_fixture.mjs';
-import {inventoryState} from '../../tools/inventory_input.mjs';
+import {activationTarget,inventoryState} from '../../tools/inventory_input.mjs';
 
 const registry=obj,root=obj+256,menu=root+128,manager=menu+512,layer=manager+512;
 put(0xabee6c,registry);
@@ -33,6 +33,14 @@ for (const top of [0,1,1002,1003]) for (const value of [1,2]) for (const state o
   enabled(state);
   const active=inventoryState({guest,view}).active;
   assert.equal(active,!!(cdecl(0x56f700,1002)&255));
+}
+put(manager+0xc8,root);
+for (const trait of [0,1,2]) for (const armed of [0,1]) {
+  enabled(trait);
+  put(manager+0x1c,armed);
+  const result=cdecl(0x56c8e0);
+  assert.equal(result,trait===2 && armed?root:0);
+  assert.equal(activationTarget({view}),result);
 }
 put(manager+0xe4,1002);
 put(menu+40,0);
