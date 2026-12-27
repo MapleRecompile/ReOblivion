@@ -1,0 +1,37 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {floatLayout,packConstants} from '../../web/gpu/programmable.mjs';
+
+const report=name=>JSON.parse(readFileSync(new URL(
+  '../../reports/tes4-1.0.228-cb6aa2fb/'+name+'.json',import.meta.url)));
+test('shader pair matches the traced semantic order and rejects invalid or duplicate declarations',()=>{
+  const local=report('shader-parameters-local-trace');
+  const {elements,streams,shaders}=local.stop.draw;
+  const pair=report('program-pair');
+  assert.equal(pair.wasmSha256,local.wasmSha256);
+  for (const stage of ['vs','ps']) assert.equal(pair.records[stage].sha256,shaders[stage].sha256);
+  const resolve=e=>floatLayout(e,streams,shaders.vs.inputs);
+  assert.deepEqual(resolve(elements),pair.layout);
+  assert.deepEqual(resolve(elements.toReversed()),pair.layout);
+  for (const bad of [[...elements,elements[0]],elements.slice(1),
+      ...[[1,0,2],[0,4,4],[0,0,4],[0,64,2]].map(row=>[[...row,0,0,0],...elements.slice(1)])])
+    assert.throws(()=>resolve(bad));
+  assert.deepEqual([pair.modules,pair.syntheticInputs,pair.center,pair.outside],[2,true,'ffff0000','ff0000ff']);
+});
+
+test('constant packing overlays local DEFs and viewport without changing application registers',()=>{
+  const bank={F:new Uint8Array(32),I:new Uint8Array(16),B:new Uint8Array(16)};
+  const reflection={kind:'vertex',floatRegionBytes:32,intRegionBytes:16,boolRegionBytes:16,
+    uniformBytes:80,viewportOffset:64,floatDefaults:[{register:1,values:[1,2,3,4]}],
+    intDefaults:[{register:0,values:[-1,7,8,9]}],boolDefaults:[{register:2,value:1}]};
+  const bytes=new Uint8Array(80);
+  const f=new Float32Array(bytes.buffer),i=new Int32Array(bytes.buffer);
+  new Float32Array(bank.F.buffer)[1]=9;
+  packConstants(bytes,reflection,bank,640,480);
+  assert.deepEqual([...f.slice(0,8)],[0,9,0,0,1,2,3,4]);
+  assert.deepEqual([...i.slice(8,16)],[-1,7,8,9,0,0,1,0]);
+  assert.deepEqual([...f.slice(16)],[640,480,0,0]);
+  assert.ok(bank.F.slice(16).every(x=>!x) && bank.I.every(x=>!x) && bank.B.every(x=>!x));
+  assert.throws(()=>packConstants(bytes,{...reflection,viewportOffset:48},bank,640,480));
+});

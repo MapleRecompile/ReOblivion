@@ -54,3 +54,14 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json --
 ### 启动路径
 
 上述 trace 命令在本次 323,546 个入口的构建中继续到 006E5DB0。TallGrassShader 在 0088DD12 调用引用计数递减，结果为 0 后在 0088DD26 经 EDI 所指对象调用槽 0，返回地址为 0088DD28。该对象的表地址为 00A38F78。跟踪器同时列出 00A38F30 + 0x48，两种解释指向同一存储地址，实际调用使用的偏移是 0。此后已核对两个构造时的表写入和三个连续的删除析构函数边界。新版通过此处，运行到第 533 次创建后，主线程经过 28 个槽的初始化循环，在 008523E4 释放加载任务，清空 00B4F3A8 后进入离屏纹理初始化。
+
+### 首个场景程序对
+
+```sh
+.venv/bin/python -m tools.accept_program_pair --image ../retro-gaming-site/game/oblivion.img --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+node --test tests/host/programmable.test.mjs
+```
+
+[跟踪记录](../reports/tes4-1.0.228-cb6aa2fb/shader-parameters-local-trace.json)中的摘要匹配第 2 号 SDP 包从零计数的第 70 和 193 项，分别是 SLS2023.vso 和 SLS2031.pso。验证器只向本地 Chrome 提供这两个程序，并按摘要检查转译器。着色器输入按 usage 和 usageIndex 连接，流 0 偏移顺序为 0、48、60、12、40，跳过未消费的颜色。像素程序使用三个 2D 纹理和采样器。
+
+[Chrome 读回](../reports/tes4-1.0.228-cb6aa2fb/program-pair.json)使用 32×32 的 BGRA 目标，合成三角形条带、常量和单像素纹理。原版程序组合成功，中心红色，外部蓝色。这个测试不覆盖原版顶点、游戏纹理或整帧场景。

@@ -1,0 +1,61 @@
+// Float attributes for the SM2 program pair reached by the scene trace.
+// Packed attributes require a separate input-conversion shader variant.
+export function floatLayout(elements,streams,inputs) {
+  const formats=['float32','float32x2','float32x3','float32x4'];
+  const buffers=new Map(),locations=new Set();
+  for (const {usage,usageIndex,location} of inputs) {
+    const matches=elements.filter(e=>e[4]===usage && e[5]===usageIndex);
+    if (matches.length!==1 || locations.has(location)) throw Error('ambiguous or missing vertex input');
+    locations.add(location);
+    const [slot,offset,type,method]=matches[0];
+    const stream=streams.find(s=>s.slot===slot);
+    if (!stream || slot<0 || !formats[type] || method || offset<0 || offset%4 ||
+        stream.stride%4 || offset+4*(type+1)>stream.stride || stream.stride>2048)
+      throw Error('unsupported vertex stream or attribute format');
+    if (!buffers.has(slot)) buffers.set(slot,{slot,arrayStride:stream.stride,attributes:[]});
+    buffers.get(slot).attributes.push({shaderLocation:location,format:formats[type],offset});
+  }
+  return [...buffers.values()].sort((a,b)=>a.slot-b.slot);
+}
+
+export function packConstants(target,reflection,bank,width,height) {
+  const {floatRegionBytes:f,intRegionBytes:i,boolRegionBytes:b,uniformBytes,viewportOffset}=reflection;
+  const vertex=reflection.kind==='vertex';
+  if (target.length!==uniformBytes || f+i+b+(vertex?16:0)!==uniformBytes ||
+      (vertex && viewportOffset!==f+i+b) || f>bank.F.length || i>bank.I.length || b>bank.B.length)
+    throw Error('unsupported shader constant layout');
+  target.set(bank.F.subarray(0,f));
+  target.set(bank.I.subarray(0,i),f);
+  target.set(bank.B.subarray(0,b),f+i);
+  const floats=new Float32Array(target.buffer,target.byteOffset,target.byteLength/4);
+  const words=new Uint32Array(target.buffer,target.byteOffset,target.byteLength/4);
+  for (const d of reflection.floatDefaults) floats.set(d.values,d.register*4);
+  for (const d of reflection.intDefaults) words.set(d.values,f/4+d.register*4);
+  for (const d of reflection.boolDefaults) words[(f+i)/4+d.register]=+d.value;
+  if (vertex) floats.set([width,height,0,0],viewportOffset/4);
+  return target;
+}
+
+export async function linkStrip(device,translator,vs,ps,elements,streams,state) {
+  const v=vs.result.reflection,p=ps.result.reflection;
+  if (v.kind!=='vertex' || p.kind!=='pixel' || v.version.major!==2 || p.version.major!==2 ||
+      v.samplers.length || p.samplers.some(s=>s.type!=='2d'||s.depth) ||
+      p.colorOutputs.length!==1 || p.colorOutputs[0]!==0 || p.writesDepth)
+    throw Error('unsupported shader pair');
+  const link=translator.linkShaderSemantics(v,p);
+  if (!link.ok || link.link) throw Error(link.error??'shader specialization required');
+  const layout=floatLayout(elements,streams,v.inputs);
+  const {format,indexSize,cull,mask,compare,write}=state;
+  if (![2,4].includes(indexSize) || ![1,2,3].includes(cull) || compare!==4 || mask<0 || mask>15)
+    throw Error('unsupported strip state');
+  const pipeline=await device.createRenderPipelineAsync({
+    layout:'auto',
+    vertex:{module:vs.module,entryPoint:v.entryPoint,
+      buffers:layout.map(({arrayStride,attributes})=>({arrayStride,attributes}))},
+    fragment:{module:ps.module,entryPoint:p.entryPoint,targets:[{format,writeMask:mask}]},
+    primitive:{topology:'triangle-strip',stripIndexFormat:indexSize===2?'uint16':'uint32',
+      frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
+    depthStencil:{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:'less-equal'}
+  });
+  return {pipeline,layout};
+}
