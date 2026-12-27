@@ -634,3 +634,11 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 - 井盖操作至切区前、切区至 HUD 恢复、HUD 恢复后三段分别新读 3、427、29 个 64 KiB 页。连续 60 帧峰值 429 页，单帧峰值 50 页。在线预取应优先核对这段 26.69 MiB 的切区需求，实测缓存重读、压缩和取消量后再决定预算。
 
 本次是模拟显示的入口验收。浮点纹理和模板测试的实际 GPU 读回见[渲染记录](renderer.md)。尚未从这一入口走过下水道并经最终闸门进入室外。
+
+#### 井盖音效的独立对照
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_sanctum_audio --sewer --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --report
+```
+
+[离线结果](../reports/tes4-1.0.228-cb6aa2fb/sewer-audio-local.json)使用镜像中的钥匙落下、井盖开启、井盖关闭三段原始 PCM，按帧数、活跃样本数和峰值与同一次玩法回放匹配。Chrome 在 44.1 和 48 kHz 下，左右声道相对原生重采样参考均未丢失非零样本，最大绝对误差小于 4.1×10⁻⁸。井盖开启段原有 60,281 帧，在 48 kHz 下为 65,612 帧。Node 第 1,700 到第 1,725 帧的 25 次 Present 已耗时 2,703 ms，计时包含加载等待。离线测试不覆盖该等待期间的实时音频调度。

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from tools.accept_sanctum_audio import SEWER_PCM
 from tools.analyze.interior_path import interior_grid, route
 from tools.analyze.pe import REPORT, ROOT, require
 from tools.image.source import open_source
@@ -98,9 +99,9 @@ def transition(leg,door):
 def sewer_audio(audio,door,hatch):
     start=hatch['down']
     effects={
-        'key':gear_sound(audio,door['down']-1,door['down']+2,(13257,12397,32768)),
-        'enter':gear_sound(audio,start-1,start+2,(60281,55751,32320)),
-        'arrive':gear_sound(audio,hatch['entered'],hatch['hud']+1,(84205,72003,26905))}
+        'key':gear_sound(audio,door['down']-1,door['down']+2,SEWER_PCM['key']),
+        'enter':gear_sound(audio,start-1,start+2,SEWER_PCM['enter']),
+        'arrive':gear_sound(audio,hatch['entered'],hatch['hud']+1,SEWER_PCM['arrive'])}
     loops=[e for e in audio if e['n']>=hatch['entered'] and e['type']=='play' and e['loop'] and
            e['volume']>-10000 and number(e['active'])>number(e.get('skippedActive',0))]
     require(loops and all(e.get('naturalEnd') for e in effects.values()),'missing sewer effects or ambience')

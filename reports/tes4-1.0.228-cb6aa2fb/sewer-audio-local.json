@@ -1,0 +1,128 @@
+{
+  "key": {
+    "mode": "Chrome OfflineAudioContext, centered mono, unity gain, no device output",
+    "sourceFrames": 13257,
+    "renders": [
+      {
+        "rate": 44100,
+        "frames": 13257,
+        "channels": [
+          {
+            "active": 12397,
+            "missing": 0,
+            "maxError": 3.846570739707289e-08,
+            "tailPeak": 0
+          },
+          {
+            "active": 12397,
+            "missing": 0,
+            "maxError": 3.846570739707289e-08,
+            "tailPeak": 0
+          }
+        ]
+      },
+      {
+        "rate": 48000,
+        "frames": 14430,
+        "channels": [
+          {
+            "active": 13773,
+            "missing": 0,
+            "maxError": 3.619022848067033e-08,
+            "tailPeak": 0
+          },
+          {
+            "active": 13773,
+            "missing": 0,
+            "maxError": 3.619022848067033e-08,
+            "tailPeak": 0
+          }
+        ]
+      }
+    ]
+  },
+  "enter": {
+    "mode": "Chrome OfflineAudioContext, centered mono, unity gain, no device output",
+    "sourceFrames": 60281,
+    "renders": [
+      {
+        "rate": 44100,
+        "frames": 60281,
+        "channels": [
+          {
+            "active": 55751,
+            "missing": 0,
+            "maxError": 3.922117630672517e-08,
+            "tailPeak": 0
+          },
+          {
+            "active": 55751,
+            "missing": 0,
+            "maxError": 3.922117630672517e-08,
+            "tailPeak": 0
+          }
+        ]
+      },
+      {
+        "rate": 48000,
+        "frames": 65612,
+        "channels": [
+          {
+            "active": 61572,
+            "missing": 0,
+            "maxError": 4.065081837811846e-08,
+            "tailPeak": 0
+          },
+          {
+            "active": 61572,
+            "missing": 0,
+            "maxError": 4.065081837811846e-08,
+            "tailPeak": 0
+          }
+        ]
+      }
+    ]
+  },
+  "arrive": {
+    "mode": "Chrome OfflineAudioContext, centered mono, unity gain, no device output",
+    "sourceFrames": 84205,
+    "renders": [
+      {
+        "rate": 44100,
+        "frames": 84205,
+        "channels": [
+          {
+            "active": 72003,
+            "missing": 0,
+            "maxError": 2.797162057532887e-08,
+            "tailPeak": 0
+          },
+          {
+            "active": 72003,
+            "missing": 0,
+            "maxError": 2.797162057532887e-08,
+            "tailPeak": 0
+          }
+        ]
+      },
+      {
+        "rate": 48000,
+        "frames": 91652,
+        "channels": [
+          {
+            "active": 79935,
+            "missing": 0,
+            "maxError": 3.08580121455293e-08,
+            "tailPeak": 0
+          },
+          {
+            "active": 79935,
+            "missing": 0,
+            "maxError": 3.08580121455293e-08,
+            "tailPeak": 0
+          }
+        ]
+      }
+    ]
+  }
+}
