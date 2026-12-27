@@ -192,6 +192,27 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual((stop['copies'],len(stop['reads'])),(7,7))
         self.assertTrue(all(x['source'] and x['destination'] and not x['result'] for x in stop['reads']))
 
+    def test_offscreen_clear(self):
+        report=json.loads((REPORT/'rtbuffer-local-trace.json').read_bytes())
+        stop=report['stop']
+        self.assertEqual((stop['pc'],stop['returnPC']),('0x8580f0','0x708a68'))
+        self.assertEqual(report['frames']['offscreenClears'],1)
+        clear=report['frames']['firstOffscreen']
+        self.assertEqual(clear,dict(site='0x6c99fd',flags=7,color='0x121b1b',z=1,stencil=0,
+                                    width=640,height=480,mip=0,opaque=False,format=21,
+                                    count=1,rect=[0,0,640,480]))
+        gpu=json.loads((REPORT/'graphics-readback.json').read_bytes())
+        expected=int(clear['color'],16)
+        self.assertIn([clear['format'],expected,expected,0xff123456],gpu['offscreen'])
+
+    def test_shadow_scene_capture(self):
+        local=json.loads((REPORT/'accumulator-local-trace.json').read_bytes())
+        stop=local['stop']
+        self.assertEqual((stop['pc'],stop['returnPC']),('0x866700','0x70896c'))
+        slot=stop['candidates'][0]
+        self.assertEqual((slot['base'],slot['offset']),('0xa58cc0',124))
+        self.assertEqual(local['frames']['offscreenClears'],1)
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

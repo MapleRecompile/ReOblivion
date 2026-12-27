@@ -787,10 +787,26 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 
 [渲染目标测试](../tests/host/target_parameters.mjs)逐项检查 25 个索引跳向 23 个分支入口。完整执行了越界、固定 256×256 和索引 4 的尺寸查询，后者使用合成对象绑定三个原版读取方法。尚未逐项执行其他分支的完整参数计算。
 
-### 当前停止点
+### 渲染目标参数构建的停止点
 
 [渲染目标参数构建](../reports/tes4-1.0.228-cb6aa2fb/target-parameters-local-trace.json)含 374,866 个基本块，339 个分派单元。原版 1.0.228、Check.esp、模拟显示、部分世界特效和媒体不可用路径。呈现计数从 211 增至 316，仍有 25 次世界特效不可用记录。7 次表面复制均成功，渲染目标从 3 个增至 4 个，目标存储从 3,686,400 B 增至 4,915,200 B。
 
-线程 1 在 006C9477 经 00A37610 偏移 0x10 调用 006D2480，返回点 006C947A。原版该方法返回 00AE7088。009C8010 使用名称 00A377E8（NiDX9TextureBufferData）和父类型 00AE6FBC 初始化它。006C9480 正在沿父类型检查 00AE6FBC。接下来要核验构造函数的表写入、类型返回值和父类型分支。
+线程 1 在 006C9477 经 00A37610 偏移 0x10 调用 006D2480，返回点 006C947A。原版该方法返回 00AE7088。009C8010 使用名称 00A377E8（NiDX9TextureBufferData）和父类型 00AE6FBC 初始化它。006C9480 正在沿父类型检查 00AE6FBC。
 
 [同版本本地 Chrome WebGPU](../reports/tes4-1.0.228-cb6aa2fb/target-parameters-streamed.json)检查前 16 个加载帧，7,278 ms 内到达 11,080,031 B。单次 Range 最大 128 KiB，100 ms 峰值 320 KiB，1 s 峰值 2,139,136 B。最后两段提交间隔合计 5,012.7 ms，其中运行时执行 1,947.7 ms、异步等待 3,063.9 ms。[计时口径](performance.md#逐帧加载和分块接收)不能区分所有等待来源，也不能用于证明 60 FPS。
+
+### 离屏清屏和场景遍历
+
+[纹理缓冲区测试](../tests/host/texture_buffer.mjs)使用原版静态初始化函数写入父子类型，保留和断开父类型指针分别验证匹配和跳过。相同颜色表面会走原版绑定缓存，空表面和越界索引会失败。
+
+[本地模拟跟踪](../reports/tes4-1.0.228-cb6aa2fb/rtbuffer-local-trace.json)在返回点 006C99FD 捕获一次离屏清屏。矩形覆盖 640×480 表面的第 0 级，格式 21，颜色 0x00121B1B，深度 1，模板值 0。此前的模拟显示只接受黑色清屏。现在仅新游戏跟踪允许有效的离屏目标，并核对分辨率、层级、透明度和资源生存期。
+
+[独立 Chrome 回读](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)复现这次清屏，检查格式 21、22、32、33 的两个对角像素和后备缓冲区中心像素。XRGB 和 XBGR 的透明度读回 255。该测试没有在浏览器内运行至完整场景。
+
+随后 00708A65 经表 00A585E0 偏移 0x4C 调用 008580F0，00708A7A 调用同一对象的偏移 0x50。[场景遍历测试](../tests/host/shader_accumulator.mjs)检查 BSShaderAccumulator 的类型、未开始或相机为空时的退出路径，以及多次开始时保留首次设置的相机。
+
+### 阴影场景和可见网格
+
+[场景收集器构建](../reports/tes4-1.0.228-cb6aa2fb/accumulator-local-trace.json)在 00708969 通过 ShadowSceneNode 的第 31 号槽调用 00866700。返回点 0070896C。这个位置在六个裁剪平面的检查之后。
+
+[可见节点测试](../tests/host/visible_nodes.mjs)设置一个带五个子项的 NiNode。启用一个裁剪平面时，跳过空项、隐藏项和界外项，按顺序收集 NiTriShape 和 NiTriStrips。禁用该平面后收集三项。另一路经实际分派进入阴影节点，检查全局相机、引用计数和场景标志，停止在创建渲染对象之前。该测试未验证阴影绘制结果。
