@@ -101,7 +101,10 @@ const inventory=process.argv.includes('--trace-inventory')?(await import('./inve
 const perspective=process.argv.includes('--trace-perspective')?(await import('./perspective_input.mjs')).perspectiveRoute():null;
 const contact=process.argv.includes('--trace-contact')?(await import('./contact_input.mjs')).contactRoute():null;
 const pickup=process.argv.includes('--trace-pickup')?(await import('./pickup_input.mjs')).pickupRoute():null;
-const walk=process.argv.includes('--walk-passage')?(await import('./passage_walk.mjs')).passageWalk():null;
+const followAmbush=process.argv.includes('--follow-ambush');
+const walk=process.argv.includes('--walk-passage')?
+  (await import('./passage_walk.mjs')).passageWalk({follow:followAmbush}):null;
+if (followAmbush && !walk) throw Error('--follow-ambush requires --walk-passage');
 if (walk && !(passage && resume)) throw Error('--walk-passage requires --trace-passage --trace-continue');
 if (walk) build.passageWalk=walk.route;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{

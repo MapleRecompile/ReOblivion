@@ -43,7 +43,7 @@ export function checkRetreat(stages,party,back) {
 // Watch the other prisoner and the tutorial quest separately from MQ01.
 export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk}={}) {
   const resumed=passage && !dialogue;
-  const checkpoint=passage?passageCheckpoint(resumed):null;
+  const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -82,7 +82,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
         view.getUint32(r.esp+8,true)!==256) return;
     const keyboard=view.getUint32(r.esp+12,true);
     if (guest[keyboard+17]&128) {
-      if (walk) walk.route.polls++;
+      if (walk) walk.observe();
       else keys.push(elapsed);
     }
     if (guest[keyboard+31]&128) back.polls++;
@@ -119,6 +119,14 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       });
       const row={n,cg,mq,positions,doorFlags:word(door+8)};
       if (retreat || passage) Object.assign(row,{open:doorOpenBit(rt,door),player:[x,y,z].map(Math.round)});
+      if (walk?.route.follow && cg>=28) {
+        row.rats=[0x37e42,0x37e41].map(id=>{
+          const p=cellReference(rt,id);
+          if (!p) return null;
+          if (word(word(p+28)+12)!==0x4e870) throw Error('unexpected pit actor');
+          return [44,48,52].map(i=>Math.round(f(p+i)));
+        });
+      }
       party.push(row);
       progress?.(row);
     }

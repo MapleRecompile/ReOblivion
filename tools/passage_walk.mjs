@@ -6,15 +6,32 @@ const waypoints=[
   [90,1664,57],[33,2045,62]
 ];
 
-export function passageWalk() {
-  const route={reached:[],polls:0,trail:[]};
-  function present(rt,n,{x,y,z,yaw,menus},party) {
-    if (route.up) return;
+// Walk down the two pit stairs, stopping south of Baurus (C2 marker
+// 0x33332). The guest quest handles the warning and rat activation.
+const pit=[[8,2346,47],[-26,2640,59],[-21,2900,52],[28,3148,52]];
+
+export function passageWalk({follow=false}={}) {
+  const leg=()=>({reached:[],polls:0,trail:[]});
+  const route=leg();
+  if (follow) route.follow=leg();
+  let active=route;
+  function present(rt,n,state,party) {
     if (!route.turn) {
       if (n<80 || !party || party.cg<19 || party.open!==false ||
           party.positions.some(p=>!p || p[1]<400)) return;
       route.turn=n;
     }
+    if (!route.up) return advance(route,waypoints,rt,n,state);
+    if (!follow || route.reached.length!==waypoints.length || route.follow.up) return;
+    if (!route.follow.turn) {
+      if (party?.cg!==28 || !party.positions[2] || !state.menus.includes(1004) ||
+          state.menus.includes(1009)) return;
+      active=route.follow;
+      active.turn=n;
+    }
+    advance(active,pit,rt,n,state);
+  }
+  function advance(route,waypoints,rt,n,{x,y,z,yaw,menus}) {
     const step=n-route.turn;
     if (step%10===0) route.trail.push([n,Math.round(x),Math.round(y),Math.round(z),+yaw.toFixed(3)]);
     const input=(type,code)=>rt.receiveInput({type,code});
@@ -38,5 +55,5 @@ export function passageWalk() {
       input('keydown','KeyW');
     }
   }
-  return {route,present};
+  return {route,present,observe(){active.polls++;}};
 }
