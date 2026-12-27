@@ -90,3 +90,18 @@ test('direction helpers reject truncated buffers and protected outputs before wr
   assert.equal(call(transform,[out,out,mem.length-63]),0);
   assert.ok(mem.every(x=>x===0xcc));
 });
+
+test('coordinate transform includes translation and divides by the fourth component',()=>{
+  const {mem,call,write,read}=fixture();
+  const name='D3DXVec3TransformCoord',m=out+60;
+  for (const target of [out,m+48,mem.length-12]) {
+    write(out,[2,-1,3]);
+    write(m,[1,2,3,1, 4,5,6,2, 7,8,9,3, 1,7,13,1]);
+    assert.equal(call(name,[target,out,m]),target);
+    assert.deepEqual(read(target,3),[2,3,4]);
+  }
+  const before=mem.slice();
+  assert.equal(call(name,[out,out,mem.length-63]),0);
+  assert.equal(call(name,[out,out,m],{start:out+8,end:out+16}),0);
+  assert.deepEqual(mem,before);
+});

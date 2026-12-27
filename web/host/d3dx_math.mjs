@@ -1,7 +1,7 @@
 // D3DX9 uses row vectors and row-major storage. Inputs and outputs are
 // unaligned guest floats. Use a scratch view to reinterpret argument bits.
 export const mathWords=new Map([['D3DXMatrixRotationYawPitchRoll',4],['D3DXMatrixTranspose',2],
-  ['D3DXVec3TransformNormal',3],['D3DXVec3Normalize',2]]);
+  ['D3DXVec3TransformNormal',3],['D3DXVec3TransformCoord',3],['D3DXVec3Normalize',2]]);
 
 export function mathImports(view) {
   const bits=new DataView(new ArrayBuffer(4));
@@ -14,16 +14,26 @@ export function mathImports(view) {
     return p>=65536 && p+n<=view.byteLength && (!frame || p+n<=frame.start || p>=frame.end);
   }
   return function call(name,[out,a,b,c],frame) {
-    if (name==='D3DXVec3TransformNormal' || name==='D3DXVec3Normalize') {
+    const coord=name==='D3DXVec3TransformCoord';
+    if (coord || name==='D3DXVec3TransformNormal' || name==='D3DXVec3Normalize') {
       if (!writable(out,12,frame) || a<65536 || a+12>view.byteLength) return 0;
       const x=view.getFloat32(a,true),y=view.getFloat32(a+4,true),z=view.getFloat32(a+8,true);
       let u,v,w;
-      if (name==='D3DXVec3TransformNormal') {
-        // A direction has w=0. Finish all reads before any aliased write.
+      if (coord || name==='D3DXVec3TransformNormal') {
+        // Finish all reads before any aliased write.
         if (b<65536 || b+64>view.byteLength) return 0;
         u=x*view.getFloat32(b,true)+y*view.getFloat32(b+16,true)+z*view.getFloat32(b+32,true);
         v=x*view.getFloat32(b+4,true)+y*view.getFloat32(b+20,true)+z*view.getFloat32(b+36,true);
         w=x*view.getFloat32(b+8,true)+y*view.getFloat32(b+24,true)+z*view.getFloat32(b+40,true);
+        // Positions have an implicit fourth component of one. Directions
+        // skip both translation and the homogeneous divide.
+        if (coord) {
+          const h=x*view.getFloat32(b+12,true)+y*view.getFloat32(b+28,true)+
+                  z*view.getFloat32(b+44,true)+view.getFloat32(b+60,true);
+          u=(u+view.getFloat32(b+48,true))/h;
+          v=(v+view.getFloat32(b+52,true))/h;
+          w=(w+view.getFloat32(b+56,true))/h;
+        }
       } else {
         const length=Math.sqrt(x*x+y*y+z*z);
         const scale=length===0?0:1/length;

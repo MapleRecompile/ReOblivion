@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {cdecl,v,bytes,rt,w,r} from './stream_fixture.mjs';
+import {cdecl,v,bytes,rt,w,r,put} from './stream_fixture.mjs';
 
 // 00895820 constructs a yaw/pitch rotation, transposes it in-place,
 // then copies all 16 words into the indexed guest matrix array.
@@ -35,3 +35,18 @@ assert.equal(r[4],sp);
 for (const name of ['D3DXVec3TransformNormal','D3DXVec3Normalize'])
   assert.equal(rt.stats().calls['d3dx9_27.dll!'+name],2);
 console.log('original scene direction loop handles both transforms with balanced stdcall arguments');
+
+// The active scene position branch passes a stack vector and the caller's matrix.
+w.enter(0x8713d3);
+r[4]=sp;
+r[6]=16;
+write(0xb52330,[2,3,4]);
+write(sp+0xc0,[0,1,0,0, -1,0,0,0, 0,0,1,1, 13,18,26,1]);
+put(sp+0x2c,sp+0xc0);
+for (let i=0;i<10 && w.pc()!==0x871405;i++) rt.step(1);
+assert.equal(w.pc(),0x871405);
+assert.equal(r[4],sp);
+assert.equal(r[0],sp+0x10);
+assert.deepEqual([0,4,8].map(i=>v.getFloat32(sp+0x10+i,true)),[2,4,6]);
+assert.equal(rt.stats().calls['d3dx9_27.dll!D3DXVec3TransformCoord'],1);
+console.log('original scene position call applies translation and perspective division');
