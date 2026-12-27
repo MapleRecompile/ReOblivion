@@ -80,3 +80,16 @@ test('pausing during starvation never discards delayed samples or a partial batc
   assert.equal((await mixer.finish()).decoded,24*1152);
   signal('close');
 });
+
+test('live underrun snapshots do not flush the decoder or reset the music clock',t=>{
+  const {ctx,mixer,sources,signal,packet}=fixture(t);
+  signal('run');
+  signal('data',{bytes:packet(12),start:0});
+  const previous=mixer.stats();
+  ctx.currentTime=3;
+  signal('data',{bytes:packet(12),start:12*1152});
+  assert.equal(mixer.stats().underruns,1);
+  assert.equal(previous.underruns,0);
+  assert.equal(sources[1].time,3.04);
+  signal('close');
+});

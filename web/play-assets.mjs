@@ -1,9 +1,11 @@
 export function assets(files,requestPage=fetch,capacity=2048) {
   if (!Number.isSafeInteger(capacity) || capacity<1) throw RangeError('invalid page cache capacity');
   const ids=new Map(files.map((row,i)=>[row.path,i])),cache=new Map();
+  let received=0,hits=0;
   async function page(id,index) {
     const key=id+'/'+index;
     if (cache.has(key)) {
+      hits++;
       const value=cache.get(key);
       cache.delete(key);
       cache.set(key,value);
@@ -13,6 +15,7 @@ export function assets(files,requestPage=fetch,capacity=2048) {
       if (!res.ok) throw Error('asset '+key+' HTTP '+res.status);
       const bytes=new Uint8Array(await res.arrayBuffer());
       if (bytes.length!==Math.min(65536,files[id].bytes-index*65536)) throw Error('short page '+key);
+      received+=bytes.length;
       return bytes;
     });
     request.catch(()=>{if (cache.get(key)===request) cache.delete(key);});
@@ -20,7 +23,7 @@ export function assets(files,requestPage=fetch,capacity=2048) {
     cache.set(key,request);
     return request;
   }
-  return {files,async readAt(name,offset,size) {
+  return {files,stats:()=>({received,hits,pages:cache.size}),async readAt(name,offset,size) {
     const id=ids.get(name);
     if (id===undefined || ![offset,size].every(n=>Number.isSafeInteger(n) && n>=0) ||
         offset+size>files[id].bytes) throw RangeError('invalid asset range');

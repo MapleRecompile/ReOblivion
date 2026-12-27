@@ -1,3 +1,4 @@
+import {playMetrics} from './play-metrics.mjs';
 import {assets} from './play-assets.mjs';
 import {createRuntime} from './host/runtime.mjs';
 import {mountReadOnly} from './vfs/readonly.mjs';
@@ -22,7 +23,8 @@ async function run(canvas,graphics,device) {
   const wasmSha256=response.headers.get('X-ReOblivion-Wasm');
   const {instance}=await WebAssembly.instantiateStreaming(response,{});
   const w=instance.exports,plugin=testPlugin();
-  const mount=mountReadOnly([{id:'base',source:assets(files)},plugin.layer],1);
+  const source=assets(files),metrics=playMetrics(performance.now());
+  const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
   const pluginPlan=await previewPlugins(mount,[plugin.name,'Oblivion.esm']);
   const db=await openSaveStore('ReOblivion-local',JSON.stringify(['tes4-1.0.228-cb6aa2fb',pluginPlan.ordered.map(p=>[p.key,p.provider])]));
   const target=display(device,canvas,{batch:true});
@@ -33,9 +35,13 @@ async function run(canvas,graphics,device) {
   const rt=runtime=createRuntime(w,{layout,imports,profile:{mount,pluginPlan,saves:db.saves},
     graphicsProfile:{...graphics,cube:true},soundProfile,services:[unavailableBink(w,imports).provider]});
   rt.attachDisplay(target);
-  let frames=0,seen=0,last=performance.now(),lastYield=last,lastFrame=0;
+  let swapped=false,lastYield=performance.now();
   const present=target.present;
-  target.present=()=>{const code=present();if (!code) frames++;return code;};
+  target.present=()=>{
+    const code=present();
+    if (!code) {metrics.present(performance.now());swapped=true;}
+    return code;
+  };
   status('正在初始化原版引擎');
   for (let i=0;;i++) {
     const stop=rt.step(65536);
@@ -50,14 +56,11 @@ async function run(canvas,graphics,device) {
       }
       throw Error([stop.reason,stop.symbol,stop.detail,'0x'+stop.pc?.toString(16),stop.site?.toString(16),saved].filter(Boolean).join(' · '));
     }
-    if (frames!==lastFrame || !(i%2048)) {
-      const now=performance.now();
-      if (now-last>=1000 || (frames===1 && !seen)) {
-        postMessage({frames,fps:Math.round((frames-seen)*1000/Math.max(1,now-last)),pc:w.pc().toString(16)});
-        last=now;seen=frames;
-      }
-      if (frames!==lastFrame || now-lastYield>16) {
-        lastFrame=frames;
+    if (swapped || !(i%2048)) {
+      const now=performance.now(),row=metrics.sample(now,source);
+      if (row) postMessage({...row,pc:w.pc().toString(16)});
+      if (swapped || now-lastYield>16) {
+        swapped=false;
         await yieldTask();
         lastYield=performance.now();
       }

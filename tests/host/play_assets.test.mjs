@@ -17,6 +17,7 @@ test('local play fetches only touched pages, coalesces readers and copies out ac
   b.fill(3);
   assert.deepEqual([...await src.readAt(path,65536,1)],[1]);
   assert.deepEqual(reads,['/asset/0/1','/asset/0/2']);
+  assert.deepEqual(src.stats(),{received:65539,hits:2,pages:2});
   await src.readAt(path,0,1);
   await src.readAt(path,65536,1);
   await src.readAt(path,131072,1);
@@ -34,4 +35,5 @@ test('local play rejects bad ranges before fetch and does not cache failed pages
   await assert.rejects(src.readAt(path,0,1),/short page/);
   assert.equal((await src.readAt(path,0,1)).length,1);
   assert.equal(count,3);
+  assert.deepEqual(src.stats(),{received:65536,hits:0,pages:1});
 });

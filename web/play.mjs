@@ -50,12 +50,15 @@ worker.onmessage=({data})=>{
   }
   if (data.text) {loading.textContent=data.text;log(data.text);}
   if (data.frames!==undefined) {
-    const now=performance.now();
+    const now=performance.now(),mib=n=>(n/1048576).toFixed(1);
+    const status=$('#status'),{underruns}=music.stats();
+    status.title='累计资源 '+mib(data.received)+' MiB · 缓存 '+data.pages+' 页 · 音乐缓冲不足 '+underruns+' 次';
     if (data.frames) {
       loading.hidden=true;
-      $('#status').textContent=data.fps+' FPS';
-    } else $('#status').textContent='加载中 · '+Math.floor(now/1000)+' 秒';
-    if (now-previous>8000 || data.frames===1) {log(JSON.stringify(data));previous=now;}
+      const latency=data.p95Ms===null?'':' · P95 '+data.p95Ms+' ms';
+      status.textContent=data.fps+' FPS'+latency+' · '+mib(data.bytesPerSecond)+' MiB/s';
+    } else status.textContent='加载中 · '+Math.floor(now/1000)+' 秒 · '+mib(data.received)+' MiB';
+    if (now-previous>8000 || data.frames===1) {log(JSON.stringify({...data,underruns}));previous=now;}
   }
 };
 const offscreen=canvas.transferControlToOffscreen();

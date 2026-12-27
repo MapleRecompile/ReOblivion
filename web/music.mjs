@@ -133,6 +133,7 @@ export function musicOutput(context,destination=context?.destination) {
         track.receive(event);
       }
     },
+    stats:()=>({...stats}),
     async finish() {
       if (error) throw error;
       await Promise.all([...tracks.values()].map(track=>track.finish()));
