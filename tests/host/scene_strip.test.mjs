@@ -23,9 +23,11 @@ function fixture(t,throughList=false,throughPass=false,drawCount=0) {
     createCommandEncoder() {
       let command;
       return {copyTextureToBuffer(src,{buffer,offset,bytesPerRow},extent) {
-        assert.equal(src.texture,color.texture);
-        assert.deepEqual([src.mipLevel,bytesPerRow,...extent],[0,2560,640,480]);
-        command=()=>{offsets.push(offset);new Uint32Array(buffer.data,offset,pixels).set(image);};
+        const screen=src.texture!==color.texture;
+        const expected=screen?[0,1024,256,256]:[0,2560,640,480];
+        assert.deepEqual([src.mipLevel,bytesPerRow,...extent],expected);
+        const n=extent[0]*extent[1];
+        command=()=>{offsets.push(offset);new Uint32Array(buffer.data,offset,n).set(image.subarray(0,n));};
       },finish:()=>command};
     },
     queue:{submit:commands=>commands.forEach(run=>run())}
@@ -133,4 +135,34 @@ test('extended capture tracks actual program pairs and performs one extra readba
   assert.notEqual(a.ps,b.ps);
   assert.equal(a.vs.length,64);
   assert.deepEqual([a.draws,a.primitives,b.draws,b.primitives],[2,88,1,44]);
+});
+
+test('screen quads copy each smaller destination and retain the first scene readback',async t=>{
+  const {target,scene,packet,offsets}=fixture(t,true,true,530);
+  const event={handled:true,symbol:'@com!IDirect3DDevice9#82.DrawIndexedPrimitive',next:0x6cbf2a,eax:0};
+  const vs={words:Uint8Array.of(1)},ps={words:Uint8Array.of(2),
+    result:{reflection:{samplers:packet.images.map(i=>i.s)}}};
+  for (let i=0;i<527;i++) {
+    const draw={...packet,vs,ps,primitives:[109,24,670,106,1720][i]??i,strip:i!==4,
+      alphaTest:i===1 || i===2?{func:5,reference:100}:null};
+    if (!i) await target.drawProgrammable(draw).ready;
+    assert.equal(target.drawProgrammable(draw),0);
+    assert.equal(await scene.finish(event),null);
+  }
+  const color={...packet.color,width:256,height:256,texture:{format:'bgra8unorm'}};
+  const quad={...packet,color,depth:false,write:false,strip:false,stride:20,mask:7,vs,ps,
+    viewport:[0,0,256,256,0,1],primitives:2,images:packet.images.slice(0,1)};
+  assert.throws(()=>scene.clear(7,0,1,0,color),/screen target/);
+  scene.clear(1,0,1,0,color);
+  assert.throws(()=>target.drawProgrammable({...quad,depth:true}),/screen quad/);
+  let result;
+  for (let i=0;i<3;i++) {
+    if (i) quad.color={...color,texture:{format:'bgra8unorm'}};
+    assert.equal(target.drawProgrammable(quad),0);
+    result=await scene.finish(event);
+    if (i<2) assert.equal(result,null);
+  }
+  assert.equal(result.extra.draws,484);
+  assert.deepEqual(result.screen.passes.map(p=>p.changed),[1,1,1]);
+  assert.deepEqual(offsets.slice(-6),[0,262144,0,262144,0,262144]);
 });

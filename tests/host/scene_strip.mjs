@@ -1,7 +1,10 @@
 // Observe the original device submission in order. The copies are read-only:
 // neither the guest color target nor the shared depth surface is replaced.
 export function sceneStrip(device,target,throughList=false,throughPass=false,drawCount=0) {
-  const pixels=640*480,bytes=pixels*4;
+  let pixels=640*480,bytes=pixels*4;
+  const mainCount=Math.min(527,drawCount);
+  let main,screen;
+  const trailingFixed=[];
   const out=device.createBuffer({size:2*bytes,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const draw=target.drawProgrammable;
   const sequence=[];
@@ -16,7 +19,7 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
   function copy(offset) {
     const enc=device.createCommandEncoder();
     enc.copyTextureToBuffer({texture:surface.texture,mipLevel:surface.mip},
-      {buffer:out,offset,bytesPerRow:2560},[640,480]);
+      {buffer:out,offset,bytesPerRow:surface.width*4},[surface.width,surface.height]);
     device.queue.submit([enc.finish()]);
   }
   function check(color) {
@@ -24,7 +27,27 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
         depth!==target.depthView()) throw Error('changed scene attachments');
   }
   target.drawProgrammable=function(p) {
+    if (screen && p.color?.texture!==surface.texture) {
+      if (submitted || screen.retries || !screen.passes.length || p.color?.width!==256 ||
+          p.color.height!==256 || p.color.mip || p.color.texture.format!=='bgra8unorm')
+        throw Error('unexpected screen quad target');
+      surface=p.color;
+    }
     check(p.color);
+    if (main) {
+      if (!screen || submitted || p.depth!==false || p.write || p.strip || p.stride!==20 ||
+          p.indexSize!==2 || p.primitives!==2 || p.images.length!==1 || p.images[0].s.index!==0 ||
+          p.viewport.join()!=='0,0,256,256,0,1') throw Error('unexpected screen quad');
+      if (!screen.retries) copy(0);
+      const status=draw.call(target,p);
+      if (status?.pending==='io') screen.retries++;
+      if (status===0) {
+        packet=p;
+        submitted=true;
+        copy(bytes);
+      }
+      return status;
+    }
     const i=sequence.length;
     if (i===5) {
       const number=firstPass?44+tail.draws:6+tail.draws;
@@ -65,7 +88,7 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
             depth[p.compare]=(depth[p.compare]??0)+1;
           }
         }
-        if (tail.draws===(firstPass?drawCount-43:38)) copy(bytes);
+        if (tail.draws===(firstPass?mainCount-43:38)) copy(bytes);
       }
       return status;
     }
@@ -87,6 +110,17 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
   return {
     clear(flags,argb,z,stencil,color) {
       if (!color) return;
+      if (main) {
+        if (screen || flags!==1 || color.width!==256 || color.height!==256 || color.mip ||
+            color.texture===surface.texture || color.texture.format!=='bgra8unorm')
+          throw Error('unexpected screen target');
+        screen={width:color.width,height:color.height,clear:argb,retries:0,trailingFixed,passes:[]};
+        surface=color;
+        clear=argb;
+        pixels=color.width*color.height;
+        bytes=pixels*4;
+        return;
+      }
       if (sequence.length || flags!==7 || z!==1 || stencil || color.width!==640 || color.height!==480 ||
           color.mip || color.texture.format!=='bgra8unorm') throw Error('unexpected scene clear');
       surface=color;
@@ -97,6 +131,10 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
     fixed(p) {
       if (!p.color) return;
       check(p.color);
+      if (main && !screen) {
+        trailingFixed.push({primitives:p.primitives,strip:p.strip});
+        return;
+      }
       if (p.primitives!==38 || !p.strip) throw Error('unexpected scene fixed strip');
       fixed++;
     },
@@ -106,7 +144,7 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
       if (!event.handled || event.symbol!=='@com!IDirect3DDevice9#82.DrawIndexedPrimitive' ||
           event.next!==(packet.stride===88?0x6cc1f8:0x6cbf2a) || event.eax!==0 || (!sequence.length && !retries))
         throw Error('scene call did not return '+JSON.stringify(event));
-      if (sequence.length===5 && tail.draws<(firstPass?drawCount-43:38)) {
+      if (!main && sequence.length===5 && tail.draws<(firstPass?mainCount-43:38)) {
         submitted=false;
         return null;
       }
@@ -119,13 +157,31 @@ export function sceneStrip(device,target,throughList=false,throughPass=false,dra
         if ((data[i]^data[i+pixels])>>>24) alphaChanges++;
       }
       out.unmap();
+      if (screen) {
+        const image=packet.images[0].image;
+        screen.passes.push({prior,changed,alphaChanges,returnPC:event.next,depth:packet.depth,retries:screen.retries,
+          mask:packet.mask,stride:packet.stride,primitives:packet.primitives,
+          input:[image.layout.format,image.layout.width,image.layout.height],
+          vs:await digest(packet.vs.words),ps:await digest(packet.ps.words)});
+        if (screen.passes.length===drawCount-mainCount) {
+          delete screen.retries;
+          return {...main,screen,programStats:target.programStats?.()};
+        }
+        screen.retries=0;
+        submitted=false;
+        return null;
+      }
       if (sequence.length===5) {
         const row={...tail,prior,changed,alphaChanges};
         if (firstPass) {
           row.programs=[];
           for (const [vs,stage] of programs) for (const [ps,counts] of stage)
             row.programs.push({...counts,vs:await digest(vs.words),ps:await digest(ps.words)});
-          return {...firstPass,extra:row,programStats:target.programStats?.()};
+          const result={...firstPass,extra:row,programStats:target.programStats?.()};
+          if (drawCount===mainCount) return result;
+          main=result;
+          submitted=false;
+          return null;
         }
         firstPass={...sequence[0],following:sequence.slice(1),tail:row};
         if (!drawCount) return firstPass;

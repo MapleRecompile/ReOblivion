@@ -531,6 +531,23 @@ class LoadingTraceTests(unittest.TestCase):
             self.assertEqual(first[stage],stop['draw']['shaders'][stage]['sha256'])
         self.assertEqual(after['stop']['returnPC'],'0x6c99fd')
 
+    def test_screen_passes_streamed(self):
+        report=recorded('scene-530')
+        frame=report['menuFrame']
+        local=json.loads((REPORT/'screen-passes-local-trace.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'],local['wasmSha256'])
+        check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=530)
+        check_loading_samples(frame['loading'],runtime=True)
+        check_pending_reads(frame['loading'],frame['scene'])
+        screen=frame['scene']['screen']
+        self.assertEqual(screen['passes'][0]['changed'],256*256)
+        self.assertEqual([p['retries'] for p in screen['passes']],[1,1,0])
+        for link in local['frames']['simulated']['cpuLinks'][-2:]:
+            for i in range(link['draws']):
+                row=screen['passes'][link['first']-528+i]
+                self.assertEqual((row['vs'],row['ps']),(link['vs'],link['ps']))
+        self.assertEqual(report['io']['warmReadBytes'],0)
+
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
         failed,readback=before['stop']['reads'][-2:]

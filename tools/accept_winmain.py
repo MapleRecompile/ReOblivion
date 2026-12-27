@@ -113,7 +113,7 @@ def check_new_game(result,strips,assets,*,scene=False,lists=False,through_pass=F
             extra=draw.get('extra',{})
             programs=extra.get('programs',[])
             allow_alpha=any(row.get('alphaWrites',0)>0 for row in programs)
-            require(extra.get('draws')==draw_count-43 and
+            require(extra.get('draws')==min(draw_count,527)-43 and
                     0<=extra.get('alphaChanges',-1)<=(extra['changed'] if allow_alpha else 0) and
                     0<=extra.get('changed',-1)<640*480 and abs(extra['prior']-tail['prior'])<=tail['changed'] and
                     all(sum(row[k] for row in programs)==extra[k] for k in ('draws','primitives')),
@@ -121,6 +121,17 @@ def check_new_game(result,strips,assets,*,scene=False,lists=False,through_pass=F
             pair=json.loads((REPORT/'scene-pass-pair.json').read_bytes())['records']
             require(programs and all(programs[0][k]==pair[k]['sha256'] for k in ('vs','ps')),
                     'unexpected second program pair')
+            if draw_count>527:
+                screen=draw.get('screen',{})
+                passes=screen.get('passes',[])
+                require(len(passes)==draw_count-527 and screen['width']==screen['height']==256 and
+                        screen['clear']==0x121b1b and passes[0]['prior']==0 and
+                        all(p['depth'] is False and p['returnPC']==0x6cbf2a and p['primitives']==2 and
+                            p['stride']==20 and p['mask']==7 and p['alphaChanges']==0 and
+                            p['input']==([21,640,480] if i==0 else [21,256,256]) and
+                            0<p['changed']<=65536 for i,p in enumerate(passes)) and
+                        screen['trailingFixed']==[dict(primitives=2,strip=True)]*2,
+                        'bad screen draws '+str(screen))
             stats=draw.get('programStats')
             if stats is not None:
                 require(stats['draws']==draw_count and 0<stats['groups']<=draw_count and
@@ -819,7 +830,7 @@ if __name__=='__main__':
     target.add_argument('--layers',action='store_true',help='Check the first two textured layers against CPU filtering')
     target.add_argument('--first-frame',action='store_true',help='Verify original indexed geometry through the first guest Present')
     target.add_argument('--atmosphere',action='store_true',help='Load the sky mesh after the second Present')
-    target.add_argument('--scene-draws',type=int,default=0,help='Continue beyond the first 43 scene draws on the same target')
+    target.add_argument('--scene-draws',type=int,default=0,help='Verify programmable scene draws and subsequent screen passes')
     target.add_argument('--scene-pass',action='store_true',help='Verify the first 43 programmable draws before the next scene pass')
     target.add_argument('--scene-list',action='store_true',help='Verify four programmable strips and the following indexed list')
     target.add_argument('--scene-strip',action='store_true',help='Continue loading to the first programmable scene draw and verify its return')
