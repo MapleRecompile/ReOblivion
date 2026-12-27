@@ -29,7 +29,8 @@ const {mount}=await imageProfile(process.env.REOBLIVION_IMAGE,{layers:plugin?[pl
 }});
 const targets=diagnoseIntro || process.argv.includes('--mock-targets');
 const programs=targets || process.argv.includes('--mock-programs');
-const effects=programs || process.argv.includes('--mock-effects');
+const cubes=process.argv.includes('--cubes');
+const effects=cubes || programs || process.argv.includes('--mock-effects');
 const environment=effects || process.argv.includes('--mock-environment');
 const loadShaders=environment || process.argv.includes('--mock-shader-package');
 const runWorker=loadShaders || process.argv.includes('--mock-facegen-worker');
@@ -38,11 +39,12 @@ const facegen=thread || process.argv.includes('--mock-facegen');
 const renderer=facegen || process.argv.includes('--mock-renderer');
 const texture=renderer || process.argv.includes('--mock-texture');
 const {target,verifyUpload}=texture || process.argv.includes('--mock-display')?mockDisplay({firstFrame}):{};
+if (cubes) verifyUpload.cubes=true;
 if (programs) target.shaders=await (await import('../../tools/display_fixture.mjs')).localShaders();
 const result=await verifyInput(instance.exports,layout,imports,mount,
   {master:!process.argv.includes('--vanilla'),throughAudio:process.argv.includes('--devices'),
     verifyUpload:texture?verifyUpload:undefined,
-    renderer,facegen,thread,runWorker,loadShaders,environment,effects,programs,targets,diagnoseIntro,loadingMenu,lighting,draws,layers,firstFrame,atmosphere,clouds,havok,world,plugin,motion,forms,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc')}:undefined});
+    renderer,facegen,thread,runWorker,loadShaders,environment,effects,programs,targets,diagnoseIntro,loadingMenu,lighting,draws,layers,firstFrame,atmosphere,clouds,havok,world,plugin,motion,forms,target,graphicsProfile:target || process.argv.includes('--graphics')?{bc:process.argv.includes('--bc'),cube:cubes}:undefined});
 if (override) {
   const ranges=await config('profiles/tes4-1.0.228-cb6aa2fb/override-pages.json');
   const pages=ranges.flatMap(([a,b])=>Array.from({length:b-a},(_,j)=>a+j));

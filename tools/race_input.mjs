@@ -59,7 +59,7 @@ export function raceRoute(w,heap,done=false) {
       if (n===49) rt.receiveInput({type:'mouseup',button:0});
       if (n>=51 && result.closing || n===70) watch.enable(false);
       if (!result.confirmedAt && result.closing && mem.getUint8(0xae349c)===1) result.confirmedAt=n;
-      if (result.confirmedAt===n || [25,29,32,42,47,50,51,52,54,55,65,80,100,120].includes(n)) {
+      if ((result.confirmedAt && !result.closedAt) || [25,29,32,42,47,50,51,52,54,55,65,80,100,120].includes(n)) {
         const menus=menuSnapshot(rt.guest,[pool],true);
         step.menus=menus.map(m=>m.menuId);
         // Mirror the original Menu lookup at 0x57cf10. A fading menu can
@@ -68,6 +68,9 @@ export function raceRoute(w,heap,done=false) {
         if (!table || count<=35) throw Error('missing guest menu table');
         step.registered=[1001,1004,1036].filter(id=>get(table+4*(id-1001)));
         step.closeFlag=mem.getUint8(0xae349c);
+        if (result.confirmedAt && !result.closedAt && step.closeFlag===1 &&
+            step.registered.join()==='1004' && step.menus.includes(1004) &&
+            !step.menus.some(id=>id===1001 || id===1036)) result.closedAt=n;
         const dialog=menus.find(m=>m.menuId===1001);
         if (dialog) Object.assign(step,{bound:dialog.bound,callback:get(dialog.menu+0x5c),origin:get(dialog.menu+0x60)&255});
         (result.done??=[]).push(step);

@@ -84,7 +84,7 @@ export async function verifyInput(w,layout,imports,mount,
   const shaders=loadShaders?await verifyPackage(rt,get,check,catalog):{};
   const dds=environment?await environmentMap(rt,get,check,verifyUpload,graphicsProfile.bc,effects):{};
   const modules=programs?await verifyShaders(rt,get,check,catalog,target.shaders):{};
-  const offscreen=targets?await verifyTargets(rt,get,check):{};
+  const offscreen=targets?await verifyTargets(rt,get,check,verifyUpload.cubes):{};
   const intro=bink?await verifyIntro(rt,get,check,bink.events):{};
   const menu=loadingMenu?await verifyMenu(rt,get,check,verifyUpload):{};
   const lit=lighting?await verifyLighting(rt,get,check):{};
@@ -421,10 +421,63 @@ const digest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('S
 async function environmentMap(rt,get,check,verify,bc,effects,clouds=false) {
   const {ddsInfo,expandBC}=await import('../../web/host/d3dx.mjs');
   const {textureLayout}=await import('../../web/gpu/texture.mjs');
-  if (!clouds) for (let i=3;i<=5;i++) await sourceTexture(rt,get,check,verify,i);
   let handle,reads=0,descriptors=0;
   let {created,uploads,uploadedBytes}=rt.stats().textures;
-  if (!clouds) check(created===6 && uploads===6 && uploadedBytes===11272,'initial DDS state');
+  async function cube(side) {
+    const bytes=side*side*4;
+    let tex,surface,pixels,face=0;
+    for (let i=0;i<131072;i++) {
+      const r=rt.step();
+      if (r.reason==='io') { await r.ready; continue; }
+      if (r.reason==='budget') continue;
+      check(r.handled,'unexpected cube stop '+r.reason+' '+r.symbol);
+      const arg=n=>get(r.esp+n*4);
+      switch (r.symbol) {
+        case '@com!IDirect3DDevice9#25.CreateCubeTexture':
+          check(!tex && !r.eax && r.site===0x6d9250 && !arg(8) &&
+            [2,3,4,5,6].map(arg).join()===[side,1,0,21,1].join(),'cube layout '+side);
+          tex=get(arg(7));
+          break;
+        case '@com!IDirect3DCubeTexture9#18.GetCubeMapSurface':
+          check(tex && !surface && !r.eax && r.site===0x6d9326 && arg(1)===tex &&
+                arg(2)===face && !arg(3),'cube face '+face);
+          surface=get(arg(4));
+          break;
+        case '@com!IDirect3DSurface9#13.LockRect':
+          check(surface && !pixels && !r.eax && arg(1)===surface && !arg(3) && !arg(4) &&
+                get(arg(2))===4*side,'cube face lock');
+          pixels=get(arg(2)+4);
+          break;
+        case '@com!IDirect3DSurface9#14.UnlockRect':
+          check(pixels && !r.eax && arg(1)===surface && r.site===0x6c52db,'cube face unlock');
+          await verify(rt.guest.slice(pixels,pixels+bytes),side,side,21,0,1,face);
+          pixels=0;
+          break;
+        case '@com!IDirect3DSurface9#2.Release': {
+          const stats=rt.stats(),t=stats.textures;
+          check(!pixels && surface && arg(1)===surface && !r.eax && r.site===0x6d9348 &&
+            t.created===created+1 && t.uploads===uploads+face+1 &&
+            t.uploadedBytes===uploadedBytes+bytes*(face+1) &&
+            stats.com.find(o=>o.ptr===tex)?.refs===1 && !stats.com.some(o=>o.ptr===surface),
+            'cube face lifetime '+face);
+          surface=0;
+          if (++face===6) {
+            created++;
+            uploads+=6;
+            uploadedBytes+=6*bytes;
+            return;
+          }
+        }
+      }
+    }
+    throw Error('missing cube upload');
+  }
+  if (!clouds) {
+    check(created===3 && uploads===3 && uploadedBytes===8200,'pre-environment state');
+    if (verify.cubes) await cube(128);
+    for (const format of [22,21,22]) await single(16,format);
+    check(uploadedBytes===11272+(verify.cubes?393216:0),'initial DDS state');
+  }
   const next=async()=>{
     for (let i=0;i<65536;i++) {
       const r=rt.step();
@@ -506,7 +559,7 @@ async function environmentMap(rt,get,check,verify,bc,effects,clouds=false) {
     await upload(1024,11,0x35545844,1398256,'41dba2b281a7d7d539ef3708ff69d3ac4a3f4d088e032b489e287f794e79bd56');
     await read(975138540,[1132544,512],'b31c4b43d59f2b90506c522c7dd0696530d0db03129a7cf668733ebb0db067e1');
     await upload(1024,11,0x35545844,1398256,'dc6b72a0d3c1d208737050bb2c655c608f76dd30c851ffa2adba10f58a81c091');
-    check(reads===4 && descriptors===22 && created===29 && uploads===116,'cloud textures');
+    check(reads===4 && descriptors===22 && created===(verify.cubes?32:29) && uploads===(verify.cubes?134:116),'cloud textures');
     return {created,uploads,uploadedBytes};
   }
   const ddsOffset=666147335,ddsSha256='41c2e0c424d6eef617f4d84d7b04039b855079d048721f974bdea6143d7c526a';
@@ -521,8 +574,10 @@ async function environmentMap(rt,get,check,verify,bc,effects,clouds=false) {
   await single(4,21);
   for (let i=0;i<6;i++)
     await read(666501905,[512],'3a8e8e0891e3ec99c40b22e09a38c6cd87c1f86ea886f0d5a241a09d05abef76');
+  if (verify.cubes) await cube(64);
   for (let i=0;i<6;i++)
     await read(665764864,[512],'6125c6ad77a1d38a4302b93d1f1ea4eb3b16d9edfe5727d42a91aa0c24c817af');
+  if (verify.cubes) await cube(64);
   await read(666167085,[34816,512],'cfbf0abd149e76875bb32589162b3868a664ee689f774f30ec307a14632d299f');
   await upload(256,9,0x35545844,87536,'76772bcc6cb59812446611f6e3c50799e529ea3e42509279a4bf66ed7882a666');
   await read(665848401,[27136,512],'1b426a87898406e025fde763f987055620b63d44654f88e4e8b6b840d97a35c8');
@@ -590,7 +645,7 @@ async function verifyShaders(rt,get,check,catalog,compiler) {
   return {stop,vs,ps,live,released:released.size,translations,modules,hits,programSha256,threadSwitches:stats.threads.switches};
 }
 
-async function verifyTargets(rt,get,check) {
+async function verifyTargets(rt,get,check,cubes) {
   const before=rt.stats(),device=before.com.find(o=>o.type==='IDirect3DDevice9').ptr;
   const frames=[
     ['IDirect3DDevice9#23.CreateTexture',0x6c6153,0x6c617e,0],
@@ -630,7 +685,7 @@ async function verifyTargets(rt,get,check) {
   }
   const {textures,com,threads}=rt.stats(),{created,targets,targetBytes}=textures;
   check(step===18 && objects.size===6 && com.filter(o=>objects.get(o.ptr)===o.refs).length===6,'target identities');
-  check(created===16 && textures.live===16 && targets===3 && targetBytes===3*640*480*4 &&
+  check(created===(cubes?19:16) && textures.live===created && targets===3 && targetBytes===3*640*480*4 &&
     ['cpuBytes','uploadedBytes','uploads'].every(k=>textures[k]===before.textures[k]),'target residency');
   return {stop,created,targets,targetBytes,threadSwitches:threads.switches};
 }
@@ -752,7 +807,7 @@ async function verifyMenu(rt,get,check,verify) {
     uploads+=count;
   }
   const {textures:t,threads}=rt.stats();
-  check(index===6 && created===27 && uploads===94 && t.created===created && t.live===created &&
+  check(index===6 && created===(verify.cubes?30:27) && uploads===(verify.cubes?112:94) && t.created===created && t.live===created &&
     t.uploads===uploads && t.cpuBytes===uploadedBytes && t.uploadedBytes===uploadedBytes,'menu texture accounting '+JSON.stringify({index,created,uploads,uploadedBytes,t}));
   const menuId=get(menu+0x20);
   const device=rt.stats().com.find(o=>o.type==='IDirect3DDevice9').ptr;

@@ -716,6 +716,34 @@ class LoadingTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_race_done(dict(scene,race={**race,**change}))
 
+    def test_streamed_race_closed(self):
+        report=recorded('race-closed')
+        frame=report['menuFrame']
+        scene=frame['scene']
+        rows=scene['sequence']['rows']
+        check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=531,
+                       present_scene=True,scene_frames=len(rows))
+        check_pending_reads(frame['loading'],scene)
+        check_loading_samples(frame['loading'],runtime=True)
+        check_race_done(scene,closed=True)
+        race=scene['race']
+        self.assertEqual(report['gpu']['verifiedCubeFaces'],18)
+        self.assertEqual((report['result']['created'],report['result']['uploads']),(32,134))
+        self.assertLessEqual(report['maxRange'],128*1024)
+        self.assertEqual(report['io']['warmReadBytes'],0)
+        self.assertGreater(rows[-1]['changed'],0)
+        local=json.loads((REPORT/'geometry-release-local.json').read_bytes())
+        self.assertEqual(report['engine']['wasmSha256'],local['wasmSha256'])
+        local_end=next(s for s in local['race']['done'] if s['n']==local['race']['closedAt'])
+        self.assertEqual(local_end['registered'],race['done'][-1]['registered'])
+        samples=race['done']
+        for change in [dict(closedAt=0),dict(closedAt=race['confirmedAt']),
+                       dict(done=[*samples[:-1],dict(samples[-1],registered=[1004,1036])]),
+                       dict(done=[*samples[:-1],dict(samples[-1],menus=[1004,1036])]),
+                       dict(done=[*samples[:-1],dict(samples[-1],closeFlag=0)])]:
+            with self.assertRaises(ValueError):
+                check_race_done(dict(scene,race={**race,**change}),closed=True)
+
     def test_race_closed_capture(self):
         trace=json.loads((REPORT/'race-closed-local.json').read_bytes())
         race=trace['race']

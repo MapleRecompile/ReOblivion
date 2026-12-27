@@ -9,7 +9,7 @@ async function verify(config,graphicsProfile,device) {
   const canvas=config.display?new OffscreenCanvas(1,1):undefined;
   const target=canvas?(await import('../../web/gpu/display.mjs')).display(device,canvas,{batch:!config.sceneImmediate}):undefined;
   const createTexture=target?.createTexture;
-  const verifyUpload=config.texture?(await import('./guest_texture.mjs')).captureUpload(target,device):undefined;
+  const verifyUpload=config.texture?(await import('./guest_texture.mjs')).captureUpload(target,device,!!config.raceClosed):undefined;
   const verifyDraws=config.draws?(await import('./guest_texture.mjs')).captureDraws(target,device,config.layers,config.firstFrame?canvas:null):undefined;
   const verifyTargets=config.targets?(await import('./guest_texture.mjs')).captureTargets(target,device):undefined;
   if (config.programs) {
@@ -63,9 +63,9 @@ async function verify(config,graphicsProfile,device) {
     return {atUs:Math.round((at-loadingStart.at)*1000),bytes:arrivedBytes-loadingStart.bytes};
   }
   const menuFrame=config.menuFrame?(await import('./menu_frame.mjs')).menuFrame(
-    instance.exports,layout,device,canvas,target,createTexture,mount,newGame?125:config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored,newGame,config.loadingStrips?{start:markLoading,sample:sampleLoading,assets:config.loadingAssets,scene:config.sceneStrip,list:config.sceneList,pass:config.scenePass,drawCount:config.sceneDraws,presentScene:config.scenePresent,sceneFrames:config.sceneFrames}:null):null;
+    instance.exports,layout,device,canvas,target,createTexture,mount,newGame?125:config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored,newGame,config.loadingStrips?{start:markLoading,sample:sampleLoading,assets:config.loadingAssets,scene:config.sceneStrip,list:config.sceneList,pass:config.scenePass,drawCount:config.sceneDraws,presentScene:config.scenePresent,sceneFrames:config.sceneFrames,raceClosed:config.raceClosed}:null):null;
   const result=devices || graphics?await (await import('./input_boundary.mjs')).verifyInput(
-    instance.exports,layout,imports,menuFrame?.mount??mount,{personal,throughAudio:true,graphicsProfile,target,verifyUpload,renderer:config.renderer,
+    instance.exports,layout,imports,menuFrame?.mount??mount,{personal,throughAudio:true,graphicsProfile:config.raceClosed?{...graphicsProfile,cube:true}:graphicsProfile,target,verifyUpload,renderer:config.renderer,
       facegen:config.facegen,thread:config.thread,runWorker:config.runWorker,loadShaders:config.loadShaders,environment:config.environment,effects:config.effects,programs:config.programs,targets:config.targets,diagnoseIntro:config.diagnoseIntro,loadingMenu:config.loadingMenu,lighting:config.lighting,draws:config.draws,layers:config.layers,firstFrame:config.firstFrame,atmosphere:config.atmosphere,clouds:config.clouds,havok:config.havok,world:config.world,plugin,motion:config.motion,forms:config.forms,meshFields:config.meshFields,afterFrame,menuFrame})
     :loadIcon?await probe.verifyArchives(instance.exports,layout,imports,mount,true,throughWindow)
     :archive?await probe.verifyArchive(instance.exports,layout,imports,mount)
@@ -120,6 +120,7 @@ async function verify(config,graphicsProfile,device) {
   }
   const gpu=graphicsProfile?{gpu:{bc:graphicsProfile.bc,fallback:graphicsProfile.fallback}}:{};
   if (verifyUpload) gpu.gpu.verifiedGuestBytes=result.uploadedBytes;
+  if (config.raceClosed) gpu.gpu.verifiedCubeFaces=verifyUpload.faces;
   if (verifyDraws) Object.assign(gpu.gpu,firstResult??await verifyDraws());
   if (config.lighting) gpu.gpu.depthSamples=sceneDepth??await (await import('./guest_texture.mjs')).verifyDepth(target,device);
   if (verifyTargets) gpu.gpu.targetSamples=sceneTargets??await verifyTargets();

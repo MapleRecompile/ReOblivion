@@ -1,5 +1,5 @@
 // Test-only hook. Compare against the current guest lock, never save pixels.
-export function captureUpload(target,device) {
+export function captureUpload(target,device,cubes=false) {
   let image;
   const create=target.createTexture;
   target.createTexture=layout=>{
@@ -7,7 +7,9 @@ export function captureUpload(target,device) {
     image=create(layout);
     return image;
   };
-  return async (source,width,height,format=22,mipLevel=0,count=1)=>{
+  const verify=async (source,width,height,format=22,mipLevel=0,count=1,face)=>{
+    if ((face!==undefined && (!cubes || face<0 || face>=6)) ||
+        image?.texture.depthOrArrayLayers!==(face===undefined?1:6)) throw Error('unexpected texture layers');
     const compressed=new Map([[0x31545844,'bc1-rgba-unorm'],[0x33545844,'bc2-rgba-unorm'],
       [0x35545844,'bc3-rgba-unorm']]).get(format);
     const block=compressed?4:1;
@@ -22,7 +24,7 @@ export function captureUpload(target,device) {
     const out=device.createBuffer({size:stride*rows,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     try {
       const cmd=device.createCommandEncoder();
-      cmd.copyTextureToBuffer({texture:gpu,mipLevel},{buffer:out,bytesPerRow:stride},[columns*block,rows*block]);
+      cmd.copyTextureToBuffer({texture:gpu,mipLevel,origin:[0,0,face??0]},{buffer:out,bytesPerRow:stride},[columns*block,rows*block]);
       device.queue.submit([cmd.finish()]);
       await out.mapAsync(GPUMapMode.READ);
       const data=new Uint8Array(out.getMappedRange());
@@ -31,9 +33,11 @@ export function captureUpload(target,device) {
         if (row.some((b,i)=>data[y*stride+i]!==(format===22 && (i&3)===3?255:b))) throw Error('guest texture readback');
       }
       out.unmap();
-      if (mipLevel+1===count) image=undefined;
+      if (face!==undefined) verify.faces++;
+      if (mipLevel+1===count && (face===undefined || face===5)) image=undefined;
     } finally { out.destroy(); }
   };
+  return Object.assign(verify,{cubes,faces:0});
 }
 
 // Exercise real guest allocations only after startup timing and network accounting.

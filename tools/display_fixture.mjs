@@ -32,7 +32,7 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
         },destroy(){}};
       }
       bytes=[];
-      return {upload:(i,rect,data)=>{bytes[i]=data.slice();},destroy(){}};
+      return {upload:(i,rect,data,face=0)=>{(bytes[face]??=[])[i]=data.slice();},destroy(){}};
     },
     resize(w,h) {
       if (w!==640 || h!==480) throw Error('unexpected guest dimensions');
@@ -56,8 +56,9 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
     },
     close:unexpected,present:()=>firstFrame?0:{pending:'mock presentation'},lost:()=>false
   };
-  function verifyUpload(data,w,h,format,mip=0) {
-    if (data.length!==bytes?.[mip]?.length || bytes[mip].some((v,i)=>v!==data[i]))
+  function verifyUpload(data,w,h,format,mip=0,count=1,face=0) {
+    const level=bytes?.[face]?.[mip];
+    if (data.length!==level?.length || level.some((v,i)=>v!==data[i]))
       throw Error('mock upload mismatch');
   }
   return {target,verifyUpload};
