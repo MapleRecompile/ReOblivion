@@ -1,0 +1,151 @@
+{
+  "mode": "Node, simulated display, Natural Caverns Continue, 1.0.228",
+  "sourceWasmSha256": "b2956854f2d34c77078628cdf29c889308b5c4d5056d2e7a6df65181077a4d72",
+  "wasmSha256": "14522e8f8b2e90bf45174d5844c9ac43592d14fda0b18e3fdbb9cc562488a4cc",
+  "quicksaveReadBytes": 694587,
+  "unchangedFiles": 2,
+  "sampledFrames": 1100,
+  "maxPositionDelta": 0.21045,
+  "state": {
+    "n": 100,
+    "id": "0x380bd",
+    "back": "0x2485c",
+    "player": [
+      -365.743408203125,
+      -12.953813552856445,
+      36.894309997558594
+    ],
+    "mq": 76,
+    "cg": 30,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52,
+      76
+    ],
+    "kills": 13,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      }
+    ]
+  },
+  "audibleLoopStarts": 7,
+  "musicPackets": 32,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2237,
+    "samplePages": 48,
+    "peakPages": 10,
+    "peakAt": 592,
+    "peak60Pages": 16,
+    "peak60Start": 558,
+    "zeroDemandIntervals": 1071
+  },
+  "approach": {
+    "grid": "0x0003B511",
+    "patrol": "0x0003B526",
+    "waypoints": 5,
+    "walkPolls": 478,
+    "tutorials": [
+      {
+        "stage": 80,
+        "opened": 592,
+        "clicked": 612,
+        "closed": 625,
+        "effect": {
+          "n": 616,
+          "frames": 40000,
+          "active": 67715,
+          "peak": 32397,
+          "offset": 0,
+          "endedAt": 641,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 911.05
+        }
+      },
+      {
+        "stage": 82,
+        "opened": 661,
+        "clicked": 721,
+        "closed": 734,
+        "effect": {
+          "n": 725,
+          "frames": 40000,
+          "active": 67715,
+          "peak": 32397,
+          "offset": 0,
+          "endedAt": 751,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 937.66
+        }
+      }
+    ],
+    "down": 633,
+    "up": 635,
+    "crouchPolls": 2,
+    "finalPosition": [
+      752.27,
+      243.15,
+      -292.17
+    ]
+  },
+  "autosave": {
+    "swap": 711,
+    "bytes": 694725,
+    "writes": 8,
+    "rotated": true
+  },
+  "reopened": {
+    "revisions": [
+      3,
+      5
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2738038,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

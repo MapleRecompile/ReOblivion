@@ -132,6 +132,10 @@ const fromCavern=process.argv.includes('--from-cavern');
 if (fromCavern && (!restoreDungeon || fromHall || process.argv.includes('--magic-walk')))
   throw Error('expected Natural Caverns Continue');
 if (fromHall && (!restoreDungeon || process.argv.includes('--magic-walk'))) throw Error('expected lower hall Continue');
+const sneak=process.argv.includes('--sneak-walk')?
+  (await import('./sneak_input.mjs')).sneakWalk(JSON.parse(process.env.REOBLIVION_SNEAK_PATH)):null;
+if (sneak && !fromCavern) throw Error('sneak walk requires --from-cavern');
+if (sneak) build.sneak=sneak.record;
 const saveCavern=process.argv.includes('--save-cavern');
 const cavern=process.argv.includes('--cavern-walk')?
   (await import('./cavern_input.mjs')).cavernWalk(JSON.parse(process.env.REOBLIVION_CAVERN_PATH),saveCavern):null;
@@ -176,7 +180,7 @@ if (dungeon) {
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,cavern,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);

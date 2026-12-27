@@ -1,6 +1,6 @@
 // Checkpoint immediately after Baurus joins the party. No guest memory
 // writes: saving goes through the same F5 polling path as normal gameplay.
-export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,restoreDungeon=false,fromHall=false,fromCavern=false,cavern,magic}={}) {
+export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,restoreDungeon=false,fromHall=false,fromCavern=false,cavern,sneak,magic}={}) {
   const record={resumed,polls:0,frames:[]};
   if (gear && !loot) throw Error('gear requires captain search');
   if (loot && !follow) throw Error('captain search requires pit walk');
@@ -15,7 +15,8 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
   if (magic && !restoreDungeon) throw Error('magic walk requires dungeon checkpoint');
   if (fromHall && (!restoreDungeon || magic)) throw Error('invalid west landing checkpoint');
   if (fromCavern && (!restoreDungeon || fromHall || cavern || magic)) throw Error('invalid cavern checkpoint');
-  const duration=cavern?cavern.duration:magic?.zombie?magic.zombie.duration:magic?650:restoreDungeon?100:
+  if (sneak && !fromCavern) throw Error('invalid patrol checkpoint');
+  const duration=sneak?sneak.duration:cavern?cavern.duration:magic?.zombie?magic.zombie.duration:magic?650:restoreDungeon?100:
     save?2400:dungeon?2100:shaman?1500:breach?850:restore?100:gear?2250:loot?1800:follow?1550:1100;
   function begin(n) {
     if (record.start!==undefined || (n===0)!==resumed) throw Error('invalid passage start');

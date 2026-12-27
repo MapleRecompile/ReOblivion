@@ -73,3 +73,14 @@ test('fifth F5 crosses into Natural Caverns with only the previous quick slot un
   files['quicksave.bak']=save(6,'Natural Caverns');
   assert.throws(()=>passageHeaders(files,plan,true,true,true),/location/);
 });
+
+test('scripted patrol autosave follows both quick slots and retains one prison backup',()=>{
+  const files={'autosave.bak':save(3),'quicksave.bak':save(6,'Imperial Substructure'),
+    'quicksave.ess':save(7,'Natural Caverns'),'autosave.ess':save(8,'Natural Caverns')};
+  const check=()=>passageHeaders(files,plan,true,true,true,true);
+  assert.equal(check().verifiedHeaders,4);
+  files['autosave.ess']=save(7,'Natural Caverns');
+  assert.throws(check,/progression/);
+  files['autosave.ess']=save(8);
+  assert.throws(check,/location/);
+});

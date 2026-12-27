@@ -8,11 +8,11 @@ from tempfile import TemporaryDirectory
 from tools.accept_save_scene import check_reads
 from tools.analyze.pe import ROOT, REPORT, require
 from tools.passage_cache import digest, dungeon_checkpoint
-from tools.trace_passage import run, reopen, slots, number, page_demand, gear_sound, dungeon_rotation
+from tools.trace_passage import run, reopen, slots, number, page_demand, gear_sound, dungeon_rotation, verify_rotation
 
 
 def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False,
-                    save_cavern=False,from_cavern=False):
+                    save_cavern=False,from_cavern=False,sneak=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
@@ -20,7 +20,14 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     require(not from_cavern or not (magic or zombie or hall or save_hall or from_hall or cavern),
             'invalid cavern restore mode')
     revision=[2,5 if from_cavern else 4 if from_hall else 3]
-    if save_cavern:
+    if sneak:
+        require(from_cavern and not save_cavern and not b['passage']['polls'] and
+                b['saveProbe']==dict(before=[2,5],after=[3,5],recovered=0) and
+                b['saveStats']['files']==4,'missing patrol autosave')
+        # The script saves during the update before stage 80 is seen at Present.
+        opened=b['sneak']['sneak']['prompt']['n']
+        read=verify_rotation(before,b,b['quest']['controlsAt']+opened-1,quick=False)
+    elif save_cavern:
         require(cavern and from_hall and not save_hall,'invalid cavern save source')
         read=dungeon_rotation(before,b,cavern=True)
     elif save_hall:
@@ -35,7 +42,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     expected=before['cavern' if from_cavern else 'zombie' if from_hall else 'dungeon']['save']['samples'][0]
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
-    duration=4650 if save_cavern else 4500 if cavern else 4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
+    duration=1100 if sneak else 4650 if save_cavern else 4500 if cavern else 4350 if save_hall else 4200 if hall else 2200 if zombie else 650 if magic else 100
     require([r['n'] for r in rows]==[0,25,100] and
             [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=76 if from_cavern else expected['mq'] if from_hall else 52)]
             and b['passage']['frames'][-1]['n']==duration,'missing dungeon observations')

@@ -51,7 +51,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -62,6 +62,10 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     require(not breach or restore_gear,'breach walk requires restored gear')
     env=dict(os.environ,REOBLIVION_SAVE_PROBE=work)
     require(not from_cavern or (restore_dungeon and not from_hall and not magic),'wrong cavern checkpoint mode')
+    if sneak is not None:
+        require(from_cavern,'patrol requires cavern checkpoint')
+        env['REOBLIVION_SNEAK_PATH']=json.dumps(sneak)
+        cmd.append('--sneak-walk')
     if from_cavern:
         cmd.append('--from-cavern')
     if save_cavern:
@@ -133,14 +137,15 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
 def check_reopen(build,stored):
     revisions=sorted(build['saveProbe']['after'])
     probe=stored['probe']
-    cavern=bool(build.get('cavern',{}).get('save',{}).get('down'))
+    patrol=bool(build.get('sneak',{}).get('down'))
+    cavern=patrol or bool(build.get('cavern',{}).get('save',{}).get('down'))
     hall=cavern or bool(build.get('zombie',{}).get('save',{}).get('down'))
     dungeon=hall or bool(build.get('dungeon',{}).get('save',{}).get('down'))
     gear=dungeon or bool(build.get('gearCheck',{}).get('down'))
     names={'autosave.ess','quicksave.ess','autosave.bak'}
     if gear:
         names.add('quicksave.bak')
-    require(revisions==([2,5] if cavern else [2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
+    require(revisions==([3,5] if patrol else [2,5] if cavern else [2,4] if hall else [2,3] if dungeon else [2,2] if gear else [1,2]) and sorted(probe['before'])==revisions and
             probe['before']==probe['after'] and not probe['recovered'],'wrong persisted generations')
     require(stored['visible']==['autosave.ess','quicksave.ess'] and
             stored['stats']==dict(files=len(names),used=number(build['saveStats']['used']),writers=0),
@@ -406,7 +411,7 @@ def loot_summary(b):
     return result|dict(activate=activation,target='0x00032A15',container=container['n'])
 
 
-def gear_sound(audio,start,end,signature):
+def gear_sound(audio,start,end,signature,*,channels=1):
     """Check a single 1.0.228 PCM effect and its guest buffer lifetime."""
     plays=[(i,row) for i,row in enumerate(audio)
            if row['type']=='play' and start<=row['n']<end and
@@ -414,7 +419,7 @@ def gear_sound(audio,start,end,signature):
     require(len(plays)==1,'missing or ambiguous gear effect')
     i,play=plays[0]
     require(play['loop'] is False and play['volume']>-10000 and play['offset']==0 and
-            (play['rate'],play['bits'],play['channels'])==(44100,16,1),'silent or late gear effect')
+            (play['rate'],play['bits'],play['channels'])==(44100,16,channels),'silent or late gear effect')
     stop=next((e for e in audio[i+1:] if e['id']==play['id']),None)
     require(stop and stop['type'] in ('stop','dispose','ended') and stop.get('remainingFrames')==0 and
             stop['n']>=play['n'],'interrupted gear effect')
@@ -481,30 +486,36 @@ def dungeon_rotation(before,after,*,hall=False,cavern=False):
     require(save.get('down') and save.get('up')==save['down']+2 and after['passage']['polls']==2 and
             after['saveProbe']==dict(before=[2,step-1],after=[2,step],recovered=0) and
             after['saveStats']['files']==4,'missing dungeon F5')
+    return verify_rotation(before,after,after['quest']['controlsAt']+save['down'],quick=True)
+
+
+def verify_rotation(before,after,swap,*,quick):
+    """Both F5 and scripted autosaves rotate one slot after reading the quicksave."""
     old,new=before['saveDigests'],after['saveDigests']
+    slot,other=('quicksave','autosave') if quick else ('autosave','quicksave')
     require(len(old)==4 and set(new)==set(old) and
-            all(old[k]==new[k] for k in ('autosave.ess','autosave.bak')) and
-            new['quicksave.bak']==old['quicksave.ess'] and new['quicksave.ess'] not in old.values() and
-            slots(before)[False]==slots(after)[False],'wrong dungeon save backup')
-    swap=after['quest']['controlsAt']+save['down']
+            all(old[other+k]==new[other+k] for k in ('.ess','.bak')) and
+            new[slot+'.bak']==old[slot+'.ess'] and new[slot+'.ess'] not in old.values() and
+            slots(before)[not quick]==slots(after)[not quick],'wrong dungeon save backup')
     changes=after.get('saveRotation',[])
-    require([r['op'] for r in changes]==['delete','move'] and changes[1]['quick'] and changes[1]['backup']
-            and all(r['swap']==swap and r['result']==1 and not r['auto'] for r in changes),
+    require([r['op'] for r in changes]==['delete','move'] and changes[1]['quick']==quick and
+            changes[1]['auto']!=quick and changes[1]['backup'] and not changes[0]['auto'] and
+            all(r['swap']==swap and r['result']==1 for r in changes),
             'wrong dungeon rotation')
     io=after['saveIO']
     events=io['events']
     writes=[e for e in events if e['op']=='WriteFile']
-    handles={e['result'] for e in after['saveOpens'] if e.get('swap')==swap and e['quick']
+    handles={e['result'] for e in after['saveOpens'] if e.get('swap')==swap and e['quick']==quick
              and number(e['result'])!=0xffffffff}
     require(writes and len(writes)==io['writes'] and writes[0].get('tes4Signature') and
-            all(e['handle'] in handles and e['quick'] and e['result']==1 and
+            all(e['handle'] in handles and e['quick']==quick and e['result']==1 and
                 e['bytes']==e['requested'] for e in writes) and events[-1]['op']=='CloseHandle' and
             events[-1]['handle']==writes[-1]['handle'] and events[-1]['result']==1,'incomplete dungeon write')
     end=0
     for e in writes:
         require(number(e['at'])<=end,'gap in dungeon save')
         end=max(end,number(e['at'])+number(e['bytes']))
-    require(end==slots(after)[True],'wrong dungeon save length')
+    require(end==slots(after)[quick],'wrong dungeon save length')
     return check_reads(dict(events=events[:events.index(writes[0])],writes=0),
                        after['saveOpens'],slots(before)[True],True)
 

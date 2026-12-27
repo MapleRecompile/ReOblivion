@@ -72,10 +72,13 @@ def encounters(b,down):
 
 
 def tutorial_summary(leg):
-    changes=leg['changes']
+    return prompt_summary(leg['changes'],leg['down'],[(72,leg),(76,leg.get('hotkeys',{}))])
+
+
+def prompt_summary(changes,end,stages):
     results=[]
-    for stage,scope in [(72,leg),(76,leg.get('hotkeys',{}))]:
-        rows=[s for s in changes if s['mq']==stage and s['n']<leg['down'] and 1011 in s['menus']]
+    for stage,scope in stages:
+        rows=[s for s in changes if s['mq']==stage and s['n']<end and 1011 in s['menus']]
         if not rows and stage==72:
             continue
         prompt=scope.get('prompt',{})
@@ -83,7 +86,7 @@ def tutorial_summary(leg):
         closed=scope.get('closed',0)
         require(rows and prompt.get('n')==rows[0]['n'] and stage in prompt['stages'] and
                 number(prompt['active'])==0x1e723 and not prompt['arg'] and not prompt['callback'] and
-                clicks and prompt['n']<clicks[0][0]<=clicks[-1][0]<closed<leg['down'] and
+                clicks and prompt['n']<clicks[0][0]<=clicks[-1][0]<closed<end and
                 scope.get('button')==1 and scope.get('payloadMatches') and
                 any(s['n']==closed and 1011 not in s['menus'] for s in changes),
                 f'unconfirmed tutorial stage {stage}')
