@@ -87,3 +87,17 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 | fast | 8,296 | 7,855 | 7,808 | 2,048,650 | 0 |
 
 balanced 档中，按上次读序提前请求的 1,262,218 字节里有 196,608 字节未命中。只取声音和网格使用相同预算，按键后等待比无预取减少 602 ms，任意一秒内发起的请求总量峰值仍为 2,160,971 字节。[第一扇门](../reports/tes4-1.0.228-cb6aa2fb/cavern-pacing-local.json)同档等待从 14,513 降至 13,904 ms。两扇门的三档模拟均未浪费声音和网格预取，但策略选择参考了这批轨迹。需要独立留出数据和中途折返样本才能评估泛化，维持试玩页现有默认设置。
+
+### 下水道井盖的独立预取对照
+
+先按[梯子快存流程](saves.md)生成带有页范围的保存回放，再从第十一次 F5 独立重走。不对开锁提示做预测，统计窗口从激活井盖 0x270E2 开始，到下水道 HUD 恢复为止。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.trace_sewer --repeat --report
+.venv/bin/python -m tools.perf.door_demand --transition sewer
+```
+
+[保存回放](../reports/tes4-1.0.228-cb6aa2fb/passage-sewer-save-local.json)首次使用 439 页，[独立回放](../reports/tes4-1.0.228-cb6aa2fb/passage-sewer-repeat-local.json)使用 437 页，交集 427 页。第二次共 53 页声音、151 页网格、233 页纹理。编码后为 27,959,909 字节。沿用前两扇门的预取参数，没有用第二次回放调整顺序。
+
+[离线模拟](../reports/tes4-1.0.228-cb6aa2fb/sewer-pacing-local.json)中，balanced 档提前 3 秒仅预测声音和网格，发起 1,270,930 字节，全数命中。按键后模拟服务时间从 13,403 降至 12,796 ms，任意一秒内最多发起 2,161,056 字节。同档直接沿用上次读序浪费 131,072 字节，顺读浪费 1,179,544 字节。对照支持继续优先测试声音和网格，但没有覆盖中途折返、并发音频流、HTTP 合并及真实到达速率。试玩页未默认开启预取。

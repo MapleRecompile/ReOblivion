@@ -13,11 +13,22 @@ from tools.pack.assets import PAGE, PROFILE, encode, open_source, selected
 from tools.trace_cavern import door_ranges
 
 
-TRANSITIONS={'cavern':('0x000381B8','0x000380BD'),'subterrane':('0x0003816C','0x00022288')}
+TRANSITIONS={'cavern':('0x000381B8','0x000380BD'),'subterrane':('0x0003816C','0x00022288'),
+             'sewer':('0x000270E2','0x000272F2')}
+
+
+def travel(report,transition):
+    # The key door and the loading hatch are two different activations.
+    if transition=='sewer':
+        hatch=report.get('hatch',{})
+        require(hatch.get('id')==TRANSITIONS[transition][0],'wrong transition')
+        return dict(hatch,door=hatch['id'])
+    return report.get('travel',{})
 
 
 def pages(report,transition='cavern'):
-    require((report['travel']['door'],report['travel']['cell'])==TRANSITIONS[transition],'wrong transition')
+    event=travel(report,transition)
+    require((event.get('door'),event.get('cell'))==TRANSITIONS[transition],'wrong transition')
     build=dict(pageReuse=dict(pageBytes=report['logicalDemand']['pageBytes']),cavern=report)
     runs=door_ranges(build,report['doorPages'])
     return [(name,i) for name,start,count in runs for i in range(start,start+count)]
@@ -58,9 +69,9 @@ def compare(source,first,second,transition='cavern'):
     run=subprocess.run(['node','tools/perf/door_pacing.mjs'],cwd=ROOT,input=json.dumps(data),
                        text=True,stdout=subprocess.PIPE,check=True,timeout=20)
     return dict(mode='Offline page service model, no HTTP, no merged reads, index assumed resident',
-                door=first['travel']['door'],cell=first['travel']['cell'],
+                door=TRANSITIONS[transition][0],cell=TRANSITIONS[transition][1],
                 sourceWasm=[r['wasmSha256'] for r in (first,second)],
-                keyDown=[r['travel']['down'] for r in (first,second)],
+                keyDown=[travel(r,transition)['down'] for r in (first,second)],
                 observedPages=[len(previous),len(current)],commonPages=len(set(previous)&set(current)),
                 archivePages=dict(Counter(name for name,_ in current)),uniquePages=len(demand),
                 encodedBytes=sum(demand.values()),trials=json.loads(run.stdout))

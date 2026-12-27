@@ -69,3 +69,16 @@ class Sewer(unittest.TestCase):
             changed['sewer']['save']['samples'][1][k]=v
             with self.subTest(k=k),self.assertRaises(ValueError):
                 checkpoint(changed)
+
+    def test_predictions_use_loading_hatch_not_the_key_door(self):
+        from tools.perf.door_demand import pages
+        name='data/oblivion - meshes.bsa'
+        report=dict(door=dict(id='0x0002282E'),hatch=dict(id='0x000270E2',cell='0x000272F2'),
+                    logicalDemand=dict(pageBytes=65536),doorPages=dict(keyToEntry=1,entryThroughHUD=1),
+                    doorRanges=[[name,3,2]])
+        self.assertEqual(pages(report,'sewer'),[(name,3),(name,4)])
+        with self.assertRaisesRegex(ValueError,'wrong transition'):
+            pages(report,'subterrane')
+        report['hatch']['id']=report['door']['id']
+        with self.assertRaisesRegex(ValueError,'wrong transition'):
+            pages(report,'sewer')
