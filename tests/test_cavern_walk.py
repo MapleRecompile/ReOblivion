@@ -129,3 +129,15 @@ class CavernWalk(unittest.TestCase):
                      [['quicksave.ess',0,2]],[['oblivion.exe',0,2]]]:
             with self.subTest(rows=rows),self.assertRaises(ValueError):
                 verify(rows)
+
+    def test_door_predictions_never_train_on_a_different_destination(self):
+        from tools.perf.door_demand import pages,compare
+        name='data/oblivion - meshes.bsa'
+        report=dict(travel=dict(door='0x0003816C',cell='0x00022288'),logicalDemand=dict(pageBytes=65536),
+                    doorPages=dict(keyToEntry=1,entryThroughHUD=1),doorRanges=[[name,5,2]])
+        self.assertEqual(pages(report,'subterrane'),[(name,5),(name,6)])
+        with self.assertRaisesRegex(ValueError,'wrong transition'):
+            pages(report)
+        other=dict(report,travel=dict(door='0x000381B8',cell='0x000380BD'))
+        with self.assertRaisesRegex(ValueError,'wrong transition'):
+            compare(None,report,other,transition='subterrane')

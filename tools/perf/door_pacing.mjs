@@ -61,9 +61,10 @@ export function simulate(demand,hints,{profile='balanced',rtt=80,lead=3000}={}) 
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const {demand,previous,adjacent,geometry}=JSON.parse(readFileSync(0,'utf8'));
+  const {demand,previous,adjacent,geometry,soundMesh}=JSON.parse(readFileSync(0,'utf8'));
   console.log(JSON.stringify([['economy',150],['balanced',80],['fast',30]].map(([profile,rtt])=>{
     const run=hints=>simulate(demand,hints,{profile,rtt});
-    return {profile,rttMs:rtt,leadMs:3000,none:run([]),adjacent:run(adjacent),previous:run(previous),geometry:run(geometry)};
+    return {profile,rttMs:rtt,leadMs:3000,none:run([]),adjacent:run(adjacent),previous:run(previous),geometry:run(geometry),
+      ...(soundMesh?{soundMesh:run(soundMesh)}:{})};
   })));
 }

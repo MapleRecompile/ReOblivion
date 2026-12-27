@@ -1,0 +1,162 @@
+{
+  "mode": "Offline page service model, no HTTP, no merged reads, index assumed resident",
+  "door": "0x0003816C",
+  "cell": "0x00022288",
+  "sourceWasm": [
+    "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+    "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b"
+  ],
+  "keyDown": [
+    7785,
+    6588
+  ],
+  "observedPages": [
+    534,
+    532
+  ],
+  "commonPages": 531,
+  "archivePages": {
+    "data/oblivion - sounds.bsa": 12,
+    "data/oblivion - textures - compressed.bsa": 315,
+    "data/oblivion - meshes.bsa": 205
+  },
+  "uniquePages": 532,
+  "encodedBytes": 34728224,
+  "trials": [
+    {
+      "profile": "economy",
+      "rttMs": 150,
+      "leadMs": 3000,
+      "none": {
+        "serviceMs": 66282,
+        "prefetchBytes": 0,
+        "readyBytes": 0,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 588107
+      },
+      "adjacent": {
+        "serviceMs": 65992,
+        "prefetchBytes": 203297,
+        "readyBytes": 151650,
+        "lateBytes": 0,
+        "unusedBytes": 51647,
+        "peakIssuedBytes1s": 588107
+      },
+      "previous": {
+        "serviceMs": 66010,
+        "prefetchBytes": 217186,
+        "readyBytes": 151650,
+        "lateBytes": 0,
+        "unusedBytes": 65536,
+        "peakIssuedBytes1s": 588107
+      },
+      "geometry": {
+        "serviceMs": 66282,
+        "prefetchBytes": 196608,
+        "readyBytes": 0,
+        "lateBytes": 0,
+        "unusedBytes": 196608,
+        "peakIssuedBytes1s": 588107
+      },
+      "soundMesh": {
+        "serviceMs": 65885,
+        "prefetchBytes": 208108,
+        "readyBytes": 208108,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 588107
+      }
+    },
+    {
+      "profile": "balanced",
+      "rttMs": 80,
+      "leadMs": 3000,
+      "none": {
+        "serviceMs": 16613,
+        "prefetchBytes": 0,
+        "readyBytes": 0,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 2160971
+      },
+      "adjacent": {
+        "serviceMs": 16541,
+        "prefetchBytes": 1302139,
+        "readyBytes": 151650,
+        "lateBytes": 0,
+        "unusedBytes": 1150489,
+        "peakIssuedBytes1s": 2160971
+      },
+      "previous": {
+        "serviceMs": 16105,
+        "prefetchBytes": 1262218,
+        "readyBytes": 1065610,
+        "lateBytes": 0,
+        "unusedBytes": 196608,
+        "peakIssuedBytes1s": 2160971
+      },
+      "geometry": {
+        "serviceMs": 16082,
+        "prefetchBytes": 1310720,
+        "readyBytes": 1048576,
+        "lateBytes": 65536,
+        "unusedBytes": 196608,
+        "peakIssuedBytes1s": 2160971
+      },
+      "soundMesh": {
+        "serviceMs": 16011,
+        "prefetchBytes": 1262218,
+        "readyBytes": 1262218,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 2160971
+      }
+    },
+    {
+      "profile": "fast",
+      "rttMs": 30,
+      "leadMs": 3000,
+      "none": {
+        "serviceMs": 8296,
+        "prefetchBytes": 0,
+        "readyBytes": 0,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 4258123
+      },
+      "adjacent": {
+        "serviceMs": 8260,
+        "prefetchBytes": 2096598,
+        "readyBytes": 151650,
+        "lateBytes": 0,
+        "unusedBytes": 1944948,
+        "peakIssuedBytes1s": 4258123
+      },
+      "previous": {
+        "serviceMs": 7855,
+        "prefetchBytes": 2048650,
+        "readyBytes": 1852042,
+        "lateBytes": 0,
+        "unusedBytes": 196608,
+        "peakIssuedBytes1s": 4258123
+      },
+      "geometry": {
+        "serviceMs": 7843,
+        "prefetchBytes": 2097152,
+        "readyBytes": 1900544,
+        "lateBytes": 0,
+        "unusedBytes": 196608,
+        "peakIssuedBytes1s": 4258123
+      },
+      "soundMesh": {
+        "serviceMs": 7808,
+        "prefetchBytes": 2048650,
+        "readyBytes": 2048650,
+        "lateBytes": 0,
+        "unusedBytes": 0,
+        "peakIssuedBytes1s": 4258123
+      }
+    }
+  ]
+}

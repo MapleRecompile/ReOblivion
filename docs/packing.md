@@ -67,3 +67,23 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 | fast，30 ms | 7,246 | 7,210 | 6,788 | 6,778 |
 
 balanced 下顺读浪费 1,150,489 字节，按上次顺序浪费 131,072 字节，占预取量 10.38%，略高于计划的 10% 目标。只取网格和纹理在 economy 下浪费了三分之二。当前不在试玩页默认启用。应再采更多独立过门和中途转身轨迹，对照实际索引、缓存和音频请求，在相同速率预算内确认收益。
+
+### 第二扇门与声音、网格预取
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.door_demand --transition subterrane
+.venv/bin/python -m tools.perf.door_demand --transition cavern
+```
+
+[第一次进入 Imperial Subterrane](../reports/tes4-1.0.228-cb6aa2fb/passage-subterrane-save-local.json)和[用药后独立重走](../reports/tes4-1.0.228-cb6aa2fb/passage-subterrane-repeat-local.json)按键到 HUD 恢复分别新增 534 和 532 页，其中 531 页相同。第二次编码后共 34,728,224 字节，包括 315 页纹理、205 页网格和 12 页声音。第一轮预测多出的三页纹理恰在首次读序的第 4 至 6 页，直接照搬读序会把这部分流量提前到按键前。
+
+新增 `soundMesh` 对照只使用第一轮声音和网格页的首次出现顺序，纹理仍按需请求。沿用前述提前 3 秒、最多预取 2 MiB 的离线模型。下表来自[第二扇门模拟](../reports/tes4-1.0.228-cb6aa2fb/subterrane-pacing-local.json)。前三列时间均为按键后模拟服务时间，单位为毫秒。
+
+| 档位 | 无预取 | 上次读序 | 仅声音和网格 | 仅声音和网格预取字节 | 无用字节 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| economy | 66,282 | 66,010 | 65,885 | 208,108 | 0 |
+| balanced | 16,613 | 16,105 | 16,011 | 1,262,218 | 0 |
+| fast | 8,296 | 7,855 | 7,808 | 2,048,650 | 0 |
+
+balanced 档中，按上次读序提前请求的 1,262,218 字节里有 196,608 字节未命中。只取声音和网格使用相同预算，按键后等待比无预取减少 602 ms，任意一秒内发起的请求总量峰值仍为 2,160,971 字节。[第一扇门](../reports/tes4-1.0.228-cb6aa2fb/cavern-pacing-local.json)同档等待从 14,513 降至 13,904 ms。两扇门的三档模拟均未浪费声音和网格预取，但策略选择参考了这批轨迹。需要独立留出数据和中途折返样本才能评估泛化，维持试玩页现有默认设置。

@@ -1,4 +1,5 @@
 """Replay a second verified door trace against an earlier one, without fetching or writing packs."""
+import argparse
 from collections import Counter
 from functools import cache
 import hashlib
@@ -12,16 +13,18 @@ from tools.pack.assets import PAGE, PROFILE, encode, open_source, selected
 from tools.trace_cavern import door_ranges
 
 
-def pages(report):
-    require(report['travel']['door']=='0x000381B8' and report['travel']['cell']=='0x000380BD',
-            'wrong transition')
+TRANSITIONS={'cavern':('0x000381B8','0x000380BD'),'subterrane':('0x0003816C','0x00022288')}
+
+
+def pages(report,transition='cavern'):
+    require((report['travel']['door'],report['travel']['cell'])==TRANSITIONS[transition],'wrong transition')
     build=dict(pageReuse=dict(pageBytes=report['logicalDemand']['pageBytes']),cavern=report)
     runs=door_ranges(build,report['doorPages'])
     return [(name,i) for name,start,count in runs for i in range(start,start+count)]
 
 
-def compare(source,first,second):
-    previous,current=pages(first),pages(second)
+def compare(source,first,second,transition='cavern'):
+    previous,current=pages(first,transition),pages(second,transition)
     names={name for name,_ in previous+current}
     lock=json.loads((ROOT/'profiles'/PROFILE/'inputs.lock.json').read_bytes())
     assets={name.casefold():(name,item) for name,item in selected(source,lock) if name.casefold() in names}
@@ -46,8 +49,12 @@ def compare(source,first,second):
     train,demand,adjacent=map(unique,[previous,current,linear])
     geometry=unique((name,page) for name,page in previous
                     if name in ('data/oblivion - meshes.bsa','data/oblivion - textures - compressed.bsa'))
+    # Texture demand near the loading screen can vary even at the same
+    # door. Preserve encounter order for sound and mesh pages only.
+    sound_mesh=unique((name,page) for name,page in previous
+                      if name in ('data/oblivion - sounds.bsa','data/oblivion - meshes.bsa'))
     data=dict(demand=list(demand.items()),previous=list(train.items()),adjacent=list(adjacent.items()),
-              geometry=list(geometry.items()))
+              geometry=list(geometry.items()),soundMesh=list(sound_mesh.items()))
     run=subprocess.run(['node','tools/perf/door_pacing.mjs'],cwd=ROOT,input=json.dumps(data),
                        text=True,stdout=subprocess.PIPE,check=True,timeout=20)
     return dict(mode='Offline page service model, no HTTP, no merged reads, index assumed resident',
@@ -60,7 +67,10 @@ def compare(source,first,second):
 
 
 if __name__=='__main__':
-    reports=[json.loads((REPORT/f'passage-cavern{suffix}-local.json').read_bytes()) for suffix in ('-save','-repeat')]
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--transition',choices=TRANSITIONS,default='cavern')
+    name=parser.parse_args().transition
+    reports=[json.loads((REPORT/f'passage-{name}{suffix}-local.json').read_bytes()) for suffix in ('-save','-repeat')]
     with open_source(Path(os.environ['REOBLIVION_IMAGE']),image=True) as source:
-        report=compare(source,*reports)
+        report=compare(source,*reports,transition=name)
     print(json.dumps(report,indent=2))
