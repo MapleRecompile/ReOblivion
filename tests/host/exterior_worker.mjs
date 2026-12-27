@@ -1,0 +1,106 @@
+import {assets} from '../../web/play-assets.mjs';
+import {mountReadOnly} from '../../web/vfs/readonly.mjs';
+import {saveDir} from '../../web/vfs/profile.mjs';
+import {openSaveStore} from '../../web/vfs/save_store.mjs';
+import {display} from '../../web/gpu/display.mjs';
+import {probeGraphics} from '../../web/gpu/probe.mjs';
+import {shaderCompiler} from '../../web/gpu/shaders.mjs';
+import {escapeWalk} from '../../tools/escape_input.mjs';
+import {testPlugin} from './test_plugin.mjs';
+import {saveScene} from './save_scene.mjs';
+import '/vendor/d9wg.js';
+
+function gate(path,source) {
+  let waited=0;
+  const snapshots=new Map();
+  const store='exterior-acceptance';
+  let firstScene,context;
+  const detour=escapeWalk(path,true,false,()=>firstScene!==undefined),leg=detour.record;
+  return {
+    options:{passage:true,restoreDungeon:true,fromSanctum:true,fromSewer:true,detour},
+    async open(plan) {
+      context=plan;
+      const rows=await fetch('/checkpoint').then(r=>r.json());
+      for (const row of rows) for (const part of [row.latest,row.previous])
+        if (part) part.bytes=Uint8Array.fromBase64(part.bytes);
+      // Only seed a new database in this throwaway Chrome profile.
+      await new Promise((resolve,reject)=>{
+        const request=indexedDB.open('ReOblivion-saves-'+store,1);
+        let fresh=false;
+        request.onupgradeneeded=()=>{
+          fresh=true;
+          const slots=request.result.createObjectStore('slots',{keyPath:'key'});
+          for (const row of rows) slots.add(row);
+        };
+        request.onerror=()=>reject(request.error);
+        request.onsuccess=()=>{
+          request.result.close();
+          if (fresh) resolve();else reject(Error('existing exterior database'));
+        };
+      });
+      return openSaveStore(store,context);
+    },
+    check(db,before) {
+      if (db.recovered.length || before.join()!=='4,13' || db.saves.list().length!==2 || db.saves.stats().files!==4)
+        throw Error('wrong sewer gate checkpoint');
+    },
+    wait(ms) {waited+=ms;},
+    checkpoint(n,programs) {
+      if (Number.isFinite(n)) snapshots.set(n,{received:source.stats().received,waited});
+      if (n>leg.hud && programs>1) firstScene??=n;
+      return n===100 || n===firstScene+8 || n===firstScene+32;
+    },
+    progress(frame) {
+      fetch('/progress',{method:'POST',body:'1 '+frame+' '+(leg.changes.at(-1)?.mq??0)+' '+Number(!!leg.hud)});
+    },
+    async finish({before,after,rows,times,origin,trace,menus,entry,audio}) {
+      const start=origin+leg.exterior.down-1;
+      function phase(a,b) {
+        const start=snapshots.get(a),end=snapshots.get(b);
+        return {first:a,last:b,ms:Math.round(times[origin+b-1]-times[origin+a-1]),
+          waitMs:Math.round(end.waited-start.waited),bytes:end.received-start.received};
+      }
+      const step=leg.exterior;
+      const db=await openSaveStore(store,context);
+      const digests={},sizes={};
+      try {
+        if (db.recovered.length || db.revisions().join()!==after.join()) throw Error('save recovery on reopen');
+        for (const name of ['autosave.ess','autosave.bak','quicksave.ess','quicksave.bak']) {
+          const bytes=db.saves.read(saveDir+'\\'+name);
+          sizes[name]=bytes.length;
+          digests[name]=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).toHex();
+        }
+      } finally {db.close();}
+      return {before,after,origin,entry,menus,leg,firstScene,digests,sizes,frames:rows.length,saveIO:trace.saveIO,opens:trace.saveOpens,
+        phases:{loading:phase(leg.click,leg.hud),scene:phase(leg.hud,firstScene),
+          settle:phase(firstScene,step.down),walk:phase(step.down,step.end)},
+        images:rows.filter(r=>r.checked),intervals:times.slice(start+1).map((t,i)=>Math.round((t-times[start+i])*1000)),
+        plays:audio.filter(e=>e.type==='play' && e.active && e.volume>-10000).map(({n,frames,channels,rate,loop})=>({n,frames,channels,rate,loop}))};
+    }
+  };
+}
+
+async function run(graphics,device) {
+  const [config,{instance}]=await Promise.all([fetch('/profile').then(r=>r.json()),
+    WebAssembly.instantiateStreaming(fetch('/probe.wasm'),{})]);
+  const canvas=new OffscreenCanvas(1,1),target=display(device,canvas,{batch:true});
+  target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
+  const source=assets(config.files),plugin=testPlugin();
+  const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
+  const result=await saveScene(instance.exports,{...config,restored:true,player:true,gate:true},
+    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source));
+  if (config.preview) {
+    const rgba=await target.readTarget({texture:target.colorTexture(),width:640,height:480,mip:0});
+    for (let i=0;i<rgba.length;i+=4) {
+      const b=rgba[i];rgba[i]=rgba[i+2];rgba[i+2]=b;rgba[i+3]=255;
+    }
+    const copy=new OffscreenCanvas(640,480);
+    copy.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer),640),0,0);
+    result.preview=new Uint8Array(await (await copy.convertToBlob()).arrayBuffer()).toBase64();
+  }
+  return {...result,assets:source.stats(),fallback:graphics.fallback};
+}
+
+try {
+  postMessage({result:await probeGraphics(navigator.gpu,run)});
+} catch (e) {postMessage({error:String(e).slice(0,1000),stack:e.stack?.slice(0,600)});}

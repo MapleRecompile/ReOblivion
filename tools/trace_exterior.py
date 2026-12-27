@@ -68,9 +68,7 @@ def loading_pages(build,click,hud):
     return result
 
 
-def boundary(current):
-    b,stop=current['build'],current['stop']
-    leg=b['escape']
+def transition(leg):
     choice=selection(leg)
     rows=[r for r in leg['changes'] if r['n']>=choice['closed']]
     shifts=[]
@@ -79,19 +77,7 @@ def boundary(current):
                    hud=1004 in r['menus'],amulet=r['amulet']['count'])
         if not shifts or shifts[-1]['state']!=state:
             shifts.append(dict(n=r['n'],position=[round(r[k],3) for k in 'xyz'],state=state))
-    # The script consumes getbuttonpressed immediately. An observed 255
-    # after closing is not a button index. Check quest progress separately.
-    result=dict(mode='Node, simulated display, sewer exit diagnostic, 1.0.228',wasmSha256=b['wasmSha256'],
-                sourceRevisions=b['saveProbe']['before'],review=choice,changes=shifts,
-                sceneSwaps=b['sceneSwaps'],pendingPages=b['pageReuse']['firstUse']['pending'],
-                stop={k:stop[k] for k in ('reason','symbol','pc','site') if k in stop})
-    if leg.get('lastClear'):
-        result['lastClear']=leg['lastClear']
-    if leg.get('exteriorTarget'):
-        target=leg['exteriorTarget']
-        result['exteriorTarget']={k:target[k] for k in ('width','height','flags','format','mip','rect')}
-    if leg.get('firstSky'):
-        result['firstSky']=leg['firstSky']
+    result=dict(review=choice,changes=shifts)
     arrival=next((s for s in shifts if number(s['state']['cell'])==0x5e3d),None)
     if arrival:
         require(arrival['state']['stage88'] and arrival['state']['mq']==88 and
@@ -107,15 +93,37 @@ def boundary(current):
                             not {1001,1007,1008,1009,1011}.intersection(r['menus'])),None)
             if recovered:
                 result['exteriorHUD']=recovered['n']
-                if 'intervals' in b['pageReuse']['firstUse']:
-                    result['loadingPages']=loading_pages(b,choice['click'],recovered['n'])
-                step=leg.get('exterior')
-                if step and 'rest' in step and stop['reason']=='player route collected':
-                    result['movement']=movement(step,recovered['n'])
-                    if 'doorRanges' in leg:
-                        from tools.trace_cavern import door_ranges
-                        result['doorRanges']=door_ranges(b,dict(keyToEntry=0,
-                            entryThroughHUD=result['loadingPages']['unique']),section='escape')
+    return result
+
+
+def boundary(current):
+    b,stop=current['build'],current['stop']
+    leg=b['escape']
+    result=transition(leg)
+    # The script consumes getbuttonpressed immediately. An observed 255
+    # after closing is not a button index. Check quest progress separately.
+    result.update(mode='Node, simulated display, sewer exit diagnostic, 1.0.228',wasmSha256=b['wasmSha256'],
+                sourceRevisions=b['saveProbe']['before'],
+                sceneSwaps=b['sceneSwaps'],pendingPages=b['pageReuse']['firstUse']['pending'],
+                stop={k:stop[k] for k in ('reason','symbol','pc','site') if k in stop})
+    if leg.get('lastClear'):
+        result['lastClear']=leg['lastClear']
+    if leg.get('exteriorTarget'):
+        target=leg['exteriorTarget']
+        result['exteriorTarget']={k:target[k] for k in ('width','height','flags','format','mip','rect')}
+    if leg.get('firstSky'):
+        result['firstSky']=leg['firstSky']
+    if 'exteriorHUD' in result:
+        hud=result['exteriorHUD']
+        if 'intervals' in b['pageReuse']['firstUse']:
+            result['loadingPages']=loading_pages(b,result['review']['click'],hud)
+        step=leg.get('exterior')
+        if step and 'rest' in step and stop['reason']=='player route collected':
+            result['movement']=movement(step,hud)
+            if 'doorRanges' in leg:
+                from tools.trace_cavern import door_ranges
+                result['doorRanges']=door_ranges(b,dict(keyToEntry=0,
+                    entryThroughHUD=result['loadingPages']['unique']),section='escape')
     if stop.get('path')=='Textures\\':
         result['stop']['path']=stop['path']
     return result

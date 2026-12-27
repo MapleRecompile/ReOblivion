@@ -13,11 +13,11 @@ import {presentWindow} from '../../tools/perf/metrics.mjs';
 
 // Drive the actual menu on both launches. Only the origin's IndexedDB
 // and the disposable engine/page caches survive the Chrome restart.
-export async function saveScene(w,config,mount,plugin,graphicsProfile,device,canvas,target,transfers) {
+export async function saveScene(w,config,mount,plugin,graphicsProfile,device,canvas,target,transfers,exterior) {
   const {layout,imports,restored:resume}=config,heap=layout.regions.heap;
   const pluginPlan=await previewPlugins(mount,[plugin.name,'Oblivion.esm']);
   const context=JSON.stringify(['tes4-1.0.228-cb6aa2fb',pluginPlan.ordered.map(p=>[p.key,p.provider])]);
-  const db=await openSaveStore('tes4-1.0.228:acceptance',context);
+  const db=exterior?await exterior.open(context):await openSaveStore('tes4-1.0.228:acceptance',context);
   const {saves}=db,before=db.revisions(),trace={sceneSwaps:0};
   const controls=config.player?await import('../../tools/player_input.mjs'):null;
   const quick=config.quicksave,slots=quick?2:1;
@@ -28,9 +28,9 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   if (config.pickup) action=(await import('../../tools/pickup_input.mjs')).pickupRoute();
   const dialogue=config.dialogue?(await import('../../tools/dialogue_input.mjs')).emperorDialogue():null;
   if (config.gate) action=(await import('../../tools/gate_input.mjs')).gateRoute(audio=>
-    postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]),{dialogue});
+    postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]),exterior?.options??{dialogue});
   const player=controls?.playerRoute({resume,quick,action});
-  const sequence=sceneSequence(device,dialogue?8240:player?480:120,2,true);
+  const sequence=sceneSequence(device,dialogue?8240:exterior?1024:player?480:120,2,true);
   const pending=new Set(),times=[];
   const tracked={...mount,readAt(...args) {
     const read=mount.readAt(...args);
@@ -39,7 +39,8 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     return read;
   }};
   try {
-    if (db.recovered.length || before.length!==(resume?slots:0) || before.some(n=>n!==1) || saves.list().length!==before.length)
+    if (exterior) exterior.check(db,before);
+    else if (db.recovered.length || before.length!==(resume?slots:0) || before.some(n=>n!==1) || saves.list().length!==before.length)
       throw Error('unexpected initial ESS generations');
     const graph=config.gate?null:unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout,()=>trace.sceneSwaps);
     if (config.gate) action.soundProfile.music=music=>postMessage({music},music.bytes?[music.bytes.buffer]:[]);
@@ -78,10 +79,10 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       if (++presents>(dialogue?9000:1024)) throw Error('scene presentation limit');
       if (scene) {
         const frame=++trace.sceneSwaps;
-        if (dialogue) times.push(performance.now());
+        if (dialogue || exterior) times.push(performance.now());
         sequence.capture([target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()],
           {presents,draws,programs,frame},player && frame===player.stopFrame(),
-          action?.checkpoints.includes(frame-player.quest.controlsAt));
+          exterior?exterior.checkpoint(frame-player.quest.controlsAt,programs):action?.checkpoints.includes(frame-player.quest.controlsAt));
         swapped=true;
       } else if (!loading && draws && bound()) {
         route.present(rt,++menu,draws);
@@ -101,6 +102,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       if (swapped) {
         swapped=false;
         if (dialogue) deadline=i+5000000;
+        if (exterior) deadline=i+100000000;
         route.scenePresent(rt,trace.sceneSwaps);
         player?.present(rt,trace.sceneSwaps);
         if (dialogue) {
@@ -111,6 +113,10 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
             const body=[Number(!!resume),trace.sceneSwaps,cg,action.checkpoints.length-3].join(' ');
             fetch('/progress',{method:'POST',body}).catch(()=>{});
           }
+        }
+        if (exterior) {
+          if (trace.sceneSwaps%50===0) exterior.progress(trace.sceneSwaps);
+          await scheduler.yield();
         }
         if (sequence.returned(stop)) break;
         if (action) {
@@ -123,8 +129,11 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
         loading=true;
         route.continueRun({noWorldFX:!config.gate});
       }
-      if (stop.reason==='io') await stop.ready;
-      else if (!stop.handled && !stop.blocked && stop.reason!=='budget')
+      if (stop.reason==='io') {
+        const start=exterior && performance.now();
+        await stop.ready;
+        if (exterior) exterior.wait(performance.now()-start);
+      } else if (!stop.handled && !stop.blocked && stop.reason!=='budget')
         throw Error(JSON.stringify({resume,menu,presents,frame:trace.sceneSwaps,pc:stop.pc?.toString(16),
           reason:stop.reason,symbol:stop.symbol,site:stop.site?.toString(16),detail:stop.detail}));
     }
@@ -136,6 +145,11 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     if (!table || mem.getUint16(0xabee72,true)<=35 || !word(table+12) || !menus.includes(1004) ||
         [1001,1036].some(id=>word(table+4*(id-1001))) || (!resume && !race.result.closedAt))
       throw Error('missing HUD '+menus);
+    if (exterior) {
+      controls.playerSummary(player);
+      return exterior.finish({before,after:db.revisions(),rows,times,origin:player.quest.controlsAt,
+        trace,menus,entry:route.result.entry,audio:action.audio});
+    }
     const auto=saves.stat(saveDir+'\\autosave.ess'),stats=saves.stats();
     const bytes=saves.read(saveDir+(quick?'\\quicksave.ess':'\\autosave.ess'));
     if (stats.writers || stats.files!==slots || !auto?.bytes || !bytes?.length ||

@@ -30,7 +30,7 @@ function exitMessage(rt,n,record,leave) {
   }
 }
 
-export function escapeWalk(path,leave=false,save=false) {
+export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true) {
   if (path.length!==61 || path[0][0]!==129 || path[43][0]!==35 || path.at(-1)[0]!==0 ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('invalid sewer grid');
   const duration=6500;
@@ -89,8 +89,8 @@ export function escapeWalk(path,leave=false,save=false) {
         if (record.exterior) record.exterior.interrupted=true;
         return walk(false);
       }
-      ready??=n;
       record.hud??=n;
+      if (ready===undefined && sceneReady(n)) ready=n;
       if (n===ready+8 && !record.exterior && n+44<duration) {
         record.exterior={down:n,before:[x,y,z],yaw,polls:[],end:n+44};
         walk(true);

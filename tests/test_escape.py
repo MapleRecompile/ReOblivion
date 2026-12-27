@@ -157,3 +157,65 @@ class Escape(unittest.TestCase):
                 pages(bad,'exterior')
         with self.assertRaises(ValueError):
             pages(report|dict(movement=None),'exterior')
+
+    def test_chrome_samples_both_sides_of_the_exit_and_key_release(self):
+        from tools.accept_exterior import check_images
+        step=dict(down=269,up=293,end=313)
+        data=dict(origin=120,frames=433,intervals=[20000]*44,
+                  images=[dict(frame=n,visible=260000,colorBins=55,largestBin=19043,changed=i*1200,programs=42,
+                               checked=640*480,returnPC=0x6d22f1) for i,n in enumerate([1,220,389,413,433])])
+        self.assertEqual(check_images(data,step),dict(intervals=44,meanMs=20,fps=50,within60=0))
+        for key,value in [('frame',414),('programs',0),('changed',0),('checked',100),('returnPC',0)]:
+            bad=deepcopy(data)
+            bad['images'][3][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                check_images(bad,step)
+        with self.assertRaises(ValueError):
+            check_images(data|dict(intervals=[12000]*43),step)
+
+    def test_browser_music_requires_a_running_clock_and_no_underruns(self):
+        from tools.accept_exterior import check_audio
+        data=dict(clock=dict(state='running',rate=48000,seconds=1),
+                  music=dict(packets=3,runs=1,decoded=44100,nonzero=88000,peak=0.7,underruns=0),
+                  plays=[dict(frames=119906,rate=44100,channels=2)])
+        check_audio(data)
+        for part,key,value in [('music','underruns',1),('clock','state','suspended'),('music','nonzero',0)]:
+            bad=deepcopy(data)
+            bad[part][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                check_audio(bad)
+        with self.assertRaises(ValueError):
+            check_audio(data|dict(plays=[]))
+
+    def test_browser_reopens_new_auto_and_preserves_quick_and_previous_auto(self):
+        from tools.accept_exterior import check_rotation
+        old={'autosave.ess':'a','autosave.bak':'b','quicksave.ess':'q','quicksave.bak':'r'}
+        new=old|{'autosave.ess':'new','autosave.bak':'a'}
+        write=dict(op='WriteFile',result=1,handle=1234,quick=False,at=0,bytes=100,requested=100,tes4Signature=True)
+        close=dict(op='CloseHandle',result=1,handle=1234)
+        data=dict(digests=new,sizes={'autosave.ess':100},saveIO=dict(events=[write,close],writes=1))
+        checkpoint=dict(saveDigests=old)
+        check_rotation(data,checkpoint)
+        for name in new:
+            bad=deepcopy(data)
+            bad['digests'][name]='b'
+            with self.subTest(name=name),self.assertRaises(ValueError):
+                check_rotation(bad,checkpoint)
+        for row,key,value in [(0,'quick',True),(0,'tes4Signature',False),(0,'bytes',80),
+                              (1,'result',0),(1,'handle',1235)]:
+            bad=deepcopy(data)
+            bad['saveIO']['events'][row][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                check_rotation(bad,checkpoint)
+
+    def test_exterior_phase_wait_is_bounded_and_walk_excludes_loading(self):
+        from tools.accept_exterior import check_phases
+        ticks=[125,260,269,277,321]
+        segments={name:dict(first=a,last=b,ms=20*(b-a),bytes=1234,waitMs=30)
+                  for name,a,b in zip(('loading','scene','settle','walk'),ticks,ticks[1:])}
+        check_phases(segments,ticks,[20000]*44,5000)
+        for key,value in [('first',260),('bytes',8000),('waitMs',900),('ms',801)]:
+            bad=deepcopy(segments)
+            bad['walk'][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                check_phases(bad,ticks,[20000]*44,5000)
