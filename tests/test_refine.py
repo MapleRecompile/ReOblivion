@@ -2852,6 +2852,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_controller_bounds(self):
+        from tools.analyze.havok import controller_bounds
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='controller-bounds')
+        spans=[(0x353540,0x35356b),(0x3a657e,0x3a6584)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return controller_bounds(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x3a6400])
+        for at in (0x353549,0x353552,0x35355f,0x353566,0x3a6581,0x648518,0x5eb534,
+                   0x3a640c,0x3a6417,0x3a6436,0x3a6441,0x3a6446):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()

@@ -1314,3 +1314,29 @@ def probe_origins(image,row,ins):
     require(targets==[0x270f5c,0x270f6d,0x270f84,0x270ff3,0x271062,0x2710ce] and
             word(image.data,0x5eb534)==0x3f000000,'bad origin table')
     return targets
+
+
+def controller_bounds(image,row,ins):
+    require(int(row['sourceRva'],16)==0x353564 and
+            ins(0x3a657e)==('mov','dword ptr [esi], 0xa4850c') and
+            word(image.data,0x648518)==0x7a6400 and
+            [ins(p) for p in (0x353541,0x353545,0x353547,0x35354a,0x35354c,0x35354d,
+                              0x353550,0x353553,0x353556,0x353557,0x35355d,0x353560,
+                              0x353563,0x353564,0x353567,0x353568)]==[
+        ('mov','esi, dword ptr [esp + 8]'),('mov','eax, ecx'),('mov','ecx, dword ptr [eax + 0x14]'),
+        ('mov','edx, dword ptr [ecx]'),('push','esi'),('mov','esi, dword ptr [eax + 8]'),
+        ('mov','esi, dword ptr [esi + 0x74]'),('fld','dword ptr [esi + 8]'),('push','ecx'),
+        ('fmul','dword ptr [0x9eb534]'),('add','eax, 0x70'),('fstp','dword ptr [esp]'),
+        ('push','eax'),('call','dword ptr [edx + 0xc]'),('pop','esi'),('ret','4')] and
+            word(image.data,0x5eb534)==0x3f000000,'bad controller bounds call')
+    require(code(image,0x7a6409,0x7a6448)==[
+        ('movaps','xmm2, xmmword ptr [ecx + 0x10]'),('movaps','xmm0, xmmword ptr [ecx + 0x20]'),
+        ('mov','eax, dword ptr [ebp + 8]'),('movaps','xmm1, xmmword ptr [eax + 0x30]'),
+        ('mov','ecx, dword ptr [ebp + 0xc]'),('mov','eax, dword ptr [ebp + 0x10]'),
+        ('addps','xmm0, xmm1'),('mov','dword ptr [esp + 0xc], ecx'),
+        ('movss','xmm1, dword ptr [esp + 0xc]'),('shufps','xmm1, xmm1, 0'),
+        ('addps','xmm1, xmm2'),('movaps','xmm2, xmm0'),('subps','xmm2, xmm1'),
+        ('addps','xmm0, xmm1'),('movaps','xmmword ptr [eax], xmm2'),
+        ('movaps','xmmword ptr [eax + 0x10], xmm0'),('mov','esp, ebp'),
+        ('pop','ebp'),('ret','0xc')],'bad controller bounds')
+    return [0x3a6400]

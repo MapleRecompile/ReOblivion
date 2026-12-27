@@ -162,3 +162,23 @@ assert.equal(invoke(get(get(convex)),[0],convex),convex);
 assert.deepEqual([get(convex),get(box+4)],[0xa01ce4,0x10020]);
 assert.deepEqual([get(convex-4),get(convex+96)],[0xcdcdcdcd,0xcdcdcdcd]);
 console.log('convex transform composition, copied vectors, margins and child reference passed');
+
+// Character bounds use the translation directly, even for a rotated phantom.
+const controller=obj+1920;
+memory.fill(0xcd,controller-4,controller+52);
+put(phantom+20,controller);
+put(controller,0xa4850c);
+floats(controller+16,[1,2,3,0]);
+floats(controller+32,[-10,2,-4,0]);
+const shapeBytes=memory.slice(controller-4,controller+52);
+for (const tolerance of [0,0.25,1,2]) {
+  floats(info+8,[tolerance]);
+  memory.fill(0xcd,out,out+32);
+  invoke(get(get(phantom)+20),[out]);
+  const margin=tolerance/2;
+  assert.deepEqual(read3(out),[-3-margin,10-margin,5-margin]);
+  assert.deepEqual(read3(out+16),[-1+margin,14+margin,11+margin]);
+  assert.deepEqual([get(out-4),get(out+32)],[0xabababab,0xabababab]);
+  assert.deepEqual(memory.slice(controller-4,controller+52),shapeBytes);
+}
+console.log('character phantom offset, anisotropic bounds and half world tolerance passed');
