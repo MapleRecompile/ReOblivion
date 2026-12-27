@@ -432,6 +432,7 @@ def observed_tables(report,traces):
     digest=report['imports']['wasmSha256']
     hits=defaultdict(list)
     targets=defaultdict(set)
+    emerged=defaultdict(set)
     for trace in traces:
         source=trace.get('build',trace)
         if source.get('wasmSha256')!=digest:
@@ -440,7 +441,11 @@ def observed_tables(report,traces):
             sample=source.get(key)
             if not isinstance(sample,dict):
                 continue
+            stages=[s['stage'] for s in sample.get('stages',[])]
+            late=set(stages[stages.index('passage-19')+1:]) if 'passage-19' in stages else set()
             for row in sample.get('rows',[]):
+                if row['hits'] and row['hits'][0].get('stage') in late:
+                    emerged[row['table']].add(row['hits'][0]['stage'])
                 hits[row['table']].extend(row['hits'])
                 targets[row['table']].update(row['targets'])
     ranked=[]
@@ -453,8 +458,9 @@ def observed_tables(report,traces):
             continue
         ranked.append(dict(table=table['table'],samples=len(samples),
                            headSamples=sum(bool(s['head']) for s in samples),
+                           afterCheckpoint=sorted(emerged[table['table']]),
                            stores=table['stores'],missing=missing))
-    ranked.sort(key=lambda r:(-r['headSamples'],-r['samples'],r['table']))
+    ranked.sort(key=lambda r:(-r['headSamples'],not r['afterCheckpoint'],-r['samples'],r['table']))
     return ranked
 
 

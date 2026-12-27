@@ -32,3 +32,37 @@ class Batch(unittest.TestCase):
             with (Path(tmp)/'aot-unbound-imports.csv').open() as f:
                 self.assertEqual(list(csv.DictReader(f)),
                                  [dict(symbol='used',iatRVA='0x4100',sites='0x401030')])
+
+    def test_live_table_sort_and_stale_digest(self):
+        from tools.analyze.aot_gaps import observed_tables
+        from tools.analyze.aot_batch import candidates
+        from tools.trace_passage import write_tables
+        import json
+        table=dict(table='T',traceCandidate=False,stores=['S'],
+                   missing=[dict(target=t,status='missing',slot=i) for i,t in enumerate('ABBC')])
+        report=dict(vtables=[table],imports=dict(wasmSha256='a'),observations=[],direct=[],
+                    switches=[],virtualPreflight=[],callbacks=[],resourceCallbacks=[],globalCallbacks=[])
+        def trace(digest,target,head):
+            return dict(wasmSha256=digest,privateData=1,liveTables=dict(rows=[
+                dict(table='T',hits=[dict(head=head)],targets=[target])]))
+        with TemporaryDirectory() as tmp:
+            path=write_tables(trace('a','B',1),True,Path(tmp))
+            actual=json.loads(path.read_text())
+            self.assertNotIn('privateData',actual)
+            report['observedTables']=observed_tables(report,[actual,trace('old','A',1)])
+            rows=candidates(report)
+            self.assertEqual([r['targetVA'] for r in rows],['B','A','C'])
+            self.assertEqual([r['headSamples'] for r in rows],[1,0,0])
+            self.assertEqual(rows[0]['priority'],'3-trace-table')
+            report['observedTables']=observed_tables(report,[trace('a','C',0)])
+            row=candidates(report)[0]
+            self.assertEqual((row['targetVA'],row['tableSamples'],row['priority']),('C',1,'4-table'))
+            fresh=trace('a','C',0)
+            fresh['liveTables']['stages']=[dict(stage=s) for s in ('menu','passage-19','passage-23','stop')]
+            hit=fresh['liveTables']['rows'][0]['hits'][0]
+            for stage,new in [('menu',False),('passage-19',False),('passage-23',True),('stop',True)]:
+                hit['stage']=stage
+                report['observedTables']=observed_tables(report,[fresh])
+                row=candidates(report)[0]
+                self.assertEqual(row['afterCheckpoint'],stage if new else '')
+                self.assertEqual(row['priority'],'3-trace-table' if new else '4-table')

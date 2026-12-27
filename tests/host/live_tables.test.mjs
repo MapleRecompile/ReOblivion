@@ -63,3 +63,11 @@ test('a live table does not inherit the missing entries of its unmapped neighbor
   assert.equal(probe.summary().headTargets,1);
   assert.deepEqual(probe.summary().rows[0].hits,[{stage:'second',head:1,inner:0}]);
 });
+
+test('passage scans once per stage from 19 even if the stage returns',()=>{
+  const rt={guest:new Uint8Array(4),visitAllocations(){},visitCommitted(){}};
+  const probe=liveTables(rt,{imports:{wasmSha256:'x'},virtualPreflight:[],vtables:[]},'x');
+  for (const stage of [undefined,18,19,19,20,22,20,23,24,256,25.2]) probe.passage(stage);
+  assert.deepEqual(probe.summary().stages.map(s=>s.stage),
+    ['passage-19','passage-20','passage-22','passage-23','passage-24']);
+});

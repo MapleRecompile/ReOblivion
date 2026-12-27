@@ -33,6 +33,16 @@ def candidates(report):
             add(row['target'],'trace-table' if table['traceCandidate'] else 'table',
                 f"{table['table']}[{row['slot']}]",row['status'])
 
+    # A sampled word is a hint about the receiver, never proof of a call.
+    # Sum once per (table, target) even if a method occurs in several slots.
+    samples=Counter()
+    heads=Counter()
+    late={}
+    for table in report.get('observedTables',[]):
+        for target in {e['target'] for e in table['missing']}:
+            samples[target]+=table['samples']
+            heads[target]+=table['headSamples']
+            late.setdefault(target,set()).update(table.get('afterCheckpoint',[]))
     result=[]
     for pc,row in groups.items():
         kinds=row['kinds']
@@ -45,14 +55,17 @@ def candidates(report):
             priority='1-control-flow'
         elif check in ('review-rtti','review-destructor') or kinds-{'trace-table','table'}:
             priority='2-structural'
-        elif 'trace-table' in kinds:
+        elif 'trace-table' in kinds or heads[pc] or late.get(pc):
             priority='3-trace-table'
         else:
             priority='4-table'
         result.append(dict(priority=priority,targetVA=pc,status=row['status'],preflight=check,
                            evidence=' '.join(sorted(kinds)),references=len(row['sources']),
+                           headSamples=heads[pc],tableSamples=samples[pc],
+                           afterCheckpoint=' '.join(sorted(late.get(pc,()))),
                            sitesOrSlots=' '.join(sorted(row['sources']))))
-    return sorted(result,key=lambda r:(r['priority'],-r['references'],r['targetVA']))
+    return sorted(result,key=lambda r:(r['priority'],-r['headSamples'],not r['afterCheckpoint'],-r['tableSamples'],
+                                       -r['references'],r['targetVA']))
 
 
 def write_batch(report,directory):
@@ -62,7 +75,7 @@ def write_batch(report,directory):
             writer.writeheader()
             writer.writerows(rows)
     rows=candidates(report)
-    write('aot-unmapped.csv','priority targetVA status preflight evidence references sitesOrSlots',rows)
+    write('aot-unmapped.csv','priority targetVA status preflight evidence references headSamples tableSamples afterCheckpoint sitesOrSlots',rows)
     imports=[dict(symbol=r['symbol'],iatRVA=r['iatRva'],sites=' '.join(r['sites']))
              for r in report['imports']['unbound'] if r['sites']]
     write('aot-unbound-imports.csv','symbol iatRVA sites',imports)

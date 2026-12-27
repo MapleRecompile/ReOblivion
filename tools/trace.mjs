@@ -329,6 +329,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
         const index=build.sceneSwaps=(build.sceneSwaps??0)+1;
         if (player) {
           player.present(runtime,index);
+          if (tableProbe && passage) tableProbe.passage(gate.stages.at(-1)?.cg);
           if (index===player.stopFrame()) {
             build.playerResult=controls.playerSummary(player);
             return {pending:'player route collected'};

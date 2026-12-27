@@ -304,3 +304,20 @@ REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img" \
 对照 CRT 类型初始化、类型查询方法、构造写入和虚表边界，核对贴花、两张基表、粒子、闪电、水面共六张表。两个基类共享槽 23，一共补译 29 个不同入口。只有贴花槽 23 是本次实际命中的调用。`node tests/host/shader_property_slots.mjs` 覆盖类型标识、渲染模式选择、屏蔽贴花、创建编号 0x187 的渲染通道、复用列表和缓存。测试使用合成对象和分配器，不代表已经检查屏幕上的贴花图像。
 
 413,327 块构建覆盖 103 份记录的 101 个历史入口，剩余 972 个静态虚调用候选。
+
+### 比较存档前后出现的表
+
+```sh
+.venv/bin/python -m tools.analyze.aot_gaps --batch
+export REOBLIVION_IMAGE="$PWD/../retro-gaming-site/game/oblivion.img"
+.venv/bin/python -m tools.trace_passage --scan-vtables --report
+.venv/bin/python -m tools.analyze.aot_gaps --batch \
+  --trace analysis/tes4-1.0.228-cb6aa2fb/passage-new-tables.json \
+  --trace analysis/tes4-1.0.228-cb6aa2fb/passage-resume-tables.json
+```
+
+仅在选择采样时扫描堆。除菜单、场景开头和结束外，任务从 19 起每个新阶段首次出现时采样一次。每个进程独立写出 Wasm 摘要、计数、表和候选入口，不写存档或堆内容。任一进程提前停止时，可仅传已经生成的文件。扫描会排除不同 Wasm 的样本。采样有开销，关闭后再测性能。
+
+`headSamples` 是在分配起始位置见到相关表的样本数，`tableSamples` 也包含内部匹配。`afterCheckpoint` 列出某张表在阶段 19 采样后才首次出现时的采样点。只有早先阶段未出现过才填这一列。同一方法属于多张表时按表累计，同一表内多个槽只计一次。分配起始命中或检查点后新增的候选列为第 3 级。单纯的内部匹配仍按弱证据处理，不能说明对应方法被调用。
+
+413,125 块构建的 Continue 复跑里，10 次采样关联 366 个候选，分配起始命中为 0。相较阶段 19，仅有 0x00A3B114 和 0x00A5F2B8 两张表第一次出现在停止样本中。后者的第 23 槽是实际的贴花停点。

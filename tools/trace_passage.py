@@ -30,18 +30,32 @@ def capture_unmapped(trace,resume,directory=None):
     return record
 
 
-def run(work, resume, directory=None):
+def write_tables(build,resume,folder):
+    """Keep only counts and guest method/table addresses, never allocation bytes."""
+    data={k:build[k] for k in ('wasmSha256','liveTables')}
+    folder.mkdir(parents=True,exist_ok=True)
+    phase='resume' if resume else 'new'
+    path=folder/f'passage-{phase}-tables.json'
+    path.write_text(json.dumps(data,indent=2)+'\n')
+    return path
+
+
+def run(work, resume, directory=None,scan=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
     if resume:
         cmd.extend(['--trace-continue','--walk-passage'])
+    if scan:
+        cmd.append('--scan-vtables')
     result=subprocess.run(cmd,cwd=ROOT,env=dict(os.environ,REOBLIVION_SAVE_PROBE=work),
                           stdout=subprocess.PIPE,timeout=1800)
     trace=json.loads(result.stdout)
     b=trace['build']
     print('Continue' if resume else 'New Game',b.get('sceneSwaps'),trace['stop']['reason'][:120],flush=True)
     capture_unmapped(trace,resume,directory)
+    if scan and 'liveTables' in b:
+        print(write_tables(b,resume,ROOT/'analysis'/REPORT.name),flush=True)
     result.check_returncode()
     return trace
 
@@ -145,13 +159,14 @@ def finish(first,second):
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--report',action='store_true')
+    cli.add_argument('--scan-vtables',action='store_true',help='sample live table candidates at passage stages')
     args=cli.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE to the original image')
     with TemporaryDirectory(prefix='reoblivion-passage-') as work:
         directory=REPORT if args.report else None
-        first=run(work,False,directory)
+        first=run(work,False,directory,args.scan_vtables)
         require(first['stop']['reason']=='player route collected','first route stopped')
-        second=run(work,True,directory)
+        second=run(work,True,directory,args.scan_vtables)
         report=finish(first,second)
         if args.report:
             (REPORT/'passage-local.json').write_text(json.dumps(report,indent=2)+'\n')

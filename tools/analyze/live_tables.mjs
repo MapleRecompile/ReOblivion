@@ -43,5 +43,11 @@ export function liveTables(rt,audit,wasmSha256) {
     return {stages,eligibleTables:tables.size,eligibleTargets:distinct([...tables.values()]),
       seenTargets:distinct(rows),headTargets:distinct(rows.filter(t=>t.headStages)),rows};
   }
-  return {sample,summary};
+  const sampled=new Set();
+  function passage(cg) {
+    if (!Number.isInteger(cg) || cg<19 || cg>255 || sampled.has(cg)) return;
+    sampled.add(cg);
+    sample('passage-'+cg);
+  }
+  return {sample,passage,summary};
 }
