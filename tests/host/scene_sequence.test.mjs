@@ -87,8 +87,8 @@ test('deferred readbacks reserve distinct ranges and validate all guest returns 
   assert.equal((await timed.finish()).rows.length,3);
   timed.close();
 
-  assert.throws(()=>sceneSequence(device,481,undefined,true),RangeError);
-  const measured=sceneSequence(device,480,undefined,true);
+  assert.throws(()=>sceneSequence(device,3041,undefined,true),RangeError);
+  const measured=sceneSequence(device,3040,undefined,true);
   const baseline=[maps,offsets.length];
   for (let i=0;i<210;i++) {
     if (i===30) rgb[12]^=123;
@@ -121,4 +121,22 @@ test('deferred readbacks reserve distinct ranges and validate all guest returns 
   assert.deepEqual(checkpoints.filter(r=>r.checked).map(r=>r.frame),[1,5,8]);
   assert.equal(checkpoints.at(-1).changed,1);
   extra.close();
+
+  // Long dialogue captures use the same two readback slots, even with
+  // runtime-selected prompts and a much later conditional stop.
+  const talk=sceneSequence(device,3040,2,true);
+  const frames=[1,72,120,210,1322,1487,1612,1757,1903];
+  const before=maps;
+  for (let n=1;n<=1903;n++) {
+    const capture=frames.includes(n);
+    if (capture) rgb[12]^=123;
+    talk.capture([rgb,rgb],{frame:n},n===1903,capture && n>1 && n<1903);
+    assert.equal(talk.returned(event),n===1903);
+    await talk.flushIfFull();
+  }
+  const checked=(await talk.finish()).rows.filter(r=>r.checked);
+  assert.equal(maps-before,5);
+  assert.deepEqual(checked.map(row=>row.frame),frames);
+  assert.ok(checked.slice(1).every(row=>row.changed===1));
+  talk.close();
 });
