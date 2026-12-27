@@ -51,7 +51,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False):
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
@@ -60,9 +60,12 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
     require(thief or not shaman,'shaman requires thief transfer')
     require(breach or not (thief or profile_container),'container trace requires breach walk')
     require(not breach or restore_gear,'breach walk requires restored gear')
+    require(not magic or restore_dungeon,'magic walk requires dungeon restore')
     if restore_dungeon:
         require(resume and not any((restore_gear,save_gear,gear,loot,combat,follow)),'invalid dungeon restore')
         cmd.extend(['--trace-continue','--restore-dungeon'])
+        if magic:
+            cmd.append('--magic-walk')
     elif restore_gear:
         require(resume and not save_gear,'invalid restore mode')
         cmd.extend(['--trace-continue','--restore-gear'])
@@ -388,10 +391,12 @@ def gear_sound(audio,start,end,signature):
     require(play['loop'] is False and play['volume']>-10000 and play['offset']==0 and
             (play['rate'],play['bits'],play['channels'])==(44100,16,1),'silent or late gear effect')
     stop=next((e for e in audio[i+1:] if e['id']==play['id']),None)
-    require(stop and stop['type'] in ('stop','dispose') and stop.get('remainingFrames')==0 and
+    require(stop and stop['type'] in ('stop','dispose','ended') and stop.get('remainingFrames')==0 and
             stop['n']>=play['n'],'interrupted gear effect')
     result={k:number(play[k]) for k in ('n','frames','active','peak','offset')}|dict(
         endedAt=stop['n'],remainingFrames=stop['remainingFrames'])
+    if stop['type']=='ended':
+        result['naturalEnd']=True
     if 'ms' in play:
         result['elapsedMs']=round(stop['ms']-play['ms'],2)
     return result

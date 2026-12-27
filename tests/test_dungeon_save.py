@@ -51,7 +51,7 @@ class DungeonSave(unittest.TestCase):
         b['saveProbe']=dict(before=[2,3],after=[2,3],recovered=0)
         b['passage']['samples']=[dict(deepcopy(state),n=n) for n in (0,25,100)]
         b['playerResult']=dict(gate=dict(stages=[dict(n=0,cg=30,mq=52)],audio=[
-            dict(type='play',loop=True,active=80,volume=-500)]))
+            dict(n=0,type='play',loop=True,active=80,volume=-500)]))
         self.assertEqual(dungeon_restore(previous,current)['quicksaveReadBytes'],140)
         for field,value in [('id','0x1fbb9'),('back',0),('items',[]),('kills',2),('mq',28),
                             ('stages',[28,52]),('player',[14,383,132]),('menus',[1004,1011])]:

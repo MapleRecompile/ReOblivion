@@ -42,10 +42,10 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,magic}={}) {
   const resumed=passage && !dialogue;
   const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,
-    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon}):null;
+    !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,magic}):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -54,11 +54,11 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
   let elapsed=0,door,prisoner,marker,tutorial,main;
   const back={polls:0};
   // This route and its menu/quest addresses target 1.0.228 only.
-  const soundProfile={lateVoiceReturnVA:0x6962ae,traceEnds:!!walk?.route.follow || !!breach,emit(event) {
+  const soundProfile={lateVoiceReturnVA:0x6962ae,traceEnds:!!walk?.route.follow || !!breach || !!magic,emit(event) {
     const {type,id,channels,bits,rate,frequency,volume,loop,offset,pcm}=event;
     if (type==='update') {send?.(event);return;}
     const row={n:elapsed,type,id};
-    if (breach) row.ms=performance.now();
+    if (breach || magic) row.ms=performance.now();
     if (event.remainingFrames!==undefined) row.remainingFrames=event.remainingFrames;
     if (pcm) {
       let peak=0,active=0;
@@ -81,15 +81,20 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     audio.push(row);
     send?.(event);
   }};
+  if (magic) soundProfile.onNaturalEnd=id=>{
+    audio.push({n:elapsed,type:'ended',id,ms:performance.now(),remainingFrames:0});
+  };
   function observe({guest,view},r) {
     if ((!resumed && elapsed<72) || !r.handled || r.eax!==0 || !r.symbol?.endsWith('.GetDeviceState') ||
         view.getUint32(r.esp+8,true)!==256) return;
     const keyboard=view.getUint32(r.esp+12,true);
     if (guest[keyboard+17]&128) {
-      if (breach) breach.observe();
+      if (magic) magic.record.polls++;
+      else if (breach) breach.observe();
       else if (walk) walk.observe();
       else keys.push(elapsed);
     }
+    if (magic && (guest[keyboard+46]&128)) magic.record.castPolls++;
     if (guest[keyboard+31]&128) back.polls++;
     if (checkpoint && (guest[keyboard+63]&128)) checkpoint.record.polls++;
   }
@@ -113,6 +118,10 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     if (restoreDungeon) {
       if (!n) end=checkpoint.begin(0);
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
+      if (magic && n>=100) {
+        magic.present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor});
+        if (n%50===0) progress?.({n,x,y,z,cg,mq,menus});
+      }
       if (n===0 || n===25 || n===100) {
         const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus});
         (checkpoint.record.samples??=[]).push(sample);
@@ -226,5 +235,5 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{}),...(retreat?{back}:{}),
       ...(dialogue?{dialogue:dialogue.summary(stages,party,audio)}:{})};
   }
-  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,tracksCursor:!!walk?.combat || !!breach?.shaman,present,observe,summary};
+  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,tracksCursor:!!magic || !!walk?.combat || !!breach?.shaman,present,observe,summary};
 }

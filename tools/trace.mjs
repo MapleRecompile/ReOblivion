@@ -127,6 +127,9 @@ if (process.argv.includes('--pit-gear')) {
   build.pitGear=walk.gear.record;
 }
 const restoreDungeon=process.argv.includes('--restore-dungeon');
+const magic=process.argv.includes('--magic-walk')?(await import('./magic_input.mjs')).magicWalk():null;
+if (magic && !restoreDungeon) throw Error('--magic-walk requires --restore-dungeon');
+if (magic) build.magic=magic.record;
 const restoreGear=process.argv.includes('--restore-gear');
 if (restoreDungeon && (!passage || !resume || walk || restoreGear)) throw Error('expected passive dungeon Continue');
 const saveGear=process.argv.includes('--save-gear');
@@ -153,7 +156,7 @@ if (dungeon) {
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);

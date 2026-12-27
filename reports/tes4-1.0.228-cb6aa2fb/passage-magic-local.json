@@ -1,0 +1,127 @@
+{
+  "mode": "Node, simulated display, Imperial Substructure Continue, 1.0.228",
+  "sourceWasmSha256": "096c05f60d5f5c4db155d889de0cbacb5152b0b31fa4c7ec0ce06b4acb6ece0b",
+  "wasmSha256": "466bc82f26a780da8f41d9a2637ee106846dbb7b02336cb438f8b002c7806b6c",
+  "quicksaveReadBytes": 679348,
+  "unchangedFiles": 4,
+  "sampledFrames": 650,
+  "maxPositionDelta": 0.09799,
+  "state": {
+    "n": 100,
+    "id": "0x22ff6",
+    "back": "0x2485c",
+    "player": [
+      14.016621589660645,
+      383.43157958984375,
+      130.5627899169922
+    ],
+    "mq": 52,
+    "cg": 30,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52
+    ],
+    "kills": 2,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      }
+    ]
+  },
+  "audibleLoopStarts": 3,
+  "musicPackets": 34,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 2151,
+    "samplePages": 52,
+    "peakPages": 5,
+    "peakAt": 301,
+    "peak60Pages": 22,
+    "peak60Start": 401,
+    "zeroDemandIntervals": 624
+  },
+  "reopened": {
+    "revisions": [
+      2,
+      3
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2649693,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  },
+  "magic": {
+    "walkPolls": 252,
+    "cast": 300,
+    "castPolls": 3,
+    "effect": {
+      "n": 300,
+      "frames": 142450,
+      "active": 140542,
+      "peak": 31270,
+      "offset": 0,
+      "endedAt": 405,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 3244.1
+    },
+    "rat": "0x00038819",
+    "targetedAt": 380,
+    "attacks": [
+      366,
+      384,
+      402,
+      420,
+      438
+    ],
+    "killed": 452,
+    "dead": 526,
+    "kills": 3,
+    "finalPosition": [
+      732.32,
+      257.34,
+      126.07
+    ]
+  }
+}
