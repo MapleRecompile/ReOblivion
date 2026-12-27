@@ -354,6 +354,21 @@ class GapScan(unittest.TestCase):
             data[at]^=1
             with self.subTest(offset=at),self.assertRaises(ValueError):
                 map_releases(SimpleNamespace(md=image.md,data=data),maps,ins)
+        from tools.analyze.aot_virtuals import ni_type_slots
+        types=next(b['tables'] for b in json.loads((pe.CONFIG/'post-window.json').read_bytes())
+                   if b['kind']=='ni-type-slots')
+        methods_by_type=ni_type_slots(image,types,ins)
+        self.assertEqual(len(methods_by_type),122)
+        self.assertFalse(set(methods_by_type)-set(starts))
+        light=next(row for row in types if row[0]=='NiLight')
+        for at in (0x2cc2c0,0x2cc2c7,0x33830a,0x5cbe05):
+            with self.subTest(site=at),self.assertRaises(ValueError):
+                ni_type_slots(image,[light],lambda r:('nop','') if r==at else ins(r))
+        for at in (0x63ee98,0x63ee9c,0x3383a1,0x3383cf,0x3384a4):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(offset=at),self.assertRaises(ValueError):
+                ni_type_slots(SimpleNamespace(md=image.md,data=data),[light],ins)
         self.assertEqual(len(methods),36)
         self.assertFalse(methods-set(starts))
 

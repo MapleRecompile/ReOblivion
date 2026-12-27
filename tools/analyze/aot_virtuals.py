@@ -564,3 +564,31 @@ def map_releases(image,rows,ins):
             ('mov','eax, esi'),('pop','esi'),('ret','4')],'changed map destructor')
         entries[q]=p
     return entries
+
+
+def ni_type_slots(image,rows,ins):
+    """Bind slot one to a CRT-initialized NiRTTI descriptor, never by proximity alone."""
+    from tools.analyze.renderer import verify_ni_type,verify_destructor
+    require([ins(p) for p in (0x2cc2bc,0x2cc2be,0x2cc2c0,0x2cc2c3,0x2cc2c7)]==[
+        ('mov','eax, dword ptr [esi]'),('mov','ecx, esi'),('call','dword ptr [eax + 4]'),
+        ('test','eax, eax'),('cmp','eax, 0xb49304')],'changed light type check')
+    previous=0
+    entries={}
+    for name,table,store,init,getter,deletion in rows:
+        t,p,i,g=(int(v,16) for v in (table,store,init,getter))
+        require(t>previous and inside(RDATA,t,8) and g%16==0 and word(image.data,t+4)==BASE+g,
+                'changed Ni type slots')
+        previous=t
+        op,arg=ins(p)
+        require(op=='mov' and re.fullmatch(r'dword ptr \[e\w\w\], '+hex(t+BASE),arg),
+                'changed Ni table store')
+        desc=verify_ni_type(image,name,ins,i,g)
+        if name=='NiLight':
+            require(desc==0xb49304,'wrong NiLight descriptor')
+        entries[g]=p
+        if deletion:
+            q=int(deletion,16)
+            require(q%16==0 and word(image.data,t)==BASE+q,'changed Ni deletion slot')
+            verify_destructor(image,q,BASE+t)
+            entries[q]=p
+    return entries

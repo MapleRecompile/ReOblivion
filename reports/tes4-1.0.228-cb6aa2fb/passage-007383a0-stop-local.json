@@ -1,0 +1,161 @@
+{
+  "mode": "Node, simulated display, private ESS, 1.0.228",
+  "wasmSha256": "bb7ea311bee28929a33cdbace23df202eea5ba7eb9df00e40b11a76f4eaf662e",
+  "firstWasmSha256": "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
+  "first": {
+    "sceneSwaps": 3437,
+    "stages": [
+      {
+        "n": 2206,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 2632,
+        "cg": 20,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 1096,
+    "sampleMs": 77518.6,
+    "playsSinceCheckpoint": 113,
+    "musicPackets": 137,
+    "nonSilentPlays": 109,
+    "oneShotsSinceAmbush": 0,
+    "lastGuardPositions": [
+      [
+        28,
+        2185,
+        -642
+      ],
+      [
+        43,
+        2264,
+        -642
+      ],
+      [
+        45,
+        1970,
+        -642
+      ],
+      [
+        23,
+        2085,
+        -642
+      ]
+    ]
+  },
+  "continued": {
+    "sceneSwaps": 1105,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 19,
+        "mq": 10
+      },
+      {
+        "n": 138,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 596,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 642,
+        "cg": 23,
+        "mq": 10
+      },
+      {
+        "n": 683,
+        "cg": 24,
+        "mq": 10
+      },
+      {
+        "n": 773,
+        "cg": 26,
+        "mq": 10
+      },
+      {
+        "n": 839,
+        "cg": 27,
+        "mq": 10
+      },
+      {
+        "n": 953,
+        "cg": 28,
+        "mq": 10
+      }
+    ],
+    "sampledFrames": 975,
+    "sampleMs": 105086.31,
+    "playsSinceCheckpoint": 603,
+    "musicPackets": 76,
+    "nonSilentPlays": 569,
+    "oneShotsSinceAmbush": 306,
+    "lastGuardPositions": [
+      [
+        -107,
+        3308,
+        -824
+      ],
+      [
+        -3,
+        3577,
+        -834
+      ],
+      [
+        -18,
+        3276,
+        -834
+      ],
+      [
+        32,
+        3345,
+        -834
+      ]
+    ]
+  },
+  "positionDelta": 0.07114,
+  "quicksaveReadBytes": 642081,
+  "backupBytes": 640369,
+  "newAutosaveBytes": 662661,
+  "backupMatches": true,
+  "quickUnchanged": true,
+  "rotationSwap": 715,
+  "walkPolls": 558,
+  "waypoints": 10,
+  "stop": {
+    "reason": "unmapped",
+    "pc": "0x7383a0",
+    "site": "0x7383a0",
+    "esp": "0x51ff198",
+    "thread": 1,
+    "registers": [
+      "0xa3ee98",
+      "0x14026008",
+      "0x14026008",
+      0,
+      "0x51ff198",
+      "0xc001a0",
+      "0x14026008",
+      "0x100bb2a8"
+    ],
+    "siteRva": "0x3383a0",
+    "candidates": [
+      {
+        "ptr": "0x14026008",
+        "base": "0xa3ee98",
+        "offset": 4
+      }
+    ]
+  },
+  "stack": [
+    "0x6cc2c3",
+    "0x14026008",
+    "0x14026008",
+    "0x6f2f27"
+  ]
+}

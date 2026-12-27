@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "de6a1ef8db4d173bb02e08fd50d7f8bc8833ee086b28f0c6844708bec4a401c9",
+  "sourceMapSha256": "28db2918f63a51bab0108e6d07509e0d16a667fe1b166f592b7820b279002819",
   "totals": {
-    "blocks": 413501,
+    "blocks": 414059,
     "directEdgeGaps": 0,
-    "indirectSites": 30187,
+    "indirectSites": 30238,
     "traps": 10,
     "resumableCpuQueries": 449,
     "guardedSwitchesWithGaps": 0,
@@ -14,20 +14,20 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
-    "tablesWithGaps": 359,
-    "missingVirtualCandidates": 943,
+    "tablesWithGaps": 336,
+    "missingVirtualCandidates": 821,
     "unboundImports": 84,
     "unboundImportsWithSites": 53,
     "history": {
-      "reports": 103,
-      "targets": 101,
-      "mapped": 101
+      "reports": 104,
+      "targets": 102,
+      "mapped": 102
     },
     "switchPreflight": {},
     "virtualPreflight": {
       "inside-instruction": 8,
       "split-required": 1,
-      "review-table": 932,
+      "review-table": 810,
       "review-code": 1,
       "conflict": 1
     },
@@ -288,6 +288,13 @@
       "status": "mapped",
       "reports": [
         "particle-local-trace.json"
+      ]
+    },
+    {
+      "target": "0x007383A0",
+      "status": "mapped",
+      "reports": [
+        "passage-007383a0-stop-local.json"
       ]
     },
     {
@@ -748,7 +755,7 @@
       ]
     }
   ],
-  "wasmSha256": "969a3e8b149393ddc3e3220fb71def9ded369713d2d4a536ba811e4b48ea1382",
+  "wasmSha256": "7f225b1d11b3215175c4084ec83c59dc1acb1de76eba462f04eab0ea0f5f9a2c",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -813,6 +820,7 @@
     "c4a19152824a08c6ad4e7b129d9149e1d4117d0ca8a32899280e30dac4db76c5",
     "6e55de96e913db9d95401d7f621515604cf520da4e38732d72ecaa8a78a593ff",
     "e92590729e05b43b1a66c5e1259fec6cf71c78316f7beff12122037023097f8f",
+    "bb7ea311bee28929a33cdbace23df202eea5ba7eb9df00e40b11a76f4eaf662e",
     "3850fa15b40b83072fd5f5fb752c06a539b1c34dc440a09042795b2b7cbb8583",
     "8b52ad32ff44b70f19ebe87fc9801dcb4f512476814ad1a29e906d1a31766b83",
     "4276f6044f950eba84b41039443a44610f67def72a0fa2000b1bb5ad6918b63e",
