@@ -29,7 +29,7 @@ def execute(work, command, *, expect=None):
     return result.stdout
 
 
-def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90, restart=None, max_result_bytes=4096, visible=False, progress=None, autoplay=False, on_launch=None):
+def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90, restart=None, max_result_bytes=4096, visible=False, progress=None, autoplay=False, on_launch=None, cache_probe=None):
     # Streaming compilation avoids giant inline scripts and synchronous
     # WebAssembly.Module on Chrome's main thread. Only expose the chosen file.
     done=threading.Event()
@@ -93,7 +93,8 @@ await fetch("/result",{method:"POST",body:result});
                 length=len(body)
             self.send_response(200)
             self.send_header('Content-Type',mime)
-            self.send_header('Cache-Control','no-store')
+            cacheable=cache_probe is not None and (binary or self.path.startswith('/asset/'))
+            self.send_header('Cache-Control','private, max-age=3600' if cacheable else 'no-store')
             self.send_header('Cross-Origin-Resource-Policy','same-origin')
             self.send_header('Content-Length',str(length))
             self.end_headers()
@@ -102,6 +103,8 @@ await fetch("/result",{method:"POST",body:result});
                     shutil.copyfileobj(stream,self.wfile,256*1024)
             else:
                 self.wfile.write(body)
+            if cacheable:
+                cache_probe(self.path,length)
 
         def do_POST(self):
             n=int(self.headers.get('Content-Length','0'))
@@ -139,6 +142,7 @@ await fetch("/result",{method:"POST",body:result});
                     done.clear()
                 with subprocess.Popen([chrome,*([] if visible else ['--headless']),'--no-first-run','--disable-background-networking',
                         *(['--autoplay-policy=no-user-gesture-required'] if autoplay else []),
+                        *(['--disk-cache-size=1073741824'] if cache_probe is not None else []),
                         '--user-data-dir='+work+'/chrome',origin+'/'],stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL) as process:
                     try:

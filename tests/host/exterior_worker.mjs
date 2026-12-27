@@ -13,11 +13,12 @@ import {testPlugin} from './test_plugin.mjs';
 import {saveScene} from './save_scene.mjs';
 import '/vendor/d9wg.js';
 
-function gate(path,source,restart=false,cross=false,returns=0,memory) {
+function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false) {
   let waited=0;
   const snapshots=new Map();
-  const store='exterior-acceptance';
-  let firstScene,context;
+  // The warmed test replays the same gate from an independent save store.
+  const store=warm?'exterior-acceptance-warm':'exterior-acceptance';
+  let firstScene,context,sceneRun=0;
   const checks=[];
   const extension=returns?sewerReturns(returns):cross?crossWater():undefined;
   const detour=escapeWalk(path,true,false,()=>firstScene!==undefined,restart,extension),leg=detour.record;
@@ -58,7 +59,10 @@ function gate(path,source,restart=false,cross=false,returns=0,memory) {
         snapshots.get(frame).gpu=memory();
         checks.push(fetch('/progress',{method:'POST',body:'1 '+n+' 100 2'}));
       }
-      if (n>leg.hud && (!restart || n>100) && programs>1) firstScene??=n;
+      // A single multi-pass draw can still belong to the black loading
+      // fade. Require a run of world frames before starting the walk.
+      sceneRun=n>leg.hud && programs>1?sceneRun+1:0;
+      if (restart?n>100 && sceneRun>0:sceneRun>=3) firstScene??=n;
       return n===100 || n===firstScene+8 || n===firstScene+32 ||
         !!extension && n===firstScene+52 || !!returns && n===leg.crossing?.doors.at(-1)?.hud+40;
     },
@@ -117,7 +121,7 @@ async function run(graphics,device) {
   const source=assets(config.files),plugin=testPlugin();
   const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
   const result=await saveScene(instance.exports,{...config,restored:true,player:true,gate:true},
-    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart,config.cross,config.returns,memory));
+    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart,config.cross,config.returns,memory,config.warm));
   if (config.preview) {
     const rgba=await target.readTarget({texture:target.colorTexture(),width:640,height:480,mip:0});
     for (let i=0;i<rgba.length;i+=4) {
