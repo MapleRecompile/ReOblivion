@@ -174,6 +174,10 @@ const sewer=saveSewer || process.argv.includes('--sewer-walk')?
   (await import('./sewer_input.mjs')).sewerWalk(JSON.parse(process.env.REOBLIVION_SEWER_PATH),saveSewer):null;
 if (sewer && (!fromSanctum || amulet || fromSewer)) throw Error('sewer needs exit key checkpoint');
 if (sewer) build.sewer=sewer.record;
+const escapeWalk=process.argv.includes('--escape-walk')?
+  (await import('./escape_input.mjs')).escapeWalk(JSON.parse(process.env.REOBLIVION_ESCAPE_PATH)):null;
+if (escapeWalk && !fromSewer) throw Error('escape needs the ladder checkpoint');
+if (escapeWalk) build.escape=escapeWalk.record;
 const saveSanctum=process.argv.includes('--save-sanctum');
 const enterSanctum=saveSanctum || process.argv.includes('--enter-sanctum');
 const sanctum=enterSanctum || process.argv.includes('--sanctum-walk')?
@@ -238,7 +242,7 @@ if (dungeon) {
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
-  detour:sewer??amulet??sanctum??ambush??camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
+  detour:escapeWalk??sewer??amulet??sanctum??ambush??camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
   escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,fromSewer,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
