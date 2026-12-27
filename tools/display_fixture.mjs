@@ -1,6 +1,6 @@
 // Node diagnostic only. Check the allocation/retry protocol without a GPU.
 // Keep presentation opt-in so ordinary traces stop at the first Present.
-export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell,sceneSwaps,fromCavern=false,fromSubterrane=false,fromSanctum=false,fromSewer=false}={}) {
+export function mockDisplay({firstFrame=false,menu=false,world=false,replay=false,currentCell,sceneSwaps,fromCavern=false,fromSubterrane=false,fromSanctum=false,fromSewer=false,leavingSewer}={}) {
   let waiting=false,bytes;
   const surfaces=new WeakSet();
   let previousFog;
@@ -51,12 +51,17 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
       const cell=world && currentCell?.();
       // The Sanctum shares the Subterrane's RGB, but not its fog distances.
       const fog=cell===0x272f2?0x223129:cell===0x22288 || cell===0x22282?0x131c1c:cell===0x380bd?0x171814:cell===0x22ff6?0x181a15:0x121b1b;
-      const sourceFog=cell===0x272f2?(fromSewer?0x121b1b:0x131c1c):cell===0x22282 && fromSanctum?0x121b1b:cell===0x22288?(fromSubterrane?0x121b1b:0x171814):cell===0x380bd?(fromCavern?0x121b1b:0x181a15):cell===0x22ff6?0x121b1b:undefined;
+      // The exterior has weather-driven clears instead of an XCLL RGB.
+      // Only allow this during the scripted exit into Tamriel (11,20).
+      const travel=fromSewer && leavingSewer?.();
+      const outside=travel && cell===0x5e3d;
+      const sky=outside && Number.isInteger(color) && color>=0 && color<=0xffffff;
+      const sourceFog=outside?0x223129:cell===0x272f2?(fromSewer?0x121b1b:0x131c1c):cell===0x22282 && fromSanctum?0x121b1b:cell===0x22288?(fromSubterrane?0x121b1b:0x171814):cell===0x380bd?(fromCavern?0x121b1b:0x181a15):cell===0x22ff6?0x121b1b:undefined;
       if (world && offscreen && surfaces.has(offscreen.texture)) {
         const {layout}=offscreen.texture;
         // The previous scene can finish a depth-only clear after the cell
         // pointer switches. No color attachment is written by this call.
-        const depthOnly=flags===2 && (color===fog || (sourceFog!==undefined && color===sourceFog)) &&
+        const depthOnly=flags===2 && (sky || color===fog || (sourceFog!==undefined && color===sourceFog)) &&
           offscreen.width===640 && offscreen.height===480;
         const level=layout.levels[offscreen.mip];
         if (!level || level.w!==offscreen.width || level.h!==offscreen.height ||
@@ -71,7 +76,7 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
         // the first and third scene swaps, even after clearing the room RGB.
         const frame=fromSewer && sceneSwaps?.();
         const loading=cell===0x272f2 && frame>=1 && frame<=2 && color===0x15140b;
-        if (loading || color===fog || (sourceFog!==undefined && color===previousFog && color===sourceFog)) {
+        if (loading || sky || color===fog || (sourceFog!==undefined && color===previousFog && color===sourceFog)) {
           if (flags===1) previousFog=color;
           return 0;
         }

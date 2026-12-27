@@ -11,7 +11,7 @@ from tools.analyze.interior_path import interior_grid, route
 from tools.analyze.pe import REPORT, ROOT, require
 from tools.passage_cache import digest, dungeon_checkpoint
 from tools.trace_dungeon_restore import dungeon_restore, death_sound, RAT_DEATH
-from tools.trace_passage import gear_sound, number, reopen, run
+from tools.trace_passage import gear_sound, number, reopen, run, slots
 from tools.trace_sewer import activation
 from tools.image.source import open_source
 
@@ -91,8 +91,25 @@ def review(leg):
     return dict(opened=opened,callback=message['callback'],centers=centers)
 
 
-def check(saved,current,path,work):
-    report=dungeon_restore(saved,current,from_sanctum=True,from_key=True,from_sewer=True,escape=True)
+def gate_save(b):
+    leg=b['escape']
+    save=leg['save']
+    rows=save['samples']
+    before=b['passage']['samples'][0]
+    down=save['down']
+    require(leg['door']['up']<down and save['up']==down+2 and down+165<=leg['exit']['down'] and
+            [s['n']-down for s in rows]==[0,50,150] and
+            all(all(s[k]==before[k] for k in ('id','back','mq','cg','stages','items','sign','profession',
+                                              'key','amulet','active','next','completed')) and
+                s['kills']==leg['changes'][-1]['kills'] and
+                1004 in s['menus'] and not {1001,1007,1008,1009,1011}.intersection(s['menus']) and
+                math.dist(s['player'],[3735,2048,6892])<25 and math.dist(s['player'],rows[0]['player'])<8
+                for s in rows),'invalid sewer gate save')
+    return dict(down=down,up=down+2,state=rows[0],bytes=slots(b)[True],rotated=True)
+
+
+def check(saved,current,path,work,save=False):
+    report=dungeon_restore(saved,current,from_sanctum=True,from_key=True,from_sewer=True,escape=True,save_gate=save)
     b=current['build']
     leg=b['escape']
     report['walk']=tunnel_walk(leg,path)
@@ -105,25 +122,40 @@ def check(saved,current,path,work):
     report['effects']=dict(tunnel=gear_sound(audio,door+1,door+4,EXIT_PCM['tunnel']),
                            review=gear_sound(audio,gate-1,gate+3,EXIT_PCM['review'],channels=2))
     require(all(e.get('naturalEnd') for e in report['effects'].values()),'missing sewer sound completion')
-    report['reopened']=reopen(work,saved)
+    if save:
+        report['save']=gate_save(b)
+    report['reopened']=reopen(work,current if save else saved)
     return report
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-wasm',help='SHA-256 of the ladder checkpoint build')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--save-gate',action='store_true')
+    mode.add_argument('--from-gate',action='store_true')
+    parser.add_argument('--cache-checkpoint',action='store_true')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
-    path=escape_path(os.environ['REOBLIVION_IMAGE'])
+    require(not args.cache_checkpoint or args.save_gate,'cache requires --save-gate')
+    path=None if args.from_gate else escape_path(os.environ['REOBLIVION_IMAGE'])
+    folder=ROOT/'build/passage-cache'
     key=args.from_wasm or digest(ROOT/'build/post/oblivion.wasm')
     with TemporaryDirectory(prefix='reoblivion-escape-') as work:
-        saved=dungeon_checkpoint(ROOT/'build/passage-cache',work,key,sewer=True)
+        saved=dungeon_checkpoint(folder,work,key,sewer=not args.from_gate,gate=args.from_gate)
         current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_sanctum=True,
-                    from_key=True,from_sewer=True,escape=path)
-        report=check(saved,current,path,work)
+                    from_key=True,from_sewer=True,escape=path,save_gate=args.save_gate)
+        if args.from_gate:
+            report=dungeon_restore(saved,current,from_sanctum=True,from_key=True,from_sewer=True,from_gate=True)
+            report['reopened']=reopen(work,saved)
+        else:
+            report=check(saved,current,path,work,args.save_gate)
+        if args.cache_checkpoint:
+            dungeon_checkpoint(folder,work,current['build']['wasmSha256'],current,gate=True)
     if args.report:
-        (REPORT/'passage-escape-local.json').write_text(json.dumps(report,indent=2)+'\n')
+        suffix='-restore' if args.from_gate else '-save' if args.save_gate else ''
+        (REPORT/f'passage-escape{suffix}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
 
 

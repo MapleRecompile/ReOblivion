@@ -162,3 +162,23 @@ test('direct Sewers Continue allows the loading clear only during the first two 
   const walk=mockDisplay({world:true,currentCell:()=>cell,fromSanctum:true});
   assert.throws(()=>walk.target.clear(1,0x15140b,1,0),/unexpected frame/);
 });
+
+test('only the confirmed exterior destination accepts weather clears',()=>{
+  let cell=0x272f2,leaving=false;
+  const {target}=mockDisplay({world:true,fromSewer:true,currentCell:()=>cell,leavingSewer:()=>leaving});
+  const gpu=target.createRenderTexture({levels:[{w:640,h:480}],opaque:false});
+  const surface={texture:gpu.texture,mip:0,width:640,height:480,opaque:false};
+  target.clear(1,0x223129,1,0);
+  cell=0x5e3d;
+  assert.throws(()=>target.clear(2,0x223129,1,0,surface),/unexpected frame/);
+  leaving=true;
+  target.clear(2,0x223129,1,0,surface);
+  target.clear(6,0x223129,1,0);
+  target.clear(1,0x607599,1,0);
+  for (const args of [[1,0x1000000,1,0],[1,0x607599,0,0],[2,0x607599,1,0],
+                       [2,0x607599,1,0,{...surface,width:128}]])
+    assert.throws(()=>target.clear(...args),/unexpected frame/);
+  cell=0x5e3e;
+  assert.throws(()=>target.clear(1,0x607599,1,0),/unexpected frame/);
+  gpu.destroy();
+});

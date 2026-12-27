@@ -174,8 +174,11 @@ const sewer=saveSewer || process.argv.includes('--sewer-walk')?
   (await import('./sewer_input.mjs')).sewerWalk(JSON.parse(process.env.REOBLIVION_SEWER_PATH),saveSewer):null;
 if (sewer && (!fromSanctum || amulet || fromSewer)) throw Error('sewer needs exit key checkpoint');
 if (sewer) build.sewer=sewer.record;
-const escapeWalk=process.argv.includes('--escape-walk')?
-  (await import('./escape_input.mjs')).escapeWalk(JSON.parse(process.env.REOBLIVION_ESCAPE_PATH)):null;
+const leaveSewer=process.argv.includes('--leave-sewer');
+const saveGate=process.argv.includes('--save-gate');
+if (saveGate && leaveSewer) throw Error('save before leaving the sewer');
+const escapeWalk=leaveSewer || saveGate || process.argv.includes('--escape-walk')?
+  (await import('./escape_input.mjs')).escapeWalk(JSON.parse(process.env.REOBLIVION_ESCAPE_PATH),leaveSewer,saveGate):null;
 if (escapeWalk && !fromSewer) throw Error('escape needs the ladder checkpoint');
 if (escapeWalk) build.escape=escapeWalk.record;
 const saveSanctum=process.argv.includes('--save-sanctum');
@@ -299,7 +302,8 @@ if (forms || process.argv.includes('--mock-renderer')) {
     const player=readWord(0xad51d4),cell=player && readWord(player+0x40);
     return cell && readWord(cell+12);
   }:undefined;
-  const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell,sceneSwaps:()=>build.sceneSwaps,fromCavern,fromSubterrane,fromSanctum,fromSewer});
+  const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell,sceneSwaps:()=>build.sceneSwaps,
+    leavingSewer:()=>leaveSewer && !!escapeWalk.record.result,fromCavern,fromSubterrane,fromSanctum,fromSewer});
   if (forms) {
     build.testPlugin=plugin.name;
     build.presents=0;
@@ -330,6 +334,12 @@ if (forms || process.argv.includes('--mock-renderer')) {
         const sp=runtime.registers[4],rect=readWord(sp+12);
         build.firstDepthOnly??={site:readWord(sp),count:readWord(sp+8),flags,color,z,stencil,
           offscreen:!!surface,rect:rect?[0,4,8,12].map(i=>readWord(rect+i)):null};
+      }
+      if (leaveSewer && escapeWalk.record.result) {
+        const id=currentCell();
+        const item={id,flags,color,offscreen:!!surface,swap:build.sceneSwaps};
+        build.escape.lastClear=item;
+        if (id===0x5e3d && !surface && flags===1) build.escape.firstSky??=item;
       }
       const result=clear(...args);
       if (sewer && !surface && flags===1 && color===0x223129 && currentCell()===0x272f2) {

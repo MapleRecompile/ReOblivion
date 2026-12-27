@@ -676,3 +676,17 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tool
 ```
 
 四次回放都在操作隧道门两帧后播放 79,564 帧的单声道开门声。按键同帧另有偶发的短音效，不能用来确认开门。闸门弹出菜单对应 119,906 帧的双声道提示声。[Chrome 离线对照](../reports/tes4-1.0.228-cb6aa2fb/escape-audio-local.json)将左右声道分别与浏览器原生重采样比较，单声道居中时计入等功率声像增益。两段音效在 44.1 和 48 kHz 均没有缺失非零采样，最大绝对差小于 4×10⁻⁸。未测量设备输出或加载时实时回调的间隔。
+
+#### 闸门前快存与室外诊断
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.trace_escape --save-gate --cache-checkpoint --report
+.venv/bin/python -m tools.trace_escape --from-gate --report
+.venv/bin/python -m tools.trace_exterior --from-gate --report
+```
+
+- [第十三次快存](../reports/tes4-1.0.228-cb6aa2fb/passage-escape-save-local.json)在第 3,783 帧写入，等 165 帧再开闸门菜单。第十二次快存留作备份，第四次自动存档不变。[独立重启](../reports/tes4-1.0.228-cb6aa2fb/passage-escape-restore-local.json)读到 723,745 字节，位置最大偏差 1.40312 个游戏单位，控制恢复前后的角色和任务一致。
+- 读旧快存时给对应命令附加 `--from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b`。第十二、十三次回放样本均来自该构建。不会迁移或覆盖旧数据库。
+- 室外诊断从原菜单第四个按钮点击离开。0x4F6A10 将选择交给脚本，菜单消失后返回字节可能已重置。另查 MQ01 第 88 阶段和位置，验证角色到达 Tamriel 的 (11,20) 格、0x5E3D 区域并保留护符。加载中同时存在 1004 和 1007 菜单，不能仅凭 1004 判断恢复控制。
+- [切区记录](../reports/tes4-1.0.228-cb6aa2fb/passage-exterior-boundary-local.json)写明加载状态、未完成的取页需求与实际停点。遇到停点时诊断命令仍以非零返回。命令不加 `--from-gate` 会从第十二次 F5 重走整段。

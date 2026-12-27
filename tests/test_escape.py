@@ -55,3 +55,41 @@ class Escape(unittest.TestCase):
         leg['changes'][-1]['passive']=2
         with self.assertRaises(ValueError):
             encounters(dict(escape=leg))
+
+    def test_gate_save_precedes_review_and_follows_combat(self):
+        from tools.trace_escape import gate_save
+        from tools.passage_cache import dungeon_slot
+        self.assertEqual(dungeon_slot(gate=True,sewer=True),('gate','escape',13))
+        row=dict(id=0x272f2,back=0x28f3e,menus=[1004],key=dict(count=0),mq=84,cg=88,sign=0x1fd91,
+                 profession=2098,next=20,active=0x1e724,completed=[10,20],amulet=dict(count=1),
+                 items=[],stages=[84],kills=18,player=[3735,2048,6892])
+        b=dict(passage=dict(samples=[dict(row,kills=17)]),saveStats=dict(writers=0),
+               slots=[dict(quick=True,bytes=10),dict(quick=False,bytes=20)],
+               escape=dict(door=dict(up=2050),exit=dict(down=3665),changes=[dict(kills=18)],
+                           save=dict(down=3500,up=3502,samples=[dict(row,n=n) for n in (3500,3550,3650)])))
+        self.assertEqual(gate_save(b)['bytes'],10)
+        for k,v in [('kills',17),('player',[3735,2048,6542]),('menus',[1004,1001]),('mq',88)]:
+            changed=deepcopy(b)
+            changed['escape']['save']['samples'][2][k]=v
+            with self.subTest(k=k),self.assertRaises(ValueError):
+                gate_save(changed)
+        b['escape']['exit']['down']=3650
+        with self.assertRaises(ValueError):
+            gate_save(b)
+
+    def test_exit_click_requires_button_seven_and_menu_close(self):
+        from tools.trace_exterior import selection
+        _,leg=walk()
+        for b in leg['message']['buttons']:
+            b.update(hover=b['i']==7,focus=int(b['i']==7))
+        leg['message']['cursor']=[320,240]
+        leg.update(click=710,result=dict(n=740,button=255))
+        leg['changes'].append(dict(leg['changes'][-1],n=740,menus=[1004]))
+        self.assertEqual(selection(leg)['button'],7)
+        leg['message']['cursor']=[320,200]
+        with self.assertRaises(ValueError):
+            selection(leg)
+        leg['message']['cursor']=[320,240]
+        leg['changes'].pop()
+        with self.assertRaises(ValueError):
+            selection(leg)

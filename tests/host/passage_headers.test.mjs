@@ -169,3 +169,12 @@ test('Sewers F5 follows the last Sanctum quicksave without rotating autosave',()
   files['quicksave.bak']=save(15,'Sewers');
   assert.throws(check,/location/);
 });
+
+test('gate F5 at the sewer exit keeps both quicksaves in Sewers',()=>{
+  const files={'autosave.bak':save(8,'Natural Caverns'),'autosave.ess':save(14,'The Sanctum'),
+    'quicksave.bak':save(16,'Sewers'),'quicksave.ess':save(17,'Sewers')};
+  const check=()=>passageHeaders(files,plan,13,4);
+  assert.equal(check().verifiedHeaders,4);
+  files['quicksave.bak']=save(15,'The Sanctum');
+  assert.throws(check,/location/);
+});

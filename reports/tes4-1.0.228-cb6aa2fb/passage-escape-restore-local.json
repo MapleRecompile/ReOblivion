@@ -1,0 +1,126 @@
+{
+  "mode": "Node, simulated display, Sewers Continue, 1.0.228",
+  "sourceWasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "wasmSha256": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "quicksaveReadBytes": 723745,
+  "unchangedFiles": 4,
+  "sampledFrames": 100,
+  "maxPositionDelta": 1.40312,
+  "state": {
+    "n": 100,
+    "id": "0x272f2",
+    "back": "0x28f3e",
+    "player": [
+      3736.3076171875,
+      2045.257568359375,
+      6891.2783203125
+    ],
+    "mq": 84,
+    "cg": 88,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1022,
+      1023,
+      1046
+    ],
+    "profession": 2098,
+    "key": {
+      "id": "0x1e702",
+      "count": 0,
+      "equipped": false
+    },
+    "amulet": {
+      "id": "0x250a0",
+      "count": 1,
+      "equipped": false
+    },
+    "next": 20,
+    "completed": [
+      10,
+      20
+    ],
+    "active": "0x1e724",
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      36,
+      52,
+      60,
+      62,
+      72,
+      73,
+      76,
+      80,
+      82,
+      84
+    ],
+    "kills": 18,
+    "sign": "0x1fd91",
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 0,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": 37648,
+        "count": 1,
+        "equipped": false
+      }
+    ]
+  },
+  "audibleLoopStarts": 2,
+  "musicPackets": 17,
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 1959,
+    "samplePages": 1,
+    "peakPages": 1,
+    "peakAt": 55,
+    "peak60Pages": 1,
+    "peak60Start": 1,
+    "zeroDemandIntervals": 99
+  },
+  "reopened": {
+    "revisions": [
+      4,
+      13
+    ],
+    "verifiedFiles": 4,
+    "visibleSlots": 2,
+    "bytes": 2863976,
+    "headers": {
+      "verifiedHeaders": 4,
+      "characterAndLevel": true,
+      "location": true,
+      "masters": 2,
+      "gameClockAdvanced": true,
+      "elapsedTicksAdvanced": true
+    }
+  }
+}

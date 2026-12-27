@@ -44,11 +44,13 @@ def paired_rotations(before,b,swap,mid,save):
 
 def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False,
                     save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False,save_chest=False,from_chest=False,camp=False,subterrane=False,save_subterrane=False,from_subterrane=False,ambush=False,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=False,enter_sanctum=False,
-                    save_sanctum=False,from_sanctum=False,amulet=False,defend=False,choose_class=False,exit_key=False,from_key=False,sewer=False,save_sewer=False,from_sewer=False,escape=False):
+                    save_sanctum=False,from_sanctum=False,amulet=False,defend=False,choose_class=False,exit_key=False,from_key=False,sewer=False,save_sewer=False,from_sewer=False,escape=False,save_gate=False,from_gate=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
             number(b['quest']['activeForm'])==(0x1e724 if from_key else 0x1e723),'dungeon Continue incomplete')
+    require(not save_gate or escape and not from_gate,'missing gate approach')
+    require(not from_gate or from_sewer,'gate requires Sewers')
     require(not escape or from_sewer,'escape requires ladder checkpoint')
     require(not from_sewer or from_key and not sewer,'invalid sewer restore')
     require(not save_sewer or sewer,'missing sewer route')
@@ -87,10 +89,16 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     require(not from_cavern or not (magic or zombie or hall or save_hall or from_hall or cavern),
             'invalid cavern restore mode')
     _,part,step=dungeon_slot(hall=from_hall,cavern=from_cavern,tripwire=from_tripwire,chest=from_chest,
-                             subterrane=from_subterrane,sign=from_sign,sanctum=from_sanctum,exit_key=from_key,sewer=from_sewer)
+                             subterrane=from_subterrane,sign=from_sign,sanctum=from_sanctum,exit_key=from_key,sewer=from_sewer,gate=from_gate)
     revision=[autosave_at(step),step]
     require((not save_tripwire or tripwire) and (not tripwire or sneak),'wrong patrol checkpoint')
-    if save_sewer:
+    if save_gate:
+        save=b['escape'].get('save')
+        require(save and 100<save['down']<=6050 and b['passage']['polls']==2 and
+                b['saveProbe']==dict(before=[4,12],after=[4,13],recovered=0) and
+                b['saveStats']['files']==4,'missing gate save')
+        read=verify_rotation(before,b,b['quest']['controlsAt']+save['down'],quick=True)
+    elif save_sewer:
         require(b['passage']['polls']==2 and b['saveProbe']==dict(before=[4,11],after=[4,12],recovered=0)
                 and b['saveStats']['files']==4 and b['sewer'].get('save',{}).get('down')==2450,
                 'missing sewer save')

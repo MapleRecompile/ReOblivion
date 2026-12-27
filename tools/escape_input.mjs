@@ -1,3 +1,4 @@
+import {dungeonState} from './dungeon_input.mjs';
 import {activationTarget,trait} from './inventory_input.mjs';
 import {tileCenter} from './dialogue_input.mjs';
 import {acquiredItem,cellReference,completedStages,doorOpenBit} from './player_items.mjs';
@@ -5,7 +6,7 @@ import {acquiredItem,cellReference,completedStages,doorOpenBit} from './player_i
 // The passive rat on the final walkway is deliberately excluded.
 const foes=[0x666a7,0x66a04,0x66a03,0x66a02];
 
-function exitMessage(rt,n,record) {
+function exitMessage(rt,n,record,leave) {
   const word=p=>rt.view.getUint32(p,true);
   const root=word(word(0xabee6c)),menu=word(root+0x44);
   if (!root || word(menu)!==0xa2952c || word(menu+4)!==root || word(menu+32)!==1001) return;
@@ -16,9 +17,20 @@ function exitMessage(rt,n,record) {
       buttons.push({i,center:tileCenter(rt.view,tile),hover:word(manager+0x98)===tile,focus:trait(rt.view,tile,0xfdd)});
   }
   record.message={n,buttons,callback:word(menu+0x5c),cursor:[44,52].map(i=>rt.view.getFloat32(manager+i,true))};
+  if (!leave || record.message.callback!==0x4f6a10 || buttons.map(b=>b.i).join()!=='4,5,6,7') return;
+  const button=buttons[3],tile=word(menu+0x40);
+  if (trait(rt.view,tile,0xfa8)!==7) return;
+  if (button.hover && button.focus===1) {
+    record.click=n;
+    rt.receiveInput({type:'mousedown',button:0});
+  } else {
+    const [cx,cy]=record.message.cursor,[a,b]=button.center;
+    if (cx>=0 && cx<=640 && cy>=0 && cy<=480)
+      rt.receiveInput({type:'mousemove',dx:Math.round(a-cx),dy:Math.round(b-cy)});
+  }
 }
 
-export function escapeWalk(path) {
+export function escapeWalk(path,leave=false,save=false) {
   if (path.length!==61 || path[0][0]!==129 || path[43][0]!==35 || path.at(-1)[0]!==0 ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('invalid sewer grid');
   const duration=6500;
@@ -33,6 +45,10 @@ export function escapeWalk(path) {
       walking=down;
       record.keys.push([n,down]);
       send({type:down?'keydown':'keyup',code:'KeyW'});
+    }
+    if (n===record.save?.down+2) {
+      record.save.up=n;
+      send({type:'keyup',code:'F5'});
     }
     const action=record.exit??record.door;
     if (n===action?.down+2) {
@@ -59,7 +75,12 @@ export function escapeWalk(path) {
     const target=live?activationTarget(rt):0;
     if (n%10===0) record.trail.push({n,id,x,y,z,yaw,pitch,target:target && word(target+12),
       actors:actors.map(r=>r && [r.a,r.b,r.c].map(Math.round))});
-    if (record.exit && menus.includes(1001) && n>record.exit.down+15 && n%5===0) exitMessage(rt,n,record);
+    if (save && record.save && [50,150].includes(n-record.save.down))
+      record.save.samples.push(dungeonState(rt,n,{x,y,z,main,mq,cg,menus},false,false,false,true));
+    if (n===record.click+3) send({type:'mouseup',button:0});
+    if (record.click && !menus.includes(1001)) record.result??={n,button:rt.guest[0xab5904]};
+    if (live && record.exit && !record.click && menus.includes(1001) && n>record.exit.down+15 && n%5===0)
+      exitMessage(rt,n,record,leave && cg===88 && mq===84 && state.amulet.count===1);
     if (!live || state.playerState || record.exit || n>=duration-50 ||
         menus.some(i=>[1001,1008,1009,1011].includes(i))) return walk(false);
     if (n%3) return;
@@ -83,6 +104,15 @@ export function escapeWalk(path) {
       const range=Math.hypot(a-x,b-y);
       if (range<140 && target===ref) {
         walk(false);
+        if (exit && save) {
+          if (!record.save) {
+            if (cg!==88 || mq!==84 || !record.door || !state.open || n>duration-450) return;
+            const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus},false,false,false,true);
+            record.save={down:n,samples:[sample]};
+            send({type:'keydown',code:'F5'});
+          }
+          if (n<record.save.down+165) return;
+        }
         record[exit?'exit':'door']={down:n,id:word(ref+12),x,y,z,range,space:[]};
         send({type:'keydown',code:'Space'});
         return;

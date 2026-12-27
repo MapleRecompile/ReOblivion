@@ -36,7 +36,7 @@ function header(bytes,masters,place) {
 // from one table, including consecutive saves taken in the same cell.
 const quickLocations=[null,'Imperial Prison','Imperial Prison',
   'Imperial Substructure','Imperial Substructure','Natural Caverns','Natural Caverns',
-  'Natural Caverns','Imperial Subterrane','Imperial Subterrane','The Sanctum','The Sanctum','Sewers'];
+  'Natural Caverns','Imperial Subterrane','Imperial Subterrane','The Sanctum','The Sanctum','Sewers','Sewers'];
 
 export function passageHeaders(files,plan,quick=files['quicksave.bak']?2:1,auto=quick>=11?4:quick>=6?3:2) {
   requireField(Number.isInteger(quick) && quick>0 && quick<quickLocations.length &&
