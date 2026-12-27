@@ -50,13 +50,16 @@ def write_tables(build,resume,folder):
     return path
 
 
-def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False):
+def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage']
+    require(not breach or restore_gear,'breach walk requires restored gear')
     if restore_gear:
         require(resume and not save_gear,'invalid restore mode')
         cmd.extend(['--trace-continue','--restore-gear'])
+        if breach:
+            cmd.append('--walk-breach')
     elif resume:
         cmd.extend(['--trace-continue','--walk-passage'])
         if follow:
@@ -368,8 +371,11 @@ def gear_sound(audio,start,end,signature):
     stop=next((e for e in audio[i+1:] if e['id']==play['id']),None)
     require(stop and stop['type'] in ('stop','dispose') and stop.get('remainingFrames')==0 and
             stop['n']>=play['n'],'interrupted gear effect')
-    return {k:number(play[k]) for k in ('n','frames','active','peak','offset')}|dict(
+    result={k:number(play[k]) for k in ('n','frames','active','peak','offset')}|dict(
         endedAt=stop['n'],remainingFrames=stop['remainingFrames'])
+    if 'ms' in play:
+        result['elapsedMs']=round(stop['ms']-play['ms'],2)
+    return result
 
 
 def gear_summary(b):
@@ -418,7 +424,7 @@ def gear_audio(b,gear):
                 bladeUp=gear_sound(gate['audio'],gear['equipInput'],gear['returnedToHUD'],(21377,20802,32768)))
 
 
-def gear_restore(second,third):
+def gear_restore(second,third,breach=False):
     """Compare actual guest inventories after another independent Continue."""
     before,after=second['build'],third['build']
     require(third['stop']['reason']=='player route collected' and
@@ -467,7 +473,7 @@ def gear_restore(second,third):
         require(delta<2,'gear position mismatch')
         deltas.append(delta)
     stage=phase(after)
-    require(stage['sampledFrames']==100,'incomplete restored HUD interval')
+    require(stage['sampledFrames']==(850 if breach else 100),'incomplete restored HUD interval')
     return dict(savedAt=checkpoint['down'],rotationSwap=before['saveRotation'][1]['swap'],
                 quicksaveReadBytes=read,playerWeapons=len(expected),equipped=f'0x{form:08X}',
                 cg=original['cg'],uninterruptedFinalStage=saved[-1]['cg'],

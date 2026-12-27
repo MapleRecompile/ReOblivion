@@ -41,9 +41,9 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach}={}) {
   const resumed=passage && !dialogue;
-  const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record):null;
+  const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -52,10 +52,11 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
   let elapsed=0,door,prisoner,marker,tutorial,main;
   const back={polls:0};
   // This route and its menu/quest addresses target 1.0.228 only.
-  const soundProfile={lateVoiceReturnVA:0x6962ae,traceEnds:!!walk?.route.follow,emit(event) {
+  const soundProfile={lateVoiceReturnVA:0x6962ae,traceEnds:!!walk?.route.follow || !!breach,emit(event) {
     const {type,id,channels,bits,rate,frequency,volume,loop,offset,pcm}=event;
     if (type==='update') {send?.(event);return;}
     const row={n:elapsed,type,id};
+    if (breach) row.ms=performance.now();
     if (event.remainingFrames!==undefined) row.remainingFrames=event.remainingFrames;
     if (pcm) {
       let peak=0,active=0;
@@ -83,7 +84,8 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
         view.getUint32(r.esp+8,true)!==256) return;
     const keyboard=view.getUint32(r.esp+12,true);
     if (guest[keyboard+17]&128) {
-      if (walk) walk.observe();
+      if (breach) breach.observe();
+      else if (walk) walk.observe();
       else keys.push(elapsed);
     }
     if (guest[keyboard+31]&128) back.polls++;
@@ -137,6 +139,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       walk?.present(rt,n,{x,y,z,yaw,menus},party.at(-1));
       const live=walk?.loot?.present(rt,n,{cg,mq,main,x,y,z,yaw,pitch,menus,cursor},walk.combat.record);
       walk?.gear?.present(rt,n,{menus,main,cursor},walk.loot.record);
+      breach?.present(rt,n,{x,y,z,yaw,pitch,menus,cg,mq});
       gearCheck?.present(rt,n,{cg,mq,main,x,y,z,menus},walk?.gear?.record.hud);
       walk?.combat?.present(rt,n,{cg,mq,x,y,z,yaw,menus,cursor},live?{rats:live}:party.at(-1),!!walk.loot);
       return;

@@ -132,9 +132,12 @@ if ((saveGear && !walk?.gear) || (restoreGear && (!passage || !resume || walk)))
   throw Error('expected --save-gear with --pit-gear or --restore-gear with passive Continue');
 const gearCheck=saveGear || restoreGear?(await import('./gear_checkpoint.mjs')).gearCheckpoint(restoreGear):null;
 if (gearCheck) build.gearCheck=gearCheck.record;
+const breach=process.argv.includes('--walk-breach')?(await import('./breach_input.mjs')).breachWalk():null;
+if (breach && !restoreGear) throw Error('--walk-breach requires --restore-gear');
+if (breach) build.breach=breach.record;
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
-  escort,retreat,dialogue,passage,walk,gearCheck,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  escort,retreat,dialogue,passage,walk,gearCheck,breach,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
