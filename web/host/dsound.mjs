@@ -148,7 +148,7 @@ const sourceSlots=[['GetAllParameters',2],['GetConeAngles',3],['GetConeOrientati
   ['SetConeOrientation',5],['SetConeOutsideVolume',3],['SetMaxDistance',3],
   ['SetMinDistance',3],['SetMode',3],['SetPosition',5],['SetVelocity',5]];
 
-function secondary(com,{reserve,now=()=>performance.now(),emit},device,ear,voices,desc,out,flags,frame) {
+function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA},device,ear,voices,desc,out,flags,frame) {
   const {get,put,span,view,guest}=com;
   const bytes=get(desc+8),fmt=get(desc+16);
   if (!span(fmt,16,frame) || bytes<4 || bytes>0xfffffff || (flags&0x50)===0x50) return invalid;
@@ -165,9 +165,9 @@ function secondary(com,{reserve,now=()=>performance.now(),emit},device,ear,voice
   const params={Position:[0,0,0],Velocity:[0,0,0],MinDistance:[1],MaxDistance:[1e9],Mode:[0]};
   const deferred=new Map();
   const controls={Volume:0,Pan:0,Frequency:rate};
-  let locked,playing=false,loop=false,stamp=0,index=0,positionOrigin;
+  let locked,playing=false,loop=false,stamp=0,index=0,positionOrigin,started=false;
   function rememberPosition(method,frame) {
-    if (emit) positionOrigin={method,returnVA:frame?.start?get(frame.start):undefined};
+    if (emit || lateVoiceReturnVA) positionOrigin={method,returnVA:frame?.start?get(frame.start):undefined};
   }
   function advance() {
     if (!playing) return;
@@ -235,10 +235,17 @@ function secondary(com,{reserve,now=()=>performance.now(),emit},device,ear,voice
       loop=!!c;
       if (playing) update();
       else {
-        playing=true;
+        // Opt-in for the game's late-start compensation only. Keep the
+        // DirectSound cursor and Web Audio on the same timeline.
+        const restore=!started && !loop && lateVoiceReturnVA && channels===1 &&
+          bits===16 && rate===44100 && frames%1152===0 && index>=126*44 && index%44===0 &&
+          positionOrigin?.method==='SetCurrentPosition' && positionOrigin.returnVA===lateVoiceReturnVA;
+        const restoredFrames=restore?index:0;
+        if (restore) index=0;
+        started=playing=true;
         stamp=now();
         emit?.({type:'play',...settings(),channels,rate,bits,offset:Math.floor(index),
-          ...(index>=1?{positionOrigin}:{}),pcm:guest.slice(base,base+bytes)});
+          ...(restoredFrames?{positionOrigin,restoredFrames}:index>=1?{positionOrigin}:{}),pcm:guest.slice(base,base+bytes)});
       }
       return 0;
     }

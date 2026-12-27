@@ -91,5 +91,179 @@
         "skippedPeak": 19081
       }
     ]
+  },
+  "after": {
+    "sceneSwaps": 2624,
+    "stop": "player route collected",
+    "stages": [
+      6,
+      9,
+      10,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "plays": 363,
+    "loopSeeks": 51,
+    "voiceSeeks": [
+      {
+        "n": 99,
+        "frames": 658944,
+        "requested": 17864,
+        "offset": 0,
+        "returnVA": "0x6962ae"
+      },
+      {
+        "n": 729,
+        "frames": 274176,
+        "requested": 11088,
+        "offset": 0,
+        "returnVA": "0x6962ae"
+      },
+      {
+        "n": 829,
+        "frames": 100224,
+        "requested": 5940,
+        "offset": 0,
+        "returnVA": "0x6962ae"
+      },
+      {
+        "n": 889,
+        "frames": 139392,
+        "requested": 7436,
+        "offset": 0,
+        "returnVA": "0x6962ae"
+      },
+      {
+        "n": 1109,
+        "frames": 195840,
+        "requested": 13464,
+        "offset": 0,
+        "returnVA": "0x6962ae"
+      },
+      {
+        "n": 1469,
+        "frames": 108288,
+        "requested": 13288,
+        "offset": 0,
+        "returnVA": "0x6962ae"
+      },
+      {
+        "n": 1589,
+        "frames": 96768,
+        "requested": 6820,
+        "offset": 0,
+        "returnVA": "0x6962ae"
+      },
+      {
+        "n": 1699,
+        "frames": 182016,
+        "requested": 12012,
+        "offset": 0,
+        "returnVA": "0x6962ae"
+      },
+      {
+        "n": 1769,
+        "frames": 217728,
+        "requested": 14036,
+        "offset": 0,
+        "returnVA": "0x6962ae"
+      },
+      {
+        "n": 1859,
+        "frames": 357120,
+        "requested": 9064,
+        "offset": 0,
+        "returnVA": "0x6962ae"
+      },
+      {
+        "n": 2199,
+        "frames": 172800,
+        "requested": 6116,
+        "offset": 0,
+        "returnVA": "0x6962ae"
+      }
+    ],
+    "resumes": [
+      {
+        "n": 2390,
+        "frames": 36590,
+        "requested": 36198,
+        "offset": 36198,
+        "returnVA": "0x69d94d",
+        "skippedActive": 35199,
+        "skippedPeak": 28653
+      },
+      {
+        "n": 2390,
+        "frames": 41809,
+        "requested": 19284,
+        "offset": 19284,
+        "returnVA": "0x69d94d",
+        "skippedActive": 19249,
+        "skippedPeak": 14914
+      }
+    ],
+    "replyClips": [
+      {
+        "n": 1639,
+        "frames": 156672,
+        "offset": 0,
+        "restoredFrames": 0
+      },
+      {
+        "n": 1699,
+        "frames": 182016,
+        "offset": 0,
+        "restoredFrames": 12012
+      },
+      {
+        "n": 1769,
+        "frames": 217728,
+        "offset": 0,
+        "restoredFrames": 14036
+      },
+      {
+        "n": 1859,
+        "frames": 357120,
+        "offset": 0,
+        "restoredFrames": 9064
+      },
+      {
+        "n": 1986,
+        "frames": 239616,
+        "offset": 0,
+        "restoredFrames": 0
+      },
+      {
+        "n": 2079,
+        "frames": 172800,
+        "offset": 0,
+        "restoredFrames": 0
+      },
+      {
+        "n": 2147,
+        "frames": 146304,
+        "offset": 0,
+        "restoredFrames": 0
+      },
+      {
+        "n": 2199,
+        "frames": 172800,
+        "offset": 0,
+        "restoredFrames": 6116
+      },
+      {
+        "n": 2278,
+        "frames": 311040,
+        "offset": 0,
+        "restoredFrames": 0
+      }
+    ]
   }
 }

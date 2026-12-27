@@ -48,7 +48,8 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue}={}
   const actors=[[0x32a15,0x2349f],[0x32a16,0x23f2b],[0x32a17,0x23f2a],[0x32a18,0x23f2e]];
   let elapsed=0,door,prisoner,marker,tutorial,main;
   const back={polls:0};
-  const soundProfile={emit(event) {
+  // This route and its menu/quest addresses target 1.0.228 only.
+  const soundProfile={lateVoiceReturnVA:0x6962ae,emit(event) {
     const {type,id,channels,bits,rate,frequency,volume,loop,offset,pcm}=event;
     if (type==='update') {send?.(event);return;}
     const row={n:elapsed,type,id};
@@ -67,6 +68,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue}={}
         }
       }
       Object.assign(row,{channels,bits,rate,frequency,volume,loop,offset,frames:samples.length/channels,peak,active});
+      if (event.restoredFrames) Object.assign(row,{restoredFrames:event.restoredFrames,positionOrigin:event.positionOrigin});
       if (offset) Object.assign(row,{skippedPeak,skippedActive,positionOrigin:event.positionOrigin});
     }
     audio.push(row);

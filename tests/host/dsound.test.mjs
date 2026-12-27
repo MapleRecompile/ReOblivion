@@ -53,12 +53,12 @@ test('sound caps, primary volume, deferred listener and shared COM lifetime',()=
   assert.deepEqual(api.stats(),[]);
 });
 
-function fixture() {
+function fixture({size=2000,lateVoiceReturnVA}={}) {
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
   const api=guestCom(new Uint8Array(0x90000),layout),events=[];
   let ms=0,released=0;
-  const ds=directSound(api,new Map(),{now:()=>ms,emit:e=>events.push(e),
-    reserve:bytes=>bytes===2000?{ptr:0x18000,dispose(){released++;}}:undefined});
+  const ds=directSound(api,new Map(),{now:()=>ms,emit:e=>events.push(e),lateVoiceReturnVA,
+    reserve:bytes=>bytes===size?{ptr:0x18000,dispose(){released++;}}:undefined});
   const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[api.provider]);
   api.bind(table);
   const {get,put,view}=api,out=0x10000,desc=0x11000,fmt=0x12000;
@@ -70,7 +70,7 @@ function fixture() {
   };
   ds.provider.call('#11',[0,out,0]);
   const dev=get(out);
-  put(desc,36);put(desc+4,0x200b0);put(desc+8,2000);put(desc+16,fmt);
+  put(desc,36);put(desc+4,0x200b0);put(desc+8,size);put(desc+16,fmt);
   put(fmt,0x10001);put(fmt+4,10000);put(fmt+8,20000);put(fmt+12,0x100002);
   return {...api,view,out,desc,dev,fmt,call,events,advance:t=>ms+=t,released:()=>released};
 }
@@ -202,4 +202,32 @@ test('a pre-play position comes from the validated guest call frame and is not r
   assert.equal(play(),0);
   assert.equal(events.at(-1).offset,0);
   assert.equal(events.at(-1).positionOrigin,undefined);
+});
+
+test('1.0.228 restores only a late first mono speech start and keeps the guest cursor aligned',()=>{
+  const site=0x6962ae;
+  for (const [caller,loop,enabled,offset,expected] of [
+    [site,0,true,5544,0],[site,0,true,5500,5500],[site,0,true,5555,5555],
+    [site,1,true,7040,7040],
+    [site,0,false,7040,7040],[0x69d883,0,true,7040,7040]
+  ]) {
+    const {call,dev,out,desc,fmt,events,get,put,advance}=fixture({size:1152*24,lateVoiceReturnVA:enabled?site:undefined});
+    put(fmt+4,44100);put(fmt+8,88200);
+    assert.equal(call(dev,3,desc,out,0),0);
+    const id=get(out);
+    put(0x14000,caller);
+    const play=()=>{
+      assert.equal(call(id,13,offset*2),0);
+      assert.equal(call(id,12,0,0,loop),0);
+      return events.at(-1);
+    };
+    const event=play();
+    assert.equal(event.offset,expected);
+    assert.equal(event.restoredFrames,expected?undefined:offset);
+    advance(10);
+    assert.equal(call(id,4,out,0),0);
+    assert.equal(get(out),2*(expected+441));
+    assert.equal(call(id,18),0);
+    assert.equal(play().offset,offset);
+  }
 });

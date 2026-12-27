@@ -150,9 +150,9 @@ export function checkDialogue(events,stages,party,audio) {
       Number(e.active)>(Number(e.offset)?Number(e.skippedActive):0) && e.peak>0);
     if (!plays.length) throw Error('silent emperor reply');
     replies.push({click:click.n,response:response.n,until:end.n,
-      clips:plays.map(({n,frames,offset,peak,skippedActive,skippedPeak,positionOrigin})=>({
+      clips:plays.map(({n,frames,offset,peak,skippedActive,skippedPeak,positionOrigin,restoredFrames})=>({
         n,frames:Number(frames),offset:Number(offset),peak,
-        ...(Number(offset)?{skippedActive,skippedPeak,positionOrigin}:{})
+        ...(restoredFrames?{restoredFrames,positionOrigin}:Number(offset)?{skippedActive,skippedPeak,positionOrigin}:{})
       }))});
     start=click.n;
   }
