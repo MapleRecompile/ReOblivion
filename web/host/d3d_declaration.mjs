@@ -75,7 +75,10 @@ export function declarationFactory(com,{limits={}}={}) {
           if (bytes[4]===2 && bytes[6]===0) fvf=2;
           if (bytes[4]===3 && bytes[6]===9) fvf=4;
         }
-        return expose(device,{bytes,layout,fvf},out);
+        const elements=[];
+        for (let j=p;j<at;j+=8)
+          elements.push([view.getUint16(j,true),view.getUint16(j+2,true),...guest.subarray(j+4,j+8)]);
+        return expose(device,{bytes,layout,fvf,elements},out);
       }
       const offset=view.getUint16(at+2,true),format=guest[at+4];
       if (offset%4 || format===17) return failed;
@@ -97,5 +100,5 @@ export function declarationFactory(com,{limits={}}={}) {
     return 0;
   }
   return {create,bind,setFVF,read:(device,out,frame)=>span(out,4,frame)?expose(device,current,out):invalid,
-    snapshot:()=>current?.bytes.slice(),fvf:()=>current?.fvf??0,layout:()=>current?.layout??0};
+    elements:()=>current?.elements,snapshot:()=>current?.bytes.slice(),fvf:()=>current?.fvf??0,layout:()=>current?.layout??0};
 }

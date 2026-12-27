@@ -18,23 +18,49 @@ export function normalMatrix(m) {
   return n.every(Number.isFinite)?n:null;
 }
 
-export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args) {
+export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,program) {
   const [primitive,rawBase,min,count,start,primitives]=args,base=rawBase|0;
   if (!count || !primitives || primitives>0xfffff) return invalid;
   const colored=fvf===0x152,normalOnly=fvf===0x112,strip=primitive===5;
-  if ((!strip && primitive!==4) || (!colored && !normalOnly && fvf!==0x102)) return unsupported('topology or layout');
+  if (program?(!strip || program.elements.some(e=>e[0]!==0)):
+      ((!strip && primitive!==4) || (!colored && !normalOnly && fvf!==0x102))) return unsupported('topology or layout');
   if (!depth) return unsupported('attachments');
   const vertices=buffers.binding(0),indices=buffers.binding(-1);
   if (!vertices || !indices) return invalid;
   const {offset,stride,buffer:vb}=vertices,ib=indices.buffer;
   const indexSize=ib.format===101?2:4;
-  if (stride!==(colored?36:normalOnly?32:20) || offset%4) return unsupported('stride or offset');
+  if ((program?(!stride || stride%4):stride!==(colored?36:normalOnly?32:20)) || offset%4) return unsupported('stride or offset');
   if (min+count>0x100000000 || base+min<0 || offset+(base+min+count)*stride>vb.size ||
       (start+(strip?primitives+2:primitives*3))*indexSize>ib.size || vb.lock || ib.lock) return invalid;
   // WebGPU reserves the largest strip index as restart. D3D9 permits
   // it as a vertex, so exclude ranges that could reference that value.
   if (strip && min+count>=2**(indexSize*8)) return unsupported('strip restart index');
   const {render,stage,sampler,material,lights}=state.drawState();
+  if (program) {
+    if (render.get(7)!==1 || render.get(8)!==3 || render.get(9)!==2 || render.get(23)!==4 ||
+        [15,28,52,152,175,194,195,206].some(k=>render.get(k)) || render.get(27))
+      return unsupported('programmable render state');
+    const images=[];
+    for (const s of program.ps.result.reflection.samplers) {
+      const read=id=>sampler.get(64*s.index+id);
+      const address=v=>[null,'repeat','mirror-repeat','clamp-to-edge'][v];
+      const u=address(read(1)),v=address(read(2)),mip=read(7);
+      if (!u || !v || ![1,2].includes(read(5)) || ![1,2].includes(read(6)) ||
+          mip>2 || read(8) || read(9) || read(11)) return unsupported('programmable sampler '+s.index);
+      const image=textures.sample(s.index);
+      if (!image || image.layout.format===28 || (color && image.texture===color.texture))
+        return unsupported('programmable texture '+s.index);
+      images.push({image,s,u,v,mip,mag:read(5),min:read(6)});
+    }
+    const error=vb.ensure() || ib.ensure();
+    if (error) return error;
+    const viewport=state.drawViewport();
+    const z=new Float32Array(Uint32Array.from(viewport.slice(4)).buffer);
+    return target.drawProgrammable({...program,images,vertices:vb.gpu,indices:ib.gpu,color,
+      offset,stride,start,base,primitives,indexSize,viewport:[...viewport.slice(0,4),...z],
+      scissor:state.drawScissor(),cull:render.get(22),compare:render.get(23),write:!!render.get(14),
+      mask:render.get(168)&(color?.opaque?7:15)});
+  }
   // D3DTA_TEXTURE as COLORARG1 with a null texture stops the cascade.
   // Do not validate unused samplers or replace a locked texture with diffuse.
   const nullStage=stage.get(2)===2 && !textures.bound(0);

@@ -163,8 +163,14 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if (target.lost()) return lost;
           if (depth && color && (color.width!==params[0] || color.height!==params[1]))
             return {pending:'D3D9 depth draw extent'};
-          if (shaders.bound.vs || shaders.bound.ps)
-            return {pending:'D3D9 indexed draw: programmable pipeline'};
+          if (shaders.bound.vs || shaders.bound.ps) {
+            if (!target.drawProgrammable || !shaders.bound.vs || !shaders.bound.ps || !declarations.elements())
+              return {pending:'D3D9 indexed draw: programmable pipeline'};
+            return indexedDraw(target,buffers,textures,state,0,depth,color,args,{
+              vs:shaders.bound.vs.compiled,ps:shaders.bound.ps.compiled,
+              elements:declarations.elements(),constants:shaders.constants
+            });
+          }
           return indexedDraw(target,buffers,textures,state,declarations.layout(),depth,color,args);
         case 'SetTexture': return target.lost()?lost:textures.bind(a,b);
         case 'SetStreamSource': return target.lost()?lost:buffers.bind(a,b,c,d);

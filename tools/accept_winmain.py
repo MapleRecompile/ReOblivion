@@ -657,7 +657,7 @@ def check(build, image, chrome, report, packed=False, archive=False, load_icon=F
     if graphics:
         paths+=['web/gpu/probe.mjs']
     if display:
-        paths+=['web/gpu/display.mjs','web/gpu/fixed.mjs']
+        paths+=['web/gpu/display.mjs','web/gpu/fixed.mjs','web/gpu/programmable.mjs']
     if texture:
         paths+=['tests/host/guest_texture.mjs']
     if plugin:

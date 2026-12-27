@@ -28,7 +28,7 @@ def check(chrome, report):
     probe = ROOT/'web/gpu/probe.mjs'
     routes = {'/': ('text/html', lambda: PAGE), '/worker.mjs': ('text/javascript', lambda: WORKER),
               '/probe.mjs': ('text/javascript', probe.read_bytes)}
-    for name in ('tests/host/display.mjs','tests/host/texture_gpu.mjs','web/gpu/display.mjs','web/gpu/texture.mjs','web/gpu/fixed.mjs'):
+    for name in ('tests/host/display.mjs','tests/host/texture_gpu.mjs','web/gpu/display.mjs','web/gpu/texture.mjs','web/gpu/fixed.mjs','web/gpu/programmable.mjs'):
         routes['/'+name]=('text/javascript',(ROOT/name).read_bytes)
     body, _ = check_browser(None, chrome, routes=routes, expected=None)
     result = json.loads(body)

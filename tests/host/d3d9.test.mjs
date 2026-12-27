@@ -1287,3 +1287,44 @@ test('shader constants validate register ranges, preserve raw words and isolate 
   assert.equal(dev(95,0,dst,1),0);
   assert.equal(get(dst),0);
 });
+
+test('program strip decoder validates geometry and sends live registers and sampler bindings on retry',()=>{
+  const {guest,get,dev,target,put}=bufferFixture();
+  const src=p+80,dst=out+4;
+  target.shaders={prepare:words=>({result:{reflection:{samplers:words[0]===0xffff0200?[{index:4}]:[]}}})};
+  for (const [slot,token] of [[91,0xfffe0200],[106,0xffff0200]]) {
+    put(src,token);
+    put(src+4,0xffff);
+    assert.equal(dev(slot,src,dst),0);
+    assert.equal(dev(slot+1,get(dst)),0);
+  }
+  guest.set(positionUV,src);
+  assert.equal(dev(86,src,dst),0);
+  assert.equal(dev(87,get(dst)),0);
+  assert.equal(dev(26,80,520,0,0,dst,0),0);
+  assert.equal(dev(100,0,get(dst),0,20),0);
+  assert.equal(dev(27,8,0,101,1,dst,0),0);
+  assert.equal(dev(104,get(dst)),0);
+  assert.equal(dev(41),0);
+  let submissions=0;
+  target.drawProgrammable=packet=>{
+    assert.deepEqual(packet.elements,[[0,0,2,0,0,0],[0,12,1,0,5,0]]);
+    assert.equal(packet.images[0].s.index,4);
+    assert.equal(packet.images[0].u,'clamp-to-edge');
+    assert.equal(packet.constants.vs.F[0],75);
+    assert.deepEqual(packet.viewport,[0,0,640,480,0,1]);
+    return ++submissions===1?{pending:'io',ready:Promise.resolve()}:0;
+  };
+  const draw=(n=2)=>dev(82,5,0,0,4,0,n);
+  assert.equal(draw(3),invalid);
+  assert.match(draw().pending,/texture 4/);
+  target.createTexture=()=>({texture:{},upload(){},destroy(){}});
+  assert.equal(dev(23,4,4,1,0,21,1,dst,0),0);
+  assert.equal(dev(65,4,get(dst)),0);
+  assert.equal(dev(69,4,1,3),0);
+  put(src,75);
+  assert.equal(dev(94,0,src,1),0);
+  assert.equal(draw().pending,'io');
+  assert.equal(draw(),0);
+  assert.equal(submissions,2);
+});

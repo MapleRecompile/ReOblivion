@@ -43,5 +43,5 @@ export function shaderCompiler(pipeline,device,limit=1024) {
     row.delivered=true;
     return row;
   }
-  return {prepare,stats:()=>({translations,modules,hits,cached:cache.size})};
+  return {prepare,translator:pipeline,stats:()=>({translations,modules,hits,cached:cache.size})};
 }

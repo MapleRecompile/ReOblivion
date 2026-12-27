@@ -59,3 +59,80 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
   });
   return {pipeline,layout};
 }
+
+export function programRenderer(device) {
+  const pipelines=new Map(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
+  let next=0;
+  function id(row) {
+    if (!ids.has(row)) ids.set(row,++next);
+    return ids.get(row);
+  }
+  const uniforms=['vs','ps'].map(()=>device.createBuffer({
+    size:8192,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}));
+  function uniform(row,binding,stage,bank,w,h) {
+    const ref=stage.result.reflection;
+    const data=row.scratch[binding];
+    packConstants(data,ref,bank,w,h);
+    const buffer=uniforms[binding];
+    device.queue.writeBuffer(buffer,0,data);
+    return {binding,resource:{buffer,size:data.length}};
+  }
+  function view(texture,mip,single) {
+    let cache=views.get(texture);
+    if (!cache) { cache=new Map(); views.set(texture,cache); }
+    const key=2*mip+(single?1:0);
+    if (!cache.has(key)) cache.set(key,texture.createView({baseMipLevel:mip,mipLevelCount:single?1:undefined}));
+    return cache.get(key);
+  }
+  function sample({u,v,mip,min,mag}) {
+    const key=[u,v,mip,min,mag].join('/');
+    const filter=n=>n===2?'linear':'nearest';
+    if (!samplers.has(key)) samplers.set(key,device.createSampler({addressModeU:u,addressModeV:v,
+      minFilter:filter(min),magFilter:filter(mag),mipmapFilter:filter(mip)}));
+    return samplers.get(key);
+  }
+  function draw(target,translator,packet) {
+    const {vs,ps,elements,constants,stride,color,indexSize,cull,mask,compare,write,viewport}=packet;
+    const format=color?.texture.format??'bgra8unorm';
+    const key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write].join('/');
+    let row=pipelines.get(key);
+    if (!row) {
+      row={};
+      row.ready=linkStrip(device,translator,vs,ps,elements,[{slot:0,stride}],
+        {format,indexSize,cull,mask,compare,write}).then(({pipeline})=>{
+          row.scratch=[vs,ps].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
+          row.pipeline=pipeline;
+        }).catch(error=>{row.error=String(error);});
+      pipelines.set(key,row);
+      if (pipelines.size>256) pipelines.delete(pipelines.keys().next().value);
+    }
+    if (row.error) return {pending:'WebGPU program: '+row.error};
+    if (!row.pipeline) return {pending:'io',ready:row.ready};
+    const [,,width,height]=viewport;
+    const entries=[uniform(row,0,vs,constants.vs,width,height),uniform(row,1,ps,constants.ps,width,height)];
+    for (const item of packet.images) {
+      const {image,s,mip}=item;
+      entries.push({binding:s.textureBinding,resource:view(image.texture,image.lod,!mip)},
+        {binding:s.samplerBinding,resource:sample(item)});
+    }
+    const group=device.createBindGroup({layout:row.pipeline.getBindGroupLayout(0),entries});
+    const enc=device.createCommandEncoder();
+    const pass=enc.beginRenderPass({
+      colorAttachments:[{view:color?view(color.texture,color.mip,true):target.rtv,
+        loadOp:'load',storeOp:'store'}],
+      depthStencilAttachment:{view:target.dsv,depthLoadOp:'load',depthStoreOp:'store',
+        stencilLoadOp:'load',stencilStoreOp:'store'}
+    });
+    pass.setPipeline(row.pipeline);
+    pass.setBindGroup(0,group);
+    pass.setViewport(...viewport);
+    if (packet.scissor) pass.setScissorRect(...packet.scissor);
+    pass.setVertexBuffer(0,packet.vertices.buffer,packet.offset);
+    pass.setIndexBuffer(packet.indices.buffer,indexSize===2?'uint16':'uint32');
+    pass.drawIndexed(packet.primitives+2,1,packet.start,packet.base);
+    pass.end();
+    device.queue.submit([enc.finish()]);
+    return 0;
+  }
+  return {draw,close(){for (const buffer of uniforms) buffer.destroy(); pipelines.clear();}};
+}
