@@ -63,7 +63,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const result=summarize(JSON.parse(await readFile(input,'utf8')));
   const template=await readFile(new URL('frame_network.html',import.meta.url),'utf8');
   const json=JSON.stringify(result).replaceAll('<','\\u003c');
-  const prefix=result.scene.firstSwap?'timing-':'';
+  const prefix=result.scene.firstSwap?`timing-${result.scene.frames.length+1}-`:'';
   await writeFile(join(dirname(input),prefix+'bandwidth.json'),json+'\n');
   await writeFile(join(dirname(input),prefix+'frame-network.html'),template.replace('/*CAPTURE*/',()=>json));
 }

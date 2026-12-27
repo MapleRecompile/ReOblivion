@@ -37,7 +37,7 @@ test('reject lost transfers, backwards clocks and missing bins',async()=>{
 test('exclude the first copy, preserve all timed swaps and withhold unobserved frame changes',async()=>{
   const run=await load('scene-timing-120-streamed.json');
   const report=summarize(run);
-  assert.deepEqual(report,await load('timing-bandwidth.json'));
+  assert.deepEqual(report,await load('timing-120-bandwidth.json'));
   const {scene}=report,rows=run.menuFrame.scene.sequence.rows;
   assert.equal(scene.firstSwap,2);
   assert.equal(scene.frame_ms.length,118);
@@ -48,4 +48,17 @@ test('exclude the first copy, preserve all timed swaps and withhold unobserved f
   assert.equal(scene.arrivedBytes,rows.at(-1).bytes-rows[1].bytes);
   rows[2].changed=0;
   assert.throws(()=>summarize(run),/endpoint/);
+});
+
+test('continuous clock accounting stops at the first guest Present and preserves I/O alignment',async()=>{
+  const run=await load('scene-timing-119-streamed.json');
+  const report=summarize(run);
+  assert.deepEqual(report,await load('timing-119-bandwidth.json'));
+  const {frames,frame_ms}=report.scene;
+  assert.equal(frame_ms.length,117);
+  for (const [i,dt] of frame_ms.entries()) {
+    const elapsed=frames[i+1].runUs+frames[i+1].waitUs-frames[i].runUs-frames[i].waitUs;
+    // All three clocks are sampled in rounded microseconds.
+    assert.ok(elapsed>=0 && elapsed<=dt*1000+3.001);
+  }
 });

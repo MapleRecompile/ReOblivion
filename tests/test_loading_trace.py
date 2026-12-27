@@ -744,6 +744,15 @@ class LoadingTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_race_done(dict(scene,race={**race,**change}),closed=True)
 
+    def test_continuous_scene_timing(self):
+        report=recorded('scene-timing-119')
+        frame=report['menuFrame']
+        count=check_new_game(report,True,True,scene=True,lists=True,through_pass=True,draw_count=531,
+                             present_scene=True,scene_frames=119,scene_timing=True)
+        self.assertEqual(frame['checkedTotal'],(count-117)*640*480)
+        check_pending_reads(frame['loading'],frame['scene'])
+        check_loading_samples(frame['loading'],runtime=True)
+
     def test_endpoint_timing(self):
         report=recorded('scene-timing-120')
         frame=report['menuFrame']

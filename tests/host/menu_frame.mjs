@@ -156,7 +156,16 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
       const limit=sequence?1500000+Math.max(0,onLoading.sceneFrames-24)*65536:scene?150000:45000;
       for (let i=0;i<limit && !captured && presents<(onLoading?.scene?1024:240+count);i++) {
         if (result.loading) runStart=performance.now();
-        const stop=(scene?.stepping || (sequence && result.scene?.back))?rt.step(65536):rt.run({limit:2048,blockBudget:65536});
+        let stop=(scene?.stepping || (sequence && result.scene?.back))?rt.step(65536):rt.run({limit:2048,blockBudget:65536});
+        // Keep the same per-import budget and scheduler. Between scene
+        // swaps, time uninterrupted execution once instead of twice per
+        // import. Never advance past Present, a yield or an error.
+        if (sequence && result.scene?.back && !scene) {
+          while (!captured && stop.handled && i+1<limit) {
+            i++;
+            stop=rt.step(65536);
+          }
+        }
         if (result.loading) runMs+=performance.now()-runStart;
         if (captured && result.scene?.back) {
           if (sequence) {

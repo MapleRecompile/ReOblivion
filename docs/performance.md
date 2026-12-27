@@ -171,7 +171,7 @@ node tools/perf/frame_network.mjs reports/tes4-1.0.228-cb6aa2fb/scene-batched-60
 
 ### 首尾读回的 120 帧对照
 
-在浏览器运行 `--packed --scene-timing 120 --report`。同一场景仅在第 1 和第 120 次 Present 复制后台缓冲与画布，在最后一次返回后统一映射。第 2 次调用作为计时起点，最后一个时间戳早于末帧复制。中间每次检查提交增量、原版返回值、返回地址和时间顺序。像素检查只覆盖首尾。工具对空白、完全相同或前后台不一致的首尾结果报错。用以下命令复测，第二行可离线重建[计时图](../reports/tes4-1.0.228-cb6aa2fb/timing-frame-network.html)及[带宽数据](../reports/tes4-1.0.228-cb6aa2fb/timing-bandwidth.json)。
+在浏览器运行 `--packed --scene-timing 120 --report`。同一场景仅在第 1 和第 120 次 Present 复制后台缓冲与画布，在最后一次返回后统一映射。第 2 次调用作为计时起点，最后一个时间戳早于末帧复制。中间每次检查提交增量、原版返回值、返回地址和时间顺序。像素检查只覆盖首尾。工具对空白、完全相同或前后台不一致的首尾结果报错。用以下命令复测，第二行可离线重建[计时图](../reports/tes4-1.0.228-cb6aa2fb/timing-120-frame-network.html)及[带宽数据](../reports/tes4-1.0.228-cb6aa2fb/timing-120-bandwidth.json)。
 
 ```sh
 .venv/bin/python -m tools.accept_winmain --image ../retro-gaming-site/game/oblivion.img --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --packed --scene-timing 120 --report
@@ -181,3 +181,9 @@ node tools/perf/frame_network.mjs reports/tes4-1.0.228-cb6aa2fb/scene-timing-120
 [Chrome 记录](../reports/tes4-1.0.228-cb6aa2fb/scene-timing-120-streamed.json)使用 391,772 块构建。第 2 至 120 帧共 8,140.2 ms，118 个间隔平均每秒提交 14.50 次，P95 为 75.7 ms，P99 为 77.6 ms，最长 79.9 ms。首尾有 302,623 个 RGB 像素发生变化。中间帧未读回，无法求出实际画面变化次数或显示帧率。样本不足 10 秒。最终映射等待 24.5 ms，位于计时窗口外。
 
 同一窗口同步执行 7,487.7 ms，显式等待 4.9 ms，下载 64 KiB。全部间隔超过 50 ms，即使不做中间帧读回，仍需降低游戏与宿主同步执行开销。完整冷启动累计 156,009,341 B，1 秒到达峰值 2,139,136 B。与上面的 60 帧记录所用的构建和时长不同，不能把两者的速度差全部归因于减少读回。
+
+### 连续执行期间减少读时钟次数
+
+逐个导入调用 `rt.step` 时，过去每步都在两侧查询 `performance.now()`。现在第一个场景帧检查完成后，在连续执行期间共用开始时间，遇到呈现、挂起、未处理事件或步数上限即结束计时。原版调用次数、每次的基本块预算和线程调度接口保持不变。场景复制前仍记录每一帧的时间戳。
+
+[119 帧复测](../reports/tes4-1.0.228-cb6aa2fb/scene-timing-119-streamed.json)使用 391,805 块构建和 `--scene-timing 119`。[分桶时间轴](../reports/tes4-1.0.228-cb6aa2fb/timing-119-frame-network.html)从第 2 帧计至第 119 帧，6,601.4 ms 内完成 117 个间隔，每秒提交 17.72 次，P95 为 69.1 ms，P99 为 113.9 ms。第 30、31、32 帧连续超过 100 ms，均未接收新数据。第 5 帧新增 64 KiB。同步执行合计 6,593.3 ms。120 帧对照与本次记录来自不同构建，负载和预热状况也不同。平均提交频率较高，尾部耗时也较长，不能据此断定净加速。报告生成器按采样帧数区分两份计时图和 JSON，避免复测覆盖另一组结果。
