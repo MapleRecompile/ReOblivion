@@ -856,8 +856,6 @@
   },
   {
     "kind": "menu-factory",
-    "messageSites": ["0x000A6B64", "0x000ADEFE", "0x000B041D", "0x00108FF1", "0x0011920C", "0x00189F31", "0x0018A76E", "0x0018D683", "0x0019F0A6", "0x001A0FFE", "0x001A112F", "0x001A11A1", "0x001A8090", "0x001A8141", "0x001AD03C", "0x001AD39F", "0x001AD3DC", "0x001AD4FB", "0x001AD539", "0x001AD9EE", "0x001ADA21", "0x001ADAE6", "0x001ADB18", "0x001AF723", "0x001BD87E", "0x001BE227", "0x001C104B", "0x001C48F9", "0x001C493D", "0x001C49CA", "0x001C6C90", "0x001CA3CE", "0x0025392B", "0x00253959", "0x00253985", "0x002539E0", "0x0025E011"],
-    "messageSitesSha256": "6d6626b6d8b5e4554696c2c3c4bff175bd00fae8f3de40df26c382e7d1462af2",
     "slotsSha256": "139fc09ca3f40196dad63601c03b483f01a81d8a4b740fffd2ba59ef1be48e00",
     "slotsEvidence": "Menu has 15 slots. Hash all 47 concrete constructors' first 15 entries in ascending menu ID order. Exclude the adjacent word after LevelUpMenu, which points inside a CALL instruction.",
     "eventCallRva": "0x0017266F",
@@ -2417,5 +2415,41 @@
       ]
     ],
     "sha256": "72719b784fb888bd49d30878a5aa239ecb11c284c01c7ff78d37363722d2c5c6"
+  },
+  {
+    "kind": "message-replies",
+    "messageSites": ["0x000A6B64", "0x000ADEFE", "0x000B041D", "0x00108FF1", "0x0011920C", "0x00189F31", "0x0018A76E", "0x0018D683", "0x0019F0A6", "0x001A0FFE", "0x001A112F", "0x001A11A1", "0x001A8090", "0x001A8141", "0x001AD03C", "0x001AD39F", "0x001AD3DC", "0x001AD4FB", "0x001AD539", "0x001AD9EE", "0x001ADA21", "0x001ADAE6", "0x001ADB18", "0x001AF723", "0x001BD87E", "0x001BE227", "0x001C104B", "0x001C48F9", "0x001C493D", "0x001C49CA", "0x001C6C90", "0x001CA3CE", "0x0025392B", "0x00253959", "0x00253985", "0x002539E0", "0x0025E011"],
+    "messageSitesSha256": "6d6626b6d8b5e4554696c2c3c4bff175bd00fae8f3de40df26c382e7d1462af2"
+  },
+  {
+    "kind": "reviewed-switch-batch",
+    "evidence": "Six bounded selectors exposed by the previous menu batch and reply callbacks. Verified 107 input values across 33 distinct destinations and checked the combined successor graph.",
+    "guardsAndSites": [
+      [
+        "0x000B3086",
+        "0x000B308B"
+      ],
+      [
+        "0x001AFB77",
+        "0x001AFB83"
+      ],
+      [
+        "0x001AFCE5",
+        "0x001AFCEA"
+      ],
+      [
+        "0x001B1377",
+        "0x001B137C"
+      ],
+      [
+        "0x001B1431",
+        "0x001B1436"
+      ],
+      [
+        "0x001B144F",
+        "0x001B1454"
+      ]
+    ],
+    "sha256": "1a817a94d06f1e21f3fd4725388decf7e11e0efa7ace7f5dda3c76f614117db5"
   }
 ]

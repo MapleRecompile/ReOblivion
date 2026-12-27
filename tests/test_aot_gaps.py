@@ -36,6 +36,31 @@ class GapScan(unittest.TestCase):
         self.assertEqual([e['status'] for e in group['entries']],['inside-block','missing'])
         self.assertEqual(report['observations'],[])
 
+    def test_closure_discovers_nested_table_and_blocks_late_bypass(self):
+        from tools.analyze.aot_gaps import switch_closure
+        from unittest.mock import patch
+        raw=bytearray(0x3000)
+        raw[0x1000:0x100d]=bytes.fromhex('83f801 7707 ff248500204000 c3')
+        raw[0x1100:0x110d]=bytes.fromhex('83f801 7707 ff248508204000 c3')
+        raw[0x1200]=0xc3
+        raw[0x2000:0x2010]=bytes.fromhex('00114000 0c104000 00124000 0c114000')
+        image=SimpleNamespace(data=raw,iat_names={},md=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32))
+        rows={0x1000:(0x1005,'branch',(0x100c,0x1005)),0x1005:(0x100c,'indirect-jump',()),
+              0x100c:(0x100d,'return',())}
+        report=audit(image,rows,{},dict(unbound=[]))
+        report['switches'][0]['preflight']='review-batch'
+        with patch('tools.analyze.cfg.throw_helper',return_value=(None,None)):
+            result=switch_closure(image,rows,report)
+            self.assertEqual([r['addedBlocks'] for r in result['rounds']],[3,1])
+            self.assertEqual(result['addedBlocks'],4)
+            self.assertNotIn('blocked',result)
+            # The next group cannot jump directly into the first selector.
+            raw[0x1200:0x1205]=bytes.fromhex('e9 00feffff')
+            blocked=switch_closure(image,rows,report)
+            self.assertEqual(blocked['addedBlocks'],3)
+            self.assertEqual(blocked['blocked']['reason'],'cross-group guard bypass')
+        self.assertEqual(len(rows),3)
+
     def test_held_out_collision_stop(self):
         def report(name):
             return json.loads((pe.REPORT/(name+'.json')).read_bytes())
@@ -69,7 +94,7 @@ class GapScan(unittest.TestCase):
                 self.assertEqual(fingerprint(image,group),seed['sha256'])
                 batch.extend(group)
         targets={t for row,_ in batch for t in row['targets']}
-        self.assertEqual(len(targets),956)
+        self.assertEqual(len(targets),989)
         from tools.analyze.aot_switches import fixed_index_edge
         fixed_index_edge(ins,mapping)
         for changed in (0x2ac8,0x2acd,0x2ab5,0x2aba):

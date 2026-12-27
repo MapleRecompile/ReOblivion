@@ -34,8 +34,8 @@ for (const [guard,site] of sites) {
     unique.add(expected);
   }
 }
-assert.equal(cases,2923);
-assert.equal(unique.size,956);
+assert.equal(cases,3030);
+assert.equal(unique.size,989);
 // Invalid bytecodes must still enter the original INT3 default.
 for (const selector of [7,255]) {
   w.enter(0x81bac4);

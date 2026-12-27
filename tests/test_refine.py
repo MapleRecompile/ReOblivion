@@ -2243,7 +2243,7 @@ class Evidence(unittest.TestCase):
         from tools.export.refine import message_replies
         image,_,_=pe.load()
         row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
-                 if r['kind']=='menu-factory')
+                 if r['kind']=='message-replies')
         starts=sorted(int(s,16) for s in row['messageSites'])
         lengths={0x108ff1:18,0x18d683:21}
         mapping={pe.hx(a):dict(endRva=pe.hx(a+lengths.get(a,11))) for a in starts}

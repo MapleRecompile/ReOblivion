@@ -282,6 +282,72 @@ def preflight(image,rows,report):
     report['totals']['switchPreflight']=dict(Counter(s['preflight'] for s in pending))
 
 
+def switch_closure(image,rows,report):
+    """Try successive groups in one private graph. Never write export seeds."""
+    from tools.analyze.aot_switches import extend_switches, fingerprint, verify
+    from tools.analyze.cfg import Graph, INTERIOR, throw_helper
+    from tools.analyze.renderer import extended_instructions
+
+    class Trial(Graph):
+        def add(self,target,kind,source):
+            if target not in rows:
+                super().add(target,kind,source)
+            elif kind!='fallthrough':
+                self.direct.add(target)
+
+    groups=[]
+    result=dict(rounds=groups,addedBlocks=0)
+    sites=sorted((number(s['guard'])-BASE,number(s['site'])-BASE)
+                 for s in report['switches'] if s.get('preflight')=='review-batch')
+    if not sites:
+        return result
+    graph=Trial(image,{p-BASE:n for p,n in image.iat_names.items()})
+    graph.throw=throw_helper(image)
+    for p,(end,kind,edges) in rows.items():
+        graph.sizes[p:end]=bytes([INTERIOR])*(end-p)
+        graph.leaders[p]=1
+        for i,t in enumerate(edges):
+            if not (kind=='branch' and i==1 and t==end):
+                graph.direct.add(t)
+    keys=sorted(rows)
+    def original(pc):
+        i=bisect_right(keys,pc)-1
+        pe.require(i>=0 and pc<rows[keys[i]][0],'unknown original block')
+        start=keys[i]
+        for addr,m,s in decode(image,start,rows[start][0]):
+            if addr==pc:
+                return m,s
+        raise ValueError('unknown instruction')
+    ins=extended_instructions(image,graph,original)
+    protected=set()
+    seen=set()
+    while sites:
+        try:
+            verified=[verify(image,a,b,ins) for a,b in sites]
+            seed=dict(guardsAndSites=[[pe.hx(a),pe.hx(b)] for a,b in sites],
+                      sha256=fingerprint(image,verified))
+            # Existing incoming edges are already recorded in graph.direct.
+            new=extend_switches(image,graph,seed,ins,{})
+            pe.require(not protected.intersection(new|graph.direct),'cross-group guard bypass')
+            pe.require(not graph.gaps and not graph.rejected,'conflicting successor')
+        except ValueError as error:
+            result['blocked']=dict(sites=[va(b) for _,b in sites],reason=str(error),
+                                   conflicts=[va(r['rva']) for r in (graph.gaps+graph.rejected)[:8]])
+            break
+        protected.update(new)
+        seen.update(sites)
+        added={p:(sum(run[-1]),kind,edges) for p,run,kind,edges in graph.blocks()}
+        groups.append(dict(**seed,inputs=sum(s['count'] for s,_ in verified),
+                           addedBlocks=len(added)-result['addedBlocks']))
+        result['addedBlocks']=len(added)
+        # Only new blocks can contain previously unseen jump instructions.
+        # The original export remains sealed for all subsequent rounds.
+        pending=audit(image,added,{},dict(unbound=[]))['switches']
+        sites=sorted({(number(s['guard'])-BASE,number(s['site'])-BASE)
+                      for s in pending if any(number(t)-BASE not in rows for t in s['missing'])}-seen)
+    return result
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--trace',type=Path,action='append',default=[])
@@ -290,6 +356,7 @@ def main():
     ap.add_argument('--build',type=Path,default=pe.ROOT/'build/post')
     ap.add_argument('--report',action='store_true')
     ap.add_argument('--preflight',action='store_true',help='walk direct successors of each switch candidate')
+    ap.add_argument('--closure',action='store_true',help='dry-run grouped switches and rescan newly reached blocks')
     args=ap.parse_args()
     begin=time.perf_counter()
     image,_,_=pe.load()
@@ -304,8 +371,13 @@ def main():
     pe.require(host['wasmSha256']==objects['wasm']['sha256'],'wrong Wasm digest')
     traces=[json.loads(path.read_bytes()) for path in args.trace]
     report=audit(image,rows,stops,host,traces,args.focus)
-    if args.preflight:
+    if args.preflight or args.closure:
         preflight(image,rows,report)
+    if args.closure:
+        closure=switch_closure(image,rows,report)
+        report['switchClosure']=closure
+        report['totals']['dryRun']=dict(rounds=len(closure['rounds']),addedBlocks=closure['addedBlocks'],
+                                        blocked='blocked' in closure)
     report['sourceMapSha256']=manifest['files']['source-map.json']
     report['executable']=manifest['executable']
     path=pe.ROOT/'analysis'/pe.PROFILE/'aot-gaps.json'

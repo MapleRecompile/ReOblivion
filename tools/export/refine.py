@@ -1843,7 +1843,7 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
             four_receivers(image,g,original_instructions(image,starts,mapping))
             continue
-        if seed['kind']=='reviewed-switch-batch':
+        if seed['kind'] in ('reviewed-switch-batch','message-replies'):
             batches.append(seed)
             continue
         if seed['kind']=='guarded-switches':
@@ -2220,6 +2220,13 @@ def extend(image,mapping,seeds):
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
         forbidden=set()
         for batch in batches:
+            if batch['kind']=='message-replies':
+                require(menus and 'slotsSha256' in menu_row,'missing menu slot evidence')
+                for target,source in message_replies(image,batch,ins).items():
+                    g.add(target,'message-reply',source)
+                g.walk()
+                require(not forbidden.intersection(g.direct),'message path bypasses switch guard')
+                continue
             for start,entries in SWITCH_JOINS.items():
                 if not any(int(site,16)==start for _,site in batch['guardsAndSites']):
                     continue
@@ -2234,12 +2241,7 @@ def extend(image,mapping,seeds):
             new=extend_switches(image,g,batch,ins,mapping)
             require(not forbidden.intersection(new|g.direct),'overlapping or bypassed switch guard')
             forbidden.update(new)
-        if menus and 'messageSites' in menu_row:
-            for target,source in message_replies(image,menu_row,ins).items():
-                g.add(target,'message-reply',source)
-            g.walk()
-            require(not forbidden.intersection(g.direct),'message path bypasses switch guard')
-        if any(b=='0x001B19A8' for batch in batches for _,b in batch['guardsAndSites']):
+        if any(b=='0x001B19A8' for batch in batches for _,b in batch.get('guardsAndSites',())):
             incoming={p for p,(_,targets) in g.edges.items() if 0x1b19a1 in targets}
             require(incoming=={0x1b1990,0x1b199f},'unexpected menu switch predecessor')
     require(not g.gaps and not g.rejected,f'conflicts: {g.gaps[:3]} {g.rejected[:3]}')
