@@ -6,6 +6,19 @@ export function saveTrace(build,guest,word) {
   const handles=new Map(),signature=new TextEncoder().encode('TES4SAVEGAME');
   return ({symbol,esp,eax,handled})=>{
     if (!handled) return;
+    if (symbol==='kernel32.dll!MoveFileA' || symbol==='kernel32.dll!DeleteFileA') {
+      const leaf=p=>{
+        const bytes=guest.subarray(p,p+260),end=bytes.indexOf(0);
+        return end>0 && saveLeaf(String.fromCharCode(...bytes.subarray(0,end)))?.toLowerCase();
+      };
+      const source=leaf(word(esp+4));
+      if (!source) return;
+      const move=symbol==='kernel32.dll!MoveFileA';
+      const events=build.saveRotation??=[];
+      if (events.length<32) events.push({swap:build.sceneSwaps,op:move?'move':'delete',
+        auto:source==='autosave.ess',backup:move && leaf(word(esp+8))==='autosave.bak',result:eax});
+      return;
+    }
     // Most observations are TLS and synchronization calls. In particular
     // a zero-argument import may have no addressable stack word after ESP.
     if (symbol!=='kernel32.dll!CreateFileA' && (!handles.size ||

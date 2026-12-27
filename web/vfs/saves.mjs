@@ -6,6 +6,7 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
   if (!Number.isSafeInteger(maxBytes) || maxBytes<1 || maxBytes>0x7fffffff)
     throw RangeError('invalid save quota');
   const files=new Map(),active=new Set(),empty=new Map();
+  const rotations=new Map();
   let used=0;
   const keyOf=path=>saveLeaf(path)?.toLowerCase();
   const lookup=path=>empty.get(keyOf(path))??files.get(keyOf(path));
@@ -17,11 +18,44 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
     files.set(key,{leaf:saveLeaf(row.path),bytes:new Uint8Array(row.bytes),modifiedMs:row.modifiedMs});
     used+=row.bytes.length;
   }
+  // TES4 rotates a completed ESS before creating the next candidate.
+  // Expose the new name to the CRT immediately, but keep the durable ESS
+  // intact until the replacement and backup can commit as one generation.
+  function rotate(source,target) {
+    const key=keyOf(source),dest=keyOf(target);
+    if (!key?.endsWith('.ess') || dest!==key.slice(0,-4)+'.bak') return;
+    if (active.has(key) || active.has(dest) || empty.has(key)) return 32;
+    const old=files.get(key);
+    if (!old) return 2;
+    if (lookup(target)) return 183;
+    rotations.set(key,{old,dest});
+    files.delete(key);
+    files.set(dest,{...old,leaf:saveLeaf(target)});
+    return 0;
+  }
+  function removeBackup(path) {
+    const dest=keyOf(path);
+    if (!dest?.endsWith('.bak')) return;
+    const key=dest.slice(0,-4)+'.ess';
+    if (active.has(dest) || active.has(key) || rotations.has(key)) return 32;
+    if (!files.has(dest)) return 2;
+    if (!files.has(key)) return 5;
+    used-=files.get(dest).bytes.length;
+    files.delete(dest);
+    return 0;
+  }
+  function rollback(key) {
+    const rotation=rotations.get(key);
+    if (!rotation) return;
+    files.set(key,rotation.old);
+    files.delete(rotation.dest);
+    rotations.delete(key);
+  }
   function create(path) {
     const leaf=saveLeaf(path);
     if (!leaf) throw Error('invalid save path');
     const key=leaf.toLowerCase();
-    if (active.has(key)) return;
+    if (active.has(key) || (key.endsWith('.bak') && (commit || rotations.has(key.slice(0,-4)+'.ess')))) return;
     active.add(key);
     let buffer=new Uint8Array(0),size=0,failed=false,closed=false;
     let prepared;
@@ -61,13 +95,15 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
         if (closed || prepared) throw Error('invalid save prepare');
         if (!commit || !size || failed) return;
         prepared={leaf,bytes:buffer.slice(0,size),modifiedMs:clock()};
+        const rotation=rotations.get(key);
+        if (rotation) prepared.backupLeaf=files.get(rotation.dest).leaf;
         return Promise.resolve().then(()=>commit({...prepared,bytes:prepared.bytes.slice()}))
           .then(()=>{prepared.done=true;});
       },
       close() {
         if (commit && size && !failed && !prepared?.done) throw Error('uncommitted save');
         finish();
-        if (failed) {empty.delete(key);return false;}
+        if (failed) {empty.delete(key);rollback(key);return false;}
         // The guest CRT creates, closes, and reopens the empty file in
         // update mode. Keep that handle-visible state out of the save list.
         if (!size) {
@@ -75,19 +111,20 @@ export function saveVolume({maxBytes=64*1024*1024,clock=Date.now,initial=[],comm
           return true;
         }
         empty.delete(key);
+        rotations.delete(key);
         const previous=files.get(key);
         used+=size-(previous?.bytes.length??0);
         files.set(key,prepared??{leaf,bytes:buffer.slice(0,size),modifiedMs:clock()});
         return true;
       },
-      abort() {finish();empty.delete(key);}
+      abort() {finish();empty.delete(key);rollback(key);}
     };
   }
   function metadata(row) {
     if (row) return {path:row.leaf,bytes:row.bytes.length,modifiedMs:row.modifiedMs,directory:false};
   }
   return {
-    create,
+    create,rotate,removeBackup,
     stat:path=>metadata(lookup(path)),
     read:path=>files.get(keyOf(path))?.bytes.slice(),
     reader(path) {

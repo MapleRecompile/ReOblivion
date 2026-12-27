@@ -6,7 +6,7 @@ const hash=async bytes=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',
 const encode=text=>new TextEncoder().encode(text);
 const signature=encode('TES4SAVEGAME');
 const checksum=meta=>hash(encode(JSON.stringify([meta.context,meta.leaf,meta.revision,
-  meta.modifiedMs,meta.size,meta.sha256])));
+  meta.modifiedMs,meta.size,meta.sha256,...(meta.backupLeaf===undefined?[]:[meta.backupLeaf])])));
 
 async function verify(record,key,context,revision) {
   if (!record || typeof record.leaf!=='string' || record.leaf.toLowerCase()!==key ||
@@ -35,15 +35,25 @@ export async function restoreSaves(storage,context) {
       record=previous;
     }
     initial.push({path:saveDir+'\\'+record.leaf,bytes:record.bytes,modifiedMs:record.modifiedMs});
+    if (record===latest && latest.backupLeaf!==undefined) {
+      const leaf=latest.backupLeaf;
+      if (typeof leaf!=='string' || !key.endsWith('.ess') || leaf.toLowerCase()!==key.slice(0,-4)+'.bak' ||
+          !await verify(previous,key,context,revision-1)) throw Error('invalid save backup');
+      initial.push({path:saveDir+'\\'+leaf,bytes:previous.bytes,modifiedMs:previous.modifiedMs});
+    }
     current.set(key,record);
   }
-  async function commit({leaf,bytes,modifiedMs}) {
+  async function commit({leaf,bytes,modifiedMs,backupLeaf}) {
     const key=leaf.toLowerCase(),old=current.get(key);
     if (recovered.has(key)) throw Error('recovery requires explicit repair');
     const revision=(old?.revision??0)+1;
     if (!Number.isSafeInteger(revision) || !Number.isSafeInteger(modifiedMs) ||
         !signature.every((value,i)=>bytes[i]===value)) throw Error('invalid save candidate');
     const latest={leaf,revision,context,modifiedMs,size:bytes.length,bytes,sha256:await hash(bytes)};
+    if (backupLeaf!==undefined) {
+      if (!old || backupLeaf.toLowerCase()!==key.slice(0,-4)+'.bak') throw Error('invalid backup rotation');
+      latest.backupLeaf=backupLeaf;
+    }
     latest.checksum=await checksum(latest);
     await storage.replace({key,revision,latest,previous:old});
     current.set(key,latest);

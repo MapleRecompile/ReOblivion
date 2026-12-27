@@ -1,4 +1,5 @@
 import {localData,documents,saveLeaf} from './profile.mjs';
+import {guestLogs} from './logs.mjs';
 import {relative} from './readonly.mjs';
 
 export const listPath=localData+'\\Oblivion\\Plugins.txt';
@@ -13,7 +14,7 @@ const listAlias=listKey.replace('/plugins.txt','/./plugins.txt');
 const reportKey=rendererPath.replaceAll('\\','/').toLowerCase();
 const first=0x62000000,limit=0x63000000,invalid=0xffffffff;
 const words=new Map(Object.entries({CreateFileA:7,GetFileType:1,ReadFile:5,SetFilePointer:4,
-  GetFileSize:2,CloseHandle:1,WriteFile:5}));
+  GetFileSize:2,CloseHandle:1,WriteFile:5,MoveFileA:2,DeleteFileA:1}));
 
 function encode({pluginPlan,mount}) {
   if (!pluginPlan) return null;
@@ -36,6 +37,7 @@ function encode({pluginPlan,mount}) {
 export function readFiles(guest,profile={},process,sync) {
   const data=encode(profile), handles=new Map(), {mount}=profile;
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
+  const logs=guestLogs(guest);
   let renderer;
   let next=first,opens=0,read=0,staged=0;
   const get=p=>view.getUint32(p,true), put=(p,n)=>view.setUint32(p,n,true);
@@ -52,6 +54,25 @@ export function readFiles(guest,profile={},process,sync) {
     function check(p,n) {
       if (p<65536 || p+n>guest.length || (frame && p<frame.end && p+n>frame.start))
         throw RangeError('invalid guest file buffer');
+    }
+    if (name==='MoveFileA' || name==='DeleteFileA') {
+      const path=p=>{
+        check(p,1);
+        const text=guest.subarray(p,p+260),n=text.indexOf(0);
+        if (n<1) return;
+        check(p,n+1);
+        const value=String.fromCharCode(...text.subarray(0,n));
+        return saveLeaf(value)?value:undefined;
+      };
+      const source=path(h),target=name==='MoveFileA'?path(b):undefined;
+      if (name==='DeleteFileA' && !source) return logs.call(name,args);
+      if (!source || !profile.saves || (!target && name==='MoveFileA'))
+        return {pending:'outside save rotation'};
+      const names=[source,target].filter(Boolean).map(p=>saveLeaf(p).toLowerCase());
+      for (const file of handles.values()) if (file.save && names.includes(file.leaf)) return {eax:0,error:32};
+      const error=target?profile.saves.rotate(source,target):profile.saves.removeBackup(source);
+      if (error===undefined) return {pending:'unsupported save rotation'};
+      return error?{eax:0,error}:{eax:1};
     }
     if (name==='CreateFileA') {
       check(h,1);
@@ -80,7 +101,7 @@ export function readFiles(guest,profile={},process,sync) {
           return {eax:invalid,error:112};
         }
         const handle=next;
-        handles.set(handle,{pos:0,size:previous?prior.bytes:0,save:true,writer,readable,
+        handles.set(handle,{pos:0,size:previous?prior.bytes:0,save:true,leaf:saveLeaf(path).toLowerCase(),writer,readable,
           dirty:!previous || prior.bytes===0,input:writer?null:previous});
         next+=4;
         opens++;
