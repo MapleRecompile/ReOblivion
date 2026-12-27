@@ -40,6 +40,30 @@ class SceneRegions(unittest.TestCase):
         self.assertTrue(set(SCENE_PCS).issubset(EXPANDED_PCS))
         self.assertEqual(EXPANDED_PCS,tuple(sorted(pc for g in selected for pc in g)))
 
+    def test_container_sample(self):
+        from tools.export.regions import CONTAINER_PCS, EXPANDED_PCS
+        path=Path(__file__).resolve().parents[1]/'reports/tes4-1.0.228-cb6aa2fb/chest-regions.json'
+        data=json.loads(path.read_bytes())
+        cpu=data['cpu']
+        sampled={int(k,16):v for k,v in cpu['sampledEntries'].items()}
+        buckets={}
+        for pc,count in sampled.items():
+            key=hex(pc & ~511)
+            buckets[key]=buckets.get(key,0)+count
+        self.assertEqual(buckets,cpu['sampleBuckets'])
+        self.assertTrue(all(v>=4 for v in buckets.values()))
+        chosen=set(sampled)
+        for pair in data['sampleEdges']:
+            src,dst=(int(p,16) for p in pair)
+            self.assertEqual(src & ~511,dst & ~511)
+            self.assertTrue(src in sampled or dst in sampled)
+            chosen.update((src,dst))
+        self.assertEqual(tuple(sorted(chosen.difference(EXPANDED_PCS))),CONTAINER_PCS)
+        self.assertEqual(len(CONTAINER_PCS),244)
+        counts=data['guest']['containerHitsInTop800']
+        self.assertTrue(all(int(p,16) in CONTAINER_PCS for p in counts))
+        self.assertEqual(sum(counts.values()),144584)
+
     def test_bad_inputs(self):
         from tools.export.refine import refine
         for args in [dict(post=False),dict(post=True,baseline=True),dict(post=True,scene_loops=True)]:
@@ -47,6 +71,8 @@ class SceneRegions(unittest.TestCase):
                 refine(None,None,**args,scene_regions=True)
         with self.assertRaisesRegex(ValueError,'expanded regions require'):
             refine(None,None,post=True,scene_regions=False,expanded_regions=True)
+        with self.assertRaisesRegex(ValueError,'container regions require'):
+            refine(None,None,post=True,expanded_regions=False,container_regions=True)
         for pcs in [(),(BASE,BASE),(BASE+8,BASE),(BASE+4,)]:
             with self.assertRaises(ValueError):
                 region_source(None,{},pcs)
