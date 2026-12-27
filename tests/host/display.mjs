@@ -109,12 +109,12 @@ export async function verifyDisplay() {
         }
       }
     }
-    const mipDraws=[],blendPixels=[];
-    const strips=await verifyStrips(device,target,output,mipDraws,blendPixels);
+    const mipDraws=[],blendPixels=[],ambientPixels=[];
+    const strips=await verifyStrips(device,target,output,mipDraws,blendPixels,ambientPixels);
     const filterPixels=await verifyFilters(device,target,output);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return {present:samples,strips,filterPixels,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
+    return {present:samples,strips,filterPixels,ambientPixels,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
   } finally {
     output.destroy();
     target.close();
@@ -122,7 +122,7 @@ export async function verifyDisplay() {
   }
 }
 
-async function verifyStrips(device,target,output,mipDraws,blendPixels) {
+async function verifyStrips(device,target,output,mipDraws,blendPixels,ambientPixels) {
   async function ready(allocate) {
     const value=allocate();
     if (value?.pending!=='io') return value;
@@ -169,6 +169,28 @@ async function verifyStrips(device,target,output,mipDraws,blendPixels) {
           output.unmap();
         }
         if (Type===Uint16Array) {
+          const data=new Float32Array(positions.flatMap(([x,y])=>[x,y,.5,0,0,1,0,0,0]));
+          const packed=new Uint32Array(data.buffer);
+          for (let i=6;i<packed.length;i+=9) packed[i]=0x80c08040;
+          const colored=await upload(data,false);
+          try {
+            for (const ambient of [[0,0,0],[.5,.25,.25],null]) {
+              target.clear(7,0,1,0);
+              const lighting=ambient && {ambient,direct:[0,0,0],toward:[0,0,0],
+                emissive:[0,ambient[0]?16/255:0,0],normal:identity.slice(0,12)};
+              const status=await ready(()=>target.drawIndexed({vertices:colored,indices,indexSize:2,
+                offset:0,start:0,base:0,primitives:2,strip:true,colored:true,lighting,
+                viewport:[0,0,800,600,0,1],world:identity,view:identity,projection:identity,
+                diffuse:[1,1,1,1],cull:1,compare:8,mask:15,write:true}));
+              if (status!==0) throw Error('ambient submission');
+              const copy=device.createCommandEncoder();
+              copy.copyTextureToBuffer({texture:target.colorTexture(),origin:[400,300]},{buffer:output},[1,1]);
+              device.queue.submit([copy.finish()]);
+              await output.mapAsync(GPUMapMode.READ);
+              ambientPixels.push(new DataView(output.getMappedRange()).getUint32(0,true));
+              output.unmap();
+            }
+          } finally {colored.destroy();}
           target.clear(7,0x123456,1,0);
           for (const format of [21,32,22,33]) {
             const layout=textureLayout(1600,1200,2,format);

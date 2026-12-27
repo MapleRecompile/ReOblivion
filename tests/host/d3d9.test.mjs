@@ -992,7 +992,15 @@ test('36-byte FVF transforms normals independently of BGRA diffuse and translati
   const draw=()=>dev(82,4,0,0,4,0,2);
   assert.match(draw().pending,/vertex colors/);
   assert.equal(dev(57,147,1),0);
-  assert.match(draw().pending,/directional/);
+  assert.equal(dev(57,139,0xff804020),0);
+  assert.equal(draw(),0);
+  assert.equal(packet.colored,true);
+  assert.deepEqual(packet.lighting.ambient,[128/255,64/255,32/255]);
+  assert.deepEqual(packet.lighting.direct,[0,0,0]);
+  assert.equal(packet.lighting.second,undefined);
+  assert.equal(dev(57,139,0xff000000),0);
+  assert.equal(draw(),0);
+  assert.deepEqual(packet.lighting.ambient,[0,0,0]);
   assert.equal(dev(53,0,1),0);
   assert.equal(draw(),0);
   assert.equal(packet.colored,true);

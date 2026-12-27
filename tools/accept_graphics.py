@@ -53,6 +53,8 @@ def check(chrome, report):
     require(result['filterPixels']==[0xffff0000,0xff00ff00,0xff0000ff,0xffffffff,0xff4040ff,
                                      0xff00ff00,0xffffffff,0xffff0000],
             'fixed sampler addressing or filtering '+str(result['filterPixels']))
+    require(result['ambientPixels']==[0x80000000,0x80603010,0x80c08040],
+            'vertex ambient, emissive or alpha mismatch '+str(result['ambientPixels']))
     strips = result['strips']
     require([r[:2] for r in strips] == [[n, m] for n in (2, 4) for m in (2, 0, 1, None)],
             'strip coverage')

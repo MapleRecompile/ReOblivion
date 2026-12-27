@@ -1268,3 +1268,9 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 按 [D3D9 纹理坐标变换](https://learn.microsoft.com/en-us/windows/win32/direct3d9/texture-coordinate-transformations)的 COUNT2 规则，提交时快照 D3DTS_TEXTURE0，顶点阶段将 (u,v,1) 乘以矩阵前三行的前两列，再执行寻址与过滤。禁用时恢复单位变换。投影和自动生成坐标仍留作明确停点。
 
 `node --test tests/host/d3d9.test.mjs` 验证更换矩阵不会改写已提交的数据包。用 `tools.accept_graphics` 在 Chrome 对 2×2 的测试纹理读回，[filterPixels](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json) 末三项依次为平移后的绿、交换坐标并平移后的白、禁用后恢复的红。此测试独立于游戏资源。
+
+### 伏击场景的环境光和自发光
+
+[第 23 阶段停点](../reports/tes4-1.0.228-cb6aa2fb/passage-ambient-stop-local.json)位于 0x006CB2BD。36 字节的顶点带有法线、BGRA 颜色和 UV。LIGHTING 开启，没有光源处于启用状态。现在保留光照路径，把直接光设为零，使用顶点色乘以全局环境光再加材质自发光，保留顶点透明度。禁用光照时仍直接使用顶点色。非方向光、超过两个方向光和其他不支持的材质来源继续报告具体停点。
+
+[Chrome 像素读回](../reports/tes4-1.0.228-cb6aa2fb/graphics-readback.json)的 ambientPixels 使用 0x80C08040。无环境光和自发光时得到 0x80000000，按 RGB 分别乘以 0.5、0.25、0.25 并让绿色增加 16/255 时得到 0x80603010，关闭光照后恢复 0x80C08040。

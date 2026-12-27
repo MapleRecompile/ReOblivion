@@ -127,7 +127,9 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
         (colored && (!render.get(141) || render.get(145)!==1 || render.get(147)!==1 || render.get(148)!==0)))
       return unsupported('lit vertex colors');
     const enabled=[...lights.values()].filter(l=>l.enabled);
-    if (enabled.length>2 || (!enabled.length && colored) || enabled.some(l=>l.type!==3)) return unsupported('directional lighting');
+    // With lighting enabled but no active lights, vertex diffuse still
+    // modulates global ambient and the material contributes emission.
+    if (enabled.length>2 || enabled.some(l=>l.type!==3)) return unsupported('directional lighting');
     const ambient=render.get(139);
     lighting={normal,ambient:Array.from({length:3},(_,i)=>((ambient>>>(16-i*8))&255)/255),
       direct:[0,0,0],toward:[0,0,0],emissive:material.slice(12,15),normalize:!!render.get(143)};
