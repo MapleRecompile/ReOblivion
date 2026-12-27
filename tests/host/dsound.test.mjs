@@ -53,11 +53,11 @@ test('sound caps, primary volume, deferred listener and shared COM lifetime',()=
   assert.deepEqual(api.stats(),[]);
 });
 
-function fixture({size=2000,lateVoiceReturnVA,traceEnds}={}) {
+function fixture({size=2000,lateVoiceReturnVA,traceEnds,onNaturalEnd}={}) {
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
   const api=guestCom(new Uint8Array(0x90000),layout),events=[];
   let ms=0,released=0;
-  const ds=directSound(api,new Map(),{now:()=>ms,emit:e=>events.push(e),lateVoiceReturnVA,traceEnds,
+  const ds=directSound(api,new Map(),{now:()=>ms,emit:e=>events.push(e),lateVoiceReturnVA,traceEnds,onNaturalEnd,
     reserve:bytes=>bytes===size?{ptr:0x18000,dispose(){released++;}}:undefined});
   const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[api.provider]);
   api.bind(table);
@@ -248,4 +248,36 @@ test('opt-in end diagnostics measure pending one-shot frames on Stop and Release
       assert.equal(events.at(-1).offset,expected?1000-expected:0);
     }
   }
+});
+
+test('natural completion is observed once per one-shot without adding playback commands',()=>{
+  const ended=[];
+  const {call,dev,out,desc,events,get,advance}=fixture({onNaturalEnd:id=>ended.push(id)});
+  assert.equal(call(dev,3,desc,out,0),0);
+  const id=get(out);
+  const status=()=>{assert.equal(call(id,9,out),0);return get(out);};
+  const play=(loop=0)=>assert.equal(call(id,12,0,0,loop),0);
+  play();
+  advance(99);
+  assert.equal(status(),1);
+  assert.deepEqual(ended,[]);
+  advance(1);
+  assert.equal(status(),0);
+  assert.equal(status(),0);
+  assert.deepEqual(ended,[id]);
+  assert.deepEqual(events.map(e=>e.type),['play']);
+  play();
+  advance(50);
+  assert.equal(call(id,18),0);
+  advance(200);
+  assert.equal(status(),0);
+  play(1);
+  advance(300);
+  assert.equal(status(),5);
+  assert.deepEqual(ended,[id]);
+  assert.equal(call(id,18),0);
+  play();
+  advance(100);
+  assert.equal(status(),0);
+  assert.deepEqual(ended,[id,id]);
 });
