@@ -1960,5 +1960,10 @@
     "kind": "geometry-release",
     "sourceRva": "0x0034582C",
     "evidence": "NiAdditionalGeometryData removes an owned block through the fourth slot of the 16-byte object created by 007455C0. An explicit pointer overrides the ownership fallback. The owner itself is freed by the caller."
+  },
+  {
+    "kind": "simplex-pairs",
+    "sourceRva": "0x0042F617",
+    "evidence": "The collision solver combines both vertex counts as (a << 3) | b, subtracts 9 and bounds the result by 24. A point pair selects 0082FE80, computes the separation and rejoins after the default result assignment."
   }
 ]

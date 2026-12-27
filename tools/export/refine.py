@@ -16,7 +16,7 @@ from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.cells import cell_visitors
 from tools.analyze.crt import fmod_handlers
 from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags, alarm_masks, procedure_results
-from tools.analyze.havok import triangle_ray, world_timer, body_contacts, closest_point, controller_states, controller_state, proxy_contacts, character_proxy, contact_methods, convex_transform_shape, mopp_dispatch, mopp_query, avoid_box_phantom, phantom_listener, simple_phantom, malleable_methods, component_widths, spatial_deactivator, constraint_release, rigid_release, sphere_methods, specialized_agents, agent_switches, narrow_phase, island_methods, constraint_data, agent_heap, agent_methods, agent_records, agent_bridge, contact_factory, transform_bounds, phantom_bounds, pair_listener, game_filter, convex_methods, motion_methods, avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
+from tools.analyze.havok import simplex_pairs, triangle_ray, world_timer, body_contacts, closest_point, controller_states, controller_state, proxy_contacts, character_proxy, contact_methods, convex_transform_shape, mopp_dispatch, mopp_query, avoid_box_phantom, phantom_listener, simple_phantom, malleable_methods, component_widths, spatial_deactivator, constraint_release, rigid_release, sphere_methods, specialized_agents, agent_switches, narrow_phase, island_methods, constraint_data, agent_heap, agent_methods, agent_records, agent_bridge, contact_factory, transform_bounds, phantom_bounds, pair_listener, game_filter, convex_methods, motion_methods, avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
 from tools.analyze.allocator import aligned_heap, heap_factories, havok_registries, thread_arena, havok_releases
 from tools.analyze.nif import geometry_release, transform_range, bool_pose, constraint_factory, array_elements, blend_accum, collision_callbacks, blend_rotation, particle_methods, particle_scene, scene_clones, extra_clones, collision_visit, capsule_methods, list_children, spline_float, spline_transform, fallback_textures, byte_vectors, face_arrays, triangle_indices, stream_indices, stream_writers, memory_io, stream_registration, property_clones, triangle_clones, skin_parts, shape_entries, scene_list_release, strip_submissions, path_sampling, collision_shapes, sequence_states, blend_slots, sequence_bindings, flip_updates, blend_inputs, transform_updates, controller_updates, palette_objects, transform_keys, sequence_arrays, stream_types, color_array, stream_callback, stream_release, texture_map
 from tools.analyze.renderer import (scene_delta, visible_nodes, pp_lighting_property, sky_property, texture_resolver, singleton_geometry, render_pass, original_instructions, ni_table, render_states, renderer_maps,
@@ -1659,6 +1659,7 @@ def extend(image,mapping,seeds):
                      'cube-shader-modes':cube_shader_modes,
                      'actor-transition':actor_transition,
                      'masked-counters':masked_counters,
+                     'simplex-pairs':simplex_pairs,
                      'geometry-release':geometry_release,
                      'triangle-ray':triangle_ray,
                      }
@@ -2036,6 +2037,11 @@ def extend(image,mapping,seeds):
             for target in cube_camera_modes(image,ins):
                 g.add(target,'cube-camera-mode',0x4be560)
             g.walk()
+        if kind=='simplex-pairs':
+            require(not any(0x42f5e3<r<=0x42f617 and r!=0x42f610 for r in g.direct) and
+                    not any(g.sizes[0x430300:0x430345]) and not any(g.leaders[0x430300:0x430345]),
+                    'simplex guard bypass or table overlap')
+            g.sizes[0x430300:0x430345]=bytes([TABLE])*69
         if kind=='constraint-factory':
             site=0x3b557d
             g.discover_switches([site])

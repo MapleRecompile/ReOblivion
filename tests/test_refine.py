@@ -2756,6 +2756,25 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_simplex_pairs(self):
+        from tools.analyze.havok import simplex_pairs
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='simplex-pairs')
+        spans=[(0x42f5d2,0x42f60d),(0x42f610,0x42f61e),(0x42f9ca,0x42f9d6)]
+        starts=sorted(a for a,b in spans)
+        mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
+        def verify(im):
+            return simplex_pairs(im,row,original_instructions(im,starts,mapping))
+        self.assertEqual(verify(image),[0x42fe80,0x42fc90,0x42f761,0x42f71c,0x42fda1,0x42f66f,0x42f61e,0x42f8c5,0x42f63d,0x42f894])
+        for at in (0x42f5ee,0x42f5f3,0x42f5f6,0x42f5fa,0x42f606,0x42f60c,0x42f613,
+                   0x42f61a,0x430300,0x430328,0x43032c,0x430344):
+            data=bytearray(image.data)
+            data[at]^=1
+            with self.subTest(at=hex(at)),self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_masked_counters(self):
         from tools.export.refine import masked_counters
         image,_,_=pe.load()

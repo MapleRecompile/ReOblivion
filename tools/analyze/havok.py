@@ -1277,3 +1277,21 @@ def triangle_ray(image,row,ins):
         code(image,0x807290,0x807295)==[('call','0x8066c0')] and
         code(image,0x8072a4,0x8072a7)==[('ret','0xc')],'bad triangle ray normal test')
     return [0x4071c0]
+
+
+def simplex_pairs(image,row,ins):
+    require(int(row['sourceRva'],16)==0x42f617 and
+            [ins(p) for p in (0x42f5da,0x42f5e3,0x42f5e9,0x42f5ec,0x42f5ef,0x42f5f1,0x42f5f4,
+                              0x42f5f7,0x42f5fb,0x42f605,0x42f60b,0x42f610,0x42f617,0x42f9ca,0x42f9cf)]==[
+        ('mov','ecx, dword ptr [edi]'),('mov','eax, dword ptr [esi]'),('lea','edx, [eax + ecx]'),
+        ('shl','eax, 3'),('or','eax, ecx'),('sub','eax, 9'),('cmp','eax, 0x18'),
+        ('mov','dword ptr [esp + 0x14], edx'),('mov','dword ptr [esi + 0x170], 0'),
+        ('ja','0x82f9ca'),('jmp','0x82f610'),('movzx','eax, byte ptr [eax + 0x83032c]'),
+        ('jmp','dword ptr [eax*4 + 0x830300]'),('mov','eax, 1'),
+        ('movaps','xmm0, xmmword ptr [esi + 0x120]')],'bad simplex selector')
+    targets=[word(image.data,0x430300+4*i)-BASE for i in range(11)]
+    require(targets==[0x42fe80,0x42fc90,0x42f761,0x42f71c,0x42fda1,0x42f66f,0x42f61e,
+                      0x42f8c5,0x42f63d,0x42f894,0x42f9ca] and
+            image.data[0x43032c:0x430345]==bytes([0,1,2,3]+[10]*4+[4,5,6]+[10]*5+[7,8]+[10]*6+[9]),
+            'bad simplex tables')
+    return targets[:-1]
