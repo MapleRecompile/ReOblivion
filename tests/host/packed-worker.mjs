@@ -50,8 +50,8 @@ async function verify(config,graphicsProfile,device) {
   function markLoading() {
     loadingStart={at:performance.now(),offset:events.length,bytes:arrivedBytes};
   }
-  function sampleLoading() {
-    return {atUs:Math.round((performance.now()-loadingStart.at)*1000),bytes:arrivedBytes-loadingStart.bytes};
+  function sampleLoading(at=performance.now()) {
+    return {atUs:Math.round((at-loadingStart.at)*1000),bytes:arrivedBytes-loadingStart.bytes};
   }
   const menuFrame=config.menuFrame?(await import('./menu_frame.mjs')).menuFrame(
     instance.exports,layout,device,canvas,target,createTexture,mount,newGame?125:config.gameplay?155:config.options?55:config.menuRun?120:1,undefined,config.restored,newGame,config.loadingStrips?{start:markLoading,sample:sampleLoading,assets:config.loadingAssets}:null):null;

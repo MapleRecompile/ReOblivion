@@ -20,6 +20,15 @@ class LoadingTraceTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 check_loading_samples(dict(loading,frames=[first,{**second,**bad}]))
 
+    def test_worker_timing(self):
+        first=dict(atUs=1000,runUs=500,waitUs=400,readbackUs=200,bytes=0)
+        last=dict(atUs=2000,runUs=700,waitUs=1200,readbackUs=100,bytes=8)
+        loading=dict(io={'arrived':{'bytes':8},'elapsedMs':3},frames=[first,last])
+        check_loading_samples(loading,runtime=True)
+        for bad in [dict(runUs=499),dict(waitUs=399),dict(waitUs=1260),dict(runUs=None)]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                check_loading_samples(dict(loading,frames=[first,{**last,**bad}]),runtime=True)
+
     def test_loading_capture_points(self):
         for name, strips, assets in [('new-game', False, False), ('loading-strips', True, False),
                                      ('loading-assets', True, True), ('sphere', True, True),
@@ -29,7 +38,7 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('bc3', True, True), ('texture-reserve', True, True),
                                      ('character-proxy', True, True), ('proxy-contacts', True, True),
                                      ('closest-point', True, True), ('matrix-pair', True, True),
-                                     ('world-timer', True, True)]:
+                                     ('world-timer', True, True), ('bool-pose', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -157,6 +166,16 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual((stop['pc'],stop['returnPC']),('0x787ff0','0x765871'))
         slot=stop['candidates'][0]
         self.assertEqual((slot['base'],slot['offset']),('0xa43d00',176))
+
+    def test_emitter_capture(self):
+        browser=recorded('bool-pose')
+        check_loading_samples(browser['menuFrame']['loading'],runtime=True)
+        report=json.loads((REPORT/'bool-pose-local-trace.json').read_bytes())
+        self.assertEqual(report['wasmSha256'],browser['engine']['wasmSha256'])
+        stop=report['stop']
+        self.assertEqual((stop['jumpSite'],stop['pc']),('0x86bae8','0x86bc35'))
+        self.assertNotIn('returnPC',stop)
+        self.assertEqual(len(report['newGame']['worldFXUnavailable']),25)
 
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())

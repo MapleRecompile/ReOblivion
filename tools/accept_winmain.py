@@ -40,14 +40,21 @@ def intervals(ranges):
     return result
 
 
-def check_loading_samples(loading):
-    previous_end=previous_bytes=0
+def check_loading_samples(loading,*,runtime=False):
+    previous_end=previous_bytes=previous_at=run=wait=0
     io=loading['io']
     for frame in loading['frames']:
         at,received,cost=(frame.get(k) for k in ('atUs','bytes','readbackUs'))
         require(all(type(x) is int for x in (at,received,cost)) and
                 at>=previous_end and cost>=0 and previous_bytes<=received<=io['arrived']['bytes'],
                 'invalid loading sample')
+        if runtime:
+            next_run,next_wait=frame.get('runUs'),frame.get('waitUs')
+            require(type(next_run) is int and type(next_wait) is int and
+                    run<=next_run and wait<=next_wait and
+                    (next_run-run)+(next_wait-wait)<=at-previous_at+3,
+                    'invalid worker timing')
+            previous_at,run,wait=at,next_run,next_wait
         previous_end,previous_bytes=at+cost,received
     # The worker rounds elapsed time to the nearest millisecond. Some
     # pending reads can finish after the last sampled presentation.
@@ -345,7 +352,7 @@ def packed_check(temp,wasm,image,chrome,report,routes,profile,expected):
             if meta['newGame']:
                 count=check_new_game(result,meta['loadingStrips'],meta['loadingAssets'])
                 if meta['loadingStrips']:
-                    check_loading_samples(frame['loading'])
+                    check_loading_samples(frame['loading'],runtime=True)
             if meta['options']:
                 opt=frame.get('options',{})
                 setting=[]

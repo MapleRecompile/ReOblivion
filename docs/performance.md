@@ -64,3 +64,7 @@ node tools/perf/dispatch.mjs build/binary build/paged
 | [世界计时器](../reports/tes4-1.0.228-cb6aa2fb/world-timer-streamed.json) | 2,549.1 ms | 3,921,822 B | 2,476.1 ms | 4,802,560 B |
 
 两次测试都使用 balanced 档，单次 Range 最大 128 KiB。100 ms 到达峰值 320 KiB，1 s 峰值 2,118,144 B。两段较长间隔收到的字节数占这 16 帧期间总量的约 78%。前一帧回读均小于 4 ms。应优先区分关键文件等待、解码与运行时执行时间，再用相同带宽上限验证提前读取能否缩短间隔。加载画面提交间隔不代表游戏交互帧率。
+
+[插值器构建](../reports/tes4-1.0.228-cb6aa2fb/bool-pose-streamed.json)开始记录两个累计计时值。用相邻提交之差看单次间隔。runUs 统计 Worker 在 rt.run 内的墙钟时间，含 Wasm、宿主和图形命令提交。waitUs 只统计 Worker 在异步暂停处等待恢复的时间，可能含文件、定时器和 GPU 回读。readbackUs 可能与上述时间重叠，不能再次相加。其余差值包括调度和测量开销。
+
+第 14 到 15 帧间隔 3,009.3 ms，执行 1,190.9 ms，等待 1,818.1 ms。第 15 到 16 帧间隔 2,034.3 ms，执行 679.1 ms，等待 1,354.1 ms。两段时间都有大量执行工作。报告无法单独归因给网络、GPU 或解压。

@@ -40,7 +40,7 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     const bound=mainMenuRun(rt.guest,layout.regions.heap);
     let lastDraws=0,frames=0,first=0,totalDraws=0,retry=false,minVisible=pixels,minBins=4096,maxBin=0;
     const colors=new Uint32Array(4096);
-    let submitted;
+    let submitted,runStart=0,runMs=0,waitMs=0;
     async function readback() {
       await out.mapAsync(GPUMapMode.READ);
       const data=new Uint32Array(out.getMappedRange());
@@ -99,7 +99,9 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
         result.loading.swaps++;
         // Timestamp before adding diagnostic copies. A retried Present
         // returns above, so no frame or arrival can be counted twice.
-        submitted=onLoading.sample();
+        const at=performance.now();
+        submitted={...onLoading.sample(at),runUs:Math.round((runMs+at-runStart)*1000),
+                   waitUs:Math.round(waitMs*1000)};
       } else {
         const ids=draws && clears && bound();
         if (!ids) {
@@ -131,7 +133,9 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
     };
     try {
       for (let i=0;i<45000 && !captured && presents<240+count;i++) {
+        if (result.loading) runStart=performance.now();
         const stop=rt.run({limit:2048,blockBudget:65536});
+        if (result.loading) runMs+=performance.now()-runStart;
         if (newGame?.result.entry && !result.loading) {
           if (stop.reason!=='budget' || stop.pc!==newGame.result.entry || retry) throw Error('unexpected New Game stop');
           if (onLoading) {
@@ -144,8 +148,13 @@ export function menuFrame(w,layout,device,canvas,target,createTexture,mount,coun
           break;
         }
         if (captured && stop.reason==='menu frame captured') break;
-        if (stop.reason==='io') await stop.ready;
-        else if (!['budget','call-budget'].includes(stop.reason))
+        if (stop.reason==='io') {
+          // Includes diagnostic readbacks, timer sleeps and asset reads.
+          // This measures worker suspension, not network latency.
+          const start=result.loading?performance.now():0;
+          await stop.ready;
+          if (result.loading) waitMs+=performance.now()-start;
+        } else if (!['budget','call-budget'].includes(stop.reason))
           throw Error('menu '+stop.reason+' @'+stop.pc.toString(16)+' '+stop.symbol+' presents='+presents+' draws='+draws+' history='+JSON.stringify(history.slice(-6)));
       }
       if (!captured) throw Error('missing menu Present '+presents+' draws='+draws);
