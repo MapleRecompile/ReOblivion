@@ -151,6 +151,11 @@ class GapScan(unittest.TestCase):
             self.assertEqual(report['callbacks'][0]['dispatch'],expected)
             self.assertEqual(report['totals']['missingCallbackCandidates'],len(expected))
 
+        for offset,expected in [(20,['0x00401103']),(4,[]),(9,[]),(0xfc,[])]:
+            raw[0x1100:0x1106]=bytes([0x55,0x8b,0xec,0xff,0x55,offset])
+            report=audit(image,rows,{},dict(unbound=[]))
+            self.assertEqual(report['callbacks'][0]['dispatch'],expected)
+
     def test_closure_discovers_nested_table_and_blocks_late_bypass(self):
         from tools.analyze.aot_gaps import switch_closure
         from unittest.mock import patch

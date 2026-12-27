@@ -1,0 +1,70 @@
+"""Deduplicate the audit's address leads without turning them into export seeds."""
+from collections import Counter
+import csv
+
+
+def candidates(report):
+    groups={}
+    checks={row['target']:row['result'] for row in report['virtualPreflight']}
+
+    def add(target,kind,source='',status='missing'):
+        if status=='mapped':
+            return
+        row=groups.setdefault(target,dict(status=status,kinds=set(),sources=set()))
+        row['kinds'].add(kind)
+        if source:
+            row['sources'].add(source)
+
+    for row in report['observations']:
+        add(row['target'],'observed',status=row['status'])
+    for row in report['direct']:
+        add(row['target'],'direct',row['block'],row['status'])
+    for row in report['switches']:
+        for pc in row['missing']:
+            add(pc,'switch',row['site'],'inside-block' if pc in row['split'] else 'missing')
+    for kind in ('callbacks','resourceCallbacks','globalCallbacks'):
+        for group in report[kind]:
+            if kind=='callbacks' and not group['dispatch']:
+                continue
+            for row in group['entries']:
+                add(row['target'],kind,row['site'],row['status'])
+    for table in report['vtables']:
+        for row in table['missing']:
+            add(row['target'],'trace-table' if table['traceCandidate'] else 'table',
+                f"{table['table']}[{row['slot']}]",row['status'])
+
+    result=[]
+    for pc,row in groups.items():
+        kinds=row['kinds']
+        check=checks.get(pc,'')
+        if 'observed' in kinds:
+            priority='0-observed'
+        elif row['status']!='missing' or check in ('conflict','review-code','inside-instruction','split-required'):
+            priority='5-boundary-or-code'
+        elif kinds & {'direct','switch'}:
+            priority='1-control-flow'
+        elif check in ('review-rtti','review-destructor') or kinds-{'trace-table','table'}:
+            priority='2-structural'
+        elif 'trace-table' in kinds:
+            priority='3-trace-table'
+        else:
+            priority='4-table'
+        result.append(dict(priority=priority,targetVA=pc,status=row['status'],preflight=check,
+                           evidence=' '.join(sorted(kinds)),references=len(row['sources']),
+                           sitesOrSlots=' '.join(sorted(row['sources']))))
+    return sorted(result,key=lambda r:(r['priority'],-r['references'],r['targetVA']))
+
+
+def write_batch(report,directory):
+    def write(name,columns,rows):
+        with (directory/name).open('w',newline='',encoding='utf-8') as output:
+            writer=csv.DictWriter(output,fieldnames=columns.split())
+            writer.writeheader()
+            writer.writerows(rows)
+    rows=candidates(report)
+    write('aot-unmapped.csv','priority targetVA status preflight evidence references sitesOrSlots',rows)
+    imports=[dict(symbol=r['symbol'],iatRVA=r['iatRva'],sites=' '.join(r['sites']))
+             for r in report['imports']['unbound'] if r['sites']]
+    write('aot-unbound-imports.csv','symbol iatRVA sites',imports)
+    print('aot-unmapped.csv',len(rows),dict(Counter(row['priority'] for row in rows)))
+    print('aot-unbound-imports.csv',len(imports))

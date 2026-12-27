@@ -350,6 +350,12 @@ def audit(image,rows,stops,host,traces=(),focus=()):
             if rows[pc][1]!='indirect-call':
                 continue
             ops=decode(image,pc,rows[pc][0])
+            frame=re.fullmatch(r'dword ptr \[ebp \+ (0x[0-9a-f]+|\d+)\]',ops[-1][2]) if ops else None
+            if frame and number(frame[1])>=8 and number(frame[1])%4==0:
+                # Positive EBP displacements can be arguments of an MSVC
+                # frame, including CRT vector constructors. A lead only.
+                dispatch.append(va(ops[-1][0]))
+                continue
             if ops and re.fullmatch(r'dword ptr \[esp \+ (?:0x[0-9a-f]+|\d+)\]',ops[-1][2]):
                 # A direct call through a stack slot needs no register load.
                 # It could still be a local. Rank only, never auto-lift.
@@ -676,7 +682,10 @@ def main():
     ap.add_argument('--preflight',action='store_true',help='walk direct successors of each switch candidate')
     ap.add_argument('--closure',action='store_true',help='dry-run grouped switches and rescan newly reached blocks')
     ap.add_argument('--virtual',action='store_true',help='check virtual targets independently')
+    ap.add_argument('--batch',action='store_true',help='include history, closure and virtual checks and write prioritized CSV files')
     args=ap.parse_args()
+    if args.batch:
+        args.history=args.closure=args.virtual=True
     begin=time.perf_counter()
     manifest=json.loads((args.source/'manifest.json').read_bytes())
     if args.history_only:
@@ -726,6 +735,9 @@ def main():
     path=pe.ROOT/'analysis'/pe.PROFILE/'aot-gaps.json'
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(report,indent=2)+'\n')
+    if args.batch:
+        from tools.analyze.aot_batch import write_batch
+        write_batch(report,path.parent)
     brief={k:report[k] for k in ('executable','sourceMapSha256','totals','observations')}
     brief['wasmSha256']=host['wasmSha256']
     brief['resourceCallbacks']=report['resourceCallbacks'][:12]
