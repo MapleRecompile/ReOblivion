@@ -110,3 +110,15 @@ test('direct Subterrane Continue retires the initial fog without passing through
   target.clear(1,0x131c1c,1,0);
   assert.throws(()=>target.clear(1,0x121b1b,1,0),/unexpected frame/);
 });
+
+test('Subterrane and Sanctum share 0x131c1c, older dungeon colors are invalid there',()=>{
+  let cell=0x22288;
+  const {target}=mockDisplay({world:true,currentCell:()=>cell,fromSubterrane:true});
+  target.clear(1,0x131c1c,1,0);
+  cell=0x22282;
+  for (const flags of [1,6]) {
+    assert.equal(target.clear(flags,0x131c1c,1,0),0);
+    for (const stale of [0x121b1b,0x181a15,0x171814])
+      assert.throws(()=>target.clear(flags,stale,1,0),/unexpected frame/);
+  }
+});

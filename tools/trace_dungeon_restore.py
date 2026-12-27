@@ -38,11 +38,13 @@ def patrol_rotations(before,b,swap):
 
 
 def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hall=False,from_hall=False,cavern=False,
-                    save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False,save_chest=False,from_chest=False,camp=False,subterrane=False,save_subterrane=False,from_subterrane=False,ambush=False,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False):
+                    save_cavern=False,from_cavern=False,sneak=False,tripwire=False,save_tripwire=False,from_tripwire=False,fire=False,push_logs=False,save_chest=False,from_chest=False,camp=False,subterrane=False,save_subterrane=False,from_subterrane=False,ambush=False,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=False,enter_sanctum=False):
     before,b=saved['build'],current['build']
     require(current['stop']['reason']=='player route collected' and b['newGame']['resume'] and
             b['quest']['resumedHUD'] and b['quest']['controlsAt']==120 and
             number(b['quest']['activeForm'])==0x1e723,'dungeon Continue incomplete')
+    require(not enter_sanctum or sanctum,'missing Sanctum route')
+    require(not sanctum or from_sign,'Sanctum requires birthsign checkpoint')
     require(not save_sign or choose_sign,'missing star sign choice')
     if from_sign:
         require(not from_subterrane and not ambush,'conflicting birthsign checkpoint')
@@ -107,7 +109,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
     rows=b['passage']['samples']
     gate=b['playerResult']['gate']
     duration=next((frames for enabled,frames in (
-        (save_sign,8350),(choose_sign,6150),(meet_emperor,3900),(ambush,3300),(save_subterrane,8850),(subterrane,8700),(camp,6200),(save_chest,2250),(push_logs,2100),(fire,1050),
+        (sanctum,4200),(save_sign,8350),(choose_sign,6150),(meet_emperor,3900),(ambush,3300),(save_subterrane,8850),(subterrane,8700),(camp,6200),(save_chest,2250),(push_logs,2100),(fire,1050),
         (save_tripwire or save_cavern,4650),(tripwire or cavern,4500),(sneak,1100),
         (save_hall,4350),(hall,4200),(zombie,2200),(magic,650)) if enabled),100)
     require([r['n'] for r in rows]==[0,25,100] and

@@ -158,6 +158,11 @@ const ambush=meetEmperor || process.argv.includes('--ambush-walk')?
   (await import('./ambush_input.mjs')).ambushWalk(JSON.parse(process.env.REOBLIVION_AMBUSH_PATH),meetEmperor,chooseSign,saveSign):null;
 if (ambush && (!fromSubterrane || fromSign)) throw Error('ambush requires Subterrane checkpoint');
 if (ambush) build.ambush=ambush.record;
+const enterSanctum=process.argv.includes('--enter-sanctum');
+const sanctum=enterSanctum || process.argv.includes('--sanctum-walk')?
+  (await import('./sanctum_input.mjs')).sanctumWalk(JSON.parse(process.env.REOBLIVION_SANCTUM_PATH),enterSanctum):null;
+if (sanctum && !fromSign) throw Error('Sanctum approach requires birthsign checkpoint');
+if (sanctum) build.sanctum=sanctum.record;
 const detour=pushLogs || process.argv.includes('--fire-walk')?
   (await import('./fire_input.mjs')).fireWalk(JSON.parse(process.env.REOBLIVION_FIRE_PATH),pushLogs,saveChest):null;
 if (fromChest && (detour || process.argv.includes('--from-tripwire'))) throw Error('conflicting chest checkpoint');
@@ -216,7 +221,7 @@ if (dungeon) {
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
-  detour:ambush??camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
+  detour:sanctum??ambush??camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
   escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
@@ -306,6 +311,10 @@ if (forms || process.argv.includes('--mock-renderer')) {
           offscreen:!!surface,rect:rect?[0,4,8,12].map(i=>readWord(rect+i)):null};
       }
       const result=clear(...args);
+      if (enterSanctum && !surface && flags===1 && color===0x131c1c && currentCell()===0x22282) {
+        build.sanctum.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
+        build.sanctum.fogClears=(build.sanctum.fogClears??0)+1;
+      }
       if (leaveCamp && !surface && flags===1 && color===0x131c1c) {
         build.camp.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
         build.camp.fogClears=(build.camp.fogClears??0)+1;
