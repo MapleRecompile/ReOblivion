@@ -833,6 +833,28 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json \
 
 [同版 Wasm 的 Chrome 采样](../reports/tes4-1.0.228-cb6aa2fb/scene-directions-streamed.json)在补坐标变换之前记录。385,161 个基本块，343 个编译单元。前 16 个加载帧 7,376 ms 到达 10,555,743 B，最大 Range 128 KiB，100 ms 峰值 348,672 B，1 s 峰值 2,116,967 B。最后两个提交间隔共 5,211.8 ms，执行 2,536.8 ms，异步等待 2,670.8 ms。样本使用本地 HTTP 和 640×480，未覆盖后续世界场景。
 
+### 顶点声明调用点
+
+[坐标变换修复后](../reports/tes4-1.0.228-cb6aa2fb/scene-coordinates-local-trace.json)线程 1 在 006D6066 通过设备表偏移 0x158 调用第 86 号槽 CreateVertexDeclaration，返回点 006D606C。当前宿主记录为 reserved86。原版在 006D6015 开始按 8 字节步长写入结束元素，流号 0xFF、类型 0x11，元素数组来自对象偏移 0x2C，输出位于偏移 0x30。[宿主实现](../web/host/d3d_declaration.mjs)参考了同工作区 `retro-gaming-site/glbridge/d3d9proxy/d3d9_proxy.c` 中的 `device_create_vertex_declaration` 和 `decl_get_declaration`。
+
+[设备测试](../tests/host/d3d9.test.mjs)验证了最多 64 项和额外的结束标记、调用栈保护、复制和公开引用计数。设备绑定保留内容，最后一个公开引用释放后再查询会创建新的来宾指针。GetDeclaration 的数量是含结束项的输出参数。只有逐字节匹配固定管线 0x102、0x112、0x152 的声明才能直接用于现有绘制，其余布局仍需按着色器语义处理。
+
+### 顶点通道和转换函数注册
+
+[声明修复后](../reports/tes4-1.0.228-cb6aa2fb/vertex-declaration-local-trace.json)在 006D4C6E 跳到 006D4C75。这里按 15 种属性和更新掩码选择跳过、延后变换或调用 006D4240。后者按属性加一分派，再按蒙皮影响数选择权重和骨骼索引来源。[通道测试](../tests/host/vertex_channels.mjs)核对了各分支写入的源地址、宽度、步长和格式。四个影响时，权重读取 12 B，源步长为 16 B。
+
+[通道修复后](../reports/tes4-1.0.228-cb6aa2fb/vertex-channels-local-trace.json)在 006D4531 经 ECX 调用 006D3300。006D6090 从全局表 00AE70A0 取目标格式所在的行，经 0070D8E0 按源格式写入地址。006D60EA 注册等宽浮点复制。[转换测试](../tests/host/vertex_converters.mjs)实际运行 8 行各 34 次注册，包含源格式 0 和超出上界的 33。共 29 个不同转换入口，另有 00818730 空操作。对 006D3300 的 1 至 4 分量分别测试跨步复制、16 位索引重排和空数据清零。其余转换函数的输出仍需逐项验证。
+
+### 可编程着色器绑定与矩阵常量
+
+[转换函数修复后](../reports/tes4-1.0.228-cb6aa2fb/vertex-converters-local-trace.json)在设备槽 107 SetPixelShader 停止，返回点 006C44BD。[当时的 Chrome 构建](../reports/tes4-1.0.228-cb6aa2fb/vertex-converters-streamed.json)运行前 16 个加载帧，7,652 ms 收到 11,604,319 B，单次 Range 最大 128 KiB，100 ms 峰值 375,014 B，1 s 峰值 2,160,128 B。
+
+[着色器宿主](../web/host/d3d_shader.mjs)独立保存顶点和像素程序、浮点向量、整数向量及布尔常量。浮点寄存器按本地代理分配 256 和 224 个槽，整数和布尔各 16 个槽。相同字节码的公开对象可以独立释放。释放后仍绑定的程序会保留编译结果，读回时重新提供公开指针。设备重置会清空两个阶段的绑定和常量。可编程绘制尚不能回落到固定管线，否则会把着色器的输出误当作固定光照结果。
+
+[绑定后](../reports/tes4-1.0.228-cb6aa2fb/shader-bindings-local-trace.json)参数值 23 通过 008B2BF2 的第 5 项跳到 008B2E7E。这里复制偏移 0x940、0x980 和 0x9C0 的三张矩阵，按行向量顺序相乘后转置。[参数测试](../tests/host/shader_parameters.mjs)检查 88 个有效值、三个越界值和 26 个目标。参数 11、12、23、24 分别验证原乘积、求逆、转置和逆转置，在下一次虚调用前检查栈和浮点结果。[宿主测试](../tests/host/d3dx_math.test.mjs)另测输入重叠、行交换、可选行列式及奇异矩阵。
+
 ### 当前停止点
 
-[坐标变换修复后](../reports/tes4-1.0.228-cb6aa2fb/scene-coordinates-local-trace.json)线程 1 在 006D6066 通过设备表偏移 0x158 调用第 86 号槽 CreateVertexDeclaration，返回点 006D606C。当前宿主记录为 reserved86。原版在 006D6015 开始按 8 字节步长写入结束元素，流号 0xFF、类型 0x11，元素数组来自对象偏移 0x2C，输出位于偏移 0x30。下一步按同工作区的 `retro-gaming-site/glbridge/d3d9proxy/d3d9_proxy.c` 中 `device_create_vertex_declaration` 核对声明长度、结束标记、复制和引用计数，再接入设备绑定及 WebGPU 顶点布局。
+[首次可编程绘制](../reports/tes4-1.0.228-cb6aa2fb/shader-parameters-local-trace.json)通过 006CBF07 所在基本块调用 DrawIndexedPrimitive，返回点 006CBF2A。流 0 步长 72 B，按位置、法线、颜色、UV、切线、副切线排列。顶点程序实际使用位置、切线、副切线、法线、UV，对应字节偏移 0、48、60、12、40。像素阶段使用 0、1、4 号二维采样器。顶点和像素常量缓冲区分别为 352 B、112 B。当前宿主在提交前停止。
+
+[同版 Chrome 采样](../reports/tes4-1.0.228-cb6aa2fb/shader-parameters-streamed.json)为 385,895 个基本块、344 个编译单元的构建。前 16 个加载帧 7,462 ms 接收 10,752,351 B，最大 Range 128 KiB，100 ms 峰值 320 KiB，1 s 峰值 2,094,592 B。最后两个提交间隔合计 5,015.8 ms，执行 2,004.9 ms，异步等待 3,008.1 ms。本机回环测试没有到达可编程场景，仍需单独实测 R2 和交互帧率。

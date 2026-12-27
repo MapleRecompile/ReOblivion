@@ -41,7 +41,8 @@ class LoadingTraceTests(unittest.TestCase):
                                      ('world-timer', True, True), ('bool-pose', True, True),
                                      ('target-parameters', True, True), ('scene-delta', True, True),
                                      ('distance-scale', True, True), ('offscreen-draw', True, True),
-                                     ('scene-directions', True, True)]:
+                                     ('scene-directions', True, True), ('vertex-converters', True, True),
+                                     ('shader-parameters', True, True)]:
             with self.subTest(stage=name):
                 report = recorded(name)
                 self.assertEqual(check_new_game(report, strips, assets), report['menuFrame']['frames'])
@@ -271,6 +272,45 @@ class LoadingTraceTests(unittest.TestCase):
         self.assertEqual(after['stop']['symbol'],'@com!IDirect3DDevice9#86.reserved86')
         self.assertEqual(after['stop']['returnPC'],'0x6d606c')
         self.assertEqual(after['stop']['reason'],'unimplemented COM method')
+
+    def test_vertex_pipeline_checkpoints(self):
+        def trace(stage):
+            return json.loads((REPORT/f'{stage}-local-trace.json').read_bytes())
+        decl=trace('vertex-declaration')
+        self.assertEqual(decl['wasmSha256'],trace('scene-coordinates')['wasmSha256'])
+        self.assertEqual((decl['stop']['jumpSite'],decl['stop']['pc']),('0x6d4c6e','0x6d4c75'))
+        self.assertNotIn('returnPC',decl['stop'])
+        channels=trace('vertex-channels')
+        self.assertEqual((channels['stop']['returnPC'],channels['stop']['pc']),('0x6d4533','0x6d3300'))
+        converters=trace('vertex-converters')
+        self.assertEqual(converters['stop']['symbol'],'@com!IDirect3DDevice9#107.reserved107')
+        self.assertEqual(converters['stop']['returnPC'],'0x6c44bd')
+        self.assertEqual(len({t['wasmSha256'] for t in [decl,channels,converters]}),3)
+        report=recorded('vertex-converters')
+        self.assertEqual(converters['wasmSha256'],report['engine']['wasmSha256'])
+        check_loading_samples(report['menuFrame']['loading'],runtime=True)
+        check_pending_reads(report['menuFrame']['loading'])
+        bound=trace('shader-bindings')
+        self.assertEqual(bound['wasmSha256'],converters['wasmSha256'])
+        self.assertEqual((bound['stop']['jumpSite'],bound['stop']['pc']),('0x8b2bf2','0x8b2e7e'))
+        self.assertNotIn('returnPC',bound['stop'])
+
+    def test_first_programmable_draw(self):
+        local=json.loads((REPORT/'shader-parameters-local-trace.json').read_bytes())
+        report=recorded('shader-parameters')
+        self.assertEqual(local['wasmSha256'],report['engine']['wasmSha256'])
+        check_loading_samples(report['menuFrame']['loading'],runtime=True)
+        check_pending_reads(report['menuFrame']['loading'])
+        stop=local['stop']
+        self.assertEqual(stop['reason'],'D3D9 indexed draw: programmable pipeline')
+        self.assertEqual(stop['returnPC'],'0x6cbf2a')
+        draw=stop['draw']
+        self.assertEqual([(s['slot'],s['stride']) for s in draw['streams']],[(0,72),(-1,0)])
+        self.assertEqual([row[1] for row in draw['elements']],[0,12,24,40,48,60])
+        vs,ps=draw['shaders']['vs'],draw['shaders']['ps']
+        self.assertEqual([i['usage'] for i in vs['inputs']],[0,6,7,3,5])
+        self.assertEqual([s['index'] for s in ps['samplers']],[0,1,4])
+        self.assertEqual([vs['uniformBytes'],ps['uniformBytes']],[352,112])
 
     def test_texture_reservations(self):
         before=json.loads((REPORT/'texture-pressure-local-trace.json').read_bytes())
