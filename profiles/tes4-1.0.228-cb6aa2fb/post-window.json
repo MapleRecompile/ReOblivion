@@ -2661,5 +2661,9 @@
   {
     "kind": "wave-io",
     "evidence": "The WAV MMIOINFO registers 00691950 at +8 before mmioOpenA. Verify the full stdcall callback and the five branches for read, unsupported write, seek, open and close."
+  },
+  {
+    "kind": "array-destructors",
+    "evidence": "After the prison dialogue the reverse CRT iterator at 00960AC9 calls 007DDC30. Check the count, stride and four arguments at nine mapped callers before adding the element cleanup callbacks."
   }
 ]

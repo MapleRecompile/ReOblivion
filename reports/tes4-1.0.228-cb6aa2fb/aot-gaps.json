@@ -1,10 +1,10 @@
 {
   "executable": "cb6aa2fba15f51e35836d4c31dc77661c85e118d05c7cfa58a62947e6bb11a16",
-  "sourceMapSha256": "7a39e62c1b11c6d6f208d940aca198762d396b871cd6d89ac57c55bbc155f117",
+  "sourceMapSha256": "d4bca69b71a6e89def33a66469ceec96a1b6602a72742be6ec9e75363a2a9352",
   "totals": {
-    "blocks": 411509,
+    "blocks": 411554,
     "directEdgeGaps": 0,
-    "indirectSites": 29980,
+    "indirectSites": 29981,
     "traps": 10,
     "resumableCpuQueries": 445,
     "guardedSwitchesWithGaps": 0,
@@ -14,17 +14,18 @@
     "callbackGroupsWithDispatch": 0,
     "missingCallbackCandidates": 0,
     "destructorBoundaries": 5,
-    "tablesWithGaps": 419,
-    "missingVirtualCandidates": 1088,
-    "unboundImports": 92,
-    "unboundImportsWithSites": 60,
+    "tablesWithGaps": 421,
+    "missingVirtualCandidates": 1090,
+    "unboundImports": 85,
+    "unboundImportsWithSites": 54,
     "history": {
-      "reports": 93,
-      "targets": 91,
-      "mapped": 91
+      "reports": 94,
+      "targets": 92,
+      "mapped": 92
     },
     "switchPreflight": {},
     "virtualPreflight": {
+      "review-rtti": 2,
       "inside-instruction": 10,
       "split-required": 1,
       "review-table": 1075,
@@ -488,6 +489,13 @@
       ]
     },
     {
+      "target": "0x007DDC30",
+      "status": "mapped",
+      "reports": [
+        "gate-array-stop-local.json"
+      ]
+    },
+    {
       "target": "0x00802220",
       "status": "mapped",
       "reports": [
@@ -678,7 +686,7 @@
       ]
     }
   ],
-  "wasmSha256": "12d4cfd8c6c195a9c29a05ca7b7c61e55922a80a310b3f0eccf3411cba2328af",
+  "wasmSha256": "48441af7baffbfbaedff1e2a0e18263391ad8cbe236e783c5501c069b5df031e",
   "resourceCallbacks": [
     {
       "callee": "0x0056E860",
@@ -1002,6 +1010,7 @@
     "4250543f3c37684fd253b99d55ccb7262e7b2f61518eb96012b8cab6755c6dd8",
     "c966df4e07af6fe1cba87babe7d087d32a7f4a06fbde80b029c138aef2788532",
     "c966df4e07af6fe1cba87babe7d087d32a7f4a06fbde80b029c138aef2788532",
+    "12d4cfd8c6c195a9c29a05ca7b7c61e55922a80a310b3f0eccf3411cba2328af",
     "fb2a82b6308414f752321321a8689e392630ff71886b995a06ace2f448332019",
     "24e7ff925c2c52926f0e21b796f52c4f2e829e5d6432c7420f4a76e782297e99",
     "aee9398a2b88c8204e1e974dce9d63d4ff87211df8644af790fbe7fac239bc0b",
@@ -1112,12 +1121,6 @@
     "user32.dll!ShowWindow",
     "user32.dll!ShowCursor",
     "user32.dll!SetForegroundWindow",
-    "winmm.dll!mmioAscend",
-    "winmm.dll!mmioRead",
-    "winmm.dll!mmioClose",
-    "winmm.dll!mmioAdvance",
-    "winmm.dll!mmioGetInfo",
-    "winmm.dll!mmioOpenA",
     "binkw32.dll!_BinkWait@4",
     "binkw32.dll!_BinkNextFrame@4",
     "binkw32.dll!_BinkClose@4",
@@ -1135,5 +1138,8 @@
     "d3dx9_27.dll!D3DXPlaneNormalize",
     "ole32.dll!CoCreateInstance"
   ],
-  "virtualReview": []
+  "virtualReview": [
+    "0x004BB410",
+    "0x004BC580"
+  ]
 }

@@ -285,3 +285,32 @@ def key_array_releases(image,ins):
         require(image.data[target:target+len(code)]==code,'changed key array release body')
         entries[target]=source
     return entries
+
+
+def array_destructors(image,ins):
+    """The CRT walks back by the stride and invokes argument four with ECX."""
+    require(ins(0x560ac3)==('sub','dword ptr [ebp + 8], esi') and
+            ins(0x560ac6)==('mov','ecx, dword ptr [ebp + 8]') and
+            ins(0x560ac9)==('call','dword ptr [ebp + 0x14]'),'changed CRT array iterator')
+    entries={}
+    for p,target,count,stride in (
+            (0x45db4b,0x1540,'1','4'), (0xbb9ed,0xbb3a0,'4','0x10'),
+            (0x14cec6,0x14cd30,'2','0x10'), (0x14cfd8,0x14cd40,'2','0x10'),
+            (0xac3dd,0xb1110,'2','0xc'), (0x1472ce,0x1470d0,'4','0x10'),
+            (0x377ab9,0x3ddc30,'ecx','8'), (0x37e2f9,0x37e090,'ecx','0xc'),
+            (0x547d49,0x547600,'edx','0x44')):
+        args=[]
+        for pc,_,op,s in image.md.disasm_lite(image.data[p:p+32],BASE+p):
+            require(ins(pc-BASE)==(op,s),'changed argument boundary')
+            if op=='call':
+                require(s=='0x960a9e' and len(args)==4 and args[:3]==[hex(BASE+target),count,stride]
+                        and args[3] in ('eax','edi','ebp'),'changed array destructor arguments')
+                entries[target]=p
+                break
+            if op=='push':
+                args.append(s)
+            else:
+                require((op=='lea' and s.startswith('eax, [')) or
+                        (op=='mov' and 'ptr [esp + ' in s),'unverified array destructor setup')
+        require(target in entries,'missing array destructor call')
+    return entries
