@@ -49,35 +49,35 @@ test('second F5 moves the first quicksave ahead of the new autosave in the save 
 test('third F5 places the dungeon after both autosaves and the prison equipment checkpoint',()=>{
   const files={'autosave.bak':save(1),'autosave.ess':save(3),'quicksave.bak':save(4),
     'quicksave.ess':save(5,'Imperial Substructure')};
-  assert.equal(passageHeaders(files,plan,true).verifiedHeaders,4);
+  assert.equal(passageHeaders(files,plan,3).verifiedHeaders,4);
   assert.throws(()=>passageHeaders(files,plan),/location/);
   for (const [leaf,value] of [['quicksave.bak',save(2)],['quicksave.ess',save(5)],
     ['quicksave.ess',save(5,'Imperial Substructure').subarray(0,100)]])
-    assert.throws(()=>passageHeaders({...files,[leaf]:value},plan,true),/passage ESS/);
+    assert.throws(()=>passageHeaders({...files,[leaf]:value},plan,3),/passage ESS/);
 });
 
 test('fourth F5 verifies both underground quick slots and leaves autosaves in the prison',()=>{
   const files={'autosave.bak':save(1),'autosave.ess':save(3),
     'quicksave.bak':save(5,'Imperial Substructure'),'quicksave.ess':save(6,'Imperial Substructure')};
-  assert.equal(passageHeaders(files,plan,true,true).verifiedHeaders,4);
-  assert.throws(()=>passageHeaders(files,plan,true),/location/);
+  assert.equal(passageHeaders(files,plan,4).verifiedHeaders,4);
+  assert.throws(()=>passageHeaders(files,plan,3),/location/);
   files['quicksave.bak']=save(5);
-  assert.throws(()=>passageHeaders(files,plan,true,true),/location/);
+  assert.throws(()=>passageHeaders(files,plan,4),/location/);
 });
 
 test('fifth F5 crosses into Natural Caverns with only the previous quick slot underground',()=>{
   const files={'autosave.bak':save(1),'autosave.ess':save(3),
     'quicksave.bak':save(6,'Imperial Substructure'),'quicksave.ess':save(7,'Natural Caverns')};
-  assert.equal(passageHeaders(files,plan,true,true,true).verifiedHeaders,4);
-  assert.throws(()=>passageHeaders(files,plan,true,true),/location/);
+  assert.equal(passageHeaders(files,plan,5).verifiedHeaders,4);
+  assert.throws(()=>passageHeaders(files,plan,4),/location/);
   files['quicksave.bak']=save(6,'Natural Caverns');
-  assert.throws(()=>passageHeaders(files,plan,true,true,true),/location/);
+  assert.throws(()=>passageHeaders(files,plan,5),/location/);
 });
 
 test('scripted patrol autosave follows both quick slots and retains one prison backup',()=>{
   const files={'autosave.bak':save(3),'quicksave.bak':save(6,'Imperial Substructure'),
     'quicksave.ess':save(7,'Natural Caverns'),'autosave.ess':save(8,'Natural Caverns')};
-  const check=()=>passageHeaders(files,plan,true,true,true,true);
+  const check=()=>passageHeaders(files,plan,5,3);
   assert.equal(check().verifiedHeaders,4);
   files['autosave.ess']=save(7,'Natural Caverns');
   assert.throws(check,/progression/);
@@ -88,7 +88,7 @@ test('scripted patrol autosave follows both quick slots and retains one prison b
 test('a sixth F5 follows the patrol autosave, retaining the cavern entrance as backup',()=>{
   const files={'autosave.bak':save(3),'quicksave.bak':save(7,'Natural Caverns'),
     'quicksave.ess':save(9,'Natural Caverns'),'autosave.ess':save(8,'Natural Caverns')};
-  const check=()=>passageHeaders(files,plan,true,true,false,false,true);
+  const check=()=>passageHeaders(files,plan,6);
   assert.equal(check().verifiedHeaders,4);
   files['quicksave.bak']=save(6,'Imperial Substructure');
   assert.throws(check,/location/);
@@ -99,7 +99,7 @@ test('a sixth F5 follows the patrol autosave, retaining the cavern entrance as b
 test('seventh quicksave follows both the patrol autosave and sixth quicksave',()=>{
   const files={'autosave.bak':save(3),'quicksave.bak':save(9,'Natural Caverns'),
     'quicksave.ess':save(10,'Natural Caverns'),'autosave.ess':save(8,'Natural Caverns')};
-  const check=()=>passageHeaders(files,plan,true,true,false,false,false,true);
+  const check=()=>passageHeaders(files,plan,7);
   assert.equal(check().verifiedHeaders,4);
   files['quicksave.bak']=save(7,'Natural Caverns');
   assert.throws(check,/progression/);
@@ -110,7 +110,7 @@ test('seventh quicksave follows both the patrol autosave and sixth quicksave',()
 test('eighth quicksave changes only the current location to Imperial Subterrane',()=>{
   const files={'autosave.bak':save(3),'quicksave.bak':save(10,'Natural Caverns'),
     'quicksave.ess':save(11,'Imperial Subterrane'),'autosave.ess':save(8,'Natural Caverns')};
-  const check=()=>passageHeaders(files,plan,true,true,false,false,false,false,true);
+  const check=()=>passageHeaders(files,plan,8);
   assert.equal(check().verifiedHeaders,4);
   files['quicksave.ess']=save(11,'Natural Caverns');
   assert.throws(check,/location/);
@@ -124,10 +124,23 @@ test('eighth quicksave changes only the current location to Imperial Subterrane'
 test('ninth quicksave retains the first Subterrane backup and the cavern autosave',()=>{
   const files={'autosave.bak':save(3),'quicksave.bak':save(11,'Imperial Subterrane'),
     'quicksave.ess':save(12,'Imperial Subterrane'),'autosave.ess':save(8,'Natural Caverns')};
-  const check=()=>passageHeaders(files,plan,true,true,false,false,false,false,false,true);
+  const check=()=>passageHeaders(files,plan,9);
   assert.equal(check().verifiedHeaders,4);
   files['quicksave.bak']=save(11,'Natural Caverns');
   assert.throws(check,/location/);
   files['quicksave.bak']=save(12,'Imperial Subterrane');
+  assert.throws(check,/progression/);
+});
+
+test('tenth quicksave moves to The Sanctum and keeps the birthsign backup',()=>{
+  const files={'autosave.bak':save(3),'quicksave.bak':save(12,'Imperial Subterrane'),
+    'quicksave.ess':save(13,'The Sanctum'),'autosave.ess':save(8,'Natural Caverns')};
+  const check=()=>passageHeaders(files,plan,10,3);
+  assert.equal(check().verifiedHeaders,4);
+  for (const pair of [[10,2],[11,3],[0,3],[4,3],[6,2]])
+    assert.throws(()=>passageHeaders(files,plan,...pair),/generations/);
+  files['quicksave.bak']=save(12,'The Sanctum');
+  assert.throws(check,/location/);
+  files['quicksave.bak']=save(13,'Imperial Subterrane');
   assert.throws(check,/progression/);
 });

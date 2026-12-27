@@ -231,3 +231,26 @@ class PassageCache(unittest.TestCase):
                 dungeon_checkpoint(cache,copy,key,subterrane=True)
             loaded=dungeon_checkpoint(cache,copy,key,sign=True)
             self.assertEqual(loaded['build']['ambush'],b['ambush'])
+
+    def test_tenth_f5_has_its_own_sanctum_slot(self):
+        from tools.passage_cache import dungeon_checkpoint
+        from tests.test_dungeon_save import checkpoint
+        with TemporaryDirectory() as tmp:
+            work,copy,cache=(Path(tmp)/name for name in ('work','copy','cache'))
+            work.mkdir()
+            copy.mkdir()
+            _,b=checkpoint()
+            key=b['wasmSha256']='f'*64
+            b['sanctum']=b.pop('dungeon')
+            b['saveProbe'].update(before=[3,9],after=[3,10])
+            with closing(sqlite3.connect(work/'probe.sqlite')) as db:
+                db.execute('CREATE TABLE slots(revision INTEGER,data BLOB)')
+                db.executemany('INSERT INTO slots VALUES (?,?)',[(3,b'A'),(10,b'B')])
+                db.commit()
+            self.assertTrue(dungeon_checkpoint(cache,work,key,dict(build=b),sanctum=True))
+            with self.assertRaisesRegex(ValueError,'conflicting'):
+                dungeon_checkpoint(cache,copy,key,sign=True,sanctum=True)
+            with self.assertRaisesRegex(ValueError,'save-sign'):
+                dungeon_checkpoint(cache,copy,key,sign=True)
+            loaded=dungeon_checkpoint(cache,copy,key,sanctum=True)
+            self.assertEqual(loaded['build']['sanctum'],b['sanctum'])

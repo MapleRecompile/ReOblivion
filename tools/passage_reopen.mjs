@@ -21,8 +21,9 @@ try {
     }
   }
   const visible=probe.saves.list().map(r=>r.path.toLowerCase()).sort();
-  const revisions=probe.summary().after,latest=Math.max(...revisions);
-  const headers=passageHeaders(files,plan,latest>=3,latest>=4,latest===5,latest===5 && revisions.includes(3),latest===6,latest===7,latest===8,latest===9);
+  const quick=probe.loaded.get('quicksave.ess'),auto=probe.loaded.get('autosave.ess');
+  if (!quick || !auto || probe.summary().recovered) throw Error('missing or recovered save generation');
+  const headers=passageHeaders(files,plan,quick,auto);
   console.log(JSON.stringify({digests,visible,headers,stats:probe.saves.stats(),probe:probe.summary()}));
 } finally {
   probe.close();

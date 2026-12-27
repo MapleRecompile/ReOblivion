@@ -32,21 +32,29 @@ function header(bytes,masters,place) {
   return {days,ticks};
 }
 
-export function passageHeaders(files,plan,dungeon=false,hall=false,cavern=false,patrol=false,tripwire=false,chest=false,subterrane=false,sign=false) {
+// Index by F5 generation. Both the current and backup locations follow
+// from one table, including consecutive saves taken in the same cell.
+const quickLocations=[null,'Imperial Prison','Imperial Prison',
+  'Imperial Substructure','Imperial Substructure','Natural Caverns','Natural Caverns',
+  'Natural Caverns','Imperial Subterrane','Imperial Subterrane','The Sanctum'];
+
+export function passageHeaders(files,plan,quick=files['quicksave.bak']?2:1,auto=quick>=6?3:2) {
+  requireField(Number.isInteger(quick) && quick>0 && quick<quickLocations.length &&
+    (auto===2 && quick<=5 || auto===3 && quick>=5) && !!files['quicksave.bak']===(quick>1),'generations');
   const masters=plan.ordered.map(p=>p.key);
-  const order=tripwire?['autosave.bak','quicksave.bak','autosave.ess','quicksave.ess']:
-    patrol?['autosave.bak','quicksave.bak','quicksave.ess','autosave.ess']:
-    dungeon?['autosave.bak','autosave.ess','quicksave.bak','quicksave.ess']:files['quicksave.bak']
-    ? ['autosave.bak','quicksave.bak','autosave.ess','quicksave.ess']
-    : ['autosave.bak','quicksave.ess','autosave.ess'];
-  const timeline=order.map(leaf=>{
-    const current=leaf==='quicksave.ess';
-    const underground=dungeon && (current || hall && leaf==='quicksave.bak');
-    const postAmbush=sign && (current || leaf==='quicksave.bak');
-    const natural=tripwire || chest || subterrane || sign?leaf!=='autosave.bak':cavern && current || patrol && leaf==='autosave.ess';
-    return header(files[leaf],masters,postAmbush || subterrane && current?'Imperial Subterrane':natural?'Natural Caverns':
-      underground?'Imperial Substructure':'Imperial Prison');
-  });
+  const locations={
+    'autosave.bak':'Imperial Prison',
+    'autosave.ess':auto===3?'Natural Caverns':'Imperial Prison',
+    'quicksave.bak':quickLocations[quick-1],
+    'quicksave.ess':quickLocations[quick]
+  };
+  // The second autosave falls between F5 #1 and #2, the third between
+  // #5 and #6. Each backup contains the previous version of its slot.
+  const order=['autosave.bak','quicksave.ess'];
+  if (quick>1) order.splice(1,0,'quicksave.bak');
+  const lastQuickBeforeAuto=auto===3?5:1;
+  order.splice(quick<=lastQuickBeforeAuto?order.length:quick===lastQuickBeforeAuto+1?2:1,0,'autosave.ess');
+  const timeline=order.map(leaf=>header(files[leaf],masters,locations[leaf]));
   requireField(timeline.slice(1).every((v,i)=>v.days>timeline[i].days && v.ticks>timeline[i].ticks),
     'clock progression');
   return {verifiedHeaders:timeline.length,characterAndLevel:true,location:true,

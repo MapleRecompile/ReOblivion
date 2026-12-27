@@ -91,11 +91,11 @@ def gear_checkpoint(folder,work,wasm,verified=None):
     return data
 
 
-def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False):
+def dungeon_checkpoint(folder,work,key,verified=None,*,hall=False,cavern=False,tripwire=False,chest=False,subterrane=False,sign=False,sanctum=False):
     """Keep each underground F5 under its producing Wasm digest, even across AOT fixes."""
-    require(sum((hall,cavern,tripwire,chest,subterrane,sign))<=1,'conflicting dungeon checkpoints')
+    require(sum((hall,cavern,tripwire,chest,subterrane,sign,sanctum))<=1,'conflicting dungeon checkpoints')
     name,part,step=next((name,part,n) for enabled,name,part,n in (
-        (sign,'sign','ambush',9),(subterrane,'subterrane','camp',8),(chest,'chest','fire',7),(tripwire,'tripwire','tripwire',6),
+        (sanctum,'sanctum','sanctum',10),(sign,'sign','ambush',9),(subterrane,'subterrane','camp',8),(chest,'chest','fire',7),(tripwire,'tripwire','tripwire',6),
         (cavern,'cavern','cavern',5),(hall,'hall','zombie',4),(True,'dungeon','dungeon',3)) if enabled)
     auto=3 if step>=6 else 2
     require(len(key)==64 and all(c in '0123456789abcdef' for c in key),'invalid source Wasm digest')

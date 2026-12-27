@@ -10,8 +10,13 @@ export async function openProbe(dir,plan,{readOnly=false}={}) {
   if (!readOnly) db.exec('CREATE TABLE IF NOT EXISTS slots(name TEXT PRIMARY KEY, revision INTEGER, data BLOB)');
   const insert=db.prepare('INSERT OR IGNORE INTO slots VALUES (?, ?, ?)');
   const update=db.prepare('UPDATE slots SET revision=?,data=? WHERE name=? AND revision=?');
+  const loaded=new Map();
   const storage={
-    load:()=>db.prepare('SELECT data FROM slots').all().map(r=>deserialize(r.data)),
+    load:()=>db.prepare('SELECT data FROM slots').all().map(r=>{
+      const row=deserialize(r.data);
+      loaded.set(row.key,row.revision);
+      return row;
+    }),
     replace(row) {
       const {key,revision}=row,bytes=serialize(row);
       const result=revision===1?insert.run(key,revision,bytes):update.run(revision,bytes,key,revision-1);
@@ -22,6 +27,6 @@ export async function openProbe(dir,plan,{readOnly=false}={}) {
     const context=JSON.stringify(['tes4-1.0.228-cb6aa2fb',plan.ordered.map(p=>[p.key,p.provider])]);
     const {saves,recovered,revisions}=await restoreSaves(storage,context);
     const before=revisions();
-    return {saves,summary:()=>({before,after:revisions(),recovered:recovered.length}),close:()=>db.close()};
+    return {saves,loaded,summary:()=>({before,after:revisions(),recovered:recovered.length}),close:()=>db.close()};
   } catch (error) {db.close();throw error;}
 }
