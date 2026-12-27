@@ -142,7 +142,9 @@ if (forms || process.argv.includes('--mock-renderer')) {
     const url=new URL('../reports/tes4-1.0.228-cb6aa2fb/'+name+'.json',import.meta.url);
     pairs.push(JSON.parse(await readFile(url)));
   }
-  const {programLayout,alphaProgram,vertexProgram,packConstants}=traceScene?await import('../web/gpu/programmable.mjs'):{};
+  const {programLayout,packConstants}=traceScene?await import('../web/gpu/programmable.mjs'):{};
+  const programs=traceScene?(await import('./trace_program.mjs')).tracePrograms(sha):null;
+  if (programs) build.programCache=programs.stats;
   const {target}=mockDisplay({menu:forms,world:worldRun,replay});
   if (forms) {
     build.testPlugin=plugin.name;
@@ -206,7 +208,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
         // keep CPU-only links separate until they can be verified on WebGPU.
         const scene=frame.simulated??={draws:0,primitives:0};
         const stages=['vs','ps'];
-        const hashes=stages.map(k=>sha(packet[k].words));
+        const hashes=stages.map(k=>programs.digest(packet[k].words));
         const pair=pairs.find(row=>stages.every((k,i)=>hashes[i]===row.records[k].sha256));
         if (!pair && !linkScene) {
           scene.nextHashes=hashes;
@@ -214,9 +216,9 @@ if (forms || process.argv.includes('--mock-renderer')) {
         }
         const translator=target.shaders.translator;
         try {
-          const pixel=packet.alphaTest?{result:alphaProgram(translator,packet.ps)}:packet.ps;
+          const pixel=programs.pixel(translator,packet.ps,packet.alphaTest);
           const layout=programLayout(translator,packet.vs,pixel,packet.elements,[{slot:0,stride}],packet);
-          const vertex=vertexProgram(translator,packet.vs,layout);
+          const vertex=programs.vertex(translator,packet.vs,layout);
           if (!linkScene && (packet.blend || !isDeepStrictEqual(layout,pair.layout) || !packet.color ||
               indexSize!==2 || !write || mask!==7))
             return {pending:'unverified program layout or state'};
