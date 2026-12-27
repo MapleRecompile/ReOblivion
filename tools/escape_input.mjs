@@ -30,9 +30,9 @@ function exitMessage(rt,n,record,leave) {
   }
 }
 
-export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true) {
-  if (path.length!==61 || path[0][0]!==129 || path[43][0]!==35 || path.at(-1)[0]!==0 ||
-      !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('invalid sewer grid');
+export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true,fromExterior=false) {
+  if (!fromExterior && (path.length!==61 || path[0][0]!==129 || path[43][0]!==35 || path.at(-1)[0]!==0 ||
+      !path.every(row=>row.length===4 && row.every(Number.isFinite)))) throw Error('invalid sewer grid');
   const duration=6500;
   const record={changes:[],keys:[],reached:[],attacks:[],trail:[],polls:0};
   let walking=false,last,ready;
@@ -81,9 +81,11 @@ export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true) {
     if (record.click && !menus.includes(1001)) record.result??={n,button:rt.guest[0xab5904]};
     if (live && record.exit && !record.click && menus.includes(1001) && n>record.exit.down+15 && n%5===0)
       exitMessage(rt,n,record,leave && cg===88 && mq===84 && state.amulet.count===1);
-    if (leave && record.result) {
-      const outside=id===0x5e3d && mq===88 && state.stages.includes(88) && state.amulet.count===1 &&
+    if (fromExterior || leave && record.result) {
+      const stage=fromExterior?mq===100 && state.stages.includes(90) && state.stages.includes(100):mq===88;
+      const outside=id===0x5e3d && stage && state.stages.includes(88) && state.amulet.count===1 &&
         !state.playerState && menus.includes(1004) && !menus.some(i=>[1001,1007,1008,1009,1011].includes(i));
+      if (fromExterior && !outside && n===0) throw Error('wrong exterior checkpoint '+JSON.stringify({state,notice:record.notice}));
       if (!outside) {
         ready=undefined;
         if (record.exterior) record.exterior.interrupted=true;
@@ -154,5 +156,38 @@ export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true) {
       send({type:'mousedown',button:0});
     }
   }
-  return {record,present,duration};
+  const noticeMotion=[];
+  function resumeNotice(rt,{frame,menus},cursor) {
+    const word=p=>rt.view.getUint32(p,true),player=word(0xad51d4);
+    if (frame===record.notice?.click+2) rt.receiveInput({type:'mouseup',button:0});
+    if (!menus.includes(1011)) {
+      if (record.notice && !record.notice.closed) {
+        if (!record.notice.click || word(0xae29dc)!==1 || word(0xae29d8)) throw Error('unexpected exterior reply');
+        record.notice.closed=frame;
+      }
+      if (!record.notice && frame>300) throw Error('missing MQ02 notice');
+      return !record.notice || frame<record.notice.click+3;
+    }
+    const root=word(word(0xabee6c)+40),menu=word(root+0x44);
+    const active=word(player+0x5f4),cell=word(player+64);
+    if (!root || word(menu)!==0xa28384 || word(menu+4)!==root || word(menu+32)!==1011 ||
+        word(menu+40) || word(menu+52) || !active || word(active+12)!==0x1e724 || rt.guest[active+0x5c]!==20 ||
+        !cell || word(cell+12)!==0x5e3d || !menus.includes(1004) || record.notice?.closed)
+      throw Error('unexpected exterior notification '+JSON.stringify({frame,menus,active:active && word(active+12)}));
+    const note=record.notice??={opened:frame,active:word(active+12),stage:rt.guest[active+0x5c],clicks:[]};
+    const dt=frame-note.opened;
+    const y=dt<120?326:0;
+    if (!y) throw Error('exterior notification still open '+JSON.stringify({note,cursor,menus}));
+    if (cursor && [15,17].includes(dt%40)) {
+      noticeMotion.push(frame);
+      rt.receiveInput({type:'mousemove',dx:320-cursor[0],dy:y-cursor[1]});
+    }
+    if (cursor && dt%40===20 && Math.hypot(cursor[0]-320,cursor[1]-y)<3) {
+      note.clicks.push([frame,...cursor]);
+      note.click=frame;
+      rt.receiveInput({type:'mousedown',button:0});
+    }
+    return true;
+  }
+  return {record,present,duration,fromExterior,resumeNotice,noticeMotion};
 }

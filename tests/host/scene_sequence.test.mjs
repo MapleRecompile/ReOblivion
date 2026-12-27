@@ -106,6 +106,15 @@ test('deferred readbacks reserve distinct ranges and validate all guest returns 
   assert.ok(result.rows.slice(1,-1).every(r=>r.returnPC===event.next && !('checked' in r)));
   measured.close();
 
+  const fade=sceneSequence(device,10,2,true,3);
+  const black=new Uint32Array(rgb.length);
+  for (let i=1;i<=5;i++) {
+    fade.capture(i<3?[black,black]:[rgb,rgb],{frame:i},i===5);
+    assert.equal(fade.returned(event),i===5);
+  }
+  assert.deepEqual((await fade.finish()).rows.filter(r=>r.checked).map(r=>r.frame),[3,5]);
+  fade.close();
+  assert.throws(()=>sceneSequence(device,10,2,true,10),RangeError);
   const extra=sceneSequence(device,480,2,true);
   const startMaps=maps;
   for (let i=0;i<8;i++) {

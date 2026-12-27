@@ -175,3 +175,36 @@ test('passive Continue observes the restored HUD before any synthetic turn or wa
   route.polls.down++;
   assert.throws(()=>playerSummary(route),/unexpected movement/);
 });
+
+test('only the verified outdoor Continue can acknowledge the MQ02 notice before controls',async()=>{
+  const {escapeWalk}=await import('../../tools/escape_input.mjs');
+  const {gateRoute}=await import('../../tools/gate_input.mjs');
+  const detour=escapeWalk(null,false,false,undefined,true);
+  const action=gateRoute(null,{detour});
+  const {rt,events,put,route}=fixture({resume:true,action});
+  for (const [k,v] of [[0x20028,0x31000],[0x31044,0x32000],[0x32000,0xa28384],[0x32004,0x31000],
+    [0x32020,1011],[0x105f4,0x70000],[0x7000c,0x1e724],[0x10040,0x50000],[0x5000c,0x5e3d]]) put(k,v);
+  rt.guest[0x7005c]=20;
+  for (const [offset,bad] of [[0x32034,1],[0x32028,0x651db0],[0x5000c,0x272f2],[0x7000c,0x1e723]]) {
+    const old=rt.view.getUint32(offset,true);
+    put(offset,bad);
+    assert.throws(()=>route.present(rt,86),/unexpected exterior notification/);
+    put(offset,old);
+  }
+  assert.deepEqual(events,[]);
+  assert.throws(()=>playerRoute({resume:true}).present(rt,86),/introductory quest/);
+  const world=new Float32Array(16);
+  for (let frame=86;frame<=109;frame++) {
+    if (frame===102) world[14]=-172;
+    if (frame===107) {
+      put(0x20028,0);
+      put(0xae29dc,1);
+    }
+    route.draw({world,image:{layout:{width:32,height:32}}});
+    route.present(rt,frame);
+  }
+  assert.deepEqual(events.map(e=>e.type),['mousemove','mousemove','mousedown','mouseup']);
+  assert.equal(detour.record.notice.closed,107);
+  assert.equal(route.quest.controlsAt,undefined);
+  assert.throws(()=>gateRoute(null,{detour,passage:true}),/incompatible/);
+});

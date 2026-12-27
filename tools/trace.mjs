@@ -174,12 +174,17 @@ const sewer=saveSewer || process.argv.includes('--sewer-walk')?
   (await import('./sewer_input.mjs')).sewerWalk(JSON.parse(process.env.REOBLIVION_SEWER_PATH),saveSewer):null;
 if (sewer && (!fromSanctum || amulet || fromSewer)) throw Error('sewer needs exit key checkpoint');
 if (sewer) build.sewer=sewer.record;
+const restoreExterior=process.argv.includes('--restore-exterior');
+if (restoreExterior && (!passage || !resume || restoreDungeon || walk || retreat ||
+    ['--leave-sewer','--escape-walk','--restore-gear'].some(flag=>process.argv.includes(flag))))
+  throw Error('--restore-exterior requires an independent passage Continue');
 const leaveSewer=process.argv.includes('--leave-sewer');
 const saveGate=process.argv.includes('--save-gate');
-if (saveGate && leaveSewer) throw Error('save before leaving the sewer');
-const escapeWalk=leaveSewer || saveGate || process.argv.includes('--escape-walk')?
-  (await import('./escape_input.mjs')).escapeWalk(JSON.parse(process.env.REOBLIVION_ESCAPE_PATH),leaveSewer,saveGate):null;
-if (escapeWalk && !fromSewer) throw Error('escape needs the ladder checkpoint');
+if (saveGate && (leaveSewer || restoreExterior)) throw Error('save before leaving the sewer');
+const escapeWalk=restoreExterior || leaveSewer || saveGate || process.argv.includes('--escape-walk')?
+  (await import('./escape_input.mjs')).escapeWalk(restoreExterior?null:JSON.parse(process.env.REOBLIVION_ESCAPE_PATH),
+    leaveSewer,saveGate,restoreExterior?n=>n>100:undefined,restoreExterior):null;
+if (escapeWalk && !fromSewer && !restoreExterior) throw Error('escape needs the ladder checkpoint');
 if (escapeWalk) build.escape=escapeWalk.record;
 const saveSanctum=process.argv.includes('--save-sanctum');
 const enterSanctum=saveSanctum || process.argv.includes('--enter-sanctum');
@@ -246,7 +251,8 @@ if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
 const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
   detour:escapeWalk??sewer??amulet??sanctum??ambush??camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
-  escort,retreat,dialogue,passage,walk,gearCheck,breach,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,fromSewer,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+  escort,retreat,dialogue,passage:passage && !restoreExterior,walk,gearCheck,breach,
+  restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,fromSewer,cavern,sneak,magic,progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):null;
 const quick=process.argv.includes('--trace-quicksave');
 const actions=[inventory,perspective,contact,pickup,gate].filter(Boolean);
@@ -256,7 +262,7 @@ const player=controls?.playerRoute({resume,quick,action:actions[0]});
 if (quick && !(player && saveProbe)) throw Error('--trace-quicksave needs --trace-player and save probe');
 if (player && !traceDone) throw Error('--trace-player needs --trace-done');
 if (player) {build.player=player.samples;build.playerPolls=player.polls;build.quest=player.quest;}
-if (passage) build.passage=gate.passage;
+if (gate?.passage) build.passage=gate.passage;
 const sceneLimit=escort?Math.max(gate.end,amulet?.duration??0)+240:player?480:120;
 const traceRace=traceDone || process.argv.includes('--trace-race');
 if (traceRace && !followScene) throw Error('--trace-race needs --follow-scene');
@@ -298,12 +304,12 @@ if (forms || process.argv.includes('--mock-renderer')) {
   const {programLayout,packConstants}=traceScene?await import('../web/gpu/programmable.mjs'):{};
   const programs=traceScene?(await import('./trace_program.mjs')).tracePrograms(sha):null;
   if (programs) build.programCache=programs.stats;
-  const currentCell=restoreDungeon || breach?.dungeon?()=>{
+  const currentCell=restoreExterior || restoreDungeon || breach?.dungeon?()=>{
     const player=readWord(0xad51d4),cell=player && readWord(player+0x40);
     return cell && readWord(cell+12);
   }:undefined;
   const {target}=mockDisplay({menu:forms,world:worldRun,replay,currentCell,sceneSwaps:()=>build.sceneSwaps,
-    leavingSewer:()=>leaveSewer && !!escapeWalk.record.result,fromCavern,fromSubterrane,fromSanctum,fromSewer});
+    leavingSewer:()=>restoreExterior || leaveSewer && !!escapeWalk.record.result,fromCavern,fromSubterrane,fromSanctum,fromSewer:fromSewer || restoreExterior});
   if (forms) {
     build.testPlugin=plugin.name;
     build.presents=0;
@@ -402,7 +408,8 @@ if (forms || process.argv.includes('--mock-renderer')) {
         }
         const translator=target.shaders.translator;
         try {
-          const pixel=programs.pixel(translator,packet.ps,packet.alphaTest,packet.lodBias);
+          const pixel=programs.pixel(translator,packet.ps,packet.alphaTest,packet.lodBias,packet.cubeMask);
+          if (packet.cubeMask) scene.boundCubes??={mask:packet.cubeMask,version:packet.ps.words[0],hashes};
           const layout=programLayout(translator,packet.vs,pixel,packet.elements,[{slot:0,stride}],packet);
           const vertex=programs.vertex(translator,packet.vs,layout);
           if (!linkScene && (packet.blend || !isDeepStrictEqual(layout,pair.layout) || !packet.color ||

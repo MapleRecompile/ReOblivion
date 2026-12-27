@@ -30,7 +30,9 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   if (config.gate) action=(await import('../../tools/gate_input.mjs')).gateRoute(audio=>
     postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]),exterior?.options??{dialogue});
   const player=controls?.playerRoute({resume,quick,action});
-  const sequence=sceneSequence(device,dialogue?8240:exterior?1024:player?480:120,2,true);
+  // Continuing outside still has a black loading fade at the first swap.
+  // Compare the first player sample and all subsequent checkpoints instead.
+  const sequence=sceneSequence(device,dialogue?8240:exterior?1024:player?480:120,2,true,exterior?.restart?86:1);
   const pending=new Set(),times=[];
   const tracked={...mount,readAt(...args) {
     const read=mount.readAt(...args);
@@ -77,12 +79,13 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       const status=present();
       if (status) return status;
       if (++presents>(dialogue?9000:1024)) throw Error('scene presentation limit');
+      if (exterior?.restart && !scene && presents%50===0) exterior.progress(presents,true);
       if (scene) {
         const frame=++trace.sceneSwaps;
         if (dialogue || exterior) times.push(performance.now());
         sequence.capture([target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()],
           {presents,draws,programs,frame},player && frame===player.stopFrame(),
-          exterior?exterior.checkpoint(frame-player.quest.controlsAt,programs):action?.checkpoints.includes(frame-player.quest.controlsAt));
+          exterior?exterior.checkpoint(frame-player.quest.controlsAt,programs,frame):action?.checkpoints.includes(frame-player.quest.controlsAt));
         swapped=true;
       } else if (!loading && draws && bound()) {
         route.present(rt,++menu,draws);
@@ -93,7 +96,14 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     // The opening conversation alone can take the run beyond 200M host
     // calls. Keep startup bounded, then detect a stall between Presents.
     let deadline=200000000,stage;
+    // Outdoor Continue loads the world before the first scene draw.
+    // Reset the stall detector on loading-screen Presents as well.
+    let previousPresent=0;
     for (let i=0;;i++) {
+      if (exterior?.restart && presents!==previousPresent) {
+        previousPresent=presents;
+        deadline=i+100000000;
+      }
       if (i>=deadline) throw Error('scene step limit '+JSON.stringify({resume,presents,
         frame:trace.sceneSwaps,stage:action?.stages?.at(-1),dialogue:dialogue?.events.at(-1)}));
       const stop=rt.step(65536);

@@ -40,7 +40,10 @@ test('save trace measures accepted bytes and seeks without recording guest names
   observe('CloseHandle',1,[h]);
   assert.equal(build.saveOpens[1].quick,true);
   assert.deepEqual(build.saveIO.events.slice(-3).map(e=>e.quick),[false,true,true]);
-  assert.doesNotMatch(JSON.stringify(build),/private|secret|TES4SAVEGAME|quicksave/i);
+  text(name,saveDir+'\\AutoSave.ESS');
+  observe('CreateFileA',h,[name,0x80000000,3,0,3]);
+  assert.deepEqual(build.saveOpens.map(o=>o.auto),[false,false,true]);
+  assert.doesNotMatch(JSON.stringify(build),/private|secret|TES4SAVEGAME|quicksave|autosave/i);
 });
 
 test('save trace ignores unrelated imports without touching their stack frames',()=>{

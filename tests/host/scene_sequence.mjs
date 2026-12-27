@@ -15,13 +15,14 @@ export function compareFrames(words,rows,pixels,previous) {
       bins[((v>>>12)&0xf00)|((v>>>8)&0xf0)|((v>>>4)&15)]++;
     }
     const colorBins=bins.filter(x=>x>0).length,largestBin=Math.max(...bins);
-    if (!visible || colorBins<=1 || largestBin>=pixels-1000) throw Error('blank scene '+i);
+    if (!visible || colorBins<=1 || largestBin>=pixels-1000) throw Error('blank scene '+JSON.stringify({i,...rows[i],visible,colorBins,largestBin}));
     Object.assign(rows[i],{checked:pixels,visible,colorBins,largestBin,changed:i || previous?changed:null});
   }
 }
 
-export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnly=false) {
-  if (!Number.isInteger(count) || count<2 || count>(endpointsOnly?8240:120) ||
+export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnly=false,first=1) {
+  if (!Number.isInteger(first) || first<1 || first>=count || (first!==1 && !endpointsOnly) ||
+      !Number.isInteger(count) || count<2 || count>(endpointsOnly?8240:120) ||
       !Number.isInteger(batch) || batch<1 || batch>Math.min(count,24)) throw RangeError('scene frames');
   if (endpointsOnly) batch=2;
   const rows=[],pending=[],pixels=640*480,bytes=pixels*4;
@@ -46,11 +47,12 @@ export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnl
       if (mapping || rows.length>=count || pending.length>=batch || images.length!==2 ||
           rows.length && !rows.at(-1).returnPC) throw Error('unexpected scene swap');
       if (last) {
-        if (!endpointsOnly || !rows.length) throw Error('invalid final endpoint');
+        if (!endpointsOnly || rows.length<first) throw Error('invalid final endpoint');
         count=rows.length+1;
       }
       rows.push(sample);
-      if (endpointsOnly && rows.length!==1 && rows.length!==count) {
+      if (rows.length<first) return;
+      if (endpointsOnly && rows.length!==first && rows.length!==count) {
         if (!checkpoint) return;
         hasIntermediate=true;
       }

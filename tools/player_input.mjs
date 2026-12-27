@@ -40,6 +40,7 @@ export function playerRoute({resume=false,quick=false,action}={}) {
     if (count>128) throw Error('menu bounds');
     sample.menus=Array.from({length:count},(_,i)=>word(table+4*i)?1001+i:null).filter(Boolean);
     samples.push(sample);
+    if (resume && !quest.controlsAt && action?.resumeNotice?.(rt,sample,cursor)) return;
     if (sample.menus.includes(1011) && !quest.controlsAt) {
       const tile=word(table+40),menu=word(tile+0x44);
       if (word(menu)!==0xa28384 || word(menu+4)!==tile || word(menu+32)!==1011 ||
@@ -103,7 +104,7 @@ export function playerSummary({samples,polls,quest,resume,quick,action}) {
   if (!rest || !direct && (!quest.closed || !quest.payloadMatches || !quest.selected || quest.button!==1))
     throw Error('incomplete quest reply '+JSON.stringify(quest));
   if (action?.passive) {
-    if (!direct || polls.down || polls.motion.some(([frame])=>frame<quest.controlsAt+72)) throw Error('unexpected movement on Continue');
+    if (!direct || polls.down || polls.motion.some(([frame])=>frame<quest.controlsAt+72 && !action.noticeMotion?.includes(frame))) throw Error('unexpected movement on Continue');
     return {quest,polls,[action.name]:action.summary()};
   }
   const dx=end.x-back.x,dy=end.y-back.y;

@@ -10,16 +10,18 @@ import {testPlugin} from './test_plugin.mjs';
 import {saveScene} from './save_scene.mjs';
 import '/vendor/d9wg.js';
 
-function gate(path,source) {
+function gate(path,source,restart=false) {
   let waited=0;
   const snapshots=new Map();
   const store='exterior-acceptance';
   let firstScene,context;
-  const detour=escapeWalk(path,true,false,()=>firstScene!==undefined),leg=detour.record;
+  const detour=escapeWalk(path,true,false,()=>firstScene!==undefined,restart),leg=detour.record;
   return {
-    options:{passage:true,restoreDungeon:true,fromSanctum:true,fromSewer:true,detour},
+    restart,
+    options:restart?{detour}:{passage:true,restoreDungeon:true,fromSanctum:true,fromSewer:true,detour},
     async open(plan) {
       context=plan;
+      if (restart) return openSaveStore(store,context);
       const rows=await fetch('/checkpoint').then(r=>r.json());
       for (const row of rows) for (const part of [row.latest,row.previous])
         if (part) part.bytes=Uint8Array.fromBase64(part.bytes);
@@ -41,22 +43,22 @@ function gate(path,source) {
       return openSaveStore(store,context);
     },
     check(db,before) {
-      if (db.recovered.length || before.join()!=='4,13' || db.saves.list().length!==2 || db.saves.stats().files!==4)
+      if (db.recovered.length || before.join()!==(restart?'5,13':'4,13') || db.saves.list().length!==2 || db.saves.stats().files!==4)
         throw Error('wrong sewer gate checkpoint');
     },
     wait(ms) {waited+=ms;},
-    checkpoint(n,programs) {
-      if (Number.isFinite(n)) snapshots.set(n,{received:source.stats().received,waited});
-      if (n>leg.hud && programs>1) firstScene??=n;
+    checkpoint(n,programs,frame) {
+      snapshots.set(frame,{received:source.stats().received,waited});
+      if (n>leg.hud && (!restart || n>100) && programs>1) firstScene??=n;
       return n===100 || n===firstScene+8 || n===firstScene+32;
     },
-    progress(frame) {
-      fetch('/progress',{method:'POST',body:'1 '+frame+' '+(leg.changes.at(-1)?.mq??0)+' '+Number(!!leg.hud)});
+    progress(frame,loading=false) {
+      fetch('/progress',{method:'POST',body:(loading?'0 ':'1 ')+frame+' '+(leg.changes.at(-1)?.mq??0)+' '+Number(leg.hud!==undefined)});
     },
     async finish({before,after,rows,times,origin,trace,menus,entry,audio}) {
       const start=origin+leg.exterior.down-1;
       function phase(a,b) {
-        const start=snapshots.get(a),end=snapshots.get(b);
+        const start=snapshots.get(origin+a),end=snapshots.get(origin+b);
         return {first:a,last:b,ms:Math.round(times[origin+b-1]-times[origin+a-1]),
           waitMs:Math.round(end.waited-start.waited),bytes:end.received-start.received};
       }
@@ -72,7 +74,8 @@ function gate(path,source) {
         }
       } finally {db.close();}
       return {before,after,origin,entry,menus,leg,firstScene,digests,sizes,frames:rows.length,saveIO:trace.saveIO,opens:trace.saveOpens,
-        phases:{loading:phase(leg.click,leg.hud),scene:phase(leg.hud,firstScene),
+        phases:{...(restart?{restored:phase(0,firstScene)}:
+          {loading:phase(leg.click,leg.hud),scene:phase(leg.hud,firstScene)}),
           settle:phase(firstScene,step.down),walk:phase(step.down,step.end)},
         images:rows.filter(r=>r.checked),intervals:times.slice(start+1).map((t,i)=>Math.round((t-times[start+i])*1000)),
         plays:audio.filter(e=>e.type==='play' && e.active && e.volume>-10000).map(({n,frames,channels,rate,loop})=>({n,frames,channels,rate,loop}))};
@@ -88,7 +91,7 @@ async function run(graphics,device) {
   const source=assets(config.files),plugin=testPlugin();
   const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
   const result=await saveScene(instance.exports,{...config,restored:true,player:true,gate:true},
-    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source));
+    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart));
   if (config.preview) {
     const rgba=await target.readTarget({texture:target.colorTexture(),width:640,height:480,mip:0});
     for (let i=0;i<rgba.length;i+=4) {

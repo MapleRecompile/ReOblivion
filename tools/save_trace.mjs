@@ -32,7 +32,7 @@ export function saveTrace(build,guest,word) {
       if (!leaf) return;
       const opens=build.saveOpens??=[];
       const quick=/^quicksave\.ess$/i.test(leaf);
-      if (opens.length<32) opens.push({swap:build.sceneSwaps,extension:leaf.slice(-3),quick,
+      if (opens.length<32) opens.push({swap:build.sceneSwaps,extension:leaf.slice(-3),quick,auto:/^autosave\.ess$/i.test(leaf),
         access:word(esp+8),creation:word(esp+20),result:eax});
       if ((eax>>>0)!==0xffffffff) handles.set(eax,{pos:0,quick});
       return;

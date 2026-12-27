@@ -43,7 +43,9 @@ export function checkRetreat(stages,party,back) {
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
 export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,fromSanctum=false,fromSewer=false,trapState,chestState,detour,cavern,sneak,magic}={}) {
-  const resumed=passage && !dialogue;
+  const fromExterior=detour?.fromExterior;
+  if (fromExterior && (passage || dialogue || restoreDungeon)) throw Error('incompatible exterior checkpoint');
+  const resumed=fromExterior || passage && !dialogue;
   const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,
     !!breach?.shaman,{dungeon:breach?.dungeon?.record,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,detour,cavern,sneak,magic}):null;
   retreat ||= !!dialogue;
@@ -124,7 +126,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       tutorial=questForm(rt,0x2466e);
       main=questForm(rt,0x1e723);
     }
-    if (!restoreDungeon && n===(resumed?0:72)) {
+    if (!fromExterior && !restoreDungeon && n===(resumed?0:72)) {
       door=cellReference(rt,0x1fc44);
       prisoner=cellReference(rt,0x1fc43);
       marker=cellReference(rt,0x4f702);
@@ -133,6 +135,11 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     }
     const cg=guest[tutorial+0x5c],mq=guest[main+0x5c],last=stages.at(-1);
     if (cg!==last?.cg || mq!==last?.mq) stages.push({n,cg,mq});
+    if (fromExterior) {
+      detour.present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main,cursor});
+      if (detour.record.exterior) end=detour.record.exterior.end;
+      return;
+    }
     if (restoreDungeon) {
       if (!n) end=checkpoint.begin(0);
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
@@ -289,5 +296,5 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
     return {forwardPolls:keys.length,stages,audio,states,...(escort?{party}:{}),...(retreat?{back}:{}),
       ...(dialogue?{dialogue:dialogue.summary(stages,party,audio)}:{})};
   }
-  return {name:'gate',passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,tracksCursor:!!detour?.record.heal || !!detour?.record.casts || !!sneak || !!cavern || !!magic || !!walk?.combat || !!breach?.shaman,present,observe,summary};
+  return {name:'gate',...(fromExterior?{resumeNotice:detour.resumeNotice,noticeMotion:detour.noticeMotion}:{}),passage:checkpoint?.record,passive:resumed,checkpoints,get end(){return end;},states,stages,audio,party,back,soundProfile,tracksMovement:true,tracksCursor:!!detour?.record.heal || !!detour?.record.casts || !!sneak || !!cavern || !!magic || !!walk?.combat || !!breach?.shaman,present,observe,summary};
 }

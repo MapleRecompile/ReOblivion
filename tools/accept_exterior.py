@@ -2,6 +2,7 @@
 import argparse
 import base64
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -53,7 +54,7 @@ def server_routes(source,path,checkpoint,preview):
     return routes
 
 
-def check(image,chrome,key,preview=False):
+def check(image,chrome,key,preview=False,restart=False):
     wasm=ROOT/'build/post/oblivion.wasm'
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
@@ -63,19 +64,38 @@ def check(image,chrome,key,preview=False):
     path=escape_path(image)
     with open_source(image,image=True) as source:
         routes=server_routes(source,path,checkpoint,preview)
+        first=None
+        def reboot(raw,_sizes):
+            nonlocal first
+            data=json.loads(raw)
+            require('error' not in data,raw[:1700])
+            data.pop('preview',None)
+            first=verify(data,sha,info['build'])
+            print('verified exit, restarting Chrome for autosave',first['sizes']['autosave.ess'],flush=True)
+            # Only the origin's own database survives. Do not serve or import
+            # a checkpoint on the second launch.
+            del routes['/checkpoint']
+            profile=json.loads(routes['/profile'][1]())
+            profile['restart']=True
+            del profile['path']
+            routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
         raw,_=check_browser(wasm,chrome,routes=routes,expected=None,timeout=600,autoplay=True,
+                            restart=reboot if restart else None,
                             progress=lambda *a:print('scene',*a,flush=True),max_result_bytes=2500000)
     data=json.loads(raw)
     require('error' not in data,raw[:1700])
     if preview:
-        (ROOT/'build/exterior-preview.png').write_bytes(base64.b64decode(data.pop('preview'),validate=True))
+        name='exterior-restart.png' if restart else 'exterior-preview.png'
+        (ROOT/'build'/name).write_bytes(base64.b64decode(data.pop('preview'),validate=True))
     require(digest(wasm)==sha,'build changed during capture')
+    if restart:
+        return dict(exit=first,reload=verify_reload(data,first))
     return verify(data,sha,info['build'])
 
 
-def check_images(data,step):
+def check_images(data,step,restart=False):
     origin=data['origin']
-    ticks=[1,origin+100,origin+step['down'],origin+step['up'],origin+step['end']]
+    ticks=[86 if restart else 1,origin+100,origin+step['down'],origin+step['up'],origin+step['end']]
     images=data['images']
     require(data['frames']==ticks[-1] and [r['frame'] for r in images]==ticks and
             all(r['checked']==640*480 and r['visible'] and r['colorBins']>1 and r['largestBin']<640*480-1000 and r['programs']>0 and
@@ -88,11 +108,14 @@ def check_images(data,step):
                 fps=round(1e6*len(intervals)/sum(intervals),2),within60=sum(t<=1e6/60 for t in intervals))
 
 
-def check_audio(data):
+def check_audio(data,restart=False):
     clock,music=data['clock'],data['music']
     require(clock['state']=='running' and clock['seconds']>0 and clock['rate']>0 and
             music['packets']>1 and music['runs'] and music['decoded']>0 and music['nonzero']>0 and
             music['peak']>0 and music['underruns']==0,'missing or starved real-time music')
+    if restart:
+        require(any(e['loop'] and e['frames']>0 for e in data['plays']),'missing exterior ambience')
+        return
     require(any(e['frames']==119906 and e['rate']==44100 and e['channels']==2
                 for e in data['plays']),'missing gate review sound')
 
@@ -112,9 +135,11 @@ def check_rotation(data,checkpoint):
                 for e in events[events.index(writes[-1])+1:]),'incomplete exit autosave')
 
 
-def check_phases(phases,ticks,intervals,received):
+def check_phases(phases,ticks,intervals,received,restart=False):
     total=0
-    for name,first,last in zip(('loading','scene','settle','walk'),ticks,ticks[1:]):
+    names=('restored','settle','walk') if restart else ('loading','scene','settle','walk')
+    require(len(ticks)==len(names)+1 and set(phases)==set(names),'missing exterior phase')
+    for name,first,last in zip(names,ticks,ticks[1:]):
         p=phases[name]
         require(first==p['first']<p['last']==last and p['ms']>0 and
                 0<=p['waitMs']<=p['ms']+1 and p['bytes']>=0,'invalid exterior phase '+name)
@@ -144,14 +169,50 @@ def verify(data,sha,checkpoint):
                 **{k:v for k,v in data.items() if k not in ('leg','saveIO','opens')})
 
 
+def verify_reload(data,first):
+    leg=data['leg']
+    require(data['entry']==0x45ea00 and data['before']==data['after']==first['after']==[5,13] and
+            data['digests']==first['digests'] and data['sizes']==first['sizes'] and
+            1004 in data['menus'] and 1007 not in data['menus'],'exterior saves changed on restart')
+    size=data['sizes']['autosave.ess']
+    opens=[o for o in data['opens'] if o.get('auto') and o['creation']==3 and o['access']==0x80000000]
+    read=check_reads(data['saveIO'],opens,size,False)
+    rows=leg['changes']
+    notice=leg['notice']
+    require(notice['active']==0x1e724 and notice['stage']==20 and
+            86<=notice['opened']<notice['click']<notice['closed']<=data['origin'] and
+            notice['clicks'][-1][0]==notice['click'] and math.dist(notice['clicks'][-1][1:],[320,326])<3,
+            'missing MQ02 notification acknowledgement')
+    require(rows and rows[0]['n']==0 and leg['hud']==0 and not leg.get('exit') and
+            all(r['id']==0x5e3d and r['cg']==88 and r['mq']==100 and r['stages'][-3:]==[88,90,100] and r['amulet']['count']==1 and
+                not r['playerState'] and 1004 in r['menus'] and 1007 not in r['menus'] for r in rows),
+            'wrong exterior state on restart')
+    step=movement(leg['exterior'],leg['hud'])
+    require(data['firstScene']>100 and data['firstScene']==step['down']-8,'premature movement')
+    position=step['positions'][0]
+    distance=math.dist(position,first['movement']['positions'][0])
+    require(distance<3,'unexpected exterior restart position')
+    timing=check_images(data,step,True)
+    check_audio(data,True)
+    check_phases(data['phases'],[0,data['firstScene'],step['down'],step['end']],
+                 data['intervals'],data['assets']['received'],True)
+    return dict(mode='Chrome restart, Continue without seeding, 1.0.228',wasmSha256=first['wasmSha256'],
+                autoBytes=read,notice=notice,cell=rows[0]['id'],stage=rows[0]['mq'],amulet=rows[0]['amulet']['count'],
+                distance=round(distance,4),timing=timing,movement=step,
+                **{k:v for k,v in data.items() if k not in ('leg','saveIO','opens')})
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-wasm',required=True)
     parser.add_argument('--chrome',required=True)
+    parser.add_argument('--restart',action='store_true',help='restart Chrome and Continue from its new autosave')
     parser.add_argument('--preview',action='store_true')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
-    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview)
+    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart)
     if args.report:
-        (REPORT/'exterior-chrome-local.json').write_text(json.dumps(result,indent=2)+'\n')
-    print(json.dumps({k:result[k] for k in ('timing','phases','music','movement')}))
+        name='exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
+        (REPORT/name).write_text(json.dumps(result,indent=2)+'\n')
+    summary=result['reload'] if args.restart else result
+    print(json.dumps({k:summary[k] for k in ('timing','phases','music','movement')}))

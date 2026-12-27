@@ -219,3 +219,41 @@ class Escape(unittest.TestCase):
             bad['walk'][key]=value
             with self.subTest(key=key),self.assertRaises(ValueError):
                 check_phases(bad,ticks,[20000]*44,5000)
+
+    def test_exterior_restart_requires_the_rotated_ess_and_real_gameplay(self):
+        from tools.accept_exterior import verify_reload
+        names=['autosave.ess','autosave.bak','quicksave.ess','quicksave.bak']
+        saved=dict(after=[5,13],digests=dict(zip(names,'abcd')),sizes=dict(zip(names,[100,99,98,97])))
+        start=[47073,82958,294]
+        first=dict(saved,wasmSha256='a'*64,movement=dict(positions=[start]))
+        step=dict(down=109,up=133,end=153,polls=list(range(109,133)),yaw=0,before=start,
+                  after=[47073,82998,282],rest=[47073,83000,281])
+        row=dict(n=0,id=0x5e3d,menus=[1004],playerState=0,stages=[88,90,100],cg=88,mq=100,amulet=dict(count=1))
+        notice=dict(active=0x1e724,stage=20,opened=86,click=106,closed=112,clicks=[[106,320,326]])
+        d=dict(deepcopy(saved),origin=120,frames=273,entry=0x45ea00,menus=[1004],before=[5,13],firstScene=101,
+               leg=dict(changes=[row],exterior=step,hud=0,notice=notice),intervals=[20000]*44,
+               phases={k:dict(first=a,last=b,ms=(b-a)*20,bytes=100,waitMs=5)
+                       for k,a,b in [('restored',0,101),('settle',101,109),('walk',109,153)]},
+               assets=dict(received=350),
+               opens=[dict(auto=True,access=0x80000000,creation=3,result=7)],
+               saveIO=dict(writes=0,events=[dict(op='ReadFile',at=0,bytes=100,result=1,handle=7),
+                                            dict(op='CloseHandle',result=1,handle=7)]),
+               images=[dict(frame=n,visible=250000,colorBins=50,largestBin=70000,changed=i*10000,
+                            programs=32,checked=640*480,returnPC=0x6d22f1)
+                       for i,n in enumerate([86,220,229,253,273])],
+               clock=dict(state='running',seconds=1,rate=44100),plays=[dict(loop=True,frames=1000)],
+               music=dict(packets=2,runs=1,decoded=1100,nonzero=1100,peak=0.3,underruns=0))
+        self.assertEqual(verify_reload(d,first)['autoBytes'],100)
+        for path,value in [(('before',0),4),(('opens',0,'auto'),False),(('saveIO','events',0,'at'),1),
+                           (('leg','notice','stage'),10),(('leg','changes',0,'stages'),[88,100]),
+                           (('leg','changes',0,'id'),0x272f2),(('leg','changes',0,'amulet','count'),0),
+                           (('leg','exterior','before',0),47062),(('digests','autosave.bak'),'x'),
+                           (('phases','restored','first'),1),(('assets','received'),250),
+                           (('saveIO','writes'),1),(('plays',0,'loop'),False)]:
+            bad=deepcopy(d)
+            part=bad
+            for key in path[:-1]:
+                part=part[key]
+            part[path[-1]]=value
+            with self.subTest(path=path),self.assertRaises(ValueError):
+                verify_reload(bad,first)
