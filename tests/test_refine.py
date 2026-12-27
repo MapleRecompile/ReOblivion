@@ -3953,6 +3953,24 @@ class Evidence(unittest.TestCase):
                 verify(SimpleNamespace(data=data,md=image.md))
 
     @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
+    def test_restored_constraints(self):
+        from tools.analyze.havok import restored_constraints
+        image,_,_=pe.load()
+        row=next(r for r in json.loads((pe.CONFIG/'post-window.json').read_text())
+                 if r['kind']=='havok-restored-constraints')
+        stores=[0x390bb6,0x40259d,0x404f48,0x405a0b,0x4125fa,0x415112,0x41da38]
+        starts=sorted(stores+[0x410c49])
+        mapping={pe.hx(p):dict(endRva=pe.hx(0x410c5a if p==0x410c49 else p+6)) for p in starts}
+        def verify(im):
+            return restored_constraints(im,row,original_instructions(im,starts,mapping))
+        self.assertTrue({0x41d3c0,0x41d420,0x41d3a0,0x41da90}<=set(verify(image)))
+        for p in [0x410c59,0x41d3f3,0x653f9c,0x402337,0x403da8]+[p+2 for p in stores]:
+            data=bytearray(image.data)
+            data[p]^=1
+            with self.assertRaises(ValueError):
+                verify(SimpleNamespace(data=data,md=image.md))
+
+    @unittest.skipUnless(os.environ.get('REOBLIVION_IMAGE'), 'requires staged image')
     def test_island_methods(self):
         from tools.analyze.havok import island_methods
         image,_,_=pe.load()

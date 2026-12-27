@@ -95,3 +95,38 @@ slot(island,4,dest,info);
 assert.deepEqual(totals(),[512,0,0,0,0]);
 assert.equal(get(island+28),world);
 console.log('island totals, independent counter and retained solver peak passed');
+
+// Continue can recreate variable-length contact data as well as fixed
+// layouts. Preserve the canaries around the four-word output on every call.
+function expectLayout(receiver,expected) {
+  bytes.fill(0xcd,info-4,info+20);
+  slot(receiver,8,info);
+  assert.deepEqual(Array.from({length:6},(_,i)=>get(info-4+4*i)),
+    [0xcdcdcdcd,...expected,0xcdcdcdcd]);
+}
+for (const [table,size,schema,count] of [
+  [0xa4ed10,256,72,8],[0xa4eec4,144,36,3],[0xa5011c,272,88,7],[0xa53ab0,288,64,7]
+]) {
+  put(dest,table);
+  expectLayout(dest,[0,size,schema,count]);
+}
+put(dest,0xa4ee48);
+[100,120,32,3].forEach((x,i)=>put(dest+12+i*4,x));
+expectLayout(dest,[100,120,32,3]);
+const forward=dest+256;
+put(forward,0xa44a68);
+put(forward+12,dest);
+assert.equal(invoke(dest,0x81da30,0),dest);
+assert.deepEqual([get(dest),get(dest+0x3c)],[0xa53f7c,0]);
+for (const n of [0,1,2,4,16]) {
+  put(dest+0x3c,n);
+  const extra=Number(n>=2);
+  const layout=[48*n+128,(n+2)*48+32*extra,4*n+44+4*extra,n+2+extra];
+  expectLayout(dest,layout);
+  expectLayout(forward,layout);
+  put(info,99);
+  put(info+4,99);
+  slot(dest,4,1,info);
+  assert.deepEqual([get(info),get(info+4)],[0,0]);
+}
+console.log('seven restored constraint layouts and contact count threshold passed');

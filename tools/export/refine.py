@@ -16,7 +16,7 @@ from tools.analyze.cfg import Graph, TABLE, INTERIOR, throw_helper
 from tools.analyze.cells import save_extra_data, save_header, save_file_mode, actor_pair_selector, cell_visitors
 from tools.analyze.crt import fmod_handlers
 from tools.analyze.scripts import script_events, script_commands, expression_operators, operand_tags, alarm_masks, procedure_results
-from tools.analyze.havok import simplex_size, contact_directions, box_ray, triangle_support, controller_bounds, probe_origins, simplex_pairs, triangle_ray, world_timer, body_contacts, closest_point, controller_states, controller_state, proxy_contacts, character_proxy, contact_methods, convex_transform_shape, mopp_dispatch, mopp_query, avoid_box_phantom, phantom_listener, simple_phantom, malleable_methods, component_widths, spatial_deactivator, constraint_release, rigid_release, sphere_methods, specialized_agents, agent_switches, narrow_phase, island_methods, constraint_data, agent_heap, agent_methods, agent_records, agent_bridge, contact_factory, transform_bounds, phantom_bounds, pair_listener, game_filter, convex_methods, motion_methods, avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
+from tools.analyze.havok import simplex_size, contact_directions, box_ray, triangle_support, controller_bounds, probe_origins, simplex_pairs, triangle_ray, world_timer, body_contacts, closest_point, controller_states, controller_state, proxy_contacts, character_proxy, contact_methods, convex_transform_shape, mopp_dispatch, mopp_query, avoid_box_phantom, phantom_listener, simple_phantom, malleable_methods, component_widths, spatial_deactivator, constraint_release, rigid_release, sphere_methods, specialized_agents, agent_switches, narrow_phase, island_methods, constraint_data, restored_constraints, agent_heap, agent_methods, agent_records, agent_bridge, contact_factory, transform_bounds, phantom_bounds, pair_listener, game_filter, convex_methods, motion_methods, avoid_box, box_bounds, motion_vectors, controller_shape, sweep_methods, world_filter, world_times, motion_size, sweep_factory
 from tools.analyze.allocator import aligned_heap, heap_factories, havok_registries, thread_arena, havok_releases
 from tools.analyze.nif import collision_visitor_batch, save_collision_visitor, rendered_texture_release, texture_buffer_release, preview_release, additional_depth, save_depth, pose_counts, pose_values, sequence_poses, geometry_release, transform_range, bool_pose, constraint_factory, array_elements, blend_accum, collision_callbacks, blend_rotation, particle_methods, particle_scene, scene_clones, extra_clones, collision_visit, capsule_methods, list_children, spline_float, spline_transform, fallback_textures, byte_vectors, face_arrays, triangle_indices, stream_indices, stream_writers, memory_io, stream_registration, property_clones, triangle_clones, skin_parts, shape_entries, scene_list_release, strip_submissions, path_sampling, collision_shapes, sequence_states, blend_slots, sequence_bindings, flip_updates, blend_inputs, transform_updates, controller_updates, palette_objects, transform_keys, sequence_arrays, stream_types, color_array, stream_callback, stream_release, texture_map
 from tools.analyze.renderer import (scene_delta, visible_nodes, pp_lighting_property, sky_property, texture_resolver, singleton_geometry, render_pass, original_instructions, ni_table, render_states, renderer_maps,
@@ -1843,7 +1843,7 @@ def extend(image,mapping,seeds):
             require(seed['sourceRva']=='0x0025E18C','unexpected receiver switch')
             four_receivers(image,g,original_instructions(image,starts,mapping))
             continue
-        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch'):
+        if seed['kind'] in ('reviewed-switch-batch','message-replies','reviewed-virtual-batch','havok-restored-constraints'):
             batches.append(seed)
             continue
         if seed['kind']=='guarded-switches':
@@ -2220,6 +2220,12 @@ def extend(image,mapping,seeds):
         ins=extended_instructions(image,g,original_instructions(image,starts,mapping))
         forbidden=set()
         for batch in batches:
+            if batch['kind']=='havok-restored-constraints':
+                for target in restored_constraints(image,batch,ins):
+                    g.add(target,batch['kind'],int(batch['sourceRva'],16))
+                g.walk()
+                require(not forbidden.intersection(g.direct),'constraint path bypasses switch guard')
+                continue
             if batch['kind']=='reviewed-virtual-batch':
                 from tools.analyze.aot_virtuals import extend_virtuals
                 extend_virtuals(image,g,batch,ins)

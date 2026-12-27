@@ -2503,5 +2503,10 @@
       ]
     ],
     "sha256": "bb4915e0d178d7c9cddbd7e82be63d484a5d821f63d3fee72d8c3123bcf8b07e"
+  },
+  {
+    "kind": "havok-restored-constraints",
+    "sourceRva": "0x00410C57",
+    "evidence": "Continue reaches the count-dependent layout query at 0081D3C0. Seven constructors install nine-slot constraint tables with shared base methods and four-word layout queries, including one forwarding wrapper."
   }
 ]

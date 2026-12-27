@@ -868,6 +868,29 @@ class LoadingTraceTests(unittest.TestCase):
         for e in (seek,patch,close):
             self.assertEqual(e['handle'],chunks[0]['handle'])
 
+    def test_continue_reopens_first_generation_and_reads_through_constraint_setup(self):
+        first=json.loads((REPORT/'save-generation-local.json').read_bytes())
+        second=json.loads((REPORT/'save-continue-local.json').read_bytes())
+        self.assertEqual(first['wasmSha256'],second['wasmSha256'])
+        self.assertEqual(first['saveProbe'],dict(before=[],after=[1],recovered=0))
+        self.assertEqual(second['saveProbe'],dict(before=[1],after=[1],recovered=0))
+        self.assertEqual(first['saveStats'],second['saveStats'])
+        self.assertEqual(second['newGame'],dict(buttons=[4],replies=[1],clicks=1,
+                         entry='0x45ea00',caller='0x5a800d',resume=True))
+        opened,=second['saveOpens']
+        self.assertEqual((opened['access'],opened['creation']),('0x80000000',3))
+        self.assertEqual(second['saveIO']['writes'],0)
+        end=0
+        for start,n in sorted((int(str(e['at']),0),int(str(e['bytes']),0))
+                                for e in second['saveIO']['events'] if e['op']=='ReadFile' and
+                                e['handle']==opened['result'] and e['result']==1):
+            self.assertLessEqual(start,end)
+            end=max(end,start+n)
+        self.assertEqual(end,int(first['saveStats']['used'],0))
+        self.assertEqual((second['pc'],second['stack'][0]),('0x81d3c0','0x810c5a'))
+        slot,=second['indirect']
+        self.assertEqual((slot['base'],slot['offset']),('0xa53f7c',32))
+
     def test_autosave_path_and_header(self):
         def trace(name):
             return json.loads((REPORT/f'{name}-local.json').read_bytes())

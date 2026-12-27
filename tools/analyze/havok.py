@@ -1433,3 +1433,38 @@ def simplex_size(image,row,ins):
         ('jge','0x84588b'),('mov','eax, dword ptr [esi + 0x6c]'),('dec','dword ptr [eax]')],
         'bad simplex size table or plane test')
     return sorted(targets)
+
+
+def restored_constraints(image,row,ins):
+    """The Continue path requests the same four-word layout as a new game."""
+    import hashlib
+    require(int(row['sourceRva'],16)==0x410c57 and
+            [ins(p) for p in (0x410c49,0x410c4c,0x410c50,0x410c51,0x410c57)]==[
+                ('mov','edx, dword ptr [ebp]'),('lea','eax, [esp + 0x20]'),('push','eax'),
+                ('mov','ecx, ebp'),('call','dword ptr [edx + 0x20]')],'bad restored constraint query')
+    methods=set()
+    digest=hashlib.sha256()
+    for source,table,n in ((0x390bb6,0xa44a68,8),(0x40259d,0xa4ed10,34),
+            (0x404f48,0xa4ee48,45),(0x405a0b,0xa4eec4,34),(0x4125fa,0xa5011c,34),
+            (0x415112,0xa53ab0,34),(0x41da38,0xa53f7c,91)):
+        reg='esi' if table==0xa5011c else 'eax'
+        require(ins(source)==('mov',f'dword ptr [{reg}], {table:#x}'),'bad restored constraint store')
+        t=table-BASE
+        slots=[word(image.data,t+4*i) for i in range(9)]
+        require(slots[1]==0x465800 and slots[6]==0x7d78b0 and
+                all(inside(TEXT,x-BASE) and x%16==0 for x in slots),'bad constraint family')
+        pc=slots[8]
+        ops=code(image,pc,pc+n)
+        if n==8:
+            require(ops==[('mov','ecx, dword ptr [ecx + 0xc]'),('mov','eax, dword ptr [ecx]'),
+                          ('jmp','dword ptr [eax + 0x20]')],'bad forwarded constraint query')
+        else:
+            require(ops[0]==('mov','eax, dword ptr [esp + 4]') and ops[-1]==('ret','4') and
+                    all(any(m=='mov' and arg.startswith('dword ptr [eax'+offset+'],') for m,arg in ops)
+                        for offset in ('',' + 4',' + 8',' + 0xc')),'bad four-word layout')
+        methods.update(x-BASE for x in slots)
+        digest.update(image.data[t:t+36])
+        digest.update(image.data[pc-BASE:pc-BASE+n])
+    require(digest.hexdigest()=='c033ba1f059d55facab346e9239d94c50a12524a282cb218a295332a31bcbabf',
+            'changed restored constraints')
+    return sorted(methods)
