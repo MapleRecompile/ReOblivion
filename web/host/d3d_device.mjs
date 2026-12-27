@@ -88,7 +88,37 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
     if (!params) return invalid;
     const resize=target.resize(params[0],params[1]);
     if (resize!==0) return resize;
-    let scene=false,swap=0,color,depth=true,cubeDepth;
+    let scene=false,swap=0,color,depth=true,cubeDepth,explicit;
+    const depthSurfaces=new Map();
+    const mismatch=()=>explicit && (explicit.width!==(color?.width??params[0]) ||
+      explicit.height!==(color?.height??params[1]));
+    function createDepth([width,height,format,samples,quality,discard,out,shared],frame) {
+      if (!span(out,4,frame) || !width || !height || width>4096 || height>4096 ||
+          format!==75 || samples || quality || shared) return invalid;
+      if (target.lost()) return lost;
+      if (!target.createDepthSurface || !target.bindDepthSurface)
+        return {pending:'D3D9 explicit depth surface'};
+      const gpu=target.createDepthSurface(width,height);
+      if (gpu?.pending) return gpu;
+      if (!gpu) return 0x8876017c;
+      function query(method,[p],t,callFrame) {
+        switch (method) {
+          case 'GetDevice': return write(p,[live],callFrame,live);
+          case 'GetType': return 1;
+          case 'GetDesc': return write(p,[format,1,2,0,0,0,width,height],callFrame);
+          case 'LockRect': case 'UnlockRect': return invalid;
+        }
+      }
+      const ptr=com.make(surface,query,()=>{
+        depthSurfaces.delete(ptr);
+        gpu.destroy();
+        drop(live);
+      });
+      retain(live);
+      depthSurfaces.set(ptr,{ptr,width,height,gpu});
+      put(out,ptr);
+      return 0;
+    }
     // Only reuse the small attachment within a face whose depth and
     // stencil were both cleared. Larger/partial combinations stay gated.
     const small=()=>color && (color.width!==params[0] || color.height!==params[1]);
@@ -167,7 +197,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'DrawIndexedPrimitive':
           if (!scene) return invalid;
           if (target.lost()) return lost;
-          if (depth && small() && cubeDepth!==color)
+          if (depth && (explicit?mismatch():small() && cubeDepth!==color))
             return {pending:'D3D9 depth draw extent'};
           if (shaders.bound.vs || shaders.bound.ps) {
             if (!target.drawProgrammable || !shaders.bound.vs || !shaders.bound.ps || !declarations.elements())
@@ -203,13 +233,25 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if (a) return invalid;
           return color?write(b,[color.ptr],frame,color.ptr):getSurface(0,b,frame);
         case 'GetBackBuffer': return a || b || c?invalid:getSurface(0,d,frame);
-        case 'SetDepthStencilSurface':
-          if (a && a!==attachments[1]) return invalid;
+        case 'CreateDepthStencilSurface': return createDepth(args,frame);
+        case 'SetDepthStencilSurface': {
+          const next=depthSurfaces.get(a);
+          if (a && a!==attachments[1] && !next) return invalid;
           if (target.lost()) return lost;
+          if (next!==explicit) {
+            if (next) retain(a);
+            target.bindDepthSurface(next?.gpu);
+            const previous=explicit;
+            explicit=next;
+            if (previous) drop(previous.ptr);
+            cubeDepth=undefined;
+          }
           if (!a) cubeDepth=undefined;
           depth=!!a;
           return 0;
+        }
         case 'GetDepthStencilSurface':
+          if (explicit) return write(a,[explicit.ptr],frame,explicit.ptr);
           if (depth) return getSurface(1,a,frame);
           if (!span(a,4,frame)) return invalid;
           put(a,0);
@@ -224,7 +266,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           put(b,swap);
           return 0;
         case 'Reset': {
-          if (scene || swap || buffers.hasDefault() || textures.hasTargets() || attachments.some(Boolean) || t!==thread) return invalid;
+          if (scene || swap || depthSurfaces.size || buffers.hasDefault() || textures.hasTargets() || attachments.some(Boolean) || t!==thread) return invalid;
           const next=read(a,hwnd,frame);
           if (!next) return invalid;
           const result=target.resize(next[0],next[1]);
@@ -261,11 +303,11 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           if ((c&6) && !depth) return invalid;
           if (coverage==='empty') return target.lost()?lost:0;
           if (coverage==='partial') return {pending:'D3D9 partial clear'};
-          if ((c&6) && small() && cubeDepth!==color && !(cubeFace() && (c&6)===6))
+          if ((c&6) && (explicit?mismatch():small() && cubeDepth!==color && !(cubeFace() && (c&6)===6)))
             return {pending:'D3D9 depth clear extent'};
           if (target.lost()) return lost;
           const result=color?target.clear(c,d,z,f,color):target.clear(c,d,z,f);
-          if (!result && (c&6)===6 && small()) cubeDepth=color;
+          if (!result && !explicit && (c&6)===6 && small()) cubeDepth=color;
           return result;
         }
         default: return state.call(method,a,b,c,frame);

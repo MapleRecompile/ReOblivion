@@ -88,10 +88,10 @@ export function captureTargets(target,device) {
 
 // Prove both attachments with a read-only depth/stencil test. Only the
 // separate scratch color image is written. No guest draw or timing credit.
-export async function verifyDepth(target,device) {
+export async function verifyDepth(target,device,width=640,height=480,half=false) {
   const view=target.depthView();
-  if (!view) throw Error('no implicit depth surface');
-  const color=device.createTexture({size:[640,480],format:'rgba8unorm',
+  if (!view) throw Error('no depth surface');
+  const color=device.createTexture({size:[width,height],format:'rgba8unorm',
     usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   const out=device.createBuffer({size:1024,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
   device.pushErrorScope('validation');
@@ -116,7 +116,8 @@ export async function verifyDepth(target,device) {
     });
     pass.setPipeline(pipeline);
     // Two witnesses at opposite corners, and two negative controls.
-    const samples=[[0,0,0,0],[639,479,0,0],[639,0,1,0],[0,479,0,3]];
+    const match=half?3:0;
+    const samples=[[0,0,0,match],[width-1,height-1,0,match],[width-1,0,1,match],[0,height-1,0,3-match]];
     for (const [x,y,ref,first] of samples) {
       pass.setScissorRect(x,y,1,1);
       pass.setStencilReference(ref);

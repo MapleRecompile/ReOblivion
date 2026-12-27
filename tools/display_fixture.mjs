@@ -18,6 +18,10 @@ export function mockDisplay({firstFrame=false,menu=false,world=false,replay=fals
       const shadow=new Uint8Array(size);
       return {shadow:replay?shadow:undefined,upload:(offset,data)=>shadow.set(data,offset),destroy(){}};
     },
+    createDepthSurface(width,height) {
+      return {width,height,destroy(){}};
+    },
+    bindDepthSurface() {},
     createRenderTexture(layout) {
       const texture={layout};
       surfaces.add(texture);

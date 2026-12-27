@@ -1,3 +1,4 @@
+import {verifyDepth} from './guest_texture.mjs';
 import {textureLayout} from '../../web/gpu/texture.mjs';
 import {display} from '../../web/gpu/display.mjs';
 
@@ -8,7 +9,7 @@ export async function verifyDisplay() {
   const target=display(device,canvas);
   const context=canvas.getContext('webgpu');
   const output=device.createBuffer({size:3*256,usage:GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST});
-  const samples=[],offscreen=[];
+  const samples=[],offscreen=[],depthSamples=[];
   device.pushErrorScope('validation');
   try {
     for (const [w,h,color] of [[640,480,0x123456],[800,600,0xfedcba]]) {
@@ -50,6 +51,23 @@ export async function verifyDisplay() {
               target.depthView()!==mainDepth) throw Error('cube depth or color alias');
           output.unmap();
         } finally { rt.destroy(); }
+        target.clear(6,0,0.5,0);
+        const alloc=target.createDepthSurface(256,256);
+        if (alloc.pending!=='io') throw Error('no depth allocation barrier');
+        await alloc.ready;
+        const preview=target.createDepthSurface(256,256);
+        try {
+          target.bindDepthSurface(preview);
+          if (target.depthView()===mainDepth) throw Error('aliased preview depth');
+          target.clear(6,0,1,0);
+          depthSamples.push(await verifyDepth(target,device,256,256));
+          target.bindDepthSurface();
+          if (target.depthView()!==mainDepth) throw Error('lost main depth');
+          depthSamples.push(await verifyDepth(target,device,640,480,true));
+        } finally {
+          target.bindDepthSurface();
+          preview.destroy();
+        }
         for (const format of [21,22,32,33]) {
           const layout=textureLayout(w,h,1,format);
           const pending=target.createRenderTexture(layout);
@@ -76,7 +94,7 @@ export async function verifyDisplay() {
     const strips=await verifyStrips(device,target,output,mipDraws);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return {present:samples,strips,offscreen,mipDraws};
+    return {present:samples,strips,offscreen,mipDraws,depthSamples};
   } finally {
     output.destroy();
     target.close();

@@ -28,11 +28,12 @@ def check(chrome, report):
     probe = ROOT/'web/gpu/probe.mjs'
     routes = {'/': ('text/html', lambda: PAGE), '/worker.mjs': ('text/javascript', lambda: WORKER),
               '/probe.mjs': ('text/javascript', probe.read_bytes)}
-    for name in ('tests/host/display.mjs','tests/host/texture_gpu.mjs','web/gpu/display.mjs','web/gpu/texture.mjs','web/gpu/fixed.mjs','web/gpu/programmable.mjs'):
+    for name in ('tests/host/display.mjs','tests/host/guest_texture.mjs','tests/host/texture_gpu.mjs','web/gpu/display.mjs','web/gpu/texture.mjs','web/gpu/fixed.mjs','web/gpu/programmable.mjs'):
         routes['/'+name]=('text/javascript',(ROOT/name).read_bytes)
     body, _ = check_browser(None, chrome, routes=routes, expected=None)
     result = json.loads(body)
     require('error' not in result, body)
+    require(result['depthSamples']==[4,4],'explicit and implicit depth samples')
     rows = result['rows']
     require(len(rows) == 4 and all(r['draws'] == 5 and r['verifiedPixels'] == 64 for r in rows),
             'incomplete render coverage')

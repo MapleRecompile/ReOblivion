@@ -8,7 +8,7 @@ export function display(device,canvas,{batch=true}={}) {
   const context=canvas.getContext('webgpu');
   if (!context) throw Error('no WebGPU canvas');
   const format='bgra8unorm', depthFormat='depth24plus-stencil8';
-  let current,stage,fixed,programs,lost=false;
+  let current,stage,fixed,programs,explicitDepth,lost=false;
   const allocations=new Map();
   // Preserve queue order when the guest mutates a resource that is still
   // referenced by an unsubmitted render pass.
@@ -66,9 +66,21 @@ export function display(device,canvas,{batch=true}={}) {
     current=candidate;
     return 0;
   }
-  // WebGPU requires equal attachment sizes. The D3D device only
-  // authorizes this scratch view after a full depth/stencil clear.
+  function createDepthSurface(width,height) {
+    return acquire('depth/'+width+'/'+height,()=>{
+      const depth=device.createTexture({size:[width,height],format:depthFormat,
+        usage:GPUTextureUsage.RENDER_ATTACHMENT});
+      return {width,height,dsv:depth.createView(),destroy(){flush();depth.destroy();}};
+    });
+  }
+  function bindDepthSurface(next) {
+    flush();
+    explicitDepth=next;
+  }
   function attachments(color) {
+    if (explicitDepth) return {width:explicitDepth.width,height:explicitDepth.height,
+      rtv:current.rtv,dsv:explicitDepth.dsv};
+    // A cube face can reuse the implicit scratch attachment only after a full clear.
     if (color?.face===undefined || color.width!==256 || color.height!==256 ||
         (current.width===256 && current.height===256)) return current;
     if (!current.cubeDepth) {
@@ -161,5 +173,5 @@ export function display(device,canvas,{batch=true}={}) {
   return {resize,clear,present,close,drawIndexed,drawProgrammable(packet) {
     programs??=programRenderer(device,{batch});
     return programs.draw(packet.depth===false?current:attachments(packet.color),this.shaders.translator,packet);
-  },flush,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
+  },flush,createDepthSurface,bindDepthSurface,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>explicitDepth?.dsv??current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
 }
