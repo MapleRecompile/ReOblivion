@@ -378,10 +378,15 @@ def check_entries(source, stage, objects, manifest):
         raise ValueError('Dispatch table differs from source map')
 
 
-def build(source, output, jobs, cache=None):
+def build(source, output, jobs, cache=None, *, tail_source=None):
     if jobs < 1 or jobs > 32:
         raise ValueError('JOBS must be 1..32')
     manifest = snapshot(source)
+    # Tail calls are opt-in for dispatch experiments only. These translation
+    # units are never cached, so no shard can inherit the feature accidentally.
+    if tail_source is not None and (tail_source not in ('prefix.cpp', 'driver.cpp')
+                                    or tail_source not in manifest['sources']):
+        raise ValueError('Expected an existing tail dispatch source')
     if output.resolve().is_relative_to(source.resolve()):
         raise ValueError('Output inside source snapshot')
     version = subprocess.check_output(['em++', '--version'], text=True).splitlines()[0]
@@ -430,7 +435,8 @@ def build(source, output, jobs, cache=None):
                         shutil.copyfile(saved, obj)
                         hit = True
             if not hit:
-                subprocess.run(['em++', *flags, '-c', './' + name, '-o', obj], cwd=source, check=True)
+                extra = ['-mtail-call'] if name == tail_source else []
+                subprocess.run(['em++', *flags, *extra, '-c', './' + name, '-o', obj], cwd=source, check=True)
                 if cacheable:
                     with tempfile.TemporaryDirectory(dir=cache) as d:
                         t = Path(d)
@@ -449,6 +455,8 @@ def build(source, output, jobs, cache=None):
         reject_imports(wasm)
         record = dict(schema=1, profile=manifest['profile'], objects=objects,
                       wasm=dict(path=wasm.name, sha256=sha(wasm)))
+        if tail_source is not None:
+            record['tailSource'] = tail_source
         report.write_text(json.dumps(record, indent=2, sort_keys=True) + '\n', encoding='utf8')
         report.replace(output / report.name)
         wasm.replace(output / wasm.name)

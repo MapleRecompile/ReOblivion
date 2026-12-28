@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from tools.build_client import ROOT, snapshot
+from tools.build_client import ROOT, snapshot, build
 
 
 class BuildClientTest(unittest.TestCase):
@@ -39,6 +39,22 @@ class BuildClientTest(unittest.TestCase):
         self.assertEqual(result.returncode == 0, success, result.stderr)
         self.assertFalse(list(self.out.glob('.client-*')))
         return result.stderr
+
+    def test_tail_calls_are_opt_in_for_dispatch_sources_only(self):
+        for invalid in ('src/blocks_00001000.cpp','initializers/initializers.cpp','prefix.cpp',''):
+            with self.assertRaisesRegex(ValueError,'tail dispatch source'):
+                build(self.src,self.out,1,tail_source=invalid)
+        ordinary=build(self.src,self.out,1)
+        self.assertNotIn('tailSource',ordinary)
+        self.driver.write_text('#include <api.h>\nextern "C" int guest(){[[clang::musttail]] return init();}')
+        self.seal()
+        trial=build(self.src,self.out,1,tail_source='driver.cpp')
+        self.assertEqual(trial['tailSource'],'driver.cpp')
+        self.assertEqual(ordinary['objects'][1],trial['objects'][1])
+        self.assertNotEqual(ordinary['objects'][0],trial['objects'][0])
+        tool=subprocess.check_output(['em++','-print-prog-name=llvm-objdump'],text=True).strip()
+        code=subprocess.check_output([tool,'-d',self.out/'oblivion.wasm'],text=True)
+        self.assertIn('return_call',code)
 
     def test_opt_in_cache_integrity_and_dependencies(self):
         cache = self.src.parent / 'objects'
