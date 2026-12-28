@@ -51,6 +51,7 @@ class Writes(unittest.TestCase):
         self.assertIn(run,code)
         self.assertIn('return arena_zone_00401000();',code)
         self.assertIn('return writes_region();',code)
+        self.assertIn('if (g_watch_len || g_dirty_count || recomp_frame_watch || g_mem!=arena) return run(budget);',code)
         self.assertIn('const uint32_t v=0x77u;',prefix)
         self.assertNotIn('0x78u',prefix)
 

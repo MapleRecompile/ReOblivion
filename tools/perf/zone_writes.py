@@ -123,6 +123,12 @@ def generate(driver,regions,pcs):
     kernel=driver[begin:end]
     require(kernel.count('stack_region(')==1,'unexpected kernel')
     trial=kernel.replace('uint32_t run(','uint32_t run_prefix(').replace('stack_region(','writes_region(')
+    # A trap can expose different partially committed registers even on
+    # the textual fallback branch if LLVM sinks a store. Keep the original
+    # compiled kernel for every turn that starts with observers enabled.
+    entry='uint32_t run_prefix(uint32_t budget) {'
+    require(trial.count(entry)==1,'unexpected paired entry')
+    trial=trial.replace(entry,entry+'\n    if (g_watch_len || g_dirty_count || recomp_frame_watch || g_mem!=arena) return run(budget);')
     return driver[:extern]+lookup+driver[extern:end]+trial+driver[end:],prefix,stats
 
 
