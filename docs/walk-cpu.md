@@ -221,3 +221,33 @@ Chrome 159 中路由占全部 Worker 样本 10.67% 至 12.04%，以游戏 Wasm
 差值均小于 1 ms。按实际时间推进使移动距离不同，同机并发负载也未隔离。
 因此这里只比较归因的稳定性。关闭采样的 80 个间隔中最短也有 40.7 ms，
 没有达到 16.67 ms。无默认配置变更。
+
+## 区函数内的稀疏分支
+
+[私有配对试验](../reports/tes4-1.0.228-cb6aa2fb/walk-zone-index.json)
+在更新后的 723 区 `be6dc3f5` 上保留外层选择和原有区内连边。
+仅改有至少 5 个入口的 380 个区，共 4121 个入口。原来的稀疏地址 switch
+改为按地址低 9 位查区内编号，再用连续编号分支。构建前验证外层路由和每个入口。
+逐字节核对全部 194560 个偏移对应的 PC，空洞编号 0 回退冷分派。
+其余区共用原函数。配对模块 `9415afc2` 中 A 是 `run_prefix`，B 是 `run`。
+
+```sh
+.venv/bin/python -m tools.perf.zone_index build/fps-wide/source build/ord --cache build/obj-cache
+node tools/perf/zone_state.mjs build/ord build/fps-wide/source
+node tools/perf/value_budget.mjs build/ord build/fps-wide/source BA
+node tools/perf/unit_table.mjs build/ord build/fps-wide/source
+node tools/perf/cold_route.mjs build/ord reports/tes4-1.0.228-cb6aa2fb/walk-cpu.json
+```
+
+四项差分分别通过 4922、964、1434 和 2342 例。沿用上文的 Node
+`paired_walk run`，并行有其他回放。每轮前四个间隔只运行 B，再略过首个交错组，
+其后 9 组比较每组两次 B 与两次 A。每版 18 个间隔，单位 ms。
+
+| 顺序 | B → A 均值 | B → A 中位数 | B → A 最大值 | A 较快组 |
+|---|---:|---:|---:|---:|
+| ABBA | 63.896 → 63.068 | 61.605 → 57.694 | 86.529 → 107.634 | 6/9 |
+| BAAB | 57.503 → 57.268 | 56.693 → 57.245 | 69.586 → 63.188 | 4/9 |
+
+组内节约中位数分别为 1.716 和 −0.291 ms，合并 P95 从 84.822 增至
+88.981 ms。两次前进距离分别为 232.094 和 161.933，负载有差异。
+证据不足以支持默认启用，未做单入口 Chrome 测试。

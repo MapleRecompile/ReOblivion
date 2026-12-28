@@ -1,0 +1,112 @@
+"""Try per-zone byte indices in a private dual-entry walk build."""
+import argparse
+from collections import defaultdict
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from tools.analyze.pe import require
+from tools.build_client import build, region_router, sha, snapshot
+from tools.perf.paired_walk import kernel, rename
+
+
+def indices(pcs):
+    groups=defaultdict(list)
+    for pc in pcs:
+        groups[pc&~511].append(pc)
+    tables={}
+    for base,group in groups.items():
+        require(len(set(group))==len(group),'duplicate PC')
+        if len(group)<5:
+            continue
+        require(len(group)<=255,'entry index overflow')
+        table=bytearray(512)
+        for i,pc in enumerate(group,1):
+            table[pc-base]=i
+        tables[base]=table
+    return tables
+
+
+def specialize(regions,pcs):
+    tables=indices(pcs)
+    marker='__attribute__((noinline)) bool zone_'
+    header,*zones=regions.split(marker)
+    output=[header]
+    seen=set()
+    for body in zones:
+        base=int(body[:8],16)
+        if base not in tables:
+            continue
+        table=tables[base]
+        require(base not in seen and body.count('    switch (va) {')==1 and
+                body.count('    default: return false;')==1,'unexpected zone')
+        seen.add(base)
+        cases=re.findall(r'^    case (0x[0-9a-f]+)u:',body,re.M)
+        require(sorted(int(k,16) for k in cases)==[base+i for i,n in enumerate(table) if n],
+                'zone targets differ from manifest')
+        # The exact, verified outer router has already selected va >> 9.
+        # Zero is a hole, so default still reaches the ordinary cold lookup.
+        lookup='    static constexpr unsigned char ordinal[]={'+','.join(map(str,table))+'};\n'
+        body=body.replace('    switch (va) {',lookup+'    switch (ordinal[va&511u]) {')
+        for k in cases:
+            body=body.replace(f'    case {k}u:',f'    case {table[int(k,16)-base]}u:')
+        output.append(marker+body)
+    require(seen and seen==tables.keys(),'missing indexed zone')
+    return rename(''.join(output)),seen
+
+
+def prepare(source,dest):
+    m=snapshot(source)
+    require(m.get('regionIndex')=='u16-driver' and not m.get('regionOwners') and
+            'run_prefix' not in m['exports'] and 'prefix.cpp' not in m['files'],'expected unpaired driver')
+    pcs=tuple(int(k,16) for k in m['sceneRegions'])
+    router=region_router(pcs,indexed=True,front=True,wide=True)
+    raw=(source/'driver.cpp').read_text()
+    require(raw.count(router)==raw.count('extern "C" {')==1,'unexpected router')
+    code=kernel(raw)
+    require(code.count('region(&cpu,target,budget,previous)')==1,'unexpected router call')
+    zones,indexed=specialize((source/'regions.cpp').read_text(),pcs)
+    trial=router.replace('bool region(','bool prefix_region(')
+    for base in indexed:
+        name=f'zone_{base:08x}'
+        trial=trial.replace(name,'prefix_'+name)
+    kernel_body=code+rename(code).replace('uint32_t run(','uint32_t run_prefix(')
+    driver=raw.replace('extern "C" {',trial+'extern "C" {').replace(code,kernel_body)
+    shutil.copytree(source,dest,copy_function=os.link,
+                    ignore=lambda root,names: ['driver.cpp','manifest.json'] if Path(root)==source else [])
+    files=[('driver.cpp',driver),('prefix.cpp',zones)]
+    m['sources'].append('prefix.cpp')
+    m['exports'].append('run_prefix')
+    for name,data in files:
+        with (dest/name).open('x') as f:
+            f.write(data)
+        m['files'][name]=sha(dest/name)
+    m['generator']['tools/perf/zone_index.py']=sha(Path(__file__))
+    with (dest/'manifest.json').open('x') as f:
+        f.write(json.dumps(m,sort_keys=True,indent=2)+'\n')
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('source',type=Path)
+    cli.add_argument('output',type=Path)
+    cli.add_argument('--cache',type=Path,required=True)
+    args=cli.parse_args()
+    require(not args.output.exists() and not args.output.is_symlink() and
+            not args.output.resolve().is_relative_to(args.source.resolve()),'provide fresh output')
+    args.output.parent.mkdir(exist_ok=True,parents=True)
+    with TemporaryDirectory(dir=args.output.parent) as work:
+        dest=Path(work)/'source'
+        prepare(args.source,dest)
+        # Verified cache hits go straight to the read-only linker inputs.
+        copy=shutil.copyfile
+        def link(src,dst,*a,**kw):
+            if Path(src).parent==args.cache and Path(src).suffix=='.o':
+                return os.link(src,dst)
+            return copy(src,dst,*a,**kw)
+        with patch.object(shutil,'copyfile',link):
+            print(build(dest,args.output,1,args.cache)['wasm']['sha256'])
