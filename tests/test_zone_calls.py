@@ -40,6 +40,16 @@ class ZoneCalls(unittest.TestCase):
         self.assertIn(other,extra)
         self.assertIn('bool leaf_00402000(',extra)
         self.assertIn('bool arena_zone_00401000(',extra)
+        direct=single_helpers(common,prefix,ROUTER)
+        self.assertNotIn('leaf_',direct)
+        self.assertIn('zone_00402000(c,0x402000u,left,prev);',direct)
+        self.assertIn('bool arena_zone_00401000(',direct)
+        with self.assertRaisesRegex(ValueError,'overlapping'):
+            single_helpers(common,prefix,'')
+        with self.assertRaisesRegex(ValueError,'ambiguous'):
+            single_helpers(common,prefix,ROUTER+ROUTER)
+        specialized=single_helpers(common,prefix,ROUTER.replace('return zone_','return pair_zone_'))
+        self.assertIn('pair_zone_00402000(c,0x402000u,left,prev);',specialized)
         with self.assertRaisesRegex(ValueError,'conflicting'):
             single_helpers(common.replace('shared','different'),prefix)
 
