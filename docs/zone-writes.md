@@ -30,3 +30,25 @@ done
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-writes/pair --resolution 1920x1080 --restart --soak-seconds 60 --paired-soak --poll-soak --frame-io
 ```
+
+## 室外转镜复测
+
+Chrome 159，原生 1920×1080，本地 1.0.228 镜像，两个独立会话都通过出门、自动存档、重启读档和步行检查。首次加载和重启后音乐欠载计数均为零，输出静音。A 调用连续写入版，B 调用原版。在上述命令末尾加 `--reverse-pair` 可切换次序，`--report` 保存报告。
+
+- [正序 ABBABAAB](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-f1f124dc498a-wakes-pages-paired-poll-local.json) 共 1,552 个间隔，60.040 秒，混合 25.85 FPS。35 帧超过 50 ms，5 帧超过 100 ms。
+- [反序 BAABABBA](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-f1f124dc498a-wakes-pages-reverse-paired-poll-local.json) 共 1,584 个间隔，60.067 秒，混合 26.37 FPS。22 帧超过 50 ms，无帧超过 100 ms。两轮均无间隔在 16.67 ms 内。
+
+[分组统计](../tools/accept_exterior.py)在每个 30 秒窗口剔除前 32 帧及不足 8 帧的尾组。每组取 4 帧 A 的均值减 4 帧 B 的均值，再取各组的中位数，负值表示 A 用时更短。扣除项只减逐帧显式等待和让出时间，仍可能包含线程抢占等开销。单位均为 ms。
+
+| 顺序 | 窗口 | 组数 | A / B 均值 | 组差 | 扣除后组差 | P95 A / B | P99 A / B |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 正序 | 首窗 | 92 | 38.469 / 39.333 | −0.375 | −0.263 | 44.6 / 41.8 | 74.1 / 59.5 |
+| 正序 | 次窗 | 93 | 38.122 / 38.378 | −0.475 | −0.350 | 41.6 / 41.7 | 53.1 / 50.8 |
+| 正序 | 合并 | 185 | 38.295 / 38.853 | −0.425 | −0.350 | 41.9 / 41.7 | 71.0 / 53.3 |
+| 反序 | 首窗 | 94 | 37.681 / 38.395 | −0.413 | −0.400 | 41.5 / 43.4 | 49.8 / 57.5 |
+| 反序 | 次窗 | 95 | 37.537 / 37.838 | −0.625 | −0.475 | 40.7 / 40.7 | 62.1 / 48.8 |
+| 反序 | 合并 | 189 | 37.609 / 38.115 | −0.500 | −0.425 | 41.2 / 41.9 | 52.2 / 50.9 |
+
+正序第 202 帧 B 耗时 519.6 ms，其中 471.0 ms 为显式等待。四次 DrawIndexedPrimitive 唤醒等待共 470.5 ms，无法据此区分管线编译、缓冲区准备和调度延迟。第 329 帧 A 耗时 224.0 ms，含主动让出 160.0 ms。反序全程最长帧为 89.0 ms。扣除两类时间后，A 分别在 113 / 185 和 133 / 189 组更快。正序两侧均有 618,594 次绘制，反序 A / B 分别为 632,249 / 632,233 次。
+
+两次合并的组差均有改善，但两次合并 P99 都变差。先做单入口复测，不直接更换默认构建。配对 Wasm 和对象清单已清理。
