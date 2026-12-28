@@ -216,3 +216,52 @@ test('a container observed in any frame prevents all later activation retries',(
   assert.equal(record.missed,undefined);
   assert.equal(events.filter(e=>e.code==='Space').length,2);
 });
+
+function pitWall(extra=4150,wall=0x3c26f) {
+  const f=fixture(extra);
+  const {state,coord,put,run}=f;
+  run(16,42);
+  Object.assign(state,{menus:[1004],x:-45,y:2976,z:-791,yaw:Math.atan2(-239,-33)});
+  put(0x90c8,0x9400);
+  put(0x940c,wall);
+  for (const [i,v] of [-284,2943,-760].entries()) coord(0x2800+44+4*i,v);
+  for (const [i,v] of [-45,2976,-730].entries()) coord(0x8400+0x170+4*i,v);
+  return f;
+}
+
+test('when the wall blocks both slopes, walk around the end and wait for the exact captain',()=>{
+  const {run,state,record,events,put}=pitWall();
+  run(43,67);
+  assert.equal(record.bend,undefined);
+  run(68,68);
+  assert.equal(record.bend.n,68);
+  assert.equal(events.at(-1).type,'keyup');
+  const path=[[3,2892,-738],[3,2795,-704],[-76,2692,-704],[-170,2697,-704],
+    [-254,2804,-704],[-251,2907,-754]];
+  let frame=69;
+  for (const [x,y,z] of path) {
+    Object.assign(state,{x,y,z});
+    run(frame,frame+4);
+    frame+=5;
+  }
+  assert.deepEqual(record.bend.steps.map(p=>p.node),[72,66,67,68,69,76]);
+  assert.equal(record.activate,undefined);
+  put(0x90c8,0x2800);
+  run(frame,frame+3);
+  assert.deepEqual(events.filter(e=>e.code==='Space').map(e=>e.type),['keydown','keyup']);
+});
+
+test('an unrelated reference, changed distance, other elevation or isolated F5 cannot trigger the bend',()=>{
+  const above=pitWall();
+  above.state.z=-550;
+  for (const f of [pitWall(0),pitWall(4150,0x37e42),above]) {
+    f.run(43,67);
+    f.run(68,110);
+    assert.equal(f.record.bend,undefined);
+  }
+  const f=pitWall();
+  f.run(43,67);
+  f.state.x-=14;
+  f.run(68,72);
+  assert.equal(f.record.bend,undefined);
+});

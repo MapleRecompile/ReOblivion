@@ -63,6 +63,15 @@ class LivePassage(unittest.TestCase):
         self.assertEqual(result['lastNode'],253)
         self.assertEqual(result['lastAttack'],663)
 
+    def test_unopened_gear_reports_the_last_loot_target(self):
+        leg=dict(changes=[dict(n=2448,menus=[1004])],aim=[[5938,241,0,0,'0x3c26f']],
+                 bend=dict(steps=[dict(node=72)]))
+        result=route_stop(dict(stop=dict(reason='no equipped HUD before breach'),
+                               build=dict(pitGear=dict(changes=[]),pitLoot=leg)))
+        self.assertEqual(result['section'],'pitLoot')
+        self.assertEqual(result['aim'],dict(n=5938,distance=241,target='0x3c26f'))
+        self.assertEqual(result['bend'],[72])
+
     def test_detour_flags_require_all_previous_segments(self):
         self.assertFalse(includes(None,'fire'))
         self.assertFalse(includes('tripwire','fire'))

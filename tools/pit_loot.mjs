@@ -6,10 +6,15 @@ import {cellReference,completedStages,pitActors} from './player_items.mjs';
 const looks=[[0,0],[0,22],[0,-18],[18,0],[-18,0],[0,42],[0,-35],
   [22,22],[-22,22],[22,-22],[-22,-22],[40,0],[-40,0],[0,0]];
 
+// ImperialDungeon01, PGRD 0x150c6. A straight approach between the two
+// slopes (73 and 76) can hit IDCstmPitWall02. Walk around the south end.
+const pitBend=[[73,1,2960,-772],[72,3,2892,-738],[66,3,2795,-704],[67,-76,2692,-704],
+  [68,-170,2697,-704],[69,-254,2804,-704],[76,-251,2907,-754]];
+
 export function pitLoot(extraFrames=0) {
   const record={changes:[],aim:[],clicks:[]};
-  let last,held,motion,recovery;
-  function present(rt,n,{cg,mq,main,x,y,yaw,pitch,menus,cursor},combat) {
+  let last,held,motion,recovery,bend;
+  function present(rt,n,{cg,mq,main,x,y,z,yaw,pitch,menus,cursor},combat) {
     const {view}=rt,word=p=>view.getUint32(p,true),f=p=>view.getFloat32(p,true);
     const key=(code,down)=>rt.receiveInput({type:down?'keydown':'keyup',code});
     const move=code=>{
@@ -99,6 +104,33 @@ export function pitLoot(extraFrames=0) {
     if ((n-record.closed)%5) return;
     const camera=word(word(0xad52dc)+0x280);
     if (!camera || word(camera)!==0xa3b528) throw Error('missing pit camera');
+    const id=target?word(target+12):0;
+    if (extraFrames && !record.bend && range>=145 && id===0x3c26f && motion==='KeyW' &&
+        record.aim.length>=5 && record.aim.slice(-5).every(([at,r,dx,,seen],i)=>
+          at===n-25+i*5 && seen===id && Math.abs(r-range)<4 && Math.abs(dx)<100)) {
+      const near=([,u,v,w],xx,yy,zz)=>Math.hypot(u-xx,v-yy,w-zz)<105;
+      const path=x> -128?pitBend:[...pitBend].reverse();
+      if (near(path[0],x,y,z) && near(path.at(-1),f(ref+44),f(ref+48),f(ref+52))) {
+        bend=path.slice(1);
+        record.bend={n,wall:id,steps:[]};
+        recovery=undefined;
+      }
+    }
+    if (bend?.length) {
+      const [node,u,v,w]=bend[0];
+      if (Math.hypot(u-x,v-y)<36 && Math.abs(w-z)<60) {
+        record.bend.steps.push({node,n,x,y,z});
+        bend.shift();
+      }
+      if (bend.length) {
+        const angle=Math.atan2(bend[0][1]-x,bend[0][2]-y)-yaw;
+        const dx=Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*500);
+        const dy=Math.round((0.1-pitch)*500);
+        if (!Number.isFinite(dx+dy)) throw Error('invalid pit bend');
+        if (dx || dy) rt.receiveInput({type:'mousemove',dx,dy});
+        return walk(Math.abs(dx)<100);
+      }
+    }
     const [a,b,c]=[0,4,8].map(i=>f(ref+44+i)-f(camera+0x170+i));
     // A rat can cover the captain at point-blank range. Preserve the normal
     // approach first, then back up and inspect several angles. Only Space on
@@ -134,7 +166,7 @@ export function pitLoot(extraFrames=0) {
     const dx=Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*500);
     const dy=Math.round((Math.atan2(-c-15,Math.hypot(distance,side))-pitch)*500);
     if (!Number.isFinite(dx+dy+range)) throw Error('invalid pit direction');
-    record.aim.push([n,Math.round(range),dx,dy,target?word(target+12):0]);
+    record.aim.push([n,Math.round(range),dx,dy,id]);
     if (dx || dy) rt.receiveInput({type:'mousemove',dx,dy});
     if (recovery) move(code==='KeyW' && Math.abs(dx)>=100?undefined:code);
     else walk(range>100 && Math.abs(dx)<100);

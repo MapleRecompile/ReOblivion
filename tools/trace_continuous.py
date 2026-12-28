@@ -496,7 +496,7 @@ def route_stop(trace):
     build=trace.get('build',{})
     summary={k:stop[k] for k in ('reason','pc','site','symbol') if k in stop}
     summary['sceneSwaps']=build.get('sceneSwaps',0)
-    for name in ('ambush','camp','fire','tripwire','sneak','cavern','zombie','magic','dungeon','pitGear','pitCombat'):
+    for name in ('ambush','camp','fire','tripwire','sneak','cavern','zombie','magic','dungeon','pitGear','pitLoot','pitCombat'):
         leg=build.get(name,{})
         rows=leg.get('trail',[]) if name=='fire' else leg.get('changes',[])
         if not rows:
@@ -505,6 +505,11 @@ def route_stop(trace):
         last=rows[-1]
         summary.update(section=name,lastChange={k:last[k] for k in
             ('n','id','mq','cg','playerState','kills','menus','dead') if k in last})
+        if name=='pitLoot' and leg.get('aim'):
+            frame,distance,_,_,target=leg['aim'][-1]
+            summary['aim']=dict(n=frame,distance=distance,target=target)
+            if leg.get('bend'):
+                summary['bend']=[step['node'] for step in leg['bend']['steps']]
         if name=='ambush':
             summary['conversationEvents']=len(leg.get('meeting',{}).get('events',[]))
             summary['signClicks']=len(leg.get('sign',{}).get('clicks',[]))

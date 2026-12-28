@@ -1,0 +1,103 @@
+{
+  "passed": false,
+  "mode": "Node, New Game without Continue, simulated display, 1.0.228",
+  "wasmSha256": "be6dc3f5a09c22eac5e37a1fba87fdc7b67dc4dad9282c4833056252662903c0",
+  "stop": {
+    "reason": "no equipped HUD before breach",
+    "pc": "0xce0db0",
+    "site": "0x6d22e0",
+    "sceneSwaps": 12458,
+    "section": "pitLoot",
+    "lastChange": {
+      "n": 2448,
+      "kills": 2,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1046
+      ]
+    },
+    "aim": {
+      "n": 5938,
+      "distance": 241,
+      "target": "0x3c26f"
+    }
+  },
+  "deadRats": [
+    2,
+    2
+  ],
+  "posts": [
+    [
+      2448,
+      318,
+      -1059,
+      43,
+      0
+    ],
+    [
+      2603,
+      241,
+      6,
+      0,
+      "0x3c26f"
+    ],
+    [
+      5938,
+      241,
+      0,
+      0,
+      "0x3c26f"
+    ]
+  ],
+  "pathGrid": "0x150c6",
+  "suggestedRoute": [
+    [
+      73,
+      1,
+      2960,
+      -772
+    ],
+    [
+      72,
+      3,
+      2892,
+      -738
+    ],
+    [
+      66,
+      3,
+      2795,
+      -704
+    ],
+    [
+      67,
+      -76,
+      2692,
+      -704
+    ],
+    [
+      68,
+      -170,
+      2697,
+      -704
+    ],
+    [
+      69,
+      -254,
+      2804,
+      -704
+    ],
+    [
+      76,
+      -251,
+      2907,
+      -754
+    ]
+  ]
+}
