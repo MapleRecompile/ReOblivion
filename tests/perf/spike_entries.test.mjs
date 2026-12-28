@@ -100,3 +100,31 @@ test('second-block traps and last-PC differences fail comparisons',()=>{
   assert.throws(()=>compare(edgeInput,branch('base'),branch('trial',{trap:true})),/budget 2 mismatch: reason/);
   assert.throws(()=>compare(edgeInput,branch('base'),branch('trial',{wrongLast:true})),/budget 2 mismatch: last/);
 });
+
+test('directed EAX input runs only after a missing CMP EAX,1 edge is confirmed',()=>{
+  const pc=0x47d6ce,wanted=0x47d6d3,other=0x47d6ff;
+  const inventory={...input,added:[pc],existing:[wanted,other],edges:[[pc,wanted,other]]};
+  function module(hash,mode) {
+    const m=mock(hash),regs=new Uint32Array(m.w.memory.buffer);
+    let entry,next,last;
+    m.w.enter=value=>{entry=value;};
+    m.w.last=()=>last;
+    m.w.pc=()=>next;
+    m.w[hash==='base'?'run':'run_prefix']=n=>{
+      const hit=mode==='already'?!regs[0]:mode==='never'?false:regs[0]===1;
+      next=hit?wanted:other;
+      last=n===2?next:entry;
+      if(n===2) assert.equal(entry,pc);
+      return 0;
+    };
+    return m;
+  }
+  const run=mode=>compare(inventory,module('base',mode),module('trial',mode),true).two;
+  const result=run('normal');
+  assert.equal(result.covered,1);
+  assert.equal(result.directed.complete,1);
+  assert.equal(result.totalCovered,2);
+  assert.deepEqual(result.missing,[]);
+  assert.equal(run('already').directed.attempts,0);
+  assert.throws(()=>run('never'),/directed target mismatch/);
+});
