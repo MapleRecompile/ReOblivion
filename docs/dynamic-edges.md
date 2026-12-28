@@ -104,3 +104,24 @@ node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-virt
 ```
 
 a7ac99989bec 为 128,211,972 字节。71,944 次单块、13,728 次双块和 30 次虚表定向对照一致，双块覆盖 1,598 / 1,776 条已有静态边，虚表定向仍只覆盖两个调用点。实际回环服务的两项脚本差分通过，关闭后无遗留监听或会话目录。[本地升级验证](../reports/tes4-1.0.228-cb6aa2fb/engine-upgrade-d8300c31d256-a7ac99989bec-local.json) 以原栈合并版为旧缓存，复用 117 / 125 块，升级请求 1,203,743 字节，冷启动 17,604,389 字节，热启动 19,904 字节，解码器另计 60,900 字节。
+
+### 1080p 独立试玩计时
+
+[计时脚本](../tools/perf/player_cpu.py)沿用单入口试玩构建、标量辅助 Wasm、分批轮询、测试专用室外存档和 WebGPU 画面校验。计时模式关闭 V8 采样，进入转镜前解除自动菜单路由。两次都在独立的 Chrome 159 临时配置中从菜单 Continue，转镜前耗时约 124 秒，计时各 60 秒。先运行虚调用版，再运行紧凑版。每行的两个 P95、P99 和 1% low 分别来自前后两个 30 秒窗口。统计含准备和读回开销。
+
+| 引擎 | 间隔 | FPS | 均值 ms | P95 ms | P99 ms | 1% low FPS | 超 50 / 100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [虚调用版](../reports/tes4-1.0.228-cb6aa2fb/player-time-1920x1080-a7ac99989bec-local.json) | 1,677 | 27.93 | 35.80 | 38.4 / 41.5 | 46.4 / 52.2 | 15.69 / 14.75 | 16 / 0 |
+| [紧凑版](../reports/tes4-1.0.228-cb6aa2fb/player-time-1920x1080-9064ff8f6455-local.json) | 1,605 | 26.73 | 37.41 | 44.8 / 49.1 | 61.3 / 79.1 | 14.19 / 10.47 | 61 / 3 |
+
+虚调用版最长 93.5 ms，紧凑版最长 111.5 ms。均无间隔达到 16.67 ms。两次音乐各有 62 个数据包，欠载 0。游戏收到的页数据分别为 8,847,360 和 10,289,152 字节，不等于外网传输量。两次均值相差 1.61 ms，但仅各一次启动，第二次的长帧较集中，尚未控制启动次序、资源需求和系统负载。不能将差值全部归因于分派，保持默认版本。按[帧预算工具](../tools/perf/frame_budget.py)扣掉主动等待和让出后，虚调用版仍需 35.42 ms，超过 60 FPS 预算约 18.76 ms。
+
+```sh
+# 先按上节构建虚调用版；两次测量串行执行。
+.venv/bin/python -m tools.perf.zone_calls --compact --inline-shared --output build/fps-reference/candidate
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.player_cpu --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --output build/virtual-time.json --virtual --timing --build build/fps-virtual-player/candidate
+.venv/bin/python -m tools.perf.player_cpu --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --output build/compact-time.json --timing --build build/fps-reference/candidate
+```
+
+去掉 `--build` 时会在临时目录构建并在结束后清理。工具仍需[快测存档](quick-soak.md)、stack-single、原版镜像、Chrome 和 emsdk。
