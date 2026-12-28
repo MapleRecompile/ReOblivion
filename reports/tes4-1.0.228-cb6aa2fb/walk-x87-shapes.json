@@ -1,0 +1,386 @@
+{
+  "regions": "1c3103e40681bef1b45035019e666c5ddbe135692898b5f3217134e39a10d774",
+  "sourceMap": "9b46b6fee61617ea4f83c03427c53787bd51b89b5b4cbe714f3192e372092778",
+  "wide": {
+    "entries": 5052,
+    "blocks": 545,
+    "tagSites": 2458,
+    "compare": 131,
+    "slices": 195,
+    "covered": 627,
+    "redundant": 386,
+    "arithmetic": 121,
+    "stores": 77,
+    "loadCompare": 81,
+    "matchedBlocks": 160,
+    "scalar": 57,
+    "payloadHelper": 49,
+    "registerReload": 8,
+    "readAfterStore": 5,
+    "pairStore": 31,
+    "multi": 6,
+    "dot3": 1,
+    "other": 1
+  },
+  "added": {
+    "entries": 3990,
+    "blocks": 527,
+    "tagSites": 2644,
+    "compare": 80,
+    "slices": 204,
+    "covered": 715,
+    "redundant": 481,
+    "arithmetic": 205,
+    "stores": 133,
+    "loadCompare": 59,
+    "matchedBlocks": 130,
+    "scalar": 106,
+    "pairStore": 69,
+    "payloadHelper": 94,
+    "registerReload": 18,
+    "multi": 13,
+    "other": 5,
+    "dot3": 7,
+    "readAfterStore": 1
+  },
+  "expanded": {
+    "entries": 9042,
+    "blocks": 1072,
+    "tagSites": 5102,
+    "compare": 211,
+    "slices": 399,
+    "covered": 1342,
+    "redundant": 867,
+    "arithmetic": 326,
+    "stores": 210,
+    "loadCompare": 140,
+    "matchedBlocks": 290,
+    "scalar": 163,
+    "registerReload": 26,
+    "payloadHelper": 143,
+    "pairStore": 100,
+    "multi": 19,
+    "readAfterStore": 6,
+    "dot3": 8,
+    "other": 6
+  },
+  "chromeCommonTopSix": {
+    "0x41cc00": {
+      "entries": 20
+    },
+    "0x6d8000": {
+      "entries": 23
+    },
+    "0x6dfe00": {
+      "entries": 14
+    },
+    "0x717000": {
+      "entries": 3,
+      "blocks": 3,
+      "tagSites": 93,
+      "scalar": 7,
+      "slices": 9,
+      "covered": 87,
+      "redundant": 72,
+      "arithmetic": 37,
+      "stores": 13,
+      "pairStore": 7,
+      "payloadHelper": 9,
+      "matchedBlocks": 3,
+      "multi": 2,
+      "registerReload": 2
+    },
+    "0x933a00": {
+      "entries": 18
+    },
+    "0x934400": {
+      "entries": 33
+    }
+  },
+  "sampleOrder": [
+    "100-cold",
+    "100-warm",
+    "173-cold",
+    "173-warm"
+  ],
+  "wasmSamples": [
+    10802,
+    10731,
+    5706,
+    5593
+  ],
+  "addedFromChromeTopTen": [
+    {
+      "pc": "0x41d130",
+      "hits": [
+        80,
+        81,
+        45,
+        34
+      ]
+    },
+    {
+      "pc": "0x6c6580",
+      "hits": [
+        74,
+        62,
+        39,
+        39
+      ],
+      "blocks": 1,
+      "tagSites": 36,
+      "scalar": 12,
+      "slices": 12,
+      "covered": 36,
+      "redundant": 24,
+      "arithmetic": 12,
+      "stores": 12,
+      "registerReload": 2,
+      "payloadHelper": 9,
+      "pairStore": 7,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x716f30",
+      "hits": [
+        89,
+        92,
+        58,
+        44
+      ],
+      "blocks": 1,
+      "tagSites": 99,
+      "multi": 7,
+      "slices": 7,
+      "covered": 77,
+      "redundant": 63,
+      "arithmetic": 35,
+      "stores": 7,
+      "dot3": 7,
+      "payloadHelper": 7,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x717300",
+      "hits": [
+        17,
+        31,
+        17,
+        13
+      ],
+      "blocks": 1,
+      "tagSites": 6
+    },
+    {
+      "pc": "0x8716f7",
+      "hits": [
+        17,
+        16,
+        17,
+        8
+      ]
+    },
+    {
+      "pc": "0x87194d",
+      "hits": [
+        35,
+        39,
+        21,
+        16
+      ],
+      "blocks": 1,
+      "tagSites": 27,
+      "scalar": 8,
+      "slices": 8,
+      "covered": 24,
+      "redundant": 16,
+      "arithmetic": 8,
+      "stores": 8,
+      "registerReload": 1,
+      "payloadHelper": 8,
+      "pairStore": 7,
+      "matchedBlocks": 1
+    }
+  ],
+  "dot3PCs": [
+    "0x716f30",
+    "0x749d40"
+  ],
+  "topStatic": [
+    {
+      "pc": "0x716f30",
+      "blocks": 1,
+      "tagSites": 99,
+      "multi": 7,
+      "slices": 7,
+      "covered": 77,
+      "redundant": 63,
+      "arithmetic": 35,
+      "stores": 7,
+      "dot3": 7,
+      "payloadHelper": 7,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x724540",
+      "blocks": 1,
+      "tagSites": 60,
+      "multi": 1,
+      "slices": 1,
+      "covered": 60,
+      "redundant": 55,
+      "arithmetic": 28,
+      "stores": 4,
+      "registerReload": 1,
+      "payloadHelper": 1,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x7170c0",
+      "blocks": 1,
+      "tagSites": 33,
+      "multi": 1,
+      "slices": 1,
+      "covered": 33,
+      "redundant": 29,
+      "arithmetic": 15,
+      "stores": 3,
+      "registerReload": 1,
+      "payloadHelper": 1,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x717120",
+      "blocks": 1,
+      "tagSites": 33,
+      "multi": 1,
+      "slices": 1,
+      "covered": 33,
+      "redundant": 29,
+      "arithmetic": 15,
+      "stores": 3,
+      "registerReload": 1,
+      "payloadHelper": 1,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x6c6580",
+      "blocks": 1,
+      "tagSites": 36,
+      "scalar": 12,
+      "slices": 12,
+      "covered": 36,
+      "redundant": 24,
+      "arithmetic": 12,
+      "stores": 12,
+      "registerReload": 2,
+      "payloadHelper": 9,
+      "pairStore": 7,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x6ca463",
+      "blocks": 1,
+      "tagSites": 36,
+      "scalar": 12,
+      "slices": 12,
+      "covered": 36,
+      "redundant": 24,
+      "arithmetic": 12,
+      "stores": 12,
+      "pairStore": 9,
+      "payloadHelper": 9,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x87194d",
+      "blocks": 1,
+      "tagSites": 27,
+      "scalar": 8,
+      "slices": 8,
+      "covered": 24,
+      "redundant": 16,
+      "arithmetic": 8,
+      "stores": 8,
+      "registerReload": 1,
+      "payloadHelper": 8,
+      "pairStore": 7,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x8b84fd",
+      "blocks": 1,
+      "tagSites": 27,
+      "scalar": 8,
+      "slices": 8,
+      "covered": 24,
+      "redundant": 16,
+      "arithmetic": 8,
+      "stores": 8,
+      "registerReload": 1,
+      "payloadHelper": 8,
+      "pairStore": 7,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x475480",
+      "blocks": 1,
+      "tagSites": 52,
+      "scalar": 7,
+      "slices": 7,
+      "covered": 21,
+      "redundant": 14,
+      "arithmetic": 7,
+      "stores": 7,
+      "pairStore": 4,
+      "payloadHelper": 4,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x717040",
+      "blocks": 1,
+      "tagSites": 27,
+      "scalar": 7,
+      "slices": 7,
+      "covered": 21,
+      "redundant": 14,
+      "arithmetic": 7,
+      "stores": 7,
+      "pairStore": 7,
+      "payloadHelper": 7,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x749d40",
+      "blocks": 1,
+      "tagSites": 26,
+      "scalar": 2,
+      "slices": 4,
+      "covered": 19,
+      "redundant": 14,
+      "arithmetic": 7,
+      "stores": 3,
+      "multi": 1,
+      "dot3": 1,
+      "payloadHelper": 1,
+      "compare": 1,
+      "loadCompare": 1,
+      "matchedBlocks": 1
+    },
+    {
+      "pc": "0x773b50",
+      "blocks": 1,
+      "tagSites": 17,
+      "multi": 1,
+      "slices": 2,
+      "covered": 17,
+      "redundant": 14,
+      "arithmetic": 7,
+      "stores": 1,
+      "payloadHelper": 1,
+      "compare": 1,
+      "loadCompare": 1,
+      "matchedBlocks": 1
+    }
+  ]
+}
