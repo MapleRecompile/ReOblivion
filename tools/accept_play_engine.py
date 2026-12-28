@@ -59,11 +59,12 @@ def validate(body,sizes,release,pace,warm,io_window=False,metadata=None):
                                    payload=payload,index=index,catalog=catalog)
     elif io_window:
         disk=result['pace']['disk']
-        require(disk['available'] and disk['invalid']==disk['dropped']==disk['evicted']==0 and
+        require(disk['available'] and disk['queued']==disk['invalid']==disk['dropped']==disk['evicted']==0 and
                 disk['bytes']==(result['received'] if warm else 0) and
                 disk['hits']==(result['ioWorker']['responses'] if warm else 0),
                 'unexpected persistent page reuse '+str(disk))
     if io_window:
+        require(result.get('flushMs',-1)>=0,'missing page cache flush')
         window=result['readWindow']
         require(window['width']==3 and window['batches']>=window['overlapped']>0 and
                 2<=result['ioWorker']['peak']<=3,'missing concurrent resource reads')
@@ -164,7 +165,17 @@ def check(image,chrome,pace,io_window=False,packs=None,dispatch=None):
         code=routes[worker][1]().decode()
         marker='      if (swapped || now-lastYield>16) {'
         require(code.count(marker)==1,'player loop changed')
-        snapshot=code.replace(marker,'      if (row?.frames) return;\n'+marker).encode()
+        # Let the page record the first Present before waiting on writes.
+        # Terminating the Worker here could discard the last queued pages.
+        stop="""      if (row?.frames) {
+        if (source.flushPages) {
+          await source.flushPages();
+          postMessage({pagesFlushed:true,pace:source.stats().pace});
+        }
+        return;
+      }
+"""
+        snapshot=code.replace(marker,stop+marker).encode()
         routes[worker]=('text/javascript',lambda:snapshot)
         report=dict(mode='Chrome restart, temporary origin, no HTTP page cache, first Present',
                     wasmSha256=release['wasmSha256'])

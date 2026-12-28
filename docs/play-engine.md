@@ -112,3 +112,14 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 | 重启 | 5.63 s | 18,627 | 0 | 18,627 | 0 |
 
 冷启动单次 Range 不超过 131,072 字节。滚动 1 秒请求峰值 2,035,428 字节，到达峰值 2,083,347 字节。100 ms 到达峰值为 359,706 字节，短窗口仍有突发。重启复用了 17,608,044 字节压缩引擎和首帧需要的游戏资源页。这里仅覆盖本机首次显示，未在公网验证时延或缓存命中。
+
+### 当前默认版和缓存写入完成检查
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_play_engine --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --io-window --dispatch build/fps-stack-single/candidate --report
+```
+
+首次重测 `d8300c31d256` 时，测试收到首帧即终止 Worker。重启仅命中 200 / 202 页，重新写入两页，严格复用检查失败。[首帧探针](../tests/host/engine_launch.mjs)现先记录首帧时间，再通过[临时测试路由](../tools/accept_play_engine.py)等待已有的 `flushPages()` 完成，收到确认才终止 Worker。额外耗时计入 `flushMs`，若期间还有网络到达则测试失败。试玩主循环没有增加同步等待。立即强制关闭实际页面仍可能中断写入，下一次加载会按需补页。
+
+[默认版复测](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-d8300c31d256-local.json)冷启动 18.939 秒，压缩引擎含索引 17,597,815 字节，比该版本旧编码 22,243,621 字节减少 20.89%。引擎共 190 次 Range，最大 131,072 字节。加上 13,201,746 字节游戏页，共 30,799,561 字节。滚动 1 秒接收峰值 2,091,593 字节，100 ms 峰值 370,881 字节。重启 5.330 秒，202 / 202 页命中，重取 18,630 字节索引。冷暖两轮首帧后等待分别为 0 ms 和 1 ms（取整），写入队列均清空。
