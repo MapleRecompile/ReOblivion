@@ -24,3 +24,29 @@ JOBS=1 .venv/bin/python -m tools.build_client --source "$work/source" \
 node tools/perf/steady_wide.mjs build/fps-wide/candidate "$work/candidate" "$work/source" "$selection"
 node tests/post_window.mjs "$work/candidate"
 ```
+
+## 在同一浏览器进程和游戏状态中交替执行
+
+以下命令沿用上面的路径、环境和同一份存档。参数 `--paired-soak` 隐含 `--poll-soak`，只接受本地配对构建，普通试玩服务仍拒绝带额外对象的试验模块。
+
+```sh
+.venv/bin/python -m tools.perf.paired_walk build --prefix build/fps-wide/source \
+  --steady "$work/source" --output "$work/pair" --cache build/obj-cache
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm "$key" --paired-soak --soak-seconds 90 --dispatch "$work/pair" --report
+```
+
+[A/B 原始记录](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-90-367509eae7f8-paired-poll-local.json)来自 `367509ea`。同一份 Wasm 包含 A（`run_prefix`，723 区）与 B（`run`，1,439 区）。Chrome 159 WebGPU 640×480。读取闸门快存后出门，重启 Chrome 并 Continue，再原地转向。只有转向窗口交替执行，之前的流程均使用 B。短步行 `timing` 不参与 A/B。普通按需游戏页，无额外限速，音频静音。
+
+每个窗口按 ABBA 再 BAAB 的顺序轮替，在一次 Present 后切换下一间隔的入口，CPU、内存、调度器、设备和原版时间连续推进。每行数据依次为间隔微秒、驱动调用次数、可编程绘制次数、显式等待读取微秒及主动让出微秒。校验间隔数、总时长、读取和让出时间后，每个 30 秒窗口略过前 32 个间隔，仅比较剩余完整八帧组，避免首次编译和内存检查集中在某一侧。长帧照计。用 `tools.accept_exterior.pair_summary` 对报告 `reload.soak` 重新计算。
+
+| 窗口 | 组数 | B 较快的组数 | A 均值 ms | B 均值 ms | A P95 ms | B P95 ms | 组内节约中位数 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0–30 秒 | 89 | 83 | 41.538 | 38.267 | 50.2 | 45.0 | 3.025 |
+| 30–60 秒 | 96 | 90 | 38.465 | 36.128 | 41.1 | 39.3 | 2.375 |
+| 60–90 秒 | 89 | 85 | 41.805 | 38.271 | 51.5 | 45.4 | 2.875 |
+| 合并 | 274 | 258 | 40.548 | 37.519 | 47.7 | 43.6 | 2.800 |
+
+两侧各 1,096 个间隔。平均间隔下降 7.47%，P50 从 39.3 到 36.6 ms，各有两个间隔超过 100 ms。绘制次数为 796,480 和 796,166，驱动调用次数为 66,376,440 和 66,369,708。分别扣掉显式等待读取与主动让出的时间后，平均间隔为 40.050 和 37.174 ms。完整 90.074 秒含预热共 2,301 个间隔，全部超过 25 ms。两次启动的音乐欠载计数均为零。
+
+该对照只衡量同一实例中复用相同设备、内存和缓存的交替负载。两个内核预热程度、代码布局和每帧负载仍有差异。配对模块不能交给试玩页，需在独立模块复核。

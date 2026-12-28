@@ -33,6 +33,37 @@ class Soak(unittest.TestCase):
                          fps=1300000/60025,meanMs=60025/1300,longestMs=90,
                          overMs={'16.67':1050,'100':0},waitMs=4,yieldMs=2,switches=2))
 
+    def test_paired_windows_check_every_interval_and_each_wait(self):
+        from tools.accept_exterior import check_pairs, without_prefix
+        rows=[[40000,56000,700,100,200] for _ in range(40)]
+        record=dict(paired=dict(pattern='ABBABAAB',rows=rows),timing=dict(intervals=40,ms=1600),
+                    waitMs=4,yieldMs=8)
+        check_pairs([{},record])
+        for i in range(5):
+            broken=deepcopy(record)
+            broken['paired']['rows'][12][i]=0
+            with self.assertRaises(ValueError):
+                check_pairs([{},broken])
+        base=dict(objects=[dict(source='driver.cpp')])
+        with self.assertRaises(ValueError):
+            without_prefix(base)
+        trial=dict(objects=base['objects']+[dict(source='prefix.cpp')])
+        self.assertEqual(without_prefix(trial),base)
+        with self.assertRaises(ValueError):
+            without_prefix(dict(objects=trial['objects']*2))
+
+    def test_pair_summary_ignores_each_warmup_and_unbalanced_tail(self):
+        from tools.accept_exterior import pair_summary
+        pattern='ABBABAAB'
+        rows=[[90000,10,8,0,0]]*32
+        rows+=[[41000 if c=='A' else 38000,5,3,0,0] for c in pattern]
+        rows+=[[100000,15,20,0,0]]
+        sample=dict(paired=dict(pattern=pattern,rows=rows),waitMs=0,yieldMs=0,
+                    timing=dict(intervals=41,ms=sum(r[0] for r in rows)/1000))
+        out=pair_summary([{},sample,sample])
+        self.assertEqual((out['groups'],out['bFaster'],out['medianSavedMs']),(2,2,3))
+        self.assertEqual((out['A']['n'],out['B']['draws'],out['B']['meanMs']),(8,24,38))
+
     def test_resident_counts_require_a_complete_hit(self):
         data=dict(assets=dict(hits=4))
         check_resident(data,False)
@@ -71,7 +102,7 @@ class Soak(unittest.TestCase):
             check_soak(deepcopy(data),rss,60)
 
     def test_invalid_or_combined_routes_rejected_before_browser_launch(self):
-        for options in [dict(soak=s) for s in (-30,1,59,1801,True)]+[dict(poll_soak=True),dict(soak=60,cross=True),dict(soak=60,returns=1),
+        for options in [dict(soak=s) for s in (-30,1,59,1801,True)]+[dict(poll_soak=True),dict(paired_soak=True,soak=30),dict(soak=60,cross=True),dict(soak=60,returns=1),
                 dict(balanced_io3=True,recovery_io3=True),dict(persistent_io3=True,balanced_io3=True)]:
             with self.assertRaises(ValueError):
                 check(None,None,None,**options)

@@ -117,6 +117,52 @@ def soak_summary(rows):
                 switches=rows[-1]['switches']-rows[0]['switches'])
 
 
+def without_prefix(trial):
+    others=[o for o in trial['objects'] if o['source']!='prefix.cpp']
+    require(len(others)+1==len(trial['objects']),'expected one paired prefix object')
+    return {**trial,'objects':others}
+
+
+def check_pairs(samples):
+    for sample in samples[1:]:
+        pair=sample['paired']
+        rows=pair['rows']
+        require(pair['pattern']=='ABBABAAB' and len(rows)==sample['timing']['intervals']>=40 and
+                all(len(row)==5 and all(type(n) is int and n>=0 for n in row) and min(row[:3])>0 for row in rows),
+                'missing paired intervals')
+        for i,ms in [(0,sample['timing']['ms']),(3,sample['waitMs']),(4,sample['yieldMs'])]:
+            require(abs(sum(row[i] for row in rows)-1000*ms)<=len(rows),'inconsistent paired timing')
+
+
+def pair_summary(samples):
+    """Summarize adjacent eight-frame groups after per-window warmup."""
+    from statistics import mean, median
+    check_pairs(samples)
+    frames={'A':[],'B':[]}
+    deltas=[]
+    for sample in samples[1:]:
+        pattern=sample['paired']['pattern']
+        rows=sample['paired']['rows']
+        # First 32 intervals include readback / checkpoint and tiering.
+        # Never join across windows or include an unbalanced tail.
+        for start in range(32,len(rows)-7,8):
+            block=rows[start:start+8]
+            timings={}
+            for kernel in frames:
+                selected=[row for name,row in zip(pattern,block) if name==kernel]
+                frames[kernel].extend(selected)
+                timings[kernel]=mean(row[0] for row in selected)
+            deltas.append((timings['A']-timings['B'])/1000)
+    def stats(rows):
+        times=sorted(row[0] for row in rows)
+        return dict(n=len(rows),meanMs=mean(times)/1000,medianMs=median(times)/1000,
+                    p95Ms=times[math.ceil(.95*len(rows))-1]/1000,over100=sum(t>100000 for t in times),
+                    entries=sum(r[1] for r in rows),draws=sum(r[2] for r in rows),
+                    waitMs=sum(r[3] for r in rows)/1000,yieldMs=sum(r[4] for r in rows)/1000)
+    return dict(groups=len(deltas),bFaster=sum(d>0 for d in deltas),medianSavedMs=median(deltas),
+                **{name:stats(rows) for name,rows in frames.items()})
+
+
 def poll_soak_routes(routes):
     """Use the player's poll loop but retain the original Present assertions."""
     def patch(path,changes):
@@ -135,8 +181,10 @@ def poll_soak_routes(routes):
         (b'return {frame,cell,',b"return {mode:'poll',frame,cell,")])
 
 
-def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,poll_soak=False,cached_reads=False,persistent_io3=False,packs=None):
+def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,poll_soak=False,paired_soak=False,cached_reads=False,persistent_io3=False,packs=None):
     require(not packs or persistent_io3,'use --persistent-io3 with --packs')
+    require(not paired_soak or (dispatch and poll_soak and not packs and 0<soak<=120),
+            'paired timing requires a private poll soak build and 30 to 120 seconds')
     require(not poll_soak or soak,'poll mode requires outdoor soak')
     require(not profile_threads or soak,'thread timing requires outdoor soak')
     require(sum((balanced_io3,recovery_io3,persistent_io3))<=1,'conflicting page worker profiles')
@@ -148,8 +196,10 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     restart=bool(restart or cross or returns or soak)
     wasm=(dispatch or ROOT/'build/post')/'oblivion.wasm'
     if dispatch:
-        compare_objects(json.loads((ROOT/'build/post/objects.json').read_bytes()),
-                        json.loads((dispatch/'objects.json').read_bytes()))
+        trial=json.loads((dispatch/'objects.json').read_bytes())
+        if paired_soak:
+            trial=without_prefix(trial)
+        compare_objects(json.loads((ROOT/'build/post/objects.json').read_bytes()),trial)
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
     with TemporaryDirectory() as tmp:
@@ -219,6 +269,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
             profile['cross']=cross
             profile['returns']=returns
             profile['soakSeconds']=soak
+            if paired_soak:
+                profile['pairedSoak']=True
             del profile['path']
             routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
         raw,sizes=check_browser(None if packs else wasm,chrome,routes=routes,ranges=ranges,expected=None,timeout=600+returns*90+soak,autoplay=True,
@@ -237,6 +289,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     require(digest(wasm)==sha,'build changed during capture')
     if soak:
         check_soak(data,rss,soak)
+        if paired_soak:
+            check_pairs(data['soak'])
         require(all(row.get('mode')==('poll' if poll_soak else None) for row in data['soak']),
                 'wrong outdoor polling mode')
         if profile_threads:
@@ -472,6 +526,7 @@ if __name__=='__main__':
     group.add_argument('--balanced-io3',action='store_true',help='test paced three-page worker reads')
     parser.add_argument('--packs',type=Path,help='use verified N0 assets and streamed engine with --persistent-io3')
     parser.add_argument('--cached-reads',action='store_true',help='complete resident resource reads synchronously')
+    parser.add_argument('--paired-soak',action='store_true',help='alternate run_prefix and run after Continue, implies --poll-soak')
     parser.add_argument('--poll-soak',action='store_true',help='use brief successful imports during outdoor endurance')
     parser.add_argument('--profile-threads',action='store_true',help='split soak time by selected guest thread and awaits')
     parser.add_argument('--soak-seconds',type=int,default=0,help='outdoor endurance after Continue, 30 to 1800 seconds in 30 second increments')
@@ -481,9 +536,10 @@ if __name__=='__main__':
     parser.add_argument('--preview',action='store_true')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
+    args.poll_soak |= args.paired_soak
     args.restart |= args.cross_water or bool(args.sewer_returns or args.soak_seconds)
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds,
-                 dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,poll_soak=args.poll_soak,
+                 dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,poll_soak=args.poll_soak,paired_soak=args.paired_soak,
                  cached_reads=args.cached_reads,persistent_io3=args.persistent_io3,packs=args.packs)
     if args.report:
         name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
@@ -491,6 +547,8 @@ if __name__=='__main__':
             name=name.replace('-local','-'+(result['exit'] if args.restart else result)['wasmSha256'][:12]+'-local')
         if args.cached_reads:
             name=name.replace('-local','-resident-local')
+        if args.paired_soak:
+            name=name.replace('-local','-paired-local')
         if args.poll_soak:
             name=name.replace('-local','-poll-local')
         if args.profile_threads:
@@ -508,4 +566,6 @@ if __name__=='__main__':
     output={k:summary[k] for k in ('timing','phases','music','movement','travel') if k in summary}
     if args.soak_seconds:
         output['soak']=soak_summary(summary['soak'])
+    if args.paired_soak:
+        output['paired']=pair_summary(summary['soak'])
     print(json.dumps(output))

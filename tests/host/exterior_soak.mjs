@@ -14,7 +14,7 @@ export function soakTiming(times) {
 // After the regular Continue checks, keep the same guest, browser and device.
 // Keep only one sampling interval's frame history. A small mouse pan prevents
 // the game's idle camera taking over without moving the character to a new cell.
-export async function soak({rt,target,canvas,device,audio,source,memory,seconds}) {
+export async function soak({rt,target,canvas,device,audio,source,memory,seconds,pair}) {
   if (!Number.isInteger(seconds) || seconds<30 || seconds>1800 || seconds%30)
     throw RangeError('invalid soak duration');
   const {present,drawProgrammable}=target;
@@ -22,6 +22,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds}
   const main=questForm(rt,0x1e723),initialAudio=audio.length;
   const samples=[];
   let measure,swapped=false,programs=0,frame=0,at,waitMs=0,io=0,waits=0,parked=0;
+  const trial=pair && pairedFrames(pair.driver,pair.w);
   const start=performance.now(),times=[start];
   let previous=start,lastYield=start,nextTurn=start+1500,turn=1;
   function sample() {
@@ -60,6 +61,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds}
     if (!measure && at-start>=samples.length*30000) measure=sceneSequence(device,2);
     if (measure) measure.capture([target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()],
       {programs,frame});
+    trial?.record(at-previous,programs,waitMs,parked);
     programs=0;
     swapped=true;
     return status;
@@ -94,7 +96,8 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds}
           const timing=soakTiming(times);
           times.length=0;
           times.push(at);
-          await checkpoint({...sample(),timing,images:rows,waitMs,io,waits,yieldMs:parked});
+          const paired=trial?.take();
+          await checkpoint({...sample(),timing,images:rows,paired,waitMs,io,waits,yieldMs:parked});
           io=waits=waitMs=parked=0;
           audio.length=initialAudio;
         }
@@ -113,7 +116,40 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds}
     audio.length=initialAudio;
     return samples;
   } finally {
+    trial?.restore();
     measure?.close();
     Object.assign(target,{present,drawProgrammable});
   }
+}
+
+// The ordinary menu route is disabled after Continue. Select a kernel only
+// between Presents. Both kernels access the same CPU, scheduler and world.
+export function pairedFrames(driver,w) {
+  const normal=driver.run,pattern='ABBABAAB';
+  if (typeof w.run_prefix!=='function' || typeof w.run!=='function' || w.run===w.run_prefix)
+    throw Error('two distinct Wasm kernels required');
+  let entries=0,index=0,previousWait=0,previousParked=0,rows=[];
+  const kernels={A:w.run_prefix,B:w.run};
+  let run=kernels[pattern[0]];
+  driver.run=n=>{entries++;return run(n);};
+  return {
+    record(ms,draws,wait,parked) {
+      if (!entries || !(ms>0) || !draws || wait<previousWait || parked<previousParked)
+        throw Error('incomplete paired frame');
+      rows.push([Math.round(ms*1000),entries,draws,Math.round((wait-previousWait)*1000),
+                 Math.round((parked-previousParked)*1000)]);
+      entries=0;
+      previousWait=wait;
+      previousParked=parked;
+      run=kernels[pattern[++index%pattern.length]];
+    },
+    take() {
+      const result={pattern,rows};
+      rows=[];
+      previousWait=previousParked=index=0;
+      run=kernels[pattern[0]];
+      return result;
+    },
+    restore(){driver.run=normal;}
+  };
 }
