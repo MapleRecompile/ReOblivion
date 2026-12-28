@@ -3,7 +3,7 @@ import {audioOutput} from './audio.mjs';
 import {musicOutput} from './music.mjs';
 
 const $=selector=>document.querySelector(selector),canvas=$('canvas'),loading=$('#loading');
-const mode=/^#(?:(economy|balanced|fast)(?:-(io3?))?|(io3?))$/.exec(location.hash);
+const mode=/^#(?:(economy|balanced(?:-recovery)?|fast)(?:-(io3?))?|(io3?))$/.exec(location.hash);
 const pace=mode?.[1],io=mode?.[2]??mode?.[3];
 const ioWorker=!!io,ioWindow=io==='io3'?3:1;
 const suffix=mode?location.hash:'';
@@ -76,6 +76,7 @@ worker.onmessage=({data})=>{
     }
     if (data.pace) {
       const p=data.pace;
+      if (p.profile==='balanced-recovery') status.title+='\n平衡档 · 空闲后加速';
       status.title+='\n资源限速 '+mib(p.rate)+' MiB/s · 最高 1 秒请求 '+mib(p.requestPeak1s)+
         ' MiB · HTTP 缓存 '+mib(p.cachedBytes)+' MiB';
     }

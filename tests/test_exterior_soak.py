@@ -29,7 +29,8 @@ class Soak(unittest.TestCase):
             check_soak(deepcopy(data),rss,60)
 
     def test_invalid_or_combined_routes_rejected_before_browser_launch(self):
-        for options in [dict(soak=s) for s in (-30,1,59,1801,True)]+[dict(soak=60,cross=True),dict(soak=60,returns=1)]:
+        for options in [dict(soak=s) for s in (-30,1,59,1801,True)]+[dict(soak=60,cross=True),dict(soak=60,returns=1),
+                dict(balanced_io3=True,recovery_io3=True)]:
             with self.assertRaises(ValueError):
                 check(None,None,None,**options)
 
@@ -41,6 +42,11 @@ class Soak(unittest.TestCase):
             pace=dict(profile='balanced',rate=rate,cancelled=0,arrived=131072,requested=131072,
                       cachedBytes=65536,requestPeak1s=131072)))
         check_balanced_worker(data)
+        with self.assertRaises(ValueError):
+            check_balanced_worker(data,'balanced-recovery')
+        recovery=deepcopy(data)
+        recovery['assets']['pace']['profile']='balanced-recovery'
+        check_balanced_worker(recovery,'balanced-recovery')
         for group,key,value in [('readWindow','overlapped',0),('readWindow','width',1),
                                 ('ioWorker','pending',1),('ioWorker','cancelled',1),
                                 ('pace','requested',196608),('pace','cachedBytes',0),

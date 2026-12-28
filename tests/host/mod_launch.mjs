@@ -75,7 +75,8 @@ try {
   if (fingerprint!==initial || $('#mod-directory') || !$('#mods').hidden || $('#stage').hidden || !$('canvas').getBoundingClientRect().width ||
       stores.length!==1 || stores[0].name!=='ReOblivion-saves-m0:lab:'+fingerprint)
     throw Error('missing isolated saves or canvas');
-  const paceShown=$('#status').textContent.includes('限速') && $('#status').title.includes('最高 1 秒请求');
+  const paceShown=$('#status').textContent.includes('限速') && $('#status').title.includes('最高 1 秒请求') &&
+    $('#status').title.includes('空闲后加速')===(pace==='balanced-recovery');
   const workerShown=$('#status').title.includes('独立读取 Worker');
   const windowShown=$('#status').title.includes('每次最多并行 3 页');
   await report({...(ioWindow===3?{windowShown}:{}),...(ioWorker?{workerShown}:{}),...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:file.size,playerVisible:true,restored:true,blockedChanged:true,

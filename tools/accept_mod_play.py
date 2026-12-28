@@ -60,7 +60,7 @@ if __name__=='__main__':
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--io-worker',action='store_true')
     parser.add_argument('--io-window',action='store_true',help='test worker with three-page window')
-    parser.add_argument('--pace',choices=['economy','balanced','fast'])
+    parser.add_argument('--pace',choices=['economy','balanced','balanced-recovery','fast'])
     args=parser.parse_args()
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace,args.io_worker,args.io_window)
     if args.report:
