@@ -13,6 +13,9 @@ export function guestCom(guest,layout) {
   if (!(base>=65536 && base%16===0 && base+65536<end && end<=guest.length))
     throw RangeError('COM guest arena');
   let table=base, next=base+65536, ready=false;
+  // make() allocates 16-byte cells monotonically. Mirror the records only
+  // for dispatch. Interface queries and refcounts still use coreCom.
+  const receivers=[],receiverBase=next;
   const interfaces=Object.create(null), types=new Map(), slots=new Map();
   interfaces.IUnknown=[unknown,null];
   const span=(p,n,frame)=>Number.isInteger(p) && p>=65536 && n>=0 && p+n<=guest.length &&
@@ -56,6 +59,8 @@ export function guestCom(guest,layout) {
     identity.views.set(interfaces[type][0],ptr);
     const obj=core.objects.get(ptr);
     obj.identity=identity;
+    const index=(ptr-receiverBase)>>>4;
+    receivers[index]=obj;
     // Some clients release each interface to zero. Keep the aggregate
     // owner alive until the last independently counted view is released.
     if (separateCount) {
@@ -63,6 +68,8 @@ export function guestCom(guest,layout) {
       identity.separate.set(ptr,0);
     }
     obj.dispose=()=>{
+      // Invalidate before dropping views. Their finalizers may reenter.
+      receivers[index]=null;
       put(ptr,0);
       if (ptr===identity.ptr) {
         for (const view of identity.views.values()) if (view!==ptr) core.drop(view);
@@ -86,7 +93,8 @@ export function guestCom(guest,layout) {
     return shared;
   }
   function receiver(slot,ptr) {
-    const obj=core.objects.get(ptr);
+    if (!Number.isInteger(ptr) || ptr<receiverBase || ptr>=next || ptr%16) return;
+    const obj=receivers[(ptr-receiverBase)>>>4];
     if (obj && obj.type===slot.type && get(ptr)===slot.vtable) return obj;
   }
   function invoke(obj,slot,args,thread,frame,ptr) {

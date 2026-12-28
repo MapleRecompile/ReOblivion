@@ -40,6 +40,53 @@ test('private stdcall slots preserve identity and cannot be resolved as guest mo
   assert.equal(com.stats().length,0);
 });
 
+test('dispatch rejects forged cells and removes receivers before reentrant disposal',()=>{
+  const guest=new Uint8Array(0x70000);
+  const layout={regions:{callbacks:{startVA:0x50000,endVA:0x60040},imports:{startVA:0x20000,endVA:0x50000}}};
+  const api=guestCom(guest,layout);
+  api.define('Base','1'.repeat(32),[['Ping',1]]);
+  api.define('View','2'.repeat(32),[['Ping',1]]);
+  const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[api.provider]);
+  api.bind(table);
+  const call=(i,p)=>api.provider.call(table[i].name,[p]);
+  const ping=api.provider.bindFrame(table[3].name);
+  const bound=p=>ping(p,1,{start:0x10000,end:0x10008},api.get);
+  const reject=p=>{
+    assert.equal(call(3,p).pending,'invalid COM receiver');
+    assert.equal(bound(p).pending,'invalid COM receiver');
+  };
+  let replacement;
+  const root=api.make('Base',()=>11);
+  const vt=api.get(root);
+  const view=api.make('View',()=>22,()=>{
+    // Restoring guest vtables must not revive either already released record.
+    api.put(root,vt);
+    api.put(view,viewVtable);
+    reject(root);
+    assert.equal(call(7,view).pending,'invalid COM receiver');
+    replacement=api.make('Base',()=>33);
+  },root);
+  const viewVtable=api.get(view);
+  for (const p of [root-16,root+4,root+32,view]) {
+    api.put(p,vt);
+    reject(p);
+  }
+  for (const p of [-1,NaN,Infinity,root+0.25,String(root),root+2**32,root-2**32]) reject(p);
+  api.put(view,viewVtable);
+  assert.equal(call(7,view),22);
+  assert.equal(bound(root),11);
+  assert.equal(call(2,root).eax,0);
+  assert.equal(replacement,root+32);
+  assert.equal(bound(replacement),33);
+  const last=api.make('Base',()=>44);
+  assert.equal(bound(last),44);
+  assert.throws(()=>api.make('Base',()=>55),/invalid COM allocation/);
+  reject(root);
+  api.drop(replacement);
+  api.drop(last);
+  assert.deepEqual(api.stats(),[]);
+});
+
 test('secondary interface pointers share one IUnknown and disposal lifetime',()=>{
   const guest=new Uint8Array(0x90000);
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
