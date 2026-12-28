@@ -42,12 +42,12 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,fromPrison=false,fromPit=false,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,fromSanctum=false,fromSewer=false,trapState,chestState,detour,cavern,sneak,magic}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,fromPrison=false,fromPit=false,fromDoor=false,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,fromSanctum=false,fromSewer=false,trapState,chestState,detour,cavern,sneak,magic}={}) {
   const fromExterior=detour?.fromExterior;
   if (fromExterior && (passage || dialogue || restoreDungeon)) throw Error('incompatible exterior checkpoint');
   const resumed=fromExterior || passage && !dialogue;
   const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,
-    !!breach?.shaman,{dungeon:breach?.dungeon?.record,fromPrison,fromPit,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,detour,cavern,sneak,magic}):null;
+    !!breach?.shaman,{dungeon:breach?.dungeon?.record,fromPrison,fromPit,fromDoor,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,detour,cavern,sneak,magic}):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;
@@ -196,7 +196,9 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
       breach.dungeon.present(rt,n,state,breach.shaman.record.door);
       // Wait for six verified samples of the reverse door in the new cell.
-      if (fromPit && n>=2100 && n%50===0) {
+      const reply=breach.dungeon.record.tutorial;
+      if (fromPit && n>=2100 && n%50===0 &&
+          (!reply || (reply.payloadMatches && reply.button===1 && n>=reply.closed+25 && !menus.includes(1011)))) {
         const last=breach.dungeon.record.trail.slice(-6);
         if (last.length===6 && last.at(-1).n===n && last.every(p=>p.id===0x22ff6 && p.back===0x2485c))
           end=checkpoint.record.settled=n;

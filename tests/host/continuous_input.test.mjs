@@ -79,3 +79,48 @@ test('a fast host can take more than 900 Presents to walk the live tunnel',async
     assert.equal(walk.route.up,continuous?undefined:980);
   }
 });
+
+test('door hands off exactly once after the tutorial and keeps natural sound ends local',()=>{
+  const seen=[],ends=[];
+  const route=(_,o)=>{
+    const id=o.magic?'magic':o.breach?'wall':o.walk?'pit':'start';
+    return {passage:{start:0},end:o.breach?30:1,present(_,n){seen.push([id,n]);},
+      summary:()=>({id}),soundProfile:{emit(){},...(o.magic?{onNaturalEnd:id=>ends.push(id)}:{})}};
+  };
+  const tutorial={closed:5,payloadMatches:true,button:1};
+  const options={dialogue:{},walk:{gear:{record:{hud:1}}},magic:{},breach:{dungeon:{record:{tutorial}}}};
+  function play() {
+    const chain=continuousGear(options,route);
+    assert.equal(chain.end,36);
+    for(let n=0;n<=chain.end;n++) {
+      chain.present({},n,{});
+      chain.soundProfile.onNaturalEnd(n);
+    }
+    return chain;
+  }
+  const chain=play();
+  assert.equal(chain.record.magicAt,35);
+  assert.deepEqual(seen.slice(-3),[['wall',30],['magic',0],['magic',1]]);
+  assert.deepEqual(ends,[35,36]);
+  assert.equal(chain.summary().magic.id,'magic');
+  tutorial.button=0;
+  assert.throws(play,/incomplete live tutorial/);
+  tutorial.button=1;
+  tutorial.closed=6;
+  assert.throws(play,/incomplete live tutorial/);
+});
+
+test('a live dungeon uses local sample zero without a save or Continue',async()=>{
+  const {enterDungeon}=await import('../../tools/dungeon_input.mjs');
+  assert.throws(()=>enterDungeon(true,true),/unexpected save/);
+  assert.deepEqual(enterDungeon(false,true).record.tutorial.clicks,[]);
+  assert.equal(enterDungeon(true).record.tutorial,undefined);
+  const make=opts=>passageCheckpoint(true,false,false,false,null,false,false,{fromDoor:true,...opts});
+  assert.throws(()=>make({restoreDungeon:true}),/continuous dungeon/);
+  const cp=make({restoreDungeon:true,magic:{}});
+  const end=cp.begin(0);
+  for(let n=0;n<=end;n++) cp.present({receiveInput:assert.fail},n,{cg:30,mq:52,menus:[1004]});
+  cp.summary(650);
+  assert.equal(cp.record.resumed,false);
+  assert.equal(cp.record.polls,0);
+});

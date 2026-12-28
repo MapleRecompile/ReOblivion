@@ -222,10 +222,12 @@ if (saveCavern && !cavern) throw Error('--save-cavern requires --cavern-walk');
 if (cavern && !fromHall) throw Error('cavern walk requires --from-hall');
 if (cavern) build.cavern=cavern.record;
 const magic=process.argv.includes('--magic-walk')?(await import('./magic_input.mjs')).magicWalk():null;
-if (magic && !restoreDungeon) throw Error('--magic-walk requires --restore-dungeon');
+if (magic && !restoreDungeon && !(continuous && process.argv.includes('--enter-dungeon')))
+  throw Error('--magic-walk requires --restore-dungeon or continuous dungeon entry');
 if (magic) build.magic=magic.record;
 const hall=process.argv.includes('--hall-walk');
 const saveHall=process.argv.includes('--save-hall');
+if (saveHall && continuous) throw Error('unexpected --save-hall in continuous route');
 if (saveHall && !hall) throw Error('--save-hall requires --hall-walk');
 if (hall && !process.argv.includes('--zombie-walk')) throw Error('--hall-walk requires --zombie-walk');
 if (process.argv.includes('--zombie-walk')) {
@@ -255,11 +257,11 @@ if (breach && !restoreGear && !continuous) throw Error('--walk-breach requires -
 if (breach) build.breach=breach.record;
 if (dungeon) {
   if (!shaman) throw Error('--enter-dungeon requires --search-shaman');
-  breach.dungeon=(await import('./dungeon_input.mjs')).enterDungeon(saveDungeon);
+  breach.dungeon=(await import('./dungeon_input.mjs')).enterDungeon(saveDungeon,continuous && !!magic);
   build.dungeon=breach.dungeon.record;
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
-const gate=continuous?(await import('./continuous_input.mjs')).continuousGear({dialogue,walk,breach,
+const gate=continuous?(await import('./continuous_input.mjs')).continuousGear({dialogue,walk,breach,magic,
   progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
@@ -380,7 +382,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
         build.cavern.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
         build.cavern.fogClears=(build.cavern.fogClears??0)+1;
       }
-      if (build.dungeon && (!continuous || build.continuous.wallAt!==undefined) &&
+      if (build.dungeon && (!continuous || build.continuous.wallAt!==undefined && build.continuous.magicAt===undefined) &&
           !surface && flags===1 && color===0x181a15) {
         build.dungeon.firstFog??=build.sceneSwaps-player.quest.controlsAt+1-(build.continuous?.wallAt??0);
         build.dungeon.fogClears=(build.dungeon.fogClears??0)+1;

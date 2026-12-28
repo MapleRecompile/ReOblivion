@@ -41,9 +41,12 @@ export function keyMessage(rt,n,record,menus,id,cellId,reference) {
 
 // The old cell can unload at any point following Space. Never dereference
 // a cached actor or door while the loading menu owns the display.
-export function enterDungeon(save=false) {
+export function enterDungeon(save=false,live=false) {
+  if (save && live) throw Error('unexpected save during live tutorial');
   const record={changes:[],trail:[]};
   if (save) record.save={clicks:[]};
+  if (live) record.tutorial={clicks:[]};
+  const reply=record.save??record.tutorial;
   let last;
   function present(rt,n,state,door) {
     const {menus,x,y,z,cg,mq}=state;
@@ -61,14 +64,14 @@ export function enterDungeon(save=false) {
       rt.receiveInput({type:'keyup',code:'Space'});
     }
     keyMessage(rt,n,record,menus,id,0x1fbb9,0x248b2);
-    if (save) {
-      if (n===record.save.clicks.at(-1)?.[0]+4) rt.receiveInput({type:'mouseup',button:0});
-      if (n===record.save.down+2) {
-        record.save.up=n;
+    if (reply) {
+      if (n===reply.clicks.at(-1)?.[0]+4) rt.receiveInput({type:'mouseup',button:0});
+      if (save && n===reply.down+2) {
+        reply.up=n;
         rt.receiveInput({type:'keyup',code:'F5'});
       }
       if (id===0x22ff6 && menus.includes(1004) && !menus.includes(1007))
-        saveInside(rt,n,state,record.save);
+        answerTutorial(rt,n,state,reply,save);
     }
     const snapshot={id,menus,cg,mq};
     const label=JSON.stringify(snapshot);
@@ -103,7 +106,7 @@ export function dungeonState(rt,n,{x,y,z,main,mq,cg,menus},cavern=false,subterra
     items:[0x47abf,0x66c44,0x47ac2,0x159826,...(subterrane || sanctum || sewer?[0x9310]:[])].map(id=>acquiredItem(rt,id))};
 }
 
-function saveInside(rt,n,state,record) {
+function answerTutorial(rt,n,state,record,save) {
   const {main,mq,cg,menus,cursor}=state;
   const word=p=>rt.view.getUint32(p,true),player=word(0xad51d4);
   const send=e=>rt.receiveInput(e);
@@ -130,6 +133,7 @@ function saveInside(rt,n,state,record) {
     record.button=word(0xae29dc);
     record.payloadMatches=word(0xae29d8)===0;
   }
+  if (!save) return;
   if (record.payloadMatches && record.button===1 && n===record.closed+25 &&
       cellReference(rt,0x25041) && cg===30 && mq===52) {
     record.down=n;
