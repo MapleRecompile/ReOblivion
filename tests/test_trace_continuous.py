@@ -189,6 +189,18 @@ class LivePassage(unittest.TestCase):
                 check()
             samples[1][key]=original
 
+    def test_pit_recovery_needs_a_continuous_return_to_the_same_ledge(self):
+        from tools.trace_camp import check_return
+        path=[[222,10,11,-711],[149,12,13,-691],[148,14,15,-682],[271,16,17,-449]]
+        steps=[dict(n=i*30+5,node=node,x=x,y=y,z=z) for i,(node,x,y,z) in enumerate(path)]
+        recovery=dict(start=steps[0].copy(),steps=steps)
+        self.assertEqual(check_return(recovery,path)['arrival'],95)
+        for key,value in [('node',271),('z',-441),('n',100),('x',111)]:
+            bad=copy.deepcopy(recovery)
+            bad['steps'][1][key]=value
+            with self.assertRaises(ValueError):
+                check_return(bad,path)
+
     def test_multi_leg_page_windows_do_not_capture_later_cell_loads(self):
         chain={k:dict(frames=[dict(n=0),dict(n=60)]) for k in ('wall','magic','cavern','sneak','fire','camp','ambush')}
         data=[1]*60+[8]+[2]*60+[9]+[3]*60+[10]+[4]*60+[11]+[5]*60+[12]+[6]*60+[13]+[7]*60

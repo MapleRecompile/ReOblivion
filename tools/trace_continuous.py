@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 from tools.analyze.pe import ROOT, REPORT, require
 from tools.trace_ambush import ambush_path,ambush_summary
-from tools.trace_camp import camp_path,camp_summary
+from tools.trace_camp import camp_path,camp_summary,check_return,return_path
 from tools.trace_cavern import cavern_path,cavern_report
 from tools.trace_sneak import patrol_report,patrol_path
 from tools.trace_tripwire import crossing
@@ -322,7 +322,7 @@ def camp_arrival(leg,travel,items):
     return rows[-1]
 
 
-def live_camp(b,report,path,subterrane):
+def live_camp(b,report,path,subterrane,recovery):
     b=through(b,'camp')
     chain=b['continuous']
     passage=chain['camp']
@@ -339,6 +339,11 @@ def live_camp(b,report,path,subterrane):
             'unexpected camp entry, duration or save')
     segment=dict(b,passage=passage,playerResult={'gate':gate})
     result=camp_summary(segment,path,subterrane=subterrane)
+    if 'recovery' in leg:
+        result['pitReturn']=check_return(leg['recovery'],recovery)
+        before,after=leg['reached'][20:22]
+        require(before['node']==271 and before['n']<result['pitReturn']['depart'] and
+                result['pitReturn']['arrival']<after['n'],'camp pit return out of order')
     result.update(origin=b['quest']['controlsAt']+chain['campAt'],state=state,
                   logicalDemand=page_demand(segment))
     if subterrane:
@@ -427,7 +432,7 @@ def verify(trace,dungeon=False,*,destination=None,paths=None):
             if fire:
                 result['fire']=live_fire(b,result,paths['fire'],destination)
             if camp:
-                result['camp']=live_camp(b,result,paths['camp'],includes(destination,'subterrane'))
+                result['camp']=live_camp(b,result,paths['camp'],includes(destination,'subterrane'),paths['return'])
             if ambush:
                 result['ambush']=live_ambush(b,result,paths['ambush'],destination)
     else:
@@ -455,6 +460,7 @@ def route_paths(destination):
     if includes(destination,'fire'):
         paths['fire']=fire_path(image,push=includes(destination,'logs'))
     if includes(destination,'camp'):
+        paths['return']=return_path(image)
         paths['camp']=camp_path(image,subterrane=includes(destination,'subterrane'))
     if includes(destination,'ambush'):
         paths['ambush']=ambush_path(image)
@@ -480,6 +486,14 @@ def route_stop(trace):
             summary['conversationEvents']=len(leg.get('meeting',{}).get('events',[]))
             summary['signClicks']=len(leg.get('sign',{}).get('clicks',[]))
         if name=='camp':
+            if leg.get('trail'):
+                point=leg['trail'][-1]
+                summary['campPosition']=[round(point[k],1) for k in ('x','y','z') if k in point]
+            if 'recovery' in leg:
+                steps=leg['recovery']['steps']
+                summary['returnSteps']=len(steps)
+                if steps:
+                    summary['returnNode']=steps[-1]['node']
             summary['potionCounts']=leg.get('heal',{}).get('counts',[])
             summary['tutorials']=[r['stage'] for r in leg.get('notices',[])]
             if leg.get('travel'):

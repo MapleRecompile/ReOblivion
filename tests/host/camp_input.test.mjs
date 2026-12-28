@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {campWalk} from '../../tools/camp_input.mjs';
 
-function fixture() {
+function fixture(returnPath) {
   const player=0x10000,cell=0x11000,main=0x12000,menu=0x13000,root=0x14000;
   const actor=0x15000,manager=0x16000,tile=0x17000;
   const fields=new Map([[0xad51d4,player],[player+0x40,cell],[cell+12,0x380bd],[0xabee6c,root-100],
@@ -28,7 +28,7 @@ function fixture() {
   const read=p=>fields.get(p)??0;
   const events=[],rt={guest,view:{getUint32:read,getFloat32:read,getUint16:read},receiveInput:e=>events.push(e)};
   const path=Array.from({length:39},(_,i)=>[i===38?199:79+i,0,i*100,0]);
-  const walk=campWalk(path,true);
+  const walk=campWalk(path,true,false,false,true,returnPath);
   const state={x:0,y:0,z:0,yaw:0,pitch:0.1,cg:30,mq:82,main,menus:[1004],cursor:[320,298]};
   return {state,events,stage,fields,cell,actor,manager,record:walk.record,step:n=>walk.present(rt,n,state)};
 }
@@ -93,4 +93,24 @@ test('after the witch flees around a corner the walker retraces the ledge',()=>{
   step(117);
   assert.equal(events.at(-1).code,'KeyW');
   assert.equal(events.at(-1).type,'keydown');
+});
+
+test('a fall after waypoint 271 uses the pit ramp without advancing the main route',()=>{
+  const ramp=Array.from({length:23},(_,i)=>[i===22?271:222+i,4653,4439+i*100,-724+i*12]);
+  const {state,record,step}=fixture(ramp);
+  Object.assign(state,{x:4658,y:4441,z:-719});
+  step(102);
+  assert.equal(record.recovery,undefined);
+  record.reached.push({node:271});
+  step(105);
+  assert.equal(record.recovery.start.node,222);
+  step(108);
+  assert.equal(record.recovery.steps.length,1);
+  for (const [i,[,x,y,z]] of ramp.entries()) {
+    Object.assign(state,{x,y,z});
+    step(111+3*i);
+  }
+  assert.deepEqual(record.recovery.steps.map(e=>e.node),ramp.map(e=>e[0]));
+  assert.equal(record.reached.length,1);
+  assert.throws(()=>fixture(ramp.slice(1)),/pit return/);
 });

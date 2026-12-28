@@ -67,7 +67,7 @@ export function healAtChest(rt,n,heal,settleMs=0) {
   }
 }
 
-export function campWalk(path,exit=false,save=false,heal=false,live=false) {
+export function campWalk(path,exit=false,save=false,heal=false,live=false,returnPath) {
   if (save && live) throw Error('unexpected live camp save');
   if (save && !exit) throw Error('cannot save before entering the Subterrane');
   if (path.length!==(exit?39:26) || path[0][0]!==79 || path.at(-1)[0]!==(exit?199:120) ||
@@ -76,6 +76,9 @@ export function campWalk(path,exit=false,save=false,heal=false,live=false) {
   if (heal) record.heal={keys:[],clicks:[],counts:[]};
   const duration=save?8850:exit?8700:6200;
   const pursuit=[];
+  if (returnPath && (returnPath.length!==23 || returnPath[0][0]!==222 || returnPath.at(-1)[0]!==271 ||
+      !returnPath.every(p=>p.length===4 && p.every(Number.isFinite)))) throw Error('invalid camp pit return');
+  let returning;
   let walking=false,last,notice,castAt=-Infinity;
   function present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main,cursor}) {
     const word=p=>rt.view.getUint32(p,true),send=e=>rt.receiveInput(e);
@@ -174,6 +177,26 @@ export function campWalk(path,exit=false,save=false,heal=false,live=false) {
     if (witch) {
       const prev=pursuit.at(-1);
       if (!prev || Math.hypot(prev[1]-x,prev[2]-y)>90) pursuit.push([-1,x,y,z]);
+    } else if (!target && !returning && !record.recovery && returnPath && z< -600 &&
+               record.reached.at(-1)?.node===271) {
+      // Only recover from an observed fall. Never move the player directly
+      // or credit the detour as progress along the main path.
+      const distance=([,a,b,c])=>Math.hypot(a-x,b-y,c-z);
+      const near=returnPath.slice(0,3).sort((a,b)=>distance(a)-distance(b))[0];
+      if (distance(near)<200) {
+        pursuit.length=0;
+        returning=returnPath.slice(returnPath.indexOf(near));
+        record.recovery={start:{n,node:near[0],x,y,z},steps:[]};
+      }
+    }
+    if (!target && returning) {
+      const [node,a,b,c]=returning[0];
+      if (Math.hypot(a-x,b-y)<54 && Math.abs(c-z)<80) {
+        record.recovery.steps.push({n,node,x,y,z});
+        returning.shift();
+        if (!returning.length) returning=null;
+      }
+      goal=returning?.[0]??goal;
     } else if (!target && pursuit.length) {
       while (pursuit.length && Math.hypot(pursuit.at(-1)[1]-x,pursuit.at(-1)[2]-y)<55) pursuit.pop();
       goal=pursuit.at(-1)??goal;

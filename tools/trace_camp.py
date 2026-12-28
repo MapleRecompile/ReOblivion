@@ -29,6 +29,30 @@ def camp_path(image,*,subterrane=False):
     return [[i,*map(round,grid[0][i])] for i in ids]
 
 
+def return_path(image):
+    # The western side of the staff fight overlooks the pit. The direct
+    # reverse line climbs a cliff. Follow the PGRD ramp back to node 271.
+    with open_source(Path(image),image=True) as source:
+        form,grid=interior_grid(source,0x380bd)
+    ids=route(grid,grid[0][222],grid[0][271])
+    require(form==0x3b511 and len(ids)==23 and ids[:3]==[222,149,148] and
+            ids[-2:]==[116,271],'unexpected goblin pit return')
+    return [[i,*map(round,grid[0][i])] for i in ids]
+
+
+def check_return(recovery,path):
+    rows=recovery['steps']
+    start=recovery['start']
+    at=next((i for i,p in enumerate(path[:3]) if p[0]==start['node']),None)
+    require(start['z']< -600 and at is not None and
+            math.dist([start[k] for k in ('x','y','z')],path[at][1:])<200 and
+            len(rows)==len(path)-at and start['n']<=rows[0]['n'] and
+            all(a['n']<b['n'] for a,b in zip(rows,rows[1:])) and
+            all(s['node']==node and math.hypot(s['x']-x,s['y']-y)<54 and abs(s['z']-z)<80
+                for s,(node,x,y,z) in zip(rows,path[at:])),'incomplete camp pit return')
+    return dict(depart=start['n'],first=start['node'],arrival=rows[-1]['n'],waypoints=len(rows))
+
+
 def movement(leg,path,*,subterrane=False):
     keys,steps,trail=leg['keys'],leg['reached'],leg['trail']
     end=leg.get('down',0) if subterrane else 6150

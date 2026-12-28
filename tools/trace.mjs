@@ -159,7 +159,8 @@ const pushLogs=lootChest || process.argv.includes('--push-logs');
 const saveSubterrane=process.argv.includes('--save-subterrane');
 const leaveCamp=saveSubterrane || process.argv.includes('--enter-subterrane');
 const camp=leaveCamp || process.argv.includes('--camp-walk')?
-  (await import('./camp_input.mjs')).campWalk(JSON.parse(process.env.REOBLIVION_CAMP_PATH),leaveCamp,saveSubterrane,process.argv.includes('--heal-camp'),continuous):null;
+  (await import('./camp_input.mjs')).campWalk(JSON.parse(process.env.REOBLIVION_CAMP_PATH),leaveCamp,saveSubterrane,process.argv.includes('--heal-camp'),continuous,
+    continuous && process.env.REOBLIVION_RETURN_PATH?JSON.parse(process.env.REOBLIVION_RETURN_PATH):undefined):null;
 if (camp && (continuous ? !liveChest || saveSubterrane : !fromChest))
   throw Error('camp requires a restored or live chest without a continuous save');
 if (camp) build.camp=camp.record;
