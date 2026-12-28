@@ -251,6 +251,41 @@ def pair_summary(samples):
                 **{name:stats(rows) for name,rows in frames.items()})
 
 
+def import_spike_routes(routes):
+    """Install bounded call-site probes on the temporary server only."""
+    name='/tools/perf/import_spikes.mjs'
+    routes[name]=('text/javascript',(ROOT/name[1:]).read_bytes)
+    def patch(path,changes):
+        mime,read=routes[path]
+        code=read().decode()
+        for old,new in changes:
+            require(code.count(old)==1,'unexpected import probe source '+path)
+            code=code.replace(old,new)
+        data=("import {spikes} from '"+name+"';\n"+code).encode()
+        routes[path]=(mime,lambda:data)
+    patch('/web/host/startup.mjs',[
+        ('binding.counter.count++;','binding.counter.count++; spikes.commit(site,symbol);')])
+    patch('/tests/host/exterior_soak.mjs',[
+        ('await checkpoint(sample());','await checkpoint(sample()); spikes.start();'),
+        ('pages?.record(frame,','spikes.present(frame,at-previous,programs); pages?.record(frame,'),
+        ('...sample(),timing,images:rows','...sample(),imports:spikes.take(),timing,images:rows')])
+
+
+def check_import_spikes(samples):
+    for prev,row in zip(samples,samples[1:]):
+        peak=row['imports']['peak']
+        top=peak['top']
+        require(prev['frame']<peak['frame']<=row['frame'] and peak['draws']>0 and
+                0<peak['ms']<=row['timing']['longestMs']+.001 and not peak['dropped'] and
+                0<peak['count']<=row['imports']['total']<=peak['count']*row['timing']['intervals'] and
+                0<len(top)<=20 and all(0<x['site']<2**32 and x['symbol'] and x['hits']>0 for x in top) and
+                sum(x['hits'] for x in top)<=peak['count'],'invalid peak import record')
+        if 'paired' in row:
+            us,calls,draws,*_=row['paired']['rows'][peak['frame']-prev['frame']-1]
+            require(abs(us-peak['ms']*1000)<1 and peak['count']<=calls and draws==peak['draws'],
+                    'peak does not match paired frame')
+
+
 def poll_soak_routes(routes):
     """Use the player's poll loop but retain the original Present assertions."""
     def patch(path,changes):
@@ -271,12 +306,13 @@ def poll_soak_routes(routes):
 
 def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,
           dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,
-          poll_soak=False,paired_soak=False,reverse_pair=False,frame_io=False,audio_window=False,
+          poll_soak=False,paired_soak=False,reverse_pair=False,frame_io=False,import_spikes=False,audio_window=False,
           cached_reads=False,persistent_io3=False,packs=None):
     require(not packs or persistent_io3,'use --persistent-io3 with --packs')
     require(not reverse_pair or paired_soak,'reverse order requires paired soak')
     require(not paired_soak or (dispatch and poll_soak and not packs and 0<soak<=120),
             'paired timing requires a private poll soak build and 30 to 120 seconds')
+    require(not import_spikes or 0<soak<=120,'import spike probe requires a soak up to 120 seconds')
     require(not frame_io or 0<soak<=120,'frame transfers require a soak up to 120 seconds')
     require(not poll_soak or soak,'poll mode requires outdoor soak')
     require(not profile_threads or soak,'thread timing requires outdoor soak')
@@ -306,6 +342,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
         routes=server_routes(source,path,checkpoint,preview)
         if poll_soak:
             poll_soak_routes(routes)
+        if import_spikes:
+            import_spike_routes(routes)
         if profile_threads:
             from tools.perf.soak_threads import instrument
             instrument(routes)
@@ -388,6 +426,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     require(digest(wasm)==sha,'build changed during capture')
     if soak:
         check_soak(data,rss,soak)
+        if import_spikes:
+            check_import_spikes(data['soak'])
         if frame_io:
             frame_io_summary(data['soak'])
             wake_summary(data['soak'])
@@ -632,6 +672,7 @@ if __name__=='__main__':
     parser.add_argument('--packs',type=Path,help='use verified N0 assets and streamed engine with --persistent-io3')
     parser.add_argument('--cached-reads',action='store_true',help='complete resident resource reads synchronously')
     parser.add_argument('--audio-window',action='store_true',help='use earned credit for blocking audio in persistent I/O mode')
+    parser.add_argument('--import-spikes',action='store_true',help='identify the busiest import frame in each 30-second window')
     parser.add_argument('--frame-io',action='store_true',help='classify resource page arrivals by Present interval')
     parser.add_argument('--reverse-pair',action='store_true',help='start each timed group with the original kernel, implies --paired-soak')
     parser.add_argument('--paired-soak',action='store_true',help='alternate run_prefix and run after Continue, implies --poll-soak')
@@ -650,7 +691,7 @@ if __name__=='__main__':
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds,
                  dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,
                  poll_soak=args.poll_soak,paired_soak=args.paired_soak,reverse_pair=args.reverse_pair,
-                 frame_io=args.frame_io,audio_window=args.audio_window,
+                 frame_io=args.frame_io,import_spikes=args.import_spikes,audio_window=args.audio_window,
                  cached_reads=args.cached_reads,persistent_io3=args.persistent_io3,packs=args.packs)
     if args.report:
         name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
@@ -662,6 +703,8 @@ if __name__=='__main__':
             name=name.replace('-local','-audio-window-local')
         if args.frame_io:
             name=name.replace('-local','-wakes-pages-local')
+        if args.import_spikes:
+            name=name.replace('-local','-spikes-local')
         if args.reverse_pair:
             name=name.replace('-local','-reverse-local')
         if args.paired_soak:

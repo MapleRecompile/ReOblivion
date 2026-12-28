@@ -22,6 +22,24 @@ class Soak(unittest.TestCase):
         with self.assertRaises(ValueError):
             poll_soak_routes(routes)
 
+    def test_bounded_peak_import_probe_matches_the_actual_paired_frame(self):
+        from tools.accept_exterior import ROOT, check_import_spikes, import_spike_routes, poll_soak_routes
+        routes={path:('text/javascript',(ROOT/path[1:]).read_bytes) for path in
+                ('/web/host/startup.mjs','/tests/host/exterior_soak.mjs')}
+        poll_soak_routes(routes)
+        import_spike_routes(routes)
+        self.assertIn(b'spikes.commit(site,symbol)',routes['/web/host/startup.mjs'][1]())
+        self.assertIn(b'importSpikes',routes['/tools/perf/import_spikes.mjs'][1]())
+        peak=dict(frame=2,ms=100,draws=1,count=12,dropped=0,top=[dict(hits=6,site=1,symbol='read')])
+        record=dict(frame=2,imports=dict(peak=peak,total=17),timing=dict(longestMs=100,intervals=2),
+                    paired=dict(rows=[[20000,6,1],[100000,12,1]]))
+        check_import_spikes([dict(frame=0),record])
+        for key,val in [('count',13),('dropped',1),('draws',2),('ms',90),('frame',1)]:
+            bad=deepcopy(record)
+            bad['imports']['peak'][key]=val
+            with self.assertRaises(ValueError):
+                check_import_spikes([dict(frame=0),bad])
+
     def test_soak_summary_includes_only_timed_windows_and_weights_by_duration(self):
         from tools.accept_exterior import soak_summary
         def window(frame,elapsed,peak,slow):
