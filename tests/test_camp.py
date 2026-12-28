@@ -47,6 +47,12 @@ class Camp(unittest.TestCase):
         self.assertEqual(combat(leg,audio)['killDelta'],3)
         muted=[dict(audio[0],volume=-10000),*audio[1:]]
         self.assertTrue(spell_effect(muted,120,None)['mutedAtStart'])
+        muted[0]['firstNonMuted']=dict(n=130,volume=-450)
+        self.assertEqual(spell_effect(muted,120,None)['firstNonMuted']['n'],130)
+        muted[0]['firstNonMuted']['n']=171
+        with self.assertRaisesRegex(ValueError,'volume change'):
+            spell_effect(muted,120,None)
+        del muted[0]['firstNonMuted']
         with self.assertRaisesRegex(ValueError,'no camp spell audio'):
             combat(leg,muted)
         for obj,field,value in [(changes[-1],'kills',18),(changes[-1],'dead',[2,2,1,0]),

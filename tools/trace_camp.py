@@ -91,7 +91,11 @@ def spell_effect(audio,n,warning):
         # An initially muted buffer is not evidence of audible spell playback.
         require(stop and stop['type']=='ended' and stop['remainingFrames']==0 and
                 stop['n']>play['n'],'unfinished initially muted spell')
-        return dict(n=play['n'],frames=0x22c72,mutedAtStart=True,endedAt=stop['n'],naturalEnd=True)
+        first=play.get('firstNonMuted')
+        require(not first or play['n']<=first['n']<=stop['n'] and first['volume']>-10000,
+                'invalid spell volume change')
+        return dict(n=play['n'],frames=0x22c72,mutedAtStart=True,firstNonMuted=first,
+                    endedAt=stop['n'],naturalEnd=True)
     if stop and stop['type']=='stop' and stop.get('remainingFrames'):
         release=next(following,None)
         pause={}

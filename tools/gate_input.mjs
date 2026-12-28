@@ -55,10 +55,21 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
   const actors=[[0x32a15,0x2349f],[0x32a16,0x23f2b],[0x32a17,0x23f2a],[0x32a18,0x23f2e]];
   let elapsed=0,door,prisoner,marker,tutorial,main;
   const back={polls:0};
+  const muted=new Map();
   // This route and its menu/quest addresses target 1.0.228 only.
   const soundProfile={lateVoiceReturnVA:0x6962ae,traceEnds:!!walk?.route.follow || !!breach || !!magic || !!cavern || !!sneak || !!detour,emit(event) {
     const {type,id,channels,bits,rate,frequency,volume,loop,offset,pcm}=event;
-    if (type==='update') {send?.(event);return;}
+    if (type==='update') {
+      // DirectSound may start a reusable buffer at silence and then set
+      // its gain. Keep the initial value, annotate only the first increase.
+      if (volume> -10000 && muted.size && muted.has(id)) {
+        muted.get(id).firstNonMuted={n:elapsed,volume};
+        muted.delete(id);
+      }
+      send?.(event);
+      return;
+    }
+    if (type==='stop' || type==='dispose' || type==='play') muted.delete(id);
     const row={n:elapsed,type,id};
     if (breach || magic || cavern || sneak || detour) row.ms=performance.now();
     if (event.remainingFrames!==undefined) row.remainingFrames=event.remainingFrames;
@@ -80,10 +91,12 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       if (event.restoredFrames) Object.assign(row,{restoredFrames:event.restoredFrames,positionOrigin:event.positionOrigin});
       if (offset) Object.assign(row,{skippedPeak,skippedActive,positionOrigin:event.positionOrigin});
     }
+    if (type==='play' && volume<=-10000) muted.set(id,row);
     audio.push(row);
     send?.(event);
   }};
   if (magic || cavern || sneak || detour) soundProfile.onNaturalEnd=id=>{
+    muted.delete(id);
     audio.push({n:elapsed,type:'ended',id,ms:performance.now(),remainingFrames:0});
   };
   function observe({guest,view},r) {
