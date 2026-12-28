@@ -55,3 +55,26 @@ driver.cpp 改变，另增 prefix.cpp。两个入口都保留 `0x716f30` 和
 .venv/bin/python -m tools.perf.zone_pair_store --output build/pair-store-trial
 node tools/perf/zone_pair_store.mjs build/pair-store-trial
 ```
+
+## 室外配对实测
+
+[正序报告](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-740fac6b6dfc-wakes-pages-paired-poll-local.json)使用 1.0.228、Chrome 159、640×480、WebGPU、原始 Wasm 和本机未限速分页。自动存档、重启并继续游戏，完成 24 次移动轮询后开始计时。每个 30 秒窗口跳过前 32 帧，去掉末尾未满八帧的小组，A 与 B 以 ABBABAAB 顺序执行，共 412 组。两边都使用 `bf53c8cd` 的 WebGPU 模块。此处的测量独立于上述 Node 短测。
+
+| 时段 | A 平均 ms | B 平均 ms | 组内 A−B 中位 ms | B 更快组数 |
+|---|---:|---:|---:|---:|
+| 0–30 秒 | 34.510 | 34.957 | −0.575 | 24/104 |
+| 30–60 秒 | 35.193 | 35.737 | −0.575 | 34/101 |
+| 60–90 秒 | 34.786 | 34.962 | −0.325 | 35/103 |
+| 90–120 秒 | 34.707 | 34.493 | −0.450 | 32/104 |
+| 合计 | 34.796 | 35.032 | −0.500 | 125/412 |
+
+整段 3,434 个间隔平均 28.60 FPS，全部超过 25 ms。完整组每侧 1,648 帧，A 与 B 的 P95 分别为 38.1 与 38.2 ms。按总等待与主动让出的记录扣除，平均分别为 34.442 和 34.748 ms。两次静音音乐调度均无欠载。
+
+第 2,952 帧结束于第 103.612 秒，耗时 328.4 ms，落在 A 侧。它与前后各两帧均有 677 次可编程绘制，但该帧进入 Wasm 驱动 332,431 次，邻近四帧为 58,100 至 59,512 次。没有异步等待或资源页到达。它仍计入均值和长帧统计。另一次[未配对的原点积版](audio-window.md#120-秒无模拟限速复测)也有相近时段的长帧，此前没有逐帧驱动调用计数，无法确认是同一原因。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --paired-soak --frame-io --soak-seconds 120 --dispatch build/pair-store-trial --report
+```
