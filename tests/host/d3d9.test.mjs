@@ -1559,7 +1559,13 @@ test('program strip decoder validates geometry and sends live registers and samp
   expectedStrip=false;
   assert.equal(dev(82,4,0,0,4,0,2),invalid);
   assert.equal(dev(82,4,0,0,4,1,1),0);
-  assert.match(dev(82,3,0,0,4,0,1).pending,/topology/);
+  const unsupported=dev(82,3,0,0,4,0,1).pending;
+  assert.match(unsupported,/topology/);
+  const details=JSON.parse(unsupported.slice(unsupported.indexOf('{')));
+  assert.equal(details.primitive,3);
+  assert.equal(details.programmable,true);
+  assert.deepEqual(details.elements,[[0,0,2,0,0,0],[0,12,1,0,5,0]]);
+  assert.deepEqual(details.streams[0].slice(0,4),[0,20,0,80]);
   assert.equal(submissions,12);
   expectedStrip=true;
   assert.equal(dev(57,27,1),0);

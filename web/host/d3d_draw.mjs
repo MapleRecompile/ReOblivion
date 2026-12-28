@@ -18,12 +18,20 @@ export function normalMatrix(m) {
   return n.every(Number.isFinite)?n:null;
 }
 
-export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,program) {
+export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,program,declarations) {
   const [primitive,rawBase,min,count,start,primitives]=args,base=rawBase|0;
   if (!count || !primitives || primitives>0xfffff) return invalid;
   const colorOnly=fvf===0x142,colored=colorOnly || fvf===0x152,normalOnly=fvf===0x112,strip=primitive===5;
   if ((!strip && primitive!==4) || (program?program.elements.some(e=>e[0]!==0):
-      (!colored && !normalOnly && fvf!==0x102))) return unsupported('topology or layout');
+      (!colored && !normalOnly && fvf!==0x102))) {
+    const elements=program?.elements??declarations?.elements();
+    return unsupported('topology or layout '+JSON.stringify({
+      primitive,fvf,base,min,count,start,primitives,programmable:!!program,elements,
+      streams:[...new Set(elements?.map(e=>e[0])??[0])].map(i=>{
+        const b=buffers.binding(i);
+        return [i,b?.stride,b?.offset,b?.buffer.size,b?.buffer.format];
+      })}));
+  }
   if (!depth && !program && !color) return unsupported('attachments');
   const vertices=buffers.binding(0),indices=buffers.binding(-1);
   if (!vertices || !indices) return invalid;

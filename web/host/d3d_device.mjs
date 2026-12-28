@@ -228,7 +228,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
               elements:declarations.elements(),constants:shaders.constants
             });
           }
-          return indexedDraw(target,buffers,textures,state,declarations.layout(),depth,color,args);
+          return indexedDraw(target,buffers,textures,state,declarations.layout(),depth,color,args,undefined,declarations);
         case 'SetStreamSource': return target.lost()?lost:buffers.bind(a,b,c,d);
         case 'SetIndices': return target.lost()?lost:buffers.bind(-1,a);
         case 'CreateVertexDeclaration': return target.lost()?lost:declarations.create(live,a,b,frame);
