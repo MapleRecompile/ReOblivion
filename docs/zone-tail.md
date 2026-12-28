@@ -52,3 +52,14 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 ## 单入口静态与传输核对
 
 独立版 `425713036f17` 也有 24 个目标区和 32 条 return_call。与栈合并版的 71,944 次独立入口、512 次逐边以及 380 次跨区路径预算切分差分全部通过。原始模块增加 1,731 字节。按[本地压缩引擎](play-engine.md#跨版本复用已下载的引擎块)固定分块方式冷启动多 407 字节。虽然改动很小，字节偏移却使所有固定的引擎块失去缓存命中。本次另行验证了跨版本重定位复用。
+
+## 独立版转镜
+
+[单入口实绘报告](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-30-1920x1080-425713036f17-wakes-pages-poll-local.json)用原生 1080p 默认画质。两次启动各五个检查点，每次核对 2,073,600 个像素。重新读档后转镜 30.066 秒，753 个间隔，25.04 FPS，平均 39.93 ms，P99 为 71.6 ms，最慢十秒 23.8 FPS。29 帧超过 50 ms，1 帧超过 100 ms，最长 167.7 ms。两次启动的音乐欠载都是零。加载期运行了独立的小型 WebGPU 时间戳排查，早于转镜计时结束。
+
+[较早的栈合并版记录](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-30-1920x1080-d8300c31d256-wakes-pages-poll-local.json)为 27.24 FPS、P99 64.2 ms，录制时尚未改动同步导入。两次录制进程和宿主版本不同，不能用其差异判断尾调用开销。配对测试证明有局部收益，但目前没有证据说明单入口版能稳定改善整帧。暂保留原默认构建，单入口试验模块已清理。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-tail-single/candidate --resolution 1920x1080 --restart --soak-seconds 30 --poll-soak --frame-io
+```
