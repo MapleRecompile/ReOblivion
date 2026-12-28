@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {pickupRoute} from '../../tools/pickup_input.mjs';
 
-function fixture() {
+function fixture(itemForm=0x1f1dc) {
   const guest=new Uint8Array(0xb00000),view=new DataView(guest.buffer);
   const put=(p,v)=>view.setUint32(p,v,true),f=(p,v)=>view.setFloat32(p,v,true);
   const player=0x10000,base=0x11000,cell=0x12000,cup=0x13000,item=0x14000;
@@ -17,7 +17,7 @@ function fixture() {
   put(cup+0x40,cell);
   put(cup+0x1c,item);
   put(cup+0x3c,0x19000);
-  put(item+12,0x1f1dc);
+  put(item+12,itemForm);
   f(cup+44,100);
   f(cup+52,-100);
   put(0xad52dc,graph);
@@ -37,8 +37,8 @@ function fixture() {
     events.push(e);
     if (e.code==='Space') guest[dst+57]=e.type==='keydown'?128:0;
   }};
-  function run({aim=cup,count=1,hide=true,keyboard=true}={}) {
-    const action=pickupRoute();
+  function run({aim=cup,count=1,hide=true,keyboard=true,form}={}) {
+    const action=pickupRoute({form});
     for (let n=72;n<=action.end;n++) {
       if (n===80) put(manager+0xc8,aim);
       if (n===109) {
@@ -70,4 +70,15 @@ test('aim with physical mouse deltas and activate only the matched cup',()=>{
 test('model removal alone, wrong count and unobserved Space cannot pass',()=>{
   for (const bad of [{count:0},{count:2},{hide:false},{keyboard:false}])
     assert.throws(()=>fixture().run(bad),/did not transfer/);
+});
+
+test('a different master slot requires an explicit expected form before activation',()=>{
+  const missed=fixture(0x02000800);
+  assert.throws(()=>missed.run(),/missing prison cup/);
+  assert.throws(()=>missed.run({form:0x01000800}),/missing prison cup/);
+  assert.equal(missed.events.length,0);
+  const matched=fixture(0x02000800).run({form:0x02000800});
+  assert.equal(matched.form,0x02000800);
+  assert.equal(matched.reference,0x1fc19);
+  assert.equal(matched.states.at(-1).count,1);
 });

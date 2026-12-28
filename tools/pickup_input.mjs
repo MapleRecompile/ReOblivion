@@ -3,8 +3,8 @@ import {cellReference,playerItemCount} from './player_items.mjs';
 
 // LowerCupTan01 in ImperialDungeon01. Aim from the actual camera, using
 // only mouse events. Re-evaluate as the first-person model settles.
-export function pickupRoute() {
-  const reference=0x1fc19,form=0x1f1dc,end=136;
+export function pickupRoute({form=0x1f1dc}={}) {
+  const reference=0x1fc19,end=136;
   const keys=[],states=[],moves=[],checkpoints=[72,106];
   let elapsed=0,cup,item;
   function observe({view,guest},r) {
@@ -20,7 +20,7 @@ export function pickupRoute() {
       cup=cellReference(rt,reference);
       item=cup && word(cup+0x1c);
       if (!item || word(item+12)!==form || word(word(cup+0x40)+12)!==0x1fbb9)
-        throw Error('missing prison cup');
+        throw Error('missing prison cup, expected '+form.toString(16)+' got '+(item?word(item+12).toString(16):'none'));
     }
     if ([75,80,86,92,98].includes(n)) {
       const cam=word(word(0xad52dc)+0x280);
