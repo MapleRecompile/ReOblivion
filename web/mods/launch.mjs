@@ -1,5 +1,6 @@
 import {scanModDirectory,verifyModDirectory} from '../vfs/mod_directory.mjs';
 import {resolveModProfile} from '../vfs/mod_profile.mjs';
+import {saveKeys} from './save.mjs';
 import {compareSelection,readSelection,writeSelection} from './config.mjs';
 
 // Structured cloning preserves File bytes but not necessarily the picker path.
@@ -167,6 +168,18 @@ export function modSession({base,createHash}) {
       requireComplete();
       if (!plugins.has(key)) throw Error('unknown plugin');
       if (enabled) disabled.delete(key);else disabled.add(key);
+      change();
+    },
+    selectSavePlugins(names) {
+      requireComplete();
+      const requested=saveKeys(names).slice(1);
+      if (requested.some(key=>!plugins.has(key))) throw Error('请先启用包含所需插件的资源包');
+      // Never enable a package, reorder resources or choose a different save
+      // namespace here. All changes must pass the ordinary preview again.
+      const selected=new Set(requested),others=order.filter(key=>!selected.has(key));
+      order=[...requested,...others];
+      for (const key of requested) disabled.delete(key);
+      for (const key of others) disabled.add(key);
       change();
     },
     movePackage(id,offset){requireComplete();move(priority,id,offset);change();},

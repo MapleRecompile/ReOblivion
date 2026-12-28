@@ -211,3 +211,34 @@ test('vanilla round trip requires no directory and ignores imported fingerprint 
   assert.throws(()=>ui.launch(),/独立存档/);
   assert.equal(ui.launch({acceptChanged:true}).fingerprint,first.lock.fingerprint);
 });
+
+test('a save can request only visible plugins and requires a fresh preview before launch',async()=>{
+  const ui=modSession({base,...options});
+  const a=ui.add([entry('A','One.esp'),entry('A','Two.esp')]);
+  const b=ui.add(pack('B','Other.esp'));
+  ui.setPackage(a.id,true);
+  const initial=await ui.preview();
+  const before=ui.launch();
+  assert.throws(()=>ui.selectSavePlugins(['Oblivion.esm','Other.esp']),/资源包/);
+  assert.throws(()=>ui.selectSavePlugins(['Oblivion.esm','One.esp','ONE.ESP']),/重复/);
+  assert.equal(ui.launch(),before);
+  ui.setPackage(b.id,true);
+  ui.setPlugin('one.esp',false);
+  await ui.preview();
+  ui.selectSavePlugins(['OBLIVION.ESM','TWO.ESP','one.esp']);
+  assert.throws(()=>ui.launch(),/preview/);
+  const next=await ui.preview();
+  assert.deepEqual(next.lock.config.packagesLowToHigh,[a.id,b.id]);
+  assert.deepEqual(next.lock.ordered.map(p=>p.name),['Oblivion.esm','Two.esp','One.esp']);
+  assert.notEqual(next.saveKey,initial.saveKey);
+  const reopened=await resolveModLaunch(base,transfer(ui.launch()),options);
+  assert.equal(reopened.saveKey,next.saveKey);
+  const saved=ui.exportConfig();
+  ui.importConfig(saved);
+  assert.throws(()=>ui.selectSavePlugins(['Oblivion.esm']),/目录/);
+  ui.restorePackage(a.id,[entry('A','One.esp'),entry('A','Two.esp')]);
+  ui.restorePackage(b.id,pack('B','Other.esp'));
+  ui.selectSavePlugins(['Oblivion.esm']);
+  await ui.preview();
+  assert.throws(()=>ui.launch(),/指纹/);
+});

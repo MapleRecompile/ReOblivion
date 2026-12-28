@@ -54,6 +54,9 @@
   border:1px solid #736445;border-radius:4px;padding:6px 9px;max-width:100%;
 }
 .mod-manager .mod-identity small {flex:1 1 220px}
+.mod-manager .mod-save {margin-top:14px}
+.mod-manager #mod-save-report:not(:empty) {margin-top:10px;padding:10px 14px;background:#191811}
+.mod-manager #mod-save-report .mod-tools {margin-top:10px;font-size:13px}
 .mod-manager .mod-buttons {justify-content:flex-end;margin-top:18px}
 .mod-manager #mod-reset {margin-right:auto;background:none;border-color:transparent}
 .mod-manager #mod-launch:enabled {background:#ddc18b;color:#2c2212;border-color:#edd5a3;font-weight:600}

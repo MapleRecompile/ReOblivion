@@ -1,5 +1,6 @@
 import {explainModError,modSession} from './launch.mjs';
 import {configLimit} from './config.mjs';
+import {readSavePlugins,compareSavePlugins} from './save.mjs';
 
 const size=n=>n<1024?n+' B':n<1048576?Math.ceil(n/1024)+' KiB':(n/1048576).toFixed(1)+' MiB';
 const reasons=new Map([
@@ -39,6 +40,10 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
     '<div id="mod-plugins"></div></div></fieldset>'+
     '<label class="mod-identity">存档配置 <input id="mod-profile" maxlength="48" autocomplete="off" spellcheck="false">'+
     '<small id="mod-context"></small></label>'+
+    '<div class="mod-tools mod-save"><label class="mod-pick">检查存档依赖'+
+    '<input id="mod-save-file" type="file" accept=".ess,.bak"></label>'+
+    '<small>只读本机 .ess 或 .bak 的插件列表，不导入存档。</small></div>'+
+    '<div id="mod-save-report" aria-live="polite"></div>'+
     '<div id="mod-result"></div><div class="mod-buttons"><button type="button" id="mod-reset">清空选择</button>'+
     '<button type="button" id="mod-export" title="保存已启用的包、插件顺序和指纹，不含游戏文件" disabled>导出配置</button>'+
     '<button type="button" id="mod-preview">预检配置</button>'+
@@ -49,13 +54,16 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
   const controls=root.querySelector('fieldset'),input=get('directory'),profile=get('profile');
   const status=get('status'),result=get('result'),start=get('launch'),cancel=get('cancel');
   const load=get('import'),save=get('export'),restore=get('restore');
-  let controller,disposed=false;
+  const saveFile=get('save-file'),saveReport=get('save-report');
+  let controller,disposed=false,saveNames,resolved;
 
   function message(text,error=false) {
     status.textContent=text;
     status.classList.toggle('mod-warning',error);
   }
   function invalidate() {
+    resolved=undefined;
+    renderSave();
     result.replaceChildren();
     delete result.dataset.fingerprint;
     start.disabled=true;
@@ -88,6 +96,63 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
     const shift=offset=>()=>{move(offset);render();};
     box.append(button('↑','上移 '+title,shift(-1),!i),button('↓','下移 '+title,shift(1),i===count-1));
   }
+  function renderSave() {
+    saveReport.replaceChildren();
+    if (!saveNames) return;
+    const plugins=session.plugins;
+    const requested=['Oblivion.esm',...plugins.filter(p=>p.enabled).map(p=>p.name)];
+    const diff=compareSavePlugins(saveNames,resolved??requested);
+    const list=element('details');
+    list.append(element('summary','存档中的 '+saveNames.length+' 个插件 · 展开查看顺序'),
+      element('p',saveNames.join(' → ')));
+    saveReport.append(list);
+    const scope=resolved?'预检生效顺序':'当前勾选顺序';
+    saveReport.append(element('p',scope+(diff.matches?'与存档同名同序。':'与存档不同。')+
+      '无法从存档确认插件版本、内容和脚本兼容性。',diff.matches?'':'mod-warning'));
+    const packages=session.packages;
+    let available=true;
+    for (const name of diff.missing) {
+      const key=name.toLowerCase();
+      let note='插件已停用';
+      if (!plugins.some(p=>p.key===key)) {
+        available=false;
+        const candidates=packages.filter(p=>p.report.ready &&
+          p.report.plugins.some(n=>n.toLowerCase()===key));
+        note=candidates.length?'请启用资源包 · '+candidates.map(p=>p.title).join('、'):'请添加包含此插件的目录';
+      }
+      saveReport.append(element('p',name+' · '+note,'mod-warning'));
+    }
+    if (diff.extra.length) saveReport.append(element('p','额外启用 · '+diff.extra.join('、')));
+    if (diff.reordered) saveReport.append(element('p','共有插件的相对顺序不同。'));
+    const actions=element('div',undefined,'mod-tools');
+    if (resolved && !diff.matches && compareSavePlugins(saveNames,requested).matches)
+      saveReport.append(element('p','依赖规则调整了生效顺序，请核对主文件及插件版本。','mod-warning'));
+    else if (!diff.matches && available && !session.pending) {
+      const apply=button('按存档勾选并排序','按存档勾选并排序，停用额外插件',()=>{
+        session.selectSavePlugins(saveNames);
+        render();
+        message('已调整插件。请重新预检，依赖规则可能改变最终顺序。');
+      });
+      apply.id='mod-save-apply';
+      actions.append(apply,element('small','会停用额外插件，保留资源包顺序。'));
+    }
+    actions.append(button('清除对照','清除存档对照',()=>{saveNames=undefined;renderSave();}));
+    saveReport.append(actions);
+  }
+  saveFile.onchange=async()=>{
+    const [file]=saveFile.files;
+    if (!file) return;
+    controls.disabled=true;
+    try {
+      const names=await readSavePlugins(file);
+      if (!disposed) {saveNames=names;renderSave();}
+    } catch (e) {
+      if (!disposed) {
+        saveNames=undefined;
+        saveReport.replaceChildren(element('p','检查失败 · '+e.message,'mod-warning'));
+      }
+    } finally {saveFile.value='';controls.disabled=false;}
+  };
   function renderRestore(packages) {
     restore.replaceChildren();
     const {saved,restoring,pending}=session;
@@ -217,7 +282,7 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
     invalidate();
     if (session.saved) renderRestore(session.packages);
   };
-  get('reset').onclick=()=>{session.reset();render();};
+  get('reset').onclick=()=>{saveNames=undefined;session.reset();render();};
   cancel.onclick=()=>controller?.abort();
   get('preview').onclick=async()=>{
     invalidate();
@@ -230,6 +295,8 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
     try {
       const {lock,comparison}=await session.preview({signal:controller.signal});
       const {ordered,conflicts,fingerprint,config}=lock;
+      resolved=ordered.map(p=>p.name);
+      renderSave();
       result.append(element('h3','生效顺序'),element('p',ordered.map(p=>p.name).join(' → ')));
       const details=element('details');
       details.append(element('summary','查看 '+ordered.length+' 个插件的依赖与来源'));
