@@ -14,3 +14,23 @@
 [另一次同版本 Worker 线程计时](../reports/tes4-1.0.228-cb6aa2fb/worker-soak-1920x1080-d8300c31d256-local.json)共 762 帧，平均 38.028 ms，达到 60 FPS 平均预算需要减少 56.17%。若后窗样本占比能代表该轮 CPU 时间且其他成本不变，固定前十区加速两倍可省约 1.85–1.96 ms。即使完全消除全部区内执行仍约需 20.78 ms，还需降低分派、宿主或其他开销。采样频率、空档及插桩会改变分布，跨轮折算不能当作实测加速或逐帧保证。
 
 复核用 `.venv/bin/python -m tools.perf.zone_ceiling` 和 `.venv/bin/python -m unittest tests.test_zone_ceiling`，仅离线读取汇总报告。
+
+## 紧凑版与标量辅助模块
+
+[完整区计数](../reports/tes4-1.0.228-cb6aa2fb/player-cpu-1920x1080-9064ff8f6455-local.json) 使用原版 1.0.228、1080p 和紧凑版 9064ff8f6455，开启标量辅助 Wasm，使用独立 Continue 存档。菜单观察器在转镜前解除，进入游戏引擎时两个入口均直接使用导出的 run。每个 30 秒窗口只统计第 10–25 秒的 V8 栈顶。目标按首窗命中次数降序、平票按 PC 升序确定，验证时不重新排名。共 1,065 个区至少在一个窗口被采到。音乐欠载 0。
+
+| 首窗选区 | 训练命中 / 63,483 | 留出命中 / 65,051 | 留出占比 |
+| --- | ---: | ---: | ---: |
+| 10 | 7,395 | 7,601 | 11.68% |
+| 50 | 15,540 | 16,000 | 24.60% |
+| 100 | 20,024 | 20,440 | 31.42% |
+| 200 | 24,176 | 24,868 | 38.23% |
+| 500 | 27,870 | 28,400 | 43.66% |
+| 全部 | 29,018 | 29,787 | 45.79% |
+
+最高的两个区为 0x41cc00 和 0x717000。即使前 100 个区的独占耗时都能减半，按留出样本等权估算也仅能消去约 15.7% 的非空闲时间。分派另占 7,343 / 65,051。JS、引擎与其他 Wasm 仍需单独优化。采样本身改变耗时，不得将该轮耗时当作普通试玩帧率。以下命令仅在本机运行，完成后销毁临时构建和原始采样。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.player_cpu --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --output build/player-cpu.json
+```
