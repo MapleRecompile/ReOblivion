@@ -77,6 +77,9 @@ test('an unaligned 128 KiB read overlaps exactly three demanded pages and joins 
   assert.equal(source.stats().received,3*page);
   assert.equal(source.stats().ioWorker.peak,3);
   assert.equal(source.stats().hits,1);
+  assert.deepEqual(source.stats().readWindow,{width:3,batches:1,overlapped:1});
+  await source.readAt('Data/test',page*2-1,page*2);
+  assert.deepEqual(source.stats().readWindow,{width:3,batches:2,overlapped:1});
   source.close();
 });
 

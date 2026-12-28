@@ -115,6 +115,10 @@ def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None,io_w
         require('error' not in data,raw[:1700])
         if io_worker is not None:
             check_worker(data['assets'],io_worker)
+            if io_window==3:
+                stats=data['assets']['readWindow']
+                require(stats['width']==3 and stats['batches']>=stats['overlapped']>0 and
+                        data['assets']['ioWorker']['peak']>=2,'no overlapping worker page misses')
         metrics=bandwidth(events,data['assets']['received'])
         events.clear()
         row=verify(data,sha,info['build'])

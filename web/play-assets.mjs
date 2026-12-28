@@ -6,7 +6,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
   const ids=new Map(files.map((row,i)=>[row.path,i])),cache=new Map(),pending=new Map();
   const width=reader?.windowPages??1;
   if (![1,3].includes(width)) throw RangeError('invalid asset read window');
-  let received=0,hits=0;
+  let received=0,hits=0,batches=0,overlapped=0,misses=0;
   async function load(key,id,index) {
     const bytes=Math.min(65536,files[id].bytes-index*65536);
     let data;
@@ -34,6 +34,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
     let request=pending.get(key);
     if (request) hits++;
     else {
+      misses++;
       request=load(key,id,index);
       pending.set(key,request);
       request.then(()=>pending.delete(key),()=>{
@@ -48,6 +49,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
   function stats() {
     const data={received,hits,pages:cache.size};
     if (reader) data.pace=reader.stats();
+    if (width>1) data.readWindow={width,batches,overlapped};
     return data;
   }
   return {files,stats,receivedBytes:()=>received,async readAt(name,offset,size) {
@@ -62,7 +64,13 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
       let pages;
       if (width>1 && size-done>65536-pos%65536) {
         const count=Math.min(width,Math.ceil((pos%65536+size-done)/65536));
-        pages=await Promise.all(Array.from({length:count},(_,i)=>page(id,index+i)));
+        // Count only windows that actually start multiple misses. A cache
+        // hit or a join of an outstanding request contributes no overlap.
+        const before=misses;
+        const requests=Array.from({length:count},(_,i)=>page(id,index+i));
+        batches++;
+        if (misses-before>1) overlapped++;
+        pages=await Promise.all(requests);
       }
       const count=pages?.length??1;
       for (let i=0;i<count;i++) {
