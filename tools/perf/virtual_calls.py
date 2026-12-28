@@ -61,7 +61,7 @@ def select_paths(rows,observations,minimum=256):
 
 
 def anchor_shifts(code):
-    # On the combined single entry, an extra out-of-line shift helper in
+    # On the single entry, an extra out-of-line shift helper in
     # driver.cpp renumbers cold functions throughout the compressed engine.
     # Only affect this translation unit. Preserve the original expression.
     import re
@@ -84,11 +84,11 @@ if __name__=='__main__':
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--single',action='store_true')
     cli.add_argument('--with-compact',action='store_true',help='include 70 static calls and inline shared targets')
-    cli.add_argument('--anchor-indices',action='store_true',help='inline combined driver shifts for chunk reuse')
+    cli.add_argument('--anchor-indices',action='store_true',help='inline shared zones and driver shifts for chunk reuse')
     args=cli.parse_args()
-    if args.anchor_indices and not (args.with_compact and args.single):
-        cli.error('--anchor-indices requires --with-compact --single')
+    if args.anchor_indices and not args.single:
+        cli.error('--anchor-indices requires --single')
     def transform(source,paired):
         rewrite(source,paired,direct=True,virtual=True,compact=args.with_compact,
-                inline_shared=args.with_compact,anchor_indices=args.anchor_indices)
+                inline_shared=args.with_compact or args.anchor_indices,anchor_indices=args.anchor_indices)
     print(json.dumps(build_trial(args.output,not args.single,transform)))

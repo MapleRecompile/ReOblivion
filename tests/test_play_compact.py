@@ -40,3 +40,18 @@ class CompactPlayer(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'wrong build'):
                 player.main()
             run.assert_not_called()
+
+    def test_virtual_session_selects_only_the_pinned_virtual_build(self):
+        with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
+             patch.object(player,'measured',return_value={'objects':[]}) as measure, \
+             patch.object(player,'verify_visits'),patch.object(player,'build_trial') as build:
+            (Path(tmp)/'build').mkdir()
+            with player.player_env(virtual=True) as env:
+                self.assertNotEqual(player.VIRTUAL,player.COMPACT)
+                self.assertRegex(player.VIRTUAL,r'^[a-f0-9]{64}$')
+                self.assertEqual(measure.call_args.args[1],player.VIRTUAL)
+                self.assertEqual(build.call_args.args[2].keywords,
+                    dict(virtual=True,direct=True,inline_shared=True,anchor_indices=True))
+                self.assertNotIn('REOBLIVION_PLAY_SIDECAR',env)
+                self.assertEqual(env['REOBLIVION_PLAY_BATCH'],'1')
+            self.assertFalse(any((Path(tmp)/'build').iterdir()))

@@ -18,6 +18,7 @@ from tools.perf.zone_dot_single import measured, verify_visits
 
 
 COMPACT='9064ff8f64550b849b0ccad666967a143da20fa37c622b22341dfb9c507728c0'
+VIRTUAL='a7ac99989bec994f1d688950d1a3bceeb54474018b73bf942d6ec3dd3ff7e3fc'
 STACK=ROOT/'build/fps-stack-single/candidate'
 
 
@@ -37,15 +38,17 @@ def private_scripts(session):
 
 
 @contextmanager
-def player_env(build=None,sidecar=False):
+def player_env(build=None,sidecar=False,*,virtual=False):
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
         if build is None:
             build=Path(folder)/'candidate'
-            print('Building compact single-entry Wasm for this session...',flush=True)
-            build_trial(build,False,partial(rewrite,direct=True,compact=True,inline_shared=True))
-        trial=measured(build,COMPACT)
+            mode='virtual' if virtual else 'compact'
+            print(f'Building {mode} single-entry Wasm for this session...',flush=True)
+            options=dict(virtual=True,anchor_indices=True) if virtual else dict(compact=True)
+            build_trial(build,False,partial(rewrite,direct=True,inline_shared=True,**options))
+        trial=measured(build,VIRTUAL if virtual else COMPACT)
         verify_visits(original,trial)
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
@@ -60,7 +63,8 @@ def player_env(build=None,sidecar=False):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--build',type=Path,help='reuse a matching --compact --inline-shared output directory')
+    parser.add_argument('--build',type=Path,help='reuse the matching standalone output directory')
+    parser.add_argument('--virtual',action='store_true',help='select 59 guarded virtual calls instead of 70 direct calls')
     parser.add_argument('--sidecar',action='store_true',help='try the private Wasm scalar loop with JS fallback')
     parser.add_argument('--port',type=int,default=8937)
     parser.add_argument('--budget',choices=['economy','balanced','fast'],help='optional server-wide bandwidth budget')
@@ -69,7 +73,7 @@ def main():
     cmd=['node','tools/play.mjs',str(args.port)]
     if args.budget:
         cmd.append(args.budget)
-    with player_env(args.build,args.sidecar) as env:
+    with player_env(args.build,args.sidecar,virtual=args.virtual) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 

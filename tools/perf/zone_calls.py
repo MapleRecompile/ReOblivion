@@ -219,7 +219,7 @@ def rewrite(source,paired,*,direct=False,compact=False,inline_shared=False,virtu
                            direct=direct,inline_shared=inline_shared,bridges=bridges)
     if anchor_indices:
         from tools.perf.virtual_calls import anchor_shifts
-        require(virtual and compact and inline_shared and not paired,'unexpected shift specialization')
+        require(virtual and inline_shared and not paired,'unexpected shift specialization')
         driver=anchor_shifts(driver)
     files={'driver.cpp':driver}
     if paired:

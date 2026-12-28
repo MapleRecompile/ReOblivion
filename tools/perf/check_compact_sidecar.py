@@ -1,4 +1,5 @@
 """Smoke-test the opt-in compact launcher on a fresh, disposable loopback port."""
+import argparse
 import hashlib
 from http.client import HTTPConnection
 import json
@@ -13,10 +14,11 @@ from tempfile import TemporaryDirectory
 from time import monotonic
 
 from tools.analyze.pe import ROOT, require
-from tools.perf.play_compact import COMPACT, SIDECAR
+from tools.perf.play_compact import COMPACT, SIDECAR, VIRTUAL
 
 
-def check():
+def check(*,virtual=False,reuse=None):
+    expected=VIRTUAL if virtual else COMPACT
     address = '127.0.0.1'
     with socket.socket() as sock:
         sock.bind((address, 0))
@@ -25,6 +27,10 @@ def check():
     existing = set(build.glob('.compact-play-*'))
     start = monotonic()
     cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact', '--sidecar', '--port', str(port)]
+    if virtual:
+        cmd.append('--virtual')
+    if reuse:
+        cmd.extend(['--build',str(reuse.resolve())])
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, text=True, start_new_session=True) as proc:
         try:
             for line in proc.stdout:
@@ -48,7 +54,7 @@ def check():
                         digest = hashlib.sha256()
                         while chunk := response.read(1048576):
                             digest.update(chunk)
-                        require(response.getheader('X-ReOblivion-Wasm') == COMPACT == digest.hexdigest(),
+                        require(response.getheader('X-ReOblivion-Wasm') == expected == digest.hexdigest(),
                                 'wrong engine')
                         return
                     return response.read()
@@ -69,7 +75,7 @@ def check():
                             'missing private script ' + path)
                     (host / path).write_bytes(data)
                 env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(host),
-                           REOBLIVION_SCALAR_BUILD=str(session / 'candidate'))
+                           REOBLIVION_SCALAR_BUILD=str(reuse.resolve() if reuse else session / 'candidate'))
                 subprocess.run(['node', '--test', 'tests/perf/scalar_batch.mjs', 'tests/perf/scalar_sidecar.mjs'],
                                env=env, cwd=ROOT, check=True)
         finally:
@@ -79,8 +85,12 @@ def check():
     require(not session.exists(), 'private session survived shutdown')
     with socket.socket() as sock:
         require(sock.connect_ex((address, port)) != 0, 'server remained open')
-    return dict(engine=COMPACT, sidecar=SIDECAR, scripts=3, cleaned=True, seconds=round(monotonic() - start, 3))
+    return dict(engine=expected, sidecar=SIDECAR, scripts=3, cleaned=True, seconds=round(monotonic() - start, 3))
 
 
 if __name__ == '__main__':
-    print(json.dumps(check()))
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--virtual',action='store_true')
+    parser.add_argument('--build',type=Path)
+    args=parser.parse_args()
+    print(json.dumps(check(virtual=args.virtual,reuse=args.build)))

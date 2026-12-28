@@ -6,8 +6,10 @@ import {resolve} from 'node:path';
 
 const compact='9064ff8f64550b849b0ccad666967a143da20fa37c622b22341dfb9c507728c0';
 
+const virtual='a7ac99989bec994f1d688950d1a3bceeb54474018b73bf942d6ec3dd3ff7e3fc';
+
 export async function compactScripts(root,key,sha,batch) {
-  if (sha!==compact || batch!=='1') throw Error('sidecar requires compact dispatch and batch polling');
+  if ((sha!==compact && sha!==virtual) || batch!=='1') throw Error('sidecar requires compact dispatch and batch polling');
   const session=/^(\.compact-play-[a-z0-9_]{8}):([a-f0-9]{64})$/.exec(key);
   if (!session) throw Error('invalid sidecar session');
   const path=resolve(root,'build',session[1],'scalar-scripts.json');

@@ -49,9 +49,10 @@ class CompactSidecar(unittest.TestCase):
               import {compactScripts} from './tools/perf/compact_scripts.mjs';
               import {writeFile,rename,symlink} from 'node:fs/promises';
               import assert from 'node:assert/strict';
-              const [root,key,sha,path]=process.argv.slice(1);
+              const [root,key,sha,path,virtual]=process.argv.slice(1);
               const routes=await compactScripts(root,key,sha,'1');
               assert.equal(routes.size,3);
+              assert.equal((await compactScripts(root,key,virtual,'1')).size,3);
               assert.match(routes.get('/web/host/runtime.mjs').toString(),/sidecarActive/);
               assert.equal(routes.has('/web/host/d3d9.mjs'),false);
               await assert.rejects(compactScripts(root,key,sha,'0'),/compact/);
@@ -65,5 +66,5 @@ class CompactSidecar(unittest.TestCase):
               await assert.rejects(compactScripts(root,key,sha,'1'),/changed sidecar/);
               assert.match(routes.get('/web/host/runtime.mjs').toString(),/sidecarActive/);
             """
-            subprocess.run(['node', '--input-type=module', '-e', script, self.root, key, player.COMPACT, bundle], check=True)
+            subprocess.run(['node', '--input-type=module', '-e', script, self.root, key, player.COMPACT, bundle, player.VIRTUAL], check=True)
         self.assertEqual(list(self.build.iterdir()), [self.saved])

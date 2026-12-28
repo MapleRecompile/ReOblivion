@@ -82,3 +82,25 @@ node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-anch
 ### 合并版帧率筛选
 
 [129 处配对](../reports/tes4-1.0.228-cb6aa2fb/quick-mix-60-1920x1080-7a0b3f5bd06d-batch-local.json) 使用 7a0b3f5bd06d 和同样的 60 秒两序快测。两个顺序的 A−B 组内均值差的中位数均为 −1.00 ms，P95 分别由 40.7 降至 38.9、39.8 降至 38.4 ms。但 P99 分别由 52.3 升至 61.2、49.8 升至 53.0 ms。全部 1,647 个间隔混合为 27.42 FPS，最长 103.9 ms，音乐欠载 0。不能把两类调用的单项收益相加。保留实验构建，暂不替换默认入口。单入口强制内联版的升级测试不证明其独立帧率。
+
+## 独立虚调用试玩版
+
+仅保留 59 处虚调用，内联重叠区和移位表达式。该选项替代紧凑版的 70 处静态调用。两种模式均可用 `--sidecar`，游戏本体、脚本集合和分块校验分别锁定。沿用同一端口时使用同一浏览器存档，试验后按 Ctrl+C 删除会话。移除 `--virtual` 即恢复先前的紧凑版。需要原有 stack-single 构建及 emsdk。
+
+```sh
+.venv/bin/python -m tools.perf.play_compact --virtual --sidecar
+```
+
+下列命令仅用于独立复验，先生成可复用构建。临时端口验证会读取整个引擎摘要并对服务实际返回的脚本进行两组差分。指定的现有构建由调用方保留。
+
+```sh
+set -eo pipefail
+.venv/bin/python -m tools.perf.virtual_calls --output build/fps-virtual-player/candidate --single --anchor-indices
+node tools/perf/virtual_entries.mjs build/fps-stack-single/candidate build/fps-virtual-player/candidate
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate build/fps-virtual-player/candidate
+.venv/bin/python -m tools.perf.zone_hop_edges | node tools/perf/zone_hop_edges.mjs build/fps-stack-single/candidate build/fps-virtual-player/candidate
+node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-virtual-player/candidate --stream
+.venv/bin/python -m tools.perf.check_compact_sidecar --virtual --build build/fps-virtual-player/candidate
+```
+
+a7ac99989bec 为 128,211,972 字节。71,944 次单块、13,728 次双块和 30 次虚表定向对照一致，双块覆盖 1,598 / 1,776 条已有静态边，虚表定向仍只覆盖两个调用点。实际回环服务的两项脚本差分通过，关闭后无遗留监听或会话目录。[本地升级验证](../reports/tes4-1.0.228-cb6aa2fb/engine-upgrade-d8300c31d256-a7ac99989bec-local.json) 以原栈合并版为旧缓存，复用 117 / 125 块，升级请求 1,203,743 字节，冷启动 17,604,389 字节，热启动 19,904 字节，解码器另计 60,900 字节。
