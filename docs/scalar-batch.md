@@ -80,3 +80,20 @@ REOBLIVION_SCALAR_BUILD=build/fps-stack-single/candidate node --test tests/perf/
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.accept_play_settings --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --batch --report
 ```
+
+## 公共实现复测
+
+基于 `23b857a` 的公共运行时复测，使用相同栈合并 Wasm、Chrome 159、1920×1080 原画质和两次独立重启读档。A 为逐次 poll，B 为批处理。每窗 32 个预热间隔和尾部不完整组仍只计入全程数据。表中时间单位 ms，差值为 A−B。
+
+| 次序 | B 较快 / 总组数 | 前 / 后窗组差中位 | 总组差中位 | 扣等待和让出后 | A / B 均值 | P95 A / B | P99 A / B |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [ABBABAAB](../reports/tes4-1.0.228-cb6aa2fb/scalar-soak-public-1920x1080-d8300c31d256-local.json) | 154 / 189 | 1.313 / 1.725 | 1.475 | 1.550 | 38.755 / 37.263 | 46.4 / 45.2 | 58.8 / 60.5 |
+| [BAABABBA](../reports/tes4-1.0.228-cb6aa2fb/scalar-soak-public-reverse-1920x1080-d8300c31d256-local.json) | 170 / 190 | 2.150 / 1.800 | 1.875 | 1.825 | 38.646 / 36.591 | 45.2 / 41.1 | 63.5 / 49.2 |
+
+完整正序共 1,579 个间隔，26.29 FPS，39 帧超过 50 ms，最长 116.3 ms。反序共 1,593 个间隔，26.53 FPS，31 帧超过 50 ms，最长 98.4 ms。两轮均无 16.67 ms 以内的间隔，四次启动静音音乐均无缓冲欠载。加载阶段有编译和微测，采样前结束。外层迭代数在 B 帧分别少 53.28% 和 53.05%，入组可编程绘制次数分别多 4 和 23 次。普通帧的改善可重复，P99 在正序略长。两轮均为交替帧，不能当作单独使用 B 时的 FPS。保留逐次轮询作为默认值。复测不包含下节的绑定表优化。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.scalar_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --output build/public-first.json
+.venv/bin/python -m tools.perf.scalar_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --output build/public-reverse.json --reverse-pair
+```
