@@ -104,3 +104,33 @@ test('float uploads copy short matrices and validate the full span before modify
     }
   }
 });
+
+test('short VS and PS writes keep every source bit across unaligned guest views',()=>{
+  // Include signalling NaNs in both float widths, signed zero and subnormals.
+  const words=[0x7f800001,0x7ff00000,0x80000000,0xff800001,
+    0xffffffff,0xfff00000,1,0,0xff800000,0x7f800000,0x12345678,0x90abcdef,
+    0xdeadbeef,0x7fc01234,0x00800000,0x80000001];
+  for (const Memory of [ArrayBuffer,SharedArrayBuffer]) {
+    const guest=new Uint8Array(new Memory(0x5000c),5,0x50000);
+    const com=guestCom(guest,{regions:{callbacks:{startVA:0x20000,endVA:0x40000}}});
+    const {transfer,constants}=shaderFactory(com);
+    for (const [kind,stage] of [['Vertex','vs'],['Pixel','ps']]) {
+      const bank=constants[stage].F;
+      for (let count=1;count<=4;count++) for (let alignment=0;alignment<8;alignment++) {
+        const size=16*count,src=guest.length-size-alignment,out=0x10003;
+        words.slice(0,4*count).forEach((word,i)=>com.put(src+4*i,word));
+        const input=guest.slice(src,src+size),start=1+alignment;
+        bank.fill(0xcd);
+        const expected=bank.slice();
+        expected.set(input,start*16);
+        assert.equal(transfer('Set'+kind+'ShaderConstantF',start,src,count),0);
+        assert.deepEqual(bank,expected);
+        assert.deepEqual(guest.slice(src,src+size),input);
+        guest.fill(0,src,src+size);
+        guest.fill(0xab,out-1,out+size+1);
+        assert.equal(transfer('Get'+kind+'ShaderConstantF',start,out,count),0);
+        assert.deepEqual(guest.slice(out-1,out+size+1),Uint8Array.of(0xab,...input,0xab));
+      }
+    }
+  }
+});

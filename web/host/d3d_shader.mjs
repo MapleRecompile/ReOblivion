@@ -25,7 +25,7 @@ const types={vs:'IDirect3DVertexShader9',ps:'IDirect3DPixelShader9'};
 const methods=[['GetDevice',2],['GetFunction',3]];
 
 export function shaderFactory(com) {
-  const {guest,span,get,put,retain,drop}=com;
+  const {guest,span,view,get,put,retain,drop}=com;
   com.define(types.vs,'7e55c5ef656213468a9443857889eb36',methods);
   com.define(types.ps,'dcdb3b6d025b1544b852ce5e8bccb289',methods);
   const live=new Map();
@@ -45,7 +45,10 @@ export function shaderFactory(com) {
   function copyFloats(method,start,p,size,frame) {
     const dst=method==='SetVertexShaderConstantF'?vs:ps,offset=start*16;
     if (offset+size>dst.byteLength || !span(p,size,frame)) return invalid;
-    for (let i=0;i<size;i+=4) dst.setUint32(offset+i,get(p+i),true);
+    for (let i=0;i<size;i+=16) {
+      dst.setBigUint64(offset+i,view.getBigUint64(p+i,true),true);
+      dst.setBigUint64(offset+i+8,view.getBigUint64(p+i+8,true),true);
+    }
     return 0;
   }
   function transfer(method,start,p,count,frame) {
