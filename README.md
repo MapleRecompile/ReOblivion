@@ -26,6 +26,8 @@
 
 此入口用原版引擎和空的 Check.esp 依赖测试插件，跳过 Bink 视频。Wasm 默认从本机整包流式编译，资源按需读取 64 KiB 页，内存最多缓存 2,048 页。服务在终端显示帧率、运行地址和异常。这里的吞吐量不能代表 R2 压缩部署。尚有未覆盖的路径，遇到未映射地址时会[自动记录供批量分析的停点](docs/aot-gaps.md#试玩页面的未映射地址)。
 
+**1080p 室外性能**　用原版 1.0.228 和栈合并版在本机 Chrome 159 自动读档转镜 30 秒，[本次对照](docs/zone-tail.md#同一宿主复测)为 25.23 FPS，P99 帧耗时 62.5 ms，距全程 60 FPS 仍有差距。参见 [GPU 绘制时间](docs/gpu-timestamps.md)、[固定功能批处理](docs/fixed-batch.md)和 [Worker 并行分析](docs/guest-workers.md)。这些帧率按相邻 Present 计算，实际表现还取决于场景、机器和浏览器。
+
 ## 批量查未映射地址
 
 在已有本机构建的情况下，运行 `.venv/bin/python -m tools.analyze.aot_gaps --history-only` 快速核对历史停点。运行 `.venv/bin/python -m tools.analyze.aot_gaps --batch` 还会列出静态候选、假设补译后可能遇到的下一批地址和带调用点的未绑定导入。两种命令都支持 `--trace 目录` 合并本机记录。详见[批量扫描和结果判读](docs/aot-gaps.md)。
