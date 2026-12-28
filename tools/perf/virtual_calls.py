@@ -73,7 +73,8 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--single',action='store_true')
+    cli.add_argument('--with-compact',action='store_true',help='include 70 static calls and inline shared targets')
     args=cli.parse_args()
     def transform(source,paired):
-        rewrite(source,paired,direct=True,virtual=True)
+        rewrite(source,paired,direct=True,virtual=True,compact=args.with_compact,inline_shared=args.with_compact)
     print(json.dumps(build_trial(args.output,not args.single,transform)))

@@ -16,7 +16,10 @@ assert.equal(modules.length,2);
 assert.equal(paths.length,compact?70:32);
 const base=await load(modules[0]),trial=await load(modules[1]);
 assert.equal(base.hash,pins['stack-single']);
-const paired=compact ? trial.hash==='f5ae00b5098eaedc64945db582e568e0195a1f67752d2a77e8552a3b74be98c8' : [
+const paired=compact ? [
+  'f5ae00b5098eaedc64945db582e568e0195a1f67752d2a77e8552a3b74be98c8',
+  '7a0b3f5bd06df20af302fdffa1cacb4266534788d1f390150213c8ce508f79d7'
+].includes(trial.hash) : [
   '58554b5a4586e962f8942ea20ffe8d39148709e3b93be794ae6c1c292658714b',
   '9d4591e886c2e4db84ee8bf609607c46fa3dd64dcb7799bc96b7dbb11dcc204d'
 ].includes(trial.hash);

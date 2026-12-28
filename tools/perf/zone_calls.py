@@ -201,15 +201,18 @@ def rewrite(source,paired,*,direct=False,compact=False,inline_shared=False,virtu
     bridges={}
     if virtual:
         from tools.perf.virtual_calls import select_virtual
-        require(direct and not compact,'expected standalone virtual path selection')
+        require(direct,'virtual requires direct calls')
         edges,bridges=select_virtual(rows,report)
         m['generator']['tools/perf/virtual_calls.py']=sha(Path(__file__).with_name('virtual_calls.py'))
-    elif compact:
+    else:
+        edges=[]
+    if compact:
         from tools.perf.call_coverage import compact_edges
         require(direct,'compact requires direct calls')
-        edges=compact_edges(rows,report)
+        edges+=compact_edges(rows,report)
+        require(len({e[0] for e in edges})==len(edges),'duplicate caller')
         m['generator']['tools/perf/call_coverage.py']=sha(Path(__file__).with_name('call_coverage.py'))
-    else:
+    elif not virtual:
         edges=select(rows,report['ordinary']['counts'])
         require(len(edges)==32,'unexpected call count')
     driver,prefix=generate((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs,edges,paired,

@@ -32,3 +32,17 @@ node tools/perf/virtual_entries.mjs build/fps-stack-single/candidate build/fps-v
 ```
 
 配对构建 1765d91a0f19 对照独立基线。8,993 个有界热入口各 8 种输入，71,646 次预算耗尽、270 次相同陷阱、28 次其他相同停点。排除 49 个不定长入口。另在 0x6d8117 和 0x6d817d 处构造虚表，逐步增加预算，对照分支、目标未命中、监视、脏区和越界。30 次一致，含 3 次相同陷阱。该定向检查只覆盖两个调用点，核对 CPU、测试内存、脏区、停点与异常，未比较全部客体内存。
+
+## 与 70 处静态调用合并
+
+`--with-compact` 合并两份互不重叠的调用点清单，在 58 个来源区内生成 129 个入口检查。9 个同时作为目标的来源区使用原始的内联副本，防止间接递归。两份清单分别来源于不同采样，静态部分是来源计数，间接部分是命中计数，不能用相加后的数值估计总命中率或 FPS。
+
+```sh
+set -o pipefail
+.venv/bin/python -m tools.perf.virtual_calls --output build/fps-mix/pair --with-compact
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate build/fps-mix/pair
+.venv/bin/python -m tools.perf.call_entries --compact | node tools/perf/call_entries.mjs build/fps-stack-single/candidate build/fps-mix/pair
+node tools/perf/virtual_entries.mjs build/fps-stack-single/candidate build/fps-mix/pair
+```
+
+配对构建 7a0b3f5bd06d 为 128,542,811 字节，含两种执行路径。71,944 次有界单块、2,284 次直接路径和 30 次虚表定向差分均一致。直接调用覆盖 70 处，有 61 处采到了匹配返回后的后继执行。

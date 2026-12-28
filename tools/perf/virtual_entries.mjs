@@ -6,7 +6,10 @@ import pins from './dispatch_builds.json' with {type:'json'};
 
 const [original,candidate]=process.argv.slice(2);
 const base=await load(original),trial=await load(candidate);
-assert.equal(trial.hash,'1765d91a0f19ba897ef7c89f11fcae197a83c501494d7cb2646a7e29bada6306');
+assert.ok([
+  '1765d91a0f19ba897ef7c89f11fcae197a83c501494d7cb2646a7e29bada6306',
+  '7a0b3f5bd06df20af302fdffa1cacb4266534788d1f390150213c8ce508f79d7'
+].includes(trial.hash));
 assert.equal(base.hash,pins['stack-single']);
 const paths=[
   [0x6d8117,0xc8,0x6dff70,0x6dffc3,0x6d8132,0xae7180],
