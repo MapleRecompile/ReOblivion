@@ -1,0 +1,130 @@
+{
+  "mode": "Chrome restart, temporary origin, no HTTP page cache, first Present",
+  "wasmSha256": "af3623da9399acc39a92bb647d80fa9fe86691c616bf97a8ea6285512745a3f4",
+  "cold": {
+    "ms": 19280,
+    "frames": 1,
+    "received": 13201746,
+    "pageNetworkBytes": 13201746,
+    "hits": 82,
+    "resident": {
+      "reads": 37,
+      "bytes": 78196
+    },
+    "pace": {
+      "profile": "balanced",
+      "rate": 2097152,
+      "flight": 0,
+      "peakFlight": 147056,
+      "requests": 394,
+      "requested": 30828417,
+      "arrived": 30828417,
+      "cancelled": 0,
+      "cacheHits": 0,
+      "cachedBytes": 0,
+      "disk": {
+        "hits": 0,
+        "bytes": 0,
+        "written": 202,
+        "queued": 65536,
+        "invalid": 0,
+        "dropped": 0,
+        "evicted": 0,
+        "available": true
+      },
+      "requestPeak100ms": 313388,
+      "requestPeak1s": 2035428,
+      "requestPeak5s": 9299098,
+      "requestPeak30s": 30828417,
+      "arrivalPeak100ms": 359706,
+      "arrivalPeak1s": 2083347,
+      "arrivalPeak5s": 9299098,
+      "arrivalPeak30s": 30828417,
+      "engine": {
+        "raw": 128325248,
+        "encoded": 17608044,
+        "requested": 17626671,
+        "cached": 0
+      }
+    },
+    "ioWorker": {
+      "requests": 203,
+      "responses": 203,
+      "transferred": 13201746,
+      "errors": 0,
+      "cancelled": 0,
+      "pending": 0,
+      "peak": 3
+    },
+    "readWindow": {
+      "width": 3,
+      "batches": 95,
+      "overlapped": 90
+    },
+    "ranges": 189,
+    "largest": 131072
+  },
+  "warm": {
+    "ms": 5630,
+    "frames": 1,
+    "received": 13188980,
+    "pageNetworkBytes": 0,
+    "hits": 82,
+    "resident": {
+      "reads": 37,
+      "bytes": 78196
+    },
+    "pace": {
+      "profile": "balanced",
+      "rate": 2097152,
+      "flight": 0,
+      "peakFlight": 18115,
+      "requests": 2,
+      "requested": 18627,
+      "arrived": 18627,
+      "cancelled": 0,
+      "cacheHits": 0,
+      "cachedBytes": 0,
+      "disk": {
+        "hits": 202,
+        "bytes": 13188980,
+        "written": 0,
+        "queued": 0,
+        "invalid": 0,
+        "dropped": 0,
+        "evicted": 0,
+        "available": true
+      },
+      "requestPeak100ms": 18627,
+      "requestPeak1s": 18627,
+      "requestPeak5s": 18627,
+      "requestPeak30s": 18627,
+      "arrivalPeak100ms": 18627,
+      "arrivalPeak1s": 18627,
+      "arrivalPeak5s": 18627,
+      "arrivalPeak30s": 18627,
+      "engine": {
+        "raw": 128325248,
+        "encoded": 17608044,
+        "requested": 18627,
+        "cached": 17608044
+      }
+    },
+    "ioWorker": {
+      "requests": 202,
+      "responses": 202,
+      "transferred": 13188980,
+      "errors": 0,
+      "cancelled": 0,
+      "pending": 0,
+      "peak": 3
+    },
+    "readWindow": {
+      "width": 3,
+      "batches": 95,
+      "overlapped": 90
+    },
+    "ranges": 0,
+    "largest": 0
+  }
+}

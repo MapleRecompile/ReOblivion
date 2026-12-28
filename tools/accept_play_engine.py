@@ -138,12 +138,12 @@ def engine_routes(routes,tmp,dispatch=None):
     return release,ranges
 
 
-def check(image,chrome,pace,io_window=False,packs=None):
+def check(image,chrome,pace,io_window=False,packs=None,dispatch=None):
     require(not packs or io_window,'packs require --io-window')
     with TemporaryDirectory(prefix='play-engine-') as tmp,open_source(image,image=True) as source:
         routes=server_routes(source,[],b'',False)
         del routes['/checkpoint']
-        release,ranges=engine_routes(routes,tmp)
+        release,ranges=engine_routes(routes,tmp,dispatch)
         pace_routes(routes,pace)
         if io_window:
             io_routes(routes,True,3)
@@ -183,12 +183,15 @@ if __name__=='__main__':
     parser.add_argument('--pace',choices=['economy','balanced','fast'],default='balanced')
     parser.add_argument('--io-window',action='store_true',help='compile on the page Worker and read up to three pages')
     parser.add_argument('--packs',type=Path,help='mount a verified N0 pack directory and remove raw asset routes')
+    parser.add_argument('--dispatch',type=Path,help='verify and pack this standalone dispatch build')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
-    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace,args.io_window,args.packs)
+    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace,args.io_window,args.packs,args.dispatch)
     if args.report:
         mode=args.pace+'-io3' if args.io_window else args.pace
         if args.packs:
             mode+='-packed'
+        if args.dispatch:
+            mode+='-'+result['wasmSha256'][:12]
         (REPORT/f'play-engine-{mode}-local.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result))

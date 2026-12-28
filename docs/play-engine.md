@@ -96,3 +96,19 @@ node tools/perf/engine_levels.mjs build/fps-stack-spike-single/candidate --rever
 | 1,439 区 visits | 17,561,399 | 18,629 | 17,580,028 |
 | 1,439 区栈合并 | 17,579,185 | 18,630 | 17,597,815 |
 | 1,486 区栈合并及扩区 | 17,608,044 | 18,627 | 17,626,671 |
+
+### 8 级浏览器验证
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_play_engine --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --io-window --dispatch build/fps-stack-spike-single/candidate --report
+```
+
+[本机冷暖启动报告](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-af3623da9399-local.json)在临时站点预先生成引擎包，启动计时不含打包时间。平衡档 2 MiB/s，独立读取 Worker，最多三页并发。两次 Chrome 进程共享同一临时站点存储，禁用资源页 HTTP 缓存。统计到第一帧 Present，仅计受预算控制的引擎和游戏页，不含脚本和解码器。
+
+| 首帧 | 用时 | 引擎请求字节 | 游戏页网络字节 | 合计字节 | 引擎 Range 数 |
+|---|---:|---:|---:|---:|---:|
+| 冷启动 | 19.28 s | 17,626,671 | 13,201,746 | 30,828,417 | 189 |
+| 重启 | 5.63 s | 18,627 | 0 | 18,627 | 0 |
+
+冷启动单次 Range 不超过 131,072 字节。滚动 1 秒请求峰值 2,035,428 字节，到达峰值 2,083,347 字节。100 ms 到达峰值为 359,706 字节，短窗口仍有突发。重启复用了 17,608,044 字节压缩引擎和首帧需要的游戏资源页。这里仅覆盖本机首次显示，未在公网验证时延或缓存命中。
