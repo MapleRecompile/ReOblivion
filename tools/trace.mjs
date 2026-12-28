@@ -414,7 +414,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
           lod:image.lod,u,v,mip,min,mag}))};
       if (replay) {
         // Private pipe to accept_program_pair. Never put guest data in the trace report.
-        if (base || offset || start || indexSize!==2 || primitives!==109) throw Error('unexpected strip');
+        if (packet.streams || base || offset || start || indexSize!==2 || primitives!==109) throw Error('unexpected strip');
         const encode=data=>Buffer.from(data).toString('base64');
         const indices=packet.indices.shadow.slice(0,(primitives+2)*2);
         const count=1+Math.max(...new Uint16Array(indices.buffer));
@@ -442,7 +442,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
         try {
           const pixel=programs.pixel(translator,packet.ps,packet.alphaTest,packet.lodBias,packet.cubeMask);
           if (packet.cubeMask) scene.boundCubes??={mask:packet.cubeMask,version:packet.ps.words[0],hashes};
-          const layout=programLayout(translator,packet.vs,pixel,packet.elements,[{slot:0,stride}],packet);
+          const layout=programLayout(translator,packet.vs,pixel,packet.elements,packet.streams??[{slot:0,stride}],packet);
           const vertex=programs.vertex(translator,packet.vs,layout);
           if (!linkScene && (packet.blend || !isDeepStrictEqual(layout,pair.layout) || !packet.color ||
               indexSize!==2 || !write || mask!==7))

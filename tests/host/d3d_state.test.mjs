@@ -211,3 +211,54 @@ test('draw words track each valid render key and leave previously submitted pack
   assert.equal(packets[0].alphaTest,null);
   assert.equal(packets[0].stencil,undefined);
 });
+
+test('indexed draws use only shader inputs and validate every bound vertex stream before upload',()=>{
+  const state=deviceState({},640,480),packets=[],uploads=[];
+  const target={drawProgrammable:p=>{packets.push(p);return 0;}};
+  const bindings=new Map();
+  for (const [slot,offset,stride,size] of [[-1,0,0,12],[2,4,12,64],[6,8,8,48]]) {
+    const buffer={gpu:{slot},size,format:101,ensure(){uploads.push(slot);return 0;}};
+    bindings.set(slot,{offset,stride,buffer});
+  }
+  const buffers={binding:slot=>bindings.get(slot)};
+  const inputs=[{usage:5,usageIndex:0},{usage:0,usageIndex:0}];
+  const elements=[[6,0,1,0,5,0],[2,0,2,0,0,0],[0,0,2,0,3,0]];
+  const program={elements,vs:{result:{reflection:{inputs}}},ps:{result:{reflection:{samplers:[]}}}};
+  const draw=()=>indexedDraw(target,buffers,null,state,0,true,null,[4,1,0,4,0,2],program);
+  const uv=bindings.get(6);
+  bindings.delete(6);
+  assert.equal(draw(),0x8876086c);
+  bindings.set(6,uv);
+  uv.buffer.lock={};
+  assert.equal(draw(),0x8876086c);
+  uv.buffer.lock=null;
+  uv.buffer.size--;
+  assert.equal(draw(),0x8876086c);
+  uv.buffer.size++;
+  uv.offset=2;
+  assert.match(draw().pending,/stride or offset/);
+  uv.offset=8;
+  uv.stride=0;
+  assert.match(draw().pending,/stride or offset/);
+  uv.stride=8;
+  assert.deepEqual(uploads,[]);
+  const ensure=uv.buffer.ensure;
+  uv.buffer.ensure=()=>({pending:'io'});
+  assert.deepEqual(draw(),{pending:'io'});
+  assert.equal(packets.length,0);
+  uv.buffer.ensure=ensure;
+  uploads.length=0;
+  assert.equal(draw(),0);
+  assert.deepEqual(uploads,[2,-1,6]);
+  assert.deepEqual(packets[0].streams,[
+    {slot:2,offset:4,stride:12,vertices:{slot:2}},
+    {slot:6,offset:8,stride:8,vertices:{slot:6}}
+  ]);
+  assert.equal(packets[0].base,1);
+  inputs.pop();
+  bindings.delete(2);
+  assert.equal(draw(),0);
+  assert.deepEqual(packets[1].streams,[packets[0].streams[1]]);
+  elements.push([3,0,1,0,5,0]);
+  assert.match(draw().pending,/ambiguous/);
+});

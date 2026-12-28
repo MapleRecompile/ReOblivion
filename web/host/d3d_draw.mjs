@@ -18,12 +18,23 @@ export function normalMatrix(m) {
   return n.every(Number.isFinite)?n:null;
 }
 
+// Only bind streams actually consumed by the vertex shader. D3D declarations
+// can describe additional semantics for other programs using the same mesh.
+function vertexBindings(program,buffers) {
+  const slots=new Set();
+  for (const {usage,usageIndex} of program.vs.result.reflection.inputs) {
+    const matches=program.elements.filter(e=>e[4]===usage && e[5]===usageIndex);
+    if (matches.length!==1) return;
+    slots.add(matches[0][0]);
+  }
+  return [...slots].sort((a,b)=>a-b).map(slot=>({slot,binding:buffers.binding(slot)}));
+}
+
 export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,program,declarations) {
   const [primitive,rawBase,min,count,start,primitives]=args,base=rawBase|0;
   if (!count || !primitives || primitives>0xfffff) return invalid;
   const colorOnly=fvf===0x142,colored=colorOnly || fvf===0x152,normalOnly=fvf===0x112,strip=primitive===5;
-  if ((!strip && primitive!==4) || (program?program.elements.some(e=>e[0]!==0):
-      (!colored && !normalOnly && fvf!==0x102))) {
+  if ((!strip && primitive!==4) || (!program && !colored && !normalOnly && fvf!==0x102)) {
     const elements=program?.elements??declarations?.elements();
     return unsupported('topology or layout '+JSON.stringify({
       primitive,fvf,base,min,count,start,primitives,programmable:!!program,elements,
@@ -33,13 +44,24 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
       })}));
   }
   if (!depth && !program && !color) return unsupported('attachments');
-  const vertices=buffers.binding(0),indices=buffers.binding(-1);
+  let bindings;
+  if (program && program.elements.some(e=>e[0]!==0)) {
+    bindings=vertexBindings(program,buffers);
+    if (!bindings?.length) return unsupported('ambiguous or missing vertex input');
+  }
+  const vertices=bindings?bindings[0].binding:buffers.binding(0),indices=buffers.binding(-1);
   if (!vertices || !indices) return invalid;
   const {offset,stride,buffer:vb}=vertices,ib=indices.buffer;
   const indexSize=ib.format===101?2:4;
   if ((program?(!stride || stride%4):stride!==(colorOnly?24:colored?36:normalOnly?32:20)) || offset%4) return unsupported('stride or offset');
   if (min+count>0x100000000 || base+min<0 || offset+(base+min+count)*stride>vb.size ||
       (start+(strip?primitives+2:primitives*3))*indexSize>ib.size || vb.lock || ib.lock) return invalid;
+  if (bindings) for (let i=1;i<bindings.length;i++) {
+    const b=bindings[i].binding;
+    if (!b || b.buffer.lock) return invalid;
+    if (!b.stride || b.stride%4 || b.offset%4) return unsupported('stride or offset');
+    if (b.offset+(base+min+count)*b.stride>b.buffer.size) return invalid;
+  }
   // WebGPU reserves the largest strip index as restart. D3D9 permits
   // it as a vertex, so exclude ranges that could reference that value.
   if (strip && min+count>=2**(indexSize*8)) return unsupported('strip restart index');
@@ -98,9 +120,20 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     }
     const error=vb.ensure() || ib.ensure();
     if (error) return error;
+    let streams;
+    if (bindings) {
+      streams=[];
+      for (const {slot,binding} of bindings) {
+        if (binding.buffer!==vb) {
+          const error=binding.buffer.ensure();
+          if (error) return error;
+        }
+        streams.push({slot,stride:binding.stride,offset:binding.offset,vertices:binding.buffer.gpu});
+      }
+    }
     const viewport=state.drawViewport();
     const {vs,ps,elements,constants}=program;
-    return target.drawProgrammable({vs,ps,elements,constants,images,lodBias,cubeMask,alphaTest,blend,strip,vertices:vb.gpu,indices:ib.gpu,color,
+    return target.drawProgrammable({vs,ps,elements,constants,images,lodBias,cubeMask,alphaTest,blend,strip,streams,vertices:vb.gpu,indices:ib.gpu,color,
       offset,stride,start,base,primitives,indexSize,viewport,
       scissor:state.drawScissor(),cull:render[22],compare:!zEnable && stencil?8:render[23],
       stencil,depth:!!zEnable || !!stencil,write:!!zEnable && !!render[14],

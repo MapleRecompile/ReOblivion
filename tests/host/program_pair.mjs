@@ -27,7 +27,7 @@ async function verify(device) {
   const capture=draw.replay?await (await fetch('/strip')).json():null;
   const width=capture?640:32,height=capture?480:32;
   const banks={},images=[];
-  let vertices,indices;
+  let vertices,indices,triangle;
   function buffer(data,usage) {
     const b=device.createBuffer({size:data.byteLength,usage:usage|GPUBufferUsage.COPY_DST});
     device.queue.writeBuffer(b,0,data);
@@ -70,8 +70,9 @@ async function verify(device) {
       device.queue.writeTexture({texture},Uint8Array.from(pixel),{},[1,1]);
       images.push({s,image:{texture,lod:0},u:'repeat',v:'repeat',mip:2,min:2,mag:2});
     }
-    vertices=buffer(new Float32Array([[-.8,-.8],[.8,-.8],[0,.8]].flatMap(([x,y])=>
-      [x,y,.5, 0,0,1, 0,1,0,1, .5,.5, 1,0,0, 0,1,0])),GPUBufferUsage.VERTEX);
+    triangle=new Float32Array([[-.8,-.8],[.8,-.8],[0,.8]].flatMap(([x,y])=>
+      [x,y,.5, 0,0,1, 0,1,0,1, .5,.5, 1,0,0, 0,1,0]));
+    vertices=buffer(triangle,GPUBufferUsage.VERTEX);
     // Include opposite winding with a degenerate join so only one face passes culling.
     indices=buffer(new Uint16Array([0,1,2,2,1,0]),GPUBufferUsage.INDEX);
   }
@@ -79,7 +80,7 @@ async function verify(device) {
     usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});
   const depth=device.createTexture({size:[width,height],format:'depth24plus-stencil8',
     usage:GPUTextureUsage.RENDER_ATTACHMENT});
-  const output=device.createBuffer({size:capture?width*height*4:3328,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+  const output=device.createBuffer({size:capture?width*height*4:3584,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
   const clear=device.createCommandEncoder();
   const pass=clear.beginRenderPass({colorAttachments:[{view:color.createView(),loadOp:'clear',
     clearValue:capture?[18/255,27/255,27/255,0]:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),
@@ -141,6 +142,32 @@ async function verify(device) {
       await list.ready;
       if (submit()!==0 || submit()!==0) throw Error('list pipeline reuse failed');
       sample(1024);
+      // Split positions from the other attributes. Keep holes in the D3D
+      // stream numbers and pad each buffer with a different start offset.
+      const position=new Float32Array(2+3*3),other=new Float32Array(1+3*15);
+      for (let i=0;i<3;i++) {
+        position.set(triangle.subarray(i*18,i*18+3),2+i*3);
+        other.set(triangle.subarray(i*18+3,i*18+18),1+i*15);
+      }
+      packet.elements=draw.elements.map(([,offset,...rest])=>
+        offset===0?[6,0,...rest]:[2,offset-12,...rest]);
+      packet.streams=[
+        {slot:2,stride:60,offset:4,vertices:{buffer:buffer(other,GPUBufferUsage.VERTEX)}},
+        {slot:6,stride:12,offset:8,vertices:{buffer:buffer(position,GPUBufferUsage.VERTEX)}}
+      ];
+      const split=submit();
+      if (split.pending!=='io') throw Error('missing multi-stream pipeline');
+      await split.ready;
+      const clearSplit=device.createCommandEncoder();
+      clearSplit.beginRenderPass({colorAttachments:[{view:target.rtv,loadOp:'clear',
+        clearValue:[0,0,1,1],storeOp:'store'}]}).end();
+      device.queue.submit([clearSplit.finish()]);
+      const splitResult=submit();
+      if (splitResult!==0) throw Error(splitResult.pending);
+      sample(3328);
+      packet.elements=draw.elements;
+      delete packet.streams;
+      if (submit()!==0) throw Error('original single stream lost');
       const base=device.createCommandEncoder();
       base.beginRenderPass({colorAttachments:[{view:target.rtv,loadOp:'clear',
         clearValue:[0,0,1,1],storeOp:'store'}]}).end();
@@ -253,6 +280,7 @@ async function verify(device) {
     outside:pixels.getUint32(256,true).toString(16),modules:compiler.stats().modules,
     alphaRejected:pixels.getUint32(512,true).toString(16),fartherPassed:pixels.getUint32(768,true).toString(16),
     listCenter:pixels.getUint32(1024,true).toString(16),
+    splitCenter:pixels.getUint32(3328,true).toString(16),
     additive:pixels.getUint32(1280,true).toString(16),
     cubeSwitch:images.some(t=>t.s.index===0)?[2304,2560,2816,3072].map(o=>pixels.getUint32(o,true).toString(16)):null,
     biased:images.some(t=>t.s.index===0)?[1792,2048].map(o=>pixels.getUint32(o,true).toString(16)):null,

@@ -67,7 +67,7 @@ def check(image,chrome,report,replay=False,next_pair=False):
     if replay:
         require(result['primitives']==109 and 0<result['changedPixels']<640*480,body)
     else:
-        require(result['center']==result['listCenter']==result['fartherPassed']=='ffff0000' and
+        require(result['center']==result['splitCenter']==result['listCenter']==result['fartherPassed']=='ffff0000' and
                 result['outside']==result['alphaRejected']==result['unequal']=='ff0000ff' and result['additive']=='ffff00ff',body)
         if not next_pair:
             require(result['biased']==['ff0000ff','ffff0000'] and result['cubeSwitch']==result['biased']*2,body)
