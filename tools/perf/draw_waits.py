@@ -19,18 +19,19 @@ def instrument(routes):
         for old,new in changes:
             require(code.count(old)==1,'missing pipeline probe marker '+old)
             code=code.replace(old,new)
-        data=("import {waits} from '"+path+"';\n"+code).encode()
+        require('drawWaitProbe' not in read().decode(),'draw wait binding collision')
+        data=("import {waits as drawWaitProbe} from '"+path+"';\n"+code).encode()
         routes[name]=(mime,lambda:data)
 
     for kind in ('fixed','programmable'):
         fields=',row.fields' if kind=='programmable' else ''
         edit('/web/gpu/'+kind+'.mjs',[
             ('if (!row.pipeline) return {pending:\'io\',ready:row.ready};',
-             "if (!row.pipeline) return {pending:'io',ready:waits.observe('"+kind+"',row.ready"+fields+")};")])
+             "if (!row.pipeline) return {pending:'io',ready:drawWaitProbe.observe('"+kind+"',row.ready"+fields+")};")])
     edit('/tests/host/exterior_soak.mjs',[
-        ('await checkpoint(sample());','await checkpoint(sample()); waits.start();'),
-        ('    frame++;','    frame++; waits.present(frame);'),
-        ('yieldMs:parked});','yieldMs:parked,links:waits.take()});')])
+        ('await checkpoint(sample());','await checkpoint(sample()); drawWaitProbe.start();'),
+        ('    frame++;','    frame++; drawWaitProbe.present(frame);'),
+        ('yieldMs:parked});','yieldMs:parked,links:drawWaitProbe.take()});')])
     return routes
 
 

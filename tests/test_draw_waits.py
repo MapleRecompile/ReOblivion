@@ -10,9 +10,13 @@ class DrawWaits(unittest.TestCase):
                '/web/gpu/fixed.mjs','/web/gpu/programmable.mjs')
         routes={name:('text/javascript',(ROOT/name[1:]).read_bytes) for name in paths}
         poll_soak_routes(instrument(routes))
-        self.assertIn(b'waits.take()',routes[paths[0]][1]())
+        code=routes[paths[0]][1]()
+        self.assertIn(b'waits=0',code)
+        self.assertIn(b'import {waits as drawWaitProbe}',code)
+        self.assertIn(b'drawWaitProbe.take()',code)
+        self.assertIn(b'drawWaitProbe.start()',code)
         for path in paths[2:]:
-            self.assertEqual(routes[path][1]().count(b'waits.observe('),1)
+            self.assertEqual(routes[path][1]().count(b'drawWaitProbe.observe('),1)
         with self.assertRaises(ValueError):
             instrument(routes)
         row=dict(frame=2,kind='programmable',us=8000,vertex=3,pixel=7,decl=4,repeat=False)
