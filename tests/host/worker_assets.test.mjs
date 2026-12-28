@@ -63,3 +63,42 @@ test('closing the mount explicitly accounts for cancellations separately',async(
   const {requests,responses,errors,cancelled,pending}=source.stats().ioWorker;
   assert.deepEqual([requests,responses,errors,cancelled,pending],[1,0,0,1,0]);
 });
+
+test('an unaligned 128 KiB read overlaps exactly three demanded pages and joins a second reader',async()=>{
+  const sent=[],port={postMessage:m=>sent.push(m),terminate(){}};
+  const page=65536,source=workerAssets([{path:'Data/test',bytes:page*5}],undefined,undefined,3,()=>port,3);
+  const first=source.readAt('Data/test',page*2-1,page*2);
+  const second=source.readAt('Data/test',page*2,1);
+  assert.deepEqual(sent.slice(1).map(m=>m.url),['/asset/0/1','/asset/0/2','/asset/0/3']);
+  for(const id of [2,3,1]) port.onmessage({data:{id,page:new Uint8Array(page).fill(id)}});
+  const data=await first;
+  assert.equal((await second)[0],2);
+  assert.deepEqual([data.length,data[0],data[1],data[page],data[page+1],data.at(-1)],[2*page,1,2,2,3,3]);
+  assert.equal(source.stats().received,3*page);
+  assert.equal(source.stats().ioWorker.peak,3);
+  assert.equal(source.stats().hits,1);
+  source.close();
+});
+
+test('a bad middle page fails the whole read and only that page needs retrying',async()=>{
+  const sent=[],port={postMessage:m=>sent.push(m),terminate(){}};
+  const page=65536,source=workerAssets([{path:'a',bytes:page*3+5}],undefined,undefined,4,()=>port,3);
+  const read=()=>source.readAt('a',0,page*3+5);
+  const job=read();
+  assert.equal(sent.length,4);
+  port.onmessage({data:{id:2,error:'HTTP 500'}});
+  for (const id of [1,3]) port.onmessage({data:{id,page:new Uint8Array(page)}});
+  await assert.rejects(job,/HTTP 500/);
+  const retry=read();
+  assert.equal(sent.length,5);
+  assert.equal(sent[4].url,'/asset/0/1');
+  port.onmessage({data:{id:4,page:new Uint8Array(page)}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sent[5].bytes,5);
+  port.onmessage({data:{id:5,page:new Uint8Array(5).fill(9)}});
+  assert.equal((await retry).at(-1),9);
+  assert.equal(source.stats().ioWorker.pending,0);
+  assert.equal(source.stats().ioWorker.errors,1);
+  assert.equal(source.stats().ioWorker.peak,3);
+  source.close();
+});

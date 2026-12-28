@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setImmediate as flush} from 'node:timers/promises';
-import {pacedAssets} from '../../web/play-pacing.mjs';
+import {assets} from '../../web/play-assets.mjs';
+import {pacedAssets,pacedReader} from '../../web/play-pacing.mjs';
 import {ioMetrics} from '../../tools/perf/metrics.mjs';
 
 const page=65536,version='c'.repeat(64),path='Data/Oblivion - Meshes.bsa';
@@ -169,4 +170,27 @@ test('sustained mixed-file demand obeys every balanced start window without spec
     const credit=pace.rate*(starts[j]-starts[i])/1000;
     assert.ok((j-i+1)*page<=credit+page);
   }
+});
+
+test('three-page demand keeps audio priority and does not bypass the shared budget',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:0});
+  const starts=[];
+  const reader=pacedReader(async url=>{
+    starts.push([Date.now(),url.slice(-3)]);
+    return body(page,Number(url.at(-1)));
+  },version,{profile:'economy',clock:Date.now});
+  const source=assets(files,fetch,8,version,{...reader,windowPages:3});
+  const read=source.readAt(path,page-1,2*page);
+  const music=source.readAt(files[1].path,0,1);
+  await flush();
+  for(let i=0;i<3;i++) {
+    t.mock.timers.tick(125);
+    await flush();
+  }
+  await music;
+  const data=await read;
+  assert.deepEqual([data[0],data[1],data.at(-1)],[0,1,2]);
+  assert.deepEqual(starts,[[0,'0/0'],[125,'1/0'],[250,'0/1'],[375,'0/2']]);
+  assert.equal(source.stats().pace.requestPeak100ms,page);
+  assert.equal(source.stats().pace.requested,4*page);
 });

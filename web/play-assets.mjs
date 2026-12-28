@@ -4,6 +4,8 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
   const base=version?'/asset/'+version+'/':'/asset/';
   if (!Number.isSafeInteger(capacity) || capacity<1) throw RangeError('invalid page cache capacity');
   const ids=new Map(files.map((row,i)=>[row.path,i])),cache=new Map(),pending=new Map();
+  const width=reader?.windowPages??1;
+  if (![1,3].includes(width)) throw RangeError('invalid asset read window');
   let received=0,hits=0;
   async function load(key,id,index) {
     const bytes=Math.min(65536,files[id].bytes-index*65536);
@@ -54,11 +56,22 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
         offset+size>files[id].bytes) throw RangeError('invalid asset range');
     const out=new Uint8Array(size);
     for (let done=0;done<size;) {
-      const pos=offset+done,data=await page(id,Math.floor(pos/65536));
-      const start=pos%65536,n=Math.min(size-done,data.length-start);
-      if (n<=0) throw Error('invalid asset range');
-      out.set(data.subarray(start,start+n),done);
-      done+=n;
+      const pos=offset+done,index=Math.floor(pos/65536);
+      // A 128 KiB guest read can straddle three pages. Only overlap pages
+      // already requested by this read, leaving pacing and priority to the reader.
+      let pages;
+      if (width>1 && size-done>65536-pos%65536) {
+        const count=Math.min(width,Math.ceil((pos%65536+size-done)/65536));
+        pages=await Promise.all(Array.from({length:count},(_,i)=>page(id,index+i)));
+      }
+      const count=pages?.length??1;
+      for (let i=0;i<count;i++) {
+        const data=pages?pages[i]:await page(id,index);
+        const start=(offset+done)%65536,n=Math.min(size-done,data.length-start);
+        if (n<=0) throw Error('invalid asset range');
+        out.set(data.subarray(start,start+n),done);
+        done+=n;
+      }
     }
     return out;
   }};

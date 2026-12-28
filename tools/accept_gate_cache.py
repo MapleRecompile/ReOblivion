@@ -83,7 +83,7 @@ def check_worker(assets,enabled):
                 worker['responses']==worker['requests']>0,'page worker transfer mismatch')
 
 
-def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None):
+def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None,io_window=None):
     wasm=(walk or ROOT/'build/post')/'oblivion.wasm'
     sha=digest(wasm)
     manifest=json.loads((wasm.parent/'objects.json').read_bytes())
@@ -132,6 +132,8 @@ def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None):
         if io_worker is not None:
             profile=json.loads(routes['/profile'][1]())
             profile['ioWorker']=io_worker
+            if io_window:
+                profile['ioWindow']=io_window
             routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
             for name in ['worker-assets','page-worker','play-pacing','r2/transport','r2/pacing']:
                 path='web/'+name+'.mjs'
@@ -170,12 +172,19 @@ if __name__=='__main__':
     parser.add_argument('--report',action='store_true')
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--pace',choices=['economy','balanced','fast'],help='limit the rate of asset page requests')
+    mode.add_argument('--compare-window',action='store_true',help='compare serial and bounded worker reads')
     mode.add_argument('--compare-io',action='store_true',help='move cache misses to a dedicated worker')
     mode.add_argument('--io-first',action='store_true',help='repeat the worker comparison with the second worker first')
     mode.add_argument('--compare-walk',type=Path,metavar='DIR',help='compare build/post with a matching walk build')
     args=parser.parse_args()
     config=Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm
-    if args.compare_io or args.io_first:
+    if args.compare_window:
+        modules={}
+        result={f'pages{n}':pair(*config,modules=modules,io_worker=True,io_window=n) for n in (1,3)}
+        require(result['pages1']['wasmSha256']==result['pages3']['wasmSha256'],'build changed during comparison')
+        if args.report:
+            (REPORT/'exterior-page-window-local.json').write_text(json.dumps(result,indent=2)+'\n')
+    elif args.compare_io or args.io_first:
         modules={}
         result={}
         for enabled in (args.io_first,not args.io_first):

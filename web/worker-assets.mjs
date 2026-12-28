@@ -3,10 +3,11 @@ import {assets} from './play-assets.mjs';
 // The engine owns cache hits and coalesces misses. Only a 64 KiB miss
 // crosses the boundary, using a transferred buffer instead of a clone.
 export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
-    new Worker(new URL('./page-worker.mjs',import.meta.url),{type:'module',name:'ReOblivion pages'})) {
+    new Worker(new URL('./page-worker.mjs',import.meta.url),{type:'module',name:'ReOblivion pages'}),windowPages=1) {
   const pending=new Map();
   let serial=0,peak=0,pace,failed,responses=0,transferred=0,errors=0,cancelled=0;
   const reader={
+    windowPages,
     readPage(url,bytes,path) {
       if (failed) return Promise.reject(failed);
       const id=++serial;
