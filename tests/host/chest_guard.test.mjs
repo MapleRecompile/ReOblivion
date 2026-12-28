@@ -20,7 +20,8 @@ function fixture() {
   coord(a+48,100);
   const state={x:0,y:0,z:0,yaw:0,pitch:0.18,cg:30,mq:82,menus:[1004],main,cursor:[320,298]};
   const input=[],record={},rt={guest,view,receiveInput:e=>input.push(e)};
-  return {step:n=>guardChest(rt,n,state,record,[a,b],()=>{}),record,state,input,put,coord,guest,a};
+  const movement=[];
+  return {step:n=>guardChest(rt,n,state,record,[a,b],down=>movement.push(down)),movement,record,state,input,put,coord,guest,a};
 }
 
 test('only a nearby living survivor is attacked and the mouse is always released',()=>{
@@ -64,4 +65,43 @@ test('guard dismisses only a newly earned resource tutorial with a verified call
     assert.equal(notice.closed,1928);
     assert.ok(notice.payloadMatches);
   }
+});
+
+test('guard can close on the ranged survivor and return before sampling without attacking the corpse',()=>{
+  const {coord,step,a,put,input,movement,state,record}=fixture();
+  coord(a+48,369);
+  step(1440);
+  assert.equal(movement.at(-1),true);
+  assert.equal(input.length,0);
+  state.y=270;
+  step(1500);
+  assert.equal(movement.at(-1),false);
+  assert.equal(input.at(-1).type,'mousedown');
+  put(a+0xb0,1);
+  step(1504);
+  assert.equal(input.at(-1).type,'mouseup');
+  put(a+0xb0,2);
+  state.yaw=Math.PI;
+  step(1506);
+  assert.equal(movement.at(-1),true);
+  state.y=6;
+  step(1590);
+  assert.equal(movement.at(-1),false);
+  assert.equal(record.guard.attacks.length,1);
+});
+
+test('guard refuses an off-shelf pursuit and releases forward input at the sample boundary',()=>{
+  const {coord,step,a,movement}=fixture();
+  coord(a+48,500);
+  step(1500);
+  assert.equal(movement.at(-1),false);
+  coord(a+48,300);
+  coord(a+52,-120);
+  step(1503);
+  assert.equal(movement.at(-1),false);
+  coord(a+52,0);
+  step(1506);
+  assert.equal(movement.at(-1),true);
+  step(2090);
+  assert.equal(movement.at(-1),false);
 });

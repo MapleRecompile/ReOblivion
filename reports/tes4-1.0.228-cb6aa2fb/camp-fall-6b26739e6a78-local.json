@@ -1,0 +1,300 @@
+{
+  "mode": "Node, continuous 1.0.228, simulated display, failed route before lower ramp support",
+  "wasmSha256": "6b26739e6a78e9bda6b7ba5a9c44dccd13aaf67f2b64afdc03a2d3091c461e67",
+  "passed": false,
+  "reason": "no Subterrane door activation",
+  "last": {
+    "reason": "player route collected",
+    "pc": "0xce0db0",
+    "site": "0x6d22e0",
+    "symbol": "@com!IDirect3DDevice9#17.Present",
+    "sceneSwaps": 35214,
+    "section": "camp",
+    "lastChange": {
+      "n": 2987,
+      "id": "0x380bd",
+      "mq": 82,
+      "cg": 30,
+      "playerState": 0,
+      "kills": 18,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1024,
+        1046
+      ],
+      "dead": [
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "campPosition": [
+      4625.5,
+      4450.2,
+      -716.4
+    ],
+    "potionCounts": [
+      [
+        100,
+        3
+      ],
+      [
+        220,
+        2
+      ],
+      [
+        268,
+        1
+      ]
+    ],
+    "tutorials": [
+      36,
+      73
+    ],
+    "waypoints": 21,
+    "lastNode": 271,
+    "lastAttack": 2931
+  },
+  "healing": {
+    "form": "0x00009310",
+    "keys": [
+      [
+        110,
+        "Tab"
+      ],
+      [
+        312,
+        "Tab"
+      ]
+    ],
+    "scrolls": 7,
+    "counts": [
+      [
+        100,
+        3
+      ],
+      [
+        220,
+        2
+      ],
+      [
+        268,
+        1
+      ]
+    ],
+    "clicks": [
+      216,
+      264
+    ],
+    "hud": 334
+  },
+  "drinking": [
+    {
+      "n": 219,
+      "frames": 16146,
+      "endedAt": 239,
+      "naturalEnd": true
+    },
+    {
+      "n": 267,
+      "frames": 16040,
+      "endedAt": 288,
+      "naturalEnd": true
+    }
+  ],
+  "combat": {
+    "fallen": [
+      {
+        "ref": "0x0003B543",
+        "firstInput": 660,
+        "dying": 967,
+        "dead": 998,
+        "sound": {
+          "n": 966,
+          "frames": 43903,
+          "endedAt": 981,
+          "naturalEnd": true
+        }
+      },
+      {
+        "ref": "0x0003B52F",
+        "firstInput": 1242,
+        "dying": 1566,
+        "dead": 1617,
+        "sound": {
+          "n": 1565,
+          "frames": 43903,
+          "endedAt": 1595,
+          "naturalEnd": true
+        }
+      },
+      {
+        "ref": "0x0003B52E",
+        "firstInput": 2004,
+        "dying": 2941,
+        "dead": 2987,
+        "sound": {
+          "n": 2940,
+          "frames": 50127,
+          "endedAt": 2963,
+          "naturalEnd": true
+        }
+      },
+      {
+        "ref": "0x0003B541",
+        "firstInput": 1215,
+        "dying": 1401,
+        "dead": 1435,
+        "sound": {
+          "n": 1400,
+          "frames": 43903,
+          "endedAt": 1417,
+          "naturalEnd": true
+        }
+      }
+    ],
+    "killDelta": 4,
+    "attacks": 43,
+    "casts": 8,
+    "castPolls": 24,
+    "spellSounds": [
+      {
+        "n": 660,
+        "frames": 142450,
+        "mutedAtStart": true,
+        "firstNonMuted": null,
+        "endedAt": 713,
+        "naturalEnd": true
+      },
+      {
+        "n": 729,
+        "frames": 142450,
+        "endedAt": 782,
+        "naturalEnd": true
+      },
+      {
+        "n": 1215,
+        "frames": 142450,
+        "endedAt": 1275,
+        "naturalEnd": true
+      },
+      {
+        "n": 2004,
+        "frames": 142450,
+        "guestStop": 2048,
+        "remainingFrames": 20179,
+        "naturalEnd": false
+      },
+      {
+        "n": 2073,
+        "frames": 142450,
+        "guestStop": 2109,
+        "remainingFrames": 60470,
+        "naturalEnd": false
+      },
+      {
+        "n": 2139,
+        "frames": 142450,
+        "guestStop": 2152,
+        "remainingFrames": 68565,
+        "naturalEnd": false
+      },
+      {
+        "n": 2205,
+        "frames": 142450,
+        "guestStop": 2330,
+        "remainingFrames": 35597,
+        "naturalEnd": false,
+        "pausedAt": 2222,
+        "resumedAt": 2296,
+        "resumeOffset": 43388
+      }
+    ],
+    "tutorials": [
+      {
+        "stage": 36,
+        "opened": 112,
+        "clicked": 132,
+        "closed": 148
+      },
+      {
+        "stage": 73,
+        "opened": 2222,
+        "clicked": 2282,
+        "closed": 2296
+      }
+    ]
+  },
+  "ledge": {
+    "n": 1992,
+    "node": 271,
+    "x": 5780.64990234375,
+    "y": 3985.233642578125,
+    "z": -450.0998840332031
+  },
+  "fall": [
+    {
+      "n": 2800,
+      "position": [
+        4708.6,
+        4843.09,
+        -439.6
+      ]
+    },
+    {
+      "n": 2840,
+      "position": [
+        4597.44,
+        4678.63,
+        -456.7
+      ]
+    },
+    {
+      "n": 2880,
+      "position": [
+        4514.14,
+        4465.01,
+        -549.35
+      ]
+    },
+    {
+      "n": 2920,
+      "position": [
+        4507.54,
+        4416.45,
+        -657.45
+      ]
+    },
+    {
+      "n": 2960,
+      "position": [
+        4525.34,
+        4426.53,
+        -661.77
+      ]
+    },
+    {
+      "n": 3000,
+      "position": [
+        4564.56,
+        4432.72,
+        -681.18
+      ]
+    },
+    {
+      "n": 3040,
+      "position": [
+        4590.87,
+        4439.7,
+        -696.26
+      ]
+    }
+  ]
+}

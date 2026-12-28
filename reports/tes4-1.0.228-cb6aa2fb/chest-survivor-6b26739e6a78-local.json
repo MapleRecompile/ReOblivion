@@ -1,0 +1,80 @@
+{
+  "mode": "Node, continuous 1.0.228, simulated display, failed route before ranged survivor pursuit",
+  "wasmSha256": "6b26739e6a78e9bda6b7ba5a9c44dccd13aaf67f2b64afdc03a2d3091c461e67",
+  "passed": false,
+  "reason": "one ranged runner survived after Take All",
+  "last": {
+    "reason": "incomplete live chest transfer",
+    "pc": "0xce0db0",
+    "site": "0x6d22e0",
+    "sceneSwaps": 26553,
+    "section": "fire",
+    "lastChange": {
+      "n": 2250,
+      "id": "0x380bd",
+      "mq": 82,
+      "cg": 30,
+      "dead": 0
+    },
+    "runners": [
+      0,
+      2
+    ],
+    "rolling": 2,
+    "chest": {
+      "down": 1371,
+      "opened": 1372,
+      "click": 1392,
+      "closed": 1440,
+      "lastChange": 1440,
+      "remaining": 0,
+      "carried": 3,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1024,
+        1046
+      ],
+      "samples": 3
+    },
+    "attacks": 0,
+    "tutorials": [],
+    "waypoints": 14,
+    "lastNode": 79
+  },
+  "flight": [
+    {
+      "n": 1440,
+      "runner": [
+        4866,
+        1290,
+        -456
+      ],
+      "player": [
+        4533.48,
+        1426.53,
+        -482.95
+      ],
+      "distance": 360.47
+    },
+    {
+      "n": 2250,
+      "runner": [
+        4875,
+        1384,
+        -485
+      ],
+      "player": [
+        4324.02,
+        1418.29,
+        -484.8
+      ],
+      "distance": 552.05
+    }
+  ]
+}
