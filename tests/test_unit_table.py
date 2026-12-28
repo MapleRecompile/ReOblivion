@@ -79,6 +79,13 @@ uint32_t run(uint32_t budget) {
                 self.assertNotEqual((source/'driver.cpp').stat().st_ino,(dest/'driver.cpp').stat().st_ino)
                 self.assertEqual((source/'regions.cpp').stat().st_ino,(dest/'regions.cpp').stat().st_ino)
 
+            dest=Path(tmp)/'standalone'
+            pair(source,dest,'packed',single=True)
+            self.assertEqual(snapshot(dest)['exports'],['run'])
+            self.assertNotIn('run_prefix',(dest/'driver.cpp').read_text())
+            self.assertEqual((dest/'driver.cpp').read_text().count('route(&cpu,target,budget,previous)'),1)
+            self.assertEqual(snapshot(source),m)
+
     def test_invalid(self):
         for keys in ([],[10,9],[10,10],[1<<32],[-1]):
             with self.assertRaises(ValueError):

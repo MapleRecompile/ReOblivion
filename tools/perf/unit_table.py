@@ -100,7 +100,7 @@ def audit(hot,keys,last):
         require(not hit or compact & (1<<(12+((pc>>6)&7))),'missing hot slice')
 
 
-def pair(source,dest,mode,verify=False):
+def pair(source,dest,mode,verify=False,single=False):
     m=snapshot(source)
     require(m.get('regionIndex')=='u16-driver' and 'regionOwners' not in m and
             'run_prefix' not in m['exports'] and m.get('dispatch')=='pages-4k','expected a wide unpaired source')
@@ -116,14 +116,16 @@ def pair(source,dest,mode,verify=False):
     code=kernel(raw)
     old='((target >= 0x401000u && target < 0x975000u) && region(&cpu,target,budget,previous)) || dispatch(&cpu, target)'
     require(code.count(old)==1 and min(pcs)>=0x401000 and max(pcs)<0x975000,'unexpected driver kernel')
-    trial=code.replace('uint32_t run(', 'uint32_t run_prefix(').replace(old,'route(&cpu,target,budget,previous)')
-    driver=raw.replace('extern "C" {',routers(pcs,keys,last,mode)+'extern "C" {').replace(code,code+trial)
+    trial=code.replace(old,'route(&cpu,target,budget,previous)')
+    if not single:
+        trial=code+trial.replace('uint32_t run(', 'uint32_t run_prefix(')
+        m['exports'].append('run_prefix')
+    driver=raw.replace('extern "C" {',routers(pcs,keys,last,mode)+'extern "C" {').replace(code,trial)
     # Immutable units are shared read-only. Never link either file rewritten here.
     shutil.copytree(source,dest,copy_function=os.link,
                     ignore=lambda root,names: ['driver.cpp','manifest.json'] if Path(root)==source else [])
     with (dest/'driver.cpp').open('x') as f:
         f.write(driver)
-    m['exports'].append('run_prefix')
     m['files']['driver.cpp']=sha(dest/'driver.cpp')
     m['generator']['tools/perf/unit_table.py']=sha(Path(__file__))
     with (dest/'manifest.json').open('x') as f:
@@ -137,11 +139,12 @@ if __name__=='__main__':
     cli.add_argument('--mode',choices=['packed','exact'],required=True)
     cli.add_argument('--cache',type=Path)
     cli.add_argument('--audit',action='store_true')
+    cli.add_argument('--single',action='store_true',help='build a normal run entry without the A/B wrapper')
     args=cli.parse_args()
     require(not args.output.exists() and not args.output.is_symlink() and
             not args.output.resolve().is_relative_to(args.source.resolve()),'provide fresh output')
     args.output.parent.mkdir(exist_ok=True,parents=True)
     with TemporaryDirectory(dir=args.output.parent) as work:
         dest=Path(work)/'source'
-        pair(args.source,dest,args.mode,args.audit)
+        pair(args.source,dest,args.mode,args.audit,args.single)
         print(build(dest,args.output,1,args.cache)['wasm']['sha256'])

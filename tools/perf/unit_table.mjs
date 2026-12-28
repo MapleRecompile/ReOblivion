@@ -1,18 +1,34 @@
 // Use deterministic, dispersed single-block RETs. Every entry runs the
-// original function in both variants, so V8 warms shared code only once.
+// original function. Supply a baseline directory for standalone modules.
 import {readFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 
-const [directory,source,order='AB']=process.argv.slice(2);
+const [directory,source,order='AB',baseline]=process.argv.slice(2);
 assert.ok(['AB','BA'].includes(order));
-const binary=await readFile(join(directory,'oblivion.wasm'));
-const hash=createHash('sha256').update(binary).digest('hex');
-assert.equal(hash,JSON.parse(await readFile(join(directory,'objects.json'))).wasm.sha256);
-const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
-w.initialize_sections();
-w.bind_imports();
+const sp=0x9000000,count=65536;
+async function load(dir) {
+  const binary=await readFile(join(dir,'oblivion.wasm'));
+  const hash=createHash('sha256').update(binary).digest('hex');
+  assert.equal(hash,JSON.parse(await readFile(join(dir,'objects.json'))).wasm.sha256);
+  const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
+  w.initialize_sections();
+  w.bind_imports();
+  const stack=new Uint32Array(w.memory.buffer,w.guest()+sp,count);
+  const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
+  const regs=new Uint32Array(cpu.buffer,cpu.byteOffset,9);
+  return {w,hash,stack,cpu,regs};
+}
+const trial=await load(directory);
+const reference=baseline?await load(baseline):trial;
+if (baseline) {
+  assert.deepEqual(Object.keys(trial.w).sort(),Object.keys(reference.w).sort());
+  assert.equal(trial.w.run_prefix,undefined);
+}
+const {hash,stack}=trial;
+const versions={A:reference,B:trial};
+const calls={A:reference.w.run,B:baseline?trial.w.run:trial.w.run_prefix};
 const pcs=new Set(JSON.parse(await readFile(join(source,'manifest.json'))).sceneRegions.map(Number));
 const groups=new Set([...pcs].map(pc=>pc>>>9));
 const hot=[],hole=[],cold=[];
@@ -34,37 +50,34 @@ function shuffle(list) {
     [list[i],list[j]]=[list[j],list[i]];
   }
 }
-const sp=0x9000000,count=65536;
-const stack=new Uint32Array(w.memory.buffer,w.guest()+sp,count);
-const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
-const regs=new Uint32Array(cpu.buffer,cpu.byteOffset,9);
-const calls={A:w.run,B:w.run_prefix};
 const results={};
 for(const [key,list] of Object.entries({hot,hole,cold})) {
   shuffle(list);
   const n=list.length;
   assert.ok(n<count);
   for(let i=0;i<count;i++) stack[i]=list[(i+1)%n];
-  function begin() {
+  if (baseline) reference.stack.set(stack);
+  function begin({w,regs}) {
     w.enter(list[0]);
     regs[4]=sp;
   }
-  begin();
+  begin(reference);
   const saved=[];
   for(let i=0;i<n;i++) {
     assert.equal(calls.A(1),0);
-    assert.equal(w.last(),list[i]);
-    saved.push(cpu.slice());
+    assert.equal(reference.w.last(),list[i]);
+    saved.push(reference.cpu.slice());
   }
-  begin();
+  begin(trial);
   for(let i=0;i<n;i++) {
     assert.equal(calls.B(1),0);
-    assert.equal(w.last(),list[i]);
-    assert.deepEqual(cpu,saved[i]);
+    assert.equal(trial.w.last(),list[i]);
+    assert.deepEqual(trial.cpu,saved[i]);
   }
   const times={A:[],B:[]};
   for(let i=-6;i<21;i++) for(const label of i%2?order:[...order].reverse()) {
-    begin();
+    const {w,regs}=versions[label];
+    begin(versions[label]);
     const start=performance.now();
     const status=calls[label](count);
     const ms=performance.now()-start;
@@ -76,4 +89,4 @@ for(const [key,list] of Object.entries({hot,hole,cold})) {
   results[key]={pcs:n,zones:new Set(list.map(pc=>pc>>>9)).size,
     ms:['A','B'].map(k=>+times[k].sort((a,b)=>a-b)[10].toFixed(6))};
 }
-console.log(JSON.stringify({hash,order,count,results}));
+console.log(JSON.stringify({hash,baseline:baseline?reference.hash:undefined,order,count,results}));

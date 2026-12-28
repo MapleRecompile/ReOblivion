@@ -95,3 +95,51 @@ for mode in exact packed; do
   done
 done
 ```
+
+## 正常单入口的独立复验
+
+`--single` 只替换 run 中的查找逻辑，保留现有导出。基线
+`6b26739e` 和候选 `71c67ceb` 各有 384 个对象，
+两版仅 driver.cpp.o 摘要不同。两者分别与 build/post 比较时均只有 driver.cpp.o 和
+regions.cpp.o 变化。测试用的 Chrome 进程复用同一份冻结 JS 模块，冷暖启动共用临时
+浏览器目录。每个构建使用独立的临时端口与目录。
+
+复测命令如下。需要与上节相同的环境变量和 723 区快照。
+
+```sh
+base=build/fps-wide/candidate
+src=build/fps-wide/source
+trial=build/unit-single
+.venv/bin/python -m tools.perf.unit_table "$src" "$trial" --mode packed --single --audit --cache build/obj-cache
+node tests/post_window.mjs "$trial"
+node --test --test-concurrency=1 tests/perf/*.test.mjs
+for tool in walk_loops steady_paths scene_regions scene_loops cluster_paths; do
+  node "tools/perf/$tool.mjs" "$base" "$trial"
+done
+node tools/perf/walk_loops.mjs --prefix "$base" "$trial"
+node tools/perf/steady_wide.mjs "$base" "$trial" "$src" reports/tes4-1.0.228-cb6aa2fb/walk-wide.json
+node tools/perf/unit_table.mjs "$trial" "$src" AB "$base"
+.venv/bin/python -m tools.perf.unit_chrome --baseline "$base" --candidate "$trial" \
+  --from-wasm "$key" --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --output "$trial/chrome.json"
+```
+
+单入口通过 112 项 post-window 夹具、68 项性能 Node 测试、58 项相关 Python
+回归。与原版对照的路径、预算和区间检查共 10032 次，另有 1434 个 RET 单步检查。
+
+[Chrome 159 WebGPU 记录](../reports/tes4-1.0.228-cb6aa2fb/walk-chrome-71c67ceb2d97-local.json)
+的脚本组合摘要为 4b9a6b7a。按测试顺序，每次行走 44 个连续间隔，
+P95 取升序第 42 项。各列耗时为 ms。
+
+| 构建 | 缓存 | 平均 | FPS | P50 | P95 | 最长 | 可编程绘制 | 前进距离 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 6b26739e | 冷 | 47.545 | 21.03 | 46.10 | 55.3 | 59.7 | 29940 | 112.662 |
+| 6b26739e | 暖 | 50.948 | 19.63 | 49.25 | 69.6 | 87.7 | 30200 | 130.116 |
+| 71c67ceb | 冷 | 48.477 | 20.63 | 47.25 | 58.9 | 77.5 | 30097 | 114.772 |
+| 71c67ceb | 暖 | 47.223 | 21.18 | 46.75 | 53.4 | 67.9 | 30091 | 112.946 |
+
+四次均通过场景、读档、绘制、声音、24 次前进轮询和停步检查。
+音乐调度欠载为零，176 个间隔中最快 40.6 ms，均超过 16.67 ms。
+候选冷缓存下慢 0.932 ms，最长帧增加 17.8 ms。暖缓存下快 3.725 ms，
+但前进距离短 13.2%。每种条件仅一轮，测试先后顺序和同机负载也可能影响结果。
+Chrome 未能稳定复现 Node 的改善，继续使用原默认分派。
