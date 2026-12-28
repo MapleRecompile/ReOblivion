@@ -65,3 +65,72 @@ node --test tests/perf/walk_cpu.test.mjs
 .venv/bin/python -m tools.perf.walk_cpu --from-wasm "$key" --source build/fps-wide/source \
   --build build/fps-wide/candidate --output build/walk-cpu.json
 ```
+
+## 冷块精确地址表
+
+[配对结果](../reports/tes4-1.0.228-cb6aa2fb/walk-cold-route.json)使用独立双入口
+`a1620eb6`，原版与实验共用同一份 723 区代码和 381 个单元。唯一变化的对象是
+driver.cpp.o。正常热区查找未命中后，实验驱动按 PC 乘法哈希读取 8192 槽、
+共 64 KiB 的只读表。槽值同时含完整地址和序号，精确匹配后直接调用原 fn 函数。
+空槽、冲突、未选中的入口仍由原页分派器处理。原预算、停点、异常及每个译块的
+代码均不变。未截断短函数，也未并行化来宾逻辑。
+
+生成时对照原 driver 和源码映射摘要，验证每个目标都在源码映射中且不是已选热块。
+占用相同槽时，优先前半训练样本更多的入口，同频选较低地址。
+本机 C++ 测试用标签替代译块，遍历 0x401000 至 0x9dd94b 全部 6146380 个地址，
+确认只有指定的 512 个入口会调用相应目标。另验证零地址和最大地址均回退。
+
+```sh
+src=build/fps-wide/source
+plan=reports/tes4-1.0.228-cb6aa2fb/walk-cpu.json
+out=build/cold-pair
+.venv/bin/python -m unittest tests.test_cold_route tests.test_walk_cpu tests.test_unit_table tests.test_page_dispatch
+.venv/bin/python -m tools.perf.cold_route "$src" "$plan" "$out" --cache build/obj-cache
+node tools/perf/value_budget.mjs "$out" "$src" AB
+node tools/perf/zone_state.mjs "$out" "$src"
+node tools/perf/unit_table.mjs "$out" "$src" AB
+node tests/perf/defer_state.mjs "$out"
+for order in AB BA AB BA AB BA; do node tools/perf/cold_route.mjs "$out" "$plan" "$order"; done
+for order in ABBA BAAB BAAB ABBA; do
+  .venv/bin/python -m tools.perf.paired_walk run --build "$out" --order "$order" \
+    --from-wasm "$key" --output "$out/$order-$RANDOM.json"
+done
+```
+
+### 命中与回退短测
+
+专项测试每轮 2342 次差分，包括 0 至 64 块预算拆分、返回、动态宿主停点、
+非法和未映射地址、两次真实越界陷阱。另通过 964 次预算和动态返回、
+4922 次区内路径、1434 个分散 RET、4096 次状态和故障检查。
+短测计时每批执行 65536 个普通返回，每进程预热 12 批后交替 21 批。
+bench 数组为原版、实验，单位 ms，以下取六进程中位数。
+
+| 人工输入链 | 原版 | 实验 | 较快进程数 |
+|---|---:|---:|---:|
+| 三个寄存器函数 | 1.000 | 0.267 | 6/6 |
+| 两个只读函数 | 0.695 | 0.346 | 6/6 |
+| 五者交错 | 0.528 | 0.296 | 6/6 |
+
+未命中有代价。另一次独立进程短测的 12 个冷区 RET 为 0.521 → 0.564 ms，
+12 个热区空洞为 0.811 → 0.855 ms，不能只按命中样例推算整帧。
+
+### 实际室外回放
+
+原版 B、实验 A。每次 44 个行走间隔，略去仅运行 B 的 4 个及首次交替组的
+4 个，余下 36 个间隔分为 9 组。每组比较两次 A 与两次 B 的均值。
+各轮每版 18 个间隔，P95 取升序第 18 个。原版 → 实验，单位 ms。
+
+| 顺序 | 平均 | P50 | P95 | 实验较快组 |
+|---|---:|---:|---:|---:|
+| ABBA | 55.983 → 53.560 | 55.921 → 51.596 | 64.148 → 68.281 | 8/9 |
+| BAAB | 50.049 → 48.228 | 47.670 → 48.666 | 60.273 → 53.024 | 7/9 |
+| BAAB | 50.477 → 49.495 | 49.763 → 47.584 | 61.099 → 57.385 | 7/9 |
+| ABBA | 51.727 → 50.965 | 50.443 → 49.182 | 58.714 → 71.275 | 8/9 |
+
+四次均通过 24 次前进轮询与停步验证，同机有长时间的 Node 营地回放。
+合并后每版 72 个间隔，均值 52.059 → 50.562 ms，P50 为 51.061 → 49.263 ms，
+P95 为 61.323 → 60.128 ms。入口 4316719 → 4318844，绘制 52137 → 52135。
+36 组中 30 组有改善，组内平均节约中位数 1.395 ms。多去掉一组仍有 26/32
+改善，平均节约 1.439 ms。保留首次交替组，均值 52.930 → 52.061 ms，
+但 P95 为 62.572 → 68.281 ms。两次 ABBA 的最长帧也均变慢。
+这些 Node 结果支持复核单入口的浏览器表现。均未达到 16.67 ms 预算。
