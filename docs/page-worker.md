@@ -54,3 +54,16 @@ chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 独立读取交接 3,853 页和 3,848 页，错误、取消和未完成请求均为 0。四轮音乐均无调度欠载。两轮对照共 352 个室外行走间隔，没有一个达到 60 FPS 预算。双 Worker 在四个配对中只在本组暖启动行走时快 0.08 FPS，无法确认有稳定收益。也没有观察到稳定的启动时间缩短。
 
 绘制命令独立线程的[批传递实验](host-performance.md)仅在 Node 中完成。同步准备的中位值为 0.557 ms/批，活跃常量双缓冲为 0.613 ms/批。加入额外运算后双缓冲仅有两次更快，一次更慢，确认延迟 P95 由 0.984 增至 2.657 ms。暂未接入第三个 Worker。
+
+## 同一次读取内并行取页
+
+原版文件适配器把大读取拆成不超过 128 KiB 的区间。起点没有按 64 KiB 对齐时，一次区间最多涉及三页。试验中的读取 Worker 允许这三页同时等待，仍由一个调度器分配带宽。区间外的页面不会跟着请求。若其中一页失败，整次读取失败，再次读取时已成功的页面可以命中缓存。读页顺序不影响拼接顺序。`readWindow.batches` 记录涉及多页的批次，`overlapped` 仅计实际发起至少两个新请求的批次。
+
+[可复现的定时器测试](../tests/host/play_pacing.test.mjs)模拟每页固定 80 ms 延迟，平衡档，时钟精度 1 ms。读取从偏移 1 开始的 128 KiB。串行请求在第 0、80、160 ms 发出，第 240 ms 完成。三页窗口在第 0、32、64 ms 发出，第 144 ms 完成。两组共需的页面相同，每组传输 192 KiB。另测低速档时，排队的音频先于第二、三页获准发送。模拟不含真实浏览器和网络开销。Chrome 诊断使用两个全新配置，各自冷暖启动一次。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_gate_cache --compare-window --report \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
+```

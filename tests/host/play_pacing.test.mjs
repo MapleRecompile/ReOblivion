@@ -194,3 +194,33 @@ test('three-page demand keeps audio priority and does not bypass the shared budg
   assert.equal(source.stats().pace.requestPeak100ms,page);
   assert.equal(source.stats().pace.requested,4*page);
 });
+
+test('under 80 ms latency a three-page window cuts stalls without reading extra bytes',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:0});
+  async function trial(windowPages) {
+    const at=Date.now(),starts=[];
+    const reader=pacedReader(async url=>{
+      starts.push([Date.now()-at,url.slice(-3)]);
+      await new Promise(resolve=>setTimeout(resolve,80));
+      return body(page,Number(url.at(-1)));
+    },version,{profile:'balanced',clock:Date.now});
+    const source=assets(files,fetch,8,version,{...reader,windowPages});
+    const job=source.readAt(path,1,page*2);
+    await flush();
+    for(let n=0;n<250 && source.receivedBytes()<3*page;n++) {
+      t.mock.timers.tick(1);
+      await flush();
+    }
+    const duration=Date.now()-at;
+    assert.equal(source.receivedBytes(),3*page);
+    const data=await job;
+    assert.deepEqual([data[0],data[page],data.at(-1)],[0,1,2]);
+    const {pace}=source.stats();
+    assert.equal(pace.requested,pace.arrived);
+    assert.equal(pace.arrived,page*3);
+    assert.deepEqual(starts.map(r=>r[1]),['0/0','0/1','0/2']);
+    return {duration,starts:starts.map(r=>r[0])};
+  }
+  assert.deepEqual(await trial(1),{duration:240,starts:[0,80,160]});
+  assert.deepEqual(await trial(3),{duration:144,starts:[0,32,64]});
+});
