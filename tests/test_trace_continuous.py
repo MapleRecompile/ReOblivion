@@ -1,8 +1,52 @@
 import copy
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+
+from tools import trace_continuous as route
 
 from tools.trace_continuous import (before_next_segment,camp_arrival,cell_transition,entry_samples,handoff,
                                     page_demand,patrol_save,route_stop,through,FLAGS,STEPS,includes)
+
+
+class PrivateCapture(unittest.TestCase):
+    def test_recheck_matches_the_build_and_keeps_diagnostics_local(self):
+        with TemporaryDirectory() as work, patch.object(route,'ROOT',Path(work)), \
+                patch.object(route.subprocess,'run') as launch:
+            base=Path(work)/'build/post'
+            base.mkdir(parents=True)
+            (base/'oblivion.wasm').write_bytes(b'fixture')
+            sha=hashlib.sha256(b'fixture').hexdigest()
+            (base/'objects.json').write_text(json.dumps(dict(wasm=dict(sha256=sha))))
+            trace=dict(build=dict(wasmSha256=sha,sceneSwaps=124),stop=dict(reason='unmapped',pc=1234))
+            raw=json.dumps(trace).encode()
+            first=route.keep_trace(raw)
+            second=route.keep_trace(raw)
+            self.assertNotEqual(first,second)
+            self.assertEqual(first.parent,base.parent)
+            self.assertEqual(first.stat().st_mode&0o077,0)
+            with self.assertRaisesRegex(ValueError,'unmapped.*124'):
+                route.check_trace(first)
+            trace['stop']['reason']='player route collected'
+            second.write_text(json.dumps(trace))
+            with patch.object(route,'verify',return_value={'ok':True}) as verify:
+                self.assertEqual(route.check_trace(second,destination='camp'),{'ok':True})
+                verify.assert_called_once_with(trace,False,destination='camp',paths=None)
+            with patch.object(route,'verify',side_effect=ValueError('bad transition')):
+                with self.assertRaisesRegex(ValueError,'bad transition.*124'):
+                    route.check_trace(second)
+            trace['build']['wasmSha256']='0'*64
+            second.write_text(json.dumps(trace))
+            with self.assertRaisesRegex(ValueError,'different Wasm'):
+                route.check_trace(second)
+            (base/'oblivion.wasm').write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError,'stale continuous'):
+                route.check_trace(first)
+            self.assertEqual(first.read_bytes(),raw)
+            launch.assert_not_called()
 
 
 class LivePassage(unittest.TestCase):

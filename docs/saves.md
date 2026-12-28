@@ -931,3 +931,14 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 这两次均未发现新未映射地址。两份记录的 `passed` 均为 `false`，用于复现路线问题。
 
 [后续连续回放](../reports/tes4-1.0.228-cb6aa2fb/camp-limit-6b26739e6a78-local.json)击倒四名哥布林，沿平台返回并经过 34 个路点。原来固定的 8,700 帧耗尽时尚余 194、195、196、199 四个节点，未过门。连续模式的过门分支现允许 12,000 帧，在第 11,900、11,950、12,000 帧核验到达。保留旧报告复核能力，独立 F5 和读档测试仍使用原来的时间表。
+
+### 复查一次长回放
+
+给上面的命令加 `--keep-trace`，可在验收前把 Node 原始结果单独保存到本机 `build/continuous-*.json`，路径打印在标准错误中。默认不保存。修改验收器后，指定同一份 Wasm 和原来的终点，用以下命令复核已有现场，将文件名换成本次记录。进入洞穴及后续区间时仍需设置 `REOBLIVION_IMAGE` 以重建路线。
+
+```sh
+.venv/bin/python -m tools.trace_continuous --dispatch build/fps-wide/candidate \
+    --enter-subterrane --check-trace build/continuous-xxxxxxxx.json
+```
+
+复查先核对构建清单和实际 Wasm 摘要，不启动游戏，不生成验收报告。旧记录只能解释当时的输入与状态。修改运行时或输入脚本后需实跑。原始记录含寄存器、文件与游戏数据，限本机使用，复查完及时删除。

@@ -4,8 +4,9 @@ import json
 import math
 import os
 import subprocess
+import sys
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from tools.analyze.pe import ROOT, REPORT, require
 from tools.trace_ambush import ambush_path,ambush_summary
@@ -465,7 +466,8 @@ def dispatch_hash(directory):
     from tools.trial_routes import compare_objects
     from tools.passage_cache import digest
     trial=json.loads((directory/'objects.json').read_bytes())
-    compare_objects(json.loads((ROOT/'build/post/objects.json').read_bytes()),trial)
+    if directory.resolve()!=(ROOT/'build/post').resolve():
+        compare_objects(json.loads((ROOT/'build/post/objects.json').read_bytes()),trial)
     sha=digest(directory/'oblivion.wasm')
     require(sha==trial['wasm']['sha256'],'stale continuous trial')
     return sha
@@ -548,7 +550,23 @@ def route_stop(trace):
     return summary
 
 
-def run(report=False,dungeon=False,*,destination=None,dispatch=None,progress=False):
+def keep_trace(data):
+    # Raw traces include registers and game data. Keep each attempt private
+    # and separate from the small, checked-in summaries.
+    with NamedTemporaryFile(dir=ROOT/'build',prefix='continuous-',suffix='.json',delete=False) as out:
+        out.write(data)
+    return Path(out.name)
+
+
+def check_trace(path,*,dungeon=False,destination=None,dispatch=None):
+    """Re-evaluate an existing capture without executing guest code or writing reports."""
+    trace=json.loads(path.read_bytes())
+    sha=dispatch_hash(dispatch or ROOT/'build/post')
+    require(trace['build']['wasmSha256']==sha,'trace belongs to a different Wasm build')
+    return verify_capture(trace,dungeon,destination,None)
+
+
+def run(report=False,dungeon=False,*,destination=None,dispatch=None,progress=False,keep=False):
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
     sha=dispatch_hash(dispatch) if dispatch else None
     cmd=['node','tools/trace.mjs',str(dispatch.resolve()) if dispatch else 'build/post','generated/post/initializers/initializers.json',
@@ -570,12 +588,19 @@ def run(report=False,dungeon=False,*,destination=None,dispatch=None,progress=Fal
     with TemporaryDirectory(prefix='reoblivion-continuous-') as work:
         result=subprocess.run(cmd,cwd=ROOT,env=dict(env,REOBLIVION_SAVE_PROBE=work),
                               stdout=subprocess.PIPE,timeout=3000 if paths else 1800)
+    if keep and result.stdout:
+        print(f'Private trace saved to {keep_trace(result.stdout)}',file=sys.stderr)
     trace=json.loads(result.stdout)
     capture_unmapped(trace,False,REPORT if report else None)
+    if trace['stop']['reason']=='player route collected':
+        result.check_returncode()
+    require(not sha or trace['build']['wasmSha256']==sha,'continuous trial changed')
+    return verify_capture(trace,dungeon,destination,paths)
+
+
+def verify_capture(trace,dungeon,destination,paths):
     if trace['stop']['reason']!='player route collected':
         raise ValueError('continuous route stopped '+json.dumps(route_stop(trace),separators=(',',':')))
-    result.check_returncode()
-    require(not sha or trace['build']['wasmSha256']==sha,'continuous trial changed')
     try:
         return verify(trace,dungeon,destination=destination,paths=paths)
     except ValueError as error:
@@ -587,6 +612,9 @@ def run(report=False,dungeon=False,*,destination=None,dispatch=None,progress=Fal
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report',action='store_true')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--keep-trace',action='store_true',help='save private Node output in build/ before validation')
+    mode.add_argument('--check-trace',type=Path,help='validate a saved capture locally without replay or publication')
     parser.add_argument('--dispatch',type=Path,help='compatible directory with a trial dispatcher')
     parser.add_argument('--progress',action='store_true',help='report live input checkpoints on stderr')
     parser.add_argument('--enter-dungeon',action='store_true',help='cross the wall, take the key and enter the next cell')
@@ -594,8 +622,13 @@ if __name__=='__main__':
         parser.add_argument(FLAGS[step],dest=step,action='store_true',help=f'include all steps through {step}')
     args=parser.parse_args()
     destination=next((s for s in reversed(STEPS) if getattr(args,s)),None)
-    result=run(args.report,args.enter_dungeon,destination=destination,dispatch=args.dispatch,
-               progress=args.progress)
+    if args.check_trace:
+        if args.report or args.progress:
+            parser.error('--report and --progress require a live run')
+        result=check_trace(args.check_trace,dungeon=args.enter_dungeon,destination=destination,dispatch=args.dispatch)
+    else:
+        result=run(args.report,args.enter_dungeon,destination=destination,dispatch=args.dispatch,
+                   progress=args.progress,keep=args.keep_trace)
     if args.report:
         name=destination or ('dungeon' if args.enter_dungeon else 'gear')
         if args.dispatch:
