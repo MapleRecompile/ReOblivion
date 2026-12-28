@@ -30,15 +30,16 @@ def fire_path(image,*,push=False):
     return [[i,*map(round,grid[0][i])] for i in ids]
 
 
-def crossing(leg,path,*,push=False,save=False):
+def crossing(leg,path,*,push=False,save=False,loot=False):
+    loot=loot or save
     rows,keys,steps=leg['trail'],leg['keys'],leg['reached']
-    end=2250 if save else 2100 if push else 1050
+    end=2250 if loot else 2100 if push else 1050
     chest=leg.get('chest',{})
-    if save:
+    if loot:
         require(chest.get('opened') and chest.get('closed') and chest['opened']<chest['closed'],
                 'missing health chest interface')
     def visible(row):
-        return row['hud'] or save and chest['opened']<=row['n']<chest['closed']
+        return row['hud'] or loot and chest['opened']<=row['n']<chest['closed']
     require([r['n'] for r in rows]==list(range(100,end+1)) and
             all(number(r['id'])==0x380bd and r['cg']==30 and r['mq']==82 and visible(r)
                 and r['dead']==r['fire']==0 and (push or r['rolling']==0) for r in rows),'interrupted fire detour')
@@ -53,7 +54,7 @@ def crossing(leg,path,*,push=False,save=False):
             all(s['node']==node and 100<=s['n']<end-50 and
                 math.dist(pos[s['n']-100][:2],(x,y))<32 and abs(pos[s['n']-100][2]-z)<65
                 for s,(node,x,y,z) in zip(steps,path[1:])) and
-            all(math.dist(point,(4645,1510,-464))<165 if save else math.dist(point,path[-1][1:])<80
+            all(math.dist(point,(4645,1510,-464))<165 if loot else math.dist(point,path[-1][1:])<80
                 for point in pos[-50:]),'missed fire detour waypoint')
     return dict(reached=steps,walkPolls=leg['polls'],samples=len(rows),fireActivated=False,logsTriggered=bool(rows[-1]['rolling']),
                 minimumSampleDistance=round(min(math.dist(p,FIRE[:3]) for p in pos),2),
@@ -114,8 +115,16 @@ def log_summary(build):
                 effect=effect,completedOneShots=plays,deathVoices=voices)
 
 
-def chest_loops(audio,opened,closed):
+def chest_loops(audio,opened,closed,*,prior_audio=()):
+    # Clocks restart at each leg. Retain only the last active playback
+    # for each DirectSound id without comparing earlier frame numbers.
     playing={}
+    for event in prior_audio:
+        if event['type']=='play':
+            playing[event['id']]=event
+        elif event['type'] in ('stop','dispose','ended'):
+            playing.pop(event['id'],None)
+    carried=dict(playing)
     paused={}
     for event in audio:
         if event['n']>closed:
@@ -139,10 +148,13 @@ def chest_loops(audio,opened,closed):
         if resumed['volume']>-10000 and number(resumed['active'])>0:
             audible+=1
     require(audible,'silent chest ambience')
-    return dict(paused=len(paused),resumed=len(paused),audible=audible)
+    result=dict(paused=len(paused),resumed=len(paused),audible=audible)
+    if carried:
+        result['carried']=sum(carried.get(k) is v for k,v in paused.items())
+    return result
 
 
-def chest_summary(build):
+def chest_summary(build,*,live=False,prior_audio=()):
     from tools.trace_passage import slots, gear_sound
     leg=build['fire']
     chest=leg['chest']
@@ -164,9 +176,14 @@ def chest_summary(build):
             any(r['n']==closed and 1008 not in r['menus'] for r in changes) and
             all((r['source'],r['count'])==((3,before) if r['n']<=click else (0,before+3))
                 for r in changes),'wrong potion counts')
-    save=leg['save']
-    rows=save['samples']
-    require((save['down'],save['up'])==(2105,2107) and [r['n'] for r in rows]==[2105,2150,2250] and
+    if live:
+        require('save' not in leg,'unexpected live chest save')
+        rows=chest['samples']
+    else:
+        save=leg['save']
+        require((save['down'],save['up'])==(2105,2107),'wrong chest save')
+        rows=save['samples']
+    require([r['n'] for r in rows]==[2105,2150,2250] and
             all(r['chest']==dict(rolling=2,destroyed=True,runners=[2,2],source=0,count=before+3)
                 and number(r['id'])==0x380bd and r['mq']==82 and r['cg']==30 and
                 r['kills']==leg['logs']['changes'][-1]['kills'] and
@@ -182,11 +199,13 @@ def chest_summary(build):
     pause=next(e for e in audio if e['type']=='stop' and e['n']==opened)
     elapsed=pause['ms']-play['ms']
     intervals=build['pageReuse']['firstUse']['intervals'][-2250:]
-    return dict(effects=effects,ambience=chest_loops(audio,opened,closed),spacePolls=polls,
+    checkpoint=dict(state=rows[0]) if live else dict(save=dict(
+        down=save['down'],up=save['up'],bytes=slots(build)[True],state=rows[0]))
+    return dict(effects=effects,ambience=chest_loops(audio,opened,closed,prior_audio=prior_audio),spacePolls=polls,
                 openSoundToFirstStopMs=round(elapsed,2),pagesUntilMenu=sum(intervals[down:opened]),
                 down=down,up=chest['up'],opened=opened,clicked=click,closed=closed,button=32,
                 ref='0x00051D72',potion='0x00009310',before=before,after=before+3,source=0,
-                save=dict(down=save['down'],up=save['up'],bytes=slots(build)[True],state=rows[0]))
+                **checkpoint)
 
 
 def check(saved,current,path,work,*,push=False,save=False):

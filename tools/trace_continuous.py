@@ -11,6 +11,7 @@ from tools.analyze.pe import ROOT, REPORT, require
 from tools.trace_cavern import cavern_path,cavern_report
 from tools.trace_sneak import patrol_report,patrol_path
 from tools.trace_tripwire import crossing
+from tools.trace_fire import chest_summary,crossing as fire_crossing,fire_path,log_summary
 from tools.trace_dungeon_restore import hall_summary,magic_summary,ramp_end,ramp_summary,zombie_summary
 from tools.trace_gear_restore import (breach_summary,dungeon_demand,dungeon_summary,message_effects,
                                       shaman_summary,thief_summary,tutorial_effects)
@@ -18,7 +19,13 @@ from tools.trace_passage import (capture_unmapped,combat_summary,gear_audio,gear
                                  number,page_demand,phase,pit_summary,slots)
 
 
-STEPS=('magic','zombie','hall','cavern','sneak','tripwire')
+STEPS=('magic','zombie','hall','cavern','sneak','tripwire','fire','logs','chest')
+FLAGS={name:'--'+name+'-walk' for name in STEPS}
+FLAGS.update(logs='--push-logs',chest='--loot-chest')
+
+
+def includes(destination,step):
+    return destination is not None and STEPS.index(destination)>=STEPS.index(step)
 
 
 def cell_transition(chain,prior,leg,previous_length,durations,stages):
@@ -86,6 +93,8 @@ def handoff(b):
         end+=cell_transition(chain,'magic','cavern',ramp_end(b)+2000,(4500,),(52,72))
     if 'sneak' in chain:
         end+=cell_transition(chain,'cavern','sneak',4500,(1100,4500),(76,))
+    if 'fire' in chain:
+        end+=cell_transition(chain,'sneak','fire',4500,(1050,2100,2250),(82,))
     require(b['sceneSwaps']==end and
             all(row['frame']==i for i,row in enumerate(b['player'],86)) and
             b['player'][-1]['frame']==b['sceneSwaps'],'missing continuous player frames')
@@ -107,7 +116,7 @@ def before_next_segment(b,following):
 def through(b,name):
     # The final first-use window must end at this driver's last Present.
     # Never subtract later samples from the game or mutate the raw trace.
-    legs=('wall','magic','cavern','sneak')
+    legs=('wall','magic','cavern','sneak','fire')
     for later in reversed(legs[legs.index(name)+1:]):
         if later in b['continuous']:
             b=before_next_segment(b,b['continuous'][later])
@@ -242,6 +251,7 @@ def patrol_save(b,swap):
 
 
 def live_patrol(b,report,path,tripwire):
+    b=through(b,'sneak')
     chain=b['continuous']
     passage=chain['sneak']
     gate=b['playerResult']['gate']['sneak']
@@ -260,6 +270,32 @@ def live_patrol(b,report,path,tripwire):
     return result
 
 
+def live_fire(b,report,path,destination):
+    chain=b['continuous']
+    passage=chain['fire']
+    gate=b['playerResult']['gate']
+    segment=dict(b,passage=passage,playerResult={'gate':gate['fire']})
+    previous=b['tripwire']['changes'][-1]
+    state=entry_samples(b,'fire',previous,report['state']['items'],cell=0x380bd,
+                        position=report['patrol']['tripwire']['finalPosition'],dead=previous['dead'])
+    leg=b['fire']
+    push=includes(destination,'logs')
+    loot=includes(destination,'chest')
+    require(all(s['wire']==previous['wire'] and s['scripts']==previous['scripts'] for s in passage['samples'])
+            and passage['frames'][-1]['n']==(2250 if loot else 2100 if push else 1050)
+            and ('logs' in leg)==push and ('chest' in leg)==loot and 'save' not in leg,
+            'wrong live detour or trap state')
+    result=dict(origin=b['quest']['controlsAt']+chain['fireAt'],state=state,
+                logicalDemand=page_demand(segment),detour=fire_crossing(leg,path,push=push,loot=loot))
+    if push:
+        result['logs']=log_summary(segment)
+        require(result['logs']['playerKills']==state['kills'],'kill count changed on log approach')
+    if loot:
+        earlier=(gate['prison'],gate,gate['wall'],gate['magic'],gate['cavern'],gate['sneak'])
+        result['chest']=chest_summary(segment,live=True,prior_audio=(e for driver in earlier for e in driver['audio']))
+    return result
+
+
 def verify(trace,dungeon=False,*,destination=None,paths=None):
     dungeon=dungeon or destination is not None
     b=trace['build']
@@ -268,11 +304,13 @@ def verify(trace,dungeon=False,*,destination=None,paths=None):
     gate=b['playerResult']['gate']
     first=gate['prison']
     chain=b['continuous']
-    cavern=destination in ('cavern','sneak','tripwire')
-    patrol=destination in ('sneak','tripwire')
+    cavern=includes(destination,'cavern')
+    patrol=includes(destination,'sneak')
+    tripwire=includes(destination,'tripwire')
+    fire=includes(destination,'fire')
     require(('wall' in chain)==dungeon and ('magic' in chain)==(destination is not None) and
             ('cavern' in chain)==cavern and ('sneak' in chain)==patrol and
-            ('tripwire' in b)==(destination=='tripwire'),
+            ('tripwire' in b)==tripwire and ('fire' in chain)==fire and ('fire' in b)==fire,
             'wrong continuous destination')
     stages=[s['cg'] for s in first['stages'] if s['cg']>=19]
     require(stages==[19,20] and len(first['dialogue']['replies'])==4 and
@@ -309,7 +347,9 @@ def verify(trace,dungeon=False,*,destination=None,paths=None):
             paths=paths or route_paths(destination)
             result['cavern']=live_cavern(b,result,paths['cavern'])
             if patrol:
-                result['patrol']=live_patrol(b,result,paths['sneak'],destination=='tripwire')
+                result['patrol']=live_patrol(b,result,paths['sneak'],tripwire)
+            if fire:
+                result['fire']=live_fire(b,result,paths['fire'],destination)
     else:
         result['logicalDemand']=page_demand(segment)
     return result
@@ -326,12 +366,14 @@ def dispatch_hash(directory):
 
 
 def route_paths(destination):
-    if destination not in ('cavern','sneak','tripwire'):
+    if not includes(destination,'cavern'):
         return {}
     image=os.environ['REOBLIVION_IMAGE']
     paths=dict(cavern=cavern_path(image))
     if destination!='cavern':
-        paths['sneak']=patrol_path(image,tripwire=destination=='tripwire')
+        paths['sneak']=patrol_path(image,tripwire=includes(destination,'tripwire'))
+    if includes(destination,'fire'):
+        paths['fire']=fire_path(image,push=includes(destination,'logs'))
     return paths
 
 
@@ -341,12 +383,12 @@ def route_stop(trace):
     build=trace.get('build',{})
     summary={k:stop[k] for k in ('reason','pc','site','symbol') if k in stop}
     summary['sceneSwaps']=build.get('sceneSwaps',0)
-    for name in ('tripwire','sneak','cavern','zombie','magic','dungeon','pitGear','pitCombat'):
+    for name in ('fire','tripwire','sneak','cavern','zombie','magic','dungeon','pitGear','pitCombat'):
         leg=build.get(name,{})
-        rows=leg.get('changes',[])
+        rows=leg.get('trail',[]) if name=='fire' else leg.get('changes',[])
         if not rows:
             continue
-        death=next((r for r in rows if r.get('playerState') in (1,2)),None)
+        death=next((r for r in rows if r.get('dead' if name=='fire' else 'playerState') in (1,2)),None)
         last=rows[-1]
         summary.update(section=name,lastChange={k:last[k] for k in
             ('n','id','mq','cg','playerState','kills','menus','dead') if k in last})
@@ -379,7 +421,7 @@ def run(report=False,dungeon=False,*,destination=None,dispatch=None,progress=Fal
     for name,path in paths.items():
         env[f'REOBLIVION_{name.upper()}_PATH']=json.dumps(path)
     if destination:
-        cmd.extend(f'--{step}-walk' for step in STEPS[:STEPS.index(destination)+1])
+        cmd.extend(FLAGS[step] for step in STEPS[:STEPS.index(destination)+1])
     with TemporaryDirectory(prefix='reoblivion-continuous-') as work:
         result=subprocess.run(cmd,cwd=ROOT,env=dict(env,REOBLIVION_SAVE_PROBE=work),
                               stdout=subprocess.PIPE,timeout=3000 if paths else 1800)
@@ -399,9 +441,9 @@ if __name__=='__main__':
     parser.add_argument('--progress',action='store_true',help='report live input checkpoints on stderr')
     parser.add_argument('--enter-dungeon',action='store_true',help='cross the wall, take the key and enter the next cell')
     for step in STEPS:
-        parser.add_argument(f'--{step}-walk',action='store_true',help=f'include all steps through {step}')
+        parser.add_argument(FLAGS[step],dest=step,action='store_true',help=f'include all steps through {step}')
     args=parser.parse_args()
-    destination=next((s for s in reversed(STEPS) if getattr(args,s+'_walk')),None)
+    destination=next((s for s in reversed(STEPS) if getattr(args,s)),None)
     result=run(args.report,args.enter_dungeon,destination=destination,dispatch=args.dispatch,
                progress=args.progress)
     if args.report:

@@ -52,6 +52,11 @@ class FireDetour(unittest.TestCase):
         audio=[play,dict(play,id=2),dict(n=12,id=1,type='stop'),dict(n=12,id=2,type='stop'),
                dict(play,n=35,offset=0),dict(play,id=2,n=35,offset=4200,volume=-10000)]
         self.assertEqual(chest_loops(audio,12,35),dict(paused=2,resumed=2,audible=1))
+        prior=[dict(play,n=4110),dict(play,n=4300,id=3),dict(n=4400,id=3,type='dispose')]
+        self.assertEqual(chest_loops(audio[1:],12,35,prior_audio=prior),
+                         dict(paused=2,resumed=2,audible=1,carried=1))
+        with self.assertRaises(ValueError):
+            chest_loops(audio[1:4]+audio[5:],12,35,prior_audio=prior)
         for fields in [dict(id=3),dict(offset=5000),dict(active=5000),dict(n=36),dict(n=34),
                        dict(loop=False),dict(positionOrigin={})]:
             with self.subTest(fields=fields),self.assertRaises(ValueError):
