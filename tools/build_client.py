@@ -214,7 +214,9 @@ def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False
     return zones if front else zones+region_router(pcs,indexed=indexed)
 
 
-def region_router(pcs,*,indexed,front=False):
+def region_router(pcs,*,indexed,front=False,wide=False):
+    if wide and not (indexed and front):
+        raise ValueError('wide region index requires driver dispatch')
     # Inlining the range lookup lets cold misses fall through to the page
     # dispatcher without calling across translation units.
     groups=sorted({pc & ~511 for pc in pcs})
@@ -227,15 +229,17 @@ def region_router(pcs,*,indexed,front=False):
     if indexed:
         # The expanded sample spans most of the executable. A sparse switch
         # can become a tree of comparisons on every block, including misses.
-        # Use a byte per 512-byte range. Zero is reserved for the cold path.
+        # One slot per 512-byte range. Zero is reserved for the cold path.
         ids={bucket>>9:i for i,bucket in enumerate(groups,1)}
         lo,hi=min(ids),max(ids)
-        if len(ids)>255 or hi-lo>=65536:
+        if len(ids)>(65535 if wide else 255) or hi-lo>=65536:
             raise ValueError('region index too large')
         table=','.join(str(ids.get(i,0)) for i in range(lo,hi+1))
-        body.extend([f'    static constexpr unsigned char ids[]={{{table}}};',
+        slot='unsigned short' if wide else 'unsigned char'
+        size='sizeof(ids)/sizeof(ids[0])' if wide else 'sizeof(ids)'
+        body.extend([f'    static constexpr {slot} ids[]={{{table}}};',
                      f'    unsigned i=(va>>9)-{lo}u;',
-                     '    if(i>=sizeof(ids)) return false;',
+                     f'    if(i>={size}) return false;',
                      '    switch(ids[i]) {'])
     else:
         body.append('    switch (va>>9) {')
@@ -296,11 +300,12 @@ def check_entries(source, stage, objects, manifest):
             raise ValueError('Invalid walk prefix mode')
         if 'sceneRegions' in manifest or 'regionIndex' in manifest or 'regions.cpp' in manifest['sources']:
             pcs=tuple(int(pc,16) for pc in manifest.get('sceneRegions',()))
-            front=manifest.get('regionIndex')=='u8-driver'
+            wide=manifest.get('regionIndex')=='u16-driver'
+            front=wide or manifest.get('regionIndex')=='u8-driver'
             indexed=front or manifest.get('regionIndex')=='u8'
             if (('regionIndex' in manifest and not indexed) or 'regions.cpp' not in manifest['sources'] or 'sceneLoops' in manifest
                     or manifest.get('dispatch') not in ('pages-4k','pages-4k-inline')
-                    or (front and region_router(pcs,indexed=True,front=True) not in (source/'driver.cpp').read_text())
+                    or (front and region_router(pcs,indexed=True,front=True,wide=wide) not in (source/'driver.cpp').read_text())
                     or region_source(source,mapping,pcs,indexed=indexed,front=front,
                                      walk_prefix=manifest.get('walkPrefix',False))!=(source/'regions.cpp').read_text()):
                 raise ValueError('Invalid region dispatch')

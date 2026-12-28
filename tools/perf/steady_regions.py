@@ -36,7 +36,7 @@ def plan(rows,hot,cap=255,minimum=20):
                 extraTraining=gains[0],extraHeldOut=gains[1]),sorted(add)
 
 
-def analyze(data,source):
+def analyze(data,source,*,wide=False):
     s=normalize(data['sample'])
     n=s['samples']
     rows=s['targets']
@@ -74,7 +74,7 @@ def analyze(data,source):
         counts[category][1]+=b
     plans=[plan(local,hot,cap,minimum)[0] for cap in (255,512,1024,2048)
            for minimum in (5,20,50)]
-    selection,added=plan(local,hot)
+    selection,added=plan(local,hot,723,5) if wide else plan(local,hot)
     selection['added']=[hex(pc) for pc in added]
     top=[dict(pc=hex(row['pc']),count=row['count']) for row in s['blocks'][:16]]
     return dict(wasm=data['wasm'],sourceMap=manifest['files'][path.name],blocks=manifest['blocks'],
@@ -104,7 +104,8 @@ def expand(source,report,output):
     driver=(source/'driver.cpp').read_text()
     before=region_router(old,indexed=True,front=True)
     require(driver.count(before)==1,'unrecognized region driver')
-    after=region_router(new,indexed=True,front=True)
+    wide=len({pc>>9 for pc in new})>255
+    after=region_router(new,indexed=True,front=True,wide=wide)
     regions=region_source(source,mapping,new,indexed=True,front=True,walk_prefix=True)
     output.parent.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as work:
@@ -112,6 +113,9 @@ def expand(source,report,output):
         shutil.copytree(source,dest)
         (dest/'driver.cpp').write_text(driver.replace(before,after))
         (dest/'regions.cpp').write_text(regions)
+        if wide:
+            manifest['regionIndex']='u16-driver'
+            manifest['generator']['tools/build_client.py']=sha(Path(__file__).resolve().parents[1]/'build_client.py')
         manifest['sceneRegions']=[f'0x{pc:08X}' for pc in new]
         for name in ('driver.cpp','regions.cpp'):
             manifest['files'][name]=sha(dest/name)
@@ -124,13 +128,14 @@ def expand(source,report,output):
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--from-wasm')
+    cli.add_argument('--wide',action='store_true',help='train up to 723 zones with at least 5 visits per edge')
     cli.add_argument('--build',type=Path)
     cli.add_argument('--source',type=Path,required=True)
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--expand',type=Path,help='apply the recorded selection to a fresh generated tree')
     args=cli.parse_args()
     if args.expand:
-        if args.build or args.from_wasm:
+        if args.build or args.from_wasm or args.wide:
             cli.error('--expand does not run a trace')
         expand(args.source,json.loads(args.expand.read_bytes()),args.output)
     else:
@@ -139,6 +144,6 @@ if __name__=='__main__':
         data=capture(args.from_wasm,steady=args.build)
         require(data['wasm']==json.loads((args.build/'objects.json').read_bytes())['wasm']['sha256'],
                 'unexpected build')
-        report=analyze(data,args.source)
+        report=analyze(data,args.source,wide=args.wide)
         args.output.write_text(json.dumps(report,indent=2)+'\n')
         print(report['coverage'])

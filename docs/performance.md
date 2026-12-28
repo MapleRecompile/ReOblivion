@@ -1054,3 +1054,45 @@ done
 | C | 58.254 | 56.298 | 76.153 | 99.084 | 30,405 |
 
 B 在 21/21 组优于 A，组内平均节省的中位数为 7.374 ms。C 在 11/21 组优于 B，中位差仅 0.009 ms，平均和 P95 均上升，已撤掉 C。第三次三分支测试启动时回放相关脚本摘要发生变化。各次测试中存在并发负载，测试组内也会因画面和路线进度变化而执行不同的工作。两组测试均为 Node 模拟显示，所有计入统计的间隔均超过 16.67 ms。实际 Chrome 数据见[独立实绘对照](walk-chrome.md)。
+
+### 将静态直连扩大到 723 个区间
+
+[独立采样与地址选择](../reports/tes4-1.0.228-cb6aa2fb/walk-wide.json)使用 e2852120。首个间隔过后记录 43 个间隔，2,628,972 个 Wasm 入口，31,302 次绘制，745,287 个退役块样本，15,584 个不同 PC。保留原有 2,088 个热区入口，前半样本中同区间内尚未直连、出现至少 5 次的静态边按区间累计命中数排序。按上轮估出的 723 区上限增加 2,964 个译块入口，共 5,052 个。后半样本可多直连 18,700 / 372,644 条边（5.02%）。再纳入余下十个区间只增加 34 次命中。
+
+超过 255 个区间的实验版用 16 位无符号索引，区间仍为 512 字节，索引 0 和完整地址不匹配均回退页表。路由按元素数量检查上界。构建工具按清单中的 `u16-driver` 重建并检查路由，保留原始的逐块预算、故障及停点。默认导出参数不变。独立版 6b26739e 相对 e2852120 增加 1,355,058 字节，与 e2852120 和现役 a559c930 分别比对，384 个对象中只改动 driver.cpp.o 与 regions.cpp.o。
+
+沿用上节的 steady 源快照和闸门 key。首条命令可独立复采样，其余使用记录的选址。配对构建中 `--prefix` 表示对照入口，此处取 e2852120。
+
+```sh
+.venv/bin/python -m tools.perf.steady_regions --wide --from-wasm "$key" --build build/steady \
+  --source generated/steady --output build/wide-training.json
+.venv/bin/python -m tools.perf.steady_regions --source generated/steady \
+  --expand reports/tes4-1.0.228-cb6aa2fb/walk-wide.json --output generated/wide
+JOBS=1 .venv/bin/python -m tools.build_client --source generated/wide --output build/wide --cache build/obj-cache
+node tools/perf/steady_wide.mjs build/steady build/wide generated/wide reports/tes4-1.0.228-cb6aa2fb/walk-wide.json
+.venv/bin/python -m tools.perf.paired_walk build --prefix generated/steady --steady generated/wide \
+  --output build/wide-pair --cache build/obj-cache
+i=0
+for order in ABBA BAAB BAAB ABBA; do
+  i=$((i+1))
+  .venv/bin/python -m tools.perf.paired_walk run --from-wasm "$key" --build build/wide-pair \
+    --order "$order" --output "build/wide-pair-$i.json"
+done
+```
+
+从新入口中筛出 599 个只用寄存器及分支的块。对四组寄存器初值比较 2,396 项单步，其中 1,260 项的区间索引超过 255。按基线实际后继追加 481 项区间内双步差分。各项核对 CPU 全字节、PC、最后执行块、预算停点。另通过 5,491 项既有循环、区域和路径差分。
+
+#### 单侧预热的影响
+
+[同模块四轮计时](../reports/tes4-1.0.228-cb6aa2fb/walk-wide-times.json)使用 db8c594c，A 为 e2852120，B 为 6b26739e 的分派逻辑。四个预热间隔只跑 B，A 第一次执行分别出现 130.204、129.375、133.446、145.666 ms 的长间隔。仅跳过前四个间隔会得到 60.251 → 54.141 ms，混入首次执行代价。为比较持续步行，以下剔除首次进入 A 所在的整个四间隔组，即各次均只用最后 36 个间隔。所有原始间隔均在报告内。单位 ms。
+
+| 顺序 | A 平均 | B 平均 | A P50 | B P50 | A P95 | B P95 | B 较快的组 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ABBA | 53.538 | 50.523 | 53.975 | 48.060 | 72.102 | 62.702 | 7/9 |
+| BAAB | 56.394 | 53.913 | 56.487 | 50.989 | 64.848 | 65.311 | 8/9 |
+| BAAB | 55.538 | 53.379 | 54.420 | 52.928 | 72.330 | 67.096 | 6/9 |
+| ABBA | 56.851 | 55.159 | 56.197 | 52.338 | 67.955 | 68.900 | 8/9 |
+
+每侧 72 个间隔，平均 55.580 → 53.243 ms（约 4.2%），P50 为 54.526 → 51.791 ms，P95 为 67.244 → 65.311 ms，组内平均差的中位数为 2.518 ms。分别有 4,325,769 / 4,327,848 次入口和 51,738 / 51,760 次绘制。若额外剔除第二个交错组，平均仍为 54.518 → 52.351 ms，P95 却从 62.149 升到 62.702 ms。四轮中有两轮 P95 上升，不能据此认定尾部稳定改善。全部间隔超过 16.67 ms。测试期间有并发 Node、编译与宿主修改，四轮启动时取得三种 host、trace 和 gate_input 的组合摘要，比较限制在每个进程内。
+
+按相同方法复核上一节的双分支计时，剔除首次激活组后 prefix → steady 的平均间隔为 62.419 → 56.422 ms，18/18 组方向一致。相同处理下，三分支记录中的 A → B 平均间隔为 61.604 → 55.229 ms，18/18 组方向一致。
