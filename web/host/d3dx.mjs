@@ -46,21 +46,33 @@ export function ddsInfo(data) {
   return {width,height,format,levels};
 }
 
+// Expand each RGB565 component by repeating its high bits. Keep the
+// channels separate when taking integer averages to avoid cross-byte carry.
+function expand565(x) {
+  const b=x&31,g=(x>>5)&63,r=x>>11;
+  const red=(r<<3)|(r>>2),green=(g<<2)|(g>>4),blue=(b<<3)|(b>>2);
+  return (red<<16)|(green<<8)|blue;
+}
+
+function blendRGB(a,b,weight) {
+  const divisor=weight+1;
+  const r=((a>>16)*weight+(b>>16))/divisor;
+  const g=(((a>>8)&255)*weight+((b>>8)&255))/divisor;
+  const blue=((a&255)*weight+(b&255))/divisor;
+  return (r<<16)|(g<<8)|blue;
+}
+
 // Decode into managed BGRA for missing BC support or partial chains. The tail
 // levels still consume a whole input block, with writes clipped to texels.
 export function expandBC(data,info,target,layout) {
   const {format}=info;
   const stride=format===dxt1?8:16;
-  const alpha=new Uint8Array(8);
+  const opaque=format===dxt1?0xff000000:0;
+  const alpha=new Uint8Array(8),colors=new Uint32Array(4);
   const v=new DataView(data.buffer,data.byteOffset,data.length);
-  const colors=new Uint8Array(16);
-  const expand=(i,x)=>{
-    const b=x&31,g=x>>5&63,r=x>>11;
-    colors[i]=(b<<3)|(b>>2);
-    colors[i+1]=(g<<2)|(g>>4);
-    colors[i+2]=(r<<3)|(r>>2);
-    colors[i+3]=255;
-  };
+  // The destination view and row pitch may be unaligned. One explicit
+  // little-endian store publishes BGRA bytes for each valid texel.
+  const out=new DataView(target.buffer,target.byteOffset,target.length);
   for (const [level,{w,h,offset,pitch}] of info.levels.entries()) {
     const dest=layout.levels[level];
     for (let y=0;y<h;y+=4) for (let x=0;x<w;x+=4) {
@@ -73,26 +85,26 @@ export function expandBC(data,info,target,layout) {
         for (let i=1;i<steps;i++) alpha[1+i]=((steps-i)*a+i*b)/steps;
       }
       const a=v.getUint16(p,true),b=v.getUint16(p+2,true);
-      expand(0,a); expand(4,b);
+      const u=expand565(a),t=expand565(b);
       const four=format!==dxt1 || a>b;
-      for (let i=0;i<4;i++) {
-        const u=colors[i],t=colors[4+i];
-        colors[8+i]=four?(2*u+t)/3:(u+t)/2;
-        colors[12+i]=four?(u+2*t)/3:0;
-      }
-      const bits=v.getUint32(p+4,true);
-      for (let dy=0;dy<4 && y+dy<h;dy++) for (let dx=0;dx<4 && x+dx<w;dx++) {
-        const index=((bits>>>(dy*8+dx*2))&3)*4;
-        const q=dest.offset+(y+dy)*dest.pitch+(x+dx)*4;
-        for (let i=0;i<4;i++) target[q+i]=colors[index+i];
-        if (format===dxt3) {
-          const nibble=data[block+2*dy+(dx>>1)]>>((dx&1)*4);
-          target[q+3]=(nibble&15)*17;
-        } else if (format===dxt5) {
-          // Each row has 12 selector bits. Odd rows start at bit 4.
-          const shift=dy*12;
-          const row=v.getUint16(block+2+(shift>>3),true)>>(shift&7);
-          target[q+3]=alpha[(row>>(3*dx))&7];
+      colors[0]=opaque|u;
+      colors[1]=opaque|t;
+      colors[2]=opaque|blendRGB(u,t,four?2:1);
+      colors[3]=four?opaque|blendRGB(t,u,2):0;
+      let bits=v.getUint32(p+4,true);
+      const width=Math.min(4,w-x);
+      let q=dest.offset+y*dest.pitch+x*4;
+      for (let dy=0;dy<4 && y+dy<h;dy++,bits>>>=8,q+=dest.pitch) {
+        // BC2 stores four nibbles per row. In BC3 each row occupies
+        // 12 bits so odd rows start halfway through the first byte.
+        const shift=dy*12;
+        const row=format===dxt3?v.getUint16(block+2*dy,true):
+          format===dxt5?v.getUint16(block+2+(shift>>3),true)>>(shift&7):0;
+        for (let dx=0;dx<width;dx++) {
+          let pixel=colors[(bits>>(dx*2))&3];
+          if (format===dxt3) pixel|=(((row>>(dx*4))&15)*17)<<24;
+          else if (format===dxt5) pixel|=alpha[(row>>(dx*3))&7]<<24;
+          out.setUint32(q+dx*4,pixel,true);
         }
       }
     }
