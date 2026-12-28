@@ -3,8 +3,8 @@ import {audioOutput} from './audio.mjs';
 import {musicOutput} from './music.mjs';
 
 const $=selector=>document.querySelector(selector),canvas=$('canvas'),loading=$('#loading');
-const mode=/^#(?:(economy|balanced(?:-recovery)?|fast)(?:-(io3?))?|(io3?))$/.exec(location.hash);
-const engine=/^#(economy|balanced|fast)-engine(?:-(io3)(-packed)?)?$/.exec(location.hash);
+const mode=/^#(?:(economy|balanced(?:-recovery|-audio)?|fast)(?:-(io3?))?|(io3?))$/.exec(location.hash);
+const engine=/^#(economy|balanced(?:-audio)?|fast)-engine(?:-(io3)(-packed)?)?$/.exec(location.hash);
 const pace=engine?.[1]??mode?.[1],io=engine?.[2]??mode?.[2]??mode?.[3];
 const ioWorker=!!io,ioWindow=io==='io3'?3:1;
 const suffix=mode||engine?location.hash:'';
@@ -85,6 +85,7 @@ worker.onmessage=({data})=>{
     if (data.resident) status.title+='\n内存直接读取 '+data.resident.reads+' 次 · '+mib(data.resident.bytes)+' MiB';
     if (data.pace) {
       const p=data.pace;
+      if (p.profile==='balanced-audio') status.title+='\n平衡档 · 音频优先使用空闲额度';
       if (p.profile==='balanced-recovery') status.title+='\n平衡档 · 空闲后加速';
       status.title+=(p.engine?'\n引擎与资源共用限速 ':'\n资源限速 ')+mib(p.rate)+' MiB/s · 最高 1 秒请求 '+mib(p.requestPeak1s)+
         ' MiB · HTTP 缓存 '+mib(p.cachedBytes)+' MiB';

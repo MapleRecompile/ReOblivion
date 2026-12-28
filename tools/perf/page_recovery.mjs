@@ -26,10 +26,10 @@ export function demand(rows) {
   return groups;
 }
 
-export function replay(groups,intervals,{pageRecovery=false,rtt=5,musicPhase}={}) {
+export function replay(groups,intervals,{pageRecovery=false,rtt=5,musicPhase,profile=pageRecovery?'balanced-recovery':'balanced'}={}) {
   assert.ok(rtt>0 && Number.isFinite(rtt));
   let now=0,nextMusic=musicPhase??Infinity;
-  const pacer=createPacer({profile:pageRecovery?'balanced-recovery':'balanced',clock:()=>now});
+  const pacer=createPacer({profile,clock:()=>now});
   const active=new Map(),jobs=new Map(),issued=[],music=[],waits=[];
   let due=0,serial=0;
   function request(kind,bytes) {
@@ -96,9 +96,9 @@ export function compare(groups,intervals,rtt) {
 }
 // Vary the phase of the 192 kb/s soundtrack independently of the
 // fast-forwarded Node trace. No packet is charged to foreground wait.
-export function periodic(groups,intervals,rtt) {
-  const scenarios=Array.from({length:128},(_,i)=>[false,true].map(pageRecovery=>
-    replay(groups,intervals,{rtt,pageRecovery,musicPhase:i*packetMs/128})));
+export function periodic(groups,intervals,rtt,candidate='balanced-recovery') {
+  const scenarios=Array.from({length:128},(_,i)=>['balanced',candidate].map(profile=>
+    replay(groups,intervals,{rtt,profile,musicPhase:i*packetMs/128})));
   const max=(side,k)=>Math.max(...scenarios.map(pair=>pair[side][k]));
   const summarize=side=>({musicMaxMs:max(side,'maxMusicMs'),maxWaitMs:max(side,'maxWaitMs'),
     maxTotalMs:max(side,'totalWaitMs')});

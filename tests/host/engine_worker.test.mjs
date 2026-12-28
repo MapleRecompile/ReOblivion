@@ -33,7 +33,7 @@ if (!isMainThread) {
     decoder:()=>zstdDecompressSync,openCache:()=>null});
   parentPort.on('message',data=>receive({data}));
 } else {
-  test('one Worker compiles once and services overlapping pages within a single budget',async t=>{
+  for (const profile of ['balanced','balanced-audio']) test(profile+' Worker compiles once and services overlapping pages within a single budget',async t=>{
     let modules=0;
     const spawn=()=>{
       const worker=new Worker(new URL(import.meta.url));
@@ -46,7 +46,7 @@ if (!isMainThread) {
       worker.on('error',error=>port.onerror(error));
       return port;
     };
-    const source=workerAssets(files,version,'balanced',4,spawn,3,true);
+    const source=workerAssets(files,version,profile,4,spawn,3,true);
     t.after(()=>source.close());
     const progress=[];
     const job=source.loadEngine((...args)=>progress.push(args));
@@ -62,6 +62,11 @@ if (!isMainThread) {
     assert.deepEqual(readWindow,{width:3,batches:1,overlapped:1});
     assert.deepEqual(ioWorker,{requests:3,responses:3,transferred:3*page,
       errors:0,cancelled:0,pending:0,peak:3});
+    assert.equal(pace.profile,profile);
+    if (profile==='balanced-audio') {
+      assert.ok(pace.requestPeak100ms<=4*page);
+      assert.ok(pace.requestPeak1s<=32*page);
+    }
     assert.equal(pace.requests,6);
     assert.equal(pace.requested,pace.engine.requested+page*3);
     assert.equal(pace.requested,pace.arrived);

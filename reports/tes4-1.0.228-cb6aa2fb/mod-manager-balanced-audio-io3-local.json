@@ -1,0 +1,46 @@
+{
+  "mode": "Chrome, synthetic directory, ESS and Plugins.txt, isolated saves, first game Present",
+  "wasmSha256": "58b43e8112c076e502dae1a6e077ef029552463a32e65e464608df8561a5d979",
+  "windowShown": true,
+  "workerShown": true,
+  "paced": "balanced-audio",
+  "paceShown": true,
+  "plugins": [
+    "Oblivion.esm",
+    "Second.esp",
+    "Sample.esp"
+  ],
+  "fingerprint": "f5797c16d669d1729bddd6437c5010499dc6c1d0b9976d9e0b4985e733dfef56",
+  "profile": "1.0.228 \u00b7 lab \u00b7 3 \u4e2a\u63d2\u4ef6",
+  "bytes": 344,
+  "checkedSave": {
+    "missing": true,
+    "reordered": true,
+    "extra": true,
+    "disabled": true,
+    "rechecked": true,
+    "matched": true
+  },
+  "checkedList": {
+    "blockedPartial": true,
+    "isolated": true,
+    "restored": true,
+    "exportedCRLF": true
+  },
+  "checkedBackups": {
+    "emptyReadOnly": true,
+    "latest": true,
+    "previous": true,
+    "metadata": true,
+    "unchanged": true,
+    "isolated": true,
+    "refusedOccupied": true,
+    "restoredNew": true,
+    "restoredAlias": true,
+    "raceBlocked": true
+  },
+  "playerVisible": true,
+  "restored": true,
+  "blockedChanged": true,
+  "userAgent": "HeadlessChrome/159.0.0.0"
+}

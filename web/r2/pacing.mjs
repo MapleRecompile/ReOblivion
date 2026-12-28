@@ -34,6 +34,26 @@ function recoveryWindow() {
   };
 }
 
+// The balanced audio variant lets urgent pages draw from already earned
+// credit. Charge all requests (including retries and cancelled transfers)
+// against both rolling windows. Round up to 4 KiB to keep history bounded.
+function audioWindow() {
+  const issued=new Float64Array(512).fill(-Infinity);
+  const slots=job=>Math.ceil(job.bytes/4096);
+  let index=0;
+  return {
+    due(job) {
+      const end=index+slots(job)-1;
+      // One microsecond of slack prevents a rounded subtraction in a
+      // rolling-window observer from retaining the expired request.
+      return Math.max(issued[(end-64)&511]+100.001,issued[end&511]+1000.001);
+    },
+    issue(now,job) {
+      for (let n=slots(job);n>0;n--) issued[index++&511]=now;
+    }
+  };
+}
+
 // One instance per shared I/O scheduler. Caller supplies cache misses already
 // split into physical ranges. A key names identical content across consumers.
 export function createPacer({
@@ -41,13 +61,15 @@ export function createPacer({
   maxRate, prefetchLimit = 2 * MiB, maxHints = 64
 } = {}) {
   const recovery = profile === 'balanced-recovery' ? recoveryWindow() : null;
-  if (recovery) profile = 'balanced';
+  const audio = profile === 'balanced-audio' ? audioWindow() : null;
+  const window = audio ?? recovery;
+  if (window) profile = 'balanced';
   if (!profiles.has(profile)) throw new RangeError('profile');
   const [defaultRate, burst, flightLimit, share] = profiles.get(profile);
   const ceiling = maxRate ?? defaultRate;
   if (!Number.isFinite(ceiling) || ceiling <= 0) throw new RangeError('maxRate');
-  if (recovery && ceiling !== defaultRate)
-    throw new RangeError('page recovery requires balanced 2 MiB/s');
+  if (window && ceiling !== defaultRate)
+    throw new RangeError('page pacing requires balanced 2 MiB/s');
   const requestLimit = recovery ? 64 * KiB : burst;
   if (!Number.isInteger(concurrency) || concurrency < 2 || concurrency > 4)
     throw new RangeError('concurrency');
@@ -141,8 +163,9 @@ export function createPacer({
           (job.rank === best.rank && job.deadline < best.deadline)) best = job;
     }
     if (best && active.size < concurrency && flight + best.bytes <= flightLimit) {
-      const due = recovery ? recovery.due(best) : -Infinity;
-      const shortage = Math.max(recovery && rate === defaultRate ? 0 : debt, best.bytes - tokens,
+      const due = window ? window.due(best) : -Infinity;
+      const urgent = audio && best.rank === 0 && best.waiters && best.bytes <= 64 * KiB;
+      const shortage = Math.max((recovery || urgent) && rate === defaultRate ? 0 : debt, best.bytes - tokens,
         best.waiters ? 0 : (best.bytes - speculative) / share);
       if (shortage > 0 || due > now) {
         wake = Math.min(wake, Math.max(due, now + shortage * 1000 / rate));
@@ -150,7 +173,7 @@ export function createPacer({
         if (wake === now) wake += Math.max(1, Math.abs(now)) * Number.EPSILON;
       } else {
         pending.delete(best.id);
-        recovery?.issue(now, best);
+        window?.issue(now, best);
         best.controller = new AbortController();
         active.set(best.id, best);
         flight += best.bytes;

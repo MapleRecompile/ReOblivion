@@ -16,7 +16,7 @@ from tools.passage_cache import digest
 
 
 def check(image,chrome,pace=None,io_worker=False,io_window=False,packs=None):
-    require(not packs or io_window and pace in ('balanced','economy','fast'),'packed mode requires pace and io-window')
+    require(not packs or io_window and pace in ('balanced','balanced-audio','economy','fast'),'packed mode requires pace and io-window')
     io_worker=io_worker or io_window
     wasm=ROOT/'build/post/oblivion.wasm'
     sha=digest(wasm)
@@ -87,7 +87,7 @@ if __name__=='__main__':
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--io-worker',action='store_true')
     parser.add_argument('--io-window',action='store_true',help='test worker with three-page window')
-    parser.add_argument('--pace',choices=['economy','balanced','balanced-recovery','fast'])
+    parser.add_argument('--pace',choices=['economy','balanced','balanced-recovery','balanced-audio','fast'])
     args=parser.parse_args()
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace,args.io_worker,args.io_window,args.packs)
     if args.report:

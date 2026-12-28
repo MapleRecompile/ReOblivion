@@ -9,7 +9,7 @@ import {browserDecoder} from './r2/zstd.mjs';
 export async function compilePlayerEngine(reader,progress,{openCache=openEngineCache,
     decoder=()=>browserDecoder(async()=> (await import('/vendor/zstd.mjs')).default(),1<<20),
     hash=async()=> (await import('./mods/hash.mjs')).createHash}={}) {
-  if (!['balanced','economy','fast'].includes(reader.stats().profile)) throw RangeError('engine profile');
+  if (!['balanced','balanced-audio','economy','fast'].includes(reader.stats().profile)) throw RangeError('engine profile');
   const {transport,manifests}=reader.session;
   const url='/stream/release.json';
   manifests.set(url,512);
