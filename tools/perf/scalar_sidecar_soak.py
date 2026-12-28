@@ -1,5 +1,6 @@
 """Alternate adaptive JS and Wasm scalar batches in one seeded outdoor run."""
 import argparse
+from contextlib import ExitStack
 import hashlib
 import json
 import os
@@ -10,12 +11,13 @@ from unittest.mock import patch
 from tools import accept_exterior as exterior
 from tools.analyze.pe import require
 from tools.perf import quick_soak, scalar_sidecar
+from tools.perf.play_compact import COMPACT, SIDECAR, player_env
 from tools.perf.scalar_soak import BUILD, SAVE, SOAK, STACK
 
 SEED = quick_soak.seed
 
 
-def instrument(routes, trial, seconds, reverse):
+def instrument(routes, trial, seconds, reverse, alternate=False):
     def edit(path, changes):
         mime, read = routes[path]
         code = read().decode()
@@ -68,10 +70,18 @@ def instrument(routes, trial, seconds, reverse):
         ("return {mode:'poll',pollCalls,pollTurns,frame,",
          "return {mode:'poll',pollCalls,pollTurns,idle:rt.idleTurns()-initialIdle,sideCalls:rt.sidecarCalls(),frame,"),
     ])
+    # Only the JS controller selects A/B. The single entry engine does
+    # not contain the second guest kernel required by paired-build trials.
+    if alternate:
+        quick_soak.switch_order(routes)
 
 
-def summarize(samples, reverse):
-    exterior.check_pairs(samples, 'BAABABBA' if reverse else 'ABBABAAB')
+def summarize(samples, reverse, alternate=False):
+    if alternate:
+        stats = dict(orders=quick_soak.order_summaries(samples, reverse))
+    else:
+        exterior.check_pairs(samples, 'BAABABBA' if reverse else 'ABBABAAB')
+        stats = dict(paired=exterior.pair_summary(samples))
     windows = []
     for previous, current in zip(samples, samples[1:]):
         side = current['sideCalls'] - previous['sideCalls']
@@ -83,18 +93,28 @@ def summarize(samples, reverse):
                 'missing or inconsistent sidecar entries')
         windows.append(dict(sideCalls=side, candidateEntries=eligible,
                             paired=exterior.pair_summary([samples[0], current])))
-    return dict(A='adaptive JS', B='adaptive Wasm sidecar', windows=windows, paired=exterior.pair_summary(samples))
+    return dict(A='adaptive JS', B='adaptive Wasm sidecar', windows=windows, **stats)
 
 
-def run(image, chrome, key, seconds, reverse):
-    require(exterior.digest(BUILD / 'oblivion.wasm') == STACK, 'expected single-entry stack build')
-    with TemporaryDirectory() as folder:
-        trial = Path(folder)
+def run(image, chrome, key, seconds, reverse, compact=False):
+    alternate = compact and seconds in (60, 120)
+    with ExitStack() as session:
+        trial = Path(session.enter_context(TemporaryDirectory()))
         binary = scalar_sidecar.prepare(trial)
-        with patch.object(quick_soak, 'seed', lambda routes, *_: instrument(routes, trial, seconds, reverse)):
-            result = quick_soak.check(image, chrome, key, BUILD, '1920x1080', seconds, True)
-    result['sidecar'] = summarize(result['reload']['soak'], reverse)
-    result['sidecar'].update(bytes=len(binary), sha256=hashlib.sha256(binary).hexdigest())
+        digest = hashlib.sha256(binary).hexdigest()
+        require(digest == SIDECAR, 'unverified scalar sidecar')
+        if compact:
+            env = session.enter_context(player_env())
+            build = Path(env['REOBLIVION_PLAY_DISPATCH'])
+            expected = COMPACT
+        else:
+            build, expected = BUILD, STACK
+        require(exterior.digest(build / 'oblivion.wasm') == expected, 'wrong single-entry engine')
+        with patch.object(quick_soak, 'seed', lambda routes, *_: instrument(routes, trial, seconds, reverse, alternate)):
+            result = quick_soak.check(image, chrome, key, build, '1920x1080', seconds, True)
+        require(result['reload']['wasmSha256'] == expected, 'wrong reported engine')
+    result['sidecar'] = summarize(result['reload']['soak'], reverse, alternate)
+    result['sidecar'].update(bytes=len(binary), sha256=digest)
     return result
 
 
@@ -104,10 +124,12 @@ if __name__ == '__main__':
     cli.add_argument('--from-wasm', required=True)
     cli.add_argument('--output', type=Path, required=True)
     cli.add_argument('--reverse-pair', action='store_true')
+    cli.add_argument('--compact', action='store_true', help='private compact build, alternate orders at 60/120 s')
     cli.add_argument('--soak', type=int, choices=(30, 60, 90, 120), default=30)
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'provide a fresh report path')
-    result = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.soak, args.reverse_pair)
+    result = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm,
+                 args.soak, args.reverse_pair, args.compact)
     with args.output.open('x') as out:
         out.write(json.dumps(result) + '\n')
     print(json.dumps(result['sidecar']))
