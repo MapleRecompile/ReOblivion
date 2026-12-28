@@ -4,7 +4,7 @@ import {gpuTexture,attachmentView} from './texture.mjs';
 
 // A single implicit DISCARD back buffer. Canvas textures are only borrowed
 // during Present. Keep the render target alive across JS event-loop turns.
-export function display(device,canvas,{batch=true}={}) {
+export function display(device,canvas,{batch=true,fixedBatch=false}={}) {
   const context=canvas.getContext('webgpu');
   if (!context) throw Error('no WebGPU canvas');
   const format='bgra8unorm', depthFormat='depth24plus-stencil8';
@@ -12,7 +12,10 @@ export function display(device,canvas,{batch=true}={}) {
   const allocations=new Map();
   // Preserve queue order when the guest mutates a resource that is still
   // referenced by an unsubmitted render pass.
-  const flush=resource=>programs?.flush(resource);
+  const flush=resource=>{
+    programs?.flush(resource);
+    fixed?.flush(resource);
+  };
   const release=row=>{row?.color?.destroy();row?.depth?.destroy();row?.scratchDepth?.destroy();};
   device.lost.then(()=>{lost=true;});
   const configure=(width,height)=>{
@@ -184,8 +187,8 @@ export function display(device,canvas,{batch=true}={}) {
     return row.gpu;
   }
   function drawIndexed(packet,query) {
-    flush();
-    fixed??=fixedRenderer(device);
+    programs?.flush();
+    fixed??=fixedRenderer(device,{batch:batch && fixedBatch});
     return fixed.draw(packet.depth===false?current:attachments(packet.color),packet,query);
   }
   function close() {
@@ -199,6 +202,7 @@ export function display(device,canvas,{batch=true}={}) {
     context.unconfigure();
   }
   return {resize,clear,present,close,drawIndexed,drawProgrammable(packet) {
+    fixed?.flush();
     programs??=programRenderer(device,{batch});
     return programs.draw(packet.depth===false?current:attachments(packet.color),this.shaders.translator,packet);
   },flush,readTarget,createDepthSurface,bindDepthSurface,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>explicitDepth?.dsv??current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};

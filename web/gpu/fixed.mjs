@@ -71,10 +71,31 @@ fn tested(color:vec4f)->vec4f {
 `;
 const comparisons=[null,'never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
 
-export function fixedRenderer(device) {
+export function fixedRenderer(device,{batch=false}={}) {
   const pipelines=new Map(),renderViews=new WeakMap(),data=new Float32Array(100);
   const words=new Uint32Array(data.buffer);
-  const uniform=device.createBuffer({size:data.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+  // Keep each draw's constants intact until submit, even if the guest
+  // rewrites every field between draws. Slices are relative to one pass.
+  const alignment=device.limits?.minUniformBufferOffsetAlignment??256;
+  const stride=batch?Math.ceil(data.byteLength/alignment)*alignment:data.byteLength;
+  const capacity=batch?64:1;
+  const staging=batch?new Float32Array(stride*capacity/4):data;
+  const uniform=device.createBuffer({size:staging.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+  const used=new Set();
+  let open;
+  function flush(resource) {
+    if (!open || (resource && !used.has(resource))) return;
+    open.pass.end();
+    const bytes=(open.count-1)*stride+data.byteLength;
+    device.queue.writeBuffer(uniform,0,staging.buffer,0,bytes);
+    device.queue.submit([open.encoder.finish()]);
+    used.clear();
+    open=undefined;
+  }
+  function binding(pipeline,slot) {
+    return device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
+      entries:[{binding:0,resource:{buffer:uniform,offset:slot*stride,size:data.byteLength}}]});
+  }
   const module=device.createShaderModule({code});
   const samplers=new Map();
   const address=[null,'repeat','mirror-repeat','clamp-to-edge'];
@@ -113,8 +134,7 @@ export function fixedRenderer(device) {
         stripIndexFormat:strip?(indexSize===2?'uint16':'uint32'):undefined,frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
       depthStencil:depth?{format:'depth24plus-stencil8',depthWriteEnabled:write,depthCompare:comparisons[compare]}:undefined
     }).then(pipeline=>{
-      row.bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
-        entries:[{binding:0,resource:{buffer:uniform}}]});
+      row.bind=[binding(pipeline,0)];
       row.pipeline=pipeline;
     });
     return row;
@@ -152,9 +172,6 @@ export function fixedRenderer(device) {
       words[99]=packet.alphaTest.func-1;
     }
     data.set(viewport.slice(0,4),52);
-    // Submit before the next queue write can change a dynamic range.
-    device.queue.writeBuffer(uniform,0,data);
-    const encoder=device.createCommandEncoder();
     const {color}=packet;
     let rtv=target.rtv;
     if (color) {
@@ -164,14 +181,28 @@ export function fixedRenderer(device) {
         renderViews.set(color,rtv);
       }
     }
-    const pass=encoder.beginRenderPass({
-      occlusionQuerySet:query?.set,
-      colorAttachments:[{view:rtv,loadOp:'load',storeOp:'store'}],
-      depthStencilAttachment:packet.depth===false?undefined:{view:target.dsv,depthLoadOp:'load',depthStoreOp:'store',
-        stencilLoadOp:'load',stencilStoreOp:'store'}
-    });
+    const dsv=packet.depth===false?undefined:target.dsv;
+    if (open && (query || open.rtv!==rtv || open.dsv!==dsv)) flush();
+    if (!open) {
+      const encoder=device.createCommandEncoder();
+      const pass=encoder.beginRenderPass({
+        occlusionQuerySet:query?.set,
+        colorAttachments:[{view:rtv,loadOp:'load',storeOp:'store'}],
+        depthStencilAttachment:!dsv?undefined:{view:dsv,depthLoadOp:'load',depthStoreOp:'store',
+          stencilLoadOp:'load',stencilStoreOp:'store'}
+      });
+      open={encoder,pass,rtv,dsv,count:0,scissor:false};
+      if (color) used.add(color.texture);
+    }
+    const {pass}=open,slot=open.count++;
+    if (batch) {
+      staging.set(data,slot*stride/4);
+      used.add(vertices.buffer);
+      used.add(indices.buffer);
+      if (packet.image) used.add(packet.image.texture);
+    }
     pass.setPipeline(row.pipeline);
-    pass.setBindGroup(0,row.bind);
+    pass.setBindGroup(0,row.bind[slot]??=binding(row.pipeline,slot));
     if (packet.image) {
       const {texture,lod}=packet.image;
       const filtering=sampler(packet.filter,repeat,mipFilter);
@@ -188,14 +219,15 @@ export function fixedRenderer(device) {
     }
     pass.setViewport(...viewport);
     if (packet.scissor) pass.setScissorRect(...packet.scissor);
+    else if (open.scissor) pass.setScissorRect(0,0,color?.width??target.width,color?.height??target.height);
+    open.scissor=!!packet.scissor;
     pass.setVertexBuffer(0,vertices.buffer,offset);
     pass.setIndexBuffer(indices.buffer,indexSize===2?'uint16':'uint32');
     if (query) pass.beginOcclusionQuery(query.index);
     pass.drawIndexed(packet.strip?primitives+2:primitives*3,1,start,base);
     if (query) pass.endOcclusionQuery();
-    pass.end();
-    device.queue.submit([encoder.finish()]);
+    if (query || open.count===capacity) flush();
     return 0;
   }
-  return {draw,close:()=>uniform.destroy()};
+  return {draw,flush,close(){flush();uniform.destroy();}};
 }

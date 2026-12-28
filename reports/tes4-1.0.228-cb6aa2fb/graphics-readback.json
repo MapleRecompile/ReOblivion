@@ -216,7 +216,7 @@
     4,
     4
   ],
-  "displaySha256": "1b19649ab0c94bb5d45278abcbd287a29011ce444e425595fbd43324fecd5078",
+  "displaySha256": "ee9ac0566864e001476f33414d79ea37822390018a0e2fab78a0bb9e5d76f307",
   "fallback": false,
   "filterPixels": [
     4294901760,
@@ -230,7 +230,8 @@
     2147516416,
     2160066560
   ],
-  "fixedSha256": "268c4c27a73eae4c0f4c6c77dff88c976b9af0dd5e922745907dee0b9e9c9772",
+  "fixedBatchPixels": 536,
+  "fixedSha256": "a2fb75000e9a35455edafa21a654c7f2b5b82d34f0484b3d55686404c05c5387",
   "floatFilter": true,
   "limits": {
     "maxColorAttachments": 8,
@@ -305,7 +306,7 @@
     ]
   ],
   "probeSha256": "13c8094b67fe33e9a448c253678039a999ed1acadfe49cd0b7958aed4ff2339d",
-  "programmableSha256": "5a0cf6a32694f69a6d1c4b9ec287332b359cb5dc33d0bebc0102d428fe2a613b",
+  "programmableSha256": "d90f30f02a8290507ea4b7179f8c1a0e385ddf52c80250a74860b962fed49d70",
   "readbacks": [
     [
       256,

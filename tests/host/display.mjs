@@ -132,14 +132,63 @@ export async function verifyDisplay() {
     const strips=await verifyStrips(device,target,output,mipDraws,blendPixels,ambientPixels);
     const alphaPixels=[];
     const filterPixels=await verifyFilters(device,target,output,alphaPixels);
+    const fixedBatchPixels=await verifyFixedBatch(device);
     const stencil=await verifyStencil(device);
     const error=await device.popErrorScope();
     if (error) throw Error(error.message);
-    return {stencil,present:samples,strips,filterPixels,alphaPixels,ambientPixels,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
+    return {fixedBatchPixels,stencil,present:samples,strips,filterPixels,alphaPixels,ambientPixels,offscreen,mipDraws,blendPixels,depthSamples,readbacks};
   } finally {
     output.destroy();
     target.close();
     device.destroy();
+  }
+}
+
+// Compare fixed draws on the actual device across a full uniform arena,
+// a buffer rewrite and a final readback. Every column has its own color.
+async function verifyFixedBatch(device) {
+  const width=67,height=8;
+  const target=display(device,new OffscreenCanvas(1,1),{fixedBatch:true});
+  const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+  async function ready(op) {
+    const value=op();
+    if (value?.pending!=='io') return value;
+    await value.ready;
+    return op();
+  }
+  let vertices,indices;
+  try {
+    await ready(()=>target.resize(width,height));
+    const xy=[[-2,2],[-2,-2],[2,2],[2,-2]];
+    const v=new Float32Array(xy.flatMap(([x,y])=>[x,y,.5,0,0]));
+    const ix=new Uint16Array([0,1,2,3]);
+    vertices=await ready(()=>target.createBuffer(false,v.byteLength));
+    indices=await ready(()=>target.createBuffer(true,ix.byteLength));
+    vertices.upload(0,new Uint8Array(v.buffer));
+    indices.upload(0,new Uint8Array(ix.buffer));
+    target.clear(7,0,1,0);
+    const packet={vertices,indices,indexSize:2,offset:0,start:0,base:0,primitives:2,strip:true,
+      world:identity,view:identity,projection:identity,viewport:[0,0,width,height,0,1],
+      cull:1,compare:8,mask:15,write:true,blend:false};
+    for (let x=0;x<width;x++) {
+      packet.scissor=[x,0,1,height];
+      packet.diffuse=[(x+1)/255,1,0,1];
+      if (await ready(()=>target.drawIndexed(packet))!==0) throw Error('fixed batch draw');
+      if (x===64) indices.upload(0,new Uint8Array(ix.byteLength));
+      if (x===65) indices.upload(0,new Uint8Array(ix.buffer));
+    }
+    const bytes=await target.readTarget({texture:target.colorTexture(),width,height});
+    const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    for (let i=0;i<width*height;i++) {
+      const x=i%width;
+      const expected=x===65?0xff000000:0xff00ff00+(x+1)*65536;
+      if (data.getUint32(i*4,true)!==expected) throw Error('fixed batch pixel '+i);
+    }
+    return width*height;
+  } finally {
+    indices?.destroy();
+    vertices?.destroy();
+    target.close();
   }
 }
 

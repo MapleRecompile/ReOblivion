@@ -33,6 +33,7 @@ def check(chrome, report):
     body, _ = check_browser(None, chrome, routes=routes, expected=None, max_result_bytes=8192)
     result = json.loads(body)
     require('error' not in result, body)
+    require(result['fixedBatchPixels']==67*8,'fixed batch constants and buffer ordering')
     require(result['stencil']==[0xffff0000,0xff0000ff,0xff0000ff,0xffff0000],'stencil mask and reference')
     require(result['depthSamples']==[4,4],'explicit and implicit depth samples')
     require(result['readbacks']==[[256,256,0,262144],[73,3,1,876]],'BGRA readback and row padding')
