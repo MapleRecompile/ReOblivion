@@ -451,23 +451,35 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
           stencilLoadOp:'load',stencilStoreOp:'store'}
       });
       open={enc,pass,rtv,dsv,scissor:false,pipeline:null,
+        group:null,vsOffset:0,psOffset:0,reference:undefined,
         vertex:null,offset:-1,index:null,indexSize:0,
         x:-1,y:-1,width:0,height:0,z0:0,z1:1};
       if (color) used.add(color.texture);
     }
     const {pass}=open;
     // Pipeline, buffers and viewport persist for the lifetime of this pass.
-    // Dynamic uniforms still get their own offsets on every draw.
+    // Snapshot both offsets by value. The scratch array is reused, and
+    // a pipeline switch or a new pass always starts with a fresh binding.
     if (open.pipeline!==row.pipeline) {
       pass.setPipeline(row.pipeline);
       open.pipeline=row.pipeline;
+      open.group=null;
+      open.reference=undefined;
     }
-    if (s) pass.setStencilReference(s.reference);
+    if (s && open.reference!==s.reference) {
+      pass.setStencilReference(s.reference);
+      open.reference=s.reference;
+    }
     if (batch) {
       used.add(packet.vertices.buffer);
       used.add(packet.indices.buffer);
       for (const {image} of packet.images) if (image) used.add(image.texture);
-      pass.setBindGroup(0,row.group,offsets,0,2);
+      if (open.group!==row.group || open.vsOffset!==offsets[0] || open.psOffset!==offsets[1]) {
+        pass.setBindGroup(0,row.group,offsets,0,2);
+        open.group=row.group;
+        open.vsOffset=offsets[0];
+        open.psOffset=offsets[1];
+      }
     } else pass.setBindGroup(0,row.group);
     if (open.x!==x || open.y!==y || open.width!==width || open.height!==height ||
         open.z0!==z0 || open.z1!==z1) {

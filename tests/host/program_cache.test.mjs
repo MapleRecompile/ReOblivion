@@ -12,12 +12,12 @@ function setup(t,options) {
   const writes=[],groups=[],textures=[],pipelines=[],passes=[];
   const commands=[],scissors=[],dynamic=[],bound=[];
   const references=[],samplerOptions=[];
-  const bindings={pipelines:[],vertices:[],indices:[],viewports:[]};
+  const bindings={pipelines:[],vertices:[],indices:[],viewports:[],draws:0};
   const pass={setStencilReference(value){references.push(value);},setPipeline(p){bindings.pipelines.push(p);},setBindGroup(i,g,offsets,start,count){
     bound.push(g.id);
     if (offsets) dynamic.push([...offsets.slice(start,start+count)]);
   },setViewport(...args){bindings.viewports.push(args);},setScissorRect(...region){scissors.push(region);},setVertexBuffer(...args){bindings.vertices.push(args);},
-    setIndexBuffer(...args){bindings.indices.push(args);},drawIndexed(){},end(){}};
+    setIndexBuffer(...args){bindings.indices.push(args);},drawIndexed(){bindings.draws++;},end(){}};
   const device={
     createBuffer:()=>({destroy(){}}),
     createTexture(desc) {
@@ -165,12 +165,12 @@ test('dynamic uniforms snapshot live constants, reuse equal values and reset the
   await draw();
   assert.deepEqual(commands,[]);
   assert.deepEqual(scissors,[[10,20,30,40],[0,0,640,480]]);
-  assert.deepEqual(dynamic,[[0,256],[0,512],[768,1024],[768,1024]]);
+  assert.deepEqual(dynamic,[[0,256],[0,512],[768,1024]]);
   renderer.flush();
   renderer.flush();
   assert.deepEqual(commands,['write','submit']);
   assert.equal(groups.length,1);
-  assert.deepEqual(dynamic.map(pair=>pair.map(offset=>writes[0].bytes[offset])),[[8,0],[8,42],[9,73],[9,73]]);
+  assert.deepEqual(dynamic.map(pair=>pair.map(offset=>writes[0].bytes[offset])),[[8,0],[8,42],[9,73]]);
   assert.equal(renderer.stats().uploadBytes,1040);
   renderer.close();
 });
@@ -296,8 +296,35 @@ test('the material cache rotates after 1024 distinct groups without dropping dra
   item.image=first;
   await draw();
   await draw();
-  assert.deepEqual(bound.slice(-3),[1024,1025,1025]);
+  assert.equal(bound.length,1025);
+  assert.deepEqual(bound.slice(-2),[1024,1025]);
   assert.equal(renderer.stats().draws,1026);
+  renderer.close();
+});
+
+test('skip exact duplicates but preserve changed groups, offsets, stencil and pass boundaries',async t=>{
+  const {draw,renderer,packet,references,bindings,dynamic,bound}=setup(t,{batch:true});
+  const stencil=packet.stencil={compare:3,fail:1,pass:1,depthFail:1,readMask:255,writeMask:255,reference:7};
+  await draw();
+  await draw();
+  // A new stencil reference alone must not cause a new bind group.
+  stencil.reference=2;
+  await draw();
+  packet.constants.vs.F[0]++;
+  await draw();
+  packet.constants.ps.F[0]++;
+  await draw();
+  packet.images[0].u='clamp-to-edge';
+  await draw();
+  await draw();
+  renderer.flush();
+  await draw();
+  renderer.flush();
+  assert.deepEqual(references,[7,2,2]);
+  assert.deepEqual(bound,[1,1,1,2,2]);
+  assert.deepEqual(dynamic,[[0,256],[512,256],[512,768],[512,768],[512,768]]);
+  assert.equal(bindings.draws,8);
+  assert.equal(renderer.stats().draws,8);
   renderer.close();
 });
 
@@ -386,7 +413,7 @@ test('encoder state changes only when a binding changes and starts fresh on the 
   assert.equal(vertices.length,4);
   assert.equal(indices.length,4);
   assert.equal(viewports.length,8);
-  assert.equal(dynamic.length,14);
+  assert.deepEqual(dynamic,[[0,256],[512,256],[768,256],[768,256],[768,256]]);
   assert.equal(renderer.stats().draws,14);
   renderer.close();
 });
