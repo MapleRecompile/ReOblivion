@@ -51,3 +51,45 @@
 .venv/bin/python -m unittest tests.test_x87_shapes
 .venv/bin/python -m tools.perf.x87_shapes build/fps-wide/source reports/tes4-1.0.228-cb6aa2fb
 ```
+
+## 三项点积配对原型
+
+[差分和短测数据](../reports/tes4-1.0.228-cb6aa2fb/walk-zone-dot.json)
+对应从 723 区 `be6dc3f5` 扩展得到的 1439 区单入口基准 `ad8d5668`。配对版 `0089467e` 在 `run` 上执行原始 1439 区逻辑，
+`run_prefix` 仅切换 `0x716e00` 和 `0x749c00` 两个区。相对扩区构建，
+385 个对象中只有 driver.cpp 改变，另增 prefix.cpp。常规验证仍检查
+原始 regions.cpp 和分派器。未切换试玩构建。
+
+[生成步骤](../tools/perf/zone_dot.py)只识别完整的三项点积语句，
+遇到其他操作即断开。第一处七段连续，第二处一段。每组在执行前按寄存器
+最大偏移检查完整地址范围，遇到低地址、越界、写监视、帧监视或脏区均执行
+保留的原译文。每一段严格按原顺序取六个浮点数并写一次结果。
+输入与栈输出可以重叠，下一段可能读取上段刚写的值。
+直接复用原乘法的 NaN 处理及 `fx87` 的中间舍入，把乘法左值从已压栈的 ST0
+改为同一个已读取的单精度值。连段结束时最后两个弹出槽分别保留末段最终和、
+第三项乘积，清除整数缓存与精确标记，恢复空标签。其他槽位不变。
+没有跳过后继控制流，未改变预算扣减或宿主停点。
+
+[配对差分](../tools/perf/zone_dot.mjs)验证 20013 例，比较每次停止时的
+完整 CPU、最后 PC、停因及来宾局部内存。覆盖 8 个 TOP 与 16 种舍入和
+精度组合、非有限值与次正规数、随机位模式、非对齐别名、反向复制、
+地址回绕、越界、预算拆分和动态宿主停点。另有 16 组监视和脏区对照，
+仅在已核实字段地址的该摘要上写入控制数据。
+
+| 入口 | 原版 ms | 点积 ms | 每次节约 ns |
+|---|---:|---:|---:|
+| 0x716f30 | 8.788 | 6.238 | 38.92 |
+| 0x749d40 | 3.149 | 2.760 | 5.93 |
+
+5 个独立 Node 进程，每侧交错预热 6 批后各计时 21 批，每批 65536 次
+单块入口，取各进程中位数的中位数。两条路径均在五次测试中改善。
+短测包含 JS 设置参数与进入 Wasm 的开销。实际帧率需另行用同实例
+浏览器实绘验证，不能由表中百分比推算。
+
+```sh
+work=$(mktemp -d build/dot.XXXXXX)
+.venv/bin/python -c 'from pathlib import Path; import sys; from tools.perf.play_dispatch import prepare; prepare(Path("generated/post"), Path(sys.argv[1]), "visits")' "$work/source"
+.venv/bin/python -m tools.perf.zone_index "$work/source" "$work/pair" --cache build/obj-cache --dot
+.venv/bin/python -m unittest tests.test_zone_dot tests.test_x87_shapes tests.test_zone_index
+node tools/perf/zone_dot.mjs "$work/pair"
+```

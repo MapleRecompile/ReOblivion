@@ -59,7 +59,7 @@ def specialize(regions,pcs):
     return rename(''.join(output)),seen
 
 
-def prepare(source,dest,arena=False,matrix=False,counts=False):
+def prepare(source,dest,arena=False,matrix=False,counts=False,dot=False):
     require(not counts or matrix,'counters require --matrix')
     m=snapshot(source)
     require(m.get('regionIndex')=='u16-driver' and not m.get('regionOwners') and
@@ -98,7 +98,15 @@ def prepare(source,dest,arena=False,matrix=False,counts=False):
         address='reinterpret_cast<uint8_t*>(uintptr_t(RECOMP_GUEST_BASE)+a)'
         header=header.replace('RECOMP_GUEST_BASE + a',address).replace('RECOMP_GUEST_BASE[a]','*'+address)
     else:
-        zones,indexed=specialize((source/'regions.cpp').read_text(),pcs)
+        if dot:
+            from tools.perf import zone_dot
+            require(m['files']['include/x86.h']=='d3d253c9e72576c9d587f5237012456570e2508dd660b947c0489beb1eaf203d',
+                    'unexpected x87 helpers')
+            zones,indexed=zone_dot.specialize((source/'regions.cpp').read_text())
+            for tool in ('zone_dot.py','x87_shapes.py'):
+                m['generator']['tools/perf/'+tool]=sha(Path(__file__).with_name(tool))
+        else:
+            zones,indexed=specialize((source/'regions.cpp').read_text(),pcs)
         trial=router.replace('bool region(','bool prefix_region(')
         for base in indexed:
             name=f'zone_{base:08x}'
@@ -127,6 +135,7 @@ if __name__=='__main__':
     cli.add_argument('output',type=Path)
     cli.add_argument('--cache',type=Path,required=True)
     group=cli.add_mutually_exclusive_group()
+    group.add_argument('--dot',action='store_true',help='fuse balanced three-term x87 products')
     group.add_argument('--matrix',action='store_true',help='test local temporary results in two x87 transforms')
     cli.add_argument('--counts',action='store_true',help='separate matrix hit and fallback count build')
     group.add_argument('--arena',action='store_true',help='test fixed guest addressing instead of entry indices')
@@ -136,7 +145,7 @@ if __name__=='__main__':
     args.output.parent.mkdir(exist_ok=True,parents=True)
     with TemporaryDirectory(dir=args.output.parent) as work:
         dest=Path(work)/'source'
-        prepare(args.source,dest,args.arena,args.matrix,args.counts)
+        prepare(args.source,dest,args.arena,args.matrix,args.counts,args.dot)
         # Verified cache hits go straight to the read-only linker inputs.
         copy=shutil.copyfile
         def link(src,dst,*a,**kw):
