@@ -123,3 +123,53 @@ for (const side of ['baseline','trial']) {
     signal('close');
   });
 }
+
+test('decoded audio at a 64 KiB page boundary bridges a delayed refill before the next full batch',async t=>{
+  const {ctx,mixer,sources,signal,packet}=fixture(t);
+  signal('run');
+  signal('data',{bytes:packet(104),start:0});
+  // Eight complete Web Audio buffers plus eight already decoded frames.
+  assert.equal(sources.length,8);
+  const at=frames=>0.08+frames*1152/44100;
+  for (let i=0;i<7;i++) {
+    ctx.currentTime=at((i+1)*12);
+    sources[i].onended();
+  }
+  // Arrive past the 96-frame boundary but with four frames still available.
+  ctx.currentTime=at(100);
+  signal('data',{bytes:packet(24),start:104*1152,last:true});
+  const report=await mixer.finish();
+  assert.equal(report.underruns,0);
+  assert.equal(report.decoded,128*1152);
+  assert.equal(sources[8].time,at(96));
+  assert.equal(sources[8].buffer.duration,8*1152/44100);
+  assert.equal(sources[9].time,at(104));
+  assert.equal(sources.reduce((n,s)=>n+Math.round(s.buffer.duration*44100),0),report.decoded);
+  signal('close');
+});
+
+test('stale end callbacks after resume cannot release or duplicate the current packet tail',async t=>{
+  const {ctx,mixer,sources,signal,packet}=fixture(t);
+  signal('run',{delay:{run:0.09,recovery:0.05}});
+  signal('data',{bytes:packet(44),start:0});
+  assert.equal(sources.length,3);
+  assert.equal(sources[0].time,0.09);
+  ctx.currentTime=0.1;
+  signal('pause');
+  ctx.currentTime=2;
+  signal('run');
+  assert.equal(sources.length,6);
+  for (const source of sources.slice(0,3)) source.onended();
+  assert.equal(sources.length,6);
+  ctx.currentTime=sources[4].time;
+  sources[3].onended();
+  assert.equal(sources.length,7);
+  assert.equal(sources.at(-1).buffer.duration,8*1152/44100);
+  ctx.currentTime=4;
+  signal('data',{bytes:packet(12),start:44*1152});
+  assert.equal(sources.at(-1).time,4.05);
+  const stats=await mixer.finish();
+  assert.equal(stats.underruns,1);
+  assert.equal(stats.decoded,56*1152);
+  signal('close');
+});

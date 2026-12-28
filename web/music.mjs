@@ -9,6 +9,7 @@ export function musicOutput(context,destination=context?.destination) {
   function open(id,volume) {
     stats.opened++;
     let playing=false,closed=false,origin,paused=0,submitted=0,decoded=0,used=0,lastPacket,packetGapMs,readMs,leadMs;
+    let delay={run:0.08,recovery:0.04};
     let left=new Float32Array(batchFrames*frameSamples),right=new Float32Array(left.length);
     const queue=new Set(),gain=context?.createGain();
     function setVolume(value) {
@@ -21,7 +22,7 @@ export function musicOutput(context,destination=context?.destination) {
     function schedule(entry) {
       if (!context || !playing || entry.source) return;
       const now=context.currentTime;
-      if (origin===undefined) origin=now+0.08-paused;
+      if (origin===undefined) origin=now+delay.run-paused;
       const skip=Math.max(0,paused-entry.start);
       if (skip>=entry.clip.duration) {queue.delete(entry);return;}
       if (origin+entry.start+skip<now) {
@@ -30,14 +31,19 @@ export function musicOutput(context,destination=context?.destination) {
         stats.maxLateMs=Math.max(stats.maxLateMs??0,lateMs);
         stats.firstLate??={second:Math.floor(now),sample:Math.round(entry.start*rate),lateMs,packetGapMs,readMs,leadMs,
           decodeLagMs:Math.round(1000*(now-lastPacket)),remaining:submitted-decoded};
-        origin=now+0.04-entry.start-skip;
+        origin=now+delay.recovery-entry.start-skip;
       }
       const source=context.createBufferSource();
       source.buffer=entry.clip;
       source.connect(gain);
       source.onended=()=>{
         source.disconnect();
-        if (entry.source===source) queue.delete(entry);
+        if (entry.source!==source) return;
+        queue.delete(entry);
+        // A page need not contain a multiple of twelve frames. Under
+        // pressure use its decoded tail while two scheduled clips remain.
+        // A stalled decoder may otherwise strand up to 287 ms of PCM.
+        if (playing && queue.size===2 && used) publish();
       };
       entry.source=source;
       source.start(origin+entry.start+skip,skip);
@@ -97,9 +103,10 @@ export function musicOutput(context,destination=context?.destination) {
       stats.closed++;
       tracks.delete(id);
     }
-    function receive({type,volume,bytes,start,last,readMs:read,leadMs:lead}) {
+    function receive({type,volume,bytes,start,last,readMs:read,leadMs:lead,delay:timing}) {
       if (type==='volume') setVolume(volume);
       if (type==='run') {
+        if (timing) delay=timing;
         stats.runs++;
         playing=true;
         for (const entry of queue) schedule(entry);

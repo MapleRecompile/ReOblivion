@@ -35,6 +35,10 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
   // worker / VFS stalls at cell switches. Keep reads serial and stop
   // when the remaining lead first crosses this threshold.
   const refillSeconds=timers?6:3;
+  // Real-time playback schedules a short lead on Run and on recovery.
+  // The guest polls for completion on the worker, before Web Audio's
+  // onended callbacks. Include the same lead in its presentation clock.
+  const delay=timers?{run:0.08,recovery:0.04}:undefined;
   // Background timers and guest event polling can both fall behind.
   // Only active browser streams participate in the worker's frame pump.
   const playing=new Set();
@@ -52,7 +56,7 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
   function create() {
     let file,volume=0,status=0,elapsed=0,stamp=0,reported=false;
     const send=(type,detail)=>emit({id,type,...detail});
-    let wake;
+    let wake,preroll=0;
     function cancelWake() {
       if (wake!==undefined) timers.clearTimeout(wake);
       wake=undefined;
@@ -98,9 +102,17 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
         track.at+=n;
         if (last) playing.delete(refill);
         const start=track.samples;
+        const at=now(),lead=start/rate-position(at);
+        // A stalled page cannot have played. Rebase before extending the
+        // available media range, but report the original miss for diagnostics.
+        if (status===2 && lead+preroll<0) {
+          elapsed=start/rate;
+          stamp=at;
+          preroll=delay?.recovery??0;
+        }
         track.samples+=count*frameSamples;
-        send('data',{start,last,bytes:all.subarray(0,offset),readMs:Math.round(now()-begin),
-          leadMs:Math.round(1000*(start/rate-position()))});
+        send('data',{start,last,bytes:all.subarray(0,offset),readMs:Math.round(at-begin),
+          leadMs:Math.round(1000*lead)});
       }).catch(e=>{track.failed=String(e);}).finally(()=>{
         track.loading=null;
         if (track===file) schedule(true);
@@ -134,8 +146,8 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
       if (file.loading) return {pending:'io',ready:file.loading};
       return 0;
     }
-    function position() {
-      return elapsed+(status===2?(now()-stamp)/1000:0);
+    function position(at=now()) {
+      return elapsed+(status===2?(at-stamp)/1000:0);
     }
     function run(name,[a,b,c,d],thread,frame) {
       if (name==='RenderFile') return render(a,b,frame);
@@ -164,7 +176,8 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
       }
       if (name==='Run') {
         if (status!==2) {
-          stamp=now();status=2;send('run');
+          stamp=now();status=2;preroll=delay?.run??0;
+          send('run',delay?{delay}:undefined);
           if (timers && file.at<file.bytes) playing.add(refill);
           schedule();
         }
@@ -173,7 +186,10 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
       if (name==='Pause' || name==='Stop') {
         playing.delete(refill);
         cancelWake();
-        elapsed=position();status=name==='Pause'?1:0;
+        if (status===2)
+          elapsed=Math.min(file.samples/rate,elapsed+Math.max(0,(now()-stamp)/1000-preroll));
+        preroll=0;
+        status=name==='Pause'?1:0;
         send(name.toLowerCase());return 0;
       }
       if (name==='GetEvent') {
@@ -184,7 +200,7 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
           if (ahead<refillSeconds) read(file);
           return abort;
         }
-        if (ahead>0) return abort;
+        if (ahead+preroll>0) return abort;
         reported=true;
         put(a,1);put(b,0);put(c,0);
         return 0;

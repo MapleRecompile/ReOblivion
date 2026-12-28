@@ -225,3 +225,118 @@ test('worker frame pump preserves music lead even when no timer or guest poll fi
   assert.equal(reads.length,5);
   assert.equal(deadlines.size,0);
 });
+
+// A delayed VFS promise can settle after the nominal end of the whole track.
+// Elapsed wall time beyond what the decoder actually received is not playback.
+for (const paused of [false,true]) test('a late final page survives starvation'+
+  (paused?' while paused':'')+' and replay starts at sample zero',async()=>{
+  const frames=150;
+  let release,reads=0;
+  const {render,input,query,call,out,advance,events}=fixture({
+    has:()=>true,stat:()=>({bytes:input.length}),open:()=>1,close(){},
+    async readAt(h,p,n) {
+      if (++reads===2) await new Promise(resolve=>{release=resolve;});
+      return input.slice(p,p+n);
+    }
+  },undefined,frames);
+  assert.equal(await render(),0);
+  const control=query('b1'),position=query('b2'),event=query('b6');
+  const poll=()=>call(event,8,out,out+4,out+8,0);
+  const waiting=0x80004004;
+  call(control,7);
+  assert.equal(poll(),waiting);
+  assert.equal(reads,2);
+  advance(6000);
+  if (paused) call(control,8);
+  release();
+  await new Promise(setImmediate);
+  const final=events.at(-1);
+  assert.equal(final.last,true);
+  assert.equal(final.start,104*1152);
+  if (paused) {
+    advance(10000);
+    assert.equal(poll(),waiting);
+    call(control,7);
+  } else {
+    assert.equal(final.readMs,6000);
+    assert.ok(final.leadMs<0);
+  }
+  assert.equal(poll(),waiting);
+  const tailMs=1000*(frames*1152-final.start)/44100;
+  advance(Math.floor(tailMs));
+  assert.equal(poll(),waiting);
+  advance(1);
+  assert.equal(poll(),0);
+  assert.equal(poll(),waiting);
+  call(control,9);
+  const rewind=call(position,8,0,0);
+  assert.equal(rewind.pending,'io');
+  await rewind.ready;
+  assert.equal(call(position,8,0,0),0);
+  assert.equal(call(control,7),0);
+  assert.equal(poll(),waiting);
+  await new Promise(setImmediate);
+  assert.deepEqual(events.filter(e=>e.type==='data').map(e=>e.start),[0,final.start,0,final.start]);
+  advance(4000);
+  assert.equal(poll(),0);
+});
+
+test('a long worker suspension refills a bounded lead without downloading the missed minute',async()=>{
+  const alarms=new Set();
+  const {query,render,call,advance,reads,events,service}=fixture(undefined,{
+    setTimeout(fn){alarms.add(fn);return fn;},clearTimeout(fn){alarms.delete(fn);}
+  },3000);
+  assert.equal(await render(),0);
+  call(query('b1'),7);
+  assert.equal(service(),true);
+  await new Promise(setImmediate);
+  assert.equal(reads.length,3);
+  advance(60000);
+  assert.equal(service(),true);
+  await new Promise(setImmediate);
+  assert.equal(reads.length,6);
+  assert.equal(alarms.size,1);
+  assert.equal(service(),false);
+  const packets=events.filter(e=>e.type==='data');
+  assert.ok(packets[3].leadMs<-50000);
+  assert.ok(packets[4].leadMs>2600 && packets[5].leadMs>5200);
+});
+
+test('worker completion covers the same Run and recovery leads as the output scheduler',async()=>{
+  const alarms=new Set();
+  const {render,call,query,out,events,advance,service}=fixture(undefined,{
+    setTimeout(fn){alarms.add(fn);return fn;},clearTimeout(fn){alarms.delete(fn);}
+  },150);
+  await render();
+  const control=query('b1'),position=query('b2'),event=query('b6');
+  const poll=()=>call(event,8,out,out+4,out+8,0);
+  call(control,7);
+  const {delay}=events.at(-1);
+  assert.deepEqual(delay,{run:0.08,recovery:0.04});
+  // Suspend the worker long enough to miss its refill alarm entirely.
+  advance(9000);
+  assert.equal(service(),true);
+  await new Promise(setImmediate);
+  assert.equal(events.at(-1).last,true);
+  const tailMs=1000*((150-104)*1152/44100+delay.recovery);
+  advance(Math.floor(tailMs));
+  assert.equal(poll(),0x80004004);
+  advance(1);
+  assert.equal(poll(),0);
+  call(control,9);
+  await call(position,8,0,0).ready;
+  assert.equal(call(position,8,0,0),0);
+  call(control,7);
+  service();
+  await new Promise(setImmediate);
+  // Pause before the first audio quantum has played, then resume much later.
+  advance(30);
+  call(control,8);
+  advance(9000);
+  call(control,7);
+  advance(Math.floor(1000*(150*1152/44100+delay.run)));
+  assert.equal(poll(),0x80004004);
+  advance(1);
+  assert.equal(poll(),0);
+  assert.equal(alarms.size,0);
+});
