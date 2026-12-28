@@ -173,7 +173,7 @@ def summarize(result,marks,yield_detail=False):
                 musicUnderruns=data['music']['underruns'],timeUnit='us',fields=fields,windows=output)
 
 
-def run(image,chrome,key,build,resolution,yield_detail=False):
+def run(image,chrome,key,build,resolution,yield_detail=False,batch=False):
     serve=exterior.server_routes
     prefix='worker-'+secrets.token_hex(16)+'-'
     with TemporaryDirectory() as temp:
@@ -189,11 +189,17 @@ def run(image,chrome,key,build,resolution,yield_detail=False):
         launcher.chmod(0o700)
         with patch.object(exterior,'server_routes',lambda *a,**kw:instrument(serve(*a,**kw),prefix,yield_detail)):
             result=exterior.check(image,launcher,key,soak=60,dispatch=build,poll_soak=True,
-                                  frame_io=True,resolution=resolution)
+                                  frame_io=True,resolution=resolution,batch_soak=batch)
         require(out.is_file(),'missing Worker trace')
         trace=json.loads(out.read_bytes())
         require('error' not in trace,trace.get('error','invalid trace'))
-        return summarize(result,trace['marks'],yield_detail)
+        report=summarize(result,trace['marks'],yield_detail)
+        samples=result['reload']['soak']
+        report['soak']=exterior.soak_summary(samples)
+        report['firstMusicUnderruns']=result['exit']['music']['underruns']
+        if batch:
+            report['batch']={k:samples[-1][k] for k in ('pollCalls','pollTurns')}
+        return report
 
 
 if __name__=='__main__':
@@ -204,10 +210,11 @@ if __name__=='__main__':
     cli.add_argument('--from-wasm',required=True)
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--yield-detail',action='store_true',help='trace scheduler and soundtrack callbacks')
+    cli.add_argument('--batch',action='store_true',help='use play-poll.mjs for the full timed run')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'provide a fresh report path')
     result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.resolution,
-               args.yield_detail)
+               args.yield_detail,args.batch)
     with args.output.open('x') as out:
         out.write(json.dumps(result)+'\n')
     for row in result['windows']:

@@ -348,10 +348,44 @@ def poll_soak_routes(routes):
         (b'return {frame,cell,',b"return {mode:'poll',frame,cell,")])
 
 
+def batch_soak_routes(routes):
+    """Use the playable Worker's batch controller, including low-hit fallback."""
+    js='/web/play-poll.mjs'
+    routes[js]=('text/javascript',(ROOT/js[1:]).read_bytes)
+    path='/tests/host/exterior_soak.mjs'
+    mime,read=routes[path]
+    code=read().decode()
+    for old,new in [
+        ('  const start=performance.now(),times=[start];',
+         '''  const polls=batchPoll(rt);
+  let pollCalls=0,pollTurns=0;
+  const start=performance.now(),times=[start];'''),
+        ('const stop=rt.poll(65536);','''const stop=polls.next(i);
+      pollCalls++;
+      pollTurns+=polls.count;
+      i+=polls.count-1;'''),
+        ("return {mode:'poll',frame,", "return {mode:'poll',pollCalls,pollTurns,frame,")]:
+        require(code.count(old)==1,'unexpected playable batch loop')
+        code=code.replace(old,new)
+    routes[path]=(mime,lambda:("import {batchPoll} from '/web/play-poll.mjs';\n"+code).encode())
+
+
+def check_batches(samples):
+    require(len(samples)>=2 and samples[0].get('pollCalls')==samples[0].get('pollTurns')==0,
+            'missing initial batch counts')
+    for prev,row in zip(samples,samples[1:]):
+        require(all(type(row.get(k)) is int for k in ('pollCalls','pollTurns')),'missing batch counts')
+        calls=row['pollCalls']-prev['pollCalls']
+        turns=row['pollTurns']-prev['pollTurns']
+        require(0<row['frame']-prev['frame']<=calls<=turns<=2048*calls,'invalid batch counts')
+
+
 def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,
           dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,
-          poll_soak=False,paired_soak=False,reverse_pair=False,frame_io=False,import_spikes=False,audio_window=False,
+          poll_soak=False,batch_soak=False,paired_soak=False,reverse_pair=False,frame_io=False,import_spikes=False,audio_window=False,
           cached_reads=False,persistent_io3=False,packs=None,resolution=None):
+    poll_soak |= batch_soak
+    require(not batch_soak or not (import_spikes or profile_threads),'batch polling cannot observe individual steps')
     require(not packs or persistent_io3,'use --persistent-io3 with --packs')
     require(not reverse_pair or paired_soak,'reverse order requires paired soak')
     require(not paired_soak or (dispatch and poll_soak and not packs and 0<soak<=120),
@@ -389,6 +423,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
             pixels=hd_display(routes,resolution)
         if poll_soak:
             poll_soak_routes(routes)
+        if batch_soak:
+            batch_soak_routes(routes)
         if import_spikes:
             import_spike_routes(routes)
         if profile_threads:
@@ -477,6 +513,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     require(digest(wasm)==sha,'build changed during capture')
     if soak:
         check_soak(data,rss,soak,pixels)
+        if batch_soak:
+            check_batches(data['soak'])
         if import_spikes:
             check_import_spikes(data['soak'])
         if frame_io:
@@ -728,6 +766,7 @@ if __name__=='__main__':
     parser.add_argument('--frame-io',action='store_true',help='classify resource page arrivals by Present interval')
     parser.add_argument('--reverse-pair',action='store_true',help='start each timed group with the original kernel, implies --paired-soak')
     parser.add_argument('--paired-soak',action='store_true',help='alternate run_prefix and run after Continue, implies --poll-soak')
+    parser.add_argument('--batch-soak',action='store_true',help='use the player adaptive loop during the outdoor soak')
     parser.add_argument('--poll-soak',action='store_true',help='use brief successful imports during outdoor endurance')
     parser.add_argument('--profile-threads',action='store_true',help='split soak time by selected guest thread and awaits')
     parser.add_argument('--soak-seconds',type=int,default=0,help='outdoor endurance after Continue, 30 to 1800 seconds in 30 second increments')
@@ -739,11 +778,11 @@ if __name__=='__main__':
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
     args.paired_soak |= args.reverse_pair
-    args.poll_soak |= args.paired_soak
+    args.poll_soak |= args.paired_soak or args.batch_soak
     args.restart |= args.cross_water or bool(args.sewer_returns or args.soak_seconds)
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds,
                  dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,
-                 poll_soak=args.poll_soak,paired_soak=args.paired_soak,reverse_pair=args.reverse_pair,
+                 poll_soak=args.poll_soak,batch_soak=args.batch_soak,paired_soak=args.paired_soak,reverse_pair=args.reverse_pair,
                  frame_io=args.frame_io,import_spikes=args.import_spikes,audio_window=args.audio_window,
                  cached_reads=args.cached_reads,persistent_io3=args.persistent_io3,packs=args.packs,resolution=args.resolution)
     if args.report:
@@ -764,7 +803,9 @@ if __name__=='__main__':
             name=name.replace('-local','-reverse-local')
         if args.paired_soak:
             name=name.replace('-local','-paired-local')
-        if args.poll_soak:
+        if args.batch_soak:
+            name=name.replace('-local','-batch-local')
+        elif args.poll_soak:
             name=name.replace('-local','-poll-local')
         if args.profile_threads:
             name=name.replace('-local','-threads-local')
