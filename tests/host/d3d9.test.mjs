@@ -277,6 +277,44 @@ test('managed mip surfaces alias the texture lock, respect pitch and release the
   assert.equal(heap.stats().used,0);
 });
 
+test('all texture and surface locks must clear before eviction or dirty updates',()=>{
+  const {texture,call,get,dev,destroyed}=textureFixture();
+  assert.equal(texture(8,8,0,21),0);
+  const tex=get(out+4);
+  assert.equal(call(tex,18,[3,p]),0);
+  const surface=get(p);
+  assert.equal(call(surface,13,[p,0,0x10]),0);
+  assert.equal(call(tex,19,[1,p,0,0x8000]),0);
+  assert.equal(call(tex,19,[3,p,0,0]),invalid);
+  assert.equal(call(tex,20,[1]),0);
+  assert.equal(call(tex,20,[1]),invalid);
+  assert.equal(call(tex,21,[0]),invalid);
+  assert.equal(dev(5),0);
+  assert.equal(destroyed(),0);
+  assert.equal(call(tex,20,[3]),0);
+  assert.equal(call(surface,14,[]),invalid);
+  assert.equal(call(tex,21,[0]),0);
+  assert.equal(dev(5),0);
+  assert.equal(destroyed(),1);
+});
+
+test('an upload calling back through a surface cannot retire the same lock twice',()=>{
+  const {texture,call,get,target,dev}=textureFixture();
+  let surface,uploads=0,destroyed=0;
+  target.createTexture=()=>({destroy(){destroyed++;},upload(){
+    if (++uploads===1) assert.equal(call(surface,14,[]),0);
+  }});
+  assert.equal(texture(4,4,1,21),0);
+  const tex=get(out+4);
+  assert.equal(call(tex,18,[0,p]),0);
+  surface=get(p);
+  assert.equal(call(tex,19,[0,p,0,0]),0);
+  assert.equal(call(tex,20,[0]),0);
+  assert.equal(uploads,2);
+  assert.equal(dev(5),0);
+  assert.equal(destroyed,1);
+});
+
 test('managed eviction, dirty rectangles and reset preserve texels and defer re-upload',()=>{
   const {texture,call,guest,get,uploads,dev,destroyed}=textureFixture();
   assert.equal(texture(2,1,1,22),0);
@@ -1468,11 +1506,14 @@ test('program strip decoder validates geometry and sends live registers and samp
   const draw=(n=2)=>dev(82,5,0,0,4,0,n);
   assert.equal(draw(3),invalid);
   target.createTexture=()=>({texture:{},upload(){},destroy(){}});
-  assert.equal(dev(23,4,4,1,0,21,1,dst,0),0);
+  assert.equal(dev(23,4,4,3,0,21,1,dst,0),0);
   assert.equal(dev(65,4,get(dst)),0);
   assert.equal(call(get(dst),19,[0,out+32,0,0]),0);
+  assert.equal(call(get(dst),19,[2,out+40,0,0]),0);
   assert.match(draw().pending,/texture 4 unavailable/);
   assert.equal(call(get(dst),20,[0]),0);
+  assert.match(draw().pending,/texture 4 unavailable/);
+  assert.equal(call(get(dst),20,[2]),0);
   assert.equal(dev(69,4,1,3),0);
   put(src,75);
   assert.equal(dev(94,0,src,1),0);
@@ -1650,6 +1691,30 @@ test('managed cube locks map to disjoint faces and survive eviction',()=>{
   assert.deepEqual(uploads,[...expected,...expected]);
   assert.equal(call(cube,2,[]).eax,0);
   assert.equal(stats().cpuBytes,0);
+});
+
+test('a rejected cube upload leaves the last face locked until a successful retry',()=>{
+  const {dev,call,get,target}=textureFixture({cube:true});
+  let failures=1,destroyed=0;
+  target.createTexture=()=>({destroy(){destroyed++;},upload(){
+    if (failures) {failures--;throw Error('upload failed');}
+  }});
+  assert.equal(dev(25,8,0,0,21,1,out+4,0),0);
+  const cube=get(out+4);
+  assert.equal(call(cube,19,[5,3,p,0,0]),0);
+  assert.equal(call(cube,19,[0,0,p,0,0x10]),0);
+  assert.equal(call(cube,18,[5,3,p]),0);
+  const surface=get(p);
+  assert.equal(call(cube,20,[0,0]),0);
+  assert.throws(()=>call(surface,14,[]),/upload failed/);
+  assert.equal(call(cube,19,[5,3,p,0,0]),invalid);
+  assert.equal(call(cube,21,[1,0]),invalid);
+  assert.equal(dev(5),0);
+  assert.equal(destroyed,0);
+  assert.equal(call(cube,20,[5,3]),0);
+  assert.equal(call(cube,21,[1,0]),0);
+  assert.equal(dev(5),0);
+  assert.equal(destroyed,1);
 });
 
 test('explicit D24S8 surface retries, follows RT extent and retains a single binding reference',()=>{

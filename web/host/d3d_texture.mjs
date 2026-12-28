@@ -41,7 +41,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
   function sample(stage) {
     const row=bindings.get(stage);
     if (!row) return null;
-    if (row.locked() || (row.copy && !row.copy.ensure())) return false;
+    if (row.locks || (row.copy && !row.copy.ensure())) return false;
     return row.sample();
   }
   const side=Math.min(4096,limits.maxTextureDimension2D??4096);
@@ -88,7 +88,9 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       if (!backing) return exhausted;
       ptr=backing.ptr;
     }
-    const locked=()=>sub.some(l=>l.lock);
+    // Texture and surface aliases use the same lock/unlock pair below.
+    // A sampler needs to know if any face or mip is busy on every draw.
+    const locked=()=>resource.locks!==0;
     function upload(i,rect) {
       gpu.upload(i%levels.length,rect,guest.subarray(ptr+rect.start,ptr+rect.start+rect.length),sub[i].face);
       uploads++;
@@ -111,6 +113,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       const rect=parse(l,rectPtr,frame);
       if (!rect) return invalid;
       l.lock={rect,flags};
+      resource.locks++;
       put(out,l.pitch);
       put(out+4,ptr+rect.start);
       return 0;
@@ -120,7 +123,12 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       if (!l?.lock) return invalid;
       const {rect,flags}=l.lock;
       if (copy?.resident && !(flags&(readOnly|noDirty))) upload(i,rect);
-      l.lock=undefined;
+      // A failed upload leaves this level locked for the retry. A nested
+      // surface unlock may already have removed the same texture lock.
+      if (l.lock) {
+        l.lock=undefined;
+        resource.locks--;
+      }
       return 0;
     }
     function describe(i,p,frame) {
@@ -204,7 +212,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
         cpuBytes-=layout.bytes;
       }
     }
-    const resource={copy:null,layout,locked,dispose,pool,refs:1,external:true,
+    const resource={copy:null,layout,locks:0,dispose,pool,refs:1,external:true,
       sample:()=>({ptr:self,texture:gpu.texture,layout,lod})};
     function close() {
       resource.external=false;
