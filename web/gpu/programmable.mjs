@@ -26,7 +26,7 @@ function attributeLayout(elements,streams,inputs,packed) {
 
 function packingViews(target) {
   const {buffer,byteOffset,byteLength}=target;
-  return {target,words:new Uint32Array(buffer,byteOffset,byteLength/4),
+  return {target,source:null,prefix:null,words:new Uint32Array(buffer,byteOffset,byteLength/4),
     floats:new Float32Array(buffer,byteOffset,byteLength/4)};
 }
 
@@ -34,7 +34,8 @@ export function packConstants(target,reflection,bank,width,height,alphaTest,imag
   return pack(packingViews(target),reflection,bank,width,height,alphaTest,images);
 }
 
-function pack({target,words,floats},reflection,bank,width,height,alphaTest,images) {
+function pack(views,reflection,bank,width,height,alphaTest,images) {
+  const {target,words,floats}=views;
   const {floatRegionBytes:f,intRegionBytes:i,boolRegionBytes:b,uniformBytes,viewportOffset}=reflection;
   const vertex=reflection.kind==='vertex';
   const alpha=reflection.alphaTestOffset>=0;
@@ -47,7 +48,15 @@ function pack({target,words,floats},reflection,bank,width,height,alphaTest,image
       target.length!==uniformBytes || trailing+4*count!==uniformBytes ||
       (vertex && viewportOffset!==f+i+b) || f>bank.F.length || i>bank.I.length || b>bank.B.length)
     throw Error('unsupported shader constant layout');
-  if (f) target.set(bank.F.subarray(0,f));
+  if (f) {
+    // Reuse only the view. Guest writes can change its contents between
+    // consecutive draws, and shader defaults below belong to the copy.
+    if (views.source!==bank.F || views.prefix.length!==f) {
+      views.prefix=bank.F.subarray(0,f);
+      views.source=bank.F;
+    }
+    target.set(views.prefix);
+  }
   if (i) target.set(bank.I.subarray(0,i),f);
   if (b) target.set(bank.B.subarray(0,b),f+i);
   for (const d of reflection.floatDefaults) floats.set(d.values,d.register*4);

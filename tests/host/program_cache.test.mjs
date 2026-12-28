@@ -113,6 +113,38 @@ test('uniform reuse follows the actual shared buffer across pipeline and value c
   renderer.close();
 });
 
+test('float prefixes track the guest view, in-place mutations and the active region',async t=>{
+  const {draw,renderer,packet,writes}=setup(t);
+  const {ps}=packet.constants,reflection=packet.ps.result.reflection;
+  reflection.floatRegionBytes=reflection.uniformBytes=32;
+  const backing=Uint8Array.from({length:97},(_,i)=>i);
+  ps.F=backing.subarray(1,49);
+  await draw();
+  assert.deepEqual(writes.at(-1).bytes,backing.slice(1,33));
+  ps.F[40]=255;
+  await draw();
+  assert.equal(writes.length,2); // The write is outside the active region.
+  ps.F[31]=254;
+  await draw();
+  assert.equal(writes.length,3);
+  assert.deepEqual(writes.at(-1).bytes,backing.slice(1,33));
+  ps.F=backing.subarray(49);
+  await draw();
+  assert.deepEqual(writes.at(-1).bytes,backing.slice(49,81));
+  ps.I=new Uint8Array(32).fill(7);
+  reflection.floatRegionBytes=0;
+  reflection.intRegionBytes=32;
+  await draw();
+  assert.deepEqual(writes.at(-1).bytes,ps.I);
+  reflection.floatRegionBytes=16;
+  reflection.intRegionBytes=16;
+  await draw();
+  assert.deepEqual(writes.at(-1).bytes,Uint8Array.of(...backing.slice(49,65),...ps.I.slice(0,16)));
+  ps.F=new Uint8Array(15);
+  await assert.rejects(draw(),/unsupported shader constant layout/);
+  renderer.close();
+});
+
 test('bind group reuse is invalidated by image, mip and sampler changes',async t=>{
   const {draw,renderer,packet,groups}=setup(t);
   const item=packet.images[0];
