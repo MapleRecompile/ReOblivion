@@ -2,13 +2,14 @@ import {gateRoute} from './gate_input.mjs';
 
 // Change the input driver's clock only. All legs share the game, devices,
 // resident cells, sound buffers, saves and scheduler, including across doors.
-export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak,detour,trapState},route=gateRoute) {
+export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak,detour,trapState,camp,chestState},route=gateRoute) {
   if (!dialogue || !walk?.gear) throw Error('expected dialogue and pit equipment');
   const reply=breach?.dungeon?.record.tutorial;
   if (magic && !reply) throw Error('missing live dungeon tutorial');
   if (cavern && !magic?.zombie?.record.hall) throw Error('missing live lower hall');
   if (sneak && !cavern) throw Error('missing live cavern entry');
   if (detour && (!sneak?.tripwire || !trapState)) throw Error('missing live tripwire');
+  if (camp && (!detour?.record?.chest?.samples || !chestState)) throw Error('missing live chest');
   const legs=[],record={},completed={};
   function add(name,options,ready) {
     const driver=route(undefined,{passage:true,progress,...options});
@@ -40,7 +41,15 @@ export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak
         !last.scripts.slice(2).every(([stage,damage])=>stage===3 && damage===5))
       throw Error('incomplete live tripwire crossing');
   });
-  if (detour) add('fire',{restoreDungeon:true,fromCavern:true,fromTripwire:true,liveCell:true,detour,trapState});
+  if (detour) add('fire',{restoreDungeon:true,fromCavern:true,fromTripwire:true,liveCell:true,detour,trapState},()=>{
+    const {chest,save}=detour.record;
+    const sample=chest.samples.at(-1);
+    if (save || !chest.closed || chest.samples.length!==3 || !chest.samples.every((r,i)=>r.n===[2105,2150,2250][i]) ||
+        sample.chest.count!==3 || sample.chest.source!==0 || sample.chest.rolling!==2 ||
+        !sample.chest.destroyed || sample.chest.runners.length!==2 || sample.chest.runners.some(d=>d!==2))
+      throw Error('incomplete live chest transfer');
+  });
+  if (camp) add('camp',{restoreDungeon:true,fromCavern:true,fromTripwire:true,liveCell:true,detour:camp,chestState});
   let index=0,origin=0,active=legs[0].driver;
   function present(rt,n,state) {
     if (index+1<legs.length && n===origin+active.end+1) {

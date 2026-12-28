@@ -128,8 +128,8 @@ test('a live dungeon uses local sample zero without a save or Continue',async()=
 test('the same guest hands off hall, cavern and patrol on consecutive presents with independent sound clocks',()=>{
   const seen=[],completed=[],sounds=[],guest={};
   const route=(_,o)=>{
-    const name=o.detour?'fire':o.sneak?'sneak':o.cavern?'cavern':o.magic?'magic':o.breach?'wall':o.walk?'pit':'prison';
-    if (o.detour) assert.ok(o.fromCavern && o.fromTripwire && o.trapState);
+    const name=o.chestState?'camp':o.detour?'fire':o.sneak?'sneak':o.cavern?'cavern':o.magic?'magic':o.breach?'wall':o.walk?'pit':'prison';
+    if (o.detour) assert.ok(o.fromCavern && o.fromTripwire && (o.trapState || o.chestState));
     if (o.cavern || o.sneak || o.detour) assert.equal(o.liveCell,true);
     if (o.cavern) assert.equal(o.fromHall,true);
     if (o.sneak) assert.equal(o.fromCavern,true);
@@ -168,6 +168,22 @@ test('the same guest hands off hall, cavern and patrol on consecutive presents w
   assert.equal(fire.summary().fire.name,'fire');
   assert.deepEqual(sounds.at(-1),['fire',43]);
   assert.deepEqual(seen.slice(-3),[['sneak',1],['fire',0],['fire',1]]);
+  assert.throws(()=>continuousGear({...live,camp:{}},route),/missing live chest/);
+  const chest={runners:[2,2],count:3,source:0,rolling:2,destroyed:true};
+  const samples=[2105,2150,2250].map(n=>({n,chest}));
+  const descent={...live,chestState:()=>{},detour:{record:{chest:{samples,closed:1780}}},camp:{}};
+  const camp=continuousGear(descent,route);
+  for (let n=0;n<=camp.end;n++) camp.present(guest,n,{});
+  camp.soundProfile.onNaturalEnd(44);
+  assert.equal(camp.record.campAt,43);
+  assert.equal(camp.summary().camp.name,'camp');
+  assert.deepEqual(sounds.at(-1),['camp',44]);
+  assert.deepEqual(seen.slice(-3),[['fire',1],['camp',0],['camp',1]]);
+  for (const change of [{count:2},{source:3},{rolling:1},{destroyed:false},{runners:[2,0]},{runners:[]}]) {
+    samples[2].chest={...chest,...change};
+    const failed=continuousGear(descent,route);
+    assert.throws(()=>{for(let n=0;n<=43;n++) failed.present(guest,n,{});},/incomplete live chest/);
+  }
   last.scripts[2]=[2,5];
   const early=continuousGear(live,route);
   assert.throws(()=>{for(let n=0;n<=41;n++) early.present(guest,n,{});},/incomplete live tripwire/);

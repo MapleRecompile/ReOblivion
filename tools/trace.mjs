@@ -159,8 +159,9 @@ const pushLogs=lootChest || process.argv.includes('--push-logs');
 const saveSubterrane=process.argv.includes('--save-subterrane');
 const leaveCamp=saveSubterrane || process.argv.includes('--enter-subterrane');
 const camp=leaveCamp || process.argv.includes('--camp-walk')?
-  (await import('./camp_input.mjs')).campWalk(JSON.parse(process.env.REOBLIVION_CAMP_PATH),leaveCamp,saveSubterrane,process.argv.includes('--heal-camp')):null;
-if (camp && !fromChest) throw Error('camp requires chest checkpoint');
+  (await import('./camp_input.mjs')).campWalk(JSON.parse(process.env.REOBLIVION_CAMP_PATH),leaveCamp,saveSubterrane,process.argv.includes('--heal-camp'),continuous):null;
+if (camp && (continuous ? !liveChest || saveSubterrane : !fromChest))
+  throw Error('camp requires a restored or live chest without a continuous save');
 if (camp) build.camp=camp.record;
 const saveSign=process.argv.includes('--save-sign');
 const chooseSign=saveSign || process.argv.includes('--choose-sign');
@@ -269,7 +270,8 @@ if (dungeon) {
   build.dungeon=breach.dungeon.record;
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
-const gate=continuous?(await import('./continuous_input.mjs')).continuousGear({dialogue,walk,breach,magic,cavern,sneak,detour,
+const gate=continuous?(await import('./continuous_input.mjs')).continuousGear({dialogue,walk,breach,magic,cavern,sneak,detour,camp,
+  chestState:camp?(await import('./chest_input.mjs')).chestState:undefined,
   trapState:detour?(await import('./tripwire_input.mjs')).trapState:undefined,
   progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
@@ -383,8 +385,9 @@ if (forms || process.argv.includes('--mock-renderer')) {
         build.sanctum.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
         build.sanctum.fogClears=(build.sanctum.fogClears??0)+1;
       }
-      if (leaveCamp && !surface && flags===1 && color===0x131c1c) {
-        build.camp.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
+      if (leaveCamp && (!continuous || build.continuous.campAt!==undefined) &&
+          !surface && flags===1 && color===0x131c1c) {
+        build.camp.firstFog??=build.sceneSwaps-player.quest.controlsAt+1-(build.continuous?.campAt??0);
         build.camp.fogClears=(build.camp.fogClears??0)+1;
       }
       if (build.cavern && (!continuous || build.continuous.cavernAt!==undefined && build.continuous.sneakAt===undefined) &&
@@ -508,7 +511,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
         counts[key]=(counts[key]??0)+1;
       }
       const result=drawIndexed(packet);
-      if (result===0 && packet.alphaTest && build.camp) {
+      if (result===0 && packet.alphaTest && build.camp && (!continuous || build.continuous.campAt!==undefined)) {
         const counts=build.camp.fixedAlpha??={};
         const key=packet.alphaTest.func+'/'+packet.alphaTest.reference;
         counts[key]=(counts[key]??0)+1;
@@ -751,7 +754,7 @@ if (forms) {
     const hud=changes.find(r=>r.n>loading?.n && r.id===0x380bd && r.menus.includes(1004) &&
       !r.menus.some(i=>[1001,1007,1008,1009,1011].includes(i)));
     const following=build.continuous?.sneakAt===undefined?0:
-      (sneak.tripwire?.duration??sneak.duration)+1+(detour?detour.duration+1:0);
+      (sneak.tripwire?.duration??sneak.duration)+1+(detour?detour.duration+1:0)+(camp?camp.duration+1:0);
     const offset=build.pageReuse.firstUse.intervals.length-cavern.duration-following;
     if (hud) cavern.record.doorRanges=pages.firstRanges(offset+down,offset+hud.n);
   }

@@ -67,7 +67,8 @@ export function healAtChest(rt,n,heal,settleMs=0) {
   }
 }
 
-export function campWalk(path,exit=false,save=false,heal=false) {
+export function campWalk(path,exit=false,save=false,heal=false,live=false) {
+  if (save && live) throw Error('unexpected live camp save');
   if (save && !exit) throw Error('cannot save before entering the Subterrane');
   if (path.length!==(exit?39:26) || path[0][0]!==79 || path.at(-1)[0]!==(exit?199:120) ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('invalid camp path');
@@ -110,6 +111,8 @@ export function campWalk(path,exit=false,save=false,heal=false) {
       send({type:'keyup',code:'Space'});
     }
     if (record.down) {
+      if (live && [8600,8650,8700].includes(n) && id===0x22288 && !menus.includes(1007))
+        (record.samples??=[]).push(dungeonState(rt,n,{x,y,z,main,mq,cg,menus},false,true));
       const state={id,menus,cg,mq,stages:completedStages(rt,main),playerState:word(player+0xb0),kills:word(player+0x66c)};
       const label=JSON.stringify(state);
       if (last!==label) {
@@ -149,7 +152,7 @@ export function campWalk(path,exit=false,save=false,heal=false) {
       record.notices.push(notice);
     }
     if (notice && healthPrompt(rt,n,notice,state,{main,cursor,duration,walk,resourceStage:notice.stage})) return;
-    if (heal && !record.heal.hud) return healAtChest(rt,n,record.heal);
+    if (heal && !record.heal.hud) return healAtChest(rt,n,record.heal,live?620:0);
     if (n%3) return;
     let goal=path[record.reached.length+1];
     if (goal && Math.hypot(goal[1]-x,goal[2]-y)<54 && Math.abs(goal[3]-z)<80) {
