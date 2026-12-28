@@ -99,3 +99,19 @@ node tests/host/input.mjs --override --graphics
 本地源和 Chrome 都核对[主文件页集合](../profiles/tes4-1.0.228-cb6aa2fb/override-pages.json)。数组中的每一对数字表示从起始页到结束页之前的连续区间。页大小为 65,536 B。这个列表只参与验收，运行时依然由游戏读取驱动，浏览器逐段核对压缩包索引与请求偏移。
 
 已验证单个只读 ESP 新增和覆盖 GLOB。多插件同一记录冲突、加载次序切换、真实第三方插件、松散资源替换、存档迁移和 OBSE 仍需单独验证。
+
+## M0 已解压的本地 Mod 目录
+
+[目录扫描模块](../web/vfs/mod_directory.mjs)接收浏览器 `<input type="file" webkitdirectory multiple>` 的一次选择。可以选择包含 `Data/` 的包目录、直接以 `Textures/`、`Meshes/` 等为首层的包目录，或 `Data` 目录本身。按包分次选择，保留同一 JS 环境中的扫描结果。扫描只看元数据，完整报告中的 `issues` 列出阻止启用的项目，`ignored` 列出忽略的顶层说明文件。报告没有 File 内容，序列化后无法用作启用凭据。
+
+```js
+import {scanModDirectory, verifyModDirectory} from './web/vfs/mod_directory.mjs';
+
+const report = scanModDirectory('red-sign', input.files);
+if (!report.ready) throw Error(JSON.stringify(report.issues));
+const red = await verifyModDirectory(report, {createHash, signal});
+```
+
+`createHash` 与 [R2 引擎加载器](../web/r2/engine.mjs)使用相同的增量 SHA-256 接口，返回有 `update(bytes)` 和 `digest('hex')` 的对象。浏览器适配示例见 [packed-worker](../tests/host/packed-worker.mjs)，Node 可用 `() => createHash('sha256')` 包装 `node:crypto`。用户确认启用时再逐文件按 64 KiB 分块读取选中的本地 Mod 并计算摘要，支持 AbortSignal。内容保持在浏览器 File 快照中，不会复制到服务器。运行期只读请求允许单次最多 1 MiB，兼容插件头上限，内部每次 File.slice 至多 64 KiB。原始最后修改时间写入清单，向 XP 枚举文件时提供两秒精度的 FAT 时间。
+
+第一版只允许清单内的 ESP、ESM、BSA、DDS、NIF、KF、KFM、EGM、TRI、菜单 XML、字体和声音类型及路径。默认上限为 65,536 个条目、8 GiB 总大小，单文件不超过 4 GiB 减 1 字节。路径按现有 XP 适配器的可枚举 ASCII 范围检查。重复路径、文件与目录同名、OBSE、安装器、本机代码、未知文件、存档或基础主文件和基础 BSA 替换都会阻止整包启用。浏览器 FileList 无法证明磁盘上没有符号链接，模块仅消费用户已选的文件快照，不遍历磁盘或跟随链接。扫描结果不能证明普通脚本和归档内部内容兼容。BSA 仅作为只读文件提供，不强制注册或解包。暂不含 ZIP 导入、页面控件及跨会话持久化。
