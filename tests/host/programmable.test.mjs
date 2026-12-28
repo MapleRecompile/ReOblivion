@@ -206,3 +206,17 @@ test('sampler bias vectors follow the alpha mask and clear sparse reused slots',
   assert.throws(()=>pack(items,{...ref,samplerLodBiasOffset:16}),/layout/);
   assert.throws(()=>pack([{s:{index:8},bias:1}]),/bias/);
 });
+
+test('packed words, viewport and alpha remain within a nonzero target offset',()=>{
+  const storage=new Uint8Array(64).fill(0xde),out=storage.subarray(16,48);
+  const bank={F:Uint8Array.from({length:32},(_,i)=>i),I:new Uint8Array(),B:new Uint8Array()};
+  const ref={floatRegionBytes:16,intRegionBytes:0,boolRegionBytes:0,uniformBytes:32,
+    floatDefaults:[],intDefaults:[],boolDefaults:[]};
+  assert.equal(packConstants(out,{...ref,kind:'vertex',viewportOffset:16},bank,320,200),out);
+  assert.deepEqual([...new Float32Array(storage.buffer,32,4)],[320,200,0,0]);
+  storage.fill(0xde,32,48);
+  packConstants(out,{...ref,kind:'pixel',alphaTestOffset:16},bank,0,0,{func:6,reference:115});
+  assert.deepEqual([...new Uint32Array(storage.buffer,32,4)],[115,5,0,0]);
+  assert.deepEqual(out.slice(0,16),bank.F.slice(0,16));
+  assert.ok(storage.slice(0,16).every(x=>x===0xde) && storage.slice(48).every(x=>x===0xde));
+});

@@ -24,7 +24,17 @@ function attributeLayout(elements,streams,inputs,packed) {
   return [...buffers.values()].sort((a,b)=>a.slot-b.slot);
 }
 
+function packingViews(target) {
+  const {buffer,byteOffset,byteLength}=target;
+  return {target,words:new Uint32Array(buffer,byteOffset,byteLength/4),
+    floats:new Float32Array(buffer,byteOffset,byteLength/4)};
+}
+
 export function packConstants(target,reflection,bank,width,height,alphaTest,images) {
+  return pack(packingViews(target),reflection,bank,width,height,alphaTest,images);
+}
+
+function pack({target,words,floats},reflection,bank,width,height,alphaTest,images) {
   const {floatRegionBytes:f,intRegionBytes:i,boolRegionBytes:b,uniformBytes,viewportOffset}=reflection;
   const vertex=reflection.kind==='vertex';
   const alpha=reflection.alphaTestOffset>=0;
@@ -37,20 +47,26 @@ export function packConstants(target,reflection,bank,width,height,alphaTest,imag
       target.length!==uniformBytes || trailing+4*count!==uniformBytes ||
       (vertex && viewportOffset!==f+i+b) || f>bank.F.length || i>bank.I.length || b>bank.B.length)
     throw Error('unsupported shader constant layout');
-  target.set(bank.F.subarray(0,f));
-  target.set(bank.I.subarray(0,i),f);
-  target.set(bank.B.subarray(0,b),f+i);
-  const floats=new Float32Array(target.buffer,target.byteOffset,target.byteLength/4);
-  const words=new Uint32Array(target.buffer,target.byteOffset,target.byteLength/4);
+  if (f) target.set(bank.F.subarray(0,f));
+  if (i) target.set(bank.I.subarray(0,i),f);
+  if (b) target.set(bank.B.subarray(0,b),f+i);
   for (const d of reflection.floatDefaults) floats.set(d.values,d.register*4);
   for (const d of reflection.intDefaults) words.set(d.values,f/4+d.register*4);
   for (const d of reflection.boolDefaults) words[(f+i)/4+d.register]=+d.value;
-  if (vertex) floats.set([width,height,0,0],viewportOffset/4);
+  if (vertex) {
+    const p=viewportOffset/4;
+    floats[p]=width;
+    floats[p+1]=height;
+    floats[p+2]=floats[p+3]=0;
+  }
   if (alpha) {
     const {reference,func}=alphaTest;
     if (!Number.isInteger(reference) || reference<0 || reference>255 ||
         !Number.isInteger(func) || func<1 || func>8) throw Error('invalid alpha test');
-    words.set([reference,func-1,0,0],reflection.alphaTestOffset/4);
+    const p=reflection.alphaTestOffset/4;
+    words[p]=reference;
+    words[p+1]=func-1;
+    words[p+2]=words[p+3]=0;
   }
   if (bias) {
     floats.fill(0,trailing/4);
@@ -247,8 +263,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   function uniform(row,binding,stage,bank,w,h,alphaTest,images) {
     const ref=stage.result.reflection;
     const data=row.scratch[binding];
-    packConstants(data,ref,bank,w,h,alphaTest,images);
-    const values=row.words[binding],last=previous[binding];
+    pack(row.views[binding],ref,bank,w,h,alphaTest,images);
+    const values=row.views[binding].words,last=previous[binding];
     let i=0;
     if (lengths[binding]===values.length) {
       while (i<values.length && last[i]===values[i]) i++;
@@ -354,7 +370,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
           row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
           row.reserve=aligned(row.scratch[0].length)+row.scratch[1].length;
           if (batch && row.reserve>capacity) throw Error('constant pair exceeds upload buffer');
-          row.words=row.scratch.map(bytes=>new Uint32Array(bytes.buffer));
+          row.views=row.scratch.map(packingViews);
           row.entries=uniforms.map((buffer,binding)=>({binding,resource:{buffer,size:row.scratch[binding].length}}));
           row.pipeline=pipeline;
         }).catch(error=>{row.error=String(error);});
