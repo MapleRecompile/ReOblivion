@@ -3,6 +3,7 @@ import {assets} from './play-assets.mjs';
 import {createRuntime} from './host/runtime.mjs';
 import {mountReadOnly} from './vfs/readonly.mjs';
 import {previewPlugins} from './vfs/plugins.mjs';
+import {openProfile} from './vfs/profile_store.mjs';
 import {openSaveStore} from './vfs/save_store.mjs';
 import {display} from './gpu/display.mjs';
 import {probeGraphics} from './gpu/probe.mjs';
@@ -58,18 +59,35 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
   const w=instance.exports;
   const metrics=playMetrics(performance.now());
   const db=await openSaveStore(saveKey,saveContext);
-  if (lock) postMessage({profile:lock.config.id,plugins:lock.ordered.map(p=>p.name),fingerprint:lock.fingerprint});
-  try {await loop(canvas,graphics,device,w,layout,imports,mount,pluginPlan,db,source,metrics,wasmSha256,cachedReads);}
-  finally {db.close();}
+  let settings;
+  try {
+    // The verified fingerprint includes game profile, save namespace, package
+    // contents and order. Never share personal INI changes across mod sets.
+    settings=await openProfile('tes4-1.0.228-cb6aa2fb:play:'+(lock?lock.fingerprint:'local'));
+    if (lock) postMessage({profile:lock.config.id,plugins:lock.ordered.map(p=>p.name),fingerprint:lock.fingerprint});
+    const profile={mount,pluginPlan,saves:db.saves,cachedReads,existingIni:settings.existingIni,
+      async saveIni(bytes) {
+        try {await settings.saveIni(bytes);}
+        catch (error) {
+          postMessage({settingsError:error.name==='QuotaExceededError'?'quota':
+            error.message==='stale profile revision'?'conflict':'storage'});
+          throw error;
+        }
+      }};
+    await loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256);
+  } finally {
+    settings?.close();
+    db.close();
+  }
 }
 
-async function loop(canvas,graphics,device,w,layout,imports,mount,pluginPlan,db,source,metrics,wasmSha256,cachedReads) {
+async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256) {
   const target=display(device,canvas,{batch:true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const soundProfile={lateVoiceReturnVA:0x6962ae,
     emit:audio=>postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]),
     music:music=>postMessage({music},music.bytes?[music.bytes.buffer]:[])};
-  const rt=runtime=createRuntime(w,{layout,imports,profile:{mount,pluginPlan,saves:db.saves,cachedReads},
+  const rt=runtime=createRuntime(w,{layout,imports,profile,
     graphicsProfile:{...graphics,cube:true},soundProfile,services:[unavailableBink(w,imports).provider]});
   rt.attachDisplay(target);
   let swapped=false,lastYield=performance.now();
@@ -98,7 +116,7 @@ async function loop(canvas,graphics,device,w,layout,imports,mount,pluginPlan,db,
     }
     if (swapped || !(i%2048)) {
       const now=performance.now(),row=metrics.sample(now,source);
-      if (row) postMessage({...row,pc:w.pc().toString(16)});
+      if (row) postMessage({...row,iniRevision:settings.revision,pc:w.pc().toString(16)});
       if (swapped || now-lastYield>16) {
         swapped=false;
         const reading=rt.serviceMusic?.();

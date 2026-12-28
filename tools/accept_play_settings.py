@@ -1,0 +1,85 @@
+"""Verify two subtitle changes through the playable Worker and a genuine Chrome restart."""
+import argparse
+import json
+import os
+from pathlib import Path
+
+from tools.accept_exterior import server_routes
+from tools.accept_probe import check_browser
+from tools.analyze.pe import ROOT, REPORT, require
+from tools.image.source import open_source
+from tools.passage_cache import digest
+
+
+def instrument(routes):
+    for name in ['web/play','web/play-worker','web/play-metrics','web/input','tests/host/play_settings']:
+        routes['/'+name+'.mjs']=('text/javascript',(ROOT/(name+'.mjs')).read_bytes)
+    routes['/']=('text/html; charset=utf-8',(ROOT/'web/play.html').read_bytes)
+    driver='/web/play-worker.mjs'
+    source=routes[driver][1]().decode()
+    for before,after in [
+        ('  const soundProfile={','  const trial=settingsTrial(w,layout,settings,target);\n  const soundProfile={'),
+        ('emit:audio=>postMessage','emit:audio=>{trial.voice(audio);return postMessage'),
+        ('[audio.pcm.buffer]:[]),','[audio.pcm.buffer]:[]);},'),
+        ('createRuntime(w,{layout','createRuntime(trial.driver,{layout'),
+        ('  for (let i=0;;i++) {','  trial.observe(rt);\n  for (let i=0;;i++) {')]:
+        require(source.count(before)==1,'player probe hook changed')
+        source=source.replace(before,after)
+    source="import {settingsTrial} from '/tests/host/play_settings.mjs';\n"+source
+    routes[driver]=('text/javascript',source.encode)
+    player='/web/play.mjs'
+    body=routes[player][1]()+b"""
+let finished=false;
+function complete(data) {
+  if (finished) return;
+  finished=true;
+  worker.terminate();
+  fetch('/result',{method:'POST',body:JSON.stringify(data)});
+}
+worker.addEventListener('error',e=>complete({error:e.message}));
+worker.addEventListener('message',({data})=>{
+  if (data.settingsResult) complete(data.settingsResult);
+  else if (data.error || data.settingsError) complete(data);
+});
+"""
+    routes[player]=('text/javascript',lambda:body)
+
+
+def validate(raw,restored):
+    row=json.loads(raw)
+    require(not (row.get('error') or row.get('settingsError')),raw[:800])
+    require(row['restored'] is restored and row['revision']==(2 if restored else 0) and
+            row['savedRevision']==(3 if restored else 2) and
+            row['bGeneralSubtitles']==int(not restored) and row['plays']>0 and
+            row['glyphs']==([2,3] if restored else [3,2]) and
+            len(row['calls'])==7 and 155<=row['frames']<=230,'wrong profile after restart')
+    return row
+
+
+def check(image,chrome):
+    wasm=ROOT/'build/post/oblivion.wasm'
+    sha=digest(wasm)
+    require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
+    report=dict(mode='Chrome, playable Worker, temporary local profile, 640x480, WebGPU',wasmSha256=sha)
+    with open_source(image,image=True) as source:
+        routes=server_routes(source,[],b'',False)
+        del routes['/checkpoint']
+        routes['/game.wasm']=('application/wasm',wasm.read_bytes)
+        instrument(routes)
+        def restart(raw,_):
+            report['first']=validate(raw,False)
+        raw,_=check_browser(None,chrome,routes=routes,expected=None,timeout=180,restart=restart,autoplay=True)
+    report['reopened']=validate(raw,True)
+    require(sha==digest(wasm),'changed settings build')
+    return report
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--chrome',required=True,type=Path)
+    parser.add_argument('--report',action='store_true')
+    args=parser.parse_args()
+    report=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome)
+    if args.report:
+        (REPORT/'play-settings-restart-local.json').write_text(json.dumps(report,indent=2)+'\n')
+    print(json.dumps(report))

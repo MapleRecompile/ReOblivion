@@ -54,6 +54,12 @@ worker.onmessage=({data})=>{
     log('audio: '+e.message);
     return;
   }
+  if (data.settingsError) {
+    const reason=data.settingsError==='quota'?'浏览器存储空间不足':
+      data.settingsError==='conflict'?'另一个页面已修改设置，请重新载入':'浏览器写入失败';
+    $('#error').textContent='游戏设置未保存 · '+reason;
+    return;
+  }
   if (data.modManager) $('#manage').hidden=false;
   if (data.profile) {
     const label=$('header small');
@@ -66,6 +72,7 @@ worker.onmessage=({data})=>{
     const now=performance.now(),mib=n=>(n/1048576).toFixed(1);
     const status=$('#status'),{underruns}=music.stats();
     status.title='累计资源 '+mib(data.received)+' MiB · 缓存 '+data.pages+' 页 · 音乐缓冲不足 '+underruns+' 次';
+    if (data.iniRevision!==undefined) status.title+='\n个人设置版本 '+data.iniRevision;
     if (data.ioWorker) {
       const io=data.ioWorker;
       status.title+='\n独立读取 Worker · '+io.responses+' 页 · 传递 '+mib(io.transferred)+
