@@ -74,12 +74,15 @@ node --test tests/host/d3d{9,_state,_shader,x}.test.mjs tests/host/com{,_frames}
 
 [索引绘制](../web/host/d3d_draw.mjs)已用 `Uint32Array` 保存当前渲染状态。直接检查深度模式与六个不支持的开关，可以省去每次可编程绘制中的数组字面量、`includes` 和 `some` 回调。仍按原顺序检查附件和模板状态。测试逐项打开不支持的开关，用高位非零的 DWORD 验证拒绝提交，再清除并立即重新提交。连同 `tests/host/programmable.test.mjs`，共 118 项定向测试通过。
 
-沿用第一节回放与统计，以第二节的 `$dispatch` 对照当前工作树。
+沿用第一节回放与统计，以第二节的 `$dispatch` 对照三项改动均已生效的 260e8d1。
 
 ```sh
+final=$(mktemp -d)
+git archive 260e8d1 web | tar -x -C "$final"
+cp -R "$candidate/third_party" "$final/"
 for i in 1 2 3 4; do
-  node tools/perf/draw_device.mjs "$dispatch" .
-  node tools/perf/draw_device.mjs "$dispatch" . --reverse
+  node tools/perf/draw_device.mjs "$dispatch" "$final"
+  node tools/perf/draw_device.mjs "$dispatch" "$final" --reverse
 done
 ```
 
@@ -92,3 +95,23 @@ done
 | 第一槽为七层立方体，其余为七层二维 | 8.919 | 8.594 | −3.6% | −3.6% | 8/8 |
 
 这部分在合成负载下每 44 个间隔节省约 0.32–0.38 ms 线程 CPU 时间，约合 0.007–0.009 ms/间隔。各节的负载有重叠，百分比不能相加。
+
+## 三项合并对照
+
+使用相同的七层二维纹理和第二节更新顺序，直接比较 3ebbe30 和 260e8d1 的设备路径。加载的宿主模块中仅设备分派、纹理和索引绘制三份文件不同。两个临时版本都没有加入常量复制实验。
+
+```sh
+for i in 1 2 3 4; do
+  node tools/perf/draw_device.mjs "$base" "$final" --updates
+  node tools/perf/draw_device.mjs "$base" "$final" --updates --reverse
+done
+```
+
+| 每轮额外更新 | 旧 ms | 新 ms | CPU 变化 | 墙钟变化 | CPU 下降进程数 |
+|---|---:|---:|---:|---:|---:|
+| 无 | 9.527 | 8.779 | −8.4% | −7.8% | 8/8 |
+| VS 和 PS 常量 | 28.834 | 26.936 | −6.4% | −6.7% | 8/8 |
+| 纹理和采样器 | 17.426 | 16.154 | −7.1% | −7.2% | 8/8 |
+| 两组均启用 | 36.214 | 34.407 | −5.4% | −5.7% | 8/8 |
+
+混合组在 30,377 次绘制中节省约 1.81 ms 线程 CPU 时间，折合约 0.041 ms/间隔。这个结果只涵盖被测的设备端 JS 工作，未测游戏帧率。复现后可移除四个由 `mktemp` 新建的目录 `$base`、`$candidate`、`$dispatch` 和 `$final`。
