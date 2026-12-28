@@ -12,7 +12,7 @@ from tools.analyze.pe import ROOT, require
 from tools.perf.hd_exterior import SIZES
 
 
-def instrument(routes):
+def instrument(routes,*,fixed_batch=False):
     script='/tools/perf/gpu_passes.mjs'
     routes[script]=('text/javascript',(ROOT/script[1:]).read_bytes)
 
@@ -26,6 +26,9 @@ def instrument(routes):
             code=f"import {{{helper}}} from '{script}';\n"+code
         routes[name]=(mime,lambda:code.encode())
 
+    if fixed_batch:
+        edit('/tests/host/exterior_worker.mjs',[('display(device,canvas,{batch:true})',
+                                                  'display(device,canvas,{batch:true,fixedBatch:true})')])
     edit('/web/gpu/probe.mjs',[('const requiredFeatures=[];',"""const requiredFeatures=[];
   if (adapter.features.has('timestamp-query')) requiredFeatures.push('timestamp-query');""")])
     for name,enc in (('fixed','encoder'),('display','encoder'),('programmable','enc')):
@@ -76,20 +79,21 @@ def metrics(stats,frames):
                 peakPassMs=distribution(r[6]/1e6 for r in rows))
 
 
-def run(image,chrome,key,build,resolution):
+def run(image,chrome,key,build,resolution,*,fixed_batch=False):
     serve=exterior.server_routes
-    with patch.object(exterior,'server_routes',lambda *a,**kw:instrument(serve(*a,**kw))):
+    with patch.object(exterior,'server_routes',lambda *a,**kw:instrument(serve(*a,**kw),fixed_batch=fixed_batch)):
         run=exterior.check(image,chrome,key,soak=30,dispatch=build,poll_soak=True,resolution=resolution)
     data=run['reload']
     row=data['soak'][-1]
     stats=row['passes']
-    return dict(wasm=data['wasmSha256'],browser=data['browser'],resolution=data['resolution'],
+    return dict(fixedBatch=fixed_batch,wasm=data['wasmSha256'],browser=data['browser'],resolution=data['resolution'],
                 movement=data['movement'],musicUnderruns=[run[k]['music']['underruns'] for k in ('exit','reload')],
                 frames=row['frame'],timing=row['timing'],probe=stats,summary=metrics(stats,row['frame']))
 
 
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--fixed-batch',action='store_true',help='batch consecutive fixed-function draws')
     cli.add_argument('--build',type=Path,required=True)
     cli.add_argument('--chrome',required=True)
     cli.add_argument('--from-wasm',required=True)
@@ -97,7 +101,7 @@ if __name__=='__main__':
     cli.add_argument('--output',type=Path,required=True)
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'provide a fresh report path')
-    result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.resolution)
+    result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.resolution,fixed_batch=args.fixed_batch)
     with args.output.open('x') as stream:
         stream.write(json.dumps(result,indent=2)+'\n')
     print(result['summary'],{k:v for k,v in result['probe'].items() if k!='rows'})

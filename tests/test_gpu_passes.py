@@ -7,8 +7,12 @@ class GPUPasses(unittest.TestCase):
     def test_probe_covers_all_renderers_and_leaves_copy_untimed(self):
         routes={path:('text/javascript',(ROOT/path[1:]).read_bytes) for path in
                 ['/web/gpu/'+n+'.mjs' for n in ['probe','fixed','display','programmable']]+
-                ['/tests/host/exterior_soak.mjs']}
-        instrument(routes)
+                ['/tests/host/exterior_soak.mjs','/tests/host/exterior_worker.mjs']}
+        default=routes.copy()
+        instrument(default)
+        self.assertNotIn(b'fixedBatch:true',default['/tests/host/exterior_worker.mjs'][1]())
+        instrument(routes,fixed_batch=True)
+        self.assertIn(b'fixedBatch:true',routes['/tests/host/exterior_worker.mjs'][1]())
         for n in ('fixed','display','programmable'):
             code=routes['/web/gpu/'+n+'.mjs'][1]()
             self.assertNotIn(b'.beginRenderPass(',code)
