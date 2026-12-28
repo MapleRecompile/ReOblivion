@@ -1,0 +1,171 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {setImmediate as flush} from 'node:timers/promises';
+import {pacedAssets} from '../../web/play-pacing.mjs';
+import {ioMetrics} from '../../tools/perf/metrics.mjs';
+
+const page=65536,version='c'.repeat(64),path='Data/Oblivion - Meshes.bsa';
+const files=[{path,bytes:page*8+3},{path:'Data/Music/Explore/test.mp3',bytes:page},
+  {path:'Data/Oblivion - Voices2.bsa',bytes:page},{path:'Data/Oblivion - Sounds.bsa',bytes:page}];
+const body=(n=page,fill=0)=>new Response(new Uint8Array(n).fill(fill),{headers:{'Content-Length':String(n)}});
+
+// Timers and pacer must agree. Flush native Response stream jobs at each tick.
+function setup(t,request,options={},capacity=8,v=version) {
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:0});
+  const events=[];
+  const source=pacedAssets(files,request,capacity,v,{clock:Date.now,
+    onTransfer:(kind,bytes,id,at)=>events.push({kind,bytes,id,at}),...options});
+  const read=(index,file=0)=>source.readAt(files[file].path,index*page,1);
+  async function tick(ms=0) {await flush();t.mock.timers.tick(ms);await flush();}
+  return {source,read,events,tick};
+}
+
+test('all files share the paced queue, audio first, no catch-up burst or double-charge after LRU eviction',async t=>{
+  const calls=[];
+  const {source,read,tick,events}=setup(t,async(url,init)=>{
+    assert.equal(init.cache,'default');
+    assert.equal(init.redirect,'error');
+    calls.push([Date.now(),url.slice(-3)]);
+    return body();
+  },{profile:'economy'},1);
+  const all=Promise.all([read(0),read(1),read(0,1),read(0,2),read(0,3),read(1)]);
+  await tick(124);
+  assert.deepEqual(calls,[[0,'0/0']]);
+  await tick(1);
+  await tick(5000);
+  await tick(124);
+  assert.equal(calls.length,3);
+  await tick(1);
+  await tick(125);
+  await all;
+  assert.deepEqual(calls,[[0,'0/0'],[125,'1/0'],[5125,'2/0'],[5250,'3/0'],[5375,'0/1']]);
+  await read(1);
+  const {hits,received,pages,pace}=source.stats();
+  assert.deepEqual({hits,received,pages},{hits:2,received:5*page,pages:1});
+  assert.equal(pace.requested,5*page);
+  assert.equal(pace.arrived,5*page);
+  assert.equal(pace.rate,8*page);
+  assert.equal(pace.flight,0);
+  assert.equal(pace.peakFlight,page);
+  assert.equal(pace.requestPeak100ms,page);
+  const metrics=ioMetrics({io:{events,dropped:0},start:0,end:Date.now()});
+  for (const [w,label] of [[100,'100ms'],[1000,'1s'],[5000,'5s'],[30000,'30s']]) {
+    assert.equal(pace['requestPeak'+label],metrics.requested.windowsMs[w].peakBytes);
+    assert.equal(pace['arrivalPeak'+label],metrics.arrived.windowsMs[w].peakBytes);
+  }
+});
+
+test('outstanding pages respect the byte limit and delayed arrivals remain visible as bursts',async t=>{
+  const pending=[];
+  const {read,tick,source}=setup(t,()=>new Promise(resolve=>pending.push(()=>resolve(body()))),{profile:'economy'});
+  const all=Promise.all([read(0),read(1),read(2)]);
+  await tick(125);
+  await tick(125);
+  assert.equal(pending.length,2);
+  assert.equal(source.stats().pace.flight,2*page);
+  pending[0]();
+  pending[1]();
+  await tick();
+  assert.equal(pending.length,3);
+  pending[2]();
+  await all;
+  assert.equal(source.stats().pace.peakFlight,2*page);
+  assert.equal(source.stats().pace.requestPeak100ms,page);
+  assert.equal(source.stats().pace.arrivalPeak100ms,3*page);
+});
+
+test('versioned cache probes bypass debt only for valid hits and never launch an unbudgeted network request',async t=>{
+  const calls=[];
+  const {read,tick,source}=setup(t,async(url,init)=>{
+    assert.ok(url.startsWith('/asset/'+version+'/'));
+    const n=Number(url.at(-1));
+    calls.push([n,init.cache,Date.now()]);
+    if (init.cache==='only-if-cached') {
+      assert.equal(init.mode,'same-origin');
+      if (n===0) return new Response(null,{status:504});
+      if (n===1) return body(page,7);
+      if (n===2) return body(1);
+      throw TypeError('cache miss');
+    }
+    return body(page,n);
+  },{probeCache:true});
+  await read(0);
+  const bad=read(2);
+  assert.deepEqual([...await read(1)],[7]);
+  await read(1);
+  assert.deepEqual(calls.map(row=>row[1]),['only-if-cached','default','only-if-cached','only-if-cached']);
+  await tick(32);
+  assert.deepEqual([...await bad],[2]);
+  const miss=read(3);
+  await tick(32);
+  await miss;
+  assert.deepEqual(calls.filter(row=>row[1]==='default'),[[0,'default',0],[2,'default',32],[3,'default',64]]);
+  const {received,hits,pace}=source.stats();
+  assert.equal(received,4*page);
+  assert.equal(hits,1);
+  assert.equal(pace.cachedBytes,page);
+  assert.equal(pace.cacheHits,1);
+  assert.equal(pace.requests,3);
+  assert.equal(pace.requested,3*page);
+});
+
+test('short final page, failures and every retry spend only the expected payload',async t=>{
+  let attempts=0;
+  const {read,tick,source}=setup(t,async url=>{
+    if (url.endsWith('/8')) return body(3,8);
+    attempts++;
+    if (attempts===1) return new Response(null,{status:503});
+    if (attempts===2) return new Response(new Uint8Array(10));
+    return body(page,7);
+  },{retries:1});
+  const failed=assert.rejects(read(7),/truncated/);
+  await tick(32);
+  await failed;
+  assert.equal(source.stats().pages,0);
+  const retry=source.readAt(path,8*page-1,4);
+  await tick(32);
+  await tick(32);
+  assert.deepEqual([...await retry],[7,8,8,8]);
+  const {received,pace}=source.stats();
+  assert.equal(received,page+3);
+  assert.equal(pace.requests,4);
+  assert.equal(pace.requested,3*page+3);
+  assert.equal(pace.arrived,page+3+10);
+  assert.equal(pace.cancelled,2*page-10);
+  assert.equal(pace.flight,0);
+});
+
+test('bad policy and range fail before fetch, unversioned URLs never use cache-only probes',async()=>{
+  for (const [key,value] of [['profile','bad'],['maxRate',0],['concurrency',7],['retries',-1]])
+    assert.throws(()=>pacedAssets(files,fetch,1,version,{[key]:value}),new RegExp(key));
+  const calls=[];
+  const source=pacedAssets(files,async(url,init)=>{calls.push([url,init.cache]);return body();},2,undefined,{probeCache:true});
+  await assert.rejects(source.readAt(path,files[0].bytes,1),/invalid asset range/);
+  await source.readAt(path,0,0);
+  assert.equal(calls.length,0);
+  await source.readAt(path,0,1);
+  assert.deepEqual(calls,[['/asset/0/0','default']]);
+});
+
+test('sustained mixed-file demand obeys every balanced start window without speculative reads',async t=>{
+  const rows=[{path,bytes:page*128},{path:'Data/Oblivion.esm',bytes:page*128}];
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:0});
+  const starts=[];
+  const source=pacedAssets(rows,async()=>{starts.push(Date.now());return body();},4,version,{clock:Date.now});
+  const all=Promise.all(Array.from({length:192},(_,i)=>source.readAt(rows[i%2].path,(i>>1)*page,1)));
+  for (let i=1;i<192;i++) {
+    await flush();
+    t.mock.timers.tick(32);
+  }
+  await all;
+  assert.equal(starts.length,192);
+  const {pace}=source.stats();
+  assert.equal(pace.rate,2*1024*1024);
+  assert.equal(pace.requestPeak100ms,4*page);
+  assert.equal(pace.requestPeak1s,32*page);
+  assert.equal(pace.requestPeak5s,157*page);
+  for (let i=0;i<starts.length;i++) for (let j=i;j<starts.length;j++) {
+    const credit=pace.rate*(starts[j]-starts[i])/1000;
+    assert.ok((j-i+1)*page<=credit+page);
+  }
+});
