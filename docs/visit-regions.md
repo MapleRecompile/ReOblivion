@@ -81,13 +81,14 @@ node tests/post_window.mjs "$work/candidate"
 
 `node tools/play.mjs` 读取已测的 `build/post` 清单，按以下顺序选择本机已有的构建。仅提升交互入口，不覆盖基础产物、导出或诊断设置。
 
-1. 优先 `build/fps-pair-store-single/candidate` 的 [1,439 区点积与成对存储组合版](x87-pair-store.md#单入口构建与独立差分)。
-2. 缺失或校验失败时尝试 `build/fps-dot-single/candidate` 的 [1,439 区点积版](x87-shapes.md#独立构建)。
-3. 如果缺失、未通过完整摘要或对象校验，尝试 `build/fps-visits/candidate` 的 1,439 区版。
-4. 接着尝试 `build/fps-wide/candidate` 的 723 区版。
-5. 其余情况下按原流程校验 `build/post`。基线有更新时直接走此路径。
+1. 优先 `build/fps-stack-single/candidate` 的 [1,439 区栈合并版](stack-groups.md#独立版-webgpu-验证)。
+2. 缺失或校验失败时尝试 `build/fps-pair-store-single/candidate` 的 [1,439 区点积与成对存储组合版](x87-pair-store.md#单入口构建与独立差分)。
+3. 接着尝试 `build/fps-dot-single/candidate` 的 [1,439 区点积版](x87-shapes.md#独立构建)。
+4. 如果缺失、未通过完整摘要或对象校验，尝试 `build/fps-visits/candidate` 的 1,439 区版。
+5. 接着尝试 `build/fps-wide/candidate` 的 723 区版。
+6. 其余情况下按原流程校验 `build/post`。基线有更新时直接走此路径。
 
-可用 `REOBLIVION_PLAY_DISPATCH=build/fps-dot-single/candidate node tools/play.mjs` 切回点积版，用 `REOBLIVION_PLAY_DISPATCH=build/fps-wide/candidate node tools/play.mjs` 强制选择 723 区，或用 `REOBLIVION_PLAY_DISPATCH='' node tools/play.mjs` 切回基线。指定非空目录时严格校验且不替换用户所选版本。请重启进程切换，原端口可继续使用原存档。
+可用 `REOBLIVION_PLAY_DISPATCH=build/fps-pair-store-single/candidate node tools/play.mjs` 切回原组合版，用 `REOBLIVION_PLAY_DISPATCH=build/fps-dot-single/candidate node tools/play.mjs` 切回点积版，用 `REOBLIVION_PLAY_DISPATCH=build/fps-wide/candidate node tools/play.mjs` 强制选择 723 区，或用 `REOBLIVION_PLAY_DISPATCH='' node tools/play.mjs` 切回基线。指定非空目录时严格校验且不替换用户所选版本。请重启进程切换，原端口可继续使用原存档。
 
 | 构建 | 原始 Wasm 字节 | Zstd 包字节 | 两个索引字节 | 压缩合计字节 |
 |---|---:|---:|---:|---:|
