@@ -285,13 +285,16 @@ def chest_summary(build,*,live=False,prior_audio=()):
                 **checkpoint)
 
 
-def check(saved,current,path,work,*,push=False,save=False):
-    report=dungeon_restore(saved,current,from_tripwire=True,fire=True,push_logs=push,save_chest=save)
-    report['detour']=crossing(current['build']['fire'],path,push=push,save=save)
+def check(saved,current,path,work,*,push=False,save=False,loot=False):
+    report=dungeon_restore(saved,current,from_tripwire=True,fire=True,push_logs=push,save_chest=save,loot_chest=loot)
+    report['detour']=crossing(current['build']['fire'],path,push=push,save=save,loot=loot)
     if push:
-        report['logs']=log_summary(current['build'])
-    if save:
-        report['chest']=chest_summary(current['build'])
+        report['logs']=log_summary(current['build'],live=loot)
+    if loot:
+        b=current['build']
+        report['defense']=chest_defense(b['fire'],b['playerResult']['gate']['audio'],report['logs'])
+    if save or loot:
+        report['chest']=chest_summary(current['build'],live=loot)
     report['reopened']=reopen(work,current if save else saved)
     return report
 
@@ -300,13 +303,15 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-wasm',help='SHA-256 of the source checkpoint build')
     parser.add_argument('--push-logs',action='store_true',help='push the log pile and descend to the chests')
-    parser.add_argument('--save-chest',action='store_true',help='push logs, loot healing chest and press F5')
+    chest=parser.add_mutually_exclusive_group()
+    chest.add_argument('--loot-chest',action='store_true',help='rehearse looting and defense without F5')
+    chest.add_argument('--save-chest',action='store_true',help='push logs, loot healing chest and press F5')
     parser.add_argument('--cache-checkpoint',action='store_true',help='retain verified seventh F5 privately')
     parser.add_argument('--from-chest',action='store_true',help='Continue from the seventh F5')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
-    push=args.push_logs or args.save_chest
+    push=args.push_logs or args.save_chest or args.loot_chest
     require(not args.cache_checkpoint or args.save_chest,'cache requires --save-chest')
     require(not (push and args.from_chest),'cannot push the logs from the bottom of the ramp')
     path=None if args.from_chest else fire_path(os.environ['REOBLIVION_IMAGE'],push=push)
@@ -315,16 +320,16 @@ def main():
         folder=ROOT/'build/passage-cache'
         saved=dungeon_checkpoint(folder,work,key,tripwire=not args.from_chest,chest=args.from_chest)
         current=run(work,True,REPORT if args.report else None,restore_dungeon=True,from_tripwire=not args.from_chest,
-                    fire=path,push_logs=push,save_chest=args.save_chest,from_chest=args.from_chest)
+                    fire=path,push_logs=push,save_chest=args.save_chest,loot_chest=args.loot_chest,from_chest=args.from_chest)
         if args.from_chest:
             report=dungeon_restore(saved,current,from_chest=True)
             report['reopened']=reopen(work,saved)
         else:
-            report=check(saved,current,path,work,push=push,save=args.save_chest)
+            report=check(saved,current,path,work,push=push,save=args.save_chest,loot=args.loot_chest)
         if args.cache_checkpoint:
             dungeon_checkpoint(folder,work,current['build']['wasmSha256'],current,chest=True)
     if args.report:
-        name='chest-restore' if args.from_chest else 'chest-save' if args.save_chest else 'logs' if push else 'fire'
+        name='chest-restore' if args.from_chest else 'chest-loot' if args.loot_chest else 'chest-save' if args.save_chest else 'logs' if push else 'fire'
         (REPORT/f'passage-{name}-local.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
 

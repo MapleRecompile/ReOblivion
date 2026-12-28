@@ -154,7 +154,7 @@ const sneak=sneakPath?(await import('./sneak_input.mjs')).sneakWalk(sneakPath.sl
 const saveChest=process.argv.includes('--save-chest');
 const liveChest=process.argv.includes('--loot-chest');
 const lootChest=saveChest || liveChest;
-if (saveChest && continuous || liveChest && !continuous) throw Error('use --loot-chest for live runs, --save-chest for restored runs');
+if (saveChest && (continuous || liveChest)) throw Error('--save-chest requires a restored run without --loot-chest');
 const pushLogs=lootChest || process.argv.includes('--push-logs');
 const saveSubterrane=process.argv.includes('--save-subterrane');
 const leaveCamp=saveSubterrane || process.argv.includes('--enter-subterrane');

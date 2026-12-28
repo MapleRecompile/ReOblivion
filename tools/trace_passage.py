@@ -52,7 +52,7 @@ def write_tables(build,resume,folder):
 
 
 def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=False,gear=False,save_gear=False,restore_gear=False,breach=False,
-        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,from_chest=False,camp=None,subterrane=False,save_subterrane=False,from_subterrane=False,heal_camp=False,ambush=None,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=None,enter_sanctum=False,
+        thief=False,profile_container=False,shaman=False,dungeon=False,save_dungeon=False,restore_dungeon=False,magic=False,zombie=False,hall=False,save_hall=False,from_hall=False,cavern=None,save_cavern=False,from_cavern=False,sneak=None,tripwire=False,save_tripwire=False,from_tripwire=False,fire=None,push_logs=False,save_chest=False,loot_chest=False,from_chest=False,camp=None,subterrane=False,save_subterrane=False,from_subterrane=False,heal_camp=False,ambush=None,meet_emperor=False,choose_sign=False,save_sign=False,from_sign=False,sanctum=None,enter_sanctum=False,
         save_sanctum=False,from_sanctum=False,amulet=None,defend=False,choose_class=False,exit_key=False,from_key=False,sewer=None,save_sewer=False,from_sewer=False,escape=None,save_gate=False,leave_sewer=False,cross_water=False,sewer_returns=0):
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
@@ -126,11 +126,12 @@ def run(work, resume, directory=None,scan=False,follow=False,combat=False,loot=F
         require(restore_dungeon and not (from_cavern or from_hall or magic or sneak),
                 'wrong tripwire checkpoint mode')
         cmd.append('--from-chest' if from_chest else '--from-tripwire')
-    require(not save_chest or push_logs,'chest requires log route')
+    require(not (save_chest and loot_chest) and (not (save_chest or loot_chest) or push_logs),
+            'expected one chest route after logs')
     require(not push_logs or fire is not None,'logs require fire detour')
     if fire is not None:
         require(from_tripwire,'fire walk requires tripwire checkpoint')
-        cmd.append('--save-chest' if save_chest else '--push-logs' if push_logs else '--fire-walk')
+        cmd.append('--save-chest' if save_chest else '--loot-chest' if loot_chest else '--push-logs' if push_logs else '--fire-walk')
         env['REOBLIVION_FIRE_PATH']=json.dumps(fire)
     if tripwire or save_tripwire:
         require(sneak is not None,'tripwire requires patrol approach')
