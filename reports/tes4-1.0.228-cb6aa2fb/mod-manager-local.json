@@ -9,5 +9,7 @@
   "profile": "1.0.228 \u00b7 lab \u00b7 2 \u4e2a\u63d2\u4ef6",
   "bytes": 202,
   "playerVisible": true,
+  "restored": true,
+  "blockedChanged": true,
   "userAgent": "HeadlessChrome/159.0.0.0"
 }
