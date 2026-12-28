@@ -50,3 +50,30 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 | 后窗 | 111.6 | 74.1 | 24.5 | 44.6 | 789 | 26.42 | 103.6 |
 
 前窗首间隔减去准备时间仍有 74.5 ms。后窗对应值 37.5 ms。不能将验收开销直接当作游戏加载卡顿，也不能用它解释其他三个超过 100 ms 的间隔。
+
+## 独立入口和升级带宽
+
+两种模式均导出单个运行入口，未改变默认配置。第一种把被调区的副本直接内联到调用方。在 driver.cpp 中复用现有的栈特化与浮点辅助函数，逐字检查已有的同名热块译文。第二种保留跨区调用和返回续点检查，改为直接调用当前路由中的原区函数，避免复制被调区。要求被调区与调用区集合不相交，防止生成递归。对被调区找不到唯一的有效函数名时拒绝构建。
+
+```sh
+.venv/bin/python -m tools.perf.zone_calls --single --output build/fps-calls/single
+.venv/bin/python -m tools.perf.zone_calls --direct --output build/fps-calls/direct
+set -eo pipefail
+for dest in build/fps-calls/single build/fps-calls/direct; do
+  .venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate "$dest"
+  .venv/bin/python -m tools.perf.call_entries | node tools/perf/call_entries.mjs build/fps-stack-single/candidate "$dest"
+  node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate "$dest"
+done
+node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-calls/direct --stream
+```
+
+两个版本均通过 71,944 项单块和 934 项多块差分，寄存器和客体基址与默认版一致。直接调用版独立复建后的摘要相同。以下包含发布描述和索引，单位为字节。升级以完整的 d8300c31d256 旧缓存为前提，旧版采用固定分块。
+
+| 方式 | 摘要前缀 | 原始 Wasm | 固定边界冷读 | 沿旧块边界冷读 | 旧块复用 | 有旧缓存升级 |
+|---|---|---:|---:|---:|---:|---:|
+| 内联副本 | 42f20263fb16 | 128,297,399 | 17,615,874 | 17,624,605 | 6 / 124 | 14,927,403 |
+| 直接调用 | a6482269d257 | 128,201,233 | 17,594,401 | 17,601,571 | 117 / 125 | 1,200,925 |
+
+内联副本在驱动中额外生成六个函数体，含两种 reob_x87_binary、fpush_st、fto_float、dot_product 和 shr8_f。后续调用编号变化，导致许多代码块不能命中旧缓存。在 23 个调用区上尝试编译器 flatten 属性得到相同 Wasm 摘要，因此未保留此选项。
+
+[直接调用版的加载报告](../reports/tes4-1.0.228-cb6aa2fb/engine-upgrade-d8300c31d256-a6482269d257-local.json)在本地使用模拟 OPFS、平衡档调度器、真实 Zstd 和 Wasm 编译器验证。无缓存 192 次 Range，升级时传输 14 次 Range，复用 16,400,646 字节，升级请求量比新版本冷读低 93.18%。每次最多 131,072 字节。再次加载只取 19,905 字节索引，无引擎 Range。未计入解码器引导的 60,900 字节、实际网络开销和游戏资源。两版结果适用于这组构建，额外的函数和链接顺序都可能改变升级所需传输量。
