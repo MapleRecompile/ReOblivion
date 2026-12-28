@@ -18,7 +18,9 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const profile=root+'profiles/tes4-1.0.228-cb6aa2fb/';
 const {mount,assetVersion}=await imageProfile(process.env.REOBLIVION_IMAGE??root+'../retro-gaming-site/game/oblivion.img');
 const files=Object.values(JSON.parse(await readFile(profile+'inputs.lock.json')).files).filter(x=>x.role==='playerAssets');
-const {layout,acquire,capture}=await playBuild(root);
+const dispatch=process.env.REOBLIVION_PLAY_DISPATCH;
+const {layout,acquire,capture,sha}=await playBuild(root,dispatch);
+if (dispatch) console.log('Pinned dispatch trial',sha);
 const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,imports:JSON.parse(await readFile(profile+'imports.json')),layout});
 const routes=new Map([
   ['/',[root+'web/play.html','text/html; charset=utf-8']],

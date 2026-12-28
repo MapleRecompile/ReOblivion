@@ -3,19 +3,45 @@ import {open,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {playStops} from './play_stops.mjs';
 
+// Restrict a dispatch trial to the same initializer, pages and host ABI as
+// the local build. Its directory comes only from the server operator.
+function checkDispatch(base,trial) {
+  const hashes=manifest=>{
+    const result=new Map();
+    for (const {source,sha256} of manifest.objects) {
+      if (!source || result.has(source) || !/^[0-9a-f]{64}$/.test(sha256))
+        throw Error('invalid dispatch objects');
+      result.set(source,sha256);
+    }
+    return result;
+  };
+  const a=hashes(base),b=hashes(trial);
+  const expected=new Set(['driver.cpp','regions.cpp']);
+  if (base.profile!==trial.profile || base.schema!==1 || trial.schema!==1 ||
+      a.size!==b.size || !a.has('initializers/initializers.cpp') ||
+      [...expected].some(name=>!a.has(name)) ||
+      [...a].some(([name,hash])=>!b.has(name) || (b.get(name)!==hash)!==expected.has(name)))
+    throw Error('incompatible dispatch build');
+}
+
 // Build promotion replaces directories by rename. Keep the verified handle
 // through the HTTP transfer so a second promotion cannot switch its bytes.
-export async function playBuild(root) {
+export async function playBuild(root,dispatchDirectory) {
+  const path=dispatchDirectory || join(root,'build/post');
   const read=async path=>JSON.parse(await readFile(join(root,path)));
   const readLayout=async()=> (await read('generated/post/initializers/initializers.json')).layout;
   const layout=await readLayout(),captures=new Map();
   let previous;
   async function acquire() {
-    const file=await open(join(root,'build/post/oblivion.wasm'),'r');
+    const file=await open(join(path,'oblivion.wasm'),'r');
     try {
       const info=await file.stat({bigint:true});
       const key=['dev','ino','size','mtimeNs','ctimeNs'].map(k=>info[k]).join(':');
-      const build=await read('build/post/objects.json');
+      const build=JSON.parse(await readFile(join(path,'objects.json')));
+      if (dispatchDirectory) {
+        checkDispatch(await read('build/post/objects.json'),build);
+        if (previous && previous.sha!==build.wasm.sha256) throw Error('dispatch trial changed');
+      }
       const sha=build.wasm.sha256;
       if (build.profile!=='tes4-1.0.228-cb6aa2fb' || build.wasm.path!=='oblivion.wasm' ||
           JSON.stringify(await readLayout())!==JSON.stringify(layout))
@@ -36,5 +62,5 @@ export async function playBuild(root) {
   }
   const first=await acquire();
   await first.file.close();
-  return {layout,acquire,capture:event=>captures.get(event?.wasmSha256)?.(event)??400};
+  return {layout,acquire,sha:first.sha,capture:event=>captures.get(event?.wasmSha256)?.(event)??400};
 }

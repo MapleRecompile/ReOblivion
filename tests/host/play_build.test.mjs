@@ -40,3 +40,32 @@ test('promotion keeps active transfers pinned and rejects mismatched builds',asy
   await assert.rejects(acquire,/layout/);
   assert.equal(await capture({reason:'unmapped',pc:1,site:2,wasmSha256:hash('unknown')}),400);
 });
+
+test('independent trial pins its Wasm and only accepts a dispatch change',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'player-trial-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const trial=join(root,'probe'),base=join(root,'build/post'),init=join(root,'generated/post/initializers');
+  for (const path of [trial,base,init]) await mkdir(path,{recursive:true});
+  await writeFile(join(init,'initializers.json'),'{"layout":{}}');
+  const hash=data=>createHash('sha256').update(data).digest('hex');
+  const put=async (path,data,extra=[])=>{
+    await writeFile(join(path,'oblivion.wasm'),data);
+    const objects=['driver.cpp','regions.cpp','initializers/initializers.cpp','page.cpp',...extra]
+      .map(source=>({source,sha256:hash(source+(source==='driver.cpp'||source==='regions.cpp'?data:''))}));
+    const build={profile:'tes4-1.0.228-cb6aa2fb',schema:1,objects,wasm:{path:'oblivion.wasm',sha256:hash(data)}};
+    await writeFile(join(path,'objects.json'),JSON.stringify(build));
+  };
+  await put(base,'stable');
+  await put(trial,'fast');
+  const service=await playBuild(root,trial);
+  assert.equal(service.sha,hash('fast'));
+  assert.equal((await playBuild(root)).sha,hash('stable'));
+  await put(trial,'alt');
+  await assert.rejects(service.acquire,/trial changed/);
+  await put(trial,'fast',['driver.cpp']);
+  await assert.rejects(service.acquire,/invalid dispatch/);
+  await put(trial,'fast',['other.cpp']);
+  await assert.rejects(service.acquire,/incompatible dispatch/);
+  await put(trial,'stable');
+  await assert.rejects(service.acquire,/incompatible dispatch/);
+});
