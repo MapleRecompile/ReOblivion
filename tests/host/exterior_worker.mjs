@@ -129,18 +129,22 @@ function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false,
 }
 
 async function run(graphics,device) {
-  const [config,{instance}]=await Promise.all([fetch('/profile').then(r=>r.json()),
-    WebAssembly.instantiateStreaming(fetch('/probe.wasm'),{})]);
+  const config=await fetch('/profile').then(r=>r.json());
   const canvas=new OffscreenCanvas(1,1),target=display(device,canvas,{batch:true});
   const memory=config.returns || config.soakSeconds?trackDisplayMemory(target):undefined;
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const source=config.ioWorker?
     (await import('../../web/worker-assets.mjs')).workerAssets(config.files,config.assetVersion,config.pace,
-      2048,undefined,config.ioWindow,config.persistent===true):
+      2048,undefined,config.ioWindow,config.persistent===true || !!config.packed,config.packed):
     config.pace?
     (await import('../../web/play-pacing.mjs')).pacedAssets(config.files,fetch,2048,config.assetVersion,{profile:config.pace}):
     assets(config.files);
-  try {return await runMounted(graphics,device,config,instance,canvas,target,memory,source);}
+  try {
+    const {instance,wasmSha256}=config.packed?await source.loadEngine():
+      await WebAssembly.instantiateStreaming(fetch('/probe.wasm'),{});
+    if (config.packed && wasmSha256!==config.expectedEngine) throw Error('unexpected packed engine');
+    return await runMounted(graphics,device,config,instance,canvas,target,memory,source);
+  }
   finally {source.close?.();}
 }
 
@@ -161,7 +165,7 @@ async function runMounted(graphics,device,config,instance,canvas,target,memory,s
     result.preview=new Uint8Array(await (await copy.convertToBlob()).arrayBuffer()).toBase64();
   }
   // Drain background writes after measuring the scene, never on a frame boundary.
-  if (config.persistent) await source.flushPages();
+  if (config.persistent || config.packed) await source.flushPages();
   return {...result,assets:source.stats(),fallback:graphics.fallback};
 }
 

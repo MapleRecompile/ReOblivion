@@ -104,7 +104,8 @@ def check_soak(data,rss,seconds):
                 'invalid soak image pair')
 
 
-def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,cached_reads=False,persistent_io3=False):
+def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,cached_reads=False,persistent_io3=False,packs=None):
+    require(not packs or persistent_io3,'use --persistent-io3 with --packs')
     require(not profile_threads or soak,'thread timing requires outdoor soak')
     require(sum((balanced_io3,recovery_io3,persistent_io3))<=1,'conflicting page worker profiles')
     pace='balanced-recovery' if recovery_io3 else 'balanced' if balanced_io3 or persistent_io3 else None
@@ -123,7 +124,7 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
         info=dungeon_checkpoint(ROOT/'build/passage-cache',tmp,key,gate=True)
         checkpoint=subprocess.check_output(['node','--input-type=module','-e',SLOTS,str(Path(tmp)/'probe.sqlite')])
     path=escape_path(image)
-    with open_source(image,image=True) as source:
+    with open_source(image,image=True) as source,TemporaryDirectory(prefix='exterior-engine-') as engine_tmp:
         routes=server_routes(source,path,checkpoint,preview)
         if profile_threads:
             from tools.perf.soak_threads import instrument
@@ -134,10 +135,18 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
         if cached_reads:
             config=json.loads(routes['/profile'][1]())
             config['cachedReads']=True
-            if persistent_io3:
+            if packs:
+                config['expectedEngine']=sha
+            elif persistent_io3:
                 config['persistent']=True
                 routes['/web/play-page-cache.mjs']=('text/javascript',(ROOT/'web/play-page-cache.mjs').read_bytes)
             routes['/profile']=('application/json',lambda:json.dumps(config).encode())
+        ranges={}
+        if packs:
+            from tools.accept_play_engine import engine_routes,pack_routes
+            metadata=dict(catalog=0,indexes=[])
+            release,ranges=engine_routes(routes,engine_tmp,dispatch)
+            pack_routes(routes,ranges,packs,metadata)
         first=None
         rss={}
         browser=None
@@ -160,7 +169,11 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
             require('error' not in data,raw[:1700])
             data.pop('preview',None)
             if pace:
-                check_balanced_worker(data,pace,persistent_io3)
+                if packs:
+                    check_packed_worker(data,_sizes,metadata,release,False)
+                    metadata.update(catalog=0,indexes=[])
+                else:
+                    check_balanced_worker(data,pace,persistent_io3)
             check_resident(data,cached_reads)
             first=verify(data,sha,info['build'])
             print('verified exit, restarting Chrome for autosave',first['sizes']['autosave.ess'],flush=True)
@@ -174,12 +187,14 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
             profile['soakSeconds']=soak
             del profile['path']
             routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
-        raw,_=check_browser(wasm,chrome,routes=routes,expected=None,timeout=600+returns*90+soak,autoplay=True,
+        raw,sizes=check_browser(None if packs else wasm,chrome,routes=routes,ranges=ranges,expected=None,timeout=600+returns*90+soak,autoplay=True,
                             restart=reboot if restart else None,
                             progress=progress,max_result_bytes=2500000,on_launch=launched if returns or soak else None)
     data=json.loads(raw)
     require('error' not in data,raw[:1700])
-    if pace:
+    if packs:
+        check_packed_worker(data,sizes,metadata,release,restart)
+    elif pace:
         check_balanced_worker(data,pace,persistent_io3,persistent_io3 and restart)
     check_resident(data,cached_reads)
     if preview:
@@ -208,6 +223,29 @@ def check_resident(data,enabled):
     if enabled:
         require(0<resident['reads']<=assets['hits'] and
                 resident['reads']<=resident['bytes']<=131072*resident['reads'],'invalid resident read counts')
+
+
+def check_packed_worker(data,sizes,metadata,release,warm):
+    assets=data['assets']
+    check_worker(assets,True)
+    pace=assets['pace']
+    engine=pace['engine']
+    stored=pace['packed']['disk']
+    encoded=[n for url,_,n in sizes if url.startswith('/packs/assets/')]
+    wasm=[n for url,_,n in sizes if url.startswith('/stream/engine/')]
+    catalog=metadata['catalog']
+    index=sum(metadata['indexes'])
+    require(assets['readWindow']['width']==3 and assets['readWindow']['overlapped']>0 and
+            engine['raw']==release['wasmBytes'] and engine['requested']==512+release['catalogBytes']+sum(wasm) and
+            sum(wasm)==(0 if warm else engine['encoded']) and engine['cached']==(engine['encoded'] if warm else 0)
+            and len(wasm)+len(encoded)==len(sizes) and catalog>0 and max(encoded,default=0)<=65536 and
+            pace['profile']=='balanced' and pace['rate']==2097152 and pace['requestPeak1s']<=2097152+262144 and
+            not pace['cancelled'] and not pace['flight'] and not pace['packed']['inFlight'] and
+            pace['requested']==pace['arrived']==engine['requested']+catalog+index+sum(encoded) and
+            not stored['queued'] and stored['used']<=320*1024**2 and
+            (stored['restoredPages']>0 and stored['restoredIndexes']>0 if warm else encoded and stored['written']>0),
+            'invalid compressed exterior traffic '+str(pace))
+    assets['ranges']=dict(engine=len(wasm),pages=len(encoded),payload=sum(encoded),index=index,catalog=catalog)
 
 
 def check_balanced_worker(data,expected='balanced',persistent=False,warm=False):
@@ -396,6 +434,7 @@ if __name__=='__main__':
     group.add_argument('--persistent-io3',action='store_true',help='balanced three-page Worker with resident reads and persistent pages')
     group.add_argument('--recovery-io3',action='store_true',help='test balanced page recovery after idle periods')
     group.add_argument('--balanced-io3',action='store_true',help='test paced three-page worker reads')
+    parser.add_argument('--packs',type=Path,help='use verified N0 assets and streamed engine with --persistent-io3')
     parser.add_argument('--cached-reads',action='store_true',help='complete resident resource reads synchronously')
     parser.add_argument('--profile-threads',action='store_true',help='split soak time by selected guest thread and awaits')
     parser.add_argument('--soak-seconds',type=int,default=0,help='outdoor endurance after Continue, 30 to 1800 seconds in 30 second increments')
@@ -408,7 +447,7 @@ if __name__=='__main__':
     args.restart |= args.cross_water or bool(args.sewer_returns or args.soak_seconds)
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds,
                  dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,
-                 cached_reads=args.cached_reads,persistent_io3=args.persistent_io3)
+                 cached_reads=args.cached_reads,persistent_io3=args.persistent_io3,packs=args.packs)
     if args.report:
         name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
         if args.dispatch:
@@ -417,7 +456,9 @@ if __name__=='__main__':
             name=name.replace('-local','-resident-local')
         if args.profile_threads:
             name=name.replace('-local','-threads-local')
-        if args.persistent_io3:
+        if args.packs:
+            name=name.replace('-local','-packed-io3-local')
+        elif args.persistent_io3:
             name=name.replace('-local','-persistent-io3-local')
         elif args.recovery_io3:
             name=name.replace('-local','-balanced-recovery-io3-local')

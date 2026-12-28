@@ -20,7 +20,7 @@ import {join} from 'node:path';
 import {playBuild} from './tools/play_build.mjs';
 import {playEngine} from './tools/play_engine.mjs';
 const root=process.cwd(),path=name=>join(process.argv[1],name);
-const {acquire}=await playBuild(root),read=playEngine(acquire,root);
+const {acquire}=await playBuild(root,process.argv[2]),read=playEngine(acquire,root);
 const release=(await read('/stream/release.json')).bytes;
 const catalog=(await read('/stream/catalog/'+JSON.parse(release).catalog+'.json')).bytes;
 await writeFile(path('release.json'),release);
@@ -119,11 +119,11 @@ def pack_routes(routes,ranges,directory,metadata):
                 ranges[f'/packs/assets/{group}/{path.name}']=path
 
 
-def engine_routes(routes,tmp):
+def engine_routes(routes,tmp,dispatch=None):
     directory=Path(tmp)
-    subprocess.run(['node','--input-type=module','-e',PACK,tmp],cwd=ROOT,check=True,timeout=120)
+    subprocess.run(['node','--input-type=module','-e',PACK,tmp,*([str(dispatch)] if dispatch else [])],cwd=ROOT,check=True,timeout=120)
     release=json.loads((directory/'release.json').read_bytes())
-    require(release['wasmSha256']==digest(ROOT/'build/post/oblivion.wasm'),'stale engine')
+    require(release['wasmSha256']==digest((dispatch or ROOT/'build/post')/'oblivion.wasm'),'stale engine')
     catalog=json.loads((directory/'catalog.json').read_bytes())
     ranges={f'/stream/engine/{key}.pack':directory/(key+'.pack') for key,_,_ in catalog['objects']}
     routes['/stream/release.json']=('application/json',(directory/'release.json').read_bytes)

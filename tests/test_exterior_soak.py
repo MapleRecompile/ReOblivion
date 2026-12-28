@@ -1,7 +1,7 @@
 from copy import deepcopy
 import unittest
 
-from tools.accept_exterior import check, check_soak, check_balanced_worker, check_resident
+from tools.accept_exterior import check, check_soak, check_balanced_worker, check_resident, check_packed_worker
 
 
 class Soak(unittest.TestCase):
@@ -47,6 +47,29 @@ class Soak(unittest.TestCase):
                 dict(balanced_io3=True,recovery_io3=True),dict(persistent_io3=True,balanced_io3=True)]:
             with self.assertRaises(ValueError):
                 check(None,None,None,**options)
+
+    def test_packed_worker_accounts_for_each_response_and_reused_engine(self):
+        release=dict(wasmBytes=10000,catalogBytes=400)
+        metadata=dict(catalog=82,indexes=[20])
+        sizes=[('/stream/engine/test',0,500),('/packs/assets/test',0,300)]
+        disk=dict(queued=0,used=320,written=1,restoredPages=0,restoredIndexes=0)
+        engine=dict(raw=10000,cached=0,encoded=500,requested=1412)
+        pace=dict(profile='balanced',rate=2097152,cancelled=0,flight=0,
+                  arrived=1814,requested=1814,requestPeak1s=1814,
+                  engine=engine,packed=dict(inFlight=0,disk=disk))
+        data=dict(assets=dict(received=65536,pace=pace,readWindow=dict(width=3,overlapped=1),
+                  ioWorker=dict(requests=1,responses=1,errors=0,pending=0,transferred=65536)))
+        check_packed_worker(data,sizes,metadata,release,False)
+        with self.assertRaises(ValueError):
+            check_packed_worker(data,sizes,dict(catalog=82,indexes=[]),release,False)
+        engine.update(cached=500,requested=912)
+        pace.update(requested=1314,arrived=1314)
+        with self.assertRaises(ValueError):
+            check_packed_worker(data,sizes[1:],metadata,release,True)
+        disk.update(restoredPages=1,restoredIndexes=1)
+        check_packed_worker(data,sizes[1:],metadata,release,True)
+        with self.assertRaises(ValueError):
+            check_packed_worker(data,sizes,metadata,release,True)
 
     def test_combined_worker_requires_real_overlap_and_accounted_payloads(self):
         rate=2*1024**2

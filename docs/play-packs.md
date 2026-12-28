@@ -72,3 +72,23 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tool
   --pace balanced --io-window --packs build/packs-v1 --report \
   --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
+
+### 城外自动存档和连续转向
+
+[独立 Chrome 报告](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-6b26739e6a78-packed-io3-local.json)在 723 区试验构建上使用相同的三页 Worker，将 `/probe.wasm` 和所有原始页路由撤掉。首次从闸门前快存出门，关闭进程，撤掉测试存档接口。重新启动 Chrome 后从自己写入的自动档 Continue，行走及转向一分钟。各轮结束后等待持久写入排空，分别核对服务器返回的每一段 Range、目录、索引和 Worker 限速计数。计量边界沿用上面的首帧验证。这两段路线的实际资源需求不同。
+
+| 场景 | 交付资源 B | 引擎含索引 B | 数据 Range 数 | 资源数据 B | 目录与分片索引 B | 下载合计 B | 一秒请求峰值 B |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 首次过门 | 260,453,817 | 21,795,722 | 3,928 | 219,401,166 | 2,903,147 | 244,100,035 | 2,087,381 |
+| 重启与转向 | 238,237,113 | 18,343 | 260 | 15,354,203 | 63,979 | 15,436,525 | 1,835,008 |
+
+首次过门后 OPFS 保存 4,072 项共 222,269,854 B，超过原 160 MiB 的诊断上限。重启期间从 OPFS 取回 3,377 页、257 次分片索引，另写入 262 项。两轮没有丢弃写入，音乐调度欠载均为零，浏览器输出静音。两轮的引擎 Range 数分别为 239 和 0。
+
+重启后行走的 44 个提交间隔平均为 46.25 ms。转向 60.083 秒有 1,346 个间隔，约 22.40 FPS，最低十秒 21.1 FPS。两个半分钟窗口 P95 分别为 48.0 和 52.5 ms，最长帧分别为 265.4 和 245.6 ms。测试时另有并行回放，不能把不同路线的 FPS 差归因于压缩或缓存。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_exterior \
+  --persistent-io3 --packs build/packs-v1 --soak-seconds 60 --dispatch build/fps-wide/candidate \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
