@@ -1,0 +1,67 @@
+"""Separate the serial Worker CPU budget from measured gaps between Presents."""
+import argparse
+import json
+from math import ceil
+from pathlib import Path
+from statistics import mean,median
+
+from tools.analyze.pe import require
+from tools.perf.slow_cpu import match
+from tools.perf.long_frames import LIMIT
+from tools.perf.worker_soak import totals
+
+
+def describe(rows):
+    if not rows:
+        return None
+    cpu=sorted(r['cpu'] for r in rows)
+    n=len(cpu)
+    trace=sum(r['trace'] for r in rows)
+    # Do not subtract waits from CPU. Both explicit waits and scheduler
+    # stalls may already contribute to the difference between clocks.
+    return dict(frames=n,wallMs=trace/n/1000,cpuMs=mean(cpu)/1000,
+                cpuMedianMs=median(cpu)/1000,cpuP95Ms=cpu[ceil(.95*n)-1]/1000,
+                cpuOver60=sum(t*60>1000000 for t in cpu),
+                meanExcessMs=max(0,mean(cpu)/1000-1000/60),
+                gapMs=(trace-sum(cpu))/n/1000,
+                waitAndParkMs=mean(r['wait']+r['park'] for r in rows)/1000,
+                draws=mean(r['draws'] for r in rows),pages=sum(r['pages'] for r in rows))
+
+
+def budget(report):
+    fields=report['fields']
+    require(report['timeUnit']=='us' and fields==['frame','elapsed','trace','cpu','wait','park','draws','pages']
+            and report['windows'],'expected Worker timing report in microseconds')
+    all_rows=[]
+    slow=[]
+    controls=[]
+    unmatched=0
+    windows=[]
+    for window in report['windows']:
+        rows=[dict(zip(fields,row,strict=True)) for row in window['rows']]
+        require(rows and (not all_rows or all_rows[-1]['frame']<rows[0]['frame']),'overlapping windows')
+        for i,r in enumerate(rows):
+            require(all(type(v) is int and v>=0 for v in r.values()) and r['frame']==rows[0]['frame']+i
+                    and r['elapsed'] and r['trace'] and r['draws'] and abs(r['elapsed']-r['trace'])<=1000
+                    and r['cpu']<=r['trace']+1000 and r['wait']+r['park']<=r['elapsed']+2,
+                    'invalid Worker interval')
+            r['slow']=r['elapsed']-r['wait']-r['park']>LIMIT
+        selected,ref,pairs=match(rows)
+        extra=sum(r['slow'] for r in rows)-len(selected)
+        require(window['all']==totals(rows) and window['pairs']==pairs and
+                window['matchedSlow']==totals(selected) and window['control']==totals(ref) and
+                window['unmatched']==extra,'mismatched Worker totals')
+        unmatched+=extra
+        all_rows.extend(rows)
+        slow.extend(selected)
+        controls.extend(ref)
+        windows.append(describe(rows))
+    return dict(windows=windows,all=describe(all_rows),matchedSlow=describe(slow),
+                control=describe(controls),unmatched=unmatched)
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('report',type=Path)
+    args=cli.parse_args()
+    print(json.dumps(budget(json.loads(args.report.read_bytes())),indent=2))

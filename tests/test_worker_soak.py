@@ -7,6 +7,7 @@ import unittest
 
 from tools.accept_exterior import ROOT, poll_soak_routes
 from tools.perf.worker_soak import instrument, summarize
+from tools.perf.worker_budget import budget, describe
 
 
 def fixture():
@@ -44,6 +45,28 @@ class WorkerSoak(unittest.TestCase):
             self.assertEqual(code.count(marker),1)
         with self.assertRaises(ValueError):
             instrument(routes,'different')
+
+    def test_cpu_budget_pairs_only_within_windows(self):
+        data,marks=fixture()
+        report=summarize(data,marks)
+        stats=budget(report)
+        self.assertEqual(stats['all']['cpuOver60'],748)
+        self.assertEqual(stats['all']['cpuP95Ms'],35)
+        self.assertEqual(stats['matchedSlow']['frames'],4)
+        self.assertEqual(stats['matchedSlow']['cpuMs'],stats['control']['cpuMs'])
+        self.assertEqual(stats['matchedSlow']['gapMs']-stats['control']['gapMs'],20)
+        report['windows'][1]['rows'][0][3]+=1
+        with self.assertRaisesRegex(ValueError,'mismatched Worker totals'):
+            budget(report)
+
+    def test_cpu_budget_boundary_and_no_matches(self):
+        self.assertIsNone(describe([]))
+        rows=[dict(cpu=t,trace=20000,draws=100,wait=1000,park=500,pages=0) for t in (16666,16667)]
+        stats=describe(rows)
+        self.assertEqual(stats['cpuOver60'],1)
+        self.assertEqual(stats['meanExcessMs'],0)
+        self.assertEqual(stats['gapMs'],3.3335)
+        self.assertEqual(stats['waitAndParkMs'],1.5)
 
     def test_unsorted_marks_two_windows_and_equal_cpu_despite_wall_time(self):
         data,marks=fixture()
