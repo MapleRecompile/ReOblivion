@@ -291,3 +291,57 @@ P95 为 77.819 → 71.613 ms。两版绘制总数仅差 1 次，但前进距离�
 从 161.378 变为 196.391。18 组里最大两组节约 11.853 和 13.904 ms，
 占组内净差总和 27.789 ms 的 92.7%。余下 16 组平均仅节约 0.127 ms。
 不能确认稳定收益，未改默认配置，未跑 Chrome。
+
+## 矩阵与向量的 x87 临时值
+
+Chrome 四次采样中 `0x717000` 均居前六。该区含三个入口，合计仅占游戏
+Wasm 约 1.6% 至 2.0%。[本次试验](../reports/tes4-1.0.228-cb6aa2fb/walk-zone-matrix.json)
+只替换 `0x7170c0` 和 `0x717120` 的区内实现。两者均在一个块中完成
+9 次乘法和 6 次加法。A 把临时结果留在局部变量，每个运算仍按原顺序调用
+`fx87`。最后一次性写回四个用过的物理槽，包括已弹出的值、整数标记及空标签。
+保留控制字、状态字、逐次舍入、输出次序和返回前再读返回地址的行为。
+写入前读取全部输入，允许输出与矩阵、向量和返回栈重叠。遇到非有限输入、
+监视、脏区、低地址和范围异常，交回原区函数。未改块预算、冷区或其他热区。
+
+`81406a61` 配对构建独立复建得到相同 Wasm 摘要。通过 25150 组 CPU 和内存差分及 8 组写监视和脏区检查。
+覆盖 8 个 TOP、16 种精度与舍入组合、非有限数、上溢、下溢、非对齐别名、
+越界、预算切分、宿主停点和错误返回。浮点写入照常更新脏区，无整数写监视陷阱。
+以下短测每批 65536 次独立 `run(1)`，每侧预热 6 批、计时 21 批，
+取 5 进程各自中位数的中位数。两条路径在所有进程均缩短。
+
+| 入口 | 原版 ms | A ms | 每次差值 ns |
+|---|---:|---:|---:|
+| 0x7170c0 | 3.278 | 2.051 | 18.72 |
+| 0x717120 | 3.240 | 2.167 | 16.38 |
+
+Node 室外配对仍按每次 9 组、每版 18 个步行间隔比较。主线有并发工作，
+前进距离分别为 155.845 和 174.131。
+
+| 顺序 | B → A 均值 ms | B → A 中位数 ms | B → A 最大值 ms | A 较快组 |
+|---|---:|---:|---:|---:|
+| ABBA | 53.942 → 53.999 | 53.201 → 52.343 | 60.486 → 64.855 | 3/9 |
+| BAAB | 64.592 → 76.236 | 63.029 → 63.979 | 87.591 → 273.961 | 2/9 |
+
+两版记录的绘制均为 25767 次。合并 P95 从 73.877 增至 79.748 ms。
+即使去掉有 273.961 ms 长帧的整组，均值仍是 58.360 → 58.910 ms。
+
+额外的计数构建 `f6f5bc75` 独立执行 ABBA，不计入耗时比较。
+记录全部 20 个 A 间隔，两个入口分别走新路径 44976 和 28558 次，
+均无回退。用每间隔次数乘短测的单次差值，量级约为 0.042 和 0.023 ms。
+实际游戏在 Wasm 内分派，短测由 JS 逐次进入，两者的调用方式、数据和缓存状态不同。
+这只是估计可覆盖的量级。局部收益没有转化为稳定帧率提升，默认配置保持不变。
+
+复验时 `key` 取上文的闸门检查点摘要。两次构建使用各自的新目录。
+
+```sh
+.venv/bin/python -m tools.perf.zone_index build/fps-wide/source build/matrix --cache build/obj-cache --matrix
+node tools/perf/zone_matrix.mjs build/matrix
+for order in ABBA BAAB; do
+  .venv/bin/python -m tools.perf.paired_walk run --from-wasm "$key" \
+    --build build/matrix --order "$order" --output "build/matrix-$order.json"
+done
+.venv/bin/python -m tools.perf.zone_index build/fps-wide/source build/matrix-count --cache build/obj-cache --matrix --counts
+node tools/perf/zone_matrix.mjs build/matrix-count
+.venv/bin/python -m tools.perf.paired_walk run --from-wasm "$key" \
+  --build build/matrix-count --order ABBA --output build/matrix-count.json
+```

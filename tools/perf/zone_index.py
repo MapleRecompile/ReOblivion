@@ -1,4 +1,4 @@
-"""Try per-zone byte indices or fixed guest addressing in a private paired build."""
+"""Compare private zone experiments with the original walk in one module."""
 import argparse
 from collections import defaultdict
 import json
@@ -59,7 +59,8 @@ def specialize(regions,pcs):
     return rename(''.join(output)),seen
 
 
-def prepare(source,dest,arena=False):
+def prepare(source,dest,arena=False,matrix=False,counts=False):
+    require(not counts or matrix,'counters require --matrix')
     m=snapshot(source)
     require(m.get('regionIndex')=='u16-driver' and not m.get('regionOwners') and
             'run_prefix' not in m['exports'] and 'prefix.cpp' not in m['files'],'expected unpaired driver')
@@ -69,7 +70,18 @@ def prepare(source,dest,arena=False):
     require(raw.count(router)==raw.count('extern "C" {')==1,'unexpected router')
     code=kernel(raw)
     require(code.count('region(&cpu,target,budget,previous)')==1,'unexpected router call')
-    if arena:
+    if matrix:
+        require(not arena and m['files']['regions.cpp']=='1c3103e40681bef1b45035019e666c5ddbe135692898b5f3217134e39a10d774'
+                and m['files']['include/x86.h']=='d3d253c9e72576c9d587f5237012456570e2508dd660b947c0489beb1eaf203d',
+                'unexpected transform code')
+        trial=router.replace('bool region(','bool prefix_region(').replace('zone_00717000','prefix_zone_00717000')
+        path=Path(__file__).with_name('zone_matrix.inc')
+        zones=path.read_text()
+        if counts:
+            m['exports'].append('caller_count')
+            zones='#define REOB_MATRIX_COUNTS\n'+zones
+        m['generator']['tools/perf/zone_matrix.inc']=sha(path)
+    elif arena:
         require(m['files']['include/x86.h']=='d3d253c9e72576c9d587f5237012456570e2508dd660b947c0489beb1eaf203d',
                 'unexpected guest accessors')
         decl='alignas(16) static uint8_t arena[GUEST_SIZE];'
@@ -114,14 +126,17 @@ if __name__=='__main__':
     cli.add_argument('source',type=Path)
     cli.add_argument('output',type=Path)
     cli.add_argument('--cache',type=Path,required=True)
-    cli.add_argument('--arena',action='store_true',help='test fixed guest addressing instead of entry indices')
+    group=cli.add_mutually_exclusive_group()
+    group.add_argument('--matrix',action='store_true',help='test local temporary results in two x87 transforms')
+    cli.add_argument('--counts',action='store_true',help='separate matrix hit and fallback count build')
+    group.add_argument('--arena',action='store_true',help='test fixed guest addressing instead of entry indices')
     args=cli.parse_args()
     require(not args.output.exists() and not args.output.is_symlink() and
             not args.output.resolve().is_relative_to(args.source.resolve()),'provide fresh output')
     args.output.parent.mkdir(exist_ok=True,parents=True)
     with TemporaryDirectory(dir=args.output.parent) as work:
         dest=Path(work)/'source'
-        prepare(args.source,dest,args.arena)
+        prepare(args.source,dest,args.arena,args.matrix,args.counts)
         # Verified cache hits go straight to the read-only linker inputs.
         copy=shutil.copyfile
         def link(src,dst,*a,**kw):
