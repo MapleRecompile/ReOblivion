@@ -1,7 +1,7 @@
 import unittest
 
 from tools.accept_exterior import ROOT, poll_soak_routes
-from tools.perf.slow_cpu import instrument, match, summarize
+from tools.perf.slow_cpu import instrument, match, sensitivity, summarize
 
 
 def fixture():
@@ -36,6 +36,22 @@ def fixture():
 
 
 class SlowCPU(unittest.TestCase):
+    def test_gap_filter_is_secondary_and_discards_pairs_together(self):
+        slow=[dict(frame=i,elapsed=60000,draws=850,submit=100,wait=0,park=1000,pages=0,
+                   interior=57000,hits={('js','run'):5},maxGap=1999) for i in range(6)]
+        ref=[dict(r,frame=r['frame']+10,elapsed=43000,interior=40000) for r in slow]
+        slow[1]['maxGap']=5000
+        ref[2]['maxGap']=2000
+        slow[3]['wait']=1
+        ref[4]['pages']=65536
+        slow[5]['hits']={}
+        result=sensitivity(slow,ref)
+        self.assertEqual(result['kept'],[[0,10]])
+        self.assertEqual(result['matchedSlow']['frames'],result['control']['frames'])
+        self.assertEqual(result['slowGaps'][0]['frame'],1)
+        self.assertFalse(result['controlGaps'])
+        self.assertEqual(len(slow),6)
+
     def test_markers_compose_with_poll_and_reset_at_each_checkpoint(self):
         name='/tests/host/exterior_soak.mjs'
         routes={path:('text/javascript',(ROOT/path[1:]).read_bytes) for path in (name,'/web/host/startup.mjs')}

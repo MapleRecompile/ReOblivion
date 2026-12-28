@@ -138,6 +138,20 @@ def metrics(rows):
                 top=[[kind,name,count] for (kind,name),count in hits.most_common(10)])
 
 
+def sensitivity(slow,control):
+    # A missing tick can reflect profiling overhead or scheduling. Exclude
+    # both partners together for this secondary comparison only.
+    def dense(r):
+        return r['hits'] and r['maxGap']<2000 and r['wait']+r['park']<=1000 and not r['pages']
+    kept=[(a,b) for a,b in zip(slow,control,strict=True) if dense(a) and dense(b)]
+    def gaps(rows):
+        return [{k:r[k] for k in ('frame','elapsed','maxGap','wait','park','submit','pages')}
+                for r in rows if r['maxGap']>=5000]
+    return dict(slowGaps=gaps(slow),controlGaps=gaps(control),
+                kept=[[a['frame'],b['frame']] for a,b in kept],
+                matchedSlow=metrics([a for a,_ in kept]),control=metrics([b for _,b in kept]))
+
+
 def summarize(result,profiles,interval):
     data=result['reload']
     samples=data['soak']
@@ -151,7 +165,8 @@ def summarize(result,profiles,interval):
         count=sum(r['slow'] for r in rows)
         output.append(dict(first=rows[0]['frame'],last=rows[-1]['frame'],originBoundsMs=bounds,
                            anchorFrame=rows[0]['frame']-1,intervals=len(rows),slow=count,unmatched=count-len(slow),
-                           pairs=pairs,matchedSlow=metrics(slow),control=metrics(ref)))
+                           pairs=pairs,matchedSlow=metrics(slow),control=metrics(ref),
+                           sensitivity=sensitivity(slow,ref)))
     return dict(wasm=data['wasmSha256'],browser=data['browser'],resolution=data.get('resolution','640x480'),
                 intervalUs=interval,windows=output,musicUnderruns=data['music']['underruns'])
 

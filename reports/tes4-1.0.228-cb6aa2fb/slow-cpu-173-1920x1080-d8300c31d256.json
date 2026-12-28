@@ -1,0 +1,918 @@
+{
+  "wasm": "d8300c31d25649b5425a759a1aaa6086d89ab307fa9ce464c9de91ad1e7a110e",
+  "browser": "HeadlessChrome/159.0.0.0",
+  "resolution": "1920x1080",
+  "intervalUs": 173,
+  "windows": [
+    {
+      "first": 272,
+      "last": 607,
+      "originBoundsMs": [
+        10017.925000023843,
+        10020.035999988078
+      ],
+      "anchorFrame": 271,
+      "intervals": 336,
+      "slow": 27,
+      "unmatched": 0,
+      "pairs": [
+        [
+          341,
+          340,
+          1
+        ],
+        [
+          413,
+          406,
+          7
+        ],
+        [
+          423,
+          422,
+          1
+        ],
+        [
+          430,
+          429,
+          1
+        ],
+        [
+          481,
+          480,
+          1
+        ],
+        [
+          521,
+          520,
+          1
+        ],
+        [
+          529,
+          532,
+          3
+        ],
+        [
+          549,
+          545,
+          4
+        ],
+        [
+          560,
+          556,
+          4
+        ],
+        [
+          567,
+          566,
+          1
+        ],
+        [
+          569,
+          568,
+          1
+        ],
+        [
+          571,
+          570,
+          1
+        ],
+        [
+          597,
+          596,
+          1
+        ]
+      ],
+      "matchedSlow": {
+        "frames": 27,
+        "elapsed": 1719209,
+        "wait": 17900,
+        "park": 67800,
+        "submit": 2400,
+        "pages": 851968,
+        "draws": 22544,
+        "interior": 1608203,
+        "maxGap": 42909,
+        "emptyFrames": 0,
+        "samples": 5996,
+        "hits": {
+          "zone": 2461,
+          "router": 647,
+          "fn": 403,
+          "unit": 228,
+          "js": 1545,
+          "wasm": 39,
+          "engine": 427,
+          "gc": 56,
+          "idle": 190
+        },
+        "top": [
+          [
+            "router",
+            "run",
+            578
+          ],
+          [
+            "engine",
+            "engine",
+            427
+          ],
+          [
+            "js",
+            "startup.mjs",
+            326
+          ],
+          [
+            "js",
+            "programmable.mjs",
+            256
+          ],
+          [
+            "idle",
+            "idle",
+            190
+          ],
+          [
+            "js",
+            "runtime.mjs",
+            163
+          ],
+          [
+            "js",
+            "exterior_soak.mjs",
+            146
+          ],
+          [
+            "js",
+            "d3d_draw.mjs",
+            104
+          ],
+          [
+            "js",
+            "menu_input.mjs",
+            98
+          ],
+          [
+            "zone",
+            "00933a00",
+            95
+          ]
+        ]
+      },
+      "control": {
+        "frames": 27,
+        "elapsed": 1218200,
+        "wait": 0,
+        "park": 3100,
+        "submit": 1200,
+        "pages": 0,
+        "draws": 22550,
+        "interior": 1107203,
+        "maxGap": 708,
+        "emptyFrames": 0,
+        "samples": 4836,
+        "hits": {
+          "zone": 2167,
+          "unit": 181,
+          "router": 570,
+          "fn": 308,
+          "js": 1215,
+          "engine": 359,
+          "idle": 3,
+          "wasm": 24,
+          "gc": 9
+        },
+        "top": [
+          [
+            "router",
+            "run",
+            514
+          ],
+          [
+            "engine",
+            "engine",
+            359
+          ],
+          [
+            "js",
+            "startup.mjs",
+            287
+          ],
+          [
+            "js",
+            "programmable.mjs",
+            193
+          ],
+          [
+            "js",
+            "runtime.mjs",
+            121
+          ],
+          [
+            "js",
+            "exterior_soak.mjs",
+            121
+          ],
+          [
+            "js",
+            "d3d_draw.mjs",
+            104
+          ],
+          [
+            "js",
+            "menu_input.mjs",
+            88
+          ],
+          [
+            "zone",
+            "006dfe00",
+            83
+          ],
+          [
+            "zone",
+            "00933a00",
+            80
+          ]
+        ]
+      },
+      "sensitivity": {
+        "slowGaps": [
+          {
+            "frame": 416,
+            "elapsed": 81200,
+            "maxGap": 10909,
+            "wait": 0,
+            "park": 200,
+            "submit": 200,
+            "pages": 0
+          },
+          {
+            "frame": 530,
+            "elapsed": 73000,
+            "maxGap": 9194,
+            "wait": 0,
+            "park": 100,
+            "submit": 100,
+            "pages": 0
+          },
+          {
+            "frame": 549,
+            "elapsed": 53000,
+            "maxGap": 6107,
+            "wait": 0,
+            "park": 0,
+            "submit": 100,
+            "pages": 0
+          },
+          {
+            "frame": 550,
+            "elapsed": 173200,
+            "maxGap": 42909,
+            "wait": 0,
+            "park": 900,
+            "submit": 100,
+            "pages": 0
+          }
+        ],
+        "controlGaps": [],
+        "kept": [
+          [
+            341,
+            340
+          ],
+          [
+            413,
+            406
+          ],
+          [
+            414,
+            407
+          ],
+          [
+            415,
+            408
+          ],
+          [
+            418,
+            411
+          ],
+          [
+            419,
+            412
+          ],
+          [
+            430,
+            429
+          ],
+          [
+            481,
+            480
+          ],
+          [
+            521,
+            520
+          ],
+          [
+            529,
+            532
+          ],
+          [
+            531,
+            534
+          ],
+          [
+            551,
+            547
+          ],
+          [
+            552,
+            548
+          ],
+          [
+            560,
+            556
+          ],
+          [
+            562,
+            558
+          ],
+          [
+            567,
+            566
+          ],
+          [
+            569,
+            568
+          ],
+          [
+            571,
+            570
+          ],
+          [
+            597,
+            596
+          ]
+        ],
+        "matchedSlow": {
+          "frames": 19,
+          "elapsed": 1022108,
+          "wait": 300,
+          "park": 3500,
+          "submit": 1700,
+          "pages": 0,
+          "draws": 15867,
+          "interior": 943991,
+          "maxGap": 1859,
+          "emptyFrames": 0,
+          "samples": 4002,
+          "hits": {
+            "zone": 1745,
+            "router": 452,
+            "fn": 274,
+            "unit": 162,
+            "js": 1050,
+            "wasm": 26,
+            "engine": 275,
+            "gc": 13,
+            "idle": 5
+          },
+          "top": [
+            [
+              "router",
+              "run",
+              412
+            ],
+            [
+              "engine",
+              "engine",
+              275
+            ],
+            [
+              "js",
+              "startup.mjs",
+              224
+            ],
+            [
+              "js",
+              "programmable.mjs",
+              175
+            ],
+            [
+              "js",
+              "runtime.mjs",
+              111
+            ],
+            [
+              "js",
+              "exterior_soak.mjs",
+              106
+            ],
+            [
+              "js",
+              "d3d_draw.mjs",
+              71
+            ],
+            [
+              "zone",
+              "00933a00",
+              65
+            ],
+            [
+              "zone",
+              "006dfe00",
+              64
+            ],
+            [
+              "js",
+              "menu_input.mjs",
+              63
+            ]
+          ]
+        },
+        "control": {
+          "frames": 19,
+          "elapsed": 853900,
+          "wait": 0,
+          "park": 1900,
+          "submit": 900,
+          "pages": 0,
+          "draws": 15863,
+          "interior": 775791,
+          "maxGap": 708,
+          "emptyFrames": 0,
+          "samples": 3388,
+          "hits": {
+            "zone": 1527,
+            "unit": 131,
+            "router": 398,
+            "fn": 219,
+            "js": 845,
+            "engine": 242,
+            "idle": 2,
+            "wasm": 17,
+            "gc": 7
+          },
+          "top": [
+            [
+              "router",
+              "run",
+              358
+            ],
+            [
+              "engine",
+              "engine",
+              242
+            ],
+            [
+              "js",
+              "startup.mjs",
+              204
+            ],
+            [
+              "js",
+              "programmable.mjs",
+              144
+            ],
+            [
+              "js",
+              "runtime.mjs",
+              89
+            ],
+            [
+              "js",
+              "exterior_soak.mjs",
+              82
+            ],
+            [
+              "js",
+              "menu_input.mjs",
+              60
+            ],
+            [
+              "js",
+              "d3d_draw.mjs",
+              60
+            ],
+            [
+              "zone",
+              "006dfe00",
+              59
+            ],
+            [
+              "zone",
+              "00933a00",
+              53
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "first": 1008,
+      "last": 1356,
+      "originBoundsMs": [
+        40079.581,
+        40081.853
+      ],
+      "anchorFrame": 1007,
+      "intervals": 349,
+      "slow": 10,
+      "unmatched": 0,
+      "pairs": [
+        [
+          1067,
+          1070,
+          3
+        ],
+        [
+          1091,
+          1090,
+          1
+        ],
+        [
+          1094,
+          1093,
+          1
+        ],
+        [
+          1197,
+          1196,
+          1
+        ],
+        [
+          1200,
+          1199,
+          1
+        ],
+        [
+          1270,
+          1269,
+          1
+        ],
+        [
+          1307,
+          1305,
+          2
+        ]
+      ],
+      "matchedSlow": {
+        "frames": 10,
+        "elapsed": 645404,
+        "wait": 0,
+        "park": 4600,
+        "submit": 500,
+        "pages": 0,
+        "draws": 8354,
+        "interior": 602680,
+        "maxGap": 43732,
+        "emptyFrames": 0,
+        "samples": 2020,
+        "hits": {
+          "engine": 140,
+          "js": 521,
+          "zone": 889,
+          "fn": 127,
+          "router": 239,
+          "unit": 87,
+          "wasm": 14,
+          "idle": 1,
+          "gc": 2
+        },
+        "top": [
+          [
+            "router",
+            "run",
+            213
+          ],
+          [
+            "engine",
+            "engine",
+            140
+          ],
+          [
+            "js",
+            "startup.mjs",
+            91
+          ],
+          [
+            "js",
+            "programmable.mjs",
+            85
+          ],
+          [
+            "js",
+            "exterior_soak.mjs",
+            70
+          ],
+          [
+            "js",
+            "com.mjs",
+            38
+          ],
+          [
+            "js",
+            "menu_input.mjs",
+            36
+          ],
+          [
+            "js",
+            "scheduler.mjs",
+            35
+          ],
+          [
+            "zone",
+            "006dfe00",
+            32
+          ],
+          [
+            "zone",
+            "00933a00",
+            31
+          ]
+        ]
+      },
+      "control": {
+        "frames": 10,
+        "elapsed": 459800,
+        "wait": 0,
+        "park": 1500,
+        "submit": 500,
+        "pages": 0,
+        "draws": 8353,
+        "interior": 417080,
+        "maxGap": 2191,
+        "emptyFrames": 0,
+        "samples": 1826,
+        "hits": {
+          "zone": 821,
+          "unit": 71,
+          "fn": 94,
+          "js": 467,
+          "router": 223,
+          "wasm": 10,
+          "engine": 133,
+          "gc": 5,
+          "idle": 2
+        },
+        "top": [
+          [
+            "router",
+            "run",
+            202
+          ],
+          [
+            "engine",
+            "engine",
+            133
+          ],
+          [
+            "js",
+            "startup.mjs",
+            72
+          ],
+          [
+            "js",
+            "programmable.mjs",
+            69
+          ],
+          [
+            "js",
+            "exterior_soak.mjs",
+            66
+          ],
+          [
+            "js",
+            "com.mjs",
+            37
+          ],
+          [
+            "zone",
+            "00933a00",
+            30
+          ],
+          [
+            "zone",
+            "006d8000",
+            29
+          ],
+          [
+            "js",
+            "menu_input.mjs",
+            28
+          ],
+          [
+            "js",
+            "scheduler.mjs",
+            28
+          ]
+        ]
+      },
+      "sensitivity": {
+        "slowGaps": [
+          {
+            "frame": 1067,
+            "elapsed": 72801,
+            "maxGap": 9276,
+            "wait": 0,
+            "park": 200,
+            "submit": 100,
+            "pages": 0
+          },
+          {
+            "frame": 1068,
+            "elapsed": 131400,
+            "maxGap": 43732,
+            "wait": 0,
+            "park": 700,
+            "submit": 0,
+            "pages": 0
+          },
+          {
+            "frame": 1094,
+            "elapsed": 64301,
+            "maxGap": 6405,
+            "wait": 0,
+            "park": 300,
+            "submit": 0,
+            "pages": 0
+          }
+        ],
+        "controlGaps": [],
+        "kept": [
+          [
+            1091,
+            1090
+          ],
+          [
+            1197,
+            1196
+          ],
+          [
+            1270,
+            1269
+          ],
+          [
+            1307,
+            1305
+          ],
+          [
+            1308,
+            1306
+          ]
+        ],
+        "matchedSlow": {
+          "frames": 5,
+          "elapsed": 260201,
+          "wait": 0,
+          "park": 1300,
+          "submit": 300,
+          "pages": 0,
+          "draws": 4175,
+          "interior": 238840,
+          "maxGap": 1699,
+          "emptyFrames": 0,
+          "samples": 1024,
+          "hits": {
+            "zone": 450,
+            "js": 261,
+            "router": 127,
+            "fn": 69,
+            "unit": 41,
+            "engine": 70,
+            "idle": 1,
+            "wasm": 3,
+            "gc": 2
+          },
+          "top": [
+            [
+              "router",
+              "run",
+              114
+            ],
+            [
+              "engine",
+              "engine",
+              70
+            ],
+            [
+              "js",
+              "programmable.mjs",
+              45
+            ],
+            [
+              "js",
+              "startup.mjs",
+              44
+            ],
+            [
+              "js",
+              "exterior_soak.mjs",
+              31
+            ],
+            [
+              "js",
+              "scheduler.mjs",
+              21
+            ],
+            [
+              "js",
+              "com.mjs",
+              17
+            ],
+            [
+              "zone",
+              "00717000",
+              16
+            ],
+            [
+              "zone",
+              "006dfe00",
+              16
+            ],
+            [
+              "js",
+              "menu_input.mjs",
+              16
+            ]
+          ]
+        },
+        "control": {
+          "frames": 5,
+          "elapsed": 231900,
+          "wait": 0,
+          "park": 500,
+          "submit": 200,
+          "pages": 0,
+          "draws": 4175,
+          "interior": 210540,
+          "maxGap": 896,
+          "emptyFrames": 0,
+          "samples": 915,
+          "hits": {
+            "unit": 39,
+            "zone": 408,
+            "router": 100,
+            "fn": 48,
+            "js": 238,
+            "engine": 73,
+            "idle": 1,
+            "wasm": 4,
+            "gc": 4
+          },
+          "top": [
+            [
+              "router",
+              "run",
+              85
+            ],
+            [
+              "engine",
+              "engine",
+              73
+            ],
+            [
+              "js",
+              "startup.mjs",
+              38
+            ],
+            [
+              "js",
+              "exterior_soak.mjs",
+              35
+            ],
+            [
+              "js",
+              "programmable.mjs",
+              31
+            ],
+            [
+              "js",
+              "com.mjs",
+              19
+            ],
+            [
+              "zone",
+              "006d8000",
+              17
+            ],
+            [
+              "router",
+              "dispatch",
+              15
+            ],
+            [
+              "zone",
+              "006dfe00",
+              14
+            ],
+            [
+              "zone",
+              "00933a00",
+              14
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "musicUnderruns": 0
+}
