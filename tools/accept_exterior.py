@@ -104,7 +104,7 @@ def check_soak(data,rss,seconds):
                 'invalid soak image pair')
 
 
-def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False):
+def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,cached_reads=False):
     require(not profile_threads or soak,'thread timing requires outdoor soak')
     require(not (balanced_io3 and recovery_io3),'conflicting page worker profiles')
     pace='balanced-recovery' if recovery_io3 else 'balanced' if balanced_io3 else None
@@ -130,6 +130,10 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
         if pace:
             pace_routes(routes,pace)
             io_routes(routes,True,3)
+        if cached_reads:
+            config=json.loads(routes['/profile'][1]())
+            config['cachedReads']=True
+            routes['/profile']=('application/json',lambda:json.dumps(config).encode())
         first=None
         rss={}
         browser=None
@@ -153,6 +157,7 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
             data.pop('preview',None)
             if pace:
                 check_balanced_worker(data,pace)
+            check_resident(data,cached_reads)
             first=verify(data,sha,info['build'])
             print('verified exit, restarting Chrome for autosave',first['sizes']['autosave.ess'],flush=True)
             # Only the origin's own database survives. Do not serve or import
@@ -172,6 +177,7 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     require('error' not in data,raw[:1700])
     if pace:
         check_balanced_worker(data,pace)
+    check_resident(data,cached_reads)
     if preview:
         name='exterior-soak.png' if soak else 'exterior-returns.png' if returns else 'exterior-water.png' if cross else 'exterior-restart.png' if restart else 'exterior-preview.png'
         (ROOT/'build'/name).write_bytes(base64.b64decode(data.pop('preview'),validate=True))
@@ -189,6 +195,15 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     if restart:
         return dict(exit=first,reload=verify_reload(data,first,cross,returns))
     return verify(data,sha,info['build'])
+
+
+def check_resident(data,enabled):
+    assets=data['assets']
+    resident=assets.get('resident')
+    require(bool(resident)==enabled,'unexpected resident reads')
+    if enabled:
+        require(0<resident['reads']<=assets['hits'] and
+                resident['reads']<=resident['bytes']<=131072*resident['reads'],'invalid resident read counts')
 
 
 def check_balanced_worker(data,expected='balanced'):
@@ -367,6 +382,7 @@ if __name__=='__main__':
     group=parser.add_mutually_exclusive_group()
     group.add_argument('--recovery-io3',action='store_true',help='test balanced page recovery after idle periods')
     group.add_argument('--balanced-io3',action='store_true',help='test paced three-page worker reads')
+    parser.add_argument('--cached-reads',action='store_true',help='complete resident resource reads synchronously')
     parser.add_argument('--profile-threads',action='store_true',help='split soak time by selected guest thread and awaits')
     parser.add_argument('--soak-seconds',type=int,default=0,help='outdoor endurance after Continue, 30 to 1800 seconds in 30 second increments')
     parser.add_argument('--sewer-returns',type=int,choices=range(1,11),default=0,help='restart and repeat the sewer entry and exit')
@@ -377,11 +393,14 @@ if __name__=='__main__':
     args=parser.parse_args()
     args.restart |= args.cross_water or bool(args.sewer_returns or args.soak_seconds)
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds,
-                 dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads)
+                 dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,
+                 cached_reads=args.cached_reads)
     if args.report:
         name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
         if args.dispatch:
             name=name.replace('-local','-'+(result['exit'] if args.restart else result)['wasmSha256'][:12]+'-local')
+        if args.cached_reads:
+            name=name.replace('-local','-resident-local')
         if args.profile_threads:
             name=name.replace('-local','-threads-local')
         if args.recovery_io3:

@@ -49,7 +49,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     const race=resume?null:raceRoute(w,heap,true);
     const route=newGameRoute(w,heap,race,{resume});
     const rt=createRuntime(route.driver,{layout,imports,soundProfile:action?.soundProfile,graphicsProfile:{...graphicsProfile,cube:true},
-      profile:{mount:tracked,pluginPlan,saves},services:[unavailableBink(w,imports).provider,...(config.gate?[]:[graph.provider,route.provider])]});
+      profile:{mount:tracked,pluginPlan,saves,cachedReads:config.cachedReads===true},services:[unavailableBink(w,imports).provider,...(config.gate?[]:[graph.provider,route.provider])]});
     rt.attachDisplay(target);
     const mem=new DataView(rt.guest.buffer,rt.guest.byteOffset,rt.guest.byteLength);
     const word=at=>mem.getUint32(at,true);

@@ -1,10 +1,24 @@
 from copy import deepcopy
 import unittest
 
-from tools.accept_exterior import check, check_soak, check_balanced_worker
+from tools.accept_exterior import check, check_soak, check_balanced_worker, check_resident
 
 
 class Soak(unittest.TestCase):
+    def test_resident_counts_require_a_complete_hit(self):
+        data=dict(assets=dict(hits=4))
+        check_resident(data,False)
+        with self.assertRaises(ValueError):
+            check_resident(data,True)
+        data['assets']['resident']=dict(reads=2,bytes=512)
+        check_resident(data,True)
+        with self.assertRaises(ValueError):
+            check_resident(data,False)
+        for reads,size in [(0,0),(5,5),(1,131073),(2,1)]:
+            data['assets']['resident']=dict(reads=reads,bytes=size)
+            with self.assertRaises(ValueError):
+                check_resident(data,True)
+
     def test_require_complete_windows_and_distinct_presented_frames(self):
         base=dict(cell=0x5e3d,stage=100,frame=0,position=[47000,82000,250],elapsedMs=0,
                   files=9,threads=2,switches=42,objects=100,received=65536,
