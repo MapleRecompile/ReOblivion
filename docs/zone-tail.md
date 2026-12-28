@@ -31,3 +31,24 @@ set -eo pipefail
 配对版通过 71,944 项[独立热区入口检查](stack-arena.md)，71,646 项预算耗尽、270 项相同陷阱、28 项其他相同退出。这个单步检查只会走到判断尾调用之前，另做[逐边验证](../tools/perf/tail_entries.mjs)。在同样八种内存和寄存器组合下，每条边先用一块预算核对精确出口，再用两块预算核对目标确实退役。执行前按[选址与函数摘要](../tools/perf/tail_entries.py)单独核对三处重复指令 532438、716f30、717040，均在块内将 ECX 设为 9 后执行一次 REP MOVSD。其余块来自已排除可变重复指令的清单。
 
 32 条边共 512 组输入，256 次两块执行均走到各自目标，零陷阱。核对停止状态、当前和上个 PC、完整 CPU、12 KiB 测试区和零页与前置 64 字节改动。未核对整个客体地址空间。
+
+## 1080p 两种次序的对照
+
+Chrome 159 WebGPU，1.0.228，默认画质。本地出门、自动存档、完全重启浏览器、继续读档并完成移动。两次都在转镜阶段用同一个实例按 8 帧一组换入口。A 是尾调用，B 是栈合并版。两个 30 秒窗口各去掉开头 32 帧及末尾不完整组。对比每组四帧的平均时间，A−B 负值表示 A 更快。使用[同步导入调整](import-frames.md)后的同份脚本。加载时另有构建或测试，转镜计时前均已结束。
+
+| 次序与原始报告 | 每侧间隔 | A 快 / B 快 / 相等 | A−B 中位 ms | A / B 均值 ms | A / B P95 ms | A / B P99 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| [ABBABAAB](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-2365713f4963-wakes-pages-paired-poll-local.json) | 724 | 126 / 55 / 0 | −0.575 | 39.264 / 39.756 | 43.0 / 44.6 | 56.2 / 52.0 |
+| [BAABABBA](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-2365713f4963-wakes-pages-reverse-paired-poll-local.json) | 748 | 113 / 72 / 2 | −0.325 | 38.068 / 38.465 | 41.4 / 41.6 | 52.4 / 52.5 |
+
+各窗口组内差值中位数依次是 −0.800、−0.425、−0.175、−0.400 ms。两侧正序绘制数为 602,696 / 602,708，反序 623,832 / 623,831。两次正反序都改善普通帧，但最慢的 1% 没有稳定改善。混合吞吐分别为 25.26 和 26.09 FPS，均不能作为独立版帧率。四次浏览器启动音乐欠载计数都是零。配对模块已清理。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-tail/pair --resolution 1920x1080 --restart --soak-seconds 60 --poll-soak --frame-io --paired-soak
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-tail/pair --resolution 1920x1080 --restart --soak-seconds 60 --poll-soak --frame-io --paired-soak --reverse-pair
+```
+
+## 单入口静态与传输核对
+
+独立版 `425713036f17` 也有 24 个目标区和 32 条 return_call。与栈合并版的 71,944 次独立入口、512 次逐边以及 380 次跨区路径预算切分差分全部通过。原始模块增加 1,731 字节。按[本地压缩引擎](play-engine.md#跨版本复用已下载的引擎块)固定分块方式冷启动多 407 字节。虽然改动很小，字节偏移却使所有固定的引擎块失去缓存命中。本次另行验证了跨版本重定位复用。
