@@ -60,7 +60,7 @@ node --test tests/host/play_assets.test.mjs tests/host/play_pacing.test.mjs test
 
 ## 试玩入口和浏览器验证
 
-在打开页面前追加 `#economy`、`#balanced` 或 `#fast`，例如 [平衡档](http://127.0.0.1:8937/#balanced) 和 [选择本地包](http://127.0.0.1:8937/?mods=1#balanced)。档位在初始化时读取。若只修改已有标签页的片段标识，需刷新才能生效。端口与 Mod 配置不变时沿用原来的存档。页面右下角显示当前限速值。悬停查看峰值和命中 HTTP 缓存的累计字节。标签上的接收速率包含 HTTP 缓存，可能超过限速值。
+在打开页面前追加 `#economy`、`#balanced` 或 `#fast`，例如 [平衡档](http://127.0.0.1:8937/#balanced) 和 [选择本地包](http://127.0.0.1:8937/?mods=1#balanced)。档位在初始化时读取。若只修改已有标签页的片段标识，需刷新才能生效。端口与 Mod 配置不变时沿用原来的存档。页面右下角显示当前限速值。悬停查看峰值和命中 HTTP 缓存的累计字节。限速档的资源下载速率会剔除 HTTP 和本地缓存命中，悬停可查看累计读取量。
 
 [管理器实测](../reports/tes4-1.0.228-cb6aa2fb/mod-manager-balanced-local.json)使用 `--pace balanced` 跑完配置预检、恢复、变更保护和 Worker 首帧，同时验证界面限速统计。管理器与游戏先后创建读取器，统计分别计算。下面两条命令分别验证管理器与出口场景。
 

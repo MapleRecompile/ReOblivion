@@ -14,5 +14,5 @@ worker.onmessage=({data})=>{
     received:data.received,pageNetworkBytes:data.pageNetworkBytes,hits:data.hits,resident:data.resident,pace:data.pace,ioWorker:data.ioWorker,readWindow:data.readWindow});
 };
 const canvas=document.querySelector('canvas').transferControlToOffscreen();
-const [pace,mode]=location.hash.slice(1).split('-');
-worker.postMessage({canvas,pace,engine:true,ioWorker:mode==='io3',ioWindow:mode==='io3'?3:1},[canvas]);
+const [pace,mode,format]=location.hash.slice(1).split('-');
+worker.postMessage({canvas,pace,engine:true,usePacks:format==='packed',ioWorker:mode==='io3',ioWindow:mode==='io3'?3:1},[canvas]);

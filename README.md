@@ -8,11 +8,13 @@
 
 使用[本地 Mod 管理器](http://127.0.0.1:8937/?mods=1)可以选择已解压的目录、排列资源和插件顺序、导入导出 `Plugins.txt`、检查存档依赖，并将存档按配置隔离。首次使用前请在 `tools/pack/worker` 运行 `npm ci` 安装文件校验依赖。参见[管理器操作](docs/mod-preview.md#试玩时选择本地-mod)和[浏览器启动验收](docs/mod-play.md)。已在 1.0.228 上分别验证[菜单 XML 和音频](reports/tes4-1.0.228-cb6aa2fb/mod-rules.json)、[DDS 纹理](reports/tes4-1.0.228-cb6aa2fb/mod-textures.json)和[两个测试 ESP 的顺序、ID 映射与回退](reports/tes4-1.0.228-cb6aa2fb/mod-plugins.json)。
 
-试玩页会[按配置保存个人设置](docs/play-settings.md)，支持从 Mod 管理器[导出当前和上一代存档](docs/save-backups.md)。
+试玩页会[按配置保存个人设置](docs/play-settings.md)，支持从 Mod 管理器[备份当前和上一代存档、恢复到空槽](docs/save-backups.md)。
 
 可选[平衡档试玩](http://127.0.0.1:8937/#balanced)或[平衡档 Mod 管理器](http://127.0.0.1:8937/?mods=1#balanced)，每秒最多按 2 MiB 的速率发起原版资源页请求。另有 `#economy` 和 `#fast`。[各档范围与测试](docs/play-pacing.md)列出缓存命中和带宽的区别。切换档位请关闭旧游戏再打开相应链接。
 
 试用[分块压缩 Wasm](http://127.0.0.1:8937/#balanced-engine)或[相同预算下的独立编译与三页并行](http://127.0.0.1:8937/#balanced-engine-io3)，可以把首次引擎传输量从约 124 MB 降到 21.4 MB。浏览器重启后若缓存完整，只需重取约 18 KB 的引擎索引。启动时还要按需读取游戏数据。三页模式支持[跨重启复用资源页](docs/player-page-cache.md#城外-webgpu-冷暖复测)，本机城外重启回放的 239.68 MB 需求中仅下载了 18.02 MB。详见[本机配置和冷暖启动验证](docs/play-engine.md)。
+
+若已按[本机压缩资源包说明](docs/play-packs.md)生成 N0 包，可[分块读取压缩引擎及资源](http://127.0.0.1:8937/#balanced-engine-io3-packed)。测试中从启动到首帧合计下载 25.66 MB，重启后 52.5 KB，均不含脚本和解码器。
 
 也可试用[独立资源读取 Worker](http://127.0.0.1:8937/#io)或[同时限速](http://127.0.0.1:8937/#balanced-io)。[三页试验](http://127.0.0.1:8937/#balanced-io3)允许并行请求同一读取范围的页面，同样使用平衡档。另可选择[空闲后加速](http://127.0.0.1:8937/#balanced-recovery-io3)，使用原有 2 MiB/s 游戏资源预算。更改地址后刷新生效。参见[流量与帧率对照](docs/page-worker.md)和[90 秒 Chrome 记录](docs/page-recovery.md)。
 

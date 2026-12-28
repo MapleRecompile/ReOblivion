@@ -32,3 +32,33 @@ node --test tests/host/play_packs.test.mjs tests/host/play_wasm_stream.test.mjs
 ```
 
 测试在独立临时目录构造合成页，覆盖 Zstd 与原始页相邻读取、跨页摘要、并发首读、错误请求、文件替换及音频抢先发送。真实 N0 本机 HTTP 抽查中，目录为 34,459 字节，音效首片索引为 20,992 字节，返回的 `bytes 100-131171/16719177` 与本地对象相同区间逐字节一致。此抽查仅覆盖服务端路由，不代表整局吞吐或帧率。
+
+## 浏览器中的压缩资源与引擎
+
+仅启用 [平衡档](http://127.0.0.1:8937/#balanced-engine-io3-packed)、[省流档](http://127.0.0.1:8937/#economy-engine-io3-packed) 或 [高速档](http://127.0.0.1:8937/#fast-engine-io3-packed) 时进入这条路径。服务器若同时限速，实际流量受两端共同约束。可在相同地址使用[本地 Mod 管理器](http://127.0.0.1:8937/?mods=1#balanced-engine-io3-packed)。
+
+- [独立读取 Worker](../web/page-worker.mjs)将引擎 Range、资源目录、索引分片、Zstd 和原始页放进同一个限速会话。游戏进程保留 2,048 个解码页的 LRU，单次客体读取最多同时请求三页。编译完成后，游戏 Worker 接收已编译模块并自行实例化。
+- [资源适配器](../web/play-packed.mjs)核对整个目录与启动配置的路径、长度、摘要和 FAT 时间。按路径映射 ID，不要求文件顺序相同。播放流的索引、首读和缓存损坏后的补读均走高优先级。目录不匹配、完整 200 代替 Range、解压失败、摘要错误都会报错，不回退到整文件或原始资源页。
+- OPFS 复用[现有压缩缓存](../web/r2/page_cache.mjs)，上限 160 MiB。独立 Worker 内索引与页面缓存共 8 MiB。缓存缺失正常重取，命中仍检查解码后的页哈希。此模式与[IndexedDB 原始页缓存](player-page-cache.md)使用不同的存储空间，浏览器可能因配额驱逐缓存。注意同一设备多档位共享站点存储。
+- 游戏状态栏的资源下载量包含资源目录与索引，不包含引擎和本地命中。鼠标悬停可查看引擎、持久页和索引的复用情况。Mod 预检只在管理器展示时使用独立会话，启动后关闭。选中的 Mod 文件仍在本机读取。
+
+### Chrome 159 冷暖首帧
+
+以下三组使用 1.0.228、WebGPU、同一份 124,405,793 B 原始 Wasm。每组启动全新临时配置，重启 Chrome 后保留该组站点存储，禁用 HTTP 缓存。验收服务移除原始数据端点，按实际 Range 和清单响应核对 Worker 的计数。测量截至首个 Present，未计入静态 JS、解码器、/profile、HTTP 头等。每档单次采样，计时受本机并行负载影响。
+
+| 档位 | 冷首帧 s | 暖首帧 s | 冷启动一秒请求峰值 B | 冷启动合计 B | 暖启动合计 B |
+|---|---:|---:|---:|---:|---:|
+| [省流](../reports/tes4-1.0.228-cb6aa2fb/play-engine-economy-io3-packed-local.json) | 54.970 | 5.730 | 571,313 | 25,663,680 | 52,511 |
+| [平衡](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-packed-local.json) | 17.226 | 5.655 | 2,022,962 | 25,663,680 | 52,511 |
+| [高速](../reports/tes4-1.0.228-cb6aa2fb/play-engine-fast-io3-packed-local.json) | 11.599 | 7.053 | 3,636,194 | 25,663,680 | 52,511 |
+
+冷启动只用到 71,091 个逻辑页中的 203 页。交给游戏的 13,201,746 B 对应 4,033,366 B 数据、199,014 B 索引和 34,459 B 目录。与[原始页实验](play-engine.md)比，含目录的游戏页下载量减少 67.68%，连同压缩引擎后总量减少约 25.8%。这组资源包含可压缩的菜单和启动数据，许多归档已经压缩，不能把该比例套用到全程。
+
+暖启动时个人设置已存在，202 页及 11 片索引全命中。还需取回 34,459 B 目录和 18,052 B 引擎索引。两次都没有请求完整资源包。另在实际 Node 试玩服务上用客户端和服务端双平衡档复测，包含首次动态引擎打包、浏览器进程启动和状态上报，冷暖分别约 18.05 和 5.88 秒，流量一致。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.pack.assets --image "$REOBLIVION_IMAGE" --output build/packs-v1
+.venv/bin/python -m tools.accept_play_engine --pace balanced --io-window --packs build/packs-v1 \
+  --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
