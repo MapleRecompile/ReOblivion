@@ -1,4 +1,4 @@
-"""Select one-block probes for new and regenerated entries of a spike trial."""
+"""Select one-block and bounded two-block probes for new and regenerated entries of a spike trial."""
 import argparse
 from collections import defaultdict
 import hashlib
@@ -50,14 +50,40 @@ def inventory(source,hot,added):
     return dict(added=sorted(set(added)-excluded),existing=sorted(old-excluded),excluded=sorted(excluded))
 
 
-def select(path,minimum,stack=False):
+def direct_edges(rows,added,existing):
+    # A first probe can mutate memory outside scratch. Even if its branch
+    # changes when replayed, all possible destinations must be in scope.
+    allowed=(set(added)|set(existing))-{COPY}
+    new=set(added)
+    edges=[]
+    for pc in sorted(allowed):
+        row=rows[pc]
+        arity={'jump':1,'fallthrough':1,'branch':2}.get(row['exit'])
+        if arity is None or len(row['targets'])!=arity:
+            continue
+        targets=sorted({int(t,16)+0x400000 for t in row['targets']})
+        if all(t in allowed and pc>>9==t>>9 and (pc in new or t in new) for t in targets):
+            edges.append([pc,*targets])
+    return edges
+
+
+def select(path,minimum,stack=False,two=False):
     source=ROOT/'generated/post'
     report=json.loads(path.read_bytes())
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     # Training always used the store driver, even for the later stack baseline.
     hot,added,_=plan(source,report,pins['pair-store-single'],minimum)
     base=pins['stack-single' if stack else 'pair-store-single']
-    return dict(baseline=base,minimum=minimum,**inventory(source,hot,added))
+    result=dict(baseline=base,minimum=minimum,**inventory(source,hot,added))
+    if two:
+        new,old=result['added'],result['existing']
+        # Pin the original 559 + 182 one-block inventory, including the
+        # new/old split. Other thresholds remain available for single steps.
+        encoded=json.dumps([new,old],separators=(',',':')).encode()
+        require(hashlib.sha256(encoded).hexdigest()=='fd6c17295649fc4a9f5777060a025e738f01f672ab0a2c005acec639ae771698',
+                'two-block probes require the measured 741 entries (minimum 8)')
+        result['edges']=direct_edges(graph(source,set(new+old)),new,old)
+    return result
 
 
 if __name__=='__main__':
@@ -65,5 +91,6 @@ if __name__=='__main__':
     cli.add_argument('report',type=Path)
     cli.add_argument('--minimum',type=int,default=8)
     cli.add_argument('--stack',action='store_true',help='use the standalone stack module as baseline')
+    cli.add_argument('--two',action='store_true',help='also check new direct in-zone edges after single steps')
     args=cli.parse_args()
-    print(json.dumps(select(args.report,args.minimum,args.stack)))
+    print(json.dumps(select(args.report,args.minimum,args.stack,args.two)))

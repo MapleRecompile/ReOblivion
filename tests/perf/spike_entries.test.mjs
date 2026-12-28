@@ -60,3 +60,43 @@ test('bounded copy checks both directions, all alignments and the ninth word',()
     assert.throws(()=>verifyCopy(read,regs,base,k));
   }
 });
+
+function branch(hash,{escape=false,trap=false,wrongLast=false}={}) {
+  const m=mock(hash),log=[];
+  const src=input.added[0],dst=input.existing[0];
+  let pc,n;
+  const run=budget=>{
+    n=budget;
+    log.push([pc,n]);
+    if(n===2 && trap) throw new WebAssembly.RuntimeError('second block fault');
+    return 0;
+  };
+  Object.assign(m.w,{enter:p=>{pc=p;},last:()=>n===2&&!wrongLast?dst:pc,
+    pc:()=>pc===src && n===1 && !escape?dst:0xdeadbeef,
+    [hash==='base'?'run':'run_prefix']:run});
+  return {...m,log};
+}
+const edgeInput={...input,edges:[[input.added[0],input.existing[0]]]};
+
+test('two-block probes require a fresh successful single step for every seed',()=>{
+  const a=branch('base'),b=branch('trial');
+  const {two}=compare(edgeInput,a,b);
+  assert.deepEqual(two,{sources:1,edges:1,covered:1,complete:8,traps:0,other:0,skipped:0});
+  assert.deepEqual(a.log,b.log);
+  for(let i=0;i<8;i++) assert.deepEqual(a.log.slice(16+2*i,18+2*i),[[0x401010,1],[0x401010,2]]);
+});
+
+test('stop before a second step on an unexpected PC or unapproved edge',()=>{
+  const a=branch('base',{escape:true}),b=branch('trial',{escape:true});
+  assert.throws(()=>compare(edgeInput,a,b),/unexpected target/);
+  assert.ok(a.log.every(([,n])=>n===1));
+  for(const pc of [0x401030,0x402010,0x72f872]) {
+    const input={...edgeInput,edges:[[0x401010,pc]]};
+    assert.throws(()=>compare(input,branch('base'),branch('trial')));
+  }
+});
+
+test('second-block traps and last-PC differences fail comparisons',()=>{
+  assert.throws(()=>compare(edgeInput,branch('base'),branch('trial',{trap:true})),/budget 2 mismatch: reason/);
+  assert.throws(()=>compare(edgeInput,branch('base'),branch('trial',{wrongLast:true})),/budget 2 mismatch: last/);
+});

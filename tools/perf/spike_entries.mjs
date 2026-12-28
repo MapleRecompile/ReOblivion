@@ -1,5 +1,5 @@
-// Compare independently loaded baseline and paired or standalone builds, never following
-// the next guest PC. The selected PCs come from tools.perf.spike_entries.
+// Compare independently loaded baseline and paired or standalone builds, optionally
+// replaying known direct intra-zone edges. The selected PCs come from tools.perf.spike_entries.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
@@ -29,7 +29,7 @@ function probe(w,run) {
   const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
   const regs=new Uint32Array(cpu.buffer,cpu.byteOffset,16);
   const scratch=new Uint32Array(cpu.buffer,w.guest()+base-4096,3072);
-  return (pc,k)=>{
+  return (pc,k,budget=1)=>{
     w.enter(pc);
     scratch.fill(k&1?base:0);
     regs.fill(base,0,8);
@@ -43,7 +43,7 @@ function probe(w,run) {
       regs[15]=k&1;
     }
     let reason;
-    try { reason=run(1); }
+    try { reason=run(budget); }
     catch(error) {
       if(!(error instanceof WebAssembly.RuntimeError)) throw error;
       reason=error.message;
@@ -59,15 +59,20 @@ function probe(w,run) {
   };
 }
 
+function paired(pc,k,budget,baseline,trial) {
+  const ref=baseline(pc,k,budget),actual=trial(pc,k,budget);
+  for(const field of Object.keys(ref))
+    assert.deepEqual(actual[field],ref[field],`0x${pc.toString(16)} seed ${k} budget ${budget} mismatch: ${field}`);
+  return ref;
+}
+
 function check(pcs,baseline,trial) {
   let complete=0,traps=0,other=0;
   const uncovered=[];
   for(const pc of pcs) {
     let covered=false;
     for(let k=0;k<8;k++) {
-      const ref=baseline(pc,k),actual=trial(pc,k);
-      for(const field of Object.keys(ref))
-        assert.deepEqual(actual[field],ref[field],`0x${pc.toString(16)} seed ${k} mismatch: ${field}`);
+      const ref=paired(pc,k,1,baseline,trial);
       if(typeof ref.reason==='string') traps++;
       else if(ref.reason===0 && ref.last===pc) { complete++; covered=true; }
       else other++;
@@ -75,6 +80,35 @@ function check(pcs,baseline,trial) {
     if(!covered) uncovered.push(pc);
   }
   return {entries:pcs.length,covered:pcs.length-uncovered.length,complete,traps,other,uncovered};
+}
+
+function twoBlocks(input,result,baseline,trial) {
+  const added=new Set(input.added),allowed=new Set([...input.added,...input.existing]);
+  allowed.delete(copy);
+  const uncovered=new Set([...result.added.uncovered,...result.existing.uncovered]);
+  const sources=new Set(),seen=new Set();
+  let complete=0,traps=0,other=0,skipped=0,edges=0;
+  for(const [pc,...targets] of input.edges) {
+    assert.ok(allowed.has(pc) && !sources.has(pc) && targets.length>0 && targets.length<=2);
+    sources.add(pc);
+    assert.ok(targets.every(t=>allowed.has(t) && pc>>>9===t>>>9 && (added.has(pc)||added.has(t))));
+    edges+=targets.length;
+    if([pc,...targets].some(t=>uncovered.has(t))) { skipped+=8; continue; }
+    for(let k=0;k<8;k++) {
+      const first=paired(pc,k,1,baseline,trial);
+      if(first.reason!==0 || first.last!==pc || first.stop!==0) { skipped++; continue; }
+      assert.ok(targets.includes(first.pc),`unexpected target at 0x${pc.toString(16)} seed ${k}`);
+      const ref=paired(pc,k,2,baseline,trial);
+      if(typeof ref.reason==='string') traps++;
+      else if(ref.reason===0) {
+        assert.equal(ref.last,first.pc,`replay changed edge at 0x${pc.toString(16)} seed ${k}`);
+        seen.add(pc+':'+first.pc);
+        complete++;
+      } else other++;
+    }
+  }
+  assert.ok(complete,'no two-block probes completed');
+  return {sources:sources.size,edges,covered:seen.size,complete,traps,other,skipped};
 }
 
 export function compare(input,base,candidate) {
@@ -93,6 +127,7 @@ export function compare(input,base,candidate) {
     boundedCopies:added.includes(copy)||existing.includes(copy)?8:0,
     added:check(added,baseline,trial),existing:check(existing,baseline,trial)};
   assert.ok(result.added.covered,'no selected PC reached its budget exit');
+  if(input.edges) result.two=twoBlocks(input,result,baseline,trial);
   return result;
 }
 

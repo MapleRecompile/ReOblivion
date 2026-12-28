@@ -47,3 +47,14 @@ class SpikeEntries(unittest.TestCase):
             shard.write_text('changed')
             with self.assertRaisesRegex(ValueError,'stale'):
                 inventory(src,(old,),(safe,))
+
+    def test_direct_edges_require_all_possible_destinations(self):
+        a,b,c,d,e,f,g,h,i=range(0x401010,0x4010a0,16)
+        def row(kind,*targets):
+            return dict(exit=kind,targets=[hex(pc-0x400000) for pc in targets])
+        rows={a:row('branch',b,c),b:row('jump',a),c:row('jump',b),
+              d:row('branch',a,0x401180),e:row('indirect-call',a),
+              f:row('switch',b,c),g:row('jump',0x402010),h:row('fallthrough',a),
+              i:row('return'),0x402010:row('jump',g),COPY-2:row('jump',COPY)}
+        self.assertEqual(spike_entries.direct_edges(rows,[a,d,e,f,g,h,i,COPY-2],[b,c,0x402010,COPY]),
+                         [[a,b,c],[b,a],[h,a]])
