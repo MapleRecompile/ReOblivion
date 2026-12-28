@@ -1,9 +1,11 @@
 """Export bounded call paths for the independent cross-zone differential."""
+import argparse
 import hashlib
 import json
 
 from tools.analyze.pe import ROOT, require
 from tools.perf.arena_entries import select as inventory
+from tools.perf.call_coverage import compact_edges
 from tools.perf.tail_entries import FIXED
 from tools.perf.zone_calls import select, SAMPLE, DIGEST, graph, sha
 
@@ -15,31 +17,38 @@ BOUNDED={**FIXED,
 }
 
 
-def paths():
+def paths(compact=False):
     inv=inventory()
     source=ROOT/'generated/post'
     rows=graph(source,set(inv['added']+inv['excluded']))
     require(sha(SAMPLE)==DIGEST,'changed call samples')
-    edges=select(rows,json.loads(SAMPLE.read_bytes())['ordinary']['counts'])
+    report=json.loads(SAMPLE.read_bytes())
+    edges=compact_edges(rows,report) if compact else select(rows,report['ordinary']['counts'])
     checked=set()
     result=[]
     for p,t,k,exits,_,_ in edges:
         todo=[t]
         seen=set()
+        nested=[]
         while todo:
             pc=todo.pop()
             if pc in seen:
                 continue
             seen.add(pc)
-            if rows[pc]['exit'] in ('branch','jump','fallthrough'):
+            if rows[pc]['exit'].endswith('call'):
+                nested.append(pc)
+            elif rows[pc]['exit'] in ('branch','jump','fallthrough'):
                 for x in rows[pc]['targets']:
                     addr=int(x,16)+0x400000
                     if addr in rows and addr>>9==t>>9:
                         todo.append(addr)
-        require(len(seen)<=8 and set(exits)<=seen,'unexpected callee')
+        require(len(seen)<=(9 if compact else 8) and (compact or not nested) and
+                set(exits)=={x for x in seen if rows[x]['exit']=='return'},'unexpected callee')
         checked.update(seen|{p,k})
-        result.append([p,t,k,exits,sorted(seen)])
-    require(len(result)==32 and checked.intersection(inv['excluded'])==BOUNDED.keys(),'unknown REP')
+        result.append([p,t,k,exits,sorted(seen)]+([sorted(nested)] if compact else []))
+    require(len(result)==(70 if compact else 32),'changed paths')
+    rep=checked.intersection(inv['excluded'])
+    require(rep==BOUNDED.keys(),f'unknown REP {sorted(map(hex,rep))}')
     for pc,digest in BOUNDED.items():
         r=rows[pc]
         lines=(source/r['unit']).read_text().splitlines()
@@ -50,4 +59,6 @@ def paths():
 
 
 if __name__=='__main__':
-    print(json.dumps(paths()))
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--compact',action='store_true')
+    print(json.dumps(paths(cli.parse_args().compact)))

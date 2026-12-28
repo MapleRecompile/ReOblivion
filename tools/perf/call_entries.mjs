@@ -9,18 +9,24 @@ import {load} from './trial_wasm.mjs';
 import pins from './dispatch_builds.json' with {type:'json'};
 
 const paths=JSON.parse(readFileSync(0,'utf8'));
-const base=await load(process.argv[2]),trial=await load(process.argv[3]);
+const args=process.argv.slice(2);
+const compact=args.includes('--compact') || paths.length===70;
+const modules=args.filter(a=>a!=='--compact');
+assert.equal(modules.length,2);
+assert.equal(paths.length,compact?70:32);
+const base=await load(modules[0]),trial=await load(modules[1]);
 assert.equal(base.hash,pins['stack-single']);
-const paired=[
+const paired=compact ? trial.hash==='f5ae00b5098eaedc64945db582e568e0195a1f67752d2a77e8552a3b74be98c8' : [
   '58554b5a4586e962f8942ea20ffe8d39148709e3b93be794ae6c1c292658714b',
   '9d4591e886c2e4db84ee8bf609607c46fa3dd64dcb7799bc96b7dbb11dcc204d'
 ].includes(trial.hash);
+if (compact) assert.ok(paired);
 if (!paired) assert.ok([
   '42f20263fb164ebb2e3ebd338149d8c9e1889471dc381890fd05af3b58528675',
   'a6482269d25771bc5a7360e134ee7bc9af6b6823561fd942b2c8be1b930d3333'
 ].includes(trial.hash));
 assert.equal(typeof trial.w.run_prefix,paired?'function':'undefined');
-assert.equal(paths.length,32);
+
 function runner(w,run) {
   const step=probe(w,run);
   const prefix=new Uint8Array(w.memory.buffer,w.guest()-64,4160);
@@ -28,11 +34,11 @@ function runner(w,run) {
   return (pc,k,n)=>compare(pc,[k,n]);
 }
 const ref=runner(base.w,base.w.run),test=runner(trial.w,paired?trial.w.run_prefix:trial.w.run);
-let checks=0,traps=0,calls=0,returns=0,continued=0;
+let checks=0,traps=0,calls=0,returns=0,continued=0,nestedStops=0;
 const hits=new Set(),resumed=new Set(),errors=[];
-for (const [pc,target,next,exits,seen] of paths) for (let k=0;k<8;k++) {
+for (const [pc,target,next,exits,seen,nested=[]] of paths) for (let k=0;k<8;k++) {
   let resume=false;
-  for (let n=1;n<=10;n++) {
+  for (let n=1;n<=(compact?11:10);n++) {
     const expected=ref(pc,k,n);
     const actual=test(pc,k,n);
     const fields=Object.keys(expected).filter(key=>!isDeepStrictEqual(expected[key],actual[key]));
@@ -52,13 +58,18 @@ for (const [pc,target,next,exits,seen] of paths) for (let k=0;k<8;k++) {
       calls++;
       hits.add(pc);
     }
-    if(exits.includes(expected.last) && expected.pc===next) {
+    if (nested.includes(expected.last)) {
+      nestedStops++;
+      break;
+    }
+    if (exits.includes(expected.last)) {
+      if (expected.pc!==next) break;
       resume=true;
       returns++;
     } else if (!seen.includes(expected.pc)) break;
   }
 }
-console.log({checks,traps,calls,returns,continued,callers:hits.size,resumed:resumed.size});
+console.log({checks,traps,calls,returns,continued,callers:hits.size,resumed:resumed.size,...(compact?{nestedStops}:{})});
 assert.deepEqual(errors,[]);
-assert.deepEqual([checks,traps,calls,returns,continued,hits.size,resumed.size],
-  [934,4,256,178,174,32,24]);
+assert.deepEqual([checks,traps,calls,returns,continued,hits.size,resumed.size,nestedStops],
+  compact?[2284,4,560,400,396,70,61,72]:[934,4,256,178,174,32,24,0]);
