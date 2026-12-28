@@ -84,15 +84,35 @@ def spell_effect(audio,n,warning):
     i,play=matches[0]
     following=iter(e for e in audio[i+1:] if e['id']==play['id'])
     stop=next(following,None)
+    require(play['offset']==0 and play['rate']==44100 and play['channels']==1 and play['bits']==16 and
+            not play['loop'] and number(play['active'])==0x224fe and play['peak']==31270,
+            'invalid camp spell signature')
+    if play['volume']<=-10000:
+        # An initially muted buffer is not evidence of audible spell playback.
+        require(stop and stop['type']=='ended' and stop['remainingFrames']==0 and
+                stop['n']>play['n'],'unfinished initially muted spell')
+        return dict(n=play['n'],frames=0x22c72,mutedAtStart=True,endedAt=stop['n'],naturalEnd=True)
     if stop and stop['type']=='stop' and stop.get('remainingFrames'):
         release=next(following,None)
+        pause={}
+        if release and release['type']=='play':
+            offset=0x22c72-number(stop['remainingFrames'])
+            require(warning and abs(stop['n']-warning['opened'])<=1 and
+                    abs(release['n']-warning['closed'])<=1 and play['n']<stop['n']<release['n'] and
+                    0<offset<0x22c72 and number(release['offset'])==offset and release['volume']>-10000 and
+                    all(play[k]==release[k] for k in ('frames','active','peak','rate','channels','bits','loop')),
+                    'invalid camp spell resume')
+            pause=dict(pausedAt=stop['n'],resumedAt=release['n'],resumeOffset=offset)
+            stop=next(following,None)
+            if not stop or stop['type']!='stop':
+                return trap_effect(audio,n,(0x22c72,0x224fe,31270),warning)
+            release=next(following,None)
         if release and release['type']=='dispose':
             left=number(stop['remainingFrames'])
-            require(play['offset']==0 and play['rate']==44100 and play['channels']==1 and play['bits']==16 and
-                    not play['loop'] and play['volume']>-10000 and number(play['active'])==0x224fe and
-                    play['peak']==31270 and 0<left<0x22c72 and play['n']<stop['n']==release['n'] and
+            require(0<left<0x22c72-pause.get('resumeOffset',0) and
+                    pause.get('resumedAt',play['n'])<stop['n']==release['n'] and
                     release['remainingFrames']==0,'invalid guest spell stop')
-            return dict(n=play['n'],frames=0x22c72,guestStop=stop['n'],remainingFrames=left,naturalEnd=False)
+            return dict(n=play['n'],frames=0x22c72,guestStop=stop['n'],remainingFrames=left,naturalEnd=False,**pause)
     return trap_effect(audio,n,(0x22c72,0x224fe,31270),warning)
 
 
@@ -171,7 +191,7 @@ def combat(leg,audio):
         effect=spell_effect(audio,n,warning(n))
         if effect:
             sounds.append(effect)
-    require(sounds,'no camp spell audio')
+    require(any(not s.get('mutedAtStart') for s in sounds),'no camp spell audio')
     fallen=[]
     for i,ref in enumerate(GOBLINS):
         states=[r['dead'][i] for r in rows]

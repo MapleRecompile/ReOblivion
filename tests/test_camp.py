@@ -21,6 +21,18 @@ class Camp(unittest.TestCase):
         with self.assertRaises(ValueError):
             spell_effect([audio[0],audio[2]],108,None)
 
+    def test_camp_spell_cancel_after_exact_notice_resume(self):
+        notice=dict(opened=120,closed=180)
+        resume=dict(play(180),offset=2000)
+        events=[play(100),dict(type='stop',id=1,n=120,remainingFrames=140450),resume,
+                dict(type='stop',id=1,n=190,remainingFrames=121111),
+                dict(type='dispose',id=1,n=190,remainingFrames=0)]
+        result=spell_effect(events,100,notice)
+        self.assertEqual((result['resumeOffset'],result['guestStop']),(2000,190))
+        for field,value in [('offset',2001),('peak',9),('n',183),('id',2),('volume',-10000)]:
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                spell_effect(events[:2]+[dict(resume,**{field:value})]+events[3:],100,notice)
+
     def test_upper_camp_requires_each_engagement_kill_and_matching_sound(self):
         changes=[]
         audio=[play(120),dict(n=168,type='ended',id=1,remainingFrames=0)]
@@ -33,6 +45,10 @@ class Camp(unittest.TestCase):
         leg=dict(changes=changes,notices=[],castPolls=3,casts=[dict(n=120,id=0x3b543,range=300)],
                  attacks=[dict(n=190,id=0x3b52f,range=110),dict(n=230,id=0x3b52e,range=130)])
         self.assertEqual(combat(leg,audio)['killDelta'],3)
+        muted=[dict(audio[0],volume=-10000),*audio[1:]]
+        self.assertTrue(spell_effect(muted,120,None)['mutedAtStart'])
+        with self.assertRaisesRegex(ValueError,'no camp spell audio'):
+            combat(leg,muted)
         for obj,field,value in [(changes[-1],'kills',18),(changes[-1],'dead',[2,2,1,0]),
                                 (audio[-2],'peak',42),(leg['attacks'][0],'id',0x3b541),
                                 (leg,'castPolls',0),(changes[2],'playerState',1)]:
