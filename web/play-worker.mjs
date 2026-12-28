@@ -17,10 +17,10 @@ const yieldTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTim
 async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine) {
   const {files,layout,imports,assetVersion,modManager}=await fetch('/profile').then(r=>r.json());
   if (modManager) postMessage({modManager:true});
-  const source=engine?
+  const source=ioWorker?
+    (await import('./worker-assets.mjs')).workerAssets(files,assetVersion,pace,2048,undefined,ioWindow,engine):
+    engine?
     (await import('./play-engine.mjs')).engineAssets(files,assetVersion,pace):
-    ioWorker?
-    (await import('./worker-assets.mjs')).workerAssets(files,assetVersion,pace,2048,undefined,ioWindow):
     pace?
     (await import('./play-pacing.mjs')).pacedAssets(files,fetch,2048,assetVersion,{profile:pace}):
     assets(files,fetch,2048,assetVersion);
@@ -45,10 +45,7 @@ async function play(canvas,graphics,device,mods,source,layout,imports) {
   status('正在载入 Wasm');
   let wasmSha256,instance;
   if (source.loadEngine) {
-    let last=0;
     ({instance,wasmSha256}=await source.loadEngine((bytes,total)=>{
-      if (bytes-last<1048576 && bytes!==total) return;
-      last=bytes;
       status('正在载入 Wasm · 已接收 '+(bytes/1048576).toFixed(1)+' MiB · 压缩总量 '+(total/1048576).toFixed(1)+' MiB');
     }));
   } else {

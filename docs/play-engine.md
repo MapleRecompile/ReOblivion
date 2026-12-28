@@ -8,7 +8,7 @@
 
 - 服务端需要含 `zstdCompress` 的 Node，实测 v25.6.0。首次请求 `/stream/release.json` 时才从已核对构建的文件句柄打包，无需手动建包。全程仅保留当前版本的压缩快照和打包过程中的有限缓冲。每次新会话重新核对当前构建。构建切换后旧摘要的未完成请求可能收到 409，刷新即可按新版本继续。
 - 浏览器优先使用原生 Zstd，缺少时按[已有解码器约定](browser-assets.md)读取两个锁定 SHA-256 的本地文件。可设置 `REOBLIVION_ZSTD_DIR`。未设置时依次在同级 `retro-gaming-site/remaple/client`、`Battlefield2_Recompile/build/m1/site/client` 查找。缺失或摘要不同会停止加载。增量 SHA-256 沿用本机 Mod 管理器的 `tools/pack/worker/node_modules/@noble/hashes`。
-- [客户端](../web/play-engine.mjs)给同一局的 512 B 发布描述、引擎索引、压缩 Range 和基础游戏页共用一个调度器。完整 200 回包、错误长度、错误范围及摘要不符都会终止，不会自动切到整文件。文件系统的用户 Mod、本地存档、启动页、JS、解码器、`/profile`、日志和 Mod 管理器启动前的预检不计入这份浏览器预算。该模式在游戏 Worker 里读取，不叠加独立 I/O Worker。
+- [客户端](../web/play-engine.mjs)给同一局的 512 B 发布描述、引擎索引、压缩 Range 和基础游戏页共用一个调度器。完整 200 回包、错误长度、错误范围及摘要不符都会终止，不会自动切到整文件。文件系统的用户 Mod、本地存档、启动页、JS、解码器、`/profile`、日志和 Mod 管理器启动前的预检不计入这份浏览器预算。以 `-engine` 结尾时在游戏 Worker 内读取。加上 `-io3` 可选用独立读取 Worker。
 - 开多个标签会有多个浏览器预算。可用 `node tools/play.mjs 8937 balanced` 另开[同一进程共享的响应限速](play-wasm-stream.md)，涵盖压缩引擎、解码器、整文件 Wasm 和资源页。请求预算只保证发起节奏，实际到达量还受 RTT 与网络缓冲影响。
 - [本地打包器](../tools/play_engine.mjs)使用 [N2 引擎格式](engine-stream.md)，每 1 MiB 原始数据独立压缩，按不超过 16 MiB 组对象。平衡和高速每次 Range 最多 128 KiB，省流最多 64 KiB。编译前逐块核对传输及原始摘要，实例化前核对整模块。OPFS 在专用目录缓存已验证的编码块，重新启动时只取缺失或损坏块。存储不可用或配额不足时仍能启动。这里是本机试玩接入，尚未部署到 R2。
 
@@ -39,4 +39,19 @@ node tools/perf/play_engine.mjs balanced
 
 ```sh
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_play_engine --pace balanced --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
+
+## 独立读取与三页窗口
+
+[平衡档与独立读取](http://127.0.0.1:8937/#balanced-engine-io3)也可改成 `#economy-engine-io3` 和 `#fast-engine-io3`。这条路径沿用同一份引擎包。已有 `#balanced-io3` 和 `#balanced-recovery-io3` 仍可单独用于资源页。
+
+[读取 Worker](../web/page-worker.mjs)从第一份发布描述到后续游戏资源页均复用同一调度器。它读取 OPFS、校验、解压并流式编译，整模块摘要一致后通过结构化克隆传递一次 WebAssembly.Module 和引擎统计。游戏 Worker 负责实例化，继续持有唯一的资源页 LRU。两边都不拼装第二份完整 Wasm 文件。编译进度约每接收 1 MiB 汇报一次。
+
+每次读取仅对已请求的缺页同时排队，最多三页。可转移缓冲只传给游戏 Worker 一次。资源请求数不含编译和进度消息，综合限速统计包含引擎和资源。关闭挂载、Worker 故障或编译失败时会同时拒绝尚未完成的编译交接和页请求。单页读取错误仍可重试。跨 Worker 传递已编译模块失败时直接报告错误，避免重复下载和编译。
+
+[独立读取 Chrome 结果](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-local.json)和前一组使用相同的首帧、冷暖与资源页缓存条件。对每个传输计数和滚动带宽上限做检查。首帧时间受系统负载影响，无法据此判断长时间游戏帧率。
+
+```sh
+node --test tests/host/engine_worker.test.mjs tests/host/worker_assets.test.mjs
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_play_engine --pace balanced --io-window --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```

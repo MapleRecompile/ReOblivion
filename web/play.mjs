@@ -4,8 +4,8 @@ import {musicOutput} from './music.mjs';
 
 const $=selector=>document.querySelector(selector),canvas=$('canvas'),loading=$('#loading');
 const mode=/^#(?:(economy|balanced(?:-recovery)?|fast)(?:-(io3?))?|(io3?))$/.exec(location.hash);
-const engine=/^#(economy|balanced|fast)-engine$/.exec(location.hash);
-const pace=engine?.[1]??mode?.[1],io=mode?.[2]??mode?.[3];
+const engine=/^#(economy|balanced|fast)-engine(?:-(io3))?$/.exec(location.hash);
+const pace=engine?.[1]??mode?.[1],io=engine?.[2]??mode?.[2]??mode?.[3];
 const ioWorker=!!io,ioWindow=io==='io3'?3:1;
 const suffix=mode||engine?location.hash:'';
 if (suffix) $('#manage').href+=suffix;

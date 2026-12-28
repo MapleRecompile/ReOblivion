@@ -1,10 +1,12 @@
 import {assets} from './play-assets.mjs';
 
-// The engine owns cache hits and coalesces misses. Only a 64 KiB miss
-// crosses the boundary, using a transferred buffer instead of a clone.
+// The game owns cache hits and coalesces misses. Keep the one-time engine
+// handoff independent of the 64 KiB page IDs, buffers and counters.
 export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
-    new Worker(new URL('./page-worker.mjs',import.meta.url),{type:'module',name:'ReOblivion pages'}),windowPages=1) {
+    new Worker(new URL('./page-worker.mjs',import.meta.url),{type:'module',name:'ReOblivion pages'}),
+    windowPages=1,engine=false) {
   const pending=new Map();
+  let loading,summary,started=false;
   let serial=0,peak=0,pace,failed,responses=0,transferred=0,errors=0,cancelled=0;
   const reader={
     windowPages,
@@ -18,7 +20,8 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
         catch (e) {stop(e);}
       });
     },
-    stats:()=>pace
+    // The engine summary never changes. Send it once with the module.
+    stats:()=>summary?{...pace,engine:summary}:pace
   };
   const source=assets(files,fetch,capacity,version,reader);
   const worker=spawn();
@@ -28,12 +31,29 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     if (aborted) cancelled+=pending.size;
     else errors+=pending.size;
     worker.terminate();
+    loading?.reject(error);
+    loading=undefined;
     for (const row of pending.values()) row.reject(error);
     pending.clear();
   }
   worker.onerror=event=>stop(Error(event.message||'page worker failed'));
   worker.onmessageerror=()=>stop(Error('invalid page worker message'));
   worker.onmessage=({data})=>{
+    if (data?.id===0 && loading) {
+      if (data.error) return stop(Error(data.error));
+      if (data.received!==undefined) {
+        try {loading.progress?.(data.received,data.total);}
+        catch (error) {stop(error);}
+        return;
+      }
+      if (!(data.module instanceof WebAssembly.Module) || !/^[a-f0-9]{64}$/.test(data.wasmSha256))
+        return stop(Error('invalid compiled engine'));
+      pace=data.pace;
+      summary=data.engine;
+      loading.resolve(data);
+      loading=undefined;
+      return;
+    }
     const job=pending.get(data?.id);
     if (!job) return stop(Error(data?.error||'unexpected page worker response'));
     pending.delete(data.id);
@@ -46,7 +66,20 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     responses++;
     job.resolve(data.page);
   };
-  try {worker.postMessage({init:true,profile,version});}
+  async function loadEngine(progress) {
+    if (failed) throw failed;
+    if (started) throw Error('engine already requested');
+    started=true;
+    const {module,wasmSha256}=await new Promise((resolve,reject)=>{
+      loading={resolve,reject,progress};
+      try {worker.postMessage({id:0});}
+      catch (error) {stop(error);}
+    });
+    if (failed) throw failed;
+    return {instance:await WebAssembly.instantiate(module,{}),wasmSha256};
+  }
+  if (engine) source.loadEngine=loadEngine;
+  try {worker.postMessage({init:true,profile,version,engine});}
   catch (e) {stop(e);throw e;}
   return {...source,close:()=>stop(Error('page worker closed'),true),stats:()=>({...source.stats(),
     ioWorker:{requests:serial,responses,transferred,errors,cancelled,pending:pending.size,peak}})};
