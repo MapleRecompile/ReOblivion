@@ -12,6 +12,7 @@ const imports=JSON.parse(await readFile('profiles/tes4-1.0.228-cb6aa2fb/imports.
 const module=await WebAssembly.compile(await readFile(resolve(build,'oblivion.wasm')));
 const lock=0x19000000,counter=lock+32,ret=0x6d22f1;
 const calls=48000,groups=7;
+const locks=process.argv.includes('--locks');
 const walk=process.argv.includes('--walk-mix')?
   JSON.parse(await readFile('reports/tes4-1.0.228-cb6aa2fb/walk-import-runs.json')):null;
 async function prepare(dir) {
@@ -49,6 +50,38 @@ async function prepare(dir) {
   const tls=[frame('GetLastError',123),frame('TlsGetValue',99,0),frame('SetLastError',0,123)];
   const generic=[frame('InterlockedExchange',0,counter,42),frame('InterlockedExchange',42,counter,0)];
   const cases={mixed,refs,other,tls,generic};
+  const addresses=[];
+  if (locks) {
+    // Stress repeated addresses, rotation, and nested releases separately.
+    function pair(p) {
+      addresses.push(p);
+      const init=frame('InitializeCriticalSection',1,p);
+      invoke(init);
+      expected[init.symbol]++;
+      return [frame('EnterCriticalSection',1,p),frame('LeaveCriticalSection',0,p)];
+    }
+    const nested=rows=>[...rows.map(row=>row[0]),...rows.toReversed().map(row=>row[1])];
+    const pairs=Array.from({length:160},(_,i)=>pair(i?0x19200000+i*24:0xad5b00));
+    cases.repeat=pairs[0];
+    cases.rotate=pairs.flat();
+    cases.nested=nested(pairs);
+    // Approximate the peak import mix. 128/216 lock pairs target the
+    // observed lookup lock. Other addresses and call order are synthetic.
+    const peak=[];
+    for (let i=0;i<216;i++) {
+      const j=(i*67)%216;
+      const pair=pairs[j<128?0:j-127];
+      peak.push(pair[0]);
+      if (i%11===0) peak.push(other[1]);
+      peak.push(pair[1]);
+      if (i%16===0) peak.push(...refs);
+    }
+    cases.peak=peak;
+    // Addresses one page apart share the same low twelve bits.
+    cases.pages=nested(Array.from({length:160},(_,i)=>pair(0x19300000+i*4096)));
+    // Exercise a deliberately adversarial layout for the 509-slot cache.
+    cases.collision=nested(Array.from({length:160},(_,i)=>pair(0x19400000+i*509*4)));
+  }
   const words=new Map();
   if (walk) for (const name of ['steady','first']) {
     // Round counts to balanced pairs/triples and shuffle groups, not guest
@@ -92,13 +125,21 @@ async function prepare(dir) {
     if (walk) for (const [p,value] of words) assert.equal(rt.view.getUint32(p,true),value);
     assert.equal(rt.view.getUint32(lock+4,true),0xffffffff);
     assert.equal(rt.view.getUint32(rt.locals.teb(1)+0x34,true),123);
+    if (locks) for (const p of addresses) {
+      assert.equal(rt.view.getUint32(p+4,true),0xffffffff);
+      assert.equal(rt.view.getUint32(p+8,true),0);
+      assert.equal(rt.view.getUint32(p+12,true),0);
+    }
     return [(user+system)/1000,wall];
   };
 }
 const order=reverse?[1,0]:[0,1],runs=[],results={};
 for (const i of order) runs[i]=await prepare(i?candidate:base);
 const median=a=>a.sort((a,b)=>a-b)[a.length>>1];
-for (const key of ['mixed','refs','other','tls','generic',...(walk?['steady','first']:[])]) {
+const families=['mixed','refs','other','tls','generic'];
+if (walk) families.push('steady','first');
+if (locks) families.push('repeat','rotate','nested','peak','pages','collision');
+for (const key of families) {
   const samples=[];
   for (let r=-2;r<groups;r++) {
     const sum=[[0,0],[0,0]];

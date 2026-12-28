@@ -18,10 +18,20 @@ export function criticalSections(guest) {
     if (!thread || thread!==(thread>>>0)) throw Error('critical section caller');
     if (p!==(p>>>0) || p<65536 || p%4 || p+24>guest.length) throw RangeError('critical section address');
   }
+  // Keep references to the same records used by the scheduler. Check the
+  // full address even on a hit; collisions always go through the map.
+  // A prime count spreads both contiguous 24-byte records and locks at
+  // identical offsets on separate guest pages.
+  const slots=509,cache=new Array(slots).fill(null);
   function change(p,thread,leave,probe=false) {
     check(p,thread);
-    const r=records.get(p);
-    if (!r) throw Error('unknown critical section');
+    const slot=p%slots;
+    let r=cache[slot];
+    if (r?.p!==p) {
+      r=records.get(p);
+      if (!r) throw Error('unknown critical section');
+      cache[slot]=r;
+    }
     if (leave) {
       if (r.owner!==thread) throw Error('leave by non-owner');
       if (--r.depth===0) r.owner=0;
@@ -47,13 +57,15 @@ export function criticalSections(guest) {
     let r=records.get(p);
     if (name.startsWith('Initialize')) {
       if (r) throw Error('already initialized');
-      r={owner:0,depth:0,spin:spin & 0x7fffffff};
+      r={p,owner:0,depth:0,spin:spin & 0x7fffffff};
       records.set(p,r);
       sync(p,r);
       return {eax:1};
     }
     if (!r) throw Error('unknown critical section');
     if (r.depth) throw Error('delete while owned');
+    const slot=p%slots;
+    if (cache[slot]===r) cache[slot]=null;
     records.delete(p);
     return {eax:0};
   }
