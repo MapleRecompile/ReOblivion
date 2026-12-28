@@ -50,3 +50,30 @@ key=01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
 首轮对照两臂各计入 408 个间隔。A 与 B 分别进入客体 27,534,327 与 27,554,499 次，提交可编程绘制 340,316 与 340,337 次。候选全窗（含预热及尾组）共 28,837,607 次入口，其中 12,312,768 次标量由辅助 Wasm 本地提交。原音频验收通过，记录音乐欠载 0 次。整个混合窗口 853 个间隔，平均 28.39 FPS，全部超过 16.67 ms。扣显式等待仍计入抢占和 GPU 等影响。
 
 反序使用新的临时 Chrome 配置，各计入 412 个间隔。A 与 B 分别进入客体 27,473,689 与 27,457,265 次，绘制 344,022 与 344,021 次。候选全窗 28,593,569 次入口中本地提交 11,720,958 次标量。859 个混合间隔平均 28.59 FPS，全部超过 16.67 ms。音频验收通过，音乐欠载仍为 0。两个 30 秒窗口都显示本地短时收益，离每帧 16.67 ms 仍有显著差距。未覆盖长时间战斗、换区或持续慢速网络。
+
+## 本地 compact 可选入口
+
+已有 stack-single、原始镜像和 Emscripten 环境时，可在仓库根目录启动。测试命令不启动浏览器。
+
+```sh
+.venv/bin/python -B -m unittest tests.test_compact_sidecar tests.test_play_compact tests.test_scalar_sidecar
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
+  .venv/bin/python -B -m tools.perf.play_compact --sidecar
+```
+
+在浏览器打开 [本机压缩引擎与三页读取](http://127.0.0.1:8937/#balanced-engine-io3)。如需其他端口可追加 `--port`。无需改变存档和 Mod 配置。
+
+[启动器](../tools/perf/play_compact.py)先检查原有 compact 单入口构建和调度对象，再核对辅助 Wasm 摘要。独立临时目录中的代码副本只用于生成三份宿主脚本。启动服务前[一次性校验并读取](../tools/perf/compact_scripts.mjs)会话包，限定于摘要为 9064ff8f6455 开头的已锁定 compact 构建和已开启批处理的会话。Web 目录及本体 Wasm 均保持原样，压缩索引、资源路由与存档命名空间不变。
+
+- 辅助模块缺少编译工具、脚本版本不匹配或编译结果不符合已测摘要时，启动器提示并保留原 JS 批处理。脚本包在准备后被篡改、被重定向或引擎与配置不符时，服务拒绝启动。
+- 用 Ctrl+C 退出，会话包和自建构建随临时目录删除。使用 `--build` 指定的现有构建仍然保留。重启时去掉 `--sidecar` 恢复原有 compact 入口。
+- 上面的 Chrome 计时使用 stack-single；尚不能据此推断 compact 和辅助模块叠加后的帧率。
+
+### 实际启动与退出检查
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
+  .venv/bin/python -B -m tools.perf.check_compact_sidecar
+```
+
+[本地服务检查](../tools/perf/check_compact_sidecar.py)从空会话构建 compact 并使用系统分配的临时端口。实测耗时 52.85 秒，核对了完整下载的 9064ff8f6455 引擎、批量开关、三个服务端脚本，以及保持原样的试玩 Worker。把实际收到的脚本与新构建一起运行两项 Node 差分，涵盖异常前缀、TEB 与栈重叠、计数回绕和调度状态。全部通过，退出后连接被拒绝，会话目录已删除。该检查不打开浏览器。

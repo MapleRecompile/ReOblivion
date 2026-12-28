@@ -22,6 +22,10 @@ const {mount,assetVersion}=await imageProfile(process.env.REOBLIVION_IMAGE??root
 const files=Object.values(JSON.parse(await readFile(profile+'inputs.lock.json')).files).filter(x=>x.role==='playerAssets');
 const dispatch=process.env.REOBLIVION_PLAY_DISPATCH;
 const {layout,acquire,capture,sha,zones}=await interactiveBuild(root,dispatch);
+const overlay=process.env.REOBLIVION_PLAY_SIDECAR;
+const scripts=overlay===undefined?null:await (await import('./perf/compact_scripts.mjs'))
+  .compactScripts(root,overlay,dispatch && sha,process.env.REOBLIVION_PLAY_BATCH);
+if (scripts) console.error('Using verified compact scalar sidecar scripts');
 const previous=process.env.REOBLIVION_PREVIOUS_DISPATCH;
 const prior=previous===undefined?null:await playBuild(root,previous);
 const engine=playEngine(acquire,root,prior?.acquire);
@@ -122,6 +126,11 @@ const server=createServer(async(req,res)=>{
         }
         return res.end(bytes);
       } finally {mount.close(h);}
+    }
+    const script=scripts?.get(path);
+    if (script) {
+      res.writeHead(200,{'Content-Type':'text/javascript','Content-Length':script.length});
+      return res.end(script);
     }
     const module=/^\/(web\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+|third_party\/RecompCore\/web\/(?:managed|com|wait)|tools\/bink_fixture|tests\/host\/test_plugin)\.mjs$/i.test(path);
     const route=module?[root+path.slice(1),'text/javascript']:routes.get(path);

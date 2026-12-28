@@ -22,7 +22,8 @@ def prepare(root):
     # Keep the scratch state in module globals. Data segments or a C stack
     # would otherwise overwrite the existing engine's linear memory.
     raw = binary.read_bytes()
-    assert raw[:8] == b'\0asm\1\0\0\0'
+    if raw[:8] != b'\0asm\1\0\0\0':
+        raise ValueError('invalid sidecar binary')
     offset = 8
     while offset < len(raw):
         section = raw[offset]

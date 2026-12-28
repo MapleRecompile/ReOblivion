@@ -1,0 +1,27 @@
+// Only an explicit, verified compact session may replace these three URLs.
+// Read the complete set before listening. No request can select a file.
+import {createHash} from 'node:crypto';
+import {readFile,realpath,stat} from 'node:fs/promises';
+import {resolve} from 'node:path';
+
+const compact='9064ff8f64550b849b0ccad666967a143da20fa37c622b22341dfb9c507728c0';
+
+export async function compactScripts(root,key,sha,batch) {
+  if (sha!==compact || batch!=='1') throw Error('sidecar requires compact dispatch and batch polling');
+  const session=/^(\.compact-play-[a-z0-9_]{8}):([a-f0-9]{64})$/.exec(key);
+  if (!session) throw Error('invalid sidecar session');
+  const path=resolve(root,'build',session[1],'scalar-scripts.json');
+  const info=await stat(path);
+  if (!info.isFile() || info.size>131072 || await realpath(path)!==path)
+    throw Error('invalid sidecar bundle');
+  const bytes=await readFile(path);
+  if (createHash('sha256').update(bytes).digest('hex')!==session[2])
+    throw Error('changed sidecar bundle');
+  const bundle=JSON.parse(bytes);
+  const routes=new Map();
+  for (const name of ['runtime','startup','locals']) {
+    if (typeof bundle[name]!=='string' || !bundle[name]) throw Error('incomplete sidecar bundle');
+    routes.set('/web/host/'+name+'.mjs',Buffer.from(bundle[name]));
+  }
+  return routes;
+}

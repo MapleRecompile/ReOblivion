@@ -1,0 +1,86 @@
+"""Smoke-test the opt-in compact launcher on a fresh, disposable loopback port."""
+import hashlib
+from http.client import HTTPConnection
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from time import monotonic
+
+from tools.analyze.pe import ROOT, require
+from tools.perf.play_compact import COMPACT, SIDECAR
+
+
+def check():
+    address = '127.0.0.1'
+    with socket.socket() as sock:
+        sock.bind((address, 0))
+        port = sock.getsockname()[1]
+    build = ROOT / 'build'
+    existing = set(build.glob('.compact-play-*'))
+    start = monotonic()
+    cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact', '--sidecar', '--port', str(port)]
+    with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, text=True, start_new_session=True) as proc:
+        try:
+            for line in proc.stdout:
+                print(line.rstrip(), flush=True)
+                if line.rstrip() == f'http://{address}:{port}/':
+                    break
+            else:
+                raise RuntimeError('compact player did not start')
+            sessions = set(build.glob('.compact-play-*')) - existing
+            require(len(sessions) == 1, 'expected a private compact session')
+            session, = sessions
+            bundle = json.loads((session / 'scalar-scripts.json').read_bytes())
+
+            def get(path):
+                client = HTTPConnection(address, port, timeout=30)
+                try:
+                    client.request('GET', path)
+                    response = client.getresponse()
+                    require(response.status == 200, 'unexpected HTTP result on ' + path)
+                    if path == '/game.wasm':
+                        digest = hashlib.sha256()
+                        while chunk := response.read(1048576):
+                            digest.update(chunk)
+                        require(response.getheader('X-ReOblivion-Wasm') == COMPACT == digest.hexdigest(),
+                                'wrong engine')
+                        return
+                    return response.read()
+                finally:
+                    client.close()
+
+            require(json.loads(get('/profile'))['batchPoll'] is True, 'batch disabled')
+            require(get('/web/play-worker.mjs') == (ROOT / 'web/play-worker.mjs').read_bytes(), 'worker changed')
+            get('/game.wasm')
+            with TemporaryDirectory() as tmp:
+                host = Path(tmp).resolve()
+                for path in ('web', 'third_party/RecompCore/web'):
+                    shutil.copytree(ROOT / path, host / path)
+                for name in ('runtime', 'startup', 'locals'):
+                    path = 'web/host/' + name + '.mjs'
+                    data = get('/' + path)
+                    require(data == bundle[name].encode() and data != (ROOT / path).read_bytes(),
+                            'missing private script ' + path)
+                    (host / path).write_bytes(data)
+                env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(host),
+                           REOBLIVION_SCALAR_BUILD=str(session / 'candidate'))
+                subprocess.run(['node', '--test', 'tests/perf/scalar_batch.mjs', 'tests/perf/scalar_sidecar.mjs'],
+                               env=env, cwd=ROOT, check=True)
+        finally:
+            if proc.poll() is None:
+                os.killpg(proc.pid, signal.SIGINT)
+            proc.wait(timeout=15)
+    require(not session.exists(), 'private session survived shutdown')
+    with socket.socket() as sock:
+        require(sock.connect_ex((address, port)) != 0, 'server remained open')
+    return dict(engine=COMPACT, sidecar=SIDECAR, scripts=3, cleaned=True, seconds=round(monotonic() - start, 3))
+
+
+if __name__ == '__main__':
+    print(json.dumps(check()))
