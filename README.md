@@ -6,7 +6,7 @@
 
 在本机已有 1.0.228 的 `build/post`、`generated/post`、Python 环境与相邻的 `../v86` 着色器转译器时，运行 `node tools/play.mjs`，用支持 WebGPU 的 Chrome 打开 [本机试玩页](http://127.0.0.1:8937/)。镜像默认取自 `../retro-gaming-site/game/oblivion.img`，可通过 `REOBLIVION_IMAGE` 指定。只监听回环地址。可在命令末尾指定其他端口，换端口会使用独立的浏览器存档。
 
-使用[本地 Mod 管理器](http://127.0.0.1:8937/?mods=1)可以选择已解压的目录、排列资源和插件顺序，并将存档按配置隔离。首次使用前请在 `tools/pack/worker` 运行 `npm ci` 安装文件校验依赖。参见[管理器操作](docs/mod-preview.md#试玩时选择本地-mod)和[浏览器启动验收](docs/mod-play.md)。已在 1.0.228 上分别验证[菜单 XML 和音频](reports/tes4-1.0.228-cb6aa2fb/mod-rules.json)、[DDS 纹理](reports/tes4-1.0.228-cb6aa2fb/mod-textures.json)和[两个测试 ESP 的顺序、ID 映射与回退](reports/tes4-1.0.228-cb6aa2fb/mod-plugins.json)。
+使用[本地 Mod 管理器](http://127.0.0.1:8937/?mods=1)可以选择已解压的目录、排列资源和插件顺序、导入导出 `Plugins.txt`、检查存档依赖，并将存档按配置隔离。首次使用前请在 `tools/pack/worker` 运行 `npm ci` 安装文件校验依赖。参见[管理器操作](docs/mod-preview.md#试玩时选择本地-mod)和[浏览器启动验收](docs/mod-play.md)。已在 1.0.228 上分别验证[菜单 XML 和音频](reports/tes4-1.0.228-cb6aa2fb/mod-rules.json)、[DDS 纹理](reports/tes4-1.0.228-cb6aa2fb/mod-textures.json)和[两个测试 ESP 的顺序、ID 映射与回退](reports/tes4-1.0.228-cb6aa2fb/mod-plugins.json)。
 
 可选[平衡档试玩](http://127.0.0.1:8937/#balanced)或[平衡档 Mod 管理器](http://127.0.0.1:8937/?mods=1#balanced)，每秒最多按 2 MiB 的速率发起原版资源页请求。另有 `#economy` 和 `#fast`。[各档范围与测试](docs/play-pacing.md)列出缓存命中和带宽的区别。切换档位请关闭旧游戏再打开相应链接。
 
@@ -28,6 +28,8 @@
 
 ## 室外性能与连续路线
 
+- 723 区试验构建已从新游戏连续走到[治疗箱](docs/saves.md#从新游戏连续取走治疗箱药水)，共 26,789 次场景提交，包含绊线、滚木、三瓶药水和关箱后环境音恢复。使用 Node 模拟显示。
+- [Chrome 实绘与内存页命中](docs/page-worker.md#完整内存命中与室外回放)验证了出门、自动存档、重启和 60 秒室外转向。平均 23.63 FPS，最差滑动 10 秒 21.9 FPS。另见[迟到音乐页的恢复](docs/audio-starvation.md)和[重复绘制状态检查](docs/draw-states.md)。
 - Node 脚本已在同一实例从新游戏连续走到[装备钢短剑](docs/saves.md#从新游戏连续走到装备钢短剑)、[穿过破墙并使用钥匙进入下一处地下区域](docs/saves.md#从装备界面继续过第一扇加载门)，并在 723 区构建上[通过施法、僵尸战和下层大厅的西侧楼梯](docs/saves.md#连续到达地下大厅)。后续[同一实例连续走到天然洞穴绊线之后](docs/saves.md#从新游戏连续走过天然洞穴绊线)共 24,187 次场景提交，验证了第二扇门、潜行教学、自动存档轮换和三只摆锤。浏览器出口回放使用独立的闸门快存，整段教学关至室外的无读档路线尚未验收。
 - [Chrome 三次冷暖对照](docs/browser-assets.md)、[十次进出与半小时室外转向](docs/saves.md#b4-室外持续运行)已有本机回放记录。半小时复测为 17.33 FPS，音乐调度未欠载，实际输出为静音。另有[资源页限速与 HTTP 缓存测试](docs/play-pacing.md)和[服务端共享预算](docs/play-wasm-stream.md)。
 - [按线程计时的 Chrome 记录](docs/guest-workers.md#chrome-按线程交接计时)覆盖出门、重启和室外转向。60 秒转向中 Main 平均占用 39.02 ms/帧。额外两个游戏线程合计占用 13.4 ms，直接迁移它们对这段路线帮助有限。已启用的 [BC 纹理解码优化](docs/bc-decode.md)主要针对加载阶段。

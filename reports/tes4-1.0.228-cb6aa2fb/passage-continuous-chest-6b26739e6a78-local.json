@@ -1,0 +1,2257 @@
+{
+  "mode": "Node, New Game without Continue, simulated display, 1.0.228",
+  "wasmSha256": "6b26739e6a78e9bda6b7ba5a9c44dccd13aaf67f2b64afdc03a2d3091c461e67",
+  "prisonStages": [
+    {
+      "n": 72,
+      "cg": 6,
+      "mq": 10
+    },
+    {
+      "n": 1224,
+      "cg": 9,
+      "mq": 10
+    },
+    {
+      "n": 1471,
+      "cg": 10,
+      "mq": 10
+    },
+    {
+      "n": 1865,
+      "cg": 12,
+      "mq": 10
+    },
+    {
+      "n": 2046,
+      "cg": 13,
+      "mq": 10
+    },
+    {
+      "n": 2117,
+      "cg": 14,
+      "mq": 10
+    },
+    {
+      "n": 2185,
+      "cg": 15,
+      "mq": 10
+    },
+    {
+      "n": 2255,
+      "cg": 16,
+      "mq": 10
+    },
+    {
+      "n": 2299,
+      "cg": 17,
+      "mq": 10
+    },
+    {
+      "n": 4439,
+      "cg": 18,
+      "mq": 10
+    },
+    {
+      "n": 4527,
+      "cg": 19,
+      "mq": 10
+    },
+    {
+      "n": 5128,
+      "cg": 20,
+      "mq": 10
+    }
+  ],
+  "dialogue": [
+    {
+      "click": 2810,
+      "response": 2813,
+      "until": 3365,
+      "clips": [
+        {
+          "n": 2824,
+          "frames": "0x26400",
+          "offset": 0,
+          "peak": 29796
+        },
+        {
+          "n": 2956,
+          "frames": "0x2c700",
+          "offset": 0,
+          "peak": 32186
+        },
+        {
+          "n": 3142,
+          "frames": "0x35280",
+          "offset": 0,
+          "peak": 32082
+        }
+      ]
+    },
+    {
+      "click": 3375,
+      "response": 3378,
+      "until": 3834,
+      "clips": [
+        {
+          "n": 3385,
+          "frames": "0x57300",
+          "offset": 0,
+          "peak": 31841
+        },
+        {
+          "n": 3731,
+          "frames": "0x3a800",
+          "offset": 0,
+          "peak": 32496
+        }
+      ]
+    },
+    {
+      "click": 3844,
+      "response": 3847,
+      "until": 4183,
+      "clips": [
+        {
+          "n": 3849,
+          "frames": "0x2a300",
+          "offset": 0,
+          "peak": 32109
+        },
+        {
+          "n": 3929,
+          "frames": "0x23b80",
+          "offset": 0,
+          "peak": 27370
+        },
+        {
+          "n": 4042,
+          "frames": "0x2a300",
+          "offset": 0,
+          "peak": 26964
+        }
+      ]
+    },
+    {
+      "click": 4193,
+      "response": 4196,
+      "until": 4418,
+      "clips": [
+        {
+          "n": 4196,
+          "frames": "0x4bf00",
+          "offset": 0,
+          "peak": 30772
+        }
+      ]
+    }
+  ],
+  "sceneSwaps": 26789,
+  "controlsAt": 133,
+  "quickBytes": 642063,
+  "revisions": [
+    3,
+    1
+  ],
+  "pitOrigin": 5809,
+  "pitPhase": {
+    "sceneSwaps": 26789,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 908,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 1014,
+        "cg": 23,
+        "mq": 10
+      },
+      {
+        "n": 1085,
+        "cg": 24,
+        "mq": 10
+      },
+      {
+        "n": 1185,
+        "cg": 26,
+        "mq": 10
+      },
+      {
+        "n": 1279,
+        "cg": 27,
+        "mq": 10
+      },
+      {
+        "n": 1463,
+        "cg": 28,
+        "mq": 10
+      },
+      {
+        "n": 1580,
+        "cg": 29,
+        "mq": 10
+      },
+      {
+        "n": 1864,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1885,
+        "cg": 29,
+        "mq": 28
+      },
+      {
+        "n": 2731,
+        "cg": 30,
+        "mq": 28
+      }
+    ],
+    "sampledFrames": 2825,
+    "sampleMs": 134295.84,
+    "playsSinceCheckpoint": 812,
+    "musicPackets": 378,
+    "nonSilentPlays": 778,
+    "oneShotsSinceAmbush": 585,
+    "lastGuardPositions": [
+      [
+        -240,
+        3128,
+        -823
+      ],
+      null,
+      null,
+      null
+    ]
+  },
+  "pit": {
+    "turn": 1475,
+    "polls": 235,
+    "releasedAt": 1626,
+    "waypoints": 4,
+    "ratMovement": [
+      1266,
+      543
+    ],
+    "mainStages": [
+      {
+        "n": 1864,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1885,
+        "cg": 29,
+        "mq": 28
+      }
+    ],
+    "warningReadAt": 1533,
+    "landing": [
+      19.89,
+      3099.33,
+      -834.12
+    ],
+    "nearestBaurus": 440.99,
+    "stage29": 1580,
+    "voice": {
+      "n": 1537,
+      "frames": 130176,
+      "offset": 0,
+      "active": 114818,
+      "peak": 23472,
+      "endedAt": 1580,
+      "remainingFrames": 0
+    }
+  },
+  "combat": {
+    "opened": 1885,
+    "button": 1,
+    "closed": 1922,
+    "readyInput": 1930,
+    "attackInputs": [
+      1994,
+      2024,
+      2042,
+      2060
+    ],
+    "nearestRat": 19.31,
+    "nextNotification": 2242
+  },
+  "loot": {
+    "deathsAt": 2073,
+    "stage15": 2242,
+    "deadCountDelta": 2,
+    "playerKillDelta": 2,
+    "stages": [
+      5,
+      10,
+      15,
+      24,
+      28
+    ],
+    "opened": 2242,
+    "closed": 2279,
+    "button": 1,
+    "activate": 2376,
+    "target": "0x00032A15",
+    "container": 2377
+  },
+  "gear": {
+    "form": "0x00047ABF",
+    "takeInput": 2397,
+    "transferred": 2442,
+    "journal": 2593,
+    "equipInput": 2663,
+    "equipped": 2667,
+    "returnedToHUD": 2712,
+    "playerCount": 1,
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28
+    ]
+  },
+  "gearAudio": {
+    "takeAll": {
+      "n": 2400,
+      "frames": 43705,
+      "active": 42911,
+      "peak": 30512,
+      "offset": 0,
+      "endedAt": 2468,
+      "remainingFrames": 0
+    },
+    "bladeUp": {
+      "n": 2666,
+      "frames": 21377,
+      "active": 20802,
+      "peak": 32768,
+      "offset": 0,
+      "endedAt": 2715,
+      "remainingFrames": 0
+    }
+  },
+  "wallOrigin": 8635,
+  "breach": {
+    "start": 101,
+    "down": 107,
+    "up": 829,
+    "polls": 722,
+    "reached": [
+      195,
+      270,
+      379,
+      535,
+      708,
+      829
+    ],
+    "nonSilentOneShots": 40,
+    "finalPosition": [
+      1378.61,
+      3641.54,
+      -871.0
+    ],
+    "target": "0x00026BE1",
+    "range": 113,
+    "activate": 844,
+    "container": 845,
+    "effect": {
+      "n": 844,
+      "frames": 32594,
+      "active": 30232,
+      "peak": 23197,
+      "offset": 0,
+      "endedAt": 845,
+      "remainingFrames": 0,
+      "elapsedMs": 966.0
+    }
+  },
+  "thief": {
+    "click": 865,
+    "button": 32,
+    "before": 0,
+    "after": 1,
+    "moved": 869,
+    "closed": 907,
+    "effect": {
+      "n": 868,
+      "frames": 43705,
+      "active": 42911,
+      "peak": 30512,
+      "offset": 0,
+      "endedAt": 949,
+      "remainingFrames": 0,
+      "elapsedMs": 1001.24
+    },
+    "dagger": "0x00047AC2",
+    "stage52": 1025
+  },
+  "shaman": {
+    "prompt": 1025,
+    "confirmed": 1075,
+    "ready": 1083,
+    "walkPolls": 513,
+    "attacks": [
+      1327,
+      1345,
+      1363,
+      1387,
+      1405
+    ],
+    "rat": "0x00037E40",
+    "dead": 1506,
+    "kills": 3,
+    "target": "0x0015985A",
+    "range": 143.98,
+    "activate": 1525,
+    "container": 1526,
+    "effect": {
+      "n": 1525,
+      "frames": 32594,
+      "active": 30232,
+      "peak": 23197,
+      "offset": 0,
+      "endedAt": 1542,
+      "remainingFrames": 0,
+      "elapsedMs": 741.15
+    },
+    "loot": {
+      "click": 1546,
+      "button": 32,
+      "before": 0,
+      "after": 1,
+      "moved": 1550,
+      "closed": 1589,
+      "effect": {
+        "n": 1549,
+        "frames": 43705,
+        "active": 42911,
+        "peak": 30512,
+        "offset": 0,
+        "endedAt": 1632,
+        "remainingFrames": 0,
+        "elapsedMs": 1010.02
+      },
+      "key": "0x00159826"
+    },
+    "door": {
+      "n": 1766,
+      "target": "0x000248B2",
+      "range": 136.7,
+      "position": [
+        2104.38,
+        2961.2,
+        -869.72
+      ]
+    }
+  },
+  "dungeon": {
+    "down": 1774,
+    "up": 1776,
+    "click": 1792,
+    "callback": "0x004AE820",
+    "button": 4,
+    "entered": 1828,
+    "loading": 1829,
+    "hud": 1932,
+    "cell": "0x00022FF6",
+    "firstFog": 1855,
+    "fogClears": 172,
+    "nextPrompt": 1985,
+    "reverseDoor": "0x00025041",
+    "finalPosition": [
+      14.06,
+      383.32,
+      130.49
+    ],
+    "effects": {
+      "message": {
+        "n": 1774,
+        "frames": 119906,
+        "active": 236972,
+        "peak": 32767,
+        "offset": 0,
+        "endObserved": true,
+        "endedAt": 1930,
+        "remainingFrames": 0,
+        "elapsedMs": 4508.46
+      },
+      "ok": {
+        "n": 1795,
+        "frames": 89856,
+        "active": 178509,
+        "peak": 32767,
+        "offset": 0,
+        "endObserved": true,
+        "endedAt": 1930,
+        "remainingFrames": 0,
+        "elapsedMs": 4325.28
+      }
+    },
+    "firstUsePages": {
+      "keyToEntry": 0,
+      "entryThroughHUD": 264,
+      "afterHUD": 2
+    }
+  },
+  "wallDemand": {
+    "pageBytes": 65536,
+    "processPages": 3379,
+    "samplePages": 280,
+    "peakPages": 31,
+    "peakAt": 1845,
+    "peak60Pages": 263,
+    "peak60Start": 1796,
+    "zeroDemandIntervals": 2060
+  },
+  "magicOrigin": 10736,
+  "tutorial": {
+    "confirmed": 2065,
+    "effects": {
+      "prompt": {
+        "n": 1984,
+        "frames": 132720,
+        "active": 258506,
+        "peak": 27072,
+        "offset": 0,
+        "endObserved": false
+      },
+      "accept": {
+        "n": 2049,
+        "frames": 40000,
+        "active": 67715,
+        "peak": 32397,
+        "offset": 0,
+        "endObserved": true,
+        "endedAt": 2085,
+        "remainingFrames": 0,
+        "elapsedMs": 917.76
+      }
+    }
+  },
+  "state": {
+    "n": 100,
+    "id": "0x22ff6",
+    "back": "0x2485c",
+    "player": [
+      14.057896614074707,
+      383.32440185546875,
+      130.48648071289062
+    ],
+    "mq": 52,
+    "cg": 30,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1010,
+      1022,
+      1023,
+      1024,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52
+    ],
+    "kills": 3,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      }
+    ]
+  },
+  "magic": {
+    "walkPolls": 561,
+    "cast": 390,
+    "castPolls": 3,
+    "effect": {
+      "n": 390,
+      "frames": 142450,
+      "active": 140542,
+      "peak": 31270,
+      "offset": 0,
+      "endedAt": 538,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 3253.93
+    },
+    "closeAt": 660,
+    "range": 142.07,
+    "handoff": 810,
+    "rat": "0x00038819",
+    "targetedAt": 650,
+    "attacks": [
+      651,
+      669,
+      687
+    ],
+    "killed": 703,
+    "dead": 806,
+    "kills": 4,
+    "finalPosition": [
+      1087.63,
+      568.74,
+      123.07
+    ]
+  },
+  "dungeonDemand": {
+    "pageBytes": 65536,
+    "processPages": 3450,
+    "samplePages": 71,
+    "peakPages": 8,
+    "peakAt": 3239,
+    "peak60Pages": 19,
+    "peak60Start": 1148,
+    "zeroDemandIntervals": 4764
+  },
+  "zombie": {
+    "walkPolls": 846,
+    "zombie": "0x000491FC",
+    "targetedAt": 1200,
+    "attacks": [
+      1209,
+      1227,
+      1245,
+      1263,
+      1281,
+      1299
+    ],
+    "dying": 1308,
+    "dead": 1349,
+    "effect": {
+      "n": 1307,
+      "frames": 64640,
+      "active": 62145,
+      "peak": 31631,
+      "offset": 0,
+      "endedAt": 1337,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 1483.51
+    },
+    "killsBefore": 4,
+    "killsAfter": 5,
+    "finalPosition": [
+      -159.43,
+      3002.97,
+      -261.82
+    ]
+  },
+  "ramps": {
+    "top": 918,
+    "firstDescent": 1101,
+    "tunnel": 1473,
+    "secondDescent": 1683,
+    "arrival": 1785
+  },
+  "hall": {
+    "arrival": 4320,
+    "westCorner": 3594,
+    "stairs": 3723,
+    "walkPolls": 1239,
+    "lowHealth": null,
+    "rats": [
+      {
+        "ref": "0x00038172",
+        "strikes": [
+          3066,
+          3084,
+          3102
+        ],
+        "dying": 3113,
+        "effect": {
+          "n": 3112,
+          "frames": 34056,
+          "active": 33066,
+          "peak": 32579,
+          "offset": 0,
+          "endedAt": 3136,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 794.44
+        }
+      },
+      {
+        "ref": "0x00038173",
+        "strikes": [
+          3174,
+          3192,
+          3210
+        ],
+        "dying": 3225,
+        "effect": {
+          "n": 3224,
+          "frames": 21445,
+          "active": 20962,
+          "peak": 32768,
+          "offset": 0,
+          "endedAt": 3236,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 495.63
+        }
+      },
+      {
+        "ref": "0x00038171",
+        "strikes": [
+          3120,
+          3138,
+          3156
+        ],
+        "dying": 3168,
+        "effect": {
+          "n": 3167,
+          "frames": 32143,
+          "active": 32020,
+          "peak": 32579,
+          "offset": 0,
+          "endedAt": 3192,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 758.67
+        }
+      },
+      {
+        "ref": "0x00038175",
+        "strikes": [
+          3900,
+          3918,
+          3936
+        ],
+        "dying": 3949,
+        "effect": {
+          "n": 3948,
+          "frames": 34056,
+          "active": 33066,
+          "peak": 32579,
+          "offset": 0,
+          "endedAt": 3969,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 783.06
+        }
+      },
+      {
+        "ref": "0x00038176",
+        "strikes": [
+          3726,
+          3747,
+          3765,
+          3783
+        ],
+        "dying": 3794,
+        "effect": {
+          "n": 3793,
+          "frames": 21445,
+          "active": 20962,
+          "peak": 32768,
+          "offset": 0,
+          "endedAt": 3805,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 518.41
+        }
+      },
+      {
+        "ref": "0x00038818",
+        "strikes": [
+          4005,
+          4023,
+          4041
+        ],
+        "dying": 4058,
+        "effect": {
+          "n": 4057,
+          "frames": 32143,
+          "active": 32020,
+          "peak": 32579,
+          "offset": 0,
+          "endedAt": 4078,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 735.93
+        }
+      }
+    ],
+    "killDelta": 6,
+    "finalPosition": [
+      -2404.33,
+      4059.16,
+      -387.89
+    ]
+  },
+  "cavern": {
+    "origin": 15537,
+    "state": {
+      "n": 100,
+      "id": "0x22ff6",
+      "back": "0x2485c",
+      "player": [
+        -2404.330078125,
+        4059.16357421875,
+        -387.88909912109375
+      ],
+      "mq": 52,
+      "cg": 30,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1024,
+        1046
+      ],
+      "stages": [
+        5,
+        10,
+        15,
+        18,
+        20,
+        22,
+        24,
+        28,
+        34,
+        52
+      ],
+      "kills": 11,
+      "items": [
+        {
+          "id": "0x47abf",
+          "count": 1,
+          "equipped": true
+        },
+        {
+          "id": "0x66c44",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x47ac2",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x159826",
+          "count": 1,
+          "equipped": false
+        }
+      ],
+      "dead": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 3780,
+      "samplePages": 330,
+      "peakPages": 29,
+      "peakAt": 4331,
+      "peak60Pages": 318,
+      "peak60Start": 4293,
+      "zeroDemandIntervals": 4465
+    },
+    "travel": {
+      "grid": "0x00038177",
+      "waypoints": 58,
+      "walkPolls": 3936,
+      "slope": 2070,
+      "door": "0x000381B8",
+      "down": 4326,
+      "up": 4328,
+      "range": 97.78,
+      "cell": "0x000380BD",
+      "reverseDoor": "0x0003816D",
+      "loading": 4329,
+      "entered": 4328,
+      "hud": 4432,
+      "firstFog": 4353,
+      "fogClears": 72,
+      "finalPosition": [
+        -364.9,
+        -12.9,
+        36.82
+      ]
+    },
+    "tutorials": [
+      {
+        "stage": 76,
+        "opened": 3558,
+        "clicked": 3618,
+        "closed": 3638
+      }
+    ],
+    "combat": {
+      "rats": [
+        {
+          "ref": "0x00159838",
+          "attacks": [
+            1554,
+            1572,
+            1590
+          ],
+          "dying": 1605,
+          "effect": {
+            "n": 1604,
+            "frames": 21445,
+            "active": 20962,
+            "peak": 32768,
+            "offset": 0,
+            "endedAt": 1629,
+            "remainingFrames": 0,
+            "naturalEnd": true,
+            "elapsedMs": 489.32
+          }
+        },
+        {
+          "ref": "0x00038174",
+          "attacks": [
+            2931,
+            2949,
+            2967
+          ],
+          "dying": 2982,
+          "effect": {
+            "n": 2981,
+            "frames": 32143,
+            "active": 32020,
+            "peak": 32579,
+            "offset": 0,
+            "endedAt": 3000,
+            "remainingFrames": 0,
+            "naturalEnd": true,
+            "elapsedMs": 754.23
+          }
+        },
+        {
+          "ref": "0x00159832",
+          "attacks": [
+            3480,
+            3498
+          ],
+          "dying": 3509,
+          "effect": {
+            "n": 3508,
+            "frames": 21445,
+            "active": 20962,
+            "peak": 32768,
+            "offset": 0,
+            "endedAt": 3524,
+            "remainingFrames": 0,
+            "naturalEnd": true,
+            "elapsedMs": 490.37
+          }
+        }
+      ],
+      "killDelta": 3
+    },
+    "doorAudio": {
+      "open": {
+        "n": 4326,
+        "frames": 62080,
+        "active": 59996,
+        "peak": 23197,
+        "offset": 0,
+        "endedAt": 4430,
+        "remainingFrames": 0,
+        "naturalEnd": true,
+        "elapsedMs": 3679.76
+      },
+      "close": {
+        "n": 4352,
+        "frames": 24870,
+        "active": 24452,
+        "peak": 22932,
+        "offset": 0,
+        "endedAt": 4430,
+        "remainingFrames": 0,
+        "naturalEnd": true,
+        "elapsedMs": 849.8
+      }
+    },
+    "doorPages": {
+      "keyToEntry": 0,
+      "entryThroughHUD": 318,
+      "afterHUD": 0
+    },
+    "doorRanges": [
+      [
+        "data/oblivion - textures - compressed.bsa",
+        11619,
+        2
+      ],
+      [
+        "data/oblivion - sounds.bsa",
+        4090,
+        6
+      ],
+      [
+        "data/oblivion - sounds.bsa",
+        1275,
+        4
+      ],
+      [
+        "data/oblivion - sounds.bsa",
+        2918,
+        3
+      ],
+      [
+        "data/oblivion - sounds.bsa",
+        4746,
+        7
+      ],
+      [
+        "data/oblivion - sounds.bsa",
+        4621,
+        5
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9808,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        181,
+        3
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        526,
+        6
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9764,
+        2
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        442,
+        3
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        218,
+        5
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9393,
+        4
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        7890,
+        2
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        7862,
+        3
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        2064,
+        4
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14457,
+        11
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14499,
+        2
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14455,
+        2
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14468,
+        6
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14508,
+        11
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14432,
+        5
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14503,
+        5
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14519,
+        8
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        2157,
+        2
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14474,
+        4
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14481,
+        5
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14527,
+        4
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14536,
+        5
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        3058,
+        3
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        4114,
+        3
+      ],
+      [
+        "data/oblivion - sounds.bsa",
+        1282,
+        5
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        4171,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        4243,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        4310,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        6435,
+        3
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        6434,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        6685,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        6684,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        6721,
+        3
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        6858,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        6942,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        6964,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7058,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7057,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7181,
+        3
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7179,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7214,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7232,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7374,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7377,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7399,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7509,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7525,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7567,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7596,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7605,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7887,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7893,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7897,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7919,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        9381,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        9282,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        7966,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8035,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8082,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8087,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8099,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8142,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8267,
+        2
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        2831,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        2784,
+        2
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        2733,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        2836,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        2722,
+        6
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8854,
+        5
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8354,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8371,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8374,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8461,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8478,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8665,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8792,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9005,
+        5
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        2779,
+        2
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        2746,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        7927,
+        3
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        7921,
+        5
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        10134,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8850,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8868,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8885,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8875,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8853,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        10135,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8869,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8884,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        7883,
+        2
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        7886,
+        4
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8864,
+        4
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        8883,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        7926,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9285,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9323,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9397,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9428,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9438,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9450,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        1031,
+        2
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        1004,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9523,
+        3
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9603,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9605,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9629,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9749,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14176,
+        4
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        14080,
+        4
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9797,
+        2
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        7736,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        9992,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        10026,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        15405,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        15409,
+        2
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        10029,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        10043,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        7623,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        7639,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        10044,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        10051,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        998,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        1016,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        1020,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        952,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        944,
+        1
+      ],
+      [
+        "data/oblivion - meshes.bsa",
+        10168,
+        1
+      ],
+      [
+        "data/oblivion - textures - compressed.bsa",
+        9392,
+        1
+      ]
+    ]
+  },
+  "patrol": {
+    "origin": 20038,
+    "state": {
+      "n": 100,
+      "id": "0x380bd",
+      "back": "0x2485c",
+      "player": [
+        -364.89581298828125,
+        -12.902813911437988,
+        36.823150634765625
+      ],
+      "mq": 76,
+      "cg": 30,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1024,
+        1046
+      ],
+      "stages": [
+        5,
+        10,
+        15,
+        18,
+        20,
+        22,
+        24,
+        28,
+        34,
+        52,
+        76
+      ],
+      "kills": 14,
+      "items": [
+        {
+          "id": "0x47abf",
+          "count": 1,
+          "equipped": true
+        },
+        {
+          "id": "0x66c44",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x47ac2",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x159826",
+          "count": 1,
+          "equipped": false
+        }
+      ]
+    },
+    "approach": {
+      "grid": "0x0003B511",
+      "patrol": "0x0003B526",
+      "waypoints": 5,
+      "walkPolls": 614,
+      "tutorials": [
+        {
+          "stage": 80,
+          "opened": 728,
+          "clicked": 748,
+          "closed": 764,
+          "effect": {
+            "n": 752,
+            "frames": 40000,
+            "active": 67715,
+            "peak": 32397,
+            "offset": 0,
+            "endedAt": 784,
+            "remainingFrames": 0,
+            "naturalEnd": true,
+            "elapsedMs": 915.76
+          }
+        },
+        {
+          "stage": 82,
+          "opened": 812,
+          "clicked": 872,
+          "closed": 888,
+          "effect": {
+            "n": 876,
+            "frames": 40000,
+            "active": 67715,
+            "peak": 32397,
+            "offset": 0,
+            "endedAt": 912,
+            "remainingFrames": 0,
+            "naturalEnd": true,
+            "elapsedMs": 965.1
+          }
+        }
+      ],
+      "down": 772,
+      "up": 774,
+      "crouchPolls": 2,
+      "finalPosition": [
+        750.74,
+        229.36,
+        -291.95
+      ]
+    },
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 3824,
+      "samplePages": 44,
+      "peakPages": 5,
+      "peakAt": 3136,
+      "peak60Pages": 8,
+      "peak60Start": 3135,
+      "zeroDemandIntervals": 4472
+    },
+    "autosave": {
+      "swap": 20765,
+      "bytes": 685553,
+      "writes": 8,
+      "rotated": true
+    },
+    "tripwire": {
+      "zone": 3059,
+      "wire": 3134,
+      "maces": [
+        {
+          "ref": "0x00051ACB",
+          "start": 3134,
+          "forward": 3162,
+          "reduced": 3277,
+          "sound": {
+            "n": 3135,
+            "frames": 62876,
+            "endedAt": 3172,
+            "naturalEnd": true
+          }
+        },
+        {
+          "ref": "0x00051ACC",
+          "start": 3162,
+          "forward": 3184,
+          "reduced": 3300,
+          "sound": {
+            "n": 3163,
+            "frames": 62876,
+            "endedAt": 3194,
+            "naturalEnd": true
+          }
+        },
+        {
+          "ref": "0x00051ACA",
+          "start": 3184,
+          "forward": 3206,
+          "reduced": 3317,
+          "sound": {
+            "n": 3185,
+            "frames": 62876,
+            "endedAt": 3217,
+            "naturalEnd": true
+          }
+        }
+      ],
+      "snap": {
+        "n": 3135,
+        "frames": 28115,
+        "endedAt": 3153,
+        "naturalEnd": true
+      },
+      "combat": {
+        "castPolls": 6,
+        "spellSounds": [
+          {
+            "n": 3063,
+            "frames": 142450,
+            "endedAt": 3150,
+            "naturalEnd": true
+          },
+          {
+            "n": 3153,
+            "frames": 142450,
+            "endedAt": 3228,
+            "naturalEnd": true
+          }
+        ],
+        "fallen": [
+          {
+            "ref": "0x0003B513",
+            "dying": 3412,
+            "effect": {
+              "n": 3411,
+              "frames": 43903,
+              "endedAt": 3434,
+              "naturalEnd": true
+            }
+          }
+        ]
+      },
+      "waypoints": 30,
+      "walkPolls": 2943,
+      "attacks": 14,
+      "dead": [
+        0,
+        2
+      ],
+      "killDelta": 1,
+      "finalPosition": [
+        2039.14,
+        1652.51,
+        -292.49
+      ]
+    }
+  },
+  "fire": {
+    "origin": 24539,
+    "state": {
+      "n": 100,
+      "id": "0x380bd",
+      "back": "0x2485c",
+      "player": [
+        2039.1376953125,
+        1652.5140380859375,
+        -292.4866027832031
+      ],
+      "mq": 82,
+      "cg": 30,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1024,
+        1046
+      ],
+      "stages": [
+        5,
+        10,
+        15,
+        18,
+        20,
+        22,
+        24,
+        28,
+        34,
+        52,
+        76,
+        80,
+        82
+      ],
+      "kills": 15,
+      "items": [
+        {
+          "id": "0x47abf",
+          "count": 1,
+          "equipped": true
+        },
+        {
+          "id": "0x66c44",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x47ac2",
+          "count": 1,
+          "equipped": false
+        },
+        {
+          "id": "0x159826",
+          "count": 1,
+          "equipped": false
+        }
+      ],
+      "dead": [
+        0,
+        2
+      ],
+      "wire": 8203,
+      "scripts": [
+        1,
+        1,
+        [
+          3,
+          5
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          3,
+          5
+        ]
+      ]
+    },
+    "logicalDemand": {
+      "pageBytes": 65536,
+      "processPages": 3856,
+      "samplePages": 32,
+      "peakPages": 9,
+      "peakAt": 912,
+      "peak60Pages": 16,
+      "peak60Start": 854,
+      "zeroDemandIntervals": 2235
+    },
+    "detour": {
+      "reached": [
+        {
+          "n": 180,
+          "node": 225
+        },
+        {
+          "n": 282,
+          "node": 226
+        },
+        {
+          "n": 372,
+          "node": 59
+        },
+        {
+          "n": 435,
+          "node": 227
+        },
+        {
+          "n": 510,
+          "node": 62
+        },
+        {
+          "n": 630,
+          "node": 65
+        },
+        {
+          "n": 726,
+          "node": 68
+        },
+        {
+          "n": 900,
+          "node": 69
+        },
+        {
+          "n": 1134,
+          "node": 70
+        },
+        {
+          "n": 1194,
+          "node": 71
+        },
+        {
+          "n": 1272,
+          "node": 72
+        },
+        {
+          "n": 1395,
+          "node": 75
+        },
+        {
+          "n": 1542,
+          "node": 76
+        },
+        {
+          "n": 1713,
+          "node": 79
+        }
+      ],
+      "walkPolls": 1473,
+      "samples": 2151,
+      "fireActivated": false,
+      "logsTriggered": true,
+      "minimumSampleDistance": 194.32,
+      "exclusionRadius": 160,
+      "finalPosition": [
+        4539.06,
+        1429.39,
+        -482.51
+      ]
+    },
+    "logs": {
+      "down": 906,
+      "up": 908,
+      "range": 143.75,
+      "roll": 907,
+      "dust": 920,
+      "settled": 931,
+      "run": 931,
+      "reduced": 1038,
+      "fallen": [
+        {
+          "ref": "0x0003B518",
+          "dying": 970,
+          "dead": 1013,
+          "maxDisplacement": 293.25
+        },
+        {
+          "ref": "0x0003B51A",
+          "dying": 955,
+          "dead": 996,
+          "maxDisplacement": 245.74
+        }
+      ],
+      "playerKills": 15,
+      "effect": {
+        "n": 911,
+        "frames": 253873,
+        "active": 248221,
+        "peak": 32768,
+        "offset": 0,
+        "endedAt": 1034,
+        "remainingFrames": 0,
+        "naturalEnd": true,
+        "elapsedMs": 5759.76
+      },
+      "completedOneShots": 191,
+      "deathVoices": 1,
+      "survivors": [],
+      "replacedInjuries": []
+    },
+    "defense": {
+      "attacks": 0,
+      "defeated": [],
+      "tutorials": [],
+      "playerKills": 15
+    },
+    "chest": {
+      "effects": [
+        {
+          "n": 1737,
+          "frames": 46491,
+          "active": 43768,
+          "peak": 18550,
+          "offset": 0,
+          "endedAt": 1821,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 1063.54
+        },
+        {
+          "n": 1761,
+          "frames": 43705,
+          "active": 42911,
+          "peak": 30512,
+          "offset": 0,
+          "endedAt": 1843,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 1006.46
+        }
+      ],
+      "ambience": {
+        "paused": 19,
+        "resumed": 19,
+        "audible": 6,
+        "carried": 19
+      },
+      "spacePolls": [
+        1737,
+        1737,
+        1738
+      ],
+      "openSoundToFirstStopMs": 598.36,
+      "pagesUntilMenu": 2,
+      "down": 1737,
+      "up": 1739,
+      "opened": 1738,
+      "clicked": 1758,
+      "closed": 1819,
+      "button": 32,
+      "ref": "0x00051D72",
+      "potion": "0x00009310",
+      "before": 0,
+      "after": 3,
+      "source": 0,
+      "state": {
+        "n": 2105,
+        "id": "0x380bd",
+        "back": "0x2485c",
+        "player": [
+          4539.056640625,
+          1429.3905029296875,
+          -482.5072326660156
+        ],
+        "mq": 82,
+        "cg": 30,
+        "menus": [
+          1002,
+          1003,
+          1004,
+          1005,
+          1010,
+          1022,
+          1023,
+          1024,
+          1046
+        ],
+        "stages": [
+          5,
+          10,
+          15,
+          18,
+          20,
+          22,
+          24,
+          28,
+          34,
+          52,
+          76,
+          80,
+          82
+        ],
+        "kills": 15,
+        "items": [
+          {
+            "id": "0x47abf",
+            "count": 1,
+            "equipped": true
+          },
+          {
+            "id": "0x66c44",
+            "count": 1,
+            "equipped": false
+          },
+          {
+            "id": "0x47ac2",
+            "count": 1,
+            "equipped": false
+          },
+          {
+            "id": "0x159826",
+            "count": 1,
+            "equipped": false
+          }
+        ],
+        "chest": {
+          "source": 0,
+          "count": 3,
+          "rolling": 2,
+          "destroyed": true,
+          "runners": [
+            2,
+            2
+          ]
+        }
+      }
+    }
+  }
+}
