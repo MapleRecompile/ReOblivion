@@ -25,10 +25,22 @@ class LivePassage(unittest.TestCase):
         self.assertFalse(includes('logs','chest'))
         self.assertTrue(includes('chest','tripwire'))
         self.assertTrue(includes('fire','sneak'))
-        self.assertEqual([FLAGS[s] for s in STEPS[-6:]],['--tripwire-walk','--fire-walk','--push-logs',
+        self.assertEqual([FLAGS[s] for s in STEPS[5:11]],['--tripwire-walk','--fire-walk','--push-logs',
                                                         '--loot-chest','--camp-walk','--enter-subterrane'])
+        self.assertEqual([FLAGS[s] for s in STEPS[11:]],['--ambush-walk','--meet-emperor','--choose-sign'])
+        self.assertTrue(includes('birthsign','subterrane'))
+        self.assertFalse(includes('subterrane','ambush'))
         self.assertTrue(includes('subterrane','chest'))
         self.assertFalse(includes('chest','camp'))
+
+    def test_ambush_stop_omits_dialogue_and_tracks_live_progress(self):
+        leg=dict(changes=[dict(n=2850,cg=44,mq=82,id=0x22288,menus=[1032])],
+                 meeting=dict(events=['private']),sign=dict(clicks=[12,34]))
+        result=route_stop(dict(stop=dict(reason='unexpected sign'),build=dict(ambush=leg)))
+        self.assertEqual(result['section'],'ambush')
+        self.assertEqual(result['conversationEvents'],1)
+        self.assertEqual(result['signClicks'],2)
+        self.assertNotIn('private',str(result))
 
     def test_fire_stop_reports_the_trajectory_instead_of_prior_combat(self):
         leg=dict(trail=[dict(n=888,dead=1),dict(n=901,dead=2)],reached=[dict(node=69)])
@@ -143,7 +155,8 @@ class LivePassage(unittest.TestCase):
         base=dict(cg=30,player=[1,2,3],menus=[1004])
         for prior,leg,expected,n,mq in [('magic','cavern',4200,4500,52),('magic','cavern',4200,4500,72),
                                         ('cavern','sneak',4500,1100,76),('cavern','sneak',4500,4500,76),
-                                        ('sneak','fire',4500,2250,82),('fire','camp',2250,8700,82)]:
+                                        ('sneak','fire',4500,2250,82),('fire','camp',2250,8700,82),
+                                        ('camp','ambush',8700,6150,82)]:
             earlier=dict(base,n=expected,ms=1234,mq=mq)
             later=dict(base,n=0,ms=1240,mq=mq)
             cp=dict(start=0,resumed=False,polls=0,frames=[later,dict(n=n)])
@@ -177,8 +190,8 @@ class LivePassage(unittest.TestCase):
             samples[1][key]=original
 
     def test_multi_leg_page_windows_do_not_capture_later_cell_loads(self):
-        chain={k:dict(frames=[dict(n=0),dict(n=60)]) for k in ('wall','magic','cavern','sneak','fire','camp')}
-        data=[1]*60+[8]+[2]*60+[9]+[3]*60+[10]+[4]*60+[11]+[5]*60+[12]+[6]*60
+        chain={k:dict(frames=[dict(n=0),dict(n=60)]) for k in ('wall','magic','cavern','sneak','fire','camp','ambush')}
+        data=[1]*60+[8]+[2]*60+[9]+[3]*60+[10]+[4]*60+[11]+[5]*60+[12]+[6]*60+[13]+[7]*60
         b=dict(continuous=chain,presents=len(data),startPresent=0,pageReuse=dict(pageBytes=65536,unique=sum(data),
                firstUse=dict(pending=0,baseline=0,intervals=data)))
         for k,leg in enumerate(chain,1):

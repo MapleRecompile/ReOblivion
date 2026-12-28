@@ -252,7 +252,13 @@ def sign_checkpoint(b):
 
 def check(saved,current,path,work,*,meet=False,choose=False,save=False):
     report=dungeon_restore(saved,current,from_subterrane=True,ambush=True,meet_emperor=meet,choose_sign=choose,save_sign=save)
-    b=current['build']
+    report.update(ambush_summary(current['build'],path,meet=meet,choose=choose,save=save))
+    report['reopened']=reopen(work,current if save else saved)
+    return report
+
+
+def ambush_summary(b,path,*,meet=False,choose=False,save=False):
+    report={}
     leg=b['ambush']
     report['route']=movement(leg,path)
     fight=report['encounter']=encounter(leg,report['route'])
@@ -278,7 +284,6 @@ def check(saved,current,path,work,*,meet=False,choose=False,save=False):
     if save:
         report['guard']=guard_summary(leg,clips)
         report['save']=sign_checkpoint(b)
-    report['reopened']=reopen(work,current if save else saved)
     return report
 
 

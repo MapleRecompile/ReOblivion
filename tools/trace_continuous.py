@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from tools.analyze.pe import ROOT, REPORT, require
+from tools.trace_ambush import ambush_path,ambush_summary
 from tools.trace_camp import camp_path,camp_summary
 from tools.trace_cavern import cavern_path,cavern_report
 from tools.trace_sneak import patrol_report,patrol_path
@@ -20,9 +21,11 @@ from tools.trace_passage import (capture_unmapped,combat_summary,gear_audio,gear
                                  number,page_demand,phase,pit_summary,slots)
 
 
-STEPS=('magic','zombie','hall','cavern','sneak','tripwire','fire','logs','chest','camp','subterrane')
+STEPS=('magic','zombie','hall','cavern','sneak','tripwire','fire','logs','chest','camp','subterrane',
+       'ambush','emperor','birthsign')
 FLAGS={name:'--'+name+'-walk' for name in STEPS}
-FLAGS.update(logs='--push-logs',chest='--loot-chest',subterrane='--enter-subterrane')
+FLAGS.update(logs='--push-logs',chest='--loot-chest',subterrane='--enter-subterrane',
+             emperor='--meet-emperor',birthsign='--choose-sign')
 
 
 def includes(destination,step):
@@ -98,6 +101,8 @@ def handoff(b):
         end+=cell_transition(chain,'sneak','fire',4500,(1050,2100,2250),(82,))
     if 'camp' in chain:
         end+=cell_transition(chain,'fire','camp',2250,(6200,8700),(82,))
+    if 'ambush' in chain:
+        end+=cell_transition(chain,'camp','ambush',8700,(3300,3900,6150),(82,))
     require(b['sceneSwaps']==end and
             all(row['frame']==i for i,row in enumerate(b['player'],86)) and
             b['player'][-1]['frame']==b['sceneSwaps'],'missing continuous player frames')
@@ -119,7 +124,7 @@ def before_next_segment(b,following):
 def through(b,name):
     # The final first-use window must end at this driver's last Present.
     # Never subtract later samples from the game or mutate the raw trace.
-    legs=('wall','magic','cavern','sneak','fire','camp')
+    legs=('wall','magic','cavern','sneak','fire','camp','ambush')
     for later in reversed(legs[legs.index(name)+1:]):
         if later in b['continuous']:
             b=before_next_segment(b,b['continuous'][later])
@@ -318,6 +323,7 @@ def camp_arrival(leg,travel,items):
 
 
 def live_camp(b,report,path,subterrane):
+    b=through(b,'camp')
     chain=b['continuous']
     passage=chain['camp']
     gate=b['playerResult']['gate']['camp']
@@ -342,6 +348,26 @@ def live_camp(b,report,path,subterrane):
     return result
 
 
+def live_ambush(b,report,path,destination):
+    previous=report['camp']['arrival']
+    state=entry_samples(b,'ambush',previous,previous['items'],cell=0x22288,position=previous['player'])
+    passage=b['continuous']['ambush']
+    gate=b['playerResult']['gate']['ambush']
+    meet=includes(destination,'emperor')
+    choose=includes(destination,'birthsign')
+    leg=b['ambush']
+    require(passage['frames'][-1]['n']==(6150 if choose else 3900 if meet else 3300) and
+            ('meeting' in leg)==meet and ('sign' in leg)==choose and 'guard' not in leg and 'save' not in leg and
+            [s for s in gate['stages'] if s['n']<=100]==[dict(n=0,cg=30,mq=82)],
+            'unexpected live ambush route')
+    segment=dict(b,passage=passage,playerResult={'gate':gate})
+    result=ambush_summary(segment,path,meet=meet,choose=choose)
+    require(result['encounter']['playerKills']==state['kills'],'kill count changed on ambush handoff')
+    result.update(origin=b['quest']['controlsAt']+b['continuous']['ambushAt'],state=state,
+                  logicalDemand=page_demand(segment))
+    return result
+
+
 def verify(trace,dungeon=False,*,destination=None,paths=None):
     dungeon=dungeon or destination is not None
     b=trace['build']
@@ -355,10 +381,12 @@ def verify(trace,dungeon=False,*,destination=None,paths=None):
     tripwire=includes(destination,'tripwire')
     fire=includes(destination,'fire')
     camp=includes(destination,'camp')
+    ambush=includes(destination,'ambush')
     require(('wall' in chain)==dungeon and ('magic' in chain)==(destination is not None) and
             ('cavern' in chain)==cavern and ('sneak' in chain)==patrol and
             ('tripwire' in b)==tripwire and ('fire' in chain)==fire and ('fire' in b)==fire and
-            ('camp' in chain)==camp and ('camp' in b)==camp,
+            ('camp' in chain)==camp and ('camp' in b)==camp and
+            ('ambush' in chain)==ambush and ('ambush' in b)==ambush,
             'wrong continuous destination')
     stages=[s['cg'] for s in first['stages'] if s['cg']>=19]
     require(stages==[19,20] and len(first['dialogue']['replies'])==4 and
@@ -399,7 +427,9 @@ def verify(trace,dungeon=False,*,destination=None,paths=None):
             if fire:
                 result['fire']=live_fire(b,result,paths['fire'],destination)
             if camp:
-                result['camp']=live_camp(b,result,paths['camp'],destination=='subterrane')
+                result['camp']=live_camp(b,result,paths['camp'],includes(destination,'subterrane'))
+            if ambush:
+                result['ambush']=live_ambush(b,result,paths['ambush'],destination)
     else:
         result['logicalDemand']=page_demand(segment)
     return result
@@ -425,7 +455,9 @@ def route_paths(destination):
     if includes(destination,'fire'):
         paths['fire']=fire_path(image,push=includes(destination,'logs'))
     if includes(destination,'camp'):
-        paths['camp']=camp_path(image,subterrane=destination=='subterrane')
+        paths['camp']=camp_path(image,subterrane=includes(destination,'subterrane'))
+    if includes(destination,'ambush'):
+        paths['ambush']=ambush_path(image)
     return paths
 
 
@@ -435,7 +467,7 @@ def route_stop(trace):
     build=trace.get('build',{})
     summary={k:stop[k] for k in ('reason','pc','site','symbol') if k in stop}
     summary['sceneSwaps']=build.get('sceneSwaps',0)
-    for name in ('camp','fire','tripwire','sneak','cavern','zombie','magic','dungeon','pitGear','pitCombat'):
+    for name in ('ambush','camp','fire','tripwire','sneak','cavern','zombie','magic','dungeon','pitGear','pitCombat'):
         leg=build.get(name,{})
         rows=leg.get('trail',[]) if name=='fire' else leg.get('changes',[])
         if not rows:
@@ -444,6 +476,9 @@ def route_stop(trace):
         last=rows[-1]
         summary.update(section=name,lastChange={k:last[k] for k in
             ('n','id','mq','cg','playerState','kills','menus','dead') if k in last})
+        if name=='ambush':
+            summary['conversationEvents']=len(leg.get('meeting',{}).get('events',[]))
+            summary['signClicks']=len(leg.get('sign',{}).get('clicks',[]))
         if name=='camp':
             summary['potionCounts']=leg.get('heal',{}).get('counts',[])
             summary['tutorials']=[r['stage'] for r in leg.get('notices',[])]
