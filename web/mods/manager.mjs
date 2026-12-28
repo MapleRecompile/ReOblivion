@@ -1,4 +1,5 @@
 import {explainModError,modSession} from './launch.mjs';
+import {configLimit} from './config.mjs';
 
 const size=n=>n<1024?n+' B':n<1048576?Math.ceil(n/1024)+' KiB':(n/1048576).toFixed(1)+' MiB';
 const reasons=new Map([
@@ -28,14 +29,18 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
   // All picker and plugin text below goes through textContent.
   root.innerHTML='<fieldset><div class="mod-title"><div><h2>启动配置</h2>'+
     '<p>选择已解压的 Mod 目录。文件保留在本机，原版内容不变。</p></div>'+
-    '<label class="mod-pick">＋ 添加目录<input id="mod-directory" type="file" webkitdirectory multiple></label></div>'+
-    '<div class="mod-columns"><div><h3>资源包 <small>低 → 高</small></h3>'+
+    '<div class="mod-tools"><label class="mod-pick" title="从本机读取 JSON，替换当前选择">导入配置'+
+    '<input id="mod-import" type="file" accept=".json,application/json"></label>'+
+    '<label class="mod-pick">＋ 添加目录<input id="mod-directory" type="file" webkitdirectory multiple></label></div></div>'+
+    '<div id="mod-restore"></div>'+
+    '<fieldset class="mod-columns"><div><h3>资源包 <small>低 → 高</small></h3>'+
     '<p>勾选启用，同一路径由下方的包覆盖。</p><div id="mod-packages"></div></div>'+
     '<div><h3>插件 <small>早 → 晚</small></h3><p>选择启用的插件，主文件和依赖优先。</p>'+
-    '<div id="mod-plugins"></div></div></div>'+
+    '<div id="mod-plugins"></div></div></fieldset>'+
     '<label class="mod-identity">存档配置 <input id="mod-profile" maxlength="48" autocomplete="off" spellcheck="false">'+
     '<small id="mod-context"></small></label>'+
     '<div id="mod-result"></div><div class="mod-buttons"><button type="button" id="mod-reset">清空选择</button>'+
+    '<button type="button" id="mod-export" title="保存已启用的包、插件顺序和指纹，不含游戏文件" disabled>导出配置</button>'+
     '<button type="button" id="mod-preview">预检配置</button>'+
     '<button type="button" id="mod-launch" disabled>启动游戏</button></div></fieldset>'+
     '<div class="mod-feedback"><span id="mod-status" role="status" aria-live="polite"></span>'+
@@ -43,7 +48,8 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
   const get=id=>root.querySelector('#mod-'+id);
   const controls=root.querySelector('fieldset'),input=get('directory'),profile=get('profile');
   const status=get('status'),result=get('result'),start=get('launch'),cancel=get('cancel');
-  let controller;
+  const load=get('import'),save=get('export'),restore=get('restore');
+  let controller,disposed=false;
 
   function message(text,error=false) {
     status.textContent=text;
@@ -51,7 +57,9 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
   }
   function invalidate() {
     result.replaceChildren();
+    delete result.dataset.fingerprint;
     start.disabled=true;
+    save.disabled=true;
     message('预检通过后即可启动。');
   }
   function button(label,hint,action,disabled=false) {
@@ -80,13 +88,49 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
     const shift=offset=>()=>{move(offset);render();};
     box.append(button('↑','上移 '+title,shift(-1),!i),button('↓','下移 '+title,shift(1),i===count-1));
   }
+  function renderRestore(packages) {
+    restore.replaceChildren();
+    const {saved,restoring,pending}=session;
+    input.disabled=pending;
+    root.querySelector('.mod-columns').disabled=pending;
+    get('preview').disabled=pending;
+    if (!saved) return;
+    restore.append(element('h3','已导入 '+saved.id+' · '+saved.fingerprint.slice(0,12)));
+    if (!restoring) return;
+    const selected=new Map(packages.map(p=>[p.id,p]));
+    restore.append(element('p','逐项选择本机目录，可按任意顺序。预检会重新核对文件，配置中未启用的插件默认关闭。'));
+    for (const {id,title,digest} of saved.packages) {
+      const pkg=selected.get(id),box=element('div',undefined,'mod-slot');
+      box.dataset.restore=id;
+      const caption=element('span',title+' · '+id);
+      const detail=pkg?(pkg.report.ready?'已选择 '+pkg.title:'已阻止，请检查文件并重选'):'待选择';
+      caption.append(element('small',detail+' · '+digest.slice(0,12)));
+      const pick=element('label',pkg?'重选目录':'选择目录','mod-pick');
+      const picker=element('input');
+      picker.type='file';
+      picker.multiple=true;
+      picker.setAttribute('webkitdirectory','');
+      picker.setAttribute('aria-label','为 '+title+' '+id+' 选择目录');
+      picker.onchange=()=>{
+        if (!picker.files.length) return;
+        try {session.restorePackage(id,picker.files);render();}
+        catch (e) {message('选择失败 · '+e.message,true);}
+        finally {picker.value='';}
+      };
+      pick.append(picker);
+      box.append(caption,pick);
+      restore.append(box);
+    }
+    if (pending) message('请在上方选齐目录后预检。清空选择可退出恢复。');
+  }
   function render() {
     invalidate();
     const packages=session.packages,plugins=session.plugins;
     const entries=get('packages'),list=get('plugins');
     entries.replaceChildren();
     list.replaceChildren();
-    if (!packages.length) entries.append(element('p','尚未添加目录，可直接预检原版。','mod-empty'));
+    renderRestore(packages);
+    if (!packages.length) entries.append(element('p',session.pending?'等待选择配置中的目录。':'尚未添加目录，可直接预检原版。','mod-empty'));
     packages.forEach(({id,title,report,enabled},i)=>{
       const note=report.ready?report.files.length+' 个文件 · '+size(report.bytes)+' · '+report.plugins.length+' 个插件':
         '已停用 · '+report.issues.length+' 个问题';
@@ -134,17 +178,45 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
       arrows(box,name,i,plugins.length,d=>session.movePlugin(key,d));
       list.append(box);
     });
-    profile.disabled=!packages.some(p=>p.enabled);
-    profile.value=profile.disabled?'vanilla':session.id;
-    get('context').textContent=profile.disabled?'原版独立存档':'使用小写字母、数字、短横线或下划线。配置变化时分开保存。';
+    profile.disabled=session.pending || !packages.some(p=>p.enabled);
+    profile.value=session.pending || !profile.disabled?session.id:'vanilla';
+    get('context').textContent=session.pending?'正在恢复配置':profile.disabled?'原版独立存档':
+      '使用小写字母、数字、短横线或下划线。配置变化时分开保存。';
   }
 
+  load.onchange=async()=>{
+    const [file]=load.files;
+    if (!file) return;
+    controls.disabled=true;
+    try {
+      if (file.size>configLimit) throw Error('配置文件超过 1 MiB');
+      const text=await file.text();
+      if (disposed) return;
+      session.importConfig(text);
+      render();
+    } catch (e) {message('导入失败 · '+e.message,true);}
+    finally {load.value='';controls.disabled=false;}
+  };
+  save.onclick=()=>{
+    try {
+      const text=session.exportConfig();
+      const link=element('a');
+      link.download='reoblivion-'+profile.value+'-'+get('result').dataset.fingerprint.slice(0,12)+'.json';
+      const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+      link.href=url;
+      try {link.click();} finally {setTimeout(()=>URL.revokeObjectURL(url),30000);}
+    } catch(e) {message('导出失败 · '+e.message,true);}
+  };
   input.onchange=()=>{
     try { if (input.files.length) {session.add(input.files);render();} }
     catch (e) {message('导入失败 · '+e.message,true);}
     finally {input.value='';}
   };
-  profile.oninput=()=>{session.id=profile.value;invalidate();};
+  profile.oninput=()=>{
+    session.id=profile.value;
+    invalidate();
+    if (session.saved) renderRestore(session.packages);
+  };
   get('reset').onclick=()=>{session.reset();render();};
   cancel.onclick=()=>controller?.abort();
   get('preview').onclick=async()=>{
@@ -156,7 +228,7 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
     cancel.hidden=false;
     message('正在分块校验文件并检查插件依赖…');
     try {
-      const {lock}=await session.preview({signal:controller.signal});
+      const {lock,comparison}=await session.preview({signal:controller.signal});
       const {ordered,conflicts,fingerprint,config}=lock;
       result.append(element('h3','生效顺序'),element('p',ordered.map(p=>p.name).join(' → ')));
       const details=element('details');
@@ -173,8 +245,27 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
         result.append(conflictsList);
       }
       result.append(element('small','存档空间 '+config.saveNamespace+' · '+fingerprint.slice(0,12)));
-      message('预检通过。BSA 内部覆盖及脚本兼容性仍需在游戏中验证。');
-      start.disabled=false;
+      result.dataset.fingerprint=fingerprint;
+      save.disabled=false;
+      if (comparison && !comparison.matches) {
+        const warning=element('div',undefined,'mod-warning');
+        warning.append(element('p','原配置指纹 '+comparison.previous.slice(0,12)+' 与本次不同，原存档将保留在原配置下。'));
+        if (comparison.baseChanged) warning.append(element('p','原版资源清单已变化。'));
+        for (const {title,id} of comparison.changed) warning.append(element('p','文件或时间变化 · '+title+' · '+id));
+        for (const {title,id} of comparison.missing) warning.append(element('p','未启用资源包 · '+title+' · '+id));
+        if (comparison.inactive.length) warning.append(element('p','未启用原插件 · '+comparison.inactive.join('、')));
+        const confirm=element('label'),check=element('input');
+        check.type='checkbox';
+        check.id='mod-confirm-change';
+        check.onchange=()=>{start.disabled=!check.checked;};
+        confirm.append(check,'我已核对变化，同意使用独立存档。');
+        warning.append(confirm);
+        result.append(warning);
+        message('配置已变化。可重新选择原目录，或确认后启动。',true);
+      } else {
+        message((comparison?'与原配置指纹一致。':'预检通过。')+'BSA 内部覆盖及脚本兼容性仍需在游戏中验证。');
+        start.disabled=false;
+      }
     } catch (e) {
       if (controller.signal.aborted) message('已取消预检。');
       else message('预检失败 · '+explainModError(e,session.packages),true);
@@ -187,12 +278,12 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
   start.onclick=async()=>{
     controls.disabled=true;
     message('正在启动游戏…');
-    try {await onLaunch(session.launch());}
+    try {await onLaunch(session.launch({acceptChanged:get('confirm-change')?.checked}));}
     catch (e) {
       controls.disabled=false;
       message('启动失败 · '+e.message,true);
     }
   };
   render();
-  return ()=>{controller?.abort();session.reset();root.replaceChildren();};
+  return ()=>{disposed=true;controller?.abort();session.reset();root.replaceChildren();};
 }
