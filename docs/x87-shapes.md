@@ -131,3 +131,24 @@ node tools/perf/zone_dot.mjs build/fps-visits/candidate build/fps-dot-single/can
 ```
 
 本机生成 `0f8d6e443928`，128,045,318 字节，比 `ad8d5668558d` 多 8,691 字节。384 个对象中仅驱动不同。双目录检查分别初始化独立的 Wasm 和内存，按相同种子校验 20,013 组寄存器、浮点状态、PC、停点与数据。原配对模块复建摘要也一致，复测 20,013 组和 16 组监视及脏区对照均通过。监视控制字段的直接写入只用于已核对地址的配对模块。
+
+### 独立运行实测
+
+[Chrome 原始报告](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-90-0f8d6e443928-pages-poll-local.json)使用本机 1.0.228、640×480、原始 Wasm、无模拟网络限速，重启后转镜阶段无并行构建或其他游戏回放。复测命令如下。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --poll-soak --frame-io --soak-seconds 90 --dispatch build/fps-dot-single/candidate --report
+```
+
+| 时间 | FPS | 段内最差 10 秒 FPS | P95 ms | 最长 ms | 异步等待 ms |
+|---|---:|---:|---:|---:|---:|
+| 0–30 秒 | 28.12 | 27.8 | 38.2 | 76.4 | 128.2 |
+| 30–60 秒 | 27.98 | 27.5 | 37.8 | 81.1 | 29.9 |
+| 60–90 秒 | 26.60 | 23.9 | 38.7 | 629.5 | 1,080.9 |
+
+前后两次出门步行分别为 23.94 和 25.36 FPS，静音音乐调度均无欠载。90.076 秒转镜共 2,483 个间隔，均值 36.28 ms，27.57 FPS。13 个间隔超过 50 ms，2 个超过 100 ms。第 1,726、1,727 帧分别用时 629.5、504.3 ms，其中等待 `stop.ready` 用时 584.0、454.4 ms，两帧收到的资源页均为零。此统计也包含非文件类的异步操作，具体原因尚未确定。即使扣去 1,239.0 ms 异步等待及 554.1 ms 主动让出，平均仍约 35.56 ms。所有间隔均超过 25 ms。
+
+基于两次交替对照、独立差分和实绘通过，已将完整摘要加入本机试玩优先列表。性能差异以同轮配对为准。此前的 26.57 FPS 启用持久缓存与平衡限速，不能直接相减归因给点积。可用 `REOBLIVION_PLAY_DISPATCH=build/fps-visits/candidate node tools/play.mjs` 显式切回原 1,439 区版。基础构建、导出和线上环境均未改变。
