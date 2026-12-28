@@ -1,7 +1,7 @@
 from copy import deepcopy
 import unittest
 
-from tools.accept_exterior import check, check_soak
+from tools.accept_exterior import check, check_soak, check_balanced_worker
 
 
 class Soak(unittest.TestCase):
@@ -32,3 +32,20 @@ class Soak(unittest.TestCase):
         for options in [dict(soak=s) for s in (-30,1,59,1801,True)]+[dict(soak=60,cross=True),dict(soak=60,returns=1)]:
             with self.assertRaises(ValueError):
                 check(None,None,None,**options)
+
+    def test_combined_worker_requires_real_overlap_and_accounted_payloads(self):
+        rate=2*1024**2
+        data=dict(assets=dict(received=196608,
+            readWindow=dict(width=3,batches=1,overlapped=1),
+            ioWorker=dict(requests=3,responses=3,errors=0,cancelled=0,pending=0,transferred=196608),
+            pace=dict(profile='balanced',rate=rate,cancelled=0,arrived=131072,requested=131072,
+                      cachedBytes=65536,requestPeak1s=131072)))
+        check_balanced_worker(data)
+        for group,key,value in [('readWindow','overlapped',0),('readWindow','width',1),
+                                ('ioWorker','pending',1),('ioWorker','cancelled',1),
+                                ('pace','requested',196608),('pace','cachedBytes',0),
+                                ('pace','rate',rate*2),('pace','requestPeak1s',rate+262145)]:
+            other=deepcopy(data)
+            other['assets'][group][key]=value
+            with self.subTest(group=group,key=key),self.assertRaises(ValueError):
+                check_balanced_worker(other)

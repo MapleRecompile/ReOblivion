@@ -10,6 +10,7 @@ from time import monotonic_ns
 
 from tools.accept_exterior import SLOTS, escape_path, server_routes, verify
 from tools.accept_probe import check_browser
+from tools.trial_routes import compare_objects,pace_routes,check_worker,io_routes
 from tools.analyze.pe import ROOT, REPORT, require
 from tools.image.source import open_source
 from tools.passage_cache import dungeon_checkpoint, digest
@@ -35,19 +36,6 @@ def bandwidth(events,logical):
                 wasmBytes=sum(n for _,path,n in events if path=='/probe.wasm'))
 
 
-def compare_objects(base,candidate):
-    require(base['profile']==candidate['profile']=='tes4-1.0.228-cb6aa2fb' and
-            base['schema']==candidate['schema'],'incompatible walk build')
-    def hashes(manifest):
-        rows=manifest['objects']
-        result={o['source']:o['sha256'] for o in rows}
-        require(len(result)==len(rows),'duplicate walk object')
-        return result
-    left,right=hashes(base),hashes(candidate)
-    require(left.keys()==right.keys() and {k for k in left if left[k]!=right[k]}=={'driver.cpp','regions.cpp'},
-            'changes outside walk dispatch')
-
-
 def freeze_modules(routes,modules):
     # Serve identical client code across independent processes, even if the
     # working tree changes during the four launches. Leave game pages lazy.
@@ -58,29 +46,6 @@ def freeze_modules(routes,modules):
     for name,code in modules.items():
         routes[name]=('text/javascript',lambda code=code:code)
     return sha256(json.dumps({k:sha256(v).hexdigest() for k,v in modules.items()},sort_keys=True).encode()).hexdigest()
-
-
-def pace_routes(routes,pace):
-    # Use a separate versioned namespace on this temporary test origin.
-    profile=json.loads(routes['/profile'][1]())
-    version=sha256(json.dumps(profile['files'],sort_keys=True).encode()).hexdigest()
-    profile.update(pace=pace,assetVersion=version)
-    routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
-    for path in list(routes):
-        if path.startswith('/asset/'):
-            routes['/asset/'+version+'/'+path[7:]]=routes.pop(path)
-    for module in ['play-pacing','r2/pacing','r2/transport']:
-        path='web/'+module+'.mjs'
-        routes['/'+path]=('text/javascript',(ROOT/path).read_bytes)
-
-
-def check_worker(assets,enabled):
-    worker=assets.get('ioWorker')
-    require(bool(worker)==enabled,'unexpected page worker')
-    if enabled:
-        require(worker['transferred']==assets['received'] and worker['errors']==0 and
-                worker.get('cancelled',0)==worker['pending']==0 and
-                worker['responses']==worker['requests']>0,'page worker transfer mismatch')
 
 
 def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None,io_window=None):
@@ -134,14 +99,7 @@ def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None,io_w
         if pace:
             pace_routes(routes,pace)
         if io_worker is not None:
-            profile=json.loads(routes['/profile'][1]())
-            profile['ioWorker']=io_worker
-            if io_window:
-                profile['ioWindow']=io_window
-            routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
-            for name in ['worker-assets','page-worker','play-pacing','r2/transport','r2/pacing']:
-                path='web/'+name+'.mjs'
-                routes['/'+path]=('text/javascript',(ROOT/path).read_bytes)
+            io_routes(routes,io_worker,io_window)
         module_sha=freeze_modules(routes,modules if modules is not None else {})
         def restart(raw,_sizes):
             finish(raw)

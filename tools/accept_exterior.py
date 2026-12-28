@@ -9,6 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from tools.accept_probe import check_browser
+from tools.trial_routes import compare_objects,pace_routes,check_worker,io_routes
 from tools.accept_save_scene import check_reads
 from tools.analyze.pe import CONFIG, ROOT, REPORT, require
 from tools.image.source import open_source
@@ -103,12 +104,15 @@ def check_soak(data,rss,seconds):
                 'invalid soak image pair')
 
 
-def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0):
+def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False):
     require(type(soak) is int and 0<=soak<=1800 and not soak%30 and
             not (soak and (cross or returns)),'invalid soak duration or route')
     require(type(returns) is int and 0<=returns<=10 and not (cross and returns),'invalid exterior route')
     restart=bool(restart or cross or returns or soak)
-    wasm=ROOT/'build/post/oblivion.wasm'
+    wasm=(dispatch or ROOT/'build/post')/'oblivion.wasm'
+    if dispatch:
+        compare_objects(json.loads((ROOT/'build/post/objects.json').read_bytes()),
+                        json.loads((dispatch/'objects.json').read_bytes()))
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
     with TemporaryDirectory() as tmp:
@@ -117,6 +121,9 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     path=escape_path(image)
     with open_source(image,image=True) as source:
         routes=server_routes(source,path,checkpoint,preview)
+        if balanced_io3:
+            pace_routes(routes,'balanced')
+            io_routes(routes,True,3)
         first=None
         rss={}
         browser=None
@@ -138,6 +145,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
             data=json.loads(raw)
             require('error' not in data,raw[:1700])
             data.pop('preview',None)
+            if balanced_io3:
+                check_balanced_worker(data)
             first=verify(data,sha,info['build'])
             print('verified exit, restarting Chrome for autosave',first['sizes']['autosave.ess'],flush=True)
             # Only the origin's own database survives. Do not serve or import
@@ -155,6 +164,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
                             progress=progress,max_result_bytes=2500000,on_launch=launched if returns or soak else None)
     data=json.loads(raw)
     require('error' not in data,raw[:1700])
+    if balanced_io3:
+        check_balanced_worker(data)
     if preview:
         name='exterior-soak.png' if soak else 'exterior-returns.png' if returns else 'exterior-water.png' if cross else 'exterior-restart.png' if restart else 'exterior-preview.png'
         (ROOT/'build'/name).write_bytes(base64.b64decode(data.pop('preview'),validate=True))
@@ -169,6 +180,16 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     if restart:
         return dict(exit=first,reload=verify_reload(data,first,cross,returns))
     return verify(data,sha,info['build'])
+
+
+def check_balanced_worker(data):
+    assets=data['assets']
+    check_worker(assets,True)
+    pace=assets['pace']
+    require(assets['readWindow']['width']==3 and assets['readWindow']['overlapped']>0 and
+            pace['profile']=='balanced' and pace['rate']==2*1024**2 and not pace['cancelled'] and
+            pace['arrived']+pace['cachedBytes']==assets['received'] and pace['requested']==pace['arrived']
+            and pace['requestPeak1s']<=pace['rate']+262144,'invalid balanced page worker')
 
 
 def check_images(data,step,restart=False,cross=False,returns=0):
@@ -333,6 +354,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-wasm',required=True)
     parser.add_argument('--chrome',required=True)
+    parser.add_argument('--dispatch',type=Path,help='directory containing a compatible dispatch trial')
+    parser.add_argument('--balanced-io3',action='store_true',help='test paced three-page worker reads')
     parser.add_argument('--soak-seconds',type=int,default=0,help='outdoor endurance after Continue, 30 to 1800 seconds in 30 second increments')
     parser.add_argument('--sewer-returns',type=int,choices=range(1,11),default=0,help='restart and repeat the sewer entry and exit')
     parser.add_argument('--cross-water',action='store_true',help='restart and continue across the water toward Vilverin')
@@ -341,9 +364,14 @@ if __name__=='__main__':
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
     args.restart |= args.cross_water or bool(args.sewer_returns or args.soak_seconds)
-    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds)
+    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds,
+                 dispatch=args.dispatch,balanced_io3=args.balanced_io3)
     if args.report:
         name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
+        if args.dispatch:
+            name=name.replace('-local','-'+(result['exit'] if args.restart else result)['wasmSha256'][:12]+'-local')
+        if args.balanced_io3:
+            name=name.replace('-local','-balanced-io3-local')
         (REPORT/name).write_text(json.dumps(result,indent=2)+'\n')
     summary=result['reload'] if args.restart else result
     print(json.dumps({k:summary[k] for k in ('timing','phases','music','movement','travel') if k in summary}))

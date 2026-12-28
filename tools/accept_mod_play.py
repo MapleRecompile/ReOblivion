@@ -7,7 +7,7 @@ import re
 
 from tools.accept_exterior import server_routes
 from tools.accept_probe import check_browser
-from tools.accept_gate_cache import pace_routes
+from tools.trial_routes import io_routes,pace_routes
 from tools.analyze.pe import ROOT, REPORT, require
 from tools.image.source import open_source
 from tools.passage_cache import digest
@@ -24,7 +24,7 @@ def check(image,chrome,pace=None,io_worker=False,io_window=False):
         if pace:
             pace_routes(routes,pace)
         config=json.loads(routes['/profile'][1]())
-        config.update(modManager=True,ioWorker=io_worker,ioWindow=3 if io_window else 1)
+        config['modManager']=True
         routes['/profile']=('application/json',lambda:json.dumps(config).encode())
         page=(ROOT/'web/play.html').read_bytes().replace(b'/web/play.mjs',b'/tests/host/mod_launch.mjs')
         routes['/']=('text/html; charset=utf-8',lambda:page)
@@ -32,9 +32,7 @@ def check(image,chrome,pace=None,io_worker=False,io_window=False):
         for name in ['play','play-worker','play-metrics','input','mods/manager','mods/config','mods/hash','mods/launch']:
             routes['/web/'+name+'.mjs']=('text/javascript',(ROOT/'web'/(name+'.mjs')).read_bytes)
         if io_worker:
-            for name in ['worker-assets','page-worker','play-pacing','r2/transport','r2/pacing']:
-                path='web/'+name+'.mjs'
-                routes['/'+path]=('text/javascript',(ROOT/path).read_bytes)
+            io_routes(routes,True,3 if io_window else 1)
         routes['/web/mods/manager.css']=('text/css',(ROOT/'web/mods/manager.css').read_bytes)
         routes['/tests/host/mod_launch.mjs']=('text/javascript',(ROOT/'tests/host/mod_launch.mjs').read_bytes)
         for name in ['sha2.js','_md.js','_u64.js','utils.js']:

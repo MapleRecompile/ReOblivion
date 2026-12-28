@@ -175,7 +175,7 @@ def verify(trace,dungeon=False,*,destination=None):
 
 
 def dispatch_hash(directory):
-    from tools.accept_gate_cache import compare_objects
+    from tools.trial_routes import compare_objects
     from tools.passage_cache import digest
     trial=json.loads((directory/'objects.json').read_bytes())
     compare_objects(json.loads((ROOT/'build/post/objects.json').read_bytes()),trial)
