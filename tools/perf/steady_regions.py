@@ -87,17 +87,20 @@ def expand(source,report,output):
     """Rebuild the two generated dispatch units from verified guest blocks."""
     manifest=snapshot(source)
     owners=[[int(k,16),int(root,16)] for k,root in report.get('owners',())]
-    if owners:
+    visits=report.get('strategy')=='block-visits'
+    if owners or visits:
         require(manifest['files']['driver.cpp']==report['driver'] and 'regionOwners' not in manifest,
                 'wrong cluster baseline')
-    expected='u16-driver' if owners else 'u8-driver'
+    if visits:
+        require(not owners and manifest['files']['regions.cpp']==report['regions'],'wrong visit baseline')
+    expected='u16-driver' if owners or visits else 'u8-driver'
     source_map=manifest['files']['source-map.json']
     pinned=None
     if source_map!=report['sourceMap']:
         # A reviewed AOT addition can leave every selected function unchanged.
         # Pin both the new map and the exact regenerated C++ for that selection.
         pinned=report.get('selection',{}).get('verifiedRegionSources',{}).get(source_map)
-        require(not owners and bool(pinned),'wrong source snapshot')
+        require(not owners and not visits and bool(pinned),'wrong source snapshot')
     require(manifest.get('walkPrefix') and manifest['regionIndex']==expected,'wrong source snapshot')
     old=tuple(int(pc,16) for pc in manifest['sceneRegions'])
     added=report['added'] if owners else report['selection']['added']
@@ -114,7 +117,7 @@ def expand(source,report,output):
             if line.startswith('"0x') and int(line[1:11],16)+0x400000 in wanted:
                 mapping.update(json.loads('{'+line.strip().rstrip(',')+'}'))
     driver=(source/'driver.cpp').read_text()
-    before=region_router(old,indexed=True,front=True,wide=bool(owners))
+    before=region_router(old,indexed=True,front=True,wide=expected=='u16-driver')
     require(driver.count(before)==1,'unrecognized region driver')
     wide=len({pc>>9 for pc in new})>255
     after=region_router(new,indexed=True,front=True,wide=wide,owners=owners)
@@ -125,6 +128,8 @@ def expand(source,report,output):
         shutil.copytree(source,dest)
         (dest/'driver.cpp').write_text(driver.replace(before,after))
         (dest/'regions.cpp').write_text(regions)
+        if visits:
+            manifest['generator']['tools/perf/visit_regions.py']=sha(Path(__file__).with_name('visit_regions.py'))
         if owners:
             manifest['regionOwners']=owners
             manifest['generator']['tools/perf/cluster_walk.py']=sha(Path(__file__).with_name('cluster_walk.py'))
