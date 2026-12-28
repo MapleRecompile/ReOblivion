@@ -1196,3 +1196,34 @@ done
 | 全部索引越界 | 0.566 | 0.564 | 4/6 |
 
 另外两版从首块开始推测，纯索引越界分别变慢 27.4% 和 6.2%，未保留。混合输入按估算频数折算仅约 0.11 ms/间隔。连续返回的合成调用没有复现游戏的缓存、出口与宿主负载，不能当作实测帧收益。本轮未运行全流程或 Chrome，未修改默认构建。
+
+### 723 区按值传递预算与热区间判断
+
+[先前的局部预算实验](zone-state.md)仍通过引用传入预算，再从热区写回。本轮对 723 个区间和共同分派器同时改签名，保留同模块的原版 run 作为对照。仅生成双入口测量构建。
+
+* `budget` 沿用 CPU 和最后站点的不别名约束，直接传入并返回剩余预算，不再传预算地址。外层已经减去一块，区内最大剩余量为 0xfffffffe，可用 0xffffffff 单独表示未命中。冷区回退、每块更新最后 PC、故障停点保持原样。
+* `guards` 在 [0x401000, 0x975000) 之外才执行原先的返回哨兵、导入、映像范围检查。编译期断言该区间在映像内并与哨兵、静态导入不交，生成时核对动态导入范围和原始停点代码。区间内仍精确检查入口。
+* `combined` 同时使用两项改动。
+
+```sh
+.venv/bin/python -m unittest tests.test_value_budget tests.test_zone_state tests.test_paired_walk tests.test_page_dispatch tests.test_lookup_hit
+for mode in guards budget combined; do
+  .venv/bin/python -m tools.perf.value_budget generated/wide "build/v-$mode" --mode "$mode" --cache build/obj-cache
+  for order in AB BA AB BA AB BA; do
+    node tools/perf/value_budget.mjs "build/v-$mode" generated/wide "$order"
+    node tools/perf/zone_state.mjs "build/v-$mode" generated/wide
+  done
+done
+```
+
+[Node 独立微基准](../reports/tes4-1.0.228-cb6aa2fb/walk-value-budget.json)每版通过 5,886 项差分，覆盖零和最大预算、返回哨兵、宿主入口、未映射及非法 PC、寄存器和访存路径。每套测试六进程，每进程预热 6 轮再交替 21 轮，取进程中位数的中位数。每格为原版 → 候选 ms，统一了两个脚本中相反的 A/B 命名。除 24 块循环重复 16,384 次，其他路径各重复 65,536 次。RET 使用人工排列的真实单块返回译文。
+
+| 路径 | guards | budget | combined |
+|---|---:|---:|---:|
+| 0x6dff70，5 块 | 1.124 → 1.102 | 1.136 → 1.059 | 1.129 → 1.033 |
+| 0x6e0080，2 块 | 0.569 → 0.542 | 0.568 → 0.563 | 0.569 → 0.522 |
+| 0x6d8100，24 块 | 1.658 → 1.649 | 1.397 → 1.341 | 1.411 → 1.347 |
+| 15 个热区的 RET | 0.330 → 0.333 | 0.330 → 0.359 | 0.329 → 0.360 |
+| 热区、区内空洞和冷区交错 RET | 0.549 → 0.555 | 0.558 → 0.583 | 0.552 → 0.577 |
+
+组合版 e93b0f8d 三条多块路径均为 6/6 次更快，但跨区单块与混合 RET 分别慢 9.5% 和 4.4%。其他进程共享此机，微基准不能单独证明整帧改善。未改变默认构建。
