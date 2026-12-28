@@ -4,6 +4,7 @@ import json
 import math
 import os
 import subprocess
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from tools.analyze.pe import ROOT, REPORT, require
@@ -173,12 +174,25 @@ def verify(trace,dungeon=False,*,destination=None):
     return result
 
 
-def run(report=False,dungeon=False,*,destination=None):
+def dispatch_hash(directory):
+    from tools.accept_gate_cache import compare_objects
+    from tools.passage_cache import digest
+    trial=json.loads((directory/'objects.json').read_bytes())
+    compare_objects(json.loads((ROOT/'build/post/objects.json').read_bytes()),trial)
+    sha=digest(directory/'oblivion.wasm')
+    require(sha==trial['wasm']['sha256'],'stale continuous trial')
+    return sha
+
+
+def run(report=False,dungeon=False,*,destination=None,dispatch=None,progress=False):
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
-    cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
+    sha=dispatch_hash(dispatch) if dispatch else None
+    cmd=['node','tools/trace.mjs',str(dispatch.resolve()) if dispatch else 'build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage','--walk-passage',
          '--follow-ambush','--pit-combat','--pit-loot','--pit-gear','--continuous-gear']
+    if progress:
+        cmd.append('--trace-progress')
     if dungeon or destination:
         cmd.extend(['--walk-breach','--take-thief','--search-shaman','--enter-dungeon'])
     if destination:
@@ -193,19 +207,25 @@ def run(report=False,dungeon=False,*,destination=None):
     capture_unmapped(trace,False,REPORT if report else None)
     require(trace['stop']['reason']=='player route collected',str(trace['stop'])[:500])
     result.check_returncode()
+    require(not sha or trace['build']['wasmSha256']==sha,'continuous trial changed')
     return verify(trace,dungeon,destination=destination)
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report',action='store_true')
+    parser.add_argument('--dispatch',type=Path,help='compatible directory with a trial dispatcher')
+    parser.add_argument('--progress',action='store_true',help='report live input checkpoints on stderr')
     parser.add_argument('--enter-dungeon',action='store_true',help='cross the wall, take the key and enter the next cell')
     for step in ('magic','zombie','hall'):
         parser.add_argument(f'--{step}-walk',action='store_true',help=f'include all steps through {step}')
     args=parser.parse_args()
     destination=next((s for s in ('hall','zombie','magic') if getattr(args,s+'_walk')),None)
-    result=run(args.report,args.enter_dungeon,destination=destination)
+    result=run(args.report,args.enter_dungeon,destination=destination,dispatch=args.dispatch,
+               progress=args.progress)
     if args.report:
         name=destination or ('dungeon' if args.enter_dungeon else 'gear')
+        if args.dispatch:
+            name+='-'+result['wasmSha256'][:12]
         (REPORT/f'passage-continuous-{name}-local.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result))
