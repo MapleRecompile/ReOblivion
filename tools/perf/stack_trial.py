@@ -11,7 +11,7 @@ from tools.perf.zone_pair_store_single import combine
 from tools.perf.zone_stack_single import rewrite as stack
 
 
-def build_trial(output,paired,rewrite,*,tail_source=None):
+def build_trial(output,paired,rewrite,*,tail_source=None,simd_source=None):
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     cache=ROOT/'build/obj-cache'
     base=ROOT/'build/fps-stack-single/candidate'
@@ -28,7 +28,7 @@ def build_trial(output,paired,rewrite,*,tail_source=None):
         counts=stack(src,'both')
         require(counts['entries']==1642 and counts['zones']==778,'changed stack selection')
         rewrite(src,paired)
-        result=build(src,target,1,cache,tail_source=tail_source)
+        result=build(src,target,1,cache,tail_source=tail_source,simd_source=simd_source)
         objects=[o for o in result['objects'] if o['source']!='prefix.cpp']
         require(len(objects)+int(paired)==len(result['objects']),'unexpected prefix object')
         verify_visits(original,dict(objects=objects))

@@ -56,6 +56,29 @@ class BuildClientTest(unittest.TestCase):
         code=subprocess.check_output([tool,'-d',self.out/'oblivion.wasm'],text=True)
         self.assertIn('return_call',code)
 
+    def test_simd_is_opt_in_and_does_not_change_unrelated_objects(self):
+        for invalid in ('src/blocks_00001000.cpp','initializers/initializers.cpp','prefix.cpp',''):
+            with self.assertRaisesRegex(ValueError,'SIMD dispatch source'):
+                build(self.src,self.out,1,simd_source=invalid)
+        self.driver.write_text('''#include <api.h>
+#ifdef __wasm_simd128__
+#include <wasm_simd128.h>
+extern "C" int guest(int* p){wasm_v128_store(p,wasm_i32x4_splat(init()));return p[0];}
+#else
+extern "C" int guest(int* p){return *p=init();}
+#endif''')
+        self.seal()
+        ordinary=build(self.src,self.out,1)
+        trial=build(self.src,self.out,1,simd_source='driver.cpp')
+        self.assertNotIn('simdSource',ordinary)
+        self.assertEqual(trial['simdSource'],'driver.cpp')
+        self.assertNotIn('tailSource',trial)
+        self.assertEqual(ordinary['objects'][1],trial['objects'][1])
+        tool=subprocess.check_output(['em++','-print-prog-name=llvm-objdump'],text=True).strip()
+        code=subprocess.check_output([tool,'-d',self.out/'oblivion.wasm'],text=True)
+        self.assertIn('v128.store',code)
+        self.assertEqual(build(self.src,self.out,1),ordinary)
+
     def test_opt_in_cache_integrity_and_dependencies(self):
         cache = self.src.parent / 'objects'
         (self.src / 'src').mkdir()
