@@ -1,0 +1,52 @@
+# 热区间直接调用与返回
+
+[生成器](../tools/perf/zone_calls.py)基于 1.0.228 的栈合并版和[普通帧入口采样](../reports/tes4-1.0.228-cb6aa2fb/ordinary-blocks-d8300c31d256-512.json)。只处理跨 512 字节区的静态 CALL，返回地址必须是调用区内的热入口。由被调地址遍历该区内已知后继，最多八块，需要至少一处 RET，遇到嵌套调用则拒绝。排除早前有异常差异的 `0x723e00` 区。按首窗调用点计数选出 32 处，首窗 19,244 个源 PC 样本，留出窗 19,134 个，分别占所有样本的 1.28% 和 1.24%。源块命中不保证一次 CALL 和 RET 都能直接连通。
+
+## 快速路径与回退
+
+A 使用 `run_prefix`，B 仍用 `run`。调用方先执行原有压栈和跳转。剩余预算足够、没有故障、监视和脏区均关闭且实际 EIP 命中时，扣一块预算后进入内联的被调区。区内使用当前选中的译文，读取真实返回栈。若实际退役 PC 属于已核实的返回块，返回地址也正好匹配调用方续点，才扣减下一块预算并在本区继续。其他出口正常返回调度器。复制被调区时还没有插入任何跨区优化，避免生成递归链。
+
+初版 `6ea7af73756b` 通过 71,944 组单块检查，但多块差分发现 4 个相同的陷阱现场差异。调用方 `0x7584a0`，预算 6，种子 1、3、5、7，返回后执行 `0x7584b5` 越界。客体 EIP 相同，试验版的 last 停在 `0x961137`。外层调度器在进入新块前就会记录目标地址，区内直接续接漏了这次更新。该版未进浏览器，已清理。
+
+修正版 `58554b5a4586` 在调用和返回两处跨区入口显式写入 previous，使用 volatile 保证正常返回时可能被覆盖的写入在陷阱前仍然可见。配对模块 128,464,537 字节，客体基址、寄存器位置和内存大小均与默认构建一致。
+
+## 验证
+
+- [小型测试](../tests/test_zone_calls.py)覆盖 1,792 组预算、故障、监视开关、改写返回栈及旁路出口组合，额外核对被调入口及返回续点执行时已发布的地址。
+- [单块差分](../tools/perf/arena_entries.mjs)覆盖 8,993 个有界热入口的 71,944 组输入，71,646 次预算耗尽、270 次相同陷阱和 28 次其他相同退出。49 个含不定次重复的入口不参加。
+- [多块差分](../tools/perf/call_entries.mjs)在两份独立实例中从每个调用点用 8 组输入逐步增加预算，最长 10 块。只延伸到已知被调路径和第一个返回续点。[输入检查](../tools/perf/call_entries.py)按函数摘要核对 6 处重复指令均在块内设置 9 或 13 次。实际检查 934 项，256 次到达被调入口，178 次到达匹配的返回，174 次成功执行续点，4 次陷阱状态相同。覆盖 32 个调用点，其中 24 个至少一次成功执行续点。比较 CPU、PC、停止状态、最后块、12 KiB 测试区、零页和前置 64 字节的变化，没有遍历整个地址空间。
+
+```sh
+.venv/bin/python -m unittest tests.test_zone_calls
+.venv/bin/python -m tools.perf.zone_calls --output build/fps-calls/corrected
+set -eo pipefail
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate build/fps-calls/corrected
+.venv/bin/python -m tools.perf.call_entries | node tools/perf/call_entries.mjs build/fps-stack-single/candidate build/fps-calls/corrected
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-calls/corrected --resolution 1920x1080 --report --restart --soak-seconds 60 --paired-soak --poll-soak --frame-io
+```
+
+## 室外实绘结果
+
+[配对数据](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-58554b5a4586-wakes-pages-paired-poll-local.json)来自 Chrome 159、本地镜像和 1920×1080 输出，包含[材质绑定描述符复用](gpu-material-entries.md)。两端共用同一套 JS。出门、自动存档、重启读档和步行通过，音乐以静音输出运行，两次启动均未记录欠载。加载期运行了测试，计时前结束。全段 60.049 秒，1,564 个间隔，混合 26.05 FPS。40 帧超过 50 ms，5 帧超过 100 ms，最长 126.3 ms。全部超过 16.67 ms。
+
+每窗按 ABBABAAB 交替，每组四帧 A 的均值减去四帧 B 的均值。负值表示 A 更快。各窗不计前 32 帧和不足八帧的尾组。单位为 ms。
+
+| 窗口 | 组数 | A / B 平均 | 组差中位数 | 减等待和让出后 | P95 A / B | P99 A / B |
+|---|---:|---:|---:|---:|---:|---:|
+| 前窗 | 92 | 38.028 / 38.975 | −0.638 | −0.775 | 42.1 / 43.0 | 54.2 / 71.5 |
+| 后窗 | 94 | 37.622 / 38.059 | −0.350 | −0.425 | 40.5 / 43.1 | 75.7 / 53.0 |
+| 合计 | 186 | 37.823 / 38.512 | −0.400 | −0.588 | 41.7 / 43.1 | 54.3 / 57.2 |
+
+两侧各 744 帧，可编程绘制 A 619,371 次，B 619,376 次。扣除等待和让出后 A 在 134 组用时较少，B 在 49 组用时较少。后窗 A 的 P99 高出 22.7 ms。尚无反序与独立入口的实绘结果，暂保留原默认构建。
+
+## 窗口开销
+
+[测试端](../tests/host/exterior_soak.mjs)在保留完整计时的同时，用同一时钟记录每窗首个间隔和开始执行前的准备时间。读回和进度请求均计入准备时间。进度请求包含服务端 RSS 采样及请求往返。仅将每窗首个间隔单列，其余帧连续计算，不删除任何普通慢帧。首窗首间隔是启动时间到第一次 Present，次窗首间隔从上一窗最后一次 Present 起算。
+
+| 窗口 | 首间隔 ms | 准备 ms | 其中读回 ms | 其中进度请求 ms | 其余间隔数 | 其余 FPS | 其余最长 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 前窗 | 101.0 | 26.5 | 0.0 | 24.8 | 773 | 25.79 | 126.3 |
+| 后窗 | 111.6 | 74.1 | 24.5 | 44.6 | 789 | 26.42 | 103.6 |
+
+前窗首间隔减去准备时间仍有 74.5 ms。后窗对应值 37.5 ms。不能将验收开销直接当作游戏加载卡顿，也不能用它解释其他三个超过 100 ms 的间隔。
