@@ -86,3 +86,27 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 | 60–90 秒 | 653 | 21.77 | 20.6 | 4.13 | 71.6 | 470.2 | 6 |
 
 共 90.0555 秒，2,073 个间隔，平均 23.02 FPS。全部超过 33.3 ms，超过 100 ms 的有 24 次。显式等待累计约 3.94 秒，即使从总时间扣除全部显式等待，按提交数量折算也仅约 24.07 FPS。此计算假设其余工作耗时不变，不能用来判断某一帧的停顿来源。本轮没有同配置的串行对照，不能将帧率差单独归因于 Worker、调度器或 Wasm。
+
+## 跨区合并的独立实绘对照
+
+[冷暖实绘记录](../reports/tes4-1.0.228-cb6aa2fb/walk-chrome-2c8c5e4d6565-local.json)使用固定脚本组合 c2d8c21b。候选从 [723 区版本](#723-个静态热区)继续应用[跨区分组](performance.md#按静态跨区转移合并分派函数)。用下列命令构建普通入口版本，再按文首命令传入 `--compare-walk build/cluster --report`。无需配对入口。
+
+```sh
+.venv/bin/python -m tools.perf.steady_regions --source generated/wide \
+  --expand reports/tes4-1.0.228-cb6aa2fb/walk-cluster.json --output generated/cluster
+JOBS=1 .venv/bin/python -m tools.build_client --source generated/cluster --output build/cluster --cache build/obj-cache
+node tools/perf/cluster_paths.mjs build/wide build/cluster
+```
+
+候选 2c8c5e4d 为 126,508,278 字节，仅含常规 `run` 及原有的调试入口 `run_watched` 两个 run 系列导出。对比现役 a559c930 和 723 区 6b26739e，384 个对象中分别只有 driver.cpp.o 和 regions.cpp.o 改变。通过 380 项跨区路径差分。以下实绘比较使用现役作为基线，单位 ms。
+
+| Wasm | 缓存 | 平均间隔 | FPS | P50 | P95 | 最长 | 超过 100 ms | 可编程绘制总数 | 前进距离 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| a559c930 | 冷 | 56.082 | 17.83 | 52.05 | 70.0 | 106.5 | 1 | 29,965 | 134.334 |
+| a559c930 | 暖 | 60.259 | 16.60 | 54.75 | 78.7 | 236.3 | 2 | 30,089 | 148.893 |
+| 2c8c5e4d | 冷 | 65.189 | 15.34 | 54.45 | 131.7 | 152.6 | 5 | 30,135 | 150.771 |
+| 2c8c5e4d | 暖 | 55.111 | 18.15 | 49.70 | 101.4 | 120.7 | 3 | 30,124 | 146.252 |
+
+四次启动均通过读档、画面与 24 次前进轮询校验，无音乐欠载。每次各 44 个间隔，全部超过 16.67 ms。候选冷启动平均间隔上升 16.2%，暖启动下降 8.5%。按版本合并等长两段，P50 从 53.55 降到 51.65 ms，但平均从 58.170 升到 60.150 ms，P95 从 76.6 升到 109.6 ms，超过 100 ms 的次数从 3 增至 8。
+
+各条件只有一轮，基线在先，同机另有并发任务，冷启动的前进距离相差约 12%。本组未直接对照 6b26739e，不能把长间隔归因于跨区分组，也不能与上节不同脚本下的数值直接相减。实绘未确认稳定收益，保留可选生成方式，不切换现役版本。
