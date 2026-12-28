@@ -148,6 +148,21 @@ WALK_BODIES={
 WALK_HEADS={0x459310:'walk_find<false>',0x714c37:'walk_find<true>',0x691e70:'walk_copy'}
 
 
+STRING_BODIES={
+    0x9683b0:'e54ad3971d20ac3353e0694791794f5b8e3ea7cbbd59698ac74d4e4fd9fd730c',
+    0x9683b6:'2aa2ec8531c701f4a799ec445544e9979dbe507bc2e213f01a026d7fdddab6a0',
+    0x9683ba:'e675eed9eb0262bc799687bb07754a1899309a4819479cc7f80176c7b7ce049d',
+    0x9683bf:'9f3b2b125182766f783cf7d7d2f44d9111fecc5719c5a90dc513b3f2dc0c7185',
+    0x9683c3:'41c87348a7d3c0d54c4f22b52fc083866993a27b92ed553216e954f4a71071df',
+    0x9683cb:'01bcd9f68412a986d469b170bf0959dd9f630920fffbd6d57c83dca6c70feb59',
+    0x9683cf:'1e70f793b65dc22eda1fd8ef13b02e7ff14925dcdd4c1158c5dcd196292e2789',
+    0x9683d4:'2bb62d1074811b99ffe642d534cf0cbbf30602e5316172742f969a13751fa0c2',
+    0x9694f0:'3f2ba9a0d50f595dfde15bf7db02d50b6f464cabd68b6411e5d9b5b7bfbd71a7',
+    0x9694f4:'48a51a5f61f563f2d6775d9c5fabc48d589313a5d26db72d097ce040be087324',
+}
+STRING_HEADS={0x9683b0:'false',0x9694f4:'true'}
+
+
 def region_owners(pcs,pairs):
     """Each absorbed 512-byte zone points directly to its lowest member."""
     if not pairs:
@@ -163,7 +178,7 @@ def region_owners(pcs,pairs):
     return owner
 
 
-def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False,owners=()):
+def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False,owners=(),string_prefix=False):
     """Rebuild hot code from the checked-in shard bodies, including side exits."""
     def require(condition,reason):
         if not condition:
@@ -175,6 +190,10 @@ def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False
         require(WALK_BODIES.keys()<=set(pcs),'missing walk loop')
         require(sha(dest/'walk_prefix.inc')=='8e68a36a8ad0c6eb420eb4aff556aac70ac14053c30886c70822975c12bf81be',
                 'unexpected walk prefix')
+    if string_prefix:
+        require(walk_prefix and STRING_BODIES.keys()<=set(pcs),'missing string loop')
+        require(sha(dest/'equal_prefix.inc')=='0d09f61c0e2883b8b9718a2f3f91af05a0ec6816d84edd420cae2d1d7da8ff75',
+                'unexpected string prefix')
     require(not owners or (indexed and front),'merged zones require driver dispatch')
     owner=region_owners(pcs,owners)
     groups=defaultdict(list)
@@ -207,6 +226,9 @@ def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False
             require(0<=i<len(lines) and lines[i].startswith(marker),'wrong region body')
             # Reuse the exact translated instructions. Only change the
             # definition's name and linkage, keeping the cold shard intact.
+            if string_prefix and pc in STRING_BODIES:
+                original='\n'.join(lines[i:lines.index('}',i+1)+1]).encode()
+                require(hashlib.sha256(original).hexdigest()==STRING_BODIES[pc],'unexpected string loop body')
             if walk_prefix and pc in WALK_BODIES:
                 original='\n'.join(lines[i:lines.index('}',i+1)+1]).encode()
                 require(hashlib.sha256(original).hexdigest()==WALK_BODIES[pc],'unexpected walk loop body')
@@ -214,6 +236,8 @@ def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False
             functions.extend(lines[i+1:lines.index('}',i+1)+1])
             targets=sorted(set(int(t,16)+0x400000 for t in row['targets']).intersection(entries))
             body.extend([f'    case {pc:#x}u:',f'    L_{pc:08x}:'])
+            if string_prefix and pc in STRING_HEADS:
+                body.append(f'        equal_prefix<{STRING_HEADS[pc]}>(c,left);')
             if walk_prefix and pc in WALK_HEADS:
                 body.append(f'        {WALK_HEADS[pc]}(c,left);')
             body.extend([f'        hot_{pc:08x}(c);',f'        prev={pc:#x}u;'])
@@ -227,6 +251,10 @@ def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False
         body.extend(['    default: return false;','    }','}'])
     if walk_prefix:
         prefix.append('#include "walk_prefix.inc"')
+    if string_prefix:
+        if string_prefix=='count':
+            prefix.append('#define REOB_STRING_COUNTS')
+        prefix.append((dest/'equal_prefix.inc').read_text())
     zones='\n'.join(prefix+functions+body)+'\n'
     return zones if front else zones+region_router(pcs,indexed=indexed)
 
@@ -320,6 +348,9 @@ def check_entries(source, stage, objects, manifest):
             raise ValueError('Overlapping or missing dispatch units')
         if 'walkPrefix' in manifest and (manifest['walkPrefix'] is not True or 'sceneRegions' not in manifest):
             raise ValueError('Invalid walk prefix mode')
+        if 'stringPrefix' in manifest and (manifest['stringPrefix'] not in ('batch','count') or
+                not manifest.get('walkPrefix') or ('prefix_counts' in manifest['exports'])!=(manifest['stringPrefix']=='count')):
+            raise ValueError('Invalid string prefix mode')
         owners=manifest.get('regionOwners',())
         if 'regionOwners' in manifest and (not owners or manifest.get('regionIndex')!='u16-driver'):
             raise ValueError('invalid zone ownership mode')
@@ -332,7 +363,8 @@ def check_entries(source, stage, objects, manifest):
                     or manifest.get('dispatch') not in ('pages-4k','pages-4k-inline')
                     or (front and region_router(pcs,indexed=True,front=True,wide=wide,owners=owners) not in (source/'driver.cpp').read_text())
                     or region_source(source,mapping,pcs,indexed=indexed,front=front,
-                                     walk_prefix=manifest.get('walkPrefix',False),owners=owners)!=(source/'regions.cpp').read_text()):
+                                     walk_prefix=manifest.get('walkPrefix',False),owners=owners,
+                                     string_prefix=manifest.get('stringPrefix',False))!=(source/'regions.cpp').read_text()):
                 raise ValueError('Invalid region dispatch')
         if manifest.get('dispatch') in ('pages-4k','pages-4k-inline'):
             loops=[int(cycle[0],16) for cycle in manifest.get('sceneLoops',[])]

@@ -1133,3 +1133,41 @@ done
 另以未合并的 723 区版本为基线，对其中至少 6 个入口的 332 个区间分别增加 512 字节索引。先检查地址所属区间，再用低 9 位查入口号，索引为零时回退。配对模块 759be2e5 通过上节的 380 项路径差分。
 
 [Node ABBA 记录](../reports/tes4-1.0.228-cb6aa2fb/walk-byte-index-trial.json)排除前八个间隔后，每侧 18 个间隔。平均 57.706 → 57.989 ms，P50 为 54.396 → 57.156 ms，P95 为 75.956 → 73.497 ms，绘制 12,944 → 12,946。候选仅 5/9 组较快。同期有编译和其他回放。BAAB 虽收到路线结束事件，未取得合格的室外移动记录，未计入。现有数据无法确认收益，未保留字节索引实现。
+
+### 可选的四字节字符串比较
+
+[室外退役块采样](../reports/tes4-1.0.228-cb6aa2fb/walk-blocks.json)中，0x9683b0 的相等分支集中在首个长间隔。开箱时 0x9694f4 也频繁执行。这两条回边对四个相等且非零的字节均需八块。实验构建只批量前进完整组，每组原样扣除八块预算，保留已经计费的下一次原始比较以恢复 EAX 或 AX 及算术标志。预算不足、已发生故障、范围不足以读取这一组及下一次比较、遇到零或不等即回退。大小写折叠仍由游戏完成。构建校验十段译文和辅助代码的摘要。
+
+使用上文生成的 723 区 build/wide 和对应的 generated/wide。计数版单独构建，不能用作计时样本。
+
+```sh
+.venv/bin/python -m tools.perf.string_prefix --source generated/wide --output generated/strings
+.venv/bin/python -m tools.perf.string_prefix --source generated/wide --output generated/count --count
+for name in strings count; do
+  JOBS=1 .venv/bin/python -m tools.build_client --source "generated/$name" \
+    --output "build/$name" --cache build/obj-cache
+done
+node tools/perf/string_prefix.mjs build/wide build/strings
+node tools/perf/string_prefix.mjs build/strings build/wide
+NODE_OPTIONS=--import=./tools/perf/string_hist.mjs .venv/bin/python -m tools.perf.walk_blocks \
+  --from-wasm "$key" --time-build build/count --output build/count.json
+for name in wide strings; do
+  .venv/bin/python -m tools.perf.walk_blocks --from-wasm "$key" \
+    --time-build "build/$name" --output "build/$name.json"
+done
+```
+
+[Node 计数和差分](../reports/tes4-1.0.228-cb6aa2fb/walk-strings.json)以 6b26739e 为 A，b06c4000 为 B，仅 regions.cpp.o 改变。计数版 C 为 6023ab9e。B 和 C 均独立复建并逐字节核对对象清单。C 通过 24 次 W 轮询、松键和停步校验。sample.prefixHist 的三行分别至按键、首个间隔末和随后 43 个间隔末，每行两个 18 项计数器组，各自记录每次进入处理了 0 至 15 组、16 组以上（含 16）的次数以及实际组数。
+
+| 阶段 | 循环头 | 进入次数 | 批量处理次数 | 合并的原始块数 |
+|---|---|---:|---:|---:|
+| 首间隔 | 0x9683b0 | 514,577 | 514,573 | 4,439,736 |
+| 首间隔 | 0x9694f4 | 6,806 | 478 | 4,416 |
+| 后 43 间隔 | 0x9683b0 | 7,645 | 7,644 | 63,696 |
+| 后 43 间隔 | 0x9694f4 | 9,174 | 1,401 | 15,320 |
+
+两入口共 20,151 项分段状态差分通过。六进程交替正反序，每进程取 13 轮中位数再跨进程取中位数。相等的 4 字节串每五万次 3.00 → 1.86、2.90 → 1.68 ms，12 字节串 5.45 → 1.95、6.62 → 1.75 ms。空串反而从 1.94 → 2.11、1.51 → 1.61 ms。首间隔合并量约占全程的 98%，微基准的加速倍数不能套用到帧率。
+
+给上述 Node 差分命令末尾追加 `build/count.json` 可复测加权模型。它按 C 首间隔 0x9683b0 各桶的频数，用 4 × 桶号字节的相等串从完整函数入口 0x9683a0 重放 514,577 次，独立六进程均加速，中位数 31.58 → 21.11 ms。模型包含每次 Wasm 调用，未重建实际字符串、缓存或分支分布，不能据此断言首间隔节省了 10.47 ms。
+
+最后一对独立 Node 模拟显示进程均通过移动校验，首间隔 498.705 → 448.784 ms，入口 351,791 → 351,139，绘制 1,460 → 1,465。后 43 间隔平均 62.820 → 63.599 ms，P50 为 61.549 → 61.598 ms，P95 为 72.721 → 83.274 ms，无一达到 16.67 ms。此前有四次缺少完整移动记录而排除，其中两次在松键后出现菜单 1011。通过的两个进程启动时 host、trace 与 gate_input 的组合摘要相同，但移动距离 167.990 → 157.707，整段绘制 32,232 → 32,447，且同机并行负载有变化。单次首间隔下降不足以归因，尾部变慢，未做 Chrome 验证，仅保留可选实验。
