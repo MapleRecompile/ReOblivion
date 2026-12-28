@@ -16,7 +16,13 @@ test('count exclusive game leaves by script, redact URLs and other worker detail
     ['4','(idle)','']
   ].map(([scriptId,functionName,url='wasm://wasm/aabbccdd'],id)=>({id,callFrame:{scriptId,functionName,url}}));
   const profile={nodes,samples:[0,1,2,3,4,5,6,7],timeDeltas:[1,3,6,7,3,4,5,1001],startTime:9,endTime:1039};
+  nodes[6].callFrame.lineNumber=0;
   const result=reduce(profile);
+  assert.deepEqual(result.jsLocations,[['driver.mjs:1',1]]);
+  const extra={id:9,callFrame:{...nodes[6].callFrame,functionName:'other'}};
+  const merged=reduce({...profile,nodes:[...nodes,extra],samples:[9,...profile.samples.slice(1)]});
+  assert.deepEqual(merged.jsLocations,[['driver.mjs:1',2]]);
+  assert.ok(!JSON.stringify(merged).includes('private/'));
   assert.equal(result.elapsedUs,1030);
   assert.equal(result.gaps,1);
   assert.deepEqual(result.rows,[['zone','006d8000',1,0],['router','dispatch',1,0],['fn','00401000',1,0],

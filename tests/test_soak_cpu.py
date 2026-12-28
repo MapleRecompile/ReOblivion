@@ -29,6 +29,12 @@ class SoakCPU(unittest.TestCase):
                      rows=[[k,k,10,10] for k in ('router','unit','zone','fn','js')])
         out=summarize(result,[profile,profile],173)
         self.assertEqual([w['meanMs'] for w in out['windows']],[37.5,37.5])
+        self.assertEqual(out['resolution'],'640x480')
+        result['reload']['resolution']='1920x1080'
+        profile['jsLocations']=[['driver.mjs:20',10]]
+        hd=summarize(result,[profile,profile],173)
+        self.assertEqual(hd['resolution'],'1920x1080')
+        self.assertEqual(hd['windows'][1]['jsLocations'],profile['jsLocations'])
         for field,value in [('first',801),('begin',9000),('last',800),('end',27500),('draws',300)]:
             bad=deepcopy(result)
             bad['reload']['soak'][1]['cpu'][field]=value

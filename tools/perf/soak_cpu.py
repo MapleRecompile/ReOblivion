@@ -8,6 +8,7 @@ from unittest.mock import patch
 from tools import accept_exterior as exterior
 from tools.analyze.pe import require
 from tools.perf.chrome_cpu import capture, profile_summary
+from tools.perf.hd_exterior import SIZES
 
 
 def instrument(routes):
@@ -55,21 +56,23 @@ def summarize(result,profiles,interval):
                 and timing['draws']>=count and min(timing['waitMs'],timing['yieldMs'])>=0
                 and timing['waitMs']+timing['yieldMs']<=dt,
                 'invalid outdoor profile window')
-        windows.append(dict(timing,meanMs=dt/count,**profile_summary(profile,dt*1000)))
-    return dict(wasm=data['wasmSha256'],browser=data['browser'],windows=windows,
+        windows.append(dict(timing,meanMs=dt/count,jsLocations=profile.get('jsLocations',[]),
+                            **profile_summary(profile,dt*1000)))
+    return dict(wasm=data['wasmSha256'],browser=data['browser'],resolution=data.get('resolution','640x480'),windows=windows,
                 movement=data['movement'],musicUnderruns=data['music']['underruns'])
 
 
-def run(image,chrome,key,build,interval):
+def run(image,chrome,key,build,interval,resolution=None):
     serve=exterior.server_routes
     with patch.object(exterior,'server_routes',lambda *a,**kw:instrument(serve(*a,**kw))):
         result,profiles=capture(chrome,interval,lambda launcher:
-            exterior.check(image,launcher,key,soak=60,dispatch=build,poll_soak=True))
+            exterior.check(image,launcher,key,soak=60,dispatch=build,poll_soak=True,resolution=resolution))
     return summarize(result,profiles,interval)
 
 
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--resolution',choices=SIZES)
     cli.add_argument('--build',type=Path,required=True)
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--from-wasm',required=True)
@@ -77,7 +80,7 @@ if __name__=='__main__':
     cli.add_argument('--output',type=Path,required=True)
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'provide a fresh report path')
-    report=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.interval)
+    report=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.interval,args.resolution)
     with args.output.open('x') as output:
         output.write(json.dumps(report,indent=2)+'\n')
     for window in report['windows']:

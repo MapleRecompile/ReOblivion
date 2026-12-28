@@ -36,7 +36,19 @@ export function reduce(profile,timeline=false) {
     });
     return {elapsedUs,labels,ticks};
   }
-  return {...summarize({...profile,nodes}),elapsedUs};
+  // Attribute JS leaves to declaration lines, never retain URLs or names.
+  const locations=new Map(),counts=new Map();
+  for (const {id,callFrame:f} of nodes) {
+    const [kind,file]=leaf(f);
+    if (kind==='js' && file!=='other' && Number.isSafeInteger(f.lineNumber) && f.lineNumber>=0)
+      locations.set(id,file+':'+(f.lineNumber+1));
+  }
+  for (const id of profile.samples) {
+    const location=locations.get(id);
+    if (location) counts.set(location,(counts.get(location)??0)+1);
+  }
+  const jsLocations=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,32);
+  return {...summarize({...profile,nodes}),elapsedUs,jsLocations};
 }
 
 export function checkArgs(args) {
