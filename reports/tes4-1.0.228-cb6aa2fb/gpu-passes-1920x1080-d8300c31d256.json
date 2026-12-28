@@ -1,0 +1,62 @@
+{
+  "wasm": "d8300c31d25649b5425a759a1aaa6086d89ab307fa9ce464c9de91ad1e7a110e",
+  "browser": "HeadlessChrome/159.0.0.0",
+  "resolution": "1920x1080",
+  "movement": {
+    "down": 109,
+    "up": 133,
+    "polls": 24,
+    "end": 153,
+    "forward": 94.716,
+    "drift": 10.415,
+    "positions": [
+      [
+        47073.246,
+        82958.094,
+        294.588
+      ],
+      [
+        47140.156,
+        83025.133,
+        266.379
+      ],
+      [
+        47147.973,
+        83032.016,
+        255.794
+      ]
+    ]
+  },
+  "musicUnderruns": [
+    0,
+    0
+  ],
+  "frames": 829,
+  "timing": {
+    "fps": 27.579920221177133,
+    "worst10sFps": 27.2,
+    "low1Fps": 16.556291392725377,
+    "p99Ms": 50.400000005960464,
+    "p95Ms": 39.599999994039536,
+    "longestMs": 68.2999999821186,
+    "maxConsecutiveMissedRefreshes": 3,
+    "overMs": {
+      "25": 829,
+      "50": 9,
+      "100": 0,
+      "16.67": 829,
+      "33.3": 826
+    },
+    "intervals": 829,
+    "ms": 30058.09999999404
+  },
+  "probe": {
+    "supported": true,
+    "stride": 7,
+    "busy": 37,
+    "overflow": 0,
+    "invalid": 82,
+    "rows": []
+  },
+  "summary": null
+}

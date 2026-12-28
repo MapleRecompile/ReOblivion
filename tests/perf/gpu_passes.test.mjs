@@ -4,7 +4,7 @@ import {durations,samplePasses,timedPass} from '../../tools/perf/gpu_passes.mjs'
 
 test('subtract nanoseconds before conversion, allow overlapping passes and quantized zero',()=>{
   const a=2n**60n;
-  assert.deepEqual(durations([a,a+11n,a+7n,a+14n,a+12n,a+12n],3),[3,1,18,14,11]);
+  assert.deepEqual(durations([a,a+11n,a+7n,a+14n,a+12n,a+12n],3),[3,1,18,14,11,14]);
   assert.equal(durations([0n,123n],1),undefined);
   assert.equal(durations([a,a-1n],1),undefined);
   assert.equal(durations([a,a],1),undefined);
@@ -39,17 +39,18 @@ test('busy slots drop whole samples, delayed maps resolve out of order and clean
   const probe=samplePasses(device);
   try {
     const enc={beginRenderPass:x=>x};
-    for(let i=1;i<=35;i++) {
+    for(let i=1;i<=63;i++) {
+      assert.equal(timedPass(enc,{},true).timestampWrites,undefined);
       const result=timedPass(enc,{});
-      assert.equal(!!result.timestampWrites,i<29 && i%7===1);
+      assert.equal(!!result.timestampWrites,i<57 && i%7===1);
       probe.present(i,30);
     }
-    assert.equal(submitted,4);
+    assert.equal(submitted,8);
     const done=probe.finish();
     for (const resolve of pending.reverse()) resolve();
     const stats=await done;
     assert.equal(stats.busy,1);
-    assert.deepEqual(stats.rows,[1,8,15,22].map(i=>[i,30000,1,0,6,6,6]));
+    assert.deepEqual(stats.rows,[1,8,15,22,29,36,43,50].map(i=>[i,30000,1,0,6,6,6,6,1]));
   } finally {probe.close();probe.close();}
-  assert.equal(destroyed,12);
+  assert.equal(destroyed,24);
 });

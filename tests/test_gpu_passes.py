@@ -22,11 +22,13 @@ class GPUPasses(unittest.TestCase):
         self.assertIsNone(metrics(data,12))
         data.update(supported=True,invalid=2)
         self.assertIsNone(metrics(data,12))
-        data.update(invalid=0,rows=[[1,50000,2,1,2000000,16000000,2000000],
-                                    [8,35000,3,0,4000000,4500000,1500000]])
+        data.update(invalid=0,rows=[[1,50000,2,1,2000000,16000000,2000000,2000000,1],
+                                    [8,35000,3,0,4000000,4500000,1500000,3500000,2]])
         q=metrics(data,12)
         self.assertEqual(q['sumPassMs']['median'],3)
         self.assertEqual(q['spanMs']['p99'],16)
+        self.assertEqual(q['coveredMs']['median'],2.75)
+        self.assertEqual(q['excludedClears'],3)
         with self.assertRaises(ValueError):
             metrics(data,15)
         data['rows'][1][0]=1

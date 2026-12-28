@@ -1,7 +1,10 @@
 // Only loaded by the private exterior probe. One game device per worker.
 let current;
-export function timedPass(encoder,descriptor) {
+export function timedPass(encoder,descriptor,clear=false) {
   if (!current) return encoder.beginRenderPass(descriptor);
+  // A clear-only pass can have no end timestamp on Metal. Keep it in
+  // the rendering stream, and explicitly count it outside draw timings.
+  if (clear) {current.clears++;return encoder.beginRenderPass(descriptor);}
   const i=current.count++;
   if (i>=1024) return encoder.beginRenderPass(descriptor);
   return encoder.beginRenderPass({...descriptor,timestampWrites:{
@@ -10,19 +13,28 @@ export function timedPass(encoder,descriptor) {
 }
 
 export function durations(times,count) {
-  let sum=0n,zero=0,peak=0n,lo,hi;
+  let sum=0n,zero=0,peak=0n;
+  const spans=[];
   for (let i=0;i<count;i++) {
     const a=times[2*i],b=times[2*i+1];
-    if (!a || b<a) return;
-    if (lo===undefined || a<lo) lo=a;
-    if (hi===undefined || b>hi) hi=b;
+    if (!a || !b || b<a) return;
+    spans.push([a,b]);
     const d=b-a;
     if (!d) zero++;
     if (d>peak) peak=d;
     sum+=d;
   }
-  if (!count || hi===lo) return;
-  return [count,zero,Number(sum),Number(hi-lo),Number(peak)];
+  if (!sum) return;
+  // Adjacent render passes can overlap on the GPU. Combine intervals
+  // before counting observed time covered by at least one pass.
+  spans.sort((x,y)=>Number(x[0]-y[0]));
+  let covered=0n,hi=0n;
+  for (const [a,b] of spans) {
+    if (b<=hi) continue;
+    covered+=b-(a>hi?a:hi);
+    hi=b;
+  }
+  return [count,zero,Number(sum),Number(hi-spans[0][0]),Number(peak),Number(covered)];
 }
 
 export function samplePasses(device,stride=7) {
@@ -46,10 +58,11 @@ export function samplePasses(device,stride=7) {
     current=slots.find(s=>!s.busy);
     if (!current) return;
     current.count=0;
+    current.clears=0;
   }
   try {
     const size=2048*8,U=GPUBufferUsage;
-    for(let i=0;i<4;i++) {
+    for(let i=0;i<8;i++) {
       const s={};
       slots.push(s);
       s.query=device.createQuerySet({type:'timestamp',count:2048});
@@ -71,7 +84,7 @@ export function samplePasses(device,stride=7) {
     try {
       const times=new BigUint64Array(slot.copy.getMappedRange(0,bytes));
       const row=durations(times,slot.count);
-      if (row) stats.rows.push([frame,us,...row]);
+      if (row) stats.rows.push([frame,us,...row,slot.clears]);
       else stats.invalid++;
     } finally {slot.copy.unmap();}
   }

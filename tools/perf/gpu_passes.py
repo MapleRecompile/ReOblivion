@@ -29,7 +29,10 @@ def instrument(routes):
     edit('/web/gpu/probe.mjs',[('const requiredFeatures=[];',"""const requiredFeatures=[];
   if (adapter.features.has('timestamp-query')) requiredFeatures.push('timestamp-query');""")])
     for name,enc in (('fixed','encoder'),('display','encoder'),('programmable','enc')):
-        edit('/web/gpu/'+name+'.mjs',[(enc+'.beginRenderPass(',f'timedPass({enc},')],'timedPass')
+        changes=[(enc+'.beginRenderPass(',f'timedPass({enc},')]
+        if name=='display':
+            changes.append(('timedPass(encoder,desc).end()', 'timedPass(encoder,desc,true).end()'))
+        edit('/web/gpu/'+name+'.mjs',changes,'timedPass')
     edit('/tests/host/exterior_soak.mjs',[
         ('const samples=[];', 'const samples=[],gpuPasses=samplePasses(device);'),
         ('    frame++;','    frame++;\n    gpuPasses.present(frame,at-previous);'),
@@ -50,9 +53,9 @@ def metrics(stats,frames):
         return None
     require(total==math.ceil(frames/stride),'missing GPU samples')
     last=0
-    for i,us,n,zeros,work,span,peak in rows:
+    for i,us,n,zeros,work,span,peak,covered,clears in rows:
         require(last<i<=frames and (i-1)%stride==0 and us>0 and
-                0<=zeros<=n<=1024 and n>0 and span>0 and 0<=peak<=min(work,span) and
+                0<=zeros<=n<=1024 and n>0 and span>0 and 0<peak<=covered<=min(work,span) and clears>=0 and
                 work<=(n-zeros)*peak,'invalid GPU sample')
         last=i
     if not rows:
@@ -66,6 +69,9 @@ def metrics(stats,frames):
                 passesPerFrame=distribution(r[2] for r in rows),
                 presentMs=distribution(r[1]/1e3 for r in rows),
                 sumPassMs=distribution(r[4]/1e6 for r in rows),
+                coveredMs=distribution(r[7]/1e6 for r in rows),
+                gapsMs=distribution((r[5]-r[7])/1e6 for r in rows),
+                excludedClears=sum(r[8] for r in rows),
                 spanMs=distribution(r[5]/1e6 for r in rows),
                 peakPassMs=distribution(r[6]/1e6 for r in rows))
 
