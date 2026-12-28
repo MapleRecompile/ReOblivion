@@ -109,6 +109,22 @@ static_assert(stub_base>=0x975000u && return_sentinel<0x401000u);
     return decl+trial.replace('stack_region(','calls_region('),''.join(extra)
 
 
+def direct_zones(zones,callee_router):
+    # The live router already has the exact original callee. Retain that
+    # symbol and avoid creating copies of its out-of-line x87 helpers.
+    routes=ROUTE.findall(callee_router)
+    names={base:name for name,base in routes}
+    require(len(names)==len(routes),'ambiguous callee route')
+    sources=set(re.findall(r'bool arena_zone_([a-f0-9]{8})',zones))
+    targets=set(re.findall(r'bool leaf_([a-f0-9]{8})',zones))
+    require(targets and not sources&targets and targets<=names.keys(),'overlapping call zones')
+    zones=re.sub(r'static __attribute__\(\(always_inline\)\) bool leaf_.*?\n}\n','',zones,flags=re.S)
+    zones=re.sub(r'leaf_([a-f0-9]{8})\(',lambda m:names[m[1]]+'(',zones)
+    require('leaf_' not in zones and zones.count(ZONE)==len(sources),'missing direct call zone')
+    declarations=''.join(f'bool {names[t]}(X86*,uint32_t,uint32_t&,uint32_t&);\n' for t in sorted(targets))
+    return declarations,zones
+
+
 def single_helpers(driver,prefix,callee_router=None):
     # The driver already contains every specialized helper. Use it verbatim
     # and add only ordinary helpers for newly referenced callees/callers.
@@ -121,22 +137,11 @@ def single_helpers(driver,prefix,callee_router=None):
             'unexpected call helper layout')
     zones=prefix[prefix.index(marker):]
     if callee_router is not None:
-        # The live router already has the exact original callee. Retain that
-        # symbol and avoid creating copies of its out-of-line x87 helpers.
-        routes=ROUTE.findall(callee_router)
-        names={base:name for name,base in routes}
-        require(len(names)==len(routes),'ambiguous callee route')
-        sources=set(re.findall(r'bool arena_zone_([a-f0-9]{8})',zones))
-        targets=set(re.findall(r'bool leaf_([a-f0-9]{8})',zones))
-        require(targets and not sources&targets and targets<=names.keys(),'overlapping call zones')
-        zones=re.sub(r'static __attribute__\(\(always_inline\)\) bool leaf_.*?\n}\n','',zones,flags=re.S)
-        zones=re.sub(r'leaf_([a-f0-9]{8})\(',lambda m:names[m[1]]+'(',zones)
-        require('leaf_' not in zones and zones.count(ZONE)==len(sources),'missing direct call zone')
+        _,zones=direct_zones(zones,callee_router)
     return ''.join(body for p,body in selected.items() if p not in old)+zones
 
 
 def generate(driver,regions,pcs,edges,paired=True,*,direct=False):
-    require(not (paired and direct),'direct is standalone only')
     start=driver.index(START)
     extern=driver.index('extern "C" {',start)
     begin=driver.index('uint32_t run(uint32_t budget) {',extern)
@@ -151,6 +156,10 @@ def generate(driver,regions,pcs,edges,paired=True,*,direct=False):
     if not paired:
         extra=single_helpers(driver,prefix,router if direct else None)
         return driver[:start]+lookup+driver[extern:begin]+trial+driver[end:]+'\n'+extra,None
+    if direct:
+        decl,prefix=direct_zones(prefix,router)
+        at=prefix.index('static_assert(image_base<=')
+        prefix=prefix[:at]+decl+prefix[at:]
     trial=trial.replace('uint32_t run(','uint32_t run_prefix(')
     return driver[:extern]+lookup+driver[extern:end]+trial+driver[end:],prefix
 
@@ -183,7 +192,8 @@ if __name__=='__main__':
     mode=cli.add_mutually_exclusive_group()
     mode.add_argument('--single',action='store_true')
     mode.add_argument('--direct',action='store_true',help='standalone build using existing callee functions')
+    mode.add_argument('--direct-pair',action='store_true',help='compare original and direct calls in one instance')
     args=cli.parse_args()
     def transform(source,paired):
-        rewrite(source,paired,direct=args.direct)
+        rewrite(source,paired,direct=args.direct or args.direct_pair)
     print(json.dumps(build_trial(args.output,not (args.single or args.direct),transform)))

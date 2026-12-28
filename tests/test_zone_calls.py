@@ -4,7 +4,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.perf.zone_calls import DEF, HEADER, inject, select, single_helpers, specialize
+from tools.perf.zone_calls import DEF, HEADER, START, generate, inject, select, single_helpers, specialize
 
 
 def zone(base,pcs):
@@ -52,6 +52,23 @@ class ZoneCalls(unittest.TestCase):
         self.assertIn('pair_zone_00402000(c,0x402000u,left,prev);',specialized)
         with self.assertRaisesRegex(ValueError,'conflicting'):
             single_helpers(common.replace('shared','different'),prefix)
+
+    def test_direct_pair_routes_to_existing_symbol_without_changing_original(self):
+        head='#include "x86.h"\n'
+        caller=''.join(HEADER+f'{pc:08x}(X86*) {{\n}}\n' for pc in (P,K))
+        callee=''.join(HEADER+f'{pc:08x}(X86*) {{\n}}\n' for pc in (T,R))
+        regions=head+caller+callee+(CALLER+CALLEE).replace('arena_zone_','zone_')
+        active=head+caller+CALLER.replace('arena_zone_','stack_zone_')
+        kernel='uint32_t run(uint32_t budget) {\n return stack_region(&cpu,target,budget,previous);\n}\n'
+        router=START+'stack_region() {\n'+ROUTER+'}\n'
+        driver=router+'extern "C" {\nuint32_t dynamic_base() { return 0xce0000u; }\n'+kernel+'}\n'+active
+        both,prefix=generate(driver,regions,[P,K,T,R],[EDGE],direct=True)
+        self.assertIn(router,both)
+        self.assertIn(kernel,both)
+        self.assertIn('uint32_t run_prefix(',both)
+        self.assertIn('bool zone_00402000(X86*,uint32_t,uint32_t&,uint32_t&);',prefix)
+        self.assertIn('zone_00402000(c,0x402000u,left,prev);',prefix)
+        self.assertNotIn('leaf_',prefix)
 
     def test_train_only_and_reject_nested_calls(self):
         rows={P:dict(exit='call',targets=['2000','1005']),K:dict(exit='return'),
