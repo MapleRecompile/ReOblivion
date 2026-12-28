@@ -41,3 +41,18 @@ set -o pipefail;.venv/bin/python -m tools.perf.spike_entries reports/tes4-1.0.22
 ```
 
 [扩区工具](../tools/perf/zone_spike.py)新增 559 块，建 47 个新区、扩展 30 个现有区。配对产物 `6a742ea8b2d5` 中 B 保留原入口，A 将这些译块纳入热区。独立实例逐项比较 559 个新入口和 181 个受影响的旧入口，每个八组输入，5,920 组均完成单块执行且 CPU、停点和 12 KiB 测试区一致。旧入口 `0x72f872` 包含可变次数串操作，未纳入该项合成输入检查。
+
+## 在同一帧内比较新增译块
+
+[实际回放](../reports/tes4-1.0.228-cb6aa2fb/spike-trial-6a742ea8b2d5-8.json)使用相同游戏版本、本机分页、Chrome 159、640×480 WebGPU。试验中使用新 COM 地址索引，B 为原组合版 `run`，A 为加入 559 个热块的 `run_prefix`。未叠加栈合并。两端共享游戏状态与预算，未跳过游戏逻辑。第 3,036 帧用了 293.2 ms，执行器进入 267,778 次，688 次绘制，异步等待为零，主动让出 0.1 ms。整段 120.048 秒共 3,521 个帧间隔，合计 29.33 FPS，13 帧超过 50 ms，一帧超过 100 ms，音乐欠载为零。
+
+[测试驱动](../tools/perf/spike_trial.mjs)先按每帧 ABBABAAB 顺序选入口。单帧超过 80,000 次进入后，改成每 512 次进入为一批，按 ABBABAAB 交替。保留原调度器决策，仅在驱动调用间切换。批次耗时包括期间的 JS 和主动让出等，未测量纯 Wasm CPU 时间。
+
+- 后半段共 45 个完整八批组，A 和 B 各 180 批。平均每批 A 为 0.461 ms，B 为 0.531 ms。A−B 组内平均差的中位数为 −0.075 ms，A 更快 31 组，B 更快 11 组。按均值计算，该段下降 13.18%。
+- 普通帧排除各段前 32 帧、末端不完整组和包含混合帧的整个八帧组。421 组中 A 更快 308 组，B 更快 109 组，两侧各 1,684 帧。平均耗时 A 为 33.737 ms，B 为 34.242 ms。组差中位数 −0.450 ms。
+- 一次进入执行器的工作量会随场景变化，批次数也不等于退休块数。单次独立回放不能证明所有长帧都有相同收益，293.2 ms 是混合执行结果。暂不调整试玩的热区清单。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.spike_trial --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-spike/pair --output build/spike-trial.json
+```
