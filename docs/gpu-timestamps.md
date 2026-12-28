@@ -22,3 +22,18 @@
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.gpu_passes --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --resolution 1920x1080 --output reports/tes4-1.0.228-cb6aa2fb/gpu-draw-passes-1920x1080-d8300c31d256.json
 ```
+
+## 排除纯清屏后的室外实测
+
+[Chrome 159 转镜记录](../reports/tes4-1.0.228-cb6aa2fb/gpu-draw-passes-1920x1080-d8300c31d256.json)使用栈合并版 `d8300c31d256`。30.053 秒共 815 个间隔，定期选择 117 帧，其中 109 帧有效、8 次全部槽忙、零溢出、零无效。有效帧共记录 8,102 个绘制通道，其中 2,486 个起止相同，另排除 657 个纯清屏通道。两次启动的音乐缓冲欠载均为零。全程带探针为 27.12 FPS，全部间隔超过 16.67 ms。
+
+| 有效样本 | 中位数 | P95 | P99 |
+|---|---:|---:|---:|
+| 绘制通道数 | 74 | 75 | 76 |
+| 相邻 Present 间隔 ms | 36.20 | 42.70 | 50.50 |
+| 绘制区间并集 ms | 5.83 | 7.47 | 7.73 |
+| 绘制跨度 ms | 25.10 | 27.85 | 28.57 |
+| 跨度内未覆盖时间 ms | 19.33 | 21.76 | 22.54 |
+| 单帧最久绘制通道 ms | 1.90 | 2.69 | 3.21 |
+
+各列分别取分位数。每个样本先按它自己的时间线合并和相减。探针按提交帧号配对，帧间隔取自 CPU 端，GPU 可异步执行，不可直接相减推算 CPU 耗时。未覆盖时间占跨度较大，优先检查游戏执行、上传与绘制提交的先后关系。仅降低填充率或把现有客体线程分配到更多 Worker，当前证据都不足以预期能达到 60 FPS。
