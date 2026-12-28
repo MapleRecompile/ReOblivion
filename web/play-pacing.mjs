@@ -72,7 +72,7 @@ export function pacedReader(requestPage,version,{
     pacing:{profile,maxRate,concurrency,clock},retries,timeoutMs,
     // Local versioned URLs support browser-private caching. Keep the
     // transport's redirect, timeout, cancellation and response checks.
-    fetchImpl:(url,init)=>requestPage(url,{...init,cache:'default'}),
+    fetchImpl:(url,init)=>requestPage(url,url.startsWith('/stream/')?init:{...init,cache:'default'}),
     onTransfer(kind,bytes,id) {
       const at=clock();
       if (kind==='request') {
@@ -88,6 +88,7 @@ export function pacedReader(requestPage,version,{
     }
   });
   return {
+    session:{manifests,transport},
     async readPage(url,bytes,path) {
       if (version && probeCache) {
         const cached=await cachedPage(requestPage,url,bytes,timeoutMs);

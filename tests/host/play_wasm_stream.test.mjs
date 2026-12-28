@@ -176,3 +176,21 @@ test('disconnect during a file read discards the outstanding bytes and never iss
   assert.equal(build.file.closes,1);
   assert.equal(stream.stats().cancelled,1);
 });
+
+test('compressed engine ranges and game pages use the existing process-wide send budget',async t=>{
+  const {stream,tick,events}=setup(t);
+  const parts=[],res=new Writable({write(data,enc,done){parts.push(data);done();}});
+  const range=Buffer.alloc(2*page,17);
+  const transfer=stream.engine(res,range);
+  const asset=stream.asset(sink(),Buffer.alloc(4),{priority:'blocking'});
+  await tick(124);
+  assert.equal(events.length,1);
+  await tick(1);
+  await tick(1);
+  assert.deepEqual(await Promise.all([transfer,asset]),[true,true]);
+  assert.deepEqual(Buffer.concat(parts),range);
+  assert.deepEqual(events.map(({at,bytes,kind})=>[at,bytes,kind]),[
+    [0,page,'wasm'],[125,4,'asset'],[126,page,'wasm']]);
+  assert.equal(stream.stats().flight,0);
+  assert.equal(stream.stats().wasmBytes,range.length);
+});

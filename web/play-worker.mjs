@@ -14,10 +14,12 @@ import '/vendor/d9wg.js';
 const status=text=>postMessage({text});
 let runtime;
 const yieldTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
-async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow) {
+async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine) {
   const {files,layout,imports,assetVersion,modManager}=await fetch('/profile').then(r=>r.json());
   if (modManager) postMessage({modManager:true});
-  const source=ioWorker?
+  const source=engine?
+    (await import('./play-engine.mjs')).engineAssets(files,assetVersion,pace):
+    ioWorker?
     (await import('./worker-assets.mjs')).workerAssets(files,assetVersion,pace,2048,undefined,ioWindow):
     pace?
     (await import('./play-pacing.mjs')).pacedAssets(files,fetch,2048,assetVersion,{profile:pace}):
@@ -41,10 +43,20 @@ async function play(canvas,graphics,device,mods,source,layout,imports) {
     saveContext=JSON.stringify(['tes4-1.0.228-cb6aa2fb',pluginPlan.ordered.map(p=>[p.key,p.provider])]);
   }
   status('正在载入 Wasm');
-  const response=await fetch('/game.wasm');
-  if (!response.ok) throw Error(response.status===409?'构建正在更新，请稍后重试。若内存布局发生变化，请重启本机服务':'Wasm HTTP '+response.status);
-  const wasmSha256=response.headers.get('X-ReOblivion-Wasm');
-  const {instance}=await WebAssembly.instantiateStreaming(response,{});
+  let wasmSha256,instance;
+  if (source.loadEngine) {
+    let last=0;
+    ({instance,wasmSha256}=await source.loadEngine((bytes,total)=>{
+      if (bytes-last<1048576 && bytes!==total) return;
+      last=bytes;
+      status('正在载入 Wasm · 已接收 '+(bytes/1048576).toFixed(1)+' MiB · 压缩总量 '+(total/1048576).toFixed(1)+' MiB');
+    }));
+  } else {
+    const response=await fetch('/game.wasm');
+    if (!response.ok) throw Error(response.status===409?'构建正在更新，请稍后重试。若内存布局发生变化，请重启本机服务':'Wasm HTTP '+response.status);
+    wasmSha256=response.headers.get('X-ReOblivion-Wasm');
+    ({instance}=await WebAssembly.instantiateStreaming(response,{}));
+  }
   const w=instance.exports;
   const metrics=playMetrics(performance.now());
   const db=await openSaveStore(saveKey,saveContext);
@@ -105,7 +117,7 @@ async function loop(canvas,graphics,device,w,layout,imports,mount,pluginPlan,db,
 }
 
 self.onmessage=({data})=>{
-  if (data.canvas) probeGraphics(navigator.gpu,(g,d)=>run(data.canvas,g,d,data.mods,data.pace,data.ioWorker,data.ioWindow))
+  if (data.canvas) probeGraphics(navigator.gpu,(g,d)=>run(data.canvas,g,d,data.mods,data.pace,data.ioWorker,data.ioWindow,data.engine))
     .catch(e=>postMessage({error:String(e),stack:e.stack?.slice(0,400)}));
   else if (data.input) runtime?.receiveInput(data.input);
 };

@@ -4,9 +4,10 @@ import {musicOutput} from './music.mjs';
 
 const $=selector=>document.querySelector(selector),canvas=$('canvas'),loading=$('#loading');
 const mode=/^#(?:(economy|balanced(?:-recovery)?|fast)(?:-(io3?))?|(io3?))$/.exec(location.hash);
-const pace=mode?.[1],io=mode?.[2]??mode?.[3];
+const engine=/^#(economy|balanced|fast)-engine$/.exec(location.hash);
+const pace=engine?.[1]??mode?.[1],io=mode?.[2]??mode?.[3];
 const ioWorker=!!io,ioWindow=io==='io3'?3:1;
-const suffix=mode?location.hash:'';
+const suffix=mode||engine?location.hash:'';
 if (suffix) $('#manage').href+=suffix;
 const worker=new Worker('/web/play-worker.mjs',{type:'module'});
 const log=m=>fetch('/status',{method:'POST',body:m}).catch(()=>{});
@@ -77,8 +78,10 @@ worker.onmessage=({data})=>{
     if (data.pace) {
       const p=data.pace;
       if (p.profile==='balanced-recovery') status.title+='\n平衡档 · 空闲后加速';
-      status.title+='\n资源限速 '+mib(p.rate)+' MiB/s · 最高 1 秒请求 '+mib(p.requestPeak1s)+
+      status.title+=(p.engine?'\n引擎与资源共用限速 ':'\n资源限速 ')+mib(p.rate)+' MiB/s · 最高 1 秒请求 '+mib(p.requestPeak1s)+
         ' MiB · HTTP 缓存 '+mib(p.cachedBytes)+' MiB';
+      if (p.engine) status.title+='\nWasm 原始 '+mib(p.engine.raw)+' MiB · 分块请求 '+mib(p.engine.requested)+
+        ' MiB · 本地复用 '+mib(p.engine.cached)+' MiB';
     }
     if (data.worst) {
       const {ms,waitMs,yieldMs,received}=data.worst;
@@ -104,7 +107,7 @@ function showManager(show) {
 }
 function launch(mods) {
   const offscreen=canvas.transferControlToOffscreen();
-  worker.postMessage({canvas:offscreen,mods,pace,ioWorker,ioWindow},[offscreen]);
+  worker.postMessage({canvas:offscreen,mods,pace,ioWorker,ioWindow,engine:!!engine},[offscreen]);
   showManager(false);
 }
 if (location.search==='?mods=1') {

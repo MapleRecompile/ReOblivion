@@ -125,6 +125,14 @@ export function createPlayStream({
         }
       },file);
     },
+    engine(res,data) {
+      return transfer(res,'wasm',async signal=>{
+        if (!(data instanceof Uint8Array) || !data.length || data.length>2*page)
+          throw RangeError('engine range');
+        for (let offset=0;offset<data.length;offset+=page)
+          await send(res,signal,'wasm',data.subarray(offset,offset+page),offset,'needed');
+      });
+    },
     asset(res,data,{priority='needed'}={}) {
       return transfer(res,'asset',async signal=>{
         if (!(data instanceof Uint8Array) || !data.length || data.length>page) throw RangeError('asset page');

@@ -3,6 +3,7 @@ import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {readFile,stat} from 'node:fs/promises';
 import {playBuild} from './play_build.mjs';
+import {playEngine} from './play_engine.mjs';
 import {fileURLToPath} from 'node:url';
 import {imageProfile} from './profile_source.mjs';
 
@@ -20,6 +21,7 @@ const {mount,assetVersion}=await imageProfile(process.env.REOBLIVION_IMAGE??root
 const files=Object.values(JSON.parse(await readFile(profile+'inputs.lock.json')).files).filter(x=>x.role==='playerAssets');
 const dispatch=process.env.REOBLIVION_PLAY_DISPATCH;
 const {layout,acquire,capture,sha}=await playBuild(root,dispatch);
+const engine=playEngine(acquire,root);
 if (dispatch) console.log('Pinned dispatch trial',sha);
 const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,imports:JSON.parse(await readFile(profile+'imports.json')),layout});
 const routes=new Map([
@@ -54,6 +56,19 @@ const server=createServer(async(req,res)=>{
       return res.end();
     }
     if (req.method!=='GET') return error(405);
+    if (path.startsWith('/stream/') || path==='/vendor/zstd.mjs' || path==='/vendor/zstd.wasm') {
+      const part=await engine(path,req.headers.range);
+      if (part.error) return error(part.error);
+      if (res.destroyed) return;
+      res.setHeader('Content-Type',part.type);
+      res.setHeader('Content-Length',part.bytes.length);
+      if (part.range) {
+        res.statusCode=206;
+        res.setHeader('Content-Range',part.range);
+      }
+      if (streamer) return await streamer.engine(res,part.bytes);
+      return res.end(part.bytes);
+    }
     if (path==='/game.wasm') {
       let verified;
       try {verified=await acquire();}
