@@ -48,3 +48,14 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 | B 原入口 | 35.499 | 38.7 | 47.0 | 13.40 | 357.4 |
 
 第 2,938 帧落在 B 侧，进入驱动 330,837 次，773 次绘制，调度器异步等待为零。不能从该轮的 1% low 差距认定 A 修复了长帧，A 的 P99 还高出 1.1 ms。
+
+## 单入口独立差分
+
+```sh
+.venv/bin/python -m tools.perf.zone_bitmap --output build/fps-bitmap-single/candidate
+node tools/perf/zone_bitmap.mjs build/fps-pair-store-single/candidate build/fps-bitmap-single/candidate
+node tools/perf/zone_pair_store.mjs build/fps-dot-single/candidate build/fps-bitmap-single/candidate
+node tools/perf/zone_dot.mjs build/fps-visits/candidate build/fps-bitmap-single/candidate
+```
+
+独立构建 `b61fdf336653` 为 128,067,610 字节，较原组合版增加 707 字节。构建期间按摘要确认 384 个对象中只有驱动变化。独立实例比较分别通过 7,824 组查找检查、13,602 组写回检查和 20,013 组点积检查。独立实例未写入配对版的私有监视字段。
