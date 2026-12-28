@@ -500,7 +500,21 @@ class GapScan(unittest.TestCase):
         types=next(b['tables'] for b in json.loads((pe.CONFIG/'post-window.json').read_bytes())
                    if b['kind']=='ni-type-slots')
         methods_by_type=ni_type_slots(image,types,ins)
-        self.assertEqual(len(methods_by_type),122)
+        self.assertEqual(len(methods_by_type),126)
+        self.assertTrue({0x380260,0x32c3a0,0x3a66c0,0x3e2330}<=set(methods_by_type))
+        inherited=[r for r in types if isinstance(r[-1],list)]
+        self.assertEqual(len(inherited),5)
+        for row in inherited:
+            entry,thunk,base,site,parent=(int(v,16) for v in row[-1])
+            table=int(row[1],16)
+            for at in (table,entry+4,entry+12,entry+29,thunk,thunk+4):
+                data=bytearray(image.data)
+                data[at]^=1
+                with self.subTest(offset=at),self.assertRaises(ValueError):
+                    ni_type_slots(SimpleNamespace(md=image.md,data=data),[row],ins)
+            for at in [base,site]+([0x32de80,0x32de84] if row[0]=='bhkCharControllerShape' else []):
+                with self.subTest(site=at),self.assertRaises(ValueError):
+                    ni_type_slots(image,[row],lambda r:('nop','') if r==at else ins(r))
         self.assertFalse(set(methods_by_type)-set(starts))
         light=next(row for row in types if row[0]=='NiLight')
         for at in (0x2cc2c0,0x2cc2c7,0x33830a,0x5cbe05):

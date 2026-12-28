@@ -587,9 +587,24 @@ def ni_type_slots(image,rows,ins):
             require(desc==0xb49304,'wrong NiLight descriptor')
         entries[g]=p
         if deletion:
-            q=int(deletion,16)
+            inherited=isinstance(deletion,list)
+            q=int(deletion[0] if inherited else deletion,16)
             require(q%16==0 and word(image.data,t)==BASE+q,'changed Ni deletion slot')
-            verify_destructor(image,q,BASE+t)
+            if inherited:
+                from tools.analyze.renderer import deleting_destructor as scalar_cleanup
+                thunk,base,site,parent=(int(v,16) for v in deletion[1:])
+                require(scalar_cleanup(image,q)==thunk and inside(RDATA,parent,8) and parent!=t and
+                        image.data[thunk]==0xe9 and
+                        thunk+5+struct.unpack_from('<i',image.data,thunk+1)[0]==base and
+                        ins(base)==('push','-1') and 0<site-base<64 and ins(site)[0]=='mov' and
+                        re.fullmatch(r'dword ptr \[e[sd]i\], '+hex(BASE+parent),ins(site)[1]),
+                        'changed inherited Ni cleanup')
+                if name=='bhkCharControllerShape':
+                    require([ins(r) for r in (0x32de7e,0x32de80,0x32de82,0x32de84)]==[
+                        ('mov','edx, dword ptr [edi]'),('push','1'),('mov','ecx, edi'),
+                        ('call','dword ptr [edx]')],'changed controller release')
+            else:
+                verify_destructor(image,q,BASE+t)
             entries[q]=p
     return entries
 

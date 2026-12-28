@@ -1,6 +1,6 @@
 // Release through the original bhk wrapper. Intercept only the heap free.
 import assert from 'node:assert/strict';
-import {w,r,get,put,bytes,dest,invoke} from './stream_fixture.mjs';
+import {w,r,get,put,bytes,dest,invoke,releases,slot} from './stream_fixture.mjs';
 
 const wrapper=dest, body=wrapper+64, motion=body+512, saved=motion+512;
 const shape=saved+64, deactivator=shape+64, heap=deactivator+192;
@@ -134,3 +134,47 @@ for (const attached of [false,true]) {
   assert.deepEqual([w.pc(),r[4],r[6],get(joint+8)],[0x7bbfdb,sp,entity,attached?data:0]);
 }
 console.log('constraint listener caller, null owner, world arguments and stack balance passed');
+
+// Scalar deletion with inherited cleanup. Check every reviewed vtable,
+// including the common wrapper for NiLines and NiParticles.
+const receiver=world+512;
+for (const [table,entry,thunk,base] of [
+  [0xa3dde8,0x780260,0x76c3a0,0x725190],
+  [0xa3e1a8,0x72c3a0,0x7e5d90,0x741680],
+  [0xa41e98,0x72c3a0,0x7e5d90,0x741680],
+  [0xa48540,0x7a66c0,0x7a66e0,0x799890],
+  [0xa4caf8,0x7e2330,0x7e2350,0x731a90]
+]) {
+  bytes.fill(0,receiver,receiver+256);
+  put(receiver,table);
+  assert.equal(get(table),entry);
+  w.enter(0x72de7e);
+  const sp=r[4];
+  r[7]=receiver;
+  assert.equal(w.run(1),0);
+  assert.deepEqual([w.pc(),r[1],get(r[4]),get(r[4]+4)],[entry,receiver,0x72de86,1]);
+  assert.equal(w.run(1),0);
+  assert.equal(w.pc(),thunk);
+  assert.equal(w.run(1),0);
+  assert.deepEqual([w.pc(),r[1],r[6],r[4],get(r[4])],[base,receiver,receiver,sp-16,entry+8]);
+}
+console.log('five inherited cleanup slots reach their checked parent destructors');
+
+for (const dispose of [0,1]) {
+  bytes.fill(0,receiver-4,receiver+32);
+  put(receiver-4,0xcafeface);
+  put(receiver,0xa48540);
+  put(receiver+20,0xabcdabcd);
+  put(0xb4bb00,8);
+  put(0xb497c0,3);
+  put(0xb497b4,5);
+  // Three parent cleanup calls return through 79AC74, the last through
+  // 72ABF2. Their payload pointers are all null on this empty wrapper.
+  releases.push(0,0,0,0);
+  if (dispose) releases.push(receiver);
+  assert.equal(slot(receiver,0,dispose),receiver);
+  assert.equal(releases.length,0);
+  assert.deepEqual([get(0xb4bb00),get(0xb497c0),get(0xb497b4)],[7,2,4]);
+  assert.deepEqual([get(receiver-4),get(receiver+20)],[0xcafeface,0xabcdabcd]);
+}
+console.log('controller shape cleanup balances all three base counts and honors the delete flag');
