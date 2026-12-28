@@ -159,3 +159,30 @@ test('homogeneous transform preserves W, aliases and unaligned rows',()=>{
   assert.equal(call(name,[out,p,m],{start:out+15,end:out+30}),0);
   assert.deepEqual(mem,before);
 });
+
+test('matrix products survive every byte overlap of both unaligned source ranges',()=>{
+  const {mem,call,read,write}=fixture(),a=out+96;
+  for (const [name,rows] of [[multiply,4],['D3DXVec4Transform',1]]) {
+    for (const b of [a-33,a,a+17,a+64]) {
+      write(a,Array.from({length:16},(_,i)=>Math.cos(i+0.25)));
+      write(b,Array.from({length:16},(_,i)=>Math.sin(i+0.25)));
+      // Snapshot both operands before writing, including their overlapping bytes.
+      const original=mem.slice(),left=read(a,4*rows),right=read(b,16);
+      const product=new Float32Array(4*rows);
+      for (let i=0;i<rows;i++) for (let j=0;j<4;j++) {
+        let value=left[4*i]*right[j];
+        for (let k=1;k<4;k++) value+=left[4*i+k]*right[4*k+j];
+        product[4*i+j]=value;
+      }
+      const expected=original.slice();
+      const view=new DataView(expected.buffer);
+      for (let target=Math.min(a,b)-16*rows+1;target<Math.max(a+16*rows,b+64);target++) {
+        mem.set(original);
+        expected.set(original);
+        product.forEach((v,i)=>view.setFloat32(target+4*i,v,true));
+        assert.equal(call(name,[target,a,b]),target);
+        assert.deepEqual(mem,expected);
+      }
+    }
+  }
+});

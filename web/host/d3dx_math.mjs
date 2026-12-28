@@ -11,7 +11,6 @@ export function mathImports(view) {
     return bits.getFloat32(0,true);
   }
   const scratch=new Uint32Array(16);
-  const product=new Float32Array(scratch.buffer);
   const augmented=new Float64Array(32);
   function invert(out,det,p) {
     // Gauss-Jordan on [M | I] with partial pivoting. Delay publication
@@ -89,19 +88,27 @@ export function mathImports(view) {
     if (!writable(out,size,frame)) return 0;
     if (vector || name==='D3DXMatrixMultiply') {
       if (a<65536 || a+size>view.byteLength || b<65536 || b+64>view.byteLength) return 0;
-      // A homogeneous vector is one matrix row. Preserve its supplied W
-      // and publish all four products without a perspective divide.
-      for (let i=0;i<size/4;i+=4) {
-        const row=a+4*i;
+      // Load B before any write, including when the destination aliases it.
+      const b00=view.getFloat32(b,true),b01=view.getFloat32(b+4,true);
+      const b02=view.getFloat32(b+8,true),b03=view.getFloat32(b+12,true);
+      const b10=view.getFloat32(b+16,true),b11=view.getFloat32(b+20,true);
+      const b12=view.getFloat32(b+24,true),b13=view.getFloat32(b+28,true);
+      const b20=view.getFloat32(b+32,true),b21=view.getFloat32(b+36,true);
+      const b22=view.getFloat32(b+40,true),b23=view.getFloat32(b+44,true);
+      const b30=view.getFloat32(b+48,true),b31=view.getFloat32(b+52,true);
+      const b32=view.getFloat32(b+56,true),b33=view.getFloat32(b+60,true);
+      // Copy A in overlap-safe row order. A homogeneous vector is one row.
+      const backwards=out>a && out<a+size;
+      const step=backwards?-16:16;
+      for (let i=backwards?size-16:0;i>=0 && i<size;i+=step) {
+        const row=a+i,dst=out+i;
         const x=view.getFloat32(row,true),y=view.getFloat32(row+4,true);
         const z=view.getFloat32(row+8,true),w=view.getFloat32(row+12,true);
-        for (let j=0;j<4;j++) {
-          const col=b+4*j;
-          product[i+j]=x*view.getFloat32(col,true)+y*view.getFloat32(col+16,true)+
-                       z*view.getFloat32(col+32,true)+w*view.getFloat32(col+48,true);
-        }
+        view.setFloat32(dst,x*b00+y*b10+z*b20+w*b30,true);
+        view.setFloat32(dst+4,x*b01+y*b11+z*b21+w*b31,true);
+        view.setFloat32(dst+8,x*b02+y*b12+z*b22+w*b32,true);
+        view.setFloat32(dst+12,x*b03+y*b13+z*b23+w*b33,true);
       }
-      for (let i=0;i<size/4;i++) view.setFloat32(out+4*i,product[i],true);
       return out;
     }
     if (name==='D3DXMatrixInverse') {
