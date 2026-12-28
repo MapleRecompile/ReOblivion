@@ -1,0 +1,763 @@
+{
+  "mode": "Node, New Game without Continue, simulated display, 1.0.228",
+  "wasmSha256": "6b26739e6a78e9bda6b7ba5a9c44dccd13aaf67f2b64afdc03a2d3091c461e67",
+  "prisonStages": [
+    {
+      "n": 72,
+      "cg": 6,
+      "mq": 10
+    },
+    {
+      "n": 1198,
+      "cg": 9,
+      "mq": 10
+    },
+    {
+      "n": 1438,
+      "cg": 10,
+      "mq": 10
+    },
+    {
+      "n": 1806,
+      "cg": 12,
+      "mq": 10
+    },
+    {
+      "n": 2014,
+      "cg": 13,
+      "mq": 10
+    },
+    {
+      "n": 2097,
+      "cg": 14,
+      "mq": 10
+    },
+    {
+      "n": 2169,
+      "cg": 15,
+      "mq": 10
+    },
+    {
+      "n": 2224,
+      "cg": 16,
+      "mq": 10
+    },
+    {
+      "n": 2273,
+      "cg": 17,
+      "mq": 10
+    },
+    {
+      "n": 4621,
+      "cg": 18,
+      "mq": 10
+    },
+    {
+      "n": 4732,
+      "cg": 19,
+      "mq": 10
+    },
+    {
+      "n": 5276,
+      "cg": 20,
+      "mq": 10
+    }
+  ],
+  "dialogue": [
+    {
+      "click": 2779,
+      "response": 2782,
+      "until": 3237,
+      "clips": [
+        {
+          "n": 2792,
+          "frames": "0x26400",
+          "offset": 0,
+          "peak": 29796
+        },
+        {
+          "n": 2936,
+          "frames": "0x2c700",
+          "offset": 0,
+          "peak": 32186
+        },
+        {
+          "n": 3048,
+          "frames": "0x35280",
+          "offset": 0,
+          "peak": 32082
+        }
+      ]
+    },
+    {
+      "click": 3247,
+      "response": 3250,
+      "until": 3800,
+      "clips": [
+        {
+          "n": 3257,
+          "frames": "0x57300",
+          "offset": 0,
+          "peak": 31841
+        },
+        {
+          "n": 3597,
+          "frames": "0x3a800",
+          "offset": 0,
+          "peak": 32496
+        }
+      ]
+    },
+    {
+      "click": 3810,
+      "response": 3813,
+      "until": 4289,
+      "clips": [
+        {
+          "n": 3824,
+          "frames": "0x2a300",
+          "offset": 0,
+          "peak": 32109
+        },
+        {
+          "n": 3981,
+          "frames": "0x23b80",
+          "offset": 0,
+          "peak": 27370
+        },
+        {
+          "n": 4122,
+          "frames": "0x2a300",
+          "offset": 0,
+          "peak": 26964
+        }
+      ]
+    },
+    {
+      "click": 4299,
+      "response": 4302,
+      "until": 4602,
+      "clips": [
+        {
+          "n": 4310,
+          "frames": "0x4bf00",
+          "offset": 0,
+          "peak": 30772
+        }
+      ]
+    }
+  ],
+  "sceneSwaps": 14584,
+  "controlsAt": 131,
+  "quickBytes": 642339,
+  "revisions": [
+    2,
+    1
+  ],
+  "pitOrigin": 6007,
+  "pitPhase": {
+    "sceneSwaps": 14584,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 769,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 818,
+        "cg": 23,
+        "mq": 10
+      },
+      {
+        "n": 859,
+        "cg": 24,
+        "mq": 10
+      },
+      {
+        "n": 987,
+        "cg": 26,
+        "mq": 10
+      },
+      {
+        "n": 1053,
+        "cg": 27,
+        "mq": 10
+      },
+      {
+        "n": 1187,
+        "cg": 28,
+        "mq": 10
+      },
+      {
+        "n": 1276,
+        "cg": 29,
+        "mq": 10
+      },
+      {
+        "n": 1429,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1439,
+        "cg": 29,
+        "mq": 28
+      },
+      {
+        "n": 1784,
+        "cg": 30,
+        "mq": 28
+      }
+    ],
+    "sampledFrames": 2275,
+    "sampleMs": 161382.89,
+    "playsSinceCheckpoint": 731,
+    "musicPackets": 295,
+    "nonSilentPlays": 673,
+    "oneShotsSinceAmbush": 521,
+    "lastGuardPositions": [
+      [
+        -248,
+        3220,
+        -823
+      ],
+      null,
+      null,
+      null
+    ]
+  },
+  "pit": {
+    "turn": 1200,
+    "polls": 148,
+    "releasedAt": 1294,
+    "waypoints": 4,
+    "ratMovement": [
+      1331,
+      617
+    ],
+    "mainStages": [
+      {
+        "n": 1429,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1439,
+        "cg": 29,
+        "mq": 28
+      }
+    ],
+    "warningReadAt": 1244,
+    "landing": [
+      19.97,
+      3100.23,
+      -834.12
+    ],
+    "nearestBaurus": 411.56,
+    "stage29": 1276,
+    "voice": {
+      "n": 1247,
+      "frames": 130176,
+      "offset": 0,
+      "active": 114818,
+      "peak": 23472,
+      "endedAt": 1274,
+      "remainingFrames": 0
+    }
+  },
+  "combat": {
+    "opened": 1439,
+    "button": 1,
+    "closed": 1475,
+    "readyInput": 1483,
+    "attackInputs": [
+      1565,
+      1583,
+      1601,
+      1640,
+      1658,
+      1676
+    ],
+    "nearestRat": 75.03,
+    "nextNotification": 1793
+  },
+  "loot": {
+    "deathsAt": 1685,
+    "stage15": 1793,
+    "deadCountDelta": 2,
+    "playerKillDelta": 2,
+    "stages": [
+      5,
+      10,
+      15,
+      24,
+      28
+    ],
+    "opened": 1793,
+    "closed": 1822,
+    "button": 1,
+    "activate": 1894,
+    "target": "0x00032A15",
+    "container": 1895
+  },
+  "gear": {
+    "form": "0x00047ABF",
+    "takeInput": 1915,
+    "transferred": 1951,
+    "journal": 2053,
+    "equipInput": 2116,
+    "equipped": 2120,
+    "returnedToHUD": 2162,
+    "playerCount": 1,
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28
+    ]
+  },
+  "gearAudio": {
+    "takeAll": {
+      "n": 1918,
+      "frames": 43705,
+      "active": 42911,
+      "peak": 30512,
+      "offset": 0,
+      "endedAt": 1974,
+      "remainingFrames": 0
+    },
+    "bladeUp": {
+      "n": 2119,
+      "frames": 21377,
+      "active": 20802,
+      "peak": 32768,
+      "offset": 0,
+      "endedAt": 2163,
+      "remainingFrames": 0
+    }
+  },
+  "wallOrigin": 8283,
+  "breach": {
+    "start": 101,
+    "down": 107,
+    "up": 490,
+    "polls": 383,
+    "reached": [
+      170,
+      245,
+      311,
+      402,
+      452,
+      490
+    ],
+    "nonSilentOneShots": 50,
+    "finalPosition": [
+      1380.51,
+      3641.5,
+      -871.02
+    ],
+    "target": "0x00026BE1",
+    "range": 106,
+    "activate": 505,
+    "container": 506,
+    "effect": {
+      "n": 505,
+      "frames": 32594,
+      "active": 30232,
+      "peak": 23197,
+      "offset": 0,
+      "endedAt": 517,
+      "remainingFrames": 0,
+      "elapsedMs": 741.36
+    }
+  },
+  "thief": {
+    "click": 526,
+    "button": 32,
+    "before": 0,
+    "after": 1,
+    "moved": 530,
+    "closed": 564,
+    "effect": {
+      "n": 529,
+      "frames": 43705,
+      "active": 42911,
+      "peak": 30512,
+      "offset": 0,
+      "endedAt": 596,
+      "remainingFrames": 0,
+      "elapsedMs": 997.67
+    },
+    "dagger": "0x00047AC2",
+    "stage52": 653
+  },
+  "shaman": {
+    "prompt": 653,
+    "confirmed": 701,
+    "ready": 709,
+    "walkPolls": 234,
+    "attacks": [
+      719,
+      737,
+      755,
+      773,
+      791
+    ],
+    "rat": "0x00037E40",
+    "dead": 818,
+    "kills": 3,
+    "target": "0x0015985A",
+    "range": 131.8,
+    "activate": 965,
+    "container": 966,
+    "effect": {
+      "n": 965,
+      "frames": 32594,
+      "active": 30232,
+      "peak": 23197,
+      "offset": 0,
+      "endedAt": 966,
+      "remainingFrames": 0,
+      "elapsedMs": 2524.15
+    },
+    "loot": {
+      "click": 986,
+      "button": 32,
+      "before": 0,
+      "after": 1,
+      "moved": 990,
+      "closed": 1004,
+      "effect": {
+        "n": 989,
+        "frames": 43705,
+        "active": 42911,
+        "peak": 30512,
+        "offset": 0,
+        "endedAt": 1015,
+        "remainingFrames": 0,
+        "elapsedMs": 1071.93
+      },
+      "key": "0x00159826"
+    },
+    "door": {
+      "n": 1079,
+      "target": "0x000248B2",
+      "range": 137.09,
+      "position": [
+        2103.83,
+        2959.84,
+        -869.72
+      ]
+    }
+  },
+  "dungeon": {
+    "down": 1087,
+    "up": 1089,
+    "click": 1104,
+    "callback": "0x004AE820",
+    "button": 4,
+    "entered": 1120,
+    "loading": 1121,
+    "hud": 1267,
+    "cell": "0x00022FF6",
+    "firstFog": 1222,
+    "fogClears": 880,
+    "nextPrompt": 1287,
+    "reverseDoor": "0x00025041",
+    "finalPosition": [
+      14.04,
+      383.37,
+      130.69
+    ],
+    "effects": {
+      "message": {
+        "n": 1087,
+        "frames": 119906,
+        "active": 236972,
+        "peak": 32767,
+        "offset": 0,
+        "endObserved": true,
+        "endedAt": 1222,
+        "remainingFrames": 0,
+        "elapsedMs": 16269.37
+      },
+      "ok": {
+        "n": 1107,
+        "frames": 89856,
+        "active": 178509,
+        "peak": 32767,
+        "offset": 0,
+        "endObserved": true,
+        "endedAt": 1222,
+        "remainingFrames": 0,
+        "elapsedMs": 15815.43
+      }
+    },
+    "firstUsePages": {
+      "keyToEntry": 0,
+      "entryThroughHUD": 269,
+      "afterHUD": 10
+    }
+  },
+  "wallDemand": {
+    "pageBytes": 65536,
+    "processPages": 3396,
+    "samplePages": 304,
+    "peakPages": 28,
+    "peakAt": 1123,
+    "peak60Pages": 169,
+    "peak60Start": 1163,
+    "zeroDemandIntervals": 1980
+  },
+  "magicOrigin": 10384,
+  "tutorial": {
+    "confirmed": 1356,
+    "effects": {
+      "prompt": {
+        "n": 1286,
+        "frames": 132720,
+        "active": 258506,
+        "peak": 27072,
+        "offset": 0,
+        "endObserved": true,
+        "endedAt": 1331,
+        "remainingFrames": 0,
+        "elapsedMs": 3016.44
+      },
+      "accept": {
+        "n": 1351,
+        "frames": 40000,
+        "active": 67715,
+        "peak": 32397,
+        "offset": 0,
+        "endObserved": true,
+        "endedAt": 1363,
+        "remainingFrames": 0,
+        "elapsedMs": 955.33
+      }
+    }
+  },
+  "state": {
+    "n": 100,
+    "id": "0x22ff6",
+    "back": "0x2485c",
+    "player": [
+      14.042128562927246,
+      383.3653564453125,
+      130.69190979003906
+    ],
+    "mq": 52,
+    "cg": 30,
+    "menus": [
+      1002,
+      1003,
+      1004,
+      1005,
+      1010,
+      1022,
+      1023,
+      1024,
+      1046
+    ],
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28,
+      34,
+      52
+    ],
+    "kills": 3,
+    "items": [
+      {
+        "id": "0x47abf",
+        "count": 1,
+        "equipped": true
+      },
+      {
+        "id": "0x66c44",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x47ac2",
+        "count": 1,
+        "equipped": false
+      },
+      {
+        "id": "0x159826",
+        "count": 1,
+        "equipped": false
+      }
+    ]
+  },
+  "magic": {
+    "walkPolls": 171,
+    "cast": 207,
+    "castPolls": 3,
+    "effect": {
+      "n": 207,
+      "frames": 142450,
+      "active": 140542,
+      "peak": 31270,
+      "offset": 0,
+      "endedAt": 328,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 3283.87
+    },
+    "closeAt": 300,
+    "range": 84.71,
+    "rat": "0x00038819",
+    "targetedAt": 290,
+    "attacks": [
+      291,
+      309,
+      327
+    ],
+    "killed": 340,
+    "dead": 400,
+    "kills": 4,
+    "finalPosition": [
+      365.57,
+      263.87,
+      121.76
+    ]
+  },
+  "dungeonDemand": {
+    "pageBytes": 65536,
+    "processPages": 3455,
+    "samplePages": 59,
+    "peakPages": 8,
+    "peakAt": 2314,
+    "peak60Pages": 16,
+    "peak60Start": 1034,
+    "zeroDemandIntervals": 4169
+  },
+  "zombie": {
+    "walkPolls": 831,
+    "zombie": "0x000491FC",
+    "targetedAt": 1060,
+    "attacks": [
+      1062,
+      1080,
+      1098,
+      1116,
+      1134
+    ],
+    "dying": 1139,
+    "dead": 1199,
+    "effect": {
+      "n": 1138,
+      "frames": 64640,
+      "active": 62145,
+      "peak": 31631,
+      "offset": 0,
+      "endedAt": 1182,
+      "remainingFrames": 0,
+      "naturalEnd": true,
+      "elapsedMs": 1482.9
+    },
+    "killsBefore": 4,
+    "killsAfter": 6,
+    "finalPosition": [
+      -147.22,
+      3155.08,
+      -261.71
+    ]
+  },
+  "ramps": {
+    "top": 870,
+    "firstDescent": 987,
+    "tunnel": 1290,
+    "secondDescent": 1518,
+    "arrival": 1578
+  },
+  "hall": {
+    "arrival": 3486,
+    "westCorner": 2883,
+    "stairs": 3021,
+    "walkPolls": 1200,
+    "lowHealth": null,
+    "rats": [
+      {
+        "ref": "0x00038173",
+        "strikes": [
+          2253,
+          2271,
+          2289
+        ],
+        "dying": 2304,
+        "effect": {
+          "n": 2303,
+          "frames": 21445,
+          "active": 20962,
+          "peak": 32768,
+          "offset": 0,
+          "endedAt": 2311,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 492.86
+        }
+      },
+      {
+        "ref": "0x00038175",
+        "strikes": [
+          3438,
+          3456,
+          3474
+        ],
+        "dying": 3486,
+        "effect": {
+          "n": 3485,
+          "frames": 32143,
+          "active": 32020,
+          "peak": 32579,
+          "offset": 0,
+          "endedAt": 3508,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 738.36
+        }
+      },
+      {
+        "ref": "0x00038176",
+        "strikes": [
+          3039,
+          3057
+        ],
+        "dying": 3066,
+        "effect": {
+          "n": 3065,
+          "frames": 21445,
+          "active": 20962,
+          "peak": 32768,
+          "offset": 0,
+          "endedAt": 3082,
+          "remainingFrames": 0,
+          "naturalEnd": true,
+          "elapsedMs": 524.56
+        }
+      }
+    ],
+    "killDelta": 3,
+    "finalPosition": [
+      -2428.38,
+      3990.13,
+      -388.79
+    ]
+  }
+}

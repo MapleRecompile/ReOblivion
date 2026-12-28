@@ -25,6 +25,16 @@ class MagicWalk(unittest.TestCase):
             row[path[-1]]=bad
             with self.subTest(path=path),self.assertRaises(ValueError):
                 magic_summary(altered)
+        live=deepcopy(valid)
+        live['magic']['trail']=[dict(n=100,x=14,y=383,z=131,target=0),
+            dict(n=320,x=365,y=263,z=121,rat=[440,260,120],target=0x38819),
+            dict(n=650,x=365,y=263,z=121,rat=[440,260,120],target=0)]
+        self.assertEqual(magic_summary(live,live=True)['kills'],4)
+        with self.assertRaisesRegex(ValueError,'spell approach'):
+            magic_summary(live)
+        live['magic']['trail'][1]['rat']=[900,260,120]
+        with self.assertRaisesRegex(ValueError,'melee range'):
+            magic_summary(live,live=True)
         audio[-1]['type']='ended'
         self.assertTrue(magic_summary(valid)['effect']['naturalEnd'])
         audio[-1]['remainingFrames']=1

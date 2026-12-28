@@ -102,9 +102,15 @@ def shaman_summary(build,thief):
         # The kill is credited on the fatal hit. The dying animation can
         # finish after the container closes, while walking to the door.
         killed=next((r['n'] for r in rows if r['dead'] in (1,2) and r['kills']==rows[0]['kills']+1),0)
+        # In a live cell the rat may reach the player during the prompt,
+        # before the first forward input. Require a nearby sample for that hit.
+        if attacks[0]<=keys[0][0]:
+            require(any(abs(p['n']-attacks[0])<=5 and
+                        math.dist([p['x'],p['y'],p['z']],p['rat'])<155 for p in route.get('trail',[])),
+                    'unverified close encounter before walking')
         require(rows[-1]['dead']==2 and rows[-1]['kills']==rows[0]['kills']+1 and
                 all(a['dead']<=b['dead'] for a,b in zip(rows,rows[1:])) and
-                keys[0][0]<attacks[0]<=attacks[-1]<killed<route['activate'] and
+                route['ready']<attacks[0]<=attacks[-1]<killed<route['activate'] and
                 killed<=died<=route.get('door',{}).get('n',0),
                 'missing corridor rat kill')
     else:

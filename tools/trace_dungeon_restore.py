@@ -216,7 +216,7 @@ def dungeon_restore(saved,current,magic=False,zombie=False,hall=False,*,save_hal
                 musicPackets=b['music']['packets'],logicalDemand=page_demand(b))
 
 
-def magic_summary(build):
+def magic_summary(build,*,live=False):
     route=build['magic']
     keys,casts,attacks=route['keys'],route['casts'],route['attacks']
     rows=route['changes']
@@ -228,7 +228,7 @@ def magic_summary(build):
     require(rows and rows[0]['n']==100 and rows[0]['mq']==52 and 34 in rows[0]['stages'] and
             rows[0]['dead']==0 and len(casts)==1 and route['castPolls']==3 and
             100<keys[0][0]<casts[0] and trail[0]['n']==100 and trail[-1]['n']==650 and
-            max(p['x'] for p in trail)>500,'incomplete spell approach')
+            (live or max(p['x'] for p in trail)>500),'incomplete spell approach')
     target=next((p for p in trail if number(p['target'])==0x38819),None)
     killed=next((r['n'] for r in rows if r['kills']==rows[0]['kills']+1 and r['dead'] in (1,2)),0)
     died=next((r['n'] for r in rows if r['dead']==2),0)
@@ -237,9 +237,21 @@ def magic_summary(build):
             rows[-1]['kills']==rows[0]['kills']+1 and rows[-1]['dead']==2 and target['n']<=killed and
             all(a['dead']<=b['dead'] for a,b in zip(rows,rows[1:])),'missing tutorial rat kill')
     audio=build['playerResult']['gate']['audio']
+    approach={}
+    if live:
+        # The rat can approach during the live tutorial, before the player
+        # reaches the checkpoint route's fixed X. Require an actual approach
+        # and a tracked rat in melee range during the attack instead.
+        def pos(p):
+            return [p[k] for k in ('x','y','z')]
+        sample=next((p for p in trail if attacks[0]<=p['n']<=killed and
+                     number(p['target'])==0x38819 and math.dist(pos(trail[0]),pos(p))>100 and
+                     math.dist(pos(p),p['rat'])<=165),None)
+        require(sample,'live rat never in melee range')
+        approach=dict(closeAt=sample['n'],range=round(math.dist(pos(sample),sample['rat']),2))
     sound=gear_sound(audio,casts[0],casts[0]+5,(0x22c72,0x224fe,31270))
     return dict(walkPolls=route['polls'],cast=casts[0],castPolls=route['castPolls'],effect=sound,
-                rat='0x00038819',targetedAt=target['n'],attacks=attacks,killed=killed,dead=died,
+                **approach,rat='0x00038819',targetedAt=target['n'],attacks=attacks,killed=killed,dead=died,
                 kills=rows[-1]['kills'],finalPosition=[round(trail[-1][k],2) for k in ('x','y','z')])
 
 

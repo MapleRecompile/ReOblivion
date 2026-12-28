@@ -119,7 +119,7 @@ def live_dungeon(b,report,destination):
     segment=dict(b,passage=passage,playerResult={'gate':gate['magic']})
     result=dict(magicOrigin=b['quest']['controlsAt']+chain['magicAt'],
                 tutorial=dict(confirmed=reply['closed'],effects=effects),state=samples[-1],
-                magic=magic_summary(segment),dungeonDemand=page_demand(segment))
+                magic=magic_summary(segment,live=True),dungeonDemand=page_demand(segment))
     if destination in ('zombie','hall'):
         result['zombie']=zombie_summary(segment,result['magic'])
         result['ramps']=ramp_summary(segment,result['zombie'],destination=='hall')
@@ -162,7 +162,7 @@ def verify(trace,dungeon=False,*,destination=None):
     gear=gear_summary(segment)
     result=dict(mode='Node, New Game without Continue, simulated display, 1.0.228',wasmSha256=b['wasmSha256'],
                 prisonStages=first['stages'],dialogue=first['dialogue']['replies'],
-                controlsAt=b['quest']['controlsAt'],quickBytes=sizes[True],revisions=b['saveProbe']['after'],
+                sceneSwaps=b['sceneSwaps'],controlsAt=b['quest']['controlsAt'],quickBytes=sizes[True],revisions=b['saveProbe']['after'],
                 pitOrigin=origin,pitPhase=report,pit=pit_summary(segment),
                 combat=combat_summary(segment),loot=loot_summary(segment),gear=gear,gearAudio=gear_audio(segment,gear))
     if dungeon:

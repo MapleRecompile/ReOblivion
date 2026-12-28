@@ -73,3 +73,15 @@ class Shaman(unittest.TestCase):
         rows[-1]['n']=1201
         with self.assertRaises(ValueError):
             shaman_summary(build,dict(stage52=700))
+
+    def test_rat_may_reach_the_player_before_the_first_step(self):
+        b=sample()
+        route=b['shaman']
+        route['attacks']=[745,913,938]
+        nearby=dict(n=740,x=1,y=2,z=3,rat=[60,0,0])
+        route['trail']=[nearby]
+        self.assertEqual(shaman_summary(b,dict(stage52=700))['dead'],950)
+        for point in [dict(nearby,n=739),dict(nearby,rat=[1000,0,0])]:
+            route['trail']=[point]
+            with self.assertRaisesRegex(ValueError,'close encounter'):
+                shaman_summary(b,dict(stage52=700))
