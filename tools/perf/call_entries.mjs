@@ -11,7 +11,9 @@ import pins from './dispatch_builds.json' with {type:'json'};
 const paths=JSON.parse(readFileSync(0,'utf8'));
 const base=await load(process.argv[2]),trial=await load(process.argv[3]);
 assert.equal(base.hash,pins['stack-single']);
-assert.equal(trial.hash,'58554b5a4586e962f8942ea20ffe8d39148709e3b93be794ae6c1c292658714b');
+const paired=trial.hash==='58554b5a4586e962f8942ea20ffe8d39148709e3b93be794ae6c1c292658714b';
+if (!paired) assert.equal(trial.hash,'42f20263fb164ebb2e3ebd338149d8c9e1889471dc381890fd05af3b58528675');
+assert.equal(typeof trial.w.run_prefix,paired?'function':'undefined');
 assert.equal(paths.length,32);
 function runner(w,run) {
   const step=probe(w,run);
@@ -19,7 +21,7 @@ function runner(w,run) {
   const compare=guarded(prefix,(pc,[k,n])=>step(pc,k,n));
   return (pc,k,n)=>compare(pc,[k,n]);
 }
-const ref=runner(base.w,base.w.run),test=runner(trial.w,trial.w.run_prefix);
+const ref=runner(base.w,base.w.run),test=runner(trial.w,paired?trial.w.run_prefix:trial.w.run);
 let checks=0,traps=0,calls=0,returns=0,continued=0;
 const hits=new Set(),resumed=new Set(),errors=[];
 for (const [pc,target,next,exits,seen] of paths) for (let k=0;k<8;k++) {

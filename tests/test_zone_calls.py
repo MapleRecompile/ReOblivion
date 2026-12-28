@@ -4,7 +4,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.perf.zone_calls import DEF, inject, select, specialize
+from tools.perf.zone_calls import DEF, HEADER, inject, select, single_helpers, specialize
 
 
 def zone(base,pcs):
@@ -31,6 +31,18 @@ ROUTER='return stack_zone_00401000(c,va,left,prev);\nreturn zone_00402000(c,va,l
 
 
 class ZoneCalls(unittest.TestCase):
+    def test_single_entry_reuses_exact_helpers_only(self):
+        common=HEADER+'00401000(X86* c) {\n    shared(c);\n}\n'
+        other=HEADER+'00402000(X86* c) {\n    ordinary(c);\n}\n'
+        _,prefix=specialize(common+other+CALLER+CALLEE,ROUTER,[EDGE])
+        extra=single_helpers(common,prefix)
+        self.assertNotIn(common,extra)
+        self.assertIn(other,extra)
+        self.assertIn('bool leaf_00402000(',extra)
+        self.assertIn('bool arena_zone_00401000(',extra)
+        with self.assertRaisesRegex(ValueError,'conflicting'):
+            single_helpers(common.replace('shared','different'),prefix)
+
     def test_train_only_and_reject_nested_calls(self):
         rows={P:dict(exit='call',targets=['2000','1005']),K:dict(exit='return'),
               T:dict(exit='branch',targets=['2004','3000']),R:dict(exit='return'),

@@ -109,7 +109,20 @@ static_assert(stub_base>=0x975000u && return_sentinel<0x401000u);
     return decl+trial.replace('stack_region(','calls_region('),''.join(extra)
 
 
-def generate(driver,regions,pcs,edges):
+def single_helpers(driver,prefix):
+    # The driver already contains every specialized helper. Use it verbatim
+    # and add only ordinary helpers for newly referenced callees/callers.
+    old=definitions(driver,HEADER)
+    selected=definitions(prefix,HEADER)
+    require(selected and all(old[p]==selected[p] for p in old.keys()&selected.keys()),
+            'conflicting call helpers')
+    marker='static_assert(image_base<=0x401000u'
+    require(prefix.count(marker)==1 and 'bool leaf_' not in driver and 'bool arena_zone_' not in driver,
+            'unexpected call helper layout')
+    return ''.join(body for p,body in selected.items() if p not in old)+prefix[prefix.index(marker):]
+
+
+def generate(driver,regions,pcs,edges,paired=True):
     start=driver.index(START)
     extern=driver.index('extern "C" {',start)
     begin=driver.index('uint32_t run(uint32_t budget) {',extern)
@@ -120,22 +133,29 @@ def generate(driver,regions,pcs,edges):
             and 'uint32_t dynamic_base() { return 0xce0000u; }' in driver,'unexpected kernel')
     active=collect(regions,driver[end+1:].lstrip(),router,pcs)
     lookup,prefix=specialize(active,router,edges)
-    trial=kernel.replace('uint32_t run(','uint32_t run_prefix(').replace('stack_region(','calls_region(')
+    trial=kernel.replace('stack_region(','calls_region(')
+    if not paired:
+        extra=single_helpers(driver,prefix)
+        return driver[:start]+lookup+driver[extern:begin]+trial+driver[end:]+'\n'+extra,None
+    trial=trial.replace('uint32_t run(','uint32_t run_prefix(')
     return driver[:extern]+lookup+driver[extern:end]+trial+driver[end:],prefix
 
 
 def rewrite(source,paired):
     m=snapshot(source)
     report=json.loads(SAMPLE.read_bytes())
-    require(paired and sha(SAMPLE)==DIGEST and report['sourceMap']==m['files']['source-map.json'],
+    require(sha(SAMPLE)==DIGEST and report['sourceMap']==m['files']['source-map.json'],
             'unexpected profile')
     pcs=tuple(int(k,16) for k in m['sceneRegions'])
     edges=select(graph(source,set(pcs)),report['ordinary']['counts'])
     require(len(edges)==32,'unexpected call count')
-    driver,prefix=generate((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs,edges)
-    m['sources'].append('prefix.cpp')
-    m['exports'].append('run_prefix')
-    for name,code in [('driver.cpp',driver),('prefix.cpp',prefix)]:
+    driver,prefix=generate((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs,edges,paired)
+    files={'driver.cpp':driver}
+    if paired:
+        m['sources'].append('prefix.cpp')
+        m['exports'].append('run_prefix')
+        files['prefix.cpp']=prefix
+    for name,code in files.items():
         (source/name).write_text(code)
         m['files'][name]=sha(source/name)
     m['generator']['tools/perf/zone_calls.py']=sha(Path(__file__))
@@ -146,4 +166,6 @@ def rewrite(source,paired):
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output',type=Path,required=True)
-    print(json.dumps(build_trial(cli.parse_args().output,True,rewrite)))
+    cli.add_argument('--single',action='store_true')
+    args=cli.parse_args()
+    print(json.dumps(build_trial(args.output,not args.single,rewrite)))
