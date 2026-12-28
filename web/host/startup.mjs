@@ -51,6 +51,9 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     return slots;
   }
   const first=stubs.keys().next().value, direct=dense(first);
+  // Only fixed scalar contracts with an already checked signature can
+  // take the short path. Keep special reference bindings on their handler.
+  const immediate=direct.map(({binding:b})=>b?.valid && b.scalar && !b.reference?b:null);
   const dynamic=w.dynamic_base?.(), late=dynamic===first?[]:dense(dynamic);
   function lookupLate(pc) {
     const offset=(pc-dynamic)>>>4;
@@ -92,6 +95,20 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     if ((stop?stop[0]:w.stop_reason()) !== 2) throw Error('no pending host call');
     const pc=cpu.getUint32(32,true);
     const index=(pc-first)>>>4;
+    // Check the live frame even on a retry. Use the ordinary lookup below
+    // for old drivers, mutable interceptors, sparse slots and invalid ABIs.
+    if (stop && !(pc&15) && index<immediate.length) {
+      const bound=immediate[index];
+      if (bound) {
+        const esp=cpu.getUint32(16,true), cleanup=4*(bound.words+1);
+        if (!fits(esp,cleanup)) throw RangeError('guest stack');
+        const next=read(esp),arg=bound.words?read(esp+4):undefined;
+        if (next<base || next>=imageEnd) throw RangeError('return PC');
+        const op=bound.scalar,eax=op(thread,arg);
+        if (eax?.waitFor) return {handled:false,pc,symbol:bound.symbol,reason:'wait',owner:eax.waitFor,address:arg};
+        return commit(bound,pc,esp,next,cleanup,eax,site,thread,brief);
+      }
+    }
     const stub=pc&15?undefined:index<direct.length?direct[index]:lookupLate(pc);
     if (!stub || (!stop && (w.pc()>>>0)!==pc)) throw Error('unexpected import or EIP');
     const binding=stub.binding??bind(stub.slot);
@@ -136,8 +153,17 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
       let result;
       if (binding.invokeFrame) result=binding.invokeFrame(arg,thread,frame,read);
       else {
-        const args=words ? [arg] : [];
-        for (let i=1;i<words;i++) args.push(read(esp+4+4*i));
+        // Providers may keep their argument arrays across waits.
+        let args;
+        switch (words) {
+          case 0: args=[]; break;
+          case 1: args=[arg]; break;
+          case 2: args=[arg,read(esp+8)]; break;
+          case 3: args=[arg,read(esp+8),read(esp+12)]; break;
+          default:
+            args=words ? [arg] : [];
+            for (let i=1;i<words;i++) args.push(read(esp+4+4*i));
+        }
         result=service.call(selector,args,thread,frame);
       }
       if (typeof result === 'number') eax=result;
