@@ -69,3 +69,9 @@ key=01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
 ```sh
 .venv/bin/python -m tools.perf.worker_budget reports/tes4-1.0.228-cb6aa2fb/worker-soak-1920x1080-d8300c31d256-local.json
 ```
+
+### 补充检查原始长帧
+
+不对让出和等待作扣减时，两个窗口内原始间隔超过 50 ms 的帧共 27 个，线程 CPU 超过 50 ms 的帧共 15 个。后者有 4 个在原有的慢帧定义之外。预算工具现在同时列出三项计数 `wallOver50`、`cpuOver50` 和 `cpuOver50OutsideSlow`。保留旧配对条件便于与先前结果比较。
+
+第 288、491 和 1136 帧让出至少 10 ms，均有 64 KiB 到达，显式等待为零。原报告合并了四类页，无法确定来源。不能由此推断音乐解码拖慢了游戏线程。

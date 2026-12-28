@@ -22,6 +22,10 @@ def describe(rows):
     return dict(frames=n,wallMs=trace/n/1000,cpuMs=mean(cpu)/1000,
                 cpuMedianMs=median(cpu)/1000,cpuP95Ms=cpu[ceil(.95*n)-1]/1000,
                 cpuOver60=sum(t*60>1000000 for t in cpu),
+                wallOver50=sum(r['elapsed']>LIMIT for r in rows),
+                cpuOver50=sum(t>LIMIT for t in cpu),
+                cpuOver50OutsideSlow=sum(r['cpu']>LIMIT and
+                    r['elapsed']-r['wait']-r['park']<=LIMIT for r in rows),
                 meanExcessMs=max(0,mean(cpu)/1000-1000/60),
                 gapMs=(trace-sum(cpu))/n/1000,
                 waitAndParkMs=mean(r['wait']+r['park'] for r in rows)/1000,
