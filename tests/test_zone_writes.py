@@ -5,7 +5,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.perf.zone_writes import ARENA, HEADER, START, ZONE, generate, optimize, single
+from tools.perf.zone_writes import ARENA, HEADER, START, ZONE, anchored, generate, optimize, single
 
 
 def store(addr,value='c->r[0]'):
@@ -54,6 +54,14 @@ class Writes(unittest.TestCase):
         self.assertIn('if (g_watch_len || g_dirty_count || recomp_frame_watch || g_mem!=arena) return run(budget);',code)
         self.assertIn('const uint32_t v=0x77u;',prefix)
         self.assertNotIn('0x78u',prefix)
+        stable=anchored(code)
+        self.assertNotIn('run_prefix',stable)
+        self.assertNotIn('run(budget)',stable)
+        self.assertEqual(stable.count('uint32_t run('),1)
+        self.assertIn('if (!(g_watch_len || g_dirty_count || recomp_frame_watch || g_mem!=arena)) {',stable)
+        self.assertLess(stable.index('return writes_region();'),stable.index('return stack_region();'))
+        with self.assertRaises(ValueError):
+            anchored(code.replace('return run(budget);','return 0;'))
         merged=single(code,prefix,head)
         self.assertNotIn('run_prefix',merged)
         self.assertEqual(merged.count('uint32_t run('),1)

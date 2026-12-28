@@ -148,7 +148,25 @@ def single(driver,prefix,head):
     return driver+'\n'+extra
 
 
-def rewrite(source,paired):
+def anchored(driver):
+    # Keep the existing driver function count. Place the new zone functions
+    # in the last translation unit so later shards need fewer relocations.
+    entry='uint32_t run(uint32_t budget) {'
+    trial='uint32_t run_prefix(uint32_t budget) {'
+    watch='g_watch_len || g_dirty_count || recomp_frame_watch || g_mem!=arena'
+    require(driver.count(entry)==driver.count(trial)==1,'unexpected write kernels')
+    start=driver.index(entry)
+    end=driver.index('\n}\n',start)+3
+    body=driver[start+len(entry):end-2]
+    replacement=body.replace('stack_region(','writes_region(')
+    alternate=trial+f'\n    if ({watch}) return run(budget);'+replacement+'}\n'
+    require(body.count('stack_region(')==1 and body.rstrip().splitlines()[-1].strip().startswith('return ')
+            and driver.startswith(alternate,end),'unexpected fallback or return')
+    return (driver[:start]+entry+f'\n    if (!({watch})) {{'+replacement+'    }'+body+'}\n'
+            +driver[end+len(alternate):])
+
+
+def rewrite(source,paired,*,append_zones=False):
     m=snapshot(source)
     require(m['files']['include/x86.h']=='d3d253c9e72576c9d587f5237012456570e2508dd660b947c0489beb1eaf203d'
             and m['files']['regions.cpp']=='e9ea634060e9ae430f9f8b1112952f7912cba3e1fc50633dfb1af34a8cf76774',
@@ -159,7 +177,10 @@ def rewrite(source,paired):
     files={}
     if paired:
         m['sources'].append('prefix.cpp')
-        m['exports'].append('run_prefix')
+        if append_zones:
+            driver=anchored(driver)
+        else:
+            m['exports'].append('run_prefix')
         files['prefix.cpp']=prefix
     else:
         driver=single(driver,prefix,regions.split(HEADER,1)[0])
@@ -175,6 +196,11 @@ def rewrite(source,paired):
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output',type=Path,required=True)
-    cli.add_argument('--single',action='store_true')
+    mode=cli.add_mutually_exclusive_group()
+    mode.add_argument('--single',action='store_true')
+    mode.add_argument('--append-zones',action='store_true',
+                      help='single entry with a final zone object for chunk reuse measurements')
     args=cli.parse_args()
-    print(json.dumps(build_trial(args.output,not args.single,rewrite)))
+    def transform(source,paired):
+        rewrite(source,paired,append_zones=args.append_zones)
+    print(json.dumps(build_trial(args.output,not args.single,transform)))
