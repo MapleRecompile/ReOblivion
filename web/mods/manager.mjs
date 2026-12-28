@@ -1,4 +1,5 @@
 import {explainModError,modSession} from './launch.mjs';
+import {listLimit} from './plugin_list.mjs';
 import {configLimit} from './config.mjs';
 import {readSavePlugins,compareSavePlugins} from './save.mjs';
 
@@ -38,6 +39,11 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
     '<p>勾选启用，同一路径由下方的包覆盖。</p><div id="mod-packages"></div></div>'+
     '<div><h3>插件 <small>早 → 晚</small></h3><p>选择启用的插件，主文件和依赖优先。</p>'+
     '<div id="mod-plugins"></div></div></fieldset>'+
+    '<div class="mod-tools"><label class="mod-pick">导入 Plugins.txt'+
+    '<input id="mod-list-file" type="file" accept=".txt,text/plain"></label>'+
+    '<button type="button" id="mod-list-export" disabled>导出生效清单</button>'+
+    '<small>仅调整可见插件，不改变资源包顺序。</small></div>'+
+    '<div id="mod-list-report" aria-live="polite"></div>'+
     '<label class="mod-identity">存档配置 <input id="mod-profile" maxlength="48" autocomplete="off" spellcheck="false">'+
     '<small id="mod-context"></small></label>'+
     '<div class="mod-tools mod-save"><label class="mod-pick">检查存档依赖'+
@@ -55,7 +61,14 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
   const status=get('status'),result=get('result'),start=get('launch'),cancel=get('cancel');
   const load=get('import'),save=get('export'),restore=get('restore');
   const saveFile=get('save-file'),saveReport=get('save-report');
-  let controller,disposed=false,saveNames,resolved;
+  const listFile=get('list-file'),listExport=get('list-export'),listReport=get('list-report');
+  let controller,disposed=false,saveNames,resolved,listText;
+
+  function updateLaunch() {
+    listExport.disabled=!resolved || listText!==undefined;
+    start.disabled=listExport.disabled || get('confirm-change')?.checked===false ||
+      get('confirm-order')?.checked===false;
+  }
 
   function message(text,error=false) {
     status.textContent=text;
@@ -63,6 +76,8 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
   }
   function invalidate() {
     resolved=undefined;
+    listExport.disabled=true;
+    renderList();
     renderSave();
     result.replaceChildren();
     delete result.dataset.fingerprint;
@@ -96,6 +111,66 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
     const shift=offset=>()=>{move(offset);render();};
     box.append(button('↑','上移 '+title,shift(-1),!i),button('↓','下移 '+title,shift(1),i===count-1));
   }
+  function renderList() {
+    listFile.disabled=session.pending;
+    listReport.replaceChildren();
+    updateLaunch();
+    if (listText===undefined) return;
+    const plan=session.inspectPluginList(listText);
+    listReport.append(element('h3','待应用 · Plugins.txt'),
+      element('p',plan.names.join(' → ')),
+      element('small','按文件名匹配，清单无法核对版本或还原存档指纹。'));
+    if (plan.addedBase) listReport.append(element('p','已在首位补入必需的 Oblivion.esm。'));
+    for (const [label,items] of [['清单重名',plan.duplicates],['缺少插件',plan.missing],
+        ['资源包未启用',plan.inactive],['将启用',plan.enable],['将停用',plan.disable],
+        ['多个包同名',plan.overrides]])
+      if (items.length) listReport.append(element('p',label+' · '+items.join('、'),'mod-warning'));
+    const actions=element('div',undefined,'mod-tools');
+    if (!plan.blocked) {
+      let confirm;
+      const apply=button('应用清单','按清单勾选并排序，停用未列出的插件',()=>{
+        try {
+          plan.apply({acceptOverrides:confirm?.checked});
+          listText=undefined;
+          render();
+          message('已应用清单，请重新预检并核对生效顺序。');
+        } catch (e) {message(e.message,true);}
+      },!!plan.overrides.length);
+      apply.id='mod-list-apply';
+      if (plan.overrides.length) {
+        const label=element('label');
+        confirm=element('input');
+        confirm.type='checkbox';
+        confirm.id='mod-list-confirm';
+        confirm.onchange=()=>{apply.disabled=!confirm.checked;};
+        label.append(confirm,'我已核对同名插件的生效版本。');
+        actions.append(label);
+      }
+      actions.append(apply);
+    }
+    const dismiss=button('取消导入','放弃待应用清单',()=>{listText=undefined;renderList();});
+    dismiss.id='mod-list-dismiss';
+    actions.append(dismiss);
+    listReport.append(actions);
+  }
+  listFile.onchange=async()=>{
+    const [file]=listFile.files;
+    if (!file) return;
+    controls.disabled=true;
+    try {
+      if (file.size>listLimit) throw Error('插件清单超过 128 KiB');
+      const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+      if (disposed) return;
+      listText=text;
+      renderList();
+    } catch (e) {
+      if (!disposed) {
+        listText=undefined;
+        renderList();
+        listReport.append(element('p','清单未应用 · '+e.message,'mod-warning'));
+      }
+    } finally {listFile.value='';controls.disabled=false;}
+  };
   function renderSave() {
     saveReport.replaceChildren();
     if (!saveNames) return;
@@ -258,20 +333,23 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
       const text=await file.text();
       if (disposed) return;
       session.importConfig(text);
+      listText=undefined;
       render();
     } catch (e) {message('导入失败 · '+e.message,true);}
     finally {load.value='';controls.disabled=false;}
   };
-  save.onclick=()=>{
+  function download(name,type,content) {
     try {
-      const text=session.exportConfig();
       const link=element('a');
-      link.download='reoblivion-'+profile.value+'-'+get('result').dataset.fingerprint.slice(0,12)+'.json';
-      const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+      link.download=name;
+      const url=URL.createObjectURL(new Blob([content()],{type}));
       link.href=url;
       try {link.click();} finally {setTimeout(()=>URL.revokeObjectURL(url),30000);}
     } catch(e) {message('导出失败 · '+e.message,true);}
-  };
+  }
+  save.onclick=()=>download('reoblivion-'+profile.value+'-'+result.dataset.fingerprint.slice(0,12)+'.json',
+    'application/json',()=>session.exportConfig());
+  listExport.onclick=()=>download('Plugins.txt','text/plain',()=>session.exportPluginList());
   input.onchange=()=>{
     try { if (input.files.length) {session.add(input.files);render();} }
     catch (e) {message('导入失败 · '+e.message,true);}
@@ -282,7 +360,7 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
     invalidate();
     if (session.saved) renderRestore(session.packages);
   };
-  get('reset').onclick=()=>{saveNames=undefined;session.reset();render();};
+  get('reset').onclick=()=>{listText=saveNames=undefined;session.reset();render();};
   cancel.onclick=()=>controller?.abort();
   get('preview').onclick=async()=>{
     invalidate();
@@ -293,7 +371,7 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
     cancel.hidden=false;
     message('正在分块校验文件并检查插件依赖…');
     try {
-      const {lock,comparison}=await session.preview({signal:controller.signal});
+      const {lock,comparison,orderAdjusted}=await session.preview({signal:controller.signal});
       const {ordered,conflicts,fingerprint,config}=lock;
       resolved=ordered.map(p=>p.name);
       renderSave();
@@ -313,7 +391,15 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
       }
       result.append(element('small','存档空间 '+config.saveNamespace+' · '+fingerprint.slice(0,12)));
       result.dataset.fingerprint=fingerprint;
-      save.disabled=false;
+      save.disabled=listExport.disabled=false;
+      if (orderAdjusted) {
+        const label=element('label',undefined,'mod-warning'),check=element('input');
+        check.type='checkbox';
+        check.id='mod-confirm-order';
+        check.onchange=updateLaunch;
+        label.append(check,'主文件或依赖规则调整了清单顺序。我已核对上方生效顺序。');
+        result.append(element('p','请求顺序 · '+config.pluginsEarlyToLate.join(' → ')),label);
+      }
       if (comparison && !comparison.matches) {
         const warning=element('div',undefined,'mod-warning');
         warning.append(element('p','原配置指纹 '+comparison.previous.slice(0,12)+' 与本次不同，原存档将保留在原配置下。'));
@@ -324,15 +410,17 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
         const confirm=element('label'),check=element('input');
         check.type='checkbox';
         check.id='mod-confirm-change';
-        check.onchange=()=>{start.disabled=!check.checked;};
+        check.onchange=updateLaunch;
         confirm.append(check,'我已核对变化，同意使用独立存档。');
         warning.append(confirm);
         result.append(warning);
         message('配置已变化。可重新选择原目录，或确认后启动。',true);
       } else {
         message((comparison?'与原配置指纹一致。':'预检通过。')+'BSA 内部覆盖及脚本兼容性仍需在游戏中验证。');
-        start.disabled=false;
       }
+      updateLaunch();
+      if (listText!==undefined) message('当前配置预检完成。请应用清单或取消导入后再启动。',true);
+      else if (orderAdjusted) message('插件顺序有调整，请核对预检结果。',true);
     } catch (e) {
       if (controller.signal.aborted) message('已取消预检。');
       else message('预检失败 · '+explainModError(e,session.packages),true);
@@ -345,7 +433,8 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
   start.onclick=async()=>{
     controls.disabled=true;
     message('正在启动游戏…');
-    try {await onLaunch(session.launch({acceptChanged:get('confirm-change')?.checked}));}
+    try {await onLaunch(session.launch({acceptChanged:get('confirm-change')?.checked,
+      acceptOrder:get('confirm-order')?.checked}));}
     catch (e) {
       controls.disabled=false;
       message('启动失败 · '+e.message,true);

@@ -29,7 +29,7 @@ def check(image,chrome,pace=None,io_worker=False,io_window=False):
         page=(ROOT/'web/play.html').read_bytes().replace(b'/web/play.mjs',b'/tests/host/mod_launch.mjs')
         routes['/']=('text/html; charset=utf-8',lambda:page)
         routes['/game.wasm']=('application/wasm',wasm.read_bytes)
-        for name in ['play','play-worker','play-metrics','input','mods/manager','mods/config','mods/hash','mods/launch','mods/save']:
+        for name in ['play','play-worker','play-metrics','input','mods/manager','mods/config','mods/hash','mods/launch','mods/save','mods/plugin_list']:
             routes['/web/'+name+'.mjs']=('text/javascript',(ROOT/'web'/(name+'.mjs')).read_bytes)
         if io_worker:
             io_routes(routes,True,3 if io_window else 1)

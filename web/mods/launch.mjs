@@ -1,6 +1,7 @@
 import {scanModDirectory,verifyModDirectory} from '../vfs/mod_directory.mjs';
 import {resolveModProfile} from '../vfs/mod_profile.mjs';
 import {saveKeys} from './save.mjs';
+import {inspectPluginList,pluginList} from './plugin_list.mjs';
 import {compareSelection,readSelection,writeSelection} from './config.mjs';
 
 // Structured cloning preserves File bytes but not necessarily the picker path.
@@ -52,6 +53,12 @@ export function explainModError(error,packages) {
 export function modSession({base,createHash}) {
   const packages=new Map(),disabled=new Set();
   let priority=[],order=[],plugins=new Map(),generation=1,profileId='lab',ready,saved,restoring=false;
+  let textOrder;
+  const visiblePlugins=()=>order.map(key=>({key,...plugins.get(key),enabled:!disabled.has(key)}));
+  const installedPackages=()=>priority.map(id=>{
+    const {title,report,enabled}=packages.get(id);
+    return {id,title,report,enabled};
+  });
   const pending=()=>restoring && saved.packages.some(p=>!packages.get(p.id)?.report.ready);
   function requireComplete() {
     if (pending()) throw Error('请先重新选择配置中的全部目录');
@@ -100,6 +107,18 @@ export function modSession({base,createHash}) {
     }
     return report;
   }
+  function selectPlugins(names) {
+    requireComplete();
+    const requested=saveKeys(names).slice(1);
+    if (requested.some(key=>!plugins.has(key))) throw Error('请先启用包含所需插件的资源包');
+    // Never enable a package, reorder resources or choose a different save
+    // namespace here. All changes must pass the ordinary preview again.
+    const selected=new Set(requested),others=order.filter(key=>!selected.has(key));
+    order=[...requested,...others];
+    for (const key of requested) disabled.delete(key);
+    for (const key of others) disabled.add(key);
+    change();
+  }
   async function preview({signal}={}) {
     requireComplete();
     ready=undefined;
@@ -118,12 +137,15 @@ export function modSession({base,createHash}) {
     signal?.throwIfAborted();
     if (revision!==generation) throw Error('mod selection changed');
     const {lock,saveKey}=result;
+    const orderAdjusted=!!textOrder && lock.ordered.length===textOrder.length &&
+      lock.config.pluginsEarlyToLate.every((name,i)=>name.toLowerCase()===textOrder[i]) &&
+      lock.ordered.some((p,i)=>p.key!==textOrder[i]);
     const comparison=saved?compareSelection(saved,lock):undefined;
-    ready={lock,changed:comparison?.matches===false,packet:{
+    ready={lock,orderAdjusted,changed:comparison?.matches===false,packet:{
       profile:lock.config,generation:revision,fingerprint:lock.fingerprint,
       packages:packagesLowToHigh.map(id=>({id,entries:packages.get(id).entries}))
     }};
-    return {lock,saveKey,comparison};
+    return {lock,saveKey,comparison,orderAdjusted};
   }
   return {
     add(selection){requireComplete();return select(selection);},
@@ -136,6 +158,7 @@ export function modSession({base,createHash}) {
       packages.clear();
       disabled.clear();
       priority=[];
+      textOrder=undefined;
       saved=next;
       profileId=saved.id==='vanilla'?'lab':saved.id;
       change(!!saved.packages.length);
@@ -148,13 +171,8 @@ export function modSession({base,createHash}) {
       if (!ready) throw Error('preview the current selection first');
       return writeSelection(ready.lock);
     },
-    get packages() {
-      return priority.map(id=>{
-        const {title,report,enabled}=packages.get(id);
-        return {id,title,report,enabled};
-      });
-    },
-    get plugins(){return order.map(key=>({key,...plugins.get(key),enabled:!disabled.has(key)}));},
+    get packages(){return installedPackages();},
+    get plugins(){return visiblePlugins();},
     get id(){return profileId;},
     set id(id){requireComplete();profileId=id;change();},
     setPackage(id,enabled) {
@@ -170,17 +188,23 @@ export function modSession({base,createHash}) {
       if (enabled) disabled.delete(key);else disabled.add(key);
       change();
     },
-    selectSavePlugins(names) {
+    selectSavePlugins:selectPlugins,
+    inspectPluginList(text) {
       requireComplete();
-      const requested=saveKeys(names).slice(1);
-      if (requested.some(key=>!plugins.has(key))) throw Error('请先启用包含所需插件的资源包');
-      // Never enable a package, reorder resources or choose a different save
-      // namespace here. All changes must pass the ordinary preview again.
-      const selected=new Set(requested),others=order.filter(key=>!selected.has(key));
-      order=[...requested,...others];
-      for (const key of requested) disabled.delete(key);
-      for (const key of others) disabled.add(key);
-      change();
+      const revision=generation;
+      const plan=inspectPluginList(text,installedPackages(),visiblePlugins());
+      const {names,blocked}=plan,duplicateProviders=plan.overrides.length>0;
+      return {...plan,apply({acceptOverrides=false}={}) {
+        if (revision!==generation) throw Error('配置已变化，请重新核对清单');
+        if (blocked) throw Error('请先解决重名、缺失或未启用的资源包');
+        if (duplicateProviders && acceptOverrides!==true) throw Error('请先核对同名插件的生效版本');
+        selectPlugins(names);
+        textOrder=names.map(name=>name.toLowerCase());
+      }};
+    },
+    exportPluginList() {
+      if (!ready) throw Error('preview the current selection first');
+      return pluginList(ready.lock);
     },
     movePackage(id,offset){requireComplete();move(priority,id,offset);change();},
     movePlugin(key,offset){requireComplete();move(order,key,offset);change();},
@@ -191,6 +215,7 @@ export function modSession({base,createHash}) {
       change();
     },
     reset() {
+      textOrder=undefined;
       saved=undefined;
       packages.clear();
       disabled.clear();
@@ -198,9 +223,10 @@ export function modSession({base,createHash}) {
       profileId='lab';
       change();
     },
-    launch({acceptChanged=false}={}) {
+    launch({acceptChanged=false,acceptOrder=false}={}) {
       if (!ready) throw Error('preview the current selection first');
       if (ready.changed && acceptChanged!==true) throw Error('配置指纹变化，请确认使用独立存档');
+      if (ready.orderAdjusted && acceptOrder!==true) throw Error('请确认依赖调整后的实际顺序');
       return ready.packet;
     }
   };

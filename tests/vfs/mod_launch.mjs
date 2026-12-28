@@ -242,3 +242,82 @@ test('a save can request only visible plugins and requires a fresh preview befor
   await ui.preview();
   assert.throws(()=>ui.launch(),/指纹/);
 });
+
+test('classic activation text is a bounded, explicit preview, not a path list or modern starred format',async()=>{
+  const ui=modSession({base,...options});
+  const pkg=ui.add([entry('One','Bright Sky.esp'),entry('One','Extra.esp')]);
+  ui.setPackage(pkg.id,true);
+  ui.setPlugin('bright sky.esp',false);
+  const previous=await ui.preview();
+  const before=ui.launch();
+  for (const invalid of ['', '# only comments','*Extra.esp','a.esl','b.esp\x00','no.esp\rOK.esp',
+    '/a.esp','Data\\a.esp','../a.esp','C:\\a.esp',' con.esp','NUL.esp','a.esp ','é.esp','a.esp;ignored',
+    'Extra.esp\nOblivion.esm','#'.repeat(128*1024+1),
+    Array.from({length:255},(_,i)=>i+'.esp').join('\n')])
+    assert.throws(()=>ui.inspectPluginList(invalid));
+  const plan=ui.inspectPluginList('\ufeff# enabled\r\n; 注释\nBRIGHT SKY.esp\n\n');
+  assert.ok(plan.addedBase);
+  assert.deepEqual(plan.disable,['Extra.esp']);
+  assert.deepEqual(plan.enable,['Bright Sky.esp']);
+  assert.equal(ui.launch(),before);
+  plan.apply();
+  assert.throws(()=>plan.apply(),/变化/);
+  assert.throws(()=>ui.launch(),/preview/);
+  assert.throws(()=>ui.exportPluginList(),/preview/);
+  const next=await ui.preview();
+  assert.equal(next.orderAdjusted,false);
+  assert.notEqual(next.saveKey,previous.saveKey);
+  const list=ui.exportPluginList();
+  assert.equal(list,'Oblivion.esm\r\nBright Sky.esp\r\n');
+  ui.inspectPluginList(list).apply();
+  assert.equal((await ui.preview()).saveKey,next.saveKey);
+  assert.equal((await resolveModLaunch(base,transfer(ui.launch()),options)).saveKey,next.saveKey);
+});
+
+test('missing, duplicate and disabled-package entries never partially apply, overrides require consent',async()=>{
+  const ui=modSession({base,...options});
+  const low=ui.add(pack('Low','Demo.esp')),high=ui.add(pack('High','DEMO.esp'));
+  ui.add(pack('Waiting','Off.esp'));
+  ui.setPackage(low.id,true);
+  ui.setPackage(high.id,true);
+  await ui.preview();
+  const original=ui.launch();
+  const blocked=ui.inspectPluginList('Absent.esp\nDemo.esp\noff.esp\ndEmo.ESP');
+  assert.deepEqual(blocked.missing,['Absent.esp']);
+  assert.match(blocked.duplicates[0],/2、4/);
+  assert.match(blocked.inactive[0],/Waiting/);
+  assert.match(blocked.overrides[0],/Low.*High.*mod-high/);
+  assert.throws(()=>blocked.apply({acceptOverrides:true}),/缺失/);
+  assert.equal(ui.launch(),original);
+  const plan=ui.inspectPluginList('Demo.esp');
+  assert.throws(()=>plan.apply(),/同名/);
+  ui.movePackage(low.id,1);
+  assert.throws(()=>plan.apply({acceptOverrides:true}),/变化/);
+  const correct=ui.inspectPluginList('DEMO.esp');
+  assert.match(correct.overrides[0],/生效 mod-low/);
+  correct.apply({acceptOverrides:true});
+  assert.equal((await ui.preview()).lock.ordered.at(-1).provider,low.id);
+});
+
+test('export actual master-first order and require both change confirmations before a reordered launch',async()=>{
+  const ui=modSession({base,...options});
+  const master=Buffer.from(testPlugin().bytes);
+  master.writeUInt32LE(1,8);
+  const files=()=>[entry('Mixed','First.esm',master),entry('Mixed','Early.esp')];
+  const pkg=ui.add(files());
+  ui.setPackage(pkg.id,true);
+  ui.movePlugin('first.esm',-1);
+  await ui.preview();
+  const recipe=ui.exportConfig();
+  ui.importConfig(recipe);
+  assert.throws(()=>ui.inspectPluginList('Early.esp'),/目录/);
+  ui.restorePackage(pkg.id,files());
+  ui.inspectPluginList('Oblivion.esm\nEarly.esp\nFirst.esm').apply();
+  const {comparison,orderAdjusted}=await ui.preview();
+  assert.equal(comparison.matches,false);
+  assert.equal(orderAdjusted,true);
+  assert.equal(ui.exportPluginList(),'Oblivion.esm\r\nFirst.esm\r\nEarly.esp\r\n');
+  assert.throws(()=>ui.launch({acceptOrder:true}),/指纹/);
+  assert.throws(()=>ui.launch({acceptChanged:true}),/顺序/);
+  assert.equal(ui.launch({acceptChanged:true,acceptOrder:true}).profile.id,'lab');
+});
