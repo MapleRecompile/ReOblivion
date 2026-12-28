@@ -152,9 +152,14 @@ export function programLayout(translator,vs,ps,elements,streams,state) {
 
 // This changes only vertex input conversion. Never change constant offsets
 // or the sampler bindings established when the guest created the shader.
-export function vertexProgram(translator,vs,layout) {
-  const bgraInputLocations=layout.flatMap(b=>b.attributes.filter(a=>a.format==='unorm8x4')
-    .map(a=>a.shaderLocation));
+function packedLocations(layout) {
+  const locations=[];
+  for (const {attributes} of layout) for (const a of attributes)
+    if (a.format==='unorm8x4') locations.push(a.shaderLocation);
+  return locations;
+}
+
+export function vertexProgram(translator,vs,layout,bgraInputLocations=packedLocations(layout)) {
   if (!bgraInputLocations.length) return vs.result;
   const result=translator.specializeShader(vs.result,{bgraInputLocations});
   if (!result.ok || result.reflection.uniformBytes!==vs.result.reflection.uniformBytes)
@@ -189,16 +194,7 @@ export function programDepth(state) {
   return result;
 }
 
-export async function linkStrip(device,translator,vs,ps,elements,streams,state) {
-  const layout=programLayout(translator,vs,ps,elements,streams,state);
-  if (state.exactStreams && (layout.length!==streams.length ||
-      layout.some(({slot},i)=>slot!==streams[i].slot)))
-    throw Error('vertex stream layout mismatch');
-  const program=vertexProgram(translator,vs,layout);
-  const module=program===vs.result?vs.module:device.createShaderModule({code:program.wgsl});
-  const v=program.reflection,p=ps.result.reflection;
-  const {format,indexSize,cull,mask,blend}=state;
-  const component=blendComponent(blend);
+function bindingLayout(device,p,state) {
   // D9WG reserves both constant banks even for a texture-only pixel shader.
   // Auto layout omits statically unused bindings, rejecting that bind group.
   const entries=[
@@ -210,9 +206,39 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
       {binding:s.samplerBinding,visibility:GPUShaderStage.FRAGMENT,sampler:{type:'filtering'}});
   }
   const group=device.createBindGroupLayout({entries});
+  return {group,layout:device.createPipelineLayout({bindGroupLayouts:[group]})};
+}
+
+function remember(entries,key,value) {
+  entries.set(key,value);
+  if (entries.size>256) entries.delete(entries.keys().next().value);
+}
+
+export async function linkStrip(device,translator,vs,ps,elements,streams,state,cache) {
+  const layout=programLayout(translator,vs,ps,elements,streams,state);
+  if (state.exactStreams && (layout.length!==streams.length ||
+      layout.some(({slot},i)=>slot!==streams[i].slot)))
+    throw Error('vertex stream layout mismatch');
+  const locations=packedLocations(layout);
+  const variant=cache && locations.length?cache.id(vs)+':'+locations.join(','):undefined;
+  let vertex=variant && cache.vertices.get(variant);
+  if (!vertex || vertex.translator!==translator || vertex.source!==vs.result) {
+    const program=vertexProgram(translator,vs,layout,locations);
+    const module=program===vs.result?vs.module:device.createShaderModule({code:program.wgsl});
+    vertex={source:vs.result,translator,module,entryPoint:program.reflection.entryPoint};
+  }
+  const p=ps.result.reflection;
+  const {format,indexSize,cull,mask,blend}=state;
+  const component=blendComponent(blend);
+  // Layouts contain the two constant banks and exactly the ordered
+  // sampler bindings. Sizes and texture objects are set by the bind group.
+  let key=state.batch?'dynamic':'static';
+  if (cache) for (const s of p.samplers)
+    key+='|'+s.textureBinding+','+s.samplerBinding+','+s.type;
+  const bindings=cache?.layouts.get(key)??bindingLayout(device,p,state);
   const pipeline=await device.createRenderPipelineAsync({
-    layout:device.createPipelineLayout({bindGroupLayouts:[group]}),
-    vertex:{module,entryPoint:v.entryPoint,
+    layout:bindings.layout,
+    vertex:{module:vertex.module,entryPoint:vertex.entryPoint,
       buffers:layout.map(({arrayStride,attributes})=>({arrayStride,attributes}))},
     fragment:{module:ps.module,entryPoint:p.entryPoint,targets:[{format,writeMask:mask,
       blend:blend?{color:component,alpha:component}:undefined}]},
@@ -221,12 +247,19 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
       frontFace:'cw',cullMode:[null,'none','front','back'][cull]},
     depthStencil:programDepth(state)
   });
-  return {pipeline,layout};
+  // Publish only after WebGPU has accepted the complete pipeline. A
+  // failed variant cannot poison a later state using the same shader.
+  if (cache && !cache.closed) {
+    if (variant) remember(cache.vertices,variant,vertex);
+    remember(cache.layouts,key,bindings);
+  }
+  return {pipeline,layout,group:bindings.group};
 }
 
 export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   const pipelines=new Set(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
   const variants=new WeakMap();
+  const links={vertices:new Map(),layouts:new Map(),id};
   function pixelVariant(translator,ps,alpha,bias,cubeMask=0) {
     const key=Number(!!alpha)+2*Number(!!bias)+4*cubeMask;
     if (!key) return ps;
@@ -380,7 +413,6 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
       node=next;
     }
     if (node.group) return node.group;
-    row.layout??=row.pipeline.getBindGroupLayout(0);
     node.group=device.createBindGroup({layout:row.layout,entries});
     stats.groups++;
     if (++cached===1024) {
@@ -437,7 +469,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
       try { row={slot,fields,pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask)}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       row.ready=linkStrip(device,translator,vs,row.pixel,elements,streams??[{slot:0,stride}],
-        {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s,exactStreams:!!streams}).then(({pipeline})=>{
+        {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s,exactStreams:!!streams},links).then(({pipeline,group})=>{
+          row.layout=group;
           row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
           row.reserve=aligned(row.scratch[0].length)+row.scratch[1].length;
           if (batch && row.reserve>capacity) throw Error('constant pair exceeds upload buffer');
@@ -567,6 +600,9 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     for (const row of black.values()) row.texture.destroy();
     black.clear();
     for (const buffer of new Set(uniforms)) buffer.destroy();
+    links.closed=true;
+    links.vertices.clear();
+    links.layouts.clear();
     pipelines.clear();
     recent=undefined;
     buckets.fill(undefined);

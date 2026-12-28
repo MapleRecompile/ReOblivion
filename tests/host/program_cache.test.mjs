@@ -68,7 +68,7 @@ function setup(t,options) {
     }
     assert.equal(status,0);
   }
-  return {draw,renderer,packet,layouts,bindings,references,samplerOptions,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
+  return {draw,renderer,packet,device,translator,layouts,bindings,references,samplerOptions,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
 }
 
 test('an unbound programmable cube provides six opaque black faces and is released',async t=>{
@@ -662,5 +662,98 @@ test('mismatched slots cannot reuse a pipeline or bind a compact stream to the w
   packet.streams=[stream(2)];
   await draw();
   assert.equal(bindings.draws,2);
+  renderer.close();
+});
+
+function packedLinks(t) {
+  const fixture=setup(t,{batch:true});
+  const {packet,device,translator}=fixture;
+  const locations=[],variants=[],groups=[],layouts=[];
+  const create=device.createRenderPipelineAsync;
+  const declaration=packet.elements=[[0,0,2,0,0,0],[0,12,4,0,10,0]];
+  packet.stride=16;
+  packet.vs.result.reflection.inputs.push({usage:10,usageIndex:0,location:1});
+  translator.specializeShader=(source,{bgraInputLocations})=>{
+    locations.push(bgraInputLocations);
+    return {...source,ok:true,wgsl:'packed '+bgraInputLocations.join(',')};
+  };
+  device.createShaderModule=({code})=>({code});
+  device.createBindGroupLayout=({entries})=>{groups.push(entries);return entries;};
+  device.createPipelineLayout=({bindGroupLayouts})=>{layouts.push(bindGroupLayouts);return bindGroupLayouts;};
+  device.createRenderPipelineAsync=desc=>{
+    variants.push(desc.vertex.module);
+    return create(desc);
+  };
+  return {...fixture,declaration,locations,variants,bindLayouts:groups,pipelineLayouts:layouts};
+}
+
+test('packed vertex modules follow the shader and BGRA locations, not render state',async t=>{
+  const {packet,draw,renderer,declaration,locations,variants,bindLayouts,pipelineLayouts}=packedLinks(t);
+  await draw();
+  packet.write=false;
+  await draw();
+  packet.blend={src:5,dst:6};
+  await draw();
+  packet.elements=[[0,0,4,0,0,0],[0,4,2,0,10,0]];
+  await draw();
+  packet.elements=declaration;
+  packet.cull=3;
+  await draw();
+  packet.vs={...packet.vs};
+  await draw();
+  assert.deepEqual(locations,[[1],[0],[1]]);
+  assert.equal(variants.length,6);
+  for (const i of [1,2,4]) assert.equal(variants[i],variants[0]);
+  for (const i of [3,5]) assert.notEqual(variants[i],variants[0]);
+  assert.equal(bindLayouts.length,1);
+  assert.equal(pipelineLayouts.length,1);
+  renderer.close();
+});
+
+test('layout reuse respects each binding number, dimension and renderer lifetime',async t=>{
+  for (let n=0;n<2;n++) {
+    const {packet,draw,renderer,bindLayouts,pipelineLayouts}=packedLinks(t);
+    const s=packet.images[0].s;
+    for (const [mask,type,textureBinding,samplerBinding] of [
+      [1,'cube',2,3],[2,'2d',2,3],[3,'2d',4,3],[4,'2d',4,5],[5,'cube',2,3]
+    ]) {
+      packet.mask=mask;
+      Object.assign(s,{type,textureBinding,samplerBinding});
+      await draw();
+    }
+    assert.equal(pipelineLayouts.length,4);
+    assert.deepEqual(bindLayouts.map(entries=>[entries[2].texture.viewDimension,entries[2].binding,entries[3].binding]),
+      [['cube',2,3],['2d',2,3],['2d',4,3],['2d',4,5]]);
+    renderer.close();
+  }
+});
+
+test('rejected pipeline creation publishes no shared layout or vertex module',async t=>{
+  const {draw,packet,renderer,device,locations,bindLayouts}=packedLinks(t);
+  const create=device.createRenderPipelineAsync;
+  device.createRenderPipelineAsync=async()=>{throw Error('rejected pipeline');};
+  await assert.rejects(draw(),/rejected pipeline/);
+  device.createRenderPipelineAsync=create;
+  packet.write=false;
+  await draw();
+  assert.deepEqual(locations,[[1],[1]]);
+  assert.equal(bindLayouts.length,2);
+  renderer.close();
+});
+
+test('vertex and layout caches release the oldest entry after 256 successful links',async t=>{
+  const {packet,draw,renderer,locations,bindLayouts}=packedLinks(t);
+  const original=packet.vs,s=packet.images[0].s;
+  await draw();
+  for (let i=1;i<=256;i++) {
+    packet.vs={...original};
+    s.samplerBinding=3+i;
+    await draw();
+  }
+  packet.vs=original;
+  s.samplerBinding=3;
+  await draw();
+  assert.equal(locations.length,258);
+  assert.equal(bindLayouts.length,258);
   renderer.close();
 });
