@@ -22,7 +22,7 @@ export async function compileEngine({ session, base, release, decodeZstd, create
   manifests.set(url,catalogBytes);
   const data=await transport.readManifest(url,{signal,priority:'blocking'});
   const meta=JSON.parse(new TextDecoder().decode(await checked(data,catalogBytes,catalog)));
-  if (meta.schema!==1 || meta.bytes!==wasmBytes || meta.sha256!==wasmSha256 ||
+  if (![1,2].includes(meta.schema) || meta.bytes!==wasmBytes || meta.sha256!==wasmSha256 ||
       ![262144,1048576].includes(meta.blockBytes) || !Array.isArray(meta.objects))
     throw Error('engine metadata');
   let position=0;
@@ -31,9 +31,15 @@ export async function compileEngine({ session, base, release, decodeZstd, create
     if (!key(id) || !Number.isSafeInteger(total) || total<1 || total>16*1024*1024 ||
         !Array.isArray(rows) || !rows.length) throw Error('invalid engine object');
     let offset=0;
-    for (const [size,codec,encoded,raw] of rows) {
-      const length=Math.min(wasmBytes-position,meta.blockBytes);
-      if (!Number.isSafeInteger(size) || size<1 || size>length || offset+size>total ||
+    for (const row of rows) {
+      // Schema 1 fills each block except the last. Schema 2 pins its exact
+      // decoded length so unchanged chunks can survive shifts in the module.
+      if (!Array.isArray(row) || row.length!==(meta.schema===1?4:5)) throw Error('invalid engine chunk');
+      const [size,codec,encoded,raw]=row;
+      const limit=Math.min(wasmBytes-position,meta.blockBytes);
+      const length=meta.schema===1?limit:row[4];
+      if (!Number.isSafeInteger(length) || length<1 || length>limit ||
+          !Number.isSafeInteger(size) || size<1 || size>length || offset+size>total ||
           ![0,1].includes(codec) || (!codec && size!==length) || !key(encoded) || !key(raw))
         throw Error('invalid engine chunk');
       jobs.push({url:root+'engine/'+id+'.pack',offset,size,total,codec,encoded,length,raw});

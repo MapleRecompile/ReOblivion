@@ -2,6 +2,7 @@ import { storageFixture } from './fixtures/storage.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { zstdCompressSync, zstdDecompressSync } from 'node:zlib';
 import { createSession } from '../../web/r2/transport.mjs';
 import { openEngineCache } from '../../web/r2/engine_cache.mjs';
 import { compileEngine } from '../../web/r2/engine.mjs';
@@ -161,4 +162,89 @@ test('engine cache trims only stale block names when new blocks need space',asyn
   assert.ok(files.has('unknown'));
   storage.getDirectory=async()=>{throw Error('unavailable');};
   assert.equal(await openEngineCache([keep],storage),null);
+});
+
+// A custom section containing 1024 bytes. Split the Wasm header and its
+// section across raw and compressed chunks with distinct decoded lengths.
+function variable({version=0,edit=()=>{},openCache,read=()=>{},decode=zstdDecompressSync}={}) {
+  const bytes=new Uint8Array(1036);
+  bytes.set([0,97,115,109,1,0,0,0,0,129,8,0]);
+  bytes[100]=version;
+  bytes[1024]=17;
+  const cuts=[0,7,13,313,bytes.length];
+  const parts=[],rows=[];
+  for(let i=1;i<cuts.length;i++) {
+    const raw=bytes.subarray(cuts[i-1],cuts[i]);
+    const packed=zstdCompressSync(raw);
+    const compressed=packed.length<raw.length;
+    const stored=compressed?packed:raw;
+    parts.push(stored);
+    rows.push([stored.length,+compressed,digest(stored),digest(raw),raw.length]);
+  }
+  const pack=Buffer.concat(parts);
+  const meta={schema:2,bytes:bytes.length,sha256:digest(bytes),blockBytes:1048576,
+    objects:[[digest(pack),pack.length,rows]]};
+  edit(meta,rows);
+  const catalog=new TextEncoder().encode(JSON.stringify(meta));
+  const release={catalog:digest(catalog),catalogBytes:catalog.length,wasmBytes:meta.bytes,wasmSha256:meta.sha256};
+  const session={manifests:new Map(),transport:{
+    readManifest:async()=>catalog,
+    readRange:async(url,start,end,total)=>{
+      assert.equal(total,pack.length);
+      read(start);
+      return pack.subarray(start,end);
+    }
+  }};
+  return compileEngine({session,base:'/stream',release,openCache,decodeZstd:decode,
+    createHash:()=>createHash('sha256')});
+}
+
+test('schema 2 compiles uneven chunks and reuses verified cache across releases',async()=>{
+  const {storage,files}=storageFixture();
+  async function load(version) {
+    const ranges=[],limits=[];
+    const module=await variable({version,read:start=>ranges.push(start),
+      openCache:jobs=>openEngineCache(jobs,storage),
+      decode:(data,opts)=>{
+        limits.push(opts.maxOutputLength);
+        return zstdDecompressSync(data,opts);
+      }});
+    const [section]=WebAssembly.Module.customSections(module,'');
+    assert.equal(section.byteLength,1024);
+    assert.equal(new Uint8Array(section)[88],version);
+    assert.deepEqual(limits,[300,723]);
+    return ranges.sort((a,b)=>a-b);
+  }
+  const cold=await load(0);
+  assert.equal(cold.length,4);
+  assert.equal(files.size,4);
+  assert.deepEqual(await load(0),[]);
+  assert.deepEqual(await load(1),[13]);
+  assert.deepEqual(await load(1),[]);
+  const key=[...files.keys()].find(name=>name.endsWith('.7'));
+  files.get(key)[0]^=1;
+  assert.deepEqual(await load(1),[0]);
+});
+
+test('mixed schemas and invalid decoded lengths fail before cache or range access',async()=>{
+  const unexpected=()=>assert.fail('invalid jobs escaped metadata checks');
+  for(const edit of [
+    meta=>{meta.schema=3;},
+    meta=>{meta.schema=1;},
+    (_,rows)=>rows.at(-1).pop(),
+    (_,rows)=>rows.at(-1).push(123),
+    (_,rows)=>{rows[1]=null;},
+    (_,rows)=>{rows[0][4]=8;},
+    (_,rows)=>{rows[2][4]=299;},
+    (_,rows)=>{rows[2][4]=301;},
+    (meta,rows)=>{meta.bytes=2<<20;rows[2][4]=meta.blockBytes+1;},
+    ...[0,-1,1.5,'300',null,Number.MAX_SAFE_INTEGER+1].map(value=>(_,rows)=>{rows[2][4]=value;})
+  ]) await assert.rejects(variable({edit,openCache:unexpected,read:unexpected}),/engine (metadata|chunk)|incomplete engine/);
+});
+
+test('schema 2 retains encoded, decoded, length and whole module checks',async()=>{
+  for(const index of [2,3])
+    await assert.rejects(variable({edit:(_,rows)=>{rows[2][index]='0'.repeat(64);}}),/engine digest mismatch/);
+  await assert.rejects(variable({decode:(data,opts)=>zstdDecompressSync(data,opts).subarray(1)}),/engine length/);
+  await assert.rejects(variable({edit:meta=>{meta.sha256='0'.repeat(64);}}),/whole module digest mismatch/);
 });
