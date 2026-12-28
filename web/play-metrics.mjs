@@ -76,9 +76,9 @@ export function playMetrics(start) {
     sample(now,assets) {
       const dt=now-last;
       if (dt<1000 && !(frames===1 && !seen)) return;
-      const {received,hits,pages,pace,ioWorker}=assets.stats();
+      const {received,hits,pages,pace,ioWorker,readWindow}=assets.stats();
       const row={frames,fps:Math.round((frames-seen)*1000/Math.max(1,dt)),...windowStats(),
-        received,hits,pages,...(pace?{pace}:{}),...(ioWorker?{ioWorker}:{}),
+        received,hits,pages,...(pace?{pace}:{}),...(ioWorker?{ioWorker}:{}),...(readWindow?{readWindow}:{}),
         bytesPerSecond:Math.round((received-bytes)*1000/Math.max(1,dt))};
       last=now;
       seen=frames;

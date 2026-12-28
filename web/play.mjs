@@ -3,8 +3,9 @@ import {audioOutput} from './audio.mjs';
 import {musicOutput} from './music.mjs';
 
 const $=selector=>document.querySelector(selector),canvas=$('canvas'),loading=$('#loading');
-const mode=/^#(?:(economy|balanced|fast)(-io)?|(io))$/.exec(location.hash);
-const pace=mode?.[1],ioWorker=!!(mode?.[2]||mode?.[3]);
+const mode=/^#(?:(economy|balanced|fast)(?:-(io3?))?|(io3?))$/.exec(location.hash);
+const pace=mode?.[1],io=mode?.[2]??mode?.[3];
+const ioWorker=!!io,ioWindow=io==='io3'?3:1;
 const suffix=mode?location.hash:'';
 if (suffix) $('#manage').href+=suffix;
 const worker=new Worker('/web/play-worker.mjs',{type:'module'});
@@ -69,6 +70,10 @@ worker.onmessage=({data})=>{
       status.title+='\n独立读取 Worker · '+io.responses+' 页 · 传递 '+mib(io.transferred)+
         ' MiB · 等待 '+io.pending+' · 错误 '+io.errors;
     }
+    if (data.readWindow) {
+      const {width,batches,overlapped}=data.readWindow;
+      status.title+='\n每次最多并行 '+width+' 页 · 跨页 '+batches+' 批 · 多页未命中 '+overlapped+' 批';
+    }
     if (data.pace) {
       const p=data.pace;
       status.title+='\n资源限速 '+mib(p.rate)+' MiB/s · 最高 1 秒请求 '+mib(p.requestPeak1s)+
@@ -98,7 +103,7 @@ function showManager(show) {
 }
 function launch(mods) {
   const offscreen=canvas.transferControlToOffscreen();
-  worker.postMessage({canvas:offscreen,mods,pace,ioWorker},[offscreen]);
+  worker.postMessage({canvas:offscreen,mods,pace,ioWorker,ioWindow},[offscreen]);
   showManager(false);
 }
 if (location.search==='?mods=1') {

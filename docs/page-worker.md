@@ -57,6 +57,8 @@ chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 ## 同一次读取内并行取页
 
+在试玩地址末尾使用 `#balanced-io3` 可同时按平衡档限速并允许一次请求内最多三页并行。也可选 `#economy-io3`、`#fast-io3` 或不限速的 `#io3`。去掉末尾的 `3` 就会回到串行取页。鼠标停在状态栏可查看跨页批次与同时未命中的批次。目录和 URL 中的其他参数沿用原设置。
+
 原版文件适配器把大读取拆成不超过 128 KiB 的区间。起点没有按 64 KiB 对齐时，一次区间最多涉及三页。试验中的读取 Worker 允许这三页同时等待，仍由一个调度器分配带宽。区间外的页面不会跟着请求。若其中一页失败，整次读取失败，再次读取时已成功的页面可以命中缓存。读页顺序不影响拼接顺序。`readWindow.batches` 记录涉及多页的批次，`overlapped` 仅计实际发起至少两个新请求的批次。
 
 [可复现的定时器测试](../tests/host/play_pacing.test.mjs)模拟每页固定 80 ms 延迟，平衡档，时钟精度 1 ms。读取从偏移 1 开始的 128 KiB。串行请求在第 0、80、160 ms 发出，第 240 ms 完成。三页窗口在第 0、32、64 ms 发出，第 144 ms 完成。两组共需的页面相同，每组传输 192 KiB。另测低速档时，排队的音频先于第二、三页获准发送。模拟不含真实浏览器和网络开销。Chrome 诊断使用两个全新配置，各自冷暖启动一次。
@@ -67,3 +69,5 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
   --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
   --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
 ```
+
+[Chrome 组合启动结果](../reports/tes4-1.0.228-cb6aa2fb/mod-manager-balanced-io3-local.json)使用 `--pace balanced --io-window`。验收工具为 `tools.accept_mod_play`。在临时浏览器配置中选择本地测试 ESP，检测目录变更，验证独立存档库、首帧、平衡档、独立 Worker 和三页窗口状态栏。此项只覆盖启动。

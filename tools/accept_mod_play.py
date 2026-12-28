@@ -13,7 +13,8 @@ from tools.image.source import open_source
 from tools.passage_cache import digest
 
 
-def check(image,chrome,pace=None,io_worker=False):
+def check(image,chrome,pace=None,io_worker=False,io_window=False):
+    io_worker=io_worker or io_window
     wasm=ROOT/'build/post/oblivion.wasm'
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
@@ -23,7 +24,7 @@ def check(image,chrome,pace=None,io_worker=False):
         if pace:
             pace_routes(routes,pace)
         config=json.loads(routes['/profile'][1]())
-        config.update(modManager=True,ioWorker=io_worker)
+        config.update(modManager=True,ioWorker=io_worker,ioWindow=3 if io_window else 1)
         routes['/profile']=('application/json',lambda:json.dumps(config).encode())
         page=(ROOT/'web/play.html').read_bytes().replace(b'/web/play.mjs',b'/tests/host/mod_launch.mjs')
         routes['/']=('text/html; charset=utf-8',lambda:page)
@@ -42,6 +43,8 @@ def check(image,chrome,pace=None,io_worker=False):
         body,_=check_browser(None,chrome,routes=routes,expected=None,timeout=240)
     result=json.loads(body)
     require('error' not in result,body[:1200])
+    if io_window:
+        require(result['windowShown'],'missing parallel window status')
     if io_worker:
         require(result['workerShown'],'missing I/O worker metrics')
     if pace:
@@ -58,12 +61,15 @@ if __name__=='__main__':
     parser.add_argument('--chrome',type=Path,required=True)
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--io-worker',action='store_true')
+    parser.add_argument('--io-window',action='store_true',help='test worker with three-page window')
     parser.add_argument('--pace',choices=['economy','balanced','fast'])
     args=parser.parse_args()
-    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace,args.io_worker)
+    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace,args.io_worker,args.io_window)
     if args.report:
         name=f'mod-manager-{args.pace}-local.json' if args.pace else 'mod-manager-local.json'
-        if args.io_worker:
+        if args.io_window:
+            name=name.replace('-local','-io3-local')
+        elif args.io_worker:
             name=name.replace('-local','-io-local')
         (REPORT/name).write_text(json.dumps(result,indent=2)+'\n')
     print(result)

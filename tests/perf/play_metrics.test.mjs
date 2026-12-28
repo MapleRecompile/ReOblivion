@@ -84,3 +84,12 @@ test('use the mean of the two slowest intervals for 120 samples, expire old time
   assert.equal(row.last10sFps,49.7);
   assert.equal(row.worst10sFps,49.7);
 });
+
+test('parallel read counts reach the page only in the selected window mode',()=>{
+  const meter=playMetrics(0);
+  const source={stats:()=>({received:0,hits:0,pages:0})};
+  assert.equal(Object.hasOwn(meter.sample(1000,source),'readWindow'),false);
+  const readWindow={width:3,batches:20,overlapped:3};
+  const row=meter.sample(2000,{stats:()=>({...source.stats(),readWindow})});
+  assert.deepEqual(row.readWindow,readWindow);
+});

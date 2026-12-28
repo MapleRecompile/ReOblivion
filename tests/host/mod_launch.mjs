@@ -26,8 +26,8 @@ function plugin(lastModified) {
 }
 
 try {
-  const {pace,ioWorker}=await fetch('/profile').then(r=>r.json());
-  const mode=[pace,ioWorker?'io':undefined].filter(Boolean).join('-');
+  const {pace,ioWorker,ioWindow}=await fetch('/profile').then(r=>r.json());
+  const mode=[pace,ioWindow===3?'io3':ioWorker?'io':undefined].filter(Boolean).join('-');
   history.replaceState(null,'','/?mods=1'+(mode?'#'+mode:''));
   await import('/web/play.mjs');
   await until(()=>$('#mod-directory'),'picker');
@@ -77,7 +77,8 @@ try {
     throw Error('missing isolated saves or canvas');
   const paceShown=$('#status').textContent.includes('限速') && $('#status').title.includes('最高 1 秒请求');
   const workerShown=$('#status').title.includes('独立读取 Worker');
-  await report({...(ioWorker?{workerShown}:{}),...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:file.size,playerVisible:true,restored:true,blockedChanged:true,
+  const windowShown=$('#status').title.includes('每次最多并行 3 页');
+  await report({...(ioWindow===3?{windowShown}:{}),...(ioWorker?{workerShown}:{}),...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:file.size,playerVisible:true,restored:true,blockedChanged:true,
     userAgent:navigator.userAgent.match(/(?:Headless)?Chrome\/[\d.]+/)?.[0]});
 } catch (error) {
   await report({error:String(error),stack:error.stack?.slice(0,500)});
