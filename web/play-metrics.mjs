@@ -41,7 +41,7 @@ export function playMetrics(start) {
   const intervals=new Float64Array(120);
   const waits=new Float64Array(intervals.length),yields=new Float64Array(intervals.length);
   const arrivals=new Float64Array(intervals.length);
-  let previous,frames=0,last=start,seen=0,bytes=0;
+  let previous,frames=0,last=start,seen=0,bytes=0,network=0;
   let waitMs=0,yieldMs=0,atPresent=0;
   function windowStats() {
     const length=Math.min(intervals.length,frames-1);
@@ -82,6 +82,13 @@ export function playMetrics(start) {
       const row={frames,fps:Math.round((frames-seen)*1000/Math.max(1,dt)),...windowStats(),...rolling.sample(now),
         received,hits,pages,...(resident?{resident}:{}),...(pace?{pace}:{}),...(ioWorker?{ioWorker}:{}),...(readWindow?{readWindow}:{}),
         bytesPerSecond:Math.round((received-bytes)*1000/Math.max(1,dt))};
+      // Engine loads before play starts. Cache hits count toward received,
+      // but neither those nor engine bytes are network traffic for pages.
+      if (Number.isFinite(pace?.arrived)) {
+        row.pageNetworkBytes=pace.arrived-(pace.engine?.requested??0);
+        row.networkBytesPerSecond=Math.round((row.pageNetworkBytes-network)*1000/Math.max(1,dt));
+        network=row.pageNetworkBytes;
+      }
       last=now;
       seen=frames;
       bytes=received;

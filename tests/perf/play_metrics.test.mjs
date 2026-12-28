@@ -119,3 +119,24 @@ test('synchronous resource bytes are separate from the network meter',()=>{
   assert.deepEqual(row.resident,resident);
   assert.equal(row.bytesPerSecond,65536);
 });
+
+test('page throughput excludes engine, HTTP hits and persistent reads even at first Present',()=>{
+  const meter=playMetrics(0);
+  const pace={arrived:18052,engine:{requested:18052},cachedBytes:1000,disk:{bytes:2000}};
+  const source={stats:()=>({received:pace.arrived-18052+pace.cachedBytes+pace.disk.bytes,pace})};
+  meter.present(500);
+  const first=meter.sample(500,source);
+  assert.equal(first.bytesPerSecond,6000);
+  assert.equal(first.pageNetworkBytes,0);
+  assert.equal(first.networkBytesPerSecond,0);
+  pace.arrived+=65536;
+  pace.disk.bytes+=65536;
+  const next=meter.sample(2500,source);
+  assert.equal(next.pageNetworkBytes,65536);
+  assert.equal(next.networkBytesPerSecond,32768);
+  assert.equal(next.bytesPerSecond,65536);
+  assert.equal(meter.sample(3500,source).networkBytesPerSecond,0);
+  const plain=playMetrics(0).sample(1000,{stats:()=>({received:12,pace:{arrived:12}})});
+  assert.equal(plain.pageNetworkBytes,12);
+  assert.equal(plain.networkBytesPerSecond,12);
+});

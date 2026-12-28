@@ -30,12 +30,12 @@ node tools/perf/play_engine.mjs balanced
 
 ## Chrome 启动至首帧
 
-[临时站点实测](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-local.json)在两轮之间重启 Chrome，复用同一浏览器存储。两次都关闭资源页 HTTP 缓存，单独核对 OPFS 引擎复用。每轮另取 13,201,746 B 游戏资源页。统计未含解码器和静态脚本等引导依赖。
+[临时站点实测](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-local.json)在两轮之间重启 Chrome，复用同一浏览器存储。两次都关闭资源页 HTTP 缓存，单独核对 OPFS 引擎复用。冷启动另取 13,201,746 B 游戏资源页，暖启动因[个人设置](play-settings.md)已就绪，少读 12,766 B 模板。统计未含解码器和静态脚本等引导依赖。
 
 | 平衡档 | 首帧 s | 引擎含索引 B | Range 数 | 引擎与资源合计 B | 滚动一秒合计请求峰值 B |
 |---|---:|---:|---:|---:|---:|
-| 冷 | 21.319 | 21,396,841 | 236 | 34,598,587 | 2,084,772 |
-| 暖 | 12.117 | 18,052 | 0 | 13,219,798 | 1,900,544 |
+| 冷 | 21.590 | 21,396,841 | 236 | 34,598,587 | 2,036,265 |
+| 暖 | 12.735 | 18,052 | 0 | 13,207,032 | 1,835,008 |
 
 ```sh
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_play_engine --pace balanced --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -51,7 +51,16 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tool
 
 三个 `-engine-io3` 档会先检查游戏 Worker 的内存页。单次 `ReadFile` 最多 128 KiB，只有覆盖读区间的页全部就绪才直接复制并返回。未命中、部分到达和超出范围的读取按原流程异步等待，已发出的读取仍由原线程按原参数重试。Mod 覆盖文件只会查当前提供方。状态栏的内存直接读取量不计入网络吞吐。
 
-[独立读取 Chrome 结果](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-local.json)和前一组使用相同的首帧、冷暖与资源页缓存条件。本次冷启动 21.662 秒，暖启动 12.062 秒。两次均成功读取 203 页，共 95 批跨页读取，其中 90 批有多个缺页，最多同时等待 3 页。Wasm 冷启动 236 个 Range，暖启动为零。两次均有 37 次文件读取直接使用内存中的 78,196 字节，省去 37 次客体调用重试。首帧时间受系统负载影响，无法据此判断长时间游戏帧率。
+[独立读取 Chrome 结果](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-local.json)同样关闭 HTTP 页缓存，并启用[持久资源页](player-page-cache.md)。仅在实际缺页时下载。冷启动响应最后一页时，已提交 202 页，后台排队 64 KiB。重启后实际需要的 202 页全部通过校验。两次均为 95 批跨页读取，其中 90 批有多个内存缺页，最多同时等待 3 页。
+
+| 平衡档三页 | 首帧 s | 资源页下载 B | 持久页复用 B | 引擎与资源下载合计 B | 滚动一秒合计请求峰值 B |
+|---|---:|---:|---:|---:|---:|
+| 冷 | 21.663 | 13,201,746 | 0 | 34,598,587 | 2,036,172 |
+| 暖 | 5.600 | 0 | 13,188,980 | 18,052 | 18,052 |
+
+限速档状态栏的资源下载速率按调度器收到的资源页字节计算，剔除引擎、HTTP 缓存及持久页。悬停可查看累计资源量和各来源。无调度器时仅显示读取速率。上述结果不含 HTTP 头部、解码器、脚本等引导依赖。
+
+Wasm 冷启动 236 个 Range，暖启动为零。两次均有 37 次文件读取直接使用内存中的 78,196 字节，省去 37 次客体调用重试。首帧时间受系统负载影响，无法据此判断长时间游戏帧率。
 
 ```sh
 node --test tests/host/engine_worker.test.mjs tests/host/worker_assets.test.mjs

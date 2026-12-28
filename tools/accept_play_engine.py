@@ -42,6 +42,11 @@ def validate(body,sizes,release,pace,warm,io_window=False):
     check_worker(result,io_window)
     check_resident({'assets':result},io_window)
     if io_window:
+        disk=result['pace']['disk']
+        require(disk['available'] and disk['invalid']==disk['dropped']==disk['evicted']==0 and
+                disk['bytes']==(result['received'] if warm else 0) and
+                disk['hits']==(result['ioWorker']['responses'] if warm else 0),
+                'unexpected persistent page reuse '+str(disk))
         window=result['readWindow']
         require(window['width']==3 and window['batches']>=window['overlapped']>0 and
                 2<=result['ioWorker']['peak']<=3,'missing concurrent resource reads')
@@ -58,7 +63,10 @@ def validate(body,sizes,release,pace,warm,io_window=False):
             amount==(0 if warm else engine['encoded']),'unexpected engine reuse')
     require(largest<=min(burst,131072) and stats['rate']==rate and
             stats['requestPeak1s']<=rate+burst and stats['peakFlight']<=2*burst and
-            stats['cancelled']==0 and stats['requested']==stats['arrived']==result['received']+engine['requested'],
+            stats['cancelled']==0 and stats['requested']==stats['arrived'] and
+            result['pageNetworkBytes']==stats['arrived']-engine['requested'] and
+            stats['arrived']+stats['cachedBytes']+stats.get('disk',{}).get('bytes',0)==
+            result['received']+engine['requested'],
             'inconsistent shared page and engine budget')
     return dict(result,ranges=len(sizes),largest=largest)
 
@@ -76,6 +84,7 @@ def check(image,chrome,pace,io_window=False):
         pace_routes(routes,pace)
         if io_window:
             io_routes(routes,True,3)
+            routes['/web/play-page-cache.mjs']=('text/javascript',(ROOT/'web/play-page-cache.mjs').read_bytes)
         mode=pace+'-io3' if io_window else pace
         page=(f'<!doctype html><canvas width="640" height="480"></canvas><script>location.hash="{mode}"</script>'
               '<script type=module src="/tests/host/engine_launch.mjs"></script>').encode()

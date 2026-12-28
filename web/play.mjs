@@ -88,6 +88,8 @@ worker.onmessage=({data})=>{
       if (p.profile==='balanced-recovery') status.title+='\n平衡档 · 空闲后加速';
       status.title+=(p.engine?'\n引擎与资源共用限速 ':'\n资源限速 ')+mib(p.rate)+' MiB/s · 最高 1 秒请求 '+mib(p.requestPeak1s)+
         ' MiB · HTTP 缓存 '+mib(p.cachedBytes)+' MiB';
+      if (p.disk) status.title+=' · 持久页复用 '+mib(p.disk.bytes)+' MiB';
+      if (data.pageNetworkBytes!==undefined) status.title+='\n资源页下载 '+mib(data.pageNetworkBytes)+' MiB';
       if (p.engine) status.title+='\nWasm 原始 '+mib(p.engine.raw)+' MiB · 分块请求 '+mib(p.engine.requested)+
         ' MiB · 本地复用 '+mib(p.engine.cached)+' MiB';
     }
@@ -103,7 +105,9 @@ worker.onmessage=({data})=>{
     if (data.frames) {
       loading.hidden=true;
       const latency=data.p95Ms===null?'':' · P95 '+data.p95Ms+' ms';
-      status.textContent=data.fps+' FPS'+latency+' · '+mib(data.bytesPerSecond)+' MiB/s';
+      const rate=data.networkBytesPerSecond===undefined?'读取 '+mib(data.bytesPerSecond):
+        '资源下载 '+mib(data.networkBytesPerSecond);
+      status.textContent=data.fps+' FPS'+latency+' · '+rate+' MiB/s';
     } else status.textContent='加载中 · '+Math.floor(now/1000)+' 秒 · '+mib(data.received)+' MiB';
     if (data.pace) status.textContent+=' · 限速 '+mib(data.pace.rate)+' MiB/s';
     if (now-previous>8000 || data.frames===1) {log(JSON.stringify({...data,underruns}));previous=now;}
