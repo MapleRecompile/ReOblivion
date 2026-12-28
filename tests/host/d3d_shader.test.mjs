@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {shaderSpan} from '../../web/host/d3d_shader.mjs';
+import {guestCom} from '../../web/host/com.mjs';
+import {shaderFactory,shaderSpan} from '../../web/host/d3d_shader.mjs';
 
 const end=0xffff, vs=0xfffe0101, ps=0xffff0201;
 test('measures a bare pointer through the first END outside instructions and comments',()=>{
@@ -77,4 +78,29 @@ test('bounded translation cache drops old entries while live results remain usab
   assert.notEqual(load(1),old);
   assert.equal(old.result.wgsl,'module 1');
   assert.equal(compiler.stats().cached,2);
+});
+
+test('float uploads copy short matrices and validate the full span before modifying registers',()=>{
+  const guest=new Uint8Array(0x50000);
+  const com=guestCom(guest,{regions:{callbacks:{startVA:0x20000,endVA:0x40000}}});
+  const {transfer,constants}=shaderFactory(com);
+  const src=0x10001,invalid=0x8876086c;
+  for (const [kind,stage] of [['Vertex','vs'],['Pixel','ps']]) {
+    const method='Set'+kind+'ShaderConstantF',bank=constants[stage].F;
+    for (const count of [1,2,3,4,5]) {
+      const start=bank.length/16-count,size=count*16;
+      for (let i=0;i<size;i+=4) com.put(src+i,0x7f800001+i);
+      bank.fill(0xab);
+      const expected=bank.slice();
+      expected.set(guest.subarray(src,src+size),start*16);
+      assert.equal(transfer(method,start,src,count),0);
+      guest.fill(0,src,src+size);
+      assert.deepEqual(bank,expected);
+      assert.equal(transfer(method,start,src,0),invalid);
+      assert.equal(transfer(method,start+1,src,count),invalid);
+      assert.equal(transfer(method,start,guest.length-size+1,count),invalid);
+      assert.equal(transfer(method,start,src,count,{start:src+size-1,end:src+size+32}),invalid);
+      assert.deepEqual(bank,expected);
+    }
+  }
 });
