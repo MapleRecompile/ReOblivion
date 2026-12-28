@@ -91,24 +91,36 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     }
     return missing;
   }
+  // Only known scalar providers can complete without invoking guest code
+  // or changing scheduling state. Never skip a required explicit yield.
+  function immediateAt(pc) {
+    const index=(pc-first)>>>4;
+    if (stop && !(pc&15) && index<immediate.length) return immediate[index];
+  }
+  function scalarFrame(bound,thread,pc,site,brief,defer) {
+    const esp=cpu.getUint32(16,true),cleanup=4*(bound.words+1);
+    if (!fits(esp,cleanup)) throw RangeError('guest stack');
+    const next=read(esp),arg=bound.words?read(esp+4):undefined;
+    if (next<base || next>=imageEnd) throw RangeError('return PC');
+    const op=bound.scalar,eax=op(thread,arg);
+    if (eax?.waitFor) return {handled:false,pc,symbol:bound.symbol,reason:'wait',owner:eax.waitFor,address:arg};
+    if (!defer) return commit(bound,pc,esp,next,cleanup,eax,site,thread,brief);
+    writeResult(bound,esp,next,cleanup,eax);
+    return true;
+  }
+  // Runtime supplies the live PC before any callbacks. A miss returns
+  // undefined without consuming the import. A wait must not be retried here.
+  function advance(thread,pc) {
+    if (!stop || stop[0]!==2) return;
+    const bound=immediateAt(pc);
+    if (bound && !bound.yielding) return scalarFrame(bound,thread,pc,undefined,undefined,true);
+  }
   function handle(thread=defaultThread,site,brief) {
     if ((stop?stop[0]:w.stop_reason()) !== 2) throw Error('no pending host call');
     const pc=cpu.getUint32(32,true);
+    const bound=immediateAt(pc);
+    if (bound) return scalarFrame(bound,thread,pc,site,brief,false);
     const index=(pc-first)>>>4;
-    // Check the live frame even on a retry. Use the ordinary lookup below
-    // for old drivers, mutable interceptors, sparse slots and invalid ABIs.
-    if (stop && !(pc&15) && index<immediate.length) {
-      const bound=immediate[index];
-      if (bound) {
-        const esp=cpu.getUint32(16,true), cleanup=4*(bound.words+1);
-        if (!fits(esp,cleanup)) throw RangeError('guest stack');
-        const next=read(esp),arg=bound.words?read(esp+4):undefined;
-        if (next<base || next>=imageEnd) throw RangeError('return PC');
-        const op=bound.scalar,eax=op(thread,arg);
-        if (eax?.waitFor) return {handled:false,pc,symbol:bound.symbol,reason:'wait',owner:eax.waitFor,address:arg};
-        return commit(bound,pc,esp,next,cleanup,eax,site,thread,brief);
-      }
-    }
     const stub=pc&15?undefined:index<direct.length?direct[index]:lookupLate(pc);
     if (!stub || (!stop && (w.pc()>>>0)!==pc)) throw Error('unexpected import or EIP');
     const binding=stub.binding??bind(stub.slot);
@@ -129,13 +141,16 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
       return {handled:false,pc,symbol,reason:'wait',owner:eax.waitFor,address:arg};
     return commit(binding,pc,esp,next,cleanup,eax,site,thread,brief);
   }
-  function commit(binding,pc,esp,next,cleanup,eax,site,thread,brief) {
-    const {symbol}=binding;
-    if (!Number.isInteger(eax)) throw Error('missing return value for '+symbol);
+  function writeResult(binding,esp,next,cleanup,eax) {
+    if (!Number.isInteger(eax)) throw Error('missing return value for '+binding.symbol);
     cpu.setUint32(0, eax, true);
     cpu.setUint32(16, esp + cleanup, true);
     cpu.setUint32(32, next, true);
     binding.counter.count++;
+  }
+  function commit(binding,pc,esp,next,cleanup,eax,site,thread,brief) {
+    writeResult(binding,esp,next,cleanup,eax);
+    const {symbol}=binding;
     // Only successful scheduled calls may share a marker. A debugger or
     // observer receives a fresh event that it can retain across turns.
     if (site!==undefined) {
@@ -205,5 +220,5 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     }
     return commit(binding,pc,esp,next,cleanup,eax,site,thread,brief);
   }
-  return { handle, importGaps, completed };
+  return { handle, advance, importGaps, completed };
 }

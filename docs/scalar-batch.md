@@ -1,6 +1,6 @@
 # JS 端连续处理同步标量导入
 
-在宿主临时副本中加一个有界 pollBatch。它只在已验证的固定标量导入成功后继续运行。单次调用以剩余量子和外层轮询次数为限，单线程最多 32 次。每个客体入口仍独立调用一次 w.run，沿用原块预算、栈帧检查、标量提供者和计数器。普通导入在同一批内最多执行一次，随即将结果交回外层。旧驱动没有实时停止地址、可变拦截及非连续桩走原处理。没有改动试玩页或默认运行时。
+[运行时](../web/host/runtime.mjs)提供有界的 pollBatch。它只在已验证的固定标量导入成功后继续运行。单次调用以剩余量子和外层轮询次数为限，单线程最多 32 次。每个客体入口仍独立调用一次 w.run，沿用原块预算、栈帧检查、标量提供者和计数器。普通导入在同一批内最多执行一次，随即将结果交回外层。旧驱动没有实时停止地址、可变拦截及非连续桩走原处理。默认试玩仍用逐次 poll。
 
 - 逐次记账版复用原来的 handle 和 completed，只给快速标量入口一个专用成功标记。每次提交正常更新线程状态。
 - 合并记账版从原函数提取地址检查、栈读取、操作和寄存器提交。用 finally 在批末、异常和转回普通路径前发布实际完成的次数、末次调用点、EIP 和 ESP。它假设批内没有读取调度器快照的观察者，不能替代逐次跟踪。
@@ -46,4 +46,25 @@ python3 -B -m tools.perf.scalar_batch build/fps-stack-single/candidate --charge 
 
 合并记账在混合回放中稳定降低 CPU 时间。冷却后的未命中回退较小，但仍有 6/6 个进程变慢。两种外层循环各有自己的基线，不能将 −9.71% 与 −5.55% 的差额解释为冷却策略的收益。混合组两项差值约为每 6.2 万次调用 0.20 和 0.30 ms。这里只测了真实导入桩和合成调用方，不能据此推算整帧收益。
 
-暂不合入生产逻辑。后续实机对照可在临时目录调用 [prepare](../tools/perf/scalar_batch.py) 并指定 charge=True，只在内存路由替换 startup、scheduler 和 runtime 三份模块。外层每次调用 pollBatch(limit,65536,progress) 后使用 progress.count 累计实际步数，limit 取到下一次检查为止的剩余步数。遇到等待、Present 或其他停点须照常处理。分别检查交错帧间隔、绘制次数、线程切换、音乐欠载和长帧，保留普通 poll 与观察模式。差分还覆盖了第二次进入驱动抛出异常，确认批首已提交的调用不会重放，32 次量子的剩余次数为 31。
+差分还覆盖了第二次进入驱动抛出异常，确认批首已提交的调用不会重放，32 次量子的剩余次数为 31。
+
+## 1080p 室外同场实测
+
+[验收脚本](../tools/perf/scalar_soak.py)使用栈合并版 `d8300c31d256`，两个路径共享同一个 Wasm 实例、游戏状态及调度器。A 为逐次轮询，B 为合并记账和低命中冷却。每轮在出门、自动存档、重启继续与步行后转镜 60 秒。每个 30 秒窗口舍弃前 32 个间隔和不满八帧的尾组，比较组内 A 与 B 各四帧的均值。此处差值为 A−B，正数表示 B 快。时间单位 ms。
+
+| 次序 | B 较快 / 总组数 | 前 / 后窗组差中位 | 总组差中位 | 扣等待和让出后 | A / B 均值 | P95 A / B | P99 A / B |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [ABBABAAB](../reports/tes4-1.0.228-cb6aa2fb/scalar-soak-1920x1080-d8300c31d256-local.json) | 162 / 191 | 1.500 / 1.475 | 1.475 | 1.450 | 38.127 / 36.891 | 40.9 / 40.6 | 49.9 / 50.0 |
+| [BAABABBA](../reports/tes4-1.0.228-cb6aa2fb/scalar-soak-reverse-1920x1080-d8300c31d256-local.json) | 165 / 187 | 1.813 / 1.650 | 1.700 | 1.675 | 39.585 / 37.148 | 46.3 / 43.0 | 77.0 / 54.0 |
+
+正序入组绘制次数 A 637,014，B 637,062，反序 A 622,309，B 622,349。把启动和不完整组也算入，B 的全部驱动入口分别为 53,942,051 和 52,380,889 次。按批内轮询步数减去批次数，外层少执行约 52.96% 和 53.46% 的迭代。每一步仍进入 Wasm 并执行原来的检查。
+
+完整正序 1,599 个间隔、26.62 FPS、最长 95.3 ms，反序 1,563 个间隔、26.03 FPS、最长 187.8 ms。两轮均包含 A 和 B 的帧，全部超过 16.67 ms。两轮共四次启动静音音乐没有欠载。载入时有其他测试，采样时已结束。
+
+实测使用 `8acadc3` 的临时宿主方案。后续将相同批量语义整理到公共运行时，复用标量调用帧校验与返回提交，增加强制让出检查。下列命令现使用公共实现，同一份报告文件需指定尚未占用的路径。上表数据只代表整理前的对照。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.scalar_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --output build/scalar-first.json
+.venv/bin/python -m tools.perf.scalar_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --output build/scalar-reverse.json --reverse-pair
+```

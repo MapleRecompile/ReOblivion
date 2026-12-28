@@ -3,12 +3,11 @@ import argparse
 import json
 import os
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from tools import accept_exterior as exterior
 from tools.analyze.pe import require
-from tools.perf.scalar_batch import ROOT, prepare
+from tools.perf.scalar_batch import ROOT
 
 STACK = 'd8300c31d25649b5425a759a1aaa6086d89ab307fa9ce464c9de91ad1e7a110e'
 BUILD = ROOT / 'build/fps-stack-single/candidate'
@@ -45,12 +44,7 @@ POLL = '''const candidate=trial.batch();
 
 
 def instrument(routes, reverse=False):
-    with TemporaryDirectory() as tmp:
-        prepare(Path(tmp), charge=True)
-        for name in ('startup', 'scheduler', 'runtime'):
-            path = '/web/host/' + name + '.mjs'
-            data = (Path(tmp) / path[1:]).read_bytes()
-            routes[path] = (routes[path][0], lambda data=data: data)
+    require(b'function pollBatch(' in routes['/web/host/runtime.mjs'][1](), 'missing runtime pollBatch')
     NORMAL(routes)  # Retain the full Present event and its return assertions.
 
     def edit(path, changes):

@@ -104,16 +104,47 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     return turn(budget,success);
   }
   function step(budget=4096) { return turn(budget); }
-  function turn(budget,marker) {
+  // Opt-in only. Count poll attempts, including a final non-scalar stop or
+  // an idle scheduler. The caller supplies a plain reusable progress object
+  // and caps the batch at its next input, music or yield check.
+  function pollBatch(limit,budget,progress) {
+    if (!Number.isInteger(limit) || limit<1 || limit>2048) throw RangeError('poll limit');
+    progress.count=1;
+    return turn(budget,success,progress,limit);
+  }
+  function boundImport(pc) {return pc<firstUnbound || pc>=dynamicEnd;}
+  function turn(budget,marker,progress,limit) {
     if (!Number.isInteger(budget) || budget<1 || budget>1e6) throw RangeError('block budget');
     const idle=scheduling?.before();
     if (idle) return idle;
     const task=scheduling?scheduling.current():single;
     const reason=w.run(budget);
+    let status=reason,pending;
+    if (progress && scheduling && status===2) {
+      const bound=scheduling.batchLimit(limit);
+      let count=0,lastSite,lastPC,lastSP;
+      try {
+        while (status===2 && boundImport(cpu[8])) {
+          const result=host.advance(task.id,cpu[8]);
+          if (result!==true) { pending=result;break; }
+          count++;
+          lastSite=last?last[0]:w.last()>>>0;
+          lastPC=cpu[8];
+          lastSP=registers[4];
+          if (count===bound) return success;
+          progress.count=count+1;
+          status=w.run(budget);
+        }
+      } finally {
+        // The next run can overwrite the registers, trap or block. Publish
+        // only the committed prefix, before any ordinary provider runs.
+        if (count) scheduling.chargeBatch(count,lastSite,lastPC,lastSP);
+      }
+    }
     const pc=cpu[8], site=last?last[0]:w.last()>>>0, esp=registers[4];
     let event;
-    if (reason===2 && (pc<firstUnbound || pc>=dynamicEnd)) {
-      const result=host.handle(task.id,scheduling?site:undefined,marker);
+    if (status===2 && boundImport(pc)) {
+      const result=pending??host.handle(task.id,scheduling?site:undefined,marker);
       if (result.handled) {
         // Committed stdcall imports already charged their scheduler turn.
         if (!scheduling) result.site=site;
@@ -121,7 +152,7 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
       }
       event=result.sequence?task.callbacks.start({site,...result}):{site,esp,...result};
     } else {
-      event=stop(reason,pc,site,esp,task.callbacks);
+      event=stop(status,pc,site,esp,task.callbacks);
     }
     if (!scheduling) return event;
     const result=scheduling.after(event);
@@ -163,5 +194,5 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     if (threads?!threads.tasks.has(thread):thread!==1) return false;
     return gui.post(thread,msg);
   }
-  return {step,poll,run,stats,saves,serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
+  return {step,poll,pollBatch,run,stats,saves,serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
 }

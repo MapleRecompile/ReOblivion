@@ -2,14 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,sp,word,ret,lock} from '../../tools/perf/scalar_batch.mjs';
 
-const dir=process.env.REOBLIVION_SCALAR_BATCH;
+// With an explicit Wasm build the default comparison is between poll and
+// pollBatch in the same host. The experiment can supply a private variant.
+const dir=process.env.REOBLIVION_SCALAR_BATCH??(process.env.REOBLIVION_SCALAR_BUILD && '.');
 const build=process.env.REOBLIVION_SCALAR_BUILD??'build/post';
 const inc=['InterlockedIncrement',word],dec=['InterlockedDecrement',word];
 const id=['GetCurrentThreadId'],other=['InterlockedExchange',word-4,5];
 const enter=['EnterCriticalSection',lock],leave=['LeaveCriticalSection',lock];
 
 test('bounded scalar polls preserve events, stack, counters and scheduler exits',
-  {skip:!dir && 'requires the private scalar_batch.py host'},async()=>{
+  {skip:!dir && 'set REOBLIVION_SCALAR_BUILD to run the real Wasm differential'},async()=>{
   const setup=await fixture(dir,build);
   async function pair(fast) {
     let child,arm=false;
@@ -73,6 +75,15 @@ test('bounded scalar polls preserve events, stack, counters and scheduler exits'
     }
     prepare([inc,dec]);
     log.push(rt.step(),rt.poll());
+    prepare([inc,other,id,dec]);
+    const events=[];
+    const observed=rt.run({limit:4,observe:e=>events.push(e)});
+    assert.equal(observed.reason,'call-budget');
+    assert.deepEqual(events.map(e=>e.symbol),[inc,other,id,dec].map(([name])=>'kernel32.dll!'+name));
+    log.push(events);
+    prepare(Array(35).fill(id));
+    batch(32,32);
+    batch(3,3);
     if (fast) {
       assert.throws(()=>rt.pollBatch(0,1,progress),/poll limit/);
       assert.throws(()=>rt.pollBatch(2049,1,progress),/poll limit/);

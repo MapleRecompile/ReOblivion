@@ -57,6 +57,19 @@ export function scheduler(w,guest,locals,threads,critical,time) {
     },error=>{clearTimeout(timer);throw error;});
     return event;
   }
+  // Valid only after before() selected a runnable thread. No scalar
+  // provider can change the task list, priority or suspension status.
+  function batchLimit(limit) {
+    const available=tasks.size===1?32:Math.max(4,32+2*current.priority)-turns;
+    return Math.min(limit,available);
+  }
+  function chargeBatch(count,lastSite,pc,esp) {
+    if (tasks.size===1) return;
+    current.pc=pc;
+    current.site=lastSite;
+    current.esp=esp;
+    turns+=count;
+  }
   function before() {
     if (!current.wait && !current.suspended &&
         (tasks.size===1 || turns<Math.max(4,32+2*current.priority))) return;
@@ -130,5 +143,5 @@ export function scheduler(w,guest,locals,threads,critical,time) {
                    address:wait.address,deadline:wait.deadline}};
     })};
   }
-  return {before,after,completed,yields:symbol=>yieldAfter.has(symbol),stats,current:()=>current};
+  return {before,after,completed,batchLimit,chargeBatch,yields:symbol=>yieldAfter.has(symbol),stats,current:()=>current};
 }
