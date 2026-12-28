@@ -13,7 +13,7 @@ from tools.image.source import open_source
 from tools.passage_cache import digest
 
 
-def check(image,chrome,pace=None):
+def check(image,chrome,pace=None,io_worker=False):
     wasm=ROOT/'build/post/oblivion.wasm'
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
@@ -23,13 +23,17 @@ def check(image,chrome,pace=None):
         if pace:
             pace_routes(routes,pace)
         config=json.loads(routes['/profile'][1]())
-        config.update(modManager=True)
+        config.update(modManager=True,ioWorker=io_worker)
         routes['/profile']=('application/json',lambda:json.dumps(config).encode())
         page=(ROOT/'web/play.html').read_bytes().replace(b'/web/play.mjs',b'/tests/host/mod_launch.mjs')
         routes['/']=('text/html; charset=utf-8',lambda:page)
         routes['/game.wasm']=('application/wasm',wasm.read_bytes)
         for name in ['play','play-worker','play-metrics','input','mods/manager','mods/config','mods/hash','mods/launch']:
             routes['/web/'+name+'.mjs']=('text/javascript',(ROOT/'web'/(name+'.mjs')).read_bytes)
+        if io_worker:
+            for name in ['worker-assets','page-worker','play-pacing','r2/transport','r2/pacing']:
+                path='web/'+name+'.mjs'
+                routes['/'+path]=('text/javascript',(ROOT/path).read_bytes)
         routes['/web/mods/manager.css']=('text/css',(ROOT/'web/mods/manager.css').read_bytes)
         routes['/tests/host/mod_launch.mjs']=('text/javascript',(ROOT/'tests/host/mod_launch.mjs').read_bytes)
         for name in ['sha2.js','_md.js','_u64.js','utils.js']:
@@ -38,6 +42,8 @@ def check(image,chrome,pace=None):
         body,_=check_browser(None,chrome,routes=routes,expected=None,timeout=240)
     result=json.loads(body)
     require('error' not in result,body[:1200])
+    if io_worker:
+        require(result['workerShown'],'missing I/O worker metrics')
     if pace:
         require(result['paced']==pace and result['paceShown'],'missing traffic meter')
     require(result['restored'] and result['blockedChanged'] and result['playerVisible'] and
@@ -51,10 +57,13 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--chrome',type=Path,required=True)
     parser.add_argument('--report',action='store_true')
+    parser.add_argument('--io-worker',action='store_true')
     parser.add_argument('--pace',choices=['economy','balanced','fast'])
     args=parser.parse_args()
-    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace)
+    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace,args.io_worker)
     if args.report:
         name=f'mod-manager-{args.pace}-local.json' if args.pace else 'mod-manager-local.json'
+        if args.io_worker:
+            name=name.replace('-local','-io-local')
         (REPORT/name).write_text(json.dumps(result,indent=2)+'\n')
     print(result)

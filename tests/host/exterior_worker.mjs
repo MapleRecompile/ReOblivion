@@ -119,7 +119,9 @@ async function run(graphics,device) {
   const canvas=new OffscreenCanvas(1,1),target=display(device,canvas,{batch:true});
   const memory=config.returns || config.soakSeconds?trackDisplayMemory(target):undefined;
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
-  const source=config.pace?
+  const source=config.ioWorker?
+    (await import('../../web/worker-assets.mjs')).workerAssets(config.files,config.assetVersion,config.pace):
+    config.pace?
     (await import('../../web/play-pacing.mjs')).pacedAssets(config.files,fetch,2048,config.assetVersion,{profile:config.pace}):
     assets(config.files);
   const plugin=testPlugin();

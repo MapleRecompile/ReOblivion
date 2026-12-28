@@ -56,7 +56,11 @@ async function cachedPage(requestPage,url,bytes) {
 
 // Opt in by importing this module instead of loading the R2 dependencies
 // into unpaced sessions. Share one scheduler across all files of the mount.
-export function pacedAssets(files,requestPage=fetch,capacity=2048,version,{
+export function pacedAssets(files,requestPage=fetch,capacity=2048,version,options) {
+  return assets(files,requestPage,capacity,version,pacedReader(requestPage,version,options));
+}
+
+export function pacedReader(requestPage,version,{
   profile='balanced',maxRate,concurrency=4,retries=0,timeoutMs=15000,
   clock=()=>performance.now(),probeCache=requestPage===globalThis.fetch && canProbe(),
   onTransfer
@@ -82,7 +86,7 @@ export function pacedAssets(files,requestPage=fetch,capacity=2048,version,{
       onTransfer?.(kind,bytes,id,at);
     }
   });
-  return assets(files,requestPage,capacity,version,{
+  return {
     async readPage(url,bytes,path) {
       if (version && probeCache) {
         const cached=await cachedPage(requestPage,url,bytes);
@@ -104,5 +108,5 @@ export function pacedAssets(files,requestPage=fetch,capacity=2048,version,{
       return {profile,rate,flight,peakFlight,requests,requested,arrived,cancelled,cacheHits,cachedBytes,
         ...issued.stats('request'),...delivered.stats('arrival')};
     }
-  });
+  };
 }

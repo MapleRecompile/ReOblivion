@@ -26,8 +26,9 @@ function plugin(lastModified) {
 }
 
 try {
-  const {pace}=await fetch('/profile').then(r=>r.json());
-  history.replaceState(null,'','/?mods=1'+(pace?'#'+pace:''));
+  const {pace,ioWorker}=await fetch('/profile').then(r=>r.json());
+  const mode=[pace,ioWorker?'io':undefined].filter(Boolean).join('-');
+  history.replaceState(null,'','/?mods=1'+(mode?'#'+mode:''));
   await import('/web/play.mjs');
   await until(()=>$('#mod-directory'),'picker');
   const file=plugin(1600000000000);
@@ -75,7 +76,8 @@ try {
       stores.length!==1 || stores[0].name!=='ReOblivion-saves-m0:lab:'+fingerprint)
     throw Error('missing isolated saves or canvas');
   const paceShown=$('#status').textContent.includes('限速') && $('#status').title.includes('最高 1 秒请求');
-  await report({...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:file.size,playerVisible:true,restored:true,blockedChanged:true,
+  const workerShown=$('#status').title.includes('独立读取 Worker');
+  await report({...(ioWorker?{workerShown}:{}),...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:file.size,playerVisible:true,restored:true,blockedChanged:true,
     userAgent:navigator.userAgent.match(/(?:Headless)?Chrome\/[\d.]+/)?.[0]});
 } catch (error) {
   await report({error:String(error),stack:error.stack?.slice(0,500)});

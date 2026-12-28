@@ -74,7 +74,7 @@ def pace_routes(routes,pace):
         routes['/'+path]=('text/javascript',(ROOT/path).read_bytes)
 
 
-def pair(image,chrome,key,*,walk=None,modules=None,pace=None):
+def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None):
     wasm=(walk or ROOT/'build/post')/'oblivion.wasm'
     sha=digest(wasm)
     manifest=json.loads((wasm.parent/'objects.json').read_bytes())
@@ -113,6 +113,13 @@ def pair(image,chrome,key,*,walk=None,modules=None,pace=None):
         routes=server_routes(source,escape_path(image),checkpoint,False)
         if pace:
             pace_routes(routes,pace)
+        if io_worker is not None:
+            profile=json.loads(routes['/profile'][1]())
+            profile['ioWorker']=io_worker
+            routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
+            for name in ['worker-assets','page-worker','play-pacing','r2/transport','r2/pacing']:
+                path='web/'+name+'.mjs'
+                routes['/'+path]=('text/javascript',(ROOT/path).read_bytes)
         module_sha=freeze_modules(routes,modules if modules is not None else {})
         def restart(raw,_sizes):
             finish(raw)
@@ -127,6 +134,14 @@ def pair(image,chrome,key,*,walk=None,modules=None,pace=None):
     require(cold['traffic']['wasmBytes']==wasm.stat().st_size and
             warm['traffic']['servedFromCache']>0 and cold['quickBytes']==warm['quickBytes'],
             'missing cold load or warm reuse')
+    if io_worker is not None:
+        for row in runs:
+            worker=row['assets'].get('ioWorker')
+            require(bool(worker)==io_worker,'unexpected page worker')
+            if io_worker:
+                require(worker['transferred']==row['assets']['received'] and worker['errors']==0 and
+                        worker['responses']+worker['pending']==worker['requests'] and worker['responses']>0,
+                        'page worker transfer mismatch')
     if pace:
         for r in runs:
             stats=r['assets']['pace']
@@ -145,10 +160,18 @@ if __name__=='__main__':
     parser.add_argument('--report',action='store_true')
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--pace',choices=['economy','balanced','fast'],help='limit the rate of asset page requests')
+    mode.add_argument('--compare-io',action='store_true',help='move cache misses to a dedicated worker')
     mode.add_argument('--compare-walk',type=Path,metavar='DIR',help='compare build/post with a matching walk build')
     args=parser.parse_args()
     config=Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm
-    if args.pace:
+    if args.compare_io:
+        modules={}
+        result=dict(baseline=pair(*config,modules=modules,io_worker=False),
+                    candidate=pair(*config,modules=modules,io_worker=True))
+        require(result['baseline']['wasmSha256']==result['candidate']['wasmSha256'],'build changed during comparison')
+        if args.report:
+            (REPORT/'exterior-io-worker-local.json').write_text(json.dumps(result,indent=2)+'\n')
+    elif args.pace:
         result=pair(*config,pace=args.pace)
         if args.report:
             (REPORT/f'exterior-pace-{args.pace}-local.json').write_text(json.dumps(result,indent=2)+'\n')

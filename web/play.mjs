@@ -3,9 +3,10 @@ import {audioOutput} from './audio.mjs';
 import {musicOutput} from './music.mjs';
 
 const $=selector=>document.querySelector(selector),canvas=$('canvas'),loading=$('#loading');
-const pace=['economy','balanced','fast'].find(profile=>location.hash==='#'+profile);
-const suffix=pace?'#'+pace:'';
-if (pace) $('#manage').href+=suffix;
+const mode=/^#(?:(economy|balanced|fast)(-io)?|(io))$/.exec(location.hash);
+const pace=mode?.[1],ioWorker=!!(mode?.[2]||mode?.[3]);
+const suffix=mode?location.hash:'';
+if (suffix) $('#manage').href+=suffix;
 const worker=new Worker('/web/play-worker.mjs',{type:'module'});
 const log=m=>fetch('/status',{method:'POST',body:m}).catch(()=>{});
 const context=new AudioContext(),master=context.createGain();
@@ -63,6 +64,11 @@ worker.onmessage=({data})=>{
     const now=performance.now(),mib=n=>(n/1048576).toFixed(1);
     const status=$('#status'),{underruns}=music.stats();
     status.title='累计资源 '+mib(data.received)+' MiB · 缓存 '+data.pages+' 页 · 音乐缓冲不足 '+underruns+' 次';
+    if (data.ioWorker) {
+      const io=data.ioWorker;
+      status.title+='\n独立读取 Worker · '+io.responses+' 页 · 传递 '+mib(io.transferred)+
+        ' MiB · 等待 '+io.pending+' · 错误 '+io.errors;
+    }
     if (data.pace) {
       const p=data.pace;
       status.title+='\n资源限速 '+mib(p.rate)+' MiB/s · 最高 1 秒请求 '+mib(p.requestPeak1s)+
@@ -89,7 +95,7 @@ function showManager(show) {
 }
 function launch(mods) {
   const offscreen=canvas.transferControlToOffscreen();
-  worker.postMessage({canvas:offscreen,mods,pace},[offscreen]);
+  worker.postMessage({canvas:offscreen,mods,pace,ioWorker},[offscreen]);
   showManager(false);
 }
 if (location.search==='?mods=1') {
