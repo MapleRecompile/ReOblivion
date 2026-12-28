@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from tools.trace_continuous import (before_next_segment,cell_transition,entry_samples,handoff,
+from tools.trace_continuous import (before_next_segment,camp_arrival,cell_transition,entry_samples,handoff,
                                     page_demand,patrol_save,route_stop,through,FLAGS,STEPS,includes)
 
 
@@ -25,7 +25,10 @@ class LivePassage(unittest.TestCase):
         self.assertFalse(includes('logs','chest'))
         self.assertTrue(includes('chest','tripwire'))
         self.assertTrue(includes('fire','sneak'))
-        self.assertEqual([FLAGS[s] for s in STEPS[-4:]],['--tripwire-walk','--fire-walk','--push-logs','--loot-chest'])
+        self.assertEqual([FLAGS[s] for s in STEPS[-6:]],['--tripwire-walk','--fire-walk','--push-logs',
+                                                        '--loot-chest','--camp-walk','--enter-subterrane'])
+        self.assertTrue(includes('subterrane','chest'))
+        self.assertFalse(includes('chest','camp'))
 
     def test_fire_stop_reports_the_trajectory_instead_of_prior_combat(self):
         leg=dict(trail=[dict(n=888,dead=1),dict(n=901,dead=2)],reached=[dict(node=69)])
@@ -140,7 +143,7 @@ class LivePassage(unittest.TestCase):
         base=dict(cg=30,player=[1,2,3],menus=[1004])
         for prior,leg,expected,n,mq in [('magic','cavern',4200,4500,52),('magic','cavern',4200,4500,72),
                                         ('cavern','sneak',4500,1100,76),('cavern','sneak',4500,4500,76),
-                                        ('sneak','fire',4500,2250,82)]:
+                                        ('sneak','fire',4500,2250,82),('fire','camp',2250,8700,82)]:
             earlier=dict(base,n=expected,ms=1234,mq=mq)
             later=dict(base,n=0,ms=1240,mq=mq)
             cp=dict(start=0,resumed=False,polls=0,frames=[later,dict(n=n)])
@@ -174,12 +177,28 @@ class LivePassage(unittest.TestCase):
             samples[1][key]=original
 
     def test_multi_leg_page_windows_do_not_capture_later_cell_loads(self):
-        chain={k:dict(frames=[dict(n=0),dict(n=60)]) for k in ('wall','magic','cavern','sneak','fire')}
-        data=[1]*60+[8]+[2]*60+[9]+[3]*60+[10]+[4]*60+[11]+[5]*60
+        chain={k:dict(frames=[dict(n=0),dict(n=60)]) for k in ('wall','magic','cavern','sneak','fire','camp')}
+        data=[1]*60+[8]+[2]*60+[9]+[3]*60+[10]+[4]*60+[11]+[5]*60+[12]+[6]*60
         b=dict(continuous=chain,presents=len(data),startPresent=0,pageReuse=dict(pageBytes=65536,unique=sum(data),
                firstUse=dict(pending=0,baseline=0,intervals=data)))
         for k,leg in enumerate(chain,1):
             self.assertEqual(page_demand(dict(through(b,leg),passage=chain[leg]))['samplePages'],60*k)
+
+    def test_live_subterrane_requires_every_sample_and_the_remaining_potion(self):
+        final=dict(cg=30,mq=82,kills=18,stages=[76,80,82])
+        items=[dict(id=0x47abf,count=1,equipped=True)]
+        rows=[dict(final,n=n,player=[1,2,3],id=0x22288,back=0x2485c,menus=[1004],
+                   items=items+[dict(id=0x9310,count=1)]) for n in (8600,8650,8700)]
+        leg=dict(samples=rows,travel=[final])
+        travel=dict(hud=8231,finalPosition=[1,2,3])
+        self.assertEqual(camp_arrival(leg,travel,items),rows[-1])
+        for k,v in [('id',0x380bd),('back',0),('kills',17),('menus',[1004,1007]),('n',8600),
+                    ('items',items+[dict(id=0x9310,count=3)]),('items',rows[0]['items'][1:]),
+                    ('player',[3,2,3]),('stages',[76])]:
+            bad=copy.deepcopy(leg)
+            bad['samples'][1][k]=v
+            with self.subTest(key=k),self.assertRaises(ValueError):
+                camp_arrival(bad,travel,items)
 
     def test_patrol_autosave_requires_a_new_complete_non_quick_file(self):
         change=dict(swap=810,quick=False,result=1)

@@ -218,9 +218,8 @@ def checkpoint(b,arrival):
     return dict(down=save['down'],up=save['up'],state=rows[0],bytes=slots(b)[True])
 
 
-def check(saved,current,path,work,*,subterrane=False,save=False):
-    report=dungeon_restore(saved,current,from_chest=True,camp=True,subterrane=subterrane,save_subterrane=save)
-    b=current['build']
+def camp_summary(b,path,*,subterrane=False):
+    report={}
     leg=b['camp']
     report['route']=movement(leg,path,subterrane=subterrane)
     report['combat']=combat(leg,b['playerResult']['gate']['audio'])
@@ -235,6 +234,13 @@ def check(saved,current,path,work,*,subterrane=False,save=False):
         report['doorAudio']=door_audio(b,report['travel'])
         report['doorPages']=dungeon_demand(b,report['travel'])
         report['doorRanges']=door_ranges(b,report['doorPages'],section='camp')
+    return report
+
+
+def check(saved,current,path,work,*,subterrane=False,save=False):
+    report=dungeon_restore(saved,current,from_chest=True,camp=True,subterrane=subterrane,save_subterrane=save)
+    b=current['build']
+    report.update(camp_summary(b,path,subterrane=subterrane))
     if save:
         report['save']=checkpoint(b,report['travel'])
     report['reopened']=reopen(work,current if save else saved)

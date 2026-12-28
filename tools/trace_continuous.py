@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from tools.analyze.pe import ROOT, REPORT, require
+from tools.trace_camp import camp_path,camp_summary
 from tools.trace_cavern import cavern_path,cavern_report
 from tools.trace_sneak import patrol_report,patrol_path
 from tools.trace_tripwire import crossing
@@ -19,9 +20,9 @@ from tools.trace_passage import (capture_unmapped,combat_summary,gear_audio,gear
                                  number,page_demand,phase,pit_summary,slots)
 
 
-STEPS=('magic','zombie','hall','cavern','sneak','tripwire','fire','logs','chest')
+STEPS=('magic','zombie','hall','cavern','sneak','tripwire','fire','logs','chest','camp','subterrane')
 FLAGS={name:'--'+name+'-walk' for name in STEPS}
-FLAGS.update(logs='--push-logs',chest='--loot-chest')
+FLAGS.update(logs='--push-logs',chest='--loot-chest',subterrane='--enter-subterrane')
 
 
 def includes(destination,step):
@@ -95,6 +96,8 @@ def handoff(b):
         end+=cell_transition(chain,'cavern','sneak',4500,(1100,4500),(76,))
     if 'fire' in chain:
         end+=cell_transition(chain,'sneak','fire',4500,(1050,2100,2250),(82,))
+    if 'camp' in chain:
+        end+=cell_transition(chain,'fire','camp',2250,(6200,8700),(82,))
     require(b['sceneSwaps']==end and
             all(row['frame']==i for i,row in enumerate(b['player'],86)) and
             b['player'][-1]['frame']==b['sceneSwaps'],'missing continuous player frames')
@@ -116,7 +119,7 @@ def before_next_segment(b,following):
 def through(b,name):
     # The final first-use window must end at this driver's last Present.
     # Never subtract later samples from the game or mutate the raw trace.
-    legs=('wall','magic','cavern','sneak','fire')
+    legs=('wall','magic','cavern','sneak','fire','camp')
     for later in reversed(legs[legs.index(name)+1:]):
         if later in b['continuous']:
             b=before_next_segment(b,b['continuous'][later])
@@ -271,6 +274,7 @@ def live_patrol(b,report,path,tripwire):
 
 
 def live_fire(b,report,path,destination):
+    b=through(b,'fire')
     chain=b['continuous']
     passage=chain['fire']
     gate=b['playerResult']['gate']
@@ -297,6 +301,47 @@ def live_fire(b,report,path,destination):
     return result
 
 
+def camp_arrival(leg,travel,items):
+    final=leg['travel'][-1]
+    rows=leg.get('samples',[])
+    require([r['n'] for r in rows]==[8600,8650,8700] and travel['hud']<=8600,
+            'missing live Subterrane arrival samples')
+    for row in rows:
+        require(number(row['id'])==0x22288 and number(row['back'])==0x2485c and
+                row['cg']==30 and row['mq']==82 and
+                all(row[k]==final[k] for k in ('cg','mq','kills','stages')) and
+                1004 in row['menus'] and not {1001,1007,1008,1009,1011}.intersection(row['menus']) and
+                row['items'][:-1]==items and row['items']==rows[0]['items'] and
+                number(row['items'][-1]['id'])==0x9310 and row['items'][-1]['count']==1 and
+                math.dist(row['player'],travel['finalPosition'])<2,'changed live Subterrane state')
+    return rows[-1]
+
+
+def live_camp(b,report,path,subterrane):
+    chain=b['continuous']
+    passage=chain['camp']
+    gate=b['playerResult']['gate']['camp']
+    previous=b['fire']['chest']['samples'][-1]
+    items=report['state']['items']
+    state=entry_samples(b,'camp',previous,items,cell=0x380bd,position=previous['player'])
+    leg=b['camp']
+    first=leg['changes'][0]
+    require(previous['chest']['count']==3 and all(r['chest']==previous['chest'] for r in passage['samples']) and
+            all(first[k]==state[k] for k in ('kills','cg','mq','stages')) and
+            passage['frames'][-1]['n']==(8700 if subterrane else 6200) and
+            ('travel' in leg)==subterrane and 'save' not in leg and 'heal' in leg,
+            'unexpected camp entry, duration or save')
+    segment=dict(b,passage=passage,playerResult={'gate':gate})
+    result=camp_summary(segment,path,subterrane=subterrane)
+    result.update(origin=b['quest']['controlsAt']+chain['campAt'],state=state,
+                  logicalDemand=page_demand(segment))
+    if subterrane:
+        result['arrival']=camp_arrival(leg,result['travel'],items)
+        require(result['arrival']['kills']==state['kills']+result['combat']['killDelta'],
+                'wrong kill count at Subterrane arrival')
+    return result
+
+
 def verify(trace,dungeon=False,*,destination=None,paths=None):
     dungeon=dungeon or destination is not None
     b=trace['build']
@@ -309,9 +354,11 @@ def verify(trace,dungeon=False,*,destination=None,paths=None):
     patrol=includes(destination,'sneak')
     tripwire=includes(destination,'tripwire')
     fire=includes(destination,'fire')
+    camp=includes(destination,'camp')
     require(('wall' in chain)==dungeon and ('magic' in chain)==(destination is not None) and
             ('cavern' in chain)==cavern and ('sneak' in chain)==patrol and
-            ('tripwire' in b)==tripwire and ('fire' in chain)==fire and ('fire' in b)==fire,
+            ('tripwire' in b)==tripwire and ('fire' in chain)==fire and ('fire' in b)==fire and
+            ('camp' in chain)==camp and ('camp' in b)==camp,
             'wrong continuous destination')
     stages=[s['cg'] for s in first['stages'] if s['cg']>=19]
     require(stages==[19,20] and len(first['dialogue']['replies'])==4 and
@@ -351,6 +398,8 @@ def verify(trace,dungeon=False,*,destination=None,paths=None):
                 result['patrol']=live_patrol(b,result,paths['sneak'],tripwire)
             if fire:
                 result['fire']=live_fire(b,result,paths['fire'],destination)
+            if camp:
+                result['camp']=live_camp(b,result,paths['camp'],destination=='subterrane')
     else:
         result['logicalDemand']=page_demand(segment)
     return result
@@ -375,6 +424,8 @@ def route_paths(destination):
         paths['sneak']=patrol_path(image,tripwire=includes(destination,'tripwire'))
     if includes(destination,'fire'):
         paths['fire']=fire_path(image,push=includes(destination,'logs'))
+    if includes(destination,'camp'):
+        paths['camp']=camp_path(image,subterrane=destination=='subterrane')
     return paths
 
 
@@ -384,7 +435,7 @@ def route_stop(trace):
     build=trace.get('build',{})
     summary={k:stop[k] for k in ('reason','pc','site','symbol') if k in stop}
     summary['sceneSwaps']=build.get('sceneSwaps',0)
-    for name in ('fire','tripwire','sneak','cavern','zombie','magic','dungeon','pitGear','pitCombat'):
+    for name in ('camp','fire','tripwire','sneak','cavern','zombie','magic','dungeon','pitGear','pitCombat'):
         leg=build.get(name,{})
         rows=leg.get('trail',[]) if name=='fire' else leg.get('changes',[])
         if not rows:
@@ -393,6 +444,11 @@ def route_stop(trace):
         last=rows[-1]
         summary.update(section=name,lastChange={k:last[k] for k in
             ('n','id','mq','cg','playerState','kills','menus','dead') if k in last})
+        if name=='camp':
+            summary['potionCounts']=leg.get('heal',{}).get('counts',[])
+            summary['tutorials']=[r['stage'] for r in leg.get('notices',[])]
+            if leg.get('travel'):
+                summary['lastCell']=leg['travel'][-1]['id']
         if name=='fire':
             logs=leg.get('logs',{}).get('changes',[])
             if logs:
@@ -439,6 +495,8 @@ def run(report=False,dungeon=False,*,destination=None,dispatch=None,progress=Fal
         env[f'REOBLIVION_{name.upper()}_PATH']=json.dumps(path)
     if destination:
         cmd.extend(FLAGS[step] for step in STEPS[:STEPS.index(destination)+1])
+    if includes(destination,'camp'):
+        cmd.append('--heal-camp')
     with TemporaryDirectory(prefix='reoblivion-continuous-') as work:
         result=subprocess.run(cmd,cwd=ROOT,env=dict(env,REOBLIVION_SAVE_PROBE=work),
                               stdout=subprocess.PIPE,timeout=3000 if paths else 1800)
