@@ -1,7 +1,7 @@
 // Sample retired, translated blocks only. A geometrically distributed gap
 // permits restarting after an import without bias toward long guest runs.
 // Never return to the scheduler at an internal sampling boundary.
-export function sceneBlocks(driver,period=128,paired=globalThis.process?.argv?.includes('--profile-targets'),onSample) {
+export function sceneBlocks(driver,period=128,paired=globalThis.process?.argv?.includes('--profile-targets'),onSample,follow) {
   if (!Number.isInteger(period) || period<2 || period>65536) throw RangeError('sample period');
   const hits=new Map();
   const edges=paired?[]:null;
@@ -25,6 +25,13 @@ export function sceneBlocks(driver,period=128,paired=globalThis.process?.argv?.i
       hits.set(va,(hits.get(va)??0)+1);
       samples++;
       budget-=n;
+      // A path probe spends the caller's remaining budget in-place.
+      const path=follow?.(va,budget);
+      if (path) {
+        if (!Number.isInteger(path.used) || path.used<0 || path.used>budget) throw RangeError('path budget');
+        if (path.status) return path.status;
+        budget-=path.used;
+      }
     }
     return 0;
   }

@@ -2,12 +2,12 @@ import {sceneBlocks} from './scene_blocks.mjs';
 
 // Preserve one random stream across frames and both time windows.
 // Split budgets internally without inventing scheduler returns.
-export function ordinaryBlocks(driver,period=512,threshold=80000) {
+export function ordinaryBlocks(driver,period=512,threshold=80000,trace) {
   const normal=driver.run,frameCounts=new Map(),counts=new Map();
   const windows=[5000,35000].map(start=>({start,end:start+15000,frames:0,skipped:0,entries:0,samples:0}));
-  const sampler=sceneBlocks({...driver,run:normal},period,false,pc=>{
-    frameCounts.set(pc,(frameCounts.get(pc)??0)+1);
-  });
+  const base={...driver,run:normal};
+  function record(id) {frameCounts.set(id,(frameCounts.get(id)??0)+1);}
+  const sampler=sceneBlocks(base,period,false,trace?undefined:record,trace?.(base,record));
   let index=-1,entries=0,previous=0;
   driver.run=n=>{
     if(index<0) return normal(n);
