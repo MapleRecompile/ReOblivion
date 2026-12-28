@@ -10,13 +10,13 @@ from unittest.mock import patch
 from tools.analyze.pe import require
 from tools.perf import quick_soak, scalar_sidecar, soak_cpu
 from tools.perf.chrome_cpu import capture
-from tools.perf.play_compact import COMPACT, SIDECAR, player_env
-from tools.perf.scalar_soak import SAVE, SOAK
+from tools.perf.play_compact import COMPACT, SIDECAR, VIRTUAL, player_env
+from tools.perf.scalar_soak import SAVE
 
 SEED=quick_soak.seed
 
 
-def install(routes,host):
+def install(routes,host,*,profile=True):
     def replace(path,before,after):
         mime,read=routes[path]
         text=read().decode()
@@ -34,7 +34,8 @@ def install(routes,host):
             'route.driver.sidecarRun=w.run;\n    const rt=createRuntime(route.driver,')
     replace(SAVE,'samples=await soak({rt,',
             "if (!rt.sidecarActive) throw Error('missing sidecar');\n        route.driver.run=w.run;\n        samples=await soak({rt,")
-    soak_cpu.instrument(routes)
+    if profile:
+        soak_cpu.instrument(routes)
     SEED(routes,60,True)
 
 
@@ -51,17 +52,23 @@ def counts(profiles):
     return [[k,*result[k]] for k in sorted(result)]
 
 
-def run(image,chrome,key):
-    with player_env() as env,TemporaryDirectory() as tmp:
+def run(image,chrome,key,*,timing=False,build=None,virtual=False):
+    with player_env(build,virtual=virtual) as env,TemporaryDirectory() as tmp:
         build=Path(env['REOBLIVION_PLAY_DISPATCH'])
         host=Path(tmp)
         require(hashlib.sha256(scalar_sidecar.prepare(host)).hexdigest()==SIDECAR,'unverified helper')
-        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host)):
+        expected=VIRTUAL if virtual else COMPACT
+        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,profile=not timing)):
+            if timing:
+                result=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
+                require(result['reload']['wasmSha256']==expected,'wrong player')
+                result['sidecarSha256']=SIDECAR
+                return result
             data,profiles=capture(chrome,173,lambda launcher:
                 quick_soak.check(image,launcher,key,build,'1920x1080',60,True))
     report=soak_cpu.summarize(data,profiles,173)
     report.update(zones=counts(profiles),sidecar=SIDECAR)
-    require(report['wasm']==COMPACT and all(sum(row[i+1] for row in report['zones'])==w['hits']['zone']
+    require(report['wasm']==expected and all(sum(row[i+1] for row in report['zones'])==w['hits']['zone']
             for i,w in enumerate(report['windows'])),'unexpected player profile')
     return report
 
@@ -71,10 +78,16 @@ if __name__=='__main__':
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--from-wasm',required=True)
     cli.add_argument('--output',type=Path,required=True)
+    cli.add_argument('--timing',action='store_true',help='disable profiling and retain frame timings')
+    cli.add_argument('--build',type=Path,help='reuse the corresponding pinned single-entry build')
+    cli.add_argument('--virtual',action='store_true',help='test the guarded virtual dispatch player')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'expected new output path')
-    result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm)
+    result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,
+               timing=args.timing,build=args.build,virtual=args.virtual)
     with args.output.open('x') as f:
         f.write(json.dumps(result,separators=(',',':'))+'\n')
-    for w in result['windows']:
+    if args.timing:
+        print(result['summary'])
+    for w in result.get('windows',[]):
         print(w['hits'],w['jsLocations'][:5])

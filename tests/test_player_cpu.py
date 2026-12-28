@@ -3,7 +3,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from tools.analyze.pe import ROOT
-from tools.perf.player_cpu import SAVE, SOAK, counts, install
+from tools.perf.player_cpu import counts, install
+from tools.perf.scalar_soak import SAVE, SOAK
 
 
 class PlayerCPU(unittest.TestCase):
@@ -27,6 +28,10 @@ class PlayerCPU(unittest.TestCase):
             for name in ('runtime','startup','locals'):
                 value='memory:w.memory,run:w.run,advance' if name=='runtime' else (ROOT/f'web/host/{name}.mjs').read_text()
                 (root/f'web/host/{name}.mjs').write_text(value)
+            timed=routes.copy()
+            install(timed,root,profile=False)
+            self.assertNotIn(b"console.profile",timed[SOAK][1]())
+            self.assertIn(b"batchPoll(rt)",timed[SOAK][1]())
             install(routes,root)
             script=routes[SAVE][1]()
             self.assertLess(script.index(b'checkSoakWalk(exterior.'),script.index(b'route.driver.run=w.run;'))
