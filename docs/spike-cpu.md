@@ -56,3 +56,11 @@ set -o pipefail;.venv/bin/python -m tools.perf.spike_entries reports/tes4-1.0.22
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.spike_trial --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-spike/pair --output build/spike-trial.json
 ```
+
+## 交换顺序复测
+
+[反序报告](../reports/tes4-1.0.228-cb6aa2fb/spike-trial-6a742ea8b2d5-8-reverse.json)使用同一命令加 `--reverse`，顺序为 BAABABBA。120.054 秒共 3,460 个间隔，合计 28.82 FPS，18 帧超过 50 ms，一帧超过 100 ms，音乐欠载为零。第 2,988 帧用时 280.1 ms，316,882 次驱动进入、697 次绘制、零调度器等待和 0.5 ms 主动让出。
+
+- 长帧超过 80,000 次进入后，保留 57 个完整组，每个入口各 228 批。每批 512 次进入，平均耗时 A 为 0.333 ms，B 为 0.489 ms，按未舍入均值计算减少 31.87%。A−B 组内平均差的中位数为 −0.100 ms，A 更快 47 组，B 更快 6 组。
+- 普通帧保留 414 组，A 更快 342 组，B 更快 69 组。平均耗时 A 为 34.128 ms，B 为 35.028 ms，组差中位数为 −0.813 ms。
+- 两次回放的局部收益方向一致，均基于 `d9d2d7b2943e`，尚未与栈合并版叠加。不能将两项节省相加，也不能将单批节省直接外推至整个长帧。后续组合需要对相交的 30 个扩展区保持原有栈处理，重复 CPU、异常、地址覆盖和独立浏览器验收。
