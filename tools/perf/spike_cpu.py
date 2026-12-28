@@ -14,7 +14,14 @@ from tools.perf.chrome_cpu import capture
 def instrument(routes):
     name='/tests/host/exterior_soak.mjs'
     mime,read=routes[name]
-    code=read().decode()
+    anchor='/tools/perf/spike_anchor.mjs'
+    routes[anchor]=(mime,lambda:b'''export function sampleAnchor(start) {
+  const begin=performance.now();
+  let end=begin;
+  while (end-begin<10) end=performance.now();
+  return [begin-start,end-start];
+}''')
+    code="import {sampleAnchor} from '"+anchor+"';\n"+read().decode()
     changes=[
         ('let measure,swapped=false','let spike;\n  let measure,swapped=false'),
         ('    frame++;','''    frame++;
@@ -22,9 +29,11 @@ def instrument(routes):
       spike={first:frame,begin:at-start};
       console.profile('walk-spike');
       spike.armed=performance.now()-start;
+      spike.leading=sampleAnchor(start);
     } else if (spike && !spike.last && at-start>=117000) {
       spike.last=frame;
       spike.end=at-start;
+      spike.trailing=sampleAnchor(start);
       console.profileEnd('walk-spike');
       spike.closed=performance.now()-start;
     }'''),
@@ -51,6 +60,26 @@ def segment(profile,lo,hi):
     return dict(startUs=lo,endUs=hi,samples=hits.total(),hits=dict(kinds),top=top)
 
 
+def alignment(spike,profile):
+    # The console calls can include V8 bookkeeping. Use two short,
+    # uniquely labelled functions inside the profile as clock anchors.
+    stamps=[t/1000 for t,index in profile['ticks']
+            if profile['labels'][index]==['js','spike_anchor.mjs']]
+    mid=profile['elapsedUs']/2000
+    limits=[]
+    for field,group in [('leading',[t for t in stamps if t<mid]),
+                        ('trailing',[t for t in stamps if t>=mid])]:
+        begin,end=spike[field]
+        require(len(group)>=3 and 0<end-begin<50 and max(group)-min(group)>=1,
+                f'incomplete {field} CPU anchor ({len(group)} hits)')
+        # Allow one millisecond for sampling and timer quantization.
+        limits.append((begin-min(group)-1,end-max(group)+1))
+    low=max(x[0] for x in limits)
+    high=min(x[1] for x in limits)
+    require(0<=high-low<15,f'inconsistent CPU anchors {limits}')
+    return low,high
+
+
 def summarize(result,profile,interval):
     data=result['reload']
     rows=data['soak']
@@ -61,12 +90,7 @@ def summarize(result,profile,interval):
             rows[-2]['frame']<spike['first']<peak['frame']<=spike['last']<=last['frame'] and
             91000<=spike['begin']<=spike['armed']<117000<=spike['end']<=spike['closed'],
             'import peak outside late profile')
-    # Console calls bracket start and end in the worker clock. Bound
-    # the first sample origin using both brackets, allowing timer rounding.
-    duration=profile['elapsedUs']/1000
-    low=max(spike['begin'],spike['end']-duration)-.2
-    high=min(spike['armed'],spike['closed']-duration)+.2
-    require(0<=high-low<25,'uncertain CPU clock alignment')
+    low,high=alignment(spike,profile)
     frame=peak['frame']
     demand=next((row for row in last['demand']['rows'] if row[0]==frame),None)
     require(demand and abs(peak['ms']*1000-demand[1])<=1 and peak['ms']>100,'missing long import peak')
