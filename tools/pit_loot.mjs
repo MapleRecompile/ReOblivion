@@ -1,15 +1,24 @@
 import {activationTarget} from './inventory_input.mjs';
 import {cellReference,completedStages,pitActors} from './player_items.mjs';
 
+// Search around the fallen actor's origin in camera-relative world units.
+// Each look gets five frames for the game's own activation ray to settle.
+const looks=[[0,0],[0,22],[0,-18],[18,0],[-18,0],[0,42],[0,-35],
+  [22,22],[-22,22],[22,-22],[-22,-22],[40,0],[-40,0],[0,0]];
+
 export function pitLoot(extraFrames=0) {
   const record={changes:[],aim:[],clicks:[]};
-  let last,held,walking=false;
+  let last,held,motion,recovery;
   function present(rt,n,{cg,mq,main,x,y,yaw,pitch,menus,cursor},combat) {
     const {view}=rt,word=p=>view.getUint32(p,true),f=p=>view.getFloat32(p,true);
     const key=(code,down)=>rt.receiveInput({type:down?'keydown':'keyup',code});
-    const walk=down=>{
-      if (walking!==down) key('KeyW',walking=down);
+    const move=code=>{
+      if (motion===code) return;
+      if (motion) key(motion,false);
+      motion=code;
+      if (motion) key(motion,true);
     };
+    const walk=down=>move(down?'KeyW':undefined);
     if (held && n>=held+4) {
       rt.receiveInput({type:'mouseup',button:0});
       held=undefined;
@@ -32,7 +41,10 @@ export function pitLoot(extraFrames=0) {
       });
     }
     if (!combat.closed || !state.stages.includes(15) || state.deadCount-before.deadCount!==2 ||
-        !state.states.every(v=>v===1 || v===2)) return [];
+        !state.states.every(v=>v===1 || v===2)) {
+      move();
+      return [];
+    }
     combat.completed??=n;
     if (menus.includes(1011)) {
       walk(false);
@@ -52,7 +64,8 @@ export function pitLoot(extraFrames=0) {
       }
       return;
     }
-    if (!record.clicks.length || !menus.includes(1004) || menus.includes(1009)) return walk(false);
+    if (!record.clicks.length || !menus.includes(1004) || menus.includes(1009) ||
+        menus.includes(1008) || state.stages.includes(18)) return walk(false);
     if (!record.closed) {
       record.closed=n;
       record.button=word(0xae29dc);
@@ -70,17 +83,49 @@ export function pitLoot(extraFrames=0) {
       key('Space',true);
       return;
     }
+    if (motion==='KeyS' && range>=76) move();
     if ((n-record.closed)%5) return;
     const camera=word(word(0xad52dc)+0x280);
     if (!camera || word(camera)!==0xa3b528) throw Error('missing pit camera');
     const [a,b,c]=[0,4,8].map(i=>f(ref+44+i)-f(camera+0x170+i));
-    const angle=Math.atan2(a,b)-yaw;
+    // A rat can cover the captain at point-blank range. Preserve the normal
+    // approach first, then back up and inspect several angles. Only Space on
+    // the exact reference above can end this search.
+    const prior=record.aim.at(-2);
+    if (!recovery && prior && range<145 && (range<=100 || Math.abs(prior[1]-range)<4)) {
+      recovery={back:range<60?4:0,step:0,pass:0};
+      record.recovery=n;
+    }
+    let side=0,forward=0,code;
+    if (recovery) {
+      if (range>118) {
+        recovery.step=0;
+        code='KeyW';
+      } else if (recovery.back && range<76) {
+        recovery.back--;
+        code='KeyS';
+      } else {
+        recovery.back=0;
+        const step=recovery.step++;
+        if (step<looks.length) [side,forward]=looks[step];
+        else {
+          // Shift the line of sight. Reverse on later passes in case one
+          // direction is blocked by rubble.
+          code=recovery.pass%3===2?'KeyD':'KeyA';
+          if (step===looks.length+2) {recovery.step=0;recovery.pass++;}
+        }
+      }
+    }
+    const bearing=Math.atan2(a,b);
+    const distance=Math.max(1,Math.hypot(a,b)+forward);
+    const angle=bearing+Math.atan2(side,distance)-yaw;
     const dx=Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*500);
-    const dy=Math.round((Math.atan2(-c-15,Math.hypot(a,b))-pitch)*500);
+    const dy=Math.round((Math.atan2(-c-15,Math.hypot(distance,side))-pitch)*500);
     if (!Number.isFinite(dx+dy+range)) throw Error('invalid pit direction');
     record.aim.push([n,Math.round(range),dx,dy,target?word(target+12):0]);
     if (dx || dy) rt.receiveInput({type:'mousemove',dx,dy});
-    walk(range>100 && Math.abs(dx)<100);
+    if (recovery) move(code==='KeyW' && Math.abs(dx)>=100?undefined:code);
+    else walk(range>100 && Math.abs(dx)<100);
   }
   return {record,present};
 }

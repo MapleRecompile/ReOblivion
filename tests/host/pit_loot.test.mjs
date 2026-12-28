@@ -5,6 +5,7 @@ import {pitLoot} from '../../tools/pit_loot.mjs';
 function fixture() {
   const guest=new Uint8Array(0xb00000),view=new DataView(guest.buffer);
   const put=(p,v)=>view.setUint32(p,v,true);
+  const coord=(p,v)=>view.setFloat32(p,v,true);
   const events=[],loot=pitLoot(),combat={closed:10};
   const rt={guest,view,receiveInput:e=>events.push(e)};
   const state={main:0x1000,cg:29,mq:28,menus:[1004],cursor:[320,240],x:0,y:0,pitch:0,yaw:0};
@@ -58,7 +59,7 @@ function fixture() {
   put(0x366c,2);
   guest[0x1101]=1;
   state.menus.push(1011);
-  return {state,put,events,run,record:loot.record,combat};
+  return {state,put,coord,events,run,record:loot.record,combat};
 }
 
 test('pit input waits for both deaths, quest completion and an identified notification',()=>{
@@ -106,4 +107,76 @@ test('a low health notification is not a loot prompt',()=>{
   state.mq=72;
   run(16,60);
   assert.deepEqual(events,[]);
+});
+
+function obstructed() {
+  const f=fixture();
+  const {state,run,put,coord}=f;
+  run(16,42);
+  state.menus=[1004];
+  // Simulated frame snapshots. The player is already centred on the
+  // captain but the HUD ray reports the closer of the two dead rats.
+  coord(0x2800+44,35);
+  coord(0x8400+0x170+8,100);
+  state.yaw=Math.PI/2;
+  state.pitch=Math.atan2(85,35);
+  put(0x90c8,0x2400);
+  return f;
+}
+
+test('a rat at range 35 triggers a short retreat and offset looks, then a sidestep and exact activation',()=>{
+  const {state,run,put,coord,record,events}=obstructed();
+  const keys=()=>events.filter(e=>e.code).map(e=>[e.type,e.code]);
+  run(43,52);
+  assert.deepEqual(keys(),[]);
+  assert.deepEqual(record.aim.map(row=>row.slice(1)),[[35,0,0,0x37e41],[35,0,0,0x37e41]]);
+  run(53,53);
+  assert.deepEqual(keys(),[['keydown','KeyS']]);
+  state.x=-41;
+  coord(0x8400+0x170,state.x);
+  run(54,123);
+  assert.deepEqual(keys(),[['keydown','KeyS'],['keyup','KeyS']]);
+  assert.ok(record.aim.some(([,range,dx])=>range===76 && dx>0));
+  assert.ok(record.aim.some(([,range,dx])=>range===76 && dx<0));
+  assert.equal(record.activate,undefined);
+  run(124,128);
+  assert.deepEqual(keys().at(-1),['keydown','KeyA']);
+  // A different object with a copied form ID is not the cell reference.
+  put(0x90c8,0x9400);
+  put(0x940c,0x32a15);
+  run(129,130);
+  assert.equal(record.activate,undefined);
+  put(0x90c8,0x2800);
+  run(131,137);
+  assert.equal(record.activate,131);
+  assert.equal(record.target,0x32a15);
+  assert.deepEqual(keys().slice(3),[['keyup','KeyA'],['keydown','Space'],['keyup','Space']]);
+});
+
+test('retreat ends even when blocked, and interruption releases movement without opening a rat',()=>{
+  const {run,events,state,record}=obstructed();
+  run(43,73);
+  assert.deepEqual(events.filter(e=>e.code),[
+    {type:'keydown',code:'KeyS'},{type:'keyup',code:'KeyS'}]);
+  run(74,143);
+  assert.deepEqual(events.at(-1),{type:'keydown',code:'KeyA'});
+  state.menus.push(1008);
+  run(144,150);
+  assert.deepEqual(events.at(-1),{type:'keyup',code:'KeyA'});
+  assert.equal(record.activate,undefined);
+  assert.equal(events.some(e=>e.code==='Space'),false);
+});
+
+test('normal approach retains the range gate and activates the captain without an evasive move',()=>{
+  const {run,put,coord,events,record}=obstructed();
+  coord(0x2800+44,162);
+  put(0x90c8,0x2800);
+  run(43,47);
+  assert.equal(record.activate,undefined);
+  coord(0x2800+44,144);
+  run(48,53);
+  assert.equal(record.activate,48);
+  assert.equal(record.recovery,undefined);
+  assert.deepEqual(events.filter(e=>e.code).map(e=>[e.type,e.code]),[
+    ['keydown','KeyW'],['keyup','KeyW'],['keydown','Space'],['keyup','Space']]);
 });
