@@ -6,7 +6,7 @@ import time
 import unittest
 
 from tools.accept_exterior import ROOT, poll_soak_routes
-from tools.perf.worker_soak import instrument, summarize
+from tools.perf.worker_soak import instrument, intervals, summarize
 from tools.perf.worker_budget import budget, describe
 
 
@@ -46,6 +46,75 @@ class WorkerSoak(unittest.TestCase):
         with self.assertRaises(ValueError):
             instrument(routes,'different')
 
+    def test_optional_detail_routes_bind_and_parse(self):
+        soak='/tests/host/exterior_soak.mjs'
+        media='/web/host/media_graph.mjs'
+        routes={path:('text/javascript',(ROOT/path[1:]).read_bytes)
+                for path in (soak,media,'/web/host/startup.mjs')}
+        poll_soak_routes(instrument(routes,'worker-test-',yield_detail=True))
+        for name,markers in [(soak,[b'rt.poll(65536)',b"reading?'background':'yield'",b"step?.('resume')",
+                                    b'workerTiming.step=step',b'at-times[0]>=25000']),
+                             (media,[b'export const workerTiming',b"step?.('refill')",b"step?.('sent')"])]:
+            code=routes[name][1]()
+            for marker in markers:
+                self.assertEqual(code.count(marker),1)
+            subprocess.run(['node','--input-type=module','--check'],input=code,check=True)
+
+    def test_detail_keeps_default_rows_and_nested_cpu(self):
+        data,marks=fixture()
+        clock={frame:(ts,cpu) for frame,_,_,ts,cpu in marks}
+        key=1000000
+        for row in data['reload']['soak'][1:]:
+            demand=row['demand']
+            demand['rows'][0][4:]=[1,2,65536,4]
+            demand['received']=65543
+            raw=row['clockRows']
+            for i,record in enumerate(raw):
+                if i==len(raw)-1:
+                    continue
+                ts,cpu=clock[record[0]]
+                events=[('yield',2),('resume',91)]
+                if raw[i+1][0]==demand['rows'][0][0]:
+                    events=[('background',2),('refill',10),('sent',50),('resume',91)]
+                steps=[]
+                for kind,dt in events:
+                    key+=1
+                    steps.append([kind,key])
+                    marks.append([key,80,7,ts+dt,cpu+dt])
+                record.append(steps)
+            raw[-1].append([])
+        with self.assertRaises(ValueError):
+            summarize(data,marks)
+        report=summarize(data,marks[::-1],yield_detail=True)
+        self.assertEqual(budget(report)['all']['cpuP95Ms'],35)
+        for frame,w in zip((256,1005),report['windows']):
+            detail=w['yieldDetail']
+            self.assertEqual(detail['pages'],[[frame,1,2,65536,4]])
+            self.assertEqual(w['all']['pages'],65543)
+            self.assertEqual([s for s in detail['spans'] if s[0]==frame],
+                             [[frame,'background',2,89,89,None],[frame,'refill',10,40,40,'background']])
+            self.assertEqual(len(detail['spans']),w['all']['frames']+1)
+        with self.assertRaisesRegex(ValueError,'missing yield trace mark'):
+            summarize(data,marks[:-1],yield_detail=True)
+        marks[-1][3]+=3000
+        with self.assertRaisesRegex(ValueError,'scheduler exceeds measured park'):
+            summarize(data,marks,yield_detail=True)
+
+    def test_detail_multiple_yields_and_unrelated_callback(self):
+        def spans(events):
+            steps=[(k,1000001+i) for i,(k,_) in enumerate(events)]
+            trace={key:(ts,ts//2) for (_,key),(_,ts) in zip(steps,events)}
+            return intervals(100,steps,trace,(0,0),(100,50))
+        valid=[('yield',1),('resume',10),('refill',22),('sent',30),
+               ('background',42),('resume',72)]
+        self.assertEqual(spans(valid),[[100,'yield',1,9,5,None],[100,'refill',22,8,4,None],
+                                      [100,'background',42,30,15,None]])
+        for invalid in (valid[:-1],valid+[('resume',87)],valid+[('background',60)],
+                        [('yield',20),('resume',101)],[('yield',1),('yield',2),('resume',3)],
+                        [('refill',1),('resume',2)],[]):
+            with self.subTest(events=invalid),self.assertRaises(ValueError):
+                spans(invalid)
+
     def test_cpu_budget_pairs_only_within_windows(self):
         data,marks=fixture()
         report=summarize(data,marks)
@@ -61,12 +130,15 @@ class WorkerSoak(unittest.TestCase):
 
     def test_cpu_budget_boundary_and_no_matches(self):
         self.assertIsNone(describe([]))
-        rows=[dict(cpu=t,trace=20000,draws=100,wait=1000,park=500,pages=0) for t in (16666,16667)]
+        rows=[dict(cpu=t,elapsed=20000,trace=20000,draws=100,wait=1000,park=500,pages=0) for t in (16666,16667)]
         stats=describe(rows)
         self.assertEqual(stats['cpuOver60'],1)
         self.assertEqual(stats['meanExcessMs'],0)
         self.assertEqual(stats['gapMs'],3.3335)
         self.assertEqual(stats['waitAndParkMs'],1.5)
+        rows=[dict(cpu=78024,elapsed=81401,trace=81328,draws=832,wait=0,park=41700,pages=65536)]
+        stats=describe(rows)
+        self.assertEqual((stats['wallOver50'],stats['cpuOver50'],stats['cpuOver50OutsideSlow']),(1,1,1))
 
     def test_unsorted_marks_two_windows_and_equal_cpu_despite_wall_time(self):
         data,marks=fixture()
