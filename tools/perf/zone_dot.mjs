@@ -1,62 +1,80 @@
-// Exercise the same two translated entries through both drivers in a private Wasm.
+// Compare two entries in a paired Wasm or the normal entries of two builds.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
-const dir=process.argv[2];
-const binary=await readFile(join(dir,'oblivion.wasm'));
-const hash=createHash('sha256').update(binary).digest('hex');
-assert.equal(hash,JSON.parse(await readFile(join(dir,'objects.json'))).wasm.sha256);
-const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
-w.initialize_sections();
-w.bind_imports();
-const matrix=0x716f30,length=0x749d40;
-const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
-const state=new DataView(cpu.buffer,cpu.byteOffset,cpu.length);
-const regs=new Uint32Array(cpu.buffer,cpu.byteOffset,17);
-const base=0x9000000,left=base+128,right=base+256,out=base+384,sp=base+640;
-const end=w.memory.buffer.byteLength-w.guest();
-const guest=new DataView(w.memory.buffer,w.guest());
-const data=new Uint8Array(guest.buffer,guest.byteOffset+base,1024);
-const put=(a,v)=>guest.setUint32(a,v,true);
-const normal=Array.from({length:18},(_,i)=>0x3f123456+0x11023*i);
-function init({pc,words=normal,a=left,b=right,dst=out,top=0,cw=0x37f,target=pc,df=0}) {
-  w.enter(pc);
-  data.fill(0x25);
-  cpu.fill(0x55,72,218);
-  state.setUint32(208,top,true);
-  state.setUint16(212,cw,true);
-  state.setUint16(214,0x4000,true);
-  regs[1]=a;
-  regs[4]=sp;
-  regs[6]=0x12345678;
-  regs[7]=0xfacedead;
-  regs[15]=df;
-  words.forEach((v,i)=>put((i<9?left:right)+4*(i%9),v));
-  put(sp,target);
-  put(sp+4,pc===matrix?dst:b);
-  put(sp+8,b);
+async function load(dir) {
+  const binary=await readFile(join(dir,'oblivion.wasm'));
+  const hash=createHash('sha256').update(binary).digest('hex');
+  assert.equal(hash,JSON.parse(await readFile(join(dir,'objects.json'))).wasm.sha256);
+  const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
+  return {hash,w};
 }
+const matrix=0x716f30,length=0x749d40;
+const base=0x9000000,left=base+128,right=base+256,out=base+384,sp=base+640;
+const normal=Array.from({length:18},(_,i)=>0x3f123456+0x11023*i);
 let checks=0;
-function execute(fn,row,budgets) {
-  init(row);
-  const result=[];
-  for(const n of budgets) {
-    let status;
-    try {status=fn(n)} catch(e){
-      assert.ok(e instanceof WebAssembly.RuntimeError);
-      assert.match(e.message,/out of bounds/);
-      status='trap';
-    }
-    result.push([status,w.last(),w.pc(),w.stop_reason(),cpu.slice(),data.slice()]);
-    if(status==='trap') break;
+function context(w) {
+  w.initialize_sections();
+  w.bind_imports();
+  const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
+  const state=new DataView(cpu.buffer,cpu.byteOffset,cpu.length);
+  const regs=new Uint32Array(cpu.buffer,cpu.byteOffset,17);
+  const end=w.memory.buffer.byteLength-w.guest();
+  const guest=new DataView(w.memory.buffer,w.guest());
+  const data=new Uint8Array(guest.buffer,guest.byteOffset+base,1024);
+  const put=(a,v)=>guest.setUint32(a,v,true);
+  function init({pc,words=normal,a=left,b=right,dst=out,top=0,cw=0x37f,target=pc,df=0}) {
+    w.enter(pc);
+    data.fill(0x25);
+    cpu.fill(0x55,72,218);
+    state.setUint32(208,top,true);
+    state.setUint16(212,cw,true);
+    state.setUint16(214,0x4000,true);
+    regs[1]=a;
+    regs[4]=sp;
+    regs[6]=0x12345678;
+    regs[7]=0xfacedead;
+    regs[15]=df;
+    words.forEach((v,i)=>put((i<9?left:right)+4*(i%9),v));
+    put(sp,target);
+    put(sp+4,pc===matrix?dst:b);
+    put(sp+8,b);
   }
-  return result;
+  function execute(fn,row,budgets) {
+    init(row);
+    const result=[];
+    for(const n of budgets) {
+      let status;
+      try {status=fn(n)} catch(e){
+        assert.ok(e instanceof WebAssembly.RuntimeError);
+        assert.match(e.message,/out of bounds/);
+        status='trap';
+      }
+      result.push([status,w.last(),w.pc(),w.stop_reason(),cpu.slice(),data.slice()]);
+      if(status==='trap') break;
+    }
+    return result;
+  }
+  return {init,execute,end,cpu,data,regs,put};
+}
+const {hash,w}=await load(process.argv[2]);
+const first=context(w);
+const {init,cpu,data,regs,put,end}=first;
+const other=process.argv[3]?await load(process.argv[3]):undefined;
+const second=other?context(other.w):first;
+const candidate=other?other.w.run:w.run_prefix;
+assert.equal(typeof candidate,'function');
+assert.equal(second.end,end);
+if (other) {
+  assert.notEqual(hash,other.hash);
+  assert.equal(w.dynamic_base(),other.w.dynamic_base());
+  assert.equal(w.cpu_bytes(),other.w.cpu_bytes());
 }
 function check(row,budgets=[1]) {
-  const expected=execute(w.run,row,budgets);
-  assert.deepEqual(execute(w.run_prefix,row,budgets),expected,'mismatch '+JSON.stringify(row));
+  const expected=first.execute(w.run,row,budgets);
+  assert.deepEqual(second.execute(candidate,row,budgets),expected,'mismatch '+JSON.stringify(row));
   checks++;
   return expected;
 }
@@ -86,11 +104,11 @@ for (const pc of [matrix,length]) {
     for(let n=0;n<=2;n++) check({pc,target},[n,2-n]);
 }
 assert.equal(check({pc:matrix,dst:end})[0][0],'trap');
-console.log(JSON.stringify({hash,checks}));
+console.log(JSON.stringify({hash,candidate:other?.hash,checks}));
 
 // Checked against recomp_store_hooks in this exact private module.
 let watches=0;
-if (hash==='0089467e7a850bbd82f7de3725d0626baa20563855d61c01972a2d5987869c7d') {
+if (!other && hash==='0089467e7a850bbd82f7de3725d0626baa20563855d61c01972a2d5987869c7d') {
   const ctrl=new Uint32Array(w.memory.buffer,w.guest()+w.capacity(),20);
   for (const pc of [matrix,length]) for (const dirty of [0,1])
     for (const address of [0,sp-1,pc===matrix?sp-40:sp-32,out]) {
@@ -121,8 +139,9 @@ if (hash==='0089467e7a850bbd82f7de3725d0626baa20563855d61c01972a2d5987869c7d') {
 const bench={};
 for (const pc of [matrix,length]) {
   const n=65536,times=[[],[]],samples=[];
-  const versions=[w.run,w.run_prefix];
+  const versions=[w.run,candidate];
   for(let round=-6;round<21;round++) for(const side of round%2?[0,1]:[1,0]){
+    const {init,cpu,data,regs,put}=side?second:first;
     init({pc});
     const fn=versions[side];
     let status=0;
@@ -136,7 +155,7 @@ for (const pc of [matrix,length]) {
     }
     const ms=performance.now()-start;
     assert.equal(status,0);
-    assert.equal(w.last(),pc);
+    assert.equal((side && other?other.w:w).last(),pc);
     if (round>=0) times[side].push(ms);
     if (round===20) samples[side]=[cpu.slice(),data.slice()];
   }

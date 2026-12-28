@@ -120,3 +120,14 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
   --paired-soak --soak-seconds 90 --dispatch "$work/pair" --report
 # 将 --paired-soak 换成 --reverse-pair 复测反序
 ```
+
+## 独立构建
+
+以 `generated/post` 为源，按原 1,439 区配置重建临时源，替换两区在驱动中的调用，保持 `run` 和 `run_watched` 导出。以下命令要求输出目录尚不存在，已有的 1,439 区版本只读用于核对全部对象。省略 `--visits build/fps-visits/candidate` 可以只对照 `build/post`。
+
+```sh
+.venv/bin/python -m tools.perf.zone_dot_single --output build/fps-dot-single/candidate --visits build/fps-visits/candidate
+node tools/perf/zone_dot.mjs build/fps-visits/candidate build/fps-dot-single/candidate
+```
+
+本机生成 `0f8d6e443928`，128,045,318 字节，比 `ad8d5668558d` 多 8,691 字节。384 个对象中仅驱动不同。双目录检查分别初始化独立的 Wasm 和内存，按相同种子校验 20,013 组寄存器、浮点状态、PC、停点与数据。原配对模块复建摘要也一致，复测 20,013 组和 16 组监视及脏区对照均通过。监视控制字段的直接写入只用于已核对地址的配对模块。
