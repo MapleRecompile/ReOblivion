@@ -393,6 +393,22 @@ def route_stop(trace):
         last=rows[-1]
         summary.update(section=name,lastChange={k:last[k] for k in
             ('n','id','mq','cg','playerState','kills','menus','dead') if k in last})
+        if name=='fire':
+            logs=leg.get('logs',{}).get('changes',[])
+            if logs:
+                summary['runners']=logs[-1]['dead']
+                summary['rolling']=logs[-1]['rolling']
+            chest=leg.get('chest',{})
+            if chest.get('changes'):
+                final=chest['changes'][-1]
+                summary['chest']={k:chest[k] for k in ('down','opened','click','closed') if k in chest}
+                summary['chest'].update(lastChange=final['n'],remaining=final['source'],
+                                        carried=final['count'],menus=final['menus'],
+                                        samples=len(chest.get('samples',[])))
+            guard=leg.get('guard',{})
+            if guard:
+                summary['attacks']=len(guard.get('attacks',[]))
+                summary['tutorials']=[e['stage'] for e in guard.get('notices',[])]
         if death:
             summary['playerDownAt']=death['n']
         if leg.get('reached'):
@@ -432,7 +448,12 @@ def run(report=False,dungeon=False,*,destination=None,dispatch=None,progress=Fal
         raise ValueError('continuous route stopped '+json.dumps(route_stop(trace),separators=(',',':')))
     result.check_returncode()
     require(not sha or trace['build']['wasmSha256']==sha,'continuous trial changed')
-    return verify(trace,dungeon,destination=destination,paths=paths)
+    try:
+        return verify(trace,dungeon,destination=destination,paths=paths)
+    except ValueError as error:
+        # The last Present alone is not proof of successful progression.
+        # Keep the failed condition and a small state summary together.
+        raise ValueError(str(error)+' '+json.dumps(route_stop(trace),separators=(',',':'))) from error
 
 
 if __name__=='__main__':

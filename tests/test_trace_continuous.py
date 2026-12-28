@@ -34,6 +34,16 @@ class LivePassage(unittest.TestCase):
         self.assertEqual(result['section'],'fire')
         self.assertEqual(result['lastNode'],69)
 
+    def test_diagnostic_distinguishes_a_post_loot_popup_from_an_empty_chest(self):
+        leg=dict(trail=[dict(n=2250,dead=0,fire=0)],logs=dict(changes=[dict(dead=[0,2],rolling=2)]),
+                 chest=dict(opened=1552,click=1572,closed=1631,aim=['unrelated'],
+                            changes=[dict(n=1938,count=3,source=0,menus=[1004,1011])]))
+        result=route_stop(dict(stop=dict(reason='player route collected'),build=dict(fire=leg)))
+        self.assertEqual(result['runners'],[0,2])
+        self.assertEqual(result['chest'],dict(opened=1552,click=1572,closed=1631,remaining=0,carried=3,
+                                              menus=[1004,1011],lastChange=1938,samples=0))
+        self.assertNotIn('playerDownAt',result)
+
     def setUp(self):
         row=dict(cg=20,mq=10,open=False,menus=[1004],player=[1,2,3])
         prison=dict(resumed=False,start=3500,polls=2,frames=[dict(row,n=4600,ms=1000)])
