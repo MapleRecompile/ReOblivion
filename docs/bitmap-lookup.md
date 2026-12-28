@@ -30,3 +30,21 @@ node tools/perf/zone_bitmap.mjs build/fps-bitmap-pair/candidate
 | 32 节点未命中 | 20.930 | 4.725 |
 
 这些短测不能直接换算成整帧收益，实际链长和各分支频率会因游戏状态而变化。
+
+## 正序室外转镜
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --poll-soak --frame-io --paired-soak --soak-seconds 120 --dispatch build/fps-bitmap-pair/candidate --report
+```
+
+[原始报告](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-7fe43a23f6b1-wakes-pages-paired-poll-local.json)使用 Chrome 159 WebGPU、640×480、原始 Wasm 和本地分页，不模拟远端限速。出门后重启、继续自动存档并完成移动检查。持续转镜 120.06 秒，3,409 个间隔，整体 28.39 FPS，最差 10 秒窗口在分段内为 26.7 FPS。27 帧超过 50 ms，其中一帧超过 100 ms。两次启动音乐缓冲欠载均为零，静音未试听。
+
+四段各 30 秒，每段略过最初 32 个间隔，按 ABBABAAB 顺序仅保留完整八帧组。A 和 B 各 1,632 帧。408 组中 B 更快 116 组，组内平均帧耗时之差 A−B 的中位数为 −0.500 ms。分段中位数为 −0.525、−0.375、−0.500、−0.600 ms。
+
+| 版本 | 均值 ms | P95 ms | P99 ms | 1% low FPS | 最长 ms |
+|---|---:|---:|---:|---:|---:|
+| A 查找优化 | 34.836 | 38.8 | 48.1 | 18.11 | 74.0 |
+| B 原入口 | 35.499 | 38.7 | 47.0 | 13.40 | 357.4 |
+
+第 2,938 帧落在 B 侧，进入驱动 330,837 次，773 次绘制，调度器异步等待为零。不能从该轮的 1% low 差距认定 A 修复了长帧，A 的 P99 还高出 1.1 ms。
