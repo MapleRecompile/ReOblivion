@@ -390,3 +390,59 @@ test('encoder state changes only when a binding changes and starts fresh on the 
   assert.equal(renderer.stats().draws,14);
   renderer.close();
 });
+
+test('pipeline lookup distinguishes colliding flags, target formats and mutable blend factors',async t=>{
+  const {renderer,packet,draw,bindings,pipelines}=setup(t,{batch:true});
+  await draw();
+  const first=bindings.pipelines.at(-1);
+  packet.write=false;
+  await draw();
+  assert.equal(pipelines.at(-1).depthWriteEnabled,false);
+  packet.strip=false;
+  await draw();
+  packet.color={texture:{format:'rgba8unorm',createView:()=>({})},width:640,height:480,mip:0};
+  await draw();
+  packet.blend={src:5,dst:6};
+  await draw();
+  const blended=bindings.pipelines.at(-1);
+  packet.blend.src=3;
+  await draw();
+  assert.equal(new Set(bindings.pipelines).size,6);
+  packet.blend.src=5;
+  await draw();
+  assert.equal(bindings.pipelines.at(-1),blended);
+  Object.assign(packet,{write:true,strip:true,color:null,blend:null});
+  await draw();
+  assert.equal(bindings.pipelines.at(-1),first);
+  assert.equal(pipelines.length,6);
+  renderer.close();
+});
+
+test('evicting the oldest of 257 pipelines preserves a later collision in the same bucket',async t=>{
+  const {renderer,packet,draw,bindings,pipelines}=setup(t,{batch:true});
+  const original=packet.elements;
+  await draw();
+  const first=bindings.pipelines.at(-1);
+  packet.write=false;
+  await draw();
+  const second=bindings.pipelines.at(-1);
+  assert.notEqual(first,second);
+  for (let i=0;i<255;i++) {
+    packet.elements=original.slice();
+    await draw();
+  }
+  assert.equal(pipelines.length,257);
+  packet.elements=original;
+  await draw();
+  assert.equal(bindings.pipelines.at(-1),second);
+  assert.equal(pipelines.length,257);
+  packet.write=true;
+  await draw();
+  assert.notEqual(bindings.pipelines.at(-1),first);
+  assert.equal(pipelines.length,258);
+  packet.write=false;
+  await draw();
+  assert.notEqual(bindings.pipelines.at(-1),second);
+  assert.equal(pipelines.length,259);
+  renderer.close();
+});

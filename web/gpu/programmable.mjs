@@ -213,7 +213,7 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state) 
 }
 
 export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
-  const pipelines=new Map(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
+  const pipelines=new Set(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
   const variants=new WeakMap();
   function pixelVariant(translator,ps,alpha,bias,cubeMask=0) {
     const key=Number(!!alpha)+2*Number(!!bias)+4*cubeMask;
@@ -228,8 +228,26 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   }
   let next=0;
   function id(row) {
-    if (!ids.has(row)) ids.set(row,++next);
-    return ids.get(row);
+    const found=ids.get(row);
+    if (found!==undefined) return found;
+    ids.set(row,++next);
+    return next;
+  }
+  // This index only selects a bucket. Every field must match, including
+  // flags and the color format, even when two descriptors collide.
+  const buckets=new Array(512);
+  function pipelineBucket(fields) {
+    let n=0;
+    for (let i=0;i<fields.length;i++) {
+      const x=fields[i];
+      if (typeof x==='number') n=(31*n+x)|0;
+    }
+    return n&511;
+  }
+  function matches(a,b) {
+    if (a.length!==b.length) return false;
+    for (let i=0;i<a.length;i++) if (a[i]!==b[i]) return false;
+    return true;
   }
   const usage=GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST;
   const arena=batch?device.createBuffer({size:capacity,usage}):null;
@@ -363,12 +381,17 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     const format=color?.texture.format??'bgra8unorm';
     const {alphaTest,strip=true,blend,depth=true}=packet;
     const s=packet.stencil;
-    let key=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,depth,strip,!!alphaTest,!!packet.lodBias,packet.cubeMask??0,blend?.src,blend?.dst].join('/');
+    const fields=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,
+      depth,strip,!!alphaTest,!!packet.lodBias,packet.cubeMask??0,blend?.src,blend?.dst];
     // Only the reference is dynamic. The masks and both faces belong to the pipeline.
-    if (s) key+='/'+[s.fail,s.depthFail,s.pass,s.compare,s.readMask,s.writeMask].join('/');
-    let row=pipelines.get(key);
+    if (s) fields.push(s.fail,s.depthFail,s.pass,s.compare,s.readMask,s.writeMask);
+    const slot=pipelineBucket(fields),bucket=buckets[slot]??=[];
+    let row;
+    for (let i=0;i<bucket.length;i++) {
+      if (matches(bucket[i].fields,fields)) { row=bucket[i]; break; }
+    }
     if (!row) {
-      try { row={pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask)}; }
+      try { row={slot,fields,pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask)}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       row.ready=linkStrip(device,translator,vs,row.pixel,elements,[{slot:0,stride}],
         {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s}).then(({pipeline})=>{
@@ -379,8 +402,14 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
           row.entries=uniforms.map((buffer,binding)=>({binding,resource:{buffer,size:row.scratch[binding].length}}));
           row.pipeline=pipeline;
         }).catch(error=>{row.error=String(error);});
-      pipelines.set(key,row);
-      if (pipelines.size>256) pipelines.delete(pipelines.keys().next().value);
+      bucket.push(row);
+      pipelines.add(row);
+      if (pipelines.size>256) {
+        // Global insertion order is also preserved in each bucket.
+        const first=pipelines.values().next().value;
+        buckets[first.slot].shift();
+        pipelines.delete(first);
+      }
     }
     if (row.error) return {pending:'WebGPU program: '+row.error};
     if (!row.pipeline) return {pending:'io',ready:row.ready};
@@ -470,6 +499,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     black.clear();
     for (const buffer of new Set(uniforms)) buffer.destroy();
     pipelines.clear();
+    buckets.fill(undefined);
     groups=new WeakMap();
   }};
 }
