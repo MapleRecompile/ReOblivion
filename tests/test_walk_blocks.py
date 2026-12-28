@@ -1,9 +1,20 @@
 import unittest
 
-from tools.perf.walk_blocks import coverage
+from tools.perf.walk_blocks import coverage, require_movement
 
 
 class WalkBlocks(unittest.TestCase):
+    def test_interrupted_approach_is_not_a_walk(self):
+        leg=dict(hud=255,exterior=dict(down=263,up=287,end=307,interrupted=True,polls=list(range(24))),
+                 changes=[dict(n=298,menus=[1004,1011],mq=100,items='private')])
+        with self.assertRaisesRegex(ValueError,'incomplete exterior walk') as caught:
+            require_movement({},leg)
+        error=str(caught.exception)
+        self.assertIn('"n":298',error)
+        self.assertIn('1011',error)
+        self.assertNotIn('private',error)
+        self.assertEqual(require_movement(dict(movement={'end':307}),{}),{'end':307})
+
     def test_training_only_with_bucket_and_metadata_guards(self):
         rows=[(1,2,5,1),(2,3,2,10),(3,2,0,4),(4,5,1,100),
               (3,512,50,50),(3,1,4,3)]

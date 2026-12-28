@@ -16,6 +16,21 @@ from tools.trace_exterior import boundary
 from tools.trace_passage import run
 
 
+def require_movement(report,leg):
+    if 'movement' in report:
+        return report['movement']
+    # Keep failed windows out of timing results. Show when the interruption
+    # occurred without emitting guest memory, inventory or serialized saves.
+    step=leg.get('exterior',{})
+    down=step.get('down')
+    rows=[r for r in leg.get('changes',[]) if down is None or r['n']>=down]
+    context=dict(hud=leg.get('hud'),down=down,up=step.get('up'),end=step.get('end'),
+                 interrupted=bool(step.get('interrupted')),polls=len(step.get('polls',[])),
+                 states=[{k:r.get(k) for k in ('n','id','mq','playerState','menus')} for r in rows[-3:]],
+                 stop=report.get('stop'))
+    raise ValueError('incomplete exterior walk '+json.dumps(context,separators=(',',':')))
+
+
 def capture(key,timing=None,steady=None):
     path=escape_path(os.environ['REOBLIVION_IMAGE'])
     options=os.environ.get('NODE_OPTIONS','')+' --import=./tools/perf/walk_blocks.mjs'
@@ -27,9 +42,9 @@ def capture(key,timing=None,steady=None):
             trace=run(work,True,restore_dungeon=True,from_sanctum=True,from_key=True,
                       from_sewer=True,escape=path,leave_sewer=True)
     report=boundary(trace)
-    require('movement' in report,'incomplete exterior walk')
     build=trace['build']
-    return dict(wasm=build['wasmSha256'],sample=build['walkBlocks'],movement=report['movement'])
+    movement=require_movement(report,build['escape'])
+    return dict(wasm=build['wasmSha256'],sample=build['walkBlocks'],movement=movement)
 
 
 def coverage(rows,hot,targets,limit=64):
