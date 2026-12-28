@@ -55,10 +55,8 @@ def approach(leg,path):
                 finalPosition=[round(trail[-1][k],2) for k in ('x','y','z')])
 
 
-def check(saved,current,path,work,*,tripwire=False,save=False):
-    b=current['build']
+def patrol_report(b,path,*,tripwire=False):
     trip=approach(b['sneak'],path[:10])
-    report=dungeon_restore(saved,current,from_cavern=True,sneak=True,tripwire=tripwire,save_tripwire=save)
     gate=b['playerResult']['gate']
     require([r for r in gate['stages'] if not tripwire or r['n']<=1100]==[dict(n=0,cg=30,mq=76)]+[
         dict(n=p['opened'],cg=30,mq=p['stage']) for p in trip['tutorials']],'unexpected patrol stages')
@@ -66,6 +64,13 @@ def check(saved,current,path,work,*,tripwire=False,save=False):
         effect=gear_sound(gate['audio'],prompt['clicked'],prompt['closed']+1,(40000,0x10883,32397),channels=2)
         require(effect.get('naturalEnd'),'missing tutorial audio completion')
         prompt['effect']=effect
+    return trip
+
+
+def check(saved,current,path,work,*,tripwire=False,save=False):
+    b=current['build']
+    report=dungeon_restore(saved,current,from_cavern=True,sneak=True,tripwire=tripwire,save_tripwire=save)
+    trip=patrol_report(b,path,tripwire=tripwire)
     report['approach']=trip
     writes=[r for r in b['saveIO']['events'] if r['op']=='WriteFile']
     report['autosave']=dict(swap=b['saveRotation'][1]['swap'],bytes=slots(b)[False],

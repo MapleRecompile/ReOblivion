@@ -1,7 +1,8 @@
 import copy
 import unittest
 
-from tools.trace_continuous import before_next_segment,handoff,page_demand
+from tools.trace_continuous import (before_next_segment,cell_transition,entry_samples,handoff,
+                                    page_demand,patrol_save,through)
 
 
 class LivePassage(unittest.TestCase):
@@ -96,3 +97,71 @@ class LivePassage(unittest.TestCase):
         self.assertEqual(page_demand(wall)['processPages'],13)
         self.assertEqual(page_demand(b)['samplePages'],120)
         self.assertEqual(b,before)
+
+    def test_landing_and_cavern_boundaries_keep_stage_position_and_input_origin(self):
+        base=dict(cg=30,player=[1,2,3],menus=[1004])
+        for prior,leg,expected,n,mq in [('magic','cavern',4200,4500,52),('magic','cavern',4200,4500,72),
+                                        ('cavern','sneak',4500,1100,76),('cavern','sneak',4500,4500,76)]:
+            earlier=dict(base,n=expected,ms=1234,mq=mq)
+            later=dict(base,n=0,ms=1240,mq=mq)
+            cp=dict(start=0,resumed=False,polls=0,frames=[later,dict(n=n)])
+            chain={prior:dict(frames=[earlier]),prior+'At':100,leg:cp,leg+'At':101+expected}
+            def check():
+                return cell_transition(chain,prior,leg,expected,(n,),(mq,))
+            self.assertEqual(check(),n+1)
+            for obj,key,value in [(earlier,'mq',0),(later,'menus',[1004,1011]),(cp,'resumed',True),
+                                  (cp,'polls',2),(chain,leg+'At',100+expected),(later,'player',[1,2,5])]:
+                original=obj[key]
+                obj[key]=value
+                with self.assertRaises(ValueError):
+                    check()
+                obj[key]=original
+
+    def test_hall_inventory_and_dead_actors_survive_three_entry_samples(self):
+        prior=dict(cg=30,mq=72,stages=[34,52,72],kills=9)
+        items=[dict(id=1,count=1,equipped=True)]
+        row=dict(prior,menus=[1004],player=[1,2,3],dead=[2,0],items=copy.deepcopy(items),
+                 id=0x22ff6,back=0x2485c)
+        samples=[dict(row,n=n) for n in (0,25,100)]
+        b=dict(continuous=dict(cavern=dict(samples=samples)))
+        def check():
+            return entry_samples(b,'cavern',prior,items,cell=0x22ff6,position=[1,2,3],dead=[2,0])
+        self.assertEqual(check()['n'],100)
+        for key,value in [('dead',[0,0]),('items',[]),('kills',8),('back',0),('id',0x380bd),('mq',52)]:
+            original=samples[1][key]
+            samples[1][key]=value
+            with self.assertRaises(ValueError):
+                check()
+            samples[1][key]=original
+
+    def test_multi_leg_page_windows_do_not_capture_later_cell_loads(self):
+        chain={k:dict(frames=[dict(n=0),dict(n=60)]) for k in ('wall','magic','cavern','sneak')}
+        data=[1]*60+[8]+[2]*60+[9]+[3]*60+[10]+[4]*60
+        b=dict(continuous=chain,presents=len(data),startPresent=0,pageReuse=dict(pageBytes=65536,unique=sum(data),
+               firstUse=dict(pending=0,baseline=0,intervals=data)))
+        for k,leg in enumerate(chain,1):
+            self.assertEqual(page_demand(dict(through(b,leg),passage=chain[leg]))['samplePages'],60*k)
+
+    def test_patrol_autosave_requires_a_new_complete_non_quick_file(self):
+        change=dict(swap=810,quick=False,result=1)
+        event=dict(quick=False,handle=3,result=1)
+        b=dict(saveRotation=[dict(change,op='delete',auto=False),dict(change,op='move',auto=True,backup=True)],
+               saveOpens=[dict(swap=810,auto=True,result=3)],
+               saveDigests={'autosave.ess':'a','autosave.bak':'b','quicksave.ess':'c'},
+               saveIO=dict(writes=2,events=[
+                   dict(event,op='WriteFile',tes4Signature=True,at=0,bytes=40,requested=40),
+                   dict(event,op='WriteFile',at=40,bytes=10,requested=10),
+                   dict(event,op='CloseHandle')]),
+               slots=[dict(quick=False,bytes=50),dict(quick=True,bytes=100)],saveStats=dict(writers=0))
+        self.assertEqual(patrol_save(b,810),dict(swap=810,bytes=50,writes=2,rotated=True))
+        for mutate in (lambda v:v['saveRotation'][1].update(swap=812),
+                       lambda v:v['saveRotation'][1].update(backup=False),
+                       lambda v:v['saveOpens'][0].update(auto=False),
+                       lambda v:v['saveIO']['events'][1].update(at=45),
+                       lambda v:v['saveIO']['events'][1].update(quick=True),
+                       lambda v:v['saveIO']['events'].pop(),
+                       lambda v:v['saveDigests'].update({'autosave.bak':'a'})):
+            bad=copy.deepcopy(b)
+            mutate(bad)
+            with self.assertRaises(ValueError):
+                patrol_save(bad,810)

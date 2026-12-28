@@ -168,15 +168,21 @@ def door_ranges(b,counts,*,section='cavern'):
     return ranges
 
 
-def check(saved,current,path,work,*,save=False):
-    report=dungeon_restore(saved,current,from_hall=True,cavern=True,save_cavern=save)
-    b=current['build']
+def cavern_report(b,path):
+    report={}
     report['travel']=travel_summary(b,walk_summary(b,path))
     report['tutorials']=tutorial_summary(b['cavern'])
     report['combat']=encounters(b,report['travel']['down'])
     report['doorAudio']=door_audio(b,report['travel'])
     report['doorPages']=dungeon_demand(b,report['travel'])
     report['doorRanges']=door_ranges(b,report['doorPages'])
+    return report
+
+
+def check(saved,current,path,work,*,save=False):
+    report=dungeon_restore(saved,current,from_hall=True,cavern=True,save_cavern=save)
+    b=current['build']
+    report.update(cavern_report(b,path))
     if save:
         report['save']=save_summary(b)
     report['reopened']=reopen(work,current if save else saved)
