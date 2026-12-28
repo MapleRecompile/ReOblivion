@@ -2,7 +2,7 @@ import {gateRoute} from './gate_input.mjs';
 
 // Change the input driver's clock only. All legs share the game, devices,
 // resident cells, sound buffers, saves and scheduler, including across doors.
-export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak,detour,trapState,camp,chestState},route=gateRoute) {
+export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak,detour,trapState,camp,chestState,ambush},route=gateRoute) {
   if (!dialogue || !walk?.gear) throw Error('expected dialogue and pit equipment');
   const reply=breach?.dungeon?.record.tutorial;
   if (magic && !reply) throw Error('missing live dungeon tutorial');
@@ -10,6 +10,7 @@ export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak
   if (sneak && !cavern) throw Error('missing live cavern entry');
   if (detour && (!sneak?.tripwire || !trapState)) throw Error('missing live tripwire');
   if (camp && (!detour?.record?.chest?.samples || !chestState)) throw Error('missing live chest');
+  if (ambush && camp?.duration!==8700) throw Error('missing live Subterrane route');
   const legs=[],record={},completed={};
   function add(name,options,ready) {
     const driver=route(undefined,{passage:true,progress,...options});
@@ -49,7 +50,14 @@ export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak
         !sample.chest.destroyed || sample.chest.runners.length!==2 || sample.chest.runners.some(d=>d!==2))
       throw Error('incomplete live chest transfer');
   });
-  if (camp) add('camp',{restoreDungeon:true,fromCavern:true,fromTripwire:true,liveCell:true,detour:camp,chestState});
+  if (camp) add('camp',{restoreDungeon:true,fromCavern:true,fromTripwire:true,liveCell:true,detour:camp,chestState},()=>{
+    const {samples,save}=camp.record;
+    if (save || samples?.length!==3 || !samples.every((s,i)=>s.n===8600+50*i && s.id===0x22288 &&
+        s.back===0x2485c && s.cg===30 && s.mq===82 && s.menus.includes(1004) &&
+        !s.menus.includes(1007) && s.items.at(-1)?.id===0x9310 && s.items.at(-1).count===1))
+      throw Error('incomplete live Subterrane arrival');
+  });
+  if (ambush) add('ambush',{restoreDungeon:true,fromSubterrane:true,liveCell:true,detour:ambush});
   let index=0,origin=0,active=legs[0].driver;
   function present(rt,n,state) {
     if (index+1<legs.length && n===origin+active.end+1) {

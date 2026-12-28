@@ -128,8 +128,8 @@ test('a live dungeon uses local sample zero without a save or Continue',async()=
 test('the same guest hands off hall, cavern and patrol on consecutive presents with independent sound clocks',()=>{
   const seen=[],completed=[],sounds=[],guest={};
   const route=(_,o)=>{
-    const name=o.chestState?'camp':o.detour?'fire':o.sneak?'sneak':o.cavern?'cavern':o.magic?'magic':o.breach?'wall':o.walk?'pit':'prison';
-    if (o.detour) assert.ok(o.fromCavern && o.fromTripwire && (o.trapState || o.chestState));
+    const name=o.fromSubterrane?'ambush':o.chestState?'camp':o.detour?'fire':o.sneak?'sneak':o.cavern?'cavern':o.magic?'magic':o.breach?'wall':o.walk?'pit':'prison';
+    if (o.detour && !o.fromSubterrane) assert.ok(o.fromCavern && o.fromTripwire && (o.trapState || o.chestState));
     if (o.cavern || o.sneak || o.detour) assert.equal(o.liveCell,true);
     if (o.cavern) assert.equal(o.fromHall,true);
     if (o.sneak) assert.equal(o.fromCavern,true);
@@ -179,6 +179,22 @@ test('the same guest hands off hall, cavern and patrol on consecutive presents w
   assert.equal(camp.summary().camp.name,'camp');
   assert.deepEqual(sounds.at(-1),['camp',44]);
   assert.deepEqual(seen.slice(-3),[['fire',1],['camp',0],['camp',1]]);
+  assert.throws(()=>continuousGear({...descent,ambush:{}},route),/missing live Subterrane/);
+  const arrivals=[8600,8650,8700].map(n=>({n,id:0x22288,back:0x2485c,cg:30,mq:82,
+    menus:[1004],items:[{id:0x9310,count:1}]}));
+  const ready={...descent,camp:{duration:8700,record:{samples:arrivals}},ambush:{}};
+  const ambush=continuousGear(ready,route);
+  for (let n=0;n<=ambush.end;n++) ambush.present(guest,n,{});
+  ambush.soundProfile.onNaturalEnd(47);
+  assert.equal(ambush.record.ambushAt,45);
+  assert.equal(ambush.summary().ambush.name,'ambush');
+  assert.deepEqual(sounds.at(-1),['ambush',47]);
+  assert.deepEqual(seen.slice(-3),[['camp',1],['ambush',0],['ambush',1]]);
+  for (const change of [{id:0},{back:0},{n:8701},{items:[]},{menus:[1004,1007]}]) {
+    const bad=[...arrivals.slice(0,2),{...arrivals[2],...change}];
+    const failed=continuousGear({...ready,camp:{duration:8700,record:{samples:bad}}},route);
+    assert.throws(()=>{for(let n=0;n<=45;n++) failed.present(guest,n,{});},/incomplete live Subterrane/);
+  }
   for (const change of [{count:2},{source:3},{rolling:1},{destroyed:false},{runners:[2,0]},{runners:[]}]) {
     samples[2].chest={...chest,...change};
     const failed=continuousGear(descent,route);
@@ -199,6 +215,7 @@ test('live cells use distinct initial quest stages and cannot send F5 or report 
   assert.throws(()=>make({fromCavern:true}),/live cell/);
   for(const [options,mq] of [[{fromHall:true,cavern:{duration:4500,record:{}}},52],
       [{fromHall:true,cavern:{duration:4500,record:{}}},72],[{fromCavern:true,sneak:{duration:1100}},76],
+      [{fromSubterrane:true,detour:{duration:3900,record:{}}},82],
       [{fromCavern:true,fromTripwire:true,detour:{duration:2250,record:{}}},82]]) {
     const cp=make(options),end=cp.begin(0);
     for(const n of [0,4,6,end]) cp.present({receiveInput:assert.fail},n,{cg:30,mq,menus:[1004]});

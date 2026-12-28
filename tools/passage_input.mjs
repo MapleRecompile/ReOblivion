@@ -10,7 +10,8 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
   if (fromDoor && (!restoreDungeon || !magic || fromPrison || fromPit || breach))
     throw Error('invalid continuous dungeon route');
   if (liveCell && (!restoreDungeon || fromPrison || fromPit || fromDoor || breach ||
-      !(fromHall && cavern || fromCavern && (sneak || fromTripwire && detour)))) throw Error('invalid live cell transition');
+      !(fromHall && cavern || fromCavern && (sneak || fromTripwire && detour) ||
+        fromSubterrane && !fromSign && detour))) throw Error('invalid live cell transition');
   const record={resumed:resumed && !fromPrison && !fromPit && !fromDoor && !liveCell,polls:0,frames:[]};
   if (gear && !loot) throw Error('gear requires captain search');
   if (loot && !follow) throw Error('captain search requires pit walk');
