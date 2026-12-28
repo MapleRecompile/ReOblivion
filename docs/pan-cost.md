@@ -42,3 +42,38 @@ git ls-tree -r --name-only d61acbb reports | \
 ```
 
 [分析器](../tools/perf/pan_cost.py)只读本地报告。未配对报告缺少短帧时间线，只用于普通短帧边界，不从中推测转向帧号。
+
+## 帧内导入计数
+
+[单入口探针](../tools/perf/pan_imports.py)使用转向输入的真实时点，在第 3 和第 11 帧读取两组计数。只在临时服务的内存副本中修改脚本，沿用独立测试存档、Continue 及 30 秒转镜验收。使用原 JS 批处理，关闭辅助标量 Wasm，避免漏记模块内已完成的导入。每帧按已提交的同步宿主调用统计符号，并按返回地址分组。按次核对两套总数，保存全部符号计数以及最频繁的 64 个返回地址，未出现的地址不能默认计作零。多个符号共用一个返回地址时标为 mixed。没有保存参数、客体内存或资源。轮询次数还包括空转或等待，与同步调用计数分开。
+
+开头的计数快照、每次导入更新记录和轮询循环都会影响耗时，实测用于找调用来源。保持[独立虚调用构建](dynamic-edges.md#独立虚调用试玩版)和[室外测试缓存](quick-soak.md)，在仓库根目录运行。
+
+```sh
+.venv/bin/python -B -m unittest tests.test_pan_imports tests.test_quick_soak
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.pan_imports \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --build build/fps-virtual-player/candidate \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --output build/pan-imports-a7ac99989bec.json
+```
+
+### 第 3 帧的额外调用
+
+[30 秒实测](../reports/tes4-1.0.228-cb6aa2fb/pan-imports-1920x1080-a7ac99989bec-local.json)使用 a7ac99989bec、Chrome 159 和独立临时配置。19 次转向都有完整的第 3 和第 11 帧。在 19 对中，第 3 帧的同步导入均更多，16 对的墙钟耗时更长。耗时差中位数 1.7 ms，绘制数差中位数 0。测得 794 个间隔、26.43 FPS，静音播放的音乐 53 包，欠载 0。最长的第 316 帧 199.8 ms，显式等待 0、让出 1.1 ms，没有新页，也不属于这 38 个被采样间隔。不能将最长帧归因于本次找到的增量。
+
+| 每次配对中第 3 帧减第 11 帧 | 差值中位数 |
+| --- | ---: |
+| 全部轮询步数 | +3,479 |
+| 同步导入合计 | +3,479 |
+| 引用计数增减合计 | +2,892 |
+| EnterCriticalSection / LeaveCriticalSection | +263 / +262 |
+| GetLastError / TlsGetValue / SetLastError | 各 +18 |
+| GetCurrentThreadId | +4 |
+
+各行中位数不可相加还原总数。第 3 帧进入引用增减的六个高频返回地址为 `0x725d46 / 0x725d63`、`0x725e9a / 0x725eb5` 和 `0x725c6b / 0x712405`。每个地址在所有第 3 帧中均至少出现 260 次，第 11 帧均未进前 64 名。[脚本](../tools/perf/pan_imports.py)的 `return_deltas` 将缺失计数限制在 0 至第 64 名的次数之间，得到每个地址新增次数中位数的范围 136–260。仅有地址和次数无法证明增减作用于同一对象。
+
+**优先处理整个转镜段都要执行的引用扫描。** 第 11 帧的引用增减中位数仍有 31,210 次。在全部 38 个被测间隔，仅 `0x93445d` 和 `0x934434` 两处调用（返回 `0x934463` 和 `0x93443a`）每帧就有 13,724–13,964 次。第 11 帧这两处占轮询步数的比例中位数为 20.7%。该比例不能换算为 CPU 占比。现有[独占采样](zone-ceiling.md)也在前十区看到 `0x934400`。
+
+复核本地 1.0.228 静态输出时可搜索 `generated/post/src/blocks_0053*.cpp` 中的 `00934421`。这一循环比较当前对象和下一项，不同时递减旧引用，若计数归零会间接调用，再读取下一项并增引用，随后检查对象状态并可能重排。下一步可先测连续无重排、无释放的实际段长。在具备[标量批处理](scalar-sidecar.md)同等调度上限的入口内试验短段直接执行，保留每项引用计数写入和栈效应。在释放、重排、观察器或量子边界回到原路径。不能直接删掉相邻增减，也不能把高频计数当作可消除的工作量。当前没有改动运行时。
