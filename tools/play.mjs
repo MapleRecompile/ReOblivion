@@ -6,12 +6,20 @@ import {playBuild} from './play_build.mjs';
 import {fileURLToPath} from 'node:url';
 import {imageProfile} from './profile_source.mjs';
 
+// Optional process-wide budget, shared by the verified Wasm and every
+// resource page across all local clients. No change to the default URL.
+const budget=process.argv[3];
+if (budget!==undefined && !['economy','balanced','fast'].includes(budget))
+  throw Error('usage: node tools/play.mjs [port] [economy|balanced|fast]');
+const streamer=budget?(await import('./play_wasm_stream.mjs')).createPlayStream({
+  profile:budget,onError:({kind,error})=>console.error('player stream',kind,error.message)
+}):null;
 const root=fileURLToPath(new URL('../',import.meta.url));
 const profile=root+'profiles/tes4-1.0.228-cb6aa2fb/';
 const {mount,assetVersion}=await imageProfile(process.env.REOBLIVION_IMAGE??root+'../retro-gaming-site/game/oblivion.img');
 const files=Object.values(JSON.parse(await readFile(profile+'inputs.lock.json')).files).filter(x=>x.role==='playerAssets');
 const {layout,acquire,capture}=await playBuild(root);
-const config=JSON.stringify({files,assetVersion,modManager:true,imports:JSON.parse(await readFile(profile+'imports.json')),layout});
+const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,imports:JSON.parse(await readFile(profile+'imports.json')),layout});
 const routes=new Map([
   ['/',[root+'web/play.html','text/html; charset=utf-8']],
   ['/web/mods/manager.css',[root+'web/mods/manager.css','text/css; charset=utf-8']],
@@ -63,6 +71,7 @@ const server=createServer(async(req,res)=>{
           return res.end();
         }
         res.writeHead(200,{'Content-Type':'application/wasm','Content-Length':size});
+        if (streamer) return streamer.wasm(res,{file,size});
         const stream=file.createReadStream({start:0});
         res.on('close',()=>stream.destroy());
         return stream.on('error',()=>res.destroy()).pipe(res);
@@ -79,6 +88,11 @@ const server=createServer(async(req,res)=>{
         const bytes=await mount.readAt(h,offset,Math.min(65536,file.bytes-offset));
         if (match[1]) res.setHeader('Cache-Control','private, max-age=3600');
         res.setHeader('Content-Type','application/octet-stream');
+        if (streamer) {
+          res.setHeader('Content-Length',bytes.byteLength);
+          const audio=/\.(?:wav|mp3|lip)$|[\\/]oblivion - (?:sounds|voices[12])\.bsa$/i.test(file.path);
+          return await streamer.asset(res,bytes,{priority:audio?'blocking':'needed'});
+        }
         return res.end(bytes);
       } finally {mount.close(h);}
     }
