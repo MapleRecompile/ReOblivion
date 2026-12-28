@@ -1,0 +1,271 @@
+{
+  "mode": "Node synthetic return/import chains, simulated clock, suspended peer, shared machine",
+  "wasm": "d23f28a9005b7603dd3f0580228245198412ff41b5ff476ca39951bc3aa6f8bc",
+  "columns": [
+    "original",
+    "batched"
+  ],
+  "unit": "ms",
+  "cpu": "process.threadCpuUsage user + system",
+  "ms": "performance.now wall time",
+  "processes": 6,
+  "warmups": 4,
+  "rounds": 13,
+  "sequence": "clustered uses ~1/20th of each measured refs bin, ordered by length with uniformly inserted GetCurrentThreadId. Not the original call stream.",
+  "samples": [
+    {
+      "reverse": false,
+      "count": 130997,
+      "refs": 58888,
+      "results": {
+        "clustered": {
+          "cpu": [
+            4.301,
+            3.649
+          ],
+          "ms": [
+            4.29458,
+            3.64275
+          ]
+        },
+        "refs": {
+          "cpu": [
+            4.373,
+            1.982
+          ],
+          "ms": [
+            4.37413,
+            1.97771
+          ]
+        },
+        "other": {
+          "cpu": [
+            3.896,
+            4.792
+          ],
+          "ms": [
+            3.89783,
+            4.80663
+          ]
+        }
+      }
+    },
+    {
+      "reverse": true,
+      "count": 130997,
+      "refs": 58888,
+      "results": {
+        "clustered": {
+          "cpu": [
+            4.291,
+            3.663
+          ],
+          "ms": [
+            4.29004,
+            3.66783
+          ]
+        },
+        "refs": {
+          "cpu": [
+            4.361,
+            1.932
+          ],
+          "ms": [
+            4.37146,
+            1.93208
+          ]
+        },
+        "other": {
+          "cpu": [
+            3.883,
+            4.71
+          ],
+          "ms": [
+            3.89588,
+            4.72417
+          ]
+        }
+      }
+    },
+    {
+      "reverse": false,
+      "count": 130997,
+      "refs": 58888,
+      "results": {
+        "clustered": {
+          "cpu": [
+            4.263,
+            3.598
+          ],
+          "ms": [
+            4.25604,
+            3.59825
+          ]
+        },
+        "refs": {
+          "cpu": [
+            4.416,
+            1.989
+          ],
+          "ms": [
+            4.42579,
+            1.98971
+          ]
+        },
+        "other": {
+          "cpu": [
+            3.906,
+            4.83
+          ],
+          "ms": [
+            3.91242,
+            4.83383
+          ]
+        }
+      }
+    },
+    {
+      "reverse": true,
+      "count": 130997,
+      "refs": 58888,
+      "results": {
+        "clustered": {
+          "cpu": [
+            4.383,
+            3.713
+          ],
+          "ms": [
+            4.39308,
+            3.7015
+          ]
+        },
+        "refs": {
+          "cpu": [
+            4.632,
+            2.045
+          ],
+          "ms": [
+            4.91608,
+            2.04525
+          ]
+        },
+        "other": {
+          "cpu": [
+            4.067,
+            4.898
+          ],
+          "ms": [
+            4.12496,
+            4.98804
+          ]
+        }
+      }
+    },
+    {
+      "reverse": false,
+      "count": 130997,
+      "refs": 58888,
+      "results": {
+        "clustered": {
+          "cpu": [
+            4.617,
+            3.895
+          ],
+          "ms": [
+            6.16287,
+            4.55967
+          ]
+        },
+        "refs": {
+          "cpu": [
+            4.45,
+            2
+          ],
+          "ms": [
+            4.48567,
+            1.99708
+          ]
+        },
+        "other": {
+          "cpu": [
+            3.926,
+            4.794
+          ],
+          "ms": [
+            3.92833,
+            4.81163
+          ]
+        }
+      }
+    },
+    {
+      "reverse": true,
+      "count": 130997,
+      "refs": 58888,
+      "results": {
+        "clustered": {
+          "cpu": [
+            4.262,
+            3.681
+          ],
+          "ms": [
+            4.27371,
+            3.68813
+          ]
+        },
+        "refs": {
+          "cpu": [
+            4.549,
+            2.054
+          ],
+          "ms": [
+            4.82833,
+            2.21063
+          ]
+        },
+        "other": {
+          "cpu": [
+            4.038,
+            4.881
+          ],
+          "ms": [
+            4.05554,
+            4.92875
+          ]
+        }
+      }
+    }
+  ],
+  "medians": {
+    "clustered": {
+      "cpu": [
+        4.296,
+        3.672
+      ],
+      "ms": [
+        4.29231,
+        3.67798
+      ]
+    },
+    "refs": {
+      "cpu": [
+        4.433,
+        1.9945
+      ],
+      "ms": [
+        4.45573,
+        1.993395
+      ]
+    },
+    "other": {
+      "cpu": [
+        3.916,
+        4.812
+      ],
+      "ms": [
+        3.920375,
+        4.82273
+      ]
+    }
+  }
+}

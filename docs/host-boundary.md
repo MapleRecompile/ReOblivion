@@ -128,3 +128,27 @@ REOBLIVION_IMPORT_RUNS="$PWD/build/runs.json" NODE_OPTIONS=--import=./tools/perf
 node tools/perf/import_runs.mjs build/runs.json build/run-walk.json
 node --test tests/perf/import_runs.test.mjs
 ```
+
+### 有界批量试验
+
+[私有构建器](../tools/perf/interlocked_batch.py)只在临时副本中扩展上面的单次实验。仅无观察者的 `run` 可启用批量，`step` 和单次 `poll` 保留原行为。调度器先选择当前线程，取外层剩余调用数、32 和当前量子余额的最小值。每次仍以原块预算调用一次驱动，并逐次执行单次版的地址、监视、栈帧和操作数校验。批次记录加减各自的完成数、末次完成的 PC、调用点及 ESP，在 JS 侧一次写回。遇到不支持或不合规的入口，立即将未修改的停点交还原处理器，既不二次执行客体也不重选线程。到限后才重新进入调度。待处理的 I/O、观察事件、3 次线程切换、32/4/1 次分段、非法参数、地址别名和预算均通过与原宿主的差分。
+
+```sh
+trial=build/ref-trial
+.venv/bin/python -m tools.perf.interlocked_batch generated/wide "$trial" --cache build/obj-cache
+REOBLIVION_REF_BATCH="$trial" node --test tests/perf/interlocked_batch.mjs
+for i in 1 2 3; do
+  node tools/perf/interlocked_batch.mjs "$trial"
+  node tools/perf/interlocked_batch.mjs "$trial" --reverse
+done
+```
+
+[六进程独立短测](../reports/tes4-1.0.228-cb6aa2fb/walk-interlocked-batch.json)在 d23f28a9 同一 Wasm 的两个实例中执行，另有一条挂起线程。预写连续栈，每次以真实译块 0x401027 的 RET 到达导入。每轮 130,997 次，预热 4 轮后正反交错 13 轮，取每进程中位数后再跨进程取中位数。每轮核对寄存器、计数器、线程切换及调用总数。混合序列将每个批长桶的次数除以 20 后取整，按长度顺序放置，合计 58,888 次加减。间隔均匀插入线程号查询，未还原真实调用顺序、其他导入分布或客体块成本。
+
+| 输入 | 原版 → 批量，调用线程 CPU ms | 原版 → 批量，墙钟 ms | CPU 变快进程 |
+|---|---:|---:|---:|
+| 混合 | 4.296 → 3.672 | 4.292 → 3.678 | 6/6 |
+| 全部加减 | 4.433 → 1.995 | 4.456 → 1.993 | 6/6 |
+| 全部线程号查询 | 3.916 → 4.812 | 3.920 → 4.823 | 0/6 |
+
+按本次平均 60,905 次入口折算，混合输入节省约 0.29 ms/间隔，但全未命中变慢约 23%。这不是实测整帧收益。当前试玩 Worker 使用单次 poll，若将来整合还须在每 2,048 次外层检查前停下，并维持 Present、音乐及让出时机。本轮未改动生产路径，未部署。
