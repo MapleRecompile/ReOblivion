@@ -45,3 +45,21 @@ node --test tests/host/{program_cache,programmable,d3d_shader,d3d9,d3d_state}.te
 每轮检查命令计数、校验和和渲染器统计一致。两侧均有 30,377 次绘制与绑定组设置、5,203 次管线设置、15,205 次顶点缓冲设置、3,066 次索引缓冲设置、视口设置、上传与提交。普通组线程 CPU 差值按原记录 44 个间隔平摊约 0.041 ms/间隔。测试未提交真实 WebGPU 工作，未测浏览器整帧和实际像素。
 
 在临时代码副本上另做极端切换检查，将 `10 "$trace"` 分别替换为 `10 0 1 256` 和 `10 4 1 256`，每次绘制切换管线。每轮 5,300 次绘制，单组 6 个进程，零采样器时 CPU 中位比值降低 1.32%，5/6 更快，四采样器时降低 9.52%，6/6 更快。前一组差异很小，主要用于检查退化。
+
+## 独立浏览器回放
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.draw_waits --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --output build/sampler-links.json
+```
+
+[Chrome 159 室外实测](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-d8300c31d256-wakes-pages-links-poll-samplers-local.json)使用默认 `d8300c31d256`，640×480 WebGPU，本机分页、原始 Wasm。出门、自动存档、重启 Continue 和移动校验通过。持续转镜 120.099 秒共 3,418 个间隔，平均 35.137 ms，合 28.46 FPS。全部间隔超过 16.67 ms，有 40 帧超过 50 ms，6 帧超过 100 ms。两轮静音音乐缓冲欠载均为零。
+
+| 秒 | FPS | 段内最差 10 秒 FPS | P99 ms | 1% low FPS |
+|---|---:|---:|---:|---:|
+| 0–30 | 29.28 | 28.7 | 45.3 | 16.91 |
+| 30–60 | 27.77 | 26.8 | 62.5 | 9.22 |
+| 60–90 | 28.19 | 27.4 | 52.2 | 11.73 |
+| 90–120 | 28.60 | 27.9 | 46.5 | 11.45 |
+
+第 2,940 帧最长，323.6 ms，没有异步等待或页传输，主动让出 0.4 ms。整个窗口发现 6 个未就绪管线 Promise，合计 11.8 ms，无单次超过 8 ms。[上次同路线](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-d8300c31d256-wakes-pages-links-poll-repeat-local.json)平均 28.70 FPS。不同进程的这两次结果无法证实整帧收益。保留这项有独立绘制对照和状态回归支持的 JS 优化。
