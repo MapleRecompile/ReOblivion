@@ -36,3 +36,21 @@ done
 | 跨区直跳 | 130,425,299 | 22,761,634 | 18,922 | 22,780,556 |
 
 独立构建额外增加 2,358,396 原始字节，分块压缩后冷启动增加 478,410 字节，约 2.15%。
+
+## 室外实绘对照
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --poll-soak --frame-io --paired-soak --soak-seconds 120 --dispatch build/fps-hop/pair --report
+```
+
+[本机报告](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-303dda056d96-wakes-pages-paired-poll-local.json)使用 1.0.228、Chrome 159 WebGPU、640×480、原始 Wasm 和本地分页，两个入口都使用[临界区缓存](critical-lookup.md)。通过出门、重启、自动存档继续游戏和移动检查后，120.04 秒内记录 3,405 个实际帧间隔，整体 28.37 FPS。23 帧超过 50 ms，2 帧超过 100 ms。两次启动音乐欠载计数均为零，浏览器静音。
+
+四段各自去掉开头 32 个间隔和末尾不完整的八帧组，按 ABBABAAB 顺序保留 408 组，每侧 1,632 个帧间隔。整体统计仍含预热与尾部。各段 A−B 组内平均耗时差的中位数依次为 +0.625、+0.963、+0.875、+0.900 ms，合并为 +0.825 ms。335 组 B 更快。
+
+| 版本 | 均值 ms | P95 ms | P99 ms | 1% low FPS | 最长 ms |
+|---|---:|---:|---:|---:|---:|
+| A 跨区直跳 | 35.644 | 38.8 | 46.1 | 14.87 | 318.4 |
+| B 原入口 | 34.691 | 37.8 | 46.8 | 18.36 | 67.9 |
+
+第 1 帧为 137.6 ms，属于预热。第 2,922 帧耗时 318.4 ms，进入驱动 272,488 次，绘制 777 次，零异步等待，主动让出 7.0 ms。两帧都在 A 侧。即使前 90 秒不含第二次尖峰，各段组差仍为正。该版本也增加了压缩体积，因此停止推广，清理两份试验模块。下一轮可按实际执行频率选择少量边，避免把全部 726 个源区都复制到新入口。
