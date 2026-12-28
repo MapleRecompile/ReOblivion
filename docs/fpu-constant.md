@@ -25,3 +25,17 @@
 | 717120 | 1193 / 1193 | 37.00 | 29.42 | 0.795 | 13/13 |
 
 每块 1,568 组输入共 6,272 组差分一致，含 600 次相同越界陷阱。状态匹配不能说明所有地址范围和观察条件也通过。测试只涉及四块，不能将时间比外推到全部 x87 指令。
+
+## 配对模块
+
+[配对生成器](../tools/perf/fpu_pair.py)从栈合并版 d8300c31 的活动区里提取这四个原块，核对摘要后写入私有 prefix.cpp。B 使用 run，A 使用 run_prefix。对已开启观察的调用，A 直接走 B。仅在外层分派恰好交给这四个 PC 时检查专用入口，普通区内部的直接跳转仍执行原实现。候选块之后按原条件检查故障、预算和实际 EIP，匹配区内目标时扣减一块并转交原区。调用期间不递归进入新入口。
+
+```sh
+set -o pipefail
+.venv/bin/python -m unittest tests.test_fpu_constant tests.test_fpu_pair
+.venv/bin/python -m tools.perf.fpu_pair --output build/fps-fpu-constant/pair
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate build/fps-fpu-constant/pair
+node tools/perf/fpu_pair.mjs build/fps-stack-single/candidate build/fps-fpu-constant/pair
+```
+
+配对版 739b67c41f44 的 8,993 个有界热入口各 8 组输入，71,646 次预算用尽、270 次相同陷阱、28 次其他相同停点。排除 49 个不定长 REP 入口。另用 llvm-objdump 核对两构建 recomp_store_hooks 中的观察区基址字段 1080994624 和首个脏区 1080994640。[定向差分](../tools/perf/fpu_pair.mjs)对独立原版和配对两个入口核对完整 CPU、4 KiB 测试区、脏区上下界、PC、最后执行块、停点与异常。3,736 组通过，含 624 次相同陷阱、208 次记录脏区、156 次分割预算与连续执行对照。分割预算只覆盖两个矩阵入口返回到动态导入以及 708901 的两个分支目标 708935、70895d。未逐字节核对其余客体内存。
