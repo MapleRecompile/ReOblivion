@@ -250,7 +250,8 @@ if (shaman) build.shaman=shaman.record;
 const breach=process.argv.includes('--walk-breach')?(await import('./breach_input.mjs')).breachWalk(thief,shaman):null;
 if (thief && !breach) throw Error('--take-thief requires --walk-breach');
 if (thief) build.thief=thief.record;
-if (breach && !restoreGear) throw Error('--walk-breach requires --restore-gear');
+if (continuous && breach && (!dungeon || saveDungeon)) throw Error('expected --enter-dungeon without --save-dungeon');
+if (breach && !restoreGear && !continuous) throw Error('--walk-breach requires --restore-gear');
 if (breach) build.breach=breach.record;
 if (dungeon) {
   if (!shaman) throw Error('--enter-dungeon requires --search-shaman');
@@ -258,7 +259,7 @@ if (dungeon) {
   build.dungeon=breach.dungeon.record;
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
-const gate=continuous?(await import('./continuous_input.mjs')).continuousGear({dialogue,walk,
+const gate=continuous?(await import('./continuous_input.mjs')).continuousGear({dialogue,walk,breach,
   progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
@@ -379,8 +380,9 @@ if (forms || process.argv.includes('--mock-renderer')) {
         build.cavern.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
         build.cavern.fogClears=(build.cavern.fogClears??0)+1;
       }
-      if (build.dungeon && !surface && flags===1 && color===0x181a15) {
-        build.dungeon.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
+      if (build.dungeon && (!continuous || build.continuous.wallAt!==undefined) &&
+          !surface && flags===1 && color===0x181a15) {
+        build.dungeon.firstFog??=build.sceneSwaps-player.quest.controlsAt+1-(build.continuous?.wallAt??0);
         build.dungeon.fogClears=(build.dungeon.fogClears??0)+1;
       }
       if (args[0]&1) frame.colorClears++;
@@ -553,7 +555,8 @@ if (forms || process.argv.includes('--mock-renderer')) {
                 activate,container,draws,...sampler.snapshot(),calls:hostCalls(sceneCalls,runtime.stats().calls)};
             }
           }
-          if (pitVoiceReads && gate.stages.at(-1)?.cg>=28) pitFrame=index-player.quest.controlsAt-(build.continuous?.pitAt??0);
+          if (build.continuous?.wallAt!==undefined) pitFrame=undefined;
+          else if (pitVoiceReads && gate.stages.at(-1)?.cg>=28) pitFrame=index-player.quest.controlsAt-(build.continuous?.pitAt??0);
           if (tableProbe && passage) {
             const stage=gate.stages.at(-1);
             tableProbe.passage(stage?.cg,stage?.mq,player.samples.at(-1)?.menus,build.pitCombat,build.pitLoot);

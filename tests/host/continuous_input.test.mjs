@@ -38,3 +38,33 @@ test('only a continuous handoff expects the live escort to have advanced to stag
     assert.throws(()=>cp.summary(end),/checkpoint/);
   }
 });
+
+test('equipment hands off to a live breach without restoring the gear save',()=>{
+  const seen=[];
+  function route(_,options) {
+    const id=options.breach?'wall':options.walk?'pit':'prison';
+    return {passage:{start:0},end:1,soundProfile:{emit:()=>{}},summary:()=>({id}),
+      present(rt,n){seen.push([id,n]);}};
+  }
+  const make=hud=>continuousGear({dialogue:{},walk:{gear:{record:{hud}}},breach:{}},route);
+  const chain=make(1);
+  assert.equal(chain.end,5);
+  for (let i=0;i<=chain.end;i++) chain.present({},i,{});
+  assert.deepEqual(seen,[['prison',0],['prison',1],['pit',0],['pit',1],['wall',0],['wall',1]]);
+  assert.equal(chain.record.wallAt,4);
+  assert.deepEqual(chain.summary(),{id:'pit',prison:{id:'prison'},wall:{id:'wall'}});
+  const incomplete=make(undefined);
+  assert.throws(()=>{for(let i=0;i<5;i++) incomplete.present({},i,{});},/equipped HUD/);
+});
+
+test('live breach requires the active quest after the wall opens',()=>{
+  const cp=passageCheckpoint(true,false,false,false,null,true,true,{fromPit:true,dungeon:{}});
+  const end=cp.begin(0);
+  assert.equal(end,2100);
+  cp.present({},0,{cg:30,mq:28,open:false,player:[2,3,4],menus:[1004]});
+  cp.summary(end);
+  assert.equal(cp.record.resumed,false);
+  cp.record.frames[0].mq=10;
+  assert.throws(()=>cp.summary(end),/checkpoint/);
+  assert.throws(()=>passageCheckpoint(true,false,false,false,null,true,true),/restored/);
+});

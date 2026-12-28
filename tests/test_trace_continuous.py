@@ -28,3 +28,16 @@ class LivePassage(unittest.TestCase):
             mutate(b)
             with self.assertRaises(ValueError):
                 handoff(b)
+
+    def test_second_handoff_preserves_player_and_quest(self):
+        b=self.data
+        chain=b['continuous']
+        chain['pit']['frames'][-1].update(cg=30,mq=28,player=[3,4,5],ms=2000,menus=[1004],open=False)
+        current=dict(chain['pit']['frames'][-1],n=0,ms=2010)
+        chain.update(wallAt=7752,wall=dict(start=0,polls=0,resumed=False,frames=[current,dict(n=2100)]))
+        b['sceneSwaps']+=2101
+        b['player'].extend(dict(frame=i) for i in range(7866,b['sceneSwaps']+1))
+        self.assertEqual(handoff(b),4715)
+        current.update(mq=10)
+        with self.assertRaises(ValueError):
+            handoff(b)

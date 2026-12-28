@@ -3,15 +3,17 @@
 // Live escort and combat timing vary with host frame rate. Keep enough time
 // for the two rats to arrive even on faster runs without moving the player.
 export const livePitExtra=900;
-export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,fromPrison=false,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,fromSanctum=false,detour,cavern,sneak,magic}={}) {
+export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,fromPrison=false,fromPit=false,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,fromSanctum=false,detour,cavern,sneak,magic}={}) {
   if (fromPrison && (!resumed || !gear || !follow)) throw Error('invalid continuous prison route');
-  const record={resumed:resumed && !fromPrison,polls:0,frames:[]};
+  if (fromPit && (!resumed || !breach || check || fromPrison || follow || restoreDungeon))
+    throw Error('invalid continuous pit route');
+  const record={resumed:resumed && !fromPrison && !fromPit,polls:0,frames:[]};
   if (gear && !loot) throw Error('gear requires captain search');
   if (loot && !follow) throw Error('captain search requires pit walk');
   if (follow && !resumed) throw Error('ambush follow requires Continue');
   const restore=check?.restore;
   if (check && (!resumed || (restore?follow:!gear))) throw Error('invalid gear checkpoint mode');
-  if (breach && !restore) throw Error('breach walk requires restored gear');
+  if (breach && !restore && !fromPit) throw Error('breach walk requires restored gear');
   if (shaman && !breach) throw Error('shaman requires breach');
   if (dungeon && !shaman) throw Error('dungeon requires shaman');
   const save=dungeon?.save;
@@ -45,6 +47,7 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
     const hasKey=fromSanctum && anchor?.cg===88 && anchor.mq===84;
     if (n!==end || polls!==(!resumed || check?.down || save?.down || detour?.record.save?.down || cavern?.record.save?.down || sneak?.tripwire?.record.save?.down || magic?.zombie?.record.save?.down?2:0) ||
         !anchor || (restoreDungeon? !hasKey && ((fromSanctum?!(anchor.cg>=58 && anchor.cg<=68):fromSign?![50,52].includes(anchor.cg):anchor.cg!==30) || (fromSanctum || fromSubterrane?anchor.mq!==82:fromCavern?anchor.mq!==(fromTripwire?82:76):!(anchor.mq===52 || fromHall && anchor.mq===72))):
+          fromPit?(![29,30].includes(anchor.cg) || anchor.mq!==28 || anchor.open):
           !restore && (anchor.cg!==(fromPrison?20:19) || anchor.mq!==10 || anchor.open)) ||
         !anchor.menus.includes(1004) || anchor.menus.includes(1009))
       throw Error('invalid passage checkpoint '+JSON.stringify({n,start,polls,anchor}));

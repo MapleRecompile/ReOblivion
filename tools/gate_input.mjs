@@ -42,12 +42,12 @@ export function checkRetreat(stages,party,back) {
 
 // Follow the route from the initial quest prompt to the cell gate.
 // Watch the other prisoner and the tutorial quest separately from MQ01.
-export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,fromPrison=false,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,fromSanctum=false,fromSewer=false,trapState,chestState,detour,cavern,sneak,magic}={}) {
+export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,passage=false,walk,gearCheck,breach,fromPrison=false,fromPit=false,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,fromSanctum=false,fromSewer=false,trapState,chestState,detour,cavern,sneak,magic}={}) {
   const fromExterior=detour?.fromExterior;
   if (fromExterior && (passage || dialogue || restoreDungeon)) throw Error('incompatible exterior checkpoint');
   const resumed=fromExterior || passage && !dialogue;
   const checkpoint=passage?passageCheckpoint(resumed,!!walk?.route.follow,!!walk?.loot,!!walk?.gear,gearCheck?.record,!!breach,
-    !!breach?.shaman,{dungeon:breach?.dungeon?.record,fromPrison,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,detour,cavern,sneak,magic}):null;
+    !!breach?.shaman,{dungeon:breach?.dungeon?.record,fromPrison,fromPit,restoreDungeon,fromHall,fromCavern,fromTripwire,fromSubterrane,fromSign,fromSanctum,detour,cavern,sneak,magic}):null;
   retreat ||= !!dialogue;
   escort ||= retreat || passage;
   let end=passage?9000:dialogue?8000:retreat?1900:escort?1250:310;

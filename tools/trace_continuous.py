@@ -7,6 +7,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from tools.analyze.pe import ROOT, REPORT, require
+from tools.trace_gear_restore import (breach_summary,dungeon_demand,dungeon_summary,message_effects,
+                                      shaman_summary,thief_summary)
 from tools.trace_passage import (capture_unmapped,combat_summary,gear_audio,gear_summary,loot_summary,
                                  number,page_demand,phase,pit_summary,slots)
 
@@ -26,19 +28,44 @@ def handoff(b):
             all(r['cg']==20 and r['mq']==10 and not r['open'] and 1004 in r['menus']
                 for r in (previous,current)),'invalid prison handoff')
     origin=b['quest']['controlsAt']+start
-    require(b['sceneSwaps']==origin+3150 and pit['frames'][-1]['n']==3150 and
+    end=origin+3150
+    if 'wall' in chain:
+        wall=chain['wall']
+        previous,current=pit['frames'][-1],wall['frames'][0]
+        require(not wall['resumed'] and not wall['polls'] and chain['wallAt']==start+3151 and
+                current['n']==wall['start']==0 and wall['frames'][-1]['n']==2100 and
+                previous['ms']<current['ms'] and math.dist(previous['player'],current['player'])<2 and
+                all(r['cg'] in (29,30) and r['mq']==28 and not r['open'] and 1004 in r['menus']
+                    for r in (previous,current)),'invalid equipment handoff')
+        end+=2101
+    require(b['sceneSwaps']==end and pit['frames'][-1]['n']==3150 and
             all(row['frame']==i for i,row in enumerate(b['player'],86)) and
             b['player'][-1]['frame']==b['sceneSwaps'],'missing continuous player frames')
     return origin
 
 
-def verify(trace):
+def wall_report(b):
+    wall=b['continuous']['wall']
+    gate=b['playerResult']['gate']['wall']
+    segment=dict(b,passage=wall,playerResult={'gate':gate})
+    thief=thief_summary(segment)
+    shaman=shaman_summary(segment,thief)
+    arrival=dungeon_summary(segment,shaman)
+    arrival['effects']=message_effects(gate['audio'],arrival)
+    arrival['firstUsePages']=dungeon_demand(segment,arrival)
+    return dict(wallOrigin=b['quest']['controlsAt']+b['continuous']['wallAt'],
+                breach=breach_summary(segment),thief=thief,shaman=shaman,dungeon=arrival,
+                wallDemand=page_demand(segment))
+
+
+def verify(trace,dungeon=False):
     b=trace['build']
     require(trace['stop']['reason']=='player route collected','continuous route stopped')
     origin=handoff(b)
     gate=b['playerResult']['gate']
     first=gate['prison']
     chain=b['continuous']
+    require(('wall' in chain)==dungeon,'wrong continuous destination')
     stages=[s['cg'] for s in first['stages'] if s['cg']>=19]
     require(stages==[19,20] and len(first['dialogue']['replies'])==4 and
             first['forwardPolls']==125,'missing prison progression')
@@ -61,19 +88,26 @@ def verify(trace):
             walk['turn']<walk['down']<walk['up']==walk['reached'][-1]['n'] and walk['polls']>0,
             'missing tunnel, ambush or sound')
     gear=gear_summary(segment)
-    return dict(mode='Node, New Game without Continue, simulated display, 1.0.228',wasmSha256=b['wasmSha256'],
+    result=dict(mode='Node, New Game without Continue, simulated display, 1.0.228',wasmSha256=b['wasmSha256'],
                 prisonStages=first['stages'],dialogue=first['dialogue']['replies'],
                 controlsAt=b['quest']['controlsAt'],quickBytes=sizes[True],revisions=b['saveProbe']['after'],
-                pitOrigin=origin,pitPhase=report,logicalDemand=page_demand(segment),pit=pit_summary(segment),
+                pitOrigin=origin,pitPhase=report,pit=pit_summary(segment),
                 combat=combat_summary(segment),loot=loot_summary(segment),gear=gear,gearAudio=gear_audio(segment,gear))
+    if dungeon:
+        result.update(wall_report(b))
+    else:
+        result['logicalDemand']=page_demand(segment)
+    return result
 
 
-def run(report=False):
+def run(report=False,dungeon=False):
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage','--walk-passage',
          '--follow-ambush','--pit-combat','--pit-loot','--pit-gear','--continuous-gear']
+    if dungeon:
+        cmd.extend(['--walk-breach','--take-thief','--search-shaman','--enter-dungeon'])
     with TemporaryDirectory(prefix='reoblivion-continuous-') as work:
         result=subprocess.run(cmd,cwd=ROOT,env=dict(os.environ,REOBLIVION_SAVE_PROBE=work),
                               stdout=subprocess.PIPE,timeout=1800)
@@ -81,14 +115,16 @@ def run(report=False):
     capture_unmapped(trace,False,REPORT if report else None)
     require(trace['stop']['reason']=='player route collected',str(trace['stop'])[:500])
     result.check_returncode()
-    return verify(trace)
+    return verify(trace,dungeon)
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report',action='store_true')
+    parser.add_argument('--enter-dungeon',action='store_true',help='cross the wall, take the key and enter the next cell')
     args=parser.parse_args()
-    result=run(args.report)
+    result=run(args.report,args.enter_dungeon)
     if args.report:
-        (REPORT/'passage-continuous-gear-local.json').write_text(json.dumps(result,indent=2)+'\n')
+        name='dungeon' if args.enter_dungeon else 'gear'
+        (REPORT/f'passage-continuous-{name}-local.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result))
