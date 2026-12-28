@@ -10,7 +10,7 @@
 
 可选[平衡档试玩](http://127.0.0.1:8937/#balanced)或[平衡档 Mod 管理器](http://127.0.0.1:8937/?mods=1#balanced)，每秒最多按 2 MiB 的速率发起原版资源页请求。另有 `#economy` 和 `#fast`。[各档范围与测试](docs/play-pacing.md)列出缓存命中和带宽的区别。切换档位请关闭旧游戏再打开相应链接。
 
-也可试用[独立资源读取 Worker](http://127.0.0.1:8937/#io)或[同时限速](http://127.0.0.1:8937/#balanced-io)。[三页试验](http://127.0.0.1:8937/#balanced-io3)允许并行请求同一读取范围的页面，同样使用平衡档。参见[流量与帧率对照](docs/page-worker.md)。
+也可试用[独立资源读取 Worker](http://127.0.0.1:8937/#io)或[同时限速](http://127.0.0.1:8937/#balanced-io)。[三页试验](http://127.0.0.1:8937/#balanced-io3)允许并行请求同一读取范围的页面，同样使用平衡档。另可选择[空闲后加速](http://127.0.0.1:8937/#balanced-recovery-io3)，使用原有 2 MiB/s 游戏资源预算。更改地址后刷新生效。参见[流量与帧率对照](docs/page-worker.md)和[90 秒 Chrome 记录](docs/page-recovery.md)。
 
 已有优化版分派构建时，可[启动独立试玩端口](docs/walk-chrome.md#本机并排试玩)，在单独的浏览器存档中试用它。
 
@@ -28,6 +28,7 @@
 
 - Node 脚本已在同一实例从新游戏连续走到[装备钢短剑](docs/saves.md#从新游戏连续走到装备钢短剑)、[穿过破墙并使用钥匙进入下一处地下区域](docs/saves.md#从装备界面继续过第一扇加载门)，并在 723 区构建上[通过施法、僵尸战和下层大厅的西侧楼梯](docs/saves.md#连续到达地下大厅)，共 14,584 次场景提交。浏览器出口回放使用独立的闸门快存，整段教学关至室外的无读档路线尚未验收。
 - [Chrome 三次冷暖对照](docs/browser-assets.md)、[十次进出与半小时室外转向](docs/saves.md#b4-室外持续运行)已有本机回放记录。半小时复测为 17.33 FPS，音乐调度未欠载，实际输出为静音。另有[资源页限速与 HTTP 缓存测试](docs/play-pacing.md)和[服务端共享预算](docs/play-wasm-stream.md)。
+- [按线程计时的 Chrome 记录](docs/guest-workers.md#chrome-按线程交接计时)覆盖出门、重启和室外转向。60 秒转向中 Main 平均占用 39.02 ms/帧。额外两个游戏线程合计占用 13.4 ms，直接迁移它们对这段路线帮助有限。已启用的 [BC 纹理解码优化](docs/bc-decode.md)主要针对加载阶段。
 - [723 区分派实验](docs/walk-chrome.md#723-个静态热区)中，Chrome 室外移动冷、暖两组分别测得 21.55、21.97 FPS，每组 44 个间隔。另有[资源 Worker](docs/page-worker.md)、[客体线程分析](docs/guest-workers.md)、[WebGPU 批处理](docs/host-performance.md)和[宿主边界开销](docs/host-boundary.md)分别记录测量范围与限制。所有室外浏览器数据来自 640×480，距离目标配置的稳定 60 FPS 仍有差距。
 
 ## 当前可重复的启动检查点
