@@ -384,7 +384,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     }
     if (row.error) return {pending:'WebGPU program: '+row.error};
     if (!row.pipeline) return {pending:'io',ready:row.ready};
-    const [,,width,height]=viewport;
+    const [x,y,width,height,z0,z1]=viewport;
     const rtv=color?renderView(color):target.rtv;
     const dsv=depth?target.dsv:null;
     if (open && (open.rtv!==rtv || open.dsv!==dsv)) flush();
@@ -421,11 +421,18 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
         depthStencilAttachment:!depth?undefined:{view:dsv,depthLoadOp:'load',depthStoreOp:'store',
           stencilLoadOp:'load',stencilStoreOp:'store'}
       });
-      open={enc,pass,rtv,dsv,scissor:false};
+      open={enc,pass,rtv,dsv,scissor:false,pipeline:null,
+        vertex:null,offset:-1,index:null,indexSize:0,
+        x:-1,y:-1,width:0,height:0,z0:0,z1:1};
       if (color) used.add(color.texture);
     }
     const {pass}=open;
-    pass.setPipeline(row.pipeline);
+    // Pipeline, buffers and viewport persist for the lifetime of this pass.
+    // Dynamic uniforms still get their own offsets on every draw.
+    if (open.pipeline!==row.pipeline) {
+      pass.setPipeline(row.pipeline);
+      open.pipeline=row.pipeline;
+    }
     if (s) pass.setStencilReference(s.reference);
     if (batch) {
       used.add(packet.vertices.buffer);
@@ -433,12 +440,25 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
       for (const {image} of packet.images) if (image) used.add(image.texture);
       pass.setBindGroup(0,row.group,offsets,0,2);
     } else pass.setBindGroup(0,row.group);
-    pass.setViewport(...viewport);
+    if (open.x!==x || open.y!==y || open.width!==width || open.height!==height ||
+        open.z0!==z0 || open.z1!==z1) {
+      pass.setViewport(x,y,width,height,z0,z1);
+      open.x=x; open.y=y; open.width=width; open.height=height;
+      open.z0=z0; open.z1=z1;
+    }
     if (packet.scissor) pass.setScissorRect(...packet.scissor);
     else if (open.scissor) pass.setScissorRect(0,0,color?.width??target.width,color?.height??target.height);
     open.scissor=!!packet.scissor;
-    pass.setVertexBuffer(0,packet.vertices.buffer,packet.offset);
-    pass.setIndexBuffer(packet.indices.buffer,indexSize===2?'uint16':'uint32');
+    if (open.vertex!==packet.vertices.buffer || open.offset!==packet.offset) {
+      pass.setVertexBuffer(0,packet.vertices.buffer,packet.offset);
+      open.vertex=packet.vertices.buffer;
+      open.offset=packet.offset;
+    }
+    if (open.index!==packet.indices.buffer || open.indexSize!==indexSize) {
+      pass.setIndexBuffer(packet.indices.buffer,indexSize===2?'uint16':'uint32');
+      open.index=packet.indices.buffer;
+      open.indexSize=indexSize;
+    }
     pass.drawIndexed(strip?packet.primitives+2:packet.primitives*3,1,packet.start,packet.base);
     if (!batch) flush();
     stats.draws++;

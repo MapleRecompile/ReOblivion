@@ -12,11 +12,12 @@ function setup(t,options) {
   const writes=[],groups=[],textures=[],pipelines=[],passes=[];
   const commands=[],scissors=[],dynamic=[],bound=[];
   const references=[],samplerOptions=[];
-  const pass={setStencilReference(value){references.push(value);},setPipeline(){},setBindGroup(i,g,offsets,start,count){
+  const bindings={pipelines:[],vertices:[],indices:[],viewports:[]};
+  const pass={setStencilReference(value){references.push(value);},setPipeline(p){bindings.pipelines.push(p);},setBindGroup(i,g,offsets,start,count){
     bound.push(g.id);
     if (offsets) dynamic.push([...offsets.slice(start,start+count)]);
-  },setViewport(){},setScissorRect(...region){scissors.push(region);},setVertexBuffer(){},
-    setIndexBuffer(){},drawIndexed(){},end(){}};
+  },setViewport(...args){bindings.viewports.push(args);},setScissorRect(...region){scissors.push(region);},setVertexBuffer(...args){bindings.vertices.push(args);},
+    setIndexBuffer(...args){bindings.indices.push(args);},drawIndexed(){},end(){}};
   const device={
     createBuffer:()=>({destroy(){}}),
     createTexture(desc) {
@@ -66,7 +67,7 @@ function setup(t,options) {
     }
     assert.equal(status,0);
   }
-  return {draw,renderer,packet,references,samplerOptions,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
+  return {draw,renderer,packet,bindings,references,samplerOptions,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
 }
 
 test('an unbound programmable cube provides six opaque black faces and is released',async t=>{
@@ -342,5 +343,50 @@ test('sampler keys separate both address axes and all three filters, with mip ra
     }
   assert.equal(samplerOptions.length,3*3*2*2*2);
   assert.equal(groups.length,3*3*2*2*3);
+  renderer.close();
+});
+
+test('encoder state changes only when a binding changes and starts fresh on the next pass',async t=>{
+  const {draw,renderer,packet,bindings,dynamic}=setup(t,{batch:true});
+  const {vertices,indices,pipelines,viewports}=bindings;
+  const v0={id:1},v1={id:2},i0={id:3},i1={id:4};
+  packet.vertices.buffer=v0;
+  packet.indices.buffer=i0;
+  await draw();
+  await draw();
+  assert.deepEqual(viewports,[packet.viewport]);
+  const changes=[10,12,320,240,0.25,0.75];
+  for (let i=0;i<6;i++) {
+    packet.viewport[i]=changes[i];
+    await draw();
+    assert.deepEqual(viewports.at(-1),packet.viewport);
+  }
+  packet.viewport=changes.slice();
+  await draw();
+  assert.equal(viewports.length,7);
+  assert.deepEqual(vertices,[[0,v0,0]]);
+  assert.deepEqual(indices,[[i0,'uint16']]);
+  assert.equal(pipelines.length,1);
+  packet.offset=48;
+  await draw();
+  packet.vertices.buffer=v1;
+  packet.indices.buffer=i1;
+  await draw();
+  packet.indexSize=4;
+  await draw();
+  await draw();
+  assert.equal(pipelines.length,2);
+  assert.notEqual(pipelines[0],pipelines[1]);
+  assert.deepEqual(vertices,[[0,v0,0],[0,v0,48],[0,v1,48]]);
+  assert.deepEqual(indices,[[i0,'uint16'],[i1,'uint16'],[i1,'uint32']]);
+  renderer.flush();
+  await draw();
+  assert.equal(pipelines.length,3);
+  assert.equal(pipelines[1],pipelines[2]);
+  assert.equal(vertices.length,4);
+  assert.equal(indices.length,4);
+  assert.equal(viewports.length,8);
+  assert.equal(dynamic.length,14);
+  assert.equal(renderer.stats().draws,14);
   renderer.close();
 });
