@@ -505,3 +505,73 @@ test('evicting the oldest of 257 pipelines preserves a later collision in the sa
   assert.equal(pipelines.length,259);
   renderer.close();
 });
+
+test('recent pipeline lookup distinguishes individual descriptor changes and restores earlier rows',async t=>{
+  const {renderer,packet,draw,bindings,pipelines}=setup(t,{batch:true});
+  async function verify(obj,changes) {
+    await draw();
+    const first=bindings.pipelines.at(-1);
+    for (const [key,value] of Object.entries(changes)) {
+      const before=pipelines.length,original=obj[key];
+      obj[key]=value;
+      await draw();
+      assert.equal(pipelines.length,before+1,key);
+      assert.notEqual(bindings.pipelines.at(-1),first,key);
+      await draw();
+      assert.equal(pipelines.length,before+1,key);
+      obj[key]=original;
+      await draw();
+      assert.equal(bindings.pipelines.at(-1),first,key);
+      assert.equal(pipelines.length,before+1,key);
+    }
+  }
+  await verify(packet,{vs:{...packet.vs},ps:{...packet.ps},elements:packet.elements.slice(),
+    stride:16,indexSize:4,cull:3,mask:15,compare:5,write:false,depth:false,strip:false,
+    color:{texture:{format:'rgba8unorm',createView:()=>({})},width:640,height:480,mip:0}});
+  packet.blend={src:5,dst:6};
+  await verify(packet.blend,{src:3,dst:2});
+  packet.stencil={fail:1,depthFail:1,pass:1,compare:3,reference:0,readMask:255,writeMask:255};
+  await verify(packet.stencil,{fail:2,depthFail:2,pass:2,compare:4,readMask:1,writeMask:1});
+  renderer.close();
+});
+
+test('recent pipelines cannot hide an unavailable alpha, bias or cube specialization',async t=>{
+  const {renderer,packet,draw,pipelines}=setup(t,{batch:true});
+  await draw();
+  for (const [key,value] of [['alphaTest',{func:3,reference:42}],['lodBias',true],['cubeMask',1]]) {
+    packet[key]=value;
+    const translator={specializeShader(){throw Error('unavailable '+key);}};
+    const result=renderer.draw({},translator,packet);
+    assert.deepEqual(result,{pending:'WebGPU program: Error: unavailable '+key});
+    delete packet[key];
+    await draw();
+    assert.equal(pipelines.length,1);
+  }
+  renderer.close();
+});
+
+test('pipeline retries share only matching pending work and preserve link failures',async t=>{
+  const {renderer,packet,draw,pipelines}=setup(t,{batch:true});
+  const target={rtv:{},dsv:{}},translator={linkShaderSemantics:()=>({ok:true})};
+  const attempt=()=>renderer.draw(target,translator,packet);
+  const first=attempt();
+  assert.equal(first.pending,'io');
+  assert.equal(attempt().ready,first.ready);
+  packet.write=false;
+  const second=attempt();
+  assert.equal(second.pending,'io');
+  assert.notEqual(first.ready,second.ready);
+  packet.write=true;
+  assert.equal(attempt().ready,first.ready);
+  await Promise.all([first.ready,second.ready]);
+  await draw();
+  packet.indexSize=3;
+  const invalid=attempt();
+  assert.equal(invalid.pending,'io');
+  await invalid.ready;
+  assert.match(attempt().pending,/unsupported strip state/);
+  packet.indexSize=2;
+  await draw();
+  assert.equal(pipelines.length,2);
+  renderer.close();
+});

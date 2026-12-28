@@ -245,18 +245,19 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   // This index only selects a bucket. Every field must match, including
   // flags and the color format, even when two descriptors collide.
   const buckets=new Array(512);
-  function pipelineBucket(fields) {
-    let n=0;
-    for (let i=0;i<fields.length;i++) {
-      const x=fields[i];
-      if (typeof x==='number') n=(31*n+x)|0;
-    }
-    return n&511;
+  let recent;
+  function pipelineBucket(k) {
+    // Mix stable numeric fields only. Format and flags may share a bucket.
+    return (k.vertex*31+k.pixel*61+k.decl*127+k.stride*19+k.indexSize+
+      k.cull*17+k.mask+k.compare*29+k.cube*47+(k.src??0)*13+(k.dst??0)*37)&511;
   }
   function matches(a,b) {
-    if (a.length!==b.length) return false;
-    for (let i=0;i<a.length;i++) if (a[i]!==b[i]) return false;
-    return true;
+    return a.vertex===b.vertex && a.pixel===b.pixel && a.decl===b.decl && a.stride===b.stride &&
+      a.format===b.format && a.indexSize===b.indexSize && a.cull===b.cull && a.mask===b.mask &&
+      a.compare===b.compare && a.write===b.write && a.depth===b.depth && a.strip===b.strip &&
+      a.alpha===b.alpha && a.bias===b.bias && a.cube===b.cube && a.src===b.src &&
+      a.dst===b.dst && a.stencil===b.stencil && a.fail===b.fail && a.depthFail===b.depthFail &&
+      a.pass===b.pass && a.stencilCompare===b.stencilCompare && a.readMask===b.readMask && a.writeMask===b.writeMask;
   }
   const usage=GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST;
   const arena=batch?device.createBuffer({size:capacity,usage}):null;
@@ -390,14 +391,22 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     const format=color?.texture.format??'bgra8unorm';
     const {alphaTest,strip=true,blend,depth=true}=packet;
     const s=packet.stencil;
-    const fields=[id(vs),id(ps),id(elements),stride,format,indexSize,cull,mask,compare,write,
-      depth,strip,!!alphaTest,!!packet.lodBias,packet.cubeMask??0,blend?.src,blend?.dst];
-    // Only the reference is dynamic. The masks and both faces belong to the pipeline.
-    if (s) fields.push(s.fail,s.depthFail,s.pass,s.compare,s.readMask,s.writeMask);
-    const slot=pipelineBucket(fields),bucket=buckets[slot]??=[];
-    let row;
-    for (let i=0;i<bucket.length;i++) {
-      if (matches(bucket[i].fields,fields)) { row=bucket[i]; break; }
+    // Snapshot mutable blend and stencil data by value. Only the stencil
+    // reference is dynamic and is applied separately inside the pass.
+    const fields={vertex:id(vs),pixel:id(ps),decl:id(elements),stride,
+      format,indexSize,cull,mask,
+      compare,write,depth,strip,
+      alpha:!!alphaTest,bias:!!packet.lodBias,cube:packet.cubeMask??0,src:blend?.src,
+      dst:blend?.dst,stencil:!!s,fail:s?.fail,depthFail:s?.depthFail,
+      pass:s?.pass,stencilCompare:s?.compare,readMask:s?.readMask,writeMask:s?.writeMask};
+    let row=recent,slot,bucket;
+    if (!row || !matches(row.fields,fields)) {
+      slot=pipelineBucket(fields);
+      bucket=buckets[slot]??=[];
+      row=undefined;
+      for (let i=0;i<bucket.length;i++) {
+        if (matches(bucket[i].fields,fields)) { row=bucket[i]; break; }
+      }
     }
     if (!row) {
       try { row={slot,fields,pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask)}; }
@@ -420,6 +429,9 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
         pipelines.delete(first);
       }
     }
+    // An insertion always makes its own row recent, including while the
+    // pipeline is still linking. An older evicted row cannot remain here.
+    recent=row;
     if (row.error) return {pending:'WebGPU program: '+row.error};
     if (!row.pipeline) return {pending:'io',ready:row.ready};
     const [x,y,width,height,z0,z1]=viewport;
@@ -520,6 +532,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     black.clear();
     for (const buffer of new Set(uniforms)) buffer.destroy();
     pipelines.clear();
+    recent=undefined;
     buckets.fill(undefined);
     groups=new WeakMap();
   }};
