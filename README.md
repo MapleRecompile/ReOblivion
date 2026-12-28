@@ -22,6 +22,12 @@
 
 在已有本机构建的情况下，运行 `.venv/bin/python -m tools.analyze.aot_gaps --history-only` 快速核对历史停点。运行 `.venv/bin/python -m tools.analyze.aot_gaps --batch` 还会列出静态候选、假设补译后可能遇到的下一批地址和带调用点的未绑定导入。两种命令都支持 `--trace 目录` 合并本机记录。详见[批量扫描和结果判读](docs/aot-gaps.md)。
 
+## 室外性能与连续路线
+
+- [同一实例从新游戏到装备钢短剑](docs/saves.md#从新游戏连续走到装备钢短剑)已通过 Node 脚本验证。浏览器出口回放使用独立的闸门快存，整段教学关至室外的无读档路线尚未验收。
+- [Chrome 三次冷暖对照](docs/browser-assets.md)、[十次进出与半小时室外转向](docs/saves.md#b4-室外持续运行)已有本机回放记录。半小时复测为 17.33 FPS，音乐调度未欠载，实际输出为静音。另有[资源页限速与 HTTP 缓存测试](docs/play-pacing.md)和[服务端共享预算](docs/play-wasm-stream.md)。
+- [两轮 Wasm 分派实验](docs/walk-chrome.md)、[资源 Worker](docs/page-worker.md)、[客体线程分析](docs/guest-workers.md)、[WebGPU 批处理](docs/host-performance.md)和[宿主边界开销](docs/host-boundary.md)分别记录测量范围与限制。所有室外浏览器数据来自 640×480，距离目标配置的稳定 60 FPS 仍有差距。
+
 ## 当前可重复的启动检查点
 
 [Chrome 室外回放](docs/saves.md#chrome-从闸门快存到室外)已从独立的第 13 次快存通过主菜单 Continue 走出下水道，在 WebGPU 上核对室外画面、行走、自动档轮换和静音实时音频调度。640×480 行走段的 44 个提交间隔平均为 53.823 ms，约 18.58 FPS，仍未达到 60 FPS。
