@@ -54,3 +54,23 @@ ABBABAAB 顺序，A 栈合并，B 原组合版。四个 30 秒窗口各去掉 32
 | B | 1,668 | 34.685 | 37.3 | 44.4 | 10.23 | 858.7 |
 
 第 2,420 帧落在 B 侧，耗时 858.7 ms，59,290 次驱动进入，704 次绘制，零资源页传输。调度器累计等待 813.9 ms，`0x6cbf07` 的 DrawIndexedPrimitive 有四次分别为 433.4、124.6、125.6、125.9 ms 的等待。尚未验证是哪个具体 GPU 资源或管线变体。第 2,996 帧落在 A 侧，耗时 353.6 ms，333,675 次驱动进入，791 次绘制，异步等待为零。两组异常来源不同，不能用平均值差断言栈合并消除了卡顿。两轮共八段的组差中位数一致倾向 A，反序 P99 仍比 B 多 2.5 ms。
+
+## 独立版 WebGPU 验证
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.draw_waits --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --output build/stack-links.json
+```
+
+[独立实测](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-d8300c31d256-wakes-pages-links-poll-local.json)使用 1.0.228、Chrome 159 WebGPU、640×480、原始 Wasm、未模拟限速的本机分页。出门、自动存档、重启读档和 24 次移动轮询通过。转镜持续 120.068 秒，共 3,596 个间隔，平均 33.389 ms，合 29.95 FPS。14 帧超过 50 ms，1 帧超过 100 ms，全部间隔超过 16.67 ms。两次启动音乐缓冲欠载均为零，静音未试听。
+
+| 秒 | FPS | 段内最差 10 秒 FPS | P99 ms | 1% low FPS |
+|---|---:|---:|---:|---:|
+| 0–30 | 29.85 | 29.6 | 46.3 | 19.55 |
+| 30–60 | 30.06 | 29.9 | 45.3 | 18.12 |
+| 60–90 | 30.15 | 29.9 | 44.5 | 19.99 |
+| 90–120 | 29.74 | 28.9 | 43.5 | 12.37 |
+
+[临时管线探针](../tools/perf/draw_waits.py)只在转镜阶段记录未就绪的固定和可编程管线 Promise，同一 Promise 重试不重复计时。测量开始于首次发现尚未就绪，结束于 Promise 完成，包含 JS 调度延迟。该次仅第 45 帧有一条可编程管线记录，耗时 6.8 ms，无记录溢出或遗留。未复现反序测试中的长绘制等待，仍不能回推当时原因。第 3,109 帧用时 318.2 ms，主动让出 0.2 ms，没有异步等待或页传输。
+
+正反序八个窗口的组差中位数均改善，独立版通过同一路线，分块压缩传输量也略有降低。作为本机交互首选，保留旧版回退。反序 P99 有回退，尚未通过 1080p 或全程 60 FPS 验收。该版本未包含[长帧扩区试验](spike-cpu.md)。
