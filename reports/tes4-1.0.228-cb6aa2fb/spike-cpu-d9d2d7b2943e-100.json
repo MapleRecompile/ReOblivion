@@ -1,0 +1,752 @@
+{
+  "wasm": "d9d2d7b2943e4499a8738f9b300d5e2d4d5c7cd09c4c0f67490150faf8a2210f",
+  "browser": "HeadlessChrome/159.0.0.0",
+  "movement": {
+    "down": 109,
+    "up": 133,
+    "polls": 24,
+    "end": 153,
+    "forward": 85.864,
+    "drift": 9.463,
+    "positions": [
+      [
+        47073.246,
+        82958.094,
+        294.538
+      ],
+      [
+        47133.957,
+        83018.812,
+        275.368
+      ],
+      [
+        47140.598,
+        83025.555,
+        262.128
+      ]
+    ]
+  },
+  "musicUnderruns": 0,
+  "spike": {
+    "first": 2754,
+    "begin": 91029.5,
+    "armed": 91201.80000001192,
+    "leading": [
+      91201.90000000596,
+      91211.90000000596
+    ],
+    "last": 3453,
+    "end": 117006.5,
+    "trailing": [
+      117006.59999999404,
+      117016.59999999404
+    ],
+    "closed": 117065.59999999404
+  },
+  "interval": 100,
+  "originBoundsMs": [
+    91028.58000000595,
+    91030.71000000596
+  ],
+  "profileUs": 25987058,
+  "peak": {
+    "frame": 3097,
+    "ms": 380.2999999821186,
+    "draws": 706,
+    "endMs": 104003.5,
+    "count": 362145,
+    "dropped": 0,
+    "top": [
+      {
+        "site": 4198416,
+        "symbol": "kernel32.dll!EnterCriticalSection",
+        "hits": 143330
+      },
+      {
+        "site": 4198432,
+        "symbol": "kernel32.dll!LeaveCriticalSection",
+        "hits": 143330
+      },
+      {
+        "site": 4532640,
+        "symbol": "kernel32.dll!GetCurrentThreadId",
+        "hits": 11554
+      },
+      {
+        "site": 9651289,
+        "symbol": "kernel32.dll!InterlockedIncrement",
+        "hits": 6885
+      },
+      {
+        "site": 9651248,
+        "symbol": "kernel32.dll!InterlockedDecrement",
+        "hits": 6549
+      },
+      {
+        "site": 9648836,
+        "symbol": "@com!IDirect3DDevice9#94.SetVertexShaderConstantF",
+        "hits": 3644
+      },
+      {
+        "site": 7095310,
+        "symbol": "kernel32.dll!InterlockedIncrement",
+        "hits": 2328
+      },
+      {
+        "site": 4214906,
+        "symbol": "kernel32.dll!InterlockedIncrement",
+        "hits": 2029
+      },
+      {
+        "site": 7281195,
+        "symbol": "kernel32.dll!EnterCriticalSection",
+        "hits": 1962
+      },
+      {
+        "site": 7281215,
+        "symbol": "kernel32.dll!GetCurrentThreadId",
+        "hits": 1962
+      },
+      {
+        "site": 7281256,
+        "symbol": "kernel32.dll!LeaveCriticalSection",
+        "hits": 1960
+      },
+      {
+        "site": 9648888,
+        "symbol": "@com!IDirect3DDevice9#109.SetPixelShaderConstantF",
+        "hits": 1927
+      },
+      {
+        "site": 9863224,
+        "symbol": "kernel32.dll!GetLastError",
+        "hits": 1575
+      },
+      {
+        "site": 9863232,
+        "symbol": "kernel32.dll!TlsGetValue",
+        "hits": 1575
+      },
+      {
+        "site": 9863325,
+        "symbol": "kernel32.dll!SetLastError",
+        "hits": 1575
+      },
+      {
+        "site": 7207688,
+        "symbol": "kernel32.dll!EnterCriticalSection",
+        "hits": 1518
+      },
+      {
+        "site": 7207708,
+        "symbol": "kernel32.dll!GetCurrentThreadId",
+        "hits": 1518
+      },
+      {
+        "site": 7207786,
+        "symbol": "kernel32.dll!LeaveCriticalSection",
+        "hits": 1518
+      },
+      {
+        "site": 9915466,
+        "symbol": "d3dx9_27.dll!D3DXMatrixMultiply",
+        "hits": 1166
+      },
+      {
+        "site": 9147943,
+        "symbol": "kernel32.dll!InterlockedDecrement",
+        "hits": 1069
+      }
+    ],
+    "enterReturns": [
+      [
+        4312462,
+        80220
+      ],
+      [
+        4201063,
+        15647
+      ],
+      [
+        4201745,
+        14416
+      ],
+      [
+        4318674,
+        13483
+      ],
+      [
+        4311923,
+        13065
+      ],
+      [
+        4318483,
+        3632
+      ],
+      [
+        4782588,
+        1004
+      ],
+      [
+        4782746,
+        1004
+      ],
+      [
+        4311986,
+        319
+      ],
+      [
+        4324560,
+        101
+      ],
+      [
+        4312631,
+        101
+      ],
+      [
+        5136861,
+        97
+      ],
+      [
+        6725533,
+        94
+      ],
+      [
+        5136653,
+        63
+      ],
+      [
+        4312836,
+        50
+      ],
+      [
+        4353273,
+        25
+      ],
+      [
+        4815658,
+        6
+      ],
+      [
+        5545917,
+        2
+      ],
+      [
+        4312180,
+        1
+      ]
+    ]
+  },
+  "demand": [
+    3097,
+    380300,
+    0,
+    300,
+    0,
+    0,
+    0,
+    0
+  ],
+  "before": {
+    "startUs": 11595620,
+    "endUs": 12495620,
+    "samples": 5653,
+    "hits": {
+      "zone": 2512,
+      "js": 1375,
+      "router": 708,
+      "engine": 431,
+      "unit": 211,
+      "fn": 387,
+      "gc": 12,
+      "wasm": 17
+    },
+    "top": [
+      [
+        "router",
+        "run",
+        628
+      ],
+      [
+        "engine",
+        "engine",
+        431
+      ],
+      [
+        "js",
+        "startup.mjs",
+        286
+      ],
+      [
+        "js",
+        "programmable.mjs",
+        199
+      ],
+      [
+        "js",
+        "runtime.mjs",
+        122
+      ],
+      [
+        "js",
+        "exterior_soak.mjs",
+        120
+      ],
+      [
+        "js",
+        "menu_input.mjs",
+        111
+      ],
+      [
+        "zone",
+        "006dfe00",
+        84
+      ],
+      [
+        "router",
+        "dispatch",
+        80
+      ],
+      [
+        "js",
+        "d3d_device.mjs",
+        77
+      ],
+      [
+        "zone",
+        "00933a00",
+        76
+      ],
+      [
+        "zone",
+        "00934400",
+        72
+      ],
+      [
+        "js",
+        "d3d_draw.mjs",
+        72
+      ],
+      [
+        "zone",
+        "006d8000",
+        68
+      ],
+      [
+        "zone",
+        "0041cc00",
+        67
+      ],
+      [
+        "zone",
+        "00717000",
+        65
+      ],
+      [
+        "js",
+        "d3d_state.mjs",
+        62
+      ],
+      [
+        "js",
+        "scheduler.mjs",
+        56
+      ],
+      [
+        "js",
+        "locals.mjs",
+        47
+      ],
+      [
+        "zone",
+        "00708800",
+        41
+      ],
+      [
+        "zone",
+        "0086cc00",
+        39
+      ],
+      [
+        "zone",
+        "006c4400",
+        39
+      ],
+      [
+        "js",
+        "critical.mjs",
+        37
+      ],
+      [
+        "zone",
+        "006d6400",
+        35
+      ],
+      [
+        "zone",
+        "006dfa00",
+        35
+      ],
+      [
+        "zone",
+        "006f1a00",
+        33
+      ],
+      [
+        "zone",
+        "00749c00",
+        33
+      ],
+      [
+        "zone",
+        "006df000",
+        32
+      ],
+      [
+        "zone",
+        "006cbe00",
+        31
+      ],
+      [
+        "js",
+        "d3dx_math.mjs",
+        29
+      ]
+    ]
+  },
+  "during": {
+    "startUs": 12595620,
+    "endUs": 12971790,
+    "samples": 2410,
+    "hits": {
+      "zone": 640,
+      "fn": 329,
+      "unit": 476,
+      "router": 721,
+      "js": 208,
+      "engine": 34,
+      "wasm": 1,
+      "idle": 1
+    },
+    "top": [
+      [
+        "router",
+        "run",
+        434
+      ],
+      [
+        "router",
+        "dispatch",
+        287
+      ],
+      [
+        "zone",
+        "0041cc00",
+        172
+      ],
+      [
+        "zone",
+        "00968200",
+        114
+      ],
+      [
+        "unit",
+        "00665072",
+        75
+      ],
+      [
+        "js",
+        "startup.mjs",
+        67
+      ],
+      [
+        "unit",
+        "0066a6df",
+        61
+      ],
+      [
+        "zone",
+        "00961600",
+        45
+      ],
+      [
+        "unit",
+        "00630000",
+        39
+      ],
+      [
+        "engine",
+        "engine",
+        34
+      ],
+      [
+        "js",
+        "exterior_soak.mjs",
+        31
+      ],
+      [
+        "unit",
+        "00480002",
+        27
+      ],
+      [
+        "js",
+        "menu_input.mjs",
+        26
+      ],
+      [
+        "js",
+        "runtime.mjs",
+        23
+      ],
+      [
+        "js",
+        "critical.mjs",
+        22
+      ],
+      [
+        "unit",
+        "004cb94b",
+        19
+      ],
+      [
+        "zone",
+        "006e0e00",
+        17
+      ],
+      [
+        "unit",
+        "00670004",
+        15
+      ],
+      [
+        "unit",
+        "004d0006",
+        15
+      ],
+      [
+        "unit",
+        "0041cf60",
+        15
+      ],
+      [
+        "unit",
+        "004dad3e",
+        15
+      ],
+      [
+        "unit",
+        "005d0250",
+        14
+      ],
+      [
+        "unit",
+        "004ae526",
+        13
+      ],
+      [
+        "unit",
+        "00460006",
+        13
+      ],
+      [
+        "zone",
+        "00961800",
+        13
+      ],
+      [
+        "js",
+        "scheduler.mjs",
+        13
+      ],
+      [
+        "unit",
+        "004a8409",
+        11
+      ],
+      [
+        "zone",
+        "00401a00",
+        9
+      ],
+      [
+        "unit",
+        "00556589",
+        9
+      ],
+      [
+        "unit",
+        "0047ce87",
+        9
+      ]
+    ]
+  },
+  "after": {
+    "startUs": 13071790,
+    "endUs": 13971790,
+    "samples": 5710,
+    "hits": {
+      "js": 1422,
+      "zone": 2534,
+      "engine": 413,
+      "router": 694,
+      "fn": 339,
+      "idle": 51,
+      "unit": 229,
+      "wasm": 20,
+      "gc": 8
+    },
+    "top": [
+      [
+        "router",
+        "run",
+        613
+      ],
+      [
+        "engine",
+        "engine",
+        413
+      ],
+      [
+        "js",
+        "startup.mjs",
+        303
+      ],
+      [
+        "js",
+        "programmable.mjs",
+        231
+      ],
+      [
+        "js",
+        "exterior_soak.mjs",
+        136
+      ],
+      [
+        "js",
+        "runtime.mjs",
+        119
+      ],
+      [
+        "zone",
+        "006dfe00",
+        96
+      ],
+      [
+        "zone",
+        "006d8000",
+        91
+      ],
+      [
+        "js",
+        "menu_input.mjs",
+        91
+      ],
+      [
+        "zone",
+        "00933a00",
+        90
+      ],
+      [
+        "zone",
+        "00717000",
+        85
+      ],
+      [
+        "router",
+        "dispatch",
+        81
+      ],
+      [
+        "js",
+        "d3d_draw.mjs",
+        79
+      ],
+      [
+        "zone",
+        "0041cc00",
+        66
+      ],
+      [
+        "js",
+        "d3d_device.mjs",
+        63
+      ],
+      [
+        "zone",
+        "00934400",
+        62
+      ],
+      [
+        "idle",
+        "idle",
+        51
+      ],
+      [
+        "js",
+        "scheduler.mjs",
+        49
+      ],
+      [
+        "js",
+        "critical.mjs",
+        47
+      ],
+      [
+        "zone",
+        "00708800",
+        46
+      ],
+      [
+        "js",
+        "d3dx_math.mjs",
+        45
+      ],
+      [
+        "js",
+        "locals.mjs",
+        44
+      ],
+      [
+        "js",
+        "d3d_state.mjs",
+        44
+      ],
+      [
+        "zone",
+        "0086cc00",
+        38
+      ],
+      [
+        "zone",
+        "006dfa00",
+        37
+      ],
+      [
+        "zone",
+        "00494200",
+        37
+      ],
+      [
+        "zone",
+        "006d6400",
+        33
+      ],
+      [
+        "zone",
+        "006c4400",
+        32
+      ],
+      [
+        "zone",
+        "006df000",
+        31
+      ],
+      [
+        "js",
+        "d3d_shader.mjs",
+        30
+      ]
+    ]
+  }
+}
