@@ -31,7 +31,7 @@ def table(pcs):
 '''
 
 
-def pair(source,dest,plan):
+def pair(source,dest,plan,single=False):
     m=snapshot(source)
     require(m['files']['driver.cpp']==plan['driver'] and m['files']['source-map.json']==plan['sourceMap']
             and 'run_prefix' not in m['exports'] and m.get('dispatch')=='pages-4k',
@@ -44,13 +44,15 @@ def pair(source,dest,plan):
     code=kernel(raw)
     old='|| dispatch(&cpu, target)'
     require(code.count(old)==raw.count('extern "C" {')==1,'unexpected run layout')
-    trial=code.replace('uint32_t run(', 'uint32_t run_prefix(').replace(old,'|| direct(&cpu,target) '+old)
-    driver=raw.replace('extern "C" {',table(pcs)+'extern "C" {').replace(code,code+trial)
+    trial=code.replace(old,'|| direct(&cpu,target) '+old)
+    if not single:
+        trial=code+trial.replace('uint32_t run(', 'uint32_t run_prefix(')
+        m['exports'].append('run_prefix')
+    driver=raw.replace('extern "C" {',table(pcs)+'extern "C" {').replace(code,trial)
     shutil.copytree(source,dest,copy_function=os.link,
                     ignore=lambda root,names: ['driver.cpp','manifest.json'] if Path(root)==source else [])
     with (dest/'driver.cpp').open('x') as f:
         f.write(driver)
-    m['exports'].append('run_prefix')
     m['files']['driver.cpp']=sha(dest/'driver.cpp')
     for name in ('cold_route.py','walk_cpu.py','paired_walk.py'):
         m['generator']['tools/perf/'+name]=sha(Path(__file__).with_name(name))
@@ -64,11 +66,12 @@ if __name__=='__main__':
     cli.add_argument('report',type=Path)
     cli.add_argument('output',type=Path)
     cli.add_argument('--cache',type=Path)
+    cli.add_argument('--single',action='store_true',help='build a normal run entry without the A/B wrapper')
     args=cli.parse_args()
     require(not args.output.exists() and not args.output.is_symlink() and
             not args.output.resolve().is_relative_to(args.source.resolve()),'provide fresh output')
     args.output.parent.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(dir=args.output.parent) as tmp:
         dest=Path(tmp)/'source'
-        pair(args.source,dest,json.loads(args.report.read_bytes()))
+        pair(args.source,dest,json.loads(args.report.read_bytes()),args.single)
         print(build(dest,args.output,1,args.cache)['wasm']['sha256'])

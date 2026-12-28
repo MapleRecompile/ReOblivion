@@ -134,3 +134,34 @@ P95 为 61.323 → 60.128 ms。入口 4316719 → 4318844，绘制 52137 → 521
 改善，平均节约 1.439 ms。保留首次交替组，均值 52.930 → 52.061 ms，
 但 P95 为 62.572 → 68.281 ms。两次 ABBA 的最长帧也均变慢。
 这些 Node 结果支持复核单入口的浏览器表现。均未达到 16.67 ms 预算。
+
+### 单入口 Chrome 复验
+
+[WebGPU 实绘记录](../reports/tes4-1.0.228-cb6aa2fb/walk-chrome-ee3becf895f5-local.json)
+使用冻结的 JS 模块组 228e39ea 和独立临时用户目录。候选 `ee3becf8` 的
+384 个对象中仅 driver.cpp.o 与 723 区原版不同。导出列表相同，未增加试验入口。
+通过 25 项 Python 检查、112 项 post-window 夹具和[上轮单入口差分](unit-table.md)
+的 11466 项路径、预算与 RET 比较。
+
+```sh
+trial=build/cold-single
+.venv/bin/python -m tools.perf.cold_route "$src" "$plan" "$trial" --single --cache build/obj-cache
+.venv/bin/python -m tools.perf.unit_chrome --baseline build/fps-wide/candidate --candidate "$trial" \
+  --from-wasm "$key" --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --output "$trial/chrome.json"
+```
+
+按启动顺序列出每次 44 个行走间隔，时间为 ms，P95 取升序第 42 个间隔。
+
+| 构建 | 缓存 | 平均 | FPS | P50 | P95 | 最长 | 可编程绘制 | 移动距离 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 6b26739e | 冷 | 44.655 | 22.39 | 44.6 | 51.5 | 55.6 | 30181 | 99.929 |
+| 6b26739e | 暖 | 45.811 | 21.83 | 44.7 | 52.4 | 81.2 | 29962 | 106.464 |
+| ee3becf8 | 冷 | 46.161 | 21.66 | 44.5 | 59.5 | 64.3 | 29976 | 107.817 |
+| ee3becf8 | 暖 | 46.052 | 21.71 | 44.0 | 54.2 | 73.8 | 30097 | 108.718 |
+
+四次均通过读档、场景、画面、24 次前进轮询和停步检查，音乐调度欠载为零。
+候选中位间隔分别短 0.1 和 0.7 ms，但平均间隔长 1.506 和 0.241 ms，
+P95 分别长 8.0 和 1.8 ms。两侧先后运行，另有 Node 路线负载，
+实际移动距离不同。176 个间隔均超过 16.67 ms。
+Chrome 没有复现 Node 的整段改善，保留原默认构建。

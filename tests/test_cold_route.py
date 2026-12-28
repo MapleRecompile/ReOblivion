@@ -6,7 +6,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.perf.cold_route import table, slot
+from tools.build_client import sha, snapshot
+from tools.perf.cold_route import pair, table, slot
 from tools.perf.walk_cpu import select
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -23,6 +24,35 @@ class ColdRoute(unittest.TestCase):
         choice=select([[p,0,5,0],[collision,0,4,6000]],set())
         self.assertEqual(choice['pcs'],[hex(p)])
         self.assertEqual(choice['heldHits'],0)
+
+    def test_standalone_and_paired(self):
+        with TemporaryDirectory() as tmp:
+            src=Path(tmp)/'src'
+            src.mkdir()
+            driver='''extern "C" {
+uint32_t run(uint32_t budget) {
+    return region(&cpu,target,budget,previous) || dispatch(&cpu, target);
+}
+}
+'''
+            (src/'driver.cpp').write_text(driver)
+            (src/'source-map.json').write_text('{\n"0x00001000":{"guestVA":"0x00401000","entry":"fn_00401000"}\n}\n')
+            m=dict(schema=1,profile='test',files={p.name:sha(p) for p in src.iterdir()},
+                   sources=['driver.cpp'],generator={},sceneRegions=['0x402000'],
+                   exports=['run'],dispatch='pages-4k')
+            (src/'manifest.json').write_text(json.dumps(m))
+            plan=dict(selection=dict(pcs=['0x401000']),driver=m['files']['driver.cpp'],
+                      sourceMap=m['files']['source-map.json'])
+            for single in (True,False):
+                dst=Path(tmp)/str(single)
+                pair(src,dst,plan,single=single)
+                self.assertEqual(snapshot(dst)['exports'],['run'] if single else ['run','run_prefix'])
+                code=(dst/'driver.cpp').read_text()
+                self.assertEqual(code.count('direct(&cpu,target)'),1)
+                self.assertEqual(code.count('dispatch(&cpu, target)'),1 if single else 2)
+                self.assertEqual(snapshot(src),m)
+            with self.assertRaises(ValueError):
+                pair(src,Path(tmp)/'bad',{**plan,'driver':'invalid'},single=True)
 
     @unittest.skipUnless(shutil.which('clang++'),'needs clang++')
     def test_compiled_routes_on_entire_guest_interval(self):
