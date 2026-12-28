@@ -145,7 +145,7 @@ export function modSession({base,createHash}) {
       profile:lock.config,generation:revision,fingerprint:lock.fingerprint,
       packages:packagesLowToHigh.map(id=>({id,entries:packages.get(id).entries}))
     }};
-    return {lock,saveKey,comparison,orderAdjusted};
+    return {lock,saveKey,saveContext:result.saveContext,comparison,orderAdjusted};
   }
   return {
     add(selection){requireComplete();return select(selection);},

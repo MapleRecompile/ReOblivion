@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 
 from tools.accept_exterior import server_routes
 from tools.accept_probe import check_browser
@@ -25,11 +26,12 @@ def check(image,chrome,pace=None,io_worker=False,io_window=False):
             pace_routes(routes,pace)
         config=json.loads(routes['/profile'][1]())
         config['modManager']=True
+        config['backupTrial']='backup-'+secrets.token_hex(8)
         routes['/profile']=('application/json',lambda:json.dumps(config).encode())
         page=(ROOT/'web/play.html').read_bytes().replace(b'/web/play.mjs',b'/tests/host/mod_launch.mjs')
         routes['/']=('text/html; charset=utf-8',lambda:page)
         routes['/game.wasm']=('application/wasm',wasm.read_bytes)
-        for name in ['play','play-worker','play-metrics','input','mods/manager','mods/config','mods/hash','mods/launch','mods/save','mods/plugin_list']:
+        for name in ['play','play-worker','play-metrics','input','mods/manager','mods/config','mods/hash','mods/launch','mods/save','mods/plugin_list','mods/backups']:
             routes['/web/'+name+'.mjs']=('text/javascript',(ROOT/'web'/(name+'.mjs')).read_bytes)
         if io_worker:
             io_routes(routes,True,3 if io_window else 1)
@@ -47,6 +49,8 @@ def check(image,chrome,pace=None,io_worker=False,io_window=False):
         require(result['workerShown'],'missing I/O worker metrics')
     if pace:
         require(result['paced']==pace and result['paceShown'],'missing traffic meter')
+    require(result['checkedBackups']==dict(emptyReadOnly=True,latest=True,previous=True,metadata=True,
+                                            unchanged=True,isolated=True),'invalid save exports')
     require(result['checkedList']==dict(blockedPartial=True,isolated=True,restored=True,exportedCRLF=True),
             'invalid Plugins.txt handoff')
     require(result['checkedSave']==dict(missing=True,reordered=True,extra=True,disabled=True,

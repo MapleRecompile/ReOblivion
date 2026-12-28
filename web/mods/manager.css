@@ -72,3 +72,5 @@
   .mod-manager .mod-buttons {gap:6px}
   .mod-manager .mod-buttons button {padding:7px 10px}
 }
+
+.mod-manager .mod-backups {margin-top:12px;font-size:13px}

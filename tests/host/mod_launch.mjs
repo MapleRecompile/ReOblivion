@@ -112,8 +112,82 @@ async function checkPluginList(initial) {
   return {blockedPartial:true,isolated:true,restored:true,exportedCRLF:true};
 }
 
+async function checkBackups(id,initial) {
+  const stores=async()=>(await indexedDB.databases()).filter(d=>d.name.startsWith('ReOblivion-saves-'));
+  if (location.hostname!=='127.0.0.1' || !/^backup-[a-f0-9]{16}$/.test(id) || (await stores()).length)
+    throw Error('disposable backup trial requires a new loopback profile');
+  const {openSaveStore}=await import('/web/vfs/save_store.mjs');
+  const {saveDir}=await import('/web/vfs/profile.mjs');
+  const path=saveDir+'\\QuickSave.ess',backup=saveDir+'\\QuickSave.bak';
+  async function inspect(value) {
+    const profile=$('#mod-profile');
+    profile.value=value;
+    profile.dispatchEvent(new Event('input',{bubbles:true}));
+    if ($('#mod-backups')) throw Error('stale backup view');
+    $('#mod-preview').click();
+    await until(()=>$('#mod-backups'),'backup controls');
+    $('#mod-backups').click();
+    await until(()=>$('.mod-backups').textContent.includes('没有可用存档'),'empty backup view');
+    return $('#mod-result').dataset.fingerprint;
+  }
+  const fingerprint=await inspect(id);
+  if (fingerprint===initial || (await stores()).length) throw Error('inspection created a save database');
+  const key='m0:'+id+':'+fingerprint,context=JSON.stringify(['tes4-1.0.228-cb6aa2fb',id,id,fingerprint]);
+  const first=new Uint8Array(await save(['Oblivion.esm','Second.esp','Sample.esp']).arrayBuffer());
+  const second=first.slice();
+  first[38]=1;
+  second[38]=2;
+  // The only writes are synthetic fixtures in the disposable, random test
+  // namespace. The management page must never create or repair a slot.
+  const db=await openSaveStore(key,context);
+  try {
+    if (db.revisions().length) throw Error('unexpected existing fixture');
+    for (const data of [first,second]) {
+      if (data===second && db.saves.rotate(path,backup)!==0) throw Error('backup fixture rotation');
+      const writer=db.saves.create(path);
+      if (!writer.write(0,data)) throw Error('backup fixture write');
+      await writer.prepare();
+      writer.close();
+    }
+  } finally {db.close();}
+  $('#mod-backups').click();
+  await until(()=>$('.mod-backups [data-generation="previous"]'),'verified backup generations');
+  async function download(generation,kind) {
+    const btn=$('.mod-backups [data-generation="'+generation+'"] [data-export="'+kind+'"]');
+    const click=HTMLAnchorElement.prototype.click;
+    let bytes,filename;
+    try {
+      HTMLAnchorElement.prototype.click=function(){
+        filename=this.download;
+        bytes=fetch(this.href).then(r=>r.arrayBuffer());
+      };
+      btn.click();
+      await until(()=>bytes || $('.mod-backups .mod-warning'),'save export');
+      if (!bytes) throw Error('save export failed');
+      return {filename,data:new Uint8Array(await bytes)};
+    } finally {HTMLAnchorElement.prototype.click=click;}
+  }
+  const latest=await download('latest','ess'),previous=await download('previous','ess');
+  const meta=await download('latest','json'),side=JSON.parse(new TextDecoder().decode(meta.data));
+  const same=(a,b)=>a?.length===b.length && a.every((v,i)=>v===b[i]);
+  if (!same(latest.data,second) || !same(previous.data,first) || latest.filename===previous.filename ||
+      !previous.filename.endsWith('.ess') || !latest.filename.endsWith('.ess') ||
+      side.file!==latest.filename || side.leaf!=='QuickSave.ess' || side.fingerprint!==fingerprint ||
+      side.revision!==2 || side.size!==second.length || side.savePlugins.join()!=='Oblivion.esm,Second.esp,Sample.esp' ||
+      side.sha256!==new Uint8Array(await crypto.subtle.digest('SHA-256',second)).toHex())
+    throw Error('save bytes or sidecar mismatch');
+  const check=await openSaveStore(key,context);
+  try {
+    if (check.revisions().join()!=='2' || !same(check.saves.read(path),second) || !same(check.saves.read(backup),first))
+      throw Error('backup inspection changed the source');
+  } finally {check.close();}
+  if (await inspect('lab')!==initial || (await stores()).length!==1 || $('#mod-launch').disabled)
+    throw Error('backup leaked into game namespace');
+  return {emptyReadOnly:true,latest:true,previous:true,metadata:true,unchanged:true,isolated:true};
+}
+
 try {
-  const {pace,ioWorker,ioWindow}=await fetch('/profile').then(r=>r.json());
+  const {pace,ioWorker,ioWindow,backupTrial}=await fetch('/profile').then(r=>r.json());
   const mode=[pace,ioWindow===3?'io3':ioWorker?'io':undefined].filter(Boolean).join('-');
   history.replaceState(null,'','/?mods=1'+(mode?'#'+mode:''));
   await import('/web/play.mjs');
@@ -156,19 +230,21 @@ try {
   await until(()=>!$('#mod-launch').disabled,'verified original');
   if ($('#mod-result').dataset.fingerprint!==initial || $('#mod-confirm-change')) throw Error('restore mismatch');
   const checkedList=await checkPluginList(initial);
+  const checkedBackups=await checkBackups(backupTrial,initial);
   if (performance.getEntriesByName(location.origin+'/game.wasm').length) throw Error('early engine load');
   $('#mod-launch').click();
   await until(()=>$('#loading').hidden && $('#status').textContent.includes(' FPS'),'first presentation',180000);
   const label=$('header small'),fingerprint=label.dataset.fingerprint,plugins=label.title.split('\n');
   const stores=(await indexedDB.databases()).filter(d=>d.name.startsWith('ReOblivion-saves-'));
   if (fingerprint!==initial || $('#mod-directory') || !$('#mods').hidden || $('#stage').hidden || !$('canvas').getBoundingClientRect().width ||
-      stores.length!==1 || stores[0].name!=='ReOblivion-saves-m0:lab:'+fingerprint)
+      stores.length!==2 || !stores.some(d=>d.name==='ReOblivion-saves-m0:lab:'+fingerprint) ||
+      !stores.some(d=>d.name.startsWith('ReOblivion-saves-m0:'+backupTrial+':')))
     throw Error('missing isolated saves or canvas');
   const paceShown=$('#status').textContent.includes('限速') && $('#status').title.includes('最高 1 秒请求') &&
     $('#status').title.includes('空闲后加速')===(pace==='balanced-recovery');
   const workerShown=$('#status').title.includes('独立读取 Worker');
   const windowShown=$('#status').title.includes('每次最多并行 3 页');
-  await report({...(ioWindow===3?{windowShown}:{}),...(ioWorker?{workerShown}:{}),...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:files.reduce((n,f)=>n+f.size,0),checkedSave,checkedList,playerVisible:true,restored:true,blockedChanged:true,
+  await report({...(ioWindow===3?{windowShown}:{}),...(ioWorker?{workerShown}:{}),...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:files.reduce((n,f)=>n+f.size,0),checkedSave,checkedList,checkedBackups,playerVisible:true,restored:true,blockedChanged:true,
     userAgent:navigator.userAgent.match(/(?:Headless)?Chrome\/[\d.]+/)?.[0]});
 } catch (error) {
   await report({error:String(error),stack:error.stack?.slice(0,500)});

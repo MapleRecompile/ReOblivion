@@ -27,6 +27,14 @@
     "restored": true,
     "exportedCRLF": true
   },
+  "checkedBackups": {
+    "emptyReadOnly": true,
+    "latest": true,
+    "previous": true,
+    "metadata": true,
+    "unchanged": true,
+    "isolated": true
+  },
   "playerVisible": true,
   "restored": true,
   "blockedChanged": true,

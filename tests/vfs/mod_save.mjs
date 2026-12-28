@@ -1,6 +1,11 @@
 import {test} from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {readSavePlugins,compareSavePlugins} from '../../web/mods/save.mjs';
+import {restoreSaves} from '../../web/vfs/save_store.mjs';
+import {saveDir} from '../../web/vfs/profile.mjs';
+import {listSaveExports,readSaveExport} from '../../web/vfs/save_export.mjs';
+import {prepareBackup} from '../../web/mods/backups.mjs';
 
 const master='Oblivion.esm',width=256,height=192;
 function fixture(names,location='Testing',player='A') {
@@ -53,4 +58,113 @@ test('added or missing plugins do not imply relative order changed',()=>{
   const diff=compareSavePlugins(names,[master,'Extra.esp','B.esp','C.esp']);
   assert.deepEqual(diff,{matches:false,missing:['A.esp'],extra:['Extra.esp'],reordered:false});
   assert.equal(compareSavePlugins(names,[master,'C.esp','B.esp']).reordered,true);
+});
+
+const fingerprint='a'.repeat(64),gameProfile='tes4-1.0.228-cb6aa2fb';
+const preview={saveKey:'m0:unit:'+fingerprint,saveContext:JSON.stringify([gameProfile,'unit','unit',fingerprint]),
+  lock:{fingerprint,config:{gameProfile,id:'unit',saveNamespace:'unit'},
+    ordered:[{name:master,sha256:'b'.repeat(64),masters:[]}],packages:[{id:'base',digest:'c'.repeat(64)}]}};
+const name='ReOblivion-saves-'+preview.saveKey;
+const path=saveDir+'\\QuickSave.ess';
+async function journalFixture() {
+  const journal={rows:[],load(){return [];},replace(row){this.rows=[structuredClone(row)];}};
+  const {saves}=await restoreSaves(journal,preview.saveContext);
+  async function write(names=[master]) {
+    const bytes=fixture(names).bytes;
+    bytes[38]=journal.rows.length?(journal.rows[0].revision+1):1;
+    const writer=saves.create(path);
+    assert.ok(writer.write(0,bytes));
+    await writer.prepare();
+    writer.close();
+    return bytes;
+  }
+  const first=await write();
+  saves.rotate(path,saveDir+'\\QuickSave.bak');
+  const next=await write();
+  const storage={opened:0,closed:0,databases:async()=>[{name,version:1}],open(database) {
+    assert.equal(database,name);
+    this.opened++;
+    const request={result:{version:1,close:()=>{this.closed++;},transaction:(table,mode)=>{
+      assert.equal(table,'slots');
+      assert.equal(mode,'readonly');
+      const store={keyPath:'key',getAllKeys:()=>({result:journal.rows.map(r=>r.key)}),
+        get:key=>({result:structuredClone(journal.rows.find(r=>r.key===key))})};
+      const tx={objectStore:()=>store};
+      queueMicrotask(()=>tx.oncomplete());
+      return tx;
+    }}};
+    queueMicrotask(()=>request.onsuccess());
+    return request;
+  }};
+  return {write,first,next,storage,journal};
+}
+
+test('export verified ESS and rotated previous generation without retaining save bytes or changing storage',async()=>{
+  const {first,next,storage,journal}=await journalFixture();
+  const before=structuredClone(journal.rows);
+  const entries=await listSaveExports(preview,storage);
+  assert.deepEqual(entries.map(e=>[e.part,e.revision]),[['latest',2],['previous',1]]);
+  assert.ok(entries.every(e=>!('bytes' in e)));
+  const stems=new Set();
+  for (const [i,entry] of entries.entries()) {
+    const {bytes,stem,sidecar}=await prepareBackup(preview,entry,storage);
+    assert.deepEqual([...bytes],[...(i?first:next)]);
+    assert.equal(sidecar.sha256,createHash('sha256').update(bytes).digest('hex'));
+    assert.equal(sidecar.file,stem+'.ess');
+    assert.equal(sidecar.leaf,'QuickSave.ess');
+    assert.equal(sidecar.fingerprint,fingerprint);
+    assert.deepEqual(sidecar.savePlugins,[master]);
+    assert.ok(!JSON.stringify(sidecar).includes('TES4SAVEGAME'));
+    stems.add(stem);
+  }
+  assert.equal(stems.size,2);
+  assert.deepEqual(journal.rows,before);
+  assert.equal(storage.opened,storage.closed);
+});
+
+test('a changed generation, plugin mismatch, stale context or wrong leaf cannot be silently exported',async()=>{
+  const {write,storage,journal}=await journalFixture();
+  const [old,backup]=await listSaveExports(preview,storage);
+  await write([master,'Absent.esp']);
+  for (const entry of [old,backup]) await assert.rejects(readSaveExport(preview,entry,storage),/变化/);
+  const [current]=await listSaveExports(preview,storage);
+  await assert.rejects(prepareBackup(preview,current,storage),/插件名/);
+  const row=journal.rows[0];
+  row.latest.context='another game';
+  assert.ok((await listSaveExports(preview,storage))[0].invalid);
+  row.latest.context=preview.saveContext;
+  row.latest.leaf='Other.ess';
+  assert.ok((await listSaveExports(preview,storage))[0].invalid);
+  row.key='../bad.ess';
+  assert.ok((await listSaveExports(preview,storage))[0].invalid);
+  assert.equal(storage.opened,storage.closed);
+});
+
+test('corrupt latest is quarantined while an intact earlier ESS stays independently downloadable',async()=>{
+  const {storage,journal,first}=await journalFixture();
+  const [old]=await listSaveExports(preview,storage);
+  journal.rows[0].latest.bytes[125]^=1;
+  const [invalid,previous]=await listSaveExports(preview,storage);
+  assert.equal(invalid.invalid,true);
+  await assert.rejects(prepareBackup(preview,old,storage),/校验/);
+  assert.deepEqual([...(await prepareBackup(preview,previous,storage)).bytes],[...first]);
+  journal.rows[0].previous.sha256='d'.repeat(64);
+  assert.ok((await listSaveExports(preview,storage)).every(e=>e.invalid));
+});
+
+test('missing, deleted and unsupported databases never initialize a slot store',async()=>{
+  let opened=0,aborted=0;
+  const missing={databases:async()=>[{name:'other',version:1}],open(){opened++;}};
+  assert.deepEqual(await listSaveExports(preview,missing),[]);
+  await assert.rejects(listSaveExports({...preview,saveKey:'other'},missing),/配置/);
+  await assert.rejects(listSaveExports({...preview,saveContext:'other'},missing),/配置/);
+  await assert.rejects(listSaveExports(preview,{...missing,databases:async()=>[{name,version:2}]}),/版本/);
+  assert.equal(opened,0);
+  const deleted={databases:async()=>[{name,version:1}],open() {
+    const req={error:Error('aborted'),transaction:{abort(){aborted++;req.onerror();}}};
+    queueMicrotask(()=>req.onupgradeneeded());
+    return req;
+  }};
+  await assert.rejects(listSaveExports(preview,deleted),/aborted/);
+  assert.equal(aborted,1);
 });

@@ -99,3 +99,6 @@ export async function openSaveStore(key,context,storage=globalThis.indexedDB) {
     return {...state,close:()=>db.close()};
   } catch (error) {db.close();throw error;}
 }
+
+// Read-only exports must use the same record and context checks as restore.
+export {verify as verifySaveRecord};

@@ -1,3 +1,4 @@
+import {attachBackups} from './backups.mjs';
 import {explainModError,modSession} from './launch.mjs';
 import {listLimit} from './plugin_list.mjs';
 import {configLimit} from './config.mjs';
@@ -345,7 +346,8 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
       const url=URL.createObjectURL(new Blob([content()],{type}));
       link.href=url;
       try {link.click();} finally {setTimeout(()=>URL.revokeObjectURL(url),30000);}
-    } catch(e) {message('导出失败 · '+e.message,true);}
+      return true;
+    } catch(e) {message('导出失败 · '+e.message,true);return false;}
   }
   save.onclick=()=>download('reoblivion-'+profile.value+'-'+result.dataset.fingerprint.slice(0,12)+'.json',
     'application/json',()=>session.exportConfig());
@@ -371,7 +373,8 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
     cancel.hidden=false;
     message('正在分块校验文件并检查插件依赖…');
     try {
-      const {lock,comparison,orderAdjusted}=await session.preview({signal:controller.signal});
+      const preview=await session.preview({signal:controller.signal});
+      const {lock,comparison,orderAdjusted}=preview;
       const {ordered,conflicts,fingerprint,config}=lock;
       resolved=ordered.map(p=>p.name);
       renderSave();
@@ -391,6 +394,7 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
       }
       result.append(element('small','存档空间 '+config.saveNamespace+' · '+fingerprint.slice(0,12)));
       result.dataset.fingerprint=fingerprint;
+      attachBackups(result,preview,{controls,element,button,download,size});
       save.disabled=listExport.disabled=false;
       if (orderAdjusted) {
         const label=element('label',undefined,'mod-warning'),check=element('input');
