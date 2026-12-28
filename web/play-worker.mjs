@@ -14,19 +14,32 @@ import '/vendor/d9wg.js';
 const status=text=>postMessage({text});
 let runtime;
 const yieldTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
-async function run(canvas,graphics,device) {
+async function run(canvas,graphics,device,mods) {
+  const {files,layout,imports,assetVersion,modManager}=await fetch('/profile').then(r=>r.json());
+  if (modManager) postMessage({modManager:true});
+  const source=assets(files,fetch,2048,assetVersion);
+  let mount,pluginPlan,saveKey,saveContext,lock;
+  if (mods!==undefined) {
+    status('正在核对所选文件和插件顺序');
+    const [{resolveModLaunch},{createHash}]=await Promise.all([import('./mods/launch.mjs'),import('./mods/hash.mjs')]);
+    ({mount,pluginPlan,saveKey,saveContext,lock}=await resolveModLaunch(source,mods,{createHash}));
+  } else {
+    // Keep the existing diagnostic installation and its saves unchanged.
+    const plugin=testPlugin();
+    mount=mountReadOnly([{id:'base',source},plugin.layer],1);
+    pluginPlan=await previewPlugins(mount,[plugin.name,'Oblivion.esm']);
+    saveKey='ReOblivion-local';
+    saveContext=JSON.stringify(['tes4-1.0.228-cb6aa2fb',pluginPlan.ordered.map(p=>[p.key,p.provider])]);
+  }
   status('正在载入 Wasm');
-  const [{files,layout,imports,assetVersion},response]=await Promise.all([
-    fetch('/profile').then(r=>r.json()),fetch('/game.wasm')
-  ]);
+  const response=await fetch('/game.wasm');
   if (!response.ok) throw Error(response.status===409?'构建正在更新，请稍后重试。若内存布局发生变化，请重启本机服务':'Wasm HTTP '+response.status);
   const wasmSha256=response.headers.get('X-ReOblivion-Wasm');
   const {instance}=await WebAssembly.instantiateStreaming(response,{});
-  const w=instance.exports,plugin=testPlugin();
-  const source=assets(files,fetch,2048,assetVersion),metrics=playMetrics(performance.now());
-  const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
-  const pluginPlan=await previewPlugins(mount,[plugin.name,'Oblivion.esm']);
-  const db=await openSaveStore('ReOblivion-local',JSON.stringify(['tes4-1.0.228-cb6aa2fb',pluginPlan.ordered.map(p=>[p.key,p.provider])]));
+  const w=instance.exports;
+  const metrics=playMetrics(performance.now());
+  const db=await openSaveStore(saveKey,saveContext);
+  if (lock) postMessage({profile:lock.config.id,plugins:lock.ordered.map(p=>p.name),fingerprint:lock.fingerprint});
   const target=display(device,canvas,{batch:true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const soundProfile={lateVoiceReturnVA:0x6962ae,
@@ -78,7 +91,7 @@ async function run(canvas,graphics,device) {
 }
 
 self.onmessage=({data})=>{
-  if (data.canvas) probeGraphics(navigator.gpu,(g,d)=>run(data.canvas,g,d))
+  if (data.canvas) probeGraphics(navigator.gpu,(g,d)=>run(data.canvas,g,d,data.mods))
     .catch(e=>postMessage({error:String(e),stack:e.stack?.slice(0,400)}));
   else if (data.input) runtime?.receiveInput(data.input);
 };

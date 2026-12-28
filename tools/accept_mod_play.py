@@ -1,0 +1,52 @@
+"""Run the playable manager, actual game worker and a synthetic ESP in a disposable browser."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+
+from tools.accept_exterior import server_routes
+from tools.accept_probe import check_browser
+from tools.analyze.pe import ROOT, REPORT, require
+from tools.image.source import open_source
+from tools.passage_cache import digest
+
+
+def check(image,chrome):
+    wasm=ROOT/'build/post/oblivion.wasm'
+    sha=digest(wasm)
+    require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
+    with open_source(image,image=True) as source:
+        routes=server_routes(source,[],b'',False)
+        del routes['/checkpoint']
+        config=json.loads(routes['/profile'][1]())
+        config.update(modManager=True)
+        routes['/profile']=('application/json',lambda:json.dumps(config).encode())
+        page=(ROOT/'web/play.html').read_bytes().replace(b'/web/play.mjs',b'/tests/host/mod_launch.mjs')
+        routes['/']=('text/html; charset=utf-8',lambda:page)
+        routes['/game.wasm']=('application/wasm',wasm.read_bytes)
+        for name in ['play','play-worker','play-metrics','input','mods/manager','mods/hash','mods/launch']:
+            routes['/web/'+name+'.mjs']=('text/javascript',(ROOT/'web'/(name+'.mjs')).read_bytes)
+        routes['/web/mods/manager.css']=('text/css',(ROOT/'web/mods/manager.css').read_bytes)
+        routes['/tests/host/mod_launch.mjs']=('text/javascript',(ROOT/'tests/host/mod_launch.mjs').read_bytes)
+        for name in ['sha2.js','_md.js','_u64.js','utils.js']:
+            dep=ROOT/'tools/pack/worker/node_modules/@noble/hashes'/name
+            routes['/vendor/'+name]=('text/javascript',dep.read_bytes)
+        body,_=check_browser(None,chrome,routes=routes,expected=None,timeout=240)
+    result=json.loads(body)
+    require('error' not in result,body[:1200])
+    require(result['playerVisible'] and result['plugins']==['Oblivion.esm','Sample.esp'] and
+            re.fullmatch('[0-9a-f]{64}',result['fingerprint']) and sha==digest(wasm),'unexpected mod launch')
+    return dict(mode='Chrome, in-memory directory selection, isolated saves, first game Present',
+                wasmSha256=sha,**result)
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--chrome',type=Path,required=True)
+    parser.add_argument('--report',action='store_true')
+    args=parser.parse_args()
+    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome)
+    if args.report:
+        (REPORT/'mod-manager-local.json').write_text(json.dumps(result,indent=2)+'\n')
+    print(result)

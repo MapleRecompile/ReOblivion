@@ -11,9 +11,12 @@ const profile=root+'profiles/tes4-1.0.228-cb6aa2fb/';
 const {mount,assetVersion}=await imageProfile(process.env.REOBLIVION_IMAGE??root+'../retro-gaming-site/game/oblivion.img');
 const files=Object.values(JSON.parse(await readFile(profile+'inputs.lock.json')).files).filter(x=>x.role==='playerAssets');
 const {layout,acquire,capture}=await playBuild(root);
-const config=JSON.stringify({files,assetVersion,imports:JSON.parse(await readFile(profile+'imports.json')),layout});
+const config=JSON.stringify({files,assetVersion,modManager:true,imports:JSON.parse(await readFile(profile+'imports.json')),layout});
 const routes=new Map([
   ['/',[root+'web/play.html','text/html; charset=utf-8']],
+  ['/web/mods/manager.css',[root+'web/mods/manager.css','text/css; charset=utf-8']],
+  ...['sha2.js','utils.js','_md.js','_u64.js'].map(name=>[
+    '/vendor/'+name,[root+'tools/pack/worker/node_modules/@noble/hashes/'+name,'text/javascript']]),
   ['/vendor/d9wg.js',[root+'../v86/src/browser/glbridge/d3d9-webgpu/d3d9_shader_pipeline.js','text/javascript']]
 ]);
 const port=Number(process.argv[2]??8937),host='127.0.0.1:'+port;
@@ -24,7 +27,7 @@ const server=createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');
   try {
     if (req.headers.host!==host || (req.headers.origin && req.headers.origin!=='http://'+host)) return error(403);
-    const path=req.url;
+    const path=req.url==='/?mods=1'?'/':req.url;
     if (req.method==='POST' && (path==='/status' || path==='/unmapped') && req.headers.origin==='http://'+host) {
       let msg='';
       for await (const chunk of req) {

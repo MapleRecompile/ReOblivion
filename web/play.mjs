@@ -48,6 +48,13 @@ worker.onmessage=({data})=>{
     log('audio: '+e.message);
     return;
   }
+  if (data.modManager) $('#manage').hidden=false;
+  if (data.profile) {
+    const label=$('header small');
+    label.textContent='1.0.228 · '+data.profile+' · '+data.plugins.length+' 个插件';
+    label.title=data.plugins.join('\n');
+    label.dataset.fingerprint=data.fingerprint;
+  }
   if (data.text) {loading.textContent=data.text;log(data.text);}
   if (data.frames!==undefined) {
     const now=performance.now(),mib=n=>(n/1048576).toFixed(1);
@@ -67,5 +74,36 @@ worker.onmessage=({data})=>{
     if (now-previous>8000 || data.frames===1) {log(JSON.stringify({...data,underruns}));previous=now;}
   }
 };
-const offscreen=canvas.transferControlToOffscreen();
-worker.postMessage({canvas:offscreen},[offscreen]);
+function showManager(show) {
+  for (const selector of ['#stage','footer','#sound','#full']) $(selector).hidden=show;
+  $('#mods').hidden=!show;
+}
+function launch(mods) {
+  const offscreen=canvas.transferControlToOffscreen();
+  worker.postMessage({canvas:offscreen,mods},[offscreen]);
+  showManager(false);
+}
+if (location.search==='?mods=1') {
+  showManager(true);
+  $('#manage').hidden=false;
+  $('#manage').textContent='返回试玩';
+  $('#manage').href='/';
+  $('#manage').target='_self';
+  try {
+    const [{attachModManager},{assets},{createHash},config]=await Promise.all([
+      import('./mods/manager.mjs'),import('./play-assets.mjs'),import('./mods/hash.mjs'),
+      fetch('/profile').then(r=>r.json())
+    ]);
+    if (!config.modManager) throw Error('请使用新版试玩服务');
+    const base=assets(config.files,fetch,2048,config.assetVersion);
+    attachModManager($('#mods'),{base,createHash,onLaunch:mods=>{
+      if (!mods) throw Error('缺少已预检的 Mod 配置');
+      launch(mods);
+      $('#manage').textContent='重新选择 Mod';
+      $('#manage').href='/?mods=1';
+      $('#manage').target='_blank';
+    }});
+  } catch (error) {fail('无法打开 Mod 管理器 · '+error.message);}
+} else {
+  launch();
+}
