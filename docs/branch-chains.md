@@ -72,3 +72,18 @@
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.branch_paths --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --output build/branch-paths.json
 ```
+
+## 4d826b 三块合并试验
+
+[生成器](../tools/perf/zone_branch.py)核验四个函数体的摘要和调度标签。进入首块已扣除一次预算。若剩余至少三块、无已有故障、EAX 对象、计数、两级指针及最后一处读取均有效，则清零 EBP，把第二级指针交给原第四块，扣三块预算。末块的比较完整重算状态标志。提前退出和任何可能的非法读取交回原分派。源入口只读内存，没有提前提交写入。
+
+```sh
+.venv/bin/python -m tools.perf.zone_branch --output build/fps-branch-single/candidate
+set -eo pipefail
+node tools/perf/zone_branch.mjs build/fps-stack-single/candidate build/fps-branch-single/candidate --bench
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate build/fps-branch-single/candidate
+```
+
+单入口模块 `cfefa5438eb0` 为 128,196,589 字节，仅更改 driver.cpp 对应的一个对象。[合成差分](../tools/perf/zone_branch.mjs)覆盖四种对齐、三种非零计数、五种最终值、空对象及各级访问异常和逐块预算。共 1,740 项，360 项与原模块同样触发陷阱。另有 71,944 项全热区差分，71,646 项耗尽预算，270 项相同陷阱，28 项其他相同退出，排除 49 个无界重复指令入口。[边界单测](../tests/test_zone_branch.py)验证预算不足、已有故障、每次读取的上下界及回退时无部分提交。
+
+固定最终字段为零，每轮独立执行 262,144 次，预算恰好四块。Node 预热 4 次、交替测量 15 次，取三个进程各自中位数的中位数。原版 6.166 ms，合并版 5.033 ms。后窗约每帧 1,924 × 512 / 400 ≈ 2,463 次相同出口，按合成差值折算约 0.011 ms/帧。该量级没有扣除真实场景分支、缓存、编译和其他路径的成本，不能用来预测浏览器 FPS。单点收益太小，保留栈合并版，已清理试验模块。
