@@ -95,6 +95,22 @@ class Soak(unittest.TestCase):
         sample['paired']['pattern']='BAABABBA'
         self.assertEqual(pair_summary([{},sample])['medianSavedMs'],-3)
 
+    def test_pair_tail_metrics_use_each_sides_slowest_intervals(self):
+        from tools.accept_exterior import pair_summary
+        for pattern in ('ABBABAAB','BAABABBA'):
+            # 104 intervals per kernel, so p99 is second slowest and 1%
+            # low uses two intervals. Exclude both warmup and tail.
+            times=iter([120000,80000]+[20000]*102)
+            rows=[[200000,1,1,0,0]]*32
+            rows+=[[next(times) if c=='A' else 25000,1,1,0,0] for c in pattern*26]
+            rows+=[[200000,1,1,0,0]]
+            item=dict(paired=dict(pattern=pattern,rows=rows),waitMs=0,yieldMs=0,
+                      timing=dict(intervals=len(rows),ms=sum(r[0] for r in rows)/1000))
+            out=pair_summary([{},item])
+            for side,expected in [('A',(80,10,120,1)),('B',(25,40,25,0))]:
+                self.assertEqual(tuple(out[side][k] for k in
+                                       ('p99Ms','low1Fps','longestMs','over100')),expected)
+
     def test_scheduler_wakes_reconcile_totals_and_slow_frame_details(self):
         from tools.accept_exterior import check_wakes
         site=dict(index=0,thread=2,site=1,symbol='read',reason='io',count=2,

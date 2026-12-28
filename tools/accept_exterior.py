@@ -243,8 +243,14 @@ def pair_summary(samples):
             deltas.append((timings['A']-timings['B'])/1000)
     def stats(rows):
         times=sorted(row[0] for row in rows)
+        # Use the same nearest-rank and slowest-one-percent definitions as
+        # frameMetrics. The two subsets are not contiguous 10s timelines.
+        slow=times[-math.ceil(len(times)/100):]
         return dict(n=len(rows),meanMs=mean(times)/1000,medianMs=median(times)/1000,
-                    p95Ms=times[math.ceil(.95*len(rows))-1]/1000,over100=sum(t>100000 for t in times),
+                    p95Ms=times[math.ceil(.95*len(rows))-1]/1000,
+                    p99Ms=times[math.ceil(.99*len(rows))-1]/1000,
+                    low1Fps=1e6*len(slow)/sum(slow),longestMs=times[-1]/1000,
+                    over100=sum(t>100000 for t in times),
                     entries=sum(r[1] for r in rows),draws=sum(r[2] for r in rows),
                     waitMs=sum(r[3] for r in rows)/1000,yieldMs=sum(r[4] for r in rows)/1000)
     return dict(groups=len(deltas),bFaster=sum(d>0 for d in deltas),medianSavedMs=median(deltas),
