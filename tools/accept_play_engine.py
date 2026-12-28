@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from tools.accept_exterior import server_routes
+from tools.accept_exterior import check_resident,server_routes
 from tools.accept_probe import check_browser
 from tools.analyze.pe import ROOT, REPORT, require
 from tools.image.source import open_source
@@ -40,6 +40,7 @@ def validate(body,sizes,release,pace,warm,io_window=False):
     result=json.loads(body)
     require('error' not in result,body[:800])
     check_worker(result,io_window)
+    check_resident({'assets':result},io_window)
     if io_window:
         window=result['readWindow']
         require(window['width']==3 and window['batches']>=window['overlapped']>0 and

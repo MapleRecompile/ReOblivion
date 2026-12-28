@@ -75,6 +75,7 @@ worker.onmessage=({data})=>{
       const {width,batches,overlapped}=data.readWindow;
       status.title+='\n每次最多并行 '+width+' 页 · 跨页 '+batches+' 批 · 多页未命中 '+overlapped+' 批';
     }
+    if (data.resident) status.title+='\n内存直接读取 '+data.resident.reads+' 次 · '+mib(data.resident.bytes)+' MiB';
     if (data.pace) {
       const p=data.pace;
       if (p.profile==='balanced-recovery') status.title+='\n平衡档 · 空闲后加速';

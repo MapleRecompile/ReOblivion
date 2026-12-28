@@ -110,3 +110,12 @@ test('a stalled game ages out old submissions even with no subsequent Present',(
   first.present(12100);
   assert.equal(first.sample(22100,source).last10sFps,0);
 });
+
+test('synchronous resource bytes are separate from the network meter',()=>{
+  const resident={reads:37,bytes:78196};
+  const meter=playMetrics(0);
+  meter.present(1000);
+  const row=meter.sample(1000,{stats:()=>({received:65536,hits:82,pages:1,resident})});
+  assert.deepEqual(row.resident,resident);
+  assert.equal(row.bytesPerSecond,65536);
+});

@@ -24,11 +24,12 @@ async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine) {
     pace?
     (await import('./play-pacing.mjs')).pacedAssets(files,fetch,2048,assetVersion,{profile:pace}):
     assets(files,fetch,2048,assetVersion);
-  try {await play(canvas,graphics,device,mods,source,layout,imports);}
+  const cachedReads=engine && ioWorker && ioWindow===3;
+  try {await play(canvas,graphics,device,mods,source,layout,imports,cachedReads);}
   finally {source.close?.();}
 }
 
-async function play(canvas,graphics,device,mods,source,layout,imports) {
+async function play(canvas,graphics,device,mods,source,layout,imports,cachedReads) {
   let mount,pluginPlan,saveKey,saveContext,lock;
   if (mods!==undefined) {
     status('正在核对所选文件和插件顺序');
@@ -58,17 +59,17 @@ async function play(canvas,graphics,device,mods,source,layout,imports) {
   const metrics=playMetrics(performance.now());
   const db=await openSaveStore(saveKey,saveContext);
   if (lock) postMessage({profile:lock.config.id,plugins:lock.ordered.map(p=>p.name),fingerprint:lock.fingerprint});
-  try {await loop(canvas,graphics,device,w,layout,imports,mount,pluginPlan,db,source,metrics,wasmSha256);}
+  try {await loop(canvas,graphics,device,w,layout,imports,mount,pluginPlan,db,source,metrics,wasmSha256,cachedReads);}
   finally {db.close();}
 }
 
-async function loop(canvas,graphics,device,w,layout,imports,mount,pluginPlan,db,source,metrics,wasmSha256) {
+async function loop(canvas,graphics,device,w,layout,imports,mount,pluginPlan,db,source,metrics,wasmSha256,cachedReads) {
   const target=display(device,canvas,{batch:true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const soundProfile={lateVoiceReturnVA:0x6962ae,
     emit:audio=>postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]),
     music:music=>postMessage({music},music.bytes?[music.bytes.buffer]:[])};
-  const rt=runtime=createRuntime(w,{layout,imports,profile:{mount,pluginPlan,saves:db.saves},
+  const rt=runtime=createRuntime(w,{layout,imports,profile:{mount,pluginPlan,saves:db.saves,cachedReads},
     graphicsProfile:{...graphics,cube:true},soundProfile,services:[unavailableBink(w,imports).provider]});
   rt.attachDisplay(target);
   let swapped=false,lastYield=performance.now();

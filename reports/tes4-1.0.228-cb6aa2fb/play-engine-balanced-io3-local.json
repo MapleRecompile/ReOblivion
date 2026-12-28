@@ -2,27 +2,32 @@
   "mode": "Chrome restart, temporary origin, no HTTP page cache, first Present",
   "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
   "cold": {
-    "ms": 22080,
+    "ms": 21662,
     "frames": 1,
     "received": 13201746,
+    "hits": 82,
+    "resident": {
+      "reads": 37,
+      "bytes": 78196
+    },
     "pace": {
       "profile": "balanced",
       "rate": 2097152,
       "flight": 0,
-      "peakFlight": 169951,
+      "peakFlight": 162690,
       "requests": 441,
       "requested": 34598587,
       "arrived": 34598587,
       "cancelled": 0,
       "cacheHits": 0,
       "cachedBytes": 0,
-      "requestPeak100ms": 321814,
-      "requestPeak1s": 2036172,
-      "requestPeak5s": 9378812,
+      "requestPeak100ms": 320953,
+      "requestPeak1s": 2069195,
+      "requestPeak5s": 9464346,
       "requestPeak30s": 34598587,
       "arrivalPeak100ms": 371230,
-      "arrivalPeak1s": 2036172,
-      "arrivalPeak5s": 9378812,
+      "arrivalPeak1s": 2069195,
+      "arrivalPeak5s": 9464346,
       "arrivalPeak30s": 34598587,
       "engine": {
         "raw": 124405793,
@@ -49,9 +54,14 @@
     "largest": 131072
   },
   "warm": {
-    "ms": 13028,
+    "ms": 12062,
     "frames": 1,
     "received": 13201746,
+    "hits": 82,
+    "resident": {
+      "reads": 37,
+      "bytes": 78196
+    },
     "pace": {
       "profile": "balanced",
       "rate": 2097152,
@@ -67,7 +77,7 @@
       "requestPeak1s": 1835008,
       "requestPeak5s": 7762258,
       "requestPeak30s": 13219798,
-      "arrivalPeak100ms": 327680,
+      "arrivalPeak100ms": 262144,
       "arrivalPeak1s": 1835008,
       "arrivalPeak5s": 7762258,
       "arrivalPeak30s": 13219798,

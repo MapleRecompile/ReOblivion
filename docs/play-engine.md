@@ -49,7 +49,9 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tool
 
 每次读取仅对已请求的缺页同时排队，最多三页。可转移缓冲只传给游戏 Worker 一次。资源请求数不含编译和进度消息，综合限速统计包含引擎和资源。关闭挂载、Worker 故障或编译失败时会同时拒绝尚未完成的编译交接和页请求。单页读取错误仍可重试。跨 Worker 传递已编译模块失败时直接报告错误，避免重复下载和编译。
 
-[独立读取 Chrome 结果](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-local.json)和前一组使用相同的首帧、冷暖与资源页缓存条件。本次冷启动 22.080 秒，暖启动 13.028 秒。两次均成功读取 203 页，共 95 批跨页读取，其中 90 批有多个缺页，最多同时等待 3 页。Wasm 冷启动 236 个 Range，暖启动为零。首帧时间受系统负载影响，无法据此判断长时间游戏帧率。
+三个 `-engine-io3` 档会先检查游戏 Worker 的内存页。单次 `ReadFile` 最多 128 KiB，只有覆盖读区间的页全部就绪才直接复制并返回。未命中、部分到达和超出范围的读取按原流程异步等待，已发出的读取仍由原线程按原参数重试。Mod 覆盖文件只会查当前提供方。状态栏的内存直接读取量不计入网络吞吐。
+
+[独立读取 Chrome 结果](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-local.json)和前一组使用相同的首帧、冷暖与资源页缓存条件。本次冷启动 21.662 秒，暖启动 12.062 秒。两次均成功读取 203 页，共 95 批跨页读取，其中 90 批有多个缺页，最多同时等待 3 页。Wasm 冷启动 236 个 Range，暖启动为零。两次均有 37 次文件读取直接使用内存中的 78,196 字节，省去 37 次客体调用重试。首帧时间受系统负载影响，无法据此判断长时间游戏帧率。
 
 ```sh
 node --test tests/host/engine_worker.test.mjs tests/host/worker_assets.test.mjs
