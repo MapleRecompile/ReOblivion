@@ -63,7 +63,7 @@ def check(image,chrome,report,replay=False,next_pair=False):
     body,_=check_browser(None,chrome,routes=routes,expected=None)
     result=json.loads(body)
     require('error' not in result,body)
-    require(result['modules']==2,body)
+    require(result['modules']==2 and result.get('batchMatched') is True,body)
     if replay:
         require(result['primitives']==109 and 0<result['changedPixels']<640*480,body)
     else:

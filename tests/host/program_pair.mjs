@@ -3,7 +3,7 @@ import {textureLayout,region,gpuTexture} from '/texture.mjs';
 import {shaderCompiler} from '/shaders.mjs';
 import {floatLayout,programRenderer} from '/programmable.mjs';
 
-async function verify(device) {
+async function verify(device,batch) {
   const translator=globalThis.D3D9ShaderPipeline;
   const compiler=shaderCompiler(translator,device);
   const draw=await (await fetch('/draw')).json();
@@ -87,7 +87,7 @@ async function verify(device) {
     depthLoadOp:'clear',depthClearValue:1,depthStoreOp:'store',stencilLoadOp:'clear',stencilStoreOp:'store'}});
   pass.end();
   device.queue.submit([clear.finish()]);
-  const renderer=programRenderer(device);
+  const renderer=programRenderer(device,{batch});
   const packet={vs,ps,elements:draw.elements,stride:72,constants:banks,images,vertices:{buffer:vertices},
     indices:{buffer:indices},viewport:[0,0,width,height,0,1],offset:0,primitives:4,start:0,base:0,...state};
   if (capture) {
@@ -106,6 +106,7 @@ async function verify(device) {
       if (submit()!==0) throw Error('pipeline reuse failed');
       // Reject a nearer fragment, then draw farther away. The latter
       // can only reach the color buffer if discard also preserved depth.
+      renderer.flush();
       const reset=device.createCommandEncoder();
       reset.beginRenderPass({colorAttachments:[{view:target.rtv,loadOp:'clear',
         clearValue:[0,0,1,1],storeOp:'store'}],depthStencilAttachment:{view:target.dsv,
@@ -119,6 +120,7 @@ async function verify(device) {
       const rejected=submit();
       if (rejected!==0) throw Error(rejected.pending);
       function sample(offset) {
+        renderer.flush();
         const e=device.createCommandEncoder();
         e.copyTextureToBuffer({texture:color,origin:[16,16]},{buffer:output,offset,bytesPerRow:256},[1,1]);
         device.queue.submit([e.finish()]);
@@ -168,6 +170,7 @@ async function verify(device) {
       packet.elements=draw.elements;
       delete packet.streams;
       if (submit()!==0) throw Error('original single stream lost');
+      renderer.flush();
       const base=device.createCommandEncoder();
       base.beginRenderPass({colorAttachments:[{view:target.rtv,loadOp:'clear',
         clearValue:[0,0,1,1],storeOp:'store'}]}).end();
@@ -206,6 +209,7 @@ async function verify(device) {
           usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
         device.queue.writeTexture({texture},new Uint8Array(16).fill(255),{bytesPerRow:8},[2,2]);
         device.queue.writeTexture({texture,mipLevel:1},new Uint8Array(4),{},[1,1]);
+        renderer.flush(vertices);
         diffuse.image={texture,lod:0};
         for (const [i,u] of [0,6.4,3.2].entries())
           device.queue.writeBuffer(vertices,72*i+40,new Float32Array([u,0.5]));
@@ -294,7 +298,10 @@ try {
   const adapter=await navigator.gpu.requestAdapter();
   device=await adapter.requestDevice({requiredFeatures:adapter.features.has('texture-compression-bc')?['texture-compression-bc']:[]});
   device.pushErrorScope('validation');
-  const result=await verify(device);
+  const result=await verify(device,false);
+  const batched=await verify(device,true);
+  if (JSON.stringify(batched)!==JSON.stringify(result)) throw Error('batched shader readback mismatch');
+  result.batchMatched=true;
   const error=await device.popErrorScope();
   if (error) throw Error(error.message);
   postMessage(result);

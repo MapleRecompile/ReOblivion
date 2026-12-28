@@ -208,6 +208,34 @@ test('dynamic uniforms snapshot live constants, reuse equal values and reset the
   renderer.close();
 });
 
+test('previous uniforms survive flush, preserve NaN bits and reset both banks on wrap',async t=>{
+  const {draw,renderer,packet,writes,dynamic}=setup(t,{batch:true,capacity:1553});
+  const vs=new Uint32Array(packet.constants.vs.F.buffer);
+  const ps=new Uint32Array(packet.constants.ps.F.buffer);
+  vs[3]=0x7f800001;
+  ps[3]=0x80000000;
+  await draw();
+  renderer.flush();
+  vs[3]=0x7f800002;
+  await draw();
+  renderer.flush();
+  ps[3]=0;
+  await draw();
+  renderer.flush();
+  vs[3]=0x7f800001;
+  ps[3]=0x80000000;
+  await draw();
+  await draw();
+  renderer.close();
+  assert.deepEqual(dynamic,[[0,256],[512,256],[512,768],[1024,1280],[0,256]]);
+  assert.deepEqual(writes.map(w=>w.offset),[0,272,544,784,0]);
+  const values=new Uint32Array(389);
+  for (const {offset,bytes} of writes) new Uint8Array(values.buffer).set(bytes,offset);
+  assert.deepEqual([0,256,512,768,1024,1280].map(i=>values[i/4+3]),
+    [0x7f800001,0x80000000,0x7f800002,0,0x7f800001,0x80000000]);
+  assert.equal(renderer.stats().writes,8);
+});
+
 test('arena wrap submits outstanding readers before overwriting both constant banks',async t=>{
   const {draw,renderer,packet,commands,writes,dynamic}=setup(t,{batch:true,capacity:784});
   await draw();

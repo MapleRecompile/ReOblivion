@@ -1,6 +1,7 @@
 {
   "additive": "ffff00ff",
   "alphaRejected": "ff0000ff",
+  "batchMatched": true,
   "biased": [
     "ff0000ff",
     "ffff0000"
@@ -60,8 +61,8 @@
     }
   },
   "sources": {
-    "tests/host/program_pair.mjs": "7a6474f4b2d23605ce59078cc4760ce5a14e7c7382371a3d743583f81aad88ed",
-    "web/gpu/programmable.mjs": "bf53c8cd8b5138e5d2c6a0fc6b2bc93d7c8402a95435f28bc2848daf258b23f0",
+    "tests/host/program_pair.mjs": "114dec2c87d0e308e61d065b74bf0397d5f96bd340fc28c2f7f07289ceb69ac3",
+    "web/gpu/programmable.mjs": "f57a431ed31914dc160284a2c6a6f4134af30fc9e2e6093585d39b0aa462dec1",
     "web/gpu/shaders.mjs": "cc06a334a2131775373e8ce29c68cdff762155c8526a9626096e7a5adad975e0"
   },
   "splitCenter": "ffff0000",

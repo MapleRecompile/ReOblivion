@@ -306,7 +306,10 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   const used=new Set();
   // The GPU buffers are shared by all pipelines, so a per-pipeline
   // dirty flag would reuse stale values on an A -> B -> A switch.
-  const previous=uniforms.map(()=>new Uint32Array(2048));
+  // In batch mode the last snapshot already lives in staging. Writes
+  // only advance cursor until wrap, where both lengths are invalidated.
+  const stagedWords=batch?new Uint32Array(staging.buffer,0,Math.floor(staging.byteLength/4)):null;
+  const previous=batch?[stagedWords,stagedWords]:uniforms.map(()=>new Uint32Array(2048));
   const lengths=[0,0];
   const stats={draws:0,writes:0,bytes:0,avoidedBytes:0,groups:0};
   if (batch) Object.assign(stats,{submissions:0,uploads:0,uploadBytes:0});
@@ -331,7 +334,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     const values=row.views[binding].words,last=previous[binding];
     let i=0;
     if (lengths[binding]===values.length) {
-      while (i<values.length && last[i]===values[i]) i++;
+      const start=offsets[binding]>>>2;
+      while (i<values.length && last[start+i]===values[i]) i++;
       if (i===values.length) {
         stats.avoidedBytes+=data.length;
         return;
@@ -339,10 +343,12 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     }
     if (batch) {
       offsets[binding]=aligned(cursor);
-      staging.set(data,offsets[binding]);
+      last.set(values,offsets[binding]>>>2);
       cursor=offsets[binding]+data.length;
-    } else device.queue.writeBuffer(uniforms[binding],0,data);
-    last.set(values);
+    } else {
+      device.queue.writeBuffer(uniforms[binding],0,data);
+      last.set(values);
+    }
     lengths[binding]=values.length;
     stats.writes++;
     stats.bytes+=data.length;

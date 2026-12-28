@@ -74,3 +74,25 @@ done
 在原有检查中，声明任一元素的流号非零都会触发该停点。对于可编程管线，现在按顶点着色器使用的语义和序号挑选流，未使用的槽位无需绑定。逐个检查读范围、对齐和锁状态，确认全部可用后再上传。按 D3D9 槽号排序，映射到连续 WebGPU 顶点缓冲区位置。管线缓存区分各槽号和步幅，资源和偏移变化只重新绑定，批处理跟踪所有引用的缓冲区。继续只支持三角列表和三角带，固定功能布局限制不变。
 
 [第一组](../reports/tes4-1.0.228-cb6aa2fb/program-pair.json)和[第二组](../reports/tes4-1.0.228-cb6aa2fb/scene-pass-pair.json) Chrome 读回使用本机原版着色器及合成顶点数据。把 72 字节交错顶点拆为槽 2 的属性和槽 6 的位置，步幅 60 和 12，偏移 4 和 8。清除颜色后重绘，中心像素与原交错数据均为 `0xffff0000`，切回单流能复用原管线。只核对这些采样位置。用 `tools.accept_program_pair` 和其 `--next-pair` 选项复验。
+
+## 批量常量只保存一份
+
+[可编程后端](../web/gpu/programmable.mjs)的批处理模式按两个动态偏移直接比较上传暂存区内的上一份顶点和像素常量。比较和写入以原始 32 位字为单位，保留 NaN 的位模式和负零。每次内容变化只写一份，省去每个渲染器的两个 8 KiB 副本。提交后只要没有回绕，仍可复用这些字节。回绕时两个比较长度同时清零，立即提交模式继续用独立快照。
+
+[单元测试](../tests/host/program_cache.test.mjs)覆盖跨通道修改单侧常量、末字变化、字节容量非 4 的倍数、回绕重写，以及 A→B→A 恢复。Chrome 用本地两组原版着色器在同一设备分别执行批量和逐条提交，核对 [第一组](../reports/tes4-1.0.228-cb6aa2fb/program-pair.json)及[第二组](../reports/tes4-1.0.228-cb6aa2fb/scene-pass-pair.json)所选像素、布局和管线结果。输入为合成几何。两个报告的 `batchMatched` 均为 true。
+
+CPU 回放以 `092b3ee` 为基线，每种条件 8 个独立 Node 进程，顺序正反各 4 次。每进程交替预热 3 轮，测量 13 轮，每轮使用 30,377 次室外绘制对应的匿名管线和采样器数量。核对命令次数、校验和、上传统计。上传内容、几何和材质为合成输入，设备为替身。每列分别取中位数，比例先在同一进程中计算。Chrome 当时正在加载。两种条件均有 6/8 个进程减少了 CPU 时间。
+
+| 采样器 | 原版 ms | 单份 ms | 配对变化 |
+|---|---:|---:|---:|
+| 固定模式 | 18.987 | 18.184 | −3.56% |
+| 变化模式 | 19.611 | 19.168 | −2.36% |
+
+这是整个回放的 CPU 用时，不能按同样比例推算 FPS。基线目录只需解出 `git archive 092b3ee web/gpu`，交替交换前两个路径。第二种条件追加 `--vary-samplers`。
+
+```sh
+node tools/perf/program_pass.mjs "$base" . 10 @tests/perf/fixtures/program_walk.json --cpu --same-commands
+node --test tests/host/{program_cache,programmable,trace_program}.test.mjs
+.venv/bin/python -m tools.accept_program_pair --image ../retro-gaming-site/game/oblivion.img --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+.venv/bin/python -m tools.accept_program_pair --image ../retro-gaming-site/game/oblivion.img --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --next-pair
+```
