@@ -55,7 +55,7 @@ def select(rows,counts,n=32):
     return sorted(candidates,key=lambda x:(-x[4],x[0]))[:n]
 
 
-def inject(body,pc,t,k,exits):
+def inject(body,pc,t,k,exits,bridge=()):
     marker=f'''        hot_{pc:08x}(c);
         prev={pc:#x}u;
         if (!left || reob_fault) return true;
@@ -63,13 +63,23 @@ def inject(body,pc,t,k,exits):
     resume=f'        if (c->eip == {k:#x}u) {{ --left; goto L_{k:08x}; }}'
     require(body.count(marker+resume)==1 and exits,'unexpected continuation')
     miss=' && '.join(f'prev!={p:#x}u' for p in exits)
+    hop=''
+    if bridge:
+        zone=bridge[0]&~511
+        require(zone!=t&~511 and all(x&~511==zone for x in bridge),'invalid second zone')
+        match=' || '.join(f'c->eip=={x:#x}u' for x in bridge)
+        hop=f'''
+            if (!left || reob_fault || prev!={t:#x}u || !({match})) return true;
+            --left;
+            static_cast<volatile uint32_t&>(prev)=c->eip;
+            leaf_{zone:08x}(c,c->eip,left,prev);'''
     # Caller already executed the original PUSH and transferred control. The
     # outer run loop charges the entry and records previous before dispatch.
     # Keep the existing local continuation check after the copied callee.
     return body.replace(marker,marker+f'''        if (c->eip=={t:#x}u && !(g_watch_len|g_dirty_count|recomp_frame_watch)) {{
             --left;
             static_cast<volatile uint32_t&>(prev)={t:#x}u;
-            leaf_{t&~511:08x}(c,{t:#x}u,left,prev);
+            leaf_{t&~511:08x}(c,{t:#x}u,left,prev);{hop}
             if (!left || reob_fault || ({miss}) || c->eip!={k:#x}u) return true;
             // Outer dispatch publishes its entry before a possible Wasm trap.
             // Preserve that store even if the block normally overwrites prev.
@@ -78,10 +88,13 @@ def inject(body,pc,t,k,exits):
 ''')
 
 
-def specialize(active,router,edges):
+def specialize(active,router,edges,bridges=None):
+    bridges=bridges or {}
     zones=definitions(active,ZONE)
     sources={p&~511 for p,*_ in edges}
     targets={t&~511 for _,t,*_ in edges}
+    require(bridges.keys()<={t for _,t,*_ in edges} and all(bridges.values()),'unused bridge')
+    targets.update(pc&~511 for group in bridges.values() for pc in group)
     # Keep shared x87 helpers in their original order. Copy unmodified callee
     # functions before injecting callers, even when the same zone serves both.
     def keep(m):
@@ -95,13 +108,15 @@ static_assert(stub_base>=0x975000u && return_sentinel<0x401000u);
     for b in sorted(targets):
         extra.append(zones[b].replace(ZONE,'static __attribute__((always_inline)) bool leaf_',1))
     for p,t,k,exits,_,_ in edges:
-        require(t>>9!=p>>9 and k>>9==p>>9 and all(r>>9==t>>9 for r in exits),'invalid edge')
-        for pc in (p,t,k,*exits):
+        bridge=bridges.get(t,())
+        last=bridge[0] if bridge else t
+        require(t>>9!=p>>9 and k>>9==p>>9 and all(r>>9==last>>9 for r in exits),'invalid edge')
+        for pc in (p,t,k,*bridge,*exits):
             require(0x401000<=pc<0x975000 and
                     zones[pc&~511].count(f'    case {pc:#x}u:\n    L_{pc:08x}:\n')==1,
                     'invalid call path case')
         b=p&~511
-        zones[b]=inject(zones[b],p,t,k,exits)
+        zones[b]=inject(zones[b],p,t,k,exits,bridge)
     extra.extend(zones[b] for b in sorted(sources))
     decl=''.join(f'bool arena_zone_{b:08x}(X86*,uint32_t,uint32_t&,uint32_t&);\n' for b in sorted(sources))
     trial=ROUTE.sub(lambda m:'return arena_zone_'+m[2]+'(' if int(m[2],16) in sources else m[0],router)
@@ -153,7 +168,7 @@ def single_helpers(driver,prefix,callee_router=None,*,inline_shared=False):
     return ''.join(body for p,body in selected.items() if p not in old)+zones
 
 
-def generate(driver,regions,pcs,edges,paired=True,*,direct=False,inline_shared=False):
+def generate(driver,regions,pcs,edges,paired=True,*,direct=False,inline_shared=False,bridges=None):
     start=driver.index(START)
     extern=driver.index('extern "C" {',start)
     begin=driver.index('uint32_t run(uint32_t budget) {',extern)
@@ -163,7 +178,7 @@ def generate(driver,regions,pcs,edges,paired=True,*,direct=False,inline_shared=F
     require(kernel.count('stack_region(&cpu,target,budget,previous)')==1 and 'run_prefix' not in driver
             and 'uint32_t dynamic_base() { return 0xce0000u; }' in driver,'unexpected kernel')
     active=collect(regions,driver[end+1:].lstrip(),router,pcs)
-    lookup,prefix=specialize(active,router,edges)
+    lookup,prefix=specialize(active,router,edges,bridges)
     trial=kernel.replace('stack_region(','calls_region(')
     if not paired:
         extra=single_helpers(driver,prefix,router if direct else None,inline_shared=inline_shared)
@@ -176,14 +191,20 @@ def generate(driver,regions,pcs,edges,paired=True,*,direct=False,inline_shared=F
     return driver[:extern]+lookup+driver[extern:end]+trial+driver[end:],prefix
 
 
-def rewrite(source,paired,*,direct=False,compact=False,inline_shared=False):
+def rewrite(source,paired,*,direct=False,compact=False,inline_shared=False,virtual=False):
     m=snapshot(source)
     report=json.loads(SAMPLE.read_bytes())
     require(sha(SAMPLE)==DIGEST and report['sourceMap']==m['files']['source-map.json'],
             'unexpected profile')
     pcs=tuple(int(k,16) for k in m['sceneRegions'])
     rows=graph(source,set(pcs))
-    if compact:
+    bridges={}
+    if virtual:
+        from tools.perf.virtual_calls import select_virtual
+        require(direct and not compact,'expected standalone virtual path selection')
+        edges,bridges=select_virtual(rows,report)
+        m['generator']['tools/perf/virtual_calls.py']=sha(Path(__file__).with_name('virtual_calls.py'))
+    elif compact:
         from tools.perf.call_coverage import compact_edges
         require(direct,'compact requires direct calls')
         edges=compact_edges(rows,report)
@@ -192,7 +213,7 @@ def rewrite(source,paired,*,direct=False,compact=False,inline_shared=False):
         edges=select(rows,report['ordinary']['counts'])
         require(len(edges)==32,'unexpected call count')
     driver,prefix=generate((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs,edges,paired,
-                           direct=direct,inline_shared=inline_shared)
+                           direct=direct,inline_shared=inline_shared,bridges=bridges)
     files={'driver.cpp':driver}
     if paired:
         m['sources'].append('prefix.cpp')
