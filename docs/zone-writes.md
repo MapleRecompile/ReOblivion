@@ -52,3 +52,29 @@ Chrome 159，原生 1920×1080，本地 1.0.228 镜像，两个独立会话都�
 正序第 202 帧 B 耗时 519.6 ms，其中 471.0 ms 为显式等待。四次 DrawIndexedPrimitive 唤醒等待共 470.5 ms，无法据此区分管线编译、缓冲区准备和调度延迟。第 329 帧 A 耗时 224.0 ms，含主动让出 160.0 ms。反序全程最长帧为 89.0 ms。扣除两类时间后，A 分别在 113 / 185 和 133 / 189 组更快。正序两侧均有 618,594 次绘制，反序 A / B 分别为 632,249 / 632,233 次。
 
 两次合并的组差均有改善，但两次合并 P99 都变差。先做单入口复测，不直接更换默认构建。配对 Wasm 和对象清单已清理。
+
+## 单入口与更新开销
+
+`--single` 将路由放入 driver.cpp，保留内部的原执行函数，观察器开启或基址不匹配时调用它。另有两种仅供分块试验的布局。两者都在同一个导出函数内按入口状态选择原循环或新循环，额外的 83 个区函数单独编译。`--append-zones` 先链接这些函数再链接 libc，`--late-zones` 将这些函数放到 libc 之后。三版的热区范围和连续写入选择相同，均没有导出 run_prefix。
+
+| 模式 | Wasm 摘要前缀 | 字节数 | 普通入口差分 | 写入专项差分 |
+|---|---|---:|---:|---:|
+| single | bc6d388007af | 128,708,742 | 71,944 | 2,336 |
+| append-zones | cf9dbf4b29d0 | 128,718,522 | 71,944 | 2,336 |
+| late-zones | a3a46f40137a | 128,718,522 | 71,944 | 2,336 |
+
+各版客体基址、寄存器起点和内存总大小一致。普通入口各 270 个相同陷阱，专项各 2,304 个监视点陷阱。后两版额外链接一个对象，[缓存升级试验](play-engine.md#大幅移动代码后的升级)只验证了对应的加载路径，没有跑游戏实绘。试玩服务仍只接受原有清单结构。
+
+```sh
+set -eo pipefail
+for mode in single append-zones late-zones; do
+  dest="build/fps-writes-$mode/candidate"
+  .venv/bin/python -m tools.perf.zone_writes --output "$dest" "--$mode"
+  .venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate "$dest"
+  node tools/perf/zone_writes.mjs build/fps-stack-single/candidate "$dest"
+done
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-writes-single/candidate --resolution 1920x1080 --report --restart --soak-seconds 60 --poll-soak --frame-io
+```
+
+[单入口实绘](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-bc6d388007af-wakes-pages-poll-local.json)使用 bc6d388007af、Chrome 159、1080p。加载阶段另有编译。出门、存档、重启读档、步行正常，静音输出音乐欠载为零。60.078 秒内记录 1,536 个间隔，合计 25.57 FPS，平均 39.11 ms，最长 123.6 ms。45 帧超过 50 ms，2 帧超过 100 ms，均未达到 16.67 ms。前后窗 P99 分别为 60.3 和 64.4 ms。单独会话没有同期对照，无法确认独立运行时的帧率提升，保留原默认版本。
