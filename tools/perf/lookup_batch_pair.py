@@ -11,17 +11,18 @@ from tools.perf.zone_dot import HEADER
 from tools.perf.zone_tail import DEF,ROUTE,definitions
 
 
-def insert(body,pc,end,five):
+def insert(body,pc,end,five,*,control=False,profile=True):
     label=f'    L_{pc:08x}:\n'
     require(body.count(label)==1 and body.count(f'    L_{end:08x}:')==1 and
             f'--left; goto L_{end:08x};' in body,'expected local epilogue')
     # Original caller or zone switch has charged one block at the loop head.
     # On success resume at the original local label, even for its trap behavior.
-    return body.replace(label,label+f'''        if (!c->r[6]) {{
+    enabled=' && !lookup_disabled' if control else ''
+    hit=f'                ++lookup_hits[{int(five=="true")}];\n' if profile else ''
+    return body.replace(label,label+f'''        if (!c->r[6]{enabled}) {{
             unsigned remaining=left+1;
             if (lookup_batch<{five}>(arena,c,remaining,prev)) {{
-                ++lookup_hits[{int(five=='true')}];
-                left=remaining;
+{hit}                left=remaining;
                 if (!left) return true;
                 --left;
                 goto L_{end:08x};

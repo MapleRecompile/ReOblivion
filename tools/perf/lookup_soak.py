@@ -20,9 +20,9 @@ def instrument(routes):
     mime,read=routes[SOAK]
     text=read().decode()
     for old,new in [
-        ('const kernels={A:w.run_prefix,B:w.run};','''const kernels={A:w.run_prefix,B:w.run};
-  const counts=()=>[w.lookup_count(0)>>>0,w.lookup_count(1)>>>0];
-  let lookup=[counts()];'''),
+        ('let run=kernels[pattern[0]];', '''const counts=()=>[w.lookup_count(0)>>>0,w.lookup_count(1)>>>0];
+  let lookup=[counts()];
+  let run=kernels[pattern[0]];'''),
         ('run=kernels[pattern[++index%pattern.length]];', '''lookup.push(counts());
       run=kernels[pattern[++index%pattern.length]];'''),
         ('const result={pattern,rows};','''const result={pattern,rows,lookup};
