@@ -45,4 +45,34 @@ for(const pc of [0x402bb0,0x6dffc3,0x6e0446]) for(const sp of addresses)
     }
     checks++;
   }
-console.log(JSON.stringify({checks,traps,base:a.hash,trial:b.hash}));
+let hooks=0;
+if (!process.argv[3] && base.hash==='dbddf903a0b88f03a9aeb31711eb66fd28c17cd055a6e7c1edd2748d0429dbd9') {
+  // Private fields located in this artifact's recomp_store_hooks disassembly.
+  const w=base.w;
+  assert.equal(w.guest()+w.capacity(),1080994624);
+  const ctrl=new Uint32Array(w.memory.buffer,1080994624,8);
+  for(const sp of [0x9000100,0x9000101,0x9000107])
+    for(const address of [sp-9,sp-8,sp-5,sp-4,sp-1,sp]) for(const dirty of [0,1]) {
+      const states=[a,b].map(context=>{
+        ctrl.set([address,1,dirty,0,sp-16,32,0xffffffff,0]);
+        try {
+          const state=context.replay(0x402bb0,sp,0x12345678,1);
+          const trap=sp-8<=address && address<sp;
+          assert.equal(state.result,trap?'trap':0);
+          // Match the compiled reference: at a first-word watch, the EBX
+          // bytes are visible but ESP still holds the entry value.
+          const first=trap && address>=sp-4;
+          const esp=new DataView(state.cpu.buffer).getUint32(16,true);
+          assert.equal(esp,first?sp:sp-8);
+          const mem=new DataView(state.memory.buffer);
+          assert.equal(mem.getUint32(8,true),0x1234567b);
+          assert.equal(mem.getUint32(4,true),first?0xfdead7c4:0x402bb6);
+          if(dirty && !trap) assert.deepEqual([...ctrl.slice(6)],[sp-8,sp]);
+          return [state,ctrl.slice()];
+        } finally {ctrl.fill(0)}
+      });
+      assert.deepEqual(...states);
+      hooks++;
+    }
+}
+console.log(JSON.stringify({checks,traps,hooks,base:a.hash,trial:b.hash}));
