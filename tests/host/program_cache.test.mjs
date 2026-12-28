@@ -9,7 +9,7 @@ function setup(t,options) {
     globalThis[name]=flags;
     t.after(()=>{delete globalThis[name];});
   }
-  const writes=[],groups=[],textures=[],pipelines=[],passes=[];
+  const layouts=[],writes=[],groups=[],textures=[],pipelines=[],passes=[];
   const commands=[],scissors=[],dynamic=[],bound=[];
   const references=[],samplerOptions=[];
   const bindings={pipelines:[],vertices:[],indices:[],viewports:[],draws:0};
@@ -29,7 +29,8 @@ function setup(t,options) {
     createBindGroup(desc){groups.push(structuredClone(desc.entries.slice(2)));return {id:groups.length};},
     createBindGroupLayout:({entries})=>entries,
     createPipelineLayout:({bindGroupLayouts})=>bindGroupLayouts,
-    createRenderPipelineAsync:async({layout,depthStencil})=>{
+    createRenderPipelineAsync:async({layout,depthStencil,vertex})=>{
+      layouts.push(vertex.buffers);
       pipelines.push(depthStencil);
       assert.deepEqual(layout[0].map(e=>e.binding),[0,1,...ps.result.reflection.samplers.flatMap(s=>[s.textureBinding,s.samplerBinding])]);
       assert.equal(layout[0][1].buffer.type,'uniform');
@@ -67,7 +68,7 @@ function setup(t,options) {
     }
     assert.equal(status,0);
   }
-  return {draw,renderer,packet,bindings,references,samplerOptions,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
+  return {draw,renderer,packet,layouts,bindings,references,samplerOptions,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
 }
 
 test('an unbound programmable cube provides six opaque black faces and is released',async t=>{
@@ -573,5 +574,93 @@ test('pipeline retries share only matching pending work and preserve link failur
   packet.indexSize=2;
   await draw();
   assert.equal(pipelines.length,2);
+  renderer.close();
+});
+
+test('sparse input streams use compact WebGPU slots and snapshot all strides',async t=>{
+  const {renderer,packet,draw,bindings,layouts}=setup(t,{batch:true});
+  const pos={name:'position'},uv={name:'uv'},next={name:'other uv'};
+  packet.vs.result.reflection.inputs.unshift({usage:5,usageIndex:0,location:1});
+  packet.elements=[[7,0,1,0,5,0],[1,0,2,0,0,0],[3,0,2,0,3,0]];
+  packet.streams=[
+    {slot:1,stride:12,offset:16,vertices:{buffer:pos}},
+    {slot:7,stride:8,offset:32,vertices:{buffer:uv}}
+  ];
+  delete packet.vertices;
+  delete packet.stride;
+  delete packet.offset;
+  await draw();
+  await draw();
+  assert.deepEqual(layouts,[[{arrayStride:12,attributes:[{shaderLocation:0,format:'float32x3',offset:0}]},
+    {arrayStride:8,attributes:[{shaderLocation:1,format:'float32x2',offset:0}]}]]);
+  assert.deepEqual(bindings.vertices,[[0,pos,16],[1,uv,32]]);
+  const original=bindings.pipelines[0];
+  packet.streams[1].offset=40;
+  await draw();
+  packet.streams[1].vertices.buffer=next;
+  await draw();
+  assert.equal(layouts.length,1);
+  assert.deepEqual(bindings.vertices.slice(2),[[1,uv,40],[1,next,40]]);
+  packet.streams[1].stride=16;
+  await draw();
+  assert.equal(layouts[1][1].arrayStride,16);
+  packet.streams[1].stride=8;
+  await draw();
+  assert.equal(bindings.pipelines.at(-1),original);
+  assert.equal(layouts.length,2);
+  renderer.flush(uv);
+  assert.equal(renderer.stats().submissions,1);
+  await draw();
+  assert.deepEqual(bindings.vertices.slice(-2),[[0,pos,16],[1,next,40]]);
+  renderer.flush(pos);
+  assert.equal(renderer.stats().submissions,2);
+  await draw();
+  renderer.flush(next);
+  assert.equal(renderer.stats().submissions,3);
+  assert.equal(bindings.draws,8);
+  renderer.close();
+});
+
+test('switching a single nonzero D3D stream and the default stream restores slot zero',async t=>{
+  const {renderer,packet,draw,bindings}=setup(t,{batch:true});
+  const first={name:'regular'},second={name:'sparse'};
+  packet.vertices.buffer=first;
+  const original=packet.elements;
+  await draw();
+  packet.elements=[[4,0,2,0,0,0]];
+  packet.streams=[{slot:4,stride:12,offset:24,vertices:{buffer:second}}];
+  await draw();
+  packet.elements=original;
+  delete packet.streams;
+  await draw();
+  assert.deepEqual(bindings.vertices,[[0,first,0],[0,second,24],[0,first,0]]);
+  assert.equal(bindings.draws,3);
+  renderer.close();
+});
+
+test('mismatched slots cannot reuse a pipeline or bind a compact stream to the wrong input',async t=>{
+  const {renderer,packet,draw,bindings}=setup(t,{batch:true});
+  const stream=slot=>({slot,stride:12,offset:0,vertices:{buffer:{}}});
+  packet.elements=[[2,0,2,0,0,0]];
+  packet.streams=[stream(2)];
+  await draw();
+  const target={rtv:{},dsv:{}},translator={linkShaderSemantics:()=>({ok:true})};
+  const attempt=()=>renderer.draw(target,translator,packet);
+  for (const streams of [[],[null],[stream(2),stream(2)],[stream(3),stream(2)],
+    [{...stream(2),offset:1}],[{...stream(2),stride:0}],[{...stream(2),vertices:null}]]) {
+    packet.streams=streams;
+    assert.match(attempt().pending,/invalid vertex streams/);
+  }
+  for (const streams of [[stream(1)],[stream(1),stream(2)]]) {
+    packet.streams=streams;
+    const result=attempt();
+    assert.equal(result.pending,'io');
+    await result.ready;
+    assert.match(attempt().pending,/vertex stream/);
+  }
+  assert.equal(bindings.draws,1);
+  packet.streams=[stream(2)];
+  await draw();
+  assert.equal(bindings.draws,2);
   renderer.close();
 });

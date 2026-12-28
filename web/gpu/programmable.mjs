@@ -191,6 +191,9 @@ export function programDepth(state) {
 
 export async function linkStrip(device,translator,vs,ps,elements,streams,state) {
   const layout=programLayout(translator,vs,ps,elements,streams,state);
+  if (state.exactStreams && (layout.length!==streams.length ||
+      layout.some(({slot},i)=>slot!==streams[i].slot)))
+    throw Error('vertex stream layout mismatch');
   const program=vertexProgram(translator,vs,layout);
   const module=program===vs.result?vs.module:device.createShaderModule({code:program.wgsl});
   const v=program.reflection,p=ps.result.reflection;
@@ -253,7 +256,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   }
   function matches(a,b) {
     return a.vertex===b.vertex && a.pixel===b.pixel && a.decl===b.decl && a.stride===b.stride &&
-      a.format===b.format && a.indexSize===b.indexSize && a.cull===b.cull && a.mask===b.mask &&
+      a.streamKey===b.streamKey && a.format===b.format && a.indexSize===b.indexSize && a.cull===b.cull && a.mask===b.mask &&
       a.compare===b.compare && a.write===b.write && a.depth===b.depth && a.strip===b.strip &&
       a.alpha===b.alpha && a.bias===b.bias && a.cube===b.cube && a.src===b.src &&
       a.dst===b.dst && a.stencil===b.stencil && a.fail===b.fail && a.depthFail===b.depthFail &&
@@ -386,14 +389,36 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     }
     return node.group;
   }
+  function streamSignature(streams) {
+    if (!Array.isArray(streams) || streams.length>8) return;
+    let last=-1,key='';
+    for (const stream of streams) {
+      if (!stream) return;
+      const {slot,stride,offset,vertices}=stream;
+      if (!Number.isInteger(slot) || slot<=last || slot>=8 || !vertices?.buffer ||
+          !Number.isInteger(stride) || stride<=0 || stride>2048 || stride%4 ||
+          !Number.isSafeInteger(offset) || offset<0 || offset%4) return;
+      key+=slot+':'+stride+',';
+      last=slot;
+    }
+    return key;
+  }
   function draw(target,translator,packet) {
-    const {vs,ps,elements,constants,stride,color,indexSize,cull,mask,compare,write,viewport}=packet;
+    const {vs,ps,elements,constants,color,indexSize,cull,mask,compare,write,viewport,streams}=packet;
+    // The host supplies only used D3D slots, in ascending order. Their
+    // compact WebGPU positions match the order returned by attributeLayout.
+    let streamKey;
+    if (streams) {
+      streamKey=streamSignature(streams);
+      if (!streamKey) return {pending:'WebGPU program: invalid vertex streams'};
+    }
+    const stride=streams?streams[0].stride:packet.stride;
     const format=color?.texture.format??'bgra8unorm';
     const {alphaTest,strip=true,blend,depth=true}=packet;
     const s=packet.stencil;
     // Snapshot mutable blend and stencil data by value. Only the stencil
     // reference is dynamic and is applied separately inside the pass.
-    const fields={vertex:id(vs),pixel:id(ps),decl:id(elements),stride,
+    const fields={vertex:id(vs),pixel:id(ps),decl:id(elements),stride,streamKey,
       format,indexSize,cull,mask,
       compare,write,depth,strip,
       alpha:!!alphaTest,bias:!!packet.lodBias,cube:packet.cubeMask??0,src:blend?.src,
@@ -411,8 +436,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     if (!row) {
       try { row={slot,fields,pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask)}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
-      row.ready=linkStrip(device,translator,vs,row.pixel,elements,[{slot:0,stride}],
-        {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s}).then(({pipeline})=>{
+      row.ready=linkStrip(device,translator,vs,row.pixel,elements,streams??[{slot:0,stride}],
+        {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s,exactStreams:!!streams}).then(({pipeline})=>{
           row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
           row.reserve=aligned(row.scratch[0].length)+row.scratch[1].length;
           if (batch && row.reserve>capacity) throw Error('constant pair exceeds upload buffer');
@@ -491,8 +516,10 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
       pass.setStencilReference(s.reference);
       open.reference=s.reference;
     }
+    const primary=streams?streams[0]:packet;
     if (batch) {
-      used.add(packet.vertices.buffer);
+      used.add(primary.vertices.buffer);
+      if (streams) for (let i=1;i<streams.length;i++) used.add(streams[i].vertices.buffer);
       used.add(packet.indices.buffer);
       for (const {image} of packet.images) if (image) used.add(image.texture);
       if (open.group!==row.group || open.vsOffset!==offsets[0] || open.psOffset!==offsets[1]) {
@@ -511,10 +538,19 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     if (packet.scissor) pass.setScissorRect(...packet.scissor);
     else if (open.scissor) pass.setScissorRect(0,0,color?.width??target.width,color?.height??target.height);
     open.scissor=!!packet.scissor;
-    if (open.vertex!==packet.vertices.buffer || open.offset!==packet.offset) {
-      pass.setVertexBuffer(0,packet.vertices.buffer,packet.offset);
-      open.vertex=packet.vertices.buffer;
-      open.offset=packet.offset;
+    if (open.vertex!==primary.vertices.buffer || open.offset!==primary.offset) {
+      pass.setVertexBuffer(0,primary.vertices.buffer,primary.offset);
+      open.vertex=primary.vertices.buffer;
+      open.offset=primary.offset;
+    }
+    if (streams && streams.length>1) {
+      const extra=open.extra??=[];
+      for (let i=1;i<streams.length;i++) {
+        const {vertices:{buffer},offset}=streams[i];
+        if (extra[i]?.buffer===buffer && extra[i].offset===offset) continue;
+        pass.setVertexBuffer(i,buffer,offset);
+        extra[i]={buffer,offset};
+      }
     }
     if (open.index!==packet.indices.buffer || open.indexSize!==indexSize) {
       pass.setIndexBuffer(packet.indices.buffer,indexSize===2?'uint16':'uint32');
