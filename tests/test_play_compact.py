@@ -1,0 +1,42 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from tools.perf import play_compact as player
+
+
+class CompactPlayer(unittest.TestCase):
+    def test_shutdown_cleans_only_a_private_build(self):
+        with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
+             patch.object(player,'measured',return_value={'objects':[]}), \
+             patch.object(player,'verify_visits') as verify,patch.object(player,'build_trial') as build:
+            root=Path(tmp)/'build'
+            root.mkdir()
+            saved=root/'mine'
+            saved.mkdir()
+            with self.assertRaises(KeyboardInterrupt):
+                with player.player_env() as env:
+                    path=Path(env['REOBLIVION_PLAY_DISPATCH'])
+                    self.assertEqual(path,build.call_args.args[0].resolve())
+                    self.assertEqual(env['REOBLIVION_PLAY_BATCH'],'1')
+                    self.assertEqual(Path(env['REOBLIVION_PREVIOUS_DISPATCH']),player.STACK)
+                    self.assertFalse(build.call_args.args[1])
+                    self.assertEqual(build.call_args.args[2].keywords,
+                                     dict(compact=True,direct=True,inline_shared=True))
+                    path.mkdir()
+                    (path/'test').write_text('session')
+                    raise KeyboardInterrupt
+            self.assertFalse(path.parent.exists())
+            with player.player_env(saved) as env:
+                self.assertEqual(Path(env['REOBLIVION_PLAY_DISPATCH']),saved.resolve())
+            self.assertEqual(list(root.iterdir()),[saved])
+            self.assertEqual(verify.call_count,2)
+            build.assert_called_once()
+
+    def test_failed_validation_never_starts_a_server(self):
+        with patch.object(player,'measured',side_effect=ValueError('wrong build')), \
+             patch.object(player.subprocess,'run') as run,patch('sys.argv',['player']):
+            with self.assertRaisesRegex(ValueError,'wrong build'):
+                player.main()
+            run.assert_not_called()
