@@ -39,6 +39,19 @@ class MagicWalk(unittest.TestCase):
             dict(n=320,x=365,y=263,z=121,rat=[440,260,120],target=0x38819),
             dict(n=650,x=365,y=263,z=121,rat=[440,260,120],target=0)]
         self.assertEqual(magic_summary(live,live=True)['kills'],4)
+        chase=deepcopy(live)
+        chase['zombie']={}
+        fight=chase['magic']
+        fight.update(limit=1250,handoff=830,attacks=[735,753])
+        fight['trail'][1]['n']=740
+        fight['trail'][2]['n']=830
+        fight['changes'][1]['n']=775
+        fight['changes'][2]['n']=820
+        self.assertEqual(magic_summary(chase,live=True)['handoff'],830)
+        for bad in (810,820,840,1260):
+            fight['handoff']=fight['trail'][-1]['n']=bad
+            with self.assertRaisesRegex(ValueError,'handoff'):
+                magic_summary(chase,live=True)
         with self.assertRaisesRegex(ValueError,'spell approach'):
             magic_summary(live)
         live['magic']['trail'][1]['rat']=[900,260,120]

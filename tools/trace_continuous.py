@@ -11,7 +11,7 @@ from tools.analyze.pe import ROOT, REPORT, require
 from tools.trace_cavern import cavern_path,cavern_report
 from tools.trace_sneak import patrol_report,patrol_path
 from tools.trace_tripwire import crossing
-from tools.trace_dungeon_restore import hall_summary,magic_summary,ramp_summary,zombie_summary
+from tools.trace_dungeon_restore import hall_summary,magic_summary,ramp_end,ramp_summary,zombie_summary
 from tools.trace_gear_restore import (breach_summary,dungeon_demand,dungeon_summary,message_effects,
                                       shaman_summary,thief_summary,tutorial_effects)
 from tools.trace_passage import (capture_unmapped,combat_summary,gear_audio,gear_summary,loot_summary,
@@ -76,14 +76,14 @@ def handoff(b):
         length=magic['frames'][-1]['n']
         require(not magic['resumed'] and not magic['polls'] and
                 chain['magicAt']==chain['wallAt']+wall_end+1 and current['n']==magic['start']==0 and
-                length in (650,2200,4200) and previous['ms']<current['ms'] and
+                length in (650,ramp_end(b),ramp_end(b)+2000) and previous['ms']<current['ms'] and
                 math.dist(previous['player'],current['player'])<2 and
                 all(r['cg']==30 and r['mq']==52 and 1004 in r['menus'] and
                     not {1001,1007,1008,1009,1011}.intersection(r['menus']) for r in (previous,current)),
                 'invalid live tutorial handoff')
         end+=length+1
     if 'cavern' in chain:
-        end+=cell_transition(chain,'magic','cavern',4200,(4500,),(52,72))
+        end+=cell_transition(chain,'magic','cavern',ramp_end(b)+2000,(4500,),(52,72))
     if 'sneak' in chain:
         end+=cell_transition(chain,'cavern','sneak',4500,(1100,4500),(76,))
     require(b['sceneSwaps']==end and
@@ -134,7 +134,7 @@ def live_dungeon(b,report,destination):
     chain=b['continuous']
     passage=chain['magic']
     gate=b['playerResult']['gate']
-    length={'magic':650,'zombie':2200,'hall':4200}[destination]
+    length={'magic':650,'zombie':ramp_end(b),'hall':ramp_end(b)+2000}[destination]
     require(passage['frames'][-1]['n']==length,'incomplete dungeon walk')
     reply=b['dungeon']['tutorial']
     effects=tutorial_effects(reply,report['dungeon'],gate['wall']['audio'])

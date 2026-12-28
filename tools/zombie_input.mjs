@@ -18,10 +18,11 @@ const hallPath=[[-160,3490,60],[-130,3990,70],[-180,4410,65],
   [-1761,4803,55],[-1967,4669,55],[-2198,4680,55],[-2404,4458,60],
   [-2401,4225,60],[-2406,4024,55]];
 
-export function zombieWalk(hall=false,save=false) {
+export function zombieWalk(hall=false,save=false,continuous=false) {
   if (save && !hall) throw Error('saving requires lower hall');
   const record={changes:[],keys:[],trail:[],attacks:[],polls:0,reached:[]};
-  const duration=hall?4200:2200;
+  const rampEnd=continuous?2800:2200;
+  const duration=hall?rampEnd+2000:rampEnd;
   const tracked=hall?actors:actors.slice(0,7);
   if (hall) {
     record.hall=[];
@@ -88,8 +89,8 @@ export function zombieWalk(hall=false,save=false) {
     if (n%10===0) record.trail.push({n,x,y,z,yaw,pitch,actors:live.map(a=>a.pos.map(Math.round)),
       target:target?word(target+12):0});
     if (rat!==2) return;
-    if (hall && n>2200 && healthPrompt(rt,n,record,state,{main,cursor,duration,walk})) return;
-    if (n>=duration-40 || (n>=2160 && n<=2200) || state.playerState || !menus.includes(1004) ||
+    if (hall && n>rampEnd && healthPrompt(rt,n,record,state,{main,cursor,duration,walk})) return;
+    if (n>=duration-40 || (n>=rampEnd-40 && n<=rampEnd) || state.playerState || !menus.includes(1004) ||
         menus.some(i=>[1001,1008,1009,1011].includes(i))) return walk(false);
     if (n%3) return;
     const zombie=live[0];
@@ -99,7 +100,7 @@ export function zombieWalk(hall=false,save=false) {
       Math.abs(a.pos[2]-z)<96)
       .sort((a,b)=>a.distance-b.distance)[0];
     const fighting=foe && foe.distance<255;
-    const lower=hall && n>2200;
+    const lower=hall && n>rampEnd;
     if (lower && record.reached.length!==path.length) return walk(false);
     const points=lower?hallPath:path,reached=lower?record.hall:record.reached;
     let goal=points[reached.length];

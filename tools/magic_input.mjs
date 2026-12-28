@@ -1,8 +1,10 @@
 import {cellReference,completedStages} from './player_items.mjs';
 import {activationTarget} from './inventory_input.mjs';
 
-export function magicWalk() {
+export function magicWalk(extended=false) {
   const record={changes:[],keys:[],trail:[],polls:0,casts:[],castPolls:0,attacks:[]};
+  if (extended) record.limit=1250;
+  const limit=record.limit??650;
   let walking=false,last;
   function present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus}) {
     const {view}=rt,word=p=>view.getUint32(p,true),f=p=>view.getFloat32(p,true);
@@ -25,10 +27,10 @@ export function magicWalk() {
       record.changes.push({n,...state});
       last=label;
     }
-    if (n>650) return;
+    if (n>limit) return;
     const target=activationTarget(rt);
     if (n%10===0) record.trail.push({n,x,y,z,yaw,pitch,rat:pos,target:target?word(target+12):0});
-    if (n<110 || n>=625 || state.dead || !menus.includes(1004) ||
+    if (n<110 || n>=limit-25 || state.dead || !menus.includes(1004) ||
         menus.some(id=>[1001,1008,1009,1011].includes(id))) return walk(false);
     if (n%3) return;
     const distance=Math.hypot(pos[0]-x,pos[1]-y,pos[2]-z);
@@ -40,7 +42,7 @@ export function magicWalk() {
     if (!Number.isFinite(dx+dy+distance)) throw Error('invalid spell aim');
     if (dx || dy) rt.receiveInput({type:'mousemove',dx,dy});
     const melee=n>=record.casts[0]+46;
-    walk(Math.abs(dx)<110 && distance>(melee?105:560) && x<1180);
+    walk(Math.abs(dx)<110 && distance>(melee?105:560) && x<(extended?1350:1180));
     if (melee && distance<155 && Math.abs(dx)<100 && n-(record.attacks.at(-1)??0)>=18) {
       record.attacks.push(n);
       rt.receiveInput({type:'mousedown',button:0});

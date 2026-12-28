@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {magicWalk} from '../../tools/magic_input.mjs';
 
-function fixture() {
+function fixture(extended=false) {
   const player=0x10000,cell=0x12000,rat=0x13000,root=0x14000,camera=0x15000;
   const words=new Map([[0xad51d4,player],[player+0x40,cell],[cell+12,0x22ff6],
     [cell+0x48,rat],[rat+12,0x38819],[rat+28,rat+256],[rat+268,0xcd335],
@@ -10,7 +10,7 @@ function fixture() {
     [camera+0x178,124]]);
   const get=p=>words.get(p)??0,events=[];
   const rt={view:{getUint32:get,getFloat32:get},receiveInput:e=>events.push(e)};
-  const walk=magicWalk();
+  const walk=magicWalk(extended);
   const state={x:0,y:0,z:100,yaw:Math.PI/2,pitch:0,main:0x16000,cg:30,mq:52,menus:[1004]};
   const step=n=>{
     words.set(camera+0x170,state.x);
@@ -72,4 +72,29 @@ test('a dying rat at the handoff is sampled through death without further contro
   assert.deepEqual(record.changes.map(r=>[r.n,r.dead]),[[628,1],[690,2]]);
   assert.equal(record.trail.at(-1).n,650);
   assert.deepEqual(events,[]);
+});
+
+test('live fight can still approach and land its first strike after frame 650',()=>{
+  const {step,state,words,record,rat,events}=fixture(true);
+  state.x=300;
+  step(114);
+  step(117);
+  words.set(rat+44,1434);
+  state.x=1032;
+  step(624);
+  step(650);
+  step(651);
+  assert.deepEqual(record.keys,[[114,true]]);
+  state.x=1310;
+  step(750);
+  step(754);
+  words.set(rat+0xb0,1);
+  step(755);
+  words.set(rat+0xb0,2);
+  step(830);
+  assert.deepEqual(record.keys.at(-1),[755,false]);
+  assert.deepEqual(record.attacks,[750]);
+  assert.deepEqual(events.filter(e=>e.button===0).map(e=>e.type),['mousedown','mouseup']);
+  assert.equal(record.changes.at(-1).dead,2);
+  assert.equal(record.trail.at(-1).n,830);
 });

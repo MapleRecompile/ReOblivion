@@ -221,13 +221,18 @@ def magic_summary(build,*,live=False):
     keys,casts,attacks=route['keys'],route['casts'],route['attacks']
     rows=route['changes']
     trail=route['trail']
+    end=route.get('handoff',650)
+    extended='limit' in route
+    require(extended and live and route['limit']==1250 and 'zombie' in build and
+            'handoff' in route and 650<=end<=1250 and end%10==0 or
+            not extended and 'handoff' not in route,'invalid magic handoff')
     require(keys and len(keys)%2==0 and all(v is (i%2==0) for i,(_,v) in enumerate(keys)) and
             all(a[0]<b[0] for a,b in zip(keys,keys[1:])) and
             route['polls']==sum(b[0]-a[0] for a,b in zip(keys[::2],keys[1::2])),
             'missing spell approach inputs')
     require(rows and rows[0]['n']==100 and rows[0]['mq']==52 and 34 in rows[0]['stages'] and
             rows[0]['dead']==0 and len(casts)==1 and route['castPolls']==3 and
-            100<keys[0][0]<casts[0] and trail[0]['n']==100 and trail[-1]['n']==650 and
+            100<keys[0][0]<casts[0] and trail[0]['n']==100 and trail[-1]['n']==end and
             (live or max(p['x'] for p in trail)>500),'incomplete spell approach')
     target=next((p for p in trail if number(p['target'])==0x38819),None)
     killed=next((r['n'] for r in rows if r['kills']==rows[0]['kills']+1 and r['dead'] in (1,2)),0)
@@ -236,7 +241,10 @@ def magic_summary(build,*,live=False):
             casts[0]+46<=attacks[0]<=attacks[-1]<killed<=died and
             rows[-1]['kills']==rows[0]['kills']+1 and rows[-1]['dead']==2 and target['n']<=killed and
             all(a['dead']<=b['dead'] for a,b in zip(rows,rows[1:])),'missing tutorial rat kill')
-    if died>650:
+    if extended:
+        require(end==max(650,((max(died,attacks[-1]+4)//10)+1)*10) and
+                keys[-1][0]<=end and rows[-1]['n']<=end,'late or premature magic handoff')
+    elif died>650:
         require('zombie' in build and killed<=650 and died<=800 and
                 next(r for r in reversed(rows) if r['n']<=650)['dead']==1 and
                 all(r['kills']==rows[-1]['kills'] and r['dead'] in (1,2) and r['n']<=died
@@ -254,6 +262,8 @@ def magic_summary(build,*,live=False):
                      math.dist(pos(p),p['rat'])<=165),None)
         require(sample,'live rat never in melee range')
         approach=dict(closeAt=sample['n'],range=round(math.dist(pos(sample),sample['rat']),2))
+    if extended:
+        approach['handoff']=end
     sound=gear_sound(audio,casts[0],casts[0]+5,(0x22c72,0x224fe,31270))
     return dict(walkPolls=route['polls'],cast=casts[0],castPolls=route['castPolls'],effect=sound,
                 **approach,rat='0x00038819',targetedAt=target['n'],attacks=attacks,killed=killed,dead=died,
@@ -273,15 +283,21 @@ def death_sound(build,death,signatures,label):
     return gear_sound(audio,death-2,death+3,matching[0])
 
 
+def ramp_end(build):
+    # Extra live frames follow the same absolute clock used by input and audio.
+    return 2800 if 'limit' in build.get('magic',{}) else 2200
+
+
 def zombie_summary(build,magic):
     route=build['zombie']
+    bottom_at=ramp_end(build)
     rows,trail,attacks=route['changes'],route['trail'],route['attacks']
     keys=route['keys']
     require(keys and len(keys)%2==0 and all(v is (i%2==0) for i,(_,v) in enumerate(keys)) and
             all(a[0]<b[0] for a,b in zip(keys,keys[1:])) and
             route['polls']==sum(b[0]-a[0] for a,b in zip(keys[::2],keys[1::2])),
             'missing ramp movement')
-    require(rows and rows[0]['n']==651 and rows[0]['kills']==magic['kills'] and
+    require(rows and rows[0]['n']==magic.get('handoff',650)+1 and rows[0]['kills']==magic['kills'] and
             rows[0]['dead'][0]==0 and all(not r['playerState'] and r['cg']==30 for r in rows) and
             all(a['n']<b['n'] and a['dead'][0]<=b['dead'][0] and a['kills']<=b['kills']
                 for a,b in zip(rows,rows[1:])), 'invalid ramp actors')
@@ -294,10 +310,10 @@ def zombie_summary(build,magic):
             all(b['n']-a['n']>=18 for a,b in zip(attacks,attacks[1:])), 'missing close zombie encounter')
     # NPC_Zombie_Death_01 / _02. The game selects one of the two clips.
     sound=death_sound(build,death,{(77440,74467,31801),(64640,62145,31631)},'zombie')
-    bottom=next((p for p in trail if p['n']==2200),None)
+    bottom=next((p for p in trail if p['n']==bottom_at),None)
     require(bottom,'missing ramp end sample')
-    until=next(r for r in reversed(rows) if r['n']<=2200)
-    polls=sum(b[0]-a[0] for a,b in zip(keys[::2],keys[1::2]) if b[0]<=2200)
+    until=next(r for r in reversed(rows) if r['n']<=bottom_at)
+    polls=sum(b[0]-a[0] for a,b in zip(keys[::2],keys[1::2]) if b[0]<=bottom_at)
     return dict(walkPolls=polls,zombie='0x000491FC',targetedAt=focus,attacks=strikes,
                 dying=death,dead=dead,effect=sound,killsBefore=rows[0]['kills'],killsAfter=until['kills'],
                 finalPosition=[round(bottom[k],2) for k in ('x','y','z')])
@@ -305,20 +321,21 @@ def zombie_summary(build,magic):
 
 def ramp_summary(build,fight,hall=False):
     route=build['zombie']
+    bottom_at=ramp_end(build)
     reached=route['reached']
     goals=[(1080,340,55),(1110,760,65),(1115,1320,85),(1110,1840,75),(1030,2160,75),
            (475,2176,65),(-155,2176,55),(-160,2560,65),(-160,3060,65)]
     require(len(reached)==len(goals) and
             all(math.hypot(p['x']-x,p['y']-y)<=radius for p,(x,y,radius) in zip(reached,goals)) and
             all(a['n']<b['n'] for a,b in zip(reached,reached[1:])) and
-            reached[0]['n']>650 and reached[1]['n']<fight['dying']<reached[5]['n'] and
+            reached[0]['n']>build.get('magic',{}).get('handoff',650) and reached[1]['n']<fight['dying']<reached[5]['n'] and
             reached[0]['z']>80 and -130<reached[3]['z']<0 and -330<reached[-1]['z']<-210,
             'incomplete tunnel crossing')
     trail=route['trail']
-    bottom=next((t for t in trail if t['n']==2200),None)
-    keys=[k for k in route['keys'] if k[0]<=2200]
-    require(bottom and trail[-1]['n']==(4200 if hall else 2200) and keys and not keys[-1][1] and
-            reached[-1]['n']<=keys[-1][0]<=2160 and
+    bottom=next((t for t in trail if t['n']==bottom_at),None)
+    keys=[k for k in route['keys'] if k[0]<=bottom_at]
+    require(bottom and trail[-1]['n']==(bottom_at+2000 if hall else bottom_at) and keys and not keys[-1][1] and
+            reached[-1]['n']<=keys[-1][0]<=bottom_at-40 and
             math.dist([bottom[k] for k in ('x','y','z')],[-160,3060,-260])<160,'missing lower ramp arrival')
     return dict(top=reached[0]['n'],firstDescent=reached[2]['n'],tunnel=reached[5]['n'],
                 secondDescent=reached[7]['n'],arrival=reached[-1]['n'])
@@ -326,18 +343,19 @@ def ramp_summary(build,fight,hall=False):
 
 def hall_summary(build):
     route=build['zombie']
+    bottom_at=ramp_end(build)
     goals=[(-160,3490,60),(-130,3990,70),(-180,4410,65),(-410,4540,50),
            (-783,4625,55),(-904,4696,45),(-1039,4761,45),(-1183,4737,55),(-1298,4776,55),
            (-1430,4793,45),(-1583,4805,50),(-1761,4803,55),(-1967,4669,55),(-2198,4680,55),
            (-2404,4458,60),(-2401,4225,60),(-2406,4024,55)]
     reached=route['hall']
-    require(len(reached)==len(goals) and 2200<reached[0]['n']<reached[-1]['n']<=4160 and
+    require(len(reached)==len(goals) and bottom_at<reached[0]['n']<reached[-1]['n']<=bottom_at+1960 and
             all(a['n']<b['n'] for a,b in zip(reached,reached[1:])) and
             all(math.hypot(p['x']-x,p['y']-y)<=radius and -470<p['z']<-165
                 for p,(x,y,radius) in zip(reached,goals)) and
             reached[9]['z']>-310 and reached[-1]['z']<-340,'incomplete lower hall')
     states=route['changes']
-    initial=next(r for r in reversed(states) if r['n']<=2200)
+    initial=next(r for r in reversed(states) if r['n']<=bottom_at)
     final=states[-1]
     require(len(initial['dead'])==len(final['dead'])==10 and
             not final['playerState'] and 1004 in final['menus'] and
@@ -345,14 +363,14 @@ def hall_summary(build):
     # Stage 72 only fires if health gets low. Never accept a different
     # tutorial or a menu that vanished before the click.
     warning=None
-    if any(1011 in s['menus'] for s in states if s['n']>2200) or route.get('prompt'):
+    if any(1011 in s['menus'] for s in states if s['n']>bottom_at) or route.get('prompt'):
         prompt=route.get('prompt')
         clicks=route.get('clicks')
         closed=route.get('closed',0)
         require(prompt and number(prompt['active'])==0x1e723 and not prompt['callback'] and
                 not prompt['arg'] and 72 in prompt['stages'] and
                 route.get('button')==1 and route.get('payloadMatches') and clicks and
-                2200<prompt['n']<clicks[0][0]<=clicks[-1][0]<closed<=4160 and
+                bottom_at<prompt['n']<clicks[0][0]<=clicks[-1][0]<closed<=bottom_at+1960 and
                 any(s['n']==prompt['n'] and s['mq']==72 and 1011 in s['menus'] for s in states) and
                 any(s['n']==closed and 1011 not in s['menus'] for s in states),
                 'missing low health response')
@@ -361,8 +379,8 @@ def hall_summary(build):
     for i,ref in enumerate([0x38172,0x38173,0x38171,0x38175,0x38176,0x38818],4):
         if initial['dead'][i] or not final['dead'][i]:
             continue
-        strikes=[a['n'] for a in route['attacks'] if a['n']>2200 and number(a['id'])==ref]
-        died=next(r['n'] for r in states if r['n']>2200 and r['dead'][i])
+        strikes=[a['n'] for a in route['attacks'] if a['n']>bottom_at and number(a['id'])==ref]
+        died=next(r['n'] for r in states if r['n']>bottom_at and r['dead'][i])
         require(strikes and strikes[-1]<died and final['dead'][i]==2,'unconfirmed lower hall fight')
         kills.append(dict(ref=f'0x{ref:08X}',strikes=strikes,dying=died,
                           effect=death_sound(build,died,RAT_DEATH,'rat')))
@@ -370,9 +388,9 @@ def hall_summary(build):
             len({k['effect']['n'] for k in kills})==len(kills),'missing hall kill credit')
     last=route['trail'][-1]
     pos=[last[k] for k in ('x','y','z')]
-    require(last['n']==4200 and math.dist(pos,[-2406,4024,-388])<160,'lost west stair landing')
-    keys=[k for k in route['keys'] if k[0]>2200]
-    require(keys and keys[0][1] and not keys[-1][1] and keys[-1][0]<=4160,'missing lower hall movement')
+    require(last['n']==bottom_at+2000 and math.dist(pos,[-2406,4024,-388])<160,'lost west stair landing')
+    keys=[k for k in route['keys'] if k[0]>bottom_at]
+    require(keys and keys[0][1] and not keys[-1][1] and keys[-1][0]<=bottom_at+1960,'missing lower hall movement')
     return dict(arrival=reached[-1]['n'],westCorner=reached[6]['n'],stairs=reached[10]['n'],
                 walkPolls=sum(b[0]-a[0] for a,b in zip(keys[::2],keys[1::2])),
                 lowHealth=warning,rats=kills,killDelta=final['kills']-initial['kills'],finalPosition=[round(v,2) for v in pos])

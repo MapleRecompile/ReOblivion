@@ -225,7 +225,7 @@ if (cavern && !fromHall && !(continuous && process.argv.includes('--hall-walk'))
   throw Error('cavern walk requires --from-hall or continuous lower hall');
 if (continuous && saveCavern) throw Error('unexpected --save-cavern in continuous route');
 if (cavern) build.cavern=cavern.record;
-const magic=process.argv.includes('--magic-walk')?(await import('./magic_input.mjs')).magicWalk():null;
+const magic=process.argv.includes('--magic-walk')?(await import('./magic_input.mjs')).magicWalk(continuous && process.argv.includes('--zombie-walk')):null;
 if (magic && !restoreDungeon && !(continuous && process.argv.includes('--enter-dungeon')))
   throw Error('--magic-walk requires --restore-dungeon or continuous dungeon entry');
 if (magic) build.magic=magic.record;
@@ -236,7 +236,7 @@ if (saveHall && !hall) throw Error('--save-hall requires --hall-walk');
 if (hall && !process.argv.includes('--zombie-walk')) throw Error('--hall-walk requires --zombie-walk');
 if (process.argv.includes('--zombie-walk')) {
   if (!magic) throw Error('--zombie-walk requires --magic-walk');
-  magic.zombie=(await import('./zombie_input.mjs')).zombieWalk(hall,saveHall);
+  magic.zombie=(await import('./zombie_input.mjs')).zombieWalk(hall,saveHall,continuous);
   build.zombie=magic.zombie.record;
 }
 const restoreGear=process.argv.includes('--restore-gear');

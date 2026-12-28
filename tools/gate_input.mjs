@@ -106,7 +106,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       else if (sneak?.tripwire && elapsed>sneak.duration) sneak.tripwire.record.polls++;
       else if (sneak) sneak.record.polls++;
       else if (cavern) cavern.record.polls++;
-      else if (magic?.zombie && elapsed>650) magic.zombie.record.polls++;
+      else if (magic?.zombie && elapsed>(magic.record.handoff??magic.record.limit??650)) magic.zombie.record.polls++;
       else if (magic) magic.record.polls++;
       else if (breach) breach.observe();
       else if (walk) walk.observe();
@@ -164,7 +164,15 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       }
       if (magic && n>=100) {
         const sample={x,y,z,yaw,pitch,main,cg,mq,menus,cursor};
-        if (magic.zombie && n>650) {
+        if (magic.record.limit && n>=650 && !magic.record.handoff) {
+          // Keep the same clock and input stream. Never transfer control
+          // while a surviving target or a held button still owns the fight.
+          const settled=magic.record.changes.at(-1)?.dead===2;
+          if (settled && n%10===0 && n>(magic.record.attacks.at(-1)??0)+4)
+            magic.record.handoff=n;
+          else if (n>=magic.record.limit) throw Error('live tutorial fight timed out');
+        }
+        if (magic.zombie && n>(magic.record.handoff??magic.record.limit??650)) {
           // A late kill can still be playing its death animation at 650.
           // Keep watching the actual rat without extending the input window.
           if (magic.record.changes.at(-1)?.dead===1) {
