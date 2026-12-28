@@ -1,6 +1,8 @@
 """Private integer flag trial over the active stack-single hot translations."""
 import argparse
 import json
+import mmap
+import subprocess
 from pathlib import Path
 import re
 
@@ -9,6 +11,7 @@ from tools.build_client import region_router, sha, snapshot
 from tools.perf.stack_trial import build_trial
 from tools.perf.zone_arena import START, collect
 from tools.perf.zone_dot import HEADER
+from tools.perf.zone_tail import spans
 
 PARITY='c->eflags_pf = parity8(r_);'
 POPCOUNT='c->eflags_pf = 1u ^ (__builtin_popcount(uint32_t(r_) & 255u) & 1u);'
@@ -92,9 +95,30 @@ def rewrite(source,paired):
     (source/'manifest.json').write_text(json.dumps(m,sort_keys=True,indent=2)+'\n')
 
 
+def verify(path):
+    """Count surviving popcounts only in the trial zones, ignoring helpers."""
+    ld=subprocess.check_output(['em++','-print-prog-name=wasm-ld'],text=True).strip()
+    tool=Path(ld).with_name('llvm-objdump')
+    with path.open('rb') as file,mmap.mmap(file.fileno(),0,access=mmap.ACCESS_READ) as data:
+        ranges=list(spans(data,b'flag_zone_'))
+    code=subprocess.check_output([tool,'-d','--no-show-raw-insn',f'--start-address={ranges[0][0]}',
+                                  f'--stop-address={ranges[-1][1]}',path])
+    counts=[0]*len(ranges)
+    index=0
+    for m in re.finditer(rb'^\s*([0-9a-f]+):\s+i32\.popcnt\b',code,re.M):
+        pc=int(m[1],16)
+        while ranges[index][1]<=pc:
+            index+=1
+        if ranges[index][0]<=pc:
+            counts[index]+=1
+    require(any(counts),'no linked hot popcounts')
+    return dict(linkedZones=len(counts),withPopcount=sum(n>0 for n in counts),popcount=sum(counts))
+
+
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--paired',action='store_true')
     cli.add_argument('--output',type=Path,required=True)
     args=cli.parse_args()
-    print(json.dumps(build_trial(args.output,args.paired,rewrite)))
+    result=build_trial(args.output,args.paired,rewrite)
+    print(json.dumps(dict(**result,**verify(args.output/'oblivion.wasm'))))

@@ -136,7 +136,7 @@ def rewrite(source,paired):
     (source/'manifest.json').write_text(json.dumps(m,sort_keys=True,indent=2)+'\n')
 
 
-def spans(data):
+def spans(data,prefix=b'tail_zone_'):
     # Only disassemble the selected function range of the import-free module.
     ids=set()
     pos=8
@@ -160,12 +160,12 @@ def spans(data):
                 for _ in range(count):
                     index,j=uleb(data,j)
                     n,j=uleb(data,j)
-                    if data[j:j+10]==b'tail_zone_':
+                    if data[j:j+len(prefix)]==prefix:
                         ids.add(index)
                     j+=n
-    require(code is not None and ids,'missing tail functions')
+    require(code is not None and ids,'missing matching zone functions')
     count,i=uleb(data,code)
-    require(max(ids)<count,'unexpected tail indices')
+    require(max(ids)<count,'unexpected zone indices')
     last=max(ids)
     for index in range(last+1):
         n,j=uleb(data,i)
