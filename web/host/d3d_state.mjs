@@ -32,6 +32,11 @@ export function deviceState(com,width,height) {
   const transforms=new Map();
   // D3DMATERIAL9 in SDK order, with immediate ownership of all 17 floats.
   const state=defaults(),{material}=state;
+  // Keep the sparse map for validating keys and producing snapshots.
+  // Mirror accepted render DWORDs for direct indexing in both draw paths.
+  const renderWords=new Uint32Array(Math.max(...state.render.keys())+1);
+  for (const [key,value] of state.render) renderWords[key]=value;
+  state.renderWords=renderWords;
   // Cache only decoded D3D state. Each submission still resolves the live
   // texture and takes its own copy of these fields.
   const drawSamplers=Array.from({length:16},()=>({valid:false}));
@@ -117,7 +122,8 @@ export function deviceState(com,width,height) {
     writes++;
     if (map.get(key)!==value) {
       map.set(key,value);
-      if (map===state.sampler) drawSamplers[key>>>6].valid=false;
+      if (map===state.render) renderWords[key]=value;
+      else if (map===state.sampler) drawSamplers[key>>>6].valid=false;
       changes++;
     }
     return 0;

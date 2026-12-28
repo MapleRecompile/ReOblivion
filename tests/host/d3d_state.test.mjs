@@ -172,3 +172,42 @@ test('programmable sampler updates preserve submitted packets and retry invalid 
   assert.deepEqual(original,saved);
   assert.equal(packets[1].images[0].bias,-0.25);
 });
+
+test('draw words track each valid render key and leave previously submitted packets intact',()=>{
+  const state=deviceState({},640,480);
+  const {renderWords}=state.drawState();
+  for (const [key,initial] of defaults().render) {
+    assert.equal(renderWords[key],initial);
+    const value=(0xfedcba98^key)>>>0;
+    assert.equal(state.call('SetRenderState',key,value),0);
+    assert.equal(renderWords[key],value);
+    assert.equal(state.snapshot().render.get(key),value);
+    assert.equal(state.call('SetRenderState',key,initial),0);
+    assert.equal(renderWords[key],initial);
+  }
+  const before=renderWords.slice();
+  for (const key of [0,renderWords.length,0xffffffff])
+    assert.equal(state.call('SetRenderState',key,1),0x8876086c);
+  assert.equal(state.call('SetRenderState',165,1),0);
+  assert.deepEqual(renderWords,before);
+
+  const packets=[],target={drawProgrammable:packet=>{packets.push(packet);return 0;}};
+  const buffer={gpu:{},size:2048,ensure:()=>0,format:101};
+  const buffers={binding:()=>({buffer,offset:0,stride:20})};
+  const program={vs:{},ps:{result:{reflection:{samplers:[]}}},elements:[[0]],constants:{}};
+  const draw=()=>indexedDraw(target,buffers,null,state,0,true,null,[4,0,0,4,0,2],program);
+  assert.equal(draw(),0);
+  for (const [key,value] of [[27,1],[19,5],[20,6],[15,1],[25,4],[24,259],[52,1],[57,511]])
+    assert.equal(state.call('SetRenderState',key,value),0);
+  assert.equal(draw(),0);
+  for (const [key,value] of Object.entries(program)) assert.equal(packets[1][key],value);
+  assert.deepEqual(packets[1].blend,{src:5,dst:6});
+  assert.deepEqual(packets[1].alphaTest,{func:4,reference:3});
+  assert.equal(packets[1].stencil.reference,255);
+  assert.equal(state.call('SetRenderState',56,0),0);
+  assert.match(draw().pending,/stencil/);
+  assert.equal(packets[1].stencil.compare,8);
+  assert.equal(packets[0].blend,undefined);
+  assert.equal(packets[0].alphaTest,null);
+  assert.equal(packets[0].stencil,undefined);
+});
