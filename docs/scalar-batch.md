@@ -68,3 +68,15 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.scalar_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --output build/scalar-first.json
 .venv/bin/python -m tools.perf.scalar_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --output build/scalar-reverse.json --reverse-pair
 ```
+
+## 试玩开关和重启验证
+
+在仓库根目录运行 `REOBLIVION_PLAY_BATCH=1 node tools/play.mjs`。省略环境变量后重启本地服务即可恢复原逐次轮询。开关只改变[试玩 Worker](../web/play-worker.mjs)的执行方式，兼容现有画质、音乐、资源和 Mod 档位，不改变存档名称空间。低命中策略在[独立模块](../web/play-poll.mjs)中实现。每次限制到下一个 2,048 步边界，计数不超过窗口的一半才在下一窗口继续批处理。遇到等待、Present 或其他普通调用即交还外层。需要观察每个入口时继续使用 step 或带观察器的 run。
+
+[试玩页 Chrome 验收](../reports/tes4-1.0.228-cb6aa2fb/play-settings-batch-restart-local.json)使用整理后的公共实现、独立临时配置、640×480 和 `build/post` 的 `58b43e8112c0`。首次启动在 181 个菜单帧内打开字幕，保存版本 2。重启后读回版本 2，在 196 帧内关闭字幕并保存版本 3。两轮各有 6 次带可播放 PCM 的声音事件。启用批量路径时分别用 2,024,434 和 2,047,935 次外层调用处理 56,669,825 和 56,714,606 次轮询。没有对听感或持续室外帧率作此推论。
+
+```sh
+REOBLIVION_SCALAR_BUILD=build/fps-stack-single/candidate node --test tests/perf/scalar_batch.mjs tests/perf/play_poll.test.mjs
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_play_settings --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --batch --report
+```

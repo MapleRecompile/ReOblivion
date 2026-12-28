@@ -30,6 +30,7 @@ const packs=process.env.REOBLIVION_PACKS===undefined?null:await playPacks(proces
 if (zones) console.error('Using verified '+zones+'-zone build',sha);
 else if (dispatch) console.error('Pinned dispatch trial',sha);
 const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,packed:packs?.packed,
+  batchPoll:process.env.REOBLIVION_PLAY_BATCH==='1'||undefined,
   imports:JSON.parse(await readFile(profile+'imports.json')),layout});
 const routes=new Map([
   ['/',[root+'web/play.html','text/html; charset=utf-8']],

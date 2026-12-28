@@ -19,7 +19,7 @@ export function settingsTrial(w,layout,settings,target) {
   };
   return {driver:route.driver,voice(event) {
     if (event.type==='play' && event.pcm?.byteLength && event.volume>-10000) plays++;
-  },observe(rt) {
+  },observe(rt,batchStats) {
     const ready=mainMenuRun(rt.guest,layout.regions.heap);
     const submit=target.present;
     target.present=()=>{
@@ -30,7 +30,7 @@ export function settingsTrial(w,layout,settings,target) {
           if (route.result.returned) {
             const {calls,glyphs,bGeneralSubtitles}=route.result;
             postMessage({settingsResult:{revision,restored,frames,calls,glyphs,bGeneralSubtitles,plays,
-              savedRevision:settings.revision}});
+              ...batchStats?.(),savedRevision:settings.revision}});
           }
         } else if (!route.result.returned && frames) throw Error('interrupted player menu');
         draws=0;

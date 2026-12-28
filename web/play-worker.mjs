@@ -16,7 +16,7 @@ const status=text=>postMessage({text});
 let runtime;
 const yieldTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
 async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine,usePacks) {
-  const {files,layout,imports,assetVersion,modManager,packed}=await fetch('/profile').then(r=>r.json());
+  const {files,layout,imports,assetVersion,modManager,packed,batchPoll}=await fetch('/profile').then(r=>r.json());
   if (usePacks && (!packed || !ioWorker || ioWindow!==3 || !engine || !pace))
     throw Error('未配置压缩资源包，请检查 REOBLIVION_PACKS 和启动档位');
   if (modManager) postMessage({modManager:true});
@@ -28,11 +28,11 @@ async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine,use
     (await import('./play-pacing.mjs')).pacedAssets(files,fetch,2048,assetVersion,{profile:pace}):
     assets(files,fetch,2048,assetVersion);
   const cachedReads=engine && ioWorker && ioWindow===3;
-  try {await play(canvas,graphics,device,mods,source,layout,imports,cachedReads);}
+  try {await play(canvas,graphics,device,mods,source,layout,imports,cachedReads,batchPoll);}
   finally {source.close?.();}
 }
 
-async function play(canvas,graphics,device,mods,source,layout,imports,cachedReads) {
+async function play(canvas,graphics,device,mods,source,layout,imports,cachedReads,batchPoll) {
   let mount,pluginPlan,saveKey,saveContext,lock;
   if (mods!==undefined) {
     status('正在核对所选文件和插件顺序');
@@ -76,14 +76,14 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
           throw error;
         }
       }};
-    await loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256);
+    await loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,batchPoll);
   } finally {
     settings?.close();
     db.close();
   }
 }
 
-async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256) {
+async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,batchPoll) {
   const target=display(device,canvas,{batch:true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const soundProfile={lateVoiceReturnVA:0x6962ae,
@@ -99,9 +99,11 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     if (!code) {metrics.present(performance.now(),source.receivedBytes());swapped=true;}
     return code;
   };
-  status('正在初始化原版引擎');
+  const polls=batchPoll===true?(await import('./play-poll.mjs')).batchPoll(rt):null;
+  status(polls?'正在初始化原版引擎 · 批量轮询':'正在初始化原版引擎');
   for (let i=0;;i++) {
-    const stop=rt.poll(65536);
+    const stop=polls?polls.next(i):rt.poll(65536);
+    if (polls) i+=polls.count-1;
     if (stop.reason==='io') {
       const begin=performance.now();
       await stop.ready;

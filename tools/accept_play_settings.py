@@ -11,7 +11,7 @@ from tools.image.source import open_source
 from tools.passage_cache import digest
 
 
-def instrument(routes):
+def instrument(routes,batch=False):
     for name in ['web/play','web/play-worker','web/play-metrics','web/input','tests/host/play_settings']:
         routes['/'+name+'.mjs']=('text/javascript',(ROOT/(name+'.mjs')).read_bytes)
     routes['/']=('text/html; charset=utf-8',(ROOT/'web/play.html').read_bytes)
@@ -25,6 +25,22 @@ def instrument(routes):
         ('  for (let i=0;;i++) {','  trial.observe(rt);\n  for (let i=0;;i++) {')]:
         require(source.count(before)==1,'player probe hook changed')
         source=source.replace(before,after)
+    if batch:
+        config=json.loads(routes['/profile'][1]())
+        config['batchPoll']=True
+        routes['/profile']=('application/json',lambda:json.dumps(config).encode())
+        routes['/web/play-poll.mjs']=('text/javascript',(ROOT/'web/play-poll.mjs').read_bytes)
+        require(source.count('  trial.observe(rt);')==1,'missing player batch probe')
+        source=source.replace('  trial.observe(rt);',"""  if (!polls) throw Error('missing player batch mode');
+  let batchCalls=0,batchTurns=0;
+  const next=polls.next;
+  polls.next=i=>{
+    const event=next(i);
+    batchCalls++;
+    batchTurns+=polls.count;
+    return event;
+  };
+  trial.observe(rt,()=>({batchCalls,batchTurns}));""")
     source="import {settingsTrial} from '/tests/host/play_settings.mjs';\n"+source
     routes[driver]=('text/javascript',source.encode)
     player='/web/play.mjs'
@@ -56,7 +72,7 @@ def validate(raw,restored):
     return row
 
 
-def check(image,chrome):
+def check(image,chrome,batch=False):
     wasm=ROOT/'build/post/oblivion.wasm'
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
@@ -65,12 +81,15 @@ def check(image,chrome):
         routes=server_routes(source,[],b'',False)
         del routes['/checkpoint']
         routes['/game.wasm']=('application/wasm',wasm.read_bytes)
-        instrument(routes)
+        instrument(routes,batch)
         def restart(raw,_):
             report['first']=validate(raw,False)
         raw,_=check_browser(None,chrome,routes=routes,expected=None,timeout=180,restart=restart,autoplay=True)
     report['reopened']=validate(raw,True)
     require(sha==digest(wasm),'changed settings build')
+    if batch:
+        for row in (report['first'],report['reopened']):
+            require(row['batchTurns']>row['batchCalls']>0,'expected active scalar batching')
     return report
 
 
@@ -78,8 +97,10 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--chrome',required=True,type=Path)
     parser.add_argument('--report',action='store_true')
+    parser.add_argument('--batch',action='store_true',help='enable adaptive scalar polling')
     args=parser.parse_args()
-    report=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome)
+    report=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.batch)
     if args.report:
-        (REPORT/'play-settings-restart-local.json').write_text(json.dumps(report,indent=2)+'\n')
+        name='play-settings-batch-restart-local.json' if args.batch else 'play-settings-restart-local.json'
+        (REPORT/name).write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
