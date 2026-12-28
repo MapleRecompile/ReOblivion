@@ -18,7 +18,8 @@ const paired=trial.hash==='f1f124dc498ac85bcfa8ca7218c8af102140807bb557190839d67
 if (!paired) assert.ok([
   'bc6d388007afceaf544b4f5de5d338075994f7ef0d15b4fe36cc5148ec1e5317',
   'cf9dbf4b29d0f48378cbaa0a852bad92ac59588045e58f6b8d158d9bb00216fc',
-  'a3a46f40137a552af4a6e23a0eff19d5d7cc2175051045f1e96197f329e9cc60'
+  'a3a46f40137a552af4a6e23a0eff19d5d7cc2175051045f1e96197f329e9cc60',
+  '298b9184b9df730b0e9306c0586ed82fb6fdbc23e6d8c3d1237144bbbeb8a2e0'
 ].includes(trial.hash));
 const code=readFileSync('generated/post/regions.cpp','utf8').split('void hot_0087eacd(')[1].split('\n}')[0];
 const stores=[...code.matchAll(/wr32\((0x[0-9a-f]+)u,/g)].map(m=>Number(m[1]));

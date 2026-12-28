@@ -41,5 +41,13 @@ class Simd(unittest.TestCase):
         self.assertIn('void hot_00401210() { stack(); }',trial)
         self.assertIn('#ifndef __wasm_simd128__',trial)
         self.assertNotIn('__wasm_simd128__',both)
+        single,none=transform(driver,regions,pcs,False)
+        self.assertIsNone(none)
+        self.assertNotIn('run_prefix',single)
+        self.assertNotIn('stack_region(',single)
+        self.assertEqual(single.count('uint32_t run('),1)
+        self.assertIn(kernel.replace('stack_region','simd_region'),single)
+        self.assertIn('return zone_007ff000(',single)
+        self.assertTrue(single.endswith('}\n'+trial))
         with self.assertRaises(ValueError):
             transform(driver.replace('return zone_00974c00','return stack_zone_00974c00'),regions,pcs)

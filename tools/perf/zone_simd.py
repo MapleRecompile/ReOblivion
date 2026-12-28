@@ -18,7 +18,7 @@ from tools.perf.zone_tail import spans
 THUNKS=(0x7ff000,0x974c00)
 
 
-def transform(driver,regions,pcs):
+def transform(driver,regions,pcs,paired=True):
     start=driver.index(START)
     extern=driver.index('extern "C" {',start)
     run=driver.index('uint32_t run(uint32_t budget) {',extern)
@@ -37,19 +37,27 @@ def transform(driver,regions,pcs):
                 router.count('return simd_'+thunk)==1,'unexpected thunk router')
         router=router.replace('simd_'+thunk,thunk)
     trial=original.replace('stack_region(','simd_region(').replace('uint32_t run(','uint32_t run_prefix(')
-    return driver[:extern]+router+driver[extern:end-1]+trial+driver[end-1:],prefix
+    if paired:
+        return driver[:extern]+router+driver[extern:end-1]+trial+driver[end-1:],prefix
+    # Retain the generated base router for snapshot validation. Replace the
+    # stack dispatcher and its helpers, without leaving two runnable paths.
+    kernel=trial.replace('uint32_t run_prefix(','uint32_t run(')
+    return driver[:start]+router+driver[extern:run]+kernel+'}\n'+prefix,None
 
 
 def rewrite(source,paired):
     m=snapshot(source)
-    require(paired and m['files']['include/x86.h']=='d3d253c9e72576c9d587f5237012456570e2508dd660b947c0489beb1eaf203d'
+    require(m['files']['include/x86.h']=='d3d253c9e72576c9d587f5237012456570e2508dd660b947c0489beb1eaf203d'
             and m['files']['regions.cpp']=='e9ea634060e9ae430f9f8b1112952f7912cba3e1fc50633dfb1af34a8cf76774',
             'unexpected hot sources')
     pcs=tuple(int(k,16) for k in m['sceneRegions'])
-    driver,prefix=transform((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs)
-    m['exports'].append('run_prefix')
-    m['sources'].append('prefix.cpp')
-    for name,text in [('driver.cpp',driver),('prefix.cpp',prefix)]:
+    driver,prefix=transform((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs,paired)
+    files={'driver.cpp':driver}
+    if paired:
+        m['exports'].append('run_prefix')
+        m['sources'].append('prefix.cpp')
+        files['prefix.cpp']=prefix
+    for name,text in files.items():
         (source/name).write_text(text)
         m['files'][name]=sha(source/name)
     for name in ('zone_arena.py','zone_simd.py'):
@@ -87,6 +95,7 @@ def inspect(path):
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output',type=Path,required=True)
+    cli.add_argument('--single',action='store_true',help='compile only the SIMD entry in driver.cpp')
     args=cli.parse_args()
-    result=build_trial(args.output,True,rewrite,simd_source='prefix.cpp')
+    result=build_trial(args.output,not args.single,rewrite,simd_source='driver.cpp' if args.single else 'prefix.cpp')
     print(json.dumps(dict(**result,**inspect(args.output/'oblivion.wasm'))))
