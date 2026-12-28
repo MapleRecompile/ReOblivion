@@ -247,13 +247,13 @@ test('pending page copies are bounded and available before OPFS commit',async()=
 });
 
 test('disk eviction respects byte and file limits, protects reads and ignores unrelated names',async()=>{
-  for (const [count,size] of [[2560,PAGE],[4096,1]]) {
+  for (const [count,size,outdoor] of [[2560,PAGE,false],[4096,1,false],[5120,PAGE,true],[5120,1,true]]) {
     const {storage,files}=storageFixture('reoblivion-pages-v1');
     const page=i=>({hash:i.toString(16).padStart(64,'0'),raw:size,stored:size,codec:0});
     const payload=new Uint8Array(size);
     files.set('unrelated',payload);
     for (let i=0;i<count;i++) files.set([page(i).hash,size,size,0].join('.'),payload);
-    const cache=await openPageCache(storage);
+    const cache=await openPageCache(storage,{outdoor});
     assert.equal(cache.stats().used,count*size);
     const active=cache.read(page(0));
     cache.write(page(count),payload);

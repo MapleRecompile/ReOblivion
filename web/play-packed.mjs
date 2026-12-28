@@ -7,7 +7,7 @@ import {audio} from './play-pacing.mjs';
 
 export function packedPages(reader,version,{files,release},{
     decoder=()=>browserDecoder(async()=> (await import('/vendor/zstd.mjs')).default()),
-    openCache=openPageCache}={}) {
+    openCache=()=>openPageCache(undefined,{outdoor:true})}={}) {
   if (!/^[0-9a-f]{64}$/.test(version) || !Array.isArray(files) || !files.length ||
       !release || !/^[0-9a-f]{64}$/.test(release.catalog)) throw Error('invalid packed profile');
   const prefix='/asset/'+version+'/';
