@@ -231,7 +231,13 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
         });
       }
       party.push(row);
-      progress?.(row);
+      if (progress && fromPrison && cg>=28) {
+        const {loot,gear,combat}=walk;
+        const ui=gear.record.changes.at(-1)?.ui;
+        progress({...row,menus,killed:combat.record.completed,aim:loot.record.aim.at(-1),
+          activate:loot.record.activate,ui:ui && [ui.mode,ui.top,ui.active,ui.visible],
+          cursor,lastClick:gear.record.clicks.at(-1)?.kind,lastKey:gear.record.keys.at(-1)});
+      } else progress?.(row);
     }
     if (resumed && n===0) end=checkpoint.begin(0);
     if (checkpoint?.record.start!==undefined) {
