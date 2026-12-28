@@ -134,6 +134,37 @@ def check_pairs(samples):
             require(abs(sum(row[i] for row in rows)-1000*ms)<=len(rows),'inconsistent paired timing')
 
 
+def frame_io_summary(samples):
+    """Correlate game-side page completions and foreground waits, not network bytes."""
+    from collections import Counter
+    counts=Counter()
+    for prev,sample in zip(samples,samples[1:]):
+        rows=sample['demand']['rows']
+        frame=prev['frame']
+        received=waited=long_frames=0
+        for row in rows:
+            require(len(row)==8 and all(type(n) is int and n>=0 for n in row) and
+                    frame<row[0]<=sample['frame'] and row[2]+row[3]<=row[1]+2,'invalid frame demand')
+            frame,elapsed,wait,_,sound,voices,music,other=row
+            received+=sum(row[4:])
+            waited+=wait
+            if elapsed<=100000:
+                continue
+            long_frames+=1
+            counts.update(longFrames=1,longUs=elapsed,waitUs=wait,soundBytes=sound,
+                          voiceBytes=voices,musicBytes=music,otherBytes=other)
+            if sound:
+                counts['soundFrames']+=1
+                if wait*2>=elapsed:
+                    counts['soundAndMajorityWait']+=1
+            if elapsed-wait>100000:
+                counts['stillLongWithoutWait']+=1
+        require(received==sample['demand']['received'] and
+                abs(waited-sample['waitMs']*1000)<=len(rows)+1 and
+                long_frames==sample['timing']['overMs']['100'],'inconsistent frame demand')
+    return dict(counts)
+
+
 def pair_summary(samples):
     """Summarize adjacent eight-frame groups after per-window warmup."""
     from statistics import mean, median
@@ -181,14 +212,21 @@ def poll_soak_routes(routes):
         (b'return {frame,cell,',b"return {mode:'poll',frame,cell,")])
 
 
-def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,poll_soak=False,paired_soak=False,cached_reads=False,persistent_io3=False,packs=None):
+def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,
+          dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,
+          poll_soak=False,paired_soak=False,frame_io=False,audio_window=False,
+          cached_reads=False,persistent_io3=False,packs=None):
     require(not packs or persistent_io3,'use --persistent-io3 with --packs')
     require(not paired_soak or (dispatch and poll_soak and not packs and 0<soak<=120),
             'paired timing requires a private poll soak build and 30 to 120 seconds')
+    require(not frame_io or 0<soak<=120,'frame transfers require a soak up to 120 seconds')
     require(not poll_soak or soak,'poll mode requires outdoor soak')
     require(not profile_threads or soak,'thread timing requires outdoor soak')
     require(sum((balanced_io3,recovery_io3,persistent_io3))<=1,'conflicting page worker profiles')
+    require(not audio_window or (persistent_io3 and not packs),'audio window requires persistent raw pages')
     pace='balanced-recovery' if recovery_io3 else 'balanced' if balanced_io3 or persistent_io3 else None
+    if audio_window:
+        pace='balanced-audio'
     cached_reads |= persistent_io3
     require(type(soak) is int and 0<=soak<=1800 and not soak%30 and
             not (soak and (cross or returns)),'invalid soak duration or route')
@@ -269,6 +307,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
             profile['cross']=cross
             profile['returns']=returns
             profile['soakSeconds']=soak
+            if frame_io:
+                profile['frameIO']=True
             if paired_soak:
                 profile['pairedSoak']=True
             del profile['path']
@@ -289,6 +329,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     require(digest(wasm)==sha,'build changed during capture')
     if soak:
         check_soak(data,rss,soak)
+        if frame_io:
+            frame_io_summary(data['soak'])
         if paired_soak:
             check_pairs(data['soak'])
         require(all(row.get('mode')==('poll' if poll_soak else None) for row in data['soak']),
@@ -349,6 +391,9 @@ def check_balanced_worker(data,expected='balanced',persistent=False,warm=False):
                 0<=disk['hits']<=assets['ioWorker']['responses'] and
                 disk['hits']<=disk['bytes']<=65536*disk['hits'] and
                 (disk['hits']>0 if warm else disk['written']>0),'invalid persistent page cache')
+    if expected=='balanced-audio':
+        require(pace['requestPeak100ms']<=262144 and pace['requestPeak1s']<=2097152,
+                'audio scheduling exceeded the request budget')
     require(assets['readWindow']['width']==3 and assets['readWindow']['overlapped']>0 and
             pace['profile']==expected and pace['rate']==2*1024**2 and not pace['cancelled'] and
             pace['arrived']+pace['cachedBytes']+(disk['bytes'] if disk else 0)==assets['received'] and pace['requested']==pace['arrived']
@@ -526,6 +571,8 @@ if __name__=='__main__':
     group.add_argument('--balanced-io3',action='store_true',help='test paced three-page worker reads')
     parser.add_argument('--packs',type=Path,help='use verified N0 assets and streamed engine with --persistent-io3')
     parser.add_argument('--cached-reads',action='store_true',help='complete resident resource reads synchronously')
+    parser.add_argument('--audio-window',action='store_true',help='use earned credit for blocking audio in persistent I/O mode')
+    parser.add_argument('--frame-io',action='store_true',help='classify resource page arrivals by Present interval')
     parser.add_argument('--paired-soak',action='store_true',help='alternate run_prefix and run after Continue, implies --poll-soak')
     parser.add_argument('--poll-soak',action='store_true',help='use brief successful imports during outdoor endurance')
     parser.add_argument('--profile-threads',action='store_true',help='split soak time by selected guest thread and awaits')
@@ -539,7 +586,8 @@ if __name__=='__main__':
     args.poll_soak |= args.paired_soak
     args.restart |= args.cross_water or bool(args.sewer_returns or args.soak_seconds)
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds,
-                 dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,poll_soak=args.poll_soak,paired_soak=args.paired_soak,
+                 dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,
+                 poll_soak=args.poll_soak,paired_soak=args.paired_soak,frame_io=args.frame_io,audio_window=args.audio_window,
                  cached_reads=args.cached_reads,persistent_io3=args.persistent_io3,packs=args.packs)
     if args.report:
         name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
@@ -547,6 +595,10 @@ if __name__=='__main__':
             name=name.replace('-local','-'+(result['exit'] if args.restart else result)['wasmSha256'][:12]+'-local')
         if args.cached_reads:
             name=name.replace('-local','-resident-local')
+        if args.audio_window:
+            name=name.replace('-local','-audio-window-local')
+        if args.frame_io:
+            name=name.replace('-local','-pages-local')
         if args.paired_soak:
             name=name.replace('-local','-paired-local')
         if args.poll_soak:
@@ -566,6 +618,8 @@ if __name__=='__main__':
     output={k:summary[k] for k in ('timing','phases','music','movement','travel') if k in summary}
     if args.soak_seconds:
         output['soak']=soak_summary(summary['soak'])
+    if args.frame_io:
+        output['frameIO']=frame_io_summary(summary['soak'])
     if args.paired_soak:
         output['paired']=pair_summary(summary['soak'])
     print(json.dumps(output))

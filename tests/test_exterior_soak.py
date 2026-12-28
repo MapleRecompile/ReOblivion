@@ -64,6 +64,20 @@ class Soak(unittest.TestCase):
         self.assertEqual((out['groups'],out['bFaster'],out['medianSavedMs']),(2,2,3))
         self.assertEqual((out['A']['n'],out['B']['draws'],out['B']['meanMs']),(8,24,38))
 
+    def test_frame_io_summary_validates_each_window_and_counts_wait_dominance(self):
+        from tools.accept_exterior import frame_io_summary
+        rows=[[1,110000,60000,50,1000,0,0,0],[2,110000,20,50,0,0,500,0],[3,50500,0,50,0,0,0,0]]
+        sample=dict(frame=3,timing=dict(overMs={'100':2}),waitMs=60.02,demand=dict(received=1500,rows=rows))
+        samples=[dict(frame=0),sample]
+        self.assertEqual(frame_io_summary(samples),dict(longFrames=2,longUs=220000,waitUs=60020,
+                         soundBytes=1000,voiceBytes=0,musicBytes=500,otherBytes=0,soundFrames=1,
+                         soundAndMajorityWait=1,stillLongWithoutWait=1))
+        for i,value in [(0,2),(1,100000),(2,200000),(4,0)]:
+            broken=deepcopy(samples)
+            broken[1]['demand']['rows'][0][i]=value
+            with self.assertRaises(ValueError):
+                frame_io_summary(broken)
+
     def test_resident_counts_require_a_complete_hit(self):
         data=dict(assets=dict(hits=4))
         check_resident(data,False)
@@ -103,6 +117,8 @@ class Soak(unittest.TestCase):
 
     def test_invalid_or_combined_routes_rejected_before_browser_launch(self):
         for options in [dict(soak=s) for s in (-30,1,59,1801,True)]+[dict(poll_soak=True),dict(paired_soak=True,soak=30),dict(soak=60,cross=True),dict(soak=60,returns=1),
+                dict(audio_window=True),dict(frame_io=True,soak=150),dict(frame_io=True),
+                dict(persistent_io3=True,packs=True,audio_window=True),
                 dict(balanced_io3=True,recovery_io3=True),dict(persistent_io3=True,balanced_io3=True)]:
             with self.assertRaises(ValueError):
                 check(None,None,None,**options)

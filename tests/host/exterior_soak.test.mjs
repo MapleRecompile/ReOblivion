@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {soakTiming,pairedFrames} from './exterior_soak.mjs';
+import {assets} from '../../web/play-assets.mjs';
+import {soakTiming,pairedFrames,framePages} from './exterior_soak.mjs';
 
 test('outdoor soak retains the interval between successive windows',()=>{
   const times=Array.from({length:601},(_,i)=>i*50+987);
@@ -40,4 +41,29 @@ test('soak only switches kernels between frames, resets timing deltas and restor
   trial.restore();
   assert.equal(driver.run,normal);
   assert.throws(()=>pairedFrames(driver,{run:normal,run_prefix:normal}),/distinct/);
+});
+
+test('frame pages count completed fills once and separate audio from other resources',async()=>{
+  const files=['Data/Oblivion - Sounds.bsa','Data\\Oblivion - Voices2.bsa','theme.MP3','texture.dds']
+    .map((path,i)=>({path,bytes:i+1}));
+  const reader={readPage:async(_,size)=>new Uint8Array(size)};
+  const source=assets(files,null,8,undefined,reader);
+  const demand=framePages(source);
+  assert.throws(()=>framePages(source),/observer/);
+  const read=i=>source.readAt(files[i].path,0,files[i].bytes);
+  await Promise.all([read(0),read(0),read(1)]);
+  demand.record(1,120,80,1);
+  await read(0);
+  demand.record(2,33,80,1);
+  await read(2);
+  demand.record(3,40,80,2);
+  assert.deepEqual(demand.take(),{received:6,rows:[[1,120000,80000,1000,1,2,0,0],[3,40000,0,1000,0,0,3,0]]});
+  await read(3);
+  demand.record(4,50,0,0);
+  assert.deepEqual(demand.take(),{received:4,rows:[[4,50000,0,0,0,0,0,4]]});
+  demand.record(5,100,0,0);
+  demand.record(6,100.00001,0,0);
+  assert.deepEqual(demand.take().rows.map(r=>r[1]),[100000,100001]);
+  demand.close();
+  framePages(source).close();
 });

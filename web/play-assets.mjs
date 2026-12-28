@@ -7,7 +7,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
   const width=reader?.windowPages??1;
   if (![1,3].includes(width)) throw RangeError('invalid asset read window');
   let received=0,hits=0,batches=0,overlapped=0,misses=0;
-  let cachedReads=0,cachedBytes=0;
+  let cachedReads=0,cachedBytes=0,pageObserver;
   async function load(key,id,index) {
     const bytes=Math.min(65536,files[id].bytes-index*65536);
     let data;
@@ -19,6 +19,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
     }
     if (data.length!==bytes) throw Error('short page '+key);
     received+=bytes;
+    pageObserver?.(files[id].path,bytes);
     return data;
   }
   async function page(id,index) {
@@ -88,7 +89,12 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
     cachedBytes+=size;
     return out;
   }
-  return {files,stats,readCachedAt,receivedBytes:()=>received,async readAt(name,offset,size) {
+  function observePages(observer) {
+    if (pageObserver || typeof observer!=='function') throw Error('invalid page observer');
+    pageObserver=observer;
+    return ()=>{if (pageObserver===observer) pageObserver=undefined;};
+  }
+  return {files,stats,readCachedAt,observePages,receivedBytes:()=>received,async readAt(name,offset,size) {
     const id=checkedId(name,offset,size);
     const out=new Uint8Array(size);
     for (let done=0;done<size;) {

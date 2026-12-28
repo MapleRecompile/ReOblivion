@@ -24,3 +24,36 @@
 | 150 | 2931.250 | 2400.000 | 725.000 | 600.000 | 239.345 | 150.000 |
 
 `node --test tests/r2/audio_window.mjs` 验证取消、变速、重试、混合大小、同需求对照与 512 组相位测试。模拟中无一组前台总等待增加。实际游戏会随时间与位置选择音效，每次请求的内容可能不同。
+
+## 室外逐帧核对
+
+本机 Chrome、640×480、1,439 区版 `ad8d5668`、原始 Wasm 单独传输。先出门存档，重启后 Continue，再转镜 90 秒。两个配置都使用独立读取 Worker、三页窗口和持久缓存。每轮用独立浏览器目录。分别运行下列命令，普通档去掉 `--audio-window`。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --persistent-io3 --poll-soak --frame-io --audio-window --soak-seconds 90 \
+  --dispatch build/fps-visits/candidate --report
+```
+
+| 指标（转镜阶段） | [普通平衡档](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-90-ad8d5668558d-pages-poll-persistent-io3-local.json) | [音频调度](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-90-ad8d5668558d-audio-window-pages-poll-persistent-io3-local.json) |
+|---|---:|---:|
+| 间隔数 | 2,141 | 1,943 |
+| 平均 FPS | 23.76 | 21.57 |
+| 分段最低 10 秒 FPS | 21.1 | 15.0 |
+| 读取等待 ms | 3,842.7 | 2,171.5 |
+| 缺页补入字节 | 11,064,759 | 12,451,840 |
+| 其中 Sounds.bsa 字节 | 8,912,896 | 10,289,152 |
+| 收到音效页的间隔数 | 26 | 31 |
+| 这些间隔的读取等待 ms | 3,788.7 | 2,104.7 |
+| 最长间隔 ms / 其中读取等待 ms | 500.5 / 398.3 | 379.0 / 288.5 |
+| 超过 100 ms | 28 | 38 |
+| 其中收到音效页且等待至少占一半 | 19 | 13 |
+| 扣除等待仍超过 100 ms | 8 | 25 |
+
+首次启动与重启的滚动请求峰值中，普通档最高为 256 KiB / 100 ms 和 1,920 KiB / 秒，新档为 256 KiB / 100 ms 和 2,048 KiB / 秒。新档的实际接收峰值为 2,112 KiB / 秒，超过发起预算一页。重启到结束的网络请求分别为 18,404,791 和 21,823,488 字节。两档两轮静音测试的音乐欠载均为零，未做扬声器听感验收。
+
+两次运行都与其他浏览器任务部分重叠，且请求序列不同。新档的第二个 30 秒仅 18.52 FPS，最后一段恢复到 24.22 FPS。实测可见等待缩短，整段帧率与长帧数量却变差，暂时只提供手动选择。应使用上面的同请求回放评估限速算法，并单独分析游戏计算和渲染。
+
+`--frame-io` 用于 30 至 120 秒的室外测试。每 30 秒的 `demand.rows` 仅记录耗时至少 50 ms、有前台等待或收到资源的间隔。八列依次为帧序号、间隔微秒、前台等待微秒、主动让出微秒、音效字节、语音字节、音乐字节和其他字节。以游戏 Worker 完成缺页填充的时间归类，包含持久缓存读回，同页并发合并只计一次，内存命中不计。后台读取也可能在某帧完成，不能仅凭同帧到达判定停顿来源。

@@ -14,7 +14,7 @@ export function soakTiming(times) {
 // After the regular Continue checks, keep the same guest, browser and device.
 // Keep only one sampling interval's frame history. A small mouse pan prevents
 // the game's idle camera taking over without moving the character to a new cell.
-export async function soak({rt,target,canvas,device,audio,source,memory,seconds,pair}) {
+export async function soak({rt,target,canvas,device,audio,source,memory,seconds,pair,frameIO}) {
   if (!Number.isInteger(seconds) || seconds<30 || seconds>1800 || seconds%30)
     throw RangeError('invalid soak duration');
   const {present,drawProgrammable}=target;
@@ -23,6 +23,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
   const samples=[];
   let measure,swapped=false,programs=0,frame=0,at,waitMs=0,io=0,waits=0,parked=0;
   const trial=pair && pairedFrames(pair.driver,pair.w);
+  const pages=frameIO?framePages(source):undefined;
   const start=performance.now(),times=[start];
   let previous=start,lastYield=start,nextTurn=start+1500,turn=1;
   function sample() {
@@ -62,6 +63,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
     if (measure) measure.capture([target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()],
       {programs,frame});
     trial?.record(at-previous,programs,waitMs,parked);
+    pages?.record(frame,at-previous,waitMs,parked);
     programs=0;
     swapped=true;
     return status;
@@ -90,6 +92,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
           nextTurn=at+1500;
         }
         if (measure?.returned(stop)) {
+          const demand=pages?.take();
           const {rows}=await measure.finish();
           measure.close();
           measure=null;
@@ -97,7 +100,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
           times.length=0;
           times.push(at);
           const paired=trial?.take();
-          await checkpoint({...sample(),timing,images:rows,paired,waitMs,io,waits,yieldMs:parked});
+          await checkpoint({...sample(),timing,images:rows,paired,demand,waitMs,io,waits,yieldMs:parked});
           io=waits=waitMs=parked=0;
           audio.length=initialAudio;
         }
@@ -116,6 +119,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
     audio.length=initialAudio;
     return samples;
   } finally {
+    pages?.close();
     trial?.restore();
     measure?.close();
     Object.assign(target,{present,drawProgrammable});
@@ -151,5 +155,40 @@ export function pairedFrames(driver,w) {
       return result;
     },
     restore(){driver.run=normal;}
+  };
+}
+
+// Classify completed cache fills in the interval in which the game Worker
+// receives them. Background reads can overlap a frame without blocking it.
+export function framePages(source) {
+  let previousWait=0,previousPark=0,start=source.receivedBytes(),rows=[];
+  const bytes=[0,0,0,0];
+  const close=source.observePages((name,size)=>{
+    const kind=/[\\/]oblivion - sounds\.bsa$/i.test(name)?0:
+      /[\\/]oblivion - voices[12]\.bsa$/i.test(name)?1:/\.mp3$/i.test(name)?2:3;
+    bytes[kind]+=size;
+  });
+  return {
+    record(frame,ms,wait,park) {
+      const delta=wait-previousWait;
+      if (ms>=50 || delta>0 || bytes.some(Boolean)) {
+        // Round elapsed upward to preserve the strict >100 ms metric.
+        rows.push([frame,Math.ceil(ms*1000),Math.round(delta*1000),
+          Math.round((park-previousPark)*1000),...bytes]);
+      }
+      bytes.fill(0);
+      previousWait=wait;
+      previousPark=park;
+    },
+    take() {
+      const end=source.receivedBytes(),received=end-start;
+      if (rows.reduce((n,r)=>n+r[4]+r[5]+r[6]+r[7],0)!==received) throw Error('missing frame page');
+      const result={received,rows};
+      start=end;
+      previousWait=previousPark=0;
+      rows=[];
+      return result;
+    },
+    close
   };
 }

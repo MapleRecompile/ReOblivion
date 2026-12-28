@@ -167,7 +167,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
         const {soak}=await import('./exterior_soak.mjs');
         Object.assign(target,{present,readTarget,drawIndexed,drawProgrammable});
         samples=await soak({rt,device,canvas,target,source:exterior.source,memory:exterior.memory,
-          audio:action.audio,seconds:config.soakSeconds,
+          audio:action.audio,seconds:config.soakSeconds,frameIO:config.frameIO,
           pair:config.pairedSoak?{driver:route.driver,w}:undefined});
         while (pending.size) await Promise.all(pending);
       }

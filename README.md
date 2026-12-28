@@ -16,7 +16,7 @@
 
 若已按[本机压缩资源包说明](docs/play-packs.md)生成 N0 包，可[分块读取压缩引擎及资源](http://127.0.0.1:8937/#balanced-engine-io3-packed)。测试中从启动到首帧合计下载 25.66 MB，重启后 52.5 KB，均不含脚本和解码器。
 
-也可试用[独立资源读取 Worker](http://127.0.0.1:8937/#io)或[同时限速](http://127.0.0.1:8937/#balanced-io)。[三页试验](http://127.0.0.1:8937/#balanced-io3)允许并行请求同一读取范围的页面，同样使用平衡档。另可选择[空闲后加速](http://127.0.0.1:8937/#balanced-recovery-io3)，使用原有 2 MiB/s 游戏资源预算。更改地址后刷新生效。参见[流量与帧率对照](docs/page-worker.md)和[90 秒 Chrome 记录](docs/page-recovery.md)。
+也可试用[独立资源读取 Worker](http://127.0.0.1:8937/#io)或[同时限速](http://127.0.0.1:8937/#balanced-io)。[三页试验](http://127.0.0.1:8937/#balanced-io3)允许并行请求同一读取范围的页面，同样使用平衡档。另可选择[空闲后加速](http://127.0.0.1:8937/#balanced-recovery-io3)，使用原有 2 MiB/s 游戏资源预算。在[音频调度试验](http://127.0.0.1:8937/#balanced-audio-io3)中，紧急小页可使用闲置额度，详见[带宽限制与长帧记录](docs/audio-window.md)。更改地址后刷新生效。参见[流量与帧率对照](docs/page-worker.md)和[90 秒 Chrome 记录](docs/page-recovery.md)。
 
 本机试玩优先使用[通过同场景实绘对照的 1,439 区构建](docs/visit-regions.md)。本机已有对应基础构建与 emsdk 7.0.5 时，可运行 `.venv/bin/python -m tools.perf.play_dispatch` 生成。缺失或校验失败会依次尝试[723 区版本](docs/walk-chrome.md#更新译块后的双向实绘对照)和 `build/post`。可用 `REOBLIVION_PLAY_DISPATCH='' node tools/play.mjs` 强制选择基线，或[启动独立试玩端口](docs/walk-chrome.md#本机并排试玩)指定试验构建。
 
