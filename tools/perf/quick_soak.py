@@ -1,0 +1,216 @@
+"""Short local performance trial. Do not use this in place of accept_exterior.
+
+--prepare runs the Node sewer exit once from the private gate cache. Subsequent
+trials still exercise the game's Continue, MQ02 notice, walk, graphics and sound.
+No existing browser profile is opened. No saves are placed in a report.
+"""
+import argparse
+import base64
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+from time import monotonic
+
+from tools import accept_exterior as exterior
+from tools.analyze.pe import ROOT, require
+from tools.passage_cache import dungeon_checkpoint, digest
+from tools.trace_exterior import boundary
+from tools.trace_passage import run
+
+
+def cache_dir(key,root=ROOT/'build'):
+    require(re.fullmatch('[a-f0-9]{64}',key),'invalid gate key')
+    path=root/'perf-outdoor'/key
+    require(path.resolve()==path,'refusing redirected cache')
+    return path
+
+
+def validate_slots(blob,digests):
+    rows=json.loads(blob)
+    require([(r['key'],r['revision']) for r in rows]==[('autosave.ess',5),('quicksave.ess',13)]
+            and rows[0]['latest']['modifiedMs']>rows[1]['latest']['modifiedMs'],
+            'expected newest outdoor autosave')
+    sizes={}
+    for row in rows:
+        for field,ext in [('latest','ess'),('previous','bak')]:
+            record=row[field]
+            name=row['key'][:-3]+ext
+            raw=base64.b64decode(record['bytes'],validate=True)
+            require(record['leaf'].lower()==row['key'] and record['revision']==row['revision']-(ext=='bak')
+                    and record['context']==rows[0]['latest']['context'] and raw.startswith(b'TES4SAVEGAME')
+                    and len(raw)==record['size'] and hashlib.sha256(raw).hexdigest()==record['sha256']==digests[name],
+                    'invalid outdoor slot '+name)
+            sizes[name]=len(raw)
+    require(sizes.keys()==digests.keys(),'unexpected saved file')
+    return sizes
+
+
+def prepare(image,key):
+    path=cache_dir(key)
+    require(not path.exists(),'outdoor cache already exists')
+    gate_dir=ROOT/'build/passage-cache'/key/'gate'
+    require(gate_dir.resolve()==gate_dir and all(f.is_file() and not f.is_symlink()
+            for f in (gate_dir/'probe.sqlite',gate_dir/'checkpoint.json')),'missing private gate cache')
+    base=ROOT/'build/post/oblivion.wasm'
+    sha=digest(base)
+    with TemporaryDirectory(prefix='quick-exit-') as work:
+        gate=dungeon_checkpoint(ROOT/'build/passage-cache',work,key,gate=True)
+        trace=run(work,True,restore_dungeon=True,from_sanctum=True,from_key=True,from_sewer=True,
+                  escape=exterior.escape_path(image),leave_sewer=True)
+        state=trace['build']
+        step=boundary(trace).get('movement')
+        old,new=gate['build']['saveDigests'],state['saveDigests']
+        require(step and state['wasmSha256']==sha==digest(base)
+                and state['saveProbe']==dict(before=[4,13],after=[5,13],recovered=0)
+                and state['saveStats']['files']==4 and not state['saveStats']['writers']
+                and all(new[n]==old[n] for n in ('quicksave.ess','quicksave.bak'))
+                and new['autosave.bak']==old['autosave.ess'] and new['autosave.ess'] not in old.values(),
+                'unverified outdoor transition or autosave')
+        blob=subprocess.check_output(['node','--input-type=module','-e',exterior.SLOTS,str(Path(work)/'probe.sqlite')])
+    sizes=validate_slots(blob,new)
+    info=dict(gate=key,preparedWith=sha,sha256=hashlib.sha256(blob).hexdigest(),
+              after=[5,13],movement=step,digests=new,sizes=sizes)
+    path.parent.mkdir(mode=0o700,exist_ok=True)
+    with TemporaryDirectory(dir=path.parent) as folder:
+        staging=Path(folder)
+        (staging/'slots.json').write_bytes(blob)
+        (staging/'metadata.json').write_text(json.dumps(info))
+        staging.rename(path)
+    return info
+
+
+def load(key,root=ROOT/'build'):
+    path=cache_dir(key,root)
+    meta,slots=path/'metadata.json',path/'slots.json'
+    require(path.is_dir() and all(p.is_file() and not p.is_symlink() for p in (meta,slots)),
+            'missing private outdoor cache, run --prepare first')
+    info=json.loads(meta.read_bytes())
+    blob=slots.read_bytes()
+    require(info['gate']==key and info['sha256']==hashlib.sha256(blob).hexdigest()
+            and info['after']==[5,13] and info['sizes']==validate_slots(blob,info['digests'])
+            and math.dist(info['movement']['positions'][0],[47073.25,82958.09,294.2])<3,
+            'changed outdoor cache')
+    return info,blob
+
+
+def seed(routes,seconds,batch,paired=False,reverse=False):
+    """Reuse the first launch's fresh-only, transactional import with restart input."""
+    name='/tests/host/exterior_worker.mjs'
+    mime,read=routes[name]
+    code=read()
+    marker=b'if (restart) return openSaveStore(store,context);'
+    require(code.count(marker)==1 and b"if (fresh) resolve();else reject(" in code,
+            'unexpected disposable store hook')
+    code=code.replace(marker,b"if (!restart || warm) throw Error('expected private seeded Continue');")
+    routes[name]=(mime,lambda:code)
+    profile=json.loads(routes['/profile'][1]())
+    del profile['path']
+    profile.update(restart=True,returns=0,cross=False,soakSeconds=seconds,frameIO=True)
+    if paired or reverse:
+        profile.update(pairedSoak=True,reversePair=reverse)
+    routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
+    exterior.poll_soak_routes(routes)
+    if batch:
+        exterior.batch_soak_routes(routes)
+
+
+def checked_wasm(build,paired,base=ROOT/'build/post'):
+    trial=build.resolve()!=base.resolve()
+    require(not paired or trial,'paired timing requires a private paired --build')
+    manifest=json.loads((build/'objects.json').read_bytes())
+    if trial:
+        candidate=exterior.without_prefix(manifest) if paired else manifest
+        exterior.compare_objects(json.loads((base/'objects.json').read_bytes()),candidate)
+    wasm=build/'oblivion.wasm'
+    sha=digest(wasm)
+    require(sha==manifest['wasm']['sha256'],'stale Wasm')
+    return wasm,sha
+
+
+def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=False):
+    require(seconds in (30,60,90,120),'invalid outdoor duration')
+    paired |= reverse
+    start=monotonic()
+    info,blob=load(key)
+    wasm,sha=checked_wasm(build,paired)
+    browser=None
+    rss={}
+    startup=None
+
+    def launched(launch,pid):
+        nonlocal browser
+        require(not launch and browser is None,'unexpected extra launch')
+        browser=pid
+
+    def progress(stage,frame,mq,status):
+        nonlocal startup
+        if stage and status==3:
+            if not frame:
+                startup=round(monotonic()-start,2)
+            listing=subprocess.check_output(['ps','-Ao','pid=,ppid=,rss='],text=True)
+            rss[frame]=exterior.process_tree_rss(browser,listing)
+            print('soak checkpoint',frame,round(monotonic()-start,2),'s',flush=True)
+
+    with exterior.open_source(image,image=True) as source:
+        routes=exterior.server_routes(source,None,blob,False)
+        pixels=exterior.hd_display(routes,resolution)
+        seed(routes,seconds,batch,paired,reverse)
+        raw,_=exterior.check_browser(wasm,chrome,routes=routes,expected=None,timeout=600+seconds,
+            autoplay=True,progress=progress,max_result_bytes=2500000,on_launch=launched)
+    data=json.loads(raw)
+    require('error' not in data,raw[:1700])
+    require(sha==digest(wasm),'build changed during capture')
+    data['resolution']=resolution
+    exterior.check_resident(data,False)
+    exterior.check_soak(data,rss,seconds,pixels)
+    samples=data['soak']
+    if batch:
+        exterior.check_batches(samples)
+    exterior.frame_io_summary(samples)
+    exterior.wake_summary(samples)
+    if paired:
+        exterior.check_pairs(samples,'BAABABBA' if reverse else 'ABBABAAB')
+    require(all(row.get('mode')=='poll' for row in samples),'wrong polling mode')
+    # verify_reload checks the original ESS reads, all four digests, notice,
+    # quest state, ambient audio, five WebGPU captures and the input sequence.
+    reload=exterior.verify_reload(data,{**info,'wasmSha256':sha},pixels=pixels)
+    reload['mode']='Quick performance trial, seeded exterior Continue, no browser restart'
+    summary=exterior.soak_summary(samples)
+    if paired:
+        summary['paired']=exterior.pair_summary(samples)
+    return dict(reload=reload,summary=summary,batch=batch,
+                preparedWith=info['preparedWith'],gate=key,untilSoakSeconds=startup,
+                wallSeconds=round(monotonic()-start,2))
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--from-wasm',required=True)
+    cli.add_argument('--prepare',action='store_true')
+    cli.add_argument('--build',type=Path,default=ROOT/'build/post')
+    cli.add_argument('--chrome',type=Path)
+    cli.add_argument('--resolution',choices=exterior.SIZES,default='1920x1080')
+    cli.add_argument('--soak',type=int,choices=(30,60,90,120),default=30)
+    cli.add_argument('--batch',action='store_true')
+    cli.add_argument('--paired-soak',action='store_true',help='alternate kernels within a paired build')
+    cli.add_argument('--reverse-pair',action='store_true',help='use BAABABBA, implies --paired-soak')
+    cli.add_argument('--output',type=Path)
+    args=cli.parse_args()
+    image=Path(os.environ['REOBLIVION_IMAGE'])
+    if args.prepare:
+        require(not any((args.chrome,args.output,args.batch,args.paired_soak,args.reverse_pair))
+                and args.build==ROOT/'build/post','use --prepare separately')
+        print('Prepared local exterior slots',prepare(image,args.from_wasm)['sizes'])
+    else:
+        require(args.chrome and args.output and args.output.parent.is_dir() and not args.output.exists(),
+                'provide --chrome and a fresh --output path')
+        data=check(image,args.chrome,args.from_wasm,args.build,args.resolution,args.soak,args.batch,
+                   args.paired_soak,args.reverse_pair)
+        with args.output.open('x') as out:
+            out.write(json.dumps(data)+'\n')
+        print(data['summary'],data['wallSeconds'])

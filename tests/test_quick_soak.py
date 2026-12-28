@@ -1,0 +1,124 @@
+import base64
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+
+from tools.perf.quick_soak import ROOT, cache_dir, checked_wasm, load, seed, validate_slots
+
+
+KEY='1'*64
+
+
+def fixture():
+    rows=[]
+    hashes={}
+    for key,revision,modified in [('autosave',5,100),('quicksave',13,50)]:
+        row=dict(key=key+'.ess',revision=revision)
+        for kind,ext in [('latest','.ess'),('previous','.bak')]:
+            blob=b'TES4SAVEGAME'+(key+ext).encode()
+            hashes[key+ext]=hashlib.sha256(blob).hexdigest()
+            row[kind]=dict(leaf=row['key'],revision=revision-(ext=='.bak'),context='test',
+                           bytes=base64.b64encode(blob).decode(),size=len(blob),
+                           modifiedMs=modified,sha256=hashes[key+ext])
+        rows.append(row)
+    return rows,hashes
+
+
+class QuickSoak(unittest.TestCase):
+    def test_requires_autosave_and_both_generations(self):
+        rows,hashes=fixture()
+        self.assertEqual(validate_slots(json.dumps(rows),hashes).keys(),hashes.keys())
+        for key,value in [('modifiedMs',49),('context','other'),('leaf','old.ess'),
+                          ('revision',4),('bytes','dGVzdA=='),('size',200),('sha256','0'*64)]:
+            rows,hashes=fixture()
+            rows[0]['latest'][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                validate_slots(json.dumps(rows),hashes)
+        rows,hashes=fixture()
+        rows[1]['previous']['sha256']='0'*64
+        with self.assertRaises(ValueError):
+            validate_slots(json.dumps(rows),hashes)
+        with self.assertRaises(ValueError):
+            validate_slots(json.dumps(rows[:1]),hashes)
+
+    def test_read_only_cache_rejects_changes_and_redirection(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            with self.assertRaises(ValueError):
+                cache_dir('../other',root)
+            with self.assertRaises(ValueError):
+                load(KEY,root)
+            path=cache_dir(KEY,root)
+            path.mkdir(parents=True)
+            rows,hashes=fixture()
+            data=json.dumps(rows).encode()
+            info=dict(gate=KEY,sha256=hashlib.sha256(data).hexdigest(),after=[5,13],
+                      sizes=validate_slots(data,hashes),digests=hashes,
+                      movement=dict(positions=[[47073.25,82958.09,294.2]]))
+            (path/'metadata.json').write_text(json.dumps(info))
+            slots=path/'slots.json'
+            slots.write_bytes(data)
+            self.assertEqual(load(KEY,root),(info,data))
+            self.assertEqual(load(KEY,root),(info,data))
+            slots.write_bytes(data+b' ')
+            with self.assertRaises(ValueError):
+                load(KEY,root)
+            cache_dir('2'*64,root).symlink_to(path)
+            with self.assertRaises(ValueError):
+                load('2'*64,root)
+
+    def test_route_keeps_fresh_only_import_and_original_continue(self):
+        for batch,paired,reverse in [(False,False,False),(True,False,False),(False,True,False),
+                                     (True,True,False),(True,True,True),(False,False,True)]:
+            name='/tests/host/exterior_worker.mjs'
+            routes={k:('text/javascript',(ROOT/k[1:]).read_bytes)
+                    for k in (name,'/tests/host/exterior_soak.mjs','/web/host/startup.mjs')}
+            routes['/profile']=('application/json',lambda:b'{"path":null}')
+            seed(routes,30,batch,paired,reverse)
+            profile=json.loads(routes['/profile'][1]())
+            self.assertTrue(profile['restart'] and profile['frameIO'])
+            self.assertEqual(profile.get('pairedSoak',False),paired or reverse)
+            self.assertEqual(profile.get('reversePair',False),reverse)
+            self.assertNotIn('path',profile)
+            code=routes[name][1]()
+            self.assertNotIn(b'if (restart) return openSaveStore',code)
+            for term in [b'if (!restart || warm)',b"fetch('/checkpoint')",b'if (fresh) resolve();else reject(',
+                         b'options:restart?{detour}',b'return openSaveStore(store,context)']:
+                self.assertIn(term,code)
+            subprocess.run(['node','--input-type=module','--check'],input=code,check=True)
+            loop=routes['/tests/host/exterior_soak.mjs'][1]()
+            self.assertIn(b'polls.next(i)' if batch else b'rt.poll(65536)',loop)
+            self.assertIn(b'pair && pairedFrames(pair.driver,pair.w,pair.reverse)',loop)
+            subprocess.run(['node','--input-type=module','--check'],input=loop,check=True)
+
+    def test_paired_requires_exactly_one_prefix_and_compatible_dispatch(self):
+        with TemporaryDirectory() as temp:
+            root=Path(temp)
+            base=root/'base'
+            trial=root/'trial'
+            def build(folder,extra):
+                folder.mkdir(exist_ok=True)
+                code=folder/'oblivion.wasm'
+                code.write_bytes(b'test')
+                manifest=dict(profile='tes4-1.0.228-cb6aa2fb',schema=1,
+                    wasm=dict(sha256=hashlib.sha256(code.read_bytes()).hexdigest()),
+                    objects=[dict(source=name,sha256=folder.name) for name in ['regions.cpp','driver.cpp',*extra]])
+                (folder/'objects.json').write_text(json.dumps(manifest))
+                return code
+            build(base,[])
+            with self.assertRaises(ValueError):
+                checked_wasm(base,True,base)
+            for extra in [[],['prefix.cpp','prefix.cpp'],['prefix.cpp','changed.cpp']]:
+                build(trial,extra)
+                with self.assertRaises(ValueError):
+                    checked_wasm(trial,True,base)
+            code=build(trial,['prefix.cpp'])
+            self.assertEqual(checked_wasm(trial,True,base)[0],code)
+            with self.assertRaises(ValueError):
+                checked_wasm(trial,False,base)
+            code.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError,'stale Wasm'):
+                checked_wasm(trial,True,base)
