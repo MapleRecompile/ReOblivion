@@ -29,3 +29,21 @@ node tools/perf/lookup_batch.mjs "$base" "$out"
 ```
 
 配对版 `1d1284d3b819b1224192865df4a154f2dc03c84d05463d15f82f779406deabbb` 的 A 入口与独立 d8300c31 对照，3,076 项定向检查一致，含 288 次预期命中和 320 次相同陷阱。监视、脏区的 14 项只在小模块注入。另通过 71,944 项单块及 13,728 项两块检查，分别含 270、271 次相同陷阱。两块覆盖既有静态边集的 1,598 / 1,776，未穷尽客体状态。
+
+## 1080p 同实例转镜
+
+[配对报告](../reports/tes4-1.0.228-cb6aa2fb/quick-lookup-60-1920x1080-1d1284d3b819-batch-local.json)复用 [快速试跑](quick-soak.md) 的缓存与检查，固定 `--batch --alternate --soak 60`。在临时页面每次 Present 读取两个累积计数，确认跨窗连续且所有 B 间隔均无增量。每窗去掉前 32 帧和末尾不完整的八帧组，A、B 各 392 帧。
+
+| 顺序 | A 更快组数 | 组均值 A−B 中位 ms | 扣等待及让出后 ms | 均值 A / B ms | P95 A / B ms | A 每帧八轮 / 五轮命中 |
+|---|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 80/98 | −1.125 | −1.100 | 35.81 / 37.22 | 39.3 / 42.3 | 1,987 / 1,516 |
+| BAABABBA | 76/98 | −0.838 | −0.788 | 36.21 / 36.96 | 39.4 / 40.5 | 1,996 / 1,524 |
+
+两条路径在所有入选的 A 帧都命中。首窗 P99 为 49.1 / 58.1 ms，次窗为 57.2 / 48.1 ms。次窗 A 最长 109.1 ms，其中等待 34.0 ms、让出 37.2 ms，余 37.9 ms 仍含抢占。保留该长帧。总绘制次数两窗 A 比 B 分别多 31 和 20 次。同次读档的相邻帧负载不完全相同，不能据此判断长尾稳定改善。混合两入口全程 27.31 FPS，距 16.67 ms 预算仍远。
+
+```sh
+.venv/bin/python -B -m unittest tests.test_lookup_batch_pair tests.test_lookup_soak
+.venv/bin/python -B -m tools.perf.lookup_soak --from-wasm "$key" \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --output build/quick-lookup.json
+```
