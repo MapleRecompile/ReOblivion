@@ -46,7 +46,7 @@ const directed=new Map([
   [0x66a39f,[0x66a3a5,'scratch',0x18]], [0x96165a,[0x96166b,'scratch',0x9000004]],
 ]);
 
-function probe(w,run) {
+export function probe(w,run) {
   const base=0x9000000;
   w.initialize_sections();
   w.bind_imports();
