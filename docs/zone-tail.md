@@ -63,3 +63,7 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-tail-single/candidate --resolution 1920x1080 --restart --soak-seconds 30 --poll-soak --frame-io
 ```
+
+### 同一宿主复测
+
+同样启用[同步导入优化](import-frames.md)和帧传输计数，在改动固定功能后端前单独运行[栈合并版对照](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-30-1920x1080-d8300c31d256-wakes-pages-poll-import-frames-local.json)。以上命令替换为 `--dispatch build/fps-stack-single/candidate`。两次启动各五个全分辨率检查点通过，音乐欠载为零。对照 30.079 秒，759 个间隔，平均 39.63 ms，25.23 FPS，P99 为 62.5 ms，最慢十秒 24.2 FPS，32 帧超过 50 ms，1 帧超过 100 ms，最长 115.7 ms。对照和尾调用版各自独立运行一次，转镜轨迹随计时变化。没有观察到尾调用版的平均帧率或 P99 收益。两版都未达 60 FPS。
