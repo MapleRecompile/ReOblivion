@@ -175,6 +175,14 @@ class Soak(unittest.TestCase):
         rss={0:dict(rssKiB=1200000),1:dict(rssKiB=1200010)}
         check_soak(data,rss,30)
         self.assertEqual(final['rssKiB'],1200010)
+        for key,value,detail in [('position',[47010,82000,250],'drift=10'),
+                                 ('elapsedMs',40000,'elapsedMs=40000'),
+                                 ('gpu',dict(base['gpu'],images=99),'GPU accounting'),
+                                 ('files',0,'files=0'),('threads',0,'threads=0'),('objects',0,'objects=0')]:
+            with self.subTest(key=key),self.assertRaisesRegex(ValueError,'sample 1 .*'+detail):
+                check_soak(dict(data,soak=[base,dict(final,**{key:value})]),rss,30)
+        with self.assertRaisesRegex(ValueError,'sample 0 rssKiB=0'):
+            check_soak(deepcopy(data),{**rss,0:dict(rssKiB=0)},30)
         for key,value in [('cell',0x5e3e),('stage',99),('frame',601),('elapsedMs',29000),
                           ('position',[46800,82000,250]),('switches',0),('waitMs',29999),
                           ('gpu',dict(base['gpu'],images=101)),

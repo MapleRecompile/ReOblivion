@@ -83,11 +83,15 @@ def check_soak(data,rss,seconds):
     for i,row in enumerate(rows):
         row.update(rss[i])
         gpu=row['gpu']
-        require(row['cell']==0x5e3d and row['stage']==100 and
-                math.dist(row['position'][:2],rows[0]['position'][:2])<10 and
-                gpu['total']==gpu['buffers']+gpu['images']+gpu['depth']>0 and
-                row['files']>0 and row['objects']>0 and row['threads']>0 and row['rssKiB']>0 and
-                0<=row['elapsedMs']-i*30000<10000,'invalid outdoor soak sample')
+        drift=math.dist(row['position'][:2],rows[0]['position'][:2])
+        require(row['cell']==0x5e3d and row['stage']==100 and drift<10,
+                f'invalid outdoor soak sample {i} cell={row["cell"]} stage={row["stage"]} drift={drift}')
+        require(gpu['total']==gpu['buffers']+gpu['images']+gpu['depth']>0,
+                f'invalid outdoor soak sample {i} GPU accounting')
+        for key in ('files','objects','threads','rssKiB'):
+            require(row[key]>0,f'invalid outdoor soak sample {i} {key}={row[key]}')
+        require(0<=row['elapsedMs']-i*30000<10000,
+                f'invalid outdoor soak sample {i} elapsedMs={row["elapsedMs"]}')
         if not i:
             continue
         last=rows[i-1]
