@@ -148,7 +148,22 @@ WALK_BODIES={
 WALK_HEADS={0x459310:'walk_find<false>',0x714c37:'walk_find<true>',0x691e70:'walk_copy'}
 
 
-def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False):
+def region_owners(pcs,pairs):
+    """Each absorbed 512-byte zone points directly to its lowest member."""
+    if not pairs:
+        return {}
+    zones={pc & ~511 for pc in pcs}
+    owner={}
+    for key,root in pairs:
+        if key not in zones or root not in zones or root>=key or key in owner:
+            raise ValueError('invalid zone owner')
+        owner[key]=root
+    if set(owner).intersection(owner.values()):
+        raise ValueError('indirect zone owner')
+    return owner
+
+
+def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False,owners=()):
     """Rebuild hot code from the checked-in shard bodies, including side exits."""
     def require(condition,reason):
         if not condition:
@@ -160,9 +175,11 @@ def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False
         require(WALK_BODIES.keys()<=set(pcs),'missing walk loop')
         require(sha(dest/'walk_prefix.inc')=='8e68a36a8ad0c6eb420eb4aff556aac70ac14053c30886c70822975c12bf81be',
                 'unexpected walk prefix')
+    require(not owners or (indexed and front),'merged zones require driver dispatch')
+    owner=region_owners(pcs,owners)
     groups=defaultdict(list)
     for pc in pcs:
-        groups[pc & ~511].append(pc)
+        groups[owner.get(pc & ~511,pc & ~511)].append(pc)
     units={}
     prefix=None
     functions=[]
@@ -214,12 +231,15 @@ def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False
     return zones if front else zones+region_router(pcs,indexed=indexed)
 
 
-def region_router(pcs,*,indexed,front=False,wide=False):
+def region_router(pcs,*,indexed,front=False,wide=False,owners=()):
     if wide and not (indexed and front):
         raise ValueError('wide region index requires driver dispatch')
     # Inlining the range lookup lets cold misses fall through to the page
     # dispatcher without calling across translation units.
-    groups=sorted({pc & ~511 for pc in pcs})
+    if owners and not wide:
+        raise ValueError('merged zones require wide index')
+    owner=region_owners(pcs,owners)
+    groups=sorted({pc & ~511 for pc in pcs}-owner.keys())
     body=[]
     if front:
         body.extend(f'bool zone_{bucket:08x}(X86*,uint32_t,uint32_t&,uint32_t&);'
@@ -231,6 +251,8 @@ def region_router(pcs,*,indexed,front=False,wide=False):
         # can become a tree of comparisons on every block, including misses.
         # One slot per 512-byte range. Zero is reserved for the cold path.
         ids={bucket>>9:i for i,bucket in enumerate(groups,1)}
+        for key,root in owner.items():
+            ids[key>>9]=ids[root>>9]
         lo,hi=min(ids),max(ids)
         if len(ids)>(65535 if wide else 255) or hi-lo>=65536:
             raise ValueError('region index too large')
@@ -298,6 +320,9 @@ def check_entries(source, stage, objects, manifest):
             raise ValueError('Overlapping or missing dispatch units')
         if 'walkPrefix' in manifest and (manifest['walkPrefix'] is not True or 'sceneRegions' not in manifest):
             raise ValueError('Invalid walk prefix mode')
+        owners=manifest.get('regionOwners',())
+        if 'regionOwners' in manifest and (not owners or manifest.get('regionIndex')!='u16-driver'):
+            raise ValueError('invalid zone ownership mode')
         if 'sceneRegions' in manifest or 'regionIndex' in manifest or 'regions.cpp' in manifest['sources']:
             pcs=tuple(int(pc,16) for pc in manifest.get('sceneRegions',()))
             wide=manifest.get('regionIndex')=='u16-driver'
@@ -305,9 +330,9 @@ def check_entries(source, stage, objects, manifest):
             indexed=front or manifest.get('regionIndex')=='u8'
             if (('regionIndex' in manifest and not indexed) or 'regions.cpp' not in manifest['sources'] or 'sceneLoops' in manifest
                     or manifest.get('dispatch') not in ('pages-4k','pages-4k-inline')
-                    or (front and region_router(pcs,indexed=True,front=True,wide=wide) not in (source/'driver.cpp').read_text())
+                    or (front and region_router(pcs,indexed=True,front=True,wide=wide,owners=owners) not in (source/'driver.cpp').read_text())
                     or region_source(source,mapping,pcs,indexed=indexed,front=front,
-                                     walk_prefix=manifest.get('walkPrefix',False))!=(source/'regions.cpp').read_text()):
+                                     walk_prefix=manifest.get('walkPrefix',False),owners=owners)!=(source/'regions.cpp').read_text()):
                 raise ValueError('Invalid region dispatch')
         if manifest.get('dispatch') in ('pages-4k','pages-4k-inline'):
             loops=[int(cycle[0],16) for cycle in manifest.get('sceneLoops',[])]

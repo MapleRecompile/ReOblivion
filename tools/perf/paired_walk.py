@@ -28,7 +28,7 @@ def combine(prefix,steady,work):
             {k for k,v in base['files'].items() if full['files'][k]!=v}=={'driver.cpp','regions.cpp'},
             'expected only region routing differences')
     routers=[region_router(tuple(int(pc,16) for pc in m['sceneRegions']),indexed=True,front=True,
-                           wide=m.get('regionIndex')=='u16-driver')
+                           wide=m.get('regionIndex')=='u16-driver',owners=m.get('regionOwners',()))
              for m in (base,full)]
     raw=(steady/'driver.cpp').read_text()
     require(raw.count(routers[1])==raw.count('extern "C" {')==1 and

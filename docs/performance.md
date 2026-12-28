@@ -1096,3 +1096,34 @@ done
 每侧 72 个间隔，平均 55.580 → 53.243 ms（约 4.2%），P50 为 54.526 → 51.791 ms，P95 为 67.244 → 65.311 ms，组内平均差的中位数为 2.518 ms。分别有 4,325,769 / 4,327,848 次入口和 51,738 / 51,760 次绘制。若额外剔除第二个交错组，平均仍为 54.518 → 52.351 ms，P95 却从 62.149 升到 62.702 ms。四轮中有两轮 P95 上升，不能据此认定尾部稳定改善。全部间隔超过 16.67 ms。测试期间有并发 Node、编译与宿主修改，四轮启动时取得三种 host、trace 和 gate_input 的组合摘要，比较限制在每个进程内。
 
 按相同方法复核上一节的双分支计时，剔除首次激活组后 prefix → steady 的平均间隔为 62.419 → 56.422 ms，18/18 组方向一致。相同处理下，三分支记录中的 A → B 平均间隔为 61.604 → 55.229 ms，18/18 组方向一致。
+
+### 按静态跨区转移合并分派函数
+
+[在 6b26739e 上重新采样](../reports/tes4-1.0.228-cb6aa2fb/walk-cluster.json)。持续步行 43 个间隔有 719,211 个退役块样本，3,440 种跨区静态边。后半段中 33,502 次跨区静态转移有 20,273 次直接调用。只用前半段选址，先按单条边至少命中 5 次筛选，再按两个区间间的双向总次数从高到低尝试合并。每次合并，原有入口总数不得超过 48。分组结束后补入符合条件的跨区边端点。由此增加 435 个入口，5,487 个译块所在的 866 个区间由 394 个分派函数处理。后半段中有 24,341 次跨区转移可以直连。
+
+索引表让多个 512 字节区间指向同一个函数。目标必须在原始静态后继列表中，且运行时 EIP 匹配，才允许在函数内继续。预算、停点、异常及冷路径继续由原逻辑处理。构建拒绝不存在的区间、重复归属和链式归属，重新验证索引及每个函数。此模式仅在显式应用分组报告时启用。
+
+```sh
+.venv/bin/python -m tools.perf.cluster_walk --from-wasm "$key" --source generated/wide \
+  --build build/wide --output build/cluster-training.json
+.venv/bin/python -m tools.perf.steady_regions --source generated/wide \
+  --expand reports/tes4-1.0.228-cb6aa2fb/walk-cluster.json --output generated/cluster
+.venv/bin/python -m tools.perf.paired_walk build --prefix generated/wide --steady generated/cluster \
+  --output build/cluster-pair --cache build/obj-cache
+node tools/perf/cluster_paths.mjs build/wide build/cluster-pair
+for order in ABBA BAAB; do
+  .venv/bin/python -m tools.perf.paired_walk run --from-wasm "$key" --build build/cluster-pair \
+    --order "$order" --output "build/cluster-$order.json"
+done
+```
+
+复采样和应用已记录选址可分别执行。配对模块 11a326bf 经独立重建，Wasm 和对象清单逐字节一致。六条高频路径的 380 项差分覆盖预算切分、跨区调用与跳转、比较提前退出、x87、栈、完整 CPU 和局部内存。
+
+[两轮同进程 Node 计时](../reports/tes4-1.0.228-cb6aa2fb/walk-cluster-times.json)各跳过八个间隔，包含 B 的四次预热及首个完整交错组。A 为 723 区，B 为分组版。首次采样和首次 ABBA 因缺合格的移动记录而重跑。并发有其他 Node 回放与编译，两个通过的进程启动时 host、trace 与 gate_input 的组合摘要相同。单位 ms。
+
+| 顺序 | A 平均 | B 平均 | A P50 | B P50 | A P95 | B P95 | B 较快的组 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ABBA | 56.058 | 54.662 | 52.664 | 53.704 | 80.519 | 76.587 | 6/9 |
+| BAAB | 55.493 | 52.081 | 54.285 | 51.011 | 70.457 | 64.504 | 9/9 |
+
+每侧 36 个间隔，平均 55.775 → 53.371 ms（约 4.3%），P50 为 53.331 → 52.799 ms，P95 为 72.060 → 65.209 ms。绘制 25,595 → 25,597，入口 2,157,705 → 2,157,922。首轮 P50 上升，若各多舍弃一组，平均仍下降但 P95 从 63.486 升到 65.209 ms。未验证 Chrome，所有间隔均超出 16.67 ms。此项保留为实验选项。

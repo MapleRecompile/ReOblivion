@@ -86,12 +86,18 @@ def analyze(data,source,*,wide=False):
 def expand(source,report,output):
     """Rebuild the two generated dispatch units from verified guest blocks."""
     manifest=snapshot(source)
-    require(manifest.get('walkPrefix') and manifest['regionIndex']=='u8-driver' and
+    owners=[[int(k,16),int(root,16)] for k,root in report.get('owners',())]
+    if owners:
+        require(manifest['files']['driver.cpp']==report['driver'] and 'regionOwners' not in manifest,
+                'wrong cluster baseline')
+    expected='u16-driver' if owners else 'u8-driver'
+    require(manifest.get('walkPrefix') and manifest['regionIndex']==expected and
             manifest['files']['source-map.json']==report['sourceMap'],'wrong source snapshot')
     old=tuple(int(pc,16) for pc in manifest['sceneRegions'])
-    extra=tuple(int(pc,16) for pc in report['selection']['added'])
+    added=report['added'] if owners else report['selection']['added']
+    extra=tuple(int(pc,16) for pc in added)
     new=tuple(sorted(old+extra))
-    require(extra and len(set(new))==len(new) and
+    require((extra or owners) and len(set(new))==len(new) and
             new[0]>>12==old[0]>>12 and new[-1]>>12==old[-1]>>12,'incompatible steady selection')
     require(not output.exists() and not output.is_symlink() and not output.resolve().is_relative_to(source.resolve()),
             'provide a fresh output directory outside the source tree')
@@ -102,17 +108,20 @@ def expand(source,report,output):
             if line.startswith('"0x') and int(line[1:11],16)+0x400000 in wanted:
                 mapping.update(json.loads('{'+line.strip().rstrip(',')+'}'))
     driver=(source/'driver.cpp').read_text()
-    before=region_router(old,indexed=True,front=True)
+    before=region_router(old,indexed=True,front=True,wide=bool(owners))
     require(driver.count(before)==1,'unrecognized region driver')
     wide=len({pc>>9 for pc in new})>255
-    after=region_router(new,indexed=True,front=True,wide=wide)
-    regions=region_source(source,mapping,new,indexed=True,front=True,walk_prefix=True)
+    after=region_router(new,indexed=True,front=True,wide=wide,owners=owners)
+    regions=region_source(source,mapping,new,indexed=True,front=True,walk_prefix=True,owners=owners)
     output.parent.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as work:
         dest=Path(work)/'snapshot'
         shutil.copytree(source,dest)
         (dest/'driver.cpp').write_text(driver.replace(before,after))
         (dest/'regions.cpp').write_text(regions)
+        if owners:
+            manifest['regionOwners']=owners
+            manifest['generator']['tools/perf/cluster_walk.py']=sha(Path(__file__).with_name('cluster_walk.py'))
         if wide:
             manifest['regionIndex']='u16-driver'
             manifest['generator']['tools/build_client.py']=sha(Path(__file__).resolve().parents[1]/'build_client.py')
