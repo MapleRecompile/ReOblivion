@@ -113,9 +113,10 @@ if (location.search==='?mods=1') {
     const base=pace?
       (await import('./play-pacing.mjs')).pacedAssets(config.files,fetch,2048,config.assetVersion,{profile:pace}):
       assets(config.files,fetch,2048,config.assetVersion);
-    attachModManager($('#mods'),{base,createHash,onLaunch:mods=>{
+    const dispose=attachModManager($('#mods'),{base,createHash,onLaunch:mods=>{
       if (!mods) throw Error('缺少已预检的 Mod 配置');
       launch(mods);
+      dispose();
       $('#manage').textContent='重新选择 Mod';
       $('#manage').href='/?mods=1'+suffix;
       $('#manage').target='_blank';

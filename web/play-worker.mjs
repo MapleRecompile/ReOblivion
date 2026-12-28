@@ -22,6 +22,11 @@ async function run(canvas,graphics,device,mods,pace,ioWorker) {
     pace?
     (await import('./play-pacing.mjs')).pacedAssets(files,fetch,2048,assetVersion,{profile:pace}):
     assets(files,fetch,2048,assetVersion);
+  try {await play(canvas,graphics,device,mods,source,layout,imports);}
+  finally {source.close?.();}
+}
+
+async function play(canvas,graphics,device,mods,source,layout,imports) {
   let mount,pluginPlan,saveKey,saveContext,lock;
   if (mods!==undefined) {
     status('正在核对所选文件和插件顺序');
@@ -44,6 +49,11 @@ async function run(canvas,graphics,device,mods,pace,ioWorker) {
   const metrics=playMetrics(performance.now());
   const db=await openSaveStore(saveKey,saveContext);
   if (lock) postMessage({profile:lock.config.id,plugins:lock.ordered.map(p=>p.name),fingerprint:lock.fingerprint});
+  try {await loop(canvas,graphics,device,w,layout,imports,mount,pluginPlan,db,source,metrics,wasmSha256);}
+  finally {db.close();}
+}
+
+async function loop(canvas,graphics,device,w,layout,imports,mount,pluginPlan,db,source,metrics,wasmSha256) {
   const target=display(device,canvas,{batch:true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const soundProfile={lateVoiceReturnVA:0x6962ae,

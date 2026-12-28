@@ -81,6 +81,7 @@ test('versioned cache probes bypass debt only for valid hits and never launch an
     const n=Number(url.at(-1));
     calls.push([n,init.cache,Date.now()]);
     if (init.cache==='only-if-cached') {
+      assert.ok(init.signal instanceof AbortSignal);
       assert.equal(init.mode,'same-origin');
       if (n===0) return new Response(null,{status:504});
       if (n===1) return body(page,7);

@@ -38,10 +38,11 @@ function canProbe() {
   } catch {return false;}
 }
 
-async function cachedPage(requestPage,url,bytes) {
+async function cachedPage(requestPage,url,bytes,timeoutMs) {
   // Never probe with force-cache, which may start a real unpaced download.
   try {
-    const response=await requestPage(url,{cache:'only-if-cached',mode:'same-origin',redirect:'error'});
+    const response=await requestPage(url,{cache:'only-if-cached',mode:'same-origin',redirect:'error',
+      signal:AbortSignal.timeout(timeoutMs)});
     if (response.status!==200 || response.headers.get('content-length')!==String(bytes) ||
         response.headers.has('content-range') || !/^(identity)?$/i.test(response.headers.get('content-encoding')??'')) {
       await response.body?.cancel();
@@ -89,7 +90,7 @@ export function pacedReader(requestPage,version,{
   return {
     async readPage(url,bytes,path) {
       if (version && probeCache) {
-        const cached=await cachedPage(requestPage,url,bytes);
+        const cached=await cachedPage(requestPage,url,bytes,timeoutMs);
         if (cached) {
           cacheHits++;
           cachedBytes+=cached.length;

@@ -24,13 +24,14 @@ test('only misses cross the boundary, out of order replies join the correct read
   assert.deepEqual([...(await c)],[2,2,2]);
   assert.equal(sent.length,3);
   assert.deepEqual(source.stats(),{pages:2,hits:2,received:65540,pace:{rate:2097152},
-    ioWorker:{requests:2,responses:2,transferred:65540,errors:0,pending:0,peak:2}});
+    ioWorker:{requests:2,responses:2,transferred:65540,errors:0,cancelled:0,pending:0,peak:2}});
 });
 
 test('a failed or short page is evicted and can be retried',async()=>{
   const {source,reply,port}=setup();
   const a=source.readAt('assets',0,3);
-  port.onmessage({data:{id:1,error:'HTTP 500'}});
+  port.onmessage({data:{id:1,error:'HTTP 500',pace:{requests:1}}});
+  assert.equal(source.stats().pace.requests,1);
   await assert.rejects(a,/HTTP 500/);
   const b=source.readAt('assets',0,3);
   reply(2,new Uint8Array(3));
@@ -48,5 +49,17 @@ test('worker termination rejects outstanding and subsequent misses',async()=>{
   await Promise.all([a,b].map(job=>assert.rejects(job,/failed to start/)));
   assert.equal(port.dead,true);
   assert.equal(source.stats().ioWorker.pending,0);
+  assert.equal(source.stats().ioWorker.errors,2);
   await assert.rejects(source.readAt('assets',0,1),/failed to start/);
+});
+
+test('closing the mount explicitly accounts for cancellations separately',async()=>{
+  const {source,port}=setup();
+  const job=source.readAt('assets',0,2);
+  source.close();
+  source.close();
+  await assert.rejects(job,/closed/);
+  assert.equal(port.dead,true);
+  const {requests,responses,errors,cancelled,pending}=source.stats().ioWorker;
+  assert.deepEqual([requests,responses,errors,cancelled,pending],[1,0,0,1,0]);
 });

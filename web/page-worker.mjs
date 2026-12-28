@@ -24,6 +24,6 @@ self.onmessage=async({data})=>{
     if (page.length!==bytes || page.buffer.byteLength!==bytes) throw Error('short asset page');
     postMessage({id,page,pace:reader.stats?.()},[page.buffer]);
   } catch (error) {
-    postMessage({id,error:String(error).slice(0,300)});
+    postMessage({id,pace:reader?.stats?.(),error:String(error).slice(0,300)});
   }
 };

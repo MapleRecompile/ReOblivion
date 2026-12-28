@@ -72,7 +72,7 @@ try {
   await until(()=>$('#loading').hidden && $('#status').textContent.includes(' FPS'),'first presentation',180000);
   const label=$('header small'),fingerprint=label.dataset.fingerprint,plugins=label.title.split('\n');
   const stores=(await indexedDB.databases()).filter(d=>d.name.startsWith('ReOblivion-saves-'));
-  if (fingerprint!==initial || !$('#mods').hidden || $('#stage').hidden || !$('canvas').getBoundingClientRect().width ||
+  if (fingerprint!==initial || $('#mod-directory') || !$('#mods').hidden || $('#stage').hidden || !$('canvas').getBoundingClientRect().width ||
       stores.length!==1 || stores[0].name!=='ReOblivion-saves-m0:lab:'+fingerprint)
     throw Error('missing isolated saves or canvas');
   const paceShown=$('#status').textContent.includes('限速') && $('#status').title.includes('最高 1 秒请求');
