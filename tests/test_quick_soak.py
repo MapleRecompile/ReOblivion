@@ -6,7 +6,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.perf.quick_soak import CONTEXT, ROOT, cache_dir, checked_wasm, load, seed, validate_slots
+from tools.perf.quick_soak import CONTEXT, ROOT, cache_dir, checked_wasm, load, order_summaries, seed, switch_order, validate_slots
 
 
 KEY='1'*64
@@ -138,3 +138,37 @@ class QuickSoak(unittest.TestCase):
             code.write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError,'stale Wasm'):
                 checked_wasm(trial,True,base)
+
+    def test_two_orders_follow_the_actual_kernel_on_window_boundaries(self):
+        name='/tests/host/exterior_soak.mjs'
+        routes={name:('text/javascript',(ROOT/name[1:]).read_bytes)}
+        switch_order(routes)
+        code=routes[name][1]().decode()
+        code=code[code.index('export function pairedFrames'):].split('\n}',1)[0]+'\n}'
+        script=code+"""
+const w={run_prefix:()=>1,run:()=>2};
+for (const reverse of [false,true]) {
+  const driver={run:w.run};
+  const test=pairedFrames(driver,w,reverse);
+  for (let i=0;i<4;i++) {
+    const sequence=[];
+    for(let j=0;j<43;j++) {
+      sequence.push(driver.run());
+      test.record(sequence.at(-1),1,0,0);
+    }
+    console.log(JSON.stringify({paired:test.take(),waitMs:0,yieldMs:0,
+      timing:{ms:sequence.reduce((a,b)=>a+b),intervals:sequence.length}}));
+  }
+  test.restore();
+  if (driver.run!==w.run) throw Error('driver not restored');
+}
+"""
+        lines=subprocess.check_output(['node','--input-type=module'],input=script,text=True).splitlines()
+        for offset,reverse in [(0,False),(4,True)]:
+            samples=[{},*map(json.loads,lines[offset:offset+4])]
+            for summary in order_summaries(samples,reverse).values():
+                self.assertEqual((summary['groups'],summary['medianSavedMs']),(2,-1))
+            with self.assertRaises(ValueError):
+                order_summaries(samples,not reverse)
+            with self.assertRaises(ValueError):
+                order_summaries(samples[:-1],reverse)

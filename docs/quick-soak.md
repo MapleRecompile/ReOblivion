@@ -33,3 +33,7 @@ key=01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
 .venv/bin/python -m unittest tests.test_quick_soak
 .venv/bin/python -m tools.perf.frame_budget build/outdoor-batch-30.json
 ```
+
+## 同一次读档中交换顺序
+
+`--alternate --soak 60` 自动启用双内核，第一个 30 秒窗口用 ABBABAAB，第二个用 BAABABBA。加 `--reverse-pair` 可对调先后。120 秒时各测两个窗口。每个窗口先丢弃 32 帧，再按完整八帧组比较，两个顺序分别保存在 `summary.orders`。每次切换前先保存已完成窗口的顺序和计数，下一帧从新顺序第一项开始。这样一次读档可以同时考察两个顺序，但后一个窗口会继承缓存、编译状态和场景进度，不能替代独立冷启动复测。

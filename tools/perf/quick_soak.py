@@ -125,6 +125,33 @@ def seed(routes,seconds,batch,paired=False,reverse=False):
         exterior.batch_soak_routes(routes)
 
 
+def switch_order(routes):
+    """Flip after checkpointing a complete window, before selecting the next kernel."""
+    path='/tests/host/exterior_soak.mjs'
+    mime,read=routes[path]
+    code=read()
+    edits=[
+        (b'const normal=driver.run,pattern=',b'const normal=driver.run; let pattern='),
+        (b'previousWait=previousParked=index=0;',
+         b"previousWait=previousParked=index=0; pattern=pattern==='ABBABAAB'?'BAABABBA':'ABBABAAB';"),
+    ]
+    for old,new in edits:
+        require(code.count(old)==1,'unexpected paired driver')
+        code=code.replace(old,new)
+    routes[path]=(mime,lambda:code)
+
+
+def order_summaries(samples,reverse):
+    require(len(samples) in (3,5),'expected two or four timed windows')
+    orders=('ABBABAAB','BAABABBA')
+    result={}
+    for i,pattern in enumerate(orders):
+        selected=[samples[0],*samples[1+(i^int(reverse))::2]]
+        exterior.check_pairs(selected,pattern)
+        result[pattern]=exterior.pair_summary(selected)
+    return result
+
+
 def checked_wasm(build,paired,base=ROOT/'build/post'):
     trial=build.resolve()!=base.resolve()
     require(not paired or trial,'paired timing requires a private paired --build')
@@ -138,9 +165,10 @@ def checked_wasm(build,paired,base=ROOT/'build/post'):
     return wasm,sha
 
 
-def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=False):
+def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=False,alternate=False):
+    require(not alternate or seconds in (60,120),'use 60 or 120 seconds to alternate orders')
     require(seconds in (30,60,90,120),'invalid outdoor duration')
-    paired |= reverse
+    paired |= reverse or alternate
     start=monotonic()
     info,blob=load(key)
     wasm,sha=checked_wasm(build,paired)
@@ -166,6 +194,8 @@ def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=F
         routes=exterior.server_routes(source,None,blob,False)
         pixels=exterior.hd_display(routes,resolution)
         seed(routes,seconds,batch,paired,reverse)
+        if alternate:
+            switch_order(routes)
         raw,_=exterior.check_browser(wasm,chrome,routes=routes,expected=None,timeout=600+seconds,
             autoplay=True,progress=progress,max_result_bytes=2500000,on_launch=launched)
     data=json.loads(raw)
@@ -179,7 +209,7 @@ def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=F
         exterior.check_batches(samples)
     exterior.frame_io_summary(samples)
     exterior.wake_summary(samples)
-    if paired:
+    if paired and not alternate:
         exterior.check_pairs(samples,'BAABABBA' if reverse else 'ABBABAAB')
     require(all(row.get('mode')=='poll' for row in samples),'wrong polling mode')
     # verify_reload checks the original ESS reads, all four digests, notice,
@@ -187,7 +217,9 @@ def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=F
     reload=exterior.verify_reload(data,{**info,'wasmSha256':sha},pixels=pixels)
     reload['mode']='Quick performance trial, seeded exterior Continue, no browser restart'
     summary=exterior.soak_summary(samples)
-    if paired:
+    if alternate:
+        summary['orders']=order_summaries(samples,reverse)
+    elif paired:
         summary['paired']=exterior.pair_summary(samples)
     return dict(reload=reload,summary=summary,batch=batch,
                 preparedWith=info['preparedWith'],gate=key,untilSoakSeconds=startup,
@@ -205,18 +237,19 @@ if __name__=='__main__':
     cli.add_argument('--batch',action='store_true')
     cli.add_argument('--paired-soak',action='store_true',help='alternate kernels within a paired build')
     cli.add_argument('--reverse-pair',action='store_true',help='use BAABABBA, implies --paired-soak')
+    cli.add_argument('--alternate',action='store_true',help='switch paired order every 30 seconds (60 or 120 s)')
     cli.add_argument('--output',type=Path)
     args=cli.parse_args()
     image=Path(os.environ['REOBLIVION_IMAGE'])
     if args.prepare:
-        require(not any((args.chrome,args.output,args.batch,args.paired_soak,args.reverse_pair))
+        require(not any((args.chrome,args.output,args.batch,args.paired_soak,args.reverse_pair,args.alternate))
                 and args.build==ROOT/'build/post','use --prepare separately')
         print('Prepared local exterior slots',prepare(image,args.from_wasm)['sizes'])
     else:
         require(args.chrome and args.output and args.output.parent.is_dir() and not args.output.exists(),
                 'provide --chrome and a fresh --output path')
         data=check(image,args.chrome,args.from_wasm,args.build,args.resolution,args.soak,args.batch,
-                   args.paired_soak,args.reverse_pair)
+                   args.paired_soak,args.reverse_pair,args.alternate)
         with args.output.open('x') as out:
             out.write(json.dumps(data)+'\n')
         print(data['summary'],data['wallSeconds'])
