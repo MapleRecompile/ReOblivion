@@ -199,24 +199,44 @@ def patrol_save(b,swap):
             all(r['result']==1 and not r['quick'] for r in changes) and
             not changes[0]['auto'] and changes[1]['auto'] and changes[1]['backup'],
             'missing patrol autosave rotation')
-    handles={e['result'] for e in b['saveOpens'] if e['swap']==swap and e['auto'] and
-             number(e['result'])!=0xffffffff}
+    opens=[e for e in b['saveOpens'] if e['swap']==swap and e['auto'] and
+           number(e['result'])!=0xffffffff]
+    handles=[e['result'] for e in opens]
     io=b['saveIO']
     events=io['events']
     files=b['saveDigests']
+    if len(opens)==2:
+        # The original game creates and closes an empty file, then opens
+        # that same slot for the signed payload and header fixup.
+        first,writer=opens
+        pair=[e for e in events if e['handle'] in handles]
+        require(first['result']!=writer['result'] and first.get('creation')==2 and
+                number(first['access'])==0x40000000 and writer.get('creation')==3 and
+                number(writer['access'])==0xc0000000 and len(pair)>1 and
+                pair[0]['handle']==first['result'] and pair[0]['op']=='CloseHandle' and
+                pair[0]['result']==1 and not pair[0]['quick'] and pair[0]['at']==0 and
+                all(e['handle']==writer['result'] for e in pair[1:]),'invalid patrol create/reopen')
+        handles=handles[1:]
     require(len({files.get(k) for k in ('autosave.ess','autosave.bak','quicksave.ess')} - {None})==3 and
             'quicksave.bak' not in files and len(handles)==1 and
             sum(e['op']=='WriteFile' for e in events)==io['writes'],'incomplete patrol save history')
     changes=[e for e in events if e['handle'] in handles]
     writes=[e for e in changes if e['op']=='WriteFile']
-    require(writes and writes[0].get('tes4Signature') and changes[-1]['op']=='CloseHandle' and
+    require(writes and changes[0] is writes[0] and writes[0].get('tes4Signature') and
+            sum(e['op']=='CloseHandle' for e in changes)==1 and changes[-1]['op']=='CloseHandle' and
             changes[-1]['result']==1 and not any(e['op']=='ReadFile' for e in changes),
             'incomplete patrol autosave')
-    end=0
-    for e in writes:
-        require(not e['quick'] and e['result']==1 and e['bytes']==e['requested'] and number(e['at'])<=end,
-                'invalid patrol write')
-        end=max(end,number(e['at'])+number(e['bytes']))
+    end=cursor=0
+    for e in changes[:-1]:
+        require(not e['quick'] and number(e['at'])==cursor,'invalid patrol cursor')
+        if e['op']=='SetFilePointer':
+            cursor=number(e['result'])
+            require(0<=cursor<=end,'invalid patrol seek')
+        else:
+            require(e['op']=='WriteFile' and e['result']==1 and e['bytes']==e['requested'] and
+                    number(e['bytes'])>0,'invalid patrol write')
+            cursor+=number(e['bytes'])
+            end=max(end,cursor)
     require(end==slots(b)[False],'wrong patrol autosave size')
     return dict(swap=swap,bytes=end,writes=len(writes),rotated=True)
 

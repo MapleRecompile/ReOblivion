@@ -167,6 +167,24 @@ class LivePassage(unittest.TestCase):
                    dict(event,op='CloseHandle')]),
                slots=[dict(quick=False,bytes=50),dict(quick=True,bytes=100)],saveStats=dict(writers=0))
         self.assertEqual(patrol_save(b,810),dict(swap=810,bytes=50,writes=2,rotated=True))
+        reopened=copy.deepcopy(b)
+        reopened['saveOpens']=[dict(swap=810,auto=True,result=2,access=0x40000000,creation=2),
+                               dict(swap=810,auto=True,result=3,access='0xc0000000',creation=3)]
+        io=reopened['saveIO']
+        io['events'].insert(0,dict(event,handle=2,at=0,op='CloseHandle'))
+        io['events'][-1:-1]=[dict(event,op='SetFilePointer',at=50,result=12),
+                             dict(event,op='WriteFile',at=12,bytes=8,requested=8)]
+        io['writes']=3
+        self.assertEqual(patrol_save(reopened,810),dict(swap=810,bytes=50,writes=3,rotated=True))
+        for mutate in (lambda v:v['saveOpens'][0].update(creation=3),
+                       lambda v:v['saveIO']['events'][0].update(result=0),
+                       lambda v:v['saveIO']['events'][0].update(op='ReadFile'),
+                       lambda v:v['saveIO']['events'][-3].update(result=51),
+                       lambda v:v['saveIO']['events'][-2].update(at=10)):
+            bad=copy.deepcopy(reopened)
+            mutate(bad)
+            with self.assertRaises(ValueError):
+                patrol_save(bad,810)
         for mutate in (lambda v:v['saveRotation'][1].update(swap=812),
                        lambda v:v['saveRotation'][1].update(backup=False),
                        lambda v:v['saveOpens'][0].update(auto=False),
