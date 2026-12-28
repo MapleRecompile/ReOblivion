@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {open,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {playStops} from './play_stops.mjs';
+import measured from './perf/dispatch_builds.json' with {type:'json'};
 
 // Restrict a dispatch trial to the same initializer, pages and host ABI as
 // the local build. Its directory comes only from the server operator.
@@ -67,23 +68,19 @@ export async function playBuild(root,dispatchDirectory) {
 
 // Only the local interactive launcher opts into measured builds. Export,
 // diagnostic and checkpoint tools keep using their explicitly chosen Wasm.
-const measured={
-  baseline:'58b43e8112c076e502dae1a6e077ef029552463a32e65e464608df8561a5d979',
-  wide:'be6dc3f5a09c22eac5e37a1fba87fdc7b67dc4dad9282c4833056252662903c0'
-};
 export async function interactiveBuild(root,override,verified=measured) {
   if (override!==undefined) return playBuild(root,override);
-  const path=join(root,'build/fps-wide/candidate');
   const base=JSON.parse(await readFile(join(root,'build/post/objects.json')));
-  if (base.wasm.sha256===verified.baseline) {
+  if (base.wasm.sha256!==verified.baseline) return playBuild(root);
+  for (const [variant,zones] of [['visits',1439],['wide',723]]) {
+    const path=join(root,'build','fps-'+variant,'candidate');
     try {
       const trial=JSON.parse(await readFile(join(path,'objects.json')));
-      if (trial.wasm.sha256===verified.wide) {
-        const selected=await playBuild(root,path);
-        if (selected.sha===verified.wide) return {...selected,wide:true};
-      }
+      if (!verified[variant] || trial.wasm.sha256!==verified[variant]) continue;
+      const selected=await playBuild(root,path);
+      if (selected.sha===verified[variant]) return {...selected,zones};
     } catch (error) {
-      if (error.code!=='ENOENT') console.warn('Skipping unverified wide build:',error.message);
+      if (error.code!=='ENOENT') console.warn('Skipping unverified '+variant+' build:',error.message);
     }
   }
   return playBuild(root);

@@ -132,7 +132,9 @@ node tools/perf/cluster_paths.mjs build/wide build/cluster
 
 ## 本机试玩选择与传输成本
 
-`node tools/play.mjs` 在未指定 `REOBLIVION_PLAY_DISPATCH` 时检查本地已有的两个构建清单。仅当基线摘要为 `58b43e81…` 且候选为 `be6dc3f5…` 时尝试自动选择 `build/fps-wide/candidate`。完整摘要固定在 [play_build.mjs](../tools/play_build.mjs)。随后校验配置、对象清单及候选文件实际 SHA-256。缺失、未测或校验失败均回退到正常校验的 `build/post`。选中后固定该版本，防止进程运行中替换 Wasm。用户显式指定目录时仍严格报错。可在原端口保留原存档并切回基线。
+后续版本优先检查[1,439 区版及回退顺序](visit-regions.md#本机试玩和回退)。以下记录首次自动选择 723 区的策略和当时的传输量。
+
+`node tools/play.mjs` 在未指定 `REOBLIVION_PLAY_DISPATCH` 时检查本地已有的两个构建清单。仅当基线摘要为 `58b43e81…` 且候选为 `be6dc3f5…` 时尝试自动选择 `build/fps-wide/candidate`。完整摘要现由[构建器与试玩服务共用](../tools/perf/dispatch_builds.json)。随后校验配置、对象清单及候选文件实际 SHA-256。缺失、未测或校验失败均回退到正常校验的 `build/post`。选中后固定该版本，防止进程运行中替换 Wasm。用户显式指定目录时仍严格报错。可在原端口保留原存档并切回基线。
 
 ```sh
 REOBLIVION_PLAY_DISPATCH='' node tools/play.mjs
