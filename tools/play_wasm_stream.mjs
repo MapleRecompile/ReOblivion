@@ -105,6 +105,16 @@ export function createPlayStream({
     return true;
   }
 
+  function range(res,kind,data,priority) {
+    return transfer(res,kind,async signal=>{
+      if (!(data instanceof Uint8Array) || !data.length || data.length>2*page)
+        throw RangeError(kind==='wasm'?'engine range':'pack range');
+      if (priority!=='needed' && priority!=='blocking') throw RangeError('asset priority');
+      for (let offset=0;offset<data.length;offset+=page)
+        await send(res,signal,kind,data.subarray(offset,offset+page),offset,priority);
+    });
+  }
+
   return {
     // The caller has already acquired the verified handle, handled any 304
     // and written the 200 headers. This function owns and closes that handle.
@@ -126,12 +136,10 @@ export function createPlayStream({
       },file);
     },
     engine(res,data) {
-      return transfer(res,'wasm',async signal=>{
-        if (!(data instanceof Uint8Array) || !data.length || data.length>2*page)
-          throw RangeError('engine range');
-        for (let offset=0;offset<data.length;offset+=page)
-          await send(res,signal,'wasm',data.subarray(offset,offset+page),offset,'needed');
-      });
+      return range(res,'wasm',data,'needed');
+    },
+    pack(res,data,{priority='needed'}={}) {
+      return range(res,'asset',data,priority);
     },
     asset(res,data,{priority='needed'}={}) {
       return transfer(res,'asset',async signal=>{

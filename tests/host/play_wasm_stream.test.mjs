@@ -194,3 +194,23 @@ test('compressed engine ranges and game pages use the existing process-wide send
   assert.equal(stream.stats().flight,0);
   assert.equal(stream.stats().wasmBytes,range.length);
 });
+
+test('N0 ranges share permits with Wasm and defer the next 64 KiB chunk to queued audio',async t=>{
+  const {stream,tick,events,errors}=setup(t);
+  const response=stream.pack(sink(),Buffer.alloc(2*page));
+  await tick();
+  const engine=stream.engine(sink(),Buffer.alloc(64));
+  const audio=stream.pack(sink(),Buffer.alloc(page/2),{priority:'blocking'});
+  await tick(125);
+  await tick(63);
+  await tick(125);
+  assert.deepEqual(await Promise.all([response,engine,audio]),[true,true,true]);
+  assert.deepEqual(events.map(({at,bytes,kind,offset})=>[at,bytes,kind,offset]),[
+    [0,page,'asset',0],[125,page/2,'asset',0],[188,page,'asset',page],[313,64,'wasm',0]]);
+  assert.equal(stream.stats().assetBytes,2.5*page);
+  assert.equal(stream.stats().wasmBytes,64);
+  assert.equal(await stream.pack(sink(),Buffer.alloc(2*page+1)),false);
+  assert.equal(await stream.pack(sink(),Buffer.alloc(4),{priority:'other'}),false);
+  assert.equal(errors.length,2);
+  assert.equal(events.length,4);
+});

@@ -4,6 +4,7 @@ import {createReadStream} from 'node:fs';
 import {readFile,stat} from 'node:fs/promises';
 import {playBuild} from './play_build.mjs';
 import {playEngine} from './play_engine.mjs';
+import {audioAsset,playPacks} from './play_packs.mjs';
 import {fileURLToPath} from 'node:url';
 import {imageProfile} from './profile_source.mjs';
 
@@ -22,8 +23,11 @@ const files=Object.values(JSON.parse(await readFile(profile+'inputs.lock.json'))
 const dispatch=process.env.REOBLIVION_PLAY_DISPATCH;
 const {layout,acquire,capture,sha}=await playBuild(root,dispatch);
 const engine=playEngine(acquire,root);
+const packs=process.env.REOBLIVION_PACKS===undefined?null:await playPacks(process.env.REOBLIVION_PACKS,files,
+  JSON.parse(await readFile(root+'reports/tes4-1.0.228-cb6aa2fb/packs.json')));
 if (dispatch) console.log('Pinned dispatch trial',sha);
-const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,imports:JSON.parse(await readFile(profile+'imports.json')),layout});
+const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,packed:packs?.packed,
+  imports:JSON.parse(await readFile(profile+'imports.json')),layout});
 const routes=new Map([
   ['/',[root+'web/play.html','text/html; charset=utf-8']],
   ['/web/mods/manager.css',[root+'web/mods/manager.css','text/css; charset=utf-8']],
@@ -56,16 +60,19 @@ const server=createServer(async(req,res)=>{
       return res.end();
     }
     if (req.method!=='GET') return error(405);
-    if (path.startsWith('/stream/') || path==='/vendor/zstd.mjs' || path==='/vendor/zstd.wasm') {
-      const part=await engine(path,req.headers.range);
+    const packed=packs && path.startsWith('/packs/');
+    if (packed || path.startsWith('/stream/') || path==='/vendor/zstd.mjs' || path==='/vendor/zstd.wasm') {
+      const part=await (packed?packs.read:engine)(path,req.headers.range);
+      if (part.range) {
+        if (packed) res.setHeader('Accept-Ranges','bytes');
+        res.setHeader('Content-Range',part.range);
+      }
       if (part.error) return error(part.error);
       if (res.destroyed) return;
       res.setHeader('Content-Type',part.type);
       res.setHeader('Content-Length',part.bytes.length);
-      if (part.range) {
-        res.statusCode=206;
-        res.setHeader('Content-Range',part.range);
-      }
+      if (part.range) res.statusCode=206;
+      if (streamer && packed) return await streamer.pack(res,part.bytes,{priority:part.priority});
       if (streamer) return await streamer.engine(res,part.bytes);
       return res.end(part.bytes);
     }
@@ -107,8 +114,7 @@ const server=createServer(async(req,res)=>{
         res.setHeader('Content-Type','application/octet-stream');
         if (streamer) {
           res.setHeader('Content-Length',bytes.byteLength);
-          const audio=/\.(?:wav|mp3|lip)$|[\\/]oblivion - (?:sounds|voices[12])\.bsa$/i.test(file.path);
-          return await streamer.asset(res,bytes,{priority:audio?'blocking':'needed'});
+          return await streamer.asset(res,bytes,{priority:audioAsset.test(file.path)?'blocking':'needed'});
         }
         return res.end(bytes);
       } finally {mount.close(h);}
