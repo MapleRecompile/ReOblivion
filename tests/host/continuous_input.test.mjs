@@ -29,7 +29,7 @@ test('only a continuous handoff expects the live escort to have advanced to stag
   for (const fromPrison of [false,true]) {
     const cp=passageCheckpoint(true,true,true,true,null,false,false,{fromPrison});
     const end=cp.begin(0);
-    assert.equal(end,fromPrison?3150:2250);
+    assert.equal(end,fromPrison?6400:2250);
     const row={cg:fromPrison?20:19,mq:10,open:false,player:[786,-7,-111],menus:[1004]};
     cp.present({},0,row);
     cp.summary(end);
@@ -60,11 +60,22 @@ test('equipment hands off to a live breach without restoring the gear save',()=>
 test('live breach requires the active quest after the wall opens',()=>{
   const cp=passageCheckpoint(true,false,false,false,null,true,true,{fromPit:true,dungeon:{}});
   const end=cp.begin(0);
-  assert.equal(end,2100);
+  assert.equal(end,4800);
   cp.present({},0,{cg:30,mq:28,open:false,player:[2,3,4],menus:[1004]});
   cp.summary(end);
   assert.equal(cp.record.resumed,false);
   cp.record.frames[0].mq=10;
   assert.throws(()=>cp.summary(end),/checkpoint/);
   assert.throws(()=>passageCheckpoint(true,false,false,false,null,true,true),/restored/);
+});
+
+test('a fast host can take more than 900 Presents to walk the live tunnel',async()=>{
+  const {passageWalk}=await import('../../tools/passage_walk.mjs');
+  const party={cg:20,open:false,positions:[[0,600],[0,600],[0,600],[0,600]]};
+  for (const continuous of [false,true]) {
+    const walk=passageWalk({continuous,follow:true});
+    for (const n of [80,86,980]) walk.present({receiveInput(){}},n,
+      {x:710,y:80,z:-111,yaw:0,menus:[1004]},party);
+    assert.equal(walk.route.up,continuous?undefined:980);
+  }
 });

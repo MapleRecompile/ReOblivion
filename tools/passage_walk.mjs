@@ -10,7 +10,7 @@ const waypoints=[
 // 0x33332). The guest quest handles the warning and rat activation.
 const pit=[[8,2346,47],[-26,2640,59],[-21,2900,52],[28,3148,52]];
 
-export function passageWalk({follow=false}={}) {
+export function passageWalk({follow=false,continuous=false}={}) {
   const leg=()=>({reached:[],polls:0,trail:[]});
   const route=leg();
   if (follow) route.follow=leg();
@@ -40,7 +40,7 @@ export function passageWalk({follow=false}={}) {
       route.reached.push({n,x,y,z});
       next=waypoints[route.reached.length];
     }
-    if (!next || step>=900 || !menus.includes(1004) || menus.includes(1009)) {
+    if (!next || step>=(continuous?3000:900) || !menus.includes(1004) || menus.includes(1009)) {
       if (route.down) input('keyup','KeyW');
       route.up=n;
       return;

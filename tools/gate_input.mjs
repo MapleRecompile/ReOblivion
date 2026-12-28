@@ -195,6 +195,12 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       const state={x,y,z,cg,mq,menus,main,cursor};
       checkpoint.present(rt,n,{cg,mq,player:[x,y,z],menus});
       breach.dungeon.present(rt,n,state,breach.shaman.record.door);
+      // Wait for six verified samples of the reverse door in the new cell.
+      if (fromPit && n>=2100 && n%50===0) {
+        const last=breach.dungeon.record.trail.slice(-6);
+        if (last.length===6 && last.at(-1).n===n && last.every(p=>p.id===0x22ff6 && p.back===0x2485c))
+          end=checkpoint.record.settled=n;
+      }
       if (n%25===0) progress?.({n,cg,mq,player:[x,y,z].map(Math.round),cell:breach.dungeon.record.changes.at(-1)?.id});
       return;
     }
@@ -231,6 +237,8 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       walk?.present(rt,n,{x,y,z,yaw,menus},party.at(-1));
       const live=walk?.loot?.present(rt,n,{cg,mq,main,x,y,z,yaw,pitch,menus,cursor},walk.combat.record);
       walk?.gear?.present(rt,n,{menus,main,cursor},walk.loot.record);
+      if (fromPrison && n>=2250 && n%25===0 && n>=walk.gear.record.hud+100)
+        end=checkpoint.record.settled=n;
       breach?.present(rt,n,{x,y,z,yaw,pitch,menus,cg,mq,cursor,main});
       gearCheck?.present(rt,n,{cg,mq,main,x,y,z,menus},walk?.gear?.record.hud);
       walk?.combat?.present(rt,n,{cg,mq,x,y,z,yaw,menus,cursor},live?{rats:live}:party.at(-1),!!walk.loot);

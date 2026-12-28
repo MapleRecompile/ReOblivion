@@ -112,7 +112,7 @@ const pitExtra=continuous?(await import('./passage_input.mjs')).livePitExtra:0;
 if (continuous && (!passage || resume || !process.argv.includes('--pit-gear') || process.argv.includes('--save-gear')))
   throw Error('--continuous-gear requires New Game and --pit-gear');
 const walk=process.argv.includes('--walk-passage')?
-  (await import('./passage_walk.mjs')).passageWalk({follow:followAmbush}):null;
+  (await import('./passage_walk.mjs')).passageWalk({follow:followAmbush,continuous}):null;
 if (followAmbush && !walk) throw Error('--follow-ambush requires --walk-passage');
 if (walk && !(passage && (resume || continuous))) throw Error('--walk-passage requires --trace-passage --trace-continue');
 if (walk) build.passageWalk=walk.route;
@@ -244,10 +244,10 @@ const thief=process.argv.includes('--take-thief')?(await import('./thief_input.m
 const saveDungeon=process.argv.includes('--save-dungeon');
 if (saveDungeon && !process.argv.includes('--enter-dungeon')) throw Error('--save-dungeon requires --enter-dungeon');
 const dungeon=process.argv.includes('--enter-dungeon');
-const shaman=process.argv.includes('--search-shaman')?(await import('./shaman_input.mjs')).searchShaman(dungeon?1850:1500):null;
+const shaman=process.argv.includes('--search-shaman')?(await import('./shaman_input.mjs')).searchShaman(continuous?4400:dungeon?1850:1500):null;
 if (shaman && !thief) throw Error('--search-shaman requires --take-thief');
 if (shaman) build.shaman=shaman.record;
-const breach=process.argv.includes('--walk-breach')?(await import('./breach_input.mjs')).breachWalk(thief,shaman):null;
+const breach=process.argv.includes('--walk-breach')?(await import('./breach_input.mjs')).breachWalk(thief,shaman,continuous?2400:825):null;
 if (thief && !breach) throw Error('--take-thief requires --walk-breach');
 if (thief) build.thief=thief.record;
 if (continuous && breach && (!dungeon || saveDungeon)) throw Error('expected --enter-dungeon without --save-dungeon');

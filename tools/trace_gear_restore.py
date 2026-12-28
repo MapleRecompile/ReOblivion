@@ -176,7 +176,7 @@ def stereo_effects(audio,clips):
     return result
 
 
-def dungeon_summary(build,shaman):
+def dungeon_summary(build,shaman,*,settled_at=2100):
     reply=key_message(build,shaman)
     route=build['dungeon']
     changes,trail=route['changes'],route['trail']
@@ -189,7 +189,7 @@ def dungeon_summary(build,shaman):
     hud=next((r['n'] for r in changes if r['n']>loading and r['n']>=entered['n'] and 1004 in r['menus']
               and not set(r['menus']).intersection([1001,1007,1008,1009,1011])),0)
     settled=[p for p in trail if p['n']>=hud and number(p['id'])==0x22ff6 and number(p['back'])==0x2485c]
-    require(loading and hud>loading and len(settled)>=6 and settled[-1]['n']==(2400 if route.get('save') else 2100) and
+    require(loading and hud>loading and len(settled)>=6 and settled[-1]['n']==(2400 if route.get('save') else settled_at) and
             all(math.dist([p['x'],p['y'],p['z']],[14.077,383.274,133.227])<60 for p in settled[-6:]),
             'missing dungeon HUD or reverse door')
     require(entered['n']<=route.get('firstFog',0)<=hud and route.get('fogClears',0)>0,

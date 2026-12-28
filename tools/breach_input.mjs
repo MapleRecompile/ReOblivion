@@ -4,7 +4,7 @@ import {cellReference} from './player_items.mjs';
 // ImperialDungeon01, east from Renault through the broken wall toward
 // the dead thief. The door is locked. Do not force quest or lock changes.
 const path=[[160,3200,40],[400,3200,50],[730,3200,58],[1050,3280,62],[1370,3440,58],[1386,3675,36]];
-export function breachWalk(thief,shaman) {
+export function breachWalk(thief,shaman,limit=825) {
   const record={trail:[],reached:[],polls:0,aim:[]};
   let held=false;
   function present(rt,n,state) {
@@ -29,7 +29,7 @@ export function breachWalk(thief,shaman) {
     if (!shaman?.record.closed) thief?.present(rt,n,menus,record.container);
     if (shaman && (shaman.record.closed || (thief.record.click && n>thief.record.click+3 && !menus.includes(1008))))
       return shaman.present(rt,n,state);
-    if (!menus.includes(1004) || menus.some(id=>[1008,1009,1011].includes(id)) || n>=825) {
+    if (!menus.includes(1004) || menus.some(id=>[1008,1009,1011].includes(id)) || n>=limit) {
       key(false);
       return;
     }

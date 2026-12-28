@@ -41,3 +41,20 @@ class LivePassage(unittest.TestCase):
         current.update(mq=10)
         with self.assertRaises(ValueError):
             handoff(b)
+
+    def test_wait_for_equipment_before_finishing_at_a_sample_boundary(self):
+        b=self.data
+        pit=b['continuous']['pit']
+        pit['settled']=3375
+        pit['frames'][-1]['n']=3375
+        b['pitGear']=dict(hud=3261)
+        b['sceneSwaps']+=225
+        b['player'].extend(dict(frame=i) for i in range(7866,b['sceneSwaps']+1))
+        self.assertEqual(handoff(b),4715)
+        b['pitGear']['hud']=3276
+        with self.assertRaisesRegex(ValueError,'early pit'):
+            handoff(b)
+        b['pitGear']['hud']=3261
+        pit['settled']=3374
+        with self.assertRaisesRegex(ValueError,'incomplete pit'):
+            handoff(b)

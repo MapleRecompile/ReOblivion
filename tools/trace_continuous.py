@@ -28,17 +28,24 @@ def handoff(b):
             all(r['cg']==20 and r['mq']==10 and not r['open'] and 1004 in r['menus']
                 for r in (previous,current)),'invalid prison handoff')
     origin=b['quest']['controlsAt']+start
-    end=origin+3150
+    pit_end=pit.get('settled',3150)
+    require(2250<=pit_end<=6400 and pit_end%25==0 and pit['frames'][-1]['n']==pit_end,
+            'incomplete pit samples')
+    if 'settled' in pit:
+        require(pit_end==max(2250,25*math.ceil((b['pitGear']['hud']+100)/25)),'early pit handoff')
+    end=origin+pit_end
     if 'wall' in chain:
         wall=chain['wall']
         previous,current=pit['frames'][-1],wall['frames'][0]
-        require(not wall['resumed'] and not wall['polls'] and chain['wallAt']==start+3151 and
-                current['n']==wall['start']==0 and wall['frames'][-1]['n']==2100 and
+        wall_end=wall.get('settled',2100)
+        require(not wall['resumed'] and not wall['polls'] and chain['wallAt']==start+pit_end+1 and
+                current['n']==wall['start']==0 and 2100<=wall_end<=4800 and wall_end%50==0 and
+                wall['frames'][-1]['n']==wall_end and
                 previous['ms']<current['ms'] and math.dist(previous['player'],current['player'])<2 and
                 all(r['cg'] in (29,30) and r['mq']==28 and not r['open'] and 1004 in r['menus']
                     for r in (previous,current)),'invalid equipment handoff')
-        end+=2101
-    require(b['sceneSwaps']==end and pit['frames'][-1]['n']==3150 and
+        end+=wall_end+1
+    require(b['sceneSwaps']==end and
             all(row['frame']==i for i,row in enumerate(b['player'],86)) and
             b['player'][-1]['frame']==b['sceneSwaps'],'missing continuous player frames')
     return origin
@@ -50,7 +57,7 @@ def wall_report(b):
     segment=dict(b,passage=wall,playerResult={'gate':gate})
     thief=thief_summary(segment)
     shaman=shaman_summary(segment,thief)
-    arrival=dungeon_summary(segment,shaman)
+    arrival=dungeon_summary(segment,shaman,settled_at=wall['frames'][-1]['n'])
     arrival['effects']=message_effects(gate['audio'],arrival)
     arrival['firstUsePages']=dungeon_demand(segment,arrival)
     return dict(wallOrigin=b['quest']['controlsAt']+b['continuous']['wallAt'],

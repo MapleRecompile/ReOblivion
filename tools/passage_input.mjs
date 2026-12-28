@@ -2,7 +2,7 @@
 // writes: saving goes through the same F5 polling path as normal gameplay.
 // Live escort and combat timing vary with host frame rate. Keep enough time
 // for the two rats to arrive even on faster runs without moving the player.
-export const livePitExtra=900;
+export const livePitExtra=4150;
 export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,fromPrison=false,fromPit=false,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,fromSanctum=false,detour,cavern,sneak,magic}={}) {
   if (fromPrison && (!resumed || !gear || !follow)) throw Error('invalid continuous prison route');
   if (fromPit && (!resumed || !breach || check || fromPrison || follow || restoreDungeon))
@@ -26,7 +26,7 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
     throw Error('invalid Sanctum checkpoint');
   if (fromSign && (!fromSubterrane || !restoreDungeon)) throw Error('invalid birthsign checkpoint');
   if (detour && !fromSanctum && !fromSubterrane && (!fromTripwire || !fromCavern || sneak)) throw Error('invalid fire checkpoint');
-  const duration=detour?detour.duration:sneak?sneak.tripwire?.duration??sneak.duration:cavern?cavern.duration:magic?.zombie?magic.zombie.duration:magic?650:restoreDungeon?100:
+  const duration=fromPit?4800:detour?detour.duration:sneak?sneak.tripwire?.duration??sneak.duration:cavern?cavern.duration:magic?.zombie?magic.zombie.duration:magic?650:restoreDungeon?100:
     save?2400:dungeon?2100:shaman?1500:breach?850:restore?100:gear?2250+(fromPrison?livePitExtra:0):loot?1800:follow?1550:1100;
   function begin(n) {
     if (record.start!==undefined || (n===0)!==resumed) throw Error('invalid passage start');
@@ -43,7 +43,7 @@ export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,che
   function summary(n) {
     const {start,polls,frames}=record;
     const anchor=frames.find(row=>row.n===start+(resumed?0:4));
-    const end=detour?.record.exterior?.end??(detour?.record.farewell && detour.record.save ? detour.record.save.down+150 : start+duration);
+    const end=detour?.record.exterior?.end??(detour?.record.farewell && detour.record.save ? detour.record.save.down+150 : record.settled??start+duration);
     const hasKey=fromSanctum && anchor?.cg===88 && anchor.mq===84;
     if (n!==end || polls!==(!resumed || check?.down || save?.down || detour?.record.save?.down || cavern?.record.save?.down || sneak?.tripwire?.record.save?.down || magic?.zombie?.record.save?.down?2:0) ||
         !anchor || (restoreDungeon? !hasKey && ((fromSanctum?!(anchor.cg>=58 && anchor.cg<=68):fromSign?![50,52].includes(anchor.cg):anchor.cg!==30) || (fromSanctum || fromSubterrane?anchor.mq!==82:fromCavern?anchor.mq!==(fromTripwire?82:76):!(anchor.mq===52 || fromHall && anchor.mq===72))):
