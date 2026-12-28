@@ -1,0 +1,649 @@
+{
+  "game": "tes4-1.0.228-cb6aa2fb",
+  "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+  "probe": "tools/mod_menu_probe.mjs",
+  "display": "mock D3D drawIndexed world[12], 512x128 quads",
+  "audio": "compressed packets, no decode",
+  "archiveFatTime": 877163208,
+  "results": [
+    {
+      "mode": "base",
+      "fingerprint": "39fad03d03f37d526e1f07cb8f1eb3ae93d4269ff740fafea401fe80e6c14e06",
+      "packagesLowToHigh": [],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -371,
+        -376
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "generation": 1,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 6554
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        }
+      ]
+    },
+    {
+      "mode": "music",
+      "fingerprint": "28246635046fa1fd75cfa0b61916ee365cd32034fe1d46eaa1727af2645974ea",
+      "packagesLowToHigh": [
+        "silence"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -371,
+        -376
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65208,
+        "runs": 1,
+        "opened": 188100,
+        "firstPacket": {
+          "bytes": 65208,
+          "sha256": "9eef33e918f9b93b98787b7d2ff15ef9e5e15e19e87a9b2f94630b55ea60a5d0",
+          "matchesSilentFixture": true
+        }
+      },
+      "generation": 2,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 6554
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "silence",
+            "providers": [
+              "base",
+              "silence"
+            ],
+            "bytes": 188100,
+            "fatTime": 1344339968,
+            "sha256": "83fb0ce23f6c422e51034fa8bb9e69ff0f7773e2d572ff8ab4064d2ce2341474",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        }
+      ]
+    },
+    {
+      "mode": "old",
+      "fingerprint": "70471621daabd212181ec4b5d7de5366831c8be2b96a1125234ad9ae5dd30fed",
+      "packagesLowToHigh": [
+        "narrow"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -371,
+        -376
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "generation": 3,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 0,
+          "listings": 1,
+          "opens": 0,
+          "loose": {
+            "provider": "narrow",
+            "providers": [
+              "narrow"
+            ],
+            "bytes": 6554,
+            "fatTime": 877163207,
+            "sha256": "46afed6f0cf7697dcdf4af3e4c96a108556aa5c922ec52fd1837144325f30b1f",
+            "reads": 0,
+            "exact": 0,
+            "overlapBytes": 0
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 6554
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        }
+      ]
+    },
+    {
+      "mode": "equal",
+      "fingerprint": "1494e82738047e8ff933111c48cadfda4f01b1d621096935be6b32f4a8ae5c5f",
+      "packagesLowToHigh": [
+        "narrow"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -371,
+        -376
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "generation": 4,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 0,
+          "listings": 1,
+          "opens": 0,
+          "loose": {
+            "provider": "narrow",
+            "providers": [
+              "narrow"
+            ],
+            "bytes": 6554,
+            "fatTime": 877163208,
+            "sha256": "46afed6f0cf7697dcdf4af3e4c96a108556aa5c922ec52fd1837144325f30b1f",
+            "reads": 0,
+            "exact": 0,
+            "overlapBytes": 0
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 6554
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        }
+      ]
+    },
+    {
+      "mode": "new",
+      "fingerprint": "d52102cb4d1ba298a3ea4bac3576366b24c5cd6dfc8a0743c23d5e92e8a0efba",
+      "packagesLowToHigh": [
+        "narrow"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -271,
+        -276
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "generation": 5,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 7,
+          "listings": 1,
+          "opens": 1,
+          "loose": {
+            "provider": "narrow",
+            "providers": [
+              "narrow"
+            ],
+            "bytes": 6554,
+            "fatTime": 877163209,
+            "sha256": "46afed6f0cf7697dcdf4af3e4c96a108556aa5c922ec52fd1837144325f30b1f",
+            "reads": 1,
+            "exact": 1,
+            "overlapBytes": 6554
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        }
+      ]
+    },
+    {
+      "mode": "forward",
+      "fingerprint": "740afbca0eb81596b00500d022a7cc5cd1bc4b41ea2b7b717f46c8693c356752",
+      "packagesLowToHigh": [
+        "narrow",
+        "wide"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -321,
+        -326
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "generation": 6,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 7,
+          "listings": 1,
+          "opens": 1,
+          "loose": {
+            "provider": "wide",
+            "providers": [
+              "narrow",
+              "wide"
+            ],
+            "bytes": 6554,
+            "fatTime": 877163209,
+            "sha256": "022b1a1aeb1e14274326086c48f72925009f14e1ca8adad7370f218cf095d632",
+            "reads": 1,
+            "exact": 1,
+            "overlapBytes": 6554
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        }
+      ]
+    },
+    {
+      "mode": "reverse",
+      "fingerprint": "a7cb328ef4757b03c4110212d37aca3593de73f5e66e0e223cab3f11daca3bec",
+      "packagesLowToHigh": [
+        "wide",
+        "narrow"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -271,
+        -276
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "generation": 7,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 7,
+          "listings": 1,
+          "opens": 1,
+          "loose": {
+            "provider": "narrow",
+            "providers": [
+              "wide",
+              "narrow"
+            ],
+            "bytes": 6554,
+            "fatTime": 877163209,
+            "sha256": "46afed6f0cf7697dcdf4af3e4c96a108556aa5c922ec52fd1837144325f30b1f",
+            "reads": 1,
+            "exact": 1,
+            "overlapBytes": 6554
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        }
+      ]
+    }
+  ]
+}

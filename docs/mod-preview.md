@@ -167,3 +167,53 @@ const db = await openSaveStore(saveKey, saveContext);
 每次调用新建挂载，代次由调用方递增。包内容清单按小写路径排序，每 128 个条目计算一组 SHA-256，再对有序的组摘要计算包摘要。锁指纹由固定顺序的配置字段、有序包名与摘要、解析后的插件记录生成，包含文件原名、大小、修改时间和内容校验信息。挂载代次不影响指纹。相同输入即使枚举顺序不同也能返回同一存档上下文。内容、优先级、插件请求顺序或配置标识改变时另开存档空间。旧锁和文件仍在时可重新解析旧配置打开原存档。运行时传入 `{mount, pluginPlan, saves: db.saves}`，关闭会话时调用 `db.close()`。未实现旧存档迁移及原子持久化包历史。
 
 `REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node --test tests/vfs/mod_*.mjs` 覆盖同名冲突、两类顺序独立变更、回退、缺依赖、循环、损坏插件、同大小内容替换、旧档隔离和原版主文件预检。真实镜像用例仅从主文件读取 20 + 744 字节。
+
+## M1 松散文件与 BSA 冲突
+
+### 本地验证范围
+
+本节只验证 1.0.228 英文版、原版归档策略和下列路径。1.2.0416 尚待复核。试玩挂载只读目录后，包顺序决定 VFS 中可见的松散文件。即使只有一个松散文件，游戏仍会在它和 BSA 之间自行选择。
+
+[诊断器](../web/vfs/mod_resources.mjs)只扫描显式传入的 BSA 103。使用已解析配置的挂载，在创建运行时前执行以下调用。将 `audit.mount` 和原来的 `pluginPlan` 一起传给运行时。在观察阶段结束后调用 `audit.snapshot()`。
+
+```js
+import {auditModResources} from './web/vfs/mod_resources.mjs';
+const audit = await auditModResources(resolved.mount, {
+  paths: ['Data/Menus/Options/Main_Menu.xml', 'Data/Music/Special/tes4title.mp3'],
+  archives: ['Data/Oblivion - Misc.bsa'],
+  signal
+});
+```
+
+- `indexes` 给出每个档案的提供者、FAT 时间、索引字节数和记录数。只读取命名目录和文件表，每次最多 64 KiB，扫描后仅保留所选项。传入的档案次序仅用于报告，不注册归档或调整游戏搜索优先级。空档案列表不会扫描。取消在读取之间检查，失败时关闭档案句柄。
+- `resources[].loose` 显示可见松散文件和各层提供者，`members` 列出同路径归档成员及存储区间。每次可选 1 至 2,048 个路径，最多 32 个档案，总索引上限 16 MiB。每个档案最多 65,536 个目录和 131,072 个记录。只解析可打印 ASCII 名称，拒绝异常目录偏移、越界成员和目标路径重名。不会解压、校验内容或推断游戏能否注册档案。
+- `checks` 是运行时精确的 has/stat 查询次数，`listings` 是返回列表中包含该项的次数，`opens` 是成功打开的次数。一次客体请求可能引起多次检查。仅统计运行时使用的 `readAt` 成功返回的数据，不统计扫描和顺序 `read`。成员和松散文件分别记录区间相交次数 `reads`、恰好读取完整区间的次数 `exact`、未去重的相交字节数 `overlapBytes`。大块读取可能碰到相邻成员。判断最终来源还需核对游戏输出。
+- 镜像用例按需取六个归档的 5,725,780 B 索引，共 117,651 条记录。读取均未越过索引末尾。分块存储的底层页仍可能附带额外数据。试玩默认不开启诊断，常规启动不会为此拉取所有索引。
+
+### 主菜单与标题音乐
+
+[本地探针](../tools/mod_menu_probe.mjs)使用现有构建、原版镜像、已校验包、真实 Win32 适配器和模拟显示。需要可运行 `tools.profile_source` 的项目 Python 环境、`generated/post`、`build/post` 和 [display_fixture](../tools/display_fixture.mjs) 指定的相邻 v86 转译器。运行结果见 [mod-rules.json](../reports/tes4-1.0.228-cb6aa2fb/mod-rules.json)。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+node --test tests/vfs/mod_resources.mjs tests/vfs/read_files.mjs
+node tools/mod_menu_probe.mjs
+# 也可以只选对照组
+node tools/mod_menu_probe.mjs old equal new
+```
+
+每组使用独立 Wasm 实例和挂载，启用 `Oblivion.esm`。只在内存中准备文件。没有改写 BSA、客体内存或存档。检查主菜单 1044 控件 2 至 8，采集音乐开始后第一个有主菜单绘制的 Present 上两次 512×128 纹理四边形的 `world[12]`。原始 XML 位于 Misc.bsa 的 6,425,136 偏移，长 6,554 B，未压缩。将图样宽度从 748 改为 548 或 648，XML 字节数保持不变。比较时间取自归档 FAT 值 877163208，对应诊断环境 UTC 2006-02-08 14:22:16。
+
+| 组别 | XML 包从低到高 | 时间相对 Misc.bsa | XML 内容实际读取 | 两次绘制的 X |
+|---|---|---|---|---|
+| base | 无 | — | BSA | −371、−376 |
+| music | 无 | — | BSA | −371、−376 |
+| old | 548 | −2 秒 | BSA | −371、−376 |
+| equal | 548 | 同时 | BSA | −371、−376 |
+| new | 548 | +2 秒 | 松散 548 | −271、−276 |
+| forward | 548、648 | 均 +2 秒 | 松散 648 | −321、−326 |
+| reverse | 648、548 | 均 +2 秒 | 松散 548 | −271、−276 |
+
+旧文件和同时间文件都在 VFS 枚举中出现，游戏未打开它们，BSA 两次读取的重叠量合计 6,554 B。较新文件被一次完整读取，原 BSA 项没有读取。修改前会在 0x00972137 的 `CreateFileA` 遇到未挂载文件。现在仅允许已挂载的 `Data/Menus/**/*.xml` 以现有文件只读模式打开，拒绝路径穿越、非 ASCII、创建、截断和写入。绘制矩阵随宽度及包顺序变化，证明此例中的游戏采用了替换。未验证最终浏览器像素。
+
+`music` 使用内存中的静音测试帧替换原本松散的标题音乐。媒体接口打开的文件大小从 2,662,609 B 变为 188,100 B，第一次都按需读 65,536 B。发往解码器的首包大小从 65,202 B 变为 65,208 B，后者摘要与自制测试帧一致。此次未解码或播放声音，无法据此判断试听质量。时间比较结论仅适用于所测菜单 XML。未启用 ArchiveInvalidation.txt、BSA 重定向或全局松散优先策略。
