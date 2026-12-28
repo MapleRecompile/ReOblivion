@@ -75,3 +75,27 @@ test('timing uses one clock reading per Present and never splits a driver entry'
   assert.deepEqual(result.frames[43],{entries:1,draws:2,elapsedUs:44000});
   assert.equal(result.samples,undefined);
 });
+
+test('steady-state sampling discards the entire first outdoor interval',()=>{
+  const driver={run:()=>0,last:()=>0x401000,pc:()=>0x401004};
+  const probe=walkBlocks(driver,8,undefined,1);
+  let n=0;
+  const calls=()=>({a:n});
+  probe.present(0,500,calls);
+  probe.driver.run(65536);
+  n=500;
+  probe.present(1,500,calls);
+  let result;
+  for (let i=2;i<=44;i++) {
+    probe.driver.run(100);
+    n++;
+    result=probe.present(i,2,calls);
+  }
+  assert.equal(result.entries,43);
+  assert.equal(result.intervals,43);
+  assert.equal(result.frames.length,43);
+  assert.equal(result.draws,86);
+  assert.equal(result.calls.total,43);
+  assert.equal(result.distribution[0].hits.length,43);
+  assert.equal(result.samples,result.frames.reduce((sum,row)=>sum+row.samples,0));
+});

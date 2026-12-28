@@ -16,12 +16,13 @@ from tools.trace_exterior import boundary
 from tools.trace_passage import run
 
 
-def capture(key,timing=None):
+def capture(key,timing=None,steady=None):
     path=escape_path(os.environ['REOBLIVION_IMAGE'])
     options=os.environ.get('NODE_OPTIONS','')+' --import=./tools/perf/walk_blocks.mjs'
     with TemporaryDirectory(prefix='reoblivion-walk-') as work:
         dungeon_checkpoint(ROOT/'build/passage-cache',work,key,gate=True)
         with patch.dict(os.environ,NODE_OPTIONS=options.strip(),
+                        REOBLIVION_WALK_STEADY=str(steady.resolve()) if steady else '',
                         REOBLIVION_WALK_TIMING=str(timing.resolve()) if timing else ''):
             trace=run(work,True,restore_dungeon=True,from_sanctum=True,from_key=True,
                       from_sewer=True,escape=path,leave_sewer=True)
