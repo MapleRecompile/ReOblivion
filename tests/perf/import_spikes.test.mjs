@@ -23,3 +23,14 @@ test('ignore launch calls and keep the busiest frame across import symbol and si
   const {peak,total}=s.take();
   assert.deepEqual([total,peak.dropped,peak.top[0].hits],[7,2,5]);
 });
+
+test('inspect only the tail jump to EnterCriticalSection and retain the busiest snapshot',()=>{
+  const s=importSpikes(8);
+  s.start();
+  for (const next of [6,6,7]) s.commit(0x401010,'kernel32.dll!EnterCriticalSection',next);
+  s.commit(0x401020,'kernel32.dll!LeaveCriticalSection',8);
+  s.present(1,99,12);
+  s.commit(0x401010,'kernel32.dll!EnterCriticalSection',20);
+  s.present(2,33,15);
+  assert.deepEqual(s.take().peak.enterReturns,[[6,2],[7,1]]);
+});

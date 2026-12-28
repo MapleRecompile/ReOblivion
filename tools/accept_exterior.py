@@ -264,7 +264,7 @@ def import_spike_routes(routes):
         data=("import {spikes} from '"+name+"';\n"+code).encode()
         routes[path]=(mime,lambda:data)
     patch('/web/host/startup.mjs',[
-        ('binding.counter.count++;','binding.counter.count++; spikes.commit(site,symbol);')])
+        ('binding.counter.count++;','binding.counter.count++; spikes.commit(site,symbol,next);')])
     patch('/tests/host/exterior_soak.mjs',[
         ('await checkpoint(sample());','await checkpoint(sample()); spikes.start();'),
         ('pages?.record(frame,','spikes.present(frame,at-previous,programs); pages?.record(frame,'),
@@ -280,6 +280,15 @@ def check_import_spikes(samples):
                 0<peak['count']<=row['imports']['total']<=peak['count']*row['timing']['intervals'] and
                 0<len(top)<=20 and all(0<x['site']<2**32 and x['symbol'] and x['hits']>0 for x in top) and
                 sum(x['hits'] for x in top)<=peak['count'],'invalid peak import record')
+        if 'enterReturns' in peak:
+            callers=peak['enterReturns']
+            enters=next((t['hits'] for t in top if t['site']==0x401010 and
+                         t['symbol']=='kernel32.dll!EnterCriticalSection'),None)
+            require(0<len(callers)<=20 and all(type(pc) is int and 0x400000<=pc<2**32 and
+                    type(n) is int and n>0 for pc,n in callers) and
+                    len(set(pc for pc,_ in callers))==len(callers) and
+                    sum(n for _,n in callers)<=(enters if enters is not None else peak['count']),
+                    'invalid critical section return data')
         if 'paired' in row:
             us,calls,draws,*_=row['paired']['rows'][peak['frame']-prev['frame']-1]
             require(abs(us-peak['ms']*1000)<1 and peak['count']<=calls and draws==peak['draws'],

@@ -28,13 +28,17 @@ class Soak(unittest.TestCase):
                 ('/web/host/startup.mjs','/tests/host/exterior_soak.mjs')}
         poll_soak_routes(routes)
         import_spike_routes(routes)
-        self.assertIn(b'spikes.commit(site,symbol)',routes['/web/host/startup.mjs'][1]())
+        self.assertIn(b'spikes.commit(site,symbol,next)',routes['/web/host/startup.mjs'][1]())
         self.assertIn(b'importSpikes',routes['/tools/perf/import_spikes.mjs'][1]())
         peak=dict(frame=2,ms=100,draws=1,count=12,dropped=0,top=[dict(hits=6,site=1,symbol='read')])
         record=dict(frame=2,imports=dict(peak=peak,total=17),timing=dict(longestMs=100,intervals=2),
                     paired=dict(rows=[[20000,6,1],[100000,12,1]]))
         check_import_spikes([dict(frame=0),record])
-        for key,val in [('count',13),('dropped',1),('draws',2),('ms',90),('frame',1)]:
+        peak.update(top=[dict(hits=6,site=0x401010,symbol='kernel32.dll!EnterCriticalSection')],
+                    enterReturns=[[0x410000,5],[0x420000,1]])
+        check_import_spikes([dict(frame=0),record])
+        for key,val in [('count',13),('dropped',1),('draws',2),('ms',90),('frame',1),
+                        ('enterReturns',[[0x410000,7]]),('enterReturns',[[0x410000,1]]*2)]:
             bad=deepcopy(record)
             bad['imports']['peak'][key]=val
             with self.assertRaises(ValueError):

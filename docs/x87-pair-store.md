@@ -105,3 +105,16 @@ node tools/perf/zone_dot.mjs build/fps-visits/candidate build/fps-pair-store-sin
 第一条命令需要原点积版及未创建的目标目录。该独立版本 `d9d2d7b2943e` 为 128,066,903 字节，比原点积版多 21,585 字节。构建器核对 384 个对象，只有驱动摘要不同。未新增导出或额外翻译单元。临时源码和链接文件仅在构建时存在。
 
 第二条命令在两个独立实例中逐项比对 13,602 组 CPU、访存与停点结果。第三条另用原 1,439 区版核对组合构建的点积入口 20,013 组。两项均通过。独立版不写实验模块私有的监视控制地址。另用原配对产物复测 13,602 组和 12 组监视与脏区对照，均通过。
+
+## 独立版室外复测
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --poll-soak --frame-io --import-spikes --soak-seconds 120 --dispatch build/fps-pair-store-single/candidate --report
+```
+
+[本机报告](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-d9d2d7b2943e-wakes-pages-spikes-poll-local.json)使用 1.0.228、Chrome 159 WebGPU、640 × 480、本地按页读取和静音浏览器。读回自动存档后测量 120.05 秒，3,588 个帧间隔平均 33.46 ms，合 29.89 FPS。四段 p95 依次为 36.9、36.5、35.9、35.8 ms。13 帧超过 50 ms，其中一帧超过 100 ms。两次启动音乐缓冲欠载计数均为零，未验证听感。此轮带探针且没有远端限速，不能从跨轮 FPS 差值推断优化收益。
+
+`--import-spikes` 额外按 `0x401010` 的返回地址分组。该包装直接跳转到导入，返回地址仍指向游戏调用者。每段保留调用最多一帧的前 20 个返回地址。第 3,102 帧用时 306.3 ms，693 次绘制，完成 295,751 次导入调用，进入和离开临界区各 111,254 次，调度器异步等待为零。
+
+其中 65,929 次进入临界区后返回 `0x41cd8e`，占 59.3%，前三段的峰值帧分别只有 101、101、102 次。对应 `0x41cd10` 的查找函数，位图检查通过且线程本地缓存没有给出非空结果时，`0x41cd89` 对 `0xad5b00` 进入临界区，再遍历链表，命中后可更新缓存。下一步应分开计量缓存切换、遍历次数和跨 Wasm 导入成本。调用次数不能代表耗时占比，仍应保留同步语义。
