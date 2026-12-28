@@ -314,13 +314,14 @@ test('null 2D samplers reuse a single opaque black pixel',async t=>{
 });
 
 test('revisiting a material binds the original ordered views with fresh dynamic offsets',async t=>{
-  const {draw,renderer,packet,bound,dynamic}=setup(t,{batch:true});
+  const {draw,renderer,packet,bound,dynamic,groups}=setup(t,{batch:true});
   const [first]=packet.images;
   first.s.type='2d';
   const second={...first,s:{type:'2d',textureBinding:4,samplerBinding:5}};
   packet.ps.result.reflection.samplers.push(second.s);
   packet.images.push(second);
-  const a={createView:()=>({})},b={createView:()=>({})};
+  const texture=name=>({createView:({baseMipLevel})=>({name,baseMipLevel})});
+  const a=texture('a'),b=texture('b');
   first.image={texture:a,lod:0};
   second.image={texture:b,lod:0};
   await draw();
@@ -337,6 +338,15 @@ test('revisiting a material binds the original ordered views with fresh dynamic 
   renderer.flush();
   await draw();
   assert.deepEqual(bound,[1,2,3,4,1]);
+  // The device snapshots the resource tuple when each group is created.
+  // Returning to the first material must preserve both slots and their order.
+  assert.deepEqual(groups.map(entries=>entries.map(({binding,resource:r})=>
+    [binding,r.options?.magFilter??r.name,r.baseMipLevel??0])),[
+    [[2,'a',0],[3,'linear',0],[4,'b',0],[5,'linear',0]],
+    [[2,'a',0],[3,'linear',0],[4,'b',0],[5,'nearest',0]],
+    [[2,'a',0],[3,'linear',0],[4,'b',1],[5,'linear',0]],
+    [[2,'b',0],[3,'linear',0],[4,'a',0],[5,'linear',0]]
+  ]);
   assert.notDeepEqual(dynamic.at(-1),dynamic[0]);
   assert.equal(renderer.stats().groups,4);
   renderer.close();

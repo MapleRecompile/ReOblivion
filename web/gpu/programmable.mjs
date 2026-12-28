@@ -529,10 +529,19 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
       const texture=s.type==='cube'?cubeView(image,!mip):
         image===null?blackView('2d'):view(image.texture,image.lod,!mip);
       const sampler=sample(item);
-      if (entries[pos]?.resource!==texture || entries[pos+1]?.resource!==sampler) {
+      // createBindGroup consumes its descriptor immediately. Reuse only
+      // these two entries, replacing both references on a material change.
+      const current=entries[pos],filtering=entries[pos+1];
+      if (!current) {
         row.group=null;
         entries[pos]={binding:s.textureBinding,resource:texture};
         entries[pos+1]={binding:s.samplerBinding,resource:sampler};
+      } else if (current.resource!==texture || filtering.resource!==sampler) {
+        row.group=null;
+        current.binding=s.textureBinding;
+        current.resource=texture;
+        filtering.binding=s.samplerBinding;
+        filtering.resource=sampler;
       }
       pos+=2;
     }
@@ -616,6 +625,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     flush();
     for (const row of black.values()) row.texture.destroy();
     black.clear();
+    samplers.clear();
+    for (const modes of modesByAddress) modes.length=0;
     for (const buffer of new Set(uniforms)) buffer.destroy();
     links.closed=true;
     links.vertices.clear();
