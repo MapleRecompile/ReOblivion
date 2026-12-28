@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+from hashlib import sha256
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -34,10 +35,38 @@ def bandwidth(events,logical):
                 wasmBytes=sum(n for _,path,n in events if path=='/probe.wasm'))
 
 
-def pair(image,chrome,key):
-    wasm=ROOT/'build/post/oblivion.wasm'
+def compare_objects(base,candidate):
+    require(base['profile']==candidate['profile']=='tes4-1.0.228-cb6aa2fb' and
+            base['schema']==candidate['schema'],'incompatible walk build')
+    def hashes(manifest):
+        rows=manifest['objects']
+        result={o['source']:o['sha256'] for o in rows}
+        require(len(result)==len(rows),'duplicate walk object')
+        return result
+    left,right=hashes(base),hashes(candidate)
+    require(left.keys()==right.keys() and {k for k in left if left[k]!=right[k]}=={'driver.cpp','regions.cpp'},
+            'changes outside walk dispatch')
+
+
+def freeze_modules(routes,modules):
+    # Serve identical client code across independent processes, even if the
+    # working tree changes during the four launches. Leave game pages lazy.
+    names={name for name,(mime,_) in routes.items() if mime=='text/javascript'}
+    if not modules:
+        modules.update({name:routes[name][1]() for name in names})
+    require(names==modules.keys(),'module list changed during comparison')
+    for name,code in modules.items():
+        routes[name]=('text/javascript',lambda code=code:code)
+    return sha256(json.dumps({k:sha256(v).hexdigest() for k,v in modules.items()},sort_keys=True).encode()).hexdigest()
+
+
+def pair(image,chrome,key,*,walk=None,modules=None):
+    wasm=(walk or ROOT/'build/post')/'oblivion.wasm'
     sha=digest(wasm)
-    require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
+    manifest=json.loads((wasm.parent/'objects.json').read_bytes())
+    require(sha==manifest['wasm']['sha256'],'stale Wasm')
+    if walk:
+        compare_objects(json.loads((ROOT/'build/post/objects.json').read_bytes()),manifest)
     with TemporaryDirectory() as tmp:
         info=dungeon_checkpoint(ROOT/'build/passage-cache',tmp,key,gate=True)
         checkpoint=subprocess.check_output(['node','--input-type=module','-e',SLOTS,str(Path(tmp)/'probe.sqlite')])
@@ -60,12 +89,15 @@ def pair(image,chrome,key):
         events.clear()
         row=verify(data,sha,info['build'])
         keys=('browser','quickBytes','sizes','music','clock','phases','timing','movement','assets',
-              'images','frames','before','after','fallback')
+              'images','frames','intervals','before','after','fallback','walkPrograms')
+        require(len(row['walkPrograms'])==len(row['intervals']) and min(row['walkPrograms'])>0,
+                'missing exterior draw samples')
         runs.append(dict(wallMs=elapsed,traffic=metrics,**{k:row[k] for k in keys}))
         print(elapsed,metrics,row['timing'],flush=True)
 
     with open_source(image,image=True) as source:
         routes=server_routes(source,escape_path(image),checkpoint,False)
+        module_sha=freeze_modules(routes,modules if modules is not None else {})
         def restart(raw,_sizes):
             finish(raw)
             profile=json.loads(routes['/profile'][1]())
@@ -79,7 +111,7 @@ def pair(image,chrome,key):
     require(cold['traffic']['wasmBytes']==wasm.stat().st_size and
             warm['traffic']['servedFromCache']>0 and cold['quickBytes']==warm['quickBytes'],
             'missing cold load or warm reuse')
-    return dict(wasmSha256=sha,sourceWasm=key,cold=cold,warm=warm)
+    return dict(wasmSha256=sha,moduleSha256=module_sha,sourceWasm=key,cold=cold,warm=warm)
 
 
 if __name__=='__main__':
@@ -87,8 +119,18 @@ if __name__=='__main__':
     parser.add_argument('--from-wasm',required=True)
     parser.add_argument('--chrome',type=Path,required=True)
     parser.add_argument('--report',action='store_true')
+    parser.add_argument('--compare-walk',type=Path,metavar='DIR',help='compare build/post with a matching walk build')
     args=parser.parse_args()
-    for index in range(1,4):
-        result=pair(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm)
+    config=Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm
+    if args.compare_walk:
+        modules={}
+        result=dict(baseline=pair(*config,modules=modules),candidate=pair(*config,walk=args.compare_walk,modules=modules))
+        require(result['baseline']['wasmSha256']==digest(ROOT/'build/post/oblivion.wasm'),
+                'baseline changed during comparison')
         if args.report:
-            (REPORT/f'exterior-cache-{index}-local.json').write_text(json.dumps(result,indent=2)+'\n')
+            (REPORT/f"walk-chrome-{result['candidate']['wasmSha256'][:12]}-local.json").write_text(json.dumps(result,indent=2)+'\n')
+    else:
+        for index in range(1,4):
+            result=pair(*config)
+            if args.report:
+                (REPORT/f'exterior-cache-{index}-local.json').write_text(json.dumps(result,indent=2)+'\n')

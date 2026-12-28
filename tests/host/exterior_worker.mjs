@@ -106,6 +106,7 @@ function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false)
           settle:phase(firstScene,step.down),walk:phase(step.down,step.end)},
         ...(cross?{travel:travel()}:{}),
         ...(returns?{rotations:trace.saveRotation,transitions:leg.crossing.doors.map(d=>phase(d.down,d.hud+40))}:{}),
+        walkPrograms:rows.slice(start+1,origin+step.end).map(r=>r.programs),
         images:rows.filter(r=>r.checked),intervals:times.slice(start+1,origin+step.end).map((t,i)=>Math.round((t-times[start+i])*1000)),
         plays:audio.filter(e=>e.type==='play' && e.active && e.volume>-10000).map(({n,frames,channels,rate,loop})=>({n,frames,channels,rate,loop}))};
     }
