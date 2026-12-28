@@ -18,3 +18,23 @@
 ```sh
 .venv/bin/python -m unittest tests.test_worker_soak
 ```
+
+## 70 处调用与试玩批处理的组合版
+
+使用栈合并版 `d8300c31d256` 的[构建依赖](../README.md#本机交互试玩)，再生成[仅内联两个重叠区](zone-calls.md#只内联两个重叠区)的独立版。复建的 Wasm 摘要为 `9064ff8f6455`，71,944 个单块和 2,284 个多块差分均通过。以下命令在本地原镜像和既有出门检查点上执行，生成器和计时工具均要求新路径。
+
+```sh
+.venv/bin/python -m unittest tests.test_zone_calls && .venv/bin/python -m tools.perf.zone_calls --compact --inline-shared --output build/fps-calls/compact-shared
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.music_task --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-calls/compact-shared --resolution 1920x1080 --output build/music-background.json --batch --baseline
+.venv/bin/python -m tools.perf.music_task --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-calls/compact-shared --resolution 1920x1080 --output build/music-visible.json --batch
+.venv/bin/python -m tools.perf.worker_budget build/music-background.json
+```
+
+两轮只切换音乐读取期间的调度策略。出门、自动存档、完全重启、继续和移动通过后，每个室外转镜间隔都使用同一个独立入口，分辨率 1920×1080，画质不变。`--batch` 直接调用[试玩循环](../web/play-poll.mjs)。`--baseline` 指原有音乐优先级。帧率按完整 60 秒、含所有长帧计算。带线程标记的两个 15 秒子窗口用于查找让出和音乐回调。该计时会产生额外开销。
+
+### 原策略
+
+[本地报告](../reports/tes4-1.0.228-cb6aa2fb/music-background-batch-1920x1080-9064ff8f6455-local.json)在 60.058 秒内累计 1,672 个间隔，27.84 FPS，平均 35.92 ms。22 帧超过 50 ms，最长 95.0 ms，全部间隔超过 16.67 ms。49,755,087 次外层调用执行 113,181,388 个轮询步骤。首次和重启后的音乐欠载均为零。加载时有并行回归测试，转镜计时前已结束。
+
+两窗共 835 个间隔。游戏 Worker 平均线程 CPU 35.534 ms，P95 为 38.894 ms。即使完全隐藏其他耗时，平均还需减少 18.868 ms。两窗各到达五个音乐页。14 次后台让出中有 4 次超过 10 ms，最长 39.956 ms，其间线程 CPU 37.731 ms。10 次补充音乐的回调最长仅 0.283 ms，合计 1.034 ms，无法独立解释长帧。
