@@ -42,12 +42,17 @@ export function shaderFactory(com) {
   // Most float writes are one register or a 3/4-row matrix. Keep the
   // original words, including NaN payloads, without a temporary subarray.
   const vs=new DataView(constants.vs.F.buffer),ps=new DataView(constants.ps.F.buffer);
+  function copyFloats(method,start,p,size,frame) {
+    const dst=method==='SetVertexShaderConstantF'?vs:ps,offset=start*16;
+    if (offset+size>dst.byteLength || !span(p,size,frame)) return invalid;
+    for (let i=0;i<size;i+=4) dst.setUint32(offset+i,get(p+i),true);
+    return 0;
+  }
   function transfer(method,start,p,count,frame) {
-    if (count>0 && count<=4 && (method==='SetVertexShaderConstantF' || method==='SetPixelShaderConstantF')) {
-      const dst=method==='SetVertexShaderConstantF'?vs:ps,offset=start*16,size=count*16;
-      if (offset+size>dst.byteLength || !span(p,size,frame)) return invalid;
-      for (let i=0;i<size;i+=4) dst.setUint32(offset+i,get(p+i),true);
-      return 0;
+    if (method==='SetVertexShaderConstantF' || method==='SetPixelShaderConstantF') {
+      // Keep a fixed 16-byte loop bound for the common single-register upload.
+      if (count===1) return copyFloats(method,start,p,16,frame);
+      if (count>=2 && count<=4) return copyFloats(method,start,p,count*16,frame);
     }
     const stage=method.startsWith('SetVertex') || method.startsWith('GetVertex')?'vs':'ps';
     const kind=method.at(-1),bank=constants[stage][kind];
