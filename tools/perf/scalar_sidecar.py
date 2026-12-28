@@ -48,7 +48,7 @@ def prepare(root):
 
 def measure(root, build, pairs):
     env = {**os.environ, 'REOBLIVION_SCALAR_BATCH': str(root), 'REOBLIVION_SCALAR_BUILD': str(build)}
-    subprocess.run(['node', '--test', 'tests/perf/scalar_batch.mjs'], check=True, cwd=ROOT, env=env)
+    subprocess.run(['node', '--test', 'tests/perf/scalar_batch.mjs', 'tests/perf/scalar_sidecar.mjs'], check=True, cwd=ROOT, env=env)
     bench = (ROOT / 'tools/perf/scalar_batch.mjs').read_text()
     # Both paths use adaptive polling, with separate host modules and Wasm instances.
     for old, new in [
