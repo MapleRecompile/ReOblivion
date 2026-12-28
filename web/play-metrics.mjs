@@ -1,7 +1,7 @@
 import {FRAME_BUDGET_MS} from './telemetry.mjs';
 
 // Exact minimum over rolling (t - 10s, t] windows ending between the
-// first and last Present. In a gap the count can only fall, so check the
+// first Present and the latest observation. In a gap the count can only fall, so check the
 // left limit before adding each frame. Expiry coincident with a frame is
 // counted together with its arrival. Drop this metric on ring overflow.
 function rollingCadence() {
@@ -25,8 +25,10 @@ function rollingCadence() {
       times[(head+count++)%times.length]=now;
       if (cutoff>=first) worst=Math.min(worst,count);
     },
-    sample() {
-      if (overflow || !Number.isFinite(worst)) return {};
+    sample(now) {
+      if (overflow || first===undefined || now-first<10000) return {};
+      expire(now-10000+epsilon);
+      worst=Math.min(worst,count);
       return {last10sFps:count/10,worst10sFps:worst/10};
     }
   };
@@ -53,7 +55,7 @@ export function playMetrics(start) {
     const slow=Math.ceil(length/100);
     const low1Fps=length>=100 && peak>0?
       round(1000*slow/sorted.subarray(length-slow).reduce((a,b)=>a+b,0)):null;
-    return {intervals:length,overBudget,worst,low1Fps,...rolling.sample(),p95Ms:Math.round(sorted[Math.ceil(length*0.95)-1]),
+    return {intervals:length,overBudget,worst,low1Fps,p95Ms:Math.round(sorted[Math.ceil(length*0.95)-1]),
       p99Ms:round(sorted[Math.ceil(length*0.99)-1])};
   }
   return {
@@ -77,7 +79,7 @@ export function playMetrics(start) {
       const dt=now-last;
       if (dt<1000 && !(frames===1 && !seen)) return;
       const {received,hits,pages,pace,ioWorker,readWindow}=assets.stats();
-      const row={frames,fps:Math.round((frames-seen)*1000/Math.max(1,dt)),...windowStats(),
+      const row={frames,fps:Math.round((frames-seen)*1000/Math.max(1,dt)),...windowStats(),...rolling.sample(now),
         received,hits,pages,...(pace?{pace}:{}),...(ioWorker?{ioWorker}:{}),...(readWindow?{readWindow}:{}),
         bytesPerSecond:Math.round((received-bytes)*1000/Math.max(1,dt))};
       last=now;

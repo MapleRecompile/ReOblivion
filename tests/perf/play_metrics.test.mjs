@@ -93,3 +93,20 @@ test('parallel read counts reach the page only in the selected window mode',()=>
   const row=meter.sample(2000,{stats:()=>({...source.stats(),readWindow})});
   assert.deepEqual(row.readWindow,readWindow);
 });
+
+test('a stalled game ages out old submissions even with no subsequent Present',()=>{
+  const source={stats:()=>({received:0,hits:0,pages:0})};
+  const meter=playMetrics(0);
+  for(let n=0;n<=600;n++) meter.present(n*1000/60);
+  for(const [now,expected] of [[10000,60],[15000,30],[21000,0]]) {
+    const row=meter.sample(now,source);
+    assert.equal(row.last10sFps,expected);
+    assert.equal(row.worst10sFps,expected);
+  }
+  meter.present(22000);
+  assert.equal(meter.sample(22000,source).worst10sFps,0);
+  const first=playMetrics(0);
+  assert.equal(first.sample(12000,source).last10sFps,undefined);
+  first.present(12100);
+  assert.equal(first.sample(22100,source).last10sFps,0);
+});
