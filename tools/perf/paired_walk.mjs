@@ -17,6 +17,7 @@ export function pairedDriver(core,pattern) {
       if (counts.length!==44||counts.some((c,i)=>!c||c!==sample.frames[i].entries))
         throw Error('unaccounted entry');
       sample.pattern=pattern;
+      if (core.caller_count) sample.callerCounts=Array.from({length:4},(_,i)=>core.caller_count(i));
       activeRun=core.run;
     } else activeRun=offset<warmup?core.run:kernels[pattern[(offset-warmup)%pattern.length]];
   }

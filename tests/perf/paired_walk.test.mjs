@@ -6,6 +6,7 @@ import {walkBlocks} from '../../tools/perf/walk_blocks.mjs';
 for (const order of ['ABBA','BAAB']) test(order+' switches only after each complete Present',()=>{
   const runs=[];
   const {w,afterPresent}=pairedDriver({
+    caller_count:i=>i+1,
     run_prefix(n) {runs.push('A');return n;},
     run(n) {runs.push('B');return n;}
   },order);
@@ -28,6 +29,7 @@ for (const order of ['ABBA','BAAB']) test(order+' switches only after each compl
   assert.equal(runs.join(''),'B'.repeat(9)+[...order].map(c=>c+c).join('').repeat(10)+'B');
   assert.equal(sample.pattern,order);
   assert.equal(sample.entries,88);
+  assert.deepEqual(sample.callerCounts,[1,2,3,4]);
 });
 
 test('reject missing driver and mismatched wrapper counts',()=>{

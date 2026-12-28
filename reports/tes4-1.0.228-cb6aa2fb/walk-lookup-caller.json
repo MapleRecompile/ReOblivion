@@ -1,0 +1,1220 @@
+{
+  "zeroProbe": {
+    "test": {
+      "hash": "edc1e7d63ee971824b3ec7011308b7cc81181f984694e5ff01dae4bd4c4dcc38",
+      "checks": 2485,
+      "traps": 16,
+      "counts": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        5
+      ]
+    },
+    "runs": [
+      {
+        "wasm": "edc1e7d63ee971824b3ec7011308b7cc81181f984694e5ff01dae4bd4c4dcc38",
+        "order": "ABBA",
+        "polls": 24,
+        "forward": 172.357,
+        "drift": 8.772,
+        "rowLengths": [
+          36690,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": {
+          "median": 52937.0,
+          "avg": 59688.3,
+          "p95": 72463,
+          "maximum": 129457,
+          "draws": 14460,
+          "entries": 1218756
+        },
+        "B": {
+          "median": 51609.5,
+          "avg": 57758.15,
+          "p95": 77332,
+          "maximum": 115684,
+          "draws": 14456,
+          "entries": 1217877
+        },
+        "frames": [
+          {
+            "entries": 349340,
+            "draws": 1474,
+            "elapsedUs": 418336
+          },
+          {
+            "entries": 67091,
+            "draws": 741,
+            "elapsedUs": 64358
+          },
+          {
+            "entries": 69278,
+            "draws": 743,
+            "elapsedUs": 65566
+          },
+          {
+            "entries": 65666,
+            "draws": 743,
+            "elapsedUs": 59993
+          },
+          {
+            "entries": 67730,
+            "draws": 743,
+            "elapsedUs": 129457
+          },
+          {
+            "entries": 65071,
+            "draws": 730,
+            "elapsedUs": 58080
+          },
+          {
+            "entries": 67864,
+            "draws": 728,
+            "elapsedUs": 60256
+          },
+          {
+            "entries": 62402,
+            "draws": 728,
+            "elapsedUs": 66954
+          },
+          {
+            "entries": 64039,
+            "draws": 726,
+            "elapsedUs": 72160
+          },
+          {
+            "entries": 62344,
+            "draws": 726,
+            "elapsedUs": 77332
+          },
+          {
+            "entries": 60974,
+            "draws": 725,
+            "elapsedUs": 62434
+          },
+          {
+            "entries": 62518,
+            "draws": 723,
+            "elapsedUs": 72463
+          },
+          {
+            "entries": 60569,
+            "draws": 723,
+            "elapsedUs": 67229
+          },
+          {
+            "entries": 59660,
+            "draws": 723,
+            "elapsedUs": 115684
+          },
+          {
+            "entries": 61639,
+            "draws": 723,
+            "elapsedUs": 56321
+          },
+          {
+            "entries": 61192,
+            "draws": 721,
+            "elapsedUs": 59380
+          },
+          {
+            "entries": 62328,
+            "draws": 721,
+            "elapsedUs": 61681
+          },
+          {
+            "entries": 64198,
+            "draws": 724,
+            "elapsedUs": 70578
+          },
+          {
+            "entries": 65287,
+            "draws": 724,
+            "elapsedUs": 59628
+          },
+          {
+            "entries": 61363,
+            "draws": 724,
+            "elapsedUs": 50865
+          },
+          {
+            "entries": 59448,
+            "draws": 724,
+            "elapsedUs": 52416
+          },
+          {
+            "entries": 60995,
+            "draws": 724,
+            "elapsedUs": 52367
+          },
+          {
+            "entries": 61293,
+            "draws": 722,
+            "elapsedUs": 52869
+          },
+          {
+            "entries": 60688,
+            "draws": 721,
+            "elapsedUs": 52314
+          },
+          {
+            "entries": 64110,
+            "draws": 720,
+            "elapsedUs": 59164
+          },
+          {
+            "entries": 58902,
+            "draws": 721,
+            "elapsedUs": 50852
+          },
+          {
+            "entries": 59796,
+            "draws": 721,
+            "elapsedUs": 49227
+          },
+          {
+            "entries": 58270,
+            "draws": 721,
+            "elapsedUs": 48872
+          },
+          {
+            "entries": 58925,
+            "draws": 721,
+            "elapsedUs": 49500
+          },
+          {
+            "entries": 58134,
+            "draws": 721,
+            "elapsedUs": 49096
+          },
+          {
+            "entries": 58991,
+            "draws": 721,
+            "elapsedUs": 46415
+          },
+          {
+            "entries": 58121,
+            "draws": 721,
+            "elapsedUs": 45637
+          },
+          {
+            "entries": 58808,
+            "draws": 721,
+            "elapsedUs": 49395
+          },
+          {
+            "entries": 58154,
+            "draws": 721,
+            "elapsedUs": 47049
+          },
+          {
+            "entries": 58704,
+            "draws": 721,
+            "elapsedUs": 48484
+          },
+          {
+            "entries": 58670,
+            "draws": 721,
+            "elapsedUs": 48576
+          },
+          {
+            "entries": 61448,
+            "draws": 721,
+            "elapsedUs": 53887
+          },
+          {
+            "entries": 58192,
+            "draws": 721,
+            "elapsedUs": 48753
+          },
+          {
+            "entries": 60641,
+            "draws": 720,
+            "elapsedUs": 49847
+          },
+          {
+            "entries": 58809,
+            "draws": 720,
+            "elapsedUs": 47942
+          },
+          {
+            "entries": 58960,
+            "draws": 720,
+            "elapsedUs": 52896
+          },
+          {
+            "entries": 58282,
+            "draws": 720,
+            "elapsedUs": 50723
+          },
+          {
+            "entries": 58756,
+            "draws": 720,
+            "elapsedUs": 49168
+          },
+          {
+            "entries": 60358,
+            "draws": 720,
+            "elapsedUs": 52978
+          }
+        ]
+      },
+      {
+        "wasm": "edc1e7d63ee971824b3ec7011308b7cc81181f984694e5ff01dae4bd4c4dcc38",
+        "order": "BAAB",
+        "polls": 24,
+        "forward": 155.953,
+        "drift": 8.437,
+        "rowLengths": [
+          36747,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": {
+          "median": 53359.5,
+          "avg": 58124.95,
+          "p95": 69513,
+          "maximum": 129963,
+          "draws": 14458,
+          "entries": 1215769
+        },
+        "B": {
+          "median": 51215.0,
+          "avg": 53273.85,
+          "p95": 59997,
+          "maximum": 64322,
+          "draws": 14464,
+          "entries": 1202420
+        },
+        "frames": [
+          {
+            "entries": 349868,
+            "draws": 1474,
+            "elapsedUs": 461178
+          },
+          {
+            "entries": 66198,
+            "draws": 741,
+            "elapsedUs": 73870
+          },
+          {
+            "entries": 68820,
+            "draws": 742,
+            "elapsedUs": 67184
+          },
+          {
+            "entries": 65208,
+            "draws": 742,
+            "elapsedUs": 70279
+          },
+          {
+            "entries": 64083,
+            "draws": 741,
+            "elapsedUs": 59696
+          },
+          {
+            "entries": 65890,
+            "draws": 735,
+            "elapsedUs": 129963
+          },
+          {
+            "entries": 65954,
+            "draws": 728,
+            "elapsedUs": 69513
+          },
+          {
+            "entries": 65076,
+            "draws": 725,
+            "elapsedUs": 64322
+          },
+          {
+            "entries": 63278,
+            "draws": 726,
+            "elapsedUs": 59997
+          },
+          {
+            "entries": 64577,
+            "draws": 726,
+            "elapsedUs": 66188
+          },
+          {
+            "entries": 63108,
+            "draws": 725,
+            "elapsedUs": 57193
+          },
+          {
+            "entries": 62899,
+            "draws": 725,
+            "elapsedUs": 56416
+          },
+          {
+            "entries": 60984,
+            "draws": 723,
+            "elapsedUs": 57086
+          },
+          {
+            "entries": 59576,
+            "draws": 723,
+            "elapsedUs": 56174
+          },
+          {
+            "entries": 62498,
+            "draws": 722,
+            "elapsedUs": 61247
+          },
+          {
+            "entries": 60535,
+            "draws": 723,
+            "elapsedUs": 57478
+          },
+          {
+            "entries": 59614,
+            "draws": 721,
+            "elapsedUs": 58733
+          },
+          {
+            "entries": 59078,
+            "draws": 721,
+            "elapsedUs": 55693
+          },
+          {
+            "entries": 60599,
+            "draws": 720,
+            "elapsedUs": 55777
+          },
+          {
+            "entries": 59361,
+            "draws": 720,
+            "elapsedUs": 53870
+          },
+          {
+            "entries": 60413,
+            "draws": 723,
+            "elapsedUs": 54933
+          },
+          {
+            "entries": 61041,
+            "draws": 724,
+            "elapsedUs": 56401
+          },
+          {
+            "entries": 59640,
+            "draws": 724,
+            "elapsedUs": 52646
+          },
+          {
+            "entries": 58852,
+            "draws": 724,
+            "elapsedUs": 48297
+          },
+          {
+            "entries": 59550,
+            "draws": 724,
+            "elapsedUs": 51006
+          },
+          {
+            "entries": 58578,
+            "draws": 721,
+            "elapsedUs": 48361
+          },
+          {
+            "entries": 59836,
+            "draws": 721,
+            "elapsedUs": 50969
+          },
+          {
+            "entries": 59401,
+            "draws": 721,
+            "elapsedUs": 51424
+          },
+          {
+            "entries": 59186,
+            "draws": 721,
+            "elapsedUs": 50569
+          },
+          {
+            "entries": 58168,
+            "draws": 721,
+            "elapsedUs": 48694
+          },
+          {
+            "entries": 58966,
+            "draws": 721,
+            "elapsedUs": 49445
+          },
+          {
+            "entries": 58519,
+            "draws": 721,
+            "elapsedUs": 47747
+          },
+          {
+            "entries": 58918,
+            "draws": 721,
+            "elapsedUs": 49338
+          },
+          {
+            "entries": 58615,
+            "draws": 721,
+            "elapsedUs": 49126
+          },
+          {
+            "entries": 58911,
+            "draws": 721,
+            "elapsedUs": 50746
+          },
+          {
+            "entries": 57947,
+            "draws": 721,
+            "elapsedUs": 47137
+          },
+          {
+            "entries": 58824,
+            "draws": 721,
+            "elapsedUs": 49531
+          },
+          {
+            "entries": 58249,
+            "draws": 721,
+            "elapsedUs": 48784
+          },
+          {
+            "entries": 62533,
+            "draws": 721,
+            "elapsedUs": 53848
+          },
+          {
+            "entries": 58177,
+            "draws": 721,
+            "elapsedUs": 50170
+          },
+          {
+            "entries": 58867,
+            "draws": 721,
+            "elapsedUs": 49767
+          },
+          {
+            "entries": 60995,
+            "draws": 721,
+            "elapsedUs": 52871
+          },
+          {
+            "entries": 58957,
+            "draws": 721,
+            "elapsedUs": 48860
+          },
+          {
+            "entries": 57936,
+            "draws": 721,
+            "elapsedUs": 47960
+          }
+        ]
+      }
+    ]
+  },
+  "caller": {
+    "micro": [
+      {
+        "hash": "fa5d1349b669c268547ab6d354fba2a6f3367941e667ea11f26a6dff9f3c7503",
+        "order": "AB",
+        "checks": 2154,
+        "traps": 33,
+        "counts": [
+          4608,
+          2688,
+          31,
+          903
+        ],
+        "rounds": 8192,
+        "A": 1.5715419999999085,
+        "B": 2.437750000000051
+      },
+      {
+        "hash": "fa5d1349b669c268547ab6d354fba2a6f3367941e667ea11f26a6dff9f3c7503",
+        "order": "BA",
+        "checks": 2154,
+        "traps": 33,
+        "counts": [
+          4608,
+          2688,
+          31,
+          903
+        ],
+        "rounds": 8192,
+        "A": 1.5131249999999454,
+        "B": 2.3533749999999714
+      },
+      {
+        "hash": "fa5d1349b669c268547ab6d354fba2a6f3367941e667ea11f26a6dff9f3c7503",
+        "order": "AB",
+        "checks": 2154,
+        "traps": 33,
+        "counts": [
+          4608,
+          2688,
+          31,
+          903
+        ],
+        "rounds": 8192,
+        "A": 1.5726660000000265,
+        "B": 2.5399170000000026
+      },
+      {
+        "hash": "fa5d1349b669c268547ab6d354fba2a6f3367941e667ea11f26a6dff9f3c7503",
+        "order": "BA",
+        "checks": 2154,
+        "traps": 33,
+        "counts": [
+          4608,
+          2688,
+          31,
+          903
+        ],
+        "rounds": 8192,
+        "A": 1.5618329999999787,
+        "B": 2.4590420000000677
+      },
+      {
+        "hash": "fa5d1349b669c268547ab6d354fba2a6f3367941e667ea11f26a6dff9f3c7503",
+        "order": "AB",
+        "checks": 2154,
+        "traps": 33,
+        "counts": [
+          4608,
+          2688,
+          31,
+          903
+        ],
+        "rounds": 8192,
+        "A": 1.5304170000000568,
+        "B": 2.3946660000000293
+      },
+      {
+        "hash": "fa5d1349b669c268547ab6d354fba2a6f3367941e667ea11f26a6dff9f3c7503",
+        "order": "BA",
+        "checks": 2154,
+        "traps": 33,
+        "counts": [
+          4608,
+          2688,
+          31,
+          903
+        ],
+        "rounds": 8192,
+        "A": 1.535708999999997,
+        "B": 2.4021250000000123
+      }
+    ],
+    "zone": {
+      "hash": "fa5d1349b669c268547ab6d354fba2a6f3367941e667ea11f26a6dff9f3c7503",
+      "splits": 41,
+      "registerOnly": 4881,
+      "results": {
+        "6dff70": {
+          "n": 65536,
+          "length": 5,
+          "A": 1.1273330000000215,
+          "B": 1.1273329999999646,
+          "savedNsPerBlock": -1.734723475976807e-13
+        },
+        "6e0080": {
+          "n": 65536,
+          "length": 2,
+          "A": 0.567957999999976,
+          "B": 0.5677499999999327,
+          "savedNsPerBlock": -0.0015869140628302358
+        },
+        "6d8100": {
+          "n": 16384,
+          "length": 24,
+          "A": 1.439916999999923,
+          "B": 1.4011659999999893,
+          "savedNsPerBlock": -0.09854888915998793
+        }
+      }
+    },
+    "returns": {
+      "hash": "fa5d1349b669c268547ab6d354fba2a6f3367941e667ea11f26a6dff9f3c7503",
+      "order": "AB",
+      "checks": 964,
+      "count": 65536,
+      "results": {
+        "hot": {
+          "pcs": 16,
+          "zones": 15,
+          "ms": [
+            0.319125,
+            0.31525
+          ]
+        },
+        "hole": {
+          "pcs": 12,
+          "zones": 7,
+          "ms": [
+            0.831958,
+            0.8515
+          ]
+        },
+        "cold": {
+          "pcs": 12,
+          "zones": 7,
+          "ms": [
+            0.52,
+            0.516125
+          ]
+        },
+        "mixed": {
+          "pcs": 36,
+          "zones": 25,
+          "ms": [
+            0.545125,
+            0.548042
+          ]
+        }
+      }
+    },
+    "lookup": {
+      "hash": "fa5d1349b669c268547ab6d354fba2a6f3367941e667ea11f26a6dff9f3c7503",
+      "order": "AB",
+      "checks": 3293,
+      "count": 65536,
+      "results": {
+        "equal": [
+          1.131917,
+          1.130833
+        ],
+        "fourOfFiveEqual": [
+          1.018875,
+          1.019292
+        ],
+        "indexOutOfRange": [
+          0.566667,
+          0.566583
+        ]
+      }
+    },
+    "runs": [
+      {
+        "wasm": "fa5d1349b669c268547ab6d354fba2a6f3367941e667ea11f26a6dff9f3c7503",
+        "order": "BAAB",
+        "polls": 24,
+        "forward": 161.513,
+        "drift": 8.651,
+        "callerCounts": [
+          184243,
+          0,
+          200,
+          0
+        ],
+        "A": {
+          "median": 53538.5,
+          "avg": 60501.85,
+          "p95": 84358,
+          "maximum": 129129,
+          "draws": 14298,
+          "entries": 1205027
+        },
+        "B": {
+          "median": 52410.5,
+          "avg": 53996.05,
+          "p95": 61985,
+          "maximum": 65582,
+          "draws": 14306,
+          "entries": 1199536
+        },
+        "frames": [
+          {
+            "entries": 348472,
+            "draws": 1460,
+            "elapsedUs": 462823
+          },
+          {
+            "entries": 64700,
+            "draws": 734,
+            "elapsedUs": 70125
+          },
+          {
+            "entries": 68449,
+            "draws": 735,
+            "elapsedUs": 71170
+          },
+          {
+            "entries": 64499,
+            "draws": 735,
+            "elapsedUs": 67048
+          },
+          {
+            "entries": 63711,
+            "draws": 733,
+            "elapsedUs": 61985
+          },
+          {
+            "entries": 65543,
+            "draws": 727,
+            "elapsedUs": 129129
+          },
+          {
+            "entries": 65823,
+            "draws": 720,
+            "elapsedUs": 84358
+          },
+          {
+            "entries": 65149,
+            "draws": 718,
+            "elapsedUs": 65582
+          },
+          {
+            "entries": 63965,
+            "draws": 718,
+            "elapsedUs": 60923
+          },
+          {
+            "entries": 64251,
+            "draws": 718,
+            "elapsedUs": 72682
+          },
+          {
+            "entries": 63544,
+            "draws": 717,
+            "elapsedUs": 62688
+          },
+          {
+            "entries": 61911,
+            "draws": 715,
+            "elapsedUs": 60827
+          },
+          {
+            "entries": 60396,
+            "draws": 717,
+            "elapsedUs": 55967
+          },
+          {
+            "entries": 59439,
+            "draws": 715,
+            "elapsedUs": 57356
+          },
+          {
+            "entries": 62367,
+            "draws": 715,
+            "elapsedUs": 65842
+          },
+          {
+            "entries": 59471,
+            "draws": 713,
+            "elapsedUs": 55397
+          },
+          {
+            "entries": 59513,
+            "draws": 713,
+            "elapsedUs": 52926
+          },
+          {
+            "entries": 58394,
+            "draws": 712,
+            "elapsedUs": 57536
+          },
+          {
+            "entries": 60965,
+            "draws": 712,
+            "elapsedUs": 59125
+          },
+          {
+            "entries": 60092,
+            "draws": 717,
+            "elapsedUs": 55182
+          },
+          {
+            "entries": 59491,
+            "draws": 716,
+            "elapsedUs": 54851
+          },
+          {
+            "entries": 58953,
+            "draws": 716,
+            "elapsedUs": 51716
+          },
+          {
+            "entries": 59223,
+            "draws": 716,
+            "elapsedUs": 53534
+          },
+          {
+            "entries": 58596,
+            "draws": 716,
+            "elapsedUs": 50834
+          },
+          {
+            "entries": 58940,
+            "draws": 713,
+            "elapsedUs": 50895
+          },
+          {
+            "entries": 58392,
+            "draws": 713,
+            "elapsedUs": 52402
+          },
+          {
+            "entries": 59337,
+            "draws": 713,
+            "elapsedUs": 52737
+          },
+          {
+            "entries": 58099,
+            "draws": 713,
+            "elapsedUs": 50535
+          },
+          {
+            "entries": 58564,
+            "draws": 713,
+            "elapsedUs": 50440
+          },
+          {
+            "entries": 58017,
+            "draws": 713,
+            "elapsedUs": 56536
+          },
+          {
+            "entries": 58857,
+            "draws": 713,
+            "elapsedUs": 52313
+          },
+          {
+            "entries": 57981,
+            "draws": 713,
+            "elapsedUs": 50901
+          },
+          {
+            "entries": 59050,
+            "draws": 713,
+            "elapsedUs": 52645
+          },
+          {
+            "entries": 57975,
+            "draws": 713,
+            "elapsedUs": 50669
+          },
+          {
+            "entries": 58649,
+            "draws": 713,
+            "elapsedUs": 51158
+          },
+          {
+            "entries": 57924,
+            "draws": 713,
+            "elapsedUs": 51585
+          },
+          {
+            "entries": 58562,
+            "draws": 713,
+            "elapsedUs": 49709
+          },
+          {
+            "entries": 60719,
+            "draws": 713,
+            "elapsedUs": 53543
+          },
+          {
+            "entries": 58474,
+            "draws": 713,
+            "elapsedUs": 49007
+          },
+          {
+            "entries": 58884,
+            "draws": 713,
+            "elapsedUs": 48653
+          },
+          {
+            "entries": 61335,
+            "draws": 713,
+            "elapsedUs": 52176
+          },
+          {
+            "entries": 57702,
+            "draws": 713,
+            "elapsedUs": 49345
+          },
+          {
+            "entries": 58403,
+            "draws": 713,
+            "elapsedUs": 48361
+          },
+          {
+            "entries": 57902,
+            "draws": 713,
+            "elapsedUs": 47908
+          }
+        ]
+      },
+      {
+        "wasm": "fa5d1349b669c268547ab6d354fba2a6f3367941e667ea11f26a6dff9f3c7503",
+        "order": "ABBA",
+        "polls": 24,
+        "forward": 156.544,
+        "drift": 8.688,
+        "callerCounts": [
+          186121,
+          0,
+          252,
+          0
+        ],
+        "A": {
+          "median": 54130.0,
+          "avg": 60423.45,
+          "p95": 89905,
+          "maximum": 136022,
+          "draws": 14538,
+          "entries": 1217326
+        },
+        "B": {
+          "median": 54060.0,
+          "avg": 53570.75,
+          "p95": 59860,
+          "maximum": 64183,
+          "draws": 14523,
+          "entries": 1216265
+        },
+        "frames": [
+          {
+            "entries": 352616,
+            "draws": 1483,
+            "elapsedUs": 485959
+          },
+          {
+            "entries": 65533,
+            "draws": 750,
+            "elapsedUs": 66456
+          },
+          {
+            "entries": 66734,
+            "draws": 747,
+            "elapsedUs": 65517
+          },
+          {
+            "entries": 70547,
+            "draws": 746,
+            "elapsedUs": 69815
+          },
+          {
+            "entries": 68442,
+            "draws": 747,
+            "elapsedUs": 136022
+          },
+          {
+            "entries": 66602,
+            "draws": 736,
+            "elapsedUs": 64183
+          },
+          {
+            "entries": 66133,
+            "draws": 732,
+            "elapsedUs": 59860
+          },
+          {
+            "entries": 67928,
+            "draws": 730,
+            "elapsedUs": 89905
+          },
+          {
+            "entries": 63991,
+            "draws": 731,
+            "elapsedUs": 63584
+          },
+          {
+            "entries": 62404,
+            "draws": 728,
+            "elapsedUs": 58129
+          },
+          {
+            "entries": 61733,
+            "draws": 727,
+            "elapsedUs": 57645
+          },
+          {
+            "entries": 59946,
+            "draws": 727,
+            "elapsedUs": 54829
+          },
+          {
+            "entries": 61205,
+            "draws": 727,
+            "elapsedUs": 56962
+          },
+          {
+            "entries": 59930,
+            "draws": 726,
+            "elapsedUs": 55816
+          },
+          {
+            "entries": 62840,
+            "draws": 726,
+            "elapsedUs": 56283
+          },
+          {
+            "entries": 59926,
+            "draws": 725,
+            "elapsedUs": 55661
+          },
+          {
+            "entries": 62313,
+            "draws": 725,
+            "elapsedUs": 58553
+          },
+          {
+            "entries": 61332,
+            "draws": 723,
+            "elapsedUs": 54859
+          },
+          {
+            "entries": 60577,
+            "draws": 724,
+            "elapsedUs": 54093
+          },
+          {
+            "entries": 59541,
+            "draws": 724,
+            "elapsedUs": 54434
+          },
+          {
+            "entries": 60509,
+            "draws": 726,
+            "elapsedUs": 53826
+          },
+          {
+            "entries": 59477,
+            "draws": 728,
+            "elapsedUs": 49630
+          },
+          {
+            "entries": 61302,
+            "draws": 727,
+            "elapsedUs": 54517
+          },
+          {
+            "entries": 59131,
+            "draws": 728,
+            "elapsedUs": 51038
+          },
+          {
+            "entries": 59706,
+            "draws": 727,
+            "elapsedUs": 53073
+          },
+          {
+            "entries": 58842,
+            "draws": 724,
+            "elapsedUs": 50966
+          },
+          {
+            "entries": 62353,
+            "draws": 725,
+            "elapsedUs": 54027
+          },
+          {
+            "entries": 58558,
+            "draws": 724,
+            "elapsedUs": 48690
+          },
+          {
+            "entries": 59181,
+            "draws": 725,
+            "elapsedUs": 50073
+          },
+          {
+            "entries": 58510,
+            "draws": 724,
+            "elapsedUs": 47386
+          },
+          {
+            "entries": 59112,
+            "draws": 725,
+            "elapsedUs": 49420
+          },
+          {
+            "entries": 58899,
+            "draws": 724,
+            "elapsedUs": 52117
+          },
+          {
+            "entries": 59359,
+            "draws": 725,
+            "elapsedUs": 66450
+          },
+          {
+            "entries": 58628,
+            "draws": 725,
+            "elapsedUs": 54409
+          },
+          {
+            "entries": 59745,
+            "draws": 725,
+            "elapsedUs": 52840
+          },
+          {
+            "entries": 58497,
+            "draws": 724,
+            "elapsedUs": 62831
+          },
+          {
+            "entries": 59038,
+            "draws": 725,
+            "elapsedUs": 49994
+          },
+          {
+            "entries": 58292,
+            "draws": 725,
+            "elapsedUs": 48797
+          },
+          {
+            "entries": 58827,
+            "draws": 724,
+            "elapsedUs": 50778
+          },
+          {
+            "entries": 61797,
+            "draws": 725,
+            "elapsedUs": 53000
+          },
+          {
+            "entries": 61108,
+            "draws": 724,
+            "elapsedUs": 49214
+          },
+          {
+            "entries": 59991,
+            "draws": 725,
+            "elapsedUs": 49622
+          },
+          {
+            "entries": 59635,
+            "draws": 724,
+            "elapsedUs": 48155
+          },
+          {
+            "entries": 58251,
+            "draws": 725,
+            "elapsedUs": 48213
+          }
+        ]
+      }
+    ]
+  }
+}

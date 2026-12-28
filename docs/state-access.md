@@ -88,3 +88,54 @@ zone 记录 A 为实验，B 为原版。每进程交替次序，六个进程的�
 合计约 0.011 ms/间隔。模块布局和同机负载均可能影响这类小差值，未测 Chrome。
 没有证据支持推广。下一步优先寻找可一次跳过多个块的有界循环，
 或能在区内安全推迟一整组状态写入的连续路径。
+
+## 0x6d8100 的真实非零分支
+
+[分支计数与时间记录](../reports/tes4-1.0.228-cb6aa2fb/walk-lookup-caller.json)
+来自两组独立配对构建。两者都保留当前 723 区版的原始入口 B，A 是额外的实验入口。
+每个 Node 进程用 B 预热 4 个 Present 间隔，随后 40 个间隔按指定顺序各运行 20 个。
+只是模拟显示，不涉及 Chrome 实绘。
+
+第一组 `edc1e7d6` 在 ESI 为零、有完整 24 块预算、无观察且两段合法时，
+试探两组各八个字节按位置配对后的连续前导零对。两个顺序下的 36690 和 36747 次
+合格入口均在第一对就遇到非零字节。保留命中直方图，丢弃只对全零样例有效的实验代码。
+
+第二组 `fa5d1349` 转向非零时实际经过的 0x6d8117。
+`--caller` 保留原 CALL 和压栈，用动态 EIP 核对被调入口 0x6dff70，至少再有五块
+预算才直接进入。查表相等走现有的带保护合并路径。索引越界走原始短路径。
+未通过检查时继续执行原块，保持故障时的上一块地址。返回后仅在真实返回值等于
+0x6d8132 且预算充足时继续本区。其他调用方完全不变。
+报告中 callerCounts 依次为相等、索引越界、比较慢路径、目标不同或预算不足。
+只统计 A，在 CALL 后还剩至少一块预算且无故障时计数，耗时包括计数开销。
+
+```sh
+src=build/fps-wide/source
+out=build/lookup-caller
+.venv/bin/python -m tools.perf.lookup_hit "$src" "$out" --caller --cache build/obj-cache
+for order in AB BA AB BA AB BA; do node tools/perf/lookup_caller.mjs "$out" "$order"; done
+node tools/perf/zone_state.mjs "$out" "$src"
+node tools/perf/value_budget.mjs "$out" "$src" AB
+node tools/perf/lookup_hit.mjs "$out" AB
+# 使用 performance.md 中的 REOBLIVION_IMAGE 与 gate 检查点 key
+for order in BAAB ABBA; do
+  .venv/bin/python -m tools.perf.paired_walk run --from-wasm "$key" --build "$out" \
+    --order "$order" --output "build/caller-$order.json"
+done
+```
+
+专项差分每进程 2154 次，含 33 次真实越界陷阱、两种输入列、所有预算切点、
+不同栈对齐、非预期目标、栈别名和回退。另通过区域、返回和查找三组 9179 项。
+一批 8192 次八轮全相等循环，六进程逐轮交替，进程中位数的中位数从 2.420 降到
+1.549 ms，六轮方向一致。每次调用差额中位数约 13.22 ns。
+
+| 顺序 | 相等/慢路径 | 每间隔相等次数 | P50 原版→实验 ms | P95 原版→实验 ms |
+|---|---:|---:|---:|---:|
+| BAAB | 184243 / 200 | 9212 | 52.41 → 53.54 | 61.99 → 84.36 |
+| ABBA | 186121 / 252 | 9306 | 54.06 → 54.13 | 59.86 → 89.91 |
+
+每轮均通过 24 次前进轮询、松键及停步校验，两个其他计数均为零。按相等次数
+折算约 0.12 ms/间隔。两轮 A 最慢的两个间隔都正好是首次和第二次调用实验入口。
+只有 B 经历完整加载预热，双入口复制了热区代码。即使两边各略去最早四次，
+两轮 P50 仍分别为 51.24 → 52.57、51.90 → 53.04 ms。同机有并发工作，
+各间隔的绘制和调用次数不同，不能把差异全部归因于这段局部优化。
+实测没有证实整帧获益，保持独立实验，未改默认构建。
