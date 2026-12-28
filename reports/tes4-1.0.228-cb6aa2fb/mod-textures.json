@@ -1,0 +1,1107 @@
+{
+  "game": "tes4-1.0.228-cb6aa2fb",
+  "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+  "probe": "tools/mod_menu_probe.mjs",
+  "display": "mock D3D drawIndexed world[12], 512x128 quads",
+  "audio": "compressed packets, no decode",
+  "archiveFatTime": 877163208,
+  "results": [
+    {
+      "mode": "dds-base",
+      "fingerprint": "39fad03d03f37d526e1f07cb8f1eb3ae93d4269ff740fafea401fe80e6c14e06",
+      "packagesLowToHigh": [],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -371,
+        -376
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "texture": {
+        "bgraSha256": "4b8814981eb0fdabbd6be8e698c7aa2fea29cb0a40e9edf7240b27066f674337",
+        "uploads": 0,
+        "drawX": []
+      },
+      "generation": 1,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        },
+        {
+          "archive": "Data/Oblivion - Textures - Compressed.bsa",
+          "provider": "base",
+          "fatTime": 876510229,
+          "indexBytes": 686689,
+          "folders": 1090,
+          "count": 18041
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 6554
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        },
+        {
+          "path": "data/textures/menus/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 580352539,
+              "bytes": 107178,
+              "compressed": true,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/textures/menus/loading/probe__________________.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": []
+        },
+        {
+          "path": "data/textures/menus50/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 760947876,
+              "bytes": 32778,
+              "compressed": true,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 32778
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "dds-old",
+      "fingerprint": "a7f25237366e7e376f26cbc0b30d8e3dfd3a4ece2c4c29cf332b7d0b50d54457",
+      "packagesLowToHigh": [
+        "checker"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -371,
+        -376
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "texture": {
+        "bgraSha256": "4b8814981eb0fdabbd6be8e698c7aa2fea29cb0a40e9edf7240b27066f674337",
+        "uploads": 0,
+        "drawX": []
+      },
+      "generation": 2,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        },
+        {
+          "archive": "Data/Oblivion - Textures - Compressed.bsa",
+          "provider": "base",
+          "fatTime": 876510229,
+          "indexBytes": 686689,
+          "folders": 1090,
+          "count": 18041
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 6554
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        },
+        {
+          "path": "data/textures/menus/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 580352539,
+              "bytes": 107178,
+              "compressed": true,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/textures/menus/loading/probe__________________.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": []
+        },
+        {
+          "path": "data/textures/menus50/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 1,
+          "opens": 0,
+          "loose": {
+            "provider": "checker",
+            "providers": [
+              "checker"
+            ],
+            "bytes": 4224,
+            "fatTime": 876510228,
+            "sha256": "2db929bf93b9dbac545ee18e9bbbd00e0cd7f6718110fc9fb44855e7d4abecef",
+            "reads": 0,
+            "exact": 0,
+            "overlapBytes": 0
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 760947876,
+              "bytes": 32778,
+              "compressed": true,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 32778
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "dds-equal",
+      "fingerprint": "28cf248743a14617bee0bb32d26da8760de6b84a448ac54a7fa4e318ed85402c",
+      "packagesLowToHigh": [
+        "checker"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -371,
+        -376
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "texture": {
+        "bgraSha256": "4b8814981eb0fdabbd6be8e698c7aa2fea29cb0a40e9edf7240b27066f674337",
+        "uploads": 0,
+        "drawX": []
+      },
+      "generation": 3,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        },
+        {
+          "archive": "Data/Oblivion - Textures - Compressed.bsa",
+          "provider": "base",
+          "fatTime": 876510229,
+          "indexBytes": 686689,
+          "folders": 1090,
+          "count": 18041
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 6554
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        },
+        {
+          "path": "data/textures/menus/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 580352539,
+              "bytes": 107178,
+              "compressed": true,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/textures/menus/loading/probe__________________.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": []
+        },
+        {
+          "path": "data/textures/menus50/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 1,
+          "opens": 0,
+          "loose": {
+            "provider": "checker",
+            "providers": [
+              "checker"
+            ],
+            "bytes": 4224,
+            "fatTime": 876510229,
+            "sha256": "2db929bf93b9dbac545ee18e9bbbd00e0cd7f6718110fc9fb44855e7d4abecef",
+            "reads": 0,
+            "exact": 0,
+            "overlapBytes": 0
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 760947876,
+              "bytes": 32778,
+              "compressed": true,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 32778
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "dds-new",
+      "fingerprint": "2228f1c40bf65b94ef968dc8659f351c57f4d3e72abe5afa24340686ffb30645",
+      "packagesLowToHigh": [
+        "checker"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -376
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "texture": {
+        "bgraSha256": "4b8814981eb0fdabbd6be8e698c7aa2fea29cb0a40e9edf7240b27066f674337",
+        "uploads": 1,
+        "drawX": [
+          -371
+        ]
+      },
+      "generation": 4,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        },
+        {
+          "archive": "Data/Oblivion - Textures - Compressed.bsa",
+          "provider": "base",
+          "fatTime": 876510229,
+          "indexBytes": 686689,
+          "folders": 1090,
+          "count": 18041
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 6554
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        },
+        {
+          "path": "data/textures/menus/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 580352539,
+              "bytes": 107178,
+              "compressed": true,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/textures/menus/loading/probe__________________.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": []
+        },
+        {
+          "path": "data/textures/menus50/loading/tes_oblivion_logo_final.dds",
+          "checks": 11,
+          "listings": 1,
+          "opens": 1,
+          "loose": {
+            "provider": "checker",
+            "providers": [
+              "checker"
+            ],
+            "bytes": 4224,
+            "fatTime": 876510230,
+            "sha256": "2db929bf93b9dbac545ee18e9bbbd00e0cd7f6718110fc9fb44855e7d4abecef",
+            "reads": 1,
+            "exact": 1,
+            "overlapBytes": 4224
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 760947876,
+              "bytes": 32778,
+              "compressed": true,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "dds-full",
+      "fingerprint": "50602c23ba06f1afc7b35f1d4e23f6109529b73667aecf239a3ad747fd0b0422",
+      "packagesLowToHigh": [
+        "checker"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -371,
+        -376
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "texture": {
+        "bgraSha256": "4b8814981eb0fdabbd6be8e698c7aa2fea29cb0a40e9edf7240b27066f674337",
+        "uploads": 0,
+        "drawX": []
+      },
+      "generation": 5,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        },
+        {
+          "archive": "Data/Oblivion - Textures - Compressed.bsa",
+          "provider": "base",
+          "fatTime": 876510229,
+          "indexBytes": 686689,
+          "folders": 1090,
+          "count": 18041
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 6554
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        },
+        {
+          "path": "data/textures/menus/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": {
+            "provider": "checker",
+            "providers": [
+              "checker"
+            ],
+            "bytes": 4224,
+            "fatTime": 876510230,
+            "sha256": "2db929bf93b9dbac545ee18e9bbbd00e0cd7f6718110fc9fb44855e7d4abecef",
+            "reads": 0,
+            "exact": 0,
+            "overlapBytes": 0
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 580352539,
+              "bytes": 107178,
+              "compressed": true,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/textures/menus/loading/probe__________________.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": []
+        },
+        {
+          "path": "data/textures/menus50/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 760947876,
+              "bytes": 32778,
+              "compressed": true,
+              "reads": 2,
+              "exact": 0,
+              "overlapBytes": 32778
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "dds-path",
+      "fingerprint": "9ae4844d38a7c5cdf3eff3e4652c84a96fa29e4e3d3c5ea3de4d24fc4a72287b",
+      "packagesLowToHigh": [
+        "redirect",
+        "checker"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -376
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "texture": {
+        "bgraSha256": "4b8814981eb0fdabbd6be8e698c7aa2fea29cb0a40e9edf7240b27066f674337",
+        "uploads": 1,
+        "drawX": [
+          -371
+        ]
+      },
+      "generation": 6,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        },
+        {
+          "archive": "Data/Oblivion - Textures - Compressed.bsa",
+          "provider": "base",
+          "fatTime": 876510229,
+          "indexBytes": 686689,
+          "folders": 1090,
+          "count": 18041
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 7,
+          "listings": 1,
+          "opens": 1,
+          "loose": {
+            "provider": "redirect",
+            "providers": [
+              "redirect"
+            ],
+            "bytes": 6554,
+            "fatTime": 877163209,
+            "sha256": "a95b837a5349c99c7b4fe9983a57f316e72771921aaf9c73259ab6c6cea1c8c5",
+            "reads": 1,
+            "exact": 1,
+            "overlapBytes": 6554
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        },
+        {
+          "path": "data/textures/menus/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 580352539,
+              "bytes": 107178,
+              "compressed": true,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/textures/menus/loading/probe__________________.dds",
+          "checks": 11,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "checker",
+            "providers": [
+              "checker"
+            ],
+            "bytes": 4224,
+            "fatTime": 876510230,
+            "sha256": "2db929bf93b9dbac545ee18e9bbbd00e0cd7f6718110fc9fb44855e7d4abecef",
+            "reads": 1,
+            "exact": 1,
+            "overlapBytes": 4224
+          },
+          "members": []
+        },
+        {
+          "path": "data/textures/menus50/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 760947876,
+              "bytes": 32778,
+              "compressed": true,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "dds-pair",
+      "fingerprint": "ac78d3d0f50f0f9424e03e3a689fe7aac412001de5a9f9b4fee7a5196c455038",
+      "packagesLowToHigh": [
+        "redirect",
+        "checker",
+        "older"
+      ],
+      "presents": 103,
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "worldX": [
+        -376
+      ],
+      "audio": {
+        "packets": 1,
+        "bytes": 65202,
+        "runs": 1,
+        "opened": 2662609,
+        "firstPacket": {
+          "bytes": 65202,
+          "sha256": "d58d79af8afdd2c5c3f1ca202b802eaa7a78dbeab5888102147cfc4e98649c09",
+          "matchesSilentFixture": false
+        }
+      },
+      "texture": {
+        "bgraSha256": "4b8814981eb0fdabbd6be8e698c7aa2fea29cb0a40e9edf7240b27066f674337",
+        "uploads": 1,
+        "drawX": [
+          -371
+        ]
+      },
+      "generation": 7,
+      "indexes": [
+        {
+          "archive": "Data/Oblivion - Misc.bsa",
+          "provider": "base",
+          "fatTime": 877163208,
+          "indexBytes": 4244,
+          "folders": 10,
+          "count": 115
+        },
+        {
+          "archive": "Data/Oblivion - Textures - Compressed.bsa",
+          "provider": "base",
+          "fatTime": 876510229,
+          "indexBytes": 686689,
+          "folders": 1090,
+          "count": 18041
+        }
+      ],
+      "resources": [
+        {
+          "path": "data/menus/options/main_menu.xml",
+          "checks": 7,
+          "listings": 1,
+          "opens": 1,
+          "loose": {
+            "provider": "redirect",
+            "providers": [
+              "redirect"
+            ],
+            "bytes": 6554,
+            "fatTime": 877163209,
+            "sha256": "a95b837a5349c99c7b4fe9983a57f316e72771921aaf9c73259ab6c6cea1c8c5",
+            "reads": 1,
+            "exact": 1,
+            "overlapBytes": 6554
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Misc.bsa",
+              "provider": "base",
+              "offset": 6425136,
+              "bytes": 6554,
+              "compressed": false,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/music/special/tes4title.mp3",
+          "checks": 4,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "base",
+            "providers": [
+              "base"
+            ],
+            "bytes": 2662609,
+            "fatTime": 865173217,
+            "sha256": "ef83c4e2822b83fa245a4472499bb9acdc5165b35501acf77df435cacee7fc48",
+            "reads": 1,
+            "exact": 0,
+            "overlapBytes": 65536
+          },
+          "members": []
+        },
+        {
+          "path": "data/textures/menus/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": {
+            "provider": "older",
+            "providers": [
+              "older"
+            ],
+            "bytes": 4224,
+            "fatTime": 876510228,
+            "sha256": "2db929bf93b9dbac545ee18e9bbbd00e0cd7f6718110fc9fb44855e7d4abecef",
+            "reads": 0,
+            "exact": 0,
+            "overlapBytes": 0
+          },
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 580352539,
+              "bytes": 107178,
+              "compressed": true,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        },
+        {
+          "path": "data/textures/menus/loading/probe__________________.dds",
+          "checks": 11,
+          "listings": 0,
+          "opens": 1,
+          "loose": {
+            "provider": "checker",
+            "providers": [
+              "checker"
+            ],
+            "bytes": 4224,
+            "fatTime": 876510230,
+            "sha256": "2db929bf93b9dbac545ee18e9bbbd00e0cd7f6718110fc9fb44855e7d4abecef",
+            "reads": 1,
+            "exact": 1,
+            "overlapBytes": 4224
+          },
+          "members": []
+        },
+        {
+          "path": "data/textures/menus50/loading/tes_oblivion_logo_final.dds",
+          "checks": 0,
+          "listings": 0,
+          "opens": 0,
+          "loose": null,
+          "members": [
+            {
+              "archive": "Data/Oblivion - Textures - Compressed.bsa",
+              "provider": "base",
+              "offset": 760947876,
+              "bytes": 32778,
+              "compressed": true,
+              "reads": 0,
+              "exact": 0,
+              "overlapBytes": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
