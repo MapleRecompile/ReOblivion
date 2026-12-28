@@ -67,7 +67,6 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
 
 - 辅助模块缺少编译工具、脚本版本不匹配或编译结果不符合已测摘要时，启动器提示并保留原 JS 批处理。脚本包在准备后被篡改、被重定向或引擎与配置不符时，服务拒绝启动。
 - 用 Ctrl+C 退出，会话包和自建构建随临时目录删除。使用 `--build` 指定的现有构建仍然保留。重启时去掉 `--sidecar` 恢复原有 compact 入口。
-- 上面的 Chrome 计时使用 stack-single；尚不能据此推断 compact 和辅助模块叠加后的帧率。
 
 ### 实际启动与退出检查
 
@@ -77,3 +76,28 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
 ```
 
 [本地服务检查](../tools/perf/check_compact_sidecar.py)从空会话构建 compact 并使用系统分配的临时端口。实测耗时 52.85 秒，核对了完整下载的 9064ff8f6455 引擎、批量开关、三个服务端脚本，以及保持原样的试玩 Worker。把实际收到的脚本与新构建一起运行两项 Node 差分，涵盖异常前缀、TEB 与栈重叠、计数回绕和调度状态。全部通过，退出后连接被拒绝，会话目录已删除。该检查不打开浏览器。
+
+## compact 与辅助模块的同实例对照
+
+使用上文的室外缓存和 1080p 转镜路线。启动前校验辅助模块的固定 SHA-256 和本地 compact 实际引擎的 SHA-256。任一摘要不符均终止实验。启动器和计时器共用 `player_env()` 构建流程，结束或中断后清理临时目录。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+key=01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
+.venv/bin/python -B -m tools.perf.scalar_sidecar_soak --from-wasm "$key" \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --compact --soak 60 --output build/scalar-sidecar-compact.json
+```
+
+`--compact` 与 60 或 120 秒组合时，每满 30 秒交换下一窗的 A/B 顺序。带 `--reverse-pair` 则首先使用 BAABABBA。A 使用 compact 和 JS 自适应批处理，B 在同一份 compact 上启用辅助 Wasm。计时脚本使用本地缓存的测试存档，内存路由保留逐帧采样，未测玩家页面加载速度或 R2 网络。
+
+[60 秒原始报告](../reports/tes4-1.0.228-cb6aa2fb/scalar-sidecar-compact-1920x1080-9064ff8f6455-local.json)使用 9064ff8f6455 引擎与 e3b3d82ec38f 辅助模块。每个窗口独立舍弃前 32 个间隔和末尾不完整的组。正值表示辅助模块节省时间。
+
+| 窗口 | B 更快组数 | 每组 A−B 中位 ms | 扣显式等待后 ms | A → B 平均 ms | p95 ms | p99 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 79 / 104 | 0.6875 | 0.600 | 35.119 → 34.169 | 38.6 → 37.9 | 48.7 → 43.6 |
+| BAABABBA | 72 / 102 | 0.5875 | 0.625 | 35.358 → 34.861 | 38.2 → 37.8 | 46.3 → 46.1 |
+
+两窗合计，A、B 各取 824 个间隔。客体入口分别为 55,747,232、55,782,092 次，绘制 690,137、690,097 次，平均耗时 35.238、34.512 ms。分别按平均耗时折算约 28.38、28.98 FPS。两侧都由交错的短片段构成，没有各自独立的连续一分钟测量。反序中 B 最慢的 1% 帧折算为 15.63 FPS，低于 A 的 17.11 FPS，最长耗时也从 74.9 增至 77.4 ms。两窗均降低平均耗时，对尾部卡顿的影响仍有波动。
+
+包含预热、读回与尾组的完整混合窗口有 1,720 个间隔，平均 28.64 FPS。全部超过 16.67 ms，13 次超过 50 ms，2 次超过 100 ms。音乐记录欠载 0 次，最少预留 2,669 ms，单次最长读取 49 ms。临时构建在退出后已清理。
