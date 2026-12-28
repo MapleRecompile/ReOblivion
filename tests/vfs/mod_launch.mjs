@@ -104,3 +104,110 @@ test('missing master hints distinguish absent, blocked, disabled package and dis
   const result=await ui.preview();
   assert.deepEqual(result.lock.ordered.map(p=>p.name),['Oblivion.esm','REQUIRED.esp','Addon.esp']);
 });
+
+test('local recipe restores duplicate folder names, priority and plugin choices independent of picker order',async()=>{
+  const ui=modSession({base,...options});
+  const red=pack('Sign','A.esp'),blue=[...pack('Sign','B.esp'),entry('Sign','Off.esp')];
+  const a=ui.add(red),b=ui.add(blue);
+  ui.add(pack('Unselected','No.esp'));
+  ui.id='explorer';
+  ui.setPackage(a.id,true);
+  ui.setPackage(b.id,true);
+  ui.setPlugin('off.esp',false);
+  ui.movePackage(b.id,-1);
+  assert.throws(()=>ui.exportConfig(),/preview/);
+  const initial=await ui.preview();
+  const text=ui.exportConfig();
+  assert.doesNotMatch(text,/Unselected|Test\.dds|Off\.esp|Data\/|webkitRelativePath|modifiedMs|saveKey/);
+  const next=modSession({base,...options});
+  next.importConfig(text);
+  assert.deepEqual(next.saved.packages.map(p=>[p.id,p.title]),[[b.id,'Sign'],[a.id,'Sign']]);
+  assert.equal(next.id,'explorer');
+  assert.throws(()=>next.restorePackage('unknown',red),/slot/);
+  next.restorePackage(a.id,red.slice().reverse());
+  next.restorePackage(b.id,[entry('Sign','Install.exe')]);
+  assert.ok(next.pending);
+  await assert.rejects(next.preview(),/全部目录/);
+  assert.throws(()=>next.setPackage(a.id,false),/全部目录/);
+  assert.throws(()=>next.launch(),/preview/);
+  next.restorePackage(b.id,blue.slice().reverse());
+  assert.equal(next.pending,false);
+  assert.deepEqual(next.plugins.map(p=>[p.name,p.enabled]),[['A.esp',true],['B.esp',true],['Off.esp',false]]);
+  const restored=await next.preview();
+  assert.equal(restored.comparison.matches,true);
+  assert.equal(restored.saveKey,initial.saveKey);
+  assert.deepEqual(restored.lock,initial.lock);
+  assert.equal(next.exportConfig(),text);
+  assert.deepEqual((await resolveModLaunch(base,transfer(next.launch()),options)).lock,initial.lock);
+  next.movePlugin('b.esp',-1);
+  assert.throws(()=>next.exportConfig(),/preview/);
+  assert.throws(()=>next.restorePackage(b.id,blue),/slot/);
+  assert.equal((await next.preview()).comparison.matches,false);
+  assert.throws(()=>next.launch(),/独立存档/);
+});
+
+test('file changes invalidate the old lock even with equal length and time and require confirmation',async()=>{
+  const ui=modSession({base,...options});
+  const p=ui.add(pack('Sign','A.esp'));
+  ui.setPackage(p.id,true);
+  const original=await ui.preview(),text=ui.exportConfig();
+  ui.importConfig(text);
+  ui.restorePackage(p.id,[entry('Sign','A.esp'),entry('Sign','Textures/Test.dds','Sigh')]);
+  const current=await ui.preview();
+  assert.deepEqual(current.comparison.changed.map(p=>p.id),[p.id]);
+  assert.notEqual(current.saveKey,original.saveKey);
+  assert.throws(()=>ui.launch(),/独立存档/);
+  const worker=await resolveModLaunch(base,transfer(ui.launch({acceptChanged:true})),options);
+  assert.equal(worker.saveKey,current.saveKey);
+  assert.equal(JSON.parse(ui.exportConfig()).fingerprint,current.lock.fingerprint);
+  ui.restorePackage(p.id,pack('Sign','B.esp'));
+  assert.throws(()=>ui.launch({acceptChanged:true}),/preview/);
+  assert.equal(ui.plugins[0].enabled,false);
+  const renamed=await ui.preview();
+  assert.deepEqual(renamed.comparison.inactive,['A.esp']);
+  assert.throws(()=>ui.launch(),/独立存档/);
+  ui.restorePackage(p.id,pack('Sign','A.esp'));
+  assert.equal((await ui.preview()).saveKey,original.saveKey);
+  assert.equal(ui.launch().fingerprint,original.lock.fingerprint);
+  ui.reset();
+  assert.equal(ui.saved,undefined);
+  assert.equal((await ui.preview()).comparison,undefined);
+});
+
+test('invalid, oversized or unsafe JSON cannot reset an active selection, grant capabilities or change a launch',async()=>{
+  const ui=modSession({base,...options});
+  const p=ui.add(pack('Sign','A.esp'));
+  ui.setPackage(p.id,true);
+  await ui.preview();
+  const current=ui.launch(),valid=JSON.parse(ui.exportConfig()),[slot]=valid.packages;
+  for (const bad of ['null','{}','{',' '.repeat(1024*1024+1),...[
+    {schema:2},{gameProfile:'unknown'},{allowNativePlugins:true},{saveKey:'other'},
+    {id:'../x'},{id:'vanilla'},{baseDigest:'X'},{fingerprint:'x'},
+    {packages:[slot,slot]},{packages:[{...slot,id:'base'}]},{packages:[{...slot,title:'C:\\Game'}]},
+    {packages:[{...slot,title:'../Data'}]},{packages:[{...slot,path:'https://example.invalid'}]},
+    {pluginsEarlyToLate:['Oblivion.esm','a.esp','A.ESP']},{pluginsEarlyToLate:['Oblivion.esm','A.dll']},
+    {pluginsEarlyToLate:['Oblivion.esm','Data/A.esp']},{pluginsEarlyToLate:[]}
+  ].map(patch=>JSON.stringify({...valid,...patch}))]) {
+    assert.throws(()=>ui.importConfig(bad));
+    assert.equal(ui.launch(),current);
+  }
+  const delayed=ui.preview();
+  ui.importConfig(JSON.stringify(valid));
+  await assert.rejects(delayed,/selection changed/);
+  assert.throws(()=>ui.launch(),/preview/);
+});
+
+test('vanilla round trip requires no directory and ignores imported fingerprint as a save key',async()=>{
+  const ui=modSession({base,...options});
+  const first=await ui.preview();
+  const text=ui.exportConfig();
+  ui.importConfig(text);
+  assert.equal(ui.pending,false);
+  assert.equal((await ui.preview()).saveKey,first.saveKey);
+  ui.importConfig(JSON.stringify({...JSON.parse(text),fingerprint:'0'.repeat(64)}));
+  const next=await ui.preview();
+  assert.equal(next.comparison.matches,false);
+  assert.equal(next.saveKey,first.saveKey);
+  assert.throws(()=>ui.launch(),/独立存档/);
+  assert.equal(ui.launch({acceptChanged:true}).fingerprint,first.lock.fingerprint);
+});

@@ -1,5 +1,6 @@
 import {scanModDirectory,verifyModDirectory} from '../vfs/mod_directory.mjs';
 import {resolveModProfile} from '../vfs/mod_profile.mjs';
+import {compareSelection,readSelection,writeSelection} from './config.mjs';
 
 // Structured cloning preserves File bytes but not necessarily the picker path.
 // Retain paths separately and recheck them against each received File name.
@@ -49,8 +50,13 @@ export function explainModError(error,packages) {
 // Only snapshots whose preview succeeded may leave the configuration screen.
 export function modSession({base,createHash}) {
   const packages=new Map(),disabled=new Set();
-  let priority=[],order=[],plugins=new Map(),generation=1,profileId='lab',ready;
-  function change() {
+  let priority=[],order=[],plugins=new Map(),generation=1,profileId='lab',ready,saved,restoring=false;
+  const pending=()=>restoring && saved.packages.some(p=>!packages.get(p.id)?.report.ready);
+  function requireComplete() {
+    if (pending()) throw Error('请先重新选择配置中的全部目录');
+  }
+  function change(restore=false) {
+    restoring=restore;
     generation++;
     ready=undefined;
     const visible=new Map();
@@ -63,22 +69,38 @@ export function modSession({base,createHash}) {
     for (const key of visible.keys()) if (!plugins.has(key)) order.push(key);
     plugins=visible;
   }
-  function add(selection) {
+  function select(selection,slot) {
     const files=Array.from(selection);
     if (!files.length) throw Error('empty directory');
     const title=files[0].webkitRelativePath?.split('/')[0] || files[0].name;
-    const slug=title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48);
-    const stem='mod-'+(slug || 'pack');
-    let id=stem;
-    for (let i=2;packages.has(id);i++) id=stem+'-'+i;
+    let id=slot;
+    if (!id) {
+      const slug=title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48);
+      const stem='mod-'+(slug || 'pack');
+      id=stem;
+      for (let i=2;packages.has(id);i++) id=stem+'-'+i;
+    }
     const report=scanModDirectory(id,files);
-    packages.set(id,{title,report,enabled:false,entries:report.ready?
+    packages.set(id,{title,report,enabled:!!slot && report.ready,entries:report.ready?
       files.map(file=>({file,path:file.webkitRelativePath})):[]});
-    priority.push(id);
-    change();
+    if (slot) {
+      // Directory labels (often "Data") need not be unique. Assign by
+      // explicit slot, never by picker order or a filename heuristic.
+      priority=saved.packages.map(p=>p.id).filter(k=>packages.has(k));
+      change(true);
+      const wanted=saved.pluginsEarlyToLate.slice(1).map(p=>p.toLowerCase());
+      const extra=[...plugins.keys()].filter(key=>!wanted.includes(key));
+      order=[...wanted.filter(key=>plugins.has(key)),...extra];
+      disabled.clear();
+      for (const key of extra) disabled.add(key);
+    } else {
+      priority.push(id);
+      change();
+    }
     return report;
   }
   async function preview({signal}={}) {
+    requireComplete();
     ready=undefined;
     const revision=generation;
     const packagesLowToHigh=priority.filter(id=>packages.get(id).enabled);
@@ -95,12 +117,36 @@ export function modSession({base,createHash}) {
     signal?.throwIfAborted();
     if (revision!==generation) throw Error('mod selection changed');
     const {lock,saveKey}=result;
-    ready={profile:lock.config,generation:revision,fingerprint:lock.fingerprint,
-      packages:packagesLowToHigh.map(id=>({id,entries:packages.get(id).entries}))};
-    return {lock,saveKey};
+    const comparison=saved?compareSelection(saved,lock):undefined;
+    ready={lock,changed:comparison?.matches===false,packet:{
+      profile:lock.config,generation:revision,fingerprint:lock.fingerprint,
+      packages:packagesLowToHigh.map(id=>({id,entries:packages.get(id).entries}))
+    }};
+    return {lock,saveKey,comparison};
   }
   return {
-    add,preview,
+    add(selection){requireComplete();return select(selection);},
+    preview,
+    get saved(){return saved;},
+    get restoring(){return restoring;},
+    get pending(){return pending();},
+    importConfig(text) {
+      const next=readSelection(text);
+      packages.clear();
+      disabled.clear();
+      priority=[];
+      saved=next;
+      profileId=saved.id==='vanilla'?'lab':saved.id;
+      change(!!saved.packages.length);
+    },
+    restorePackage(id,selection) {
+      if (!restoring || !saved.packages.some(p=>p.id===id)) throw Error('unknown restore slot');
+      return select(selection,id);
+    },
+    exportConfig() {
+      if (!ready) throw Error('preview the current selection first');
+      return writeSelection(ready.lock);
+    },
     get packages() {
       return priority.map(id=>{
         const {title,report,enabled}=packages.get(id);
@@ -109,35 +155,40 @@ export function modSession({base,createHash}) {
     },
     get plugins(){return order.map(key=>({key,...plugins.get(key),enabled:!disabled.has(key)}));},
     get id(){return profileId;},
-    set id(id){profileId=id;change();},
+    set id(id){requireComplete();profileId=id;change();},
     setPackage(id,enabled) {
+      requireComplete();
       const p=packages.get(id);
       if (!p?.report.ready) throw Error('unknown or blocked package');
       p.enabled=!!enabled;
       change();
     },
     setPlugin(key,enabled) {
+      requireComplete();
       if (!plugins.has(key)) throw Error('unknown plugin');
       if (enabled) disabled.delete(key);else disabled.add(key);
       change();
     },
-    movePackage(id,offset){move(priority,id,offset);change();},
-    movePlugin(key,offset){move(order,key,offset);change();},
+    movePackage(id,offset){requireComplete();move(priority,id,offset);change();},
+    movePlugin(key,offset){requireComplete();move(order,key,offset);change();},
     remove(id) {
+      requireComplete();
       if (!packages.delete(id)) throw Error('unknown package');
       priority=priority.filter(k=>k!==id);
       change();
     },
     reset() {
+      saved=undefined;
       packages.clear();
       disabled.clear();
       priority=[];
       profileId='lab';
       change();
     },
-    launch() {
+    launch({acceptChanged=false}={}) {
       if (!ready) throw Error('preview the current selection first');
-      return ready;
+      if (ready.changed && acceptChanged!==true) throw Error('配置指纹变化，请确认使用独立存档');
+      return ready.packet;
     }
   };
 }
