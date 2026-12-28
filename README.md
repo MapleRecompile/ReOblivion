@@ -24,7 +24,7 @@
 .venv/bin/python -m tools.perf.play_compact --lookup --sidecar
 ```
 
-想试[连续批处理](docs/scalar-sidecar.md#连续批处理与七窗口冷却)，把 `--sidecar` 换为 `--continuous`。辅助模块启用后，即使前一个窗口命中率低，也会继续尝试合并调用。线程切换、输入与音乐检查仍在原来的位置。
+想试[连续批处理](docs/scalar-sidecar.md#连续批处理与七窗口冷却)，把 `--sidecar` 换为 `--continuous`。辅助模块启用后，即使前一个窗口命中率低，也会继续尝试合并调用。线程切换、输入与音乐检查仍在原来的位置。[1080p 室外 60 秒实测](docs/scalar-sidecar.md#连续批处理独立计时)平均 30.37 FPS，最差 10 秒为 29.6 FPS。
 
 ```sh
 .venv/bin/python -m tools.perf.play_compact --lookup --continuous

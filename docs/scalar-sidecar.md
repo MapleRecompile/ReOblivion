@@ -131,3 +131,16 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.check_compact_sidecar --lookup --build build/fps-vlook/candidate --continuous
 .venv/bin/python -m tools.perf.player_cpu --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --output build/continuous-time.json --lookup --continuous --timing --build build/fps-vlook/candidate
 ```
+
+### 连续批处理独立计时
+
+[原始记录](../reports/tes4-1.0.228-cb6aa2fb/player-time-continuous-1920x1080-e498f94dc7f1-local.json)使用 e498f94dc7f1 和 `--continuous`，HeadlessChrome 159、1080p、本地 1.0.228、Continue 后室外转镜 60 秒。关闭 A/B 计数与 CPU 采样，保留验收检查点。每帧约 6.75 万步与 1.81 万次外层轮询，和对照实验 B 一致。
+
+| 区间 | 间隔 | FPS | P95 / P99 ms | 最慢 1% FPS | 最差 10 秒 FPS | 轮询次数/帧 |
+|---|---:|---:|---:|---:|---:|---:|
+| 前 30 秒 | 911 | 30.30 | 36.0 / 41.8 | 18.98 | 29.6 | 18,077 |
+| 后 30 秒 | 912 | 30.43 | 35.1 / 42.2 | 18.57 | 30.1 | 18,126 |
+
+**全程 30.37 FPS，平均 32.93 ms，未达到 60 FPS。** 1,823 个间隔均超过 25 ms，6 个超过 50 ms。最长的第 595 帧为 88.7 ms，其中 54.8 ms 是主动让出。扣掉显式等待和主动让出后超过 50 ms 的两个间隔都紧跟检查点，分别位于第 1 和 912 帧。均摊显式等待 0.121 ms、主动让出 0.212 ms，余 32.60 ms，超出预算 15.93 ms。此值仍包含抢占和验收开销。
+
+音乐到达 61 包，欠载 0 次。收到本地页数据 8,126,464 字节，少于[保留冷却的独立启动](lookup-batch.md#独立版-1080p-计时)。这两次启动相差 4.21 ms/帧，受读取量、启动次序和长帧影响。更适合判断策略本身收益的是上面的同实例组差。网络与其他场景尚未复测。
