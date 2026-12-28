@@ -28,6 +28,15 @@ def mechanisms(rows):
     return dict(zone=zone,wire=wire,maces=chain)
 
 
+def tripwire_end(leg):
+    if 'liveEnd' not in leg:
+        return 4500
+    require(leg['liveEnd']==5000 and 'save' not in leg and leg['reached'] and
+            leg['reached'][-1]['node']==11 and 4460<leg['reached'][-1]['n']<=4960 and
+            leg['trail'] and leg['trail'][-1]['n']==5000,'invalid extended tripwire route')
+    return 5000
+
+
 def crossing(b,path):
     leg=b['tripwire']
     rows,keys,trail=leg['changes'],leg['keys'],leg['trail']
@@ -51,13 +60,14 @@ def crossing(b,path):
             all(p['node']==i and hypot(p['x']-x,p['y']-y)<=55 and abs(p['z']-z)<100
                 for p,(i,x,y,z) in zip(reached,path[1:])) and
             all(a['n']<d['n'] for a,d in zip(reached,reached[1:])), 'incomplete tripwire route')
-    require(keys and len(keys)%2==0 and keys[0][0]>1100 and keys[-1][0]<=4460 and
+    end=tripwire_end(leg)
+    require(keys and len(keys)%2==0 and keys[0][0]>1100 and keys[-1][0]<=end-40 and
             all(down is (i%2==0) for i,(_,down) in enumerate(keys)) and
             all(a[0]<d[0] for a,d in zip(keys,keys[1:])) and
             leg['polls']==sum(b[0]-a[0] for a,b in zip(keys[::2],keys[1::2])),
             'invalid tripwire movement')
     pos=lambda row:[row[k] for k in ('x','y','z')]
-    require(trail and trail[-1]['n']>=4500 and dist(pos(trail[-1]),path[-1][1:])<100 and
+    require(trail and trail[-1]['n']>=end and dist(pos(trail[-1]),path[-1][1:])<100 and
             dist(trail[0]['actors'][1],trail[-1]['actors'][1])>100 and
             1004 in rows[-1]['menus'] and not {1001,1007,1008,1009,1011}.intersection(rows[-1]['menus']),
             'missing runner or destination HUD')

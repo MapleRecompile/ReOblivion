@@ -168,6 +168,7 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       if (sneak && n>=100) {
         const section=n>sneak.duration?sneak.tripwire:sneak;
         section.present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor},sneak.record);
+        if (section.record.liveEnd) end=checkpoint.record.settled=section.record.liveEnd;
         if (n%50===0) progress?.({n,x,y,z,cg,mq,menus,node:section.record.reached.at(-1)?.node,
           dead:section.record.changes.at(-1)?.dead});
       }

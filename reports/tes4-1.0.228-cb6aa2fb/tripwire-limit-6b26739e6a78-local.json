@@ -1,0 +1,134 @@
+{
+  "mode": "Node, New Game without Continue, simulated display, 1.0.228",
+  "passed": false,
+  "wasmSha256": "6b26739e6a78e9bda6b7ba5a9c44dccd13aaf67f2b64afdc03a2d3091c461e67",
+  "stop": {
+    "reason": "incomplete live tripwire crossing",
+    "pc": "0xce0db0",
+    "site": "0x6d22e0",
+    "sceneSwaps": 26243,
+    "section": "tripwire",
+    "lastChange": {
+      "n": 3715,
+      "id": "0x380bd",
+      "mq": 82,
+      "cg": 30,
+      "playerState": 0,
+      "kills": 15,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1024,
+        1046
+      ],
+      "dead": [
+        0,
+        2
+      ]
+    },
+    "waypoints": 24,
+    "lastNode": 236,
+    "lastAttack": 3654
+  },
+  "mechanisms": {
+    "zone": 3148,
+    "wire": 3463,
+    "maces": [
+      {
+        "ref": "0x00051ACB",
+        "start": 3463,
+        "forward": 3489,
+        "reduced": 3614,
+        "sound": {
+          "n": 3464,
+          "frames": 62876,
+          "endedAt": 3501,
+          "naturalEnd": true
+        }
+      },
+      {
+        "ref": "0x00051ACC",
+        "start": 3489,
+        "forward": 3514,
+        "reduced": 3639,
+        "sound": {
+          "n": 3490,
+          "frames": 62876,
+          "endedAt": 3527,
+          "naturalEnd": true
+        }
+      },
+      {
+        "ref": "0x00051ACA",
+        "start": 3514,
+        "forward": 3540,
+        "reduced": 3657,
+        "sound": {
+          "n": 3515,
+          "frames": 62876,
+          "endedAt": 3552,
+          "naturalEnd": true
+        }
+      }
+    ],
+    "wireSound": {
+      "n": 3464,
+      "frames": 28115,
+      "endedAt": 3481,
+      "naturalEnd": true
+    },
+    "combat": {
+      "castPolls": 3,
+      "spellSounds": [
+        {
+          "n": 3153,
+          "frames": 142450,
+          "endedAt": 3243,
+          "naturalEnd": true
+        }
+      ],
+      "fallen": [
+        {
+          "ref": "0x0003B513",
+          "dying": 3666,
+          "effect": {
+            "n": 3665,
+            "frames": 43903,
+            "endedAt": 3688,
+            "naturalEnd": true
+          }
+        }
+      ]
+    }
+  },
+  "approachNodes": 5,
+  "lastMove": [
+    [
+      4356,
+      true
+    ],
+    [
+      4460,
+      false
+    ]
+  ],
+  "position": [
+    2023.1309814453125,
+    1651.5269775390625,
+    -292.55987548828125
+  ],
+  "frame": 4500,
+  "target": [
+    11,
+    2085,
+    1654,
+    -292
+  ],
+  "horizontalDistance": 61.918,
+  "requiredDistance": 55
+}

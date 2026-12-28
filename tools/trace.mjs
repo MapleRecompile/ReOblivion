@@ -217,7 +217,7 @@ if (detour) build.fire=detour.record;
 const saveTripwire=process.argv.includes('--save-tripwire');
 if (saveTripwire || process.argv.includes('--tripwire-walk')) {
   if (!sneak) throw Error('expected sneak walk');
-  sneak.tripwire=(await import('./tripwire_input.mjs')).tripwireWalk(sneakPath,saveTripwire);
+  sneak.tripwire=(await import('./tripwire_input.mjs')).tripwireWalk(sneakPath,saveTripwire,continuous);
   build.tripwire=sneak.tripwire.record;
 }
 if (sneak && !fromCavern && !(continuous && process.argv.includes('--cavern-walk')))

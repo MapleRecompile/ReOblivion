@@ -3,10 +3,20 @@ import unittest
 
 from tests.test_dungeon_save import checkpoint
 from tools.trace_dungeon_restore import patrol_rotations
-from tools.trace_tripwire import mechanisms
+from tools.trace_tripwire import mechanisms,tripwire_end
 
 
 class Tripwire(unittest.TestCase):
+    def test_live_extension_requires_late_arrival_and_a_settled_tail(self):
+        self.assertEqual(tripwire_end(dict(save={})),4500)
+        leg=dict(liveEnd=5000,reached=[dict(node=11,n=4464)],trail=[dict(n=5000)])
+        self.assertEqual(tripwire_end(leg),5000)
+        for change in [dict(save={}),dict(liveEnd=5200),dict(trail=[dict(n=4990)]),
+                       dict(reached=[dict(node=236,n=4464)]),dict(reached=[dict(node=11,n=4458)]),
+                       dict(reached=[dict(node=11,n=4962)])]:
+            with self.assertRaisesRegex(ValueError,'extended tripwire'):
+                tripwire_end(dict(leg,**change))
+
     def test_zone_wire_and_maces_are_separate_events(self):
         rows=[]
         states=[0,0,[0,0],[0,0],[0,0]]

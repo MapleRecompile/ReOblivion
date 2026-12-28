@@ -13,7 +13,7 @@ from tools.trace_ambush import ambush_path,ambush_summary
 from tools.trace_camp import camp_path,camp_summary,check_return,return_path
 from tools.trace_cavern import cavern_path,cavern_report
 from tools.trace_sneak import patrol_report,patrol_path
-from tools.trace_tripwire import crossing
+from tools.trace_tripwire import crossing,tripwire_end
 from tools.trace_fire import chest_defense,chest_summary,crossing as fire_crossing,fire_path,log_summary
 from tools.trace_dungeon_restore import hall_summary,magic_summary,ramp_end,ramp_summary,zombie_summary
 from tools.trace_gear_restore import (breach_summary,dungeon_demand,dungeon_summary,message_effects,
@@ -97,9 +97,9 @@ def handoff(b):
     if 'cavern' in chain:
         end+=cell_transition(chain,'magic','cavern',ramp_end(b)+2000,(4500,),(52,72))
     if 'sneak' in chain:
-        end+=cell_transition(chain,'cavern','sneak',4500,(1100,4500),(76,))
+        end+=cell_transition(chain,'cavern','sneak',4500,(1100,4500,5000),(76,))
     if 'fire' in chain:
-        end+=cell_transition(chain,'sneak','fire',4500,(1050,2100,2250),(82,))
+        end+=cell_transition(chain,'sneak','fire',tripwire_end(b['tripwire']),(1050,2100,2250),(82,))
     if 'camp' in chain:
         end+=cell_transition(chain,'fire','camp',2250,(6200,8700,12000),(82,))
     if 'ambush' in chain:
@@ -288,7 +288,7 @@ def live_patrol(b,report,path,tripwire):
     origin=b['quest']['controlsAt']+chain['sneakAt']
     state=entry_samples(b,'sneak',b['cavern']['changes'][-1],report['state']['items'],cell=0x380bd,
                         position=report['cavern']['travel']['finalPosition'])
-    require(passage['frames'][-1]['n']==(4500 if tripwire else 1100) and
+    require(passage['frames'][-1]['n']==(tripwire_end(b['tripwire']) if tripwire else 1100) and
             b['sneak']['changes'][0]['kills']==state['kills'] and 'save' not in b.get('tripwire',{}),
             'unexpected patrol duration, combat or manual save')
     trip=patrol_report(segment,path,tripwire=tripwire)

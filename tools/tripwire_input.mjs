@@ -45,10 +45,11 @@ export function trapState(rt,{x,y,z}) {
     scripts:objects.map((p,i)=>scriptState(rt,p,i===0?0x51acf:i===1?0x3f279:0x51ac4))};
 }
 
-export function tripwireWalk(path,save=false) {
+export function tripwireWalk(path,save=false,live=false) {
+  if (save && live) throw Error('live tripwire cannot save');
   if (path.length!==31 || path[0][0]!==19 || path.at(-1)[0]!==11 ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('wrong tripwire path');
-  const duration=save?4650:4500;
+  let duration=save?4650:4500;
   const record={polls:0,casts:[],castPolls:0,keys:[],changes:[],attacks:[],reached:[],trail:[],clicks:[]};
   let walking=false,last,index,castAt=-Infinity;
   function present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor},approach) {
@@ -91,7 +92,11 @@ export function tripwireWalk(path,save=false) {
       }
       return;
     }
-    if (n>=4460 || state.playerState || !menus.includes(1004) ||
+    // Late combat can leave the last bend unfinished. Extend only this
+    // leg, once, and still leave 40 frames for key release and settling.
+    if (live && n===4460 && record.reached.at(-1)?.node!==11 && !state.playerState)
+      duration=record.liveEnd=5000;
+    if (n>=(record.liveEnd??4500)-40 || state.playerState || !menus.includes(1004) ||
         menus.some(i=>[1001,1008,1009].includes(i))) return walk(false);
     // MQ01's highest stage remains 82 when the optional low-health tutorial
     // is first earned later. Require a new completion on the popup frame.
@@ -139,5 +144,5 @@ export function tripwireWalk(path,save=false) {
       send({type:'mousedown',button:0});
     }
   }
-  return {present,record,duration};
+  return {present,record,get duration(){return duration;}};
 }
