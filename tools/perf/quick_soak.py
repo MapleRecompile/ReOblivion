@@ -17,10 +17,14 @@ from tempfile import TemporaryDirectory
 from time import monotonic
 
 from tools import accept_exterior as exterior
-from tools.analyze.pe import ROOT, require
+from tools.analyze.pe import PROFILE, ROOT, require
 from tools.passage_cache import dungeon_checkpoint, digest
 from tools.trace_exterior import boundary
 from tools.trace_passage import run
+
+
+# Same ordered plugin/provider pairs as the isolated exterior test profile.
+CONTEXT=json.dumps([PROFILE,[['oblivion.esm','base'],['check.esp','check']]],separators=(',',':'))
 
 
 def cache_dir(key,root=ROOT/'build'):
@@ -37,12 +41,14 @@ def validate_slots(blob,digests):
             'expected newest outdoor autosave')
     sizes={}
     for row in rows:
+        require(row['latest'].get('backupLeaf','').lower()==row['key'][:-3]+'bak',
+                'missing outdoor save rotation')
         for field,ext in [('latest','ess'),('previous','bak')]:
             record=row[field]
             name=row['key'][:-3]+ext
             raw=base64.b64decode(record['bytes'],validate=True)
             require(record['leaf'].lower()==row['key'] and record['revision']==row['revision']-(ext=='bak')
-                    and record['context']==rows[0]['latest']['context'] and raw.startswith(b'TES4SAVEGAME')
+                    and record['context']==CONTEXT and raw.startswith(b'TES4SAVEGAME\x00\x7d')
                     and len(raw)==record['size'] and hashlib.sha256(raw).hexdigest()==record['sha256']==digests[name],
                     'invalid outdoor slot '+name)
             sizes[name]=len(raw)

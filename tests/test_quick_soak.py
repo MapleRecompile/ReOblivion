@@ -6,7 +6,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.perf.quick_soak import ROOT, cache_dir, checked_wasm, load, seed, validate_slots
+from tools.perf.quick_soak import CONTEXT, ROOT, cache_dir, checked_wasm, load, seed, validate_slots
 
 
 KEY='1'*64
@@ -18,11 +18,12 @@ def fixture():
     for key,revision,modified in [('autosave',5,100),('quicksave',13,50)]:
         row=dict(key=key+'.ess',revision=revision)
         for kind,ext in [('latest','.ess'),('previous','.bak')]:
-            blob=b'TES4SAVEGAME'+(key+ext).encode()
+            blob=b'TES4SAVEGAME\x00\x7d'+(key+ext).encode()
             hashes[key+ext]=hashlib.sha256(blob).hexdigest()
-            row[kind]=dict(leaf=row['key'],revision=revision-(ext=='.bak'),context='test',
+            row[kind]=dict(leaf=row['key'],revision=revision-(ext=='.bak'),context=CONTEXT,
                            bytes=base64.b64encode(blob).decode(),size=len(blob),
                            modifiedMs=modified,sha256=hashes[key+ext])
+        row['latest']['backupLeaf']=key+'.bak'
         rows.append(row)
     return rows,hashes
 
@@ -31,7 +32,7 @@ class QuickSoak(unittest.TestCase):
     def test_requires_autosave_and_both_generations(self):
         rows,hashes=fixture()
         self.assertEqual(validate_slots(json.dumps(rows),hashes).keys(),hashes.keys())
-        for key,value in [('modifiedMs',49),('context','other'),('leaf','old.ess'),
+        for key,value in [('modifiedMs',49),('context','other'),('leaf','old.ess'),('backupLeaf','other.bak'),
                           ('revision',4),('bytes','dGVzdA=='),('size',200),('sha256','0'*64)]:
             rows,hashes=fixture()
             rows[0]['latest'][key]=value
@@ -43,6 +44,21 @@ class QuickSoak(unittest.TestCase):
             validate_slots(json.dumps(rows),hashes)
         with self.assertRaises(ValueError):
             validate_slots(json.dumps(rows[:1]),hashes)
+
+    def test_internally_consistent_but_wrong_save_context_and_version(self):
+        rows,hashes=fixture()
+        for row in rows:
+            for record in (row['latest'],row['previous']):
+                record['context']='another plugin plan'
+        with self.assertRaises(ValueError):
+            validate_slots(json.dumps(rows),hashes)
+        rows,hashes=fixture()
+        record=rows[0]['latest']
+        raw=base64.b64decode(record['bytes']).replace(b'\x00\x7d',b'\x00\x7c')
+        record['sha256']=hashes['autosave.ess']=hashlib.sha256(raw).hexdigest()
+        record['bytes']=base64.b64encode(raw).decode()
+        with self.assertRaises(ValueError):
+            validate_slots(json.dumps(rows),hashes)
 
     def test_read_only_cache_rejects_changes_and_redirection(self):
         with TemporaryDirectory() as tmp:
