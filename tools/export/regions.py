@@ -210,7 +210,7 @@ CONTAINER_PCS=(
 WALK_PCS=(0x459310,0x459314,0x691e70,0x691e90)
 
 
-def link_regions(dest,mapping,*,expanded=False,container=False,walk=False,front=False):
+def link_regions(dest,mapping,*,expanded=False,container=False,walk=False,front=False,walk_prefix=False):
     pcs=EXPANDED_PCS if expanded else SCENE_PCS
     if container:
         require(expanded,'container regions require expanded regions')
@@ -219,7 +219,7 @@ def link_regions(dest,mapping,*,expanded=False,container=False,walk=False,front=
         require(expanded,'walk regions require expanded regions')
         pcs=tuple(sorted(pcs+WALK_PCS))
     require(not front or expanded,'driver lookup requires expanded regions')
-    source=region_source(dest,mapping,pcs,indexed=expanded,front=front)
+    source=region_source(dest,mapping,pcs,indexed=expanded,front=front,walk_prefix=walk_prefix)
     driver=dest/'driver.cpp'
     code=driver.read_text()
     entry='extern "C" {'

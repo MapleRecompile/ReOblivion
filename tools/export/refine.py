@@ -2596,7 +2596,7 @@ def link_scene_loops(dest,mapping,cycles=SCENE_LOOPS):
 
 
 def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatch=False,scene_regions=None,
-           expanded_regions=None,bulk_movs=None,container_regions=False,driver_regions=None,walk_regions=False):
+           expanded_regions=None,bulk_movs=None,container_regions=False,driver_regions=None,walk_regions=False,walk_prefix=False):
     if bulk_movs is None:
         bulk_movs=post and not baseline
     require(not bulk_movs or post,'bulk MOVS requires post-window export')
@@ -2608,6 +2608,7 @@ def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatc
         driver_regions=expanded_regions
     require(not driver_regions or expanded_regions,'driver lookup requires expanded regions')
     require(not container_regions or expanded_regions,'container regions require expanded regions')
+    require(not walk_prefix or walk_regions,'walk prefix requires walk regions')
     require(not walk_regions or expanded_regions,'walk regions require expanded regions')
     require(not expanded_regions or scene_regions,'expanded regions require scene regions')
     require(not scene_regions or post and not baseline and not scene_loops,
@@ -2737,8 +2738,13 @@ def refine(src,dest,post=False,*,baseline=False,scene_loops=False,inline_dispatc
             manifest['sceneLoops']=[list(map(pe.hx,cycle)) for cycle in SCENE_LOOPS]
         if scene_regions:
             from tools.export import regions
+            if walk_prefix:
+                hook=ROOT/'runtime/walk_prefix.inc'
+                shutil.copyfile(hook,dest/hook.name)
+                manifest['generator']['runtime/walk_prefix.inc']=probe.sha(hook)
+                manifest['walkPrefix']=True
             pcs=regions.link_regions(dest,mapping,expanded=expanded_regions,container=container_regions,
-                                     walk=walk_regions,front=driver_regions)
+                                     walk=walk_regions,front=driver_regions,walk_prefix=walk_prefix)
             manifest['sceneRegions']=[pe.hx(pc) for pc in pcs]
             if expanded_regions:
                 manifest['regionIndex']='u8-driver' if driver_regions else 'u8'
@@ -2772,6 +2778,7 @@ def main():
     cli.add_argument('--output',type=Path,default=ROOT/'generated/refined')
     cli.add_argument('--post-window',action='store_true')
     cli.add_argument('--bulk-movs',action=argparse.BooleanOptionalAction,help='Use bulk copies for disjoint forward guest REP MOVS')
+    cli.add_argument('--walk-prefix',action='store_true',help='Batch proven search and copy iterations with --walk-regions')
     cli.add_argument('--walk-regions',action='store_true',help='Link two loops sampled on the outdoor walk')
     cli.add_argument('--container-regions',action='store_true',help='Add sampled container-menu paths to expanded regions')
     cli.add_argument('--driver-regions',action=argparse.BooleanOptionalAction,help='Inline the region index in the driver')
@@ -2791,7 +2798,8 @@ def main():
         refine(src,new,args.post_window,baseline=args.baseline,scene_loops=args.scene_loops,
                inline_dispatch=args.inline_dispatch,scene_regions=args.scene_regions,
                expanded_regions=args.expanded_regions,bulk_movs=args.bulk_movs,
-               container_regions=args.container_regions,driver_regions=args.driver_regions,walk_regions=args.walk_regions)
+               container_regions=args.container_regions,driver_regions=args.driver_regions,walk_regions=args.walk_regions,
+               walk_prefix=args.walk_prefix)
         if dest.exists():
             require(snapshot(dest)==snapshot(new),'different output present')
         else:

@@ -5,9 +5,16 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 
-const dirs=process.argv.slice(2);
+const prefix=process.argv.includes('--prefix');
+const dirs=process.argv.slice(2).filter(arg=>arg!=='--prefix');
 assert.equal(dirs.length,2,'provide the baseline and --walk-regions build directories');
-const scan=0x459310,copy=0x691e70,base=0x9000000,src=base+2049,dst=base+4097,sp=base+512;
+const scan=0x459310,lookup=0x714c37,copy=0x691e70,base=0x9000000,src=base+2049,dst=base+4097,sp=base+0x28b;
+const loops=prefix?[scan,lookup,copy]:[scan,copy];
+function exitFor(pc,early=false) {
+  if (pc===scan) return early?0x459386:0x45931c;
+  if (pc===lookup) return early?0x714c48:0x714c46;
+  return early?0x691e7a:0x691eab;
+}
 async function load(dir) {
   const binary=await readFile(join(dir,'oblivion.wasm'));
   const hash=createHash('sha256').update(binary).digest('hex');
@@ -26,13 +33,23 @@ async function load(dir) {
       regs[2]=src;
       regs[3]=0xdeadbeef;
       if (early>=0) put(src+4*early,regs[3]);
+    } else if (pc===lookup) {
+      regs[0]=0;
+      regs[1]=src;
+      regs[6]=sp;
+      regs[7]=0xdeadbeef;
+      put(sp+8,n);
+      if (early>=0) put(src+4*early,regs[7]);
     } else {
-      regs[3]=alias?src+1:dst;
+      // With the source at the cursor itself, its low byte rolls over
+      // on the first store. Bulk copying would read the old high byte.
+      const from=alias==='cursor'?sp+0x74:src;
+      regs[3]=alias===true?src+1:alias==='back'?src-1:dst;
       regs[4]=sp;
       regs[5]=0;
       put(sp+0x24,n);
-      put(sp+0x74,src);
-      put(sp+0x78,src+(early<0?n:early));
+      put(sp+0x74,from);
+      put(sp+0x78,from+(early<0?n:early));
     }
   }
   function init(...args) {
@@ -45,7 +62,7 @@ async function load(dir) {
   }
   function time(pc,n,reps) {
     init(pc,n);
-    const exit=pc===scan?0x45931c:0x691eab;
+    const exit=exitFor(pc);
     const start=performance.now();
     for (let i=0;i<reps;i++) {
       reset(pc,n);
@@ -56,11 +73,12 @@ async function load(dir) {
   return {hash,init,run,time};
 }
 const a=await load(dirs[0]),b=await load(dirs[1]);
+const copyModes=prefix?[false,true,'cursor','back']:[false,true];
 let checks=0;
-for (const pc of [scan,copy]) for (const n of [1,2,7,31]) {
-  for (const early of new Set([-1,0,n>>1,n-1])) for (const alias of pc===copy?[false,true]:[false]) {
+for (const pc of loops) for (const n of [1,2,7,31]) {
+  for (const early of new Set([-1,0,n>>1,n-1])) for (const alias of pc===copy?copyModes:[false]) {
     const count=early<0?2*n:2*early+1;
-    const exit=pc===scan?(early<0?0x45931c:0x459386):(early<0?0x691eab:0x691e7a);
+    const exit=exitFor(pc,early>=0);
     for (let split=0;split<=count;split++) {
       a.init(pc,n,early,alias);
       b.init(pc,n,early,alias);
@@ -75,7 +93,7 @@ for (const pc of [scan,copy]) for (const n of [1,2,7,31]) {
   }
 }
 const times=[],rounds=17,reps=1000;
-for (const pc of [scan,copy]) for (const n of [8,256]) {
+for (const pc of loops) for (const n of [8,256]) {
   const ms=[[],[]];
   for (let i=-3;i<rounds;i++) for (const k of i%2?[1,0]:[0,1]) {
     const t=(k?b:a).time(pc,n,reps);

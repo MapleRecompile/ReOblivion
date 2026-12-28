@@ -135,7 +135,20 @@ def page_dispatch(keys,last,loops=(),*,inline=False):
     return '\n'.join(lines)+'\n'
 
 
-def region_source(dest,mapping,pcs,*,indexed=False,front=False):
+# The optional prefix routines are valid only for these exact translated
+# loop bodies. Reject changes both during export and independent validation.
+WALK_BODIES={
+    0x459310:'aa657c82ad732339df5192cdf09c1824d86b390660efe9f99abb91f2a48b21af',
+    0x459314:'553e15c60ee62a5762a0c08d048fa3703f3f108ec323e8af4c31fc860223009f',
+    0x714c37:'cbb7d083eaa817097cc398a532077b543c4c9e6f00081a21265940aed84da14f',
+    0x714c3b:'95406a7ed02bdd3ba2578d3579ad3e89ab6ab7650d158aaa2ecb2871d2f72f9c',
+    0x691e70:'f577f64e2a60ba9d8cf2246b5bdca203b0d7823d6246a5e3fc77cea70ee43fdc',
+    0x691e90:'3a495e1c020f8d61162be528e72c7f8cc4951052cafb6eb6b6b11fdfad5ac86d',
+}
+WALK_HEADS={0x459310:'walk_find<false>',0x714c37:'walk_find<true>',0x691e70:'walk_copy'}
+
+
+def region_source(dest,mapping,pcs,*,indexed=False,front=False,walk_prefix=False):
     """Rebuild hot code from the checked-in shard bodies, including side exits."""
     def require(condition,reason):
         if not condition:
@@ -143,6 +156,10 @@ def region_source(dest,mapping,pcs,*,indexed=False,front=False):
     def hx(x):
         return f'0x{x:08X}'
     require(pcs and tuple(sorted(set(pcs)))==pcs,'unordered or duplicate region PC')
+    if walk_prefix:
+        require(WALK_BODIES.keys()<=set(pcs),'missing walk loop')
+        require(sha(dest/'walk_prefix.inc')=='8e68a36a8ad0c6eb420eb4aff556aac70ac14053c30886c70822975c12bf81be',
+                'unexpected walk prefix')
     groups=defaultdict(list)
     for pc in pcs:
         groups[pc & ~511].append(pc)
@@ -173,11 +190,16 @@ def region_source(dest,mapping,pcs,*,indexed=False,front=False):
             require(0<=i<len(lines) and lines[i].startswith(marker),'wrong region body')
             # Reuse the exact translated instructions. Only change the
             # definition's name and linkage, keeping the cold shard intact.
+            if walk_prefix and pc in WALK_BODIES:
+                original='\n'.join(lines[i:lines.index('}',i+1)+1]).encode()
+                require(hashlib.sha256(original).hexdigest()==WALK_BODIES[pc],'unexpected walk loop body')
             functions.append(lines[i].replace(marker,f'__attribute__((always_inline)) static void hot_{pc:08x}('))
             functions.extend(lines[i+1:lines.index('}',i+1)+1])
             targets=sorted(set(int(t,16)+0x400000 for t in row['targets']).intersection(entries))
-            body.extend([f'    case {pc:#x}u:',f'    L_{pc:08x}:',
-                         f'        hot_{pc:08x}(c);',f'        prev={pc:#x}u;'])
+            body.extend([f'    case {pc:#x}u:',f'    L_{pc:08x}:'])
+            if walk_prefix and pc in WALK_HEADS:
+                body.append(f'        {WALK_HEADS[pc]}(c,left);')
+            body.extend([f'        hot_{pc:08x}(c);',f'        prev={pc:#x}u;'])
             # run() already charged this entry. Charge again only on an
             # exact, translated successor with budget and no pending fault.
             if targets:
@@ -186,6 +208,8 @@ def region_source(dest,mapping,pcs,*,indexed=False,front=False):
                     body.append(f'        if (c->eip == {t:#x}u) {{ --left; goto L_{t:08x}; }}')
             body.append('        return true;')
         body.extend(['    default: return false;','    }','}'])
+    if walk_prefix:
+        prefix.append('#include "walk_prefix.inc"')
     zones='\n'.join(prefix+functions+body)+'\n'
     return zones if front else zones+region_router(pcs,indexed=indexed)
 
@@ -268,6 +292,8 @@ def check_entries(source, stage, objects, manifest):
         bounds.sort()
         if len(keys) != manifest['shards'] or any(a[1] >= b[0] for a,b in zip(bounds,bounds[1:])):
             raise ValueError('Overlapping or missing dispatch units')
+        if 'walkPrefix' in manifest and (manifest['walkPrefix'] is not True or 'sceneRegions' not in manifest):
+            raise ValueError('Invalid walk prefix mode')
         if 'sceneRegions' in manifest or 'regionIndex' in manifest or 'regions.cpp' in manifest['sources']:
             pcs=tuple(int(pc,16) for pc in manifest.get('sceneRegions',()))
             front=manifest.get('regionIndex')=='u8-driver'
@@ -275,7 +301,8 @@ def check_entries(source, stage, objects, manifest):
             if (('regionIndex' in manifest and not indexed) or 'regions.cpp' not in manifest['sources'] or 'sceneLoops' in manifest
                     or manifest.get('dispatch') not in ('pages-4k','pages-4k-inline')
                     or (front and region_router(pcs,indexed=True,front=True) not in (source/'driver.cpp').read_text())
-                    or region_source(source,mapping,pcs,indexed=indexed,front=front)!=(source/'regions.cpp').read_text()):
+                    or region_source(source,mapping,pcs,indexed=indexed,front=front,
+                                     walk_prefix=manifest.get('walkPrefix',False))!=(source/'regions.cpp').read_text()):
                 raise ValueError('Invalid region dispatch')
         if manifest.get('dispatch') in ('pages-4k','pages-4k-inline'):
             loops=[int(cycle[0],16) for cycle in manifest.get('sceneLoops',[])]
