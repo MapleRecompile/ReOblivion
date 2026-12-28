@@ -74,7 +74,10 @@ export function campWalk(path,exit=false,save=false,heal=false,live=false,return
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('invalid camp path');
   const record={trail:[],changes:[],keys:[],reached:[],polls:0,attacks:[],casts:[],castPolls:0,notices:[]};
   if (heal) record.heal={keys:[],clicks:[],counts:[]};
-  const duration=save?8850:exit?8700:6200;
+  // A long pursuit can consume several thousand Presents. Keep the
+  // original F5 timeline for isolated runs and extend live steering.
+  const duration=save?8850:exit?(live?12000:8700):6200;
+  if (live && exit) record.liveEnd=duration;
   const pursuit=[];
   if (returnPath && (returnPath.length!==23 || returnPath[0][0]!==222 || returnPath.at(-1)[0]!==271 ||
       !returnPath.every(p=>p.length===4 && p.every(Number.isFinite)))) throw Error('invalid camp pit return');
@@ -89,7 +92,7 @@ export function campWalk(path,exit=false,save=false,heal=false,live=false,return
       record.keys.push([n,down]);
       send({type:down?'keydown':'keyup',code:'KeyW'});
     }
-    if (n>8700) {
+    if (save && n>8700) {
       if (n===record.save?.down+2) {
         record.save.up=n;
         send({type:'keyup',code:'F5'});
@@ -114,7 +117,7 @@ export function campWalk(path,exit=false,save=false,heal=false,live=false,return
       send({type:'keyup',code:'Space'});
     }
     if (record.down) {
-      if (live && [8600,8650,8700].includes(n) && id===0x22288 && !menus.includes(1007))
+      if (live && [duration-100,duration-50,duration].includes(n) && id===0x22288 && !menus.includes(1007))
         (record.samples??=[]).push(dungeonState(rt,n,{x,y,z,main,mq,cg,menus},false,true));
       const state={id,menus,cg,mq,stages:completedStages(rt,main),playerState:word(player+0xb0),kills:word(player+0x66c)};
       const label=JSON.stringify(state);
@@ -144,7 +147,7 @@ export function campWalk(path,exit=false,save=false,heal=false,live=false,return
       if (n===record.heal.clicks.at(-1)?.n+3) send({type:'mouseup',button:0});
       if (n>460) throw Error('camp healing incomplete '+JSON.stringify(record.heal));
     }
-    if (n>=Math.min(duration,8700)-50 || state.playerState || !menus.includes(1004) ||
+    if (n>=(save?8700:duration)-50 || state.playerState || !menus.includes(1004) ||
         menus.some(i=>[1001,1008,1009].includes(i))) return walk(false);
     if (menus.includes(1011) && (!notice || notice.closed)) {
       const previous=record.changes.at(-2);

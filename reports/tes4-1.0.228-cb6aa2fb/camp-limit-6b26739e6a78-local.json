@@ -1,0 +1,245 @@
+{
+  "mode": "Node, continuous 1.0.228, simulated display, failed route before extended live input",
+  "wasmSha256": "6b26739e6a78e9bda6b7ba5a9c44dccd13aaf67f2b64afdc03a2d3091c461e67",
+  "passed": false,
+  "reason": "no door input at the old 8700 Present limit",
+  "last": {
+    "reason": "incomplete live Subterrane arrival",
+    "pc": "0xce0db0",
+    "site": "0x6d22e0",
+    "sceneSwaps": 35215,
+    "section": "camp",
+    "lastChange": {
+      "n": 4521,
+      "id": "0x380bd",
+      "mq": 82,
+      "cg": 30,
+      "playerState": 0,
+      "kills": 18,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1024,
+        1046
+      ],
+      "dead": [
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "campPosition": [
+      5277.0,
+      6268.7,
+      -31.8
+    ],
+    "potionCounts": [
+      [
+        100,
+        3
+      ],
+      [
+        236,
+        2
+      ],
+      [
+        292,
+        1
+      ]
+    ],
+    "tutorials": [
+      36,
+      73,
+      72
+    ],
+    "waypoints": 34,
+    "lastNode": 193,
+    "lastAttack": 4446
+  },
+  "healing": {
+    "form": "0x00009310",
+    "keys": [
+      [
+        110,
+        "Tab"
+      ],
+      [
+        344,
+        "Tab"
+      ]
+    ],
+    "scrolls": 8,
+    "counts": [
+      [
+        100,
+        3
+      ],
+      [
+        236,
+        2
+      ],
+      [
+        292,
+        1
+      ]
+    ],
+    "clicks": [
+      232,
+      288
+    ],
+    "hud": 378
+  },
+  "drinking": [
+    {
+      "n": 235,
+      "frames": 16146,
+      "endedAt": 261,
+      "naturalEnd": true
+    },
+    {
+      "n": 291,
+      "frames": 16146,
+      "endedAt": 318,
+      "naturalEnd": true
+    }
+  ],
+  "combat": {
+    "fallen": [
+      {
+        "ref": "0x0003B543",
+        "firstInput": 759,
+        "dying": 1119,
+        "dead": 1184,
+        "sound": {
+          "n": 1118,
+          "frames": 43903,
+          "endedAt": 1147,
+          "naturalEnd": true
+        }
+      },
+      {
+        "ref": "0x0003B52F",
+        "firstInput": 1629,
+        "dying": 1784,
+        "dead": 1835,
+        "sound": {
+          "n": 1783,
+          "frames": 43903,
+          "endedAt": 1808,
+          "naturalEnd": true
+        }
+      },
+      {
+        "ref": "0x0003B52E",
+        "firstInput": 2796,
+        "dying": 4463,
+        "dead": 4521,
+        "sound": {
+          "n": 4462,
+          "frames": 50127,
+          "endedAt": 4490,
+          "naturalEnd": true
+        }
+      },
+      {
+        "ref": "0x0003B541",
+        "firstInput": 1461,
+        "dying": 1966,
+        "dead": 2048,
+        "sound": {
+          "n": 1965,
+          "frames": 43903,
+          "endedAt": 2002,
+          "naturalEnd": true
+        }
+      }
+    ],
+    "killDelta": 4,
+    "attacks": 56,
+    "casts": 9,
+    "castPolls": 27,
+    "spellSounds": [
+      {
+        "n": 759,
+        "frames": 142450,
+        "mutedAtStart": true,
+        "firstNonMuted": null,
+        "endedAt": 827,
+        "naturalEnd": true
+      },
+      {
+        "n": 834,
+        "frames": 142450,
+        "endedAt": 900,
+        "naturalEnd": true
+      },
+      {
+        "n": 1461,
+        "frames": 142450,
+        "endedAt": 1547,
+        "naturalEnd": true
+      },
+      {
+        "n": 2796,
+        "frames": 142450,
+        "endedAt": 2873,
+        "naturalEnd": true
+      },
+      {
+        "n": 2880,
+        "frames": 142450,
+        "guestStop": 2933,
+        "remainingFrames": 40525,
+        "naturalEnd": false
+      },
+      {
+        "n": 2964,
+        "frames": 142450,
+        "guestStop": 3012,
+        "remainingFrames": 62388,
+        "naturalEnd": false
+      },
+      {
+        "n": 3063,
+        "frames": 142450,
+        "pausedAt": 3087,
+        "resumedAt": 3162,
+        "resumeOffset": 41482,
+        "endedAt": 3231,
+        "naturalEnd": true
+      }
+    ],
+    "tutorials": [
+      {
+        "stage": 36,
+        "opened": 112,
+        "clicked": 132,
+        "closed": 157
+      },
+      {
+        "stage": 73,
+        "opened": 3087,
+        "clicked": 3147,
+        "closed": 3162
+      },
+      {
+        "stage": 72,
+        "opened": 3514,
+        "clicked": 3574,
+        "closed": 3594
+      }
+    ]
+  },
+  "remaining": [
+    194,
+    195,
+    196,
+    199
+  ]
+}

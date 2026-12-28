@@ -10,7 +10,7 @@ export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak
   if (sneak && !cavern) throw Error('missing live cavern entry');
   if (detour && (!sneak?.tripwire || !trapState)) throw Error('missing live tripwire');
   if (camp && (!detour?.record?.chest?.samples || !chestState)) throw Error('missing live chest');
-  if (ambush && camp?.duration!==8700) throw Error('missing live Subterrane route');
+  if (ambush && ![8700,12000].includes(camp?.duration)) throw Error('missing live Subterrane route');
   const legs=[],record={},completed={};
   function add(name,options,ready) {
     const driver=route(undefined,{passage:true,progress,...options});
@@ -52,7 +52,7 @@ export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak
   });
   if (camp) add('camp',{restoreDungeon:true,fromCavern:true,fromTripwire:true,liveCell:true,detour:camp,chestState},()=>{
     const {samples,save}=camp.record;
-    if (save || samples?.length!==3 || !samples.every((s,i)=>s.n===8600+50*i && s.id===0x22288 &&
+    if (save || samples?.length!==3 || !samples.every((s,i)=>s.n===camp.duration-100+50*i && s.id===0x22288 &&
         s.back===0x2485c && s.cg===30 && s.mq===82 && s.menus.includes(1004) &&
         !s.menus.includes(1007) && s.items.at(-1)?.id===0x9310 && s.items.at(-1).count===1))
       throw Error('incomplete live Subterrane arrival');

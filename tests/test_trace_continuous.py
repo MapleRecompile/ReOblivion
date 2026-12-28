@@ -156,7 +156,8 @@ class LivePassage(unittest.TestCase):
         for prior,leg,expected,n,mq in [('magic','cavern',4200,4500,52),('magic','cavern',4200,4500,72),
                                         ('cavern','sneak',4500,1100,76),('cavern','sneak',4500,4500,76),
                                         ('sneak','fire',4500,2250,82),('fire','camp',2250,8700,82),
-                                        ('camp','ambush',8700,6150,82)]:
+                                        ('camp','ambush',8700,6150,82),('fire','camp',2250,12000,82),
+                                        ('camp','ambush',12000,6150,82)]:
             earlier=dict(base,n=expected,ms=1234,mq=mq)
             later=dict(base,n=0,ms=1240,mq=mq)
             cp=dict(start=0,resumed=False,polls=0,frames=[later,dict(n=n)])
@@ -231,6 +232,11 @@ class LivePassage(unittest.TestCase):
         leg=dict(samples=rows,travel=[final])
         travel=dict(hud=8231,finalPosition=[1,2,3])
         self.assertEqual(camp_arrival(leg,travel,items),rows[-1])
+        extended=dict(leg,liveEnd=12000,samples=[dict(r,n=r['n']+3300) for r in rows])
+        self.assertEqual(camp_arrival(extended,dict(travel,hud=10672),items)['n'],12000)
+        for end in (8700,12100):
+            with self.assertRaises(ValueError):
+                camp_arrival(dict(extended,liveEnd=end),travel,items)
         for k,v in [('id',0x380bd),('back',0),('kills',17),('menus',[1004,1007]),('n',8600),
                     ('items',items+[dict(id=0x9310,count=3)]),('items',rows[0]['items'][1:]),
                     ('player',[3,2,3]),('stages',[76])]:

@@ -56,6 +56,9 @@ def check_return(recovery,path):
 def movement(leg,path,*,subterrane=False):
     keys,steps,trail=leg['keys'],leg['reached'],leg['trail']
     end=leg.get('down',0) if subterrane else 6150
+    last_frame=leg.get('liveEnd',8700) if subterrane else 6200
+    require(last_frame in (8700,12000) if subterrane else 'liveEnd' not in leg,
+            'invalid camp duration')
     require(keys and len(keys)%2==0 and 100<=keys[0][0]<keys[-1][0]<=end and
             all(down is (i%2==0) for i,(_,down) in enumerate(keys)) and
             all(a[0]<b[0] for a,b in zip(keys,keys[1:])) and
@@ -65,7 +68,7 @@ def movement(leg,path,*,subterrane=False):
             all(s['node']==node and 100<=s['n']<=end and
                 math.hypot(s['x']-x,s['y']-y)<54 and abs(s['z']-z)<80
                 for s,(node,x,y,z) in zip(steps,path[1:])) and
-            [r['n'] for r in trail]==list(range(100,8701 if subterrane else 6201,10)) and
+            [r['n'] for r in trail]==list(range(100,last_frame+1,10)) and
             (subterrane or all(math.dist([r[k] for k in ('x','y','z')],path[-1][1:])<95 for r in trail[-5:])),
             'incomplete camp route')
     last=leg['door'] if subterrane else trail[-1]

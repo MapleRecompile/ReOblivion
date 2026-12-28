@@ -29,6 +29,10 @@ function fixture(returnPath) {
   const events=[],rt={guest,view:{getUint32:read,getFloat32:read,getUint16:read},receiveInput:e=>events.push(e)};
   const path=Array.from({length:39},(_,i)=>[i===38?199:79+i,0,i*100,0]);
   const walk=campWalk(path,true,false,false,true,returnPath);
+  assert.equal(walk.duration,12000);
+  assert.equal(walk.record.liveEnd,walk.duration);
+  assert.equal(campWalk(path,true).duration,8700);
+  assert.equal(campWalk(path,true,true).duration,8850);
   const state={x:0,y:0,z:0,yaw:0,pitch:0.1,cg:30,mq:82,main,menus:[1004],cursor:[320,298]};
   return {state,events,stage,fields,cell,actor,manager,record:walk.record,step:n=>walk.present(rt,n,state)};
 }

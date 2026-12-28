@@ -100,9 +100,9 @@ def handoff(b):
     if 'fire' in chain:
         end+=cell_transition(chain,'sneak','fire',4500,(1050,2100,2250),(82,))
     if 'camp' in chain:
-        end+=cell_transition(chain,'fire','camp',2250,(6200,8700),(82,))
+        end+=cell_transition(chain,'fire','camp',2250,(6200,8700,12000),(82,))
     if 'ambush' in chain:
-        end+=cell_transition(chain,'camp','ambush',8700,(3300,3900,6150),(82,))
+        end+=cell_transition(chain,'camp','ambush',b['camp'].get('liveEnd',8700),(3300,3900,6150),(82,))
     require(b['sceneSwaps']==end and
             all(row['frame']==i for i,row in enumerate(b['player'],86)) and
             b['player'][-1]['frame']==b['sceneSwaps'],'missing continuous player frames')
@@ -329,7 +329,8 @@ def live_fire(b,report,path,destination):
 def camp_arrival(leg,travel,items):
     final=leg['travel'][-1]
     rows=leg.get('samples',[])
-    require([r['n'] for r in rows]==[8600,8650,8700] and travel['hud']<=8600,
+    end=leg.get('liveEnd',8700)
+    require(end in (8700,12000) and [r['n'] for r in rows]==[end-100,end-50,end] and travel['hud']<=end-100,
             'missing live Subterrane arrival samples')
     for row in rows:
         require(number(row['id'])==0x22288 and number(row['back'])==0x2485c and
@@ -354,7 +355,7 @@ def live_camp(b,report,path,subterrane,recovery):
     first=leg['changes'][0]
     require(previous['chest']['count']==3 and all(r['chest']==previous['chest'] for r in passage['samples']) and
             all(first[k]==state[k] for k in ('kills','cg','mq','stages')) and
-            passage['frames'][-1]['n']==(8700 if subterrane else 6200) and
+            passage['frames'][-1]['n']==(leg.get('liveEnd',8700) if subterrane else 6200) and
             ('travel' in leg)==subterrane and 'save' not in leg and 'heal' in leg,
             'unexpected camp entry, duration or save')
     segment=dict(b,passage=passage,playerResult={'gate':gate})
