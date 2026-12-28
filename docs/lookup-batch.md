@@ -91,3 +91,22 @@ node tools/perf/engine_reuse.mjs "$base" build/fps-vlook/candidate --stream
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.virtual_lookup_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --output build/lookup-switch.json --build build/fps-vctrl/candidate
 ```
+
+### 独立版 1080p 计时
+
+[独立计时](../reports/tes4-1.0.228-cb6aa2fb/player-time-1920x1080-e498f94dc7f1-local.json)使用 HeadlessChrome 159、同一个本地 1.0.228 室外存档、e498f94dc7f1 和标量辅助模块，关闭开关、计数导出和 CPU 采样。下表保留检查点后的第一个间隔。
+
+| 区间 | 间隔数 | FPS | P95 / P99 ms | 最慢 1% FPS | 最差 10 秒 FPS | 最长 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| 前 30 秒 | 801 | 26.66 | 46.3 / 62.5 | 13.06 | 25.2 | 113.3 |
+| 后 30 秒 | 816 | 27.19 | 40.3 / 49.3 | 15.10 | 26.9 | 92.1 |
+
+全程 26.93 FPS，平均 37.14 ms，1,617 个间隔全部超过 16.67 ms。37 次超过 50 ms，其中 19 次扣除显式等待及主动让出后仍超过 50 ms。最长的第 11 个间隔只有 0.2 ms 主动让出，没有显式等待。均摊等待和让出为 0.215 和 0.252 ms，扣除后仍比预算多 20.00 ms，包含抢占与验收开销。收到 10,813,440 字节本机页数据，音乐 63 包、欠载 0 次。未验证听感与外网传输。
+
+[虚调用版上一次独立启动](dynamic-edges.md#1080p-独立试玩计时)为 27.93 FPS。两次独立测试的读取量、长帧和运行环境不同，不能据此判定查表影响了多少帧率。双序对照显示小幅组差改善，独立启动未复现整段加速，继续作为可选参数。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.player_cpu --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --output build/lookup-time.json --lookup --timing --build build/fps-vlook/candidate
+.venv/bin/python -m tools.perf.frame_budget build/lookup-time.json
+```
