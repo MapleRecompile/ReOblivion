@@ -19,3 +19,15 @@ emsdk 7.0.5 下，仅设置函数属性 target("tail-call") 的小样会警告�
 单测用临时双区小样核验两条链接后的 return_call，在 Node 中执行 1,000,001 次循环转移，并检查预算耗尽、故障和 EIP 偏离时的回退。单测没有覆盖游戏中的所有访存与异常。单入口和配对入口仍需分别做实际差分及独立实绘验证。本工具不更换试玩构建。
 
 实际配对构建 `2365713f4963cfe6429162c71071e04162e58a15dfe897d17db9959438e5014d` 的链接检查通过。24 个试验区均有直接尾调用，合计 32 条 return_call。此结果验证编译产物，尚不能说明游戏运行时各边的命中率或耗时。
+
+## 真实模块的逐边差分
+
+```sh
+set -eo pipefail
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate build/fps-tail/pair
+.venv/bin/python -m tools.perf.tail_entries | node tools/perf/tail_entries.mjs build/fps-stack-single/candidate build/fps-tail/pair
+```
+
+配对版通过 71,944 项[独立热区入口检查](stack-arena.md)，71,646 项预算耗尽、270 项相同陷阱、28 项其他相同退出。这个单步检查只会走到判断尾调用之前，另做[逐边验证](../tools/perf/tail_entries.mjs)。在同样八种内存和寄存器组合下，每条边先用一块预算核对精确出口，再用两块预算核对目标确实退役。执行前按[选址与函数摘要](../tools/perf/tail_entries.py)单独核对三处重复指令 532438、716f30、717040，均在块内将 ECX 设为 9 后执行一次 REP MOVSD。其余块来自已排除可变重复指令的清单。
+
+32 条边共 512 组输入，256 次两块执行均走到各自目标，零陷阱。核对停止状态、当前和上个 PC、完整 CPU、12 KiB 测试区和零页与前置 64 字节改动。未核对整个客体地址空间。
