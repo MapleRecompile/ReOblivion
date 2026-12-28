@@ -1,0 +1,382 @@
+{
+  "mode": "Node, New Game without Continue, simulated display, 1.0.228",
+  "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+  "prisonStages": [
+    {
+      "n": 72,
+      "cg": 6,
+      "mq": 10
+    },
+    {
+      "n": 979,
+      "cg": 9,
+      "mq": 10
+    },
+    {
+      "n": 1157,
+      "cg": 10,
+      "mq": 10
+    },
+    {
+      "n": 1405,
+      "cg": 12,
+      "mq": 10
+    },
+    {
+      "n": 1563,
+      "cg": 13,
+      "mq": 10
+    },
+    {
+      "n": 1625,
+      "cg": 14,
+      "mq": 10
+    },
+    {
+      "n": 1693,
+      "cg": 15,
+      "mq": 10
+    },
+    {
+      "n": 1754,
+      "cg": 16,
+      "mq": 10
+    },
+    {
+      "n": 1798,
+      "cg": 17,
+      "mq": 10
+    },
+    {
+      "n": 3014,
+      "cg": 18,
+      "mq": 10
+    },
+    {
+      "n": 3064,
+      "cg": 19,
+      "mq": 10
+    },
+    {
+      "n": 3452,
+      "cg": 20,
+      "mq": 10
+    }
+  ],
+  "dialogue": [
+    {
+      "click": 2164,
+      "response": 2167,
+      "until": 2579,
+      "clips": [
+        {
+          "n": 2174,
+          "frames": "0x26400",
+          "offset": 0,
+          "peak": 29796
+        },
+        {
+          "n": 2287,
+          "frames": "0x2c700",
+          "offset": 0,
+          "peak": 32186
+        },
+        {
+          "n": 2411,
+          "frames": "0x35280",
+          "offset": 0,
+          "peak": 32082
+        }
+      ]
+    },
+    {
+      "click": 2589,
+      "response": 2592,
+      "until": 2813,
+      "clips": [
+        {
+          "n": 2598,
+          "frames": "0x57300",
+          "offset": 0,
+          "peak": 31841
+        },
+        {
+          "n": 2776,
+          "frames": "0x3a800",
+          "offset": 0,
+          "peak": 32496,
+          "restoredFrames": 37444,
+          "positionOrigin": {
+            "method": "SetCurrentPosition",
+            "returnVA": "0x6962ae"
+          }
+        }
+      ]
+    },
+    {
+      "click": 2823,
+      "response": 2826,
+      "until": 2905,
+      "clips": [
+        {
+          "n": 2826,
+          "frames": "0x2a300",
+          "offset": 0,
+          "peak": 32109,
+          "restoredFrames": 19096,
+          "positionOrigin": {
+            "method": "SetCurrentPosition",
+            "returnVA": "0x6962ae"
+          }
+        },
+        {
+          "n": 2850,
+          "frames": "0x23b80",
+          "offset": 0,
+          "peak": 27370,
+          "restoredFrames": 16016,
+          "positionOrigin": {
+            "method": "SetCurrentPosition",
+            "returnVA": "0x6962ae"
+          }
+        },
+        {
+          "n": 2872,
+          "frames": "0x2a300",
+          "offset": 0,
+          "peak": 26964,
+          "restoredFrames": 23012,
+          "positionOrigin": {
+            "method": "SetCurrentPosition",
+            "returnVA": "0x6962ae"
+          }
+        }
+      ]
+    },
+    {
+      "click": 2915,
+      "response": 2918,
+      "until": 3008,
+      "clips": [
+        {
+          "n": 2918,
+          "frames": "0x4bf00",
+          "offset": 0,
+          "peak": 30772,
+          "restoredFrames": 14960,
+          "positionOrigin": {
+            "method": "SetCurrentPosition",
+            "returnVA": "0x6962ae"
+          }
+        }
+      ]
+    }
+  ],
+  "controlsAt": 116,
+  "quickBytes": 642714,
+  "revisions": [
+    2,
+    1
+  ],
+  "pitOrigin": 4317,
+  "pitPhase": {
+    "sceneSwaps": 7467,
+    "stages": [
+      {
+        "n": 0,
+        "cg": 20,
+        "mq": 10
+      },
+      {
+        "n": 540,
+        "cg": 22,
+        "mq": 10
+      },
+      {
+        "n": 587,
+        "cg": 23,
+        "mq": 10
+      },
+      {
+        "n": 637,
+        "cg": 24,
+        "mq": 10
+      },
+      {
+        "n": 816,
+        "cg": 26,
+        "mq": 10
+      },
+      {
+        "n": 857,
+        "cg": 27,
+        "mq": 10
+      },
+      {
+        "n": 948,
+        "cg": 28,
+        "mq": 10
+      },
+      {
+        "n": 1004,
+        "cg": 29,
+        "mq": 10
+      },
+      {
+        "n": 1128,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1134,
+        "cg": 29,
+        "mq": 28
+      },
+      {
+        "n": 1470,
+        "cg": 30,
+        "mq": 28
+      }
+    ],
+    "sampledFrames": 3150,
+    "sampleMs": 248768.33,
+    "playsSinceCheckpoint": 708,
+    "musicPackets": 229,
+    "nonSilentPlays": 671,
+    "oneShotsSinceAmbush": 516,
+    "lastGuardPositions": [
+      [
+        -239,
+        3316,
+        -822
+      ],
+      null,
+      null,
+      null
+    ]
+  },
+  "pit": {
+    "turn": 950,
+    "polls": 141,
+    "releasedAt": 1022,
+    "waypoints": 4,
+    "ratMovement": [
+      1283,
+      640
+    ],
+    "mainStages": [
+      {
+        "n": 1128,
+        "cg": 29,
+        "mq": 24
+      },
+      {
+        "n": 1134,
+        "cg": 29,
+        "mq": 28
+      }
+    ],
+    "warningReadAt": 982,
+    "landing": [
+      19.0,
+      3097.34,
+      -834.12
+    ],
+    "nearestBaurus": 446.74,
+    "stage29": 1004,
+    "voice": {
+      "n": 983,
+      "frames": 130176,
+      "offset": 0,
+      "active": 114818,
+      "peak": 23472,
+      "endedAt": 999,
+      "remainingFrames": 0
+    }
+  },
+  "combat": {
+    "opened": 1134,
+    "button": 1,
+    "closed": 1164,
+    "readyInput": 1172,
+    "attackInputs": [
+      1272,
+      1293,
+      1311,
+      1329,
+      1368,
+      1386
+    ],
+    "nearestRat": 25.92,
+    "nextNotification": 1483
+  },
+  "loot": {
+    "deathsAt": 1396,
+    "stage15": 1483,
+    "deadCountDelta": 2,
+    "playerKillDelta": 2,
+    "stages": [
+      5,
+      10,
+      15,
+      24,
+      28
+    ],
+    "opened": 1483,
+    "closed": 1516,
+    "button": 1,
+    "activate": 1596,
+    "target": "0x00032A15",
+    "container": 1597
+  },
+  "gear": {
+    "form": "0x00047ABF",
+    "takeInput": 1617,
+    "transferred": 1632,
+    "journal": 1707,
+    "equipInput": 1759,
+    "equipped": 1763,
+    "returnedToHUD": 1790,
+    "playerCount": 1,
+    "stages": [
+      5,
+      10,
+      15,
+      18,
+      20,
+      22,
+      24,
+      28
+    ]
+  },
+  "gearAudio": {
+    "takeAll": {
+      "n": 1620,
+      "frames": 43705,
+      "active": 42911,
+      "peak": 30512,
+      "offset": 0,
+      "endedAt": 1642,
+      "remainingFrames": 0
+    },
+    "bladeUp": {
+      "n": 1762,
+      "frames": 21377,
+      "active": 20802,
+      "peak": 32768,
+      "offset": 0,
+      "endedAt": 1787,
+      "remainingFrames": 0
+    }
+  },
+  "logicalDemand": {
+    "pageBytes": 65536,
+    "processPages": 3154,
+    "samplePages": 282,
+    "peakPages": 21,
+    "peakAt": 1006,
+    "peak60Pages": 48,
+    "peak60Start": 624,
+    "zeroDemandIntervals": 3005
+  }
+}
