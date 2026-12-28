@@ -95,6 +95,19 @@ class Soak(unittest.TestCase):
         sample['paired']['pattern']='BAABABBA'
         self.assertEqual(pair_summary([{},sample])['medianSavedMs'],-3)
 
+    def test_pair_residual_removes_only_waits_and_yields_in_balanced_groups(self):
+        from tools.accept_exterior import pair_summary
+        for pattern in ('ABBABAAB','BAABABBA'):
+            rows=[[200000,1,1,190000,0]]*32
+            rows+=[[42000,5,3,5000,2000] if c=='A' else [39000,5,3,1000,2000] for c in pattern]
+            rows+=[[45000,1,1,0,0]]*8+[[90000,1,1,0,80000]]
+            sample=dict(paired=dict(pattern=pattern,rows=rows),
+                        waitMs=sum(r[3] for r in rows)/1000,yieldMs=sum(r[4] for r in rows)/1000,
+                        timing=dict(intervals=len(rows),ms=sum(r[0] for r in rows)/1000))
+            out=pair_summary([{},sample])
+            self.assertEqual(out['medianSavedMs'],1.5)
+            self.assertEqual(out['residual'],dict(medianAMinusBMs=-.5,aFaster=1,bFaster=0))
+
     def test_pair_tail_metrics_use_each_sides_slowest_intervals(self):
         from tools.accept_exterior import pair_summary
         for pattern in ('ABBABAAB','BAABABBA'):

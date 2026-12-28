@@ -233,6 +233,7 @@ def pair_summary(samples):
     check_pairs(samples)
     frames={'A':[],'B':[]}
     deltas=[]
+    residuals=[]
     for sample in samples[1:]:
         pattern=sample['paired']['pattern']
         rows=sample['paired']['rows']
@@ -241,11 +242,16 @@ def pair_summary(samples):
         for start in range(32,len(rows)-7,8):
             block=rows[start:start+8]
             timings={}
+            residual={}
             for kernel in frames:
                 selected=[row for name,row in zip(pattern,block) if name==kernel]
                 frames[kernel].extend(selected)
                 timings[kernel]=mean(row[0] for row in selected)
+                # Keep raw frame times primary. Removing explicit waits and
+                # yields does not account for preemption or measure CPU time.
+                residual[kernel]=mean(r[0]-r[3]-r[4] for r in selected)
             deltas.append((timings['A']-timings['B'])/1000)
+            residuals.append((residual['A']-residual['B'])/1000)
     def stats(rows):
         times=sorted(row[0] for row in rows)
         # Use the same nearest-rank and slowest-one-percent definitions as
@@ -259,6 +265,8 @@ def pair_summary(samples):
                     entries=sum(r[1] for r in rows),draws=sum(r[2] for r in rows),
                     waitMs=sum(r[3] for r in rows)/1000,yieldMs=sum(r[4] for r in rows)/1000)
     return dict(groups=len(deltas),bFaster=sum(d>0 for d in deltas),medianSavedMs=median(deltas),
+                residual=dict(medianAMinusBMs=median(residuals),aFaster=sum(d<0 for d in residuals),
+                              bFaster=sum(d>0 for d in residuals)),
                 **{name:stats(rows) for name,rows in frames.items()})
 
 
