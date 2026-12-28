@@ -31,6 +31,21 @@ function move(list,key,offset) {
   [list[from],list[to]]=[list[to],list[from]];
 }
 
+// previewPlugins reports the complete traversal path. A plugin filename
+// cannot contain '>', so the final component identifies the missing master.
+export function explainModError(error,packages) {
+  const message=error.message??String(error);
+  if (message.startsWith('dependency cycle ')) return '插件依赖成环 · '+message.slice('dependency cycle '.length);
+  if (!message.startsWith('missing or disabled ')) return message;
+  const chain=message.slice('missing or disabled '.length).split(' -> ');
+  const key=chain.at(-1).toLowerCase();
+  const candidates=packages.filter(p=>p.report.ready && p.report.plugins.some(name=>name.toLowerCase()===key));
+  const prefix='缺少已启用的依赖 · '+chain.join(' → ')+'。';
+  if (candidates.some(p=>p.enabled)) return prefix+'请在插件栏勾选 '+key+'。';
+  if (!candidates.length) return prefix+'请添加包含 '+key+' 的目录。';
+  return prefix+'可启用的资源包 · '+candidates.map(p=>p.title).join('、')+'。';
+}
+
 // Only snapshots whose preview succeeded may leave the configuration screen.
 export function modSession({base,createHash}) {
   const packages=new Map(),disabled=new Set();

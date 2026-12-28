@@ -1,4 +1,4 @@
-import {modSession} from './launch.mjs';
+import {explainModError,modSession} from './launch.mjs';
 
 const size=n=>n<1024?n+' B':n<1048576?Math.ceil(n/1024)+' KiB':(n/1048576).toFixed(1)+' MiB';
 const reasons=new Map([
@@ -177,7 +177,7 @@ export function attachModManager(root,{base,createHash,onLaunch}) {
       start.disabled=false;
     } catch (e) {
       if (controller.signal.aborted) message('已取消预检。');
-      else message('预检失败 · '+e.message,true);
+      else message('预检失败 · '+explainModError(e,session.packages),true);
     } finally {
       controls.disabled=false;
       cancel.hidden=true;

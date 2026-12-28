@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {testPlugin} from '../host/test_plugin.mjs';
-import {modSession,resolveModLaunch} from '../../web/mods/launch.mjs';
+import {explainModError,modSession,resolveModLaunch} from '../../web/mods/launch.mjs';
 
 const options={createHash:()=>createHash('sha256')};
 const bytes=Buffer.from(testPlugin().bytes.subarray(0,38));
@@ -75,4 +75,32 @@ test('no blocked files in a worker launch, reject a substituted File and invalid
   await assert.rejects(resolveModLaunch(base,unsafe,options),/blocked/);
   ui.setPackage(pkg.id,false);
   assert.throws(()=>ui.launch(),/preview/);
+});
+
+test('missing master hints distinguish absent, blocked, disabled package and disabled plugin',async()=>{
+  const ui=modSession({base,...options});
+  const child=Buffer.from(testPlugin().bytes);
+  child.write('Required.esp',44);
+  const mod=ui.add([entry('Overlay','Addon.esp',child)]);
+  ui.setPackage(mod.id,true);
+  async function expectHint(pattern) {
+    await assert.rejects(ui.preview(),e=>{
+      const text=explainModError(e,ui.packages);
+      assert.match(text,/addon\.esp → required\.esp/);
+      assert.match(text,pattern);
+      return true;
+    });
+    assert.throws(()=>ui.launch(),/preview/);
+  }
+  await expectHint(/请添加/);
+  ui.add([entry('Unsafe','Required.esp'),entry('Unsafe','Install.exe')]);
+  await expectHint(/请添加/);
+  const pack=ui.add([entry('Library','REQUIRED.esp')]);
+  await expectHint(/可启用的资源包 · Library。$/);
+  ui.setPackage(pack.id,true);
+  ui.setPlugin('required.esp',false);
+  await expectHint(/请在插件栏勾选/);
+  ui.setPlugin('required.esp',true);
+  const result=await ui.preview();
+  assert.deepEqual(result.lock.ordered.map(p=>p.name),['Oblivion.esm','REQUIRED.esp','Addon.esp']);
 });
