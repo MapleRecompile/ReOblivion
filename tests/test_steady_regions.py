@@ -1,12 +1,14 @@
 """Selection uses earlier edge counts only, with the existing region budget."""
+from copy import deepcopy
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from tools.build_client import sha
 
-from tools.perf.steady_regions import analyze, plan
+from tools.perf.steady_regions import analyze, expand, plan
 
 
 class SteadyRegions(unittest.TestCase):
@@ -46,6 +48,30 @@ class SteadyRegions(unittest.TestCase):
         self.assertLessEqual(chosen['buckets'],255)
         self.assertLessEqual(chosen['extraHeldOut'],report['coverage']['missing'][1])
         self.assertEqual(sum(sum(x) for x in report['coverage'].values()),report['samples'])
+
+    def test_successor_map_requires_identical_region_translation(self):
+        with TemporaryDirectory() as tmp:
+            source=Path(tmp)/'source'
+            source.mkdir()
+            output=source.parent/'out'
+            (source/'source-map.json').write_text('{}')
+            (source/'driver.cpp').write_text('router')
+            (source/'regions.cpp').write_text('reviewed')
+            manifest=dict(walkPrefix=True,regionIndex='u8-driver',files={'source-map.json':'new'},
+                          sceneRegions=['0x00401000'],generator={})
+            selection=dict(added=['0x00401001'],verifiedRegionSources={'new':sha(source/'regions.cpp')})
+            report=dict(sourceMap='old',selection=selection)
+            with patch('tools.perf.steady_regions.snapshot',side_effect=lambda _:deepcopy(manifest)), \
+                 patch('tools.perf.steady_regions.region_router',return_value='router'), \
+                 patch('tools.perf.steady_regions.region_source',return_value='changed') as render:
+                with self.assertRaisesRegex(ValueError,'wrong source'):
+                    expand(source,dict(sourceMap='other',selection={}),output)
+                with self.assertRaisesRegex(ValueError,'changed region'):
+                    expand(source,report,output)
+                self.assertFalse(output.exists())
+                render.return_value='reviewed'
+                expand(source,report,output)
+                self.assertEqual((output/'regions.cpp').read_text(),'reviewed')
 
     def test_original_distinct_count_survives_selection(self):
         with TemporaryDirectory() as tmp:

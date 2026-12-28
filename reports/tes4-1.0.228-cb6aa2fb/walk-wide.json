@@ -250,6 +250,9 @@
     "other": 247018
   },
   "selection": {
+    "verifiedRegionSources": {
+      "307146f7924c0fbf3989e1d3cc0ec491725b5fca15b389f52562fd04c3522458": "1c3103e40681bef1b45035019e666c5ddbe135692898b5f3217134e39a10d774"
+    },
     "cap": 723,
     "minimum": 5,
     "buckets": 723,

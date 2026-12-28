@@ -250,6 +250,9 @@
     "other": 243865
   },
   "selection": {
+    "verifiedRegionSources": {
+      "307146f7924c0fbf3989e1d3cc0ec491725b5fca15b389f52562fd04c3522458": "2e0431dcc6944fec168db92e69f9e258871fc6622bef2dfa88b3f4eb4992e04e"
+    },
     "cap": 255,
     "minimum": 20,
     "buckets": 255,

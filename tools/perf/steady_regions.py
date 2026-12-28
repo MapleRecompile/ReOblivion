@@ -91,8 +91,14 @@ def expand(source,report,output):
         require(manifest['files']['driver.cpp']==report['driver'] and 'regionOwners' not in manifest,
                 'wrong cluster baseline')
     expected='u16-driver' if owners else 'u8-driver'
-    require(manifest.get('walkPrefix') and manifest['regionIndex']==expected and
-            manifest['files']['source-map.json']==report['sourceMap'],'wrong source snapshot')
+    source_map=manifest['files']['source-map.json']
+    pinned=None
+    if source_map!=report['sourceMap']:
+        # A reviewed AOT addition can leave every selected function unchanged.
+        # Pin both the new map and the exact regenerated C++ for that selection.
+        pinned=report.get('selection',{}).get('verifiedRegionSources',{}).get(source_map)
+        require(not owners and bool(pinned),'wrong source snapshot')
+    require(manifest.get('walkPrefix') and manifest['regionIndex']==expected,'wrong source snapshot')
     old=tuple(int(pc,16) for pc in manifest['sceneRegions'])
     added=report['added'] if owners else report['selection']['added']
     extra=tuple(int(pc,16) for pc in added)
@@ -128,6 +134,7 @@ def expand(source,report,output):
         manifest['sceneRegions']=[f'0x{pc:08X}' for pc in new]
         for name in ('driver.cpp','regions.cpp'):
             manifest['files'][name]=sha(dest/name)
+        require(not pinned or pinned==manifest['files']['regions.cpp'],'changed region translation')
         manifest['generator']['tools/perf/steady_regions.py']=sha(Path(__file__))
         (dest/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
         snapshot(dest)
