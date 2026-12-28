@@ -27,6 +27,8 @@ SIDECAR='e3b3d82ec38f5f4a03d183c5237bad0bb7c29ffb36ce1cc2773cb5ef64f7c0f3'
 
 
 def add_modes(parser):
+    parser.add_argument('--continuous',action='store_true',
+                        help='try Wasm scalar batches even during low-hit windows (implies --sidecar)')
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--virtual',action='store_true',help='select 59 guarded virtual calls instead of 70 direct calls')
     mode.add_argument('--lookup',action='store_true',help='guard whole lookup passes before the virtual calls')
@@ -37,20 +39,28 @@ def engine_hash(virtual,lookup):
     return LOOKUP if lookup else VIRTUAL if virtual else COMPACT
 
 
-def private_scripts(session):
+def continuous_runtime(code):
+    marker='sidecarActive:!!candidate,'
+    require(code.count(marker)==1,'unknown sidecar activation')
+    return code.replace(marker,marker+'continuousBatch:!!candidate,')
+
+
+def private_scripts(session,continuous=False):
     from tools.perf.scalar_sidecar import prepare
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
         binary=prepare(host)
         require(sha256(binary).hexdigest()==SIDECAR,'unverified scalar sidecar')
         scripts={name:(host/'web/host'/(name+'.mjs')).read_text() for name in ('runtime','startup','locals')}
+    if continuous:
+        scripts['runtime']=continuous_runtime(scripts['runtime'])
     data=json.dumps(scripts).encode()
     (session/'scalar-scripts.json').write_bytes(data)
     return session.name+':'+sha256(data).hexdigest()
 
 
 @contextmanager
-def player_env(build=None,sidecar=False,*,virtual=False,lookup=False):
+def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,continuous=False):
     digest=engine_hash(virtual,lookup)
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
@@ -70,9 +80,9 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False):
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
         env.pop('REOBLIVION_PLAY_SIDECAR',None)
-        if sidecar:
+        if sidecar or continuous:
             try:
-                env['REOBLIVION_PLAY_SIDECAR']=private_scripts(Path(folder))
+                env['REOBLIVION_PLAY_SIDECAR']=private_scripts(Path(folder),continuous)
             except (OSError,ValueError,subprocess.CalledProcessError) as error:
                 print(f'Scalar sidecar unavailable, keeping JS batches ({error})',file=sys.stderr,flush=True)
         yield env
@@ -90,7 +100,8 @@ def main():
     cmd=['node','tools/play.mjs',str(args.port)]
     if args.budget:
         cmd.append(args.budget)
-    with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup) as env:
+    with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,
+                    continuous=args.continuous) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 

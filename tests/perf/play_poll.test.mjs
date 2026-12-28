@@ -42,3 +42,34 @@ test('a sparse 2048-turn window cools down for seven complete windows',()=>{
   const broken=batchPoll({pollBatch(limit,budget,p){p.count=limit+1;}});
   assert.throws(()=>broken.next(0),/boundary/);
 });
+
+test('continuous mode needs the active sidecar and still stops at events and yield boundaries',()=>{
+  for(const sidecarActive of [false,true]){
+    let turn=0,singles=0;
+    const events=new Map([[2051,'io'],[3921,'Present'],[4096,'wait']]);
+    const batch=batchPoll({sidecarActive,continuousBatch:true,
+      poll(){singles++;return events.get(turn++);},
+      pollBatch(limit,budget,p){
+        assert.equal(budget,65536);
+        const n=turn<=2048?1:32;
+        p.count=0;
+        while(p.count<Math.min(limit,n)){
+          p.count++;
+          const event=events.get(turn++);
+          if(event) return event;
+        }
+      }
+    });
+    const checks=[],hits=[];
+    for(let i=0;i<=4096;i++){
+      const event=batch.next(i);
+      i+=batch.count-1;
+      assert.equal(i+1,turn);
+      if(event) hits.push([i,event]);
+      if(!(i%2048)) checks.push(i);
+    }
+    assert.equal(singles,sidecarActive?0:2048);
+    assert.deepEqual(hits,[...events]);
+    assert.deepEqual(checks,[0,2048,4096]);
+  }
+});

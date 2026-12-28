@@ -101,3 +101,33 @@ key=01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
 两窗合计，A、B 各取 824 个间隔。客体入口分别为 55,747,232、55,782,092 次，绘制 690,137、690,097 次，平均耗时 35.238、34.512 ms。分别按平均耗时折算约 28.38、28.98 FPS。两侧都由交错的短片段构成，没有各自独立的连续一分钟测量。反序中 B 最慢的 1% 帧折算为 15.63 FPS，低于 A 的 17.11 FPS，最长耗时也从 74.9 增至 77.4 ms。两窗均降低平均耗时，对尾部卡顿的影响仍有波动。
 
 包含预热、读回与尾组的完整混合窗口有 1,720 个间隔，平均 28.64 FPS。全部超过 16.67 ms，13 次超过 50 ms，2 次超过 100 ms。音乐记录欠载 0 次，最少预留 2,669 ms，单次最长读取 49 ms。临时构建在退出后已清理。
+
+## 连续批处理与七窗口冷却
+
+[本地对照脚本](../tools/perf/cooldown_soak.py)和[1080p 报告](../reports/tes4-1.0.228-cb6aa2fb/cooldown-1920x1080-e498f94dc7f1-local.json)固定整段查表版 e498f94dc7f1、同一个辅助模块和直接 Wasm run。A 在 2,048 步内超过 1,024 次外层轮询时，接下来七个窗口逐次轮询。B 在冷却期间也允许批处理。两边在同一批窗口边界递减冷却计数，B 在冷却期内的批数不参与下一次触发判定。每帧末尾分别取 JS 已提交和辅助模块已完成的引用加减计数。两者均保留线程量子、停点、Present、I/O、输入及音乐检查。辅助模块和引擎的字节没有变化。
+
+每个 30 秒窗口移除前 32 个间隔和不足八帧的末组。下表的轮询次数是每帧返回外层的次数，引用次数仅计 InterlockedIncrement 和 InterlockedDecrement。
+
+| 顺序 | A、B 各自帧数 | 轮询 A / B | JS 引用 A / B | Wasm 引用 A / B | B 更快组数 | 组均值 A−B 中位 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 432 | 29,164 / 18,075 | 7,676 / 0 | 24,175 / 31,872 | 82 / 108 | 0.788 |
+| BAABABBA | 412 | 29,504 / 18,164 | 7,861 / 0 | 24,024 / 31,890 | 90 / 103 | 0.975 |
+
+A 在转向后第 3 帧平均仍有 9,144 / 9,522 次引用操作在 JS 完成，第 11 帧为 6,705 / 8,228 次。B 的入选帧均由辅助模块完成全部引用加减。每窗每种策略和偏移量仅有 8–11 个样本。调用仍须逐一执行，节省来自减少轮询与跨语言切换。不同帧的工作量有差异。
+
+| 顺序 | 均值 A / B ms | P95 A / B ms | P99 A / B ms | 最慢 1% A / B FPS | 扣等待及让出后组差中位 ms |
+|---|---:|---:|---:|---:|---:|
+| ABBABAAB | 33.81 / 33.08 | 37.7 / 38.0 | 41.4 / 44.3 | 21.51 / 17.64 | 0.913 |
+| BAABABBA | 35.00 / 33.88 | 41.3 / 40.0 | 54.3 / 52.8 | 15.29 / 15.49 | 0.925 |
+
+混合全程 1,756 个间隔为 29.25 FPS，均超过 16.67 ms，22 个超过 50 ms。最长的第 914 帧处于次窗开头 B 的预热阶段，208.6 ms 中没有显式等待，仅有 1.2 ms 主动让出。保留在全程统计中。音乐欠载 0 次。首窗慢帧变差，且低命中时每次未合并的尝试也有成本，保持显式选择。
+
+[试玩启动器](../tools/perf/play_compact.py)的 `--continuous` 自动请求 `--sidecar`。只有该会话中通过校验且成功激活的辅助模块才能关闭冷却。若启动器无法生成经校验的脚本则回退为自适应 JS，运行时不支持辅助模块时也保留原冷却。去掉 `--continuous` 并加 `--sidecar` 可恢复 A。独立版无需运行每帧的交叉对照与计数采集。
+
+```sh
+# 先按 docs/lookup-batch.md 构建 e498f94dc7f1 并准备独立测试存档
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.cooldown_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --output build/lookup-cooldown.json --build build/fps-vlook/candidate
+.venv/bin/python -m tools.perf.check_compact_sidecar --lookup --build build/fps-vlook/candidate --continuous
+.venv/bin/python -m tools.perf.player_cpu --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --output build/continuous-time.json --lookup --continuous --timing --build build/fps-vlook/candidate
+```

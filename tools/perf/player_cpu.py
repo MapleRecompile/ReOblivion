@@ -10,13 +10,13 @@ from unittest.mock import patch
 from tools.analyze.pe import require
 from tools.perf import quick_soak, scalar_sidecar, soak_cpu
 from tools.perf.chrome_cpu import capture
-from tools.perf.play_compact import SIDECAR, add_modes, engine_hash, player_env
+from tools.perf.play_compact import SIDECAR, add_modes, continuous_runtime, engine_hash, player_env
 from tools.perf.scalar_soak import SAVE
 
 SEED=quick_soak.seed
 
 
-def install(routes,host,*,profile=True):
+def install(routes,host,*,profile=True,continuous=False):
     def replace(path,before,after):
         mime,read=routes[path]
         text=read().decode()
@@ -26,6 +26,11 @@ def install(routes,host,*,profile=True):
     for name in ('runtime','startup','locals'):
         path='/web/host/'+name+'.mjs'
         routes[path]=(routes[path][0],(host/path[1:]).read_bytes)
+    if continuous:
+        path='/web/host/runtime.mjs'
+        mime,read=routes[path]
+        runtime=continuous_runtime(read().decode()).encode()
+        routes[path]=(mime,lambda:runtime)
     # The acceptance watcher is still needed to navigate Continue. At soak
     # time use the same direct function import as the interactive player.
     replace('/web/host/runtime.mjs','memory:w.memory,run:w.run,advance',
@@ -52,22 +57,23 @@ def counts(profiles):
     return [[k,*result[k]] for k in sorted(result)]
 
 
-def run(image,chrome,key,*,timing=False,build=None,virtual=False,lookup=False):
+def run(image,chrome,key,*,timing=False,build=None,virtual=False,lookup=False,continuous=False):
     with player_env(build,virtual=virtual,lookup=lookup) as env,TemporaryDirectory() as tmp:
         build=Path(env['REOBLIVION_PLAY_DISPATCH'])
         host=Path(tmp)
         require(hashlib.sha256(scalar_sidecar.prepare(host)).hexdigest()==SIDECAR,'unverified helper')
         expected=engine_hash(virtual,lookup)
-        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,profile=not timing)):
+        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,profile=not timing,continuous=continuous)):
             if timing:
                 result=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
                 require(result['reload']['wasmSha256']==expected,'wrong player')
                 result['sidecarSha256']=SIDECAR
+                result['continuousBatch']=continuous
                 return result
             data,profiles=capture(chrome,173,lambda launcher:
                 quick_soak.check(image,launcher,key,build,'1920x1080',60,True))
     report=soak_cpu.summarize(data,profiles,173)
-    report.update(zones=counts(profiles),sidecar=SIDECAR)
+    report.update(zones=counts(profiles),sidecar=SIDECAR,continuousBatch=continuous)
     require(report['wasm']==expected and all(sum(row[i+1] for row in report['zones'])==w['hits']['zone']
             for i,w in enumerate(report['windows'])),'unexpected player profile')
     return report
@@ -84,7 +90,7 @@ if __name__=='__main__':
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'expected new output path')
     result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,
-               timing=args.timing,build=args.build,virtual=args.virtual,lookup=args.lookup)
+               timing=args.timing,build=args.build,virtual=args.virtual,lookup=args.lookup,continuous=args.continuous)
     with args.output.open('x') as f:
         f.write(json.dumps(result,separators=(',',':'))+'\n')
     if args.timing:

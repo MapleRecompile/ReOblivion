@@ -17,7 +17,7 @@ from tools.analyze.pe import ROOT, require
 from tools.perf.play_compact import SIDECAR, add_modes, engine_hash
 
 
-def check(*,virtual=False,lookup=False,reuse=None):
+def check(*,virtual=False,lookup=False,continuous=False,reuse=None):
     expected=engine_hash(virtual,lookup)
     address = '127.0.0.1'
     with socket.socket() as sock:
@@ -31,6 +31,8 @@ def check(*,virtual=False,lookup=False,reuse=None):
         cmd.append('--virtual')
     if lookup:
         cmd.append('--lookup')
+    if continuous:
+        cmd.append('--continuous')
     if reuse:
         cmd.extend(['--build',str(reuse.resolve())])
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, text=True, start_new_session=True) as proc:
@@ -65,6 +67,8 @@ def check(*,virtual=False,lookup=False,reuse=None):
 
             require(json.loads(get('/profile'))['batchPoll'] is True, 'batch disabled')
             require(get('/web/play-worker.mjs') == (ROOT / 'web/play-worker.mjs').read_bytes(), 'worker changed')
+            require(('continuousBatch:!!candidate,' in bundle['runtime'])==continuous,'wrong cooldown')
+            require(get('/web/play-poll.mjs') == (ROOT / 'web/play-poll.mjs').read_bytes(), 'poll code changed')
             get('/game.wasm')
             with TemporaryDirectory() as tmp:
                 host = Path(tmp).resolve()
@@ -95,4 +99,4 @@ if __name__ == '__main__':
     add_modes(parser)
     parser.add_argument('--build',type=Path)
     args=parser.parse_args()
-    print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,reuse=args.build)))
+    print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,continuous=args.continuous,reuse=args.build)))

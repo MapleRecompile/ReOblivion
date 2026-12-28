@@ -71,3 +71,20 @@ class CompactPlayer(unittest.TestCase):
                 self.assertFalse(build.call_args.args[1])
                 self.assertEqual(env['REOBLIVION_PLAY_BATCH'],'1')
             self.assertFalse(any((Path(tmp)/'build').iterdir()))
+
+    def test_continuous_requests_helper_and_keeps_fallback_on_validation_error(self):
+        marker='sidecarActive:!!candidate,'
+        self.assertEqual(player.continuous_runtime(marker),marker+'continuousBatch:!!candidate,')
+        for bad in ('',marker*2):
+            with self.assertRaises(ValueError):
+                player.continuous_runtime(bad)
+        with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
+             patch.object(player,'measured',return_value={'objects':[]}), \
+             patch.object(player,'verify_visits'),patch.object(player,'private_scripts') as scripts:
+            (Path(tmp)/'build').mkdir()
+            scripts.side_effect=ValueError('test digest mismatch')
+            with player.player_env(Path(tmp),continuous=True) as env:
+                self.assertIs(scripts.call_args.args[1],True)
+                self.assertNotIn('REOBLIVION_PLAY_SIDECAR',env)
+                self.assertEqual(env['REOBLIVION_PLAY_BATCH'],'1')
+            self.assertFalse(any((Path(tmp)/'build').iterdir()))

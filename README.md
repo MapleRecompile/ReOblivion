@@ -24,6 +24,12 @@
 .venv/bin/python -m tools.perf.play_compact --lookup --sidecar
 ```
 
+想试[连续批处理](docs/scalar-sidecar.md#连续批处理与七窗口冷却)，把 `--sidecar` 换为 `--continuous`。辅助模块启用后，即使前一个窗口命中率低，也会继续尝试合并调用。线程切换、输入与音乐检查仍在原来的位置。
+
+```sh
+.venv/bin/python -m tools.perf.play_compact --lookup --continuous
+```
+
 等终端显示服务地址后，用 Chrome 打开[本机分块试玩](http://127.0.0.1:8937/#balanced-engine-io3)或[分块 Mod 管理器](http://127.0.0.1:8937/?mods=1#balanced-engine-io3)。按 Ctrl+C 停止服务并清理本次 Wasm。已有匹配的独立构建时，可以加 `--build 目录` 省去重新编译，该目录会保留。另可加 `--port 8938` 变更端口，对应使用终端里的新地址。启动器仅监听本机回环地址。实测[室外组合版](docs/worker-yield.md)在本地镜像上约 27.84 FPS，包含计时标记，未达到 60 FPS。分块网络条件下的帧率须另测。
 
 在本机已有 1.0.228 的 `build/post`、`generated/post`、Python 环境与相邻的 `../v86` 着色器转译器时，运行 `node tools/play.mjs`，用支持 WebGPU 的 Chrome 打开 [本机试玩页](http://127.0.0.1:8937/)。镜像默认取自 `../retro-gaming-site/game/oblivion.img`，可通过 `REOBLIVION_IMAGE` 指定。只监听回环地址。可在命令末尾指定其他端口，换端口会使用独立的浏览器存档。
