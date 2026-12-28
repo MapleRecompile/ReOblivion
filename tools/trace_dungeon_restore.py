@@ -236,6 +236,11 @@ def magic_summary(build,*,live=False):
             casts[0]+46<=attacks[0]<=attacks[-1]<killed<=died and
             rows[-1]['kills']==rows[0]['kills']+1 and rows[-1]['dead']==2 and target['n']<=killed and
             all(a['dead']<=b['dead'] for a,b in zip(rows,rows[1:])),'missing tutorial rat kill')
+    if died>650:
+        require('zombie' in build and killed<=650 and died<=800 and
+                next(r for r in reversed(rows) if r['n']<=650)['dead']==1 and
+                all(r['kills']==rows[-1]['kills'] and r['dead'] in (1,2) and r['n']<=died
+                    for r in rows if r['n']>650),'unverified late rat death')
     audio=build['playerResult']['gate']['audio']
     approach={}
     if live:
@@ -284,7 +289,7 @@ def zombie_summary(build,magic):
     dead=next((r['n'] for r in rows if r['dead'][0]==2),0)
     focus=next((p['n'] for p in trail if number(p['target'])==0x491fc),0)
     strikes=[a['n'] for a in attacks if number(a['id'])==0x491fc]
-    require(strikes and keys[0][0]<strikes[0]<=strikes[-1]<death<=dead and keys[0][0]<focus<=death and
+    require(strikes and keys[0][0]>=magic.get('dead',0) and keys[0][0]<strikes[0]<=strikes[-1]<death<=dead and keys[0][0]<focus<=death and
             all(0<=a['range']<161 for a in attacks) and
             all(b['n']-a['n']>=18 for a,b in zip(attacks,attacks[1:])), 'missing close zombie encounter')
     # NPC_Zombie_Death_01 / _02. The game selects one of the two clips.

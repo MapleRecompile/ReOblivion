@@ -164,9 +164,17 @@ export function gateRoute(send,{escort=false,retreat=false,progress,dialogue,pas
       }
       if (magic && n>=100) {
         const sample={x,y,z,yaw,pitch,main,cg,mq,menus,cursor};
-        if (magic.zombie && n>650) magic.zombie.present(rt,n,sample,magic.record);
-        else magic.present(rt,n,sample);
-        if (n%50===0) progress?.({n,x,y,z,cg,mq,menus});
+        if (magic.zombie && n>650) {
+          // A late kill can still be playing its death animation at 650.
+          // Keep watching the actual rat without extending the input window.
+          if (magic.record.changes.at(-1)?.dead===1) {
+            if (n>800) throw Error('tutorial rat death did not settle');
+            magic.present(rt,n,sample);
+          }
+          magic.zombie.present(rt,n,sample,magic.record);
+        } else magic.present(rt,n,sample);
+        if (n%50===0) progress?.({n,x,y,z,cg,mq,menus,rat:magic.record.changes.at(-1)?.dead,
+          ramps:magic.zombie?.record.reached.length,hall:magic.zombie?.record.hall?.length});
       }
       if (n===0 || n===25 || n===100) {
         const sample=dungeonState(rt,n,{x,y,z,main,mq,cg,menus},fromCavern,fromSubterrane,fromSanctum,fromSewer);

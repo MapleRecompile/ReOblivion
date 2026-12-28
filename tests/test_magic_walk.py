@@ -16,6 +16,15 @@ class MagicWalk(unittest.TestCase):
                dict(n=335,type='dispose',id=1,remainingFrames=0)]
         valid=dict(magic=route,playerResult=dict(gate=dict(audio=audio)))
         self.assertEqual(magic_summary(valid)['kills'],4)
+        late=deepcopy(valid)
+        late['magic']['changes'][-1]['n']=689
+        with self.assertRaisesRegex(ValueError,'late rat death'):
+            magic_summary(late)
+        late['zombie']={}
+        self.assertEqual(magic_summary(late)['dead'],689)
+        late['magic']['changes'][-1]['n']=801
+        with self.assertRaisesRegex(ValueError,'late rat death'):
+            magic_summary(late)
         for path,bad in [(('polls',),0),(('castPolls',),4),(('casts',),[250,335]),
                          (('trail',1,'target'),0),(('changes',1,'n'),338),(('changes',2,'dead'),1)]:
             altered=deepcopy(valid)

@@ -25,6 +25,7 @@ export function magicWalk() {
       record.changes.push({n,...state});
       last=label;
     }
+    if (n>650) return;
     const target=activationTarget(rt);
     if (n%10===0) record.trail.push({n,x,y,z,yaw,pitch,rat:pos,target:target?word(target+12):0});
     if (n<110 || n>=625 || state.dead || !menus.includes(1004) ||

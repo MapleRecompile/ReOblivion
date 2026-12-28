@@ -60,3 +60,16 @@ test('a single cast leads into paired melee input, death releases held controls'
   assert.deepEqual(events.filter(e=>e.button===0).map(e=>e.type),['mousedown','mouseup']);
   assert.equal(record.keys.at(-1)[1],false);
 });
+
+test('a dying rat at the handoff is sampled through death without further controls',()=>{
+  const {step,words,rat,record,events}=fixture();
+  words.set(rat+0xb0,1);
+  step(628);
+  step(650);
+  for (let n=651;n<690;n++) step(n);
+  words.set(rat+0xb0,2);
+  step(690);
+  assert.deepEqual(record.changes.map(r=>[r.n,r.dead]),[[628,1],[690,2]]);
+  assert.equal(record.trail.at(-1).n,650);
+  assert.deepEqual(events,[]);
+});

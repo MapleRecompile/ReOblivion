@@ -69,7 +69,8 @@ export function zombieWalk(hall=false,save=false) {
     }
     if (n===record.clicks?.at(-1)?.[0]+4 || n===record.attacks.at(-1)?.n+4) send({type:'mouseup',button:0});
     if (!cell || word(cell+12)!==0x22ff6 || menus.includes(1007)) return walk(false);
-    if (magic.changes.at(-1)?.dead!==2) return;
+    const rat=magic.changes.at(-1)?.dead;
+    if (rat!==1 && rat!==2) return;
     const live=tracked.map(([id,base])=>{
       const p=cellReference(rt,id);
       if (!p || word(word(p+28)+12)!==base) throw Error('missing ramp actor '+id.toString(16));
@@ -86,6 +87,7 @@ export function zombieWalk(hall=false,save=false) {
     const target=activationTarget(rt);
     if (n%10===0) record.trail.push({n,x,y,z,yaw,pitch,actors:live.map(a=>a.pos.map(Math.round)),
       target:target?word(target+12):0});
+    if (rat!==2) return;
     if (hall && n>2200 && healthPrompt(rt,n,record,state,{main,cursor,duration,walk})) return;
     if (n>=duration-40 || (n>=2160 && n<=2200) || state.playerState || !menus.includes(1004) ||
         menus.some(i=>[1001,1008,1009,1011].includes(i))) return walk(false);
