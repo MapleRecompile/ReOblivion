@@ -1,0 +1,64 @@
+.mod-manager {
+  --gold:#dec48c;
+  --line:#554a35;
+  margin:18px 0;
+  background:linear-gradient(120deg,#27251e,#1b1a16 70%);
+  color:#eee4cc;
+  border:1px solid #796747;
+  border-radius:8px;
+  overflow-wrap:anywhere;
+}
+.mod-manager fieldset {margin:0;padding:20px;min-width:0;border:0}
+.mod-manager h2,.mod-manager h3,.mod-manager p {margin:0}
+.mod-manager h2,.mod-manager h3 {font-family:Georgia,"Songti SC",serif;font-weight:500;color:var(--gold)}
+.mod-manager h2 {font-size:21px;letter-spacing:.06em}
+.mod-manager h3 {font-size:16px;display:flex;align-items:center;gap:8px}
+.mod-manager p,.mod-manager small {color:#c9bca2}
+.mod-manager p {font-size:13px;margin:4px 0}
+.mod-manager small {font:12px/1.55 system-ui,sans-serif}
+.mod-manager .mod-title,.mod-manager .mod-buttons,.mod-manager .mod-identity,.mod-manager .mod-feedback {
+  display:flex;align-items:center;flex-wrap:wrap;gap:10px;
+}
+.mod-manager .mod-title {justify-content:space-between}
+.mod-manager .mod-pick,.mod-manager button {
+  color:var(--gold);background:#29261d;border:1px solid #83704d;
+  border-radius:5px;padding:7px 14px;cursor:pointer;font:inherit;
+}
+.mod-manager button:disabled,.mod-manager fieldset:disabled .mod-pick {cursor:default;opacity:.46}
+.mod-manager button:enabled:hover,.mod-manager .mod-pick:hover {background:#393120;border-color:var(--gold)}
+.mod-manager .mod-pick {position:relative;overflow:hidden}
+.mod-manager .mod-pick input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.mod-manager .mod-pick:focus-within,.mod-manager :focus-visible {outline:2px solid #e6cd8e;outline-offset:3px}
+.mod-manager .mod-columns {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
+  gap:20px;padding:18px 0;margin:14px 0;border-block:1px solid var(--line);
+}
+.mod-manager .mod-empty {padding:14px 0;color:#aa9d84}
+.mod-manager .mod-row {
+  display:flex;align-items:center;gap:4px;margin-top:8px;
+  padding:8px 6px;border:1px solid #494130;border-radius:4px;background:#171713;
+}
+.mod-manager .mod-row label {display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.mod-manager .mod-row input {accent-color:var(--gold);width:16px;height:16px;flex:none}
+.mod-manager .mod-row button {padding:2px 7px;min-height:30px;min-width:28px;font-size:16px}
+.mod-manager .mod-row small {display:block;color:#b5aa93}
+.mod-manager .mod-identity input {
+  background:#161611;color:#ecd9b2;font:14px Georgia,serif;
+  border:1px solid #736445;border-radius:4px;padding:6px 9px;max-width:100%;
+}
+.mod-manager .mod-identity small {flex:1 1 220px}
+.mod-manager .mod-buttons {justify-content:flex-end;margin-top:18px}
+.mod-manager #mod-reset {margin-right:auto;background:none;border-color:transparent}
+.mod-manager #mod-launch:enabled {background:#ddc18b;color:#2c2212;border-color:#edd5a3;font-weight:600}
+.mod-manager #mod-launch:enabled:hover {background:#edd5a3}
+.mod-manager #mod-result:not(:empty) {margin-top:16px;padding:14px;background:#191811;border-left:2px solid var(--gold)}
+.mod-manager details {font-size:13px;margin-top:7px}
+.mod-manager summary {cursor:pointer}
+.mod-manager .mod-feedback {padding:12px 20px;border-top:1px solid var(--line);font-size:13px;color:#ccbd9b}
+.mod-manager .mod-warning,.mod-manager .mod-warning p {color:#f1ad93}
+@media(max-width:560px) {
+  .mod-manager fieldset {padding:12px}
+  .mod-manager .mod-feedback {padding:10px 12px}
+  .mod-manager .mod-buttons {gap:6px}
+  .mod-manager .mod-buttons button {padding:7px 10px}
+}
