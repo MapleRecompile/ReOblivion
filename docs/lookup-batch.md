@@ -47,3 +47,31 @@ node tools/perf/lookup_batch.mjs "$base" "$out"
   --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
   --output build/quick-lookup.json
 ```
+
+## 同时使用整段查表和虚调用
+
+[生成器](../tools/perf/virtual_lookup.py)先复用虚调用版的 59 个目标和移位内联，再仅对 0x6d8000 区的两个循环头插入整段检查。预检失败时没有任何客体写入，按原来的虚表和返回地址验证继续运行。采用同一个 Wasm run 入口，标量辅助模块直接调用该入口。
+
+* 独立版 e498f94dc7f1 不含每帧开关和计数器，共 128,214,516 字节。
+* 对照版 895a29cfee4d 另提供模式选择和计数导出。试验开关初版 a1034cfc930c 的非零初始化改变了客体零地址之前的内容，20 组合成输入出现差异。已废弃该构建。新开关使用零初始化并反转条件，对照版和独立版的客体起点都为 7,252,800，CPU 起点为 1,080,994,712。
+* 两个版本分别通过 71,944 组有界单块、13,728 组双块、3,484 组循环和 30 组虚表定向对照。循环测试包含 320 次同陷阱，对照版计到 432 次命中。单块测试仍排除 49 个无界入口，双块覆盖 1,598 / 1,776 条既有静态边。
+* [本地分块复验](../reports/tes4-1.0.228-cb6aa2fb/engine-upgrade-d8300c31d256-e498f94dc7f1-local.json) 从栈合并版升级时复用 117 / 125 块，请求量 1,204,558 字节，比虚调用版的同基线升级多 815 字节。冷启动为 17,605,204 字节，热启动索引 19,904 字节，另有 60,900 字节解码器。只测了模拟 OPFS、回环资源与真实解码和编译，不含远端网络或游戏资源。
+* [服务复验](../tools/perf/check_compact_sidecar.py)在一次性端口核对完整 Wasm、辅助脚本和批处理开关。两项实收脚本差分通过，端口和临时目录退出后已关闭、移除。
+
+以下命令使用已有的 stack-single 和专用测试存档。两个输出目录必须是新路径，若指定现成构建，程序不会替用户删除。
+
+```sh
+set -eo pipefail
+.venv/bin/python -m tools.perf.virtual_lookup --output build/fps-vlook/candidate
+.venv/bin/python -m tools.perf.virtual_lookup --output build/fps-vctrl/candidate --control
+base=build/fps-stack-single/candidate
+for out in build/fps-vlook/candidate build/fps-vctrl/candidate; do
+  sha=$(.venv/bin/python -c 'import sys,json;print(json.load(open(sys.argv[1]))["wasm"]["sha256"])' "$out/objects.json")
+  node tools/perf/lookup_batch.mjs "$base" "$out" --single "$sha"
+  node tools/perf/virtual_entries.mjs "$base" "$out"
+  .venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs "$base" "$out"
+  .venv/bin/python -m tools.perf.zone_hop_edges | node tools/perf/zone_hop_edges.mjs "$base" "$out"
+done
+node tools/perf/engine_reuse.mjs "$base" build/fps-vlook/candidate --stream
+.venv/bin/python -m tools.perf.check_compact_sidecar --lookup --build build/fps-vlook/candidate
+```

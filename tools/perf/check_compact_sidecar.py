@@ -14,11 +14,11 @@ from tempfile import TemporaryDirectory
 from time import monotonic
 
 from tools.analyze.pe import ROOT, require
-from tools.perf.play_compact import COMPACT, SIDECAR, VIRTUAL
+from tools.perf.play_compact import SIDECAR, add_modes, engine_hash
 
 
-def check(*,virtual=False,reuse=None):
-    expected=VIRTUAL if virtual else COMPACT
+def check(*,virtual=False,lookup=False,reuse=None):
+    expected=engine_hash(virtual,lookup)
     address = '127.0.0.1'
     with socket.socket() as sock:
         sock.bind((address, 0))
@@ -29,6 +29,8 @@ def check(*,virtual=False,reuse=None):
     cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact', '--sidecar', '--port', str(port)]
     if virtual:
         cmd.append('--virtual')
+    if lookup:
+        cmd.append('--lookup')
     if reuse:
         cmd.extend(['--build',str(reuse.resolve())])
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, text=True, start_new_session=True) as proc:
@@ -90,7 +92,7 @@ def check(*,virtual=False,reuse=None):
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--virtual',action='store_true')
+    add_modes(parser)
     parser.add_argument('--build',type=Path)
     args=parser.parse_args()
-    print(json.dumps(check(virtual=args.virtual,reuse=args.build)))
+    print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,reuse=args.build)))

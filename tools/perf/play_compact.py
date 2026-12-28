@@ -19,10 +19,22 @@ from tools.perf.zone_dot_single import measured, verify_visits
 
 COMPACT='9064ff8f64550b849b0ccad666967a143da20fa37c622b22341dfb9c507728c0'
 VIRTUAL='a7ac99989bec994f1d688950d1a3bceeb54474018b73bf942d6ec3dd3ff7e3fc'
+LOOKUP='e498f94dc7f19fadcf580524590ca15c69c878b5b924a77c8ea2a52406c13c11'
 STACK=ROOT/'build/fps-stack-single/candidate'
 
 
 SIDECAR='e3b3d82ec38f5f4a03d183c5237bad0bb7c29ffb36ce1cc2773cb5ef64f7c0f3'
+
+
+def add_modes(parser):
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--virtual',action='store_true',help='select 59 guarded virtual calls instead of 70 direct calls')
+    mode.add_argument('--lookup',action='store_true',help='guard whole lookup passes before the virtual calls')
+
+
+def engine_hash(virtual,lookup):
+    require(not (virtual and lookup),'select a single player variant')
+    return LOOKUP if lookup else VIRTUAL if virtual else COMPACT
 
 
 def private_scripts(session):
@@ -38,17 +50,22 @@ def private_scripts(session):
 
 
 @contextmanager
-def player_env(build=None,sidecar=False,*,virtual=False):
+def player_env(build=None,sidecar=False,*,virtual=False,lookup=False):
+    digest=engine_hash(virtual,lookup)
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
         if build is None:
             build=Path(folder)/'candidate'
-            mode='virtual' if virtual else 'compact'
+            mode='lookup' if lookup else 'virtual' if virtual else 'compact'
             print(f'Building {mode} single-entry Wasm for this session...',flush=True)
-            options=dict(virtual=True,anchor_indices=True) if virtual else dict(compact=True)
-            build_trial(build,False,partial(rewrite,direct=True,inline_shared=True,**options))
-        trial=measured(build,VIRTUAL if virtual else COMPACT)
+            if lookup:
+                from tools.perf.virtual_lookup import rewrite as generate
+            else:
+                options=dict(virtual=True,anchor_indices=True) if virtual else dict(compact=True)
+                generate=partial(rewrite,direct=True,inline_shared=True,**options)
+            build_trial(build,False,generate)
+        trial=measured(build,digest)
         verify_visits(original,trial)
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
@@ -64,7 +81,7 @@ def player_env(build=None,sidecar=False,*,virtual=False):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build',type=Path,help='reuse the matching standalone output directory')
-    parser.add_argument('--virtual',action='store_true',help='select 59 guarded virtual calls instead of 70 direct calls')
+    add_modes(parser)
     parser.add_argument('--sidecar',action='store_true',help='try the private Wasm scalar loop with JS fallback')
     parser.add_argument('--port',type=int,default=8937)
     parser.add_argument('--budget',choices=['economy','balanced','fast'],help='optional server-wide bandwidth budget')
@@ -73,7 +90,7 @@ def main():
     cmd=['node','tools/play.mjs',str(args.port)]
     if args.budget:
         cmd.append(args.budget)
-    with player_env(args.build,args.sidecar,virtual=args.virtual) as env:
+    with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 

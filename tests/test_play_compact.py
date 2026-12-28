@@ -55,3 +55,19 @@ class CompactPlayer(unittest.TestCase):
                 self.assertNotIn('REOBLIVION_PLAY_SIDECAR',env)
                 self.assertEqual(env['REOBLIVION_PLAY_BATCH'],'1')
             self.assertFalse(any((Path(tmp)/'build').iterdir()))
+
+    def test_lookup_uses_the_clean_single_entry_and_the_correct_digest(self):
+        from tools.perf.virtual_lookup import rewrite
+        with self.assertRaisesRegex(ValueError,'single player variant'):
+            player.engine_hash(True,True)
+        with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
+             patch.object(player,'measured',return_value={'objects':[]}) as measure, \
+             patch.object(player,'verify_visits'),patch.object(player,'build_trial') as build:
+            (Path(tmp)/'build').mkdir()
+            with player.player_env(lookup=True) as env:
+                self.assertEqual(len({player.VIRTUAL,player.COMPACT,player.LOOKUP}),3)
+                self.assertEqual(measure.call_args.args[1],player.LOOKUP)
+                self.assertIs(build.call_args.args[2],rewrite)
+                self.assertFalse(build.call_args.args[1])
+                self.assertEqual(env['REOBLIVION_PLAY_BATCH'],'1')
+            self.assertFalse(any((Path(tmp)/'build').iterdir()))

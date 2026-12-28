@@ -10,7 +10,7 @@ from unittest.mock import patch
 from tools.analyze.pe import require
 from tools.perf import quick_soak, scalar_sidecar, soak_cpu
 from tools.perf.chrome_cpu import capture
-from tools.perf.play_compact import COMPACT, SIDECAR, VIRTUAL, player_env
+from tools.perf.play_compact import SIDECAR, add_modes, engine_hash, player_env
 from tools.perf.scalar_soak import SAVE
 
 SEED=quick_soak.seed
@@ -52,12 +52,12 @@ def counts(profiles):
     return [[k,*result[k]] for k in sorted(result)]
 
 
-def run(image,chrome,key,*,timing=False,build=None,virtual=False):
-    with player_env(build,virtual=virtual) as env,TemporaryDirectory() as tmp:
+def run(image,chrome,key,*,timing=False,build=None,virtual=False,lookup=False):
+    with player_env(build,virtual=virtual,lookup=lookup) as env,TemporaryDirectory() as tmp:
         build=Path(env['REOBLIVION_PLAY_DISPATCH'])
         host=Path(tmp)
         require(hashlib.sha256(scalar_sidecar.prepare(host)).hexdigest()==SIDECAR,'unverified helper')
-        expected=VIRTUAL if virtual else COMPACT
+        expected=engine_hash(virtual,lookup)
         with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,profile=not timing)):
             if timing:
                 result=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
@@ -80,11 +80,11 @@ if __name__=='__main__':
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--timing',action='store_true',help='disable profiling and retain frame timings')
     cli.add_argument('--build',type=Path,help='reuse the corresponding pinned single-entry build')
-    cli.add_argument('--virtual',action='store_true',help='test the guarded virtual dispatch player')
+    add_modes(cli)
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'expected new output path')
     result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,
-               timing=args.timing,build=args.build,virtual=args.virtual)
+               timing=args.timing,build=args.build,virtual=args.virtual,lookup=args.lookup)
     with args.output.open('x') as f:
         f.write(json.dumps(result,separators=(',',':'))+'\n')
     if args.timing:
