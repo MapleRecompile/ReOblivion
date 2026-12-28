@@ -1,4 +1,4 @@
-"""Run the playable manager, actual game worker and a synthetic ESP in a disposable browser."""
+"""Run the playable manager, actual game worker and synthetic ESS/ESP fixtures in a disposable browser."""
 import argparse
 import json
 import os
@@ -29,7 +29,7 @@ def check(image,chrome,pace=None,io_worker=False,io_window=False):
         page=(ROOT/'web/play.html').read_bytes().replace(b'/web/play.mjs',b'/tests/host/mod_launch.mjs')
         routes['/']=('text/html; charset=utf-8',lambda:page)
         routes['/game.wasm']=('application/wasm',wasm.read_bytes)
-        for name in ['play','play-worker','play-metrics','input','mods/manager','mods/config','mods/hash','mods/launch']:
+        for name in ['play','play-worker','play-metrics','input','mods/manager','mods/config','mods/hash','mods/launch','mods/save']:
             routes['/web/'+name+'.mjs']=('text/javascript',(ROOT/'web'/(name+'.mjs')).read_bytes)
         if io_worker:
             io_routes(routes,True,3 if io_window else 1)
@@ -47,10 +47,12 @@ def check(image,chrome,pace=None,io_worker=False,io_window=False):
         require(result['workerShown'],'missing I/O worker metrics')
     if pace:
         require(result['paced']==pace and result['paceShown'],'missing traffic meter')
+    require(result['checkedSave']==dict(missing=True,reordered=True,extra=True,disabled=True,
+                                        rechecked=True,matched=True),'invalid save comparison')
     require(result['restored'] and result['blockedChanged'] and result['playerVisible'] and
-            result['plugins']==['Oblivion.esm','Sample.esp'] and
+            result['plugins']==['Oblivion.esm','Second.esp','Sample.esp'] and
             re.fullmatch('[0-9a-f]{64}',result['fingerprint']) and sha==digest(wasm),'unexpected mod launch')
-    return dict(mode='Chrome, in-memory directory selection, isolated saves, first game Present',
+    return dict(mode='Chrome, synthetic directory and ESS plugin order, isolated saves, first game Present',
                 wasmSha256=sha,**result)
 
 

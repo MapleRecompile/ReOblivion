@@ -29,10 +29,19 @@
 2. 重新点击「预检配置」。对照结果从勾选顺序切换为考虑主文件和依赖之后的生效顺序。若仍有差异，请检查插件版本和包优先级。插件同名同序也无法确认内容、脚本和资源兼容。需要恢复原存档空间时，仍需原配置的完整指纹。
 3. 「清除对照」只移除存档插件列表，不撤销已应用的手动调整。「清空选择」同时清除配置与对照。外部文件不会导入、上传、写入浏览器存档、传给游戏 Worker 或改写 FormID，检查失败不影响原有选择。启动按钮只启动当前隔离配置，不会载入外部文件。
 
-[读取器](../web/mods/save.mjs)仅支持已核对的 TES4SAVEGAME 0.125 格式、ASCII 插件文件名及排在首位的 Oblivion.esm。读取最多 592 字节的头部，根据角色和地点长度校验截图边界，再跳至插件计数和最长 65,280 字节的名称窗口。仅读取有界片段，不校验整份存档。用本机 `01c96ad2` 路线的 8 个检查点只读检查当前与上一代记录共 32 条，均识别出 `Oblivion.esm → Check.esp`。Node 模拟界面用一条真实记录验证了添加目录、按存档关闭额外插件、重新预检。未进行 Chrome 或实际读档测试。
+[读取器](../web/mods/save.mjs)仅支持已核对的 TES4SAVEGAME 0.125 格式、ASCII 插件文件名及排在首位的 Oblivion.esm。读取最多 592 字节的头部，根据角色和地点长度校验截图边界，再跳至插件计数和最长 65,280 字节的名称窗口。仅读取有界片段，不校验整份存档。用本机 `01c96ad2` 路线的 8 个检查点只读检查当前与上一代记录共 32 条，均识别出 `Oblivion.esm → Check.esp`。Node 模拟界面用一条真实记录验证了添加目录、按存档关闭额外插件、重新预检。实际读入外部存档不在此检查范围内。
 
 ```sh
 node --test tests/vfs/mod_save.mjs tests/vfs/mod_launch.mjs
+```
+
+[Chrome 159 验收记录](../reports/tes4-1.0.228-cb6aa2fb/mod-manager-balanced-recovery-io3-local.json)使用合成存档头和三个自制 ESP。先检查缺少插件、相对顺序不同、额外启用和插件停用四种提示，应用后确认旧指纹清空、启动和导出暂时禁用。重新预检后按 `Oblivion.esm → Second.esp → Sample.esp` 生效。随后导出配置，验证包时间变化会阻止直接启动，恢复原目录后指纹不变。隔离的游戏 Worker 核对插件顺序、存档空间并提交首帧，同时显示平衡档空闲加速和三页读取窗口。本项未检验角色进度或插件在场景内的效果。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img \
+  .venv/bin/python -m tools.accept_mod_play \
+    --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+    --pace balanced-recovery --io-window --report
 ```
 
 ## 只读挂载和插件预检
