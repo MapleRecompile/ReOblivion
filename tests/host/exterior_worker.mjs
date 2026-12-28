@@ -13,7 +13,7 @@ import {testPlugin} from './test_plugin.mjs';
 import {saveScene} from './save_scene.mjs';
 import '/vendor/d9wg.js';
 
-function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false,restored) {
+function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false,restored,extent) {
   let waited=0;
   const snapshots=new Map();
   // The warmed test replays the same gate from an independent save store.
@@ -21,7 +21,7 @@ function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false,
   let firstScene,context,sceneRun=0;
   const checks=[];
   const extension=returns?sewerReturns(returns):cross?crossWater():undefined;
-  const detour=escapeWalk(path,true,false,()=>firstScene!==undefined,restart,extension),leg=detour.record;
+  const detour=escapeWalk(path,true,false,()=>firstScene!==undefined,restart,extension,extent),leg=detour.record;
   const restoredSamples=restored?[]:undefined;
   const progress=restored?sample=>{
     if (sample.items) restoredSamples.push(sample);
@@ -154,7 +154,7 @@ async function runMounted(graphics,device,config,instance,canvas,target,memory,s
     await (await import('./backup_resume.mjs')).restoredMount(source,config.restoreTrial):undefined;
   const mount=restored?.mount??mountReadOnly([{id:'base',source},plugin.layer],1);
   const result=await saveScene(instance.exports,{...config,restored:true,player:true,gate:true},
-    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart,config.cross,config.returns,memory,config.warm,restored));
+    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart,config.cross,config.returns,memory,config.warm,restored,config.extent));
   if (config.preview) {
     const texture=target.colorTexture(),{width,height}=texture;
     const rgba=await target.readTarget({texture,width,height,mip:0});

@@ -3,7 +3,7 @@ import {menuSnapshot} from './hud_snapshot.mjs';
 
 // Drive New -> No -> New -> Yes. Observe the guest callback consuming the
 // reply and stop at its own call into the new-game path before world loading.
-export function newGameRoute(w,heap,race,{resume=false}={}) {
+export function newGameRoute(w,heap,race,{resume=false,menuExtent,tileCenter}={}) {
   const wave=unavailableMenuWave(w);
   const pool={base:Number(heap.startVA),size:Number(heap.endVA)-Number(heap.startVA)};
   const result={buttons:[],replies:[]};
@@ -54,7 +54,16 @@ export function newGameRoute(w,heap,race,{resume=false}={}) {
     }
     watch.enable(n>=6);
     for (const [move,down,dx,dy] of clicks) {
-      if (n===move) rt.receiveInput({type:'mousemove',dx,dy});
+      if (n===move && resume && menuExtent) {
+        // Continue and its Yes reply have different owner layouts.
+        const main=n===6,view=rt.view,word=p=>view.getUint32(p,true);
+        const owner=menuSnapshot(rt.guest,[pool],true).find(m=>m.menuId===(main?1044:1001));
+        if (!owner?.bound.includes(main?2:4)) throw Error('missing Continue tile');
+        const [x,y]=tileCenter(view,word(owner.menu+(main?40:52)),{extent:menuExtent});
+        const manager=word(0xae14f0);
+        rt.receiveInput({type:'mousemove',dx:Math.round(x-view.getFloat32(manager+44,true)),
+          dy:Math.round(y-view.getFloat32(manager+52,true))});
+      } else if (n===move) rt.receiveInput({type:'mousemove',dx,dy});
       if (n===down) rt.receiveInput({type:'mousedown',button:0});
       if (n===down+2) rt.receiveInput({type:'mouseup',button:0});
     }

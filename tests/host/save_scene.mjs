@@ -47,7 +47,9 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
     const graph=config.gate?null:unavailableGraph(new Uint8Array(w.memory.buffer,w.guest(),w.capacity()),layout,()=>trace.sceneSwaps);
     if (config.gate) action.soundProfile.music=music=>postMessage({music},music.bytes?[music.bytes.buffer]:[]);
     const race=resume?null:raceRoute(w,heap,true);
-    const route=newGameRoute(w,heap,race,{resume});
+    const menuExtent=config.extent && resume?config.extent:undefined;
+    const tileCenter=menuExtent?(await import('../../tools/dialogue_input.mjs')).tileCenter:undefined;
+    const route=newGameRoute(w,heap,race,{resume,menuExtent,tileCenter});
     const rt=createRuntime(route.driver,{layout,imports,soundProfile:action?.soundProfile,graphicsProfile:{...graphicsProfile,cube:true},
       profile:{mount:tracked,pluginPlan,saves,cachedReads:config.cachedReads===true},services:[unavailableBink(w,imports).provider,...(config.gate?[]:[graph.provider,route.provider])]});
     rt.attachDisplay(target);

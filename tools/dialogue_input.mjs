@@ -2,8 +2,8 @@ import {menuSnapshot} from './hud_snapshot.mjs';
 import {trait} from './inventory_input.mjs';
 
 // 0057C730 and 0057C7C0 accumulate X/Y from the widget and its locus
-// ancestors. The 640x480 diagnostic viewport uses two UI units per pixel.
-export function tileCenter(view,tile,{scrollable=false}={}) {
+// ancestors. Menu coordinates use 960 units vertically at every resolution.
+export function tileCenter(view,tile,{scrollable=false,extent={width:640,height:480}}={}) {
   const value=id=>trait(view,tile,id);
   const width=value(0xfcb),height=value(0xfca);
   let x=value(0xfad)+width/2,y=value(0xfac)+height/2;
@@ -16,9 +16,10 @@ export function tileCenter(view,tile,{scrollable=false}={}) {
     }
     parent=view.getUint32(parent+16,true);
   }
-  if (!(width>0 && height>0 && x>=0 && x<1280 && Number.isFinite(y) && (scrollable || y>=0 && y<960)))
+  const scale=extent.height/960;
+  if (!(width>0 && height>0 && x>=0 && x*scale<extent.width && Number.isFinite(y) && (scrollable || y>=0 && y<960)))
     throw Error('unusable dialogue choice bounds');
-  return [Math.floor(x/2),Math.floor(y/2)];
+  return [Math.floor(x*scale),Math.floor(y*scale)];
 }
 
 export function dialogueMenu({view,guest}) {

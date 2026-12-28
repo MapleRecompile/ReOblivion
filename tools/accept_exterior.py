@@ -9,6 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from tools.accept_probe import check_browser
+from tools.perf.hd_exterior import SIZES, instrument as hd_display
 from tools.trial_routes import compare_objects,pace_routes,check_worker,io_routes
 from tools.accept_save_scene import check_reads
 from tools.analyze.pe import CONFIG, ROOT, REPORT, require
@@ -75,7 +76,7 @@ def process_tree_rss(pid,listing):
     return dict(processes=len(seen),rssKiB=sum(resident[p] for p in seen))
 
 
-def check_soak(data,rss,seconds):
+def check_soak(data,rss,seconds,pixels=640*480):
     rows=data['soak']
     require(len(rows)==seconds//30+1 and set(rss)==set(range(len(rows))) and
             rows[0]['frame']==rows[0]['elapsedMs']==0 and data['clock']['seconds']>=seconds,
@@ -103,7 +104,7 @@ def check_soak(data,rss,seconds):
                 0<=row['waitMs']+row['yieldMs']<=t['ms']+1,'incomplete outdoor timing')
         images=row['images']
         require([r['frame'] for r in images]==[row['frame']-1,row['frame']] and
-                all(r['checked']==640*480 and r['visible']>0 and r['programs']>0 and
+                all(r['checked']==pixels and r['visible']>0 and r['programs']>0 and
                     r['returnPC']==0x6d22f1 for r in images) and images[-1]['changed']>0,
                 'invalid soak image pair')
 
@@ -326,7 +327,7 @@ def poll_soak_routes(routes):
 def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,
           dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,
           poll_soak=False,paired_soak=False,reverse_pair=False,frame_io=False,import_spikes=False,audio_window=False,
-          cached_reads=False,persistent_io3=False,packs=None):
+          cached_reads=False,persistent_io3=False,packs=None,resolution=None):
     require(not packs or persistent_io3,'use --persistent-io3 with --packs')
     require(not reverse_pair or paired_soak,'reverse order requires paired soak')
     require(not paired_soak or (dispatch and poll_soak and not packs and 0<soak<=120),
@@ -359,6 +360,9 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     path=escape_path(image)
     with open_source(image,image=True) as source,TemporaryDirectory(prefix='exterior-engine-') as engine_tmp:
         routes=server_routes(source,path,checkpoint,preview)
+        pixels=640*480
+        if resolution:
+            pixels=hd_display(routes,resolution)
         if poll_soak:
             poll_soak_routes(routes)
         if import_spikes:
@@ -412,7 +416,9 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
                 else:
                     check_balanced_worker(data,pace,persistent_io3)
             check_resident(data,cached_reads)
-            first=verify(data,sha,info['build'])
+            if resolution:
+                data['resolution']=resolution
+            first=verify(data,sha,info['build'],pixels=pixels)
             print('verified exit, restarting Chrome for autosave',first['sizes']['autosave.ess'],flush=True)
             # Only the origin's own database survives. Do not serve or import
             # a checkpoint on the second launch.
@@ -431,7 +437,7 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
             routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
         raw,sizes=check_browser(None if packs else wasm,chrome,routes=routes,ranges=ranges,expected=None,timeout=600+returns*90+soak,autoplay=True,
                             restart=reboot if restart else None,
-                            progress=progress,max_result_bytes=2500000,on_launch=launched if returns or soak else None)
+                            progress=progress,max_result_bytes=max(2500000,6*pixels if preview else 0),on_launch=launched if returns or soak else None)
     data=json.loads(raw)
     require('error' not in data,raw[:1700])
     if packs:
@@ -439,12 +445,14 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     elif pace:
         check_balanced_worker(data,pace,persistent_io3,persistent_io3 and restart)
     check_resident(data,cached_reads)
+    if resolution:
+        data['resolution']=resolution
     if preview:
         name='exterior-soak.png' if soak else 'exterior-returns.png' if returns else 'exterior-water.png' if cross else 'exterior-restart.png' if restart else 'exterior-preview.png'
         (ROOT/'build'/name).write_bytes(base64.b64decode(data.pop('preview'),validate=True))
     require(digest(wasm)==sha,'build changed during capture')
     if soak:
-        check_soak(data,rss,soak)
+        check_soak(data,rss,soak,pixels)
         if import_spikes:
             check_import_spikes(data['soak'])
         if frame_io:
@@ -463,8 +471,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
         for row in samples:
             row.update(rss[row['n']])
     if restart:
-        return dict(exit=first,reload=verify_reload(data,first,cross,returns))
-    return verify(data,sha,info['build'])
+        return dict(exit=first,reload=verify_reload(data,first,cross,returns,pixels=pixels))
+    return verify(data,sha,info['build'],pixels=pixels)
 
 
 def check_resident(data,enabled):
@@ -519,7 +527,7 @@ def check_balanced_worker(data,expected='balanced',persistent=False,warm=False):
             and pace['requestPeak1s']<=pace['rate']+262144,'invalid balanced page worker')
 
 
-def check_images(data,step,restart=False,cross=False,returns=0):
+def check_images(data,step,restart=False,cross=False,returns=0,*,pixels=640*480):
     origin=data['origin']
     ticks=[86 if restart else 1,origin+100,origin+step['down'],origin+step['up'],origin+step['end']]
     if returns:
@@ -528,7 +536,7 @@ def check_images(data,step,restart=False,cross=False,returns=0):
         ticks.append(origin+data['leg']['crossing']['end'])
     images=data['images']
     require(data['frames']==ticks[-1] and [r['frame'] for r in images]==ticks and
-            all(r['checked']==640*480 and r['visible'] and r['colorBins']>1 and r['largestBin']<640*480-1000 and r['programs']>0 and
+            all(r['checked']==pixels and r['visible'] and r['colorBins']>1 and r['largestBin']<pixels-1000 and r['programs']>0 and
                 r['returnPC']==0x6d22f1 for r in images) and
             all(r['changed']>0 for r in images[2:]),'missing or unchanged exterior WebGPU image')
     intervals=data['intervals']
@@ -578,15 +586,15 @@ def check_phases(phases,ticks,intervals,received,restart=False):
     require(total<=received and abs(phases['walk']['ms']-sum(intervals)/1000)<1,'inconsistent exterior samples')
 
 
-def verify(data,sha,checkpoint,*,restored_ess=False):
-    route=transition(data['leg'])
+def verify(data,sha,checkpoint,*,restored_ess=False,pixels=640*480):
+    route=transition(data['leg'],SIZES.get(data.get('resolution'),(640,480)))
     hud=route.get('exteriorHUD')
     before,after=([1,1],[2,1]) if restored_ess else ([4,13],[5,13])
     require(hud and hud==data['leg']['hud'] and data['entry']==0x45ea00 and
             data['before']==before and data['after']==after and 1004 in data['menus'] and 1007 not in data['menus'],
             'missing sewer checkpoint or exterior HUD')
     step=movement(data['leg']['exterior'],hud)
-    timing=check_images(data,step)
+    timing=check_images(data,step,pixels=pixels)
     check_audio(data)
     size=next(int(r['bytes'],0) for r in checkpoint['slots'] if r['quick'])
     quick=[e for e in data['saveIO']['events'] if e['quick']]
@@ -622,7 +630,7 @@ def check_water(data,step):
                 peakMs=times[demand.index(max(demand))]/1000,nonempty=sum(x>0 for x in demand))
 
 
-def verify_reload(data,first,cross=False,returns=0):
+def verify_reload(data,first,cross=False,returns=0,*,pixels=640*480):
     leg=data['leg']
     require(data['entry']==0x45ea00 and data['before']==first['after']==[5,13] and
             1004 in data['menus'] and 1007 not in data['menus'],'wrong exterior restart')
@@ -645,10 +653,11 @@ def verify_reload(data,first,cross=False,returns=0):
                 data['sizes']==first['sizes'],'exterior saves changed on restart')
     read=check_reads(io,opens,size,False)
     rows=leg['changes']
+    width,height=SIZES.get(data.get('resolution'),(640,480))
     notice=leg['notice']
     require(notice['active']==0x1e724 and notice['stage']==20 and
             86<=notice['opened']<notice['click']<notice['closed']<=data['origin'] and
-            notice['clicks'][-1][0]==notice['click'] and math.dist(notice['clicks'][-1][1:],[320,326])<3,
+            notice['clicks'][-1][0]==notice['click'] and math.dist(notice['clicks'][-1][1:],[width/2,height*326/480])<3,
             'missing MQ02 notification acknowledgement')
     require(rows and rows[0]['n']==0 and leg['hud']==0 and not leg.get('exit') and
             all(r['id']==0x5e3d and r['cg']==88 and r['mq']==100 and r['stages'][-3:]==[88,90,100] and r['amulet']['count']==1 and
@@ -668,7 +677,7 @@ def verify_reload(data,first,cross=False,returns=0):
         for door,phase in zip(returned['roundTrips']['doors'],transitions):
             require(phase['first']==door['down'] and phase['last']==door['hud']+40 and phase['ms']>0 and
                     0<=phase['waitMs']<=phase['ms']+1 and phase['bytes']>=0,'invalid door phase')
-    timing=check_images(data,step,True,cross,returns)
+    timing=check_images(data,step,True,cross,returns,pixels=pixels)
     check_audio(data,True)
     check_phases(data['phases'],[0,data['firstScene'],step['down'],step['end']],
                  data['intervals'],data['assets']['received'],True)
@@ -701,6 +710,7 @@ if __name__=='__main__':
     parser.add_argument('--sewer-returns',type=int,choices=range(1,11),default=0,help='restart and repeat the sewer entry and exit')
     parser.add_argument('--cross-water',action='store_true',help='restart and continue across the water toward Vilverin')
     parser.add_argument('--restart',action='store_true',help='restart Chrome and Continue from its new autosave')
+    parser.add_argument('--resolution',choices=SIZES,help='override only the temporary game display size')
     parser.add_argument('--preview',action='store_true')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
@@ -711,9 +721,11 @@ if __name__=='__main__':
                  dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,
                  poll_soak=args.poll_soak,paired_soak=args.paired_soak,reverse_pair=args.reverse_pair,
                  frame_io=args.frame_io,import_spikes=args.import_spikes,audio_window=args.audio_window,
-                 cached_reads=args.cached_reads,persistent_io3=args.persistent_io3,packs=args.packs)
+                 cached_reads=args.cached_reads,persistent_io3=args.persistent_io3,packs=args.packs,resolution=args.resolution)
     if args.report:
         name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
+        if args.resolution:
+            name=name.replace('-local','-'+args.resolution+'-local')
         if args.dispatch:
             name=name.replace('-local','-'+(result['exit'] if args.restart else result)['wasmSha256'][:12]+'-local')
         if args.cached_reads:

@@ -76,7 +76,7 @@ def encounters(b):
     return dict(fallen=fallen,killDelta=delta,passiveAlive=True)
 
 
-def review(leg):
+def review(leg,extent=(640,480)):
     gate=leg['exit']
     message=leg.get('message')
     opened=next((s['n'] for s in leg['changes'] if 1001 in s['menus']),None)
@@ -84,7 +84,7 @@ def review(leg):
             number(message['callback'])==0x4f6a10 and [b['i'] for b in message['buttons']]==[4,5,6,7],
             'wrong exit menu')
     centers=[b['center'] for b in message['buttons']]
-    require(all(0<x<640 and 0<y<480 for x,y in centers) and
+    require(all(0<x<extent[0] and 0<y<extent[1] for x,y in centers) and
             all(a[1]<b[1] for a,b in zip(centers,centers[1:])) and
             sum(b['hover'] and b['focus']==1 for b in message['buttons'])==1,
             'unusable exit menu')

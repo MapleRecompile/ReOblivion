@@ -176,10 +176,11 @@ test('passive Continue observes the restored HUD before any synthetic turn or wa
   assert.throws(()=>playerSummary(route),/unexpected movement/);
 });
 
-test('only the verified outdoor Continue can acknowledge the MQ02 notice before controls',async()=>{
+for (const extent of [undefined,{width:1280,height:720},{width:1920,height:1080}])
+test('only verified outdoor Continue can acknowledge MQ02 before controls at '+(extent?.width??640),async()=>{
   const {escapeWalk}=await import('../../tools/escape_input.mjs');
   const {gateRoute}=await import('../../tools/gate_input.mjs');
-  const detour=escapeWalk(null,false,false,undefined,true);
+  const detour=escapeWalk(null,false,false,undefined,true,undefined,extent);
   const action=gateRoute(null,{detour});
   const {rt,events,put,route}=fixture({resume:true,action});
   for (const [k,v] of [[0x20028,0x31000],[0x31044,0x32000],[0x32000,0xa28384],[0x32004,0x31000],
@@ -195,7 +196,11 @@ test('only the verified outdoor Continue can acknowledge the MQ02 notice before 
   assert.throws(()=>playerRoute({resume:true}).present(rt,86),/introductory quest/);
   const world=new Float32Array(16);
   for (let frame=86;frame<=109;frame++) {
-    if (frame===102) world[14]=-172;
+    if (extent) {
+      put(0xae14f0,0x40000);
+      rt.view.setFloat32(0x40000+44,extent.width/2,true);
+      rt.view.setFloat32(0x40000+52,frame>=102?Math.round(326*extent.height/480):extent.height/2,true);
+    } else if (frame===102) world[14]=-172;
     if (frame===107) {
       put(0x20028,0);
       put(0xae29dc,1);
@@ -205,6 +210,8 @@ test('only the verified outdoor Continue can acknowledge the MQ02 notice before 
   }
   assert.deepEqual(events.map(e=>e.type),['mousemove','mousemove','mousedown','mouseup']);
   assert.equal(detour.record.notice.closed,107);
+  assert.equal(events[0].dy,Math.round(86*(extent?.height??480)/480));
+  assert.equal(events[1].dy,0);
   assert.equal(route.quest.controlsAt,undefined);
   assert.throws(()=>gateRoute(null,{detour,passage:true}),/incompatible/);
 });

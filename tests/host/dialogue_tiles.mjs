@@ -30,6 +30,9 @@ for (const a of [0,1,2]) for (const b of [0,1,2]) {
   traits(tile,{0xfad:160,0xfac:60,0xfcb:175,0xfca:35});
   const x=position(0x57c730),y=position(0x57c7c0);
   assert.deepEqual(tileCenter(v,tile),[Math.floor((x+87.5)/2),Math.floor((y+17.5)/2)]);
+  for (const extent of [{width:1280,height:720},{width:1920,height:1080}])
+    assert.deepEqual(tileCenter(v,tile,{extent}),
+      [Math.floor((x+87.5)*extent.height/960),Math.floor((y+17.5)*extent.height/960)]);
 }
 put(root+16,tile);
 assert.throws(()=>tileCenter(v,tile),/cyclic/);

@@ -1,0 +1,18 @@
+# 室外验收分辨率
+
+`tools.accept_exterior` 默认沿用 640×480。可选 `--resolution 1280x720` 或 `--resolution 1920x1080`。尺寸只在本次临时服务中生效。虚拟显卡保留原有模式并追加所选模式，只有个人 INI 读取时的 Display / iSize W 和 iSize H 被覆盖。不会改写镜像、试玩页、用户配置或现有数据库。其余画质项仍为默认值。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-stack-single/candidate --resolution 1280x720 --report --restart --soak-seconds 30 --poll-soak --frame-io
+```
+
+Continue 和确认框通过原有菜单对象及按钮的父级位置计算目标坐标。界面垂直坐标采用 960 个单位，水平范围跟随宽高比。出口对话框仍须对上悬停、焦点、点击和关闭事件。重启后的任务提示以实际屏幕中心为水平基准。自动化只给菜单发送相对位移，行走和镜头操作保持原值。
+
+启动时画布尚未初始化，按请求尺寸预留读回空间。每个验收点检查颜色纹理与当前画布纹理尺寸，按 256 字节行对齐复制，跳过行尾填充再逐像素比较。单个读回缓冲上限为 56.25 MiB。720p 和 1080p 每张图分别核验 921,600 和 2,073,600 个像素。脚本仅在通过运行时、存档、移动、音频以及完整画面检查后写报告，文件名包含尺寸。
+
+## 720p 实测
+
+[完整记录](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-30-1280x720-d8300c31d256-wakes-pages-poll-local.json)使用 Chrome 159 WebGPU 和栈合并版 `d8300c31d256`。出门与重启各五次画面校验，每张比较 921,600 个像素。首轮步行 44 个间隔为 17.03 FPS，重启读自动档后 44 个间隔为 23.49 FPS。首轮及读档期间另有编译任务，故短途数据只确认流程。
+
+重启后单独转镜 30.046 秒，共 779 个间隔，平均 25.93 FPS、38.57 ms。P99 为 68.0 ms，最慢 233.7 ms，最慢十秒 25.5 FPS。全部间隔都超过 33.3 ms，19 个超过 50 ms，3 个超过 100 ms。三处长帧都没有记录到直接等待。全段显式等待 210.4 ms，均摊约 0.27 ms。仅减少这些等待无法接近每帧 16.67 ms。首轮与重启静音 Web Audio 的音乐欠载均为零。

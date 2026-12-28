@@ -12,9 +12,9 @@ from tools.trace_passage import number, run
 from tools.trace_sewer import activation
 
 
-def selection(leg):
+def selection(leg,extent=(640,480)):
     gate=activation(leg.get('exit'),0x4bed7)
-    choice=review(leg)
+    choice=review(leg,extent)
     message=leg['message']
     button=message['buttons'][-1]
     click=leg.get('click')
@@ -73,8 +73,8 @@ def loading_pages(build,click,hud):
     return result
 
 
-def transition(leg):
-    choice=selection(leg)
+def transition(leg,extent=(640,480)):
+    choice=selection(leg,extent)
     rows=[r for r in leg['changes'] if r['n']>=choice['closed']]
     shifts=[]
     for r in rows:

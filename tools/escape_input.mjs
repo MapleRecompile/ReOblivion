@@ -6,7 +6,7 @@ import {acquiredItem,cellReference,completedStages,doorOpenBit} from './player_i
 // The passive rat on the final walkway is deliberately excluded.
 const foes=[0x666a7,0x66a04,0x66a03,0x66a02];
 
-function exitMessage(rt,n,record,leave) {
+function exitMessage(rt,n,record,leave,extent) {
   const word=p=>rt.view.getUint32(p,true);
   const root=word(word(0xabee6c)),menu=word(root+0x44);
   if (!root || word(menu)!==0xa2952c || word(menu+4)!==root || word(menu+32)!==1001) return;
@@ -14,7 +14,7 @@ function exitMessage(rt,n,record,leave) {
   for (let i=4;i<=13;i++) {
     const tile=word(menu+36+4*i);
     if (tile && trait(rt.view,tile,0xfa1)===2 && trait(rt.view,tile,0xfc9)===2)
-      buttons.push({i,center:tileCenter(rt.view,tile),hover:word(manager+0x98)===tile,focus:trait(rt.view,tile,0xfdd)});
+      buttons.push({i,center:tileCenter(rt.view,tile,{extent}),hover:word(manager+0x98)===tile,focus:trait(rt.view,tile,0xfdd)});
   }
   record.message={n,buttons,callback:word(menu+0x5c),cursor:[44,52].map(i=>rt.view.getFloat32(manager+i,true))};
   if (!leave || record.message.callback!==0x4f6a10 || buttons.map(b=>b.i).join()!=='4,5,6,7') return;
@@ -25,12 +25,12 @@ function exitMessage(rt,n,record,leave) {
     rt.receiveInput({type:'mousedown',button:0});
   } else {
     const [cx,cy]=record.message.cursor,[a,b]=button.center;
-    if (cx>=0 && cx<=640 && cy>=0 && cy<=480)
+    if (cx>=0 && cx<=extent.width && cy>=0 && cy<=extent.height)
       rt.receiveInput({type:'mousemove',dx:Math.round(a-cx),dy:Math.round(b-cy)});
   }
 }
 
-export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true,fromExterior=false,crossing) {
+export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true,fromExterior=false,crossing,extent={width:640,height:480}) {
   if (!fromExterior && (path.length!==61 || path[0][0]!==129 || path[43][0]!==35 || path.at(-1)[0]!==0 ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite)))) throw Error('invalid sewer grid');
   const duration=6500;
@@ -84,7 +84,7 @@ export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true,fromE
     if (n===record.click+3) send({type:'mouseup',button:0});
     if (record.click && !menus.includes(1001)) record.result??={n,button:rt.guest[0xab5904]};
     if (live && record.exit && !record.click && menus.includes(1001) && n>record.exit.down+15 && n%5===0)
-      exitMessage(rt,n,record,leave && cg===88 && mq===84 && state.amulet.count===1);
+      exitMessage(rt,n,record,leave && cg===88 && mq===84 && state.amulet.count===1,extent);
     if (fromExterior || leave && record.result) {
       const stage=fromExterior?mq===100 && state.stages.includes(90) && state.stages.includes(100):mq===88;
       const outside=id===0x5e3d && stage && state.stages.includes(88) && state.amulet.count===1 &&
@@ -180,13 +180,17 @@ export function escapeWalk(path,leave=false,save=false,sceneReady=()=>true,fromE
       throw Error('unexpected exterior notification '+JSON.stringify({frame,menus,active:active && word(active+12)}));
     const note=record.notice??={opened:frame,active:word(active+12),stage:rt.guest[active+0x5c],clicks:[]};
     const dt=frame-note.opened;
-    const y=dt<120?326:0;
+    const x=extent.width/2,y=dt<120?Math.round(extent.height*326/480):0;
+    if (extent.width!==640) {
+      const manager=word(0xae14f0);
+      cursor=[44,52].map(i=>rt.view.getFloat32(manager+i,true));
+    }
     if (!y) throw Error('exterior notification still open '+JSON.stringify({note,cursor,menus}));
     if (cursor && [15,17].includes(dt%40)) {
       noticeMotion.push(frame);
-      rt.receiveInput({type:'mousemove',dx:320-cursor[0],dy:y-cursor[1]});
+      rt.receiveInput({type:'mousemove',dx:Math.round(x-cursor[0]),dy:Math.round(y-cursor[1])});
     }
-    if (cursor && dt%40===20 && Math.hypot(cursor[0]-320,cursor[1]-y)<3) {
+    if (cursor && dt%40===20 && Math.hypot(cursor[0]-x,cursor[1]-y)<3) {
       note.clicks.push([frame,...cursor]);
       note.click=frame;
       rt.receiveInput({type:'mousedown',button:0});
