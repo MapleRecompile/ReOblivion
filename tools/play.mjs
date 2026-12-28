@@ -2,7 +2,7 @@
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {readFile,stat} from 'node:fs/promises';
-import {interactiveBuild} from './play_build.mjs';
+import {interactiveBuild,playBuild} from './play_build.mjs';
 import {playEngine} from './play_engine.mjs';
 import {audioAsset,playPacks} from './play_packs.mjs';
 import {fileURLToPath} from 'node:url';
@@ -22,7 +22,9 @@ const {mount,assetVersion}=await imageProfile(process.env.REOBLIVION_IMAGE??root
 const files=Object.values(JSON.parse(await readFile(profile+'inputs.lock.json')).files).filter(x=>x.role==='playerAssets');
 const dispatch=process.env.REOBLIVION_PLAY_DISPATCH;
 const {layout,acquire,capture,sha,zones}=await interactiveBuild(root,dispatch);
-const engine=playEngine(acquire,root);
+const previous=process.env.REOBLIVION_PREVIOUS_DISPATCH;
+const prior=previous===undefined?null:await playBuild(root,previous);
+const engine=playEngine(acquire,root,prior?.acquire);
 const packs=process.env.REOBLIVION_PACKS===undefined?null:await playPacks(process.env.REOBLIVION_PACKS,files,
   JSON.parse(await readFile(root+'reports/tes4-1.0.228-cb6aa2fb/packs.json')));
 if (zones) console.error('Using verified '+zones+'-zone build',sha);

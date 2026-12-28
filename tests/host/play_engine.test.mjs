@@ -24,9 +24,9 @@ function fixture() {
   }
   return bytes;
 }
-function server(data) {
+function server(data,previous) {
   const state={data,opened:0,closed:0};
-  const handle=playEngine(async()=>{
+  const acquire=async()=>{
     const source=state.data;
     state.opened++;
     return {size:source.length,sha:state.sha??digest(source),file:{
@@ -35,8 +35,8 @@ function server(data) {
       },
       async close() {state.closed++;}
     }};
-  });
-  return {handle,state};
+  };
+  return {handle:playEngine(acquire,undefined,previous),state,acquire};
 }
 function setup(handle,store,{profile='fast',damage=false}={}) {
   const path='Data/Test.bsa',files=[{path,bytes:page}];
@@ -142,4 +142,41 @@ test('ordered pairs and the odd final block match serial level 8 encoding',async
     assert.deepEqual(row,[encoded.length,1,digest(encoded),digest(raw)]);
   }
   assert.equal(state.opened,state.closed);
+});
+
+test('shifted engine reuses anchored blocks across upgrades, cold starts and damaged OPFS entries',async()=>{
+  const block=1<<20;
+  const bytes=Buffer.alloc(3*block);
+  bytes.set(signature);
+  const n=bytes.length-13;
+  bytes.set([0,128|(n&127),128|((n>>7)&127),128|((n>>14)&127),n>>21,0],8);
+  for(let pos=14;pos+4<=bytes.length;pos+=4) bytes.writeUInt32LE(pos%65537,pos);
+  const inserted=Buffer.from([0,4,0,42,43,44]);
+  const next=Buffer.concat([signature,inserted,bytes.subarray(8)]);
+  const old=server(bytes),updated=server(next,old.acquire),cache=storageFixture();
+  await setup(old.handle,cache.storage).source.loadEngine();
+  const index=async handle=>{
+    const {catalog}=JSON.parse((await handle('/stream/release.json')).bytes);
+    return JSON.parse((await handle('/stream/catalog/'+catalog+'.json')).bytes);
+  };
+  const live=await index(updated.handle),rows=live.objects.flatMap(o=>o[2]);
+  assert.equal(live.schema,2);
+  assert.equal(rows.reduce((sum,row)=>sum+row[4],0),next.length);
+  const previous=(await index(old.handle)).objects.flatMap(o=>o[2]);
+  for(const row of previous.slice(1)) assert.ok(rows.some(r=>r[2]===row[2]));
+  const warm=setup(updated.handle,cache.storage);
+  assert.equal((await warm.source.loadEngine()).wasmSha256,digest(next));
+  assert.equal(warm.source.stats().pace.engine.cached,previous.slice(1).reduce((s,r)=>s+r[0],0));
+  const cold=setup(updated.handle,storageFixture().storage);
+  assert.equal((await cold.source.loadEngine()).wasmSha256,digest(next));
+  assert.equal(cold.source.stats().pace.engine.cached,0);
+  const [size,,encoded]=previous[1];
+  cache.files.get(encoded+'.'+size)[0]^=1;
+  const repair=setup(updated.handle,cache.storage);
+  await repair.source.loadEngine();
+  assert.equal(repair.source.stats().pace.engine.encoded-repair.source.stats().pace.engine.cached,size);
+  old.state.sha='0'.repeat(64);
+  await assert.rejects(server(next,old.acquire).handle('/stream/release.json'));
+  assert.equal(old.state.opened,old.state.closed);
+  assert.equal(updated.state.opened,updated.state.closed);
 });

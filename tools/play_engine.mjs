@@ -28,8 +28,23 @@ async function decoder(root) {
   throw Error('missing verified Zstd decoder, set REOBLIVION_ZSTD_DIR');
 }
 
-async function pack({file,sha,size}) {
+async function pack(current,previous) {
+  const {file,sha,size}=current;
   if (!Number.isSafeInteger(size) || size<8 || size>400*blockBytes) throw RangeError('engine size');
+  const lengths=[];
+  if (previous) {
+    const old=await previous();
+    try {
+      const {engineLengths}=await import('./engine_anchors.mjs');
+      lengths.push(...await engineLengths(current,old));
+    } finally {await old.file.close();}
+    if (lengths.length>400 || lengths.some(n=>!Number.isSafeInteger(n) || n<1 || n>blockBytes) ||
+        lengths.reduce((sum,n)=>sum+n,0)!==size) throw Error('invalid engine anchor lengths');
+  } else {
+    for (let pos=0;pos<size;pos+=blockBytes) lengths.push(Math.min(blockBytes,size-pos));
+  }
+  // Keep the original wire format byte-for-byte for ordinary fixed blocks.
+  const schema=lengths.some((n,i)=>i+1<lengths.length && n!==blockBytes)?2:1;
   const compress=promisify(zlib.zstdCompress),hash=createHash('sha256');
   const objects=[],packs=new Map();
   let parts=[],rows=[],length=0;
@@ -42,15 +57,16 @@ async function pack({file,sha,size}) {
   // The first request builds a snapshot. Bound compression to two libuv
   // jobs and keep the file reads, digest and catalog order deterministic.
   const options={params:{[zlib.constants.ZSTD_c_compressionLevel]:8}};
-  for (let start=0;start<size;) {
+  for (let start=0,index=0;index<lengths.length;) {
     const batch=[];
-    for (;batch.length<2 && start<size;start+=blockBytes) {
-      const bytes=Buffer.allocUnsafe(Math.min(blockBytes,size-start));
+    while (batch.length<2 && index<lengths.length) {
+      const bytes=Buffer.allocUnsafe(lengths[index++]);
       for (let n=0;n<bytes.length;) {
         const {bytesRead}=await file.read(bytes,n,bytes.length-n,start+n);
         if (!bytesRead) throw Error('truncated engine');
         n+=bytesRead;
       }
+      start+=bytes.length;
       hash.update(bytes);
       batch.push(bytes);
     }
@@ -59,14 +75,16 @@ async function pack({file,sha,size}) {
       const encoded=results[i];
       const codec=+(encoded.length<bytes.length),stored=codec?encoded:bytes;
       if (length+stored.length>16*blockBytes) flush();
-      rows.push([stored.length,codec,digest(stored),digest(bytes)]);
+      const row=[stored.length,codec,digest(stored),digest(bytes)];
+      if (schema===2) row.push(bytes.length);
+      rows.push(row);
       parts.push(stored);
       length+=stored.length;
     }
   }
   if (hash.digest('hex')!==sha) throw Error('engine changed while packing');
   flush();
-  const data=Buffer.from(JSON.stringify({schema:1,blockBytes,bytes:size,sha256:sha,objects}));
+  const data=Buffer.from(JSON.stringify({schema,blockBytes,bytes:size,sha256:sha,objects}));
   if (data.length>65536) throw RangeError('engine catalog size');
   const catalog=digest(data),catalogPath='/stream/catalog/'+catalog+'.json';
   // Fixed size so that even this first request needs a permit.
@@ -75,12 +93,12 @@ async function pack({file,sha,size}) {
   return {sha,release,catalogPath,data,packs};
 }
 
-export function playEngine(acquire,root) {
+export function playEngine(acquire,root,previous) {
   let active,pending,modules;
   async function refresh() {
     const verified=await acquire();
     try {
-      if (active?.sha!==verified.sha) active=await pack(verified);
+      if (active?.sha!==verified.sha) active=await pack(verified,previous);
       return active.release;
     } finally {await verified.file.close();}
   }
