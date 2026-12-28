@@ -89,9 +89,10 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
     if ((zEnable!==0 && zEnable!==1) || render[8]!==3 || render[9]!==2 || !(render[23]>=1 && render[23]<=8) ||
         render[28] || render[152] || render[175] || render[194] || render[195] || render[206])
       return unsupported('programmable render state');
-    const images=[];
+    const samplers=program.ps.result.reflection.samplers,images=new Array(samplers.length);
     let lodBias=false,cubeMask=0;
-    for (let s of program.ps.result.reflection.samplers) {
+    for (let i=0;i<samplers.length;i++) {
+      let s=samplers[i];
       const decoded=state.drawSampler(s.index);
       if (!decoded) return unsupported('programmable sampler '+s.index);
       const {u,v,mip,mag,min,bias}=decoded;
@@ -116,7 +117,7 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
         }
       }
       if (bias) lodBias=true;
-      images.push({image,s,u,v,mip,mag,min,bias});
+      images[i]={image,s,u,v,mip,mag,min,bias};
     }
     const error=vb.ensure() || ib.ensure();
     if (error) return error;

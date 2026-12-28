@@ -1512,7 +1512,10 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(100,0,get(dst),0,20),0);
   assert.equal(dev(27,8,0,101,1,dst,0),0);
   assert.equal(dev(104,get(dst)),0);
+  const args=[5,0,0,4,0,2];
+  assert.equal(dev(82,...args),invalid); // no scene
   assert.equal(dev(41),0);
+  assert.match(dev(82,...args).pending,/programmable pipeline/); // missing backend
   let submissions=0,expectedAlpha=null,expectedStrip=true,expectedBlend,expectedDepth=true;
   target.drawProgrammable=packet=>{
     assert.deepEqual(packet.alphaTest,expectedAlpha);

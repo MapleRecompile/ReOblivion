@@ -173,6 +173,32 @@ test('programmable sampler updates preserve submitted packets and retry invalid 
   assert.equal(packets[1].images[0].bias,-0.25);
 });
 
+test('sampler lists stay ordered and independent after a late rejection and a shader switch',()=>{
+  const state=deviceState({},640,480),packets=[],reads=[];
+  const target={drawProgrammable:packet=>{packets.push(packet);return 0;}};
+  let uploads=0;
+  const buffer={gpu:{},size:2048,format:101,ensure(){uploads++;return 0;}};
+  const buffers={binding:()=>({buffer,offset:0,stride:20})};
+  const samplers=Array.from({length:16},(_,i)=>({index:15-i,type:'2d'}));
+  const image={layout:{format:21,cube:true}};
+  let busy=true;
+  const textures={sample(i){reads.push(i);return i===0 && busy?false:i===3?image:null;}};
+  const draw=list=>indexedDraw(target,buffers,textures,state,0,true,null,[4,0,0,4,0,2],
+    {elements:[[0]],ps:{result:{reflection:{samplers:list}}}});
+  assert.match(draw(samplers).pending,/texture 0 unavailable/);
+  assert.deepEqual(reads,samplers.map(s=>s.index));
+  assert.equal(uploads,0);
+  assert.equal(packets.length,0);
+  busy=false;
+  assert.equal(draw(samplers),0);
+  assert.equal(draw([]),0);
+  assert.equal(draw([samplers[15]]),0);
+  assert.deepEqual(packets.map(p=>p.images.map(i=>i.s.index)),[samplers.map(s=>s.index),[],[0]]);
+  assert.deepEqual(packets.map(p=>p.cubeMask),[1<<3,0,0]);
+  assert.equal(packets[0].images[12].s.type,'cube');
+  assert.equal(samplers[12].type,'2d');
+});
+
 test('draw words track each valid render key and leave previously submitted packets intact',()=>{
   const state=deviceState({},640,480);
   const {renderWords}=state.drawState();

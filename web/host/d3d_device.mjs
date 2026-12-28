@@ -182,7 +182,7 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       }
     }
     function run(method,args,t,frame) {
-      // Handle frequent uploads and binds before unpacking a six-word frame.
+      // indexedDraw already unpacks the complete six-word draw frame.
       // Sampler state remains writable even while the display is lost.
       switch (method) {
         case 'SetVertexShaderConstantF':
@@ -192,6 +192,21 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
           return target.lost()?lost:textures.bind(args[0],args[1]);
         case 'SetSamplerState':
           return state.call(method,args[0],args[1],args[2],frame);
+        case 'DrawIndexedPrimitive':
+          if (!scene) return invalid;
+          if (target.lost()) return lost;
+          if (depth && (explicit?mismatch():small() && cubeDepth!==color))
+            return {pending:'D3D9 depth draw extent'};
+          if (shaders.bound.vs || shaders.bound.ps) {
+            const elements=declarations.elements();
+            if (!target.drawProgrammable || !shaders.bound.vs || !shaders.bound.ps || !elements)
+              return {pending:'D3D9 indexed draw: programmable pipeline'};
+            return indexedDraw(target,buffers,textures,state,0,depth,color,args,{
+              vs:shaders.bound.vs.compiled,ps:shaders.bound.ps.compiled,
+              elements,constants:shaders.constants
+            });
+          }
+          return indexedDraw(target,buffers,textures,state,declarations.layout(),depth,color,args,undefined,declarations);
       }
       const [a,b,c,d,e,f]=args;
       switch (method) {
@@ -215,20 +230,6 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'SetVertexShaderConstantB': case 'GetVertexShaderConstantB':
         case 'SetPixelShaderConstantB': case 'GetPixelShaderConstantB':
           return target.lost()?lost:shaders.transfer(method,a,b,c,frame);
-        case 'DrawIndexedPrimitive':
-          if (!scene) return invalid;
-          if (target.lost()) return lost;
-          if (depth && (explicit?mismatch():small() && cubeDepth!==color))
-            return {pending:'D3D9 depth draw extent'};
-          if (shaders.bound.vs || shaders.bound.ps) {
-            if (!target.drawProgrammable || !shaders.bound.vs || !shaders.bound.ps || !declarations.elements())
-              return {pending:'D3D9 indexed draw: programmable pipeline'};
-            return indexedDraw(target,buffers,textures,state,0,depth,color,args,{
-              vs:shaders.bound.vs.compiled,ps:shaders.bound.ps.compiled,
-              elements:declarations.elements(),constants:shaders.constants
-            });
-          }
-          return indexedDraw(target,buffers,textures,state,declarations.layout(),depth,color,args,undefined,declarations);
         case 'SetStreamSource': return target.lost()?lost:buffers.bind(a,b,c,d);
         case 'SetIndices': return target.lost()?lost:buffers.bind(-1,a);
         case 'CreateVertexDeclaration': return target.lost()?lost:declarations.create(live,a,b,frame);
