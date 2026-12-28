@@ -1,4 +1,4 @@
-"""Play from New Game through the prison and pit without restarting after F5."""
+"""Play from New Game through the prison, pit and dungeon without restarting after F5."""
 import argparse
 import json
 import math
@@ -7,8 +7,9 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from tools.analyze.pe import ROOT, REPORT, require
+from tools.trace_dungeon_restore import hall_summary,magic_summary,ramp_summary,zombie_summary
 from tools.trace_gear_restore import (breach_summary,dungeon_demand,dungeon_summary,message_effects,
-                                      shaman_summary,thief_summary)
+                                      shaman_summary,thief_summary,tutorial_effects)
 from tools.trace_passage import (capture_unmapped,combat_summary,gear_audio,gear_summary,loot_summary,
                                  number,page_demand,phase,pit_summary,slots)
 
@@ -45,13 +46,40 @@ def handoff(b):
                 all(r['cg'] in (29,30) and r['mq']==28 and not r['open'] and 1004 in r['menus']
                     for r in (previous,current)),'invalid equipment handoff')
         end+=wall_end+1
+    if 'magic' in chain:
+        require('wall' in chain,'missing wall before magic')
+        magic=chain['magic']
+        previous,current=wall['frames'][-1],magic['frames'][0]
+        length=magic['frames'][-1]['n']
+        require(not magic['resumed'] and not magic['polls'] and
+                chain['magicAt']==chain['wallAt']+wall_end+1 and current['n']==magic['start']==0 and
+                length in (650,2200,4200) and previous['ms']<current['ms'] and
+                math.dist(previous['player'],current['player'])<2 and
+                all(r['cg']==30 and r['mq']==52 and 1004 in r['menus'] and
+                    not {1001,1007,1008,1009,1011}.intersection(r['menus']) for r in (previous,current)),
+                'invalid live tutorial handoff')
+        end+=length+1
     require(b['sceneSwaps']==end and
             all(row['frame']==i for i,row in enumerate(b['player'],86)) and
             b['player'][-1]['frame']==b['sceneSwaps'],'missing continuous player frames')
     return origin
 
 
+def before_next_segment(b,following):
+    """Drop the transition to sample zero and later Presents from a demand window."""
+    count=following['frames'][-1]['n']+1
+    reuse=b['pageReuse']
+    demand=reuse['firstUse']
+    intervals=demand['intervals']
+    require(0<count<len(intervals),'missing earlier page samples')
+    prior=dict(reuse,unique=reuse['unique']-sum(intervals[-count:]),
+               firstUse=dict(demand,intervals=intervals[:-count]))
+    return dict(b,presents=b['presents']-count,pageReuse=prior)
+
+
 def wall_report(b):
+    if 'magic' in b['continuous']:
+        b=before_next_segment(b,b['continuous']['magic'])
     wall=b['continuous']['wall']
     gate=b['playerResult']['gate']['wall']
     segment=dict(b,passage=wall,playerResult={'gate':gate})
@@ -65,14 +93,50 @@ def wall_report(b):
                 wallDemand=page_demand(segment))
 
 
-def verify(trace,dungeon=False):
+def live_dungeon(b,report,destination):
+    chain=b['continuous']
+    passage=chain['magic']
+    gate=b['playerResult']['gate']
+    length={'magic':650,'zombie':2200,'hall':4200}[destination]
+    require(passage['frames'][-1]['n']==length,'incomplete dungeon walk')
+    reply=b['dungeon']['tutorial']
+    effects=tutorial_effects(reply,report['dungeon'],gate['wall']['audio'])
+    require('down' not in reply and reply['closed']+25<=chain['wall']['settled'] and
+            b['music']['packets']>0,'unexpected save or incomplete dungeon audio')
+    samples=passage['samples']
+    require([r['n'] for r in samples]==[0,25,100],'missing live dungeon samples')
+    equipped=number(report['gear']['form'])
+    for r in samples:
+        require(r['mq']==52 and r['cg']==30 and r['stages']==reply['prompt']['stages'] and
+                r['kills']==report['shaman']['kills'] and number(r['id'])==0x22ff6 and
+                number(r['back'])==0x2485c and 1004 in r['menus'] and
+                not {1001,1007,1008,1009,1011}.intersection(r['menus']) and
+                math.dist(r['player'],report['dungeon']['finalPosition'])<2 and
+                [number(i['id']) for i in r['items']]==[0x47abf,0x66c44,0x47ac2,0x159826] and
+                all(i['count']==1 and i['equipped'] is (number(i['id'])==equipped) for i in r['items']),
+                'live dungeon state mismatch')
+    segment=dict(b,passage=passage,playerResult={'gate':gate['magic']})
+    result=dict(magicOrigin=b['quest']['controlsAt']+chain['magicAt'],
+                tutorial=dict(confirmed=reply['closed'],effects=effects),state=samples[-1],
+                magic=magic_summary(segment),dungeonDemand=page_demand(segment))
+    if destination in ('zombie','hall'):
+        result['zombie']=zombie_summary(segment,result['magic'])
+        result['ramps']=ramp_summary(segment,result['zombie'],destination=='hall')
+    if destination=='hall':
+        result['hall']=hall_summary(segment)
+    return result
+
+
+def verify(trace,dungeon=False,*,destination=None):
+    dungeon=dungeon or destination is not None
     b=trace['build']
     require(trace['stop']['reason']=='player route collected','continuous route stopped')
     origin=handoff(b)
     gate=b['playerResult']['gate']
     first=gate['prison']
     chain=b['continuous']
-    require(('wall' in chain)==dungeon,'wrong continuous destination')
+    require(('wall' in chain)==dungeon and ('magic' in chain)==(destination is not None),
+            'wrong continuous destination')
     stages=[s['cg'] for s in first['stages'] if s['cg']>=19]
     require(stages==[19,20] and len(first['dialogue']['replies'])==4 and
             first['forwardPolls']==125,'missing prison progression')
@@ -102,19 +166,26 @@ def verify(trace,dungeon=False):
                 combat=combat_summary(segment),loot=loot_summary(segment),gear=gear,gearAudio=gear_audio(segment,gear))
     if dungeon:
         result.update(wall_report(b))
+        if destination:
+            result.update(live_dungeon(b,result,destination))
     else:
         result['logicalDemand']=page_demand(segment)
     return result
 
 
-def run(report=False,dungeon=False):
+def run(report=False,dungeon=False,*,destination=None):
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
     cmd=['node','tools/trace.mjs','build/post','generated/post/initializers/initializers.json',
          '--trace-forms','--trace-new-game','--trace-scene','--link-scene','--follow-scene',
          '--trace-done','--trace-cubes','--trace-player','--trace-passage','--walk-passage',
          '--follow-ambush','--pit-combat','--pit-loot','--pit-gear','--continuous-gear']
-    if dungeon:
+    if dungeon or destination:
         cmd.extend(['--walk-breach','--take-thief','--search-shaman','--enter-dungeon'])
+    if destination:
+        for step in ('magic','zombie','hall'):
+            cmd.append(f'--{step}-walk')
+            if step==destination:
+                break
     with TemporaryDirectory(prefix='reoblivion-continuous-') as work:
         result=subprocess.run(cmd,cwd=ROOT,env=dict(os.environ,REOBLIVION_SAVE_PROBE=work),
                               stdout=subprocess.PIPE,timeout=1800)
@@ -122,16 +193,19 @@ def run(report=False,dungeon=False):
     capture_unmapped(trace,False,REPORT if report else None)
     require(trace['stop']['reason']=='player route collected',str(trace['stop'])[:500])
     result.check_returncode()
-    return verify(trace,dungeon)
+    return verify(trace,dungeon,destination=destination)
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--enter-dungeon',action='store_true',help='cross the wall, take the key and enter the next cell')
+    for step in ('magic','zombie','hall'):
+        parser.add_argument(f'--{step}-walk',action='store_true',help=f'include all steps through {step}')
     args=parser.parse_args()
-    result=run(args.report,args.enter_dungeon)
+    destination=next((s for s in ('hall','zombie','magic') if getattr(args,s+'_walk')),None)
+    result=run(args.report,args.enter_dungeon,destination=destination)
     if args.report:
-        name='dungeon' if args.enter_dungeon else 'gear'
+        name=destination or ('dungeon' if args.enter_dungeon else 'gear')
         (REPORT/f'passage-continuous-{name}-local.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result))

@@ -228,17 +228,26 @@ def container_summary(build):
                 calls=dict(total=number(calls['total']),top=top,other=number(calls['other'])))
 
 
-def dungeon_save(build,report):
-    save=build['dungeon']['save']
+def tutorial_effects(save,dungeon,audio):
     prompt=save.get('prompt',{})
     clicks=save['clicks']
-    require(prompt.get('n')==report['dungeon']['nextPrompt'] and number(prompt.get('active',0))==0x1e723 and
-            prompt['callback']==prompt['arg']==0 and clicks and prompt['n']<clicks[0][0]<=clicks[-1][0]<
-            save['closed']==save['down']-25 and save['button']==1 and save['payloadMatches'] is True,
+    require(prompt.get('n')==dungeon['nextPrompt'] and number(prompt.get('active',0))==0x1e723 and
+            prompt['callback']==prompt['arg']==0 and {28,34,52}.issubset(prompt['stages']) and clicks and
+            prompt['n']<clicks[0][0]<=clicks[-1][0]<save['closed'] and
+            save['button']==1 and save['payloadMatches'] is True,
             'missing dungeon tutorial confirmation')
+    return stereo_effects(audio,[
+        ('prompt',prompt['n']-1,clicks[0][0],0x20670,0x3f1ca,27072),
+        ('accept',clicks[-1][0],save['closed'],40000,0x10883,32397)])
+
+
+def dungeon_save(build,report):
+    save=build['dungeon']['save']
+    effects=tutorial_effects(save,report['dungeon'],build['playerResult']['gate']['audio'])
+    prompt=save['prompt']
     samples=save['samples']
     require([r['n'] for r in samples]==[save['down'],2400] and
-            {28,34,52}.issubset(prompt['stages']),'missing dungeon checkpoint samples')
+            save['closed']==save['down']-25,'missing dungeon checkpoint samples')
     equipped=number(report['gearRestore']['equipped'])
     for row in samples:
         items=row['items']
@@ -250,9 +259,6 @@ def dungeon_save(build,report):
                 [number(w['id']) for w in items]==[0x47abf,0x66c44,0x47ac2,0x159826] and
                 all(w['count']==1 and w['equipped'] is (number(w['id'])==equipped) for w in items),
                 'wrong dungeon save state')
-    effects=stereo_effects(build['playerResult']['gate']['audio'],[
-        ('prompt',prompt['n']-1,clicks[0][0],0x20670,0x3f1ca,27072),
-        ('accept',clicks[-1][0],save['closed'],40000,0x10883,32397)])
     return dict(confirmed=save['closed'],savedAt=save['down'],rotationSwap=build['saveRotation'][1]['swap'],
                 effects=effects,bytes=slots(build)[True],state=samples[0])
 
