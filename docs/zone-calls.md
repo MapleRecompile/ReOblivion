@@ -168,3 +168,27 @@ node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-call
 | 有同版缓存 | 19,906 | 0 | 0 |
 
 升级时复用 117 / 125 个块，合计 16,400,646 字节。按同样边界，传输量比冷读低 93.16%。未改默认试玩构建或部署。
+
+## 70 处跨区调用的实绘
+
+[配对版](../tools/perf/zone_calls.py)使用普通紧凑直接调用 `f5ae00b5098e`，A 为直接调用，B 为原分派。两侧都使用[减少索引绘制重复解包](device-draw-entry.md)后的宿主。相同 1080p 默认画质和 60 秒室外转镜流程。所有帧用于 FPS 和长帧计数，组间差沿用 32 处对照的窗口切分，负数表示 A 更快。时间单位 ms。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-calls/compact-pair --resolution 1920x1080 --report --restart --soak-seconds 60 --paired-soak --poll-soak --frame-io
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-calls/compact-pair --resolution 1920x1080 --report --restart --soak-seconds 60 --paired-soak --poll-soak --frame-io --reverse-pair
+```
+
+| 次序 | 组数 | A / B 均值 | 前 / 后窗组差中位 | 总组差中位 | 余差中位 | P95 A / B | P99 A / B |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [ABBABAAB](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-f5ae00b5098e-wakes-pages-paired-poll-local.json) | 177 | 40.321 / 40.556 | −0.388 / −0.425 | −0.400 | −0.400 | 47.5 / 47.1 | 63.5 / 63.2 |
+| [BAABABBA](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-f5ae00b5098e-wakes-pages-reverse-paired-poll-local.json) | 186 | 38.128 / 38.736 | −0.625 / −0.775 | −0.725 | −0.650 | 41.4 / 43.4 | 60.1 / 63.4 |
+
+| 次序 | 全部间隔数 | 时长 s | 混合 FPS | 超过 50 ms | 超过 100 ms | 最长 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 1,480 | 60.045 | 24.65 | 59 | 6 | 166.6 |
+| BAABABBA | 1,557 | 60.052 | 25.93 | 40 | 3 | 220.8 |
+
+均通过出门、自动存档、重启继续及移动检查。加载期间另有编译和回归测试，采样前已结束。静音音乐四次启动均无欠载。四个窗口的组差中位数均为负，扣除等待和让出后 A 在 241 组较快，B 在 117 组较快，5 组持平。正序和反序的入组可编程绘制总量 A 分别多 22 和 23 次。
+
+普通组有重复可见的改善，但正序 P95 和 P99 略长。反序第 1478 帧 A 用了 220.8 ms，显式等待为零，主动让出 5.4 ms。两轮都没有间隔达到 16.67 ms。混合 FPS 不能当成 A 单独运行的帧率。此处未测试只内联两个重叠区的独立版帧耗，保留默认入口。两种次序结束后已清理配对构建。
