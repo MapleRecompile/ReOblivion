@@ -53,7 +53,7 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 
 ## 独立入口和升级带宽
 
-两种模式均导出单个运行入口，未改变默认配置。第一种把被调区的副本直接内联到调用方。在 driver.cpp 中复用现有的栈特化与浮点辅助函数，逐字检查已有的同名热块译文。第二种保留跨区调用和返回续点检查，改为直接调用当前路由中的原区函数，避免复制被调区。要求被调区与调用区集合不相交，防止生成递归。对被调区找不到唯一的有效函数名时拒绝构建。
+两种模式均导出单个运行入口，未改变默认配置。第一种把被调区的副本直接内联到调用方。在 driver.cpp 中复用现有的栈特化与浮点辅助函数，逐字检查已有的同名热块译文。第二种保留跨区调用和返回续点检查，改为直接调用当前路由中的原区函数，避免复制被调区。这批 32 处的被调区与调用区恰好没有重叠。对被调区找不到唯一的有效函数名时拒绝构建。
 
 ```sh
 .venv/bin/python -m tools.perf.zone_calls --single --output build/fps-calls/single
@@ -94,3 +94,32 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 | 后窗 | 771 | 25.71 | 49.5 | 72.3 | 94.2 | 38 | 50.6 |
 
 完整 60.057 秒有 1,582 个间隔，26.34 FPS，平均 37.96 ms，均超过 16.67 ms。没有超过 100 ms 的帧。单列两次窗口首帧后各窗为 27.00 和 25.76 FPS。显式等待合计 252.2 ms，主动让出 373.7 ms。扣除这两项后仍有 36 帧超过 50 ms，其中 34 帧没有资源页到达。该会话验证了独立版能实绘，不能用来推断相对独立默认版的净收益。它和上述配对版的被调区实现不同，无法直接套用配对帧差。实测后临时模块和对象清单均已清理。
+
+## 按源区成本选取 70 个调用点
+
+[选址工具](../tools/perf/call_coverage.py)先核对普通帧采样和栈合并版的哈希，再从 Wasm 名称节和代码段读取每个区的函数体字节数。仅用训练窗按区内所有合格调用点的采样次数除以字节数降序排列，按整区纳入，最多 112 KiB。这个预算只约束原函数体之和，额外检查和路由也要占用空间。
+
+静态遍历在遇到嵌套调用时停止探索该分支，仍可从其他分支识别可达的 RET。保留原有预算和状态检查，只有运行时返回块和真实返回地址同时命中才能直连续点。两个源区也被其他调用点引用。所有快速调用都以原始路由中的符号为目标，避免试验代码自身再递归调用。缺少或重复的路由、引用试验符号都会使生成失败。
+
+选中 33 个区共 70 处，训练窗 30,240 个源块样本，留出窗 29,877 个，占留出窗跨热区直接调用源样本的 37.3%。旧 32 处方案在同一留出窗有 19,134 个。覆盖数无法给出运行时续接成功率或节省的毫秒数。
+
+```sh
+.venv/bin/python -m unittest tests.test_zone_calls tests.test_call_coverage
+.venv/bin/python -m tools.perf.call_coverage --list compact
+.venv/bin/python -m tools.perf.zone_calls --compact-pair --output build/fps-calls/compact-pair
+set -eo pipefail
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate build/fps-calls/compact-pair
+.venv/bin/python -m tools.perf.call_entries --compact | node tools/perf/call_entries.mjs build/fps-stack-single/candidate build/fps-calls/compact-pair
+```
+
+配对模块 `f5ae00b5098e` 共 128,378,687 字节，客体基址、寄存器位置和内存大小与栈合并版相同。71,944 组单块差分通过，含 270 组相同陷阱和 28 组其他相同退出。两个入口方案都通过 2,284 组多块差分，560 次进入被调入口，400 次返回地址匹配，396 次成功执行续点，4 次相同陷阱。61 个调用点至少执行一次续点。另有 72 次在嵌套调用处停止延伸。探针最多执行 11 块，检查范围和前文的多块差分相同。
+
+### 独立版的分块代价
+
+```sh
+.venv/bin/python -m tools.perf.zone_calls --compact --output build/fps-calls/compact
+set -eo pipefail; .venv/bin/python -m tools.perf.call_entries --compact | node tools/perf/call_entries.mjs build/fps-stack-single/candidate build/fps-calls/compact
+node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-calls/compact
+```
+
+独立版 `f6b0defab4f3` 共 128,217,207 字节，也通过 71,944 组单块差分。冷读按固定边界为 17,607,980 字节，沿旧块边界为 17,610,821 字节。假定旧版缓存完整，沿旧块边界仍需 14,913,619 字节，仅复用 6 / 124 块。以上按本地压缩数据和索引计算。按区地址归一化 Wasm 函数名后，具名函数从 420,998 增至 421,000，正好在 `0x6c4400` 和 `0x701200` 各增加一份。两区同时作为调用方和被调方，独立版保留了两份原始区，后续大批函数编号发生变化。相比独立 32 处方案，这个版本的升级流量高约 13.7 MB。

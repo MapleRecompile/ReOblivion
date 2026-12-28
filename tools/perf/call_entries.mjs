@@ -20,8 +20,8 @@ const paired=compact ? trial.hash==='f5ae00b5098eaedc64945db582e568e0195a1f67752
   '58554b5a4586e962f8942ea20ffe8d39148709e3b93be794ae6c1c292658714b',
   '9d4591e886c2e4db84ee8bf609607c46fa3dd64dcb7799bc96b7dbb11dcc204d'
 ].includes(trial.hash);
-if (compact) assert.ok(paired);
-if (!paired) assert.ok([
+if (compact && !paired) assert.equal(trial.hash,'f6b0defab4f3a0db2e02cd8df9504d84104c92bc89402b27bef6f8eaa64d2ae3');
+else if (!paired) assert.ok([
   '42f20263fb164ebb2e3ebd338149d8c9e1889471dc381890fd05af3b58528675',
   'a6482269d25771bc5a7360e134ee7bc9af6b6823561fd942b2c8be1b930d3333'
 ].includes(trial.hash));
