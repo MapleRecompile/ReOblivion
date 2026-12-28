@@ -1,0 +1,126 @@
+diff --git a/web/host/locals.mjs b/web/host/locals.mjs
+index 6c784c6..e29de98 100644
+--- a/web/host/locals.mjs
++++ b/web/host/locals.mjs
+@@ -114,6 +114,14 @@ export function threadLocals(guest, layout, { processId=1 }={}) {
+       default: throw Error('unexpected thread service');
+     }
+   }
+-  return {attach,teb,setError,call,scalar,names:()=>Object.fromEntries(names),words:name=>contracts.get(name),
++  // An optional in-driver import must defer to the JS validator if the
++  // current thread was detached. Reuse the normal TEB cache on a switch.
++  function attached(id) {
++    if (id===recent && recent) return true;
++    if (!threads.has(id)) return false;
++    teb(id);
++    return true;
++  }
++  return {attach,teb,attached,setError,call,scalar,names:()=>Object.fromEntries(names),words:name=>contracts.get(name),
+           detach(thread) { teb(thread); recent=0; threads.delete(thread); names.delete(thread); }};
+ }
+diff --git a/web/host/runtime.mjs b/web/host/runtime.mjs
+index 466d226..daf28fb 100644
+--- a/web/host/runtime.mjs
++++ b/web/host/runtime.mjs
+@@ -33,6 +33,6 @@
+ // One guest process per fresh Wasm instance. The loop is bounded by both
+ // block work and host calls. A pending call may be retried without popping it.
+-export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, profile, services=[], graphicsProfile, soundProfile, mark}) {
++export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, profile, services=[], graphicsProfile, soundProfile, mark, fastInterlocked=false}) {
+   if (w.capacity()!==layout.guestBytes) throw Error('guest layout mismatch');
+   const guest=new Uint8Array(w.memory.buffer,w.guest(),w.capacity());
+   // The fixed CPU window keeps EIP immediately after the eight GPRs.
+@@ -90,6 +90,10 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
+   const scheduling=threads?scheduler(w,guest,locals,threads,critical,time):undefined;
+   const host=startupHost(w,table,{version,heaps,critical,modules,locals,scheduling,
+     services:providers});
++  // The experimental driver commits only a validated increment/decrement.
++  // Observers, mutable bindings and builds without the extra export stay
++  // on the original path. Every completion still consumes one host turn.
++  const pair=fastInterlocked && last && typeof w.run_interlocked_v1==='function' && host.interlockedPair();
+   const single=threads?null:{id:1,callbacks:callbackStack(w,guest,locals.teb(1))};
+   const calls=new Map();
+   // Both ends of the dynamic stub range are fixed when the module binds.
+@@ -103,13 +107,30 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
+   function poll(budget=4096) {
+     return turn(budget,success);
+   }
++  function accelerated(budget=4096) {
++    if (!Number.isInteger(budget) || budget<1 || budget>1e6) throw RangeError('block budget');
++    const idle=scheduling.before();
++    if (idle) return idle;
++    const task=scheduling.current();
++    const reason=locals.attached(task.id)
++      ?w.run_interlocked_v1(budget,pair.inc.pc,pair.dec.pc):w.run(budget);
++    if (reason===0x1001 || reason===0x1002) {
++      const entry=reason===0x1001?pair.inc:pair.dec;
++      entry.counter.count++;
++      return scheduling.completed(success,false,last[0]);
++    }
++    return finish(reason,task,success);
++  }
++  const unobserved=pair?accelerated:poll;
+   function step(budget=4096) { return turn(budget); }
+   function turn(budget,marker) {
+     if (!Number.isInteger(budget) || budget<1 || budget>1e6) throw RangeError('block budget');
+     const idle=scheduling?.before();
+     if (idle) return idle;
+     const task=scheduling?scheduling.current():single;
+-    const reason=w.run(budget);
++    return finish(w.run(budget),task,marker);
++  }
++  function finish(reason,task,marker) {
+     const pc=cpu[8], site=last?last[0]:w.last()>>>0, esp=registers[4];
+     let event;
+     if (reason===2 && (pc<firstUnbound || pc>=dynamicEnd)) {
+@@ -144,8 +165,9 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
+   }
+   function run({limit=16384,blockBudget=4096,observe}={}) {
+     if (!Number.isInteger(limit) || limit<1 || limit>1e6) throw RangeError('call budget');
++    const next=observe==null?unobserved:step;
+     for (let i=0;i<limit;i++) {
+-      const result=turn(blockBudget,observe==null?success:undefined);
++      const result=next(blockBudget);
+       observe?.(result);
+       if (!result.handled && !result.blocked) return result;
+     }
+@@ -163,5 +185,5 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
+     if (threads?!threads.tasks.has(thread):thread!==1) return false;
+     return gui.post(thread,msg);
+   }
+-  return {step,poll,run,stats,saves,serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
++  return {step,poll:unobserved,run,stats,saves,serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
+ }
+diff --git a/web/host/startup.mjs b/web/host/startup.mjs
+index 49b6d0d..3476579 100644
+--- a/web/host/startup.mjs
++++ b/web/host/startup.mjs
+@@ -179,5 +179,27 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
+     }
+     return commit(binding,pc,esp,next,cleanup,eax,site,thread,brief);
+   }
+-  return { handle, importGaps, completed };
++  // Only the built-in, fixed scalar bindings have the one-turn ABI of
++  // run_interlocked_v1. Keep the same per-symbol counters as normal calls.
++  function interlockedPair() {
++    if (!fixed || !locals || !scheduling) return;
++    let inc,dec;
++    for (const [pc,{slot,binding}] of stubs) {
++      if (slot.dll!=='kernel32.dll' ||
++          (slot.name!=='InterlockedIncrement' && slot.name!=='InterlockedDecrement')) continue;
++      if (pc>0xffffffff || slot.callingConvention!=='stdcall' || slot.stackWords!==1 ||
++          !binding.valid || binding.words!==1 || !binding.scalar ||
++          binding.service!==locals || binding.yielding || slot.iatRva===undefined) return;
++      const entry={pc,counter:binding.counter};
++      if (slot.name==='InterlockedIncrement') {
++        if (inc) return;
++        inc=entry;
++      } else {
++        if (dec) return;
++        dec=entry;
++      }
++    }
++    if (inc && dec) return {inc,dec};
++  }
++  return { handle, importGaps, completed, interlockedPair };
+ }
