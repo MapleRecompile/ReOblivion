@@ -189,6 +189,20 @@ class LivePassage(unittest.TestCase):
                 check()
             samples[1][key]=original
 
+    def test_equipment_matches_both_observed_captain_inventories(self):
+        from tools.trace_continuous import carried_weapons
+        for count in [0,1]:
+            first=[dict(id=ref,source=n,count=0,equipped=False)
+                   for ref,n in ((0x47abf,1),(0x66c44,count))]
+            last=[dict(w,count=w['source'],source=0,equipped=i==0) for i,w in enumerate(first)]
+            changes=[dict(weapons=first),dict(weapons=last)]
+            self.assertEqual(carried_weapons(changes,0x47abf),[1,count])
+            for field,value in [('count',1-count),('equipped',True),('source',1),('id',0x47abf)]:
+                bad=copy.deepcopy(changes)
+                bad[-1]['weapons'][1][field]=value
+                with self.assertRaises(ValueError):
+                    carried_weapons(bad,0x47abf)
+
     def test_pit_recovery_needs_a_continuous_return_to_the_same_ledge(self):
         from tools.trace_camp import check_return
         path=[[222,10,11,-711],[149,12,13,-691],[148,14,15,-682],[271,16,17,-449]]

@@ -146,6 +146,24 @@ def wall_report(b):
                 wallDemand=page_demand(segment))
 
 
+def carried_weapons(changes,equipped):
+    # The second sword need not be present when Renault is searched.
+    # Require exact conservation from the corpse through Take All to HUD.
+    ids=[0x47abf,0x66c44]
+    first=changes[0]['weapons']
+    counts=[w['source'] for w in first]
+    require(equipped in ids and counts in ([1,0],[1,1]) and
+            all(not w['count'] and not w['equipped'] for w in first),'unexpected captain inventory')
+    for row in changes:
+        items=row['weapons']
+        require([number(w['id']) for w in items]==ids and
+                all(w['source']>=0 and w['count']>=0 and w['source']+w['count']==total
+                    for w,total in zip(items,counts)),'weapon count changed in pit')
+    require(all(w['source']==0 and w['equipped'] is (number(w['id'])==equipped)
+                for w in changes[-1]['weapons']),'weapon missing from pit HUD')
+    return counts
+
+
 def live_dungeon(b,report,destination):
     b=through(b,'magic')
     chain=b['continuous']
@@ -160,6 +178,7 @@ def live_dungeon(b,report,destination):
     samples=passage['samples']
     require([r['n'] for r in samples]==[0,25,100],'missing live dungeon samples')
     equipped=number(report['gear']['form'])
+    counts=carried_weapons(b['pitGear']['changes'],equipped)+[1,1]
     for r in samples:
         require(r['mq']==52 and r['cg']==30 and r['stages']==reply['prompt']['stages'] and
                 r['kills']==report['shaman']['kills'] and number(r['id'])==0x22ff6 and
@@ -167,7 +186,8 @@ def live_dungeon(b,report,destination):
                 not {1001,1007,1008,1009,1011}.intersection(r['menus']) and
                 math.dist(r['player'],report['dungeon']['finalPosition'])<2 and
                 [number(i['id']) for i in r['items']]==[0x47abf,0x66c44,0x47ac2,0x159826] and
-                all(i['count']==1 and i['equipped'] is (number(i['id'])==equipped) for i in r['items']),
+                [i['count'] for i in r['items']]==counts and
+                all(i['equipped'] is (number(i['id'])==equipped) for i in r['items']),
                 'live dungeon state mismatch')
     segment=dict(b,passage=passage,playerResult={'gate':gate['magic']})
     result=dict(magicOrigin=b['quest']['controlsAt']+chain['magicAt'],
