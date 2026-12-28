@@ -1,0 +1,5527 @@
+{
+  "exit": {
+    "mode": "Chrome WebGPU, private ESS, muted real-time Web Audio, local image, 1.0.228",
+    "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+    "sourceWasm": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+    "review": {
+      "gate": {
+        "id": "0x0004BED7",
+        "down": 102,
+        "range": 135.72
+      },
+      "callback": 5204496,
+      "opened": 103,
+      "click": 125,
+      "button": 7,
+      "closed": 153
+    },
+    "changes": [
+      {
+        "n": 153,
+        "position": [
+          3736.308,
+          2045.258,
+          6891.215
+        ],
+        "state": {
+          "cell": 160498,
+          "mq": 84,
+          "stage88": false,
+          "loading": false,
+          "hud": true,
+          "amulet": 1
+        }
+      },
+      {
+        "n": 155,
+        "position": [
+          47073.23,
+          82958.086,
+          301.77
+        ],
+        "state": {
+          "cell": 24125,
+          "mq": 88,
+          "stage88": true,
+          "loading": true,
+          "hud": true,
+          "amulet": 1
+        }
+      },
+      {
+        "n": 260,
+        "position": [
+          47073.25,
+          82958.094,
+          294.203
+        ],
+        "state": {
+          "cell": 24125,
+          "mq": 88,
+          "stage88": true,
+          "loading": false,
+          "hud": true,
+          "amulet": 1
+        }
+      }
+    ],
+    "arrived": 155,
+    "loading": 155,
+    "exteriorHUD": 260,
+    "movement": {
+      "down": 279,
+      "up": 303,
+      "polls": 24,
+      "end": 323,
+      "forward": 133.292,
+      "drift": 10.465,
+      "positions": [
+        [
+          47073.25,
+          82958.094,
+          294.606
+        ],
+        [
+          47168.121,
+          83051.727,
+          245.979
+        ],
+        [
+          47175.879,
+          83058.75,
+          242.238
+        ]
+      ]
+    },
+    "quickBytes": 723745,
+    "timing": {
+      "intervals": 44,
+      "meanMs": 53.811,
+      "fps": 18.58,
+      "within60": 0
+    },
+    "before": [
+      4,
+      13
+    ],
+    "after": [
+      5,
+      13
+    ],
+    "origin": 120,
+    "entry": 4581888,
+    "menus": [
+      1004,
+      1003,
+      1022,
+      1002,
+      1023,
+      1046
+    ],
+    "firstScene": 271,
+    "digests": {
+      "autosave.ess": "3726e2e21dbb8401a13bbcb5791913cb9b6ca6635767e14458a68a7f9fe78f90",
+      "autosave.bak": "91f29dc4fc2e8b27b32a93c91e044ccccf220c08f8aa7ca7a4013a0c98df77db",
+      "quicksave.ess": "aa12719fe5a091e0c91cfb4cd7d8b4791ecad2678bef6d93a91e250462f01823",
+      "quicksave.bak": "fb57031808770fcef3a4e31e13ebc3a5655338b872dc460fa3128e3b09e77c84"
+    },
+    "sizes": {
+      "autosave.ess": 735772,
+      "autosave.bak": 721872,
+      "quicksave.ess": 723745,
+      "quicksave.bak": 722724
+    },
+    "frames": 443,
+    "phases": {
+      "loading": {
+        "first": 125,
+        "last": 260,
+        "ms": 33323,
+        "waitMs": 2815,
+        "bytes": 118226944
+      },
+      "scene": {
+        "first": 260,
+        "last": 271,
+        "ms": 1688,
+        "waitMs": 313,
+        "bytes": 2883584
+      },
+      "settle": {
+        "first": 271,
+        "last": 279,
+        "ms": 614,
+        "waitMs": 6,
+        "bytes": 196608
+      },
+      "walk": {
+        "first": 279,
+        "last": 323,
+        "ms": 2368,
+        "waitMs": 47,
+        "bytes": 2031616
+      }
+    },
+    "images": [
+      {
+        "presents": 247,
+        "draws": 309,
+        "programs": 26,
+        "frame": 1,
+        "returnPC": 7152369,
+        "checked": 307200,
+        "visible": 307199,
+        "colorBins": 66,
+        "largestBin": 60229,
+        "changed": null
+      },
+      {
+        "presents": 466,
+        "draws": 25,
+        "programs": 72,
+        "frame": 220,
+        "returnPC": 7152369,
+        "checked": 307200,
+        "visible": 306716,
+        "colorBins": 438,
+        "largestBin": 115937,
+        "changed": 307200
+      },
+      {
+        "presents": 645,
+        "draws": 39,
+        "programs": 697,
+        "frame": 399,
+        "returnPC": 7152369,
+        "checked": 307200,
+        "visible": 306897,
+        "colorBins": 585,
+        "largestBin": 33740,
+        "changed": 305223
+      },
+      {
+        "presents": 669,
+        "draws": 38,
+        "programs": 674,
+        "frame": 423,
+        "returnPC": 7152369,
+        "checked": 307200,
+        "visible": 306895,
+        "colorBins": 604,
+        "largestBin": 34461,
+        "changed": 298275
+      },
+      {
+        "presents": 689,
+        "draws": 37,
+        "programs": 678,
+        "frame": 443,
+        "returnPC": 7152369,
+        "checked": 307200,
+        "visible": 307190,
+        "colorBins": 603,
+        "largestBin": 34210,
+        "changed": 274957
+      }
+    ],
+    "intervals": [
+      61500,
+      56000,
+      54500,
+      53300,
+      82500,
+      54700,
+      60700,
+      52300,
+      53200,
+      54400,
+      51900,
+      53600,
+      53400,
+      54000,
+      52400,
+      73900,
+      53300,
+      54800,
+      50200,
+      73100,
+      51400,
+      66600,
+      57000,
+      60100,
+      71500,
+      51300,
+      49400,
+      49600,
+      49300,
+      49300,
+      48500,
+      49600,
+      50700,
+      47000,
+      45200,
+      50100,
+      45200,
+      45000,
+      46700,
+      46700,
+      43800,
+      44700,
+      44300,
+      51000
+    ],
+    "plays": [
+      {
+        "n": 0,
+        "frames": 33152,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 89856,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 119906,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 89856,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 88589,
+        "channels": 2,
+        "rate": 11025,
+        "loop": true
+      },
+      {
+        "n": 0,
+        "frames": 196504,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 102,
+        "frames": 119906,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 103,
+        "frames": 196504,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 128,
+        "frames": 89856,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 153,
+        "frames": 236376,
+        "channels": 1,
+        "rate": 22050,
+        "loop": true
+      },
+      {
+        "n": 153,
+        "frames": 184576,
+        "channels": 1,
+        "rate": 22050,
+        "loop": true
+      },
+      {
+        "n": 153,
+        "frames": 168704,
+        "channels": 1,
+        "rate": 22050,
+        "loop": true
+      },
+      {
+        "n": 153,
+        "frames": 83091,
+        "channels": 1,
+        "rate": 16000,
+        "loop": true
+      },
+      {
+        "n": 154,
+        "frames": 79564,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 240,
+        "frames": 72721,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 259,
+        "frames": 205612,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 261,
+        "frames": 141431,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      },
+      {
+        "n": 261,
+        "frames": 231325,
+        "channels": 2,
+        "rate": 22050,
+        "loop": true
+      },
+      {
+        "n": 268,
+        "frames": 205612,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 269,
+        "frames": 111372,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 269,
+        "frames": 132904,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      },
+      {
+        "n": 274,
+        "frames": 17348,
+        "channels": 1,
+        "rate": 11025,
+        "loop": false
+      },
+      {
+        "n": 283,
+        "frames": 196848,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 285,
+        "frames": 43060,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 294,
+        "frames": 41956,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 303,
+        "frames": 26117,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      }
+    ],
+    "assets": {
+      "received": 251344313,
+      "hits": 8662,
+      "pages": 2048
+    },
+    "fallback": false,
+    "music": {
+      "opened": 4,
+      "runs": 4,
+      "closed": 3,
+      "packets": 32,
+      "decoded": 3851136,
+      "nonzero": 7702256,
+      "peak": 0.9873374104499817,
+      "underruns": 0,
+      "maxReadMs": 21,
+      "minLeadMs": 2683
+    },
+    "clock": {
+      "state": "running",
+      "rate": 44100,
+      "seconds": 91.34730158730159
+    },
+    "browser": "HeadlessChrome/159.0.0.0"
+  },
+  "reload": {
+    "mode": "Chrome restart, Continue without seeding, 1.0.228",
+    "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+    "autoBytes": 735772,
+    "notice": {
+      "opened": 89,
+      "active": 124708,
+      "stage": 20,
+      "clicks": [
+        [
+          109,
+          320,
+          326
+        ]
+      ],
+      "click": 109,
+      "closed": 118
+    },
+    "cell": 24125,
+    "stage": 100,
+    "amulet": 1,
+    "distance": 0.0098,
+    "timing": {
+      "intervals": 44,
+      "meanMs": 50.652,
+      "fps": 19.74,
+      "within60": 0
+    },
+    "movement": {
+      "down": 109,
+      "up": 133,
+      "polls": 24,
+      "end": 153,
+      "forward": 121.056,
+      "drift": 10.128,
+      "positions": [
+        [
+          47073.246,
+          82958.094,
+          294.597
+        ],
+        [
+          47159.43,
+          83043.109,
+          248.36
+        ],
+        [
+          47166.902,
+          83049.945,
+          245.961
+        ]
+      ]
+    },
+    "before": [
+      5,
+      13
+    ],
+    "after": [
+      5,
+      13
+    ],
+    "origin": 120,
+    "entry": 4581888,
+    "menus": [
+      1004,
+      1002,
+      1003,
+      1022,
+      1046,
+      1023
+    ],
+    "firstScene": 101,
+    "soak": [
+      {
+        "frame": 0,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47166.90234375,
+          83049.9453125,
+          245.96141052246094
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 0,
+        "heap": 17073776,
+        "reserved": 696823808,
+        "files": 9,
+        "objects": 2820,
+        "buffers": 1289,
+        "bufferBytes": 23570168,
+        "shaders": 531,
+        "textures": 889,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263726440,
+          "depth": 0,
+          "buffers": 23570168,
+          "total": 287296608
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 207257,
+        "received": 223425977,
+        "processes": 8,
+        "rssKiB": 1694352
+      },
+      {
+        "frame": 643,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 30090,
+        "heap": 17073776,
+        "reserved": 697266176,
+        "files": 9,
+        "objects": 2824,
+        "buffers": 1289,
+        "bufferBytes": 23570168,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23570168,
+          "total": 287558752
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 229193145,
+        "timing": {
+          "fps": 21.36922565636424,
+          "worst10sFps": 20.3,
+          "low1Fps": 11.794439764111205,
+          "p99Ms": 75.40000000596046,
+          "p95Ms": 54.900000005960464,
+          "longestMs": 91.5,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 643,
+            "50": 68,
+            "100": 0,
+            "16.67": 643,
+            "33.3": 643
+          },
+          "intervals": 643,
+          "ms": 30090
+        },
+        "images": [
+          {
+            "programs": 762,
+            "frame": 642,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 592,
+            "largestBin": 31363,
+            "changed": null
+          },
+          {
+            "programs": 761,
+            "frame": 643,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 586,
+            "largestBin": 31126,
+            "changed": 92716
+          }
+        ],
+        "waitMs": 171.70000010728836,
+        "io": 211,
+        "waits": 16,
+        "yieldMs": 152.4000000655651,
+        "processes": 8,
+        "rssKiB": 1067776
+      },
+      {
+        "frame": 1270,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 60054.19999998808,
+        "heap": 17073776,
+        "reserved": 696823808,
+        "files": 9,
+        "objects": 2822,
+        "buffers": 1289,
+        "bufferBytes": 23570168,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23570168,
+          "total": 287558752
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 232535481,
+        "timing": {
+          "fps": 20.924970464762932,
+          "worst10sFps": 20,
+          "low1Fps": 10.74443591613136,
+          "p99Ms": 78.30000001192093,
+          "p95Ms": 58.30000001192093,
+          "longestMs": 148.30000001192093,
+          "maxConsecutiveMissedRefreshes": 8,
+          "overMs": {
+            "25": 627,
+            "50": 103,
+            "100": 1,
+            "16.67": 627,
+            "33.3": 627
+          },
+          "intervals": 627,
+          "ms": 29964.19999998808
+        },
+        "images": [
+          {
+            "programs": 763,
+            "frame": 1269,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 588,
+            "largestBin": 30310,
+            "changed": null
+          },
+          {
+            "programs": 762,
+            "frame": 1270,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 582,
+            "largestBin": 30458,
+            "changed": 94455
+          }
+        ],
+        "waitMs": 86.1000000834465,
+        "io": 200,
+        "waits": 0,
+        "yieldMs": 170.49999964237213,
+        "processes": 8,
+        "rssKiB": 841520
+      },
+      {
+        "frame": 1893,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 90063.69999998808,
+        "heap": 17073776,
+        "reserved": 697098240,
+        "files": 9,
+        "objects": 2825,
+        "buffers": 1289,
+        "bufferBytes": 23570168,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23570168,
+          "total": 287558752
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 234763705,
+        "timing": {
+          "fps": 20.76009263733151,
+          "worst10sFps": 19.9,
+          "low1Fps": 11.990407673003975,
+          "p99Ms": 77.5,
+          "p95Ms": 58.19999998807907,
+          "longestMs": 89.2000000178814,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 623,
+            "50": 111,
+            "100": 0,
+            "16.67": 623,
+            "33.3": 623
+          },
+          "intervals": 623,
+          "ms": 30009.5
+        },
+        "images": [
+          {
+            "programs": 762,
+            "frame": 1892,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 584,
+            "largestBin": 26365,
+            "changed": null
+          },
+          {
+            "programs": 762,
+            "frame": 1893,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 586,
+            "largestBin": 26321,
+            "changed": 120677
+          }
+        ],
+        "waitMs": 48.999999940395355,
+        "io": 237,
+        "waits": 0,
+        "yieldMs": 197.40000051259995,
+        "processes": 8,
+        "rssKiB": 944560
+      },
+      {
+        "frame": 2519,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 120085.80000001192,
+        "heap": 17073776,
+        "reserved": 697749504,
+        "files": 9,
+        "objects": 2826,
+        "buffers": 1289,
+        "bufferBytes": 23570168,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23570168,
+          "total": 287558752
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 236926393,
+        "timing": {
+          "fps": 20.851306204412843,
+          "worst10sFps": 19.8,
+          "low1Fps": 7.044379591087952,
+          "p99Ms": 67.2000000178814,
+          "p95Ms": 54,
+          "longestMs": 511,
+          "maxConsecutiveMissedRefreshes": 30,
+          "overMs": {
+            "25": 626,
+            "50": 82,
+            "100": 2,
+            "16.67": 626,
+            "33.3": 626
+          },
+          "intervals": 626,
+          "ms": 30022.100000023842
+        },
+        "images": [
+          {
+            "programs": 679,
+            "frame": 2518,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 563,
+            "largestBin": 25580,
+            "changed": null
+          },
+          {
+            "programs": 678,
+            "frame": 2519,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 562,
+            "largestBin": 25681,
+            "changed": 91227
+          }
+        ],
+        "waitMs": 61.39999997615814,
+        "io": 221,
+        "waits": 0,
+        "yieldMs": 172.30000016093254,
+        "processes": 8,
+        "rssKiB": 1169440
+      },
+      {
+        "frame": 3158,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 150059.69999998808,
+        "heap": 17073936,
+        "reserved": 697491456,
+        "files": 9,
+        "objects": 2829,
+        "buffers": 1291,
+        "bufferBytes": 23570324,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23570324,
+          "total": 287558908
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 238630329,
+        "timing": {
+          "fps": 21.318547136025284,
+          "worst10sFps": 20.8,
+          "low1Fps": 12.974976830398518,
+          "p99Ms": 65.69999998807907,
+          "p95Ms": 55.099999994039536,
+          "longestMs": 90.40000000596046,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 639,
+            "50": 77,
+            "100": 0,
+            "16.67": 639,
+            "33.3": 639
+          },
+          "intervals": 639,
+          "ms": 29973.899999976158
+        },
+        "images": [
+          {
+            "programs": 681,
+            "frame": 3157,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 520,
+            "largestBin": 32366,
+            "changed": null
+          },
+          {
+            "programs": 680,
+            "frame": 3158,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 521,
+            "largestBin": 32543,
+            "changed": 116607
+          }
+        ],
+        "waitMs": 37.89999997615814,
+        "io": 212,
+        "waits": 0,
+        "yieldMs": 214.49999970197678,
+        "processes": 8,
+        "rssKiB": 890480
+      },
+      {
+        "frame": 3794,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 180086,
+        "heap": 17073936,
+        "reserved": 697921536,
+        "files": 9,
+        "objects": 2836,
+        "buffers": 1291,
+        "bufferBytes": 23570324,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23570324,
+          "total": 287558908
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 239620308,
+        "timing": {
+          "fps": 21.181430945529335,
+          "worst10sFps": 20.6,
+          "low1Fps": 14.147130153256574,
+          "p99Ms": 63.19999998807907,
+          "p95Ms": 55.099999994039536,
+          "longestMs": 90.5,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 636,
+            "50": 84,
+            "100": 0,
+            "16.67": 636,
+            "33.3": 636
+          },
+          "intervals": 636,
+          "ms": 30026.30000001192
+        },
+        "images": [
+          {
+            "programs": 681,
+            "frame": 3793,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 540,
+            "largestBin": 38381,
+            "changed": null
+          },
+          {
+            "programs": 680,
+            "frame": 3794,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 538,
+            "largestBin": 38395,
+            "changed": 92927
+          }
+        ],
+        "waitMs": 31.599999994039536,
+        "io": 229,
+        "waits": 0,
+        "yieldMs": 171.50000035762787,
+        "processes": 8,
+        "rssKiB": 952480
+      },
+      {
+        "frame": 4416,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 210088.30000001192,
+        "heap": 17073936,
+        "reserved": 697872384,
+        "files": 9,
+        "objects": 2837,
+        "buffers": 1291,
+        "bufferBytes": 23570324,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23570324,
+          "total": 287558908
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 241193172,
+        "timing": {
+          "fps": 20.731743899626125,
+          "worst10sFps": 20.1,
+          "low1Fps": 14.178651001263741,
+          "p99Ms": 63.30000001192093,
+          "p95Ms": 56.20000001788139,
+          "longestMs": 93.59999999403954,
+          "maxConsecutiveMissedRefreshes": 5,
+          "overMs": {
+            "25": 622,
+            "50": 128,
+            "100": 0,
+            "16.67": 622,
+            "33.3": 622
+          },
+          "intervals": 622,
+          "ms": 30002.30000001192
+        },
+        "images": [
+          {
+            "programs": 765,
+            "frame": 4415,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 562,
+            "largestBin": 36943,
+            "changed": null
+          },
+          {
+            "programs": 764,
+            "frame": 4416,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 562,
+            "largestBin": 37055,
+            "changed": 76175
+          }
+        ],
+        "waitMs": 47.49999997019768,
+        "io": 220,
+        "waits": 0,
+        "yieldMs": 147.60000041127205,
+        "processes": 8,
+        "rssKiB": 977456
+      },
+      {
+        "frame": 5023,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 240059.69999998808,
+        "heap": 17073936,
+        "reserved": 696823808,
+        "files": 9,
+        "objects": 2829,
+        "buffers": 1291,
+        "bufferBytes": 23570324,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23570324,
+          "total": 287558908
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 242045140,
+        "timing": {
+          "fps": 20.252640850960677,
+          "worst10sFps": 18.7,
+          "low1Fps": 5.932203389830509,
+          "p99Ms": 65.59999999403954,
+          "p95Ms": 56,
+          "longestMs": 703.2000000178814,
+          "maxConsecutiveMissedRefreshes": 41,
+          "overMs": {
+            "25": 607,
+            "50": 115,
+            "100": 2,
+            "16.67": 607,
+            "33.3": 607
+          },
+          "intervals": 607,
+          "ms": 29971.399999976158
+        },
+        "images": [
+          {
+            "programs": 778,
+            "frame": 5022,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 565,
+            "largestBin": 38192,
+            "changed": null
+          },
+          {
+            "programs": 777,
+            "frame": 5023,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 562,
+            "largestBin": 38243,
+            "changed": 82195
+          }
+        ],
+        "waitMs": 37.500000059604645,
+        "io": 219,
+        "waits": 0,
+        "yieldMs": 167.79999953508377,
+        "processes": 8,
+        "rssKiB": 976752
+      },
+      {
+        "frame": 5634,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 270083.8000000119,
+        "heap": 17073936,
+        "reserved": 697040896,
+        "files": 9,
+        "objects": 2832,
+        "buffers": 1291,
+        "bufferBytes": 23570324,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23570324,
+          "total": 287558908
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 242897108,
+        "timing": {
+          "fps": 20.35031857739332,
+          "worst10sFps": 20,
+          "low1Fps": 13.687915525847504,
+          "p99Ms": 67.90000000596046,
+          "p95Ms": 56.099999994039536,
+          "longestMs": 80.80000001192093,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 611,
+            "50": 166,
+            "100": 0,
+            "16.67": 611,
+            "33.3": 611
+          },
+          "intervals": 611,
+          "ms": 30024.100000023842
+        },
+        "images": [
+          {
+            "programs": 691,
+            "frame": 5633,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 518,
+            "largestBin": 47866,
+            "changed": null
+          },
+          {
+            "programs": 692,
+            "frame": 5634,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 519,
+            "largestBin": 47872,
+            "changed": 89919
+          }
+        ],
+        "waitMs": 6.499999940395355,
+        "io": 205,
+        "waits": 0,
+        "yieldMs": 175.19999977946281,
+        "processes": 8,
+        "rssKiB": 1010496
+      },
+      {
+        "frame": 6234,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 300055.09999999404,
+        "heap": 17105152,
+        "reserved": 697602048,
+        "files": 9,
+        "objects": 2844,
+        "buffers": 1301,
+        "bufferBytes": 23601484,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601484,
+          "total": 287590068
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 244142292,
+        "timing": {
+          "fps": 20.019151655095307,
+          "worst10sFps": 19.3,
+          "low1Fps": 9.870044415103093,
+          "p99Ms": 78.39999997615814,
+          "p95Ms": 58.19999998807907,
+          "longestMs": 151.90000000596046,
+          "maxConsecutiveMissedRefreshes": 8,
+          "overMs": {
+            "25": 600,
+            "50": 171,
+            "100": 2,
+            "16.67": 600,
+            "33.3": 600
+          },
+          "intervals": 600,
+          "ms": 29971.29999998212
+        },
+        "images": [
+          {
+            "programs": 695,
+            "frame": 6233,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 518,
+            "largestBin": 59299,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 6234,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 517,
+            "largestBin": 59449,
+            "changed": 79144
+          }
+        ],
+        "waitMs": 47.70000001788139,
+        "io": 209,
+        "waits": 0,
+        "yieldMs": 186.39999958872795,
+        "processes": 8,
+        "rssKiB": 879040
+      },
+      {
+        "frame": 6832,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 330065.1999999881,
+        "heap": 17105152,
+        "reserved": 696999936,
+        "files": 9,
+        "objects": 2847,
+        "buffers": 1301,
+        "bufferBytes": 23601484,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601484,
+          "total": 287590068
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 245083119,
+        "timing": {
+          "fps": 19.926624703020607,
+          "worst10sFps": 19.6,
+          "low1Fps": 7.778065853930301,
+          "p99Ms": 87.90000000596046,
+          "p95Ms": 57.60000002384186,
+          "longestMs": 159.5,
+          "maxConsecutiveMissedRefreshes": 9,
+          "overMs": {
+            "25": 598,
+            "50": 159,
+            "100": 4,
+            "16.67": 598,
+            "33.3": 598
+          },
+          "intervals": 598,
+          "ms": 30010.09999999404
+        },
+        "images": [
+          {
+            "programs": 695,
+            "frame": 6831,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 501,
+            "largestBin": 65718,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 6832,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 499,
+            "largestBin": 65863,
+            "changed": 84917
+          }
+        ],
+        "waitMs": 31.500000089406967,
+        "io": 209,
+        "waits": 0,
+        "yieldMs": 156.5,
+        "processes": 8,
+        "rssKiB": 872016
+      },
+      {
+        "frame": 7437,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 360102.3000000119,
+        "heap": 17155072,
+        "reserved": 697356288,
+        "files": 9,
+        "objects": 2849,
+        "buffers": 1301,
+        "bufferBytes": 23601484,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601484,
+          "total": 287590068
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 246524911,
+        "timing": {
+          "fps": 20.141758025891974,
+          "worst10sFps": 19.8,
+          "low1Fps": 8.926294312132569,
+          "p99Ms": 60.900000005960464,
+          "p95Ms": 55.29999998211861,
+          "longestMs": 330.2000000178814,
+          "maxConsecutiveMissedRefreshes": 19,
+          "overMs": {
+            "25": 605,
+            "50": 143,
+            "100": 1,
+            "16.67": 605,
+            "33.3": 605
+          },
+          "intervals": 605,
+          "ms": 30037.100000023842
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 7436,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 497,
+            "largestBin": 56204,
+            "changed": null
+          },
+          {
+            "programs": 779,
+            "frame": 7437,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 498,
+            "largestBin": 56060,
+            "changed": 80852
+          }
+        ],
+        "waitMs": 20.699999898672104,
+        "io": 212,
+        "waits": 0,
+        "yieldMs": 154.20000007748604,
+        "processes": 8,
+        "rssKiB": 931664
+      },
+      {
+        "frame": 8043,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 390058.09999999404,
+        "heap": 17105152,
+        "reserved": 697696256,
+        "files": 9,
+        "objects": 2848,
+        "buffers": 1301,
+        "bufferBytes": 23601484,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601484,
+          "total": 287590068
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 247245807,
+        "timing": {
+          "fps": 20.229805246408432,
+          "worst10sFps": 20,
+          "low1Fps": 14.568158168574401,
+          "p99Ms": 59.900000005960464,
+          "p95Ms": 55.5,
+          "longestMs": 83.09999999403954,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 606,
+            "50": 159,
+            "100": 0,
+            "16.67": 606,
+            "33.3": 606
+          },
+          "intervals": 606,
+          "ms": 29955.79999998212
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 8042,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 469,
+            "largestBin": 56671,
+            "changed": null
+          },
+          {
+            "programs": 779,
+            "frame": 8043,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 467,
+            "largestBin": 56675,
+            "changed": 77914
+          }
+        ],
+        "waitMs": 3.200000047683716,
+        "io": 215,
+        "waits": 0,
+        "yieldMs": 163.40000039339066,
+        "processes": 8,
+        "rssKiB": 1003680
+      },
+      {
+        "frame": 8637,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 420110.09999999404,
+        "heap": 17105152,
+        "reserved": 697774080,
+        "files": 9,
+        "objects": 2852,
+        "buffers": 1301,
+        "bufferBytes": 23601484,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601484,
+          "total": 287590068
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 247966703,
+        "timing": {
+          "fps": 19.765739385065885,
+          "worst10sFps": 19.5,
+          "low1Fps": 12.610340479666856,
+          "p99Ms": 71.90000000596046,
+          "p95Ms": 57.30000001192093,
+          "longestMs": 84.2999999821186,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 594,
+            "50": 245,
+            "100": 0,
+            "16.67": 594,
+            "33.3": 594
+          },
+          "intervals": 594,
+          "ms": 30052
+        },
+        "images": [
+          {
+            "programs": 778,
+            "frame": 8636,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 467,
+            "largestBin": 58140,
+            "changed": null
+          },
+          {
+            "programs": 778,
+            "frame": 8637,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 469,
+            "largestBin": 58107,
+            "changed": 66944
+          }
+        ],
+        "waitMs": 2.7999998927116394,
+        "io": 229,
+        "waits": 0,
+        "yieldMs": 184.19999980926514,
+        "processes": 8,
+        "rssKiB": 962704
+      },
+      {
+        "frame": 9226,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 450088.09999999404,
+        "heap": 17105152,
+        "reserved": 696823808,
+        "files": 9,
+        "objects": 2844,
+        "buffers": 1301,
+        "bufferBytes": 23601484,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601484,
+          "total": 287590068
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 248753135,
+        "timing": {
+          "fps": 19.64774167722997,
+          "worst10sFps": 19.3,
+          "low1Fps": 12.060301506815225,
+          "p99Ms": 68.7999999821186,
+          "p95Ms": 57.400000005960464,
+          "longestMs": 104.2000000178814,
+          "maxConsecutiveMissedRefreshes": 5,
+          "overMs": {
+            "25": 589,
+            "50": 295,
+            "100": 1,
+            "16.67": 589,
+            "33.3": 589
+          },
+          "intervals": 589,
+          "ms": 29978
+        },
+        "images": [
+          {
+            "programs": 694,
+            "frame": 9225,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 430,
+            "largestBin": 60046,
+            "changed": null
+          },
+          {
+            "programs": 693,
+            "frame": 9226,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 431,
+            "largestBin": 60007,
+            "changed": 73849
+          }
+        ],
+        "waitMs": 5.800000011920929,
+        "io": 198,
+        "waits": 0,
+        "yieldMs": 166.1000003516674,
+        "processes": 8,
+        "rssKiB": 963088
+      },
+      {
+        "frame": 9797,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 480048.59999999404,
+        "heap": 17105152,
+        "reserved": 697925632,
+        "files": 9,
+        "objects": 2848,
+        "buffers": 1301,
+        "bufferBytes": 23601484,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601484,
+          "total": 287590068
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 249605103,
+        "timing": {
+          "fps": 19.058426928789572,
+          "worst10sFps": 18,
+          "low1Fps": 5.317263381751424,
+          "p99Ms": 78.2000000178814,
+          "p95Ms": 58.80000001192093,
+          "longestMs": 654.3000000119209,
+          "maxConsecutiveMissedRefreshes": 38,
+          "overMs": {
+            "25": 571,
+            "50": 314,
+            "100": 2,
+            "16.67": 571,
+            "33.3": 571
+          },
+          "intervals": 571,
+          "ms": 29960.5
+        },
+        "images": [
+          {
+            "programs": 693,
+            "frame": 9796,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 437,
+            "largestBin": 51911,
+            "changed": null
+          },
+          {
+            "programs": 694,
+            "frame": 9797,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 436,
+            "largestBin": 51852,
+            "changed": 76503
+          }
+        ],
+        "waitMs": 9.800000011920929,
+        "io": 194,
+        "waits": 0,
+        "yieldMs": 179.20000004768372,
+        "processes": 8,
+        "rssKiB": 938704
+      },
+      {
+        "frame": 10388,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 510051,
+        "heap": 17105152,
+        "reserved": 696823808,
+        "files": 9,
+        "objects": 2844,
+        "buffers": 1301,
+        "bufferBytes": 23601484,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601484,
+          "total": 287590068
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 250784751,
+        "timing": {
+          "fps": 19.698424126066,
+          "worst10sFps": 19.3,
+          "low1Fps": 11.980830670641328,
+          "p99Ms": 64,
+          "p95Ms": 56,
+          "longestMs": 140.40000000596046,
+          "maxConsecutiveMissedRefreshes": 7,
+          "overMs": {
+            "25": 591,
+            "50": 302,
+            "100": 1,
+            "16.67": 591,
+            "33.3": 591
+          },
+          "intervals": 591,
+          "ms": 30002.40000000596
+        },
+        "images": [
+          {
+            "programs": 693,
+            "frame": 10387,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 435,
+            "largestBin": 55298,
+            "changed": null
+          },
+          {
+            "programs": 694,
+            "frame": 10388,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 434,
+            "largestBin": 55354,
+            "changed": 69470
+          }
+        ],
+        "waitMs": 20.900000005960464,
+        "io": 155,
+        "waits": 0,
+        "yieldMs": 140.79999962449074,
+        "processes": 8,
+        "rssKiB": 979888
+      },
+      {
+        "frame": 10962,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 540094.599999994,
+        "heap": 17105152,
+        "reserved": 696823808,
+        "files": 9,
+        "objects": 2844,
+        "buffers": 1301,
+        "bufferBytes": 23601484,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601484,
+          "total": 287590068
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 251505647,
+        "timing": {
+          "fps": 19.105566576579168,
+          "worst10sFps": 18.8,
+          "low1Fps": 9.733939000084177,
+          "p99Ms": 70.80000001192093,
+          "p95Ms": 59.19999998807907,
+          "longestMs": 147.80000001192093,
+          "maxConsecutiveMissedRefreshes": 8,
+          "overMs": {
+            "25": 574,
+            "50": 427,
+            "100": 3,
+            "16.67": 574,
+            "33.3": 574
+          },
+          "intervals": 574,
+          "ms": 30043.59999999404
+        },
+        "images": [
+          {
+            "programs": 778,
+            "frame": 10961,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 459,
+            "largestBin": 64981,
+            "changed": null
+          },
+          {
+            "programs": 777,
+            "frame": 10962,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 460,
+            "largestBin": 64964,
+            "changed": 69822
+          }
+        ],
+        "waitMs": 2.4000000059604645,
+        "io": 187,
+        "waits": 0,
+        "yieldMs": 165.20000007748604,
+        "processes": 8,
+        "rssKiB": 908848
+      },
+      {
+        "frame": 11525,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 570075.8000000119,
+        "heap": 17105152,
+        "reserved": 697606144,
+        "files": 9,
+        "objects": 2848,
+        "buffers": 1301,
+        "bufferBytes": 23601484,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601484,
+          "total": 287590068
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 252488687,
+        "timing": {
+          "fps": 18.77843448559978,
+          "worst10sFps": 18.6,
+          "low1Fps": 11.14620100167706,
+          "p99Ms": 77.80000001192093,
+          "p95Ms": 60.10000002384186,
+          "longestMs": 106.10000002384186,
+          "maxConsecutiveMissedRefreshes": 5,
+          "overMs": {
+            "25": 563,
+            "50": 486,
+            "100": 1,
+            "16.67": 563,
+            "33.3": 563
+          },
+          "intervals": 563,
+          "ms": 29981.20000001788
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 11524,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 445,
+            "largestBin": 77561,
+            "changed": null
+          },
+          {
+            "programs": 779,
+            "frame": 11525,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 444,
+            "largestBin": 77469,
+            "changed": 63079
+          }
+        ],
+        "waitMs": 16.40000006556511,
+        "io": 174,
+        "waits": 0,
+        "yieldMs": 192.2000002861023,
+        "processes": 8,
+        "rssKiB": 885120
+      },
+      {
+        "frame": 12082,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 600102,
+        "heap": 17105472,
+        "reserved": 697647104,
+        "files": 9,
+        "objects": 2857,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 253667291,
+        "timing": {
+          "fps": 18.55046592643162,
+          "worst10sFps": 18,
+          "low1Fps": 8.469791079128113,
+          "p99Ms": 67.89999997615814,
+          "p95Ms": 60,
+          "longestMs": 332.59999999403954,
+          "maxConsecutiveMissedRefreshes": 19,
+          "overMs": {
+            "25": 557,
+            "50": 509,
+            "100": 1,
+            "16.67": 557,
+            "33.3": 557
+          },
+          "intervals": 557,
+          "ms": 30026.19999998808
+        },
+        "images": [
+          {
+            "programs": 784,
+            "frame": 12081,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 445,
+            "largestBin": 68416,
+            "changed": null
+          },
+          {
+            "programs": 783,
+            "frame": 12082,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 443,
+            "largestBin": 68436,
+            "changed": 69308
+          }
+        ],
+        "waitMs": 32.70000001788139,
+        "io": 192,
+        "waits": 0,
+        "yieldMs": 142.9000003039837,
+        "processes": 8,
+        "rssKiB": 873616
+      },
+      {
+        "frame": 12643,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 630059.1999999881,
+        "heap": 17105472,
+        "reserved": 697167872,
+        "files": 9,
+        "objects": 2855,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 254453723,
+        "timing": {
+          "fps": 18.72671678261731,
+          "worst10sFps": 18.6,
+          "low1Fps": 12.391573730931468,
+          "p99Ms": 71.89999997615814,
+          "p95Ms": 59.29999998211861,
+          "longestMs": 88.7000000178814,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 561,
+            "50": 524,
+            "100": 0,
+            "16.67": 561,
+            "33.3": 561
+          },
+          "intervals": 561,
+          "ms": 29957.19999998808
+        },
+        "images": [
+          {
+            "programs": 699,
+            "frame": 12642,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 439,
+            "largestBin": 76729,
+            "changed": null
+          },
+          {
+            "programs": 709,
+            "frame": 12643,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 435,
+            "largestBin": 76718,
+            "changed": 77058
+          }
+        ],
+        "waitMs": 9.399999976158142,
+        "io": 191,
+        "waits": 0,
+        "yieldMs": 179.40000039339066,
+        "processes": 8,
+        "rssKiB": 981392
+      },
+      {
+        "frame": 13200,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 660083.1999999881,
+        "heap": 17105472,
+        "reserved": 697602048,
+        "files": 9,
+        "objects": 2857,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 255961051,
+        "timing": {
+          "fps": 18.551825206501466,
+          "worst10sFps": 18.4,
+          "low1Fps": 13.507429085453554,
+          "p99Ms": 65.80000001192093,
+          "p95Ms": 60.400000005960464,
+          "longestMs": 83.2000000178814,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 557,
+            "50": 537,
+            "100": 0,
+            "16.67": 557,
+            "33.3": 557
+          },
+          "intervals": 557,
+          "ms": 30024
+        },
+        "images": [
+          {
+            "programs": 700,
+            "frame": 13199,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 445,
+            "largestBin": 77251,
+            "changed": null
+          },
+          {
+            "programs": 699,
+            "frame": 13200,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 446,
+            "largestBin": 77199,
+            "changed": 70022
+          }
+        ],
+        "waitMs": 26.099999994039536,
+        "io": 178,
+        "waits": 0,
+        "yieldMs": 154.60000032186508,
+        "processes": 8,
+        "rssKiB": 979184
+      },
+      {
+        "frame": 13758,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 690078.8000000119,
+        "heap": 17105472,
+        "reserved": 697647104,
+        "files": 9,
+        "objects": 2857,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 256681947,
+        "timing": {
+          "fps": 18.60272840015057,
+          "worst10sFps": 18.3,
+          "low1Fps": 13.13485113801099,
+          "p99Ms": 66,
+          "p95Ms": 60.900000005960464,
+          "longestMs": 85.09999999403954,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 558,
+            "50": 536,
+            "100": 0,
+            "16.67": 558,
+            "33.3": 558
+          },
+          "intervals": 558,
+          "ms": 29995.600000023842
+        },
+        "images": [
+          {
+            "programs": 699,
+            "frame": 13757,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 428,
+            "largestBin": 76898,
+            "changed": null
+          },
+          {
+            "programs": 700,
+            "frame": 13758,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 426,
+            "largestBin": 76922,
+            "changed": 96662
+          }
+        ],
+        "waitMs": 1.9999999701976776,
+        "io": 192,
+        "waits": 0,
+        "yieldMs": 162.50000047683716,
+        "processes": 8,
+        "rssKiB": 960176
+      },
+      {
+        "frame": 14312,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 720079.099999994,
+        "heap": 17105472,
+        "reserved": 697987072,
+        "files": 9,
+        "objects": 2860,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 257402843,
+        "timing": {
+          "fps": 18.466482001857656,
+          "worst10sFps": 17.9,
+          "low1Fps": 6.861063464837049,
+          "p99Ms": 69.09999999403954,
+          "p95Ms": 59.29999998211861,
+          "longestMs": 490.80000001192093,
+          "maxConsecutiveMissedRefreshes": 28,
+          "overMs": {
+            "25": 554,
+            "50": 521,
+            "100": 1,
+            "16.67": 554,
+            "33.3": 554
+          },
+          "intervals": 554,
+          "ms": 30000.29999998212
+        },
+        "images": [
+          {
+            "programs": 779,
+            "frame": 14311,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 448,
+            "largestBin": 65068,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 14312,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 447,
+            "largestBin": 64863,
+            "changed": 67870
+          }
+        ],
+        "waitMs": 1.699999988079071,
+        "io": 181,
+        "waits": 0,
+        "yieldMs": 171.09999999403954,
+        "processes": 8,
+        "rssKiB": 985968
+      },
+      {
+        "frame": 14872,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 750057.3000000119,
+        "heap": 17105472,
+        "reserved": 697167872,
+        "files": 9,
+        "objects": 2855,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 258516955,
+        "timing": {
+          "fps": 18.680240975097437,
+          "worst10sFps": 18.5,
+          "low1Fps": 13.32741004033513,
+          "p99Ms": 66.2999999821186,
+          "p95Ms": 59.099999994039536,
+          "longestMs": 89.7000000178814,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 560,
+            "50": 536,
+            "100": 0,
+            "16.67": 560,
+            "33.3": 560
+          },
+          "intervals": 560,
+          "ms": 29978.20000001788
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 14871,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 440,
+            "largestBin": 64254,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 14872,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 442,
+            "largestBin": 64172,
+            "changed": 61950
+          }
+        ],
+        "waitMs": 14.39999994635582,
+        "io": 172,
+        "waits": 0,
+        "yieldMs": 144.29999968409538,
+        "processes": 8,
+        "rssKiB": 975968
+      },
+      {
+        "frame": 15423,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 780083.900000006,
+        "heap": 17105472,
+        "reserved": 697167872,
+        "files": 9,
+        "objects": 2855,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 259237851,
+        "timing": {
+          "fps": 18.350395982232733,
+          "worst10sFps": 18.2,
+          "low1Fps": 12.368583797307199,
+          "p99Ms": 70.19999998807907,
+          "p95Ms": 60.60000002384186,
+          "longestMs": 85.5,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 551,
+            "50": 547,
+            "100": 0,
+            "16.67": 551,
+            "33.3": 551
+          },
+          "intervals": 551,
+          "ms": 30026.59999999404
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 15422,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 461,
+            "largestBin": 63466,
+            "changed": null
+          },
+          {
+            "programs": 779,
+            "frame": 15423,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 465,
+            "largestBin": 63441,
+            "changed": 54578
+          }
+        ],
+        "waitMs": 2.000000089406967,
+        "io": 197,
+        "waits": 0,
+        "yieldMs": 173.4000001847744,
+        "processes": 8,
+        "rssKiB": 1010960
+      },
+      {
+        "frame": 15971,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 810086.400000006,
+        "heap": 17105472,
+        "reserved": 697847808,
+        "files": 9,
+        "objects": 2862,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 259559847,
+        "timing": {
+          "fps": 18.265144571285727,
+          "worst10sFps": 18,
+          "low1Fps": 12.23990208182515,
+          "p99Ms": 74.40000000596046,
+          "p95Ms": 61.89999997615814,
+          "longestMs": 86.2999999821186,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 548,
+            "50": 544,
+            "100": 0,
+            "16.67": 548,
+            "33.3": 548
+          },
+          "intervals": 548,
+          "ms": 30002.5
+        },
+        "images": [
+          {
+            "programs": 696,
+            "frame": 15970,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 453,
+            "largestBin": 74834,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 15971,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 453,
+            "largestBin": 74924,
+            "changed": 66566
+          }
+        ],
+        "waitMs": 7.699999958276749,
+        "io": 204,
+        "waits": 0,
+        "yieldMs": 158.19999977946281,
+        "processes": 8,
+        "rssKiB": 966448
+      },
+      {
+        "frame": 16502,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 840073.900000006,
+        "heap": 17105472,
+        "reserved": 697208832,
+        "files": 9,
+        "objects": 2860,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 259887527,
+        "timing": {
+          "fps": 17.70737807419758,
+          "worst10sFps": 17.3,
+          "low1Fps": 6.806579693703914,
+          "p99Ms": 89.69999998807907,
+          "p95Ms": 63.599999994039536,
+          "longestMs": 353.90000000596046,
+          "maxConsecutiveMissedRefreshes": 20,
+          "overMs": {
+            "25": 531,
+            "50": 531,
+            "100": 3,
+            "16.67": 531,
+            "33.3": 531
+          },
+          "intervals": 531,
+          "ms": 29987.5
+        },
+        "images": [
+          {
+            "programs": 696,
+            "frame": 16501,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 447,
+            "largestBin": 72929,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 16502,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 444,
+            "largestBin": 72713,
+            "changed": 78245
+          }
+        ],
+        "waitMs": 36.500000059604645,
+        "io": 195,
+        "waits": 0,
+        "yieldMs": 165.19999998807907,
+        "processes": 8,
+        "rssKiB": 905472
+      },
+      {
+        "frame": 17039,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 870088.3000000119,
+        "heap": 17105472,
+        "reserved": 697909248,
+        "files": 9,
+        "objects": 2865,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 259887527,
+        "timing": {
+          "fps": 17.8914121221778,
+          "worst10sFps": 17.6,
+          "low1Fps": 11.465698453175477,
+          "p99Ms": 71.19999998807907,
+          "p95Ms": 63.099999994039536,
+          "longestMs": 113.69999998807907,
+          "maxConsecutiveMissedRefreshes": 6,
+          "overMs": {
+            "25": 537,
+            "50": 535,
+            "100": 1,
+            "16.67": 537,
+            "33.3": 537
+          },
+          "intervals": 537,
+          "ms": 30014.40000000596
+        },
+        "images": [
+          {
+            "programs": 779,
+            "frame": 17038,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 446,
+            "largestBin": 61224,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 17039,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 446,
+            "largestBin": 61186,
+            "changed": 71706
+          }
+        ],
+        "waitMs": 2.4000001549720764,
+        "io": 177,
+        "waits": 0,
+        "yieldMs": 167.49999976158142,
+        "processes": 8,
+        "rssKiB": 865312
+      },
+      {
+        "frame": 17576,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 900080.900000006,
+        "heap": 17105472,
+        "reserved": 698122240,
+        "files": 9,
+        "objects": 2864,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 259887527,
+        "timing": {
+          "fps": 17.904416422721162,
+          "worst10sFps": 17.8,
+          "low1Fps": 13.468013467112508,
+          "p99Ms": 66.7000000178814,
+          "p95Ms": 62.5,
+          "longestMs": 91.59999999403954,
+          "maxConsecutiveMissedRefreshes": 4,
+          "overMs": {
+            "25": 537,
+            "50": 537,
+            "100": 0,
+            "16.67": 537,
+            "33.3": 537
+          },
+          "intervals": 537,
+          "ms": 29992.59999999404
+        },
+        "images": [
+          {
+            "programs": 789,
+            "frame": 17575,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 452,
+            "largestBin": 59144,
+            "changed": null
+          },
+          {
+            "programs": 789,
+            "frame": 17576,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 451,
+            "largestBin": 59104,
+            "changed": 65386
+          }
+        ],
+        "waitMs": 2.9000000655651093,
+        "io": 201,
+        "waits": 0,
+        "yieldMs": 156.10000005364418,
+        "processes": 8,
+        "rssKiB": 948752
+      },
+      {
+        "frame": 18079,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 930074.400000006,
+        "heap": 17105472,
+        "reserved": 697835520,
+        "files": 9,
+        "objects": 2862,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 259953063,
+        "timing": {
+          "fps": 16.77030023171687,
+          "worst10sFps": 16.4,
+          "low1Fps": 9.100561201520902,
+          "p99Ms": 90.2999999821186,
+          "p95Ms": 69.7999999821186,
+          "longestMs": 156.5,
+          "maxConsecutiveMissedRefreshes": 8,
+          "overMs": {
+            "25": 503,
+            "50": 503,
+            "100": 2,
+            "16.67": 503,
+            "33.3": 503
+          },
+          "intervals": 503,
+          "ms": 29993.5
+        },
+        "images": [
+          {
+            "programs": 695,
+            "frame": 18078,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 430,
+            "largestBin": 65042,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 18079,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 448,
+            "largestBin": 56260,
+            "changed": 289096
+          }
+        ],
+        "waitMs": 9.599999964237213,
+        "io": 184,
+        "waits": 0,
+        "yieldMs": 227.60000014305115,
+        "processes": 8,
+        "rssKiB": 708368
+      },
+      {
+        "frame": 18559,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 960095.099999994,
+        "heap": 17105472,
+        "reserved": 697225216,
+        "files": 9,
+        "objects": 2865,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 261067175,
+        "timing": {
+          "fps": 15.988967612353829,
+          "worst10sFps": 13.7,
+          "low1Fps": 2.4590567058692625,
+          "p99Ms": 133.69999998807907,
+          "p95Ms": 69.60000002384186,
+          "longestMs": 1399.199999988079,
+          "maxConsecutiveMissedRefreshes": 83,
+          "overMs": {
+            "25": 480,
+            "50": 480,
+            "100": 9,
+            "16.67": 480,
+            "33.3": 480
+          },
+          "intervals": 480,
+          "ms": 30020.69999998808
+        },
+        "images": [
+          {
+            "programs": 695,
+            "frame": 18558,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 440,
+            "largestBin": 60270,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 18559,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 441,
+            "largestBin": 60215,
+            "changed": 68904
+          }
+        ],
+        "waitMs": 30.700000077486038,
+        "io": 190,
+        "waits": 0,
+        "yieldMs": 307.6000001132488,
+        "processes": 8,
+        "rssKiB": 660912
+      },
+      {
+        "frame": 19073,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 990074.1999999881,
+        "heap": 17105472,
+        "reserved": 697704448,
+        "files": 9,
+        "objects": 2867,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 261788071,
+        "timing": {
+          "fps": 17.14527787692433,
+          "worst10sFps": 16.5,
+          "low1Fps": 11.707317072489941,
+          "p99Ms": 75.2000000178814,
+          "p95Ms": 67.40000000596046,
+          "longestMs": 104.2999999821186,
+          "maxConsecutiveMissedRefreshes": 5,
+          "overMs": {
+            "25": 514,
+            "50": 514,
+            "100": 1,
+            "16.67": 514,
+            "33.3": 514
+          },
+          "intervals": 514,
+          "ms": 29979.09999999404
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 19072,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 441,
+            "largestBin": 54313,
+            "changed": null
+          },
+          {
+            "programs": 779,
+            "frame": 19073,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 441,
+            "largestBin": 53974,
+            "changed": 69888
+          }
+        ],
+        "waitMs": 2.9999999701976776,
+        "io": 188,
+        "waits": 0,
+        "yieldMs": 190.90000021457672,
+        "processes": 8,
+        "rssKiB": 564992
+      },
+      {
+        "frame": 19546,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1020112.099999994,
+        "heap": 17105472,
+        "reserved": 697225216,
+        "files": 9,
+        "objects": 2865,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 262508967,
+        "timing": {
+          "fps": 15.746773243133047,
+          "worst10sFps": 14.8,
+          "low1Fps": 6.060606060387127,
+          "p99Ms": 123.90000000596046,
+          "p95Ms": 75.5,
+          "longestMs": 259.40000000596046,
+          "maxConsecutiveMissedRefreshes": 15,
+          "overMs": {
+            "25": 473,
+            "50": 473,
+            "100": 7,
+            "16.67": 473,
+            "33.3": 473
+          },
+          "intervals": 473,
+          "ms": 30037.90000000596
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 19545,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 445,
+            "largestBin": 54175,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 19546,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 443,
+            "largestBin": 54166,
+            "changed": 65079
+          }
+        ],
+        "waitMs": 4.700000047683716,
+        "io": 187,
+        "waits": 0,
+        "yieldMs": 228.70000004768372,
+        "processes": 8,
+        "rssKiB": 680320
+      },
+      {
+        "frame": 20032,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1050067.5,
+        "heap": 17105472,
+        "reserved": 697847808,
+        "files": 9,
+        "objects": 2867,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 263229863,
+        "timing": {
+          "fps": 16.224119858185947,
+          "worst10sFps": 15.3,
+          "low1Fps": 11.43118427053467,
+          "p99Ms": 77.7000000178814,
+          "p95Ms": 71,
+          "longestMs": 106.5,
+          "maxConsecutiveMissedRefreshes": 5,
+          "overMs": {
+            "25": 486,
+            "50": 486,
+            "100": 1,
+            "16.67": 486,
+            "33.3": 486
+          },
+          "intervals": 486,
+          "ms": 29955.40000000596
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 20031,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 442,
+            "largestBin": 53403,
+            "changed": null
+          },
+          {
+            "programs": 779,
+            "frame": 20032,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 440,
+            "largestBin": 53392,
+            "changed": 51445
+          }
+        ],
+        "waitMs": 4.800000071525574,
+        "io": 166,
+        "waits": 0,
+        "yieldMs": 182.59999999403954,
+        "processes": 8,
+        "rssKiB": 768544
+      },
+      {
+        "frame": 20509,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1080121.599999994,
+        "heap": 17105472,
+        "reserved": 697450496,
+        "files": 9,
+        "objects": 2868,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 264278439,
+        "timing": {
+          "fps": 15.871378613902749,
+          "worst10sFps": 15.1,
+          "low1Fps": 6.311537490627669,
+          "p99Ms": 97.19999998807907,
+          "p95Ms": 73.09999999403954,
+          "longestMs": 310.5,
+          "maxConsecutiveMissedRefreshes": 18,
+          "overMs": {
+            "25": 477,
+            "50": 477,
+            "100": 3,
+            "16.67": 477,
+            "33.3": 477
+          },
+          "intervals": 477,
+          "ms": 30054.09999999404
+        },
+        "images": [
+          {
+            "programs": 696,
+            "frame": 20508,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 436,
+            "largestBin": 54377,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 20509,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 433,
+            "largestBin": 54313,
+            "changed": 72423
+          }
+        ],
+        "waitMs": 15.299999862909317,
+        "io": 205,
+        "waits": 0,
+        "yieldMs": 265.3999996185303,
+        "processes": 8,
+        "rssKiB": 446640
+      },
+      {
+        "frame": 20979,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1110068.800000012,
+        "heap": 17105472,
+        "reserved": 697487360,
+        "files": 9,
+        "objects": 2868,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 264999335,
+        "timing": {
+          "fps": 15.694288614619042,
+          "worst10sFps": 15.2,
+          "low1Fps": 9.543806069209175,
+          "p99Ms": 82.40000000596046,
+          "p95Ms": 73.2000000178814,
+          "longestMs": 126.09999999403954,
+          "maxConsecutiveMissedRefreshes": 7,
+          "overMs": {
+            "25": 470,
+            "50": 470,
+            "100": 3,
+            "16.67": 470,
+            "33.3": 470
+          },
+          "intervals": 470,
+          "ms": 29947.20000001788
+        },
+        "images": [
+          {
+            "programs": 705,
+            "frame": 20978,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 434,
+            "largestBin": 56448,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 20979,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 437,
+            "largestBin": 56323,
+            "changed": 65789
+          }
+        ],
+        "waitMs": 4.39999994635582,
+        "io": 176,
+        "waits": 0,
+        "yieldMs": 272.30000004172325,
+        "processes": 8,
+        "rssKiB": 632880
+      },
+      {
+        "frame": 21455,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1140096.599999994,
+        "heap": 17105472,
+        "reserved": 697716736,
+        "files": 9,
+        "objects": 2872,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 15.851977167833923,
+          "worst10sFps": 15,
+          "low1Fps": 10.434056761528346,
+          "p99Ms": 90.59999999403954,
+          "p95Ms": 72.09999999403954,
+          "longestMs": 105.90000000596046,
+          "maxConsecutiveMissedRefreshes": 5,
+          "overMs": {
+            "25": 476,
+            "50": 476,
+            "100": 1,
+            "16.67": 476,
+            "33.3": 476
+          },
+          "intervals": 476,
+          "ms": 30027.79999998212
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 21454,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 430,
+            "largestBin": 59124,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 21455,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 430,
+            "largestBin": 59261,
+            "changed": 61443
+          }
+        ],
+        "waitMs": 3.5999999344348907,
+        "io": 193,
+        "waits": 0,
+        "yieldMs": 205.39999967813492,
+        "processes": 8,
+        "rssKiB": 550944
+      },
+      {
+        "frame": 21920,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1170096.300000012,
+        "heap": 17105472,
+        "reserved": 697393152,
+        "files": 9,
+        "objects": 2870,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 15.500155001540776,
+          "worst10sFps": 15.1,
+          "low1Fps": 10.006003602400002,
+          "p99Ms": 93,
+          "p95Ms": 75.19999998807907,
+          "longestMs": 110.09999999403954,
+          "maxConsecutiveMissedRefreshes": 6,
+          "overMs": {
+            "25": 465,
+            "50": 465,
+            "100": 2,
+            "16.67": 465,
+            "33.3": 465
+          },
+          "intervals": 465,
+          "ms": 29999.70000001788
+        },
+        "images": [
+          {
+            "programs": 779,
+            "frame": 21919,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 424,
+            "largestBin": 61215,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 21920,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 427,
+            "largestBin": 61308,
+            "changed": 59028
+          }
+        ],
+        "waitMs": 5.499999970197678,
+        "io": 199,
+        "waits": 0,
+        "yieldMs": 232.29999986290932,
+        "processes": 8,
+        "rssKiB": 511744
+      },
+      {
+        "frame": 22388,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1200070.300000012,
+        "heap": 17105472,
+        "reserved": 697774080,
+        "files": 9,
+        "objects": 2875,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 15.613531727497165,
+          "worst10sFps": 14.9,
+          "low1Fps": 7.49625187439791,
+          "p99Ms": 98.19999998807907,
+          "p95Ms": 73.59999999403954,
+          "longestMs": 226.19999998807907,
+          "maxConsecutiveMissedRefreshes": 13,
+          "overMs": {
+            "25": 468,
+            "50": 468,
+            "100": 4,
+            "16.67": 468,
+            "33.3": 468
+          },
+          "intervals": 468,
+          "ms": 29974
+        },
+        "images": [
+          {
+            "programs": 697,
+            "frame": 22387,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 421,
+            "largestBin": 70758,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 22388,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 423,
+            "largestBin": 70827,
+            "changed": 64851
+          }
+        ],
+        "waitMs": 4.799999833106995,
+        "io": 180,
+        "waits": 0,
+        "yieldMs": 243.10000032186508,
+        "processes": 8,
+        "rssKiB": 607840
+      },
+      {
+        "frame": 22832,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1230120.099999994,
+        "heap": 17105472,
+        "reserved": 698216448,
+        "files": 9,
+        "objects": 2874,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 14.775472715301406,
+          "worst10sFps": 13.4,
+          "low1Fps": 5.04897505785049,
+          "p99Ms": 131.90000000596046,
+          "p95Ms": 81.59999999403954,
+          "longestMs": 291.2000000178814,
+          "maxConsecutiveMissedRefreshes": 16,
+          "overMs": {
+            "25": 444,
+            "50": 444,
+            "100": 10,
+            "16.67": 444,
+            "33.3": 444
+          },
+          "intervals": 444,
+          "ms": 30049.79999998212
+        },
+        "images": [
+          {
+            "programs": 697,
+            "frame": 22831,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 422,
+            "largestBin": 76511,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 22832,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 422,
+            "largestBin": 76474,
+            "changed": 68599
+          }
+        ],
+        "waitMs": 4.600000023841858,
+        "io": 196,
+        "waits": 0,
+        "yieldMs": 360.9999997019768,
+        "processes": 8,
+        "rssKiB": 520160
+      },
+      {
+        "frame": 23290,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1260108.5,
+        "heap": 17105472,
+        "reserved": 697192448,
+        "files": 9,
+        "objects": 2870,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 15.27257206119396,
+          "worst10sFps": 14.8,
+          "low1Fps": 8.664009704227775,
+          "p99Ms": 106,
+          "p95Ms": 76,
+          "longestMs": 122,
+          "maxConsecutiveMissedRefreshes": 6,
+          "overMs": {
+            "25": 458,
+            "50": 458,
+            "100": 6,
+            "16.67": 458,
+            "33.3": 458
+          },
+          "intervals": 458,
+          "ms": 29988.40000000596
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 23289,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 418,
+            "largestBin": 73873,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 23290,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 419,
+            "largestBin": 73820,
+            "changed": 60819
+          }
+        ],
+        "waitMs": 5.5,
+        "io": 192,
+        "waits": 0,
+        "yieldMs": 213.80000007152557,
+        "processes": 8,
+        "rssKiB": 484192
+      },
+      {
+        "frame": 23734,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1290100.099999994,
+        "heap": 17105472,
+        "reserved": 697323520,
+        "files": 9,
+        "objects": 2870,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 14.804145160647924,
+          "worst10sFps": 14.1,
+          "low1Fps": 8.200754469571528,
+          "p99Ms": 109.80000001192093,
+          "p95Ms": 78.7999999821186,
+          "longestMs": 145.69999998807907,
+          "maxConsecutiveMissedRefreshes": 8,
+          "overMs": {
+            "25": 444,
+            "50": 444,
+            "100": 9,
+            "16.67": 444,
+            "33.3": 444
+          },
+          "intervals": 444,
+          "ms": 29991.59999999404
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 23733,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 418,
+            "largestBin": 77832,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 23734,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 415,
+            "largestBin": 77751,
+            "changed": 54345
+          }
+        ],
+        "waitMs": 7.099999964237213,
+        "io": 206,
+        "waits": 0,
+        "yieldMs": 268.90000063180923,
+        "processes": 8,
+        "rssKiB": 647152
+      },
+      {
+        "frame": 24179,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1320089.5,
+        "heap": 17105472,
+        "reserved": 698167296,
+        "files": 9,
+        "objects": 2874,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 14.83857629695531,
+          "worst10sFps": 14.6,
+          "low1Fps": 5.808550185793165,
+          "p99Ms": 110.40000000596046,
+          "p95Ms": 75.2000000178814,
+          "longestMs": 229.59999999403954,
+          "maxConsecutiveMissedRefreshes": 13,
+          "overMs": {
+            "25": 445,
+            "50": 445,
+            "100": 5,
+            "16.67": 445,
+            "33.3": 445
+          },
+          "intervals": 445,
+          "ms": 29989.40000000596
+        },
+        "images": [
+          {
+            "programs": 695,
+            "frame": 24178,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 415,
+            "largestBin": 89231,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 24179,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 415,
+            "largestBin": 89168,
+            "changed": 67972
+          }
+        ],
+        "waitMs": 9.800000101327896,
+        "io": 173,
+        "waits": 0,
+        "yieldMs": 237.90000066161156,
+        "processes": 8,
+        "rssKiB": 502912
+      },
+      {
+        "frame": 24630,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1350126,
+        "heap": 17105472,
+        "reserved": 697475072,
+        "files": 9,
+        "objects": 2878,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 15.015065004244835,
+          "worst10sFps": 14.8,
+          "low1Fps": 8.40760047099416,
+          "p99Ms": 98.80000001192093,
+          "p95Ms": 76.19999998807907,
+          "longestMs": 145.90000000596046,
+          "maxConsecutiveMissedRefreshes": 8,
+          "overMs": {
+            "25": 451,
+            "50": 451,
+            "100": 3,
+            "16.67": 451,
+            "33.3": 451
+          },
+          "intervals": 451,
+          "ms": 30036.5
+        },
+        "images": [
+          {
+            "programs": 696,
+            "frame": 24629,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 414,
+            "largestBin": 92227,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 24630,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 413,
+            "largestBin": 92172,
+            "changed": 61173
+          }
+        ],
+        "waitMs": 9.100000023841858,
+        "io": 205,
+        "waits": 0,
+        "yieldMs": 222.50000020861626,
+        "processes": 8,
+        "rssKiB": 555760
+      },
+      {
+        "frame": 25074,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1380124.099999994,
+        "heap": 17105472,
+        "reserved": 697737216,
+        "files": 9,
+        "objects": 2877,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 14.800937392704478,
+          "worst10sFps": 14.5,
+          "low1Fps": 7.724393634957389,
+          "p99Ms": 105.5,
+          "p95Ms": 78.59999999403954,
+          "longestMs": 180.30000001192093,
+          "maxConsecutiveMissedRefreshes": 10,
+          "overMs": {
+            "25": 444,
+            "50": 444,
+            "100": 7,
+            "16.67": 444,
+            "33.3": 444
+          },
+          "intervals": 444,
+          "ms": 29998.09999999404
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 25073,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 421,
+            "largestBin": 86716,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 25074,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 416,
+            "largestBin": 94982,
+            "changed": 283350
+          }
+        ],
+        "waitMs": 3.9999999403953552,
+        "io": 197,
+        "waits": 0,
+        "yieldMs": 216.79999974370003,
+        "processes": 8,
+        "rssKiB": 469424
+      },
+      {
+        "frame": 25523,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1410129.599999994,
+        "heap": 17105472,
+        "reserved": 697659392,
+        "files": 9,
+        "objects": 2877,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 14.963923280731866,
+          "worst10sFps": 14.8,
+          "low1Fps": 8.5999312000214,
+          "p99Ms": 91.59999999403954,
+          "p95Ms": 75.30000001192093,
+          "longestMs": 138,
+          "maxConsecutiveMissedRefreshes": 7,
+          "overMs": {
+            "25": 449,
+            "50": 449,
+            "100": 4,
+            "16.67": 449,
+            "33.3": 449
+          },
+          "intervals": 449,
+          "ms": 30005.5
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 25522,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 415,
+            "largestBin": 87990,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 25523,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 413,
+            "largestBin": 87898,
+            "changed": 51128
+          }
+        ],
+        "waitMs": 4.500000029802322,
+        "io": 181,
+        "waits": 0,
+        "yieldMs": 240.3000001013279,
+        "processes": 8,
+        "rssKiB": 581248
+      },
+      {
+        "frame": 25967,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1440089.400000006,
+        "heap": 17105472,
+        "reserved": 697962496,
+        "files": 9,
+        "objects": 2880,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 14.819858610532224,
+          "worst10sFps": 14.5,
+          "low1Fps": 6.960879855098176,
+          "p99Ms": 103.59999999403954,
+          "p95Ms": 75,
+          "longestMs": 241.09999999403954,
+          "maxConsecutiveMissedRefreshes": 13,
+          "overMs": {
+            "25": 444,
+            "50": 444,
+            "100": 5,
+            "16.67": 444,
+            "33.3": 444
+          },
+          "intervals": 444,
+          "ms": 29959.80000001192
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 25966,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 414,
+            "largestBin": 89162,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 25967,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 411,
+            "largestBin": 89221,
+            "changed": 41235
+          }
+        ],
+        "waitMs": 3.6999999582767487,
+        "io": 194,
+        "waits": 0,
+        "yieldMs": 218.50000002980232,
+        "processes": 8,
+        "rssKiB": 565456
+      },
+      {
+        "frame": 26419,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1470103.400000006,
+        "heap": 17105472,
+        "reserved": 697167872,
+        "files": 9,
+        "objects": 2875,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265185118,
+        "timing": {
+          "fps": 15.059638835210235,
+          "worst10sFps": 14.3,
+          "low1Fps": 9.286775631911988,
+          "p99Ms": 87.19999998807907,
+          "p95Ms": 75.19999998807907,
+          "longestMs": 135.90000000596046,
+          "maxConsecutiveMissedRefreshes": 7,
+          "overMs": {
+            "25": 452,
+            "50": 452,
+            "100": 4,
+            "16.67": 452,
+            "33.3": 452
+          },
+          "intervals": 452,
+          "ms": 30014
+        },
+        "images": [
+          {
+            "programs": 696,
+            "frame": 26418,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 410,
+            "largestBin": 97816,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 26419,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 409,
+            "largestBin": 97829,
+            "changed": 56806
+          }
+        ],
+        "waitMs": 2.800000011920929,
+        "io": 194,
+        "waits": 0,
+        "yieldMs": 212.50000005960464,
+        "processes": 8,
+        "rssKiB": 678560
+      },
+      {
+        "frame": 26877,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1500123.5,
+        "heap": 17105472,
+        "reserved": 697167872,
+        "files": 9,
+        "objects": 2880,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 265709406,
+        "timing": {
+          "fps": 15.256444848621122,
+          "worst10sFps": 15.1,
+          "low1Fps": 9.932459277975404,
+          "p99Ms": 90.2999999821186,
+          "p95Ms": 73.90000000596046,
+          "longestMs": 115.2999999821186,
+          "maxConsecutiveMissedRefreshes": 6,
+          "overMs": {
+            "25": 458,
+            "50": 458,
+            "100": 3,
+            "16.67": 458,
+            "33.3": 458
+          },
+          "intervals": 458,
+          "ms": 30020.09999999404
+        },
+        "images": [
+          {
+            "programs": 696,
+            "frame": 26876,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 409,
+            "largestBin": 97485,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 26877,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 411,
+            "largestBin": 97434,
+            "changed": 58941
+          }
+        ],
+        "waitMs": 27.400000035762787,
+        "io": 169,
+        "waits": 0,
+        "yieldMs": 164.20000022649765,
+        "processes": 8,
+        "rssKiB": 536032
+      },
+      {
+        "frame": 27321,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1530089.599999994,
+        "heap": 17105472,
+        "reserved": 697610240,
+        "files": 9,
+        "objects": 2882,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 266430302,
+        "timing": {
+          "fps": 14.816742919501982,
+          "worst10sFps": 14.4,
+          "low1Fps": 8.012820512820513,
+          "p99Ms": 103.40000000596046,
+          "p95Ms": 77.60000002384186,
+          "longestMs": 152.19999998807907,
+          "maxConsecutiveMissedRefreshes": 8,
+          "overMs": {
+            "25": 444,
+            "50": 444,
+            "100": 5,
+            "16.67": 444,
+            "33.3": 444
+          },
+          "intervals": 444,
+          "ms": 29966.09999999404
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 27320,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 406,
+            "largestBin": 91277,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 27321,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 408,
+            "largestBin": 91213,
+            "changed": 47054
+          }
+        ],
+        "waitMs": 18.999999850988388,
+        "io": 204,
+        "waits": 0,
+        "yieldMs": 201.10000014305115,
+        "processes": 8,
+        "rssKiB": 695520
+      },
+      {
+        "frame": 27736,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1560134,
+        "heap": 17105472,
+        "reserved": 697356288,
+        "files": 9,
+        "objects": 2880,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 267151198,
+        "timing": {
+          "fps": 13.812890255752077,
+          "worst10sFps": 11.3,
+          "low1Fps": 4.756921320413459,
+          "p99Ms": 137.80000001192093,
+          "p95Ms": 108,
+          "longestMs": 468.80000001192093,
+          "maxConsecutiveMissedRefreshes": 27,
+          "overMs": {
+            "25": 415,
+            "50": 415,
+            "100": 25,
+            "16.67": 415,
+            "33.3": 415
+          },
+          "intervals": 415,
+          "ms": 30044.40000000596
+        },
+        "images": [
+          {
+            "programs": 789,
+            "frame": 27735,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 411,
+            "largestBin": 108790,
+            "changed": null
+          },
+          {
+            "programs": 789,
+            "frame": 27736,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 406,
+            "largestBin": 106084,
+            "changed": 87416
+          }
+        ],
+        "waitMs": 3.699999988079071,
+        "io": 178,
+        "waits": 0,
+        "yieldMs": 248.9000001847744,
+        "processes": 8,
+        "rssKiB": 754208
+      },
+      {
+        "frame": 28192,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1590107.099999994,
+        "heap": 17105472,
+        "reserved": 697315328,
+        "files": 9,
+        "objects": 2880,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 267872094,
+        "timing": {
+          "fps": 15.213641565273218,
+          "worst10sFps": 14.8,
+          "low1Fps": 11.05950011001177,
+          "p99Ms": 81.30000001192093,
+          "p95Ms": 73.69999998807907,
+          "longestMs": 103.09999999403954,
+          "maxConsecutiveMissedRefreshes": 5,
+          "overMs": {
+            "25": 456,
+            "50": 456,
+            "100": 2,
+            "16.67": 456,
+            "33.3": 456
+          },
+          "intervals": 456,
+          "ms": 29973.09999999404
+        },
+        "images": [
+          {
+            "programs": 696,
+            "frame": 28191,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 411,
+            "largestBin": 96572,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 28192,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 407,
+            "largestBin": 96564,
+            "changed": 59691
+          }
+        ],
+        "waitMs": 4.200000077486038,
+        "io": 189,
+        "waits": 0,
+        "yieldMs": 190.09999990463257,
+        "processes": 8,
+        "rssKiB": 569328
+      },
+      {
+        "frame": 28644,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1620081.599999994,
+        "heap": 17105472,
+        "reserved": 697393152,
+        "files": 9,
+        "objects": 2880,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 268592990,
+        "timing": {
+          "fps": 15.079484228260688,
+          "worst10sFps": 14.9,
+          "low1Fps": 9.255831173843648,
+          "p99Ms": 88.90000000596046,
+          "p95Ms": 74.2999999821186,
+          "longestMs": 118.7999999821186,
+          "maxConsecutiveMissedRefreshes": 6,
+          "overMs": {
+            "25": 452,
+            "50": 452,
+            "100": 4,
+            "16.67": 452,
+            "33.3": 452
+          },
+          "intervals": 452,
+          "ms": 29974.5
+        },
+        "images": [
+          {
+            "programs": 696,
+            "frame": 28643,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 405,
+            "largestBin": 76301,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 28644,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 405,
+            "largestBin": 76199,
+            "changed": 61679
+          }
+        ],
+        "waitMs": 4.599999964237213,
+        "io": 195,
+        "waits": 0,
+        "yieldMs": 195.29999992251396,
+        "processes": 8,
+        "rssKiB": 550352
+      },
+      {
+        "frame": 29087,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1650089.699999988,
+        "heap": 17105472,
+        "reserved": 696823808,
+        "files": 9,
+        "objects": 2878,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 269313886,
+        "timing": {
+          "fps": 14.762680742869025,
+          "worst10sFps": 14.2,
+          "low1Fps": 8.413259296904663,
+          "p99Ms": 97.30000001192093,
+          "p95Ms": 75.59999999403954,
+          "longestMs": 149.59999999403954,
+          "maxConsecutiveMissedRefreshes": 8,
+          "overMs": {
+            "25": 443,
+            "50": 443,
+            "100": 4,
+            "16.67": 443,
+            "33.3": 443
+          },
+          "intervals": 443,
+          "ms": 30008.09999999404
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 29086,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 400,
+            "largestBin": 53413,
+            "changed": null
+          },
+          {
+            "programs": 780,
+            "frame": 29087,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 400,
+            "largestBin": 53502,
+            "changed": 61620
+          }
+        ],
+        "waitMs": 4.300000071525574,
+        "io": 195,
+        "waits": 0,
+        "yieldMs": 230.19999977946281,
+        "processes": 8,
+        "rssKiB": 766128
+      },
+      {
+        "frame": 29520,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1680082.199999988,
+        "heap": 17105472,
+        "reserved": 697143296,
+        "files": 9,
+        "objects": 2881,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 270034782,
+        "timing": {
+          "fps": 14.436942568975578,
+          "worst10sFps": 14,
+          "low1Fps": 3.7913254474278086,
+          "p99Ms": 146.59999999403954,
+          "p95Ms": 76,
+          "longestMs": 601.8000000119209,
+          "maxConsecutiveMissedRefreshes": 35,
+          "overMs": {
+            "25": 433,
+            "50": 433,
+            "100": 8,
+            "16.67": 433,
+            "33.3": 433
+          },
+          "intervals": 433,
+          "ms": 29992.5
+        },
+        "images": [
+          {
+            "programs": 696,
+            "frame": 29519,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 411,
+            "largestBin": 49784,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 29520,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 412,
+            "largestBin": 49802,
+            "changed": 67344
+          }
+        ],
+        "waitMs": 7.700000077486038,
+        "io": 168,
+        "waits": 0,
+        "yieldMs": 184.39999982714653,
+        "processes": 8,
+        "rssKiB": 495488
+      },
+      {
+        "frame": 29947,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 1710101.599999994,
+        "heap": 17159504,
+        "reserved": 696823808,
+        "files": 9,
+        "objects": 2881,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 270755678,
+        "timing": {
+          "fps": 14.224135059325477,
+          "worst10sFps": 13.5,
+          "low1Fps": 8.514986375330336,
+          "p99Ms": 93.90000000596046,
+          "p95Ms": 79.7000000178814,
+          "longestMs": 130.80000001192093,
+          "maxConsecutiveMissedRefreshes": 7,
+          "overMs": {
+            "25": 427,
+            "50": 427,
+            "100": 4,
+            "16.67": 427,
+            "33.3": 427
+          },
+          "intervals": 427,
+          "ms": 30019.40000000596
+        },
+        "images": [
+          {
+            "programs": 697,
+            "frame": 29946,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 404,
+            "largestBin": 49706,
+            "changed": null
+          },
+          {
+            "programs": 696,
+            "frame": 29947,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307190,
+            "colorBins": 402,
+            "largestBin": 49424,
+            "changed": 71331
+          }
+        ],
+        "waitMs": 14.400000005960464,
+        "io": 234,
+        "waits": 0,
+        "yieldMs": 198.99999979138374,
+        "processes": 8,
+        "rssKiB": 501312
+      },
+      {
+        "frame": 30376,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1740111.300000012,
+        "heap": 17105472,
+        "reserved": 696823808,
+        "files": 9,
+        "objects": 2883,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 271710506,
+        "timing": {
+          "fps": 14.29537782782715,
+          "worst10sFps": 13.8,
+          "low1Fps": 8.747375786898962,
+          "p99Ms": 99.09999999403954,
+          "p95Ms": 78.89999997615814,
+          "longestMs": 133.80000001192093,
+          "maxConsecutiveMissedRefreshes": 7,
+          "overMs": {
+            "25": 429,
+            "50": 429,
+            "100": 4,
+            "16.67": 429,
+            "33.3": 429
+          },
+          "intervals": 429,
+          "ms": 30009.70000001788
+        },
+        "images": [
+          {
+            "programs": 780,
+            "frame": 30375,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 417,
+            "largestBin": 40180,
+            "changed": null
+          },
+          {
+            "programs": 781,
+            "frame": 30376,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 416,
+            "largestBin": 40128,
+            "changed": 70452
+          }
+        ],
+        "waitMs": 60.20000007748604,
+        "io": 213,
+        "waits": 0,
+        "yieldMs": 176.19999942183495,
+        "processes": 8,
+        "rssKiB": 523424
+      },
+      {
+        "frame": 30788,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1770136.099999994,
+        "heap": 17105472,
+        "reserved": 697085952,
+        "files": 9,
+        "objects": 2886,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 272562474,
+        "timing": {
+          "fps": 13.721989821755528,
+          "worst10sFps": 13.4,
+          "low1Fps": 7.960515841502067,
+          "p99Ms": 122.2999999821186,
+          "p95Ms": 86.90000000596046,
+          "longestMs": 134.30000001192093,
+          "maxConsecutiveMissedRefreshes": 7,
+          "overMs": {
+            "25": 412,
+            "50": 412,
+            "100": 10,
+            "16.67": 412,
+            "33.3": 412
+          },
+          "intervals": 412,
+          "ms": 30024.79999998212
+        },
+        "images": [
+          {
+            "programs": 789,
+            "frame": 30787,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 416,
+            "largestBin": 41950,
+            "changed": null
+          },
+          {
+            "programs": 788,
+            "frame": 30788,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 421,
+            "largestBin": 41872,
+            "changed": 79807
+          }
+        ],
+        "waitMs": 16.599999994039536,
+        "io": 217,
+        "waits": 0,
+        "yieldMs": 255.60000011324883,
+        "processes": 8,
+        "rssKiB": 788560
+      },
+      {
+        "frame": 31192,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47167.0625,
+          83050.015625,
+          246.4741668701172
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 1800127.099999994,
+        "heap": 17105472,
+        "reserved": 696823808,
+        "files": 9,
+        "objects": 2883,
+        "buffers": 1305,
+        "bufferBytes": 23601796,
+        "shaders": 531,
+        "textures": 890,
+        "cpuBytes": 254774888,
+        "gpu": {
+          "images": 263988584,
+          "depth": 0,
+          "buffers": 23601796,
+          "total": 287590380
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 208081,
+        "received": 273086762,
+        "timing": {
+          "fps": 13.470707879030376,
+          "worst10sFps": 12.5,
+          "low1Fps": 4.843553230594072,
+          "p99Ms": 126.40000000596046,
+          "p95Ms": 87.7999999821186,
+          "longestMs": 487.40000000596046,
+          "maxConsecutiveMissedRefreshes": 28,
+          "overMs": {
+            "25": 404,
+            "50": 404,
+            "100": 9,
+            "16.67": 404,
+            "33.3": 404
+          },
+          "intervals": 404,
+          "ms": 29991
+        },
+        "images": [
+          {
+            "programs": 767,
+            "frame": 31191,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 436,
+            "largestBin": 43908,
+            "changed": null
+          },
+          {
+            "programs": 767,
+            "frame": 31192,
+            "returnPC": 7152369,
+            "checked": 307200,
+            "visible": 307186,
+            "colorBins": 437,
+            "largestBin": 43949,
+            "changed": 58126
+          }
+        ],
+        "waitMs": 19.099999964237213,
+        "io": 199,
+        "waits": 0,
+        "yieldMs": 261.39999997615814,
+        "processes": 8,
+        "rssKiB": 432400
+      }
+    ],
+    "digests": {
+      "autosave.ess": "3726e2e21dbb8401a13bbcb5791913cb9b6ca6635767e14458a68a7f9fe78f90",
+      "autosave.bak": "91f29dc4fc2e8b27b32a93c91e044ccccf220c08f8aa7ca7a4013a0c98df77db",
+      "quicksave.ess": "aa12719fe5a091e0c91cfb4cd7d8b4791ecad2678bef6d93a91e250462f01823",
+      "quicksave.bak": "fb57031808770fcef3a4e31e13ebc3a5655338b872dc460fa3128e3b09e77c84"
+    },
+    "sizes": {
+      "autosave.ess": 735772,
+      "autosave.bak": 721872,
+      "quicksave.ess": 723745,
+      "quicksave.bak": 722724
+    },
+    "frames": 273,
+    "phases": {
+      "restored": {
+        "first": 0,
+        "last": 101,
+        "ms": 5232,
+        "waitMs": 44,
+        "bytes": 2097152
+      },
+      "settle": {
+        "first": 101,
+        "last": 109,
+        "ms": 401,
+        "waitMs": 0,
+        "bytes": 0
+      },
+      "walk": {
+        "first": 109,
+        "last": 153,
+        "ms": 2229,
+        "waitMs": 28,
+        "bytes": 327680
+      }
+    },
+    "images": [
+      {
+        "presents": 336,
+        "draws": 38,
+        "programs": 700,
+        "frame": 86,
+        "returnPC": 7152369,
+        "checked": 307200,
+        "visible": 307190,
+        "colorBins": 603,
+        "largestBin": 33966,
+        "changed": null
+      },
+      {
+        "presents": 470,
+        "draws": 37,
+        "programs": 700,
+        "frame": 220,
+        "returnPC": 7152369,
+        "checked": 307200,
+        "visible": 307190,
+        "colorBins": 581,
+        "largestBin": 37687,
+        "changed": 281566
+      },
+      {
+        "presents": 479,
+        "draws": 37,
+        "programs": 701,
+        "frame": 229,
+        "returnPC": 7152369,
+        "checked": 307200,
+        "visible": 307190,
+        "colorBins": 581,
+        "largestBin": 36502,
+        "changed": 173787
+      },
+      {
+        "presents": 503,
+        "draws": 36,
+        "programs": 675,
+        "frame": 253,
+        "returnPC": 7152369,
+        "checked": 307200,
+        "visible": 307190,
+        "colorBins": 595,
+        "largestBin": 37029,
+        "changed": 299076
+      },
+      {
+        "presents": 523,
+        "draws": 36,
+        "programs": 674,
+        "frame": 273,
+        "returnPC": 7152369,
+        "checked": 307200,
+        "visible": 307190,
+        "colorBins": 604,
+        "largestBin": 36928,
+        "changed": 269162
+      }
+    ],
+    "intervals": [
+      53000,
+      49500,
+      49300,
+      49700,
+      49900,
+      50600,
+      51400,
+      74200,
+      52800,
+      68000,
+      52100,
+      48600,
+      56200,
+      50700,
+      51500,
+      49200,
+      61800,
+      50200,
+      51600,
+      49000,
+      49100,
+      50300,
+      50300,
+      50900,
+      59900,
+      49400,
+      48500,
+      49600,
+      46800,
+      44600,
+      47100,
+      44500,
+      47500,
+      46600,
+      46000,
+      46400,
+      48400,
+      46400,
+      49200,
+      45200,
+      47100,
+      44700,
+      48400,
+      52500
+    ],
+    "plays": [
+      {
+        "n": 0,
+        "frames": 33088,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 89856,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 119906,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 89856,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 205612,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 0,
+        "frames": 231325,
+        "channels": 2,
+        "rate": 22050,
+        "loop": true
+      },
+      {
+        "n": 0,
+        "frames": 111615,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 133992,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 130334,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 118232,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 132720,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 205612,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 0,
+        "frames": 40000,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 83091,
+        "channels": 1,
+        "rate": 16000,
+        "loop": true
+      },
+      {
+        "n": 0,
+        "frames": 130334,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 9,
+        "frames": 138239,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 16,
+        "frames": 122624,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      },
+      {
+        "n": 34,
+        "frames": 80042,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      },
+      {
+        "n": 78,
+        "frames": 149457,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 116,
+        "frames": 43866,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 125,
+        "frames": 39774,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      }
+    ],
+    "assets": {
+      "received": 273086762,
+      "hits": 32246,
+      "pages": 2048
+    },
+    "fallback": false,
+    "music": {
+      "opened": 11,
+      "runs": 11,
+      "closed": 1,
+      "packets": 708,
+      "decoded": 84822912,
+      "nonzero": 169483692,
+      "peak": 1,
+      "underruns": 0,
+      "maxReadMs": 292,
+      "minLeadMs": 2665
+    },
+    "clock": {
+      "state": "running",
+      "rate": 44100,
+      "seconds": 1937.8213151927437
+    },
+    "browser": "HeadlessChrome/159.0.0.0"
+  }
+}
