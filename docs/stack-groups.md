@@ -1,0 +1,21 @@
+# 栈读写合并实验
+
+[生成器](../tools/perf/zone_stack.py)只在原版 1.0.228 实测的 1,439 区组合版上匹配连续 PUSH 或 POP。末尾直接 CALL 的返回地址和 RET 也可并入同一组。按原有 x86 次序生成结果，相邻两个栈字用一次 64 位小端读写，允许非对齐。PUSH ESP 按压入前的栈深度计算。POP ESP、内存操作数、栈区间越界和正在观测的写入保留原译文。没有跨越块边界。
+
+## 差分发现的边界情况
+
+第一次构建 `1630857fe35e` 在三个入口的 720 组专门检查中通过，但[批量入口对照](../tools/perf/stack_entries.mjs)找到四个不一致。`0x723e00` 先把两个值压栈，然后从间接调用表读取目标。合成输入造成后续读取越界时，原版与新版本都抛出相同陷阱，ESP 却不同。现让整个 `0x723e00` 区走原版路由，并保留四个输入及八个独立构造的越界检查。
+
+修正后保留 778 区、1,642 个译块、1,163 组压栈、739 组弹栈，合计 4,943 个栈字。配对版 `dbddf903a0b8` 为 130,924,630 字节。[单入口版](../tools/perf/zone_stack_single.py) `d8300c31d256` 为 128,196,436 字节，较原组合版多 129,533 字节。
+
+```sh
+.venv/bin/python -m tools.perf.zone_stack --mode both --output build/fps-stack/pair
+.venv/bin/python -m tools.perf.zone_stack_single --mode both --output build/fps-stack-single/candidate
+set -eo pipefail
+node tools/perf/zone_stack.mjs build/fps-stack/pair
+node tools/perf/zone_stack.mjs build/fps-pair-store-single/candidate build/fps-stack-single/candidate
+set -o pipefail;.venv/bin/python -m tools.perf.stack_entries | node tools/perf/stack_entries.mjs build/fps-pair-store-single/candidate build/fps-stack/pair
+set -o pipefail;.venv/bin/python -m tools.perf.stack_entries | node tools/perf/stack_entries.mjs build/fps-pair-store-single/candidate build/fps-stack-single/candidate
+```
+
+[测试入口清单](../tools/perf/stack_entries.py)包含回退区，排除含可变次数串操作的 15 个块。每个构建测试 1,628 个入口，各使用八种栈对齐及初始值。共 13,024 组，其中 12,914 组按预算执行完毕，102 组为两侧相同的 Wasm 陷阱，8 组为其他停点。检查完整 CPU、PC、最后执行块、停点和 12 KiB 测试区。另有 8 组独立越界检查和 720 组针对压栈、弹栈、返回及边界地址的检查。两份构建均与对照一致。覆盖不含全部内存，也没有穷举每条路径。
