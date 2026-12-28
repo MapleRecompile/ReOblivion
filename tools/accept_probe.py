@@ -29,7 +29,7 @@ def execute(work, command, *, expect=None):
     return result.stdout
 
 
-def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90, restart=None, max_result_bytes=4096, visible=False, progress=None, autoplay=False, on_launch=None, cache_probe=None):
+def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90, restart=None, max_result_bytes=4096, visible=False, progress=None, autoplay=False, on_launch=None, cache_probe=None, on_result=None):
     # Streaming compilation avoids giant inline scripts and synchronous
     # WebAssembly.Module on Chrome's main thread. Only expose the chosen file.
     done=threading.Event()
@@ -124,7 +124,10 @@ await fetch("/result",{method:"POST",body:result});
                 rejected.append(n)
                 done.set()
                 return
-            events.append(self.rfile.read(n).decode('utf8','replace'))
+            result=self.rfile.read(n)
+            if on_result:
+                on_result()
+            events.append(result.decode('utf8','replace'))
             self.send_response(204)
             self.end_headers()
             done.set()

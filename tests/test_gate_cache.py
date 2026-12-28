@@ -53,3 +53,12 @@ class GateCache(unittest.TestCase):
             self.assertIn('/web/play-pacing.mjs',routes)
             return config['assetVersion']
         self.assertNotEqual(fixture('a'),fixture('b'))
+
+    def test_worker_run_must_finish_every_requested_page(self):
+        from tools.accept_gate_cache import check_worker
+        clean=dict(requests=3,responses=3,transferred=150,pending=0,errors=0,cancelled=0)
+        check_worker(dict(ioWorker=clean,received=150),True)
+        check_worker(dict(received=150),False)
+        for bad in [dict(responses=2,pending=1),dict(cancelled=1),dict(errors=1),dict(transferred=100)]:
+            with self.assertRaises(ValueError):
+                check_worker(dict(ioWorker=clean|bad,received=150),True)

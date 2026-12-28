@@ -74,6 +74,15 @@ def pace_routes(routes,pace):
         routes['/'+path]=('text/javascript',(ROOT/path).read_bytes)
 
 
+def check_worker(assets,enabled):
+    worker=assets.get('ioWorker')
+    require(bool(worker)==enabled,'unexpected page worker')
+    if enabled:
+        require(worker['transferred']==assets['received'] and worker['errors']==0 and
+                worker.get('cancelled',0)==worker['pending']==0 and
+                worker['responses']==worker['requests']>0,'page worker transfer mismatch')
+
+
 def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None):
     wasm=(walk or ROOT/'build/post')/'oblivion.wasm'
     sha=digest(wasm)
@@ -86,19 +95,26 @@ def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None):
         checkpoint=subprocess.check_output(['node','--input-type=module','-e',SLOTS,str(Path(tmp)/'probe.sqlite')])
     events=[]
     runs=[]
-    start=None
+    start=ended=None
     def launched(launch,pid):
-        nonlocal start
-        start=monotonic_ns()
+        nonlocal start,ended
+        start,ended=monotonic_ns(),None
         print('warm' if launch else 'cold',flush=True)
+
+    def received():
+        nonlocal ended
+        ended=monotonic_ns()
 
     def observe(path,n):
         events.append((monotonic_ns(),path,n))
 
     def finish(raw):
-        elapsed=(monotonic_ns()-start)//1_000_000
+        require(ended is not None and ended>=start,'missing result arrival')
+        elapsed=(ended-start)//1_000_000
         data=json.loads(raw)
         require('error' not in data,raw[:1700])
+        if io_worker is not None:
+            check_worker(data['assets'],io_worker)
         metrics=bandwidth(events,data['assets']['received'])
         events.clear()
         row=verify(data,sha,info['build'])
@@ -127,21 +143,14 @@ def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None):
             profile['warm']=True
             routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
         raw,_=check_browser(wasm,chrome,routes=routes,expected=None,timeout=600,autoplay=True,
-                            restart=restart,cache_probe=observe,on_launch=launched,max_result_bytes=2500000)
+                            restart=restart,cache_probe=observe,on_launch=launched,on_result=received,
+                            max_result_bytes=2500000)
         finish(raw)
     require(digest(wasm)==sha,'build changed during comparison')
     cold,warm=runs
     require(cold['traffic']['wasmBytes']==wasm.stat().st_size and
             warm['traffic']['servedFromCache']>0 and cold['quickBytes']==warm['quickBytes'],
             'missing cold load or warm reuse')
-    if io_worker is not None:
-        for row in runs:
-            worker=row['assets'].get('ioWorker')
-            require(bool(worker)==io_worker,'unexpected page worker')
-            if io_worker:
-                require(worker['transferred']==row['assets']['received'] and worker['errors']==0 and
-                        worker['responses']+worker['pending']==worker['requests'] and worker['responses']>0,
-                        'page worker transfer mismatch')
     if pace:
         for r in runs:
             stats=r['assets']['pace']
@@ -150,7 +159,8 @@ def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None):
                     stats['requested']==stats['arrived'] and stats['requestPeak1s']<=stats['rate']+262144,
                     'unexpected paced asset accounting')
         require(warm['assets']['pace']['cacheHits']>0,'no direct HTTP cache reuse')
-    return dict(wasmSha256=sha,moduleSha256=module_sha,sourceWasm=key,cold=cold,warm=warm)
+    return dict(wasmSha256=sha,moduleSha256=module_sha,sourceWasm=key,
+                wallClock='Chrome launch to receipt of /result',cold=cold,warm=warm)
 
 
 if __name__=='__main__':
@@ -161,16 +171,19 @@ if __name__=='__main__':
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--pace',choices=['economy','balanced','fast'],help='limit the rate of asset page requests')
     mode.add_argument('--compare-io',action='store_true',help='move cache misses to a dedicated worker')
+    mode.add_argument('--io-first',action='store_true',help='repeat the worker comparison with the second worker first')
     mode.add_argument('--compare-walk',type=Path,metavar='DIR',help='compare build/post with a matching walk build')
     args=parser.parse_args()
     config=Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm
-    if args.compare_io:
+    if args.compare_io or args.io_first:
         modules={}
-        result=dict(baseline=pair(*config,modules=modules,io_worker=False),
-                    candidate=pair(*config,modules=modules,io_worker=True))
+        result={}
+        for enabled in (args.io_first,not args.io_first):
+            result['candidate' if enabled else 'baseline']=pair(*config,modules=modules,io_worker=enabled)
         require(result['baseline']['wasmSha256']==result['candidate']['wasmSha256'],'build changed during comparison')
         if args.report:
-            (REPORT/'exterior-io-worker-local.json').write_text(json.dumps(result,indent=2)+'\n')
+            name='exterior-io-first-local.json' if args.io_first else 'exterior-io-worker-local.json'
+            (REPORT/name).write_text(json.dumps(result,indent=2)+'\n')
     elif args.pace:
         result=pair(*config,pace=args.pace)
         if args.report:

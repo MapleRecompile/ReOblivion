@@ -124,6 +124,11 @@ async function run(graphics,device) {
     config.pace?
     (await import('../../web/play-pacing.mjs')).pacedAssets(config.files,fetch,2048,config.assetVersion,{profile:config.pace}):
     assets(config.files);
+  try {return await runMounted(graphics,device,config,instance,canvas,target,memory,source);}
+  finally {source.close?.();}
+}
+
+async function runMounted(graphics,device,config,instance,canvas,target,memory,source) {
   const plugin=testPlugin();
   const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
   const result=await saveScene(instance.exports,{...config,restored:true,player:true,gate:true},
