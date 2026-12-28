@@ -96,3 +96,5 @@ node --test tests/host/{program_cache,programmable,trace_program}.test.mjs
 .venv/bin/python -m tools.accept_program_pair --image ../retro-gaming-site/game/oblivion.img --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 .venv/bin/python -m tools.accept_program_pair --image ../retro-gaming-site/game/oblivion.img --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --next-pair
 ```
+
+[队列字节复核](../tests/perf/program_uniforms.test.mjs)在每次绘制时独立保存预期的 784 字节顶点常量和 192 字节像素常量，提交时才从模拟设备的上传结果和实际绑定偏移中取值比较。30,377 条绘制、两个阶段均通过，期间多次回绕。此项复核运行在独立测试进程，不进入上述计时。

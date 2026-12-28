@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 
 globalThis.GPUBufferUsage={UNIFORM:1,COPY_DST:2};
 globalThis.GPUShaderStage={VERTEX:1,FRAGMENT:2};
-export async function prepareProgram(dir,slotCounts,sequence,batch,{vary=false,cpu=false}={}) {
+export async function prepareProgram(dir,slotCounts,sequence,batch,{vary=false,cpu=false,inspect}={}) {
   const now=cpu?()=>{
     const {user,system}=process.threadCpuUsage();
     return (user+system)/1000;
@@ -67,6 +67,9 @@ export async function prepareProgram(dir,slotCounts,sequence,batch,{vary=false,c
     constants:{vs:bank(4096),ps:bank(3584)},indexSize:2,strip:true,write:true,
     viewport:[0,0,640,480,0,1],cull:2,compare:4,mask:7,vertices:{buffer:{id:1}},indices:{buffer:{id:2}},
     offset:0,start:0,base:0,primitives:3};
+  // Tests can wrap the mock queue before compilation. Timed runs keep
+  // the unwrapped methods and never copy the uniform snapshots.
+  inspect?.({device,pass,packet});
   const renderer=programRenderer(device,{batch:true});
   const target={rtv:{},dsv:{},width:640,height:480},translator={linkShaderSemantics:()=>({ok:true})};
   function select(i,material=0) {
