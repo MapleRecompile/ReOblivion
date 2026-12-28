@@ -51,3 +51,23 @@ for order in forward reverse; do
   .venv/bin/python -m tools.perf.spike_trial --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-list/pair --output "build/list-$order.json" "$@"
 done
 ```
+
+## 单入口实绘
+
+使用相同游戏版本和尺寸，各自完成出门、自动档重启、移动和 120 秒转镜。[栈合并对照](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-d8300c31d256-wakes-pages-links-poll-samplers-local.json)与[链表单入口](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-f4f51e7232cd-wakes-pages-links-poll-local.json)都启用同一绘制等待统计。独立进程每 30 秒一段。
+
+| 时段（秒） | 栈合并 FPS | 链表 FPS | 栈合并 P99 ms | 链表 P99 ms |
+|---|---:|---:|---:|---:|
+| 0–30 | 29.28 | 27.87 | 45.3 | 57.7 |
+| 30–60 | 27.77 | 27.69 | 62.5 | 72.4 |
+| 60–90 | 28.19 | 28.25 | 52.2 | 56.3 |
+| 90–120 | 28.60 | 28.00 | 46.5 | 52.4 |
+
+链表版共 3,356 个间隔、120.051 秒，27.95 FPS，平均 35.772 ms。超过 50 ms 的帧从 40 增至 62，超过 100 ms 的从 6 降至 2，最长从 323.6 增至 375.7 ms。四段 P99 均变长。两版首次和重启后的音乐欠载计数都为零。链表版启动期间并行运行了回归测试，计时前已结束。
+
+**保留原栈合并版。** 正反序局部节省没有在单入口测试中体现为更好的整段体验。独立进程可能受编译层级、机器负载和游戏轨迹差异影响，仅凭一次各自测试无法归因。两份试验构建已清理。按上方步骤重建后可复测。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.draw_waits --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-list-single/candidate --output build/list-soak.json
+```
