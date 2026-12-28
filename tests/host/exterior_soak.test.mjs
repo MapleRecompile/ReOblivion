@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assets} from '../../web/play-assets.mjs';
-import {soakTiming,pairedFrames,framePages,checkSoakWalk} from './exterior_soak.mjs';
+import {soakTiming,boundaryTiming,pairedFrames,framePages,checkSoakWalk} from './exterior_soak.mjs';
 
 test('an invalid walk aborts before outdoor measurement',()=>{
   const polls=Array.from({length:24},(_,i)=>i+108);
@@ -28,6 +28,17 @@ test('outdoor soak retains the interval between successive windows',()=>{
   assert.ok(!('frame_ms' in first));
   for (const bad of [[1,2],[3,4,4],[1,NaN,3],[1,3,2]])
     assert.throws(()=>soakTiming(bad),/interval/);
+});
+
+test('reports checkpoint overhead separately without hiding later stalls',()=>{
+  const times=[901,1101,1131,1336,1376,1411];
+  const result=boundaryTiming(times,150,82,47);
+  assert.deepEqual(result,{firstMs:200,setupMs:150,readbackMs:82,progressMs:47,
+    continuous:soakTiming(times.slice(1))});
+  assert.equal(result.continuous.longestMs,205);
+  assert.equal(result.continuous.ms+result.firstMs,soakTiming(times).ms);
+  for (const args of [[201,0,0],[10,5,6],[1,-1,0],[NaN,0,0],[5,0,Infinity]])
+    assert.throws(()=>boundaryTiming(times,...args),/checkpoint timing/);
 });
 
 test('soak only switches kernels between frames, resets timing deltas and restores the driver',()=>{

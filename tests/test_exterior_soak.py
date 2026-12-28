@@ -44,6 +44,20 @@ class Soak(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_import_spikes([dict(frame=0),bad])
 
+    def test_boundary_explains_exactly_one_interval(self):
+        from tools.accept_exterior import check_boundary
+        timing=dict(intervals=5,ms=300,longestMs=100,overMs={'50':2,'100':0})
+        row=dict(firstMs=100,setupMs=43,readbackMs=11,progressMs=32,
+                 continuous=dict(intervals=4,ms=200,fps=20,longestMs=80,overMs={'50':1,'100':0}))
+        check_boundary(timing,row)
+        with self.assertRaises(ValueError):
+            check_boundary(timing,row,True)
+        check_boundary(timing,dict(row,readbackMs=0),True)
+        for patch in [dict(setupMs=42),dict(progressMs=-1),dict(firstMs=101),dict(setupMs=101),
+                      dict(continuous=dict(row['continuous'],overMs={'50':0,'100':0}))]:
+            with self.assertRaises(ValueError):
+                check_boundary(timing,{**row,**patch})
+
     def test_soak_summary_includes_only_timed_windows_and_weights_by_duration(self):
         from tools.accept_exterior import soak_summary
         def window(frame,elapsed,peak,slow):

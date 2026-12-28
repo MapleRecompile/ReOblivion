@@ -76,6 +76,20 @@ def process_tree_rss(pid,listing):
     return dict(processes=len(seen),rssKiB=sum(resident[p] for p in seen))
 
 
+def check_boundary(timing,boundary,initial=False):
+    first,setup,readback,progress=(boundary[k] for k in ('firstMs','setupMs','readbackMs','progressMs'))
+    rest=boundary['continuous']
+    require(0<=readback and 0<=progress and readback+progress<=setup+.001 and
+            0<=setup<=first and (not initial or readback==0) and
+            rest['intervals']==timing['intervals']-1 and rest['ms']>0 and
+            abs(rest['ms']+first-timing['ms'])<.001 and
+            abs(rest['fps']*rest['ms']/1000-rest['intervals'])<.001 and
+            max(first,rest['longestMs'])==timing['longestMs'] and
+            rest['overMs'].keys()==timing['overMs'].keys() and
+            all(rest['overMs'][limit]+int(first>float(limit))==count
+                for limit,count in timing['overMs'].items()),'invalid soak checkpoint timing')
+
+
 def check_soak(data,rss,seconds,pixels=640*480):
     rows=data['soak']
     require(len(rows)==seconds//30+1 and set(rss)==set(range(len(rows))) and
@@ -102,6 +116,8 @@ def check_soak(data,rss,seconds,pixels=640*480):
                 abs(t['fps']*t['ms']/1000-t['intervals'])<0.001 and t['longestMs']<=10000 and
                 row['received']>=last['received'] and row['switches']>=last['switches'] and
                 0<=row['waitMs']+row['yieldMs']<=t['ms']+1,'incomplete outdoor timing')
+        if 'boundary' in row:
+            check_boundary(t,row['boundary'],i==1)
         images=row['images']
         require([r['frame'] for r in images]==[row['frame']-1,row['frame']] and
                 all(r['checked']==pixels and r['visible']>0 and r['programs']>0 and

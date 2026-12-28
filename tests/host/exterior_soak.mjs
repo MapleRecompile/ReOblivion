@@ -11,6 +11,17 @@ export function soakTiming(times) {
   return {...summary,intervals:newFrames-1,ms:end-start};
 }
 
+// Keep the whole window as the primary measurement. The first interval
+// includes the previous readback and the server round-trip for RSS. Report
+// both waits, and also the uninterrupted Presents after this interval.
+export function boundaryTiming(times,setupMs,readbackMs,progressMs) {
+  const firstMs=times[1]-times[0];
+  if (times.length<4 || ![setupMs,readbackMs,progressMs,firstMs].every(t=>Number.isFinite(t) && t>=0)
+      || setupMs>firstMs || readbackMs+progressMs>setupMs+0.001)
+    throw Error('invalid soak checkpoint timing');
+  return {firstMs,setupMs,readbackMs,progressMs,continuous:soakTiming(times.slice(1))};
+}
+
 // Fail before a long timed run if Continue already missed a movement poll.
 // Keep the independent Python verification of the final report.
 export function checkSoakWalk({hud,exterior}) {
@@ -51,10 +62,13 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
       threads:threads?.tasks.length,threadHandles:threads?.handles,switches:threads?.switches,
       received:source.stats().received};
   }
+  let setupMs,readbackMs=0,progressMs;
   async function checkpoint(row) {
+    const begin=performance.now();
     postMessage({soakCheckpoint:samples.length});
     const response=await fetch('/progress',{method:'POST',body:'1 '+samples.length+' 100 3'});
     if (!response.ok) throw Error('soak memory checkpoint');
+    progressMs=performance.now()-begin;
     samples.push(row);
   }
   target.drawProgrammable=function(packet) {
@@ -79,6 +93,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
   };
   try {
     await checkpoint(sample());
+    setupMs=performance.now()-previous;
     for (let i=0;samples.length<=seconds/30;i++) {
       const stop=rt.step(65536);
       if (stop.reason==='io') {
@@ -104,14 +119,18 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
         }
         if (measure?.returned(stop)) {
           const demand=pages?.take();
+          const boundary=boundaryTiming(times,setupMs,readbackMs,progressMs);
+          const readStart=performance.now();
           const {rows}=await measure.finish();
+          readbackMs=performance.now()-readStart;
           measure.close();
           measure=null;
           const timing=soakTiming(times);
           times.length=0;
           times.push(at);
           const paired=trial?.take();
-          await checkpoint({...sample(),timing,images:rows,paired,demand,waitMs,io,waits,yieldMs:parked});
+          await checkpoint({...sample(),timing,images:rows,paired,demand,boundary,waitMs,io,waits,yieldMs:parked});
+          setupMs=performance.now()-previous;
           io=waits=waitMs=parked=0;
           audio.length=initialAudio;
         }
