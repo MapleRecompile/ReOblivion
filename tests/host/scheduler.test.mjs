@@ -43,13 +43,15 @@ test('parent waits for worker doing asynchronous IO, then sees its signaled exit
   const h=start();
   run(2);
   const {promise,resolve}=Promise.withResolvers();
-  assert.equal(q.after({reason:'io',ready:promise}).blocked,'io');
+  assert.equal(q.after({reason:'io',symbol:'read',site:0x1234,ready:promise}).blocked,'io');
   run(1);
   assert.equal(call('WaitForSingleObject',h,0xffffffff).blocked,'wait');
   const idle=q.before();
   assert.equal(idle.reason,'io');
-  resolve();
-  await idle.ready;
+  resolve(12345);
+  assert.equal(await idle.ready,undefined);
+  assert.equal(idle.thread,1);
+  assert.deepEqual(idle.wake,{thread:2,symbol:'read',site:0x1234,reason:'io'});
   run(2);
   regs[4]+=8;
   regs[0]=42;
@@ -186,6 +188,7 @@ test('two finite waits use one clock sample per scan and still select the first 
   assert.equal(reads(),prior+1);
   advance(1);
   await idle.ready;
+  assert.deepEqual(idle.wake,{thread:1,symbol:'kernel32.dll!Sleep',site:undefined,reason:'wait'});
   run(1);
   assert.equal(reads(),prior+2);
   assert.equal(call('Sleep',1).eax,0);
@@ -193,4 +196,20 @@ test('two finite waits use one clock sample per scan and still select the first 
   call('Sleep',0);
   run(2);
   assert.equal(call('Sleep',10).eax,0);
+});
+
+test('a rejected IO winner is reported without consuming its thread error',async()=>{
+  const {q,start,run}=fixture();
+  start();
+  run(2);
+  const a=Promise.withResolvers(),b=Promise.withResolvers();
+  q.after({symbol:'a',site:1,reason:'io',ready:a.promise});
+  run(1);
+  q.after({symbol:'b',site:2,reason:'io',ready:b.promise});
+  const idle=q.before();
+  a.reject(Error('broken read'));
+  b.resolve();
+  await idle.ready;
+  assert.deepEqual(idle.wake,{thread:2,symbol:'a',reason:'io',site:1});
+  assert.throws(q.before,/broken read/);
 });

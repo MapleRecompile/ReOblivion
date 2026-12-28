@@ -31,22 +31,31 @@ export function scheduler(w,guest,locals,threads,critical,time) {
     if (r.owner) return critical.available(r.address,t.id);
     return now>=r.deadline || threads.ready(r.handle);
   }
+  function wakeSource({thread,symbol,site,reason}) {
+    return {thread,symbol,site,reason};
+  }
   function idle(now) {
-    let deadline=Infinity;
+    let deadline=Infinity,alarm;
     const pending=[];
     for (const t of tasks.values()) {
       if (t.suspended) continue;
       if (t.wait?.ready) pending.push(t.wait.ready);
-      if (t.wait?.deadline<deadline) deadline=t.wait.deadline;
+      if (t.wait?.deadline<deadline) { deadline=t.wait.deadline; alarm=t.wait; }
     }
     if (!pending.length && deadline===Infinity)
       return {reason:'deadlock',thread:current.id,pc:w.pc()>>>0,threads:stats().tasks};
     let timer;
     if (deadline<Infinity) pending.push(new Promise(resolve=>{
-      timer=setTimeout(resolve,Math.min(2147483647,Math.ceil((deadline-now)/1000)));
+      timer=setTimeout(resolve,Math.min(2147483647,Math.ceil((deadline-now)/1000)),wakeSource(alarm));
     }));
-    return {reason:'io',thread:current.id,pc:w.pc()>>>0,
-      ready:Promise.race(pending).finally(()=>clearTimeout(timer))};
+    // The last running thread need not be the one whose completion won.
+    // Snapshot just the winning import before the next turn consumes its wait.
+    const event={reason:'io',thread:current.id,pc:w.pc()>>>0};
+    event.ready=Promise.race(pending).then(wake=>{
+      clearTimeout(timer);
+      event.wake=wake;
+    },error=>{clearTimeout(timer);throw error;});
+    return event;
   }
   function before() {
     if (!current.wait && !current.suspended &&
@@ -98,9 +107,10 @@ export function scheduler(w,guest,locals,threads,critical,time) {
     if (r.reason==='io' || r.reason==='wait') {
       const wait=t.wait={...r};
       if (r.reason==='io') {
-        wait.ready=r.ready.then(()=>{wait.settled=true;},error=>{
+        wait.ready=r.ready.then(()=>{wait.settled=true;return wakeSource(wait);},error=>{
           wait.failed=wait.settled=true;
           wait.error=error;
+          return wakeSource(wait);
         });
       }
       return {...r,reason:'budget',blocked:r.reason};
