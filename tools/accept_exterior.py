@@ -258,9 +258,10 @@ def check_audio(data,restart=False):
                 for e in data['plays']),'missing gate review sound')
 
 
-def check_rotation(data,checkpoint):
+def check_rotation(data,checkpoint,*,restored_ess=False):
     old,new=checkpoint['saveDigests'],data['digests']
-    require(all(old[s]==new[s] for s in ('quicksave.ess','quicksave.bak')) and
+    quick=('quicksave.ess',) if restored_ess else ('quicksave.ess','quicksave.bak')
+    require(set(new)=={'autosave.ess','autosave.bak',*quick} and all(old[s]==new[s] for s in quick) and
             new['autosave.bak']==old['autosave.ess'] and new['autosave.ess'] not in old.values(),
             'wrong autosave rotation on IndexedDB reopen')
     events=data['saveIO']['events']
@@ -285,11 +286,12 @@ def check_phases(phases,ticks,intervals,received,restart=False):
     require(total<=received and abs(phases['walk']['ms']-sum(intervals)/1000)<1,'inconsistent exterior samples')
 
 
-def verify(data,sha,checkpoint):
+def verify(data,sha,checkpoint,*,restored_ess=False):
     route=transition(data['leg'])
     hud=route.get('exteriorHUD')
+    before,after=([1,1],[2,1]) if restored_ess else ([4,13],[5,13])
     require(hud and hud==data['leg']['hud'] and data['entry']==0x45ea00 and
-            data['before']==[4,13] and data['after']==[5,13] and 1004 in data['menus'] and 1007 not in data['menus'],
+            data['before']==before and data['after']==after and 1004 in data['menus'] and 1007 not in data['menus'],
             'missing sewer checkpoint or exterior HUD')
     step=movement(data['leg']['exterior'],hud)
     timing=check_images(data,step)
@@ -298,7 +300,7 @@ def verify(data,sha,checkpoint):
     quick=[e for e in data['saveIO']['events'] if e['quick']]
     read=check_reads(dict(events=quick,writes=sum(e['op']=='WriteFile' for e in quick)),data['opens'],size,True)
     require(hud<data['firstScene']==step['down']-8,'movement before exterior rendering')
-    check_rotation(data,checkpoint)
+    check_rotation(data,checkpoint,restored_ess=restored_ess)
     check_phases(data['phases'],[route['review']['click'],hud,data['firstScene'],step['down'],step['end']],
                  data['intervals'],data['assets']['received'])
     return dict(mode='Chrome WebGPU, private ESS, muted real-time Web Audio, local image, 1.0.228',

@@ -13,19 +13,30 @@ import {testPlugin} from './test_plugin.mjs';
 import {saveScene} from './save_scene.mjs';
 import '/vendor/d9wg.js';
 
-function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false) {
+function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false,restored) {
   let waited=0;
   const snapshots=new Map();
   // The warmed test replays the same gate from an independent save store.
-  const store=warm?'exterior-acceptance-warm':'exterior-acceptance';
+  const store=restored?.saveKey??(warm?'exterior-acceptance-warm':'exterior-acceptance');
   let firstScene,context,sceneRun=0;
   const checks=[];
   const extension=returns?sewerReturns(returns):cross?crossWater():undefined;
   const detour=escapeWalk(path,true,false,()=>firstScene!==undefined,restart,extension),leg=detour.record;
+  const restoredSamples=restored?[]:undefined;
+  const progress=restored?sample=>{
+    if (sample.items) restoredSamples.push(sample);
+  }:undefined;
   return {
     restart,cross,returns,source,memory,
-    options:restart?{detour}:{passage:true,restoreDungeon:true,fromSanctum:true,fromSewer:true,detour},
+    options:restart?{detour}:{passage:true,restoreDungeon:true,fromSanctum:true,fromSewer:true,detour,progress},
     async open(plan) {
+      if (restored) {
+        const {config,ordered}=restored.lock;
+        if (restart || warm || plan!==JSON.stringify([config.gameProfile,ordered.map(p=>[p.key,p.provider])]))
+          throw Error('unexpected restored plugin plan');
+        context=restored.saveContext;
+        return openSaveStore(store,context);
+      }
       context=plan;
       if (restart) return openSaveStore(store,context);
       const rows=await fetch('/checkpoint').then(r=>r.json());
@@ -49,7 +60,8 @@ function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false)
       return openSaveStore(store,context);
     },
     check(db,before) {
-      if (db.recovered.length || before.join()!==(restart?'5,13':'4,13') || db.saves.list().length!==2 || db.saves.stats().files!==4)
+      if (db.recovered.length || before.join()!==(restored?'1,1':restart?'5,13':'4,13') ||
+          db.saves.list().length!==2 || db.saves.stats().files!==(restored?2:4))
         throw Error('wrong sewer gate checkpoint');
     },
     wait(ms) {waited+=ms;},
@@ -94,13 +106,16 @@ function gate(path,source,restart=false,cross=false,returns=0,memory,warm=false)
       const digests={},sizes={};
       try {
         if (db.recovered.length || db.revisions().join()!==after.join()) throw Error('save recovery on reopen');
-        for (const name of ['autosave.ess','autosave.bak','quicksave.ess','quicksave.bak']) {
+        if (restored && db.saves.stats().files!==3) throw Error('wrong restored save rotation');
+        const names=['autosave.ess','autosave.bak','quicksave.ess'];
+        if (!restored) names.push('quicksave.bak');
+        for (const name of names) {
           const bytes=db.saves.read(saveDir+'\\'+name);
           sizes[name]=bytes.length;
           digests[name]=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).toHex();
         }
       } finally {db.close();}
-      return {before,after,origin,entry,menus,leg,firstScene,soak,digests,sizes,frames:rows.length,saveIO:trace.saveIO,opens:trace.saveOpens,
+      return {before,after,origin,entry,menus,leg,firstScene,soak,restoredSamples,digests,sizes,frames:rows.length,saveIO:trace.saveIO,opens:trace.saveOpens,
         phases:{...(restart?{restored:phase(0,firstScene)}:
           {loading:phase(leg.click,leg.hud),scene:phase(leg.hud,firstScene)}),
           settle:phase(firstScene,step.down),walk:phase(step.down,step.end)},
@@ -131,9 +146,11 @@ async function run(graphics,device) {
 
 async function runMounted(graphics,device,config,instance,canvas,target,memory,source) {
   const plugin=testPlugin();
-  const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
+  const restored=config.restoreTrial?
+    await (await import('./backup_resume.mjs')).restoredMount(source,config.restoreTrial):undefined;
+  const mount=restored?.mount??mountReadOnly([{id:'base',source},plugin.layer],1);
   const result=await saveScene(instance.exports,{...config,restored:true,player:true,gate:true},
-    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart,config.cross,config.returns,memory,config.warm));
+    mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart,config.cross,config.returns,memory,config.warm,restored));
   if (config.preview) {
     const rgba=await target.readTarget({texture:target.colorTexture(),width:640,height:480,mip:0});
     for (let i=0;i<rgba.length;i+=4) {

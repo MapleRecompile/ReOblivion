@@ -1,0 +1,129 @@
+{
+  "mode": "Manager ESS restore, Chrome restart with no checkpoint route, original Continue and sewer exit",
+  "sourceWasm": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+  "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+  "browser": "HeadlessChrome/159.0.0.0",
+  "plugins": [
+    "Oblivion.esm",
+    "Check.esp"
+  ],
+  "quickBytes": 723745,
+  "restored": {
+    "samples": [
+      0,
+      25,
+      100
+    ],
+    "cell": "0x272f2",
+    "maxPositionError": 1.45659,
+    "kills": 18,
+    "mq": 84,
+    "cg": 88,
+    "next": 20,
+    "amulet": 1,
+    "sign": "0x1fd91",
+    "profession": "0x832",
+    "itemsMatched": 5
+  },
+  "entry": "0x45ea00",
+  "before": [
+    1,
+    1
+  ],
+  "after": [
+    2,
+    1
+  ],
+  "sizes": {
+    "autosave.ess": 735776,
+    "autosave.bak": 721872,
+    "quicksave.ess": 723745
+  },
+  "unchangedQuick": true,
+  "restoredAutoBecameBackup": true,
+  "sourceDatabaseUnchanged": true,
+  "exitReview": {
+    "gate": {
+      "id": "0x0004BED7",
+      "down": 102,
+      "range": 135.72
+    },
+    "callback": 5204496,
+    "opened": 103,
+    "click": 125,
+    "button": 7,
+    "closed": 151
+  },
+  "arrived": 153,
+  "exteriorHUD": 258,
+  "movement": {
+    "down": 277,
+    "up": 301,
+    "polls": 24,
+    "end": 321,
+    "forward": 135.963,
+    "drift": 11.942,
+    "positions": [
+      [
+        47073.25,
+        82958.094,
+        294.347
+      ],
+      [
+        47170.07,
+        83053.555,
+        244.04
+      ],
+      [
+        47178.844,
+        83061.656,
+        240.418
+      ]
+    ]
+  },
+  "images": [
+    {
+      "frame": 1,
+      "checked": 307200,
+      "programs": 26
+    },
+    {
+      "frame": 220,
+      "checked": 307200,
+      "programs": 72
+    },
+    {
+      "frame": 397,
+      "checked": 307200,
+      "programs": 701
+    },
+    {
+      "frame": 421,
+      "checked": 307200,
+      "programs": 681
+    },
+    {
+      "frame": 441,
+      "checked": 307200,
+      "programs": 682
+    }
+  ],
+  "frames": 441,
+  "music": {
+    "opened": 4,
+    "runs": 4,
+    "closed": 3,
+    "packets": 33,
+    "decoded": 3972096,
+    "nonzero": 7944176,
+    "peak": 0.9873374104499817,
+    "underruns": 0,
+    "maxReadMs": 197,
+    "minLeadMs": 2683
+  },
+  "clock": {
+    "state": "running",
+    "rate": 44100,
+    "seconds": 96.65886621315192
+  }
+}
