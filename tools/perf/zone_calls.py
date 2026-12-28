@@ -117,7 +117,10 @@ def direct_zones(zones,callee_router):
     require(len(names)==len(routes),'ambiguous callee route')
     sources=set(re.findall(r'bool arena_zone_([a-f0-9]{8})',zones))
     targets=set(re.findall(r'bool leaf_([a-f0-9]{8})',zones))
-    require(targets and not sources&targets and targets<=names.keys(),'overlapping call zones')
+    # A source may also be a target. Always call the unmodified symbol
+    # from stack_region. Never target the new arena_zone_ entry recursively.
+    require(targets and targets<=names.keys() and all(not names[t].startswith('arena_') for t in targets),
+            'missing original callee')
     zones=re.sub(r'static __attribute__\(\(always_inline\)\) bool leaf_.*?\n}\n','',zones,flags=re.S)
     zones=re.sub(r'leaf_([a-f0-9]{8})\(',lambda m:names[m[1]]+'(',zones)
     require('leaf_' not in zones and zones.count(ZONE)==len(sources),'missing direct call zone')
@@ -164,14 +167,21 @@ def generate(driver,regions,pcs,edges,paired=True,*,direct=False):
     return driver[:extern]+lookup+driver[extern:end]+trial+driver[end:],prefix
 
 
-def rewrite(source,paired,*,direct=False):
+def rewrite(source,paired,*,direct=False,compact=False):
     m=snapshot(source)
     report=json.loads(SAMPLE.read_bytes())
     require(sha(SAMPLE)==DIGEST and report['sourceMap']==m['files']['source-map.json'],
             'unexpected profile')
     pcs=tuple(int(k,16) for k in m['sceneRegions'])
-    edges=select(graph(source,set(pcs)),report['ordinary']['counts'])
-    require(len(edges)==32,'unexpected call count')
+    rows=graph(source,set(pcs))
+    if compact:
+        from tools.perf.call_coverage import compact_edges
+        require(direct,'compact requires direct calls')
+        edges=compact_edges(rows,report)
+        m['generator']['tools/perf/call_coverage.py']=sha(Path(__file__).with_name('call_coverage.py'))
+    else:
+        edges=select(rows,report['ordinary']['counts'])
+        require(len(edges)==32,'unexpected call count')
     driver,prefix=generate((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs,edges,paired,direct=direct)
     files={'driver.cpp':driver}
     if paired:
@@ -193,7 +203,10 @@ if __name__=='__main__':
     mode.add_argument('--single',action='store_true')
     mode.add_argument('--direct',action='store_true',help='standalone build using existing callee functions')
     mode.add_argument('--direct-pair',action='store_true',help='compare original and direct calls in one instance')
+    mode.add_argument('--compact-pair',action='store_true',help='pair density-ranked direct calls')
+    mode.add_argument('--compact',action='store_true',help='standalone density-ranked direct calls')
     args=cli.parse_args()
     def transform(source,paired):
-        rewrite(source,paired,direct=args.direct or args.direct_pair)
-    print(json.dumps(build_trial(args.output,not (args.single or args.direct),transform)))
+        compact=args.compact or args.compact_pair
+        rewrite(source,paired,direct=args.direct or args.direct_pair or compact,compact=compact)
+    print(json.dumps(build_trial(args.output,not (args.single or args.direct or args.compact),transform)))

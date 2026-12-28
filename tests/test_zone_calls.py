@@ -4,7 +4,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.perf.zone_calls import DEF, HEADER, START, generate, inject, select, single_helpers, specialize
+from tools.perf.zone_calls import DEF, HEADER, START, direct_zones, generate, inject, select, single_helpers, specialize
 
 
 def zone(base,pcs):
@@ -44,7 +44,7 @@ class ZoneCalls(unittest.TestCase):
         self.assertNotIn('leaf_',direct)
         self.assertIn('zone_00402000(c,0x402000u,left,prev);',direct)
         self.assertIn('bool arena_zone_00401000(',direct)
-        with self.assertRaisesRegex(ValueError,'overlapping'):
+        with self.assertRaisesRegex(ValueError,'missing original'):
             single_helpers(common,prefix,'')
         with self.assertRaisesRegex(ValueError,'ambiguous'):
             single_helpers(common,prefix,ROUTER+ROUTER)
@@ -69,6 +69,16 @@ class ZoneCalls(unittest.TestCase):
         self.assertIn('bool zone_00402000(X86*,uint32_t,uint32_t&,uint32_t&);',prefix)
         self.assertIn('zone_00402000(c,0x402000u,left,prev);',prefix)
         self.assertNotIn('leaf_',prefix)
+
+    def test_overlapping_target_always_uses_original_router(self):
+        _,prefix=specialize(CALLER+CALLEE,ROUTER,[EDGE])
+        decl,code=direct_zones(prefix+CALLEE,ROUTER)
+        self.assertIn('bool zone_00402000(',decl)
+        self.assertIn('bool arena_zone_00402000(',code)
+        self.assertIn('zone_00402000(c,0x402000u,left,prev);',code)
+        self.assertNotIn('arena_zone_00402000(c,0x402000u,left,prev);',code)
+        with self.assertRaisesRegex(ValueError,'missing original'):
+            direct_zones(prefix+CALLEE,ROUTER.replace('return zone_', 'return arena_zone_'))
 
     def test_train_only_and_reject_nested_calls(self):
         rows={P:dict(exit='call',targets=['2000','1005']),K:dict(exit='return'),

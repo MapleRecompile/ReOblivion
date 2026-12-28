@@ -26,7 +26,6 @@ from tools.build_client import sha
 from tools.perf.play_dispatch import selection
 from tools.perf.spike_subset import uleb
 from tools.perf.walk_cpu import graph
-from tools.perf.zone_calls import select
 from tools.perf.zone_split import SAMPLE, DIGEST
 
 
@@ -147,7 +146,20 @@ def summarize(sites,cost):
                 retained=len(src&dst),retainedBytes=sum(cost[b] for b in src&dst))
 
 
+def compact_edges(rows,report):
+    wasm=ROOT/'build/fps-stack-single/candidate/oblivion.wasm'
+    require(report['wasm']==sha(wasm),'changed stack baseline')
+    with wasm.open('rb') as f,mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ) as data:
+        cost=sizes(data)
+    require(cost.keys()=={p&~511 for p in rows},'unexpected stack zones')
+    candidates=pools(rows,scan(rows,report['ordinary']['counts']))
+    chosen=compact(candidates['paired'],cost)
+    require(len(chosen)==70 and max(s.blocks for s in chosen)==9,'changed compact paths')
+    return [(s.pc,s.target,s.cont,s.exits,s.train,s.held) for s in chosen]
+
+
 def main():
+    from tools.perf.zone_calls import select
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--list',dest='listing',help='include source PCs in rank order for one pool')
     args=cli.parse_args()
