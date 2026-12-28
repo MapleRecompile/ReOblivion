@@ -7,7 +7,7 @@ from tools.perf.zone_stack_single import merge
 
 class SingleStack(unittest.TestCase):
     def test_router_and_matching_bodies(self):
-        pcs=(0x402bb0,0x41cd10,0x716f30,0x717040)
+        pcs=(0x402bb0,0x41cd10,0x716f30,0x717040,0x723e00)
         router=region_router(pcs,indexed=True,front=True,wide=True)
         active=router.replace('bool region(','bool trial_region(').replace(
             'zone_00716e00','prefix_zone_00716e00').replace('zone_00717000','pair_zone_00717000')
@@ -43,6 +43,7 @@ uint32_t run(uint32_t budget) {
         self.assertIn('return stack_zone_00402a00(',single)
         self.assertIn('return prefix_zone_00716e00(',single)
         self.assertIn('return pair_zone_00717000(',single)
+        self.assertNotIn("stack_zone_00723e00",single)
         self.assertIn('return run(1);',single)
         self.assertNotIn('run_prefix',single)
         self.assertNotIn('trial_region(',single)

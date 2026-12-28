@@ -105,7 +105,7 @@ def specialize(regions,router,mode):
     entries=[]
     for item in bodies.split(HEADER):
         base=int(item[:8],16)&~511
-        if base==0x41cc00 or f'return zone_{base:08x}(' not in router:
+        if base in (0x41cc00,0x723e00) or f'return zone_{base:08x}(' not in router:
             continue
         body=item
         for push,kind in ((True,'push'),(False,'pop')):
