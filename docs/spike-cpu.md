@@ -22,3 +22,22 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 ```
 
 前两次尝试中，一次场景状态检查失败，原错误没有细分原因。另一次只使用 console 调用时刻，无法约束采样时钟偏移。两次均未用于表中统计。现已细分场景检查并增加时间标记。采样标记会影响所在帧，不能将其计入普通帧性能推断。
+
+## 高负载帧的译块采样
+
+[另一次独立回放](../reports/tes4-1.0.228-cb6aa2fb/spike-blocks-d9d2d7b2943e-128.json)在第 2,850 帧记录 306,501 次驱动进入和 681 次绘制，耗时 408.7 ms。第 104.28 秒结束，零调度等待，0.9 ms 主动让出，没有资源传输。此回放用于取得地址分布，期间另一次验收开始加载，不能将其时长当成单独跑分。
+
+[采样驱动](../tools/perf/spike_blocks.mjs)只在第 91 到 117 秒观察。单帧前 80,000 次进入驱动不采集。超出后按平均 128 个已执行块的几何间隔取样。拆开的预算在同一执行入口内消费，不强迫调度器换线程。只保留进入次数最多一帧的 PC 直方图。145,143 个样本中有 50,686 个来自现有 9,042 个热块之外，占 34.92%，共 2,728 个不同的冷块。
+
+前五个冷块 `0x66abbd`、`0x66abaf`、`0x66aba8`、`0x66abe0`、`0x66abed` 属于同一个循环，合计 8,352 个样本，占冷块样本 16.48%。该循环沿 EDI 指向的链表移动，逐项检查索引范围并做浮点比较。这些 PC 属于上次 CPU 采样靠前的 `unit_0066a6df`。执行次数和独占耗时是两个指标。
+
+按交替样本分组。只用第一组中至少出现八次的冷块构建候选。保留点积、成对写回和已有循环特化区。训练组命中 22,144 次，另一组的 25,354 个冷样本覆盖了 21,938 个，占 86.53%。同帧交替样本共享游戏状态，仍需独立回放验证。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.spike_blocks --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-pair-store-single/candidate --output build/spike-blocks.json
+.venv/bin/python -m tools.perf.zone_spike reports/tes4-1.0.228-cb6aa2fb/spike-blocks-d9d2d7b2943e-128.json --minimum 8 --output build/fps-spike/pair
+set -o pipefail;.venv/bin/python -m tools.perf.spike_entries reports/tes4-1.0.228-cb6aa2fb/spike-blocks-d9d2d7b2943e-128.json --minimum 8 | node tools/perf/spike_entries.mjs build/fps-pair-store-single/candidate build/fps-spike/pair
+```
+
+[扩区工具](../tools/perf/zone_spike.py)新增 559 块，建 47 个新区、扩展 30 个现有区。配对产物 `6a742ea8b2d5` 中 B 保留原入口，A 将这些译块纳入热区。独立实例逐项比较 559 个新入口和 181 个受影响的旧入口，每个八组输入，5,920 组均完成单块执行且 CPU、停点和 12 KiB 测试区一致。旧入口 `0x72f872` 包含可变次数串操作，未纳入该项合成输入检查。
