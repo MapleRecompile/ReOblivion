@@ -1171,3 +1171,28 @@ done
 给上述 Node 差分命令末尾追加 `build/count.json` 可复测加权模型。它按 C 首间隔 0x9683b0 各桶的频数，用 4 × 桶号字节的相等串从完整函数入口 0x9683a0 重放 514,577 次，独立六进程均加速，中位数 31.58 → 21.11 ms。模型包含每次 Wasm 调用，未重建实际字符串、缓存或分支分布，不能据此断言首间隔节省了 10.47 ms。
 
 最后一对独立 Node 模拟显示进程均通过移动校验，首间隔 498.705 → 448.784 ms，入口 351,791 → 351,139，绘制 1,460 → 1,465。后 43 间隔平均 62.820 → 63.599 ms，P50 为 61.549 → 61.598 ms，P95 为 72.721 → 83.274 ms，无一达到 16.67 ms。此前有四次缺少完整移动记录而排除，其中两次在松键后出现菜单 1011。通过的两个进程启动时 host、trace 与 gate_input 的组合摘要相同，但移动距离 167.990 → 157.707，整段绘制 32,232 → 32,447，且同机并行负载有变化。单次首间隔下降不足以归因，尾部变慢，未做 Chrome 验证，仅保留可选实验。
+
+### 稳定段的相等查表路径
+
+[室外逐间隔采样](../reports/tes4-1.0.228-cb6aa2fb/walk-blocks.json)中，0x6dff70 在首帧之后 43 个间隔全部出现，各有 164 至 220 个样本，合计 8,260 个。按平均每 128 块抽一个样本，估算每间隔进入约 24,588 次。[另一次稳定段采样](../reports/tes4-1.0.228-cb6aa2fb/walk-wide.json)中，入口、后续比较块 0x6dff83 和写回块 0x6dffbf 各有 8,460、6,686 和 6,884 个样本。这些独立频数只能指导合成输入的选择，无法精确还原分支比例。
+
+仅在 723 区的独立配对 Wasm 里试验。保留原始首块及其索引越界分支。后续值相等且栈上标志低字节为零时合并 0x6dff83、0x6dffb2、0x6dffbf、0x6dffc3。保留两次压栈、同值写回、寄存器和标志、返回地址、最后块和四块预算。预算不足、故障、监视写入、范围检查失败、目标与保存寄存器的栈区重叠或其他出口仍走原译文。快照的译文及访存辅助代码均按摘要核对。
+
+```sh
+.venv/bin/python -m tools.perf.lookup_hit generated/wide build/lookup-pair --cache build/obj-cache
+.venv/bin/python -m unittest tests.test_lookup_hit tests.test_walk_prefix tests.test_string_prefix tests.test_zone_state tests.test_paired_walk
+node tools/perf/zone_state.mjs build/lookup-pair generated/wide
+for order in AB BA AB BA AB BA; do
+  node tools/perf/lookup_hit.mjs build/lookup-pair "$order"
+done
+```
+
+[配对数据](../reports/tes4-1.0.228-cb6aa2fb/walk-lookup.json)中 A 为原有 run，B 为新增 run_prefix。复用的 zone_state 脚本恰好反向标记。专属 3,293 项与复用的 4,922 项差分通过。每轮用一笔预算串联 65,536 次真实译块返回，六进程交替先测 A 或 B，各进程预热 6 轮、取 21 轮中位数，表中为六个中位数的中位数，单位 ms。
+
+| 输入 | 原版 | 候选 8a921562 | 候选较快 |
+|---|---:|---:|---:|
+| 全部相等 | 1.135 | 0.783 | 6/6 |
+| 每五次一次索引越界，其余相等 | 1.019 | 0.738 | 6/6 |
+| 全部索引越界 | 0.566 | 0.564 | 4/6 |
+
+另外两版从首块开始推测，纯索引越界分别变慢 27.4% 和 6.2%，未保留。混合输入按估算频数折算仅约 0.11 ms/间隔。连续返回的合成调用没有复现游戏的缓存、出口与宿主负载，不能当作实测帧收益。本轮未运行全流程或 Chrome，未修改默认构建。

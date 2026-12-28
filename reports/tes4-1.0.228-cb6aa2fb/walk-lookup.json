@@ -1,0 +1,205 @@
+{
+  "mode": "Node microbenchmark on a private paired Wasm with simulated arguments. Shared machine, no game replay or browser timing.",
+  "source": "6b26739e6a78e9bda6b7ba5a9c44dccd13aaf67f2b64afdc03a2d3091c461e67",
+  "observations": {
+    "report": "walk-blocks.json",
+    "intervals": 43,
+    "period": 128,
+    "steady": {
+      "0x6dff70": {
+        "nonzero": 43,
+        "min": 164,
+        "max": 220,
+        "sum": 8260
+      },
+      "0x6dffc3": {
+        "nonzero": 43,
+        "min": 166,
+        "max": 223,
+        "sum": 8185
+      }
+    }
+  },
+  "selection": {
+    "report": "walk-wide.json",
+    "steady": {
+      "0x6dff70": 8460,
+      "0x6dffc3": 8430,
+      "0x6dffbf": 6884,
+      "0x6dffb2": 6815,
+      "0x6dff83": 6686
+    }
+  },
+  "unit": "milliseconds",
+  "columns": [
+    "original run",
+    "experimental run_prefix"
+  ],
+  "calls": 65536,
+  "warmup": 6,
+  "rounds": 21,
+  "processes": 6,
+  "workloads": {
+    "equal": "all equal, low flag zero",
+    "fourOfFiveEqual": "every fifth index is 8, other indices are 2 and equal",
+    "indexOutOfRange": "all indices 8"
+  },
+  "chosen": "tail",
+  "differential": {
+    "exactLookup": 3293,
+    "registerOnly": 4881,
+    "zoneBudget": 41
+  },
+  "variants": {
+    "entry": {
+      "wasm": "abaed47f5a8aeff6dc63b385ab3488fd4fc1ed1ffed45dc55996386170f06459",
+      "approach": "Speculate before the index read, fallback on index >= 8",
+      "initialOrder": [
+        "AB",
+        "BA",
+        "AB",
+        "BA",
+        "AB",
+        "BA"
+      ],
+      "results": {
+        "equal": {
+          "median": [1.132271, 0.7090625],
+          "wins": 6,
+          "runs": [
+            [1.129667, 0.709209],
+            [1.1325, 0.709542],
+            [1.123583, 0.708916],
+            [1.134084, 0.701584],
+            [1.1355, 0.70925],
+            [1.132042, 0.706834]
+          ]
+        },
+        "fourOfFiveEqual": {
+          "median": [1.016792, 0.709187],
+          "wins": 6,
+          "runs": [
+            [1.021333, 0.710083],
+            [1.017833, 0.69525],
+            [1.004459, 0.708291],
+            [0.996583, 0.701583],
+            [1.016959, 0.710583],
+            [1.016625, 0.710667]
+          ]
+        },
+        "indexOutOfRange": {
+          "median": [0.5666045, 0.721896],
+          "wins": 0,
+          "runs": [
+            [0.568458, 0.721917],
+            [0.566625, 0.709916],
+            [0.565458, 0.722667],
+            [0.550375, 0.720458],
+            [0.566584, 0.722833],
+            [0.568625, 0.721875]
+          ]
+        }
+      }
+    },
+    "both": {
+      "wasm": "15d9947364b562190e37e0ac7266c09cbc5cae122bb7df918b4c7d49ed796d3c",
+      "approach": "Also specialize the 16-bit CMP exit",
+      "initialOrder": [
+        "AB",
+        "BA",
+        "AB",
+        "BA",
+        "AB",
+        "BA"
+      ],
+      "results": {
+        "equal": {
+          "median": [1.1289375, 0.7086875],
+          "wins": 6,
+          "runs": [
+            [1.132042, 0.711459],
+            [1.130875, 0.709916],
+            [1.108583, 0.694625],
+            [1.135541, 0.707459],
+            [1.127, 0.695916],
+            [1.125209, 0.710583]
+          ]
+        },
+        "fourOfFiveEqual": {
+          "median": [1.018125, 0.688146],
+          "wins": 6,
+          "runs": [
+            [1.012375, 0.688334],
+            [1.018125, 0.69],
+            [1.018375, 0.687958],
+            [1.018417, 0.681917],
+            [1.018084, 0.679],
+            [1.018125, 0.688875]
+          ]
+        },
+        "indexOutOfRange": {
+          "median": [0.5672295, 0.602271],
+          "wins": 0,
+          "runs": [
+            [0.567125, 0.603041],
+            [0.580167, 0.602],
+            [0.567334, 0.594417],
+            [0.568042, 0.602542],
+            [0.566584, 0.603958],
+            [0.55025, 0.593083]
+          ]
+        }
+      }
+    },
+    "tail": {
+      "wasm": "8a92156231e677ed929ec403e3fd925359ad4f266171c0eb74ecaaed9687360c",
+      "approach": "Preserve the first block and specialize only the remaining four on an equal entry",
+      "initialOrder": [
+        "AB",
+        "BA",
+        "AB",
+        "BA",
+        "AB",
+        "BA"
+      ],
+      "results": {
+        "equal": {
+          "median": [1.1351455, 0.7825415],
+          "wins": 6,
+          "runs": [
+            [1.104291, 0.771291],
+            [1.135791, 0.782917],
+            [1.132583, 0.783791],
+            [1.138042, 0.781083],
+            [1.13925, 0.785875],
+            [1.1345, 0.782166]
+          ]
+        },
+        "fourOfFiveEqual": {
+          "median": [1.0191665, 0.738438],
+          "wins": 6,
+          "runs": [
+            [1.01525, 0.736834],
+            [1.019375, 0.737541],
+            [1.028291, 0.740291],
+            [1.018958, 0.737792],
+            [1.035917, 0.750125],
+            [1.017708, 0.739084]
+          ]
+        },
+        "indexOutOfRange": {
+          "median": [0.566354, 0.5644165],
+          "wins": 4,
+          "runs": [
+            [0.551583, 0.552459],
+            [0.566208, 0.567042],
+            [0.5665, 0.564083],
+            [0.566041, 0.56475],
+            [0.56975, 0.565167],
+            [0.568291, 0.563]
+          ]
+        }
+      }
+    }
+  }
+}
