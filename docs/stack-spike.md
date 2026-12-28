@@ -9,8 +9,9 @@
 ```sh
 .venv/bin/python -m tools.perf.zone_stack_spike --output build/fps-stack-spike/pair --paired
 .venv/bin/python -m tools.perf.zone_stack_spike --output build/fps-stack-spike-single/candidate
+set -eo pipefail
 for candidate in build/fps-stack-spike/pair build/fps-stack-spike-single/candidate; do
-  .venv/bin/python -m tools.perf.spike_entries reports/tes4-1.0.228-cb6aa2fb/spike-blocks-d9d2d7b2943e-128.json --stack --minimum 8 | node tools/perf/spike_entries.mjs build/fps-stack-single/candidate "$candidate"
+  .venv/bin/python -m tools.perf.spike_entries reports/tes4-1.0.228-cb6aa2fb/spike-blocks-d9d2d7b2943e-128.json --stack --minimum 8 --two | node tools/perf/spike_entries.mjs build/fps-stack-single/candidate "$candidate" --branches
   .venv/bin/python -m tools.perf.stack_entries | node tools/perf/stack_entries.mjs build/fps-pair-store-single/candidate "$candidate"
 done
 candidate=build/fps-stack-spike-single/candidate
@@ -24,6 +25,24 @@ node tools/perf/zone_dot.mjs build/fps-visits/candidate "$candidate"
 ## 正确性和带宽
 
 - 两版各执行 5,928 组独立内存差分。559 个新增入口和 182 个原入口均通过八组单步测试，包含 `0x72f872` 的双向复制和四种对齐。比较退出原因、当前与上个 PC、CPU 和测试内存。
+- 两块预算测试只选所有出口均可控、至少一端为新增入口的同区直接跳转。每次先单步核对目标，然后重放两块。两版各 130 个源块，原有 1,040 组输入覆盖 183 条边，另 31 组定向输入覆盖余下 31 条，总计 214/214，无异常或跳过。这只覆盖筛选后的直接跳转，不包含任意间接目标。
 - 各对照成对存储版复核 1,628 个栈入口。13,024 组中 12,914 组正常耗尽预算，102 组触发相同异常，8 组其他退出。另 8 组 `0x723e00` 末次读取异常的 ESP 和现场一致。未将所有异常算作正常覆盖。
 - 单入口版额外通过 720 组栈边界、13,602 组成对存储和 20,013 组点积差分。未启用写监视钩子。
-- 使用 [playEngine](../tools/play_engine.mjs) 计算单入口版首次传输量。原始 Wasm 为 128,325,248 字节，压缩分块 22,263,476 字节，两份索引 18,632 字节，合计 22,282,108 字节。相对栈合并版增加 38,487 字节，约 0.17%。未改变游戏资源分块、缓存和限速。
+- 使用 [playEngine](../tools/play_engine.mjs) 按当时 Zstd 1 级计算单入口版首次传输量。原始 Wasm 为 128,325,248 字节，压缩分块 22,263,476 字节，两份索引 18,632 字节，合计 22,282,108 字节。相对栈合并版增加 38,487 字节，约 0.17%。两个目录按压缩摘要和长度求交集，123 个引擎块中没有可跨这两个版本复用的块。38,487 字节是两版冷启动流量之差，升级时仍需下载新引擎。相同版本且缓存完整时只重取索引。未改变游戏资源分块、缓存和限速。
+
+## 同场景交替执行
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.spike_trial --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-spike/pair --output build/stack-spike-normal.json
+.venv/bin/python -m tools.perf.spike_trial --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-spike/pair --output build/stack-spike-reverse.json --reverse
+```
+
+在本机 Chrome 159 WebGPU、640×480、未模拟限速的原始 Wasm 和按需分页下，出门、自动存档、重启读档和移动后连续转镜 120 秒。A 为扩区版，B 为栈合并版。沿用[长帧对照方法](spike-cpu.md#交换顺序复测)。普通帧按八帧分组，排除每段前 32 帧、不足八帧的尾部和含混合帧的组。长帧只比较第 80,000 次驱动进入之后的完整八批组，每批 512 次。批次包括宿主开销。
+
+[正序 ABBABAAB](../reports/tes4-1.0.228-cb6aa2fb/spike-trial-9721e827e4df-8.json) 共 3,349 个间隔，27.90 FPS，45 帧超过 50 ms，5 帧超过 100 ms。第 2,875 帧用时 322.6 ms，331,510 次进入、771 次绘制、零异步等待、主动让出 9.3 ms。音乐缓冲欠载为零，浏览器静音。
+
+| 正序样本 | 完整组 | A 较快 | B 较快 | A 平均 ms | B 平均 ms | A−B 组差中位数 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| 普通帧 | 400 | 273 | 125 | 35.575 | 35.814 | −0.475 |
+| 长帧内每批 | 61 | 41 | 17 | 0.384 | 0.474 | −0.050 |
