@@ -1,16 +1,29 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const mod=new WebAssembly.Module(readFileSync(process.argv[2]));
-const base=0x20000;
-function instance(){
-  const w=new WebAssembly.Instance(mod).exports, mem=w.memory.buffer;
-  const cpu=new Uint8Array(mem,w.regs(),w.bytes()),r=new Uint32Array(mem,w.regs(),9);
-  const ram=new DataView(mem,w.guest()), dirty=new Uint32Array(mem,w.dirty(),4);
+import {load} from './trial_wasm.mjs';
+import pins from './dispatch_builds.json' with {type:'json'};
+
+const pair=Boolean(process.argv[3]);
+const mod=pair?null:new WebAssembly.Module(readFileSync(process.argv[2]));
+const base=pair?0x9000000:0x20000;
+function instance(w=new WebAssembly.Instance(mod).exports){
+  if(pair){
+    w.initialize_sections();
+    w.bind_imports();
+  }
+  const mem=w.memory.buffer;
+  const count=()=>pair?(w.lookup_count?.(0)??0)+(w.lookup_count?.(1)??0):w.fast();
+  let delta=0;
+  const cpu=new Uint8Array(mem,w.regs(),pair?w.cpu_bytes():w.bytes()),r=new Uint32Array(mem,w.regs(),9);
+  const ram=new DataView(mem,w.guest()), dirty=pair?[]:new Uint32Array(mem,w.dirty(),4);
   const data=new Uint8Array(mem,w.guest()+base,16384);
   const tables=new Uint8Array(mem,w.guest()+0xae7150,256);
   function init({n,mask,offset=0,watch=0,bad='',slot=3}){
-    w.reset(watch);
-    cpu.fill(0x5a);
+    if(pair) w.enter(n===5?0x6d8160:0x6d8100);
+    else {
+      w.reset(watch);
+      cpu.fill(0x5a);
+    }
     data.fill(0);
     tables.fill(0);
     const five=n===5,table=base+512+offset,self=base+1024+offset;
@@ -31,7 +44,7 @@ function instance(){
       put(address,bad==='miss'&&i===n-1?0:value);
       if(bad==='alias'&&i===n-1) r[4]=address+32;
     }
-    if(bad==='trap') r[3]=0x100000;
+    if(bad==='trap') r[3]=pair?0x3000000:0x100000;
     if(bad==='vtable') put(self,0x50000000);
     if(bad==='stack') r[4]=0x50000000;
     if(bad==='inputs') r[4]=values+64;
@@ -43,25 +56,33 @@ function instance(){
   }
   function run(budget,trial){
     let status;
-    try{status=w.probe(1,budget,+trial);}
+    const before=count();
+    try{status=pair?(trial?w.run_prefix:w.run)(budget):w.probe(1,budget,+trial);}
     catch(e){
       if(!(e instanceof WebAssembly.RuntimeError)) throw e;
       status=e.message;
     }
-    return [status,w.last(),w.watch(),dirty.slice(),cpu.slice(),data.slice(),tables.slice()];
+    delta=pair?count()-before:count();
+    return [status,w.last(),pair?w.stop_reason():w.watch(),dirty.slice(),cpu.slice(),data.slice(),tables.slice()];
   }
-  return {init,run,w,r};
+  return {init,run,w,r,fast:()=>delta};
 }
-const ref=instance(),alt=instance();
+const original=pair?await load(process.argv[2]):null;
+const candidate=pair?await load(process.argv[3]):null;
+if(pair){
+  assert.equal(original.hash,pins['stack-single']);
+  assert.notEqual(candidate.hash,original.hash);
+}
+const ref=instance(original?.w),alt=instance(candidate?.w);
 let checks=0,traps=0,hits=0;
 function compare(args,budget,hit){
   ref.init(args);
   alt.init(args);
   const want=ref.run(budget,false);
   assert.deepEqual(alt.run(budget,true),want,JSON.stringify({args,budget}));
-  assert.equal(alt.w.fast(),+hit,JSON.stringify({args,budget}));
+  assert.equal(alt.fast(),+hit,JSON.stringify({args,budget}));
   if(typeof want[0]==='string') traps++;
-  hits+=alt.w.fast();
+  hits+=alt.fast();
   checks++;
   return want[0];
 }
@@ -87,7 +108,7 @@ for(const n of [5,8]){
       }
     }
   }
-  for(let watch=1;watch<=7;watch++) compare({n,mask:all,watch},cost(n,all),false);
+  if(!pair) for(let watch=1;watch<=7;watch++) compare({n,mask:all,watch},cost(n,all),false);
   for(const bad of ['trap','vtable','stack','miss','target','index','alias','inputs','wrap','alternate']){
     for(let i=0;i<=cost(n,all);i++){
       const out=compare({n,mask:all,bad},i,false);
@@ -95,7 +116,8 @@ for(const n of [5,8]){
     }
   }
 }
-console.log({checks,hits,traps});
+console.log({checks,hits,traps,hash:candidate?.hash});
+if(pair) process.exit(0);
 const rounds=16384;
 function median(a){return a.sort((x,y)=>x-y)[a.length>>1];}
 for(const [n,mask] of [[8,31],[8,255],[5,31]]){

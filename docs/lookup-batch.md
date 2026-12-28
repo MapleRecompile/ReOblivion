@@ -13,3 +13,19 @@
 | 0x6d8160 全部活动 | 40 | 162.4 | 32.7 | 129.6 |
 
 每项三个独立进程，各进程同实例交替预热 6 对，再测 21 对，每批 16,384 次，表中为各进程中位数的中位数。每项 63 对均更快。按两个出口样本乘 512 除 394 帧，假设每次都匹配第一行或第三行，合计约 0.56 ms/帧。实际合格率和回退成本未知。小模块缺少完整分派和栈合并，未测浏览器帧耗。默认构建不变。
+
+## 与 stack-single 配对
+
+`run` 保留原路由，`run_prefix` 仅将 0x6d8000 转给源自同版热块的专用区。循环头既可直接进入，也可从前导块继续。预算包含已扣的首块，成功时若还有预算，原样继续同区尾声。两入口均使用同一 guest arena。额外导出的 `lookup_count(0)` 与 `lookup_count(1)` 分别记录八轮、五轮合格次数，按观测窗取差值，计数成本在 A 内。
+
+```sh
+set -o pipefail
+base=build/fps-stack-single/candidate
+out=build/fps-lookup-batch/pair
+.venv/bin/python -B -m tools.perf.lookup_batch_pair --output "$out"
+node tools/perf/lookup_batch.mjs "$base" "$out"
+.venv/bin/python -B -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs "$base" "$out"
+.venv/bin/python -B -m tools.perf.zone_hop_edges | node tools/perf/zone_hop_edges.mjs "$base" "$out"
+```
+
+配对版 `1d1284d3b819b1224192865df4a154f2dc03c84d05463d15f82f779406deabbb` 的 A 入口与独立 d8300c31 对照，3,076 项定向检查一致，含 288 次预期命中和 320 次相同陷阱。监视、脏区的 14 项只在小模块注入。另通过 71,944 项单块及 13,728 项两块检查，分别含 270、271 次相同陷阱。两块覆盖既有静态边集的 1,598 / 1,776，未穷尽客体状态。
