@@ -43,7 +43,9 @@ for (const pc of pcs) {
 // llvm-objdump of recomp_store_hooks in this exact test binary places
 // g_watch_base/len, g_dirty_count and g_dirty at arena end + 0/4/8/16.
 let stores=0;
-if (hash==='553b5acd19e65d7f59d1e8e0ef92db549158ae69fae707b90d34d26522988910') {
+if (hash==='553b5acd19e65d7f59d1e8e0ef92db549158ae69fae707b90d34d26522988910' ||
+    hash==='730255c1f21b4b1df52ff0ee82b23870779c426e59ecb4ad2f823cd7b90738bc') {
+  if(hash==='730255c1f21b4b1df52ff0ee82b23870779c426e59ecb4ad2f823cd7b90738bc') assert.equal(w.guest()+w.capacity(),1080994624);
   const control=new Uint32Array(w.memory.buffer,w.guest()+w.capacity(),8);
   const sp=0x9000000;
   const target=new Uint32Array(w.memory.buffer,w.guest()+sp+4,1);

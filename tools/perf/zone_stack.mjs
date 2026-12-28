@@ -46,7 +46,8 @@ for(const pc of [0x402bb0,0x6dffc3,0x6e0446]) for(const sp of addresses)
     checks++;
   }
 let hooks=0;
-if (!process.argv[3] && base.hash==='dbddf903a0b88f03a9aeb31711eb66fd28c17cd055a6e7c1edd2748d0429dbd9') {
+if (!process.argv[3] && (base.hash==='dbddf903a0b88f03a9aeb31711eb66fd28c17cd055a6e7c1edd2748d0429dbd9' ||
+    base.hash==='730255c1f21b4b1df52ff0ee82b23870779c426e59ecb4ad2f823cd7b90738bc')) {
   // Private fields located in this artifact's recomp_store_hooks disassembly.
   const w=base.w;
   assert.equal(w.guest()+w.capacity(),1080994624);
