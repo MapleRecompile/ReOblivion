@@ -73,6 +73,18 @@ class CavernWalk(unittest.TestCase):
                dict(type='ended',id=1,n=904,remainingFrames=0)]
         b=dict(cavern=leg,playerResult=dict(gate=dict(audio=audio)))
         self.assertTrue(encounters(b,3000)['rats'][0]['effect']['naturalEnd'])
+        extended=deepcopy(b)
+        extra=extended['cavern']
+        extra['actorRefs']=[0x159838,0x38174,0x159832,0x38172,0x38173,0x38171,0x38175,0x38176,0x38818]
+        extra['attacks'][0]['id']=0x38818
+        for row in extra['changes']:
+            row['dead']=[0,0,0,2,2,2,2,2,row['dead'][0]]
+        last=[2]*9+[0]
+        extended['zombie']=dict(changes=[dict(dead=last)])
+        self.assertEqual(encounters(extended,3000)['rats'][0]['ref'],'0x00038818')
+        last[-1]=2
+        with self.assertRaisesRegex(ValueError,'pursuers'):
+            encounters(extended,3000)
         audio[-1]['remainingFrames']=1000
         with self.assertRaisesRegex(ValueError,'interrupted'):
             encounters(b,3000)

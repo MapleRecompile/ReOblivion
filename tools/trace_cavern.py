@@ -50,8 +50,13 @@ def walk_summary(b,path):
 def encounters(b,down):
     leg=b['cavern']
     rows=[s for s in leg['changes'] if s['n']<=down and number(s['id'])==0x22ff6]
-    require(rows and all(len(r['dead'])==3 for r in rows),'missing corridor actors')
     ids=[0x159838,0x38174,0x159832]
+    if 'actorRefs' in leg:
+        ids.extend([0x38172,0x38173,0x38171,0x38175,0x38176,0x38818])
+        require(list(map(number,leg['actorRefs']))==ids and rows and
+                rows[0]['dead'][3:]==b['zombie']['changes'][-1]['dead'][4:],
+                'wrong hall pursuers at corridor entry')
+    require(rows and all(len(r['dead'])==len(ids) for r in rows),'missing corridor actors')
     attacks=leg['attacks']
     require(all(100<a['n']<down and number(a['id']) in ids and 0<=a['range']<161 for a in attacks) and
             all(d['n']-a['n']>=18 for a,d in zip(attacks,attacks[1:])), 'invalid corridor strike')

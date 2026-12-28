@@ -3,18 +3,20 @@ import assert from 'node:assert/strict';
 import {cavernWalk} from '../../tools/cavern_input.mjs';
 
 const path=Array.from({length:59},(_,i)=>[i===58?319:145+i,0,100*i,-400]);
-function scene(save=false) {
+function scene(save=false,continuous=false) {
   const player=0x10000,cell=0x11000,door=0x12000,manager=0x13000,tile=0x14000;
   const fields=new Map([[0xad51d4,player],[player+0x40,cell],[cell+12,0x22ff6],
     [0xae14f0,manager],[manager+0x1c,1],[manager+0x68,tile],
     [tile+0x18,tile+64],[tile+72,tile+128],[tile+152,0xfae],[tile+132,2]]);
-  [0x381b8,0x159838,0x38174,0x159832].forEach((id,i)=>{
+  const refs=[0x381b8,0x159838,0x38174,0x159832];
+  if (continuous) refs.push(0x38172,0x38173,0x38171,0x38175,0x38176,0x38818);
+  refs.forEach((id,i)=>{
     const p=door+i*0x200,link=cell+0x48+8*i;
-    fields.set(link,p).set(link+4,i===3?0:link+8).set(p+12,id).set(p+28,p+256)
+    fields.set(link,p).set(link+4,i===refs.length-1?0:link+8).set(p+12,id).set(p+28,p+256)
       .set(p+268,i?0x2509b:0x2485c).set(p+48,5900).set(p+52,-400).set(p+0xb0,2);
   });
   const read=p=>fields.get(p)??0;
-  const route=cavernWalk(path,save),events=[];
+  const route=cavernWalk(path,save,continuous),events=[];
   const guest=new Uint8Array(0x20000);
   guest.set([76,1],0x19000);
   const rt={guest,view:{getUint32:read,getFloat32:read,getUint16:read},receiveInput:e=>events.push(e)};
@@ -106,4 +108,16 @@ test('fifth F5 requires a safe destination, releases after two polls and samples
   step(4650);
   assert.deepEqual(events,[{type:'keydown',code:'F5'},{type:'keyup',code:'F5'}]);
   assert.deepEqual(record.save.samples.map(r=>r.n),[4505,4550,4650]);
+});
+
+test('an approaching hall survivor remains a target after the corridor handoff',()=>{
+  const {step,fields,record,door}=scene(false,true);
+  const rat=door+9*512;
+  fields.set(rat+0xb0,0).set(rat+48,95);
+  step(111);
+  assert.deepEqual(record.changes[0].dead,[2,2,2,2,2,2,2,2,0]);
+  assert.equal(record.attacks[0].id,0x38818);
+  fields.set(rat+0xb0,2);
+  step(132);
+  assert.equal(record.attacks.length,1);
 });

@@ -5,11 +5,18 @@ import {activationTarget} from './inventory_input.mjs';
 
 // The route is computed by interior_path from this copy of the master.
 // Aim and movement are ordinary input events. Never assign a guest position.
-export function cavernWalk(path,save=false) {
+export function cavernWalk(path,save=false,continuous=false) {
   if (path.length!==59 || path[0][0]!==145 || path.at(-1)[0]!==319 ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('wrong cavern route');
   const record={changes:[],trail:[],reached:[],keys:[],polls:0,attacks:[],clicks:[]};
   const duration=save?4650:4500;
+  // Hall rats remain in this cell and can pursue the player down the
+  // corridor. Keep their identities and death states across the handoff.
+  const refs=[0x159838,0x38174,0x159832];
+  if (continuous) {
+    refs.push(0x38172,0x38173,0x38171,0x38175,0x38176,0x38818);
+    record.actorRefs=refs;
+  }
   let walking=false,last;
   function present(rt,n,{x,y,z,yaw,pitch,main,cg,mq,menus,cursor}) {
     const word=p=>rt.view.getUint32(p,true),read=p=>rt.view.getFloat32(p,true);
@@ -46,7 +53,7 @@ export function cavernWalk(path,save=false) {
         n===record.hotkeys?.clicks.at(-1)?.[0]+4)
       send({type:'mouseup',button:0});
     const active=id===0x22ff6 && !record.down && !menus.includes(1007);
-    const live=active?[0x159838,0x38174,0x159832].map(ref=>{
+    const live=active?refs.map(ref=>{
       const p=cellReference(rt,ref);
       if (!p || word(word(p+28)+12)!==0x2509b) throw Error('missing corridor rat '+ref.toString(16));
       const pos=[44,48,52].map(offset=>read(p+offset));

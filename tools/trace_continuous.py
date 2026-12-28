@@ -184,7 +184,8 @@ def live_cavern(b,report,path):
                         position=report['hall']['finalPosition'],dead=prev['dead'][4:])
     chain=b['continuous']
     segment=dict(b,passage=chain['cavern'],playerResult={'gate':b['playerResult']['gate']['cavern']})
-    require('save' not in b['cavern'] and b['cavern']['changes'][0]['kills']==state['kills'],
+    require('actorRefs' in b['cavern'] and 'save' not in b['cavern'] and
+            b['cavern']['changes'][0]['kills']==state['kills'],
             'unexpected change before cavern approach')
     return dict(origin=b['quest']['controlsAt']+chain['cavernAt'],state=state,
                 logicalDemand=page_demand(segment),**cavern_report(segment,path))

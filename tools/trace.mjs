@@ -219,7 +219,7 @@ if (continuous && saveTripwire) throw Error('unexpected --save-tripwire in conti
 if (sneak) build.sneak=sneak.record;
 const saveCavern=process.argv.includes('--save-cavern');
 const cavern=process.argv.includes('--cavern-walk')?
-  (await import('./cavern_input.mjs')).cavernWalk(JSON.parse(process.env.REOBLIVION_CAVERN_PATH),saveCavern):null;
+  (await import('./cavern_input.mjs')).cavernWalk(JSON.parse(process.env.REOBLIVION_CAVERN_PATH),saveCavern,continuous):null;
 if (saveCavern && !cavern) throw Error('--save-cavern requires --cavern-walk');
 if (cavern && !fromHall && !(continuous && process.argv.includes('--hall-walk')))
   throw Error('cavern walk requires --from-hall or continuous lower hall');
