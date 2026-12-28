@@ -25,3 +25,21 @@ set -o pipefail;.venv/bin/python -m tools.perf.stack_entries | node tools/perf/s
 用 llvm-objdump 在 `dbddf903a0b8` 的 `recomp_store_hooks` 核对监视基址、长度和脏区字段，限定此摘要运行 36 组额外检查。三个不同栈对齐、六个观测地址、两种脏区设置均通过。第一次 PUSH 被监视时，EBX 数据已经写入，返回地址还没写入，两个入口暴露的 ESP 都仍是块入口值。第二次写入被监视时，两字均已写入，ESP 已减 8。这里验证的是与现有编译结果的兼容性，不能把调试陷阱时的 ESP 当成原生 x86 单步验证。
 
 用 `playBuild` 和 `playEngine` 在内存中生成实际发布清单，汇总目录内全部压缩对象与两个索引的字节数。原组合版为 22,283,515 + 18,631 = 22,302,146 字节，栈合并版为 22,224,988 + 18,633 = 22,243,621 字节。后者少 58,525 字节。未计入资源、脚本或解码器，未上传。
+
+## Chrome 正序配对
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --poll-soak --frame-io --paired-soak --soak-seconds 120 --dispatch build/fps-stack/pair --report
+```
+
+[原始数据](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-dbddf903a0b8-wakes-pages-paired-poll-local.json)使用 Chrome 159 WebGPU、640×480、未压缩 Wasm 和本机分页。两侧都使用新的 COM 地址索引。自动存档、重启、继续游戏、室外步行均通过。转镜 120.046 秒，3,340 个间隔，合计 27.82 FPS，30 帧超过 50 ms，3 帧超过 100 ms。两次启动音乐欠载均为零。此次 Chrome 静音，未验证听感。
+
+ABBABAAB 顺序，A 栈合并，B 原组合版。四个 30 秒窗口各去掉 32 个预热帧及不满八个的尾部，剩余 400 组，B 更快 153 组。每组 A−B 平均帧耗时差中位数为 −0.338 ms。各段依次为 −0.225、−0.425、−0.275、−0.488 ms。
+
+| 入口 | 帧间隔数 | 均值 ms | P95 ms | P99 ms | 1% low FPS | 最长 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 1,600 | 35.575 | 38.5 | 46.7 | 16.78 | 101.4 |
+| B | 1,600 | 36.107 | 39.5 | 49.9 | 13.22 | 324.6 |
+
+第 1 帧 129.7 ms 属于预热，整体统计保留。第 1,536 帧在 A 侧，含调度等待 59.8 ms。第 2,872 帧在 B 侧，驱动进入 320,879 次，绘制 681 次，调度器等待零，主动让出 0.7 ms。单次分配到某一侧的长帧可能影响均值和 1% low。
