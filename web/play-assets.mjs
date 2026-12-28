@@ -7,6 +7,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
   const width=reader?.windowPages??1;
   if (![1,3].includes(width)) throw RangeError('invalid asset read window');
   let received=0,hits=0,batches=0,overlapped=0,misses=0;
+  let cachedReads=0,cachedBytes=0;
   async function load(key,id,index) {
     const bytes=Math.min(65536,files[id].bytes-index*65536);
     let data;
@@ -37,7 +38,11 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
       misses++;
       request=load(key,id,index);
       pending.set(key,request);
-      request.then(()=>pending.delete(key),()=>{
+      request.then(bytes=>{
+        pending.delete(key);
+        // Never resurrect a page evicted while the transfer was in flight.
+        if (cache.get(key)===request) cache.set(key,bytes);
+      },()=>{
         pending.delete(key);
         if (cache.get(key)===request) cache.delete(key);
       });
@@ -48,14 +53,43 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
   }
   function stats() {
     const data={received,hits,pages:cache.size};
+    if (cachedReads) data.resident={reads:cachedReads,bytes:cachedBytes};
     if (reader) data.pace=reader.stats();
     if (width>1) data.readWindow={width,batches,overlapped};
     return data;
   }
-  return {files,stats,receivedBytes:()=>received,async readAt(name,offset,size) {
+  function checkedId(name,offset,size) {
     const id=ids.get(name);
     if (id===undefined || ![offset,size].every(n=>Number.isSafeInteger(n) && n>=0) ||
         offset+size>files[id].bytes) throw RangeError('invalid asset range');
+    return id;
+  }
+  // Only a complete, resolved range may skip the asynchronous retry. Don't
+  // promote a partial hit: the caller will use the normal bounded read path.
+  function readCachedAt(name,offset,size) {
+    const id=checkedId(name,offset,size);
+    if (!size) return new Uint8Array();
+    if (size>131072) return;
+    const first=Math.floor(offset/65536),last=Math.floor((offset+size-1)/65536);
+    for (let i=first;i<=last;i++)
+      if (!(cache.get(id+'/'+i) instanceof Uint8Array)) return;
+    const out=new Uint8Array(size);
+    for (let i=first,done=0;i<=last;i++) {
+      const key=id+'/'+i,data=cache.get(key),start=(offset+done)%65536;
+      const n=Math.min(size-done,data.length-start);
+      out.set(data.subarray(start,start+n),done);
+      done+=n;
+      cache.delete(key);
+      cache.set(key,data);
+      hits++;
+    }
+    if (width>1 && last!==first) batches++;
+    cachedReads++;
+    cachedBytes+=size;
+    return out;
+  }
+  return {files,stats,readCachedAt,receivedBytes:()=>received,async readAt(name,offset,size) {
+    const id=checkedId(name,offset,size);
     const out=new Uint8Array(size);
     for (let done=0;done<size;) {
       const pos=offset+done,index=Math.floor(pos/65536);

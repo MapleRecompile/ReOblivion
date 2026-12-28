@@ -47,3 +47,48 @@ test('play pages are isolated by mount version and keep legacy requests unversio
   assert.deepEqual(reads,['/asset/0/0','/asset/'+a+'/0/0','/asset/'+b+'/0/0']);
   for (const bad of [null,{},'../',a+'/0',a.slice(1)]) assert.throws(()=>assets(files,read,2,bad),/version/);
 });
+
+test('synchronous range probes require every page and leave incomplete LRU entries alone',async()=>{
+  let resume;
+  const wait=new Promise(ok=>{resume=ok;});
+  const src=assets(files,async url=>{
+    const index=Number(url.split('/').at(-1));
+    if (index===1) await wait;
+    return response(index);
+  },2);
+  assert.throws(()=>src.readCachedAt(path,131072,4),/invalid asset range/);
+  await src.readAt(path,0,1);
+  const pending=src.readAt(path,65536,1);
+  assert.equal(src.readCachedAt(path,65535,2),undefined);
+  assert.equal(src.stats().hits,0);
+  await src.readAt(path,131072,1);
+  resume();
+  await pending;
+  assert.equal(src.readCachedAt(path,0,1),undefined);
+  const out=src.readCachedAt(path,131071,4);
+  assert.deepEqual([...out],[1,2,2,2]);
+  out.fill(99);
+  assert.deepEqual([...src.readCachedAt(path,131071,4)],[1,2,2,2]);
+  assert.deepEqual(src.stats(),{received:131075,hits:4,pages:2,resident:{reads:2,bytes:8}});
+});
+
+test('a resolved but evicted promise stays evicted and three-page copies stop at the requested byte',async()=>{
+  let resume;
+  const wait=new Promise(ok=>{resume=ok;});
+  const src=assets(files,async url=>{
+    const i=Number(url.split('/').at(-1));
+    if (i===0) await wait;
+    return response(i);
+  },1);
+  const first=src.readAt(path,0,1);
+  await src.readAt(path,65536,1);
+  resume();
+  await first;
+  assert.equal(src.readCachedAt(path,0,1),undefined);
+  assert.deepEqual([...src.readCachedAt(path,65536,1)],[1]);
+  const bulk=assets(files,async url=>response(Number(url.split('/').at(-1))),3);
+  const expected=await bulk.readAt(path,1,131072);
+  assert.deepEqual(bulk.readCachedAt(path,1,131072),expected);
+  assert.equal(bulk.readCachedAt(path,0,131073),undefined);
+  assert.equal(bulk.stats().hits,3);
+});

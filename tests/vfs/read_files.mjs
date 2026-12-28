@@ -206,3 +206,57 @@ test('mounted DDS textures use the same read-only path checks as XML',async()=>{
   assert.ok(guest.subarray(out,out+8).every(n=>n===42));
   assert.equal(call('CloseHandle',[h]).eax,1);
 });
+
+test('resident guest reads skip only a fresh call and preserve the owner of an outstanding retry',async()=>{
+  const guest=new Uint8Array(256*1024),view=new DataView(guest.buffer);
+  const path=65536,count=66000,out=70000;
+  let cache=false,probes=0;
+  const source={files:[{path:'Data/Test.bsa',bytes:20}],
+    readAt(name,pos,n){return new Uint8Array(n).fill(4);},
+    readCachedAt(name,pos,n){
+      probes++;
+      assert.equal(name,'Data/Test.bsa');
+      if (cache) return new Uint8Array(n).fill(pos);
+    }};
+  const mount=mountReadOnly([{id:'base',source}],1);
+  const {call,stats}=readFiles(guest,{mount,cachedReads:true});
+  guest.set(Buffer.from('DATA/test.bsa'),path);
+  const h=call('CreateFileA',[path,0x80000000,3,0,3,128,0]).eax;
+  const args=[h,out,12,count,0];
+  const io=call('ReadFile',args,1);
+  cache=true;
+  await io.ready;
+  assert.equal(guest[out],0);
+  assert.equal(view.getUint32(count,true),0);
+  assert.equal(call('ReadFile',args,2).pending,'file busy');
+  assert.equal(call('ReadFile',args,1).eax,1);
+  assert.equal(guest[out],4);
+  assert.equal(probes,1);
+  assert.throws(()=>call('ReadFile',[h,out,12,out,0],2),/overlap/);
+  assert.equal(probes,1);
+  assert.equal(call('ReadFile',args,2).eax,1);
+  assert.equal(probes,2);
+  assert.equal(view.getUint32(count,true),8);
+  assert.equal(guest[out],12);
+  assert.equal(guest[out+8],4);
+  assert.equal(stats().read,20);
+  assert.equal(call('ReadFile',args,2).eax,1);
+  assert.equal(view.getUint32(count,true),0);
+  assert.equal(probes,2);
+});
+
+test('a resident read cannot bypass an overlay or return a short range',()=>{
+  const path='Data/Meshes/file.nif';
+  const layer=(id,readCachedAt)=>({id,source:{files:[{path,bytes:20}],readAt(){},readCachedAt}});
+  const base=layer('base',assert.fail);
+  const overlay=mountReadOnly([base,layer('mod',undefined)],2);
+  const h=overlay.open(path);
+  assert.equal(overlay.readCachedAt(h,0,8),undefined);
+  assert.throws(()=>overlay.readCachedAt(h,-1,8),/invalid read/);
+  overlay.close(h);
+  assert.throws(()=>overlay.readCachedAt(h,0,8),/closed handle/);
+  for (const invalid of [new Uint8Array(7),Promise.resolve(new Uint8Array(8))]) {
+    const mount=mountReadOnly([layer('mod',()=>invalid)],3);
+    assert.throws(()=>mount.readCachedAt(mount.open(path),0,8),/invalid cached/);
+  }
+});

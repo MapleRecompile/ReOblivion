@@ -31,7 +31,7 @@ export function mountReadOnly(layers, generation) {
     const {id,source}=layer;
     if (typeof id!=='string' || !id || ids.has(id)) throw Error('duplicate layer');
     ids.add(id);
-    const seen=new Set(), read=source.readAt.bind(source);
+    const seen=new Set(), read=source.readAt.bind(source),cached=source.readCachedAt?.bind(source);
     for (const row of source.files) {
       const path=relative(row.path), key=path.toLowerCase();
       if (seen.has(key) || dirs.has(key)) throw Error('path collision '+path);
@@ -51,7 +51,7 @@ export function mountReadOnly(layers, generation) {
       const providers=Object.freeze([...(files.get(key)?.meta.providers ?? []),id]);
       const meta=Object.freeze({path,bytes:row.bytes,sha256:row.sha256,fatTime:row.fatTime,
         generation,provider:id,providers,directory:false});
-      files.set(key,{read,meta,baseArchive:!index && key.endsWith('.bsa')});
+      files.set(key,{read,cached,meta,baseArchive:!index && key.endsWith('.bsa')});
     }
   }
   function entry(path) {
@@ -110,6 +110,16 @@ export function mountReadOnly(layers, generation) {
     close(h) { object(h); handles.delete(h); },
     info(h) { return object(h).meta; },
     readAt(h,pos,size) { return at(object(h),pos,size); },
+    readCachedAt(h,pos,size) {
+      const f=object(h);
+      if (![pos,size].every(n=>Number.isSafeInteger(n) && n>=0)) throw RangeError('invalid read');
+      const n=Math.max(0,Math.min(size,f.meta.bytes-pos));
+      if (!n) return new Uint8Array();
+      const data=f.cached?.(f.meta.path,pos,n);
+      if (data!==undefined && (!(data instanceof Uint8Array) || data.length!==n))
+        throw Error('invalid cached read '+f.meta.path);
+      return data;
+    },
     read(h,size) { return queue(h,async f=>{
       const data=await at(f,f.cursor,size);
       f.cursor+=data.length;

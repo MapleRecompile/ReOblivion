@@ -208,18 +208,25 @@ export function readFiles(guest,profile={},process,sync) {
           else if (file.source===undefined) guest.set(data.subarray(file.pos,file.pos+n),b);
           else {
             // Keep the guest call, outputs and cursor intact until its exact retry.
-            if (!file.io) {
-              if (n>stagingBytes-staged) return {pending:'file staging budget'};
-              staged+=n;
-              const io={thread,key:args.join(',')};
-              io.ready=fetchBytes(file,n).then(bytes=>{io.bytes=bytes;},
-                err=>{staged-=n; file.io=undefined; throw err;});
-              file.io=io;
+            if (!file.io && n>stagingBytes-staged) return {pending:'file staging budget'};
+            const resident=!file.io && profile.cachedReads && n<=131072
+              ? mount.readCachedAt?.(file.source,file.pos,n) : undefined;
+            if (resident!==undefined) {
+              if (!(resident instanceof Uint8Array) || resident.length!==n) throw Error('invalid resident read');
+              guest.set(resident,b);
+            } else {
+              if (!file.io) {
+                staged+=n;
+                const io={thread,key:args.join(',')};
+                io.ready=fetchBytes(file,n).then(bytes=>{io.bytes=bytes;},
+                  err=>{staged-=n; file.io=undefined; throw err;});
+                file.io=io;
+              }
+              if (!file.io.bytes) return {pending:'io',ready:file.io.ready};
+              guest.set(file.io.bytes,b);
+              staged-=n;
+              file.io=undefined;
             }
-            if (!file.io.bytes) return {pending:'io',ready:file.io.ready};
-            guest.set(file.io.bytes,b);
-            staged-=n;
-            file.io=undefined;
           }
         }
         put(d,n);
