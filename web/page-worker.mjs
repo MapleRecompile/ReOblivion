@@ -9,14 +9,22 @@ export function pageMessages(send,request=fetch,engineOptions) {
     try {
       if (data.init) {
         if (reader) throw Error('duplicate page worker initialization');
-        reader=data.profile?pacedReader(request,data.version,{profile:data.profile}):{
+        canCompile=!!(data.engine && data.profile);
+        const pageCache=canCompile && data.version?
+          import('./play-page-cache.mjs').then(m=>m.playerPageCache(data.version,engineOptions?.disk))
+            .catch(()=>null):null;
+        reader=data.profile?pacedReader(request,data.version,{profile:data.profile,pageCache}):{
           async readPage(url) {
             const response=await request(url,{redirect:'error',signal:AbortSignal.timeout(15000)});
             if (response.status!==200) throw Error('asset HTTP '+response.status);
             return new Uint8Array(await response.arrayBuffer());
           }
         };
-        canCompile=!!(data.engine && data.profile);
+        return;
+      }
+      if (id===-1 && reader?.flushPages) {
+        await reader.flushPages();
+        send({id,pace:reader.stats()});
         return;
       }
       // ID 0 is reserved for a single verified module. Structured clone

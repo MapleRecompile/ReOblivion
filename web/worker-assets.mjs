@@ -6,7 +6,7 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     new Worker(new URL('./page-worker.mjs',import.meta.url),{type:'module',name:'ReOblivion pages'}),
     windowPages=1,engine=false) {
   const pending=new Map();
-  let loading,summary,started=false;
+  let loading,summary,flushing,started=false;
   let serial=0,peak=0,pace,failed,responses=0,transferred=0,errors=0,cancelled=0;
   const reader={
     windowPages,
@@ -33,12 +33,23 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     worker.terminate();
     loading?.reject(error);
     loading=undefined;
+    flushing?.reject(error);
+    flushing=undefined;
     for (const row of pending.values()) row.reject(error);
     pending.clear();
   }
   worker.onerror=event=>stop(Error(event.message||'page worker failed'));
   worker.onmessageerror=()=>stop(Error('invalid page worker message'));
   worker.onmessage=({data})=>{
+    if (data?.id===-1 && flushing) {
+      if (data.error || !data.pace) flushing.reject(Error(data.error||'missing page cache statistics'));
+      else {
+        pace=data.pace;
+        flushing.resolve(pace.disk);
+      }
+      flushing=undefined;
+      return;
+    }
     if (data?.id===0 && loading) {
       if (data.error) return stop(Error(data.error));
       if (data.received!==undefined) {
@@ -78,7 +89,17 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     if (failed) throw failed;
     return {instance:await WebAssembly.instantiate(module,{}),wasmSha256};
   }
-  if (engine) source.loadEngine=loadEngine;
+  if (engine) {
+    source.loadEngine=loadEngine;
+    source.flushPages=()=>{
+      if (failed) return Promise.reject(failed);
+      if (flushing) return flushing.promise;
+      const job=flushing=Promise.withResolvers();
+      try {worker.postMessage({id:-1});}
+      catch (error) {stop(error);}
+      return job.promise;
+    };
+  }
   try {worker.postMessage({init:true,profile,version,engine});}
   catch (e) {stop(e);throw e;}
   return {...source,close:()=>stop(Error('page worker closed'),true),stats:()=>({...source.stats(),

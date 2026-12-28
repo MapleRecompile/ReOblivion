@@ -64,7 +64,7 @@ export function pacedAssets(files,requestPage=fetch,capacity=2048,version,option
 export function pacedReader(requestPage,version,{
   profile='balanced',maxRate,concurrency=4,retries=0,timeoutMs=15000,
   clock=()=>performance.now(),probeCache=requestPage===globalThis.fetch && canProbe(),
-  onTransfer
+  onTransfer,pageCache
 }={}) {
   const issued=peaks(),delivered=peaks();
   let requests=0,requested=0,arrived=0,cancelled=0,peakFlight=0,cacheHits=0,cachedBytes=0;
@@ -87,8 +87,10 @@ export function pacedReader(requestPage,version,{
       onTransfer?.(kind,bytes,id,at);
     }
   });
+  let disk;
   return {
     session:{manifests,transport},
+    async flushPages() {await disk?.flush();},
     async readPage(url,bytes,path) {
       if (version && probeCache) {
         const cached=await cachedPage(requestPage,url,bytes,timeoutMs);
@@ -98,17 +100,25 @@ export function pacedReader(requestPage,version,{
           return cached;
         }
       }
+      const urgent=audio.test(path);
+      if (pageCache) {
+        disk??=await pageCache;
+        const local=await disk?.read(url,bytes,urgent);
+        if (local) return local;
+      }
       // readManifest performs a bounded HTTP 200 GET with a known length.
       // Register only the requested page and drop its URL on settlement.
       manifests.set(url,bytes);
       try {
-        return await transport.readManifest(url,{priority:audio.test(path)?'blocking':'needed'});
+        const page=await transport.readManifest(url,{priority:urgent?'blocking':'needed'});
+        disk?.write(url,page);
+        return page;
       } finally {manifests.delete(url);}
     },
     stats() {
       const {rate,flight}=transport.stats();
       return {profile,rate,flight,peakFlight,requests,requested,arrived,cancelled,cacheHits,cachedBytes,
-        ...issued.stats('request'),...delivered.stats('arrival')};
+        ...(disk?{disk:disk.stats()}:{}),...issued.stats('request'),...delivered.stats('arrival')};
     }
   };
 }
