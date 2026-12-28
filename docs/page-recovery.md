@@ -83,3 +83,10 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
   --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
   --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
 ```
+
+[独立试玩页启动检查](../reports/tes4-1.0.228-cb6aa2fb/mod-manager-balanced-recovery-io3-local.json)使用 a559c930 和临时 Chrome 配置。测试从管理器选择 Sample.esp，确认改动文件会被阻止，恢复目录后启动游戏，检查独立存档配置、首帧和取页状态栏。此项不计帧率。
+
+```sh
+.venv/bin/python -m tools.accept_mod_play --pace balanced-recovery --io-window \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --report
+```
