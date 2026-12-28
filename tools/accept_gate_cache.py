@@ -127,6 +127,20 @@ def pair(image,chrome,key,*,walk=None,modules=None,pace=None,io_worker=None,io_w
                 wallClock='Chrome launch to receipt of /result',cold=cold,warm=warm)
 
 
+def compare_walk(config,candidate,*,reverse=False):
+    modules={}
+    result={}
+    paths={'baseline':None,'candidate':candidate}
+    for name in (reversed(paths) if reverse else paths):
+        result[name]=pair(*config,walk=paths[name],modules=modules)
+    for name,path in paths.items():
+        require(result[name]['wasmSha256']==digest((path or ROOT/'build/post')/'oblivion.wasm'),
+                name+' changed during comparison')
+    require(result['baseline']['moduleSha256']==result['candidate']['moduleSha256'],
+            'scripts changed during comparison')
+    return result
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-wasm',required=True)
@@ -138,6 +152,7 @@ if __name__=='__main__':
     mode.add_argument('--compare-io',action='store_true',help='move cache misses to a dedicated worker')
     mode.add_argument('--io-first',action='store_true',help='repeat the worker comparison with the second worker first')
     mode.add_argument('--compare-walk',type=Path,metavar='DIR',help='compare build/post with a matching walk build')
+    mode.add_argument('--walk-first',type=Path,metavar='DIR',help='repeat the walk comparison with the candidate first')
     args=parser.parse_args()
     config=Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm
     if args.compare_window:
@@ -159,13 +174,11 @@ if __name__=='__main__':
         result=pair(*config,pace=args.pace)
         if args.report:
             (REPORT/f'exterior-pace-{args.pace}-local.json').write_text(json.dumps(result,indent=2)+'\n')
-    elif args.compare_walk:
-        modules={}
-        result=dict(baseline=pair(*config,modules=modules),candidate=pair(*config,walk=args.compare_walk,modules=modules))
-        require(result['baseline']['wasmSha256']==digest(ROOT/'build/post/oblivion.wasm'),
-                'baseline changed during comparison')
+    elif args.compare_walk or args.walk_first:
+        result=compare_walk(config,args.walk_first or args.compare_walk,reverse=bool(args.walk_first))
         if args.report:
-            (REPORT/f"walk-chrome-{result['candidate']['wasmSha256'][:12]}-local.json").write_text(json.dumps(result,indent=2)+'\n')
+            prefix='walk-chrome-reverse' if args.walk_first else 'walk-chrome'
+            (REPORT/f"{prefix}-{result['candidate']['wasmSha256'][:12]}-local.json").write_text(json.dumps(result,indent=2)+'\n')
     else:
         for index in range(1,4):
             result=pair(*config)

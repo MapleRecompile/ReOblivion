@@ -27,6 +27,22 @@ class GateCache(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compare_objects(baseline,other)
 
+    def test_walk_order_cannot_swap_labels_or_hide_a_changed_candidate(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        from tools import accept_gate_cache as gate
+        candidate=Path('trial')
+        def run(*,walk,modules):
+            return dict(wasmSha256='B' if walk else 'A',moduleSha256=modules.setdefault('js','same'))
+        for reverse in (False,True):
+            with patch.object(gate,'pair',side_effect=run) as pair, patch.object(gate,'digest',side_effect=['A','B','A','C']):
+                result=gate.compare_walk((),candidate,reverse=reverse)
+                self.assertEqual(list(result),['candidate','baseline'] if reverse else ['baseline','candidate'])
+                self.assertEqual(result['candidate']['wasmSha256'],'B')
+                self.assertIs(pair.call_args_list[0].kwargs['modules'],pair.call_args_list[1].kwargs['modules'])
+                with self.assertRaisesRegex(ValueError,'candidate changed'):
+                    gate.compare_walk((),candidate,reverse=reverse)
+
     def test_walk_pair_keeps_javascript_fixed_and_does_not_read_assets(self):
         from tools.accept_gate_cache import freeze_modules
         modules={}
