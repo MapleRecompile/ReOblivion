@@ -3,7 +3,7 @@ import {createSession} from './r2/transport.mjs';
 
 // Local pages are whole, identity-encoded objects of at most 64 KiB. Give
 // queued audio (including the original sound/voice BSAs) the next permit.
-const audio=/\.(?:wav|mp3|lip)$|[\\/]oblivion - (?:sounds|voices[12])\.bsa$/i;
+export const audio=/\.(?:wav|mp3|lip)$|[\\/]oblivion - (?:sounds|voices[12])\.bsa$/i;
 
 // Exact event windows (now - width, now], matching tools/perf/metrics.mjs.
 // Keep recent events only, even during long play sessions.
@@ -72,7 +72,7 @@ export function pacedReader(requestPage,version,{
     pacing:{profile,maxRate,concurrency,clock},retries,timeoutMs,
     // Local versioned URLs support browser-private caching. Keep the
     // transport's redirect, timeout, cancellation and response checks.
-    fetchImpl:(url,init)=>requestPage(url,url.startsWith('/stream/')?init:{...init,cache:'default'}),
+    fetchImpl:(url,init)=>requestPage(url,url.startsWith('/stream/') || url.startsWith('/packs/')?init:{...init,cache:'default'}),
     onTransfer(kind,bytes,id) {
       const at=clock();
       if (kind==='request') {

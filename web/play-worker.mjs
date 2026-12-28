@@ -15,11 +15,13 @@ import '/vendor/d9wg.js';
 const status=text=>postMessage({text});
 let runtime;
 const yieldTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
-async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine) {
-  const {files,layout,imports,assetVersion,modManager}=await fetch('/profile').then(r=>r.json());
+async function run(canvas,graphics,device,mods,pace,ioWorker,ioWindow,engine,usePacks) {
+  const {files,layout,imports,assetVersion,modManager,packed}=await fetch('/profile').then(r=>r.json());
+  if (usePacks && (!packed || !ioWorker || ioWindow!==3 || !engine || !pace))
+    throw Error('未配置压缩资源包，请检查 REOBLIVION_PACKS 和启动档位');
   if (modManager) postMessage({modManager:true});
   const source=ioWorker?
-    (await import('./worker-assets.mjs')).workerAssets(files,assetVersion,pace,2048,undefined,ioWindow,engine):
+    (await import('./worker-assets.mjs')).workerAssets(files,assetVersion,pace,2048,undefined,ioWindow,engine,usePacks?packed:undefined):
     engine?
     (await import('./play-engine.mjs')).engineAssets(files,assetVersion,pace):
     pace?
@@ -133,7 +135,7 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
 }
 
 self.onmessage=({data})=>{
-  if (data.canvas) probeGraphics(navigator.gpu,(g,d)=>run(data.canvas,g,d,data.mods,data.pace,data.ioWorker,data.ioWindow,data.engine))
+  if (data.canvas) probeGraphics(navigator.gpu,(g,d)=>run(data.canvas,g,d,data.mods,data.pace,data.ioWorker,data.ioWindow,data.engine,data.usePacks))
     .catch(e=>postMessage({error:String(e),stack:e.stack?.slice(0,400)}));
   else if (data.input) runtime?.receiveInput(data.input);
 };

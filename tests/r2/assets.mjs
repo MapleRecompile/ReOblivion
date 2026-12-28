@@ -339,3 +339,49 @@ test('bounded retries skip evicted wire pages and never read them back from the 
   assert.ok(cache.has(page(65)));
   assert.deepEqual(cache.stats(),{queued:0,written:65,dropped:128,droppedBytes:128*PAGE,used:65*PAGE});
 });
+
+test('player worker binds versioned page IDs to the locked N0 catalog and denies raw fallback',async()=>{
+  const {packedPages}=await import('../../web/play-packed.mjs');
+  const {createHash}=await import('node:crypto');
+  const version='1'.repeat(64),base='/asset/'+version+'/0/';
+  const meta=JSON.parse(Buffer.from(fixture.blobs['catalog/'+fixture.summary.catalog+'.json'],'base64'));
+  // Keep the fixture hashes while naming the test file like an audio BSA.
+  const path=meta.files[0].path='Data/Oblivion - Sounds.bsa';
+  const catalog=Buffer.from(JSON.stringify(meta));
+  const release={catalog:createHash('sha256').update(catalog).digest('hex'),catalogBytes:catalog.length};
+  const calls=[];
+  const session={manifests:new Map(),transport:{
+    async readManifest(url,options) {
+      calls.push([url,options?.priority]);
+      if (url==='/packs/catalog/'+release.catalog+'.json') return catalog;
+      assert.match(url,/^\/packs\/index\//);
+      return Buffer.from(fixture.blobs[url.slice(7)],'base64');
+    },
+    async readRange(url,start,end,total,options) {
+      calls.push([url,options.priority]);
+      assert.match(url,/^\/packs\/assets\//);
+      const bytes=Buffer.from(fixture.blobs[url.slice(7)],'base64');
+      assert.equal(bytes.length,total);
+      return bytes.subarray(start,end);
+    }
+  }};
+  const reader={session,stats:()=>({arrived:123}),readPage:assert.fail};
+  const open=files=>packedPages(reader,version,{files,release},{decoder:()=>zstdDecompressSync,openCache:()=>null});
+  const pages=open(meta.files);
+  for (const args of [[base+1,PAGE,'other'],[base+256,PAGE,path],[base+'01',PAGE,path],
+                      [base.replace(version,'0'.repeat(64))+'0',PAGE,path]])
+    await assert.rejects(pages.readPage(...args),/invalid packed page/);
+  assert.equal(calls.length,0);
+  const reads=await Promise.all([0,1,2].map(i=>pages.readPage(base+i,PAGE,path)));
+  assert.deepEqual(reads.map(b=>b[0]),[97,98,99]);
+  assert.equal(calls.length,5);
+  assert.ok(calls.slice(1).every(([,p])=>p==='blocking'));
+  structuredClone(reads[0],{transfer:[reads[0].buffer]});
+  assert.equal((await pages.readPage(base+0,PAGE,path))[0],97);
+  assert.equal(calls.length,5);
+  assert.equal(pages.stats().arrived,123);
+  assert.equal(pages.stats().packed.inFlight,0);
+  await pages.flushPages();
+  for (const change of [{sha256:'a'.repeat(64)},{bytes:PAGE+123},{fatTime:42}])
+    await assert.rejects(open([{...meta.files[0],...change}]).readPage(base+0,PAGE,path),/file identity/);
+});

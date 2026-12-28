@@ -3,14 +3,15 @@
 import {pacedReader} from './play-pacing.mjs';
 
 export function pageMessages(send,request=fetch,engineOptions) {
-  let reader,canCompile=false;
+  let reader,packed,canCompile=false;
   return async({data})=>{
     const {id,url,bytes,path}=data;
     try {
       if (data.init) {
         if (reader) throw Error('duplicate page worker initialization');
         canCompile=!!(data.engine && data.profile);
-        const pageCache=canCompile && data.version?
+        if (data.packed && !canCompile) throw Error('packs require a paced engine');
+        const pageCache=canCompile && data.version && !data.packed?
           import('./play-page-cache.mjs').then(m=>m.playerPageCache(data.version,engineOptions?.disk))
             .catch(()=>null):null;
         reader=data.profile?pacedReader(request,data.version,{profile:data.profile,pageCache}):{
@@ -20,8 +21,16 @@ export function pageMessages(send,request=fetch,engineOptions) {
             return new Uint8Array(await response.arrayBuffer());
           }
         };
+        if (data.packed) {
+          const base=reader;
+          packed=import('./play-packed.mjs').then(m=>m.packedPages(base,data.version,data.packed,engineOptions?.packs));
+          // Forward initialization failures on the first request, even if
+          // messages arrive while the module is still loading.
+          packed.catch(()=>{});
+        }
         return;
       }
+      if (packed) reader=await packed;
       if (id===-1 && reader?.flushPages) {
         await reader.flushPages();
         send({id,pace:reader.stats()});

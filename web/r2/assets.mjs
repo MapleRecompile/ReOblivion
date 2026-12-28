@@ -110,7 +110,7 @@ export async function openAssets({
     return (entry?.page?.codec??0)===codec?entry?.bytes:undefined;
   };
   let restoredIndexes=0,restoredIndexBytes=0;
-  async function loadIndex(path,hash,size) {
+  async function loadIndex(path,hash,size,options) {
     // Index shards are uncompressed, content-addressed and smaller than a page.
     const page={hash,raw:size,stored:size,codec:0};
     let data=pageCache?.has(page) ? await pageCache.read(page) : null;
@@ -122,20 +122,20 @@ export async function openAssets({
       } catch { data=null; }
     }
     if (!data) {
-      data=await check(await transport.readManifest(path),size,hash,'index');
+      data=await check(await transport.readManifest(path,options),size,hash,'index');
       pageCache?.write(page,data,resident(path));
     }
     insert(path,data);
     return data;
   }
 
-  function indexFor(file, shard) {
+  function indexFor(file, shard, options) {
     const hash = file.indexes[shard];
     const size = ROW * Math.min(PAGES, Math.ceil(file.bytes / PAGE) - shard * PAGES);
     const path = root + 'index/' + hash + '.bin';
     if (manifests.has(path) && manifests.get(path) !== size) throw new Error('index length conflict');
     manifests.set(path, size);
-    return cached(path) ?? track(path,loadIndex(path,hash,size));
+    return cached(path) ?? track(path,loadIndex(path,hash,size,options));
   }
 
   async function unpack(page, data) {
@@ -160,17 +160,17 @@ export async function openAssets({
     return raw;
   }
 
-  async function restore(page) {
+  async function restore(page,options) {
     const bytes=await pageCache.read(page);
     if (bytes) {
       try { return await accept(page,bytes,true); }
       catch { /* Do not trust a corrupt local page. Repair this range only. */ }
     }
-    const data=await transport.readRange(root+page.path,page.offset,page.offset+page.stored,page.total);
+    const data=await transport.readRange(root+page.path,page.offset,page.offset+page.stored,page.total,options);
     return accept(page,data);
   }
 
-  function resolvePages(pages) {
+  function resolvePages(pages,options) {
     const result = [];
     for (let i = 0; i < pages.length;) {
       const first = pages[i], hit = cached(first.key);
@@ -180,7 +180,7 @@ export async function openAssets({
         continue;
       }
       if (pageCache?.has(first)) {
-        result.push(track(first.key,restore(first)));
+        result.push(track(first.key,restore(first,options)));
         i++;
         continue;
       }
@@ -194,7 +194,7 @@ export async function openAssets({
         run.set(p.key, p);
         end += p.stored;
       }
-      const range = transport.readRange(root + first.path, first.offset, end, first.total);
+      const range = transport.readRange(root + first.path, first.offset, end, first.total, options);
       for (const page of run.values()) {
         const start = page.offset - first.offset;
         result.push(track(page.key,range.then(data=>
@@ -210,20 +210,21 @@ export async function openAssets({
     stats: () => ({...(pageCache?{disk:{...pageCache.stats(),restoredPages,restoredBytes,restoredIndexes,restoredIndexBytes}}:{}),
                   cachedBytes:stored + decoded, storedBytes:stored, decodedBytes:decoded,
                   restores, inFlight:flights.size}),
-    async readAt(name, start, length) {
+    async readAt(name, start, length, {priority}={}) {
       const file = files.get(name.toLowerCase());
       if (!file) throw new Error('unknown asset');
       if (!Number.isSafeInteger(start) || !Number.isSafeInteger(length) ||
           start < 0 || length < 0 || length > file.bytes - start) throw new RangeError('out of bounds');
+      const options = {priority};
       const result = new Uint8Array(length);
       const end = start + length;
       while (start < end) {
         const shard = Math.floor(start / (PAGE * PAGES));
-        const index = await indexFor(file, shard);
+        const index = await indexFor(file, shard, options);
         const pages = [];
         for (let n = Math.floor(start / PAGE); n * PAGE < end && n < (shard + 1) * PAGES; n++)
           pages.push(descriptor(index, n % PAGES, Math.min(PAGE, file.bytes - n * PAGE)));
-        for (const page of await resolvePages(pages)) {
+        for (const page of await resolvePages(pages, options)) {
           const skip = start % PAGE;
           const part = page.subarray(skip, skip + end - start);
           result.set(part, length - (end - start));

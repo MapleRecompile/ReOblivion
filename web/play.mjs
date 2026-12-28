@@ -4,7 +4,7 @@ import {musicOutput} from './music.mjs';
 
 const $=selector=>document.querySelector(selector),canvas=$('canvas'),loading=$('#loading');
 const mode=/^#(?:(economy|balanced(?:-recovery)?|fast)(?:-(io3?))?|(io3?))$/.exec(location.hash);
-const engine=/^#(economy|balanced|fast)-engine(?:-(io3))?$/.exec(location.hash);
+const engine=/^#(economy|balanced|fast)-engine(?:-(io3)(-packed)?)?$/.exec(location.hash);
 const pace=engine?.[1]??mode?.[1],io=engine?.[2]??mode?.[2]??mode?.[3];
 const ioWorker=!!io,ioWindow=io==='io3'?3:1;
 const suffix=mode||engine?location.hash:'';
@@ -88,6 +88,10 @@ worker.onmessage=({data})=>{
       if (p.profile==='balanced-recovery') status.title+='\n平衡档 · 空闲后加速';
       status.title+=(p.engine?'\n引擎与资源共用限速 ':'\n资源限速 ')+mib(p.rate)+' MiB/s · 最高 1 秒请求 '+mib(p.requestPeak1s)+
         ' MiB · HTTP 缓存 '+mib(p.cachedBytes)+' MiB';
+      if (p.packed) {
+        const disk=p.packed.disk;
+        status.title+='\n压缩资源包 · 本地复用 '+(disk?.restoredPages??0)+' 页 · '+(disk?.restoredIndexes??0)+' 个索引';
+      }
       if (p.disk) status.title+=' · 持久页复用 '+mib(p.disk.bytes)+' MiB';
       if (data.pageNetworkBytes!==undefined) status.title+='\n资源页下载 '+mib(data.pageNetworkBytes)+' MiB';
       if (p.engine) status.title+='\nWasm 原始 '+mib(p.engine.raw)+' MiB · 分块请求 '+mib(p.engine.requested)+
@@ -119,7 +123,7 @@ function showManager(show) {
 }
 function launch(mods) {
   const offscreen=canvas.transferControlToOffscreen();
-  worker.postMessage({canvas:offscreen,mods,pace,ioWorker,ioWindow,engine:!!engine},[offscreen]);
+  worker.postMessage({canvas:offscreen,mods,pace,ioWorker,ioWindow,engine:!!engine,usePacks:!!engine?.[3]},[offscreen]);
   showManager(false);
 }
 if (location.search==='?mods=1') {
@@ -134,13 +138,17 @@ if (location.search==='?mods=1') {
       fetch('/profile').then(r=>r.json())
     ]);
     if (!config.modManager) throw Error('请使用新版试玩服务');
-    const base=pace?
+    if (engine?.[3] && !config.packed) throw Error('未配置 REOBLIVION_PACKS');
+    const base=engine?.[3]?
+      (await import('./worker-assets.mjs')).workerAssets(config.files,config.assetVersion,pace,
+        2048,undefined,3,true,config.packed):pace?
       (await import('./play-pacing.mjs')).pacedAssets(config.files,fetch,2048,config.assetVersion,{profile:pace}):
       assets(config.files,fetch,2048,config.assetVersion);
     const dispose=attachModManager($('#mods'),{base,createHash,onLaunch:mods=>{
       if (!mods) throw Error('缺少已预检的 Mod 配置');
       launch(mods);
       dispose();
+      base.close?.();
       $('#manage').textContent='重新选择 Mod';
       $('#manage').href='/?mods=1'+suffix;
       $('#manage').target='_blank';

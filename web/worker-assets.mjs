@@ -4,7 +4,8 @@ import {assets} from './play-assets.mjs';
 // handoff independent of the 64 KiB page IDs, buffers and counters.
 export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     new Worker(new URL('./page-worker.mjs',import.meta.url),{type:'module',name:'ReOblivion pages'}),
-    windowPages=1,engine=false) {
+    windowPages=1,engine=false,release) {
+  if (release && (!engine || !profile || windowPages!==3)) throw Error('packs require a paced engine and three-page I/O');
   const pending=new Map();
   let loading,summary,flushing,started=false;
   let serial=0,peak=0,pace,failed,responses=0,transferred=0,errors=0,cancelled=0;
@@ -100,7 +101,7 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
       return job.promise;
     };
   }
-  try {worker.postMessage({init:true,profile,version,engine});}
+  try {worker.postMessage({init:true,profile,version,engine,...(release?{packed:{release,files}}:{})});}
   catch (e) {stop(e);throw e;}
   return {...source,close:()=>stop(Error('page worker closed'),true),stats:()=>({...source.stats(),
     ioWorker:{requests:serial,responses,transferred,errors,cancelled,pending:pending.size,peak}})};
