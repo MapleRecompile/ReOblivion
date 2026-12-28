@@ -121,7 +121,7 @@ async function run(graphics,device) {
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const source=config.ioWorker?
     (await import('../../web/worker-assets.mjs')).workerAssets(config.files,config.assetVersion,config.pace,
-      2048,undefined,config.ioWindow):
+      2048,undefined,config.ioWindow,config.persistent===true):
     config.pace?
     (await import('../../web/play-pacing.mjs')).pacedAssets(config.files,fetch,2048,config.assetVersion,{profile:config.pace}):
     assets(config.files);
@@ -143,6 +143,8 @@ async function runMounted(graphics,device,config,instance,canvas,target,memory,s
     copy.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer),640),0,0);
     result.preview=new Uint8Array(await (await copy.convertToBlob()).arrayBuffer()).toBase64();
   }
+  // Drain background writes after measuring the scene, never on a frame boundary.
+  if (config.persistent) await source.flushPages();
   return {...result,assets:source.stats(),fallback:graphics.fallback};
 }
 

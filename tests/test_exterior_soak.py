@@ -44,7 +44,7 @@ class Soak(unittest.TestCase):
 
     def test_invalid_or_combined_routes_rejected_before_browser_launch(self):
         for options in [dict(soak=s) for s in (-30,1,59,1801,True)]+[dict(soak=60,cross=True),dict(soak=60,returns=1),
-                dict(balanced_io3=True,recovery_io3=True)]:
+                dict(balanced_io3=True,recovery_io3=True),dict(persistent_io3=True,balanced_io3=True)]:
             with self.assertRaises(ValueError):
                 check(None,None,None,**options)
 
@@ -58,6 +58,23 @@ class Soak(unittest.TestCase):
         check_balanced_worker(data)
         with self.assertRaises(ValueError):
             check_balanced_worker(data,'balanced-recovery')
+        local=deepcopy(data)
+        pace=local['assets']['pace']
+        pace.update(arrived=65536,requested=65536,disk=dict(available=True,invalid=0,
+                    queued=0,hits=1,bytes=65536,written=1))
+        check_balanced_worker(local,persistent=True,warm=True)
+        with self.assertRaises(ValueError):
+            check_balanced_worker(local)
+        for key,value in [('available',False),('invalid',1),('queued',1),('hits',0),('bytes',1)]:
+            other=deepcopy(local)
+            other['assets']['pace']['disk'][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                check_balanced_worker(other,persistent=True,warm=True)
+        pace.update(arrived=131072,requested=131072)
+        pace['disk'].update(hits=0,bytes=0)
+        check_balanced_worker(local,persistent=True)
+        with self.assertRaises(ValueError):
+            check_balanced_worker(local,persistent=True,warm=True)
         recovery=deepcopy(data)
         recovery['assets']['pace']['profile']='balanced-recovery'
         check_balanced_worker(recovery,'balanced-recovery')

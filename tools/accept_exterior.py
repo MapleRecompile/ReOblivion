@@ -104,10 +104,11 @@ def check_soak(data,rss,seconds):
                 'invalid soak image pair')
 
 
-def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,cached_reads=False):
+def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,cached_reads=False,persistent_io3=False):
     require(not profile_threads or soak,'thread timing requires outdoor soak')
-    require(not (balanced_io3 and recovery_io3),'conflicting page worker profiles')
-    pace='balanced-recovery' if recovery_io3 else 'balanced' if balanced_io3 else None
+    require(sum((balanced_io3,recovery_io3,persistent_io3))<=1,'conflicting page worker profiles')
+    pace='balanced-recovery' if recovery_io3 else 'balanced' if balanced_io3 or persistent_io3 else None
+    cached_reads |= persistent_io3
     require(type(soak) is int and 0<=soak<=1800 and not soak%30 and
             not (soak and (cross or returns)),'invalid soak duration or route')
     require(type(returns) is int and 0<=returns<=10 and not (cross and returns),'invalid exterior route')
@@ -133,6 +134,9 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
         if cached_reads:
             config=json.loads(routes['/profile'][1]())
             config['cachedReads']=True
+            if persistent_io3:
+                config['persistent']=True
+                routes['/web/play-page-cache.mjs']=('text/javascript',(ROOT/'web/play-page-cache.mjs').read_bytes)
             routes['/profile']=('application/json',lambda:json.dumps(config).encode())
         first=None
         rss={}
@@ -156,7 +160,7 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
             require('error' not in data,raw[:1700])
             data.pop('preview',None)
             if pace:
-                check_balanced_worker(data,pace)
+                check_balanced_worker(data,pace,persistent_io3)
             check_resident(data,cached_reads)
             first=verify(data,sha,info['build'])
             print('verified exit, restarting Chrome for autosave',first['sizes']['autosave.ess'],flush=True)
@@ -176,7 +180,7 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     data=json.loads(raw)
     require('error' not in data,raw[:1700])
     if pace:
-        check_balanced_worker(data,pace)
+        check_balanced_worker(data,pace,persistent_io3,persistent_io3 and restart)
     check_resident(data,cached_reads)
     if preview:
         name='exterior-soak.png' if soak else 'exterior-returns.png' if returns else 'exterior-water.png' if cross else 'exterior-restart.png' if restart else 'exterior-preview.png'
@@ -206,13 +210,20 @@ def check_resident(data,enabled):
                 resident['reads']<=resident['bytes']<=131072*resident['reads'],'invalid resident read counts')
 
 
-def check_balanced_worker(data,expected='balanced'):
+def check_balanced_worker(data,expected='balanced',persistent=False,warm=False):
     assets=data['assets']
     check_worker(assets,True)
     pace=assets['pace']
+    disk=pace.get('disk')
+    require(bool(disk)==persistent,'unexpected disk cache mode')
+    if persistent:
+        require(disk['available'] and not disk['invalid'] and not disk['queued'] and
+                0<=disk['hits']<=assets['ioWorker']['responses'] and
+                disk['hits']<=disk['bytes']<=65536*disk['hits'] and
+                (disk['hits']>0 if warm else disk['written']>0),'invalid persistent page cache')
     require(assets['readWindow']['width']==3 and assets['readWindow']['overlapped']>0 and
             pace['profile']==expected and pace['rate']==2*1024**2 and not pace['cancelled'] and
-            pace['arrived']+pace['cachedBytes']==assets['received'] and pace['requested']==pace['arrived']
+            pace['arrived']+pace['cachedBytes']+(disk['bytes'] if disk else 0)==assets['received'] and pace['requested']==pace['arrived']
             and pace['requestPeak1s']<=pace['rate']+262144,'invalid balanced page worker')
 
 
@@ -380,6 +391,7 @@ if __name__=='__main__':
     parser.add_argument('--chrome',required=True)
     parser.add_argument('--dispatch',type=Path,help='directory containing a compatible dispatch trial')
     group=parser.add_mutually_exclusive_group()
+    group.add_argument('--persistent-io3',action='store_true',help='balanced three-page Worker with resident reads and persistent pages')
     group.add_argument('--recovery-io3',action='store_true',help='test balanced page recovery after idle periods')
     group.add_argument('--balanced-io3',action='store_true',help='test paced three-page worker reads')
     parser.add_argument('--cached-reads',action='store_true',help='complete resident resource reads synchronously')
@@ -394,7 +406,7 @@ if __name__=='__main__':
     args.restart |= args.cross_water or bool(args.sewer_returns or args.soak_seconds)
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds,
                  dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,
-                 cached_reads=args.cached_reads)
+                 cached_reads=args.cached_reads,persistent_io3=args.persistent_io3)
     if args.report:
         name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
         if args.dispatch:
@@ -403,7 +415,9 @@ if __name__=='__main__':
             name=name.replace('-local','-resident-local')
         if args.profile_threads:
             name=name.replace('-local','-threads-local')
-        if args.recovery_io3:
+        if args.persistent_io3:
+            name=name.replace('-local','-persistent-io3-local')
+        elif args.recovery_io3:
             name=name.replace('-local','-balanced-recovery-io3-local')
         elif args.balanced_io3:
             name=name.replace('-local','-balanced-io3-local')

@@ -36,3 +36,23 @@ node tests/host/play_page_cache_stress.mjs
 ```
 
 [独立压力测试](../tests/host/play_page_cache_stress.mjs)用模拟时钟、内存后端和 3,760 个可区分的 64 KiB 测试页。首次传输 246,415,360 B，重新创建挂载后 3,760 页全部命中，零网络请求。每 48 页等待写入，检验的是跨会话内容复用，无法据此推断浏览器存储吞吐或真实游戏的命中率。真实 Chrome 冷暖结果见[首帧报告](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-local.json)。
+
+## 城外 WebGPU 冷暖复测
+
+[60 秒记录](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-6b26739e6a78-persistent-io3-local.json)使用 Chrome 159 临时配置，游戏 Worker 持有 2,048 页内存缓存，独立 Worker 按 2 MiB/s 调度，单个读请求最多并行取三页。第一次从第 13 次快存过闸门，生成 735,903 B 自动存档。关闭浏览器，移除起始快存接口，再次打开并使用 Continue，行走后在城外转向一分钟。两段路线不同，不能直接当成同一批请求的对照。下表只统计游戏资源，测试用 Wasm 由独立端点加载。分块引擎与资源共用预算的结果见[首帧测试](play-engine.md)。
+
+| 场景 | 传给游戏的页数 | 资源字节 | 持久命中页 | 持久复用 B | 下载 B | 滚动一秒请求峰值 B |
+|---|---:|---:|---:|---:|---:|---:|
+| 首次出门 | 3,927 | 257,242,553 | 44 | 2,883,584 | 254,358,969 | 1,966,080 |
+| 重启并转向 | 3,659 | 239,678,905 | 3,384 | 221,656,505 | 18,022,400 | 1,835,008 |
+
+首次也能读回已被内存淘汰的页。重启后，抵达游戏 Worker 的字节中有 92.48% 来自持久缓存。两个阶段的 HTTP 缓存命中均为零。统计前只在回放结束时等待写入队列排空，两轮都没有损坏、丢弃或淘汰。音乐排程欠载均为零，验收输出静音。此结果受路线、存储配额与先前游玩范围影响。
+
+重启后的 44 个行走间隔平均 51.441 ms，19.44 FPS。接下来 60.066 秒提交 1,311 帧，约 21.83 FPS。两段 30 秒的 P95 分别为 50.8 和 63.4 ms，最低十秒 18.8 FPS。本次同时有 Node 实验运行，主要用于验证资源、存档与音乐，距离稳定 60 FPS 仍有差距。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_exterior \
+  --persistent-io3 --soak-seconds 60 --dispatch build/fps-wide/candidate \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```

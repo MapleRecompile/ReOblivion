@@ -12,7 +12,7 @@
 
 可选[平衡档试玩](http://127.0.0.1:8937/#balanced)或[平衡档 Mod 管理器](http://127.0.0.1:8937/?mods=1#balanced)，每秒最多按 2 MiB 的速率发起原版资源页请求。另有 `#economy` 和 `#fast`。[各档范围与测试](docs/play-pacing.md)列出缓存命中和带宽的区别。切换档位请关闭旧游戏再打开相应链接。
 
-试用[分块压缩 Wasm](http://127.0.0.1:8937/#balanced-engine)或[相同预算下的独立编译与三页并行](http://127.0.0.1:8937/#balanced-engine-io3)，可以把首次引擎传输量从约 124 MB 降到 21.4 MB。浏览器重启后若缓存完整，只需重取约 18 KB 的引擎索引。启动时还要按需读取游戏数据。详见[本机配置和冷暖启动验证](docs/play-engine.md)。
+试用[分块压缩 Wasm](http://127.0.0.1:8937/#balanced-engine)或[相同预算下的独立编译与三页并行](http://127.0.0.1:8937/#balanced-engine-io3)，可以把首次引擎传输量从约 124 MB 降到 21.4 MB。浏览器重启后若缓存完整，只需重取约 18 KB 的引擎索引。启动时还要按需读取游戏数据。三页模式支持[跨重启复用资源页](docs/player-page-cache.md#城外-webgpu-冷暖复测)，本机城外重启回放的 239.68 MB 需求中仅下载了 18.02 MB。详见[本机配置和冷暖启动验证](docs/play-engine.md)。
 
 也可试用[独立资源读取 Worker](http://127.0.0.1:8937/#io)或[同时限速](http://127.0.0.1:8937/#balanced-io)。[三页试验](http://127.0.0.1:8937/#balanced-io3)允许并行请求同一读取范围的页面，同样使用平衡档。另可选择[空闲后加速](http://127.0.0.1:8937/#balanced-recovery-io3)，使用原有 2 MiB/s 游戏资源预算。更改地址后刷新生效。参见[流量与帧率对照](docs/page-worker.md)和[90 秒 Chrome 记录](docs/page-recovery.md)。
 
