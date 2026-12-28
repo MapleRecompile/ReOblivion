@@ -1,9 +1,26 @@
-// Compare independently loaded store and paired spike builds, never following
+// Compare independently loaded baseline and paired or standalone builds, never following
 // the next guest PC. The selected PCs come from tools.perf.spike_entries.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {load} from './trial_wasm.mjs';
+
+// The selector pins this block by body hash. Its final nine dwords are
+// copied from a constant address and cannot alias this synthetic stack.
+const copy=0x72f872;
+export function verifyCopy(read,regs,base,k) {
+  const obj=base+(k>>1),delta=k&1?-4:4;
+  assert.equal(regs[0],obj+0x170);
+  assert.equal(regs[1],0);
+  assert.equal(regs[4],base+4096+k);
+  assert.equal(regs[6],0xad0b10+9*delta);
+  assert.equal(regs[7],base);
+  assert.equal(regs[15],k&1);
+  for(let i=0;i<9;i++)
+    assert.equal(read(obj+0x14c+i*delta),read(0xad0b10+i*delta));
+  for(let i=0;i<3;i++)
+    assert.equal(read(obj+0x170+i*4),read(0xb482d0+i*4));
+}
 
 function probe(w,run) {
   const base=0x9000000;
@@ -20,11 +37,23 @@ function probe(w,run) {
     regs[3]=k&4?1:base;
     regs[4]=base+4096+k;
     for(let i=9;i<15;i++) regs[i]=(k>>((i-9)%3))&1;
+    if(pc===copy) {
+      regs[1]=9;
+      regs[6]=base+(k>>1);
+      regs[15]=k&1;
+    }
     let reason;
     try { reason=run(1); }
     catch(error) {
       if(!(error instanceof WebAssembly.RuntimeError)) throw error;
       reason=error.message;
+    }
+    if(pc===copy) {
+      assert.equal(reason,0);
+      assert.equal(w.last(),copy);
+      assert.equal(w.pc(),0x72f8a6);
+      const guest=new DataView(w.memory.buffer,w.guest());
+      verifyCopy(addr=>guest.getUint32(addr,true),regs,base,k);
     }
     return {reason,last:w.last(),pc:w.pc(),stop:w.stop_reason(),cpu,scratch};
   };
@@ -56,10 +85,12 @@ export function compare(input,base,candidate) {
   assert.equal(input.baseline,base.hash);
   assert.notEqual(candidate.hash,base.hash);
   assert.notEqual(candidate.w.memory.buffer,base.w.memory.buffer);
-  assert.equal(typeof candidate.w.run_prefix,'function');
+  const entry=candidate.w.run_prefix?'run_prefix':'run';
+  assert.equal(typeof candidate.w[entry],'function');
   const baseline=probe(base.w,base.w.run);
-  const trial=probe(candidate.w,candidate.w.run_prefix);
-  const result={baseline:base.hash,candidate:candidate.hash,minimum,excluded,
+  const trial=probe(candidate.w,candidate.w[entry]);
+  const result={baseline:base.hash,candidate:candidate.hash,entry,minimum,excluded,
+    boundedCopies:added.includes(copy)||existing.includes(copy)?8:0,
     added:check(added,baseline,trial),existing:check(existing,baseline,trial)};
   assert.ok(result.added.covered,'no selected PC reached its budget exit');
   return result;

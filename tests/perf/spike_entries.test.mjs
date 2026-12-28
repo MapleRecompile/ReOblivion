@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {compare} from '../../tools/perf/spike_entries.mjs';
+import {compare,verifyCopy} from '../../tools/perf/spike_entries.mjs';
 
 const input={baseline:'base',minimum:8,added:[0x401010],existing:[0x401020],excluded:[0x401030]};
 function mock(hash,modify=()=>{}) {
@@ -34,4 +34,29 @@ test('trap, CPU and memory mismatches always fail',()=>{
     ['cpu',words=>{words[7]++;}],['scratch',words=>{words[2048]++;}]
   ]) assert.throws(()=>compare(input,mock('base'),mock('trial',modify)),new RegExp('mismatch: '+field));
   assert.throws(()=>compare(input,mock('base'),mock('trial',()=>{throw new TypeError('bad run');})),/bad run/);
+});
+
+test('standalone candidate uses run and still verifies the independent baseline',()=>{
+  const b=mock('trial');
+  b.w.run=b.w.run_prefix;
+  delete b.w.run_prefix;
+  assert.equal(compare(input,mock('base'),b).entry,'run');
+  assert.equal(b.calls(),16);
+  assert.throws(()=>compare({...input,baseline:'other'},mock('base'),b));
+});
+
+test('bounded copy checks both directions, all alignments and the ninth word',()=>{
+  const base=0x9000000;
+  for(let k=0;k<8;k++) {
+    const obj=base+(k>>1),delta=k&1?-4:4;
+    const words=new Map(),regs=new Uint32Array(16);
+    regs.set([obj+0x170,0,0,0,base+4096+k,0,0xad0b10+9*delta,base]);
+    regs[15]=k&1;
+    for(let i=0;i<9;i++) words.set(0xad0b10+i*delta,i).set(obj+0x14c+i*delta,i);
+    for(let i=0;i<3;i++) words.set(0xb482d0+i*4,19+i).set(obj+0x170+i*4,19+i);
+    const read=addr=>{assert.ok(words.has(addr));return words.get(addr);};
+    verifyCopy(read,regs,base,k);
+    words.set(obj+0x14c+8*delta,42);
+    assert.throws(()=>verifyCopy(read,regs,base,k));
+  }
 });
