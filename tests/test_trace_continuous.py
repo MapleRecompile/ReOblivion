@@ -2,10 +2,23 @@ import copy
 import unittest
 
 from tools.trace_continuous import (before_next_segment,cell_transition,entry_samples,handoff,
-                                    page_demand,patrol_save,through)
+                                    page_demand,patrol_save,route_stop,through)
 
 
 class LivePassage(unittest.TestCase):
+    def test_stop_distinguishes_death_from_unmapped(self):
+        stop=dict(reason='unmapped',pc=0x800000,site=0x401000,registers=[1,2])
+        self.assertEqual(route_stop(dict(stop=stop)),
+                         dict(reason='unmapped',pc=0x800000,site=0x401000,sceneSwaps=0))
+        leg=dict(changes=[dict(n=1776,playerState=1),dict(n=1833,playerState=2)],
+                 reached=[dict(node=253)],attacks=[dict(n=663)])
+        result=route_stop(dict(stop=dict(reason='incomplete cavern entry'),
+                               build=dict(cavern=leg,sneak=dict(changes=[]))))
+        self.assertEqual(result['playerDownAt'],1776)
+        self.assertEqual(result['section'],'cavern')
+        self.assertEqual(result['lastNode'],253)
+        self.assertEqual(result['lastAttack'],663)
+
     def setUp(self):
         row=dict(cg=20,mq=10,open=False,menus=[1004],player=[1,2,3])
         prison=dict(resumed=False,start=3500,polls=2,frames=[dict(row,n=4600,ms=1000)])

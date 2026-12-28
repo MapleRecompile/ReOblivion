@@ -315,6 +315,34 @@ def route_paths(destination):
     return paths
 
 
+def route_stop(trace):
+    """Describe a failed run without dumping saves, paths, registers or the full trace."""
+    stop=trace['stop']
+    build=trace.get('build',{})
+    summary={k:stop[k] for k in ('reason','pc','site','symbol') if k in stop}
+    summary['sceneSwaps']=build.get('sceneSwaps',0)
+    for name in ('tripwire','sneak','cavern','zombie','magic','dungeon','pitGear','pitCombat'):
+        leg=build.get(name,{})
+        rows=leg.get('changes',[])
+        if not rows:
+            continue
+        death=next((r for r in rows if r.get('playerState') in (1,2)),None)
+        last=rows[-1]
+        summary.update(section=name,lastChange={k:last[k] for k in
+            ('n','id','mq','cg','playerState','kills','menus','dead') if k in last})
+        if death:
+            summary['playerDownAt']=death['n']
+        if leg.get('reached'):
+            point=leg['reached'][-1]
+            summary['waypoints']=len(leg['reached'])
+            summary['lastNode']=point.get('node')
+        if leg.get('attacks'):
+            attack=leg['attacks'][-1]
+            summary['lastAttack']=attack.get('n') if isinstance(attack,dict) else attack
+        break
+    return summary
+
+
 def run(report=False,dungeon=False,*,destination=None,dispatch=None,progress=False):
     require(os.environ.get('REOBLIVION_IMAGE'),'set REOBLIVION_IMAGE')
     sha=dispatch_hash(dispatch) if dispatch else None
@@ -337,7 +365,8 @@ def run(report=False,dungeon=False,*,destination=None,dispatch=None,progress=Fal
                               stdout=subprocess.PIPE,timeout=3000 if paths else 1800)
     trace=json.loads(result.stdout)
     capture_unmapped(trace,False,REPORT if report else None)
-    require(trace['stop']['reason']=='player route collected',str(trace['stop'])[:500])
+    if trace['stop']['reason']!='player route collected':
+        raise ValueError('continuous route stopped '+json.dumps(route_stop(trace),separators=(',',':')))
     result.check_returncode()
     require(not sha or trace['build']['wasmSha256']==sha,'continuous trial changed')
     return verify(trace,dungeon,destination=destination,paths=paths)
