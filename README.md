@@ -24,7 +24,7 @@
 
 ## 室外性能与连续路线
 
-- [同一实例从新游戏到装备钢短剑](docs/saves.md#从新游戏连续走到装备钢短剑)已通过 Node 脚本验证。浏览器出口回放使用独立的闸门快存，整段教学关至室外的无读档路线尚未验收。
+- Node 脚本已在同一实例从新游戏连续走到[装备钢短剑](docs/saves.md#从新游戏连续走到装备钢短剑)、[穿过破墙并使用钥匙进入下一处地下区域](docs/saves.md#从装备界面继续过第一扇加载门)。浏览器出口回放使用独立的闸门快存，整段教学关至室外的无读档路线尚未验收。
 - [Chrome 三次冷暖对照](docs/browser-assets.md)、[十次进出与半小时室外转向](docs/saves.md#b4-室外持续运行)已有本机回放记录。半小时复测为 17.33 FPS，音乐调度未欠载，实际输出为静音。另有[资源页限速与 HTTP 缓存测试](docs/play-pacing.md)和[服务端共享预算](docs/play-wasm-stream.md)。
 - [两轮 Wasm 分派实验](docs/walk-chrome.md)、[资源 Worker](docs/page-worker.md)、[客体线程分析](docs/guest-workers.md)、[WebGPU 批处理](docs/host-performance.md)和[宿主边界开销](docs/host-boundary.md)分别记录测量范围与限制。所有室外浏览器数据来自 640×480，距离目标配置的稳定 60 FPS 仍有差距。
 
