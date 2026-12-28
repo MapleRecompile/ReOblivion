@@ -321,12 +321,17 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     }
     return black.get(dimension).view;
   }
+  const filter=n=>n===2?'linear':'nearest';
   function sample({u,v,mip,min,mag}) {
-    const key=[u,v,mip,min,mag].join('/');
-    const filter=n=>n===2?'linear':'nearest';
-    if (!samplers.has(key)) samplers.set(key,device.createSampler({addressModeU:u,addressModeV:v,
-      minFilter:filter(min),magFilter:filter(mag),mipmapFilter:filter(mip)}));
-    return samplers.get(key);
+    let axis=samplers.get(u);
+    if (!axis) samplers.set(u,axis=new Map());
+    let modes=axis.get(v);
+    if (!modes) axis.set(v,modes=[]);
+    // Mip disabled vs nearest is represented by the texture view. The
+    // WebGPU sampler itself only distinguishes linear and nearest filters.
+    const key=(min===2?1:0)|(mag===2?2:0)|(mip===2?4:0);
+    return modes[key]??=device.createSampler({addressModeU:u,addressModeV:v,
+      minFilter:filter(min),magFilter:filter(mag),mipmapFilter:filter(mip)});
   }
   // The pipeline fixes uniform buffers, binding numbers and layout. The
   // ordered views and samplers identify everything else. Weak keys avoid

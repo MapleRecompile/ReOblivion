@@ -11,7 +11,7 @@ function setup(t,options) {
   }
   const writes=[],groups=[],textures=[],pipelines=[],passes=[];
   const commands=[],scissors=[],dynamic=[],bound=[];
-  const references=[];
+  const references=[],samplerOptions=[];
   const pass={setStencilReference(value){references.push(value);},setPipeline(){},setBindGroup(i,g,offsets,start,count){
     bound.push(g.id);
     if (offsets) dynamic.push([...offsets.slice(start,start+count)]);
@@ -24,7 +24,7 @@ function setup(t,options) {
       textures.push(row);
       return row;
     },
-    createSampler:options=>({options}),
+    createSampler(options){samplerOptions.push(options);return {options};},
     createBindGroup(desc){groups.push(structuredClone(desc.entries.slice(2)));return {id:groups.length};},
     createBindGroupLayout:({entries})=>entries,
     createPipelineLayout:({bindGroupLayouts})=>bindGroupLayouts,
@@ -66,7 +66,7 @@ function setup(t,options) {
     }
     assert.equal(status,0);
   }
-  return {draw,renderer,packet,references,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
+  return {draw,renderer,packet,references,samplerOptions,writes,groups,textures,pipelines,passes,commands,scissors,dynamic,bound};
 }
 
 test('an unbound programmable cube provides six opaque black faces and is released',async t=>{
@@ -320,4 +320,27 @@ test('programmable stencil references are dynamic but masks and operations selec
   assert.equal(pipelines[1].stencilBack.passOp,'keep');
   assert.equal(pipelines[2].stencilWriteMask,15);
   assert.equal(pipelines[2].stencilBack.passOp,'replace');
+});
+
+test('sampler keys separate both address axes and all three filters, with mip range on the view',async t=>{
+  const {draw,renderer,packet,samplerOptions,groups}=setup(t,{batch:true});
+  const item=packet.images[0];
+  item.s.type='2d';
+  item.image={texture:{createView:options=>({options})},lod:1};
+  const modes=['repeat','mirror-repeat','clamp-to-edge'];
+  const filter=n=>n===2?'linear':'nearest';
+  for (const u of modes) for (const v of modes)
+    for (const min of [1,2]) for (const mag of [1,2]) for (const mip of [0,1,2]) {
+      Object.assign(item,{u,v,min,mag,mip});
+      const before=samplerOptions.length;
+      await draw();
+      const [{resource:texture},{resource:sampler}]=groups.at(-1);
+      assert.deepEqual(texture.options,{baseMipLevel:1,mipLevelCount:mip?undefined:1});
+      assert.deepEqual(sampler.options,{addressModeU:u,addressModeV:v,
+        minFilter:filter(min),magFilter:filter(mag),mipmapFilter:filter(mip)});
+      assert.equal(samplerOptions.length,before+(mip===1?0:1));
+    }
+  assert.equal(samplerOptions.length,3*3*2*2*2);
+  assert.equal(groups.length,3*3*2*2*3);
+  renderer.close();
 });
