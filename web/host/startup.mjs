@@ -104,16 +104,18 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     if (next<base || next>=imageEnd) throw RangeError('return PC');
     const op=bound.scalar,eax=op(thread,arg);
     if (eax?.waitFor) return {handled:false,pc,symbol:bound.symbol,reason:'wait',owner:eax.waitFor,address:arg};
-    if (!defer) return commit(bound,pc,esp,next,cleanup,eax,site,thread,brief);
     writeResult(bound,esp,next,cleanup,eax);
-    return true;
+    return defer || publish(bound,pc,esp,next,eax,site,thread,brief);
   }
   // Runtime supplies the live PC before any callbacks. A miss returns
   // undefined without consuming the import. A wait must not be retried here.
+  const batchable=immediate.map(b=>b?.yielding?null:b);
   function advance(thread,pc) {
-    if (!stop || stop[0]!==2) return;
-    const bound=immediateAt(pc);
-    if (bound && !bound.yielding) return scalarFrame(bound,thread,pc,undefined,undefined,true);
+    if (!stop || stop[0]!==2 || pc&15) return;
+    const index=(pc-first)>>>4;
+    if (index>=batchable.length) return;
+    const bound=batchable[index];
+    if (bound) return scalarFrame(bound,thread,pc,undefined,undefined,true);
   }
   function handle(thread=defaultThread,site,brief) {
     if ((stop?stop[0]:w.stop_reason()) !== 2) throw Error('no pending host call');
@@ -150,6 +152,9 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
   }
   function commit(binding,pc,esp,next,cleanup,eax,site,thread,brief) {
     writeResult(binding,esp,next,cleanup,eax);
+    return publish(binding,pc,esp,next,eax,site,thread,brief);
+  }
+  function publish(binding,pc,esp,next,eax,site,thread,brief) {
     const {symbol}=binding;
     // Only successful scheduled calls may share a marker. A debugger or
     // observer receives a fresh event that it can retain across turns.

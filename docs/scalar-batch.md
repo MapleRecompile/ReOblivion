@@ -97,3 +97,16 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.scalar_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --output build/public-first.json
 .venv/bin/python -m tools.perf.scalar_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-single/candidate --output build/public-reverse.json --reverse-pair
 ```
+
+## 提前筛选允许批处理的绑定
+
+[宿主入口](../web/host/startup.mjs)在加载时另建批处理表，只收录签名匹配、固定、不需要立即让出的标量绑定。批处理遇到不支持、未对齐或不连续的地址不提交，继续交还普通入口。标量退役统一写入寄存器并计数，只有普通路径立即通知调度器。等待返回不提交。新增[回归测试](../tests/host/import_frames.test.mjs)检查强制让出、未命中与重复提交。
+
+以 `23b857a` 的运行时为对照，使用栈合并 Wasm 和上面的合成序列。两侧均使用相同外层策略，每个进程预热 10 次，测量 15 次，按配对耗时比中位数统计，独立进程交替载入次序。单位为线程 CPU 时间的相对变化。
+
+| 模式 | 进程数 | 混合 | 纯标量 | 全未命中 |
+|---|---:|---:|---:|---:|
+| 批处理与冷却 | 20 | −1.89% | −4.44% | +0.24% |
+| 普通 poll | 12 | −0.73% | −1.57% | +0.90% |
+
+混合批处理在 20 个进程中都更快，每 62,444 次约减少 0.05 ms。全未命中有回退，保留普通入口。这里没有单独测量此项对整帧的净收益。

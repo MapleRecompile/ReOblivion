@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {startupHost} from '../../web/host/startup.mjs';
 
-function fixture(service,rows) {
+function fixture(service,rows,scheduling) {
   const buffer=new ArrayBuffer(0x40000),view=new DataView(buffer);
   const put=(p,n)=>view.setUint32(p,n,true),get=p=>view.getUint32(p,true);
   const w={memory:{buffer},guest:()=>0,capacity:()=>buffer.byteLength,
@@ -11,7 +11,7 @@ function fixture(service,rows) {
   put(64,0x400000);
   put(68,0x2000);
   put(96,2);
-  const host=startupHost(w,rows.map((r,i)=>({dll:'kernel32.dll',stubVA:0x20000+16*i,...r})),{locals:service});
+  const host=startupHost(w,rows.map((r,i)=>({dll:'kernel32.dll',stubVA:0x20000+16*i,...r})),{locals:service,scheduling});
   function arm(i,values) {
     put(3+32,0x20000+16*i);
     put(3+16,sp);
@@ -72,4 +72,32 @@ test('scalar binding must respect stop, address, signature and retry frame befor
   assert.equal(get(3),0xffffffff);
   assert.deepEqual(seen,[[2,7],[2,0xffffffff]]);
   assert.deepEqual([...host.completed().values()],[1]);
+});
+
+test('batch dispatch leaves yielding calls untouched and publishes single calls once',()=>{
+  const calls=[],published=[];
+  const service={words:()=>1,scalar:name=>(thread,arg)=>{calls.push([name,thread,arg]);return arg;}};
+  const schedule={yields:s=>s.endsWith('!Pause'),
+    completed(event,yielding,site){published.push([event,yielding,site]);return event;}};
+  const {host,arm,put,get,sp,ret}=fixture(service,[{name:'Pause'},{name:'Fast'}],schedule);
+  arm(0,[42]);
+  assert.equal(host.advance(7,get(35)),undefined);
+  assert.equal(get(19),sp);
+  assert.equal(host.completed().size,0);
+  assert.deepEqual(calls,[]);
+  const marker={handled:true};
+  assert.equal(host.handle(7,0x401234,marker),marker);
+  assert.deepEqual(published,[[marker,true,0x401234]]);
+  arm(1,[100]);
+  put(96,0);
+  assert.equal(host.advance(7,get(35)),undefined);
+  put(96,2);
+  for(const pc of [0x20011,0x1fff0,0x20020]) assert.equal(host.advance(7,pc),undefined);
+  assert.equal(host.advance(7,get(35)),true);
+  assert.equal(get(3),100);
+  assert.equal(get(19),sp+8);
+  assert.equal(get(35),ret);
+  assert.deepEqual(calls,[['Pause',7,42],['Fast',7,100]]);
+  assert.deepEqual([...host.completed().values()],[1,1]);
+  assert.equal(published.length,1);
 });
