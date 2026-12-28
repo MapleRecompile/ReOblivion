@@ -88,7 +88,12 @@ test('live underrun snapshots do not flush the decoder or reset the music clock'
   const previous=mixer.stats();
   ctx.currentTime=3;
   signal('data',{bytes:packet(12),start:12*1152});
-  assert.equal(mixer.stats().underruns,1);
+  const snapshot=mixer.stats();
+  assert.equal(snapshot.underruns,1);
+  assert.equal(snapshot.firstLate.decodeLagMs,0);
+  assert.equal(snapshot.firstLate.packetGapMs,3000);
+  assert.equal(snapshot.firstLate.sample,12*1152);
+  assert.equal(snapshot.maxLateMs,Math.ceil(1000*(3-0.08-12*1152/44100)));
   assert.equal(previous.underruns,0);
   assert.equal(sources[1].time,3.04);
   signal('close');

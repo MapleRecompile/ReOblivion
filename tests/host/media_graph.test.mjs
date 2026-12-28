@@ -40,7 +40,7 @@ function fixture(source,timers,frames=300) {
     await result.ready;
     return call(graph,13,path,0);
   }
-  return {call,graph,render,query,reads,closed,input,events,out,get,put,advance:ms=>time+=ms};
+  return {service:service.service,call,graph,render,query,reads,closed,input,events,out,get,put,advance:ms=>time+=ms};
 }
 
 test('DirectShow streams page-aligned reads and delivers complete MP3 frames across boundaries',async()=>{
@@ -185,4 +185,43 @@ test('release cancels a pending music wake before it can read a closed file',asy
   for (const ptr of [control,graph]) call(ptr,2);
   assert.deepEqual(closed,[1]);
   assert.equal(pending.size,0);
+});
+
+test('worker frame pump preserves music lead even when no timer or guest poll fires',async()=>{
+  const deadlines=new Set();
+  const {query,render,call,advance,reads,graph,service}=fixture(undefined,{
+    setTimeout(fn) {deadlines.add(fn);return fn;},
+    clearTimeout(fn){deadlines.delete(fn);}
+  },600);
+  await render();
+  const control=query('b1');
+  call(control,7);
+  assert.equal(service(),true);
+  assert.equal(service(),true);
+  await new Promise(setImmediate);
+  assert.equal(service(),false);
+  assert.equal(reads.length,3);
+  assert.equal(deadlines.size,1);
+  advance(2000);
+  service();
+  assert.equal(reads.length,3);
+  advance(500);
+  service();
+  assert.equal(deadlines.size,0);
+  await new Promise(setImmediate);
+  assert.equal(reads.length,4);
+  call(control,8);
+  advance(20000);
+  service();
+  assert.equal(reads.length,4);
+  call(control,7);
+  advance(3000);
+  service();
+  await new Promise(setImmediate);
+  assert.equal(reads.length,5);
+  for (const ptr of [control,graph]) call(ptr,2);
+  advance(20000);
+  service();
+  assert.equal(reads.length,5);
+  assert.equal(deadlines.size,0);
 });

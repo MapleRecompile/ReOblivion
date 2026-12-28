@@ -41,6 +41,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds}
       received:source.stats().received};
   }
   async function checkpoint(row) {
+    postMessage({soakCheckpoint:samples.length});
     const response=await fetch('/progress',{method:'POST',body:'1 '+samples.length+' 100 3'});
     if (!response.ok) throw Error('soak memory checkpoint');
     samples.push(row);
@@ -99,9 +100,11 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds}
         }
       }
       if (swapped || !(i%2048) && performance.now()-lastYield>16) {
+        const reading=rt.serviceMusic?.();
         const before=performance.now();
         if (before-previous>10000) throw Error('soak stalled at '+frame);
-        await scheduler.yield();
+        if (reading) await scheduler.postTask(()=>{},{priority:'background'});
+        else await scheduler.yield();
         lastYield=performance.now();
         parked+=lastYield-before;
       }

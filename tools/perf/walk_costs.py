@@ -22,7 +22,8 @@ def instrument(routes,stride=1):
     let deadline=200000000,stage;'''),
         ('player?.present(rt,trace.sceneSwaps);','''player?.present(rt,trace.sceneSwaps);
         costs.present(trace.sceneSwaps-player.quest.controlsAt-exterior.options.detour.record.exterior?.down,times.at(-1));'''),
-        ('await scheduler.yield();','const tick=performance.now(); await scheduler.yield(); costs.yielded(performance.now()-tick);'),
+        ('const reading=rt.serviceMusic?.();','const tick=performance.now(); const reading=rt.serviceMusic?.();'),
+        ('else await scheduler.yield();','else await scheduler.yield(); costs.yielded(performance.now()-tick);'),
         ('if (full) await full;','if (full) {const tick=performance.now(); await full; costs.readback(performance.now()-tick);}'),
         ('if (exterior) exterior.wait(performance.now()-start);','if (exterior) {const ms=performance.now()-start; costs.wait(ms); exterior.wait(ms);}'),
         ('return exterior.finish({','return {walkCosts:costs.rows,...await exterior.finish({'),

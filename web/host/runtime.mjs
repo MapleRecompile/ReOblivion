@@ -71,8 +71,9 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const sound=directSound(com,gui.windows,{...soundProfile,reserve:reserveGraphics,now:()=>time.microseconds()/1000});
   const graphics=direct3D(com,graphicsProfile,gui.windows,reserveGraphics);
   const providers=[...services,fileVersion(guest,virtual),d3dx(guest,graphics,graphicsProfile?.bc),graphics.provider,com.ole,input.provider,sound.provider,waveReader(com,heaps.reserve),gui.user,gui.gdi,files,search,hive,...(threads?[threads]:[]),sync,time,virtual,codePages(guest),englishLocale(guest),process,...config,...desktop(guest,{windows:gui.windows}),com.provider];
-  if (soundProfile?.music && profile.mount)
-    providers.push(mediaGraph(com,profile.mount,()=>time.microseconds()/1000,soundProfile.music));
+  const music=soundProfile?.music && profile.mount?
+    mediaGraph(com,profile.mount,()=>time.microseconds()/1000,soundProfile.music):null;
+  if (music) providers.push(music);
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);
   providers.push(modules.provider);
@@ -162,5 +163,5 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
     if (threads?!threads.tasks.has(thread):thread!==1) return false;
     return gui.post(thread,msg);
   }
-  return {step,poll,run,stats,saves,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
+  return {step,poll,run,stats,saves,serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
 }

@@ -35,6 +35,14 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
   // worker / VFS stalls at cell switches. Keep reads serial and stop
   // when the remaining lead first crosses this threshold.
   const refillSeconds=timers?6:3;
+  // Background timers and guest event polling can both fall behind.
+  // Only active browser streams participate in the worker's frame pump.
+  const playing=new Set();
+  function service() {
+    let pending=false;
+    for (const refill of playing) if (refill()) pending=true;
+    return pending;
+  }
   const {guid,put,view,span}=com;
   com.define(graph,'a9'+suffix,[['AddFilter',3],['RemoveFilter',2],['EnumFilters',2],
     ['FindFilterByName',3],['ConnectDirect',4],['Reconnect',2],['Disconnect',2],
@@ -59,7 +67,16 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
         if (status===2 && file) read(file);
       },Math.max(0,ms));
     }
+    function refill() {
+      if (!file || status!==2 || file.failed || file.at>=file.bytes) return false;
+      if (file.loading) return true;
+      if (file.samples/rate-position()>=refillSeconds) return false;
+      cancelWake();
+      read(file);
+      return true;
+    }
     function close() {
+      playing.delete(refill);
       cancelWake();
       if (!file) return;
       mount.close(file.handle);
@@ -69,6 +86,7 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
     function read(track) {
       const n=Math.min(page,track.bytes-track.at);
       if (!n || track.loading || track.failed) return;
+      const begin=now();
       track.loading=mount.readAt(track.handle,track.at,n).then(data=>{
         if (track!==file) return;
         if (data.length!==n) throw Error('short soundtrack read');
@@ -78,9 +96,11 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
         const {count,offset}=musicFrames(all,last);
         track.tail=all.slice(offset);
         track.at+=n;
+        if (last) playing.delete(refill);
         const start=track.samples;
         track.samples+=count*frameSamples;
-        send('data',{start,last,bytes:all.subarray(0,offset)});
+        send('data',{start,last,bytes:all.subarray(0,offset),readMs:Math.round(now()-begin),
+          leadMs:Math.round(1000*(start/rate-position()))});
       }).catch(e=>{track.failed=String(e);}).finally(()=>{
         track.loading=null;
         if (track===file) schedule(true);
@@ -143,10 +163,15 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
         return 0;
       }
       if (name==='Run') {
-        if (status!==2) {stamp=now();status=2;send('run');schedule();}
+        if (status!==2) {
+          stamp=now();status=2;send('run');
+          if (timers && file.at<file.bytes) playing.add(refill);
+          schedule();
+        }
         return 0;
       }
       if (name==='Pause' || name==='Stop') {
+        playing.delete(refill);
         cancelWake();
         elapsed=position();status=name==='Pause'?1:0;
         send(name.toLowerCase());return 0;
@@ -170,7 +195,7 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
     for (const [name] of types) com.make(name,run,undefined,id);
     return id;
   }
-  return {dll:'ole32.dll',words:n=>n==='CoCreateInstance'?5:undefined,
+  return {service,dll:'ole32.dll',words:n=>n==='CoCreateInstance'?5:undefined,
     call(name,[cls,outer,context,iid,out],thread,frame) {
       if (outer || context!==1 || guid(cls)!=='b3eb36e44f52ce119f530020af0ba770' ||
           guid(iid)!=='a9'+suffix) return {pending:'unknown COM activation'};

@@ -145,7 +145,9 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       // Match the playable worker even while loading, before scene swaps
       // start. Resolved file promises alone do not service music timers.
       if (exterior && (swapped || !(i%2048) && performance.now()-lastYield>16)) {
-        await scheduler.yield();
+        const reading=rt.serviceMusic?.();
+        if (reading) await scheduler.postTask(()=>{},{priority:'background'});
+        else await scheduler.yield();
         lastYield=performance.now();
       }
       swapped=false;

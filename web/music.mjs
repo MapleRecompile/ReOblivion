@@ -8,7 +8,7 @@ export function musicOutput(context,destination=context?.destination) {
   let error;
   function open(id,volume) {
     stats.opened++;
-    let playing=false,closed=false,origin,paused=0,submitted=0,decoded=0,used=0;
+    let playing=false,closed=false,origin,paused=0,submitted=0,decoded=0,used=0,lastPacket,packetGapMs,readMs,leadMs;
     let left=new Float32Array(batchFrames*frameSamples),right=new Float32Array(left.length);
     const queue=new Set(),gain=context?.createGain();
     function setVolume(value) {
@@ -26,6 +26,10 @@ export function musicOutput(context,destination=context?.destination) {
       if (skip>=entry.clip.duration) {queue.delete(entry);return;}
       if (origin+entry.start+skip<now) {
         stats.underruns++;
+        const lateMs=Math.ceil(1000*(now-origin-entry.start-skip));
+        stats.maxLateMs=Math.max(stats.maxLateMs??0,lateMs);
+        stats.firstLate??={second:Math.floor(now),sample:Math.round(entry.start*rate),lateMs,packetGapMs,readMs,leadMs,
+          decodeLagMs:Math.round(1000*(now-lastPacket)),remaining:submitted-decoded};
         origin=now+0.04-entry.start-skip;
       }
       const source=context.createBufferSource();
@@ -93,7 +97,7 @@ export function musicOutput(context,destination=context?.destination) {
       stats.closed++;
       tracks.delete(id);
     }
-    function receive({type,volume,bytes,start,last}) {
+    function receive({type,volume,bytes,start,last,readMs:read,leadMs:lead}) {
       if (type==='volume') setVolume(volume);
       if (type==='run') {
         stats.runs++;
@@ -105,6 +109,14 @@ export function musicOutput(context,destination=context?.destination) {
       if (type==='data') {
         if (start!==submitted) throw Error('non-contiguous music packet');
         stats.packets++;
+        readMs=read;leadMs=lead;
+        if (read!==undefined) stats.maxReadMs=Math.max(stats.maxReadMs??0,read);
+        if (lead!==undefined && start) stats.minLeadMs=Math.min(stats.minLeadMs??Infinity,lead);
+        if (context) {
+          const now=context.currentTime;
+          if (lastPacket!==undefined) packetGapMs=Math.round((now-lastPacket)*1000);
+          lastPacket=now;
+        }
         for (let i=0;i<bytes.length;) {
           const end=i+626+((bytes[i+2]>>1)&1);
           if (i+4>bytes.length || end>bytes.length) throw Error('partial music frame');

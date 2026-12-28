@@ -19,6 +19,11 @@ try {
   worker.onerror=e=>finish({error:e.message||'exterior worker module import failed'});
   worker.onmessage=async({data})=>{
     try {
+      if (data.soakCheckpoint!==undefined) {
+        const stats=music.stats();
+        if (stats.underruns) return finish({error:'music starved during soak',checkpoint:data.soakCheckpoint,music:stats});
+        return;
+      }
       if (data.audio) return audio.receive(data.audio);
       if (data.music) return music.receive(data.music);
       if (data.error) return finish({...data,music:music.stats()});

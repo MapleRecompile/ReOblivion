@@ -64,8 +64,12 @@ async function run(canvas,graphics,device) {
       if (row) postMessage({...row,pc:w.pc().toString(16)});
       if (swapped || now-lastYield>16) {
         swapped=false;
+        const reading=rt.serviceMusic?.();
         const begin=performance.now();
-        await yieldTask();
+        // A chain of boosted yield continuations can outrun fetch callbacks.
+        // Give pending soundtrack reads a normal task boundary.
+        if (reading && globalThis.scheduler?.postTask) await scheduler.postTask(()=>{},{priority:'background'});
+        else await yieldTask();
         lastYield=performance.now();
         metrics.yield(lastYield-begin);
       }
