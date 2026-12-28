@@ -1,0 +1,221 @@
+{
+  "mode": "Node simulated display, BC enabled, CPU upload mirrored with inert GPU queue",
+  "wasm": "6b26739e6a78e9bda6b7ba5a9c44dccd13aaf67f2b64afdc03a2d3091c461e67",
+  "movement": {
+    "down": 266,
+    "up": 290,
+    "polls": 24,
+    "end": 310,
+    "forward": 200.277,
+    "drift": 9.649,
+    "positions": [
+      [
+        47073.25,
+        82958.094,
+        294.304
+      ],
+      [
+        47217.445,
+        83097.133,
+        223.09
+      ],
+      [
+        47224.855,
+        83103.312,
+        220.366
+      ]
+    ]
+  },
+  "throughWalkStart": {
+    "uploads": 8868,
+    "uploadedBytes": 311074380,
+    "surfaceCalls": 8,
+    "conversionCalls": 905,
+    "conversionMs": 420.991,
+    "detail": {
+      "encodeBC3": {
+        "calls": 8,
+        "ms": 6.902,
+        "maxMs": 5.013,
+        "p95Ms": 5.013,
+        "byFormat": {
+          "A8R8G8B8": {
+            "calls": 8,
+            "bytes": 290816
+          }
+        }
+      },
+      "expandBC": {
+        "calls": 443,
+        "ms": 390.229,
+        "maxMs": 40.155,
+        "p95Ms": 3.841,
+        "byFormat": {
+          "BC2": {
+            "calls": 169,
+            "bytes": 6108560
+          },
+          "BC3": {
+            "calls": 126,
+            "bytes": 9006704
+          },
+          "BC1": {
+            "calls": 148,
+            "bytes": 16033760
+          }
+        }
+      },
+      "expandPacked": {
+        "calls": 2,
+        "ms": 2.226,
+        "maxMs": 1.201,
+        "p95Ms": 1.201,
+        "byFormat": {
+          "L8": {
+            "calls": 2,
+            "bytes": 92842
+          }
+        }
+      },
+      "completeMips": {
+        "calls": 443,
+        "ms": 20.889,
+        "maxMs": 1.046,
+        "p95Ms": 0.291,
+        "byFormat": {
+          "A8R8G8B8": {
+            "calls": 443,
+            "bytes": 7127164
+          }
+        }
+      },
+      "convertUpload": {
+        "calls": 9,
+        "ms": 0.744,
+        "maxMs": 0.384,
+        "p95Ms": 0.384,
+        "byFormat": {
+          "X8R8G8B8": {
+            "calls": 7,
+            "bytes": 79880
+          },
+          "L16": {
+            "calls": 2,
+            "bytes": 512
+          }
+        }
+      },
+      "copyBC": {
+        "calls": 526,
+        "ms": 8.306,
+        "maxMs": 2.474,
+        "p95Ms": 0.039,
+        "byFormat": {
+          "BC1": {
+            "calls": 257,
+            "bytes": 38168984
+          },
+          "BC3": {
+            "calls": 204,
+            "bytes": 52215104
+          },
+          "BC2": {
+            "calls": 65,
+            "bytes": 14767728
+          }
+        }
+      },
+      "directUpload": {
+        "calls": 8859,
+        "ms": 3.774,
+        "maxMs": 0.379,
+        "p95Ms": 0.001,
+        "byFormat": {
+          "A8R8G8B8": {
+            "calls": 3938,
+            "bytes": 203215556
+          },
+          "BC1": {
+            "calls": 2341,
+            "bytes": 38412080
+          },
+          "BC3": {
+            "calls": 1973,
+            "bytes": 53833616
+          },
+          "BC2": {
+            "calls": 601,
+            "bytes": 14811840
+          },
+          "R32F": {
+            "calls": 2,
+            "bytes": 131072
+          },
+          "A32B32G32R32F": {
+            "calls": 4,
+            "bytes": 589824
+          }
+        }
+      }
+    }
+  },
+  "walk": {
+    "intervals": 44,
+    "elapsedMs": 4034.94,
+    "uploads": 19,
+    "uploadedBytes": 77824,
+    "surfaceCalls": 0,
+    "conversionCalls": 19,
+    "conversionMs": 1.696,
+    "detail": {
+      "convertUpload": {
+        "calls": 19,
+        "ms": 1.696,
+        "maxMs": 0.294,
+        "p95Ms": 0.294,
+        "byFormat": {
+          "L8": {
+            "calls": 19,
+            "bytes": 77824
+          }
+        }
+      }
+    }
+  },
+  "afterFirst": {
+    "intervals": 43,
+    "elapsedMs": 3141.637,
+    "uploads": 0,
+    "uploadedBytes": 0,
+    "surfaceCalls": 0,
+    "conversionCalls": 0,
+    "conversionMs": 0,
+    "detail": {}
+  },
+  "activeIntervals": [
+    {
+      "index": 1,
+      "intervals": 1,
+      "elapsedMs": 893.303,
+      "uploads": 19,
+      "uploadedBytes": 77824,
+      "surfaceCalls": 0,
+      "conversionCalls": 19,
+      "conversionMs": 1.696,
+      "detail": {
+        "convertUpload": {
+          "calls": 19,
+          "ms": 1.696,
+          "maxMs": 0.294,
+          "p95Ms": 0.294,
+          "byFormat": {
+            "L8": {
+              "calls": 19,
+              "bytes": 77824
+            }
+          }
+        }
+      }
+    }
+  ]
+}
