@@ -104,7 +104,8 @@ def check_soak(data,rss,seconds):
                 'invalid soak image pair')
 
 
-def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False):
+def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False):
+    require(not profile_threads or soak,'thread timing requires outdoor soak')
     require(not (balanced_io3 and recovery_io3),'conflicting page worker profiles')
     pace='balanced-recovery' if recovery_io3 else 'balanced' if balanced_io3 else None
     require(type(soak) is int and 0<=soak<=1800 and not soak%30 and
@@ -123,6 +124,9 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     path=escape_path(image)
     with open_source(image,image=True) as source:
         routes=server_routes(source,path,checkpoint,preview)
+        if profile_threads:
+            from tools.perf.soak_threads import instrument
+            instrument(routes)
         if pace:
             pace_routes(routes,pace)
             io_routes(routes,True,3)
@@ -174,6 +178,9 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     require(digest(wasm)==sha,'build changed during capture')
     if soak:
         check_soak(data,rss,soak)
+        if profile_threads:
+            from tools.perf.soak_threads import validate
+            validate(data['soak'])
     if returns:
         samples=data['leg']['crossing']['samples']
         require(set(rss)=={row['n'] for row in samples},'missing Chrome memory samples')
@@ -360,6 +367,7 @@ if __name__=='__main__':
     group=parser.add_mutually_exclusive_group()
     group.add_argument('--recovery-io3',action='store_true',help='test balanced page recovery after idle periods')
     group.add_argument('--balanced-io3',action='store_true',help='test paced three-page worker reads')
+    parser.add_argument('--profile-threads',action='store_true',help='split soak time by selected guest thread and awaits')
     parser.add_argument('--soak-seconds',type=int,default=0,help='outdoor endurance after Continue, 30 to 1800 seconds in 30 second increments')
     parser.add_argument('--sewer-returns',type=int,choices=range(1,11),default=0,help='restart and repeat the sewer entry and exit')
     parser.add_argument('--cross-water',action='store_true',help='restart and continue across the water toward Vilverin')
@@ -369,11 +377,13 @@ if __name__=='__main__':
     args=parser.parse_args()
     args.restart |= args.cross_water or bool(args.sewer_returns or args.soak_seconds)
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds,
-                 dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3)
+                 dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads)
     if args.report:
         name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
         if args.dispatch:
             name=name.replace('-local','-'+(result['exit'] if args.restart else result)['wasmSha256'][:12]+'-local')
+        if args.profile_threads:
+            name=name.replace('-local','-threads-local')
         if args.recovery_io3:
             name=name.replace('-local','-balanced-recovery-io3-local')
         elif args.balanced_io3:

@@ -81,3 +81,26 @@ REOBLIVION_WALK_THREADS="$work/time.json" \
   --output "$work/walk.json" &&
 node tools/perf/walk_threads.mjs "$work/time.json" "$work/walk.json"
 ```
+
+### Chrome 按线程交接计时
+
+[60 秒浏览器记录](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-6b26739e6a78-threads-balanced-recovery-io3-local.json)在 6b26739e、WebGPU 640×480、独立取页 Worker、三页窗口和空闲后加速档上运行。写入室外自动档并重启后，完成短距离移动，随后每隔约 1.5 秒转动视角。从转向开始到结束，按每个 30 秒段的最后一个 Present 截断，各段耗时之和与原始帧时间核对，成功切换次数与调度器累计计数核对。
+
+| 区段 | 总时长 ms | Main ms | FaceGen ms | IOManager ms | 等待 ms | 让出 ms | 采样等待 ms | 切换次数 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0–30 秒 | 30,061.7 | 27,862.1 | 0 | 13.4 | 2,015.0 | 142.0 | 29.2 | 868 |
+| 30–60 秒 | 30,003.1 | 28,519.2 | 0 | 0 | 1,258.9 | 194.0 | 31.0 | 0 |
+
+1,445 个间隔，24.06 FPS，最慢 518.1 ms，全部超过 33.3 ms。期间收到 9,830,400 字节，静音音乐调度无欠载。游戏 Main 线程占 93.87% 墙钟时间，平均每帧 39.02 ms。游戏 IOManager 在全部间隔平均只占 0.0093 ms。某些等待由调度器统一返回，不能把每一次等待都归为网络请求。
+
+即使把除 Main 以外的时间全部扣除，保持 Main 工作不变也仅折合 25.63 FPS。当前应优先缩减 Main 内部的串行开销，尤其是实际游戏计算、宿主回调和绘制提交。仅迁移原版另外两个线程，在这段路线几乎没有提升空间。此结论只适用于本机这一段转向。采集时有其他任务运行，墙钟时间包含系统抢占，不能用来估算单独的 CPU 或 GPU 时间。
+
+[临时路由注入](../tools/perf/soak_threads.py)仅用于验收进程。它按选中的线程 ID 计时，单独扣出调度器显式等待、事件循环让出、测量读回和检查点等待。不会将探针写入试玩服务。按以下命令复现。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --recovery-io3 --profile-threads \
+  --soak-seconds 60 --dispatch build/fps-wide/candidate --report \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
+```
