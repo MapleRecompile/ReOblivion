@@ -23,8 +23,8 @@ function fixture() {
   const w={memory,regs:()=>0,cpu_bytes:()=>424,pc:()=>regs[8],flags:()=>0x202,
     thread_entry:()=>1,thread_prepare:()=>teb(2),thread_retire:()=>1,
     thread_switch(slot){regs[4]=sp(slot+1);return 1;}};
-  let now=0;
-  const locals={teb,attach(){},detach(){}},time={microseconds:()=>now};
+  let now=0,reads=0;
+  const locals={teb,attach(){},detach(){}},time={microseconds:()=>{reads++;return now;}};
   const sem=semaphores(guest,time),critical=criticalSections(guest);
   const threads=threadHandles(w,guest,{threadSlots:2,stackReserve:1<<20},locals,time,sem);
   const q=scheduler(w,guest,locals,threads,critical,time);
@@ -35,7 +35,7 @@ function fixture() {
     return q.after(result.pending?{...result,reason:result.pending,symbol}:{...result,handled:true,symbol});
   };
   const start=()=>call('CreateThread',0,0,0x475d30,0,0,0).eax;
-  return {q,run,call,start,sem,critical,regs,advance:ms=>now+=1000*ms};
+  return {q,run,call,start,sem,critical,regs,reads:()=>reads,advance:ms=>now+=1000*ms};
 }
 
 test('parent waits for worker doing asynchronous IO, then sees its signaled exit handle',async()=>{
@@ -154,4 +154,43 @@ for (const prebound of [false,true]) test(
     assert.equal(complete({handled:true,symbol:'kernel32.dll!'+name}).thread,id);
   }
   run(1);
+});
+
+test('an indefinite wait needs no clock sample but still reacts to semaphore release',()=>{
+  const {q,run,start,call,sem,reads}=fixture();
+  const h=sem.call('CreateSemaphoreA',[0,0,1,0],1).eax;
+  start();
+  run(2);
+  call('WaitForSingleObject',h,0xffffffff);
+  const prior=reads();
+  for (let i=0;i<100;i++) {
+    run(1);
+    q.after({reason:'budget'});
+  }
+  sem.call('ReleaseSemaphore',[h,1,0],1);
+  run(2);
+  assert.equal(reads(),prior);
+  assert.equal(call('WaitForSingleObject',h,0xffffffff).eax,0);
+});
+
+test('two finite waits use one clock sample per scan and still select the first timeout',async()=>{
+  const {q,run,start,call,advance,reads}=fixture();
+  start();
+  run(2);
+  call('Sleep',10);
+  run(1);
+  call('Sleep',1);
+  const prior=reads();
+  const idle=q.before();
+  assert.equal(idle.reason,'io');
+  assert.equal(reads(),prior+1);
+  advance(1);
+  await idle.ready;
+  run(1);
+  assert.equal(reads(),prior+2);
+  assert.equal(call('Sleep',1).eax,0);
+  advance(9);
+  call('Sleep',0);
+  run(2);
+  assert.equal(call('Sleep',10).eax,0);
 });

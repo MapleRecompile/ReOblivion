@@ -52,3 +52,18 @@ node tools/trace.mjs build/post generated/post/initializers/initializers.json --
 ## 当前限制
 
 仅支持已静态验证的起始地址、默认安全属性、1 MiB 以内申请、普通或挂起创建和一个虚拟处理器。未模拟 Windows 抢占时序、多核亲和性、线程强制终止、完整的句柄复制或所有等待对象。优先级只影响协作轮转预算。宿主停点和调用统计按调度策略复现，不应把切换次数作为游戏逻辑必须满足的常数。
+
+## 仅在有超时时采样时钟
+
+调度器扫描时只在首次遇到未挂起且有有限截止时刻的任务时读一次单调时钟。挂起、异步 I/O、无限等待和临界区争用不需要时钟。每次仍检查句柄和锁，信号量释放及 I/O 完成仍可唤醒等待者。多个超时共享一次读数，全部阻塞时仍按最近截止时刻设置定时器。调度量、优先级和客体可见的计时导入保持原样。
+
+`tests/host/scheduler.test.mjs` 覆盖 100 次无超时扫描、信号量唤醒和两个不同截止时刻的睡眠任务。实际 Wasm `be6dc3f5` 的 `tests/perf/scene_poll.mjs` 核对完整事件与简化事件的寄存器、停点及调度顺序。
+
+用 `tools/perf/scalar_turns.mjs` 在同机对比基线 `3ebbe30` 与当前调度器。每项 10 个独立进程交替正反顺序，每组 48,000 次原版导入，另一个客体任务挂起。下表为各进程内配对 CPU 耗时比的中位数和更快次数。两个负载按室外记录的八个符号频率构造，只有调用混合比例来自回放。
+
+| 事件 | 稳态混合 | 首间隔混合 |
+|---|---:|---:|
+| poll | 0.9609，10/10 | 0.9654，9/10 |
+| step | 0.9745，8/10 | 0.9913，5/10 |
+
+复测时复制同一份 `web`、`third_party/RecompCore/web` 到临时目录，仅用 `git show 3ebbe30:web/host/scheduler.mjs` 替换其中的调度器。使用 `node tools/perf/scalar_turns.mjs "$tmp" . build/fps-wide/candidate --walk-mix`，每隔一轮加 `--reverse`。完整事件加 `--step`。微测受 JIT 和并发负载影响，没有将这些百分比换算成整帧 FPS。

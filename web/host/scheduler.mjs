@@ -51,9 +51,10 @@ export function scheduler(w,guest,locals,threads,critical,time) {
   function before() {
     if (!current.wait && !current.suspended &&
         (tasks.size===1 || turns<Math.max(4,32+2*current.priority))) return;
-    const now=time.microseconds();
-    let next;
+    // Only finite waits need a time sample. Use the same instant for all deadlines in this scan.
+    let now,next;
     for (const t of tasks.values()) {
+      if (!t.suspended && t.wait?.deadline<Infinity) now??=time.microseconds();
       if (!runnable(t,now)) continue;
       if (t.id>current.id) { next=t; break; }
       next??=t;
