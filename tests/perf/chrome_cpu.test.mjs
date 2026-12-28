@@ -23,3 +23,14 @@ test('count exclusive game leaves by script, redact URLs and other worker detail
     ['unit','00571000',1,0],['router','run',0,1],['otherWasm','otherWasm',0,1],
     ['js','driver.mjs',0,1],['idle','idle',0,1]]);
 });
+
+test('retain just relative sample times and sanitized leaf labels for frame alignment',()=>{
+  const profile={startTime:123,endTime:2123,nodes:[
+    {id:14,callFrame:{functionName:'zone_00410000(X86*)',url:'wasm://wasm/other',scriptId:'1'}},
+    {id:4,callFrame:{functionName:'not-retained',url:'http://127.0.0.1:4532/private/sub/runtime.mjs',scriptId:'2'}}
+  ],samples:[14,4,14],timeDeltas:[50,70,110]};
+  assert.deepEqual(reduce(profile,true),{elapsedUs:2000,labels:[['zone','00410000'],['js','runtime.mjs']],
+    ticks:[[50,0],[120,1],[230,0]]});
+  assert.throws(()=>reduce({...profile,samples:[14,4,788]},true),/invalid spike/);
+  assert.throws(()=>reduce({...profile,timeDeltas:[]},true),/missing spike/);
+});

@@ -12,10 +12,10 @@ test('ignore launch calls and keep the busiest frame across import symbol and si
   s.commit(3,'b');
   s.commit(4,'a');
   s.commit(3,'a');
-  s.present(2,50,5);
+  s.present(2,50,5,250);
   s.commit(4,'later');
   s.present(3,80,4);
-  assert.deepEqual(s.take(),{total:6,peak:{frame:2,ms:50,draws:5,count:4,dropped:0,
+  assert.deepEqual(s.take(),{total:6,peak:{frame:2,ms:50,draws:5,endMs:250,count:4,dropped:0,
     top:[{site:3,symbol:'a',hits:2},{site:3,symbol:'b',hits:1},{site:4,symbol:'a',hits:1}]}});
   assert.throws(()=>s.take(),/empty/);
   for (let i=0;i<7;i++) s.commit(4,'overflow');

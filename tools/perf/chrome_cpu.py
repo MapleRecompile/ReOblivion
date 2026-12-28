@@ -36,7 +36,7 @@ def run(image,chrome,key,build,interval):
     return summarize(pair,profiles)
 
 
-def capture(chrome,interval,launch):
+def capture(chrome,interval,launch,*,expected=2):
     """Use a private pipe, then discard the temporary launcher and profile log."""
     with TemporaryDirectory() as directory:
         log=Path(directory)/'summary'
@@ -48,7 +48,7 @@ def capture(chrome,interval,launch):
         result=launch(launcher)
         events=[json.loads(line) for line in log.read_text().splitlines()]
     profiles=[e for e in events if e['event']=='result']
-    require(len(profiles)==2 and all(profile['interval']==interval for profile in profiles),
+    require(len(profiles)==expected and all(profile['interval']==interval for profile in profiles),
             'missing CPU sample: '+str([e['event'] for e in events]))
     return result,profiles
 

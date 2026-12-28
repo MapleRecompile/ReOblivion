@@ -3,9 +3,9 @@ import {spawn} from 'node:child_process';
 import {appendFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
-import {summarize} from './walk_cpu.mjs';
+import {leaf,summarize} from './walk_cpu.mjs';
 
-export function reduce(profile) {
+export function reduce(profile,timeline=false) {
   // Streaming compilation changes V8 URLs. Identify the game by its
   // translated block names and scriptId so unrelated Wasm stays separate.
   const frames=profile.nodes.map(n=>n.callFrame);
@@ -19,7 +19,24 @@ export function reduce(profile) {
     } else if (f.url.startsWith('http://127.0.0.1:')) callFrame.url='file:///'+f.url.split('/').at(-1);
     return {id,callFrame};
   });
-  return {...summarize({...profile,nodes}),elapsedUs:profile.endTime-profile.startTime};
+  const elapsedUs=profile.endTime-profile.startTime;
+  if (timeline) {
+    const {samples,timeDeltas}=profile;
+    if (!samples.length || samples.length!==timeDeltas.length) throw Error('missing spike samples');
+    const labels=[],index=new Map();
+    for (const {id,callFrame} of nodes) {
+      const [kind,name]=leaf(callFrame);
+      index.set(id,labels.length);
+      labels.push([kind,name]);
+    }
+    let us=0;
+    const ticks=samples.map((id,i)=>{
+      if (!index.has(id) || !Number.isInteger(timeDeltas[i])) throw Error('invalid spike sample');
+      return [us+=timeDeltas[i],index.get(id)];
+    });
+    return {elapsedUs,labels,ticks};
+  }
+  return {...summarize({...profile,nodes}),elapsedUs};
 }
 
 export function checkArgs(args) {
@@ -59,9 +76,9 @@ async function launch([chrome,log,rate,...args]) {
       save({event:'armed'});
     }
     if (method==='Profiler.consoleProfileStarted') save({event:'started'});
-    if (method==='Profiler.consoleProfileFinished' && params.title==='walk-steady') {
+    if (method==='Profiler.consoleProfileFinished' && ['walk-steady','walk-spike'].includes(params.title)) {
       const {profile}=params;
-      save({event:'result',interval,...reduce(profile)});
+      save({event:'result',interval,...reduce(profile,params.title==='walk-spike')});
     }
   }
   child.stdio[4].setEncoding('utf8').on('data',chunk=>{

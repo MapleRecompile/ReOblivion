@@ -18,14 +18,14 @@ export function importSpikes(capacity=524288) {
       }
       count++;
     },
-    present(frame,ms,draws) {
+    present(frame,ms,draws,endMs) {
       total+=count;
       if (!peak || count>peak.count) {
         const n=Math.min(count,capacity);
         kept.set(sites.subarray(0,n));
         savedCallers.set(callers.subarray(0,n));
         for (let i=0;i<n;i++) names[i]=symbols[i];
-        peak={frame,ms,draws,count,dropped:count-n};
+        peak={frame,ms,draws,endMs,count,dropped:count-n};
       }
       count=0;
     },

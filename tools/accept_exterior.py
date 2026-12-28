@@ -273,7 +273,7 @@ def import_spike_routes(routes):
         ('binding.counter.count++;','binding.counter.count++; spikes.commit(site,symbol,next);')])
     patch('/tests/host/exterior_soak.mjs',[
         ('await checkpoint(sample());','await checkpoint(sample()); spikes.start();'),
-        ('pages?.record(frame,','spikes.present(frame,at-previous,programs); pages?.record(frame,'),
+        ('pages?.record(frame,','spikes.present(frame,at-previous,programs,at-start); pages?.record(frame,'),
         ('...sample(),timing,images:rows','...sample(),imports:spikes.take(),timing,images:rows')])
 
 
