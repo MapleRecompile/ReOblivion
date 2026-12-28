@@ -40,11 +40,11 @@ export function lootChest(rt,n,state,record,walk) {
     walk(false);
     if (!log.closed || open || !menus.includes(1004) || menus.some(i=>[1001,1007,1009,1011].includes(i))) return;
     if ([2105,2150,2250].includes(n)) {
-      if (n===2105) {
+      if (!log.samples && n===2105) {
         record.save={down:n,samples:[]};
         send({type:'keydown',code:'F5'});
       }
-      record.save?.samples.push({...dungeonState(rt,n,state,true),chest:chestState(rt)});
+      (log.samples??record.save?.samples)?.push({...dungeonState(rt,n,state,true),chest:chestState(rt)});
     }
     return;
   }

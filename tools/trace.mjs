@@ -152,7 +152,10 @@ if (fromHall && (!restoreDungeon || process.argv.includes('--magic-walk'))) thro
 const sneakPath=process.argv.includes('--sneak-walk')?JSON.parse(process.env.REOBLIVION_SNEAK_PATH):null;
 const sneak=sneakPath?(await import('./sneak_input.mjs')).sneakWalk(sneakPath.slice(0,10)):null;
 const saveChest=process.argv.includes('--save-chest');
-const pushLogs=saveChest || process.argv.includes('--push-logs');
+const liveChest=process.argv.includes('--loot-chest');
+const lootChest=saveChest || liveChest;
+if (saveChest && continuous || liveChest && !continuous) throw Error('use --loot-chest for live runs, --save-chest for restored runs');
+const pushLogs=lootChest || process.argv.includes('--push-logs');
 const saveSubterrane=process.argv.includes('--save-subterrane');
 const leaveCamp=saveSubterrane || process.argv.includes('--enter-subterrane');
 const camp=leaveCamp || process.argv.includes('--camp-walk')?
@@ -203,9 +206,10 @@ const sanctum=enterSanctum || process.argv.includes('--sanctum-walk')?
 if (sanctum && !fromSign) throw Error('Sanctum approach requires birthsign checkpoint');
 if (sanctum) build.sanctum=sanctum.record;
 const detour=pushLogs || process.argv.includes('--fire-walk')?
-  (await import('./fire_input.mjs')).fireWalk(JSON.parse(process.env.REOBLIVION_FIRE_PATH),pushLogs,saveChest):null;
+  (await import('./fire_input.mjs')).fireWalk(JSON.parse(process.env.REOBLIVION_FIRE_PATH),pushLogs,saveChest,lootChest):null;
 if (fromChest && (detour || process.argv.includes('--from-tripwire'))) throw Error('conflicting chest checkpoint');
-if (detour && !fromTripwire) throw Error('fire walk requires --from-tripwire');
+if (detour && !fromTripwire && !(continuous && process.argv.includes('--tripwire-walk')))
+  throw Error('fire walk requires a restored or live tripwire crossing');
 if (detour) build.fire=detour.record;
 const saveTripwire=process.argv.includes('--save-tripwire');
 if (saveTripwire || process.argv.includes('--tripwire-walk')) {
@@ -265,7 +269,8 @@ if (dungeon) {
   build.dungeon=breach.dungeon.record;
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
-const gate=continuous?(await import('./continuous_input.mjs')).continuousGear({dialogue,walk,breach,magic,cavern,sneak,
+const gate=continuous?(await import('./continuous_input.mjs')).continuousGear({dialogue,walk,breach,magic,cavern,sneak,detour,
+  trapState:detour?(await import('./tripwire_input.mjs')).trapState:undefined,
   progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
@@ -745,7 +750,8 @@ if (forms) {
     const loading=changes.find(r=>r.n>down && r.menus.includes(1007));
     const hud=changes.find(r=>r.n>loading?.n && r.id===0x380bd && r.menus.includes(1004) &&
       !r.menus.some(i=>[1001,1007,1008,1009,1011].includes(i)));
-    const following=build.continuous?.sneakAt===undefined?0:(sneak.tripwire?.duration??sneak.duration)+1;
+    const following=build.continuous?.sneakAt===undefined?0:
+      (sneak.tripwire?.duration??sneak.duration)+1+(detour?detour.duration+1:0);
     const offset=build.pageReuse.firstUse.intervals.length-cavern.duration-following;
     if (hud) cavern.record.doorRanges=pages.firstRanges(offset+down,offset+hud.n);
   }

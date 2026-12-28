@@ -3,12 +3,13 @@ import {scriptState} from './tripwire_input.mjs';
 import {lootChest} from './chest_input.mjs';
 import {activationTarget} from './inventory_input.mjs';
 
-export function fireWalk(path,push=false,save=false) {
+export function fireWalk(path,push=false,save=false,loot=save) {
+  if (loot && !push || save && !loot) throw Error('chest requires the log descent');
   if (path.length!==(push?15:7) || path[0][0]!==11 || path[6][0]!==65 ||
       (push && (path[8][0]!==69 || path.at(-1)[0]!==79)) ||
       !path.every(row=>row.length===4 && row.every(Number.isFinite))) throw Error('invalid fire path');
-  const record={trail:[],keys:[],reached:[],polls:0},duration=save?2250:push?2100:1050;
-  if (save) record.chest={aim:[],changes:[],space:[]};
+  const record={trail:[],keys:[],reached:[],polls:0},duration=loot?2250:push?2100:1050;
+  if (loot) record.chest={aim:[],changes:[],space:[],...(!save?{samples:[]}:{})};
   const log=push?record.logs={changes:[],space:[],aim:[],positions:[]}:null;
   let last;
   let walking=false;
@@ -45,7 +46,7 @@ export function fireWalk(path,push=false,save=false) {
         rt.receiveInput({type:'keyup',code:'Space'});
       }
     }
-    if (save && record.reached.at(-1)?.node===79 && !dead && id===0x380bd)
+    if (loot && record.reached.at(-1)?.node===79 && !dead && id===0x380bd)
       return lootChest(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main},record,walk);
     if (!hud || dead || id!==0x380bd || n>=duration-50) return walk(false);
     if (n%3) return;

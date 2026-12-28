@@ -128,8 +128,9 @@ test('a live dungeon uses local sample zero without a save or Continue',async()=
 test('the same guest hands off hall, cavern and patrol on consecutive presents with independent sound clocks',()=>{
   const seen=[],completed=[],sounds=[],guest={};
   const route=(_,o)=>{
-    const name=o.sneak?'sneak':o.cavern?'cavern':o.magic?'magic':o.breach?'wall':o.walk?'pit':'prison';
-    if (o.cavern || o.sneak) assert.equal(o.liveCell,true);
+    const name=o.detour?'fire':o.sneak?'sneak':o.cavern?'cavern':o.magic?'magic':o.breach?'wall':o.walk?'pit':'prison';
+    if (o.detour) assert.ok(o.fromCavern && o.fromTripwire && o.trapState);
+    if (o.cavern || o.sneak || o.detour) assert.equal(o.liveCell,true);
     if (o.cavern) assert.equal(o.fromHall,true);
     if (o.sneak) assert.equal(o.fromCavern,true);
     let end=name==='wall'?30:name==='pit'?99:1;
@@ -157,6 +158,19 @@ test('the same guest hands off hall, cavern and patrol on consecutive presents w
   assert.deepEqual(completed,['prison','pit','wall','magic','cavern','sneak']);
   assert.throws(()=>continuousGear({...options,cavern:null},route),/missing live cavern/);
   assert.throws(()=>continuousGear({...options,magic:{}},route),/lower hall/);
+  assert.throws(()=>continuousGear({...options,detour:{}},route),/missing live tripwire/);
+  const last={playerState:0,scripts:[1,1,[3,5],[3,5],[3,5]]};
+  const live={...options,trapState:()=>{},detour:{},sneak:{tripwire:{record:{changes:[last],reached:[{node:11}]}}}};
+  const fire=continuousGear(live,route);
+  for (let n=0;n<=fire.end;n++) fire.present(guest,n,{});
+  fire.soundProfile.onNaturalEnd(43);
+  assert.equal(fire.record.fireAt,41);
+  assert.equal(fire.summary().fire.name,'fire');
+  assert.deepEqual(sounds.at(-1),['fire',43]);
+  assert.deepEqual(seen.slice(-3),[['sneak',1],['fire',0],['fire',1]]);
+  last.scripts[2]=[2,5];
+  const early=continuousGear(live,route);
+  assert.throws(()=>{for(let n=0;n<=41;n++) early.present(guest,n,{});},/incomplete live tripwire/);
   options.cavern.record.trail[0].back=0;
   const incomplete=continuousGear(options,route);
   assert.throws(()=>{for(let n=0;n<=40;n++) incomplete.present(guest,n,{});},/incomplete cavern entry/);
@@ -168,7 +182,8 @@ test('live cells use distinct initial quest stages and cannot send F5 or report 
   assert.throws(()=>make({fromHall:true}),/live cell/);
   assert.throws(()=>make({fromCavern:true}),/live cell/);
   for(const [options,mq] of [[{fromHall:true,cavern:{duration:4500,record:{}}},52],
-      [{fromHall:true,cavern:{duration:4500,record:{}}},72],[{fromCavern:true,sneak:{duration:1100}},76]]) {
+      [{fromHall:true,cavern:{duration:4500,record:{}}},72],[{fromCavern:true,sneak:{duration:1100}},76],
+      [{fromCavern:true,fromTripwire:true,detour:{duration:2250,record:{}}},82]]) {
     const cp=make(options),end=cp.begin(0);
     for(const n of [0,4,6,end]) cp.present({receiveInput:assert.fail},n,{cg:30,mq,menus:[1004]});
     cp.summary(end);
@@ -176,4 +191,15 @@ test('live cells use distinct initial quest stages and cannot send F5 or report 
     cp.record.frames[0].mq=10;
     assert.throws(()=>cp.summary(end),/checkpoint/);
   }
+});
+
+test('live chest sampling leaves the quicksave key to the original checkpoint route',async()=>{
+  const {fireWalk}=await import('../../tools/fire_input.mjs');
+  const path=[11,225,226,59,227,62,65,68,69,70,71,72,73,74,79].map(id=>[id,0,0,0]);
+  const live=fireWalk(path,true,false,true);
+  assert.equal(live.duration,2250);
+  assert.deepEqual(live.record.chest.samples,[]);
+  assert.equal(fireWalk(path,true,true).record.chest.samples,undefined);
+  assert.equal(fireWalk(path,true).duration,2100);
+  assert.throws(()=>fireWalk(path,false,false,true),/log descent/);
 });

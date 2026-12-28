@@ -2,12 +2,13 @@ import {gateRoute} from './gate_input.mjs';
 
 // Change the input driver's clock only. All legs share the game, devices,
 // resident cells, sound buffers, saves and scheduler, including across doors.
-export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak},route=gateRoute) {
+export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak,detour,trapState},route=gateRoute) {
   if (!dialogue || !walk?.gear) throw Error('expected dialogue and pit equipment');
   const reply=breach?.dungeon?.record.tutorial;
   if (magic && !reply) throw Error('missing live dungeon tutorial');
   if (cavern && !magic?.zombie?.record.hall) throw Error('missing live lower hall');
   if (sneak && !cavern) throw Error('missing live cavern entry');
+  if (detour && (!sneak?.tripwire || !trapState)) throw Error('missing live tripwire');
   const legs=[],record={},completed={};
   function add(name,options,ready) {
     const driver=route(undefined,{passage:true,progress,...options});
@@ -32,7 +33,14 @@ export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak
     if (!cavern.record.up || last?.id!==0x380bd || last.back!==0x2485c)
       throw Error('incomplete cavern entry');
   });
-  if (sneak) add('sneak',{restoreDungeon:true,fromCavern:true,liveCell:true,sneak});
+  if (sneak) add('sneak',{restoreDungeon:true,fromCavern:true,liveCell:true,sneak},()=>{
+    const trip=sneak.tripwire.record;
+    const last=trip.changes.at(-1);
+    if (last?.playerState!==0 || last.scripts?.length!==5 || trip.reached.at(-1)?.node!==11 ||
+        !last.scripts.slice(2).every(([stage,damage])=>stage===3 && damage===5))
+      throw Error('incomplete live tripwire crossing');
+  });
+  if (detour) add('fire',{restoreDungeon:true,fromCavern:true,fromTripwire:true,liveCell:true,detour,trapState});
   let index=0,origin=0,active=legs[0].driver;
   function present(rt,n,state) {
     if (index+1<legs.length && n===origin+active.end+1) {
