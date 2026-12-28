@@ -16,6 +16,12 @@ async function digest(value) {
   return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 }
 
+// Rebuild a source profile identity from verified layers when only its save
+// namespace differs. Never substitute package digests from backup JSON.
+export function profileFingerprint(config,packages,ordered) {
+  return digest([config,packages.map(p=>[p.id,p.digest]),ordered]);
+}
+
 // File content hashes come from the trusted installation manifest or the
 // verified File layer. Bound serialization to groups of 128 metadata rows.
 async function fileDigest(files) {
@@ -91,7 +97,7 @@ export async function resolveModProfile({base,installed,profile,generation}) {
   }
   const config=freeze({schema,gameProfile,id,saveNamespace,archivePolicy,allowNativePlugins,
     packagesLowToHigh:freeze(packages.slice(1).map(p=>p.id)),pluginsEarlyToLate:request});
-  const fingerprint=await digest([config,packages.map(p=>[p.id,p.digest]),ordered]);
+  const fingerprint=await profileFingerprint(config,packages,ordered);
   const lock=freeze({config,packages:freeze(packages),ordered,conflicts,fingerprint});
   const saveKey='m0:'+saveNamespace+':'+fingerprint;
   const saveContext=JSON.stringify([gameProfile,id,saveNamespace,fingerprint]);

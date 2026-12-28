@@ -74,3 +74,5 @@
 }
 
 .mod-manager .mod-backups {margin-top:12px;font-size:13px}
+.mod-manager .mod-backups :is(.mod-identity,.mod-tools,#mod-backup-check) {margin-top:10px}
+.mod-manager #mod-backup-files {max-width:100%}

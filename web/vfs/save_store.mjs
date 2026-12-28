@@ -100,5 +100,5 @@ export async function openSaveStore(key,context,storage=globalThis.indexedDB) {
   } catch (error) {db.close();throw error;}
 }
 
-// Read-only exports must use the same record and context checks as restore.
-export {verify as verifySaveRecord};
+// Backup and recovery use the same checksums and record checks as the game.
+export {verify as verifySaveRecord,checksum as saveChecksum,hash as saveHash};

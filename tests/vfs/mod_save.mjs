@@ -6,6 +6,9 @@ import {restoreSaves} from '../../web/vfs/save_store.mjs';
 import {saveDir} from '../../web/vfs/profile.mjs';
 import {listSaveExports,readSaveExport} from '../../web/vfs/save_export.mjs';
 import {prepareBackup} from '../../web/mods/backups.mjs';
+import {inspectBackup} from '../../web/mods/restore.mjs';
+import {profileFingerprint} from '../../web/vfs/mod_profile.mjs';
+import {planInsert,saveCapacity} from '../../web/vfs/save_insert.mjs';
 
 const master='Oblivion.esm',width=256,height=192;
 function fixture(names,location='Testing',player='A') {
@@ -60,10 +63,14 @@ test('added or missing plugins do not imply relative order changed',()=>{
   assert.equal(compareSavePlugins(names,[master,'C.esp','B.esp']).reordered,true);
 });
 
-const fingerprint='a'.repeat(64),gameProfile='tes4-1.0.228-cb6aa2fb';
-const preview={saveKey:'m0:unit:'+fingerprint,saveContext:JSON.stringify([gameProfile,'unit','unit',fingerprint]),
-  lock:{fingerprint,config:{gameProfile,id:'unit',saveNamespace:'unit'},
-    ordered:[{name:master,sha256:'b'.repeat(64),masters:[]}],packages:[{id:'base',digest:'c'.repeat(64)}]}};
+async function destination(id='unit') {
+  const gameProfile='tes4-1.0.228-cb6aa2fb',config={gameProfile,id,saveNamespace:id};
+  const ordered=[{name:master,sha256:'b'.repeat(64),masters:[]}],packages=[{id:'base',digest:'c'.repeat(64)}];
+  const fingerprint=await profileFingerprint(config,packages,ordered);
+  return {saveKey:'m0:'+id+':'+fingerprint,saveContext:JSON.stringify([gameProfile,id,id,fingerprint]),
+    lock:{fingerprint,config,ordered,packages}};
+}
+const preview=await destination(),{fingerprint}=preview.lock;
 const name='ReOblivion-saves-'+preview.saveKey;
 const path=saveDir+'\\QuickSave.ess';
 async function journalFixture() {
@@ -167,4 +174,57 @@ test('missing, deleted and unsupported databases never initialize a slot store',
   }};
   await assert.rejects(listSaveExports(preview,deleted),/aborted/);
   assert.equal(aborted,1);
+});
+
+async function exportedPair() {
+  const {storage,next,journal}=await journalFixture();
+  const [entry]=await listSaveExports(preview,storage);
+  const {stem,bytes,sidecar}=await prepareBackup(preview,entry,storage);
+  const files=(changes={},data=bytes)=>[new File([data],stem+'.ess'),
+    new File([JSON.stringify({...sidecar,...changes})],stem+'.json')];
+  return {storage,next,journal,sidecar,files};
+}
+const empty={databases:async()=>[],open(){assert.fail('unexpected write');}};
+
+test('restore accepts only the intact export pair and matching package and plugin lock',async()=>{
+  const {files,next,sidecar}=await exportedPair();
+  const target=await destination('new');
+  const check=(pair,profile=target)=>inspectBackup(profile,pair,'',empty);
+  const ok=await check(files().reverse());
+  assert.deepEqual([ok.source,ok.destination,ok.leaf,ok.revision],['unit','new','QuickSave.ess',2]);
+  assert.equal((await check(files({backupLeaf:undefined}))).leaf,ok.leaf);
+  await assert.rejects(ok.commit(),/确认/);
+  await assert.rejects(ok.commit({confirmed:'yes'}),/确认/);
+  await assert.rejects(check(files().slice(0,1)),/同时/);
+  await assert.rejects(check([files()[0],new File(['{'],'a.json')]),/JSON/);
+  await assert.rejects(check([new File([next],'renamed.ess'),files()[1]]),/原名/);
+  const changes=[{schema:'other'},{file:'other.ess'},{leaf:'Other.ess'},{leaf:'../QuickSave.ess'},
+    {backupLeaf:'other.bak'},{revision:3},{modifiedMs:0},{size:0},{sha256:'0'.repeat(64)},
+    {fingerprint:'0'.repeat(64)},{savePlugins:[master,'missing.esp']},
+    {plugins:[{...sidecar.plugins[0],masters:['other.esm']}]},
+    {plugins:[{...sidecar.plugins[0],sha256:'0'.repeat(64)}]},
+    {packages:[]},{profile:{...sidecar.profile,gameProfile:'different'}}];
+  for (const change of changes) await assert.rejects(check(files(change)));
+  await assert.rejects(check(files(),{...target,lock:{...target.lock,fingerprint}}),/指纹/);
+  await assert.rejects(check(files(),{...target,saveKey:preview.saveKey}),/配置/);
+  next[120]^=1;
+  await assert.rejects(check(files({},next)),/摘要/);
+  const pair=files(),plan=await check(pair);
+  pair[0].arrayBuffer=async()=>Uint8Array.from(next).buffer;
+  await assert.rejects(plan.commit({confirmed:true}),/变化/);
+  await assert.rejects(plan.commit({confirmed:true}),/确认/);
+});
+
+test('restore rejects occupied slots, unsafe aliases, broken journals and aggregate volume overflow',async()=>{
+  const {files,storage,sidecar,journal}=await exportedPair();
+  const plan=alias=>inspectBackup(preview,files(),alias,storage);
+  for (const alias of ['','quicksave','QUICKSAVE']) await assert.rejects(plan(alias),/已存在/);
+  for (const alias of [' ','../slot','slot.ess','CON','LPT1','X ','x'.repeat(49)]) await assert.rejects(plan(alias));
+  assert.equal((await plan('Recovered 2')).leaf,'Recovered 2.ess');
+  const large={...sidecar,leaf:'Large.ess',size:saveCapacity-sidecar.size};
+  await assert.rejects(planInsert(preview,large,storage),/64 MiB/);
+  assert.equal(typeof await planInsert(preview,{...large,size:large.size-sidecar.size},storage),'function');
+  journal.rows[0].latest.bytes[52]^=1;
+  await assert.rejects(plan('New'),/损坏/);
+  assert.equal(storage.opened,storage.closed);
 });

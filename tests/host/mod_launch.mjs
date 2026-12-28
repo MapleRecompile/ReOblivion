@@ -27,7 +27,7 @@ function directory(lastModified) {
   });
 }
 
-// A synthetic 0.125 header and name table only. Never put it in a save slot.
+// Synthetic 0.125 header and name table. Never launch the game in the test namespaces.
 function save(names) {
   const bytes=new Uint8Array(1024);
   const put=(i,n)=>new DataView(bytes.buffer).setUint32(i,n,true);
@@ -137,8 +137,7 @@ async function checkBackups(id,initial) {
   const second=first.slice();
   first[38]=1;
   second[38]=2;
-  // The only writes are synthetic fixtures in the disposable, random test
-  // namespace. The management page must never create or repair a slot.
+  // Only write synthetic fixtures in the disposable random test namespaces.
   const db=await openSaveStore(key,context);
   try {
     if (db.revisions().length) throw Error('unexpected existing fixture');
@@ -169,6 +168,7 @@ async function checkBackups(id,initial) {
   }
   const latest=await download('latest','ess'),previous=await download('previous','ess');
   const meta=await download('latest','json'),side=JSON.parse(new TextDecoder().decode(meta.data));
+  const olderMeta=await download('previous','json');
   const same=(a,b)=>a?.length===b.length && a.every((v,i)=>v===b[i]);
   if (!same(latest.data,second) || !same(previous.data,first) || latest.filename===previous.filename ||
       !previous.filename.endsWith('.ess') || !latest.filename.endsWith('.ess') ||
@@ -176,14 +176,62 @@ async function checkBackups(id,initial) {
       side.revision!==2 || side.size!==second.length || side.savePlugins.join()!=='Oblivion.esm,Second.esp,Sample.esp' ||
       side.sha256!==new Uint8Array(await crypto.subtle.digest('SHA-256',second)).toHex())
     throw Error('save bytes or sidecar mismatch');
+  async function prepare(ess,json,alias='',error) {
+    $('.mod-backups details').open=true;
+    const slot=$('#mod-backup-slot');
+    slot.value=alias;
+    slot.dispatchEvent(new Event('input',{bubbles:true}));
+    select($('#mod-backup-files'),new File([ess.data],ess.filename),new File([json.data],json.filename));
+    if ($('#mod-backup-confirm')) throw Error('stale confirmation');
+    $('#mod-backup-check').click();
+    await until(()=>$('#mod-backup-confirm') || $('.mod-backups .mod-warning'),'inspect backup');
+    const warning=$('.mod-backups .mod-warning');
+    if (error) {
+      if (!warning?.textContent.includes(error) || $('#mod-backup-restore')) throw Error('unexpected backup approval');
+    } else if (warning || !$('#mod-backup-restore').disabled) throw Error(warning?.textContent??'missing confirmation gate');
+  }
+  async function commit(leaf) {
+    $('#mod-backup-confirm').click();
+    $('#mod-backup-restore').click();
+    await until(()=>!$('#mod-backups').matches(':disabled') && !$('#mod-backup-confirm'),'insert backup');
+    const status=$('.mod-backups [role="status"]');
+    if (leaf?status.dataset.restored!==leaf:!status.textContent.includes('已变化'))
+      throw Error('unexpected insert result '+status.textContent);
+  }
+  await prepare(latest,meta,'','已存在');
   const check=await openSaveStore(key,context);
   try {
     if (check.revisions().join()!=='2' || !same(check.saves.read(path),second) || !same(check.saves.read(backup),first))
       throw Error('backup inspection changed the source');
   } finally {check.close();}
-  if (await inspect('lab')!==initial || (await stores()).length!==1 || $('#mod-launch').disabled)
+  const target='restore-'+id.slice(7),targetFingerprint=await inspect(target);
+  const targetKey='m0:'+target+':'+targetFingerprint;
+  const targetContext=JSON.stringify(['tes4-1.0.228-cb6aa2fb',target,target,targetFingerprint]);
+  await prepare(latest,meta);
+  if ((await stores()).length!==1) throw Error('inspection created a target store');
+  await commit('QuickSave.ess');
+  await prepare(previous,olderMeta,'Recovered');
+  await commit('Recovered.ess');
+  await prepare(latest,meta,'Race');
+  // Simulate a second tab winning the race after the preview.
+  const racePath=saveDir+'\\Race.ess',other=await openSaveStore(targetKey,targetContext);
+  try {
+    const writer=other.saves.create(racePath);
+    if (!writer.write(0,first)) throw Error('concurrent save fixture failed');
+    await writer.prepare();
+    writer.close();
+  } finally {other.close();}
+  await commit(null);
+  const reopened=await openSaveStore(targetKey,targetContext);
+  try {
+    if (reopened.revisions().join()!=='1,1,1' || reopened.saves.stat(backup) ||
+        !same(reopened.saves.read(path),second) || !same(reopened.saves.read(saveDir+'\\Recovered.ess'),first) ||
+        !same(reopened.saves.read(racePath),first)) throw Error('inserted saves or concurrent winner changed');
+  } finally {reopened.close();}
+  if (await inspect('lab')!==initial || (await stores()).length!==2 || $('#mod-launch').disabled)
     throw Error('backup leaked into game namespace');
-  return {emptyReadOnly:true,latest:true,previous:true,metadata:true,unchanged:true,isolated:true};
+  return {emptyReadOnly:true,latest:true,previous:true,metadata:true,unchanged:true,isolated:true,
+    refusedOccupied:true,restoredNew:true,restoredAlias:true,raceBlocked:true};
 }
 
 try {
@@ -237,7 +285,8 @@ try {
   const label=$('header small'),fingerprint=label.dataset.fingerprint,plugins=label.title.split('\n');
   const stores=(await indexedDB.databases()).filter(d=>d.name.startsWith('ReOblivion-saves-'));
   if (fingerprint!==initial || $('#mod-directory') || !$('#mods').hidden || $('#stage').hidden || !$('canvas').getBoundingClientRect().width ||
-      stores.length!==2 || !stores.some(d=>d.name==='ReOblivion-saves-m0:lab:'+fingerprint) ||
+      stores.length!==3 || !stores.some(d=>d.name==='ReOblivion-saves-m0:lab:'+fingerprint) ||
+      !stores.some(d=>d.name.startsWith('ReOblivion-saves-m0:restore-'+backupTrial.slice(7)+':')) ||
       !stores.some(d=>d.name.startsWith('ReOblivion-saves-m0:'+backupTrial+':')))
     throw Error('missing isolated saves or canvas');
   const paceShown=$('#status').textContent.includes('限速') && $('#status').title.includes('最高 1 秒请求') &&

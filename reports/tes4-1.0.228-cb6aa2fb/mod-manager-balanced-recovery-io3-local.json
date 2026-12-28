@@ -33,7 +33,11 @@
     "previous": true,
     "metadata": true,
     "unchanged": true,
-    "isolated": true
+    "isolated": true,
+    "refusedOccupied": true,
+    "restoredNew": true,
+    "restoredAlias": true,
+    "raceBlocked": true
   },
   "playerVisible": true,
   "restored": true,

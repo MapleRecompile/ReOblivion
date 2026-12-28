@@ -4,7 +4,7 @@ import {verifySaveRecord} from './save_store.mjs';
 // Only a preflighted Mod manager identity may select a database. The ordinary
 // diagnostic game, other origins and keys supplied in external files are out
 // of scope. Neither the restore path nor a writer is opened by this module.
-function identity({saveKey,saveContext,lock}) {
+export function saveDatabaseName({saveKey,saveContext,lock}) {
   const {config:{saveNamespace,id,gameProfile},fingerprint}=lock;
   if (!/^[a-z0-9][a-z0-9_-]{0,47}$/.test(saveNamespace) || id!==saveNamespace ||
       gameProfile!=='tes4-1.0.228-cb6aa2fb' || !/^[a-f0-9]{64}$/.test(fingerprint) ||
@@ -57,12 +57,12 @@ async function verify(row,key,context,part) {
     return;
   if (!await verifySaveRecord(record,key,context,row.revision-Number(part==='previous'))) return;
   const {leaf,revision,modifiedMs,size,sha256,checksum}=record;
-  return Object.freeze({key,part,leaf,revision,modifiedMs,size,sha256,checksum});
+  return Object.freeze({key,part,leaf,revision,modifiedMs,size,sha256,checksum,backupLeaf:backup});
 }
 
 // Fetch one slot at a time. The list retains only metadata, never save bytes.
 export async function listSaveExports(preview,storage=globalThis.indexedDB) {
-  const name=identity(preview);
+  const name=saveDatabaseName(preview);
   return await existing(storage,name,async get=>{
     const entries=[];
     for (const key of await get()) {
@@ -80,7 +80,7 @@ export async function listSaveExports(preview,storage=globalThis.indexedDB) {
 // Re-read the same generation and verify the payload in the export operation.
 // Never silently substitute the latest version or promote an earlier one.
 export async function readSaveExport(preview,entry,storage=globalThis.indexedDB) {
-  const name=identity(preview);
+  const name=saveDatabaseName(preview);
   const {key,part}=entry;
   if (!validKey(key) || entry.invalid) throw Error('无效的存档选择');
   const row=await existing(storage,name,get=>get(key));

@@ -1,5 +1,6 @@
 import {listSaveExports,readSaveExport} from '../vfs/save_export.mjs';
 import {readSavePlugins,compareSavePlugins} from './save.mjs';
+import {inspectBackup} from './restore.mjs';
 
 export async function prepareBackup(preview,entry,storage) {
   const {lock}=preview;
@@ -11,7 +12,7 @@ export async function prepareBackup(preview,entry,storage) {
     throw Error('存档中的插件名或顺序与预检配置不符，已停止导出');
   const stem='ReOblivion-'+lock.config.id+'-r'+revision+'-'+checksum.slice(0,16);
   const sidecar={schema:'reoblivion-ess-export-v1',file:stem+'.ess',leaf,part,revision,modifiedMs,
-    size,sha256,savePlugins:names,profile:lock.config,fingerprint:lock.fingerprint,plugins,
+    size,sha256,backupLeaf:metadata.backupLeaf,savePlugins:names,profile:lock.config,fingerprint:lock.fingerprint,plugins,
     packages:lock.packages.map(({id,digest})=>({id,digest}))};
   return {stem,bytes,sidecar};
 }
@@ -22,18 +23,67 @@ export function attachBackups(result,preview,{controls,element,button,download,s
   status.setAttribute('role','status');
   const show=button('查看存档','只读检查当前配置的本地存档',()=>run(refresh));
   show.id='mod-backups';
-  panel.append(show,status,list);
+  const restore=element('details');
+  restore.innerHTML='<summary>从备份恢复到空槽</summary>'+
+    '<p>请先关闭同配置的游戏。同时选择自己导出的同名 ESS 和校验 JSON。校验无法证明文件来源。</p>'+
+    '<label>备份文件 <input type="file" id="mod-backup-files" accept=".ess,.json" multiple></label>'+
+    '<label class="mod-identity">新槽名 <input id="mod-backup-slot" maxlength="48" autocomplete="off" placeholder="留空沿用原槽名">'+
+    '<small>无需扩展名。仅当槽位不存在时才能恢复。</small></label>';
+  const files=restore.querySelector('#mod-backup-files'),slot=restore.querySelector('#mod-backup-slot');
+  const review=element('div');
+  const check=button('检查备份','核对备份文件、依赖和目标槽位',()=>run(inspect));
+  check.id='mod-backup-check';
+  restore.append(check,review);
+  files.onchange=slot.oninput=()=>{
+    review.replaceChildren();
+    status.textContent='';
+    delete status.dataset.restored;
+  };
+  panel.append(show,list,restore,status);
   result.append(panel);
 
   async function run(work) {
     controls.disabled=true;
+    delete status.dataset.restored;
     status.classList.remove('mod-warning');
     status.textContent='正在核对本机存档…';
     try {await work();}
     catch (e) {
       status.classList.add('mod-warning');
-      status.textContent='未导出 · '+e.message;
+      status.textContent='操作失败 · '+e.message;
     } finally {controls.disabled=false;}
+  }
+  async function inspect() {
+    review.replaceChildren();
+    const plan=await inspectBackup(preview,files.files,slot.value);
+    if (!panel.isConnected) return;
+    status.textContent='文件、插件和配置校验通过。请核对来源和目标。';
+    const generation=plan.part==='latest'?'当前代':'上一代';
+    review.append(element('p',plan.source+' / '+plan.original+' · '+generation+' #'+plan.revision+
+      ' → '+plan.destination+' / '+plan.leaf+' · 新建 #1'),
+      element('small',size(plan.size)+' · SHA-256 '+plan.sha256));
+    const actions=element('div',undefined,'mod-tools');
+    const label=element('label'),confirm=element('input');
+    confirm.id='mod-backup-confirm';
+    confirm.type='checkbox';
+    label.append(confirm,'我确认来源和目标，创建此存档副本');
+    const apply=button('恢复到空槽','仅新增已核对的存档副本',()=>run(async()=>{
+      if (!apply.isConnected || !confirm.checked) throw Error('请重新检查备份并确认');
+      review.replaceChildren();
+      await plan.commit({confirmed:true});
+      files.value=slot.value='';
+      status.dataset.restored=plan.leaf;
+      try {
+        await refresh();
+        status.textContent='已恢复 '+plan.leaf+'，原有存档未变。';
+      } catch {
+        status.textContent='已恢复 '+plan.leaf+'，请重新刷新存档列表。';
+      }
+    }),true);
+    apply.id='mod-backup-restore';
+    confirm.onchange=()=>{apply.disabled=!confirm.checked;};
+    actions.append(label,apply);
+    review.append(actions);
   }
   async function refresh() {
     list.replaceChildren();
