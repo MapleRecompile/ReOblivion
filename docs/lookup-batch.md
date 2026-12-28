@@ -75,3 +75,19 @@ done
 node tools/perf/engine_reuse.mjs "$base" build/fps-vlook/candidate --stream
 .venv/bin/python -m tools.perf.check_compact_sidecar --lookup --build build/fps-vlook/candidate
 ```
+
+### 相同虚调用和标量辅助模块下的增量
+
+[同实例对照](../reports/tes4-1.0.228-cb6aa2fb/lookup-switch-1920x1080-895a29cfee4d-local.json)固定 1080p 室外转镜和 Wasm 辅助模块。A 先尝试两个整段循环，B 只用虚调用保护。每窗去掉前 32 个间隔和末尾不足一组的部分，保留 107 组，每条路径各 428 帧。
+
+| 顺序 | 组均值 A−B 中位 ms | 扣等待及让出后 ms | 均值 A / B ms | P95 A / B ms | P99 A / B ms | A 每帧八轮 / 五轮命中 |
+|---|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | −0.425 | −0.475 | 33.60 / 33.84 | 37.2 / 36.4 | 47.1 / 47.1 | 1,980 / 1,511 |
+| BAABABBA | −0.650 | −0.625 | 33.23 / 33.66 | 35.4 / 36.1 | 44.6 / 42.7 | 1,985 / 1,516 |
+
+两条循环在入选的 856 个 A 帧均命中，B 无增量。绘制次数两窗 A 比 B 分别多 18 和少 9。全部 1,785 个间隔混合测得 29.72 FPS，13 个超过 50 ms，最长 104.8 ms，音乐欠载计数为零。组差中位数在两窗均有改善，但首窗 P95、次窗 P99 变差。整段命中已经覆盖了一部分虚调用，不能与单独测试的收益相加。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.virtual_lookup_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --output build/lookup-switch.json --build build/fps-vctrl/candidate
+```
