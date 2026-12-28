@@ -1,34 +1,17 @@
 // Read-only M1 probe. Never write the supplied installation or any guest
 // state. Use the ordinary menu and audio paths with a simulated display.
-import {createHash} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {probeInputs,hash,layer} from './mod_probe_inputs.mjs';
 import {strict as assert} from 'node:assert';
 import {textureModes,textureExperiment,verifyTextureExperiment} from './mod_texture_probe.mjs';
-import {imageProfile} from './profile_source.mjs';
 import {mockDisplay,localShaders} from './display_fixture.mjs';
 import {unavailableBink} from './bink_fixture.mjs';
 import {activeMenuSnapshot} from './hud_snapshot.mjs';
 import {createRuntime} from '../web/host/runtime.mjs';
 import {auditModResources} from '../web/vfs/mod_resources.mjs';
-import {scanModDirectory,verifyModDirectory} from '../web/vfs/mod_directory.mjs';
 import {fatMillis} from '../web/vfs/search.mjs';
 import {resolveModProfile} from '../web/vfs/mod_profile.mjs';
 
-const input=process.env.REOBLIVION_IMAGE;
-if (!input) throw Error('set REOBLIVION_IMAGE');
-const root=new URL('../',import.meta.url),game='tes4-1.0.228-cb6aa2fb';
-const json=async name=>JSON.parse(await readFile(new URL(name+'.json',root)));
-const imports=await json('profiles/'+game+'/imports'),{layout}=await json('generated/post/initializers/initializers');
-const {files}=await json('profiles/'+game+'/inputs.lock');
-const {mount}=await imageProfile(input);
-const base={files:Object.values(files).filter(f=>f.role==='playerAssets'),async readAt(path,pos,size) {
-  const h=mount.open(path);
-  try {return await mount.readAt(h,pos,size);} finally {mount.close(h);}
-}};
-const hash=data=>createHash('sha256').update(data).digest('hex');
-const raw=await readFile(new URL('build/post/oblivion.wasm',root)),wasmSha256=hash(raw);
-assert.equal(wasmSha256,(await json('build/post/objects')).wasm.sha256);
-const binary=await WebAssembly.compile(raw);
+const {game,mount,base,layout,imports,wasmSha256,binary}=await probeInputs();
 const menu='Data/Menus/Options/Main_Menu.xml',title='Data/Music/Special/tes4title.mp3';
 const archive='Data/Oblivion - Misc.bsa',selection={paths:[menu,title],archives:[archive]};
 const baseMount=mount;
@@ -50,12 +33,6 @@ function variant(width) {
 // Inspect the packet handed to the decoder; never produce audio or save it.
 const silence=new Uint8Array(627*300);
 for (let at=0;at<silence.length;at+=627) silence.set([255,251,178,4],at);
-async function layer(id,path,data,lastModified) {
-  const file=new File([data],path.split('/').at(-1),{lastModified});
-  Object.defineProperty(file,'webkitRelativePath',{value:id+'/'+path});
-  return verifyModDirectory(scanModDirectory(id,[file]),{createHash:()=>createHash('sha256')});
-}
-
 async function run(mode,generation) {
   const installed=[];
   if (mode==='music') installed.push(await layer('silence',title,silence,Date.UTC(2020,0,1)));
