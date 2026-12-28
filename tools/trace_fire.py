@@ -39,9 +39,15 @@ def crossing(leg,path,*,push=False,save=False,loot=False):
         require(chest.get('opened') and chest.get('closed') and chest['opened']<chest['closed'],
                 'missing health chest interface')
     warnings=[]
-    if loot and 'guard' in leg:
+    if loot:
         from tools.trace_camp import tutorials
-        warnings=tutorials(leg['guard'])
+        for section in ('approach','guard'):
+            if section in leg:
+                notices=tutorials(leg[section])
+                if section=='approach':
+                    require(not leg[section]['attacks'] and all(w['closed']<chest['down'] for w in notices),
+                            'unexpected attack or late prompt on chest approach')
+                warnings.extend(notices)
     def visible(row):
         return row['hud'] or loot and chest['opened']<=row['n']<chest['closed'] or any(
             w['opened']<=row['n']<w['closed'] for w in warnings)
@@ -61,7 +67,7 @@ def crossing(leg,path,*,push=False,save=False,loot=False):
                 for s,(node,x,y,z) in zip(steps,path[1:])) and
             all(math.dist(point,(4645,1510,-464))<165 if loot else math.dist(point,path[-1][1:])<80
                 for point in pos[-50:]),'missed fire detour waypoint')
-    return dict(reached=steps,walkPolls=leg['polls'],samples=len(rows),fireActivated=False,logsTriggered=bool(rows[-1]['rolling']),
+    return dict(reached=steps,walkPolls=leg['polls'],samples=len(rows),tutorials=warnings,fireActivated=False,logsTriggered=bool(rows[-1]['rolling']),
                 minimumSampleDistance=round(min(math.dist(p,FIRE[:3]) for p in pos),2),
                 exclusionRadius=FIRE[-1],finalPosition=[round(v,2) for v in pos[-1]])
 

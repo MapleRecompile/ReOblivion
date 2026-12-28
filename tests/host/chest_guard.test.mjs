@@ -21,7 +21,7 @@ function fixture() {
   const state={x:0,y:0,z:0,yaw:0,pitch:0.18,cg:30,mq:82,menus:[1004],main,cursor:[320,298]};
   const input=[],record={},rt={guest,view,receiveInput:e=>input.push(e)};
   const movement=[];
-  return {step:n=>guardChest(rt,n,state,record,[a,b],down=>movement.push(down)),movement,record,state,input,put,coord,guest,a};
+  return {step:(n,approach=false)=>guardChest(rt,n,state,record,[a,b],down=>movement.push(down),approach),movement,record,state,input,put,coord,guest,a};
 }
 
 test('only a nearby living survivor is attacked and the mouse is always released',()=>{
@@ -38,7 +38,7 @@ test('only a nearby living survivor is attacked and the mouse is always released
 });
 
 test('guard dismisses only a newly earned resource tutorial with a verified callback',()=>{
-  for (const variant of ['late','unrelated','callback']) {
+  for (const variant of ['late','approach','unrelated','callback']) {
     const {step,input,record,put,a,guest,state}=fixture();
     put(a+0xb0,2);
     put(0xabee6c,0x8000);
@@ -48,19 +48,24 @@ test('guard dismisses only a newly earned resource tutorial with a verified call
     put(0x8204,0x8100);
     put(0x8220,1011);
     if (variant==='callback') put(0x8228,1234);
-    step(1900);
+    const approach=variant==='approach';
+    step(1900,approach);
     if (variant!=='unrelated') guest[0x7301]=1;
     state.menus=[1004,1011];
-    for (let n=1901;n<1928;n++) step(n);
-    if (variant!=='late') {
+    for (let n=1901;n<1928;n++) step(n,approach);
+    if (!approach && variant!=='late') {
       assert.deepEqual(input,[]);
       continue;
     }
     state.menus=[1004];
     put(0xae29dc,1);
-    step(1928);
+    step(1928,approach);
     assert.deepEqual(input.filter(e=>e.button===0).map(e=>e.type),['mousedown','mouseup']);
-    const [notice]=record.guard.notices;
+    if (approach) {
+      assert.equal(record.guard,undefined);
+      assert.deepEqual(record.approach.attacks,[]);
+    }
+    const [notice]=record[approach?'approach':'guard'].notices;
     assert.equal(notice.stage,72);
     assert.equal(notice.closed,1928);
     assert.ok(notice.payloadMatches);

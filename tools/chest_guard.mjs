@@ -4,11 +4,11 @@ import {healthPrompt} from './health_prompt.mjs';
 // A runner can dodge the logs and reach the player after the menu closes.
 // Defend only against the two observed runners. On the upper shelf
 // approach a ranged survivor, then return to the original chest position.
-export function guardChest(rt,n,state,record,runners,walk) {
+export function guardChest(rt,n,state,record,runners,walk,approach=false) {
   const {x,y,z,menus,main,cursor,yaw,pitch,cg,mq}=state;
   const word=p=>rt.view.getUint32(p,true),player=word(0xad51d4);
-  const guard=record.guard??={attacks:[],changes:[],notices:[]};
-  guard.anchor??={x,y,z};
+  const guard=record[approach?'approach':'guard']??={attacks:[],changes:[],notices:[]};
+  if (!approach) guard.anchor??={x,y,z};
   const send=e=>rt.receiveInput(e);
   let notice=guard.notices.at(-1);
   if (n===guard.attacks.at(-1)?.n+4 || n===notice?.clicks.at(-1)?.[0]+4)
@@ -21,11 +21,12 @@ export function guardChest(rt,n,state,record,runners,walk) {
   if (menus.includes(1011) && (!notice || notice.closed)) {
     walk(false);
     const added=previous?current.stages.filter(i=>!previous.stages.includes(i)):[];
-    if (added.length!==1 || ![72,73,74].includes(added[0])) return;
+    if (added.length!==1 || ![72,73,74].includes(added[0])) return true;
     notice={stage:added[0],clicks:[]};
     guard.notices.push(notice);
   }
-  if (notice && healthPrompt(rt,n,notice,current,{main,cursor,duration:2250,walk,resourceStage:notice.stage})) return;
+  if (notice && healthPrompt(rt,n,notice,current,{main,cursor,duration:2250,walk,resourceStage:notice.stage})) return true;
+  if (approach) return false;
   if (n>=2090 || current.playerState || !menus.includes(1004) ||
       menus.some(id=>[1001,1007,1008,1009,1011].includes(id))) return walk(false);
   if (n%3) return;

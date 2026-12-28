@@ -48,8 +48,12 @@ export function fireWalk(path,push=false,save=false,loot=save) {
         rt.receiveInput({type:'keyup',code:'Space'});
       }
     }
+    const state={x,y,z,yaw,pitch,cg,mq,menus,main,cursor};
+    // A surviving archer can trigger a resource tutorial before reaching
+    // the chest. Verify the new quest stage before sending a menu click.
+    if (loot && !save && log.down && !record.chest.down && !dead && id===0x380bd &&
+        guardChest(rt,n,state,record,runners,walk,true)) return;
     if (loot && record.reached.at(-1)?.node===79 && !dead && id===0x380bd) {
-      const state={x,y,z,yaw,pitch,cg,mq,menus,main,cursor};
       lootChest(rt,n,state,record,walk);
       if (!save && record.chest.closed) guardChest(rt,n,state,record,runners,walk);
       return;
