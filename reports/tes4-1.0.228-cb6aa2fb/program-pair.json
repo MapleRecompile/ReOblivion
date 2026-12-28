@@ -61,7 +61,7 @@
   },
   "sources": {
     "tests/host/program_pair.mjs": "7a6474f4b2d23605ce59078cc4760ce5a14e7c7382371a3d743583f81aad88ed",
-    "web/gpu/programmable.mjs": "4b7fe87628fd10eccb9a590ecc058fb1a81b108e79e62eb7539681632e01fce0",
+    "web/gpu/programmable.mjs": "bf53c8cd8b5138e5d2c6a0fc6b2bc93d7c8402a95435f28bc2848daf258b23f0",
     "web/gpu/shaders.mjs": "cc06a334a2131775373e8ce29c68cdff762155c8526a9626096e7a5adad975e0"
   },
   "splitCenter": "ffff0000",
