@@ -2,11 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {pitLoot} from '../../tools/pit_loot.mjs';
 
-function fixture() {
+function fixture(extraFrames=0) {
   const guest=new Uint8Array(0xb00000),view=new DataView(guest.buffer);
   const put=(p,v)=>view.setUint32(p,v,true);
   const coord=(p,v)=>view.setFloat32(p,v,true);
-  const events=[],loot=pitLoot(),combat={closed:10};
+  const events=[],loot=pitLoot(extraFrames),combat={closed:10};
   const rt={guest,view,receiveInput:e=>events.push(e)};
   const state={main:0x1000,cg:29,mq:28,menus:[1004],cursor:[320,240],x:0,y:0,pitch:0,yaw:0};
   const actors=[0x2000,0x2400,0x2800],player=0x3000;
@@ -179,4 +179,40 @@ test('normal approach retains the range gate and activates the captain without a
   assert.equal(record.recovery,undefined);
   assert.deepEqual(events.filter(e=>e.code).map(e=>[e.type,e.code]),[
     ['keydown','KeyW'],['keyup','KeyW'],['keydown','Space'],['keyup','Space']]);
+});
+
+test('missed live Space reacquires only the exact captain after a full idle HUD interval',()=>{
+  const {state,put,run,record,events}=fixture(4150);
+  run(16,42);
+  state.menus=[1004];
+  put(0x9008,1);
+  put(0x90c8,0x2800);
+  run(43,72);
+  assert.equal(record.activate,43);
+  put(0x90c8,0x2000);
+  run(73,78);
+  assert.deepEqual(record.missed,[43]);
+  assert.equal(record.activate,undefined);
+  put(0x90c8,0x2800);
+  run(79,200);
+  assert.deepEqual(record.missed,[43,79,109]);
+  assert.equal(record.activate,139);
+  assert.deepEqual(events.filter(e=>e.code==='Space').map(e=>e.type),
+    Array(4).fill(['keydown','keyup']).flat());
+});
+
+test('a container observed in any frame prevents all later activation retries',()=>{
+  const {state,put,run,record,events}=fixture(4150);
+  run(16,42);
+  state.menus=[1004];
+  put(0x9008,1);
+  put(0x90c8,0x2800);
+  run(43,50);
+  state.menus=[1004,1008];
+  run(51,53);
+  state.menus=[1004];
+  run(54,200);
+  assert.equal(record.activate,43);
+  assert.equal(record.missed,undefined);
+  assert.equal(events.filter(e=>e.code==='Space').length,2);
 });

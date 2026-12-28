@@ -71,7 +71,19 @@ export function pitLoot(extraFrames=0) {
       record.button=word(0xae29dc);
       record.payloadMatches=word(0xae29d8)===0;
     }
-    if (!record.payloadMatches || record.button!==1 || record.activate || n>1790+extraFrames) return walk(false);
+    if (!record.payloadMatches || record.button!==1 || n>1790+extraFrames) return walk(false);
+    if (record.activate) {
+      // The reticle can leave Renault as forward motion decelerates between
+      // the last Present and the Space poll. Reacquire only in the idle HUD,
+      // with neither the container nor the search stage observed.
+      if (!extraFrames || n<record.activate+30 || (record.missed?.length??0)>=3 ||
+          menus.includes(1001) || menus.includes(1007) || mq!==28 ||
+          record.changes.some(row=>row.stages.includes(18) || row.menus.includes(1008))) return walk(false);
+      const manager=word(0xae14f0);
+      if (!manager || rt.guest[manager+8]!==1 || word(manager+0xe0)) return walk(false);
+      (record.missed??=[]).push(record.activate);
+      delete record.activate;
+    }
     const ref=cellReference(rt,0x32a15);
     if (!ref || word(word(ref+28)+12)!==0x2349f || word(ref+0xb0)!==2) return walk(false);
     const range=Math.hypot(f(ref+44)-x,f(ref+48)-y);

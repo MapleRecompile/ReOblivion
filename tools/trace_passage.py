@@ -493,6 +493,12 @@ def loot_summary(b):
     container=next((c for c in changes if c['n']>activation and 1008 in c['menus'] and
                     18 in c['stages']),None)
     require(container,'missing container or MQ01 stage 18')
+    missed=route.get('missed',[])
+    if missed:
+        require(len(missed)<=3 and missed[0]>route['closed'] and
+                all(b-a>=30 for a,b in zip(missed,missed[1:]+[activation])),
+                'invalid missed captain interaction')
+        result['missedActivations']=missed
     return result|dict(activate=activation,target='0x00032A15',container=container['n'])
 
 
