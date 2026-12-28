@@ -132,3 +132,46 @@ test('numbered shader packages are read-only, lazy and scoped to the mounted Sha
   assert.equal(guest[70012],23);
   assert.equal(guest[70013],0);
 });
+
+test('only virtual menu XML can open as read-only loose menu data',async()=>{
+  const guest=new Uint8Array(0x20000),path=65536,count=66000,out=70000;
+  const menu='Data/Menus/Options/Main_Menu.xml';
+  const bytes=Buffer.from('<menu/>');
+  const requests=[];
+  const source={
+    files:[menu,'Data/Menus/Other.xml/b.bin','Data/Menus/Options/Main_Menu.bin',
+      'Data/Textures/Options/Main_Menu.xml'].map(path=>({path,bytes:bytes.length})),
+    async readAt(name,start,size) {
+      requests.push([name,start,size]);
+      return bytes.slice(start,start+size);
+    }
+  };
+  const mount=mountReadOnly([{id:'game',source}],5);
+  const {call,stats}=readFiles(guest,{mount});
+  function open(name,access=0x80000000,creation=3) {
+    guest.set(Buffer.from(name+'\0'),path);
+    return call('CreateFileA',[path,access,3,0,creation,128,0]);
+  }
+  for (const unsafe of ['../'+menu,'C:/'+menu,'/'+menu,'Data/Menus/../x.xml','Data/Menus/./x.xml',
+    'Data/Menus/Options//x.xml','Data/Menus/con.xml','Data/Menus/x:alt.xml','Data/Menus/é.xml',
+    'Data/Textures/Options/Main_Menu.xml','Data/Menus/Options/Main_Menu.bin',menu+'.bak',
+    'Data/Menus2/main.xml','Data/Options/Main_Menu.xml'])
+    assert.equal(open(unsafe).pending,'unmounted file',unsafe);
+  for (const access of [0,0x40000000,0xc0000000])
+    assert.equal(open(menu,access).pending,'unsupported file mode');
+  assert.equal(open(menu,0x80000000,2).pending,'unsupported file mode');
+  assert.equal(open('Data/Menus/Other.xml').error,2);
+  assert.equal(open('Data/Menus/missing.xml').error,2);
+  const {eax:h}=open('DATA\\menus\\options\\main_menu.XML');
+  assert.equal(call('GetFileSize',[h,0]).eax,bytes.length);
+  assert.equal(call('WriteFile',[h,out,1,count,0]).error,5);
+  assert.deepEqual(requests,[]);
+  const args=[h,out,100,count,0];
+  await call('ReadFile',args).ready;
+  assert.equal(call('ReadFile',args).eax,1);
+  assert.equal(new DataView(guest.buffer).getUint32(count,true),bytes.length);
+  assert.deepEqual(Buffer.from(guest.subarray(out,out+bytes.length)),bytes);
+  assert.deepEqual(requests,[[menu,0,bytes.length]]);
+  assert.equal(call('CloseHandle',[h]).eax,1);
+  assert.deepEqual(stats(),{opens:1,read:bytes.length,handles:0});
+});
