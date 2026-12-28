@@ -1,5 +1,6 @@
 import {cellReference} from './player_items.mjs';
 import {scriptState} from './tripwire_input.mjs';
+import {guardChest} from './chest_guard.mjs';
 import {lootChest} from './chest_input.mjs';
 import {activationTarget} from './inventory_input.mjs';
 
@@ -13,7 +14,7 @@ export function fireWalk(path,push=false,save=false,loot=save) {
   const log=push?record.logs={changes:[],space:[],aim:[],positions:[]}:null;
   let last;
   let walking=false;
-  function present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main}) {
+  function present(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main,cursor}) {
     const word=p=>rt.view.getUint32(p,true);
     const player=word(0xad51d4),cell=word(player+0x40),id=cell && word(cell+12);
     const flame=cellReference(rt,0x486cf),logs=cellReference(rt,0x3b49e);
@@ -29,9 +30,10 @@ export function fireWalk(path,push=false,save=false,loot=save) {
       record.keys.push([n,down]);
       rt.receiveInput({type:down?'keydown':'keyup',code:'KeyW'});
     }
+    let runners;
     if (log) {
       const dust=cellReference(rt,0x1760f1);
-      const runners=[0x3b518,0x3b51a].map(i=>cellReference(rt,i));
+      runners=[0x3b518,0x3b51a].map(i=>cellReference(rt,i));
       if (!dust || !runners.every(Boolean)) throw Error('missing log chain');
       const state={rolling,destroyed:!!(word(logs+8)&0x2000),dust:scriptState(rt,dust,0x6033d),
         run:scriptState(rt,runners[0],0x51d73),dead:runners.map(p=>word(p+0xb0))};
@@ -46,8 +48,12 @@ export function fireWalk(path,push=false,save=false,loot=save) {
         rt.receiveInput({type:'keyup',code:'Space'});
       }
     }
-    if (loot && record.reached.at(-1)?.node===79 && !dead && id===0x380bd)
-      return lootChest(rt,n,{x,y,z,yaw,pitch,cg,mq,menus,main},record,walk);
+    if (loot && record.reached.at(-1)?.node===79 && !dead && id===0x380bd) {
+      const state={x,y,z,yaw,pitch,cg,mq,menus,main,cursor};
+      lootChest(rt,n,state,record,walk);
+      if (!save && record.chest.closed) guardChest(rt,n,state,record,runners,walk);
+      return;
+    }
     if (!hud || dead || id!==0x380bd || n>=duration-50) return walk(false);
     if (n%3) return;
     let goal=path[record.reached.length+1];
