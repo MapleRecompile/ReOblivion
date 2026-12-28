@@ -113,3 +113,25 @@ for run in a b c; do
 done
 .venv/bin/python -m tools.perf.sound_demand "$work/a.json" "$work/b.json" "$work/c.json"
 ```
+
+## 完整内存命中与室外回放
+
+[Chrome 实测](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-6b26739e6a78-resident-balanced-recovery-io3-local.json)用 723 区试验构建 `6b26739e6a78`、真实 WebGPU、平衡档空闲恢复和独立资源页 Worker。这个回放通过本机测试入口加载 Wasm，只计游戏资源页。试玩页可用 [分块编译及三页读取](play-engine.md)同时启用引擎和资源限速。这两项试验的传输总量不能直接合并。
+
+| 阶段 | 资源响应数 | 资源字节 | 内存直接完成的 ReadFile | 直接复制字节 | 滚动 1 秒请求峰值 B | 音乐欠载 |
+|---|---:|---:|---:|---:|---:|---:|
+| 闸门存档至室外 | 3,893 | 255,014,329 | 7,080 | 53,348,581 | 1,966,080 | 0 |
+| 重启、读自动档、室外转向 | 3,600 | 235,806,597 | 6,867 | 69,399,269 | 1,900,544 | 0 |
+
+三页窗口限制的是每次范围读取。不同文件可同时申请，实测最多 6 个待处理页请求，共用一个节流器，最大在途字节为 131,072。两次均无请求失败、取消或遗留。直接复制字节包含重复读取，原有 LRU 也能避免重新下载这些字节。新路径节省的是等待 Promise、跨宿主重试以及重复调度。资源页已经有本地副本时，游戏 Worker 不必询问读取 Worker。
+
+[宿主实现](../web/vfs/read_files.mjs)先核对句柄、重试线程、参数、缓冲区和读取上限。未决调用仍按原顺序完成。单次不超过 128 KiB 的新调用，只在本次挂载选择的提供方已有整个范围的已完成页时直接复制。缺一页也不会提前移动文件位置、提升部分命中页的 LRU 顺序或写入客体。保存文件、插件清单、未实现的重叠读取和大文件分段行为不变。
+
+两段 44 间隔的室外步行分别为 15.35 和 19.91 FPS，各有 0 个间隔达到 16.67 ms 预算。重启后左右转向 60.085 秒共 1,420 帧，平均 23.63 FPS，最差滑动 10 秒为 21.9 FPS。两次启动均验证了音频回调、音乐解码和非静音数据，浏览器测试用静音输出。另有本机测试并行执行，未做隔离的帧率因果对照。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_exterior \
+  --cached-reads --recovery-io3 --soak-seconds 60 --dispatch build/fps-wide/candidate \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
