@@ -15,3 +15,20 @@
 **尚无 3 ms 实测收益。** 按[跨轮模型](zone-ceiling.md)，38.028 ms 乘后窗路由占非空闲样本 8,498 / 66,551，得到 4.856 ms。表中暂把这部分全部按等成本分给扩展口径的事件，再假定局部跳转免费。每组 192 块、四个目标时，折算每帧约 41.4 万次组内转移，距 3 ms 只剩每次约 0.95 ns 的额外开销余量。未测的条件分支、预算中断、路由内固定工作、增大的函数体和检查成本都可能改变结果。两批采样也不能证明连续路径的长度。建议先在 192 块方案计数实际跳转、动态比较次数和退出原因，避免直接全量切换。
 
 离线复核用 .venv/bin/python -m tools.perf.trace_groups 和 .venv/bin/python -m unittest tests.test_trace_groups。
+
+## 192 块、每个动态出口至多四个目标的配对实验
+
+[生成器](../tools/perf/trace_pair.py)从 d8300c31 已在使用的热区实现提取 case 和辅助函数。保留原始 u16 表和 B 入口，对 A 的选中表项改成调用同一个合并函数。两个含常量表的跳板区及下述越界回归区保持原状。89 个试验组包含 688 个原区、5,864 个块，1,301 个来源入选 1,559 条边。已有区内边仍优先。新增边检查预算、故障与精确 EIP，扣减预算并在落点执行前写入 previous，避免下一块发生陷阱时写入被编译器消掉。观察已启用的轮次走原 B。无需 Wasm 尾调，也不需要维护额外的调用栈。
+
+```sh
+set -o pipefail
+.venv/bin/python -m unittest tests.test_trace_pair tests.test_trace_groups
+.venv/bin/python -m tools.perf.trace_pair --output build/fps-trace/pair
+node tools/perf/trace_pair.mjs build/fps-stack-single/candidate build/fps-trace/pair
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate build/fps-trace/pair
+.venv/bin/python -m tools.perf.zone_hop_edges | node tools/perf/zone_hop_edges.mjs build/fps-stack-single/candidate build/fps-trace/pair
+```
+
+首版 `655ad7dc` 在两块差分的 `0x6d63d0` 种子 3 和 7 失败。入口栈参数为 `0x09000000`，`0x6d63e7` 读取地址 `0x6cae6a80` 时两侧都触发 Wasm 越界，陷阱后 EAX 高字节不同。合区可能改变了编译器回写寄存器的时机。新版保留 `0x6d6200` 整区的原实现，去掉所有进入它的新直连，增加两个种子在预算 1 与 2 下的独立回归。
+
+修订版 `ef99ade9bbee32f6bbcb6cd6d38608340b46a58799b57b9190f2468f1d710f7b` 与独立 d8300c31 对照通过 352 组定向检查（20 组陷阱）、71,944 组单块（270 组陷阱，另排除 49 个入口）和 13,728 组两块（271 组陷阱）。两块检查覆盖既有静态边集的 1,598 / 1,776，无法证明新增动态边全覆盖。检查范围为 CPU、退出、陷阱及有限测试内存，未遍历全部访存和输入。上表模型未扣除排除区，不能代替帧耗实测。
