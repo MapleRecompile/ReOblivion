@@ -1,0 +1,77 @@
+{
+  "mode": "Node, New Game without Continue, simulated display, 1.0.228",
+  "passed": false,
+  "wasmSha256": "be6dc3f5a09c22eac5e37a1fba87fdc7b67dc4dad9282c4833056252662903c0",
+  "stop": {
+    "reason": "incomplete live chest transfer",
+    "pc": "0xce0db0",
+    "site": "0x6d22e0",
+    "sceneSwaps": 27788,
+    "section": "fire",
+    "lastChange": {
+      "n": 2250,
+      "id": "0x380bd",
+      "mq": 82,
+      "cg": 30,
+      "dead": 2
+    },
+    "runners": [
+      0,
+      2
+    ],
+    "rolling": 2,
+    "chest": {
+      "down": 681,
+      "opened": 682,
+      "click": 702,
+      "closed": 726,
+      "lastChange": 726,
+      "remaining": 0,
+      "carried": 3,
+      "menus": [
+        1002,
+        1003,
+        1004,
+        1005,
+        1010,
+        1022,
+        1023,
+        1024,
+        1046
+      ],
+      "samples": 0
+    },
+    "attacks": 5,
+    "tutorials": [],
+    "playerDownAt": 827,
+    "waypoints": 14,
+    "lastNode": 79
+  },
+  "attacks": [
+    {
+      "n": 744,
+      "id": "0x3b518",
+      "range": 51.7761648746831
+    },
+    {
+      "n": 762,
+      "id": "0x3b518",
+      "range": 104.6094991387693
+    },
+    {
+      "n": 780,
+      "id": "0x3b518",
+      "range": 108.58952691465147
+    },
+    {
+      "n": 798,
+      "id": "0x3b518",
+      "range": 60.22983822318426
+    },
+    {
+      "n": 816,
+      "id": "0x3b518",
+      "range": 87.64341023605999
+    }
+  ]
+}
