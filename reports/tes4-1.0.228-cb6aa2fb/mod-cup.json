@@ -1,0 +1,918 @@
+{
+  "game": "tes4-1.0.228-cb6aa2fb",
+  "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+  "probe": "tools/mod_cup_probe.mjs",
+  "sourceSha256": "91fd1ec8e10740e7f2f1bd1c3a3797b3420ee5acf343787dfbf00760a439f52d",
+  "results": [
+    {
+      "mode": "base",
+      "generation": 1,
+      "fingerprint": "ac0f9672c22120b6913d7f302560ee1bc16fe2b4f7ff8373af6ffe859e1598f5",
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        }
+      ],
+      "presents": 610,
+      "frame": 297,
+      "programs": 72572,
+      "hud": [
+        {
+          "menuId": 1005,
+          "key": 4062,
+          "text": "Tan Cup",
+          "tile": [
+            1,
+            2,
+            45,
+            165
+          ],
+          "parent": [
+            0,
+            2,
+            0,
+            0
+          ]
+        }
+      ],
+      "aimDraws": [
+        [
+          16,
+          -553,
+          -325
+        ],
+        [
+          6,
+          360,
+          230
+        ],
+        [
+          3,
+          536,
+          -407.5
+        ],
+        [
+          7,
+          600,
+          -371
+        ],
+        [
+          1,
+          461,
+          -407.5
+        ],
+        [
+          1,
+          0,
+          525
+        ]
+      ],
+      "inventory": [
+        {
+          "menuId": 1002,
+          "key": 4015,
+          "text": "Tan Cup",
+          "tile": [
+            1006,
+            2,
+            81,
+            650
+          ],
+          "parent": [
+            10,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "menuId": 1002,
+          "key": 4062,
+          "text": "Tan Cup",
+          "tile": [
+            0,
+            0,
+            38,
+            135
+          ],
+          "parent": [
+            1006,
+            2,
+            81,
+            650
+          ]
+        }
+      ],
+      "bagDraws": [
+        [
+          11,
+          -493,
+          2.5
+        ],
+        [
+          16,
+          -493,
+          245.5
+        ],
+        [
+          7,
+          -493,
+          -159.5
+        ],
+        [
+          16,
+          -493,
+          83.5
+        ],
+        [
+          18,
+          -493,
+          178.5
+        ]
+      ],
+      "pickup": {
+        "reference": 130073,
+        "form": 127452,
+        "moves": [
+          [
+            75,
+            1295,
+            180
+          ],
+          [
+            80,
+            6,
+            -5
+          ],
+          [
+            86,
+            1,
+            0
+          ]
+        ],
+        "keys": [
+          106,
+          107
+        ],
+        "states": [
+          {
+            "n": 72,
+            "selected": 130052,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 106,
+            "selected": 130073,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 136,
+            "selected": 0,
+            "count": 1,
+            "model": false,
+            "flags": 43
+          }
+        ]
+      }
+    },
+    {
+      "mode": "single",
+      "generation": 1,
+      "fingerprint": "9a03c636b001b233646e5f9213b0f1b31444bf15afcbf3c14946d9b403552c4c",
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        },
+        {
+          "name": "Copper Cup.esp",
+          "modifiedMs": 1136073720000,
+          "sha256": "f2b2e5c4f2a3ec7ed0f16202ba3c00ed391618566e221ab73489b9217805a19e"
+        }
+      ],
+      "presents": 668,
+      "frame": 337,
+      "programs": 64442,
+      "hud": [
+        {
+          "menuId": 1005,
+          "key": 4062,
+          "text": "Copper Cup",
+          "tile": [
+            1,
+            2,
+            45,
+            227
+          ],
+          "parent": [
+            0,
+            2,
+            0,
+            0
+          ]
+        }
+      ],
+      "aimDraws": [
+        [
+          16,
+          -553,
+          -325
+        ],
+        [
+          6,
+          360,
+          230
+        ],
+        [
+          3,
+          536,
+          -407.5
+        ],
+        [
+          10,
+          600,
+          -371
+        ],
+        [
+          1,
+          461,
+          -407.5
+        ],
+        [
+          1,
+          0,
+          525
+        ]
+      ],
+      "inventory": [
+        {
+          "menuId": 1002,
+          "key": 4015,
+          "text": "Copper Cup",
+          "tile": [
+            1006,
+            2,
+            81,
+            650
+          ],
+          "parent": [
+            10,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "menuId": 1002,
+          "key": 4062,
+          "text": "Copper Cup",
+          "tile": [
+            0,
+            0,
+            38,
+            185
+          ],
+          "parent": [
+            1006,
+            2,
+            81,
+            650
+          ]
+        }
+      ],
+      "bagDraws": [
+        [
+          11,
+          -493,
+          2.5
+        ],
+        [
+          16,
+          -493,
+          245.5
+        ],
+        [
+          10,
+          -493,
+          -159.5
+        ],
+        [
+          16,
+          -493,
+          83.5
+        ],
+        [
+          18,
+          -493,
+          178.5
+        ]
+      ],
+      "pickup": {
+        "reference": 130073,
+        "form": 127452,
+        "moves": [
+          [
+            75,
+            782,
+            303
+          ],
+          [
+            80,
+            24,
+            -3
+          ],
+          [
+            86,
+            1,
+            -1
+          ]
+        ],
+        "keys": [
+          106,
+          107
+        ],
+        "states": [
+          {
+            "n": 72,
+            "selected": 0,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 106,
+            "selected": 130073,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 136,
+            "selected": 130034,
+            "count": 1,
+            "model": false,
+            "flags": 43
+          }
+        ]
+      }
+    },
+    {
+      "mode": "forward",
+      "generation": 1,
+      "fingerprint": "894775d3593cc302944d9b842acffecd64cbd04513cc0f166e845a265a2b6936",
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        },
+        {
+          "name": "Copper Cup.esp",
+          "modifiedMs": 1136073720000,
+          "sha256": "f2b2e5c4f2a3ec7ed0f16202ba3c00ed391618566e221ab73489b9217805a19e"
+        },
+        {
+          "name": "Lapis Cup.esp",
+          "modifiedMs": 1136073840000,
+          "sha256": "538cff5629f3d23d218bf95733ac4f859cf30414b8758959694870c37750ace7"
+        }
+      ],
+      "presents": 645,
+      "frame": 329,
+      "programs": 62965,
+      "hud": [
+        {
+          "menuId": 1005,
+          "key": 4062,
+          "text": "Lapis Cup",
+          "tile": [
+            1,
+            2,
+            45,
+            199
+          ],
+          "parent": [
+            0,
+            2,
+            0,
+            0
+          ]
+        }
+      ],
+      "aimDraws": [
+        [
+          16,
+          -553,
+          -325
+        ],
+        [
+          6,
+          360,
+          230
+        ],
+        [
+          3,
+          536,
+          -407.5
+        ],
+        [
+          9,
+          600,
+          -371
+        ],
+        [
+          1,
+          461,
+          -407.5
+        ],
+        [
+          1,
+          0,
+          525
+        ]
+      ],
+      "inventory": [
+        {
+          "menuId": 1002,
+          "key": 4015,
+          "text": "Lapis Cup",
+          "tile": [
+            1006,
+            2,
+            81,
+            650
+          ],
+          "parent": [
+            10,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "menuId": 1002,
+          "key": 4062,
+          "text": "Lapis Cup",
+          "tile": [
+            0,
+            0,
+            38,
+            160
+          ],
+          "parent": [
+            1006,
+            2,
+            81,
+            650
+          ]
+        }
+      ],
+      "bagDraws": [
+        [
+          11,
+          -493,
+          2.5
+        ],
+        [
+          16,
+          -493,
+          245.5
+        ],
+        [
+          9,
+          -493,
+          -159.5
+        ],
+        [
+          16,
+          -493,
+          83.5
+        ],
+        [
+          18,
+          -493,
+          178.5
+        ]
+      ],
+      "pickup": {
+        "reference": 130073,
+        "form": 127452,
+        "moves": [
+          [
+            75,
+            762,
+            304
+          ],
+          [
+            80,
+            24,
+            -4
+          ],
+          [
+            86,
+            1,
+            0
+          ]
+        ],
+        "keys": [
+          106,
+          107
+        ],
+        "states": [
+          {
+            "n": 72,
+            "selected": 0,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 106,
+            "selected": 130073,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 136,
+            "selected": 130034,
+            "count": 1,
+            "model": false,
+            "flags": 43
+          }
+        ]
+      }
+    },
+    {
+      "mode": "reverse",
+      "generation": 1,
+      "fingerprint": "a21abd404b289d4a083b981bbd354a64a83ea4212cc47b5cf87e0e72a73830a0",
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        },
+        {
+          "name": "Lapis Cup.esp",
+          "modifiedMs": 1136073720000,
+          "sha256": "538cff5629f3d23d218bf95733ac4f859cf30414b8758959694870c37750ace7"
+        },
+        {
+          "name": "Copper Cup.esp",
+          "modifiedMs": 1136073840000,
+          "sha256": "f2b2e5c4f2a3ec7ed0f16202ba3c00ed391618566e221ab73489b9217805a19e"
+        }
+      ],
+      "presents": 633,
+      "frame": 298,
+      "programs": 61399,
+      "hud": [
+        {
+          "menuId": 1005,
+          "key": 4062,
+          "text": "Copper Cup",
+          "tile": [
+            1,
+            2,
+            45,
+            227
+          ],
+          "parent": [
+            0,
+            2,
+            0,
+            0
+          ]
+        }
+      ],
+      "aimDraws": [
+        [
+          16,
+          -553,
+          -325
+        ],
+        [
+          6,
+          360,
+          230
+        ],
+        [
+          3,
+          536,
+          -407.5
+        ],
+        [
+          10,
+          600,
+          -371
+        ],
+        [
+          1,
+          461,
+          -407.5
+        ],
+        [
+          1,
+          0,
+          525
+        ]
+      ],
+      "inventory": [
+        {
+          "menuId": 1002,
+          "key": 4015,
+          "text": "Copper Cup",
+          "tile": [
+            1006,
+            2,
+            81,
+            650
+          ],
+          "parent": [
+            10,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "menuId": 1002,
+          "key": 4062,
+          "text": "Copper Cup",
+          "tile": [
+            0,
+            0,
+            38,
+            185
+          ],
+          "parent": [
+            1006,
+            2,
+            81,
+            650
+          ]
+        }
+      ],
+      "bagDraws": [
+        [
+          11,
+          -493,
+          2.5
+        ],
+        [
+          16,
+          -493,
+          245.5
+        ],
+        [
+          10,
+          -493,
+          -159.5
+        ],
+        [
+          16,
+          -493,
+          83.5
+        ],
+        [
+          18,
+          -493,
+          178.5
+        ]
+      ],
+      "pickup": {
+        "reference": 130073,
+        "form": 127452,
+        "moves": [
+          [
+            75,
+            967,
+            289
+          ],
+          [
+            80,
+            21,
+            -8
+          ],
+          [
+            86,
+            1,
+            0
+          ]
+        ],
+        "keys": [
+          106,
+          107
+        ],
+        "states": [
+          {
+            "n": 72,
+            "selected": 0,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 106,
+            "selected": 130073,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 136,
+            "selected": 130034,
+            "count": 1,
+            "model": false,
+            "flags": 43
+          }
+        ]
+      }
+    },
+    {
+      "mode": "disabled",
+      "generation": 1,
+      "fingerprint": "c6294b3a55cfa7b78e75ff1d3079bf2e205a8e4893ad2a8cc4f126f2543386ec",
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        }
+      ],
+      "presents": 591,
+      "frame": 297,
+      "programs": 57649,
+      "hud": [
+        {
+          "menuId": 1005,
+          "key": 4062,
+          "text": "Tan Cup",
+          "tile": [
+            1,
+            2,
+            45,
+            165
+          ],
+          "parent": [
+            0,
+            2,
+            0,
+            0
+          ]
+        }
+      ],
+      "aimDraws": [
+        [
+          16,
+          -553,
+          -325
+        ],
+        [
+          6,
+          360,
+          230
+        ],
+        [
+          3,
+          536,
+          -407.5
+        ],
+        [
+          7,
+          600,
+          -371
+        ],
+        [
+          1,
+          461,
+          -407.5
+        ],
+        [
+          1,
+          0,
+          525
+        ]
+      ],
+      "inventory": [
+        {
+          "menuId": 1002,
+          "key": 4015,
+          "text": "Tan Cup",
+          "tile": [
+            1006,
+            2,
+            81,
+            650
+          ],
+          "parent": [
+            10,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "menuId": 1002,
+          "key": 4062,
+          "text": "Tan Cup",
+          "tile": [
+            0,
+            0,
+            38,
+            135
+          ],
+          "parent": [
+            1006,
+            2,
+            81,
+            650
+          ]
+        }
+      ],
+      "bagDraws": [
+        [
+          11,
+          -493,
+          2.5
+        ],
+        [
+          16,
+          -493,
+          245.5
+        ],
+        [
+          7,
+          -493,
+          -159.5
+        ],
+        [
+          16,
+          -493,
+          83.5
+        ],
+        [
+          18,
+          -493,
+          178.5
+        ]
+      ],
+      "pickup": {
+        "reference": 130073,
+        "form": 127452,
+        "moves": [
+          [
+            75,
+            602,
+            298
+          ],
+          [
+            80,
+            21,
+            0
+          ],
+          [
+            86,
+            1,
+            1
+          ]
+        ],
+        "keys": [
+          106,
+          107
+        ],
+        "states": [
+          {
+            "n": 72,
+            "selected": 0,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 106,
+            "selected": 130073,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 136,
+            "selected": 130034,
+            "count": 1,
+            "model": false,
+            "flags": 43
+          }
+        ]
+      }
+    }
+  ]
+}

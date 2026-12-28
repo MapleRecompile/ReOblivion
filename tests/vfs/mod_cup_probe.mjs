@@ -1,6 +1,7 @@
 import {test} from 'node:test';
+import {readFile} from 'node:fs/promises';
 import {strict as assert} from 'node:assert';
-import {cup,readCup,renameCup} from '../../tools/mod_cup_fixture.mjs';
+import {cup,readCup,renameCup,verifyCup} from '../../tools/mod_cup_fixture.mjs';
 import {mountReadOnly} from '../../web/vfs/readonly.mjs';
 import {readHeader} from '../../web/vfs/plugins.mjs';
 import {imageProfile} from '../../tools/profile_source.mjs';
@@ -58,4 +59,33 @@ test('local cup fixture uses only the pinned original 208-byte record',{skip:!im
   }});
   assert.equal(renameCup(record,'Lapis Cup').length,301);
   assert.deepEqual(reads,[{name:'Data/Oblivion.esm',offset:5986957,size:208}]);
+});
+
+test('prison cup evidence ties plugin order to targeting, pickup and both displayed names',async()=>{
+  const path=new URL('../../reports/tes4-1.0.228-cb6aa2fb/mod-cup.json',import.meta.url);
+  const {game,wasmSha256,sourceSha256,results}=JSON.parse(await readFile(path));
+  assert.equal(game,'tes4-1.0.228-cb6aa2fb');
+  assert.match(wasmSha256,/^[a-f0-9]{64}$/);
+  assert.equal(sourceSha256,cup.sha256);
+  assert.deepEqual(results.map(r=>r.mode),['base','single','forward','reverse','disabled']);
+  assert.deepEqual(results.map(verifyCup),['Tan Cup','Copper Cup','Lapis Cup','Copper Cup','Tan Cup']);
+  assert.equal(new Set(results.map(r=>r.fingerprint)).size,5);
+  const [base,single,forward,reverse,disabled]=results;
+  assert.deepEqual(disabled.plugins,base.plugins);
+  assert.equal(single.plugins[1].sha256,forward.plugins[1].sha256);
+  assert.equal(forward.plugins[1].sha256,reverse.plugins[2].sha256);
+  assert.equal(forward.plugins[2].sha256,reverse.plugins[1].sha256);
+  for (const mutate of [
+    r=>r.hud[0].text='Copper Cup',
+    r=>r.inventory[1].text='Tan Cup',
+    r=>r.inventory[1].parent[0]++,
+    r=>r.pickup.states[1].selected++,
+    r=>r.pickup.states[2].count=0,
+    r=>r.aimDraws=[],
+    r=>r.bagDraws=[]
+  ]) {
+    const copy=structuredClone(forward);
+    mutate(copy);
+    assert.throws(()=>verifyCup(copy));
+  }
 });

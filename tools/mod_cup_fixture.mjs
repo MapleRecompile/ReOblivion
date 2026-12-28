@@ -41,3 +41,36 @@ export function renameCup(original,name) {
   group.write('MISC',8);
   return Buffer.concat([header,group,data]);
 }
+
+// Each run is independent. The last enabled file owns the FULL override.
+// Tile string and user0 are separate from the actual indexed draw packets.
+export function verifyCup(row) {
+  const {hud,inventory,aimDraws,bagDraws,pickup}=row;
+  assert.equal(pickup.reference,cup.ref);
+  assert.equal(pickup.form,cup.id);
+  assert.deepEqual(pickup.keys,[106,107]);
+  const [,aim,after]=pickup.states;
+  assert.deepEqual(pickup.states.map(r=>[r.n,r.count,r.model]),[[72,0,true],[106,0,true],[136,1,false]]);
+  assert.equal(aim.selected,cup.ref);
+  assert.notEqual(after.selected,cup.ref);
+  assert.equal(row.plugins[0].name,'Oblivion.esm');
+  const active=row.plugins.slice(1).map(p=>p.name);
+  const a='Copper Cup.esp',b='Lapis Cup.esp';
+  assert.deepEqual(active,{base:[],single:[a],forward:[a,b],reverse:[b,a],disabled:[]}[row.mode]);
+  const expected=active.length?active.at(-1).slice(0,-4):cup.name;
+  assert.equal(hud.length,1);
+  const [name]=hud;
+  assert.deepEqual([name.menuId,name.key,name.text,name.tile[0],name.tile[1],name.parent[1]],
+    [1005,0xfde,expected,1,2,2]);
+  assert.equal(inventory.length,2);
+  const item=inventory.find(e=>e.key===0xfaf),label=inventory.find(e=>e.key===0xfde);
+  assert.ok(item && label);
+  assert.deepEqual([item.menuId,item.text,item.tile[1],item.parent[0]],[1002,expected,2,10]);
+  assert.ok(item.tile[0]>1000);
+  assert.deepEqual([label.menuId,label.text,label.parent],[1002,expected,item.tile]);
+  // Check the observed font batches for the aim label and item-name column.
+  // Their quad counts back up the exact live strings, not a pixel comparison.
+  assert.equal(aimDraws.filter(([n,x,z])=>n===expected.length && x===600 && z===-371).length,1);
+  assert.equal(bagDraws.filter(([n,x,z])=>n===expected.length && x===-493 && z===-159.5).length,1);
+  return expected;
+}
