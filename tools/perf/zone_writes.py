@@ -200,7 +200,8 @@ if __name__=='__main__':
     mode.add_argument('--single',action='store_true')
     mode.add_argument('--append-zones',action='store_true',
                       help='single entry with a final zone object for chunk reuse measurements')
+    mode.add_argument('--late-zones',action='store_true',help='append new zones after libc')
     args=cli.parse_args()
     def transform(source,paired):
-        rewrite(source,paired,append_zones=args.append_zones)
-    print(json.dumps(build_trial(args.output,not args.single,transform)))
+        rewrite(source,paired,append_zones=args.append_zones or args.late_zones)
+    print(json.dumps(build_trial(args.output,not args.single,transform,late_prefix=args.late_zones)))

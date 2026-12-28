@@ -378,10 +378,12 @@ def check_entries(source, stage, objects, manifest):
         raise ValueError('Dispatch table differs from source map')
 
 
-def build(source, output, jobs, cache=None, *, tail_source=None, simd_source=None):
+def build(source, output, jobs, cache=None, *, tail_source=None, simd_source=None, late_prefix=False):
     if jobs < 1 or jobs > 32:
         raise ValueError('JOBS must be 1..32')
     manifest = snapshot(source)
+    if late_prefix and manifest['sources'][-1]!='prefix.cpp':
+        raise ValueError('Expected a final prefix.cpp object')
     # Experimental features only apply to uncached dispatch sources.
     for feature,name in [('tail',tail_source),('SIMD',simd_source)]:
         if name is not None and (name not in ('prefix.cpp','driver.cpp') or name not in manifest['sources']):
@@ -450,12 +452,18 @@ def build(source, output, jobs, cache=None, *, tail_source=None, simd_source=Non
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             objects = list(pool.map(compile_one, manifest['sources']))
         check_entries(source, stage, objects, manifest)
+        inputs=['./'+obj['path'] for obj in objects]
+        # Keep the existing libc function indices stable for cached game
+        # shards when experimenting with additional hot code.
+        inputs.insert(len(inputs)-int(late_prefix),libc)
         subprocess.run([ld, '--no-entry', '--export-memory', '-o', wasm.name,
                         *('--export=' + name for name in manifest['exports']),
-                        *('./' + obj['path'] for obj in objects), libc], cwd=stage, check=True)
+                        *inputs], cwd=stage, check=True)
         reject_imports(wasm)
         record = dict(schema=1, profile=manifest['profile'], objects=objects,
                       wasm=dict(path=wasm.name, sha256=sha(wasm)))
+        if late_prefix:
+            record['latePrefix']=True
         if tail_source is not None:
             record['tailSource'] = tail_source
         if simd_source is not None:

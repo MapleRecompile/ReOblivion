@@ -79,6 +79,28 @@ extern "C" int guest(int* p){return *p=init();}
         self.assertIn('v128.store',code)
         self.assertEqual(build(self.src,self.out,1),ordinary)
 
+    def test_optional_last_object_follows_linked_math(self):
+        with self.assertRaisesRegex(ValueError,'final prefix'):
+            build(self.src,self.out,1,late_prefix=True)
+        self.driver.write_text('''#include <math.h>
+int extension(int);
+extern "C" float guest(float value){return nextafterf(value,0)+extension(10);}''')
+        (self.src/'prefix.cpp').write_text('int extension(int x){return x+1;}')
+        self.seal()
+        tool=subprocess.check_output(['em++','-print-prog-name=llvm-objdump'],text=True).strip()
+        def linked(late):
+            result=build(self.src,self.out,1,late_prefix=late)
+            code=subprocess.check_output([tool,'-d',self.out/'oblivion.wasm'],text=True)
+            positions=[line for line in code.splitlines() if line.endswith('>:')]
+            names='\n'.join(positions)
+            self.assertEqual(names.index('<nextafterf>')<names.index('<extension('),late)
+            return result
+        ordinary=linked(False)
+        trial=linked(True)
+        self.assertNotIn('latePrefix',ordinary)
+        self.assertTrue(trial['latePrefix'])
+        self.assertEqual(ordinary['objects'],trial['objects'])
+
     def test_opt_in_cache_integrity_and_dependencies(self):
         cache = self.src.parent / 'objects'
         (self.src / 'src').mkdir()
