@@ -107,24 +107,28 @@ const perspective=process.argv.includes('--trace-perspective')?(await import('./
 const contact=process.argv.includes('--trace-contact')?(await import('./contact_input.mjs')).contactRoute():null;
 const pickup=process.argv.includes('--trace-pickup')?(await import('./pickup_input.mjs')).pickupRoute():null;
 const followAmbush=process.argv.includes('--follow-ambush');
+const continuous=process.argv.includes('--continuous-gear');
+const pitExtra=continuous?(await import('./passage_input.mjs')).livePitExtra:0;
+if (continuous && (!passage || resume || !process.argv.includes('--pit-gear') || process.argv.includes('--save-gear')))
+  throw Error('--continuous-gear requires New Game and --pit-gear');
 const walk=process.argv.includes('--walk-passage')?
   (await import('./passage_walk.mjs')).passageWalk({follow:followAmbush}):null;
 if (followAmbush && !walk) throw Error('--follow-ambush requires --walk-passage');
-if (walk && !(passage && resume)) throw Error('--walk-passage requires --trace-passage --trace-continue');
+if (walk && !(passage && (resume || continuous))) throw Error('--walk-passage requires --trace-passage --trace-continue');
 if (walk) build.passageWalk=walk.route;
 if (process.argv.includes('--pit-combat')) {
   if (!followAmbush) throw Error('--pit-combat requires --follow-ambush');
-  walk.combat=(await import('./pit_input.mjs')).pitCombat();
+  walk.combat=(await import('./pit_input.mjs')).pitCombat(pitExtra);
   build.pitCombat=walk.combat.record;
 }
 if (process.argv.includes('--pit-loot')) {
   if (!walk?.combat) throw Error('--pit-loot requires --pit-combat');
-  walk.loot=(await import('./pit_loot.mjs')).pitLoot();
+  walk.loot=(await import('./pit_loot.mjs')).pitLoot(pitExtra);
   build.pitLoot=walk.loot.record;
 }
 if (process.argv.includes('--pit-gear')) {
   if (!walk?.loot) throw Error('--pit-gear requires --pit-loot');
-  walk.gear=(await import('./pit_gear.mjs')).pitGear();
+  walk.gear=(await import('./pit_gear.mjs')).pitGear(pitExtra);
   build.pitGear=walk.gear.record;
 }
 const restoreDungeon=process.argv.includes('--restore-dungeon');
@@ -254,7 +258,9 @@ if (dungeon) {
   build.dungeon=breach.dungeon.record;
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
-const gate=escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
+const gate=continuous?(await import('./continuous_input.mjs')).continuousGear({dialogue,walk,
+  progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
+}):escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
   detour:escapeWalk??sewer??amulet??sanctum??ambush??camp??detour,trapState:fromTripwire && !fromChest?(await import('./tripwire_input.mjs')).trapState:undefined,
   escort,retreat,dialogue,passage:passage && !restoreExterior,walk,gearCheck,breach,
@@ -268,6 +274,7 @@ const player=controls?.playerRoute({resume,quick,action:actions[0]});
 if (quick && !(player && saveProbe)) throw Error('--trace-quicksave needs --trace-player and save probe');
 if (player && !traceDone) throw Error('--trace-player needs --trace-done');
 if (player) {build.player=player.samples;build.playerPolls=player.polls;build.quest=player.quest;}
+if (continuous) build.continuous=gate.record;
 if (gate?.passage) build.passage=gate.passage;
 const sceneLimit=returns?7000:cross?2800:escort?Math.max(gate.end,amulet?.duration??0)+240:player?480:120;
 const traceRace=traceDone || process.argv.includes('--trace-race');
@@ -546,7 +553,7 @@ if (forms || process.argv.includes('--mock-renderer')) {
                 activate,container,draws,...sampler.snapshot(),calls:hostCalls(sceneCalls,runtime.stats().calls)};
             }
           }
-          if (pitVoiceReads && gate.stages.at(-1)?.cg>=28) pitFrame=index-player.quest.controlsAt;
+          if (pitVoiceReads && gate.stages.at(-1)?.cg>=28) pitFrame=index-player.quest.controlsAt-(build.continuous?.pitAt??0);
           if (tableProbe && passage) {
             const stage=gate.stages.at(-1);
             tableProbe.passage(stage?.cg,stage?.mq,player.samples.at(-1)?.menus,build.pitCombat,build.pitLoot);

@@ -1,7 +1,7 @@
 import {activationTarget} from './inventory_input.mjs';
 import {cellReference,completedStages,pitActors} from './player_items.mjs';
 
-export function pitLoot() {
+export function pitLoot(extraFrames=0) {
   const record={changes:[],aim:[],clicks:[]};
   let last,held,walking=false;
   function present(rt,n,{cg,mq,main,x,y,yaw,pitch,menus,cursor},combat) {
@@ -58,7 +58,7 @@ export function pitLoot() {
       record.button=word(0xae29dc);
       record.payloadMatches=word(0xae29d8)===0;
     }
-    if (!record.payloadMatches || record.button!==1 || record.activate || n>1790) return walk(false);
+    if (!record.payloadMatches || record.button!==1 || record.activate || n>1790+extraFrames) return walk(false);
     const ref=cellReference(rt,0x32a15);
     if (!ref || word(word(ref+28)+12)!==0x2349f || word(ref+0xb0)!==2) return walk(false);
     const range=Math.hypot(f(ref+44)-x,f(ref+48)-y);

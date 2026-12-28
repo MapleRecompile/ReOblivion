@@ -68,7 +68,7 @@ export function gearTarget(rt,container,owned,probe,source=0x32a15) {
   return rows.find(r=>r.form===0x47abf)??rows[0]??null;
 }
 
-export function pitGear() {
+export function pitGear(extraFrames=0) {
   const record={changes:[],clicks:[],keys:[]};
   let previous,release,up,items,pending,phase;
   function present(rt,n,{menus,main,cursor},loot) {
@@ -89,7 +89,7 @@ export function pitGear() {
       record.changes.push({n,...state});
       previous=label;
     }
-    if (n>2230 || !stages.includes(18)) return;
+    if (n>2230+extraFrames || !stages.includes(18)) return;
     function key(code) {
       send({type:'keydown',code});
       record.keys.push([n,code]);

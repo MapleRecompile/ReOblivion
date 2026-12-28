@@ -1,6 +1,6 @@
 // Optional input after the broken-wall quest update in ImperialDungeon01.
 // Only act on MQ01's own quest notification. No menu calls or guest writes.
-export function pitCombat() {
+export function pitCombat(extraFrames=0) {
   const record={attacks:[],turns:[]};
   let payload,held,awaitingUpdate=false;
   function present(rt,n,{cg,mq,x,y,z,yaw,menus,cursor},party,extended=false) {
@@ -51,7 +51,7 @@ export function pitCombat() {
       record.ready=n;
       rt.receiveInput({type:'keydown',code:'KeyF'});
     }
-    if (dt<15 || dt%(extended?3:5)!==0 || n>(extended?1785:1545)) return;
+    if (dt<15 || dt%(extended?3:5)!==0 || n>(extended?1785+extraFrames:1545)) return;
     const targets=(party?.rats??[]).filter(Boolean).map(([rx,ry,rz])=>({
       delta:Math.atan2(rx-x,ry-y)-yaw,range:Math.hypot(rx-x,ry-y,rz-z)
     })).sort((a,b)=>a.range-b.range);
