@@ -1,0 +1,137 @@
+{
+  "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+  "browser": "HeadlessChrome/159.0.0.0",
+  "soak": {
+    "threadsSeen": [
+      3
+    ],
+    "all": {
+      "windows": 60,
+      "intervals": 31192,
+      "ms": 1800127.1,
+      "switches": 824,
+      "blockedIO": 11783,
+      "blockedWait": 16,
+      "waitMs": 1146.9,
+      "yieldMs": 11887.1,
+      "received": 49660785,
+      "over16_67": 31192,
+      "fps": 17.328
+    },
+    "noSwitch": {
+      "windows": 59,
+      "intervals": 30549,
+      "ms": 1770037.1,
+      "switches": 0,
+      "blockedIO": 11572,
+      "blockedWait": 0,
+      "waitMs": 975.2,
+      "yieldMs": 11734.7,
+      "received": 43893617,
+      "over16_67": 30549,
+      "fps": 17.259
+    },
+    "someSwitch": {
+      "windows": 1,
+      "intervals": 643,
+      "ms": 30090,
+      "switches": 824,
+      "blockedIO": 211,
+      "blockedWait": 16,
+      "waitMs": 171.7,
+      "yieldMs": 152.4,
+      "received": 5767168,
+      "over16_67": 643,
+      "fps": 21.369
+    },
+    "fpsWithoutSwitchedWindowsCost": 17.622,
+    "fpsWithoutExplicitIOWait": 17.339
+  },
+  "walkMeansMs": {
+    "cold": [
+      54.384,
+      51.309,
+      51.705
+    ],
+    "warm": [
+      50.845,
+      51.709,
+      49.645
+    ]
+  },
+  "warmWalk": {
+    "meanMs": 50.733,
+    "fps": 19.711,
+    "requiredReductionPct": 67.148,
+    "requiredParallelPct": {
+      "2": 134.297,
+      "3": 100.722,
+      "4": 89.531,
+      "8": 76.741
+    }
+  },
+  "simulatedHostCalls": {
+    "intervals": 44,
+    "total": 2959179,
+    "interlocked": 1246605,
+    "critical": 597177,
+    "perFrame": 67254.068,
+    "syncPerFrame": 41904.136,
+    "nsPerSyncIfWholeFrameSpentOnIPC": 397.733
+  },
+  "olderWalkProbes": {
+    "walk": {
+      "wasm": "a59f039a4ac153bc00c0ea6d65a31cc9153b9edc0e02bb52aa284564497e51dd",
+      "probes": 21,
+      "controlMeanMs": 59.733,
+      "probeMeanMs": 75.729,
+      "guestMs": 47.514,
+      "drawMs": 4.262,
+      "otherMs": 22.448,
+      "negativeResiduals": 0,
+      "probeFPSIfAllGuestScales": {
+        "1": 13.205,
+        "2": 19.241,
+        "4": 24.942,
+        "8": 29.28
+      }
+    },
+    "walk8": {
+      "wasm": "a59f039a4ac153bc00c0ea6d65a31cc9153b9edc0e02bb52aa284564497e51dd",
+      "probes": 21,
+      "controlMeanMs": 60.386,
+      "probeMeanMs": 65.014,
+      "guestMs": 49.79,
+      "drawMs": 4.69,
+      "otherMs": 7.433,
+      "negativeResiduals": 2,
+      "probeFPSIfAllGuestScales": {
+        "1": 15.381,
+        "2": 24.926,
+        "4": 36.138,
+        "8": 46.625
+      }
+    }
+  },
+  "memory": {
+    "imported": false,
+    "shared": false,
+    "minPages": 16495,
+    "minBytes": 1081016320,
+    "maxPages": null
+  },
+  "echo": {
+    "node": "v25.6.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "messagesPerRound": 1000,
+    "roundTripUs": [
+      16.011,
+      9.726,
+      10.598,
+      11.292,
+      11.654
+    ],
+    "medianUs": 11.292
+  }
+}
