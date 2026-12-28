@@ -34,7 +34,10 @@ def movement(step,hud):
     down,up=step['down'],step['up']
     require(not step.get('interrupted') and down>=hud+8 and up==down+24 and step['end']==up+20 and
             step['polls']==list(range(down,up)),'incomplete exterior input')
-    start,finish,rest=step['before'],step['after'],step['rest']
+    # trace.mjs encodes integers >=65536 as hex, including positions on
+    # an exact whole-unit boundary. Keep all fractional coordinates intact.
+    start,finish,rest=([number(v) if isinstance(v,str) else v for v in step[name]]
+                       for name in ('before','after','rest'))
     require(all(len(p)==3 and all(map(math.isfinite,p)) for p in (start,finish,rest)) and
             math.isfinite(step['yaw']),'invalid exterior sample')
     dx,dy=finish[0]-start[0],finish[1]-start[1]
