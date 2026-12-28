@@ -63,3 +63,22 @@ node tools/perf/virtual_entries.mjs build/fps-stack-single/candidate build/fps-m
 在合并版命令后加 `--single` 生成 53337ca4dae0，128,240,778 字节，三组差分 71,944 + 2,284 + 30 均一致。[分块升级验证](../reports/tes4-1.0.228-cb6aa2fb/engine-upgrade-d8300c31d256-53337ca4dae0-local.json) 对照 d8300c31d256，固定分块无复用，沿用旧边界也只复用 6 / 124 块，需下载 14,913,657 字节，冷启动 17,610,859 字节。加载器使用本地响应、模拟 OPFS 和真实解码及编译，另有 60,900 字节引导。本节不含游戏数据、网络请求头和远端部署。
 
 归一化区名后发现原模块 420,998 个具名函数，合并版 420,999 个，额外的 `shr32_f` 导致大量后续调用编号随之变化。单看未压缩大小差异会漏掉这类升级回退。
+
+### 恢复跨版本复用
+
+仅对合并版 driver.cpp 中既有的 `shr32_f` 赋值表达式使用 Clang 语句级强制内联。其他文件、调用参数与求值次序保持原状。拒绝不能识别的移位调用形式。只在独立合并版使用，保留不强制内联的控制组。
+
+```sh
+set -o pipefail
+.venv/bin/python -m tools.perf.virtual_calls --output build/fps-anchor/candidate --with-compact --single --anchor-indices
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate build/fps-anchor/candidate
+.venv/bin/python -m tools.perf.call_entries --compact | node tools/perf/call_entries.mjs build/fps-stack-single/candidate build/fps-anchor/candidate
+node tools/perf/virtual_entries.mjs build/fps-stack-single/candidate build/fps-anchor/candidate
+node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-anchor/candidate --stream
+```
+
+[强制内联结果](../reports/tes4-1.0.228-cb6aa2fb/engine-upgrade-d8300c31d256-f7b15433fdf7-local.json) 为 f7b15433fdf7，共 128,240,605 字节，三组差分仍一致。具名函数同为 420,998 个，热区顺序仍有变化。沿旧边界可复用 117 / 125 块，含索引的更新量为 1,209,513 字节，较未修复版少 13,704,144 字节。冷启动为 17,610,159 字节，热启动索引为 19,906 字节。单次范围请求最多 131,072 字节。实测的是本地模拟，不包含真实 R2。
+
+### 合并版帧率筛选
+
+[129 处配对](../reports/tes4-1.0.228-cb6aa2fb/quick-mix-60-1920x1080-7a0b3f5bd06d-batch-local.json) 使用 7a0b3f5bd06d 和同样的 60 秒两序快测。两个顺序的 A−B 组内均值差的中位数均为 −1.00 ms，P95 分别由 40.7 降至 38.9、39.8 降至 38.4 ms。但 P99 分别由 52.3 升至 61.2、49.8 升至 53.0 ms。全部 1,647 个间隔混合为 27.42 FPS，最长 103.9 ms，音乐欠载 0。不能把两类调用的单项收益相加。保留实验构建，暂不替换默认入口。单入口强制内联版的升级测试不证明其独立帧率。

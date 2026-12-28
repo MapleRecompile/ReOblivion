@@ -60,6 +60,16 @@ def select_paths(rows,observations,minimum=256):
     return calls,bridges
 
 
+def anchor_shifts(code):
+    # On the combined single entry, an extra out-of-line shift helper in
+    # driver.cpp renumbers cold functions throughout the compressed engine.
+    # Only affect this translation unit. Preserve the original expression.
+    import re
+    code,n=re.subn(r'^( +)(c->r\[\d\] = shr32_f\(c, [^;]+;)',r'\1[[clang::always_inline]] \2',code,flags=re.M)
+    require(n>0 and n==code.count('shr32_f('),'unexpected driver shifts')
+    return code
+
+
 def select_virtual(rows,report):
     require(sha(PROFILE)==DIGEST,'unexpected indirect profile')
     profile=json.loads(PROFILE.read_bytes())
@@ -74,7 +84,11 @@ if __name__=='__main__':
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--single',action='store_true')
     cli.add_argument('--with-compact',action='store_true',help='include 70 static calls and inline shared targets')
+    cli.add_argument('--anchor-indices',action='store_true',help='inline combined driver shifts for chunk reuse')
     args=cli.parse_args()
+    if args.anchor_indices and not (args.with_compact and args.single):
+        cli.error('--anchor-indices requires --with-compact --single')
     def transform(source,paired):
-        rewrite(source,paired,direct=True,virtual=True,compact=args.with_compact,inline_shared=args.with_compact)
+        rewrite(source,paired,direct=True,virtual=True,compact=args.with_compact,
+                inline_shared=args.with_compact,anchor_indices=args.anchor_indices)
     print(json.dumps(build_trial(args.output,not args.single,transform)))

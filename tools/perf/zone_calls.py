@@ -191,7 +191,7 @@ def generate(driver,regions,pcs,edges,paired=True,*,direct=False,inline_shared=F
     return driver[:extern]+lookup+driver[extern:end]+trial+driver[end:],prefix
 
 
-def rewrite(source,paired,*,direct=False,compact=False,inline_shared=False,virtual=False):
+def rewrite(source,paired,*,direct=False,compact=False,inline_shared=False,virtual=False,anchor_indices=False):
     m=snapshot(source)
     report=json.loads(SAMPLE.read_bytes())
     require(sha(SAMPLE)==DIGEST and report['sourceMap']==m['files']['source-map.json'],
@@ -217,6 +217,10 @@ def rewrite(source,paired,*,direct=False,compact=False,inline_shared=False,virtu
         require(len(edges)==32,'unexpected call count')
     driver,prefix=generate((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs,edges,paired,
                            direct=direct,inline_shared=inline_shared,bridges=bridges)
+    if anchor_indices:
+        from tools.perf.virtual_calls import anchor_shifts
+        require(virtual and compact and inline_shared and not paired,'unexpected shift specialization')
+        driver=anchor_shifts(driver)
     files={'driver.cpp':driver}
     if paired:
         m['sources'].append('prefix.cpp')

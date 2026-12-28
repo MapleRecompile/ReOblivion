@@ -6,7 +6,10 @@ import pins from './dispatch_builds.json' with {type:'json'};
 
 const [original,candidate]=process.argv.slice(2);
 const base=await load(original),trial=await load(candidate);
-const single=trial.hash==='53337ca4dae0bc421ee4f619e4f6d05af94b78abee4d7c4eabe56e296c95ac36';
+const single=[
+  '53337ca4dae0bc421ee4f619e4f6d05af94b78abee4d7c4eabe56e296c95ac36',
+  'f7b15433fdf7de8f835146488eea93141fae16a6de428a9866221b051b0016c0'
+].includes(trial.hash);
 assert.ok(single || [
   '1765d91a0f19ba897ef7c89f11fcae197a83c501494d7cb2646a7e29bada6306',
   '7a0b3f5bd06df20af302fdffa1cacb4266534788d1f390150213c8ce508f79d7'

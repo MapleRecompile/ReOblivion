@@ -1,7 +1,7 @@
 import unittest
 
 from tests.test_zone_calls import CALLER,CALLEE,P,T,K,R,ROUTER,zone
-from tools.perf.virtual_calls import select_paths
+from tools.perf.virtual_calls import anchor_shifts,select_paths
 from tools.perf.zone_calls import direct_zones,specialize
 
 V,U=0x402200,0x402206
@@ -11,6 +11,13 @@ ROWS={P:dict(exit='indirect-call',targets=['1005']),K:dict(exit='return'),
 
 
 class VirtualCalls(unittest.TestCase):
+    def test_shift_anchor_keeps_the_original_expression(self):
+        shift='c->r[1] = shr32_f(c, c->r[1], 0x2u);  /* SHR ECX */'
+        raw='other();\n    '+shift+'\n'
+        self.assertEqual(anchor_shifts(raw),'other();\n    [[clang::always_inline]] '+shift+'\n')
+        with self.assertRaises(ValueError):
+            anchor_shifts(raw+'    unexpected = shr32_f(c,a,b);')
+
     def test_training_selects_without_following_nested_continuation(self):
         obs=[[P,T,256,0],[P,0,64,1000]]
         self.assertEqual(select_paths(ROWS,obs),([(P,T,K,(V,),256,0)],{T:(V,U)}))
