@@ -175,3 +175,34 @@ test('only virtual menu XML can open as read-only loose menu data',async()=>{
   assert.equal(call('CloseHandle',[h]).eax,1);
   assert.deepEqual(stats(),{opens:1,read:bytes.length,handles:0});
 });
+
+test('mounted DDS textures use the same read-only path checks as XML',async()=>{
+  const guest=new Uint8Array(0x20000),path=65536,count=66000,out=70000;
+  const texture='Data/Textures/Menus/Loading/Blocks.dds';
+  const source={files:[{path:texture,bytes:8}],async readAt(name,pos,size) {
+    assert.equal(name,texture);
+    assert.equal(pos,0);
+    return new Uint8Array(size).fill(42);
+  }};
+  const mount=mountReadOnly([{id:'game',source}],1);
+  const {call}=readFiles(guest,{mount});
+  function open(name,access=0x80000000,creation=3) {
+    guest.set(Buffer.from(name+'\0'),path);
+    return call('CreateFileA',[path,access,3,0,creation,128,0]);
+  }
+  for (const path of ['../'+texture,'Data/Textures/../a.dds','Data/Textures//a.dds',
+    'Data/Textures/CON.dds','Data/Textures/é.dds','Data/Menus/a.dds','Data/Textures/a.xml',
+    'Data/Textures/a.dds.bak','Data/Textures/a.dds:stream','Data/Textures/a.dds/b'])
+    assert.equal(open(path).pending,'unmounted file',path);
+  assert.equal(open(texture,0xc0000000).pending,'unsupported file mode');
+  assert.equal(open(texture,0x80000000,2).pending,'unsupported file mode');
+  assert.equal(open('Data/Textures/absent.dds').error,2);
+  const {eax:h}=open(texture.replaceAll('/','\\').toUpperCase());
+  assert.equal(call('WriteFile',[h,out,1,count,0]).error,5);
+  const args=[h,out,16,count,0];
+  await call('ReadFile',args).ready;
+  assert.equal(call('ReadFile',args).eax,1);
+  assert.equal(new DataView(guest.buffer).getUint32(count,true),8);
+  assert.ok(guest.subarray(out,out+8).every(n=>n===42));
+  assert.equal(call('CloseHandle',[h]).eax,1);
+});

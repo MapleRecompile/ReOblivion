@@ -125,13 +125,13 @@ export function readFiles(guest,profile={},process,sync) {
         return {eax:renderer.handle,error};
       }
       const packageFile=/^Data\/Shaders\/shaderpackage[0-9]{3}\.sdp$/i.test(path);
-      // Oblivion decides whether the loose menu wins over the archive.
+      // Oblivion decides whether the loose resource wins over the archive.
       // Validate each path component before consulting the virtual mount.
-      const menuFile=/^Data\/Menus\/.+\.xml$/i.test(path) && /^[ -~]+$/.test(path);
-      if (menuFile) {
+      const loose=/^Data\/(?:Menus\/.+\.xml|Textures\/.+\.dds)$/i.test(path) && /^[ -~]+$/.test(path);
+      if (loose) {
         try { relative(path); } catch { return {pending:'unmounted file'}; }
       }
-      if (!list && (!mount || (!packageFile && !menuFile && !/^Data\/[^/]+\.(bsa|esm|esp)$/i.test(path))))
+      if (!list && (!mount || (!packageFile && !loose && !/^Data\/[^/]+\.(bsa|esm|esp)$/i.test(path))))
         return {pending:'unmounted file'};
       if (b!==0x80000000 || c!==3 || e!==3 || f!==128 || g)
         return {pending:'unsupported file mode'};
