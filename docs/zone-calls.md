@@ -77,3 +77,20 @@ node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-call
 内联副本在驱动中额外生成六个函数体，含两种 reob_x87_binary、fpush_st、fto_float、dot_product 和 shr8_f。后续调用编号变化，导致许多代码块不能命中旧缓存。在 23 个调用区上尝试编译器 flatten 属性得到相同 Wasm 摘要，因此未保留此选项。
 
 [直接调用版的加载报告](../reports/tes4-1.0.228-cb6aa2fb/engine-upgrade-d8300c31d256-a6482269d257-local.json)在本地使用模拟 OPFS、平衡档调度器、真实 Zstd 和 Wasm 编译器验证。无缓存 192 次 Range，升级时传输 14 次 Range，复用 16,400,646 字节，升级请求量比新版本冷读低 93.18%。每次最多 131,072 字节。再次加载只取 19,905 字节索引，无引擎 Range。未计入解码器引导的 60,900 字节、实际网络开销和游戏资源。两版结果适用于这组构建，额外的函数和链接顺序都可能改变升级所需传输量。
+
+## 独立直接调用版实绘
+
+[Chrome 159 验收](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-a6482269d257-wakes-pages-poll-local.json)使用 a6482269d257、原生 1920×1080 和默认画质。本轮没有交替内核或开启 CPU 采样。出门、自动存档、重启、继续和步行通过。加载期间另有编译和回归测试，计时前已结束。音乐以静音输出运行，两次启动的缓冲欠载均为零。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-calls/direct --resolution 1920x1080 --report --restart --soak-seconds 60 --poll-soak --frame-io
+.venv/bin/python -m tools.perf.long_frames reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-a6482269d257-wakes-pages-poll-local.json
+```
+
+| 窗口 | 间隔 | FPS | P95 ms | P99 ms | 最长 ms | >50 ms | 首帧内准备 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 前窗 | 811 | 26.97 | 40.3 | 48.6 | 81.3 | 7 | 32.0 |
+| 后窗 | 771 | 25.71 | 49.5 | 72.3 | 94.2 | 38 | 50.6 |
+
+完整 60.057 秒有 1,582 个间隔，26.34 FPS，平均 37.96 ms，均超过 16.67 ms。没有超过 100 ms 的帧。单列两次窗口首帧后各窗为 27.00 和 25.76 FPS。显式等待合计 252.2 ms，主动让出 373.7 ms。扣除这两项后仍有 36 帧超过 50 ms，其中 34 帧没有资源页到达。该会话验证了独立版能实绘，不能用来推断相对独立默认版的净收益。它和上述配对版的被调区实现不同，无法直接套用配对帧差。实测后临时模块和对象清单均已清理。
