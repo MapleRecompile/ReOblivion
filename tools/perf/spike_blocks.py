@@ -12,8 +12,10 @@ from tools.perf.play_dispatch import selection
 from tools.perf.walk_cpu import graph
 
 
-def instrument(routes):
-    for script in ('scene_blocks','spike_blocks'):
+def instrument(routes,*,ordinary=False):
+    module='ordinary_blocks' if ordinary else 'spike_blocks'
+    sampler='ordinaryBlocks' if ordinary else 'lateBlocks'
+    for script in ('scene_blocks',module):
         path='/tools/perf/'+script+'.mjs'
         routes[path]=('text/javascript',(ROOT/path[1:]).read_bytes)
     def edit(file,changes):
@@ -26,9 +28,9 @@ def instrument(routes):
         routes[path]=(mime,lambda:code.encode())
     edit('save_scene',[('samples=await soak({rt,','samples=await soak({blockDriver:route.driver,rt,')])
     edit('exterior_soak',[
-        ('export async function soak({rt,',"""import {lateBlocks} from '/tools/perf/spike_blocks.mjs';
-export async function soak({blockDriver,rt,"""),
-        ('const samples=[];', 'const samples=[],blocks=lateBlocks(blockDriver);'),
+        ('export async function soak({rt,',f"""import {{{sampler}}} from '/tools/perf/{module}.mjs';
+export async function soak({{blockDriver,rt,"""),
+        ('const samples=[];', f'const samples=[],blocks={sampler}(blockDriver);'),
         ('    programs=0;', '    blocks.present(frame,at-start,at-previous,programs);\n    programs=0;'),
         ('yieldMs:parked});','yieldMs:parked,blocks:blocks.result()});'),
         ('    trial?.restore();','    blocks.restore();\n    trial?.restore();')])
