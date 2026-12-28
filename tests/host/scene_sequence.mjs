@@ -20,12 +20,19 @@ export function compareFrames(words,rows,pixels,previous) {
   }
 }
 
-export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnly=false,first=1) {
+export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnly=false,first=1,
+                              extent={width:640,height:480}) {
   if (!Number.isInteger(first) || first<1 || first>=count || (first!==1 && !endpointsOnly) ||
       !Number.isInteger(count) || count<2 || count>(endpointsOnly?8240:120) ||
       !Number.isInteger(batch) || batch<1 || batch>Math.min(count,24)) throw RangeError('scene frames');
-  if (endpointsOnly) batch=2;
-  const rows=[],pending=[],pixels=640*480,bytes=pixels*4;
+  const {width,height}=extent;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width<1 || height<1 ||
+      width>1920 || height>1080 || width*height<=1000) throw RangeError('scene extent');
+  // WebGPU copies require a 256-byte pitch. Keep both surfaces under
+  // the previous readback budget even at 1080p; strip row padding below.
+  const pitch=Math.ceil(width/64)*64,bytes=pitch*height*4;
+  const rows=[],pending=[],pixels=width*height;
+  batch=endpointsOnly?2:Math.min(batch,Math.floor(2*24*640*480*4/(2*bytes)));
   const buffer=device.createBuffer({size:2*batch*bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
   let previous,drainUs=0,mapping=false,hasIntermediate=false;
   async function drain() {
@@ -36,7 +43,12 @@ export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnl
     await buffer.mapAsync(GPUMapMode.READ);
     drainUs+=Math.round((performance.now()-start)*1000);
     try {
-      const words=new Uint32Array(buffer.getMappedRange(),0,2*size*pixels);
+      const mapped=new Uint32Array(buffer.getMappedRange(),0,2*size*pitch*height);
+      let words=mapped;
+      if (pitch!==width) {
+        words=new Uint32Array(2*size*pixels);
+        for (let y=0;y<2*size*height;y++) words.set(mapped.subarray(y*pitch,y*pitch+width),y*width);
+      }
       compareFrames(words,pending,pixels,previous);
       if (rows.length<count) previous=words.slice(-pixels);
       pending.length=0;
@@ -46,6 +58,9 @@ export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnl
     capture(images,sample,last=false,checkpoint=false) {
       if (mapping || rows.length>=count || pending.length>=batch || images.length!==2 ||
           rows.length && !rows.at(-1).returnPC) throw Error('unexpected scene swap');
+      if (images.some(t=>(t.width!==undefined && t.width!==width) ||
+                         (t.height!==undefined && t.height!==height)))
+        throw Error('scene texture size mismatch');
       if (last) {
         if (!endpointsOnly || rows.length<first) throw Error('invalid final endpoint');
         count=rows.length+1;
@@ -58,7 +73,7 @@ export function sceneSequence(device,count,batch=Math.min(count,24),endpointsOnl
       }
       const enc=device.createCommandEncoder();
       images.forEach((texture,i)=>enc.copyTextureToBuffer({texture},
-        {buffer,offset:(2*pending.length+i)*bytes,bytesPerRow:2560},[640,480]));
+        {buffer,offset:(2*pending.length+i)*bytes,bytesPerRow:pitch*4},[width,height]));
       device.queue.submit([enc.finish()]);
       pending.push(sample);
     },

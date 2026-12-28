@@ -32,7 +32,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
   const player=controls?.playerRoute({resume,quick,action});
   // Continuing outside still has a black loading fade at the first swap.
   // Compare the first player sample and all subsequent checkpoints instead.
-  const sequence=sceneSequence(device,dialogue || exterior?.returns?8240:exterior?.cross?2800:exterior?1024:player?480:120,2,true,exterior?.restart?86:1);
+  const sequence=sceneSequence(device,dialogue || exterior?.returns?8240:exterior?.cross?2800:exterior?1024:player?480:120,2,true,exterior?.restart?86:1,config.extent);
   const pending=new Set(),times=[];
   const tracked={...mount,readAt(...args) {
     const read=mount.readAt(...args);

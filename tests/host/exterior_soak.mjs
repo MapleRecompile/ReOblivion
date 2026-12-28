@@ -68,7 +68,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
     at=performance.now();
     frame++;
     if (!programs || at-previous>10000) throw Error('stalled exterior at '+frame);
-    if (!measure && at-start>=samples.length*30000) measure=sceneSequence(device,2);
+    if (!measure && at-start>=samples.length*30000) measure=sceneSequence(device,2,2,false,1,canvas);
     if (measure) measure.capture([target.colorTexture(),canvas.getContext('webgpu').getCurrentTexture()],
       {programs,frame});
     trial?.record(at-previous,programs,waitMs,parked);

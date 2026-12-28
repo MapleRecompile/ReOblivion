@@ -156,12 +156,13 @@ async function runMounted(graphics,device,config,instance,canvas,target,memory,s
   const result=await saveScene(instance.exports,{...config,restored:true,player:true,gate:true},
     mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart,config.cross,config.returns,memory,config.warm,restored));
   if (config.preview) {
-    const rgba=await target.readTarget({texture:target.colorTexture(),width:640,height:480,mip:0});
+    const texture=target.colorTexture(),{width,height}=texture;
+    const rgba=await target.readTarget({texture,width,height,mip:0});
     for (let i=0;i<rgba.length;i+=4) {
       const b=rgba[i];rgba[i]=rgba[i+2];rgba[i+2]=b;rgba[i+3]=255;
     }
-    const copy=new OffscreenCanvas(640,480);
-    copy.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer),640),0,0);
+    const copy=new OffscreenCanvas(width,height);
+    copy.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer,rgba.byteOffset,rgba.byteLength),width,height),0,0);
     result.preview=new Uint8Array(await (await copy.convertToBlob()).arrayBuffer()).toBase64();
   }
   // Drain background writes after measuring the scene, never on a frame boundary.

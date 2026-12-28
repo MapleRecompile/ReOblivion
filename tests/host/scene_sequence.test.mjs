@@ -149,3 +149,51 @@ test('deferred readbacks reserve distinct ranges and validate all guest returns 
   assert.ok(checked.slice(1).every(row=>row.changed===1));
   talk.close();
 });
+
+test('read the complete swap and canvas at HD resolutions without comparing padded bytes',async t=>{
+  for (const [name,value] of Object.entries({GPUBufferUsage:{COPY_DST:1,MAP_READ:2},GPUMapMode:{READ:1}})) {
+    if (globalThis[name]) continue;
+    globalThis[name]=value;
+    t.after(()=>{delete globalThis[name];});
+  }
+  const event={handled:true,eax:0,symbol:'@com!IDirect3DDevice9#17.Present',next:0x6d22f1};
+  for (const [width,height] of [[800,600],[1280,720],[1920,1080]]) {
+    const pitch=Math.ceil(width/64)*64;
+    let mapped,submits=0;
+    const device={
+      createBuffer({size}){
+        assert.ok(size<=2*24*640*480*4);
+        mapped=new Uint32Array(size/4);
+        return {async mapAsync(){},getMappedRange:()=>mapped.buffer,unmap(){},destroy(){}};
+      },
+      queue:{submit(){submits++;}},
+      createCommandEncoder:()=>({
+        copyTextureToBuffer({texture},{offset,bytesPerRow},extent) {
+          assert.deepEqual(extent,[width,height]);
+          assert.equal(bytesPerRow,4*pitch);
+          for (let y=0;y<height;y++) {
+            const start=offset/4+y*pitch;
+            mapped.fill(y+1,start,start+width);
+            mapped.fill(texture.pad,start+width,start+pitch);
+          }
+          mapped[offset/4+(height-1)*pitch+width-1]=submits+1;
+        },
+        finish(){}
+      })
+    };
+    const seq=sceneSequence(device,2,2,false,1,{width,height});
+    const texture={width,height,pad:1};
+    assert.throws(()=>seq.capture([texture,{width:640,height:480}],{}),/texture size/);
+    for(let i=0;i<2;i++) {
+      seq.capture([texture,{...texture,pad:2}],{});
+      seq.returned(event);
+    }
+    const {rows}=await seq.finish();
+    assert.equal(rows[1].checked,width*height);
+    assert.equal(rows[1].changed,1);
+    seq.close();
+    sceneSequence(device,24,24,false,1,{width,height}).close();
+  }
+  for(const width of [0,1.5,1921,Infinity])
+    assert.throws(()=>sceneSequence({},2,2,false,1,{width,height:720}),/extent/);
+});
