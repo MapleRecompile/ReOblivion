@@ -53,3 +53,38 @@ node --test tests/perf/state_access.test.mjs
 .venv/bin/python -m tools.perf.state_access build/fps-wide/source build/fps-wide/candidate \
   --objdump ../emsdk/upstream/bin/llvm-objdump
 ```
+
+## 独立去冗余原型
+
+[同模块对照](../reports/tes4-1.0.228-cb6aa2fb/walk-defer-state.json)
+在 `run_prefix` 中对 4025 个块的 4960 条直连边先取下一 EIP，再写上一块地址。
+CPU 和 previous 必须是不同对象，仍然逐块提交两者。另有 313 个末尾条件跳转，
+在剩余预算非零、无故障、命中区内直接后继且后继确定重写全部相关标志时，
+仅计算跳转所需的谓词。生成器只接受固定整数表达式，在后继的访存、
+调用、读取旧标志或控制流之前结束覆盖证明。未命中、预算耗尽和故障均执行原分支。
+该原型仅用于上述版本的局部配对实验，没有接入产品构建。
+
+复测使用新的空输出目录。使用同一套已验证的源、工具链和对象缓存。
+
+```sh
+src=build/fps-wide/source
+out=build/defer-test
+.venv/bin/python -m unittest tests.test_defer_state
+.venv/bin/python -m tools.perf.defer_state "$src" "$out" --cache build/obj-cache
+node tests/perf/defer_state.mjs "$out"
+node tools/perf/value_budget.mjs "$out" "$src" AB
+node tools/perf/lookup_hit.mjs "$out" AB
+for i in 1 2 3 4 5 6; do node tools/perf/zone_state.mjs "$out" "$src"; done
+```
+
+独立差分包含 4096 次返回或陷阱状态比较。覆盖 64 种标志初值、24 块路径的
+所有预算切点与余量、两侧出口，以及 128 次真实越界陷阱，含条件前和继续到下一轮
+再触发的读故障。另验证 4881 个纯寄存器样本、41 个预算截点、964 个返回跳转
+和 3293 个查找样本。以上通过不代表覆盖全部 313 个分支。
+
+zone 记录 A 为实验，B 为原版。每进程交替次序，六个进程的每块节约中位数
+在 0x6dff70、0x6e0080、0x6d8100 上分别为 0.056、0.043、0.110 ns。
+按 wide 中相等路径、比较路径和八轮循环的频率及各自 5、2、24 块折算，
+合计约 0.011 ms/间隔。模块布局和同机负载均可能影响这类小差值，未测 Chrome。
+没有证据支持推广。下一步优先寻找可一次跳过多个块的有界循环，
+或能在区内安全推迟一整组状态写入的连续路径。
