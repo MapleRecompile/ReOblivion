@@ -132,16 +132,39 @@ def generate(driver,regions,pcs):
     return driver[:extern]+lookup+driver[extern:end]+trial+driver[end:],prefix,stats
 
 
+def single(driver,prefix,head):
+    # Keep observer and dirty tracking turns on an out-of-line copy of the
+    # original kernel. Only the fast path is the public run export.
+    entry='uint32_t run(uint32_t budget) {'
+    trial='uint32_t run_prefix(uint32_t budget) {'
+    require(driver.count(entry)==driver.count(trial)==driver.count('return run(budget);')==1
+            and 'run_observed' not in driver and head and prefix.startswith(head)
+            and driver.count(head)==1 and 'writes_hot_' not in driver,'unexpected paired writes')
+    driver=driver.replace(entry,'static __attribute__((noinline)) '+entry.replace('run(','run_observed('))
+    driver=driver.replace('return run(budget);','return run_observed(budget);').replace(trial,entry)
+    # A stack-specialized helper can have both the original and rewritten body.
+    extra=re.sub(r'\bhot_(?=[0-9a-f]{8}\()', 'writes_hot_',prefix[len(head):])
+    require('writes_hot_' in extra and 'run_prefix' not in driver,'missing private helpers')
+    return driver+'\n'+extra
+
+
 def rewrite(source,paired):
     m=snapshot(source)
-    require(paired and m['files']['include/x86.h']=='d3d253c9e72576c9d587f5237012456570e2508dd660b947c0489beb1eaf203d'
+    require(m['files']['include/x86.h']=='d3d253c9e72576c9d587f5237012456570e2508dd660b947c0489beb1eaf203d'
             and m['files']['regions.cpp']=='e9ea634060e9ae430f9f8b1112952f7912cba3e1fc50633dfb1af34a8cf76774',
             'unexpected stack snapshot')
     pcs=tuple(int(pc,16) for pc in m['sceneRegions'])
-    driver,prefix,stats=generate((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs)
-    m['sources'].append('prefix.cpp')
-    m['exports'].append('run_prefix')
-    for name,code in [('driver.cpp',driver),('prefix.cpp',prefix)]:
+    regions=(source/'regions.cpp').read_text()
+    driver,prefix,stats=generate((source/'driver.cpp').read_text(),regions,pcs)
+    files={}
+    if paired:
+        m['sources'].append('prefix.cpp')
+        m['exports'].append('run_prefix')
+        files['prefix.cpp']=prefix
+    else:
+        driver=single(driver,prefix,regions.split(HEADER,1)[0])
+    files['driver.cpp']=driver
+    for name,code in files.items():
         (source/name).write_text(code)
         m['files'][name]=sha(source/name)
     m['generator']['tools/perf/zone_writes.py']=sha(Path(__file__))
@@ -152,4 +175,6 @@ def rewrite(source,paired):
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output',type=Path,required=True)
-    print(json.dumps(build_trial(cli.parse_args().output,True,rewrite)))
+    cli.add_argument('--single',action='store_true')
+    args=cli.parse_args()
+    print(json.dumps(build_trial(args.output,not args.single,rewrite)))

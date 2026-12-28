@@ -14,7 +14,8 @@ async function compile(dir) {
 
 const base=await compile(process.argv[2]),trial=await compile(process.argv[3]);
 assert.equal(base.hash,'d8300c31d25649b5425a759a1aaa6086d89ab307fa9ce464c9de91ad1e7a110e');
-assert.equal(trial.hash,'f1f124dc498ac85bcfa8ca7218c8af102140807bb557190839d67c83177a5a6f');
+const paired=trial.hash==='f1f124dc498ac85bcfa8ca7218c8af102140807bb557190839d67c83177a5a6f';
+if (!paired) assert.equal(trial.hash,'bc6d388007afceaf544b4f5de5d338075994f7ef0d15b4fe36cc5148ec1e5317');
 const code=readFileSync('generated/post/regions.cpp','utf8').split('void hot_0087eacd(')[1].split('\n}')[0];
 const stores=[...code.matchAll(/wr32\((0x[0-9a-f]+)u,/g)].map(m=>Number(m[1]));
 const first=0xb52138,end=0xb52420,stack=0x9000100;
@@ -56,7 +57,8 @@ for(const offset of [0,1,2,3]) {
   // each alignment so thousands of deliberate traps cannot exhaust it.
   const original=new WebAssembly.Instance(base.module).exports;
   const candidate=new WebAssembly.Instance(trial.module).exports;
-  const a=prepare(original,original.run),b=prepare(candidate,candidate.run_prefix);
+  const a=prepare(original,original.run),b=prepare(candidate,paired?candidate.run_prefix:candidate.run);
+  assert.equal(typeof candidate.run_prefix,paired?'function':'undefined');
   // Overlap the saved-register stack first with inputs and then with outputs.
   for (const sp of [stack,0xacf830,0xb526d8,first+20]) {
     for(const dirty of [false,true]) for (const watch of [0,...new Set(stores.map(addr=>addr+offset))]) {

@@ -5,7 +5,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.perf.zone_writes import ARENA, HEADER, START, ZONE, generate, optimize
+from tools.perf.zone_writes import ARENA, HEADER, START, ZONE, generate, optimize, single
 
 
 def store(addr,value='c->r[0]'):
@@ -54,6 +54,16 @@ class Writes(unittest.TestCase):
         self.assertIn('if (g_watch_len || g_dirty_count || recomp_frame_watch || g_mem!=arena) return run(budget);',code)
         self.assertIn('const uint32_t v=0x77u;',prefix)
         self.assertNotIn('0x78u',prefix)
+        merged=single(code,prefix,head)
+        self.assertNotIn('run_prefix',merged)
+        self.assertEqual(merged.count('uint32_t run('),1)
+        self.assertEqual(merged.count('run_observed('),2)
+        self.assertEqual(merged.count('writes_hot_00401010('),2)
+        self.assertEqual(merged.count(head),1)
+        self.assertIn('return run_observed(budget);',merged)
+        self.assertIn('return stack_region();',merged)
+        with self.assertRaises(ValueError):
+            single(code.replace('return run(budget);','return 0;'),prefix,head)
 
     @unittest.skipUnless(shutil.which('clang++'),'requires clang++')
     def test_small_observed_and_aliasing_cases(self):
