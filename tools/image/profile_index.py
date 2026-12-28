@@ -27,7 +27,8 @@ def index(image):
             if file.size != item['bytes'] or file.fat_time != item['fatTime']:
                 raise ValueError(f'image metadata mismatch for {path}')
             runs[path] = file.extents
-        return dict(identity=[str(n) for n in (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)],
+        return dict(identity=[str(n) for n in (stat.st_dev, stat.st_ino, stat.st_size,
+                                               stat.st_mtime_ns, stat.st_ctime_ns)],
                     runs=runs)
 
 

@@ -7,6 +7,14 @@ import {constants} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {mountReadOnly} from '../web/vfs/readonly.mjs';
 
+// A local change token, not a full-image digest. Include ctime so an
+// in-place edit followed by restoring mtime invalidates old page URLs.
+export async function checkImageIdentity(file,identity) {
+  const stat=await file.stat({bigint:true});
+  if ([stat.dev,stat.ino,stat.size,stat.mtimeNs,stat.ctimeNs].some((n,i)=>String(n)!==identity[i]))
+    throw Error('image changed since mount');
+}
+
 // Local diagnostics only. No physical offset is published or supplied by guest code.
 export async function imageProfile(path,{onRead,layers=[]}={}) {
   const root=fileURLToPath(new URL('../',import.meta.url));
@@ -24,9 +32,7 @@ export async function imageProfile(path,{onRead,layers=[]}={}) {
         throw Error('unsupported local image range');
       const file=await open(image,constants.O_RDONLY | constants.O_NOFOLLOW);
       try {
-        const stat=await file.stat({bigint:true});
-        if ([stat.dev,stat.ino,stat.size,stat.mtimeNs].some((n,i)=>String(n)!==identity[i]))
-          throw Error('image changed since mount');
+        await checkImageIdentity(file,identity);
         const bytes=new Uint8Array(size);
         let done=0;
         for (const [start,physical,length] of runs[name]) {
@@ -40,6 +46,7 @@ export async function imageProfile(path,{onRead,layers=[]}={}) {
           if (done===size) break;
         }
         if (done!==size) throw Error('incomplete image range');
+        await checkImageIdentity(file,identity);
         if (name===template.path && createHash('sha256').update(bytes).digest('hex')!==template.sha256)
           throw Error('default INI mismatch');
         onRead?.({name,offset,size});
