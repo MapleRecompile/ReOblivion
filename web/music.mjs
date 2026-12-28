@@ -11,7 +11,7 @@ export function musicOutput(context,destination=context?.destination) {
     let playing=false,closed=false,origin,paused=0,submitted=0,decoded=0,used=0,lastPacket,packetGapMs,readMs,leadMs;
     let delay={run:0.08,recovery:0.04};
     let left=new Float32Array(batchFrames*frameSamples),right=new Float32Array(left.length);
-    const queue=new Set(),gain=context?.createGain();
+    const queue=new Set(),packetEnds=new Set(),gain=context?.createGain();
     function setVolume(value) {
       if (!gain) return;
       const level=value<=-10000?0:10**(value/2000);
@@ -19,19 +19,29 @@ export function musicOutput(context,destination=context?.destination) {
       else gain.gain.setValueAtTime(level,context.currentTime);
     }
     if (gain) {gain.connect(destination);setVolume(volume);}
+    function startTime(when) {
+      // Converting whole sample offsets back to seconds can put a start
+      // just before the intended frame. Web Audio then interpolates the
+      // entire clip. Correct only roundoff, preserving sub-frame starts.
+      const sample=when*context.sampleRate,next=Math.round(sample);
+      const epsilon=Number.EPSILON*next;
+      return next>sample && next-sample<=2*epsilon?(next+epsilon)/context.sampleRate:when;
+    }
     function schedule(entry) {
       if (!context || !playing || entry.source) return;
       const now=context.currentTime;
       if (origin===undefined) origin=now+delay.run-paused;
       const skip=Math.max(0,paused-entry.start);
       if (skip>=entry.clip.duration) {queue.delete(entry);return;}
-      if (origin+entry.start+skip<now) {
+      let when=startTime(origin+entry.start+skip);
+      if (when<now) {
         stats.underruns++;
-        const lateMs=Math.ceil(1000*(now-origin-entry.start-skip));
+        const lateMs=Math.ceil(1000*(now-when));
         stats.maxLateMs=Math.max(stats.maxLateMs??0,lateMs);
         stats.firstLate??={second:Math.floor(now),sample:Math.round(entry.start*rate),lateMs,packetGapMs,readMs,leadMs,
           decodeLagMs:Math.round(1000*(now-lastPacket)),remaining:submitted-decoded};
         origin=now+delay.recovery-entry.start-skip;
+        when=startTime(now+delay.recovery);
       }
       const source=context.createBufferSource();
       source.buffer=entry.clip;
@@ -40,13 +50,12 @@ export function musicOutput(context,destination=context?.destination) {
         source.disconnect();
         if (entry.source!==source) return;
         queue.delete(entry);
-        // A page need not contain a multiple of twelve frames. Under
-        // pressure use its decoded tail while two scheduled clips remain.
-        // A stalled decoder may otherwise strand up to 287 ms of PCM.
+        // A decoder still working on a packet can hold a partial batch
+        // when the playback queue is nearly empty.
         if (playing && queue.size===2 && used) publish();
       };
       entry.source=source;
-      source.start(origin+entry.start+skip,skip);
+      source.start(when,skip);
     }
     function publish() {
       if (context && used) {
@@ -74,7 +83,9 @@ export function musicOutput(context,destination=context?.destination) {
           }
         }
         used+=frameSamples;decoded+=frameSamples;stats.decoded+=frameSamples;
-        if (used===left.length) publish();
+        // Release every complete packet, even with onended callbacks
+        // backlogged. Several packets may be queued in the decoder.
+        if (packetEnds.delete(decoded) || used===left.length) publish();
       } catch (e) {error=e;}
       finally {frame.close();}
     }
@@ -97,7 +108,7 @@ export function musicOutput(context,destination=context?.destination) {
     }
     function close() {
       closed=true;
-      pause();queue.clear();
+      pause();queue.clear();packetEnds.clear();
       if (decoder.state!=='closed') decoder.close();
       gain?.disconnect();
       stats.closed++;
@@ -127,6 +138,7 @@ export function musicOutput(context,destination=context?.destination) {
         for (let i=0;i<bytes.length;) {
           const end=i+626+((bytes[i+2]>>1)&1);
           if (i+4>bytes.length || end>bytes.length) throw Error('partial music frame');
+          if (end===bytes.length) packetEnds.add(submitted+frameSamples);
           decoder.decode(new EncodedAudioChunk({type:'key',timestamp:Math.round(submitted*1e6/rate),
             data:bytes.subarray(i,end)}));
           submitted+=frameSamples;i=end;

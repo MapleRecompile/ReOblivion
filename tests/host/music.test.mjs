@@ -4,15 +4,22 @@ import {musicOutput} from '../../web/music.mjs';
 
 // Check scheduling independently of browser decoder latency. The WebCodecs
 // acceptance route separately tests real frames from the mounted image.
-function fixture(t,destination) {
+function fixture(t,destination,defer=false) {
+  const pending=[];
+  function decode(count=pending.length) {
+    assert.ok(count<=pending.length);
+    for (let i=0;i<count;i++) pending.shift()();
+  }
   class Decoder {
     constructor({output}) {this.output=output;}
     configure(config) {assert.equal(config.codec,'mp3');}
     decode() {
-      this.output({sampleRate:44100,numberOfChannels:2,numberOfFrames:1152,
+      const send=()=>this.output({sampleRate:44100,numberOfChannels:2,numberOfFrames:1152,
         copyTo(dst){dst.fill(0.25);},close(){}});
+      if (defer) pending.push(send);
+      else send();
     }
-    async flush() {}
+    async flush() {decode();}
     close() {this.state='closed';}
   }
   for (const [name,value] of Object.entries({AudioDecoder:Decoder,EncodedAudioChunk:class {}})) {
@@ -21,7 +28,7 @@ function fixture(t,destination) {
     t.after(()=>{if (old) Object.defineProperty(globalThis,name,old);else delete globalThis[name];});
   }
   const sources=[];
-  const ctx={currentTime:0,
+  const ctx={currentTime:0,sampleRate:44100,
     createBuffer(ch,n,rate){return {duration:n/rate,copyToChannel(){}};},
     createGain(){return {gain:{setValueAtTime(){},setTargetAtTime(){}},connect(to){assert.equal(to,destination);},disconnect(){}};},
     createBufferSource() {
@@ -33,7 +40,7 @@ function fixture(t,destination) {
   const signal=(type,extra)=>mixer.receive({id:3,type,...extra});
   const packet=n=>new Uint8Array(626*n);
   signal('open',{volume:0});
-  return {ctx,mixer,sources,signal,packet};
+  return {ctx,mixer,sources,signal,packet,decode};
 }
 
 test('music scheduling bridges guest stalls and keeps only the unplayed part after pause',async t=>{
@@ -64,14 +71,15 @@ test('music scheduling bridges guest stalls and keeps only the unplayed part aft
 });
 
 test('pausing during starvation never discards delayed samples or a partial batch',async t=>{
-  const {ctx,mixer,sources,signal,packet}=fixture(t);
+  const {ctx,mixer,sources,signal,packet,decode}=fixture(t,undefined,true);
   signal('run');
-  signal('data',{bytes:packet(14),start:0});
+  signal('data',{bytes:packet(24),start:0});
+  decode(14);
   assert.equal(sources.length,1);
   ctx.currentTime=2;
   sources[0].onended();
   signal('pause');
-  signal('data',{bytes:packet(10),start:14*1152});
+  decode(10);
   ctx.currentTime=3;
   signal('run');
   assert.equal(sources.length,2);
@@ -128,8 +136,8 @@ test('decoded audio at a 64 KiB page boundary bridges a delayed refill before th
   const {ctx,mixer,sources,signal,packet}=fixture(t);
   signal('run');
   signal('data',{bytes:packet(104),start:0});
-  // Eight complete Web Audio buffers plus eight already decoded frames.
-  assert.equal(sources.length,8);
+  // Eight complete buffers plus the eight-frame tail, already scheduled.
+  assert.equal(sources.length,9);
   const at=frames=>0.08+frames*1152/44100;
   for (let i=0;i<7;i++) {
     ctx.currentTime=at((i+1)*12);
@@ -149,9 +157,10 @@ test('decoded audio at a 64 KiB page boundary bridges a delayed refill before th
 });
 
 test('stale end callbacks after resume cannot release or duplicate the current packet tail',async t=>{
-  const {ctx,mixer,sources,signal,packet}=fixture(t);
+  const {ctx,mixer,sources,signal,packet,decode}=fixture(t,undefined,true);
   signal('run',{delay:{run:0.09,recovery:0.05}});
-  signal('data',{bytes:packet(44),start:0});
+  signal('data',{bytes:packet(56),start:0});
+  decode(44);
   assert.equal(sources.length,3);
   assert.equal(sources[0].time,0.09);
   ctx.currentTime=0.1;
@@ -166,10 +175,91 @@ test('stale end callbacks after resume cannot release or duplicate the current p
   assert.equal(sources.length,7);
   assert.equal(sources.at(-1).buffer.duration,8*1152/44100);
   ctx.currentTime=4;
-  signal('data',{bytes:packet(12),start:44*1152});
+  decode(12);
   assert.equal(sources.at(-1).time,4.05);
   const stats=await mixer.finish();
   assert.equal(stats.underruns,1);
   assert.equal(stats.decoded,56*1152);
+  signal('close');
+});
+
+for (const blocked of ['window','decoder']) {
+  test('packet tails bridge a late refill despite delayed '+blocked+' callbacks',async t=>{
+    const {ctx,mixer,sources,signal,packet,decode}=fixture(t,undefined,true);
+    const at=frames=>0.08+frames*1152/44100;
+    signal('run');
+    signal('data',{bytes:packet(104),start:0});
+    if (blocked==='window') {
+      // The audio thread advances normally while onended callbacks are backlogged.
+      decode();
+    } else {
+      // The decoder has no spare samples yet when only two clips remain.
+      decode(96);
+      for (let i=0;i<6;i++) {
+        ctx.currentTime=at(12*(i+1));
+        sources[i].onended();
+      }
+      ctx.currentTime=at(80);
+      decode();
+      ctx.currentTime=at(84);
+      sources[6].onended();
+    }
+    ctx.currentTime=at(100);
+    signal('data',{bytes:packet(105),start:104*1152,last:true});
+    const stats=await mixer.finish();
+    assert.equal(stats.underruns,0);
+    assert.equal(stats.decoded,209*1152);
+    let total=0;
+    for (const {time,buffer} of sources) {
+      assert.equal(Math.round((time-0.08)*44100),total);
+      total+=Math.round(buffer.duration*44100);
+    }
+    assert.equal(total,stats.decoded);
+    signal('close');
+  });
+}
+
+test('arrival exactly at the next audio frame cannot become a 40 ms recovery gap from roundoff',t=>{
+  const {ctx,mixer,sources,signal,packet}=fixture(t);
+  signal('run');
+  signal('data',{bytes:packet(24),start:0});
+  ctx.currentTime=(3528+24*1152)/ctx.sampleRate;
+  assert.ok(0.08+24*1152/44100<ctx.currentTime);
+  signal('data',{bytes:packet(12),start:24*1152});
+  assert.equal(mixer.stats().underruns,0);
+  assert.equal(Math.round(sources.at(-1).time*ctx.sampleRate),3528+24*1152);
+  signal('close');
+});
+
+test('queued packet boundaries stay sample-aligned with at most one extra node per page',async t=>{
+  const {ctx,mixer,sources,signal,packet,decode}=fixture(t,undefined,true);
+  let submitted=0;
+  signal('run');
+  for (let i=0;i<24;i++) {
+    const frames=104+i%2;
+    signal('data',{bytes:packet(frames),start:submitted});
+    submitted+=frames*1152;
+  }
+  decode();
+  assert.equal(sources.length,24*9);
+  let frame=3528;
+  for (const {time,buffer} of sources) {
+    const difference=time*ctx.sampleRate-frame;
+    assert.ok(difference>=0 && difference<=2*Number.EPSILON*frame);
+    frame+=Math.round(buffer.duration*44100);
+  }
+  assert.equal(frame-3528,submitted);
+  assert.equal((await mixer.finish()).underruns,0);
+  signal('close');
+});
+
+test('preserve genuine fractional sample times on a 48 kHz device',t=>{
+  const {ctx,sources,signal,packet}=fixture(t);
+  ctx.sampleRate=48000;
+  signal('run');
+  signal('data',{bytes:packet(24),start:0});
+  const scheduled=0.08+12*1152/44100;
+  assert.ok(!Number.isInteger(scheduled*ctx.sampleRate));
+  assert.equal(sources[1].time,scheduled);
   signal('close');
 });
