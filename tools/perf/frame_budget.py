@@ -1,0 +1,44 @@
+"""Calculate how much sustained frame time remains after removing measured waits."""
+import argparse
+import json
+from pathlib import Path
+
+from tools.accept_exterior import frame_io_summary, soak_summary
+from tools.analyze.pe import require
+
+
+def budget(rows):
+    """Hold all other work constant. This is arithmetic, not a projected Worker speedup."""
+    require(len(rows)>=2 and all(
+        'demand' in r and
+        sum(item[3] for item in r['demand']['rows'])<=1000*r['yieldMs']+len(r['demand']['rows'])+1
+        for r in rows[1:]),'expected frame I/O report with bounded yields')
+    io=frame_io_summary(rows)
+    s=soak_summary(rows)
+    n=s['intervals']
+    require(n>0 and s['ms']>0 and all(
+        cur['frame']-prev['frame']==cur['timing']['intervals']>0 and
+        abs(cur['elapsedMs']-prev['elapsedMs']-cur['timing']['ms'])<1 and
+        0<=cur['waitMs']<cur['timing']['ms'] and
+        0<=cur['yieldMs']<cur['timing']['ms']-cur['waitMs']
+        for prev,cur in zip(rows,rows[1:])), 'invalid frame accounting')
+    # demand.rows is sparse. Every interval >=50 ms is present, but
+    # shorter intervals without a wait or page can be omitted.
+    slow=[(t-w-y) for row in rows[1:] for _,t,w,y,*_ in row['demand']['rows'] if t>50000]
+    require(len(slow)==s['overMs']['50'],'missing slow frame')
+    rest=(s['ms']-s['waitMs']-s['yieldMs'])/n
+    return dict(intervals=n,fps=s['fps'],meanMs=s['meanMs'],waitMs=s['waitMs']/n,
+                yieldMs=s['yieldMs']/n,residualMs=rest,remainingGapMs=max(0,rest-1000/60),
+                over50=s['overMs']['50'],residualOver50=sum(t>50000 for t in slow),
+                over100=io.get('longFrames',0),residualOver100=sum(t>100000 for t in slow),
+                received=sum(r['demand']['received'] for r in rows[1:]))
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('reports',nargs='+',type=Path)
+    args=cli.parse_args()
+    for path in args.reports:
+        run=json.loads(path.read_bytes())['reload']
+        print(json.dumps(dict(report=path.name,resolution=run.get('resolution','640x480'),
+                              wasm=run['wasmSha256'],**budget(run['soak']))))

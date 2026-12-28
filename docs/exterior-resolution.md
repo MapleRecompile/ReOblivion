@@ -24,3 +24,19 @@ Continue 和确认框通过原有菜单对象及按钮的父级位置计算目�
 转镜 30.062 秒，共 819 个间隔，平均 27.24 FPS、36.71 ms。P99 为 64.2 ms，最长 108.2 ms，最慢十秒 26.9 FPS。全部间隔都超过 16.67 ms。17 个超过 50 ms，2 个超过 100 ms。首次和重启的静音音乐欠载均为零。
 
 两次高清测试各自运行于独立的 Chrome 进程，镜头轨迹、资源到达和编译时机都有差别。这次 1080p 的帧率高于 720p，不能由此推断提升分辨率可以提速。仅检验默认画质的指定尺寸，未覆盖高画质或全流程。
+
+## 等待与每帧预算
+
+[帧耗时分析](../tools/perf/frame_budget.py)读取含 `--frame-io` 的完整记录，按总时间和总间隔数计算。以其他工作耗时不变为前提，扣除已记录的显式等待和主动让出，将剩余时间与 60 FPS 的 16.67 ms 比较。剩余时间仍包含游戏、宿主、绘制提交和系统调度等开销，不能直接当作 CPU 时间。下表每帧时间单位为 ms。
+
+| 尺寸 | 时长 | 实测 FPS | 每帧 | 等待 | 主动让出 | 扣除后 | 距 60 FPS 仍差 | 超过 50 ms 的帧数，扣除前 → 后 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [640×480](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-d8300c31d256-wakes-pages-links-poll-samplers-local.json) | 120 s | 28.46 | 35.14 | 0.14 | 0.25 | 34.75 | 18.09 | 40 → 20 |
+| 1280×720 | 30 s | 25.93 | 38.57 | 0.27 | 0.29 | 38.01 | 21.34 | 19 → 12 |
+| 1920×1080 | 30 s | 27.24 | 36.71 | 0.26 | 0.18 | 36.27 | 19.60 | 17 → 12 |
+
+每个超过 50 ms 的帧都有单独记录，未记录的短帧仍计入平均值。逐帧扣减使用微秒取整值，临界处可能差数微秒。等待包含不同的异步操作，主动让出可供浏览器推进其他工作，真实执行时不能假设二者可以消失。资源 Worker 的效果应另测带宽峰值、阻塞和欠载。持续帧率仍需优先降低[游戏主线程](guest-workers.md)和[热区分派](walk-cpu.md)开销。
+
+```sh
+.venv/bin/python -m tools.perf.frame_budget reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-d8300c31d256-wakes-pages-links-poll-samplers-local.json reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-30-1280x720-d8300c31d256-wakes-pages-poll-local.json reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-30-1920x1080-d8300c31d256-wakes-pages-poll-local.json
+```
