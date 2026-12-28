@@ -33,7 +33,9 @@ def movement(step,hud):
     """Separate motion after sampled W input from vertical settling at spawn."""
     down,up=step['down'],step['up']
     require(not step.get('interrupted') and down>=hud+8 and up==down+24 and step['end']==up+20 and
-            step['polls']==list(range(down,up)),'incomplete exterior input')
+            step['polls']==list(range(down,up)),
+            f"incomplete exterior input hud={hud} down={down} up={up} end={step.get('end')} "
+            f"interrupted={bool(step.get('interrupted'))} polls={step.get('polls')}")
     # trace.mjs encodes integers >=65536 as hex, including positions on
     # an exact whole-unit boundary. Keep all fractional coordinates intact.
     start,finish,rest=([number(v) if isinstance(v,str) else v for v in step[name]]

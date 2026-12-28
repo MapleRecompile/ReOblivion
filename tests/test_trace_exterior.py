@@ -3,6 +3,11 @@ from tools.trace_exterior import movement
 
 
 class ExteriorCoordinates(unittest.TestCase):
+    def test_unexpected_poll_is_identifiable_from_the_failure(self):
+        step=dict(down=8,up=32,end=52,polls=list(range(9,32)))
+        with self.assertRaisesRegex(ValueError,r'down=8 up=32 end=52 interrupted=False polls=\[9,'):
+            movement(step,0)
+
     def test_mixed_hex_and_fractional_position_samples(self):
         step=dict(down=8,up=32,end=52,polls=list(range(8,32)),yaw=0,
                   before=[1.125,81919.75,200],after=[1.125,'0x14010',200],

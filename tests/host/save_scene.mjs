@@ -164,7 +164,8 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
       controls.playerSummary(player);
       let samples;
       if (config.soakSeconds) {
-        const {soak}=await import('./exterior_soak.mjs');
+        const {soak,checkSoakWalk}=await import('./exterior_soak.mjs');
+        checkSoakWalk(exterior.options.detour.record);
         Object.assign(target,{present,readTarget,drawIndexed,drawProgrammable});
         samples=await soak({rt,device,canvas,target,source:exterior.source,memory:exterior.memory,
           audio:action.audio,seconds:config.soakSeconds,frameIO:config.frameIO,

@@ -1,7 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assets} from '../../web/play-assets.mjs';
-import {soakTiming,pairedFrames,framePages} from './exterior_soak.mjs';
+import {soakTiming,pairedFrames,framePages,checkSoakWalk} from './exterior_soak.mjs';
+
+test('an invalid walk aborts before outdoor measurement',()=>{
+  const polls=Array.from({length:24},(_,i)=>i+108);
+  const check=changes=>checkSoakWalk({hud:100,exterior:{down:108,up:132,end:152,polls,...changes}});
+  check({});
+  for (const bad of [{interrupted:true},{polls:polls.slice(1)},{polls:polls.with(9,118)},
+                     {down:107},{up:131},{end:153}])
+    assert.throws(()=>check(bad),/incomplete exterior input before soak/);
+  assert.throws(()=>checkSoakWalk({}),/incomplete exterior input/);
+});
 
 test('outdoor soak retains the interval between successive windows',()=>{
   const times=Array.from({length:601},(_,i)=>i*50+987);

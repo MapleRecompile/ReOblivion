@@ -11,6 +11,15 @@ export function soakTiming(times) {
   return {...summary,intervals:newFrames-1,ms:end-start};
 }
 
+// Fail before a long timed run if Continue already missed a movement poll.
+// Keep the independent Python verification of the final report.
+export function checkSoakWalk({hud,exterior}) {
+  const {down,up,end,polls,interrupted}=exterior??{};
+  if (!Number.isInteger(down) || !(down>=hud+8) || interrupted || up!==down+24 ||
+      end!==up+20 || polls?.length!==24 || !polls.every((n,i)=>n===down+i))
+    throw Error('incomplete exterior input before soak '+JSON.stringify({hud,down,up,end,interrupted,polls}));
+}
+
 // After the regular Continue checks, keep the same guest, browser and device.
 // Keep only one sampling interval's frame history. A small mouse pan prevents
 // the game's idle camera taking over without moving the character to a new cell.
