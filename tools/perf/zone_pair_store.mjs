@@ -1,50 +1,64 @@
-// Full hot entry comparisons in one private module. B=dot, A=pair-store.
+// Compare full hot entries through the paired module or two ordinary builds.
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {join} from 'node:path';
-import {createHash} from 'node:crypto';
-const dir=process.argv[2];
-const binary=await readFile(join(dir,'oblivion.wasm'));
-const hash=createHash('sha256').update(binary).digest('hex');
-assert.equal(hash,JSON.parse(await readFile(join(dir,'objects.json'))).wasm.sha256);
-const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
-w.initialize_sections();
-w.bind_imports();
-const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
-const state=new DataView(cpu.buffer,cpu.byteOffset,cpu.length);
-const regs=new Uint32Array(cpu.buffer,cpu.byteOffset,17);
+import {load} from './trial_wasm.mjs';
+
 const base=0x9000000,left=base+512,right=base+1024,out=base+1536,sp=base+2304;
-const guest=new DataView(w.memory.buffer,w.guest());
-const data=new Uint8Array(guest.buffer,guest.byteOffset+base,3072);
-const end=w.memory.buffer.byteLength-w.guest();
-const put=(a,v)=>guest.setUint32(a,v,true);
 const pcs=[0x4b5f50,0x5323ce,0x6c6580,0x717040,0x7595c0,0x773950,0x7a9120,0x87194d,0x8af1cd,0x8b84fd];
 const selected=[0x6c6580,0x717040,0x87194d];
-const words=new Uint32Array(data.buffer,data.byteOffset,data.length/4);
-function init({pc,mode=3,top=0,x=0x3f400001,dst=out,src=left,target=pc}) {
-  w.enter(pc);
-  cpu.fill(0x55,72,218);
-  state.setUint32(208,top,true);
-  state.setUint16(212,(mode<<8)|63,true);
-  state.setUint16(214,0x4000,true);
-  words.fill(left);
-  regs.fill(left,0,8);
-  regs[4]=sp;
-  if (pc===0x6c6580 || pc===0x717040) {
-    regs[1]=src;
-    put(sp,target);
-    put(sp+4,dst);
-    put(sp+8,pc===0x717040?x:src);
-    put(sp+12,right);
-    put(sp+16,x);
-    for (let i=0;i<12;i++) put(left+4*i,i%3===0?x:i%3===1?0x3f400001:x^0x80000000);
+function context(w) {
+  w.initialize_sections();
+  w.bind_imports();
+  const cpu=new Uint8Array(w.memory.buffer,w.regs(),w.cpu_bytes());
+  const state=new DataView(cpu.buffer,cpu.byteOffset,cpu.length);
+  const regs=new Uint32Array(cpu.buffer,cpu.byteOffset,17);
+  const guest=new DataView(w.memory.buffer,w.guest());
+  const data=new Uint8Array(guest.buffer,guest.byteOffset+base,3072);
+  const end=w.memory.buffer.byteLength-w.guest();
+  const put=(a,v)=>guest.setUint32(a,v,true);
+  const words=new Uint32Array(data.buffer,data.byteOffset,data.length/4);
+  function init({pc,mode=3,top=0,x=0x3f400001,dst=out,src=left,target=pc}) {
+    w.enter(pc);
+    cpu.fill(0x55,72,218);
+    state.setUint32(208,top,true);
+    state.setUint16(212,(mode<<8)|63,true);
+    state.setUint16(214,0x4000,true);
+    words.fill(left);
+    regs.fill(left,0,8);
+    regs[4]=sp;
+    if (pc===0x6c6580 || pc===0x717040) {
+      regs[1]=src;
+      put(sp,target);
+      put(sp+4,dst);
+      put(sp+8,pc===0x717040?x:src);
+      put(sp+12,right);
+      put(sp+16,x);
+      for (let i=0;i<12;i++) put(left+4*i,i%3===0?x:i%3===1?0x3f400001:x^0x80000000);
+    }
+    if(pc===0x87194d) for(let i=0;i<12;i++) put(sp+0x88+4*i,i%2?x:0x3f400001);
   }
-  if(pc===0x87194d) for(let i=0;i<12;i++) put(sp+0x88+4*i,i%2?x:0x3f400001);
+  return {w,cpu,data,regs,init,end};
 }
+
+const {hash,w}=await load(process.argv[2]);
+const first=context(w);
+const {init,cpu,data,end}=first;
+const dir=process.argv[3];
+const other=dir && dir!=='--hooks-only'?await load(dir):undefined;
+const second=other?context(other.w):first;
+if (other) {
+  assert.notEqual(hash,other.hash);
+  assert.equal(w.dynamic_base(),other.w.dynamic_base());
+  assert.equal(w.cpu_bytes(),other.w.cpu_bytes());
+  assert.equal(first.end,second.end);
+}
+const versions=[w.run,other?other.w.run:w.run_prefix];
+assert.equal(typeof versions[1],'function');
+const contexts=[first,second];
+
 // llvm-objdump of recomp_store_hooks for this build places the watch
 // base at 1080994624 and the first dirty descriptor 16 bytes later.
 let hooks=0;
-if (hash==='740fac6b6dfc9e303fa687ea8611dd4aaf34dea4dbe5bffbb18e0dcc0b71f19c') {
+if (!other && hash==='740fac6b6dfc9e303fa687ea8611dd4aaf34dea4dbe5bffbb18e0dcc0b71f19c') {
   assert.equal(w.guest()+w.capacity(),1080994624);
   const ctrl=new Uint32Array(w.memory.buffer,1080994624,20);
   for (const pc of selected) for(const watch of [0,1]) for(const dirty of [0,1]) {
@@ -76,7 +90,8 @@ if (process.argv.includes('--hooks-only')) {
 }
 let checks=0;
 function check(row,budgets=[1]){
-  const sides=[w.run,w.run_prefix].map(fn=>{
+  const sides=versions.map((fn,i)=>{
+    const {init,w,cpu,data}=contexts[i];
     init(row);
     const states=[];
     for(const n of budgets){
@@ -108,12 +123,12 @@ for (const pc of selected.slice(0,2)) {
   for(const src of [end,end-12,end-24,0xffffffff,0xffff]) check({pc,src});
   for (const target of [0x401027,0x401001,0x30000,w.dynamic_base()]) for(let cut=0;cut<=2;cut++) check({pc,target},[cut,2-cut]);
 }
-console.log({hash,checks});
+console.log({hash,candidate:other?.hash,checks});
 const bench={};
 for (const pc of selected) {
   const times=[[],[]],results=[];
-  const versions=[w.run,w.run_prefix];
   for(let r=-6;r<21;r++)for(const side of r%2?[0,1]:[1,0]){
+    const {init,regs,w,cpu,data}=contexts[side];
     init({pc});
     let code=0;
     const fn=versions[side];

@@ -1,16 +1,7 @@
 // Compare two entries in a paired Wasm or the normal entries of two builds.
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
-import {join} from 'node:path';
+import {load} from './trial_wasm.mjs';
 
-async function load(dir) {
-  const binary=await readFile(join(dir,'oblivion.wasm'));
-  const hash=createHash('sha256').update(binary).digest('hex');
-  assert.equal(hash,JSON.parse(await readFile(join(dir,'objects.json'))).wasm.sha256);
-  const {instance:{exports:w}}=await WebAssembly.instantiate(binary,{});
-  return {hash,w};
-}
 const matrix=0x716f30,length=0x749d40;
 const base=0x9000000,left=base+128,right=base+256,out=base+384,sp=base+640;
 const normal=Array.from({length:18},(_,i)=>0x3f123456+0x11023*i);

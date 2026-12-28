@@ -93,3 +93,15 @@ BAABABBA 顺序 404 组，每侧保留 1,616 个间隔，A 均值 35.384 ms，B 
 | 4 | 2,902 | 296.6 | 255,920 | 689 |
 
 第 2,902 帧的 `0x401010` 进入临界区和 `0x401020` 离开临界区各 90,695 次，另有 `0x4529a0` 查询线程号 10,644 次。两处临界区地址都是共用包装函数。计数表明游戏当帧执行大量同步工作，不足以证明发生了锁争用。该帧没有调度器异步等待。
+
+## 单入口构建与独立差分
+
+```sh
+.venv/bin/python -m tools.perf.zone_pair_store_single --output build/fps-pair-store-single/candidate
+node tools/perf/zone_pair_store.mjs build/fps-dot-single/candidate build/fps-pair-store-single/candidate
+node tools/perf/zone_dot.mjs build/fps-visits/candidate build/fps-pair-store-single/candidate
+```
+
+第一条命令需要原点积版及未创建的目标目录。该独立版本 `d9d2d7b2943e` 为 128,066,903 字节，比原点积版多 21,585 字节。构建器核对 384 个对象，只有驱动摘要不同。未新增导出或额外翻译单元。临时源码和链接文件仅在构建时存在。
+
+第二条命令在两个独立实例中逐项比对 13,602 组 CPU、访存与停点结果。第三条另用原 1,439 区版核对组合构建的点积入口 20,013 组。两项均通过。独立版不写实验模块私有的监视控制地址。另用原配对产物复测 13,602 组和 12 组监视与脏区对照，均通过。
