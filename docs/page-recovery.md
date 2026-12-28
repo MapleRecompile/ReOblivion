@@ -58,3 +58,28 @@ node --test --test-concurrency=1 tests/r2/*.mjs tests/host/{play_assets,play_pac
 ```
 
 不同回放中原版选中的音效与运动距离可能变化。仅比较同一份输入事件的结果。缺少本地游戏镜像时，`node --test tests/r2/page_recovery.mjs` 可用已保存的匿名序列重算虚拟时钟对照。
+
+## Chrome 重启和室外实测
+
+[原始记录](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-90-6b26739e6a78-balanced-recovery-io3-local.json)使用 6b26739e、640×480 WebGPU、独立读取 Worker、三页窗口和空闲后加速。临时浏览器配置使用本机原始镜像，禁用 HTTP 缓存，重启间保留 IndexedDB。两个进程的取页 Worker 均无错误、取消和未完成请求。第一次走出下水道写入 735,084 字节自动档。重启后由该档回到室外，第二次行走后继续测试 90 秒。两轮 Web Audio 静音运行，音乐调度欠载均为 0。没有核验扬声器听感。
+
+| 行走阶段 | 44 间隔总时长 ms | 显式等待 ms | 行走取页量 KiB | 全程 1 秒发起峰值 MiB | 全程 1 秒到达峰值 MiB |
+|---|---:|---:|---:|---:|---:|
+| 出门 | 2,914 | 572 | 1,664 | 1.875 | 1.9375 |
+| 重启 | 2,100 | 49 | 256 | 1.9375 | 1.9375 |
+
+| 转向阶段 | 间隔数 | 平均 FPS | 最差 10 秒 FPS | P99 ms | 最长 ms | 超过 100 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| 0–30 秒 | 627 | 20.87 | 19.6 | 189.8 | 343.2 | 17 |
+| 30–60 秒 | 656 | 21.84 | 20.8 | 113.3 | 220.8 | 8 |
+| 60–90 秒 | 678 | 22.62 | 22.0 | 98.9 | 334.4 | 6 |
+
+90.0468 秒内 1,961 个间隔，平均 21.78 FPS，全部超过 33.3 ms。转向期间收到 11,571,660 字节，显式等待 3,632.4 ms。即使扣除这些等待也只有约 22.69 FPS。此前[平衡档](walk-chrome.md)同长度测试为 23.02 FPS，取页量、随机音效与并行任务负载不同，两轮不能证明启用新档位后整帧变快。页面静态文件和引擎下载不计入游戏资源请求峰值。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --recovery-io3 --soak-seconds 90 \
+  --dispatch build/fps-wide/candidate --report \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
+```
