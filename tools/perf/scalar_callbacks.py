@@ -12,7 +12,9 @@ from unittest.mock import patch
 
 from tools.analyze.pe import ROOT, require
 from tools.perf import quick_soak, scalar_sidecar, scalar_sidecar_soak as paired
+from tools.perf.play_compact import VIRTUAL
 
+VIRTUAL_BUILD = ROOT / 'build/fps-virtual-player/candidate'
 DIGEST = 'cade881bc5b9354f14e2792a0e4e2adc408120b7e5ea6c7342082ceab8904209'
 
 
@@ -59,17 +61,26 @@ def summarize(samples, reverse, alternate):
     return report
 
 
-def browser(trial, chrome, key):
+def selected_build(virtual, build):
+    # Reuse existing artifacts. Never generate or clean an operator's build.
+    build = (build or (VIRTUAL_BUILD if virtual else paired.BUILD)).resolve()
+    expected = VIRTUAL if virtual else paired.STACK
+    _, sha = quick_soak.checked_wasm(build, False)
+    require(sha == expected, 'wrong virtual build' if virtual else 'wrong stack build')
+    return build, expected
+
+
+def browser(trial, chrome, key, build, expected):
     image = Path(os.environ['REOBLIVION_IMAGE'])
-    require(paired.exterior.digest(paired.BUILD / 'oblivion.wasm') == paired.STACK, 'wrong stack build')
     with patch.object(quick_soak, 'seed', lambda routes, *_: instrument(routes, trial, 60, False, True)):
-        result = quick_soak.check(image, chrome, key, paired.BUILD, '1920x1080', 60, True)
+        result = quick_soak.check(image, chrome, key, build, '1920x1080', 60, True)
+    require(result['reload']['wasmSha256'] == expected, 'wrong reported engine')
     result['callbackTrial'] = summarize(result['reload']['soak'], False, True)
     return result
 
 
-def micro(trial, pairs):
-    env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(trial), REOBLIVION_SCALAR_BUILD=str(paired.BUILD))
+def micro(trial, pairs, build):
+    env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(trial), REOBLIVION_SCALAR_BUILD=str(build))
     subprocess.run(['node', '--test', 'tests/perf/scalar_batch.mjs', 'tests/perf/scalar_sidecar.mjs',
                     'tests/perf/scalar_callbacks.mjs'], env=env, cwd=ROOT, check=True)
     with TemporaryDirectory() as folder:
@@ -86,27 +97,31 @@ def micro(trial, pairs):
         path = trial / 'bench.mjs'
         path.write_text(bench)
         for i in range(2 * pairs):
-            subprocess.run(['node', path, trial, paired.BUILD, '--adaptive'] + (['--reverse'] if i % 2 else []),
+            subprocess.run(['node', path, trial, build, '--adaptive'] + (['--reverse'] if i % 2 else []),
                            cwd=ROOT, check=True)
 
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--virtual', action='store_true', help='use the verified virtual-call engine')
+    cli.add_argument('--build', type=Path, help='existing build directory matching the selected engine')
     cli.add_argument('--chrome', type=Path)
     cli.add_argument('--from-wasm')
     cli.add_argument('--output', type=Path)
     cli.add_argument('--pairs', type=int, default=3)
     args = cli.parse_args()
+    build, expected = selected_build(args.virtual, args.build)
     with TemporaryDirectory() as folder:
         trial = Path(folder).resolve()
-        binary = prepare(trial)
+        prepare(trial)
         if args.chrome:
             require(args.from_wasm and args.output and not args.output.exists() and args.output.parent.is_dir(),
                     'provide gate key and a fresh output file')
-            result = browser(trial, args.chrome, args.from_wasm)
+            result = browser(trial, args.chrome, args.from_wasm, build, expected)
             with args.output.open('x') as out:
                 out.write(json.dumps(result) + '\n')
             print(json.dumps(result['callbackTrial']))
         else:
             require(args.pairs > 0, 'expected at least one pair')
-            micro(trial, args.pairs)
+            micro(trial, args.pairs, build)
+            require(paired.exterior.digest(build / 'oblivion.wasm') == expected, 'changed engine')
