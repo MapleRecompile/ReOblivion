@@ -47,12 +47,14 @@ def check(image,chrome,pace=None,io_worker=False,io_window=False):
         require(result['workerShown'],'missing I/O worker metrics')
     if pace:
         require(result['paced']==pace and result['paceShown'],'missing traffic meter')
+    require(result['checkedList']==dict(blockedPartial=True,isolated=True,restored=True,exportedCRLF=True),
+            'invalid Plugins.txt handoff')
     require(result['checkedSave']==dict(missing=True,reordered=True,extra=True,disabled=True,
                                         rechecked=True,matched=True),'invalid save comparison')
     require(result['restored'] and result['blockedChanged'] and result['playerVisible'] and
             result['plugins']==['Oblivion.esm','Second.esp','Sample.esp'] and
             re.fullmatch('[0-9a-f]{64}',result['fingerprint']) and sha==digest(wasm),'unexpected mod launch')
-    return dict(mode='Chrome, synthetic directory and ESS plugin order, isolated saves, first game Present',
+    return dict(mode='Chrome, synthetic directory, ESS and Plugins.txt, isolated saves, first game Present',
                 wasmSha256=sha,**result)
 
 

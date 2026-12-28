@@ -1,5 +1,5 @@
 {
-  "mode": "Chrome, synthetic directory and ESS plugin order, isolated saves, first game Present",
+  "mode": "Chrome, synthetic directory, ESS and Plugins.txt, isolated saves, first game Present",
   "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
   "windowShown": true,
   "workerShown": true,
@@ -20,6 +20,12 @@
     "disabled": true,
     "rechecked": true,
     "matched": true
+  },
+  "checkedList": {
+    "blockedPartial": true,
+    "isolated": true,
+    "restored": true,
+    "exportedCRLF": true
   },
   "playerVisible": true,
   "restored": true,

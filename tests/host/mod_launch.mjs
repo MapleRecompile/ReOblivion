@@ -74,6 +74,44 @@ async function checkSaveOrder() {
   return {missing:true,reordered:true,extra:true,disabled:true,rechecked:true,matched:true};
 }
 
+async function checkPluginList(initial) {
+  const view=()=>$('#mod-list-report').textContent;
+  const load=text=>select($('#mod-list-file'),new File([text],'Plugins.txt',{type:'text/plain'}));
+  load('Sample.esp\r\nsample.esp\r\nAbsent.esp\r\n');
+  await until(()=>view().includes('清单重名') && view().includes('缺少插件'),'duplicate plugin lines');
+  if ($('#mod-list-apply') || !$('#mod-launch').disabled || !$('#mod-list-export').disabled ||
+      $('#mod-result').dataset.fingerprint!==initial) throw Error('applied incomplete plugin list');
+  $('#mod-list-dismiss').click();
+  if ($('#mod-launch').disabled) throw Error('cancelled plugin list lost original preview');
+  load('Oblivion.esm\nSample.esp\n');
+  await until(()=>view().includes('将停用 · Second.esp') && $('#mod-list-apply'),'plugin removal');
+  $('#mod-list-apply').click();
+  if (!$('#mod-launch').disabled || !$('#mod-list-export').disabled) throw Error('stale list preview');
+  $('#mod-preview').click();
+  await until(()=>$('#mod-confirm-change'),'plugin list isolation');
+  if (!$('#mod-launch').disabled || $('#mod-result').dataset.fingerprint===initial)
+    throw Error('different plugin list entered original save namespace');
+  load('\ufeff# Classic list\r\nSECOND.ESP\r\nsample.esp\r\n');
+  await until(()=>view().includes('将启用 · Second.esp') && view().includes('补入') && $('#mod-list-apply'),'plugin restoration');
+  $('#mod-list-apply').click();
+  $('#mod-preview').click();
+  await until(()=>!$('#mod-launch').disabled && !$('#mod-list-export').disabled,'verified plugin text');
+  if ($('#mod-result').dataset.fingerprint!==initial || $('#mod-confirm-change') ||
+      !$('#mod-save-report').textContent.includes('预检生效顺序与存档同名同序'))
+    throw Error('plugin list did not restore the original order');
+  let blob;
+  const click=HTMLAnchorElement.prototype.click;
+  try {
+    HTMLAnchorElement.prototype.click=function(){
+      if (this.download==='Plugins.txt') blob=fetch(this.href).then(r=>r.arrayBuffer());
+    };
+    $('#mod-list-export').click();
+  } finally {HTMLAnchorElement.prototype.click=click;}
+  if (!blob || String.fromCharCode(...new Uint8Array(await blob))!=='Oblivion.esm\r\nSecond.esp\r\nSample.esp\r\n')
+    throw Error('incorrect Plugins.txt export');
+  return {blockedPartial:true,isolated:true,restored:true,exportedCRLF:true};
+}
+
 try {
   const {pace,ioWorker,ioWindow}=await fetch('/profile').then(r=>r.json());
   const mode=[pace,ioWindow===3?'io3':ioWorker?'io':undefined].filter(Boolean).join('-');
@@ -117,6 +155,7 @@ try {
   await restore(files);
   await until(()=>!$('#mod-launch').disabled,'verified original');
   if ($('#mod-result').dataset.fingerprint!==initial || $('#mod-confirm-change')) throw Error('restore mismatch');
+  const checkedList=await checkPluginList(initial);
   if (performance.getEntriesByName(location.origin+'/game.wasm').length) throw Error('early engine load');
   $('#mod-launch').click();
   await until(()=>$('#loading').hidden && $('#status').textContent.includes(' FPS'),'first presentation',180000);
@@ -129,7 +168,7 @@ try {
     $('#status').title.includes('空闲后加速')===(pace==='balanced-recovery');
   const workerShown=$('#status').title.includes('独立读取 Worker');
   const windowShown=$('#status').title.includes('每次最多并行 3 页');
-  await report({...(ioWindow===3?{windowShown}:{}),...(ioWorker?{workerShown}:{}),...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:files.reduce((n,f)=>n+f.size,0),checkedSave,playerVisible:true,restored:true,blockedChanged:true,
+  await report({...(ioWindow===3?{windowShown}:{}),...(ioWorker?{workerShown}:{}),...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:files.reduce((n,f)=>n+f.size,0),checkedSave,checkedList,playerVisible:true,restored:true,blockedChanged:true,
     userAgent:navigator.userAgent.match(/(?:Headless)?Chrome\/[\d.]+/)?.[0]});
 } catch (error) {
   await report({error:String(error),stack:error.stack?.slice(0,500)});

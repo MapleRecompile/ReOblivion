@@ -81,6 +81,8 @@ Sample.esp
 
 [清单解析](../web/mods/plugin_list.mjs)接受不超过 128 KiB 的 UTF-8 文本，可带 BOM，支持 LF、CRLF、空行及以 `#` 或 `;` 开头的整行注释。插件名须为可见 ASCII 字符，保留中间空格，忽略大小写。省略原版主文件时会在预览顶部补入，若显式列出则必须排在首位。含基础主文件最多 255 项。空清单、重复名称、路径、星号、前后空白、其他插件格式和无效编码均不能应用。仅希望启用原版主文件时可写单行 `Oblivion.esm`。文件只在页面本地读取，不会覆盖已有文件。
 
+上方的 [Chrome 验收](../reports/tes4-1.0.228-cb6aa2fb/mod-manager-balanced-recovery-io3-local.json)还使用本机合成文本检查不完整清单无法部分应用、取消导入保留预检结果、移除 Second.esp 时需要确认独立存档。再次导入带 BOM、包含注释、文件名大小写不同且省略基础主文件的列表后，重新预检恢复原指纹。逐字节校验下载的三行文件及结尾 CRLF，再启动真实 Worker 至游戏首帧。验收在本地拦截下载内容，没有覆盖磁盘文件。
+
 ## 在宿主中提供 Plugins.txt
 
 把 `{mount:view, pluginPlan:preview}` 作为 `createRuntime` 的 profile。文件服务在虚拟 Local Settings 下提供只读列表，使用 ASCII 文件名和 CRLF 行尾。未传预览时保留文件缺失语义。列表在启动时固定，核对代次、提供层、主文件、重复项和依赖顺序。不会写入本机目录。含空格前缀、注释前缀和非 ASCII 的名字暂不进入列表。
