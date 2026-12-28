@@ -31,6 +31,13 @@ def run(image,chrome,key,build,interval):
         pair=gate.pair(image,chrome,key,walk=build)
         return summarize(pair,[None,None])
     serve=gate.server_routes
+    with patch.object(gate,'server_routes',lambda *a,**kw:instrument(serve(*a,**kw))):
+        pair,profiles=capture(chrome,interval,lambda launcher:gate.pair(image,launcher,key,walk=build))
+    return summarize(pair,profiles)
+
+
+def capture(chrome,interval,launch):
+    """Use a private pipe, then discard the temporary launcher and profile log."""
     with TemporaryDirectory() as directory:
         log=Path(directory)/'summary'
         launcher=Path(directory)/'chrome'
@@ -38,13 +45,30 @@ def run(image,chrome,key,build,interval):
                             str(chrome.resolve()),str(log),str(interval)])
         launcher.write_text('#!/bin/sh\nexec '+command+' "$@"\n')
         launcher.chmod(0o700)
-        with patch.object(gate,'server_routes',lambda *a,**kw:instrument(serve(*a,**kw))):
-            pair=gate.pair(image,launcher,key,walk=build)
+        result=launch(launcher)
         events=[json.loads(line) for line in log.read_text().splitlines()]
     profiles=[e for e in events if e['event']=='result']
     require(len(profiles)==2 and all(profile['interval']==interval for profile in profiles),
             'missing CPU sample: '+str([e['event'] for e in events]))
-    return summarize(pair,profiles)
+    return result,profiles
+
+
+def profile_summary(profile,window):
+    hits=Counter()
+    for kind,_,first,second in profile['rows']:
+        hits[kind]+=first+second
+    require(sum(hits.values())==profile['samples'] and
+            all(hits[k] for k in ('router','zone','unit','fn')),'unresolved Wasm samples')
+    require(abs(profile['elapsedUs']-window)<window/20,'profile and Present windows diverged')
+    wasm=sum(hits[k] for k in ('router','zone','unit','fn','wasm'))
+    # Each row is (category, label, first half hits, second half hits).
+    # Retain dispersion as well as the biggest individual targets.
+    hot={}
+    for kind in ('router','unit','zone','fn','js'):
+        rows=[r[1:] for r in profile['rows'] if r[0]==kind]
+        hot[kind]=dict(labels=len(rows),top=rows[:10])
+    return dict({k:profile[k] for k in ('samples','interval','elapsedUs','gaps')},
+                hits=dict(hits),hot=hot,wasm=wasm,routeSharePct=round(100*hits['router']/wasm,2))
 
 
 def summarize(pair,profiles):
@@ -61,22 +85,7 @@ def summarize(pair,profiles):
                            draws=sum(draws),intervalUs=intervals,meanMs=round(window/40000,3))
         if profile is None:
             continue
-        hits=Counter()
-        for kind,_,first,second in profile['rows']:
-            hits[kind]+=first+second
-        require(sum(hits.values())==profile['samples'] and
-                all(hits[k] for k in ('router','zone','unit','fn')),'unresolved Wasm samples')
-        require(abs(profile['elapsedUs']-window)<window/20,'profile and Present windows diverged')
-        result[label].update({k:profile[k] for k in ('samples','interval','elapsedUs','gaps')})
-        wasm=sum(hits[k] for k in ('router','zone','unit','fn','wasm'))
-        # Each row is (category, label, first half hits, second half hits).
-        # Retain dispersion as well as the biggest individual targets.
-        hot={}
-        for kind in ('router','unit','zone','fn','js'):
-            rows=[r[1:] for r in profile['rows'] if r[0]==kind]
-            hot[kind]=dict(labels=len(rows),top=rows[:10])
-        result[label].update(hits=dict(hits),hot=hot,wasm=wasm,
-                             routeSharePct=round(100*hits['router']/wasm,2))
+        result[label].update(profile_summary(profile,window))
     return result
 
 

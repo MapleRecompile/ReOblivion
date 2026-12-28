@@ -5,6 +5,21 @@ from tools.perf.chrome_cpu import instrument, summarize
 
 
 class ChromeCpuTest(unittest.TestCase):
+    def test_capture_reclaims_launcher_and_summary_after_success_or_failure(self):
+        from tools.perf.chrome_cpu import capture
+        paths=[]
+        def launch(path):
+            paths.append(path)
+            self.assertTrue(path.is_file())
+            self.assertIn('chrome_cpu.mjs',path.read_text())
+            path.with_name('summary').write_text('{"event":"result","interval":173}\n'*2)
+            return 'done'
+        status,profiles=capture(Path('chrome'),173,launch)
+        self.assertEqual((status,len(profiles)),('done',2))
+        with self.assertRaises(ValueError):
+            capture(Path('chrome'),100,launch)
+        self.assertFalse(any(p.parent.exists() for p in paths))
+
     def test_actual_markers_and_ambiguity(self):
         name='/tests/host/save_scene.mjs'
         load=Path(name[1:]).read_bytes

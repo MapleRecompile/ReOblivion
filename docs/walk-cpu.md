@@ -345,3 +345,44 @@ node tools/perf/zone_matrix.mjs build/matrix-count
 .venv/bin/python -m tools.perf.paired_walk run --from-wasm "$key" \
   --build build/matrix-count --order ABBA --output build/matrix-count.json
 ```
+
+## 1,439 区点积版持续转镜的 Chrome 样本
+
+[独立采样记录](../reports/tes4-1.0.228-cb6aa2fb/soak-cpu-0f8d6e443928-173.json)来自 `0f8d6e44`，Chrome 159 无头 WebGPU、原始 Wasm、640×480，重启自动存档后完成步行及 60 秒转镜。只在两个 30 秒段各自约 10 至 25 秒时采集游戏 Worker 的 V8 栈顶，避开检查点读回和首次加载。Profiler 请求间隔 173 µs，实际到达次数见表，每个样本只计一类。采样会影响运行速度，正式帧率应看[关闭采样的运行](audio-window.md#120-秒无模拟限速复测)。
+
+| 指标 | 首段 | 次段 |
+|---|---:|---:|
+| 起止帧号 | 296–710 | 1,155–1,564 |
+| 帧间隔数 | 414 | 409 |
+| 可编程绘制数 | 301,644 | 299,696 |
+| 样本 | 55,305 | 55,299 |
+| zone 热区 | 43.24% | 43.39% |
+| run、dispatch 等分派 | 12.78% | 12.60% |
+| fn 冷块 | 6.04% | 6.10% |
+| unit 入口 | 3.79% | 3.98% |
+| 其他游戏 Wasm | 0.30% | 0.29% |
+| JS | 24.13% | 23.37% |
+| 引擎、GC、空闲 | 9.71% | 10.26% |
+
+两个时段的前六名热区相同，顺序略有变化。下表给出独占样本数。每个热区包含多个入口，不能直接把全部样本归给某一条指令。
+
+| 热区 | 首段 | 次段 |
+|---|---:|---:|
+| 0x006dfe00 | 905 | 817 |
+| 0x00717000 | 857 | 801 |
+| 0x00933a00 | 820 | 869 |
+| 0x0041cc00 | 737 | 695 |
+| 0x006d8000 | 735 | 723 |
+| 0x00934400 | 632 | 638 |
+
+六区合计各约占全部样本的 8%。下轮应优先看跨多个区域的共性开销。单个冷块最多只有 15 和 19 个样本。分派各占游戏 Wasm 样本的 19.32% 和 18.98%。JS 首位为 `startup.mjs`，另有 `programmable.mjs`、`runtime.mjs` 及调度器。验收代码 `exterior_soak.mjs` 和 `menu_input.mjs` 也出现在栈顶。自动菜单回调跟踪已停用，但其入口仍转调真实 `w.run`。手动试玩不经该包装，不能将它的所有样本都视为可节省的游戏开销。
+
+```sh
+work=$(mktemp -d)
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.soak_cpu --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --interval 173 --build build/fps-dot-single/candidate --output "$work/soak-cpu.json"
+```
+
+[采样工具](../tools/perf/soak_cpu.py)只连接自己启动的临时 Chrome 的私有管道，不开启 TCP 调试监听。临时启动器和采样日志在结束后删除。输出保留组别与热点汇总，未保留原始栈和本地资源路径。
