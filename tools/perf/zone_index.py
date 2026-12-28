@@ -1,4 +1,4 @@
-"""Try per-zone byte indices in a private dual-entry walk build."""
+"""Try per-zone byte indices or fixed guest addressing in a private paired build."""
 import argparse
 from collections import defaultdict
 import json
@@ -59,7 +59,7 @@ def specialize(regions,pcs):
     return rename(''.join(output)),seen
 
 
-def prepare(source,dest):
+def prepare(source,dest,arena=False):
     m=snapshot(source)
     require(m.get('regionIndex')=='u16-driver' and not m.get('regionOwners') and
             'run_prefix' not in m['exports'] and 'prefix.cpp' not in m['files'],'expected unpaired driver')
@@ -69,16 +69,35 @@ def prepare(source,dest):
     require(raw.count(router)==raw.count('extern "C" {')==1,'unexpected router')
     code=kernel(raw)
     require(code.count('region(&cpu,target,budget,previous)')==1,'unexpected router call')
-    zones,indexed=specialize((source/'regions.cpp').read_text(),pcs)
-    trial=router.replace('bool region(','bool prefix_region(')
-    for base in indexed:
-        name=f'zone_{base:08x}'
-        trial=trial.replace(name,'prefix_'+name)
+    if arena:
+        require(m['files']['include/x86.h']=='d3d253c9e72576c9d587f5237012456570e2508dd660b947c0489beb1eaf203d',
+                'unexpected guest accessors')
+        decl='alignas(16) static uint8_t arena[GUEST_SIZE];'
+        require(raw.count(decl)==1 and 'uint8_t *g_mem = arena;' in raw,'unknown guest arena')
+        raw=raw.replace(decl,'alignas(16) uint8_t recomp_guest_arena[GUEST_SIZE];\n#define arena recomp_guest_arena')
+        trial=rename(router)
+        zones='#define RECOMP_STATIC_GUEST_ARENA 1\n'+rename((source/'regions.cpp').read_text())
+        require(zones.count('#include "x86.h"')==1,'unexpected zone header')
+        zones=zones.replace('#include "x86.h"','#include "arena.inc"')
+        header=(source/'include/x86.h').read_text()
+        # Folding the arena base into a Wasm memarg changes wraparound at
+        # high addresses. Do the wasm32 addition before converting to a
+        # pointer. Leave the watch, dirty and null checks in place.
+        address='reinterpret_cast<uint8_t*>(uintptr_t(RECOMP_GUEST_BASE)+a)'
+        header=header.replace('RECOMP_GUEST_BASE + a',address).replace('RECOMP_GUEST_BASE[a]','*'+address)
+    else:
+        zones,indexed=specialize((source/'regions.cpp').read_text(),pcs)
+        trial=router.replace('bool region(','bool prefix_region(')
+        for base in indexed:
+            name=f'zone_{base:08x}'
+            trial=trial.replace(name,'prefix_'+name)
     kernel_body=code+rename(code).replace('uint32_t run(','uint32_t run_prefix(')
     driver=raw.replace('extern "C" {',trial+'extern "C" {').replace(code,kernel_body)
     shutil.copytree(source,dest,copy_function=os.link,
                     ignore=lambda root,names: ['driver.cpp','manifest.json'] if Path(root)==source else [])
     files=[('driver.cpp',driver),('prefix.cpp',zones)]
+    if arena:
+        files.append(('arena.inc',header))
     m['sources'].append('prefix.cpp')
     m['exports'].append('run_prefix')
     for name,data in files:
@@ -95,13 +114,14 @@ if __name__=='__main__':
     cli.add_argument('source',type=Path)
     cli.add_argument('output',type=Path)
     cli.add_argument('--cache',type=Path,required=True)
+    cli.add_argument('--arena',action='store_true',help='test fixed guest addressing instead of entry indices')
     args=cli.parse_args()
     require(not args.output.exists() and not args.output.is_symlink() and
             not args.output.resolve().is_relative_to(args.source.resolve()),'provide fresh output')
     args.output.parent.mkdir(exist_ok=True,parents=True)
     with TemporaryDirectory(dir=args.output.parent) as work:
         dest=Path(work)/'source'
-        prepare(args.source,dest)
+        prepare(args.source,dest,args.arena)
         # Verified cache hits go straight to the read-only linker inputs.
         copy=shutil.copyfile
         def link(src,dst,*a,**kw):

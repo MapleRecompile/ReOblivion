@@ -251,3 +251,43 @@ node tools/perf/cold_route.mjs build/ord reports/tes4-1.0.228-cb6aa2fb/walk-cpu.
 组内节约中位数分别为 1.716 和 −0.291 ms，合并 P95 从 84.822 增至
 88.981 ms。两次前进距离分别为 232.094 和 161.933，负载有差异。
 证据不足以支持默认启用，未做单入口 Chrome 测试。
+
+## 热区读写的固定基址
+
+[另一次配对试验](../reports/tes4-1.0.228-cb6aa2fb/walk-zone-arena.json)
+独立于区内入口索引。原始译块在写入后会重新读取 `g_mem`。A 仍执行原来的
+723 区，直接引用同一片固定内存。仅 A 的私有头文件使用
+`RECOMP_STATIC_GUEST_ARENA`，整数、浮点与原子访问均先用 32 位
+`uintptr_t` 加地址，再转成指针。保留监视、脏区、故障和预算逻辑。
+原版 B 和全部冷区仍用 `g_mem`。这一试验依赖驱动不改址，未覆盖损坏
+`g_mem` 指针本身的越界写入。
+
+直接用静态数组指针做加法时，Wasm 内存指令的常量偏移可能把原来的地址回绕
+变成越界陷阱。16 个 RET 各测 12 个栈地址，最初有 48 次差异，弃用该版本。
+显式整数加法的 `553b5acd` 通过全部 192 个边界用例和上节四项差分。
+另对该构建按 `recomp_store_hooks` 反汇编核对监视和脏区字段位置，
+测试 4 种开关组合，包括写入后触发监视陷阱。为防误写，此项检查只对
+该摘要执行。用 llvm-objdump 符号表加总区函数体，B 为 2032678 字节，
+A 为 2000419 字节。
+
+```sh
+.venv/bin/python -m tools.perf.zone_index build/fps-wide/source build/arena-pair --cache build/obj-cache --arena
+node tools/perf/zone_offsets.mjs build/arena-pair build/fps-wide/source
+for order in ABBA BAAB; do
+  .venv/bin/python -m tools.perf.paired_walk run --from-wasm "$key" \
+    --build build/arena-pair --order "$order" --output "build/arena-$order.json"
+done
+```
+
+沿用相同 Node 分组与并行负载限制。每列单位为 ms。
+
+| 顺序 | B → A 均值 | B → A 中位数 | B → A 最大值 | A 较快组 |
+|---|---:|---:|---:|---:|
+| ABBA | 55.377 → 54.227 | 53.694 → 53.114 | 73.000 → 65.462 | 4/9 |
+| BAAB | 65.020 → 63.082 | 64.804 → 62.870 | 95.129 → 80.805 | 6/9 |
+
+每版 36 个间隔，均值 60.198 → 58.655 ms，中位数 57.213 → 57.144 ms，
+P95 为 77.819 → 71.613 ms。两版绘制总数仅差 1 次，但前进距离在两轮间
+从 161.378 变为 196.391。18 组里最大两组节约 11.853 和 13.904 ms，
+占组内净差总和 27.789 ms 的 92.7%。余下 16 组平均仅节约 0.127 ms。
+不能确认稳定收益，未改默认配置，未跑 Chrome。
