@@ -235,8 +235,8 @@ async function checkBackups(id,initial) {
 }
 
 try {
-  const {pace,ioWorker,ioWindow,backupTrial}=await fetch('/profile').then(r=>r.json());
-  const mode=[pace,ioWindow===3?'io3':ioWorker?'io':undefined].filter(Boolean).join('-');
+  const {pace,ioWorker,ioWindow,backupTrial,packed}=await fetch('/profile').then(r=>r.json());
+  const mode=packed?pace+'-engine-io3-packed':[pace,ioWindow===3?'io3':ioWorker?'io':undefined].filter(Boolean).join('-');
   history.replaceState(null,'','/?mods=1'+(mode?'#'+mode:''));
   await import('/web/play.mjs');
   await until(()=>$('#mod-directory'),'picker');
@@ -293,7 +293,8 @@ try {
     $('#status').title.includes('空闲后加速')===(pace==='balanced-recovery');
   const workerShown=$('#status').title.includes('独立读取 Worker');
   const windowShown=$('#status').title.includes('每次最多并行 3 页');
-  await report({...(ioWindow===3?{windowShown}:{}),...(ioWorker?{workerShown}:{}),...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:files.reduce((n,f)=>n+f.size,0),checkedSave,checkedList,checkedBackups,playerVisible:true,restored:true,blockedChanged:true,
+  const packsShown=$('#status').title.includes('压缩资源包');
+  await report({...(packed?{packsShown}:{}),...(ioWindow===3?{windowShown}:{}),...(ioWorker?{workerShown}:{}),...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:files.reduce((n,f)=>n+f.size,0),checkedSave,checkedList,checkedBackups,playerVisible:true,restored:true,blockedChanged:true,
     userAgent:navigator.userAgent.match(/(?:Headless)?Chrome\/[\d.]+/)?.[0]});
 } catch (error) {
   await report({error:String(error),stack:error.stack?.slice(0,500)});

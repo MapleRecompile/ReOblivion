@@ -62,3 +62,13 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.accept_play_engine --pace balanced --io-window --packs build/packs-v1 \
   --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
+
+### Mod 配置启动
+
+[管理器验收](../reports/tes4-1.0.228-cb6aa2fb/mod-manager-balanced-io3-packed-local.json)在隔离 Chrome 配置中删除原始游戏资源及整文件 Wasm 路由。预检测试包、检查 ESS 依赖、验证包变更和恢复、重新排列插件后，试玩页从同一份 N0 包和分块引擎启动，首帧确认三个插件及锁指纹。到验收页面观察首帧为止，服务器共收到 205 个资源 Range 和 236 个引擎 Range。管理器检查与游戏启动会分别申请读取，不能将此请求数直接套入上表。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_mod_play \
+  --pace balanced --io-window --packs build/packs-v1 --report \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```

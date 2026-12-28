@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+from tempfile import TemporaryDirectory
 
 from tools.accept_exterior import server_routes
 from tools.accept_probe import check_browser
@@ -14,12 +15,13 @@ from tools.image.source import open_source
 from tools.passage_cache import digest
 
 
-def check(image,chrome,pace=None,io_worker=False,io_window=False):
+def check(image,chrome,pace=None,io_worker=False,io_window=False,packs=None):
+    require(not packs or io_window and pace in ('balanced','economy','fast'),'packed mode requires pace and io-window')
     io_worker=io_worker or io_window
     wasm=ROOT/'build/post/oblivion.wasm'
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
-    with open_source(image,image=True) as source:
+    with open_source(image,image=True) as source,TemporaryDirectory(prefix='mod-play-') as tmp:
         routes=server_routes(source,[],b'',False)
         del routes['/checkpoint']
         if pace:
@@ -41,9 +43,23 @@ def check(image,chrome,pace=None,io_worker=False,io_window=False):
         for name in ['sha2.js','_md.js','_u64.js','utils.js']:
             dep=ROOT/'tools/pack/worker/node_modules/@noble/hashes'/name
             routes['/vendor/'+name]=('text/javascript',dep.read_bytes)
-        body,_=check_browser(None,chrome,routes=routes,expected=None,timeout=240)
+        ranges={}
+        if packs:
+            from tools.accept_play_engine import engine_routes,pack_routes
+            del routes['/game.wasm']
+            _,ranges=engine_routes(routes,tmp)
+            encoded=sum(path.stat().st_size for path in ranges.values())
+            pack_routes(routes,ranges,packs,dict(catalog=0,indexes=[]))
+        body,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None,timeout=240)
     result=json.loads(body)
     require('error' not in result,body[:1200])
+    if packs:
+        assets=[n for path,_,n in sizes if path.startswith('/packs/')]
+        engine=[n for path,_,n in sizes if path.startswith('/stream/')]
+        require(result.get('packsShown') and assets and engine and max(assets)<=65536 and
+                sum(engine)==encoded,
+                'missing compressed player handoff')
+        result.update(assetRanges=len(assets),engineRanges=len(engine))
     if io_window:
         require(result['windowShown'],'missing parallel window status')
     if io_worker:
@@ -67,17 +83,20 @@ def check(image,chrome,pace=None,io_worker=False,io_window=False):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--chrome',type=Path,required=True)
+    parser.add_argument('--packs',type=Path,help='disable raw asset and Wasm routes')
     parser.add_argument('--report',action='store_true')
     parser.add_argument('--io-worker',action='store_true')
     parser.add_argument('--io-window',action='store_true',help='test worker with three-page window')
     parser.add_argument('--pace',choices=['economy','balanced','balanced-recovery','fast'])
     args=parser.parse_args()
-    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace,args.io_worker,args.io_window)
+    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace,args.io_worker,args.io_window,args.packs)
     if args.report:
         name=f'mod-manager-{args.pace}-local.json' if args.pace else 'mod-manager-local.json'
         if args.io_window:
             name=name.replace('-local','-io3-local')
         elif args.io_worker:
             name=name.replace('-local','-io-local')
+        if args.packs:
+            name=name.replace('-local','-packed-local')
         (REPORT/name).write_text(json.dumps(result,indent=2)+'\n')
     print(result)
