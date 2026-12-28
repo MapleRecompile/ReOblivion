@@ -1,0 +1,146 @@
+"""Pair cross-zone CALLs with small copies of the actual stack-single callee zones."""
+import argparse
+import json
+from pathlib import Path
+import re
+
+from tools.analyze.pe import require
+from tools.build_client import sha, snapshot
+from tools.perf.stack_trial import build_trial
+from tools.perf.walk_cpu import graph
+from tools.perf.zone_arena import START, collect
+from tools.perf.zone_dot import HEADER
+from tools.perf.zone_split import SAMPLE, DIGEST
+from tools.perf.zone_tail import DEF, ROUTE, definitions
+
+ZONE=DEF+'arena_zone_'
+
+
+def returns(rows,target):
+    pending=[target]
+    seen=set()
+    exits=[]
+    while pending:
+        pc=pending.pop()
+        if pc in seen:
+            continue
+        seen.add(pc)
+        r=rows[pc]
+        if len(seen)>8 or r['exit'].endswith('call'):
+            return ()
+        if r['exit']=='return':
+            exits.append(pc)
+        elif r['exit'] in ('branch','jump','fallthrough'):
+            for t in r['targets']:
+                addr=int(t,16)+0x400000
+                if addr in rows and addr>>9==target>>9:
+                    pending.append(addr)
+    return tuple(sorted(exits))
+
+
+def select(rows,counts,n=32):
+    candidates=[]
+    for pc,a,b in counts:
+        row=rows.get(pc)
+        if not a or not row or row['exit']!='call':
+            continue
+        t,k=(int(x,16)+0x400000 for x in row['targets'])
+        if t not in rows or k not in rows or t>>9==pc>>9 or k>>9!=pc>>9:
+            continue
+        if 0x723e00 in (pc&~511,t&~511):
+            continue
+        exits=returns(rows,t)
+        if exits:
+            candidates.append((pc,t,k,exits,a,b))
+    return sorted(candidates,key=lambda x:(-x[4],x[0]))[:n]
+
+
+def inject(body,pc,t,k,exits):
+    marker=f'''        hot_{pc:08x}(c);
+        prev={pc:#x}u;
+        if (!left || reob_fault) return true;
+'''
+    resume=f'        if (c->eip == {k:#x}u) {{ --left; goto L_{k:08x}; }}'
+    require(body.count(marker+resume)==1 and exits,'unexpected continuation')
+    miss=' && '.join(f'prev!={p:#x}u' for p in exits)
+    # Caller already executed the original PUSH and transferred control. The
+    # outer run loop charges the entry and records previous before dispatch.
+    # Keep the existing local continuation check after the copied callee.
+    return body.replace(marker,marker+f'''        if (c->eip=={t:#x}u && !(g_watch_len|g_dirty_count|recomp_frame_watch)) {{
+            --left;
+            prev={t:#x}u;
+            leaf_{t&~511:08x}(c,{t:#x}u,left,prev);
+            if (!left || reob_fault || ({miss})) return true;
+        }}
+''')
+
+
+def specialize(active,router,edges):
+    zones=definitions(active,ZONE)
+    sources={p&~511 for p,*_ in edges}
+    targets={t&~511 for _,t,*_ in edges}
+    # Keep shared x87 helpers in their original order. Copy unmodified callee
+    # functions before injecting callers, even when the same zone serves both.
+    def keep(m):
+        return m[0] if int(m[1],16)&~511 in sources|targets else ''
+    helpers=re.sub(re.escape(ZONE)+r'[0-9a-f]{8}\(.*?\n}\n','',active,flags=re.S)
+    helpers=re.sub(re.escape(HEADER)+r'([0-9a-f]{8})\(.*?\n}\n',keep,helpers,flags=re.S)
+    require(ZONE not in helpers and sources|targets<=zones.keys(),'missing active zone')
+    extra=[helpers,'''static_assert(image_base<=0x401000u && image_base+image_size>=0x975000u);
+static_assert(stub_base>=0x975000u && return_sentinel<0x401000u);
+''']
+    for b in sorted(targets):
+        extra.append(zones[b].replace(ZONE,'static __attribute__((always_inline)) bool leaf_',1))
+    for p,t,k,exits,_,_ in edges:
+        require(t>>9!=p>>9 and k>>9==p>>9 and all(r>>9==t>>9 for r in exits),'invalid edge')
+        for pc in (p,t,k,*exits):
+            require(0x401000<=pc<0x975000 and
+                    zones[pc&~511].count(f'    case {pc:#x}u:\n    L_{pc:08x}:\n')==1,
+                    'invalid call path case')
+        b=p&~511
+        zones[b]=inject(zones[b],p,t,k,exits)
+    extra.extend(zones[b] for b in sorted(sources))
+    decl=''.join(f'bool arena_zone_{b:08x}(X86*,uint32_t,uint32_t&,uint32_t&);\n' for b in sorted(sources))
+    trial=ROUTE.sub(lambda m:'return arena_zone_'+m[2]+'(' if int(m[2],16) in sources else m[0],router)
+    require(trial.count('return arena_zone_')==len(sources),'missing caller')
+    return decl+trial.replace('stack_region(','calls_region('),''.join(extra)
+
+
+def generate(driver,regions,pcs,edges):
+    start=driver.index(START)
+    extern=driver.index('extern "C" {',start)
+    begin=driver.index('uint32_t run(uint32_t budget) {',extern)
+    end=driver.index('\n}\n}',begin)+3
+    router=driver[start:extern]
+    kernel=driver[begin:end]
+    require(kernel.count('stack_region(&cpu,target,budget,previous)')==1 and 'run_prefix' not in driver
+            and 'uint32_t dynamic_base() { return 0xce0000u; }' in driver,'unexpected kernel')
+    active=collect(regions,driver[end+1:].lstrip(),router,pcs)
+    lookup,prefix=specialize(active,router,edges)
+    trial=kernel.replace('uint32_t run(','uint32_t run_prefix(').replace('stack_region(','calls_region(')
+    return driver[:extern]+lookup+driver[extern:end]+trial+driver[end:],prefix
+
+
+def rewrite(source,paired):
+    m=snapshot(source)
+    report=json.loads(SAMPLE.read_bytes())
+    require(paired and sha(SAMPLE)==DIGEST and report['sourceMap']==m['files']['source-map.json'],
+            'unexpected profile')
+    pcs=tuple(int(k,16) for k in m['sceneRegions'])
+    edges=select(graph(source,set(pcs)),report['ordinary']['counts'])
+    require(len(edges)==32,'unexpected call count')
+    driver,prefix=generate((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs,edges)
+    m['sources'].append('prefix.cpp')
+    m['exports'].append('run_prefix')
+    for name,code in [('driver.cpp',driver),('prefix.cpp',prefix)]:
+        (source/name).write_text(code)
+        m['files'][name]=sha(source/name)
+    m['generator']['tools/perf/zone_calls.py']=sha(Path(__file__))
+    (source/'manifest.json').write_text(json.dumps(m,sort_keys=True,indent=2)+'\n')
+    print(json.dumps(dict(calls=len(edges),train=sum(e[4] for e in edges),held=sum(e[5] for e in edges))))
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--output',type=Path,required=True)
+    print(json.dumps(build_trial(cli.parse_args().output,True,rewrite)))
