@@ -60,7 +60,21 @@ def freeze_modules(routes,modules):
     return sha256(json.dumps({k:sha256(v).hexdigest() for k,v in modules.items()},sort_keys=True).encode()).hexdigest()
 
 
-def pair(image,chrome,key,*,walk=None,modules=None):
+def pace_routes(routes,pace):
+    # Use a separate versioned namespace on this temporary test origin.
+    profile=json.loads(routes['/profile'][1]())
+    version=sha256(json.dumps(profile['files'],sort_keys=True).encode()).hexdigest()
+    profile.update(pace=pace,assetVersion=version)
+    routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
+    for path in list(routes):
+        if path.startswith('/asset/'):
+            routes['/asset/'+version+'/'+path[7:]]=routes.pop(path)
+    for module in ['play-pacing','r2/pacing','r2/transport']:
+        path='web/'+module+'.mjs'
+        routes['/'+path]=('text/javascript',(ROOT/path).read_bytes)
+
+
+def pair(image,chrome,key,*,walk=None,modules=None,pace=None):
     wasm=(walk or ROOT/'build/post')/'oblivion.wasm'
     sha=digest(wasm)
     manifest=json.loads((wasm.parent/'objects.json').read_bytes())
@@ -97,6 +111,8 @@ def pair(image,chrome,key,*,walk=None,modules=None):
 
     with open_source(image,image=True) as source:
         routes=server_routes(source,escape_path(image),checkpoint,False)
+        if pace:
+            pace_routes(routes,pace)
         module_sha=freeze_modules(routes,modules if modules is not None else {})
         def restart(raw,_sizes):
             finish(raw)
@@ -111,6 +127,14 @@ def pair(image,chrome,key,*,walk=None,modules=None):
     require(cold['traffic']['wasmBytes']==wasm.stat().st_size and
             warm['traffic']['servedFromCache']>0 and cold['quickBytes']==warm['quickBytes'],
             'missing cold load or warm reuse')
+    if pace:
+        for r in runs:
+            stats=r['assets']['pace']
+            require(stats['profile']==pace and stats['cancelled']==0 and
+                    stats['arrived']+stats['cachedBytes']==r['traffic']['logicalBytes'] and
+                    stats['requested']==stats['arrived'] and stats['requestPeak1s']<=stats['rate']+262144,
+                    'unexpected paced asset accounting')
+        require(warm['assets']['pace']['cacheHits']>0,'no direct HTTP cache reuse')
     return dict(wasmSha256=sha,moduleSha256=module_sha,sourceWasm=key,cold=cold,warm=warm)
 
 
@@ -119,10 +143,16 @@ if __name__=='__main__':
     parser.add_argument('--from-wasm',required=True)
     parser.add_argument('--chrome',type=Path,required=True)
     parser.add_argument('--report',action='store_true')
-    parser.add_argument('--compare-walk',type=Path,metavar='DIR',help='compare build/post with a matching walk build')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--pace',choices=['economy','balanced','fast'],help='limit the rate of asset page requests')
+    mode.add_argument('--compare-walk',type=Path,metavar='DIR',help='compare build/post with a matching walk build')
     args=parser.parse_args()
     config=Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm
-    if args.compare_walk:
+    if args.pace:
+        result=pair(*config,pace=args.pace)
+        if args.report:
+            (REPORT/f'exterior-pace-{args.pace}-local.json').write_text(json.dumps(result,indent=2)+'\n')
+    elif args.compare_walk:
         modules={}
         result=dict(baseline=pair(*config,modules=modules),candidate=pair(*config,walk=args.compare_walk,modules=modules))
         require(result['baseline']['wasmSha256']==digest(ROOT/'build/post/oblivion.wasm'),

@@ -45,3 +45,12 @@ test('the slowest interval retains its own awaits, yields and arrivals across re
   assert.deepEqual([later.intervals,later.overBudget,later.p99Ms],[120,0,16.67]);
   assert.deepEqual(later.worst,{ms:16.67,waitMs:0,yieldMs:0,received:0});
 });
+
+test('paced sessions report the network budget independently of logical arrivals',()=>{
+  const meter=playMetrics(0);
+  const pace={rate:2097152,requestPeak1s:65536,cachedBytes:8388608};
+  const source={stats:()=>({received:8454144,hits:40,pages:129,pace})};
+  const row=meter.sample(1000,source);
+  assert.deepEqual(row.pace,pace);
+  assert.equal(row.bytesPerSecond,8454144);
+});

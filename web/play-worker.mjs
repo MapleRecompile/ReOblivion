@@ -14,10 +14,12 @@ import '/vendor/d9wg.js';
 const status=text=>postMessage({text});
 let runtime;
 const yieldTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
-async function run(canvas,graphics,device,mods) {
+async function run(canvas,graphics,device,mods,pace) {
   const {files,layout,imports,assetVersion,modManager}=await fetch('/profile').then(r=>r.json());
   if (modManager) postMessage({modManager:true});
-  const source=assets(files,fetch,2048,assetVersion);
+  const source=pace?
+    (await import('./play-pacing.mjs')).pacedAssets(files,fetch,2048,assetVersion,{profile:pace}):
+    assets(files,fetch,2048,assetVersion);
   let mount,pluginPlan,saveKey,saveContext,lock;
   if (mods!==undefined) {
     status('正在核对所选文件和插件顺序');
@@ -91,7 +93,7 @@ async function run(canvas,graphics,device,mods) {
 }
 
 self.onmessage=({data})=>{
-  if (data.canvas) probeGraphics(navigator.gpu,(g,d)=>run(data.canvas,g,d,data.mods))
+  if (data.canvas) probeGraphics(navigator.gpu,(g,d)=>run(data.canvas,g,d,data.mods,data.pace))
     .catch(e=>postMessage({error:String(e),stack:e.stack?.slice(0,400)}));
   else if (data.input) runtime?.receiveInput(data.input);
 };

@@ -7,18 +7,21 @@ import re
 
 from tools.accept_exterior import server_routes
 from tools.accept_probe import check_browser
+from tools.accept_gate_cache import pace_routes
 from tools.analyze.pe import ROOT, REPORT, require
 from tools.image.source import open_source
 from tools.passage_cache import digest
 
 
-def check(image,chrome):
+def check(image,chrome,pace=None):
     wasm=ROOT/'build/post/oblivion.wasm'
     sha=digest(wasm)
     require(sha==json.loads((wasm.parent/'objects.json').read_bytes())['wasm']['sha256'],'stale Wasm')
     with open_source(image,image=True) as source:
         routes=server_routes(source,[],b'',False)
         del routes['/checkpoint']
+        if pace:
+            pace_routes(routes,pace)
         config=json.loads(routes['/profile'][1]())
         config.update(modManager=True)
         routes['/profile']=('application/json',lambda:json.dumps(config).encode())
@@ -35,6 +38,8 @@ def check(image,chrome):
         body,_=check_browser(None,chrome,routes=routes,expected=None,timeout=240)
     result=json.loads(body)
     require('error' not in result,body[:1200])
+    if pace:
+        require(result['paced']==pace and result['paceShown'],'missing traffic meter')
     require(result['restored'] and result['blockedChanged'] and result['playerVisible'] and
             result['plugins']==['Oblivion.esm','Sample.esp'] and
             re.fullmatch('[0-9a-f]{64}',result['fingerprint']) and sha==digest(wasm),'unexpected mod launch')
@@ -46,8 +51,10 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--chrome',type=Path,required=True)
     parser.add_argument('--report',action='store_true')
+    parser.add_argument('--pace',choices=['economy','balanced','fast'])
     args=parser.parse_args()
-    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome)
+    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace)
     if args.report:
-        (REPORT/'mod-manager-local.json').write_text(json.dumps(result,indent=2)+'\n')
+        name=f'mod-manager-{args.pace}-local.json' if args.pace else 'mod-manager-local.json'
+        (REPORT/name).write_text(json.dumps(result,indent=2)+'\n')
     print(result)

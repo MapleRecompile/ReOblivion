@@ -3,6 +3,9 @@ import {audioOutput} from './audio.mjs';
 import {musicOutput} from './music.mjs';
 
 const $=selector=>document.querySelector(selector),canvas=$('canvas'),loading=$('#loading');
+const pace=['economy','balanced','fast'].find(profile=>location.hash==='#'+profile);
+const suffix=pace?'#'+pace:'';
+if (pace) $('#manage').href+=suffix;
 const worker=new Worker('/web/play-worker.mjs',{type:'module'});
 const log=m=>fetch('/status',{method:'POST',body:m}).catch(()=>{});
 const context=new AudioContext(),master=context.createGain();
@@ -60,6 +63,11 @@ worker.onmessage=({data})=>{
     const now=performance.now(),mib=n=>(n/1048576).toFixed(1);
     const status=$('#status'),{underruns}=music.stats();
     status.title='累计资源 '+mib(data.received)+' MiB · 缓存 '+data.pages+' 页 · 音乐缓冲不足 '+underruns+' 次';
+    if (data.pace) {
+      const p=data.pace;
+      status.title+='\n资源限速 '+mib(p.rate)+' MiB/s · 最高 1 秒请求 '+mib(p.requestPeak1s)+
+        ' MiB · HTTP 缓存 '+mib(p.cachedBytes)+' MiB';
+    }
     if (data.worst) {
       const {ms,waitMs,yieldMs,received}=data.worst;
       status.title+='\n最近 '+data.intervals+' 个提交间隔中，'+data.overBudget+' 个超过 60 FPS 预算'+
@@ -71,6 +79,7 @@ worker.onmessage=({data})=>{
       const latency=data.p95Ms===null?'':' · P95 '+data.p95Ms+' ms';
       status.textContent=data.fps+' FPS'+latency+' · '+mib(data.bytesPerSecond)+' MiB/s';
     } else status.textContent='加载中 · '+Math.floor(now/1000)+' 秒 · '+mib(data.received)+' MiB';
+    if (data.pace) status.textContent+=' · 限速 '+mib(data.pace.rate)+' MiB/s';
     if (now-previous>8000 || data.frames===1) {log(JSON.stringify({...data,underruns}));previous=now;}
   }
 };
@@ -80,14 +89,14 @@ function showManager(show) {
 }
 function launch(mods) {
   const offscreen=canvas.transferControlToOffscreen();
-  worker.postMessage({canvas:offscreen,mods},[offscreen]);
+  worker.postMessage({canvas:offscreen,mods,pace},[offscreen]);
   showManager(false);
 }
 if (location.search==='?mods=1') {
   showManager(true);
   $('#manage').hidden=false;
   $('#manage').textContent='返回试玩';
-  $('#manage').href='/';
+  $('#manage').href='/'+suffix;
   $('#manage').target='_self';
   try {
     const [{attachModManager},{assets},{createHash},config]=await Promise.all([
@@ -95,12 +104,14 @@ if (location.search==='?mods=1') {
       fetch('/profile').then(r=>r.json())
     ]);
     if (!config.modManager) throw Error('请使用新版试玩服务');
-    const base=assets(config.files,fetch,2048,config.assetVersion);
+    const base=pace?
+      (await import('./play-pacing.mjs')).pacedAssets(config.files,fetch,2048,config.assetVersion,{profile:pace}):
+      assets(config.files,fetch,2048,config.assetVersion);
     attachModManager($('#mods'),{base,createHash,onLaunch:mods=>{
       if (!mods) throw Error('缺少已预检的 Mod 配置');
       launch(mods);
       $('#manage').textContent='重新选择 Mod';
-      $('#manage').href='/?mods=1';
+      $('#manage').href='/?mods=1'+suffix;
       $('#manage').target='_blank';
     }});
   } catch (error) {fail('无法打开 Mod 管理器 · '+error.message);}

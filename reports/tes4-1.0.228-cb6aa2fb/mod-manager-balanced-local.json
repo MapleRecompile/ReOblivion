@@ -1,0 +1,17 @@
+{
+  "mode": "Chrome, in-memory directory selection, isolated saves, first game Present",
+  "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+  "paced": "balanced",
+  "paceShown": true,
+  "plugins": [
+    "Oblivion.esm",
+    "Sample.esp"
+  ],
+  "fingerprint": "8c73bb1a0cfd1f22f7ec7c0df3a3a59df934de7ed7b3d8c882ed4e535c472bce",
+  "profile": "1.0.228 \u00b7 lab \u00b7 2 \u4e2a\u63d2\u4ef6",
+  "bytes": 202,
+  "playerVisible": true,
+  "restored": true,
+  "blockedChanged": true,
+  "userAgent": "HeadlessChrome/159.0.0.0"
+}

@@ -38,3 +38,18 @@ class GateCache(unittest.TestCase):
         self.assertEqual(b['a'][1](),b'1')
         with self.assertRaises(ValueError):
             freeze_modules({},modules)
+
+    def test_paced_urls_include_the_fixture_identity_and_keep_page_reads_lazy(self):
+        import json
+        from tools.accept_gate_cache import pace_routes
+        def fixture(path):
+            routes={'/asset/0/0':('application/octet-stream',lambda:self.fail('eager asset read')),
+                    '/profile':('application/json',lambda:json.dumps(dict(files=[path])).encode())}
+            pace_routes(routes,'balanced')
+            config=json.loads(routes['/profile'][1]())
+            self.assertEqual(config['pace'],'balanced')
+            self.assertNotIn('/asset/0/0',routes)
+            self.assertIn('/asset/'+config['assetVersion']+'/0/0',routes)
+            self.assertIn('/web/play-pacing.mjs',routes)
+            return config['assetVersion']
+        self.assertNotEqual(fixture('a'),fixture('b'))

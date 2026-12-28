@@ -57,3 +57,19 @@ node --test tests/host/play_assets.test.mjs tests/host/play_pacing.test.mjs test
 ```
 
 [虚拟时钟测试](../tests/host/play_pacing.test.mjs)在平衡档从两份文件交替请求 192 个满页，合计 12 MiB，按 32 ms 推进时钟。滚动 100 ms、1 秒、5 秒的发起峰值分别为 256 KiB、2 MiB、9.8125 MiB。另一次模拟使三份响应集中到达，100 ms 发起峰值为 64 KiB，到达峰值为 192 KiB。测试还覆盖重试、文件尾页、音频优先、缓存复用、长停顿后恢复、非法范围和在途上限。上述数字来自确定性模拟，未测量真实远端网络。
+
+## 试玩入口和浏览器验证
+
+在打开页面前追加 `#economy`、`#balanced` 或 `#fast`，例如 [平衡档](http://127.0.0.1:8937/#balanced) 和 [选择本地包](http://127.0.0.1:8937/?mods=1#balanced)。档位在初始化时读取。若只修改已有标签页的片段标识，需刷新才能生效。端口与 Mod 配置不变时沿用原来的存档。页面右下角显示当前限速值。悬停查看峰值和命中 HTTP 缓存的累计字节。标签上的接收速率包含 HTTP 缓存，可能超过限速值。
+
+[管理器实测](../reports/tes4-1.0.228-cb6aa2fb/mod-manager-balanced-local.json)使用 `--pace balanced` 跑完配置预检、恢复、变更保护和 Worker 首帧，同时验证界面限速统计。管理器与游戏先后创建读取器，统计分别计算。下面两条命令分别验证管理器与出口场景。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+.venv/bin/python -m tools.accept_mod_play --chrome "$chrome" --pace balanced --report
+.venv/bin/python -m tools.accept_gate_cache --chrome "$chrome" --pace balanced --report \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b
+```
+
+出口测试在临时站点使用私有检查点。两个进程在同一站点先后冷暖启动，独立存档库，重走同一路线。资源页以该次测试的文件清单摘要分隔缓存。除记录 Worker 发起和接收字节外，测试服务还逐响应记录实际发送的游戏资源字节。Wasm 独立计数。

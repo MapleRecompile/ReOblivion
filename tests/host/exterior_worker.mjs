@@ -119,7 +119,10 @@ async function run(graphics,device) {
   const canvas=new OffscreenCanvas(1,1),target=display(device,canvas,{batch:true});
   const memory=config.returns || config.soakSeconds?trackDisplayMemory(target):undefined;
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
-  const source=assets(config.files),plugin=testPlugin();
+  const source=config.pace?
+    (await import('../../web/play-pacing.mjs')).pacedAssets(config.files,fetch,2048,config.assetVersion,{profile:config.pace}):
+    assets(config.files);
+  const plugin=testPlugin();
   const mount=mountReadOnly([{id:'base',source},plugin.layer],1);
   const result=await saveScene(instance.exports,{...config,restored:true,player:true,gate:true},
     mount,plugin,graphics,device,canvas,target,[],gate(config.path,source,config.restart,config.cross,config.returns,memory,config.warm));

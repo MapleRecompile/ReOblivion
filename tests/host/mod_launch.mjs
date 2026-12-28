@@ -26,7 +26,8 @@ function plugin(lastModified) {
 }
 
 try {
-  history.replaceState(null,'','/?mods=1');
+  const {pace}=await fetch('/profile').then(r=>r.json());
+  history.replaceState(null,'','/?mods=1'+(pace?'#'+pace:''));
   await import('/web/play.mjs');
   await until(()=>$('#mod-directory'),'picker');
   const file=plugin(1600000000000);
@@ -73,7 +74,8 @@ try {
   if (fingerprint!==initial || !$('#mods').hidden || $('#stage').hidden || !$('canvas').getBoundingClientRect().width ||
       stores.length!==1 || stores[0].name!=='ReOblivion-saves-m0:lab:'+fingerprint)
     throw Error('missing isolated saves or canvas');
-  await report({plugins,fingerprint,profile:label.textContent,bytes:file.size,playerVisible:true,restored:true,blockedChanged:true,
+  const paceShown=$('#status').textContent.includes('限速') && $('#status').title.includes('最高 1 秒请求');
+  await report({...(pace?{paced:pace,paceShown}:{}),plugins,fingerprint,profile:label.textContent,bytes:file.size,playerVisible:true,restored:true,blockedChanged:true,
     userAgent:navigator.userAgent.match(/(?:Headless)?Chrome\/[\d.]+/)?.[0]});
 } catch (error) {
   await report({error:String(error),stack:error.stack?.slice(0,500)});
