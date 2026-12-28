@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {mkdtemp,readFile,readdir,rm,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {hash,probeBase} from '../../tools/mod_probe_inputs.mjs';
-import {masterPack,masterSession} from '../../tools/mod_master_fixture.mjs';
+import {masterPack,masterSession,verifyMaster} from '../../tools/mod_master_fixture.mjs';
 import {vesselDemo} from '../../tools/mod_master_demo.mjs';
 
 const image=process.env.REOBLIVION_IMAGE;
@@ -74,5 +74,31 @@ test('explicit export builds an isolated selectable folder and refuses to overwr
     }
   } finally {
     await rm(folder,{recursive:true,force:true});
+  }
+});
+
+test('reordering masters keeps the same Lapis reference and disabling the patch restores Tan Cup',async()=>{
+  const report=new URL('../../reports/tes4-1.0.228-cb6aa2fb/mod-masters.json',import.meta.url);
+  const {game,wasmSha256,results}=JSON.parse(await readFile(report));
+  assert.equal(game,'tes4-1.0.228-cb6aa2fb');
+  assert.match(wasmSha256,/^[a-f0-9]{64}$/);
+  assert.deepEqual(results.map(r=>r.mode),['linked','shifted','detached']);
+  assert.deepEqual(results.map(verifyMaster),['Lapis Cup','Lapis Cup','Tan Cup']);
+  const [linked,shifted,detached]=results;
+  assert.deepEqual(shifted.requested,['Oblivion.esm','Vessel.esp','Copper.esm','Lapis.esm']);
+  assert.equal(shifted.plugins.at(-1).sha256,linked.plugins.at(-1).sha256);
+  assert.equal(shifted.plugins[2].sha256,linked.plugins[1].sha256);
+  assert.deepEqual(shifted.plugins.slice(0,-1),detached.plugins);
+  assert.equal(new Set(results.map(r=>r.fingerprint)).size,3);
+  for (const change of [
+    r=>r.pickup.form=0x01000800,
+    r=>r.hud[0].text='Copper Cup',
+    r=>r.inventory[0].text='Copper Cup',
+    r=>r.localReference=0x02000800,
+    r=>r.plugins.splice(1,1)
+  ]) {
+    const row=structuredClone(shifted);
+    change(row);
+    assert.throws(()=>verifyMaster(row));
   }
 });

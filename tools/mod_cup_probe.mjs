@@ -2,6 +2,7 @@
 // interaction scripts, keep all Mod files and saves in memory, and inspect
 // the game's live menu text. No GPU or browser is required.
 import {strict as assert} from 'node:assert';
+import {masterModes,masterPack,masterSession,verifyMaster} from './mod_master_fixture.mjs';
 import {cup,readCup,renameCup,verifyCup} from './mod_cup_fixture.mjs';
 import {probeInputs,layer} from './mod_probe_inputs.mjs';
 import {mockDisplay,localShaders} from './display_fixture.mjs';
@@ -17,9 +18,16 @@ import {resolveModProfile} from '../web/vfs/mod_profile.mjs';
 import {saveVolume} from '../web/vfs/saves.mjs';
 
 const {game,base,layout,imports,wasmSha256,binary}=await probeInputs();
-const original=await readCup(base);
+const modes=process.argv.slice(2);
+const cross=modes[0]==='--masters';
+if (cross) modes.shift();
+const pack=cross?await masterPack(base):null;
+const patch=pack?.get('Vessel.esp');
+// The fixture ends with the single 60-byte REFR, its first field is NAME.
+const localReference=patch?.readUInt32LE(patch.length-60+26);
+const original=cross?null:await readCup(base);
 const first='Copper Cup',second='Lapis Cup';
-const installed=await Promise.all([first,second].map(name=>
+const installed=cross?[]:await Promise.all([first,second].map(name=>
   layer(name.split(' ')[0].toLowerCase(),'Data/'+name+'.esp',renameCup(original,name),Date.UTC(2020,0,1))));
 const cases={base:[],single:[first],forward:[first,second],reverse:[second,first],disabled:[]};
 function texts({guest,view},menuId) {
@@ -56,14 +64,15 @@ function texts({guest,view},menuId) {
 
 async function run(mode,generation) {
   const order=cases[mode];
-  assert.ok(Array.isArray(order));
-  const {mount,pluginPlan,lock}=await resolveModProfile({base,installed,generation,profile:{
+  assert.ok(cross?masterModes.includes(mode):Array.isArray(order));
+  const {mount,pluginPlan,lock}=cross?await masterSession(base,pack,mode):await resolveModProfile({base,installed,generation,profile:{
     id:'cup',packagesLowToHigh:mode==='base'?[]:installed.map(layer=>layer.id),
     pluginsEarlyToLate:['Oblivion.esm',...order.map(name=>name+'.esp')]}});
   const {exports:w}=await WebAssembly.instantiate(binary);
   const heap=layout.regions.heap;
   const race=raceRoute(w,heap,true),route=newGameRoute(w,heap,race);
-  const action=pickupRoute(),player=playerRoute({action});
+  const form=cross && mode!=='detached'?(mode==='shifted'?0x02000800:0x01000800):cup.id;
+  const action=pickupRoute({form}),player=playerRoute({action});
   const saves=saveVolume();
   const rt=createRuntime(route.driver,{layout,imports,profile:{mount,pluginPlan,saves},
     graphicsProfile:{bc:true,cube:true},soundProfile:{lateVoiceReturnVA:0x6962ae,emit(){},music(){}},
@@ -133,16 +142,16 @@ async function run(mode,generation) {
   }
   assert.equal(elapsed,179);
   const {pickup}=playerSummary(player);
-  return {mode,generation,fingerprint:lock.fingerprint,
+  return {mode,generation:mount.generation,fingerprint:lock.fingerprint,
+    ...(cross?{requested:lock.config.pluginsEarlyToLate,localReference}:{}),
     plugins:lock.ordered.map(({name,modifiedMs,sha256})=>({name,modifiedMs,sha256})),
     presents,frame,programs,hud,aimDraws,inventory,bagDraws:bagDraws.filter(([n,x])=>x===-493),pickup};
 }
-const modes=process.argv.slice(2);
-if (!modes.length) modes.push(...Object.keys(cases));
+if (!modes.length) modes.push(...(cross?masterModes:Object.keys(cases)));
 const results=[];
 for (const mode of modes) {
   const row=await run(mode,results.length+1);
-  console.error(mode,verifyCup(row));
+  console.error(mode,cross?verifyMaster(row):verifyCup(row));
   results.push(row);
 }
 console.log(JSON.stringify({game,wasmSha256,probe:'tools/mod_cup_probe.mjs',sourceSha256:cup.sha256,results},null,2));

@@ -1,0 +1,593 @@
+{
+  "game": "tes4-1.0.228-cb6aa2fb",
+  "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+  "probe": "tools/mod_cup_probe.mjs",
+  "sourceSha256": "91fd1ec8e10740e7f2f1bd1c3a3797b3420ee5acf343787dfbf00760a439f52d",
+  "results": [
+    {
+      "mode": "linked",
+      "generation": 4,
+      "fingerprint": "9f8296b97fee31250683ea01f0a3b168050733b7ad55b4dc4855c70c98d1d7ac",
+      "requested": [
+        "Oblivion.esm",
+        "Lapis.esm",
+        "Vessel.esp"
+      ],
+      "localReference": 16779264,
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        },
+        {
+          "name": "Lapis.esm",
+          "modifiedMs": 1136073720000,
+          "sha256": "c2c9c48a65d9427e65ff154e537e7d2aec4c0bc12b09dbc05a3fcac99c736c44"
+        },
+        {
+          "name": "Vessel.esp",
+          "modifiedMs": 1136073840000,
+          "sha256": "f9ba05b2a83e451067336eb6f37fb02c1503d1b702cb15a24a1aad062acff428"
+        }
+      ],
+      "presents": 654,
+      "frame": 322,
+      "programs": 60847,
+      "hud": [
+        {
+          "menuId": 1005,
+          "key": 4062,
+          "text": "Lapis Cup",
+          "tile": [
+            1,
+            2,
+            45,
+            199
+          ],
+          "parent": [
+            0,
+            2,
+            0,
+            0
+          ]
+        }
+      ],
+      "aimDraws": [
+        [
+          16,
+          -553,
+          -325
+        ],
+        [
+          6,
+          360,
+          230
+        ],
+        [
+          3,
+          536,
+          -407.5
+        ],
+        [
+          9,
+          600,
+          -371
+        ],
+        [
+          1,
+          461,
+          -407.5
+        ],
+        [
+          1,
+          0,
+          525
+        ]
+      ],
+      "inventory": [
+        {
+          "menuId": 1002,
+          "key": 4015,
+          "text": "Lapis Cup",
+          "tile": [
+            1006,
+            2,
+            81,
+            650
+          ],
+          "parent": [
+            10,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "menuId": 1002,
+          "key": 4062,
+          "text": "Lapis Cup",
+          "tile": [
+            0,
+            0,
+            38,
+            160
+          ],
+          "parent": [
+            1006,
+            2,
+            81,
+            650
+          ]
+        }
+      ],
+      "bagDraws": [
+        [
+          11,
+          -493,
+          2.5
+        ],
+        [
+          16,
+          -493,
+          245.5
+        ],
+        [
+          9,
+          -493,
+          -159.5
+        ],
+        [
+          16,
+          -493,
+          83.5
+        ],
+        [
+          18,
+          -493,
+          178.5
+        ]
+      ],
+      "pickup": {
+        "reference": 130073,
+        "form": 16779264,
+        "moves": [
+          [
+            75,
+            614,
+            299
+          ],
+          [
+            80,
+            21,
+            0
+          ],
+          [
+            86,
+            1,
+            0
+          ]
+        ],
+        "keys": [
+          106,
+          107
+        ],
+        "states": [
+          {
+            "n": 72,
+            "selected": 0,
+            "count": 0,
+            "model": true,
+            "flags": 8
+          },
+          {
+            "n": 106,
+            "selected": 130073,
+            "count": 0,
+            "model": true,
+            "flags": 8
+          },
+          {
+            "n": 136,
+            "selected": 130034,
+            "count": 1,
+            "model": false,
+            "flags": 42
+          }
+        ]
+      }
+    },
+    {
+      "mode": "shifted",
+      "generation": 5,
+      "fingerprint": "a26629ab38ca7c79615d8fafac80e251d91136fcd77c2d26d1146389307174b1",
+      "requested": [
+        "Oblivion.esm",
+        "Vessel.esp",
+        "Copper.esm",
+        "Lapis.esm"
+      ],
+      "localReference": 16779264,
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        },
+        {
+          "name": "Copper.esm",
+          "modifiedMs": 1136073720000,
+          "sha256": "eb8b92e44224c5b99e804a1501e3fd5a69288b18861933689ca4058594d3fc54"
+        },
+        {
+          "name": "Lapis.esm",
+          "modifiedMs": 1136073840000,
+          "sha256": "c2c9c48a65d9427e65ff154e537e7d2aec4c0bc12b09dbc05a3fcac99c736c44"
+        },
+        {
+          "name": "Vessel.esp",
+          "modifiedMs": 1136073960000,
+          "sha256": "f9ba05b2a83e451067336eb6f37fb02c1503d1b702cb15a24a1aad062acff428"
+        }
+      ],
+      "presents": 624,
+      "frame": 299,
+      "programs": 59717,
+      "hud": [
+        {
+          "menuId": 1005,
+          "key": 4062,
+          "text": "Lapis Cup",
+          "tile": [
+            1,
+            2,
+            45,
+            199
+          ],
+          "parent": [
+            0,
+            2,
+            0,
+            0
+          ]
+        }
+      ],
+      "aimDraws": [
+        [
+          16,
+          -553,
+          -325
+        ],
+        [
+          6,
+          360,
+          230
+        ],
+        [
+          3,
+          536,
+          -407.5
+        ],
+        [
+          9,
+          600,
+          -371
+        ],
+        [
+          1,
+          461,
+          -407.5
+        ],
+        [
+          1,
+          0,
+          525
+        ]
+      ],
+      "inventory": [
+        {
+          "menuId": 1002,
+          "key": 4015,
+          "text": "Lapis Cup",
+          "tile": [
+            1006,
+            2,
+            81,
+            650
+          ],
+          "parent": [
+            10,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "menuId": 1002,
+          "key": 4062,
+          "text": "Lapis Cup",
+          "tile": [
+            0,
+            0,
+            38,
+            160
+          ],
+          "parent": [
+            1006,
+            2,
+            81,
+            650
+          ]
+        }
+      ],
+      "bagDraws": [
+        [
+          11,
+          -493,
+          2.5
+        ],
+        [
+          16,
+          -493,
+          245.5
+        ],
+        [
+          9,
+          -493,
+          -159.5
+        ],
+        [
+          16,
+          -493,
+          83.5
+        ],
+        [
+          18,
+          -493,
+          178.5
+        ]
+      ],
+      "pickup": {
+        "reference": 130073,
+        "form": 33556480,
+        "moves": [
+          [
+            75,
+            786,
+            303
+          ],
+          [
+            80,
+            24,
+            -4
+          ],
+          [
+            86,
+            1,
+            0
+          ]
+        ],
+        "keys": [
+          106,
+          107
+        ],
+        "states": [
+          {
+            "n": 72,
+            "selected": 0,
+            "count": 0,
+            "model": true,
+            "flags": 8
+          },
+          {
+            "n": 106,
+            "selected": 130073,
+            "count": 0,
+            "model": true,
+            "flags": 8
+          },
+          {
+            "n": 136,
+            "selected": 130034,
+            "count": 1,
+            "model": false,
+            "flags": 42
+          }
+        ]
+      }
+    },
+    {
+      "mode": "detached",
+      "generation": 4,
+      "fingerprint": "19bb812e06bca4d976590a98fbc2b02f7ba609179e44b691f26df36f7fad1efa",
+      "requested": [
+        "Oblivion.esm",
+        "Copper.esm",
+        "Lapis.esm"
+      ],
+      "localReference": 16779264,
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        },
+        {
+          "name": "Copper.esm",
+          "modifiedMs": 1136073720000,
+          "sha256": "eb8b92e44224c5b99e804a1501e3fd5a69288b18861933689ca4058594d3fc54"
+        },
+        {
+          "name": "Lapis.esm",
+          "modifiedMs": 1136073840000,
+          "sha256": "c2c9c48a65d9427e65ff154e537e7d2aec4c0bc12b09dbc05a3fcac99c736c44"
+        }
+      ],
+      "presents": 600,
+      "frame": 306,
+      "programs": 59362,
+      "hud": [
+        {
+          "menuId": 1005,
+          "key": 4062,
+          "text": "Tan Cup",
+          "tile": [
+            1,
+            2,
+            45,
+            165
+          ],
+          "parent": [
+            0,
+            2,
+            0,
+            0
+          ]
+        }
+      ],
+      "aimDraws": [
+        [
+          16,
+          -553,
+          -325
+        ],
+        [
+          6,
+          360,
+          230
+        ],
+        [
+          3,
+          536,
+          -407.5
+        ],
+        [
+          7,
+          600,
+          -371
+        ],
+        [
+          1,
+          461,
+          -407.5
+        ],
+        [
+          1,
+          0,
+          525
+        ]
+      ],
+      "inventory": [
+        {
+          "menuId": 1002,
+          "key": 4015,
+          "text": "Tan Cup",
+          "tile": [
+            1006,
+            2,
+            81,
+            650
+          ],
+          "parent": [
+            10,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "menuId": 1002,
+          "key": 4062,
+          "text": "Tan Cup",
+          "tile": [
+            0,
+            0,
+            38,
+            135
+          ],
+          "parent": [
+            1006,
+            2,
+            81,
+            650
+          ]
+        }
+      ],
+      "bagDraws": [
+        [
+          11,
+          -493,
+          2.5
+        ],
+        [
+          16,
+          -493,
+          245.5
+        ],
+        [
+          7,
+          -493,
+          -159.5
+        ],
+        [
+          16,
+          -493,
+          83.5
+        ],
+        [
+          18,
+          -493,
+          178.5
+        ]
+      ],
+      "pickup": {
+        "reference": 130073,
+        "form": 127452,
+        "moves": [
+          [
+            75,
+            618,
+            300
+          ],
+          [
+            80,
+            22,
+            0
+          ],
+          [
+            86,
+            1,
+            0
+          ]
+        ],
+        "keys": [
+          106,
+          107
+        ],
+        "states": [
+          {
+            "n": 72,
+            "selected": 0,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 106,
+            "selected": 130073,
+            "count": 0,
+            "model": true,
+            "flags": 9
+          },
+          {
+            "n": 136,
+            "selected": 130034,
+            "count": 1,
+            "model": false,
+            "flags": 43
+          }
+        ]
+      }
+    }
+  ]
+}
