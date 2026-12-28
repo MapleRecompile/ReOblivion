@@ -55,3 +55,21 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 | 长帧内每批 | 55 | 39 | 13 | 0.430 | 0.553 | −0.075 |
 
 按未舍入的每批平均耗时，正序和反序分别节省 19.03% 和 22.35%。每轮只取一次峰值，两个入口在同一个长帧中交替执行。各组的执行路径、持续时间和调度干扰有差别。整体 FPS 同时包含两种入口，无法从每批耗时推算独立长帧的改善幅度。配对版完成复核后已清理。
+
+## 独立版 WebGPU 验证
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.draw_waits --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-stack-spike-single/candidate --output build/stack-spike-links.json
+```
+
+[独立回放](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-120-af3623da9399-wakes-pages-links-poll-local.json)使用单入口 `af3623da9399`，通过出门、自动存档、重启读档及 24 次移动轮询。Chrome 159 WebGPU，640×480，本机未模拟限速，原始 Wasm，持续转镜 120.062 秒。与压缩启动测试分别计时。
+
+| 秒 | FPS | 段内最差 10 秒 FPS | P99 ms | 1% low FPS |
+|---|---:|---:|---:|---:|
+| 0–30 | 26.15 | 25.2 | 67.3 | 11.70 |
+| 30–60 | 27.32 | 27.0 | 48.0 | 15.78 |
+| 60–90 | 27.44 | 27.1 | 52.0 | 15.08 |
+| 90–120 | 27.17 | 26.7 | 51.1 | 10.80 |
+
+整体 3,244 个间隔，27.02 FPS，平均 37.011 ms。全部间隔超过 16.67 ms，55 帧超过 50 ms，4 帧超过 100 ms。第 2,775 帧为最长的 279.2 ms，零异步等待、零页传输、主动让出 0.5 ms。第 1,538 帧有 18.7 ms 等待和 38.4 ms 让出。整个测量窗口仅记录一个尚未就绪的管线 Promise，持续 7.2 ms。两次启动音乐缓冲欠载计数均为零，静音未试听。
