@@ -43,3 +43,7 @@ node tools/perf/fpu_pair.mjs build/fps-stack-single/candidate build/fps-fpu-cons
 ## 首轮浏览器对照
 
 使用[室外存档快测](quick-soak.md)的 1080p、`--batch --paired-soak --soak 30`，不切换当前玩家版本。[首轮报告](../reports/tes4-1.0.228-cb6aa2fb/quick-fpu-constant-30-1920x1080-739b67c41f44-batch-local.json) 转镜前耗时 122.25 秒，整段混合帧率 27.75 FPS。834 个帧间隔均超过 16.67 ms，音乐欠载 0。首窗去掉 32 帧预热后，保留 100 组 ABBABAAB。A、B 各 400 帧，帧间隔中位数分别为 35.1、35.6 ms，P95 分别为 39.3、40.1 ms。逐组平均耗时之差 A−B 的中位数为 −0.375 ms。单次、单一顺序和共享实例均限制结论，尤其是 B 有一次 95.4 ms 长帧，不能把本轮的均值差直接归因于四个浮点块。
+
+### 反序复测
+
+[反序 30 秒报告](../reports/tes4-1.0.228-cb6aa2fb/quick-fpu-constant-30-1920x1080-739b67c41f44-reverse-batch-local.json) 使用另一份隔离浏览器配置和同一测试存档，追加 `--reverse-pair`。834 个混合间隔，平均 27.74 FPS，音乐欠载 0，全部间隔超过 16.67 ms。预热后 A、B 各 400 帧，100 个完整 BAABABBA 组。A−B 组差中位数 −0.538 ms，扣除等待与让出后 −0.375 ms。P50 为 35.0 / 35.6 ms，P95 为 40.4 / 39.4 ms，P99 为 46.9 / 49.9 ms。两个顺序都改善了中位数，但 P95 方向不一致。扩大到更多热块之前，需要用独立单入口版区分真实计算收益和编译布局效应。
