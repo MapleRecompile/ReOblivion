@@ -11,7 +11,7 @@ from tools.analyze.pe import ROOT, REPORT, require
 from tools.trace_cavern import cavern_path,cavern_report
 from tools.trace_sneak import patrol_report,patrol_path
 from tools.trace_tripwire import crossing
-from tools.trace_fire import chest_summary,crossing as fire_crossing,fire_path,log_summary
+from tools.trace_fire import chest_defense,chest_summary,crossing as fire_crossing,fire_path,log_summary
 from tools.trace_dungeon_restore import hall_summary,magic_summary,ramp_end,ramp_summary,zombie_summary
 from tools.trace_gear_restore import (breach_summary,dungeon_demand,dungeon_summary,message_effects,
                                       shaman_summary,thief_summary,tutorial_effects)
@@ -288,9 +288,10 @@ def live_fire(b,report,path,destination):
     result=dict(origin=b['quest']['controlsAt']+chain['fireAt'],state=state,
                 logicalDemand=page_demand(segment),detour=fire_crossing(leg,path,push=push,loot=loot))
     if push:
-        result['logs']=log_summary(segment)
+        result['logs']=log_summary(segment,live=True)
         require(result['logs']['playerKills']==state['kills'],'kill count changed on log approach')
     if loot:
+        result['defense']=chest_defense(leg,gate['fire']['audio'],result['logs'])
         earlier=(gate['prison'],gate,gate['wall'],gate['magic'],gate['cavern'],gate['sneak'])
         result['chest']=chest_summary(segment,live=True,prior_audio=(e for driver in earlier for e in driver['audio']))
     return result

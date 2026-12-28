@@ -61,3 +61,40 @@ class FireDetour(unittest.TestCase):
                        dict(loop=False),dict(positionOrigin={})]:
             with self.subTest(fields=fields),self.assertRaises(ValueError):
                 chest_loops(audio[:-1]+[dict(audio[-1],**fields)],12,35)
+
+    def test_only_an_immediate_death_voice_can_interrupt_an_injury(self):
+        from tools.trace_fire import death_replacement
+        sound=dict(type='play',n=877,id=7,loop=False,frames=41803,active=41745,peak=32142)
+        stop=dict(n=887,id=7,type='stop',remainingFrames=20208)
+        release=dict(n=887,id=7,type='dispose')
+        death=dict(sound,n=887,id=8,frames=50127,active=49365,peak=32768)
+        fallen=[dict(dying=888)]
+        def check():
+            return death_replacement([sound,stop,release,death],0,stop,fallen)
+        self.assertTrue(check())
+        for obj,k,v in [(sound,'frames',41802),(stop,'type','dispose'),(release,'id',8),
+                        (death,'id',7),(death,'n',889),(death,'peak',1250),(fallen[0],'dying',890)]:
+            before=obj[k]
+            obj[k]=v
+            self.assertFalse(check())
+            obj[k]=before
+
+    def test_survivor_requires_melee_credit_and_its_own_complete_voice(self):
+        from tools.trace_fire import chest_defense
+        logs=dict(playerKills=15,survivors=['0x0003B518'])
+        row=dict(cg=30,mq=82,playerState=0,stages=[76,80,82],menus=[1004],kills=15)
+        changes=[dict(row,n=1631,dead=[0,2]),dict(row,n=1798,dead=[1,2],kills=16),
+                 dict(row,n=1840,dead=[2,2],kills=16)]
+        attack=dict(n=1782,id=0x3b518,range=99)
+        leg=dict(chest=dict(closed=1631),guard=dict(changes=changes,notices=[],attacks=[attack]))
+        audio=[dict(type='play',id=1,n=1797,loop=False,volume=-500,channels=1,offset=0,
+                    rate=44100,bits=16,frames=43903,peak=32616,active=43863),
+               dict(type='ended',id=1,n=1825,remainingFrames=0)]
+        self.assertEqual(chest_defense(leg,audio,logs)['playerKills'],16)
+        for obj,k,v in [(attack,'id',0x3b51a),(attack,'range',175),(changes[0],'dead',[0,0]),
+                        (changes[-1],'kills',15),(audio[-1],'remainingFrames',20),(audio[0],'n',1850)]:
+            before=obj[k]
+            obj[k]=v
+            with self.subTest(k=k),self.assertRaises(ValueError):
+                chest_defense(leg,audio,logs)
+            obj[k]=before

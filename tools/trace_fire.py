@@ -38,8 +38,13 @@ def crossing(leg,path,*,push=False,save=False,loot=False):
     if loot:
         require(chest.get('opened') and chest.get('closed') and chest['opened']<chest['closed'],
                 'missing health chest interface')
+    warnings=[]
+    if loot and 'guard' in leg:
+        from tools.trace_camp import tutorials
+        warnings=tutorials(leg['guard'])
     def visible(row):
-        return row['hud'] or loot and chest['opened']<=row['n']<chest['closed']
+        return row['hud'] or loot and chest['opened']<=row['n']<chest['closed'] or any(
+            w['opened']<=row['n']<w['closed'] for w in warnings)
     require([r['n'] for r in rows]==list(range(100,end+1)) and
             all(number(r['id'])==0x380bd and r['cg']==30 and r['mq']==82 and visible(r)
                 and r['dead']==r['fire']==0 and (push or r['rolling']==0) for r in rows),'interrupted fire detour')
@@ -61,7 +66,34 @@ def crossing(leg,path,*,push=False,save=False,loot=False):
                 exclusionRadius=FIRE[-1],finalPosition=[round(v,2) for v in pos[-1]])
 
 
-def log_summary(build):
+# Locked Sound archive. A fatal blow can replace an in-flight injured
+# voice with the death voice before the injured clip ends.
+INJURED=((27123,27100,32137),(41803,41745,32142))
+DEATH=((43903,43863,32616),(50127,49365,32768))
+
+
+def effect_id(event):
+    return tuple(number(event[k]) for k in ('frames','active','peak'))
+
+
+def death_replacement(audio,index,end,fallen):
+    play=audio[index]
+    if not end or end['type']!='stop' or effect_id(play) not in INJURED:
+        return False
+    if not (0<number(end.get('remainingFrames',0))<=number(play['frames']) and
+            play['n']<=end['n'] and any(abs(end['n']-r['dying'])<=2 for r in fallen)):
+        return False
+    stopped=audio.index(end,index+1)
+    # DirectSound Stop, release and replacement are in the same Present.
+    if stopped+2>=len(audio):
+        return False
+    release,death=audio[stopped+1:stopped+3]
+    return (release['type']=='dispose' and release['id']==play['id'] and
+            release['n']==end['n']==death['n'] and death['type']=='play' and not death['loop'] and
+            death['id']!=play['id'] and effect_id(death) in DEATH)
+
+
+def log_summary(build,*,live=False):
     leg=build['fire']
     log=leg['logs']
     changes=log['changes']
@@ -88,31 +120,44 @@ def log_summary(build):
     effect=gear_sound(audio,roll,roll+12,(253873,248221,32768))
     require(effect.get('naturalEnd'),'missing log sound completion')
     fallen=[]
+    survivors=[]
+    impact=[r for r in changes if r['n']<=reduced]
     for index,ref in enumerate(('0x0003B518','0x0003B51A')):
+        if live and all(r['dead'][index]==0 for r in impact):
+            survivors.append(ref)
+            continue
         dying,dead=transitions([r['dead'][index] for r in changes],[0,1,2])
         distance=max(math.dist(log['positions'][0]['actors'][index],p['actors'][index])
                      for p in log['positions'] if p['n']>=run)
         require(run<=dying<reduced and distance>50,'runner did not move before falling')
         fallen.append(dict(ref=ref,dying=dying,dead=dead,maxDisplacement=round(distance,2)))
-    require(all(r['kills']==changes[0]['kills'] for r in changes),'unexpected player kill credit')
+    require(fallen and all(r['kills']==changes[0]['kills'] for r in (impact if live else changes)),
+            'unexpected player kill credit or no impact')
     # Simultaneous impacts need not have distinct voices. Verify every
     # actual buffer through completion, including repeated collision sounds.
     ends={}
     plays=voices=0
-    for e in reversed(audio):
+    replaced=[]
+    for i in reversed(range(len(audio))):
+        e=audio[i]
         if e['type']=='play' and roll<=e['n']<=reduced and not e['loop']:
             end=ends.get(e['id'])
-            require(end and end['type']=='ended' and end['remainingFrames']==0 and end['n']>=e['n'],
-                    'interrupted log sequence sound')
-            plays+=1
-            if tuple(number(e[k]) for k in ('frames','active','peak')) in ((43903,43863,32616),(50127,49365,32768)):
+            if live and death_replacement(audio,i,end,fallen):
+                replaced.append(dict(play=e['n'],stop=end['n'],frames=number(e['frames']),
+                                     remaining=number(end['remainingFrames'])))
+            else:
+                require(end and end['type']=='ended' and end['remainingFrames']==0 and end['n']>=e['n'],
+                        'interrupted log sequence sound')
+                plays+=1
+            if effect_id(e) in DEATH:
                 require(any(abs(e['n']-a['dying'])<=2 for a in fallen),'misaligned goblin death')
                 voices+=1
         ends[e['id']]=e
     require(voices,'missing goblin death audio')
     return dict(down=down,up=log['up'],range=round(log['aim'][-1]['range'],2),roll=roll,dust=dust,
-                settled=settled,run=run,reduced=reduced,fallen=fallen,playerKills=changes[-1]['kills'],
-                effect=effect,completedOneShots=plays,deathVoices=voices)
+                settled=settled,run=run,reduced=reduced,fallen=fallen,playerKills=impact[-1]['kills'],
+                effect=effect,completedOneShots=plays,deathVoices=voices,
+                **(dict(survivors=survivors,replacedInjuries=replaced) if live else {}))
 
 
 def chest_loops(audio,opened,closed,*,prior_audio=()):
@@ -152,6 +197,38 @@ def chest_loops(audio,opened,closed,*,prior_audio=()):
     if carried:
         result['carried']=sum(carried.get(k) is v for k,v in paused.items())
     return result
+
+
+def chest_defense(leg,audio,logs):
+    from tools.trace_camp import tutorials
+    from tools.trace_passage import gear_sound
+    guard=leg['guard']
+    rows=guard['changes']
+    attacks=guard['attacks']
+    require(rows and rows[0]['n']==leg['chest']['closed'] and
+            all(r['cg']==30 and r['mq']==82 and not r['playerState'] and 82 in r['stages'] and
+                1004 in r['menus'] and not {1001,1007,1008,1009}.intersection(r['menus']) for r in rows) and
+            all(a['n']<b['n'] and a['kills']<=b['kills'] for a,b in zip(rows,rows[1:])) and
+            rows[0]['kills']==logs['playerKills'] and
+            rows[-1]['kills']==logs['playerKills']+len(logs['survivors']),'unexpected chest defense')
+    require(all(rows[0]['n']<=e['n']<2090 and 0<e['range']<154 and
+                number(e['id']) in [number(ref) for ref in logs['survivors']] for e in attacks) and
+            all(b['n']-a['n']>=18 for a,b in zip(attacks,attacks[1:])), 'wrong chest target or attack timing')
+    fallen=[]
+    for i,ref in enumerate(('0x0003B518','0x0003B51A')):
+        changes=[(r['n'],r['dead'][i]) for j,r in enumerate(rows) if not j or rows[j-1]['dead'][i]!=r['dead'][i]]
+        if ref not in logs['survivors']:
+            require(changes==[(rows[0]['n'],2)],'log victim returned')
+            continue
+        require([v for _,v in changes]==[0,1,2],'missing runner defeat')
+        dying,dead=changes[1][0],changes[2][0]
+        require(any(number(e['id'])==number(ref) and e['n']<dying for e in attacks),'runner fell without attack')
+        clips=[effect_id(e) for e in audio if e['type']=='play' and abs(e['n']-dying)<=2 and effect_id(e) in DEATH]
+        require(len(clips)==1,'missing runner death sound')
+        sound=gear_sound(audio,dying-2,dying+3,clips[0])
+        require(sound.get('naturalEnd'),'interrupted runner death sound')
+        fallen.append(dict(ref=ref,dying=dying,dead=dead,sound=sound))
+    return dict(attacks=len(attacks),defeated=fallen,tutorials=tutorials(guard),playerKills=rows[-1]['kills'])
 
 
 def chest_summary(build,*,live=False,prior_audio=()):
