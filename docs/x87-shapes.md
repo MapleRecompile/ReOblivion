@@ -93,3 +93,30 @@ work=$(mktemp -d build/dot.XXXXXX)
 .venv/bin/python -m unittest tests.test_zone_dot tests.test_x87_shapes tests.test_zone_index
 node tools/perf/zone_dot.mjs "$work/pair"
 ```
+
+## Chrome 实绘配对
+
+[正序记录](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-90-0089467e7a85-paired-poll-local.json)及[反序记录](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-90-0089467e7a85-reverse-paired-poll-local.json)均使用本机 1.0.228 和配对模块 `0089467e7a85`，无网络限速。Chrome 自动存档并重启，从 Continue 步行进入室外转镜。A 固定为点积候选 `run_prefix`，B 固定为原 1,439 区 `run`。同一模块共享内存，每帧只选择一次入口。每 30 秒重置顺序并去掉开头 32 帧和不足八帧的尾组。表中组差为每组 A 平均耗时减 B 平均耗时，再取中位数，负数表示候选更快。整段 FPS 包含全部间隔，不能代表独立构建的速度。
+
+| 顺序 | 时段 | 组数 | B 更快组数 | A 均值 ms | B 均值 ms | 组差 ms |
+|---|---|---:|---:|---:|---:|---:|
+| ABBABAAB | 0–30 秒 | 101 | 27 | 35.043 | 36.064 | −0.600 |
+| ABBABAAB | 30–60 秒 | 105 | 31 | 33.984 | 34.374 | −0.475 |
+| ABBABAAB | 60–90 秒 | 103 | 25 | 34.496 | 34.988 | −0.625 |
+| ABBABAAB | 合计 | 309 | 83 | 34.500 | 35.131 | −0.600 |
+| BAABABBA | 0–30 秒 | 101 | 26 | 35.304 | 36.047 | −0.725 |
+| BAABABBA | 30–60 秒 | 102 | 22 | 34.913 | 35.609 | −0.750 |
+| BAABABBA | 60–90 秒 | 102 | 26 | 34.888 | 35.706 | −0.563 |
+| BAABABBA | 合计 | 305 | 74 | 35.034 | 35.787 | −0.725 |
+
+正序 2,583 个间隔、28.68 FPS，最长 100.8 ms。反序 2,540 个间隔、28.21 FPS，最长 74.9 ms。两次所有间隔均超过 25 ms。完整组内候选均值分别减少 0.631 和 0.752 ms。扣除显式等待和主动让出后，每帧差距约 0.643 和 0.603 ms。每轮同组 A/B 绘制次数差距低于 0.05%。不同帧的游戏状态并不相同，且模块内编译、代码布局和调度也会影响结果。
+
+正序之前有两次无效尝试，一次未通过移动校验，一次在第 1,698 帧触发 [D3D9 绘制停点](gpu-hot-path.md#多顶点流与室外停点)。带诊断的正序运行未复现，反序运行已包含多流支持。各轮只在内部比较同一套宿主上的两个入口。未出现静音音乐欠载。请用上文生成的 `$work/pair` 复测。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --paired-soak --soak-seconds 90 --dispatch "$work/pair" --report
+# 将 --paired-soak 换成 --reverse-pair 复测反序
+```
