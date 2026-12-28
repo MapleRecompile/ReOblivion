@@ -11,7 +11,7 @@ from tools.accept_probe import check_browser
 from tools.analyze.pe import ROOT, REPORT, require
 from tools.image.source import open_source
 from tools.passage_cache import digest
-from tools.trial_routes import pace_routes
+from tools.trial_routes import check_worker,io_routes,pace_routes
 
 
 # Snapshot only the local pack endpoints for the range-counting probe.
@@ -36,9 +36,14 @@ for (const [id,total] of JSON.parse(catalog).objects) {
 }"""
 
 
-def validate(body,sizes,release,pace,warm):
+def validate(body,sizes,release,pace,warm,io_window=False):
     result=json.loads(body)
     require('error' not in result,body[:800])
+    check_worker(result,io_window)
+    if io_window:
+        window=result['readWindow']
+        require(window['width']==3 and window['batches']>=window['overlapped']>0 and
+                2<=result['ioWorker']['peak']<=3,'missing concurrent resource reads')
     stats=result['pace']
     engine=stats['engine']
     amount=sum(length for _,_,length in sizes)
@@ -57,7 +62,7 @@ def validate(body,sizes,release,pace,warm):
     return dict(result,ranges=len(sizes),largest=largest)
 
 
-def check(image,chrome,pace):
+def check(image,chrome,pace,io_window=False):
     with TemporaryDirectory(prefix='play-engine-') as tmp,open_source(image,image=True) as source:
         directory=Path(tmp)
         subprocess.run(['node','--input-type=module','-e',PACK,tmp],cwd=ROOT,check=True,timeout=120)
@@ -68,7 +73,10 @@ def check(image,chrome,pace):
         routes=server_routes(source,[],b'',False)
         del routes['/checkpoint']
         pace_routes(routes,pace)
-        page=(f'<!doctype html><canvas width="640" height="480"></canvas><script>location.hash="{pace}"</script>'
+        if io_window:
+            io_routes(routes,True,3)
+        mode=pace+'-io3' if io_window else pace
+        page=(f'<!doctype html><canvas width="640" height="480"></canvas><script>location.hash="{mode}"</script>'
               '<script type=module src="/tests/host/engine_launch.mjs"></script>').encode()
         routes['/']=('text/html',lambda:page)
         routes['/stream/release.json']=('application/json',(directory/'release.json').read_bytes)
@@ -83,9 +91,9 @@ def check(image,chrome,pace):
         report=dict(mode='Chrome restart, temporary origin, no HTTP page cache, first Present',
                     wasmSha256=release['wasmSha256'])
         def restart(body,sizes):
-            report['cold']=validate(body,sizes,release,pace,False)
+            report['cold']=validate(body,sizes,release,pace,False,io_window)
         body,sizes=check_browser(None,chrome,routes=routes,ranges=ranges,expected=None,timeout=360,restart=restart)
-        report['warm']=validate(body,sizes,release,pace,True)
+        report['warm']=validate(body,sizes,release,pace,True,io_window)
         return report
 
 
@@ -93,9 +101,11 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--chrome',type=Path,required=True)
     parser.add_argument('--pace',choices=['economy','balanced','fast'],default='balanced')
+    parser.add_argument('--io-window',action='store_true',help='compile on the page Worker and read up to three pages')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
-    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace)
+    result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.pace,args.io_window)
     if args.report:
-        (REPORT/f'play-engine-{args.pace}-local.json').write_text(json.dumps(result,indent=2)+'\n')
+        mode=args.pace+'-io3' if args.io_window else args.pace
+        (REPORT/f'play-engine-{mode}-local.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result))

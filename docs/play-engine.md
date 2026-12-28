@@ -49,7 +49,7 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tool
 
 每次读取仅对已请求的缺页同时排队，最多三页。可转移缓冲只传给游戏 Worker 一次。资源请求数不含编译和进度消息，综合限速统计包含引擎和资源。关闭挂载、Worker 故障或编译失败时会同时拒绝尚未完成的编译交接和页请求。单页读取错误仍可重试。跨 Worker 传递已编译模块失败时直接报告错误，避免重复下载和编译。
 
-[独立读取 Chrome 结果](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-local.json)和前一组使用相同的首帧、冷暖与资源页缓存条件。对每个传输计数和滚动带宽上限做检查。首帧时间受系统负载影响，无法据此判断长时间游戏帧率。
+[独立读取 Chrome 结果](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-local.json)和前一组使用相同的首帧、冷暖与资源页缓存条件。本次冷启动 22.080 秒，暖启动 13.028 秒。两次均成功读取 203 页，共 95 批跨页读取，其中 90 批有多个缺页，最多同时等待 3 页。Wasm 冷启动 236 个 Range，暖启动为零。首帧时间受系统负载影响，无法据此判断长时间游戏帧率。
 
 ```sh
 node --test tests/host/engine_worker.test.mjs tests/host/worker_assets.test.mjs

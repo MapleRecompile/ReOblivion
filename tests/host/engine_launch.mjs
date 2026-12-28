@@ -11,7 +11,8 @@ worker.onerror=e=>finish({error:e.message});
 worker.onmessage=({data})=>{
   if (data.error) return finish({error:data.error,stack:data.stack});
   if (data.frames>0) finish({ms:Math.round(performance.now()-start),frames:data.frames,
-    received:data.received,pace:data.pace});
+    received:data.received,pace:data.pace,ioWorker:data.ioWorker,readWindow:data.readWindow});
 };
 const canvas=document.querySelector('canvas').transferControlToOffscreen();
-worker.postMessage({canvas,pace:location.hash.slice(1),engine:true},[canvas]);
+const [pace,mode]=location.hash.slice(1).split('-');
+worker.postMessage({canvas,pace,engine:true,ioWorker:mode==='io3',ioWindow:mode==='io3'?3:1},[canvas]);

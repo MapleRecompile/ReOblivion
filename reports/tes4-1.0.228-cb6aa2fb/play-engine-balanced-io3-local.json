@@ -1,0 +1,98 @@
+{
+  "mode": "Chrome restart, temporary origin, no HTTP page cache, first Present",
+  "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+  "cold": {
+    "ms": 22080,
+    "frames": 1,
+    "received": 13201746,
+    "pace": {
+      "profile": "balanced",
+      "rate": 2097152,
+      "flight": 0,
+      "peakFlight": 169951,
+      "requests": 441,
+      "requested": 34598587,
+      "arrived": 34598587,
+      "cancelled": 0,
+      "cacheHits": 0,
+      "cachedBytes": 0,
+      "requestPeak100ms": 321814,
+      "requestPeak1s": 2036172,
+      "requestPeak5s": 9378812,
+      "requestPeak30s": 34598587,
+      "arrivalPeak100ms": 371230,
+      "arrivalPeak1s": 2036172,
+      "arrivalPeak5s": 9378812,
+      "arrivalPeak30s": 34598587,
+      "engine": {
+        "raw": 124405793,
+        "encoded": 21378789,
+        "requested": 21396841,
+        "cached": 0
+      }
+    },
+    "ioWorker": {
+      "requests": 203,
+      "responses": 203,
+      "transferred": 13201746,
+      "errors": 0,
+      "cancelled": 0,
+      "pending": 0,
+      "peak": 3
+    },
+    "readWindow": {
+      "width": 3,
+      "batches": 95,
+      "overlapped": 90
+    },
+    "ranges": 236,
+    "largest": 131072
+  },
+  "warm": {
+    "ms": 13028,
+    "frames": 1,
+    "received": 13201746,
+    "pace": {
+      "profile": "balanced",
+      "rate": 2097152,
+      "flight": 0,
+      "peakFlight": 131072,
+      "requests": 205,
+      "requested": 13219798,
+      "arrived": 13219798,
+      "cancelled": 0,
+      "cacheHits": 0,
+      "cachedBytes": 0,
+      "requestPeak100ms": 262144,
+      "requestPeak1s": 1835008,
+      "requestPeak5s": 7762258,
+      "requestPeak30s": 13219798,
+      "arrivalPeak100ms": 327680,
+      "arrivalPeak1s": 1835008,
+      "arrivalPeak5s": 7762258,
+      "arrivalPeak30s": 13219798,
+      "engine": {
+        "raw": 124405793,
+        "encoded": 21378789,
+        "requested": 18052,
+        "cached": 21378789
+      }
+    },
+    "ioWorker": {
+      "requests": 203,
+      "responses": 203,
+      "transferred": 13201746,
+      "errors": 0,
+      "cancelled": 0,
+      "pending": 0,
+      "peak": 3
+    },
+    "readWindow": {
+      "width": 3,
+      "batches": 95,
+      "overlapped": 90
+    },
+    "ranges": 0,
+    "largest": 0
+  }
+}
