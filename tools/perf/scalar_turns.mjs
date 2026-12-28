@@ -12,6 +12,8 @@ const imports=JSON.parse(await readFile('profiles/tes4-1.0.228-cb6aa2fb/imports.
 const module=await WebAssembly.compile(await readFile(resolve(build,'oblivion.wasm')));
 const lock=0x19000000,counter=lock+32,ret=0x6d22f1;
 const calls=48000,groups=7;
+const walk=process.argv.includes('--walk-mix')?
+  JSON.parse(await readFile('reports/tes4-1.0.228-cb6aa2fb/walk-import-runs.json')):null;
 async function prepare(dir) {
   const {createRuntime}=await import(pathToFileURL(resolve(dir,'web/host/runtime.mjs')));
   const w=(await WebAssembly.instantiate(module)).exports;
@@ -47,6 +49,33 @@ async function prepare(dir) {
   const tls=[frame('GetLastError',123),frame('TlsGetValue',99,0),frame('SetLastError',0,123)];
   const generic=[frame('InterlockedExchange',0,counter,42),frame('InterlockedExchange',42,counter,0)];
   const cases={mixed,refs,other,tls,generic};
+  const words=new Map();
+  if (walk) for (const name of ['steady','first']) {
+    // Round counts to balanced pairs/triples and shuffle groups, not guest
+    // instructions. Keep each counter live on a different guest memory page.
+    const {counts}=walk[name];
+    const units=Object.values(counts).reduce((a,b)=>a+b,0)/480;
+    const size=(...names)=>Math.round(names.reduce((a,n)=>a+counts['kernel32.dll!'+n],0)/names.length/units);
+    const batches=[];
+    for (let i=0;i<size('InterlockedIncrement','InterlockedDecrement');i++) {
+      const p=counter+(i+1)*4096,initial=[0,1,2,8,0xffffffff,0x7fffffff,0x80000000][i%7];
+      words.set(p,initial);
+      rt.view.setUint32(p,initial,true);
+      batches.push([frame('InterlockedIncrement',(initial+1)>>>0,p),frame('InterlockedDecrement',initial,p)]);
+    }
+    for (let i=0;i<size('EnterCriticalSection','LeaveCriticalSection');i++) batches.push([other[0],other[2]]);
+    for (let i=0;i<size('GetLastError','TlsGetValue','SetLastError');i++) batches.push(tls);
+    const remaining=480-batches.flat().length;
+    assert.ok(Math.abs(remaining-size('GetCurrentThreadId'))<=4);
+    for (let i=0;i<remaining;i++) batches.push([other[1]]);
+    let seed=31;
+    for (let i=batches.length-1;i>0;i--) {
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const j=seed%(i+1);
+      [batches[i],batches[j]]=[batches[j],batches[i]];
+    }
+    cases[name]=batches.flat();
+  }
   return key=>{
     const frames=cases[key];
     assert.equal(calls%frames.length,0);
@@ -60,6 +89,7 @@ async function prepare(dir) {
     assert.equal(stats.threads.switches,0);
     assert.deepEqual(stats.threads.tasks.map(t=>t.suspended),[0,1]);
     assert.equal(rt.view.getUint32(counter,true),0);
+    if (walk) for (const [p,value] of words) assert.equal(rt.view.getUint32(p,true),value);
     assert.equal(rt.view.getUint32(lock+4,true),0xffffffff);
     assert.equal(rt.view.getUint32(rt.locals.teb(1)+0x34,true),123);
     return [(user+system)/1000,wall];
@@ -68,7 +98,7 @@ async function prepare(dir) {
 const order=reverse?[1,0]:[0,1],runs=[],results={};
 for (const i of order) runs[i]=await prepare(i?candidate:base);
 const median=a=>a.sort((a,b)=>a-b)[a.length>>1];
-for (const key of ['mixed','refs','other','tls','generic']) {
+for (const key of ['mixed','refs','other','tls','generic',...(walk?['steady','first']:[])]) {
   const samples=[];
   for (let r=-2;r<groups;r++) {
     const sum=[[0,0],[0,0]];

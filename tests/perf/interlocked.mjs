@@ -1,5 +1,5 @@
-// Run only with the private trial Wasm. Leave normal test discovery on the
-// stock module, which deliberately has no run_interlocked_v1 export.
+// The Wasm trial needs run_interlocked_v1. The JS-only binding trial uses
+// an existing unmodified Wasm module with a private host tree.
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -7,17 +7,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRuntime as control} from '../../web/host/runtime.mjs';
 
-const directory=process.env.REOBLIVION_INTERLOCKED;
-test('experimental one-turn Interlocked arithmetic', {
-  skip:directory?false:'requires REOBLIVION_INTERLOCKED pointing at a private trial build'
+const js=process.env.REOBLIVION_BOUND_REFS;
+const directory=js??process.env.REOBLIVION_INTERLOCKED;
+test(js?'bound JS Interlocked arithmetic':'experimental one-turn Interlocked arithmetic', {
+  skip:directory?false:'requires REOBLIVION_INTERLOCKED or REOBLIVION_BOUND_REFS'
 }, runTrial);
 
 async function runTrial() {
-  const {createRuntime}=await import(pathToFileURL(resolve(directory,'host/web/host/runtime.mjs')));
+  const host=resolve(directory,js?'web/host':'host/web/host');
+  const {createRuntime}=await import(pathToFileURL(resolve(host,'runtime.mjs')));
+  const proof=js?await import(pathToFileURL(resolve(host,'locals.mjs'))):null;
 
-  const {layout}=JSON.parse(await readFile(resolve(directory,'source/initializers/initializers.json')));
+  const source=js?'generated/post':resolve(directory,'source');
+  const build=js?(process.env.REOBLIVION_REF_BUILD??'build/post'):resolve(directory,'build');
+  const {layout}=JSON.parse(await readFile(resolve(source,'initializers/initializers.json')));
   const imports=JSON.parse(await readFile('profiles/tes4-1.0.228-cb6aa2fb/imports.json'));
-  const module=await WebAssembly.compile(await readFile(resolve(directory,'build/oblivion.wasm')));
+  const module=await WebAssembly.compile(await readFile(resolve(build,'oblivion.wasm')));
   const pc=name=>Number(imports.find(r=>r.name===name).stubVA);
   const inc=pc('InterlockedIncrement'),dec=pc('InterlockedDecrement');
   const ret=0x6d22f1,word=0x19000000,sp=0x19000040;
@@ -52,6 +57,21 @@ async function runTrial() {
     const rt=(fastInterlocked?createRuntime:control)(driver,{
       layout,imports,services,fastInterlocked,clock:{now:()=>5}
     });
+    if (js && fastInterlocked) {
+      for (const [name,delta] of [['InterlockedIncrement',1],['InterlockedDecrement',-1]]) {
+        const callback=rt.locals.scalar(name);
+        const match=proof.referenceBinding(callback,rt.view,1);
+        assert.equal(match.delta,delta);
+        assert.ok(Object.isFrozen(match));
+        assert.equal(proof.referenceBinding(callback,rt.view,0),undefined);
+        assert.equal(proof.referenceBinding(callback.bind(null),rt.view,1),undefined);
+        assert.equal(proof.referenceBinding(callback,new DataView(rt.view.buffer,rt.view.byteOffset,8),1),undefined);
+      }
+      const tid=rt.locals.scalar('GetCurrentThreadId');
+      assert.equal(proof.referenceBinding(tid,rt.view,0).delta,0);
+      assert.equal(proof.referenceBinding(tid,rt.view,1),undefined);
+      assert.equal(proof.referenceBinding(rt.locals.scalar('GetLastError'),rt.view,0),undefined);
+    }
     const put=(p,x)=>rt.view.setUint32(p,x,true),get=p=>rt.view.getUint32(p,true);
     const log=[];
     function record(event) {
@@ -190,11 +210,19 @@ async function runTrial() {
     assert.equal(invoke(pc('Sleep'),[0]),1);
     assert.equal(invoke(dec,[word]),2);
     assert.equal(rt.stats().threads.switches,3);
-    assert.equal(hits.length,fastInterlocked?72:0);
+    if (js) {
+      assert.equal(invoke(pc('GetCurrentThreadId'),[]),2);
+      assert.equal(regs[0],2);
+      assert.equal(invoke(pc('Sleep'),[0]),2);
+      assert.equal(invoke(pc('GetCurrentThreadId'),[]),1);
+      assert.equal(regs[0],1);
+      assert.equal(rt.stats().threads.switches,4);
+    }
+    assert.equal(hits.length,fastInterlocked && !js?72:0);
     return log;
   }
   assert.deepEqual(await trial(true),await trial(false));
-  console.log('Matched import results, CPU bytes, memory, stops, observed calls and three scheduler switches.');
+  console.log('Matched import results, CPU bytes, memory, stops, observed calls and scheduler switches.');
 
   // Every fallback below must be handled by the original JS path.
   async function fallback({mutable=false,detached=false,bad=false,absent=false}) {
@@ -213,6 +241,12 @@ async function runTrial() {
       assert.equal(regs[4],sp);
       assert.equal(regs[8],inc);
       assert.equal(rt.view.getUint32(word,true),0);
+      if (js && detached) {
+        regs[8]=pc('GetCurrentThreadId');
+        assert.throws(()=>rt.poll(),/unknown guest thread/);
+        assert.equal(regs[4],sp);
+        assert.equal(regs[8],pc('GetCurrentThreadId'));
+      }
     } else {
       assert.deepEqual(rt.poll(),{handled:true});
       assert.equal(rt.view.getUint32(word,true),1);

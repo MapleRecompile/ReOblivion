@@ -1,0 +1,66 @@
+--- a/web/host/locals.mjs
++++ b/web/host/locals.mjs
+@@ -1 +1,9 @@
++// Only the exact built-in callback for this guest window may skip dispatch.
++const references=new WeakMap();
++export function referenceBinding(fn,memory,words) {
++  const ref=references.get(fn);
++  if (ref && words===(ref.delta?1:0) && ref.view.buffer===memory.buffer && ref.view.byteOffset===memory.byteOffset &&
++      ref.view.byteLength===memory.byteLength) return Object.freeze({teb:ref.teb,delta:ref.delta});
++}
++
+ // Dynamic TLS indices are process-wide. Values and last error live in the
+@@ -53,6 +61,12 @@
+   function scalar(name) {
+-    if (name==='GetCurrentThreadId') return thread=>{teb(thread);return thread;};
++    if (name==='GetCurrentThreadId') {
++      const call=thread=>{teb(thread);return thread;};
++      references.set(call,{teb,view,delta:0});
++      return call;
++    }
+     if (name==='InterlockedIncrement' || name==='InterlockedDecrement') {
+       const delta=name==='InterlockedIncrement'?1:-1;
+-      return (thread,a)=>{teb(thread);return interlocked(a,delta);};
++      const call=(thread,a)=>{teb(thread);return interlocked(a,delta);};
++      references.set(call,{teb,view,delta});
++      return call;
+     }
+--- a/web/host/startup.mjs
++++ b/web/host/startup.mjs
+@@ -1 +1,2 @@
++import {referenceBinding} from './locals.mjs';
+ // First process-start contracts. Use the pinned 32-bit X86 context layout.
+@@ -6,2 +7,5 @@
+ export function startupHost(w, imports, { version, heaps, modules, critical, thread:defaultThread=1, scheduling, locals, services=[] } = {}) {
++  const origin = w.guest() >>> 0;
++  const bytes = w.capacity() >>> 0;
++  const memory = new DataView(w.memory.buffer, origin, bytes);
+   const stubs = new Map();
+@@ -34,3 +38,5 @@
+       (slot.stackWords ?? contract)===words;
+-    return {symbol,selector,service,resolve,words,scalar,counter,valid,invokeFrame,yielding:scheduling?.yields(symbol)};
++    const reference=scalar && service===locals?referenceBinding(scalar,memory,words):undefined;
++    const delta=reference?.delta;
++    return {symbol,selector,service,resolve,words,scalar,reference,delta,counter,valid,invokeFrame,yielding:scheduling?.yields(symbol)};
+   }
+@@ -58,5 +64,2 @@
+   }
+-  const origin = w.guest() >>> 0;
+-  const bytes = w.capacity() >>> 0;
+-  const memory = new DataView(w.memory.buffer, origin, bytes);
+   if (w.cpu_bytes() < 36 || w.module_count() !== 1) throw Error('unexpected guest ABI');
+@@ -109,2 +112,14 @@
+     if (!scalar) return invoke(stub.slot,binding,thread,pc,esp,next,cleanup,arg,site,brief);
++    // Zero denotes a thread query. For +/-1, arg is already a checked
++    // uint32. Snapshot next and arg before writing aliased guest memory.
++    if (binding.delta!==undefined) {
++      binding.reference.teb(thread);
++      let value=thread;
++      if (binding.delta!==0) {
++        if (arg<65536 || arg+4>bytes || (arg&3)) throw RangeError('unaligned or invalid interlocked address');
++        value=(read(arg)+binding.delta)>>>0;
++        memory.setUint32(arg,value,true);
++      }
++      return commit(binding,pc,esp,next,cleanup,value,site,thread,brief);
++    }
+     const eax=scalar(thread,arg);

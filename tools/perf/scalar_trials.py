@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import statistics
@@ -57,11 +58,16 @@ SNAPSHOTS = {
 }
 
 
-def measure(build, pairs, step, snapshots=False):
-    def node(*args):
-        return subprocess.check_output(['node', *args], cwd=ROOT, text=True).strip()
+def measure(build, pairs, step, snapshots=False, references=False):
+    def node(*args, env=None):
+        result = subprocess.run(['node', *args], cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE)
+        if result.returncode:
+            raise RuntimeError(f'node {args[0]} failed\n{result.stdout}')
+        return result.stdout.strip()
 
     variants = SNAPSHOTS if snapshots else VARIANTS
+    if references:
+        variants = {'copy': {}, 'bound': {}, 'joint': {}}
     host = Path('web/host/scheduler.mjs') if snapshots else HOST
     samples = {key: [] for key in variants}
     checked = {}
@@ -74,6 +80,15 @@ def measure(build, pairs, step, snapshots=False):
                          'tests/perf/scene_poll.mjs'):
                 (base / test).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / test, base / test)
+        if references:
+            patch = Path(__file__).with_name('bound_refs.patch').resolve()
+            tests = ['tests/host/' + name + '.test.mjs' for name in
+                     ('locals', 'scheduler', 'modules', 'critical', 'com_frames')]
+            (base / 'tests/host').mkdir(parents=True)
+            for test in tests:
+                shutil.copyfile(ROOT / test, base / test)
+            checked = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in
+                       (patch, base / 'web/host/locals.mjs', ROOT / 'tools/perf/scalar_turns.mjs')}
         source = (base / host).read_text()
         for key, replacements in variants.items():
             trial = base.parent / key
@@ -84,12 +99,29 @@ def measure(build, pairs, step, snapshots=False):
                     raise ValueError(f'unexpected {host} source for {old}')
                 text = text.replace(old, new)
             (trial / host).write_text(text)
+            if references and key != 'copy':
+                subprocess.run(['git', 'apply', patch], cwd=trial, check=True)
+                if key == 'bound':
+                    # Admit the one-word reference operations only. The joint
+                    # variant also binds the zero-word current-thread query.
+                    source_path = trial / host
+                    condition = 'scalar && service===locals?referenceBinding'
+                    patched = source_path.read_text()
+                    if patched.count(condition) != 1:
+                        raise ValueError('unexpected reference binding')
+                    source_path.write_text(patched.replace(
+                        condition, 'scalar && service===locals && words===1?referenceBinding'))
+                node('--test', *(trial / test for test in tests))
+                node('--test', 'tests/perf/interlocked.mjs',
+                     env={**os.environ, 'REOBLIVION_BOUND_REFS': str(trial), 'REOBLIVION_REF_BUILD': str(build)})
             if snapshots:
                 node('--test', trial / 'tests/host/scheduler.test.mjs', trial / 'tests/host/threads.test.mjs')
                 node(trial / 'tests/perf/scene_poll.mjs', build)
                 checked[key] = json.loads(node('tests/perf/schedule_snapshots.mjs', build, base, trial))
         for i in range(2 * pairs):
             flags = (['--reverse'] if i % 2 else []) + (['--step'] if step else [])
+            if references:
+                flags.append('--walk-mix')
             for key in (reversed(variants) if i % 2 else variants):
                 run = json.loads(node('tools/perf/scalar_turns.mjs', base, base.parent / key,
                                       build, *flags))
@@ -105,7 +137,7 @@ def measure(build, pairs, step, snapshots=False):
     return {'node': node('-v'), 'step': step,
             'wasm': hashlib.sha256((build / 'oblivion.wasm').read_bytes()).hexdigest(),
             host.stem: hashlib.sha256(source.encode()).hexdigest(),
-            **({'checked': checked} if snapshots else {}),
+            **({'checked': checked} if checked else {}),
             'medianDeltaPercent': summary, 'samples': samples}
 
 
@@ -114,8 +146,10 @@ if __name__ == '__main__':
     parser.add_argument('build', type=Path, nargs='?', default=Path('build/post'))
     parser.add_argument('--pairs', type=int, default=3)
     parser.add_argument('--step', action='store_true')
-    parser.add_argument('--snapshots', action='store_true', help='compare scheduler snapshots instead of startup')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--snapshots', action='store_true', help='compare scheduler snapshots instead of startup')
+    mode.add_argument('--bound-refs', action='store_true', help='compare prebound JS reference operations')
     args = parser.parse_args()
     if args.pairs < 1:
         parser.error('expected at least one pair')
-    print(json.dumps(measure(args.build.resolve(), args.pairs, args.step, args.snapshots)))
+    print(json.dumps(measure(args.build.resolve(), args.pairs, args.step, args.snapshots, args.bound_refs)))
