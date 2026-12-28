@@ -1,0 +1,2306 @@
+{
+  "wasm": "6b26739e6a78e9bda6b7ba5a9c44dccd13aaf67f2b64afdc03a2d3091c461e67",
+  "driver": "a27f04a249b0ec9f7436eddb32012c8ddcbadf4c44f2de90fbadbbe164109926",
+  "sourceMap": "e3f1c1494204b41a6a46c068222a02a6906285236176fe4410f35586cb6b1c83",
+  "runs": [
+    {
+      "interval": 100,
+      "node": "v25.6.0",
+      "cpuUs": 2153528,
+      "elapsedUs": 2178178,
+      "entries": 2401877,
+      "draws": 28898,
+      "forward": 161.541,
+      "threadMs": 53.838,
+      "wallMs": 54.454,
+      "samples": 14297,
+      "active": 14166,
+      "gaps": 1,
+      "hits": {
+        "router": 1759,
+        "js": 5109,
+        "engine": 206,
+        "zone": 3938,
+        "idle": 131,
+        "gc": 126,
+        "fn": 1855,
+        "wasm": 49,
+        "unit": 1124
+      },
+      "estimatedMs": {
+        "router": 6.685,
+        "js": 19.417,
+        "engine": 0.783,
+        "zone": 14.966,
+        "gc": 0.479,
+        "fn": 7.05,
+        "wasm": 0.186,
+        "unit": 4.272
+      },
+      "top": [
+        [
+          "router",
+          "run",
+          675,
+          649
+        ],
+        [
+          "js",
+          "trace.mjs",
+          622,
+          652
+        ],
+        [
+          "js",
+          "runtime.mjs",
+          335,
+          413
+        ],
+        [
+          "js",
+          "startup.mjs",
+          216,
+          240
+        ],
+        [
+          "router",
+          "dispatch",
+          216,
+          219
+        ],
+        [
+          "js",
+          "locals.mjs",
+          174,
+          183
+        ],
+        [
+          "js",
+          "programmable.mjs",
+          156,
+          132
+        ],
+        [
+          "js",
+          "scheduler.mjs",
+          114,
+          108
+        ],
+        [
+          "engine",
+          "engine",
+          121,
+          85
+        ],
+        [
+          "js",
+          "d3d_draw.mjs",
+          96,
+          95
+        ],
+        [
+          "js",
+          "d3d_device.mjs",
+          79,
+          106
+        ],
+        [
+          "js",
+          "critical.mjs",
+          86,
+          95
+        ],
+        [
+          "js",
+          "menu_input.mjs",
+          77,
+          97
+        ],
+        [
+          "js",
+          "com.mjs",
+          71,
+          101
+        ],
+        [
+          "zone",
+          "00933a00",
+          66,
+          73
+        ],
+        [
+          "idle",
+          "idle",
+          71,
+          60
+        ],
+        [
+          "zone",
+          "006d8000",
+          64,
+          67
+        ],
+        [
+          "gc",
+          "gc",
+          110,
+          16
+        ],
+        [
+          "zone",
+          "00717000",
+          59,
+          66
+        ],
+        [
+          "zone",
+          "00934400",
+          51,
+          71
+        ],
+        [
+          "zone",
+          "006dfe00",
+          57,
+          65
+        ],
+        [
+          "js",
+          "save_trace.mjs",
+          51,
+          60
+        ],
+        [
+          "js",
+          "host_calls.mjs",
+          0,
+          108
+        ],
+        [
+          "zone",
+          "0041cc00",
+          59,
+          43
+        ],
+        [
+          "js",
+          "d3d_state.mjs",
+          53,
+          48
+        ],
+        [
+          "js",
+          "d3d_texture.mjs",
+          51,
+          45
+        ],
+        [
+          "js",
+          "player_input.mjs",
+          37,
+          38
+        ],
+        [
+          "fn",
+          "0041d130",
+          35,
+          37
+        ],
+        [
+          "zone",
+          "006f1a00",
+          35,
+          36
+        ],
+        [
+          "fn",
+          "00716f30",
+          29,
+          42
+        ]
+      ]
+    },
+    {
+      "interval": 0,
+      "node": "v25.6.0",
+      "cpuUs": 1964054,
+      "elapsedUs": 1990481,
+      "entries": 2415201,
+      "draws": 28994,
+      "forward": 139.504,
+      "threadMs": 49.101,
+      "wallMs": 49.762
+    },
+    {
+      "interval": 173,
+      "node": "v25.6.0",
+      "cpuUs": 2199647,
+      "elapsedUs": 2229589,
+      "entries": 2419272,
+      "draws": 28731,
+      "forward": 163.994,
+      "threadMs": 54.991,
+      "wallMs": 55.74,
+      "samples": 8513,
+      "active": 8418,
+      "gaps": 4,
+      "hits": {
+        "js": 2992,
+        "router": 996,
+        "engine": 126,
+        "idle": 95,
+        "zone": 2417,
+        "fn": 1181,
+        "wasm": 30,
+        "unit": 656,
+        "gc": 20
+      },
+      "estimatedMs": {
+        "js": 19.545,
+        "router": 6.506,
+        "engine": 0.823,
+        "zone": 15.789,
+        "fn": 7.715,
+        "wasm": 0.196,
+        "unit": 4.285,
+        "gc": 0.131
+      },
+      "top": [
+        [
+          "js",
+          "trace.mjs",
+          406,
+          438
+        ],
+        [
+          "router",
+          "run",
+          346,
+          378
+        ],
+        [
+          "js",
+          "runtime.mjs",
+          188,
+          202
+        ],
+        [
+          "router",
+          "dispatch",
+          132,
+          140
+        ],
+        [
+          "js",
+          "startup.mjs",
+          126,
+          124
+        ],
+        [
+          "js",
+          "locals.mjs",
+          93,
+          90
+        ],
+        [
+          "js",
+          "programmable.mjs",
+          61,
+          95
+        ],
+        [
+          "engine",
+          "engine",
+          73,
+          53
+        ],
+        [
+          "js",
+          "scheduler.mjs",
+          58,
+          61
+        ],
+        [
+          "js",
+          "d3d_draw.mjs",
+          53,
+          66
+        ],
+        [
+          "js",
+          "critical.mjs",
+          55,
+          53
+        ],
+        [
+          "js",
+          "menu_input.mjs",
+          52,
+          45
+        ],
+        [
+          "js",
+          "com.mjs",
+          42,
+          54
+        ],
+        [
+          "idle",
+          "idle",
+          51,
+          44
+        ],
+        [
+          "zone",
+          "006dfe00",
+          50,
+          39
+        ],
+        [
+          "zone",
+          "00933a00",
+          40,
+          45
+        ],
+        [
+          "js",
+          "d3d_device.mjs",
+          37,
+          47
+        ],
+        [
+          "js",
+          "d3d_texture.mjs",
+          40,
+          39
+        ],
+        [
+          "zone",
+          "00934400",
+          39,
+          38
+        ],
+        [
+          "zone",
+          "006d8000",
+          39,
+          38
+        ],
+        [
+          "js",
+          "d3d_state.mjs",
+          41,
+          29
+        ],
+        [
+          "js",
+          "host_calls.mjs",
+          0,
+          68
+        ],
+        [
+          "zone",
+          "00717000",
+          31,
+          34
+        ],
+        [
+          "zone",
+          "0041cc00",
+          35,
+          26
+        ],
+        [
+          "js",
+          "player_input.mjs",
+          28,
+          19
+        ],
+        [
+          "fn",
+          "00716f30",
+          26,
+          19
+        ],
+        [
+          "fn",
+          "0041d130",
+          20,
+          24
+        ],
+        [
+          "js",
+          "save_trace.mjs",
+          17,
+          25
+        ],
+        [
+          "js",
+          "walk_blocks.mjs",
+          19,
+          22
+        ],
+        [
+          "zone",
+          "00749c00",
+          19,
+          20
+        ]
+      ]
+    }
+  ],
+  "period": 128,
+  "intervals": 43,
+  "samples": 731780,
+  "coldDistinct": 10725,
+  "families": {
+    "bareRet": {
+      "pcs": 3,
+      "calls": 395,
+      "visits": 429,
+      "hits": [
+        4,
+        0
+      ],
+      "top": [
+        {
+          "pc": "0x463110",
+          "family": "bareRet",
+          "reads": 0,
+          "writes": 0,
+          "calls": 318,
+          "visits": 354,
+          "hits": [
+            4,
+            0
+          ]
+        },
+        {
+          "pc": "0x465800",
+          "family": "bareRet",
+          "reads": 0,
+          "writes": 0,
+          "calls": 40,
+          "visits": 43,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x597010",
+          "family": "bareRet",
+          "reads": 0,
+          "writes": 0,
+          "calls": 37,
+          "visits": 32,
+          "hits": [
+            0,
+            0
+          ]
+        }
+      ],
+      "frequent": [
+        {
+          "pc": "0x463110",
+          "family": "bareRet",
+          "reads": 0,
+          "writes": 0,
+          "calls": 318,
+          "visits": 354,
+          "hits": [
+            4,
+            0
+          ]
+        },
+        {
+          "pc": "0x465800",
+          "family": "bareRet",
+          "reads": 0,
+          "writes": 0,
+          "calls": 40,
+          "visits": 43,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x597010",
+          "family": "bareRet",
+          "reads": 0,
+          "writes": 0,
+          "calls": 37,
+          "visits": 32,
+          "hits": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "bulk": {
+      "pcs": 1,
+      "calls": 3,
+      "visits": 5,
+      "hits": [
+        0,
+        1
+      ],
+      "top": [
+        {
+          "pc": "0x870960",
+          "family": "bulk",
+          "reads": 16,
+          "writes": 18,
+          "calls": 3,
+          "visits": 5,
+          "hits": [
+            0,
+            1
+          ]
+        }
+      ],
+      "frequent": [
+        {
+          "pc": "0x870960",
+          "family": "bulk",
+          "reads": 16,
+          "writes": 18,
+          "calls": 3,
+          "visits": 5,
+          "hits": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    "fpBulk": {
+      "pcs": 2,
+      "calls": 436,
+      "visits": 431,
+      "hits": [
+        74,
+        45
+      ],
+      "top": [
+        {
+          "pc": "0x716f30",
+          "family": "fpBulk",
+          "reads": 58,
+          "writes": 11,
+          "calls": 435,
+          "visits": 431,
+          "hits": [
+            71,
+            45
+          ]
+        },
+        {
+          "pc": "0x93f280",
+          "family": "fpBulk",
+          "reads": 58,
+          "writes": 11,
+          "calls": 1,
+          "visits": 0,
+          "hits": [
+            3,
+            0
+          ]
+        }
+      ],
+      "frequent": [
+        {
+          "pc": "0x716f30",
+          "family": "fpBulk",
+          "reads": 58,
+          "writes": 11,
+          "calls": 435,
+          "visits": 431,
+          "hits": [
+            71,
+            45
+          ]
+        },
+        {
+          "pc": "0x93f280",
+          "family": "fpBulk",
+          "reads": 58,
+          "writes": 11,
+          "calls": 1,
+          "visits": 0,
+          "hits": [
+            3,
+            0
+          ]
+        }
+      ]
+    },
+    "fpRead": {
+      "pcs": 6,
+      "calls": 14,
+      "visits": 9,
+      "hits": [
+        0,
+        0
+      ],
+      "top": [
+        {
+          "pc": "0x61bb90",
+          "family": "fpRead",
+          "reads": 1,
+          "writes": 0,
+          "calls": 7,
+          "visits": 4,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x542510",
+          "family": "fpRead",
+          "reads": 1,
+          "writes": 0,
+          "calls": 2,
+          "visits": 1,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x673410",
+          "family": "fpRead",
+          "reads": 1,
+          "writes": 0,
+          "calls": 2,
+          "visits": 1,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x566320",
+          "family": "fpRead",
+          "reads": 2,
+          "writes": 0,
+          "calls": 1,
+          "visits": 1,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x61c290",
+          "family": "fpRead",
+          "reads": 1,
+          "writes": 0,
+          "calls": 1,
+          "visits": 1,
+          "hits": [
+            0,
+            0
+          ]
+        }
+      ],
+      "frequent": [
+        {
+          "pc": "0x61bb90",
+          "family": "fpRead",
+          "reads": 1,
+          "writes": 0,
+          "calls": 7,
+          "visits": 4,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x542510",
+          "family": "fpRead",
+          "reads": 1,
+          "writes": 0,
+          "calls": 2,
+          "visits": 1,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x566320",
+          "family": "fpRead",
+          "reads": 2,
+          "writes": 0,
+          "calls": 1,
+          "visits": 1,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x61c290",
+          "family": "fpRead",
+          "reads": 1,
+          "writes": 0,
+          "calls": 1,
+          "visits": 1,
+          "hits": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "fpWrite": {
+      "pcs": 13,
+      "calls": 861,
+      "visits": 769,
+      "hits": [
+        75,
+        55
+      ],
+      "top": [
+        {
+          "pc": "0x6c6580",
+          "family": "fpWrite",
+          "reads": 27,
+          "writes": 12,
+          "calls": 261,
+          "visits": 244,
+          "hits": [
+            53,
+            39
+          ]
+        },
+        {
+          "pc": "0x6dae00",
+          "family": "fpWrite",
+          "reads": 13,
+          "writes": 9,
+          "calls": 200,
+          "visits": 197,
+          "hits": [
+            10,
+            3
+          ]
+        },
+        {
+          "pc": "0x476350",
+          "family": "fpWrite",
+          "reads": 8,
+          "writes": 3,
+          "calls": 129,
+          "visits": 106,
+          "hits": [
+            4,
+            2
+          ]
+        },
+        {
+          "pc": "0x4b5fc0",
+          "family": "fpWrite",
+          "reads": 17,
+          "writes": 12,
+          "calls": 66,
+          "visits": 49,
+          "hits": [
+            2,
+            3
+          ]
+        },
+        {
+          "pc": "0x4b6040",
+          "family": "fpWrite",
+          "reads": 10,
+          "writes": 6,
+          "calls": 65,
+          "visits": 65,
+          "hits": [
+            2,
+            2
+          ]
+        }
+      ],
+      "frequent": [
+        {
+          "pc": "0x6c6580",
+          "family": "fpWrite",
+          "reads": 27,
+          "writes": 12,
+          "calls": 261,
+          "visits": 244,
+          "hits": [
+            53,
+            39
+          ]
+        },
+        {
+          "pc": "0x6dae00",
+          "family": "fpWrite",
+          "reads": 13,
+          "writes": 9,
+          "calls": 200,
+          "visits": 197,
+          "hits": [
+            10,
+            3
+          ]
+        },
+        {
+          "pc": "0x476350",
+          "family": "fpWrite",
+          "reads": 8,
+          "writes": 3,
+          "calls": 129,
+          "visits": 106,
+          "hits": [
+            4,
+            2
+          ]
+        },
+        {
+          "pc": "0x4b6040",
+          "family": "fpWrite",
+          "reads": 10,
+          "writes": 6,
+          "calls": 65,
+          "visits": 65,
+          "hits": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    "other": {
+      "pcs": 54,
+      "calls": 1510,
+      "visits": 1486,
+      "hits": [
+        99,
+        57
+      ],
+      "top": [
+        {
+          "pc": "0x7595c0",
+          "family": "other",
+          "reads": 34,
+          "writes": 20,
+          "calls": 103,
+          "visits": 103,
+          "hits": [
+            19,
+            13
+          ]
+        },
+        {
+          "pc": "0x717300",
+          "family": "other",
+          "reads": 16,
+          "writes": 15,
+          "calls": 176,
+          "visits": 181,
+          "hits": [
+            16,
+            9
+          ]
+        },
+        {
+          "pc": "0x475480",
+          "family": "other",
+          "reads": 32,
+          "writes": 16,
+          "calls": 63,
+          "visits": 63,
+          "hits": [
+            10,
+            8
+          ]
+        },
+        {
+          "pc": "0x7d6af0",
+          "family": "other",
+          "reads": 39,
+          "writes": 10,
+          "calls": 36,
+          "visits": 41,
+          "hits": [
+            6,
+            3
+          ]
+        },
+        {
+          "pc": "0x7a5ea0",
+          "family": "other",
+          "reads": 39,
+          "writes": 32,
+          "calls": 15,
+          "visits": 16,
+          "hits": [
+            3,
+            4
+          ]
+        }
+      ],
+      "frequent": [
+        {
+          "pc": "0x429bc0",
+          "family": "other",
+          "reads": 1,
+          "writes": 0,
+          "calls": 230,
+          "visits": 243,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x717300",
+          "family": "other",
+          "reads": 16,
+          "writes": 15,
+          "calls": 176,
+          "visits": 181,
+          "hits": [
+            16,
+            9
+          ]
+        },
+        {
+          "pc": "0x552c70",
+          "family": "other",
+          "reads": 2,
+          "writes": 0,
+          "calls": 168,
+          "visits": 155,
+          "hits": [
+            0,
+            1
+          ]
+        },
+        {
+          "pc": "0x7595c0",
+          "family": "other",
+          "reads": 34,
+          "writes": 20,
+          "calls": 103,
+          "visits": 103,
+          "hits": [
+            19,
+            13
+          ]
+        }
+      ]
+    },
+    "reads": {
+      "pcs": 69,
+      "calls": 6070,
+      "visits": 6078,
+      "hits": [
+        30,
+        19
+      ],
+      "top": [
+        {
+          "pc": "0x6149e0",
+          "family": "reads",
+          "reads": 1,
+          "writes": 0,
+          "calls": 411,
+          "visits": 456,
+          "hits": [
+            4,
+            3
+          ]
+        },
+        {
+          "pc": "0x4610f0",
+          "family": "reads",
+          "reads": 1,
+          "writes": 0,
+          "calls": 307,
+          "visits": 349,
+          "hits": [
+            4,
+            2
+          ]
+        },
+        {
+          "pc": "0x41fca0",
+          "family": "reads",
+          "reads": 1,
+          "writes": 0,
+          "calls": 1732,
+          "visits": 1730,
+          "hits": [
+            3,
+            2
+          ]
+        },
+        {
+          "pc": "0x4e5490",
+          "family": "reads",
+          "reads": 1,
+          "writes": 0,
+          "calls": 531,
+          "visits": 573,
+          "hits": [
+            3,
+            1
+          ]
+        },
+        {
+          "pc": "0x61bbc0",
+          "family": "reads",
+          "reads": 1,
+          "writes": 0,
+          "calls": 146,
+          "visits": 135,
+          "hits": [
+            3,
+            1
+          ]
+        }
+      ],
+      "frequent": [
+        {
+          "pc": "0x41fca0",
+          "family": "reads",
+          "reads": 1,
+          "writes": 0,
+          "calls": 1732,
+          "visits": 1730,
+          "hits": [
+            3,
+            2
+          ]
+        },
+        {
+          "pc": "0x69d5c0",
+          "family": "reads",
+          "reads": 1,
+          "writes": 0,
+          "calls": 999,
+          "visits": 941,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x4e5490",
+          "family": "reads",
+          "reads": 1,
+          "writes": 0,
+          "calls": 531,
+          "visits": 573,
+          "hits": [
+            3,
+            1
+          ]
+        },
+        {
+          "pc": "0x6c5590",
+          "family": "reads",
+          "reads": 1,
+          "writes": 0,
+          "calls": 534,
+          "visits": 510,
+          "hits": [
+            2,
+            0
+          ]
+        }
+      ]
+    },
+    "register": {
+      "pcs": 77,
+      "calls": 6639,
+      "visits": 6756,
+      "hits": [
+        26,
+        8
+      ],
+      "top": [
+        {
+          "pc": "0x632e30",
+          "family": "register",
+          "reads": 0,
+          "writes": 0,
+          "calls": 29,
+          "visits": 215,
+          "hits": [
+            11,
+            0
+          ]
+        },
+        {
+          "pc": "0x6ddda0",
+          "family": "register",
+          "reads": 0,
+          "writes": 0,
+          "calls": 145,
+          "visits": 136,
+          "hits": [
+            2,
+            1
+          ]
+        },
+        {
+          "pc": "0x5581d0",
+          "family": "register",
+          "reads": 0,
+          "writes": 0,
+          "calls": 25,
+          "visits": 25,
+          "hits": [
+            1,
+            2
+          ]
+        },
+        {
+          "pc": "0x870df0",
+          "family": "register",
+          "reads": 0,
+          "writes": 0,
+          "calls": 190,
+          "visits": 174,
+          "hits": [
+            2,
+            0
+          ]
+        },
+        {
+          "pc": "0x731830",
+          "family": "register",
+          "reads": 0,
+          "writes": 0,
+          "calls": 178,
+          "visits": 140,
+          "hits": [
+            1,
+            1
+          ]
+        }
+      ],
+      "frequent": [
+        {
+          "pc": "0x6e2710",
+          "family": "register",
+          "reads": 0,
+          "writes": 0,
+          "calls": 1809,
+          "visits": 1763,
+          "hits": [
+            0,
+            1
+          ]
+        },
+        {
+          "pc": "0x818730",
+          "family": "register",
+          "reads": 0,
+          "writes": 0,
+          "calls": 932,
+          "visits": 998,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x7a3c10",
+          "family": "register",
+          "reads": 0,
+          "writes": 0,
+          "calls": 770,
+          "visits": 760,
+          "hits": [
+            0,
+            1
+          ]
+        },
+        {
+          "pc": "0x4cd130",
+          "family": "register",
+          "reads": 0,
+          "writes": 0,
+          "calls": 772,
+          "visits": 732,
+          "hits": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "stores": {
+      "pcs": 24,
+      "calls": 425,
+      "visits": 359,
+      "hits": [
+        8,
+        9
+      ],
+      "top": [
+        {
+          "pc": "0x938210",
+          "family": "stores",
+          "reads": 0,
+          "writes": 75,
+          "calls": 12,
+          "visits": 12,
+          "hits": [
+            1,
+            3
+          ]
+        },
+        {
+          "pc": "0x7a67d0",
+          "family": "stores",
+          "reads": 10,
+          "writes": 12,
+          "calls": 52,
+          "visits": 47,
+          "hits": [
+            1,
+            2
+          ]
+        },
+        {
+          "pc": "0x9383a0",
+          "family": "stores",
+          "reads": 0,
+          "writes": 50,
+          "calls": 6,
+          "visits": 7,
+          "hits": [
+            3,
+            0
+          ]
+        },
+        {
+          "pc": "0x757e00",
+          "family": "stores",
+          "reads": 1,
+          "writes": 1,
+          "calls": 98,
+          "visits": 81,
+          "hits": [
+            2,
+            0
+          ]
+        },
+        {
+          "pc": "0x7088b0",
+          "family": "stores",
+          "reads": 0,
+          "writes": 1,
+          "calls": 1,
+          "visits": 1,
+          "hits": [
+            1,
+            1
+          ]
+        }
+      ],
+      "frequent": [
+        {
+          "pc": "0x757e00",
+          "family": "stores",
+          "reads": 1,
+          "writes": 1,
+          "calls": 98,
+          "visits": 81,
+          "hits": [
+            2,
+            0
+          ]
+        },
+        {
+          "pc": "0x724490",
+          "family": "stores",
+          "reads": 4,
+          "writes": 4,
+          "calls": 73,
+          "visits": 48,
+          "hits": [
+            0,
+            0
+          ]
+        },
+        {
+          "pc": "0x7a67d0",
+          "family": "stores",
+          "reads": 10,
+          "writes": 12,
+          "calls": 52,
+          "visits": 47,
+          "hits": [
+            1,
+            2
+          ]
+        },
+        {
+          "pc": "0x668c50",
+          "family": "stores",
+          "reads": 1,
+          "writes": 5,
+          "calls": 28,
+          "visits": 31,
+          "hits": [
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "topZones": [
+    {
+      "zone": "0x933a00",
+      "hits": [
+        139,
+        85
+      ],
+      "visits": 22553,
+      "heads": [
+        [
+          "0x933a40",
+          2363
+        ],
+        [
+          "0x933a4e",
+          2305
+        ],
+        [
+          "0x933bf9",
+          2112
+        ],
+        [
+          "0x933a70",
+          2090
+        ]
+      ]
+    },
+    {
+      "zone": "0x6dfe00",
+      "hits": [
+        122,
+        89
+      ],
+      "visits": 46591,
+      "heads": [
+        [
+          "0x6dff70",
+          8476
+        ],
+        [
+          "0x6dffc3",
+          8418
+        ],
+        [
+          "0x6dffbf",
+          6881
+        ],
+        [
+          "0x6dff83",
+          6743
+        ]
+      ]
+    },
+    {
+      "zone": "0x6d8000",
+      "hits": [
+        131,
+        77
+      ],
+      "visits": 34112,
+      "heads": [
+        [
+          "0x6d8100",
+          5044
+        ],
+        [
+          "0x6d8132",
+          5020
+        ],
+        [
+          "0x6d8108",
+          3246
+        ],
+        [
+          "0x6d8197",
+          3210
+        ]
+      ]
+    },
+    {
+      "zone": "0x934400",
+      "hits": [
+        122,
+        77
+      ],
+      "visits": 27500,
+      "heads": [
+        [
+          "0x93450c",
+          2249
+        ],
+        [
+          "0x93446f",
+          2230
+        ],
+        [
+          "0x934463",
+          2220
+        ],
+        [
+          "0x93442c",
+          2210
+        ]
+      ]
+    },
+    {
+      "zone": "0x717000",
+      "hits": [
+        125,
+        65
+      ],
+      "visits": 1507,
+      "heads": [
+        [
+          "0x7170c0",
+          777
+        ],
+        [
+          "0x717120",
+          495
+        ],
+        [
+          "0x717040",
+          235
+        ]
+      ]
+    },
+    {
+      "zone": "0x41cc00",
+      "hits": [
+        102,
+        61
+      ],
+      "visits": 7800,
+      "heads": [
+        [
+          "0x41cd10",
+          1811
+        ],
+        [
+          "0x41cd32",
+          1806
+        ],
+        [
+          "0x41cd23",
+          1799
+        ],
+        [
+          "0x41cd41",
+          1752
+        ]
+      ]
+    },
+    {
+      "zone": "0x6f1a00",
+      "hits": [
+        71,
+        36
+      ],
+      "visits": 5638,
+      "heads": [
+        [
+          "0x6f1a2b",
+          661
+        ],
+        [
+          "0x6f1a3f",
+          660
+        ],
+        [
+          "0x6f1a5c",
+          660
+        ],
+        [
+          "0x6f1a6f",
+          654
+        ]
+      ]
+    },
+    {
+      "zone": "0x6dfa00",
+      "hits": [
+        65,
+        32
+      ],
+      "visits": 10490,
+      "heads": [
+        [
+          "0x6dfbd8",
+          616
+        ],
+        [
+          "0x6dfb08",
+          561
+        ],
+        [
+          "0x6dfb6a",
+          559
+        ],
+        [
+          "0x6dfb22",
+          555
+        ]
+      ]
+    },
+    {
+      "zone": "0x6c4400",
+      "hits": [
+        62,
+        32
+      ],
+      "visits": 10923,
+      "heads": [
+        [
+          "0x6c4418",
+          1029
+        ],
+        [
+          "0x6c4400",
+          1015
+        ],
+        [
+          "0x6c45de",
+          971
+        ],
+        [
+          "0x6c4584",
+          967
+        ]
+      ]
+    },
+    {
+      "zone": "0x708800",
+      "hits": [
+        61,
+        29
+      ],
+      "visits": 8053,
+      "heads": [
+        [
+          "0x7088f0",
+          1775
+        ],
+        [
+          "0x708952",
+          1517
+        ],
+        [
+          "0x708901",
+          845
+        ],
+        [
+          "0x7088c0",
+          775
+        ]
+      ]
+    },
+    {
+      "zone": "0x499000",
+      "hits": [
+        52,
+        37
+      ],
+      "visits": 1964,
+      "heads": [
+        [
+          "0x4991a6",
+          312
+        ],
+        [
+          "0x4990b4",
+          293
+        ],
+        [
+          "0x499080",
+          277
+        ],
+        [
+          "0x499165",
+          274
+        ]
+      ]
+    },
+    {
+      "zone": "0x749c00",
+      "hits": [
+        43,
+        39
+      ],
+      "visits": 2622,
+      "heads": [
+        [
+          "0x749d40",
+          1086
+        ],
+        [
+          "0x749dd1",
+          964
+        ],
+        [
+          "0x749dd6",
+          220
+        ],
+        [
+          "0x749de9",
+          201
+        ]
+      ]
+    },
+    {
+      "zone": "0x6cbe00",
+      "hits": [
+        39,
+        39
+      ],
+      "visits": 2838,
+      "heads": [
+        [
+          "0x6cbe1b",
+          133
+        ],
+        [
+          "0x6cbf67",
+          133
+        ],
+        [
+          "0x6cbe92",
+          132
+        ],
+        [
+          "0x6cbf89",
+          131
+        ]
+      ]
+    },
+    {
+      "zone": "0x6d6400",
+      "hits": [
+        49,
+        28
+      ],
+      "visits": 9501,
+      "heads": [
+        [
+          "0x6d6563",
+          2035
+        ],
+        [
+          "0x6d6552",
+          1937
+        ],
+        [
+          "0x6d64f0",
+          839
+        ],
+        [
+          "0x6d6501",
+          789
+        ]
+      ]
+    },
+    {
+      "zone": "0x8b9600",
+      "hits": [
+        43,
+        25
+      ],
+      "visits": 6625,
+      "heads": [
+        [
+          "0x8b9642",
+          577
+        ],
+        [
+          "0x8b960d",
+          569
+        ],
+        [
+          "0x8b9741",
+          555
+        ],
+        [
+          "0x8b9614",
+          546
+        ]
+      ]
+    },
+    {
+      "zone": "0x401c00",
+      "hits": [
+        43,
+        22
+      ],
+      "visits": 1638,
+      "heads": [
+        [
+          "0x401cf8",
+          124
+        ],
+        [
+          "0x401da9",
+          123
+        ],
+        [
+          "0x401cd0",
+          117
+        ],
+        [
+          "0x401ce4",
+          103
+        ]
+      ]
+    }
+  ],
+  "selection": {
+    "pcs": [
+      "0x41fca0",
+      "0x6e2710",
+      "0x818730",
+      "0x41d130",
+      "0x69d5c0",
+      "0x7a3c10",
+      "0x4cd130",
+      "0x6d7c03",
+      "0x4e5490",
+      "0x84cd8f",
+      "0x8b95e9",
+      "0x6c5590",
+      "0x6149e0",
+      "0x7088d8",
+      "0x716f30",
+      "0x7584b5",
+      "0x7584a0",
+      "0x4610f0",
+      "0x463110",
+      "0x775f20",
+      "0x6f8790",
+      "0x8287f3",
+      "0x429bc0",
+      "0x494390",
+      "0x632e30",
+      "0x6c6580",
+      "0x962d94",
+      "0x552c70",
+      "0x6dae00",
+      "0x962db3",
+      "0x63a1d0",
+      "0x82f9cf",
+      "0x8a6780",
+      "0x73061a",
+      "0x85cd23",
+      "0x7305c0",
+      "0x4aa3b0",
+      "0x717300",
+      "0x8285e8",
+      "0x5d6850",
+      "0x7415d0",
+      "0x81bd7a",
+      "0x8285aa",
+      "0x870df0",
+      "0x65e3cb",
+      "0x7415da",
+      "0x7595c0",
+      "0x7597e0",
+      "0x800fa0",
+      "0x85d1f5",
+      "0x7006e0",
+      "0x9627f2",
+      "0x5753f0",
+      "0x7b32c3",
+      "0x61bb10",
+      "0x729ee0",
+      "0x8716f7",
+      "0x8285be",
+      "0x85cd2d",
+      "0x87193e",
+      "0x7a59e0",
+      "0x7305d3",
+      "0x8b9916",
+      "0x57545c",
+      "0x5998ad",
+      "0x87ca99",
+      "0x8b9869",
+      "0x429b90",
+      "0x803500",
+      "0x8b96d8",
+      "0x6ddda0",
+      "0x8b97a3",
+      "0x61bbc0",
+      "0x6d5ed0",
+      "0x8b9705",
+      "0x79f470",
+      "0x81a3a6",
+      "0x9343f0",
+      "0x731830",
+      "0x7d77d5",
+      "0x8b97b9",
+      "0x795ea4",
+      "0x476350",
+      "0x7d779a",
+      "0x895bd0",
+      "0x552c80",
+      "0x87194d",
+      "0x6ce326",
+      "0x87c4e0",
+      "0x8b987f",
+      "0x4055e0",
+      "0x7d7706",
+      "0x6ce364",
+      "0x7316f8",
+      "0x4e91f0",
+      "0x6ce308",
+      "0x757e00",
+      "0x7d774a",
+      "0x5101f0",
+      "0x57f64b",
+      "0x700980",
+      "0x718e40",
+      "0x87f99a",
+      "0x6ce336",
+      "0x6dfbee",
+      "0x773989",
+      "0x4019d7",
+      "0x401c56",
+      "0x401db0",
+      "0x744ea5",
+      "0x401c3e",
+      "0x46a3a0",
+      "0x8287b0",
+      "0x82cc80",
+      "0x84cb70",
+      "0x6f4629",
+      "0x7316c0",
+      "0x767d66",
+      "0x4b6040",
+      "0x6d607b",
+      "0x7e86bc",
+      "0x475480",
+      "0x4b9065",
+      "0x7caf23",
+      "0x401d8c",
+      "0x668c50",
+      "0x744eea",
+      "0x476320",
+      "0x582fc0",
+      "0x759716",
+      "0x7a67d0",
+      "0x7d78e0",
+      "0x844bf0",
+      "0x8e6669",
+      "0x6e4e33",
+      "0x724aa0",
+      "0x7e87c9",
+      "0x81ae72",
+      "0x6d639c",
+      "0x6de5ed",
+      "0x6f4590",
+      "0x6fd3c0",
+      "0x759700",
+      "0x82fbd9",
+      "0x844c8e",
+      "0x6e4df0",
+      "0x7cf0f4",
+      "0x827c70",
+      "0x828a31",
+      "0x82cf89",
+      "0x8b9f75",
+      "0x465800",
+      "0x6dfd80",
+      "0x6e49ee",
+      "0x6f45a4",
+      "0x6fd3f5",
+      "0x74a42a",
+      "0x8738ce",
+      "0x8b84b0",
+      "0x718d20",
+      "0x718df0",
+      "0x723e57",
+      "0x72c138",
+      "0x7d6af0",
+      "0x7e85b0",
+      "0x7e8c0e",
+      "0x81c00d",
+      "0x82f761",
+      "0x8738e0",
+      "0x464b91",
+      "0x499228",
+      "0x4e0612",
+      "0x4e0ad5",
+      "0x6e4a49",
+      "0x81d420",
+      "0x872806",
+      "0x8738c9",
+      "0x8f0b63",
+      "0x8f2de0",
+      "0x963361",
+      "0x96c5fb",
+      "0x4a7af0",
+      "0x4ea04a",
+      "0x82fda1",
+      "0x8e6630",
+      "0x8e66e4",
+      "0x55463c",
+      "0x597010",
+      "0x61a050",
+      "0x6d15df",
+      "0x6fd3fc",
+      "0x724373",
+      "0x724aec",
+      "0x72c100",
+      "0x82fc4d",
+      "0x8433b0",
+      "0x8447f6",
+      "0x8b93b5",
+      "0x8bbced",
+      "0x8f0ae0",
+      "0x96c565",
+      "0x6e100d",
+      "0x6e4e4c",
+      "0x6e5874",
+      "0x6ec518",
+      "0x723e00",
+      "0x723e63",
+      "0x802580",
+      "0x8092c0",
+      "0x828ef3",
+      "0x82e5f0",
+      "0x84bd00",
+      "0x8731f5",
+      "0x8b84fd",
+      "0x8b93c0",
+      "0x8b93f5",
+      "0x961975",
+      "0x4b5fc0",
+      "0x51780f",
+      "0x5fcd30",
+      "0x61be80",
+      "0x6e2f9c",
+      "0x6e4a42",
+      "0x6e4e03",
+      "0x6e4eb7",
+      "0x6e5840",
+      "0x79f2e0",
+      "0x79f440",
+      "0x7f1841",
+      "0x81c16a",
+      "0x8bbcb4",
+      "0x8e66d7",
+      "0x8e673b",
+      "0x4627b0",
+      "0x4cd1a0",
+      "0x4e94a0",
+      "0x61bb20",
+      "0x6d63bd",
+      "0x74a3f0",
+      "0x753700",
+      "0x81d6f7",
+      "0x8303a8",
+      "0x8447a0",
+      "0x8b9405",
+      "0x8f0bca",
+      "0x47ae10",
+      "0x4b8d91",
+      "0x4c0680",
+      "0x5514bb",
+      "0x773950",
+      "0x7e860e",
+      "0x828b70",
+      "0x828bd1",
+      "0x828bdd",
+      "0x8731e6",
+      "0x960e7f",
+      "0x41e250",
+      "0x6ec502",
+      "0x6f4410",
+      "0x79f45e",
+      "0x7f154d",
+      "0x81c2df",
+      "0x830590",
+      "0x8305a0",
+      "0x831349",
+      "0x8313b4",
+      "0x844c11",
+      "0x8af1a8",
+      "0x8b8c32",
+      "0x8b8c4e",
+      "0x8b9460",
+      "0x527ab0",
+      "0x5516eb",
+      "0x648430",
+      "0x6de5de",
+      "0x6e49ac",
+      "0x6e587f",
+      "0x79f310",
+      "0x7a522c",
+      "0x7ccb46",
+      "0x808850",
+      "0x82d08c",
+      "0x830689",
+      "0x831f14",
+      "0x832260",
+      "0x8b9e23",
+      "0x8bbca4",
+      "0x934493",
+      "0x402b65",
+      "0x47044d",
+      "0x56c2e0",
+      "0x5e4e7b",
+      "0x647a60",
+      "0x6e2f8c",
+      "0x6e4a2a",
+      "0x6e585e",
+      "0x6e5869",
+      "0x724490",
+      "0x762830",
+      "0x7d216e",
+      "0x7fa9a0",
+      "0x8092e2",
+      "0x81c890",
+      "0x81d6e0",
+      "0x830580",
+      "0x831de0",
+      "0x8322da",
+      "0x8b9db1",
+      "0x8f0b70",
+      "0x969a4c",
+      "0x4029af",
+      "0x47045c",
+      "0x5dec9d",
+      "0x6d1642",
+      "0x6eba9e",
+      "0x79e1f6",
+      "0x7aa682",
+      "0x7ccb27",
+      "0x831366",
+      "0x83138e",
+      "0x83217c",
+      "0x8b0738",
+      "0x8b9eed",
+      "0x8b9f15",
+      "0x8e667b",
+      "0x937ba0",
+      "0x4cee1e",
+      "0x4e94e0",
+      "0x557dc0",
+      "0x64b3ee",
+      "0x6ca936",
+      "0x6d165d",
+      "0x6d1f90",
+      "0x6d6370",
+      "0x6dfea0",
+      "0x6e2f60",
+      "0x7411f9",
+      "0x7bd720",
+      "0x7d1dfd",
+      "0x7f184e",
+      "0x81ce28",
+      "0x82f9b5",
+      "0x82fe09",
+      "0x830350",
+      "0x830553",
+      "0x830e72",
+      "0x831ead",
+      "0x83247a",
+      "0x84be30",
+      "0x84c450",
+      "0x84c481",
+      "0x85a361",
+      "0x86c9fa",
+      "0x8e665e",
+      "0x8f0bbf",
+      "0x96133a",
+      "0x9687c1",
+      "0x484605",
+      "0x48fa80",
+      "0x4b8e48",
+      "0x4bad30",
+      "0x4bad4f",
+      "0x4cda30",
+      "0x4f1401",
+      "0x50c7c7",
+      "0x52cdb0",
+      "0x55465c",
+      "0x5581d0",
+      "0x598900",
+      "0x61c304",
+      "0x6301ca",
+      "0x6391d0",
+      "0x6c4633",
+      "0x6c8c7b",
+      "0x6ca3a8",
+      "0x6ca95d",
+      "0x6ce0d7",
+      "0x6d17b9",
+      "0x6d2480",
+      "0x6d7546",
+      "0x6d7bd6",
+      "0x6e4c66",
+      "0x6e5a1d",
+      "0x711a84",
+      "0x773c16",
+      "0x773c75",
+      "0x7a4c50",
+      "0x7cc66f",
+      "0x7f1304",
+      "0x7f1543",
+      "0x7fa9be",
+      "0x7ff050",
+      "0x830b9a",
+      "0x843f00",
+      "0x844822",
+      "0x84bfa0",
+      "0x856760",
+      "0x87a016",
+      "0x8af19c",
+      "0x8b9e2f",
+      "0x8b9f01",
+      "0x962f82",
+      "0x9637f0",
+      "0x9687b1",
+      "0x484838",
+      "0x4b5f50",
+      "0x4b8dbf",
+      "0x4bad63",
+      "0x50d0f6",
+      "0x557d00",
+      "0x557e89",
+      "0x5e4ea8",
+      "0x64cca0",
+      "0x662ee0",
+      "0x6ca91d",
+      "0x6ce106",
+      "0x6d167f",
+      "0x6d168e",
+      "0x6d170b",
+      "0x6d174f",
+      "0x6d1e02",
+      "0x6d6446",
+      "0x6e2f88",
+      "0x6e4a3d",
+      "0x6e4c50",
+      "0x6e4c74",
+      "0x6e4c9e",
+      "0x6e588a",
+      "0x6e59e0",
+      "0x718fc7",
+      "0x72c178",
+      "0x740967",
+      "0x776538",
+      "0x7c05da",
+      "0x7c0670",
+      "0x7fa9e1",
+      "0x81c2f5",
+      "0x827368",
+      "0x82e627",
+      "0x8303c4",
+      "0x832286",
+      "0x8459db",
+      "0x85d3e3",
+      "0x865b44",
+      "0x8a4211",
+      "0x8af2ae",
+      "0x8b8a97",
+      "0x8b9e0c",
+      "0x8f09e2",
+      "0x91d57b",
+      "0x963288",
+      "0x9637e0",
+      "0x401c27",
+      "0x4034cb",
+      "0x404a90",
+      "0x43cf24",
+      "0x4529a0",
+      "0x452f10",
+      "0x46a329",
+      "0x4845f0",
+      "0x4cd4d0",
+      "0x4cd4ff",
+      "0x4cd513",
+      "0x4cda61",
+      "0x517807",
+      "0x555179",
+      "0x567b50",
+      "0x56c30c",
+      "0x5800a0",
+      "0x582f19",
+      "0x5e4e70",
+      "0x6301bb",
+      "0x632d50",
+      "0x66ac90",
+      "0x6c49ca",
+      "0x6ca8b8",
+      "0x6d1728",
+      "0x6d1742",
+      "0x6d6406",
+      "0x6db5c1",
+      "0x6e5853",
+      "0x6fcd7f",
+      "0x6fd050",
+      "0x6ff831",
+      "0x740d4d",
+      "0x74bd80",
+      "0x7cf20a",
+      "0x7cf3c0",
+      "0x7d212d",
+      "0x7d78d0",
+      "0x7fa9d0",
+      "0x7fad76",
+      "0x82f8c5",
+      "0x831efd",
+      "0x87af00",
+      "0x8a37b0",
+      "0x8aedf0",
+      "0x8af315",
+      "0x8afdc0",
+      "0x8b01a5",
+      "0x8b0729",
+      "0x8f0969",
+      "0x8f0a97",
+      "0x464be0",
+      "0x470324",
+      "0x476759",
+      "0x48f932",
+      "0x48fa9a",
+      "0x4b8dcd",
+      "0x4b8e59",
+      "0x4b8f70",
+      "0x4c551c"
+    ],
+    "train": 36349,
+    "held": 32586,
+    "trainHits": 19445,
+    "heldHits": 17517,
+    "fnHits": [
+      766,
+      438
+    ],
+    "leafVisits": 15520
+  }
+}
