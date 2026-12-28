@@ -98,3 +98,28 @@ test('live underrun snapshots do not flush the decoder or reset the music clock'
   assert.equal(sources[1].time,3.04);
   signal('close');
 });
+
+for (const side of ['baseline','trial']) {
+  test('outdoor '+side+' page delay keeps a 90 second music schedule fed',async t=>{
+    const {readFile}=await import('node:fs/promises');
+    const report=new URL('../../reports/tes4-1.0.228-cb6aa2fb/page-recovery.json',import.meta.url);
+    const {music}=JSON.parse(await readFile(report));
+    const worst=Math.max(...music.map(row=>row[side].musicMaxMs));
+    const {ctx,mixer,signal,packet}=fixture(t);
+    // Charge every refill both the measured worst Chrome frame and the
+    // longest simulated music service from the 5–150 ms phase sweeps.
+    // The first packet arrives before IMediaControl.Run.
+    const packetFrames=104,step=packetFrames*1152,packets=37;
+    for (let i=0;i<packets;i++) {
+      const start=i*step;
+      if (i) ctx.currentTime=Math.max(ctx.currentTime,start/44100-6)+(470.2+worst)/1000;
+      signal('data',{bytes:packet(packetFrames),start,last:i===packets-1});
+      if (!i) signal('run');
+    }
+    assert.ok(ctx.currentTime>=90);
+    const stats=await mixer.finish();
+    assert.equal(stats.decoded,packets*step);
+    assert.equal(stats.underruns,0);
+    signal('close');
+  });
+}

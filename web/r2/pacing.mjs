@@ -7,16 +7,48 @@ const profiles = new Map([
 ]);
 const priorities = ['blocking', 'needed', 'prefetch'];
 
+// Opt-in for streams of at most 64 KiB per page at 2 MiB/s. Count short
+// final pages as whole slots. Ten intervals at 25 ms borrow 62.5 ms after
+// an idle gap. Twenty intervals at 34.375 ms repay that lead without a
+// single large stall. The rolling limits also apply after repeated gaps,
+// failed transfers, and interruptions by higher-priority audio.
+function recoveryWindow() {
+  const issued = new Float64Array(32).fill(-Infinity);
+  let index = 0, phase = 30;
+  const ago = n => issued[(index - n) & 31];
+  return {
+    due(job) {
+      const step = phase < 10 && job.waiters ? 25 :
+        phase >= 10 && phase < 30 ? 34.375 : 31.25;
+      return Math.max(ago(1) + step, ago(4) + 100, ago(32) + 1000);
+    },
+    issue(now, job) {
+      // A single background packet does not end an otherwise quiet stretch.
+      const gap = now - ago(1);
+      const idle = gap >= 93.75 || (gap >= 62.5 && now - ago(4) >= 250);
+      if (idle && job.waiters) phase = 0;
+      else phase = Math.min(30, phase + 1);
+      issued[index] = now;
+      index = (index + 1) & 31;
+    }
+  };
+}
+
 // One instance per shared I/O scheduler. Caller supplies cache misses already
 // split into physical ranges. A key names identical content across consumers.
 export function createPacer({
   clock = () => performance.now(), profile = 'balanced', concurrency = 4,
   maxRate, prefetchLimit = 2 * MiB, maxHints = 64
 } = {}) {
+  const recovery = profile === 'balanced-recovery' ? recoveryWindow() : null;
+  if (recovery) profile = 'balanced';
   if (!profiles.has(profile)) throw new RangeError('profile');
   const [defaultRate, burst, flightLimit, share] = profiles.get(profile);
   const ceiling = maxRate ?? defaultRate;
   if (!Number.isFinite(ceiling) || ceiling <= 0) throw new RangeError('maxRate');
+  if (recovery && ceiling !== defaultRate)
+    throw new RangeError('page recovery requires balanced 2 MiB/s');
+  const requestLimit = recovery ? 64 * KiB : burst;
   if (!Number.isInteger(concurrency) || concurrency < 2 || concurrency > 4)
     throw new RangeError('concurrency');
   if (!Number.isSafeInteger(prefetchLimit) || prefetchLimit < 0 || prefetchLimit > 4 * MiB)
@@ -62,7 +94,7 @@ export function createPacer({
     expire(now);
     const rank = priorities.indexOf(priority);
     if (typeof id !== 'string' || !id || rank < 0) throw new TypeError('id or priority');
-    if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > burst) throw new RangeError('bytes');
+    if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > requestLimit) throw new RangeError('bytes');
     if (!Number.isFinite(deadline) && deadline !== Infinity) throw new RangeError('deadline');
     const hint = priority === 'prefetch';
     if (hint && (!Number.isFinite(expires) || expires <= now || expires > now + 4000))
@@ -109,14 +141,16 @@ export function createPacer({
           (job.rank === best.rank && job.deadline < best.deadline)) best = job;
     }
     if (best && active.size < concurrency && flight + best.bytes <= flightLimit) {
-      const shortage = Math.max(debt, best.bytes - tokens,
+      const due = recovery ? recovery.due(best) : -Infinity;
+      const shortage = Math.max(recovery && rate === defaultRate ? 0 : debt, best.bytes - tokens,
         best.waiters ? 0 : (best.bytes - speculative) / share);
-      if (shortage > 0) {
-        wake = Math.min(wake, now + shortage * 1000 / rate);
+      if (shortage > 0 || due > now) {
+        wake = Math.min(wake, Math.max(due, now + shortage * 1000 / rate));
         // Round up when the computed delay is smaller than one clock ULP.
         if (wake === now) wake += Math.max(1, Math.abs(now)) * Number.EPSILON;
       } else {
         pending.delete(best.id);
+        recovery?.issue(now, best);
         best.controller = new AbortController();
         active.set(best.id, best);
         flight += best.bytes;
@@ -130,7 +164,7 @@ export function createPacer({
   }
 
   return {
-    enqueue, poll, stats, burst,
+    enqueue, poll, stats, burst: requestLimit,
     setRate(value) {
       if (!Number.isFinite(value) || value <= 0 || value > ceiling) throw new RangeError('rate');
       update(); // Account for elapsed time at the old rate, including pacing debt.
