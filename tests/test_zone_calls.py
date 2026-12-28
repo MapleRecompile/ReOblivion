@@ -80,6 +80,18 @@ class ZoneCalls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'missing original'):
             direct_zones(prefix+CALLEE,ROUTER.replace('return zone_', 'return arena_zone_'))
 
+    def test_inline_only_shared_target_uses_unmodified_body(self):
+        _,prefix=specialize(CALLER+CALLEE,ROUTER,[EDGE])
+        decl,code=direct_zones(prefix+CALLEE,ROUTER,inline_shared=True)
+        self.assertEqual(decl,'')
+        self.assertIn(CALLEE.replace(DEF+'arena_zone_',
+                      'static __attribute__((always_inline)) bool inline_zone_'),code)
+        self.assertIn('inline_zone_00402000(c,0x402000u,left,prev);',code)
+        self.assertIn(CALLEE,code)
+        self.assertNotIn('leaf_',code)
+        with self.assertRaisesRegex(ValueError,'missing shared'):
+            direct_zones(prefix,ROUTER,inline_shared=True)
+
     def test_train_only_and_reject_nested_calls(self):
         rows={P:dict(exit='call',targets=['2000','1005']),K:dict(exit='return'),
               T:dict(exit='branch',targets=['2004','3000']),R:dict(exit='return'),

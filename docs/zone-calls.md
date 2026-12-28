@@ -145,3 +145,26 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 计入所有间隔后，正序 60.056 秒有 1,560 帧，25.98 FPS，34 帧超过 50 ms，6 帧超过 100 ms，最长 153.7 ms。反序 60.074 秒有 1,486 帧，24.74 FPS，59 帧超过 50 ms，1 帧超过 100 ms，最长 106.3 ms。没有达到 16.67 ms 的帧。正序第 1,377 帧的 106.8 ms 中有 61.3 ms 显式等待，单次 ReadFile 达 59.3 ms。最长的 153.7 ms 那帧没有显式等待。
 
 正序 A 少 7 次可编程绘制，反序多 14 次。组差中位数没有显示提速，均值和 P99 优劣随次序反转。保留栈合并版默认入口。
+
+## 只内联两个重叠区
+
+`--inline-shared` 保留全部 70 处选择。对于两侧都出现的区，直接把插入快速调用之前的原函数体内联到调用方，避免额外保留两个区函数。其余被调区仍用当前路由中的原始函数。这样即使调用关系形成环，生成器也不会无限递归。此处只测独立版，后面的普通直接调用配对结果不能用于推断这一版的帧率。
+
+```sh
+.venv/bin/python -m unittest tests.test_zone_calls && .venv/bin/python -m tools.perf.zone_calls --compact --inline-shared --output build/fps-calls/compact-shared
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs build/fps-stack-single/candidate build/fps-calls/compact-shared
+set -eo pipefail; .venv/bin/python -m tools.perf.call_entries --compact | node tools/perf/call_entries.mjs build/fps-stack-single/candidate build/fps-calls/compact-shared
+node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-calls/compact-shared --stream
+```
+
+独立版 `9064ff8f6455` 共 128,212,467 字节。归一化区名之后的具名函数及各自数量与基线相同，共 420,998 个。通过相同的 71,944 组单块、2,284 组多块差分，包括 72 次嵌套停止。相比全部直接调用版，原始文件只缩小 4,740 字节，在已有完整旧版缓存时少传 13,710,048 字节。
+
+[本地加载验证](../reports/tes4-1.0.228-cb6aa2fb/engine-upgrade-d8300c31d256-9064ff8f6455-local.json)沿用旧分块边界，以 d8300c31d256 缓存、模拟 OPFS、真实 Zstd 解码和 WebAssembly 编译器测试。含索引，另计解码器引导 60,900 字节。不包含游戏数据和实际网络协议开销。
+
+| 场景 | 请求字节 | Range 次数 | 最大 Range 字节 |
+|---|---:|---:|---:|
+| 冷读 | 17,604,217 | 192 | 131,072 |
+| 有旧版缓存 | 1,203,571 | 14 | 131,072 |
+| 有同版缓存 | 19,906 | 0 | 0 |
+
+升级时复用 117 / 125 个块，合计 16,400,646 字节。按同样边界，传输量比冷读低 93.16%。未改默认试玩构建或部署。

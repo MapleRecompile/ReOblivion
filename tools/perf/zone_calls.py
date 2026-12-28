@@ -109,7 +109,7 @@ static_assert(stub_base>=0x975000u && return_sentinel<0x401000u);
     return decl+trial.replace('stack_region(','calls_region('),''.join(extra)
 
 
-def direct_zones(zones,callee_router):
+def direct_zones(zones,callee_router,*,inline_shared=False):
     # The live router already has the exact original callee. Retain that
     # symbol and avoid creating copies of its out-of-line x87 helpers.
     routes=ROUTE.findall(callee_router)
@@ -117,10 +117,19 @@ def direct_zones(zones,callee_router):
     require(len(names)==len(routes),'ambiguous callee route')
     sources=set(re.findall(r'bool arena_zone_([a-f0-9]{8})',zones))
     targets=set(re.findall(r'bool leaf_([a-f0-9]{8})',zones))
-    # A source may also be a target. Always call the unmodified symbol
-    # from stack_region. Never target the new arena_zone_ entry recursively.
+    # A source may also be a target. Its callee must use the original
+    # body, never the new arena_zone_ entry recursively.
     require(targets and targets<=names.keys() and all(not names[t].startswith('arena_') for t in targets),
             'missing original callee')
+    if inline_shared:
+        # Keep only these original, pre-injection bodies as always_inline.
+        # Referencing the old out-of-line symbols would retain duplicate
+        # functions and shift the indices of most of the cold module.
+        shared=sources&targets
+        require(shared and 'inline_zone_' not in zones,'missing shared call zones')
+        for base in sorted(shared):
+            zones=zones.replace('leaf_'+base+'(', 'inline_zone_'+base+'(')
+        targets-=shared
     zones=re.sub(r'static __attribute__\(\(always_inline\)\) bool leaf_.*?\n}\n','',zones,flags=re.S)
     zones=re.sub(r'leaf_([a-f0-9]{8})\(',lambda m:names[m[1]]+'(',zones)
     require('leaf_' not in zones and zones.count(ZONE)==len(sources),'missing direct call zone')
@@ -128,7 +137,7 @@ def direct_zones(zones,callee_router):
     return declarations,zones
 
 
-def single_helpers(driver,prefix,callee_router=None):
+def single_helpers(driver,prefix,callee_router=None,*,inline_shared=False):
     # The driver already contains every specialized helper. Use it verbatim
     # and add only ordinary helpers for newly referenced callees/callers.
     old=definitions(driver,HEADER)
@@ -140,11 +149,11 @@ def single_helpers(driver,prefix,callee_router=None):
             'unexpected call helper layout')
     zones=prefix[prefix.index(marker):]
     if callee_router is not None:
-        _,zones=direct_zones(zones,callee_router)
+        _,zones=direct_zones(zones,callee_router,inline_shared=inline_shared)
     return ''.join(body for p,body in selected.items() if p not in old)+zones
 
 
-def generate(driver,regions,pcs,edges,paired=True,*,direct=False):
+def generate(driver,regions,pcs,edges,paired=True,*,direct=False,inline_shared=False):
     start=driver.index(START)
     extern=driver.index('extern "C" {',start)
     begin=driver.index('uint32_t run(uint32_t budget) {',extern)
@@ -157,17 +166,17 @@ def generate(driver,regions,pcs,edges,paired=True,*,direct=False):
     lookup,prefix=specialize(active,router,edges)
     trial=kernel.replace('stack_region(','calls_region(')
     if not paired:
-        extra=single_helpers(driver,prefix,router if direct else None)
+        extra=single_helpers(driver,prefix,router if direct else None,inline_shared=inline_shared)
         return driver[:start]+lookup+driver[extern:begin]+trial+driver[end:]+'\n'+extra,None
     if direct:
-        decl,prefix=direct_zones(prefix,router)
+        decl,prefix=direct_zones(prefix,router,inline_shared=inline_shared)
         at=prefix.index('static_assert(image_base<=')
         prefix=prefix[:at]+decl+prefix[at:]
     trial=trial.replace('uint32_t run(','uint32_t run_prefix(')
     return driver[:extern]+lookup+driver[extern:end]+trial+driver[end:],prefix
 
 
-def rewrite(source,paired,*,direct=False,compact=False):
+def rewrite(source,paired,*,direct=False,compact=False,inline_shared=False):
     m=snapshot(source)
     report=json.loads(SAMPLE.read_bytes())
     require(sha(SAMPLE)==DIGEST and report['sourceMap']==m['files']['source-map.json'],
@@ -182,7 +191,8 @@ def rewrite(source,paired,*,direct=False,compact=False):
     else:
         edges=select(rows,report['ordinary']['counts'])
         require(len(edges)==32,'unexpected call count')
-    driver,prefix=generate((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs,edges,paired,direct=direct)
+    driver,prefix=generate((source/'driver.cpp').read_text(),(source/'regions.cpp').read_text(),pcs,edges,paired,
+                           direct=direct,inline_shared=inline_shared)
     files={'driver.cpp':driver}
     if paired:
         m['sources'].append('prefix.cpp')
@@ -205,8 +215,12 @@ if __name__=='__main__':
     mode.add_argument('--direct-pair',action='store_true',help='compare original and direct calls in one instance')
     mode.add_argument('--compact-pair',action='store_true',help='pair density-ranked direct calls')
     mode.add_argument('--compact',action='store_true',help='standalone density-ranked direct calls')
+    cli.add_argument('--inline-shared',action='store_true',help='inline only overlapping targets in compact builds')
     args=cli.parse_args()
+    if args.inline_shared and not (args.compact or args.compact_pair):
+        cli.error('--inline-shared requires --compact or --compact-pair')
     def transform(source,paired):
         compact=args.compact or args.compact_pair
-        rewrite(source,paired,direct=args.direct or args.direct_pair or compact,compact=compact)
+        rewrite(source,paired,direct=args.direct or args.direct_pair or compact,compact=compact,
+                inline_shared=args.inline_shared)
     print(json.dumps(build_trial(args.output,not (args.single or args.direct or args.compact),transform)))
