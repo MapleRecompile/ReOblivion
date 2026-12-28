@@ -39,6 +39,13 @@ class Soak(unittest.TestCase):
         record=dict(paired=dict(pattern='ABBABAAB',rows=rows),timing=dict(intervals=40,ms=1600),
                     waitMs=4,yieldMs=8)
         check_pairs([{},record])
+        reverse=deepcopy(record)
+        reverse['paired']['pattern']='BAABABBA'
+        check_pairs([{},reverse],'BAABABBA')
+        with self.assertRaises(ValueError):
+            check_pairs([{},reverse],'ABBABAAB')
+        with self.assertRaises(ValueError):
+            check_pairs([{},record,reverse])
         for i in range(5):
             broken=deepcopy(record)
             broken['paired']['rows'][12][i]=0
@@ -63,6 +70,8 @@ class Soak(unittest.TestCase):
         out=pair_summary([{},sample,sample])
         self.assertEqual((out['groups'],out['bFaster'],out['medianSavedMs']),(2,2,3))
         self.assertEqual((out['A']['n'],out['B']['draws'],out['B']['meanMs']),(8,24,38))
+        sample['paired']['pattern']='BAABABBA'
+        self.assertEqual(pair_summary([{},sample])['medianSavedMs'],-3)
 
     def test_frame_io_summary_validates_each_window_and_counts_wait_dominance(self):
         from tools.accept_exterior import frame_io_summary

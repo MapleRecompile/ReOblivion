@@ -123,11 +123,14 @@ def without_prefix(trial):
     return {**trial,'objects':others}
 
 
-def check_pairs(samples):
+def check_pairs(samples,expected=None):
+    if expected is None and len(samples)>1:
+        expected=samples[1]['paired']['pattern']
+    require(expected in ('ABBABAAB','BAABABBA'),'invalid paired order')
     for sample in samples[1:]:
         pair=sample['paired']
         rows=pair['rows']
-        require(pair['pattern']=='ABBABAAB' and len(rows)==sample['timing']['intervals']>=40 and
+        require(pair['pattern']==expected and len(rows)==sample['timing']['intervals']>=40 and
                 all(len(row)==5 and all(type(n) is int and n>=0 for n in row) and min(row[:3])>0 for row in rows),
                 'missing paired intervals')
         for i,ms in [(0,sample['timing']['ms']),(3,sample['waitMs']),(4,sample['yieldMs'])]:
@@ -214,9 +217,10 @@ def poll_soak_routes(routes):
 
 def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,
           dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,
-          poll_soak=False,paired_soak=False,frame_io=False,audio_window=False,
+          poll_soak=False,paired_soak=False,reverse_pair=False,frame_io=False,audio_window=False,
           cached_reads=False,persistent_io3=False,packs=None):
     require(not packs or persistent_io3,'use --persistent-io3 with --packs')
+    require(not reverse_pair or paired_soak,'reverse order requires paired soak')
     require(not paired_soak or (dispatch and poll_soak and not packs and 0<soak<=120),
             'paired timing requires a private poll soak build and 30 to 120 seconds')
     require(not frame_io or 0<soak<=120,'frame transfers require a soak up to 120 seconds')
@@ -311,6 +315,7 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
                 profile['frameIO']=True
             if paired_soak:
                 profile['pairedSoak']=True
+                profile['reversePair']=reverse_pair
             del profile['path']
             routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
         raw,sizes=check_browser(None if packs else wasm,chrome,routes=routes,ranges=ranges,expected=None,timeout=600+returns*90+soak,autoplay=True,
@@ -332,7 +337,7 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
         if frame_io:
             frame_io_summary(data['soak'])
         if paired_soak:
-            check_pairs(data['soak'])
+            check_pairs(data['soak'],'BAABABBA' if reverse_pair else 'ABBABAAB')
         require(all(row.get('mode')==('poll' if poll_soak else None) for row in data['soak']),
                 'wrong outdoor polling mode')
         if profile_threads:
@@ -573,6 +578,7 @@ if __name__=='__main__':
     parser.add_argument('--cached-reads',action='store_true',help='complete resident resource reads synchronously')
     parser.add_argument('--audio-window',action='store_true',help='use earned credit for blocking audio in persistent I/O mode')
     parser.add_argument('--frame-io',action='store_true',help='classify resource page arrivals by Present interval')
+    parser.add_argument('--reverse-pair',action='store_true',help='start each timed group with the original kernel, implies --paired-soak')
     parser.add_argument('--paired-soak',action='store_true',help='alternate run_prefix and run after Continue, implies --poll-soak')
     parser.add_argument('--poll-soak',action='store_true',help='use brief successful imports during outdoor endurance')
     parser.add_argument('--profile-threads',action='store_true',help='split soak time by selected guest thread and awaits')
@@ -583,11 +589,13 @@ if __name__=='__main__':
     parser.add_argument('--preview',action='store_true')
     parser.add_argument('--report',action='store_true')
     args=parser.parse_args()
+    args.paired_soak |= args.reverse_pair
     args.poll_soak |= args.paired_soak
     args.restart |= args.cross_water or bool(args.sewer_returns or args.soak_seconds)
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds,
                  dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,
-                 poll_soak=args.poll_soak,paired_soak=args.paired_soak,frame_io=args.frame_io,audio_window=args.audio_window,
+                 poll_soak=args.poll_soak,paired_soak=args.paired_soak,reverse_pair=args.reverse_pair,
+                 frame_io=args.frame_io,audio_window=args.audio_window,
                  cached_reads=args.cached_reads,persistent_io3=args.persistent_io3,packs=args.packs)
     if args.report:
         name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
@@ -599,6 +607,8 @@ if __name__=='__main__':
             name=name.replace('-local','-audio-window-local')
         if args.frame_io:
             name=name.replace('-local','-pages-local')
+        if args.reverse_pair:
+            name=name.replace('-local','-reverse-local')
         if args.paired_soak:
             name=name.replace('-local','-paired-local')
         if args.poll_soak:

@@ -51,6 +51,16 @@ test('soak only switches kernels between frames, resets timing deltas and restor
   trial.restore();
   assert.equal(driver.run,normal);
   assert.throws(()=>pairedFrames(driver,{run:normal,run_prefix:normal}),/distinct/);
+  const reverse=pairedFrames(driver,{run_prefix:()=>1,run:()=>2},true);
+  for (let window=0;window<2;window++) {
+    for (const expected of [2,1,1,2,1,2,2,1,2,1]) {
+      assert.equal(driver.run(10),expected);
+      reverse.record(40,10,0,0);
+    }
+    assert.equal(reverse.take().pattern,'BAABABBA');
+  }
+  reverse.restore();
+  assert.equal(driver.run,normal);
 });
 
 test('frame pages count completed fills once and separate audio from other resources',async()=>{

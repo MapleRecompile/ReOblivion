@@ -169,7 +169,7 @@ export async function saveScene(w,config,mount,plugin,graphicsProfile,device,can
         Object.assign(target,{present,readTarget,drawIndexed,drawProgrammable});
         samples=await soak({rt,device,canvas,target,source:exterior.source,memory:exterior.memory,
           audio:action.audio,seconds:config.soakSeconds,frameIO:config.frameIO,
-          pair:config.pairedSoak?{driver:route.driver,w}:undefined});
+          pair:config.pairedSoak?{driver:route.driver,w,reverse:config.reversePair}:undefined});
         while (pending.size) await Promise.all(pending);
       }
       return exterior.finish({before,after:db.revisions(),rows,times,origin:player.quest.controlsAt,

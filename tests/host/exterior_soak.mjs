@@ -31,7 +31,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
   const main=questForm(rt,0x1e723),initialAudio=audio.length;
   const samples=[];
   let measure,swapped=false,programs=0,frame=0,at,waitMs=0,io=0,waits=0,parked=0;
-  const trial=pair && pairedFrames(pair.driver,pair.w);
+  const trial=pair && pairedFrames(pair.driver,pair.w,pair.reverse);
   const pages=frameIO?framePages(source):undefined;
   const start=performance.now(),times=[start];
   let previous=start,lastYield=start,nextTurn=start+1500,turn=1;
@@ -137,8 +137,8 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
 
 // The ordinary menu route is disabled after Continue. Select a kernel only
 // between Presents. Both kernels access the same CPU, scheduler and world.
-export function pairedFrames(driver,w) {
-  const normal=driver.run,pattern='ABBABAAB';
+export function pairedFrames(driver,w,reverse=false) {
+  const normal=driver.run,pattern=reverse?'BAABABBA':'ABBABAAB';
   if (typeof w.run_prefix!=='function' || typeof w.run!=='function' || w.run===w.run_prefix)
     throw Error('two distinct Wasm kernels required');
   let entries=0,index=0,previousWait=0,previousParked=0,rows=[];
