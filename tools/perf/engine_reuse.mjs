@@ -1,5 +1,6 @@
 // Compare encoded chunk identity for private builds, including those outside
-// the play server's allowed object list. No listener or guest execution.
+// the play server's allowed object list. --stream also compiles and instantiates
+// trusted local builds via the actual paced loader. No listener or game loop.
 import assert from 'node:assert/strict';
 import {open,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -39,11 +40,21 @@ function measure({sha,schema,metadata,rows},cached=new Set()) {
     reusable:rows.length-missing.length,upgrade:bytes(missing)};
 }
 
-assert.equal(process.argv.length,4,'expected previous and candidate build directories');
+const stream=process.argv[4]==='--stream';
+assert.equal(process.argv.length,stream?5:4,'expected previous and candidate build directories [--stream]');
 const prior=source(process.argv[2]),next=source(process.argv[3]);
 const old=await catalog(prior);
 const ids=new Set(old.rows.map(key));
 const fixed=await catalog(next),anchored=await catalog(next,prior);
 assert.equal(fixed.sha,anchored.sha);
-console.log(JSON.stringify({previous:measure(old),fixed:measure(fixed,ids),
-  anchored:measure(anchored,ids)},null,2));
+const result={previous:measure(old),fixed:measure(fixed,ids),anchored:measure(anchored,ids)};
+if (stream) {
+  const {verifyEngine}=await import('./play_engine.mjs');
+  const load=await verifyEngine({sha:fixed.sha,acquire:next},{sha:old.sha,acquire:prior});
+  assert.equal(load.upgrade.old.requested,result.previous.cold);
+  assert.equal(load.upgrade.changed.requested,result.anchored.upgrade);
+  assert.equal(load.cold.requested,result.anchored.cold);
+  assert.equal(load.warm.requested,result.anchored.metadata);
+  result.load=load;
+}
+console.log(JSON.stringify(result,null,2));

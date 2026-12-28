@@ -23,7 +23,13 @@ export async function engineLengths(current,previous) {
   if (!previous) return split([],current.size);
 
   const lengths=[],hash=createHash('sha256');
-  const anchor=Buffer.allocUnsafe(block),window=Buffer.allocUnsafe(block+2*radius);
+  // A large code insertion can shift the entire data and names sections.
+  // Extend only toward the observed size change. Keep the opposite margin
+  // and the small-update layout unchanged. Always verify whole blocks.
+  const delta=current.size-previous.size;
+  const before=delta < -radius ? 2*radius : radius;
+  const after=delta > radius ? 2*radius : radius;
+  const anchor=Buffer.allocUnsafe(block),window=Buffer.allocUnsafe(block+before+after);
   let cursor=0,shift=0,shifted=false,windowStart=0,windowEnd=0;
   for (let pos=0;pos<previous.size;pos+=block) {
     const bytes=anchor.subarray(0,Math.min(block,previous.size-pos));
@@ -31,11 +37,11 @@ export async function engineLengths(current,previous) {
     hash.update(bytes);
     // Even if the row budget is exhausted, verify the entire previous file.
     if (bytes.length<block || lengths.length>=maxRows) continue;
-    const start=Math.max(cursor,pos-radius),end=Math.min(current.size,pos+block+radius);
+    const start=Math.max(cursor,pos-before),end=Math.min(current.size,pos+block+after);
     if (end-start<block) continue;
 
     // The search advances monotonically. Carry the overlap to avoid reading
-    // up to half a MiB twice for every unchanged MiB.
+    // the same bytes twice on consecutive misses.
     const overlap=Math.max(0,windowEnd-start);
     if (overlap) window.copy(window,0,start-windowStart,windowEnd-windowStart);
     const range=window.subarray(0,end-start);
