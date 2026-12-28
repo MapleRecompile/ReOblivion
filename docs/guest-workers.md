@@ -59,3 +59,25 @@ node --test tests/perf/guest_workers.test.mjs tests/host/{threads,scheduler,sema
 ```
 
 [分析工具](../tools/perf/guest_workers.mjs)默认只读仓库中已有的回放报告。`--wasm` 只接受与回放相同摘要的构建，不实例化模块。如果已切换构建，去掉此选项即可重新计算其余指标。`--echo` 单独启动一个短时 Node Worker 并以整数测往返，不传递游戏数据。计时受机器与负载影响。
+
+## 直接测量室外行走时的游戏线程
+
+[本机样本](../reports/tes4-1.0.228-cb6aa2fb/walk-threads-6b26739e6a78-local.json)使用 1.0.228 的 723 区试验构建 6b26739e，Node 模拟显示。沿原路线从闸门档出发，向前移动 164.576 个单位。两个更早的计时尝试未通过完整行走验收，未纳入样本。进程中存在 Main、FaceGen、IOManager 三个游戏线程。独立资源 Worker 和浏览器音频线程不属于这三个线程。
+
+| 区段 | 间隔数 | 总时长 ms | Main 占用 ms | 其他游戏线程 ms | 等待 I/O ms | 让出事件循环 ms | 成功切换次数 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 全部行走 | 44 | 3,116.291 | 3,008.128 | 0 | 46.965 | 61.198 | 0 |
+| 去除首帧 | 43 | 2,606.408 | 2,542.106 | 0 | 19.240 | 45.062 | 0 |
+
+采集器在调度器成功选择其他槽位、开始和结束等待、主动让出以及 Present 边界计时。每个间隔与同一次回放的微秒计时核对，允许误差小于 1 µs。Main 占用包括 Wasm 执行、宿主调用、探针工作及操作系统抢占等墙钟时间。它不包含上表两类显式等待。在此样本中，每个间隔仅 Main 就超过 16.67 ms。仅把已有的 FaceGen 和 IOManager 放入额外 Worker 没有可重叠的工作。其他区域和加载阶段需分别测量。另见[纹理转换工作量](texture-workers.md)。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+work=$(mktemp -d)
+NODE_OPTIONS=--import=./tools/perf/walk_threads.mjs \
+REOBLIVION_WALK_THREADS="$work/time.json" \
+.venv/bin/python -m tools.perf.walk_blocks --time-build build/fps-wide/candidate \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --output "$work/walk.json" &&
+node tools/perf/walk_threads.mjs "$work/time.json" "$work/walk.json"
+```

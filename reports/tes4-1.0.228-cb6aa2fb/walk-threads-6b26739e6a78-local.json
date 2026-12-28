@@ -1,0 +1,479 @@
+{
+  "mode": "Node simulated display, ms between Presents, one guest CPU",
+  "wasm": "6b26739e6a78e9bda6b7ba5a9c44dccd13aaf67f2b64afdc03a2d3091c461e67",
+  "names": {
+    "1": "Main",
+    "2": "FaceGen",
+    "3": "IOManager"
+  },
+  "movement": {
+    "down": 255,
+    "up": 279,
+    "polls": 24,
+    "end": 299,
+    "forward": 164.576,
+    "drift": 9.347,
+    "positions": [
+      [
+        47073.25,
+        82958.094,
+        294.29
+      ],
+      [
+        47190.941,
+        83073.148,
+        233.533
+      ],
+      [
+        47198.016,
+        83079.258,
+        231.458
+      ]
+    ]
+  },
+  "walk": {
+    "intervals": 44,
+    "elapsed": 3116.291,
+    "main": 3008.128,
+    "guest": 0,
+    "wait": 46.965,
+    "parked": 61.198,
+    "switches": 0,
+    "waits": 119,
+    "yields": 1423,
+    "switchedIntervals": 0,
+    "mainOverBudget": 44
+  },
+  "afterFirst": {
+    "intervals": 43,
+    "elapsed": 2606.408,
+    "main": 2542.106,
+    "guest": 0,
+    "wait": 19.24,
+    "parked": 45.062,
+    "switches": 0,
+    "waits": 110,
+    "yields": 1252,
+    "switchedIntervals": 0,
+    "mainOverBudget": 43
+  },
+  "frames": [
+    {
+      "switches": 0,
+      "io": 9,
+      "yield": 171,
+      "ms": {
+        "1": 466.022,
+        "yield": 16.136,
+        "io": 27.725
+      }
+    },
+    {
+      "switches": 0,
+      "io": 4,
+      "yield": 31,
+      "ms": {
+        "1": 70.13,
+        "yield": 1.057,
+        "io": 0.877
+      }
+    },
+    {
+      "switches": 0,
+      "io": 12,
+      "yield": 29,
+      "ms": {
+        "1": 71.248,
+        "yield": 1.327,
+        "io": 1.887
+      }
+    },
+    {
+      "switches": 0,
+      "io": 6,
+      "yield": 30,
+      "ms": {
+        "1": 75.597,
+        "yield": 1.149,
+        "io": 0.992
+      }
+    },
+    {
+      "switches": 0,
+      "io": 4,
+      "yield": 31,
+      "ms": {
+        "1": 67.228,
+        "yield": 1.563,
+        "io": 0.415
+      }
+    },
+    {
+      "switches": 0,
+      "io": 8,
+      "yield": 29,
+      "ms": {
+        "1": 69.087,
+        "yield": 1.328,
+        "io": 1.682
+      }
+    },
+    {
+      "switches": 0,
+      "io": 8,
+      "yield": 31,
+      "ms": {
+        "1": 76.591,
+        "yield": 1.162,
+        "io": 1.157
+      }
+    },
+    {
+      "switches": 0,
+      "io": 8,
+      "yield": 29,
+      "ms": {
+        "1": 67.678,
+        "yield": 1.317,
+        "io": 1.178
+      }
+    },
+    {
+      "switches": 0,
+      "io": 6,
+      "yield": 31,
+      "ms": {
+        "1": 67.099,
+        "yield": 1.054,
+        "io": 0.859
+      }
+    },
+    {
+      "switches": 0,
+      "io": 8,
+      "yield": 29,
+      "ms": {
+        "1": 62.639,
+        "yield": 1.218,
+        "io": 0.973
+      }
+    },
+    {
+      "switches": 0,
+      "io": 4,
+      "yield": 29,
+      "ms": {
+        "1": 61.685,
+        "yield": 0.863,
+        "io": 0.405
+      }
+    },
+    {
+      "switches": 0,
+      "io": 6,
+      "yield": 30,
+      "ms": {
+        "1": 65.23,
+        "yield": 1.151,
+        "io": 1.118
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 30,
+      "ms": {
+        "1": 65.581,
+        "yield": 0.997
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 61.146,
+        "yield": 0.958
+      }
+    },
+    {
+      "switches": 0,
+      "io": 4,
+      "yield": 29,
+      "ms": {
+        "1": 71.802,
+        "yield": 1.129,
+        "io": 0.808
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 66.399,
+        "yield": 1.024
+      }
+    },
+    {
+      "switches": 0,
+      "io": 2,
+      "yield": 30,
+      "ms": {
+        "1": 59.034,
+        "yield": 1.138,
+        "io": 0.427
+      }
+    },
+    {
+      "switches": 0,
+      "io": 4,
+      "yield": 28,
+      "ms": {
+        "1": 56.832,
+        "io": 0.944,
+        "yield": 0.824
+      }
+    },
+    {
+      "switches": 0,
+      "io": 4,
+      "yield": 30,
+      "ms": {
+        "1": 56.137,
+        "yield": 1.103,
+        "io": 0.947
+      }
+    },
+    {
+      "switches": 0,
+      "io": 2,
+      "yield": 30,
+      "ms": {
+        "1": 61.78,
+        "io": 0.287,
+        "yield": 1.06
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 54.446,
+        "yield": 1.094
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 53.453,
+        "yield": 0.835
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 52.722,
+        "yield": 1.029
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 54.503,
+        "yield": 0.874
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 55.04,
+        "yield": 1.17
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 28,
+      "ms": {
+        "1": 50.973,
+        "yield": 0.793
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 30,
+      "ms": {
+        "1": 54.924,
+        "yield": 1.195
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 28,
+      "ms": {
+        "1": 68.192,
+        "yield": 0.979
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 53.542,
+        "yield": 0.862
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 28,
+      "ms": {
+        "1": 49.815,
+        "yield": 1.026
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 51.895,
+        "yield": 0.868
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 28,
+      "ms": {
+        "1": 48.572,
+        "yield": 0.975
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 56.961,
+        "yield": 0.942
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 53.368,
+        "yield": 1.097
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 54.311,
+        "yield": 0.969
+      }
+    },
+    {
+      "switches": 0,
+      "io": 6,
+      "yield": 28,
+      "ms": {
+        "1": 56.276,
+        "io": 1.541,
+        "yield": 1.184
+      }
+    },
+    {
+      "switches": 0,
+      "io": 8,
+      "yield": 28,
+      "ms": {
+        "1": 67.33,
+        "io": 1.582,
+        "yield": 1.049
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 51.779,
+        "yield": 1.311
+      }
+    },
+    {
+      "switches": 0,
+      "io": 4,
+      "yield": 28,
+      "ms": {
+        "1": 51.469,
+        "io": 0.623,
+        "yield": 0.825
+      }
+    },
+    {
+      "switches": 0,
+      "io": 2,
+      "yield": 29,
+      "ms": {
+        "1": 51.271,
+        "yield": 1.069,
+        "io": 0.537
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 49.95,
+        "yield": 0.816
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 28,
+      "ms": {
+        "1": 48.656,
+        "yield": 0.791
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 29,
+      "ms": {
+        "1": 51.707,
+        "yield": 1.131
+      }
+    },
+    {
+      "switches": 0,
+      "io": 0,
+      "yield": 28,
+      "ms": {
+        "1": 48.025,
+        "yield": 0.755
+      }
+    }
+  ]
+}
