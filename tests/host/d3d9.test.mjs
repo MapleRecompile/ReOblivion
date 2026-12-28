@@ -1611,6 +1611,15 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(69,4,8,0),0);
   assert.equal(dev(39,depthSurface),0);
   call(depthSurface,2,[]);
+  for (const key of [7,28,152,175,194,195,206]) {
+    const previous=actual;
+    assert.equal(dev(57,key,key===7?2:0x80000000),0);
+    assert.match(draw().pending,/programmable render state/);
+    assert.equal(actual,previous);
+    assert.equal(dev(57,key,0),0);
+    assert.equal(draw(),0);
+    assert.notEqual(actual,previous);
+  }
   for (const [key,val] of [[52,1],[53,1],[54,1],[55,3],[56,3],[57,0xa5],[58,0xffffffff],[59,0x0f]])
     assert.equal(dev(57,key,val),0);
   assert.equal(draw(),0);

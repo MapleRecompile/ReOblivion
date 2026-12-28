@@ -46,12 +46,15 @@ Node v25.6.0，每进程交替执行两个版本，先让两侧经历全部五�
 
 小型回放的 `--updates` 选项将四种调用的总数按 30,377 次绘制缩放到 177,817、77,934、39,702 和 38,956，均匀插入同一室外顺序。VS 每 25 次使用 19 个单寄存器写入、1 个三寄存器写入和 5 个四寄存器写入，PS 使用单寄存器，近似[短写入分布](host-performance.md#短矩阵常量上传)。使用含 NaN 负载的非对齐数据，检查写后读回的原始字节。六个槽轮流重新绑定已有七层二维纹理，放大过滤在点和线性间切换，每轮检查采样器写入数。排序、地址和绑定内容为合成数据。对照组也会执行绘制、设置像素着色器和读取纹理。
 
-复现时沿用上节的 `$candidate` 作为基线，工作树使用本节修改后的版本。
+复现时沿用上节的 `$candidate` 作为基线，比较版本固定在 1a5ba6a。
 
 ```sh
+dispatch=$(mktemp -d)
+git archive 1a5ba6a web | tar -x -C "$dispatch"
+cp -R "$candidate/third_party" "$dispatch/"
 for i in 1 2 3 4; do
-  node tools/perf/draw_device.mjs "$candidate" . --updates
-  node tools/perf/draw_device.mjs "$candidate" . --updates --reverse
+  node tools/perf/draw_device.mjs "$candidate" "$dispatch" --updates
+  node tools/perf/draw_device.mjs "$candidate" "$dispatch" --updates --reverse
 done
 node --test tests/host/d3d{9,_state,_shader,x}.test.mjs tests/host/com{,_frames}.test.mjs tests/host/program_cache.test.mjs
 ```
@@ -66,3 +69,26 @@ node --test tests/host/d3d{9,_state,_shader,x}.test.mjs tests/host/com{,_frames}
 | 两组均启用 | 35.989 | 34.806 | −3.8% | −4.0% | 8/8 |
 
 混合组每 44 个间隔节省约 1.18 ms 线程 CPU 时间，粗略折算约 0.027 ms/间隔。107 项定向测试通过，包含调用栈末字节重叠、设备恢复后读回原始值和边界非法的采样器。未计入 GPU 执行和完整游戏帧。
+
+## 可编程绘制直接检查渲染状态
+
+[索引绘制](../web/host/d3d_draw.mjs)已用 `Uint32Array` 保存当前渲染状态。直接检查深度模式与六个不支持的开关，可以省去每次可编程绘制中的数组字面量、`includes` 和 `some` 回调。仍按原顺序检查附件和模板状态。测试逐项打开不支持的开关，用高位非零的 DWORD 验证拒绝提交，再清除并立即重新提交。连同 `tests/host/programmable.test.mjs`，共 118 项定向测试通过。
+
+沿用第一节回放与统计，以第二节的 `$dispatch` 对照当前工作树。
+
+```sh
+for i in 1 2 3 4; do
+  node tools/perf/draw_device.mjs "$dispatch" .
+  node tools/perf/draw_device.mjs "$dispatch" . --reverse
+done
+```
+
+| 采样条件 | 旧 ms | 新 ms | CPU 变化 | 墙钟变化 | CPU 下降进程数 |
+|---|---:|---:|---:|---:|---:|
+| 全空绑定 | 6.982 | 6.660 | −4.0% | −4.1% | 8/8 |
+| 单层二维 | 8.927 | 8.589 | −3.5% | −3.5% | 8/8 |
+| 七层二维 | 8.988 | 8.604 | −4.3% | −4.8% | 8/8 |
+| 七层二维，计时前逐层锁定并解锁 | 8.947 | 8.585 | −3.4% | −3.1% | 8/8 |
+| 第一槽为七层立方体，其余为七层二维 | 8.919 | 8.594 | −3.6% | −3.6% | 8/8 |
+
+这部分在合成负载下每 44 个间隔节省约 0.32–0.38 ms 线程 CPU 时间，约合 0.007–0.009 ms/间隔。各节的负载有重叠，百分比不能相加。

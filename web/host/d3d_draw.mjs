@@ -56,8 +56,8 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
       stencil={fail:render[53],depthFail:render[54],pass:render[55],compare:render[56],
         reference:render[57]&255,readMask:render[58]&255,writeMask:render[59]&255};
     }
-    if (![0,1].includes(zEnable) || render[8]!==3 || render[9]!==2 || !(render[23]>=1 && render[23]<=8) ||
-        [28,152,175,194,195,206].some(k=>render[k]))
+    if ((zEnable!==0 && zEnable!==1) || render[8]!==3 || render[9]!==2 || !(render[23]>=1 && render[23]<=8) ||
+        render[28] || render[152] || render[175] || render[194] || render[195] || render[206])
       return unsupported('programmable render state');
     const images=[];
     let lodBias=false,cubeMask=0;
