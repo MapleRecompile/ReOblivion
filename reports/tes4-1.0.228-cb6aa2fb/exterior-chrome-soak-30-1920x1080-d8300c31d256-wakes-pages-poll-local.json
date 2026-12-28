@@ -1,0 +1,1722 @@
+{
+  "exit": {
+    "mode": "Chrome WebGPU, private ESS, muted real-time Web Audio, local image, 1.0.228",
+    "wasmSha256": "d8300c31d25649b5425a759a1aaa6086d89ab307fa9ce464c9de91ad1e7a110e",
+    "sourceWasm": "01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b",
+    "review": {
+      "gate": {
+        "id": "0x0004BED7",
+        "down": 102,
+        "range": 135.72
+      },
+      "callback": 5204496,
+      "opened": 103,
+      "click": 125,
+      "button": 7,
+      "closed": 157
+    },
+    "changes": [
+      {
+        "n": 157,
+        "position": [
+          3736.308,
+          2045.258,
+          6891.11
+        ],
+        "state": {
+          "cell": 160498,
+          "mq": 84,
+          "stage88": false,
+          "loading": false,
+          "hud": true,
+          "amulet": 1
+        }
+      },
+      {
+        "n": 159,
+        "position": [
+          47073.23,
+          82958.086,
+          301.77
+        ],
+        "state": {
+          "cell": 24125,
+          "mq": 88,
+          "stage88": true,
+          "loading": true,
+          "hud": true,
+          "amulet": 1
+        }
+      },
+      {
+        "n": 263,
+        "position": [
+          47073.25,
+          82958.094,
+          294.203
+        ],
+        "state": {
+          "cell": 24125,
+          "mq": 88,
+          "stage88": true,
+          "loading": false,
+          "hud": true,
+          "amulet": 1
+        }
+      }
+    ],
+    "arrived": 159,
+    "loading": 159,
+    "exteriorHUD": 263,
+    "movement": {
+      "down": 282,
+      "up": 306,
+      "polls": 24,
+      "end": 326,
+      "forward": 112.27,
+      "drift": 12.104,
+      "positions": [
+        [
+          47073.25,
+          82958.094,
+          294.274
+        ],
+        [
+          47153.172,
+          83036.945,
+          250.773
+        ],
+        [
+          47162.129,
+          83045.086,
+          248.023
+        ]
+      ]
+    },
+    "quickBytes": 723745,
+    "timing": {
+      "intervals": 44,
+      "meanMs": 46.952,
+      "fps": 21.3,
+      "within60": 0
+    },
+    "before": [
+      4,
+      13
+    ],
+    "after": [
+      5,
+      13
+    ],
+    "origin": 120,
+    "entry": 4581888,
+    "menus": [
+      1004,
+      1003,
+      1022,
+      1002,
+      1046,
+      1023
+    ],
+    "firstScene": 274,
+    "digests": {
+      "autosave.ess": "3db4a9ca77ec6a527ef0a17e8175483fdecb9a0f9bce26cacca22eb8f27e3331",
+      "autosave.bak": "91f29dc4fc2e8b27b32a93c91e044ccccf220c08f8aa7ca7a4013a0c98df77db",
+      "quicksave.ess": "aa12719fe5a091e0c91cfb4cd7d8b4791ecad2678bef6d93a91e250462f01823",
+      "quicksave.bak": "fb57031808770fcef3a4e31e13ebc3a5655338b872dc460fa3128e3b09e77c84"
+    },
+    "sizes": {
+      "autosave.ess": 699796,
+      "autosave.bak": 721872,
+      "quicksave.ess": 723745,
+      "quicksave.bak": 722724
+    },
+    "frames": 446,
+    "phases": {
+      "loading": {
+        "first": 125,
+        "last": 263,
+        "ms": 29081,
+        "waitMs": 2512,
+        "bytes": 119865344
+      },
+      "scene": {
+        "first": 263,
+        "last": 274,
+        "ms": 925,
+        "waitMs": 265,
+        "bytes": 1638400
+      },
+      "settle": {
+        "first": 274,
+        "last": 282,
+        "ms": 387,
+        "waitMs": 3,
+        "bytes": 0
+      },
+      "walk": {
+        "first": 282,
+        "last": 326,
+        "ms": 2066,
+        "waitMs": 37,
+        "bytes": 1572864
+      }
+    },
+    "walkPrograms": [
+      854,
+      852,
+      852,
+      848,
+      848,
+      848,
+      848,
+      845,
+      844,
+      843,
+      841,
+      841,
+      837,
+      838,
+      836,
+      836,
+      839,
+      837,
+      836,
+      835,
+      835,
+      831,
+      832,
+      832,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830,
+      830
+    ],
+    "images": [
+      {
+        "presents": 244,
+        "draws": 309,
+        "programs": 26,
+        "frame": 1,
+        "returnPC": 7152369,
+        "checked": 2073600,
+        "visible": 2073599,
+        "colorBins": 77,
+        "largestBin": 417886,
+        "changed": null
+      },
+      {
+        "presents": 463,
+        "draws": 25,
+        "programs": 72,
+        "frame": 220,
+        "returnPC": 7152369,
+        "checked": 2073600,
+        "visible": 2070326,
+        "colorBins": 633,
+        "largestBin": 762359,
+        "changed": 2073600
+      },
+      {
+        "presents": 645,
+        "draws": 39,
+        "programs": 854,
+        "frame": 402,
+        "returnPC": 7152369,
+        "checked": 2073600,
+        "visible": 2071625,
+        "colorBins": 772,
+        "largestBin": 218807,
+        "changed": 2060361
+      },
+      {
+        "presents": 669,
+        "draws": 38,
+        "programs": 832,
+        "frame": 426,
+        "returnPC": 7152369,
+        "checked": 2073600,
+        "visible": 2071627,
+        "colorBins": 786,
+        "largestBin": 228984,
+        "changed": 2024540
+      },
+      {
+        "presents": 689,
+        "draws": 38,
+        "programs": 830,
+        "frame": 446,
+        "returnPC": 7152369,
+        "checked": 2073600,
+        "visible": 2071625,
+        "colorBins": 780,
+        "largestBin": 227246,
+        "changed": 1857587
+      }
+    ],
+    "intervals": [
+      50600,
+      53500,
+      69300,
+      68400,
+      47900,
+      48500,
+      57800,
+      45800,
+      49700,
+      47300,
+      48600,
+      45500,
+      50800,
+      49300,
+      43100,
+      43800,
+      43200,
+      45100,
+      42900,
+      42800,
+      42000,
+      45800,
+      57500,
+      43600,
+      83200,
+      40400,
+      46200,
+      43200,
+      40500,
+      43000,
+      38800,
+      39700,
+      41200,
+      39100,
+      39900,
+      51100,
+      41700,
+      41300,
+      41100,
+      44100,
+      41700,
+      44400,
+      41800,
+      40700
+    ],
+    "plays": [
+      {
+        "n": 0,
+        "frames": 33152,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 89856,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 119906,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 89856,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 88589,
+        "channels": 2,
+        "rate": 11025,
+        "loop": true
+      },
+      {
+        "n": 0,
+        "frames": 196504,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 102,
+        "frames": 119906,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 103,
+        "frames": 196504,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 128,
+        "frames": 89856,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 157,
+        "frames": 236376,
+        "channels": 1,
+        "rate": 22050,
+        "loop": true
+      },
+      {
+        "n": 157,
+        "frames": 184576,
+        "channels": 1,
+        "rate": 22050,
+        "loop": true
+      },
+      {
+        "n": 157,
+        "frames": 168704,
+        "channels": 1,
+        "rate": 22050,
+        "loop": true
+      },
+      {
+        "n": 157,
+        "frames": 83091,
+        "channels": 1,
+        "rate": 16000,
+        "loop": true
+      },
+      {
+        "n": 158,
+        "frames": 79564,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 239,
+        "frames": 72721,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 262,
+        "frames": 205612,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 264,
+        "frames": 80042,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      },
+      {
+        "n": 264,
+        "frames": 231325,
+        "channels": 2,
+        "rate": 22050,
+        "loop": true
+      },
+      {
+        "n": 271,
+        "frames": 205612,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 288,
+        "frames": 41956,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 299,
+        "frames": 41956,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 304,
+        "frames": 118232,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      }
+    ],
+    "assets": {
+      "received": 256459329,
+      "hits": 8689,
+      "pages": 2048
+    },
+    "fallback": false,
+    "music": {
+      "opened": 4,
+      "runs": 4,
+      "closed": 3,
+      "packets": 32,
+      "decoded": 3851136,
+      "nonzero": 7701104,
+      "peak": 0.9873374104499817,
+      "underruns": 0,
+      "maxReadMs": 76,
+      "minLeadMs": 2689
+    },
+    "clock": {
+      "state": "running",
+      "rate": 44100,
+      "seconds": 84.59609977324263
+    },
+    "browser": "HeadlessChrome/159.0.0.0",
+    "resolution": "1920x1080"
+  },
+  "reload": {
+    "mode": "Chrome restart, Continue without seeding, 1.0.228",
+    "wasmSha256": "d8300c31d25649b5425a759a1aaa6086d89ab307fa9ce464c9de91ad1e7a110e",
+    "autoBytes": 699796,
+    "notice": {
+      "opened": 113,
+      "active": 124708,
+      "stage": 20,
+      "clicks": [
+        [
+          133,
+          960,
+          734
+        ]
+      ],
+      "click": 133,
+      "closed": 143
+    },
+    "cell": 24125,
+    "stage": 100,
+    "amulet": 1,
+    "distance": 0.289,
+    "timing": {
+      "intervals": 44,
+      "meanMs": 42.782,
+      "fps": 23.37,
+      "within60": 0
+    },
+    "movement": {
+      "down": 109,
+      "up": 133,
+      "polls": 24,
+      "end": 153,
+      "forward": 95.871,
+      "drift": 12.507,
+      "positions": [
+        [
+          47073.246,
+          82958.094,
+          294.563
+        ],
+        [
+          47141.031,
+          83025.891,
+          261.28
+        ],
+        [
+          47150.41,
+          83034.164,
+          253.877
+        ]
+      ]
+    },
+    "before": [
+      5,
+      13
+    ],
+    "after": [
+      5,
+      13
+    ],
+    "origin": 143,
+    "entry": 4581888,
+    "menus": [
+      1004,
+      1002,
+      1003,
+      1046,
+      1023,
+      1022
+    ],
+    "firstScene": 101,
+    "soak": [
+      {
+        "mode": "poll",
+        "frame": 0,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47150.41015625,
+          83034.1640625,
+          253.8769989013672
+        ],
+        "yaw": 0.7853981852531433,
+        "elapsedMs": 0,
+        "heap": 18088080,
+        "reserved": 723423232,
+        "files": 9,
+        "objects": 2835,
+        "buffers": 1299,
+        "bufferBytes": 23705188,
+        "shaders": 531,
+        "textures": 891,
+        "cpuBytes": 281257936,
+        "gpu": {
+          "images": 318471888,
+          "depth": 0,
+          "buffers": 23705188,
+          "total": 342177076
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 206016,
+        "received": 228868673,
+        "processes": 8,
+        "rssKiB": 1602384
+      },
+      {
+        "mode": "poll",
+        "frame": 819,
+        "cell": 24125,
+        "stage": 100,
+        "position": [
+          47150.62109375,
+          83034.2421875,
+          254.53575134277344
+        ],
+        "yaw": 0.945398211479187,
+        "elapsedMs": 30062,
+        "heap": 18088176,
+        "reserved": 723193856,
+        "files": 9,
+        "objects": 2841,
+        "buffers": 1301,
+        "bufferBytes": 23705280,
+        "shaders": 531,
+        "textures": 892,
+        "cpuBytes": 281257936,
+        "gpu": {
+          "images": 318734032,
+          "depth": 0,
+          "buffers": 23705280,
+          "total": 342439312
+        },
+        "threads": 3,
+        "threadHandles": 3,
+        "switches": 206598,
+        "received": 234635841,
+        "timing": {
+          "fps": 27.243696360854234,
+          "worst10sFps": 26.9,
+          "low1Fps": 12.489592007280963,
+          "p99Ms": 64.19999998807907,
+          "p95Ms": 43.599999994039536,
+          "longestMs": 108.2000000178814,
+          "maxConsecutiveMissedRefreshes": 5,
+          "overMs": {
+            "25": 819,
+            "50": 17,
+            "100": 2,
+            "16.67": 819,
+            "33.3": 806
+          },
+          "intervals": 819,
+          "ms": 30062
+        },
+        "images": [
+          {
+            "programs": 835,
+            "frame": 818,
+            "returnPC": 7152369,
+            "checked": 2073600,
+            "visible": 2073106,
+            "colorBins": 766,
+            "largestBin": 218217,
+            "changed": null
+          },
+          {
+            "programs": 835,
+            "frame": 819,
+            "returnPC": 7152369,
+            "checked": 2073600,
+            "visible": 2073106,
+            "colorBins": 760,
+            "largestBin": 218513,
+            "changed": 649175
+          }
+        ],
+        "demand": {
+          "received": 5767168,
+          "rows": [
+            [
+              1,
+              69500,
+              0,
+              200,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              6,
+              44800,
+              8400,
+              0,
+              393216,
+              0,
+              0,
+              0
+            ],
+            [
+              18,
+              39800,
+              3300,
+              100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              29,
+              38601,
+              0,
+              2100,
+              0,
+              0,
+              65536,
+              0
+            ],
+            [
+              47,
+              49100,
+              9400,
+              100,
+              524288,
+              0,
+              0,
+              0
+            ],
+            [
+              71,
+              55801,
+              0,
+              1100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              74,
+              67901,
+              31000,
+              300,
+              327680,
+              0,
+              0,
+              0
+            ],
+            [
+              97,
+              64200,
+              0,
+              400,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              98,
+              52700,
+              0,
+              500,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              101,
+              43300,
+              0,
+              4400,
+              0,
+              0,
+              65536,
+              0
+            ],
+            [
+              122,
+              35401,
+              100,
+              100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              123,
+              36200,
+              100,
+              100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              178,
+              43700,
+              0,
+              8800,
+              0,
+              0,
+              65536,
+              0
+            ],
+            [
+              188,
+              34600,
+              100,
+              200,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              190,
+              41400,
+              5300,
+              0,
+              327680,
+              0,
+              0,
+              0
+            ],
+            [
+              218,
+              47500,
+              8900,
+              200,
+              196608,
+              0,
+              0,
+              0
+            ],
+            [
+              219,
+              38500,
+              3300,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              234,
+              35801,
+              100,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              252,
+              47200,
+              0,
+              6800,
+              0,
+              0,
+              65536,
+              0
+            ],
+            [
+              273,
+              49200,
+              7600,
+              0,
+              262144,
+              0,
+              0,
+              0
+            ],
+            [
+              277,
+              37400,
+              100,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              287,
+              48301,
+              8800,
+              100,
+              393216,
+              0,
+              0,
+              0
+            ],
+            [
+              324,
+              41901,
+              0,
+              7300,
+              0,
+              0,
+              65536,
+              0
+            ],
+            [
+              325,
+              54300,
+              0,
+              100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              349,
+              39901,
+              4200,
+              200,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              359,
+              45300,
+              8500,
+              100,
+              327680,
+              0,
+              0,
+              0
+            ],
+            [
+              368,
+              38700,
+              4300,
+              0,
+              196608,
+              0,
+              0,
+              0
+            ],
+            [
+              389,
+              61801,
+              25000,
+              0,
+              262144,
+              0,
+              0,
+              0
+            ],
+            [
+              401,
+              47000,
+              0,
+              12400,
+              0,
+              0,
+              65536,
+              0
+            ],
+            [
+              404,
+              37601,
+              3700,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              418,
+              35100,
+              200,
+              200,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              478,
+              53200,
+              14200,
+              700,
+              458752,
+              0,
+              65536,
+              0
+            ],
+            [
+              492,
+              41300,
+              4700,
+              100,
+              196608,
+              0,
+              0,
+              0
+            ],
+            [
+              498,
+              34500,
+              100,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              508,
+              80301,
+              0,
+              200,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              527,
+              36301,
+              100,
+              100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              553,
+              45600,
+              0,
+              6900,
+              0,
+              0,
+              65536,
+              0
+            ],
+            [
+              593,
+              46900,
+              9800,
+              100,
+              524288,
+              0,
+              0,
+              0
+            ],
+            [
+              608,
+              39000,
+              3400,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              609,
+              37901,
+              3700,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              631,
+              38901,
+              0,
+              3400,
+              0,
+              0,
+              65536,
+              0
+            ],
+            [
+              669,
+              66400,
+              21000,
+              100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              707,
+              41401,
+              0,
+              5500,
+              0,
+              0,
+              65536,
+              0
+            ],
+            [
+              738,
+              49000,
+              10800,
+              100,
+              458752,
+              0,
+              0,
+              0
+            ],
+            [
+              741,
+              37700,
+              100,
+              100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              745,
+              59000,
+              0,
+              100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              748,
+              41100,
+              3300,
+              300,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              773,
+              61301,
+              0,
+              100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              774,
+              89400,
+              0,
+              600,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              775,
+              74500,
+              0,
+              200,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              778,
+              42401,
+              0,
+              4900,
+              0,
+              0,
+              65536,
+              0
+            ],
+            [
+              806,
+              50100,
+              0,
+              200,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              807,
+              108201,
+              0,
+              3100,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              808,
+              100200,
+              0,
+              500,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              814,
+              44500,
+              8800,
+              200,
+              196608,
+              0,
+              0,
+              0
+            ]
+          ],
+          "wakes": {
+            "sites": [
+              {
+                "index": 0,
+                "thread": 1,
+                "symbol": "kernel32.dll!ReadFile",
+                "site": 9893186,
+                "reason": "io",
+                "count": 179,
+                "totalUs": 161500,
+                "maxUs": 28700,
+                "frame": 74
+              },
+              {
+                "index": 1,
+                "thread": 3,
+                "symbol": "kernel32.dll!ReadFile",
+                "site": 9893186,
+                "reason": "io",
+                "count": 1,
+                "totalUs": 0,
+                "maxUs": 0,
+                "frame": 16
+              },
+              {
+                "index": 2,
+                "thread": 1,
+                "symbol": "kernel32.dll!Sleep",
+                "site": 4790840,
+                "reason": "wait",
+                "count": 8,
+                "totalUs": 29900,
+                "maxUs": 5000,
+                "frame": 218
+              },
+              {
+                "index": 3,
+                "thread": 1,
+                "symbol": "@com!IDirect3DDevice9#82.DrawIndexedPrimitive",
+                "site": 7126791,
+                "reason": "io",
+                "count": 4,
+                "totalUs": 20100,
+                "maxUs": 14200,
+                "frame": 669
+              },
+              {
+                "index": 4,
+                "thread": 1,
+                "symbol": "@com!IDirect3DDevice9#26.CreateVertexBuffer",
+                "site": 7220581,
+                "reason": "io",
+                "count": 1,
+                "totalUs": 200,
+                "maxUs": 200,
+                "frame": 669
+              },
+              {
+                "index": 5,
+                "thread": 1,
+                "symbol": "@com!IDirect3DDevice9#27.CreateIndexBuffer",
+                "site": 7196498,
+                "reason": "io",
+                "count": 1,
+                "totalUs": 100,
+                "maxUs": 100,
+                "frame": 669
+              },
+              {
+                "index": 6,
+                "thread": 1,
+                "symbol": "@com!IDirect3DDevice9#23.CreateTexture",
+                "site": 7102803,
+                "reason": "io",
+                "count": 1,
+                "totalUs": 600,
+                "maxUs": 600,
+                "frame": 669
+              }
+            ],
+            "slow": [
+              [
+                74,
+                0,
+                28700
+              ],
+              [
+                389,
+                0,
+                9600
+              ],
+              [
+                389,
+                0,
+                15400
+              ],
+              [
+                478,
+                0,
+                11000
+              ],
+              [
+                669,
+                3,
+                14200
+              ]
+            ]
+          }
+        },
+        "waitMs": 212.39999985694885,
+        "io": 197,
+        "waits": 22,
+        "yieldMs": 145.8000001013279,
+        "processes": 8,
+        "rssKiB": 825904
+      }
+    ],
+    "digests": {
+      "autosave.ess": "3db4a9ca77ec6a527ef0a17e8175483fdecb9a0f9bce26cacca22eb8f27e3331",
+      "autosave.bak": "91f29dc4fc2e8b27b32a93c91e044ccccf220c08f8aa7ca7a4013a0c98df77db",
+      "quicksave.ess": "aa12719fe5a091e0c91cfb4cd7d8b4791ecad2678bef6d93a91e250462f01823",
+      "quicksave.bak": "fb57031808770fcef3a4e31e13ebc3a5655338b872dc460fa3128e3b09e77c84"
+    },
+    "sizes": {
+      "autosave.ess": 699796,
+      "autosave.bak": 721872,
+      "quicksave.ess": 723745,
+      "quicksave.bak": 722724
+    },
+    "frames": 296,
+    "phases": {
+      "restored": {
+        "first": 0,
+        "last": 101,
+        "ms": 4113,
+        "waitMs": 65,
+        "bytes": 2162688
+      },
+      "settle": {
+        "first": 101,
+        "last": 109,
+        "ms": 323,
+        "waitMs": 0,
+        "bytes": 0
+      },
+      "walk": {
+        "first": 109,
+        "last": 153,
+        "ms": 1882,
+        "waitMs": 30,
+        "bytes": 917504
+      }
+    },
+    "walkPrograms": [
+      851,
+      849,
+      849,
+      848,
+      848,
+      848,
+      848,
+      848,
+      848,
+      847,
+      844,
+      843,
+      843,
+      841,
+      841,
+      837,
+      838,
+      836,
+      836,
+      839,
+      837,
+      837,
+      838,
+      836,
+      832,
+      833,
+      833,
+      833,
+      833,
+      833,
+      833,
+      833,
+      838,
+      838,
+      838,
+      838,
+      838,
+      837,
+      833,
+      833,
+      833,
+      833,
+      833,
+      833
+    ],
+    "images": [
+      {
+        "presents": 331,
+        "draws": 38,
+        "programs": 851,
+        "frame": 86,
+        "returnPC": 7152369,
+        "checked": 2073600,
+        "visible": 2073098,
+        "colorBins": 774,
+        "largestBin": 223592,
+        "changed": null
+      },
+      {
+        "presents": 488,
+        "draws": 37,
+        "programs": 851,
+        "frame": 243,
+        "returnPC": 7152369,
+        "checked": 2073600,
+        "visible": 2073098,
+        "colorBins": 775,
+        "largestBin": 229323,
+        "changed": 1696304
+      },
+      {
+        "presents": 497,
+        "draws": 37,
+        "programs": 851,
+        "frame": 252,
+        "returnPC": 7152369,
+        "checked": 2073600,
+        "visible": 2073098,
+        "colorBins": 782,
+        "largestBin": 231307,
+        "changed": 1280438
+      },
+      {
+        "presents": 521,
+        "draws": 36,
+        "programs": 836,
+        "frame": 276,
+        "returnPC": 7152369,
+        "checked": 2073600,
+        "visible": 2073098,
+        "colorBins": 771,
+        "largestBin": 242554,
+        "changed": 2015752
+      },
+      {
+        "presents": 541,
+        "draws": 36,
+        "programs": 833,
+        "frame": 296,
+        "returnPC": 7152369,
+        "checked": 2073600,
+        "visible": 2073098,
+        "colorBins": 777,
+        "largestBin": 244383,
+        "changed": 1928866
+      }
+    ],
+    "intervals": [
+      43000,
+      42400,
+      41800,
+      37900,
+      40800,
+      40400,
+      40300,
+      41200,
+      49000,
+      40900,
+      47300,
+      40200,
+      43300,
+      46400,
+      44900,
+      40000,
+      43700,
+      40300,
+      41000,
+      39100,
+      43700,
+      44500,
+      47500,
+      48000,
+      74100,
+      45000,
+      41300,
+      41200,
+      39600,
+      41000,
+      42000,
+      39800,
+      41700,
+      37400,
+      38600,
+      40700,
+      38200,
+      40300,
+      40300,
+      39600,
+      38300,
+      39400,
+      57500,
+      38800
+    ],
+    "plays": [
+      {
+        "n": 0,
+        "frames": 33152,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 89856,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 119906,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 89856,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 205612,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 0,
+        "frames": 136612,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 60287,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 231325,
+        "channels": 2,
+        "rate": 22050,
+        "loop": true
+      },
+      {
+        "n": 0,
+        "frames": 119263,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 132720,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 205612,
+        "channels": 1,
+        "rate": 44100,
+        "loop": true
+      },
+      {
+        "n": 0,
+        "frames": 40000,
+        "channels": 2,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 0,
+        "frames": 83091,
+        "channels": 1,
+        "rate": 16000,
+        "loop": true
+      },
+      {
+        "n": 0,
+        "frames": 100095,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 13,
+        "frames": 75550,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      },
+      {
+        "n": 25,
+        "frames": 196848,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 38,
+        "frames": 124352,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      },
+      {
+        "n": 64,
+        "frames": 59105,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 77,
+        "frames": 90879,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 117,
+        "frames": 41956,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 129,
+        "frames": 43866,
+        "channels": 1,
+        "rate": 44100,
+        "loop": false
+      },
+      {
+        "n": 151,
+        "frames": 132904,
+        "channels": 2,
+        "rate": 22050,
+        "loop": false
+      }
+    ],
+    "assets": {
+      "received": 234635841,
+      "hits": 8184,
+      "pages": 2048
+    },
+    "fallback": false,
+    "music": {
+      "opened": 2,
+      "runs": 2,
+      "closed": 1,
+      "packets": 51,
+      "decoded": 6140160,
+      "nonzero": 12280312,
+      "peak": 0.9970054626464844,
+      "underruns": 0,
+      "maxReadMs": 43,
+      "minLeadMs": 2687
+    },
+    "clock": {
+      "state": "running",
+      "rate": 44100,
+      "seconds": 151.36507936507937
+    },
+    "browser": "HeadlessChrome/159.0.0.0",
+    "resolution": "1920x1080"
+  }
+}
