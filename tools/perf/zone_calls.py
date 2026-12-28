@@ -68,9 +68,12 @@ def inject(body,pc,t,k,exits):
     # Keep the existing local continuation check after the copied callee.
     return body.replace(marker,marker+f'''        if (c->eip=={t:#x}u && !(g_watch_len|g_dirty_count|recomp_frame_watch)) {{
             --left;
-            prev={t:#x}u;
+            static_cast<volatile uint32_t&>(prev)={t:#x}u;
             leaf_{t&~511:08x}(c,{t:#x}u,left,prev);
-            if (!left || reob_fault || ({miss})) return true;
+            if (!left || reob_fault || ({miss}) || c->eip!={k:#x}u) return true;
+            // Outer dispatch publishes its entry before a possible Wasm trap.
+            // Preserve that store even if the block normally overwrites prev.
+            static_cast<volatile uint32_t&>(prev)={k:#x}u;
         }}
 ''')
 

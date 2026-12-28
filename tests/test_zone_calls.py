@@ -59,11 +59,13 @@ class ZoneCalls(unittest.TestCase):
 constexpr unsigned image_base=0x400000,image_size=0x600000,stub_base=0xa00000,return_sentinel=0;
 struct X86 { unsigned eip,sp,slot,mask,events; bool operator==(const X86&)const=default; };
 unsigned reob_fault,g_watch_len,g_dirty_count,recomp_frame_watch,leaf_hits;
+unsigned* published;
 void hot_00401000(X86* c){
     --c->sp; c->slot=0x401005; c->eip=0x402000;
     if(c->mask&1)reob_fault=1;
 }
 void hot_00402000(X86* c){
+    assert(*published==0x402000);
     if(c->mask&2)reob_fault=2;
     if(c->mask&4)c->slot=0x401008;
     c->eip=(c->mask&8)?0x403000:0x402004;
@@ -71,13 +73,14 @@ void hot_00402000(X86* c){
 void hot_00402004(X86* c){
     c->eip=c->slot; ++c->sp; if(c->mask&16)reob_fault=3;
 }
-void hot_00401005(X86* c){++c->events; c->eip=0x403000;}
+void hot_00401005(X86* c){assert(*published==0x401005); ++c->events; c->eip=0x403000;}
 """+CALLER.replace('arena_zone_','base_zone_')+CALLEE+trial.replace(
             'leaf_00402000(c,','++leaf_hits; leaf_00402000(c,')+r"""
 struct Result { X86 cpu; unsigned left,prev,fault; bool operator==(const Result&)const=default; };
 Result run(bool opt,unsigned budget,unsigned mask) {
     X86 c{0x401000,8,0,mask,0};
     unsigned prev=0;
+    published=&prev;
     reob_fault=leaf_hits=0;
     g_watch_len=mask&32; g_dirty_count=mask&64; recomp_frame_watch=mask&128;
     while(budget && !reob_fault && c.eip!=0x403000 && c.eip!=0x401008) {
