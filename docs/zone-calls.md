@@ -123,3 +123,25 @@ node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-call
 ```
 
 独立版 `f6b0defab4f3` 共 128,217,207 字节，也通过 71,944 组单块差分。冷读按固定边界为 17,607,980 字节，沿旧块边界为 17,610,821 字节。假定旧版缓存完整，沿旧块边界仍需 14,913,619 字节，仅复用 6 / 124 块。以上按本地压缩数据和索引计算。按区地址归一化 Wasm 函数名后，具名函数从 420,998 增至 421,000，正好在 `0x6c4400` 和 `0x701200` 各增加一份。两区同时作为调用方和被调方，独立版保留了两份原始区，后续大批函数编号发生变化。相比独立 32 处方案，这个版本的升级流量高约 13.7 MB。
+
+## 32 处直接调用的正反序实绘
+
+配对版 `9d4591e886c2` 共 128,368,066 字节。71,944 组单块和 934 组多块差分均通过。A 用原区符号直接调用，B 用栈合并版的分派。两轮均使用 Chrome 159、1920×1080、默认画质和相同的宿主 JS。每轮独立出门、自动存档、完全重启后继续并步行。加载阶段有其他测试与编译，采样阶段停止。音乐静音输出，两轮共四次启动的缓冲欠载均为零。
+
+```sh
+.venv/bin/python -m tools.perf.zone_calls --direct-pair --output build/fps-calls/direct-pair
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-calls/direct-pair --resolution 1920x1080 --report --restart --soak-seconds 60 --paired-soak --poll-soak --frame-io
+.venv/bin/python -m tools.accept_exterior --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --dispatch build/fps-calls/direct-pair --resolution 1920x1080 --report --restart --soak-seconds 60 --paired-soak --poll-soak --frame-io --reverse-pair
+```
+
+每窗先去掉 32 个间隔，再取完整八帧组。组差按 A−B 计算，负数表示 A 快，余差再扣除显式等待和主动让出。单位 ms。两列尾部分位数来自对应侧所有入组间隔。
+
+| 次序 | 组数 | A / B 均值 | 前 / 后窗组差中位 | 总组差中位 | 余差中位 | P95 A / B | P99 A / B |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [ABBABAAB](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-9d4591e886c2-wakes-pages-paired-poll-local.json) | 186 | 38.344 / 38.466 | +0.175 / −0.038 | +0.050 | +0.113 | 44.4 / 43.5 | 53.7 / 71.0 |
+| [BAABABBA](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-60-1920x1080-9d4591e886c2-wakes-pages-reverse-paired-poll-local.json) | 177 | 40.393 / 40.278 | +0.025 / −0.025 | 0.000 | −0.100 | 48.6 / 47.8 | 71.6 / 60.6 |
+
+计入所有间隔后，正序 60.056 秒有 1,560 帧，25.98 FPS，34 帧超过 50 ms，6 帧超过 100 ms，最长 153.7 ms。反序 60.074 秒有 1,486 帧，24.74 FPS，59 帧超过 50 ms，1 帧超过 100 ms，最长 106.3 ms。没有达到 16.67 ms 的帧。正序第 1,377 帧的 106.8 ms 中有 61.3 ms 显式等待，单次 ReadFile 达 59.3 ms。最长的 153.7 ms 那帧没有显式等待。
+
+正序 A 少 7 次可编程绘制，反序多 14 次。组差中位数没有显示提速，均值和 P99 优劣随次序反转。保留栈合并版默认入口。
