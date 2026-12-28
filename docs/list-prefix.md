@@ -31,3 +31,23 @@ node tools/perf/zone_list.mjs build/fps-stack-single/candidate build/fps-list-si
 | 128 | 2.705 → 0.487 | 2.724 → 0.508 |
 
 仅一项时会多付试探成本，长链则可以跳过多轮。采样频数没有给出链长分布，不能用合成时间推算整帧收益。
+
+## 双向实绘对照
+
+1.0.228，Chrome 159，640×480，本地按需读取，使用隔离配置。每次出门后完全重启 Chrome，从自动档继续，完成移动后转镜 120 秒。每个 30 秒窗口去掉前 32 帧，按 8 帧一组交错执行，任一帧驱动进入超过 80,000 次就排除整组。每组比较 A（链表）与 B（栈合并）各四帧的平均耗时，负值表示 A 较快。
+
+| 报告 | 普通组 | A 快 / B 快 / 相等 | A−B 中位 ms | A−B 均值 ms | 混合 FPS |
+|---|---:|---:|---:|---:|---:|
+| [ABBABAAB](../reports/tes4-1.0.228-cb6aa2fb/spike-trial-2cd91394826f-list.json) | 389 | 285 / 99 / 5 | −0.650 | −0.620 | 27.20 |
+| [BAABABBA](../reports/tes4-1.0.228-cb6aa2fb/spike-trial-2cd91394826f-list-reverse.json) | 388 | 274 / 109 / 5 | −0.650 | −0.731 | 27.07 |
+
+同轮取驱动进入次数最多的帧，从第 80,001 次之后按每 512 次进入换一次入口。第 2,821 帧共 333,091 次，61 组的 A−B 中位数 +0.025 ms，均值 +0.030 ms。反序第 2,781 帧共 298,542 次，53 组分别为 0 和 +0.068 ms。普通帧的收益可复现，长帧后段没有显示收益。两次重启后的音乐欠载计数均为零，未做听感验证。配对模块已清理。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+for order in forward reverse; do
+  set --
+  if [ "$order" = reverse ]; then set -- --reverse; fi
+  .venv/bin/python -m tools.perf.spike_trial --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-list/pair --output "build/list-$order.json" "$@"
+done
+```
