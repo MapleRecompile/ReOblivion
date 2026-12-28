@@ -12,17 +12,22 @@ export async function layer(id,path,data,lastModified) {
   return verifyModDirectory(scanModDirectory(id,[file]),{createHash:()=>createHash('sha256')});
 }
 
-export async function probeInputs(input=process.env.REOBLIVION_IMAGE) {
+const root=new URL('../',import.meta.url),game='tes4-1.0.228-cb6aa2fb';
+const json=async name=>JSON.parse(await readFile(new URL(name+'.json',root)));
+export async function probeBase(input=process.env.REOBLIVION_IMAGE,options) {
   if (!input) throw Error('set REOBLIVION_IMAGE');
-  const root=new URL('../',import.meta.url),game='tes4-1.0.228-cb6aa2fb';
-  const json=async name=>JSON.parse(await readFile(new URL(name+'.json',root)));
-  const imports=await json('profiles/'+game+'/imports'),{layout}=await json('generated/post/initializers/initializers');
   const {files}=await json('profiles/'+game+'/inputs.lock');
-  const {mount}=await imageProfile(input);
+  const {mount}=await imageProfile(input,options);
   const base={files:Object.values(files).filter(f=>f.role==='playerAssets'),async readAt(path,pos,size) {
     const h=mount.open(path);
     try {return await mount.readAt(h,pos,size);} finally {mount.close(h);}
   }};
+  return {game,mount,base};
+}
+
+export async function probeInputs(input) {
+  const {mount,base}=await probeBase(input);
+  const imports=await json('profiles/'+game+'/imports'),{layout}=await json('generated/post/initializers/initializers');
   const raw=await readFile(new URL('build/post/oblivion.wasm',root)),wasmSha256=hash(raw);
   assert.equal(wasmSha256,(await json('build/post/objects')).wasm.sha256);
   const binary=await WebAssembly.compile(raw);

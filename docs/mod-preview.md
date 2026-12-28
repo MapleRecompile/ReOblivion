@@ -305,6 +305,25 @@ node tools/mod_cup_probe.mjs forward reverse
 2. 第 140、160 帧分别按下 Tab 和 F2，各在两帧后松开。第 179 帧确认 InventoryMenu（1002）处于活动状态。在列表 10 的可见物品行（本组为 1006）核对 user0（0xFAF），再核对该行文字子控件的 string。遍历时检查菜单和根节点双向引用、子节点所有者及重复节点。
 3. 在本次 640×480、原版菜单布局下，准星名称批次和物品栏名称批次的世界矩阵平移分量 `[12], [14]` 分别为 `[600, -371]`、`[-493, -159.5]`。统计对应带色顶点的索引绘制，每两个三角形对应一个字形四边形。两处数量均与测试名称字符数吻合。模拟显示核对的是客体可见文字属性和绘制指令，未做 GPU 像素比较、OCR 或音频试听。自动存档缩略图使用模拟读回，未验证物品名称跨存档保留。
 
+### M2 本机试玩主文件依赖示例
+
+[生成工具](../tools/mod_master_demo.mjs)以自己持有的 1.0.228 英文版镜像为输入，生成可供「Mod 管理」选择的本地目录。需要现有项目的 Python 环境与 Node，测试使用 Node 25.6.0。生成过程不需要构建 Wasm。下例在仓库根目录运行，假定已有 build 目录。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+node tools/mod_master_demo.mjs
+node tools/mod_master_demo.mjs --output build/Vessel
+```
+
+第一条 Node 命令只预检和显示文件名、大小、摘要及解析顺序。第二条才创建新目录，拒绝覆盖任何已有目录。只生成 `Data/Copper.esm`、`Data/Lapis.esm` 和 `Data/Vessel.esp`，合计 986 B。文件内有本机主文件记录，供本地验证，不应放入公开仓库或资源桶。此仓库不附带生成好的游戏数据。
+
+1. 通过 `/?mods=1` 打开本地 Mod 管理器，添加生成的 Vessel 目录，勾选该包。单独使用此测试包，避免其他插件改变同一对象或菜单。
+2. 选择独立配置，例如 `vessel`。三个插件都启用时，原版之后按 Copper.esm、Lapis.esm、Vessel.esp 加载。也可以用上移按钮将 Vessel.esp 放在最前，预检仍会将它排在依赖之后。
+3. 点击「预检配置」，核对生效顺序与存档指纹，再启动游戏。从 New Game 建立角色，在初始牢房中瞄准目标杯子时应见 `Lapis Cup`。用空格拾取，按 Tab、F2 查看物品栏。
+4. 停用 Vessel.esp 后重新启动新游戏，杯子恢复原名。若继续启用 Vessel.esp 却停用 Lapis.esm，预检会标出缺失依赖。单独停用 Copper.esm 不影响该引用。更改启用顺序或包内容后，原配置的存档仍位于自己的命名空间。
+
+[夹具](../tools/mod_master_fixture.mjs)读取本机主文件三段记录，依次核对 MISC、CELL 和 REFR 的固定摘要。用于生成包的原始记录共 390 B，不含启动时镜像索引预检和插件头校验。两个自制 ESM 都依赖 Oblivion.esm，用相同本地编号 0x01000800 定义各自的新杯子。Vessel.esp 按 Oblivion.esm、Lapis.esm 的顺序声明 MAST。它在原版 CELL 分组的临时引用记录 0x0001FC19 中只改 NAME 指向，保留位置和旋转。原版 MISC 记录 0x0001F1DC 不被覆盖。
+
 ### M2 后续验证顺序
 
 1. 独立生成带新增记录的自制主文件和依赖插件。给依赖列表加入交叉引用并在前面插入无关插件，比较名称、本地 ID、运行时槽位和实际引用。先用预检拒绝缺依赖和循环，再运行有效顺序。

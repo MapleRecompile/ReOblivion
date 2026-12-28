@@ -45,19 +45,22 @@ export function renameCup(original,name) {
 // Each run is independent. The last enabled file owns the FULL override.
 // Tile string and user0 are separate from the actual indexed draw packets.
 export function verifyCup(row) {
+  const active=row.plugins.slice(1).map(p=>p.name);
+  const a='Copper Cup.esp',b='Lapis Cup.esp';
+  assert.deepEqual(active,{base:[],single:[a],forward:[a,b],reverse:[b,a],disabled:[]}[row.mode]);
+  return verifyTarget(row,cup.id,active.length?active.at(-1).slice(0,-4):cup.name);
+}
+
+export function verifyTarget(row,form,expected) {
   const {hud,inventory,aimDraws,bagDraws,pickup}=row;
   assert.equal(pickup.reference,cup.ref);
-  assert.equal(pickup.form,cup.id);
+  assert.equal(pickup.form,form);
   assert.deepEqual(pickup.keys,[106,107]);
   const [,aim,after]=pickup.states;
   assert.deepEqual(pickup.states.map(r=>[r.n,r.count,r.model]),[[72,0,true],[106,0,true],[136,1,false]]);
   assert.equal(aim.selected,cup.ref);
   assert.notEqual(after.selected,cup.ref);
   assert.equal(row.plugins[0].name,'Oblivion.esm');
-  const active=row.plugins.slice(1).map(p=>p.name);
-  const a='Copper Cup.esp',b='Lapis Cup.esp';
-  assert.deepEqual(active,{base:[],single:[a],forward:[a,b],reverse:[b,a],disabled:[]}[row.mode]);
-  const expected=active.length?active.at(-1).slice(0,-4):cup.name;
   assert.equal(hud.length,1);
   const [name]=hud;
   assert.deepEqual([name.menuId,name.key,name.text,name.tile[0],name.tile[1],name.parent[1]],
