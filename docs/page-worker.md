@@ -86,3 +86,30 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 三页模式冷启动的 2,044 个跨页批次中有 1,007 个发起多次新请求。暖启动为 1,000 / 2,061。多个独立文件读取可以同时在途，因此全局可超过三页。四轮错误、取消、剩余请求和音乐调度欠载均为 0。176 个行走间隔全部超过 16.67 ms。
 
 同机另有模拟回放、编译和测试。两组实际涉及的资源页数略有差异，未做反序和多轮统计。本机回环地址没有模拟测试的固定 80 ms 延迟。冷启动与暖启动的帧率、总耗时及流量峰值改善方向不一致，保留显式选择。关心峰值时建议使用带限速的档位，并按实际远端延迟重新测量。
+
+## 用上一轮的音效页预测下一轮
+
+[三次 Node 记录](../reports/tes4-1.0.228-cb6aa2fb/sound-demand.json)来自同一个下水道出口快存、同一 6b26739e 构建和同一段 44 间隔的移动。用启动至开始移动前的全部逻辑读取预热 2,048 页 LRU。分析器读取本机 Sounds.bsa 的目录，按读操作起始偏移定位音效。每页只在首次未命中时计费，淘汰后再次未命中会重复计费。第 0 至 43 间隔的缺页计入结果。音乐等其他文件也占用缓存。
+
+仅用第一轮挑选同一帧同一音效缺页最多的整组页，至少四页，总和不超过 16 页。选中原野阵风 09 和屠杀鱼待机 01，共 15 页。假定两组在移动前瞬间传完，正常参与淘汰。
+
+| 轮次 | 按需总页数 | 其中音效 | 实际用到的提示页 | 净增传输 | 单帧最大音效缺页，按需 → 提前取 |
+|---|---:|---:|---:|---:|---:|
+| 选页 | 47 | 31 | — | — | 8 → — |
+| 验证一 | 35 | 29 | 1 / 15 | 960 KiB | 9 → 9 |
+| 验证二 | 38 | 32 | 7 / 15 | 512 KiB | 13 → 13 |
+
+验证一选中了阵风 06 和待机 02。相邻音效共用一页，命中所省流量被缓存淘汰带来的重读抵消。验证二命中待机 01，但最大一组发生在鸟鸣和其他音效同时触发时。因此没有把页号加入试玩页。模拟未计排队、异步请求合并、HTTP 缓存或实际播放时间，不推断节省了多少毫秒，也不把同一条路线当成跨地图的验证。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+work=$(mktemp -d)
+for run in a b c; do
+  NODE_OPTIONS=--import=./tools/perf/exterior_resources.mjs \
+  REOBLIVION_RESOURCE_EVENTS="$work/$run.json" \
+  .venv/bin/python -m tools.perf.walk_blocks --time-build build/fps-wide/candidate \
+    --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+    --output "$work/motion-$run.json"
+done
+.venv/bin/python -m tools.perf.sound_demand "$work/a.json" "$work/b.json" "$work/c.json"
+```

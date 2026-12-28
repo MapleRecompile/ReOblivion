@@ -1,0 +1,364 @@
+{
+  "pageBytes": 65536,
+  "capacity": 2048,
+  "intervals": 44,
+  "archiveBytes": 330432865,
+  "baseline": [
+    {
+      "demandBytes": 3080192,
+      "soundDemandBytes": 2031616,
+      "hintBytes": 0,
+      "usedHintBytes": 0,
+      "wastedHintBytes": 0,
+      "totalBytes": 3080192,
+      "maxSoundMisses": 8,
+      "bursts": [
+        {
+          "frame": 2,
+          "clip": "sound\\fx\\phy\\genericcollisions\\stone\\medium\\phy_stone_m_01.wav",
+          "pages": [
+            4995
+          ]
+        },
+        {
+          "frame": 3,
+          "clip": "sound\\fx\\fst\\stone\\fst_stone_05.wav",
+          "pages": [
+            1330,
+            1331
+          ]
+        },
+        {
+          "frame": 9,
+          "clip": "sound\\fx\\phy\\genericcollisions\\grass\\light\\phy_grass_l_02.wav",
+          "pages": [
+            442
+          ]
+        },
+        {
+          "frame": 10,
+          "clip": "sound\\fx\\fst\\stone\\fst_stone_02.wav",
+          "pages": [
+            1326,
+            1327
+          ]
+        },
+        {
+          "frame": 15,
+          "clip": "sound\\fx\\npc\\imp\\idle\\npc_imp_idle_01.wav",
+          "pages": [
+            251,
+            252
+          ]
+        },
+        {
+          "frame": 16,
+          "clip": "sound\\fx\\npc\\slaughterfish\\idle\\npc_slaughterfish_idle_01.wav",
+          "pages": [
+            1721,
+            1722,
+            1723,
+            1724,
+            1725,
+            1726,
+            1727
+          ]
+        },
+        {
+          "frame": 18,
+          "clip": "sound\\fx\\fst\\earth\\fst_earth_08.wav",
+          "pages": [
+            1131,
+            1132
+          ]
+        },
+        {
+          "frame": 19,
+          "clip": "sound\\fx\\npc\\deer\\idle\\npc_deer_idle_03.wav",
+          "pages": [
+            2382,
+            2383,
+            2384,
+            2385
+          ]
+        },
+        {
+          "frame": 33,
+          "clip": "sound\\fx\\ambient\\regions\\wind\\plains\\ambr_plains_windgust_09.wav",
+          "pages": [
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59
+          ]
+        },
+        {
+          "frame": 36,
+          "clip": "sound\\fx\\npc\\mudcrab\\idle\\npc_mudcrab_idle_02.wav",
+          "pages": [
+            2337,
+            2338
+          ]
+        }
+      ]
+    },
+    {
+      "demandBytes": 2293760,
+      "soundDemandBytes": 1900544,
+      "hintBytes": 0,
+      "usedHintBytes": 0,
+      "wastedHintBytes": 0,
+      "totalBytes": 2293760,
+      "maxSoundMisses": 9,
+      "bursts": [
+        {
+          "frame": 0,
+          "clip": "sound\\fx\\phy\\genericcollisions\\stone\\medium\\phy_stone_m_02.wav",
+          "pages": [
+            4996
+          ]
+        },
+        {
+          "frame": 1,
+          "clip": "sound\\fx\\phy\\genericcollisions\\stone\\medium\\phy_stone_m_03.wav",
+          "pages": [
+            4997
+          ]
+        },
+        {
+          "frame": 3,
+          "clip": "sound\\fx\\fst\\stone\\fst_stone_03.wav",
+          "pages": [
+            1327,
+            1328
+          ]
+        },
+        {
+          "frame": 6,
+          "clip": "sound\\fx\\phy\\genericcollisions\\stone\\medium\\phy_stone_m_01.wav",
+          "pages": [
+            4995
+          ]
+        },
+        {
+          "frame": 7,
+          "clip": "sound\\fx\\phy\\genericcollisions\\grass\\light\\phy_grass_l_02.wav",
+          "pages": [
+            442
+          ]
+        },
+        {
+          "frame": 8,
+          "clip": "sound\\fx\\ambient\\regions\\wind\\plains\\ambr_plains_windgust_06.wav",
+          "pages": [
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42
+          ]
+        },
+        {
+          "frame": 9,
+          "clip": "sound\\fx\\fst\\stone\\fst_stone_07.wav",
+          "pages": [
+            1332,
+            1333
+          ]
+        },
+        {
+          "frame": 17,
+          "clip": "sound\\fx\\fst\\earth\\fst_earth_11.wav",
+          "pages": [
+            1133,
+            1134
+          ]
+        },
+        {
+          "frame": 27,
+          "clip": "sound\\fx\\npc\\mudcrab\\idle\\npc_mudcrab_idle_02.wav",
+          "pages": [
+            2337,
+            2338
+          ]
+        },
+        {
+          "frame": 27,
+          "clip": "sound\\fx\\npc\\mudcrab\\idle\\npc_mudcrab_idle_01.wav",
+          "pages": [
+            2335,
+            2336
+          ]
+        },
+        {
+          "frame": 41,
+          "clip": "sound\\fx\\npc\\slaughterfish\\idle\\npc_slaughterfish_idle_02.wav",
+          "pages": [
+            1727,
+            1728,
+            1729,
+            1730,
+            1731,
+            1732
+          ]
+        }
+      ]
+    },
+    {
+      "demandBytes": 2490368,
+      "soundDemandBytes": 2097152,
+      "hintBytes": 0,
+      "usedHintBytes": 0,
+      "wastedHintBytes": 0,
+      "totalBytes": 2490368,
+      "maxSoundMisses": 13,
+      "bursts": [
+        {
+          "frame": 0,
+          "clip": "sound\\fx\\phy\\genericcollisions\\wood\\medium\\phy_wood_m_01.wav",
+          "pages": [
+            2990
+          ]
+        },
+        {
+          "frame": 2,
+          "clip": "sound\\fx\\phy\\genericcollisions\\grass\\light\\phy_grass_l_02.wav",
+          "pages": [
+            442
+          ]
+        },
+        {
+          "frame": 3,
+          "clip": "sound\\fx\\fst\\stone\\fst_stone_06.wav",
+          "pages": [
+            1331,
+            1332
+          ]
+        },
+        {
+          "frame": 11,
+          "clip": "sound\\fx\\fst\\stone\\fst_stone_01.wav",
+          "pages": [
+            1325,
+            1326
+          ]
+        },
+        {
+          "frame": 17,
+          "clip": "sound\\fx\\npc\\slaughterfish\\idle\\npc_slaughterfish_idle_01.wav",
+          "pages": [
+            1721,
+            1722,
+            1723,
+            1724,
+            1725,
+            1726,
+            1727
+          ]
+        },
+        {
+          "frame": 18,
+          "clip": "sound\\fx\\fst\\earth\\fst_earth_05.wav",
+          "pages": [
+            1128,
+            1129
+          ]
+        },
+        {
+          "frame": 32,
+          "clip": "sound\\fx\\npc\\mudcrab\\idle\\npc_mudcrab_idle_02.wav",
+          "pages": [
+            2337,
+            2338
+          ]
+        },
+        {
+          "frame": 32,
+          "clip": "sound\\fx\\npc\\mudcrab\\idle\\npc_mudcrab_idle_01.wav",
+          "pages": [
+            2335,
+            2336
+          ]
+        },
+        {
+          "frame": 39,
+          "clip": "sound\\fx\\npc\\slaughterfish\\idle\\npc_slaughterfish_idle_02.wav",
+          "pages": [
+            1728,
+            1729,
+            1730,
+            1731,
+            1732
+          ]
+        },
+        {
+          "frame": 39,
+          "clip": "sound\\fx\\ambient\\regions\\city\\dog\\ambr_city_dog_03.wav",
+          "pages": [
+            2388,
+            2389
+          ]
+        },
+        {
+          "frame": 39,
+          "clip": "sound\\fx\\ambient\\regions\\birds\\forest\\ambr_forest_bird_19.wav",
+          "pages": [
+            3537,
+            3538,
+            3539,
+            3540,
+            3541,
+            3542
+          ]
+        }
+      ]
+    }
+  ],
+  "trainedPages": [
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    1721,
+    1722,
+    1723,
+    1724,
+    1725,
+    1726,
+    1727
+  ],
+  "heldOut": [
+    {
+      "demandBytes": 2293760,
+      "soundDemandBytes": 1835008,
+      "hintBytes": 983040,
+      "usedHintBytes": 65536,
+      "wastedHintBytes": 917504,
+      "totalBytes": 3276800,
+      "maxSoundMisses": 9,
+      "extraBytes": 983040
+    },
+    {
+      "demandBytes": 2031616,
+      "soundDemandBytes": 1638400,
+      "hintBytes": 983040,
+      "usedHintBytes": 458752,
+      "wastedHintBytes": 524288,
+      "totalBytes": 3014656,
+      "maxSoundMisses": 13,
+      "extraBytes": 524288
+    }
+  ]
+}
