@@ -137,6 +137,60 @@ def check_pairs(samples,expected=None):
             require(abs(sum(row[i] for row in rows)-1000*ms)<=len(rows),'inconsistent paired timing')
 
 
+def check_wakes(previous, sample):
+    """Account for every scheduler wait, including those below the detail threshold."""
+    demand=sample['demand']
+    wakes=demand.get('wakes',{})
+    sites=wakes.get('sites',[])
+    count=total=0
+    for i,site in enumerate(sites):
+        require(site['index']==i and site['reason'] in ('io','wait') and
+                type(site['thread']) is int and site['thread']>0 and
+                isinstance(site['symbol'],str) and site['symbol'] and
+                type(site['site']) is int and 0<=site['site']<2**32 and
+                previous['frame']<site['frame']<=sample['frame'] and
+                type(site['count']) is int and site['count']>0 and
+                type(site['totalUs']) is int and type(site['maxUs']) is int and
+                0<=site['maxUs']<=site['totalUs']<=site['maxUs']*site['count'],
+                'invalid wake site')
+        count+=site['count']
+        total+=site['totalUs']
+    require(abs(total-sample['waitMs']*1000)<=count*.5+.01,'missing scheduler waits')
+    by_frame={r[0]:r[2]+.5 for r in demand['rows']}
+    detail=[[] for _ in sites]
+    last=previous['frame']
+    for frame,index,us in wakes.get('slow',[]):
+        require(all(type(n) is int for n in (frame,index,us)) and last<=frame<=sample['frame']
+                and 0<=index<len(sites) and 8000<=us<=sites[index]['maxUs'] and
+                us-.5<=by_frame.get(frame,0),'invalid slow wake')
+        last=frame
+        by_frame[frame]-=us-.5
+        detail[index].append((us,frame))
+    for site,events in zip(sites,detail):
+        rest=site['count']-len(events)
+        require(rest>=0 and 0<=site['totalUs']-sum(n for n,_ in events)<=7999*rest and
+                (site['maxUs']<8000 or (site['maxUs'],site['frame']) in events),
+                'incomplete slow wakes')
+
+
+def wake_summary(samples):
+    """Rank suspended wall time by the operation that released the scheduler."""
+    totals={}
+    for prev,sample in zip(samples,samples[1:]):
+        check_wakes(prev,sample)
+        for row in sample['demand'].get('wakes',{}).get('sites',[]):
+            key=tuple(row[name] for name in ('thread','symbol','site','reason'))
+            if key not in totals:
+                totals[key]={k:v for k,v in row.items() if k!='index'}
+                continue
+            group=totals[key]
+            group['count']+=row['count']
+            group['totalUs']+=row['totalUs']
+            if row['maxUs']>group['maxUs']:
+                group.update(frame=row['frame'],maxUs=row['maxUs'])
+    return sorted(totals.values(),key=lambda row:-row['totalUs'])
+
+
 def frame_io_summary(samples):
     """Correlate game-side page completions and foreground waits, not network bytes."""
     from collections import Counter
@@ -336,6 +390,7 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
         check_soak(data,rss,soak)
         if frame_io:
             frame_io_summary(data['soak'])
+            wake_summary(data['soak'])
         if paired_soak:
             check_pairs(data['soak'],'BAABABBA' if reverse_pair else 'ABBABAAB')
         require(all(row.get('mode')==('poll' if poll_soak else None) for row in data['soak']),
@@ -606,7 +661,7 @@ if __name__=='__main__':
         if args.audio_window:
             name=name.replace('-local','-audio-window-local')
         if args.frame_io:
-            name=name.replace('-local','-pages-local')
+            name=name.replace('-local','-wakes-pages-local')
         if args.reverse_pair:
             name=name.replace('-local','-reverse-local')
         if args.paired_soak:
@@ -630,6 +685,7 @@ if __name__=='__main__':
         output['soak']=soak_summary(summary['soak'])
     if args.frame_io:
         output['frameIO']=frame_io_summary(summary['soak'])
+        output['wakeSites']=wake_summary(summary['soak'])[:5]
     if args.paired_soak:
         output['paired']=pair_summary(summary['soak'])
     print(json.dumps(output))

@@ -73,6 +73,30 @@ class Soak(unittest.TestCase):
         sample['paired']['pattern']='BAABABBA'
         self.assertEqual(pair_summary([{},sample])['medianSavedMs'],-3)
 
+    def test_scheduler_wakes_reconcile_totals_and_slow_frame_details(self):
+        from tools.accept_exterior import check_wakes
+        site=dict(index=0,thread=2,site=1,symbol='read',reason='io',count=2,
+                  totalUs=9000,maxUs=8000,frame=2)
+        wakes=dict(sites=[site],slow=[[2,0,8000]])
+        sample=dict(frame=3,waitMs=9,demand=dict(wakes=wakes,rows=[[1,31000,1000],[2,35000,8000]]))
+        check_wakes(dict(frame=0),sample)
+        for key,val in [('slow',[]),('slow',[[1,0,8000]]),('slow',[[2,0,8000]]*2),
+                        ('sites',[dict(site,thread=0)]),('sites',[dict(site,totalUs=10000)])]:
+            bad=deepcopy(sample)
+            bad['demand']['wakes'][key]=val
+            with self.assertRaises(ValueError):
+                check_wakes(dict(frame=0),bad)
+
+    def test_wake_summary_ranks_across_windows_by_thread_import_and_address(self):
+        from tools.accept_exterior import wake_summary
+        def window(frame,durations):
+            sites=[dict(index=i,thread=1,site=50+i,symbol='read',reason='io',count=1,
+                       totalUs=us,maxUs=us,frame=frame) for i,us in enumerate(durations)]
+            return dict(frame=frame,waitMs=sum(durations)/1000,demand=dict(wakes=dict(sites=sites),rows=[]))
+        ordered=wake_summary([dict(frame=0),window(1,[40,5]),window(2,[12,62])])
+        self.assertEqual([(r['site'],r['count'],r['totalUs'],r['frame']) for r in ordered],
+                         [(51,2,67,2),(50,2,52,1)])
+
     def test_frame_io_summary_validates_each_window_and_counts_wait_dominance(self):
         from tools.accept_exterior import frame_io_summary
         rows=[[1,110000,60000,50,1000,0,0,0],[2,110000,20,50,0,0,500,0],[3,50500,0,50,0,0,0,0]]

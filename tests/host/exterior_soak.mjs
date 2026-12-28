@@ -84,7 +84,9 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
       if (stop.reason==='io') {
         const begin=performance.now();
         await stop.ready;
-        waitMs+=performance.now()-begin;
+        const duration=performance.now()-begin;
+        waitMs+=duration;
+        pages?.wake(frame+1,duration,stop.wake??stop);
       } else if (stop.blocked==='io') io++;
       else if (stop.blocked==='wait') waits++;
       else if (!stop.handled && !stop.blocked && stop.reason!=='budget')
@@ -172,12 +174,27 @@ export function pairedFrames(driver,w,reverse=false) {
 export function framePages(source) {
   let previousWait=0,previousPark=0,start=source.receivedBytes(),rows=[];
   const bytes=[0,0,0,0];
+  let sites=new Map(),slow=[];
   const close=source.observePages((name,size)=>{
     const kind=/[\\/]oblivion - sounds\.bsa$/i.test(name)?0:
       /[\\/]oblivion - voices[12]\.bsa$/i.test(name)?1:/\.mp3$/i.test(name)?2:3;
     bytes[kind]+=size;
   });
   return {
+    wake(frame,ms,{thread,symbol,site,reason}) {
+      // Keep only small scalars, never the promise or a guest memory view.
+      const key=[thread,symbol,site,reason].join('/');
+      let info=sites.get(key);
+      if (!info) {
+        info={index:sites.size,thread,symbol,site,reason,count:0,totalUs:0,maxUs:0,frame};
+        sites.set(key,info);
+      }
+      const us=Math.round(ms*1000);
+      info.count++;
+      info.totalUs+=us;
+      if (us>info.maxUs) { info.maxUs=us; info.frame=frame; }
+      if (us>=8000) slow.push([frame,info.index,us]);
+    },
     record(frame,ms,wait,park) {
       const delta=wait-previousWait;
       if (ms>=50 || delta>0 || bytes.some(Boolean)) {
@@ -193,6 +210,9 @@ export function framePages(source) {
       const end=source.receivedBytes(),received=end-start;
       if (rows.reduce((n,r)=>n+r[4]+r[5]+r[6]+r[7],0)!==received) throw Error('missing frame page');
       const result={received,rows};
+      if (sites.size) result.wakes={sites:[...sites.values()],slow};
+      sites=new Map();
+      slow=[];
       start=end;
       previousWait=previousPark=0;
       rows=[];

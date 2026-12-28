@@ -87,3 +87,19 @@ test('frame pages count completed fills once and separate audio from other resou
   demand.close();
   framePages(source).close();
 });
+
+test('wake sites retain the winner per wait and reset at each checkpoint',()=>{
+  const demand=framePages({receivedBytes:()=>0,observePages:()=>()=>{}});
+  const read={thread:2,symbol:'read',site:1,reason:'io'};
+  demand.wake(1,1,read);
+  demand.wake(2,8,read);
+  demand.wake(2,40,{...read,site:2});
+  demand.record(2,70,49,0);
+  const {wakes}=demand.take();
+  assert.deepEqual(wakes.sites,[
+    {...read,index:0,count:2,totalUs:9000,maxUs:8000,frame:2},
+    {...read,index:1,site:2,count:1,totalUs:40000,maxUs:40000,frame:2}
+  ]);
+  assert.deepEqual(wakes.slow,[[2,0,8000],[2,1,40000]]);
+  assert.deepEqual(demand.take(),{received:0,rows:[]});
+});
