@@ -89,7 +89,7 @@ def intervals(frame,steps,trace,begin,end):
         require(previous[0]<=ts<=end[0] and previous[1]<=cpu<=end[1] and
                 cpu-previous[1]<=ts-previous[0]+1000,'misaligned yield clock')
         previous=ts,cpu
-        if kind in ('yield','background','refill'):
+        if kind in ('yield','background','user-visible','refill'):
             require(not stack or (kind=='refill' and stack[-1][0]!='refill'),'overlapping yield spans')
             stack.append((kind,ts,cpu))
         else:
