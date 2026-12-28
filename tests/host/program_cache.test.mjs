@@ -406,6 +406,59 @@ test('sampler keys separate both address axes and all three filters, with mip ra
   renderer.close();
 });
 
+test('unknown address modes stay distinct from the compact sampler table',async t=>{
+  const {draw,renderer,packet,samplerOptions,bound}=setup(t,{batch:true});
+  const item=packet.images[0];
+  item.s.type='2d';
+  item.image={texture:{createView:options=>({options})},lod:0};
+  item.min=item.mag=item.mip=1;
+  await draw();
+  for (const [u,v] of [['unrecognized','repeat'],['repeat','unrecognized'],['repeat','repeat']]) {
+    // The fake device accepts invalid address descriptors. A real WebGPU
+    // device can reject them, so these must never hit a valid cached mode.
+    Object.assign(item,{u,v});
+    await draw();
+  }
+  item.min=77;
+  await draw();
+  item.u='unrecognized';
+  await draw();
+  assert.deepEqual(bound,[1,2,3,1,2]);
+  assert.deepEqual(samplerOptions.map(x=>[x.addressModeU,x.addressModeV]),[
+    ['repeat','repeat'],['unrecognized','repeat'],['repeat','unrecognized']
+  ]);
+  assert.ok(samplerOptions.every(x=>x.minFilter==='nearest'));
+  renderer.close();
+});
+
+test('a pass retains replaced buffers and textures until flush, even through wrapper aliases',async t=>{
+  const {draw,renderer,packet}=setup(t,{batch:true});
+  const item=packet.images[0],alias={};
+  const texture=()=>({createView:()=>alias});
+  const first=texture(),second=texture(),vb={},ib={};
+  item.s.type='2d';
+  item.image={texture:first,lod:0};
+  packet.vertices.buffer=vb;
+  packet.indices.buffer=ib;
+  let submitted=0;
+  for (const resource of [vb,ib,first,second]) {
+    packet.vertices={buffer:vb};
+    packet.indices={buffer:ib};
+    item.image.texture=first;
+    await draw();
+    packet.vertices.buffer=ib;
+    packet.indices.buffer=vb;
+    item.image.texture=second;
+    await draw();
+    await draw();
+    renderer.flush({});
+    assert.equal(renderer.stats().submissions,submitted);
+    renderer.flush(resource);
+    assert.equal(renderer.stats().submissions,++submitted);
+  }
+  renderer.close();
+});
+
 test('encoder state changes only when a binding changes and starts fresh on the next pass',async t=>{
   const {draw,renderer,packet,bindings,dynamic}=setup(t,{batch:true});
   const {vertices,indices,pipelines,viewports}=bindings;

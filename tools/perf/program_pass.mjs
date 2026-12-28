@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {prepareProgram} from './program_fixture.mjs';
 
-const [base='.',candidate='.',size='10',count='4',period='4',states='2']=process.argv.slice(2);
+const args=process.argv.slice(2);
+const [base='.',candidate='.',size='10',count='4',period='4',states='2']=args.filter(x=>!x.startsWith('--'));
+const cpu=args.includes('--cpu'),vary=args.includes('--vary-samplers');
 // @file replays a sequence of anonymous pipeline IDs and sampler counts.
 // Culling, mask, stride, materials and uniform contents remain synthetic.
 const trace=count.startsWith('@')?JSON.parse(await readFile(count.slice(1),'utf8')):null;
@@ -30,7 +32,7 @@ if (trace) {
   assert.ok(Number.isSafeInteger(runLength) && runLength>=1);
   for (let i=0;i<draws;i++) sequence[i]=Math.floor(i/runLength)%stateCount;
 }
-const prepare=dir=>prepareProgram(dir,slotCounts,sequence,batch);
+const prepare=dir=>prepareProgram(dir,slotCounts,sequence,batch,{cpu,vary});
 const runs=[await prepare(base),await prepare(candidate)],times=[[],[]];
 const results=[];
 for (let r=-3;r<rounds;r++) {
@@ -42,7 +44,8 @@ for (let r=-3;r<rounds;r++) {
   }
   assert.equal(results[0].sum,results[1].sum);
   assert.deepEqual(results[0].stats,results[1].stats);
+  if (args.includes('--same-commands')) assert.deepEqual(results[0].calls,results[1].calls);
 }
 for (const run of runs) run.close();
 const medianMs=times.map(ms=>ms.sort((a,b)=>a-b)[rounds>>1]);
-console.log(JSON.stringify({rounds,draws,batch,slots,runLength,stateCount,medianMs,commands:results.map(r=>r.calls)}));
+console.log(JSON.stringify({rounds,draws,batch,slots,runLength,stateCount,cpu,vary,medianMs,commands:results.map(r=>r.calls)}));

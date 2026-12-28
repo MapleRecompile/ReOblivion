@@ -5,7 +5,11 @@ import {pathToFileURL} from 'node:url';
 
 globalThis.GPUBufferUsage={UNIFORM:1,COPY_DST:2};
 globalThis.GPUShaderStage={VERTEX:1,FRAGMENT:2};
-export async function prepareProgram(dir,slotCounts,sequence,batch) {
+export async function prepareProgram(dir,slotCounts,sequence,batch,{vary=false,cpu=false}={}) {
+  const now=cpu?()=>{
+    const {user,system}=process.threadCpuUsage();
+    return (user+system)/1000;
+  }:()=>performance.now();
   const stateCount=slotCounts.length,draws=sequence.length;
   const {programRenderer}=await import(pathToFileURL(resolve(dir,'web/gpu/programmable.mjs')));
   let calls,state,sum,groups=0,serial=0;
@@ -50,8 +54,11 @@ export async function prepareProgram(dir,slotCounts,sequence,batch) {
       textureBinding:2+index*2,samplerBinding:3+index*2}));
     const ps={result:{reflection:{...common,kind:'pixel',floatRegionBytes:192,uniformBytes:192,
       samplers,colorOutputs:[0]}}};
+    const modes=['repeat','mirror-repeat','clamp-to-edge'];
     const materials=Array.from({length:32},(_,i)=>samplers.map(s=>({
-      s,image:{texture:{createView:()=>({})},lod:i&1},u:'repeat',v:'repeat',mip:2,min:2,mag:2
+      s,image:{texture:{createView:()=>({})},lod:i&1},
+      u:vary?modes[(i+s.index)%3]:'repeat',v:vary?modes[(Math.floor(i/3)+s.index)%3]:'repeat',
+      mip:vary?i%3:2,min:vary?1+(i&1):2,mag:vary?1+((i>>>1)&1):2
     })));
     profiles[n]={ps,materials};
   }
@@ -88,7 +95,7 @@ export async function prepareProgram(dir,slotCounts,sequence,batch) {
     result:()=>({sum,calls,stats:renderer.stats()}),
     run(){
       begin();
-      const start=performance.now();
+      const start=now();
       for (let j=0;j<draws;j++) {
         select(sequence[j],(j>>>1)%32);
         packet.offset=(j>>>1)*12;
@@ -99,7 +106,7 @@ export async function prepareProgram(dir,slotCounts,sequence,batch) {
         if ((j+1)%batch===0) renderer.flush();
       }
       renderer.flush();
-      return {ms:performance.now()-start,sum,calls,stats:renderer.stats()};
+      return {ms:now()-start,sum,calls,stats:renderer.stats()};
     },
     close:renderer.close
   };

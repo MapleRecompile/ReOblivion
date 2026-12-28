@@ -386,11 +386,20 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     return black.get(dimension).view;
   }
   const filter=n=>n===2?'linear':'nearest';
-  function sample({u,v,mip,min,mag}) {
+  // Three WebGPU address modes per axis, eight filter combinations.
+  // Keep the general path for other inputs so the device sees them unchanged.
+  const address=x=>x==='repeat'?0:x==='clamp-to-edge'?1:x==='mirror-repeat'?2:-1;
+  const modesByAddress=Array.from({length:9},()=>[]);
+  function otherModes(u,v) {
     let axis=samplers.get(u);
     if (!axis) samplers.set(u,axis=new Map());
     let modes=axis.get(v);
     if (!modes) axis.set(v,modes=[]);
+    return modes;
+  }
+  function sample({u,v,mip,min,mag}) {
+    const a=address(u),b=address(v);
+    const modes=a>=0 && b>=0?modesByAddress[a*3+b]:otherModes(u,v);
     // Mip disabled vs nearest is represented by the texture view. The
     // WebGPU sampler itself only distinguishes linear and nearest filters.
     const key=(min===2?1:0)|(mag===2?2:0)|(mip===2?4:0);
@@ -551,9 +560,11 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     }
     const primary=streams?streams[0]:packet;
     if (batch) {
-      used.add(primary.vertices.buffer);
+      // The open pass already tracks its current buffers. Keep every old
+      // binding in used until flush, even when a wrapper changes in place.
+      if (open.vertex!==primary.vertices.buffer) used.add(primary.vertices.buffer);
       if (streams) for (let i=1;i<streams.length;i++) used.add(streams[i].vertices.buffer);
-      used.add(packet.indices.buffer);
+      if (open.index!==packet.indices.buffer) used.add(packet.indices.buffer);
       for (const {image} of packet.images) if (image) used.add(image.texture);
       if (open.group!==row.group || open.vsOffset!==offsets[0] || open.psOffset!==offsets[1]) {
         pass.setBindGroup(0,row.group,offsets,0,2);
