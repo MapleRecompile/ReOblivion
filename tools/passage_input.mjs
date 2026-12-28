@@ -3,13 +3,15 @@
 // Live escort and combat timing vary with host frame rate. Keep enough time
 // for the two rats to arrive even on faster runs without moving the player.
 export const livePitExtra=4150;
-export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,fromPrison=false,fromPit=false,fromDoor=false,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,fromSanctum=false,detour,cavern,sneak,magic}={}) {
+export function passageCheckpoint(resumed,follow=false,loot=false,gear=false,check,breach=false,shaman=false,{dungeon,fromPrison=false,fromPit=false,fromDoor=false,liveCell=false,restoreDungeon=false,fromHall=false,fromCavern=false,fromTripwire=false,fromSubterrane=false,fromSign=false,fromSanctum=false,detour,cavern,sneak,magic}={}) {
   if (fromPrison && (!resumed || !gear || !follow)) throw Error('invalid continuous prison route');
   if (fromPit && (!resumed || !breach || check || fromPrison || follow || restoreDungeon))
     throw Error('invalid continuous pit route');
   if (fromDoor && (!restoreDungeon || !magic || fromPrison || fromPit || breach))
     throw Error('invalid continuous dungeon route');
-  const record={resumed:resumed && !fromPrison && !fromPit && !fromDoor,polls:0,frames:[]};
+  if (liveCell && (!restoreDungeon || fromPrison || fromPit || fromDoor || breach ||
+      !(fromHall && cavern || fromCavern && sneak))) throw Error('invalid live cell transition');
+  const record={resumed:resumed && !fromPrison && !fromPit && !fromDoor && !liveCell,polls:0,frames:[]};
   if (gear && !loot) throw Error('gear requires captain search');
   if (loot && !follow) throw Error('captain search requires pit walk');
   if (follow && !resumed) throw Error('ambush follow requires Continue');

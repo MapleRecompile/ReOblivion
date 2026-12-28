@@ -213,13 +213,17 @@ if (saveTripwire || process.argv.includes('--tripwire-walk')) {
   sneak.tripwire=(await import('./tripwire_input.mjs')).tripwireWalk(sneakPath,saveTripwire);
   build.tripwire=sneak.tripwire.record;
 }
-if (sneak && !fromCavern) throw Error('sneak walk requires --from-cavern');
+if (sneak && !fromCavern && !(continuous && process.argv.includes('--cavern-walk')))
+  throw Error('sneak walk requires --from-cavern or continuous cavern entry');
+if (continuous && saveTripwire) throw Error('unexpected --save-tripwire in continuous route');
 if (sneak) build.sneak=sneak.record;
 const saveCavern=process.argv.includes('--save-cavern');
 const cavern=process.argv.includes('--cavern-walk')?
   (await import('./cavern_input.mjs')).cavernWalk(JSON.parse(process.env.REOBLIVION_CAVERN_PATH),saveCavern):null;
 if (saveCavern && !cavern) throw Error('--save-cavern requires --cavern-walk');
-if (cavern && !fromHall) throw Error('cavern walk requires --from-hall');
+if (cavern && !fromHall && !(continuous && process.argv.includes('--hall-walk')))
+  throw Error('cavern walk requires --from-hall or continuous lower hall');
+if (continuous && saveCavern) throw Error('unexpected --save-cavern in continuous route');
 if (cavern) build.cavern=cavern.record;
 const magic=process.argv.includes('--magic-walk')?(await import('./magic_input.mjs')).magicWalk():null;
 if (magic && !restoreDungeon && !(continuous && process.argv.includes('--enter-dungeon')))
@@ -261,7 +265,7 @@ if (dungeon) {
   build.dungeon=breach.dungeon.record;
 }
 if (pitVoiceReads) build.pitVoiceReads=pitVoiceReads;
-const gate=continuous?(await import('./continuous_input.mjs')).continuousGear({dialogue,walk,breach,magic,
+const gate=continuous?(await import('./continuous_input.mjs')).continuousGear({dialogue,walk,breach,magic,cavern,sneak,
   progress:process.argv.includes('--trace-progress')?row=>console.error(JSON.stringify(row)):undefined
 }):escort || process.argv.includes('--trace-gate')?(await import('./gate_input.mjs')).gateRoute(undefined,{
   chestState:fromChest?(await import('./chest_input.mjs')).chestState:undefined,
@@ -378,8 +382,9 @@ if (forms || process.argv.includes('--mock-renderer')) {
         build.camp.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
         build.camp.fogClears=(build.camp.fogClears??0)+1;
       }
-      if (build.cavern && !surface && flags===1 && color===0x171814) {
-        build.cavern.firstFog??=build.sceneSwaps-player.quest.controlsAt+1;
+      if (build.cavern && (!continuous || build.continuous.cavernAt!==undefined && build.continuous.sneakAt===undefined) &&
+          !surface && flags===1 && color===0x171814) {
+        build.cavern.firstFog??=build.sceneSwaps-player.quest.controlsAt+1-(build.continuous?.cavernAt??0);
         build.cavern.fogClears=(build.cavern.fogClears??0)+1;
       }
       if (build.dungeon && (!continuous || build.continuous.wallAt!==undefined && build.continuous.magicAt===undefined) &&
@@ -689,7 +694,7 @@ for (let slice=0;slice<sliceLimit;slice++) {
     if (stop.pc!==newGame.result.entry || stop.reason!=='budget') throw Error('New Game stop mismatch');
     // Charge the loading trace separately from startup and dialog input.
     // This transition is observed only once. Keep the presentation cap.
-    sliceLimit=slice+1+(passage?720000:dialogue?520000:retreat?360000:escort?240000:75000);
+    sliceLimit=slice+1+(continuous && cavern?1440000:passage?720000:dialogue?520000:retreat?360000:escort?240000:75000);
     build.startPresent=build.presents;
     initialCalls=runtime.stats().calls;
     tableProbe?.sample('menu');
@@ -740,7 +745,8 @@ if (forms) {
     const loading=changes.find(r=>r.n>down && r.menus.includes(1007));
     const hud=changes.find(r=>r.n>loading?.n && r.id===0x380bd && r.menus.includes(1004) &&
       !r.menus.some(i=>[1001,1007,1008,1009,1011].includes(i)));
-    const offset=build.pageReuse.firstUse.intervals.length-cavern.duration;
+    const following=build.continuous?.sneakAt===undefined?0:(sneak.tripwire?.duration??sneak.duration)+1;
+    const offset=build.pageReuse.firstUse.intervals.length-cavern.duration-following;
     if (hud) cavern.record.doorRanges=pages.firstRanges(offset+down,offset+hud.n);
   }
   for (const [name,row] of Object.entries(readStats))

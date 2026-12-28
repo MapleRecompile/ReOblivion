@@ -124,3 +124,56 @@ test('a live dungeon uses local sample zero without a save or Continue',async()=
   assert.equal(cp.record.resumed,false);
   assert.equal(cp.record.polls,0);
 });
+
+test('the same guest hands off hall, cavern and patrol on consecutive presents with independent sound clocks',()=>{
+  const seen=[],completed=[],sounds=[],guest={};
+  const route=(_,o)=>{
+    const name=o.sneak?'sneak':o.cavern?'cavern':o.magic?'magic':o.breach?'wall':o.walk?'pit':'prison';
+    if (o.cavern || o.sneak) assert.equal(o.liveCell,true);
+    if (o.cavern) assert.equal(o.fromHall,true);
+    if (o.sneak) assert.equal(o.fromCavern,true);
+    let end=name==='wall'?30:name==='pit'?99:1;
+    return {passage:{start:0},get end(){return end;},
+      soundProfile:{emit(){},onNaturalEnd:id=>sounds.push([name,id])},
+      summary(){completed.push(name);return {name};},
+      present(rt,n){assert.equal(rt,guest);seen.push([name,n]);if(name==='pit' && n===1) end=1;}};
+  };
+  const options={dialogue:{},walk:{gear:{record:{hud:1}}},
+    breach:{dungeon:{record:{tutorial:{closed:5,payloadMatches:true,button:1}}}},
+    magic:{zombie:{record:{hall:Array(17)}}},
+    cavern:{record:{up:1,trail:[{id:0x380bd,back:0x2485c}]}},sneak:{}};
+  const chain=continuousGear(options,route);
+  assert.equal(chain.end,138);
+  for(let n=0;n<=chain.end;n++) {
+    chain.present(guest,n,{});
+    if (n>=36) chain.soundProfile.onNaturalEnd(n);
+  }
+  assert.equal(chain.end,40);
+  assert.equal(chain.record.cavernAt,37);
+  assert.equal(chain.record.sneakAt,39);
+  assert.deepEqual(seen.slice(-6),[['magic',0],['magic',1],['cavern',0],['cavern',1],['sneak',0],['sneak',1]]);
+  assert.deepEqual(sounds,[['magic',36],['cavern',37],['cavern',38],['sneak',39],['sneak',40]]);
+  assert.equal(chain.summary().sneak.name,'sneak');
+  assert.deepEqual(completed,['prison','pit','wall','magic','cavern','sneak']);
+  assert.throws(()=>continuousGear({...options,cavern:null},route),/missing live cavern/);
+  assert.throws(()=>continuousGear({...options,magic:{}},route),/lower hall/);
+  options.cavern.record.trail[0].back=0;
+  const incomplete=continuousGear(options,route);
+  assert.throws(()=>{for(let n=0;n<=40;n++) incomplete.present(guest,n,{});},/incomplete cavern entry/);
+});
+
+test('live cells use distinct initial quest stages and cannot send F5 or report Continue',()=>{
+  const make=o=>passageCheckpoint(true,false,false,false,null,false,false,
+    {restoreDungeon:true,liveCell:true,...o});
+  assert.throws(()=>make({fromHall:true}),/live cell/);
+  assert.throws(()=>make({fromCavern:true}),/live cell/);
+  for(const [options,mq] of [[{fromHall:true,cavern:{duration:4500,record:{}}},52],
+      [{fromHall:true,cavern:{duration:4500,record:{}}},72],[{fromCavern:true,sneak:{duration:1100}},76]]) {
+    const cp=make(options),end=cp.begin(0);
+    for(const n of [0,4,6,end]) cp.present({receiveInput:assert.fail},n,{cg:30,mq,menus:[1004]});
+    cp.summary(end);
+    assert.equal(cp.record.resumed,false);
+    cp.record.frames[0].mq=10;
+    assert.throws(()=>cp.summary(end),/checkpoint/);
+  }
+});

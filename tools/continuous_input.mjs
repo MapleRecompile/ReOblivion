@@ -1,42 +1,53 @@
 import {gateRoute} from './gate_input.mjs';
 
-// Chain input drivers only. The game, devices, resident cells and task state
-// stay live across the F5 checkpoint. Each driver has its own frame origin.
-export function continuousGear({dialogue,walk,progress,breach,magic},route=gateRoute) {
+// Change the input driver's clock only. All legs share the game, devices,
+// resident cells, sound buffers, saves and scheduler, including across doors.
+export function continuousGear({dialogue,walk,progress,breach,magic,cavern,sneak},route=gateRoute) {
   if (!dialogue || !walk?.gear) throw Error('expected dialogue and pit equipment');
-  const start=route(undefined,{dialogue,passage:true,progress});
-  const pit=route(undefined,{passage:true,walk,progress,fromPrison:true});
-  const record={prison:start.passage,pit:pit.passage};
-  const wall=breach?route(undefined,{passage:true,breach,progress,fromPit:true}):null;
-  if (wall) record.wall=wall.passage;
   const reply=breach?.dungeon?.record.tutorial;
   if (magic && !reply) throw Error('missing live dungeon tutorial');
-  const next=magic?route(undefined,{passage:true,restoreDungeon:true,fromDoor:true,magic,progress}):null;
-  if (next) record.magic=next.passage;
-  let active=start,prison,gear,arrival;
+  if (cavern && !magic?.zombie?.record.hall) throw Error('missing live lower hall');
+  if (sneak && !cavern) throw Error('missing live cavern entry');
+  const legs=[],record={},completed={};
+  function add(name,options,ready) {
+    const driver=route(undefined,{passage:true,progress,...options});
+    legs.push({name,driver,ready});
+    record[name]=driver.passage;
+  }
+  add('prison',{dialogue},()=>{
+    if (record.prison.start===undefined) throw Error('no prison checkpoint');
+  });
+  add('pit',{walk,fromPrison:true},()=>{
+    if (!walk.gear.record.hud) throw Error('no equipped HUD before breach');
+  });
+  if (breach) add('wall',{breach,fromPit:true},()=>{
+    if (!reply.closed || !reply.payloadMatches || reply.button!==1 || active.end<reply.closed+25)
+      throw Error('incomplete live tutorial');
+  });
+  if (magic) add('magic',{restoreDungeon:true,fromDoor:true,magic},()=>{
+    if (magic.zombie.record.hall.length!==17) throw Error('incomplete lower hall');
+  });
+  if (cavern) add('cavern',{restoreDungeon:true,fromHall:true,liveCell:true,cavern},()=>{
+    const last=cavern.record.trail.at(-1);
+    if (!cavern.record.up || last?.id!==0x380bd || last.back!==0x2485c)
+      throw Error('incomplete cavern entry');
+  });
+  if (sneak) add('sneak',{restoreDungeon:true,fromCavern:true,liveCell:true,sneak});
+  let index=0,origin=0,active=legs[0].driver;
   function present(rt,n,state) {
-    if (active===start && n===start.end+1) {
-      if (start.passage.start===undefined) throw Error('no prison checkpoint');
-      prison=start.summary();
-      record.pitAt=n;
-      active=pit;
-    } else if (active===pit && wall && n===record.pitAt+pit.end+1) {
-      if (!walk.gear.record.hud) throw Error('no equipped HUD before breach');
-      gear=pit.summary();
-      record.wallAt=n;
-      active=wall;
-    } else if (active===wall && next && n===record.wallAt+wall.end+1) {
-      if (!reply.closed || !reply.payloadMatches || reply.button!==1 || wall.end<reply.closed+25)
-        throw Error('incomplete live tutorial');
-      arrival=wall.summary();
-      record.magicAt=n;
-      active=next;
+    if (index+1<legs.length && n===origin+active.end+1) {
+      const leg=legs[index];
+      leg.ready();
+      completed[leg.name]=active.summary();
+      const next=legs[++index];
+      record[next.name+'At']=origin=n;
+      active=next.driver;
     }
-    active.present(rt,n-(record.magicAt??record.wallAt??record.pitAt??0),state);
+    active.present(rt,n-origin,state);
   }
   return {name:'gate',record,present,tracksMovement:true,tracksCursor:true,
-    soundProfile:{...start.soundProfile,traceEnds:true,
-      ...(next?{onNaturalEnd:id=>active.soundProfile.onNaturalEnd?.(id)}:{}),
+    soundProfile:{...active.soundProfile,traceEnds:true,
+      ...(magic?{onNaturalEnd:id=>active.soundProfile.onNaturalEnd?.(id)}:{}),
       emit:event=>active.soundProfile.emit(event)},
     observe:(rt,r)=>active.observe(rt,r),
     get stages(){return active.stages;},
@@ -45,16 +56,16 @@ export function continuousGear({dialogue,walk,progress,breach,magic},route=gateR
     get back(){return active.back;},
     get audio(){return active.audio;},
     get end(){
-      const pitEnd=(record.pitAt??(start.end+1))+pit.end;
-      const wallEnd=wall?pitEnd+1+wall.end:pitEnd;
-      return next?wallEnd+1+next.end:wallEnd;
+      // Drivers can shorten a leg at a verified checkpoint. Completed legs
+      // have fixed origins and are never polled again.
+      let end=origin+active.end;
+      for (let i=index+1;i<legs.length;i++) end+=1+legs[i].driver.end;
+      return end;
     },
     summary() {
-      if (!prison) throw Error('incomplete prison dialogue');
-      if (wall && !gear) throw Error('incomplete pit');
-      if (next && !arrival) throw Error('incomplete dungeon entry');
-      return {...(gear??pit.summary()),prison,...(wall?{wall:arrival??wall.summary()}:{}),
-        ...(next?{magic:next.summary()}:{})};
+      if (index!==legs.length-1) throw Error('incomplete '+legs[index].name);
+      const {pit,...other}={...completed,[legs[index].name]:active.summary()};
+      return {...pit,...other};
     }
   };
 }
