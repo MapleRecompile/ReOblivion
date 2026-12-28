@@ -1,0 +1,371 @@
+{
+  "game": "tes4-1.0.228-cb6aa2fb",
+  "wasmSha256": "a559c9306e068da685f9daa520754024eb57fb70f8b3b642fc494741a3186f25",
+  "probe": "tools/mod_plugin_probe.mjs",
+  "results": [
+    {
+      "mode": "base",
+      "generation": 1,
+      "fingerprint": "39fad03d03f37d526e1f07cb8f1eb3ae93d4269ff740fafea401fe80e6c14e06",
+      "packagesLowToHigh": [],
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        }
+      ],
+      "pluginReads": [],
+      "masterGlobals": 66,
+      "loadedGlobals": 66,
+      "chosen": [
+        {
+          "id": "0x00014d24",
+          "name": "HasGrace",
+          "value": 0
+        }
+      ],
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "presents": 102,
+      "polls": 6363951,
+      "tlsCalls": {
+        "GetLastError": 936695,
+        "TlsGetValue": 935629,
+        "SetLastError": 935629
+      }
+    },
+    {
+      "mode": "single",
+      "generation": 2,
+      "fingerprint": "954118988ed30e5f345d891080b93ed5eec6f416683549f80e52272188032c45",
+      "packagesLowToHigh": [
+        "alpha",
+        "bravo"
+      ],
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        },
+        {
+          "name": "Alpha.esp",
+          "modifiedMs": 1136073720000,
+          "sha256": "184ee034bee10deab5796481d01cd378f377bfe61c12bba635d9725a37757a3c"
+        }
+      ],
+      "pluginReads": [
+        [
+          "Data/Alpha.esp",
+          0,
+          202
+        ],
+        [
+          "Data/Bravo.esp",
+          0,
+          202
+        ]
+      ],
+      "masterGlobals": 66,
+      "loadedGlobals": 67,
+      "chosen": [
+        {
+          "id": "0x01000800",
+          "name": "ReOblivionAlpha",
+          "value": 123
+        },
+        {
+          "id": "0x00014d24",
+          "name": "HasGrace",
+          "value": 7
+        }
+      ],
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "presents": 102,
+      "polls": 55089073,
+      "tlsCalls": {
+        "GetLastError": 17422255,
+        "TlsGetValue": 17421188,
+        "SetLastError": 17421188
+      }
+    },
+    {
+      "mode": "forward",
+      "generation": 3,
+      "fingerprint": "13a7dac64d0c3b9604966cfa7dc713e87921aa970b911ace5a773a58d99a7e48",
+      "packagesLowToHigh": [
+        "alpha",
+        "bravo"
+      ],
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        },
+        {
+          "name": "Alpha.esp",
+          "modifiedMs": 1136073720000,
+          "sha256": "184ee034bee10deab5796481d01cd378f377bfe61c12bba635d9725a37757a3c"
+        },
+        {
+          "name": "Bravo.esp",
+          "modifiedMs": 1136073840000,
+          "sha256": "985a1ad250129bfd2925837c2bc393e258a31e91d6a0634880f68556c2e2a2a0"
+        }
+      ],
+      "pluginReads": [
+        [
+          "Data/Alpha.esp",
+          0,
+          202
+        ],
+        [
+          "Data/Bravo.esp",
+          0,
+          202
+        ]
+      ],
+      "masterGlobals": 66,
+      "loadedGlobals": 68,
+      "chosen": [
+        {
+          "id": "0x02000800",
+          "name": "ReOblivionBravo",
+          "value": 456
+        },
+        {
+          "id": "0x01000800",
+          "name": "ReOblivionAlpha",
+          "value": 123
+        },
+        {
+          "id": "0x00014d24",
+          "name": "HasGrace",
+          "value": 13
+        }
+      ],
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "presents": 102,
+      "polls": 57004882,
+      "tlsCalls": {
+        "GetLastError": 17422321,
+        "TlsGetValue": 17421253,
+        "SetLastError": 17421253
+      }
+    },
+    {
+      "mode": "reverse",
+      "generation": 4,
+      "fingerprint": "1549ca237ac371559fc83215ffcb4e0cd205981d8b09b7ccaffc8dd06a25edc4",
+      "packagesLowToHigh": [
+        "alpha",
+        "bravo"
+      ],
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        },
+        {
+          "name": "Bravo.esp",
+          "modifiedMs": 1136073720000,
+          "sha256": "985a1ad250129bfd2925837c2bc393e258a31e91d6a0634880f68556c2e2a2a0"
+        },
+        {
+          "name": "Alpha.esp",
+          "modifiedMs": 1136073840000,
+          "sha256": "184ee034bee10deab5796481d01cd378f377bfe61c12bba635d9725a37757a3c"
+        }
+      ],
+      "pluginReads": [
+        [
+          "Data/Alpha.esp",
+          0,
+          202
+        ],
+        [
+          "Data/Bravo.esp",
+          0,
+          202
+        ]
+      ],
+      "masterGlobals": 66,
+      "loadedGlobals": 68,
+      "chosen": [
+        {
+          "id": "0x02000800",
+          "name": "ReOblivionAlpha",
+          "value": 123
+        },
+        {
+          "id": "0x01000800",
+          "name": "ReOblivionBravo",
+          "value": 456
+        },
+        {
+          "id": "0x00014d24",
+          "name": "HasGrace",
+          "value": 7
+        }
+      ],
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "presents": 102,
+      "polls": 56482431,
+      "tlsCalls": {
+        "GetLastError": 17422336,
+        "TlsGetValue": 17421268,
+        "SetLastError": 17421268
+      }
+    },
+    {
+      "mode": "rollback",
+      "generation": 5,
+      "fingerprint": "954118988ed30e5f345d891080b93ed5eec6f416683549f80e52272188032c45",
+      "packagesLowToHigh": [
+        "alpha",
+        "bravo"
+      ],
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        },
+        {
+          "name": "Alpha.esp",
+          "modifiedMs": 1136073720000,
+          "sha256": "184ee034bee10deab5796481d01cd378f377bfe61c12bba635d9725a37757a3c"
+        }
+      ],
+      "pluginReads": [
+        [
+          "Data/Alpha.esp",
+          0,
+          202
+        ],
+        [
+          "Data/Bravo.esp",
+          0,
+          202
+        ]
+      ],
+      "masterGlobals": 66,
+      "loadedGlobals": 67,
+      "chosen": [
+        {
+          "id": "0x01000800",
+          "name": "ReOblivionAlpha",
+          "value": 123
+        },
+        {
+          "id": "0x00014d24",
+          "name": "HasGrace",
+          "value": 7
+        }
+      ],
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "presents": 102,
+      "polls": 56617759,
+      "tlsCalls": {
+        "GetLastError": 17422219,
+        "TlsGetValue": 17421152,
+        "SetLastError": 17421152
+      }
+    },
+    {
+      "mode": "disabled",
+      "generation": 6,
+      "fingerprint": "0065127f5eddd493d5d5e16594db8a1eb68b4c959db88b44cd85157a3944ee6f",
+      "packagesLowToHigh": [
+        "alpha",
+        "bravo"
+      ],
+      "plugins": [
+        {
+          "name": "Oblivion.esm",
+          "modifiedMs": 1136073600000,
+          "sha256": "c85fad852fe77b42a8443094c703b349058322564cdc9982e15062b8db597b99"
+        }
+      ],
+      "pluginReads": [
+        [
+          "Data/Alpha.esp",
+          0,
+          202
+        ],
+        [
+          "Data/Bravo.esp",
+          0,
+          202
+        ]
+      ],
+      "masterGlobals": 66,
+      "loadedGlobals": 66,
+      "chosen": [
+        {
+          "id": "0x00014d24",
+          "name": "HasGrace",
+          "value": 0
+        }
+      ],
+      "controls": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "presents": 103,
+      "polls": 7545693,
+      "tlsCalls": {
+        "GetLastError": 936995,
+        "TlsGetValue": 935929,
+        "SetLastError": 935929
+      }
+    }
+  ]
+}
