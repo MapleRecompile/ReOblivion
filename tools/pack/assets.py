@@ -36,8 +36,8 @@ def group(key):
     return 'menu'
 
 
-def encode(data):
-    compressed = zstd.compress(data, level=1)
+def encode(data, *, level=1):
+    compressed = zstd.compress(data, level=level)
     return (1, compressed) if len(compressed) < len(data) else (0, data)
 
 

@@ -47,7 +47,7 @@ def pack(wasm,root,size):
         while raw:=stream.read(size):
             total.update(raw)
             meta['bytes']+=len(raw)
-            codec,stored=encode(raw)
+            codec,stored=encode(raw,level=8)
             if len(buf)+len(stored)>OBJECT:
                 flush()
             rows.append([len(stored),codec,digest(stored),digest(raw)])

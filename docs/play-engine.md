@@ -66,3 +66,33 @@ Wasm 冷启动 236 个 Range，暖启动为零。两次均有 37 次文件读取
 node --test tests/host/engine_worker.test.mjs tests/host/worker_assets.test.mjs
 REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tools.accept_play_engine --pace balanced --io-window --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
+
+## 引擎压缩等级
+
+本机 [playEngine](../tools/play_engine.mjs) 和[离线引擎打包](../tools/pack/engine.py)使用 Zstd 8 级。仅压缩引擎，游戏资源包仍用 1 级。以前的测量基于旧编码。新旧压缩块的编码摘要可能不同，升级当天不能假定已有缓存命中。相同版本仍按块复查并复用。
+
+```sh
+node tools/perf/engine_levels.mjs build/fps-stack-spike-single/candidate
+node tools/perf/engine_levels.mjs build/fps-stack-spike-single/candidate --reverse
+.venv/bin/python -m tools.pack.engine --wasm build/fps-stack-spike-single/candidate/oblivion.wasm
+```
+
+[分级测试](../tools/perf/engine_levels.mjs)用 `af3623da9399`，128,325,248 字节，123 个原始块，每块至多 1 MiB。Node 25.6.0，Zstd 1.5.7。逐块异步编码，用浏览器备用 Wasm 解码器复原并比较全部字节。正反序输出摘要一致。Range 次数按每块独立拆至最多 128 KiB 计算，不含目录和发布信息。请求字节含两个索引。编解码时间仅含对应调用，不包含网络、摘要、编译和磁盘。
+
+| 级别 | 请求字节 | Range 次数 | 串行编码 ms 正 / 反 | Wasm 解码 ms 正 / 反 |
+|---|---:|---:|---:|---:|
+| 1 | 22,282,108 | 244 | 246 / 235 | 121 / 116 |
+| 3 | 20,661,041 | 244 | 265 / 280 | 114 / 118 |
+| 5 | 19,524,445 | 223 | 556 / 580 | 111 / 117 |
+| 8 | 17,626,671 | 189 | 1,251 / 1,328 | 104 / 109 |
+| 12 | 17,354,070 | 186 | 3,004 / 3,068 | 109 / 120 |
+
+8 级节约 4,655,437 字节，约 20.89%。12 级再少 272,601 字节，编码用时增加约 1.7 秒。本地服务在首次请求时即时打包，每批最多两个异步压缩任务，按文件顺序读、核对、输出。实测首次打包和读取两份索引约 810 ms，目录摘要与串行相同。服务保留同版本快照，后续请求无需重打。独立 Python 预打包两次结果相同，两个对象合计 17,484,986 字节，目录 18,113 字节。两种打包器独立产出各自的完整目录及编码块，不能混用。
+
+| 本机版本 | 8 级压缩块字节 | 两份索引字节 | 合计字节 |
+|---|---:|---:|---:|
+| 基础版 | 16,879,374 | 18,047 | 16,897,421 |
+| 723 区 | 17,216,758 | 18,337 | 17,235,095 |
+| 1,439 区 visits | 17,561,399 | 18,629 | 17,580,028 |
+| 1,439 区栈合并 | 17,579,185 | 18,630 | 17,597,815 |
+| 1,486 区栈合并及扩区 | 17,608,044 | 18,627 | 17,626,671 |

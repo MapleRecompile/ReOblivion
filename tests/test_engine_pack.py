@@ -1,9 +1,11 @@
 from pathlib import Path
 import random
+from unittest.mock import patch
 from tempfile import TemporaryDirectory
 import unittest
 
 try:
+    from tools.pack.assets import encode
     from tools.pack.engine import block_size, build, verify, SIZES
 except ModuleNotFoundError as error:
     if error.name!='compression':
@@ -33,7 +35,9 @@ class EnginePack(unittest.TestCase):
             root=Path(folder)
             wasm=root/'sample.wasm'
             wasm.write_bytes(b'\0asm\x01\0\0\0'+bytes(SIZES[0])+random.Random(7).randbytes(SIZES[0]+1))
-            meta=build(wasm,root/'a',SIZES[0])
+            with patch('tools.pack.engine.encode',wraps=encode) as compress:
+                meta=build(wasm,root/'a',SIZES[0])
+                self.assertEqual([c.kwargs for c in compress.call_args_list],[dict(level=8)]*3)
             self.assertEqual(meta['blocks'],3)
             self.assertEqual(meta,build(wasm,root/'b',SIZES[0]))
             path=next((root/'a/engine').glob('*.pack'))

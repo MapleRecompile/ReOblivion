@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {zstdDecompressSync} from 'node:zlib';
+import {constants,zstdCompress,zstdDecompressSync} from 'node:zlib';
+import {promisify} from 'node:util';
 import {playEngine} from '../../tools/play_engine.mjs';
 import {engineAssets} from '../../web/play-engine.mjs';
 import {openEngineCache} from '../../web/r2/engine_cache.mjs';
@@ -124,5 +125,21 @@ test('a release pins its object IDs, shares packing and rejects stale builds and
   await handle(release);
   assert.equal((await handle(path,'bytes=0-1')).error,409);
   assert.equal((await handle(index)).error,409);
+  assert.equal(state.opened,state.closed);
+});
+
+test('ordered pairs and the odd final block match serial level 8 encoding',async()=>{
+  const block=1<<20,bytes=Buffer.concat([fixture(),fixture()]);
+  const {handle,state}=server(bytes);
+  const release=JSON.parse((await handle('/stream/release.json')).bytes);
+  const catalog=JSON.parse((await handle('/stream/catalog/'+release.catalog+'.json')).bytes);
+  assert.equal(release.wasmSha256,digest(bytes));
+  const rows=catalog.objects.flatMap(o=>o[2]);
+  assert.equal(rows.length,3);
+  for(const [i,row] of rows.entries()) {
+    const raw=bytes.subarray(i*block,(i+1)*block);
+    const encoded=await promisify(zstdCompress)(raw,{params:{[constants.ZSTD_c_compressionLevel]:8}});
+    assert.deepEqual(row,[encoded.length,1,digest(encoded),digest(raw)]);
+  }
   assert.equal(state.opened,state.closed);
 });

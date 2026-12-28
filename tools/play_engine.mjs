@@ -39,20 +39,30 @@ async function pack({file,sha,size}) {
     objects.push([id,length,rows]);
     parts=[];rows=[];length=0;
   }
-  for (let start=0;start<size;start+=blockBytes) {
-    const bytes=Buffer.allocUnsafe(Math.min(blockBytes,size-start));
-    for (let n=0;n<bytes.length;) {
-      const {bytesRead}=await file.read(bytes,n,bytes.length-n,start+n);
-      if (!bytesRead) throw Error('truncated engine');
-      n+=bytesRead;
+  // The first request builds a snapshot. Bound compression to two libuv
+  // jobs and keep the file reads, digest and catalog order deterministic.
+  const options={params:{[zlib.constants.ZSTD_c_compressionLevel]:8}};
+  for (let start=0;start<size;) {
+    const batch=[];
+    for (;batch.length<2 && start<size;start+=blockBytes) {
+      const bytes=Buffer.allocUnsafe(Math.min(blockBytes,size-start));
+      for (let n=0;n<bytes.length;) {
+        const {bytesRead}=await file.read(bytes,n,bytes.length-n,start+n);
+        if (!bytesRead) throw Error('truncated engine');
+        n+=bytesRead;
+      }
+      hash.update(bytes);
+      batch.push(bytes);
     }
-    hash.update(bytes);
-    const encoded=await compress(bytes,{params:{[zlib.constants.ZSTD_c_compressionLevel]:1}});
-    const codec=+(encoded.length<bytes.length),stored=codec?encoded:bytes;
-    if (length+stored.length>16*blockBytes) flush();
-    rows.push([stored.length,codec,digest(stored),digest(bytes)]);
-    parts.push(stored);
-    length+=stored.length;
+    const results=await Promise.all(batch.map(bytes=>compress(bytes,options)));
+    for (const [i,bytes] of batch.entries()) {
+      const encoded=results[i];
+      const codec=+(encoded.length<bytes.length),stored=codec?encoded:bytes;
+      if (length+stored.length>16*blockBytes) flush();
+      rows.push([stored.length,codec,digest(stored),digest(bytes)]);
+      parts.push(stored);
+      length+=stored.length;
+    }
   }
   if (hash.digest('hex')!==sha) throw Error('engine changed while packing');
   flush();
