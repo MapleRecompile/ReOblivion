@@ -80,6 +80,9 @@ worker.onmessage=({data})=>{
         ' · P99 '+data.p99Ms+' ms\n最慢 '+ms+' ms · 异步等待 '+waitMs+' ms · 主动让出 '+yieldMs+
         ' ms · 收到 '+(received/1024).toFixed(1)+' KiB';
     }
+    if (data.low1Fps!=null) status.title+='\n最近 '+data.intervals+' 个间隔的 1% Low '+data.low1Fps+' FPS';
+    if (data.last10sFps!=null) status.title+='\n最近 10 秒 '+data.last10sFps+
+      ' FPS · 首次提交以来最低 10 秒 '+data.worst10sFps+' FPS（含加载）';
     if (data.frames) {
       loading.hidden=true;
       const latency=data.p95Ms===null?'':' · P95 '+data.p95Ms+' ms';

@@ -66,7 +66,7 @@ async function loop(canvas,graphics,device,w,layout,imports,mount,pluginPlan,db,
   const present=target.present;
   target.present=()=>{
     const code=present();
-    if (!code) {metrics.present(performance.now(),source.stats().received);swapped=true;}
+    if (!code) {metrics.present(performance.now(),source.receivedBytes());swapped=true;}
     return code;
   };
   status('正在初始化原版引擎');

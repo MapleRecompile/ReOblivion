@@ -1,8 +1,41 @@
 import {FRAME_BUDGET_MS} from './telemetry.mjs';
 
+// Exact minimum over rolling (t - 10s, t] windows ending between the
+// first and last Present. In a gap the count can only fall, so check the
+// left limit before adding each frame. Expiry coincident with a frame is
+// counted together with its arrival. Drop this metric on ring overflow.
+function rollingCadence() {
+  const times=new Float64Array(8192),epsilon=1e-7;
+  let first,head=0,count=0,worst=Infinity,overflow=false;
+  function expire(cutoff) {
+    while (count && times[head]<=cutoff) {
+      head=(head+1)%times.length;
+      count--;
+    }
+  }
+  return {
+    present(now) {
+      if (overflow) return;
+      first??=now;
+      const cutoff=now-10000;
+      expire(cutoff-epsilon);
+      if (cutoff>first+epsilon) worst=Math.min(worst,count);
+      expire(cutoff+epsilon);
+      if (count===times.length) {overflow=true;return;}
+      times[(head+count++)%times.length]=now;
+      if (cutoff>=first) worst=Math.min(worst,count);
+    },
+    sample() {
+      if (overflow || !Number.isFinite(worst)) return {};
+      return {last10sFps:count/10,worst10sFps:worst/10};
+    }
+  };
+}
+
 // Submission timing, not monitor refreshes. Don't let the startup load
 // become the first frame interval or drop a stall across a reporting boundary.
 export function playMetrics(start) {
+  const rolling=rollingCadence();
   const intervals=new Float64Array(120);
   const waits=new Float64Array(intervals.length),yields=new Float64Array(intervals.length);
   const arrivals=new Float64Array(intervals.length);
@@ -17,13 +50,17 @@ export function playMetrics(start) {
     const worst={ms:round(peak),waitMs:round(waits[i]),yieldMs:round(yields[i]),received:arrivals[i]};
     let overBudget=0;
     for (const dt of sorted) if (dt>FRAME_BUDGET_MS+1e-7) overBudget++;
-    return {intervals:length,overBudget,worst,p95Ms:Math.round(sorted[Math.ceil(length*0.95)-1]),
+    const slow=Math.ceil(length/100);
+    const low1Fps=length>=100 && peak>0?
+      round(1000*slow/sorted.subarray(length-slow).reduce((a,b)=>a+b,0)):null;
+    return {intervals:length,overBudget,worst,low1Fps,...rolling.sample(),p95Ms:Math.round(sorted[Math.ceil(length*0.95)-1]),
       p99Ms:round(sorted[Math.ceil(length*0.99)-1])};
   }
   return {
     wait(ms) {waitMs+=ms;},
     yield(ms) {yieldMs+=ms;},
     present(now,received=0) {
+      rolling.present(now);
       if (previous!==undefined) {
         const i=(frames-1)%intervals.length;
         intervals[i]=now-previous;

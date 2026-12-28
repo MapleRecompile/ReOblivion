@@ -42,7 +42,7 @@ const server=createServer(async(req,res)=>{
       let msg='';
       for await (const chunk of req) {
         msg+=chunk;
-        if (msg.length>1200) return error(413);
+        if (msg.length>(path==='/status'?2048:1200)) return error(413);
       }
       if (path==='/unmapped') {
         let event;

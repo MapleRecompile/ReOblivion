@@ -17,6 +17,7 @@ test('local play fetches only touched pages, coalesces readers and copies out ac
   b.fill(3);
   assert.deepEqual([...await src.readAt(path,65536,1)],[1]);
   assert.deepEqual(reads,['/asset/0/1','/asset/0/2']);
+  assert.equal(src.receivedBytes(),65539);
   assert.deepEqual(src.stats(),{received:65539,hits:2,pages:2});
   await src.readAt(path,0,1);
   await src.readAt(path,65536,1);

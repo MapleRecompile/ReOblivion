@@ -50,7 +50,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
     if (reader) data.pace=reader.stats();
     return data;
   }
-  return {files,stats,async readAt(name,offset,size) {
+  return {files,stats,receivedBytes:()=>received,async readAt(name,offset,size) {
     const id=ids.get(name);
     if (id===undefined || ![offset,size].every(n=>Number.isSafeInteger(n) && n>=0) ||
         offset+size>files[id].bytes) throw RangeError('invalid asset range');

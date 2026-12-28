@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {frameMetrics} from '../../tools/perf/metrics.mjs';
 import {playMetrics} from '../../web/play-metrics.mjs';
 
 test('interactive metrics keep a bounded P95 and measure actual page arrivals over wall time',()=>{
@@ -53,4 +54,33 @@ test('paced sessions report the network budget independently of logical arrivals
   const row=meter.sample(1000,source);
   assert.deepEqual(row.pace,pace);
   assert.equal(row.bytesPerSecond,8454144);
+});
+
+test('interactive worst 10s agrees with full event replay including stalls between reports',()=>{
+  const source={stats:()=>({received:0,hits:0,pages:0})};
+  for(const gap of [0,15,1500,11000]) {
+    const meter=playMetrics(0);
+    const events=[];
+    for(let n=0;n<=1320;n++) {
+      const present=50000+n*1000/60+(n>730?gap:0);
+      events.push({present,visibleFrame:n});
+      meter.present(present);
+    }
+    const end=events.at(-1).present;
+    const row=meter.sample(end,source);
+    assert.equal(row.worst10sFps,frameMetrics({frames:{events},start:50000,end}).worst10sFps);
+    assert.equal(row.last10sFps,events.filter(e=>e.present>end-10000+1e-7).length/10);
+    assert.equal(row.low1Fps,60);
+  }
+});
+
+test('use the mean of the two slowest intervals for 120 samples, expire old timestamps on wrap',()=>{
+  const meter=playMetrics(0),source={stats:()=>({received:0,hits:0,pages:0})};
+  for(let i=0;i<=9000;i++) meter.present(20*i);
+  meter.present(180040);
+  meter.present(180100);
+  const row=meter.sample(180100,source);
+  assert.equal(row.low1Fps,20);
+  assert.equal(row.last10sFps,49.7);
+  assert.equal(row.worst10sFps,49.7);
 });
