@@ -140,3 +140,21 @@ test('page throughput excludes engine, HTTP hits and persistent reads even at fi
   assert.equal(plain.pageNetworkBytes,12);
   assert.equal(plain.networkBytesPerSecond,12);
 });
+
+test('the worst frame reports its longest individual wake, without retaining live promises',()=>{
+  const meter=playMetrics(0);
+  const source={stats:()=>({received:0})};
+  const io={symbol:'read',thread:2,site:16,reason:'io'};
+  meter.wait(1000,io);
+  meter.present(1100);
+  meter.wait(70.567,{...io,ready:Promise.resolve()});
+  meter.wait(5,{...io,symbol:'other'});
+  meter.present(1200);
+  meter.wait(80,{...io,symbol:'after'});
+  meter.present(1290);
+  const row=meter.sample(1300,source);
+  assert.deepEqual(row.worst.wake,{...io,ms:70.57});
+  assert.equal(row.worst.waitMs,75.57);
+  for (let i=1;i<=120;i++) meter.present(1290+i*20);
+  assert.equal(meter.sample(3700,source).worst.wake,undefined);
+});

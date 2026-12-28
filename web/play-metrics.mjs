@@ -40,7 +40,8 @@ export function playMetrics(start) {
   const rolling=rollingCadence();
   const intervals=new Float64Array(120);
   const waits=new Float64Array(intervals.length),yields=new Float64Array(intervals.length);
-  const arrivals=new Float64Array(intervals.length);
+  const arrivals=new Float64Array(intervals.length),wakes=new Array(intervals.length);
+  let longest;
   let previous,frames=0,last=start,seen=0,bytes=0,network=0;
   let waitMs=0,yieldMs=0,atPresent=0;
   function windowStats() {
@@ -50,6 +51,7 @@ export function playMetrics(start) {
     const peak=sorted[length-1],i=intervals.indexOf(peak);
     const round=ms=>Math.round(ms*100)/100;
     const worst={ms:round(peak),waitMs:round(waits[i]),yieldMs:round(yields[i]),received:arrivals[i]};
+    if (wakes[i]) worst.wake={...wakes[i],ms:round(wakes[i].ms)};
     let overBudget=0;
     for (const dt of sorted) if (dt>FRAME_BUDGET_MS+1e-7) overBudget++;
     const slow=Math.ceil(length/100);
@@ -59,7 +61,13 @@ export function playMetrics(start) {
       p99Ms:round(sorted[Math.ceil(length*0.99)-1])};
   }
   return {
-    wait(ms) {waitMs+=ms;},
+    wait(ms,cause) {
+      waitMs+=ms;
+      if (cause?.symbol && (!longest || ms>longest.ms)) {
+        const {thread,symbol,site,reason}=cause;
+        longest={thread,symbol,site,reason,ms};
+      }
+    },
     yield(ms) {yieldMs+=ms;},
     present(now,received=0) {
       rolling.present(now);
@@ -67,9 +75,11 @@ export function playMetrics(start) {
         const i=(frames-1)%intervals.length;
         intervals[i]=now-previous;
         waits[i]=waitMs;
+        wakes[i]=longest;
         yields[i]=yieldMs;
         arrivals[i]=received-atPresent;
       }
+      longest=undefined;
       waitMs=yieldMs=0;
       atPresent=received;
       previous=now;

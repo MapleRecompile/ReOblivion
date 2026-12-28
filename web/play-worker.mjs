@@ -105,7 +105,7 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     if (stop.reason==='io') {
       const begin=performance.now();
       await stop.ready;
-      metrics.wait(performance.now()-begin);
+      metrics.wait(performance.now()-begin,stop.wake??stop);
     } else if (!stop.handled && !stop.blocked && stop.reason!=='budget') {
       let saved;
       if (stop.reason==='unmapped' && wasmSha256) {

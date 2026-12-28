@@ -99,10 +99,12 @@ worker.onmessage=({data})=>{
         ' MiB · 本地复用 '+mib(p.engine.cached)+' MiB';
     }
     if (data.worst) {
-      const {ms,waitMs,yieldMs,received}=data.worst;
+      const {ms,waitMs,yieldMs,received,wake}=data.worst;
       status.title+='\n最近 '+data.intervals+' 个提交间隔中，'+data.overBudget+' 个超过 60 FPS 预算'+
         ' · P99 '+data.p99Ms+' ms\n最慢 '+ms+' ms · 异步等待 '+waitMs+' ms · 主动让出 '+yieldMs+
         ' ms · 收到 '+(received/1024).toFixed(1)+' KiB';
+      if (wake) status.title+='\n最长单次等待 '+wake.ms+' ms · 唤醒来源 '+wake.symbol+
+        (wake.site==null?'':' · 0x'+wake.site.toString(16))+(wake.thread?' · 线程 '+wake.thread:'');
     }
     if (data.low1Fps!=null) status.title+='\n最近 '+data.intervals+' 个间隔的 1% Low '+data.low1Fps+' FPS';
     if (data.last10sFps!=null) status.title+='\n最近 10 秒 '+data.last10sFps+
