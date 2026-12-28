@@ -1,0 +1,134 @@
+--- a/scalar.c
++++ b/scalar.c
+@@ -9,7 +9,9 @@
+ #define IMPORT(x) __attribute__((import_module("env"), import_name(#x)))
+ IMPORT(run) U run(U);
+ IMPORT(charge) void charge(U,U,U,U);
+-IMPORT(advance) U advance(U,U);
++IMPORT(enterOp) U enterOp(U,U);
++IMPORT(leaveOp) U leaveOp(U,U);
++IMPORT(tlsOp) U tlsOp(U,U);
+ static U GLOBAL guest,bytes,regs,last,stop,base,length,inc,dec,tid,enter,leave,get,set,tls;
+ static volatile U GLOBAL site,pc,sp,completed;
+ static volatile Counter GLOBAL additions,deletions,queries,reads,writes;
+@@ -65,12 +67,17 @@
+             }
+             put(regs,v);put(regs+16,a+cleanup);put(regs+32,target);
+             pc=target;sp=a+cleanup;
+-        } else {
+-            // TLS allocation state and lock ownership stay with the original
+-            // JS providers. A contention event is consumed once by the caller.
+-            if ((p!=enter && p!=leave && p!=tls) || !advance(thread,p)) return status;
+-            pc=load(regs+32);sp=load(regs+16);
+-        }
++        } else if (p==enter || p==leave || p==tls) {
++            U a=load(regs+16);
++            if (!teb || a<65536 || a>bytes-8) return status;
++            U target=load(guest+a);
++            if (target-base>=length) return status;
++            U arg=load(guest+a+4);
++            U v=p==enter?enterOp(thread,arg):p==leave?leaveOp(thread,arg):tlsOp(thread,arg);
++            if (p==enter && !v) return status;
++            put(regs,v);put(regs+16,a+8);put(regs+32,target);
++            pc=target;sp=a+8;
++        } else return status;
+         site=load(last);
+         completed=n+1;
+     }
+--- a/web/host/startup.mjs
++++ b/web/host/startup.mjs
+@@ -231,5 +231,8 @@
+       return ix<0?0:first+16*ix;
+     });
+   }
+-  return { handle, advance, importGaps, completed, ready };
++  function callback(pc) {
++    return batchable[(pc-first)>>>4];
++  }
++  return { handle, advance, importGaps, completed, ready, callback };
+ }
+--- a/web/host/runtime.mjs
++++ b/web/host/runtime.mjs
+@@ -108,17 +108,45 @@
+     return 0;
+   }
+   const addresses=host.ready(names);
++  const [enterLock,leaveLock,tlsGet]=addresses.slice(5).map(host.callback);
++  // The Wasm loop snapshots the validated frame first. Keep the lock table,
++  // guest sync and TLS allocation mask in their normal JS providers.
++  let enters=0,leaves=0,gets=0;
++  function enterOp(thread,a) {
++    const op=enterLock.scalar,v=op(thread>>>0,a>>>0);
++    if (v!==1) {
++      waiting={handled:false,pc:addresses[5],symbol:enterLock.symbol,reason:'wait',owner:v.waitFor,address:a>>>0};
++      return 0;
++    }
++    enters++;
++    return v;
++  }
++  function leaveOp(thread,a) {
++    const op=leaveLock.scalar,v=op(thread>>>0,a>>>0);
++    leaves++;
++    return v;
++  }
++  function tlsOp(thread,a) {
++    const op=tlsGet.scalar,v=op(thread>>>0,a>>>0);
++    gets++;
++    return v;
++  }
+   let idleTurns=0;
+-  const candidate=scheduling && last && w.stop_address && addresses.every(pc=>pc>0 && boundImport(pc)) &&
+-    new WebAssembly.Instance(sidecar,{env:{memory:w.memory,run:w.run,advance,
+-      charge(n,site,pc,sp){scheduling.chargeBatch(n,site>>>0,pc>>>0,sp>>>0);}
+-    }}).exports;
+-  if (candidate) {
+-    const module=new DataView(w.memory.buffer,w.module_table(),12);
+-    const [inc,dec,id,get,set,enter,leave,tls]=addresses;
+-    candidate.setup(w.guest(),w.capacity(),w.regs(),w.last_address(),w.stop_address(),
+-      module.getUint32(0,true),module.getUint32(4,true),inc,dec,id,enter,leave,get,set,tls);
+-  }
++  const specialized=new WebAssembly.Module(Uint8Array.from(atob('@CALLBACKS@'),c=>c.charCodeAt(0)));
++  function attach(kernel) {
++    const attached=scheduling && last && w.stop_address && addresses.every(pc=>pc>0 && boundImport(pc)) &&
++      new WebAssembly.Instance(kernel,{env:{memory:w.memory,run:w.run,advance,enterOp,leaveOp,tlsOp,
++        charge(n,site,pc,sp){scheduling.chargeBatch(n,site>>>0,pc>>>0,sp>>>0);}
++      }}).exports;
++    if (attached) {
++      const module=new DataView(w.memory.buffer,w.module_table(),12);
++      const [inc,dec,id,get,set,enter,leave,tls]=addresses;
++      attached.setup(w.guest(),w.capacity(),w.regs(),w.last_address(),w.stop_address(),
++        module.getUint32(0,true),module.getUint32(4,true),inc,dec,id,enter,leave,get,set,tls);
++    }
++    return attached;
++  }
++  const baseline=attach(sidecar),candidate=attach(specialized);
+   const stops=['budget','returned','import','unmapped','invalid','int3','rdtsc','cpuid','seh','div-error','unexpected-return'];
+   // poll() reports full stops, but successful scheduled imports only need
+   // a completion flag in the play loop. step() always returns full events.
+@@ -133,7 +161,7 @@
+   function pollBatch(limit,budget,progress,enabled=true) {
+     if (!Number.isInteger(limit) || limit<1 || limit>2048) throw RangeError('poll limit');
+     progress.count=1;
+-    return turn(budget,success,progress,limit,enabled && candidate);
++    return turn(budget,success,progress,limit,enabled?candidate:baseline);
+   }
+   function boundImport(pc) {return pc<firstUnbound || pc>=dynamicEnd;}
+   function turn(budget,marker,progress,limit,side) {
+@@ -223,8 +251,8 @@
+   function stats() {
+     const {callbacks}=scheduling?.current()??single;
+     const totals=host.completed();
+-    if (candidate) for(let i=0;i<5;i++) {
+-      const n=Number(candidate.stats(i)),symbol='kernel32.dll!'+names[i];
++    if (candidate) for(let i=0;i<8;i++) {
++      const n=i<5?Number(candidate.stats(i)+baseline.stats(i)):[enters,leaves,gets][i-5],symbol='kernel32.dll!'+names[i];
+       if (n) totals.set(symbol,(totals.get(symbol)??0)+n);
+     }
+     for (const [name,n] of calls) totals.set(name,(totals.get(name)??0)+n);
+@@ -236,5 +264,5 @@
+     if (threads?!threads.tasks.has(thread):thread!==1) return false;
+     return gui.post(thread,msg);
+   }
+-  return {sidecarActive:!!candidate,idleTurns:()=>idleTurns,step,poll,pollBatch,run,stats,saves,serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
++  return {callbackCounts:()=>[enters,leaves,gets],sidecarActive:!!candidate,idleTurns:()=>idleTurns,step,poll,pollBatch,run,stats,saves,serviceMusic:music?.service,visitAllocations:heaps.visitAllocations,visitCommitted:virtual.visitCommitted,importGaps:host.importGaps,drawSnapshot:graphics.drawSnapshot,rendererInfo:files.rendererInfo,attachDisplay:graphics.attach,receiveInput:events.receive,postMessage,profileIni:config.snapshot,guest,view,registers,locals};
+ }
