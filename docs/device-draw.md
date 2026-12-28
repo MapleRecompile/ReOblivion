@@ -8,16 +8,20 @@
 
 [小型回放](../tools/perf/draw_device.mjs)把[室外记录](../tests/perf/fixtures/program_walk.json)中的 30,377 条绘制、2,371 段状态顺序和 83,741 个采样器位置用于两套 JS 宿主。经过实际的 COM 接收者与参数读取、设备方法、着色器选择、索引绘制和纹理采样。每段开头设置一次像素着色器，每次提交累计图像数量、纹理编号、层数和 LOD，每轮检查绘制数和总和。使用合成的 64×64 纹理、顶点、着色器反射和替身显示端，无 Wasm、浏览器或 GPU 提交。记录没有逐次纹理类型和锁历史，故分别给出五种条件。
 
-复现时在仓库根目录准备旧宿主副本。两个参数是各自包含 web 和 third_party 的根目录。下例只在临时目录内解开旧的 JS 文件。
+复现时在仓库根目录准备旧宿主副本。两个参数是各自包含 web 和 third_party 的根目录。下例只在临时目录内解开 JS 文件，固定候选版本以隔离后续分派优化。
 
 ```sh
 base=$(mktemp -d)
+candidate=$(mktemp -d)
 git archive 3ebbe30 web | tar -x -C "$base"
-mkdir -p "$base/third_party/RecompCore"
-cp -R third_party/RecompCore/web "$base/third_party/RecompCore/"
+git archive 16b5c8a web | tar -x -C "$candidate"
+for root in "$base" "$candidate"; do
+  mkdir -p "$root/third_party/RecompCore"
+  cp -R third_party/RecompCore/web "$root/third_party/RecompCore/"
+done
 for i in 1 2 3 4; do
-  node tools/perf/draw_device.mjs "$base" .
-  node tools/perf/draw_device.mjs "$base" . --reverse
+  node tools/perf/draw_device.mjs "$base" "$candidate"
+  node tools/perf/draw_device.mjs "$base" "$candidate" --reverse
 done
 node --test tests/host/d3d{9,_state,_shader,x}.test.mjs
 ```
@@ -35,3 +39,30 @@ Node v25.6.0，每进程交替执行两个版本，先让两侧经历全部五�
 全空绑定会在读取锁数之前返回，未看到这一对照组受益。按该序列原先 44 个间隔粗略折算，七层二维节省约 0.033 ms/间隔，含立方体的合成负载约 0.093 ms/间隔。实际分布未知，未据此推断 FPS。
 
 [设备测试](../tests/host/d3d9.test.mjs)覆盖纹理与表面别名、多个层或面同时上锁、重复失败、只读与不标脏、嵌套解锁、上传异常后重试、锁定期间绘制拒绝以及最后一次解锁后的驱逐。设备、渲染状态、着色器和 D3DX 共 82 项通过。
+
+## 优先分派常量、纹理和采样器更新
+
+[稳态室外采样](../reports/tes4-1.0.228-cb6aa2fb/walk-steady.json)中，30,763 次索引绘制对应 180,077 次 VS 浮点更新、78,925 次 PS 浮点更新、40,207 次纹理绑定和 39,452 次采样器写入。每次绘制前后平均有 11 次这类调用。[设备分派](../web/host/d3d_device.mjs)现在先识别这四种方法，按需取两个或三个参数。其余方法继续走完整分派。保留完整的 COM 校验、原生字节复制和设备丢失时的处理，采样器状态仍可写入。试验中，只将六个参数缩减为三个常用参数，未看到稳定收益。
+
+小型回放的 `--updates` 选项将四种调用的总数按 30,377 次绘制缩放到 177,817、77,934、39,702 和 38,956，均匀插入同一室外顺序。VS 每 25 次使用 19 个单寄存器写入、1 个三寄存器写入和 5 个四寄存器写入，PS 使用单寄存器，近似[短写入分布](host-performance.md#短矩阵常量上传)。使用含 NaN 负载的非对齐数据，检查写后读回的原始字节。六个槽轮流重新绑定已有七层二维纹理，放大过滤在点和线性间切换，每轮检查采样器写入数。排序、地址和绑定内容为合成数据。对照组也会执行绘制、设置像素着色器和读取纹理。
+
+复现时沿用上节的 `$candidate` 作为基线，工作树使用本节修改后的版本。
+
+```sh
+for i in 1 2 3 4; do
+  node tools/perf/draw_device.mjs "$candidate" . --updates
+  node tools/perf/draw_device.mjs "$candidate" . --updates --reverse
+done
+node --test tests/host/d3d{9,_state,_shader,x}.test.mjs tests/host/com{,_frames}.test.mjs tests/host/program_cache.test.mjs
+```
+
+沿用上节的计时和统计方法。各行只改变指定的调用组，另三列变化率和进程数按成对结果分别统计。
+
+| 每轮额外更新 | 旧 ms | 新 ms | CPU 变化 | 墙钟变化 | CPU 下降进程数 |
+|---|---:|---:|---:|---:|---:|
+| 无 | 9.093 | 9.120 | −0.2% | −0.2% | 4/8 |
+| VS 和 PS 常量 | 28.266 | 27.620 | −2.7% | −2.8% | 8/8 |
+| 纹理和采样器 | 16.751 | 16.492 | −1.7% | −1.7% | 7/8 |
+| 两组均启用 | 35.989 | 34.806 | −3.8% | −4.0% | 8/8 |
+
+混合组每 44 个间隔节省约 1.18 ms 线程 CPU 时间，粗略折算约 0.027 ms/间隔。107 项定向测试通过，包含调用栈末字节重叠、设备恢复后读回原始值和边界非法的采样器。未计入 GPU 执行和完整游戏帧。

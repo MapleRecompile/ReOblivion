@@ -218,6 +218,31 @@ function textureFixture(profile) {
   return {...f,texture,uploads,destroyed:()=>destroyed};
 }
 
+test('frequent device updates preserve lost-device precedence and sampler validation',()=>{
+  const {dev,target,get,put,call}=textureFixture();
+  const src=p+65,dst=out+25,lost=0x88760868;
+  for (const setter of [94,109]) {
+    put(src,0x7f800000+setter);
+    assert.equal(dev(setter,0,src,1),0);
+    assert.equal(call(get(out),setter,[0,src,1],1,{start:src+15,end:src+16}),invalid);
+  }
+  target.lost=()=>true;
+  put(src,1);
+  for (const setter of [94,109]) {
+    assert.equal(dev(setter,0,src,1),lost);
+    assert.equal(dev(setter,0,0,0),lost);
+  }
+  assert.equal(dev(65,16,42),lost);
+  assert.equal(dev(69,0,5,2),0);
+  assert.equal(dev(69,16,5,2),invalid);
+  target.lost=()=>false;
+  assert.equal(dev(65,16,42),invalid);
+  for (const setter of [94,109]) {
+    assert.equal(dev(setter+1,0,dst,1),0);
+    assert.equal(get(dst),0x7f800000+setter);
+  }
+});
+
 test('water map locks retain D3D byte pitches while float targets stay GPU-only',()=>{
   const {texture,dev,call,guest,get,uploads,target}=textureFixture();
   for (const [format,height,pitch] of [[81,1,256],[116,16,2048],[114,16,512]]) {

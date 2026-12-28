@@ -182,6 +182,17 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
       }
     }
     function run(method,args,t,frame) {
+      // Handle frequent uploads and binds before unpacking a six-word frame.
+      // Sampler state remains writable even while the display is lost.
+      switch (method) {
+        case 'SetVertexShaderConstantF':
+        case 'SetPixelShaderConstantF':
+          return target.lost()?lost:shaders.transfer(method,args[0],args[1],args[2],frame);
+        case 'SetTexture':
+          return target.lost()?lost:textures.bind(args[0],args[1]);
+        case 'SetSamplerState':
+          return state.call(method,args[0],args[1],args[2],frame);
+      }
       const [a,b,c,d,e,f]=args;
       switch (method) {
         case 'CreateQuery':
@@ -197,8 +208,8 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
         case 'SetPixelShader': return target.lost()?lost:shaders.bind('ps',a);
         case 'GetVertexShader': return shaders.read('vs',a,frame);
         case 'GetPixelShader': return shaders.read('ps',a,frame);
-        case 'SetVertexShaderConstantF': case 'GetVertexShaderConstantF':
-        case 'SetPixelShaderConstantF': case 'GetPixelShaderConstantF':
+        case 'GetVertexShaderConstantF':
+        case 'GetPixelShaderConstantF':
         case 'SetVertexShaderConstantI': case 'GetVertexShaderConstantI':
         case 'SetPixelShaderConstantI': case 'GetPixelShaderConstantI':
         case 'SetVertexShaderConstantB': case 'GetVertexShaderConstantB':
@@ -218,7 +229,6 @@ export function deviceFactory(com,windows,modes,caps,reserve,profile) {
             });
           }
           return indexedDraw(target,buffers,textures,state,declarations.layout(),depth,color,args);
-        case 'SetTexture': return target.lost()?lost:textures.bind(a,b);
         case 'SetStreamSource': return target.lost()?lost:buffers.bind(a,b,c,d);
         case 'SetIndices': return target.lost()?lost:buffers.bind(-1,a);
         case 'CreateVertexDeclaration': return target.lost()?lost:declarations.create(live,a,b,frame);

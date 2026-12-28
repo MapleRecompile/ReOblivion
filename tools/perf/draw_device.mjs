@@ -10,6 +10,14 @@ const order=process.argv.includes('--reverse')?[1,0]:[0,1];
 const trace=JSON.parse(await readFile(new URL('../../tests/perf/fixtures/program_walk.json',import.meta.url)));
 const slots=Math.max(...trace.samplers);
 const samples=trace.runs.reduce((n,[id,count])=>n+trace.samplers[id]*count,0);
+const updates=process.argv.includes('--updates');
+const counts={};
+if (updates) {
+  const path='../../reports/tes4-1.0.228-cb6aa2fb/walk-steady.json';
+  const {calls}=JSON.parse(await readFile(new URL(path,import.meta.url)));
+  const count=id=>calls.top.find(x=>x.name.startsWith('@com!IDirect3DDevice9#'+id+'.')).count;
+  for (const id of [94,109,65,69]) counts[id]=Math.floor(trace.draws*count(id)/count(82));
+}
 const rounds=13;
 async function prepare(path,mode) {
   const load=name=>import(pathToFileURL(resolve(path,'web/host/'+name+'.mjs')));
@@ -58,11 +66,12 @@ async function prepare(path,mode) {
   command(100,0,get(out),0,20);
   command(27,12,0,101,1,out,0);
   command(104,get(out));
-  const count=mode==='single'?1:7,cube=mode==='cube';
+  const count=mode==='single'?1:7,cube=mode==='cube',textures=[];
   if (mode!=='empty') for (let i=0;i<slots;i++) {
     if (cube && !i) command(25,64,count,0,21,1,out,0);
     else command(23,64,64,count,0,21,1,out,0);
     const tex=get(out);
+    textures.push(tex);
     if (mode==='touched') for (let j=0;j<count;j++) {
       setup(tex,19,j,p,0,0);
       setup(tex,20,j);
@@ -97,26 +106,67 @@ async function prepare(path,mode) {
   }
   const draw=frame(82,4,0,0,4,0,2);
   const runs=trace.runs.map(([id,n])=>({set:frame(107,shaders[id]),n}));
+  const commands=[],constants=mode==='constants'||mode==='combined';
+  const states=mode==='states'||mode==='combined';
+  const src=p+129;
+  if (updates) {
+    // Use the outdoor method frequencies. Ordering, addresses and state
+    // changes are synthetic. Space updates evenly between recorded draws.
+    const groups=[];
+    function add(id,frames) {groups.push({frames,total:counts[id],cursor:0});}
+    if (constants) {
+      for (let i=0;i<16;i++) put(src+4*i,0x7f800001+i);
+      add(94,Array.from({length:25},(_,i)=>frame(94,4*i,src,i===0?3:i<=5?4:1)));
+      add(109,Array.from({length:11},(_,i)=>frame(109,i,src,1)));
+    }
+    if (states) {
+      add(65,textures.map((tex,i)=>frame(65,i,tex)));
+      add(69,[1,2].flatMap(filter=>textures.map((_,i)=>frame(69,i,5,filter))));
+    }
+    let index=0;
+    for (const {set,n} of runs) {
+      commands.push(set);
+      for (let i=0;i<n;i++) {
+        index++;
+        for (const g of groups) {
+          const end=Math.floor(index*g.total/trace.draws);
+          while (g.cursor<end) commands.push(g.frames[g.cursor++%g.frames.length]);
+        }
+        commands.push(draw);
+      }
+    }
+    for (const {cursor,total} of groups) assert.equal(cursor,total);
+  }
   const checksum=mode==='empty'?0:trace.runs.reduce((sum,[id,n])=>{
     const m=trace.samplers[id];
     return sum+n*m*(count+(m+1)/2);
   },0);
+  let round=0;
   return ()=>{
     draws=images=sum=0;
     const before=process.threadCpuUsage(),start=performance.now();
-    for (const {set,n} of runs) {
+    if (updates) {
+      for (const invoke of commands) invoke();
+    } else for (const {set,n} of runs) {
       set();
       for (let i=0;i<n;i++) draw();
     }
     const wall=performance.now()-start,{user,system}=process.threadCpuUsage(before);
     assert.deepEqual([draws,images,sum],[trace.draws,samples,checksum]);
+    round++;
+    if (states) assert.equal(device.stateStats().writes,counts[69]*round);
+    if (constants) for (const [slot,start,n] of [[95,0,3],[95,20,4],[95,96,1],[110,10,1]]) {
+      guest.fill(0,out,out+n*16);
+      command(slot,start,out,n);
+      assert.deepEqual(guest.subarray(out,out+n*16),guest.subarray(src,src+n*16));
+    }
     return {cpu:(user+system)/1000,wall};
   };
 }
 
 const median=a=>a.sort((x,y)=>x-y)[a.length>>1];
 const timings={},fixtures=[];
-for (const mode of ['empty','single','chain','touched','cube']) {
+for (const mode of updates?['control','constants','states','combined']:['empty','single','chain','touched','cube']) {
   const run=[];
   for (const i of order) run[i]=await prepare(i?candidate:base,mode);
   fixtures.push({mode,run,pairs:[]});
@@ -135,4 +185,4 @@ for (const {mode,pairs} of fixtures) {
     ratio:median(pairs.map(([a,b])=>b[key]/a[key]))
   }]));
 }
-console.log(JSON.stringify({rounds,draws:trace.draws,samples,timings}));
+console.log(JSON.stringify({rounds,draws:trace.draws,samples,counts,timings}));
