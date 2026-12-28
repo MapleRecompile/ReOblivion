@@ -104,8 +104,40 @@ def check_soak(data,rss,seconds):
                 'invalid soak image pair')
 
 
-def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,cached_reads=False,persistent_io3=False,packs=None):
+def soak_summary(rows):
+    """Aggregate validated windows by elapsed time, not by averaging FPS."""
+    frames=rows[-1]['frame']-rows[0]['frame']
+    elapsed=rows[-1]['elapsedMs']-rows[0]['elapsedMs']
+    windows=[row['timing'] for row in rows[1:]]
+    return dict(mode=rows[0].get('mode','step'),intervals=frames,ms=elapsed,
+                fps=1000*frames/elapsed,meanMs=elapsed/frames,
+                longestMs=max(w['longestMs'] for w in windows),
+                overMs={key:sum(w['overMs'][key] for w in windows) for key in windows[0]['overMs']},
+                waitMs=sum(r['waitMs'] for r in rows[1:]),yieldMs=sum(r['yieldMs'] for r in rows[1:]),
+                switches=rows[-1]['switches']-rows[0]['switches'])
+
+
+def poll_soak_routes(routes):
+    """Use the player's poll loop but retain the original Present assertions."""
+    def patch(path,changes):
+        mime,read=routes[path]
+        code=read()
+        for old,new in changes:
+            require(code.count(old)==1,'unexpected poll probe source '+path)
+            code=code.replace(old,new)
+        routes[path]=(mime,lambda:code)
+    # Precompute at bind time. No extra symbol lookup on the hot import path.
+    patch('/web/host/startup.mjs',[
+        (b'invokeFrame,yielding:',b"invokeFrame,present:symbol==='@com!IDirect3DDevice9#17.Present',yielding:"),
+        (b'const event=brief??',b'const event=(binding.present?undefined:brief)??')])
+    patch('/tests/host/exterior_soak.mjs',[
+        (b'const stop=rt.step(65536);',b'const stop=rt.poll(65536);'),
+        (b'return {frame,cell,',b"return {mode:'poll',frame,cell,")])
+
+
+def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soak=0,*,dispatch=None,balanced_io3=False,recovery_io3=False,profile_threads=False,poll_soak=False,cached_reads=False,persistent_io3=False,packs=None):
     require(not packs or persistent_io3,'use --persistent-io3 with --packs')
+    require(not poll_soak or soak,'poll mode requires outdoor soak')
     require(not profile_threads or soak,'thread timing requires outdoor soak')
     require(sum((balanced_io3,recovery_io3,persistent_io3))<=1,'conflicting page worker profiles')
     pace='balanced-recovery' if recovery_io3 else 'balanced' if balanced_io3 or persistent_io3 else None
@@ -126,6 +158,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     path=escape_path(image)
     with open_source(image,image=True) as source,TemporaryDirectory(prefix='exterior-engine-') as engine_tmp:
         routes=server_routes(source,path,checkpoint,preview)
+        if poll_soak:
+            poll_soak_routes(routes)
         if profile_threads:
             from tools.perf.soak_threads import instrument
             instrument(routes)
@@ -203,6 +237,8 @@ def check(image,chrome,key,preview=False,restart=False,cross=False,returns=0,soa
     require(digest(wasm)==sha,'build changed during capture')
     if soak:
         check_soak(data,rss,soak)
+        require(all(row.get('mode')==('poll' if poll_soak else None) for row in data['soak']),
+                'wrong outdoor polling mode')
         if profile_threads:
             from tools.perf.soak_threads import validate
             validate(data['soak'])
@@ -436,6 +472,7 @@ if __name__=='__main__':
     group.add_argument('--balanced-io3',action='store_true',help='test paced three-page worker reads')
     parser.add_argument('--packs',type=Path,help='use verified N0 assets and streamed engine with --persistent-io3')
     parser.add_argument('--cached-reads',action='store_true',help='complete resident resource reads synchronously')
+    parser.add_argument('--poll-soak',action='store_true',help='use brief successful imports during outdoor endurance')
     parser.add_argument('--profile-threads',action='store_true',help='split soak time by selected guest thread and awaits')
     parser.add_argument('--soak-seconds',type=int,default=0,help='outdoor endurance after Continue, 30 to 1800 seconds in 30 second increments')
     parser.add_argument('--sewer-returns',type=int,choices=range(1,11),default=0,help='restart and repeat the sewer entry and exit')
@@ -446,7 +483,7 @@ if __name__=='__main__':
     args=parser.parse_args()
     args.restart |= args.cross_water or bool(args.sewer_returns or args.soak_seconds)
     result=check(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.preview,args.restart,args.cross_water,args.sewer_returns,args.soak_seconds,
-                 dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,
+                 dispatch=args.dispatch,balanced_io3=args.balanced_io3,recovery_io3=args.recovery_io3,profile_threads=args.profile_threads,poll_soak=args.poll_soak,
                  cached_reads=args.cached_reads,persistent_io3=args.persistent_io3,packs=args.packs)
     if args.report:
         name=f'exterior-chrome-soak-{args.soak_seconds}-local.json' if args.soak_seconds else 'exterior-chrome-returns-local.json' if args.sewer_returns else 'exterior-chrome-water-local.json' if args.cross_water else 'exterior-chrome-restart-local.json' if args.restart else 'exterior-chrome-local.json'
@@ -454,6 +491,8 @@ if __name__=='__main__':
             name=name.replace('-local','-'+(result['exit'] if args.restart else result)['wasmSha256'][:12]+'-local')
         if args.cached_reads:
             name=name.replace('-local','-resident-local')
+        if args.poll_soak:
+            name=name.replace('-local','-poll-local')
         if args.profile_threads:
             name=name.replace('-local','-threads-local')
         if args.packs:
@@ -466,4 +505,7 @@ if __name__=='__main__':
             name=name.replace('-local','-balanced-io3-local')
         (REPORT/name).write_text(json.dumps(result,indent=2)+'\n')
     summary=result['reload'] if args.restart else result
-    print(json.dumps({k:summary[k] for k in ('timing','phases','music','movement','travel') if k in summary}))
+    output={k:summary[k] for k in ('timing','phases','music','movement','travel') if k in summary}
+    if args.soak_seconds:
+        output['soak']=soak_summary(summary['soak'])
+    print(json.dumps(output))

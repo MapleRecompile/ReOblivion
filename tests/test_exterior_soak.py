@@ -5,6 +5,34 @@ from tools.accept_exterior import check, check_soak, check_balanced_worker, chec
 
 
 class Soak(unittest.TestCase):
+    def test_poll_soak_retains_full_present_events_and_can_profile_threads(self):
+        from tools.accept_exterior import ROOT, poll_soak_routes
+        from tools.perf.soak_threads import instrument
+        startup='/web/host/startup.mjs'
+        worker='/tests/host/exterior_soak.mjs'
+        routes={path:('text/javascript',(ROOT/path[1:]).read_bytes)
+                for path in (startup,worker,'/web/host/scheduler.mjs')}
+        poll_soak_routes(routes)
+        instrument(routes)
+        self.assertIn(b"present:symbol==='@com!IDirect3DDevice9#17.Present'",routes[startup][1]())
+        self.assertIn(b'binding.present?undefined:brief',routes[startup][1]())
+        self.assertIn(b'rt.poll(65536)',routes[worker][1]())
+        self.assertIn(b'stop.next!==0x6d22f1',routes[worker][1]())
+        self.assertIn(b'clock.take(at)',routes[worker][1]())
+        with self.assertRaises(ValueError):
+            poll_soak_routes(routes)
+
+    def test_soak_summary_includes_only_timed_windows_and_weights_by_duration(self):
+        from tools.accept_exterior import soak_summary
+        def window(frame,elapsed,peak,slow):
+            return dict(frame=frame,elapsedMs=elapsed,switches=17,waitMs=2,yieldMs=1,
+                        timing=dict(longestMs=peak,overMs={'16.67':slow,'100':0}))
+        rows=[dict(frame=0,elapsedMs=0,switches=15,mode='poll'),
+              window(500,30100,75,400),window(1300,60025,90,650)]
+        self.assertEqual(soak_summary(rows),dict(mode='poll',intervals=1300,ms=60025,
+                         fps=1300000/60025,meanMs=60025/1300,longestMs=90,
+                         overMs={'16.67':1050,'100':0},waitMs=4,yieldMs=2,switches=2))
+
     def test_resident_counts_require_a_complete_hit(self):
         data=dict(assets=dict(hits=4))
         check_resident(data,False)
@@ -43,7 +71,7 @@ class Soak(unittest.TestCase):
             check_soak(deepcopy(data),rss,60)
 
     def test_invalid_or_combined_routes_rejected_before_browser_launch(self):
-        for options in [dict(soak=s) for s in (-30,1,59,1801,True)]+[dict(soak=60,cross=True),dict(soak=60,returns=1),
+        for options in [dict(soak=s) for s in (-30,1,59,1801,True)]+[dict(poll_soak=True),dict(soak=60,cross=True),dict(soak=60,returns=1),
                 dict(balanced_io3=True,recovery_io3=True),dict(persistent_io3=True,balanced_io3=True)]:
             with self.assertRaises(ValueError):
                 check(None,None,None,**options)

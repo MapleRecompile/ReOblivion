@@ -56,3 +56,29 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tool
   --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
   --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
+
+## 试玩轮询下的 90 秒城外转向
+
+[本地 Chrome 159 验收记录](../reports/tes4-1.0.228-cb6aa2fb/exterior-chrome-soak-90-be6dc3f5a09c-poll-persistent-io3-local.json)使用 [723 区构建](walk-chrome.md#更新译块后的双向实绘对照) `be6dc3f5`，640×480 WebGPU。复测命令如下。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.accept_exterior \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --persistent-io3 --poll-soak --soak-seconds 90 --dispatch build/fps-wide/candidate --report
+```
+
+`--poll-soak` 只改临时验收服务器返回的两段脚本。读档和步行仍用完整事件 `rt.step`，转向阶段改用试玩循环的 `rt.poll(65536)`。成功的普通导入可复用完成标记，Present 仍返回完整事件，逐帧检查设备方法、返回值和原版返回地址。保留按时让出、异步音乐、输入和每 30 秒一次的内存及双帧画面检查。命令输出中的 `timing` 对应前面的 44 个步行间隔，`soak` 才是所有转向区间的总帧数除以总时长。
+
+| 时段 | 间隔数 | FPS | 窗口内最低 10 秒 FPS | P95 ms | 最长 ms | 超过 100 ms | 等待读取 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0–30 秒 | 701 | 23.33 | 21.7 | 47.2 | 436.1 | 10 | 1,616.0 |
+| 30–60 秒 | 731 | 24.35 | 23.0 | 42.4 | 473.8 | 8 | 1,582.7 |
+| 60–90 秒 | 720 | 24.00 | 21.3 | 49.4 | 298.2 | 8 | 626.7 |
+
+总时长 90.0706 秒，2,152 个间隔，平均 41.85 ms，即 23.89 FPS。全部间隔超过 33.3 ms，75 个超过 50 ms，26 个超过 100 ms。显式等待读取 3,825.4 ms，约占 4.25%，主动让出 552.8 ms。只做时间扣减并假定其他耗时不变，去掉两者得到约 25.11 FPS。该计算无法涵盖读取引起的同步工作或定位单个长帧。要达到每帧 16.67 ms，仍需重点减少[游戏线程的 Wasm 执行及宿主调用开销](walk-cpu.md#chrome-室外分派复核)。
+
+首次出门生成 736,998 字节自动存档。新进程 Continue 后到测试结束，239,767,764 字节资源需求中复用 221,394,361 字节，持久缓存占 92.34%，实际请求 18,373,403 字节，滚动一秒峰值 1,900,544 字节。Wasm 用独立端点，不计入资源预算。两个进程的音乐欠载计数均为零，验收静音。
+
+首次出门和重启后的短步行分别为 11.55 与 20.13 FPS。首次有并发基准和全量测试。持续转向窗口没有这些任务，且使用不同观测路径。各阶段负载、移动及缓存条件不同，不能由这些帧率相减推断轮询优化收益。
