@@ -6,7 +6,8 @@ import pins from './dispatch_builds.json' with {type:'json'};
 
 const [original,candidate]=process.argv.slice(2);
 const base=await load(original),trial=await load(candidate);
-assert.ok([
+const single=trial.hash==='53337ca4dae0bc421ee4f619e4f6d05af94b78abee4d7c4eabe56e296c95ac36';
+assert.ok(single || [
   '1765d91a0f19ba897ef7c89f11fcae197a83c501494d7cb2646a7e29bada6306',
   '7a0b3f5bd06df20af302fdffa1cacb4266534788d1f390150213c8ce508f79d7'
 ].includes(trial.hash));
@@ -54,7 +55,8 @@ function make(w,run) {
     return {cpu,scratch,range,last:w.last(),pc:w.pc(),stop:w.stop_reason(),reason};
   };
 }
-const ref=make(base.w,base.w.run),test=make(trial.w,trial.w.run_prefix);
+assert.equal(typeof trial.w.run_prefix,single?'undefined':'function');
+const ref=make(base.w,base.w.run),test=make(trial.w,single?trial.w.run:trial.w.run_prefix);
 let checks=0,traps=0;
 for(const path of paths) {
   const [pc,,target,ret,k]=path;
