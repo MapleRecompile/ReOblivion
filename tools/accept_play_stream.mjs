@@ -3,11 +3,11 @@
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createHash} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {interactiveBuild} from './play_build.mjs';
 import assert from 'node:assert/strict';
 
 const port=process.argv[2]??'18963',base='http://127.0.0.1:'+port+'/';
-const {wasm}=JSON.parse(await readFile('build/post/objects.json'));
+const {sha}=await interactiveBuild(process.cwd(),process.env.REOBLIVION_PLAY_DISPATCH);
 const proc=spawn(process.execPath,['tools/play.mjs',port,'balanced'],{stdio:['ignore','pipe','inherit']});
 const exited=once(proc,'exit');
 try {
@@ -25,7 +25,7 @@ try {
   const response=await fetch(url);
   assert.equal(response.status,200);
   const etag=response.headers.get('etag');
-  assert.equal(etag,'"'+wasm.sha256+'"');
+  assert.equal(etag,'"'+sha+'"');
   const bytes=Number(response.headers.get('content-length'));
   async function pages() {
     for (let i=0;i<32;i++) {
@@ -44,7 +44,7 @@ try {
   }
   const [pageMs,wasmMs]=await Promise.all([pages(),moduleBody()]);
   const digest=hash.digest('hex');
-  assert.equal(digest,wasm.sha256);
+  assert.equal(digest,sha);
   assert.ok(pageMs<wasmMs);
   const total=payload.reduce((sum,[,n])=>sum+n,0);
   assert.equal(total,bytes+32*65536);

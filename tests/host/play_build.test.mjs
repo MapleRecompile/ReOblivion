@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {mkdir,mkdtemp,rename,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {playBuild} from '../../tools/play_build.mjs';
+import {playBuild,interactiveBuild} from '../../tools/play_build.mjs';
 
 test('promotion keeps active transfers pinned and rejects mismatched builds',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'player-build-'));
@@ -55,6 +55,29 @@ test('independent trial pins its Wasm and only accepts a dispatch change',async 
     const build={profile:'tes4-1.0.228-cb6aa2fb',schema:1,objects,wasm:{path:'oblivion.wasm',sha256:hash(data)}};
     await writeFile(join(path,'objects.json'),JSON.stringify(build));
   };
+  await put(base,'stable');
+  const approved={baseline:hash('stable'),wide:hash('fast')};
+  const choose=override=>interactiveBuild(root,override,approved);
+  const wide=join(root,'build/fps-wide/candidate');
+  assert.equal((await choose()).sha,hash('stable'));
+  await mkdir(wide,{recursive:true});
+  await put(wide,'unmeasured');
+  assert.equal((await choose()).sha,hash('stable'));
+  await put(wide,'fast');
+  await writeFile(join(wide,'oblivion.wasm'),'broken');
+  assert.equal((await choose()).sha,hash('stable'));
+  await assert.rejects(choose(wide),/stale player Wasm/);
+  await put(wide,'fast');
+  const preferred=await choose();
+  assert.equal(preferred.wide,true);
+  assert.equal(preferred.sha,hash('fast'));
+  assert.equal((await choose('')).sha,hash('stable'));
+  await put(wide,'replacement');
+  await assert.rejects(preferred.acquire,/trial changed/);
+  assert.equal((await choose(wide)).sha,hash('replacement'));
+  await put(wide,'fast');
+  await put(base,'next');
+  assert.equal((await choose()).sha,hash('next'));
   await put(base,'stable');
   await put(trial,'fast');
   const service=await playBuild(root,trial);

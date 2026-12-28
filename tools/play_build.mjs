@@ -64,3 +64,27 @@ export async function playBuild(root,dispatchDirectory) {
   await first.file.close();
   return {layout,acquire,sha:first.sha,capture:event=>captures.get(event?.wasmSha256)?.(event)??400};
 }
+
+// Only the local interactive launcher opts into measured builds. Export,
+// diagnostic and checkpoint tools keep using their explicitly chosen Wasm.
+const measured={
+  baseline:'58b43e8112c076e502dae1a6e077ef029552463a32e65e464608df8561a5d979',
+  wide:'be6dc3f5a09c22eac5e37a1fba87fdc7b67dc4dad9282c4833056252662903c0'
+};
+export async function interactiveBuild(root,override,verified=measured) {
+  if (override!==undefined) return playBuild(root,override);
+  const path=join(root,'build/fps-wide/candidate');
+  const base=JSON.parse(await readFile(join(root,'build/post/objects.json')));
+  if (base.wasm.sha256===verified.baseline) {
+    try {
+      const trial=JSON.parse(await readFile(join(path,'objects.json')));
+      if (trial.wasm.sha256===verified.wide) {
+        const selected=await playBuild(root,path);
+        if (selected.sha===verified.wide) return {...selected,wide:true};
+      }
+    } catch (error) {
+      if (error.code!=='ENOENT') console.warn('Skipping unverified wide build:',error.message);
+    }
+  }
+  return playBuild(root);
+}

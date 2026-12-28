@@ -2,7 +2,7 @@
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {readFile,stat} from 'node:fs/promises';
-import {playBuild} from './play_build.mjs';
+import {interactiveBuild} from './play_build.mjs';
 import {playEngine} from './play_engine.mjs';
 import {audioAsset,playPacks} from './play_packs.mjs';
 import {fileURLToPath} from 'node:url';
@@ -21,11 +21,12 @@ const profile=root+'profiles/tes4-1.0.228-cb6aa2fb/';
 const {mount,assetVersion}=await imageProfile(process.env.REOBLIVION_IMAGE??root+'../retro-gaming-site/game/oblivion.img');
 const files=Object.values(JSON.parse(await readFile(profile+'inputs.lock.json')).files).filter(x=>x.role==='playerAssets');
 const dispatch=process.env.REOBLIVION_PLAY_DISPATCH;
-const {layout,acquire,capture,sha}=await playBuild(root,dispatch);
+const {layout,acquire,capture,sha,wide}=await interactiveBuild(root,dispatch);
 const engine=playEngine(acquire,root);
 const packs=process.env.REOBLIVION_PACKS===undefined?null:await playPacks(process.env.REOBLIVION_PACKS,files,
   JSON.parse(await readFile(root+'reports/tes4-1.0.228-cb6aa2fb/packs.json')));
-if (dispatch) console.log('Pinned dispatch trial',sha);
+if (wide) console.error('Using verified 723-zone build',sha);
+else if (dispatch) console.error('Pinned dispatch trial',sha);
 const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,packed:packs?.packed,
   imports:JSON.parse(await readFile(profile+'imports.json')),layout});
 const routes=new Map([

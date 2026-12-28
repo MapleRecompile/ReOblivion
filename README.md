@@ -12,13 +12,13 @@
 
 可选[平衡档试玩](http://127.0.0.1:8937/#balanced)或[平衡档 Mod 管理器](http://127.0.0.1:8937/?mods=1#balanced)，每秒最多按 2 MiB 的速率发起原版资源页请求。另有 `#economy` 和 `#fast`。[各档范围与测试](docs/play-pacing.md)列出缓存命中和带宽的区别。切换档位请关闭旧游戏再打开相应链接。
 
-试用[分块压缩 Wasm](http://127.0.0.1:8937/#balanced-engine)或[相同预算下的独立编译与三页并行](http://127.0.0.1:8937/#balanced-engine-io3)，可以把首次引擎传输量从约 124 MB 降到 21.4 MB。浏览器重启后若缓存完整，只需重取约 18 KB 的引擎索引。启动时还要按需读取游戏数据。三页模式支持[跨重启复用资源页](docs/player-page-cache.md#城外-webgpu-冷暖复测)，本机城外重启回放的 239.68 MB 需求中仅下载了 18.02 MB。详见[本机配置和冷暖启动验证](docs/play-engine.md)。
+试用[分块压缩 Wasm](http://127.0.0.1:8937/#balanced-engine)或[相同预算下的独立编译与三页并行](http://127.0.0.1:8937/#balanced-engine-io3)，可以把首次引擎传输量从约 124 MB 降到 21.4 MB，723 区构建则从约 126 MB 降到 21.8 MB。浏览器重启后若缓存完整，只需重取约 18 KB 的引擎索引。启动时还要按需读取游戏数据。三页模式支持[跨重启复用资源页](docs/player-page-cache.md#城外-webgpu-冷暖复测)，本机城外重启回放的 239.68 MB 需求中仅下载了 18.02 MB。详见[本机配置和冷暖启动验证](docs/play-engine.md)。
 
 若已按[本机压缩资源包说明](docs/play-packs.md)生成 N0 包，可[分块读取压缩引擎及资源](http://127.0.0.1:8937/#balanced-engine-io3-packed)。测试中从启动到首帧合计下载 25.66 MB，重启后 52.5 KB，均不含脚本和解码器。
 
 也可试用[独立资源读取 Worker](http://127.0.0.1:8937/#io)或[同时限速](http://127.0.0.1:8937/#balanced-io)。[三页试验](http://127.0.0.1:8937/#balanced-io3)允许并行请求同一读取范围的页面，同样使用平衡档。另可选择[空闲后加速](http://127.0.0.1:8937/#balanced-recovery-io3)，使用原有 2 MiB/s 游戏资源预算。更改地址后刷新生效。参见[流量与帧率对照](docs/page-worker.md)和[90 秒 Chrome 记录](docs/page-recovery.md)。
 
-已有优化版分派构建时，可[启动独立试玩端口](docs/walk-chrome.md#本机并排试玩)，在单独的浏览器存档中试用它。
+本机试玩会优先使用[通过双向实绘对照的 723 区构建](docs/walk-chrome.md#更新译块后的双向实绘对照)。只有 `build/post` 和 `build/fps-wide/candidate` 匹配已测版本且候选通过校验时才自动启用。缺少候选或校验失败会回到 `build/post`。可用 `REOBLIVION_PLAY_DISPATCH='' node tools/play.mjs` 强制选择基线，或[启动独立试玩端口](docs/walk-chrome.md#本机并排试玩)指定试验构建。
 
 点击画面启用声音并锁定鼠标，Esc 释放鼠标。WASD 移动、空格交互、Tab 打开背包。游戏存档留在当前浏览器的 IndexedDB，与自动测试库分开。避免同时打开多份写入同一存档。窗口关闭后用 Ctrl+C 停止本地服务。
 
