@@ -115,3 +115,32 @@ const red = await verifyModDirectory(report, {createHash, signal});
 `createHash` 与 [R2 引擎加载器](../web/r2/engine.mjs)使用相同的增量 SHA-256 接口，返回有 `update(bytes)` 和 `digest('hex')` 的对象。浏览器适配示例见 [packed-worker](../tests/host/packed-worker.mjs)，Node 可用 `() => createHash('sha256')` 包装 `node:crypto`。用户确认启用时再逐文件按 64 KiB 分块读取选中的本地 Mod 并计算摘要，支持 AbortSignal。内容保持在浏览器 File 快照中，不会复制到服务器。运行期只读请求允许单次最多 1 MiB，兼容插件头上限，内部每次 File.slice 至多 64 KiB。原始最后修改时间写入清单，向 XP 枚举文件时提供两秒精度的 FAT 时间。
 
 第一版只允许清单内的 ESP、ESM、BSA、DDS、NIF、KF、KFM、EGM、TRI、菜单 XML、字体和声音类型及路径。默认上限为 65,536 个条目、8 GiB 总大小，单文件不超过 4 GiB 减 1 字节。路径按现有 XP 适配器的可枚举 ASCII 范围检查。重复路径、文件与目录同名、OBSE、安装器、本机代码、未知文件、存档或基础主文件和基础 BSA 替换都会阻止整包启用。浏览器 FileList 无法证明磁盘上没有符号链接，模块仅消费用户已选的文件快照，不遍历磁盘或跟随链接。扫描结果不能证明普通脚本和归档内部内容兼容。BSA 仅作为只读文件提供，不强制注册或解包。暂不含 ZIP 导入、页面控件及跨会话持久化。
+
+## M0 包顺序、插件顺序和存档隔离
+
+[配置解析器](../web/vfs/mod_profile.mjs)接受已校验的基础资源源 `base` 和上一步生成的只读层。基础源需提供带文件 SHA-256 的安装清单和 `readAt`，可以传入试玩的 `assets(files)` 或 R2 的 `openAssets` 返回值。不会为生成锁而重新读取原版 BSA。
+
+```js
+import {previewModLayers, resolveModProfile} from './web/vfs/mod_profile.mjs';
+import {openSaveStore} from './web/vfs/save_store.mjs';
+
+const installed = [red, blue];
+const profile = {
+  id: 'lab',
+  packagesLowToHigh: ['red-sign', 'blue-sign'],
+  pluginsEarlyToLate: ['BlueName.esp', 'RedName.esp', 'Oblivion.esm']
+};
+const generation = 2;
+const preview = previewModLayers({
+  base, installed, generation, packagesLowToHigh: profile.packagesLowToHigh
+});
+const resolved = await resolveModProfile({base, installed, profile, generation});
+const {mount, pluginPlan, lock, saveKey, saveContext} = resolved;
+const db = await openSaveStore(saveKey, saveContext);
+```
+
+预览的 `conflicts` 逐路径列出从低到高的候选提供者和最终赢家。即使插件依赖有缺口，仍可从 `preview.plugins` 找到未启用或被同名文件遮蔽的候选。选择插件时必须显式包含 Oblivion.esm。激活阶段会对可见插件做头部和依赖检查。用 `lock.ordered` 查看实际预览顺序、用户请求下标、来源、文件摘要、依赖和虚拟时间。它不证明游戏已载入对应记录或在 BSA 查找时采用了松散文件。原版模板 `id: 'vanilla'` 只接受空包和唯一的基础主文件。暂只支持 1.0.228、`archivePolicy: 'unmodified'` 和禁用原生插件。
+
+每次调用新建挂载，代次由调用方递增。包内容清单按小写路径排序，每 128 个条目计算一组 SHA-256，再对有序的组摘要计算包摘要。锁指纹由固定顺序的配置字段、有序包名与摘要、解析后的插件记录生成，包含文件原名、大小、修改时间和内容校验信息。挂载代次不影响指纹。相同输入即使枚举顺序不同也能返回同一存档上下文。内容、优先级、插件请求顺序或配置标识改变时另开存档空间。旧锁和文件仍在时可重新解析旧配置打开原存档。运行时传入 `{mount, pluginPlan, saves: db.saves}`，关闭会话时调用 `db.close()`。未实现旧存档迁移及原子持久化包历史。
+
+`REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node --test tests/vfs/mod_*.mjs` 覆盖同名冲突、两类顺序独立变更、回退、缺依赖、循环、损坏插件、同大小内容替换、旧档隔离和原版主文件预检。真实镜像用例仅从主文件读取 20 + 744 字节。
