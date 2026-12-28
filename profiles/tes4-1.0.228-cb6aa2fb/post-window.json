@@ -1951,7 +1951,8 @@
   {
     "kind": "havok-constraint-release",
     "sourceRva": "0x0032AD59",
-    "evidence": "After the race dialog returns 2, 0072AD03 detaches a wrapped hkConstraintInstance. The last managed reference tail calls slot zero with delete flag 1. The destructor drops both entities and constraint data before freeing with category 41."
+    "listenerCallRva": "0x003BBFD8",
+    "evidence": "After the race dialog returns 2, 0072AD03 detaches a wrapped hkConstraintInstance. The last managed reference tail calls slot zero with delete flag 1. The destructor drops both entities and constraint data before freeing with category 41. During camp exit the listener loop calls slot 3 on the same table with ESI as its sole argument. When the instance has an owner it calls 0079C3D0 with the entity world, instance and flag 1."
   },
   {
     "kind": "rendered-cube",

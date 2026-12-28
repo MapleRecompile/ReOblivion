@@ -841,7 +841,20 @@ def constraint_release(image,row,ins):
         ('mov','ecx, dword ptr [0xb49468]'),('mov','edx, dword ptr [ecx]'),
         ('push','0x29'),('push','eax'),('push','esi'),('call','dword ptr [edx + 0x14]'),
         ('mov','eax, esi'),('pop','esi'),('ret','4')],'bad constraint deallocation')
-    return [0x3b5310]
+    # Removing an entity can invoke the constraint's listener before the
+    # wrapper releases its reference. The loop re-reads the listener count.
+    require(int(row['listenerCallRva'],16)==0x3bbfd8 and
+            code(image,0x7bbfd0,0x7bbfe2)==[
+        ('mov','eax, dword ptr [esi + 0x68]'),('mov','ecx, dword ptr [eax]'),
+        ('mov','edx, dword ptr [ecx]'),('push','esi'),('call','dword ptr [edx + 0xc]'),
+        ('mov','eax, dword ptr [esi + 0x6c]'),('test','eax, eax'),('jne','0x7bbfd0')] and
+            word(image.data,0x64ac08+12)==0x7b5410 and
+            code(image,0x7b5410,0x7b542d)==[
+        ('mov','eax, dword ptr [ecx + 8]'),('test','eax, eax'),('je','0x7b542a'),
+        ('mov','eax, dword ptr [esp + 4]'),('push','1'),('push','ecx'),
+        ('mov','ecx, dword ptr [eax + 8]'),('push','ecx'),('call','0x79c3d0'),
+        ('add','esp, 0xc'),('ret','4')],'bad constraint listener dispatch')
+    return [0x3b5310,0x3b5410]
 
 
 def rigid_release(image,row,ins):

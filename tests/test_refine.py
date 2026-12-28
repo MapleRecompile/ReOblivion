@@ -4433,8 +4433,9 @@ class Evidence(unittest.TestCase):
         mapping={pe.hx(a):dict(endRva=pe.hx(b)) for a,b in spans}
         def verify(im):
             return constraint_release(im,row,original_instructions(im,starts,mapping))
-        self.assertEqual(verify(image),[0x3b5310])
-        for at in (0x32ad02,0x32ad05,0x32ad47,0x32ad55,0x32ad5a,0x3b52ca,0x3b52d1,
+        self.assertEqual(verify(image),[0x3b5310,0x3b5410])
+        for at in (0x3bbfd2,0x3bbfd7,0x3bbfda,0x3bbfe1,0x64ac14,0x3b5412,0x3b5416,
+                   0x3b541c,0x3b5420,0x3b5424,0x3b5429,0x3b542b,0x32ad02,0x32ad05,0x32ad47,0x32ad55,0x32ad5a,0x3b52ca,0x3b52d1,
                    0x3b53a0,0x64ac08,0x64ac21,0x3b531a,0x3b5321,0x3b532d,0x3b5342,
                    0x3b5354,0x3b5357,0x3b536a,0x3b536f,0x3b5374):
             data=bytearray(image.data)

@@ -98,3 +98,39 @@ for (const refs of [0,1,2]) for (const alias of [false,true]) {
   assert.deepEqual([get(joint-4),get(joint+40)],[0x76543210,0x12345678]);
 }
 console.log('constraint final release, shared entities and category-41 free passed');
+
+// The entity listener array dispatches slot 3, distinct from the deleting
+// destructor above. Enter the real caller and inspect both sides of its ABI.
+const entity=right+128,list=entity+256,world=list+64;
+for (const attached of [false,true]) {
+  bytes.fill(0,joint,world+256);
+  put(entity+0x68,list);
+  put(entity+0x6c,1);
+  put(entity+8,world);
+  put(list,joint);
+  put(joint,0xa4ac08);
+  put(joint+8,attached?data:0);
+  assert.equal(get(get(joint)+12),0x7b5410);
+  w.enter(0x7bbfd0);
+  const sp=r[4];
+  r[6]=entity;
+  assert.equal(w.run(1),0);
+  assert.deepEqual([w.pc(),r[1],get(r[4]),get(r[4]+4)],[0x7b5410,joint,0x7bbfdb,entity]);
+  assert.equal(w.run(1),0);
+  if (attached) {
+    assert.equal(w.pc(),0x7b5417);
+    assert.equal(w.run(1),0);
+    assert.deepEqual([w.pc(),get(r[4]),get(r[4]+4),get(r[4]+8),get(r[4]+12)],
+      [0x79c3d0,0x7b5427,world,joint,1]);
+    // Stand in only for the nested world operation, which owns a full island.
+    const saved=r.slice();
+    w.enter(get(r[4]));
+    r.set(saved);
+    r[4]+=4;
+    assert.equal(w.run(1),0);
+  }
+  assert.equal(w.pc(),0x7b542a);
+  assert.equal(w.run(1),0);
+  assert.deepEqual([w.pc(),r[4],r[6],get(joint+8)],[0x7bbfdb,sp,entity,attached?data:0]);
+}
+console.log('constraint listener caller, null owner, world arguments and stack balance passed');
