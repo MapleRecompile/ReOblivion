@@ -16,13 +16,13 @@ def install(routes,host,mode):
     ini_soak.install(routes,'control',async_music=True)
     mime,read=routes[SOAK]
     code=read().decode()
-    if mode in ('priority','list'):
+    if mode in ('priority','list','returns'):
         path=lock_soak.RUNTIME
         kind,source=routes[path]
         body=source().decode()
         marker='sidecarActive:!!candidate,'
         require(body.count(marker)==1,'missing runtime hook')
-        if mode=='list':
+        if mode in ('list','returns'):
             body=body.replace(marker,marker+'listCount:i=>w.list_count(i)>>>0,listSelect:w.list_select,')
             select='rt.listSelect(+trial.enabled());'
             stats='()=>({hits:rt.listCount(0),misses:rt.listCount(1),completed:rt.listCount(2)})'
@@ -67,7 +67,7 @@ def install(routes,host,mode):
 
 
 def verify(samples,mode):
-    require(mode in ('priority','draw','list','sampler'),'unknown experiment')
+    require(mode in ('priority','draw','list','sampler','returns'),'unknown experiment')
     # In contrast with the lock A/B trial, every frame here must use locks.
     lock_soak.verify(samples,timing=True)
     orders=quick_soak.order_summaries(samples,False)
@@ -82,7 +82,7 @@ def verify(samples,mode):
             hits,misses=probe[:2]
             enabled=key[i%8]=='B'
             require(all(type(v) is int and v>=0 for v in (hits,misses)) and
-                    ((enabled or hits+misses==0) if mode in ('list','sampler') else (hits+misses>0)==enabled),
+                    ((enabled or hits+misses==0) if mode in ('list','sampler','returns') else (hits+misses>0)==enabled),
                     'probe in wrong arm')
             if mode=='draw':
                 require(type(probe[2]) is int and hits+misses>=probe[2]==draws*enabled,
@@ -90,6 +90,10 @@ def verify(samples,mode):
             elif mode=='sampler':
                 require(type(probe[2]) is int and probe[2]==draws*enabled,
                         f'wrong sampler draw count {key} {i} {probe} for {draws}')
+            elif mode=='returns':
+                # Same selector ABI as the list loop, exactly three guest
+                # blocks for each successful epilogue chain.
+                require(type(probe[2]) is int and probe[2]==3*hits,'wrong number of merged returns')
             elif mode=='list':
                 # Guest nodes can outnumber host polls. Even a frame with
                 # no lookup is legitimate. Verify a nonempty window below.
@@ -103,12 +107,15 @@ def verify(samples,mode):
                 frames+=1
                 total+=hits
                 miss+=misses
-                if mode in ('draw','list','sampler'):
+                if mode in ('draw','list','sampler','returns'):
                     completed+=probe[2]
-        require(frames==orders[key]['B']['n'] and total,'inactive trial')
+        require(frames==orders[key]['B']['n'] and (total+miss if mode=='returns' else total),
+                'inactive trial')
         coverage[key]=dict(frames=frames,hits=total,misses=miss)
         if mode=='list':
             coverage[key].update(nodes=completed,nodesPerGroup=completed/total)
+        if mode=='returns':
+            coverage[key].update(blocks=completed,chainsPerFrame=total/frames,hitRate=total/(total+miss))
         if mode=='sampler':
             coverage[key].update(completed=completed,slots=total+miss,slotHitRatio=total/(total+miss))
         if mode=='draw':
@@ -134,7 +141,7 @@ if __name__=='__main__':
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--from-wasm',required=True)
     cli.add_argument('--sha256',required=True)
-    cli.add_argument('--mode',choices=('priority','draw','list','sampler'),required=True)
+    cli.add_argument('--mode',choices=('priority','draw','list','sampler','returns'),required=True)
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,args.mode)

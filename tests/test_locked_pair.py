@@ -21,7 +21,7 @@ def fixture(mode):
 
 class LockedPair(unittest.TestCase):
     def test_probe_hooks_keep_all_existing_modes(self):
-        for mode in ('draw','priority','list','sampler'):
+        for mode in ('draw','priority','list','sampler','returns'):
             files=routes()
             path=pair.ini_soak.PROFILE
             files[path]=('text/javascript',(ROOT/path[1:]).read_bytes)
@@ -38,7 +38,7 @@ class LockedPair(unittest.TestCase):
                 subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
                 for marker in ('rt.lockBatch(true);','rt.inlineMathBatch(true);','probes.splice(0)'):
                     self.assertEqual(code.count(marker),1)
-                method={'draw':'cacheDrawState(','priority':'rt.routeSelect(','list':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
+                method={'draw':'cacheDrawState(','priority':'rt.routeSelect(','list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
                 if mode=='sampler':
                     body=files[gpu][1]().decode()
                     subprocess.run(['node','--check','--input-type=module'],input=body,text=True,check=True)
@@ -86,6 +86,23 @@ class LockedPair(unittest.TestCase):
         data[1]['probes'][32]=[1,0,2]
         with self.assertRaisesRegex(ValueError,'wrong arm'):
             pair.verify(data,'list')
+
+    def test_three_returns_count_exactly_and_report_complete_misses(self):
+        data=fixture('draw')
+        for window in data[1:]:
+            for i,probe in enumerate(window['probes']):
+                if probe[0]:
+                    window['probes'][i]=[5,3,15]
+        coverage=pair.verify(data,'returns')['probeCoverage']['ABBABAAB']
+        self.assertEqual(coverage,dict(frames=4,hits=20,misses=12,blocks=60,chainsPerFrame=5,hitRate=5/8))
+        for count in (14,16,15.0):
+            data[1]['probes'][33][2]=count
+            with self.assertRaisesRegex(ValueError,'merged returns'):
+                pair.verify(data,'returns')
+        for probe in data[1]['probes']:
+            if probe[0]:
+                probe[:]=[0,3,0]
+        self.assertEqual(pair.verify(data,'returns')['probeCoverage']['ABBABAAB']['hitRate'],0)
 
     def test_sampler_slots_are_independent_of_draw_counts(self):
         data=fixture('draw')
