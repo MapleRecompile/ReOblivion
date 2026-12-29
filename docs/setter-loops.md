@@ -97,3 +97,15 @@ node tools/perf/virtual_entries.mjs "$base" "$out"
 .venv/bin/python -m tools.perf.zone_hop_edges | node tools/perf/zone_hop_edges.mjs "$base" "$out"
 node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-setter-retry/candidate --stream
 ```
+
+### 修复版与数学模块组合
+
+[独立 60 秒转镜](../reports/tes4-1.0.228-cb6aa2fb/math-time-1920x1080-3bf9e7ce5856-local.json)使用同一套场景、显示器与存档，启用 `--setters --math`。1,892 个间隔为 **31.52 FPS**，平均帧时间 31.73 ms，最差 10 秒为 30.9 FPS。前后窗 P95 为 34.5 / 34.7 ms、P99 为 44.1 / 47.0 ms，最慢 1% 折算 18.39 / 13.92 FPS。共有 11 个间隔超过 50 ms，两个超过 100 ms。第 938 帧是检查点后的第一个间隔。第 1,532 帧的 120.6 ms 只有 0.5 ms 主动让出，没有显式等待。音乐 62 包，欠载计数为零。
+
+[查表与数学模块](batch-coverage.md#数学与常量组合独立计时)单跑 31.75 FPS。两轮只各启动一次，不能据此认定回退原因。当前保留两条显式选项以便复测，优先用 `--lookup --math`。同一配置的本地 HTTP 服务实收脚本、主模块及四项执行对照已验证。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.constant_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-setter-retry/candidate --output build/setters-math-time.json --math --timing --setters
+.venv/bin/python -m tools.perf.check_compact_sidecar --setters --math --build build/fps-setter-retry/candidate
+```
