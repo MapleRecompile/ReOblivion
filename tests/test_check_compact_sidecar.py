@@ -8,7 +8,7 @@ from tools.perf import check_compact_sidecar as probe
 
 
 class CompactGraphics(unittest.TestCase):
-    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,reduced_graphics=False):
+    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,reduced_graphics=False,short_distance=False):
         def get(path):
             if path=='/profile':
                 return json.dumps({'batchPoll':True,**profile}).encode()
@@ -19,7 +19,18 @@ class CompactGraphics(unittest.TestCase):
             host=Path(tmp)
             (host/'web/gpu').mkdir(parents=True)
             probe.check_graphics(get,host,enabled,async_music=async_music,music_resume=music_resume,
-                                 reduced_graphics=reduced_graphics)
+                                 reduced_graphics=reduced_graphics,short_distance=short_distance)
+
+    def test_short_distance_requires_both_flags_and_explicit_selection(self):
+        profile={'reducedGraphics':True,'shortDistance':True}
+        self.run_probe(False,profile,short_distance=True)
+        with self.assertRaisesRegex(ValueError,'wrong distance preset'):
+            self.run_probe(False,profile,reduced_graphics=True)
+        for wrong in ({'shortDistance':True},{'reducedGraphics':True},dict(profile,shortDistance=1)):
+            with self.assertRaisesRegex(ValueError,'wrong .* preset'):
+                self.run_probe(False,wrong,short_distance=True)
+        with self.assertRaisesRegex(ValueError,'single graphics preset'):
+            probe.check(short_distance=True,reduced_graphics=True)
 
     def test_reduced_graphics_only_when_requested(self):
         self.run_probe(False,{'reducedGraphics':True},reduced_graphics=True)
