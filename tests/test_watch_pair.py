@@ -63,3 +63,28 @@ class WatchPair(unittest.TestCase):
         self.assertEqual(load['cold']['engine']['raw'],113324190)
         self.assertEqual(load['warm']['requested'],stream['anchored']['metadata'])
         self.assertLessEqual(load['cold']['largest'],131072)
+
+    def test_watch_release(self):
+        from tools import accept_exterior as exterior
+        from tools.perf import camera_match,frame_budget,lock_cache,opt_soak,stability
+        data=json.loads((REPORT/'watch-pair-distance-120s-1920x1080-94a192e9c511-local.json').read_bytes())
+        game=data['reload']
+        ref=json.loads((REPORT/'resident-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        self.assertEqual(game['wasmSha256'],player.LEAN_WATCH_PAIR)
+        self.assertEqual(data['sidecarSha256'],lock_cache.DIGEST)
+        self.assertEqual(data['soakSeconds'],120)
+        exterior.check_audio(game,restart=True)
+        rows=game['soak']
+        exterior.check_batches(rows)
+        exterior.frame_io_summary(rows)
+        self.assertTrue(camera_match.compare(ref,data)['comparable'])
+        self.assertFalse(any('probes' in w or 'paired' in w for w in rows))
+        measured=opt_soak.verify(data,'distance')['all']
+        budget=frame_budget.budget(rows)
+        metrics=stability.analyze(data)['metrics']
+        self.assertEqual((measured['intervals'],budget['received']),(6140,15597568))
+        self.assertEqual(metrics['worst10sFps'],[47.2,47.2])
+        self.assertAlmostEqual(measured['fps'],51.16,places=2)
+        slow=[r for w in rows[1:] for r in w['demand']['rows'] if r[1]>100000]
+        self.assertEqual(len(slow),7)
+        self.assertTrue(all(r[2]==0 and not any(r[4:]) for r in slow))
