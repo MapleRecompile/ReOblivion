@@ -1,5 +1,6 @@
 """Insert the complete clip-plane loop into the active reference-scan driver."""
 import argparse
+from functools import partial
 import json
 from pathlib import Path
 
@@ -42,14 +43,32 @@ def transform(driver,inc):
     return driver[:start]+CONTROL+inc+'\n'+body+driver[end:]
 
 
-def rewrite(source,paired):
+def late_controls(driver,prefix):
+    # New functions in driver.cpp shift the indices of hundreds of
+    # thousands of following callees, spoiling unchanged engine chunks.
+    declarations,functions=CONTROL.split('extern "C" void',1)
+    require(driver.count(CONTROL)==1 and 'plane_select' not in prefix and
+            'scan_pairs(' in prefix,'unexpected plane controls')
+    driver=driver.replace(CONTROL,declarations.replace('static ','extern '))
+    prefix+=declarations.replace('static ','')+'extern "C" void'+functions
+    return driver,prefix
+
+
+def rewrite(source,paired,*,late=False):
     require(paired,'expected late reference prefix')
     reference_engine.rewrite(source,True)
     manifest=snapshot(source)
     require(manifest['files']['driver.cpp']==DRIVER,'changed reference scan driver')
     path=source/'driver.cpp'
     inc=Path(__file__).with_name('plane_scan.inc')
-    path.write_text(transform(path.read_text(),inc.read_text()))
+    driver=transform(path.read_text(),inc.read_text())
+    if late:
+        extra=source/'prefix.cpp'
+        require(manifest['sources'][-1]==extra.name,'missing late prefix')
+        driver,prefix=late_controls(driver,extra.read_text())
+        extra.write_text(prefix)
+        manifest['files'][extra.name]=sha(extra)
+    path.write_text(driver)
     manifest['files'][path.name]=sha(path)
     manifest['exports'].extend(['plane_select','plane_count'])
     for tool in (inc,Path(__file__)):
@@ -60,4 +79,6 @@ def rewrite(source,paired):
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output',type=Path,required=True)
-    print(json.dumps(build_trial(cli.parse_args().output,True,rewrite,late_prefix=True)))
+    cli.add_argument('--late',action='store_true',help='link measurement controls after game and libc')
+    args=cli.parse_args()
+    print(json.dumps(build_trial(args.output,True,partial(rewrite,late=args.late),late_prefix=True)))

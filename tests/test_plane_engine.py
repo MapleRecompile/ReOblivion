@@ -25,3 +25,17 @@ class PlaneEngine(unittest.TestCase):
                        'goto L_00708964;','if (!left || reob_fault)','return stack_zone_00708800']:
             with self.subTest(marker=marker),self.assertRaisesRegex(ValueError,'unexpected clipping'):
                 engine.transform(self.driver.replace(marker,''),'kernel')
+
+    def test_link_only_controls_in_the_final_object(self):
+        code=engine.transform(self.driver,'kernel')
+        driver,final=engine.late_controls(code,'scan_pairs() {}\n')
+        for field in ('bool plane_enabled;', 'unsigned plane_hits;'):
+            self.assertIn('extern '+field,driver)
+            self.assertIn('\n'+field,final)
+        self.assertIn(engine.SCAN,driver)
+        self.assertNotIn('plane_select(',driver)
+        self.assertNotIn('plane_count(',driver)
+        self.assertGreater(final.index('plane_select('),final.index('scan_pairs('))
+        self.assertEqual(final.count('plane_count('),1)
+        with self.assertRaisesRegex(ValueError,'controls'):
+            engine.late_controls(driver,final)
