@@ -54,6 +54,7 @@ def instrument(routes,prefix,yield_detail=False):
     name='/tests/host/exterior_soak.mjs'
     mime,read=routes[name]
     code=read().decode()
+    require('clockRows' not in code,'Worker clock already installed')
     for old,new in [
         ('let measure,swapped=false','let clockRows=[];\n  let measure,swapped=false'),
         ('    frame++;','''    frame++;
@@ -64,7 +65,7 @@ def instrument(routes,prefix,yield_detail=False):
       clockRows.push([frame,Math.round((at-start)*1000),programs,
         Math.round(waitMs*1000),Math.round(parked*1000),Math.round((at-previous)*1000),at-times[0]]);
     }'''),
-        ('yieldMs:parked});','yieldMs:parked,clockRows}); clockRows=[];')]:
+        ('yieldMs:parked','yieldMs:parked,clockRows:clockRows.splice(0)')]:
         require(code.count(old)==1,'missing Worker timing marker '+old)
         code=code.replace(old,new)
     routes[name]=(mime,lambda:code.encode())

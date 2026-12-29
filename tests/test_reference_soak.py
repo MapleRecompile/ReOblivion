@@ -29,8 +29,8 @@ class ReferenceSoak(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'counts'):
             trial.verify(windows)
 
-    def paired_code(self,states,inline=False):
-        paths=[SAVE,SOAK,'/tests/host/exterior_worker.mjs',
+    def paired_code(self,states,inline=False,trace=False):
+        paths=[SAVE,SOAK,'/tests/host/exterior_worker.mjs','/web/host/media_graph.mjs',
                *['/web/host/'+name+'.mjs' for name in ('runtime','startup','locals')]]
         routes={p:('text/javascript',(ROOT/p[1:]).read_bytes) for p in paths}
         routes['/profile']=('application/json',lambda:b'{"path":null}')
@@ -42,6 +42,9 @@ class ReferenceSoak(unittest.TestCase):
                 path=Path('web/host')/(name+'.mjs')
                 (host/path).write_bytes((ROOT/path).read_bytes())
             trial.install(routes,host,states=states,inline=inline)
+            if trace:
+                from tools.perf.worker_soak import instrument
+                instrument(routes,'worker-v8-test-',True)
         code=routes[SOAK][1]().decode()
         subprocess.run(['node','--input-type=module','--check'],input=code,text=True,check=True)
         return code
@@ -169,3 +172,10 @@ class ReferenceSoak(unittest.TestCase):
         windows[1]['mathHits']=39
         with self.assertRaisesRegex(ValueError,'inline counts'):
             trial.verify(windows,inline=True)
+
+    def test_paired_clock_marks_do_not_replace_per_frame_counts(self):
+        code=self.paired_code(False,inline=True,trace=True)
+        for label in ('clockRows','scanned','inlined','states'):
+            self.assertEqual(code.count(label+':'+label+'.splice(0)'),1)
+        self.assertEqual(code.count('rt.inlineMathBatch(trial.enabled())'),2)
+        self.assertEqual(code.count('workerTiming.step=step'),1)

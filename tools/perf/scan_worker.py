@@ -73,11 +73,12 @@ def music_resume(routes):
     routes[path]=(mime,lambda:soak.encode())
 
 
-def run(image,chrome,key,build,resume=False):
+def run(image,chrome,key,build,resume=False,inline_pair=False):
     prefix='worker-v8-'+secrets.token_hex(16)+'-'
-    original=reference_soak.standalone
-    def install(routes,host):
-        original(routes,host)
+    route='install' if inline_pair else 'standalone'
+    original=getattr(reference_soak,route)
+    def install(routes,host,**options):
+        original(routes,host,**options)
         worker_soak.instrument(routes,prefix,True)
         if resume:
             music_resume(routes)
@@ -102,16 +103,27 @@ def run(image,chrome,key,build,resume=False):
                 progress(stage,frame,mq,status)
             launcher_pid=None
             return browser(*args,on_launch=started,progress=checkpoint,**kwargs)
-        with patch.object(reference_soak,'standalone',install), \
+        with patch.object(reference_soak,route,install), \
                 patch.object(quick_soak.exterior,'check_browser',launch):
-            result=reference_soak.run(image,launcher,key,build,SCAN,timing=True)
+            result=reference_soak.run(image,launcher,key,build,SCAN,timing=not inline_pair,inline=inline_pair)
         trace=json.loads(out.read_bytes())
         require('error' not in trace,trace.get('error','trace failure'))
-        summary=worker_soak.summarize(result,trace['marks'],True)
+        samples=result['reload']['soak']
+        # reference_soak already checked both orders, per-frame counters and
+        # attempts. The common clock validator expects one fixed order.
+        checked=result
+        if inline_pair:
+            stripped=[{k:v for k,v in s.items() if k!='paired'} for s in samples]
+            checked=dict(reload=dict(result['reload'],soak=stripped))
+        summary=worker_soak.summarize(checked,trace['marks'],True)
         correlate(summary,trace)
         summary.update(musicResume=resume,music=result['reload']['music'],
                        soak=result['summary'],sidecarSha256=result['sidecarSha256'],
                        pairs=result['reload']['soak'][-1]['pairs'])
+        if inline_pair:
+            for window,before,after in zip(summary['windows'],samples[:-1],samples[1:],strict=True):
+                window.update(firstFrame=before['frame']+1,pattern=after['paired']['pattern'])
+                window['inlineHits']=[after['inlined'][row[0]-window['firstFrame']] for row in window['rows']]
         return summary
 
 
@@ -123,9 +135,10 @@ if __name__=='__main__':
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--music-resume',action='store_true',
                      help='restore ordinary task priority after a music page arrives')
+    cli.add_argument('--inline-pair',action='store_true',help='trace alternating Wasm and JS D3DX calls')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.music_resume)
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.music_resume,args.inline_pair)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
     print(data['eventCounts'],data['soak'])
