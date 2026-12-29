@@ -1,5 +1,6 @@
 """Compare two clean, source-only builds and exercise the real entry boundary."""
 import argparse
+from contextlib import contextmanager, nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
 import json
@@ -29,7 +30,14 @@ def execute(work, command, *, expect=None):
     return result.stdout
 
 
-def check_browser(wasm, chrome, *, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90, restart=None, max_result_bytes=4096, visible=False, progress=None, autoplay=False, on_launch=None, cache_probe=None, on_result=None):
+@contextmanager
+def private_origin():
+    """Keep one loopback listener and a disposable Chrome profile across checks."""
+    with TemporaryDirectory() as work, ThreadingHTTPServer(('127.0.0.1',0),None) as server:
+        yield work,server
+
+
+def check_browser(wasm, chrome, *, site=None, routes=None, ranges=None, expected='2/c00670/9641d4', timeout=90, restart=None, max_result_bytes=4096, visible=False, progress=None, autoplay=False, on_launch=None, cache_probe=None, on_result=None):
     # Streaming compilation avoids giant inline scripts and synchronous
     # WebAssembly.Module on Chrome's main thread. Only expose the chosen file.
     done=threading.Event()
@@ -132,7 +140,8 @@ await fetch("/result",{method:"POST",body:result});
             self.end_headers()
             done.set()
 
-    with TemporaryDirectory() as work, ThreadingHTTPServer(('127.0.0.1',0),Probe) as server:
+    with (private_origin() if site is None else nullcontext(site)) as (work,server):
+        server.RequestHandlerClass=Probe
         host=f'127.0.0.1:{server.server_port}'
         origin='http://'+host
         worker=threading.Thread(target=server.serve_forever,daemon=True)
@@ -164,6 +173,7 @@ await fetch("/result",{method:"POST",body:result});
         finally:
             server.shutdown()
             worker.join()
+            server.RequestHandlerClass=None
     return events[0],sizes
 
 

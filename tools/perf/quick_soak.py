@@ -215,7 +215,8 @@ class SoakMemory:
 
 
 def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=False,alternate=False,
-          *,audio_window=False,packs=None):
+          *,audio_window=False,packs=None,warm=False):
+    require(not warm or packs,'warm check needs packed assets')
     require(not packs or audio_window,'packed trial needs audio pacing')
     require(not alternate or seconds in (60,120),'use 60 or 120 seconds to alternate orders')
     require(seconds in (30,60,90,120),'invalid outdoor duration')
@@ -251,7 +252,16 @@ def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=F
         if packs:
             from tools.accept_play_engine import engine_routes,pack_routes
             config=json.loads(routes['/profile'][1]())
-            config.update(expectedEngine=sha)
+            # Both launches import the same checkpoint into separate fresh stores.
+            name='/tests/host/exterior_worker.mjs'
+            mime,read=routes[name]
+            code=read()
+            marker=b"if (!restart || warm) throw Error('expected private seeded Continue');"
+            require(code.count(marker)==1 and b"warm?'exterior-acceptance-warm'" in code,
+                    'missing paired save isolation')
+            code=code.replace(marker,marker.replace(b' || warm',b''))
+            routes[name]=mime,lambda:code
+            config.update(expectedEngine=sha,warm=warm)
             config.pop('persistent')
             routes['/profile']='application/json',lambda:json.dumps(config).encode()
             metadata=dict(catalog=0,indexes=[])
@@ -270,7 +280,7 @@ def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=F
     require(sha==digest(wasm),'build changed during capture')
     data['resolution']=resolution
     if packs:
-        exterior.check_packed_worker(data,sizes,metadata,release,False,expected='balanced-audio')
+        exterior.check_packed_worker(data,sizes,metadata,release,warm,expected='balanced-audio')
         data['assets']['release']=asset_release
     elif audio_window:
         exterior.check_balanced_worker(data,'balanced-audio',persistent=True)
@@ -288,6 +298,8 @@ def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=F
     # quest state, ambient audio, five WebGPU captures and the input sequence.
     reload=exterior.verify_reload(data,{**info,'wasmSha256':sha},pixels=pixels)
     reload['mode']='Quick performance trial, seeded exterior Continue, no browser restart'
+    if warm:
+        reload['mode']='Quick performance trial, seeded exterior Continue after packed cache restart'
     summary=exterior.soak_summary(samples)
     if alternate:
         summary['orders']=order_summaries(samples,reverse)

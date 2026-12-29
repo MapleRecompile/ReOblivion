@@ -11,10 +11,11 @@ from tools.analyze.pe import REPORT, require
 from tools.perf import frame_budget, outdoor_engine, path_clock, path_resume, path_trial, quick_soak, stability
 
 
-def traffic(game):
+def traffic(game, *, warm=False):
     """Check final, drained counters and separate preparation from turn checkpoints."""
     last = game['assets']
     packed = 'packed' in last['pace']
+    require(not warm or packed, 'warm check needs packed assets')
     if packed:
         exterior.check_worker(last, True)
         pace = last['pace']
@@ -24,11 +25,22 @@ def traffic(game):
                     for row in allowed), 'unexpected asset release')
         ranges = last['ranges']
         disk = pace['packed']['disk']
-        require(engine['raw'] > engine['encoded'] > 0 and engine['cached'] == 0 and
-                ranges['catalog'] == last['release']['catalogBytes'] and
+        require(all(type(ranges[k]) is int and ranges[k] >= 0
+                    for k in ('engine', 'pages', 'index', 'payload', 'catalog')) and
+                ranges['pages'] <= ranges['payload'] <= 65536 * ranges['pages'],
+                'invalid packed ranges')
+        exterior.check_asset_catalog(dict(catalog=ranges['catalog'],
+                                          catalogBytes=last['release']['catalogBytes']), disk, warm)
+        if warm:
+            require(engine['cached'] == engine['encoded'] and not ranges['engine'] and
+                    disk['restoredPages'] > 0 and disk['restoredIndexes'] > 0, 'missing warm cache')
+        else:
+            require(engine['cached'] == 0 and ranges['engine'] > 0 and disk['written'] > 0,
+                    'missing cold requests')
+        require(engine['raw'] > engine['encoded'] > 0 and
                 pace['requested'] == pace['arrived'] == engine['requested'] + ranges['catalog'] +
                 ranges['index'] + ranges['payload'] and not pace['cancelled'] and not pace['flight'] and
-                disk['written'] > 0 and disk['used'] <= 320 << 20 and not disk['queued'] and
+                disk['used'] <= 320 << 20 and not disk['queued'] and
                 not pace['packed']['inFlight'] and pace['rate'] == 2097152, 'invalid packed totals')
     else:
         exterior.check_balanced_worker(game, 'balanced-audio', persistent=True)
