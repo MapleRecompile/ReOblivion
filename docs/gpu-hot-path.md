@@ -223,3 +223,24 @@ node --test tests/perf/program_uniforms.test.mjs tests/host/program_cache.test.m
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.setter_pair --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --output build/setter-pair.json
 ```
+
+## 合并材质遍历与资源跟踪
+
+一个批次内取纹理视图和采样器时，同时记录所引用的原始纹理。这样不需要再为资源冲突检查遍历一次材质。各采样位置只跳过相同底层资源，早先绑定的资源一直保留到提交。即使两个纹理解析到同一视图，或复用并修改了绑定对象，释放任一纹理时也会提交引用它的批次。测试还覆盖首槽未绑定、后续槽已绑定、合并渲染通道及重新绑定的情况。
+
+对照基线为 `b498a257` 的 `web/gpu`。每个进程预热三轮，随后 13 轮交替测量 CPU，取中位数，输入来自 30,377 次绘制的管线顺序，材质和着色器参数为合成数据。四次独立进程按原版先行和新版先行各两次运行。命令计数、校验值和渲染统计逐轮一致。
+
+| 回放 | 原版 CPU ms | 合并后 CPU ms | 合并后更快 |
+| --- | --- | --- | ---: |
+| 固定采样器 | 17.159 / 16.573 / 16.781 / 18.795 | 19.211 / 15.840 / 15.415 / 17.115 | 3/4 |
+| 变化采样器 | 17.992 / 19.629 / 19.452 / 18.102 | 17.796 / 17.667 / 19.181 / 16.816 | 4/4 |
+| 再加 DEF 和整数、布尔寄存器 | 21.062 / 20.884 / 20.825 / 21.083 | 20.732 / 20.237 / 20.599 / 20.882 | 4/4 |
+
+固定采样器有一次回退。此处不测真实 GPU 时间。另两项宿主改动为顶点流及索引缓冲按槽位读取，和用已解码的深度范围直接构造独立视口快照。它们不改变批次提交次序。[整轮联测](reduced-graphics.md#简化光照与音乐恢复联测)同时包含音效解码和音乐页调度变化。
+
+在含基线文件的目录上复测时，交换前两个参数可调换顺序。
+
+```sh
+node tools/perf/program_pass.mjs "$base" . 10 @tests/perf/fixtures/program_walk.json --cpu --same-commands --vary-samplers --defaults=6,3 --registers
+node --test tests/host/program_cache.test.mjs tests/perf/program_uniforms.test.mjs tests/perf/draw_hot.test.mjs
+```
