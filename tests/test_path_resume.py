@@ -74,3 +74,22 @@ class PathResume(unittest.TestCase):
         lit['ini']['settings']['canopy']['events'].clear()
         with self.assertRaisesRegex(ValueError, 'ambiguous override'):
             view_trial.check_effects(lit, view_trial.LIGHTING)
+
+    def test_combined_exterior_timing_and_page_wait(self):
+        from tools.perf import path_trial, stability
+        a, b = (json.loads((REPORT/name).read_bytes()) for name in
+                ('path-lighting-1-distance-120s-1920x1080-76eefdad55d6-local.json',
+                 'path-resume-lighting-1-distance-120s-1920x1080-76eefdad55d6-local.json'))
+        result = path_resume.compare(a, b, reduced_lighting=True)
+        self.assertTrue(result['camera']['comparable'])
+        self.assertEqual(result['counters']['boosts'], 44)
+        self.assertEqual(result['after']['music']['over20'], 2)
+        with path_resume.lighting(True), path_trial.configuration('1'):
+            stats = stability.analyze(b)
+        self.assertEqual(stats['intervals'], 6964)
+        self.assertEqual(stats['metrics']['worst10sFps'], [54.9, 54.9])
+        self.assertEqual(set(stats['status'].values()), {'fail'})
+        self.assertEqual(b['summary']['frames']['all']['overMs']['16.67'], 3788)
+        slow = [row for s in b['reload']['soak'][1:] for row in s['demand']['rows'] if row[1]>100000]
+        self.assertEqual(slow, [[5010, 101300, 81400, 100, 393216, 0, 0, 0],
+                                [5932, 134200, 0, 500, 0, 0, 0, 0]])

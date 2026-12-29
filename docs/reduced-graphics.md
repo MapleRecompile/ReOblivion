@@ -124,3 +124,25 @@ node --test tests/vfs/profile.mjs
 ```sh
 .venv/bin/python -B -m unittest tests.test_frame_budget
 ```
+
+## 简化光照与音乐恢复联测
+
+1.0.228、1920×1080、本机无头 Chrome，先按统一步行节奏进场，再计 120 秒转镜。两次都使用短视距、简化光照、后台寻路、异步音乐、精简冷入口、锁缓存和合并通道，五处水平位置最大偏差 4.305 个单位。后一次加入音乐页到达时的任务优先级恢复，宿主也包含新的缓冲槽、视口、纹理跟踪和音效转换。两次来自独立进程，无法据此拆分各项改动的收益。
+
+| 启动设置 | 平均 FPS | 最差十秒 FPS | 最慢 1% FPS | P95 / P99 ms | 最长 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [先前光照测试](../reports/tes4-1.0.228-cb6aa2fb/path-lighting-1-distance-120s-1920x1080-76eefdad55d6-local.json) | 51.48 | 48.5 | 21.41 | 22.70 / 31.20 | 143.5 |
+| [合并测试](../reports/tes4-1.0.228-cb6aa2fb/path-resume-lighting-1-distance-120s-1920x1080-76eefdad55d6-local.json) | 58.02 | 54.9 | 23.49 | 19.40 / 29.30 | 134.2 |
+
+四个 30 秒窗口为 56.09、58.33、58.70 和 58.95 FPS。6,964 帧中有 3,788 帧超过 16.67 ms，19 帧超过 50 ms，全部四项[稳定性指标](../tools/perf/stability.py)均未通过。逐帧扣除显式等待和让出后，平均仍需 17.03 ms。两个超过 100 ms 的间隔来源不同。
+
+- 第 5,010 帧 101.3 ms，显式等待 81.4 ms，收到 393,216 B 音效页。主线程两次较长的 `ReadFile` 唤醒分别为 65.1 和 14.1 ms。
+- 第 5,932 帧 134.2 ms，未收页、显式等待为零，提交 170 次，进入一次后台搜索。该帧仍需单独优化游戏逻辑。
+
+两次均在 44 帧收到了音乐页，这些帧中让出时间超过 20 ms 的由 5 帧变为 2 帧，最长从 55.7 ms 降至 25.9 ms。后一次音乐最低提前量为 2,688 ms，未报告欠载，未试听。游戏 Worker 在计时段共收到音效 10,944,512 B、音乐 2,872,759 B。未模拟公网延迟或 R2 流量。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.path_resume --reduced-lighting --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --output build/lighting-resume.json
+.venv/bin/python -B -m unittest tests.test_path_resume
+```
