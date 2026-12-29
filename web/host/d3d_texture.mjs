@@ -80,7 +80,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
     }))).flat():levels;
     const index=(face,mip)=>face<6 && mip<levels.length?face*levels.length+mip:-1;
     const views=new Map();
-    let backing,ptr,gpu,copy,self,priority=0,lod=0;
+    let backing,ptr,gpu,copy,self,sampled,priority=0,lod=0;
     if (render) {
       if (!target.createRenderTexture) return {pending:'missing D3D9 render target storage'};
       if (target.lost()) return 0x88760868;
@@ -106,7 +106,7 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       // A recreated managed resource has to repopulate every mip.
       if (copy) sub.forEach((l,i)=>upload(i,region(layout,l)));
     }
-    function destroy() { gpu.destroy();gpu=undefined; }
+    function destroy() { gpu.destroy();gpu=sampled=undefined; }
     function parse(level,p,frame) {
       if (!p) return region(layout,level);
       if (span(p,16,frame)) return region(layout,level,[get(p),get(p+4),get(p+8),get(p+12)]);
@@ -218,7 +218,14 @@ export function textureFactory(com,reserve,{bc=false,limits={}}={}) {
       }
     }
     const resource={copy:null,layout,locks:0,dispose,pool,refs:1,external:true,
-      sample:()=>({ptr:self,texture:gpu.texture,layout,lod})};
+      sample() {
+        // Lock and residency checks run before this lookup. Keep only the
+        // current descriptor, leaving packets held by earlier draws intact.
+        const texture=gpu.texture;
+        if (!sampled || sampled.texture!==texture || sampled.lod!==lod)
+          sampled=Object.freeze({ptr:self,texture,layout,lod});
+        return sampled;
+      }};
     function close() {
       resource.external=false;
       release(resource);

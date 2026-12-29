@@ -1517,8 +1517,9 @@ test('single float register writes match a multi-register copy even for unaligne
   }
 });
 
-test('program strip decoder validates geometry and sends live registers and sampler bindings on retry',()=>{
-  const {guest,get,dev,target,put,call}=bufferFixture({cube:true});
+function stripFixture() {
+  const fixture=bufferFixture({cube:true});
+  const {guest,get,dev,target,put}=fixture;
   const src=p+80,dst=out+4;
   const sampler={index:4,type:'2d'};
   target.shaders={prepare:words=>({result:{reflection:{samplers:words[0]===0xffff0200?[sampler]:[]}}})};
@@ -1535,6 +1536,55 @@ test('program strip decoder validates geometry and sends live registers and samp
   assert.equal(dev(100,0,get(dst),0,20),0);
   assert.equal(dev(27,8,0,101,1,dst,0),0);
   assert.equal(dev(104,get(dst)),0);
+  return {...fixture,src,dst,sampler};
+}
+
+test('programmable draws share texture descriptors until LOD or GPU storage changes',()=>{
+  const {dev,call,get,target,dst}=stripFixture();
+  let gpu;
+  target.createTexture=()=>gpu={texture:{},upload(){},destroy(){}};
+  const images=[];
+  target.drawProgrammable=packet=>{ images.push(packet.images[0].image); return 0; };
+  assert.equal(dev(23,4,4,3,0,21,1,dst,0),0);
+  const ptr=get(dst);
+  assert.equal(dev(65,4,ptr),0);
+  assert.equal(dev(41),0);
+  const draw=()=>dev(82,5,0,0,4,0,2);
+  for (let i=0;i<16;i++) assert.equal(draw(),0);
+  const first=images[0];
+  assert.equal(new Set(images).size,1);
+  assert.ok(Object.isFrozen(first));
+  assert.equal(first.ptr,ptr);
+  assert.equal(call(ptr,19,[0,out+32,0,0]),0);
+  assert.match(draw().pending,/texture 4 unavailable/);
+  assert.equal(call(ptr,20,[0]),0);
+  assert.equal(draw(),0);
+  assert.equal(images.at(-1),first);
+
+  assert.equal(call(ptr,11,[9]),0);
+  assert.equal(draw(),0);
+  const coarse=images.at(-1);
+  assert.equal(coarse.lod,2);
+  assert.equal(first.lod,0);
+  assert.equal(coarse.texture,first.texture);
+  assert.equal(call(ptr,11,[2]),2);
+  assert.equal(draw(),0);
+  assert.equal(images.at(-1),coarse);
+  gpu.texture={};
+  assert.equal(draw(),0);
+  const replacement=images.at(-1);
+  assert.equal(replacement.texture,gpu.texture);
+  assert.notEqual(replacement.texture,first.texture);
+  assert.equal(dev(5),0);
+  assert.equal(draw(),0);
+  assert.notEqual(images.at(-1).texture,replacement.texture);
+  assert.equal(images.at(-1).texture,gpu.texture);
+  assert.equal(images.at(-1).lod,2);
+  assert.equal(new Set(images).size,4);
+});
+
+test('program strip decoder validates geometry and sends live registers and sampler bindings on retry',()=>{
+  const {dev,target,put,call,get,src,dst,sampler}=stripFixture();
   const args=[5,0,0,4,0,2];
   assert.equal(dev(82,...args),invalid); // no scene
   assert.equal(dev(41),0);
