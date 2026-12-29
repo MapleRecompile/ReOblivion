@@ -16,9 +16,10 @@ VS=DEVICE+'94.SetVertexShaderConstantF'
 PS=DEVICE+'109.SetPixelShaderConstantF'
 
 
-def install(routes,host,*,timing=False,math=False,cpu=False):
+def install(routes,host,*,timing=False,math=False,cpu=False,seconds=60):
+    require(seconds==60 or (seconds==120 and timing and not cpu),'unexpected constant soak duration')
     if timing or cpu:
-        player_cpu.install(routes,host,profile=cpu,continuous=True)
+        player_cpu.install(routes,host,profile=cpu,continuous=True,seconds=seconds)
     else:
         paired.instrument(routes,host,60,False,True)
 

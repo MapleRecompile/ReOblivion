@@ -107,8 +107,9 @@ def report(preset,rows):
     return dict(preset=preset,settings=rows,unobserved=unobserved,incomplete=incomplete)
 
 
-def workload(samples):
-    require(len(samples)==3,'expected two graphics windows')
+def workload(samples,*,seconds=60):
+    require(type(seconds) is int and seconds in (60,120) and len(samples)==1+seconds//30,
+            'unexpected graphics windows')
     result=[]
     for before,after in zip(samples,samples[1:]):
         n=after['frame']-before['frame']
@@ -137,9 +138,9 @@ def run(image,chrome,key,build,digest,*,preset,merge_passes=False,async_music=Fa
     return result
 
 
-def record(result,preset,*,async_music=False):
+def record(result,preset,*,async_music=False,seconds=60):
     result['ini']=report(preset,result['reload'].pop('iniSettings',None))
-    result['ini']['windows']=workload(result['reload']['soak'])
+    result['ini']['windows']=workload(result['reload']['soak'],seconds=seconds)
     if async_music:
         music=result['reload']['music']
         require(0<music.get('asyncStarts',0)<=music['opened'] and music['maxStartReadMs']>=0,

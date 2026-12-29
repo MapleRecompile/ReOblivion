@@ -110,10 +110,20 @@ class IniSoak(unittest.TestCase):
             self.assertEqual(report['unobserved'],[k for k,r in report['settings'].items() if r['override'] is not None])
 
     @staticmethod
-    def samples():
+    def samples(windows=2):
         return [dict(frame=i*50,timing=dict(intervals=50),
                      programTotals=dict(draws=150+i*300,submissions=100+i*100,
-                                        uploads=50+i*60,uploadBytes=512+i*4096)) for i in range(3)]
+                                        uploads=50+i*60,uploadBytes=512+i*4096)) for i in range(windows+1)]
+
+    def test_graphics_windows_must_match_the_requested_duration(self):
+        for count,seconds in ((2,120),(4,60),(3,90)):
+            with self.assertRaisesRegex(ValueError,'graphics windows'):
+                trial.workload(self.samples(count),seconds=seconds)
+        rows=self.samples(4)
+        self.assertEqual(len(trial.workload(rows,seconds=120)),4)
+        rows[-1]['programTotals']['uploads']=0
+        with self.assertRaisesRegex(ValueError,'workload'):
+            trial.workload(rows,seconds=120)
 
     def test_continuous_encoder_setting_is_independent_of_ini(self):
         for merge in (True,False):

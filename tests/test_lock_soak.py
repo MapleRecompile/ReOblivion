@@ -59,6 +59,55 @@ def routes():
 
 
 class LockSoak(unittest.TestCase):
+    def test_four_windows_require_standalone_lock_timing(self):
+        for options in ({},dict(timing=True,profile_us=733),dict(timing=True,inline_query=True)):
+            with self.subTest(options=options),self.assertRaisesRegex(ValueError,'standalone lock timing'):
+                lock.run(None,None,None,None,None,seconds=120,**options)
+        for seconds in (30,90,120.0,150):
+            with self.assertRaisesRegex(ValueError,'standalone lock timing'):
+                lock.run(None,None,None,None,None,timing=True,seconds=seconds)
+        with self.assertRaisesRegex(ValueError,'30-second windows'):
+            lock.verify(samples(True),timing=True,seconds=120)
+
+    def test_two_minutes_reaches_both_browser_timeout_and_worker_profile(self):
+        ini=lock.ini_soak
+        quick=lock.quick_soak
+        module=SimpleNamespace(prepare=prepare,DIGEST='private-lock')
+        rows=samples(True)
+        for _ in range(2):
+            row=dict(rows[-1])
+            for key in ('pollTurns','sideCalls','constantHits','mathHits','idle','pairs',
+                        'stateHits','inlineHits','lockHits'):
+                row[key]+=rows[1][key]-rows[0][key]
+            rows.append(row)
+        for i,row in enumerate(rows):
+            n=i*41
+            row.update(frame=n,programTotals=dict(draws=n*20,submissions=n*4,uploads=n*3,uploadBytes=n*1000))
+
+        def launch(*args):
+            self.assertEqual(args[-3:],('1920x1080',120,True))
+            files=routes()
+            files[ini.PROFILE]=('text/javascript',(ROOT/ini.PROFILE[1:]).read_bytes)
+            quick.seed(files,120,True)
+            self.assertEqual(json.loads(files['/profile'][1]())['soakSeconds'],120)
+            return dict(summary={},reload=dict(wasmSha256=digest,soak=rows,iniSettings=ini.settings('control'),
+                        music=dict(opened=1,asyncStarts=1,maxStartReadMs=5)))
+
+        with TemporaryDirectory() as folder,patch.object(perf,'lock_cache',module,create=True), \
+                patch.object(quick,'check',side_effect=launch):
+            build=Path(folder)
+            (build/'objects.json').write_text('{"latePrefix":true}')
+            (build/'oblivion.wasm').write_bytes(b'fixture')
+            digest=quick.digest(build/'oblivion.wasm')
+            result=lock.run(None,None,None,build,digest,timing=True,async_music=True,seconds=120)
+        self.assertEqual(result['summary']['locks']['window4']['calls'],82)
+        self.assertEqual(len(result['ini']['windows']),4)
+        with self.assertRaisesRegex(ValueError,'30-second windows'):
+            lock.verify(rows,timing=True)
+        rows[-1]['lockHits']-=1
+        with self.assertRaisesRegex(ValueError,'invalid lock counts'):
+            lock.verify(rows,timing=True,seconds=120)
+
     def test_inline_queries_cover_both_js_and_wasm_enters(self):
         rows=query_samples()
         # Two pairs with only one cached lock means at least one JS Enter.
@@ -101,7 +150,8 @@ class LockSoak(unittest.TestCase):
     def test_query_selects_private_helper_and_switches_only_thread_pairing(self):
         helper=SimpleNamespace(prepare=prepare,DIGEST='query')
         for timing in (False,True):
-            def launch(image,chrome,key,build,digest,mode,setup,*,module):
+            def launch(image,chrome,key,build,digest,mode,setup,*,module,seconds):
+                self.assertEqual(seconds,60)
                 self.assertIs(module,helper)
                 with TemporaryDirectory() as folder:
                     host=Path(folder)
@@ -190,6 +240,7 @@ class LockSoak(unittest.TestCase):
                     quick.checked_wasm(build,False)
                     files=routes()
                     quick.seed(files,60,True)
+                    self.assertEqual(json.loads(files['/profile'][1]())['soakSeconds'],60)
                     self.assertEqual(files[lock.CRITICAL][1](),b'export function lockProvider(){}')
                     self.assertIn(b'mergePasses:true',files[lock.WORKER][1]())
                     self.assertNotIn(b'asyncMusicStart=true',files[SAVE][1]())
@@ -225,7 +276,8 @@ class LockSoak(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'continuous'):
             lock.run(None,None,None,None,None,async_music=True)
 
-        def launch(image,chrome,key,build,digest,mode,setup,*,module):
+        def launch(image,chrome,key,build,digest,mode,setup,*,module,seconds):
+            self.assertEqual(seconds,60)
             with TemporaryDirectory() as folder:
                 host=Path(folder)
                 prepare(host)
@@ -262,7 +314,8 @@ class LockSoak(unittest.TestCase):
             lock.run(None,None,None,None,None,profile_us=500)
         with self.assertRaisesRegex(ValueError,'profiling'):
             lock.run(None,None,None,None,None,timing=True,profile_us=1)
-        def launch(image,chrome,key,build,digest,mode,setup,*,module):
+        def launch(image,chrome,key,build,digest,mode,setup,*,module,seconds):
+            self.assertEqual(seconds,60)
             with TemporaryDirectory() as folder:
                 host=Path(folder)
                 prepare(host)

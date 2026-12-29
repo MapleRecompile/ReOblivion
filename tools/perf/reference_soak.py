@@ -115,7 +115,7 @@ def verify(samples,*,states=False,inline=False,threads=False):
     return {'orders':orders,('threads' if threads else 'inline' if inline else 'states' if states else 'scan'):coverage}
 
 
-def standalone(routes,host,*,states=False,inline=False,threads=False):
+def standalone(routes,host,*,states=False,inline=False,threads=False,seconds=60):
     inline=inline or threads
     setup='    mathBatch(true);\n    scanBatch(true);'
     states=states or inline
@@ -128,7 +128,7 @@ def standalone(routes,host,*,states=False,inline=False,threads=False):
     if threads:
         setup+='\n    threadPairBatch(true);'
         stats+='threadHits:rt.threadPairCount(),'
-    constant_soak.install(routes,host,math=True,timing=True)
+    constant_soak.install(routes,host,math=True,timing=True,seconds=seconds)
     for path,marker,new in [
         ('/web/host/runtime.mjs','    mathBatch(true);',setup),
         (paired.SOAK,"return {mathHits:rt.mathCount(),","return {"+stats+"pairs:rt.scanCount(),mathHits:rt.mathCount(),")

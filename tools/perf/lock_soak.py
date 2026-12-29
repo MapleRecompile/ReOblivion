@@ -13,7 +13,15 @@ RUNTIME='/web/host/runtime.mjs'
 WORKER='/tests/host/exterior_worker.mjs'
 
 
-def install(routes,host,*,timing=False,inline_query=False):
+def check_duration(seconds,timing,inline_query,profile_us=None):
+    require(type(seconds) is int and (seconds==60 or
+            (seconds==120 and timing and not inline_query and profile_us is None)),
+            'expected 60 seconds or 120 seconds for standalone lock timing')
+
+
+def install(routes,host,*,timing=False,inline_query=False,seconds=60):
+    check_duration(seconds,timing,inline_query)
+
     def edit(path,changes):
         mime,read=routes[path]
         code=read().decode()
@@ -23,7 +31,7 @@ def install(routes,host,*,timing=False,inline_query=False):
         routes[path]=(mime,lambda:code.encode())
 
     if timing:
-        reference_soak.standalone(routes,host,inline=True,threads=inline_query)
+        reference_soak.standalone(routes,host,inline=True,threads=inline_query,seconds=seconds)
         # Start at runtime initialization. Include the same five scalar
         # counters as the paired controller. Lock hits are counted separately.
         edit(RUNTIME,[
@@ -89,8 +97,9 @@ def install(routes,host,*,timing=False,inline_query=False):
                 ('locks:locks.splice(0)','locks:locks.splice(0),threadPairs:threadPairs.splice(0)')])
 
 
-def verify(samples,*,timing=False,inline_query=False):
-    require(len(samples)==3,'expected two 30-second windows')
+def verify(samples,*,timing=False,inline_query=False,seconds=60):
+    check_duration(seconds,timing,inline_query)
+    require(len(samples)==1+seconds//30,'unexpected number of 30-second windows')
     orders={} if timing else quick_soak.order_summaries(samples,False)
     reports,queries={},{}
     for n,(prev,cur) in enumerate(zip(samples,samples[1:]),1):
@@ -147,7 +156,8 @@ def verify(samples,*,timing=False,inline_query=False):
     return result
 
 
-def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_us=None,inline_query=False):
+def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_us=None,inline_query=False,seconds=60):
+    check_duration(seconds,timing,inline_query,profile_us)
     if inline_query:
         from tools.perf.play_compact import SCAN
         require(digest==SCAN,'inline query needs the pinned scan engine')
@@ -162,20 +172,20 @@ def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_u
     def setup(routes,host):
         if profile_us is not None:
             soak_cpu.instrument(routes)
-        install(routes,host,timing=timing,inline_query=inline_query)
+        install(routes,host,timing=timing,inline_query=inline_query,seconds=seconds)
         if async_music:
             ini_soak.install(routes,'control',async_music=True)
 
     def launch(browser):
-        return plane_soak.inline_run(image,browser,key,build,digest,'lock',setup,module=helper)
+        return plane_soak.inline_run(image,browser,key,build,digest,'lock',setup,module=helper,seconds=seconds)
 
     if profile_us is None:
         data=launch(chrome)
     else:
         data,profiles=player_cpu.capture(chrome,profile_us,launch)
     if async_music:
-        ini_soak.record(data,'control',async_music=True)
-    data['summary'].update(verify(data['reload']['soak'],timing=timing,inline_query=inline_query))
+        ini_soak.record(data,'control',async_music=True,seconds=seconds)
+    data['summary'].update(verify(data['reload']['soak'],timing=timing,inline_query=inline_query,seconds=seconds))
     data['mergeModes']='on'
     data['lockModes']='on' if timing or inline_query else dict(A='off',B='on')
     if inline_query:

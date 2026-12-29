@@ -16,7 +16,7 @@ from tools.perf.scalar_soak import SAVE
 SEED=quick_soak.seed
 
 
-def install(routes,host,*,profile=True,continuous=False):
+def install(routes,host,*,profile=True,continuous=False,seconds=60):
     def replace(path,before,after):
         mime,read=routes[path]
         text=read().decode()
@@ -41,7 +41,7 @@ def install(routes,host,*,profile=True,continuous=False):
             "if (!rt.sidecarActive) throw Error('missing sidecar');\n        route.driver.run=w.run;\n        samples=await soak({rt,")
     if profile:
         soak_cpu.instrument(routes)
-    SEED(routes,60,True)
+    SEED(routes,seconds,True)
 
 
 def counts(profiles):
