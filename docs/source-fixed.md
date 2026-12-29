@@ -21,3 +21,20 @@
 ```
 
 [合成 Wasm 测试](../tests/test_source_fixed.py)检查开关、路由进入次数、预算 0、1、2 与 1,000,001、三种观察状态、无效目标、哨兵、源块故障和目标块陷阱时的 previous。真实生成的 driver.cpp 通过清单与 em++ 语法检查，摘要为 `c055b689a5cdf81dc198a94c3aff7c4bb97adbb6eeec6a5848653652c38cd16f`。这些检查未覆盖完整游戏中的寄存器陷阱现场和时序。
+
+## 完整模块与定向验证
+
+[结果](../reports/tes4-1.0.228-cb6aa2fb/source-fixed-wasm-1c13e280d513-local.json)使用延后链接的扫描版和可切换的候选版。仅 driver.cpp 的编译对象改变，模块增加 450,017 字节。88 次路由边界与 100,360 次通用执行对照均一致，覆盖 1、2、4、8 块预算。普通多块筛选要求在最后一步之前路径有界，未覆盖本次新增的间接边内部转移。
+
+[定向测试](../tools/perf/source_edges.py)从译块提取 RET 前的栈变化及虚调用槽位，另有一个跳表。只使用写入摘要清单的两个 Wasm 和 87 行固定输入。三个含 REP 的目标和另外两个含 REP 的来源各自设置固定次数。通用筛选保持原样。
+
+- 在[独立客体实例](../tools/perf/source_edges.mjs)准备 48 个栈上返回地址、38 个虚调用或间接跳转目标及一个跳表项。每条边分别在开关两种状态下用四个数据偏移、命中与失配目标、单块与双块预算执行。首块后实际停在预期地址，再用双块预算从同一起点验证后继。全程不在两块间覆写下一条指令。
+- 另为两个 RET 来源加入 EDI 越界输入。两个来源均保留 EDI，下一块的首条指令才访问它。4 次预期陷阱的上一入口地址、寄存器与停机状态均相同。
+- 各模式 1,400 组，共 2,800 组。700 次执行到预测后继，700 次正确回退至非法地址处理，余下 1,400 次在第一块后耗尽预算。每次核对 CPU、暂存区、状态及 PC，并在整轮结束时核对全部 1 GiB 客体内存。这些定向输入不能证明任意游戏状态等价。
+
+```sh
+.venv/bin/python -B -m tools.perf.reference_engine --late --output build/fps-source/ref
+.venv/bin/python -B -m tools.perf.source_fixed --output build/fps-source/trial
+.venv/bin/python -B -m tools.perf.source_edges --reference build/fps-source/ref --trial build/fps-source/trial --output build/source-checks.json
+.venv/bin/python -B -m unittest tests.test_source_edges tests.test_source_fixed
+```
