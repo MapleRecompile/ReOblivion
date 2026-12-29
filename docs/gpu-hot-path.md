@@ -201,3 +201,25 @@ rmdir "$base/web/gpu" "$base/web" "$base"
 Chrome 159、1920×1080，60.039 秒共有 1,930 个间隔，平均 32.15 FPS。两个 30 秒窗口内的最差滑动 10 秒为 31.7 / 31.5 FPS，P99 为 45.4 / 45.3 ms，最慢 1% 为 15.67 / 17.48 FPS。每个间隔都超过 25 ms。13 帧超过 50 ms，其中第 684 帧 109 ms，显式让出 74.9 ms，收到 64 KiB 音乐页。音乐最低提前量 2,694 ms，欠载 0 次。全窗收到 10,443,547 字节，来自本地资源服务。
 
 [逐帧预算](../tools/perf/frame_budget.py)给出平均 31.108 ms，扣去等待和让出后仍有 30.738 ms。仍有 8 帧的剩余时间超过 50 ms。原先独立运行的 32.66 FPS 与本次来自不同进程，不能凭这两次运行推断管线改动的正负收益。
+
+## 跳过常量缓冲区开头的空隙
+
+批量模式下每次上传从本批第一段常量的对齐地址开始。此前会从上一次上传的末尾开始，两处之间的字节没有任何绘制引用。提交顺序、动态偏移、缓冲区回绕和同一批内部的填充不变。[模拟队列回放](../tests/perf/program_uniforms.test.mjs)在提交时逐条核对 30,377 次绘制的顶点和像素常量，覆盖无默认值、两阶段有默认值、混合整数与布尔寄存器三种布局。每十次绘制提交一次的无默认值用例中，3,066 次上传共传 32,322,784 字节，少传 727,632 字节。该值衡量本机 GPU 队列传输，不涉及网络。
+
+## D3D9 状态设置的参数传递
+
+[120 秒同场交替实测](../reports/tes4-1.0.228-cb6aa2fb/setter-pair-lighting-120s-1920x1080-76eefdad55d6-local.json)使用短视距、简化光照、后台寻路和合并通道。A 将参数装入数组，B 直接传参，涉及八个设备方法，保留原有对象、虚表和参数长度检查。每 30 秒交换顺序，舍弃各窗开头 32 帧及末尾不完整组，逐组比较四个 A 与四个 B。正差表示 B 节省时间。
+
+| 顺序 | B 较快的组数 | 每组 A−B 中位数 ms/帧 | 扣掉显式等待和让出后 | A / B 平均 ms | A / B P99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ABBABAAB | 188 / 361 | 0.0495 | 0.02475 | 20.28 / 20.33 | 41.60 / 43.30 |
+| BAABABBA | 182 / 365 | −0.00025 | 0.00025 | 20.07 / 19.89 | 34.00 / 32.40 |
+
+B 路径在纳入比较的 2,904 帧中直接传参 9,711,458 次。两种顺序下的平均值和尾部耗时变化方向不同，保留为独立实验。全程混合平均 49.59 FPS，最慢十秒 42.9 FPS。第 5,100 帧耗时最长，为 160 ms，锁缓存命中 95,407 次，显式等待为零，让出 0.2 ms。音乐最低提前量 2,693 ms，欠载为零。游戏 Worker 收到 14,942,208 字节资源页。此处未测独立试玩帧率或音质。
+
+```sh
+node --test tests/perf/program_uniforms.test.mjs tests/host/program_cache.test.mjs
+.venv/bin/python -B -m unittest tests.test_setter_pair tests.test_frame_setters
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.setter_pair --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --output build/setter-pair.json
+```

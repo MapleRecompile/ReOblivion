@@ -90,6 +90,14 @@ def verify(data):
     game = data['reload']
     require(game['wasmSha256'] == LEAN_COLD and data['sidecarSha256'] == lock_cache.DIGEST,
             'wrong setter engine')
+    require(data['frameSetters']['enabled'] is True and set(data['setterSources']) == {'com', 'soak'}
+            and set(data['frameSetters']['sources']) == {COM, '/web/host/d3d_device.mjs'}
+            and data['frameSetters']['sources'][COM] != data['setterSources']['com'],
+            'missing setter instrumentation')
+    for key in EFFECTS:
+        row = data['ini']['settings'][key]
+        require(not row['writes'] and 0 < row['reads'] <= 32 and
+                all(e.get('stored') == '1' for e in row['events']), 'ambiguous override '+key)
     with view_trial.configuration(EFFECTS):
         require(path_trial.analyze(data, '1') == data['pathTrial'], 'inconsistent path summary')
     accept_exterior.check_audio(game, restart=True)
