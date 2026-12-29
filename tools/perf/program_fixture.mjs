@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 
 globalThis.GPUBufferUsage={UNIFORM:1,COPY_DST:2};
 globalThis.GPUShaderStage={VERTEX:1,FRAGMENT:2};
-export async function prepareProgram(dir,slotCounts,sequence,batch,{vary=false,cpu=false,inspect,defaults=[0,0]}={}) {
+export async function prepareProgram(dir,slotCounts,sequence,batch,{vary=false,cpu=false,inspect,defaults=[0,0],registers=false}={}) {
   const now=cpu?()=>{
     const {user,system}=process.threadCpuUsage();
     return (user+system)/1000;
@@ -51,15 +51,17 @@ export async function prepareProgram(dir,slotCounts,sequence,batch,{vary=false,c
     return Array.from({length:n},(_,i)=>({register:limit-i-1,
       values:Array.from(new Float32Array([i+0.125,-0,1/(i+1),-i/7]))}));
   };
+  // Keep total upload sizes fixed when replaying one int and one bool region.
+  const bytes=registers?16:0,vsF=768-2*bytes,psF=192-2*bytes;
   const common={version:{major:2},intDefaults:[],boolDefaults:[],
-    intRegionBytes:0,boolRegionBytes:0,samplers:[]};
-  const vs={result:{reflection:{...common,kind:'vertex',floatDefaults:literals(defaults[0],48),inputs:[{usage:0,usageIndex:0,location:0}],
-    floatRegionBytes:768,viewportOffset:768,uniformBytes:784}}};
+    intRegionBytes:bytes,boolRegionBytes:bytes,samplers:[]};
+  const vs={result:{reflection:{...common,kind:'vertex',floatDefaults:literals(defaults[0],vsF/16),inputs:[{usage:0,usageIndex:0,location:0}],
+    floatRegionBytes:vsF,viewportOffset:768,uniformBytes:784}}};
   const profiles=[];
   for (const n of new Set(slotCounts)) {
     const samplers=Array.from({length:n},(_,index)=>({index,type:'2d',
       textureBinding:2+index*2,samplerBinding:3+index*2}));
-    const ps={result:{reflection:{...common,kind:'pixel',floatDefaults:literals(defaults[1],12),floatRegionBytes:192,uniformBytes:192,
+    const ps={result:{reflection:{...common,kind:'pixel',floatDefaults:literals(defaults[1],psF/16),floatRegionBytes:psF,uniformBytes:192,
       samplers,colorOutputs:[0]}}};
     const modes=['repeat','mirror-repeat','clamp-to-edge'];
     const materials=Array.from({length:32},(_,i)=>samplers.map(s=>({
