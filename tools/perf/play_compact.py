@@ -34,6 +34,8 @@ def add_modes(parser,*,allow_scan=False):
                         help='try Wasm scalar batches even during low-hit windows (implies --sidecar)')
     mode=parser.add_mutually_exclusive_group()
     if allow_scan:
+        mode.add_argument('--states',action='store_true',
+                          help='also batch five synchronous D3D9 setters (implies --scan)')
         mode.add_argument('--scan',action='store_true',
                           help='select the lookup engine with paired reference scans (implies --math)')
     mode.add_argument('--virtual',action='store_true',help='select 59 guarded virtual calls instead of 70 direct calls')
@@ -56,8 +58,10 @@ def continuous_runtime(code):
     return code.replace(marker,marker+'continuousBatch:!!candidate,')
 
 
-def helper_for(*,constants=False,math=False,scan=False):
-    if scan:
+def helper_for(*,constants=False,math=False,scan=False,states=False):
+    if states:
+        from tools.perf.state_batch import prepare, DIGEST as expected
+    elif scan:
         from tools.perf.reference_batch import prepare, DIGEST as expected
     elif math:
         from tools.perf.math_batch import prepare, DIGEST as expected
@@ -69,8 +73,9 @@ def helper_for(*,constants=False,math=False,scan=False):
     return prepare,expected
 
 
-def private_scripts(session,continuous=False,*,constants=False,math=False,scan=False):
-    prepare,expected=helper_for(constants=constants,math=math,scan=scan)
+def private_scripts(session,continuous=False,*,constants=False,math=False,scan=False,states=False):
+    scan=scan or states
+    prepare,expected=helper_for(constants=constants,math=math,scan=scan,states=states)
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
         binary=prepare(host)
@@ -79,7 +84,11 @@ def private_scripts(session,continuous=False,*,constants=False,math=False,scan=F
     if scan:
         marker='mathBatch(true);'
         require(scripts['runtime'].count(marker)==1,'unknown math activation')
-        scripts['runtime']=scripts['runtime'].replace(marker,marker+'\n    scanBatch(true);')
+        activate='\n    scanBatch(true);'
+        if states:
+            require(scripts['runtime'].count('function stateBatch(on)')==1,'unknown state activation')
+            activate+='\n    stateBatch(true);'
+        scripts['runtime']=scripts['runtime'].replace(marker,marker+activate)
     if continuous or constants or math or scan:
         scripts['runtime']=continuous_runtime(scripts['runtime'])
     data=json.dumps(scripts).encode()
@@ -100,7 +109,8 @@ def scan_objects(trial):
 
 @contextmanager
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
-               continuous=False,constants=False,math=False):
+               continuous=False,constants=False,math=False,states=False):
+    scan=scan or states
     digest=engine_hash(virtual,lookup,setters,scan)
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
@@ -129,7 +139,8 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
         env.pop('REOBLIVION_PLAY_SIDECAR',None)
         if sidecar or continuous or constants or math or scan:
             try:
-                env['REOBLIVION_PLAY_SIDECAR']=private_scripts(Path(folder),continuous,constants=constants,math=math,scan=scan)
+                env['REOBLIVION_PLAY_SIDECAR']=private_scripts(Path(folder),continuous,constants=constants,
+                                                               math=math,scan=scan,states=states)
             except (OSError,ValueError,subprocess.CalledProcessError) as error:
                 print(f'Scalar sidecar unavailable, keeping JS batches ({error})',file=sys.stderr,flush=True)
         yield env
@@ -151,7 +162,7 @@ def main():
     cmd=['node','tools/play.mjs',str(args.port)]
     if args.budget:
         cmd.append(args.budget)
-    with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,
+    with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                     continuous=args.continuous,constants=args.constants,math=args.math) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode

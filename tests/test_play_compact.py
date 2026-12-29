@@ -139,15 +139,18 @@ class CompactPlayer(unittest.TestCase):
         common=argparse.ArgumentParser()
         player.add_modes(common)
         self.assertNotIn('--scan',common.format_help())
+        self.assertNotIn('--states',common.format_help())
         local=argparse.ArgumentParser()
         player.add_modes(local,allow_scan=True)
         self.assertTrue(local.parse_args(['--scan']).scan)
+        self.assertTrue(local.parse_args(['--states']).states)
         for other in ('virtual','lookup','setters'):
             with self.assertRaisesRegex(ValueError,'single player variant'):
                 player.engine_hash(**{'virtual':False,'lookup':False,other:True,'scan':True})
 
     def test_scan_private_runtime_requires_one_math_activation(self):
-        from tools.perf import reference_batch
+        from tools.perf import reference_batch,state_batch
+        self.assertEqual(player.helper_for(states=True),(state_batch.prepare,state_batch.DIGEST))
         self.assertEqual(player.helper_for(scan=True),(reference_batch.prepare,reference_batch.DIGEST))
 
         def prepare(host):
@@ -166,6 +169,14 @@ class CompactPlayer(unittest.TestCase):
                     player.private_scripts(session,scan=True)
                 self.assertFalse((session/'scalar-scripts.json').exists())
             runtime='sidecarActive:!!candidate,mathBatch(true);'
+            with self.assertRaisesRegex(ValueError,'state activation'):
+                player.private_scripts(session,states=True)
+            runtime+='function stateBatch(on) {}'
+            with TemporaryDirectory() as other:
+                player.private_scripts(Path(other),states=True)
+                enhanced=json.loads((Path(other)/'scalar-scripts.json').read_bytes())['runtime']
+                self.assertIn('scanBatch(true);\n    stateBatch(true);',enhanced)
+                self.assertIn('continuousBatch:!!candidate,',enhanced)
             player.private_scripts(session,scan=True)
             code=json.loads((session/'scalar-scripts.json').read_bytes())['runtime']
             self.assertIn('continuousBatch:!!candidate,',code)
