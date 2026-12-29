@@ -1,6 +1,6 @@
 import unittest
 
-from tools.perf.worker_budget import describe
+from tools.perf.worker_budget import describe,music_budget
 
 
 class TimeCategories(unittest.TestCase):
@@ -26,3 +26,18 @@ class TimeCategories(unittest.TestCase):
         for value in [15000,22000]:
             with self.assertRaisesRegex(ValueError,'inconsistent engine union'):
                 describe([dict(first,engineUnion=value)])
+
+    def test_time_after_music_delivery_counts_each_background_task_once(self):
+        spans=[[1,'background',30,3000,800,None],[1,'refill',200,50,40,'background'],
+               [1,'refill',300,10,10,'background'],[1,'yield',4000,100,100,None],
+               [2,'background',10,500,300,None],[3,'background',0,2000,100,None],
+               [3,'refill',1000,100,100,'background']]
+        read=lambda:music_budget([dict(yieldDetail=dict(spans=spans))])
+        result=read()
+        self.assertEqual(result['rows'],[[1,3000,170,50,2780],[3,2000,1000,100,900]])
+        self.assertEqual(result['empty'],1)
+        self.assertEqual(result['afterMs'],3.68)
+        self.assertEqual(result['worstAfterMs'],2.78)
+        spans[-1][3]=1100
+        with self.assertRaisesRegex(ValueError,'refill outside'):
+            read()

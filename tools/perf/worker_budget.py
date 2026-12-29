@@ -30,6 +30,33 @@ def engine_budget(rows):
     return result
 
 
+def music_budget(windows):
+    """Break down background tasks that cover delivery of a music packet."""
+    rows=[]
+    empty=0
+    for window in windows:
+        spans=window['yieldDetail']['spans']
+        active=None
+        for frame,kind,start,wall,cpu,inside in spans:
+            if kind=='refill':
+                if inside!='background':
+                    continue
+                require(active and active[0]==frame and active[1]<=start and
+                        start+wall<=active[2],'refill outside background task')
+                if not active[3]:
+                    # More than one packet can arrive during the same task.
+                    active[3]=True
+                    rows.append([frame,active[2]-active[1],start-active[1],wall,active[2]-start-wall])
+            else:
+                if active and not active[3]:
+                    empty+=1
+                active=[frame,start,start+wall,False] if kind=='background' else None
+        if active and not active[3]:
+            empty+=1
+    return dict(fields=['frame','wall','before','refill','after'],rows=rows,empty=empty,
+                afterMs=sum(r[-1] for r in rows)/1000,worstAfterMs=max((r[-1] for r in rows),default=0)/1000)
+
+
 def describe(rows):
     if not rows:
         return None
@@ -82,8 +109,11 @@ def budget(report):
         slow.extend(selected)
         controls.extend(ref)
         windows.append(describe(rows))
-    return dict(windows=windows,all=describe(all_rows),matchedSlow=describe(slow),
+    result=dict(windows=windows,all=describe(all_rows),matchedSlow=describe(slow),
                 control=describe(controls),unmatched=unmatched)
+    if all('yieldDetail' in w for w in report['windows']):
+        result['music']=music_budget(report['windows'])
+    return result
 
 
 if __name__=='__main__':
