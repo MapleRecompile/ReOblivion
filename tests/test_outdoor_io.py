@@ -142,3 +142,18 @@ class OutdoorIO(unittest.TestCase):
             self.assertLess(cur['boundary']['progressMs'], prev['rssSampleMs'])
         self.assertEqual(data['pathTrial']['mostLocks']['locks'], 95250)
         self.assertEqual(data['pathTrial']['mostLocks']['waitMs'], 0)
+
+    def test_fixed_compose_separates_sound_wait_and_peak_locks(self):
+        data = json.loads((REPORT/'outdoor-compose-timer-io3-120s-1920x1080-6fcf1f2d509b-local.json').read_bytes())
+        run = outdoor_io.evidence(data, 'compose')
+        self.assertEqual(run['budget']['intervals'], 4779)
+        self.assertEqual(run['timing']['metrics']['worst10sFps'], [34.2, 34.2])
+        self.assertTrue(all(v == 'fail' for v in run['timing']['status'].values()))
+        self.assertEqual(run['io']['peaks']['requestPeak1s'], 2 << 20)
+        self.assertEqual(run['io']['peaks']['requestPeak100ms'], 256 << 10)
+        self.assertEqual(data['reload']['music']['underruns'], 0)
+        frames = {row[0]: row[1:] for sample in data['reload']['soak'][1:] for row in sample['demand']['rows']}
+        self.assertEqual(frames[435], [293100, 255800, 200, 786432, 0, 0, 0])
+        self.assertEqual(frames[data['pathTrial']['mostLocks']['frame']], [218700, 0, 2000, 0, 0, 0, 0])
+        with self.assertRaisesRegex(ValueError, 'unexpected player build'):
+            outdoor_io.evidence(data, 'cold')
