@@ -24,7 +24,8 @@ const dispatch=process.env.REOBLIVION_PLAY_DISPATCH;
 const {layout,acquire,capture,sha,zones}=await interactiveBuild(root,dispatch);
 const overlay=process.env.REOBLIVION_PLAY_SIDECAR;
 const scripts=overlay===undefined?null:await (await import('./perf/compact_scripts.mjs'))
-  .compactScripts(root,overlay,dispatch && sha,process.env.REOBLIVION_PLAY_BATCH);
+  .compactScripts(root,overlay,dispatch && sha,process.env.REOBLIVION_PLAY_BATCH,
+    process.env.REOBLIVION_PLAY_LOCK_CACHE==='1');
 if (scripts) console.error('Using verified compact scalar sidecar scripts');
 const previous=process.env.REOBLIVION_PREVIOUS_DISPATCH;
 const prior=previous===undefined?null:await playBuild(root,previous);

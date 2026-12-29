@@ -1,4 +1,4 @@
-// Only an explicit, verified compact session may replace these three URLs.
+// Only an explicit, verified compact session may replace these fixed URLs.
 // Read the complete set before listening. No request can select a file.
 import {createHash} from 'node:crypto';
 import {readFile,realpath,stat} from 'node:fs/promises';
@@ -13,7 +13,9 @@ const lookup='e498f94dc7f19fadcf580524590ca15c69c878b5b924a77c8ea2a52406c13c11';
 
 const setters='3bf9e7ce585665e3156d59610e007e82ce55ac9bfbc80da93fe90417a2ae89fd';
 
-export async function compactScripts(root,key,sha,batch) {
+export async function compactScripts(root,key,sha,batch,lockCache=false) {
+  if (typeof lockCache!=='boolean' || (lockCache && sha!==scanEngine))
+    throw Error('lock cache requires scan engine');
   if (![compact,virtual,lookup,setters,scanEngine,planeEngine].includes(sha) || batch!=='1') throw Error('sidecar requires compact dispatch and batch polling');
   const session=/^(\.compact-play-[a-z0-9_]{8}):([a-f0-9]{64})$/.exec(key);
   if (!session) throw Error('invalid sidecar session');
@@ -25,8 +27,11 @@ export async function compactScripts(root,key,sha,batch) {
   if (createHash('sha256').update(bytes).digest('hex')!==session[2])
     throw Error('changed sidecar bundle');
   const bundle=JSON.parse(bytes);
+  if (Object.hasOwn(bundle,'critical')!==lockCache) throw Error('lock cache bundle mismatch');
   const routes=new Map();
-  for (const name of ['runtime','startup','locals']) {
+  const names=['runtime','startup','locals'];
+  if (lockCache) names.push('critical');
+  for (const name of names) {
     if (typeof bundle[name]!=='string' || !bundle[name]) throw Error('incomplete sidecar bundle');
     routes.set('/web/host/'+name+'.mjs',Buffer.from(bundle[name]));
   }
