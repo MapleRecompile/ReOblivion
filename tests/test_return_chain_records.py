@@ -36,3 +36,29 @@ class ReturnChainRecords(unittest.TestCase):
             for sample in row['bench']:
                 self.assertEqual((sample['rounds'],sample['repeats']),(16,65536))
                 self.assertIn(sample['faster'],range(sample['rounds']+1))
+
+    def test_whole_frame_proof_in_both_orders(self):
+        from tools import accept_exterior as exterior
+        from tools.perf import locked_pair,lock_cache,reference_tail,ini_soak
+        data=json.loads((REPORT/f'return-chain-pair-1920x1080-{CHAIN[:12]}-local.json').read_bytes())
+        game=data['reload']
+        self.assertEqual(game['wasmSha256'],CHAIN)
+        self.assertEqual(game['resolution'],'1920x1080')
+        self.assertEqual(data['sidecarSha256'],lock_cache.DIGEST)
+        self.assertEqual(data['ini']['preset'],'control')
+        self.assertEqual(reference_tail.report(data)['toggle'],'returns')
+        rows=game['soak']
+        self.assertEqual(data['ini']['windows'],ini_soak.workload(rows))
+        exterior.check_audio(game,restart=True)
+        exterior.check_batches(rows)
+        exterior.frame_io_summary(rows)
+        checked=locked_pair.verify(rows,'returns')
+        for key,result in checked.items():
+            self.assertEqual(result,data['summary'][key])
+        coverage=checked['probeCoverage']
+        self.assertEqual(set(coverage),{'ABBABAAB','BAABABBA'})
+        for pattern,counts in coverage.items():
+            self.assertEqual(counts['frames'],checked['orders'][pattern]['B']['n'])
+            self.assertGreater(counts['hits'],0)
+            self.assertEqual(counts['blocks'],counts['hits']*3)
+            self.assertEqual(counts['hitRate'],counts['hits']/(counts['hits']+counts['misses']))
