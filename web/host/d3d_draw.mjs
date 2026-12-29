@@ -24,7 +24,7 @@ function vertexBindings(program,buffers) {
   // The declaration and buffer providers both accept slots 0 through 7.
   // Resolve current semantics every time, then fetch unique slots in order.
   const {elements}=program,inputs=program.vs.result.reflection.inputs;
-  let mask=0;
+  let mask=0,count=0;
   for (let i=0;i<inputs.length;i++) {
     const {usage,usageIndex}=inputs[i];
     let slot=-1;
@@ -35,11 +35,17 @@ function vertexBindings(program,buffers) {
       slot=e[0];
     }
     if (slot===-1) return;
-    mask|=1<<slot;
+    const bit=1<<slot;
+    if (!(mask&bit)) count++;
+    mask|=bit;
   }
-  const bindings=[];
-  for (let slot=0;mask;slot++,mask>>>=1)
-    if (mask&1) bindings.push({slot,binding:buffers.binding(slot)});
+  // Allocate only the used slots. Visit and clear the lowest set bit
+  // each time so sparse streams still bind in ascending D3D slot order.
+  const bindings=new Array(count);
+  for (let i=0;mask;i++,mask&=mask-1) {
+    const slot=31-Math.clz32(mask&-mask);
+    bindings[i]={slot,binding:buffers.binding(slot)};
+  }
   return bindings;
 }
 

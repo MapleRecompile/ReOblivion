@@ -60,3 +60,26 @@ test('active split streams follow current semantics and bindings without mutatin
   assert.match(draw().pending,/missing/);
   assert.equal(packets.length,3);
 });
+
+test('every nonempty vertex slot mask packs distinct streams in ascending order',()=>{
+  const state=deviceState({},640,480);
+  const slots=[0,1,2,3,4,5,6,7];
+  const buffers={binding:slot=>({offset:0,stride:20,
+    buffer:{size:2048,gpu:{slot},format:101,ensure:()=>0}})};
+  // Keep a multi-stream declaration even for a shader using only slot 0.
+  const elements=slots.map(slot=>[slot,0,2,0,5,slot]);
+  const inputs=[];
+  const program={elements,vs:{result:{reflection:{inputs}}},ps:{result:{reflection:{samplers:[]}}}};
+  const target={drawProgrammable:packet=>packet.streams};
+  for (let mask=1;mask<256;mask++) {
+    const used=slots.filter(slot=>mask&(1<<slot));
+    inputs.length=0;
+    for (const usageIndex of used.toReversed()) inputs.push({usage:5,usageIndex});
+    // A second semantic can consume the same vertex buffer.
+    elements[8]=[used[0],12,1,0,0,0];
+    inputs.push({usage:0,usageIndex:0});
+    const streams=indexedDraw(target,buffers,null,state,0,true,null,[4,0,0,4,0,2],program);
+    assert.deepEqual(streams.map(s=>s.slot),used);
+    assert.deepEqual(streams.map(s=>s.vertices.slot),used);
+  }
+});
