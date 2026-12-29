@@ -36,7 +36,9 @@ def mark_frames(routes, prefix, *, music=False):
     # identical across repetitions and the token out of the report.
     routes['/clock-prefix'] = 'text/plain', lambda: prefix.encode()
     markers = [
-        ('  const start=performance.now(),times=[start];', """  const clockPrefix=await fetch('/clock-prefix').then(r=>r.text());
+        ('  const pages=frameIO?framePages(source):undefined;', """  const clockPrefix=await fetch('/clock-prefix').then(r=>r.text());
+  const pages=frameIO?framePages(source):undefined;"""),
+        ('  const start=performance.now(),times=[start];', """
   function tag(n) {
     const label=clockPrefix+n;
     const t=performance.mark(label).startTime;
@@ -49,7 +51,7 @@ def mark_frames(routes, prefix, *, music=False):
         ('        const before=performance.now();', '''        const timedMusic=reading && samples.length<=seconds/30;
         const before=timedMusic?tag(nextPark++):performance.now();'''),
         ('        lastYield=performance.now();', '''        lastYield=timedMusic?tag(nextPark++):performance.now();''')]
-    for old, new in (markers if music else markers[:2]):
+    for old, new in (markers if music else markers[:3]):
         require(code.count(old) == 1, 'unexpected pump clock hook '+old)
         code = code.replace(old, new)
     routes[name] = mime, lambda: code.encode()

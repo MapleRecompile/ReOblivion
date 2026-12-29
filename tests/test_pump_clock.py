@@ -55,6 +55,9 @@ class PumpClock(unittest.TestCase):
             self.assertEqual(routes['/clock-prefix'][1](), b'private-label')
             raw = routes[pump.path_resume.SOAK][1]()
             self.assertNotIn(b'private-label', raw)
+            # A music page may arrive while the browser arms its trace.
+            self.assertLess(raw.index(b"await fetch('/clock-prefix')"), raw.index(b'framePages(source)'))
+            self.assertLess(raw.index(b'framePages(source)'), raw.index(b'const start=tag(0)'))
             self.assertEqual(raw.count(b'tag(nextPark++)'), 2)
             self.assertEqual(b'musicDirect.push(' in raw, direct)
             subprocess.run(['node', '--input-type=module', '--check'], input=raw, check=True)

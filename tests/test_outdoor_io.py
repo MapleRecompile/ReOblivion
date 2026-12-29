@@ -1,4 +1,5 @@
 import json
+import subprocess
 import unittest
 from copy import deepcopy
 
@@ -24,6 +25,35 @@ class OutdoorIO(unittest.TestCase):
         self.assertIn(b'pageIO:', routes[name][1]())
         for module in ('play-page-cache', 'worker-assets', 'page-worker', 'play-pacing'):
             self.assertTrue(routes['/web/'+module+'.mjs'][1]())
+
+    def test_page_arriving_during_readback_stays_in_next_window(self):
+        code = """import assert from 'node:assert/strict';
+let received=0,start=0;
+const source={stats:()=>({received})};
+const pages={take(){const delta=received-start;start=received;return delta;}};
+const records=[];
+async function checkpoint(record){records.push(record);}
+async function play(){
+  function sample() {return {received:source.stats().received};}
+  await checkpoint(sample());
+  for (let i=0;i<2;i++) {
+    received+=32;
+    const demand=pages?.take();
+    await Promise.resolve().then(()=>{received+=65536;});
+    await checkpoint({...sample(),demand});
+  }
+}
+await play();
+assert.deepEqual(records.map(r=>r.pageIO.received),[0,32,65600]);
+for (let i=1;i<3;i++) {
+  assert.equal(records[i].received-records[i-1].received,records[i].demand);
+}
+assert.equal(received-records.at(-1).received,65536);
+"""
+        subprocess.run(['node', '--input-type=module'], input=quick_soak.receipt_snapshots(code),
+                       text=True, check=True)
+        with self.assertRaisesRegex(ValueError, 'missing receipt hook'):
+            quick_soak.receipt_snapshots(code.replace('pages?.take()', 'pages.take()'))
 
     def test_active_windows_and_transfer_budget(self):
         def point(n):

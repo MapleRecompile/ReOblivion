@@ -180,10 +180,23 @@ def audio_routes(routes):
     name = '/tests/host/exterior_soak.mjs'
     mime, read = routes[name]
     code = read().decode()
-    marker = 'received:source.stats().received'
-    require(code.count(marker) == 1, 'missing receipt hook')
-    raw = code.replace(marker, marker+',pageIO:source.stats()').encode()
+    raw = receipt_snapshots(code).encode()
     routes[name] = mime, lambda: raw
+
+
+def receipt_snapshots(code):
+    # Keep the frame demand and cumulative bytes on the same side of
+    # measure.finish(). A page delivered during readback belongs to the
+    # next Present (or to the final drain after the last window).
+    for marker, replacement in (
+        ('  function sample() {', '  function sample(receipts=source.stats()) {'),
+        ('received:source.stats().received', 'received:receipts.received,pageIO:receipts'),
+        ('const demand=pages?.take();', 'const demand=pages?.take(),pageIO=source.stats();'),
+        ('await checkpoint({...sample(),', 'await checkpoint({...sample(pageIO),'),
+    ):
+        require(code.count(marker) == 1, 'missing receipt hook '+marker)
+        code = code.replace(marker, replacement)
+    return code
 
 
 def sample_rss(pid, requested):
