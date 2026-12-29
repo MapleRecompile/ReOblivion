@@ -84,3 +84,35 @@ class PairClock(unittest.TestCase):
         data['summary']['probeCoverage']['BAABABBA']['composed'] -= 1
         with self.assertRaisesRegex(ValueError, 'changed paired report'):
             clock.evidence(data)
+
+    def test_pinned_clock_requires_consistent_helper_and_switches(self):
+        pin = clock.pinned_lock
+        samples, trace = sample()
+        for index, sample_row in enumerate(samples):
+            sample_row['pinTotals'] = [index*41, 0]
+            sample_row['pinRows'] = [] if index == 0 else [
+                [1, 0, int(sample_row['paired']['pattern'][i % 8] == 'B')] for i in range(41)]
+        data = dict(probe='pinned', preset='distance', lockModes='on', sidecarSha256=pin.DIGEST,
+                    probeModes=dict(A='off', B='on'), pinModes=dict(A='off', B='on'),
+                    reload=dict(wasmSha256=pin.LEAN_COLD, soak=samples), summary=pin.verify(samples),
+                    pairClock=trace)
+        result = clock.evidence(data)
+        self.assertEqual(result['cpu']['BAABABBA']['medianSavedMs'], 2)
+        self.assertEqual(result['pinCoverage']['BAABABBA']['B']['cached'], 4)
+        for changed in (dict(sidecarSha256=''), dict(lockModes='off'), dict(pinModes=dict(A='on', B='off'))):
+            with self.assertRaisesRegex(ValueError, 'wrong pinned lock helper'):
+                clock.evidence(dict(data, **changed))
+
+    def test_recorded_pinned_pair(self):
+        from tools.analyze.pe import REPORT
+        import json
+        data = json.loads((REPORT/'pinned-lock-distance-pair-1920x1080-76eefdad55d6-local.json').read_bytes())
+        result = clock.evidence(data)
+        for order, groups, a, b in [('ABBABAAB', 176, 57495, 528), ('BAABABBA', 182, 60173, 546)]:
+            self.assertEqual(result['cpu'][order]['groups'], groups)
+            coverage = result['pinCoverage'][order]
+            self.assertEqual([coverage[k]['js'] for k in 'AB'], [a, b])
+            self.assertLess(coverage['B']['jsShare'], 0.001)
+        data['reload']['soak'][0]['pinTotals'][0] += 1
+        with self.assertRaisesRegex(ValueError, 'pin totals disagree'):
+            clock.evidence(data)
