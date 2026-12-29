@@ -49,6 +49,8 @@ def add_modes(parser,*,allow_scan=False):
         parser.add_argument('--cold-spike',action='store_true',
                             help='add cold paths to --scan, --states, --inline-math or --lock-cache')
         fills=parser.add_mutually_exclusive_group()
+        fills.add_argument('--combined',action='store_true',
+                           help='use the six guarded fast paths together (implies --cold-spike)')
         fills.add_argument('--bitmap-wrappers',action='store_true',
                            help='combine two constant-key bitmap lookups on absent bits (implies --cold-spike)')
         fills.add_argument('--watch-pair',action='store_true',
@@ -81,9 +83,14 @@ def add_modes(parser,*,allow_scan=False):
 
 
 def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engine=False,cold_spike=False,
-                zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False):
+                zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False):
     scan=scan or planes
     require(sum(map(bool,(virtual,lookup,setters,scan)))<=1,'select a single player variant')
+    if combined:
+        from tools.perf.combined import COMBINED,LEAN_COMBINED
+        require(scan and not (planes or zero_stos or frontier or watch_pair or bitmap_wrappers),
+                '--combined requires a compatible scan engine')
+        return LEAN_COMBINED if lean_engine else COMBINED
     if bitmap_wrappers:
         from tools.perf.bitmap_wrappers import BITMAP,LEAN_BITMAP
         require(scan and not (planes or zero_stos or frontier or watch_pair),
@@ -178,17 +185,17 @@ def private_scripts(session,continuous=False,*,constants=False,math=False,scan=F
     return session.name+':'+sha256(data).hexdigest()
 
 
-def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False):
+def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False):
     # The scan helper is the single object linked after libc. Keep the
     # ordinary stack-single checks on every other translation unit.
-    require(sum(map(bool,(frontier,zero_stos,watch_pair,bitmap_wrappers)))<=1,'select a single player variant')
+    require(sum(map(bool,(frontier,zero_stos,watch_pair,bitmap_wrappers,combined)))<=1,'select a single player variant')
     require(('watchPair' in trial)==watch_pair,'unexpected watch pair record')
     if watch_pair:
         from tools.perf.cold_spike import COLD
         info=trial['watchPair']
         require(isinstance(info,dict) and info.get('baseline')==COLD and info.get('sites')==606063 and
                 info.get('functions')==240460 and info.get('savedBytes')==6099604,'unexpected watch pair layout')
-    cold_spike=cold_spike or zero_stos or frontier or watch_pair or bitmap_wrappers
+    cold_spike=cold_spike or zero_stos or frontier or watch_pair or bitmap_wrappers or combined
     objects=trial.get('objects')
     prefix=PLANE_PREFIX if planes else SCAN_PREFIX
     if cold_spike:
@@ -208,6 +215,9 @@ def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=
         if bitmap_wrappers:
             from tools.perf.bitmap_wrappers import BITMAP_DRIVER
             expected=BITMAP_DRIVER
+        if combined:
+            from tools.perf.combined import COMBINED_DRIVER
+            expected=COMBINED_DRIVER
         require(drivers==[expected],'unexpected cold spike driver')
     return dict(trial,objects=objects[:-1])
 
@@ -216,14 +226,14 @@ def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
                lock_cache=False,merge_passes=False,async_music=False,music_resume=False,lean_engine=False,cold_spike=False,
-               zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,reduced_graphics=False,short_distance=False):
+               zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,reduced_graphics=False,short_distance=False):
     require(not (reduced_graphics and short_distance),'select a single graphics preset')
     require(not (planes and lock_cache),'select a single player variant')
     inline=inline or planes or lock_cache
     scan=scan or states or inline
-    cold_spike=cold_spike or zero_stos or frontier or watch_pair or bitmap_wrappers
+    cold_spike=cold_spike or zero_stos or frontier or watch_pair or bitmap_wrappers or combined
     variant=dict(planes=planes,cold_spike=cold_spike,zero_stos=zero_stos,frontier=frontier,watch_pair=watch_pair,
-                 bitmap_wrappers=bitmap_wrappers)
+                 bitmap_wrappers=bitmap_wrappers,combined=combined)
     digest=engine_hash(virtual,lookup,setters,scan,**variant)
     if lean_engine:
         reduced=engine_hash(virtual,lookup,setters,scan,lean_engine=True,**variant)
@@ -232,12 +242,14 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
         if build is None:
             build=Path(folder)/'candidate'
-            mode=('bitmap-wrappers' if bitmap_wrappers else 'frontier' if frontier else 'zero-stos' if zero_stos else 'cold-spike' if cold_spike else 'planes' if planes else 'scan' if scan else
+            mode=('combined' if combined else 'bitmap-wrappers' if bitmap_wrappers else 'frontier' if frontier else 'zero-stos' if zero_stos else 'cold-spike' if cold_spike else 'planes' if planes else 'scan' if scan else
                   'setters' if setters else 'lookup' if lookup else 'virtual' if virtual else 'compact')
             print(f'Building {mode} single-entry Wasm for this session...',flush=True)
             if planes:
                 from tools.perf.plane_engine import rewrite as clip
                 generate=partial(clip,late=True)
+            elif combined:
+                from tools.perf.combined import rewrite as generate
             elif bitmap_wrappers:
                 from tools.perf.bitmap_wrappers import rewrite as generate
             elif frontier:
@@ -330,7 +342,7 @@ def main():
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
                     music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                     zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
-                    bitmap_wrappers=args.bitmap_wrappers,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance) as env:
+                    bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 

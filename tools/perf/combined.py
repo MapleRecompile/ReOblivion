@@ -9,6 +9,10 @@ from tools.build_client import sha, snapshot
 from tools.perf import bitmap_wrappers, lod_math, lookup_match, state_parent, type_miss, type_scan
 from tools.perf.stack_trial import build_trial
 
+COMBINED = 'ffddc74a4e9e74e3606f26fab41f668f4a163a895d085b3d5257d08ca90ce635'
+LEAN_COMBINED = '637deb5e334edc0b1854c7fcb7857a7525c4dfb54d0a9d9a7f899d7dbb6f0c7e'
+COMBINED_DRIVER = 'f83922a39f46350b3524f045312da14c2771c9e3fe7f22d28d01a16efd2fe4c2'
+
 PROBES = ('bitmap', 'state_parent', 'lod_math', 'lookup', 'type_miss', 'type_scan')
 LOOKUP_CONTROL = """
 static unsigned __attribute__((address_space(1))) lookup_disabled,lookup_hits,lookup_fallbacks;

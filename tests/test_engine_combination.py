@@ -61,3 +61,31 @@ class EngineCombination(unittest.TestCase):
         self.check_six(data)
         for name in ('lod_math','state_parent','type_scan','type_miss'):
             self.assertTrue(data[name]['release'])
+
+    def test_player_variants(self):
+        import argparse
+        from tools.perf import combined, play_compact as player
+        parser = argparse.ArgumentParser()
+        player.add_modes(parser, allow_scan=True)
+        self.assertFalse(parser.parse_args([]).combined)
+        self.assertTrue(parser.parse_args(['--combined']).combined)
+
+        def choose(**flags):
+            return player.engine_hash(False, False, combined=True, **flags)
+
+        self.assertEqual(choose(scan=True), RELEASE)
+        self.assertEqual(choose(scan=True, cold_spike=True, lean_engine=True), combined.LEAN_COMBINED)
+        for flags in ({}, {'planes': True}, {'scan': True, 'zero_stos': True},
+                      {'scan': True, 'watch_pair': True}, {'scan': True, 'frontier': True},
+                      {'scan': True, 'bitmap_wrappers': True}):
+            with self.assertRaises(ValueError):
+                choose(**flags)
+        prefix = dict(source='prefix.cpp', sha256=cold_spike.COLD_PREFIX)
+        driver = dict(source='driver.cpp', sha256=combined.COMBINED_DRIVER)
+        trial = dict(latePrefix=True, objects=[driver, prefix])
+        self.assertEqual(player.scan_objects(trial, combined=True)['objects'], [driver])
+        with self.assertRaises(ValueError):
+            player.scan_objects(trial, combined=True, bitmap_wrappers=True)
+        with self.assertRaises(ValueError):
+            player.scan_objects(dict(trial, objects=[dict(driver, sha256=cold_spike.COLD_DRIVER), prefix]),
+                                combined=True)

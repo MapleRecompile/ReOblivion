@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from tools.analyze.pe import require
 from tools.perf.bitmap_wrappers import BITMAP,LEAN_BITMAP
 from tools.perf.cold_spike import COLD
+from tools.perf.combined import COMBINED,LEAN_COMBINED
 from tools.perf.frontier import FRONTIER,LEAN_FRONTIER
 from tools.perf.driver_sizes import sections,number
 from tools.perf.play_compact import SCAN, ZERO_STOS, WATCH_PAIR, LEAN_WATCH_PAIR, scan_objects
@@ -41,8 +42,10 @@ def strip_build(build,output):
     require(not output.exists() and not output.is_symlink(),'fresh lean output required')
     record=json.loads((build/'objects.json').read_bytes())
     base=record.get('wasm',{}).get('sha256')
-    require(base in (SCAN,COLD,ZERO_STOS,LOOKUP_CLEAR,FRONTIER,WATCH_PAIR,BITMAP) and record.get('latePrefix') is True and 'postLink' not in record and
+    require(base in (SCAN,COLD,ZERO_STOS,LOOKUP_CLEAR,FRONTIER,WATCH_PAIR,BITMAP,COMBINED) and record.get('latePrefix') is True and 'postLink' not in record and
             record['wasm']==dict(path='oblivion.wasm',sha256=base),'expected pinned scan object record')
+    if base==COMBINED:
+        scan_objects(record,combined=True)
     if base==BITMAP:
         scan_objects(record,bitmap_wrappers=True)
     if base==WATCH_PAIR:
@@ -65,7 +68,7 @@ def strip_build(build,output):
             copy_release(data,f)
         del data
         expected={ZERO_STOS:LEAN_ZERO_STOS, COLD:LEAN_COLD, LOOKUP_CLEAR:LEAN_LOOKUP_CLEAR,
-                  FRONTIER:LEAN_FRONTIER,WATCH_PAIR:LEAN_WATCH_PAIR,BITMAP:LEAN_BITMAP}.get(base,LEAN)
+                  FRONTIER:LEAN_FRONTIER,WATCH_PAIR:LEAN_WATCH_PAIR,BITMAP:LEAN_BITMAP,COMBINED:LEAN_COMBINED}.get(base,LEAN)
         require(sha256(wasm.read_bytes()).hexdigest()==expected,'unexpected lean binary')
         record.update(postLink=dict(mode='lean',base=base))
         record['wasm']['sha256']=expected

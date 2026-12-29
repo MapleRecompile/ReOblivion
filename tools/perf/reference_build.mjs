@@ -8,6 +8,8 @@ export const zeroEngine='1956dce27cc8f7e9f6bf803548cf185cc021a1c2b848c2c6dbe2daa
 export const zeroLeanEngine='c27e4838ac534993221fb1a7a3459efbaa179958f37d9066b6574df5c209ce89';
 export const frontierEngine='29c0e6d9f4cb6f3e1a144d66232b20e49ba8cfd3deb527aa99c298c951434ce0';
 export const frontierLeanEngine='9a1080ba89291029b44af786060bad7e34773cc67494521bb338d4826207335a';
+export const combinedEngine='ffddc74a4e9e74e3606f26fab41f668f4a163a895d085b3d5257d08ca90ce635';
+export const combinedLeanEngine='637deb5e334edc0b1854c7fcb7857a7525c4dfb54d0a9d9a7f899d7dbb6f0c7e';
 export const bitmapEngine='f8a55c0d7ca5062d56e0a34daee9243d751621da7f606607d0a0d72213c7a8ce';
 export const bitmapLeanEngine='1212b34e95f52d1735c205be1c9b003f3b7bad95fe962da85b5a4e3e1471a96a';
 export const watchEngine='efd842b8df80b46d48d4c710383620fca9d4e2e85332bb7f848f69acfa4b8200';
@@ -16,13 +18,14 @@ export const planeEngine='3f73b7b18a8fae92ed0e44f93c4fb5559bbc0a6626249050164ee6
 const planePrefix='fe65b777d3b1ffdcfe45ceb500eebac6c5385af9f54ec9a14bf6a9473c5a92b4';
 const coldPrefix='a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea96';
 const bases=new Map([[leanEngine,scanEngine],[coldLeanEngine,coldEngine],[zeroLeanEngine,zeroEngine],[frontierLeanEngine,frontierEngine],[watchLeanEngine,watchEngine],
-  [bitmapLeanEngine,bitmapEngine]]);
+  [bitmapLeanEngine,bitmapEngine],[combinedLeanEngine,combinedEngine]]);
 // The frontier variant changes the late object only. Zero STOS changes only the driver.
 const coldDriver='42fa4aa3adb51b9e5a507a7b02b52cf6ed58cca06baef4ae6ad4c227733cb3d8';
 const scans=new Map([
   [scanEngine,{prefix:'0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'}],
   [coldEngine,{prefix:coldPrefix,driver:coldDriver}],
   [watchEngine,{prefix:coldPrefix,driver:coldDriver}],
+  [combinedEngine,{prefix:coldPrefix,driver:'f83922a39f46350b3524f045312da14c2771c9e3fe7f22d28d01a16efd2fe4c2'}],
   [bitmapEngine,{prefix:coldPrefix,driver:'71ba1ded953fb31fb6b6ed1b0e3e48a8b9308069bbdcb10f526fd346fa2f1851'}],
   [frontierEngine,{prefix:'10fe775c7a92d4feda518e149ed401faca5ad621f04ee86bed3a8511b6019f5b',driver:coldDriver}],
   [zeroEngine,{prefix:coldPrefix,driver:'b499669b28b13782e21b1e9221f9625299a07a08cc90f198dae3fc1fc74ae0c2'}]
