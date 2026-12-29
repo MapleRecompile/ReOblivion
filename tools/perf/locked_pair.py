@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import subprocess
 from pathlib import Path
 
 from tools.analyze.pe import require
@@ -27,9 +28,13 @@ def install(routes,host,mode):
         stats='()=>({hits:rt.routeCount(),misses:0})'
     else:
         require(mode=='draw','unknown experiment')
-        code="import {cacheDrawState,drawCacheStats} from '/web/host/d3d_draw.mjs';\n"+code
+        delta=Path(__file__).with_name('draw_validation.patch').read_bytes()
+        subprocess.run(['git','apply','-'],input=delta,cwd=host,check=True)
+        for path in ('/web/host/d3d_draw.mjs','/web/host/d3d_state.mjs'):
+            routes[path]=(routes[path][0],(host/path[1:]).read_bytes)
+        code="import {cacheDrawState,drawCacheStats,completedDraws} from '/web/host/d3d_draw.mjs';\n"+code
         select='cacheDrawState(trial.enabled());'
-        stats='drawCacheStats'
+        stats='()=>({...drawCacheStats(),completed:completedDraws()})'
     # Do not advance the switch until the just-completed frame has been
     # recorded and take() has switched order at a 30 second boundary.
     switch='rt.lockBatch(trial.enabled());'
@@ -42,6 +47,7 @@ def install(routes,host,mode):
         ('        lastLocks=totalLocks;', '''        lastLocks=totalLocks;
         const next=probe();
         probes.push([(next.hits-prior.hits)>>>0,next.misses-prior.misses]);
+        if (next.completed!==undefined) probes.at(-1).push(next.completed-prior.completed);
         prior=next;'''),
         ('locks:locks.splice(0)','locks:locks.splice(0),probes:probes.splice(0)')]:
         require(code.count(old)==1,'unexpected player hook '+old)
@@ -59,13 +65,16 @@ def verify(samples,mode):
         key,rows,end=plane_soak.check_paired(before,after,*plane_soak.fixed_batches(before,after))
         probes=after['probes']
         require(len(probes)==len(rows) and end>32,'incomplete counter rows')
-        total=miss=frames=0
-        for i,((hits,misses),(_,steps,draws,_,_)) in enumerate(zip(probes,rows)):
+        total=miss=frames=completed=0
+        for i,(probe,(_,steps,draws,_,_)) in enumerate(zip(probes,rows)):
+            require(len(probe)==(3 if mode=='draw' else 2),'incomplete probe')
+            hits,misses=probe[:2]
             enabled=key[i%8]=='B'
             require(all(type(v) is int and v>=0 for v in (hits,misses)) and
                     (hits+misses>0)==enabled,'probe in wrong arm')
             if mode=='draw':
-                require(hits+misses==draws*enabled,'wrong number of draws')
+                require(type(probe[2]) is int and hits+misses>=probe[2]==draws*enabled,
+                        f'wrong number of draws {key} {i} {probe} for {draws}')
             else:
                 require(not misses and hits<=steps,'wrong number of route calls')
             require(2*after['scanned'][i]+after['states'][i]+after['inlined'][i]+after['locks'][i]<=steps,
@@ -74,8 +83,12 @@ def verify(samples,mode):
                 frames+=1
                 total+=hits
                 miss+=misses
+                if mode=='draw':
+                    completed+=probe[2]
         require(frames==orders[key]['B']['n'] and total,'inactive trial')
         coverage[key]=dict(frames=frames,hits=total,misses=miss)
+        if mode=='draw':
+            coverage[key].update(completed=completed,extraAttempts=total+miss-completed)
     return dict(orders=orders,probeCoverage=coverage)
 
 

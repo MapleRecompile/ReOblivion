@@ -1,7 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {indexedDraw,cacheDrawState,drawCacheStats} from '../../web/host/d3d_draw.mjs';
-import {deviceState,defaults} from '../../web/host/d3d_state.mjs';
+import {mkdtempSync,rmSync,copyFileSync,mkdirSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {execFileSync} from 'node:child_process';
+
+async function trial() {
+  const dir=mkdtempSync(join(tmpdir(),'draw-validate-'));
+  try {
+    const host=join(dir,'web','host');
+    mkdirSync(host,{recursive:true});
+    for (const file of ['d3d_draw.mjs','d3d_state.mjs'])
+      copyFileSync(new URL('../../web/host/'+file,import.meta.url),join(host,file));
+    execFileSync('git',['apply','-'],{cwd:dir,
+      input:readFileSync(new URL('../../tools/perf/draw_validation.patch',import.meta.url))});
+    return await Promise.all(['d3d_draw.mjs','d3d_state.mjs'].map(file=>import(pathToFileURL(join(host,file)))));
+  } finally {
+    rmSync(dir,{recursive:true,force:true});
+  }
+}
+const [{indexedDraw,cacheDrawState,drawCacheStats,completedDraws},{deviceState,defaults}]=await trial();
 
 const invalid=0x8876086c;
 function fixture() {
@@ -133,7 +152,7 @@ test('attachments, texture feedback and upload retries are checked on warm draws
   textures.sample=()=>image;
   assert.equal(draw(true,color),0);
   assert.equal(packets.at(-1).mask,15);
-  const before=drawCacheStats();
+  const before=drawCacheStats(),submitted=completedDraws();
   color.opaque=true;
   assert.equal(draw(true,color),0);
   assert.equal(packets.at(-1).mask,7);
@@ -145,6 +164,7 @@ test('attachments, texture feedback and upload retries are checked on warm draws
   buffer.ensure=()=>0;
   assert.equal(draw(true,color),0);
   assert.equal(packets.length,3);
+  assert.equal(completedDraws()-submitted,2);
   assert.deepEqual(drawCacheStats(),{hits:before.hits+4,misses:before.misses});
   for(let i=0;i<2;i++) assert.match(draw(false,color).pending,/attachments/);
   assert.deepEqual(drawCacheStats(),{hits:before.hits+4,misses:before.misses+2});

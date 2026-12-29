@@ -103,7 +103,7 @@ def paired(samples, orders):
                        entries=entries,draws=draws,wakes=wake.get(frame,[]),
                        received=sum(demand.get(frame,[])[3:]))
             if 'probes' in after:
-                event['probeHits'],event['probeMisses']=after['probes'][i]
+                event['probeHits'],event['probeMisses']=after['probes'][i][:2]
             if 'scanned' in after:
                 event['pairs']=after['scanned'][i]
             if 'states' in after:

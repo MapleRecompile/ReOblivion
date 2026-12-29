@@ -3,28 +3,6 @@
 const invalid=0x8876086c;
 const unsupported=reason=>({pending:'D3D9 indexed draw: '+reason});
 
-let cacheEnabled=false,hits=0,misses=0;
-const privateStates=new WeakMap();
-
-export function cacheDrawState(enabled) {
-  if (typeof enabled!=='boolean') throw TypeError('draw cache mode');
-  cacheEnabled=enabled;
-}
-
-export function drawCacheStats() { return {hits,misses}; }
-
-// Keep the validation result private to the device. Calling the public
-// reader hands out mutable tables, so that reader can never hit again.
-export function drawStateReader(state) {
-  const record={state,depth:null};
-  function drawState() {
-    privateStates.delete(drawState);
-    return state;
-  }
-  privateStates.set(drawState,record);
-  return {drawState,record};
-}
-
 // D3D's linear world rows become WGSL columns. The cofactor matrix
 // divided by the determinant transforms normals, including non-uniform scale.
 // WGSL mat3x3f columns each occupy 16 bytes in the uniform buffer.
@@ -100,42 +78,30 @@ export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,p
   // WebGPU reserves the largest strip index as restart. D3D9 permits
   // it as a vertex, so exclude ranges that could reference that value.
   if (strip && min+count>=2**(indexSize*8)) return unsupported('strip restart index');
-  const reader=state.drawState,record=privateStates.get(reader);
-  const {renderWords:render,stage,sampler,material,lights}=record?record.state:reader.call(state);
-  const cache=program && cacheEnabled;
-  const valid=cache && record?.depth===!!depth;
-  if (cache) {
-    if (valid) hits++;
-    else misses++;
-  }
-  // Only skip validation. Each packet still owns mutable descriptors and
-  // all resource, viewport and render target checks run on the live inputs.
+  const {renderWords:render,stage,sampler,material,lights}=state.drawState();
   let blend;
   if (render[27]) {
     const src=render[19],dst=render[20];
-    if (!valid && (render[171]!==1 || !(src>=1 && src<=10 && dst>=1 && dst<=10)))
+    if (render[171]!==1 || !(src>=1 && src<=10 && dst>=1 && dst<=10))
       return unsupported(program?'programmable blend mode':'blend mode');
     blend={src,dst};
   }
   const func=render[25];
-  if (!valid && render[15] && !(func>=1 && func<=8)) return unsupported('alpha compare');
+  if (render[15] && !(func>=1 && func<=8)) return unsupported('alpha compare');
   const alphaTest=render[15] && func!==8?{func,reference:render[24]&255}:null;
   if (program) {
     const zEnable=render[7];
-    if (!valid && zEnable && !depth) return unsupported('attachments');
+    if (zEnable && !depth) return unsupported('attachments');
     let stencil;
     if (render[52]) {
-      if (!valid && (!depth || render[185] || [53,54,55,56].some(k=>!(render[k]>=1 && render[k]<=8))))
+      if (!depth || render[185] || [53,54,55,56].some(k=>!(render[k]>=1 && render[k]<=8)))
         return unsupported('programmable render state: stencil');
       stencil={fail:render[53],depthFail:render[54],pass:render[55],compare:render[56],
         reference:render[57]&255,readMask:render[58]&255,writeMask:render[59]&255};
     }
-    if (!valid) {
-      if ((zEnable!==0 && zEnable!==1) || render[8]!==3 || render[9]!==2 || !(render[23]>=1 && render[23]<=8) ||
-          render[28] || render[152] || render[175] || render[194] || render[195] || render[206])
-        return unsupported('programmable render state');
-      if (cache && record) record.depth=!!depth;
-    }
+    if ((zEnable!==0 && zEnable!==1) || render[8]!==3 || render[9]!==2 || !(render[23]>=1 && render[23]<=8) ||
+        render[28] || render[152] || render[175] || render[194] || render[195] || render[206])
+      return unsupported('programmable render state');
     const samplers=program.ps.result.reflection.samplers,images=new Array(samplers.length);
     let lodBias=false,cubeMask=0;
     for (let i=0;i<samplers.length;i++) {

@@ -14,8 +14,8 @@ def fixture(mode):
         row['lockHits']=82*i
         if i:
             row['locks']=[2]*41
-            row['probes']=[([1,1] if mode=='draw' else [7,0]) if row['paired']['pattern'][n%8]=='B'
-                           else [0,0] for n in range(41)]
+            row['probes']=[([1,1,2] if mode=='draw' else [7,0]) if row['paired']['pattern'][n%8]=='B'
+                           else ([0,0,0] if mode=='draw' else [0,0]) for n in range(41)]
     return rows
 
 
@@ -27,6 +27,10 @@ class LockedPair(unittest.TestCase):
             files[path]=('text/javascript',(ROOT/path[1:]).read_bytes)
             with TemporaryDirectory() as tmp:
                 prepare(Path(tmp))
+                for name in ('d3d_draw','d3d_state'):
+                    path=Path('web/host')/(name+'.mjs')
+                    (Path(tmp)/path).write_bytes((ROOT/path).read_bytes())
+                    files['/'+str(path)]=('text/javascript',(ROOT/path).read_bytes)
                 pair.install(files,Path(tmp),mode)
                 code=files[pair.SOAK][1]().decode()
                 subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
@@ -43,7 +47,7 @@ class LockedPair(unittest.TestCase):
             result=pair.verify(data,mode)
             for window in ('ABBABAAB','BAABABBA'):
                 self.assertEqual(result['probeCoverage'][window],
-                                 dict(frames=4,hits=4,misses=4) if mode=='draw' else dict(frames=4,hits=28,misses=0))
+                                 dict(frames=4,hits=4,misses=4,completed=8,extraAttempts=0) if mode=='draw' else dict(frames=4,hits=28,misses=0))
             for i,replacement in [(0,[1,0]),(1,[0,0]),(1,[11,0]),(1,[False,2]),(1,[1,-1])]:
                 data=fixture(mode)
                 data[1]['probes'][i]=replacement
@@ -57,3 +61,14 @@ class LockedPair(unittest.TestCase):
             data[1]['locks'][:2]=[0,4]
             with self.assertRaisesRegex(ValueError,'inactive standalone'):
                 pair.verify(data,mode)
+
+    def test_upload_retries_do_not_inflate_completed_draws(self):
+        data=fixture('draw')
+        data[1]['probes'][33]=[2,1,2]
+        result=pair.verify(data,'draw')['probeCoverage']['ABBABAAB']
+        self.assertEqual(result['completed'],8)
+        self.assertEqual(result['extraAttempts'],1)
+        for row in ([2,1,3],[1,0,2],[2,1,True],[2,1,-1]):
+            data[1]['probes'][33]=row
+            with self.assertRaisesRegex(ValueError,'wrong number of draws'):
+                pair.verify(data,'draw')

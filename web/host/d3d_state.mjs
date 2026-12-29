@@ -1,5 +1,3 @@
-import {drawStateReader} from './d3d_draw.mjs';
-
 // Store the original D3D DWORDs (including floats and colors) losslessly.
 // Stage and sampler keys use the same 64-slot stride as the BF2 executor.
 const addresses=[null,'repeat','mirror-repeat','clamp-to-edge'];
@@ -39,7 +37,6 @@ export function deviceState(com,width,height) {
   const renderWords=new Uint32Array(Math.max(...state.render.keys())+1);
   for (const [key,value] of state.render) renderWords[key]=value;
   state.renderWords=renderWords;
-  const {drawState,record}=drawStateReader(state);
   // Cache only decoded D3D state. Each submission still resolves the live
   // texture and takes its own copy of these fields.
   const drawSamplers=Array.from({length:16},()=>({valid:false}));
@@ -125,10 +122,7 @@ export function deviceState(com,width,height) {
     writes++;
     if (map.get(key)!==value) {
       map.set(key,value);
-      if (map===state.render) {
-        renderWords[key]=value;
-        record.depth=null;
-      }
+      if (map===state.render) renderWords[key]=value;
       else if (map===state.sampler) drawSamplers[key>>>6].valid=false;
       changes++;
     }
@@ -212,7 +206,7 @@ export function deviceState(com,width,height) {
     material:material.slice()});
   // Only the synchronous draw decoder reads these live tables. Nothing in
   // the submitted packet may retain them across another guest call.
-  return {call,resetViewport,clearCoverage,drawScissor,lighting,drawState,drawSampler,
+  return {call,resetViewport,clearCoverage,drawScissor,lighting,drawState:()=>state,drawSampler,
     drawViewport:()=>drawBounds.slice(),
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({
