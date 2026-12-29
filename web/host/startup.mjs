@@ -91,12 +91,6 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
     }
     return missing;
   }
-  // Only known scalar providers can complete without invoking guest code
-  // or changing scheduling state. Never skip a required explicit yield.
-  function immediateAt(pc) {
-    const index=(pc-first)>>>4;
-    if (stop && !(pc&15) && index<immediate.length) return immediate[index];
-  }
   function scalarFrame(bound,thread,pc,site,brief,defer) {
     const esp=cpu.getUint32(16,true),cleanup=4*(bound.words+1);
     if (!fits(esp,cleanup)) throw RangeError('guest stack');
@@ -120,10 +114,11 @@ export function startupHost(w, imports, { version, heaps, modules, critical, thr
   function handle(thread=defaultThread,site,brief) {
     if ((stop?stop[0]:w.stop_reason()) !== 2) throw Error('no pending host call');
     const pc=cpu.getUint32(32,true);
-    const bound=immediateAt(pc);
-    if (bound) return scalarFrame(bound,thread,pc,site,brief,false);
     const index=(pc-first)>>>4;
-    const stub=pc&15?undefined:index<direct.length?direct[index]:lookupLate(pc);
+    if (pc&15) throw Error('unexpected import or EIP');
+    const bound=stop && index<immediate.length && immediate[index];
+    if (bound) return scalarFrame(bound,thread,pc,site,brief,false);
+    const stub=index<direct.length?direct[index]:lookupLate(pc);
     if (!stub || (!stop && (w.pc()>>>0)!==pc)) throw Error('unexpected import or EIP');
     const binding=stub.binding??bind(stub.slot);
     const {symbol,words,scalar}=binding;
