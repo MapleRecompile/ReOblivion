@@ -30,6 +30,12 @@
 .venv/bin/python -m tools.perf.play_compact --states
 ```
 
+要试用 [Wasm 矩阵和向量运算](docs/inline-math.md)，在下方命令中单独选择 `--inline-math`。它包含 `--states`。同实例交替试验的两组帧耗时差中位数分别改善 0.825 / 0.750 ms，但反序的 P99 退步。独立 1080p 转镜为 **32.96 FPS**，32 帧超过 50 ms。当前不建议仅凭这个结果切换常用版本。
+
+```sh
+.venv/bin/python -m tools.perf.play_compact --inline-math
+```
+
 引擎选项互斥。默认紧凑版之外，`--virtual` 使用 [59 处受保护的间接调用](docs/dynamic-edges.md#独立虚调用试玩版)。`--lookup` 在该基础上增加[两段查表](docs/lookup-batch.md)，匹配失败就逐项执行。`--setters` 再尝试[两段虚调用循环](docs/setter-loops.md#修复版与数学模块组合)，配合 `--math` 单独实测 31.52 FPS。各引擎均支持分块加载和 Mod 管理器。
 
 下表每一行都包含前面的批处理功能，只需选一项。省略全部选项或辅助模块编译、摘要验证失败时使用原有 JS 批处理。帧率为查表引擎不同启动的单次结果，不能直接相减估计收益。

@@ -73,3 +73,24 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 全部间隔超过 25 ms，32 个超过 50 ms，3 个超过 100 ms。最长的第 527 帧用时 127.2 ms，含显式等待 18.3 ms，收到 192 KiB 音效数据。第 614、1,341 帧各用 117.6 和 117.1 ms，等待和让出合计均不到 0.5 ms。平均间隔 30.34 ms，扣除显式等待和让出剩 29.95 ms，仍比 60 Hz 预算多 13.28 ms。音乐最低提前量 2,665 ms，欠载 0，未做扬声器听感检查。
 
 [状态版独立运行](state-batch.md#全程开启的独立计时)此前为 33.24 FPS，仅 7 个间隔超过 50 ms。这两次测试运行在不同进程。当前配对结果支持典型帧节省时间，尚不足以证明独立试玩更流畅。
+
+## 同一实例内的线程 CPU 对照
+
+[带线程跟踪的双序报告](../reports/tes4-1.0.228-cb6aa2fb/refscan-inline-worker-1920x1080-ec00c32b8cf3-local.json)用[同一套计时器](scan-worker.md)按帧标记线程 CPU 和墙钟。第一次因时钟一致性检查失败而舍弃，增加报错明细，未改变原有的 1 ms 限制。独立重测两个子窗中，跟踪间隔与 Present 计时的最大差为 188 和 164 微秒。全窗混合平均 27.98 FPS，有跟踪开销，不能代替关闭跟踪后的独立实测。
+
+按每个 30 秒阶段**首帧**的序号恢复原分组位置。只使用 10–25 秒和 40–55 秒两个子窗口内完整的八帧组，分别舍弃两端合计 6 和 11 个间隔。下表时间单位为 ms，A 走 JS，B 尝试 Wasm。节省列为同组四帧平均值之差的中位数。
+
+| 顺序 | B 的 CPU 更快组数 | CPU 节省 | 墙钟节省 | CPU 均值 A / B | CPU P99 A / B |
+|---|---:|---:|---:|---:|---:|
+| ABBABAAB | 33 / 50 | 0.610 | 0.828 | 35.598 / 34.444 | 53.872 / 47.045 |
+| BAABABBA | 39 / 56 | 0.460 | 0.431 | 32.018 / 31.694 | 40.146 / 47.151 |
+
+两个子窗共 865 个间隔，含边缘不完整组。27 个间隔超过 50 ms，其中 7 个线程 CPU 也超过 50 ms，11 个墙钟与 CPU 的差超过 10 ms，4 个与识别到的引擎事件重合超过 1 ms。这三类可交叉。第 311 帧墙钟 92.148 ms，其中 CPU 79.603 ms，主动让出 45.0 ms，GC 事件合并后 15.387 ms。第 1,515 帧墙钟 79.473 ms，CPU 49.871 ms，GC 0.848 ms。全窗最长间隔 273.5 ms 落在子窗之外，没有逐帧 CPU 证据。音乐欠载 0。
+
+反序的 CPU P99 仍回退，不能仅用线程抢占解释。第 1,202 和 1,299 帧都在 B，分别有 17.8 和 40.6 ms 的显式等待。这些等待期间线程也可能执行其他任务。下一轮宜对齐文件读取和宿主回调，不能把整段时间算在矩阵运算上。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.scan_worker --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/inline-worker.json --inline-pair
+.venv/bin/python -B -m tools.perf.worker_budget build/inline-worker.json
+```
