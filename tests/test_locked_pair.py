@@ -33,12 +33,12 @@ class LockedPair(unittest.TestCase):
                     path=Path('web/host')/(name+'.mjs')
                     (Path(tmp)/path).write_bytes((ROOT/path).read_bytes())
                     files['/'+str(path)]=('text/javascript',(ROOT/path).read_bytes)
-                pair.install(files,Path(tmp),mode)
+                pair.install(files,Path(tmp),mode,distance=mode=='bitmap')
                 code=files[pair.SOAK][1]().decode()
                 subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
                 for marker in ('rt.lockBatch(true);','rt.inlineMathBatch(true);','probes.splice(0)'):
                     self.assertEqual(code.count(marker),1)
-                method={'draw':'cacheDrawState(',**dict.fromkeys(pair.ROUTES,'rt.routeSelect('),'list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
+                method={'bitmap':'rt.bitmapSelect(','draw':'cacheDrawState(',**dict.fromkeys(pair.ROUTES,'rt.routeSelect('),'list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
                 if mode=='sampler':
                     body=files[gpu][1]().decode()
                     subprocess.run(['node','--check','--input-type=module'],input=body,text=True,check=True)
@@ -103,6 +103,17 @@ class LockedPair(unittest.TestCase):
             if probe[0]:
                 probe[:]=[0,3,0]
         self.assertEqual(pair.verify(data,'returns')['probeCoverage']['ABBABAAB']['hitRate'],0)
+
+    def test_bitmap_accounting(self):
+        data=fixture('priority')
+        data[1]['probes'][33]=[11,2]
+        result=pair.verify(data,'bitmap')['probeCoverage']['ABBABAAB']
+        self.assertEqual(result,dict(frames=4,hits=32,misses=2,blocks=224,hitsPerFrame=8,hitRate=32/34))
+        for index,probe in [(32,[1,0]),(33,[0,-1]),(33,[1,2,3]),(33,[1000000,1])]:
+            data=fixture('priority')
+            data[1]['probes'][index]=probe
+            with self.assertRaises(ValueError):
+                pair.verify(data,'bitmap')
 
     def test_sampler_slots_are_independent_of_draw_counts(self):
         data=fixture('draw')

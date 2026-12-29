@@ -12,21 +12,28 @@ from tools.perf.scalar_soak import SOAK
 
 
 ROUTES=('priority','context')
-MODES=(*ROUTES,'draw','list','sampler','returns')
+MODES=(*ROUTES,'draw','list','sampler','returns','bitmap')
 
 
-def install(routes,host,mode):
+def install(routes,host,mode,*,distance=False):
     lock_soak.install(routes,host)
-    ini_soak.install(routes,'control',async_music=True)
+    ini_soak.install(routes,'distance' if distance else 'control',async_music=True)
+    if distance:
+        from tools.perf import approach
+        approach.install(routes)
     mime,read=routes[SOAK]
     code=read().decode()
-    if mode in (*ROUTES,'list','returns'):
+    if mode in (*ROUTES,'list','returns','bitmap'):
         path=lock_soak.RUNTIME
         kind,source=routes[path]
         body=source().decode()
         marker='sidecarActive:!!candidate,'
         require(body.count(marker)==1,'missing runtime hook')
-        if mode in ('list','returns'):
+        if mode=='bitmap':
+            body=body.replace(marker,marker+'bitmapCount:i=>w.bitmap_count(i)>>>0,bitmapSelect:w.bitmap_select,')
+            select='rt.bitmapSelect(+trial.enabled());'
+            stats='()=>({hits:rt.bitmapCount(0),misses:rt.bitmapCount(1)})'
+        elif mode in ('list','returns'):
             body=body.replace(marker,marker+'listCount:i=>w.list_count(i)>>>0,listSelect:w.list_select,')
             select='rt.listSelect(+trial.enabled());'
             stats='()=>({hits:rt.listCount(0),misses:rt.listCount(1),completed:rt.listCount(2)})'
@@ -82,11 +89,11 @@ def verify(samples,mode):
         require(len(probes)==len(rows) and end>32,'incomplete counter rows')
         total=miss=frames=completed=0
         for i,(probe,(_,steps,draws,_,_)) in enumerate(zip(probes,rows)):
-            require(len(probe)==(2 if mode in ROUTES else 3),'incomplete probe')
+            require(len(probe)==(2 if mode in (*ROUTES,'bitmap') else 3),'incomplete probe')
             hits,misses=probe[:2]
             enabled=key[i%8]=='B'
             require(all(type(v) is int and v>=0 for v in (hits,misses)) and
-                    ((enabled or hits+misses==0) if mode in ('list','sampler','returns') else (hits+misses>0)==enabled),
+                    ((enabled or hits+misses==0) if mode in ('list','sampler','returns','bitmap') else (hits+misses>0)==enabled),
                     'probe in wrong arm')
             if mode=='draw':
                 require(type(probe[2]) is int and hits+misses>=probe[2]==draws*enabled,
@@ -103,6 +110,8 @@ def verify(samples,mode):
                 # no lookup is legitimate. Verify a nonempty window below.
                 require(type(probe[2]) is int and 2*hits<=probe[2]<=32*hits,
                         'wrong number of merged list nodes')
+            elif mode=='bitmap':
+                require(7*hits+misses<=65536*steps,'bitmap calls exceed guest budget')
             else:
                 require(not misses and hits<=steps,'wrong number of route calls')
             require(2*after['scanned'][i]+after['states'][i]+after['inlined'][i]+after['locks'][i]<=steps,
@@ -116,6 +125,8 @@ def verify(samples,mode):
         require(frames==orders[key]['B']['n'] and (total+miss if mode=='returns' else total),
                 'inactive trial')
         coverage[key]=dict(frames=frames,hits=total,misses=miss)
+        if mode=='bitmap':
+            coverage[key].update(blocks=7*total,hitsPerFrame=total/frames,hitRate=total/(total+miss))
         if mode=='list':
             coverage[key].update(nodes=completed,nodesPerGroup=completed/total)
         if mode=='returns':
@@ -127,12 +138,17 @@ def verify(samples,mode):
     return dict(orders=orders,probeCoverage=coverage)
 
 
-def run(image,chrome,key,build,digest,mode):
+def run(image,chrome,key,build,digest,mode,*,distance=False):
     require(mode!='draw' or digest==SCAN,'draw trial requires pinned scan engine')
     def setup(routes,host):
-        install(routes,host,mode)
+        install(routes,host,mode,distance=distance)
     data=plane_soak.inline_run(image,chrome,key,build,digest,mode,setup,module=lock_cache)
-    ini_soak.record(data,'control',async_music=True)
+    ini_soak.record(data,'distance' if distance else 'control',async_music=True)
+    if distance:
+        from tools.perf import approach
+        lock_soak.check_preset(data['ini'],'distance')
+        data['preset']='distance'
+        data['summary']['approach']=approach.verify(data['reload'])
     data['summary'].update(verify(data['reload']['soak'],mode))
     data.update(mergeModes='on',lockModes='on',probe=mode,probeModes=dict(A='off',B='on'))
     return data
@@ -146,9 +162,10 @@ if __name__=='__main__':
     cli.add_argument('--from-wasm',required=True)
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--mode',choices=MODES,required=True)
+    cli.add_argument('--short-distance',action='store_true',help='pace approach and use the distance graphics preset')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,args.mode)
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,args.mode,distance=args.short_distance)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
     print(data['summary']['probeCoverage'])
