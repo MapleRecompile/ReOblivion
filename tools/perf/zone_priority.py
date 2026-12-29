@@ -1,5 +1,6 @@
 """Try the most frequent dynamic arrivals before each selected zone's PC switch."""
 import argparse
+from functools import partial
 from collections import Counter, defaultdict
 import json
 import mmap
@@ -117,7 +118,38 @@ def transform(driver,regions,chosen):
             ''.join(helpers)+''.join(copies))
 
 
-def rewrite(source,paired):
+def late_helpers(driver,regions):
+    """Put additional Wasm function indices after the existing game shards."""
+    start=driver.index(DEF+'priority_zone_')
+    primary,extra=driver[:start],driver[start:]
+    require(extra.count(DEF)==59 and HEADER not in extra,'unexpected priority block set')
+    # Hot virtual calls may inline a callee body. Resolve that body's own
+    # instruction helpers before emitting it in the final translation unit.
+    inline=definitions(primary,ROUTER+'inline_zone_')
+    selected={int(v,16) for v in re.findall(r'\binline_zone_([0-9a-f]{8})\(c,',extra)}
+    require(selected=={0x4d8200} and selected<=inline.keys(),'changed inline callee')
+    local=''.join(inline[pc] for pc in sorted(selected))
+    require(not re.search(r'\binline_zone_[0-9a-f]{8}\(c,',local),'nested inline zone')
+    refs=sorted(set(re.findall(r'\b((?:stack_)?zone_[0-9a-f]{8})\(c,',extra+local)))
+    decl=''.join('bool '+name+'('+ARGS+');\n' for name in refs)
+    helpers=definitions(primary,HEADER)
+    pcs=sorted({int(v,16) for v in re.findall(r'\bhot_([0-9a-f]{8})\(c\)',extra+local)})
+    require(pcs and set(pcs)<=helpers.keys(),'missing instruction helper')
+    head=regions.split(HEADER,1)[0]
+    # The 0x6d8000 lookup loops need the exact original template and
+    # arena. Give that array external linkage without allocating a copy.
+    array='static uint8_t arena[GUEST_SIZE];'
+    signature='template<bool Five>\nstatic __attribute__((always_inline)) bool lookup_batch('
+    require(primary.count(array)==primary.count(signature)==1 and extra.count('lookup_batch<')==2,
+            'changed lookup dependencies')
+    begin=primary.index(signature)
+    lookup=primary[begin:primary.index('\n}\n',begin)+3]
+    primary=primary.replace(array,'uint8_t arena[GUEST_SIZE];')
+    head+='alignas(16) extern uint8_t arena[GUEST_SIZE];\n'+lookup
+    return primary,head+decl+''.join(helpers[pc] for pc in pcs)+local+extra
+
+
+def rewrite(source,paired,*,late=False):
     require(paired,'expected late reference prefix')
     reference_engine.rewrite(source,True)
     m=snapshot(source)
@@ -128,10 +160,13 @@ def rewrite(source,paired):
     chosen,stats=choose({int(key,16) for key in m['sceneRegions']},profile['edges'])
     require(stats['zones']==59 and stats['entries']==108,'unexpected priority selection')
     path=source/'driver.cpp'
-    path.write_text(transform(path.read_text(),(source/'regions.cpp').read_text(),chosen))
+    regions=(source/'regions.cpp').read_text()
+    driver=transform(path.read_text(),regions,chosen)
+    driver,extra=late_helpers(driver,regions) if late else (driver,'')
+    path.write_text(driver)
     m['files'][path.name]=sha(path)
     path=source/'prefix.cpp'
-    path.write_text(path.read_text()+route_engine.CONTROL)
+    path.write_text(path.read_text()+route_engine.CONTROL+extra)
     m['files'][path.name]=sha(path)
     m['exports'].extend(['route_select','route_count'])
     for tool in (Path(__file__),Path(route_engine.__file__)):
@@ -185,7 +220,8 @@ if __name__=='__main__':
     mode=cli.add_mutually_exclusive_group(required=True)
     mode.add_argument('--output',type=Path)
     mode.add_argument('--check',type=Path,help='verify linked branches in a built candidate directory')
+    cli.add_argument('--late-zones',action='store_true',help='link the 59 new zone functions after cached shards')
     args=cli.parse_args()
     if args.output:
-        build_trial(args.output,True,rewrite,late_prefix=True)
+        build_trial(args.output,True,partial(rewrite,late=args.late_zones),late_prefix=True)
     print(json.dumps(check((args.check or args.output)/'oblivion.wasm')))

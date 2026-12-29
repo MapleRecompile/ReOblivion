@@ -105,3 +105,36 @@ class ZonePriority(unittest.TestCase):
                     code[code.index(' 4012:'):]):
             with self.assertRaisesRegex(ValueError,'missing priority branch'):
                 priority.check_entry(bad,[12345,111])
+
+    def test_late_placement_carries_inline_and_lookup_dependencies(self):
+        primary="""alignas(16) static uint8_t arena[GUEST_SIZE];
+template<bool Five>
+static __attribute__((always_inline)) bool lookup_batch(uint8_t (&arena)[GUEST_SIZE]) {
+    return Five;
+}
+"""+priority.HEADER+"""004d8220(X86* c) {
+    c->eip=1;
+}
+"""+priority.ROUTER+"""inline_zone_004d8200(X86* c,unsigned va,unsigned& left,unsigned& prev) {
+    hot_004d8220(c);
+    return true;
+}
+"""
+        tail=''.join(priority.DEF+f'priority_zone_{i:08x}() {{}}\n' for i in range(59))
+        tail+='''inline_zone_004d8200(c,va,left,prev);
+stack_zone_006dfe00(c,va,left,prev);
+lookup_batch<true>(arena);
+lookup_batch<false>(arena);
+'''
+        driver,late=priority.late_helpers(primary+tail,'#include "x86.h"\n'+priority.HEADER)
+        self.assertIn('alignas(16) uint8_t arena[GUEST_SIZE];',driver)
+        self.assertNotIn('priority_zone_',driver)
+        self.assertTrue(late.endswith(tail))
+        self.assertIn('extern uint8_t arena[GUEST_SIZE];',late)
+        self.assertEqual(late.count('template<bool Five>'),1)
+        self.assertIn('bool stack_zone_006dfe00('+priority.ARGS+');',late)
+        self.assertLess(late.index('void hot_004d8220'),late.index('bool inline_zone_004d8200'))
+        for pattern in ('static uint8_t arena','void hot_004d8220','lookup_batch<true>',
+                        'inline_zone_004d8200(c,','template<bool Five>'):
+            with self.assertRaises(ValueError):
+                priority.late_helpers((primary+tail).replace(pattern,'gone'),'')
