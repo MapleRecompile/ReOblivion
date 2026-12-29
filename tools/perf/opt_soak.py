@@ -69,7 +69,9 @@ def check_timing(stats,timing,pauses):
 
 def verify(data):
     samples=data['reload']['soak']
-    require(len(samples)==3 and samples[0]['frame']==0 and data['reload']['resolution']=='1920x1080'
+    seconds=data.get('soakSeconds',60)
+    require(type(seconds) is int and seconds in (60,120) and len(samples)==seconds//30+1
+            and samples[0]['frame']==0 and data['reload']['resolution']=='1920x1080'
             and all(data[k]=='on' for k in ('scanModes','stateModes','inlineModes','lockModes','mergeModes'))
             and data['asyncMusicStart'] is True and data['ini']['preset']=='control',
             'unexpected standalone configuration')
@@ -101,7 +103,8 @@ def verify(data):
     return dict(fields=FIELDS,warmupPerWindow=WARMUP,windows=windows,all=combined,steady=metrics(steady))
 
 
-def run(image,chrome,key,build,digest):
+def run(image,chrome,key,build,digest,*,seconds=60):
+    require(type(seconds) is int and seconds in (60,120),'expected 60 or 120 seconds')
     install=lock_soak.install
     browser=quick_soak.exterior.check_browser
     received=[]
@@ -118,8 +121,9 @@ def run(image,chrome,key,build,digest):
         return raw,sizes
 
     with patch.object(lock_soak,'install',setup),patch.object(quick_soak.exterior,'check_browser',capture):
-        data=lock_soak.run(image,chrome,key,build,digest,timing=True,async_music=True)
+        data=lock_soak.run(image,chrome,key,build,digest,timing=True,async_music=True,seconds=seconds)
     require(len(received)==1,'expected a single browser measurement')
+    data['soakSeconds']=seconds
     data['browserResultBytes']=received[0]
     data['summary']['frames']=verify(data)
     return data
@@ -132,9 +136,10 @@ def main():
     cli.add_argument('--from-wasm',required=True)
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--output',type=Path,required=True)
+    cli.add_argument('--seconds',type=int,choices=(60,120),default=60)
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256)
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,seconds=args.seconds)
     with args.output.open('x') as stream:
         stream.write(json.dumps(data,separators=(',',':'))+'\n')
     print(data['summary']['frames'],data['browserResultBytes'])

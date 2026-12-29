@@ -97,10 +97,43 @@ class OptSoak(unittest.TestCase):
         out=subprocess.check_output(['node','--input-type=module'],input=script,text=True)
         self.assertEqual(json.loads(out),[[[16670,3,1100,700],[33301,4,700,900]],[[25000,5,0,100]]])
 
+    def test_four_windows_require_explicit_duration_and_all_frames(self):
+        data=fixture()
+        samples=data['reload']['soak']
+        for window in deepcopy(samples[1:]):
+            window['frame']+=80
+            window['programTotals']['draws']+=1580
+            window['demand']['rows'][0][0]+=80
+            samples.append(window)
+        data['summary']=opt.metrics([row for w in samples[1:] for row in w['frameRows']])
+        with self.assertRaisesRegex(ValueError,'configuration'):
+            opt.verify(data)
+        data['soakSeconds']=120
+        result=opt.verify(data)
+        self.assertEqual(result['steady']['intervals'],32)
+        self.assertEqual(result['all']['intervals'],160)
+        self.assertEqual(result['all']['meanMs'],32)
+        self.assertEqual(len(result['windows']),4)
+        def launch(*args,**kwargs):
+            self.assertEqual(kwargs['seconds'],120)
+            opt.quick_soak.exterior.check_browser(max_result_bytes=opt.LIMIT)
+            return deepcopy(data)
+        with patch.object(opt.lock_soak,'run',side_effect=launch), \
+                patch.object(opt.quick_soak.exterior,'check_browser',return_value=('ok',{})):
+            self.assertEqual(opt.run(None,None,None,None,None,seconds=120)['summary']['frames'],result)
+            with self.assertRaisesRegex(ValueError,'60 or 120'):
+                opt.run(None,None,None,None,None,seconds=90)
+        samples[-1]['frameRows'].pop()
+        with self.assertRaisesRegex(ValueError,'invalid frame rows'):
+            opt.verify(data)
+        samples.pop()
+        with self.assertRaisesRegex(ValueError,'configuration'):
+            opt.verify(data)
+
     def test_single_browser_payload_and_cli(self):
         data=fixture()
         def launch(*args,**kw):
-            self.assertEqual(kw,dict(timing=True,async_music=True))
+            self.assertEqual(kw,dict(timing=True,async_music=True,seconds=60))
             opt.quick_soak.exterior.check_browser(max_result_bytes=opt.LIMIT)
             return deepcopy(data)
         with TemporaryDirectory() as tmp,patch.object(opt.lock_soak,'run',side_effect=launch) as run, \
@@ -113,7 +146,7 @@ class OptSoak(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'fresh output'):
                     opt.main()
             run.assert_called_once_with(Path('image'),Path('chrome'),'prior',Path('build'),'new',
-                                        timing=True,async_music=True)
+                                        timing=True,async_music=True,seconds=60)
             saved=json.loads(output.read_bytes())
             self.assertEqual(saved['browserResultBytes'],2)
             self.assertEqual(saved['summary']['frames']['fields'],list(opt.FIELDS))
