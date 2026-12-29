@@ -89,3 +89,45 @@ class EngineCombination(unittest.TestCase):
         with self.assertRaises(ValueError):
             player.scan_objects(dict(trial, objects=[dict(driver, sha256=cold_spike.COLD_DRIVER), prefix]),
                                 combined=True)
+
+    def paired(self, mode, digest):
+        from tools import accept_exterior as exterior
+        from tools.perf import approach, locked_pair, lock_cache, lock_soak
+        path = REPORT / f'{mode}-distance-60s-1920x1080-{digest[:12]}-local.json'
+        data = json.loads(path.read_bytes())
+        game = data['reload']
+        self.assertEqual(game['wasmSha256'], digest)
+        self.assertEqual(data['sidecarSha256'], lock_cache.DIGEST)
+        self.assertEqual(data['probe'], mode)
+        self.assertEqual(data['probeModes'], dict(A='off', B='on'))
+        self.assertEqual(data['preset'], 'distance')
+        self.assertEqual(data['summary']['approach'], approach.verify(game))
+        lock_soak.check_preset(data['ini'], 'distance')
+        exterior.check_audio(game, restart=True)
+        rows = game['soak']
+        exterior.check_batches(rows)
+        exterior.frame_io_summary(rows)
+        measured = locked_pair.verify(rows, mode)
+        for key, result in measured.items():
+            self.assertEqual(result, data['summary'][key])
+        orders = ('ABBABAAB', 'BAABABBA')
+        def results(field):
+            return tuple(measured['orders'][order][field] for order in orders)
+        return results, [measured['probeCoverage'][order] for order in orders]
+
+    def test_combined_pair(self):
+        from tools.perf import combined
+        results, coverage = self.paired('combined', CONTROL)
+        self.assertEqual(results('groups'), (166, 158))
+        self.assertEqual(results('bFaster'), (111, 93))
+        self.assertEqual(results('medianSavedMs'), (0.275, 0.2875))
+        for window in coverage:
+            self.assertEqual(set(window['paths']), set(combined.PROBES))
+            self.assertTrue(all(v['hits'] > 0 for v in window['paths'].values()))
+
+    def test_dynamic_pair(self):
+        results, coverage = self.paired('dynamic-tail', DYNAMIC)
+        self.assertEqual(results('groups'), (153, 155))
+        self.assertEqual(results('bFaster'), (48, 35))
+        self.assertEqual(results('medianSavedMs'), (-0.6, -0.775))
+        self.assertEqual([v['hits'] for v in coverage], [107221343, 110015441])
