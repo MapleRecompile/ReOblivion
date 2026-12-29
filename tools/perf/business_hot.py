@@ -58,7 +58,7 @@ def zone_share(profile):
 if __name__ == '__main__':
     blocks = REPORT / 'ordinary-blocks-d8300c31d256-512.json'
     profiles = {}
-    for path in sorted(REPORT.glob('*cpu*1920x1080-*-local.json')):
+    for path in sorted(REPORT.glob('*cpu*-local.json')):
         profile = json.loads(path.read_bytes())
         if isinstance(profile.get('zones'), list):
             profiles[path.name] = zone_share(profile)
