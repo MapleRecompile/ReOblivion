@@ -12,7 +12,7 @@ from tools.perf.scalar_soak import SOAK
 
 
 ROUTES=('priority','context')
-COUNTED=('bitmap','state-parent')
+COUNTED=('bitmap','state-parent','dynamic-tail','lod-math','combined')
 MODES=(*ROUTES,'draw','list','sampler','returns',*COUNTED)
 
 
@@ -38,6 +38,19 @@ def install(routes,host,mode,*,distance=False):
             body=body.replace(marker,marker+'parentCount:i=>w.state_parent_count(i)>>>0,parentSelect:w.state_parent_select,')
             select='rt.parentSelect(+trial.enabled());'
             stats='()=>({hits:rt.parentCount(0),misses:rt.parentCount(1)})'
+        elif mode in ('lod-math','dynamic-tail','combined'):
+            from tools.perf.combined import PROBES
+            names=PROBES if mode=='combined' else (mode.replace('-','_'),)
+            toggles=''.join(f'w.{name}_select(on);' for name in names)
+            counts=','.join(f'w.{name}_count({i})>>>0' for name in names for i in range(2))
+            body=body.replace(marker,marker+'selectGroup:on=>{'+toggles+'},groupCounts:()=>['+counts+'],')
+            select='rt.selectGroup(+trial.enabled());'
+            stats='''()=>{
+    const detail=rt.groupCounts();
+    let hits=0,misses=0;
+    for(let i=0;i<detail.length;i+=2) {hits+=detail[i];misses+=detail[i+1];}
+    return {hits,misses,detail};
+  }'''
         elif mode in ('list','returns'):
             body=body.replace(marker,marker+'listCount:i=>w.list_count(i)>>>0,listSelect:w.list_select,')
             select='rt.listSelect(+trial.enabled());'
@@ -75,6 +88,7 @@ def install(routes,host,mode,*,distance=False):
         const next=probe();
         probes.push([(next.hits-prior.hits)>>>0,next.misses-prior.misses]);
         if (next.completed!==undefined) probes.at(-1).push(next.completed-prior.completed);
+        if (next.detail?.length>2) probes.at(-1).push(...next.detail.map((n,i)=>(n-prior.detail[i])>>>0));
         prior=next;'''),
         ('locks:locks.splice(0)','locks:locks.splice(0),probes:probes.splice(0)')]:
         require(code.count(old)==1,'unexpected player hook '+old)
@@ -88,13 +102,19 @@ def verify(samples,mode):
     lock_soak.verify(samples,timing=True)
     orders=quick_soak.order_summaries(samples,False)
     coverage={}
+    if mode=='combined':
+        from tools.perf.combined import PROBES
     for before,after in zip(samples,samples[1:]):
         key,rows,end=plane_soak.check_paired(before,after,*plane_soak.fixed_batches(before,after))
         probes=after['probes']
         require(len(probes)==len(rows) and end>32,'incomplete counter rows')
         total=miss=frames=completed=0
+        fields=2 if mode in (*ROUTES,*COUNTED) else 3
+        if mode=='combined':
+            detail=[0]*(2*len(PROBES))
+            fields+=len(detail)
         for i,(probe,(_,steps,draws,_,_)) in enumerate(zip(probes,rows)):
-            require(len(probe)==(2 if mode in (*ROUTES,*COUNTED) else 3),'incomplete probe')
+            require(len(probe)==fields,'incomplete probe')
             hits,misses=probe[:2]
             enabled=key[i%8]=='B'
             require(all(type(v) is int and v>=0 for v in (hits,misses)) and
@@ -115,6 +135,15 @@ def verify(samples,mode):
                 # no lookup is legitimate. Verify a nonempty window below.
                 require(type(probe[2]) is int and 2*hits<=probe[2]<=32*hits,
                         'wrong number of merged list nodes')
+            elif mode=='combined':
+                values=probe[2:]
+                require(all(type(n) is int and n>=0 for n in values) and
+                        sum(values[::2])==hits and sum(values[1::2])==misses and
+                        hits+misses<=65536*steps,'inconsistent combined probes')
+                if enabled and 32<=i<end:
+                    detail=[a+b for a,b in zip(detail,values)]
+            elif mode in ('lod-math','dynamic-tail'):
+                require(hits+misses<=65536*steps,'probe count exceeds guest budget')
             elif mode=='state-parent':
                 # The eight optional virtual calls each add six blocks.
                 require(85*hits+misses<=65536*steps,'state parent calls exceed guest budget')
@@ -130,9 +159,14 @@ def verify(samples,mode):
                 miss+=misses
                 if mode in ('draw','list','sampler','returns'):
                     completed+=probe[2]
-        require(frames==orders[key]['B']['n'] and (total+miss if mode in ('returns','state-parent') else total),
+        require(frames==orders[key]['B']['n'] and (total+miss if mode in ('returns','state-parent','lod-math','dynamic-tail') else total),
                 'inactive trial')
         coverage[key]=dict(frames=frames,hits=total,misses=miss)
+        if mode=='combined':
+            coverage[key]['paths']={name:dict(hits=h,misses=m,hitsPerFrame=h/frames)
+                                    for name,h,m in zip(PROBES,detail[::2],detail[1::2])}
+        if mode in ('lod-math','dynamic-tail'):
+            coverage[key].update(hitsPerFrame=total/frames,hitRate=total/(total+miss))
         if mode=='state-parent':
             coverage[key].update(minBlocks=85*total,maxBlocks=133*total,
                                  hitsPerFrame=total/frames,hitRate=total/(total+miss))

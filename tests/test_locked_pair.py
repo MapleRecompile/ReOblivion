@@ -38,7 +38,7 @@ class LockedPair(unittest.TestCase):
                 subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
                 for marker in ('rt.lockBatch(true);','rt.inlineMathBatch(true);','probes.splice(0)'):
                     self.assertEqual(code.count(marker),1)
-                method={'state-parent':'rt.parentSelect(','bitmap':'rt.bitmapSelect(','draw':'cacheDrawState(',**dict.fromkeys(pair.ROUTES,'rt.routeSelect('),'list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
+                method={**dict.fromkeys(('combined','dynamic-tail','lod-math'),'rt.selectGroup('),'state-parent':'rt.parentSelect(','bitmap':'rt.bitmapSelect(','draw':'cacheDrawState(',**dict.fromkeys(pair.ROUTES,'rt.routeSelect('),'list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
                 if mode=='sampler':
                     body=files[gpu][1]().decode()
                     subprocess.run(['node','--check','--input-type=module'],input=body,text=True,check=True)
@@ -103,6 +103,29 @@ class LockedPair(unittest.TestCase):
             if probe[0]:
                 probe[:]=[0,3,0]
         self.assertEqual(pair.verify(data,'returns')['probeCoverage']['ABBABAAB']['hitRate'],0)
+
+    def test_combined_counters_and_selectors(self):
+        data=fixture('priority')
+        for w in data[1:]:
+            for row in w['probes']:
+                row.extend([row[0],0]+[0]*10)
+        result=pair.verify(data,'combined')['probeCoverage']['ABBABAAB']
+        self.assertEqual(result['paths']['bitmap'],dict(hits=28,misses=0,hitsPerFrame=7))
+        self.assertEqual(result['paths']['type_miss']['hits'],0)
+        for i,value in ((0,1),(1,8),(2,-1),(3,False)):
+            row=data[1]['probes'][33]
+            before=row[i]
+            row[i]=value
+            with self.assertRaises(ValueError):
+                pair.verify(data,'combined')
+            row[i]=before
+        for mode in ('dynamic-tail','lod-math'):
+            sample=fixture('priority')
+            result=pair.verify(sample,mode)['probeCoverage']['ABBABAAB']
+            self.assertEqual(result['hitRate'],1)
+            sample[1]['probes'][33]=[1000000,1]
+            with self.assertRaises(ValueError):
+                pair.verify(sample,mode)
 
     def test_parent_masks_have_variable_cost(self):
         data=fixture('priority')
