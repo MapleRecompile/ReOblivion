@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 
 from tools.analyze.pe import require
 from tools.perf.cold_spike import COLD
+from tools.perf.frontier import FRONTIER,LEAN_FRONTIER
 from tools.perf.driver_sizes import sections,number
 from tools.perf.play_compact import SCAN, ZERO_STOS, scan_objects
 
@@ -39,8 +40,10 @@ def strip_build(build,output):
     require(not output.exists() and not output.is_symlink(),'fresh lean output required')
     record=json.loads((build/'objects.json').read_bytes())
     base=record.get('wasm',{}).get('sha256')
-    require(base in (SCAN,COLD,ZERO_STOS,LOOKUP_CLEAR) and record.get('latePrefix') is True and 'postLink' not in record and
+    require(base in (SCAN,COLD,ZERO_STOS,LOOKUP_CLEAR,FRONTIER) and record.get('latePrefix') is True and 'postLink' not in record and
             record['wasm']==dict(path='oblivion.wasm',sha256=base),'expected pinned scan object record')
+    if base==FRONTIER:
+        scan_objects(record,frontier=True)
     if base==LOOKUP_CLEAR:
         drivers=[o['sha256'] for o in record['objects'] if o['source']=='driver.cpp']
         require(drivers==[LOOKUP_DRIVER],'unexpected lookup clear driver')
@@ -56,7 +59,8 @@ def strip_build(build,output):
         with wasm.open('xb') as f:
             copy_release(data,f)
         del data
-        expected={ZERO_STOS:LEAN_ZERO_STOS, COLD:LEAN_COLD, LOOKUP_CLEAR:LEAN_LOOKUP_CLEAR}.get(base,LEAN)
+        expected={ZERO_STOS:LEAN_ZERO_STOS, COLD:LEAN_COLD, LOOKUP_CLEAR:LEAN_LOOKUP_CLEAR,
+                  FRONTIER:LEAN_FRONTIER}.get(base,LEAN)
         require(sha256(wasm.read_bytes()).hexdigest()==expected,'unexpected lean binary')
         record.update(postLink=dict(mode='lean',base=base))
         record['wasm']['sha256']=expected

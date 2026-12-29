@@ -46,7 +46,10 @@ def add_modes(parser,*,allow_scan=False):
                                    'cap object fade at 1 for this session')
         parser.add_argument('--cold-spike',action='store_true',
                             help='add cold paths to --scan, --states, --inline-math or --lock-cache')
-        parser.add_argument('--zero-stos',action='store_true',
+        fills=parser.add_mutually_exclusive_group()
+        fills.add_argument('--frontier',action='store_true',
+                           help='batch bounded ordered-list scans (implies --cold-spike)')
+        fills.add_argument('--zero-stos',action='store_true',
                             help='use guarded REP STOSD zero fills (implies --cold-spike)')
         parser.add_argument('--lean-engine',action='store_true',
                             help='strip a private copy of the --scan, --states, --inline-math or --lock-cache engine')
@@ -72,9 +75,13 @@ def add_modes(parser,*,allow_scan=False):
 
 
 def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engine=False,cold_spike=False,
-                zero_stos=False):
+                zero_stos=False,frontier=False):
     scan=scan or planes
     require(sum(map(bool,(virtual,lookup,setters,scan)))<=1,'select a single player variant')
+    if frontier:
+        from tools.perf.frontier import FRONTIER,LEAN_FRONTIER
+        require(scan and not (planes or zero_stos),'--frontier requires a compatible scan engine')
+        return LEAN_FRONTIER if lean_engine else FRONTIER
     if cold_spike or zero_stos:
         option='--zero-stos' if zero_stos else '--cold-spike'
         require(scan and not planes,f'{option} requires --scan, --states, --inline-math or --lock-cache')
@@ -157,16 +164,20 @@ def private_scripts(session,continuous=False,*,constants=False,math=False,scan=F
     return session.name+':'+sha256(data).hexdigest()
 
 
-def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False):
+def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=False):
     # The scan helper is the single object linked after libc. Keep the
     # ordinary stack-single checks on every other translation unit.
-    cold_spike=cold_spike or zero_stos
+    require(not (frontier and zero_stos),'select a single player variant')
+    cold_spike=cold_spike or zero_stos or frontier
     objects=trial.get('objects')
     prefix=PLANE_PREFIX if planes else SCAN_PREFIX
     if cold_spike:
         from tools.perf.cold_spike import COLD_DRIVER,COLD_PREFIX
         require(not planes,'select a single player variant')
         prefix=COLD_PREFIX
+        if frontier:
+            from tools.perf.frontier import FRONTIER_PREFIX
+            prefix=FRONTIER_PREFIX
     require(trial.get('latePrefix') is True and isinstance(objects,list) and objects
             and all(isinstance(obj,dict) for obj in objects)
             and objects[-1].get('source')=='prefix.cpp' and objects[-1].get('sha256')==prefix
@@ -181,13 +192,13 @@ def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False):
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
                lock_cache=False,merge_passes=False,async_music=False,music_resume=False,lean_engine=False,cold_spike=False,
-               zero_stos=False,reduced_graphics=False,short_distance=False):
+               zero_stos=False,frontier=False,reduced_graphics=False,short_distance=False):
     require(not (reduced_graphics and short_distance),'select a single graphics preset')
     require(not (planes and lock_cache),'select a single player variant')
     inline=inline or planes or lock_cache
     scan=scan or states or inline
-    cold_spike=cold_spike or zero_stos
-    variant=dict(planes=planes,cold_spike=cold_spike,zero_stos=zero_stos)
+    cold_spike=cold_spike or zero_stos or frontier
+    variant=dict(planes=planes,cold_spike=cold_spike,zero_stos=zero_stos,frontier=frontier)
     digest=engine_hash(virtual,lookup,setters,scan,**variant)
     if lean_engine:
         reduced=engine_hash(virtual,lookup,setters,scan,lean_engine=True,**variant)
@@ -196,12 +207,14 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
         if build is None:
             build=Path(folder)/'candidate'
-            mode=('zero-stos' if zero_stos else 'cold-spike' if cold_spike else 'planes' if planes else 'scan' if scan else
+            mode=('frontier' if frontier else 'zero-stos' if zero_stos else 'cold-spike' if cold_spike else 'planes' if planes else 'scan' if scan else
                   'setters' if setters else 'lookup' if lookup else 'virtual' if virtual else 'compact')
             print(f'Building {mode} single-entry Wasm for this session...',flush=True)
             if planes:
                 from tools.perf.plane_engine import rewrite as clip
                 generate=partial(clip,late=True)
+            elif frontier:
+                from tools.perf.frontier import rewrite as generate
             elif zero_stos:
                 from tools.perf.zero_stos import rewrite as generate
             elif cold_spike:
@@ -281,7 +294,7 @@ def main():
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
                     music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
-                    zero_stos=args.zero_stos,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance) as env:
+                    zero_stos=args.zero_stos,frontier=args.frontier,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 
