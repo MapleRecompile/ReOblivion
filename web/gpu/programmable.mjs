@@ -399,15 +399,23 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     let cache=views.get(texture);
     if (!cache) { cache=new Map(); views.set(texture,cache); }
     const key=2*mip+(single?1:0);
-    if (!cache.has(key)) cache.set(key,texture.createView({baseMipLevel:mip,mipLevelCount:single?1:undefined}));
-    return cache.get(key);
+    let result=cache.get(key);
+    if (!result) {
+      result=texture.createView({baseMipLevel:mip,mipLevelCount:single?1:undefined});
+      cache.set(key,result);
+    }
+    return result;
   }
   const black=new Map();
   const cubeFaces=new WeakMap();
   function renderView(color) {
     if (color.face===undefined) return view(color.texture,color.mip,true);
-    if (!cubeFaces.has(color)) cubeFaces.set(color,attachmentView(color));
-    return cubeFaces.get(color);
+    let result=cubeFaces.get(color);
+    if (!result) {
+      result=attachmentView(color);
+      cubeFaces.set(color,result);
+    }
+    return result;
   }
   function cubeView(image,single) {
     if (image!==null) {
@@ -415,23 +423,29 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       let cache=views.get(image.texture);
       if (!cache) { cache=new Map(); views.set(image.texture,cache); }
       const key=2*image.lod+(single?1:0);
-      if (!cache.has(key)) cache.set(key,image.texture.createView({dimension:'cube',
-        baseMipLevel:image.lod,mipLevelCount:single?1:undefined}));
-      return cache.get(key);
+      let result=cache.get(key);
+      if (!result) {
+        result=image.texture.createView({dimension:'cube',
+          baseMipLevel:image.lod,mipLevelCount:single?1:undefined});
+        cache.set(key,result);
+      }
+      return result;
     }
     return blackView('cube');
   }
   function blackView(dimension) {
-    if (!black.has(dimension)) {
+    let row=black.get(dimension);
+    if (!row) {
       const layers=dimension==='cube'?6:1,size=[1,1,layers];
       const texture=device.createTexture({size,format:'rgba8unorm',
         usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING});
       const data=new Uint8Array(4*layers);
       for (let i=3;i<data.length;i+=4) data[i]=255;
       device.queue.writeTexture({texture},data,{bytesPerRow:4,rowsPerImage:1},size);
-      black.set(dimension,{texture,view:texture.createView({dimension})});
+      row={texture,view:texture.createView({dimension})};
+      black.set(dimension,row);
     }
-    return black.get(dimension).view;
+    return row.view;
   }
   const filter=n=>n===2?'linear':'nearest';
   // Three WebGPU address modes per axis, eight filter combinations.

@@ -16,7 +16,7 @@ def prepare(root):
     text=path.read_text()
     start=text.index('  function view(texture,mip,single) {')
     end=text.index('  const black=new Map();',start)
-    require(text[start:end].count('cache.has(key)')==1,'unexpected view lookup')
+    require(text[start:end].count('cache.get(key)')==1,'unexpected view lookup')
     text=text[:start]+"""  function view(texture,mip,single,cube=false) {
     const key=2*mip+(single?1:0);
     const hit=views.get(texture);
@@ -36,7 +36,7 @@ def prepare(root):
 """+text[end:]
     start=text.index('      let cache=views.get(image.texture);')
     end=text.index('    }\n    return blackView',start)
-    require(text[start:end].count('cache.has(key)')==1,'unexpected cube lookup')
+    require(text[start:end].count('cache.get(key)')==1,'unexpected cube lookup')
     text=text[:start]+'      return view(image.texture,image.lod,single,true);\n'+text[end:]
     path.write_text(text)
 

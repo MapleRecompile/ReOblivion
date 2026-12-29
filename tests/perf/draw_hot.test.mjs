@@ -25,9 +25,15 @@ async function prepare(t,patched,merge) {
     assert.equal(code.split(marker).length,2);
     code=code.replace(marker,marker+' probe.'+key+'++;');
   }
+  // Count both membership tests and value reads in the per-texture mip maps.
+  code=code.replaceAll('cache=new Map(); views.set(', 'cache=new ViewMap(); views.set(');
   code=code.replace('export function programRenderer(','function createRenderer(');
   await writeFile(file,code+`
-    export const probe={views:0,samples:0};
+    export const probe={views:0,samples:0,lookups:0};
+    class ViewMap extends Map {
+      has(key) { probe.lookups++; return super.has(key); }
+      get(key) { probe.lookups++; return super.get(key); }
+    }
     export function programRenderer(device,opts) {
       return probe.renderer=createRenderer(device,{...opts,mergePasses:${merge}});
     }`);
@@ -76,6 +82,7 @@ async function replay(t,patched,merge) {
   const resolved=patched?2:18;
   assert.equal(probe.views,resolved);
   assert.equal(probe.samples,resolved);
+  assert.equal(probe.lookups,resolved);
   first.image.lod++;
   draw();
   assert.equal(probe.samples,resolved+(patched?0:2));
@@ -104,8 +111,10 @@ async function replay(t,patched,merge) {
   first.s={...first.s,type:'cube'};
   draw();
   first.image={layout:{cube:true},texture:texture('cube'),lod:1};
+  const beforeCube=probe.lookups;
   draw();
   draw();
+  assert.equal(probe.lookups-beforeCube,patched?1:4);
   first.image.layout.cube=false;
   assert.throws(draw,/invalid bound cube/);
   first.image.layout.cube=true;
