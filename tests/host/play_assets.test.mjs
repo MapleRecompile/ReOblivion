@@ -262,3 +262,38 @@ test('a shorter window releases only its own share of the common pages',async()=
   await src.readAt(path,page,1);
   assert.deepEqual(reads,[0,1,2,1]);
 });
+
+test('the default LRU can evict a finished BSA page while a sibling waits across unrelated files',async()=>{
+  const page=65536,third=Promise.withResolvers(),archiveReads=[];
+  // Use real default capacity with small unrelated files, avoiding a 128 MiB fixture.
+  const small=Array.from({length:2048},(_,i)=>({path:'Data/Textures/'+i+'.dds',bytes:1}));
+  const archive={path:'Data/Oblivion - Sounds.bsa',bytes:3*page};
+  const src=assets([archive,...small],null,undefined,undefined,{
+    windowPages:3,stats:()=>({}),
+    async readPage(url,bytes,name) {
+      if (name!==archive.path) return Uint8Array.of(41);
+      const index=Number(url.split('/').at(-1));
+      archiveReads.push(index);
+      if (index===2) await third.promise;
+      return new Uint8Array(bytes).fill(index+7);
+    }
+  });
+  const pending=src.readAt(archive.path,1,2*page);
+  for (const file of small) await src.readAt(file.path,0,1);
+  assert.equal(src.stats().pages,2048);
+  assert.equal(src.readCachedAt(archive.path,0,1),undefined);
+  const copy=await src.readAt(archive.path,page-1,2);
+  assert.deepEqual([...copy],[7,8]);
+  copy.fill(0);
+  assert.equal(src.receivedBytes(),2*page+small.length);
+  third.resolve();
+  const original=await pending;
+  assert.deepEqual([original[0],original[page-1],original.at(-1)],[7,8,9]);
+  assert.deepEqual(archiveReads,[0,1,2]);
+  assert.equal(src.receivedBytes(),3*page+small.length);
+  assert.equal(src.stats().pages,2048);
+  // Completing the slow response must not resurrect the evicted third page.
+  assert.equal(src.readCachedAt(archive.path,2*page,1),undefined);
+  assert.deepEqual([...await src.readAt(archive.path,2*page,1)],[9]);
+  assert.deepEqual(archiveReads,[0,1,2,2]);
+});
