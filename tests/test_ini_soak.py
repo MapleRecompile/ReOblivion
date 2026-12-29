@@ -59,7 +59,7 @@ console.log(JSON.stringify({iniSettings,lod,short,after}));
 
 
 def routes():
-    paths=(trial.PROFILE,trial.WORKER,'/web/host/d3d9.mjs')
+    paths=(trial.PROFILE,trial.WORKER,trial.SOAK,'/web/host/d3d9.mjs')
     modules={p:('text/javascript',(ROOT/p[1:]).read_bytes) for p in paths}
     modules['/profile']=('application/json',lambda:b'{}')
     hd_exterior.instrument(modules,'1920x1080')
@@ -107,7 +107,21 @@ class IniSoak(unittest.TestCase):
             trial.install({trial.PROFILE:('text/javascript',lambda:b'')},'water')
         for preset in trial.PRESETS:
             report=trial.report(preset,trial.settings(preset))
-            self.assertEqual(report['unobserved'],list(trial.SETTINGS) if preset=='combined' else [preset])
+            self.assertEqual(report['unobserved'],[k for k,r in report['settings'].items() if r['override'] is not None])
+
+    @staticmethod
+    def samples():
+        return [dict(frame=i*50,timing=dict(intervals=50),
+                     programTotals=dict(draws=150+i*300,submissions=100+i*100,
+                                        uploads=50+i*60,uploadBytes=512+i*4096)) for i in range(3)]
+
+    def test_excludes_programs_drawn_before_warmup(self):
+        rows=self.samples()
+        self.assertEqual(trial.workload(rows),[dict(frames=50,draws=300,submissions=100,
+                                                    uploads=60,uploadBytes=4096)]*2)
+        rows[1]['programTotals']['draws']=151
+        with self.assertRaisesRegex(ValueError,'workload'):
+            trial.workload(rows)
 
     def test_cli_reuses_reference_timing_and_restores_the_hook(self):
         module=trial.reference_soak
@@ -117,7 +131,8 @@ class IniSoak(unittest.TestCase):
             modules=routes()
             module.standalone(modules,'host',inline=True,states=True)
             self.assertIn(b'iniSettings',modules[trial.WORKER][1]())
-            return dict(reload=dict(iniSettings=trial.settings('water')),summary={'frames':1})
+            self.assertIn(b'programTotals:target.programStats()',modules[trial.SOAK][1]())
+            return dict(reload=dict(soak=self.samples(),iniSettings=trial.settings('water')),summary={'frames':1})
         with TemporaryDirectory() as folder,patch.object(module,'run',side_effect=run) as reference, \
                 patch.object(module,'standalone') as original,patch('builtins.print'), \
                 patch.dict('os.environ',REOBLIVION_IMAGE='img'):

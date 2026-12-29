@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from tools.analyze.pe import require
 from tools.perf import reference_soak
+from tools.perf.scalar_soak import SOAK
 
 PROFILE='/web/vfs/profile.mjs'
 WORKER='/tests/host/exterior_worker.mjs'
@@ -15,7 +16,7 @@ SETTINGS={
     'water':('Water','bUseWaterReflections','0'),
     'objects':('LOD','fLODFadeOutMultObjects','3.0000'),
 }
-PRESETS=(*SETTINGS,'combined')
+PRESETS=('control',*SETTINGS,'combined')
 
 
 def settings(preset):
@@ -73,6 +74,7 @@ export function profileServices('''),
         ('return {eax:n};','return finish(n,result.slice(0,n));'),
         ('if (value===undefined) return {eax:c};','if (value===undefined) return finish(c,c);'),
         ('return {eax:Number(value)>>>0};','return finish(Number(value)>>>0,Number(value)>>>0);')])
+    edit(SOAK,[('gpu:memory(),','gpu:memory(),programTotals:target.programStats(),')])
     edit(WORKER,[
         ("import {saveDir} from '../../web/vfs/profile.mjs';",
          "import {saveDir,iniSettings} from '../../web/vfs/profile.mjs';"),
@@ -99,6 +101,20 @@ def report(preset,rows):
     return dict(preset=preset,settings=rows,unobserved=unobserved,incomplete=incomplete)
 
 
+def workload(samples):
+    require(len(samples)==3,'expected two graphics windows')
+    result=[]
+    for before,after in zip(samples,samples[1:]):
+        n=after['frame']-before['frame']
+        prev,cur=before['programTotals'],after['programTotals']
+        changes={k:cur[k]-prev[k] for k in ('draws','submissions','uploads','uploadBytes')}
+        require(n==after['timing']['intervals'] and 0<n<=changes['submissions']<=changes['draws']
+                and 0<=changes['uploads']<=changes['submissions'] and changes['uploadBytes']>=0,
+                'inconsistent programmable workload')
+        result.append(dict(frames=n,**changes))
+    return result
+
+
 def run(image,chrome,key,build,digest,*,preset):
     require(preset in PRESETS,'unknown graphics preset')
     original=reference_soak.standalone
@@ -110,6 +126,7 @@ def run(image,chrome,key,build,digest,*,preset):
     with patch.object(reference_soak,'standalone',start):
         result=reference_soak.run(image,chrome,key,build,digest,inline=True,timing=True)
     result['ini']=report(preset,result['reload'].pop('iniSettings',None))
+    result['ini']['windows']=workload(result['reload']['soak'])
     return result
 
 
