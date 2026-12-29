@@ -78,3 +78,22 @@ node tools/perf/virtual_entries.mjs "$base" "$out"
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.virtual_lookup_soak --setters --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-setter-control/candidate --output build/setter-switch.json
 ```
+
+### 独立构建和陷阱时的栈状态
+
+初版无开关构建 24a07fcb9ca6 已废弃。0x6d64f0 和 0x6d6552 遇到不可读取的虚表槽时，它比基准提前把 ESP 减了 8。即使两边都抛出越界陷阱，异常后的寄存器也须相同。修正版在这两个入口用局部变量保存压栈位置，仍按原顺序写入两个参数，读取虚表槽成功后才发布 ESP。专项测试在两个地址明确检查异常时的 ESP 和栈内容。
+
+新版 3bf9e7ce5856 不含运行开关，6,620 项专项对照通过，含 282 个相同陷阱。另通过 71,944 个单块、13,728 个双块、3,484 个查表和 30 个虚调用对照。[分块加载复验](../reports/tes4-1.0.228-cb6aa2fb/engine-upgrade-d8300c31d256-3bf9e7ce5856-local.json)使用本地模拟缓存、真实解码、编译和实例化。冷启动 17,605,824 字节，热索引 19,904 字节，另有解码器 60,900 字节。从 d8300c31d256 升级复用 117 / 125 块，下载量 1,205,178 字节，较 e498f94dc7f1 从同一基线升级增加 620 字节。未测远端网络。
+
+```sh
+.venv/bin/python -m tools.perf.virtual_setter --output build/fps-setter-retry/candidate
+set -eo pipefail
+base=build/fps-stack-single/candidate
+out=build/fps-setter-retry/candidate
+node tools/perf/setter_batch.mjs "$base" --single "$out" 3bf9e7ce585665e3156d59610e007e82ce55ac9bfbc80da93fe90417a2ae89fd
+node tools/perf/lookup_batch.mjs "$base" "$out" --single 3bf9e7ce585665e3156d59610e007e82ce55ac9bfbc80da93fe90417a2ae89fd
+node tools/perf/virtual_entries.mjs "$base" "$out"
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs "$base" "$out"
+.venv/bin/python -m tools.perf.zone_hop_edges | node tools/perf/zone_hop_edges.mjs "$base" "$out"
+node tools/perf/engine_reuse.mjs build/fps-stack-single/candidate build/fps-setter-retry/candidate --stream
+```
