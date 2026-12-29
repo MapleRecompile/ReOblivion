@@ -62,3 +62,16 @@ class TypeScanSoak(unittest.TestCase):
         stalls = [r for w in rows[1:] for r in w['demand']['rows'] if r[1] > 100000]
         self.assertEqual(len(stalls), 4)
         self.assertFalse(any(sum(r[4:]) for r in stalls))
+
+    def test_double_scan_rows_and_limits(self):
+        start = dict(frame=0, scanCounts=[0, 2, 4], scanRows=[])
+        end = dict(frame=2, scanCounts=[11, 3, 536], scanRows=[[10, 1, 20], [1, 0, 512]],
+                   frameRows=[[500], [300]])
+        row, = verify([start, end], double=True)
+        self.assertEqual(row['totals'], [11, 1, 532])
+        self.assertEqual(row['busiest']['frame'], 2)
+        self.assertEqual(row['slowest']['comparisons'], 20)
+        for n in (0, 3, 514):
+            invalid = end | dict(scanCounts=[11, 3, 24+n], scanRows=[[10, 1, 20], [1, 0, n]])
+            with self.assertRaisesRegex(ValueError, 'number of comparisons'):
+                verify([start, invalid], double=True)
