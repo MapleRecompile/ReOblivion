@@ -27,8 +27,9 @@ require(digest==info.get('sourceMap',digest)==m['files']['source-map.json'],'wro
 items=inventory(src,(),info['pcs'])
 rows=graph(src,set(items['added']))
 items['edges']=direct_edges(rows,items['added'],[])
-# Only these exact 21 REP bodies were reviewed. 18 set a constant
-# count <=192. The other three require directed inputs, never random ECX.
+# The first set contains 18 bounded constant counts and three directed
+# inputs. The distance set contains 38 constant-count entries and six
+# directed inputs. Never use unchecked ECX on a new REP translation.
 import hashlib
 h=hashlib.sha256()
 for pc,r in graph(src,set(items['excluded'])).items():
@@ -36,7 +37,8 @@ for pc,r in graph(src,set(items['excluded'])).items():
     start=r['line']
     body=lines[start:lines.index('}',start)]
     h.update((str(pc)+'\\n'+'\\n'.join(body)+'\\n').encode())
-if h.hexdigest()=='64c075e4fa52be7cfed736c5c503630725df341545f0d6fff489d06d77de0cd5':
+if h.hexdigest() in ('64c075e4fa52be7cfed736c5c503630725df341545f0d6fff489d06d77de0cd5',
+                      '91490545d6e3a6c25b12d72fbf595c8f0832865486fce905d25e0b2b8c29e2d5'):
     items['repeat']=items['excluded']
     items['excluded']=[]
 # Use the measured primary selection, not just the post manifest's seed set.
@@ -82,7 +84,7 @@ print(json.dumps(items))
   return JSON.parse(execFileSync('.venv/bin/python',['-B','-c',script],{input:JSON.stringify(info)}));
 }
 
-const indexed=[0x537000,0x71b6a6,0x82f995];
+const indexed=[0x537000,0x71b6a6,0x82f995,0x7d344e];
 export function plan({added,edges,repeat=[],fallback={}}) {
   const cases=[];
   let bounded=new Set(added);
@@ -131,11 +133,22 @@ function boundedProbe(w) {
     switch (w.pc()) {
       case 0x42af87: regs[0]=seed; break;
       case 0x8959f8: regs[0]=seed?192-seed:0; break;
+      case 0x7590b0: guest.setUint32(regs[4]+12,seed,true); break;
+      case 0x88c820: {
+        // Redirect the nested object and supply a small 16-byte record count.
+        const base=0x9000000;
+        guest.setUint32(regs[4]+8,base,true);
+        guest.setUint32(base+0x280,base,true);
+        guest.setUint16(base+12,seed,true);
+        break;
+      }
+      case 0x8bb322:
       case 0x8b9cc5: guest.setUint32(0xaced38,seed,true); break;
     }
     if (seed===9) {
-      // Also reach the non-trapping path for the four scaled indices.
+      // Also reach the non-trapping path for scaled indices.
       if (w.pc()===0x82f995) regs[0]=regs[1]=0;
+      else if (w.pc()===0x7d344e) regs[2]=regs[3]=0;
       else regs[7]=0;
     }
     return w.run(budget);
@@ -206,6 +219,8 @@ export function compare(w,selection,step=boundedProbe(w)) {
   }
   w.tier_select(0);
   assert.ok(stats.hits>0 && (!selection.edges.length || stats.blocks>stats.hits),'no fused tier coverage');
+  if (selection.repeat) assert.deepEqual([...selection.added,...selection.repeat].filter(pc=>!seen.has(pc))
+    .map(pc=>'0x'+pc.toString(16)),[],'uncovered non-trapping entries');
   return {...stats,entries:selection.added.length+(selection.repeat?.length??0),repeat:selection.repeat?.length??0,covered:seen.size,excluded:selection.excluded,
     fallbackExcluded:selection.fallbackExcluded??0,checks:cases.length,guestBytes:guest.length};
 }

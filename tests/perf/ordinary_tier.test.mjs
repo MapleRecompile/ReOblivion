@@ -59,14 +59,14 @@ test('restore changed and newly touched guest pages before enabling the tier',()
 });
 
 test('directed REP inputs remain single-block and preserve regular trap seeds',()=>{
-  const repeat=[0x8958d8,0x42af87];
-  const cases=plan({added:[a,0x71b6a6],edges:[[a,repeat[1]]],repeat});
-  for (const pc of [a,...repeat,0x71b6a6]) {
+  const repeat=[0x8958d8,0x42af87,0x7590b0,0x88c820,0x8bb322];
+  const cases=plan({added:[a,0x71b6a6,0x7d344e],edges:[[a,repeat[1]]],repeat});
+  for (const pc of [a,...repeat,0x71b6a6,0x7d344e]) {
     const rows=cases.filter(([p,,n])=>p===pc && n);
     assert.ok(rows.every(([,,n])=>n===1));
     const seeds=rows.map(([,seed])=>seed);
     assert.deepEqual(seeds.slice(0,8),[0,1,2,3,4,5,6,7]);
-    assert.equal(seeds.includes(9),pc===0x8958d8 || pc===0x71b6a6);
+    assert.equal(seeds.includes(9),pc===0x8958d8 || pc===0x71b6a6 || pc===0x7d344e);
   }
 });
 
