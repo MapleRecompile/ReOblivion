@@ -1,9 +1,43 @@
 import unittest
 
-from tools.perf.worker_budget import describe,music_budget,compare
+from tools.perf.worker_budget import BASE,budget,describe,music_budget,compare
+from tools.perf.worker_soak import totals
 
 
 class TimeCategories(unittest.TestCase):
+    def test_deadline_uses_elapsed_and_cpu_at_fractional_microsecond_boundary(self):
+        # Keep trace fixed while elapsed crosses the deadline in both CPU groups.
+        rows=[dict(elapsed=t,trace=16667,cpu=c,wait=0,park=0,draws=1,pages=0)
+              for c in (16666,16667) for t in (16666,16667)]
+        result=describe(rows)
+        self.assertEqual(result['cpuOver60'],2)
+        self.assertEqual(result['meanExcessMs'],0)
+        self.assertEqual(result['deadline'],dict(neitherOver=1,elapsedOnlyOver=1,
+            cpuOnlyOver=1,bothOver=1,cpuP99Ms=16.667,cpuExcessTotalMs=1/1500,
+            cpuExcessPerFrameMs=1/6000,maxConsecutiveCpuOver=2))
+        self.assertIsNone(describe([]))
+
+    def test_cpu_streak_breaks_on_gaps_and_frames_under_budget(self):
+        row=dict(elapsed=50000,trace=50000,cpu=20000,wait=0,park=0,draws=1,pages=0)
+        rows=[dict(row,frame=i) for i in (1,2,4,5,6,7,8)]
+        rows[4]['cpu']=16000
+        self.assertEqual(describe(rows)['deadline']['maxConsecutiveCpuOver'],2)
+        rows=[dict(row,cpu=1000)]*98+[row,dict(row,cpu=49000)]
+        self.assertEqual(describe(rows)['deadline']['cpuP99Ms'],20)
+        self.assertEqual(describe(rows[:98])['deadline']['maxConsecutiveCpuOver'],0)
+
+    def test_adjacent_worker_windows_still_break_cpu_streak(self):
+        def window(frames):
+            rows=[[f,22000,22000,20000,0,0,1,0] for f in frames]
+            return dict(rows=rows,all=totals([dict(zip(BASE,r)) for r in rows]),
+                        pairs=[],matchedSlow=totals([]),control=totals([]),unmatched=0)
+        result=budget(dict(timeUnit='us',fields=BASE,windows=[window([1,2]),window([3,4,5])]))
+        d=result['all']['deadline']
+        self.assertEqual(d['maxConsecutiveCpuOver'],3)
+        self.assertEqual(d['bothOver'],5)
+        self.assertAlmostEqual(d['cpuExcessTotalMs'],50/3)
+        self.assertAlmostEqual(d['cpuExcessPerFrameMs'],10/3)
+
     def test_other_tasks_can_consume_cpu_during_a_yield_or_wait(self):
         cases=[(81401,78024,0,41700),(60000,50400,10000,0),
                (52000,51000,0,0),(50000,50000,0,0),(80000,41000,32000,0)]

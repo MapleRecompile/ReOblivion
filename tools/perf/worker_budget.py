@@ -57,17 +57,46 @@ def music_budget(windows):
                 afterMs=sum(r[-1] for r in rows)/1000,worstAfterMs=max((r[-1] for r in rows),default=0)/1000)
 
 
+def deadline(rows,sorted_cpu):
+    """Classify the clocks independently. Their difference has no unique cause."""
+    counts=dict(neitherOver=0,elapsedOnlyOver=0,cpuOnlyOver=0,bothOver=0)
+    excess=run=longest=0
+    previous=None
+    for i,r in enumerate(rows):
+        frame=r.get('frame',i)
+        window=r.get('window')
+        if previous!=(window,frame-1):
+            run=0
+        previous=(window,frame)
+        elapsed_over=r['elapsed']*60>1_000_000
+        # Keep the fractional microsecond in 1/60 s until the final division.
+        delta=r['cpu']*60-1_000_000
+        if delta>0:
+            counts['bothOver' if elapsed_over else 'cpuOnlyOver']+=1
+            excess+=delta
+            run+=1
+            longest=max(longest,run)
+        else:
+            counts['elapsedOnlyOver' if elapsed_over else 'neitherOver']+=1
+            run=0
+    n=len(rows)
+    return dict(counts,cpuP99Ms=sorted_cpu[ceil(.99*n)-1]/1000,
+                cpuExcessTotalMs=excess/60000,cpuExcessPerFrameMs=excess/(60000*n),
+                maxConsecutiveCpuOver=longest)
+
+
 def describe(rows):
     if not rows:
         return None
     cpu=sorted(r['cpu'] for r in rows)
     n=len(cpu)
+    limits=deadline(rows,cpu)
     trace=sum(r['trace'] for r in rows)
     # Do not subtract waits from CPU. Both explicit waits and scheduler
     # stalls may already contribute to the difference between clocks.
     result=dict(frames=n,wallMs=trace/n/1000,cpuMs=mean(cpu)/1000,
                 cpuMedianMs=median(cpu)/1000,cpuP95Ms=cpu[ceil(.95*n)-1]/1000,
-                cpuOver60=sum(t*60>1000000 for t in cpu),
+                cpuOver60=limits['cpuOnlyOver']+limits['bothOver'],deadline=limits,
                 wallOver50=sum(r['elapsed']>LIMIT for r in rows),
                 cpuOver50=sum(t>LIMIT for t in cpu),
                 cpuOver50OutsideSlow=sum(r['cpu']>LIMIT and
@@ -98,8 +127,8 @@ def compare(window,rows):
     result=dict(pattern=pattern,groups=len(group)//8,discarded=len(rows)-len(group))
     for name in ('A','B'):
         subset=[r for i,r in enumerate(group) if pattern[i%8]==name]
-        times=sorted(r['cpu'] for r in subset)
-        result[name]=dict(describe(subset),cpuP99Ms=times[ceil(.99*len(times))-1]/1000)
+        result[name]=describe(subset)
+        result[name]['cpuP99Ms']=result[name]['deadline']['cpuP99Ms']
     require(sum(hits[start:stop])>0,'inactive inline path')
     result['hitsPerEnabledFrame']=sum(hits[start:stop])/result['B']['frames']
     for key in ('cpu','trace'):
@@ -118,7 +147,7 @@ def budget(report):
     controls=[]
     unmatched=0
     windows=[]
-    for window in report['windows']:
+    for index,window in enumerate(report['windows']):
         rows=[dict(zip(fields,row,strict=True)) for row in window['rows']]
         require(rows and (not all_rows or all_rows[-1]['frame']<rows[0]['frame']),'overlapping windows')
         for i,r in enumerate(rows):
@@ -126,6 +155,7 @@ def budget(report):
                     and r['elapsed'] and r['trace'] and r['draws'] and abs(r['elapsed']-r['trace'])<=1000
                     and r['cpu']<=r['trace']+1000 and r['wait']+r['park']<=r['elapsed']+2,
                     'invalid Worker interval')
+            r['window']=index
             r['slow']=r['elapsed']-r['wait']-r['park']>LIMIT
         selected,ref,pairs=match(rows)
         extra=sum(r['slow'] for r in rows)-len(selected)
