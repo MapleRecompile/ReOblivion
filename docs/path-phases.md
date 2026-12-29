@@ -18,4 +18,47 @@
 - `search` 高且查找集中时再针对[候选代价链](frontier.md)优化。
 - `outside` 汇总首个区间之后的空隙及帧尾。原始标记依次记录帧内微秒、类型（1/2 提交起止，3/4 搜索起止）、线程号、帧内累计命中、帧内累计查找。
 
-此探针尚无浏览器实测结果，不改变试玩器。
+## 120 秒分段实测
+
+两轮均使用同一份 1.0.228 室外存档、精简 Wasm `76eefdad55d6`、辅助模块 `5d9cd78a03ed`、短视距、后台寻路、异步音乐和合并提交。主程序读取个人 INI，地形试验只将 `LOD.bDisplayLODLand` 从 1 改为 0 一次，未写回。默认模板里虽有 `Display.fFarDistance`，在该版本程序中未找到对应的注册字符串，同时试改两个键的一轮没有通过读取校验，未纳入结果。未改变玩家的默认画质。
+
+[保留地形](../reports/tes4-1.0.228-cb6aa2fb/path-phases-1-distance-120s-1920x1080-76eefdad55d6-local.json)与[关闭地形](../reports/tes4-1.0.228-cb6aa2fb/path-phases-land-1-distance-120s-1920x1080-76eefdad55d6-local.json)在两个独立 Chrome 进程中先后实测。先测关闭，再测保留。两轮都固定使用 `7f828849` 的 WebGPU 渲染代码，各在第一个超过 3,500 帧的检查点从原有回读中另取一张本地缩略图检查画面。提取开销计入后续帧，报告和仓库均不保存图像。命令可复现常规计数，不提取缩略图。两轮水平位置最大偏差 4.77 个游戏单位，五个检查点朝向相同。关闭地形后画面检查中远山消失，平均帧率高 1.55 FPS，最慢 1% 低 5.20 FPS。两档各测一次，不能据此确定长帧变化的原因。未将该选项接入试玩器。
+
+| 指标 | 保留远景地形 | 关闭远景地形 |
+| --- | ---: | ---: |
+| 平均 FPS | 48.79 | 50.33 |
+| 最低连续 10 秒 FPS | 43.7 | 46.1 |
+| 最慢 1% FPS | 20.81 | 15.61 |
+| P95 / P99 帧耗 ms | 25.0 / 32.5 | 24.2 / 38.6 |
+| 最长帧 ms | 143.201 | 257.4 |
+| 平均每帧绘制 | 362.35 | 339.33 |
+| 转镜期间收到的资源页字节 | 14,286,848 | 14,745,600 |
+| 音乐最低提前量 ms / 欠载次数 | 2,677 / 0 | 2,698 / 0 |
+
+## 首个发生搜索的帧
+
+| 计数 | 保留远景地形 | 关闭远景地形 |
+| --- | ---: | ---: |
+| 帧号 / 帧耗 ms | 4,996 / 143.201 | 5,154 / 142.301 |
+| 提交区间开始次数 | 170 | 169 |
+| 首个标记前 ms | 5.4 | 5.9 |
+| 提交区间 ms | 18.4 | 18.0 |
+| 搜索区间 ms | 1.1 | 1.3 |
+| 相邻任务区间之间 ms | 100.5 | 100.1 |
+| 最后释放后至 Present ms | 17.801 | 17.001 |
+
+分段统计按墙钟，搜索和提交重叠时归入搜索。多次提交可能是轮询同一个任务。关闭地形时，间隔中锁命中最多的一段有 42,098 次，耗时 8.5 ms。单看命中次数无法解释剩余间隔。下一步可在提交返回后追踪物品遍历及其上层调用，特别是 `0x481c80`、`0x47d6a0` 到 `0x41e5d2` 与 `0x41cb73` 的两个加锁点。旧采样存在这些位置，新数据还不能把间隔归因于它们。
+
+[离线计算](../tools/perf/path_gaps.py)将含有标记或跨越未结束区间的整帧耗时设为零，帧数保持不变。其余帧每帧再扣除 1 微秒，覆盖向上取整误差。保留地形时最多 49.66 FPS，关闭地形时最多 51.24 FPS。这个上界只针对其余帧耗时不变的假设，连同相关帧内正常绘制、等待和其他工作也一并扣掉。它说明仅把这部分工作移到 Worker 无法解决普通帧的预算缺口。实际 Worker 还要付出同步开销。
+
+## 复核命令
+
+先按[寻路复现步骤](path-burst.md#复现)准备存档、镜像和两份引擎。复测时两个进程依次执行。自动验收检查音乐缓冲与解码，未试听。收到的资源页字节不代表公网传输量。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.path_phases --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --background 1 --output build/phase-control.json
+.venv/bin/python -B -m tools.perf.view_trial --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --phases --output build/phase-land-off.json
+.venv/bin/python -B -m tools.perf.path_gaps build/phase-control.json build/phase-land-off.json
+.venv/bin/python -B -m unittest tests.test_view_trial tests.test_path_phases tests.test_path_gaps
+```
