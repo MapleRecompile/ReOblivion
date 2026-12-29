@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from tools.analyze.pe import require
-from tools.perf import quick_soak,reference_soak,worker_soak
+from tools.perf import lock_soak,quick_soak,reference_soak,worker_soak
 from tools.perf.play_compact import SCAN
 
 
@@ -73,10 +73,24 @@ def music_resume(routes):
     routes[path]=(mime,lambda:soak.encode())
 
 
-def run(image,chrome,key,build,resume=False,inline_pair=False):
+def attach_locks(window,before,after):
+    """Keep 30 s counters separate from the inner trace's frame-aligned hits."""
+    batch={k:after[k]-before[k] for k in
+           ('pollCalls','pollTurns','lockHits','inlineHits','pairs','switches','frame')}
+    hits=after['locks']
+    indices=[row[0]-before['frame']-1 for row in window['rows']]
+    require(min(batch.values())>=0 and batch['frame']==len(hits) and sum(hits)==batch['lockHits']
+            and indices and 0<=indices[0]<=indices[-1]<len(hits)
+            and indices==list(range(indices[0],indices[-1]+1)),'misaligned lock trace')
+    window.update(batch=batch,lockHits=[hits[i] for i in indices])
+
+
+def run(image,chrome,key,build,resume=False,inline_pair=False,*,lock_cache=False):
+    require(not lock_cache or not (resume or inline_pair),'lock cache needs fixed player settings')
+    player=lock_soak if lock_cache else reference_soak
     prefix='worker-v8-'+secrets.token_hex(16)+'-'
-    route='install' if inline_pair else 'standalone'
-    original=getattr(reference_soak,route)
+    route='install' if inline_pair or lock_cache else 'standalone'
+    original=getattr(player,route)
     def install(routes,host,**options):
         original(routes,host,**options)
         worker_soak.instrument(routes,prefix,True)
@@ -103,9 +117,12 @@ def run(image,chrome,key,build,resume=False,inline_pair=False):
                 progress(stage,frame,mq,status)
             launcher_pid=None
             return browser(*args,on_launch=started,progress=checkpoint,**kwargs)
-        with patch.object(reference_soak,route,install), \
+        with patch.object(player,route,install), \
                 patch.object(quick_soak.exterior,'check_browser',launch):
-            result=reference_soak.run(image,launcher,key,build,SCAN,timing=not inline_pair,inline=inline_pair)
+            if lock_cache:
+                result=lock_soak.run(image,launcher,key,build,SCAN,timing=True,async_music=True)
+            else:
+                result=reference_soak.run(image,launcher,key,build,SCAN,timing=not inline_pair,inline=inline_pair)
         trace=json.loads(out.read_bytes())
         require('error' not in trace,trace.get('error','trace failure'))
         samples=result['reload']['soak']
@@ -120,6 +137,11 @@ def run(image,chrome,key,build,resume=False,inline_pair=False):
         summary.update(musicResume=resume,music=result['reload']['music'],
                        soak=result['summary'],sidecarSha256=result['sidecarSha256'],
                        pairs=result['reload']['soak'][-1]['pairs'])
+        if lock_cache:
+            summary.update({k:result[k] for k in ('lockModes','mergeModes','asyncMusicStart','inlineModes','ini')})
+            # Cumulative counters include menu work. Retain only window deltas.
+            for window,before,after in zip(summary['windows'],samples[:-1],samples[1:],strict=True):
+                attach_locks(window,before,after)
         if inline_pair:
             for window,before,after in zip(summary['windows'],samples[:-1],samples[1:],strict=True):
                 window.update(firstFrame=before['frame']+1,pattern=after['paired']['pattern'])
@@ -135,10 +157,12 @@ if __name__=='__main__':
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--music-resume',action='store_true',
                      help='restore ordinary task priority after a music page arrives')
+    cli.add_argument('--lock-cache',action='store_true',help='trace merged passes, lock cache and async music')
     cli.add_argument('--inline-pair',action='store_true',help='trace alternating Wasm and JS D3DX calls')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.music_resume,args.inline_pair)
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.music_resume,args.inline_pair,
+             lock_cache=args.lock_cache)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
     print(data['eventCounts'],data['soak'])
