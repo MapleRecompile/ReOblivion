@@ -131,3 +131,17 @@ class ReferenceTail(unittest.TestCase):
         data['threadModes']='on'
         with self.assertRaisesRegex(ValueError,'wrong plane'):
             tail.report(data)
+
+    def test_route_comparison_keeps_the_inline_scan_fixed(self):
+        data=recorded('route-pair-1920x1080-5f7eea4a815b')
+        out=tail.report(data)
+        self.assertEqual(out['toggle'],'routes')
+        for pattern,arms in out['orders'].items():
+            self.assertEqual(arms['A']['workload']['routeHits']['p95'],0)
+            self.assertGreater(arms['B']['workload']['routeHits']['median'],0)
+            for arm in 'AB':
+                self.assertGreater(arms[arm]['workload']['inlineHits']['median'],0)
+                self.assertEqual(arms[arm]['p99Ms'],data['summary']['orders'][pattern][arm]['p99Ms'])
+        data['planeModes']=data['routeModes']
+        with self.assertRaisesRegex(ValueError,'wrong route'):
+            tail.report(data)

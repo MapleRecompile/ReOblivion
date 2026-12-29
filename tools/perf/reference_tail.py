@@ -31,7 +31,7 @@ def arm(rows, raw):
         if 0<excess<2*pause and row['waitUs']!=row['yieldUs']:
             row['majority']='wait' if row['waitUs']>row['yieldUs'] else 'yield'
     stats={}
-    for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits','planeHits'):
+    for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits','planeHits','routeHits'):
         values=[r[field] for r in rows if field in r]
         if values:
             limit=rank(values,95)
@@ -111,6 +111,8 @@ def paired(samples, orders):
                 event['threadHits']=after['threadPairs'][i]
             if 'planes' in after:
                 event['planeHits']=after['planes'][i]
+            if 'routes' in after:
+                event['routeHits']=after['routes'][i]
             arms[pattern[i%8]].append(event)
             events.append(event)
         out[pattern]={key:arm(group,orders[pattern][key]) for key,group in arms.items()}
@@ -131,13 +133,16 @@ def report(data):
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
     toggle='math'
-    if 'planeModes' in data:
+    if 'planeModes' in data or 'routeModes' in data:
         from tools.perf import plane_soak
-        require(data['planeModes']=={'A':'off','B':'on'} and 'threadModes' not in data and
+        route='routeModes' in data
+        key='route' if route else 'plane'
+        require(data[key+'Modes']=={'A':'off','B':'on'} and 'threadModes' not in data and
+                not (route and 'planeModes' in data) and
                 all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes')),
-                'wrong plane modes')
-        toggle='planes'
-        orders=plane_soak.verify(samples)['orders']
+                f'wrong {key} modes')
+        toggle=key+'s'
+        orders=plane_soak.verify(samples,route=route)['orders']
     elif 'threadModes' in data:
         require(data['threadModes']=={'A':'off','B':'on'} and
                 all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes')),
