@@ -160,3 +160,20 @@ class EngineCombination(unittest.TestCase):
         slowest = max((row, locks) for window in rows[1:]
                       for row, locks in zip(window['frameRows'], window['locks'], strict=True))
         self.assertEqual(slowest, ([246400, 371, 0, 300], 259658))
+
+    def check_stream(self, name, digest, blocks, upgrade, cold):
+        from tools.perf.lean_engine import LEAN_COLD
+        record = json.loads((REPORT / f'{name}-stream-local.json').read_bytes())
+        old, new, load = record['previous'], record['anchored'], record['load']
+        self.assertEqual((old['sha'], new['sha']), (LEAN_COLD, digest))
+        self.assertEqual((new['reusable'], new['blocks']), blocks)
+        self.assertEqual(new['upgrade'], upgrade)
+        self.assertEqual(new['cold'], cold)
+        self.assertEqual(load['upgrade']['changed']['requested'], upgrade)
+        self.assertEqual(load['cold']['requested'], cold)
+        self.assertEqual(load['warm']['requested'], new['metadata'])
+        self.assertLessEqual(load['cold']['largest'], 131072)
+
+    def test_player_upgrade(self):
+        from tools.perf import combined
+        self.check_stream('combined', combined.LEAN_COMBINED, (7, 115), 13275754, 16249250)
