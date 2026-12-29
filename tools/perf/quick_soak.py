@@ -165,7 +165,28 @@ def checked_wasm(build,paired,base=ROOT/'build/post'):
     return wasm,sha
 
 
-def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=False,alternate=False):
+def audio_routes(routes):
+    """Use the player's bounded three-page reader and persistent cache on a fresh origin."""
+    exterior.pace_routes(routes, 'balanced-audio')
+    exterior.io_routes(routes, True, 3)
+    config = json.loads(routes['/profile'][1]())
+    config.update(cachedReads=True, persistent=True)
+    routes['/profile'] = 'application/json', lambda: json.dumps(config).encode()
+    name = '/web/play-page-cache.mjs'
+    routes[name] = 'text/javascript', (ROOT/name[1:]).read_bytes
+    # Snapshot only the counters already returned with a page. Don't drain
+    # disk writes or synchronously query the network worker on a frame.
+    name = '/tests/host/exterior_soak.mjs'
+    mime, read = routes[name]
+    code = read().decode()
+    marker = 'received:source.stats().received'
+    require(code.count(marker) == 1, 'missing receipt hook')
+    raw = code.replace(marker, marker+',pageIO:source.stats()').encode()
+    routes[name] = mime, lambda: raw
+
+
+def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=False,alternate=False,
+          *,audio_window=False):
     require(not alternate or seconds in (60,120),'use 60 or 120 seconds to alternate orders')
     require(seconds in (30,60,90,120),'invalid outdoor duration')
     paired |= reverse or alternate
@@ -196,13 +217,17 @@ def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=F
         seed(routes,seconds,batch,paired,reverse)
         if alternate:
             switch_order(routes)
+        if audio_window:
+            audio_routes(routes)
         raw,_=exterior.check_browser(wasm,chrome,routes=routes,expected=None,timeout=600+seconds,
             autoplay=True,progress=progress,max_result_bytes=2500000,on_launch=launched)
     data=json.loads(raw)
     require('error' not in data,raw[:1700])
     require(sha==digest(wasm),'build changed during capture')
     data['resolution']=resolution
-    exterior.check_resident(data,False)
+    if audio_window:
+        exterior.check_balanced_worker(data,'balanced-audio',persistent=True)
+    exterior.check_resident(data,audio_window)
     exterior.check_soak(data,rss,seconds,pixels)
     samples=data['soak']
     if batch:
