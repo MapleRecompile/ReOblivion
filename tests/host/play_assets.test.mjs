@@ -161,3 +161,27 @@ for (const failure of [false,true]) test('serial tail settles while evicted, fai
   assert.deepEqual(src.stats(),{received:131072,hits:failure?0:1,pages:1});
   assert.deepEqual([...src.readCachedAt(path,65536,1)],[1]);
 });
+
+for (const windowPages of [1,3]) test('warm sound reads settle without extra page turns, window '+windowPages,async()=>{
+  const path='Data/Oblivion - Sounds.bsa',page=65536,reads=[];
+  const source=assets([{path,bytes:3*page}],null,3,undefined,{
+    windowPages,stats:()=>({}),
+    async readPage(url,n) {
+      const i=Number(url.split('/').at(-1));
+      reads.push(i);
+      return new Uint8Array(n).fill(i);
+    }
+  });
+  const expected=await source.readAt(path,1,2*page);
+  let warm;
+  const read=source.readAt(path,1,2*page).then(data=>{warm=data;});
+  assert.equal(warm,undefined);
+  await Promise.resolve();
+  assert.deepEqual(warm,expected);
+  await read;
+  warm.fill(99);
+  assert.deepEqual(await source.readAt(path,1,2*page),expected);
+  assert.deepEqual(reads,[0,1,2]);
+  assert.equal(source.stats().hits,6);
+  assert.equal(source.receivedBytes(),3*page);
+});

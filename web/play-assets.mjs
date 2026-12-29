@@ -22,7 +22,9 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
     pageObserver?.(files[id].path,bytes);
     return data;
   }
-  async function page(id,index,resident) {
+  // Preserve resolved bytes or the original in-flight promise. Wrapping
+  // either in another async function adds work for every page and join.
+  function page(id,index,resident) {
     const key=id+'/'+index;
     if (cache.has(key)) {
       hits++;
@@ -126,10 +128,11 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
         for (let i=0;i<count;i++) pages[i]=page(id,index+i,pages[i]);
         batches++;
         if (misses-before>1) overlapped++;
-        pages=await Promise.all(pages);
+        if (!pages.every(data=>data instanceof Uint8Array)) pages=await Promise.all(pages);
       }
       for (let i=0;i<count;i++) {
-        const data=overlap?pages[i]:await page(id,index+i,pages?.[i]);
+        let data=overlap?pages[i]:page(id,index+i,pages?.[i]);
+        if (!overlap && !(data instanceof Uint8Array)) data=await data;
         const start=(offset+done)%65536,n=Math.min(size-done,data.length-start);
         if (n<=0) throw Error('invalid asset range');
         out.set(data.subarray(start,start+n),done);
