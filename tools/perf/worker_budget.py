@@ -11,6 +11,25 @@ from tools.perf.long_frames import LIMIT
 from tools.perf.worker_soak import totals
 
 
+BASE=['frame','elapsed','trace','cpu','wait','park','draws','pages']
+ENGINE=['gc','wasm','jit','engineUnion']
+
+
+def engine_budget(rows):
+    """Engine spans are wall time and can overlap both waits and CPU."""
+    for r in rows:
+        components=[r[k] for k in ENGINE[:-1]]
+        require(max(components)<=r['engineUnion']<=min(sum(components),r['trace']),
+                'inconsistent engine union')
+    result={}
+    for name in ENGINE:
+        values=sorted(r[name] for r in rows)
+        result[name]=dict(frames=sum(t>0 for t in values),meanMs=mean(values)/1000,
+                          p99Ms=values[ceil(.99*len(values))-1]/1000,maxMs=values[-1]/1000,
+                          over1=sum(t>1000 for t in values),over8=sum(t>8000 for t in values))
+    return result
+
+
 def describe(rows):
     if not rows:
         return None
@@ -19,7 +38,7 @@ def describe(rows):
     trace=sum(r['trace'] for r in rows)
     # Do not subtract waits from CPU. Both explicit waits and scheduler
     # stalls may already contribute to the difference between clocks.
-    return dict(frames=n,wallMs=trace/n/1000,cpuMs=mean(cpu)/1000,
+    result=dict(frames=n,wallMs=trace/n/1000,cpuMs=mean(cpu)/1000,
                 cpuMedianMs=median(cpu)/1000,cpuP95Ms=cpu[ceil(.95*n)-1]/1000,
                 cpuOver60=sum(t*60>1000000 for t in cpu),
                 wallOver50=sum(r['elapsed']>LIMIT for r in rows),
@@ -30,11 +49,14 @@ def describe(rows):
                 gapMs=(trace-sum(cpu))/n/1000,
                 waitAndParkMs=mean(r['wait']+r['park'] for r in rows)/1000,
                 draws=mean(r['draws'] for r in rows),pages=sum(r['pages'] for r in rows))
+    if 'engineUnion' in rows[0]:
+        result['engine']=engine_budget(rows)
+    return result
 
 
 def budget(report):
     fields=report['fields']
-    require(report['timeUnit']=='us' and fields==['frame','elapsed','trace','cpu','wait','park','draws','pages']
+    require(report['timeUnit']=='us' and fields in (BASE,BASE+ENGINE)
             and report['windows'],'expected Worker timing report in microseconds')
     all_rows=[]
     slow=[]
