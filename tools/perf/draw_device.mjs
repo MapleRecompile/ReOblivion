@@ -11,6 +11,7 @@ const trace=JSON.parse(await readFile(new URL('../../tests/perf/fixtures/program
 const slots=Math.max(...trace.samplers);
 const samples=trace.runs.reduce((n,[id,count])=>n+trace.samplers[id]*count,0);
 const updates=process.argv.includes('--updates');
+const split=process.argv.includes('--split');
 const counts={};
 if (updates) {
   const path='../../reports/tes4-1.0.228-cb6aa2fb/walk-steady.json';
@@ -43,11 +44,14 @@ async function prepare(path,mode) {
     assert.equal(com.provider.call(slot.name,[receiver,...args],1),0,slot.name);
   }
   let serial=0,samplers=[],draws,images,sum;
+  const inputs=split?[{usage:0,usageIndex:0},{usage:5,usageIndex:0}]:undefined;
   device.attach({resize:()=>0,clear:()=>0,present:()=>0,lost:()=>false,close(){},
     createTexture:()=>({texture:{id:++serial},upload(){},destroy(){}}),
     createBuffer:()=>({upload(){},destroy(){}}),
-    shaders:{prepare:()=>({result:{reflection:{samplers}}})},
+    shaders:{prepare:()=>({result:{reflection:split?{samplers,inputs}:{samplers}}})},
     drawProgrammable(packet) {
+      if (split && (packet.streams?.length!==2 || packet.streams[0].slot!==2 ||
+          packet.streams[1].slot!==6)) throw Error('unexpected vertex streams');
       draws++;
       images+=packet.images.length;
       for (const {image} of packet.images) if (image)
@@ -59,11 +63,18 @@ async function prepare(path,mode) {
   setup(root,16,0,1,hwnd,0x54,p,out);
   const dev=get(out);
   const command=(index,...args)=>setup(dev,index,...args);
-  guest.set([0,0,0,0,2,0,0,0,0,0,12,0,1,0,5,0,255,0,0,0,17,0,0,0],p);
+  // Replay the same position/UV semantics using two out-of-order slots.
+  // The outdoor trace supplies sampler ordering only, not vertex layouts.
+  guest.set(split?[6,0,0,0,2,0,0,0,2,0,0,0,1,0,5,0,255,0,0,0,17,0,0,0]:
+    [0,0,0,0,2,0,0,0,0,0,12,0,1,0,5,0,255,0,0,0,17,0,0,0],p);
   command(86,p,out);
   command(87,get(out));
   command(26,80,520,0,0,out,0);
-  command(100,0,get(out),0,20);
+  if (split) {
+    command(100,2,get(out),0,8);
+    command(26,80,520,0,0,out,0);
+    command(100,6,get(out),0,12);
+  } else command(100,0,get(out),0,20);
   command(27,12,0,101,1,out,0);
   command(104,get(out));
   const count=mode==='single'?1:7,cube=mode==='cube',textures=[];
@@ -185,4 +196,4 @@ for (const {mode,pairs} of fixtures) {
     ratio:median(pairs.map(([a,b])=>b[key]/a[key]))
   }]));
 }
-console.log(JSON.stringify({rounds,draws:trace.draws,samples,counts,timings}));
+console.log(JSON.stringify({rounds,draws:trace.draws,samples,counts,split,timings}));

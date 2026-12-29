@@ -21,13 +21,26 @@ export function normalMatrix(m) {
 // Only bind streams actually consumed by the vertex shader. D3D declarations
 // can describe additional semantics for other programs using the same mesh.
 function vertexBindings(program,buffers) {
-  const slots=new Set();
-  for (const {usage,usageIndex} of program.vs.result.reflection.inputs) {
-    const matches=program.elements.filter(e=>e[4]===usage && e[5]===usageIndex);
-    if (matches.length!==1) return;
-    slots.add(matches[0][0]);
+  // The declaration and buffer providers both accept slots 0 through 7.
+  // Resolve current semantics every time, then fetch unique slots in order.
+  const {elements}=program,inputs=program.vs.result.reflection.inputs;
+  let mask=0;
+  for (let i=0;i<inputs.length;i++) {
+    const {usage,usageIndex}=inputs[i];
+    let slot=-1;
+    for (let j=0;j<elements.length;j++) {
+      const e=elements[j];
+      if (e[4]!==usage || e[5]!==usageIndex) continue;
+      if (slot!==-1 || !Number.isInteger(e[0]) || e[0]<0 || e[0]>7) return;
+      slot=e[0];
+    }
+    if (slot===-1) return;
+    mask|=1<<slot;
   }
-  return [...slots].sort((a,b)=>a-b).map(slot=>({slot,binding:buffers.binding(slot)}));
+  const bindings=[];
+  for (let slot=0;mask;slot++,mask>>>=1)
+    if (mask&1) bindings.push({slot,binding:buffers.binding(slot)});
+  return bindings;
 }
 
 export function indexedDraw(target,buffers,textures,state,fvf,depth,color,args,program,declarations) {
