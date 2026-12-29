@@ -54,3 +54,30 @@ class ZeroStosRecords(unittest.TestCase):
             self.assertEqual(event['profile'],'balanced')
             self.assertEqual(event['flight'],0)
             self.assertLessEqual(event['largest'],131072)
+
+    def test_original_quality_with_real_audio_and_all_frames(self):
+        from tools import accept_exterior as exterior
+        from tools.perf import ini_soak,lock_soak,lock_cache,opt_soak
+        earlier=None
+        for tag,digest in [('cold-spike',COLD),('zero-stos',ZERO_STOS)]:
+            d=json.loads((REPORT/f'{tag}-120s-1920x1080-{digest[:12]}-local.json').read_bytes())
+            game=d['reload']
+            self.assertEqual(game['wasmSha256'],digest)
+            self.assertEqual(d['sidecarSha256'],lock_cache.DIGEST)
+            rows=game['soak']
+            common=[d['gate'],d['preparedWith'],game['browser'],game['cell'],game['stage'],
+                    game['digests'],game['resolution'],[r['yaw'] for r in rows]]
+            if earlier is not None:
+                self.assertEqual(earlier,common)
+            earlier=common
+            exterior.check_audio(game,restart=True)
+            exterior.check_batches(rows)
+            exterior.frame_io_summary(rows)
+            self.assertEqual(d['soakSeconds'],120)
+            self.assertEqual(d['ini']['windows'],ini_soak.workload(rows,seconds=120))
+            self.assertEqual(lock_soak.verify(rows,timing=True,seconds=120)['locks'],d['summary']['locks'])
+            metrics=opt_soak.verify(d,'control')
+            self.assertEqual(metrics['all'],d['summary']['frames']['all'])
+            self.assertEqual(metrics['all']['intervals'],rows[-1]['frame'])
+            self.assertEqual(metrics['all']['longestMs'],
+                             max(r[0] for w in rows[1:] for r in w['frameRows'])/1000)
