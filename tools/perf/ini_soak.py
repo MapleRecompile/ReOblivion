@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from tools.analyze.pe import require
 from tools.perf import reference_soak
-from tools.perf.scalar_soak import SOAK
+from tools.perf.scalar_soak import SAVE,SOAK
 
 PROFILE='/web/vfs/profile.mjs'
 WORKER='/tests/host/exterior_worker.mjs'
@@ -26,7 +26,7 @@ def settings(preset):
             for tag,(section,key,value) in SETTINGS.items()}
 
 
-def install(routes,preset,*,merge_passes=False):
+def install(routes,preset,*,merge_passes=False,async_music=False):
     """Only the disposable worker receives this module. Keep template copy and writes intact."""
     config=json.dumps(settings(preset))
     def edit(path,changes):
@@ -75,6 +75,9 @@ export function profileServices('''),
         ('if (value===undefined) return {eax:c};','if (value===undefined) return finish(c,c);'),
         ('return {eax:Number(value)>>>0};','return finish(Number(value)>>>0,Number(value)>>>0);')])
     edit(SOAK,[('gpu:memory(),','gpu:memory(),programTotals:target.programStats(),')])
+    if async_music:
+        marker='if (config.gate) action.soundProfile.music='
+        edit(SAVE,[(marker,'if (config.gate) action.soundProfile.asyncMusicStart=true;\n    '+marker)])
     if merge_passes:
         edit(WORKER,[('display(device,canvas,{batch:true})',
                       'display(device,canvas,{batch:true,mergePasses:true})')])
@@ -118,18 +121,23 @@ def workload(samples):
     return result
 
 
-def run(image,chrome,key,build,digest,*,preset,merge_passes=False):
+def run(image,chrome,key,build,digest,*,preset,merge_passes=False,async_music=False):
     require(preset in PRESETS,'unknown graphics preset')
     original=reference_soak.standalone
 
     def start(routes,host,**options):
         original(routes,host,**options)
-        install(routes,preset,merge_passes=merge_passes)
+        install(routes,preset,merge_passes=merge_passes,async_music=async_music)
 
     with patch.object(reference_soak,'standalone',start):
         result=reference_soak.run(image,chrome,key,build,digest,inline=True,timing=True)
     result['ini']=report(preset,result['reload'].pop('iniSettings',None))
     result['ini']['windows']=workload(result['reload']['soak'])
+    if async_music:
+        music=result['reload']['music']
+        require(0<music.get('asyncStarts',0)<=music['opened'] and music['maxStartReadMs']>=0,
+                'missing async startup evidence')
+        result['asyncMusicStart']=True
     if merge_passes:
         result['mergeModes']='on'
     return result
@@ -142,12 +150,13 @@ def main():
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--preset',choices=PRESETS,required=True)
+    cli.add_argument('--async-music',action='store_true',help='allow verified base music to start asynchronously')
     cli.add_argument('--merge-passes',action='store_true',help='share the WebGPU encoder from startup')
     cli.add_argument('--output',type=Path,required=True)
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
-             preset=args.preset,merge_passes=args.merge_passes)
+             preset=args.preset,merge_passes=args.merge_passes,async_music=args.async_music)
     with args.output.open('x') as file:
         file.write(json.dumps(data,separators=(',',':'))+'\n')
     print(data['ini'])

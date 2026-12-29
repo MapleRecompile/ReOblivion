@@ -59,7 +59,7 @@ console.log(JSON.stringify({iniSettings,lod,short,after}));
 
 
 def routes():
-    paths=(trial.PROFILE,trial.WORKER,trial.SOAK,'/web/host/d3d9.mjs')
+    paths=(trial.PROFILE,trial.WORKER,trial.SOAK,trial.SAVE,'/web/host/d3d9.mjs')
     modules={p:('text/javascript',(ROOT/p[1:]).read_bytes) for p in paths}
     modules['/profile']=('application/json',lambda:b'{}')
     hd_exterior.instrument(modules,'1920x1080')
@@ -123,6 +123,15 @@ class IniSoak(unittest.TestCase):
             self.assertEqual(worker.count(b'mergePasses:true'),int(merge))
             self.assertNotIn(b'setMergePasses(',worker)
             self.assertTrue(all(s['override'] is None for s in trial.settings('control').values()))
+
+    def test_async_first_read_does_not_change_display_options(self):
+        for enabled in (False,True):
+            modules=routes()
+            trial.install(modules,'control',async_music=enabled)
+            code=modules[trial.SAVE][1]()
+            self.assertEqual(code.count(b'action.soundProfile.asyncMusicStart=true'),int(enabled))
+            self.assertNotIn(b'mergePasses:true',modules[trial.WORKER][1]())
+            subprocess.run(['node','--input-type=module','--check'],input=code,check=True)
 
     def test_excludes_programs_drawn_before_warmup(self):
         rows=self.samples()
