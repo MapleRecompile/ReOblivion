@@ -11,7 +11,8 @@ from tools.perf import constant_soak,quick_soak,reference_batch,scalar_sidecar_s
 from tools.perf.play_compact import continuous_runtime
 
 
-def install(routes,host,*,states=False,inline=False):
+def install(routes,host,*,states=False,inline=False,threads=False):
+    inline=inline or threads
     paired.instrument(routes,host,60,False,True)
 
     def edit(path,changes):
@@ -31,6 +32,8 @@ def install(routes,host,*,states=False,inline=False):
         counters.append(('state','states','stateHits'))
     if inline:
         counters.append(('inlineMath','inlined','inlineHits'))
+    if threads:
+        counters.append(('threadPair','threadPairs','threadHits'))
     switch=f'rt.{counters[-1][0]}Batch(trial.enabled());'
     setup=''.join(f'rt.{key}Batch(true);\n  ' for key,_,_ in counters[:-1])+switch
     per_frame=stats=capture=''
@@ -55,7 +58,8 @@ def install(routes,host,*,states=False,inline=False):
         ('      swapped=false;', '      if (swapped) '+switch+'\n      swapped=false;')])
 
 
-def verify(samples,*,states=False,inline=False):
+def verify(samples,*,states=False,inline=False,threads=False):
+    inline=inline or threads
     orders=quick_soak.order_summaries(samples,False)
     coverage={}
     for prev,cur in zip(samples,samples[1:]):
@@ -86,6 +90,18 @@ def verify(samples,*,states=False,inline=False):
             require(all(any(counts[i] for i in range(32,len(rows)//8*8) if pattern[i%8]==arm)
                         for arm in 'AB'),'states inactive in inline comparison')
             values=hits
+        if threads:
+            queries=cur['threadPairs']
+            # A pair consumes a lock (JS) and a thread-id query (already
+            # included in sideCalls). Count the lock, not the query, again.
+            require(len(queries)==len(rows) and all(type(q) is int and 0<=2*q<=r[1]-2*p-s-h
+                    for q,p,s,h,r in zip(queries,cur['scanned'],counts,hits,rows)) and
+                    sum(queries)==cur['threadHits']-prev['threadHits'] and
+                    2*sum(cur['scanned'])+sum(queries)<=side and
+                    side+constants+math+sum(counts)+sum(queries)<=steps,'unexpected thread pair counts')
+            require(all(any(hits[i] for i in range(32,len(rows)//8*8) if pattern[i%8]==arm)
+                        for arm in 'AB'),'inline math inactive in thread comparison')
+            values=queries
         require(all(x==0 for i,x in enumerate(values) if pattern[i%8]=='A'),'hit in disabled frame')
         active=[v for i,v in enumerate(values) if 32<=i<len(rows)//8*8 and pattern[i%8]=='B']
         require(len(active)==orders[pattern]['B']['n'] and active,'misaligned scan window')
@@ -96,10 +112,11 @@ def verify(samples,*,states=False,inline=False):
         else:
             item.update(pairs=sum(active),pairsPerFrame=sum(active)/len(active))
         coverage[pattern]=item
-    return {'orders':orders,('inline' if inline else 'states' if states else 'scan'):coverage}
+    return {'orders':orders,('threads' if threads else 'inline' if inline else 'states' if states else 'scan'):coverage}
 
 
-def standalone(routes,host,*,states=False,inline=False):
+def standalone(routes,host,*,states=False,inline=False,threads=False):
+    inline=inline or threads
     setup='    mathBatch(true);\n    scanBatch(true);'
     states=states or inline
     if states:
@@ -108,6 +125,9 @@ def standalone(routes,host,*,states=False,inline=False):
     if inline:
         setup+='\n    inlineMathBatch(true);'
         stats+='inlineHits:rt.inlineMathCount(),'
+    if threads:
+        setup+='\n    threadPairBatch(true);'
+        stats+='threadHits:rt.threadPairCount(),'
     constant_soak.install(routes,host,math=True,timing=True)
     for path,marker,new in [
         ('/web/host/runtime.mjs','    mathBatch(true);',setup),
@@ -119,9 +139,14 @@ def standalone(routes,host,*,states=False,inline=False):
         routes[path]=(mime,lambda data=code.replace(marker,new).encode():data)
 
 
-def run(image,chrome,key,build,digest,*,timing=False,states=False,inline=False):
+def run(image,chrome,key,build,digest,*,timing=False,states=False,inline=False,threads=False):
+    inline=inline or threads
     module=reference_batch
-    if inline:
+    if threads:
+        from tools.perf import thread_pair
+        module=thread_pair
+        states=True
+    elif inline:
         from tools.perf import inline_math
         module=inline_math
         states=True
@@ -134,8 +159,8 @@ def run(image,chrome,key,build,digest,*,timing=False,states=False,inline=False):
         module.prepare(host)
         def start(routes,*_):
             if timing:
-                return standalone(routes,host,states=True,inline=inline) if states else standalone(routes,host)
-            install(routes,host,states=states,inline=inline)
+                return standalone(routes,host,states=True,inline=inline,threads=threads) if states else standalone(routes,host)
+            install(routes,host,states=states,inline=inline,threads=threads)
         checked=quick_soak.checked_wasm
         late=json.loads((build/'objects.json').read_bytes()).get('latePrefix',False)
         def validate(path,paired):
@@ -152,12 +177,18 @@ def run(image,chrome,key,build,digest,*,timing=False,states=False,inline=False):
             setters=after['stateHits']-before['stateHits'] if states else 0
             if inline:
                 require(0<after['inlineHits']-before['inlineHits']<=math,'bad inline progress')
+            if threads:
+                queries=after['threadHits']-before['threadHits']
+                require(queries>0 and 2*(calls+queries)+constants+math+setters<=
+                        after['pollTurns']-before['pollTurns'],'bad thread pair progress')
             require(min(calls,constants,math)>0 and (not states or setters>0) and
                     2*calls+constants+math+setters<=after['pollTurns']-before['pollTurns'],'bad scan progress')
     else:
-        data['summary'].update(verify(samples,states=states,inline=inline))
+        data['summary'].update(verify(samples,states=states,inline=inline,threads=threads))
+    if threads:
+        data['threadModes']='on' if timing else {'A':'off','B':'on'}
     if inline:
-        data['inlineModes']='on' if timing else {'A':'off','B':'on'}
+        data['inlineModes']='on' if timing or threads else {'A':'off','B':'on'}
     if states:
         data['stateModes']='on' if timing or inline else {'A':'off','B':'on'}
     data.update(sidecarSha256=module.DIGEST,continuousBatch=True,mathBatch=True,
@@ -175,14 +206,15 @@ def main():
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--states',action='store_true',help='test D3D state batching with scan always on')
     cli.add_argument('--inline-math',action='store_true',help='test six in-Wasm transforms with states always on')
+    cli.add_argument('--thread-pairs',action='store_true',help='test lock/query pairs with inline math always on')
     cli.add_argument('--timing',action='store_true',help='enable the helper for the whole run')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
-             timing=args.timing,states=args.states,inline=args.inline_math)
+             timing=args.timing,states=args.states,inline=args.inline_math,threads=args.thread_pairs)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
-    print(data['summary'] if args.timing else data['summary']['inline' if args.inline_math else 'states' if args.states else 'scan'])
+    print(data['summary'] if args.timing else data['summary']['threads' if args.thread_pairs else 'inline' if args.inline_math else 'states' if args.states else 'scan'])
 
 
 if __name__=='__main__':
