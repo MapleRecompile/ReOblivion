@@ -45,10 +45,15 @@ test('report the first mismatch in every differing guest page',()=>{
 test('reject changed stack provenance or REP boundaries before loading Wasm',()=>{
   const path=fileURLToPath(new URL('../../tools/perf/driver_entries.mjs',import.meta.url));
   const pins=JSON.parse(readFileSync(new URL('../../tools/perf/dispatch_builds.json',import.meta.url)));
+  const usage=/expected \[--route \| --fixed \| --stores\] followed by \[baseline\] candidate/;
   for(const [baseline,pattern,args=[]] of [['unverified',/stack-single arena inventory/],
                                           [pins['stack-single'],/changed arena inventory/],
                                           [pins['stack-single'],/changed arena inventory/,['--route']],
-                                          [pins['stack-single'],/expected \[--route\]/,['--route','--route']]]) {
+                                          [pins['stack-single'],/changed arena inventory/,['--fixed']],
+                                          [pins['stack-single'],/changed arena inventory/,['--stores']],
+                                          [pins['stack-single'],usage,['--route','--route']],
+                                          [pins['stack-single'],usage,['--fixed','--route']],
+                                          [pins['stack-single'],usage,['--stores','--fixed']]]) {
     const input=JSON.stringify({baseline,added:[0x72f872],excluded:[],existing:[]});
     const result=spawnSync(process.execPath,[path,...args,'missing-build'],{input,encoding:'utf8'});
     assert.equal(result.status,1);
