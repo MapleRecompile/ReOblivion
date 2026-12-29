@@ -31,6 +31,12 @@ def install(routes,host,mode):
             select='rt.routeSelect(+trial.enabled());'
             stats='()=>({hits:rt.routeCount(),misses:0})'
         routes[path]=(kind,lambda:body.encode())
+    elif mode=='sampler':
+        from tools.perf import sampler_pair
+        sampler_pair.install(routes)
+        code="import {selectSamplerTrial,samplerStats} from '/web/gpu/programmable.mjs';\n"+code
+        select='selectSamplerTrial(trial.enabled());'
+        stats='samplerStats'
     else:
         require(mode=='draw','unknown experiment')
         delta=Path(__file__).with_name('draw_validation.patch').read_bytes()
@@ -61,7 +67,7 @@ def install(routes,host,mode):
 
 
 def verify(samples,mode):
-    require(mode in ('priority','draw','list'),'unknown experiment')
+    require(mode in ('priority','draw','list','sampler'),'unknown experiment')
     # In contrast with the lock A/B trial, every frame here must use locks.
     lock_soak.verify(samples,timing=True)
     orders=quick_soak.order_summaries(samples,False)
@@ -76,11 +82,14 @@ def verify(samples,mode):
             hits,misses=probe[:2]
             enabled=key[i%8]=='B'
             require(all(type(v) is int and v>=0 for v in (hits,misses)) and
-                    ((enabled or hits+misses==0) if mode=='list' else (hits+misses>0)==enabled),
+                    ((enabled or hits+misses==0) if mode in ('list','sampler') else (hits+misses>0)==enabled),
                     'probe in wrong arm')
             if mode=='draw':
                 require(type(probe[2]) is int and hits+misses>=probe[2]==draws*enabled,
                         f'wrong number of draws {key} {i} {probe} for {draws}')
+            elif mode=='sampler':
+                require(type(probe[2]) is int and probe[2]==draws*enabled,
+                        f'wrong sampler draw count {key} {i} {probe} for {draws}')
             elif mode=='list':
                 # Guest nodes can outnumber host polls. Even a frame with
                 # no lookup is legitimate. Verify a nonempty window below.
@@ -94,12 +103,14 @@ def verify(samples,mode):
                 frames+=1
                 total+=hits
                 miss+=misses
-                if mode in ('draw','list'):
+                if mode in ('draw','list','sampler'):
                     completed+=probe[2]
         require(frames==orders[key]['B']['n'] and total,'inactive trial')
         coverage[key]=dict(frames=frames,hits=total,misses=miss)
         if mode=='list':
             coverage[key].update(nodes=completed,nodesPerGroup=completed/total)
+        if mode=='sampler':
+            coverage[key].update(completed=completed,slots=total+miss,slotHitRatio=total/(total+miss))
         if mode=='draw':
             coverage[key].update(completed=completed,extraAttempts=total+miss-completed)
     return dict(orders=orders,probeCoverage=coverage)
@@ -123,7 +134,7 @@ if __name__=='__main__':
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--from-wasm',required=True)
     cli.add_argument('--sha256',required=True)
-    cli.add_argument('--mode',choices=('priority','draw','list'),required=True)
+    cli.add_argument('--mode',choices=('priority','draw','list','sampler'),required=True)
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,args.mode)

@@ -21,10 +21,12 @@ def fixture(mode):
 
 class LockedPair(unittest.TestCase):
     def test_probe_hooks_keep_all_existing_modes(self):
-        for mode in ('draw','priority','list'):
+        for mode in ('draw','priority','list','sampler'):
             files=routes()
             path=pair.ini_soak.PROFILE
             files[path]=('text/javascript',(ROOT/path[1:]).read_bytes)
+            gpu='/web/gpu/programmable.mjs'
+            files[gpu]=('text/javascript',(ROOT/gpu[1:]).read_bytes)
             with TemporaryDirectory() as tmp:
                 prepare(Path(tmp))
                 for name in ('d3d_draw','d3d_state'):
@@ -36,7 +38,13 @@ class LockedPair(unittest.TestCase):
                 subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
                 for marker in ('rt.lockBatch(true);','rt.inlineMathBatch(true);','probes.splice(0)'):
                     self.assertEqual(code.count(marker),1)
-                method={'draw':'cacheDrawState(','priority':'rt.routeSelect(','list':'rt.listSelect('}[mode]
+                method={'draw':'cacheDrawState(','priority':'rt.routeSelect(','list':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
+                if mode=='sampler':
+                    body=files[gpu][1]().decode()
+                    subprocess.run(['node','--check','--input-type=module'],input=body,text=True,check=True)
+                    self.assertIn('if (reuse) hits++; else misses++;',body)
+                    self.assertIn('let pos=2;',body)
+                    self.assertIn('let pos=2,index=0;',body)
                 self.assertEqual(code.count(method),2)
                 self.assertLess(code.index('probes.splice(0)'),code.index('if (swapped) '+method))
                 self.assertNotIn('rt.lockBatch(trial',code)
@@ -78,6 +86,18 @@ class LockedPair(unittest.TestCase):
         data[1]['probes'][32]=[1,0,2]
         with self.assertRaisesRegex(ValueError,'wrong arm'):
             pair.verify(data,'list')
+
+    def test_sampler_slots_are_independent_of_draw_counts(self):
+        data=fixture('draw')
+        data[1]['probes'][33]=[0,0,2]
+        data[1]['probes'][34]=[4,2,2]
+        coverage=pair.verify(data,'sampler')['probeCoverage']['ABBABAAB']
+        self.assertEqual(coverage,dict(frames=4,hits=6,misses=4,completed=8,slots=10,slotHitRatio=.6))
+        for index,probe in [(32,[1,0,0]),(32,[0,0,1]),(33,[1,1,1]),(33,[1,1,2.0])]:
+            data=fixture('draw')
+            data[1]['probes'][index]=probe
+            with self.assertRaises(ValueError):
+                pair.verify(data,'sampler')
 
     def test_upload_retries_do_not_inflate_completed_draws(self):
         data=fixture('draw')
