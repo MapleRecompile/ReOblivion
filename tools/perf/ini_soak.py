@@ -26,7 +26,7 @@ def settings(preset):
             for tag,(section,key,value) in SETTINGS.items()}
 
 
-def install(routes,preset):
+def install(routes,preset,*,merge_passes=False):
     """Only the disposable worker receives this module. Keep template copy and writes intact."""
     config=json.dumps(settings(preset))
     def edit(path,changes):
@@ -75,6 +75,9 @@ export function profileServices('''),
         ('if (value===undefined) return {eax:c};','if (value===undefined) return finish(c,c);'),
         ('return {eax:Number(value)>>>0};','return finish(Number(value)>>>0,Number(value)>>>0);')])
     edit(SOAK,[('gpu:memory(),','gpu:memory(),programTotals:target.programStats(),')])
+    if merge_passes:
+        edit(WORKER,[('display(device,canvas,{batch:true})',
+                      'display(device,canvas,{batch:true,mergePasses:true})')])
     edit(WORKER,[
         ("import {saveDir} from '../../web/vfs/profile.mjs';",
          "import {saveDir,iniSettings} from '../../web/vfs/profile.mjs';"),
@@ -115,18 +118,20 @@ def workload(samples):
     return result
 
 
-def run(image,chrome,key,build,digest,*,preset):
+def run(image,chrome,key,build,digest,*,preset,merge_passes=False):
     require(preset in PRESETS,'unknown graphics preset')
     original=reference_soak.standalone
 
     def start(routes,host,**options):
         original(routes,host,**options)
-        install(routes,preset)
+        install(routes,preset,merge_passes=merge_passes)
 
     with patch.object(reference_soak,'standalone',start):
         result=reference_soak.run(image,chrome,key,build,digest,inline=True,timing=True)
     result['ini']=report(preset,result['reload'].pop('iniSettings',None))
     result['ini']['windows']=workload(result['reload']['soak'])
+    if merge_passes:
+        result['mergeModes']='on'
     return result
 
 
@@ -137,11 +142,12 @@ def main():
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--preset',choices=PRESETS,required=True)
+    cli.add_argument('--merge-passes',action='store_true',help='share the WebGPU encoder from startup')
     cli.add_argument('--output',type=Path,required=True)
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
-             preset=args.preset)
+             preset=args.preset,merge_passes=args.merge_passes)
     with args.output.open('x') as file:
         file.write(json.dumps(data,separators=(',',':'))+'\n')
     print(data['ini'])

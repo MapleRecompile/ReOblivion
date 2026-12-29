@@ -115,6 +115,15 @@ class IniSoak(unittest.TestCase):
                      programTotals=dict(draws=150+i*300,submissions=100+i*100,
                                         uploads=50+i*60,uploadBytes=512+i*4096)) for i in range(3)]
 
+    def test_continuous_encoder_setting_is_independent_of_ini(self):
+        for merge in (True,False):
+            modules=routes()
+            trial.install(modules,'control',merge_passes=merge)
+            worker=modules[trial.WORKER][1]()
+            self.assertEqual(worker.count(b'mergePasses:true'),int(merge))
+            self.assertNotIn(b'setMergePasses(',worker)
+            self.assertTrue(all(s['override'] is None for s in trial.settings('control').values()))
+
     def test_excludes_programs_drawn_before_warmup(self):
         rows=self.samples()
         self.assertEqual(trial.workload(rows),[dict(frames=50,draws=300,submissions=100,
