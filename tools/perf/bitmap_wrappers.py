@@ -9,6 +9,9 @@ from tools.build_client import sha,snapshot
 from tools.perf import cold_spike
 from tools.perf.stack_trial import build_trial
 
+BITMAP='f8a55c0d7ca5062d56e0a34daee9243d751621da7f606607d0a0d72213c7a8ce'
+LEAN_BITMAP='1212b34e95f52d1735c205be1c9b003f3b7bad95fe962da85b5a4e3e1471a96a'
+BITMAP_DRIVER='71ba1ded953fb31fb6b6ed1b0e3e48a8b9308069bbdcb10f526fd346fa2f1851'
 DRIVER='fa4484b9cc5929e9eb396f628bc84af7d48352ec3f6232dd5031d2f9ef5cb595'
 REGIONS='e9ea634060e9ae430f9f8b1112952f7912cba3e1fc50633dfb1af34a8cf76774'
 WRAPPERS=((0x41d130,0x15),(0x41d410,0x12))
@@ -77,7 +80,7 @@ def transform(driver,control):
     return driver
 
 
-def rewrite(source,paired,*,control):
+def rewrite(source,paired,*,control=False):
     cold_spike.rewrite(source,paired)
     m=snapshot(source)
     path=source/'driver.cpp'
