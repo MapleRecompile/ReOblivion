@@ -272,8 +272,9 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, text=True, start_new_session=True) as proc:
         try:
             audio_url=False
+            suffix='-packed' if os.environ.get('REOBLIVION_PACKS') else ''
             for line in proc.stdout:
-                if line.rstrip().endswith(f'http://{address}:{port}/#balanced-audio-engine-io3'):
+                if line.rstrip().endswith(f'http://{address}:{port}/#balanced-audio-engine-io3{suffix}'):
                     audio_url=True
                 print(line.rstrip(), flush=True)
                 if line.rstrip() == f'http://{address}:{port}/':

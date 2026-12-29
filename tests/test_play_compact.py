@@ -12,11 +12,15 @@ class CompactPlayer(unittest.TestCase):
     def test_audio_budget_pairs_server_with_client(self):
         for budget,profile in [('balanced','balanced'),('balanced-audio','balanced-audio')]:
             with self.subTest(budget=budget),patch('sys.argv',['player','--budget',budget]), \
-                 patch.object(player,'player_env'),patch.object(player.subprocess,'run') as run, \
+                 patch.object(player,'player_env') as environment,patch.object(player.subprocess,'run') as run, \
                  patch('builtins.print') as output:
+                environment.return_value.__enter__.return_value = {}
                 player.main()
                 self.assertEqual(run.call_args.args[0],['node','tools/play.mjs','8937',budget])
-                self.assertIn(f'/#{profile}-engine-io3',output.call_args.args[0])
+                self.assertTrue(output.call_args.args[0].endswith(f'/#{profile}-engine-io3'))
+                environment.return_value.__enter__.return_value = {'REOBLIVION_PACKS':'build/packs-sound'}
+                player.main()
+                self.assertTrue(output.call_args.args[0].endswith(f'/#{profile}-engine-io3-packed'))
 
     def test_shutdown_cleans_only_a_private_build(self):
         with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \

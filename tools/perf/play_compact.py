@@ -363,7 +363,8 @@ def main():
                     bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
                     background_pathing=args.background_pathing,reduced_lighting=args.reduced_lighting) as env:
         profile='balanced-audio' if args.budget=='balanced-audio' else 'balanced'
-        print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#{profile}-engine-io3',flush=True)
+        suffix='-packed' if env.get('REOBLIVION_PACKS') else ''
+        print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#{profile}-engine-io3{suffix}',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 
 
