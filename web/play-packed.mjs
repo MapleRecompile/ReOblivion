@@ -11,10 +11,16 @@ export function packedPages(reader,version,{files,release},{
   if (!/^[0-9a-f]{64}$/.test(version) || !Array.isArray(files) || !files.length ||
       !release || !/^[0-9a-f]{64}$/.test(release.catalog)) throw Error('invalid packed profile');
   const prefix='/asset/'+version+'/';
-  let opening,source;
+  let cache,opening,source;
+  // The engine may fail or the worker may close before the first page.
+  // Start only local work and handle optional storage failure immediately.
+  function preparePageCache() {
+    return cache??=Promise.resolve().then(openCache).catch(()=>null);
+  }
   async function open() {
+    const [pageCache,decodeZstd]=await Promise.all([preparePageCache(),decoder()]);
     const data=await openAssets({base:'/packs',catalog:release.catalog,catalogBytes:release.catalogBytes,
-      session:reader.session,cacheBytes:8<<20,pageCache:await openCache(),decodeZstd:await decoder()});
+      session:reader.session,cacheBytes:8<<20,pageCache,decodeZstd});
     // The profile order is the page protocol's ID space. Catalog order
     // need not match. Validate the entire mount before serving the first ID.
     const entries=new Map(data.files.map(file=>[file.path,file]));
@@ -28,6 +34,7 @@ export function packedPages(reader,version,{files,release},{
     return source=data;
   }
   return {
+    preparePageCache,
     session:reader.session,
     stats:()=>({...reader.stats(),packed:source?.stats()??{}}),
     flushPages:async()=>{if (opening) await (await opening).flush();},

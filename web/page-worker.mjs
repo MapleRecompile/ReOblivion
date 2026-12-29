@@ -40,6 +40,7 @@ export function pageMessages(send,request=fetch,engineOptions) {
       // shares compiled code, while the game Worker owns the instance.
       if (id===0 && canCompile) {
         canCompile=false;
+        reader.preparePageCache?.();
         const {compilePlayerEngine}=await import('./play-engine.mjs');
         const progress=(received,total)=>send({id,received,total});
         const result=await compilePlayerEngine(reader,progress,engineOptions);
