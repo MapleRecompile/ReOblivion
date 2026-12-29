@@ -113,3 +113,65 @@ test('locked scene archive streams through Node and the browser decoder', {
     digest.update(await mount.readAt(path,pos,Math.min(bytes-pos,1048576)));
   assert.equal(digest.digest('hex'),sha256);
 });
+
+test('a stale eviction candidate cannot disable persistence of a whole sound pack',async t=>{
+  const f=await fixture(t),{path,bytes}=f.files[0];
+  const {storage,files}=storageFixture('reoblivion-pages-v1');
+  const dir=await (await storage.getDirectory()).getDirectoryHandle('reoblivion-pages-v1');
+  const stale=i=>i.toString(16).padStart(64,'0')+'.65536.1.2';
+  for (let i=0;i<5120;i++) files.set(stale(i),Uint8Array.of(0));
+  const cache=await openPageCache(storage,{outdoor:true});
+  // Another session already evicted the first entry after our scan.
+  files.delete(stale(0));
+  dir.removeEntry=async name=>{
+    if (!files.delete(name)) throw new DOMException('already removed','NotFoundError');
+  };
+  const cold=await reader(f,{pageCache:cache,cacheBytes:0});
+  assert.deepEqual(await cold.mount.readAt(path,0,bytes),new Uint8Array(f.raw));
+  await cold.mount.flush();
+  assert.equal(cache.stats().written,4);
+  assert.equal(cache.stats().dropped,0);
+  assert.equal(files.size,5120);
+  assert.equal(cache.stats().used,[...files.values()].reduce((n,v)=>n+v.length,0));
+  const warm=await reader(f,{pageCache:await openPageCache(storage,{outdoor:true})});
+  assert.deepEqual(await warm.mount.readAt(path,0,bytes),new Uint8Array(f.raw));
+  assert.deepEqual(warm.seen,[]);
+  const {disk}=warm.mount.stats();
+  assert.equal(disk.restoredBytes,f.release.assets.bytes);
+  assert.equal(disk.restoredPages,3);
+  assert.equal(disk.restoredIndexes,1);
+});
+
+test('a pending delta page owns its bytes independently of a merged range and reader',async()=>{
+  const {storage}=storageFixture('reoblivion-pages-v1');
+  const cache=await openPageCache(storage);
+  const page={hash:'b'.repeat(64),raw:65536,stored:100,codec:3};
+  const merged=Buffer.alloc(131072,27);
+  cache.write(page,merged.subarray(65536,65536+page.stored));
+  merged.fill(12);
+  const pending=await cache.read(page);
+  assert.equal(pending.buffer.byteLength,page.stored);
+  assert.equal(pending[0],27);
+  pending.fill(0);
+  await cache.flush();
+  assert.deepEqual(await (await openPageCache(storage)).read(page),new Uint8Array(100).fill(27));
+});
+
+test('an eviction permission error keeps the old budget and does not admit more pages',async()=>{
+  const {storage,files}=storageFixture('reoblivion-pages-v1');
+  const dir=await (await storage.getDirectory()).getDirectoryHandle('reoblivion-pages-v1');
+  const payload=Uint8Array.of(0);
+  for (let i=0;i<4096;i++) files.set(i.toString(16).padStart(64,'0')+'.65536.1.3',payload);
+  const cache=await openPageCache(storage);
+  let attempts=0;
+  dir.removeEntry=async()=>{
+    attempts++;
+    throw new DOMException('denied','NotAllowedError');
+  };
+  for (const digit of ['a','b'])
+    cache.write({hash:digit.repeat(64),raw:65536,stored:1,codec:3},payload);
+  await cache.flush();
+  assert.equal(attempts,1);
+  assert.equal(files.size,4096);
+  assert.deepEqual(cache.stats(),{written:0,dropped:2,droppedBytes:2,queued:0,used:4096});
+});

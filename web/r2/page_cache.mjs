@@ -29,7 +29,7 @@ export async function openPageCache(storage=globalThis.navigator?.storage,{outdo
 
     function enqueue(name,bytes) {
       // Keep exactly one immutable page, never a whole merged response.
-      const owned=bytes.slice();
+      const owned=new Uint8Array(bytes); // Buffer.slice() can retain the merged transport buffer.
       pending.set(name,owned);
       queued+=owned.length;
       tail=tail.then(()=>store(name,owned));
@@ -59,7 +59,12 @@ export async function openPageCache(storage=globalThis.navigator?.storage,{outdo
           for (const [candidate,size] of files) {
             if (used+bytes.length<=diskLimit && files.size<slots) break;
             if (reading.has(candidate) || pending.has(candidate)) continue;
-            await dir.removeEntry(candidate);
+            try { await dir.removeEntry(candidate); }
+            catch (error) {
+              // Another tab can evict the same file after our directory
+              // scan. Only an already absent file counts as removed.
+              if (error?.name!=='NotFoundError') throw error;
+            }
             used-=size;
             files.delete(candidate);
           }
@@ -93,7 +98,7 @@ export async function openPageCache(storage=globalThis.navigator?.storage,{outdo
       async read(page) {
         const name=nameOf(page);
         const waiting=pending.get(name);
-        if (waiting) return waiting;
+        if (waiting) return waiting.slice(); // Keep queued storage immutable until commit.
         if (!files.has(name)) return null;
         reading.add(name);
         try {
