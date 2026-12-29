@@ -1,0 +1,131 @@
+// Run the same instance twice. Keep independent result digests for every
+// bounded probe and compare the entire guest arena at the end of each pass.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {probe} from './spike_entries.mjs';
+import {load} from './trial_wasm.mjs';
+
+function select(info) {
+  // Reuse the source hash checks and REP screen. Every possible branch
+  // target must be bounded, including the arm not taken by the first seed.
+  const script=`
+import json,sys
+from tools.analyze.pe import ROOT,require
+from tools.build_client import sha
+from tools.perf.spike_entries import inventory,direct_edges
+from tools.perf.walk_cpu import graph
+info=json.load(sys.stdin)
+src=ROOT/'generated/post'
+digest=sha(src/'source-map.json')
+require(digest==info.get('sourceMap',digest)==json.loads((src/'manifest.json').read_bytes())['files']['source-map.json'],'wrong source map')
+items=inventory(src,(),info['pcs'])
+rows=graph(src,set(items['added']))
+items['edges']=direct_edges(rows,items['added'],[])
+print(json.dumps(items))
+`;
+  return JSON.parse(execFileSync('.venv/bin/python',['-B','-c',script],{input:JSON.stringify(info)}));
+}
+
+export function plan({added,edges}) {
+  const cases=[];
+  let bounded=new Set(added);
+  const next=new Map(edges.map(([pc,...targets])=>[pc,targets]));
+  for (let depth=1;depth<=4;depth++) {
+    for (const pc of bounded) for (let k=0;k<8;k++) cases.push([pc,k,depth]);
+    bounded=new Set([...next].filter(([,targets])=>targets.length &&
+      targets.every(t=>bounded.has(t))).map(([pc])=>pc));
+  }
+  // Zero budget, holes inside the image, and exits before dispatch.
+  for (const pc of [added[0],0x401001,0x20000,0xc00000,0xffffffff])
+    cases.push([pc,0,pc===added[0]?0:1]);
+  return cases;
+}
+
+// Keep only nonzero pages. A block may write outside the synthetic
+// object, e.g. to a static global, before the next block reads it.
+export function pages(guest) {
+  const size=65536,zero=Buffer.alloc(size),rows=new Map();
+  assert.equal(guest.length%size,0);
+  for (let i=0;i<guest.length;i+=size) {
+    const page=guest.subarray(i,i+size);
+    if (!page.equals(zero)) rows.set(i,Buffer.from(page));
+  }
+  return rows;
+}
+
+export function restore(guest,before,after) {
+  for (const p of after.keys()) if (!before.has(p)) guest.fill(0,p,p+65536);
+  for (const [p,bytes] of before) guest.set(bytes,p);
+}
+
+export function compare(w,selection,step=probe(w,w.run)) {
+  const cases=plan(selection);
+  const guest=Buffer.from(w.memory.buffer,w.guest(),w.capacity());
+  const prefix=Buffer.from(w.memory.buffer,w.guest()-64,64+4096);
+  const saved=Buffer.from(prefix),initial=pages(guest);
+  const counts=()=>[0,1,2].map(i=>w.tier_count(i)>>>0);
+  const stats={single:0,multi:0,traps:0,hits:0,blocks:0,misses:0};
+  const seen=new Set(),expected=[];
+  let image;
+  for (const on of [0,1]) {
+    w.tier_select(on);
+    for (const [index,[pc,k,budget]] of cases.entries()) {
+      const prior=counts();
+      const {cpu,scratch,reason,last,pc:next,stop}=step(pc,k,budget);
+      const delta=counts().map((n,i)=>(n-prior[i])>>>0);
+      const tag='0x'+pc.toString(16)+' seed '+k+' budget '+budget;
+      const state={reason,last,next,stop,cpu:Uint8Array.from(cpu),
+        memory:createHash('sha256').update(prefix).update(scratch).digest('hex')};
+      prefix.set(saved);
+      if (!on) {
+        assert.deepEqual(delta,[0,0,0],tag+' disabled counters');
+        expected.push(state);
+        continue;
+      }
+      assert.deepEqual(state,expected[index],tag);
+      const [hits,blocks,misses]=delta;
+      assert.ok(hits<=blocks && blocks+misses<=budget,tag+' invalid counters');
+      if (index>=cases.length-5) {
+        assert.deepEqual(delta,[0,0,+(pc===0x401001)],tag+' fallback');
+      } else {
+        if (budget===1) stats.single++;
+        else stats.multi++;
+        if (typeof reason==='string') stats.traps++;
+        else {
+          assert.ok(hits && !misses,tag+' tier did not handle a bounded entry');
+          if (reason===0) assert.equal(blocks,budget,tag+' partial execution');
+          seen.add(pc);
+        }
+      }
+      stats.hits+=hits;stats.blocks+=blocks;stats.misses+=misses;
+    }
+    const current=pages(guest);
+    if (!on) {
+      image=current;
+      restore(guest,initial,image);
+    } else {
+      assert.deepEqual([...current.keys()],[...image.keys()],'different nonzero guest pages');
+      for (const [p,bytes] of image)
+        assert.ok(bytes.equals(current.get(p)),'guest mismatch on page 0x'+p.toString(16));
+    }
+  }
+  w.tier_select(0);
+  assert.ok(stats.hits>0 && (!selection.edges.length || stats.blocks>stats.hits),'no fused tier coverage');
+  return {...stats,entries:selection.added.length,covered:seen.size,excluded:selection.excluded,
+    checks:cases.length,guestBytes:guest.length};
+}
+
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  const dir=process.argv[2];
+  const info=JSON.parse(readFileSync(join(dir,'tier.json'),'utf8'));
+  assert.ok(info.pcs.length && info.pcs.every(pc=>Number.isInteger(pc) && pc>=0x401000 && pc<0x1000000));
+  assert.equal(new Set(info.pcs).size,info.pcs.length);
+  const selection=select(info);
+  const {hash,w}=await load(dir);
+  assert.equal(hash,info.wasm);
+  console.log(JSON.stringify({wasm:hash,...compare(w,selection)}));
+}
