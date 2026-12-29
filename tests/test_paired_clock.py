@@ -85,6 +85,21 @@ class PairClock(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'changed paired report'):
             clock.evidence(data)
 
+    def test_cold_table_pair_accounts_for_full_address_misses(self):
+        from tools.analyze.pe import REPORT
+        import json
+        data = json.loads((REPORT/'cold-map-pair-1920x1080-c3333469cd90-local.json').read_bytes())
+        result = clock.evidence(data)
+        for order, groups, hits, misses in (('ABBABAAB', 149, 14798447, 4458363),
+                                            ('BAABABBA', 148, 14525122, 4558269)):
+            counts = result['probeCoverage'][order]
+            self.assertEqual(result['cpu'][order]['groups'], groups)
+            self.assertEqual((counts['frames'], counts['hits'], counts['misses']), (4*groups, hits, misses))
+            self.assertAlmostEqual(counts['hitRate'], hits/(hits+misses))
+        data['summary']['probeCoverage']['ABBABAAB']['misses'] -= 1
+        with self.assertRaisesRegex(ValueError, 'changed paired report'):
+            clock.evidence(data)
+
     def test_recorded_object_pair(self):
         from tools.analyze.pe import REPORT
         import json

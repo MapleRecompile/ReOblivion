@@ -32,3 +32,19 @@ set -eo pipefail
 node tools/perf/engine_reuse.mjs build/cold-map/seven-full build/cold-map/trial --stream
 .venv/bin/python -B -m unittest tests.test_cold_map
 ```
+
+## 同实例开关结果
+
+[1080p 短视距记录](../reports/tes4-1.0.228-cb6aa2fb/cold-map-pair-1920x1080-c3333469cd90-local.json)共两窗各 30 秒。每窗舍去开头 32 帧和末尾不足 8 帧的组。每组各取 A 关、B 开四帧均值，表内差值为 A 减 B 的组间中位数。负数表示变慢。计时包含启用时的命中和回退计数。
+
+| 顺序 | 组数 | 命中 / 帧 | 命中率 | B 的 CPU 更快组数 | CPU 组差 ms | 帧耗组差 ms | 扣除暂停的帧耗组差 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 149 | 24,830 | 76.85% | 71 | −0.103 | −0.175 | −0.150 |
+| BAABABBA | 148 | 24,536 | 76.11% | 65 | −0.142 | −0.275 | −0.338 |
+
+现场命中率接近留出窗，但两次组差均为负。未命中的 PC 仍要承担表查询成本。实验未分开测量函数表间接调用、第二内存读取和计数成本，不能确定单一原因。维持原分派，避免增加传输和浏览器功能要求。两段音乐最低缓冲 2,698 ms，调度欠载 0 次。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.paired_clock --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --mode cold-map --build build/cold-map/trial --output build/cold-map-pair.json
+.venv/bin/python -B -m unittest tests.test_paired_clock tests.test_locked_pair
+```
