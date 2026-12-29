@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from tools import accept_exterior as exterior
 from tools.analyze.pe import require
-from tools.perf import frame_budget, path_clock, path_resume, path_trial, quick_soak, stability
+from tools.perf import frame_budget, outdoor_engine, path_clock, path_resume, path_trial, quick_soak, stability
 
 
 def traffic(game):
@@ -51,7 +51,9 @@ def traffic(game):
                 peaks={k: v for k, v in last['pace'].items() if 'Peak' in k})
 
 
-def evidence(data):
+def evidence(data, engine=None):
+    if engine:
+        return dict(**outdoor_engine.verify(data, engine), io=traffic(data['reload']))
     clock = path_clock.evidence(data)
     with path_resume.lighting(True), path_trial.configuration('1'):
         timing = stability.analyze(data)
@@ -59,10 +61,22 @@ def evidence(data):
                 budget=frame_budget.budget(data['reload']['soak']))
 
 
-def run(image, chrome, key, build):
+def run(image, chrome, key, build, engine=None):
     paced = partial(quick_soak.check, audio_window=True)
-    with patch.object(quick_soak, 'check', paced):
-        return path_clock.run(image, chrome, key, build, combined=True)
+    if engine:
+        with patch.object(quick_soak, 'check', paced):
+            return outdoor_engine.run(image, chrome, key, build, engine)
+    browser = exterior.check_browser
+    scripts = []
+
+    def launch(*args, **kwargs):
+        scripts.append(outdoor_engine.freeze(kwargs['routes']))
+        return browser(*args, **kwargs)
+
+    with patch.object(quick_soak, 'check', paced), patch.object(exterior, 'check_browser', launch):
+        data = path_clock.run(image, chrome, key, build, combined=True)
+    data['hostDigest'], = scripts
+    return data
 
 
 if __name__ == '__main__':
@@ -70,9 +84,11 @@ if __name__ == '__main__':
     for name in ('chrome', 'build', 'output'):
         cli.add_argument('--'+name, type=Path, required=True)
     cli.add_argument('--from-wasm', required=True)
+    cli.add_argument('--engine', choices=outdoor_engine.ENGINES,
+                     help='measure the specified engine without the game-hour probe')
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'fresh output required')
-    data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build)
+    data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build, args.engine)
     with args.output.open('x') as out:
         json.dump(data, out, separators=(',', ':'), allow_nan=False)
-    print(evidence(data))
+    print(evidence(data, args.engine))

@@ -2,7 +2,7 @@ import json
 import unittest
 from copy import deepcopy
 
-from tools.analyze.pe import ROOT
+from tools.analyze.pe import REPORT, ROOT
 from tools.perf import outdoor_io, quick_soak
 
 
@@ -50,3 +50,18 @@ class OutdoorIO(unittest.TestCase):
             current[path[-1]] = value
             with self.assertRaises(ValueError):
                 outdoor_io.traffic(changed)
+
+    def test_recorded_clock_io(self):
+        data = json.loads((REPORT/'path-clock-io3-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        result = outdoor_io.evidence(data)
+        self.assertEqual(result['clock']['frame'], 5677)
+        self.assertEqual(result['io']['start']['requested'], 215302721)
+        self.assertEqual(result['io']['start']['disk'], 1245184)
+        self.assertEqual([w['requested'] for w in result['io']['windows']],
+                         [5659419, 2621440, 2949120, 2293760])
+        self.assertEqual(result['budget']['received'], 13523739)
+        self.assertEqual(result['io']['peaks']['requestPeak100ms'], 262144)
+        self.assertEqual(result['io']['peaks']['arrivalPeak100ms'], 327680)
+        self.assertEqual(data['reload']['music']['underruns'], 0)
+        with self.assertRaisesRegex(ValueError, 'unexpected player build'):
+            outdoor_io.evidence(data, 'cold')
