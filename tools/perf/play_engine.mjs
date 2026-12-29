@@ -12,8 +12,10 @@ import {storageFixture} from '../../tests/r2/fixtures/storage.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 
-export async function verifyEngine({sha,acquire},prior,profile='balanced') {
-  const handle=playEngine(acquire,root,prior?.acquire);
+export async function verifyEngine({sha,acquire},prior,profile='balanced',sharedAnchor) {
+  // Two compact player versions can both use the same stack-single
+  // boundary map, even when neither is itself stack-single.
+  const handle=playEngine(acquire,root,sharedAnchor??prior?.acquire);
   const {bytes:glue}=await handle('/vendor/zstd.mjs');
   const {bytes:wasmBinary}=await handle('/vendor/zstd.wasm');
   const loader=(await import('data:text/javascript;base64,'+glue.toString('base64'))).default;
@@ -45,7 +47,7 @@ export async function verifyEngine({sha,acquire},prior,profile='balanced') {
   }
   let upgrade;
   if (prior) {
-    const old=await run(playEngine(prior.acquire,root),prior.sha);
+    const old=await run(playEngine(prior.acquire,root,sharedAnchor),prior.sha);
     const changed=await run();
     upgrade={previous:prior.sha,old,changed};
   }

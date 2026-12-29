@@ -40,17 +40,22 @@ function measure({sha,schema,metadata,rows},cached=new Set()) {
     reusable:rows.length-missing.length,upgrade:bytes(missing)};
 }
 
-const stream=process.argv[4]==='--stream';
-assert.equal(process.argv.length,stream?5:4,'expected previous and candidate build directories [--stream]');
+const args=process.argv.slice(4);
+const stream=args[0]==='--stream';
+if(stream) args.shift();
+const usage='expected previous and candidate build directories [--stream] [--anchor build]';
+assert.ok(process.argv.length>=4 && (!args.length || (args.length===2 && args[0]==='--anchor')),usage);
+const anchor=args.length?source(args[1]):undefined;
 const prior=source(process.argv[2]),next=source(process.argv[3]);
-const old=await catalog(prior);
+const old=await catalog(prior,anchor);
 const ids=new Set(old.rows.map(key));
-const fixed=await catalog(next),anchored=await catalog(next,prior);
+const fixed=await catalog(next),anchored=await catalog(next,anchor??prior);
 assert.equal(fixed.sha,anchored.sha);
 const result={previous:measure(old),fixed:measure(fixed,ids),anchored:measure(anchored,ids)};
+if (anchor) result.sharedAnchor=JSON.parse(await readFile(join(args[1],'objects.json'))).wasm.sha256;
 if (stream) {
   const {verifyEngine}=await import('./play_engine.mjs');
-  const load=await verifyEngine({sha:fixed.sha,acquire:next},{sha:old.sha,acquire:prior});
+  const load=await verifyEngine({sha:fixed.sha,acquire:next},{sha:old.sha,acquire:prior},'balanced',anchor);
   assert.equal(load.upgrade.old.requested,result.previous.cold);
   assert.equal(load.upgrade.changed.requested,result.anchored.upgrade);
   assert.equal(load.cold.requested,result.anchored.cold);
