@@ -163,6 +163,13 @@ class WorkerSoak(unittest.TestCase):
             with self.subTest(case=case),self.assertRaises(ValueError):
                 summarize(data,marks)
 
+    def test_clock_outlier_keeps_strict_threshold_and_reports_interval(self):
+        data,marks=fixture()
+        marks[3][3]+=1001
+        with self.assertRaisesRegex(ValueError,
+                r'inconsistent Worker interval 253 .*elapsed=40000, delta=40000, trace=41001, cpu=35000'):
+            summarize(data,marks)
+
     def test_launcher_drains_on_termination_without_a_browser(self):
         with TemporaryDirectory() as folder:
             stub=Path(folder)/'child'

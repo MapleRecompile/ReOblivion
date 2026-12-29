@@ -141,7 +141,10 @@ def summarize(result,marks,yield_detail=False):
                 wall,cpu=ts-prev_ts,tts-prev_tts
                 waited,parked=wait-prev_wait,park-prev_park
                 require(abs(stop-prev_stop-us)<=1 and abs(wall-us)<=1000 and cpu<=wall+1000 and
-                        min(waited,parked)>=0 and waited+parked<=us+2,'inconsistent Worker interval')
+                        min(waited,parked)>=0 and waited+parked<=us+2,
+                        f'inconsistent Worker interval {frame} (us) '
+                        f'elapsed={us}, delta={stop-prev_stop}, trace={wall}, cpu={cpu}, '
+                        f'wait={waited}, park={parked}')
                 page=demand.get(frame)
                 if page:
                     require(abs(page[0]-us)<=1 and abs(page[1]-waited)<=1 and abs(page[2]-parked)<=1,
