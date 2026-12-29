@@ -10,6 +10,7 @@ from tools.perf import locked_pair as pair
 
 INSTALL, VERIFY = pair.install, pair.verify
 MODE = 'linked-setter'
+CANDIDATE = '6e0e159820b071ceb7785310753de1a887a5084fe8523dbe4e7fcde5254ead49'
 
 
 def install(routes, host, mode, *, distance=False):

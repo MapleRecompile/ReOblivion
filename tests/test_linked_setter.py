@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -5,12 +6,38 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from tests.test_locked_pair import fixture, prepare, routes
-from tools.analyze.pe import ROOT
+from tools.analyze.pe import REPORT, ROOT
 from tools.perf import linked_setter_soak as soak
 from tools.perf import linked_setter as trial
 
 
 class LinkedSetter(unittest.TestCase):
+    def test_full_modules(self):
+        from tools.perf import entry_hash_check
+        general = json.loads((REPORT/'linked-setter-driver-6e0e159820b0-local.json').read_bytes())
+        self.assertEqual(entry_hash_check.check(general), 100360)
+        self.assertEqual((general['routeChecks'], general['routeCount']), (88, 100448))
+        self.assertEqual(general['candidate'], soak.CANDIDATE)
+        focused = json.loads((REPORT/'linked-setter-full-6e0e159820b0-local.json').read_bytes())
+        self.assertEqual(focused, dict(baseline=entry_hash_check.BASE, candidate=soak.CANDIDATE,
+                         checks=3094, enabledChecks=1547, nodes=4541, hits=670, attempts=1874, guestBytes=1 << 30))
+
+    def test_real_paired_clock(self):
+        from tools.perf import paired_clock
+        data = json.loads((REPORT/'linked-setter-pair-1920x1080-6e0e159820b0-local.json').read_bytes())
+        report = paired_clock.evidence(data)
+        for key, groups, attempts, merged, nodes in [
+            ('ABBABAAB', 164, 245094, 162598, 1189592),
+            ('BAABABBA', 176, 264164, 175833, 1296681)
+        ]:
+            self.assertEqual(report['cpu'][key]['groups'], groups)
+            coverage = report['probeCoverage'][key]
+            self.assertEqual((coverage['attempts'], coverage['merged'], coverage['nodes']),
+                             (attempts, merged, nodes))
+        data['summary']['probeCoverage']['ABBABAAB']['nodes'] += 1
+        with self.assertRaisesRegex(ValueError, 'changed paired report'):
+            paired_clock.evidence(data)
+
     def test_reference_route_and_fallback(self):
         name = trial.ORIGINAL
         call = 'return '+name+'(c,va,left,prev);'

@@ -7,10 +7,10 @@ from statistics import mean, median
 from unittest.mock import patch
 
 from tools.analyze.pe import require
-from tools.perf import compose_check, locked_pair, pinned_lock, pump_clock, source_edges
+from tools.perf import compose_check, linked_setter_soak, locked_pair, pinned_lock, pump_clock, source_edges
 
 ENGINES = {'source-fixed': source_edges.CANDIDATE, 'compose': compose_check.CANDIDATE,
-           'pinned': pinned_lock.LEAN_COLD}
+           'pinned': pinned_lock.LEAN_COLD, linked_setter_soak.MODE: linked_setter_soak.CANDIDATE}
 
 
 def summarize(samples, clock):
@@ -57,6 +57,8 @@ def evidence(data):
         require(data['sidecarSha256'] == pinned_lock.DIGEST and data['pinModes'] == data['probeModes']
                 and data['lockModes'] == 'on', 'wrong pinned lock helper')
         result = pinned_lock.verify(samples)
+    elif data['probe'] == linked_setter_soak.MODE:
+        result = linked_setter_soak.verify(samples, data['probe'])
     else:
         result = locked_pair.verify(samples, data['probe'])
     require(all(data['summary'][key] == value for key, value in result.items()), 'changed paired report')
@@ -68,7 +70,7 @@ def evidence(data):
 
 def capture(image, chrome, key, build, mode='source-fixed'):
     module = pinned_lock if mode == 'pinned' else locked_pair
-    setup = module.install
+    setup = linked_setter_soak.install if mode == linked_setter_soak.MODE else module.install
 
     def run(launcher, prefix):
         def install(routes, *args, **kwargs):
@@ -79,7 +81,9 @@ def capture(image, chrome, key, build, mode='source-fixed'):
                 data = pinned_lock.run(image, launcher, key, build)
                 data.update(probe=mode, probeModes=data['pinModes'].copy())
                 return data
-            return locked_pair.run(image, launcher, key, build, ENGINES[mode], mode, distance=True)
+            verify = linked_setter_soak.verify if mode == linked_setter_soak.MODE else locked_pair.verify
+            with patch.object(locked_pair, 'verify', verify):
+                return locked_pair.run(image, launcher, key, build, ENGINES[mode], mode, distance=True)
 
     result, record = pump_clock.trace_run(chrome, run)
     samples = result['reload']['soak']

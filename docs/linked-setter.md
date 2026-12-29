@@ -46,3 +46,28 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 ```
 
 [双序计时](../tools/perf/linked_setter_soak.py)沿用锁缓存和数学合批。A 关闭，B 开启。route_count 统计开启时的 run 次数。linked_attempts 统计到达候选循环头的次数，linked_hits 统计成功合并的前缀数，linked_nodes 统计其节点总数。每个窗口略过前 32 帧和末尾残组。重点核对 nodesPerFrame、nodesPerMerge、组差与长帧。
+
+## 完整模块对照
+
+[后期引用扫描版与候选版](../reports/tes4-1.0.228-cb6aa2fb/linked-setter-driver-6e0e159820b0-local.json)在 100,360 次通用执行及 88 项路由边界测试中结果一致，最终客体区相同。另用[定向程序](../tools/perf/linked_full.mjs)在两个独立的完整模块里执行相同输入。原版保持原路由，候选分别关闭和开启合并。
+
+[定向记录](../reports/tes4-1.0.228-cb6aa2fb/linked-setter-full-6e0e159820b0-local.json)共 3,094 组，开启的 1,547 组有 1,874 次进入、670 段命中、4,541 个节点完成合并。覆盖 1 至 63 个节点、非对齐、首项或中间变更、结束前预算耗尽、栈别名和受预算限制的循环链。逐次比较退出原因、PC、上一入口、CPU、局部栈和全局指针附近字节，最后比较整个 1 GiB 客体区。完整模块未开启写监视，监视与专门构造的陷阱另由小模块验证。
+
+```sh
+node tools/perf/linked_full.mjs build/fps-refscan-late/candidate "$out"
+.venv/bin/python -B -m tools.perf.paired_clock --mode linked-setter --chrome "$CHROME" \
+  --from-wasm "$SEED_SHA" --build "$out" --output build/linked-clock.json
+```
+
+## 同一实例的 1080p 转镜
+
+[原始记录](../reports/tes4-1.0.228-cb6aa2fb/linked-setter-pair-1920x1080-6e0e159820b0-local.json)在同一实例交替使用原始路由 A 和合并路由 B。两个窗口各 30 秒，各丢弃最初 32 帧和最后不足八帧的组。以游戏 Worker 的 CPU 时钟和两次 Present 间隔分别计算组差，正值表示四帧 A 的均值高于四帧 B。两种计时的帧间隔最大偏差 348 µs。
+
+| 顺序 | B 每帧节点 | B 每段节点 | B CPU 更快组数 | CPU 组差中位数 | 帧间隔组差中位数 | 帧间隔 P99 A → B |
+|---|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 1,813 | 7.32 | 83 / 164 | 0.020 ms | −0.025 ms | 41.0 → 65.4 ms |
+| BAABABBA | 1,842 | 7.37 | 98 / 176 | 0.089 ms | 0.050 ms | 35.0 → 37.9 ms |
+
+第一窗 B 侧 245,094 次尝试，162,598 次合并成功。第二窗 264,164 次尝试，175,833 次成功。一次成功可覆盖多个节点，不能用尝试次数推算节点总数。两窗平均 CPU 分别为 21.048 → 21.181 ms、20.012 → 19.914 ms。两侧交替整轮 46.50 FPS，音乐最低余量 2,697 ms，欠载为零。
+
+CPU 和呈现间隔的平均改善方向均随窗口变化，两窗 P99 都上升。保留私有试验，未加入试玩配置。短视距与七项组合配置不同，不将两轮混合帧率用于比较引擎速度。
