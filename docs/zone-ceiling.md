@@ -34,3 +34,28 @@
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.player_cpu --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --output build/player-cpu.json
 ```
+
+## 连续常量与数学批处理的跨频率复验
+
+[173 µs 采样](../reports/tes4-1.0.228-cb6aa2fb/math-cpu-1920x1080-e498f94dc7f1-local.json)和[733 µs 采样](../reports/tes4-1.0.228-cb6aa2fb/math-cpu-733-1920x1080-e498f94dc7f1-local.json)均用 e498f94dc7f1、fedbefe728d1、Chrome 159 和 1080p。每轮在两个半分钟窗口中分别取第 10–25 秒。将 173 µs 第一窗的热区按独占命中数降序、同数按 PC 升序排列。下表每一行都使用这一份名单，分母为该窗除空闲以外的全部样本。分派和 JS 单列。缺口列表示相邻采样间隔超过 1 ms 的次数。
+
+| 间隔及窗口 | 非空闲样本 | 缺口 | 前 10 | 前 50 | 前 100 | 全部热区 | 分派 | JS |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 173 µs 前窗 | 9,108 | 1,694 | 9.38% | 21.83% | 29.27% | 43.18% | 9.87% | 21.66% |
+| 173 µs 后窗 | 26,033 | 1,342 | 9.30% | 21.86% | 29.03% | 45.24% | 10.21% | 20.70% |
+| 733 µs 前窗 | 10,789 | 2,036 | 9.60% | 22.54% | 29.16% | 46.07% | 9.99% | 20.97% |
+| 733 µs 后窗 | 8,352 | 2,540 | 9.91% | 22.63% | 29.77% | 45.85% | 10.23% | 20.03% |
+
+各自重新排名时，四窗前十的交集为 0x933a00、0x717000、0x934400、0x6dfe00、0x708800 和 0x41cc00。[可编程绘制](../web/gpu/programmable.mjs)在四窗的 JS 文件中均排第一，占全部非空闲样本 4.24%–4.49%。主要位置包括 draw 和 pack 的函数入口。这些位置还包含各函数内部工作，不能由此确定某条语句耗时。
+
+采样期间每帧平均 54.05–91.07 ms，显著高于[不采样时的 31.50 ms](batch-coverage.md#数学与常量组合独立计时)。降低频率后仍有长采样间隔。以上用于选择进一步检查的代码，不能把样本占比直接乘入试玩帧时间来宣称收益。两轮音乐欠载均为零。每窗的 counts30s 记录整个 30 秒的调用次数，采样只覆盖其中 15 秒。
+
+下一轮可同时检查 0x933a00 周边的实测调用链、分派，以及 [draw](../web/gpu/programmable.mjs#L453) 和 [pack](../web/gpu/programmable.mjs#L37) 中的重复状态检查与字节复制。保留每次写入后的读回、源缓冲复用、绘制次序和设备状态检查，并使用无采样的双序计时验收。即使将这份固定的前 100 个区提速一倍，若样本近似代表用时且其他开销不变，估计也只能减少总耗时的约 15%。
+
+```sh
+# 按 docs/lookup-batch.md 准备独立查表版、原版镜像和专用测试存档
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.constant_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-vlook/candidate --output build/math-cpu.json --math --cpu
+.venv/bin/python -m tools.perf.constant_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-vlook/candidate --output build/math-cpu-733.json --math --cpu --interval 733
+.venv/bin/python -m tools.perf.zone_ceiling --rates build/math-cpu.json build/math-cpu-733.json
+```
