@@ -38,3 +38,17 @@ Node 关闭 Liftoff 和 Wasm 分层升级，两个进程各测两轮，每轮交
 ```
 
 最后一条命令专用于同实例切换的私有引擎。默认关闭，`route_select(1)` 开启，`route_select(0)` 关闭。`route_count()` 统计开启期间的 run 次数，`compose_attempts()` 统计开启期间路由到 0x532410 的次数，`compose_hits()` 统计通过所有检查并完成五块计算的次数。三者均为无符号 32 位累积值。
+
+## 完整游戏模块的执行对照
+
+[验证结果](../reports/tes4-1.0.228-cb6aa2fb/compose-transform-wasm-74bf76f979db-local.json)取自独立加载的后期引用扫描版和可切换版本。只改变 driver.cpp，增加 4,465 字节，客体布局相同。88 次路由边界对照、100,360 次通用执行对照均无差异。通用检查会排除未确证长度的 REP，单独用[定向测试](../tools/perf/compose_check.mjs)补足。
+
+- 282 种输入，分别打开和关闭合并，给 0 至 6 块共七档预算，合计 3,948 组。每组比较完整 CPU、4 KiB 局部内存、下一地址、上一入口、停机状态及返回值。全部执行完后比较完整 1 GiB 客体内存。
+- 256 种随机输入覆盖对齐和非对齐、输出覆盖左输入或右输入、偏移一至两字节的部分重叠。其他输入覆盖栈内别名、非零 TOP、不同控制字、方向标志、负零、次正规数、数值界限与非有限数。
+- 开启时 1,692 次到达，1,128 次预算不足，36 次因输入或状态回退，528 次使用合并。预算 5 停在原返回点，上一入口保持 0x532455。预算 6 由原执行器识别合成的非法返回地址。
+
+```sh
+.venv/bin/python -B -m tools.perf.reference_engine --late --output build/fps-locks/ref
+.venv/bin/python -B -m tools.perf.compose_transform --output build/fps-locks/compose
+.venv/bin/python -B -m tools.perf.compose_check --reference build/fps-locks/ref --trial build/fps-locks/compose --output build/compose-check.json
+```
