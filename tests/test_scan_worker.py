@@ -64,3 +64,17 @@ class ScanWorker(unittest.TestCase):
                         [outer,[2,'refill',12,2,1,'background']]):
             with self.assertRaisesRegex(ValueError,'misaligned soundtrack'):
                 list(after_send(entries))
+
+    def test_resume_binds_the_playable_helper_after_clock_probes(self):
+        import subprocess
+        from tools.analyze.pe import ROOT
+        from tools.perf.scan_worker import music_resume
+        from tools.perf.worker_soak import instrument
+        graph,soak='/web/host/media_graph.mjs','/tests/host/exterior_soak.mjs'
+        routes={path:('text/javascript',(ROOT/path[1:]).read_bytes) for path in (graph,soak)}
+        instrument(routes,'clock-',True)
+        music_resume(routes)
+        self.assertIn(b'service.onRead=resume.ready;',routes[graph][1]())
+        self.assertIn(b'await rt.serviceMusic.park()',routes[soak][1]())
+        for path in (graph,soak):
+            subprocess.run(['node','--input-type=module','--check'],input=routes[path][1](),check=True)

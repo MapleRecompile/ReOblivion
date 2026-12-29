@@ -84,7 +84,7 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
   }
 }
 
-async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,{batchPoll,mergePasses,asyncMusicStart}) {
+async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,{batchPoll,mergePasses,asyncMusicStart,musicResume}) {
   const target=display(device,canvas,{batch:true,mergePasses:mergePasses===true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
   const soundProfile={lateVoiceReturnVA:0x6962ae,asyncMusicStart:asyncMusicStart===true,
@@ -92,6 +92,12 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
     music:music=>postMessage({music},music.bytes?[music.bytes.buffer]:[])};
   const rt=runtime=createRuntime(w,{layout,imports,profile,
     graphicsProfile:{...graphics,cube:true},soundProfile,services:[unavailableBink(w,imports).provider]});
+  let resume;
+  if (musicResume===true && rt.serviceMusic && globalThis.scheduler?.postTask && globalThis.TaskController) {
+    const helper=await import('./host/music_resume.mjs');
+    resume=helper.musicResume(globalThis.scheduler);
+    rt.serviceMusic.onRead=resume.ready;
+  }
   if (batchPoll===true && rt.continuousBatch && rt.constantBatch) {
     // This display reads its device-loss flag without touching guest state.
     // Pin the reader, not the value. Other display methods remain replaceable.
@@ -133,7 +139,8 @@ async function loop(canvas,graphics,device,w,layout,imports,profile,settings,sou
         const begin=performance.now();
         // A chain of boosted yield continuations can outrun fetch callbacks.
         // Give pending soundtrack reads a normal task boundary.
-        if (reading && globalThis.scheduler?.postTask) await scheduler.postTask(()=>{},{priority:'background'});
+        if (reading && resume) await resume.park();
+        else if (reading && globalThis.scheduler?.postTask) await scheduler.postTask(()=>{},{priority:'background'});
         else await yieldTask();
         lastYield=performance.now();
         metrics.yield(lastYield-begin);

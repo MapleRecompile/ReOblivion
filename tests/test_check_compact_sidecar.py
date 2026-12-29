@@ -8,7 +8,7 @@ from tools.perf import check_compact_sidecar as probe
 
 
 class CompactGraphics(unittest.TestCase):
-    def run_probe(self,enabled,profile,changed=None,*,async_music=False):
+    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False):
         def get(path):
             if path=='/profile':
                 return json.dumps({'batchPoll':True,**profile}).encode()
@@ -18,7 +18,7 @@ class CompactGraphics(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             host=Path(tmp)
             (host/'web/gpu').mkdir(parents=True)
-            probe.check_graphics(get,host,enabled,async_music=async_music)
+            probe.check_graphics(get,host,enabled,async_music=async_music,music_resume=music_resume)
 
     def test_submissions_match_the_served_profile_in_both_modes(self):
         self.run_probe(False,{})
@@ -40,6 +40,16 @@ class CompactGraphics(unittest.TestCase):
         for path in ('/web/play-worker.mjs','/web/gpu/display.mjs','/web/gpu/programmable.mjs'):
             with self.assertRaisesRegex(ValueError,'changed'):
                 self.run_probe(True,{'mergePasses':True},path)
+
+    def test_music_resume_requires_verified_modules_and_explicit_enable(self):
+        self.run_probe(False,{'musicResume':True},music_resume=True)
+        with self.assertRaisesRegex(ValueError,'music resume policy'):
+            self.run_probe(False,{'musicResume':True})
+        with self.assertRaisesRegex(ValueError,'music resume policy'):
+            self.run_probe(False,{'musicResume':1},music_resume=True)
+        for path in ('/web/host/media_graph.mjs','/web/host/music_resume.mjs'):
+            with self.assertRaisesRegex(ValueError,'changed music helper'):
+                self.run_probe(False,{'musicResume':True},path,music_resume=True)
 
     def test_async_music_requires_true_or_absence(self):
         self.run_probe(False,{'asyncMusicStart':True},async_music=True)

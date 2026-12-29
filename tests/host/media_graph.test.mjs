@@ -181,6 +181,23 @@ for (const [name,slot] of [['pause',8],['stop',9]]) {
   });
 }
 
+test('only active track completion can restore a pending background task',async()=>{
+  const f=delayedMusic({frames:400});
+  const seen=[];
+  f.service.onRead=()=>seen.push(f.types().at(-1));
+  assert.equal(f.renderFile(),0);
+  assert.equal(f.call(f.control,7),0);
+  assert.equal(f.service(),true);
+  assert.deepEqual(seen,[]);
+  await f.release();
+  assert.deepEqual(seen,['run']);
+  assert.equal(f.service(),true);
+  f.close();
+  await f.release(1);
+  assert.deepEqual(seen,['run']);
+  assert.equal(f.alarms.size,0);
+});
+
 test('release during async music startup ignores late data and leaves no refill scheduled',async()=>{
   const f=delayedMusic({frames:400});
   assert.equal(f.renderFile(),0);

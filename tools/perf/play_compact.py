@@ -40,6 +40,8 @@ def add_modes(parser,*,allow_scan=False):
                             help='submit compatible WebGPU render passes together')
         parser.add_argument('--async-music',action='store_true',
                             help='start music asynchronously during play')
+        parser.add_argument('--music-resume',action='store_true',
+                            help='restore normal task priority once a music page completes')
         mode.add_argument('--lock-cache',action='store_true',
                           help='cache four critical sections in the Wasm helper (implies --inline-math)')
         mode.add_argument('--planes',action='store_true',
@@ -142,7 +144,7 @@ def scan_objects(trial,*,planes=False):
 @contextmanager
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
-               lock_cache=False,merge_passes=False,async_music=False):
+               lock_cache=False,merge_passes=False,async_music=False,music_resume=False):
     require(not (planes and lock_cache),'select a single player variant')
     inline=inline or planes or lock_cache
     scan=scan or states or inline
@@ -177,6 +179,9 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
         env.pop('REOBLIVION_PLAY_MERGE_PASSES',None)
         if merge_passes:
             env['REOBLIVION_PLAY_MERGE_PASSES']='1'
+        env.pop('REOBLIVION_PLAY_MUSIC_RESUME',None)
+        if music_resume:
+            env['REOBLIVION_PLAY_MUSIC_RESUME']='1'
         env.pop('REOBLIVION_PLAY_ASYNC_MUSIC',None)
         if async_music:
             env['REOBLIVION_PLAY_ASYNC_MUSIC']='1'
@@ -212,7 +217,8 @@ def main():
         cmd.append(args.budget)
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
-                    math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music) as env:
+                    math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
+                    music_resume=args.music_resume) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 

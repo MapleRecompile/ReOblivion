@@ -87,15 +87,14 @@ def correlate(summary,trace):
 def music_resume(routes):
     path='/web/host/media_graph.mjs'
     mime,read=routes[path]
-    helper=Path(__file__).with_name('music_resume.mjs').read_text()
+    helper=(Path(__file__).resolve().parents[2]/'web/host/music_resume.mjs').read_text()
     graph=helper+'\n'+read().decode()
-    for old,new in [
-        ('  const playing=new Set();',"""  const playing=new Set();
+    old='  const playing=new Set();'
+    require(graph.count(old)==1 and graph.count('service.onRead?.();')==1,'missing music graph hook')
+    graph=graph.replace(old,old+"""
   const resume=musicResume(globalThis.scheduler);
-  service.park=resume.park;"""),
-        ('if (track===file) schedule(true);','if (track===file) { resume.ready(); schedule(true); }')]:
-        require(graph.count(old)==1,'missing music graph hook '+old)
-        graph=graph.replace(old,new)
+  service.park=resume.park;
+  service.onRead=resume.ready;""")
     routes[path]=(mime,lambda:graph.encode())
     path='/tests/host/exterior_soak.mjs'
     mime,read=routes[path]

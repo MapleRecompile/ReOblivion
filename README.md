@@ -50,6 +50,8 @@
 .venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --budget balanced
 ```
 
+若音乐补页时画面偶尔停顿，可以在上面命令末尾加 [`--music-resume`](docs/scan-worker.md#音乐补页后恢复优先级)。两轮各 9 次补页，数据送出到游戏继续执行的最长间隔从 43.65 ms 降至 0.047 ms。整轮超过 50 ms 的帧数未减少，默认关闭。
+
 还可以试用[视锥裁剪合并](docs/plane-scan.md#完整引擎验证)，已包含 `--inline-math`。在同实例双序对照中每帧约省 0.025 / 0.225 ms。独立 1080p 转镜为 **30.59 FPS**，保留为实验选项。从完整的数学版缓存升级，按试玩器分块实测需补充约 1.37 MB 引擎数据。
 
 ```sh

@@ -132,7 +132,10 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
         if (track===file) playing.delete(refill);
       }).finally(()=>{
         track.loading=null;
-        if (track===file) schedule(true);
+        if (track===file) {
+          service.onRead?.();
+          schedule(true);
+        }
       });
     }
     function render(p,playlist,frame) {

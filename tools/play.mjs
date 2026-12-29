@@ -35,6 +35,7 @@ const packs=process.env.REOBLIVION_PACKS===undefined?null:await playPacks(proces
 if (zones) console.error('Using verified '+zones+'-zone build',sha);
 else if (dispatch) console.error('Pinned dispatch trial',sha);
 const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,packed:packs?.packed,
+  musicResume:process.env.REOBLIVION_PLAY_MUSIC_RESUME==='1'||undefined,
   asyncMusicStart:process.env.REOBLIVION_PLAY_ASYNC_MUSIC==='1'||undefined,
   mergePasses:process.env.REOBLIVION_PLAY_MERGE_PASSES==='1'||undefined,
   batchPoll:process.env.REOBLIVION_PLAY_BATCH==='1'||undefined,

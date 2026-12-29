@@ -132,13 +132,19 @@ test('compact worker submission order',async t=>{
 """
 
 
-def check_graphics(get,host,merge_passes,*,async_music=False):
+def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False):
     profile=json.loads(get('/profile'))
     require(profile['batchPoll'] is True,'batch disabled')
     require(profile.get('mergePasses') is True if merge_passes else 'mergePasses' not in profile,
             'wrong render pass policy')
     require(profile.get('asyncMusicStart') is True if async_music else 'asyncMusicStart' not in profile,
             'wrong music start policy')
+    require(profile.get('musicResume') is True if music_resume else 'musicResume' not in profile,
+            'wrong music resume policy')
+    if music_resume:
+        for name in ('media_graph','music_resume'):
+            path='web/host/'+name+'.mjs'
+            require(get('/'+path)==(ROOT/path).read_bytes(),'changed music helper '+path)
     worker=get('/web/play-worker.mjs')
     require(worker==(ROOT/'web/play-worker.mjs').read_bytes(),'worker changed')
     options='{batch:true,mergePasses:mergePasses===true}'
@@ -175,7 +181,7 @@ def check_scripts(get,host,bundle,lock_cache):
 
 
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
-          reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False):
+          reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,music_resume=False):
     require(not (lock_cache and planes),'select a single player variant')
     inline=inline or planes or lock_cache
     states=states or inline
@@ -207,6 +213,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         cmd.append('--merge-passes')
     if async_music:
         cmd.append('--async-music')
+    if music_resume:
+        cmd.append('--music-resume')
     if reuse:
         cmd.extend(['--build',str(reuse.resolve())])
     math=math or scan
@@ -253,7 +261,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                 host = Path(tmp).resolve()
                 for path in ('web', 'third_party/RecompCore/web'):
                     shutil.copytree(ROOT / path, host / path)
-                check_graphics(get,host,merge_passes,async_music=async_music)
+                check_graphics(get,host,merge_passes,async_music=async_music,music_resume=music_resume)
                 check_scripts(get,host,bundle,lock_cache)
                 env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(host),
                            REOBLIVION_SCALAR_BUILD=str(reuse.resolve() if reuse else session / 'candidate'))
@@ -288,6 +296,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         result['mergePasses']=True
     if async_music:
         result['asyncMusicStart']=True
+    if music_resume:
+        result['musicResume']=True
     return result
 
 
@@ -301,7 +311,8 @@ def main():
     print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                            inline=args.inline_math,planes=args.planes,continuous=args.continuous,
                            constants=args.constants,math=args.math,reuse=args.build,
-                           merge_passes=args.merge_passes,async_music=args.async_music,lock_cache=args.lock_cache)))
+                           merge_passes=args.merge_passes,async_music=args.async_music,lock_cache=args.lock_cache,
+                           music_resume=args.music_resume)))
 
 
 if __name__ == '__main__':

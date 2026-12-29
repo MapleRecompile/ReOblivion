@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {musicResume} from '../../tools/perf/music_resume.mjs';
+import {musicResume} from '../../web/host/music_resume.mjs';
 
 function fixture() {
   const requests=[],updates=[];

@@ -22,7 +22,7 @@
 [分析器](../tools/perf/worker_budget.py)将每次 background 从发起到恢复分成三段。第一段到音乐读取完成回调开始，第二段到第一包发送返回，末段到继续游戏。报告的 music.rows 以微秒记录这三项及总时长。一个任务中多个包只以第一个为界。没有包的任务单列为 empty。
 
 - 原策略第 586 帧长 89.20 ms，线程 CPU 86.38 ms。一次后台让出长 57.579 ms，分成 8.009、0.096 和 49.474 ms。整帧与 GC 重合 11.458 ms，无法单独解释这次延迟。另 9 次发送后只需 0.034–0.107 ms。第 1,512 帧让出 18.308 ms，发送后只有 0.053 ms。
-- [试验](../tools/perf/music_resume.mjs)保留一个后台任务，当前曲目的读取结束后用 TaskController 将尚未运行的同一个任务恢复为 user-visible。原任务仍需执行完才能继续。没有 TaskController 时沿用原策略。没有新增页、定时器或并发读取。仅改临时转镜脚本，读档与试玩保持原策略。
+- [试验](../web/host/music_resume.mjs)保留一个后台任务，当前曲目的读取结束后用 TaskController 将尚未运行的同一个任务恢复为 user-visible。原任务仍需执行完才能继续。没有 TaskController 时沿用原策略。没有新增页、定时器或并发读取。仅改临时转镜脚本，读档与试玩保持原策略。
 - 试验中 10 次补页后恢复合计 0.470 ms，最大 0.060 ms，最低提前量 2,668 ms。第 399、402、1,452 帧仍分别有 25.1、33.3、28.5 ms 文件等待。两轮各只有 10 次补页，原策略中仅一次异常，证据不足以切换默认路径。音乐欠载计数不代表听感验收。
 
 ## 复测
@@ -60,4 +60,29 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.scan_worker --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/clock-lock.json --lock-cache
 .venv/bin/python -B -m tools.perf.worker_budget build/clock-lock.json
+```
+
+## 音乐补页后恢复优先级
+
+[第二轮采集](../reports/tes4-1.0.228-cb6aa2fb/lock-cache-resume-1920x1080-ec00c32b8cf3-local.json)在相同组合下开启 `--music-resume`。测试与试玩器共用[调度代码](../web/host/music_resume.mjs)。当游戏因音乐读取而让出时，仍安排一个后台任务。当前曲目的单页读取结束后，仅把尚未执行的这个任务改成普通优先级。该任务执行后才能继续游戏。已关闭曲目的迟到回调不会触发恢复。浏览器缺少 TaskController 或 postTask 时沿用原让出逻辑。启用时才加载辅助脚本。不会额外请求游戏资源，也不改变音乐首包、页大小、音频采样率或带宽预算。
+
+| 指标 | 原优先级 | 读取后恢复 |
+| --- | ---: | ---: |
+| 两个子窗内有送出的后台任务 | 9 | 9 |
+| 最后一次送出至恢复合计 / 最大 ms | 70.562 / 43.651 | 0.338 / 0.047 |
+| 两窗 CPU 均值 / P99 ms | 27.783 / 35.805 | 28.215 / 35.121 |
+| 游戏 Worker 收到的资源字节 | 3,889,947 | 4,807,451 |
+| 全程音乐欠载 / 最低提前量 ms | 0 / 2,682 | 0 / 2,700 |
+| 全程超过 50 ms 的帧数 / 最长 ms | 9 / 87.2 | 9 / 92.3 |
+| 全程带探针 FPS | 35.56 | 35.09 |
+
+第二轮在每个后台任务结束时回溯最后一个完整音乐回调，按同一线程的跟踪时钟对齐。将事件裁剪到送出至恢复的区间，合并同类重叠及跨类别重叠。结果位于 `yieldDetail.afterSend`，列名见 `afterSendFields`，时间均为微秒。两轮每个含送出的任务都只有一次送出。第二轮 9 个区间均未匹配到同步 GC、Wasm 编译或其他已识别的 JIT 事件。该结果无法还原首轮事件的确切位置。第二轮最长帧 1662 无资源页到达，线程 CPU 53.03 ms，整帧 92.30 ms。
+
+对照来自独立进程，资源需求有差异。前一组扫描版与本轮锁缓存组合均显示恢复优先级时，数据送出到继续执行的间隔较短。仍有其他慢帧，缺少稳定的整帧收益。保留手动开关，默认关闭。音乐计数未发生欠载，未做人耳听感验收。下面第一条命令复测两窗，第二条校验临时试玩服务下实际下发的模块、配置和 Wasm，第三条供试玩。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.scan_worker --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/clock-resume.json --lock-cache --music-resume
+.venv/bin/python -B -m tools.perf.check_compact_sidecar --lock-cache --merge-passes --async-music --music-resume --build build/fps-refscan-late/candidate
+.venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --music-resume --budget balanced
 ```
