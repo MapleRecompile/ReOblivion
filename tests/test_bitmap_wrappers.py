@@ -85,3 +85,41 @@ class BitmapWrappers(unittest.TestCase):
             self.assertEqual(data['summary'][key],value)
         self.assertEqual(sum(w['hits'] for w in result['probeCoverage'].values()),7589202)
         self.assertEqual(sum(w['bFaster'] for w in result['orders'].values()),211)
+
+    def test_lean_upgrade_with_existing_cache(self):
+        record=json.loads((REPORT/'bitmap-wrappers-stream-local.json').read_bytes())
+        from tools.perf.lean_engine import LEAN_COLD
+        old,new,load=record['previous'],record['anchored'],record['load']
+        self.assertEqual((old['sha'],new['sha']),(LEAN_COLD,bitmap.LEAN_BITMAP))
+        self.assertEqual((new['reusable'],new['blocks']),(110,116))
+        self.assertEqual(new['upgrade'],load['upgrade']['changed']['requested'])
+        self.assertEqual(new['cold'],load['cold']['requested'])
+        self.assertEqual(new['metadata'],load['warm']['requested'])
+        self.assertEqual((new['cold']-old['cold'],new['upgrade']),(238,880263))
+        self.assertLessEqual(load['cold']['largest'],131072)
+
+    def test_bitmap_release(self):
+        from tools import accept_exterior as exterior
+        from tools.perf import camera_match,frame_budget,lock_cache,opt_soak,stability
+        data=json.loads((REPORT/'bitmap-wrappers-distance-120s-1920x1080-1212b34e95f5-local.json').read_bytes())
+        game=data['reload']
+        ref=json.loads((REPORT/'resident-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        self.assertEqual(game['wasmSha256'],bitmap.LEAN_BITMAP)
+        self.assertEqual(data['sidecarSha256'],lock_cache.DIGEST)
+        self.assertEqual(data['soakSeconds'],120)
+        exterior.check_audio(game,restart=True)
+        rows=game['soak']
+        exterior.check_batches(rows)
+        exterior.frame_io_summary(rows)
+        self.assertTrue(camera_match.compare(ref,data)['comparable'])
+        self.assertFalse(any('probes' in w or 'paired' in w for w in rows))
+        measured=opt_soak.verify(data,'distance')['all']
+        budget=frame_budget.budget(rows)
+        metrics=stability.analyze(data)['metrics']
+        self.assertEqual((measured['intervals'],budget['received']),(6011,16056320))
+        self.assertEqual(metrics['worst10sFps'],[47.4,47.5])
+        self.assertAlmostEqual(measured['fps'],50.07,places=2)
+        slow=[r for w in rows[1:] for r in w['demand']['rows'] if r[1]>100000]
+        self.assertEqual(slow,[[5120,262200,0,300,0,0,0,0]])
+        locks=[n for w in rows[1:] for n in w['locks']]
+        self.assertEqual(locks[5119],236351)
