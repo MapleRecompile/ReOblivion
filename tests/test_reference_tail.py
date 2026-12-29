@@ -251,3 +251,23 @@ class ReferenceTail(unittest.TestCase):
         self.assertEqual(sum(row['extraAttempts'] for row in actual.values()),1)
         for pattern,stats in actual.items():
             self.assertEqual(stats['completed'],data['summary']['orders'][pattern]['B']['draws'])
+
+    def test_priority_upgrade_and_timing_share_the_same_wasm(self):
+        from tools.perf.play_compact import SCAN
+        from tools.perf.lock_cache import DIGEST
+        layouts=json.loads((REPORT/'zone-priority-engine-reuse-local.json').read_bytes())
+        self.assertEqual(layouts['driver']['sharedAnchor'],layouts['late']['sharedAnchor'])
+        for layout in layouts.values():
+            self.assertEqual(layout['previous']['sha'],SCAN)
+            expected=layout['anchored']
+            load=layout['load']
+            self.assertEqual(load['sha'],expected['sha'])
+            self.assertEqual(load['cold']['requested'],expected['cold'])
+            self.assertEqual(load['warm']['requested'],expected['metadata'])
+            changed=load['upgrade']['changed']
+            self.assertEqual(changed['requested'],expected['upgrade'])
+            self.assertEqual(changed['engine']['cached']+changed['requested'],expected['cold'])
+            data=recorded('zone-priority-pair-1920x1080-'+expected['sha'][:12])
+            self.assertEqual(data['reload']['wasmSha256'],expected['sha'])
+            self.assertEqual(data['sidecarSha256'],DIGEST)
+            self.assertEqual(tail.report(data)['toggle'],'priority')

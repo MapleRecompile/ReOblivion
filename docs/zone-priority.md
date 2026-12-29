@@ -68,3 +68,20 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.arena_entries | node tools/perf/driver_entries.mjs --route build/fps-refscan-late/candidate build/fps-priority-late/candidate
 node tools/perf/engine_reuse.mjs build/fps-refscan-late/candidate build/fps-priority-late/candidate --stream --anchor build/fps-stack-single/candidate
 ```
+
+### 延后版的独立双序复测
+
+[延后版原始记录](../reports/tes4-1.0.228-cb6aa2fb/zone-priority-pair-1920x1080-8761c330a813-local.json)沿用相同开关、场景及舍弃规则。该次只在延后版内部比较 A 与 B。两种链接方式运行在不同浏览器进程，不能将进程间差值归因于链接顺序。
+
+| 顺序 | 各侧帧数 | B 的 run 次数 | B 较快组 | 组差 | 扣等待让出后 | 均值 A / B | P95 A / B | P99 A / B |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| ABBABAAB | 500 | 27,296,578 | 48 / 125 | −0.225 | −0.225 | 28.698 / 29.052 | 31.9 / 32.6 | 37.7 / 37.1 |
+| BAABABBA | 508 | 27,775,638 | 55 / 127 | −0.075 | −0.150 | 28.514 / 28.402 | 31.4 / 30.8 | 41.2 / 36.5 |
+
+绘制次数分别为 416,996 / 416,976 和 425,678 / 425,684。全程 2,088 个间隔，9 个超过 50 ms，最长 85.2 ms，音乐最低提前量 2,698 ms，欠载 0。四个窗口的原始 P99 都降低，但四个组差中位数均为负值。后续可复用末尾链接的方法，试玩器保持原来的区内 switch。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.locked_pair --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-priority-late/candidate --output build/priority-late-trial.json --sha256 8761c330a813d0e933a729e07e0a736c53f42f6034b7c912280c7ef534240a49 --mode priority
+.venv/bin/python -B -m tools.perf.reference_tail build/priority-late-trial.json
+```
