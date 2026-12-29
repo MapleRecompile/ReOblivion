@@ -52,7 +52,7 @@ export function musicOutput(context,destination=context?.destination) {
         queue.delete(entry);
         // A decoder still working on a packet can hold a partial batch
         // when the playback queue is nearly empty.
-        if (playing && queue.size===2 && used) publish();
+        if (playing && (queue.size===2 || queue.size===1) && used) publish();
       };
       entry.source=source;
       source.start(when,skip);
@@ -91,6 +91,13 @@ export function musicOutput(context,destination=context?.destination) {
         // Release every complete packet, even with onended callbacks
         // backlogged. Several packets may be queued in the decoder.
         if (packetEnds.delete(decoded) || used===left.length) publish();
+        else if (origin!==undefined) {
+          // End callbacks can lag the audio clock. If less than one MPEG
+          // frame remains, bridge the boundary with the available PCM.
+          // An already missed deadline keeps the normal recovery batch.
+          const lead=startTime(origin+(decoded-used)/rate)-context.currentTime;
+          if (lead>=0 && lead<frameSamples/rate) publish();
+        }
       } catch (e) {error=e;}
       finally {frame.close();}
     }

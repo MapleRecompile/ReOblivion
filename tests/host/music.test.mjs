@@ -273,7 +273,14 @@ test('arrival exactly at the next audio frame cannot become a 40 ms recovery gap
   assert.ok(0.08+24*1152/44100<ctx.currentTime);
   signal('data',{bytes:packet(12),start:24*1152});
   assert.equal(mixer.stats().underruns,0);
-  assert.equal(Math.round(sources.at(-1).time*ctx.sampleRate),3528+24*1152);
+  // An urgent packet may now span a bridge and a tail. Check the start
+  // of the packet and every subsequent sample boundary.
+  let next=3528+24*1152;
+  for (const source of sources.slice(2)) {
+    assert.equal(Math.round(source.time*ctx.sampleRate),next);
+    next+=Math.round(source.buffer.duration*ctx.sampleRate);
+  }
+  assert.equal(next,3528+36*1152);
   signal('close');
 });
 
@@ -321,4 +328,57 @@ test('asynchronous start reports the initial wait separately from playback starv
   assert.equal(mixer.stats().maxStartReadMs,263);
   assert.equal(mixer.stats().underruns,0);
   assert.throws(()=>signal('data',{bytes:packet(12),start:12*1152,asyncStart:true}),/unexpected async/);
+});
+
+for (const blocked of ['decoder','window']) {
+  test('partial packet bridges the last scheduled clip with delayed '+blocked+' callbacks',async t=>{
+    const {ctx,mixer,sources,signal,packet,decode}=fixture(t,undefined,true);
+    const at=frames=>0.08+frames*1152/44100;
+    signal('run');
+    signal('data',{bytes:packet(104),start:0});
+    decode(36);
+    assert.equal(sources.length,3);
+    if (blocked==='decoder') {
+      // No partial batch when the queue first shrinks to two clips.
+      ctx.currentTime=at(12);
+      sources[0].onended();
+      ctx.currentTime=at(20);
+      decode(4);
+      ctx.currentTime=at(24);
+      sources[1].onended();
+      ctx.currentTime=at(38);
+    } else {
+      // No end callbacks at all. One frame arrives with 10 ms left.
+      ctx.currentTime=at(36)-0.010;
+      decode(1);
+      ctx.currentTime=at(36)+0.010;
+    }
+    decode();
+    const stats=await mixer.finish();
+    assert.equal(stats.underruns,0);
+    assert.equal(stats.decoded,104*1152);
+    let total=0;
+    for (const {time,buffer} of sources) {
+      assert.equal(Math.round((time-0.08)*44100),total);
+      total+=Math.round(buffer.duration*44100);
+    }
+    assert.equal(total,stats.decoded);
+    signal('close');
+  });
+}
+
+test('an isolated decoder frame at the exact rounded boundary bridges to the next batch',async t=>{
+  const {ctx,mixer,sources,signal,packet,decode}=fixture(t,undefined,true);
+  signal('run');
+  signal('data',{bytes:packet(36),start:0});
+  decode(24);
+  ctx.currentTime=(3528+24*1152)/ctx.sampleRate;
+  assert.ok(0.08+24*1152/44100<ctx.currentTime);
+  decode(1);
+  ctx.currentTime+=0.010;
+  decode();
+  assert.equal((await mixer.finish()).underruns,0);
+  assert.equal(Math.round(sources[2].time*ctx.sampleRate),3528+24*1152);
+  assert.equal(sources[2].buffer.duration,1152/44100);
+  signal('close');
 });
