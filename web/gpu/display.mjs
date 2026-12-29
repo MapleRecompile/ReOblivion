@@ -4,7 +4,7 @@ import {gpuTexture,attachmentView} from './texture.mjs';
 
 // A single implicit DISCARD back buffer. Canvas textures are only borrowed
 // during Present. Keep the render target alive across JS event-loop turns.
-export function display(device,canvas,{batch=true,fixedBatch=false}={}) {
+export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=false}={}) {
   const context=canvas.getContext('webgpu');
   if (!context) throw Error('no WebGPU canvas');
   const format='bgra8unorm', depthFormat='depth24plus-stencil8';
@@ -16,6 +16,15 @@ export function display(device,canvas,{batch=true,fixedBatch=false}={}) {
     programs?.flush(resource);
     fixed?.flush(resource);
   };
+  const endPass=()=>{
+    programs?.endPass();
+    fixed?.flush();
+  };
+  function setMergePasses(on) {
+    fixed?.flush();
+    programs?.setMergePasses(on);
+    mergePasses=!!on;
+  }
   const release=row=>{row?.color?.destroy();row?.depth?.destroy();row?.scratchDepth?.destroy();};
   device.lost.then(()=>{lost=true;});
   const configure=(width,height)=>{
@@ -77,7 +86,7 @@ export function display(device,canvas,{batch=true,fixedBatch=false}={}) {
     });
   }
   function bindDepthSurface(next) {
-    flush();
+    endPass();
     explicitDepth=next;
   }
   function attachments(color) {
@@ -98,7 +107,7 @@ export function display(device,canvas,{batch=true,fixedBatch=false}={}) {
     return current.scratch;
   }
   function clear(flags,argb,z,stencil,color) {
-    flush();
+    endPass();
     const desc={colorAttachments:[]};
     if (flags&1) {
       const view=color?attachmentView(color):current.rtv;
@@ -109,9 +118,12 @@ export function display(device,canvas,{batch=true,fixedBatch=false}={}) {
     if (flags&6) desc.depthStencilAttachment={view:attachments(color).dsv,
       depthLoadOp:flags&2?'clear':'load',depthClearValue:flags&2?z:1,depthStoreOp:'store',
       stencilLoadOp:flags&4?'clear':'load',stencilClearValue:stencil&255,stencilStoreOp:'store'};
-    const encoder=device.createCommandEncoder();
+    // Selecting a scratch depth attachment can flush the previous encoder.
+    // Only borrow it once the attachments are final.
+    const shared=programs?.clearEncoder(flags&1?color?.texture:undefined);
+    const encoder=shared??device.createCommandEncoder();
     encoder.beginRenderPass(desc).end();
-    device.queue.submit([encoder.finish()]);
+    if (!shared) device.queue.submit([encoder.finish()]);
     return 0;
   }
   function present() {
@@ -201,9 +213,9 @@ export function display(device,canvas,{batch=true,fixedBatch=false}={}) {
     current=stage=undefined;
     context.unconfigure();
   }
-  return {resize,clear,present,close,drawIndexed,drawProgrammable(packet) {
+  return {resize,clear,present,close,drawIndexed,setMergePasses,drawProgrammable(packet) {
     fixed?.flush();
-    programs??=programRenderer(device,{batch});
+    programs??=programRenderer(device,{batch,mergePasses});
     return programs.draw(packet.depth===false?current:attachments(packet.color),this.shaders.translator,packet);
   },flush,readTarget,createDepthSurface,bindDepthSurface,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>explicitDepth?.dsv??current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
 }

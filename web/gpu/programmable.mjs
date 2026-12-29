@@ -280,7 +280,7 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state,c
   return {pipeline,layout,group:bindings.group};
 }
 
-export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
+export function programRenderer(device,{batch=false,capacity=1024*1024,mergePasses=false}={}) {
   const pipelines=new Set(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
   const variants=new WeakMap();
   const links={vertices:new Map(),layouts:new Map(),id};
@@ -324,7 +324,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   const offsets=new Uint32Array(2);
   const alignment=device.limits?.minUniformBufferOffsetAlignment??256;
   const aligned=n=>Math.ceil(n/alignment)*alignment;
-  let cursor=0,uploaded=0,open;
+  let cursor=0,uploaded=0,enc,open;
   const used=new Set();
   // The GPU buffers are shared by all pipelines, so a per-pipeline
   // dirty flag would reuse stale values on an A -> B -> A switch.
@@ -335,18 +335,34 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   const lengths=[0,0];
   const stats={draws:0,writes:0,bytes:0,avoidedBytes:0,groups:0};
   if (batch) Object.assign(stats,{submissions:0,uploads:0,uploadBytes:0});
+  // State bindings belong to a pass, but resources and constant ranges
+  // remain live until the whole encoder is submitted.
+  function endPass() {
+    if (!batch || !mergePasses) return flush();
+    open?.pass.end();
+    open=undefined;
+  }
+  function clearEncoder(texture) {
+    if (!batch || !mergePasses) return;
+    if (texture) used.add(texture);
+    return enc??=device.createCommandEncoder();
+  }
+  function setMergePasses(on) {
+    flush();
+    mergePasses=!!on;
+  }
   function flush(resource) {
-    if (!open || (resource && !used.has(resource))) return;
-    open.pass.end();
+    if (!enc || (resource && !used.has(resource))) return;
+    open?.pass.end();
     if (cursor!==uploaded) {
       device.queue.writeBuffer(arena,uploaded,staging,uploaded,cursor-uploaded);
       stats.uploads++;
       stats.uploadBytes+=cursor-uploaded;
       uploaded=cursor;
     }
-    device.queue.submit([open.enc.finish()]);
+    device.queue.submit([enc.finish()]);
     if (batch) stats.submissions++;
-    open=undefined;
+    enc=open=undefined;
     used.clear();
   }
   function uniform(row,binding,stage,bank,w,h,alphaTest,images) {
@@ -547,7 +563,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     const [x,y,width,height,z0,z1]=viewport;
     const rtv=color?renderView(color):target.rtv;
     const dsv=depth?target.dsv:null;
-    if (open && (open.rtv!==rtv || open.dsv!==dsv)) flush();
+    if (open && (open.rtv!==rtv || open.dsv!==dsv)) endPass();
     // Submit before reusing any byte referenced by a previous draw. The
     // next queue write follows that submission even if the GPU is behind.
     if (batch && aligned(cursor)+row.reserve>capacity) {
@@ -584,13 +600,13 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     }
     row.group??=bindGroup(row);
     if (!open) {
-      const enc=device.createCommandEncoder();
+      enc??=device.createCommandEncoder();
       const pass=enc.beginRenderPass({
         colorAttachments:[{view:rtv,loadOp:'load',storeOp:'store'}],
         depthStencilAttachment:!depth?undefined:{view:dsv,depthLoadOp:'load',depthStoreOp:'store',
           stencilLoadOp:'load',stencilStoreOp:'store'}
       });
-      open={enc,pass,rtv,dsv,scissor:false,pipeline:null,
+      open={pass,rtv,dsv,scissor:false,pipeline:null,
         group:null,vsOffset:0,psOffset:0,reference:undefined,
         vertex:null,offset:-1,index:null,indexSize:0,
         x:-1,y:-1,width:0,height:0,z0:0,z1:1};
@@ -658,7 +674,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     stats.draws++;
     return 0;
   }
-  return {draw,flush,stats:()=>({...stats}),close(){
+  return {draw,flush,endPass,clearEncoder,setMergePasses,stats:()=>({...stats}),close(){
     flush();
     for (const row of black.values()) row.texture.destroy();
     black.clear();
