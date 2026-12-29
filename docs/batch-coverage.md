@@ -73,3 +73,34 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 [连续启用 60 秒](../reports/tes4-1.0.228-cb6aa2fb/constant-time-1920x1080-e498f94dc7f1-local.json)共 1,838 个间隔，平均 **30.61 FPS**，均值 32.67 ms。前后窗分别为 30.68 和 30.54 FPS，最差 10 秒为 30.3 FPS。P95 为 35.1 / 34.7 ms，P99 为 46.1 / 46.6 ms，最慢 1% 为 15.60 / 16.89 FPS。总计 13,745,598 次合格调用，平均每帧返回外层约 10,858 次。
 
 13 个间隔超过 50 ms。最长 96.1 ms，其中 58.8 ms 在等待。扣除显式等待与主动让出后还有两个间隔超过 50 ms，全部间隔的剩余均值为 32.20 ms，仍超 60 FPS 预算 15.53 ms。音乐到达 62 包，欠载 0 次。收到本机页数据 10,354,688 字节。相较[前次连续标量单跑](scalar-sidecar.md#连续批处理独立计时)，均值改善，两个窗口的 P99 均偏高。两轮独立启动的读取与系统负载不同，保留为选项。
+
+## 在常量批处理上组合 D3DX 数学调用
+
+[数学模块](../tools/perf/math_batch.py)共 1,391 字节。只对固定 PE 导入表中符合原提供者、参数、调用约定与调度要求的八项服务尝试批内继续。保留原有读写顺序、浮点计算、别名处理及奇异逆矩阵返回值。未绑定的入口、可变拦截和图像方法仍按原路径处理。两类调用可以分别启停。试玩选项 `--math` 同时开启常量与连续批处理。
+
+[真实导入桩差分](../tests/perf/math_batch.mjs)覆盖 120 项目标边界和错位布局、后续调用栈被写入、特殊值、逆矩阵失败、预算及回调，另按室外单帧频次组合 3,689 次数学调用进行对照。使用临时服务实际收到的脚本和 e498f94dc7f1 复验已有两项标量、常量与数学差分均通过。
+
+[同实例测量](../reports/tes4-1.0.228-cb6aa2fb/math-batch-1920x1080-e498f94dc7f1-local.json)两边始终启用常量合并，B 增加数学合并。2 个 30 秒窗口各去掉开头 32 帧及不完整组。B 全部入选帧的 3,429,524 次数学调用均以批处理提交，A 对应计数为零。两窗 B 的实际绘制分别比 A 多 13 和少 4 次。
+
+| 顺序 | 每边帧数 | 轮询 A / B | B 每帧矩阵 / 向量 | B 更快组数 | 组均值 A−B 中位 ms | 扣等待及让出后 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 460 | 10,768 / 7,227 | 2,222 / 1,434 | 79 / 115 | 0.500 | 0.525 |
+| BAABABBA | 476 | 10,797 / 7,236 | 2,233 / 1,438 | 86 / 119 | 0.475 | 0.425 |
+
+| 顺序 | 均值 A / B ms | P95 A / B ms | P99 A / B ms | 最慢 1% A / B FPS |
+|---|---:|---:|---:|---:|
+| ABBABAAB | 31.69 / 31.22 | 34.8 / 33.3 | 42.7 / 44.3 | 17.27 / 17.70 |
+| BAABABBA | 30.60 / 30.00 | 33.1 / 31.4 | 45.5 / 39.3 | 18.44 / 21.68 |
+
+混合 1,941 个间隔为 32.33 FPS，12 个超过 50 ms，最长 87.8 ms，音乐欠载计数为零。首窗 P99 变差，其他三项长尾统计在两窗中的变化不能替代多场景持续验证。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.constant_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-vlook/candidate --output build/math-switch.json --math
+.venv/bin/python -m tools.perf.constant_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-vlook/candidate --output build/math-time.json --math --timing
+.venv/bin/python -m tools.perf.check_compact_sidecar --lookup --math --build build/fps-vlook/candidate
+```
+
+### 数学与常量组合独立计时
+
+[独立运行](../reports/tes4-1.0.228-cb6aa2fb/math-time-1920x1080-e498f94dc7f1-local.json)采用 e498f94dc7f1 和 `--math`，全程保留连续批处理。1,907 个间隔平均 **31.75 FPS**，平均帧时间 31.50 ms，前后窗 P95 为 35.5 / 33.0 ms，P99 为 46.8 / 44.2 ms，最慢 1% 为 17.19 / 16.82 FPS，最差 10 秒为 31.2 FPS。共提交常量 14,284,771 次、数学 7,001,085 次，返回外层 13,810,332 次。13 个间隔超过 50 ms。最长 90.3 ms 位于第二窗检查点之后。音乐 63 包，欠载 0 次。扣掉等待与让出仍需 31.14 ms，较 60 FPS 预算多 14.47 ms。
