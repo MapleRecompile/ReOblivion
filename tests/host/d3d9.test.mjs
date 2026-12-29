@@ -892,6 +892,40 @@ test('stream bindings validate resource types and keep storage alive without ret
   assert.equal(destroyed.at(-1),80);
 });
 
+test('all eight streams and the index buffer retain binding order across replacement and reset',()=>{
+  const {dev,call,get,graphics,destroyed,stats}=bufferFixture();
+  const expected=new Map(),sizes=new Map();
+  function bind(slot,ptr,offset=0) {
+    const stride=slot===-1?0:20;
+    assert.equal(slot===-1?dev(104,ptr):dev(100,slot,ptr,offset,stride),0);
+    if (ptr) expected.set(slot,{slot,ptr,offset,stride});
+    else expected.delete(slot);
+    assert.deepEqual(graphics.stateStats().bindings,[...expected.values()]);
+  }
+  for (const slot of [6,3,-1,7,4,0,5,2,1]) {
+    const size=128+slot*4;
+    assert.equal(slot===-1?dev(27,size,0,101,1,out+4,0):dev(26,size,520,258,0,out+4,0),0);
+    const ptr=get(out+4);
+    sizes.set(ptr,size);
+    bind(slot,ptr);
+  }
+  const first=expected.get(6).ptr,last=expected.get(1).ptr;
+  bind(6,last,8);
+  bind(1,first,12);
+  for (const slot of [-1,3,0]) {
+    const {ptr}=expected.get(slot);
+    bind(slot,0);
+    bind(slot,0);
+    bind(slot,ptr);
+  }
+  for (const ptr of sizes.keys()) assert.equal(call(ptr,2,[]).eax,0);
+  assert.deepEqual(destroyed,[]);
+  assert.equal(dev(16,p),0);
+  assert.deepEqual(destroyed,[...expected.values()].map(({ptr})=>sizes.get(ptr)));
+  assert.deepEqual(graphics.stateStats().bindings,[]);
+  assert.equal(stats().live,0);
+});
+
 test('triangle lists validate signed vertex bounds and preserve draw offsets across pipeline retry',()=>{
   const {dev,call,get,target,guest}=bufferFixture();
   const packets=[];
