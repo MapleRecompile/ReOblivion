@@ -2,16 +2,19 @@
 import argparse
 from collections import Counter, defaultdict
 import json
+import mmap
+import subprocess
 from pathlib import Path
 import re
 
-from tools.analyze.pe import require
+from tools.analyze.pe import REPORT, ROOT, require
 from tools.build_client import sha, snapshot
 from tools.perf import reference_engine, route_engine
 from tools.perf.stack_trial import build_trial
 from tools.perf.virtual_calls import PROFILE, DIGEST
 from tools.perf.zone_dot import HEADER
-from tools.perf.zone_tail import DEF, ROUTER, definitions
+from tools.perf.zone_tail import DEF, ROUTER, definitions, spans
+from tools.perf.play_dispatch import selection
 
 ROUTE=re.compile(r'return ((?:(?:stack|pair|prefix|arena)_)?zone_([0-9a-f]{8}))\(c,va,left,prev\);')
 ARGS='X86* c,uint32_t va,uint32_t& left,uint32_t& prev'
@@ -137,8 +140,52 @@ def rewrite(source,paired):
     return stats
 
 
+def check_entry(lines,targets):
+    """Allow block headers and hoisted constants but require the first branches in order."""
+    ops=[]
+    for line in lines.splitlines():
+        match=re.match(r'^\s*[a-f0-9]+:\s+([^#]+)',line)
+        if match:
+            parts=match[1].split()
+            if parts[0]!='block':
+                ops.append(parts)
+    i=0
+    for pc in targets:
+        if i+1<len(ops) and ops[i][0]=='i32.const' and ops[i+1][0]=='local.set':
+            i+=2
+        require(i+4<=len(ops) and ops[i:i+3]==[['local.get','1'],['i32.const',str(pc)],['i32.eq']]
+                and ops[i+3][0]=='br_if',f'missing priority branch at {pc:#x}')
+        i+=4
+
+
+def check(path):
+    source=ROOT/'generated/post'
+    m=snapshot(source)
+    reports=[json.loads((REPORT/f'walk-{name}.json').read_bytes()) for name in ('steady','wide','visits')]
+    pcs=selection(tuple(int(k,16) for k in m['sceneRegions']),m['files']['source-map.json'],reports)
+    require(sha(PROFILE)==DIGEST,'unexpected dynamic profile')
+    chosen,stats=choose(set(pcs),json.loads(PROFILE.read_bytes())['edges'])
+    with path.open('rb') as file,mmap.mmap(file.fileno(),0,access=mmap.ACCESS_READ) as data:
+        ranges=list(spans(data,b'priority_zone_'))
+    require(len(ranges)==len(chosen),'wrong number of priority functions')
+    ld=subprocess.check_output(['em++','-print-prog-name=wasm-ld'],text=True).strip()
+    tool=Path(ld).with_name('llvm-objdump')
+    text=subprocess.check_output([tool,'-d','--no-show-raw-insn',f'--start-address={ranges[0][0]}',
+                                  f'--stop-address={ranges[-1][1]}',path],text=True)
+    parts=re.split(r'^\w+ <priority_zone_([0-9a-f]+)\(.*?>:',text,flags=re.M)
+    bodies={int(z,16):s for z,s in zip(parts[1::2],parts[2::2],strict=True)}
+    require(bodies.keys()==chosen.keys(),'changed priority function set')
+    for zone,targets in chosen.items():
+        check_entry(bodies[zone],targets)
+    return dict(**stats,priorityBytes=sum(b-a for a,b in ranges),wasmBytes=path.stat().st_size,sha256=sha(path))
+
+
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--output',type=Path,required=True)
+    mode=cli.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--output',type=Path)
+    mode.add_argument('--check',type=Path,help='verify linked branches in a built candidate directory')
     args=cli.parse_args()
-    print(json.dumps(build_trial(args.output,True,rewrite,late_prefix=True)))
+    if args.output:
+        build_trial(args.output,True,rewrite,late_prefix=True)
+    print(json.dumps(check((args.check or args.output)/'oblivion.wasm')))

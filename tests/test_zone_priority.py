@@ -84,3 +84,24 @@ class ZonePriority(unittest.TestCase):
                        self.driver+priority.HEADER+'00400009(X86* c) {\n}\n']:
             with self.assertRaises(ValueError):
                 priority.transform(driver,self.regions,self.targets)
+
+    def test_llvm_must_retain_the_ordered_tests_before_the_switch(self):
+        code="""   400a: block
+ 400b: local.get 1
+ 400c: i32.const 12345
+ 400f: i32.eq
+ 4010: br_if 4 # down
+ 4012: i32.const 111
+ 4015: local.set 4
+ 4016: local.get 1
+ 4018: i32.const 111
+ 401a: i32.eq
+ 401b: br_if 1
+ 401c: br_table 1 0
+"""
+        priority.check_entry(code,[12345,111])
+        for bad in (code.replace('local.get 1','local.get 0'),code.replace('i32.eq','i32.ne'),
+                    code.replace('br_if','br'),code.replace('i32.const 111','i32.const 112'),
+                    code[code.index(' 4012:'):]):
+            with self.assertRaisesRegex(ValueError,'missing priority branch'):
+                priority.check_entry(bad,[12345,111])
