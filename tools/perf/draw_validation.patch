@@ -107,7 +107,7 @@ diff --git a/web/host/d3d_state.mjs b/web/host/d3d_state.mjs
    // D3DSAMP keys 1..13 are contiguous on all 16 pixel samplers. Keep
    // a compact row for decoding and the original 64-stride map for
 @@ -127,5 +130,8 @@ export function deviceState(com,width,height) {
-     if (map.get(key)!==value) {
+     if (previous!==value) {
        map.set(key,value);
 -      if (map===state.render) renderWords[key]=value;
 +      if (map===state.render) {

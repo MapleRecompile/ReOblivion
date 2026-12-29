@@ -37,6 +37,37 @@ test('state writes are isolated from prior snapshots and keyed without stage ali
   assert.deepEqual(before,defaults());
 });
 
+test('valid render and stage writes resolve each state key once',()=>{
+  const state=deviceState({},640,480);
+  const {render,stage}=state.drawState();
+  let reads=0;
+  for (const map of [render,stage]) {
+    for (const name of ['has','get']) map[name]=function(key) {
+      reads++;
+      return Map.prototype[name].call(this,key);
+    };
+  }
+  for (const value of [0,0,0xffffffff,0xffffffff]) {
+    assert.equal(state.call('SetRenderState',7,value),0);
+    assert.equal(state.call('SetTextureStageState',0,1,value),0);
+  }
+  assert.equal(reads,8);
+  assert.equal(state.call('SetRenderState',0,0),0x8876086c);
+  assert.equal(state.call('SetTextureStageState',0,0,0),0x8876086c);
+  assert.equal(state.stats().writes,8);
+  assert.equal(state.stats().changes,4);
+});
+
+test('sampler filters accept exactly point and linear DWORDs after each change',()=>{
+  const state=deviceState({},640,480);
+  for (const key of [5,6]) {
+    for (const value of [0,1,3,0xffffffff,2]) {
+      assert.equal(state.call('SetSamplerState',0,key,value),0);
+      assert.equal(!!state.drawSampler(0),value===1 || value===2);
+    }
+  }
+});
+
 test('unaligned transform inputs are snapshots and MultiplyTransform uses new times previous',()=>{
   const view=new DataView(new ArrayBuffer(128));
   const state=deviceState({view,span:(p,n)=>p>0 && p+n<=128},640,480);

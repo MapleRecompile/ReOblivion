@@ -53,7 +53,7 @@ export function deviceState(com,width,height) {
     const u=addresses[samplerWords[base+1]],v=addresses[samplerWords[base+2]];
     const mag=samplerWords[base+5],min=samplerWords[base+6],mip=samplerWords[base+7];
     const bias=samplerFloats[base+8];
-    if (!u || !v || ![1,2].includes(mag) || ![1,2].includes(min) ||
+    if (!u || !v || mag<1 || mag>2 || min<1 || min>2 ||
         mip>2 || !Number.isFinite(bias) || bias< -16 || bias>15.99 ||
         samplerWords[base+9] || samplerWords[base+11]) return null;
     slot.u=u;
@@ -122,9 +122,11 @@ export function deviceState(com,width,height) {
   }
   let changes=0,writes=0,debugMonitor=false,debugTokens=0;
   function set(map,key,value) {
-    if (!map.has(key)) return invalid;
+    // Every supported key holds a DWORD, including zero and 0xffffffff.
+    const previous=map.get(key);
+    if (previous===undefined && !map.has(key)) return invalid;
     writes++;
-    if (map.get(key)!==value) {
+    if (previous!==value) {
       map.set(key,value);
       if (map===state.render) renderWords[key]=value;
       changes++;
