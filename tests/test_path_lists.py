@@ -69,3 +69,29 @@ class PathLists(unittest.TestCase):
         rows[1]['timedPromotions'] = -1
         with self.assertRaisesRegex(ValueError, 'invalid timed promotion'):
             path_lists.evidence(data)
+
+    def test_measured_lists_and_demand(self):
+        from tools.perf import camera_match, path_trial
+        baseline, data = [json.loads((REPORT/name).read_bytes()) for name in (
+            'outdoor-cold-async-rss-io3-120s-1920x1080-76eefdad55d6-local.json',
+            'path-lists-async-rss-io3-120s-1920x1080-76eefdad55d6-local.json')]
+        report = path_lists.evidence(data)
+        self.assertIs(data['listsEnabled'], True)
+        self.assertIs(data['listsIO3'], True)
+        self.assertEqual(report['timing']['intervals'], 6479)
+        self.assertEqual(report['lists']['totals'], [12796, 13268, 30721])
+        self.assertEqual(report['lists']['activeFrames'], 7)
+        peak = report['lists']['peak']
+        self.assertEqual(peak['frame'], data['pathTrial']['mostLocks']['frame'])
+        self.assertEqual((peak['frame'], peak['count']+peak['filtered'], peak['locks']),
+                         (5547, 26023, 115604))
+        self.assertEqual(report['budget']['received'], 14087064)
+        self.assertEqual(data['reload']['music']['underruns'], 0)
+        with path_resume.lighting(True), path_trial.configuration('1'):
+            camera = camera_match.compare(baseline, data)
+        self.assertTrue(camera['comparable'])
+        self.assertLess(camera['maxXY'], .78)
+        with self.assertRaisesRegex(ValueError, 'unexpected list coverage'):
+            path_lists.evidence(dict(data, listsEnabled=False))
+        with self.assertRaisesRegex(ValueError, 'unexpected player build'):
+            path_lists.evidence(dict(data, sidecarSha256=baseline['sidecarSha256']))
