@@ -145,7 +145,15 @@ def report(data):
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
     toggle='math'
-    if 'storeModes' in data:
+    if 'queryModes' in data:
+        from tools.perf import lock_soak
+        require(data['queryModes']=={'A':'off','B':'on'} and
+                not any(k in data for k in ('threadModes','planeModes','routeModes','chainModes','storeModes','directModes')) and
+                all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes','mergeModes','lockModes')),
+                'wrong query modes')
+        toggle='queries'
+        orders=lock_soak.verify(samples,inline_query=True)['orders']
+    elif 'storeModes' in data:
         from tools.perf import plane_soak
         require(data['storeModes']=={'A':'off','B':'on'} and data.get('mergeModes')=='on' and
                 not any(k in data for k in ('threadModes','planeModes','routeModes','chainModes','lockModes','directModes')) and

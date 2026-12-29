@@ -10,6 +10,7 @@ from tests.test_plane_soak import windows
 from tools import perf
 from tools.analyze.pe import ROOT
 from tools.perf import lock_soak as lock
+from tools.perf import reference_tail
 from tools.perf.scalar_soak import SAVE,SOAK
 
 
@@ -22,6 +23,21 @@ def samples(timing=False):
             row['locks']=[2 if v else 0 for v in row.pop('planes')]
             total+=sum(row['locks'])
         row['lockHits']=total
+    return rows
+
+
+def query_samples(timing=False):
+    rows=samples(timing)
+    total=2**32-1
+    for i,row in enumerate(rows):
+        row.update(frame=41*i,elapsedMs=1230*i,switches=0,sideCalls=124*i,lockHits=41*i)
+        if i:
+            row['threadPairs']=[int(v>0) for v in row['locks']]
+            total+=sum(row['threadPairs'])
+            row['locks']=[1]*41
+            row['timing'].update(longestMs=30,overMs={'50':0,'100':0})
+            row['demand']=dict(received=0,rows=[])
+        row['threadHits']=total
     return rows
 
 
@@ -43,6 +59,81 @@ def routes():
 
 
 class LockSoak(unittest.TestCase):
+    def test_inline_queries_cover_both_js_and_wasm_enters(self):
+        rows=query_samples()
+        # Two pairs with only one cached lock means at least one JS Enter.
+        rows[2]['threadPairs'][32]=2
+        rows[2]['threadHits']+=1
+        result=lock.verify(rows,inline_query=True)
+        self.assertEqual(result['threadPairs']['BAABABBA']['calls'],5)
+        self.assertEqual(result['locks']['BAABABBA']['calls'],8)
+        data=dict(reload=dict(soak=rows),mathBatch=True,mergeModes='on',lockModes='on',
+                  scanModes='on',stateModes='on',inlineModes='on',queryModes=dict(A='off',B='on'))
+        tail=reference_tail.report(data)
+        self.assertEqual(tail['toggle'],'queries')
+        for order in tail['orders'].values():
+            for arm in 'AB':
+                self.assertEqual(order[arm]['workload']['lockHits']['median'],1)
+                self.assertEqual(order[arm]['workload']['threadHits']['median'],int(arm=='B'))
+        with self.assertRaisesRegex(ValueError,'wrong query'):
+            reference_tail.report(dict(data,lockModes=data['queryModes']))
+
+    def test_query_counters_and_budget(self):
+        for timing in (False,True):
+            rows=query_samples(timing)
+            last=rows[2]
+            last['sideCalls']=rows[1]['sideCalls']+82+sum(last['threadPairs'])
+            lock.verify(rows,timing=timing,inline_query=True)
+            last['sideCalls']-=1
+            with self.assertRaisesRegex(ValueError,'thread pair counts'):
+                lock.verify(rows,timing=timing,inline_query=True)
+        for field,index,value in [('threadPairs',0,0),('threadPairs',1,1),('threadPairs',40,4),
+                                  ('threadPairs',0,True),('locks',1,0)]:
+            rows=query_samples()
+            last=rows[2]
+            last['threadHits' if field=='threadPairs' else 'lockHits']+=value-last[field][index]
+            last[field][index]=value
+            with self.assertRaisesRegex(ValueError,'mode|budget|counts'):
+                lock.verify(rows,inline_query=True)
+        with self.assertRaisesRegex(ValueError,'pinned scan'):
+            lock.run(None,None,None,None,'bad',inline_query=True)
+
+    def test_query_selects_private_helper_and_switches_only_thread_pairing(self):
+        helper=SimpleNamespace(prepare=prepare,DIGEST='query')
+        for timing in (False,True):
+            def launch(image,chrome,key,build,digest,mode,setup,*,module):
+                self.assertIs(module,helper)
+                with TemporaryDirectory() as folder:
+                    host=Path(folder)
+                    module.prepare(host)
+                    files=routes()
+                    setup(files,host)
+                    self.assertIn(b'mergePasses:true',files[lock.WORKER][1]())
+                    code=files[SOAK][1]().decode()
+                    runtime=files[lock.RUNTIME][1]().decode()
+                    subprocess.run(['node','--input-type=module','--check'],input=code,text=True,check=True)
+                for field in ('inlineMath','lock'):
+                    self.assertIn(field+'Batch(true);',runtime if timing else code)
+                self.assertIn('threadHits:rt.threadPairCount()',code)
+                self.assertIn('threadPairs:threadPairs.splice(0)',code)
+                self.assertIn('rt.sidecarCalls()-2*rt.scanCount()-rt.threadPairCount()',code)
+                if timing:
+                    self.assertIn('threadPairBatch(true);',runtime)
+                    self.assertNotIn('trial.enabled()',code)
+                else:
+                    self.assertNotIn('rt.lockBatch(trial.enabled())',code)
+                    self.assertEqual(code.count('rt.threadPairBatch(trial.enabled());'),2)
+                    self.assertLess(code.index('threadPairs.splice(0)'),code.index('if (swapped) rt.threadPairBatch'))
+                return dict(summary={},reload=dict(soak=query_samples(timing)))
+
+            with patch.object(perf,'lock_query',helper,create=True),patch('tools.perf.play_compact.SCAN','fixture'), \
+                    patch.object(lock.plane_soak,'inline_run',side_effect=launch):
+                result=lock.run(None,None,None,None,'fixture',timing=timing,inline_query=True)
+            self.assertEqual(result['mergeModes'],'on')
+            self.assertEqual(result['lockModes'],'on')
+            self.assertEqual(result['queryModes'],'on' if timing else dict(A='off',B='on'))
+            self.assertIn('threadPairs',result['summary'])
+
     def test_all_frames_checked_but_only_balanced_groups_reported(self):
         rows=samples()
         result=lock.verify(rows)

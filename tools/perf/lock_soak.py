@@ -13,7 +13,7 @@ RUNTIME='/web/host/runtime.mjs'
 WORKER='/tests/host/exterior_worker.mjs'
 
 
-def install(routes,host,*,timing=False):
+def install(routes,host,*,timing=False,inline_query=False):
     def edit(path,changes):
         mime,read=routes[path]
         code=read().decode()
@@ -23,7 +23,7 @@ def install(routes,host,*,timing=False):
         routes[path]=(mime,lambda:code.encode())
 
     if timing:
-        reference_soak.standalone(routes,host,inline=True)
+        reference_soak.standalone(routes,host,inline=True,threads=inline_query)
         # Start at runtime initialization. Include the same five scalar
         # counters as the paired controller. Lock hits are counted separately.
         edit(RUNTIME,[
@@ -34,6 +34,10 @@ def install(routes,host,*,timing=False):
             ('const polls=batchPoll(rt);','const polls=batchPoll(rt);\n  const initialIdle=rt.idleTurns();'),
             ('pollCalls,pollTurns,frame,',
              'pollCalls,pollTurns,idle:rt.idleTurns()-initialIdle,sideCalls:rt.sidecarCalls(),frame,')])
+    elif inline_query:
+        # The thread probe already toggles only after Present and take().
+        reference_soak.install(routes,host,threads=True)
+        edit(SOAK,[('rt.inlineMathBatch(true);','rt.inlineMathBatch(true);\n  rt.lockBatch(true);')])
     else:
         reference_soak.install(routes,host,inline=True)
         # Keep inline math in both arms. The existing selector runs only
@@ -63,12 +67,32 @@ def install(routes,host,*,timing=False):
         lastLocks=totalLocks;
         if (at>=nextTurn) {'''),
         ('yieldMs:parked','yieldMs:parked,locks:locks.splice(0)')])
+    if inline_query:
+        # Scans consume two scalar calls, paired thread queries one. The
+        # matching Enter can have completed on either side of the boundary.
+        edit(SOAK,[
+            ('  const locks=[];', '''  const locks=[];
+  const spare=()=>rt.sidecarCalls()-2*rt.scanCount()-rt.threadPairCount();
+  let lastSpare=spare();'''),
+            ('        lastLocks=totalLocks;', '''        lastLocks=totalLocks;
+        const currentSpare=spare();
+        if (currentSpare<lastSpare) throw Error('thread queries exceed scalar calls');
+        lastSpare=currentSpare;''')])
+        if timing:
+            edit(SOAK,[
+                ('  const locks=[];', '''  const locks=[],threadPairs=[];
+  let lastQueries=rt.threadPairCount();'''),
+                ('        lastLocks=totalLocks;', '''        lastLocks=totalLocks;
+        const queries=rt.threadPairCount();
+        threadPairs.push(queries-lastQueries);
+        lastQueries=queries;'''),
+                ('locks:locks.splice(0)','locks:locks.splice(0),threadPairs:threadPairs.splice(0)')])
 
 
-def verify(samples,*,timing=False):
+def verify(samples,*,timing=False,inline_query=False):
     require(len(samples)==3,'expected two 30-second windows')
     orders={} if timing else quick_soak.order_summaries(samples,False)
-    reports={}
+    reports,queries={},{}
     for n,(prev,cur) in enumerate(zip(samples,samples[1:]),1):
         hits=cur['locks']
         require(len(hits)==cur['timing']['intervals'] and hits and
@@ -78,29 +102,58 @@ def verify(samples,*,timing=False):
         steps,pairs,states,_,constants,math=totals
         idle=cur['idle']-prev['idle']
         side=cur['sideCalls']-prev['sideCalls']
-        require(idle>=0 and 2*pairs<=side and side+states+constants+math+sum(hits)<=steps-idle,
+        lock_turns=sum(hits)
+        if inline_query:
+            counts=cur['threadPairs']
+            require(len(counts)==len(hits) and
+                    all(type(v) is int and 0<=v<2**53 for v in (prev['threadHits'],cur['threadHits'],*counts))
+                    and sum(counts)==cur['threadHits']-prev['threadHits']<=side-2*pairs,
+                    'invalid thread pair counts')
+            # Do not charge a Wasm Enter twice, or assume every Enter hit.
+            lock_turns=sum(map(max,hits,counts))
+        require(idle>=0 and 2*pairs<=side and side+states+constants+math+lock_turns<=steps-idle,
                 'lock hits exceed available turns')
         if timing:
             require(min(hits)>0,'inactive standalone lock frame')
             pattern='window'+str(n)
             active=hits
+            if inline_query:
+                selected=counts
         else:
             pattern,rows,end=plane_soak.check_paired(prev,cur,*totals)
             for i,(v,row) in enumerate(zip(hits,rows)):
                 used=2*cur['scanned'][i]+cur['states'][i]+cur['inlined'][i]
-                require((v>0)==(pattern[i%8]=='B') and used+v<=row[1],'lock mode or frame budget')
-            active=[hits[i] for i in range(32,end) if pattern[i%8]=='B']
-            require(active and len(active)==orders[pattern]['B']['n'],'misaligned lock frames')
+                enabled=pattern[i%8]=='B'
+                require((v>0)==(inline_query or enabled) and used+v<=row[1],'lock mode or frame budget')
+                if inline_query:
+                    q=counts[i]
+                    require((q>0)==enabled and used+max(v,q)+q<=row[1],'query mode or frame budget')
+            active=[hits[i] for i in range(32,end) if inline_query or pattern[i%8]=='B']
+            if inline_query:
+                selected=[counts[i] for i in range(32,end) if pattern[i%8]=='B']
+            require(active and len(active)==orders[pattern]['B']['n']*(2 if inline_query else 1),
+                    'misaligned lock frames')
+        if inline_query:
+            require(selected and min(selected)>0,'inactive thread pairs')
+            queries[pattern]=dict(enabledFrames=len(selected),hitFrames=len(selected),calls=sum(selected),
+                                  callsPerFrame=sum(selected)/len(selected))
         reports[pattern]=dict(enabledFrames=len(active),hitFrames=len(active),calls=sum(active),
                               callsPerFrame=sum(active)/len(active))
     result=dict(locks=reports)
+    if inline_query:
+        result['threadPairs']=queries
     if not timing:
         result['orders']=orders
     return result
 
 
-def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_us=None):
-    from tools.perf import lock_cache
+def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_us=None,inline_query=False):
+    if inline_query:
+        from tools.perf.play_compact import SCAN
+        require(digest==SCAN,'inline query needs the pinned scan engine')
+        from tools.perf import lock_query as helper
+    else:
+        from tools.perf import lock_cache as helper
     require(not async_music or timing,'async music requires a continuous run')
 
     if profile_us is not None:
@@ -109,12 +162,12 @@ def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_u
     def setup(routes,host):
         if profile_us is not None:
             soak_cpu.instrument(routes)
-        install(routes,host,timing=timing)
+        install(routes,host,timing=timing,inline_query=inline_query)
         if async_music:
             ini_soak.install(routes,'control',async_music=True)
 
     def launch(browser):
-        return plane_soak.inline_run(image,browser,key,build,digest,'lock',setup,module=lock_cache)
+        return plane_soak.inline_run(image,browser,key,build,digest,'lock',setup,module=helper)
 
     if profile_us is None:
         data=launch(chrome)
@@ -122,9 +175,11 @@ def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_u
         data,profiles=player_cpu.capture(chrome,profile_us,launch)
     if async_music:
         ini_soak.record(data,'control',async_music=True)
-    data['summary'].update(verify(data['reload']['soak'],timing=timing))
+    data['summary'].update(verify(data['reload']['soak'],timing=timing,inline_query=inline_query))
     data['mergeModes']='on'
-    data['lockModes']='on' if timing else dict(A='off',B='on')
+    data['lockModes']='on' if timing or inline_query else dict(A='off',B='on')
+    if inline_query:
+        data['queryModes']='on' if timing else dict(A='off',B='on')
     if profile_us is not None:
         return profile_report(data,profiles,profile_us)
     return data
@@ -136,12 +191,16 @@ def profile_report(data,profiles,interval):
     result.update({k:data[k] for k in ('continuousBatch','mathBatch','sidecarSha256',
                    'scanModes','stateModes','inlineModes','mergeModes','lockModes')})
     result['asyncMusicStart']=data.get('asyncMusicStart',False)
+    if 'queryModes' in data:
+        result['queryModes']=data['queryModes']
     result['zones']=player_cpu.counts(profiles)
     rows=data['reload']['soak']
     for i,w in enumerate(result['windows']):
         require(sum(z[i+1] for z in result['zones'])==w['hits']['zone'],'missing profile zones')
         w['counts30s']={k:rows[i+1][k]-rows[i][k] for k in ('frame','pollCalls','pollTurns','pairs',
                          'stateHits','constantHits','mathHits','inlineHits','lockHits','sideCalls','idle')}
+        if 'queryModes' in data:
+            w['counts30s']['threadHits']=rows[i+1]['threadHits']-rows[i]['threadHits']
     return result
 
 
@@ -153,16 +212,17 @@ def main():
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--timing',action='store_true',help='enable lock batching from startup')
+    cli.add_argument('--inline-query',action='store_true',help='test thread queries with the lock cache always enabled')
     cli.add_argument('--async-music',action='store_true',help='verify asynchronous music with --timing')
     cli.add_argument('--profile-us',type=int,help='sample Worker CPU during --timing, replacing FPS output')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
-             timing=args.timing,async_music=args.async_music,profile_us=args.profile_us)
+             timing=args.timing,async_music=args.async_music,profile_us=args.profile_us,inline_query=args.inline_query)
     with args.output.open('x') as file:
         file.write(json.dumps(data,separators=(',',':'))+'\n')
     if args.profile_us is None:
-        print(data['summary'] if args.timing else data['summary']['locks'])
+        print(data['summary'] if args.timing else data['summary']['threadPairs' if args.inline_query else 'locks'])
     else:
         for row in data['windows']:
             print(row['hits'],row['jsLocations'][:5])
