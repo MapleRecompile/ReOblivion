@@ -31,7 +31,7 @@ def arm(rows, raw):
         if 0<excess<2*pause and row['waitUs']!=row['yieldUs']:
             row['majority']='wait' if row['waitUs']>row['yieldUs'] else 'yield'
     stats={}
-    for field in ('entries','draws','pairs','stateHits'):
+    for field in ('entries','draws','pairs','stateHits','inlineHits'):
         values=[r[field] for r in rows if field in r]
         if values:
             limit=rank(values,95)
@@ -105,6 +105,8 @@ def paired(samples, orders):
                 event['pairs']=after['scanned'][i]
             if 'states' in after:
                 event['stateHits']=after['states'][i]
+            if 'inlined' in after:
+                event['inlineHits']=after['inlined'][i]
             arms[pattern[i%8]].append(event)
             events.append(event)
         out[pattern]={key:arm(group,orders[pattern][key]) for key,group in arms.items()}
@@ -125,7 +127,12 @@ def report(data):
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
     toggle='math'
-    if 'stateModes' in data:
+    if 'inlineModes' in data:
+        require(data['inlineModes']=={'A':'off','B':'on'} and data.get('scanModes')=='on' and
+                data.get('stateModes')=='on','wrong inline modes')
+        toggle='inline'
+        orders=reference_soak.verify(samples,inline=True)['orders']
+    elif 'stateModes' in data:
         require(data['stateModes']=={'A':'off','B':'on'} and data.get('scanModes')=='on','wrong state modes')
         toggle='states'
         orders=reference_soak.verify(samples,states=True)['orders']

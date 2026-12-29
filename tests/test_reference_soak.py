@@ -29,7 +29,7 @@ class ReferenceSoak(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'counts'):
             trial.verify(windows)
 
-    def paired_code(self,states):
+    def paired_code(self,states,inline=False):
         paths=[SAVE,SOAK,'/tests/host/exterior_worker.mjs',
                *['/web/host/'+name+'.mjs' for name in ('runtime','startup','locals')]]
         routes={p:('text/javascript',(ROOT/p[1:]).read_bytes) for p in paths}
@@ -41,7 +41,7 @@ class ReferenceSoak(unittest.TestCase):
             for name in ('startup','locals'):
                 path=Path('web/host')/(name+'.mjs')
                 (host/path).write_bytes((ROOT/path).read_bytes())
-            trial.install(routes,host,states=states)
+            trial.install(routes,host,states=states,inline=inline)
         code=routes[SOAK][1]().decode()
         subprocess.run(['node','--input-type=module','--check'],input=code,text=True,check=True)
         return code
@@ -61,7 +61,7 @@ class ReferenceSoak(unittest.TestCase):
         self.assertLess(code.index('states.push('),code.index('const paired=trial?.take()'))
         self.assertLess(code.index('states.splice(0)'),code.index('if (swapped) rt.stateBatch'))
 
-    def standalone_code(self,states):
+    def standalone_code(self,states,inline=False):
         from unittest.mock import patch
         paths=[SAVE,SOAK,'/tests/host/exterior_worker.mjs',
                *['/web/host/'+name+'.mjs' for name in ('runtime','startup','locals')]]
@@ -76,7 +76,7 @@ class ReferenceSoak(unittest.TestCase):
                 path=Path('web/host')/(name+'.mjs')
                 (host/path).write_bytes((ROOT/path).read_bytes())
             with patch.object(trial.quick_soak,'seed',side_effect=AssertionError('recursive seed')):
-                trial.standalone(routes,host,states=states)
+                trial.standalone(routes,host,states=states,inline=inline)
         runtime=routes['/web/host/runtime.mjs'][1]()
         self.assertIn(b'run:w.sidecarRun,advance',runtime)
         self.assertIn(b'scanBatch(true);',runtime)
@@ -135,3 +135,37 @@ class ReferenceSoak(unittest.TestCase):
         windows[1]['scanned'][1]+=1
         with self.assertRaisesRegex(ValueError,'scan inactive'):
             trial.verify(windows,states=True)
+
+    def test_inline_modes_keep_all_earlier_batches(self):
+        code=self.paired_code(False,inline=True)
+        self.assertEqual(code.count('rt.inlineMathBatch(trial.enabled())'),2)
+        for method in ('math','scan','state'):
+            self.assertEqual(code.count('rt.'+method+'Batch(true)'),1)
+        self.assertLess(code.index('inlined.splice(0)'),code.index('if (swapped) rt.inlineMathBatch'))
+        runtime,code=self.standalone_code(False,inline=True)
+        self.assertIn(b'stateBatch(true);\n    inlineMathBatch(true);',runtime)
+        self.assertIn(b'inlineHits:rt.inlineMathCount()',code)
+
+    def test_inline_counts_are_a_subset_of_math_not_extra_steps(self):
+        windows=samples()
+        pairs=states=hits=0
+        for row in windows:
+            if 'paired' in row:
+                parts=row['paired']
+                row['scanned']=[1]*len(parts['rows'])
+                row['states']=[3]*len(parts['rows'])
+                row['inlined']=[int(parts['pattern'][i%8]=='B')*2 for i in range(len(parts['rows']))]
+                pairs+=sum(row['scanned'])
+                states+=sum(row['states'])
+                hits+=sum(row['inlined'])
+            row.update(pairs=pairs,stateHits=states,inlineHits=hits)
+        result=trial.verify(windows,inline=True)
+        self.assertEqual(result['inline']['ABBABAAB']['callsPerFrame'],2)
+        counts=windows[1]['inlined']
+        counts[:2]=[2,0]
+        with self.assertRaisesRegex(ValueError,'disabled'):
+            trial.verify(windows,inline=True)
+        counts[:2]=[0,2]
+        windows[1]['mathHits']=39
+        with self.assertRaisesRegex(ValueError,'inline counts'):
+            trial.verify(windows,inline=True)

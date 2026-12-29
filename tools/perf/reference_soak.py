@@ -11,7 +11,7 @@ from tools.perf import constant_soak,quick_soak,reference_batch,scalar_sidecar_s
 from tools.perf.play_compact import continuous_runtime
 
 
-def install(routes,host,*,states=False):
+def install(routes,host,*,states=False,inline=False):
     paired.instrument(routes,host,60,False,True)
 
     def edit(path,changes):
@@ -26,34 +26,36 @@ def install(routes,host,*,states=False):
     edit('/web/host/runtime.mjs',[(marker,continuous_runtime(marker))])
     edit(paired.SAVE,[('rt.attachDisplay(target);',"""Object.defineProperty(target,'lost',{writable:false,configurable:false});
     rt.attachDisplay(target,{constantReadOnly:true});""")])
-    switch='rt.stateBatch(trial.enabled());' if states else 'rt.scanBatch(trial.enabled());'
-    setup=('rt.scanBatch(true);\n  '+switch+'\n  let lastState=rt.stateCount();\n  const states=[];'
-           if states else switch)
-    per_frame="""const currentState=rt.stateCount();
-        states.push(currentState-lastState);
-        lastState=currentState;
-        """ if states else ''
-    stats='stateHits:rt.stateCount(),' if states else ''
-    capture='states:states.splice(0),' if states else ''
+    counters=[('scan','scanned','pairs')]
+    if states or inline:
+        counters.append(('state','states','stateHits'))
+    if inline:
+        counters.append(('inlineMath','inlined','inlineHits'))
+    switch=f'rt.{counters[-1][0]}Batch(trial.enabled());'
+    setup=''.join(f'rt.{key}Batch(true);\n  ' for key,_,_ in counters[:-1])+switch
+    per_frame=stats=capture=''
+    for key,series,total in counters:
+        setup+=f'\n  let prev_{key}=rt.{key}Count();\n  const {series}=[];'
+        per_frame+=f"""const now_{key}=rt.{key}Count();
+        {series}.push(now_{key}-prev_{key});
+        prev_{key}=now_{key};
+        """
+        stats+=f'{total}:rt.{key}Count(),'
+        capture+=f',{series}:{series}.splice(0)'
     edit(paired.SOAK,[
         ('const polls=batchPoll({poll:rt.poll,pollBatch:(n,b,p)=>rt.pollBatch(n,b,p,trial.enabled())});',
          """if (!rt.continuousBatch) throw Error('missing continuous batching');
   const polls=batchPoll(rt);
   rt.mathBatch(true);
-  """+setup+"""
-  let startScan=rt.scanCount();
-  const scanned=[];"""),
+  """+setup),
         ("return {mode:'poll',pollCalls,",
-         "return {"+stats+"pairs:rt.scanCount(),mathHits:rt.mathCount(),constantHits:rt.constantCount(),mode:'poll',pollCalls,"),
-        ('        if (at>=nextTurn) {','        '+per_frame+"""const currentScan=rt.scanCount();
-        scanned.push(currentScan-startScan);
-        startScan=currentScan;
-        if (at>=nextTurn) {"""),
-        ('yieldMs:parked});','yieldMs:parked,'+capture+'scanned:scanned.splice(0)});'),
+         "return {"+stats+"mathHits:rt.mathCount(),constantHits:rt.constantCount(),mode:'poll',pollCalls,"),
+        ('        if (at>=nextTurn) {','        '+per_frame+'if (at>=nextTurn) {'),
+        ('yieldMs:parked});','yieldMs:parked'+capture+'});'),
         ('      swapped=false;', '      if (swapped) '+switch+'\n      swapped=false;')])
 
 
-def verify(samples,*,states=False):
+def verify(samples,*,states=False,inline=False):
     orders=quick_soak.order_summaries(samples,False)
     coverage={}
     for prev,cur in zip(samples,samples[1:]):
@@ -67,7 +69,7 @@ def verify(samples,*,states=False):
         require(len(values)==len(rows) and all(type(x) is int and 0<=2*x<=r[1]
                 for x,r in zip(values,rows)) and sum(values)==cur['pairs']-prev['pairs']
                 and 2*sum(values)<=side,'unexpected pair counts')
-        if states:
+        if states or inline:
             counts=cur['states']
             require(len(counts)==len(rows) and all(type(n) is int and 0<=n<=r[1]-2*x
                     for n,x,r in zip(counts,values,rows)) and
@@ -76,24 +78,36 @@ def verify(samples,*,states=False):
             require(all(any(values[i] for i in range(32,len(rows)//8*8) if pattern[i%8]==arm)
                         for arm in 'AB'),'scan inactive in state comparison')
             values=counts
+        if inline:
+            hits=cur['inlined']
+            require(len(hits)==len(rows) and all(type(n) is int and 0<=n<=r[1]-2*x-y
+                    for n,x,y,r in zip(hits,cur['scanned'],counts,rows)) and
+                    sum(hits)==cur['inlineHits']-prev['inlineHits']<=math,'unexpected inline counts')
+            require(all(any(counts[i] for i in range(32,len(rows)//8*8) if pattern[i%8]==arm)
+                        for arm in 'AB'),'states inactive in inline comparison')
+            values=hits
         require(all(x==0 for i,x in enumerate(values) if pattern[i%8]=='A'),'hit in disabled frame')
         active=[v for i,v in enumerate(values) if 32<=i<len(rows)//8*8 and pattern[i%8]=='B']
         require(len(active)==orders[pattern]['B']['n'] and active,'misaligned scan window')
         item=dict(enabledFrames=len(active),hitFrames=sum(x>0 for x in active))
-        if states:
-            require(sum(active)>0,'state batch inactive')
+        if states or inline:
+            require(sum(active)>0,'selected batch inactive')
             item.update(calls=sum(active),callsPerFrame=sum(active)/len(active))
         else:
             item.update(pairs=sum(active),pairsPerFrame=sum(active)/len(active))
         coverage[pattern]=item
-    return {'orders':orders,('states' if states else 'scan'):coverage}
+    return {'orders':orders,('inline' if inline else 'states' if states else 'scan'):coverage}
 
 
-def standalone(routes,host,*,states=False):
+def standalone(routes,host,*,states=False,inline=False):
     setup='    mathBatch(true);\n    scanBatch(true);'
+    states=states or inline
     if states:
         setup+='\n    stateBatch(true);'
     stats='stateHits:rt.stateCount(),' if states else ''
+    if inline:
+        setup+='\n    inlineMathBatch(true);'
+        stats+='inlineHits:rt.inlineMathCount(),'
     constant_soak.install(routes,host,math=True,timing=True)
     for path,marker,new in [
         ('/web/host/runtime.mjs','    mathBatch(true);',setup),
@@ -105,9 +119,13 @@ def standalone(routes,host,*,states=False):
         routes[path]=(mime,lambda data=code.replace(marker,new).encode():data)
 
 
-def run(image,chrome,key,build,digest,*,timing=False,states=False):
+def run(image,chrome,key,build,digest,*,timing=False,states=False,inline=False):
     module=reference_batch
-    if states:
+    if inline:
+        from tools.perf import inline_math
+        module=inline_math
+        states=True
+    elif states:
         from tools.perf import state_batch
         module=state_batch
     require(digest==quick_soak.digest(build/'oblivion.wasm'),'unexpected engine')
@@ -116,8 +134,8 @@ def run(image,chrome,key,build,digest,*,timing=False,states=False):
         module.prepare(host)
         def start(routes,*_):
             if timing:
-                return standalone(routes,host,states=True) if states else standalone(routes,host)
-            install(routes,host,states=states)
+                return standalone(routes,host,states=True,inline=inline) if states else standalone(routes,host)
+            install(routes,host,states=states,inline=inline)
         checked=quick_soak.checked_wasm
         late=json.loads((build/'objects.json').read_bytes()).get('latePrefix',False)
         def validate(path,paired):
@@ -132,12 +150,16 @@ def run(image,chrome,key,build,digest,*,timing=False,states=False):
         for before,after in zip(samples,samples[1:]):
             calls,constants,math=(after[k]-before[k] for k in ('pairs','constantHits','mathHits'))
             setters=after['stateHits']-before['stateHits'] if states else 0
+            if inline:
+                require(0<after['inlineHits']-before['inlineHits']<=math,'bad inline progress')
             require(min(calls,constants,math)>0 and (not states or setters>0) and
                     2*calls+constants+math+setters<=after['pollTurns']-before['pollTurns'],'bad scan progress')
     else:
-        data['summary'].update(verify(samples,states=states))
+        data['summary'].update(verify(samples,states=states,inline=inline))
+    if inline:
+        data['inlineModes']='on' if timing else {'A':'off','B':'on'}
     if states:
-        data['stateModes']='on' if timing else {'A':'off','B':'on'}
+        data['stateModes']='on' if timing or inline else {'A':'off','B':'on'}
     data.update(sidecarSha256=module.DIGEST,continuousBatch=True,mathBatch=True,
                 scanModes='on' if timing or states else {'A':'off','B':'on'})
     return data
@@ -152,14 +174,15 @@ def main():
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--states',action='store_true',help='test D3D state batching with scan always on')
+    cli.add_argument('--inline-math',action='store_true',help='test six in-Wasm transforms with states always on')
     cli.add_argument('--timing',action='store_true',help='enable the helper for the whole run')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
-             timing=args.timing,states=args.states)
+             timing=args.timing,states=args.states,inline=args.inline_math)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
-    print(data['summary'] if args.timing else data['summary']['states' if args.states else 'scan'])
+    print(data['summary'] if args.timing else data['summary']['inline' if args.inline_math else 'states' if args.states else 'scan'])
 
 
 if __name__=='__main__':
