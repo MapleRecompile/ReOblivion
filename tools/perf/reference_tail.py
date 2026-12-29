@@ -32,7 +32,7 @@ def arm(rows, raw):
             row['majority']='wait' if row['waitUs']>row['yieldUs'] else 'yield'
     stats={}
     for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits','planeHits','routeHits',
-                  'programPasses','clears','submits','uploads','chainHits','storeHits','lockHits','directWrites'):
+                  'programPasses','clears','submits','uploads','chainHits','storeHits','lockHits','directWrites','probeHits','probeMisses'):
         values=[r[field] for r in rows if field in r]
         if values:
             limit=rank(values,95)
@@ -102,6 +102,8 @@ def paired(samples, orders):
                        us=us,residualUs=us-wait-park,waitUs=wait,yieldUs=park,
                        entries=entries,draws=draws,wakes=wake.get(frame,[]),
                        received=sum(demand.get(frame,[])[3:]))
+            if 'probes' in after:
+                event['probeHits'],event['probeMisses']=after['probes'][i]
             if 'scanned' in after:
                 event['pairs']=after['scanned'][i]
             if 'states' in after:
@@ -145,7 +147,16 @@ def report(data):
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
     toggle='math'
-    if 'queryModes' in data:
+    if 'probeModes' in data:
+        from tools.perf import locked_pair
+        require(data['probeModes']=={'A':'off','B':'on'} and data.get('asyncMusicStart') is True and
+                {k for k in data if k.endswith('Modes')}==
+                {'scanModes','stateModes','inlineModes','mergeModes','lockModes','probeModes'} and
+                all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes','mergeModes','lockModes')),
+                'wrong locked player modes')
+        toggle=data['probe']
+        orders=locked_pair.verify(samples,toggle)['orders']
+    elif 'queryModes' in data:
         from tools.perf import lock_soak
         require(data['queryModes']=={'A':'off','B':'on'} and
                 not any(k in data for k in ('threadModes','planeModes','routeModes','chainModes','storeModes','directModes')) and

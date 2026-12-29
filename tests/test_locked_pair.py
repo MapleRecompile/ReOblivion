@@ -1,0 +1,59 @@
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+
+from tests.test_lock_soak import routes,prepare,samples
+from tools.analyze.pe import ROOT
+from tools.perf import locked_pair as pair
+
+
+def fixture(mode):
+    rows=samples()
+    for i,row in enumerate(rows):
+        row['lockHits']=82*i
+        if i:
+            row['locks']=[2]*41
+            row['probes']=[([1,1] if mode=='draw' else [7,0]) if row['paired']['pattern'][n%8]=='B'
+                           else [0,0] for n in range(41)]
+    return rows
+
+
+class LockedPair(unittest.TestCase):
+    def test_probe_hooks_keep_all_existing_modes(self):
+        for mode in ('draw','priority'):
+            files=routes()
+            path=pair.ini_soak.PROFILE
+            files[path]=('text/javascript',(ROOT/path[1:]).read_bytes)
+            with TemporaryDirectory() as tmp:
+                prepare(Path(tmp))
+                pair.install(files,Path(tmp),mode)
+                code=files[pair.SOAK][1]().decode()
+                subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
+                for marker in ('rt.lockBatch(true);','rt.inlineMathBatch(true);','probes.splice(0)'):
+                    self.assertEqual(code.count(marker),1)
+                method='cacheDrawState(' if mode=='draw' else 'rt.routeSelect('
+                self.assertEqual(code.count(method),2)
+                self.assertLess(code.index('probes.splice(0)'),code.index('if (swapped) '+method))
+                self.assertNotIn('rt.lockBatch(trial',code)
+
+    def test_frame_alignment_and_coverage(self):
+        for mode in ('draw','priority'):
+            data=fixture(mode)
+            result=pair.verify(data,mode)
+            for window in ('ABBABAAB','BAABABBA'):
+                self.assertEqual(result['probeCoverage'][window],
+                                 dict(frames=4,hits=4,misses=4) if mode=='draw' else dict(frames=4,hits=28,misses=0))
+            for i,replacement in [(0,[1,0]),(1,[0,0]),(1,[11,0]),(1,[False,2]),(1,[1,-1])]:
+                data=fixture(mode)
+                data[1]['probes'][i]=replacement
+                with self.assertRaises(ValueError):
+                    pair.verify(data,mode)
+            data=fixture(mode)
+            data[2]['probes'].pop()
+            with self.assertRaisesRegex(ValueError,'counter rows'):
+                pair.verify(data,mode)
+            data=fixture(mode)
+            data[1]['locks'][:2]=[0,4]
+            with self.assertRaisesRegex(ValueError,'inactive standalone'):
+                pair.verify(data,mode)

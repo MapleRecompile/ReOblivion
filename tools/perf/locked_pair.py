@@ -1,0 +1,106 @@
+"""Toggle just one candidate in the merged, async, lock-cached exterior player."""
+import argparse
+import json
+import os
+from pathlib import Path
+
+from tools.analyze.pe import require
+from tools.perf import ini_soak,lock_cache,lock_soak,plane_soak,quick_soak
+from tools.perf.play_compact import SCAN
+from tools.perf.scalar_soak import SOAK
+
+
+def install(routes,host,mode):
+    lock_soak.install(routes,host)
+    ini_soak.install(routes,'control',async_music=True)
+    mime,read=routes[SOAK]
+    code=read().decode()
+    if mode=='priority':
+        path=lock_soak.RUNTIME
+        kind,source=routes[path]
+        body=source().decode()
+        marker='sidecarActive:!!candidate,'
+        require(body.count(marker)==1,'missing runtime hook')
+        body=body.replace(marker,marker+'routeCount:()=>w.route_count()>>>0,routeSelect:w.route_select,')
+        routes[path]=(kind,lambda:body.encode())
+        select='rt.routeSelect(+trial.enabled());'
+        stats='()=>({hits:rt.routeCount(),misses:0})'
+    else:
+        require(mode=='draw','unknown experiment')
+        code="import {cacheDrawState,drawCacheStats} from '/web/host/d3d_draw.mjs';\n"+code
+        select='cacheDrawState(trial.enabled());'
+        stats='drawCacheStats'
+    # Do not advance the switch until the just-completed frame has been
+    # recorded and take() has switched order at a 30 second boundary.
+    switch='rt.lockBatch(trial.enabled());'
+    for old,new in [
+        ('if (swapped) '+switch,'if (swapped) '+select),
+        (switch,'rt.lockBatch(true);\n  '+select),
+        ('  const locks=[];',f'''  const locks=[],probes=[];
+  const probe={stats};
+  let prior=probe();'''),
+        ('        lastLocks=totalLocks;', '''        lastLocks=totalLocks;
+        const next=probe();
+        probes.push([(next.hits-prior.hits)>>>0,next.misses-prior.misses]);
+        prior=next;'''),
+        ('locks:locks.splice(0)','locks:locks.splice(0),probes:probes.splice(0)')]:
+        require(code.count(old)==1,'unexpected player hook '+old)
+        code=code.replace(old,new)
+    routes[SOAK]=(mime,lambda:code.encode())
+
+
+def verify(samples,mode):
+    require(mode in ('priority','draw'),'unknown experiment')
+    # In contrast with the lock A/B trial, every frame here must use locks.
+    lock_soak.verify(samples,timing=True)
+    orders=quick_soak.order_summaries(samples,False)
+    coverage={}
+    for before,after in zip(samples,samples[1:]):
+        key,rows,end=plane_soak.check_paired(before,after,*plane_soak.fixed_batches(before,after))
+        probes=after['probes']
+        require(len(probes)==len(rows) and end>32,'incomplete counter rows')
+        total=miss=frames=0
+        for i,((hits,misses),(_,steps,draws,_,_)) in enumerate(zip(probes,rows)):
+            enabled=key[i%8]=='B'
+            require(all(type(v) is int and v>=0 for v in (hits,misses)) and
+                    (hits+misses>0)==enabled,'probe in wrong arm')
+            if mode=='draw':
+                require(hits+misses==draws*enabled,'wrong number of draws')
+            else:
+                require(not misses and hits<=steps,'wrong number of route calls')
+            require(2*after['scanned'][i]+after['states'][i]+after['inlined'][i]+after['locks'][i]<=steps,
+                    'batch exceeds step budget')
+            if enabled and 32<=i<end:
+                frames+=1
+                total+=hits
+                miss+=misses
+        require(frames==orders[key]['B']['n'] and total,'inactive trial')
+        coverage[key]=dict(frames=frames,hits=total,misses=miss)
+    return dict(orders=orders,probeCoverage=coverage)
+
+
+def run(image,chrome,key,build,digest,mode):
+    require(mode!='draw' or digest==SCAN,'draw trial requires pinned scan engine')
+    def setup(routes,host):
+        install(routes,host,mode)
+    data=plane_soak.inline_run(image,chrome,key,build,digest,mode,setup,module=lock_cache)
+    ini_soak.record(data,'control',async_music=True)
+    data['summary'].update(verify(data['reload']['soak'],mode))
+    data.update(mergeModes='on',lockModes='on',probe=mode,probeModes=dict(A='off',B='on'))
+    return data
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--build',type=Path,required=True)
+    cli.add_argument('--output',type=Path,required=True)
+    cli.add_argument('--chrome',type=Path,required=True)
+    cli.add_argument('--from-wasm',required=True)
+    cli.add_argument('--sha256',required=True)
+    cli.add_argument('--mode',choices=('priority','draw'),required=True)
+    args=cli.parse_args()
+    require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,args.mode)
+    with args.output.open('x') as f:
+        f.write(json.dumps(data,separators=(',',':'))+'\n')
+    print(data['summary']['probeCoverage'])
