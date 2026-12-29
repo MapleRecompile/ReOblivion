@@ -241,3 +241,17 @@ class EngineCombination(unittest.TestCase):
         self.assertEqual(load['cold']['requested'], new['cold'])
         self.assertEqual(load['warm']['requested'], new['metadata'])
         self.assertLessEqual(load['cold']['largest'], 131072)
+
+    def test_paired_flags_timing(self):
+        from tools.perf import lean_engine
+        rows, measured, budget, metrics, excess = self.verify_continuous('paired-flags', lean_engine.LEAN_PAIRED_FLAGS)
+        self.assertEqual(measured['intervals'], 6445)
+        self.assertAlmostEqual(measured['fps'], 53.696, places=3)
+        self.assertEqual(metrics['worst10sFps'], [51.0, 51.0])
+        self.assertEqual((budget['over100'], budget['residualOver100']), (1, 1))
+        self.assertEqual(budget['received'], 13565952)
+        self.assertEqual(budget['pageReceipts']['maxBytes'], 917504)
+        self.assertAlmostEqual(excess['residualAtMost50Ms'], 10602.882)
+        slowest = max((row, locks) for window in rows[1:]
+                      for row, locks in zip(window['frameRows'], window['locks'], strict=True))
+        self.assertEqual(slowest, ([227101, 376, 0, 400], 248277))
