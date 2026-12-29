@@ -38,3 +38,22 @@
 .venv/bin/python -B -m tools.perf.source_edges --reference build/fps-source/ref --trial build/fps-source/trial --output build/source-checks.json
 .venv/bin/python -B -m unittest tests.test_source_edges tests.test_source_fixed
 ```
+
+## 同一实例的逐帧 CPU 对照
+
+[短视距配对记录](../reports/tes4-1.0.228-cb6aa2fb/source-fixed-distance-pair-1920x1080-1c13e280d513-local.json)使用原版 1.0.228、1080p、异步音乐、锁缓存和外部标量模块。[计时工具](../tools/perf/paired_clock.py)在同一 Chrome 实例交替开启和关闭新路由。第一个 30 秒窗口采用 ABBABAAB，第二个窗口采用 BAABABBA。去掉每窗开头 32 帧和末尾不足 8 帧的部分，在每组内分别计算四个 A 帧和四个 B 帧的均值，两者相减取中位数。正数表示开启时更快。CPU 测量采用[同一游戏线程](pump-clock.md)的时间戳，每帧对齐 Present，墙钟最大偏差 180 µs。
+
+| 顺序 | 完整组 | 开启时 CPU 较少 | CPU 配对差 ms | 显示间隔配对差 ms | 平均 CPU 关闭 / 开启 ms |
+|---|---:|---:|---:|---:|---:|
+| ABBABAAB | 124 | 55 | −0.177 | −0.550 | 24.621 / 24.966 |
+| BAABABBA | 111 | 52 | −0.079 | −0.300 | 25.924 / 26.137 |
+
+两窗 A/B 绘制次数分别为 176,623 / 176,634 和 159,472 / 159,469。完整组里的 1,880 帧均仅线程 CPU 就超过 60 Hz 预算。开关计数核对了开启时进入 run 的次数，不能据此推断真正命中次数。两种顺序均无净收益，停止推广该分派改动。
+
+全程混合运行 32.48 FPS，音乐最低余量 2,704 ms，欠载 0，未试听。这是带时钟记录的引用扫描版，采用短视距配对脚本，没有应用三页限速冷入口长测的全部配置。不可跨配置比较 FPS。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.paired_clock --chrome "$CHROME" --from-wasm "$SEED_SHA" --build build/fps-source/trial --output build/source-pair.json
+.venv/bin/python -B -m unittest tests.test_locked_pair tests.test_pump_clock tests.test_paired_clock
+```

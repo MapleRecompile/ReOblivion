@@ -21,13 +21,17 @@ PARK = 1_000_000
 
 def instrument(routes, prefix, direct):
     (audio_deadline if direct else music_wake).instrument(routes)
+    mark_frames(routes, prefix, music=True)
+
+
+def mark_frames(routes, prefix, *, music=False):
     name = path_resume.SOAK
     mime, read = routes[name]
     code = read().decode()
     # Fetch a private nonce just before the clock starts, keeping the script
     # identical across repetitions and the token out of the report.
     routes['/clock-prefix'] = 'text/plain', lambda: prefix.encode()
-    for old, new in [
+    markers = [
         ('  const start=performance.now(),times=[start];', """  const clockPrefix=await fetch('/clock-prefix').then(r=>r.text());
   function tag(n) {
     const label=clockPrefix+n;
@@ -40,7 +44,8 @@ def instrument(routes, prefix, direct):
         ('    at=performance.now();', '    at=tag(frame+1);'),
         ('        const before=performance.now();', '''        const timedMusic=reading && samples.length<=seconds/30;
         const before=timedMusic?tag(nextPark++):performance.now();'''),
-        ('        lastYield=performance.now();', '''        lastYield=timedMusic?tag(nextPark++):performance.now();''')]:
+        ('        lastYield=performance.now();', '''        lastYield=timedMusic?tag(nextPark++):performance.now();''')]
+    for old, new in (markers if music else markers[:2]):
         require(code.count(old) == 1, 'unexpected pump clock hook '+old)
         code = code.replace(old, new)
     routes[name] = mime, lambda: code.encode()
@@ -59,7 +64,7 @@ def engine_spans(record, frames):
     return dict(fields=['gcUs', 'wasmUs', 'jitUs', 'unionUs'], frames=spans, parks=music)
 
 
-def capture(image, chrome, key, build, direct):
+def trace_run(chrome, run):
     prefix = 'worker-v8-'+secrets.token_hex(16)+'-'
     with TemporaryDirectory(prefix='pump-clock-') as tmp:
         trace = Path(tmp)/'trace'
@@ -85,11 +90,19 @@ def capture(image, chrome, key, build, direct):
                 kw['routes']['/clock-prefix'] = 'text/plain', arm
             return browser(*args, on_launch=started, **kw)
 
-        with patch.object(accept_exterior, 'check_browser', launch), \
-                patch.object(outdoor_io, 'instrument_timer', lambda routes: instrument(routes, prefix, direct)):
-            result = outdoor_io.run(image, launcher, key, build, engine='cold', timer=True)
+        with patch.object(accept_exterior, 'check_browser', launch):
+            result = run(launcher, prefix)
         record = json.loads(trace.read_bytes())
         require('error' not in record, record.get('error', 'missing trace'))
+    return result, record
+
+
+def capture(image, chrome, key, build, direct):
+    def run(launcher, prefix):
+        with patch.object(outdoor_io, 'instrument_timer', lambda routes: instrument(routes, prefix, direct)):
+            return outdoor_io.run(image, launcher, key, build, engine='cold', timer=True)
+
+    result, record = trace_run(chrome, run)
     samples = result['reload']['soak']
     result['musicWake'] = music_wake.summarize(samples)
     if direct:
