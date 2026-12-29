@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from tools.analyze.pe import require
-from tools.perf import plane_soak,quick_soak,reference_soak
+from tools.perf import ini_soak,plane_soak,quick_soak,reference_soak
 from tools.perf.scalar_soak import SOAK
 
 CRITICAL='/web/host/critical.mjs'
@@ -99,10 +99,18 @@ def verify(samples,*,timing=False):
     return result
 
 
-def run(image,chrome,key,build,digest,*,timing=False):
+def run(image,chrome,key,build,digest,*,timing=False,async_music=False):
     from tools.perf import lock_cache
-    data=plane_soak.inline_run(image,chrome,key,build,digest,'lock',
-                              lambda routes,host:install(routes,host,timing=timing),module=lock_cache)
+    require(not async_music or timing,'async music requires a continuous run')
+
+    def setup(routes,host):
+        install(routes,host,timing=timing)
+        if async_music:
+            ini_soak.install(routes,'control',async_music=True)
+
+    data=plane_soak.inline_run(image,chrome,key,build,digest,'lock',setup,module=lock_cache)
+    if async_music:
+        ini_soak.record(data,'control',async_music=True)
     data['summary'].update(verify(data['reload']['soak'],timing=timing))
     data['mergeModes']='on'
     data['lockModes']='on' if timing else dict(A='off',B='on')
@@ -117,10 +125,11 @@ def main():
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--timing',action='store_true',help='enable lock batching from startup')
+    cli.add_argument('--async-music',action='store_true',help='verify asynchronous music with --timing')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
-             timing=args.timing)
+             timing=args.timing,async_music=args.async_music)
     with args.output.open('x') as file:
         file.write(json.dumps(data,separators=(',',':'))+'\n')
     print(data['summary'] if args.timing else data['summary']['locks'])

@@ -131,6 +131,13 @@ def run(image,chrome,key,build,digest,*,preset,merge_passes=False,async_music=Fa
 
     with patch.object(reference_soak,'standalone',start):
         result=reference_soak.run(image,chrome,key,build,digest,inline=True,timing=True)
+    record(result,preset,async_music=async_music)
+    if merge_passes:
+        result['mergeModes']='on'
+    return result
+
+
+def record(result,preset,*,async_music=False):
     result['ini']=report(preset,result['reload'].pop('iniSettings',None))
     result['ini']['windows']=workload(result['reload']['soak'])
     if async_music:
@@ -138,9 +145,6 @@ def run(image,chrome,key,build,digest,*,preset,merge_passes=False,async_music=Fa
         require(0<music.get('asyncStarts',0)<=music['opened'] and music['maxStartReadMs']>=0,
                 'missing async startup evidence')
         result['asyncMusicStart']=True
-    if merge_passes:
-        result['mergeModes']='on'
-    return result
 
 
 def main():

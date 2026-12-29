@@ -128,3 +128,40 @@ class LockSoak(unittest.TestCase):
                     self.assertEqual(result[prefix+'Modes'],'on')
                 self.assertEqual(result['lockModes'],'on' if timing else dict(A='off',B='on'))
                 self.assertIn('locks',result['summary'])
+
+    def test_async_timing_records_graphics_and_requires_actual_audio(self):
+        ini=lock.ini_soak
+        with self.assertRaisesRegex(ValueError,'continuous'):
+            lock.run(None,None,None,None,None,async_music=True)
+
+        def launch(image,chrome,key,build,digest,mode,setup,*,module):
+            with TemporaryDirectory() as folder:
+                host=Path(folder)
+                prepare(host)
+                files=routes()
+                files[ini.PROFILE]=('text/javascript',(ROOT/ini.PROFILE[1:]).read_bytes)
+                setup(files,host)
+                worker=files[lock.WORKER][1]()
+                self.assertEqual(worker.count(b'mergePasses:true'),1)
+                self.assertIn(b'iniSettings',worker)
+                self.assertIn(b'asyncMusicStart=true',files[SAVE][1]())
+                self.assertIn(b'lockBatch(true)',files[lock.RUNTIME][1]())
+            rows=samples(True)
+            n=0
+            for i,row in enumerate(rows):
+                if i:
+                    n+=row['timing']['intervals']
+                row['frame']=n
+                row['programTotals']=dict(draws=n*20,submissions=n*4,uploads=n*3,uploadBytes=n*1000)
+            return dict(summary={},reload=dict(music=dict(opened=1,asyncStarts=starts,maxStartReadMs=5),
+                                               soak=rows,iniSettings=ini.settings('control')))
+
+        with patch.object(lock.plane_soak,'inline_run',side_effect=launch):
+            starts=0
+            with self.assertRaisesRegex(ValueError,'async startup'):
+                lock.run(None,None,None,None,None,timing=True,async_music=True)
+            starts=1
+            data=lock.run(None,None,None,None,None,timing=True,async_music=True)
+            self.assertTrue(data['asyncMusicStart'])
+            self.assertEqual(data['ini']['preset'],'control')
+            self.assertEqual(data['ini']['windows'][1]['submissions'],4*41)
