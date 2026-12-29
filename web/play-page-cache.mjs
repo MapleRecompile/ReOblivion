@@ -86,10 +86,29 @@ export function playerPageCache(version,{open=database,
     const key=url.slice(7);
     if (url.startsWith('/asset/'+version+'/') && /^\d{1,10}\/\d{1,10}$/.test(key.slice(65))) return key;
   }
-  async function lookup(key,length) {
+  async function fetchRow(key) {
     const db=await ready;
-    if (!db || disabled) return;
-    const row=await db.get(key);
+    if (db && !disabled) return db.get(key);
+  }
+  // Overlap just the local IDB request with the HTTP cache probe. Don't
+  // hash, count, transfer or reject a page unless the HTTP cache misses.
+  // Keep a ceiling even if the store stalls and HTTP keeps serving hits.
+  let probing=0;
+  function probeAudio(url,length) {
+    const key=keyOf(url);
+    if (!key || disabled || pending.has(key) || probing>=3) return;
+    probing++;
+    const row=fetchRow(key).then(value=>{probing--;return {value};},
+      error=>{probing--;return {error};});
+    return ()=>read(url,length,true,row);
+  }
+  async function lookup(key,length,probe) {
+    let row;
+    if (probe) {
+      const result=await probe;
+      if ('error' in result) throw result.error;
+      row=result.value;
+    } else row=await fetchRow(key);
     if (!row) return;
     const {bytes,hash}=row;
     if (row.key===key && bytes instanceof Uint8Array && bytes.length===length &&
@@ -99,7 +118,7 @@ export function playerPageCache(version,{open=database,
     }
     stats.invalid++;
   }
-  async function read(url,length,urgent) {
+  async function read(url,length,urgent,probe) {
     const key=keyOf(url);
     if (!key || disabled) return;
     let timer;
@@ -107,7 +126,7 @@ export function playerPageCache(version,{open=database,
       // Never hand a pending writer's buffer to postMessage for detachment.
       const waiting=pending.get(key);
       const local=waiting?.length===length?waiting.slice():await Promise.race([
-        lookup(key,length),new Promise(resolve=>{timer=setTimeout(()=>{
+        lookup(key,length,probe),new Promise(resolve=>{timer=setTimeout(()=>{
           // Bypass a slow audio lookup. A stalled store must not impose
           // a fresh half-second timeout on every subsequent data page.
           if (!urgent) {disabled=true;stats.available=false;}
@@ -153,5 +172,5 @@ export function playerPageCache(version,{open=database,
       }
     });
   }
-  return {read,write,stats:()=>({...stats}),flush:()=>tail};
+  return {read,write,probeAudio,stats:()=>({...stats}),flush:()=>tail};
 }

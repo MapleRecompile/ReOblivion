@@ -210,3 +210,49 @@ test('explicit writer drain shares one reply, remains separate from page counter
   source.close();
   await assert.rejects(d,/closed/);
 });
+
+test('audio overlaps local cache probes, waits for HTTP and charges exactly one source',async()=>{
+  const {cache,store,rows}=fixture(),disk=cache();
+  const get=store.get,lookups=[];
+  store.get=key=>{lookups.push(key);return get(key);};
+  const wait=new Map(),network=[];
+  const reader=pacedReader(async(path,init)=>{
+    if (init.cache==='only-if-cached') return wait.get(path)?.promise??new Response(null,{status:504});
+    network.push(path);
+    return new Response(Uint8Array.of(7));
+  },version,{profile:'balanced-audio',probeCache:true,pageCache:Promise.resolve(disk)});
+  const read=(i,path='Data/Music/Test.mp3')=>reader.readPage(url(i),1,path);
+  for (const i of [1,2,3,4]) disk.write(url(i),Uint8Array.of(i));
+  await disk.flush();
+  await read(1);
+  lookups.length=0;
+  for (const i of [2,3,4,5]) wait.set(url(i),Promise.withResolvers());
+  rows.get(url(3).slice(7)).bytes[0]=0; // Bad disk copy must not count against a valid HTTP hit.
+  const reads=[read(2),read(3),read(4,'Data/Textures.bsa'),read(5)];
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(lookups,[2,3,5].map(i=>url(i).slice(7)));
+  assert.equal(disk.stats().hits,1);
+  assert.deepEqual(network,[]);
+  wait.get(url(3)).resolve(new Response(Uint8Array.of(9),{headers:{'Content-Length':'1'}}));
+  for (const i of [2,4,5]) wait.get(url(i)).resolve(new Response(null,{status:504}));
+  assert.deepEqual((await Promise.all(reads)).map(page=>page[0]),[2,9,4,7]);
+  await reader.flushPages();
+  assert.deepEqual(network,[url(5)]);
+  const {requested,arrived,cachedBytes,disk:stats}=reader.stats();
+  assert.deepEqual([requested,arrived,cachedBytes,stats.bytes,stats.invalid],[1,1,1,3,0]);
+});
+
+test('audio disk probes are bounded and a discarded rejection leaves storage enabled',async()=>{
+  const {cache,store}=fixture(),disk=cache();
+  const gate=Promise.withResolvers();
+  store.get=()=>gate.promise;
+  const resume=[0,1,2,3].map(i=>disk.probeAudio(url(i),1));
+  assert.equal(typeof resume[2],'function');
+  assert.equal(resume[3],undefined);
+  gate.reject(Error('unavailable'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(disk.stats().available,true);
+  assert.equal(typeof disk.probeAudio(url(4),1),'function');
+  assert.equal(await resume[0](),undefined);
+  assert.equal(disk.stats().available,false);
+});

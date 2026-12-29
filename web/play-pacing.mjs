@@ -92,7 +92,13 @@ export function pacedReader(requestPage,version,{
     session:{manifests,transport},
     async flushPages() {await disk?.flush();},
     async readPage(url,bytes,path) {
+      const urgent=audio.test(path);
+      let resume;
       if (version && probeCache) {
+        // After the first HTTP miss the disk reader is already available.
+        // Start local work only. The browser cache still has first refusal
+        // and the disk timeout only starts when we actually need its result.
+        if (urgent && profile==='balanced-audio') resume=disk?.probeAudio?.(url,bytes);
         const cached=await cachedPage(requestPage,url,bytes,timeoutMs);
         if (cached) {
           cacheHits++;
@@ -100,10 +106,9 @@ export function pacedReader(requestPage,version,{
           return cached;
         }
       }
-      const urgent=audio.test(path);
       if (pageCache) {
         disk??=await pageCache;
-        const local=await disk?.read(url,bytes,urgent);
+        const local=await (resume?resume():disk?.read(url,bytes,urgent));
         if (local) return local;
       }
       // readManifest performs a bounded HTTP 200 GET with a known length.

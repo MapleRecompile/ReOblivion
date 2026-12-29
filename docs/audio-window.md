@@ -119,3 +119,15 @@ node --test tests/perf/http_stream.test.mjs tests/host/engine_worker.test.mjs te
 | 100 ms / 1 秒滑动峰值 B | 262,144 / 2,085,380 | 18,458 / 18,458 |
 
 [验收工具](../tools/perf/http_stream.mjs)通过真实回环 HTTP 服务器读取数据，在 Node 使用试玩器的双端消息处理、压缩块校验和 WebAssembly 实例化。缓存使用内存夹具模拟跨会话持久化，解压使用 Node Zstd，没有运行游戏主循环。峰值按请求发起时间统计，只计压缩引擎、目录和这三页音效。未包含网页、脚本、解码器、HTTP 头或进入存档所需的其他资源。未连接 R2 或 VPS。
+
+## 重叠两层本地查询
+
+只在 `balanced-audio` 同时使用带版本号的散页、浏览器 HTTP 缓存和持久缓存时启用。第一次 HTTP 未命中并取得磁盘读取器后，后续音频需求可以在 `only-if-cached` 查询期间启动同一页的 IndexedDB 读取。最多三个未完成的提前查询。没有提前申请网络额度或下载相邻页。普通资源、其他限速档和压缩包不走此分支。
+
+- HTTP 命中时只计浏览器缓存，丢弃磁盘结果。代价是可能多一次本地数据库访问。此时不计算磁盘摘要，也不因丢弃的读取失败而禁用磁盘。
+- HTTP 未命中才消费磁盘结果，保留待写副本优先、版本和长度检查、SHA-256 复核，以及从确认 HTTP 未命中开始的 20 ms 等待上限。磁盘也未命中再向限速器申请。三个提前查询都阻塞时，其他页仍走原有串行流程。
+- [受控测试](../tests/host/play_page_cache.test.mjs)让 HTTP 查询保持未完成，核对三页音频已启动本地读取而普通资源仍在等待。四页中一页 HTTP 命中、两页磁盘命中、仅一页请求网络。另验证丢弃的查询失败以及阻塞时的提前查询上限。此处未测公网延迟和实际游戏收益。
+
+```sh
+node --test tests/host/{play_assets,play_page_cache,play_pacing,play_wasm_stream}.test.mjs tests/r2/{audio_window,pacing,assets}.mjs
+```
