@@ -1,5 +1,8 @@
 from copy import deepcopy
+import json
 import unittest
+
+from tools.analyze.pe import REPORT
 
 from tools.perf import entry_hash_check as check
 
@@ -14,6 +17,25 @@ class FixedEntrypoints(unittest.TestCase):
                          dict(selected=2, tested=1, untested=[a+4], fallbackCollisions=1, fallbackEmpty=1))
         with self.assertRaisesRegex(ValueError, 'inventory'):
             check.classify(inventory, {0:a, 1:a})
+
+    def test_scoped_inventory_and_benchmark_control(self):
+        slots = {check.entry_hash.slot(0x401000): 0x401000}
+        inventory = dict(added=[0x401000, 0x401004, 0x401200], excluded=[])
+        self.assertEqual(check.classify(inventory, slots, scoped=True),
+                         dict(selected=1, tested=1, untested=[], fallbackInZone=1, outsideZones=1))
+        data = json.loads((REPORT/'entry-hash-64-wasm-local.json').read_text())
+        scoped = json.loads((REPORT/'entry-scoped-64-wasm-local.json').read_text())
+        self.assertTrue(scoped['scoped'])
+        self.assertEqual(scoped['report'], dict(data['report'], candidate=scoped['report']['candidate']))
+        check.verify_bench(scoped['bench'], scoped['report']['candidate'])
+        rows = data['bench']
+        candidate = data['report']['candidate']
+        check.verify_bench(rows, candidate)
+        for key, value in [('visits', 1), ('candidate', check.BASE), ('hits', 0), ('pairs', 23)]:
+            with self.assertRaises(ValueError):
+                check.verify_bench([dict(rows[0], **{key:value}), *rows[1:]], candidate)
+        with self.assertRaises(ValueError):
+            check.verify_bench(rows[::-1], candidate)
 
     def test_copies_only_close_the_reviewed_gaps(self):
         pcs = [0x532438, 0x532455, 0x7305d3]

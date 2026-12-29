@@ -66,6 +66,16 @@ class EntryHash(unittest.TestCase):
         with self.assertRaises(ValueError):
             h.transform(driver, regions, {h.slot(0x401000)^1:0x401000})
 
+    def test_scoped_checks_stay_within_the_original_route(self):
+        driver, regions = fixture()
+        slots = {h.slot(p):p for p in (0x401000, 0x401004)}
+        code = h.transform(driver, regions, slots, scoped=True)
+        self.assertNotIn('va*', code)
+        self.assertIn('if ((va>>9)==(0x401000u>>9)) { '
+                      'if (va==0x401000u) return fixed_pc_00401000(c,va,left,prev); '
+                      'if (va==0x401004u) return fixed_pc_00401004(c,va,left,prev); '
+                      'return zone_00401000(c,va,left,prev); }', code)
+
     def test_active_driver_overrides_ordinary_zone(self):
         driver, regions = fixture()
         code = h.transform(driver.replace('zone_', 'arena_zone_') +
@@ -103,6 +113,12 @@ int main() {
             subprocess.run(['clang++', '-std=c++17', '-O2', 'driver.cpp', 'regions.cpp',
                             '-o', 'probe'], cwd=root, check=True)
             subprocess.run([root/'probe'], check=True)
+            # The scoped check happens after the fixture's misses counter.
+            scoped = h.transform(driver, regions, {h.slot(0x401000):0x401000}, scoped=True)
+            (root/'driver.cpp').write_text(scoped + main.replace('misses!=(pc!=0x401000)', 'misses!=1'))
+            subprocess.run(['clang++', '-std=c++17', '-O2', 'driver.cpp', 'regions.cpp',
+                            '-o', 'scoped'], cwd=root, check=True)
+            subprocess.run([root/'scoped'], check=True)
 
 
 if __name__ == '__main__':

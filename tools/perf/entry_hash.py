@@ -98,7 +98,7 @@ def analyze(limit):
                        directSources=coverage({'direct': direct}, set(), slots)['direct'])
 
 
-def transform(driver, regions, slots):
+def transform(driver, regions, slots, *, scoped=False):
     """Keep regions.cpp canonical. Copy missing ordinary helpers into the driver."""
     signature = ROUTER + 'calls_region(' + ARGS + ') {'
     require(driver.count(signature) == 1 and slots and 'fixed_pc_' not in driver + regions,
@@ -138,19 +138,39 @@ def transform(driver, regions, slots):
         extra.append(body.replace(marker, DEF + dst + '(', 1).replace(
             SWITCH, f'    switch ({pc:#x}u) {{\n'))
         cases.append(f'    case {index}: if (va=={pc:#x}u) return {dst}(c,va,left,prev); break;\n')
+    if scoped:
+        # Compare the full VA only after the original route picks its zone.
+        # Every miss still enters the unmodified active function.
+        by_zone = {}
+        for pc in slots.values():
+            by_zone.setdefault(pc & ~511, []).append(pc)
+
+        def specialize(match):
+            targets = by_zone.pop(int(match[2], 16), ())
+            if not targets:
+                return match[0]
+            checks = ''.join(f'if (va=={pc:#x}u) return fixed_pc_{pc:08x}(c,va,left,prev); '
+                             for pc in targets)
+            return '{ ' + checks + match[0] + ' }'
+
+        end = driver.index('extern "C" {', start)
+        router = ROUTE.sub(specialize, driver[start:end])
+        require(not by_zone, 'missing scoped destination')
+        return (driver[:start] + ''.join(decl) + router + driver[end:]
+                + '\n' + ''.join(helpers) + ''.join(extra))
     # No initialized data table that could move the guest arena.
     probe = f'\n    switch ((va*{MULT}u)>>{SHIFT}) {{\n' + ''.join(cases) + '    }\n'
     return (driver[:start] + ''.join(decl) + signature + probe + driver[start + len(signature):]
             + '\n' + ''.join(helpers) + ''.join(extra))
 
 
-def rewrite(source, paired, *, slots):
+def rewrite(source, paired, *, slots, scoped=False):
     require(paired, 'expected late reference prefix')
     reference_engine.rewrite(source, True)
     manifest = snapshot(source)
     require(manifest['files']['driver.cpp'] == route_engine.DRIVER, 'unexpected reference driver')
     path = source / 'driver.cpp'
-    path.write_text(transform(path.read_text(), (source / 'regions.cpp').read_text(), slots))
+    path.write_text(transform(path.read_text(), (source / 'regions.cpp').read_text(), slots, scoped=scoped))
     manifest['files'][path.name] = sha(path)
     manifest['generator']['tools/perf/entry_hash.py'] = sha(Path(__file__))
     (source / 'manifest.json').write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')

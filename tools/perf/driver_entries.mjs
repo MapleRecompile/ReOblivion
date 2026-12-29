@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {guarded,measure} from './arena_entries.mjs';
 import {probe} from './spike_entries.mjs';
-import {load} from './trial_wasm.mjs';
+import {fixedTrials,load} from './trial_wasm.mjs';
 
 const defaults='build/fps-refscan-late/candidate';
 const engine='ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d';
@@ -183,7 +183,7 @@ export function routeChecks(w,a,b,fixed=false) {
 // These three REP blocks are omitted by the general inventory. Each sets
 // its own constant count and runs for exactly one block, never its callee.
 function fixedCopies(base,trial,excluded) {
-  assert.equal(trial.hash,'0c988509ed96bc0b537af3b123815f9243ef94a8cf5effc79fb9364c78dba5ae');
+  assert.ok(Object.values(fixedTrials).includes(trial.hash),'unreviewed fixed driver');
   const pcs=[0x532438,0x532455,0x7305d3];
   assert.ok(pcs.every(pc=>excluded.includes(pc)));
   function run(w,pc,k) {

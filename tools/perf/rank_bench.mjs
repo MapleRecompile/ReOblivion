@@ -2,7 +2,7 @@
 // omitting unknown edges and blocks that can write to guest memory.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {load} from './trial_wasm.mjs';
+import {fixedTrials,load} from './trial_wasm.mjs';
 
 const args=process.argv.slice(2);
 const fixed=args.length!==0;
@@ -51,7 +51,8 @@ print(json.dumps(dict(inventory=sorted(result),selected=selected,total=counts.to
 const ref=await load(baseline);
 const trial=await load(candidate);
 assert.equal(ref.hash,fixed?'ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d':'da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9');
-assert.equal(trial.hash,fixed?'0c988509ed96bc0b537af3b123815f9243ef94a8cf5effc79fb9364c78dba5ae':'f24bd45530ded5e0a12d0608de35cba0891887bb72f682ec86f5d78b0904732a');
+if(fixed) assert.ok(Object.values(fixedTrials).includes(trial.hash),'unreviewed fixed driver');
+else assert.equal(trial.hash,'f24bd45530ded5e0a12d0608de35cba0891887bb72f682ec86f5d78b0904732a');
 const seed=0x9000000;
 function prepare({w}) {
   const regs=new Uint32Array(w.memory.buffer,w.regs(),16);
