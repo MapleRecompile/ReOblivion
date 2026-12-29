@@ -45,3 +45,23 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.camera_match build/approach-control.json build/approach-distance.json
 .venv/bin/python -B -m unittest tests.test_approach tests.test_camera_match tests.test_approach_records
 ```
+
+## 连续十秒与稳定性
+
+[稳定性复核](../tools/perf/stability.py)拼接整轮所有帧间隔。使用与浏览器 `frameMetrics` 一致的滑动窗口规则，计入窗口结束时刻的帧，排除起点帧。仅当起点越过一个帧时刻时，窗口内的帧数才可能减少。因而只需检查从第 0 帧和各帧时刻开始、仍有完整 10 秒的窗口。
+
+逐帧记录按微秒向上取整。把每帧都取记录值可得最低速率的下界，每帧都减 1 微秒可得上界。固定从第 i 帧开始，延长各间隔只会让接下来 10 秒容纳的帧数减少或不变，还可能增加满足剩余时间要求的起点数。工具会先用每个独立 30 秒窗口的浏览器实际值核对两个边界。若数值精度不足以判断目标是否达到，输出 `uncertain`。
+
+| 整轮指标 | 目标 | 原画质 | 短视距 |
+| --- | ---: | ---: | ---: |
+| 平均 FPS | ≥ 59.4 | 35.05 | 52.79 |
+| 最低连续 10 秒 FPS | ≥ 59 | 32.5 | 51.2 |
+| P99 帧耗 ms | ≤ 18 | 40.60 | 28.50 |
+| 最慢 1% FPS | ≥ 55 | 16.04 | 22.24 |
+
+两份记录的最低连续 10 秒速率上下界分别相等。取整后的下界窗口分别始于约 51.32、52.15 秒，均跨过 60 秒检查点。只在四个 30 秒窗口内分别找最低值会得到 33.3 和 51.7 FPS。两轮的四项指标均未达标，仅针对这个室外场景。该工具不替代正式的多路线、重复测量及软硬件环境核对。
+
+```sh
+.venv/bin/python -B -m tools.perf.stability reports/tes4-1.0.228-cb6aa2fb/approach-control-120s-1920x1080-76eefdad55d6-local.json reports/tes4-1.0.228-cb6aa2fb/approach-distance-120s-1920x1080-76eefdad55d6-local.json
+.venv/bin/python -B -m unittest tests.test_stability
+```
