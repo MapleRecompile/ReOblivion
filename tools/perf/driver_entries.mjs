@@ -1,4 +1,4 @@
-// python -m tools.perf.arena_entries | node tools/perf/driver_entries.mjs [--route | --fixed | --stores] [baseline] candidate
+// python -m tools.perf.arena_entries | node tools/perf/driver_entries.mjs [--route | --object-chain | --fixed | --stores] [baseline] candidate
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -237,17 +237,20 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const copies=args.includes('--fixed-copies');
   if(copies) args[args.indexOf('--fixed-copies')]='--fixed';
   const fixed=args.includes('--fixed');
+  const object=args.includes('--object-chain');
+  if(object) args[args.indexOf('--object-chain')]='--route';
   const route=args.includes('--route');
   const stores=args.includes('--stores');
   if(stores) args.splice(args.indexOf('--stores'),1);
   else if(fixed || route) args.splice(args.indexOf(fixed?'--fixed':'--route'),1);
   assert.ok((args.length===1 || args.length===2) && !args.some(x=>x.startsWith('--')),
-            'expected [--route | --fixed | --stores] followed by [baseline] candidate');
+            'expected [--route | --object-chain | --fixed | --stores] followed by [baseline] candidate');
   const input=JSON.parse(readFileSync(0,'utf8'));
   const groups=plan(input.added,edges(input));
   const base=await load(args.length===2?args[0]:defaults);
-  assert.equal(base.hash,engine,'expected refscan-late baseline');
+  assert.equal(base.hash,object?'f4c42011dceca18860385acbdc348c39edd2aedcdde7cef06e68321c2259f314':engine,'unexpected baseline');
   const trial=await load(args.at(-1));
+  if(object) assert.equal(trial.hash,'2efa4d6e403809ba20615e6a9aa1018c9f51a0df8ef455c819caa2d6f75cada0');
   assert.notEqual(trial.w.memory.buffer,base.w.memory.buffer);
   const summary={baseline:base.hash,candidate:trial.hash,layout:layout(base.w),
     candidateLayout:layout(trial.w),excluded:input.excluded.length};
