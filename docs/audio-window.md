@@ -131,3 +131,64 @@ node --test tests/perf/http_stream.test.mjs tests/host/engine_worker.test.mjs te
 ```sh
 node --test tests/host/{play_assets,play_page_cache,play_pacing,play_wasm_stream}.test.mjs tests/r2/{audio_window,pacing,assets}.mjs
 ```
+
+## 1080p 三页限速与户外长帧
+
+从同一份本地存档继续，在自动行走后完整测量 120 秒转镜。每轮独立浏览器目录，启用短视距、简化光照、后台寻路、音乐恢复、合并渲染通道、锁缓存、三页并发、驻留页读取及持久缓存。入口准备见[精简引擎](combined.md#复现顺序)。[测试工具](../tools/perf/outdoor_io.py)只在启动前锁定本轮 JavaScript 内容。原始 Wasm 从回环地址独立加载，未走限速器或计入以下数字。各次均从本机镜像按需加载 64 KiB 散页，限速在浏览器执行。没有连接 R2 或 VPS。
+
+[时钟探针记录](../reports/tes4-1.0.228-cb6aa2fb/path-clock-io3-120s-1920x1080-76eefdad55d6-local.json)使用脚本摘要 `2c8b91867cf4…`，早于单页短读优化及两层缓存重叠查询。第 5,677 帧处理了[刚过一小时的角色](path-clock.md)，203.801 ms 中显式等待为零，主动让出 0.6 ms。此帧不能用音频补页解释。另有 30 帧收到音效页，显式等待合计 3,252 ms。其中四帧各收到 640 KiB，涉及多次读取。若十个完整页同时冷缺失，即使令牌已满，每 100 ms 最多发起四个请求，第九页也要等约 200 ms。每帧接收量无法单独证明请求时间、缓存来源或文件边界。
+
+每个 30 秒窗口取差分，统计读取 Worker 随响应上报的累计请求字节。准备阶段包括加载存档、行走和进入转镜前的全部资源请求。跨界请求可能稍晚计入。最终排空写队列后核对请求、到达、两层缓存和实际交给游戏的页字节。此表给出限速器记账的请求量，未计协议开销。
+
+| 测量 | 准备 B | 0–30 s | 30–60 s | 60–90 s | 90–120 s | 转镜合计 B |
+|---|---:|---:|---:|---:|---:|---:|
+| 时钟探针 | 215,302,721 | 5,659,419 | 2,621,440 | 2,949,120 | 2,293,760 | 13,523,739 |
+| [读取后恢复](../reports/tes4-1.0.228-cb6aa2fb/outdoor-cold-io3-120s-1920x1080-76eefdad55d6-local.json) | 217,006,657 | 4,980,736 | 3,729,868 | 3,014,656 | 2,621,440 | 14,346,700 |
+| [提前恢复实验](../reports/tes4-1.0.228-cb6aa2fb/outdoor-cold-timer-io3-120s-1920x1080-76eefdad55d6-local.json) | 215,499,329 | 5,177,344 | 3,932,160 | 4,063,232 | 2,490,368 | 15,663,104 |
+
+三轮计时前分别由磁盘提供 1,245,184、1,179,648、1,179,648 B。转镜时三轮均无 HTTP 或磁盘命中，新增接收字节全部是音效和音乐。整轮请求峰值均为每 100 ms 256 KiB、每秒 2 MiB。相应接收峰值分别为 320 / 384 / 448 KiB 和 2,048 / 2,176 / 2,112 KiB。响应可集中到达。冷启动从命令发起至转镜起点包括约 205–207 MiB 的页面请求和本地处理，三次分别耗时 204.0、210.3 和 209.9 秒。不能把准备开销算成转镜时的均匀流量。
+
+| 120 秒全量统计 | 时钟探针 | 读取后恢复 | 提前恢复实验 |
+|---|---:|---:|---:|
+| FPS | 53.91 | 50.54 | 52.46 |
+| 最慢十秒 FPS | 41.8 | 45.8 | 48.3 |
+| P99 毫秒 | 32.700 | 42.601 | 32.301 |
+| 最慢 1% FPS | 9.08 | 9.30 | 10.88 |
+| 最长帧毫秒 | 413.401 | 254.400 | 342.101 |
+| 超过 100 毫秒帧数 | 32 | 28 | 23 |
+| 音乐让出总毫秒 | 1,194.4 | 1,500.4 | 537.2 |
+| 单次音乐让出超过 20 毫秒 | 11 | 13 | 4 |
+| 最长音乐让出毫秒 | 187.7 | 231.4 | 64.0 |
+| 音乐最小提前量毫秒 | 2,702 | 2,703 | 2,707 |
+| 音乐欠载次数 | 0 | 0 | 0 |
+
+后两轮使用相同引擎和更新后的缓存逻辑，起点一致，检查点最大水平偏差 6.335，朝向相同。[提前恢复](scan-worker.md#只在音乐缓冲充足时提前恢复)每窗触发 9、10、10、8 次。前一轮第 5,705 帧耗时 254.400 ms，其中一次音乐让出占 231.4 ms。实验轮音乐等待较短，但多了一项音效观察，实际资源需求和操作系统调度也不同。另一次读取后恢复尝试在第三个窗口中断，未留下完整错误和有效报告，使用独立目录重试成功。仅有一组成功对照，暂不改变默认设置。
+
+[音效读取跟踪](../tools/perf/sound_reads.py)在实验轮的 34 帧中记录 93 次异步读取。第 500 帧耗时 342.101 ms，显式等待 317.9 ms。六次读取分别耗时 21.2、83.7、4.3、102.2、41.4、65.4 ms，前四次偏移连续，后两次在另一段连续范围。同期分别收到 3、2、2、2、3、2 页，独立帧计数确认共 14 页（896 KiB）。并发读可能观察到同一页，通用统计应以帧计数为准。即便去掉所有显式等待和主动让出，按本轮总时长计算仍比 60 FPS 预算多 1.736 ms/帧。优先压缩普通帧 CPU，并检查能否在已知音效需求后提前调度，不扩大请求额度。
+
+### 复测三页读取
+
+在同一份精简冷入口构建和户外检查点就绪后依次执行。当前代码复测时会包含此后的宿主更新。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.outdoor_io \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --build build/fps-compare-lean/candidate \
+  --output build/path-clock-io3.json
+.venv/bin/python -B -m tools.perf.outdoor_io \
+  --engine cold \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --build build/fps-compare-lean/candidate \
+  --output build/outdoor-io3.json
+.venv/bin/python -B -m tools.perf.sound_reads \
+  --engine cold \
+  --music-timer \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --build build/fps-compare-lean/candidate \
+  --output build/outdoor-timer-io3.json
+.venv/bin/python -B -m unittest tests.test_outdoor_io tests.test_path_clock tests.test_path_resume tests.test_sound_reads
+```

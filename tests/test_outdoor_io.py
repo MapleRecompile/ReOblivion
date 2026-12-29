@@ -72,3 +72,25 @@ class OutdoorIO(unittest.TestCase):
         for n in (True, -1, 2):
             with self.assertRaisesRegex(ValueError, 'timed promotion'):
                 outdoor_io.timer_counts([{}, dict(row, timedPromotions=n)])
+
+    def test_paced_music_and_sound_burst(self):
+        from tools.perf import camera_match, path_resume, path_trial, sound_reads
+        baseline, trial = [json.loads((REPORT/name).read_bytes()) for name in (
+            'outdoor-cold-io3-120s-1920x1080-76eefdad55d6-local.json',
+            'outdoor-cold-timer-io3-120s-1920x1080-76eefdad55d6-local.json')]
+        for data, expected, over in ((baseline, 14346700, 13), (trial, 15663104, 4)):
+            checked = outdoor_io.evidence(data, 'cold')
+            self.assertEqual(checked['budget']['received'], expected)
+            self.assertEqual(sum(w['requested'] for w in checked['io']['windows']), expected)
+            self.assertEqual(data['musicResume']['over20ms'], over)
+            self.assertEqual(data['reload']['music']['underruns'], 0)
+        self.assertEqual(outdoor_io.timer_counts(trial['reload']['soak']), [9, 10, 10, 8])
+        with path_resume.lighting(True), path_trial.configuration('1'):
+            self.assertTrue(camera_match.compare(baseline, trial)['comparable'])
+        self.assertEqual(sound_reads.summarize(trial), dict(reads=93, frames=34, longestUs=109200))
+        burst = trial['pathTrial']['slowest']
+        self.assertEqual((burst['frame'], burst['waitMs']), (500, 317.9))
+        window = trial['reload']['soak'][1]['demand']
+        rows = [r for r in window['soundReads'] if r[1] == burst['frame']]
+        self.assertEqual([r[-1] for r in rows], [3, 2, 2, 2, 3, 2])
+        self.assertEqual(next(r[4] for r in window['rows'] if r[0] == 500), 14*65536)
