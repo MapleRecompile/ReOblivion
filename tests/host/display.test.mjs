@@ -1,0 +1,193 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {display} from '../../web/gpu/display.mjs';
+import {region,textureLayout} from '../../web/gpu/texture.mjs';
+
+async function ready(call) {
+  const first=call();
+  if (first?.pending!=='io') return first;
+  await first.ready;
+  return call();
+}
+
+async function fixture(t,options={batch:true,mergePasses:true}) {
+  for (const [name,value] of Object.entries({GPUShaderStage:{VERTEX:1,FRAGMENT:2},
+    GPUBufferUsage:{UNIFORM:1,COPY_DST:2},GPUTextureUsage:{RENDER_ATTACHMENT:1,COPY_DST:2,COPY_SRC:4,TEXTURE_BINDING:8}})) {
+    if (globalThis[name]) continue;
+    globalThis[name]=value;
+    t.after(()=>{delete globalThis[name];});
+  }
+  const passes=[],events=[],screen={};
+  // Each submitted array represents one finished command encoder. Reject
+  // overlapping passes or an attachment destroyed before its submission.
+  function createCommandEncoder() {
+    const commands=[],textures=[];
+    let active=false,finished=false;
+    function idle() {assert.ok(!active && !finished);}
+    return {
+      beginRenderPass(desc) {
+        idle();
+        active=true;
+        passes.push(desc);
+        for (const attachment of [...desc.colorAttachments,desc.depthStencilAttachment])
+          if (attachment) textures.push(attachment.view.texture);
+        let pipeline,count=0;
+        return {setPipeline(p){pipeline=p;},setBindGroup(){},setVertexBuffer(){},setIndexBuffer(){},
+          setViewport(){},drawIndexed(){assert.ok(active && pipeline);count++;},
+          end(){
+            assert.ok(active);
+            active=false;
+            commands.push(count?pipeline.kind:'clear');
+          }};
+      },
+      copyTextureToTexture(src,dst,size) {
+        idle();
+        assert.equal(src.texture,target.colorTexture());
+        assert.equal(dst.texture,screen);
+        assert.deepEqual(size,[64,48]);
+        commands.push('present');
+      },
+      finish() {
+        idle();
+        finished=true;
+        return {commands,textures};
+      }
+    };
+  }
+  const context={configure(){},unconfigure(){},getCurrentTexture:()=>screen};
+  const device={lost:new Promise(()=>{}),pushErrorScope(){},popErrorScope:async()=>null,
+    createTexture:({format})=>({format,createView(){return {texture:this};},destroy(){this.destroyed=true;}}),
+    createBuffer:()=>({destroy(){}}),createShaderModule:()=>({}),createBindGroup:()=>({}),
+    createPipelineLayout:()=>({}),createBindGroupLayout:()=>({}),
+    createRenderPipelineAsync:async({layout})=>({kind:layout==='auto'?'fixed':'program',getBindGroupLayout:()=>({})}),
+    createCommandEncoder,queue:{writeBuffer(){},writeTexture(){events.push('upload');},
+      submit(buffers) {
+        for (const {commands,textures} of buffers) {
+          assert.ok(textures.every(texture=>!texture.destroyed));
+          events.push(commands);
+        }
+      }}};
+  const target=display(device,{getContext:()=>context},options);
+  target.shaders={translator:{linkShaderSemantics:()=>({ok:true})}};
+  assert.equal(await ready(()=>target.resize(64,48)),0);
+  const ref={version:{major:2},floatDefaults:[],intDefaults:[],boolDefaults:[],samplers:[],
+    floatRegionBytes:16,intRegionBytes:0,boolRegionBytes:0,uniformBytes:16};
+  const bank=()=>({F:new Uint8Array(16),I:new Uint8Array(),B:new Uint8Array()});
+  const packet={vertices:{buffer:{}},indices:{buffer:{}},indexSize:2,strip:true,
+    offset:0,start:0,base:0,primitives:2,viewport:[0,0,64,48,0,1],mask:15,cull:1,compare:8,write:true};
+  const program={...packet,elements:[[0,0,2,0,0,0]],stride:12,images:[],constants:{vs:bank(),ps:bank()},
+    vs:{result:{reflection:{...ref,kind:'vertex',inputs:[{usage:0,usageIndex:0,location:0}],
+      viewportOffset:16,uniformBytes:32}}},ps:{result:{reflection:{...ref,kind:'pixel',colorOutputs:[0]}}}};
+  const matrix=new Float32Array(16);
+  const fixed={...packet,world:matrix,view:matrix,projection:matrix,diffuse:[1,1,1,1]};
+  const draw=async()=>assert.equal(await ready(()=>target.drawProgrammable(program)),0);
+  const drawFixed=async()=>assert.equal(await ready(()=>target.drawIndexed(fixed)),0);
+  return {events,passes,target,draw,drawFixed};
+}
+
+test('depth rebinding and clears share the programmable encoder until Present',async t=>{
+  const {events,passes,target,draw}=await fixture(t);
+  const first=target.depthView(),other=await ready(()=>target.createDepthSurface(64,48));
+  await draw();
+  target.bindDepthSurface(other);
+  assert.equal(target.clear(7,0x12345678,0.25,0x12a),0);
+  await draw();
+  target.bindDepthSurface();
+  assert.equal(target.clear(4,0,0,5),0);
+  await draw();
+  assert.deepEqual(events,[]);
+  assert.equal(target.programStats().submissions,0);
+  assert.equal(target.present(),0);
+  assert.deepEqual(events,[['program','clear','program','clear','program'],['present']]);
+  assert.equal(target.programStats().submissions,1);
+  assert.equal(target.programStats().draws,3);
+  assert.equal(target.programStats().uploads,1);
+  const views=[first,other.dsv,other.dsv,first,first];
+  passes.forEach((p,i)=>assert.equal(p.depthStencilAttachment.view,views[i]));
+  assert.deepEqual(passes[1].colorAttachments[0].clearValue,[0x34/255,0x56/255,0x78/255,1]);
+  assert.equal(passes[1].depthStencilAttachment.depthClearValue,0.25);
+  assert.equal(passes[1].depthStencilAttachment.stencilClearValue,42);
+  assert.deepEqual(passes[3].colorAttachments,[]);
+  assert.equal(passes[3].depthStencilAttachment.depthLoadOp,'load');
+  other.destroy();
+  target.close();
+});
+
+test('a clear alone retains its render texture until upload or destruction',async t=>{
+  const {events,target,draw}=await fixture(t);
+  await draw();
+  target.flush();
+  const layout=textureLayout(64,48,1,21);
+  const gpu=await ready(()=>target.createRenderTexture(layout));
+  const color={texture:gpu.texture,mip:0,width:64,height:48};
+  target.clear(1,0,1,0,color);
+  target.clear(2,0,1,0);
+  target.flush({});
+  assert.deepEqual(events,[['program']]);
+  gpu.upload(0,region(layout,layout.levels[0]),new Uint8Array(layout.bytes));
+  assert.deepEqual(events,[['program'],['clear','clear'],'upload']);
+  target.clear(1,0,1,0,color);
+  gpu.destroy();
+  assert.equal(gpu.texture.destroyed,true);
+  assert.deepEqual(events.at(-1),['clear']);
+  assert.equal(target.programStats().submissions,3);
+  assert.equal(target.programStats().uploads,1);
+  target.close();
+});
+
+test('replacing a scratch depth attachment drains its clears before destruction',async t=>{
+  const {events,passes,target,draw}=await fixture(t);
+  await draw();
+  target.flush();
+  const small={width:32,height:24};
+  target.clear(2,0,1,0,small);
+  target.clear(4,0,1,0,small);
+  const first=passes[1].depthStencilAttachment.view;
+  assert.equal(passes[2].depthStencilAttachment.view,first);
+  assert.deepEqual(events,[['program']]);
+  target.clear(6,0,1,0,{width:16,height:12});
+  assert.deepEqual(events,[['program'],['clear','clear']]);
+  assert.equal(first.texture.destroyed,true);
+  assert.notEqual(passes[3].depthStencilAttachment.view,first);
+  target.flush();
+  target.flush();
+  target.close();
+  assert.deepEqual(events.slice(2),[['clear']]);
+});
+
+test('the display remembers opt-in before its first program and drains ended passes on toggle or close',async t=>{
+  const {events,target,draw}=await fixture(t,{batch:true});
+  target.setMergePasses(true);
+  target.clear(7,0,1,0);
+  assert.equal(target.programStats(),undefined);
+  assert.deepEqual(events,[['clear']]);
+  await draw();
+  target.clear(2,0,1,0);
+  assert.equal(events.length,1);
+  target.setMergePasses(false);
+  assert.deepEqual(events.at(-1),['program','clear']);
+  await draw();
+  target.clear(1,0,1,0);
+  assert.deepEqual(events.slice(2),[['program'],['clear']]);
+  target.setMergePasses(true);
+  target.clear(2,0,1,0);
+  assert.equal(events.length,4);
+  target.close();
+  assert.deepEqual(events.slice(4),[['clear']]);
+});
+
+test('fixed draws submit on both sides of programmable batches and before clears',async t=>{
+  const {events,target,draw,drawFixed}=await fixture(t,{batch:true,fixedBatch:true,mergePasses:true});
+  await draw();
+  target.clear(1,0,1,0);
+  await drawFixed();
+  assert.deepEqual(events,[['program','clear']]);
+  await draw();
+  assert.deepEqual(events.at(-1),['fixed']);
+  await drawFixed();
+  target.clear(1,0,1,0);
+  assert.deepEqual(events.slice(2),[['program'],['fixed']]);
+  target.flush();
+  target.close();
+  assert.deepEqual(events.slice(4),[['clear']]);
+});

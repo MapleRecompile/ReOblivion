@@ -252,6 +252,85 @@ test('arena wrap submits outstanding readers before overwriting both constant ba
   assert.equal(writes[1].bytes[256],9);
 });
 
+test('merged passes rebind unchanged state and flush resources from earlier attachments',async t=>{
+  const {draw,renderer,packet,commands,bindings,passes,dynamic,references}=setup(t,{batch:true,mergePasses:true});
+  const texture=()=>({format:'bgra8unorm',createView:()=>({})});
+  const source=texture(),target=texture(),vb={},ib={};
+  packet.images[0].s.type='2d';
+  packet.stencil={compare:3,fail:1,pass:1,depthFail:1,readMask:255,writeMask:255,reference:7};
+  for (const resource of [vb,ib,source,target]) {
+    const before=renderer.stats().submissions;
+    packet.vertices.buffer=vb;
+    packet.indices.buffer=ib;
+    packet.images[0].image={texture:source,lod:0};
+    packet.color={texture:target,width:640,height:480,mip:0};
+    await draw();
+    packet.color=null;
+    await draw();
+    // Replace every binding before the third pass. None of the first
+    // pass's resources can be released until the whole encoder is sent.
+    packet.vertices.buffer={};
+    packet.indices.buffer={};
+    packet.images[0].image={texture:texture(),lod:0};
+    packet.color={texture:texture(),width:640,height:480,mip:0};
+    await draw();
+    renderer.flush({});
+    assert.equal(renderer.stats().submissions,before);
+    renderer.flush(resource);
+    assert.equal(renderer.stats().submissions,before+1);
+  }
+  renderer.close();
+  assert.deepEqual(commands,['write','submit','submit','submit','submit']);
+  assert.equal(passes.length,12);
+  for (const list of [bindings.pipelines,bindings.vertices,bindings.indices,bindings.viewports,dynamic,references])
+    assert.equal(list.length,passes.length);
+});
+
+test('uniform wrap submits all ended passes before reusing offsets and close drains the tail',async t=>{
+  const {draw,renderer,packet,dynamic,writes,commands}=setup(t,{batch:true,mergePasses:true,capacity:784});
+  await draw();
+  packet.depth=false;
+  packet.constants.ps.F[0]=5;
+  await draw();
+  assert.deepEqual(commands,[]);
+  packet.depth=true;
+  packet.constants.ps.F[0]=9;
+  await draw();
+  assert.deepEqual(commands,['write','submit']);
+  assert.equal(writes[0].bytes[512],5);
+  renderer.close();
+  assert.deepEqual(commands,['write','submit','write','submit']);
+  assert.equal(writes[1].bytes[256],9);
+  assert.deepEqual(dynamic,[[0,256],[0,512],[0,256]]);
+  assert.equal(renderer.stats().submissions,2);
+});
+
+test('changing pass merging drains queued work and never delays unbatched draws',async t=>{
+  for (const batch of [true,false]) {
+    const {renderer,draw,packet,commands}=setup(t,{batch,mergePasses:true});
+    const count=()=>commands.filter(cmd=>cmd==='submit').length;
+    await draw();
+    packet.depth=false;
+    await draw();
+    assert.equal(count(),batch?0:2);
+    renderer.setMergePasses(false);
+    assert.equal(count(),batch?1:2);
+    await draw();
+    packet.depth=true;
+    await draw();
+    assert.equal(count(),batch?2:4);
+    renderer.setMergePasses(true);
+    assert.equal(count(),batch?3:4);
+    await draw();
+    packet.depth=false;
+    await draw();
+    renderer.flush();
+    renderer.flush();
+    renderer.close();
+    assert.equal(count(),batch?4:6);
+  }
+});
+
 test('flush on live resources, switching attachment and switching depth preserves pass order',async t=>{
   const {draw,renderer,packet,commands,passes,writes}=setup(t,{batch:true});
   const texture=()=>({createView:()=>({})});
