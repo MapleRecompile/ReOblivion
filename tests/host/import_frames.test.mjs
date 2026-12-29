@@ -2,11 +2,17 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {startupHost} from '../../web/host/startup.mjs';
 
-function fixture(service,rows,scheduling) {
+function fixture(service,rows,scheduling,{legacy=false,dynamic}={}) {
   const buffer=new ArrayBuffer(0x40000),view=new DataView(buffer);
   const put=(p,n)=>view.setUint32(p,n,true),get=p=>view.getUint32(p,true);
   const w={memory:{buffer},guest:()=>0,capacity:()=>buffer.byteLength,
     cpu_bytes:()=>36,module_count:()=>1,regs:()=>3,module_table:()=>64,stop_address:()=>96};
+  if (legacy) {
+    delete w.stop_address;
+    w.stop_reason=()=>get(96);
+    w.pc=()=>get(100);
+  }
+  if (dynamic!==undefined) w.dynamic_base=()=>dynamic;
   const ret=0x401000,sp=0x18003;
   put(64,0x400000);
   put(68,0x2000);
@@ -100,4 +106,40 @@ test('batch dispatch leaves yielding calls untouched and publishes single calls 
   assert.deepEqual(calls,[['Pause',7,42],['Fast',7,100]]);
   assert.deepEqual([...host.completed().values()],[1,1]);
   assert.equal(published.length,1);
+});
+
+for (const legacy of [false,true]) test('shared import index preserves holes, late slots and PC checks, legacy='+legacy,()=>{
+  const calls=[];
+  const service={words:()=>1,scalar:name=>name==='Direct'?(thread,x)=>{
+    calls.push([name,thread,x]);
+    return x;
+  }:undefined,call(name,[x],thread){calls.push([name,thread,x]);return x;}};
+  const slots=[['Direct',0x20000],['Other',0x20010],['Sparse',0x20030],
+    ['Late',0x31000],['Late2',0x31010],['Below',0x1fff0]];
+  const {arm,host,put,get,sp,ret}=fixture(service,slots.map(([name,stubVA])=>({name,stubVA})),
+    undefined,{legacy,dynamic:0x31000});
+  for (const pc of [0x20020,0x31020,0xffffffff,0x2000f,0x31001,0x2003f]) {
+    arm(0,[5]);
+    put(35,pc);
+    put(100,pc);
+    assert.throws(()=>host.handle(7),/unexpected import or EIP/);
+    assert.equal(get(19),sp);
+    assert.equal(get(35),pc);
+  }
+  assert.deepEqual(calls,[]);
+  for (const [name,pc] of slots) {
+    arm(0,[pc]);
+    put(35,pc);
+    if (legacy) {
+      put(100,pc+16);
+      assert.throws(()=>host.handle(7),/unexpected import or EIP/);
+      assert.equal(get(19),sp);
+      put(100,pc);
+    }
+    assert.equal(host.handle(7).eax,pc);
+    assert.equal(get(35),ret);
+    assert.deepEqual(calls.at(-1),[name,7,pc]);
+  }
+  assert.equal(calls.length,slots.length);
+  assert.deepEqual([...host.completed().values()],slots.map(()=>1));
 });
