@@ -1,0 +1,73 @@
+import json
+import unittest
+
+from tests.test_long_frames import fixture
+from tools.analyze.pe import REPORT
+from tools.perf import quick_soak, reference_tail as tail
+
+
+def recorded(stem):
+    return json.loads((REPORT/(stem+'-local.json')).read_bytes())
+
+
+class ReferenceTail(unittest.TestCase):
+    def test_join_by_absolute_frame_and_rank_again_after_pauses(self):
+        rows=fixture([[(1,120000,0,0),(33,90000,60000,0),(36,60000,0,0)],
+                      [(33,80000,0,48000),(40,51000,0,0)]])['soak']
+        rows[2]['paired']['pattern']='BAABABBA'
+        out=tail.paired(rows,quick_soak.order_summaries(rows,False))['orders']
+        a=out['ABBABAAB']['A']
+        self.assertEqual((a['p99Ms'],a['residualP99Ms']),(90,60))
+        self.assertEqual(a['residualSlowest1Pct'],[36])
+        self.assertEqual(a['majority'],{'wait':1})
+        b=out['BAABABBA']['B']['slowest1Pct'][0]
+        self.assertEqual((b['frame'],b['offset'],b['majority']),(73,33,'yield'))
+        self.assertTrue(out['BAABABBA']['A']['slowest1Pct'][0]['capture'])
+        rows[2]['demand']['rows'][0][0]=33
+        with self.assertRaisesRegex(ValueError,'frame demand'):
+            tail.paired(rows,quick_soak.order_summaries(rows,False))
+
+    def test_both_builds_and_math_control_use_balanced_windows(self):
+        for stem,anchor in [('math-batch-1920x1080-e498f94dc7f1',71),
+                            ('refscan-1920x1080-a43f5b70b267',309),
+                            ('refscan-1920x1080-ec00c32b8cf3',35)]:
+            data=recorded(stem)
+            result=tail.report(data)
+            for pattern,arms in result['orders'].items():
+                for arm,stats in arms.items():
+                    expected=data['summary']['orders'][pattern][arm]
+                    for key in ('n','p95Ms','p99Ms'):
+                        self.assertEqual(stats[key],expected[key])
+                    self.assertEqual(len(stats['slowest1Pct']),5)
+            peaks=result['lag10s']
+            self.assertEqual(peaks[0]['frame'],anchor)
+            self.assertEqual(len(peaks),6)
+            self.assertEqual(sum(not p['controlN'] for p in peaks),int(anchor==309))
+            for p in peaks[1:]:
+                self.assertLessEqual(abs(p['deltaUs']),50000)
+                if p['controlN']:
+                    self.assertGreater(p['residualUs'],p['controlPeakUs'])
+        first=result['orders']['ABBABAAB']['B']
+        self.assertEqual(first['residualP99Ms'],35.8)
+        event=first['slowest1Pct'][1]
+        self.assertEqual((event['frame'],event['wakes'][0]['us']),(586,26000))
+        self.assertEqual([e['frame'] for e in result['lag10s']],[35,357,681,1006,1324,1649])
+        data['reload']['soak'][1]['scanned'][0]=1
+        with self.assertRaisesRegex(ValueError,'pair counts'):
+            tail.report(data)
+
+    def test_lag_check_keeps_empty_bands_and_skips_captures(self):
+        def event(frame,ms,us,capture=False):
+            return dict(frame=frame,elapsedUs=ms*1000,residualUs=us,capture=capture,
+                        entries=100,draws=25,mode='A')
+        self.assertEqual(tail.cadence([event(1,0,50000)]),[])
+        out=tail.cadence([event(1,0,51000),event(2,5000,32000),event(3,10000,82000,True),
+                          event(4,20051,70000)])
+        self.assertEqual(out[0]['controlPeakUs'],32000)
+        self.assertEqual([p['n'] for p in out],[1,0,0])
+
+    def test_sparse_timing_has_no_per_arm_claims(self):
+        out=tail.report(recorded('refscan-time-1920x1080-ec00c32b8cf3'))
+        self.assertNotIn('orders',out)
+        self.assertEqual(out['ordinary']['residualOver50'],4)
+        self.assertEqual(out['longestOrdinary'][0]['frame'],728)
