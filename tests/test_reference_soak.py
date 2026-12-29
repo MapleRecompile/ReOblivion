@@ -61,7 +61,7 @@ class ReferenceSoak(unittest.TestCase):
         self.assertLess(code.index('states.push('),code.index('const paired=trial?.take()'))
         self.assertLess(code.index('states.splice(0)'),code.index('if (swapped) rt.stateBatch'))
 
-    def test_standalone_uses_one_direct_import_and_reports_scan_pairs(self):
+    def standalone_code(self,states):
         from unittest.mock import patch
         paths=[SAVE,SOAK,'/tests/host/exterior_worker.mjs',
                *['/web/host/'+name+'.mjs' for name in ('runtime','startup','locals')]]
@@ -76,7 +76,7 @@ class ReferenceSoak(unittest.TestCase):
                 path=Path('web/host')/(name+'.mjs')
                 (host/path).write_bytes((ROOT/path).read_bytes())
             with patch.object(trial.quick_soak,'seed',side_effect=AssertionError('recursive seed')):
-                trial.standalone(routes,host)
+                trial.standalone(routes,host,states=states)
         runtime=routes['/web/host/runtime.mjs'][1]()
         self.assertIn(b'run:w.sidecarRun,advance',runtime)
         self.assertIn(b'scanBatch(true);',runtime)
@@ -84,6 +84,16 @@ class ReferenceSoak(unittest.TestCase):
         self.assertIn(b'pairs:rt.scanCount()',code)
         self.assertNotIn(b'trial.enabled()',code)
         subprocess.run(['node','--input-type=module','--check'],input=code,check=True)
+
+        return runtime,code
+
+    def test_standalone_uses_one_direct_import_and_reports_scan_pairs(self):
+        runtime,code=self.standalone_code(False)
+        self.assertNotIn(b'stateBatch(true)',runtime)
+        self.assertNotIn(b'rt.stateCount()',code)
+        runtime,code=self.standalone_code(True)
+        self.assertIn(b'scanBatch(true);\n    stateBatch(true);',runtime)
+        self.assertIn(b'stateHits:rt.stateCount()',code)
 
     def test_timing_cli_does_not_require_pair_statistics(self):
         import json

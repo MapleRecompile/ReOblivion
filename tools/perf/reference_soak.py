@@ -89,11 +89,15 @@ def verify(samples,*,states=False):
     return {'orders':orders,('states' if states else 'scan'):coverage}
 
 
-def standalone(routes,host):
+def standalone(routes,host,*,states=False):
+    setup='    mathBatch(true);\n    scanBatch(true);'
+    if states:
+        setup+='\n    stateBatch(true);'
+    stats='stateHits:rt.stateCount(),' if states else ''
     constant_soak.install(routes,host,math=True,timing=True)
     for path,marker,new in [
-        ('/web/host/runtime.mjs','    mathBatch(true);','    mathBatch(true);\n    scanBatch(true);'),
-        (paired.SOAK,"return {mathHits:rt.mathCount(),","return {pairs:rt.scanCount(),mathHits:rt.mathCount(),")
+        ('/web/host/runtime.mjs','    mathBatch(true);',setup),
+        (paired.SOAK,"return {mathHits:rt.mathCount(),","return {"+stats+"pairs:rt.scanCount(),mathHits:rt.mathCount(),")
     ]:
         mime,read=routes[path]
         code=read().decode()
@@ -102,7 +106,6 @@ def standalone(routes,host):
 
 
 def run(image,chrome,key,build,digest,*,timing=False,states=False):
-    require(not (timing and states),'state trial requires paired frames')
     module=reference_batch
     if states:
         from tools.perf import state_batch
@@ -113,7 +116,7 @@ def run(image,chrome,key,build,digest,*,timing=False,states=False):
         module.prepare(host)
         def start(routes,*_):
             if timing:
-                return standalone(routes,host)
+                return standalone(routes,host,states=True) if states else standalone(routes,host)
             install(routes,host,states=states)
         checked=quick_soak.checked_wasm
         late=json.loads((build/'objects.json').read_bytes()).get('latePrefix',False)
@@ -128,12 +131,13 @@ def run(image,chrome,key,build,digest,*,timing=False,states=False):
     if timing:
         for before,after in zip(samples,samples[1:]):
             calls,constants,math=(after[k]-before[k] for k in ('pairs','constantHits','mathHits'))
-            require(min(calls,constants,math)>0 and
-                    2*calls+constants+math<=after['pollTurns']-before['pollTurns'],'bad scan progress')
+            setters=after['stateHits']-before['stateHits'] if states else 0
+            require(min(calls,constants,math)>0 and (not states or setters>0) and
+                    2*calls+constants+math+setters<=after['pollTurns']-before['pollTurns'],'bad scan progress')
     else:
         data['summary'].update(verify(samples,states=states))
     if states:
-        data['stateModes']={'A':'off','B':'on'}
+        data['stateModes']='on' if timing else {'A':'off','B':'on'}
     data.update(sidecarSha256=module.DIGEST,continuousBatch=True,mathBatch=True,
                 scanModes='on' if timing or states else {'A':'off','B':'on'})
     return data
@@ -147,9 +151,8 @@ def main():
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--output',type=Path,required=True)
-    modes=cli.add_mutually_exclusive_group()
-    modes.add_argument('--states',action='store_true',help='alternate D3D state batching with scan always on')
-    modes.add_argument('--timing',action='store_true',help='enable the helper for the whole run')
+    cli.add_argument('--states',action='store_true',help='test D3D state batching with scan always on')
+    cli.add_argument('--timing',action='store_true',help='enable the helper for the whole run')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
