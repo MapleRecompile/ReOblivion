@@ -16,9 +16,9 @@ VS=DEVICE+'94.SetVertexShaderConstantF'
 PS=DEVICE+'109.SetPixelShaderConstantF'
 
 
-def install(routes,host,*,timing=False,math=False):
-    if timing:
-        player_cpu.install(routes,host,profile=False,continuous=True)
+def install(routes,host,*,timing=False,math=False,cpu=False):
+    if timing or cpu:
+        player_cpu.install(routes,host,profile=cpu,continuous=True)
     else:
         paired.instrument(routes,host,60,False,True)
 
@@ -34,7 +34,7 @@ def install(routes,host,*,timing=False,math=False):
     # third-party displays into consuming a call before the scheduler returns.
     edit(paired.SAVE,[('rt.attachDisplay(target);',"""Object.defineProperty(target,'lost',{writable:false,configurable:false});
     rt.attachDisplay(target,{constantReadOnly:true});""")])
-    if timing:
+    if timing or cpu:
         extra='mathHits:rt.mathCount(),' if math else ''
         edit(paired.SOAK,[("return {mode:'poll',pollCalls,",
                            "return {"+extra+"constantHits:rt.constantCount(),mode:'poll',pollCalls,")])
@@ -105,7 +105,8 @@ def coverage(samples,*,math=False):
     return stats
 
 
-def run(image,chrome,key,build,*,timing=False,math=False,setters=False):
+def run(image,chrome,key,build,*,timing=False,math=False,setters=False,cpu=False):
+    require(not (cpu and timing),'choose either profiling or unprofiled timings')
     if math:
         from tools.perf.math_batch import prepare
     else:
@@ -115,11 +116,16 @@ def run(image,chrome,key,build,*,timing=False,math=False,setters=False):
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
         digest=sha256(prepare(host)).hexdigest()
-        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,timing=timing,math=math)):
-            data=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
+        def launch(browser):
+            return quick_soak.check(image,browser,key,build,'1920x1080',60,True)
+        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,timing=timing,math=math,cpu=cpu)):
+            if cpu:
+                data,profiles=player_cpu.capture(chrome,173,launch)
+            else:
+                data=launch(chrome)
     require(data['reload']['wasmSha256']==expected,'changed engine')
     samples=data['reload']['soak']
-    if timing:
+    if timing or cpu:
         for prev,cur in zip(samples,samples[1:]):
             hits=cur['constantHits']-prev['constantHits']
             if math:
@@ -129,6 +135,15 @@ def run(image,chrome,key,build,*,timing=False,math=False,setters=False):
                     'missing or inconsistent constant coverage')
     else:
         data['summary'].update(orders=quick_soak.order_summaries(samples,False),coverage=coverage(samples,math=math))
+    if cpu:
+        from tools.perf import soak_cpu
+        data=soak_cpu.summarize(data,profiles,173)
+        zones=player_cpu.counts(profiles)
+        for i,window in enumerate(data['windows']):
+            require(sum(row[i+1] for row in zones)==window['hits']['zone'],'unresolved profile zones')
+            window['counts30s']={k:samples[i+1][k]-samples[i][k]
+                                 for k in ('constantHits','mathHits','frame','pollCalls','pollTurns') if k in samples[i]}
+        data['zones']=zones
     if math:
         data['mathBatch']=True
     data.update(sidecarSha256=digest,continuousBatch=True)
@@ -141,12 +156,17 @@ if __name__=='__main__':
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--build',type=Path,required=True)
     cli.add_argument('--output',type=Path,required=True)
-    cli.add_argument('--timing',action='store_true',help='use continuous constant batching throughout')
+    mode=cli.add_mutually_exclusive_group()
+    mode.add_argument('--cpu',action='store_true',help='profile the middle of two 30s continuous windows')
+    mode.add_argument('--timing',action='store_true',help='use continuous constant batching throughout')
     cli.add_argument('--math',action='store_true',help='compare D3DX math with constant batching always on')
     cli.add_argument('--setters',action='store_true',help='use the standalone guarded setter kernel')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,timing=args.timing,math=args.math,setters=args.setters)
+    result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,timing=args.timing,math=args.math,setters=args.setters,cpu=args.cpu)
     with args.output.open('x') as out:
         out.write(json.dumps(result,separators=(',',':'))+'\n')
-    print(result['summary'] if args.timing else result['summary']['coverage'])
+    if args.cpu:
+        print([w['hits'] for w in result['windows']])
+    else:
+        print(result['summary'] if args.timing else result['summary']['coverage'])

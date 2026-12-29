@@ -65,6 +65,12 @@ class ConstantSoak(unittest.TestCase):
                 body=('memory:w.memory,run:w.run,advance\nsidecarActive:!!candidate,'
                       if name=='runtime' else (ROOT/f'web/host/{name}.mjs').read_text())
                 (host/f'web/host/{name}.mjs').write_text(body)
+            profile=routes.copy()
+            install(profile,host,math=True,cpu=True)
+            profiled=profile[SOAK][1]()
+            self.assertIn(b"console.profile('walk-steady')",profiled)
+            self.assertIn(b'mathHits:rt.mathCount()',profiled)
+            self.assertNotIn(b'rt.mathBatch(trial.enabled())',profiled)
             math=routes.copy()
             install(math,host,math=True)
             subject=math[SOAK][1]().decode()
