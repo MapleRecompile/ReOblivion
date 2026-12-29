@@ -68,10 +68,12 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
     // contents and order. Never share personal INI changes across mod sets.
     settings=await openProfile('tes4-1.0.228-cb6aa2fb:play:'+(lock?lock.fingerprint:'local'));
     if (lock) postMessage({profile:lock.config.id,plugins:lock.ordered.map(p=>p.name),fingerprint:lock.fingerprint});
+    const backgroundPathing=config.backgroundPathing===true;
+    if (backgroundPathing) postMessage({backgroundPathing:true});
     const shortDistance=config.reducedGraphics===true && config.shortDistance===true;
     if (config.reducedGraphics===true) postMessage({reducedGraphics:true,shortDistance});
     const profile={mount,pluginPlan,saves:db.saves,cachedReads,existingIni:settings.existingIni,
-      reducedGraphics:config.reducedGraphics===true,shortDistance,
+      reducedGraphics:config.reducedGraphics===true,shortDistance,backgroundPathing,
       async saveIni(bytes) {
         try {await settings.saveIni(bytes);}
         catch (error) {

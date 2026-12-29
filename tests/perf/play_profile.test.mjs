@@ -34,7 +34,7 @@ async function launch(config) {
   assert.equal(profile.saves,saves);
   await profile.saveIni(stored);
   assert.deepEqual(writes,[stored]);
-  return {profile,badges:messages.filter(m=>m.reducedGraphics)};
+  return {profile,paths:messages.filter(m=>m.backgroundPathing),badges:messages.filter(m=>m.reducedGraphics)};
 }
 
 test('Worker startup scopes the graphics selection to the personal profile and badge',async()=>{
@@ -51,5 +51,14 @@ test('Worker startup scopes the graphics selection to the personal profile and b
     assert.equal(profile.shortDistance,short);
     assert.equal(badges.length,Number(reduced));
     if (reduced) assert.equal(badges[0].shortDistance,short);
+  }
+});
+
+test('Worker only announces background pathing when explicitly enabled',async()=>{
+  for(const backgroundPathing of [undefined,0,'true',false,true]) {
+    const {profile,paths,badges}=await launch({backgroundPathing});
+    assert.equal(profile.backgroundPathing,backgroundPathing===true);
+    assert.equal(paths.length,Number(backgroundPathing===true));
+    assert.equal(badges.length,0);
   }
 });

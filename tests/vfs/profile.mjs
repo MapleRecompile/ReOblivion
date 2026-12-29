@@ -460,3 +460,31 @@ test('DistantLOD lookup leaves archive fallback and mod precedence to the guest'
   for (const name of ['Z:/'+path,path+'.dll','DistantLOD/sub/test.lod','DistantLOD/../a.lod'])
     assert.ok(attr(name).pending);
 });
+
+test('background pathfinding is independent of graphics and never overwrites the personal setting',async()=>{
+  const key=['pathfinding','bBackgroundPATHING'];
+  const template=distanceIni+'\r\n[PathFinding]\r\nbBackgroundPathing=0\r\n';
+  for(const backgroundPathing of [false,1,'true',undefined])
+    assert.equal(graphics(template,{backgroundPathing}).int(key).eax,0);
+  assert.equal(graphics(distanceIni,{backgroundPathing:true}).int(key).eax,27);
+  for(const reducedGraphics of [true,false]) {
+    const writes=[];
+    const {read,int,write,snapshot,existingIni}=graphics(template,{
+      backgroundPathing:true,reducedGraphics,shortDistance:true,
+      gameIni:template,saveIni:bytes=>writes.push(bytes)});
+    assert.equal(int(key).eax,1);
+    assert.equal(read(key),'1');
+    assert.equal(int(key,'Oblivion.ini').eax,0);
+    assert.equal(read(fade),reducedGraphics?'1.0000':'5.5000');
+    assert.deepEqual(write(key,'0'),{eax:1});
+    assert.equal(int(key).eax,0);
+    assert.deepEqual(write(key,'1'),{eax:1});
+    assert.deepEqual(snapshot(),existingIni);
+    const save=()=>write(other,'1280');
+    await save().ready;
+    assert.deepEqual(save(),{eax:1});
+    assert.deepEqual(writes,[new TextEncoder().encode(template.replace('640','1280'))]);
+    assert.equal(int(key).eax,1);
+    assert.deepEqual(snapshot(),writes[0]);
+  }
+});

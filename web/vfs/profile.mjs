@@ -37,7 +37,7 @@ function absolute(name) {
 }
 
 export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,archiveInvalidation,
-    reducedGraphics=false,shortDistance=false}={}) {
+    reducedGraphics=false,shortDistance=false,backgroundPathing=false}={}) {
   const userKey=key(userIni);
   const userDir=userKey.slice(0,userKey.lastIndexOf('\\'));
   const template='Oblivion_default.ini';
@@ -79,9 +79,11 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
   const keys=parse(gameIni??'');
   // Keep temporary settings out of the personal bytes used for snapshots
   // and durable writes. A game edit takes precedence for this session.
-  const session=reducedGraphics===true?new Map():null;
+  const pathing='pathfinding\0bbackgroundpathing';
+  const session=reducedGraphics===true || backgroundPathing===true?new Map():null;
   const short=reducedGraphics===true && shortDistance===true;
-  const graphicsKeys=short?distanceKeys:reducedKeys;
+  const temporaryKeys=new Set(reducedGraphics===true?(short?distanceKeys:reducedKeys):[]);
+  if (backgroundPathing===true) temporaryKeys.add(pathing);
   const fadeLimit=short?1:3;
   let sessionDelta=0;
   let personal;
@@ -93,8 +95,9 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
       if (user.some(c=>c===0 || c>127)) throw Error('unsupported personal INI encoding');
       personal=parse(new TextDecoder().decode(user));
     }
-    if (session && graphicsKeys.has(id) && personal.has(id)) {
+    if (session && temporaryKeys.has(id) && personal.has(id)) {
       if (session.has(id)) return session.get(id).value;
+      if (id===pathing) return '1';
       if (id!==objectFade) return '0';
       const raw=personal.get(id);
       const n=Number(raw.length>=2 && ['"',"'"].includes(raw[0]) && raw.at(-1)===raw[0]
@@ -143,7 +146,7 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
       if (!match || pos<1 || line.slice(0,pos).trim().toLowerCase()!==item.toLowerCase()) continue;
       const ending=line.endsWith('\r\n')?'\r\n':line.endsWith('\n')?'\n':'';
       const id=section.toLowerCase()+'\0'+item.toLowerCase();
-      if (session && graphicsKeys.has(id)) {
+      if (session && temporaryKeys.has(id)) {
         // All accepted input is ASCII. Account for other session edits
         // and replace only the previous delta of this particular key.
         const delta=value.length-(line.length-pos-1-ending.length);

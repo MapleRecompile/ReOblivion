@@ -61,6 +61,7 @@ worker.onmessage=({data})=>{
     return;
   }
   if (data.modManager) $('#manage').hidden=false;
+  if (data.backgroundPathing===true) $('#pathing').hidden=false;
   if (data.reducedGraphics===true) {
     const badge=$('#reduced');
     badge.hidden=false;

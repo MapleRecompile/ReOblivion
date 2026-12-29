@@ -8,7 +8,8 @@ from tools.perf import check_compact_sidecar as probe
 
 
 class CompactGraphics(unittest.TestCase):
-    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,reduced_graphics=False,short_distance=False):
+    def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,reduced_graphics=False,short_distance=False,
+                  background_pathing=False):
         def get(path):
             if path=='/profile':
                 return json.dumps({'batchPoll':True,**profile}).encode()
@@ -19,7 +20,16 @@ class CompactGraphics(unittest.TestCase):
             host=Path(tmp)
             (host/'web/gpu').mkdir(parents=True)
             probe.check_graphics(get,host,enabled,async_music=async_music,music_resume=music_resume,
-                                 reduced_graphics=reduced_graphics,short_distance=short_distance)
+                                 reduced_graphics=reduced_graphics,short_distance=short_distance,
+                                 background_pathing=background_pathing)
+
+    def test_background_pathing_is_independent_and_explicit(self):
+        self.run_probe(False, {'backgroundPathing':True}, background_pathing=True)
+        for profile in ({}, {'backgroundPathing':1}, {'backgroundPathing':'true'}):
+            with self.assertRaisesRegex(ValueError, 'wrong background pathing'):
+                self.run_probe(False, profile, background_pathing=True)
+        with self.assertRaisesRegex(ValueError, 'wrong background pathing'):
+            self.run_probe(False, {'backgroundPathing':True})
 
     def test_short_distance_requires_both_flags_and_explicit_selection(self):
         profile={'reducedGraphics':True,'shortDistance':True}
