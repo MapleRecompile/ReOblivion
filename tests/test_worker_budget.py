@@ -1,6 +1,6 @@
 import unittest
 
-from tools.perf.worker_budget import describe,music_budget
+from tools.perf.worker_budget import describe,music_budget,compare
 
 
 class TimeCategories(unittest.TestCase):
@@ -41,3 +41,26 @@ class TimeCategories(unittest.TestCase):
         spans[-1][3]=1100
         with self.assertRaisesRegex(ValueError,'refill outside'):
             read()
+
+    def test_pairing_uses_original_phase_in_both_directions(self):
+        for pattern in ['ABBABAAB','BAABABBA']:
+            rows=[]
+            hits=[]
+            for frame in range(326,347):
+                enabled=pattern[(frame-43)%8]=='B'
+                hits.append(3 if enabled else 0)
+                # Ends at frame 346, so keep only groups 331–338, 339–346.
+                t=29000 if enabled else 31000
+                if frame<331:
+                    t=60000
+                rows.append(dict(frame=frame,cpu=t,elapsed=t+500,trace=t+500,
+                                 wait=0,park=0,draws=50,pages=0))
+            window=dict(firstFrame=43,pattern=pattern,inlineHits=hits)
+            result=compare(window,rows)
+            self.assertEqual((result['groups'],result['discarded']),(2,5))
+            self.assertEqual(result['B']['cpuP99Ms'],29)
+            self.assertEqual(result['hitsPerEnabledFrame'],3)
+            self.assertEqual(result['cpu'],dict(bFaster=2,medianSavedMs=2))
+            hits[hits.index(0)]=2
+            with self.assertRaisesRegex(ValueError,'unexpected inline'):
+                compare(window,rows)

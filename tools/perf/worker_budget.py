@@ -81,6 +81,34 @@ def describe(rows):
     return result
 
 
+def compare(window,rows):
+    """Use only complete groups of eight, aligned to the original checkpoint."""
+    pattern=window['pattern']
+    first=window['firstFrame']
+    hits=window['inlineHits']
+    require(pattern in ('ABBABAAB','BAABABBA') and type(first) is int and
+            0<first<=rows[0]['frame'] and len(rows)==len(hits),'invalid Worker pairing')
+    for row,n in zip(rows,hits):
+        mode=pattern[(row['frame']-first)%8]
+        require(type(n) is int and n>=0 and (mode=='B' or not n),'unexpected inline hit')
+    start=(first-rows[0]['frame'])%8
+    stop=start+8*((len(rows)-start)//8)
+    require(start<stop,'missing complete Worker group')
+    group=rows[start:stop]
+    result=dict(pattern=pattern,groups=len(group)//8,discarded=len(rows)-len(group))
+    for name in ('A','B'):
+        subset=[r for i,r in enumerate(group) if pattern[i%8]==name]
+        times=sorted(r['cpu'] for r in subset)
+        result[name]=dict(describe(subset),cpuP99Ms=times[ceil(.99*len(times))-1]/1000)
+    require(sum(hits[start:stop])>0,'inactive inline path')
+    result['hitsPerEnabledFrame']=sum(hits[start:stop])/result['B']['frames']
+    for key in ('cpu','trace'):
+        delta=[sum((1 if pattern[j]=='A' else -1)*group[i+j][key]
+                   for j in range(8))/4000 for i in range(0,len(group),8)]
+        result[key]=dict(medianSavedMs=median(delta),bFaster=sum(t>0 for t in delta))
+    return result
+
+
 def budget(report):
     fields=report['fields']
     require(report['timeUnit']=='us' and fields in (BASE,BASE+ENGINE)
@@ -108,7 +136,10 @@ def budget(report):
         all_rows.extend(rows)
         slow.extend(selected)
         controls.extend(ref)
-        windows.append(describe(rows))
+        detail=describe(rows)
+        if 'inlineHits' in window:
+            detail['paired']=compare(window,rows)
+        windows.append(detail)
     result=dict(windows=windows,all=describe(all_rows),matchedSlow=describe(slow),
                 control=describe(controls),unmatched=unmatched)
     if all('yieldDetail' in w for w in report['windows']):
