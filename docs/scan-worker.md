@@ -38,3 +38,26 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.worker_budget build/worker.json
 .venv/bin/python -B -m tools.perf.worker_budget build/resume.json
 ```
+
+## 锁缓存组合的逐帧预算
+
+[本机采集](../reports/tes4-1.0.228-cb6aa2fb/lock-cache-clock-1920x1080-ec00c32b8cf3-local.json)使用原版 1.0.228、1920×1080 原画质、锁缓存、内联数学、合并通道及异步音乐首包，未启用线程号配对。主引擎 `ec00c32b8cf3`，辅助模块 `b052af1bc694`。进程启动到室外计时起点约 119.69 秒，含测试准备和读档。随后 60.031 秒计 2,135 个间隔，平均 35.56 FPS，全部超过 25 ms，9 帧超过 50 ms，无超过 100 ms 的帧。带探针结果只用于归因。[独立无探针实测](lock-cache.md)仍按 35.34 FPS 记录。
+
+[预算工具](../tools/perf/worker_budget.py)对每帧分别检查实际间隔和线程 CPU 微秒数乘以 60 是否大于 1,000,000，避免提前取整。连续超预算计数遇到缺帧或换窗归零。CPU 超支取每帧超预算的正值再对所有帧平均。时间单位为毫秒。
+
+| 帧号 | 帧数 | 平均墙钟 | 平均 CPU | CPU 中位 | CPU P95 | CPU P99 | 两项均超预算 | 平均 CPU 超支 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 348–880 | 533 | 28.154 | 27.933 | 27.476 | 30.295 | 34.991 | 533 | 11.266 |
+| 1420–1957 | 538 | 27.915 | 27.634 | 27.176 | 30.492 | 36.441 | 538 | 10.967 |
+| 合计 | 1,071 | 28.034 | 27.783 | 27.320 | 30.327 | 35.805 | 1,071 | 11.116 |
+
+- 每个子窗全部帧连续超预算。平均墙钟与线程 CPU 相差 0.251 ms。仅消除这段差额，保持每帧线程工作量不变，平均仍约 36.0 FPS。达到 60 FPS 至少要消除或并行移出游戏线程约 40.0% 的平均 CPU 开销，且不能引入等量同步等待。按本轮 CPU P99 计算，需要缩短约 19.14 ms 才能使该分位达到预算。两者均未算入其他线程和 GPU 限制。
+- 完整的后 30 秒含 1,075 帧，记录到 0 次客体切换。仅将已有客体线程分配给更多 Worker 无法分担这一段。下一步应考察可拆出的整批计算或改进跨基本块的执行方式。首尾采样之间的空档没有逐帧 CPU 信息。
+- 两窗共 9 次后台让出期间送出音乐数据，回调本身 0.072–0.105 ms。整轮音乐欠载为零，最低提前量 2,682 ms。第 621、1500 帧各有 64 KiB 音乐页到达，分别耗时 87.200 / 66.401 ms。两次后台让出内仍消耗线程 CPU 52.077 / 33.957 ms。不能再从 CPU 中扣去整段让出。
+- 两次送出到恢复为 43.651 / 26.606 ms。同帧识别到的 GC 区间总计分别为 13.498 / 10.257 ms。即使全部落在送出后，仍至少有 30.153 / 16.349 ms 未被这些 GC 事件解释。该次采集没有保留 GC 相对送出时刻的位置。另两次超过 50 ms 的帧没有页到达，实际间隔与线程 CPU 分别相差约 34.4 和 20.4 ms。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.scan_worker --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/clock-lock.json --lock-cache
+.venv/bin/python -B -m tools.perf.worker_budget build/clock-lock.json
+```
