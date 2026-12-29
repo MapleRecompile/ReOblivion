@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,zeroEngine,zeroLeanEngine,planeEngine}
+import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,zeroEngine,zeroLeanEngine,planeEngine,frontierEngine,frontierLeanEngine}
   from '../../tools/perf/reference_build.mjs';
 
 test('only the measured scan build can append its one verified reference object',()=>{
@@ -57,10 +57,12 @@ test('pin measured cold scan and zero STOS engine hashes',()=>{
 const cold={source:'driver.cpp',sha256:'42fa4aa3adb51b9e5a507a7b02b52cf6ed58cca06baef4ae6ad4c227733cb3d8'};
 const zero={source:'driver.cpp',sha256:'b499669b28b13782e21b1e9221f9625299a07a08cc90f198dae3fc1fc74ae0c2'};
 for (const [name,engine,stripped,driver,other,otherBase] of [
+  ['frontier',frontierEngine,frontierLeanEngine,cold,zero,coldEngine],
   ['cold scan',coldEngine,coldLeanEngine,cold,zero,zeroEngine],
   ['zero STOS',zeroEngine,zeroLeanEngine,zero,cold,coldEngine]
 ]) test('pin '+name+' driver, late prefix and exact full/lean pairing together',()=>{
-  const prefix={source:'prefix.cpp',sha256:'a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea96'};
+  const prefix={source:'prefix.cpp',sha256:engine===frontierEngine?
+    '10fe775c7a92d4feda518e149ed401faca5ad621f04ee86bed3a8511b6019f5b':'a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea96'};
   const scan={...prefix,sha256:'0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'};
   const original={...driver,sha256:'2718012145692c6c608cc1e095a84f2bd6d47464e5414c916d99abce105e1d97'};
   const full={objects:[driver,prefix],latePrefix:true,wasm:{sha256:engine}};
