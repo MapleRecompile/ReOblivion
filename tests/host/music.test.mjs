@@ -263,3 +263,16 @@ test('preserve genuine fractional sample times on a 48 kHz device',t=>{
   assert.equal(sources[1].time,scheduled);
   signal('close');
 });
+
+test('asynchronous start reports the initial wait separately from playback starvation',t=>{
+  const {ctx,mixer,sources,signal,packet}=fixture(t);
+  ctx.currentTime+=0.263;
+  signal('data',{bytes:packet(12),start:0,asyncStart:true,readMs:263});
+  assert.equal(sources.length,0);
+  signal('run');
+  assert.equal(sources.length,1);
+  assert.equal(mixer.stats().asyncStarts,1);
+  assert.equal(mixer.stats().maxStartReadMs,263);
+  assert.equal(mixer.stats().underruns,0);
+  assert.throws(()=>signal('data',{bytes:packet(12),start:12*1152,asyncStart:true}),/unexpected async/);
+});

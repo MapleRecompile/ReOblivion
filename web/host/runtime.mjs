@@ -72,7 +72,8 @@ export function createRuntime(w, {layout, imports, version=XP_FIXTURE, clock, pr
   const graphics=direct3D(com,graphicsProfile,gui.windows,reserveGraphics);
   const providers=[...services,fileVersion(guest,virtual),d3dx(guest,graphics,graphicsProfile?.bc),graphics.provider,com.ole,input.provider,sound.provider,waveReader(com,heaps.reserve),gui.user,gui.gdi,files,search,hive,...(threads?[threads]:[]),sync,time,virtual,codePages(guest),englishLocale(guest),process,...config,...desktop(guest,{windows:gui.windows}),com.provider];
   const music=soundProfile?.music && profile.mount?
-    mediaGraph(com,profile.mount,()=>time.microseconds()/1000,soundProfile.music):null;
+    mediaGraph(com,profile.mount,()=>time.microseconds()/1000,soundProfile.music,
+               undefined,soundProfile.asyncMusicStart===true):null;
   if (music) providers.push(music);
   const table=dynamicImports(w,layout,imports,providers);
   const modules=boundModules(table,layout,guest);

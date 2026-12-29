@@ -114,7 +114,7 @@ export function musicOutput(context,destination=context?.destination) {
       stats.closed++;
       tracks.delete(id);
     }
-    function receive({type,volume,bytes,start,last,readMs:read,leadMs:lead,delay:timing}) {
+    function receive({type,volume,bytes,start,last,readMs:read,leadMs:lead,delay:timing,asyncStart}) {
       if (type==='volume') setVolume(volume);
       if (type==='run') {
         if (timing) delay=timing;
@@ -126,6 +126,11 @@ export function musicOutput(context,destination=context?.destination) {
       if (type==='close') close();
       if (type==='data') {
         if (start!==submitted) throw Error('non-contiguous music packet');
+        if (asyncStart===true) {
+          if (start!==0) throw Error('unexpected async music restart');
+          stats.asyncStarts=(stats.asyncStarts??0)+1;
+          stats.maxStartReadMs=Math.max(stats.maxStartReadMs??0,read??0);
+        }
         stats.packets++;
         readMs=read;leadMs=lead;
         if (read!==undefined) stats.maxReadMs=Math.max(stats.maxReadMs??0,read);

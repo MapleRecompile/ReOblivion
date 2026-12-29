@@ -84,10 +84,10 @@ async function play(canvas,graphics,device,mods,source,layout,imports,cachedRead
   }
 }
 
-async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,{batchPoll,mergePasses}) {
+async function loop(canvas,graphics,device,w,layout,imports,profile,settings,source,metrics,wasmSha256,{batchPoll,mergePasses,asyncMusicStart}) {
   const target=display(device,canvas,{batch:true,mergePasses:mergePasses===true});
   target.shaders=shaderCompiler(globalThis.D3D9ShaderPipeline,device);
-  const soundProfile={lateVoiceReturnVA:0x6962ae,
+  const soundProfile={lateVoiceReturnVA:0x6962ae,asyncMusicStart:asyncMusicStart===true,
     emit:audio=>postMessage({audio},audio.pcm?[audio.pcm.buffer]:[]),
     music:music=>postMessage({music},music.bytes?[music.bytes.buffer]:[])};
   const rt=runtime=createRuntime(w,{layout,imports,profile,
