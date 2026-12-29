@@ -1064,3 +1064,32 @@ test('one material traversal tracks a later sampler even after a null binding an
   assert.equal(renderer.stats().submissions,2);
   renderer.close();
 });
+
+test('merged encoder tracks resources on both sides of the short registration list',async t=>{
+  const {draw,renderer,packet}=setup(t,{batch:true,mergePasses:true});
+  const clears=Array.from({length:34},()=>({}));
+  const vb={},ib={},source={createView:()=>({})};
+  packet.vertices.buffer=vb;
+  packet.indices.buffer=ib;
+  packet.images[0].s.type='2d';
+  packet.images[0].image={texture:source,lod:0};
+  let submissions=0;
+  for (const hazard of [clears[0],clears[31],clears[32],clears[33],source,vb,ib]) {
+    for (const texture of clears) renderer.clearEncoder(texture);
+    await draw();
+    renderer.endPass();
+    renderer.flush({});
+    assert.equal(renderer.stats().submissions,submissions);
+    renderer.flush(hazard);
+    assert.equal(renderer.stats().submissions,++submissions);
+
+    // Submitting an encoder must release both early and late references.
+    const lone={};
+    renderer.clearEncoder(lone);
+    for (const stale of [...clears,source,vb,ib]) renderer.flush(stale);
+    assert.equal(renderer.stats().submissions,submissions);
+    renderer.flush(lone);
+    assert.equal(renderer.stats().submissions,++submissions);
+  }
+  renderer.close();
+});

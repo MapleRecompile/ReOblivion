@@ -338,6 +338,14 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
   const lengths=[0,0];
   const stats={draws:0,writes:0,bytes:0,avoidedBytes:0,groups:0};
   if (batch) Object.assign(stats,{submissions:0,uploads:0,uploadBytes:0});
+  // Short batches can submit after just a few draws. Append the first
+  // resource references without hashing. Bound the linear flush lookup
+  // even for large merged passes by spilling subsequent bindings to a Set.
+  const firstResources=[];
+  function registerResource(resource) {
+    if (firstResources.length<32) firstResources.push(resource);
+    else used.add(resource);
+  }
   // State bindings belong to a pass, but resources and constant ranges
   // remain live until the whole encoder is submitted.
   function endPass() {
@@ -347,7 +355,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
   }
   function clearEncoder(texture) {
     if (!batch || !mergePasses) return;
-    if (texture) used.add(texture);
+    if (texture) registerResource(texture);
     return enc??=device.createCommandEncoder();
   }
   function setMergePasses(on) {
@@ -355,7 +363,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     mergePasses=!!on;
   }
   function flush(resource) {
-    if (!enc || (resource && !used.has(resource))) return;
+    if (!enc || (resource && !firstResources.includes(resource) && !used.has(resource))) return;
     open?.pass.end();
     if (cursor!==uploaded) {
       // A previous submission can end partway through an alignment unit.
@@ -368,6 +376,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     }
     device.queue.submit([enc.finish()]);
     sampled.length=0;
+    firstResources.length=0;
     if (batch) stats.submissions++;
     enc=open=undefined;
     used.clear();
@@ -608,7 +617,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       if (batch && image?.texture) {
         const slot=(pos-2)>>>1,resource=image.texture;
         if (sampled[slot]!==resource) {
-          used.add(resource);
+          registerResource(resource);
           sampled[slot]=resource;
         }
       }
@@ -640,7 +649,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
         group:null,vsOffset:0,psOffset:0,reference:undefined,
         vertex:null,offset:-1,index:null,indexSize:0,
         x:-1,y:-1,width:0,height:0,z0:0,z1:1};
-      if (color) used.add(color.texture);
+      if (color) registerResource(color.texture);
     }
     const {pass}=open;
     // Pipeline, buffers and viewport persist for the lifetime of this pass.
@@ -659,10 +668,10 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     const primary=streams?streams[0]:packet;
     if (batch) {
       // The open pass already tracks its current buffers. Keep every old
-      // binding in used until flush, even when a wrapper changes in place.
-      if (open.vertex!==primary.vertices.buffer) used.add(primary.vertices.buffer);
-      if (streams) for (let i=1;i<streams.length;i++) used.add(streams[i].vertices.buffer);
-      if (open.index!==packet.indices.buffer) used.add(packet.indices.buffer);
+      // binding until flush, even when a wrapper changes in place.
+      if (open.vertex!==primary.vertices.buffer) registerResource(primary.vertices.buffer);
+      if (streams) for (let i=1;i<streams.length;i++) registerResource(streams[i].vertices.buffer);
+      if (open.index!==packet.indices.buffer) registerResource(packet.indices.buffer);
       if (open.group!==row.group || open.vsOffset!==offsets[0] || open.psOffset!==offsets[1]) {
         pass.setBindGroup(0,row.group,offsets,0,2);
         open.group=row.group;
