@@ -86,3 +86,9 @@ done
 .venv/bin/python -m tools.perf.merge_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/direct-pair.json --sha256 ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d --direct-uniforms
 .venv/bin/python -B -m tools.perf.reference_tail build/direct-pair.json
 ```
+
+## 同一编码器内重复采样的纹理
+
+[可编程渲染器](../web/gpu/programmable.mjs)按采样列表位置记录上次登记过的 GPUTexture。连续绘制在同一位置仍使用同一纹理时，跳过重复的 `Set.add`。比较实际纹理对象，不能依赖包装对象或纹理视图。旧纹理保留在当前编码器的已用集合中，因此切换绑定或结束通道后修改旧纹理仍会先提交。提交后清空各位置的记录，下一次绘制重新登记。
+
+[资源依赖测试](../tests/host/program_cache.test.mjs)覆盖合并通道、在同一包装对象上更换纹理、共享视图、空槽、旧纹理修改触发提交，以及新编码器重新登记。可用 `node --test tests/host/program_cache.test.mjs` 复核。

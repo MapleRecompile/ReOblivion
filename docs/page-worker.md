@@ -135,3 +135,15 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tool
   --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
   --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
+
+## 跨页读取时保留本次范围内的缓存页
+
+[试玩资源读取器](../web/play-assets.mjs)按最多三页处理每个范围。缓存已满时，缺失的首页可能恰好淘汰下一页或后两页。读取器在加入首页前暂存本次范围内已有的后续页引用，仍按读取顺序更新 LRU。每个范围最多额外持有两页引用，不复制页面。LRU 容量和请求并发度不变，未申请范围外的新页。
+
+串行读取等待前一页时，其他读取可能已发起后一页的请求。若它在等待期间被淘汰后成功完成，当前范围保留结果，直到确实读到该页时才重新加入缓存。失败时不保留结果，让当前读取按原逻辑重试。未在范围内的页仍然按原规则淘汰。
+
+[回归测试](../tests/host/play_assets.test.mjs)在三页缓存中预先放入页 1、2、3，随后从页 0 的第 2 字节开始读取 128 KiB。串行和三页窗口的底层读取量均从 192 KiB 降到 64 KiB。另用单页缓存让页 1 在页 0 等待期间完成，成功时请求序列为 1、0，失败时为 1、0、1。底层读取量包括可能命中浏览器缓存的内容，实际网络流量需要另测。
+
+```sh
+node --test tests/host/play_assets.test.mjs tests/r2/assets.mjs tests/r2/pacing.mjs
+```
