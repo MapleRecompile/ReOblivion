@@ -50,14 +50,21 @@ def transform(driver,kernel,control=True):
     return driver[:start]+(DECL if control else '')+kernel+'\n'+body+driver[end:]
 
 
-def rewrite(source,paired,*,control=True):
+def inline_kernel(kernel):
+    signature='static inline bool constant_chain('
+    require(kernel.count(signature)==1,'unexpected chain signature')
+    return kernel.replace(signature,'__attribute__((always_inline)) '+signature)
+
+
+def rewrite(source,paired,*,control=True,inline=False):
     require(paired,'expected late reference prefix')
     reference_engine.rewrite(source,True)
     m=snapshot(source)
     require(m['files']['driver.cpp']==DRIVER and m['sources'][-1]=='prefix.cpp','changed reference driver')
     inc=Path(__file__).with_suffix('.inc')
     path=source/'driver.cpp'
-    path.write_text(transform(path.read_text(),inc.read_text(),control))
+    kernel=inc.read_text()
+    path.write_text(transform(path.read_text(),inline_kernel(kernel) if inline else kernel,control))
     m['files'][path.name]=sha(path)
     if control:
         path=source/'prefix.cpp'
@@ -73,5 +80,6 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--fixed',action='store_true',help='omit mode switch and hit counter')
+    cli.add_argument('--inline',action='store_true',help='keep later Wasm function indices stable')
     args=cli.parse_args()
-    print(json.dumps(build_trial(args.output,True,partial(rewrite,control=not args.fixed),late_prefix=True)))
+    print(json.dumps(build_trial(args.output,True,partial(rewrite,control=not args.fixed,inline=args.inline),late_prefix=True)))

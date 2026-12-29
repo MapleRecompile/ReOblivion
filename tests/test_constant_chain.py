@@ -19,6 +19,13 @@ class ConstantChain(unittest.TestCase):
         self.assertIn('prev=0x933af3u;\n            goto L_00933af8;',engine.FAST)
         self.assertNotIn('--left',engine.FAST)
 
+    def test_pin_inline_to_the_expected_function(self):
+        kernel='static inline bool constant_chain(X86* c, uint32_t& left) { return false; }'
+        self.assertEqual(engine.inline_kernel(kernel),'__attribute__((always_inline)) '+kernel)
+        for invalid in [kernel+kernel,'static bool stale() {}']:
+            with self.assertRaisesRegex(ValueError,'signature'):
+                engine.inline_kernel(invalid)
+
     def test_fixed_has_no_controls_or_counters(self):
         result=engine.transform(self.driver,'kernel',False)
         self.assertNotIn('chain_enabled',result)
