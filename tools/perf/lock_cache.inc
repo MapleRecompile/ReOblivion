@@ -8,10 +8,18 @@ LOCK_SLOT(3);
 #undef LOCK_SLOT
 static volatile Counter GLOBAL lock_enters,lock_leaves;
 
+// A Wasm global cannot be addressed indirectly. Avoid LLVM turning
+// same-shaped stores in different arms into a table of pointers.
+#define WRITE_SLOT(n) static __attribute__((noinline)) void write_slot##n(U p,U owner,U depth,U spin) { \
+    lock_addr##n=p; lock_owner##n=owner; lock_depth##n=depth; lock_spin##n=spin; }
+WRITE_SLOT(0)
+WRITE_SLOT(1)
+WRITE_SLOT(2)
+WRITE_SLOT(3)
+#undef WRITE_SLOT
 EXPOSE(lockSet) void lockSet(U i,U p,U owner,U depth,U spin) {
     if (!p) owner=depth=spin=0;
-#define SET_SLOT(n) if (i==n) { lock_addr##n=p; lock_owner##n=owner; \
-    lock_depth##n=depth; lock_spin##n=spin; return; }
+#define SET_SLOT(n) if (i==n) { write_slot##n(p,owner,depth,spin); return; }
     SET_SLOT(0)
     SET_SLOT(1)
     SET_SLOT(2)
@@ -20,16 +28,15 @@ EXPOSE(lockSet) void lockSet(U i,U p,U owner,U depth,U spin) {
 }
 EXPOSE(lockGet) U lockGet(U i,U field) {
     if (field>1) return 0;
-#define GET_SLOT(n) if (i==n) return field ? lock_depth##n : lock_owner##n;
-    GET_SLOT(0)
-    GET_SLOT(1)
-    GET_SLOT(2)
-    GET_SLOT(3)
-#undef GET_SLOT
-    return 0;
+    U a=lock_owner0,b=lock_owner1,c=lock_owner2,d=lock_owner3;
+    U e=lock_depth0,f=lock_depth1,g=lock_depth2,h=lock_depth3;
+    U owner=i==0?a:i==1?b:i==2?c:d;
+    U depth=i==0?e:i==1?f:i==2?g:h;
+    return i>3?0:field?depth:owner;
 }
 EXPOSE(lockCount) Counter lockCount(U leave) {
-    return leave ? lock_leaves : lock_enters;
+    Counter in=lock_enters,out=lock_leaves;
+    return leave ? out : in;
 }
 
 static inline U lock_fast(U p,U thread,U teb) {
@@ -62,6 +69,7 @@ hit:
     put(addr+12,owner); put(addr+16,0); put(addr+20,spin);
     put(regs,!exiting); put(regs+16,a+8); put(regs+32,target);
     pc=target; sp=a+8;
-    if (exiting) lock_leaves++; else lock_enters++;
+    lock_leaves+=exiting;
+    lock_enters+=!exiting;
     return 1;
 }
