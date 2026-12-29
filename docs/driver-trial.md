@@ -68,3 +68,20 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.reference_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/driver-o2-time.json --sha256 ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d --inline-math --timing
 .venv/bin/python -B -m tools.perf.frame_budget build/driver-o3-time.json build/driver-o2-time.json
 ```
+
+## 1080p 室外计时
+
+先运行 [O3](../reports/tes4-1.0.228-cb6aa2fb/driver-o3-time-1920x1080-995f6d5a5060-local.json)，再运行 [O2](../reports/tes4-1.0.228-cb6aa2fb/driver-o2-time-1920x1080-ec00c32b8cf3-local.json)。两轮使用独立的 Headless Chrome 159，核对了版本、分辨率、存档摘要、室外区域和任务进度。两轮的辅助模块都是 `3547f66c27ce`，启用连续批处理、引用扫描、状态和数学内核。每轮 60 秒，不开启 CPU 采样。
+
+| 编译选项 | 间隔 | 平均 FPS | 均值 ms | 前后窗 P95 ms | 前后窗 P99 ms | 两窗最差 10 秒 FPS | >50 ms / >100 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| -O3 | 1,597 | 26.60 | 37.60 | 53.9 / 48.2 | 77.9 / 69.6 | 24.7 / 26.5 | 83 / 5 |
+| -O2 | 1,905 | 31.72 | 31.52 | 35.0 / 38.8 | 43.8 / 56.9 | 31.6 / 29.7 | 19 / 3 |
+
+两版每帧分别有 67,044 和 66,884 次逻辑轮询，Wasm 数学调用 3,592 和 3,595 次。音乐分别收到 67 和 62 包，最低提前量 2,691 和 2,684 ms，欠载均为零。没有检查扬声器听感。
+
+- **检查点开销**。O3 最长间隔 146.1 ms 紧跟中间检查点，含 95.6 ms 的测试开销。两次检查点在 O3 和 O2 中各合计 127.0 和 78.5 ms。仅扣去测试开销，两版平均仍需 37.52 和 31.48 ms。
+- **等待与主动让出**。从原始间隔扣除这两项，两版平均为 36.99 和 31.11 ms，分别仍有 60 和 11 个间隔超过 50 ms。此口径保留检查点，剩余墙钟时间也可能包括系统调度。O2 离每帧 16.67 ms 还差 14.45 ms。
+- **音效读取与尖峰**。O2 第 577 帧 100.1 ms，有 66.5 ms 显式等待，包含两次 ReadFile 唤醒等待 29.1 和 33.2 ms，同帧收到 576 KiB 音效页。第 1,352 和 1,353 帧连续耗时 89.0 和 242.8 ms，均无页面到达。后者只有 2.1 ms 等待和 1.1 ms 主动让出。现有证据无法把最长间隔归因于音频读取，后续需同时记录该段 CPU、GC 和调度事件。
+
+[先前同一 O2 引擎](inline-math.md#关闭跟踪并全程开启)为 32.96 FPS。本次两轮到开始计时分别花费 139.86 和 121.85 秒，长帧聚集位置和页面需求也有变化。独立进程没有排除系统负载影响，不能把全部帧率差归因于编译级别。维持 O2，下一轮优先在同一实例中比较高频执行路径。
