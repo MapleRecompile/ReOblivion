@@ -287,6 +287,53 @@ test('reduced graphics only caps existing personal keys without raising lower ob
   assert.ok(missing.write(fade,'1').pending);
 });
 
+const buildings=['LOD','bDisplayLODBuildings'],trees=['LOD','bDisplayLODTrees'];
+const distanceIni=videoIni+'\r\nbDisplayLODBuildings=1\r\nbDisplayLODTrees=1\r\n';
+
+test('short distance requires both switches and leaves lower object fade values alone',()=>{
+  for(const [reducedGraphics,shortDistance] of [[false,true],[1,true],[true,1],[true,'true'],[true,false]]) {
+    const {int,read,write,snapshot}=graphics(distanceIni,{reducedGraphics,shortDistance});
+    assert.equal(read(fade),reducedGraphics===true?'3.0000':'5.5000');
+    assert.equal(int(buildings).eax,1);
+    assert.equal(int(trees).eax,1);
+    assert.equal(write(trees,'0').eax,1);
+    assert.equal(new TextDecoder().decode(snapshot()),distanceIni.replace('Trees=1','Trees=0'));
+  }
+  for(const [raw,expected] of [['0.5000','0.5000'],['"0.25"','0.25'],['1','1'],['2.5','1.0000']])
+    assert.equal(graphics(videoIni.replace('5.5000',raw),{shortDistance:true}).read(fade),expected);
+  const missing=graphics(videoIni,{shortDistance:true});
+  assert.equal(missing.int(trees).eax,27);
+  assert.equal(missing.read(buildings),'default');
+  assert.ok(missing.write(trees,'1').pending);
+});
+
+test('short distance isolates all five session keys while other settings persist',async()=>{
+  const writes=[];
+  const {read,int,write,snapshot,existingIni}=graphics(distanceIni,{shortDistance:true,
+    gameIni:distanceIni,saveIni:bytes=>writes.push(bytes)});
+  const keys=[grass,water,buildings,trees];
+  assert.equal(read(fade),'1.0000');
+  assert.equal(int(['lod','BDISPLAYLODTREES']).eax,0);
+  for(const key of keys) {
+    assert.equal(int(key).eax,0);
+    assert.equal(int(key,'Oblivion.ini').eax,1);
+    assert.deepEqual(write(key,'2'),{eax:1});
+  }
+  assert.deepEqual(write(fade,'4.0'),{eax:1});
+  assert.deepEqual(snapshot(),existingIni);
+  const durable=()=>write(other,'1280');
+  const pending=durable();
+  assert.equal(pending.pending,'io');
+  assert.deepEqual(write(buildings,'0',2),{eax:0,error:32});
+  await pending.ready;
+  assert.deepEqual(durable(),{eax:1});
+  const expected=new TextEncoder().encode(distanceIni.replace('640','1280'));
+  assert.deepEqual(writes,[expected]);
+  assert.deepEqual(snapshot(),expected);
+  assert.equal(read(fade),'4.0');
+  for(const key of keys) assert.equal(int(key).eax,2);
+});
+
 test('session graphics edits survive unrelated writes without entering stored INI bytes',async()=>{
   const writes=[];
   const {int,read,write,snapshot,existingIni}=graphics(videoIni,{saveIni(bytes){

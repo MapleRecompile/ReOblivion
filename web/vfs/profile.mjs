@@ -21,7 +21,8 @@ export function saveLeaf(path) {
 }
 const ini=root+'\\oblivion.ini';
 const objectFade='lod\0flodfadeoutmultobjects';
-const graphicsKeys=new Set(['display\0bdotallgrasseffect','water\0busewaterreflections',objectFade]);
+const reducedKeys=new Set(['display\0bdotallgrasseffect','water\0busewaterreflections',objectFade]);
+const distanceKeys=new Set([...reducedKeys,'lod\0bdisplaylodbuildings','lod\0bdisplaylodtrees']);
 const allowedDirs=new Set([localData+'\\Oblivion',documents+'\\My Games',
   documents+'\\My Games\\Oblivion',saveDir].map(key));
 
@@ -36,7 +37,7 @@ function absolute(name) {
 }
 
 export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,archiveInvalidation,
-    reducedGraphics=false}={}) {
+    reducedGraphics=false,shortDistance=false}={}) {
   const userKey=key(userIni);
   const userDir=userKey.slice(0,userKey.lastIndexOf('\\'));
   const template='Oblivion_default.ini';
@@ -79,6 +80,9 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
   // Keep temporary settings out of the personal bytes used for snapshots
   // and durable writes. A game edit takes precedence for this session.
   const session=reducedGraphics===true?new Map():null;
+  const short=reducedGraphics===true && shortDistance===true;
+  const graphicsKeys=short?distanceKeys:reducedKeys;
+  const fadeLimit=short?1:3;
   let sessionDelta=0;
   let personal;
   function lookup(path,section,item) {
@@ -95,7 +99,7 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
       const raw=personal.get(id);
       const n=Number(raw.length>=2 && ['"',"'"].includes(raw[0]) && raw.at(-1)===raw[0]
         ?raw.slice(1,-1):raw);
-      if (Number.isFinite(n) && n>3) return '3.0000';
+      if (Number.isFinite(n) && n>fadeLimit) return fadeLimit.toFixed(4);
     }
     return personal.get(id);
   }
