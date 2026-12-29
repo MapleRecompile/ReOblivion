@@ -546,6 +546,15 @@ def check_resident(data,enabled):
                 resident['reads']<=resident['bytes']<=131072*resident['reads'],'invalid resident read counts')
 
 
+def check_asset_catalog(metadata,disk,warm):
+    fetched=metadata['catalog']
+    restored=disk.get('restoredCatalogBytes',0)
+    expected=metadata.get('catalogBytes',fetched)
+    require(all(type(v) is int for v in (fetched,restored,expected)) and 0<expected<=65536 and
+            ((fetched,restored)==(expected,0) or warm and (fetched,restored)==(0,expected)),
+            'invalid asset catalog traffic')
+
+
 def check_packed_worker(data,sizes,metadata,release,warm,*,expected='balanced'):
     assets=data['assets']
     check_worker(assets,True)
@@ -554,6 +563,7 @@ def check_packed_worker(data,sizes,metadata,release,warm,*,expected='balanced'):
     stored=pace['packed']['disk']
     encoded=[n for url,_,n in sizes if url.startswith('/packs/assets/')]
     wasm=[n for url,_,n in sizes if url.startswith('/stream/engine/')]
+    check_asset_catalog(metadata,stored,warm)
     catalog=metadata['catalog']
     index=sum(metadata['indexes'])
     if expected=='balanced-audio':
@@ -562,7 +572,7 @@ def check_packed_worker(data,sizes,metadata,release,warm,*,expected='balanced'):
     require(assets['readWindow']['width']==3 and assets['readWindow']['overlapped']>0 and
             engine['raw']==release['wasmBytes'] and engine['requested']==512+release['catalogBytes']+sum(wasm) and
             sum(wasm)==(0 if warm else engine['encoded']) and engine['cached']==(engine['encoded'] if warm else 0)
-            and len(wasm)+len(encoded)==len(sizes) and catalog>0 and max(encoded,default=0)<=65536 and
+            and len(wasm)+len(encoded)==len(sizes) and max(encoded,default=0)<=65536 and
             pace['profile']==expected and pace['rate']==2097152 and pace['requestPeak1s']<=2097152+262144 and
             not pace['cancelled'] and not pace['flight'] and not pace['packed']['inFlight'] and
             pace['requested']==pace['arrived']==engine['requested']+catalog+index+sum(encoded) and

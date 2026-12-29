@@ -69,7 +69,7 @@ test('first demand reuses the prepared cache and keeps decoder failures fatal',a
     scans++;
     return {
       has:()=>true,
-      read:page=>page.hash===hash(index)?index:bytes,
+      read:page=>page.hash===hash(index)?index:page.hash===hash(catalog)?catalog:bytes,
       flush(){flushes++;}
     };
   };
@@ -77,11 +77,54 @@ test('first demand reuses the prepared cache and keeps decoder failures fatal',a
   pages.preparePageCache();
   assert.deepEqual(await pages.readPage(url,1,path),bytes);
   await pages.flushPages();
-  assert.deepEqual([scans,flushes,calls.length],[1,1,1]);
+  assert.deepEqual([scans,flushes,calls.length],[1,1,0]);
   const broken=packedPages(reader,version,packed,{
     openCache(){throw Error('storage unavailable');},
     async decoder(){throw Error('decoder unavailable');}
   });
   await assert.rejects(broken.readPage(url,1,path),/decoder unavailable/);
-  assert.equal(calls.length,1);
+  assert.equal(calls.length,0);
+});
+
+test('restart reuses only the pinned catalog and refetches corrupt or changed metadata',async()=>{
+  const stored=new Map(),calls=[];
+  async function mount(data) {
+    const release={catalog:hash(data),catalogBytes:data.length};
+    const reader={
+      stats:()=>({}),
+      session:{manifests:new Map(),transport:{
+        readManifest(url){calls.push(url);return url.includes('/catalog/')?data:index;},
+        async readRange(url){calls.push(url);return bytes;}
+      }}
+    };
+    const pages=packedPages(reader,version,{files,release},{
+      openCache:()=>({
+        has:page=>stored.has(page.hash),
+        read:page=>stored.get(page.hash),
+        write(page,data){stored.set(page.hash,Uint8Array.from(data));},
+        flush(){},stats:()=>({})
+      }),
+      decoder:()=>null
+    });
+    assert.deepEqual(await pages.readPage(url,1,path),bytes);
+    await pages.flushPages();
+    return pages.stats().packed.disk;
+  }
+  assert.equal((await mount(catalog)).restoredCatalogBytes,0);
+  assert.equal(calls.length,3);
+  calls.length=0;
+  const warm=await mount(catalog);
+  assert.equal(warm.restoredCatalogBytes,catalog.length);
+  assert.equal(warm.restoredIndexes,1);
+  assert.equal(warm.restoredPages,1);
+  assert.deepEqual(calls,[]);
+  for (const bad of [new Uint8Array(catalog.length),catalog.subarray(1)]) {
+    stored.set(hash(catalog),bad);
+    assert.equal((await mount(catalog)).restoredCatalogBytes,0);
+    assert.deepEqual(calls.splice(0),['/packs/catalog/'+hash(catalog)+'.json']);
+    assert.equal((await mount(catalog)).restoredCatalogBytes,catalog.length);
+  }
+  const updated=Buffer.concat([catalog,Buffer.from(' ')]);
+  assert.equal((await mount(updated)).restoredCatalogBytes,0);
+  assert.deepEqual(calls,['/packs/catalog/'+hash(updated)+'.json']);
 });

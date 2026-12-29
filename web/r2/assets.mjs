@@ -44,7 +44,7 @@ function descriptor(index, row, expected, schema) {
 }
 
 export async function openAssets({
-  base, catalog, catalogBytes, session, transportOptions, decodeZstd, pageCache, cacheBytes = 64 * 1024 * 1024
+  base, catalog, catalogBytes, session, transportOptions, decodeZstd, pageCache, cacheCatalog = false, cacheBytes = 64 * 1024 * 1024
 }) {
   if (!digest(catalog) || !Number.isSafeInteger(catalogBytes) || catalogBytes < 1 ||
       catalogBytes > PAGE || !Number.isSafeInteger(cacheBytes) || cacheBytes < 0)
@@ -107,7 +107,10 @@ export async function openAssets({
 
   const url = root + 'catalog/' + catalog + '.json';
   manifests.set(url, catalogBytes);
-  const bytes = await check(await transport.readManifest(url), catalogBytes, catalog, 'catalog');
+  // Only the current, pinned asset catalog is eligible. Never reuse a
+  // mutable release document or bypass validation of the mounted files.
+  let restoredCatalogBytes=0,restoredIndexes=0,restoredIndexBytes=0;
+  const bytes = await metadata(url,catalog,catalogBytes,'catalog',cacheCatalog && pageCache);
   const meta = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
   if (![1, 2].includes(meta.schema) || meta.pageBytes !== PAGE || meta.indexPages !== PAGES ||
       JSON.stringify(meta.groups) !== JSON.stringify(GROUPS) || !Array.isArray(meta.files))
@@ -127,23 +130,25 @@ export async function openAssets({
     const entry=cache.get(key);
     return (entry?.page?.codec??0)===codec?entry?.bytes:undefined;
   };
-  let restoredIndexes=0,restoredIndexBytes=0;
-  async function loadIndex(path,hash,size,options) {
-    // Index shards are uncompressed, content-addressed and smaller than a page.
+  async function metadata(path,hash,size,kind,storage,options) {
+    // Both metadata types are uncompressed and fit in one cache slot.
     const page={hash,raw:size,stored:size,codec:0};
-    let data=pageCache?.has(page) ? await pageCache.read(page) : null;
+    let data=storage && storage.has(page) ? await storage.read(page) : null;
     if (data) {
       try {
-        await check(data,size,hash,'index');
-        restoredIndexes++;
-        restoredIndexBytes+=size;
+        await check(data,size,hash,kind);
+        if (kind==='catalog') restoredCatalogBytes=size;
+        else {
+          restoredIndexes++;
+          restoredIndexBytes+=size;
+        }
       } catch { data=null; }
     }
     if (!data) {
-      data=await check(await transport.readManifest(path,options),size,hash,'index');
-      pageCache?.write(page,data,resident(path));
+      data=await check(await transport.readManifest(path,options),size,hash,kind);
+      if (storage) storage.write(page,data,kind==='index'?resident(path):undefined);
     }
-    insert(path,data);
+    if (kind==='index') insert(path,data);
     return data;
   }
 
@@ -153,7 +158,7 @@ export async function openAssets({
     const path = root + 'index/' + hash + '.bin';
     if (manifests.has(path) && manifests.get(path) !== size) throw new Error('index length conflict');
     manifests.set(path, size);
-    return cached(path) ?? track(path,loadIndex(path,hash,size,options));
+    return cached(path) ?? track(path,metadata(path,hash,size,'index',pageCache,options));
   }
 
   async function unpack(page, data) {
@@ -230,7 +235,7 @@ export async function openAssets({
   return {
     files: Object.freeze([...files.values()].map(({path,bytes,sha256,fatTime}) => Object.freeze({path,bytes,sha256,fatTime}))),
     flush: async () => pageCache?.flush(),
-    stats: () => ({...(pageCache?{disk:{...pageCache.stats(),restoredPages,restoredBytes,restoredIndexes,restoredIndexBytes}}:{}),
+    stats: () => ({...(pageCache?{disk:{...pageCache.stats(),restoredCatalogBytes,restoredPages,restoredBytes,restoredIndexes,restoredIndexBytes}}:{}),
                   cachedBytes:stored + decoded, storedBytes:stored, decodedBytes:decoded,
                   restores, inFlight:flights.size}),
     async readAt(name, start, length, {priority}={}) {

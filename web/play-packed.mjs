@@ -20,7 +20,7 @@ export function packedPages(reader,version,{files,release},{
   async function open() {
     const [pageCache,decodeZstd]=await Promise.all([preparePageCache(),decoder()]);
     const data=await openAssets({base:'/packs',catalog:release.catalog,catalogBytes:release.catalogBytes,
-      session:reader.session,cacheBytes:8<<20,pageCache,decodeZstd});
+      session:reader.session,cacheBytes:8<<20,pageCache,cacheCatalog:true,decodeZstd});
     // The profile order is the page protocol's ID space. Catalog order
     // need not match. Validate the entire mount before serving the first ID.
     const entries=new Map(data.files.map(file=>[file.path,file]));

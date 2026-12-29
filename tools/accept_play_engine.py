@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from tools.accept_exterior import check_resident,server_routes
+from tools.accept_exterior import check_asset_catalog,check_resident,server_routes
 from tools.accept_probe import check_browser
 from tools.analyze.pe import ROOT, REPORT, require
 from tools.image.source import open_source
@@ -49,7 +49,8 @@ def validate(body,sizes,release,pace,warm,io_window=False,metadata=None):
         payload=sum(n for _,_,n in files)
         index=sum(metadata['indexes'])
         catalog=metadata['catalog']
-        require(io_window and not stats['inFlight'] and catalog and stats['cachedBytes']<=8<<20 and
+        check_asset_catalog(metadata,disk,warm)
+        require(io_window and not stats['inFlight'] and stats['cachedBytes']<=8<<20 and
                 result['pageNetworkBytes']==catalog+index+payload and
                 ((disk['restoredPages']>0 and disk['restoredIndexes']>0) if warm else
                  (files and index>0 and not disk['restoredPages'] and not disk['restoredIndexes'])),
@@ -95,6 +96,7 @@ def pack_routes(routes,ranges,directory,metadata):
     if not (directory/'catalog'/(release['catalog']+'.json')).exists():
         release=json.loads((REPORT/'packs-sound.json').read_bytes())
     profile=json.loads(routes['/profile'][1]())
+    metadata['catalogBytes']=release['catalogBytes']
     profile['packed']={k:release[k] for k in ('catalog','catalogBytes')}
     routes['/profile']=('application/json',lambda:json.dumps(profile).encode())
     for key in list(routes):

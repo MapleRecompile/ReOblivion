@@ -252,6 +252,37 @@ class Soak(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_packed_worker(data,sizes,metadata,release,True)
 
+        # Only count a cached catalog if the exact new release length was
+        # restored and the server saw no request for it.
+        metadata.update(catalog=0,catalogBytes=82)
+        disk.update(restoredCatalogBytes=82)
+        pace.update(requested=1232,arrived=1232)
+        check_packed_worker(data,sizes[1:],metadata,release,True)
+        for network,local in ((0,81),(0,0),(82,82),(82,True),(164,0)):
+            disk['restoredCatalogBytes']=local
+            with self.assertRaisesRegex(ValueError,'catalog traffic'):
+                check_packed_worker(data,sizes[1:],dict(metadata,catalog=network),release,True)
+
+    def test_real_packed_catalog_and_engine_cache_restart(self):
+        import json
+        from tools.analyze.pe import REPORT
+        from tools.accept_exterior import check_asset_catalog
+        report=json.loads((REPORT/'play-engine-balanced-io3-packed-76eefdad55d6-local.json').read_bytes())
+        self.assertEqual(report['cold']['pace']['arrived'],20481428)
+        self.assertEqual(report['warm']['pace']['arrived'],17245)
+        catalog=json.loads((REPORT/'packs-sound.json').read_bytes())['catalogBytes']
+        for key in ('cold','warm'):
+            row=report[key]
+            pace=row['pace']
+            ranges=row['assetRanges']
+            disk=pace['packed']['disk']
+            check_asset_catalog(dict(catalog=ranges['catalog'],catalogBytes=catalog),disk,key=='warm')
+            self.assertEqual(row['pageNetworkBytes'],sum(ranges[k] for k in ('catalog','payload','index')))
+            self.assertEqual(pace['arrived'],pace['engine']['requested']+row['pageNetworkBytes'])
+        self.assertEqual((disk['restoredCatalogBytes'],disk['restoredIndexes'],disk['restoredPages']),
+                         (34459,11,202))
+        self.assertEqual((row['ranges'],ranges['count'],row['pageNetworkBytes']), (0,0,0))
+
     def test_combined_worker_requires_real_overlap_and_accounted_payloads(self):
         rate=2*1024**2
         data=dict(assets=dict(received=196608,

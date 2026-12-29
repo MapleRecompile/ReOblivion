@@ -42,7 +42,13 @@ node --test tests/host/play_packs.test.mjs tests/host/play_wasm_stream.test.mjs
 - OPFS 复用[现有压缩缓存](../web/r2/page_cache.mjs)，试玩模式上限 320 MiB、5,120 项，独立诊断默认仍为 160 MiB、4,096 项。只为实际使用的数据写入，不预留整块空间。独立 Worker 内索引与页面缓存共 8 MiB。缓存缺失正常重取，命中仍检查解码后的页哈希。此模式与[IndexedDB 原始页缓存](player-page-cache.md)使用不同的存储空间，浏览器可能因配额驱逐缓存。注意同一设备多档位共享站点存储。
 - 游戏状态栏的资源下载量包含资源目录与索引，不包含引擎和本地命中。鼠标悬停可查看引擎、持久页和索引的复用情况。Mod 预检只在管理器展示时使用独立会话，启动后关闭。选中的 Mod 文件仍在本机读取。
 
-### Chrome 159 冷暖首帧
+### 资源目录复用
+
+压缩试玩器把资源目录和索引放在同一个有大小上限的 OPFS 缓存中。只允许按当前挂载给出的 SHA-256 和长度查找。读出后重新核对摘要、结构、全套文件身份和顺序映射。缺失、截断或摘要不符会回到正常限速下载并修复缓存。每次读取的实际目录流量记入服务端 `catalog`，本地恢复单列为 `restoredCatalogBytes`，不能同时记两次。动态引擎版本检查和引擎目录仍走网络。通用读取器默认不开启这项复用。
+
+[本机压缩首帧记录](../reports/tes4-1.0.228-cb6aa2fb/play-engine-balanced-io3-packed-76eefdad55d6-local.json)使用精简版 76eefdad55d6、音效差分包、三页并发和平衡档。在同一临时站点关闭 Chrome 再启动，服务端使用 no-store。首次到首帧实际发起 20,481,428 B，其中资源目录、索引和页共 4,243,598 B。重启到首帧只发起 17,245 B，包含 512 B 版本记录和 16,733 B 引擎目录。压缩引擎块、资源目录、索引和页均无网络请求。OPFS 恢复了 34,459 B 目录、11 份索引和 202 个资源页。两次首帧所需的页集合略有差别。此轮只说明首帧，未覆盖后续室外需求或公网传输，统计未包含 JS 与 HTTP 头等。与另一回放的准备阶段同时运行，耗时不作性能对照。
+
+### Chrome 159 冷暖首帧（加入资源目录复用前）
 
 以下三组使用 1.0.228、WebGPU、同一份 124,405,793 B 原始 Wasm。每组启动全新临时配置，重启 Chrome 后保留该组站点存储，禁用 HTTP 缓存。验收服务移除原始数据端点，按实际 Range 和清单响应核对 Worker 的计数。测量截至首个 Present，未计入静态 JS、解码器、/profile、HTTP 头等。每档单次采样，计时受本机并行负载影响。
 
@@ -92,6 +98,12 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -m tool
   --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
   --report --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
+
+## 试玩器启动时并行扫描本地缓存
+
+[读取 Worker](../web/page-worker.mjs)接到编译请求后，立即在后台打开一次已有的资源缓存。这个阶段只检查本机存储，不下载资源目录、分片索引或资源页。直到首笔有效读页请求，[读取器](../web/play-packed.mjs)才开始初始化解码器，同时等待前面启动的缓存扫描。未请求编译时，首次有效读取仍可独立完成初始化。缓存打开失败时，本次挂载按网络路径读取，下载预算不变。
+
+[并发和回退测试](../tests/host/packed_pages.test.mjs)覆盖初始化时序和故障处理。并行化的耗时收益需要在排除其他负载后进行配对计时。
 
 ## 选择音效差分包
 
