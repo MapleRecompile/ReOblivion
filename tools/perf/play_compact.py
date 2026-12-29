@@ -36,6 +36,8 @@ def add_modes(parser,*,allow_scan=False):
                         help='try Wasm scalar batches even during low-hit windows (implies --sidecar)')
     mode=parser.add_mutually_exclusive_group()
     if allow_scan:
+        parser.add_argument('--lean-engine',action='store_true',
+                            help='strip a private copy of the --scan, --states, --inline-math or --lock-cache engine')
         parser.add_argument('--merge-passes',action='store_true',
                             help='submit compatible WebGPU render passes together')
         parser.add_argument('--async-music',action='store_true',
@@ -57,9 +59,13 @@ def add_modes(parser,*,allow_scan=False):
     mode.add_argument('--lookup',action='store_true',help='guard whole lookup passes before the virtual calls')
 
 
-def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False):
+def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engine=False):
     scan=scan or planes
     require(sum(map(bool,(virtual,lookup,setters,scan)))<=1,'select a single player variant')
+    if lean_engine:
+        require(scan and not planes,'--lean-engine requires --scan, --states, --inline-math or --lock-cache')
+        from tools.perf.lean_engine import LEAN
+        return LEAN
     if scan:
         return PLANES if planes else SCAN
     if setters:
@@ -144,11 +150,11 @@ def scan_objects(trial,*,planes=False):
 @contextmanager
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
-               lock_cache=False,merge_passes=False,async_music=False,music_resume=False):
+               lock_cache=False,merge_passes=False,async_music=False,music_resume=False,lean_engine=False):
     require(not (planes and lock_cache),'select a single player variant')
     inline=inline or planes or lock_cache
     scan=scan or states or inline
-    digest=engine_hash(virtual,lookup,setters,scan,planes=planes)
+    digest=engine_hash(virtual,lookup,setters,scan,planes=planes,lean_engine=lean_engine)
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
@@ -172,8 +178,14 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
                 build_trial(build,True,generate,late_prefix=True)
             else:
                 build_trial(build,False,generate)
-        trial=measured(build,digest)
+        trial=measured(build,SCAN if lean_engine else digest)
         verify_visits(original,scan_objects(trial,planes=planes) if scan else trial)
+        if lean_engine:
+            from tools.perf.lean_engine import strip_build
+            output=Path(folder)/'lean'
+            strip_build(build,output)
+            measured(output,digest)
+            build=output
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
         env.pop('REOBLIVION_PLAY_MERGE_PASSES',None)
@@ -218,7 +230,7 @@ def main():
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
-                    music_resume=args.music_resume) as env:
+                    music_resume=args.music_resume,lean_engine=args.lean_engine) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 

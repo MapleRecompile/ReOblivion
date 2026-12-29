@@ -181,12 +181,13 @@ def check_scripts(get,host,bundle,lock_cache):
 
 
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
-          reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,music_resume=False):
+          reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,
+          music_resume=False,lean_engine=False):
     require(not (lock_cache and planes),'select a single player variant')
     inline=inline or planes or lock_cache
     states=states or inline
     scan=scan or states
-    expected=engine_hash(virtual,lookup,setters,scan,planes=planes)
+    expected=engine_hash(virtual,lookup,setters,scan,planes=planes,lean_engine=lean_engine)
     address = '127.0.0.1'
     with socket.socket() as sock:
         sock.bind((address, 0))
@@ -197,6 +198,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     variant = ('--lock-cache' if lock_cache else '--planes' if planes else '--inline-math' if inline else '--states' if states
                else '--scan' if scan else '--sidecar')
     cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact', variant, '--port', str(port)]
+    if lean_engine:
+        cmd.append('--lean-engine')
     if virtual:
         cmd.append('--virtual')
     if setters:
@@ -263,8 +266,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                     shutil.copytree(ROOT / path, host / path)
                 check_graphics(get,host,merge_passes,async_music=async_music,music_resume=music_resume)
                 check_scripts(get,host,bundle,lock_cache)
-                env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(host),
-                           REOBLIVION_SCALAR_BUILD=str(reuse.resolve() if reuse else session / 'candidate'))
+                engine = session / 'lean' if lean_engine else reuse.resolve() if reuse else session / 'candidate'
+                env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(host), REOBLIVION_SCALAR_BUILD=str(engine))
                 if scan:
                     subprocess.run(['node','--input-type=module','-e',SCAN_PROBE],env=env,cwd=ROOT,check=True)
                 if states:
@@ -292,6 +295,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     result=dict(engine=expected, sidecar=helper, scripts=len(bundle), cleaned=True, seconds=round(monotonic() - start, 3))
     if lock_cache:
         result['lockCache']=True
+    if lean_engine:
+        result['leanEngine']=True
     if merge_passes:
         result['mergePasses']=True
     if async_music:
@@ -312,7 +317,7 @@ def main():
                            inline=args.inline_math,planes=args.planes,continuous=args.continuous,
                            constants=args.constants,math=args.math,reuse=args.build,
                            merge_passes=args.merge_passes,async_music=args.async_music,lock_cache=args.lock_cache,
-                           music_resume=args.music_resume)))
+                           music_resume=args.music_resume,lean_engine=args.lean_engine)))
 
 
 if __name__ == '__main__':

@@ -139,6 +139,7 @@ class CompactPlayer(unittest.TestCase):
         common=argparse.ArgumentParser()
         player.add_modes(common)
         self.assertNotIn('--scan',common.format_help())
+        self.assertNotIn('--lean-engine',common.format_help())
         self.assertNotIn('--states',common.format_help())
         self.assertNotIn('--inline-math',common.format_help())
         self.assertNotIn('--planes',common.format_help())
@@ -147,6 +148,7 @@ class CompactPlayer(unittest.TestCase):
         self.assertNotIn('--async-music',common.format_help())
         local=argparse.ArgumentParser(exit_on_error=False)
         player.add_modes(local,allow_scan=True)
+        self.assertFalse(local.parse_args([]).lean_engine)
         self.assertFalse(local.parse_args([]).lock_cache)
         for mode in ('planes','inline-math','states','scan','lookup','virtual','setters'):
             with self.assertRaises(argparse.ArgumentError):
@@ -164,6 +166,63 @@ class CompactPlayer(unittest.TestCase):
                 player.engine_hash(**{'virtual':False,'lookup':False,other:True,'scan':True})
             with self.assertRaisesRegex(ValueError,'single player variant'):
                 player.engine_hash(**{'virtual':False,'lookup':False,other:True,'planes':True})
+
+    def test_lean_engine_only_accepts_the_scan_family(self):
+        with patch.object(player,'measured') as measured:
+            for mode in ({},dict(virtual=True),dict(lookup=True),dict(setters=True),dict(planes=True),dict(math=True)):
+                with self.subTest(mode=mode),self.assertRaisesRegex(ValueError,'--lean-engine requires'):
+                    with player.player_env(lean_engine=True,**mode):
+                        self.fail('accepted incompatible engine')
+            measured.assert_not_called()
+
+    def test_lean_copy_validates_scan_then_serves_only_the_private_output(self):
+        from tools.perf import lean_engine as lean
+        output=b'\0asm\1\0\0\0'
+        source=output+b'\0\5\4name'
+        pin=sha256(source).hexdigest()
+        trial=dict(latePrefix=True,objects=[dict(source='driver.cpp',sha256='scan'),
+                                          dict(source='prefix.cpp',sha256=player.SCAN_PREFIX)],
+                   wasm=dict(path='oblivion.wasm',sha256=pin))
+        original=dict(objects=[dict(source='driver.cpp',sha256='stack')])
+        measured=player.measured
+
+        def candidate(path,*args,**kwargs):
+            path.mkdir()
+            (path/'oblivion.wasm').write_bytes(source)
+            (path/'objects.json').write_text(json.dumps(trial))
+
+        with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
+                patch.object(player,'SCAN',pin),patch.object(lean,'SCAN',pin), \
+                patch.object(lean,'LEAN',sha256(output).hexdigest()), \
+                patch.object(player,'measured',side_effect=lambda path,d: original if path==player.STACK else measured(path,d)), \
+                patch.object(player,'build_trial',side_effect=candidate) as build, \
+                patch.object(player,'private_scripts',return_value='helper'):
+            root=Path(tmp)/'build'
+            root.mkdir()
+            saved=root/'saved'
+            candidate(saved)
+            for mode in ('scan','states','inline','lock_cache'):
+                reuse=None if mode=='scan' else saved
+                with self.subTest(mode=mode),player.player_env(reuse,lean_engine=True,**{mode:True}) as env:
+                    path=Path(env['REOBLIVION_PLAY_DISPATCH'])
+                    self.assertEqual(path.name,'lean')
+                    self.assertEqual((path/'oblivion.wasm').read_bytes(),output)
+                    self.assertEqual(env.get('REOBLIVION_PLAY_LOCK_CACHE'),'1' if mode=='lock_cache' else None)
+                self.assertFalse(path.parent.exists())
+            build.assert_called_once()
+            self.assertEqual((saved/'oblivion.wasm').read_bytes(),source)
+            with patch.object(lean,'strip_build',side_effect=lambda src,dest: candidate(dest)):
+                with self.assertRaisesRegex(ValueError,'unexpected reference module'):
+                    with player.player_env(saved,scan=True,lean_engine=True):
+                        self.fail('served an unstripped copy')
+            with patch.object(lean,'strip_build') as strip:
+                trial['objects'][0]['sha256']='stack'
+                (saved/'objects.json').write_text(json.dumps(trial))
+                with self.assertRaisesRegex(ValueError,'only driver.cpp'):
+                    with player.player_env(saved,scan=True,lean_engine=True):
+                        self.fail('reused an unverified engine')
+                strip.assert_not_called()
+            self.assertEqual(list(root.iterdir()),[saved])
 
     def test_planes_selects_the_matching_late_prefix_and_private_scripts(self):
         from tools.perf.plane_engine import rewrite
@@ -215,6 +274,13 @@ class CompactPlayer(unittest.TestCase):
             player.main()
             self.assertIs(session.call_args.kwargs['planes'],True)
             self.assertIs(session.call_args.kwargs['merge_passes'],True)
+
+    def test_lean_cli_passes_the_selection_to_the_player(self):
+        with patch('sys.argv',['player','--lock-cache','--lean-engine']),patch.object(player,'player_env') as session, \
+                patch.object(player.subprocess,'run'):
+            player.main()
+            self.assertTrue(session.call_args.kwargs['lean_engine'])
+            self.assertTrue(session.call_args.kwargs['lock_cache'])
 
     def test_merge_and_async_music_are_opt_in_and_independent_of_sidecar(self):
         flag='REOBLIVION_PLAY_MERGE_PASSES'
