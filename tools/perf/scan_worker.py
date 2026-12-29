@@ -51,12 +51,36 @@ def correlate(summary,trace):
     summary['eventCounts']={kind:sum(k==kind for a,b,k in events) for kind in kinds}
 
 
-def run(image,chrome,key,build):
+def music_resume(routes):
+    path='/web/host/media_graph.mjs'
+    mime,read=routes[path]
+    helper=Path(__file__).with_name('music_resume.mjs').read_text()
+    graph=helper+'\n'+read().decode()
+    for old,new in [
+        ('  const playing=new Set();',"""  const playing=new Set();
+  const resume=musicResume(globalThis.scheduler);
+  service.park=resume.park;"""),
+        ('if (track===file) schedule(true);','if (track===file) { resume.ready(); schedule(true); }')]:
+        require(graph.count(old)==1,'missing music graph hook '+old)
+        graph=graph.replace(old,new)
+    routes[path]=(mime,lambda:graph.encode())
+    path='/tests/host/exterior_soak.mjs'
+    mime,read=routes[path]
+    soak=read().decode()
+    marker="if (reading) await scheduler.postTask(()=>{},{priority:'background'});"
+    require(soak.count(marker)==1,'missing music yield hook')
+    soak=soak.replace(marker,'if (reading) await rt.serviceMusic.park();')
+    routes[path]=(mime,lambda:soak.encode())
+
+
+def run(image,chrome,key,build,resume=False):
     prefix='worker-v8-'+secrets.token_hex(16)+'-'
     original=reference_soak.standalone
     def install(routes,host):
         original(routes,host)
         worker_soak.instrument(routes,prefix,True)
+        if resume:
+            music_resume(routes)
     with TemporaryDirectory() as tmp:
         out=Path(tmp)/'trace'
         launcher=Path(tmp)/'launch'
@@ -85,7 +109,8 @@ def run(image,chrome,key,build):
         require('error' not in trace,trace.get('error','trace failure'))
         summary=worker_soak.summarize(result,trace['marks'],True)
         correlate(summary,trace)
-        summary.update(soak=result['summary'],sidecarSha256=result['sidecarSha256'],
+        summary.update(musicResume=resume,music=result['reload']['music'],
+                       soak=result['summary'],sidecarSha256=result['sidecarSha256'],
                        pairs=result['reload']['soak'][-1]['pairs'])
         return summary
 
@@ -96,9 +121,11 @@ if __name__=='__main__':
     cli.add_argument('--build',type=Path,required=True)
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--output',type=Path,required=True)
+    cli.add_argument('--music-resume',action='store_true',
+                     help='restore ordinary task priority after a music page arrives')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build)
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.music_resume)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
     print(data['eventCounts'],data['soak'])
