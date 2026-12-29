@@ -60,3 +60,16 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.reference_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/inline-time.json --sha256 ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d --inline-math --timing
 .venv/bin/python -B -m tools.perf.reference_tail build/inline-switch.json build/inline-time.json
 ```
+
+## 关闭跟踪并全程开启
+
+[全程启用的独立运行](../reports/tes4-1.0.228-cb6aa2fb/refscan-inline-time-1920x1080-ec00c32b8cf3-local.json)中，7,266,402 次已提交的批内数学调用有 7,115,998 次在辅助 Wasm 里完成，占 **97.93%**。60.043 秒包含 1,979 个间隔，平均 **32.96 FPS**。以下滑动 10 秒数据各自限制在对应的 30 秒窗口内。
+
+| 时间段 | 每帧在 Wasm 完成 | 每帧数学提交 | 最差 10 秒 FPS | P95 / P99 ms | 最慢 1% FPS |
+|---|---:|---:|---:|---:|---:|
+| 前 30 秒 | 3,587.92 | 3,663.92 | 30.5 | 39.4 / 65.2 | 12.17 |
+| 后 30 秒 | 3,603.10 | 3,679.10 | 32.7 | 35.1 / 51.9 | 14.24 |
+
+全部间隔超过 25 ms，32 个超过 50 ms，3 个超过 100 ms。最长的第 527 帧用时 127.2 ms，含显式等待 18.3 ms，收到 192 KiB 音效数据。第 614、1,341 帧各用 117.6 和 117.1 ms，等待和让出合计均不到 0.5 ms。平均间隔 30.34 ms，扣除显式等待和让出剩 29.95 ms，仍比 60 Hz 预算多 13.28 ms。音乐最低提前量 2,665 ms，欠载 0，未做扬声器听感检查。
+
+[状态版独立运行](state-batch.md#全程开启的独立计时)此前为 33.24 FPS，仅 7 个间隔超过 50 ms。这两次测试运行在不同进程。当前配对结果支持典型帧节省时间，尚不足以证明独立试玩更流畅。
