@@ -192,3 +192,55 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
   --output build/outdoor-timer-io3.json
 .venv/bin/python -B -m unittest tests.test_outdoor_io tests.test_path_clock tests.test_path_resume tests.test_sound_reads
 ```
+
+## 音效差分和压缩引擎共用带宽
+
+[本机 Chrome 记录](../reports/tes4-1.0.228-cb6aa2fb/outdoor-cold-timer-delta-io3-120s-1920x1080-76eefdad55d6-local.json)在同一份户外存档上运行 120 秒，分辨率 1920×1080，开启简化灯光、短视距、后台寻路、音乐定时恢复和三页并发。此处用[版本 2 资源包](packing.md#可选的逐页音效差分)，不提供散页或原始 Wasm 路由。启动时浏览器读取 Worker 按范围下载引擎和数据，共用 `balanced-audio` 调度器。使用独立的空缓存和本机回环服务器，未测公网或 R2。测试服务器只对客户端限速，不叠加试玩器的服务端发送预算。
+
+| 阶段 | 调度器请求 B | 说明 |
+|---|---:|---|
+| 启动至转镜前 | 195,213,218 | 包含引擎及其元数据 16,237,830 B，准备耗时 204.65 秒 |
+| 0–30 秒 | 2,819,724 | 从读取 Worker 已上报的累计值取差分 |
+| 30–60 秒 | 3,798,760 | 同上 |
+| 60–90 秒 | 1,917,091 | 同时从磁盘恢复 41,984 B 索引，未计入网络 |
+| 90–120 秒 | 1,800,105 | 结束后排空未增加请求 |
+| 合计 | 205,548,898 | 引擎 16,237,830 B、目录 34,459 B、索引 2,678,366 B、资源载荷 186,598,243 B |
+
+转镜期间请求 10,335,680 B，交给游戏的是解码后的 14,807,960 B，其中音效 11,796,480 B、音乐 3,011,480 B。整轮发起峰值为 262,144 B / 100 ms、2,005,012 B / 1 s。接收峰值为 398,906 B / 100 ms、2,031,616 B / 1 s。统计不含 JS、解码器和协议开销。冷启动仍涉及大量游戏主动读取，未做到即时进入存档。
+
+与[同样开启音乐定时恢复的散页记录](../reports/tes4-1.0.228-cb6aa2fb/outdoor-cold-timer-io3-120s-1920x1080-76eefdad55d6-local.json)相比，相机起点和朝向相同，检查点最大水平差 1.276。两轮需求量、引擎加载方式和调度器实现有差异。表中是同路线观测，不能把两者差额都归因于压缩。
+
+| 指标 | 散页 | 版本 2 包 |
+|---|---:|---:|
+| 平均 FPS | 52.46 | 51.51 |
+| 最慢十秒 FPS | 48.3 | 46.3 |
+| 最慢 1% FPS | 10.88 | 14.03 |
+| P99 毫秒 | 32.301 | 37.401 |
+| 最长帧毫秒 | 342.101 | 165.000 |
+| 超过 100 毫秒的帧 | 23 | 11 |
+| 收到音效页的帧数 | 34 | 41 |
+| 这些帧的显式等待总毫秒 | 3,083.4 | 1,308.2 |
+| 音乐让出超过 20 毫秒的次数 | 4 | 2 |
+| 音乐欠载次数 | 0 | 0 |
+
+本轮单独复算 88 次音效读取触及的 186 页。对完全相同的页，旧包需 9,225,512 B，新包需 7,502,726 B。实际出现 180 个页到达，按已有缓存身份不确定的上下界计算，超过每 100 ms 预算的帧数由散页 17 帧、旧包 13 帧变为新包 8 帧。该复算只比较编码长度，未计索引、到达抖动和解码时间。
+
+最长帧第 5,346 帧没有收页，锁计数 94,966，显式等待为零，主动让出 0.9 ms。扣除全部显式等待及让出，整轮平均仍需减少约 2.36 ms/帧。优先继续分析普通帧 CPU 和[相邻角色访问](path-handoff.md)。保持选择性启用，不把压缩版当作稳定 60 FPS 配置。
+
+### 复现联合测试
+
+先准备[精简冷入口构建](combined.md#复现顺序)、[独立的差分包目录](packing.md#可选的逐页音效差分)及户外检查点。使用以下命令，测试会在私有目录重新分块引擎，结束时自动清理引擎包。试玩时用[带 packed 后缀的地址](play-packs.md#选择音效差分包)。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.sound_reads \
+  --engine cold \
+  --music-timer \
+  --packs build/packs-sound \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --build build/fps-compare-lean/candidate \
+  --output build/packed-trial.json
+.venv/bin/python -B -m tools.perf.sound_codec build/packed-trial.json
+.venv/bin/python -B -m unittest tests.test_outdoor_io tests.test_sound_reads
+```
