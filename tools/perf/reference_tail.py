@@ -32,7 +32,7 @@ def arm(rows, raw):
             row['majority']='wait' if row['waitUs']>row['yieldUs'] else 'yield'
     stats={}
     for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits','planeHits','routeHits',
-                  'programPasses','clears','submits','uploads','chainHits','lockHits'):
+                  'programPasses','clears','submits','uploads','chainHits','lockHits','directWrites'):
         values=[r[field] for r in rows if field in r]
         if values:
             limit=rank(values,95)
@@ -119,7 +119,9 @@ def paired(samples, orders):
             if 'chains' in after:
                 event['chainHits']=after['chains'][i]
             if 'passCounts' in after:
-                _,passes,clears,submits,uploads,_=after['passCounts'][i]
+                _,passes,clears,submits,uploads,_,*direct=after['passCounts'][i]
+                if direct:
+                    event['directWrites'],=direct
                 event.update(programPasses=passes,clears=clears,submits=submits,uploads=uploads)
             arms[pattern[i%8]].append(event)
             events.append(event)
@@ -141,7 +143,15 @@ def report(data):
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
     toggle='math'
-    if 'lockModes' in data:
+    if 'directModes' in data:
+        from tools.perf import merge_soak
+        require(data['directModes']=={'A':'off','B':'on'} and data.get('mergeModes')=='on' and
+                not any(k in data for k in ('threadModes','planeModes','routeModes','chainModes','lockModes')) and
+                all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes')),
+                'wrong direct uniform modes')
+        toggle='directUniforms'
+        orders=merge_soak.verify(samples,direct_uniforms=True)['orders']
+    elif 'lockModes' in data:
         from tools.perf import lock_soak
         require(data['lockModes']=={'A':'off','B':'on'} and data.get('mergeModes')=='on' and
                 not any(k in data for k in ('threadModes','planeModes','routeModes','chainModes')) and

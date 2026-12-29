@@ -186,3 +186,17 @@ class ReferenceTail(unittest.TestCase):
         data['mergeModes']={'A':'off','B':'on'}
         with self.assertRaisesRegex(ValueError,'wrong lock'):
             tail.report(data)
+
+    def test_direct_uniforms_compare_only_constant_writes(self):
+        data=recorded('gpu-direct-uniform-pair-1920x1080-ec00c32b8cf3')
+        out=tail.report(data)
+        self.assertEqual(out['toggle'],'directUniforms')
+        for pattern,arms in out['orders'].items():
+            self.assertEqual(arms['A']['workload']['directWrites']['p95'],0)
+            self.assertGreater(arms['B']['workload']['directWrites']['median'],0)
+            for arm in 'AB':
+                self.assertLess(arms[arm]['workload']['submits']['median'],10)
+                self.assertEqual(arms[arm]['p99Ms'],data['summary']['orders'][pattern][arm]['p99Ms'])
+        data['mergeModes']=data['directModes']
+        with self.assertRaisesRegex(ValueError,'wrong direct'):
+            tail.report(data)
