@@ -102,3 +102,18 @@ class ReferenceTail(unittest.TestCase):
         data['stateModes']={'A':'off','B':'on'}
         with self.assertRaisesRegex(ValueError,'wrong inline'):
             tail.report(data)
+
+    def test_thread_comparison_keeps_inline_math_active(self):
+        data=recorded('thread-pairs-1920x1080-1d61988667c1')
+        result=tail.report(data)
+        self.assertEqual(result['toggle'],'threads')
+        for pattern,order in result['orders'].items():
+            self.assertEqual(order['A']['workload']['threadHits']['p95'],0)
+            self.assertGreater(order['B']['workload']['threadHits']['median'],0)
+            for arm in 'AB':
+                stats=order[arm]
+                self.assertGreater(stats['workload']['inlineHits']['median'],0)
+                self.assertEqual(stats['p99Ms'],data['summary']['orders'][pattern][arm]['p99Ms'])
+        data['inlineModes']={'A':'off','B':'on'}
+        with self.assertRaisesRegex(ValueError,'wrong thread'):
+            tail.report(data)

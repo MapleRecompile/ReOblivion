@@ -1,4 +1,4 @@
-"""Locate math, --scan and --states paired tails and separate recorded pauses from remaining wall time."""
+"""Locate paired batch tails and separate recorded pauses from remaining wall time."""
 import argparse
 from collections import Counter, defaultdict
 import json
@@ -31,7 +31,7 @@ def arm(rows, raw):
         if 0<excess<2*pause and row['waitUs']!=row['yieldUs']:
             row['majority']='wait' if row['waitUs']>row['yieldUs'] else 'yield'
     stats={}
-    for field in ('entries','draws','pairs','stateHits','inlineHits'):
+    for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits'):
         values=[r[field] for r in rows if field in r]
         if values:
             limit=rank(values,95)
@@ -107,6 +107,8 @@ def paired(samples, orders):
                 event['stateHits']=after['states'][i]
             if 'inlined' in after:
                 event['inlineHits']=after['inlined'][i]
+            if 'threadPairs' in after:
+                event['threadHits']=after['threadPairs'][i]
             arms[pattern[i%8]].append(event)
             events.append(event)
         out[pattern]={key:arm(group,orders[pattern][key]) for key,group in arms.items()}
@@ -127,7 +129,13 @@ def report(data):
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
     toggle='math'
-    if 'inlineModes' in data:
+    if 'threadModes' in data:
+        require(data['threadModes']=={'A':'off','B':'on'} and
+                all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes')),
+                'wrong thread modes')
+        toggle='threads'
+        orders=reference_soak.verify(samples,threads=True)['orders']
+    elif 'inlineModes' in data:
         require(data['inlineModes']=={'A':'off','B':'on'} and data.get('scanModes')=='on' and
                 data.get('stateModes')=='on','wrong inline modes')
         toggle='inline'
