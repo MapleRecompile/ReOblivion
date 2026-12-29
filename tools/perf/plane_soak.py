@@ -1,4 +1,4 @@
-"""Compare plane merging or fast dispatch in one engine with inline D3DX enabled."""
+"""Compare plane merging, fast dispatch or chaining in one inline D3DX engine."""
 import argparse
 import json
 import os
@@ -11,15 +11,22 @@ from tools.perf import inline_math, quick_soak, reference_soak
 from tools.perf.scalar_soak import SOAK
 
 
-def install(routes,host,*,timing=False,route=False):
+def selection(route,chain):
+    require(not (route and chain),'choose either route or chain')
+    return 'chain' if chain else 'route' if route else 'plane'
+
+
+def install(routes,host,*,timing=False,route=False,chain=False):
+    mode=selection(route,chain)
+
     def edit(path,pairs):
         mime,read=routes[path]
         code=read().decode()
         for old,new in pairs:
             require(code.count(old)==1,'unexpected plane probe '+old)
-            if route:
+            if mode!='plane':
                 # Rename only our injected hooks, never existing host code.
-                new=new.replace('plane','route').replace('Plane','Route')
+                new=new.replace('plane',mode).replace('Plane',mode.title())
             code=code.replace(old,new)
         routes[path]=(mime,lambda:code.encode())
 
@@ -47,15 +54,21 @@ def install(routes,host,*,timing=False,route=False):
         lastPlane=planeTotal;
         if (at>=nextTurn) {'''),
         ('yieldMs:parked','yieldMs:parked,planes:planes.splice(0)')])
-    if timing and route:
+    if chain:
+        # Use one display configuration from startup through both arms.
+        edit('/tests/host/exterior_worker.mjs',[('display(device,canvas,{batch:true})',
+            'display(device,canvas,{batch:true,mergePasses:true})')])
+    if timing and (route or chain):
         # Standalone windows have no paired frame rows, so check the
         # per-frame upper bound here before discarding the turn count.
+        bound='(pollTurns-lastTurns)*65536' if chain else 'pollTurns-lastTurns'
+        last='last'+mode.title()
         edit(SOAK,[
-            ('let lastRoute=rt.routeCount();','let lastRoute=rt.routeCount(),lastTurns=0;'),
-            ('lastRoute=routeTotal;',"""if (routes.at(-1)>pollTurns-lastTurns)
-          throw Error('route hits exceed logical turns');
+            (f'let {last}=rt.{mode}Count();',f'let {last}=rt.{mode}Count(),lastTurns=0;'),
+            (f'{last}={mode}Total;',f"""if ({mode}s.at(-1)>{bound})
+          throw Error('{mode} hits exceed frame budget');
         lastTurns=pollTurns;
-        lastRoute=routeTotal;""")])
+        {last}={mode}Total;""")])
 
 
 def fixed_batches(prev,cur):
@@ -84,13 +97,13 @@ def check_paired(prev,cur,steps,pairs,states,inline,constants,math):
     return pattern,rows,end
 
 
-def verify(samples,*,timing=False,route=False):
+def verify(samples,*,timing=False,route=False,chain=False):
+    mode=selection(route,chain)
     require(len(samples)==3,'expected two 30-second windows')
     orders={} if timing else quick_soak.order_summaries(samples,False)
     reports={}
-    mode='route' if route else 'plane'
     counter=mode+'Hits'
-    # A single run can test many planes. Paired reference scans may
+    # A single run can test many planes or chains. Paired reference scans may
     # consume logical turns without entering run at all.
     per_turn=1 if route else 65536
     for n,(prev,cur) in enumerate(zip(samples,samples[1:]),1):
@@ -141,12 +154,14 @@ def inline_run(image,chrome,key,build,digest,mode,setup):
     return data
 
 
-def run(image,chrome,key,build,digest,*,timing=False,route=False):
-    mode='route' if route else 'plane'
+def run(image,chrome,key,build,digest,*,timing=False,route=False,chain=False):
+    mode=selection(route,chain)
     data=inline_run(image,chrome,key,build,digest,mode,
-                    lambda routes,host:install(routes,host,timing=timing,route=route))
-    data['summary'].update(verify(data['reload']['soak'],timing=timing,route=route))
+                    lambda routes,host:install(routes,host,timing=timing,route=route,chain=chain))
+    data['summary'].update(verify(data['reload']['soak'],timing=timing,route=route,chain=chain))
     data[mode+'Modes']='on' if timing else {'A':'off','B':'on'}
+    if chain:
+        data['mergeModes']='on'
     return data
 
 
@@ -157,15 +172,17 @@ def main():
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--output',type=Path,required=True)
-    cli.add_argument('--route',action='store_true',help='test the fast run dispatcher')
+    mode=cli.add_mutually_exclusive_group()
+    mode.add_argument('--route',action='store_true',help='test the fast run dispatcher')
+    mode.add_argument('--chain',action='store_true',help='test chaining with WebGPU pass merging always on')
     cli.add_argument('--timing',action='store_true',help='enable the selected optimization throughout')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
-             timing=args.timing,route=args.route)
+             timing=args.timing,route=args.route,chain=args.chain)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
-    print(data['summary'] if args.timing else data['summary']['routes' if args.route else 'planes'])
+    print(data['summary'] if args.timing else data['summary'][selection(args.route,args.chain)+'s'])
 
 
 if __name__=='__main__':
