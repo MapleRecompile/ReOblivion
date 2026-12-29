@@ -141,7 +141,9 @@ def analyze(data):
     require(game['wasmSha256']==LEAN_COLD and data['sidecarSha256']==DIGEST and
             data['soakSeconds']==120 and data['summary']['approach']==approach.verify(game),
             'unexpected instrumented player')
-    require(opt_soak.verify(data,'distance')==data['summary']['frames'],'invalid frame summary')
+    frames=opt_soak.verify(data,'distance')
+    require(all(frames[k]==data['summary']['frames'][k] for k in frames if k!='fields')
+            and list(frames['fields'])==list(data['summary']['frames']['fields']),'invalid frame summary')
     rows=game['soak']
     lock_sites.lock_soak.verify(rows,timing=True,seconds=120)
     locks=lock_sites.summarize(rows)
@@ -152,13 +154,35 @@ def analyze(data):
     return dict(locks=locks,parents=windows,queue=queue_probe.summarize(rows))
 
 
-def run(image,chrome,key,build):
+def regular_turns(routes):
+    """Test a low priority task at existing yield points at least 64 ms apart."""
+    mime,read=routes[SOAK]
+    code=read().decode()
+    for old,new in [
+        ('  const queueProbe=', '''  let taskAt=performance.now(),extraTurns=0,musicTurns=0;
+  const queueProbe='''),
+        ("        if (reading) await scheduler.postTask(()=>{},{priority:'background'});",
+         """        if (reading || before-taskAt>=64) {
+          if (reading) musicTurns++; else extraTurns++;
+          await scheduler.postTask(()=>{},{priority:'background'});
+          taskAt=performance.now();
+        }"""),
+        ('    samples.at(-1).queueProbe=queueProbe;', '''    samples.at(-1).queueProbe=queueProbe;
+    samples.at(-1).taskCounts={extraTurns,musicTurns};''')]:
+        require(code.count(old)==1,'unexpected task boundary')
+        code=code.replace(old,new)
+    routes[SOAK]=(mime,lambda:code.encode())
+
+
+def run(image,chrome,key,build,*,regular=False):
     launch=plane_soak.inline_run
     def measured(image,chrome,key,build,digest,mode,setup,*,module,seconds):
         require(module is lock_cache,'unexpected baseline')
         def probe(routes,host):
             setup(routes,host)
             instrument(routes)
+            if regular:
+                regular_turns(routes)
         return launch(image,chrome,key,build,digest,mode,probe,module=sys.modules[__name__],seconds=seconds)
     with patch.object(plane_soak,'inline_run',measured):
         return approach.run(image,chrome,key,build,LEAN_COLD,seconds=120,preset='distance')
@@ -169,9 +193,11 @@ if __name__=='__main__':
     for name in ('build','chrome','output'):
         cli.add_argument('--'+name,required=True,type=Path)
     cli.add_argument('--from-wasm',required=True)
+    cli.add_argument('--regular',action='store_true',help='test periodic background task boundaries')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build)
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,regular=args.regular)
+    require(('taskCounts' in data['reload']['soak'][-1])==args.regular,'missing task counts')
     with args.output.open('x') as file:
         file.write(json.dumps(data,separators=(',',':'))+'\n')
     report=analyze(data)

@@ -26,3 +26,24 @@ class LookupParents(unittest.TestCase):
         table=probe.parents()
         self.assertEqual(Counter(w for w,e,b in table.values()),{0x41d1b7:120,0x41d2b7:129,0x41d197:31})
         self.assertEqual(table[0x423c53],[0x41d1b7,0x41d1b0,0x423c4c])
+
+    def test_regular_tasks_only_at_existing_yield_points(self):
+        import subprocess
+        code="""async function test(start) {
+  const queueProbe={};
+  if (swapped || late) {
+        if (reading) await scheduler.postTask(()=>{},{priority:'background'});
+        else await scheduler.yield();
+  }
+    samples.at(-1).queueProbe=queueProbe;
+}"""
+        files={probe.SOAK:('text/javascript',lambda:code.encode())}
+        probe.regular_turns(files)
+        code=files[probe.SOAK][1]().decode()
+        self.assertEqual(code.count('scheduler.postTask('),1)
+        self.assertEqual(code.count('await scheduler.yield()'),1)
+        self.assertLess(code.index('if (swapped || late)'),code.index('reading || before-taskAt>=64'))
+        self.assertIn('taskCounts={extraTurns,musicTurns}',code)
+        subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
+        with self.assertRaises(ValueError):
+            probe.regular_turns(files)
