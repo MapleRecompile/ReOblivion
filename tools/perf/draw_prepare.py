@@ -38,9 +38,13 @@ def instrument(routes,reuse):
     if reuse:
         # A triangle-list pipeline has no stripIndexFormat. Retain the
         # actual width for validation and the dynamic setIndexBuffer call.
+        key='strip===false && indexSize===4?2:indexSize'
         program.extend([('decl:id(elements)','decl:id(trialKeys.declaration(elements))'),
-                        ('format,indexSize,cull,mask,\n      compare,write,depth,strip,',
-                         'format,indexSize:strip===false && indexSize===4?2:indexSize,cull,mask,\n      compare,write,depth,strip,')])
+                        ('a.indexSize===packet.indexSize',
+                         'a.indexSize===(strip===false && packet.indexSize===4?2:packet.indexSize)'),
+                        ('stride*19+indexSize+cull','stride*19+('+key+')+cull'),
+                        ('format,indexSize,cull,mask,\n        compare,write,depth,strip,',
+                         'format,indexSize:'+key+',cull,mask,\n        compare,write,depth,strip,')])
     edit('/web/gpu/programmable.mjs',program)
     edit('/tests/host/exterior_soak.mjs',[
         ('await checkpoint(sample());','await checkpoint({...sample(),preparation:prep.take()});'),

@@ -737,6 +737,30 @@ test('sparse input streams use compact WebGPU slots and snapshot all strides',as
   renderer.close();
 });
 
+test('four to eight streams retain every stride bit, including the last slot',async t=>{
+  const {renderer,packet,draw,bindings,layouts}=setup(t,{batch:true});
+  for (const count of [4,5,8]) {
+    const slots=Array.from({length:count},(_,i)=>8-count+i);
+    packet.vs.result.reflection.inputs=slots.map(slot=>({usage:5,usageIndex:slot,location:slot}));
+    packet.elements=slots.map(slot=>[slot,0,0,0,5,slot]);
+    packet.streams=slots.map(slot=>({slot,offset:0,stride:2048,vertices:{buffer:{}}}));
+    await draw();
+    const original=bindings.pipelines.at(-1);
+    for (let i=1;i<count;i++) {
+      const before=layouts.length;
+      packet.streams[i].stride=2044;
+      await draw();
+      assert.equal(layouts.length,before+1);
+      assert.equal(layouts.at(-1)[i].arrayStride,2044);
+      packet.streams[i].stride=2048;
+      await draw();
+      assert.equal(bindings.pipelines.at(-1),original);
+      assert.equal(layouts.length,before+1);
+    }
+  }
+  renderer.close();
+});
+
 test('switching a single nonzero D3D stream and the default stream restores slot zero',async t=>{
   const {renderer,packet,draw,bindings}=setup(t,{batch:true});
   const first={name:'regular'},second={name:'sparse'};

@@ -306,18 +306,16 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   // flags and the color format, even when two descriptors collide.
   const buckets=new Array(512);
   let recent,lastVS,lastPS,lastElements;
-  function pipelineBucket(k) {
-    // Mix stable numeric fields only. Format and flags may share a bucket.
-    return (k.vertex*31+k.pixel*61+k.decl*127+k.stride*19+k.indexSize+
-      k.cull*17+k.mask+k.compare*29+k.cube*47+(k.src??0)*13+(k.dst??0)*37)&511;
-  }
-  function matches(a,b) {
-    return a.vertex===b.vertex && a.pixel===b.pixel && a.decl===b.decl && a.stride===b.stride &&
-      a.streamKey===b.streamKey && a.format===b.format && a.indexSize===b.indexSize && a.cull===b.cull && a.mask===b.mask &&
-      a.compare===b.compare && a.write===b.write && a.depth===b.depth && a.strip===b.strip &&
-      a.alpha===b.alpha && a.bias===b.bias && a.cube===b.cube && a.src===b.src &&
-      a.dst===b.dst && a.stencil===b.stencil && a.fail===b.fail && a.depthFail===b.depthFail &&
-      a.pass===b.pass && a.stencilCompare===b.stencilCompare && a.readMask===b.readMask && a.writeMask===b.writeMask;
+  function matches(a,packet,vertex,pixel,decl,stride,streamKey,format) {
+    const {blend,stencil:s,strip=true,depth=true}=packet;
+    return a.vertex===vertex && a.pixel===pixel && a.decl===decl && a.stride===stride &&
+      a.streamKey===streamKey && a.format===format && a.indexSize===packet.indexSize &&
+      a.cull===packet.cull && a.mask===packet.mask && a.compare===packet.compare &&
+      a.write===packet.write && a.depth===depth && a.strip===strip &&
+      a.alpha===!!packet.alphaTest && a.bias===!!packet.lodBias && a.cube===(packet.cubeMask??0) &&
+      a.src===blend?.src && a.dst===blend?.dst && a.stencil===!!s &&
+      (!s || a.fail===s.fail && a.depthFail===s.depthFail && a.pass===s.pass &&
+        a.stencilCompare===s.compare && a.readMask===s.readMask && a.writeMask===s.writeMask);
   }
   const usage=GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST;
   const arena=batch?device.createBuffer({size:capacity,usage}):null;
@@ -462,14 +460,17 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   }
   function streamSignature(streams) {
     if (!Array.isArray(streams) || streams.length>8) return;
-    let last=-1,key='';
+    // Slot and aligned stride give a digit in [1,4096]. Up to four
+    // 13-bit digits fit exactly in a Number. Keep longer signatures as text.
+    let last=-1,key=streams.length<=4?0:'';
     for (const stream of streams) {
       if (!stream) return;
       const {slot,stride,offset,vertices}=stream;
       if (!Number.isInteger(slot) || slot<=last || slot>=8 || !vertices?.buffer ||
           !Number.isInteger(stride) || stride<=0 || stride>2048 || stride%4 ||
           !Number.isSafeInteger(offset) || offset<0 || offset%4) return;
-      key+=slot+':'+stride+',';
+      if (typeof key==='number') key=key*8192+slot*512+stride/4;
+      else key+=slot+':'+stride+',';
       last=slot;
     }
     return key;
@@ -489,27 +490,29 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     const s=packet.stencil;
     // Cache only the most recent identity-to-ID mappings. The pixel
     // identity always belongs to the original, unspecialized shader.
-    // Snapshot mutable blend and stencil data by value. Only the stencil
-    // reference is dynamic and is applied separately inside the pass.
     const vertex=recent && vs===lastVS?recent.fields.vertex:id(vs);
     const pixel=recent && ps===lastPS?recent.fields.pixel:id(ps);
     const decl=recent && elements===lastElements?recent.fields.decl:id(elements);
-    const fields={vertex,pixel,decl,stride,streamKey,
-      format,indexSize,cull,mask,
-      compare,write,depth,strip,
-      alpha:!!alphaTest,bias:!!packet.lodBias,cube:packet.cubeMask??0,src:blend?.src,
-      dst:blend?.dst,stencil:!!s,fail:s?.fail,depthFail:s?.depthFail,
-      pass:s?.pass,stencilCompare:s?.compare,readMask:s?.readMask,writeMask:s?.writeMask};
     let row=recent,slot,bucket;
-    if (!row || !matches(row.fields,fields)) {
-      slot=pipelineBucket(fields);
+    if (!row || !matches(row.fields,packet,vertex,pixel,decl,stride,streamKey,format)) {
+      // Mix numeric fields to select a bucket. Format and flags may collide.
+      slot=(vertex*31+pixel*61+decl*127+stride*19+indexSize+cull*17+mask+compare*29+
+        (packet.cubeMask??0)*47+(blend?.src??0)*13+(blend?.dst??0)*37)&511;
       bucket=buckets[slot]??=[];
       row=undefined;
       for (let i=0;i<bucket.length;i++) {
-        if (matches(bucket[i].fields,fields)) { row=bucket[i]; break; }
+        if (matches(bucket[i].fields,packet,vertex,pixel,decl,stride,streamKey,format)) { row=bucket[i]; break; }
       }
     }
     if (!row) {
+      // Cache hits compare the live packet above. Snapshot by value only
+      // on insertion, excluding the dynamic stencil reference.
+      const fields={vertex,pixel,decl,stride,streamKey,
+        format,indexSize,cull,mask,
+        compare,write,depth,strip,
+        alpha:!!alphaTest,bias:!!packet.lodBias,cube:packet.cubeMask??0,src:blend?.src,
+        dst:blend?.dst,stencil:!!s,fail:s?.fail,depthFail:s?.depthFail,
+        pass:s?.pass,stencilCompare:s?.compare,readMask:s?.readMask,writeMask:s?.writeMask};
       try { row={slot,fields,pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask)}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
       row.ready=linkStrip(device,translator,vs,row.pixel,elements,streams??[{slot:0,stride}],

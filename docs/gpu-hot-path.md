@@ -160,3 +160,36 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 | BAABABBA | 69/118 | +0.0875 | 30.686 / 30.403 | 34.0 / 33.3 | 44.4 / 39.9 |
 
 两窗平均值、组差中位数和 P95 都支持保留这组改动，第一窗 P99 变差。该轮音乐欠载为零。混合运行的 32.69 FPS 包含两个实现，不能视为新版独立试玩结果。相对 16.67 ms 的整帧预算，节省仍很小。后续优先测试[普通帧分派](walk-cpu.md#普通帧中主热区以外的分派)，并在其他路线复核长帧。
+
+## 管线命中时直接比较绘制参数
+
+[管线查找](../web/gpu/programmable.mjs)用当前绘制包与最近一条记录及桶内记录逐项比较，只在未命中时构造完整描述符。新建记录仍保存混合、模板等字段的数值，模板引用仍在通道内动态设置。对显式传入的顶点流，继续逐个检查槽号、步幅、偏移和缓冲区。每个有效槽号及步幅组合用 `slot * 512 + stride / 4` 表示，值域为 1 到 4,096。每项占 13 位，最多连续拼接四项，共 52 位，可由 JS 数字精确表示。五到八项沿用字符串比较。
+
+以 `8955e836` 的渲染器作为对照。Node v25.6.0，每种条件用 8 个新进程，加载顺序各半，交替预热 3 轮后计时 13 轮。[回放](../tools/perf/program_pass.mjs)核对命令次数、统计与校验和。各列取进程中位数，比例先在同进程计算。五组条件各 8 次均减少了 JS 线程 CPU 时间。室外编号顺序包含 30,377 次绘制，逐条切换使用 5,300 次绘制。
+
+| 条件 | 原 CPU ms | 新 CPU ms | 配对变化 |
+|---|---:|---:|---:|
+| 室外编号顺序 | 17.204 | 15.603 | −9.8% |
+| 同上，变化采样器模式 | 17.388 | 15.966 | −8.0% |
+| 同上，VS 与 PS 各 4 个默认值并启用整数和布尔区 | 19.852 | 18.557 | −6.6% |
+| 逐条切换，256 种管线 | 3.152 | 2.924 | −7.4% |
+| 室外编号顺序，合成双流 | 20.517 | 16.903 | −17.8% |
+
+合成双流在临时夹具内增加槽 7、步幅 8、UV 属性，槽 0 跟随原始步幅与偏移。额外的 6 次双流回放启用混合和模板，19.974 → 17.050 ms，6 次均减少。实际室外多流占比未知。按默认回放的 44 个间隔折算，约省 0.036 ms/间隔。此处未测 Chrome 帧时间或 GPU 执行。
+
+复现默认回放和另外三种单流条件。首个参数为放置基线的临时目录，交换前两个路径可改变加载顺序。
+
+```sh
+base=$(mktemp -d)
+mkdir -p "$base/web/gpu"
+git show 8955e836:web/gpu/programmable.mjs > "$base/web/gpu/programmable.mjs"
+cp web/gpu/texture.mjs "$base/web/gpu/"
+node tools/perf/program_pass.mjs "$base" . 10 @tests/perf/fixtures/program_walk.json --cpu --same-commands
+node tools/perf/program_pass.mjs "$base" . 10 @tests/perf/fixtures/program_walk.json --cpu --same-commands --vary-samplers
+node tools/perf/program_pass.mjs "$base" . 10 @tests/perf/fixtures/program_walk.json --cpu --same-commands --defaults=4,4 --registers
+node tools/perf/program_pass.mjs "$base" . 10 4 1 256 --cpu --same-commands
+rm "$base/web/gpu/programmable.mjs" "$base/web/gpu/texture.mjs"
+rmdir "$base/web/gpu" "$base/web" "$base"
+```
+
+[缓存测试](../tests/host/program_cache.test.mjs)增加四、五和八个顶点流的步幅边界及恢复。独立的 [draw_prepare](../tools/perf/draw_prepare.py) 实验在查询、选桶和插入三处统一使用列表索引归一化规则，正常绘制路径仍区分实际索引宽度。
