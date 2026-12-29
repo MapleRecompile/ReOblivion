@@ -48,6 +48,20 @@ class PathLockMix(unittest.TestCase):
             with self.assertRaises(ValueError):
                 trial.summarize([a, b | changes])
 
+    def test_accepted_outdoor_mix_and_window_peak(self):
+        data = json.loads((REPORT/'path-lock-mix-io3-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        result = trial.evidence(data)
+        mix = result['lockMix']
+        peak = mix['near102s']
+        self.assertEqual(peak, mix['mostLocks'])
+        self.assertNotEqual(peak['frame'], mix['near102sSlowest']['frame'])
+        self.assertEqual(peak['enters'], peak['extra']+peak['otherLocks'])
+        self.assertEqual(peak['firstMatch']+peak['firstMismatch']+peak['empty'], peak['lookup'])
+        samples = data['reload']['soak']
+        samples[-1]['mixRows'][-1][0] += 1
+        with self.assertRaises(ValueError):
+            trial.evidence(data)
+
     def test_evidence(self):
         data = json.loads((REPORT/'outdoor-cold-timer-io3-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
         samples = data['reload']['soak']
