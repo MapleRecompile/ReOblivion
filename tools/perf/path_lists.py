@@ -5,7 +5,9 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from tools import accept_exterior
@@ -118,15 +120,30 @@ def run(image, chrome, key, build, enabled, *, io3=False):
     return data
 
 
+def micro(build):
+    from tools.perf.quick_soak import digest
+    require(digest(build/'oblivion.wasm') == outdoor_engine.ENGINES['cold'], 'expected lean cold engine')
+    with TemporaryDirectory(prefix='list-guest-') as tmp:
+        host = Path(tmp).resolve()
+        prepare(host)
+        subprocess.run(['node', Path(__file__).with_suffix('.mjs'), host, build], check=True)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--replay', type=Path, help='verify a saved list trial without launching Chrome')
     for name in ('chrome', 'build', 'output'):
         cli.add_argument('--'+name, type=Path)
     cli.add_argument('--from-wasm')
+    cli.add_argument('--micro', action='store_true', help='compare CPU time for two charged guest turns')
     cli.add_argument('--baseline', action='store_true')
     cli.add_argument('--io3', action='store_true', help='use balanced three-page reads and music timer')
     args = cli.parse_args()
+    if args.micro:
+        require(args.build and not any((args.replay, args.output, args.chrome, args.from_wasm,
+                                        args.io3, args.baseline)), 'micro needs only the build')
+        micro(args.build)
+        return
     if args.replay:
         require(not any((args.output, args.chrome, args.build, args.from_wasm, args.io3, args.baseline)),
                 'replay takes its options from the report')
