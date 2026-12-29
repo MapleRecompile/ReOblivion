@@ -12,7 +12,8 @@ class MusicCycles(unittest.TestCase):
         windows = [{}, dict(musicWakes=[row(1, 1000)]),
                    dict(musicWakes=[row(2, 20000, 400), row(2, 22000, 0, 5000), row(3, 24000)])]
         parks = [[1000, 800], [1000, 500], [1000, 250], [1000, 600]]
-        groups, tail = cycles.groups(windows, parks)
+        groups, tail, outside = cycles.groups(windows, parks)
+        self.assertEqual(outside, [])
         self.assertEqual(groups[0]['untilReadyUs'], 19400)
         self.assertEqual(groups[0]['cpuUs'], 1300)
         self.assertFalse(groups[1]['buffered'])
@@ -48,3 +49,18 @@ class MusicCycles(unittest.TestCase):
         cpu = cycles.pump_clock.evidence(data, 'combined-transform')['cpu']
         self.assertEqual(cpu['ordinary']['cpuOver60'], 5383)
         self.assertEqual(cpu['longest']['cpu'], 162935)
+
+    def test_yield_repeat_is_not_a_first_task_win_for_the_whole_group(self):
+        timer, trial = [json.loads((REPORT/name).read_bytes()) for name in (
+            'pump-clock-combined-transform-timer-aligned-io3-120s-1920x1080-16ad377fe41f-local.json',
+            'pump-clock-combined-transform-yield-repeat-io3-120s-1920x1080-16ad377fe41f-local.json')]
+        comparison = cycles.pump_clock.compare(timer, trial, 'combined-transform')
+        self.assertTrue(comparison['camera']['comparable'])
+        a, b = [cycles.evidence(data, 'combined-transform') for data in (timer, trial)]
+        self.assertEqual(b['policy'], 'yield')
+        self.assertEqual([(r['last'], r['parks']) for r in b['outside']], [(2590, 2), (3247, 1)])
+        self.assertEqual(b['buffered']['untilReadyUs']['maximum'], 258500)
+        self.assertLess(b['buffered']['firstUs']['p95'], a['buffered']['firstUs']['p95'])
+        self.assertGreater(b['buffered']['wallUs']['p95'], a['buffered']['wallUs']['p95'])
+        self.assertEqual(b['buffered']['slowest']['last'], 4480)
+        self.assertEqual(trial['reload']['music']['underruns'], 0)

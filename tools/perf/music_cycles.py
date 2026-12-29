@@ -12,12 +12,21 @@ def groups(samples, parks):
     """Group consecutive observed parks, not network requests or track identities."""
     pending = []
     completed = []
+    outside = []
     rows = [r for w in samples[1:] for r in w['musicWakes']]
+    flags = [flag for w in samples[1:] for flag in w.get('musicDirect', [False]*len(w['musicWakes']))]
+    require(len(rows) == len(flags), 'misaligned first music tasks')
     require(len(rows) == len(parks), 'misaligned music durations')
-    for wake, (wall, cpu) in zip(rows, parks):
+    for i, (wake, (wall, cpu)) in enumerate(zip(rows, parks)):
         if pending:
             last = pending[-1][0]
             require(wake[0] >= last[0] and wake[1]+1 >= last[1]+last[-1], 'misordered refill')
+            # A timer promotion or expedited task consumes a credit before
+            # dispatch. A later zero streak proves progress between parks,
+            # even if ready() ran when no music yield was being observed.
+            if wake[3] == 0 and (last[3] or last[5] == 'timer' or flags[i-1]):
+                outside.append(pending)
+                pending = []
         pending.append((wake, wall, cpu))
         if wake[7] is None:
             continue
@@ -29,8 +38,12 @@ def groups(samples, parks):
             untilReadyUs=wake[1]-initial[1]+wake[7], firstUs=first_wall, firstCpuUs=first_cpu,
             wallUs=sum(t for _, t, _ in pending), cpuUs=sum(t for _, _, t in pending)))
         pending = []
-    return completed, dict(parks=len(pending), wallUs=sum(t for _, t, _ in pending),
-                           cpuUs=sum(t for _, _, t in pending))
+    def counts(items):
+        return dict(parks=len(items), wallUs=sum(t for _, t, _ in items),
+                    cpuUs=sum(t for _, _, t in items))
+
+    return completed, counts(pending), [dict(first=g[0][0][0], last=g[-1][0][0], **counts(g))
+                                        for g in outside]
 
 
 def summarize(rows):
@@ -51,12 +64,13 @@ def summarize(rows):
 def evidence(data, engine):
     verified = pump_clock.evidence(data, engine)
     samples, parks = data['reload']['soak'], data['pumpClock']['parks']
-    complete, tail = groups(samples, parks)
+    complete, tail, outside = groups(samples, parks)
     total = summarize(complete)
-    require(total.get('parks', 0)+tail['parks'] == len(parks) and all(
-        total.get(key, {}).get('total', 0)+tail[key] == sum(r[col] for r in parks)
+    unmatched = {k: tail[k]+sum(r[k] for r in outside) for k in tail}
+    require(total.get('parks', 0)+unmatched['parks'] == len(parks) and all(
+        total.get(key, {}).get('total', 0)+unmatched[key] == sum(r[col] for r in parks)
         for col, key in enumerate(('wallUs', 'cpuUs'))), 'incomplete music accounting')
-    return dict(policy=verified['policy'], complete=total, tail=tail,
+    return dict(policy=verified['policy'], complete=total, tail=tail, outside=outside,
                 buffered=summarize([r for r in complete if r['buffered']]))
 
 
