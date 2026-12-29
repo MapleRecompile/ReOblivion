@@ -55,11 +55,34 @@
 
 两轮音频时钟均以 44.1 kHz 运行，记录到循环环境音和非零音乐解码，各异步启动音乐两次，缓冲欠载均为零。音乐最低提前量分别为 2,697 ms 和 2,700 ms。自动检查没有验证实际听感。
 
+## 短视距
+
+想进一步减少场景绘制，可把 `--reduced-graphics` **替换为** `--short-distance`。两项互斥，默认都关闭。网页顶部会显示「短视距」。这个档位继续关闭高草和水面反射，将物体淡出倍数初始上限降到 1.0000，并把已有的 `[LOD]` 节中的 `bDisplayLODBuildings` 和 `bDisplayLODTrees` 置零。远处树木和建筑会消失，靠近时才出现。保留地形，不改活动区域大小或角色可见性设置。上述五键同样遵守仅本次生效、较小倍数保留和游戏内写入优先的规则。
+
+```sh
+.venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --cold-spike --lean-engine --budget balanced --short-distance
+```
+
+[独立运行](../reports/tes4-1.0.228-cb6aa2fb/distance-120s-1920x1080-76eefdad55d6-local.json)使用相同引擎、存档、分辨率与 24 帧按键输入，依旧通过一次性个人 INI 测试钩子覆盖五项。游戏实际读到了这五个值。短视距下前进 61.306 单位，原画质下前进 92.010 单位。五次观测的朝向一致，水平位置偏差为 30.27，超过 10 单位容差。**这次只报告独立运行的结果，不作同位置配对。**
+
+| 120 秒完整间隔 | 平均 FPS | 最慢 1% FPS | 平均 ms | P95 ms | P99 ms | 超 16.67 ms | 超 50 ms | 最长 ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 6,398 | 53.30 | 20.68 | 18.76 | 20.90 | 29.60 | 6,010 | 22 | 256.60 |
+
+每帧平均 367.44 次绘制。最长帧在第 103.42 秒，绘制 380 次，锁缓存命中 236,886 次。即便扣掉全部显式等待和主动让出，平均帧耗仍比 60 FPS 所需预算多 1.87 ms。音乐异步起播 3 次，最低提前量 2,704 ms，欠载 0。游戏 Worker 共收到 14,538,167 字节的资源页，含音效 11,665,408 字节和音乐 2,872,759 字节。没有看到稳定减少传输量的证据。
+
+复测沿用[精简冷入口构建步骤](cold-spike.md#本机复现)，测试输出路径需为空。将最后一个参数改为 `combined` 可单独复测简化画质，改成 `control` 可测原画质。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.opt_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-cold-lean/candidate --output build/short-distance-trial.json --sha256 76eefdad55d6ab3e71508134bf119d256b29bf9edf17d978f9181d96aa7d1822 --seconds 120 --preset distance
+```
+
 ## 离线复核
 
 可在仓库根目录运行[报告核对测试](../tests/test_reduced_records.py)与个人配置测试，无需重新启动浏览器。
 
 ```sh
-.venv/bin/python -B -m unittest tests.test_reduced_records
+.venv/bin/python -B -m unittest tests.test_reduced_records tests.test_distance_records
 node --test tests/vfs/profile.mjs
 ```
