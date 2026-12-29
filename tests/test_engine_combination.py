@@ -228,3 +228,16 @@ class EngineCombination(unittest.TestCase):
         self.check_six(data)
         for name in ('lod_math', 'state_parent', 'type_scan', 'type_miss'):
             self.assertTrue(data[name]['release'])
+
+    def test_paired_flags_upgrade(self):
+        from tools.perf import combined, lean_engine
+        report = json.loads((REPORT / 'paired-flags-stream-local.json').read_bytes())
+        old, new, load = report['previous'], report['anchored'], report['load']
+        self.assertEqual(old['sha'], combined.LEAN_INLINE)
+        self.assertEqual(new['sha'], lean_engine.LEAN_PAIRED_FLAGS)
+        self.assertEqual((new['reusable'], new['blocks']), (110, 115))
+        self.assertEqual(new['upgrade'], 881293)
+        self.assertEqual(load['upgrade']['changed']['requested'], new['upgrade'])
+        self.assertEqual(load['cold']['requested'], new['cold'])
+        self.assertEqual(load['warm']['requested'], new['metadata'])
+        self.assertLessEqual(load['cold']['largest'], 131072)
