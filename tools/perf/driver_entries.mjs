@@ -1,4 +1,4 @@
-// python -m tools.perf.arena_entries | node tools/perf/driver_entries.mjs [baseline] candidate
+// python -m tools.perf.arena_entries | node tools/perf/driver_entries.mjs [--route] [baseline] candidate
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -100,11 +100,75 @@ function layout(w) {
 }
 
 function instance(w) {
-  const step=probe(w,w.run);
+  const last=new Uint32Array(w.memory.buffer,w.last_address(),1);
+  const stop=new Uint32Array(w.memory.buffer,w.stop_address(),1);
+  let prior;
+  const step=probe(w,n=>{
+    // Simulate re-entry after a host poll. Early exits preserve last but
+    // must overwrite stop even if the budget is already exhausted.
+    if(prior) {last[0]=prior;stop[0]=2;}
+    return w.run(n);
+  });
   const prefix=new Uint8Array(w.memory.buffer,w.guest()-64,64+4096);
   let blocks;
   const run=guarded(prefix,(pc,k)=>step(pc,k,blocks));
-  return (pc,k,budget)=>{blocks=budget;return run(pc,k);};
+  return (pc,k,budget,previous)=>{blocks=budget;prior=previous;return run(pc,k);};
+}
+
+// Pinned to the reference layout. The only decoded instructions here are
+// single bounded blocks. Never follow the CALL, RET or JMP destinations.
+export function routeCases() {
+  const returned=1,host=2,unmapped=3,invalid=4;
+  const rows=[
+    [0,invalid],[0xffffffff,invalid],
+    [0x1ffff,invalid],[0x20000,returned],[0x20001,invalid],
+    [0x3fffff,invalid],[0x400000,unmapped],[0x400fff,unmapped],
+    [0x401000,0],[0x401001,unmapped],
+    [0x7088f0,0,0x708952],
+    // The new slot index ends at 0x974e00, the original range at 0x975000.
+    [0x974c62,0],[0x974dfb,0,0x96059d],[0x974dff,unmapped],
+    [0x974e00,unmapped],[0x974e01,unmapped],[0x974e1b,0,0x96059d],
+    [0x974ffc,0,0x96059d],[0x974fff,unmapped],[0x975000,unmapped],
+    [0x975001,unmapped],[0x975023,0,0x96059d],
+    [0x9dd94b,0,0],[0x9dd94c,unmapped],
+    [0xb58fff,unmapped],[0xb59000,invalid],
+  ];
+  for(const [start,end] of [[0xc00000,0xc00e30],[0xce0000,0xcf0000]]) {
+    rows.push([start-16,invalid],[start-1,invalid],[start,host],[start+1,invalid],
+      [start+16,host],[end-16,host],[end-1,invalid],[end,invalid],[end+1,invalid]);
+  }
+  return rows;
+}
+
+export function routeChecks(w,a,b) {
+  assert.equal(w.dynamic_base(),0xce0000);
+  const prior=0x6e2710;
+  let checks=0;
+  function check(pc,n,status,next) {
+    const key=hex(pc)+' budget '+n;
+    const expected=a(pc,0,n,prior);
+    const reason=n?status:0;
+    assert.equal(expected.reason,reason,key);
+    assert.equal(expected.stop,reason,key);
+    assert.equal(expected.last,n && (reason===0 || reason===3)?pc:prior,key);
+    // CALL/JMP through two imports bound at initialization.
+    if(n && (pc===0x401000 || pc===0x974c62))
+      assert.ok(expected.pc>=0xc00000 && expected.pc<0xc00e30 && !(expected.pc&15),key);
+    else assert.equal(expected.pc>>>0,n?(next??pc):pc,key);
+    assert.deepEqual(b(pc,0,n,prior),expected,key);
+  }
+  check(0x20000,1,1);
+  assert.equal(w.route_count(),0,'route must default off');
+  w.route_select(1);
+  for(const [pc,status,next] of routeCases()) for(const n of [0,1]) {
+    check(pc,n,status,next);
+    assert.equal(w.route_count(),++checks,'expected a count for every enabled run');
+  }
+  w.route_select(0);
+  check(0x401001,1,3);
+  assert.equal(w.route_count(),checks,'disabled route changed counter');
+  w.route_select(1);
+  return checks;
 }
 
 export function guestDiff(a,b) {
@@ -121,7 +185,10 @@ export function guestDiff(a,b) {
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const args=process.argv.slice(2);
-  assert.ok(args.length===1 || args.length===2,'expected [baseline] candidate');
+  const route=args.includes('--route');
+  if(route) args.splice(args.indexOf('--route'),1);
+  assert.ok((args.length===1 || args.length===2) && !args.some(x=>x.startsWith('--')),
+            'expected [--route] [baseline] candidate');
   const input=JSON.parse(readFileSync(0,'utf8'));
   const groups=plan(input.added,edges(input));
   const base=await load(args.length===2?args[0]:defaults);
@@ -135,7 +202,12 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     process.exitCode=1;
   } else {
     const a=instance(base.w),b=instance(trial.w);
+    if(route) summary.routeChecks=routeChecks(trial.w,a,b);
     summary.results=Object.entries(groups).map(([n,pcs])=>compare(pcs,Number(n),a,b));
+    if(route) {
+      summary.routeCount=trial.w.route_count();
+      assert.equal(summary.routeCount,summary.results.reduce((n,r)=>n+r.checks,summary.routeChecks));
+    }
     const guest=w=>Buffer.from(w.memory.buffer,w.guest(),w.capacity());
     summary.finalGuestFirstDiffPerPage=guestDiff(guest(base.w),guest(trial.w));
     if(summary.results.some(r=>r.mismatches.length || !r.complete) ||

@@ -3,7 +3,7 @@ import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-import {plan,compare,guestDiff} from '../../tools/perf/driver_entries.mjs';
+import {plan,compare,guestDiff,routeChecks,routeCases} from '../../tools/perf/driver_entries.mjs';
 
 test('every successor must be safe even on a branch not taken by a seed',()=>{
   const copy=0x72f872;
@@ -45,11 +45,48 @@ test('report the first mismatch in every differing guest page',()=>{
 test('reject changed stack provenance or REP boundaries before loading Wasm',()=>{
   const path=fileURLToPath(new URL('../../tools/perf/driver_entries.mjs',import.meta.url));
   const pins=JSON.parse(readFileSync(new URL('../../tools/perf/dispatch_builds.json',import.meta.url)));
-  for(const [baseline,pattern] of [['unverified',/stack-single arena inventory/],
-                                   [pins['stack-single'],/changed arena inventory/]]) {
+  for(const [baseline,pattern,args=[]] of [['unverified',/stack-single arena inventory/],
+                                          [pins['stack-single'],/changed arena inventory/],
+                                          [pins['stack-single'],/changed arena inventory/,['--route']],
+                                          [pins['stack-single'],/expected \[--route\]/,['--route','--route']]]) {
     const input=JSON.stringify({baseline,added:[0x72f872],excluded:[],existing:[]});
-    const result=spawnSync(process.execPath,[path,'missing-build'],{input,encoding:'utf8'});
+    const result=spawnSync(process.execPath,[path,...args,'missing-build'],{input,encoding:'utf8'});
     assert.equal(result.status,1);
     assert.match(result.stderr,pattern);
   }
+});
+
+test('route boundaries exercise both budgets, preserve last and count only selected runs',()=>{
+  const rows=routeCases();
+  const cases=new Map(rows.map(([pc,status,next])=>[pc,{status,next}]));
+  assert.equal(cases.size,rows.length);
+  for(const [pc,status] of [[0x20000,1],[0xc00e20,2],[0xc00e30,4],[0xce0000,2],
+      [0xcefff0,2],[0xcf0000,4],[0x974dff,3],[0x974e00,3],[0x974e1b,0]])
+    assert.equal(cases.get(pc).status,status);
+  function fixture(bug) {
+    let enabled=false,count=0;
+    const w={dynamic_base:()=>0xce0000,route_select:on=>enabled=!!on,route_count:()=>count};
+    function a(pc,k,n,prior) {
+      assert.ok(n===0 || n===1);
+      assert.equal(k,0);
+      const {status,next}=cases.get(pc);
+      const reason=n*status;
+      return {pc:n && !status?(next??0xc00000):pc,last:n && [0,3].includes(reason)?pc:prior,
+        reason,stop:reason};
+    }
+    const b=(pc,k,n,prior)=>{
+      if(enabled && !(bug==='skip' && !n)) count++;
+      const result=a(pc,k,n,prior);
+      if(enabled && pc===0x20000 && n && bug==='last') result.last=pc;
+      if(enabled && pc===0xcefff0 && !n && bug==='stale') result.stop=2;
+      return result;
+    };
+    const checks=routeChecks(w,a,b);
+    assert.equal(enabled,true);
+    assert.equal(checks,2*rows.length);
+  }
+  fixture();
+  assert.throws(()=>fixture('skip'),/every enabled run/);
+  assert.throws(()=>fixture('last'),/0x20000 budget 1/);
+  assert.throws(()=>fixture('stale'),/0xcefff0 budget 0/);
 });
