@@ -77,3 +77,18 @@ class PathBurst(unittest.TestCase):
         self.assertEqual(trace['busiest']['frame'], 4818)
         self.assertEqual(trace['busiest']['locks'], 239644)
         self.assertEqual(trace['busiest']['frame'], trace['slowest']['frame'])
+
+    def test_background_searches_spread_across_frames(self):
+        from tools.perf import path_trace
+        runs = [json.loads((REPORT/f'path-trace-{mode}-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+                for mode in ('0', '1')]
+        comparison = path_trace.compare(*runs)
+        self.assertTrue(comparison['comparable'])
+        self.assertLess(comparison['maxXY'], 0.26)
+        self.assertAlmostEqual(comparison['delta']['longestMs'], -119.901)
+        data = runs[1]
+        events = [row for window in data['reload']['soak'] for row in window['pathRows']]
+        self.assertEqual(events, [[frame, 0, 1] for frame in range(5215, 5294)])
+        self.assertEqual(data['pathTrial']['slowest']['frame'], 5215)
+        self.assertEqual(data['pathTrial']['slowest']['ms'], 130.5)
+        self.assertEqual(data['pathTrial']['mostLocks']['locks'], 74747)
