@@ -76,3 +76,22 @@ class Frontier(unittest.TestCase):
         self.assertEqual(checks['spike']['two']['totalCovered'],214)
         self.assertEqual(checks['spike']['two']['missing'],[])
         self.assertEqual(checks['traps']['checks'],128)
+
+    def test_checked_walk_origin_and_skipped_nodes(self):
+        from tools import accept_exterior as exterior
+        path=REPORT/f'frontier-walk-distance-120s-1920x1080-{frontier_walk.WASM[:12]}-local.json'
+        data=json.loads(path.read_bytes())
+        result=frontier_walk.analyze(data)
+        game=data['reload']
+        exterior.check_audio(game,restart=True)
+        exterior.check_batches(game['soak'])
+        exterior.frame_io_summary(game['soak'])
+        self.assertEqual([w['active'] for w in result['walk']],[0,0,0,1])
+        peak=result['walk'][-1]['peak']
+        self.assertEqual(peak,dict(frame=5065,ms=266.101,parent=24634,cost=24634,distance=24634,
+                          initial=1565,expand=23069,root=24634,checked=24634,repeat=2,
+                          groups=5088,skipped=256190))
+        window=result['locks']['windows'][-1]
+        self.assertEqual(window['slowest'],window['busiest'])
+        self.assertEqual(peak['frame'],window['busiest']['frame'])
+        self.assertEqual(window['busiest']['counts'][1],70381)
