@@ -20,10 +20,15 @@ export function voiceMix({volume,pan,spatial:s}) {
 function decode(context,{bits,channels,rate,pcm}) {
   const samples=bits===16?new Int16Array(pcm.buffer,pcm.byteOffset,pcm.byteLength/2):pcm;
   const clip=context.createBuffer(channels,samples.length/channels,rate);
+  // Keep signed and unsigned PCM reads in separate loops. A single
+  // play can convert several hundred thousand samples on the UI thread.
   for (let c=0;c<channels;c++) {
     const data=clip.getChannelData(c);
-    for (let i=0,k=c;i<data.length;i++,k+=channels)
-      data[i]=bits===16?samples[k]/32768:(samples[k]-128)/128;
+    if (bits===16) {
+      for (let i=0,k=c;i<data.length;i++,k+=channels) data[i]=samples[k]/32768;
+    } else {
+      for (let i=0,k=c;i<data.length;i++,k+=channels) data[i]=(samples[k]-128)/128;
+    }
   }
   return clip;
 }

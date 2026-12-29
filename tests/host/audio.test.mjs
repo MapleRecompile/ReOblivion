@@ -34,6 +34,23 @@ function context() {
     createStereoPanner:()=>({...link,pan:param()})};
 }
 
+test('mono and stereo PCM16 use only the requested byte range and preserve signed extrema',()=>{
+  const ctx=context(),sink=audioOutput(ctx);
+  const samples=Int16Array.of(9,-32768,32767,-1,0,1,-16384,7);
+  const pcm=new Uint8Array(samples.buffer,2,12);
+  for (const channels of [1,2]) {
+    sink.receive({type:'play',id:channels,pcm,bits:16,channels,
+      offset:1,volume:0,pan:0,frequency:44100,rate:44100,loop:false});
+    const {buffer,offset}=ctx.sources.at(-1);
+    assert.equal(offset,1/44100);
+    for (let c=0;c<channels;c++) {
+      const expected=Array.from(samples.slice(1,-1)).filter((_,i)=>i%channels===c);
+      assert.deepEqual([...buffer.getChannelData(c)],expected.map(x=>x/32768));
+    }
+  }
+  sink.close();
+});
+
 test('one source survives frame stalls and control changes, seeks reuse PCM, stale ends cannot remove replacements',()=>{
   const ctx=context(),sink=audioOutput(ctx);
   const event={type:'play',id:1,pcm:new Uint8Array([128,0,255,1]),bits:8,channels:2,
