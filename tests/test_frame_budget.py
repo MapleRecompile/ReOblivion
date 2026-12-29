@@ -29,3 +29,27 @@ class FrameBudget(unittest.TestCase):
         s[-1]['timing']['overMs']['50']=3
         with self.assertRaisesRegex(ValueError,'missing slow frame'):
             budget(s)
+
+    def test_page_receipts_ignore_zero_frames_and_keep_earliest_peak(self):
+        rows=samples()
+        rows[1]['demand']=dict(received=0,rows=[[1,60000,5000,5000,0,0,0,0],
+                                                [3,105000,0,5000,0,0,0,0]])
+        self.assertEqual(budget(rows)['pageReceipts'],dict(
+            bytesByKind=dict(sound=0,voices=0,music=0,other=0),activeFrames=0,
+            activeP95Bytes=0,maxBytes=0,firstMaxFrame=None))
+        rows[1]['demand']=dict(received=64,rows=[[1,60000,5000,5000,6,26,0,0],
+                                                 [3,105000,0,5000,0,0,12,20]])
+        self.assertEqual(budget(rows)['pageReceipts'],dict(
+            bytesByKind=dict(sound=6,voices=26,music=12,other=20),activeFrames=2,
+            activeP95Bytes=32,maxBytes=32,firstMaxFrame=1))
+
+    def test_p95_is_ranked_only_across_intervals_with_receipts(self):
+        rows=samples()
+        row=rows[1]
+        row.update(frame=21,elapsedMs=198)
+        row['timing'].update(intervals=21,ms=198)
+        demand=row['demand']
+        demand['rows'][1][0]=21
+        demand['rows'][1:1]=[[i,1000,0,0,i,0,0,0] for i in range(2,21)]
+        demand['received']+=sum(range(2,21))
+        self.assertEqual(budget(rows)['pageReceipts']['activeP95Bytes'],20)

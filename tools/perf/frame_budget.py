@@ -7,6 +7,26 @@ from tools.accept_exterior import frame_io_summary, soak_summary
 from tools.analyze.pe import require
 
 
+def page_mix(rows):
+    """Call after frame_io_summary. Sparse rows include every cache fill, even in short frames."""
+    totals=dict.fromkeys(('sound','voices','music','other'),0)
+    active=[]
+    for sample in rows[1:]:
+        for frame,_,_,_,*sizes in sample['demand']['rows']:
+            received=sum(sizes)
+            if not received:
+                continue
+            active.append((received,frame))
+            for kind,size in zip(totals,sizes):
+                totals[kind]+=size
+    # Worker receipt can lag delivery. This distribution is per active
+    # Present interval and cannot establish a wire-rate or request peak.
+    peak,first=max(active,key=lambda item:item[0],default=(0,None))
+    p95=sorted(active)[(95*len(active)-1)//100][0] if active else 0
+    return dict(bytesByKind=totals,activeFrames=len(active),activeP95Bytes=p95,
+                maxBytes=peak,firstMaxFrame=first)
+
+
 def budget(rows):
     """Hold all other work constant. This is arithmetic, not a projected Worker speedup."""
     require(len(rows)>=2 and all(
@@ -31,7 +51,7 @@ def budget(rows):
                 yieldMs=s['yieldMs']/n,residualMs=rest,remainingGapMs=max(0,rest-1000/60),
                 over50=s['overMs']['50'],residualOver50=sum(t>50000 for t in slow),
                 over100=io.get('longFrames',0),residualOver100=sum(t>100000 for t in slow),
-                received=sum(r['demand']['received'] for r in rows[1:]))
+                received=sum(r['demand']['received'] for r in rows[1:]),pageReceipts=page_mix(rows))
 
 
 if __name__=='__main__':
