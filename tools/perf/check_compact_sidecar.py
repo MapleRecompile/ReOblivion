@@ -56,7 +56,23 @@ assert.equal(ctx.rt.drawSnapshot().sampler.get(2*64+8),34);
 """
 
 
-def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,reuse=None,states=False):
+INLINE_PROBE="""import assert from 'node:assert/strict';
+import {fixture} from './tools/perf/scalar_batch.mjs';
+const setup=await fixture(process.env.REOBLIVION_SCALAR_BATCH,process.env.REOBLIVION_SCALAR_BUILD);
+const {rt,prepare,put}=await setup(true);
+const src=0x12003,dst=src+128;
+put(src+16,0x7fc01234);
+prepare([['D3DXMatrixTranspose',dst,src]]);
+const progress={};
+rt.pollBatch(1,65536,progress);
+assert.equal(rt.inlineMathCount(),1);
+assert.equal(rt.mathCount(),1);
+assert.equal(rt.view.getUint32(dst+4,true),0x7fc01234);
+"""
+
+
+def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,reuse=None,states=False,inline=False):
+    states=states or inline
     scan=scan or states
     expected=engine_hash(virtual,lookup,setters,scan)
     address = '127.0.0.1'
@@ -67,7 +83,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     existing = set(build.glob('.compact-play-*'))
     start = monotonic()
     cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact',
-           '--states' if states else '--scan' if scan else '--sidecar', '--port', str(port)]
+           '--inline-math' if inline else '--states' if states else '--scan' if scan else '--sidecar', '--port', str(port)]
     if virtual:
         cmd.append('--virtual')
     if setters:
@@ -120,6 +136,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
             require(('mathCount:()=>mathCalls' in bundle['runtime'])==math,'wrong D3DX math policy')
             require(('scanBatch(true);' in bundle['runtime'])==scan,'wrong reference scan policy')
             require(('stateBatch(true);' in bundle['runtime'])==states,'wrong state policy')
+            require(('inlineMathBatch(true);' in bundle['runtime'])==inline,'wrong inline math policy')
             require(get('/web/play-poll.mjs') == (ROOT / 'web/play-poll.mjs').read_bytes(), 'poll code changed')
             get('/game.wasm')
             with TemporaryDirectory() as tmp:
@@ -138,6 +155,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                     subprocess.run(['node','--input-type=module','-e',SCAN_PROBE],env=env,cwd=ROOT,check=True)
                 if states:
                     subprocess.run(['node','--input-type=module','-e',STATE_PROBE],env=env,cwd=ROOT,check=True)
+                if inline:
+                    subprocess.run(['node','--input-type=module','-e',INLINE_PROBE],env=env,cwd=ROOT,check=True)
                 tests=['tests/perf/scalar_batch.mjs','tests/perf/scalar_sidecar.mjs']
                 if constants or math:
                     tests.append('tests/perf/constant_batch.mjs')
@@ -151,7 +170,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     require(not session.exists(), 'private session survived shutdown')
     with socket.socket() as sock:
         require(sock.connect_ex((address, port)) != 0, 'server remained open')
-    _,helper=helper_for(constants=constants,math=math,scan=scan,states=states)
+    _,helper=helper_for(constants=constants,math=math,scan=scan,states=states,inline=inline)
     return dict(engine=expected, sidecar=helper, scripts=3, cleaned=True, seconds=round(monotonic() - start, 3))
 
 
@@ -163,4 +182,4 @@ if __name__ == '__main__':
     parser.add_argument('--build',type=Path)
     args=parser.parse_args()
     print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
-                           continuous=args.continuous,constants=args.constants,math=args.math,reuse=args.build)))
+                           inline=args.inline_math,continuous=args.continuous,constants=args.constants,math=args.math,reuse=args.build)))
