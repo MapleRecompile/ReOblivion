@@ -93,7 +93,6 @@ diff --git a/web/host/d3d_draw.mjs b/web/host/d3d_draw.mjs
    }
    // D3DTA_TEXTURE as COLORARG1 with a null texture stops the cascade.
 diff --git a/web/host/d3d_state.mjs b/web/host/d3d_state.mjs
-index 8c86e31b..2da5c19e 100644
 --- a/web/host/d3d_state.mjs
 +++ b/web/host/d3d_state.mjs
 @@ -1,2 +1,4 @@
@@ -105,9 +104,9 @@ index 8c86e31b..2da5c19e 100644
    for (const [key,value] of state.render) renderWords[key]=value;
    state.renderWords=renderWords;
 +  const {drawState,record}=drawStateReader(state);
-   // Cache only decoded D3D state. Each submission still resolves the live
-   // texture and takes its own copy of these fields.
-@@ -123,5 +126,8 @@ export function deviceState(com,width,height) {
+   // D3DSAMP keys 1..13 are contiguous on all 16 pixel samplers. Keep
+   // a compact row for decoding and the original 64-stride map for
+@@ -127,5 +130,8 @@ export function deviceState(com,width,height) {
      if (map.get(key)!==value) {
        map.set(key,value);
 -      if (map===state.render) renderWords[key]=value;
@@ -115,9 +114,9 @@ index 8c86e31b..2da5c19e 100644
 +        renderWords[key]=value;
 +        record.depth=null;
 +      }
-       else if (map===state.sampler) drawSamplers[key>>>6].valid=false;
        changes++;
-@@ -207,5 +213,5 @@ export function deviceState(com,width,height) {
+     }
+@@ -221,5 +227,5 @@ export function deviceState(com,width,height) {
    // Only the synchronous draw decoder reads these live tables. Nothing in
    // the submitted packet may retain them across another guest call.
 -  return {call,resetViewport,clearCoverage,drawScissor,lighting,drawState:()=>state,drawSampler,
