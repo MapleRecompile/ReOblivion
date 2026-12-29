@@ -71,3 +71,17 @@ class ReferenceSoak(unittest.TestCase):
         self.assertIn(b'pairs:rt.scanCount()',code)
         self.assertNotIn(b'trial.enabled()',code)
         subprocess.run(['node','--input-type=module','--check'],input=code,check=True)
+
+    def test_timing_cli_does_not_require_pair_statistics(self):
+        import json
+        from unittest.mock import patch
+        with TemporaryDirectory() as folder:
+            path=Path(folder)/'out.json'
+            argv=['probe','--from-wasm','gate','--build','dir','--chrome','chrome',
+                  '--sha256','hash','--output',str(path),'--timing']
+            result=dict(summary=dict(intervals=100))
+            with patch('sys.argv',argv),patch.dict('os.environ',REOBLIVION_IMAGE='image'), \
+                    patch.object(trial,'run',return_value=result),patch('builtins.print') as emit:
+                trial.main()
+            emit.assert_called_once_with(result['summary'])
+            self.assertEqual(json.loads(path.read_bytes()),result)

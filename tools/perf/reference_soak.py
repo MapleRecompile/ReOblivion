@@ -106,7 +106,8 @@ def run(image,chrome,key,build,digest,*,timing=False):
     return data
 
 
-if __name__=='__main__':
+def main():
+
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--from-wasm',required=True)
     cli.add_argument('--build',type=Path,required=True)
@@ -119,4 +120,8 @@ if __name__=='__main__':
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,timing=args.timing)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
-    print(data['summary']['scan'])
+    print(data['summary'] if args.timing else data['summary']['scan'])
+
+
+if __name__=='__main__':
+    main()
