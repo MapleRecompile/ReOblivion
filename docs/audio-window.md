@@ -96,3 +96,26 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 | 3 | ReadFile | 0x96f542 | 1 | 0.0 | 0.0 |
 
 3,388 个提交间隔平均 28.22 FPS，最差分段 10 秒为 26.9 FPS。26 个间隔超过 50 ms。唯一超过 100 ms 的第 2,929 帧耗时 341.6 ms，无异步等待、无资源页到达，主动让出 0.4 ms。上次独立版的两次长等待没有复现，无法追溯归因。合计 944 次唤醒、364.8 ms，另有主动让出 832.8 ms。全部扣除后仍约 35.08 ms/帧。两轮静音音乐欠载均为零。
+
+## 试玩器压缩引擎与音效页联测
+
+按[本机试玩](../README.md#本机交互试玩)准备依赖，指定本地原版镜像。下列验收命令自动开启临时端口，结束后释放端口和专用构建。已有完整冷入口构建时可追加 `--build build/fps-cold-spike/candidate`。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.check_compact_sidecar --check-stream --lock-cache --merge-passes --async-music --music-resume --cold-spike --background-pathing --lean-engine --short-distance
+node --test tests/perf/http_stream.test.mjs tests/host/engine_worker.test.mjs tests/host/play_page_cache.test.mjs
+```
+
+[实测记录](../reports/tes4-1.0.228-cb6aa2fb/balanced-audio-http-76eefdad55d6-local.json)使用压缩精简版和 2 MiB/s 的 `balanced-audio`。两次冷启动均将 119,390,936 B 的 Wasm 按块加载。每次验收先冷启动，再用同一份块缓存和页缓存重启读取会话。原版音效归档从偏移 1 读 128 KiB，恰好跨三页。读取与引擎初始化同时发起，二者共用请求队列。测试随后比较内存命中和会话重启后的完整返回字节。
+
+| 项目 | 冷缓存 | 缓存重用 |
+| --- | ---: | ---: |
+| 引擎压缩数据 B | 16,221,481 | 0 |
+| 版本和目录 B | 18,458 | 18,458 |
+| 引擎 Range 次数 / 最大 B | 175 / 131,072 | 0 / 0 |
+| 音效页次数 / 总 B | 3 / 196,608 | 0 / 0 |
+| 合计请求 B | 16,436,547 | 18,458 |
+| 100 ms / 1 秒滑动峰值 B | 262,144 / 2,085,380 | 18,458 / 18,458 |
+
+[验收工具](../tools/perf/http_stream.mjs)通过真实回环 HTTP 服务器读取数据，在 Node 使用试玩器的双端消息处理、压缩块校验和 WebAssembly 实例化。缓存使用内存夹具模拟跨会话持久化，解压使用 Node Zstd，没有运行游戏主循环。峰值按请求发起时间统计，只计压缩引擎、目录和这三页音效。未包含网页、脚本、解码器、HTTP 头或进入存档所需的其他资源。未连接 R2 或 VPS。
