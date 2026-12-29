@@ -227,3 +227,17 @@ class ReferenceTail(unittest.TestCase):
         data['lockModes']=data['queryModes']
         with self.assertRaisesRegex(ValueError,'wrong query'):
             tail.report(data)
+
+    def test_priority_route_is_measured_with_both_lock_caches_enabled(self):
+        data=recorded('zone-priority-pair-1920x1080-e1b9d7cee43f')
+        result=tail.report(data)
+        self.assertEqual(result['toggle'],'priority')
+        for key,arms in result['orders'].items():
+            self.assertEqual(arms['A']['workload']['probeHits']['p95'],0)
+            self.assertGreater(arms['B']['workload']['probeHits']['median'],0)
+            for side in 'AB':
+                self.assertGreater(arms[side]['workload']['lockHits']['median'],0)
+                self.assertEqual(arms[side]['p99Ms'],data['summary']['orders'][key][side]['p99Ms'])
+        for field in ('lockModes','mergeModes','asyncMusicStart'):
+            with self.assertRaisesRegex(ValueError,'wrong locked player'):
+                tail.report({**data,field:False})
