@@ -32,7 +32,7 @@ def arm(rows, raw):
             row['majority']='wait' if row['waitUs']>row['yieldUs'] else 'yield'
     stats={}
     for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits','planeHits','routeHits',
-                  'programPasses','clears','submits','uploads','chainHits'):
+                  'programPasses','clears','submits','uploads','chainHits','lockHits'):
         values=[r[field] for r in rows if field in r]
         if values:
             limit=rank(values,95)
@@ -114,6 +114,8 @@ def paired(samples, orders):
                 event['planeHits']=after['planes'][i]
             if 'routes' in after:
                 event['routeHits']=after['routes'][i]
+            if 'locks' in after:
+                event['lockHits']=after['locks'][i]
             if 'chains' in after:
                 event['chainHits']=after['chains'][i]
             if 'passCounts' in after:
@@ -139,7 +141,15 @@ def report(data):
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
     toggle='math'
-    if 'chainModes' in data:
+    if 'lockModes' in data:
+        from tools.perf import lock_soak
+        require(data['lockModes']=={'A':'off','B':'on'} and data.get('mergeModes')=='on' and
+                not any(k in data for k in ('threadModes','planeModes','routeModes','chainModes')) and
+                all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes')),
+                'wrong lock modes')
+        toggle='locks'
+        orders=lock_soak.verify(samples)['orders']
+    elif 'chainModes' in data:
         from tools.perf import plane_soak
         require(data['chainModes']=={'A':'off','B':'on'} and data.get('mergeModes')=='on' and
                 not any(k in data for k in ('threadModes','planeModes','routeModes')) and

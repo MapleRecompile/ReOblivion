@@ -173,3 +173,16 @@ class ReferenceTail(unittest.TestCase):
         data['mergeModes']={'A':'off','B':'on'}
         with self.assertRaisesRegex(ValueError,'wrong chain'):
             tail.report(data)
+
+    def test_lock_counts_require_merged_inline_player(self):
+        data=recorded('lock-cache-pair-1920x1080-ec00c32b8cf3')
+        out=tail.report(data)
+        self.assertEqual(out['toggle'],'locks')
+        for pattern,arms in out['orders'].items():
+            self.assertEqual(arms['A']['workload']['lockHits']['p95'],0)
+            self.assertGreater(arms['B']['workload']['lockHits']['median'],0)
+            for arm in 'AB':
+                self.assertEqual(arms[arm]['p99Ms'],data['summary']['orders'][pattern][arm]['p99Ms'])
+        data['mergeModes']={'A':'off','B':'on'}
+        with self.assertRaisesRegex(ValueError,'wrong lock'):
+            tail.report(data)
