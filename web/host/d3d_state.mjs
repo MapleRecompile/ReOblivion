@@ -69,7 +69,7 @@ export function deviceState(com,width,height) {
   let viewport=[0,0,width,height,0,one],scissor=[0,0,width,height];
   // GetViewport returns the original DWORDs. Draw packets need numeric
   // depth bounds, already decoded when the guest last set the viewport.
-  let drawBounds=[0,0,width,height,0,1];
+  let minDepth=0,maxDepth=1;
   function light(index,ptr,enable,frame) {
     const current=state.lights.get(index);
     if (ptr!==undefined) {
@@ -117,7 +117,8 @@ export function deviceState(com,width,height) {
     const min=com.view.getFloat32(p+16,true),max=com.view.getFloat32(p+20,true);
     if (w===0 || h===0 || x+w>width || y+h>height || !(0<=min && min<=max && max<=1)) return invalid;
     viewport=data;
-    drawBounds=[x,y,w,h,min,max];
+    minDepth=min;
+    maxDepth=max;
     return 0;
   }
   let changes=0,writes=0,debugMonitor=false,debugTokens=0;
@@ -191,7 +192,8 @@ export function deviceState(com,width,height) {
     width=w;
     height=h;
     viewport=[0,0,w,h,0,one];
-    drawBounds=[0,0,w,h,0,1];
+    minDepth=0;
+    maxDepth=1;
     scissor=[0,0,w,h];
   }
   // Keep the original signed RECT for readback. WebGPU consumes an unsigned
@@ -223,7 +225,7 @@ export function deviceState(com,width,height) {
   // Only the synchronous draw decoder reads these live tables. Nothing in
   // the submitted packet may retain them across another guest call.
   return {call,resetViewport,clearCoverage,drawScissor,lighting,drawState:()=>state,drawSampler,
-    drawViewport:()=>drawBounds.slice(),
+    drawViewport:()=>[viewport[0],viewport[1],viewport[2],viewport[3],minDepth,maxDepth],
     stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
     transform:k=>(transforms.get(k)??identity).slice(),snapshot:()=>({
     ...lighting(),render:new Map(state.render),stage:new Map(state.stage),sampler:new Map(state.sampler)

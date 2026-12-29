@@ -121,5 +121,5 @@ diff --git a/web/host/d3d_state.mjs b/web/host/d3d_state.mjs
    // the submitted packet may retain them across another guest call.
 -  return {call,resetViewport,clearCoverage,drawScissor,lighting,drawState:()=>state,drawSampler,
 +  return {call,resetViewport,clearCoverage,drawScissor,lighting,drawState,drawSampler,
-     drawViewport:()=>drawBounds.slice(),
+     drawViewport:()=>[viewport[0],viewport[1],viewport[2],viewport[3],minDepth,maxDepth],
      stats:()=>({writes,changes,debugTokens,debugMonitor,transforms:[...transforms.keys()],viewport:viewport.slice()}),
