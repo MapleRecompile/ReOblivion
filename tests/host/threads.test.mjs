@@ -4,7 +4,7 @@ import {threadHandles} from '../../web/host/threads.mjs';
 import {semaphores} from '../../web/host/semaphore.mjs';
 
 const entry=0x475d30,out=0x10000,forever=0xffffffff;
-function fixture() {
+function fixture(threadSlots=2) {
   const guest=new Uint8Array(0x20000),view=new DataView(guest.buffer);
   const get=()=>view.getUint32(out,true);
   let now=0;
@@ -13,7 +13,7 @@ function fixture() {
   const locals={teb:id=>slots.get(id),attach:(id,slot)=>slots.set(id,slot),detach:id=>slots.delete(id)};
   const w={thread_entry:pc=>pc===entry,thread_prepare:slot=>slot,thread_retire:()=>1};
   const sync=semaphores(guest,time);
-  const h=threadHandles(w,guest,{threadSlots:2,stackReserve:1<<20},locals,time,sync);
+  const h=threadHandles(w,guest,{threadSlots,stackReserve:1<<20},locals,time,sync);
   const call=(name,...args)=>h.call(name,args,1);
   const create=(flags=0)=>call('CreateThread',0,0,entry,0,flags,out);
   return {h,call,create,get,advance,sync,slots};
@@ -92,4 +92,30 @@ test('polling sleeping and thread waits never probes the semaphore table',()=>{
   assert.equal(h.ready(handle),false);
   assert.equal(h.ready(semaphore),false);
   assert.deepEqual(probes,[semaphore]);
+});
+
+test('active scan order follows live IDs after middle-slot retirement and reuse',()=>{
+  const {h,create,call}=fixture(4);
+  const check=ids=>{
+    assert.deepEqual(h.active.map(t=>t.id),ids);
+    assert.deepEqual([...h.tasks.values()],h.active);
+    for(const t of h.active) assert.equal(h.tasks.get(t.id),t);
+  };
+  check([1]);
+  create();
+  const middle=create(4).eax;
+  create();
+  check([1,2,3,4]);
+  assert.equal(create().error,8);
+  assert.equal(call('ResumeThread',middle).eax,1);
+  const task=h.tasks.get(3);
+  assert.throws(()=>h.retire({...task},1),/invalid thread exit/);
+  check([1,2,3,4]);
+  h.retire(task,1);
+  check([1,2,4]);
+  create();
+  check([1,2,4,5]);
+  assert.equal(h.active.at(-1).slot,task.slot);
+  assert.throws(()=>h.retire(task,1),/invalid thread exit/);
+  check([1,2,4,5]);
 });

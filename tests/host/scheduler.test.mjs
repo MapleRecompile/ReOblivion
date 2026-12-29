@@ -30,7 +30,7 @@ function fixture() {
   const q=scheduler(w,guest,locals,threads,critical,time);
   const run=id=>{assert.equal(q.before(),undefined);assert.equal(q.current().id,id);};
   const call=(name,...args)=>{
-    const result=threads.call(name,args,q.current().id);
+    const result=(name==='ReleaseSemaphore'?sem:threads).call(name,args,q.current().id);
     const symbol='kernel32.dll!'+name;
     return q.after(result.pending?{...result,reason:result.pending,symbol}:{...result,handled:true,symbol});
   };
@@ -212,4 +212,36 @@ test('a rejected IO winner is reported without consuming its thread error',async
   await idle.ready;
   assert.deepEqual(idle.wake,{thread:2,symbol:'a',reason:'io',site:1});
   assert.throws(q.before,/broken read/);
+});
+
+test('semaphore scans observe releases without consuming a signal before retry',()=>{
+  const {q,run,start,call,sem,advance}=fixture();
+  const h=sem.call('CreateSemaphoreA',[0,0,2,0],1).eax;
+  start();
+  run(2);
+  assert.equal(call('WaitForSingleObject',h,10).blocked,'wait');
+  run(1);
+  for(let i=0;i<4;i++) {
+    q.chargeBatch(32,1,2,3);
+    run(1);
+  }
+  advance(9);
+  assert.equal(call('ReleaseSemaphore',h,1,0).eax,1);
+  run(2);
+  assert.equal(sem.ready(h),true);
+  // A timeout on the retry wins, preserving the signal for the next wait.
+  advance(1);
+  assert.equal(call('WaitForSingleObject',h,10).eax,258);
+  assert.equal(call('WaitForSingleObject',h,0).eax,0);
+  assert.equal(sem.ready(h),false);
+  assert.equal(call('WaitForSingleObject',h,0xffffffff).blocked,'wait');
+  run(1);
+  assert.equal(call('ReleaseSemaphore',h,2,0).eax,1);
+  run(2);
+  assert.equal(call('WaitForSingleObject',h,0xffffffff).eax,0);
+  const signal=sem.watch(h);
+  assert.equal(signal(),true);
+  assert.equal(call('CloseHandle',h).eax,1);
+  assert.equal(signal(),false);
+  assert.equal(sem.watch(h),undefined);
 });

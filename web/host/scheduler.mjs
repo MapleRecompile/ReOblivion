@@ -5,7 +5,7 @@ import {callbackStack} from './callbacks.mjs';
 const yieldAfter=new Set(['kernel32.dll!Sleep','kernel32.dll!CreateThread',
   'kernel32.dll!ResumeThread','kernel32.dll!ReleaseSemaphore']);
 export function scheduler(w,guest,locals,threads,critical,time) {
-  const {main,tasks}=threads;
+  const {main,tasks,active}=threads;
   const regs=new Uint32Array(w.memory.buffer,w.regs(),9);
   const view=new DataView(guest.buffer,guest.byteOffset,guest.length);
   const get=p=>view.getUint32(p,true);
@@ -29,7 +29,7 @@ export function scheduler(w,guest,locals,threads,critical,time) {
     if (!r) return true;
     if (r.reason==='io') return r.settled;
     if (r.owner) return critical.available(r.address,t.id);
-    return now>=r.deadline || threads.ready(r.handle);
+    return now>=r.deadline || (r.signal?r.signal():threads.ready(r.handle));
   }
   function wakeSource({thread,symbol,site,reason}) {
     return {thread,symbol,site,reason};
@@ -75,7 +75,8 @@ export function scheduler(w,guest,locals,threads,critical,time) {
         (tasks.size===1 || turns<Math.max(4,32+2*current.priority))) return;
     // Only finite waits need a time sample. Use the same instant for all deadlines in this scan.
     let now,next;
-    for (const t of tasks.values()) {
+    for (let i=0;i<active.length;i++) {
+      const t=active[i];
       if (!t.suspended && t.wait?.deadline<Infinity) now??=time.microseconds();
       if (!runnable(t,now)) continue;
       if (t.id>current.id) { next=t; break; }
@@ -118,7 +119,7 @@ export function scheduler(w,guest,locals,threads,critical,time) {
       return {...r,reason:'thread-exit',eax:code,handled:true};
     }
     if (r.reason==='io' || r.reason==='wait') {
-      const wait=t.wait={...r};
+      const wait=t.wait={...r,signal:r.reason==='wait' && !r.owner && threads.watch(r.handle)};
       if (r.reason==='io') {
         wait.ready=r.ready.then(()=>{wait.settled=true;return wakeSource(wait);},error=>{
           wait.failed=wait.settled=true;

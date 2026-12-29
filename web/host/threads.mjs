@@ -14,6 +14,9 @@ export function threadHandles(w,guest,layout,locals,time,semaphores) {
   const put=(p,v)=>view.setUint32(p,v,true);
   const main={kind:'thread',id:1,slot:0,suspended:0,priority:0};
   const tasks=new Map([[1,main]]),handles=new Map(),timeouts=new Map();
+  // Dense iteration order for scheduler scans. Keep logical task order
+  // independent of stack slot reuse, just like the id map.
+  const active=[main];
   const slots=new Set([0]);
   let next=first,id=1;
   function output(p,frame) {
@@ -36,6 +39,7 @@ export function threadHandles(w,guest,layout,locals,time,semaphores) {
     const task={kind:'thread',id,slot,start,arg,suspended:flags&4?1:0,priority:0};
     slots.add(slot);
     tasks.set(id,task);
+    active.push(task);
     handles.set(handle,task);
     if (out) put(out,id);
     return {eax:handle};
@@ -99,10 +103,12 @@ export function threadHandles(w,guest,layout,locals,time,semaphores) {
     throw Error('unexpected thread service');
   }
   function retire(task,code) {
-    if (task===main || task.done || !w.thread_retire(task.slot)) throw Error('invalid thread exit');
+    if (task===main || task.done || tasks.get(task.id)!==task || !w.thread_retire(task.slot))
+      throw Error('invalid thread exit');
     locals.detach(task.id);
     slots.delete(task.slot);
     tasks.delete(task.id);
+    active.splice(active.indexOf(task),1);
     timeouts.delete(task.id);
     task.done=true;
     task.code=code>>>0;
@@ -115,5 +121,9 @@ export function threadHandles(w,guest,layout,locals,time,semaphores) {
     if (handle>=first && handle<limit) return !!handles.get(handle)?.done;
     return semaphores.ready(handle);
   }
-  return {call,words:name=>signatures.get(name),tasks,main,retire,ready,count:()=>handles.size};
+  function watch(handle) {
+    if (handle && handle!==0xfffffffe && (handle<first || handle>=limit))
+      return semaphores?.watch?.(handle);
+  }
+  return {call,words:name=>signatures.get(name),tasks,active,main,retire,ready,watch,count:()=>handles.size};
 }

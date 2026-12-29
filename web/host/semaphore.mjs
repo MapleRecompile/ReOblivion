@@ -24,6 +24,7 @@ export function semaphores(guest,time) {
     switch (name) {
       case 'CloseHandle':
         if ([...waits.values()].some(w=>w.handle===a)) return {pending:'close during wait'};
+        object.value=0;
         objects.delete(a);
         return {eax:1};
       case 'ReleaseSemaphore':
@@ -57,5 +58,11 @@ export function semaphores(guest,time) {
       default: throw Error('unexpected semaphore call');
     }
   }
-  return {words:name=>signatures.get(name),call,ready:h=>objects.get(h)?.value>0,count:()=>objects.size};
+  // A pending semaphore wait pins the handle until its retry. Avoid a
+  // second map lookup for every scheduler scan; only call() consumes it.
+  function watch(handle) {
+    const object=objects.get(handle);
+    if (object) return ()=>object.value>0;
+  }
+  return {words:name=>signatures.get(name),call,watch,ready:h=>objects.get(h)?.value>0,count:()=>objects.size};
 }
