@@ -57,7 +57,7 @@ test('pin measured cold scan and zero STOS engine hashes',()=>{
 const cold={source:'driver.cpp',sha256:'42fa4aa3adb51b9e5a507a7b02b52cf6ed58cca06baef4ae6ad4c227733cb3d8'};
 const zero={source:'driver.cpp',sha256:'b499669b28b13782e21b1e9221f9625299a07a08cc90f198dae3fc1fc74ae0c2'};
 for (const [name,engine,stripped,driver,other,otherBase] of [
-  ['combined',combinedEngine,combinedLeanEngine,{source:'driver.cpp',sha256:'f83922a39f46350b3524f045312da14c2771c9e3fe7f22d28d01a16efd2fe4c2'},cold,coldEngine],
+  ['combined',combinedEngine,combinedLeanEngine,{source:'driver.cpp',sha256:'9472f99aa794a91483f3f2555ed6a368e005c685a13c1948cd256380a668ea97'},cold,coldEngine],
   ['bitmap wrappers',bitmapEngine,bitmapLeanEngine,{source:'driver.cpp',sha256:'71ba1ded953fb31fb6b6ed1b0e3e48a8b9308069bbdcb10f526fd346fa2f1851'},cold,coldEngine],
   ['watch pair',watchEngine,watchLeanEngine,cold,zero,coldEngine],
   ['frontier',frontierEngine,frontierLeanEngine,cold,zero,coldEngine],

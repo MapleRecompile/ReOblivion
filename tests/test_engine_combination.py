@@ -73,15 +73,15 @@ class EngineCombination(unittest.TestCase):
         def choose(**flags):
             return player.engine_hash(False, False, combined=True, **flags)
 
-        self.assertEqual(choose(scan=True), RELEASE)
-        self.assertEqual(choose(scan=True, cold_spike=True, lean_engine=True), combined.LEAN_COMBINED)
+        self.assertEqual(choose(scan=True), combined.INLINE)
+        self.assertEqual(choose(scan=True, cold_spike=True, lean_engine=True), combined.LEAN_INLINE)
         for flags in ({}, {'planes': True}, {'scan': True, 'zero_stos': True},
                       {'scan': True, 'watch_pair': True}, {'scan': True, 'frontier': True},
                       {'scan': True, 'bitmap_wrappers': True}):
             with self.assertRaises(ValueError):
                 choose(**flags)
         prefix = dict(source='prefix.cpp', sha256=cold_spike.COLD_PREFIX)
-        driver = dict(source='driver.cpp', sha256=combined.COMBINED_DRIVER)
+        driver = dict(source='driver.cpp', sha256=combined.INLINE_DRIVER)
         trial = dict(latePrefix=True, objects=[driver, prefix])
         self.assertEqual(player.scan_objects(trial, combined=True)['objects'], [driver])
         with self.assertRaises(ValueError):
@@ -177,3 +177,25 @@ class EngineCombination(unittest.TestCase):
     def test_player_upgrade(self):
         from tools.perf import combined
         self.check_stream('combined', combined.LEAN_COMBINED, (7, 115), 13275754, 16249250)
+
+    def test_inline_build(self):
+        from tools.perf import combined
+        self.check_six(self.record('combined-inline', combined.INLINE))
+        self.check_stream('combined-inline', combined.LEAN_INLINE, (110, 116), 883423, 16243337)
+        old = json.loads((REPORT / 'combined-stream-local.json').read_bytes())
+        new = json.loads((REPORT / 'combined-inline-stream-local.json').read_bytes())
+        self.assertEqual(new['sharedAnchor'], old['sharedAnchor'])
+        self.assertEqual(new['previous'], old['previous'])
+        self.assertLess(new['anchored']['upgrade'], old['anchored']['upgrade'] / 10)
+
+    def test_local_inlining(self):
+        from tools.perf import combined, lod_math, lookup_match, state_parent
+        driver = lod_math.FAST + state_parent.FAST + lookup_match.FAST
+        code = combined.inline_helpers(driver)
+        self.assertEqual(code.count('lod_store(c,'), 4)
+        self.assertEqual(code.count('[[clang::always_inline]]'), 1)
+        self.assertEqual(code.count('__attribute__((always_inline))'), 3)
+        for invalid in (driver + lod_math.FAST, driver.replace('static bool state_parent(', ''),
+                        driver.replace('static inline bool lookup_match(', '')):
+            with self.assertRaises(ValueError):
+                combined.inline_helpers(invalid)

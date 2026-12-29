@@ -13,6 +13,10 @@ COMBINED = 'ffddc74a4e9e74e3606f26fab41f668f4a163a895d085b3d5257d08ca90ce635'
 LEAN_COMBINED = '637deb5e334edc0b1854c7fcb7857a7525c4dfb54d0a9d9a7f899d7dbb6f0c7e'
 COMBINED_DRIVER = 'f83922a39f46350b3524f045312da14c2771c9e3fe7f22d28d01a16efd2fe4c2'
 
+INLINE = 'e8b7a1af0eedbc8db0dab04f6e8f39ef5933a55793918648cc9a34be3274554c'
+LEAN_INLINE = '7a071cbb656db39a6c135d8e68bd4eced77abda46513c26f823326f2bbfe839c'
+INLINE_DRIVER = '9472f99aa794a91483f3f2555ed6a368e005c685a13c1948cd256380a668ea97'
+
 PROBES = ('bitmap', 'state_parent', 'lod_math', 'lookup', 'type_miss', 'type_scan')
 LOOKUP_CONTROL = """
 static unsigned __attribute__((address_space(1))) lookup_disabled,lookup_hits,lookup_fallbacks;
@@ -53,7 +57,24 @@ def combine(driver, control):
     return driver
 
 
-def rewrite(source, paired, *, control=False):
+def inline_helpers(driver):
+    # Keep conversion inlining local to the four LOD stores. Shared
+    # headers and the original translated x87 calls remain untouched.
+    marker = 'static inline bool lod_math('
+    require(driver.count(marker) == 1 and driver.count(lod_math.FAST) == 1, 'unexpected LOD body')
+    force = '__attribute__((always_inline)) '
+    cast = force + """static inline float lod_store(const X86* c, double value) {
+    [[clang::always_inline]] return fto_float(c, value);
+}
+"""
+    driver = driver.replace(lod_math.FAST, cast + lod_math.FAST.replace('fto_float(', 'lod_store('))
+    for name in ('static bool state_parent(', 'static inline bool lookup_match('):
+        require(driver.count(name) == 1, 'unexpected combined helper')
+        driver = driver.replace(name, force + name)
+    return driver
+
+
+def rewrite(source, paired, *, control=False, inline=False):
     # This also pins the original driver, hot regions, CRT shards,
     # cold dispatch and x86 definitions before inserting the first hook.
     type_miss.rewrite(source, paired, control=control)
@@ -62,7 +83,11 @@ def rewrite(source, paired, *, control=False):
     require(m['files'][shard] == sha(source / shard) ==
             '4c4fca539f589330dbae4bec72dbaf756ba861a80131be3d64f2f9ce3f424f7f', 'changed LOD source')
     path = source / 'driver.cpp'
-    path.write_text(combine(path.read_text(), control))
+    driver = combine(path.read_text(), control)
+    if inline:
+        require(not control, 'expected release driver')
+        driver = inline_helpers(driver)
+    path.write_text(driver)
     m['files'][path.name] = sha(path)
     if control:
         for name in PROBES:
@@ -80,6 +105,9 @@ def rewrite(source, paired, *, control=False):
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output', type=Path, required=True)
-    cli.add_argument('--control', action='store_true')
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument('--control', action='store_true')
+    mode.add_argument('--inline-helpers', action='store_true')
     args = cli.parse_args()
-    print(json.dumps(build_trial(args.output, True, partial(rewrite, control=args.control), late_prefix=True)))
+    generate = partial(rewrite, control=args.control, inline=args.inline_helpers)
+    print(json.dumps(build_trial(args.output, True, generate, late_prefix=True)))

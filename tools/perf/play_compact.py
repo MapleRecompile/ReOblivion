@@ -87,10 +87,10 @@ def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engi
     scan=scan or planes
     require(sum(map(bool,(virtual,lookup,setters,scan)))<=1,'select a single player variant')
     if combined:
-        from tools.perf.combined import COMBINED,LEAN_COMBINED
+        from tools.perf.combined import INLINE,LEAN_INLINE
         require(scan and not (planes or zero_stos or frontier or watch_pair or bitmap_wrappers),
                 '--combined requires a compatible scan engine')
-        return LEAN_COMBINED if lean_engine else COMBINED
+        return LEAN_INLINE if lean_engine else INLINE
     if bitmap_wrappers:
         from tools.perf.bitmap_wrappers import BITMAP,LEAN_BITMAP
         require(scan and not (planes or zero_stos or frontier or watch_pair),
@@ -216,8 +216,9 @@ def scan_objects(trial,*,planes=False,cold_spike=False,zero_stos=False,frontier=
             from tools.perf.bitmap_wrappers import BITMAP_DRIVER
             expected=BITMAP_DRIVER
         if combined:
-            from tools.perf.combined import COMBINED_DRIVER
-            expected=COMBINED_DRIVER
+            from tools.perf.combined import COMBINED,COMBINED_DRIVER,INLINE_DRIVER
+            # The earlier full build is retained for offline stream comparisons.
+            expected=COMBINED_DRIVER if trial.get('wasm',{}).get('sha256')==COMBINED else INLINE_DRIVER
         require(drivers==[expected],'unexpected cold spike driver')
     return dict(trial,objects=objects[:-1])
 
@@ -249,7 +250,8 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
                 from tools.perf.plane_engine import rewrite as clip
                 generate=partial(clip,late=True)
             elif combined:
-                from tools.perf.combined import rewrite as generate
+                from tools.perf.combined import rewrite as combine_paths
+                generate=partial(combine_paths,inline=True)
             elif bitmap_wrappers:
                 from tools.perf.bitmap_wrappers import rewrite as generate
             elif frontier:
