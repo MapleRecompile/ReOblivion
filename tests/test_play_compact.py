@@ -1,3 +1,5 @@
+from hashlib import sha256
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -104,3 +106,67 @@ class CompactPlayer(unittest.TestCase):
                 self.assertEqual(measure.call_args.args[1],player.SETTERS)
                 self.assertNotIn('REOBLIVION_PLAY_SIDECAR',env)
             self.assertFalse(any((Path(tmp)/'build').iterdir()))
+
+    def test_scan_requires_exact_late_prefix_and_validates_remaining_objects(self):
+        from tools.perf.reference_engine import rewrite
+        prefix=dict(source='prefix.cpp',sha256=player.SCAN_PREFIX)
+        driver=dict(source='driver.cpp',sha256='trial')
+        valid=dict(latePrefix=True,objects=[driver,prefix])
+        for changed in (dict(latePrefix=1),dict(latePrefix=False),dict(objects=[]),dict(objects=[None]),
+                        dict(objects=[prefix,driver]),dict(objects=[prefix,prefix]),
+                        dict(objects=[driver,dict(prefix,sha256='bad')])):
+            with self.assertRaisesRegex(ValueError,'scan prefix'):
+                player.scan_objects({**valid,**changed})
+        with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
+                patch.object(player,'measured',side_effect=[{},valid]) as measured, \
+                patch.object(player,'verify_visits') as verify,patch.object(player,'build_trial') as build, \
+                patch.object(player,'private_scripts',side_effect=ValueError('no helper')):
+            (Path(tmp)/'build').mkdir()
+            with player.player_env(scan=True) as env:
+                path=Path(env['REOBLIVION_PLAY_DISPATCH'])
+                build.assert_called_once()
+                self.assertEqual(build.call_args.args[0].resolve(),path)
+                self.assertEqual(build.call_args.args[1:],(True,rewrite))
+                self.assertEqual(build.call_args.kwargs,dict(late_prefix=True))
+                self.assertEqual(measured.call_args.args[1],player.SCAN)
+                verify.assert_called_once_with({},dict(latePrefix=True,objects=[driver]))
+                self.assertNotIn('REOBLIVION_PLAY_SIDECAR',env)
+                self.assertEqual(env['REOBLIVION_PLAY_BATCH'],'1')
+            self.assertFalse(path.parent.exists())
+
+    def test_scan_option_is_local_to_players_and_exclusive(self):
+        import argparse
+        common=argparse.ArgumentParser()
+        player.add_modes(common)
+        self.assertNotIn('--scan',common.format_help())
+        local=argparse.ArgumentParser()
+        player.add_modes(local,allow_scan=True)
+        self.assertTrue(local.parse_args(['--scan']).scan)
+        for other in ('virtual','lookup','setters'):
+            with self.assertRaisesRegex(ValueError,'single player variant'):
+                player.engine_hash(**{'virtual':False,'lookup':False,other:True,'scan':True})
+
+    def test_scan_private_runtime_requires_one_math_activation(self):
+        from tools.perf import reference_batch
+        self.assertEqual(player.helper_for(scan=True),(reference_batch.prepare,reference_batch.DIGEST))
+
+        def prepare(host):
+            scripts=host/'web/host'
+            scripts.mkdir(parents=True)
+            for name in ('runtime','locals','startup'):
+                (scripts/(name+'.mjs')).write_text(runtime if name=='runtime' else '')
+            return b'helper'
+
+        with TemporaryDirectory() as tmp,patch.object(player,'helper_for',
+                return_value=(prepare,sha256(b'helper').hexdigest())):
+            session=Path(tmp)
+            for copies in (0,2):
+                runtime='sidecarActive:!!candidate,'+'mathBatch(true);'*copies
+                with self.assertRaisesRegex(ValueError,'math activation'):
+                    player.private_scripts(session,scan=True)
+                self.assertFalse((session/'scalar-scripts.json').exists())
+            runtime='sidecarActive:!!candidate,mathBatch(true);'
+            player.private_scripts(session,scan=True)
+            code=json.loads((session/'scalar-scripts.json').read_bytes())['runtime']
+            self.assertIn('continuousBatch:!!candidate,',code)
+            self.assertRegex(code,r'mathBatch\(true\);\s*scanBatch\(true\);')

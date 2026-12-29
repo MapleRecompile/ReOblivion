@@ -21,23 +21,30 @@ COMPACT='9064ff8f64550b849b0ccad666967a143da20fa37c622b22341dfb9c507728c0'
 VIRTUAL='a7ac99989bec994f1d688950d1a3bceeb54474018b73bf942d6ec3dd3ff7e3fc'
 LOOKUP='e498f94dc7f19fadcf580524590ca15c69c878b5b924a77c8ea2a52406c13c11'
 SETTERS='3bf9e7ce585665e3156d59610e007e82ce55ac9bfbc80da93fe90417a2ae89fd'
+SCAN='ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d'
+SCAN_PREFIX='0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'
 STACK=ROOT/'build/fps-stack-single/candidate'
 
 
 SIDECAR='e3b3d82ec38f5f4a03d183c5237bad0bb7c29ffb36ce1cc2773cb5ef64f7c0f3'
 
 
-def add_modes(parser):
+def add_modes(parser,*,allow_scan=False):
     parser.add_argument('--continuous',action='store_true',
                         help='try Wasm scalar batches even during low-hit windows (implies --sidecar)')
     mode=parser.add_mutually_exclusive_group()
+    if allow_scan:
+        mode.add_argument('--scan',action='store_true',
+                          help='select the lookup engine with paired reference scans (implies --math)')
     mode.add_argument('--virtual',action='store_true',help='select 59 guarded virtual calls instead of 70 direct calls')
     mode.add_argument('--setters',action='store_true',help='use the lookup engine with guarded setter loops')
     mode.add_argument('--lookup',action='store_true',help='guard whole lookup passes before the virtual calls')
 
 
-def engine_hash(virtual,lookup,setters=False):
-    require(sum(map(bool,(virtual,lookup,setters)))<=1,'select a single player variant')
+def engine_hash(virtual,lookup,setters=False,scan=False):
+    require(sum(map(bool,(virtual,lookup,setters,scan)))<=1,'select a single player variant')
+    if scan:
+        return SCAN
     if setters:
         return SETTERS
     return LOOKUP if lookup else VIRTUAL if virtual else COMPACT
@@ -49,8 +56,10 @@ def continuous_runtime(code):
     return code.replace(marker,marker+'continuousBatch:!!candidate,')
 
 
-def helper_for(*,constants=False,math=False):
-    if math:
+def helper_for(*,constants=False,math=False,scan=False):
+    if scan:
+        from tools.perf.reference_batch import prepare, DIGEST as expected
+    elif math:
         from tools.perf.math_batch import prepare, DIGEST as expected
     elif constants:
         from tools.perf.constant_batch import prepare, DIGEST as expected
@@ -60,46 +69,67 @@ def helper_for(*,constants=False,math=False):
     return prepare,expected
 
 
-def private_scripts(session,continuous=False,*,constants=False,math=False):
-    prepare,expected=helper_for(constants=constants,math=math)
+def private_scripts(session,continuous=False,*,constants=False,math=False,scan=False):
+    prepare,expected=helper_for(constants=constants,math=math,scan=scan)
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
         binary=prepare(host)
         require(sha256(binary).hexdigest()==expected,'unverified scalar sidecar')
         scripts={name:(host/'web/host'/(name+'.mjs')).read_text() for name in ('runtime','startup','locals')}
-    if continuous or constants or math:
+    if scan:
+        marker='mathBatch(true);'
+        require(scripts['runtime'].count(marker)==1,'unknown math activation')
+        scripts['runtime']=scripts['runtime'].replace(marker,marker+'\n    scanBatch(true);')
+    if continuous or constants or math or scan:
         scripts['runtime']=continuous_runtime(scripts['runtime'])
     data=json.dumps(scripts).encode()
     (session/'scalar-scripts.json').write_bytes(data)
     return session.name+':'+sha256(data).hexdigest()
 
 
+def scan_objects(trial):
+    # The scan helper is the single object linked after libc. Keep the
+    # ordinary stack-single checks on every other translation unit.
+    objects=trial.get('objects')
+    require(trial.get('latePrefix') is True and isinstance(objects,list) and objects
+            and all(isinstance(obj,dict) for obj in objects)
+            and objects[-1].get('source')=='prefix.cpp' and objects[-1].get('sha256')==SCAN_PREFIX
+            and not any(obj.get('source')=='prefix.cpp' for obj in objects[:-1]),'unexpected scan prefix')
+    return dict(trial,objects=objects[:-1])
+
+
 @contextmanager
-def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,continuous=False,constants=False,math=False):
-    digest=engine_hash(virtual,lookup,setters)
+def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
+               continuous=False,constants=False,math=False):
+    digest=engine_hash(virtual,lookup,setters,scan)
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
         if build is None:
             build=Path(folder)/'candidate'
-            mode='setters' if setters else 'lookup' if lookup else 'virtual' if virtual else 'compact'
+            mode='scan' if scan else 'setters' if setters else 'lookup' if lookup else 'virtual' if virtual else 'compact'
             print(f'Building {mode} single-entry Wasm for this session...',flush=True)
-            if setters:
+            if scan:
+                from tools.perf.reference_engine import rewrite as generate
+            elif setters:
                 from tools.perf.virtual_setter import rewrite as generate
             elif lookup:
                 from tools.perf.virtual_lookup import rewrite as generate
             else:
                 options=dict(virtual=True,anchor_indices=True) if virtual else dict(compact=True)
                 generate=partial(rewrite,direct=True,inline_shared=True,**options)
-            build_trial(build,False,generate)
+            if scan:
+                build_trial(build,True,generate,late_prefix=True)
+            else:
+                build_trial(build,False,generate)
         trial=measured(build,digest)
-        verify_visits(original,trial)
+        verify_visits(original,scan_objects(trial) if scan else trial)
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
         env.pop('REOBLIVION_PLAY_SIDECAR',None)
-        if sidecar or continuous or constants or math:
+        if sidecar or continuous or constants or math or scan:
             try:
-                env['REOBLIVION_PLAY_SIDECAR']=private_scripts(Path(folder),continuous,constants=constants,math=math)
+                env['REOBLIVION_PLAY_SIDECAR']=private_scripts(Path(folder),continuous,constants=constants,math=math,scan=scan)
             except (OSError,ValueError,subprocess.CalledProcessError) as error:
                 print(f'Scalar sidecar unavailable, keeping JS batches ({error})',file=sys.stderr,flush=True)
         yield env
@@ -108,7 +138,7 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build',type=Path,help='reuse the matching standalone output directory')
-    add_modes(parser)
+    add_modes(parser,allow_scan=True)
     parser.add_argument('--math',action='store_true',
                         help='batch eight D3DX math methods too (implies --constants)')
     parser.add_argument('--constants',action='store_true',
@@ -121,7 +151,7 @@ def main():
     cmd=['node','tools/play.mjs',str(args.port)]
     if args.budget:
         cmd.append(args.budget)
-    with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,
+    with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,
                     continuous=args.continuous,constants=args.constants,math=args.math) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode

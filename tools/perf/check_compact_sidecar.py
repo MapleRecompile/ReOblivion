@@ -17,8 +17,32 @@ from tools.analyze.pe import ROOT, require
 from tools.perf.play_compact import add_modes, engine_hash, helper_for
 
 
-def check(*,virtual=False,lookup=False,setters=False,continuous=False,constants=False,math=False,reuse=None):
-    expected=engine_hash(virtual,lookup,setters)
+# Use the served runtime with its own initialization, without calling
+# scanBatch(true) from the test. A successful hit proves the opt-in is live.
+SCAN_PROBE="""import assert from 'node:assert/strict';
+import {fixture} from './tools/perf/scalar_batch.mjs';
+const setup=await fixture(process.env.REOBLIVION_SCALAR_BATCH,process.env.REOBLIVION_SCALAR_BUILD);
+const {rt,w,regs,put}=await setup(true);
+assert.ok(rt.sidecarActive && rt.continuousBatch);
+assert.equal(rt.scanCount(),0);
+const base=0x20000,array=base+128,a=base+512,b=a+20,sp=base+2048;
+w.enter(0x934459);
+regs.set([3,0x44,0x29,base,sp,array,a,0]);
+put(base+16,array);put(sp+16,0);put(sp+20,2);
+put(array,a);put(array+4,b);
+for(const p of [a,b]) {put(p+4,3);put(p+8,0);}
+const progress={};
+assert.equal(rt.pollBatch(3,65536,progress).handled,true);
+assert.equal(progress.count,3);
+assert.equal(rt.scanCount(),1);
+assert.equal(regs[8],0x934463);
+assert.equal(rt.view.getUint32(a+4,true),3);
+assert.equal(rt.view.getUint32(b+4,true),4);
+"""
+
+
+def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,reuse=None):
+    expected=engine_hash(virtual,lookup,setters,scan)
     address = '127.0.0.1'
     with socket.socket() as sock:
         sock.bind((address, 0))
@@ -26,7 +50,8 @@ def check(*,virtual=False,lookup=False,setters=False,continuous=False,constants=
     build = ROOT / 'build'
     existing = set(build.glob('.compact-play-*'))
     start = monotonic()
-    cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact', '--sidecar', '--port', str(port)]
+    cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact',
+           '--scan' if scan else '--sidecar', '--port', str(port)]
     if virtual:
         cmd.append('--virtual')
     if setters:
@@ -41,6 +66,7 @@ def check(*,virtual=False,lookup=False,setters=False,continuous=False,constants=
         cmd.append('--continuous')
     if reuse:
         cmd.extend(['--build',str(reuse.resolve())])
+    math=math or scan
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, text=True, start_new_session=True) as proc:
         try:
             for line in proc.stdout:
@@ -76,6 +102,7 @@ def check(*,virtual=False,lookup=False,setters=False,continuous=False,constants=
             require(('continuousBatch:!!candidate,' in bundle['runtime'])==(continuous or constants or math),'wrong cooldown')
             require(('constantCount:()=>constants' in bundle['runtime'])==(constants or math),'wrong constant policy')
             require(('mathCount:()=>mathCalls' in bundle['runtime'])==math,'wrong D3DX math policy')
+            require(('scanBatch(true);' in bundle['runtime'])==scan,'wrong reference scan policy')
             require(get('/web/play-poll.mjs') == (ROOT / 'web/play-poll.mjs').read_bytes(), 'poll code changed')
             get('/game.wasm')
             with TemporaryDirectory() as tmp:
@@ -90,6 +117,8 @@ def check(*,virtual=False,lookup=False,setters=False,continuous=False,constants=
                     (host / path).write_bytes(data)
                 env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(host),
                            REOBLIVION_SCALAR_BUILD=str(reuse.resolve() if reuse else session / 'candidate'))
+                if scan:
+                    subprocess.run(['node','--input-type=module','-e',SCAN_PROBE],env=env,cwd=ROOT,check=True)
                 tests=['tests/perf/scalar_batch.mjs','tests/perf/scalar_sidecar.mjs']
                 if constants or math:
                     tests.append('tests/perf/constant_batch.mjs')
@@ -103,15 +132,16 @@ def check(*,virtual=False,lookup=False,setters=False,continuous=False,constants=
     require(not session.exists(), 'private session survived shutdown')
     with socket.socket() as sock:
         require(sock.connect_ex((address, port)) != 0, 'server remained open')
-    _,helper=helper_for(constants=constants,math=math)
+    _,helper=helper_for(constants=constants,math=math,scan=scan)
     return dict(engine=expected, sidecar=helper, scripts=3, cleaned=True, seconds=round(monotonic() - start, 3))
 
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    add_modes(parser)
+    add_modes(parser,allow_scan=True)
     parser.add_argument('--math',action='store_true')
     parser.add_argument('--constants',action='store_true')
     parser.add_argument('--build',type=Path)
     args=parser.parse_args()
-    print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,setters=args.setters,continuous=args.continuous,constants=args.constants,math=args.math,reuse=args.build)))
+    print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,
+                           continuous=args.continuous,constants=args.constants,math=args.math,reuse=args.build)))
