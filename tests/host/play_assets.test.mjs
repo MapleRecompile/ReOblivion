@@ -92,3 +92,46 @@ test('a resolved but evicted promise stays evicted and three-page copies stop at
   assert.equal(bulk.readCachedAt(path,0,131073),undefined);
   assert.equal(bulk.stats().hits,3);
 });
+
+for (const windowPages of [1,3]) test('a range cannot evict its own later hits, window '+windowPages,async()=>{
+  const page=65536,reads=[];
+  const source=assets([{path,bytes:4*page}],null,3,undefined,{
+    windowPages,stats:()=>({}),
+    async readPage(url,n) {
+      const i=Number(url.split('/').at(-1));
+      reads.push(i);
+      return new Uint8Array(n).fill(i);
+    }
+  });
+  // The two pages we need next are also the oldest in the full LRU.
+  for (const i of [1,2,3]) await source.readAt(path,i*page,1);
+  const bytes=await source.readAt(path,1,2*page);
+  assert.deepEqual([bytes[0],bytes[page-1],bytes.at(-1)],[0,1,2]);
+  assert.deepEqual(reads,[1,2,3,0]);
+  const {hits,received,pages,readWindow}=source.stats();
+  assert.deepEqual([hits,received,pages],[2,4*page,3]);
+  if (windowPages===3) assert.deepEqual(readWindow,{width:3,batches:1,overlapped:0});
+  bytes.fill(99);
+  assert.equal(source.readCachedAt(path,3*page,1),undefined);
+  await source.readAt(path,3*page,1);
+  assert.equal(source.readCachedAt(path,0,1),undefined);
+  assert.deepEqual([...source.readCachedAt(path,2*page-1,2)],[1,2]);
+});
+
+test('a serial read keeps its resolved tail across another read without scheduling it early',async()=>{
+  const reads=[],gate=Promise.withResolvers();
+  const source=assets(files,async url=>{
+    const i=Number(url.split('/').at(-1));
+    reads.push(i);
+    if (i===0) await gate.promise;
+    return response(i);
+  },2);
+  await source.readAt(path,65536,1);
+  const first=source.readAt(path,65535,2);
+  await source.readAt(path,131072,1);
+  assert.equal(source.readCachedAt(path,65536,1),undefined);
+  gate.resolve();
+  assert.deepEqual([...await first],[0,1]);
+  assert.deepEqual(reads,[1,0,2]);
+  assert.equal(source.stats().hits,1);
+});

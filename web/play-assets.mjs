@@ -22,7 +22,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
     pageObserver?.(files[id].path,bytes);
     return data;
   }
-  async function page(id,index) {
+  async function page(id,index,resident) {
     const key=id+'/'+index;
     if (cache.has(key)) {
       hits++;
@@ -33,7 +33,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
     }
     // A small LRU may evict a queued request before it is dispatched.
     // Rejoin that read instead of issuing (and charging) a second request.
-    let request=pending.get(key);
+    let request=pending.get(key)??resident;
     if (request) hits++;
     else {
       misses++;
@@ -99,22 +99,31 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
     const out=new Uint8Array(size);
     for (let done=0;done<size;) {
       const pos=offset+done,index=Math.floor(pos/65536);
-      // A 128 KiB guest read can straddle three pages. Only overlap pages
-      // already requested by this read, leaving pacing and priority to the reader.
+      // A 128 KiB guest read can straddle three pages. A miss at the
+      // front can evict both later hits from a full LRU. Keep at most
+      // two resolved references and still touch the LRU in read order.
+      const count=Math.min(3,Math.ceil((pos%65536+size-done)/65536));
+      const overlap=width>1 && count>1;
       let pages;
-      if (width>1 && size-done>65536-pos%65536) {
-        const count=Math.min(width,Math.ceil((pos%65536+size-done)/65536));
+      if (count>1 && (!overlap || cache.size+count-1>capacity)) {
+        pages=new Array(count);
+        for (let i=1;i<count;i++) {
+          const entry=cache.get(id+'/'+(index+i));
+          if (entry instanceof Uint8Array) pages[i]=entry;
+        }
+      }
+      if (overlap) {
         // Count only windows that actually start multiple misses. A cache
         // hit or a join of an outstanding request contributes no overlap.
         const before=misses;
-        const requests=Array.from({length:count},(_,i)=>page(id,index+i));
+        pages??=new Array(count);
+        for (let i=0;i<count;i++) pages[i]=page(id,index+i,pages[i]);
         batches++;
         if (misses-before>1) overlapped++;
-        pages=await Promise.all(requests);
+        pages=await Promise.all(pages);
       }
-      const count=pages?.length??1;
       for (let i=0;i<count;i++) {
-        const data=pages?pages[i]:await page(id,index);
+        const data=overlap?pages[i]:await page(id,index+i,pages?.[i]);
         const start=(offset+done)%65536,n=Math.min(size-done,data.length-start);
         if (n<=0) throw Error('invalid asset range');
         out.set(data.subarray(start,start+n),done);
