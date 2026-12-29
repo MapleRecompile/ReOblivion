@@ -92,3 +92,33 @@ def summarize(samples):
             group.update(asynchronous=1, oldWindows=old, newWindows=new, fewer=int(new<old))
         previous = end
     return {key: {k: value[k] for k in fields} for key, value in groups.items()}
+
+
+def locality(samples):
+    """Offline best case for adjacent asynchronous calls. Does not change any requests."""
+    summarize(samples)
+    groups = []
+    demanded, ahead = set(), set()
+    previous = None
+    pairs = full = 0
+    for sample in samples[1:]:
+        for frame, pos, _, size, _, slices in sample['soundWindows']:
+            end = pos+size
+            demanded.update(range(pos//PAGE, (end+PAGE-1)//PAGE))
+            if not slices:
+                previous = None
+                continue
+            if previous == (frame, pos):
+                groups[-1][1] = end
+                groups[-1][2] += len(slices)
+                pairs += 1
+            else:
+                groups.append([pos, end, len(slices)])
+            previous = (frame, end)
+            if size == 2*PAGE:
+                full += 1
+                first = (end+PAGE-1)//PAGE
+                ahead.update((first, first+1))
+    windows = sum((start%PAGE+end-start+3*PAGE-1)//(3*PAGE) for start, end, _ in groups)
+    return dict(groups=len(groups), pairs=pairs, actual=sum(n for _, _, n in groups),
+                joined=windows, fullReads=full, nextPages=len(ahead), unused=len(ahead-demanded))
