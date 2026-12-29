@@ -71,10 +71,34 @@ assert.equal(rt.view.getUint32(dst+4,true),0x7fc01234);
 """
 
 
-def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,reuse=None,states=False,inline=False):
+# The launcher must enable the engine itself. Do not call plane_select in
+# this probe: the same scan also completes on an unmodified, disabled engine.
+PLANE_PROBE="""import assert from 'node:assert/strict';
+import {fixture} from './tools/perf/scalar_batch.mjs';
+import {planeInputs,base,entry,flag,accept} from './tools/perf/plane_inputs.mjs';
+const setup=await fixture(process.env.REOBLIVION_SCALAR_BATCH,process.env.REOBLIVION_SCALAR_BUILD);
+const {rt,w,cpu}=await setup(true);
+const page=rt.guest.subarray(base,base+2048);
+const r=new Uint32Array(w.memory.buffer,w.regs(),16);
+const fields=new DataView(w.memory.buffer,w.regs(),w.cpu_bytes());
+const init=planeInputs(()=>w.enter(entry),cpu,page,r,fields,rt.view);
+init({mask:63,mode:'clear'});
+const before=w.plane_count()>>>0;
+// Six enabled planes clear their bits in five blocks each, then bridge and CMP.
+assert.equal(w.run(32),0);
+assert.equal(w.last(),0x70895f);
+assert.equal(w.pc(),accept);
+assert.equal(rt.view.getUint32(base+128+140,true),flag);
+assert.equal(w.plane_count()>>>0,(before+1)>>>0);
+"""
+
+
+def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
+          reuse=None,states=False,inline=False,planes=False):
+    inline=inline or planes
     states=states or inline
     scan=scan or states
-    expected=engine_hash(virtual,lookup,setters,scan)
+    expected=engine_hash(virtual,lookup,setters,scan,planes=planes)
     address = '127.0.0.1'
     with socket.socket() as sock:
         sock.bind((address, 0))
@@ -82,8 +106,9 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     build = ROOT / 'build'
     existing = set(build.glob('.compact-play-*'))
     start = monotonic()
-    cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact',
-           '--inline-math' if inline else '--states' if states else '--scan' if scan else '--sidecar', '--port', str(port)]
+    variant = ('--planes' if planes else '--inline-math' if inline else '--states' if states
+               else '--scan' if scan else '--sidecar')
+    cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact', variant, '--port', str(port)]
     if virtual:
         cmd.append('--virtual')
     if setters:
@@ -137,6 +162,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
             require(('scanBatch(true);' in bundle['runtime'])==scan,'wrong reference scan policy')
             require(('stateBatch(true);' in bundle['runtime'])==states,'wrong state policy')
             require(('inlineMathBatch(true);' in bundle['runtime'])==inline,'wrong inline math policy')
+            require(('w.plane_select(1);' in bundle['runtime'])==planes,'wrong plane policy')
             require(get('/web/play-poll.mjs') == (ROOT / 'web/play-poll.mjs').read_bytes(), 'poll code changed')
             get('/game.wasm')
             with TemporaryDirectory() as tmp:
@@ -157,6 +183,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                     subprocess.run(['node','--input-type=module','-e',STATE_PROBE],env=env,cwd=ROOT,check=True)
                 if inline:
                     subprocess.run(['node','--input-type=module','-e',INLINE_PROBE],env=env,cwd=ROOT,check=True)
+                if planes:
+                    subprocess.run(['node','--input-type=module','-e',PLANE_PROBE],env=env,cwd=ROOT,check=True)
                 tests=['tests/perf/scalar_batch.mjs','tests/perf/scalar_sidecar.mjs']
                 if constants or math:
                     tests.append('tests/perf/constant_batch.mjs')
@@ -182,4 +210,5 @@ if __name__ == '__main__':
     parser.add_argument('--build',type=Path)
     args=parser.parse_args()
     print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
-                           inline=args.inline_math,continuous=args.continuous,constants=args.constants,math=args.math,reuse=args.build)))
+                           inline=args.inline_math,planes=args.planes,continuous=args.continuous,
+                           constants=args.constants,math=args.math,reuse=args.build)))
