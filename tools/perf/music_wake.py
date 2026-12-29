@@ -103,7 +103,31 @@ def summarize(samples):
                 longest = dict(zip(FIELDS, row), afterPromoteUs=None if promoted is None else end-promoted)
         require(timers == sample['timedPromotions'], 'timer count mismatch')
     require(0 < sum(causes.values()) <= LIMIT, 'unexpected wake count')
-    return dict(fields=FIELDS, causes=dict(causes), longest=longest)
+    return dict(fields=list(FIELDS), causes=dict(causes), longest=longest)
+
+
+def delays(samples):
+    """Split measured parks at promotion and dispatch, without inferring CPU time."""
+    summarize(samples)
+    groups = {}
+    previous = None
+    for sample in samples[1:]:
+        for frame, start, lead, streak, armed, cause, promote, ready, task, end in sample['musicWakes']:
+            require(previous is None or start + 1 >= previous, 'overlapping music parks')
+            previous = start + end
+            bucket = cause if cause != 'none' else (
+                'unpromoted' if armed else 'streakLimit' if streak == 4 else 'ineligible')
+            group = groups.setdefault(bucket, dict(count=0, over20ms=0, untilPriorityUs=0,
+                dispatchUs=0, continuationUs=0, totalUs=0, slowestUs=0))
+            group['count'] += 1
+            group['over20ms'] += end > 20000
+            # Unpromoted tasks spend the entire pre-dispatch span at background priority.
+            group['untilPriorityUs'] += promote or 0
+            group['dispatchUs'] += task - (promote or 0)
+            group['continuationUs'] += end - task
+            group['totalUs'] += end
+            group['slowestUs'] = max(group['slowestUs'], end)
+    return groups
 
 
 def run(image, chrome, key, build, packs=None):

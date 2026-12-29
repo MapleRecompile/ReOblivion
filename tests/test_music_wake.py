@@ -73,6 +73,15 @@ console.log(JSON.stringify(rows));
         result = trial.summarize([{}, sample])
         self.assertEqual(result['causes'], dict(timer=1, ready=1, none=1))
         self.assertEqual(result['longest']['afterPromoteUs'], 222000)
+        groups = trial.delays([{}, sample])
+        self.assertEqual(groups['timer'], dict(count=1, over20ms=1, untilPriorityUs=2000,
+                         dispatchUs=218000, continuationUs=4000, totalUs=224000, slowestUs=224000))
+        self.assertEqual(groups['ready']['dispatchUs'], 3000)
+        self.assertEqual(groups['unpromoted']['dispatchUs'], 1000)
+        self.assertEqual(json.loads(json.dumps(result)), result)
+        rows[-1][1] -= 5
+        with self.assertRaisesRegex(ValueError, 'overlapping music'):
+            trial.delays([{}, sample])
 
     def test_run_installs_only_temporary_routes(self):
         original = trial.outdoor_io.instrument_timer
