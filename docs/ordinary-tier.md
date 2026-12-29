@@ -62,3 +62,19 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.tier_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-tier4/candidate --output build/tier-switch.json --sha256 4ecda710898fc6cecd6d1e26e5d08994547f64eeaba7aa913732e6a65ccfe8d2
 .venv/bin/python -m tools.perf.tier_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-tier4-pages/candidate --output build/tier-page-switch.json --sha256 229351e3c95a8c1ea6030a3ab70245ceaf728cc045345474c563215158dbba6e
 ```
+
+## 复用原有页查询
+
+[第三次实验](../tools/perf/tier_fused.py)将次级区和冷分片的选择放入同一个页分派函数。试验组只检查一次 4 KiB 页号。页内命中可直接调用原始译块并跨越原 512 字节区边界。否则按原分片起点查找，保留完整入口检查。一个页可能有多个未对齐的分片起点，已由[原生测试](../tests/test_tier_fused.py)逐地址对照。
+
+[真实模块差分](../reports/tes4-1.0.228-cb6aa2fb/tier4-entries-9c779cff3629.json)共 42,012 组，包含原 2,556 个候选的全部检查。新增主热区优先、同区和同页未命中、相邻未映射地址、分片交界等验证。扩展部分有 82 个未核实循环上限的入口未执行。该版本[沿用查表版分块](../reports/tes4-1.0.228-cb6aa2fb/tier4-engine-9c779cff3629.json)时复用 119/125 块，升级 683,910 字节。
+
+[1080p 实测](../reports/tes4-1.0.228-cb6aa2fb/tier4-1920x1080-9c779cff3629-local.json)两窗每帧执行 21,201 和 20,670 个候选块。每次命中约 1.44 和 1.43 块。两种顺序各有 116 组，B 更快 52 和 51 组。A−B 中位数为 −0.0625 和 −0.125 ms，P99 从 42.5 到 41.2 ms、40.5 到 44.8 ms。音乐欠载为零。减少一次页查询仍未抵消多出的入口判断和计数成本，维持原页分派。下一步转向[在主热区合并引用计数](reference-scan.md)。
+
+```sh
+.venv/bin/python -m tools.perf.tier_build --fused --output build/fps-tier4-fused/candidate
+node tools/perf/ordinary_tier.mjs build/fps-tier4-fused/candidate
+node tools/perf/engine_reuse.mjs build/fps-vlook/candidate build/fps-tier4-fused/candidate --stream
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.tier_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-tier4-fused/candidate --output build/fused-switch.json --sha256 9c779cff36293dd24aea16797d7328c96a8a06eaf48ce543c80e3e05d02f4819
+```
