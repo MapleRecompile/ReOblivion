@@ -76,7 +76,10 @@ function launch([chrome,output,prefix,...args]) {
     const parts=chunk.split('\0');
     for (let i=0;i<parts.length-1;i++) {
       chunks.push(parts[i]);
-      trace.receive(JSON.parse(chunks.join('')));
+      const message=JSON.parse(chunks.join(''));
+      trace.receive(message);
+      if (prefix.startsWith('worker-v8-') && message.id===1 && !message.error)
+        writeFileSync(output+'.armed','ready',{flag:'wx'});
       chunks=[];
     }
     chunks.push(parts.at(-1));
