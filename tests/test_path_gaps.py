@@ -1,0 +1,33 @@
+import json
+import unittest
+
+from tools.analyze.pe import REPORT
+from tools.perf import path_gaps
+
+
+class PathGaps(unittest.TestCase):
+    def test_nested_search_and_unmarked_tail(self):
+        row = dict(frame=5, us=140, locks=30, parts=dict(before=[10, 3, 1], submit=[45, 10, 2],
+                  search=[45, 6, 2], outside=[40, 11, 2]))
+        marks = [[10, 1, 1, 3, 1], [30, 3, 2, 9, 3], [75, 4, 2, 15, 5], [90, 2, 1, 17, 5],
+                 [110, 1, 1, 22, 6], [120, 2, 1, 24, 6]]
+        summary = path_gaps.partition(row, marks, 7)
+        self.assertEqual(summary['intervals'], 1)
+        self.assertEqual(summary['parts']['between'], [20, 5, 1])
+        self.assertEqual(summary['parts']['tail'], [20, 6, 1])
+        self.assertEqual(summary['busiest']['startUs'], 90)
+        with self.assertRaises(ValueError):
+            path_gaps.partition(row, marks, 8)
+
+    def test_verified_terrain_run(self):
+        path = REPORT/'path-phases-land-1-distance-120s-1920x1080-76eefdad55d6-local.json'
+        data = json.loads(path.read_bytes())
+        result = path_gaps.analyze(data, land_off=True)
+        first = result['first']
+        self.assertEqual(first['frame'], 5154)
+        self.assertEqual(first['parts']['between'], [100100, 73787, 3787])
+        self.assertEqual(first['busiest']['locks'], 42098)
+        self.assertEqual(result['stability']['status']['fps'], 'fail')
+        data['pathPhases']['firstSearch']['parts']['outside'][0] -= 1
+        with self.assertRaises(ValueError):
+            path_gaps.analyze(data, land_off=True)
