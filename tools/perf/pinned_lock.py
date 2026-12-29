@@ -88,7 +88,8 @@ def install(routes, host):
         const pin=rt.pinStats();
         pinRows.push([pin[0]-priorPin[0],pin[1]-priorPin[1],pin[2]]);
         priorPin=pin;'''),
-        ('locks:locks.splice(0)', 'locks:locks.splice(0),pinRows:pinRows.splice(0),pinTotals:priorPin.slice(0,2)')]:
+        # sample() runs for preroll as well as both timed windows.
+        ('lockHits:rt.lockCount(),', 'lockHits:rt.lockCount(),pinRows:pinRows.splice(0),pinTotals:priorPin.slice(0,2),')]:
         require(code.count(old) == 1, 'unexpected pin trial hook '+old)
         code = code.replace(old, new)
     routes[SOAK] = mime, lambda: code.encode()
@@ -98,7 +99,11 @@ def verify(samples):
     lock_soak.verify(samples, timing=True)
     orders = quick_soak.order_summaries(samples, False)
     coverage = {}
-    require(not samples[0]['pinRows'], 'unexpected pin preroll')
+    require(samples[0].get('pinRows') == [], 'unexpected pin preroll')
+    for sample in samples:
+        totals = sample.get('pinTotals')
+        require(isinstance(totals, list) and len(totals) == 2 and
+                all(type(n) is int and 0 <= n < 2**53 for n in totals), 'invalid pin totals')
     for before, after in zip(samples, samples[1:]):
         key, rows, end = plane_soak.check_paired(before, after, *plane_soak.fixed_batches(before, after))
         pins = after['pinRows']
