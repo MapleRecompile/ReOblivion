@@ -31,7 +31,8 @@ def arm(rows, raw):
         if 0<excess<2*pause and row['waitUs']!=row['yieldUs']:
             row['majority']='wait' if row['waitUs']>row['yieldUs'] else 'yield'
     stats={}
-    for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits','planeHits','routeHits'):
+    for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits','planeHits','routeHits',
+                  'programPasses','clears','submits','uploads'):
         values=[r[field] for r in rows if field in r]
         if values:
             limit=rank(values,95)
@@ -113,6 +114,9 @@ def paired(samples, orders):
                 event['planeHits']=after['planes'][i]
             if 'routes' in after:
                 event['routeHits']=after['routes'][i]
+            if 'passCounts' in after:
+                _,passes,clears,submits,uploads,_=after['passCounts'][i]
+                event.update(programPasses=passes,clears=clears,submits=submits,uploads=uploads)
             arms[pattern[i%8]].append(event)
             events.append(event)
         out[pattern]={key:arm(group,orders[pattern][key]) for key,group in arms.items()}
@@ -133,7 +137,15 @@ def report(data):
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
     toggle='math'
-    if 'planeModes' in data or 'routeModes' in data:
+    if 'mergeModes' in data:
+        from tools.perf import merge_soak
+        require(data['mergeModes']=={'A':'off','B':'on'} and
+                not any(k in data for k in ('threadModes','planeModes','routeModes')) and
+                all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes')),
+                'wrong merge modes')
+        toggle='merge'
+        orders=merge_soak.verify(samples)['orders']
+    elif 'planeModes' in data or 'routeModes' in data:
         from tools.perf import plane_soak
         route='routeModes' in data
         key='route' if route else 'plane'

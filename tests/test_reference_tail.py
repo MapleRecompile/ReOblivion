@@ -145,3 +145,18 @@ class ReferenceTail(unittest.TestCase):
         data['planeModes']=data['routeModes']
         with self.assertRaisesRegex(ValueError,'wrong route'):
             tail.report(data)
+
+    def test_merged_gpu_passes_keep_workload_and_memory_separate(self):
+        data=recorded('gpu-merge-pair-1920x1080-ec00c32b8cf3')
+        out=tail.report(data)
+        self.assertEqual(out['toggle'],'merge')
+        for pattern,arms in out['orders'].items():
+            self.assertEqual(arms['A']['workload']['submits']['median'],34)
+            self.assertEqual(arms['B']['workload']['submits']['median'],4)
+            for arm in 'AB':
+                self.assertGreater(arms[arm]['workload']['programPasses']['median'],0)
+                self.assertEqual(arms[arm]['p99Ms'],data['summary']['orders'][pattern][arm]['p99Ms'])
+        self.assertTrue(all(r['gpu']['total']>0 for r in data['reload']['soak']))
+        data['routeModes']=data['mergeModes']
+        with self.assertRaisesRegex(ValueError,'wrong merge'):
+            tail.report(data)
