@@ -1,0 +1,74 @@
+diff --git a/web/gpu/programmable.mjs b/web/gpu/programmable.mjs
+--- a/web/gpu/programmable.mjs
++++ b/web/gpu/programmable.mjs
+@@ -326,6 +326,9 @@
+   const aligned=n=>Math.ceil(n/alignment)*alignment;
+   let cursor=0,uploaded=0,enc,open;
+   const used=new Set();
++  // One resolved pair per sampler position, shared across pipelines. Keep
++  // values, never a mutable image wrapper, sampler descriptor or packet.
++  const hot=[];
+   // The GPU buffers are shared by all pipelines, so a per-pipeline
+   // dirty flag would reuse stale values on an A -> B -> A switch.
+   // In batch mode the last snapshot already lives in staging. Writes
+@@ -364,6 +367,9 @@
+     if (batch) stats.submissions++;
+     enc=open=undefined;
+     used.clear();
++    // The view map is weak. Drop even the most recent texture references
++    // once the encoder no longer needs them. Samplers belong to the device.
++    for (const slot of hot) slot.source=slot.texture=null;
+   }
+   function uniform(row,binding,stage,bank,w,h,alphaTest,images) {
+     const ref=stage.result.reflection;
+@@ -576,12 +582,37 @@
+     // The last group is the common case. Revisit the cache only if one of
+     // the views (including mip range) or sampler descriptors changed.
+     const entries=row.entries;
+-    let pos=2;
++    let pos=2,index=0;
+     for (const item of packet.images) {
+-      const {image,s,mip}=item;
+-      const texture=s.type==='cube'?cubeView(image,!mip):
+-        image===null?blackView('2d'):view(image.texture,image.lod,!mip);
+-      const sampler=sample(item);
++      const {image,s,mip,u,v,min,mag}=item;
++      const slot=hot[index++]??={};
++      const cube=s.type==='cube',single=!mip;
++      // Use a private sentinel so missing or malformed resources can never
++      // alias an explicit null binding. Check cube validity even on repeats.
++      const source=image===null?black:image?.texture,lod=image?.lod;
++      let texture=slot.texture,sampler=slot.sampler;
++      if (!texture || source!==slot.source || lod!==slot.lod || cube!==slot.cube ||
++          single!==slot.single || (cube && image!==null && !image?.layout?.cube)) {
++        texture=cube?cubeView(image,single):
++          image===null?blackView('2d'):view(image.texture,image.lod,single);
++        slot.source=source;
++        slot.lod=lod;
++        slot.cube=cube;
++        slot.single=single;
++        slot.texture=texture;
++      }
++      // The sampler is independent of the resource. A material switch can
++      // reuse it even when the view changes. Bias remains a uniform.
++      if (!sampler || u!==slot.u || v!==slot.v || min!==slot.min ||
++          mag!==slot.mag || mip!==slot.mip) {
++        sampler=sample(item);
++        slot.u=u;
++        slot.v=v;
++        slot.min=min;
++        slot.mag=mag;
++        slot.mip=mip;
++        slot.sampler=sampler;
++      }
+       // createBindGroup consumes its descriptor immediately. Reuse only
+       // these two entries, replacing both references on a material change.
+       const current=entries[pos],filtering=entries[pos+1];
+@@ -678,6 +709,7 @@
+     flush();
+     for (const row of black.values()) row.texture.destroy();
+     black.clear();
++    hot.length=0;
+     samplers.clear();
+     for (const modes of modesByAddress) modes.length=0;
+     for (const buffer of new Set(uniforms)) buffer.destroy();
