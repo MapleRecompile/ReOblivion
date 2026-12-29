@@ -2,6 +2,8 @@
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {readFile,stat} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
 import {interactiveBuild,playBuild} from './play_build.mjs';
 import {playEngine} from './play_engine.mjs';
 import {audioAsset,playPacks} from './play_packs.mjs';
@@ -30,8 +32,14 @@ if (scripts) console.error('Using verified compact scalar sidecar scripts');
 const previous=process.env.REOBLIVION_PREVIOUS_DISPATCH;
 const prior=previous===undefined?null:await playBuild(root,previous);
 const engine=playEngine(acquire,root,prior?.acquire);
-const packs=process.env.REOBLIVION_PACKS===undefined?null:await playPacks(process.env.REOBLIVION_PACKS,files,
-  JSON.parse(await readFile(root+'reports/tes4-1.0.228-cb6aa2fb/packs.json')));
+async function mountPacks(directory) {
+  const reports=root+'reports/tes4-1.0.228-cb6aa2fb/';
+  const base=JSON.parse(await readFile(reports+'packs.json'));
+  const release=existsSync(join(directory,'catalog',base.catalog+'.json'))?base:
+    JSON.parse(await readFile(reports+'packs-sound.json'));
+  return playPacks(directory,files,release);
+}
+const packs=process.env.REOBLIVION_PACKS===undefined?null:await mountPacks(process.env.REOBLIVION_PACKS);
 if (zones) console.error('Using verified '+zones+'-zone build',sha);
 else if (dispatch) console.error('Pinned dispatch trial',sha);
 const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,packed:packs?.packed,
