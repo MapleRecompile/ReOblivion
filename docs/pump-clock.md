@@ -84,3 +84,16 @@ node --test tests/perf/{scan_worker,music_resume}.test.mjs
 首轮七项组合的起始读数为 216,744,513 B，第一次检查点为 222,566,392 B，逐帧累计却有 5,887,415 B，比两点之差多 65,536 B。跟踪启动前已注册逐帧观察器，获取 `/clock-prefix` 的异步等待期间可能有页到达，首个检查点才读累计值。这轮未通过 `frame receipts disagree`，已删除失配文件。
 
 现将注册观察器移到启动跟踪完成之后。各窗口结束时将累计计数与 `pages.take()` 同步采样，之后才异步回读图像。回读时到达的页由下一个窗口或末尾排空记录。没有修改收页相等性、预算或音频要求。[回归测试](../tests/test_outdoor_io.py)模拟了回读期间额外到达一页。
+
+### 多次让出累计
+
+```sh
+.venv/bin/python -B -m tools.perf.music_cycles --engine combined-transform build/timer-seven.json build/yield-seven.json
+.venv/bin/python -B -m unittest tests.test_music_cycles
+```
+
+[分组工具](../tools/perf/music_cycles.py)跨窗口连续累计每次音乐让出的墙钟和 CPU，遇到 `readyUs` 不为空时结束一组。时间戳可为零。只把组内第一条记录的余量严格高于五秒、连续提升数为零的组归入 `buffered`。同一帧的两次完成通知可形成两组。未观察到完成的尾段单列，每项总数必须与原始计时相等。
+
+一组是观察到的若干让出。没有按文件或请求 ID 配对。如果读页在让出区间外完成，可能会合并多次读取。墙钟之和排除让出之间的游戏执行时间，`untilReadyUs` 从第一段开始算到通知，包含间隔中的游戏工作。两者均不能直接用作网络延迟。
+
+旧 cold 版 timer 有 41 组符合缓冲条件，35 组让出超过一次。首次合计 426.467 ms，全组合计 629.420 ms。最长一组跨第 4,712 和 4,713 帧，共五次让出，首次 67.917 ms，五次共 218.185 ms。旧 direct 有 44 组，40 组超过一次，首次合计 526.991 ms，全组合计 639.516 ms。这两轮的相机仍未匹配。
