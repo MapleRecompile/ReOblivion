@@ -1,0 +1,180 @@
+{
+  "hot": {
+    "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+    "candidate": "f24bd45530ded5e0a12d0608de35cba0891887bb72f682ec86f5d78b0904732a",
+    "layout": {
+      "bytes": 1081016320,
+      "guest": 7252800,
+      "capacity": 1073741824,
+      "regs": 1080994712,
+      "cpuBytes": 424,
+      "last": 1080995136,
+      "stop": 1080995140,
+      "modules": 65536,
+      "dynamic": 13500416
+    },
+    "candidateLayout": {
+      "bytes": 1081016320,
+      "guest": 7252800,
+      "capacity": 1073741824,
+      "regs": 1080994712,
+      "cpuBytes": 424,
+      "last": 1080995136,
+      "stop": 1080995140,
+      "modules": 65536,
+      "dynamic": 13500416
+    },
+    "excluded": 49,
+    "results": [
+      {
+        "budget": 1,
+        "entries": 8993,
+        "checks": 71944,
+        "complete": 71646,
+        "traps": 270,
+        "other": 28,
+        "wrapped": 30,
+        "nullPage": 929,
+        "mismatches": []
+      },
+      {
+        "budget": 2,
+        "entries": 3035,
+        "checks": 24280,
+        "complete": 24034,
+        "traps": 234,
+        "other": 12,
+        "wrapped": 30,
+        "nullPage": 802,
+        "mismatches": []
+      },
+      {
+        "budget": 4,
+        "entries": 488,
+        "checks": 3904,
+        "complete": 3794,
+        "traps": 110,
+        "other": 0,
+        "wrapped": 11,
+        "nullPage": 350,
+        "mismatches": []
+      },
+      {
+        "budget": 8,
+        "entries": 29,
+        "checks": 232,
+        "complete": 224,
+        "traps": 8,
+        "other": 0,
+        "wrapped": 0,
+        "nullPage": 24,
+        "mismatches": []
+      }
+    ],
+    "finalGuestFirstDiffPerPage": []
+  },
+  "cold": {
+    "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+    "candidate": "f24bd45530ded5e0a12d0608de35cba0891887bb72f682ec86f5d78b0904732a",
+    "cold": 3131,
+    "checks": 18681,
+    "budgets": [
+      4139,
+      6278,
+      8264
+    ],
+    "traps": 140,
+    "hotToCold": 3151,
+    "coldToHot": 1325,
+    "crossZone": 1302,
+    "resumed": 2,
+    "mismatches": [],
+    "finalGuestFirstDiffPerPage": []
+  },
+  "spike": {
+    "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+    "candidate": "f24bd45530ded5e0a12d0608de35cba0891887bb72f682ec86f5d78b0904732a",
+    "entry": "run",
+    "minimum": 8,
+    "excluded": [],
+    "boundedCopies": 8,
+    "added": {
+      "entries": 559,
+      "covered": 559,
+      "complete": 4472,
+      "traps": 0,
+      "other": 0,
+      "uncovered": []
+    },
+    "existing": {
+      "entries": 182,
+      "covered": 182,
+      "complete": 1456,
+      "traps": 0,
+      "other": 0,
+      "uncovered": []
+    },
+    "two": {
+      "sources": 130,
+      "edges": 214,
+      "covered": 183,
+      "complete": 1040,
+      "traps": 0,
+      "other": 0,
+      "skipped": 0,
+      "directed": {
+        "attempts": 31,
+        "complete": 31,
+        "traps": 0,
+        "other": 0,
+        "skipped": 0
+      },
+      "totalCovered": 214,
+      "missing": []
+    }
+  },
+  "traps": {
+    "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+    "candidate": "f24bd45530ded5e0a12d0608de35cba0891887bb72f682ec86f5d78b0904732a",
+    "checks": 128,
+    "traps": 64
+  },
+  "bench": [
+    {
+      "baseline": "da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9",
+      "candidate": "f24bd45530ded5e0a12d0608de35cba0891887bb72f682ec86f5d78b0904732a",
+      "entries": 874,
+      "trapped": 1,
+      "visits": 169413,
+      "pairs": 24,
+      "baselineNs": 40.150401681098856,
+      "candidateNs": 39.9083895568817,
+      "savedNs": 0.050173245264531374,
+      "fasterPairs": 14
+    },
+    {
+      "baseline": "da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9",
+      "candidate": "f24bd45530ded5e0a12d0608de35cba0891887bb72f682ec86f5d78b0904732a",
+      "entries": 874,
+      "trapped": 1,
+      "visits": 169413,
+      "pairs": 24,
+      "baselineNs": 39.4096084716049,
+      "candidateNs": 41.69986954956231,
+      "savedNs": -2.3463370579589515,
+      "fasterPairs": 5
+    },
+    {
+      "baseline": "da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9",
+      "candidate": "f24bd45530ded5e0a12d0608de35cba0891887bb72f682ec86f5d78b0904732a",
+      "entries": 874,
+      "trapped": 1,
+      "visits": 169413,
+      "pairs": 24,
+      "baselineNs": 39.27384557265381,
+      "candidateNs": 39.27384557265381,
+      "savedNs": 0.7348904747569556,
+      "fasterPairs": 15
+    }
+  ]
+}
