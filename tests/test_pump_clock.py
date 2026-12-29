@@ -125,3 +125,23 @@ class PumpClock(unittest.TestCase):
         timer['reload']['soak'][1]['musicDirect'] = []
         with self.assertRaisesRegex(ValueError, 'mixed music policy'):
             pump.evidence(timer)
+
+    def test_direct_reports_are_individually_valid_but_not_a_matched_pair(self):
+        import json
+        from tools.analyze.pe import REPORT
+        timer, direct = [json.loads((REPORT/f'pump-clock-{mode}-io3-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+                         for mode in ('timer', 'direct')]
+        report = pump.compare(timer, direct)
+        self.assertEqual(report['camera']['reasons'], ['horizontal drift'])
+        self.assertFalse(report['camera']['comparable'])
+        a, b = report['trials']
+        self.assertEqual([t['busiest']['cpuUs'] for t in (a, b)], [157414, 150579])
+        self.assertEqual([t['busiest']['frame'] for t in (a, b)], [4975, 5464])
+        self.assertEqual((b['first']['count'], b['first']['maxUs']), (44, 112837))
+        self.assertEqual((b['cpu']['longest']['cpu'], b['cpu']['longest']['engineUnion']), (109768, 1152))
+        self.assertEqual(b['cpu']['ordinary']['cpuOver60'], 5197)
+        self.assertEqual(b['cpu']['maxClockDifferenceUs'], 179)
+        self.assertEqual(direct['reload']['music']['underruns'], 0)
+        self.assertEqual(direct['reload']['assets']['pace']['disk']['queued'], 0)
+        with self.assertRaisesRegex(ValueError, 'trial order'):
+            pump.compare(direct, timer)

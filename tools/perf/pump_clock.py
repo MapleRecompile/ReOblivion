@@ -233,6 +233,17 @@ def compare(timer, direct):
     return dict(camera=camera, trials=checks)
 
 
+def busiest(data):
+    """Locate the busiest lock frame without using its frame time to select it."""
+    peak = data['pathTrial']['mostLocks']
+    i = peak['frame']-1
+    times = data['pumpClock']['frames']
+    require(0 <= i < len(times), 'invalid peak frame')
+    wall, cpu = times[i]
+    return dict(frame=i+1, endUs=sum(w for w, _ in times[:i+1]), locks=peak['locks'],
+                wallUs=wall, cpuUs=cpu, engineUs=data['engineSpans']['frames'][i][-1])
+
+
 def evidence(data):
     check = outdoor_io.evidence(data, 'cold')
     samples = data['reload']['soak']
@@ -242,7 +253,7 @@ def evidence(data):
     if direct:
         require(audio_deadline.summarize(samples) == data['directWake'], 'mismatched direct events')
     return dict(timing=check['timing'], cpu=summarize(samples, data['pumpClock'], direct,
-                                                     data['engineSpans']), first=eligible(data))
+                                                     data['engineSpans']), first=eligible(data), busiest=busiest(data))
 
 
 if __name__ == '__main__':
