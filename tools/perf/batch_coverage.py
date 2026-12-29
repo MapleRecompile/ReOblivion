@@ -57,15 +57,32 @@ def coverage(rows):
                 fixedQuantumNoCooldown=dict(frames=clean, minimum=lower, maximum=upper))
 
 
-def analyze(report):
+def thread_candidates(rows):
+    """Estimate potential Enter -> thread ID sites without inferring call order."""
+    sites=Counter()
+    for row in rows:
+        by_pc={pc:(n,name) for pc,n,name in row['sites']}
+        require(len(by_pc)==len(row['sites']),'duplicate return address')
+        for pc,(n,name) in by_pc.items():
+            queries,other=by_pc.get(pc+6,(0,None))
+            if name=='kernel32.dll!EnterCriticalSection' and other=='kernel32.dll!GetCurrentThreadId':
+                sites[hex(pc)]+=min(n,queries)
+    return dict(frames=len(rows),coincident=sites.total(),byReturn=sites)
+
+
+def analyze(report,*,threads=False):
     require(report.get('batch') is True, 'expected JS batch probe')
     samples = report['reload']['soak']
     summarize(samples)  # Verify pairs, snapshots, turn bounds and one Present.
     pairs = samples[-1]['panPairs']
+    if threads:
+        return thread_candidates([pair[k] for pair in pairs for k in ('first','control')])
     return {key: coverage([pair[key] for pair in pairs]) for key in ('first', 'control')}
 
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('report', type=Path)
-    print(json.dumps(analyze(json.loads(cli.parse_args().report.read_text())), indent=2))
+    cli.add_argument('--threads',action='store_true',help='find nearby lock and thread ID return addresses')
+    args=cli.parse_args()
+    print(json.dumps(analyze(json.loads(args.report.read_text()),threads=args.threads),indent=2))

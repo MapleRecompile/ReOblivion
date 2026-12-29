@@ -41,3 +41,14 @@ class BatchCoverage(unittest.TestCase):
         self.assertEqual(result['constants'], 26+2043)
         self.assertEqual(result['fixedQuantumNoCooldown'],
                          dict(frames=1, minimum=2043-65-2, maximum=2043))
+
+    def test_lock_and_thread_id_site_counts_must_share_a_frame(self):
+        from tools.perf.batch_coverage import thread_candidates
+        enter='kernel32.dll!EnterCriticalSection'
+        tid='kernel32.dll!GetCurrentThreadId'
+        rows=[dict(sites=[[16,7,enter],[22,2,tid],[28,9,'mixed'],[34,9,tid]]),
+              dict(sites=[[16,1,enter],[22,8,tid],[45,9,enter]])]
+        self.assertEqual(thread_candidates(rows),dict(frames=2,coincident=3,byReturn={'0x10':3}))
+        rows[1]['sites'].append([22,1,tid])
+        with self.assertRaisesRegex(ValueError,'duplicate'):
+            thread_candidates(rows)

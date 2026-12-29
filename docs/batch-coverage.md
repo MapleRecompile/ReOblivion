@@ -104,3 +104,21 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 ### 数学与常量组合独立计时
 
 [独立运行](../reports/tes4-1.0.228-cb6aa2fb/math-time-1920x1080-e498f94dc7f1-local.json)采用 e498f94dc7f1 和 `--math`，全程保留连续批处理。1,907 个间隔平均 **31.75 FPS**，平均帧时间 31.50 ms，前后窗 P95 为 35.5 / 33.0 ms，P99 为 46.8 / 44.2 ms，最慢 1% 为 17.19 / 16.82 FPS，最差 10 秒为 31.2 FPS。共提交常量 14,284,771 次、数学 7,001,085 次，返回外层 13,810,332 次。13 个间隔超过 50 ms。最长 90.3 ms 位于第二窗检查点之后。音乐 63 包，欠载 0 次。扣掉等待与让出仍需 31.14 ms，较 60 FPS 预算多 14.47 ms。
+
+## 锁操作与下一次线程号查询
+
+在[室外导入记录](../reports/tes4-1.0.228-cb6aa2fb/pan-imports-1920x1080-a7ac99989bec-local.json)的每个保留帧内，查找 EnterCriticalSection 的返回地址 p 以及 GetCurrentThreadId 的返回地址 p + 6。两项都必须有明确名称。按每帧、每地址分别取两个次数的较小值，再累计。38 帧累计 220,569 次，平均 5,804.45 次。
+
+| 返回地址 p | 对应线程号返回地址 | 同帧较小计数累计 |
+|---|---|---:|
+| 0x6f1a3f | 0x6f1a45 | 88,560 |
+| 0x6dfb1c | 0x6dfb22 | 64,704 |
+| 0x43093c | 0x430942 | 33,790 |
+| 0x444d4b | 0x444d51 | 33,515 |
+
+在本地生成的 regions.cpp 核对这四个入口，首条均为通过地址 0x9eb0d0 的间接调用。每帧仅保留最高频的 64 处，不能据此断言实际连续执行次数。即使以上全部可合并，单靠这四处要节省 1 ms/帧仍需每次净省约 172 ns。下一次实验应在成功加锁之后才检查剩余调度额度、实际导入目标、观察器、栈写入和陷阱。必须保留线程号查询各自的计数、返回地址和停止位置。
+
+```sh
+.venv/bin/python -B -m unittest tests.test_batch_coverage
+.venv/bin/python -B -m tools.perf.batch_coverage --threads reports/tes4-1.0.228-cb6aa2fb/pan-imports-1920x1080-a7ac99989bec-local.json
+```
