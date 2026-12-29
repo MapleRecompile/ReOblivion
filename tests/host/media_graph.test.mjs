@@ -4,7 +4,7 @@ import {guestCom} from '../../web/host/com.mjs';
 import {dynamicImports} from '../../web/host/modules.mjs';
 import {mediaGraph,musicFrames} from '../../web/host/media_graph.mjs';
 
-function fixture(source,timers,frames=300) {
+function fixture(source,timers,frames=300,asyncStart) {
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
   const com=guestCom(new Uint8Array(0x90000),layout);
   const {guest,get,put}=com;
@@ -14,7 +14,7 @@ function fixture(source,timers,frames=300) {
   const mount=source??{has:p=>p==='data/music/test/source.mp3',stat:()=>({bytes:input.length}),
     open:()=>1,close:h=>closed.push(h),async readAt(h,p,n) {reads.push([p,n]);return input.slice(p,p+n);}};
   let time=0;
-  const service=mediaGraph(com,mount,()=>time,e=>events.push(e),timers);
+  const service=mediaGraph(com,mount,()=>time,e=>events.push(e),timers,asyncStart);
   const table=dynamicImports({dynamic_base:()=>0x30000},layout,[],[com.provider]);
   com.bind(table);
   const cls=0x10000,iid=0x10100,out=0x10200,path=0x11000;
@@ -33,15 +33,205 @@ function fixture(source,timers,frames=300) {
     assert.equal(call(graph,0,iid,out),0);
     return get(out);
   }
-  async function render(name='Data/Music/Test/Source.mp3') {
+  function renderFile(name='Data/Music/Test/Source.mp3') {
     guest.set(Buffer.from(name+'\0','utf16le'),path);
-    const result=call(graph,13,path,0);
+    return call(graph,13,path,0);
+  }
+  async function render(name) {
+    const result=renderFile(name);
     if (result.pending!=='io') return result;
     await result.ready;
     return call(graph,13,path,0);
   }
-  return {service:service.service,call,graph,render,query,reads,closed,input,events,out,get,put,advance:ms=>time+=ms};
+  return {service:service.service,call,graph,render,renderFile,query,reads,closed,input,events,out,get,put,advance:ms=>time+=ms};
 }
+
+// Resolve each read explicitly. Neither playback time nor the worker's
+// refill alarm advances just because the event loop gets another turn.
+function delayedMusic(options={}) {
+  const {provider='base',worker=true,frames=2}=options;
+  const alarms=new Set(),reads=[],closed=[];
+  const timers=worker?{
+    setTimeout(fn,ms){const alarm={fn,ms};alarms.add(alarm);return alarm;},
+    clearTimeout(fn){assert.ok(alarms.delete(fn));}
+  }:null;
+  const f=fixture({
+    has:()=>true,stat:()=>({provider,bytes:f.input.length}),open:()=>1,close:h=>closed.push(h),
+    readAt(h,p,n) {
+      assert.equal(h,1);
+      assert.equal(closed.length,0);
+      const {promise,resolve,reject}=Promise.withResolvers();
+      reads.push({p,n,resolve,reject});
+      return promise;
+    }
+  },timers,frames,Object.hasOwn(options,'asyncStart')?options.asyncStart:true);
+  const {call,graph,query,out}=f,views=['b1','b2','b3','b6'].map(query);
+  const [control,position,audio,event]=views;
+  async function release(i=0) {
+    const {p,n,resolve}=reads[i];
+    resolve(f.input.slice(p,p+n));
+    await new Promise(setImmediate);
+  }
+  return {...f,reads,alarms,closed,release,control,position,audio,
+    poll:()=>call(event,8,out,out+4,out+8,0),
+    close(){for (const ptr of [...views,graph]) call(ptr,2);},
+    types:()=>f.events.map(e=>e.type)};
+}
+
+test('async music starts once after first data, counting playback lead from delivery',async()=>{
+  const f=delayedMusic();
+  const {renderFile,call,control,position,audio,events,types,advance,poll,reads,service}=f;
+  assert.equal(renderFile(),0);
+  assert.equal(service(),false);
+  assert.equal(renderFile('./data/music/test/source.mp3'),0);
+  assert.equal(renderFile('data/music/test/other.mp3'),0x80070057);
+  assert.equal(call(position,8,0,0),0);
+  assert.equal(call(control,7),0);
+  assert.equal(call(position,8,0,0),0x80070057);
+  advance(30000);
+  assert.equal(call(control,7),0);
+  assert.equal(call(audio,7,(-300)>>>0),0);
+  assert.equal(service(),true);
+  assert.equal(poll(),0x80004004);
+  assert.equal(f.alarms.size,0);
+  assert.deepEqual(types(),['open','volume']);
+  assert.deepEqual(reads.map(({p,n})=>[p,n]),[[0,f.input.length]]);
+  await f.release();
+  assert.equal(call(control,7),0);
+  assert.deepEqual(types(),['open','volume','data','run']);
+  assert.equal(events[2].asyncStart,true);
+  assert.equal(events[2].readMs,30000);
+  assert.equal(events[2].leadMs,0);
+  assert.equal(events[2].start,0);
+  assert.deepEqual(events[2].bytes,f.input);
+  assert.equal(events[3].delay.run,0.08);
+  assert.equal(service(),false);
+  advance(Math.floor(1000*(2*1152/44100+0.08)));
+  assert.equal(poll(),0x80004004);
+  advance(1);
+  assert.equal(poll(),0);
+  assert.equal(f.get(f.out),1);
+  assert.equal(poll(),0x80004004);
+  assert.equal(call(control,9),0);
+  const rewind=call(position,8,0,0);
+  assert.equal(rewind.pending,'io');
+  assert.equal(reads.length,2);
+  assert.equal(reads[1].p,0);
+  await f.release(1);
+  await rewind.ready;
+  assert.equal(call(position,8,0,0),0);
+  assert.deepEqual(types().slice(-3),['stop','open','data']);
+  assert.ok(!('asyncStart' in events.at(-1)));
+  f.close();
+  assert.deepEqual(f.closed,[1]);
+});
+
+test('a deferred Run begins serial, bounded refills after delivery even without GetEvent',async()=>{
+  const f=delayedMusic({frames:400});
+  assert.equal(f.renderFile(),0);
+  assert.equal(f.call(f.control,7),0);
+  assert.equal(f.call(f.control,8),0);
+  assert.equal(f.call(f.control,7),0);
+  assert.deepEqual(f.types(),['open','pause']);
+  for (let i=0;i<3;i++) {
+    assert.equal(f.service(),true);
+    assert.equal(f.reads.length,i+1);
+    assert.equal(f.alarms.size,0);
+    assert.equal(f.reads[i].p,i*65536);
+    assert.equal(f.reads[i].n,65536);
+    await f.release(i);
+  }
+  assert.deepEqual(f.types(),['open','pause','data','run','data','data']);
+  const packets=f.events.filter(e=>e.type==='data');
+  assert.deepEqual(packets.map(e=>[e.start,e.asyncStart]),[[0,true],[104*1152,undefined],[209*1152,undefined]]);
+  assert.equal(f.service(),false);
+  assert.equal(f.reads.length,3);
+  assert.equal(f.alarms.size,1);
+  assert.equal([...f.alarms][0].ms,Math.ceil(1000*(313*1152/44100-6)));
+  f.close();
+  assert.equal(f.alarms.size,0);
+});
+
+for (const [name,slot] of [['pause',8],['stop',9]]) {
+  test('a pending music start can be cancelled by '+name+' and resumed from sample zero',async()=>{
+    const f=delayedMusic({frames:150});
+    const {call,control,service,poll,types,alarms,reads}=f;
+    assert.equal(f.renderFile(),0);
+    assert.equal(call(control,7),0);
+    f.advance(30000);
+    assert.equal(call(control,slot),0);
+    assert.equal(service(),false);
+    await f.release();
+    f.advance(30000);
+    assert.equal(poll(),0x80004004);
+    assert.deepEqual(types(),['open',name,'data']);
+    assert.equal(reads.length,1);
+    assert.equal(alarms.size,0);
+    assert.equal(call(control,7),0);
+    assert.equal(alarms.size,1);
+    assert.equal(service(),true);
+    assert.equal(service(),true);
+    assert.equal(alarms.size,0);
+    assert.deepEqual(reads.map(({p,n})=>[p,n]),[[0,65536],[65536,f.input.length-65536]]);
+    await f.release(1);
+    assert.deepEqual(types(),['open',name,'data','run','data']);
+    assert.equal(f.events.at(-1).start,104*1152);
+    assert.equal(poll(),0x80004004);
+    f.close();
+  });
+}
+
+test('release during async music startup ignores late data and leaves no refill scheduled',async()=>{
+  const f=delayedMusic({frames:400});
+  assert.equal(f.renderFile(),0);
+  assert.equal(f.call(f.control,7),0);
+  f.close();
+  await f.release();
+  assert.deepEqual(f.closed,[1]);
+  assert.deepEqual(f.types(),['open','close']);
+  assert.equal(f.service(),false);
+  assert.equal(f.alarms.size,0);
+  assert.equal(f.reads.length,1);
+});
+
+test('failed async music reads report the original error without running or retrying',async()=>{
+  for (const reason of ['read failed','short soundtrack read','unsupported soundtrack frame']) {
+    const f=delayedMusic();
+    assert.equal(f.renderFile(),0);
+    assert.equal(f.call(f.control,7),0);
+    const [first]=f.reads;
+    if (reason==='read failed') first.reject(Error(reason));
+    else first.resolve(new Uint8Array(reason==='short soundtrack read'?0:first.n));
+    await new Promise(setImmediate);
+    for (const result of [f.poll(),f.call(f.control,7),f.renderFile()])
+      assert.equal(result.pending,'Error: '+reason);
+    assert.deepEqual(f.types(),['open']);
+    assert.equal(f.service(),false);
+    assert.equal(f.alarms.size,0);
+    assert.equal(f.reads.length,1);
+    f.close();
+    assert.deepEqual(f.closed,[1]);
+  }
+});
+
+test('RenderFile retains the shared IO barrier without opt-in, worker timers or a base track',async()=>{
+  for (const options of [{asyncStart:undefined},{asyncStart:false},{asyncStart:1},{worker:false},
+                         {provider:'mod'},{provider:null}]) {
+    const f=delayedMusic(options);
+    const first=f.renderFile();
+    assert.equal(first.pending,'io');
+    assert.equal(f.renderFile().ready,first.ready);
+    assert.equal(f.reads.length,1);
+    await f.release();
+    await first.ready;
+    assert.equal(f.renderFile(),0);
+    assert.deepEqual(f.types(),['open','data']);
+    assert.ok(!('asyncStart' in f.events.at(-1)));
+    assert.equal(f.call(f.control,7),0);
+    assert.deepEqual(f.types(),['open','data','run']);
+    f.close();
+  }
+});
 
 test('DirectShow streams page-aligned reads and delivers complete MP3 frames across boundaries',async()=>{
   const {render,call,query,graph,reads,input,closed,events,out,get,advance}=fixture();
