@@ -36,6 +36,12 @@
 .venv/bin/python -m tools.perf.play_compact --inline-math
 ```
 
+还可以试用[视锥裁剪合并](docs/plane-scan.md#完整引擎验证)，已包含 `--inline-math`。在同实例双序对照中每帧约省 0.025 / 0.225 ms。独立 1080p 转镜为 **30.59 FPS**，保留为实验选项。从完整的数学版缓存升级，按试玩器分块实测需补充约 1.37 MB 引擎数据。
+
+```sh
+.venv/bin/python -m tools.perf.play_compact --planes
+```
+
 引擎选项互斥。默认紧凑版之外，`--virtual` 使用 [59 处受保护的间接调用](docs/dynamic-edges.md#独立虚调用试玩版)。`--lookup` 在该基础上增加[两段查表](docs/lookup-batch.md)，匹配失败就逐项执行。`--setters` 再尝试[两段虚调用循环](docs/setter-loops.md#修复版与数学模块组合)，配合 `--math` 单独实测 31.52 FPS。各引擎均支持分块加载和 Mod 管理器。
 
 下表每一行都包含前面的批处理功能，只需选一项。省略全部选项或辅助模块编译、摘要验证失败时使用原有 JS 批处理。帧率为查表引擎不同启动的单次结果，不能直接相减估计收益。
