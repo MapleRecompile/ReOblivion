@@ -44,7 +44,37 @@ def insert(driver):
     return driver[:start].replace('extern "C" {',decl+'extern "C" {')+body.replace(site,call+site)+driver[end:]
 
 
-def generate(source,pcs,rows):
+def page_router(pcs):
+    # Store a 1-based page ordinal for each 4 KiB page. A full 512 B
+    # directory would cost 8 times as much zero-initialized space.
+    groups=sorted({pc&~511 for pc in pcs})
+    pages=sorted({bucket>>12 for bucket in groups})
+    lo,hi=pages[0],pages[-1]
+    require(hi-lo<65536 and len(pages)<=65535,'page span too large')
+    ids={p:i for i,p in enumerate(pages,1)}
+    fill='\n'.join(f'    out[{p-lo}]={i};' for p,i in ids.items())
+    arms='\n'.join(f'    case {ids[g>>12]*8+((g>>9)&7)}u: return zone_{g:08x}(c,va,left,prev);'
+                   for g in groups)
+    return f'''
+static unsigned short tier_pages[{hi-lo+1}];
+static __attribute__((noinline)) void fill_pages() {{
+    volatile unsigned short* out=tier_pages;
+{fill}
+}}
+static inline bool tier_region(X86* c,uint32_t va,uint32_t& left,uint32_t& prev) {{
+    const unsigned p=(va>>12)-{lo}u;
+    if (p>={hi-lo+1}u) return false;
+    const unsigned ordinal=tier_pages[p];
+    if (!ordinal) return false;
+    switch ((ordinal<<3)|((va>>9)&7u)) {{
+{arms}
+    default: return false;
+    }}
+}}
+'''
+
+
+def generate(source,pcs,rows,*,pages=False):
     mapping={f'0x{pc-0x400000:08X}':rows[pc] for pc in pcs}
     zones=region_source(source,mapping,pcs,indexed=True,front=True)
     # Inline copies can reorder flag updates across a trapping load. Use
@@ -62,10 +92,14 @@ def generate(source,pcs,rows):
     zones=re.sub(edge,r'--left; static_cast<volatile uint32_t&>(prev)=0x\1u; goto L_\1;',zones)
     # A switch avoids adding a nonzero index array before the guest arena.
     route=region_router(pcs,indexed=False,front=True).replace('bool region(','bool tier_region(')
-    return (zones+route).replace('zone_','tier_zone_')+CONTROL
+    control=CONTROL
+    if pages:
+        route=page_router(pcs)
+        control=control.replace('tier_enabled=on!=0;', 'if (on && !tier_pages[0]) fill_pages(); tier_enabled=on!=0;')
+    return (zones+route).replace('zone_','tier_zone_')+control
 
 
-def rewrite(source,paired,minimum,result):
+def rewrite(source,paired,minimum,result,*,pages=False):
     require(paired,'need late object')
     lookup(source,False)
     m=snapshot(source)
@@ -79,7 +113,7 @@ def rewrite(source,paired,minimum,result):
     pcs=tuple(pc for pc,a,_ in record['counts'] if a>=minimum and pc not in hot)
     require(len(hot)==9042 and len(pcs)==stats['blocks'] and not hot.intersection(pcs),
             'unexpected primary tier')
-    files={'driver.cpp':insert((source/'driver.cpp').read_text()),'prefix.cpp':generate(source,pcs,rows)}
+    files={'driver.cpp':insert((source/'driver.cpp').read_text()),'prefix.cpp':generate(source,pcs,rows,pages=pages)}
     for name,body in files.items():
         (source/name).write_text(body)
         m['files'][name]=sha(source/name)
@@ -88,7 +122,7 @@ def rewrite(source,paired,minimum,result):
     for tool in (Path(__file__),Path(__file__).with_name('ordinary_tier.py')):
         m['generator']['tools/perf/'+tool.name]=sha(tool)
     (source/'manifest.json').write_text(json.dumps(m,sort_keys=True,indent=2)+'\n')
-    result.update(pcs=pcs,selection=stats,sourceMap=profile['sourceMap'],sample=DIGEST)
+    result.update(pcs=pcs,pages=pages,selection=stats,sourceMap=profile['sourceMap'],sample=DIGEST)
     print(stats,flush=True)
 
 
@@ -96,9 +130,10 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output',required=True,type=Path)
     cli.add_argument('--minimum',type=int,default=4)
+    cli.add_argument('--pages',action='store_true',help='use zero-initialized page ordinals')
     args=cli.parse_args()
     result={}
-    wasm=build_trial(args.output,True,lambda src,pair:rewrite(src,pair,args.minimum,result),late_prefix=True)
+    wasm=build_trial(args.output,True,lambda src,pair:rewrite(src,pair,args.minimum,result,pages=args.pages),late_prefix=True)
     result.update(wasm=wasm['sha256'])
     with (args.output/'tier.json').open('x') as f:
         f.write(json.dumps(result,separators=(',',':'))+'\n')
