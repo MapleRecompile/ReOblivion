@@ -316,10 +316,21 @@ def object_profile(marks, trace):
         freq = Counter(values)
         return dict(calls=len(values), distinct=len(freq), peak=max(freq.values(), default=0),
                     inSubmissions=len(freq.keys() & targets))
+    # Temporal association only. Other guest calls between these
+    # observations are invisible and a pointer could be reused.
+    next_visit = None
+    followed = Counter()
+    for (_, tag, pc), n in zip(reversed(rows), reversed(refs)):
+        if tag == 1 and pc == 0x5f614e:
+            next_visit = n
+        elif tag in (2, 4) and n == next_visit:
+            followed[tag] += 1
     targets = set(submitted)
     return dict(submit=stats(submitted), collect=stats(collected), callerESI=stats(visits),
                 checks=stats(checks), removals=stats(removals), sameOrder=submitted == collected,
-                checkedVisits=len(set(visits) & set(checks)))
+                checkedVisits=len(set(visits) & set(checks)),
+                submittedInVisitOrder=[n for n in visits if n in targets] == submitted,
+                nextVisitAfterCheck=followed[2], nextVisitAfterRemoval=followed[4])
 
 
 def evidence(data):

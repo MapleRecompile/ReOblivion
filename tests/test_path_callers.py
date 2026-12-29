@@ -87,3 +87,22 @@ class PathCallers(unittest.TestCase):
         for values in [[3, 0, 3, 3, 0], [3, 3, 3, 3, 1], [4, 4, 4, 4, 0], [3, 3]]:
             with self.assertRaises(ValueError):
                 path_callers.object_profile(marks, dict(trace, activityIds=values))
+
+    def test_combined_identity_record(self):
+        from tools.perf import path_resume, path_trial, stability
+        data = json.loads((REPORT/'path-identities-lighting-1-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        result = path_callers.evidence(data)
+        ids = result['identities']
+        self.assertEqual(result['totals']['gaps'], 166)
+        self.assertEqual(result['totals']['us'], 91000)
+        for key, n, shared in [('submit', 168, 168), ('collect', 168, 168), ('callerESI', 1277, 168),
+                               ('checks', 1208, 99), ('removals', 1202, 93)]:
+            self.assertEqual(ids[key], dict(calls=n, distinct=n, peak=1, inSubmissions=shared))
+        self.assertTrue(ids['sameOrder'] and ids['submittedInVisitOrder'])
+        self.assertEqual(ids['nextVisitAfterCheck'], 1208)
+        self.assertEqual(ids['nextVisitAfterRemoval'], 1202)
+        with path_resume.lighting(True), path_trial.configuration('1'):
+            self.assertEqual(stability.analyze(data)['metrics']['worst10sFps'], [54.2, 54.2])
+        data['musicResume']['boosts'] += 1
+        with self.assertRaisesRegex(ValueError, 'changed music parks'):
+            path_callers.evidence(data)

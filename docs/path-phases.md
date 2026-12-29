@@ -150,3 +150,27 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.path_callers --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --output build/path-callers.json
 .venv/bin/python -B -m unittest tests.test_path_callers
 ```
+
+## 同一帧内的对象是否重复
+
+[复测报告](../reports/tes4-1.0.228-cb6aa2fb/path-identities-lighting-1-distance-120s-1920x1080-76eefdad55d6-local.json)使用简化光照和音乐页恢复，与[前一轮](reduced-graphics.md#简化光照与音乐恢复联测)采用相同选项，新增调用方和帧内编号采样。两次进场后的水平位置最大相差 1.337 个单位。本次 120 秒共 6,836 帧，平均 56.95 FPS，最慢十秒 54.2 FPS，P99 28.1 ms，最慢 1% 为 24.24 FPS。最长帧为第 5,848 帧，141.301 ms。音乐最低提前量 2,675 ms，欠载为零。新增的观测会消耗时间，不能将两轮差值归因于某个开关。
+
+`0x5f6143` 从全局地址 `0xad7800` 加载 ECX，随后进 `0x4529a0` 查询线程号。查询时读取栈上保存的调用方 ESI，即栈顶加 8 字节处。提交时读取栈顶加 44 字节的首个参数，取结果、检查和移除时均取栈顶加 32 字节处。探针只比较这些值的相等关系，检查点只输出帧内编号。地址可能被复用，不能推断稳定角色 ID，也不能跨帧使用。
+
+| 最长帧内采到的事件 | 次数 | 不同编号 | 同时出现在提交集合中的编号 |
+| --- | ---: | ---: | ---: |
+| 提交 | 168 | 168 | 168 |
+| 取结果 | 168 | 168 | 168 |
+| 调用方 ESI | 1,277 | 1,277 | 168 |
+| 队列检查 | 1,208 | 1,208 | 99 |
+| 队列移除 | 1,202 | 1,202 | 93 |
+
+全部提交与取结果的编号顺序相同。每次队列检查、移除的参数都等于之后第一个采到的调用方 ESI。表中统计整帧捕获到的活动，包含与搜索重叠的部分。排除重叠后，166 个相邻间隔合计 91 ms，包含 1,267 组线程查询与临时链表标记。探针没有覆盖所有客体指令，物品锁命中也会截断当前间隔的记录。
+
+单次提交集合中没有发现可按地址去重的对象。下一步从 `0x634748` 检查点之前回溯上层遍历，确认这一帧集中处理的触发条件。优化时应保留原版更新次数、对象顺序以及调度和输入语义。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.path_callers --combined --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --output build/path-identities.json
+.venv/bin/python -B -m unittest tests.test_path_callers
+```
