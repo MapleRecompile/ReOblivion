@@ -40,6 +40,11 @@ class VirtualLookup(unittest.TestCase):
                 virtual_lookup.transform(SOURCE.replace(marker,''),inc,False)
 
     def test_switch_preserves_one_direct_run_and_cross_window_counts(self):
+        for setters in (False,True):
+            with self.subTest(setters=setters):
+                self.check_switch(setters)
+
+    def check_switch(self,setters):
         paths=[SOAK,SAVE,'/tests/host/exterior_worker.mjs',
                *['/web/host/'+name+'.mjs' for name in ('runtime','startup','locals')]]
         routes={p:('text/javascript',(ROOT/p[1:]).read_bytes) for p in paths}
@@ -51,7 +56,9 @@ class VirtualLookup(unittest.TestCase):
                 text=('memory:w.memory,run:w.run,advance\nsidecarActive:!!candidate,'
                       if name=='runtime' else (ROOT/f'web/host/{name}.mjs').read_text())
                 (host/f'web/host/{name}.mjs').write_text(text)
-            virtual_lookup_soak.install(routes,host)
+            virtual_lookup_soak.install(routes,host,setters=setters)
+            runtime=routes['/web/host/runtime.mjs'][1]()
+            self.assertEqual(b'continuousBatch:!!candidate' in runtime,setters)
         code=routes[SOAK][1]().decode()
         self.assertIn('const polls=batchPoll(rt);',code)
         js=code[code.index('export function pairedFrames'):].split('\n}',1)[0]+"""
@@ -69,7 +76,9 @@ for(const size of [43,51]){
 }
 console.log(JSON.stringify(rows));
 """
+        if setters:
+            js=js.replace('lookup_select(x){','setter_select(x){').replace('lookup_count:i=>','setter_count:i=>')
         out=json.loads(subprocess.check_output(['node','--input-type=module'],text=True,input=js))
-        result=lookup_soak.summarize(out)
-        self.assertEqual(result['ABBABAAB']['eight']['hits'],4)
-        self.assertEqual(result['BAABABBA']['five']['hits'],16)
+        result=lookup_soak.summarize(out,setters=setters)
+        self.assertEqual(result['ABBABAAB']['front' if setters else 'eight']['hits'],4)
+        self.assertEqual(result['BAABABBA']['tail' if setters else 'five']['hits'],16)

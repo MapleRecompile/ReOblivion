@@ -7,6 +7,7 @@ import pins from './dispatch_builds.json' with {type:'json'};
 const [original,candidate]=process.argv.slice(2);
 const base=await load(original),trial=await load(candidate);
 const single=[
+  '03c602c1ac017ba11c18f084028c2f37b160658a7dbf42366c0c4be47a98bcd0',
   'e498f94dc7f19fadcf580524590ca15c69c878b5b924a77c8ea2a52406c13c11',
   '895a29cfee4dc46be2b2742950b66ee3fe69a624c78827b3cd1f6cb1ae7a4d43',
   'a7ac99989bec994f1d688950d1a3bceeb54474018b73bf942d6ec3dd3ff7e3fc',

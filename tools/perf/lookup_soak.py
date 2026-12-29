@@ -14,7 +14,7 @@ SOAK='/tests/host/exterior_soak.mjs'
 SWITCH=quick_soak.switch_order
 
 
-def instrument(routes):
+def instrument(routes,*,setters=False):
     # Extend only this temporary server's paired-frame implementation.
     SWITCH(routes)
     mime,read=routes[SOAK]
@@ -29,17 +29,20 @@ def instrument(routes):
       lookup=[lookup.at(-1)];''')]:
         require(text.count(old)==1,'unexpected paired frame hook: '+old)
         text=text.replace(old,new)
+    if setters:
+        require(text.count('w.lookup_count(')==2,'missing pair of counter exports')
+        text=text.replace('w.lookup_count(','w.setter_count(').replace('{pattern,rows,lookup}', '{pattern,rows,setters:lookup}')
     routes[SOAK]=(mime,lambda:text.encode())
 
 
-def summarize(samples):
+def summarize(samples,*,setters=False):
     require(len(samples)==3,'expected two lookup windows')
     result={}
     previous=None
     for sample,pattern in zip(samples[1:],('ABBABAAB','BAABABBA')):
         pair=sample['paired']
         n=len(pair['rows'])
-        counters=pair['lookup']
+        counters=pair['setters' if setters else 'lookup']
         require(pair['pattern']==pattern and n>=40 and len(counters)==n+1 and
                 all(len(row)==2 and all(type(v) is int and 0<=v<2**32 for v in row)
                     for row in counters),'invalid lookup counters')
@@ -58,8 +61,8 @@ def summarize(samples):
             hits=sum(column)
             return dict(hits=hits,mean=hits/len(column),framesWithHits=sum(v>0 for v in column),
                         min=min(column),max=max(column))
-        eight,five=map(stats,zip(*active))
-        result[pattern]=dict(frames=len(active),eight=eight,five=five)
+        labels=('front','tail') if setters else ('eight','five')
+        result[pattern]=dict(frames=len(active),**dict(zip(labels,map(stats,zip(*active)),strict=True)))
     return result
 
 
