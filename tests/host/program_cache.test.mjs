@@ -576,6 +576,34 @@ test('a pass retains replaced buffers and textures until flush, even through wra
   renderer.close();
 });
 
+test('sampled textures remain hazards across merged passes and register again after submission',async t=>{
+  const {draw,renderer,packet,bindings}=setup(t,{batch:true,mergePasses:true});
+  const item=packet.images[0],view={};
+  const first={createView:()=>view},second={createView:()=>view};
+  item.s.type='2d';
+  item.image={texture:first,lod:0};
+  await draw();
+  await draw();
+  renderer.endPass();
+  item.image.texture=second;
+  await draw();
+  item.image=null;
+  await draw();
+  item.image={texture:second,lod:0};
+  await draw();
+  renderer.flush({});
+  assert.equal(renderer.stats().submissions,0);
+  renderer.flush(first);
+  assert.equal(renderer.stats().submissions,1);
+  await draw();
+  renderer.flush(first);
+  assert.equal(renderer.stats().submissions,1);
+  renderer.flush(second);
+  assert.equal(renderer.stats().submissions,2);
+  assert.equal(bindings.draws,6);
+  renderer.close();
+});
+
 test('encoder state changes only when a binding changes and starts fresh on the next pass',async t=>{
   const {draw,renderer,packet,bindings,dynamic}=setup(t,{batch:true});
   const {vertices,indices,pipelines,viewports}=bindings;

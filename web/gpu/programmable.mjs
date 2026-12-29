@@ -321,6 +321,9 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
   const arena=batch?device.createBuffer({size:capacity,usage}):null;
   const uniforms=batch?[arena,arena]:[0,1].map(()=>device.createBuffer({size:8192,usage}));
   const staging=batch?new Uint8Array(capacity):null;
+  // Last raw texture registered at each sampler position in this encoder.
+  // The full used set keeps earlier bindings alive across merged passes.
+  const sampled=[];
   const offsets=new Uint32Array(2);
   const alignment=device.limits?.minUniformBufferOffsetAlignment??256;
   const aligned=n=>Math.ceil(n/alignment)*alignment;
@@ -361,6 +364,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       uploaded=cursor;
     }
     device.queue.submit([enc.finish()]);
+    sampled.length=0;
     if (batch) stats.submissions++;
     enc=open=undefined;
     used.clear();
@@ -633,7 +637,17 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       if (open.vertex!==primary.vertices.buffer) used.add(primary.vertices.buffer);
       if (streams) for (let i=1;i<streams.length;i++) used.add(streams[i].vertices.buffer);
       if (open.index!==packet.indices.buffer) used.add(packet.indices.buffer);
-      for (const {image} of packet.images) if (image) used.add(image.texture);
+      // Distinct textures can share a view. Compare the underlying resource,
+      // never the mutable image wrapper, bind group or resolved view.
+      let slot=0;
+      for (const {image} of packet.images) {
+        const texture=image?.texture;
+        if (texture && sampled[slot]!==texture) {
+          used.add(texture);
+          sampled[slot]=texture;
+        }
+        slot++;
+      }
       if (open.group!==row.group || open.vsOffset!==offsets[0] || open.psOffset!==offsets[1]) {
         pass.setBindGroup(0,row.group,offsets,0,2);
         open.group=row.group;
