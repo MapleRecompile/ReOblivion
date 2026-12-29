@@ -142,6 +142,7 @@ class CompactPlayer(unittest.TestCase):
         self.assertNotIn('--states',common.format_help())
         self.assertNotIn('--inline-math',common.format_help())
         self.assertNotIn('--planes',common.format_help())
+        self.assertNotIn('--merge-passes',common.format_help())
         local=argparse.ArgumentParser()
         player.add_modes(local,allow_scan=True)
         self.assertTrue(local.parse_args(['--scan']).scan)
@@ -203,10 +204,30 @@ class CompactPlayer(unittest.TestCase):
             scripts.assert_called_once()
 
     def test_planes_cli_passes_the_selection_to_the_player(self):
-        with patch('sys.argv',['player','--planes']),patch.object(player,'player_env') as session, \
+        with patch('sys.argv',['player','--planes','--merge-passes']),patch.object(player,'player_env') as session, \
                 patch.object(player.subprocess,'run'):
             player.main()
             self.assertIs(session.call_args.kwargs['planes'],True)
+            self.assertIs(session.call_args.kwargs['merge_passes'],True)
+
+    def test_merge_passes_cli_is_opt_in_and_independent_of_sidecar(self):
+        flag='REOBLIVION_PLAY_MERGE_PASSES'
+        with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
+                patch.dict(player.os.environ,{flag:'1'}),patch.object(player,'measured') as measured, \
+                patch.object(player,'verify_visits'),patch.object(player.subprocess,'run') as run, \
+                patch.object(player,'private_scripts',side_effect=['helper',ValueError('bad helper')]) as scripts:
+            (Path(tmp)/'build').mkdir()
+            for options,digest,helper in [([],player.COMPACT,None),(['--merge-passes'],player.COMPACT,None),
+                                          (['--merge-passes','--lookup','--sidecar'],player.LOOKUP,'helper'),
+                                          (['--merge-passes','--math'],player.COMPACT,None)]:
+                with self.subTest(options=options),patch('sys.argv',['player','--build',tmp,*options]):
+                    player.main()
+                    env=run.call_args.kwargs['env']
+                    self.assertEqual(env.get(flag),'1' if '--merge-passes' in options else None)
+                    self.assertEqual(env.get('REOBLIVION_PLAY_SIDECAR'),helper)
+                    self.assertEqual(measured.call_args.args[1],digest)
+            self.assertEqual(scripts.call_count,2)
+            self.assertFalse(any((Path(tmp)/'build').iterdir()))
 
     def test_scan_private_runtime_requires_one_math_activation(self):
         from tools.perf import reference_batch,state_batch,inline_math

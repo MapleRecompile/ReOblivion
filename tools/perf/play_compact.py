@@ -36,6 +36,8 @@ def add_modes(parser,*,allow_scan=False):
                         help='try Wasm scalar batches even during low-hit windows (implies --sidecar)')
     mode=parser.add_mutually_exclusive_group()
     if allow_scan:
+        parser.add_argument('--merge-passes',action='store_true',
+                            help='submit compatible WebGPU render passes together')
         mode.add_argument('--planes',action='store_true',
                           help='merge bounded frustum plane loops (implies --inline-math)')
         mode.add_argument('--inline-math',action='store_true',
@@ -125,7 +127,8 @@ def scan_objects(trial,*,planes=False):
 
 @contextmanager
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
-               continuous=False,constants=False,math=False,states=False,inline=False,planes=False):
+               continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
+               merge_passes=False):
     inline=inline or planes
     scan=scan or states or inline
     digest=engine_hash(virtual,lookup,setters,scan,planes=planes)
@@ -156,6 +159,9 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
         verify_visits(original,scan_objects(trial,planes=planes) if scan else trial)
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
+        env.pop('REOBLIVION_PLAY_MERGE_PASSES',None)
+        if merge_passes:
+            env['REOBLIVION_PLAY_MERGE_PASSES']='1'
         env.pop('REOBLIVION_PLAY_SIDECAR',None)
         if sidecar or continuous or constants or math or scan:
             try:
@@ -183,7 +189,8 @@ def main():
     if args.budget:
         cmd.append(args.budget)
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
-                    inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,math=args.math) as env:
+                    inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
+                    math=args.math,merge_passes=args.merge_passes) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 
