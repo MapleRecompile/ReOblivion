@@ -27,21 +27,24 @@ candidate.lockSet(0,task,0,0,0);
 candidate.lockSet(1,heap,0,0,0);
 watchStart();
 const start=performance.now();
-step(enter,0x497b2a,task,{8:0x66ca59,28:0x631e04});
+step(enter,0x497b2a,task,{8:0x66ca59,28:0x631e04,32:0x171000});
 step(leave,0x401027,task,{8:0x66cb06,28:0x631e04});
 step(tid,0x4529b2,0,{12:0x4d0ffb},2);
 step(tid,0x4529b2,0,{12:0x4d0ffb});
-step(enter,0x497b2a,task,{8:0x66c4c2,28:0x63474d});
+step(tid,0x4529b2,0,{8:0x171000,12:0x5f614e});
+step(enter,0x497b2a,task,{8:0x66c4c2,28:0x63474d,32:0x27c000});
 step(leave,0x401027,task,{8:0x66c51e,28:0x63474d});
 step(enter,0x401a67,heap,{20:0x401eb1,32:0x5db967,56:0x5ee9ed});
 step(enter,0x401d11,heap,{20:0x401ed3,28:0x5dba14,52:0x5ee9ed});
 for (let j=0;j<16;j++) {
-  step(enter,0x497b2a,task,{8:0x66d46a,40:0x631dee});
+  step(enter,0x497b2a,task,{8:0x66d46a,40:0x631dee,44:0x171000});
   step(leave,0x401027,task,{8:0x66d67c});
 }
 watchPresent(1,start);
 const trace=watchTake();
-assert.deepEqual(trace.points.slice(0,3),[[0x631e04,0],[0x631e04,0],[0x631dee,5]]);
-assert.deepEqual(trace.rows.map(e=>e.slice(1)),[[1,0x4d0ffb],[2,0x63474d],[3,0x63474d],
+assert.deepEqual(trace.points.slice(0,3),[[0x631e04,0],[0x631e04,0],[0x631dee,6]]);
+assert.deepEqual(trace.rows.map(e=>e.slice(1)),[[1,0x4d0ffb],[1,0x5f614e],[2,0x63474d],[3,0x63474d],
   [6,0x5ee9ed],[7,0x5ee9ed]]);
+assert.deepEqual(trace.marks,[1,0,...Array(16).fill([1,0]).flat()]);
+assert.deepEqual(trace.activityIds,[0,1,2,0,0,0]);
 assert.equal(watchTake(),null);

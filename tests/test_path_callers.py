@@ -73,3 +73,17 @@ class PathCallers(unittest.TestCase):
         rows[3][1] = 9
         with self.assertRaisesRegex(ValueError, 'inventory cutoff'):
             path_callers.profile(marks, trace)
+
+    def test_identity_overlap_and_missing_values(self):
+        marks = [[0, k] for k in [1, 2, 5, 7, 1, 2, 5, 6]]
+        trace = dict(marks=[1, 0, 1, 0, 2, 0, 2, 0],
+                     rows=[[0, 1, 0x5f614e], [0, 2, 0x63474d], [0, 4, 0x63475d],
+                           [0, 1, 0x5f614e], [0, 1, 0x4d0ffb]], activityIds=[3, 3, 3, 3, 0])
+        stats = path_callers.object_profile(marks, trace)
+        self.assertEqual(stats['submit'], dict(calls=2, distinct=2, peak=1, inSubmissions=2))
+        self.assertEqual(stats['callerESI'], dict(calls=2, distinct=1, peak=2, inSubmissions=0))
+        self.assertEqual(stats['checkedVisits'], 1)
+        self.assertTrue(stats['sameOrder'])
+        for values in [[3, 0, 3, 3, 0], [3, 3, 3, 3, 1], [4, 4, 4, 4, 0], [3, 3]]:
+            with self.assertRaises(ValueError):
+                path_callers.object_profile(marks, dict(trace, activityIds=values))

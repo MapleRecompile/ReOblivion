@@ -7,12 +7,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.analyze.pe import require
-from tools.perf import path_collect, path_phases
+from tools.perf import approach, path_collect, path_phases, path_resume, view_trial
 from tools.perf.scalar_batch import change
 from tools.perf.scalar_soak import SOAK
 
 INITIAL = '49bdd03288dc4415e6001ca98fa212073b53b1533d3e4731461736bba851ba77'
-DIGEST = "0bff6dd2008dd49338c2f380d034a7ab65ff9a5d511ec56130b4ffbef94945a9"
+CALLERS = '0bff6dd2008dd49338c2f380d034a7ab65ff9a5d511ec56130b4ffbef94945a9'
+DIGEST = '50158258c730f71ca6ca214b03df92a94aea37a289f1e37c278ab4ea88aff748'
 BASE = path_collect.extend
 PREPARE = path_phases.prepare
 INSTRUMENT = path_phases.instrument
@@ -21,7 +22,13 @@ COLLECT = tuple(x+0x16 for x in SUBMIT)
 LABELS = ('', 'thread', 'check', 'endCheck', 'remove', 'endRemove', 'listAlloc', 'listFree', 'lookup11', 'inventory')
 
 CODE = """
-IMPORT(activity) void activity(U,U);
+IMPORT(activity) void activity(U,U,U);
+// Read the argument itself, never dereference it. Submit saves seven
+// words, collect/check/remove four, plus the three-word lock wrapper.
+static inline U argument(U a,U offset) {
+    if (a<65536 || bytes<offset+4 || a>bytes-offset-4) return 0;
+    return load(guest+a+offset);
+}
 static volatile U GLOBAL enabled,observing;
 EXPOSE(watch) void watch(U on) { enabled=on; observing=0; }
 static inline U addrAt(U sp0,U offset) {
@@ -59,17 +66,22 @@ static inline U classify(U p,U a) {
 def extend(source):
     code = BASE(source)
     for old, new in [
-        ('IMPORT(pathMark) void pathMark(U,U,Counter,Counter);', CODE+'IMPORT(pathMark) void pathMark(U,U,Counter,Counter,U);'),
+        ('IMPORT(pathMark) void pathMark(U,U,Counter,Counter);', CODE+'IMPORT(pathMark) void pathMark(U,U,Counter,Counter,U,U);'),
         ('mark=boundary(p);', '''mark=boundary(p);
-        U event=0,route=0;
+        U event=0,route=0,object=0;
         if (mark==1 || mark==5 || mark==6 || mark==7)
             route=addrAt(load(regs+16),mark==1 ? 40 : 28);
-        else if (!mark && observing && thread==1) event=classify(p,load(regs+16));'''),
+        else if (!mark && observing && thread==1) event=classify(p,load(regs+16));
+        if (mark==1) object=argument(load(regs+16),44);
+        else if (mark==5 || (event>>24)==2 || (event>>24)==4)
+            object=argument(load(regs+16),32);
+        // 4529a0 saves caller ESI before copying the global from ECX.
+        else if (event==0x15f614e) object=argument(load(regs+16),8);'''),
         ('if (mark) pathMark(mark,thread,lock_enters+lock_leaves,lookups);', '''if (mark) {
             observing=enabled && (mark==6 || mark==7);
-            pathMark(mark,thread,lock_enters+lock_leaves,lookups,route);
+            pathMark(mark,thread,lock_enters+lock_leaves,lookups,route,object);
         } else if (event) {
-            activity(event>>24,event&0xffffff);
+            activity(event>>24,event&0xffffff,object);
             if ((event>>24)==9) observing=0;
         }''')]:
         require(code.count(old) == 1, 'unexpected caller hook')
@@ -80,11 +92,13 @@ def extend(source):
 RUNTIME = """
   const pathClock=new Float64Array(32768),tags=new Uint8Array(32768),callers=new Uint32Array(32768);
   let used=0,watching=false,pathRecord;
-  function activity(kind,pc) {
+  const objects=new Uint32Array(pathClock.length);
+  function activity(kind,pc,object) {
     if (used<pathClock.length) {
       pathClock[used]=performance.now();
       tags[used]=kind;
       callers[used]=pc;
+      objects[used]=object;
     }
     used++;
   }
@@ -107,7 +121,15 @@ RUNTIME = """
     if (used>pathClock.length || events.length>1024) throw Error('caller overflow');
     const rows=[];
     for (let i=0;i<used;i++) rows.push([Math.round((pathClock[i]-previous)*1000),tags[i],callers[i]]);
-    return {frame,points:events.map(e=>e.slice(5)),rows};
+    // Only emit frame-local ordinal IDs. Never publish guest data pointers.
+    const ids=new Map([[0,0]]);
+    function ordinal(p) {
+      if (!ids.has(p)) ids.set(p,ids.size);
+      return ids.get(p);
+    }
+    const marks=events.map(e=>ordinal(e[7]));
+    const activityIds=Array.from(objects.subarray(0,used),ordinal);
+    return {frame,points:events.map(e=>e.slice(5,7)),rows,marks,activityIds};
   }
 """
 
@@ -117,8 +139,8 @@ def prepare(host):
         raw = PREPARE(host)
     change(host, 'runtime', [
         ('  const pathEvents=[];', RUNTIME+'  const pathEvents=[];'),
-        ('function pathMark(kind,thread,hits,lookups)', 'function pathMark(kind,thread,hits,lookups,route)'),
-        ('Number(hits),Number(lookups)]', 'Number(hits),Number(lookups),route,used]'),
+        ('function pathMark(kind,thread,hits,lookups)', 'function pathMark(kind,thread,hits,lookups,route,object)'),
+        ('Number(hits),Number(lookups)]', 'Number(hits),Number(lookups),route,used,object>>>0]'),
         ('advance,pathMark,', 'advance,pathMark,activity,'),
         ('pathEvents,pathLookups:', 'watchStart,watchPresent,watchTake,pathEvents,pathLookups:')])
     return raw
@@ -137,10 +159,21 @@ def instrument(routes):
     routes[SOAK] = mime, lambda: code.encode()
 
 
-def run(image, chrome, key, build):
+def run(image, chrome, key, build, *, combined=False):
+    setup = approach.install
+
+    def install(routes):
+        setup(routes)
+        if combined:
+            path_resume.instrument(routes)
+
     with patch.object(path_phases, 'prepare', prepare), patch.object(path_phases, 'instrument', instrument), \
-            patch.object(path_collect, 'DIGEST', DIGEST):
-        return path_collect.run(image, chrome, key, build)
+            patch.object(path_collect, 'DIGEST', DIGEST), patch.object(approach, 'install', install), \
+            path_resume.lighting(combined):
+        data = path_collect.run(image, chrome, key, build)
+    if combined:
+        data['musicResume'] = path_resume.summarize(data['reload']['soak'])
+    return data
 
 
 def profile(marks, trace, *, initial=False):
@@ -251,16 +284,60 @@ def profile(marks, trace, *, initial=False):
                 intervals=sorted(edges.values(), key=lambda e:-e['us'])[:32])
 
 
+def object_profile(marks, trace):
+    """Compare equality only within this frame. Addresses can be recycled."""
+    rows = trace['rows']
+    ids, refs = trace['marks'], trace['activityIds']
+    require(len(ids) == len(marks) and len(refs) == len(rows), 'incomplete identity vectors')
+    seen = set()
+    def observe(n, needed):
+        require(type(n) is int and n >= 0 and bool(n) == needed and
+                (not n or n in seen or n == len(seen)+1), 'invalid ordinal')
+        if n:
+            seen.add(n)
+    submitted, collected = [], []
+    for m, n in zip(marks, ids):
+        observe(n, m[1] in (1, 5))
+        if m[1] == 1:
+            submitted.append(n)
+        elif m[1] == 5:
+            collected.append(n)
+    visits, checks, removals = [], [], []
+    for (_, tag, pc), n in zip(rows, refs):
+        visit = tag == 1 and pc == 0x5f614e
+        observe(n, visit or tag in (2, 4))
+        if visit:
+            visits.append(n)
+        elif tag == 2:
+            checks.append(n)
+        elif tag == 4:
+            removals.append(n)
+    def stats(values):
+        freq = Counter(values)
+        return dict(calls=len(values), distinct=len(freq), peak=max(freq.values(), default=0),
+                    inSubmissions=len(freq.keys() & targets))
+    targets = set(submitted)
+    return dict(submit=stats(submitted), collect=stats(collected), callerESI=stats(visits),
+                checks=stats(checks), removals=stats(removals), sameOrder=submitted == collected,
+                checkedVisits=len(set(visits) & set(checks)))
+
+
 def evidence(data):
     digest = data['sidecarSha256']
-    require(digest in (INITIAL, DIGEST), 'unexpected caller helper')
-    with patch.object(path_collect, 'DIGEST', digest):
+    require(digest in (INITIAL, CALLERS, DIGEST), 'unexpected caller helper')
+    combined = 'musicResume' in data
+    with patch.object(path_collect, 'DIGEST', digest), path_resume.lighting(combined):
         summary = path_collect.evidence(data)
+    if combined:
+        view_trial.check_effects(data, view_trial.LIGHTING)
+        require(path_resume.summarize(data['reload']['soak']) == data['musicResume'], 'changed music parks')
     samples = data['reload']['soak']
     traces = [s['callTrace'] for s in samples if s['callTrace'] is not None]
     require(len(traces) == 1 and traces[0]['frame'] == summary['frame'], 'unexpected caller frame')
     marks = next(m for s in samples for n, _, m in s['phases'] if n == summary['frame'])
     result = profile(marks, traces[0], initial=digest == INITIAL)
+    if digest == DIGEST:
+        result['identities'] = object_profile(marks, traces[0])
     totals = result['totals']
     require(summary['counts']['toSubmit'] == totals['gaps'] and
             summary['parts']['toSubmit'] == [totals[k] for k in ('us', 'locks', 'lookups')],
@@ -273,9 +350,10 @@ if __name__ == '__main__':
     for name in ('chrome', 'build', 'output'):
         cli.add_argument('--'+name, type=Path, required=True)
     cli.add_argument('--from-wasm', required=True)
+    cli.add_argument('--combined', action='store_true', help='use reduced lighting and music resume')
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'fresh output required')
-    data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build)
+    data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build, combined=args.combined)
     with args.output.open('x') as out:
         json.dump(data, out, separators=(',', ':'), allow_nan=False)
     print(json.dumps(evidence(data), indent=2))
