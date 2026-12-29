@@ -8,7 +8,7 @@ import unittest
 
 import pefile
 
-from tools.analyze.pe import CONFIG, EXE, ROOT
+from tools.analyze.pe import CONFIG, EXE, REPORT, ROOT
 from tools.perf import path_clock
 
 
@@ -47,6 +47,41 @@ class PathClock(unittest.TestCase):
         rows[0][4] = float('nan')
         with self.assertRaises(ValueError):
             path_clock.summarize(dict(previousHour=9, values=rows), [])
+
+    def test_recorded_hour_crossing(self):
+        report = REPORT/'path-clock-io3-120s-1920x1080-76eefdad55d6-local.json'
+        data = json.loads(report.read_bytes())
+        result = path_clock.evidence(data)
+        self.assertEqual(result['frame'], 5677)
+        self.assertEqual(data['pathPhases']['firstSearch']['us'], 203801)
+        self.assertEqual(result['actors'], 1312)
+        self.assertEqual(result['parents'], {'0x65e446': 1310, '0x66313c': 2})
+        self.assertEqual(result['roots'], {'0x66367a': 1310})
+        self.assertEqual(result['checkParents'], {'0x5f5ffe': 1239})
+        self.assertEqual(result['low'], dict(elapsed=1310, newlyDue=1310, extraNonzero=0))
+        self.assertEqual(result['distinctLow'], 1310)
+        self.assertEqual(result['lowSubmitted'], 170)
+        self.assertEqual(result['identities']['submit']['calls'], 170)
+        self.assertEqual(result['pairs'], 1)
+        old, current, count = result['common'][0]
+        self.assertEqual((old, result['previous'], current, count),
+                         (16.009824752807617, 17.009716033935547, 17.0098819732666, 1310))
+        self.assertLess(result['previous']-old, 1)
+        self.assertGreaterEqual(current-old, 1)
+
+        # Compare both sampling windows *inside this run*. Ordinals have
+        # no meaning across frames or between different browser launches.
+        trace = next(s['callTrace'] for s in data['reload']['soak'] if s['callTrace'])
+        full = [(actor, parent) for actor, parent, *_ in trace['hours']['values'] if parent != 0x63474d]
+        limited = [actor for actor, (_, tag, pc) in zip(trace['activityIds'], trace['rows'], strict=True)
+                   if tag == 1 and pc == 0x5f614e]
+        selected = set(limited)
+        self.assertEqual(len(selected), 1277)
+        self.assertEqual([actor for actor, _ in full if actor in selected], limited)
+        self.assertEqual(sum(parent == 0x65e446 and actor in selected for actor, parent in full), 1275)
+        self.assertEqual(sum(parent == 0x66313c and actor in selected for actor, parent in full), 2)
+        self.assertEqual([j for j, (actor, _) in enumerate(full) if actor not in selected],
+                         [*range(33), 789, 790])
 
     def test_wasm(self):
         with TemporaryDirectory() as tmp:
