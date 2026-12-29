@@ -1,0 +1,106 @@
+--- a/scalar.c
++++ b/scalar.c
+@@ -9,7 +9,11 @@
+ #define IMPORT(x) __attribute__((import_module("env"), import_name(#x)))
+ IMPORT(run) U run(U);
+ IMPORT(charge) void charge(U,U,U,U);
+ IMPORT(advance) U advance(U,U);
++IMPORT(constant) U constant(U,U,U,U);
++static U GLOBAL vs,ps;
++EXPOSE(constants) void constants(U vertex,U pixel) { vs=vertex;ps=pixel; }
++
+ static U GLOBAL guest,bytes,regs,last,stop,base,length,inc,dec,tid,enter,leave,get,set,tls;
+ static volatile U GLOBAL site,pc,sp,completed;
+ static volatile Counter GLOBAL additions,deletions,queries,reads,writes;
+@@ -65,6 +69,15 @@
+             }
+             put(regs,v);put(regs+16,a+cleanup);put(regs+32,target);
+             pc=target;sp=a+cleanup;
++        } else if (p && (p==vs || p==ps)) {
++            // A failed preflight is still a pending ordinary host stop.
++            // JS checks the live receiver, copies the source and commits
++            // this exact 4-argument frame before the next guest instruction.
++            U a=load(regs+16);
++            if (a<65536 || a>bytes-20) return status;
++            U target=load(guest+a);
++            if (target-base>=length || !constant(thread,p,a,target)) return status;
++            pc=target;sp=a+20;
+         } else {
+             // TLS allocation state and lock ownership stay with the original
+             // JS providers. A contention event is consumed once by the caller.
+--- a/web/host/startup.mjs
++++ b/web/host/startup.mjs
+@@ -231,5 +231,29 @@
+       return ix<0?0:first+16*ix;
+     });
+   }
+-  return { handle, advance, importGaps, completed, ready };
++  function constantSlots(provider) {
++    // Only private dynamic slots owned by the runtime's own COM service.
++    // PE imports, custom bindings and observers retain ordinary dispatch.
++    function slot(selector) {
++      const row=late.find(({slot:s})=>s.dll==='@com' && s.name===selector);
++      const b=row?.binding;
++      if (!b?.valid || b.service!==provider || !b.invokeFrame || b.yielding ||
++          b.words!==4 || !row.slot.privateStub || row.slot.stackWords!==4 ||
++          row.slot.callingConvention!=='stdcall') return;
++      const pc=Number(row.slot.stubVA);
++      function commitConstant(thread,esp,next) {
++        const eax=b.invokeFrame(read(esp+4),thread,{start:esp,end:esp+20},read);
++        if (typeof eax!=='number') {
++          if (eax.pending!=='invalid COM receiver') throw Error('unexpected constant result');
++          return {handled:false,pc,symbol:b.symbol,reason:eax.pending};
++        }
++        writeResult(b,esp,next,20,eax);
++        return true;
++      }
++      return {pc,commitConstant};
++    }
++    return [slot('IDirect3DDevice9#94.SetVertexShaderConstantF'),
++            slot('IDirect3DDevice9#109.SetPixelShaderConstantF')];
++  }
++  return { handle, advance, importGaps, completed, ready, constantSlots };
+ }
+--- a/web/host/runtime.mjs
++++ b/web/host/runtime.mjs
+@@ -108,9 +108,39 @@
+     return 0;
+   }
+   const addresses=host.ready(names);
++  const [vs,ps]=host.constantSlots(com.provider);
++  let attached,lost,locked=false,enabled=true,constants=0;
++  function constantBatch(value) {
++    if (typeof value!=='boolean') throw TypeError('constant batch mode');
++    enabled=value;
++    if (!candidate) return;
++    const on=enabled && attached && vs && ps;
++    candidate.constants(on?vs.pc:0,on?ps.pc:0);
++  }
++  function attachDisplay(display,options) {
++    graphics.attach(display);
++    // A custom or replaced loss hook might observe the uncharged prefix.
++    // Batch only when the caller explicitly certifies a pure read.
++    if (options?.constantReadOnly===true) {
++      const descriptor=Object.getOwnPropertyDescriptor(display,'lost');
++      lost=descriptor?.value;
++      // An immutable own data property cannot be replaced between frames.
++      locked=!!descriptor && !descriptor.configurable && !descriptor.writable;
++      if (typeof lost==='function') attached=display;
++    }
++    constantBatch(enabled);
++  }
++  function constant(thread,pc,esp,next) {
++    if (!locked && Object.getOwnPropertyDescriptor(attached,'lost')?.value!==lost) return 0;
++    const slot=(pc>>>0)===vs.pc?vs:ps;
++    const event=slot.commitConstant(thread>>>0,esp>>>0,next>>>0);
++    if (event===true) { constants++;return 1; }
++    waiting=event;
++    return 0;
++  }
+   let idleTurns=0;
+   const candidate=scheduling && last && w.stop_address && addresses.every(pc=>pc>0 && boundImport(pc)) &&
+-    new WebAssembly.Instance(sidecar,{env:{memory:w.memory,run:w.run,advance,
++    new WebAssembly.Instance(sidecar,{env:{memory:w.memory,run:w.run,advance,constant,
+       charge(n,site,pc,sp){scheduling.chargeBatch(n,site>>>0,pc>>>0,sp>>>0);}
+     }}).exports;
+   if (candidate) {
