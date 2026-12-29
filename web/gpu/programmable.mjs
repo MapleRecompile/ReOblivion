@@ -26,7 +26,7 @@ function attributeLayout(elements,streams,inputs,packed) {
 
 function packingViews(target) {
   const {buffer,byteOffset,byteLength}=target;
-  return {target,source:null,prefix:null,
+  return {target,source:null,prefix:null,probeSource:null,probe:null,
     sourceI:null,prefixI:null,sourceB:null,prefixB:null,
     words:new Uint32Array(buffer,byteOffset,byteLength/4),
     floats:new Float32Array(buffer,byteOffset,byteLength/4)};
@@ -36,8 +36,9 @@ export function packConstants(target,reflection,bank,width,height,alphaTest,imag
   return pack(packingViews(target),reflection,bank,width,height,alphaTest,images);
 }
 
-function pack(views,reflection,bank,width,height,alphaTest,images) {
-  const {target,words,floats}=views;
+function pack(views,reflection,bank,width,height,alphaTest,images,destination=views,base=0) {
+  const {target,words,floats}=destination;
+  const start=base>>>2;
   const {floatRegionBytes:f,intRegionBytes:i,boolRegionBytes:b,uniformBytes,viewportOffset}=reflection;
   const vertex=reflection.kind==='vertex';
   const alpha=reflection.alphaTestOffset>=0;
@@ -47,7 +48,7 @@ function pack(views,reflection,bank,width,height,alphaTest,images) {
   if (bias && (vertex || !images || reflection.samplerLodBiasOffset!==trailing ||
       !(count>=4 && count<=16 && count%4===0))) throw Error('unsupported sampler bias layout');
   if (alpha!==!!alphaTest || (alpha && (vertex || reflection.alphaTestOffset!==f+i+b)) ||
-      target.length!==uniformBytes || trailing+4*count!==uniformBytes ||
+      views.target.length!==uniformBytes || trailing+4*count!==uniformBytes ||
       (vertex && viewportOffset!==f+i+b) || f>bank.F.length || i>bank.I.length || b>bank.B.length)
     throw Error('unsupported shader constant layout');
   if (f) {
@@ -57,26 +58,26 @@ function pack(views,reflection,bank,width,height,alphaTest,images) {
       views.prefix=bank.F.subarray(0,f);
       views.source=bank.F;
     }
-    target.set(views.prefix);
+    target.set(views.prefix,base);
   }
   if (i) {
     if (views.sourceI!==bank.I || views.prefixI.length!==i) {
       views.prefixI=bank.I.subarray(0,i);
       views.sourceI=bank.I;
     }
-    target.set(views.prefixI,f);
+    target.set(views.prefixI,base+f);
   }
   if (b) {
     if (views.sourceB!==bank.B || views.prefixB.length!==b) {
       views.prefixB=bank.B.subarray(0,b);
       views.sourceB=bank.B;
     }
-    target.set(views.prefixB,f+i);
+    target.set(views.prefixB,base+f+i);
   }
   for (const d of reflection.floatDefaults) {
     // The translator produces four-number arrays for DEF. Keep typed
     // arrays on set() for overlapping buffers and raw NaN payloads.
-    const v=d.values,at=d.register*4;
+    const v=d.values,at=start+d.register*4;
     if (Array.isArray(v) && v.length===4 && Number.isInteger(at) && at>=0 && at+4<=floats.length) {
       floats[at]=v[0];
       floats[at+1]=v[1];
@@ -84,10 +85,10 @@ function pack(views,reflection,bank,width,height,alphaTest,images) {
       floats[at+3]=v[3];
     } else floats.set(v,at);
   }
-  for (const d of reflection.intDefaults) words.set(d.values,f/4+d.register*4);
-  for (const d of reflection.boolDefaults) words[(f+i)/4+d.register]=+d.value;
+  for (const d of reflection.intDefaults) words.set(d.values,start+f/4+d.register*4);
+  for (const d of reflection.boolDefaults) words[start+(f+i)/4+d.register]=+d.value;
   if (vertex) {
-    const p=viewportOffset/4;
+    const p=start+viewportOffset/4;
     floats[p]=width;
     floats[p+1]=height;
     floats[p+2]=floats[p+3]=0;
@@ -96,20 +97,61 @@ function pack(views,reflection,bank,width,height,alphaTest,images) {
     const {reference,func}=alphaTest;
     if (!Number.isInteger(reference) || reference<0 || reference>255 ||
         !Number.isInteger(func) || func<1 || func>8) throw Error('invalid alpha test');
-    const p=reflection.alphaTestOffset/4;
+    const p=start+reflection.alphaTestOffset/4;
     words[p]=reference;
     words[p+1]=func-1;
     words[p+2]=words[p+3]=0;
   }
   if (bias) {
-    floats.fill(0,trailing/4);
+    floats.fill(0,start+trailing/4,start+views.floats.length);
     for (const {s,bias:value=0} of images) {
       if (!Number.isInteger(s.index) || s.index<0 || s.index>=count || !Number.isFinite(value))
         throw Error('invalid sampler bias');
-      floats[trailing/4+s.index]=value;
+      floats[start+trailing/4+s.index]=value;
     }
   }
   return target;
+}
+
+// Only write into the upload arena when a change is certain. A discarded
+// speculative write could otherwise appear in the alignment gap after a
+// subsequent shorter uniform. The outdoor profile most often changes VS
+// c0, c20, c42 and PS c3. A miss still gets the full bitwise comparison.
+function directChange(views,ref,bank,last,offset,length) {
+  const {floatRegionBytes:f,intRegionBytes:i,boolRegionBytes:b,floatDefaults}=ref;
+  if (ref.alphaTestOffset>=0 || ref.samplerLodBiasOffset>=0 ||
+      ref.intDefaults.length!==0 || ref.boolDefaults.length!==0 || !Array.isArray(floatDefaults) ||
+      !(f>=16 && f%16===0 && i>=0 && i%4===0 && b>=0 && b%4===0) ||
+      !(bank.F instanceof Uint8Array && bank.I instanceof Uint8Array && bank.B instanceof Uint8Array) ||
+      bank.F.byteOffset%4 || bank.F.length<f) return false;
+  let changed=-1;
+  if (views.words.length===length) {
+    const F=bank.F;
+    if (views.probeSource!==F || views.probe.length<f/4) {
+      views.probe=new Uint32Array(F.buffer,F.byteOffset,Math.floor(F.byteLength/4));
+      views.probeSource=F;
+    }
+    const src=views.probe;
+    if (src[0]!==last[offset] || src[3]!==last[offset+3]) changed=0;
+    else if (ref.kind==='vertex') {
+      if (f>=336 && (src[80]!==last[offset+80] || src[81]!==last[offset+81] ||
+          src[82]!==last[offset+82] || src[83]!==last[offset+83])) changed=20;
+      else if (f>=688 && src[168]!==last[offset+168]) changed=42;
+      else return false;
+    } else if (f>=64 && (src[12]!==last[offset+12] || src[13]!==last[offset+13] ||
+        src[14]!==last[offset+14] || src[15]!==last[offset+15])) changed=3;
+    else return false;
+  }
+  // Restrict the unbounded destination views to ordinary in-region DEFs.
+  // DEF overrides a raw bank mismatch. All other forms need the bounded
+  // scratch views for typed-array overlap, errors and nonstandard lengths.
+  for (const {register,values} of floatDefaults) {
+    if (!Number.isInteger(register) || register<0 || register>=f/16 ||
+        register===changed || !Array.isArray(values) || values.length!==4 ||
+        typeof values[0]!=='number' || typeof values[1]!=='number' ||
+        typeof values[2]!=='number' || typeof values[3]!=='number') return false;
+  }
+  return true;
 }
 
 // D3DCMPFUNC minus one is the pass mask for less, equal and greater.
@@ -280,7 +322,7 @@ export async function linkStrip(device,translator,vs,ps,elements,streams,state,c
   return {pipeline,layout,group:bindings.group};
 }
 
-export function programRenderer(device,{batch=false,capacity=1024*1024,mergePasses=false}={}) {
+export function programRenderer(device,{batch=false,capacity=1024*1024,mergePasses=false,directUniforms=false}={}) {
   const pipelines=new Set(),ids=new WeakMap(),samplers=new Map(),views=new WeakMap();
   const variants=new WeakMap();
   const links={vertices:new Map(),layouts:new Map(),id};
@@ -331,6 +373,12 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
   // In batch mode the last snapshot already lives in staging. Writes
   // only advance cursor until wrap, where both lengths are invalidated.
   const stagedWords=batch?new Uint32Array(staging.buffer,0,Math.floor(staging.byteLength/4)):null;
+  const destination=batch?{target:staging,words:stagedWords,
+    floats:new Float32Array(staging.buffer,0,stagedWords.length)}:null;
+  let directWrites=0;
+  function setDirectUniforms(on) {
+    directUniforms=!!on;
+  }
   const previous=batch?[stagedWords,stagedWords]:uniforms.map(()=>new Uint32Array(2048));
   const lengths=[0,0];
   const stats={draws:0,writes:0,bytes:0,avoidedBytes:0,groups:0};
@@ -368,6 +416,20 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
   function uniform(row,binding,stage,bank,w,h,alphaTest,images) {
     const ref=stage.result.reflection;
     const data=row.scratch[binding];
+    if (directUniforms && batch && alignment%4===0 &&
+        directChange(row.views[binding],ref,bank,stagedWords,offsets[binding]>>>2,lengths[binding])) {
+      // draw() reserved both ranges, including the alignment between them.
+      // Publish only after packing. The two paths share the same snapshot.
+      const base=aligned(cursor);
+      pack(row.views[binding],ref,bank,w,h,alphaTest,images,destination,base);
+      offsets[binding]=base;
+      cursor=base+data.length;
+      lengths[binding]=data.length/4;
+      stats.writes++;
+      stats.bytes+=data.length;
+      directWrites++;
+      return;
+    }
     pack(row.views[binding],ref,bank,w,h,alphaTest,images);
     const values=row.views[binding].words,last=previous[binding];
     let i=0;
@@ -674,7 +736,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     stats.draws++;
     return 0;
   }
-  return {draw,flush,endPass,clearEncoder,setMergePasses,stats:()=>({...stats}),close(){
+  return {draw,flush,endPass,clearEncoder,setMergePasses,setDirectUniforms,
+    directCount:()=>directWrites,stats:()=>({...stats}),close(){
     flush();
     for (const row of black.values()) row.texture.destroy();
     black.clear();
