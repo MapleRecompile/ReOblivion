@@ -27,3 +27,31 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.lock_sites --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-cold-lean/candidate --output build/lock-sites-trial.json
 .venv/bin/python -B -m unittest tests.test_lock_sites tests.test_lock_site_records
 ```
+
+## 调用来源与链表快照
+
+[第二轮 120 秒](../reports/tes4-1.0.228-cb6aa2fb/lookup-sites-120s-1920x1080-76eefdad55d6-local.json)保持相同的精简引擎，单独换用[查询观测器](../tools/perf/lookup_sites.inc)。观测器仅处理锁和返回点同时匹配的成功缓存加锁。由客体调用约定可知，导入入口的 ESP 加 24 字节处为查找函数的调用返回地址，再加 4 字节为查询键。EBX 指向查询对象，ESI 指向线程缓存，EBP 此时为零，EDI 保存键。每次先验证寄存器、读取范围、键和返回地址。仅保存汇总计数和每个窗口峰值帧的调用返回地址分布，不保存对象或缓存内容。
+
+锁镜像写回后，在客体继续执行前，读取对象偏移 4 的链表头。每个节点先比较偏移 4 处的字节，未命中再取偏移 8 的下一指针。最多查看 64 个节点。每帧重置调用表，最多记录 32 种调用地址。本轮四窗无无效现场、遍历截断或调用表溢出。观测增加了读操作，快照结果仅描述该时点能看到的路径。
+
+| 帧 | 两条件同时匹配 | 线程缓存对象不同 | 连续同对象同键 | 找到节点 | 节点检查 | 可能需要清空 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3,561 | 100 | 92 | 6 | 93 | 102 | 86 |
+| 3,562 | 70,176 | 57,308 | 53 | 70,126 | 120,935 | 57,260 |
+| 3,563 | 99 | 91 | 6 | 92 | 101 | 85 |
+
+第 3,562 帧位于约 101.22 秒，间隔 266.1 ms，绘制 856 次，等待 0 ms，主动让出 0.3 ms。音乐欠载 0，最低提前量 2,700 ms。峰值帧平均检查 1.72 个节点，35,488 次在首节点找到。前一条有效查询指的是同帧中满足观测条件的前一条，其他路径可能穿插其间。
+
+| 返回点 | 静态调用传入的键 | 峰值帧次数 |
+| --- | --- | ---: |
+| `0x41d1b7` | `0x32` | 34,306 |
+| `0x41d2b7` | `0x27` | 14,192 |
+| `0x41d197` | `0x31` | 12,755 |
+
+这三个包装函数合计占该帧观测查询的 87.3%。当对象与线程缓存记录不同且链表查询命中时，原路径在 `0x41cdaa` 清空 93 个四字节指针，再安装新对象和节点。表中「可能需要清空」取这两个条件的交集，未直接计数后续指令。该帧若全部执行这一步，会写零 21,300,720 字节，通常是反复写同一段内存。相邻两帧只会写约 32 KB。对这部分优先测试[原位整段清零](zero-stos.md)。后续可继续采集三个包装函数的上层调用栈，区分引发遍历的任务。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.lookup_sites --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-cold-lean/candidate --output build/lookup-sites-trial.json
+.venv/bin/python -B -m unittest tests.test_lookup_sites tests.test_lookup_site_records
+```
