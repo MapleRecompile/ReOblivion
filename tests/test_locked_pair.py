@@ -21,7 +21,7 @@ def fixture(mode):
 
 class LockedPair(unittest.TestCase):
     def test_probe_hooks_keep_all_existing_modes(self):
-        for mode in ('draw','priority','list','sampler','returns'):
+        for mode in pair.MODES:
             files=routes()
             path=pair.ini_soak.PROFILE
             files[path]=('text/javascript',(ROOT/path[1:]).read_bytes)
@@ -38,7 +38,7 @@ class LockedPair(unittest.TestCase):
                 subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
                 for marker in ('rt.lockBatch(true);','rt.inlineMathBatch(true);','probes.splice(0)'):
                     self.assertEqual(code.count(marker),1)
-                method={'draw':'cacheDrawState(','priority':'rt.routeSelect(','list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
+                method={'draw':'cacheDrawState(',**dict.fromkeys(pair.ROUTES,'rt.routeSelect('),'list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
                 if mode=='sampler':
                     body=files[gpu][1]().decode()
                     subprocess.run(['node','--check','--input-type=module'],input=body,text=True,check=True)
@@ -50,7 +50,7 @@ class LockedPair(unittest.TestCase):
                 self.assertNotIn('rt.lockBatch(trial',code)
 
     def test_frame_alignment_and_coverage(self):
-        for mode in ('draw','priority'):
+        for mode in ('draw',*pair.ROUTES):
             data=fixture(mode)
             result=pair.verify(data,mode)
             for window in ('ABBABAAB','BAABABBA'):

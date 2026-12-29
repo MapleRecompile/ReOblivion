@@ -11,12 +11,16 @@ from tools.perf.play_compact import SCAN
 from tools.perf.scalar_soak import SOAK
 
 
+ROUTES=('priority','context')
+MODES=(*ROUTES,'draw','list','sampler','returns')
+
+
 def install(routes,host,mode):
     lock_soak.install(routes,host)
     ini_soak.install(routes,'control',async_music=True)
     mime,read=routes[SOAK]
     code=read().decode()
-    if mode in ('priority','list','returns'):
+    if mode in (*ROUTES,'list','returns'):
         path=lock_soak.RUNTIME
         kind,source=routes[path]
         body=source().decode()
@@ -67,7 +71,7 @@ def install(routes,host,mode):
 
 
 def verify(samples,mode):
-    require(mode in ('priority','draw','list','sampler','returns'),'unknown experiment')
+    require(mode in MODES,'unknown experiment')
     # In contrast with the lock A/B trial, every frame here must use locks.
     lock_soak.verify(samples,timing=True)
     orders=quick_soak.order_summaries(samples,False)
@@ -78,7 +82,7 @@ def verify(samples,mode):
         require(len(probes)==len(rows) and end>32,'incomplete counter rows')
         total=miss=frames=completed=0
         for i,(probe,(_,steps,draws,_,_)) in enumerate(zip(probes,rows)):
-            require(len(probe)==(2 if mode=='priority' else 3),'incomplete probe')
+            require(len(probe)==(2 if mode in ROUTES else 3),'incomplete probe')
             hits,misses=probe[:2]
             enabled=key[i%8]=='B'
             require(all(type(v) is int and v>=0 for v in (hits,misses)) and
@@ -141,7 +145,7 @@ if __name__=='__main__':
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--from-wasm',required=True)
     cli.add_argument('--sha256',required=True)
-    cli.add_argument('--mode',choices=('priority','draw','list','sampler','returns'),required=True)
+    cli.add_argument('--mode',choices=MODES,required=True)
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,args.mode)
