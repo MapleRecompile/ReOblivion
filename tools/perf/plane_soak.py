@@ -58,6 +58,32 @@ def install(routes,host,*,timing=False,route=False):
         lastRoute=routeTotal;""")])
 
 
+def fixed_batches(prev,cur):
+    steps=cur['pollTurns']-prev['pollTurns']
+    pairs,states,inline,constants,math=(cur[k]-prev[k] for k in
+        ('pairs','stateHits','inlineHits','constantHits','mathHits'))
+    require(min(pairs,states,inline,constants)>0 and inline<=math and
+            2*pairs+states+constants+math<=steps,'unexpected batch progress')
+    return steps,pairs,states,inline,constants,math
+
+
+def check_paired(prev,cur,steps,pairs,states,inline,constants,math):
+    pattern=cur['paired']['pattern']
+    rows=cur['paired']['rows']
+    side=cur['sideCalls']-prev['sideCalls']
+    require(2*pairs<=side and side+states+constants+math<=steps-cur['idle']+prev['idle']
+            ==sum(row[1] for row in rows),'unexpected sidecar progress')
+    end=len(rows)//8*8
+    for key,total in [('scanned',pairs),('states',states),('inlined',inline)]:
+        values=cur[key]
+        require(len(values)==len(rows) and all(type(v) is int and v>=0 for v in values)
+                and sum(values)==total and all(any(values[i] for i in range(32,end)
+                if pattern[i%8]==arm) for arm in 'AB'),'inactive or invalid '+key)
+    require(len(rows)==cur['timing']['intervals'] and all(2*x+y+z<=row[1] for x,y,z,row in
+            zip(cur['scanned'],cur['states'],cur['inlined'],rows)),'misaligned window')
+    return pattern,rows,end
+
+
 def verify(samples,*,timing=False,route=False):
     require(len(samples)==3,'expected two 30-second windows')
     orders={} if timing else quick_soak.order_summaries(samples,False)
@@ -72,30 +98,15 @@ def verify(samples,*,timing=False,route=False):
         require(len(hits)==cur['timing']['intervals'] and hits and
                 all(type(x) is int and 0<=x<2**32 for x in [prev[counter],cur[counter],*hits]) and
                 (prev[counter]+sum(hits))%2**32==cur[counter],f'invalid {mode} counts')
-        steps=cur['pollTurns']-prev['pollTurns']
-        pairs,states,inline,constants,math=(cur[k]-prev[k] for k in
-            ('pairs','stateHits','inlineHits','constantHits','mathHits'))
-        require(min(pairs,states,inline,constants)>0 and inline<=math and
-                2*pairs+states+constants+math<=steps,'unexpected batch progress')
+        totals=fixed_batches(prev,cur)
+        steps=totals[0]
         if timing:
             require(min(hits)>0 and max(hits)<2**31 and sum(hits)<=steps*per_turn,
                     f'missing or invalid standalone {mode} hits')
             pattern='window'+str(n)
             active=hits
         else:
-            pattern=cur['paired']['pattern']
-            rows=cur['paired']['rows']
-            side=cur['sideCalls']-prev['sideCalls']
-            require(2*pairs<=side and side+states+constants+math<=steps-cur['idle']+prev['idle']
-                    ==sum(row[1] for row in rows),'unexpected sidecar progress')
-            end=len(rows)//8*8
-            for key,total in [('scanned',pairs),('states',states),('inlined',inline)]:
-                values=cur[key]
-                require(len(values)==len(rows) and all(type(v) is int and v>=0 for v in values)
-                        and sum(values)==total and all(any(values[i] for i in range(32,end)
-                        if pattern[i%8]==arm) for arm in 'AB'),'inactive or invalid '+key)
-            require(len(hits)==len(rows) and all(2*x+y+z<=row[1] for x,y,z,row in
-                    zip(cur['scanned'],cur['states'],cur['inlined'],rows)),'misaligned window')
+            pattern,rows,end=check_paired(prev,cur,*totals)
             require(all((x>0)==(pattern[i%8]=='B') and x<=min(2**31-1,per_turn*rows[i][1])
                         for i,x in enumerate(hits)),
                     f'{mode} mode mismatch')
@@ -109,8 +120,7 @@ def verify(samples,*,timing=False,route=False):
     return result
 
 
-def run(image,chrome,key,build,digest,*,timing=False,route=False):
-    mode='route' if route else 'plane'
+def inline_run(image,chrome,key,build,digest,mode,setup):
     require(digest==quick_soak.digest(build/'oblivion.wasm'),f'unexpected {mode} engine')
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
@@ -122,13 +132,20 @@ def run(image,chrome,key,build,digest,*,timing=False,route=False):
             require(not paired and path==build,'expected single run')
             return checked(path,late)
 
-        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,timing=timing,route=route)), \
+        with patch.object(quick_soak,'seed',lambda routes,*_:setup(routes,host)), \
                 patch.object(quick_soak,'checked_wasm',validate):
             data=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
     require(data['reload']['wasmSha256']==digest,f'changed {mode} engine')
-    data['summary'].update(verify(data['reload']['soak'],timing=timing,route=route))
     data.update(sidecarSha256=inline_math.DIGEST,continuousBatch=True,mathBatch=True,
                 scanModes='on',stateModes='on',inlineModes='on')
+    return data
+
+
+def run(image,chrome,key,build,digest,*,timing=False,route=False):
+    mode='route' if route else 'plane'
+    data=inline_run(image,chrome,key,build,digest,mode,
+                    lambda routes,host:install(routes,host,timing=timing,route=route))
+    data['summary'].update(verify(data['reload']['soak'],timing=timing,route=route))
     data[mode+'Modes']='on' if timing else {'A':'off','B':'on'}
     return data
 
