@@ -6,6 +6,8 @@ from tools.analyze.pe import ROOT
 from tools.perf.lean_engine import LEAN
 from tools.perf.opt_driver import PASSES
 from tools.perf.opt_soak import verify, LIMIT
+from tools.perf.ini_soak import workload
+from tools.perf.lock_soak import verify as verify_locks
 from tools.perf.play_compact import SCAN
 
 REPORTS=ROOT/'reports/tes4-1.0.228-cb6aa2fb'
@@ -36,7 +38,8 @@ class OptRecords(unittest.TestCase):
         self.assertEqual(self.builds['stack']['sha256'],self.digests['encode'])
 
     def test_frame_and_music_records(self):
-        for key,sha in self.digests.items():
+        cases={**self.digests,'lean-120s':LEAN}
+        for key,sha in cases.items():
             with self.subTest(key=key):
                 path=REPORTS/f'opt-{key}-1920x1080-{sha[:12]}-local.json'
                 data=json.loads(path.read_bytes())
@@ -52,6 +55,12 @@ class OptRecords(unittest.TestCase):
                 frames=json.loads(json.dumps(verify(data)))
                 self.assertEqual(frames,data['summary']['frames'])
                 self.assertEqual(reload['browser'],'HeadlessChrome/159.0.0.0')
+                seconds=120 if key=='lean-120s' else 60
+                self.assertEqual(data.get('soakSeconds',60),seconds)
+                samples=reload['soak']
+                self.assertEqual(workload(samples,seconds=seconds),data['ini']['windows'])
+                locks=verify_locks(samples,timing=True,seconds=seconds)
+                self.assertEqual(locks['locks'],data['summary']['locks'])
                 elapsed=0
                 for n,window in enumerate(frames['windows'],1):
                     # Checkpoints target cumulative time. A long final frame
