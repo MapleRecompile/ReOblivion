@@ -53,6 +53,24 @@ def excess(windows):
                 residualAtMost50Ms=ordinary / 3000, residualOver50Ms=slow / 3000)
 
 
+def receipt_excess(samples):
+    """Split already validated frameRows by resource receipts, not network traffic."""
+    frame_io_summary(samples)
+    groups = {'withoutPages': [], 'withPages': []}
+    for prev, cur in zip(samples, samples[1:]):
+        rows = cur['frameRows']
+        require(len(rows) == cur['timing']['intervals'] == cur['frame']-prev['frame'], 'incomplete rows')
+        receipts = {r[0] for r in cur['demand']['rows'] if any(r[4:])}
+        for frame, row in enumerate(rows, prev['frame']+1):
+            groups['withPages' if frame in receipts else 'withoutPages'].append(row)
+    result = {}
+    for key, rows in groups.items():
+        n = len(rows)
+        window = [dict(frameRows=rows, timing=dict(intervals=n))] if n else []
+        result[key] = dict(intervals=n, **excess(window))
+    return result
+
+
 def budget(rows):
     """Hold all other work constant. This is arithmetic, not a projected Worker speedup."""
     require(len(rows)>=2 and all(

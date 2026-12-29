@@ -73,3 +73,42 @@ class FrameBudget(unittest.TestCase):
         data[0]['frameRows'].pop()
         with self.assertRaises(ValueError):
             excess(data)
+
+    def test_receipts_join_sparse_frames_across_windows(self):
+        from tools.perf.frame_budget import receipt_excess, excess
+        rows = samples()
+        rows[1]['frameRows'] = [[60000, 2, 5000, 5000], [15000, 1, 0, 0], [105000, 2, 0, 5000]]
+        rows.append(dict(frame=4, waitMs=0, timing=dict(intervals=1, overMs={'100': 0}),
+                         frameRows=[[20000, 1, 0, 0]],
+                         demand=dict(received=32, rows=[[4, 20000, 0, 0, 0, 0, 0, 32]])))
+        result = receipt_excess(rows)
+        a, b = result['withPages'], result['withoutPages']
+        self.assertEqual((a['intervals'], b['intervals']), (2, 2))
+        self.assertAlmostEqual(a['residualAtMost50Ms'], 10/3)
+        self.assertAlmostEqual(b['residualAtMost50Ms'], 0)
+        for field, value in excess(rows[1:]).items():
+            self.assertAlmostEqual(a[field]+b[field], value)
+        rows.pop()
+        rows[1]['demand']['rows'][0][-2] = rows[1]['demand']['received'] = 0
+        empty = receipt_excess(rows)['withPages']
+        self.assertTrue(all(v == 0 for v in empty.values()))
+        rows[1]['frameRows'].pop()
+        with self.assertRaises(ValueError):
+            receipt_excess(rows)
+
+    def test_exterior_receipts_and_ordinary_frame_budget(self):
+        from tools.perf import view_trial, frame_budget, setter_pair
+        from tools.analyze.pe import REPORT
+        import json
+        lighting = json.loads((REPORT/'path-lighting-1-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        mixed = json.loads((REPORT/'setter-pair-lighting-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        with view_trial.configuration(setter_pair.EFFECTS):
+            view_trial.verify(lighting, True)
+        setter_pair.verify(mixed)
+        for data, expected, ms in [(lighting, 82, 14516.846), (mixed, 79, 17308.049)]:
+            s = data['reload']['soak']
+            groups = frame_budget.receipt_excess(s)
+            self.assertEqual(groups['withPages']['intervals'], expected)
+            self.assertAlmostEqual(groups['withoutPages']['residualAtMost50Ms'], ms)
+            for key, value in frame_budget.excess(s[1:]).items():
+                self.assertAlmostEqual(sum(g[key] for g in groups.values()), value)

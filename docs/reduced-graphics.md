@@ -109,3 +109,18 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m unittest tests.test_reduced_records tests.test_distance_records
 node --test tests/vfs/profile.mjs
 ```
+
+## 资源页与普通帧的超时量
+
+[按资源页拆分的测试](../tests/test_frame_budget.py)先校验逐帧记录和配置，按 Present 编号连接稀疏资源页记录，再计算每一帧超出 1/60 秒的时间。短帧不抵消长帧。每帧扣除的显式等待和主动让出最多等于该帧的超时。下表最后一列取未接收资源页、耗时不超过 50 ms 的帧，计算扣除上述暂停后仍超时的合计占全部原始超时的比例。
+
+| 1080p 转镜 120 秒 | 收页帧 / 总帧数 | 总超时 ms | 无页普通帧剩余超时 ms | 占比 |
+| --- | ---: | ---: | ---: | ---: |
+| [短视距加简化光照](../reports/tes4-1.0.228-cb6aa2fb/path-lighting-1-distance-120s-1920x1080-76eefdad55d6-local.json) | 82 / 6,179 | 17,053.41 | 14,516.85 | 85.13% |
+| [相同设置交替测试 D3D9 传参](../reports/tes4-1.0.228-cb6aa2fb/setter-pair-lighting-120s-1920x1080-76eefdad55d6-local.json) | 79 / 5,952 | 20,832.69 | 17,308.05 | 83.08% |
+
+即使按算术扣除所有帧的显式等待和让出，两轮平均帧时间仍比目标多 2.50 和 3.21 ms。应优先减少普通帧重复执行的工作，同时单独追踪尖峰。无页仅表示该间隔游戏 Worker 没有收到新页，期间可以有在途请求或异步解码。这个分组不能判定 GPU、主线程和其他 Worker 各自耗时，也不能估计网络带宽峰值。网络侧需另看[按请求发起时间统计的滑动窗口](audio-window.md#试玩器压缩引擎与音效页联测)。
+
+```sh
+.venv/bin/python -B -m unittest tests.test_frame_budget
+```
