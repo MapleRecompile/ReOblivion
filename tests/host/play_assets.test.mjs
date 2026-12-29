@@ -185,3 +185,55 @@ for (const windowPages of [1,3]) test('warm sound reads settle without extra pag
   assert.equal(source.stats().hits,6);
   assert.equal(source.receivedBytes(),3*page);
 });
+
+for (const Type of [Uint8Array,Buffer,class Alias extends Uint8Array {
+  slice(start,end) {return this.subarray(start,end);}
+}]) test('single-page resident copies and LRU order for '+Type.name,async()=>{
+  const page=65536,reads=[];
+  const source=assets(files,null,2,undefined,{
+    windowPages:3,stats:()=>({}),
+    async readPage(url,n) {
+      const i=Number(url.split('/').at(-1));
+      reads.push(i);
+      const bytes=new Type(new ArrayBuffer(n+8),4,n);
+      bytes.fill(29);
+      bytes[n-1]=73;
+      return bytes;
+    }
+  });
+  await source.readAt(path,0,2*page);
+  const out=source.readCachedAt(path,page-2,2);
+  assert.equal(out.constructor,Uint8Array);
+  assert.deepEqual([...out],[29,73]);
+  out.fill(0);
+  await source.readAt(path,2*page,3);
+  assert.equal(source.readCachedAt(path,page,1),undefined);
+  assert.deepEqual([...source.readCachedAt(path,page-2,2)],[29,73]);
+  assert.deepEqual([...source.readCachedAt(path,2*page,3)],[29,29,73]);
+  assert.deepEqual(source.readCachedAt(path,2*page+3,0),new Uint8Array());
+  assert.throws(()=>source.readCachedAt(path,2*page+2,2),/invalid asset range/);
+  assert.deepEqual(reads,[0,1,2]);
+  assert.deepEqual(source.stats().resident,{reads:3,bytes:7});
+  assert.equal(source.stats().hits,3);
+  assert.equal(source.stats().readWindow.batches,1);
+});
+
+test('a failed resident copy does not count a hit or promote a detached page',async()=>{
+  const pages=[];
+  const source=assets(files,null,2,undefined,{
+    windowPages:3,stats:()=>({}),
+    async readPage(url,n) {
+      const page=new Uint8Array(n);
+      pages.push(page);
+      return page;
+    }
+  });
+  await source.readAt(path,0,131072);
+  structuredClone(pages[0],{transfer:[pages[0].buffer]});
+  assert.throws(()=>source.readCachedAt(path,0,4),TypeError);
+  assert.equal(source.stats().hits,0);
+  assert.equal(source.stats().resident,undefined);
+  await source.readAt(path,131072,3);
+  assert.equal(source.readCachedAt(path,0,4),undefined);
+  assert.equal(source.readCachedAt(path,65536,4).length,4);
+});

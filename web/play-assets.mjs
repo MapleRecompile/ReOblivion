@@ -26,9 +26,9 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
   // either in another async function adds work for every page and join.
   function page(id,index,resident) {
     const key=id+'/'+index;
-    if (cache.has(key)) {
+    const value=cache.get(key);
+    if (value!==undefined) {
       hits++;
-      const value=cache.get(key);
       cache.delete(key);
       cache.set(key,value);
       return value;
@@ -63,8 +63,8 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
   }
   function checkedId(name,offset,size) {
     const id=ids.get(name);
-    if (id===undefined || ![offset,size].every(n=>Number.isSafeInteger(n) && n>=0) ||
-        offset+size>files[id].bytes) throw RangeError('invalid asset range');
+    if (id===undefined || !Number.isSafeInteger(offset) || offset<0 ||
+        !Number.isSafeInteger(size) || size<0 || offset+size>files[id].bytes) throw RangeError('invalid asset range');
     return id;
   }
   // Only a complete, resolved range may skip the asynchronous retry. Don't
@@ -74,6 +74,25 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
     if (!size) return new Uint8Array();
     if (size>131072) return;
     const first=Math.floor(offset/65536),last=Math.floor((offset+size-1)/65536);
+    if (first===last) {
+      const key=id+'/'+first,data=cache.get(key),start=offset%65536;
+      if (!(data instanceof Uint8Array)) return;
+      // Buffer.slice can alias the cache. Only use the native copy for
+      // ordinary Uint8Arrays and preserve the existing subclass path.
+      let out;
+      if (data.constructor===Uint8Array && data.length>=start+size)
+        out=Uint8Array.prototype.slice.call(data,start,start+size);
+      else {
+        out=new Uint8Array(size);
+        out.set(data.subarray(start,start+size));
+      }
+      cache.delete(key);
+      cache.set(key,data);
+      hits++;
+      cachedReads++;
+      cachedBytes+=size;
+      return out;
+    }
     for (let i=first;i<=last;i++)
       if (!(cache.get(id+'/'+i) instanceof Uint8Array)) return;
     const out=new Uint8Array(size);
@@ -86,7 +105,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
       cache.set(key,data);
       hits++;
     }
-    if (width>1 && last!==first) batches++;
+    if (width>1) batches++;
     cachedReads++;
     cachedBytes+=size;
     return out;
