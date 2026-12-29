@@ -46,3 +46,28 @@ const after=grass();""")
         with self.assertRaises(ValueError):
             view_trial.compare(baseline, candidate)
         self.assertNotIn('land', ini_soak.DISTANCE)
+
+    def test_lighting_and_water_leave_terrain_enabled(self):
+        modules = routes()
+        for invalid in ((), ['land', 'land'], ['far'], 'land'):
+            with self.assertRaises(ValueError):
+                view_trial.configuration(invalid)
+        effects = ('canopy', 'specular', 'waterDepth')
+        with view_trial.configuration(effects), path_trial.configuration('1'):
+            ini_soak.install(modules, 'distance')
+            self.assertNotIn('land', ini_soak.DISTANCE)
+        probe = PROBE.replace('[Display]', r'[Display]\r\nbDoCanopyShadowPass=1\r\nbDoSpecularPass=1')
+        probe = probe.replace('[Water]', r'[Water]\r\nbUseWaterDepth=1')
+        probe = probe.replace('[LOD]', r'[LOD]\r\nbDisplayLODLand=1')
+        probe = probe.replace('const after=grass();', """
+assert.equal(int('Display','bDoCanopyShadowPass'),0);
+assert.equal(int('Display','bDoSpecularPass'),0);
+assert.equal(int('Water','bUseWaterDepth'),0);
+assert.equal(int('LOD','bDisplayLODLand'),1);
+const after=grass();""")
+        source = modules[ini_soak.PROFILE][1]().decode()+probe
+        output = subprocess.check_output(['node', '--input-type=module'], cwd=ROOT/'web/vfs', input=source, text=True)
+        rows = json.loads(output)['iniSettings']
+        for key in effects:
+            self.assertEqual((rows[key]['reads'], rows[key]['applied'], rows[key]['writes']), (1, 1, 0))
+            self.assertNotIn(key, ini_soak.DISTANCE)
