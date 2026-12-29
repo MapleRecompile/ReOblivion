@@ -12,7 +12,7 @@ from tools.perf.scalar_soak import SOAK
 
 
 ROUTES=('priority','context','source-fixed','compose','object-chain')
-COUNTED=('bitmap','state-parent','dynamic-tail','lod-math','combined','constant-resume')
+COUNTED=('cold-map','bitmap','state-parent','dynamic-tail','lod-math','combined','constant-resume')
 MODES=(*ROUTES,'draw','list','sampler','returns',*COUNTED)
 
 
@@ -33,6 +33,11 @@ def install(routes,host,mode,*,distance=False):
         if mode=='constant-resume':
             select='rt.resumeMode(trial.enabled());'
             stats='()=>({hits:rt.resumeCount(0),misses:rt.resumeCount(1)})'
+        elif mode=='cold-map':
+            body=body.replace(marker,marker+'''coldSelect:on=>{w.cold_enabled.value=on;},
+    coldStats:()=>({hits:w.cold_hits.value>>>0,misses:w.cold_misses.value>>>0}),''')
+            select='rt.coldSelect(+trial.enabled());'
+            stats='rt.coldStats'
         elif mode=='bitmap':
             body=body.replace(marker,marker+'bitmapCount:i=>w.bitmap_count(i)>>>0,bitmapSelect:w.bitmap_select,')
             select='rt.bitmapSelect(+trial.enabled());'
@@ -102,6 +107,8 @@ def install(routes,host,mode,*,distance=False):
         ('locks:locks.splice(0)','locks:locks.splice(0),probes:probes.splice(0)')]:
         require(code.count(old)==1,'unexpected player hook '+old)
         code=code.replace(old,new)
+    if mode=='cold-map':
+        code=code.replace('next.misses-prior.misses','(next.misses-prior.misses)>>>0')
     routes[SOAK]=(mime,lambda:code.encode())
 
 
@@ -156,6 +163,8 @@ def verify(samples,mode):
                     detail=[a+b for a,b in zip(detail,values)]
             elif mode=='constant-resume':
                 require(hits+misses<=steps, 'more shader resumes than polls')
+            elif mode=='cold-map':
+                require(hits+misses<=65536*steps,'cold dispatch exceeds guest budget')
             elif mode in ('lod-math','dynamic-tail'):
                 require(hits+misses<=65536*steps,'probe count exceeds guest budget')
             elif mode=='state-parent':
@@ -195,7 +204,7 @@ def verify(samples,mode):
         if mode=='constant-resume':
             require(sum(sum(p) for p in probes)<=after['constantHits']-before['constantHits'],
                     'more resume attempts than constant commits')
-        if mode in ('lod-math','dynamic-tail','constant-resume'):
+        if mode in ('cold-map','lod-math','dynamic-tail','constant-resume'):
             coverage[key].update(hitsPerFrame=total/frames,hitRate=total/(total+miss))
         if mode=='state-parent':
             coverage[key].update(minBlocks=85*total,maxBlocks=133*total,

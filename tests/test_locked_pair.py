@@ -41,7 +41,7 @@ class LockedPair(unittest.TestCase):
                 subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
                 for marker in ('rt.lockBatch(true);','rt.inlineMathBatch(true);','probes.splice(0)'):
                     self.assertEqual(code.count(marker),1)
-                method={'constant-resume':'rt.resumeMode(',**dict.fromkeys(('combined','dynamic-tail','lod-math'),'rt.selectGroup('),'state-parent':'rt.parentSelect(','bitmap':'rt.bitmapSelect(','draw':'cacheDrawState(',**dict.fromkeys(pair.ROUTES,'rt.routeSelect('),'list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
+                method={'cold-map':'rt.coldSelect(','constant-resume':'rt.resumeMode(',**dict.fromkeys(('combined','dynamic-tail','lod-math'),'rt.selectGroup('),'state-parent':'rt.parentSelect(','bitmap':'rt.bitmapSelect(','draw':'cacheDrawState(',**dict.fromkeys(pair.ROUTES,'rt.routeSelect('),'list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
                 if mode=='sampler':
                     body=files[gpu][1]().decode()
                     subprocess.run(['node','--check','--input-type=module'],input=body,text=True,check=True)
@@ -83,6 +83,16 @@ class LockedPair(unittest.TestCase):
             sample[1]['probes'][i][2:]=counts
             with self.assertRaisesRegex(ValueError,'transform count'):
                 pair.verify(sample,'compose')
+
+    def test_cold_entries_can_exceed_polls_but_not_block_budget(self):
+        data=fixture('cold-map')
+        data[1]['probes'][33]=[9000,1200]
+        stats=pair.verify(data,'cold-map')['probeCoverage']['ABBABAAB']
+        self.assertEqual(stats['hits'],9021)
+        self.assertAlmostEqual(stats['hitRate'],9021/10221)
+        data[1]['probes'][33]=[65536*data[1]['paired']['rows'][33][1],1]
+        with self.assertRaisesRegex(ValueError,'cold dispatch'):
+            pair.verify(data,'cold-map')
 
     def test_object_budget_charges_at_least_nineteen_blocks(self):
         data=fixture('object-chain')
