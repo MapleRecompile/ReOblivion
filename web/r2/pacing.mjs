@@ -42,8 +42,10 @@ function audioWindow() {
   const slots=job=>Math.ceil(job.bytes/4096);
   let index=0;
   return {
-    due(job) {
-      const end=index+slots(job)-1;
+    due(job, ahead) {
+      // Both audio pages together occupy at most 32 of the 64 short
+      // window slots, so neither projection depends on a future timestamp.
+      const end=index+slots(job)+(ahead?slots(ahead):0)-1;
       // One microsecond of slack prevents a rounded subtraction in a
       // rolling-window observer from retaining the expired request.
       return Math.max(issued[(end-64)&511]+100.001,issued[end&511]+1000.001);
@@ -111,7 +113,7 @@ export function createPacer({
     return { rate, flight, hints, hintBytes, prefetchBytes, unusedBytes };
   }
 
-  function enqueue(id, bytes, { priority = 'needed', deadline = Infinity, expires } = {}) {
+  function enqueue(id, bytes, { priority = 'needed', deadline = Infinity, expires, pageGroup } = {}) {
     const now = update();
     expire(now);
     const rank = priorities.indexOf(priority);
@@ -127,6 +129,7 @@ export function createPacer({
       if (existing.bytes !== bytes) throw new RangeError('conflicting lengths');
       if (existing.controller?.signal.aborted) return false;
       if (!hint) {
+        if (existing.pageGroup !== pageGroup) existing.pageGroup = undefined;
         existing.waiters++;
         existing.rank = Math.min(existing.rank, rank);
         existing.deadline = Math.min(existing.deadline, deadline);
@@ -138,8 +141,25 @@ export function createPacer({
       if (paused || s.hints >= maxHints ||
           s.hintBytes + s.prefetchBytes + unusedBytes + bytes > prefetchLimit) return false;
     }
-    pending.set(id, { id, bytes, rank, deadline, expires, waiters: hint ? 0 : 1 });
+    pending.set(id, { id, bytes, rank, deadline, expires, pageGroup, waiters: hint ? 0 : 1 });
     return true;
+  }
+
+  // If the first packed page is waiting on a rolling limit, the next
+  // sibling may already fit. Reserve the head's original start time even
+  // if the sibling never completes. Recheck after every permit.
+  function fitSibling(head, now) {
+    const due = audio.due(head);
+    if (due <= now || active.size + 2 > concurrency) return head;
+    for (const job of pending.values()) {
+      if (job === head || job.rank !== head.rank || job.deadline !== head.deadline) continue;
+      if (job.pageGroup !== head.pageGroup || job.bytes >= head.bytes ||
+          job.bytes > tokens || flight + job.bytes + head.bytes > flightLimit ||
+          audio.due(job) > now || audio.due(head, job) > due ||
+          tokens - job.bytes + (due - now) * rate / 1000 < head.bytes) break;
+      return job;
+    }
+    return head;
   }
 
   // Return at most one permit. wakeAt is an absolute time, null means wait
@@ -163,8 +183,10 @@ export function createPacer({
           (job.rank === best.rank && job.deadline < best.deadline)) best = job;
     }
     if (best && active.size < concurrency && flight + best.bytes <= flightLimit) {
-      const due = window ? window.due(best) : -Infinity;
       const urgent = audio && best.rank === 0 && best.waiters && best.bytes <= 64 * KiB;
+      if (urgent && best.pageGroup && rate === defaultRate && pending.size > 1)
+        best = fitSibling(best, now);
+      const due = window ? window.due(best) : -Infinity;
       const shortage = Math.max((recovery || urgent) && rate === defaultRate ? 0 : debt, best.bytes - tokens,
         best.waiters ? 0 : (best.bytes - speculative) / share);
       if (shortage > 0 || due > now) {

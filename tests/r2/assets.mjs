@@ -389,6 +389,7 @@ test('player worker binds versioned page IDs to the locked N0 catalog and denies
     },
     async readRange(url,start,end,total,options) {
       calls.push([url,options.priority]);
+      assert.equal(options.pageGroup,meta.files[0].indexes[0]);
       assert.match(url,/^\/packs\/assets\//);
       const bytes=Buffer.from(fixture.blobs[url.slice(7)],'base64');
       assert.equal(bytes.length,total);

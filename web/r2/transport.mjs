@@ -111,7 +111,7 @@ export function createTransport({
     pump();
   }
 
-  function request(url, bytes, range, headers, { signal, priority = 'needed', deadline }) {
+  function request(url, bytes, range, headers, { signal, priority = 'needed', deadline, pageGroup }) {
     signal?.throwIfAborted();
     if (typeof url !== 'string' || !url) throw new TypeError('url');
     if (priority !== 'needed' && priority !== 'blocking') throw new RangeError('priority');
@@ -119,7 +119,7 @@ export function createTransport({
     const job = byKey.get(key) ?? {
       key, id: String(++serial), url, bytes, range, headers, waiters: new Set(), attempt: 0
     };
-    pacer.enqueue(job.id, bytes, { priority, deadline });
+    pacer.enqueue(job.id, bytes, { priority, deadline, pageGroup });
     byKey.set(key, job);
     byId.set(job.id, job);
     return new Promise((resolve, reject) => {

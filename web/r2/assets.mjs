@@ -270,7 +270,9 @@ export async function openAssets({
         const pages = [];
         for (let n = Math.floor(start / PAGE); n * PAGE < end && n < (shard + 1) * PAGES; n++)
           pages.push(descriptor(index, n % PAGES, Math.min(PAGE, file.bytes - n * PAGE), meta.schema));
-        for (const page of await resolvePages(pages, options)) {
+        // Use the index digest to group payloads without exposing the file record.
+        const payload = priority === 'blocking' ? {priority, pageGroup:file.indexes[shard]} : options;
+        for (const page of await resolvePages(pages, payload)) {
           const skip = start % PAGE;
           const part = page.subarray(skip, skip + end - start);
           result.set(part, length - (end - start));
