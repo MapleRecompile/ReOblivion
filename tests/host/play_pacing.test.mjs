@@ -265,3 +265,43 @@ test('a single large Sounds.bsa ReadFile fills each paced window without extra p
   const before=await trial(false),after=await trial(true);
   assert.deepEqual([before,after],[303,237]);
 });
+
+for (const failure of [false,true]) test('a live window shares an evicted reply until settlement, failure '+failure,async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:0});
+  const calls=[],tail=Promise.withResolvers();
+  const reader=pacedReader(async url=>{
+    const i=Number(url.at(-1));
+    calls.push(i);
+    return i===2?tail.promise:body(page,i+1);
+  },version,{clock:Date.now,profile:'economy'});
+  const source=assets(files,fetch,3,version,{...reader,windowPages:3});
+  const tick=async()=>{t.mock.timers.tick(125);await flush();};
+  const window=source.readAt(path,1,2*page);
+  const other=source.readAt(path,3*page,1);
+  await flush();
+  for (let i=0;i<3;i++) await tick();
+  await other;
+  assert.equal(source.readCachedAt(path,0,1),undefined);
+  const again=source.readAt(path,0,1);
+  await tick();
+  assert.deepEqual([...(await again)],[1]);
+  assert.deepEqual(calls,[0,1,2,3]);
+  assert.equal(source.stats().pace.requested,4*page);
+  assert.equal(source.stats().pages,3);
+  if (failure) {
+    tail.resolve(new Response(null,{status:503}));
+    await assert.rejects(window,/503/);
+  } else {
+    tail.resolve(body(page,3));
+    const data=await window;
+    assert.deepEqual([data[0],data[page-1],data.at(-1)],[1,2,3]);
+  }
+  // Page 1 was evicted on the second demand for page 0. The settled
+  // window no longer owns it, so it must pass through the queue again.
+  assert.equal(source.readCachedAt(path,page,1),undefined);
+  const next=source.readAt(path,page,1);
+  await flush();
+  await tick();
+  assert.deepEqual([...await next],[2]);
+  assert.deepEqual(calls,[0,1,2,3,1]);
+});

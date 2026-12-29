@@ -237,3 +237,28 @@ test('a failed resident copy does not count a hit or promote a detached page',as
   assert.equal(source.readCachedAt(path,0,4),undefined);
   assert.equal(source.readCachedAt(path,65536,4).length,4);
 });
+
+test('a shorter window releases only its own share of the common pages',async()=>{
+  const page=65536,reads=[],middle=Promise.withResolvers(),tail=Promise.withResolvers();
+  const src=assets(files,null,1,undefined,{
+    windowPages:3,stats:()=>({}),
+    async readPage(url,n) {
+      const i=Number(url.at(-1));
+      reads.push(i);
+      if (i===1) await middle.promise;
+      if (i===2) await tail.promise;
+      return new Uint8Array(n).fill(i+1);
+    }
+  });
+  await src.readAt(path,0,1);
+  const long=src.readAt(path,1,2*page),short=src.readAt(path,page-1,2);
+  middle.resolve();
+  assert.deepEqual([...await short],[1,2]);
+  assert.equal(src.readCachedAt(path,0,1),undefined);
+  assert.deepEqual([...await src.readAt(path,0,1)],[1]);
+  tail.resolve();
+  assert.equal((await long).at(-1),3);
+  assert.deepEqual(reads,[0,1,2]);
+  await src.readAt(path,page,1);
+  assert.deepEqual(reads,[0,1,2,1]);
+});

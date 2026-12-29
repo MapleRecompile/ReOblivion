@@ -4,6 +4,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
   const base=version?'/asset/'+version+'/':'/asset/';
   if (!Number.isSafeInteger(capacity) || capacity<1) throw RangeError('invalid page cache capacity');
   const ids=new Map(files.map((row,i)=>[row.path,i])),cache=new Map(),pending=new Map();
+  const held=new Map();
   const width=reader?.windowPages??1;
   if (![1,3].includes(width)) throw RangeError('invalid asset read window');
   let received=0,hits=0,batches=0,overlapped=0,misses=0;
@@ -35,7 +36,7 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
     }
     // A small LRU may evict a queued request before it is dispatched.
     // Rejoin that read instead of issuing (and charging) a second request.
-    let request=pending.get(key)??resident;
+    let request=pending.get(key)??resident??held.get(key)?.bytes;
     if (request) hits++;
     else {
       misses++;
@@ -43,6 +44,8 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
       pending.set(key,request);
       request.then(bytes=>{
         pending.delete(key);
+        const owner=held.get(key);
+        if (owner) owner.bytes=bytes;
         // Never resurrect a page evicted while the transfer was in flight.
         if (cache.get(key)===request) cache.set(key,bytes);
       },()=>{
@@ -147,7 +150,23 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
         for (let i=0;i<count;i++) pages[i]=page(id,index+i,pages[i]);
         batches++;
         if (misses-before>1) overlapped++;
-        if (!pages.every(data=>data instanceof Uint8Array)) pages=await Promise.all(pages);
+        if (!pages.every(data=>data instanceof Uint8Array)) {
+          // A slow sibling keeps the other replies alive in Promise.all.
+          // Share those same bytes if another demand evicts them from the
+          // LRU. Only a new demand may promote them back into the cache.
+          for (let i=0;i<count;i++) {
+            const key=id+'/'+(index+i),owner=held.get(key);
+            if (owner) owner.users++;
+            else held.set(key,{users:1,bytes:pages[i] instanceof Uint8Array?pages[i]:undefined});
+          }
+          try {pages=await Promise.all(pages);}
+          finally {
+            for (let i=0;i<count;i++) {
+              const key=id+'/'+(index+i);
+              if (!--held.get(key).users) held.delete(key);
+            }
+          }
+        }
       }
       for (let i=0;i<count;i++) {
         let data=overlap?pages[i]:page(id,index+i,pages?.[i]);
