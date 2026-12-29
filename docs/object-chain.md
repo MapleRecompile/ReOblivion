@@ -25,3 +25,19 @@
 node tools/perf/object_chain.mjs build/fps-locks/seven-full build/fps-locks/object
 .venv/bin/python -B -m unittest tests.test_object_chain
 ```
+
+## 1080p 同次启动交替开关
+
+[同帧时钟记录](../reports/tes4-1.0.228-cb6aa2fb/object-chain-pair-1920x1080-2efa4d6e4038-local.json)使用短视距、七项组合基础、锁批处理和独立游戏 Worker 时钟。两段各 30 秒，每段排除前 32 帧和末尾不足八帧的部分。A 走原块，B 打开守卫。每组分别计算四帧 A 和四帧 B 的平均值，再统计 A 减 B 的中位数。各段 B 帧平均均为 2,551 次尝试、2,519 次成功。入口计一次，每次成功还要至少 18 块，不能超过本帧开启的 run 调用总预算。
+
+| 顺序 | 组数 | CPU 改善组数 | CPU 组差中位 ms | CPU 均值 A → B ms | 帧耗改善组数 | 帧耗组差中位 ms | 帧耗均值 A → B ms | P99 A → B ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 183 | 104 | 0.123 | 19.335 → 19.145 | 100 | 0.075 | 20.118 → 19.822 | 44.4 → 37.4 |
+| BAABABBA | 180 | 108 | 0.206 | 19.429 → 19.462 | 101 | 0.150 | 20.233 → 20.340 | 35.7 → 39.0 |
+
+保留实验，暂不接入试玩。第二段平均值和 P99 反向，两段开启后仍分别有 727 / 732 和 684 / 720 帧仅游戏线程 CPU 就超出 16.67 ms。音乐最低缓冲 2,693 ms，调度欠载 0 次。此记录有开关和 Chrome 跟踪开销，独立室外稳定性须另外测量。
+
+```sh
+REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img .venv/bin/python -B -m tools.perf.paired_clock --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --mode object-chain --build build/fps-locks/object --output build/object-pair.json
+.venv/bin/python -B -m unittest tests.test_locked_pair tests.test_paired_clock
+```

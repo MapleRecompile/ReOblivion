@@ -85,6 +85,22 @@ class PairClock(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'changed paired report'):
             clock.evidence(data)
 
+    def test_recorded_object_pair(self):
+        from tools.analyze.pe import REPORT
+        import json
+        data = json.loads((REPORT/'object-chain-pair-1920x1080-2efa4d6e4038-local.json').read_bytes())
+        result = clock.evidence(data)
+        for order, groups in (('ABBABAAB', 183), ('BAABABBA', 180)):
+            self.assertEqual(result['cpu'][order]['groups'], groups)
+            counts = result['probeCoverage'][order]
+            self.assertEqual(counts['attempts'], 2551 * groups * 4)
+            self.assertEqual(counts['composed'], 2519 * groups * 4)
+        with self.assertRaisesRegex(ValueError, 'unexpected paired run'):
+            clock.evidence(dict(data, probe='compose'))
+        data['summary']['probeCoverage']['ABBABAAB']['attempts'] -= 1
+        with self.assertRaisesRegex(ValueError, 'changed paired report'):
+            clock.evidence(data)
+
     def test_pinned_clock_requires_consistent_helper_and_switches(self):
         pin = clock.pinned_lock
         samples, trace = sample()

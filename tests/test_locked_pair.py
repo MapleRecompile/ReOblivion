@@ -16,7 +16,7 @@ def fixture(mode):
             row['locks']=[2]*41
             row['probes']=[([1,1,2] if mode=='draw' else [7,0]) if row['paired']['pattern'][n%8]=='B'
                            else ([0,0,0] if mode=='draw' else [0,0]) for n in range(41)]
-            if mode=='compose':
+            if mode in ('compose','object-chain'):
                 for p in row['probes']:
                     p.extend([12,10] if p[0] else [0,0])
     return rows
@@ -83,6 +83,16 @@ class LockedPair(unittest.TestCase):
             sample[1]['probes'][i][2:]=counts
             with self.assertRaisesRegex(ValueError,'transform count'):
                 pair.verify(sample,'compose')
+
+    def test_object_budget_charges_at_least_nineteen_blocks(self):
+        data=fixture('object-chain')
+        probe=data[1]['probes'][33]
+        probe[:]=[1,0,3454,3449]
+        coverage=pair.verify(data,'object-chain')['probeCoverage']['ABBABAAB']
+        self.assertEqual((coverage['attempts'],coverage['composed']), (3490,3479))
+        probe[2]+=1
+        with self.assertRaisesRegex(ValueError,'transform count'):
+            pair.verify(data,'object-chain')
 
     def test_list_counts_can_exceed_poll_count_and_require_valid_node_totals(self):
         data=fixture('priority')
