@@ -1,10 +1,11 @@
+import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
 from tests.test_ini_soak import routes
-from tools.analyze.pe import ROOT
+from tools.analyze.pe import REPORT, ROOT
 from tools.perf import lock_soak, opt_soak, path_phases, path_resume
 
 
@@ -40,3 +41,19 @@ class PathResume(unittest.TestCase):
                      [[3, 1, True]], [[4, 0, 1]]):
             with self.assertRaises(ValueError):
                 path_resume.summarize([*samples[:2], dict(samples[-1], parks=rows)])
+
+    def test_music_pages_in_two_full_runs(self):
+        suffix = '-1-distance-120s-1920x1080-76eefdad55d6-local.json'
+        a, b = (json.loads((REPORT/('path-'+name+suffix)).read_bytes()) for name in ('phases','resume'))
+        result = path_resume.compare(a, b)
+        self.assertTrue(result['camera']['comparable'])
+        self.assertEqual(result['counters'], dict(parks=50, boosts=44, over20ms=1,
+                                                  totalUs=404400, longestUs=21800))
+        for name, count in (('before', 6), ('after', 1)):
+            self.assertEqual(result[name]['music']['frames'], 44)
+            self.assertEqual(result[name]['music']['musicBytes'], 44*65536)
+            self.assertEqual(result[name]['music']['over20'], count)
+            self.assertEqual(result[name]['other']['over20'], 0)
+        b['musicResume']['boosts'] -= 1
+        with self.assertRaisesRegex(ValueError, 'boost counters'):
+            path_resume.compare(a, b)

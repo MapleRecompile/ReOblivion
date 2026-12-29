@@ -64,6 +64,13 @@
 
 可加 [`--background-pathing`](docs/path-burst.md#本机试玩) 让游戏在后台处理寻路。短视距对照中，原本集中在一帧的搜索分散到 79 帧，最慢帧从 250.4 降至 130.5 ms。此实验选项可能改变 NPC 的响应时机，只在本次试玩生效。
 
+要同时试用短视距、后台寻路和[音乐页恢复优先级](docs/scan-worker.md#短视距下的音乐页和让出时间)，可以运行下面的命令。打开终端打印的 `#balanced-audio-engine-io3` 地址，让浏览器和服务器共同使用[音频带宽档](docs/audio-window.md#试玩器压缩引擎与音效页联测)。该组合保留远景地形，尚未达到稳定 60 FPS。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.play_compact --lock-cache --merge-passes --async-music --music-resume --cold-spike --background-pathing --lean-engine --short-distance --budget balanced-audio
+```
+
 [六项组合版](docs/combined.md)可用 `--combined` 替换 `--cold-spike`。1080p 短视距连续 120 秒平均 50.15 FPS，最慢帧 231 ms。从精简冷入口版升级引擎约需 0.88 MB。默认配置保持不变。
 
 [位图查询合并](docs/bitmap-wrappers.md)可用 `--bitmap-wrappers` 替换 `--cold-spike`。同实例两窗的典型帧分别节省 0.15 和 0.20 ms，独立 120 秒短视距转镜平均 50.07 FPS，暂不默认启用。

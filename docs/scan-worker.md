@@ -86,3 +86,30 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.check_compact_sidecar --lock-cache --merge-passes --async-music --music-resume --build build/fps-refscan-late/candidate
 .venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --music-resume --budget balanced
 ```
+
+## 短视距下的音乐页和让出时间
+
+[普通恢复](../reports/tes4-1.0.228-cb6aa2fb/path-phases-1-distance-120s-1920x1080-76eefdad55d6-local.json)和[补页后提升优先级](../reports/tes4-1.0.228-cb6aa2fb/path-resume-1-distance-120s-1920x1080-76eefdad55d6-local.json)均采用 120 秒、1080p、短视距、后台寻路及相同的寻路探针。五个检查点朝向相同，最大水平偏差 1.60 个游戏单位。两轮为独立运行，期间还更新了 WebGPU 视图缓存、D3D9 纹理描述和状态写入代码。普通恢复轮额外提取过一张检查缩略图。因此下表只描述两轮观测，不能单独归因整帧变化。
+
+| 指标 | 普通恢复 | 提升优先级 |
+| --- | ---: | ---: |
+| 收到音乐页的帧数 / 总 B | 44 / 2,883,584 | 44 / 2,883,584 |
+| 这些帧累计让出 ms | 609.9 | 396.0 |
+| 这些帧中单帧累计让出最长 ms | 66.6 | 22.0 |
+| 其中累计让出超过 20 ms 的帧 | 6 | 1 |
+| 其他帧中累计让出超过 20 ms 的帧 | 0 | 0 |
+| 音乐最低提前量 ms / 欠载 | 2,677 / 0 | 2,692 / 0 |
+| 整轮平均 FPS / 最慢 1% FPS | 48.79 / 20.81 | 48.73 / 19.93 |
+| 整轮超过 50 ms 的帧数 | 18 | 18 |
+
+[新增记录](../tools/perf/path_resume.py)只在读取未结束时记录后台任务。试验轮有 50 次后台让出，44 次在任务完成前实际提升优先级。最长一次 21.8 ms，总计 404.4 ms。单帧可以有多次让出，也可能在收页前一帧已经开始等待读取。此项与按到达帧聚合的 396 ms 统计口径不同。音乐欠载由自动检查统计，未试听。这个选项保留为可选项。整体帧率仍受其他因素限制。
+
+按[寻路复现说明](path-burst.md#复现)准备好两份引擎。以下命令可重新采样，输出必须使用新路径。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.path_phases --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --background 1 --output build/phase-audio-control.json
+.venv/bin/python -B -m tools.perf.path_resume --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --output build/phase-audio-resume.json
+.venv/bin/python -B -m tools.perf.music_pages build/phase-audio-control.json build/phase-audio-resume.json
+.venv/bin/python -B -m unittest tests.test_path_resume tests.test_music_pages
+```
