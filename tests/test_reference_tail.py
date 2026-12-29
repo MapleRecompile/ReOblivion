@@ -200,3 +200,16 @@ class ReferenceTail(unittest.TestCase):
         data['mergeModes']=data['directModes']
         with self.assertRaisesRegex(ValueError,'wrong direct'):
             tail.report(data)
+
+    def test_store_dispatch_counts_are_runs_on_the_merged_player(self):
+        data=recorded('store-guard-pair-1920x1080-4145e32b0b1f')
+        out=tail.report(data)
+        self.assertEqual(out['toggle'],'stores')
+        for pattern,arms in out['orders'].items():
+            self.assertEqual(arms['A']['workload']['storeHits']['p95'],0)
+            self.assertGreater(arms['B']['workload']['storeHits']['median'],0)
+            for arm in 'AB':
+                self.assertEqual(arms[arm]['p99Ms'],data['summary']['orders'][pattern][arm]['p99Ms'])
+        data['lockModes']='on'
+        with self.assertRaisesRegex(ValueError,'wrong store'):
+            tail.report(data)
