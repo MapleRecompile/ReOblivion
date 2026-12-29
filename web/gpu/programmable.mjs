@@ -281,7 +281,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
   // This index only selects a bucket. Every field must match, including
   // flags and the color format, even when two descriptors collide.
   const buckets=new Array(512);
-  let recent;
+  let recent,lastVS,lastPS,lastElements;
   function pipelineBucket(k) {
     // Mix stable numeric fields only. Format and flags may share a bucket.
     return (k.vertex*31+k.pixel*61+k.decl*127+k.stride*19+k.indexSize+
@@ -463,9 +463,14 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     const format=color?.texture.format??'bgra8unorm';
     const {alphaTest,strip=true,blend,depth=true}=packet;
     const s=packet.stencil;
+    // Cache only the most recent identity-to-ID mappings. The pixel
+    // identity always belongs to the original, unspecialized shader.
     // Snapshot mutable blend and stencil data by value. Only the stencil
     // reference is dynamic and is applied separately inside the pass.
-    const fields={vertex:id(vs),pixel:id(ps),decl:id(elements),stride,streamKey,
+    const vertex=recent && vs===lastVS?recent.fields.vertex:id(vs);
+    const pixel=recent && ps===lastPS?recent.fields.pixel:id(ps);
+    const decl=recent && elements===lastElements?recent.fields.decl:id(elements);
+    const fields={vertex,pixel,decl,stride,streamKey,
       format,indexSize,cull,mask,
       compare,write,depth,strip,
       alpha:!!alphaTest,bias:!!packet.lodBias,cube:packet.cubeMask??0,src:blend?.src,
@@ -504,7 +509,12 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     }
     // An insertion always makes its own row recent, including while the
     // pipeline is still linking. An older evicted row cannot remain here.
+    // Publish all three identities with the selected row. A failed
+    // specialization above must leave the previous mappings intact.
     recent=row;
+    lastVS=vs;
+    lastPS=ps;
+    lastElements=elements;
     if (row.error) return {pending:'WebGPU program: '+row.error};
     if (!row.pipeline) return {pending:'io',ready:row.ready};
     const [x,y,width,height,z0,z1]=viewport;
@@ -632,7 +642,7 @@ export function programRenderer(device,{batch=false,capacity=1024*1024}={}) {
     links.vertices.clear();
     links.layouts.clear();
     pipelines.clear();
-    recent=undefined;
+    recent=lastVS=lastPS=lastElements=undefined;
     buckets.fill(undefined);
     groups=new WeakMap();
   }};

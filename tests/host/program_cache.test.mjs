@@ -642,6 +642,31 @@ test('recent pipelines cannot hide an unavailable alpha, bias or cube specializa
   renderer.close();
 });
 
+test('rejected specializations cannot pair new shader or declaration identities with old IDs',async t=>{
+  const {renderer,packet,draw,pipelines,bindings,translator}=setup(t,{batch:true});
+  const reject={specializeShader(){throw Error('unavailable');}};
+  await draw();
+  const original=bindings.pipelines[0];
+  for (const key of ['vs','ps','elements']) {
+    const old=packet[key],count=pipelines.length;
+    packet[key]=key==='elements'?old.slice():{...old};
+    packet.alphaTest={func:3,reference:42};
+    assert.match(renderer.draw({},reject,packet).pending,/unavailable/);
+    delete packet.alphaTest;
+    const pending=renderer.draw({},translator,packet);
+    assert.equal(pending.pending,'io',key);
+    assert.equal(renderer.draw({},translator,packet).ready,pending.ready);
+    await pending.ready;
+    await draw();
+    assert.notEqual(bindings.pipelines.at(-1),original);
+    packet[key]=old;
+    await draw();
+    assert.equal(bindings.pipelines.at(-1),original);
+    assert.equal(pipelines.length,count+1);
+  }
+  renderer.close();
+});
+
 test('pipeline retries share only matching pending work and preserve link failures',async t=>{
   const {renderer,packet,draw,pipelines}=setup(t,{batch:true});
   const target={rtv:{},dsv:{}},translator={linkShaderSemantics:()=>({ok:true})};
