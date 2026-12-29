@@ -41,3 +41,23 @@ class DirectRegionTest(unittest.TestCase):
                 dr.attach(original,0x810000,0x810001)
             with self.assertRaises(ValueError):
                 dr.attach(original+' ',0x810000,0x820000)
+
+    def test_pinned_full_and_stream_reports(self):
+        import json
+        from tools.analyze.pe import REPORT
+        from tools.perf import paired_clock
+        data = json.loads((REPORT/'direct-region-full-2dcf10909a39-local.json').read_bytes())
+        stream = json.loads((REPORT/'direct-region-stream-2dcf10909a39-local.json').read_bytes())
+        self.assertEqual(data['reference'], dr.compose_cold.COMBINED_TRANSFORM)
+        self.assertEqual(data['trial'], paired_clock.ENGINES['direct-region'])
+        self.assertEqual(data['guestBytes'], 1 << 30)
+        self.assertEqual(data['routes'], 88)
+        self.assertEqual(sum(r['checks'] for r in data['results']), 100360)
+        self.assertTrue(all(not r['mismatches'] for r in data['results']))
+        self.assertEqual(data['directed'], dict(seeds=556, checks=6460, reached=2194, miss=1006,
+                                                traps=16, disabled=3230, distinct=547))
+        self.assertEqual(stream['previous']['sha'], data['reference'])
+        self.assertEqual(stream['anchored']['sha'], data['trial'])
+        self.assertEqual(stream['anchored']['reusable'], 0)
+        self.assertEqual(stream['load']['upgrade']['changed']['requested'], 17886277)
+        self.assertEqual(stream['load']['warm']['requested'], 18919)

@@ -42,6 +42,11 @@ class LockedPair(unittest.TestCase):
                 for marker in ('rt.lockBatch(true);','rt.inlineMathBatch(true);','probes.splice(0)'):
                     self.assertEqual(code.count(marker),1)
                 method={'cold-map':'rt.coldSelect(','constant-resume':'rt.resumeMode(',**dict.fromkeys(('combined','dynamic-tail','lod-math'),'rt.selectGroup('),'state-parent':'rt.parentSelect(','bitmap':'rt.bitmapSelect(','draw':'cacheDrawState(',**dict.fromkeys(pair.ROUTES,'rt.routeSelect('),'list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
+                if mode=='cold-map':
+                    runtime=files[pair.lock_soak.RUNTIME][1]().decode()
+                    for name in ('cold_enabled','cold_hits','cold_misses'):
+                        self.assertEqual(runtime.count('w.'+name+'.value'),1)
+                    self.assertIn('(next.misses-prior.misses)>>>0',code)
                 if mode=='sampler':
                     body=files[gpu][1]().decode()
                     subprocess.run(['node','--check','--input-type=module'],input=body,text=True,check=True)
@@ -53,7 +58,7 @@ class LockedPair(unittest.TestCase):
                 self.assertNotIn('rt.lockBatch(trial',code)
 
     def test_frame_alignment_and_coverage(self):
-        for mode in ('draw','priority','context','source-fixed'):
+        for mode in ('draw','priority','context','source-fixed','direct-region'):
             data=fixture(mode)
             result=pair.verify(data,mode)
             for window in ('ABBABAAB','BAABABBA'):

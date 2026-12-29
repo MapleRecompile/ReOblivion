@@ -61,7 +61,6 @@ for(const [n,pcs] of Object.entries(plan(added,links))) {
     throw Error('mismatches '+result.mismatches.length+' budget '+n);
   }
 }
-console.log(JSON.stringify(summary));
 const directed={seeds:seeds.length,checks:0,reached:0,miss:0,traps:0,disabled:0};
 const reached=[];
 for(const edge of seeds) {
@@ -94,4 +93,5 @@ for(const edge of seeds) {
 assert.equal(fast.w.route_count(),summary.results.reduce((sum,x)=>sum+x.checks,summary.routes)+
              directed.checks-directed.disabled);
 assert.deepEqual(guestDiff(a.guest,b.guest),[]);
-console.log(JSON.stringify({...directed,distinct:reached.length,guestBytes:a.guest.length}));
+console.log(JSON.stringify({...summary,directed:{...directed,distinct:reached.length},
+                            guestBytes:a.guest.length}));
