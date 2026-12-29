@@ -23,6 +23,8 @@ LOOKUP='e498f94dc7f19fadcf580524590ca15c69c878b5b924a77c8ea2a52406c13c11'
 SETTERS='3bf9e7ce585665e3156d59610e007e82ce55ac9bfbc80da93fe90417a2ae89fd'
 SCAN='ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d'
 SCAN_PREFIX='0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'
+PLANES='3f73b7b18a8fae92ed0e44f93c4fb5559bbc0a6626249050164ee667733aaaf5'
+PLANE_PREFIX='fe65b777d3b1ffdcfe45ceb500eebac6c5385af9f54ec9a14bf6a9473c5a92b4'
 STACK=ROOT/'build/fps-stack-single/candidate'
 
 
@@ -34,6 +36,8 @@ def add_modes(parser,*,allow_scan=False):
                         help='try Wasm scalar batches even during low-hit windows (implies --sidecar)')
     mode=parser.add_mutually_exclusive_group()
     if allow_scan:
+        mode.add_argument('--planes',action='store_true',
+                          help='merge bounded frustum plane loops (implies --inline-math)')
         mode.add_argument('--inline-math',action='store_true',
                           help='perform six D3DX transforms in the state sidecar (implies --states)')
         mode.add_argument('--states',action='store_true',
@@ -45,10 +49,11 @@ def add_modes(parser,*,allow_scan=False):
     mode.add_argument('--lookup',action='store_true',help='guard whole lookup passes before the virtual calls')
 
 
-def engine_hash(virtual,lookup,setters=False,scan=False):
+def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False):
+    scan=scan or planes
     require(sum(map(bool,(virtual,lookup,setters,scan)))<=1,'select a single player variant')
     if scan:
-        return SCAN
+        return PLANES if planes else SCAN
     if setters:
         return SETTERS
     return LOOKUP if lookup else VIRTUAL if virtual else COMPACT
@@ -77,7 +82,8 @@ def helper_for(*,constants=False,math=False,scan=False,states=False,inline=False
     return prepare,expected
 
 
-def private_scripts(session,continuous=False,*,constants=False,math=False,scan=False,states=False,inline=False):
+def private_scripts(session,continuous=False,*,constants=False,math=False,scan=False,states=False,inline=False,planes=False):
+    inline=inline or planes
     states=states or inline
     scan=scan or states
     prepare,expected=helper_for(constants=constants,math=math,scan=scan,states=states,inline=inline)
@@ -96,6 +102,8 @@ def private_scripts(session,continuous=False,*,constants=False,math=False,scan=F
         if inline:
             require(scripts['runtime'].count('function inlineMathBatch(on)')==1,'unknown inline activation')
             activate+='\n    inlineMathBatch(true);'
+        if planes:
+            activate+='\n    w.plane_select(1);'
         scripts['runtime']=scripts['runtime'].replace(marker,marker+activate)
     if continuous or constants or math or scan:
         scripts['runtime']=continuous_runtime(scripts['runtime'])
@@ -104,30 +112,34 @@ def private_scripts(session,continuous=False,*,constants=False,math=False,scan=F
     return session.name+':'+sha256(data).hexdigest()
 
 
-def scan_objects(trial):
+def scan_objects(trial,*,planes=False):
     # The scan helper is the single object linked after libc. Keep the
     # ordinary stack-single checks on every other translation unit.
     objects=trial.get('objects')
     require(trial.get('latePrefix') is True and isinstance(objects,list) and objects
             and all(isinstance(obj,dict) for obj in objects)
-            and objects[-1].get('source')=='prefix.cpp' and objects[-1].get('sha256')==SCAN_PREFIX
+            and objects[-1].get('source')=='prefix.cpp' and objects[-1].get('sha256')==(PLANE_PREFIX if planes else SCAN_PREFIX)
             and not any(obj.get('source')=='prefix.cpp' for obj in objects[:-1]),'unexpected scan prefix')
     return dict(trial,objects=objects[:-1])
 
 
 @contextmanager
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
-               continuous=False,constants=False,math=False,states=False,inline=False):
+               continuous=False,constants=False,math=False,states=False,inline=False,planes=False):
+    inline=inline or planes
     scan=scan or states or inline
-    digest=engine_hash(virtual,lookup,setters,scan)
+    digest=engine_hash(virtual,lookup,setters,scan,planes=planes)
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
         if build is None:
             build=Path(folder)/'candidate'
-            mode='scan' if scan else 'setters' if setters else 'lookup' if lookup else 'virtual' if virtual else 'compact'
+            mode='planes' if planes else 'scan' if scan else 'setters' if setters else 'lookup' if lookup else 'virtual' if virtual else 'compact'
             print(f'Building {mode} single-entry Wasm for this session...',flush=True)
-            if scan:
+            if planes:
+                from tools.perf.plane_engine import rewrite as clip
+                generate=partial(clip,late=True)
+            elif scan:
                 from tools.perf.reference_engine import rewrite as generate
             elif setters:
                 from tools.perf.virtual_setter import rewrite as generate
@@ -141,14 +153,14 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
             else:
                 build_trial(build,False,generate)
         trial=measured(build,digest)
-        verify_visits(original,scan_objects(trial) if scan else trial)
+        verify_visits(original,scan_objects(trial,planes=planes) if scan else trial)
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
         env.pop('REOBLIVION_PLAY_SIDECAR',None)
         if sidecar or continuous or constants or math or scan:
             try:
                 env['REOBLIVION_PLAY_SIDECAR']=private_scripts(Path(folder),continuous,constants=constants,
-                                                               math=math,scan=scan,states=states,inline=inline)
+                                                               math=math,scan=scan,states=states,inline=inline,planes=planes)
             except (OSError,ValueError,subprocess.CalledProcessError) as error:
                 print(f'Scalar sidecar unavailable, keeping JS batches ({error})',file=sys.stderr,flush=True)
         yield env
@@ -171,7 +183,7 @@ def main():
     if args.budget:
         cmd.append(args.budget)
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
-                    inline=args.inline_math,continuous=args.continuous,constants=args.constants,math=args.math) as env:
+                    inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,math=args.math) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 
