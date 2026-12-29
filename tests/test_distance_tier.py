@@ -54,3 +54,25 @@ class DistanceTier(unittest.TestCase):
         self.assertEqual(result['checks'],result['single']+result['multi']+sum(result['fallback'].values()))
         self.assertEqual((result['checks'],result['multi'],result['guestBytes']),(76201,5256,1<<30))
         self.assertEqual((result['traps'],result['fallbackTraps']),(134,42))
+
+    def test_paired_capture(self):
+        from tools import accept_exterior as exterior
+        from tools.perf import lock_cache
+        data=json.loads((REPORT/'tier-distance-1920x1080-9487ba5a374c-local.json').read_bytes())
+        trial=json.loads((REPORT/'tier-distance-entries-9487ba5a374c-local.json').read_bytes())
+        game=data['reload']
+        self.assertEqual(game['wasmSha256'],trial['wasm'])
+        self.assertEqual(data['sidecarSha256'],lock_cache.DIGEST)
+        self.assertEqual(data['tierModes'],dict(A='off',B='on'))
+        self.assertTrue(data['asyncMusicStart'])
+        exterior.check_audio(game,restart=True)
+        exterior.check_batches(game['soak'])
+        exterior.frame_io_summary(game['soak'])
+        checked=soak.verify(data)
+        for key,value in checked.items():
+            self.assertEqual(data['summary'][key],value)
+        self.assertEqual(sum(w['groups'] for w in checked['orders'].values()),375)
+        self.assertEqual(sum(w['bFaster'] for w in checked['orders'].values()),186)
+        self.assertEqual(sum(w['blocks'] for w in checked['tier'].values()),35956155)
+        for w in game['soak'][1:]:
+            self.assertEqual(len(w['paired']['tier']),len(w['paired']['rows'])+1)
