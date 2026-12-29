@@ -139,6 +139,7 @@ class CompactPlayer(unittest.TestCase):
         common=argparse.ArgumentParser()
         player.add_modes(common)
         self.assertNotIn('--scan',common.format_help())
+        self.assertNotIn('--cold-spike',common.format_help())
         self.assertNotIn('--lean-engine',common.format_help())
         self.assertNotIn('--states',common.format_help())
         self.assertNotIn('--inline-math',common.format_help())
@@ -149,6 +150,7 @@ class CompactPlayer(unittest.TestCase):
         local=argparse.ArgumentParser(exit_on_error=False)
         player.add_modes(local,allow_scan=True)
         self.assertFalse(local.parse_args([]).lean_engine)
+        self.assertFalse(local.parse_args([]).cold_spike)
         self.assertFalse(local.parse_args([]).lock_cache)
         for mode in ('planes','inline-math','states','scan','lookup','virtual','setters'):
             with self.assertRaises(argparse.ArgumentError):
@@ -170,20 +172,43 @@ class CompactPlayer(unittest.TestCase):
     def test_lean_engine_only_accepts_the_scan_family(self):
         with patch.object(player,'measured') as measured:
             for mode in ({},dict(virtual=True),dict(lookup=True),dict(setters=True),dict(planes=True),dict(math=True)):
-                with self.subTest(mode=mode),self.assertRaisesRegex(ValueError,'--lean-engine requires'):
-                    with player.player_env(lean_engine=True,**mode):
-                        self.fail('accepted incompatible engine')
+                for flags in (dict(lean_engine=True),dict(cold_spike=True),dict(lean_engine=True,cold_spike=True)):
+                    with self.subTest(mode=mode,flags=flags),self.assertRaisesRegex(ValueError,'requires --scan'):
+                        with player.player_env(**flags,**mode):
+                            self.fail('accepted incompatible engine')
             measured.assert_not_called()
 
+    def test_cold_spike_rejects_mixed_driver_or_prefix(self):
+        from tools.perf import cold_spike as cold
+        driver=dict(source='driver.cpp',sha256=cold.COLD_DRIVER)
+        prefix=dict(source='prefix.cpp',sha256=cold.COLD_PREFIX)
+        trial=dict(latePrefix=True,objects=[driver,prefix])
+        self.assertEqual(player.scan_objects(trial,cold_spike=True)['objects'],[driver])
+        with self.assertRaisesRegex(ValueError,'scan prefix'):
+            player.scan_objects(trial)
+        for objects in ([driver,dict(prefix,sha256=player.SCAN_PREFIX)],[prefix],[driver,driver,prefix],
+                        [driver,prefix,prefix],[dict(driver,sha256='wrong'),prefix]):
+            with self.subTest(objects=objects),self.assertRaises(ValueError):
+                player.scan_objects(dict(trial,objects=objects),cold_spike=True)
+
+    def test_cold_spike_build_and_reuse_with_and_without_stripping(self):
+        self.check_scan_build(True)
+
     def test_lean_copy_validates_scan_then_serves_only_the_private_output(self):
-        from tools.perf import lean_engine as lean
+        self.check_scan_build(False)
+
+    def check_scan_build(self,cold_spike):
+        from tools.perf import cold_spike as cold,lean_engine as lean,reference_engine
+        engine=cold if cold_spike else reference_engine
+        module,base,reduced=(cold,'COLD','LEAN_COLD') if cold_spike else (player,'SCAN','LEAN')
+        driver,prefix=(cold.COLD_DRIVER,cold.COLD_PREFIX) if cold_spike else ('scan',player.SCAN_PREFIX)
         output=b'\0asm\1\0\0\0'
         source=output+b'\0\5\4name'
         pin=sha256(source).hexdigest()
-        trial=dict(latePrefix=True,objects=[dict(source='driver.cpp',sha256='scan'),
-                                          dict(source='prefix.cpp',sha256=player.SCAN_PREFIX)],
-                   wasm=dict(path='oblivion.wasm',sha256=pin))
         original=dict(objects=[dict(source='driver.cpp',sha256='stack')])
+        trial=dict(latePrefix=True,objects=[dict(source='driver.cpp',sha256=driver),
+                                          dict(source='prefix.cpp',sha256=prefix)],
+                   wasm=dict(path='oblivion.wasm',sha256=pin))
         measured=player.measured
 
         def candidate(path,*args,**kwargs):
@@ -192,8 +217,8 @@ class CompactPlayer(unittest.TestCase):
             (path/'objects.json').write_text(json.dumps(trial))
 
         with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
-                patch.object(player,'SCAN',pin),patch.object(lean,'SCAN',pin), \
-                patch.object(lean,'LEAN',sha256(output).hexdigest()), \
+                patch.object(module,base,pin),patch.object(lean,base,pin), \
+                patch.object(lean,reduced,sha256(output).hexdigest()), \
                 patch.object(player,'measured',side_effect=lambda path,d: original if path==player.STACK else measured(path,d)), \
                 patch.object(player,'build_trial',side_effect=candidate) as build, \
                 patch.object(player,'private_scripts',return_value='helper'):
@@ -202,24 +227,38 @@ class CompactPlayer(unittest.TestCase):
             saved=root/'saved'
             candidate(saved)
             for mode in ('scan','states','inline','lock_cache'):
-                reuse=None if mode=='scan' else saved
-                with self.subTest(mode=mode),player.player_env(reuse,lean_engine=True,**{mode:True}) as env:
-                    path=Path(env['REOBLIVION_PLAY_DISPATCH'])
-                    self.assertEqual(path.name,'lean')
-                    self.assertEqual((path/'oblivion.wasm').read_bytes(),output)
-                    self.assertEqual(env.get('REOBLIVION_PLAY_LOCK_CACHE'),'1' if mode=='lock_cache' else None)
-                self.assertFalse(path.parent.exists())
-            build.assert_called_once()
+                for strip in (False,True):
+                    reuse=None if mode=='scan' else saved
+                    with self.subTest(mode=mode,strip=strip),player.player_env(
+                            reuse,cold_spike=cold_spike,lean_engine=strip,**{mode:True}) as env:
+                        path=Path(env['REOBLIVION_PLAY_DISPATCH'])
+                        if strip:
+                            self.assertEqual(path.name,'lean')
+                        self.assertEqual((path/'oblivion.wasm').read_bytes(),output if strip else source)
+                        self.assertEqual(env.get('REOBLIVION_PLAY_LOCK_CACHE'),'1' if mode=='lock_cache' else None)
+                        if not reuse:
+                            self.assertEqual(build.call_args.args[1:],(True,engine.rewrite))
+                            self.assertEqual(build.call_args.kwargs,dict(late_prefix=True))
+                    self.assertEqual(list(root.iterdir()),[saved])
+            self.assertEqual(build.call_count,2)
             self.assertEqual((saved/'oblivion.wasm').read_bytes(),source)
+            with self.assertRaisesRegex(ValueError,'unexpected reference module'):
+                with player.player_env(saved,scan=True,cold_spike=not cold_spike):
+                    self.fail('reused the wrong scan engine')
             with patch.object(lean,'strip_build',side_effect=lambda src,dest: candidate(dest)):
                 with self.assertRaisesRegex(ValueError,'unexpected reference module'):
-                    with player.player_env(saved,scan=True,lean_engine=True):
+                    with player.player_env(saved,scan=True,cold_spike=cold_spike,lean_engine=True):
                         self.fail('served an unstripped copy')
             with patch.object(lean,'strip_build') as strip:
+                if cold_spike:
+                    (saved/'objects.json').write_text(json.dumps(dict(trial,postLink={})))
+                    with self.assertRaisesRegex(ValueError,'original cold spike'):
+                        with player.player_env(saved,cold_spike=True,scan=True,lean_engine=True):
+                            self.fail('used a post-link build as an original')
                 trial['objects'][0]['sha256']='stack'
                 (saved/'objects.json').write_text(json.dumps(trial))
-                with self.assertRaisesRegex(ValueError,'only driver.cpp'):
-                    with player.player_env(saved,scan=True,lean_engine=True):
+                with self.assertRaisesRegex(ValueError,'cold spike driver' if cold_spike else 'only driver.cpp'):
+                    with player.player_env(saved,scan=True,cold_spike=cold_spike,lean_engine=True):
                         self.fail('reused an unverified engine')
                 strip.assert_not_called()
             self.assertEqual(list(root.iterdir()),[saved])
@@ -276,10 +315,11 @@ class CompactPlayer(unittest.TestCase):
             self.assertIs(session.call_args.kwargs['merge_passes'],True)
 
     def test_lean_cli_passes_the_selection_to_the_player(self):
-        with patch('sys.argv',['player','--lock-cache','--lean-engine']),patch.object(player,'player_env') as session, \
+        with patch('sys.argv',['player','--lock-cache','--lean-engine','--cold-spike']),patch.object(player,'player_env') as session, \
                 patch.object(player.subprocess,'run'):
             player.main()
             self.assertTrue(session.call_args.kwargs['lean_engine'])
+            self.assertTrue(session.call_args.kwargs['cold_spike'])
             self.assertTrue(session.call_args.kwargs['lock_cache'])
 
     def test_merge_and_async_music_are_opt_in_and_independent_of_sidecar(self):

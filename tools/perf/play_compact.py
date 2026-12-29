@@ -36,6 +36,8 @@ def add_modes(parser,*,allow_scan=False):
                         help='try Wasm scalar batches even during low-hit windows (implies --sidecar)')
     mode=parser.add_mutually_exclusive_group()
     if allow_scan:
+        parser.add_argument('--cold-spike',action='store_true',
+                            help='add cold paths to --scan, --states, --inline-math or --lock-cache')
         parser.add_argument('--lean-engine',action='store_true',
                             help='strip a private copy of the --scan, --states, --inline-math or --lock-cache engine')
         parser.add_argument('--merge-passes',action='store_true',
@@ -59,9 +61,16 @@ def add_modes(parser,*,allow_scan=False):
     mode.add_argument('--lookup',action='store_true',help='guard whole lookup passes before the virtual calls')
 
 
-def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engine=False):
+def engine_hash(virtual,lookup,setters=False,scan=False,*,planes=False,lean_engine=False,cold_spike=False):
     scan=scan or planes
     require(sum(map(bool,(virtual,lookup,setters,scan)))<=1,'select a single player variant')
+    if cold_spike:
+        require(scan and not planes,'--cold-spike requires --scan, --states, --inline-math or --lock-cache')
+        if lean_engine:
+            from tools.perf.lean_engine import LEAN_COLD
+            return LEAN_COLD
+        from tools.perf.cold_spike import COLD
+        return COLD
     if lean_engine:
         require(scan and not planes,'--lean-engine requires --scan, --states, --inline-math or --lock-cache')
         from tools.perf.lean_engine import LEAN
@@ -136,35 +145,48 @@ def private_scripts(session,continuous=False,*,constants=False,math=False,scan=F
     return session.name+':'+sha256(data).hexdigest()
 
 
-def scan_objects(trial,*,planes=False):
+def scan_objects(trial,*,planes=False,cold_spike=False):
     # The scan helper is the single object linked after libc. Keep the
     # ordinary stack-single checks on every other translation unit.
     objects=trial.get('objects')
+    prefix=PLANE_PREFIX if planes else SCAN_PREFIX
+    if cold_spike:
+        from tools.perf.cold_spike import COLD_DRIVER,COLD_PREFIX
+        require(not planes,'select a single player variant')
+        prefix=COLD_PREFIX
     require(trial.get('latePrefix') is True and isinstance(objects,list) and objects
             and all(isinstance(obj,dict) for obj in objects)
-            and objects[-1].get('source')=='prefix.cpp' and objects[-1].get('sha256')==(PLANE_PREFIX if planes else SCAN_PREFIX)
+            and objects[-1].get('source')=='prefix.cpp' and objects[-1].get('sha256')==prefix
             and not any(obj.get('source')=='prefix.cpp' for obj in objects[:-1]),'unexpected scan prefix')
+    if cold_spike:
+        drivers=[obj.get('sha256') for obj in objects if obj.get('source')=='driver.cpp']
+        require(drivers==[COLD_DRIVER],'unexpected cold spike driver')
     return dict(trial,objects=objects[:-1])
 
 
 @contextmanager
 def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,scan=False,
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
-               lock_cache=False,merge_passes=False,async_music=False,music_resume=False,lean_engine=False):
+               lock_cache=False,merge_passes=False,async_music=False,music_resume=False,lean_engine=False,cold_spike=False):
     require(not (planes and lock_cache),'select a single player variant')
     inline=inline or planes or lock_cache
     scan=scan or states or inline
-    digest=engine_hash(virtual,lookup,setters,scan,planes=planes,lean_engine=lean_engine)
+    digest=engine_hash(virtual,lookup,setters,scan,planes=planes,cold_spike=cold_spike)
+    if lean_engine:
+        reduced=engine_hash(virtual,lookup,setters,scan,planes=planes,cold_spike=cold_spike,lean_engine=True)
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
         if build is None:
             build=Path(folder)/'candidate'
-            mode='planes' if planes else 'scan' if scan else 'setters' if setters else 'lookup' if lookup else 'virtual' if virtual else 'compact'
+            mode=('cold-spike' if cold_spike else 'planes' if planes else 'scan' if scan else
+                  'setters' if setters else 'lookup' if lookup else 'virtual' if virtual else 'compact')
             print(f'Building {mode} single-entry Wasm for this session...',flush=True)
             if planes:
                 from tools.perf.plane_engine import rewrite as clip
                 generate=partial(clip,late=True)
+            elif cold_spike:
+                from tools.perf.cold_spike import rewrite as generate
             elif scan:
                 from tools.perf.reference_engine import rewrite as generate
             elif setters:
@@ -178,13 +200,16 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
                 build_trial(build,True,generate,late_prefix=True)
             else:
                 build_trial(build,False,generate)
-        trial=measured(build,SCAN if lean_engine else digest)
-        verify_visits(original,scan_objects(trial,planes=planes) if scan else trial)
+        trial=measured(build,digest)
+        if cold_spike:
+            require('postLink' not in trial and trial.get('wasm')==dict(path='oblivion.wasm',sha256=digest),
+                    'expected original cold spike build')
+        verify_visits(original,scan_objects(trial,planes=planes,cold_spike=cold_spike) if scan else trial)
         if lean_engine:
             from tools.perf.lean_engine import strip_build
             output=Path(folder)/'lean'
             strip_build(build,output)
-            measured(output,digest)
+            measured(output,reduced)
             build=output
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
@@ -230,7 +255,7 @@ def main():
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                     inline=args.inline_math,planes=args.planes,continuous=args.continuous,constants=args.constants,
                     math=args.math,lock_cache=args.lock_cache,merge_passes=args.merge_passes,async_music=args.async_music,
-                    music_resume=args.music_resume,lean_engine=args.lean_engine) as env:
+                    music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 

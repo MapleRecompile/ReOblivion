@@ -182,12 +182,12 @@ def check_scripts(get,host,bundle,lock_cache):
 
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
           reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,
-          music_resume=False,lean_engine=False):
+          music_resume=False,lean_engine=False,cold_spike=False):
     require(not (lock_cache and planes),'select a single player variant')
     inline=inline or planes or lock_cache
     states=states or inline
     scan=scan or states
-    expected=engine_hash(virtual,lookup,setters,scan,planes=planes,lean_engine=lean_engine)
+    expected=engine_hash(virtual,lookup,setters,scan,planes=planes,lean_engine=lean_engine,cold_spike=cold_spike)
     address = '127.0.0.1'
     with socket.socket() as sock:
         sock.bind((address, 0))
@@ -200,6 +200,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact', variant, '--port', str(port)]
     if lean_engine:
         cmd.append('--lean-engine')
+    if cold_spike:
+        cmd.append('--cold-spike')
     if virtual:
         cmd.append('--virtual')
     if setters:
@@ -297,6 +299,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         result['lockCache']=True
     if lean_engine:
         result['leanEngine']=True
+    if cold_spike:
+        result['coldSpike']=True
     if merge_passes:
         result['mergePasses']=True
     if async_music:
@@ -317,7 +321,7 @@ def main():
                            inline=args.inline_math,planes=args.planes,continuous=args.continuous,
                            constants=args.constants,math=args.math,reuse=args.build,
                            merge_passes=args.merge_passes,async_music=args.async_music,lock_cache=args.lock_cache,
-                           music_resume=args.music_resume,lean_engine=args.lean_engine)))
+                           music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike)))
 
 
 if __name__ == '__main__':
