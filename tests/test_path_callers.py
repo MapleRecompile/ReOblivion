@@ -1,10 +1,11 @@
+import json
 import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from tests.test_ini_soak import routes
-from tools.analyze.pe import ROOT
+from tools.analyze.pe import REPORT, ROOT
 from tools.perf import lock_soak, opt_soak, path_callers
 
 
@@ -35,10 +36,40 @@ class PathCallers(unittest.TestCase):
         points = [[0x631e04, 0], [0x631e04, 0], [0x631dee, 4]]
         trace = dict(frame=2, points=points, rows=rows)
         result = path_callers.profile(marks, trace)
-        self.assertEqual(result['totals'], dict(us=1500, gaps=1, locks=40, lookups=3, checkUs=230))
+        self.assertEqual(result['totals'], dict(us=1500, gaps=1, locks=40, lookups=3, checkUs=230, queueChecks=1))
         self.assertEqual(result['sites'][0], dict(site='thread@0x4d0ffb', hits=2, gaps=1, coverageUs=1500, slow=1))
         self.assertEqual(result['intervals'][0]['us'], 800)
         for bad in [dict(rows=rows[:-1]), dict(rows=rows[::-1]), dict(points=points[:-1]),
                     dict(points=[points[0], [0x637779, 0], points[2]])]:
             with self.assertRaises(ValueError):
                 path_callers.profile(marks, dict(trace, **bad))
+
+    def test_first_search_routes_and_adjacent_calls(self):
+        data = json.loads((REPORT/'path-callers-1-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        result = path_callers.evidence(data)
+        self.assertEqual(result['submissions'], {'0x631dee':164, '0x631160':1})
+        totals = result['totals']
+        self.assertEqual((totals['queueChecks'], totals['queueRemovals']), (1181, 1177))
+        work = result['workloads']
+        for name in ('us', 'locks', 'gaps'):
+            self.assertEqual(sum(w[name] for w in work.values()), totals[name])
+        self.assertEqual((totals['us'], totals['gaps']), (102000, 163))
+        self.assertEqual(sum(w['visits'] for w in work.values()), totals['listPairs'])
+        self.assertEqual(totals['listPairs'], 1248)
+        self.assertEqual(work['15+'], dict(gaps=24, visits=672, locks=10333, us=35500, maxUs=4700))
+        self.assertEqual(work['inventory']['us'], 14800)
+        self.assertFalse(any(row['site'].startswith(('listAlloc@', 'listFree@'))
+                             and not row['site'].endswith('@0x0') for row in result['sites']))
+
+    def test_split_calls_are_not_pairs(self):
+        marks = [[100, 5, 1, 0, 0], [200, 6, 1, 1, 0], [600, 1, 1, 8, 0]]
+        rows = [[210, 1, 0x5f614e], [220, 6, 0], [230, 1, 0x5f614e], [250, 7, 0],
+                [260, 2, 0x63474d], [270, 3, 0x63474d], [280, 4, 0x642af3], [290, 5, 0x642af3]]
+        trace = dict(frame=2, points=[[0x631e04, 0], [0x631e04, 0], [0x631dee, len(rows)]], rows=rows)
+        result = path_callers.profile(marks, trace)
+        self.assertNotIn('queueRemovals', result['totals'])
+        self.assertNotIn('listPairs', result['totals'])
+        self.assertEqual(result['workloads']['0-4']['visits'], 2)
+        rows[3][1] = 9
+        with self.assertRaisesRegex(ValueError, 'inventory cutoff'):
+            path_callers.profile(marks, trace)

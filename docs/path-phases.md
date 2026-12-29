@@ -127,3 +127,26 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.path_collect --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --output build/path-collect.json
 .venv/bin/python -B -m unittest tests.test_path_collect
 ```
+
+## 哪些调用方在重复提交
+
+[调用方记录](../reports/tes4-1.0.228-cb6aa2fb/path-callers-1-distance-120s-1920x1080-76eefdad55d6-local.json)的首个搜索帧为第 4,735 帧，154.2 ms。165 次提交中 164 次返回 `0x631dee`，另一次返回 `0x631160`。原版在 `0x631dae` 检查后台寻路开关，从 `0x631de9` 调用提交函数，然后从 `0x631dff` 调用取结果函数，返回 `0x631e04`。90 个相邻间隔从这里取到结果后又回到同一提交点，71 个未取到结果后回到同一提交点，另有两次跨调用点。即使上层地址相同，也不能据此断定目标角色和任务相同。
+
+按[探针](../tools/perf/path_callers.py)记录的 `0x5f614e` 线程查询返回次数，将取结果结束到下一次提交之间的间隔分组。排除与搜索重叠的区间后，163 段合计 102 ms。遇到三处物品数据锁之一便停止该段的活动采样，单独列出这两段。时长按起止标记计算，不随中途停采截断。
+
+| 每段查询次数 | 间隔数 | 查询总次数 | 锁缓存命中 | 合计 ms | 最长 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 至 4 | 92 | 183 | 5,660 | 25.9 | 1.3 |
+| 5 至 14 | 45 | 366 | 5,702 | 25.8 | 2.9 |
+| 至少 15 | 24 | 672 | 10,333 | 35.5 | 4.7 |
+| 物品数据锁 | 2 | 27 | 63,274 | 14.8 | 8.1 |
+
+- 1,248 次查询后，接下来两个采到的标记都是临时链表分配、释放。两标记之间合计只有 1.6 ms。本次记录使用首版探针，链表上层地址偏移有误，离线复核忽略这列，后续探针已修正。计数仅依赖已核对的 `0x5db967` 和 `0x5dba14`。
+- `0x63474d` 对应的队列检查共 1,181 次，1,177 次随后出现同一分支 `0x63475d` 的移除标记。检查、移除两组锁内标记的时间合计约 2 ms。标记间仍包含未采样的逻辑。
+- 下一步优先分析 `0x631dae` 所在函数的上层循环与 `0x5f614e` 到下一轮检查之间的重复工作，核对本帧访问了多少不同对象。不得仅凭调用点重复就复用结果或跳过任务。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.path_callers --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --output build/path-callers.json
+.venv/bin/python -B -m unittest tests.test_path_callers
+```

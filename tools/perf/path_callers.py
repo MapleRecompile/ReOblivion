@@ -152,6 +152,7 @@ def profile(marks, trace, *, initial=False):
     sites = {}
     edges = {}
     totals = Counter()
+    workloads = {}
     prior = 0
     search = False
     collect = None
@@ -190,6 +191,30 @@ def profile(marks, trace, *, initial=False):
         group['locks'] += h-h0
         group['lookups'] += l-l0
         totals.update(gaps=1, us=gap, locks=h-h0, lookups=l-l0)
+        # Count adjacent *observations*. Uninstrumented guest work can
+        # occur between them. An inventory hit stops recording for this gap.
+        visits = 0
+        inventory = False
+        for j, (_, tag, pc) in enumerate(activity):
+            if tag == 9:
+                require(j+1 == len(activity), 'activity after inventory cutoff')
+                inventory = True
+            elif tag == 1 and pc == 0x5f614e:
+                visits += 1
+                if [r[1] for r in activity[j+1:j+3]] == [6, 7]:
+                    totals['listPairs'] += 1
+            elif tag == 2 and pc == 0x63474d:
+                totals['queueChecks'] += 1
+                if [(r[1], r[2]) for r in activity[j+1:j+4]] == [
+                        (3, 0x63474d), (4, 0x63475d), (5, 0x63475d)]:
+                    totals['queueRemovals'] += 1
+        bucket = ('inventory' if inventory else '0-4' if visits < 5 else '5-14' if visits < 15 else '15+')
+        work = workloads.setdefault(bucket, dict(gaps=0, us=0, locks=0, visits=0, maxUs=0))
+        work['gaps'] += 1
+        work['us'] += gap
+        work['locks'] += h-h0
+        work['visits'] += visits
+        work['maxUs'] = max(work['maxUs'], gap)
         prev, label = t0, 'collect'
         seen = set()
         spans = {}
@@ -220,7 +245,7 @@ def profile(marks, trace, *, initial=False):
             if tag in (3, 5, 7) and tag-1 in spans:
                 totals[LABELS[tag-1]+'Us'] += at-spans.pop(tag-1)
     require(sum(e['us'] for e in edges.values()) == totals['us'], 'unaccounted gap time')
-    return dict(frame=trace['frame'], submissions=dict(starts), totals=dict(totals),
+    return dict(frame=trace['frame'], submissions=dict(starts), totals=dict(totals), workloads=workloads,
                 routes=sorted(groups.values(), key=lambda g:-g['us']),
                 sites=sorted(sites.values(), key=lambda s:(-s['slow'], -s['hits']))[:32],
                 intervals=sorted(edges.values(), key=lambda e:-e['us'])[:32])
