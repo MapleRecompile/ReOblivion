@@ -16,14 +16,23 @@ SETTINGS={
     'water':('Water','bUseWaterReflections','0'),
     'objects':('LOD','fLODFadeOutMultObjects','3.0000'),
 }
-PRESETS=('control',*SETTINGS,'combined')
+# Keep prior logs valid. Only this disposable distance trial reads five
+# settings. Terrain, simulation cell count and actor visibility stay intact.
+DISTANCE={
+    **SETTINGS,
+    'objects':('LOD','fLODFadeOutMultObjects','1.0000'),
+    'buildings':('LOD','bDisplayLODBuildings','0'),
+    'trees':('LOD','bDisplayLODTrees','0'),
+}
+PRESETS=('control',*SETTINGS,'distance','combined')
 
 
 def settings(preset):
     require(preset in PRESETS,'unknown graphics preset')
-    return {tag:dict(section=section,key=key,override=value if preset in (tag,'combined') else None,
+    selected=DISTANCE if preset=='distance' else SETTINGS
+    return {tag:dict(section=section,key=key,override=value if preset in (tag,'combined','distance') else None,
                      reads=0,writes=0,applied=0,effective=None,events=[])
-            for tag,(section,key,value) in SETTINGS.items()}
+            for tag,(section,key,value) in selected.items()}
 
 
 def install(routes,preset,*,merge_passes=False,async_music=False):
@@ -38,7 +47,7 @@ def install(routes,preset,*,merge_passes=False,async_music=False):
         routes[path]=(mime,lambda:code.encode())
 
     # A fresh ES module instance belongs to one worker. Observe only the
-    # three named user keys, never unrelated settings or the install INI.
+    # selected user keys, never unrelated settings or the install INI.
     edit(PROFILE,[
         ('export function profileServices(','''export const iniSettings='''+config+''';
 const iniKeys=new Map(Object.values(iniSettings).map(row=>[

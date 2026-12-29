@@ -19,7 +19,7 @@ const put=(i,s)=>{
   return at;
 };
 const template='[Display]\r\nbDoTallGrassEffect=1\r\n[Water]\r\nbUseWaterReflections=1\r\n'+
-  '[LOD]\r\nfLODFadeOutMultObjects=5.0000\r\n';
+  '[LOD]\r\nfLODFadeOutMultObjects=5.0000\r\nbDisplayLODBuildings=1\r\nbDisplayLODTrees=1\r\n';
 const bytes=new TextEncoder().encode(template);
 const mount={open:()=>1,info:()=>({bytes:bytes.length}),readAt:async()=>bytes,close(){}};
 assert.throws(()=>profileServices(guest,{saveIni:()=>{}}),/disposable/);
@@ -41,6 +41,8 @@ assert.equal(int('Display','iSize W'),1920);
 assert.equal(int('Water','bDoTallGrassEffect'),9);
 grass();
 int('Water','bUseWaterReflections');
+int('LOD','bDisplayLODTrees');
+int('LOD','bDisplayLODBuildings');
 const read=n=>{
   const result=call('GetPrivateProfileStringA',[put(0,'lod'),put(1,'fLODFadeOutMultObjects'),
     0,0x18000,n,put(2,userIni)]);
@@ -81,11 +83,17 @@ class IniSoak(unittest.TestCase):
                 rows=output['iniSettings']
                 result=trial.report(preset,rows)
                 self.assertEqual(result['unobserved'],[])
-                grass=preset in ('grass','combined')
-                water=preset in ('water','combined')
-                objects=preset in ('objects','combined')
+                grass=preset in ('grass','combined','distance')
+                water=preset in ('water','combined','distance')
+                objects=preset in ('objects','combined','distance')
                 self.assertEqual(result['incomplete'],['objects'] if objects else [])
-                self.assertEqual(output['lod'],'3.0000' if objects else '5.0000')
+                if preset=='distance':
+                    self.assertEqual(output['lod'],'1.0000')
+                    for tag in ('buildings','trees'):
+                        self.assertEqual((rows[tag]['reads'],rows[tag]['effective']),(1,0))
+                else:
+                    self.assertEqual(output['lod'],'3.0000' if objects else '5.0000')
+                    self.assertEqual(set(rows),{'grass','objects','water'})
                 self.assertEqual(output['short'],output['lod'][:2])
                 self.assertEqual(rows['objects']['effective'],output['short'])
                 self.assertEqual(rows['objects']['applied'],int(objects))
