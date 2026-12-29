@@ -9,6 +9,7 @@ from tools.analyze.pe import require
 from tools.perf import camera_match, ini_soak, path_phases, path_trace, path_trial
 
 
+LIGHTING = ('canopy', 'specular', 'waterDepth')
 EFFECTS = {
     'land': ('LOD', 'bDisplayLODLand', '0'),
     'canopy': ('Display', 'bDoCanopyShadowPass', '0'),
@@ -35,17 +36,21 @@ def verify(data, phases):
         require('pathPhases' not in data, 'unexpected phase counters')
 
 
+def check_effects(data, effects):
+    for key in effects:
+        row = data['ini']['settings'][key]
+        require(not row['writes'] and 0 < row['reads'] <= 32 and len(row['events']) == row['reads'] and
+                all(e.get('stored') == '1' for e in row['events']), 'ambiguous override '+key)
+
+
 def compare(baseline, candidate, effects=('land',)):
     phases = 'pathPhases' in baseline
     verify(baseline, phases)
     with configuration(effects):
         verify(candidate, phases)
     # Compare only after validating every INI read with its own preset.
-    settings = dict(candidate['ini']['settings'])
-    for key in effects:
-        row = settings.pop(key)
-        require(not row['writes'] and 0 < row['reads'] <= 32 and
-                all(e.get('stored') == '1' for e in row['events']), 'ambiguous override '+key)
+    check_effects(candidate, effects)
+    settings = {key: row for key, row in candidate['ini']['settings'].items() if key not in effects}
     with path_trial.configuration('1'):
         return camera_match.compare(baseline, dict(candidate, ini=dict(candidate['ini'], settings=settings)))
 

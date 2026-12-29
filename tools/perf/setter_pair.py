@@ -13,7 +13,7 @@ from tools.perf import approach, frame_setters_soak, lock_cache, opt_soak, path_
 from tools.perf.lean_engine import LEAN_COLD
 from tools.perf.scalar_soak import SOAK
 
-EFFECTS = ('canopy', 'specular', 'waterDepth')
+EFFECTS = view_trial.LIGHTING
 PATTERNS = ('ABBABAAB', 'BAABABBA')
 COM = '/web/host/com.mjs'
 
@@ -94,10 +94,7 @@ def verify(data):
             and set(data['frameSetters']['sources']) == {COM, '/web/host/d3d_device.mjs'}
             and data['frameSetters']['sources'][COM] != data['setterSources']['com'],
             'missing setter instrumentation')
-    for key in EFFECTS:
-        row = data['ini']['settings'][key]
-        require(not row['writes'] and 0 < row['reads'] <= 32 and
-                all(e.get('stored') == '1' for e in row['events']), 'ambiguous override '+key)
+    view_trial.check_effects(data, EFFECTS)
     with view_trial.configuration(EFFECTS):
         require(path_trial.analyze(data, '1') == data['pathTrial'], 'inconsistent path summary')
     accept_exterior.check_audio(game, restart=True)

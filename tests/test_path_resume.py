@@ -57,3 +57,20 @@ class PathResume(unittest.TestCase):
         b['musicResume']['boosts'] -= 1
         with self.assertRaisesRegex(ValueError, 'boost counters'):
             path_resume.compare(a, b)
+
+    def test_require_consistent_lighting_in_both_runs(self):
+        from tools.perf import ini_soak, view_trial
+        lit = json.loads((REPORT/'path-lighting-1-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        stored = dict(ini_soak.DISTANCE)
+        with path_resume.lighting(True):
+            view_trial.verify(lit, True)
+            view_trial.check_effects(lit, view_trial.LIGHTING)
+        self.assertEqual(stored, ini_soak.DISTANCE)
+        regular = json.loads((REPORT/'path-resume-1-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        for reduced in (True, False):
+            with self.assertRaises(ValueError):
+                path_resume.compare(lit, regular, reduced_lighting=reduced)
+            self.assertEqual(stored, ini_soak.DISTANCE)
+        lit['ini']['settings']['canopy']['events'].clear()
+        with self.assertRaisesRegex(ValueError, 'ambiguous override'):
+            view_trial.check_effects(lit, view_trial.LIGHTING)

@@ -1,5 +1,6 @@
 """Trace priority restoration during a full two-minute exterior path replay."""
 import argparse
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -61,9 +62,20 @@ def summarize(samples):
                 totalUs=sum(row[1] for row in events), longestUs=max(row[1] for row in events))
 
 
-def compare(baseline, trial):
+def lighting(enabled):
+    return view_trial.configuration(view_trial.LIGHTING) if enabled else nullcontext()
+
+
+def compare(baseline, trial, *, reduced_lighting=False):
+    with lighting(reduced_lighting):
+        return _compare(baseline, trial, reduced_lighting)
+
+
+def _compare(baseline, trial, reduced_lighting):
     for data in (baseline, trial):
         view_trial.verify(data, True)
+        if reduced_lighting:
+            view_trial.check_effects(data, view_trial.LIGHTING)
     require('musicResume' not in baseline and
             all('parks' not in row for row in baseline['reload']['soak']), 'unexpected control')
     summary = summarize(trial['reload']['soak'])
@@ -90,9 +102,11 @@ if __name__ == '__main__':
     for name in ('chrome', 'build', 'output'):
         cli.add_argument('--'+name, type=Path, required=True)
     cli.add_argument('--from-wasm', required=True)
+    cli.add_argument('--reduced-lighting', action='store_true')
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'fresh output required')
-    data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build)
+    with lighting(args.reduced_lighting):
+        data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build)
     with args.output.open('x') as output:
         json.dump(data, output, separators=(',', ':'), allow_nan=False)
     print(data['musicResume'])
