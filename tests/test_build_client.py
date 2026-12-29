@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from tools.build_client import ROOT, snapshot, build
 
@@ -39,6 +40,77 @@ class BuildClientTest(unittest.TestCase):
         self.assertEqual(result.returncode == 0, success, result.stderr)
         self.assertFalse(list(self.out.glob('.client-*')))
         return result.stderr
+
+    def test_invalid_driver_optimization_does_not_start_build(self):
+        cache = self.src.parent / 'objects'
+        with patch('tools.build_client.subprocess.check_output') as probe:
+            for invalid in ('', '-O2', '-Oz', '-Ofast', '-O3 -flto', False):
+                with self.subTest(invalid=invalid), self.assertRaisesRegex(
+                        ValueError, '^Invalid driver optimization$'):
+                    build(self.src, self.out, 1, cache, driver_opt=invalid)
+            self.driver.rename(self.src / 'other.cpp')
+            self.seal()
+            with self.assertRaisesRegex(ValueError, '^Invalid driver optimization$'):
+                build(self.src, self.out, 1, cache, driver_opt='-O3')
+            probe.assert_not_called()
+        self.assertFalse(cache.exists())
+        self.assertFalse(self.out.exists())
+
+    def test_driver_optimization_is_local_and_preserves_shard_cache(self):
+        cache = self.src.parent / 'objects'
+        (self.src / 'src').mkdir()
+        (self.src / 'prefix.cpp').write_text('int extra(){return 2;}')
+        shard = 'src/blocks_00001000.cpp'
+        (self.src / shard).write_text('#include "layout.h"\n#include "x86.h"\n'
+                                      '#include "intrinsics.h"\n#include <bit>\n')
+        self.seal()
+        self.manifest['scope'] = 'discovered-cfg'
+        self.write_manifest()
+
+        # Make each simulated object reflect the exact compiler arguments.
+        # Two real optimization levels can produce identical bytes on tiny inputs.
+        commands = {}
+
+        def run(args, *, cwd, check):
+            dst = cwd / args[args.index('-o') + 1]
+            if '-c' in args:
+                name = args[args.index('-c') + 1].removeprefix('./')
+                commands[name] = args[:args.index('-o')]
+                dst.write_text(json.dumps(commands[name]))
+            else:
+                self.assertNotIn('-O3', args)
+                self.assertNotIn('-Os', args)
+                dst.write_bytes(b'\0asm\x01\0\0\0')
+
+        def compile_sample(cache_dir=cache, **options):
+            commands.clear()
+            with patch('tools.build_client.subprocess.check_output',
+                       side_effect=['em++ 7.0.5', 'wasm-ld', str(self.init)]), \
+                    patch('tools.build_client.subprocess.run', side_effect=run):
+                result = build(self.src, self.out, 1, cache_dir, **options)
+            self.assertEqual(result, json.loads((self.out / 'objects.json').read_text()))
+            return result
+
+        baseline = compile_sample()
+        self.assertNotIn('driverOpt', baseline)
+        self.assertIn(shard, commands)
+        saved, = cache.glob('*.o')
+        for level in ('-O3', '-Os', None):
+            with self.subTest(level=level):
+                trial = compile_sample(driver_opt=level)
+                self.assertNotIn(shard, commands)
+                self.assertEqual(list(cache.glob('*.o')), [saved])
+                self.assertEqual(trial['objects'][1:], baseline['objects'][1:])
+                flags = [s for s in commands['driver.cpp'] if s.startswith('-O')]
+                self.assertEqual(flags, [level or '-O2'])
+                if level is None:
+                    self.assertEqual(trial, baseline)
+                else:
+                    self.assertEqual(trial['driverOpt'], level)
+                    self.assertNotEqual(trial['objects'][0], baseline['objects'][0])
+                    # Check the shard command itself as well as the warm-cache hit.
+                    self.assertEqual(compile_sample(None, driver_opt=level), trial)
+                    self.assertIn(shard, commands)
 
     def test_tail_calls_are_opt_in_for_dispatch_sources_only(self):
         for invalid in ('src/blocks_00001000.cpp','initializers/initializers.cpp','prefix.cpp',''):
