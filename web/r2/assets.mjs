@@ -164,16 +164,24 @@ export async function openAssets({
   async function unpack(page, data) {
     if (page.codec) {
       if (!decodeZstd) throw new Error('Zstd decoder required');
-      data = await decodeZstd(data, {maxOutputLength:page.raw});
+      // A synchronous decoder can lend the same slab on its next call.
+      // Own its output before yielding, including during digest verification.
+      const decoded = decodeZstd(data, {maxOutputLength:page.raw});
+      data = decoded instanceof Uint8Array ? decoded : await decoded;
       if (page.codec > 1) {
         if (!(data instanceof Uint8Array) || data.length !== page.raw)
           throw new Error('sound delta length mismatch');
         data = undoDelta(data, page.codec - 1);
       }
     }
-    await check(data, page.raw, page.hash, 'page');
-    // Own exactly one page, without retaining a merged range or decoder slab.
-    return new Uint8Array(data);
+    // Delta reconstruction already allocated a private page. Bound other
+    // outputs before copying, and verify exactly the bytes that enter cache.
+    if (page.codec <= 1) {
+      if (!(data instanceof Uint8Array) || data.length !== page.raw)
+        throw new Error('page digest or length mismatch');
+      data = new Uint8Array(data);
+    }
+    return check(data, page.raw, page.hash, 'page');
   }
 
   let restoredPages=0, restoredBytes=0;

@@ -60,6 +60,36 @@ test('Python N0 output, lazy indexes, contiguous coalescing, shared in-flight an
   assert.equal(reads.filter(([url]) => url.startsWith('/index')).length,2);
 });
 
+test('synchronous decoder may reuse one slab across neighboring pages', async () => {
+  const scratch=new Uint8Array(PAGE+32);
+  let decoded=0;
+  const {open}=setup({decodeZstd(input,options) {
+    const out=zstdDecompressSync(input,options);
+    decoded++;
+    scratch.set(out,16);
+    return scratch.subarray(16,16+out.length);
+  }});
+  const mount=await open();
+  const data=await mount.readAt(file,PAGE-1,PAGE+2);
+  assert.equal(decoded,3);
+  assert.deepEqual([data[0],data[1],data.at(-1)],[97,98,99]);
+  scratch.fill(0);
+  data.fill(0);
+  assert.deepEqual(await mount.readAt(file,PAGE-1,2),Uint8Array.of(97,98));
+  assert.equal(decoded,3);
+});
+
+test('decoder reuse during asynchronous verification cannot change a validated page',async()=>{
+  const {open}=setup({decodeZstd(input,options) {
+    const out=zstdDecompressSync(input,options);
+    queueMicrotask(()=>queueMicrotask(()=>out.fill(0)));
+    return out;
+  }});
+  const mount=await open();
+  assert.equal((await mount.readAt(file,0,1))[0],97);
+  assert.equal((await mount.readAt(file,0,1))[0],97);
+});
+
 test('cached middle page splits requests and LRU is byte bounded', async () => {
   const {open,reads} = setup({cacheBytes:PAGE*2 + 256*82});
   const reader = await open();
