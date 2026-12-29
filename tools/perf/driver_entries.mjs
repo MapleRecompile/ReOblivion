@@ -180,6 +180,46 @@ export function routeChecks(w,a,b,fixed=false) {
   return checks;
 }
 
+// These three REP blocks are omitted by the general inventory. Each sets
+// its own constant count and runs for exactly one block, never its callee.
+function fixedCopies(base,trial,excluded) {
+  assert.equal(trial.hash,'0c988509ed96bc0b537af3b123815f9243ef94a8cf5effc79fb9364c78dba5ae');
+  const pcs=[0x532438,0x532455,0x7305d3];
+  assert.ok(pcs.every(pc=>excluded.includes(pc)));
+  function run(w,pc,k) {
+    const start=0x9000000;
+    const cpu=Buffer.from(w.memory.buffer,w.regs(),w.cpu_bytes());
+    const r=new Uint32Array(cpu.buffer,cpu.byteOffset,16);
+    const buf=Buffer.from(w.memory.buffer,w.guest()+start,8192);
+    const off=k&7,df=k>>3,sp=4096+off,out=2048+off;
+    w.enter(pc);
+    for(let i=0;i<buf.length;i++) buf[i]=(i*13+(i>>5)+k)&255;
+    r.fill(start,0,8);
+    r[0]+=256+off;
+    r[3]+=512+off;
+    r[4]+=sp;
+    r[5]+=1024+off;
+    r[15]=df;
+    buf.writeUInt32LE(start+out,sp+0x5c);
+    buf.writeUInt32LE(start+out,sp+0x84);
+    buf.writeFloatLE(2,512+off+0x30);
+    const src=pc===0x532455?sp+0x4c:256+off;
+    const dst=pc===0x532438?sp+0x4c:out;
+    const count=pc===0x532455?13:9;
+    const shift=df?-4*(count-1):0;
+    const bytes=(p)=>buf.subarray(p+shift,p+shift+count*4);
+    assert.ok(!bytes(src).equals(bytes(dst)));
+    assert.equal(w.run(1),0);
+    assert.equal(w.last(),pc);
+    // The second block computes three source floats before copying.
+    assert.ok(bytes(src).equals(bytes(dst)),hex(pc)+' failed to copy');
+    return {cpu,buf,next:w.pc(),stop:w.stop_reason()};
+  }
+  for(const pc of pcs) for(let k=0;k<16;k++)
+    assert.ok(isDeepStrictEqual(run(base.w,pc,k),run(trial.w,pc,k)),hex(pc)+' seed '+k);
+  return {pcs,budget:1,checks:pcs.length*16};
+}
+
 export function guestDiff(a,b) {
   assert.equal(a.length,b.length);
   const errors=[];
@@ -194,6 +234,8 @@ export function guestDiff(a,b) {
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const args=process.argv.slice(2);
+  const copies=args.includes('--fixed-copies');
+  if(copies) args[args.indexOf('--fixed-copies')]='--fixed';
   const fixed=args.includes('--fixed');
   const route=args.includes('--route');
   const stores=args.includes('--stores');
@@ -228,6 +270,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
       summary.routeCount=trial.w.route_count();
       assert.equal(summary.routeCount,summary.results.reduce((n,r)=>n+r.checks,summary.routeChecks));
     }
+    if(copies) summary.fixedCopies=fixedCopies(base,trial,input.excluded);
     const guest=w=>Buffer.from(w.memory.buffer,w.guest(),w.capacity());
     summary.finalGuestFirstDiffPerPage=guestDiff(guest(base.w),guest(trial.w));
     if(summary.results.some(r=>r.mismatches.length || !r.complete) ||

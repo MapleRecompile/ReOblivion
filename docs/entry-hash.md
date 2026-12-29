@@ -1,6 +1,6 @@
 # 按完整客体 PC 选择固定入口
 
-[独立实验](../tools/perf/entry_hash.py)只改临时扫描版驱动。默认试玩路径保持原状。尚未构建完整游戏，也没有帧耗或 FPS 结论。
+[独立实验](../tools/perf/entry_hash.py)只改临时扫描版驱动。默认试玩路径保持原状。已构建两份完整 Wasm 做差分，尚无帧耗或 FPS 结论。
 
 ## 路由和回退
 
@@ -24,10 +24,14 @@
 
 ## 复核
 
-需要本地同版本 generated/post 才能重算覆盖。单测用合成输入独立运行，有 clang++ 时编译两个翻译单元，比较 8,192 个地址与三种预算下的结果、前驱、EIP、剩余预算和回退次数。64 入口版在临时目录重建至 driver.cpp，通过清单校验和 em++ 的 C++20 语法检查。没有实际 Wasm 差分。完整试验前仍需核对内存布局、陷阱现场和真实路由命中。
+需要本地同版本 generated/post 才能重算覆盖。单测用合成输入独立运行，有 clang++ 时编译两个翻译单元，比较 8,192 个地址与三种预算下的结果、前驱、EIP、剩余预算和回退次数。[完整 Wasm 差分](../reports/tes4-1.0.228-cb6aa2fb/entry-hash-64-wasm-local.json)在两个独立临时目录重建后期扫描基线和 64 入口候选。385 个编译单元中仅 driver.cpp 改变。模块从 128,216,072 增到 128,347,486 字节，其中 64 个固定入口函数体连同长度编码共 122,775 字节。布局相同，最终 1 GiB 客体内存逐字节相同。
+
+- 88 次路由边界检查与 100,360 次常规执行对照均无差异。后者按 1、2、4、8 块预算运行，包含合成输入引发的同位置陷阱或停机。单块的 8,993 个地址中有 61 个入选、556 个碰撞、8,376 个空槽。这里统计地址，不能代替实际运行命中率。
+- [专用检查](../tools/perf/driver_entries.mjs)单独覆盖另外 3 个入口。仅在两份已核对摘要的模块上执行，保持通用清单对所有 REP 的排除。0x532438、0x532455、0x7305d3 内部把 ECX 分别设为 9、13、9。限制执行一个块，显式准备栈上两个目标指针，遍历两个方向和 8 个偏移。48 次均实际完成复制，核对目标、CPU、下一地址、停机状态与整个暂存区。以上检查不涵盖完整游戏状态空间。
 
 ```sh
-.venv/bin/python -B -m unittest tests.test_entry_hash
+.venv/bin/python -B -m unittest tests.test_entry_hash tests.test_entry_hash_check
+.venv/bin/python -B -m tools.perf.entry_hash_check --output build/fixed-pc.json
 .venv/bin/python -B -m tools.perf.entry_hash
 .venv/bin/python -B -m tools.perf.entry_hash --limit 128
 ```
