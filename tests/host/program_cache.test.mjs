@@ -1037,3 +1037,30 @@ test('int and bool views follow writes, changed offsets and register counts',asy
   bank.B=data.subarray(0,31);
   await assert.rejects(draw(),/unsupported shader constant layout/);
 });
+
+test('one material traversal tracks a later sampler even after a null binding and pass change',async t=>{
+  const {draw,renderer,packet}=setup(t,{batch:true,mergePasses:true});
+  const s={type:'2d',index:5,textureBinding:4,samplerBinding:5};
+  const view={},first={createView:()=>view},second={createView:()=>view};
+  packet.ps.result.reflection.samplers.push(s);
+  const item={...packet.images[0],s,image:{texture:first,lod:0}};
+  packet.images.push(item);
+  // Every material walk must resolve and retain the same two resources.
+  let visits=0;
+  const images=packet.images;
+  packet.images={*[Symbol.iterator]() { visits++; yield* images; }};
+  await draw();
+  renderer.endPass();
+  item.image.texture=second;
+  await draw();
+  assert.equal(visits,2);
+  renderer.flush(second);
+  assert.equal(renderer.stats().submissions,1);
+  item.image.texture=first;
+  await draw();
+  renderer.flush(second);
+  assert.equal(renderer.stats().submissions,1);
+  renderer.flush(first);
+  assert.equal(renderer.stats().submissions,2);
+  renderer.close();
+});

@@ -603,6 +603,15 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       const texture=s.type==='cube'?cubeView(image,!mip):
         image===null?blackView('2d'):view(image.texture,image.lod,!mip);
       const sampler=sample(item);
+      // Keep the raw resource alive even if two textures resolve to the
+      // same view, or a later draw reuses a mutated image wrapper.
+      if (batch && image?.texture) {
+        const slot=(pos-2)>>>1,resource=image.texture;
+        if (sampled[slot]!==resource) {
+          used.add(resource);
+          sampled[slot]=resource;
+        }
+      }
       // createBindGroup consumes its descriptor immediately. Reuse only
       // these two entries, replacing both references on a material change.
       const current=entries[pos],filtering=entries[pos+1];
@@ -654,17 +663,6 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
       if (open.vertex!==primary.vertices.buffer) used.add(primary.vertices.buffer);
       if (streams) for (let i=1;i<streams.length;i++) used.add(streams[i].vertices.buffer);
       if (open.index!==packet.indices.buffer) used.add(packet.indices.buffer);
-      // Distinct textures can share a view. Compare the underlying resource,
-      // never the mutable image wrapper, bind group or resolved view.
-      let slot=0;
-      for (const {image} of packet.images) {
-        const texture=image?.texture;
-        if (texture && sampled[slot]!==texture) {
-          used.add(texture);
-          sampled[slot]=texture;
-        }
-        slot++;
-      }
       if (open.group!==row.group || open.vsOffset!==offsets[0] || open.psOffset!==offsets[1]) {
         pass.setBindGroup(0,row.group,offsets,0,2);
         open.group=row.group;
