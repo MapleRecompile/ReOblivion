@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assets} from '../../web/play-assets.mjs';
-import {soakTiming,boundaryTiming,pairedFrames,framePages,checkSoakWalk} from './exterior_soak.mjs';
+import {soakTiming,boundaryTiming,pairedFrames,framePages,checkSoakWalk,checkSoakPosition} from './exterior_soak.mjs';
 
 test('an invalid walk aborts before outdoor measurement',()=>{
   const polls=Array.from({length:24},(_,i)=>i+108);
@@ -113,4 +113,19 @@ test('wake sites retain the winner per wait and reset at each checkpoint',()=>{
   ]);
   assert.deepEqual(wakes.slow,[[2,0,8000],[2,1,40000]]);
   assert.deepEqual(demand.take(),{received:0,rows:[]});
+});
+
+test('soak rejects accumulated horizontal movement at the first invalid checkpoint',()=>{
+  const initial={position:[10,20,1],frame:0},next={position:[16,27,501],frame:1600};
+  checkSoakPosition([],initial);
+  checkSoakPosition([initial],next);
+  const edge={position:[16,28,1],frame:3200};
+  assert.throws(()=>checkSoakPosition([initial,next],edge),error=>{
+    assert.match(error.message,/invalid outdoor soak position/);
+    const info=JSON.parse(error.message.slice(error.message.indexOf('{')));
+    assert.deepEqual(info,{checkpoint:2,frame:3200,drift:10,origin:initial.position,
+      previous:next.position,position:edge.position});
+    return true;
+  });
+  assert.throws(()=>checkSoakPosition([initial],{position:[10,NaN,0],frame:1}),/position/);
 });

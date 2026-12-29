@@ -31,6 +31,21 @@ export function checkSoakWalk({hud,exterior}) {
     throw Error('incomplete exterior input before soak '+JSON.stringify({hud,down,up,end,interrupted,polls}));
 }
 
+// Check the same horizontal distance as accept_exterior.check_soak while
+// the worker still has the intervening checkpoints. A failed window cannot
+// be recovered by completing the rest of a long timing run.
+export function checkSoakPosition(samples,{position,frame}) {
+  if (!samples.length) return;
+  const origin=samples[0].position;
+  const drift=Math.hypot(position[0]-origin[0],position[1]-origin[1]);
+  if (!(drift<10)) {
+    const previous=samples.at(-1).position;
+    throw Error('invalid outdoor soak position '+JSON.stringify({
+      checkpoint:samples.length,frame,drift,origin,previous,position
+    }));
+  }
+}
+
 // After the regular Continue checks, keep the same guest, browser and device.
 // Keep only one sampling interval's frame history. A small mouse pan prevents
 // the game's idle camera taking over without moving the character to a new cell.
@@ -64,6 +79,7 @@ export async function soak({rt,target,canvas,device,audio,source,memory,seconds,
   }
   let setupMs,readbackMs=0,progressMs;
   async function checkpoint(row) {
+    checkSoakPosition(samples,row);
     const begin=performance.now();
     postMessage({soakCheckpoint:samples.length});
     const response=await fetch('/progress',{method:'POST',body:'1 '+samples.length+' 100 3'});
