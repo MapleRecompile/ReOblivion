@@ -53,3 +53,28 @@ node tools/perf/setter_batch.mjs "$base" --single "$out" "$sha"
 完整模块用单独实例比较原栈合并版和候选。只有带计数的候选能验证预期命中和关闭分支，监视、脏区和已有故障注入保留在小模块验证中。上述命令需要本地生成内容及新的输出路径。
 
 带开关版本 `03c602c1ac017ba11c18f084028c2f37b160658a7dbf42366c0c4be47a98bcd0` 通过 6,652 项专项对照，含 282 个相同的越界陷阱。候选命中前段 906 次、尾段 287 次，关闭时两个计数均无增量。测试仅覆盖合成输入，未据此推算实际覆盖率。
+
+## 在查表版上单独测量两条循环
+
+[1080p 配对报告](../reports/tes4-1.0.228-cb6aa2fb/setter-switch-1920x1080-03c602c1ac01-local.json)使用上面的 03c602c1ac01、同一份连续标量辅助模块与 1.0.228 室外存档。A 打开两条额外快路，B 关闭。两者都保留虚调用和整段查表，此次没有启用 D3D9 常量批处理。控制版还通过 71,944 个单块、13,728 个双块、3,484 个查表和 30 个虚调用差分。双块覆盖既有静态边 1,598 / 1,776。
+
+每窗除去前 32 个间隔和尾部不足八帧的部分后，A 的 808 个间隔均命中两条快路，B 的所有间隔均无命中。
+
+| 顺序 | 每边帧数 | 前段 / 尾段每帧命中 | 组均值 A−B 中位 ms | 均值 A / B ms | P95 A / B ms | P99 A / B ms | 最慢 1% A / B FPS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 408 | 454 / 875 | −0.338 | 35.21 / 35.40 | 40.8 / 41.3 | 51.5 / 48.1 | 15.53 / 17.59 |
+| BAABABBA | 400 | 461 / 882 | −0.238 | 35.89 / 36.13 | 42.0 / 43.3 | 46.4 / 49.5 | 15.99 / 19.65 |
+
+扣除等待和主动让出后，组均值差中位分别为 −0.313 和 −0.250 ms。A 绘制分别比 B 多 21、23 次。全部 1,680 个间隔混合测得 27.97 FPS，19 个超过 50 ms，最长 107.2 ms，音乐欠载零次。两轮组中位数有改善，但最慢 1% 折算的帧率均下降。继续保留为实验，未改变试玩默认构建。
+
+```sh
+set -eo pipefail
+base=build/fps-stack-single/candidate
+out=build/fps-setter-control/candidate
+node tools/perf/lookup_batch.mjs "$base" "$out" --single 03c602c1ac017ba11c18f084028c2f37b160658a7dbf42366c0c4be47a98bcd0
+node tools/perf/virtual_entries.mjs "$base" "$out"
+.venv/bin/python -m tools.perf.arena_entries | node tools/perf/arena_entries.mjs "$base" "$out"
+.venv/bin/python -m tools.perf.zone_hop_edges | node tools/perf/zone_hop_edges.mjs "$base" "$out"
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.virtual_lookup_soak --setters --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-setter-control/candidate --output build/setter-switch.json
+```
