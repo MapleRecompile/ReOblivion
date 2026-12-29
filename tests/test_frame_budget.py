@@ -1,5 +1,5 @@
 import unittest
-from tools.perf.frame_budget import budget
+from tools.perf.frame_budget import budget, tail_budget
 
 
 def samples():
@@ -11,6 +11,27 @@ def samples():
 
 
 class FrameBudget(unittest.TestCase):
+    def test_tail_reranks_after_removing_pauses_across_checkpoints(self):
+        def window(end, rows, pages):
+            return dict(frame=end, timing=dict(intervals=len(rows)), frameRows=rows,
+                        demand=dict(rows=[[p, 0, 0, 0, 64, 0, 0, 0] for p in pages]))
+        rows = [dict(frame=0),
+                window(100, [[10000,0,0,0]]*98+[[80000,0,55000,10000], [40000,0,0,0]], [99]),
+                window(101, [[39000,0,0,0]], [])]
+        result = tail_budget(rows)
+        self.assertEqual((result['count'], result['overlap']), (2, 1))
+        self.assertEqual((result['rawUs'], result['residualUs']), (120000, 79000))
+        self.assertEqual((result['rawWithPages'], result['residualWithPages']), (1, 0))
+        self.assertEqual((result['rawWaitUs'], result['rawYieldUs']), (55000, 10000))
+        self.assertEqual(result['longestResidualFrame'], 100)
+        self.assertAlmostEqual(result['residualGapMs'], 79 - 2000/55)
+        rows[-1]['frameRows'][0][2] = 39003
+        with self.assertRaisesRegex(ValueError, 'tail pauses'):
+            tail_budget(rows)
+        rows[-1]['frame'] += 1
+        with self.assertRaisesRegex(ValueError, 'tail window'):
+            tail_budget(rows)
+
     def test_include_unsampled_short_intervals_and_strict_thresholds(self):
         b=budget(samples())
         self.assertEqual(b['meanMs'],60)

@@ -116,7 +116,8 @@ def instrument_timer(routes, install=path_resume.instrument):
 
 def evidence(data, engine=None):
     if engine:
-        result = dict(**outdoor_engine.verify(data, engine), io=traffic(data['reload']))
+        result = dict(**outdoor_engine.verify(data, engine), io=traffic(data['reload']),
+                      tail=frame_budget.tail_budget(data['reload']['soak']))
         if any('timedPromotions' in s for s in data['reload']['soak']):
             result['timers'] = timer_counts(data['reload']['soak'])
         return result

@@ -194,6 +194,10 @@ assert.equal(received-records.at(-1).received,65536);
         result = outdoor_io.evidence(data, 'combined-transform')
         self.assertEqual(result['timing']['intervals'], 6028)
         self.assertEqual(result['timing']['metrics']['worst10sFps'], [47.1, 47.1])
+        tail = result['tail']
+        self.assertEqual((tail['count'], tail['rawWithPages'], tail['residualWithPages']), (61, 31, 5))
+        self.assertEqual((tail['overlap'], tail['longestResidualFrame']), (32, 3002))
+        self.assertAlmostEqual(tail['residualGapMs'], 1715.430, places=3)
         self.assertEqual(result['budget']['received'], 14416876)
         self.assertEqual(result['io']['start']['requested'], 214778433)
         self.assertEqual(result['io']['peaks']['requestPeak100ms'], 256 << 10)
@@ -207,3 +211,20 @@ assert.equal(received-records.at(-1).received,65536);
         self.assertEqual(rows[5192], [5192, 149100, 0, 400, 0, 0, 0, 0])
         with self.assertRaisesRegex(ValueError, 'unexpected player build'):
             outdoor_io.evidence(data, 'compose')
+
+    def test_seven_path_audio_deadline_and_reranked_tail(self):
+        data = json.loads((REPORT/'outdoor-seven-audio-deadline-io3-120s-1920x1080-16ad377fe41f-local.json').read_bytes())
+        run = outdoor_io.evidence(data, 'combined-transform')
+        self.assertEqual(run['budget']['intervals'], 5981)
+        self.assertEqual(run['budget']['received'], 14734775)
+        self.assertEqual(run['io']['start']['requested'], 215827009)
+        self.assertEqual(run['io']['peaks']['requestPeak100ms'], 256 << 10)
+        self.assertEqual(run['io']['peaks']['requestPeak1s'], 2 << 20)
+        music = data['reload']['music']
+        self.assertEqual((music['underruns'], music['minLeadMs']), (0, 2654))
+        tail = run['tail']
+        self.assertAlmostEqual(1e6 * tail['count'] / tail['rawUs'], run['timing']['metrics']['low1Fps'][0])
+        self.assertEqual((tail['rawWithPages'], tail['residualWithPages'], tail['overlap']), (29, 4, 29))
+        self.assertAlmostEqual(tail['residualGapMs'], 1698.213, places=3)
+        self.assertEqual(tail['longestResidualFrame'], data['pathTrial']['mostLocks']['frame'])
+        self.assertEqual(tail['longestResidualUs'], 151800)

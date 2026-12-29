@@ -71,6 +71,37 @@ def receipt_excess(samples):
     return result
 
 
+def tail_budget(samples):
+    """Re-rank every interval without recorded pauses. Input has passed outdoor_io.evidence."""
+    from tools.perf import stability
+    frames = []
+    for prev, cur in zip(samples, samples[1:]):
+        start = prev['frame']
+        require(cur['frame'] - start == len(cur['frameRows']) == cur['timing']['intervals'],
+                'incomplete tail window')
+        receipts = {r[0] for r in cur['demand']['rows'] if any(r[4:])}
+        for i, (us, _, wait, parked) in enumerate(cur['frameRows'], start+1):
+            require(us > 0 and min(wait, parked) >= 0 and wait+parked <= us+2, 'invalid tail pauses')
+            frames.append((i, us, max(0, us-wait-parked), wait, parked, i in receipts))
+    require(frames, 'empty tail')
+    count = (len(frames)+99)//100
+    def slowest(field):
+        return sorted(frames, key=lambda r: -r[field])[:count]
+    raw, residual = slowest(1), slowest(2)
+    raw_ids = {row[0] for row in raw}
+    total = sum(row[2] for row in residual)
+    # Even if the slowest set changes again, this particular subset
+    # must stay within the 1% limit. Other frames may need work too.
+    limit = count*1e6/stability.TARGETS['low1Fps']
+    return dict(count=count, rawUs=sum(row[1] for row in raw),
+                rawWaitUs=sum(row[3] for row in raw), rawYieldUs=sum(row[4] for row in raw),
+                rawWithPages=sum(row[5] for row in raw), residualUs=total,
+                residualWithPages=sum(row[5] for row in residual),
+                overlap=sum(row[0] in raw_ids for row in residual),
+                residualGapMs=max(0, total-limit)/1000,
+                longestResidualFrame=residual[0][0], longestResidualUs=residual[0][2])
+
+
 def budget(rows):
     """Hold all other work constant. This is arithmetic, not a projected Worker speedup."""
     require(len(rows)>=2 and all(
