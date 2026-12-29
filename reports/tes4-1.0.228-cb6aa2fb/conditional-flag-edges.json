@@ -1,0 +1,751 @@
+{
+  "source": "e9ea634060e9ae430f9f8b1112952f7912cba3e1fc50633dfb1af34a8cf76774",
+  "histogram": "080b378601002cee0d5862837557e1f7d07649b8ecaee2bd5e390ae6245016a5",
+  "blocks": 9042,
+  "excludedZones": [
+    "0x41cc00",
+    "0x459200",
+    "0x691e00",
+    "0x6d8000",
+    "0x6dfe00",
+    "0x714c00",
+    "0x86cc00"
+  ],
+  "strict": {
+    "sources": 624,
+    "train": {
+      "samples": 1506432,
+      "anyTarget": 111283,
+      "bothTargets": 16316,
+      "commonFlag": 16316,
+      "parity": 109426,
+      "crossZone": 4573,
+      "maxStores": 478561
+    },
+    "held": {
+      "samples": 1540393,
+      "anyTarget": 117922,
+      "bothTargets": 16321,
+      "commonFlag": 16321,
+      "parity": 116026,
+      "crossZone": 4519,
+      "maxStores": 504130
+    },
+    "top": [
+      {
+        "pc": "0x86cc61",
+        "train": 6943,
+        "held": 15686,
+        "targets": {
+          "0x86cc50": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x86cc65": []
+        }
+      },
+      {
+        "pc": "0x93446f",
+        "train": 5243,
+        "held": 5074,
+        "targets": {
+          "0x934506": [
+            "af",
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x934479": [
+            "af",
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ]
+        }
+      },
+      {
+        "pc": "0x934421",
+        "train": 5089,
+        "held": 5248,
+        "targets": {
+          "0x934467": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x93442c": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ]
+        }
+      },
+      {
+        "pc": "0x933a70",
+        "train": 4984,
+        "held": 4738,
+        "targets": {
+          "0x933ab4": [
+            "af",
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x933a81": []
+        }
+      },
+      {
+        "pc": "0x933abc",
+        "train": 4485,
+        "held": 4494,
+        "targets": {
+          "0x933af3": [
+            "af",
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x933ac4": []
+        }
+      },
+      {
+        "pc": "0x6d810d",
+        "train": 4343,
+        "held": 4205,
+        "targets": {
+          "0x6d8132": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x6d8115": []
+        }
+      },
+      {
+        "pc": "0x7088f0",
+        "train": 3863,
+        "held": 3885,
+        "targets": {
+          "0x708952": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x708901": []
+        }
+      },
+      {
+        "pc": "0x6d7ed0",
+        "train": 2822,
+        "held": 2845,
+        "targets": {
+          "0x6d7f21": [
+            "of",
+            "pf",
+            "sf",
+            "zf"
+          ],
+          "0x6d7ee2": []
+        }
+      },
+      {
+        "pc": "0x554970",
+        "train": 2742,
+        "held": 2574,
+        "targets": {
+          "0x554985": [
+            "af",
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x554974": []
+        }
+      },
+      {
+        "pc": "0x554974",
+        "train": 2123,
+        "held": 2042,
+        "targets": {
+          "0x554970": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x55497b": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ]
+        }
+      }
+    ],
+    "otherSources": {
+      "sources": 617,
+      "train": {
+        "samples": 1506432,
+        "anyTarget": 99650,
+        "bothTargets": 16316,
+        "commonFlag": 16316,
+        "parity": 97793,
+        "crossZone": 4573,
+        "maxStores": 432029
+      },
+      "held": {
+        "samples": 1540393,
+        "anyTarget": 97681,
+        "bothTargets": 16321,
+        "commonFlag": 16321,
+        "parity": 95785,
+        "crossZone": 4519,
+        "maxStores": 423166
+      },
+      "top": [
+        {
+          "pc": "0x93446f",
+          "train": 5243,
+          "held": 5074,
+          "targets": {
+            "0x934506": [
+              "af",
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x934479": [
+              "af",
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        },
+        {
+          "pc": "0x934421",
+          "train": 5089,
+          "held": 5248,
+          "targets": {
+            "0x934467": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x93442c": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        },
+        {
+          "pc": "0x933a70",
+          "train": 4984,
+          "held": 4738,
+          "targets": {
+            "0x933ab4": [
+              "af",
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x933a81": []
+          }
+        },
+        {
+          "pc": "0x933abc",
+          "train": 4485,
+          "held": 4494,
+          "targets": {
+            "0x933af3": [
+              "af",
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x933ac4": []
+          }
+        },
+        {
+          "pc": "0x7088f0",
+          "train": 3863,
+          "held": 3885,
+          "targets": {
+            "0x708952": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x708901": []
+          }
+        },
+        {
+          "pc": "0x6d7ed0",
+          "train": 2822,
+          "held": 2845,
+          "targets": {
+            "0x6d7f21": [
+              "of",
+              "pf",
+              "sf",
+              "zf"
+            ],
+            "0x6d7ee2": []
+          }
+        },
+        {
+          "pc": "0x554970",
+          "train": 2742,
+          "held": 2574,
+          "targets": {
+            "0x554985": [
+              "af",
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x554974": []
+          }
+        },
+        {
+          "pc": "0x554974",
+          "train": 2123,
+          "held": 2042,
+          "targets": {
+            "0x554970": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x55497b": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        },
+        {
+          "pc": "0x41d417",
+          "train": 2057,
+          "held": 2046,
+          "targets": {
+            "0x41d41f": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x41d41b": []
+          }
+        },
+        {
+          "pc": "0x4d8240",
+          "train": 2024,
+          "held": 1953,
+          "targets": {
+            "0x4d8256": [],
+            "0x4d824c": [
+              "af",
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "guarded": {
+    "sources": 1411,
+    "train": {
+      "samples": 1506432,
+      "anyTarget": 486345,
+      "bothTargets": 84303,
+      "commonFlag": 84303,
+      "parity": 476639,
+      "crossZone": 14298,
+      "maxStores": 2143150
+    },
+    "held": {
+      "samples": 1540393,
+      "anyTarget": 499816,
+      "bothTargets": 83621,
+      "commonFlag": 83621,
+      "parity": 490315,
+      "crossZone": 14224,
+      "maxStores": 2196343
+    },
+    "top": [
+      {
+        "pc": "0x714c37",
+        "train": 70052,
+        "held": 68795,
+        "targets": {
+          "0x714c48": [],
+          "0x714c3b": [
+            "af",
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ]
+        }
+      },
+      {
+        "pc": "0x714c3b",
+        "train": 69099,
+        "held": 68467,
+        "targets": {
+          "0x714c37": [
+            "af",
+            "of",
+            "pf",
+            "sf",
+            "zf"
+          ],
+          "0x714c46": []
+        }
+      },
+      {
+        "pc": "0x6dff83",
+        "train": 15469,
+        "held": 15515,
+        "targets": {
+          "0x6dffb2": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x6dffa0": []
+        }
+      },
+      {
+        "pc": "0x6d8100",
+        "train": 11544,
+        "held": 11390,
+        "targets": {
+          "0x6d810d": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x6d8108": []
+        }
+      },
+      {
+        "pc": "0x6d8132",
+        "train": 11479,
+        "held": 11449,
+        "targets": {
+          "0x6d8100": [
+            "of",
+            "pf",
+            "sf",
+            "zf"
+          ],
+          "0x6d813b": [
+            "of",
+            "pf",
+            "sf",
+            "zf"
+          ]
+        }
+      },
+      {
+        "pc": "0x6d7620",
+        "train": 9628,
+        "held": 9670,
+        "targets": {
+          "0x6d7642": [],
+          "0x6d7624": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ]
+        }
+      },
+      {
+        "pc": "0x6d7624",
+        "train": 8026,
+        "held": 7920,
+        "targets": {
+          "0x6d7620": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x6d762b": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ]
+        }
+      },
+      {
+        "pc": "0x6e0403",
+        "train": 7629,
+        "held": 7728,
+        "targets": {
+          "0x6e0444": [],
+          "0x6e0423": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ]
+        }
+      },
+      {
+        "pc": "0x6d8197",
+        "train": 7213,
+        "held": 7098,
+        "targets": {
+          "0x6d8160": [
+            "of",
+            "pf",
+            "sf",
+            "zf"
+          ],
+          "0x6d81a0": [
+            "of",
+            "pf",
+            "sf",
+            "zf"
+          ]
+        }
+      },
+      {
+        "pc": "0x6dfe40",
+        "train": 7199,
+        "held": 7067,
+        "targets": {
+          "0x6dfe67": [
+            "cf",
+            "of",
+            "pf",
+            "sf"
+          ],
+          "0x6dfe56": []
+        }
+      }
+    ],
+    "otherSources": {
+      "sources": 1388,
+      "train": {
+        "samples": 1506432,
+        "anyTarget": 268950,
+        "bothTargets": 65535,
+        "commonFlag": 65535,
+        "parity": 259244,
+        "crossZone": 14298,
+        "maxStores": 1132341
+      },
+      "held": {
+        "samples": 1540393,
+        "anyTarget": 264733,
+        "bothTargets": 65000,
+        "commonFlag": 65000,
+        "parity": 255232,
+        "crossZone": 14224,
+        "maxStores": 1114090
+      },
+      "top": [
+        {
+          "pc": "0x6d7620",
+          "train": 9628,
+          "held": 9670,
+          "targets": {
+            "0x6d7642": [],
+            "0x6d7624": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        },
+        {
+          "pc": "0x6d7624",
+          "train": 8026,
+          "held": 7920,
+          "targets": {
+            "0x6d7620": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x6d762b": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        },
+        {
+          "pc": "0x6e0403",
+          "train": 7629,
+          "held": 7728,
+          "targets": {
+            "0x6e0444": [],
+            "0x6e0423": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        },
+        {
+          "pc": "0x933a4e",
+          "train": 5907,
+          "held": 5834,
+          "targets": {
+            "0x933c0e": [],
+            "0x933a59": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        },
+        {
+          "pc": "0x933a40",
+          "train": 5731,
+          "held": 5830,
+          "targets": {
+            "0x933bf9": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x933a4e": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        },
+        {
+          "pc": "0x93446f",
+          "train": 5243,
+          "held": 5074,
+          "targets": {
+            "0x934506": [
+              "af",
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x934479": [
+              "af",
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        },
+        {
+          "pc": "0x93442c",
+          "train": 5188,
+          "held": 5068,
+          "targets": {
+            "0x93444a": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x934430": []
+          }
+        },
+        {
+          "pc": "0x934467",
+          "train": 5145,
+          "held": 5171,
+          "targets": {
+            "0x93450c": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x93446f": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        },
+        {
+          "pc": "0x933bf0",
+          "train": 5118,
+          "held": 4847,
+          "targets": {
+            "0x933bf9": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x933bf4": []
+          }
+        },
+        {
+          "pc": "0x934421",
+          "train": 5089,
+          "held": 5248,
+          "targets": {
+            "0x934467": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ],
+            "0x93442c": [
+              "cf",
+              "of",
+              "pf",
+              "sf"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
