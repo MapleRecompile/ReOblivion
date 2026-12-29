@@ -237,9 +237,16 @@ function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA
     return 0;
   }
   function run(name,args,thread,frame) {
+    advance();
+    // Status polls take one output pointer. Advance even on an invalid
+    // pointer so natural completion is observed at the same instant.
+    if (name==='GetStatus') {
+      if (!span(args[0],4,frame)) return invalid;
+      put(args[0],playing?(loop?5:1):0);
+      return 0;
+    }
     const [a,b,c,d,e,f,g]=args;
     const valid=p=>span(p,4,frame);
-    advance();
     if (name==='Lock') {
       if (locked || (g&~3) || !valid(c) || !valid(d) || ((e||f) && !(valid(e)&&valid(f)))) return invalid;
       const start=g&1?cursor():a,length=g&2?bytes:b;
@@ -281,11 +288,6 @@ function secondary(com,{reserve,now=()=>performance.now(),emit,lateVoiceReturnVA
       const event=emit && endEvent('stop');
       playing=false;
       emit?.(event);
-      return 0;
-    }
-    if (name==='GetStatus') {
-      if (!valid(a)) return invalid;
-      put(a,playing?(loop?5:1):0);
       return 0;
     }
     if (name==='SetCurrentPosition') {

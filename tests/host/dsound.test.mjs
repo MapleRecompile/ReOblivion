@@ -283,6 +283,11 @@ test('natural completion is observed once per one-shot without adding playback c
   assert.equal(status(),1);
   assert.deepEqual(ended,[]);
   advance(1);
+  // A status output overlapping the guest call frame is rejected, but
+  // the sample clock must still report the completed clip exactly once.
+  assert.equal(call(id,9,0x14000),0x80070057);
+  assert.deepEqual(ended,[id]);
+  assert.equal(get(out),1);
   assert.equal(status(),0);
   assert.equal(status(),0);
   assert.deepEqual(ended,[id]);
