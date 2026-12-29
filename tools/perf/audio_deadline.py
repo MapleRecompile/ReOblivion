@@ -3,7 +3,7 @@ from tools.analyze.pe import require
 from tools.perf import music_wake
 
 
-def instrument(routes, install=music_wake.instrument):
+def instrument(routes, install=music_wake.instrument, *, continuation=False):
     install(routes)
 
     def replace(name, changes):
@@ -16,20 +16,25 @@ def instrument(routes, install=music_wake.instrument):
 
     # Charge the first task before posting. A read completing during dispatch
     # can reset the streak, but must never promote this already ordinary task.
+    # The continuation is the same boundary used by a frame without a
+    # pending read. Never retry it while the page is still outstanding.
+    dispatch = ('await scheduler.yield(); noop();' if continuation else
+                "await scheduler.postTask(noop,{priority:'user-visible'});")
     replace(music_wake.MEDIA, [
         ("    const task=new Controller({priority:'background'});", """    if (timers && consecutive===0 && Number.isFinite(wake.lead) && wake.lead>=5) {
       consecutive++;
       wake.armed=false;
       wake.direct=true;
-      await scheduler.postTask(noop,{priority:'user-visible'});
+      """+dispatch+"""
       return;
     }
     const task=new Controller({priority:'background'});"""),
         ('  return {park,ready,begin,finish,', '  return {park,ready,begin,finish,direct:()=>!!wake.direct,'),
         ('  service.finishWake=resume.finish;', '  service.directWake=resume.direct;\n  service.finishWake=resume.finish;')])
+    label = 'musicContinuation:true,' if continuation else ''
     replace(music_wake.path_resume.SOAK, [
         ('  let wakeCount=0;', '  const musicDirect=[];\n  let wakeCount=0;'),
-        ('musicWakes:musicWakes.splice(0),', 'musicWakes:musicWakes.splice(0),musicDirect:musicDirect.splice(0),'),
+        ('musicWakes:musicWakes.splice(0),', label+'musicWakes:musicWakes.splice(0),musicDirect:musicDirect.splice(0),'),
         ('          musicWakes.push(', '          musicDirect.push(rt.serviceMusic.directWake());\n          musicWakes.push(')])
 
 

@@ -9,23 +9,34 @@ from tools.perf import audio_deadline as trial
 
 class AudioDeadline(unittest.TestCase):
     def test_first_task_then_timers_and_background(self):
+        for continuation in (False, True):
+            with self.subTest(continuation=continuation):
+                self.check_policy(continuation)
+
+    def check_policy(self, continuation):
         routes = modules()
-        trial.instrument(routes)
+        trial.instrument(routes, continuation=continuation)
         soak = routes[trial.music_wake.path_resume.SOAK][1]()
         subprocess.run(['node', '--input-type=module', '--check'], input=soak, check=True)
         self.assertIn(b'musicDirect:musicDirect.splice(0)', soak)
         self.assertLess(soak.index(b'musicDirect.push('), soak.index(b'musicWakes.push('))
+        self.assertEqual(b'musicContinuation:true' in soak, continuation)
         graph = routes[trial.music_wake.MEDIA][1]().decode()
         graph = graph.replace('  const playing=new Set();', '''  const playing=new Set();
   for (const i of [0,1]) playing.add({buffered(){
     wakeLead=Math.min(wakeLead,leads[i]);
     return leads[i]>=3;
   }});''')
-        js = graph + """
+        js = graph + '\nconst continuation='+json.dumps(continuation)+';\n' + """
 import assert from 'node:assert/strict';
 let now=0,alarm,dispatch,priority,leads=[6,5];
 Object.defineProperty(globalThis,'performance',{value:{now:()=>now}});
-globalThis.scheduler={postTask(fn,opts) {
+globalThis.scheduler={yield() {
+  assert.equal(continuation,true);
+  assert.equal(dispatch,undefined);
+  priority='continuation';
+  return new Promise(resolve=>{dispatch=()=>{dispatch=undefined;resolve();};});
+},postTask(fn,opts) {
   assert.equal(dispatch,undefined);
   priority=opts.priority??opts.signal.priority;
   return new Promise(resolve=>{dispatch=()=>{dispatch=undefined;fn();resolve();};});
@@ -40,12 +51,13 @@ const {service}=mediaGraph({define(){}},null,()=>now,()=>{});
 const musicWakes=[],musicDirect=[],parks=[];
 async function check(streak,direct,timed,action) {
   const start=now,prior=service.boosts(),pending=service.park(start);
-  assert.equal(priority,direct?'user-visible':'background');
+  const initial=direct?(continuation?'continuation':'user-visible'):'background';
+  assert.equal(priority,initial);
   assert.equal(!!alarm,timed);
   now+=3;
   if (action==='timer') alarm();
   if (action==='read') service.onRead();
-  assert.equal(priority,direct || action?'user-visible':'background');
+  assert.equal(priority,action && !direct?'user-visible':initial);
   now++;
   dispatch();
   await pending;

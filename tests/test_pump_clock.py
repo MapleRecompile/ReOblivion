@@ -59,6 +59,14 @@ class PumpClock(unittest.TestCase):
             self.assertEqual(b'musicDirect.push(' in raw, direct)
             subprocess.run(['node', '--input-type=module', '--check'], input=raw, check=True)
 
+    def test_continuation_and_direct_are_distinct(self):
+        with self.assertRaisesRegex(ValueError, 'conflicting'):
+            pump.instrument(modules(), 'clock', True, continuation=True)
+        routes = modules()
+        pump.instrument(routes, 'clock', False, continuation=True)
+        self.assertIn(b'musicContinuation:true,', routes[pump.path_resume.SOAK][1]())
+        self.assertIn(b'await scheduler.yield(); noop();', routes[pump.music_wake.MEDIA][1]())
+
     def test_clip_nested_events_to_music_and_frame(self):
         clock = pump.compact(self.samples, self.marks)
         spans = pump.engine_spans(dict(marks=self.marks, spans=[
@@ -112,7 +120,14 @@ class PumpClock(unittest.TestCase):
         import json
         from tools.analyze.pe import REPORT
         timer = json.loads((REPORT/'pump-clock-timer-io3-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        with self.assertRaisesRegex(ValueError, 'unexpected player build'):
+            pump.evidence(timer, 'combined-transform')
+        timer['reload']['soak'][1]['musicContinuation'] = True
+        with self.assertRaisesRegex(ValueError, 'mixed music continuation'):
+            pump.evidence(timer)
+        del timer['reload']['soak'][1]['musicContinuation']
         result = pump.evidence(timer)
+        self.assertEqual(result['policy'], 'timer')
         cpu = result['cpu']
         self.assertEqual(cpu['maxClockDifferenceUs'], 192)
         self.assertEqual((cpu['ordinary']['frames'], cpu['ordinary']['cpuOver60']), (5656, 5278))

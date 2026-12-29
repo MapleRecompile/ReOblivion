@@ -59,3 +59,22 @@ node --test tests/perf/{scan_worker,music_resume}.test.mjs
 ```
 
 两次都要求完整的图像、位置、输入、帧、传输、音频和线程时钟记录。汇总由 `tools.perf.pump_clock.evidence` 重新计算。两轮需要再用 `camera_match.compare` 核对相机，不能将不同走位、不同页面需求或系统负载下的帧率差当作音乐策略本身的收益。
+
+## 七项组合版与一次普通帧让出
+
+`--engine combined-transform` 指定[七项组合版](combined.md)，检查实际 Wasm 摘要，缺省仍为 `cold`。首次读页让出可在三种策略中选一种。
+
+- 缺省按原来的后台任务和定时提升执行。
+- `--direct` 在[首次读页条件](audio-deadline.md)成立时提交一次普通优先级任务。
+- `--continuation` 在同样条件下等待一次普通帧使用的 `scheduler.yield()`。每条正在播放的轨道都必须有至少五秒缓冲。发起前就占用一次提升额度，读页完成才重置。这样不会连续使用有优先权的延续任务阻碍读页回调。第二次仍待读时沿用原有后台任务，余量超过门槛时最多再定时提升三次。测试要求浏览器提供该 API。试玩器策略保持不变。
+
+两种试验在 `musicDirect` 中标记首次任务。只有延续任务在各窗口额外标记 `musicContinuation:true`。此时 `taskUs` 取自 await 恢复后，无法与 postTask 回调入口逐阶段对照。比较完整让出区间和整轮音频、帧耗及传输。按[构建说明](combined.md)准备构建，复用上面的环境变量，再运行以下两条命令。
+
+```sh
+.venv/bin/python -B -m tools.perf.pump_clock --chrome "$CHROME" --from-wasm "$SEED_SHA" \
+  --engine combined-transform --build build/fps-locks/seven --output build/timer-seven.json
+.venv/bin/python -B -m tools.perf.pump_clock --chrome "$CHROME" --from-wasm "$SEED_SHA" \
+  --engine combined-transform --build build/fps-locks/seven --output build/yield-seven.json --continuation
+```
+
+`pump_clock.compare(timer, trial, 'combined-transform')` 再检查两份文件和跨轮相机。不同策略页面有不同脚本摘要。必须使用同一套其余宿主代码，脚本差异本身也可能影响性能。

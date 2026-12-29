@@ -13,14 +13,18 @@ from unittest.mock import patch
 
 from tools import accept_exterior
 from tools.analyze.pe import require
-from tools.perf import (audio_deadline, camera_match, music_wake, outdoor_io, path_resume, path_trial, scan_worker,
+from tools.perf import (audio_deadline, camera_match, music_wake, outdoor_engine, outdoor_io, path_resume, path_trial, scan_worker,
                         worker_budget, worker_soak)
 
 PARK = 1_000_000
 
 
-def instrument(routes, prefix, direct):
-    (audio_deadline if direct else music_wake).instrument(routes)
+def instrument(routes, prefix, direct, *, continuation=False):
+    require(not (direct and continuation), 'conflicting first music tasks')
+    if direct or continuation:
+        audio_deadline.instrument(routes, continuation=continuation)
+    else:
+        music_wake.instrument(routes)
     mark_frames(routes, prefix, music=True)
 
 
@@ -97,15 +101,16 @@ def trace_run(chrome, run):
     return result, record
 
 
-def capture(image, chrome, key, build, direct):
+def capture(image, chrome, key, build, direct, engine='cold', *, continuation=False):
     def run(launcher, prefix):
-        with patch.object(outdoor_io, 'instrument_timer', lambda routes: instrument(routes, prefix, direct)):
-            return outdoor_io.run(image, launcher, key, build, engine='cold', timer=True)
+        with patch.object(outdoor_io, 'instrument_timer', lambda routes: instrument(
+                routes, prefix, direct, continuation=continuation)):
+            return outdoor_io.run(image, launcher, key, build, engine=engine, timer=True)
 
     result, record = trace_run(chrome, run)
     samples = result['reload']['soak']
     result['musicWake'] = music_wake.summarize(samples)
-    if direct:
+    if direct or continuation:
         result['directWake'] = audio_deadline.summarize(samples)
     result['pumpClock'] = compact(samples, record['marks'])
     result['engineSpans'] = engine_spans(record, result['pumpClock'])
@@ -238,9 +243,9 @@ def eligible(data):
                 engineUs=sum(s for _, _, s in events))
 
 
-def compare(timer, direct):
+def compare(timer, direct, engine='cold'):
     require('directWake' not in timer and 'directWake' in direct, 'wrong trial order')
-    checks = [evidence(d) for d in (timer, direct)]
+    checks = [evidence(d, engine) for d in (timer, direct)]
     with path_resume.lighting(True), path_trial.configuration('1'):
         camera = camera_match.compare(timer, direct)
     return dict(camera=camera, trials=checks)
@@ -257,16 +262,21 @@ def busiest(data):
                 wallUs=wall, cpuUs=cpu, engineUs=data['engineSpans']['frames'][i][-1])
 
 
-def evidence(data):
-    check = outdoor_io.evidence(data, 'cold')
+def evidence(data, engine='cold'):
+    check = outdoor_io.evidence(data, engine)
     samples = data['reload']['soak']
     require(music_wake.summarize(samples) == data['musicWake'], 'mismatched music events')
     direct = 'directWake' in data
     require(all(('musicDirect' in w) == direct for w in samples[1:]), 'mixed music policy')
     if direct:
         require(audio_deadline.summarize(samples) == data['directWake'], 'mismatched direct events')
-    return dict(timing=check['timing'], cpu=summarize(samples, data['pumpClock'], direct,
-                                                     data['engineSpans']), first=eligible(data), busiest=busiest(data))
+    continuation = samples[1].get('musicContinuation', False)
+    require(type(continuation) is bool and (not continuation or direct) and
+            all(w.get('musicContinuation', False) is continuation for w in samples[1:]),
+            'mixed music continuation policy')
+    return dict(timing=check['timing'], policy='yield' if continuation else 'direct' if direct else 'timer',
+                cpu=summarize(samples, data['pumpClock'], direct, data['engineSpans']),
+                first=eligible(data), busiest=busiest(data))
 
 
 if __name__ == '__main__':
@@ -274,11 +284,16 @@ if __name__ == '__main__':
     for name in ('chrome', 'build', 'output'):
         cli.add_argument('--'+name, type=Path, required=True)
     cli.add_argument('--from-wasm', required=True)
-    cli.add_argument('--direct', action='store_true')
+    policy = cli.add_mutually_exclusive_group()
+    policy.add_argument('--direct', action='store_true')
+    policy.add_argument('--continuation', action='store_true',
+                        help='one scheduler.yield on the first buffered read boundary')
+    cli.add_argument('--engine', choices=outdoor_engine.ENGINES, default='cold')
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'fresh output required')
-    data = capture(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build, args.direct)
+    data = capture(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build,
+                   args.direct, args.engine, continuation=args.continuation)
     with args.output.open('x') as out:
         json.dump(data, out, separators=(',', ':'), allow_nan=False)
-    print(evidence(data)['cpu']['all'])
+    print(evidence(data, args.engine)['cpu']['all'])
     print(data['musicWake']['longest'], data.get('directWake'))
