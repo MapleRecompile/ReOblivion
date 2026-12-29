@@ -59,7 +59,17 @@ function pack(views,reflection,bank,width,height,alphaTest,images) {
   }
   if (i) target.set(bank.I.subarray(0,i),f);
   if (b) target.set(bank.B.subarray(0,b),f+i);
-  for (const d of reflection.floatDefaults) floats.set(d.values,d.register*4);
+  for (const d of reflection.floatDefaults) {
+    // The translator produces four-number arrays for DEF. Keep typed
+    // arrays on set() for overlapping buffers and raw NaN payloads.
+    const v=d.values,at=d.register*4;
+    if (Array.isArray(v) && v.length===4 && Number.isInteger(at) && at>=0 && at+4<=floats.length) {
+      floats[at]=v[0];
+      floats[at+1]=v[1];
+      floats[at+2]=v[2];
+      floats[at+3]=v[3];
+    } else floats.set(v,at);
+  }
   for (const d of reflection.intDefaults) words.set(d.values,f/4+d.register*4);
   for (const d of reflection.boolDefaults) words[(f+i)/4+d.register]=+d.value;
   if (vertex) {
