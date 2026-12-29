@@ -33,6 +33,23 @@ class LeanEngine(unittest.TestCase):
             with self.assertRaises(ValueError):
                 lean.copy_release(bad,BytesIO())
 
+    def test_cold_pair_never_uses_the_ordinary_output_digest(self):
+        old=sha256(self.original).hexdigest()
+        expected=sha256(self.lean).hexdigest()
+        with TemporaryDirectory() as tmp,patch.object(lean,'COLD',old),patch.object(lean,'LEAN_COLD',expected):
+            root=Path(tmp)
+            wasm=root/'oblivion.wasm'
+            wasm.write_bytes(self.original)
+            (root/'objects.json').write_text(json.dumps(dict(latePrefix=True,
+                wasm=dict(path=wasm.name,sha256=old))))
+            with patch.object(lean,'LEAN_COLD','different'),patch.object(lean,'LEAN',expected):
+                with self.assertRaisesRegex(ValueError,'unexpected lean binary'):
+                    lean.strip_build(root,root/'out')
+            info=lean.strip_build(root,root/'out')
+            self.assertEqual(info['postLink'],dict(mode='lean',base=old))
+            self.assertEqual(info['wasm']['sha256'],expected)
+            self.assertEqual((root/'out'/wasm.name).read_bytes(),self.lean)
+
     def test_pinned_new_directory_and_cleanup(self):
         base=sha256(self.original).hexdigest()
         reduced=sha256(self.lean).hexdigest()
