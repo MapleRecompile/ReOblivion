@@ -63,7 +63,7 @@ def coverage(edges, bypass, slots):
     return result
 
 
-def analyze(limit):
+def workloads(limit):
     inv = select()
     hot = set(inv['added'] + inv['excluded'])
     rows = graph(ROOT / 'generated/post', hot)
@@ -88,6 +88,11 @@ def analyze(limit):
             pc = virtual_calls.targets(rows[src])[0]
             if pc in hot and src >> 9 != pc >> 9:
                 direct.append((src, pc, a, b))
+    return slots, edges, bypass, direct
+
+
+def analyze(limit):
+    slots, edges, bypass, direct = workloads(limit)
     return slots, dict(entries=len(slots), zones=len({p >> 9 for p in slots.values()}),
                        dynamic=coverage(edges, bypass, slots),
                        directSources=coverage({'direct': direct}, set(), slots)['direct'])

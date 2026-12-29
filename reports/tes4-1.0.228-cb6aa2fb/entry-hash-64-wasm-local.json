@@ -131,5 +131,97 @@
       "checks": 48
     },
     "finalGuestFirstDiffPerPage": []
-  }
+  },
+  "bench": [
+    {
+      "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+      "candidate": "0c988509ed96bc0b537af3b123815f9243ef94a8cf5effc79fb9364c78dba5ae",
+      "mode": "dynamic",
+      "hits": 39099,
+      "total": 149774,
+      "entries": 814,
+      "trapped": 1,
+      "visits": 82251,
+      "pairs": 24,
+      "baselineNs": 42.20009483167378,
+      "candidateNs": 49.677207571944415,
+      "savedNs": -7.081980766191293,
+      "fasterPairs": 0
+    },
+    {
+      "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+      "candidate": "0c988509ed96bc0b537af3b123815f9243ef94a8cf5effc79fb9364c78dba5ae",
+      "mode": "direct",
+      "hits": 0,
+      "total": 87847,
+      "entries": 121,
+      "trapped": 0,
+      "visits": 19665,
+      "pairs": 24,
+      "baselineNs": 42.613780828883804,
+      "candidateNs": 42.41037376048818,
+      "savedNs": 0.12712941774726616,
+      "fasterPairs": 12
+    },
+    {
+      "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+      "candidate": "0c988509ed96bc0b537af3b123815f9243ef94a8cf5effc79fb9364c78dba5ae",
+      "mode": "direct",
+      "hits": 0,
+      "total": 87847,
+      "entries": 121,
+      "trapped": 0,
+      "visits": 19665,
+      "pairs": 24,
+      "baselineNs": 40.32545130943301,
+      "candidateNs": 43.37655733536741,
+      "savedNs": -1.9069412662089995,
+      "fasterPairs": 8
+    },
+    {
+      "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+      "candidate": "0c988509ed96bc0b537af3b123815f9243ef94a8cf5effc79fb9364c78dba5ae",
+      "mode": "dynamic",
+      "hits": 39099,
+      "total": 149774,
+      "entries": 814,
+      "trapped": 1,
+      "visits": 82251,
+      "pairs": 24,
+      "baselineNs": 41.64691006796269,
+      "candidateNs": 47.96902165323218,
+      "savedNs": -7.148849254112413,
+      "fasterPairs": 0
+    },
+    {
+      "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+      "candidate": "0c988509ed96bc0b537af3b123815f9243ef94a8cf5effc79fb9364c78dba5ae",
+      "mode": "dynamic",
+      "hits": 39099,
+      "total": 149774,
+      "entries": 814,
+      "trapped": 1,
+      "visits": 82251,
+      "pairs": 24,
+      "baselineNs": 42.99035877983246,
+      "candidateNs": 50.13920803394488,
+      "savedNs": -7.3008230902967775,
+      "fasterPairs": 0
+    },
+    {
+      "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+      "candidate": "0c988509ed96bc0b537af3b123815f9243ef94a8cf5effc79fb9364c78dba5ae",
+      "mode": "direct",
+      "hits": 0,
+      "total": 87847,
+      "entries": 121,
+      "trapped": 0,
+      "visits": 19665,
+      "pairs": 24,
+      "baselineNs": 40.986524281718786,
+      "candidateNs": 44.34274091024663,
+      "savedNs": -3.101957793033307,
+      "fasterPairs": 2
+    }
+  ]
 }

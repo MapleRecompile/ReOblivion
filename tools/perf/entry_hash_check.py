@@ -47,7 +47,23 @@ def include_copies(selection, report):
     return dict(selection, tested=selection['tested']+len(pcs), untested=[])
 
 
-def run(limit):
+def bench(base, trial):
+    order = ['dynamic', 'direct', 'direct', 'dynamic', 'dynamic', 'direct']
+    results = []
+    for mode in order:
+        raw = subprocess.check_output(['node', 'tools/perf/rank_bench.mjs', mode, base, trial],
+                                      cwd=ROOT, timeout=180)
+        row = json.loads(raw)
+        require(row['mode'] == mode and row['pairs'] == 24 and
+                0 <= row['hits'] <= row['visits'] <= row['total'] and row['visits'] > 0,
+                'unexpected timing inventory')
+        print(mode, row['visits'], row['hits'], row['savedNs'], flush=True)
+        results.append(row)
+    return results
+
+
+def run(limit, benchmark=False):
+    require(not benchmark or limit == 64, 'only the reviewed 64-entry build can be timed')
     slots, counts = entry_hash.analyze(limit)
     inventory = arena_entries.select()
     selection = classify(inventory, slots)
@@ -81,18 +97,22 @@ def run(limit):
         if limit == 64:
             selection = include_copies(selection, report)
             checks += report['fixedCopies']['checks']
-        return dict(coverage=counts, selection=selection, baselineBytes=(base/'oblivion.wasm').stat().st_size,
-                    trialBytes=wasm.stat().st_size, functionBytes=sum(end-start for start, end in spans),
-                    checks=checks, report=report)
+        result = dict(coverage=counts, selection=selection, baselineBytes=(base/'oblivion.wasm').stat().st_size,
+                      trialBytes=wasm.stat().st_size, functionBytes=sum(end-start for start, end in spans),
+                      checks=checks, report=report)
+        if benchmark:
+            result['bench'] = bench(base, trial)
+        return result
 
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--limit', type=int, default=64)
     cli.add_argument('--output', type=Path, required=True)
+    cli.add_argument('--benchmark', action='store_true')
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'fresh output required')
-    result = run(args.limit)
+    result = run(args.limit, args.benchmark)
     with args.output.open('x') as out:
         json.dump(result, out, indent=2)
         out.write('\n')

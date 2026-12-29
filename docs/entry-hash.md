@@ -31,7 +31,18 @@
 
 ```sh
 .venv/bin/python -B -m unittest tests.test_entry_hash tests.test_entry_hash_check
-.venv/bin/python -B -m tools.perf.entry_hash_check --output build/fixed-pc.json
+.venv/bin/python -B -m tools.perf.entry_hash_check --benchmark --output build/fixed-pc.json
 .venv/bin/python -B -m tools.perf.entry_hash
 .venv/bin/python -B -m tools.perf.entry_hash --limit 128
 ```
+
+## 全局探测计时
+
+沿用[单块微基准](../tools/perf/rank_bench.mjs)，按两个样本的留出窗频率分别打乱目标，限制为只含只读助手、无 x87 和 XMM 访问的块。动态组排除同区、未知和假定已经配对的转移，另有一个地址在两侧发生相同陷阱，不参与计时。静态组取普通帧跨区 CALL、JMP 和顺序转移。每个进程预热 10 对，交替次序测 24 对线程 CPU，包含 JS 设置寄存器和调用 Wasm，检查返回地址总和。固定输入没有重建实际访存或控制流。静态样本保留下来的部分没有命中，不能代表完整静态分布。
+
+| 来源 | 每组访问 | 命中 | 三次独立进程的配对差中位数 ns，正值省时 | 候选更快 |
+|---|---:|---:|---:|---:|
+| 动态，814 个入口 | 82,251 | 39,099 | −7.08 / −7.15 / −7.30 | 0 / 72 |
+| 静态，121 个入口 | 19,665 | 0 | +0.13 / −1.91 / −3.10 | 22 / 72 |
+
+全局哈希即使在命中接近一半的动态子集中仍有明显回退，停止推广。对两类数据不加权合并，也不从单次调用外推帧率。

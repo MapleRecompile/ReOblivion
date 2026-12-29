@@ -4,17 +4,35 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {load} from './trial_wasm.mjs';
 
-const inventory=JSON.parse(execFileSync('.venv/bin/python',['-B','-c',String.raw`
+const args=process.argv.slice(2);
+const fixed=args.length!==0;
+if(fixed) assert.ok(args.length===3 && ['dynamic','direct'].includes(args[0]));
+const [mode='rank',baseline='build/fps-cold-spike/candidate',candidate='build/fps-rank-dispatch/candidate']=args;
+const {inventory,selected,total}=JSON.parse(execFileSync('.venv/bin/python',['-B','-c',String.raw`
 from collections import Counter,defaultdict
-import json,re
+import contextlib,io,json,re,sys
 from tools.perf.virtual_calls import PROFILE,DIGEST,sha
 from tools.perf.walk_cpu import graph
 from tools.analyze.pe import ROOT
 assert sha(PROFILE)==DIGEST
 counts=Counter()
-for group in json.loads(PROFILE.read_bytes())["edges"].values():
-    for _,pc,_,n in group:
-        if pc and n: counts[pc]+=n
+mode=sys.argv[1]
+selected=[]
+if mode=='rank':
+    for group in json.loads(PROFILE.read_bytes())["edges"].values():
+        for _,pc,_,n in group:
+            if pc and n: counts[pc]+=n
+else:
+    from tools.perf.entry_hash import workloads
+    with contextlib.redirect_stdout(io.StringIO()):
+        slots,edges,bypass,direct=workloads(64)
+    selected=sorted(slots.values())
+    groups=[direct] if mode=='direct' else edges.values()
+    for group in groups:
+        for src,pc,_,n in group:
+            if pc and n and pc>>9!=src>>9 and (mode=='direct' or (src,pc) not in bypass):
+                counts[pc]+=n
+    assert counts.total()==(87847 if mode=='direct' else 149774)
 source=ROOT/'generated/post'
 files=defaultdict(list)
 for pc,row in graph(source,set(counts)).items():files[row['unit']].append((pc,row))
@@ -28,12 +46,12 @@ for unit,entries in files.items():
         if helpers-{'rd32','rd8','rd16','parity8','recomp_jump','recomp_return'}:continue
         if 'c->xmm' in body or 'c->st' in body:continue
         result.append([pc,counts[pc]])
-print(json.dumps(sorted(result)))
-`]));
-const ref=await load('build/fps-cold-spike/candidate');
-const trial=await load('build/fps-rank-dispatch/candidate');
-assert.equal(ref.hash,'da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9');
-assert.equal(trial.hash,'f24bd45530ded5e0a12d0608de35cba0891887bb72f682ec86f5d78b0904732a');
+print(json.dumps(dict(inventory=sorted(result),selected=selected,total=counts.total())))
+`,mode]));
+const ref=await load(baseline);
+const trial=await load(candidate);
+assert.equal(ref.hash,fixed?'ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d':'da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9');
+assert.equal(trial.hash,fixed?'0c988509ed96bc0b537af3b123815f9243ef94a8cf5effc79fb9364c78dba5ae':'f24bd45530ded5e0a12d0608de35cba0891887bb72f682ec86f5d78b0904732a');
 const seed=0x9000000;
 function prepare({w}) {
   const regs=new Uint32Array(w.memory.buffer,w.regs(),16);
@@ -53,7 +71,7 @@ function prepare({w}) {
 }
 const tests=[prepare(ref),prepare(trial)];
 const pcs=[];
-let trapped=0;
+let trapped=0,hits=0;
 for(const [pc,n] of inventory) {
   const check=tests.map(step=>{
     try { return step(pc); }
@@ -64,6 +82,7 @@ for(const [pc,n] of inventory) {
   });
   assert.equal(check[0],check[1]);
   if(typeof check[0]==='string') { trapped++; continue; }
+  if(selected.includes(pc)) hits+=n;
   for(let i=0;i<n;i++) pcs.push(pc);
 }
 let state=1729;
@@ -91,6 +110,7 @@ const median=xs=>{
   return (xs[11]+xs[12])/2;
 };
 console.log(JSON.stringify({baseline:ref.hash,candidate:trial.hash,
+  ...(fixed?{mode,hits,total}:{}),
   entries:inventory.length-trapped,trapped,visits:pcs.length,pairs:pairs.length,
   baselineNs:median(pairs.map(r=>r[0])),candidateNs:median(pairs.map(r=>r[1])),
   savedNs:median(pairs.map(([x,y])=>x-y)),fasterPairs:pairs.filter(([x,y])=>y<x).length}));
