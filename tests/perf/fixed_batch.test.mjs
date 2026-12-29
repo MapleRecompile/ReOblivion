@@ -11,7 +11,7 @@ function setup(t,options) {
     globalThis.GPUBufferUsage={UNIFORM:1,COPY_DST:2};
     t.after(()=>{delete globalThis.GPUBufferUsage;});
   }
-  const alignment=1024,submits=[],buffers=[];
+  const alignment=1024,submits=[],buffers=[],pipelines=[];
   const device={
     limits:{minUniformBufferOffsetAlignment:alignment},
     createBuffer({size}) {
@@ -20,7 +20,10 @@ function setup(t,options) {
       return buffer;
     },
     createShaderModule:()=>({}),createSampler:()=>({}),
-    createRenderPipelineAsync:async()=>({getBindGroupLayout:i=>i}),
+    createRenderPipelineAsync:async desc=>{
+      pipelines.push(desc);
+      return {getBindGroupLayout:i=>i};
+    },
     createBindGroup({entries}) {
       const binding=entries.find(e=>e.binding===0).resource;
       return binding.buffer?{...binding}:binding;
@@ -91,8 +94,36 @@ function setup(t,options) {
       assert.equal(renderer.draw(target,packet,query),0);
     } else assert.equal(result,0);
   }
-  return {renderer,packet,target,draw,submits,buffers};
+  return {renderer,packet,target,draw,submits,buffers,pipelines};
 }
+
+test('fixed pipeline keys distinguish render state, vertex formats and strip widths',async t=>{
+  const {renderer,packet,draw,pipelines}=setup(t);
+  const base={...packet};
+  const lighting={material:true,ambient:[0,0,0],direct:[1,1,1],emissive:[0,0,0],
+    toward:[0,0,1],normal:new Float32Array(12)};
+  const variants=[{}, {depth:false}, {write:false}, {mask:15}, {compare:8}, {cull:3},
+    {alphaTest:null}, {image:{texture:texture(),lod:0}},
+    {blend:{src:10,dst:10}}, {blend:{src:10,dst:1}}, {blend:{src:1,dst:10}},
+    {strip:true}, {strip:true,indexSize:4}, {normalOnly:true}, {colored:true}, {colored:true,lighting},
+    {colored:true,colorOnly:true}, {color:{texture:{...texture(),format:'rgba8unorm'},mip:0}},
+    // Non-host inputs must not wrap into the same key as mask 7.
+    {mask:0x100000007}];
+  for (let round=0;round<2;round++) {
+    for (const state of variants) {
+      Object.assign(packet,state);
+      await draw();
+      for (const key of Object.keys(state)) delete packet[key];
+      Object.assign(packet,base);
+    }
+    assert.equal(pipelines.length,variants.length);
+  }
+  packet.indexSize=4;
+  packet.alphaTest.reference=125;
+  await draw();
+  assert.equal(pipelines.length,variants.length);
+  renderer.close();
+});
 
 test('fixed draws submit individually unless batching is requested',async t=>{
   const {draw,renderer,submits}=setup(t);

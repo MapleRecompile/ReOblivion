@@ -72,7 +72,7 @@ fn tested(color:vec4f)->vec4f {
 const comparisons=[null,'never','less','equal','less-equal','greater','not-equal','greater-equal','always'];
 
 export function fixedRenderer(device,{batch=false}={}) {
-  const pipelines=new Map(),renderViews=new WeakMap(),data=new Float32Array(100);
+  const byFormat=new Map(),renderViews=new WeakMap(),data=new Float32Array(100);
   const words=new Uint32Array(data.buffer);
   // Keep each draw's constants intact until submit, even if the guest
   // rewrites every field between draws. Slices are relative to one pass.
@@ -116,8 +116,22 @@ export function fixedRenderer(device,{batch=false}={}) {
     // A packed-color declaration can select material lighting. In that case
     // retain the UV offset but leave the packed color attribute unused.
     const useColor=colored && !lighting?.material;
-    const key=[format,depth,blend?.src,blend?.dst,cull,compare,mask,write,!!alphaTest,!!image,stride,!!useColor,strip?indexSize:0].join('/');
-    if (pipelines.has(key)) return pipelines.get(key);
+    // Pack the validated fixed-function states without allocating a string
+    // per draw. Keep unusual inputs on the original, non-truncating key.
+    let pipelines=byFormat.get(format);
+    if (!pipelines) byFormat.set(format,pipelines=new Map());
+    const src=blend?.src,dst=blend?.dst,stripSize=strip?indexSize:0;
+    const packed=typeof depth==='boolean' && typeof write==='boolean' &&
+      Number.isInteger(cull) && cull>=1 && cull<=3 && Number.isInteger(compare) && compare>=1 && compare<=8 &&
+      Number.isInteger(mask) && mask>=0 && mask<=15 && (!strip || indexSize===2 || indexSize===4) &&
+      (!blend || (Number.isInteger(src) && src>=1 && src<=10 && Number.isInteger(dst) && dst>=1 && dst<=10));
+    // Bits 0..15 hold blend factors, mask and depth comparison. The stride
+    // is one of 20,24,32,36. Bit 28 selects packed vertex color.
+    const key=packed?(src | dst<<4 | mask<<8 | compare<<12 | cull<<16 | stripSize<<18 |
+      (stride/4)<<21 | depth<<25 | write<<26 | !!alphaTest<<27 | !!useColor<<28 | !!image<<29):
+      [depth,src,dst,cull,compare,mask,write,!!alphaTest,!!image,stride,!!useColor,stripSize].join('/');
+    const existing=pipelines.get(key);
+    if (existing) return existing;
     const component=blendComponent(blend);
     const row={views:new WeakMap()};
     pipelines.set(key,row);
