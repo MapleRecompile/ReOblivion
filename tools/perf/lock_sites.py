@@ -39,16 +39,16 @@ def extend(source):
     return source.replace(marker,COUNTERS+marker).replace(hit,'hit:\n'+INCREMENT+'    addr+=guest;')
 
 
-def compile_helper(host):
+def compile_helper(host,extension=extend):
     original=lock_cache.extend
-    with patch.object(lock_cache,'extend',lambda source:extend(original(source))):
+    with patch.object(lock_cache,'extend',lambda source:extension(original(source))):
         return lock_cache.compile_helper(host)
 
 
-def prepare(host):
+def prepare(host,*,extension=extend,digest=DIGEST):
     baseline=lock_cache.prepare(host)
-    raw=compile_helper(host)
-    require(sha256(raw).hexdigest()==DIGEST,'unexpected site helper')
+    raw=compile_helper(host,extension)
+    require(sha256(raw).hexdigest()==digest,'unexpected site helper')
     change(host,'runtime',[
         (base64.b64encode(baseline).decode(),base64.b64encode(raw).decode()),
         ('lockBatch,lockCount,','''lockBatch,lockCount,
@@ -105,8 +105,8 @@ def summarize(rows):
     return dict(fields=['enter','both','address','return'],windows=windows)
 
 
-def verify(data):
-    require(data['reload']['wasmSha256']==LEAN_COLD and data['sidecarSha256']==DIGEST and
+def verify(data,*,digest=DIGEST):
+    require(data['reload']['wasmSha256']==LEAN_COLD and data['sidecarSha256']==digest and
             data['soakSeconds']==120,'unexpected site trial')
     opt_soak.verify(data,'control')
     rows=data['reload']['soak']
@@ -114,19 +114,20 @@ def verify(data):
     return summarize(rows)
 
 
-def run(image,chrome,key,build):
+def run(image,chrome,key,build,*,observer=None):
+    observer=observer or sys.modules[__name__]
     launch=plane_soak.inline_run
 
     def measured(image,chrome,key,build,digest,mode,setup,*,module,seconds):
         require(module is lock_cache,'unexpected baseline')
         def probe(routes,host):
             setup(routes,host)
-            instrument(routes)
-        return launch(image,chrome,key,build,digest,mode,probe,module=sys.modules[__name__],seconds=seconds)
+            observer.instrument(routes)
+        return launch(image,chrome,key,build,digest,mode,probe,module=observer,seconds=seconds)
 
     with patch.object(plane_soak,'inline_run',measured):
         data=opt_soak.run(image,chrome,key,build,LEAN_COLD,seconds=120)
-    data['summary']['lockSites']=verify(data)
+    data['summary']['lockSites']=verify(data,digest=observer.DIGEST)
     return data
 
 
