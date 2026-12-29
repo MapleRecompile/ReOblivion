@@ -1,6 +1,6 @@
 # 同步调用批处理的下一组候选
 
-优先考虑 `IDirect3DDevice9::SetVertexShaderConstantF` 和 `SetPixelShaderConstantF`。目标是让同步调用完成后在同一批里继续执行客体，保留每次写入、调用计数和错误结果。[短常量拷贝](shader-constants.md)已经优化过。这里离线评估能减少多少次外层返回，尚未改动运行时或测量新路径的耗时。
+优先考虑 `IDirect3DDevice9::SetVertexShaderConstantF` 和 `SetPixelShaderConstantF`。目标是让同步调用完成后在同一批里继续执行客体，保留每次写入、调用计数和错误结果。[短常量拷贝](shader-constants.md)已经优化过。下文先离线估计能减少多少次外层返回，再用浏览器交叉测试验证。
 
 ## 1080p 已提交调用
 
@@ -39,3 +39,37 @@
 .venv/bin/python -B -m unittest tests.test_batch_coverage
 .venv/bin/python -B -m tools.perf.batch_coverage reports/tes4-1.0.228-cb6aa2fb/pan-imports-1920x1080-a7ac99989bec-local.json
 ```
+
+## D3D9 常量批处理实测
+
+[辅助模块生成器](../tools/perf/constant_batch.py)仅在临时目录扩展标量模块，Wasm 共 1,275 字节。两个 COM 动态桩仍走已有的接收者检查和即时拷贝。命中时在同一批次继续执行，保留每次提交、量子和检查点。内置显示器的 `lost` 只读设备状态，试玩时仅固定读取函数，设备丢失的返回值仍会变化。没有显示器授权、动态拦截、不可识别的接收者等情况不走快速提交。
+
+[真实客体差分](../tests/perf/constant_batch.mjs)使用独立实例，对照逐次 poll。覆盖窗口回调、错位源缓冲复用、常量写入与回读、HRESULT、设备丢失、释放、陷阱、换线程、绘制等待重试和 Present。两个引擎均通过。本机服务验证还使用 HTTP 实收脚本重跑该差分和两项标量测试。验证结束后端口及临时目录均已关闭或清理。
+
+[双序报告](../reports/tes4-1.0.228-cb6aa2fb/constant-batch-1920x1080-e498f94dc7f1-local.json)使用 e498f94dc7f1、1080p 和同一个 1.0.228 室外存档。两边都启用连续标量批处理。A 禁止在常量写入后继续，B 开启。每次 Present 返回后才切换，每窗舍弃前 32 帧及尾部不完整组，保留原始记录。全部入选 A 帧命中为零，B 的 6,722,450 次 VS/PS 浮点常量写入全部命中。
+
+| 顺序 | 每边帧数 | 每帧外层轮询 A / B | 每帧 B 写入 | B 更快组数 | 组均值 A−B 中位 ms | 扣等待及让出后 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 448 | 17,958 / 10,730 | 7,460 | 92 / 112 | 0.750 | 0.725 |
+| BAABABBA | 452 | 18,006 / 10,762 | 7,479 | 85 / 113 | 0.875 | 0.700 |
+
+| 顺序 | 均值 A / B ms | P95 A / B ms | P99 A / B ms | 最慢 1% A / B FPS |
+|---|---:|---:|---:|---:|
+| ABBABAAB | 32.66 / 31.61 | 35.8 / 34.4 | 44.4 / 38.8 | 17.37 / 23.82 |
+| BAABABBA | 32.39 / 31.55 | 34.7 / 33.7 | 49.3 / 40.3 | 17.87 / 18.85 |
+
+两窗 B 绘制比 A 多 22 和少 16 次。1,870 个混合间隔均超过 25 ms，平均 31.14 FPS，10 个超过 50 ms，最长 85.4 ms，音乐欠载 0 次。B 每帧约少 7,200 次外层返回，落在离线估计范围内。真实帧存在调度和工作量差异，不能按少返回的比例推断加速比例。
+
+```sh
+# 先依照 docs/lookup-batch.md 生成独立查表版并准备快测存档
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.constant_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-vlook/candidate --output build/constant-pair.json
+.venv/bin/python -m tools.perf.constant_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-vlook/candidate --output build/constant-time.json --timing
+.venv/bin/python -m tools.perf.check_compact_sidecar --lookup --constants --build build/fps-vlook/candidate
+```
+
+### 常量批处理独立计时
+
+[连续启用 60 秒](../reports/tes4-1.0.228-cb6aa2fb/constant-time-1920x1080-e498f94dc7f1-local.json)共 1,838 个间隔，平均 **30.61 FPS**，均值 32.67 ms。前后窗分别为 30.68 和 30.54 FPS，最差 10 秒为 30.3 FPS。P95 为 35.1 / 34.7 ms，P99 为 46.1 / 46.6 ms，最慢 1% 为 15.60 / 16.89 FPS。总计 13,745,598 次合格调用，平均每帧返回外层约 10,858 次。
+
+13 个间隔超过 50 ms。最长 96.1 ms，其中 58.8 ms 在等待。扣除显式等待与主动让出后还有两个间隔超过 50 ms，全部间隔的剩余均值为 32.20 ms，仍超 60 FPS 预算 15.53 ms。音乐到达 62 包，欠载 0 次。收到本机页数据 10,354,688 字节。相较[前次连续标量单跑](scalar-sidecar.md#连续批处理独立计时)，均值改善，两个窗口的 P99 均偏高。两轮独立启动的读取与系统负载不同，保留为选项。
