@@ -32,7 +32,29 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 
 两个窗口每个 B 帧平均命中位图查询约 5,114 次，距离计算约 829 次，父状态约 454 次，逐行类型扫描约 150 次，匹配查询约 94 次，类型未命中约 1 至 3 次。第二窗 P99 增加了 8 ms，尚无稳定改善慢帧的证据。
 
-## 120 秒独立运行
+## 当前试玩版 120 秒独立运行
+
+[内联组合版实测](../reports/tes4-1.0.228-cb6aa2fb/combined-inline-distance-120s-1920x1080-7a071cbb656d-local.json)与历史对照通过进场与镜头可比性检查。平均 **50.15 FPS**，最差十秒 45.6 FPS。P95 为 23.4 ms，P99 为 32.6 ms。6,020 帧中有 6,012 帧超过 16.67 ms，四窗平均为 52.17、48.61、50.42、49.42 FPS。与初版组合的平均帧率接近，低于历史对照的 53.74 FPS。保留可选开关。
+
+第 5,145 帧是唯一超过 100 ms 的帧，耗时 231.0 ms，绘制 375 次，锁缓存命中 246,350 次，文件等待为零，主动让出 0.4 ms，未收到资源页。全程 76 帧收到页面，共 14,155,776 B，其中音效 11,272,192 B，音乐 2,883,584 B。单帧最多 851,968 B。音乐最低缓冲 2,700 ms，欠载 0 次，未人工试听。
+
+### 逐帧计算 60 Hz 超时
+
+[分析器](../tools/perf/frame_budget.py)对每帧仅累计超过 1/60 秒的部分，先从当帧超时中扣除显式等待与主动让出，最多扣到零。再按原始帧耗是否超过 50 ms 划分余量。各项之和等于总超时，单位为毫秒。这个计算无法区分未计时的系统调度与 CPU 执行时间。
+
+| 构建 | 总超时 | 等待和让出 | ≤50 ms 帧的剩余超时 | >50 ms 帧的剩余超时 |
+| --- | ---: | ---: | ---: | ---: |
+| 历史冷入口 | 12,546.3 | 1,240.5 | 10,810.0 | 495.8 |
+| 初版组合 | 19,468.6 | 1,527.9 | 16,394.6 | 1,546.0 |
+| 当前内联组合 | 19,701.1 | 1,361.9 | 17,344.3 | 994.9 |
+
+当前版 88.04% 的超时来自 50 ms 以内帧的剩余部分。扣除全部等待和让出后平均仍需要 19.71 ms。下一步优先测普通帧的 CPU 和分派开销，同时单独追踪锁操作突增的触发条件。
+
+```sh
+.venv/bin/python -B -m tools.perf.frame_budget --excess reports/tes4-1.0.228-cb6aa2fb/resident-distance-120s-1920x1080-76eefdad55d6-local.json reports/tes4-1.0.228-cb6aa2fb/combined-distance-120s-1920x1080-637deb5e334e-local.json reports/tes4-1.0.228-cb6aa2fb/combined-inline-distance-120s-1920x1080-7a071cbb656d-local.json
+```
+
+## 初版组合 120 秒独立运行
 
 [无探针精简版](../reports/tes4-1.0.228-cb6aa2fb/combined-distance-120s-1920x1080-637deb5e334e-local.json)通过[历史对照](../reports/tes4-1.0.228-cb6aa2fb/resident-distance-120s-1920x1080-76eefdad55d6-local.json)的进场与镜头可比性检查。两次独立运行的机器负载可能不同，不能据此把差额完全归给某个优化。
 
@@ -47,7 +69,22 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 
 ## 引擎分块
 
-[平衡档加载记录](../reports/tes4-1.0.228-cb6aa2fb/combined-stream-local.json)使用同一份栈合并版作为分块参考。完整精简 Wasm 为 119,398,444 B，首次加载含索引 16,249,250 B，缓存完整时仅请求 18,307 B。每段至多 128 KiB，首次加载请求峰值为 330,727 B / 100 ms 和 2,152,114 B / 1 s。从精简冷入口升级只复用 7 / 115 块，请求 13,275,754 B。引擎与游戏资源分开统计。
+[平衡档加载记录](../reports/tes4-1.0.228-cb6aa2fb/combined-stream-local.json)使用同一份栈合并版作为分块参考。初版组合的精简 Wasm 为 119,398,444 B，首次加载含索引 16,249,250 B，缓存完整时仅请求 18,307 B。每段至多 128 KiB，首次加载请求峰值为 330,727 B / 100 ms 和 2,152,114 B / 1 s。从精简冷入口升级只复用 7 / 115 块，请求 13,275,754 B。引擎与游戏资源分开统计。
+
+### 保留函数编号后的更新
+
+当前 `--combined` 使用 `--inline-helpers` 生成的版本。前一版把 `state_parent`、`lookup_match` 和 `fto_float` 编成了三个额外的独立函数。链接后许多没有改逻辑的函数引用也发生变化，导致大部分引擎块无法复用。现在只在组合驱动里把两个查询和 LOD 的四处转换内联，保留共享头文件及其他翻译单元。
+
+用 `tools.perf.driver_sizes.inspect` 对照带名称的冷入口构建，函数总数从 421,081 回到 421,078，所选具名函数中与对照版字节不同的数量从 653 降至 19。该统计只涉及检查工具选中的函数。[内联版的专项、入口和故障校验](../reports/tes4-1.0.228-cb6aa2fb/combined-inline-checks-local.json)结果和前一版一致。
+
+[实际加载器复测](../reports/tes4-1.0.228-cb6aa2fb/combined-inline-stream-local.json)使用同一个旧版缓存和分块参考。下表是引擎传输字节数，含索引。升级一列均从同一旧版出发。
+
+| 目标引擎 | 冷启动 | 升级 | 复用块 | 完整缓存 |
+| --- | ---: | ---: | ---: | ---: |
+| 初版组合 | 16,249,250 | 13,275,754 | 7 / 115 | 18,307 |
+| 内联组合 | 16,243,337 | 883,423 | 110 / 116 | 18,458 |
+
+内联组合升级只请求 10 个数据段和两份元数据，比初版节省 93.35%。冷启动请求峰值为 337,645 B / 100 ms、2,152,114 B / 1 s，最大数据段 128 KiB。这是本机限速加载器的结果，不能代表远端缓存和公网抖动。
 
 ## 复现顺序
 
@@ -60,21 +97,27 @@ set -eo pipefail
 node tools/perf/lod_math.mjs build/fps-cold-spike/candidate build/fps-lod-math/candidate --bench
 .venv/bin/python -B -m tools.perf.combined --control --output build/fps-combined-control/candidate
 .venv/bin/python -B -m tools.perf.combined --output build/fps-combined-release/candidate
+.venv/bin/python -B -m tools.perf.combined --inline-helpers --output build/fps-combined-inline/candidate
 for probe in lod_math state_parent type_scan type_miss bitmap_wrappers lookup_match; do
   node "tools/perf/$probe.mjs" build/fps-cold-spike/candidate build/fps-combined-control/candidate
   case "$probe" in
     bitmap_wrappers|lookup_match) mode=() ;;
     *) mode=(--release) ;;
   esac
-  node "tools/perf/$probe.mjs" "${mode[@]}" build/fps-cold-spike/candidate build/fps-combined-release/candidate
+  for candidate in build/fps-combined-release/candidate build/fps-combined-inline/candidate; do
+    node "tools/perf/$probe.mjs" "${mode[@]}" build/fps-cold-spike/candidate "$candidate"
+  done
 done
 .venv/bin/python -B -m tools.perf.lean_engine --build build/fps-combined-release/candidate --output build/fps-combined-lean/candidate
+.venv/bin/python -B -m tools.perf.lean_engine --build build/fps-combined-inline/candidate --output build/fps-combined-inline-lean/candidate
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
-.venv/bin/python -B -m tools.perf.check_compact_sidecar --lock-cache --merge-passes --async-music --combined --lean-engine --short-distance --build build/fps-combined-release/candidate
+.venv/bin/python -B -m tools.perf.check_compact_sidecar --lock-cache --merge-passes --async-music --combined --lean-engine --short-distance --build build/fps-combined-inline/candidate
 .venv/bin/python -B -m tools.perf.locked_pair --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-combined-control/candidate --output build/comapp-local.json --sha256 094375ba062cb8b5bfa12d5c67072ad7f6c4b75f49a8a0915da8f49bb2ba4b90 --mode combined --short-distance
 .venv/bin/python -B -m tools.perf.approach --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-combined-lean/candidate --output build/lean6app-local.json --sha256 637deb5e334edc0b1854c7fcb7857a7525c4dfb54d0a9d9a7f899d7dbb6f0c7e --seconds 120 --preset distance
+.venv/bin/python -B -m tools.perf.approach --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-combined-inline-lean/candidate --output build/stabApp-local.json --sha256 7a071cbb656db39a6c135d8e68bd4eced77abda46513c26f823326f2bbfe839c --seconds 120 --preset distance
 .venv/bin/python -B -m tools.perf.lean_engine --build build/fps-cold-spike/candidate --output build/fps-compare-lean/candidate
 node tools/perf/engine_reuse.mjs build/fps-compare-lean/candidate build/fps-combined-lean/candidate --stream --anchor build/fps-stack-single/candidate
+node tools/perf/engine_reuse.mjs build/fps-compare-lean/candidate build/fps-combined-inline-lean/candidate --stream --anchor build/fps-stack-single/candidate
 .venv/bin/python -B -m unittest tests.test_engine_combination tests.test_lod_math tests.test_locked_pair
 node --test tests/perf/reference_build.test.mjs
 ```
