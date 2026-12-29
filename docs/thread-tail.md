@@ -52,3 +52,27 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 上述诊断完成后，[快速测试](../tools/perf/quick_soak.py)改用一个后台线程顺序采集浏览器进程树的 RSS。收到检查点时提交任务，前几次无需等待进程列表就能回复。结束时必须等最后一次采样完成后才能允许 Chrome 退出。采样失败、缺失、重复或超时都不能当作有效成绩。各点另记 `rssQueueMs` 和 `rssSampleMs`，采到的内存可能稍晚于对应画面。原始帧间隔与检查点时间仍按实际记录，不作抵扣。
 
 独立本机 Chrome 回环测试每隔 100 ms 提交一次，共五次。前四次响应 2.4、4.0、1.6、1.6 ms，实际采集分别耗时 18.8、23.2、20.7、17.7 ms。最后一次等待采样，响应 20.5 ms。五次均包含浏览器及子进程。此测试未加载游戏，尚未用这一版采样器重测 120 秒整轮。
+
+### 限速路线复测后台采样
+
+[120 秒实测](../reports/tes4-1.0.228-cb6aa2fb/outdoor-cold-async-rss-io3-120s-1920x1080-76eefdad55d6-local.json)采用 1080p、精简冷入口、短视距、简化光照、后台寻路、音乐计时器和三页读取。资源按原始页传输，引擎单独加载，使用本机 HTTP。此轮载入的宿主还没有新的信号量检查。五个 RSS 样本都包含浏览器及其子进程，队列等待均低于 0.53 ms。每个窗口的首个间隔含上个检查点的进度请求耗时，下表据此配对。
+
+| 检查点秒 | 内存采集 ms | 下一窗口记录的进度请求 ms |
+| ---: | ---: | ---: |
+| 0 | 35.68 | 2.3 |
+| 30 | 20.04 | 6.3 |
+| 60 | 26.39 | 7.6 |
+| 90 | 30.83 | 4.6 |
+| 120 | 22.17 | 计时已结束 |
+
+本轮每次中间请求都在对应进程扫描完成前回复。上次 464.1 ms 的进度请求没有再出现，当时没有记录单次扫描耗时，无法确定其中有多少来自扫描。全程 5,902 帧间隔，均速 49.17 FPS，最差十秒 40.0 FPS，P99 为 48.40 ms，最慢 1% 为 10.22 FPS。平均帧耗 20.34 ms，扣除显式等待与让出后仍为 19.69 ms。
+
+- 进场前请求 214,909,505 B，转镜请求 14,417,920 B。100 ms 和 1 秒请求峰值分别为 262,144 和 2,097,152 B，实收峰值为 458,752 和 2,162,688 B。请求限额不约束响应同时到达。音乐最低提前量 2,697 ms，欠载 0，未试听。
+- 第 2,010 帧为 251.0 ms，有 11 页音效到达，显式等待 224.2 ms。第 5,033 帧为 147.301 ms，命中 95,250 次锁操作，显式等待 0。两者需要分开处理。
+
+```sh
+.venv/bin/python -B -m tools.perf.cold_spike --output build/fps-rss-check/base && .venv/bin/python -B -m tools.perf.lean_engine --build build/fps-rss-check/base --output build/fps-rss-check/candidate
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.outdoor_io --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --engine cold --music-timer --build build/fps-rss-check/candidate --output build/async-rss.json
+.venv/bin/python -B -m unittest tests.test_quick_soak tests.test_outdoor_io
+```

@@ -121,3 +121,24 @@ class OutdoorIO(unittest.TestCase):
         game['assets']['release']['catalog'] = '0'*64
         with self.assertRaisesRegex(ValueError, 'asset release'):
             outdoor_io.traffic(game)
+
+    def test_background_memory_sampling_during_balanced_audio_run(self):
+        from tools import accept_exterior
+        name = 'outdoor-cold-async-rss-io3-120s-1920x1080-76eefdad55d6-local.json'
+        data = json.loads((REPORT/name).read_bytes())
+        game = data['reload']
+        rows = game['soak']
+        accept_exterior.check_soak(game, {i: {} for i in range(5)}, 120, 1920*1080)
+        result = outdoor_io.evidence(data, 'cold')
+        self.assertEqual(result['timing']['intervals'], 5902)
+        self.assertEqual(result['io']['total']['requested']-result['io']['start']['requested'], 14417920)
+        self.assertEqual(game['music']['underruns'], 0)
+        for row in rows:
+            self.assertGreater(row['rssSampleMs'], 0)
+            self.assertGreaterEqual(row['rssQueueMs'], 0)
+            self.assertGreater(row['processes'], 1)
+        # Each first interval includes the response for the preceding sample.
+        for prev, cur in zip(rows, rows[1:]):
+            self.assertLess(cur['boundary']['progressMs'], prev['rssSampleMs'])
+        self.assertEqual(data['pathTrial']['mostLocks']['locks'], 95250)
+        self.assertEqual(data['pathTrial']['mostLocks']['waitMs'], 0)
