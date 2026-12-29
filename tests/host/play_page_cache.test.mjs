@@ -256,3 +256,61 @@ test('audio disk probes are bounded and a discarded rejection leaves storage ena
   assert.equal(await resume[0](),undefined);
   assert.equal(disk.stats().available,false);
 });
+
+test('writer drain includes pages still waiting for their network reply',async()=>{
+  const {workerAssets}=await import('../../web/worker-assets.mjs');
+  const {options,rows}=fixture(),start=Promise.withResolvers(),network=Promise.withResolvers();
+  const receive=pageMessages((data,transfer)=>port.onmessage({data:structuredClone(data,{transfer})}),
+    async()=>{start.resolve();return network.promise;},{disk:options});
+  const port={postMessage(data){void receive({data});},terminate(){}};
+  const source=workerAssets([{path:'test',bytes:8}],version,'fast',3,()=>port,3,true);
+  const pageRead=source.readAt('test',0,8);
+  await start.promise;
+  let done=false;
+  const drain=source.flushPages().then(stats=>{done=true;return stats;});
+  await new Promise(resolve=>setImmediate(resolve));
+  const early=done;
+  network.resolve(new Response(new Uint8Array(8).fill(7)));
+  assert.deepEqual(await pageRead,new Uint8Array(8).fill(7));
+  const disk=await drain;
+  source.close();
+  assert.equal(early,false);
+  assert.equal(disk.written,1);
+  assert.equal(disk.queued,0);
+  assert.equal(rows.size,1);
+});
+
+test('writer drain fences the outstanding IDs and does not wait for later reads',async()=>{
+  const {workerAssets}=await import('../../web/worker-assets.mjs');
+  const ids=[],port={postMessage:msg=>ids.push(msg.id),terminate(){}};
+  const source=workerAssets([{path:'test',bytes:3*page}],version,'fast',4,()=>port,3,true);
+  const first=source.readAt('test',0,2*page);
+  const drain=source.flushPages();
+  assert.equal(source.flushPages(),drain);
+  const later=source.readAt('test',2*page,1);
+  port.onmessage({data:{id:2,page:new Uint8Array(page)}});
+  assert.deepEqual(ids,[undefined,1,2,3]);
+  port.onmessage({data:{id:1,page:new Uint8Array(page)}});
+  assert.deepEqual(ids,[undefined,1,2,3,-1]);
+  await first;
+  port.onmessage({data:{id:-1,pace:{disk:{written:2}}}});
+  assert.equal((await drain).written,2);
+  assert.equal(source.stats().ioWorker.pending,1);
+  const again=source.flushPages();
+  source.close();
+  await assert.rejects(later,/closed/);
+  await assert.rejects(again,/closed/);
+});
+
+test('failed in-flight page releases a pending drain even if posting it throws',async()=>{
+  const {workerAssets}=await import('../../web/worker-assets.mjs');
+  let stopped=false;
+  const port={postMessage:({id})=>{if (id===-1) throw Error('lost port');},terminate(){stopped=true;}};
+  const source=workerAssets([{path:'test',bytes:1}],version,'fast',3,()=>port,3,true);
+  const read=source.readAt('test',0,1);
+  const drain=source.flushPages();
+  port.onmessage({data:{id:1,error:'network failed'}});
+  await assert.rejects(read,/network failed/);
+  await assert.rejects(drain,/lost port/);
+  assert.equal(stopped,true);
+});

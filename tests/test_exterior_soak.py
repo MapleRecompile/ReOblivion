@@ -305,6 +305,11 @@ class Soak(unittest.TestCase):
             other['assets']['pace']['disk'][key]=value
             with self.subTest(key=key),self.assertRaises(ValueError):
                 check_balanced_worker(other,persistent=True,warm=True)
+        other=deepcopy(local)
+        other['assets']['pace']['disk'].update(queued=1234,path='should-never-leak')
+        with self.assertRaisesRegex(ValueError,"'queued': 1234") as caught:
+            check_balanced_worker(other,persistent=True)
+        self.assertNotIn('should-never-leak',str(caught.exception))
         pace.update(arrived=131072,requested=131072)
         pace['disk'].update(hits=0,bytes=0)
         check_balanced_worker(local,persistent=True)

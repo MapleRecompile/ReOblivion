@@ -28,7 +28,7 @@
 | invalid、dropped、evicted | 损坏记录数、放弃写入数和事务淘汰页数 |
 | available | 当前可用的读取状态，只读降级时仍可为真 |
 
-统计随响应传回，最后一页到达时该页可能还在写入。首帧不用等待。诊断可在所有读页完成后调用 `await source.flushPages()` 等待现有写入并更新统计。强制关闭标签可能中断最后的写入，未提交的页会按需再取。
+统计随响应传回，最后一页到达时该页可能还在写入。首帧不用等待。诊断调用 `await source.flushPages()` 时，游戏 Worker 先记下已发给读取 Worker 的请求，等这些请求全部返回或报错后再要求写入队列排空，并更新统计。这样网络请求尚未返回时不会提前报告完成。并发调用共用第一次的等待范围，后发的读取不延长这批请求的等待范围。需要覆盖后续请求时，等前一次完成后再调用。该操作不阻塞游戏帧，也不发起新读页。强制关闭标签可能中断最后的写入，未提交的页会按需再取。
 
 ```sh
 node --test tests/host/{play_page_cache,worker_assets,engine_worker,play_pacing,profile_identity}.test.mjs

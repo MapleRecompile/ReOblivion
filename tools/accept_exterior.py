@@ -592,7 +592,9 @@ def check_balanced_worker(data,expected='balanced',persistent=False,warm=False):
         require(disk['available'] and not disk['invalid'] and not disk['queued'] and
                 0<=disk['hits']<=assets['ioWorker']['responses'] and
                 disk['hits']<=disk['bytes']<=65536*disk['hits'] and
-                (disk['hits']>0 if warm else disk['written']>0),'invalid persistent page cache')
+                (disk['hits']>0 if warm else disk['written']>0),
+                'invalid persistent page cache '+str({k:disk.get(k) for k in
+                    ('available','queued','written','hits','bytes','invalid','dropped','evicted')}))
     if expected=='balanced-audio':
         require(pace['requestPeak100ms']<=262144 and pace['requestPeak1s']<=2097152,
                 'audio scheduling exceeded the request budget')

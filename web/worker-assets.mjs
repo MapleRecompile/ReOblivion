@@ -39,10 +39,14 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     for (const row of pending.values()) row.reject(error);
     pending.clear();
   }
+  function requestDrain() {
+    try {worker.postMessage({id:-1});}
+    catch (error) {stop(error);}
+  }
   worker.onerror=event=>stop(Error(event.message||'page worker failed'));
   worker.onmessageerror=()=>stop(Error('invalid page worker message'));
   worker.onmessage=({data})=>{
-    if (data?.id===-1 && flushing) {
+    if (data?.id===-1 && flushing && !flushing.remaining) {
       if (data.error || !data.pace) flushing.reject(Error(data.error||'missing page cache statistics'));
       else {
         pace=data.pace;
@@ -72,11 +76,13 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
     if (data.pace) pace=data.pace;
     if (data.error || !(data.page instanceof Uint8Array) || data.page.byteLength!==job.bytes) {
       errors++;
-      return job.reject(Error(data.error||'invalid transferred page'));
+      job.reject(Error(data.error||'invalid transferred page'));
+    } else {
+      transferred+=job.bytes;
+      responses++;
+      job.resolve(data.page);
     }
-    transferred+=job.bytes;
-    responses++;
-    job.resolve(data.page);
+    if (flushing && data.id<=flushing.through && --flushing.remaining===0) requestDrain();
   };
   async function loadEngine(progress) {
     if (failed) throw failed;
@@ -96,8 +102,12 @@ export function workerAssets(files,version,profile,capacity=2048,spawn=()=>
       if (failed) return Promise.reject(failed);
       if (flushing) return flushing.promise;
       const job=flushing=Promise.withResolvers();
-      try {worker.postMessage({id:-1});}
-      catch (error) {stop(error);}
+      // The page worker starts the write before posting each reply. A drain
+      // sent earlier could overtake an in-flight download and report a stale
+      // queue. Wait only for the requests issued at this call, in any order.
+      job.through=serial;
+      job.remaining=pending.size;
+      if (!job.remaining) requestDrain();
       return job.promise;
     };
   }
