@@ -29,11 +29,13 @@ class PathResume(unittest.TestCase):
             self.assertIn(b'rt.serviceMusic.boosts()-priorBoosts', modules[path_resume.SOAK][1]())
 
     def test_pooled_events_and_time_bounds(self):
-        samples = [dict(frame=0, parks=[]),
+        samples = [dict(frame=0),
                    dict(frame=2, parks=[[1, 10, 1], [1, 2, 0]], frameRows=[[500, 1, 0, 11], [200, 1, 0, 0]]),
                    dict(frame=3, parks=[[3, 20001, 1]], frameRows=[[25000, 2, 0, 20003]])]
         self.assertEqual(path_resume.summarize(samples),
                          dict(parks=3, boosts=2, over20ms=1, totalUs=20013, longestUs=20001))
+        with self.assertRaises(ValueError):
+            path_resume.summarize([dict(frame=0, parks=[[0, 1, 1]]), *samples[1:]])
         for rows in ([[3, 1, 2]], [[2, 1, 0]], [[3, -1, 0]], [[3, 20000, 0], [3, 100, 0]],
                      [[3, 1, True]], [[4, 0, 1]]):
             with self.assertRaises(ValueError):

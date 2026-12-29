@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.analyze.pe import require
-from tools.perf import approach, path_phases, scan_worker
+from tools.perf import approach, camera_match, music_pages, path_phases, path_trial, scan_worker, view_trial
 from tools.perf.scalar_soak import SOAK
 
 
@@ -39,7 +39,8 @@ def instrument(routes):
 
 
 def summarize(samples):
-    require(not samples[0]['parks'], 'unexpected music preroll')
+    # The initial sample carries counters only, before the first timed yield.
+    require(samples[0]['frame'] == 0 and samples[0].get('parks', []) == [], 'unexpected music preroll')
     events = []
     for prev, cur in zip(samples, samples[1:]):
         frame = prev['frame']
@@ -58,6 +59,19 @@ def summarize(samples):
     return dict(parks=len(events), boosts=sum(row[2] for row in events),
                 over20ms=sum(us > 20000 for _, us, _ in events),
                 totalUs=sum(row[1] for row in events), longestUs=max(row[1] for row in events))
+
+
+def compare(baseline, trial):
+    for data in (baseline, trial):
+        view_trial.verify(data, True)
+    require('musicResume' not in baseline and
+            all('parks' not in row for row in baseline['reload']['soak']), 'unexpected control')
+    summary = summarize(trial['reload']['soak'])
+    require(summary == trial.get('musicResume'), 'inconsistent boost counters')
+    with path_trial.configuration('1'):
+        camera = camera_match.compare(baseline, trial)
+    return dict(camera=camera, before=music_pages.analyze(baseline),
+                after=music_pages.analyze(trial), counters=summary)
 
 
 def run(image, chrome, key, build):
