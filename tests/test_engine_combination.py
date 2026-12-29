@@ -132,25 +132,34 @@ class EngineCombination(unittest.TestCase):
         self.assertEqual(results('medianSavedMs'), (-0.6, -0.775))
         self.assertEqual([v['hits'] for v in coverage], [107221343, 110015441])
 
-    def test_combined_release(self):
-        from tools.perf import combined
+    def verify_continuous(self, name, digest):
         from tools import accept_exterior as exterior
         from tools.perf import camera_match, frame_budget, lock_cache, opt_soak, stability
-        data = json.loads((REPORT/'combined-distance-120s-1920x1080-637deb5e334e-local.json').read_bytes())
+        path = REPORT / f'{name}-distance-120s-1920x1080-{digest[:12]}-local.json'
+        data = json.loads(path.read_bytes())
         game = data['reload']
         ref = json.loads((REPORT/'resident-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
-        self.assertEqual(game['wasmSha256'], combined.LEAN_COMBINED)
+        self.assertEqual(game['wasmSha256'], digest)
         self.assertEqual(data['sidecarSha256'], lock_cache.DIGEST)
-        self.assertEqual(data['soakSeconds'],120)
+        self.assertEqual(data['soakSeconds'], 120)
         exterior.check_audio(game, restart=True)
         rows = game['soak']
         exterior.check_batches(rows)
         exterior.frame_io_summary(rows)
         self.assertTrue(camera_match.compare(ref, data)['comparable'])
         self.assertFalse(any('probes' in w or 'paired' in w for w in rows))
-        measured = opt_soak.verify(data,'distance')['all']
+        measured = opt_soak.verify(data, 'distance')['all']
         budget = frame_budget.budget(rows)
         metrics = stability.analyze(data)['metrics']
+        excess = frame_budget.excess(rows[1:])
+        self.assertAlmostEqual(excess['totalMs'], excess['pauseMs'] + excess['residualAtMost50Ms']
+                               + excess['residualOver50Ms'])
+        return rows, measured, budget, metrics, excess
+
+    def test_combined_release(self):
+        from tools.perf import combined
+        rows, measured, budget, metrics, excess = self.verify_continuous('combined', combined.LEAN_COMBINED)
+        self.assertAlmostEqual(excess['totalMs'], 19468.6)
         self.assertEqual(measured['intervals'], 6034)
         self.assertAlmostEqual(measured['fps'], 50.269, places=3)
         self.assertEqual(metrics['worst10sFps'], [44.9, 44.9])
@@ -199,3 +208,17 @@ class EngineCombination(unittest.TestCase):
                         driver.replace('static inline bool lookup_match(', '')):
             with self.assertRaises(ValueError):
                 combined.inline_helpers(invalid)
+
+    def test_inline_release(self):
+        from tools.perf import combined
+        rows, measured, budget, metrics, excess = self.verify_continuous('combined-inline', combined.LEAN_INLINE)
+        self.assertEqual(measured['intervals'], 6020)
+        self.assertAlmostEqual(measured['fps'], 50.153, places=3)
+        self.assertEqual(metrics['worst10sFps'], [45.6, 45.6])
+        self.assertEqual((budget['over100'], budget['residualOver100']), (1, 1))
+        self.assertEqual(budget['received'], 14155776)
+        self.assertEqual(budget['pageReceipts']['maxBytes'], 851968)
+        self.assertAlmostEqual(excess['residualAtMost50Ms'] / excess['totalMs'], 0.8804, places=4)
+        slowest = max((row, locks) for window in rows[1:]
+                      for row, locks in zip(window['frameRows'], window['locks'], strict=True))
+        self.assertEqual(slowest, ([231000, 375, 0, 400], 246350))
