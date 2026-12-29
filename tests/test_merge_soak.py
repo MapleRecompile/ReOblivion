@@ -2,23 +2,28 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from tests.test_plane_soak import windows
 from tools.analyze.pe import ROOT
-from tools.perf.merge_soak import install,verify
+from tools.perf.merge_soak import install,run,verify
 from tools.perf.scalar_soak import SAVE,SOAK
 
 
-def samples():
+def samples(direct_uniforms=False):
     rows=windows()
     for cur in rows[1:]:
         pattern=cur['paired']['pattern']
         cur['passCounts']=[[1,2,1,1,1,2] if pattern[i%8]=='B' else [0,2,1,3,2,2] for i in range(41)]
+        if direct_uniforms:
+            for counts in cur['passCounts']:
+                counts[3:5]=[1,1]
+                counts.append(counts[0]*4)
     return rows
 
 
 class MergeSoak(unittest.TestCase):
-    def test_browser_probe_keeps_gpu_memory_and_submits_separate(self):
+    def probe(self,direct_uniforms):
         display='/web/gpu/display.mjs'
         program='/web/gpu/programmable.mjs'
         paths=[SAVE,SOAK,display,program,'/tests/host/exterior_worker.mjs',
@@ -33,16 +38,67 @@ class MergeSoak(unittest.TestCase):
             for name in ('startup','locals'):
                 path=Path('web/host')/(name+'.mjs')
                 (host/path).write_bytes((ROOT/path).read_bytes())
-            install(routes,host)
-        for name in (SOAK,display,program):
+            install(routes,host,direct_uniforms=direct_uniforms)
+        worker='/tests/host/exterior_worker.mjs'
+        for name in (SOAK,display,program,worker):
             subprocess.run(['node','--input-type=module','--check'],input=routes[name][1](),check=True)
         code=routes[SOAK][1]().decode()
         self.assertEqual(code.count('gpu:'),1)
         self.assertIn('gpu:memory()',code)
         self.assertIn('passCounts:gpu.splice(0)',code)
         self.assertIn('rt.inlineMathBatch(true)',code)
+        self.assertNotIn('lockBatch(',code)
+        self.assertEqual('mergePasses:true' in routes[worker][1]().decode(),direct_uniforms)
+        self.assertEqual('mergePasses?+directUniforms:-1' in routes[display][1]().decode(),direct_uniforms)
+        self.assertEqual('programs.directCount()' in routes[display][1]().decode(),direct_uniforms)
+        return code
+
+    def test_browser_probe_keeps_gpu_memory_and_submits_separate(self):
+        code=self.probe(False)
+        self.assertNotIn('target.setDirectUniforms',code)
         self.assertEqual(code.count('target.setMergePasses(trial.enabled())'),2)
         self.assertLess(code.index('passCounts:gpu.splice(0)'),code.index('if (swapped) target.setMergePasses'))
+
+    def test_direct_uniforms_never_toggle_merge_or_flush(self):
+        code=self.probe(True)
+        self.assertNotIn('target.setMergePasses',code)
+        self.assertNotIn('target.flush(',code)
+        self.assertEqual(code.count('target.setDirectUniforms(trial.enabled())'),2)
+        self.assertLess(code.index('passCounts:gpu.splice(0)'),code.index('if (swapped) target.setDirectUniforms'))
+
+    def test_direct_uniforms_require_merging_in_both_arms(self):
+        data=samples(True)
+        for row in data[1]['passCounts']:
+            if not row[0]:
+                row[3]=3
+        with self.assertRaisesRegex(ValueError,'no submissions merged'):
+            verify(data,direct_uniforms=True)
+        with self.assertRaisesRegex(ValueError,'invalid GPU'):
+            verify(samples(),direct_uniforms=True)
+        with self.assertRaisesRegex(ValueError,'GPU'):
+            verify(samples(True))
+        data=samples(True)
+        data[1]['passCounts'][40][0]=-1
+        with self.assertRaisesRegex(ValueError,'invalid GPU'):
+            verify(data,direct_uniforms=True)
+        for direct in (False,True):
+            result=dict(summary={},reload=dict(soak=samples(direct)))
+            with patch('tools.perf.plane_soak.inline_run',return_value=result):
+                report=run(None,None,None,None,None,direct_uniforms=direct)
+            modes={'A':'off','B':'on'}
+            self.assertEqual(report['mergeModes'],'on' if direct else modes)
+            self.assertEqual(report.get('directModes'),modes if direct else None)
+            for order in report['summary']['gpu'].values():
+                self.assertEqual(order['A']['submits'],4 if direct else 12)
+                self.assertEqual(order['A'].get('directWrites'),0 if direct else None)
+                self.assertEqual(order['B'].get('directWrites'),16 if direct else None)
+
+    def test_direct_writes_checked_during_warmup_body_and_tail(self):
+        for i,value in [(0,1),(1,0),(33,5),(40,1),(33,True)]:
+            data=samples(True)
+            data[1]['passCounts'][i][6]=value
+            with self.assertRaisesRegex(ValueError,'GPU'):
+                verify(data,direct_uniforms=True)
 
     def test_excludes_warmup_and_incomplete_tail(self):
         report=verify(samples())
