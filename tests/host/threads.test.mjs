@@ -76,3 +76,20 @@ test('invalid entry and output leave state unchanged, timeouts use the original 
   assert.equal(h.ready(s),false);
   assert.equal(call('CloseHandle',s).eax,1);
 });
+
+test('polling sleeping and thread waits never probes the semaphore table',()=>{
+  const {h,create,call,sync}=fixture();
+  const handle=create().eax;
+  const semaphore=sync.call('CreateSemaphoreA',[0,0,1,0],2).eax;
+  const probes=[],ready=sync.ready;
+  sync.ready=value=>{probes.push(value);return ready(value);};
+  assert.equal(h.ready(0),false);
+  assert.equal(h.ready(0xfffffffe),false);
+  assert.equal(h.ready(handle),false);
+  h.retire(h.tasks.get(2),0);
+  assert.equal(h.ready(handle),true);
+  assert.equal(call('CloseHandle',handle).eax,1);
+  assert.equal(h.ready(handle),false);
+  assert.equal(h.ready(semaphore),false);
+  assert.deepEqual(probes,[semaphore]);
+});

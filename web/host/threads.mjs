@@ -109,7 +109,11 @@ export function threadHandles(w,guest,layout,locals,time,semaphores) {
     task.callbacks=task.wait=undefined;
   }
   function ready(handle) {
-    return !!handles.get(handle)?.done || semaphores.ready(handle);
+    // Sleep has no signal source. Route other waits just as call() does,
+    // so polling a blocked worker only probes its own handle table.
+    if (!handle || handle===0xfffffffe) return false;
+    if (handle>=first && handle<limit) return !!handles.get(handle)?.done;
+    return semaphores.ready(handle);
   }
   return {call,words:name=>signatures.get(name),tasks,main,retire,ready,count:()=>handles.size};
 }
