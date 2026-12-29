@@ -117,3 +117,17 @@ class ReferenceTail(unittest.TestCase):
         data['inlineModes']={'A':'off','B':'on'}
         with self.assertRaisesRegex(ValueError,'wrong thread'):
             tail.report(data)
+
+    def test_plane_comparison_uses_only_complete_groups(self):
+        data=recorded('plane-pair-1920x1080-f78a8618ef36')
+        out=tail.report(data)
+        self.assertEqual(out['toggle'],'planes')
+        for pattern,arms in out['orders'].items():
+            self.assertEqual(arms['A']['workload']['planeHits']['p95'],0)
+            self.assertGreater(arms['B']['workload']['planeHits']['median'],0)
+            for arm in 'AB':
+                self.assertGreater(arms[arm]['workload']['inlineHits']['median'],0)
+                self.assertEqual(arms[arm]['p99Ms'],data['summary']['orders'][pattern][arm]['p99Ms'])
+        data['threadModes']='on'
+        with self.assertRaisesRegex(ValueError,'wrong plane'):
+            tail.report(data)

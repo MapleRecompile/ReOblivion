@@ -31,7 +31,7 @@ def arm(rows, raw):
         if 0<excess<2*pause and row['waitUs']!=row['yieldUs']:
             row['majority']='wait' if row['waitUs']>row['yieldUs'] else 'yield'
     stats={}
-    for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits'):
+    for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits','planeHits'):
         values=[r[field] for r in rows if field in r]
         if values:
             limit=rank(values,95)
@@ -109,6 +109,8 @@ def paired(samples, orders):
                 event['inlineHits']=after['inlined'][i]
             if 'threadPairs' in after:
                 event['threadHits']=after['threadPairs'][i]
+            if 'planes' in after:
+                event['planeHits']=after['planes'][i]
             arms[pattern[i%8]].append(event)
             events.append(event)
         out[pattern]={key:arm(group,orders[pattern][key]) for key,group in arms.items()}
@@ -129,7 +131,14 @@ def report(data):
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
     toggle='math'
-    if 'threadModes' in data:
+    if 'planeModes' in data:
+        from tools.perf import plane_soak
+        require(data['planeModes']=={'A':'off','B':'on'} and 'threadModes' not in data and
+                all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes')),
+                'wrong plane modes')
+        toggle='planes'
+        orders=plane_soak.verify(samples)['orders']
+    elif 'threadModes' in data:
         require(data['threadModes']=={'A':'off','B':'on'} and
                 all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes')),
                 'wrong thread modes')
