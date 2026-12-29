@@ -12,7 +12,8 @@ from tools.perf.scalar_soak import SOAK
 
 
 ROUTES=('priority','context')
-MODES=(*ROUTES,'draw','list','sampler','returns','bitmap')
+COUNTED=('bitmap','state-parent')
+MODES=(*ROUTES,'draw','list','sampler','returns',*COUNTED)
 
 
 def install(routes,host,mode,*,distance=False):
@@ -23,7 +24,7 @@ def install(routes,host,mode,*,distance=False):
         approach.install(routes)
     mime,read=routes[SOAK]
     code=read().decode()
-    if mode in (*ROUTES,'list','returns','bitmap'):
+    if mode in (*ROUTES,'list','returns',*COUNTED):
         path=lock_soak.RUNTIME
         kind,source=routes[path]
         body=source().decode()
@@ -33,6 +34,10 @@ def install(routes,host,mode,*,distance=False):
             body=body.replace(marker,marker+'bitmapCount:i=>w.bitmap_count(i)>>>0,bitmapSelect:w.bitmap_select,')
             select='rt.bitmapSelect(+trial.enabled());'
             stats='()=>({hits:rt.bitmapCount(0),misses:rt.bitmapCount(1)})'
+        elif mode=='state-parent':
+            body=body.replace(marker,marker+'parentCount:i=>w.state_parent_count(i)>>>0,parentSelect:w.state_parent_select,')
+            select='rt.parentSelect(+trial.enabled());'
+            stats='()=>({hits:rt.parentCount(0),misses:rt.parentCount(1)})'
         elif mode in ('list','returns'):
             body=body.replace(marker,marker+'listCount:i=>w.list_count(i)>>>0,listSelect:w.list_select,')
             select='rt.listSelect(+trial.enabled());'
@@ -89,11 +94,11 @@ def verify(samples,mode):
         require(len(probes)==len(rows) and end>32,'incomplete counter rows')
         total=miss=frames=completed=0
         for i,(probe,(_,steps,draws,_,_)) in enumerate(zip(probes,rows)):
-            require(len(probe)==(2 if mode in (*ROUTES,'bitmap') else 3),'incomplete probe')
+            require(len(probe)==(2 if mode in (*ROUTES,*COUNTED) else 3),'incomplete probe')
             hits,misses=probe[:2]
             enabled=key[i%8]=='B'
             require(all(type(v) is int and v>=0 for v in (hits,misses)) and
-                    ((enabled or hits+misses==0) if mode in ('list','sampler','returns','bitmap') else (hits+misses>0)==enabled),
+                    ((enabled or hits+misses==0) if mode in ('list','sampler','returns',*COUNTED) else (hits+misses>0)==enabled),
                     'probe in wrong arm')
             if mode=='draw':
                 require(type(probe[2]) is int and hits+misses>=probe[2]==draws*enabled,
@@ -110,6 +115,9 @@ def verify(samples,mode):
                 # no lookup is legitimate. Verify a nonempty window below.
                 require(type(probe[2]) is int and 2*hits<=probe[2]<=32*hits,
                         'wrong number of merged list nodes')
+            elif mode=='state-parent':
+                # The eight optional virtual calls each add six blocks.
+                require(85*hits+misses<=65536*steps,'state parent calls exceed guest budget')
             elif mode=='bitmap':
                 require(7*hits+misses<=65536*steps,'bitmap calls exceed guest budget')
             else:
@@ -122,9 +130,12 @@ def verify(samples,mode):
                 miss+=misses
                 if mode in ('draw','list','sampler','returns'):
                     completed+=probe[2]
-        require(frames==orders[key]['B']['n'] and (total+miss if mode=='returns' else total),
+        require(frames==orders[key]['B']['n'] and (total+miss if mode in ('returns','state-parent') else total),
                 'inactive trial')
         coverage[key]=dict(frames=frames,hits=total,misses=miss)
+        if mode=='state-parent':
+            coverage[key].update(minBlocks=85*total,maxBlocks=133*total,
+                                 hitsPerFrame=total/frames,hitRate=total/(total+miss))
         if mode=='bitmap':
             coverage[key].update(blocks=7*total,hitsPerFrame=total/frames,hitRate=total/(total+miss))
         if mode=='list':
