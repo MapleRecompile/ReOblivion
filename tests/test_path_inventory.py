@@ -64,3 +64,25 @@ class PathInventory(unittest.TestCase):
             copy[1]['inventoryMarks'][0][1][2] = bad
             with self.assertRaises(ValueError):
                 path_inventory.summarize(copy)
+
+    def test_coverage_preserves_zero_length_and_empty_gaps(self):
+        rows = [dict(us=100, counts=[2, 0, 1], locks=7),
+                dict(us=0, counts=[0, 1, 0], locks=2),
+                dict(us=700, counts=[0, 0, 0], locks=9)]
+        result = path_inventory.coverage(rows)
+        self.assertEqual(result['withSites'], dict(gaps=2, us=100, entries=[2, 1, 1], locks=9))
+        self.assertEqual(result['withoutSites'], dict(gaps=1, us=700, entries=[0, 0, 0], locks=9))
+
+    def test_replay_localizes_most_inventory_acquisitions_to_two_short_gaps(self):
+        path = REPORT/'path-inventory-1-distance-120s-1920x1080-76eefdad55d6-local.json'
+        trial = json.loads(path.read_bytes())
+        result = path_inventory.evidence(trial)
+        self.assertEqual(result['firstGaps']['withSites'],
+                         dict(gaps=2, us=13700, entries=[13505, 13083, 3640], locks=63045))
+        self.assertEqual(result['firstGaps']['withoutSites'],
+                         dict(gaps=164, us=89400, entries=[0, 0, 0], locks=31235))
+        self.assertEqual((result['otherFrames'], result['otherActive'], result['otherTotals']),
+                         (4679, 6, [42, 0, 0]))
+        trial['pathInventory']['firstSearch']['busiest']['us'] += 1
+        with self.assertRaisesRegex(ValueError, 'changed inventory trace'):
+            path_inventory.evidence(trial)

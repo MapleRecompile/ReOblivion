@@ -62,3 +62,24 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.path_gaps build/phase-control.json build/phase-land-off.json
 .venv/bin/python -B -m unittest tests.test_view_trial tests.test_path_phases tests.test_path_gaps
 ```
+
+## 物品数据锁集中在哪些间隔
+
+[新探针](../tools/perf/path_inventory.py)在每个标记和 Present 处额外保存三组累计加锁计数。只统计临界区 `0xad5b00` 在辅助 Wasm 缓存中成功进入的操作，无法看见 JS 未命中回退。返回点分别为 `0x41e5d2`、`0x41cb73`、`0x41e513`。这些函数处理额外数据，物品遍历可以经过这些函数，其他调用方也可能经过。计数不能证明上层调用方。
+
+[此次 120 秒记录](../reports/tes4-1.0.228-cb6aa2fb/path-inventory-1-distance-120s-1920x1080-76eefdad55d6-local.json)保留远景地形。首个发生路径搜索的帧是第 4,015 帧，148.6 ms，提交区间开始 169 次，后台搜索进入一次。只取提交结束后直接到下一次提交开始的间隔，排除中间有搜索边界或仍在搜索的情况。
+
+| 相邻提交间隔 | 数量 | 合计 ms | 锁缓存命中数，含释放 | 三处加锁次数 |
+| --- | ---: | ---: | ---: | --- |
+| 命中至少一处 | 2 | 13.7 | 63,045 | 13,505 / 13,083 / 3,640 |
+| 均未命中 | 164 | 89.4 | 31,235 | 0 / 0 / 0 |
+
+命中最多的间隔位于帧内 89.4–97.4 ms，首尾均为客体线程 1。它包含 41,942 次锁缓存命中，三处加锁分别为 9,042、8,774、2,428 次。其余 4,679 帧里仅 6 帧出现这三处加锁，合计 42 次。即使完全消除这两个间隔的全部工作，首个搜索帧仍需 134.9 ms。下一步优先采集其余 164 个间隔共同的调用点，保留线程切换、任务投递和原版返回逻辑。
+
+本轮共 4,680 个帧间隔，平均 38.99 FPS，四窗分别为 37.57、42.78、41.13、34.47 FPS。音乐最低缓冲 2,695 ms，欠载为零。增加了每次加锁的判定以及逐帧和逐标记的记录，单次运行无法区分系统负载与探针开销。这些额外计数只用于定位，不加入试玩器。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.path_inventory --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --background 1 --output build/path-inventory.json
+.venv/bin/python -B -m unittest tests.test_path_inventory
+```

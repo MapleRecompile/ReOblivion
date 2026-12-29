@@ -84,7 +84,7 @@ def add(a, b):
     return [x+y for x, y in zip(a, b, strict=True)]
 
 
-def summarize(samples):
+def summarize(samples, *, first_gaps=None):
     phases = path_phases.summarize(samples)
     first = samples[0]
     require(first['frame'] == 0 and not first['inventoryRows'] and not first['inventoryMarks'],
@@ -133,6 +133,8 @@ def summarize(samples):
                     else:
                         active.remove(kind-1)
                 last, prev = point, current
+            if first_gaps is not None and frame == phases['firstSearch']['frame']:
+                first_gaps.extend(gaps)
             row.update(parts=parts, gaps=len(gaps), gapCounts=[sum(g['counts'][i] for g in gaps) for i in range(3)],
                        busiest=max(gaps, key=lambda g:g['locks'], default=None),
                        longest=max(gaps, key=lambda g:g['us'], default=None),
@@ -142,6 +144,34 @@ def summarize(samples):
                 firstSearch=rows[phases['firstSearch']['frame']-1],
                 mostLocks=max(rows, key=lambda r:r['locks']),
                 mostInventory=max(rows, key=lambda r:sum(r['counts'])))
+
+
+def coverage(gaps):
+    """Only direct release-to-submit gaps, excluding overlapping searches."""
+    def total(items):
+        return dict(gaps=len(items), us=sum(g['us'] for g in items),
+                    entries=[sum(g['counts'][i] for g in items) for i in range(len(SITES))],
+                    locks=sum(g['locks'] for g in items))
+    return dict(withSites=total([g for g in gaps if any(g['counts'])]),
+                withoutSites=total([g for g in gaps if not any(g['counts'])]))
+
+
+def evidence(data):
+    from tools.perf import path_trace
+    with patch.object(path_trace, 'DIGEST', DIGEST):
+        require(path_trace.verify(data, '1') == data['pathTrial'], 'changed search trace')
+    samples = data['reload']['soak']
+    require(path_phases.summarize(samples) == data['pathPhases'], 'changed phase trace')
+    gaps = []
+    result = summarize(samples, first_gaps=gaps)
+    require(result == data['pathInventory'], 'changed inventory trace')
+    first = result['firstSearch']['frame']
+    others = [counts for prev, cur in zip(samples, samples[1:])
+              for n, counts in enumerate(cur['inventoryRows'], prev['frame']+1) if n != first]
+    return dict(firstGaps=coverage(gaps), otherFrames=len(others),
+                otherActive=sum(any(x) for x in others),
+                otherPeak=max(sum(x) for x in others),
+                otherTotals=[sum(row[i] for row in others) for i in range(len(SITES))])
 
 
 def run(image, chrome, key, build, mode):
