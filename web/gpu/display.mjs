@@ -4,7 +4,7 @@ import {gpuTexture,attachmentView} from './texture.mjs';
 
 // A single implicit DISCARD back buffer. Canvas textures are only borrowed
 // during Present. Keep the render target alive across JS event-loop turns.
-export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=false}={}) {
+export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=false,directUniforms=false}={}) {
   const context=canvas.getContext('webgpu');
   if (!context) throw Error('no WebGPU canvas');
   const format='bgra8unorm', depthFormat='depth24plus-stencil8';
@@ -20,6 +20,12 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     programs?.endPass();
     fixed?.flush();
   };
+  function setDirectUniforms(on) {
+    // Both paths share the same staged bytes and bindings. Changing how
+    // later constants are packed does not end the current render pass.
+    programs?.setDirectUniforms(on);
+    directUniforms=!!on;
+  }
   function setMergePasses(on) {
     fixed?.flush();
     programs?.setMergePasses(on);
@@ -213,9 +219,9 @@ export function display(device,canvas,{batch=true,fixedBatch=false,mergePasses=f
     current=stage=undefined;
     context.unconfigure();
   }
-  return {resize,clear,present,close,drawIndexed,setMergePasses,drawProgrammable(packet) {
+  return {resize,clear,present,close,drawIndexed,setMergePasses,setDirectUniforms,drawProgrammable(packet) {
     fixed?.flush();
-    programs??=programRenderer(device,{batch,mergePasses});
+    programs??=programRenderer(device,{batch,mergePasses,directUniforms});
     return programs.draw(packet.depth===false?current:attachments(packet.color),this.shaders.translator,packet);
   },flush,readTarget,createDepthSurface,bindDepthSurface,programStats:()=>programs?.stats(),createBuffer,createRenderTexture,colorTexture:()=>current?.color,depthView:()=>explicitDepth?.dsv??current?.dsv,lost:()=>lost,createTexture:layout=>gpuTexture(device,layout,false,flush)};
 }

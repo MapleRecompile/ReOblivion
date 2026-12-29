@@ -191,3 +191,21 @@ test('fixed draws submit on both sides of programmable batches and before clears
   target.close();
   assert.deepEqual(events.slice(4),[['clear']]);
 });
+
+test('changing uniform packing preserves pending passes and the current bindings',async t=>{
+  const {events,target,draw}=await fixture(t,{batch:true,mergePasses:true});
+  target.setDirectUniforms(true);
+  await draw();
+  const {writes}=target.programStats();
+  target.setDirectUniforms(false);
+  await draw();
+  target.clear(2,0,1,0);
+  target.setDirectUniforms(true);
+  await draw();
+  assert.deepEqual(events,[]);
+  assert.equal(target.programStats().writes,writes);
+  target.flush();
+  assert.deepEqual(events,[['program','clear','program']]);
+  assert.equal(target.programStats().uploads,1);
+  target.close();
+});
