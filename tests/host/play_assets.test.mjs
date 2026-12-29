@@ -135,3 +135,29 @@ test('a serial read keeps its resolved tail across another read without scheduli
   assert.deepEqual(reads,[1,0,2]);
   assert.equal(source.stats().hits,1);
 });
+
+for (const failure of [false,true]) test('serial tail settles while evicted, failure '+failure,async()=>{
+  const head=Promise.withResolvers(),tail=Promise.withResolvers(),reads=[];
+  const src=assets(files,async url=>{
+    const i=Number(url.split('/').at(-1));
+    reads.push(i);
+    if (i===0) await head.promise;
+    if (i===1 && reads.length===1) {
+      await tail.promise;
+      if (failure) return new Response(null,{status:503});
+    }
+    return response(i);
+  },1);
+  const earlier=src.readAt(path,65536,1);
+  const range=src.readAt(path,65535,2);
+  assert.deepEqual(reads,[1,0]);
+  tail.resolve();
+  if (failure) await assert.rejects(earlier,/HTTP 503/);
+  else assert.deepEqual([...await earlier],[1]);
+  assert.equal(src.readCachedAt(path,65536,1),undefined);
+  head.resolve();
+  assert.deepEqual([...await range],[0,1]);
+  assert.deepEqual(reads,failure?[1,0,1]:[1,0]);
+  assert.deepEqual(src.stats(),{received:131072,hits:failure?0:1,pages:1});
+  assert.deepEqual([...src.readCachedAt(path,65536,1)],[1]);
+});

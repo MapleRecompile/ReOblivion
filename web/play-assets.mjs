@@ -108,8 +108,14 @@ export function assets(files,requestPage=fetch,capacity=2048,version,reader) {
       if (count>1 && (!overlap || cache.size+count-1>capacity)) {
         pages=new Array(count);
         for (let i=1;i<count;i++) {
-          const entry=cache.get(id+'/'+(index+i));
+          const key=id+'/'+(index+i),entry=cache.get(key);
           if (entry instanceof Uint8Array) pages[i]=entry;
+          else if (!overlap) {
+            // A concurrent tail may finish after eviction while we await
+            // the first page. Keep successful bytes local to this range.
+            // A failed transfer leaves the normal retry path available.
+            pending.get(key)?.then(bytes=>{pages[i]=bytes;},()=>{});
+          }
         }
       }
       if (overlap) {
