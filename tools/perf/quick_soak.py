@@ -6,6 +6,7 @@ No existing browser profile is opened. No saves are placed in a report.
 """
 import argparse
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import math
@@ -185,6 +186,34 @@ def audio_routes(routes):
     routes[name] = mime, lambda: raw
 
 
+def sample_rss(pid, requested):
+    started=monotonic()
+    listing=subprocess.check_output(['ps','-Ao','pid=,ppid=,rss='],text=True,timeout=10)
+    result=exterior.process_tree_rss(pid,listing)
+    result.update(rssQueueMs=(started-requested)*1000, rssSampleMs=(monotonic()-started)*1000)
+    return result
+
+
+class SoakMemory:
+    """Return intermediate progress replies without waiting for a ps scan."""
+    def __init__(self, pool, last):
+        self.pool=pool
+        self.last=last
+        self.pending={}
+
+    def request(self, frame, pid):
+        require(0<=frame<=self.last and frame not in self.pending, 'invalid RSS checkpoint')
+        future=self.pool.submit(sample_rss,pid,monotonic())
+        self.pending[frame]=future
+        # Chrome may exit immediately after the final reply. Drain the queue
+        # before sending it. This wait is outside the last measured interval.
+        if frame==self.last:
+            future.result()
+
+    def results(self):
+        return {frame:future.result() for frame,future in self.pending.items()}
+
+
 def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=False,alternate=False,
           *,audio_window=False,packs=None):
     require(not packs or audio_window,'packed trial needs audio pacing')
@@ -195,7 +224,6 @@ def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=F
     info,blob=load(key)
     wasm,sha=checked_wasm(build,paired)
     browser=None
-    rss={}
     startup=None
 
     def launched(launch,pid):
@@ -208,8 +236,7 @@ def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=F
         if stage and status==3:
             if not frame:
                 startup=round(monotonic()-start,2)
-            listing=subprocess.check_output(['ps','-Ao','pid=,ppid=,rss='],text=True)
-            rss[frame]=exterior.process_tree_rss(browser,listing)
+            memory.request(frame,browser)
             print('soak checkpoint',frame,round(monotonic()-start,2),'s',flush=True)
 
     with exterior.open_source(image,image=True) as source, TemporaryDirectory(prefix='quick-engine-') as tmp:
@@ -232,8 +259,12 @@ def check(image,chrome,key,build,resolution,seconds,batch,paired=False,reverse=F
             pack_routes(routes,ranges,packs,metadata)
             asset_release=json.loads(routes['/profile'][1]())['packed']
             require(not any(path.startswith('/asset/') for path in routes),'unexpected raw fallback')
-        raw,sizes=exterior.check_browser(None if packs else wasm,chrome,routes=routes,ranges=ranges,expected=None,timeout=600+seconds,
-            autoplay=True,progress=progress,max_result_bytes=2500000,on_launch=launched)
+        with ThreadPoolExecutor(max_workers=1,thread_name_prefix='soak-rss') as pool:
+            memory=SoakMemory(pool,seconds//30)
+            raw,sizes=exterior.check_browser(None if packs else wasm,chrome,routes=routes,ranges=ranges,
+                expected=None,timeout=600+seconds,autoplay=True,progress=progress,
+                max_result_bytes=2500000,on_launch=launched)
+            rss=memory.results()
     data=json.loads(raw)
     require('error' not in data,raw[:1700])
     require(sha==digest(wasm),'build changed during capture')

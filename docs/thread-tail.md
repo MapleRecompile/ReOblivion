@@ -46,3 +46,9 @@ node tools/perf/thread_tail.mjs build/fps-thread-tail/candidate
 export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.thread_tail_pair --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-thread-tail/candidate --output build/actor-timing.json
 ```
+
+## 分离进度回报和内存采样
+
+上述诊断完成后，[快速测试](../tools/perf/quick_soak.py)改用一个后台线程顺序采集浏览器进程树的 RSS。收到检查点时提交任务，前几次无需等待进程列表就能回复。结束时必须等最后一次采样完成后才能允许 Chrome 退出。采样失败、缺失、重复或超时都不能当作有效成绩。各点另记 `rssQueueMs` 和 `rssSampleMs`，采到的内存可能稍晚于对应画面。原始帧间隔与检查点时间仍按实际记录，不作抵扣。
+
+独立本机 Chrome 回环测试每隔 100 ms 提交一次，共五次。前四次响应 2.4、4.0、1.6、1.6 ms，实际采集分别耗时 18.8、23.2、20.7、17.7 ms。最后一次等待采样，响应 20.5 ms。五次均包含浏览器及子进程。此测试未加载游戏，尚未用这一版采样器重测 120 秒整轮。

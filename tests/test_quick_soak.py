@@ -172,3 +172,51 @@ for (const reverse of [false,true]) {
                 order_summaries(samples,not reverse)
             with self.assertRaises(ValueError):
                 order_summaries(samples[:-1],reverse)
+
+
+class SoakMemoryTests(unittest.TestCase):
+    def test_async_sample_and_final_barrier(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        from unittest.mock import patch
+        from tools.perf.quick_soak import SoakMemory
+        entered, release = Event(), Event()
+
+        def listing(*args, **kwargs):
+            entered.set()
+            if not release.wait(3):
+                raise AssertionError('sample blocked the progress response')
+            return '1 0 100\n9 1 50\n15 9 12\n16 1 10\n'
+
+        with patch('tools.perf.quick_soak.subprocess.check_output', side_effect=listing), \
+                ThreadPoolExecutor(max_workers=1) as pool:
+            monitor = SoakMemory(pool, 1)
+            monitor.request(0, 9)
+            try:
+                self.assertTrue(entered.wait(1))
+                self.assertFalse(monitor.pending[0].done())
+                for invalid in (0, -1, 2):
+                    with self.assertRaisesRegex(ValueError, 'invalid RSS'):
+                        monitor.request(invalid, 9)
+            finally:
+                release.set()
+            monitor.request(1, 9)
+            self.assertTrue(all(f.done() for f in monitor.pending.values()))
+            rows = monitor.results()
+        self.assertEqual(set(rows), {0, 1})
+        for row in rows.values():
+            self.assertEqual((row['processes'], row['rssKiB']), (2, 62))
+            self.assertGreaterEqual(min(row['rssQueueMs'], row['rssSampleMs']), 0)
+
+    def test_sample_error_cannot_be_counted_as_success(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import patch
+        from tools.perf.quick_soak import SoakMemory
+        with patch('tools.perf.quick_soak.subprocess.check_output', return_value='1 0 5\n'), \
+                ThreadPoolExecutor(max_workers=1) as pool:
+            monitor = SoakMemory(pool, 1)
+            monitor.request(0, 9)
+            with self.assertRaisesRegex(ValueError, 'Chrome process unavailable'):
+                monitor.results()
+            with self.assertRaisesRegex(ValueError, 'Chrome process unavailable'):
+                monitor.request(1, 9)
