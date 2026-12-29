@@ -30,7 +30,8 @@ export function musicFrames(bytes,last) {
 
 // In the browser, a loading screen can stop guest GetEvent polling for
 // seconds. Keep the current stream fed on the worker's own task queue.
-export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope==='undefined'?null:globalThis) {
+export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope==='undefined'?null:globalThis,
+                           asyncStart=false) {
   // One 64 KiB packet lasts ~2.73 s. Allow two refill periods for
   // worker / VFS stalls at cell switches. Keep reads serial and stop
   // when the remaining lead first crosses this threshold.
@@ -54,6 +55,9 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
   for (const [name,code,slots] of types) com.define(name,code+suffix,[...automation,...slots]);
 
   function create() {
+    // Pending Run is separate from playing (2): neither the media clock
+    // nor the decoder should advance while the first packet is in flight.
+    const waitingForData=3;
     let file,volume=0,status=0,elapsed=0,stamp=0,reported=false;
     const send=(type,detail)=>emit({id,type,...detail});
     let wake,preroll=0;
@@ -72,6 +76,7 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
       },Math.max(0,ms));
     }
     function refill() {
+      if (status===waitingForData) return true;
       if (!file || status!==2 || file.failed || file.at>=file.bytes) return false;
       if (file.loading) return true;
       if (file.samples/rate-position()>=refillSeconds) return false;
@@ -86,6 +91,10 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
       mount.close(file.handle);
       file=null;
       send('close');
+    }
+    function startPlayback() {
+      stamp=now();status=2;preroll=delay?.run??0;
+      send('run',delay?{delay}:undefined);
     }
     function read(track) {
       const n=Math.min(page,track.bytes-track.at);
@@ -112,8 +121,16 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
         }
         track.samples+=count*frameSamples;
         send('data',{start,last,bytes:all.subarray(0,offset),readMs:Math.round(at-begin),
+          ...(track.starting?{asyncStart:true}:{}),
           leadMs:Math.round(1000*lead)});
-      }).catch(e=>{track.failed=String(e);}).finally(()=>{
+        if (track.starting) {
+          track.starting=false;
+          if (track===file && status===waitingForData) startPlayback();
+        }
+      }).catch(e=>{
+        track.failed=String(e)||'soundtrack read failed';
+        if (track===file) playing.delete(refill);
+      }).finally(()=>{
         track.loading=null;
         if (track===file) schedule(true);
       });
@@ -135,21 +152,23 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
         return {pending:'unsupported media path '+path};
       if (!file) {
         if (!mount.has(path)) return 0x80070002;
-        const bytes=mount.stat(path).bytes;
-        if (bytes<626 || bytes>64*1024*1024) return invalid;
-        file={path,bytes,handle:mount.open(path),at:0,samples:0,tail:new Uint8Array()};
+        const meta=mount.stat(path),bytes=meta.bytes;
+        if (!Number.isSafeInteger(bytes) || bytes<626 || bytes>64*1024*1024) return invalid;
+        const starting=asyncStart===true && !!timers && meta.provider==='base';
+        file={path,bytes,handle:mount.open(path),at:0,samples:0,tail:new Uint8Array(),starting};
         send('open',{size:bytes,volume});
         read(file);
       }
       if (file.path!==path) return invalid;
       if (file.failed) return {pending:file.failed};
-      if (file.loading) return {pending:'io',ready:file.loading};
+      if (file.loading && !file.starting) return {pending:'io',ready:file.loading};
       return 0;
     }
     function position(at=now()) {
       return elapsed+(status===2?(at-stamp)/1000:0);
     }
     function run(name,[a,b,c,d],thread,frame) {
+      if (file?.starting && file.failed) return {pending:file.failed};
       if (name==='RenderFile') return render(a,b,frame);
       if (!file) return 0x80040227;
       if (file.failed) return {pending:file.failed};
@@ -175,9 +194,9 @@ export function mediaGraph(com,mount,now,emit,timers=typeof WorkerGlobalScope===
         return 0;
       }
       if (name==='Run') {
-        if (status!==2) {
-          stamp=now();status=2;preroll=delay?.run??0;
-          send('run',delay?{delay}:undefined);
+        if (status!==2 && status!==waitingForData) {
+          if (file.starting) status=waitingForData;
+          else startPlayback();
           if (timers && file.at<file.bytes) playing.add(refill);
           schedule();
         }
