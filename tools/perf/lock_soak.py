@@ -156,8 +156,31 @@ def verify(samples,*,timing=False,inline_query=False,seconds=60):
     return result
 
 
-def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_us=None,inline_query=False,seconds=60):
+def check_preset(ini,preset):
+    require(preset in ini_soak.PRESETS and ini.get('preset')==preset,'unexpected graphics preset')
+    # Older control summaries can lack the per-key log. An override
+    # always needs positive evidence from the game's INI reads.
+    if preset=='control' and 'settings' not in ini:
+        return
+    checked=ini_soak.report(preset,ini.get('settings'))
+    require(all(ini.get(k)==checked[k]==[] for k in ('unobserved','incomplete')),
+            'missing or incomplete graphics overrides')
+    for row in checked['settings'].values():
+        override=row['override']
+        if override is not None:
+            reads=[e['effective'] for e in row['events'] if 'effective' in e]
+            require(str(row.get('effective'))==override and
+                    len(row['events'])-row['writes']<=len(reads)<=row['reads'] and
+                    all(str(value)==override for value in reads),
+                    'ineffective graphics override')
+
+
+def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_us=None,inline_query=False,
+        seconds=60,preset='control'):
     check_duration(seconds,timing,inline_query,profile_us)
+    require(preset in ini_soak.PRESETS,'unknown graphics preset')
+    require(preset=='control' or (timing and profile_us is None),'graphics overrides require standalone timing')
+    record_ini=async_music or preset!='control'
     if inline_query:
         from tools.perf.play_compact import SCAN
         require(digest==SCAN,'inline query needs the pinned scan engine')
@@ -173,8 +196,8 @@ def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_u
         if profile_us is not None:
             soak_cpu.instrument(routes)
         install(routes,host,timing=timing,inline_query=inline_query,seconds=seconds)
-        if async_music:
-            ini_soak.install(routes,'control',async_music=True)
+        if record_ini:
+            ini_soak.install(routes,preset,async_music=async_music)
 
     def launch(browser):
         return plane_soak.inline_run(image,browser,key,build,digest,'lock',setup,module=helper,seconds=seconds)
@@ -183,8 +206,10 @@ def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_u
         data=launch(chrome)
     else:
         data,profiles=player_cpu.capture(chrome,profile_us,launch)
-    if async_music:
-        ini_soak.record(data,'control',async_music=True,seconds=seconds)
+    if record_ini:
+        ini_soak.record(data,preset,async_music=async_music,seconds=seconds)
+        check_preset(data['ini'],preset)
+    data['preset']=preset
     data['summary'].update(verify(data['reload']['soak'],timing=timing,inline_query=inline_query,seconds=seconds))
     data['mergeModes']='on'
     data['lockModes']='on' if timing or inline_query else dict(A='off',B='on')
@@ -201,6 +226,7 @@ def profile_report(data,profiles,interval):
     result.update({k:data[k] for k in ('continuousBatch','mathBatch','sidecarSha256',
                    'scanModes','stateModes','inlineModes','mergeModes','lockModes')})
     result['asyncMusicStart']=data.get('asyncMusicStart',False)
+    result['preset']=data['preset']
     if 'queryModes' in data:
         result['queryModes']=data['queryModes']
     result['zones']=player_cpu.counts(profiles)
@@ -222,13 +248,16 @@ def main():
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--timing',action='store_true',help='enable lock batching from startup')
+    cli.add_argument('--preset',choices=ini_soak.PRESETS,default='control',
+                     help='temporary graphics overrides for standalone --timing')
     cli.add_argument('--inline-query',action='store_true',help='test thread queries with the lock cache always enabled')
     cli.add_argument('--async-music',action='store_true',help='verify asynchronous music with --timing')
     cli.add_argument('--profile-us',type=int,help='sample Worker CPU during --timing, replacing FPS output')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
-             timing=args.timing,async_music=args.async_music,profile_us=args.profile_us,inline_query=args.inline_query)
+             timing=args.timing,async_music=args.async_music,profile_us=args.profile_us,
+             inline_query=args.inline_query,preset=args.preset)
     with args.output.open('x') as file:
         file.write(json.dumps(data,separators=(',',':'))+'\n')
     if args.profile_us is None:

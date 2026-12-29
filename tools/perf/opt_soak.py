@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.analyze.pe import require
-from tools.perf import lock_soak, quick_soak
+from tools.perf import ini_soak, lock_soak, quick_soak
 from tools.perf.scalar_soak import SOAK
 
 LIMIT=2_500_000
@@ -67,14 +67,16 @@ def check_timing(stats,timing,pauses):
                 'inconsistent frame percentiles')
 
 
-def verify(data):
+def verify(data,preset=None):
     samples=data['reload']['soak']
     seconds=data.get('soakSeconds',60)
+    selected=data.get('preset','control')
     require(type(seconds) is int and seconds in (60,120) and len(samples)==seconds//30+1
             and samples[0]['frame']==0 and data['reload']['resolution']=='1920x1080'
             and all(data[k]=='on' for k in ('scanModes','stateModes','inlineModes','lockModes','mergeModes'))
-            and data['asyncMusicStart'] is True and data['ini']['preset']=='control',
+            and data['asyncMusicStart'] is True and (preset is None or preset==selected),
             'unexpected standalone configuration')
+    lock_soak.check_preset(data['ini'],selected)
     windows=[]
     all_rows,steady=[],[]
     for prev,cur in zip(samples,samples[1:]):
@@ -103,8 +105,9 @@ def verify(data):
     return dict(fields=FIELDS,warmupPerWindow=WARMUP,windows=windows,all=combined,steady=metrics(steady))
 
 
-def run(image,chrome,key,build,digest,*,seconds=60):
+def run(image,chrome,key,build,digest,*,seconds=60,preset='control'):
     require(type(seconds) is int and seconds in (60,120),'expected 60 or 120 seconds')
+    require(preset in ini_soak.PRESETS,'unknown graphics preset')
     install=lock_soak.install
     browser=quick_soak.exterior.check_browser
     received=[]
@@ -121,11 +124,15 @@ def run(image,chrome,key,build,digest,*,seconds=60):
         return raw,sizes
 
     with patch.object(lock_soak,'install',setup),patch.object(quick_soak.exterior,'check_browser',capture):
-        data=lock_soak.run(image,chrome,key,build,digest,timing=True,async_music=True,seconds=seconds)
+        options=dict(timing=True,async_music=True,seconds=seconds)
+        if preset!='control':
+            options['preset']=preset
+        data=lock_soak.run(image,chrome,key,build,digest,**options)
     require(len(received)==1,'expected a single browser measurement')
     data['soakSeconds']=seconds
+    data.setdefault('preset',preset)
     data['browserResultBytes']=received[0]
-    data['summary']['frames']=verify(data)
+    data['summary']['frames']=verify(data,preset)
     return data
 
 
@@ -137,9 +144,11 @@ def main():
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--seconds',type=int,choices=(60,120),default=60)
+    cli.add_argument('--preset',choices=ini_soak.PRESETS,default='control')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,seconds=args.seconds)
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
+             seconds=args.seconds,preset=args.preset)
     with args.output.open('x') as stream:
         stream.write(json.dumps(data,separators=(',',':'))+'\n')
     print(data['summary']['frames'],data['browserResultBytes'])

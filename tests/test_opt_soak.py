@@ -29,6 +29,60 @@ def fixture():
 
 
 class OptSoak(unittest.TestCase):
+    def test_presets_need_matching_reads_and_evidence_for_every_override(self):
+        data=fixture()
+        expected=opt.verify(data)
+        for preset in ini_soak.PRESETS:
+            settings=ini_soak.settings(preset)
+            for row in settings.values():
+                value=row['override']
+                if value is not None:
+                    value=0 if value=='0' else value
+                    row.update(reads=1,applied=1,effective=value,events=[dict(effective=value)])
+            data.update(preset=preset,ini=ini_soak.report(preset,settings))
+            self.assertEqual(opt.verify(data,preset),expected)
+            self.assertEqual(opt.verify(data),expected)
+        with self.assertRaisesRegex(ValueError,'configuration'):
+            opt.verify(data,'control')
+        with self.assertRaisesRegex(ValueError,'graphics preset'):
+            opt.verify(dict(data,ini=dict(data['ini'],preset='control')))
+        del data['preset']
+        with self.assertRaisesRegex(ValueError,'graphics preset'):
+            opt.verify(data)
+        data['preset']='combined'
+        for corrupt in (dict(applied=0),dict(reads=0,applied=0,events=[]),
+                        dict(effective=1),dict(override='1'),dict(events=[dict(effective=1)]),dict(events=[{}])):
+            changed=deepcopy(data)
+            changed['ini']['settings']['grass'].update(corrupt)
+            with self.subTest(corrupt=corrupt),self.assertRaises(ValueError):
+                opt.verify(changed)
+        data['ini']['incomplete']=['objects']
+        with self.assertRaisesRegex(ValueError,'incomplete'):
+            opt.verify(data)
+
+    def test_preset_cli_keeps_music_and_records_the_requested_setting(self):
+        data=fixture()
+        settings=ini_soak.settings('grass')
+        settings['grass'].update(reads=1,applied=1,effective=0,events=[dict(effective=0)])
+        data.update(preset='grass',ini=ini_soak.report('grass',settings))
+
+        def launch(*args,**kw):
+            self.assertEqual(kw,dict(timing=True,async_music=True,seconds=60,preset='grass'))
+            opt.quick_soak.exterior.check_browser(max_result_bytes=opt.LIMIT)
+            return deepcopy(data)
+
+        with TemporaryDirectory() as tmp,patch.object(opt.lock_soak,'run',side_effect=launch), \
+                patch.object(opt.quick_soak.exterior,'check_browser',return_value=('ok',{})):
+            output=Path(tmp)/'grass.json'
+            argv=['opt','--chrome','chrome','--build','build','--from-wasm','gate','--sha256','sha',
+                  '--preset','grass','--output',str(output)]
+            with patch('sys.argv',argv),patch.dict(opt.os.environ,REOBLIVION_IMAGE='image'),patch('builtins.print'):
+                opt.main()
+            saved=json.loads(output.read_bytes())
+            self.assertEqual(saved['preset'],'grass')
+            self.assertEqual(saved['ini'],data['ini'])
+            self.assertTrue(saved['asyncMusicStart'])
+
     def test_pooled_intervals_keep_slow_frames_and_drop_two_warmups(self):
         result=opt.verify(fixture())
         self.assertEqual(result['all']['intervals'],80)

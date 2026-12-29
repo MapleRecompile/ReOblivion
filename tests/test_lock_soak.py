@@ -59,6 +59,42 @@ def routes():
 
 
 class LockSoak(unittest.TestCase):
+    def test_preset_only_changes_a_standalone_timing_session(self):
+        for options in (dict(preset='water'),dict(preset='combined',inline_query=True),
+                        dict(preset='objects',timing=True,profile_us=733),dict(preset='unknown',timing=True)):
+            with self.subTest(options=options),self.assertRaisesRegex(ValueError,'graphics'):
+                lock.run(None,None,None,None,None,**options)
+        ini=lock.ini_soak
+        def launch(image,chrome,key,build,digest,mode,setup,*,module,seconds):
+            with TemporaryDirectory() as folder:
+                host=Path(folder)
+                prepare(host)
+                files=routes()
+                files[ini.PROFILE]=('text/javascript',(ROOT/ini.PROFILE[1:]).read_bytes)
+                setup(files,host)
+                self.assertIn(json.dumps(settings).encode(),files[ini.PROFILE][1]())
+                self.assertNotIn(b'asyncMusicStart=true',files[SAVE][1]())
+                self.assertEqual(files[lock.WORKER][1]().count(b'mergePasses:true'),1)
+            rows=samples(True)
+            for i,row in enumerate(rows):
+                n=i*41
+                row.update(frame=n,programTotals=dict(draws=n*20,submissions=n*4,uploads=n*3,uploadBytes=n*1000))
+            readings=ini.settings('water')
+            if read:
+                readings['water'].update(reads=1,applied=1,effective=0,events=[dict(effective=0)])
+            return dict(summary={},reload=dict(soak=rows,iniSettings=readings))
+
+        settings=ini.settings('water')
+        with patch.object(lock.plane_soak,'inline_run',side_effect=launch):
+            read=False
+            with self.assertRaisesRegex(ValueError,'incomplete'):
+                lock.run(None,None,None,None,None,timing=True,preset='water')
+            read=True
+            result=lock.run(None,None,None,None,None,timing=True,preset='water')
+            self.assertEqual(result['preset'],'water')
+            self.assertEqual(result['ini']['preset'],'water')
+            self.assertEqual(result['ini']['windows'][1]['draws'],41*20)
+
     def test_four_windows_require_standalone_lock_timing(self):
         for options in ({},dict(timing=True,profile_us=733),dict(timing=True,inline_query=True)):
             with self.subTest(options=options),self.assertRaisesRegex(ValueError,'standalone lock timing'):
