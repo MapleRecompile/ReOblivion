@@ -80,6 +80,14 @@ class CompactSidecar(unittest.TestCase):
             self.assertIn('constantCount:()=>constants',runtime)
             self.assertEqual(env['REOBLIVION_PLAY_BATCH'],'1')
         self.assertFalse(bundle.exists())
+        with player.player_env(self.saved,math=True) as env:
+            key=env['REOBLIVION_PLAY_SIDECAR']
+            bundle=self.build / key.split(':')[0] / 'scalar-scripts.json'
+            runtime=json.loads(bundle.read_bytes())['runtime']
+            self.assertIn('continuousBatch:!!candidate,',runtime)
+            self.assertIn('constantCount:()=>constants',runtime)
+            self.assertIn('mathCount:()=>mathCalls',runtime)
+        self.assertFalse(bundle.exists())
         with patch('tools.perf.constant_batch.DIGEST','invalid'):
             with player.player_env(self.saved, constants=True) as env:
                 self.assertNotIn('REOBLIVION_PLAY_SIDECAR',env)

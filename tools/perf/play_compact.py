@@ -45,18 +45,25 @@ def continuous_runtime(code):
     return code.replace(marker,marker+'continuousBatch:!!candidate,')
 
 
-def private_scripts(session,continuous=False,*,constants=False):
-    if constants:
+def helper_for(*,constants=False,math=False):
+    if math:
+        from tools.perf.math_batch import prepare, DIGEST as expected
+    elif constants:
         from tools.perf.constant_batch import prepare, DIGEST as expected
     else:
         from tools.perf.scalar_sidecar import prepare
         expected=SIDECAR
+    return prepare,expected
+
+
+def private_scripts(session,continuous=False,*,constants=False,math=False):
+    prepare,expected=helper_for(constants=constants,math=math)
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
         binary=prepare(host)
         require(sha256(binary).hexdigest()==expected,'unverified scalar sidecar')
         scripts={name:(host/'web/host'/(name+'.mjs')).read_text() for name in ('runtime','startup','locals')}
-    if continuous or constants:
+    if continuous or constants or math:
         scripts['runtime']=continuous_runtime(scripts['runtime'])
     data=json.dumps(scripts).encode()
     (session/'scalar-scripts.json').write_bytes(data)
@@ -64,7 +71,7 @@ def private_scripts(session,continuous=False,*,constants=False):
 
 
 @contextmanager
-def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,continuous=False,constants=False):
+def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,continuous=False,constants=False,math=False):
     digest=engine_hash(virtual,lookup)
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
@@ -84,9 +91,9 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,continuous=
         env=dict(os.environ,REOBLIVION_PLAY_DISPATCH=str(build.resolve()),
                  REOBLIVION_PREVIOUS_DISPATCH=str(STACK),REOBLIVION_PLAY_BATCH='1')
         env.pop('REOBLIVION_PLAY_SIDECAR',None)
-        if sidecar or continuous or constants:
+        if sidecar or continuous or constants or math:
             try:
-                env['REOBLIVION_PLAY_SIDECAR']=private_scripts(Path(folder),continuous,constants=constants)
+                env['REOBLIVION_PLAY_SIDECAR']=private_scripts(Path(folder),continuous,constants=constants,math=math)
             except (OSError,ValueError,subprocess.CalledProcessError) as error:
                 print(f'Scalar sidecar unavailable, keeping JS batches ({error})',file=sys.stderr,flush=True)
         yield env
@@ -96,6 +103,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build',type=Path,help='reuse the matching standalone output directory')
     add_modes(parser)
+    parser.add_argument('--math',action='store_true',
+                        help='batch eight D3DX math methods too (implies --constants)')
     parser.add_argument('--constants',action='store_true',
                         help='batch validated VS/PS constant writes (implies --continuous)')
     parser.add_argument('--sidecar',action='store_true',help='try the private Wasm scalar loop with JS fallback')
@@ -107,7 +116,7 @@ def main():
     if args.budget:
         cmd.append(args.budget)
     with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,
-                    continuous=args.continuous,constants=args.constants) as env:
+                    continuous=args.continuous,constants=args.constants,math=args.math) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 
