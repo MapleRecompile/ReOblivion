@@ -83,3 +83,14 @@ class ThreadTailPair(unittest.TestCase):
             game['soak'][2]['position'][0] += 28
             with self.assertRaisesRegex(ValueError, 'drift='):
                 pair.verify(data)
+
+    def test_recorded_diagnostic(self):
+        data = json.loads((REPORT/'thread-tail-diagnostic-120s-1920x1080-9f749201b809-local.json').read_bytes())
+        self.assertIs(data['diagnostic'], True)
+        self.assertIs(data['baseline'], False)
+        trial = pair.verify(data)
+        self.assertEqual(trial['trial']['timing']['intervals'], 5319)
+        self.assertEqual((trial['peak']['frame'], trial['peak']['hits']), (4515, 371))
+        for row, count, equal in zip(trial['pairs'].values(), (58649, 63863), (58649, 63806)):
+            self.assertEqual((row['hits'], row['equal'], row['medianHits']), (count, equal, 46))
+        self.assertEqual(data['reload']['music']['underruns'], 0)
