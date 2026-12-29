@@ -37,7 +37,7 @@ function absolute(name) {
 }
 
 export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,archiveInvalidation,
-    reducedGraphics=false,shortDistance=false,backgroundPathing=false}={}) {
+    reducedGraphics=false,shortDistance=false,reducedLighting=false,backgroundPathing=false}={}) {
   const userKey=key(userIni);
   const userDir=userKey.slice(0,userKey.lastIndexOf('\\'));
   const template='Oblivion_default.ini';
@@ -80,9 +80,14 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
   // Keep temporary settings out of the personal bytes used for snapshots
   // and durable writes. A game edit takes precedence for this session.
   const pathing='pathfinding\0bbackgroundpathing';
-  const session=reducedGraphics===true || backgroundPathing===true?new Map():null;
+  const session=reducedGraphics===true || reducedLighting===true || backgroundPathing===true?new Map():null;
   const short=reducedGraphics===true && shortDistance===true;
   const temporaryKeys=new Set(reducedGraphics===true?(short?distanceKeys:reducedKeys):[]);
+  if (reducedLighting===true) {
+    temporaryKeys.add('display\0bdocanopyshadowpass');
+    temporaryKeys.add('display\0bdospecularpass');
+    temporaryKeys.add('water\0busewaterdepth');
+  }
   if (backgroundPathing===true) temporaryKeys.add(pathing);
   const fadeLimit=short?1:3;
   let sessionDelta=0;

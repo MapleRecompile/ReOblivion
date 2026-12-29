@@ -35,6 +35,7 @@ const packs=process.env.REOBLIVION_PACKS===undefined?null:await playPacks(proces
 if (zones) console.error('Using verified '+zones+'-zone build',sha);
 else if (dispatch) console.error('Pinned dispatch trial',sha);
 const config=JSON.stringify({files,assetVersion,serverBudget:budget,modManager:true,packed:packs?.packed,
+  reducedLighting:process.env.REOBLIVION_PLAY_REDUCED_LIGHTING==='1'||undefined,
   backgroundPathing:process.env.REOBLIVION_PLAY_BACKGROUND_PATHING==='1'||undefined,
   reducedGraphics:process.env.REOBLIVION_PLAY_REDUCED_GRAPHICS==='1'||undefined,
   shortDistance:(process.env.REOBLIVION_PLAY_REDUCED_GRAPHICS==='1' &&

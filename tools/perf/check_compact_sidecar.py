@@ -133,9 +133,11 @@ test('compact worker submission order',async t=>{
 
 
 def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,reduced_graphics=False,short_distance=False,
-                   background_pathing=False):
+                   background_pathing=False,reduced_lighting=False):
     profile=json.loads(get('/profile'))
     require(profile['batchPoll'] is True,'batch disabled')
+    require(profile.get('reducedLighting') is True if reduced_lighting else 'reducedLighting' not in profile,
+            'wrong lighting setting')
     require(profile.get('backgroundPathing') is True if background_pathing else 'backgroundPathing' not in profile,
             'wrong background pathing setting')
     require(profile.get('shortDistance') is True if short_distance else 'shortDistance' not in profile,
@@ -155,7 +157,7 @@ def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,
             require(get('/'+path)==(ROOT/path).read_bytes(),'changed music helper '+path)
     worker=get('/web/play-worker.mjs')
     require(worker==(ROOT/'web/play-worker.mjs').read_bytes(),'worker changed')
-    if reduced_graphics or background_pathing:
+    if reduced_graphics or background_pathing or reduced_lighting:
         path='web/vfs/profile.mjs'
         require(get('/'+path)==(ROOT/path).read_bytes(),'changed profile service')
     options='{batch:true,mergePasses:mergePasses===true}'
@@ -198,7 +200,7 @@ def check_scripts(get,host,bundle,lock_cache):
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
           reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False,
           music_resume=False,lean_engine=False,cold_spike=False,zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,reduced_graphics=False,short_distance=False,
-          background_pathing=False,check_stream=False):
+          background_pathing=False,reduced_lighting=False,check_stream=False):
     require(not (short_distance and reduced_graphics),'select a single graphics preset')
     require(not (lock_cache and planes),'select a single player variant')
     inline=inline or planes or lock_cache
@@ -255,6 +257,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         cmd.append('--short-distance')
     if background_pathing:
         cmd.append('--background-pathing')
+    if reduced_lighting:
+        cmd.append('--reduced-lighting')
     if check_stream:
         cmd.extend(['--budget','balanced-audio'])
     if reuse:
@@ -314,7 +318,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                 for path in ('web', 'third_party/RecompCore/web'):
                     shutil.copytree(ROOT / path, host / path)
                 check_graphics(get,host,merge_passes,async_music=async_music,music_resume=music_resume,
-                               reduced_graphics=reduced_graphics,short_distance=short_distance,background_pathing=background_pathing)
+                               reduced_graphics=reduced_graphics,short_distance=short_distance,
+                               background_pathing=background_pathing,reduced_lighting=reduced_lighting)
                 check_scripts(get,host,bundle,lock_cache)
                 engine = session / 'lean' if lean_engine else reuse.resolve() if reuse else session / 'candidate'
                 env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(host), REOBLIVION_SCALAR_BUILD=str(engine))
@@ -367,6 +372,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         result['shortDistance']=True
     if background_pathing:
         result['backgroundPathing']=True
+    if reduced_lighting:
+        result['reducedLighting']=True
     if merge_passes:
         result['mergePasses']=True
     if async_music:
@@ -392,7 +399,8 @@ def main():
                            music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                            zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
                            bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
-                           background_pathing=args.background_pathing,check_stream=args.check_stream)))
+                           background_pathing=args.background_pathing,reduced_lighting=args.reduced_lighting,
+                           check_stream=args.check_stream)))
 
 
 if __name__ == '__main__':

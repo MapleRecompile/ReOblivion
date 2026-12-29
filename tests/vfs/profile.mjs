@@ -488,3 +488,34 @@ test('background pathfinding is independent of graphics and never overwrites the
     assert.deepEqual(snapshot(),writes[0]);
   }
 });
+
+test('reduced lighting changes just three existing personal keys for one session',async()=>{
+  const light=[['Display','bDoCanopyShadowPass'],['Display','bDoSpecularPass'],['Water','bUseWaterDepth']];
+  const text=distanceIni.replace('[Display]','[Display]\nbDoCanopyShadowPass=1\nbDoSpecularPass=1')
+    .replace('[Water]','[Water]\nbUseWaterDepth=1\nbUseWaterShader=1')+'bDisplayLODLand=1\n';
+  for(const reducedLighting of [false,undefined,'1',1]) {
+    const {int}=graphics(text,{reducedLighting,shortDistance:true});
+    for(const k of light) assert.equal(int(k).eax,1);
+  }
+  for(const reducedGraphics of [false,true]) {
+    const writes=[];
+    const {int,read,write,snapshot,existingIni}=graphics(text,{reducedGraphics,reducedLighting:true,
+      gameIni:text,shortDistance:true,saveIni:bytes=>writes.push(bytes)});
+    assert.equal(read(fade),reducedGraphics?'1.0000':'5.5000');
+    assert.equal(int(grass).eax,reducedGraphics?0:1);
+    assert.equal(int(['Water','bUseWaterShader']).eax,1);
+    assert.equal(int(['LOD','bDisplayLODLand']).eax,1);
+    for(const k of light) {
+      assert.equal(int(k).eax,0);
+      assert.equal(int(k,'Oblivion.ini').eax,1);
+      assert.deepEqual(write(k,'2'),{eax:1});
+    }
+    assert.deepEqual(snapshot(),existingIni);
+    await write(other,'1280').ready;
+    assert.deepEqual(write(other,'1280'),{eax:1});
+    assert.deepEqual(writes,[new TextEncoder().encode(text.replace('640','1280'))]);
+    for(const k of light) assert.equal(read(k),'2');
+  }
+  const missing=graphics(distanceIni,{reducedLighting:true});
+  for(const k of light) assert.equal(missing.int(k).eax,27);
+});

@@ -34,7 +34,7 @@ async function launch(config) {
   assert.equal(profile.saves,saves);
   await profile.saveIni(stored);
   assert.deepEqual(writes,[stored]);
-  return {profile,paths:messages.filter(m=>m.backgroundPathing),badges:messages.filter(m=>m.reducedGraphics)};
+  return {profile,lights:messages.filter(m=>m.reducedLighting),paths:messages.filter(m=>m.backgroundPathing),badges:messages.filter(m=>m.reducedGraphics)};
 }
 
 test('Worker startup scopes the graphics selection to the personal profile and badge',async()=>{
@@ -59,6 +59,15 @@ test('Worker only announces background pathing when explicitly enabled',async()=
     const {profile,paths,badges}=await launch({backgroundPathing});
     assert.equal(profile.backgroundPathing,backgroundPathing===true);
     assert.equal(paths.length,Number(backgroundPathing===true));
+    assert.equal(badges.length,0);
+  }
+});
+
+test('lighting is independent of the distance preset and announces only an explicit opt-in',async()=>{
+  for(const reducedLighting of [undefined,0,1,'true',false,true]) {
+    const {profile,lights,badges}=await launch({reducedLighting});
+    assert.equal(profile.reducedLighting,reducedLighting===true);
+    assert.equal(lights.length,Number(reducedLighting===true));
     assert.equal(badges.length,0);
   }
 });

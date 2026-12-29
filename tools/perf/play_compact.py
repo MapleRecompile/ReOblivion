@@ -40,6 +40,8 @@ def add_modes(parser,*,allow_scan=False):
                         help='try Wasm scalar batches even during low-hit windows (implies --sidecar)')
     mode=parser.add_mutually_exclusive_group()
     if allow_scan:
+        parser.add_argument('--reduced-lighting',action='store_true',
+                            help='disable canopy shadows, specular and water depth for this session')
         parser.add_argument('--background-pathing',action='store_true',
                             help='try native background path searches for this session (may affect NPC timing)')
         graphics=parser.add_mutually_exclusive_group()
@@ -230,7 +232,7 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
                continuous=False,constants=False,math=False,states=False,inline=False,planes=False,
                lock_cache=False,merge_passes=False,async_music=False,music_resume=False,lean_engine=False,cold_spike=False,
                zero_stos=False,frontier=False,watch_pair=False,bitmap_wrappers=False,combined=False,reduced_graphics=False,short_distance=False,
-               background_pathing=False):
+               background_pathing=False,reduced_lighting=False):
     require(not (reduced_graphics and short_distance),'select a single graphics preset')
     require(not (planes and lock_cache),'select a single player variant')
     inline=inline or planes or lock_cache
@@ -300,6 +302,9 @@ def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=Fal
         env.pop('REOBLIVION_PLAY_REDUCED_GRAPHICS',None)
         env.pop('REOBLIVION_PLAY_SHORT_DISTANCE',None)
         env.pop('REOBLIVION_PLAY_BACKGROUND_PATHING',None)
+        env.pop('REOBLIVION_PLAY_REDUCED_LIGHTING',None)
+        if reduced_lighting:
+            env['REOBLIVION_PLAY_REDUCED_LIGHTING']='1'
         if background_pathing:
             env['REOBLIVION_PLAY_BACKGROUND_PATHING']='1'
         if reduced_graphics or short_distance:
@@ -351,7 +356,7 @@ def main():
                     music_resume=args.music_resume,lean_engine=args.lean_engine,cold_spike=args.cold_spike,
                     zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
                     bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
-                    background_pathing=args.background_pathing) as env:
+                    background_pathing=args.background_pathing,reduced_lighting=args.reduced_lighting) as env:
         profile='balanced-audio' if args.budget=='balanced-audio' else 'balanced'
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#{profile}-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode

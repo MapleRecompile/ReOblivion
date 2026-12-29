@@ -371,9 +371,10 @@ class CompactPlayer(unittest.TestCase):
         resume='REOBLIVION_PLAY_MUSIC_RESUME'
         reduced='REOBLIVION_PLAY_REDUCED_GRAPHICS'
         short='REOBLIVION_PLAY_SHORT_DISTANCE'
+        light='REOBLIVION_PLAY_REDUCED_LIGHTING'
         paths='REOBLIVION_PLAY_BACKGROUND_PATHING'
         with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
-                patch.dict(player.os.environ,{flag:'1',music:'1',resume:'1',reduced:'0',short:'0',paths:'1'}),patch.object(player,'measured') as measured, \
+                patch.dict(player.os.environ,{flag:'1',music:'1',resume:'1',reduced:'0',short:'0',paths:'1',light:'1'}),patch.object(player,'measured') as measured, \
                 patch.object(player,'verify_visits'),patch.object(player.subprocess,'run') as run, \
                 patch.object(player,'private_scripts',side_effect=['helper',ValueError('bad helper')]) as scripts:
             (Path(tmp)/'build').mkdir()
@@ -383,12 +384,15 @@ class CompactPlayer(unittest.TestCase):
                                           (['--reduced-graphics'],player.COMPACT,None),
                                           (['--short-distance'],player.COMPACT,None),
                                           (['--background-pathing'],player.COMPACT,None),
+                                          (['--reduced-lighting'],player.COMPACT,None),
+                                          (['--reduced-lighting','--short-distance','--background-pathing'],player.COMPACT,None),
                                           (['--merge-passes','--async-music','--music-resume','--lookup','--sidecar'],player.LOOKUP,'helper'),
                                           (['--merge-passes','--async-music','--math'],player.COMPACT,None)]:
                 with self.subTest(options=options),patch('sys.argv',['player','--build',tmp,*options]):
                     player.main()
                     env=run.call_args.kwargs['env']
                     self.assertEqual(env.get(flag),'1' if '--merge-passes' in options else None)
+                    self.assertEqual(env.get(light),'1' if '--reduced-lighting' in options else None)
                     self.assertEqual(env.get(paths),'1' if '--background-pathing' in options else None)
                     self.assertEqual(env.get(short),'1' if '--short-distance' in options else None)
                     self.assertEqual(env.get(reduced),'1' if '--reduced-graphics' in options or '--short-distance' in options else None)

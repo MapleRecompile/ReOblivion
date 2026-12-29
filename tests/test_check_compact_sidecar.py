@@ -9,7 +9,7 @@ from tools.perf import check_compact_sidecar as probe
 
 class CompactGraphics(unittest.TestCase):
     def run_probe(self,enabled,profile,changed=None,*,async_music=False,music_resume=False,reduced_graphics=False,short_distance=False,
-                  background_pathing=False):
+                  background_pathing=False,reduced_lighting=False):
         def get(path):
             if path=='/profile':
                 return json.dumps({'batchPoll':True,**profile}).encode()
@@ -21,7 +21,15 @@ class CompactGraphics(unittest.TestCase):
             (host/'web/gpu').mkdir(parents=True)
             probe.check_graphics(get,host,enabled,async_music=async_music,music_resume=music_resume,
                                  reduced_graphics=reduced_graphics,short_distance=short_distance,
-                                 background_pathing=background_pathing)
+                                 background_pathing=background_pathing,reduced_lighting=reduced_lighting)
+
+    def test_lighting_requires_the_opt_in_from_profile_and_launcher(self):
+        self.run_probe(False, {'reducedLighting':True}, reduced_lighting=True)
+        for wrong in ({}, {'reducedLighting':1}, {'reducedLighting':'true'}):
+            with self.assertRaises(ValueError):
+                self.run_probe(False, wrong, reduced_lighting=True)
+        with self.assertRaises(ValueError):
+            self.run_probe(False, {'reducedLighting':True})
 
     def test_background_pathing_is_independent_and_explicit(self):
         self.run_probe(False, {'backgroundPathing':True}, background_pathing=True)
