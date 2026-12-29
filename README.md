@@ -58,6 +58,8 @@
 .venv/bin/python -m tools.perf.play_compact --lock-cache --merge-passes --async-music --cold-spike --lean-engine --budget balanced
 ```
 
+想提高帧率，可在上面的命令末尾加 [`--reduced-graphics`](docs/reduced-graphics.md)。启动时关闭高草和水面反射，物体淡出倍数高于 3 时降至 3。游戏内对这三项的调整仅本次有效，其他设置仍可保存。移除参数并重启试玩器即可恢复个人配置。同一引擎的 1080p 室外转镜测试中，两轮各 120 秒，原画质平均 **34.72 FPS**，简化画质平均 **41.67 FPS**。两轮都出现了 17 个超过 50 ms 的间隔，尚未达到稳定 60 FPS。
+
 若音乐补页时画面偶尔停顿，可以在上面命令末尾加 [`--music-resume`](docs/scan-worker.md#音乐补页后恢复优先级)。两轮各 9 次补页，数据送出到游戏继续执行的最长间隔从 43.65 ms 降至 0.047 ms。整轮超过 50 ms 的帧数未减少，默认关闭。
 
 还可以试用[视锥裁剪合并](docs/plane-scan.md#完整引擎验证)，已包含 `--inline-math`。在同实例双序对照中每帧约省 0.025 / 0.225 ms。独立 1080p 转镜为 **30.59 FPS**，保留为实验选项。从完整的数学版缓存升级，按试玩器分块实测需补充约 1.37 MB 引擎数据。
