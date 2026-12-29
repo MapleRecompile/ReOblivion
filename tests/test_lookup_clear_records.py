@@ -31,3 +31,22 @@ class LookupClearRecords(unittest.TestCase):
             for r in run['threadCpu']:
                 self.assertEqual((r['iterations'],r['rounds']),(32768,12))
                 self.assertIn(r['fasterPairs'],range(13))
+
+    def test_no_probe_distance_run(self):
+        from tools import accept_exterior as exterior
+        from tools.perf import camera_match,stability
+        ref=json.loads((REPORT/f'resident-distance-120s-1920x1080-{lean.LEAN_COLD[:12]}-local.json').read_bytes())
+        trial=json.loads((REPORT/f'lookup-clear-distance-120s-1920x1080-{lean.LEAN_LOOKUP_CLEAR[:12]}-local.json').read_bytes())
+        self.assertEqual(trial['reload']['wasmSha256'],lean.LEAN_LOOKUP_CLEAR)
+        self.assertEqual(trial['sidecarSha256'],ref['sidecarSha256'])
+        pair=camera_match.compare(ref,trial)
+        self.assertTrue(pair['comparable'],pair['reasons'])
+        self.assertEqual(pair['presets'],['distance','distance'])
+        exterior.check_audio(trial['reload'],restart=True)
+        rows=trial['reload']['soak']
+        exterior.check_batches(rows)
+        exterior.frame_io_summary(rows)
+        self.assertFalse(any('peakParents' in w or 'queueProbe' in w for w in rows))
+        self.assertEqual(stability.analyze(trial)['metrics']['worst10sFps'],[43.8,43.8])
+        slow=max((r for w in rows[1:] for r in w['demand']['rows']),key=lambda r:r[1])
+        self.assertEqual(slow,[4969,273000,0,2200,0,0,65536,0])
