@@ -2,25 +2,41 @@
 // original object-by-object dispatch validation for the rest of the module.
 export const scanEngine='ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d';
 export const leanEngine='6c0132724c772876eb13a3cfe9c3ada4232224fc0a366fca15063110ca7d23bc';
+export const coldEngine='da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9';
+export const coldLeanEngine='76eefdad55d6ab3e71508134bf119d256b29bf9edf17d978f9181d96aa7d1822';
 export const planeEngine='3f73b7b18a8fae92ed0e44f93c4fb5559bbc0a6626249050164ee667733aaaf5';
 const planePrefix='fe65b777d3b1ffdcfe45ceb500eebac6c5385af9f54ec9a14bf6a9473c5a92b4';
-const prefix='0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe';
+const bases=new Map([[leanEngine,scanEngine],[coldLeanEngine,coldEngine]]);
+const prefixes=new Map([
+  [scanEngine,'0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'],
+  [coldEngine,'a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea96']
+]);
+const coldDriver='42fa4aa3adb51b9e5a507a7b02b52cf6ed58cca06baef4ae6ad4c227733cb3d8';
+
+export function isScanEngine(sha) {
+  return prefixes.has(bases.get(sha)??sha);
+}
 
 export function dispatchObjects(trial) {
   const rows=trial.objects;
-  const sha=trial.wasm?.sha256,plane=sha===planeEngine,lean=sha===leanEngine;
-  // Only this exact derivative shares the scan object's provenance.
+  const sha=trial.wasm?.sha256,base=bases.get(sha),full=base??sha;
+  // A stripped build shares only its own full build's object pair.
   const post=trial.postLink;
-  if (lean!==Object.hasOwn(trial,'postLink') || (lean &&
-      (post?.mode!=='lean' || post.base!==scanEngine || Object.keys(post).length!==2)))
+  if ((base!==undefined)!==Object.hasOwn(trial,'postLink') || (base &&
+      (post?.mode!=='lean' || post.base!==base || Object.keys(post).length!==2)))
     throw Error('incompatible dispatch build postLink');
-  if (!plane && !lean && sha!==scanEngine) {
+  if (sha!==planeEngine && !prefixes.has(full)) {
     if (trial.latePrefix) throw Error('incompatible dispatch build');
     return rows;
   }
   const last=rows.at(-1);
-  if (trial.latePrefix!==true || last?.source!=='prefix.cpp' || last.sha256!==(plane?planePrefix:prefix) ||
+  if (trial.latePrefix!==true || last?.source!=='prefix.cpp' || last.sha256!==(prefixes.get(full)??planePrefix) ||
       rows.filter(row=>row.source==='prefix.cpp').length!==1)
     throw Error('unverified reference scan object');
+  if (full===coldEngine) {
+    const drivers=rows.filter(row=>row.source==='driver.cpp');
+    if (drivers.length!==1 || drivers[0].sha256!==coldDriver)
+      throw Error('unverified reference scan driver');
+  }
   return rows.slice(0,-1);
 }

@@ -3,7 +3,7 @@
 import {createHash} from 'node:crypto';
 import {readFile,realpath,stat} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {scanEngine,leanEngine,planeEngine} from './reference_build.mjs';
+import {isScanEngine,planeEngine} from './reference_build.mjs';
 
 const compact='9064ff8f64550b849b0ccad666967a143da20fa37c622b22341dfb9c507728c0';
 
@@ -14,7 +14,7 @@ const lookup='e498f94dc7f19fadcf580524590ca15c69c878b5b924a77c8ea2a52406c13c11';
 const setters='3bf9e7ce585665e3156d59610e007e82ce55ac9bfbc80da93fe90417a2ae89fd';
 
 export async function compactScripts(root,key,sha,batch,lockCache=false) {
-  const scan=sha===scanEngine || sha===leanEngine;
+  const scan=isScanEngine(sha);
   if (typeof lockCache!=='boolean' || (lockCache && !scan))
     throw Error('lock cache requires scan engine');
   if ((!scan && ![compact,virtual,lookup,setters,planeEngine].includes(sha)) || batch!=='1')
