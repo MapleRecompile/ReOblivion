@@ -36,6 +36,12 @@
 .venv/bin/python -m tools.perf.play_compact --inline-math
 ```
 
+要减少 WebGPU 提交次数，可以叠加 [`--merge-passes`](docs/merge-passes.md)。本机原画质 1080p 室外转镜 60 秒平均 **36.30 FPS**，同实例双序对照每帧约省 1 ms。首窗最慢 1% 有回退，默认关闭。此开关不需要更换 Wasm。
+
+```sh
+.venv/bin/python -m tools.perf.play_compact --inline-math --merge-passes --budget balanced
+```
+
 还可以试用[视锥裁剪合并](docs/plane-scan.md#完整引擎验证)，已包含 `--inline-math`。在同实例双序对照中每帧约省 0.025 / 0.225 ms。独立 1080p 转镜为 **30.59 FPS**，保留为实验选项。从完整的数学版缓存升级，按试玩器分块实测需补充约 1.37 MB 引擎数据。
 
 ```sh
