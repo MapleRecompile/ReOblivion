@@ -22,6 +22,24 @@ def union(ranges):
     return total
 
 
+def after_send(spans):
+    """Return one disjoint tail per background task after its last packet."""
+    active=None
+    for frame,kind,offset,wall,_,inside in spans:
+        if kind!='refill':
+            if active and active[1] is not None:
+                yield active
+            active=(frame,None,offset+wall) if kind=='background' else None
+            begin=offset
+        elif inside=='background':
+            require(active and active[0]==frame and begin<=offset<=offset+wall<=active[2],
+                    'misaligned soundtrack callback')
+            active=(frame,offset+wall,active[2])
+            begin=offset+wall
+    if active and active[1] is not None:
+        yield active
+
+
 def correlate(summary,trace):
     marks={f:(pid,tid,t) for f,pid,tid,t,_ in trace['marks'] if f<1000000}
     require(marks and len(set((p,i) for p,i,_ in marks.values()))==1,'expected one game worker')
@@ -35,6 +53,13 @@ def correlate(summary,trace):
     open_spans=[]
     previous=0
     for window in summary['windows']:
+        detail=window.get('yieldDetail')
+        refills={}
+        if detail is not None:
+            detail['afterSendFields']=['frame','offset','wall','gc','wasm','jit','engineUnion']
+            detail['afterSend']=[]
+            for frame,start,end in after_send(detail['spans']):
+                refills.setdefault(frame,[]).append((start,end))
         for row in window['rows']:
             f=row[0]
             a,b=marks[f-1][2],marks[f][2]
@@ -47,6 +72,14 @@ def correlate(summary,trace):
             spans=[(max(a,x),min(b,y),k) for x,y,k in open_spans]
             row.extend(union((x,y) for x,y,k in spans if k==kind) for kind in kinds)
             row.append(union((x,y) for x,y,_ in spans))
+            for start,end in refills.pop(f,[]):
+                require(0<=start<=end<=b-a,'outside Present interval')
+                clipped=[(max(a+start,x),min(a+end,y),k) for x,y,k in spans
+                         if x<a+end and y>a+start]
+                detail['afterSend'].append([f,start,end-start,
+                    *(union((x,y) for x,y,k in clipped if k==kind) for kind in kinds),
+                    union((x,y) for x,y,_ in clipped)])
+        require(not refills,'unmatched post-send interval')
     summary['fields'].extend([*kinds,'engineUnion'])
     summary['eventCounts']={kind:sum(k==kind for a,b,k in events) for kind in kinds}
 
@@ -86,7 +119,7 @@ def attach_locks(window,before,after):
 
 
 def run(image,chrome,key,build,resume=False,inline_pair=False,*,lock_cache=False):
-    require(not lock_cache or not (resume or inline_pair),'lock cache needs fixed player settings')
+    require(not (lock_cache and inline_pair),'lock cache needs fixed player settings')
     player=lock_soak if lock_cache else reference_soak
     prefix='worker-v8-'+secrets.token_hex(16)+'-'
     route='install' if inline_pair or lock_cache else 'standalone'

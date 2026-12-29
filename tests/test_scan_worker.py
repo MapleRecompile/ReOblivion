@@ -19,9 +19,8 @@ class ScanWorker(unittest.TestCase):
 
     def test_fixed_player_cannot_mix_reference_toggles(self):
         from tools.perf.scan_worker import run
-        for option in ('resume','inline_pair'):
-            with self.assertRaisesRegex(ValueError,'fixed player'):
-                run(None,None,None,None,lock_cache=True,**{option:True})
+        with self.assertRaisesRegex(ValueError,'fixed player'):
+            run(None,None,None,None,lock_cache=True,inline_pair=True)
 
     def test_absolute_present_indices_and_checkpoint_deltas(self):
         from tools.perf.scan_worker import attach_locks
@@ -38,3 +37,30 @@ class ScanWorker(unittest.TestCase):
                 attach_locks(dict(rows=rows),before,after)
         with self.assertRaisesRegex(ValueError,'misaligned lock trace'):
             attach_locks(window,before,dict(after,lockHits=212))
+
+    def test_last_packet_to_resume_intersects_only_same_thread_visible_events(self):
+        detail={'spans':[
+            [2,'background',5,35,27,None],
+            [2,'refill',8,1,1,'background'],
+            [2,'refill',11,3,2,'background'],
+            [2,'background',40,7,4,None],
+            [2,'background',50,10,9,None],
+            [2,'refill',58,2,1,'background'],
+            [2,'yield',65,13,11,None],
+            [2,'refill',67,3,2,'yield']]}
+        data={'fields':list('abc'),'windows':[{'rows':[[2,80,80]],'yieldDetail':detail}]}
+        trace={'marks':[[1,7,9,100,43],[2,7,9,180,104]],'spans':[
+            [7,9,107,110,'gc'],[7,9,110,130,'gc'],[7,9,115,125,'gc'],
+            [7,9,119,123,'wasm'],[7,9,128,141,'jit'],[7,9,143,170,'gc']]}
+        correlate(data,trace)
+        self.assertEqual(detail['afterSend'],[[2,14,26,16,4,12,26],[2,60,0,0,0,0,0]])
+        self.assertEqual(data['windows'][0]['rows'][0][3:],[50,4,13,61])
+
+    def test_reject_refill_outside_background(self):
+        from tools.perf.scan_worker import after_send
+        outer=[2,'background',3,10,8,None]
+        refill=[2,'refill',6,5,3,'background']
+        for entries in ([refill],[outer,refill,refill],[outer,[3,*refill[1:]]],
+                        [outer,[2,'refill',12,2,1,'background']]):
+            with self.assertRaisesRegex(ValueError,'misaligned soundtrack'):
+                list(after_send(entries))
