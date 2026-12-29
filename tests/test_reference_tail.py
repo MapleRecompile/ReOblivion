@@ -213,3 +213,17 @@ class ReferenceTail(unittest.TestCase):
         data['lockModes']='on'
         with self.assertRaisesRegex(ValueError,'wrong store'):
             tail.report(data)
+
+    def test_inline_query_keeps_lock_cache_on_in_both_arms(self):
+        data=recorded('lock-query-pair-1920x1080-ec00c32b8cf3')
+        result=tail.report(data)
+        self.assertEqual(result['toggle'],'queries')
+        for name,arms in result['orders'].items():
+            self.assertEqual(arms['A']['workload']['threadHits']['p95'],0)
+            self.assertGreater(arms['B']['workload']['threadHits']['median'],0)
+            for arm in 'AB':
+                self.assertGreater(arms[arm]['workload']['lockHits']['median'],0)
+                self.assertEqual(arms[arm]['p99Ms'],data['summary']['orders'][name][arm]['p99Ms'])
+        data['lockModes']=data['queryModes']
+        with self.assertRaisesRegex(ValueError,'wrong query'):
+            tail.report(data)
