@@ -1,0 +1,90 @@
+--- a/scalar.c
++++ b/scalar.c
+@@ -11,5 +11,9 @@
+ IMPORT(charge) void charge(U,U,U,U);
+ IMPORT(advance) U advance(U,U);
+ IMPORT(constant) U constant(U,U,U,U);
++IMPORT(mathOp) void mathOp(U,U);
++static U GLOBAL firstMath,mathMask;
++EXPOSE(mathSlots) void mathSlots(U start,U mask) { firstMath=start;mathMask=mask; }
++
+ static U GLOBAL vs,ps;
+ EXPOSE(constants) void constants(U vertex,U pixel) { vs=vertex;ps=pixel; }
+@@ -77,6 +81,12 @@
+             U target=load(guest+a);
+             if (target-base>=length || !constant(thread,p,a,target)) return status;
+             pc=target;sp=a+20;
++        } else if (p-firstMath < 32*16 && !(p&15) &&
++                   (mathMask & (1u << ((p-firstMath)>>4)))) {
++            // Only exact, prevalidated import PCs. JS handles all stack
++            // and output validation before the next guest instruction.
++            mathOp(thread,(p-firstMath)>>4);
++            pc=load(regs+32);sp=load(regs+16);
+         } else {
+             // TLS allocation state and lock ownership stay with the original
+             // JS providers. A contention event is consumed once by the caller.
+--- a/web/host/startup.mjs
++++ b/web/host/startup.mjs
+@@ -257,5 +257,37 @@
+     return [slot('IDirect3DDevice9#94.SetVertexShaderConstantF'),
+             slot('IDirect3DDevice9#109.SetPixelShaderConstantF')];
+   }
+-  return { handle, advance, importGaps, completed, ready, constantSlots };
++  function mathSlots(provider) {
++    // Use the effective fixed signature, including PE metadata whose
++    // missing fields default to the provider's stdcall contract.
++    const allowed=new Map([
++      ['D3DXMatrixRotationYawPitchRoll',4],['D3DXMatrixTranspose',2],
++      ['D3DXVec4Transform',3],['D3DXMatrixMultiply',3],['D3DXMatrixInverse',3],
++      ['D3DXVec3TransformNormal',3],['D3DXVec3TransformCoord',3],['D3DXVec3Normalize',2]
++    ]);
++    let start=0,mask=0;
++    const slots=[];
++    for (const {slot,binding:b} of direct) {
++      if (!b?.valid || b.yielding || b.service!==provider || b.scalar ||
++          slot.dll!=='d3dx9_27.dll' || slot.iatRva==null || allowed.get(b.selector)!==b.words) continue;
++      const pc=Number(slot.stubVA);
++      if (!start) start=pc;
++      const index=(pc-start)>>>4;
++      if (index>=32) continue;
++      slots[index]=b;
++      mask|=1<<index;
++    }
++    function commit(thread,index) {
++      const b=slots[index],esp=cpu.getUint32(16,true),cleanup=4*(b.words+1);
++      if (!fits(esp,cleanup)) throw RangeError('guest stack');
++      const next=read(esp);
++      if (next<base || next>=imageEnd) throw RangeError('return PC');
++      const a=read(esp+4),v=read(esp+8);
++      const args=b.words===2?[a,v]:b.words===3?[a,v,read(esp+12)]:[a,v,read(esp+12),read(esp+16)];
++      const eax=provider.call(b.selector,args,thread,{start:esp,end:esp+cleanup});
++      writeResult(b,esp,next,cleanup,eax);
++    }
++    return {start,mask,commit};
++  }
++  return { handle, advance, importGaps, completed, ready, constantSlots, mathSlots };
+ }
+--- a/web/host/runtime.mjs
++++ b/web/host/runtime.mjs
+@@ -138,9 +138,20 @@
+     return 0;
+   }
++  const math=host.mathSlots(builtinMath);
++  let mathCalls=0;
++  function mathBatch(value) {
++    if (typeof value!=='boolean') throw TypeError('math batch mode');
++    if (candidate) candidate.mathSlots(math.start,value?math.mask:0);
++  }
++  function mathOp(thread,index) {
++    math.commit(thread>>>0,index);
++    mathCalls++;
++  }
+   let idleTurns=0;
+   const candidate=scheduling && last && w.stop_address && addresses.every(pc=>pc>0 && boundImport(pc)) &&
+-    new WebAssembly.Instance(sidecar,{env:{memory:w.memory,run:w.run,advance,constant,
++    new WebAssembly.Instance(sidecar,{env:{memory:w.memory,run:w.run,advance,constant,mathOp,
+       charge(n,site,pc,sp){scheduling.chargeBatch(n,site>>>0,pc>>>0,sp>>>0);}
+     }}).exports;
+   if (candidate) {
++    mathBatch(true);
+     const module=new DataView(w.memory.buffer,w.module_table(),12);
