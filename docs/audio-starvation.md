@@ -36,3 +36,25 @@ REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img node --test --test-concu
 ```sh
 .venv/bin/python -m tools.accept_music --image ../retro-gaming-site/game/oblivion.img --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ```
+
+## 可选的异步首包
+
+[临时画质的室外回放](../reports/tes4-1.0.228-cb6aa2fb/ini-combined-1920x1080-ec00c32b8cf3-local.json)中，第 2,272 帧耗时 292.7 ms。线程 1 等待 `IGraphBuilder.RenderFile` 262.5 ms，同帧收到 192 KiB 音乐页。此时音乐播放端没有报告缓冲欠载。回放表明首包读取会阻塞调用者，不能据此把 192 KiB 全部归到同一笔读取。
+
+在本机试玩命令附加 `--async-music` 可试用[异步首包](../web/host/media_graph.mjs)。默认关闭。开关不改变个人 INI，也不预取其他曲目。
+
+- 仅在浏览器 Worker 使用定时器且挂载来源为 `base` 时启用。替换音乐的 Mod 和无定时器环境仍等待首包。路径格式、文件存在性、长度和打开仍同步检查。启用后读取或解析错误可能推迟到下一次媒体控制调用才报告。
+- RenderFile 启动一次最多 64 KiB 的读取后可立即返回。若此时请求 Run，只登记播放意图。先把完整的首批音频帧发给解码器，再启动播放时钟和 80 ms 播放提前量。暂停或停止取消待播放状态，释放后丢弃迟到的读取结果。正常循环重播、6 秒补充阈值及每曲同时最多一次读取不变。
+- [可控延迟测试](../tests/host/media_graph.test.mjs)将首包挂起 30 秒，其间重复调用、更新音量、查询事件，验证收到数据前没有启动播放或重复读取。另测暂停、停止、释放、拒绝与首包损坏。用本地镜像复跑 Chrome 离线读回，三页 196,608 B 解码后共 360,576 个立体声采样帧，逐样本与连续解码相同。
+
+[原画质与 WebGPU 合并的 60 秒实测](../reports/tes4-1.0.228-cb6aa2fb/gpu-merge-music-1920x1080-ec00c32b8cf3-local.json)中，整次加载与运行共打开两次音乐，两次首包均走了异步路径。最长首包读取 18 ms，62 包共解码 7,464,960 采样帧，最小补包提前量 2,679 ms，欠载为零。室外两个窗口内未记录 RenderFile 唤醒等待，未复现之前 262.5 ms 的慢读，也不能确认计时窗口内发生了同样的切歌。此轮为静音实时 Web Audio 验证，没有做扬声器听感检查。
+
+同一轮 1080p 转镜平均 35.94 FPS，P99 分别为 41.2 / 37.1 ms，最差 10 秒 34.5 FPS。2,158 个间隔中有 5 个超过 50 ms，最长 81 ms。与[仅开启合并](merge-passes.md)的 36.30 FPS 相比，没有证据表明此选项提高了持续帧率。其目的在于移除首次读取对游戏执行的同步阻塞。
+
+复测前按照[提交合并实验](merge-passes.md#复测)准备引擎和存档。以下检查使用新输出文件和临时本机端口。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.ini_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/merge-music.json --sha256 ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d --preset control --merge-passes --async-music
+.venv/bin/python -B -m tools.perf.check_compact_sidecar --inline-math --merge-passes --async-music --build build/fps-refscan-late/candidate
+```
