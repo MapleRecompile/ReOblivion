@@ -11,6 +11,7 @@ import tempfile
 from tools.core_loader import PROFILE, ROOT
 from tools.image.inventory import role
 from tools.image.source import open_source
+from tools.pack import sound_delta
 
 PAGE = 65536
 PAGES = 256
@@ -39,6 +40,19 @@ def group(key):
 def encode(data, *, level=1):
     compressed = zstd.compress(data, level=level)
     return (1, compressed) if len(compressed) < len(data) else (0, data)
+
+
+CODECS = ('raw', 'zstd', 'delta1', 'delta2')
+
+
+def encode_sound(data):
+    """Keep the legacy frame unless a reversible predictor beats it."""
+    best = encode(data)
+    for stride in (1, 2):
+        payload = zstd.compress(sound_delta.encode(data, stride), level=1)
+        if len(payload) < len(best[1]):
+            best = (stride + 1, payload)
+    return best
 
 
 def put(root, folder, suffix, data):
@@ -87,7 +101,7 @@ def scan(source, lock):
     return files, unique
 
 
-def write_objects(source, unique, root):
+def write_objects(source, unique, root, *, delta=False):
     records = {}
     codecs = Counter()
     for number, label in enumerate(GROUPS):
@@ -108,8 +122,9 @@ def write_objects(source, unique, root):
             data = source.read_at(name, pos, PAGE)
             if hashlib.sha256(data).digest() != key:
                 raise ValueError(f'Changed input {name} at {pos}')
-            codec, stored = encode(data)
-            codecs['zstd' if codec else 'raw'] += 1
+            transform = delta and label == 'sounds' and name.casefold() == 'data/oblivion - sounds.bsa'
+            codec, stored = encode_sound(data) if transform else encode(data)
+            codecs[CODECS[codec]] += 1
             if len(blob) + len(stored) > OBJECT:
                 flush()
             pending.append((key, len(blob), len(stored), len(data), codec))
@@ -118,11 +133,11 @@ def write_objects(source, unique, root):
     return records, codecs
 
 
-def build(source, lock, root):
+def build(source, lock, root, *, delta=False):
     files, unique = scan(source, lock)
     root.mkdir(parents=True, exist_ok=False)
-    records, codecs = write_objects(source, unique, root)
-    catalog = dict(schema=1, groups=GROUPS, pageBytes=PAGE, indexPages=PAGES, files=[])
+    records, codecs = write_objects(source, unique, root, delta=delta)
+    catalog = dict(schema=2 if delta else 1, groups=GROUPS, pageBytes=PAGE, indexPages=PAGES, files=[])
     for item, pages in files:
         indexes = []
         for i in range(0, len(pages), PAGES):
@@ -139,6 +154,8 @@ def build(source, lock, root):
                    pages=sum(len(p) for _, p in files), uniquePages=len(unique),
                    sourceBytes=sum(item['bytes'] for item, _ in files),
                    zstd=zstd.zstd_version, pageBytes=PAGE, indexPages=PAGES)
+    if delta:
+        summary['schema'] = 2
     for label, pattern in [('index', 'index/*.bin'), ('assets', 'assets/*/*.pack')]:
         sizes = [p.stat().st_size for p in root.glob(pattern)]
         summary[label] = dict(count=len(sizes), bytes=sum(sizes), maxBytes=max(sizes, default=0))
@@ -157,6 +174,8 @@ def checked(path, digest, size):
 def decode(data, codec, raw):
     if codec == 0:
         return data
+    if codec not in (1, 2, 3):
+        raise ValueError('Unknown codec')
     decoder = zstd.ZstdDecompressor()
     try:
         result = decoder.decompress(data, max_length=raw + 1)
@@ -164,7 +183,7 @@ def decode(data, codec, raw):
         raise ValueError('Corrupt Zstd page') from error
     if not decoder.eof or decoder.unused_data or len(result) != raw:
         raise ValueError('Invalid Zstd frame or length')
-    return result
+    return sound_delta.decode(result, codec - 1) if codec > 1 else result
 
 
 class Reader:
@@ -178,7 +197,9 @@ class Reader:
             raise ValueError('Catalog exceeds byte budget')
         catalog = json.loads(checked(path, digest, size))
         files = catalog.pop('files')
-        if catalog != dict(schema=1, groups=list(GROUPS), pageBytes=PAGE, indexPages=PAGES):
+        self.schema = catalog.pop('schema', None)
+        if (type(self.schema) is not int or self.schema not in (1, 2) or
+                catalog != dict(groups=list(GROUPS), pageBytes=PAGE, indexPages=PAGES)):
             raise ValueError('Unsupported catalog')
         self.files = {}
         for item in files:
@@ -202,7 +223,9 @@ class Reader:
             self.cached = digest, size
         key, obj, total, offset, stored, raw, group_id, codec = RECORD.unpack_from(
             self.index, row * RECORD.size)
-        if (group_id >= len(GROUPS) or codec > 1 or not 0 < stored <= raw
+        sound = self.schema == 2 and group_id == GROUPS.index('sounds')
+        if (group_id >= len(GROUPS) or codec > (3 if sound else 1) or not 0 < stored <= raw
+                or (stored >= raw if codec else stored != raw)
                 or raw != min(PAGE, item['bytes'] - number * PAGE)
                 or offset + stored > total or total > OBJECT):
             raise ValueError('Invalid page descriptor')
@@ -256,8 +279,8 @@ def verify(source, lock, root, digest):
         checked(path, path.stem, path.stat().st_size)
 
 
-def run(source, lock, root):
-    report = build(source, lock, root)
+def run(source, lock, root, *, delta=False):
+    report = build(source, lock, root, delta=delta)
     verify(source, lock, root, report['catalog'])
     return report
 
@@ -270,6 +293,8 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--output', type=Path)
     mode.add_argument('--check', action='store_true')
+    parser.add_argument('--sound-delta', action='store_true',
+                        help='emit a schema 2 catalog with independent lossless sound page predictors')
     args = parser.parse_args()
     lock = json.loads((ROOT / 'profiles' / PROFILE / 'inputs.lock.json').read_bytes())
     if lock['profile'] != PROFILE or lock['schema'] != 1:
@@ -279,12 +304,12 @@ def main():
             base = ROOT / 'build'
             base.mkdir(exist_ok=True)
             with tempfile.TemporaryDirectory(dir=base) as tmp:
-                report = run(source, lock, Path(tmp) / 'first')
-                if run(source, lock, Path(tmp) / 'second') != report:
+                report = run(source, lock, Path(tmp) / 'first', delta=args.sound_delta)
+                if run(source, lock, Path(tmp) / 'second', delta=args.sound_delta) != report:
                     raise ValueError('Non-reproducible packs')
                 report['verifiedBuilds'] = 2
         else:
-            report = run(source, lock, args.output)
+            report = run(source, lock, args.output, delta=args.sound_delta)
             report['verifiedBuilds'] = 1
     print(json.dumps(report, sort_keys=True, indent=2))
 

@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {zstdDecompressSync} from 'node:zlib';
+import {playPacks} from '../../tools/play_packs.mjs';
+import {openAssets} from '../../web/r2/assets.mjs';
+import {openPageCache} from '../../web/r2/page_cache.mjs';
+import {storageFixture} from './fixtures/storage.mjs';
+
+const make=String.raw`
+from pathlib import Path
+import json, sys
+from random import Random
+from tools.image.inventory import collect
+from tools.image.source import open_source
+from tools.pack import assets
+
+def samples(length, step):
+    r = Random(34)
+    lanes = [2345, 35250][:step]
+    data = bytearray([221])
+    for i in range((length-1)//2):
+        lanes[i%step] = (lanes[i%step]+r.randrange(-8, 9)) % 65536
+        data.extend(lanes[i%step].to_bytes(2,'little'))
+    if len(data) < length:
+        data.append(133)
+    return data
+
+root=Path(sys.argv[1])
+(root/'Data').mkdir()
+(root/'Oblivion.exe').write_bytes(b'MZ')
+(root/'Data/Oblivion - Sounds.bsa').write_bytes(
+    samples(65536,1)+samples(65536,2)+samples(1983,1))
+with open_source(root,image=False) as source:
+    lock=dict(files=collect(source))
+    report=assets.run(source,lock,root/'out',delta=True)
+    files=[f for f in lock['files'].values() if f['role']=='playerAssets']
+    print(json.dumps(dict(files=files,release=report)))
+`;
+
+async function fixture(t) {
+  const dir=await mkdtemp(join(tmpdir(),'sound-pages-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const {files,release}=JSON.parse(execFileSync('python3',['-B','-c',make,dir],{
+    cwd:new URL('../../',import.meta.url),encoding:'utf8'}));
+  assert.deepEqual(release.codecs,{delta1:2,delta2:1});
+  return {dir:join(dir,'out'),files,release,raw:await readFile(join(dir,files[0].path))};
+}
+
+// Use the real local range endpoint without real-time pacing. This checks
+// the decoder and cache, not the transport's timing.
+async function reader({dir,files,release},extra={}) {
+  const {packed,read}=await playPacks(dir,files,release);
+  const seen=[];
+  const transport={
+    async readManifest(path) {return (await read(path)).bytes;},
+    async readRange(path,start,end) {
+      const result=await read(path,'bytes='+start+'-'+(end-1));
+      assert.equal(result.bytes.length,end-start);
+      seen.push(result.bytes.length);
+      return result.bytes;
+    }
+  };
+  const mount=await openAssets({...packed,base:'/packs',decodeZstd:zstdDecompressSync,
+    session:{transport,manifests:new Map()},...extra});
+  return {mount,seen};
+}
+
+test('Python sound pack decodes out of order across predictors, odd tail and OPFS restart',async t=>{
+  const f=await fixture(t),{path,bytes}=f.files[0];
+  const {storage,files}=storageFixture('reoblivion-pages-v1');
+  for (const warm of [false,true]) {
+    const {mount,seen}=await reader(f,{pageCache:await openPageCache(storage)});
+    for (const [pos,n] of [[bytes-17,17],[65534,10],[0,bytes]]) {
+      const got=await mount.readAt(path,pos,n);
+      assert.deepEqual(got,new Uint8Array(f.raw.subarray(pos,pos+n)));
+      got.fill(0);
+    }
+    await mount.flush();
+    assert.equal(seen.reduce((a,b)=>a+b,0),warm?0:f.release.assets.bytes);
+    assert.equal(mount.stats().disk.restoredPages,warm?3:0);
+    assert.equal(files.size,4);
+  }
+});
+
+test('sound packs reject wrong schema, count, truncated or corrupted decoder output',async t=>{
+  const f=await fixture(t);
+  for (const change of [{schema:1},{codecs:{delta1:1,delta2:2}}])
+    await assert.rejects(reader({...f,release:{...f.release,...change}}),/invalid N0/);
+  for (const decodeZstd of [()=>new Uint8Array(0),()=>new Uint8Array(65536)]) {
+    const {mount}=await reader(f,{decodeZstd});
+    await assert.rejects(mount.readAt(f.files[0].path,0,1),/length mismatch/);
+    assert.equal(mount.stats().cachedBytes,3*82);
+  }
+});
+
+test('locked scene archive streams through Node and the browser decoder', {
+  skip:!process.env.REOBLIVION_DELTA_PACKS
+}, async()=>{
+  const profile='tes4-1.0.228-cb6aa2fb';
+  const load=async name=>JSON.parse(await readFile(new URL('../../'+name,import.meta.url)));
+  const release=await load('reports/'+profile+'/packs-sound.json');
+  const files=Object.values((await load('profiles/'+profile+'/inputs.lock.json')).files)
+    .filter(f=>f.role==='playerAssets');
+  const {mount}=await reader({files,release,dir:process.env.REOBLIVION_DELTA_PACKS});
+  const {path,bytes,sha256}=files.find(f=>f.path==='Data/Oblivion - Sounds.bsa');
+  const digest=createHash('sha256');
+  for (let pos=0;pos<bytes;pos+=1048576)
+    digest.update(await mount.readAt(path,pos,Math.min(bytes-pos,1048576)));
+  assert.equal(digest.digest('hex'),sha256);
+});

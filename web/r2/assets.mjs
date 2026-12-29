@@ -12,13 +12,31 @@ async function check(bytes, size, hash, kind) {
   return bytes;
 }
 
-function descriptor(index, row, expected) {
+// Catalog 2 keeps each 64 KiB page independently decodable. Start at
+// byte 1, preserving byte 0 and any unpaired tail. The original digest
+// covers the reconstructed bytes, including headers and non-audio data.
+function undoDelta(planes, stride) {
+  const raw = new Uint8Array(planes.length);
+  const words = (planes.length - 1) >>> 1;
+  raw[0] = planes[0];
+  if (!(planes.length & 1)) raw[raw.length - 1] = planes[raw.length - 1];
+  for (let i = 1; i <= words; i++) {
+    const pos = 2*i - 1, prior = pos - 2*stride;
+    let value = planes[i] | (planes[words + i] << 8);
+    if (prior >= 1) value += raw[prior] | (raw[prior + 1] << 8);
+    raw[pos] = value;
+    raw[pos + 1] = value >>> 8;
+  }
+  return raw;
+}
+
+function descriptor(index, row, expected, schema) {
   const bytes = index.subarray(row * ROW, (row + 1) * ROW);
   const view = new DataView(bytes.buffer, bytes.byteOffset, ROW);
   const [total, offset, stored, raw] = [64,68,72,76].map(i => view.getUint32(i, true));
   const group = GROUPS[bytes[80]], codec = bytes[81];
-  if (!group || codec > 1 || raw !== expected || !stored || stored > raw ||
-      (!codec && stored !== raw) || offset + stored > total || total > 16 * 1024 * 1024)
+  if (!group || codec > (schema === 2 && group === 'sounds' ? 3 : 1) || raw !== expected || !stored || stored > raw ||
+      (codec ? stored >= raw : stored !== raw) || offset + stored > total || total > 16 * 1024 * 1024)
     throw new Error('invalid page descriptor');
   const hash = hex(bytes.subarray(0,32));
   return { key: hash + ':' + raw, hash, total, offset, stored, raw, codec,
@@ -91,7 +109,7 @@ export async function openAssets({
   manifests.set(url, catalogBytes);
   const bytes = await check(await transport.readManifest(url), catalogBytes, catalog, 'catalog');
   const meta = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
-  if (meta.schema !== 1 || meta.pageBytes !== PAGE || meta.indexPages !== PAGES ||
+  if (![1, 2].includes(meta.schema) || meta.pageBytes !== PAGE || meta.indexPages !== PAGES ||
       JSON.stringify(meta.groups) !== JSON.stringify(GROUPS) || !Array.isArray(meta.files))
     throw new Error('unsupported catalog');
   const files = new Map();
@@ -142,6 +160,11 @@ export async function openAssets({
     if (page.codec) {
       if (!decodeZstd) throw new Error('Zstd decoder required');
       data = await decodeZstd(data, {maxOutputLength:page.raw});
+      if (page.codec > 1) {
+        if (!(data instanceof Uint8Array) || data.length !== page.raw)
+          throw new Error('sound delta length mismatch');
+        data = undoDelta(data, page.codec - 1);
+      }
     }
     await check(data, page.raw, page.hash, 'page');
     // Own exactly one page, without retaining a merged range or decoder slab.
@@ -223,7 +246,7 @@ export async function openAssets({
         const index = await indexFor(file, shard, options);
         const pages = [];
         for (let n = Math.floor(start / PAGE); n * PAGE < end && n < (shard + 1) * PAGES; n++)
-          pages.push(descriptor(index, n % PAGES, Math.min(PAGE, file.bytes - n * PAGE)));
+          pages.push(descriptor(index, n % PAGES, Math.min(PAGE, file.bytes - n * PAGE), meta.schema));
         for (const page of await resolvePages(pages, options)) {
           const skip = start % PAGE;
           const part = page.subarray(skip, skip + end - start);

@@ -121,3 +121,34 @@ balanced 档假设索引已驻留、往返 80 ms，提前 3 秒开始预取。�
 | 声音和网格 | 1,285,327 | 0 | 54,147 | 2,161,611 |
 
 声音和网格在这次对照中提前命中 1,285,327 字节，仅缩短 613 ms。没有减少整段必需字节。尚未通过实际 R2 请求测量合并读取、缓存或并发播放的影响。
+
+## 可选的逐页音效差分
+
+`--sound-delta` 输出版本 2 目录。目录、索引分片和记录长度沿用版本 1。旧版读取器应拒绝未知目录版本。原有打包命令默认仍输出版本 1。两种版本均先按原始字节校验输入和去重，索引内的页摘要仍对应原始内容。
+
+[打包器](../tools/pack/assets.py)只在 `sounds` 组的 `Data/Oblivion - Sounds.bsa` 候选页尝试四种编码并选最短，长度相同时优先选编号小的。其他文件，包括 MP3、语音和跨组共享页，继续使用 0 和 1。
+
+| 编号 | 处理 |
+|---|---|
+| 0 | 原始字节 |
+| 1 | Zstd 级别 1 |
+| 2 | 步长 1 的差分，分开存储低位和高位字节，再以 Zstd 级别 1 压缩 |
+| 3 | 同上，步长 2 |
+
+[逐页变换](../tools/pack/sound_delta.py)保留页首字节，从页内偏移 1 开始按小端无符号 16 位字处理，尾部落单的字节保持原样。首个步长以内的字直接存储，之后减去本页内相距一个步长的原始字，按 65536 取模。依次写出全部低位字节、全部高位字节。每页单独从零开始。选用奇数偏移依据是这次户外跟踪涉及的 39 个 WAV 起始地址全部为奇数，算法仍可无损处理非采样数据、文件头和填充。
+
+[浏览器](../web/r2/assets.mjs)先限长解压，再按相同顺序恢复每个字，校验页长和原始 SHA-256 后才返回。OPFS 用原始摘要、原始长度、传输长度及编码编号区分缓存。无需读取前一页或解析 WAV。目录、分片与 Range 的信任边界见[试玩器说明](play-packs.md)。
+
+### 实测与复现
+
+[全量构建](../reports/tes4-1.0.228-cb6aa2fb/packs-sound.json)共 65 个文件、71,091 个逻辑页，去重后有 70,966 页。4,967 页使用新编码。资源对象由 [4,467,499,707 B](../reports/tes4-1.0.228-cb6aa2fb/packs.json) 减至 4,409,404,894 B，节省 58,094,813 B。该数值对应完整发布集，并非每次启动的下载量。使用 Python 3.14 和 Zstd 1.5.7，构建一次后逐文件重读，与镜像逐字节对比。Node 另用实际试玩器的 Range 处理和浏览器解码模块读完整个 Sounds 归档，核对原始文件摘要。
+
+[同一批户外读取](../tools/perf/sound_codec.py)共触及 201 个不同的整页，原始 13,172,736 B，版本 1 为 10,039,380 B，版本 2 为 7,987,825 B，较版本 1 少 20.44%。其中只有 195 页在转镜期间实际到达，初始命中的六个页号无法确定。按本轮无淘汰且同帧到达推算，版本 2 的 195 页载荷范围为 7,718,971 至 7,831,139 B，不含索引与网络协议。最长帧对应版本 2 的 598,657 B 仍会受到短期预算限制。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.pack.assets --image "$REOBLIVION_IMAGE" --sound-delta --output build/packs-sound
+.venv/bin/python -B -m tools.perf.sound_codec
+.venv/bin/python -B -m unittest tests.test_pack tests.test_sound_delta tests.test_sound_codec
+REOBLIVION_DELTA_PACKS=build/packs-sound node --test tests/r2/sound_delta.mjs tests/host/play_packs.test.mjs
+```
