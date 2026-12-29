@@ -34,3 +34,17 @@ class MusicCycles(unittest.TestCase):
             self.assertEqual((buffered['groups'], buffered['repeated']), (groups, repeated))
             self.assertEqual(buffered['wallUs']['total'], total)
             self.assertLess(buffered['firstUs']['total'], total)
+
+    def test_aligned_combination_receipts_and_cpu(self):
+        data = json.loads((REPORT/'pump-clock-combined-transform-timer-aligned-io3-120s-1920x1080-16ad377fe41f-local.json').read_bytes())
+        result = cycles.evidence(data, 'combined-transform')
+        self.assertEqual(result['policy'], 'timer')
+        self.assertEqual(result['buffered']['wallUs']['total'], 723243)
+        self.assertEqual(result['tail']['parks'], 0)
+        samples = data['reload']['soak']
+        for before, after in zip(samples, samples[1:]):
+            self.assertEqual(after['pageIO']['received']-before['pageIO']['received'],
+                             after['demand']['received'])
+        cpu = cycles.pump_clock.evidence(data, 'combined-transform')['cpu']
+        self.assertEqual(cpu['ordinary']['cpuOver60'], 5383)
+        self.assertEqual(cpu['longest']['cpu'], 162935)
