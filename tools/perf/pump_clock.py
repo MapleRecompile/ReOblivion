@@ -164,8 +164,13 @@ def summarize(samples, clock, direct, engine=None):
     frames, parks = clock['frames'], clock['parks']
     require(clock['fields'] == ['wallUs', 'cpuUs'] and len(frames) == samples[-1]['frame']
             and len(parks) == sum(len(w['musicWakes']) for w in samples[1:]), 'wrong clock dimensions')
-    require(all(len(p) == 2 and all(type(n) is int and n >= 0 for n in p)
-                and p[1] <= p[0]+1000 for p in frames+parks), 'invalid thread clock')
+    for category, pairs in (('frames', frames), ('parks', parks)):
+        require(all(len(p) == 2 and all(type(n) is int and n >= 0 for n in p)
+                    for p in pairs), 'invalid thread clock')
+        invalid = [(i, cpu-wall) for i, (wall, cpu) in enumerate(pairs, 1) if cpu > wall+1000]
+        if invalid:
+            raise ValueError(f'invalid thread clock in {len(invalid)} {category}, '
+                             f'first (one-based, excess us) {invalid[:10]}')
     if engine is not None:
         validate_engine(engine, clock)
     rows, ordinary, music = [], [], []
@@ -264,7 +269,8 @@ def busiest(data):
                 wallUs=wall, cpuUs=cpu, engineUs=data['engineSpans']['frames'][i][-1])
 
 
-def evidence(data, engine='cold'):
+def wall_evidence(data, engine='cold'):
+    """Check JS observations independently. Never impute or clip invalid trace intervals."""
     check = outdoor_io.evidence(data, engine)
     samples = data['reload']['soak']
     require(music_wake.summarize(samples) == data['musicWake'], 'mismatched music events')
@@ -276,8 +282,13 @@ def evidence(data, engine='cold'):
     require(type(continuation) is bool and (not continuation or direct) and
             all(w.get('musicContinuation', False) is continuation for w in samples[1:]),
             'mixed music continuation policy')
-    return dict(timing=check['timing'], policy='yield' if continuation else 'direct' if direct else 'timer',
-                cpu=summarize(samples, data['pumpClock'], direct, data['engineSpans']),
+    return dict(timing=check['timing'], policy='yield' if continuation else 'direct' if direct else 'timer')
+
+
+def evidence(data, engine='cold'):
+    result = wall_evidence(data, engine)
+    return dict(**result, cpu=summarize(data['reload']['soak'], data['pumpClock'],
+                                        'directWake' in data, data['engineSpans']),
                 first=eligible(data), busiest=busiest(data))
 
 

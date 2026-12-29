@@ -163,3 +163,17 @@ class PumpClock(unittest.TestCase):
         self.assertEqual(direct['reload']['assets']['pace']['disk']['queued'], 0)
         with self.assertRaisesRegex(ValueError, 'trial order'):
             pump.compare(direct, timer)
+
+    def test_reject_yield_pilot_even_with_valid_browser_metrics(self):
+        import json
+        from tools.analyze.pe import REPORT
+        pilot = json.loads((REPORT/'pump-clock-combined-transform-yield-pilot-io3-120s-1920x1080-16ad377fe41f-local.json').read_bytes())
+        with self.assertRaisesRegex(ValueError, r'invalid thread clock in 9 frames, .*4986, 1430'):
+            pump.evidence(pilot, 'combined-transform')
+        wall = pump.wall_evidence(pilot, 'combined-transform')
+        self.assertEqual(wall['policy'], 'yield')
+        self.assertEqual(set(wall), {'timing', 'policy'})
+        self.assertEqual(pilot['directWake']['totalUs'], 4300)
+        self.assertEqual(pilot['musicResume']['totalUs'], 1551300)
+        self.assertEqual(pilot['directWake']['over20ms'], 0)
+        self.assertEqual(pilot['musicResume']['over20ms'], 12)
