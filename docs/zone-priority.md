@@ -49,3 +49,22 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.locked_pair --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/draw-trial.json --sha256 ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d --mode draw
 .venv/bin/python -B -m tools.perf.reference_tail build/draw-trial.json
 ```
+
+## 链接顺序对升级流量的影响
+
+为比较同一组新函数的放置方式，保留原 u16 索引和双序开关。初版把新函数放在驱动翻译单元，后面的 Wasm 函数索引会随之改变。加 `--late-zones` 把 59 个副本放到游戏分片及 libc 之后的末尾目标文件。由原翻译单元提供已有的外部调用目标和唯一的客体内存数组。复制必要的内联函数、指令助手和查表模板。构建完成后重新核对比较、预算、停点、陷阱及内存。两个版本通过相同的 88 个边界及 100,360 项执行对照。延后版摘要 `8761c330a813`，新增区函数体共 296,143 B。
+
+[本地分块加载报告](../reports/tes4-1.0.228-cb6aa2fb/zone-priority-engine-reuse-local.json)使用相同扫描引擎 `ec00c32b8cf3` 作为已缓存版本。两个候选和已缓存版均沿用栈合并版 `d8300c31d256` 的分块边界。使用本地存储测试夹具、平衡档调度、Zstd 校验、编译和实例化。所有流量均包含目录元数据，单位为字节，仅计算主 Wasm 包。未连接 R2。
+
+| 新函数位置 | 原始 Wasm | 冷启动 | 升级可复用块 | 升级下载 | 升级请求 | 完全命中后下载 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 驱动 | 128,566,080 | 17,659,454 | 6 / 124 | 14,962,252 | 171 | 19,762 |
+| 末尾目标文件 | 128,571,167 | 17,677,426 | 116 / 126 | 1,444,381 | 18 | 20,056 |
+
+延后版冷启动增加 17,972 B，升级少下载 13,517,871 B（90.35%）。两版升级的最大单段均为 131,072 B。延后版升级 100 ms 内最大发起量 325,714 B，1 秒内最大 1,443,869 B。未沿用旧边界的固定切分均复用 0 块。这项收益依赖已有缓存、相同分块策略及对应版本。未来增加辅助代码时优先验证末尾链接，同时比较冷启动字节数、升级字节数与每帧用时。
+
+```sh
+.venv/bin/python -B -m tools.perf.zone_priority --output build/fps-priority-late/candidate --late-zones
+.venv/bin/python -B -m tools.perf.arena_entries | node tools/perf/driver_entries.mjs --route build/fps-refscan-late/candidate build/fps-priority-late/candidate
+node tools/perf/engine_reuse.mjs build/fps-refscan-late/candidate build/fps-priority-late/candidate --stream --anchor build/fps-stack-single/candidate
+```
