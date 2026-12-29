@@ -156,6 +156,13 @@ for(const pc of [head,tail]){
                     'aliasSelf','aliasInput',...front?['aliasDeep','aliasKey','changed','mixedKey','target2']:[]]){
     for(let n=0;n<=budget;n++){
       const status=compare({pc,bad},n,null,true);
+      if(full&&bad==='vtable'&&n===1){
+        // The pinned full engine stores both arguments but publishes ESP
+        // only after the vtable load. Check this independently at both heads.
+        assert.match(status,/out of bounds/);
+        assert.equal(alt.r[4],base+0x3000);
+        assert.deepEqual(alt.stack().slice(0,3),[0,1,0xc7c7c7c7]);
+      }
       if(n===budget&&['vtable','object','stack'].includes(bad)) assert.match(status,/out of bounds/);
     }
   }

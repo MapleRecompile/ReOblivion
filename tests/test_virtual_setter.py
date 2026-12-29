@@ -47,3 +47,23 @@ class VirtualSetter(unittest.TestCase):
         for marker in ['run_prefix','lookup_select','setter_batch<']:
             with self.assertRaises(ValueError):
                 virtual_setter.transform(fixture()+marker,self.inc,False)
+
+    def test_commit_stack_only_after_indirect_slot_load(self):
+        for pc in (0x6d64f0,0x6d6552):
+            body=virtual_setter.HEADER+f'{pc:08x}(X86 *c) '+"""{
+    c->r[4]=addr;
+    c->r[4] -= 4; wr32(c->r[4],0);
+    c->r[4] -= 4; wr32(c->r[4],c->r[6]);
+    uint32_t t_ = rd32((c->r[0] + 0xe0u));
+    c->r[4] -= 4; wr32(c->r[4],ret);
+}
+"""
+            result=virtual_setter.stage_stack(body,pc)
+            first,last=result.split('uint32_t t_ = rd32((c->r[0] + 0xe0u));')
+            self.assertEqual(first.count('c->r[4]'),1)
+            self.assertIn('uint32_t setter_sp=c->r[4];',first)
+            self.assertEqual(first.count('wr32(setter_sp,'),2)
+            self.assertIn('c->r[4] = setter_sp-4; wr32(c->r[4],ret);',last)
+            for old in ('0xe0u','c->r[4]=addr;','c->r[4] -= 4;'):
+                with self.assertRaises(ValueError):
+                    virtual_setter.stage_stack(body.replace(old,''),pc)

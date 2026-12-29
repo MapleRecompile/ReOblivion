@@ -10,6 +10,7 @@ from tools.perf.setter_batch import insert
 from tools.perf.stack_trial import build_trial
 from tools.perf.virtual_lookup import rewrite as lookup
 from tools.perf.zone_calls import ZONE
+from tools.perf.zone_dot import HEADER
 
 CONTROL='''
 // Keep the default mode in zero-initialized storage. A nonzero data segment
@@ -21,6 +22,25 @@ extern "C" unsigned setter_count(unsigned i){return i<2 ? setter_hits[i] : 0;}
 '''
 FALLBACKS=((0x6d64f0,0x6e0080),(0x6d6501,0x6dff70),(0x6d6516,0x6dff70),
            (0x6d652b,0x6dff70),(0x6d6552,0x6e0080))
+
+
+def stage_stack(driver,pc):
+    # The pinned stack kernel writes the two argument words first, reads
+    # [EAX+0xe0], then publishes ESP once before storing the return address.
+    # An invalid vtable must trap with the incoming ESP still visible.
+    marker=HEADER+f'{pc:08x}('
+    require(driver.count(marker)==1,'missing setter fallback helper')
+    start=driver.index('{\n',driver.index(marker))+2
+    end=driver.index('\n}',start)
+    code=driver[start:end]
+    load='uint32_t t_ = rd32((c->r[0] + 0xe0u));'
+    require(code.count(load)==1 and 'setter_sp' not in code,'unexpected setter slot')
+    push,call=code.split(load)
+    require(push.count('c->r[4]=addr;')==1 and push.count('c->r[4] -= 4;')==2
+            and call.count('c->r[4] -= 4;')==1,'unexpected setter pushes')
+    push='    uint32_t setter_sp=c->r[4];\n'+push.replace('c->r[4]','setter_sp')
+    call=call.replace('c->r[4] -= 4;','c->r[4] = setter_sp-4;')
+    return driver[:start]+push+load+call+driver[end:]
 
 
 def transform(driver,inc,control):
@@ -51,7 +71,11 @@ def rewrite(source,paired,*,control=False):
     m=snapshot(source)
     inc=Path(__file__).with_name('setter_batch.inc')
     driver=source/'driver.cpp'
-    driver.write_text(transform(driver.read_text(),inc.read_text(),control))
+    code=transform(driver.read_text(),inc.read_text(),control)
+    if not control:
+        for pc in (0x6d64f0,0x6d6552):
+            code=stage_stack(code,pc)
+    driver.write_text(code)
     m['files']['driver.cpp']=sha(driver)
     for tool in (inc,inc.with_suffix('.py'),Path(__file__)):
         m['generator']['tools/perf/'+tool.name]=sha(tool)
