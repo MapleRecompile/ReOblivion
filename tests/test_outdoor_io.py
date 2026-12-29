@@ -147,6 +147,7 @@ class OutdoorIO(unittest.TestCase):
         data = json.loads((REPORT/'outdoor-compose-timer-io3-120s-1920x1080-6fcf1f2d509b-local.json').read_bytes())
         run = outdoor_io.evidence(data, 'compose')
         self.assertEqual(run['budget']['intervals'], 4779)
+        self.assertAlmostEqual(run['excess']['withoutPages']['residualAtMost50Ms'], 31997.027, places=3)
         self.assertEqual(run['timing']['metrics']['worst10sFps'], [34.2, 34.2])
         self.assertTrue(all(v == 'fail' for v in run['timing']['status'].values()))
         self.assertEqual(run['io']['peaks']['requestPeak1s'], 2 << 20)
