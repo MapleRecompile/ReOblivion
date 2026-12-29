@@ -339,7 +339,7 @@ def main():
                         help='batch validated VS/PS constant writes (implies --continuous)')
     parser.add_argument('--sidecar',action='store_true',help='try the private Wasm scalar loop with JS fallback')
     parser.add_argument('--port',type=int,default=8937)
-    parser.add_argument('--budget',choices=['economy','balanced','fast'],help='optional server-wide bandwidth budget')
+    parser.add_argument('--budget',choices=['economy','balanced','balanced-audio','fast'],help='optional server-wide bandwidth budget')
     args=parser.parse_args()
     require(0<args.port<65536,'invalid loopback port')
     cmd=['node','tools/play.mjs',str(args.port)]
@@ -352,7 +352,8 @@ def main():
                     zero_stos=args.zero_stos,frontier=args.frontier,watch_pair=args.watch_pair,
                     bitmap_wrappers=args.bitmap_wrappers,combined=args.combined,reduced_graphics=args.reduced_graphics,short_distance=args.short_distance,
                     background_pathing=args.background_pathing) as env:
-        print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
+        profile='balanced-audio' if args.budget=='balanced-audio' else 'balanced'
+        print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#{profile}-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode
 
 

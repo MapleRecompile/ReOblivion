@@ -31,6 +31,36 @@ function setup(t,options={}) {
   return {stream,events,errors,tick};
 }
 
+for (const [profile,times] of [
+  ['balanced',[0,32,64,96,128,160,192]],
+  ['balanced-audio',[0,0,0,0,101,101,101]]
+]) test(profile+' server dispatch of seven requested sound pages after idle',async t=>{
+  const {stream,events,tick}=setup(t,{profile});
+  await tick(1000);
+  const data=Buffer.alloc(page);
+  const transfers=times.map(()=>stream.asset(sink(),data,{priority:'blocking'}));
+  for (let i=0;i<200;i++) await tick(1);
+  assert.deepEqual(events.map(e=>e.at-1000),times);
+  assert.ok((await Promise.all(transfers)).every(Boolean));
+  assert.equal(stream.stats().assetBytes,7*page);
+});
+
+test('balanced-audio shares idle credit and the rolling byte limit across all clients',async t=>{
+  const {stream,events,tick}=setup(t,{profile:'balanced-audio'});
+  await tick(1000);
+  const data=Buffer.alloc(page);
+  const transfers=[stream.engine(sink(),data)];
+  for (let i=0;i<4;i++) transfers.push(stream.asset(sink(),data,{priority:'blocking'}));
+  await tick(100);
+  assert.deepEqual(events.map(e=>e.at),[1000,1000,1000,1000]);
+  await tick(1);
+  assert.deepEqual(await Promise.all(transfers),[true,true,true,true,true]);
+  assert.equal(events[4].at,1101);
+  assert.equal(stream.stats().assetBytes,4*page);
+  assert.equal(stream.stats().wasmBytes,page);
+  assert.equal(stream.stats().rate,2*1024*1024);
+});
+
 test('aligned writes use the pinned descriptor, handle partial reads and never catch up after a long pause',async t=>{
   const {stream,events,tick,errors}=setup(t);
   const parts=[],res=new Writable({write(data,enc,done){parts.push(data);done();}});

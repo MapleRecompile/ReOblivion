@@ -6,6 +6,19 @@
 
 [Chrome 159 本地 Mod 验收](../reports/tes4-1.0.228-cb6aa2fb/mod-manager-balanced-audio-io3-local.json)使用模拟 Mod 目录和独立存档，验证档位传递、插件顺序、存档恢复和游戏首帧。Node Worker 测试另用测试模块验证压缩引擎和原版页共用一个调度器。
 
+## 本地服务器共同限速
+
+按[本机交互试玩](../README.md#本机交互试玩)准备镜像与构建后，可给 `tools.perf.play_compact` 加 `--budget balanced-audio`，打开启动器打印的 `#balanced-audio-engine-io3` 地址。直接启动可用 `node tools/play.mjs 8937 balanced-audio` 和[同一地址](http://127.0.0.1:8937/#balanced-audio-engine-io3)。浏览器和服务器各自记账，服务器的额度由所有客户端共用。仅切换浏览器地址时，使用 `--budget balanced` 的服务器仍将满页发送隔开至少 31.25 ms。两端都切回 `balanced` 可恢复原时序。
+
+[服务器模拟时钟测试](../tests/host/play_wasm_stream.test.mjs)让空闲一秒的服务器同时收到七个已请求的 64 KiB 音效页。按 1 ms 步长，普通档的第 3、4、7 页分别在 64、96、192 ms 开始发送，音频档为 0、0、101 ms。两档均发送 448 KiB。该测试只量服务器排队，不包含浏览器窗口、串行读取、传输或解码。
+
+[室外寻路跟踪](path-burst.md)中关闭后台寻路时，第 1863、3096、4163 帧分别收到 3、4、7 页音效，显式等待分别为 80.8、74.6、79.9 ms。记录没有逐请求的入队和发送时刻，不能把这些等待归因于限速。开启后台寻路时首帧收到 8 页音效，126.801 ms 中仅等待 8.7 ms。用以下命令复核，两次记录扣除全部等待与主动让出后仍分别为 20.81 和 19.42 ms/帧。调整限速只能缓解部分长帧。
+
+```sh
+node --test tests/host/play_wasm_stream.test.mjs tests/r2/audio_window.mjs
+.venv/bin/python -B -m tools.perf.frame_budget reports/tes4-1.0.228-cb6aa2fb/path-trace-*-distance-120s-1920x1080-76eefdad55d6-local.json
+```
+
 ## 限速规则
 
 `balanced-audio` 沿用 2 MiB/s 平衡档，起始 64 KiB，最多积累 256 KiB。普通读取和预取仍按上一条请求长度间隔放行。优先级为 blocking 且至多 64 KiB 的需求可使用积累的额度，包括音效、语音、音乐，也包括满足条件的引擎元数据。仍须满足可用令牌、并发和在途字节限制。降速期间恢复原间隔。每次请求前检查过去 100 ms 和 1 秒的发起量，上限分别为 256 KiB 和 2 MiB。为了让历史表大小固定，按 4 KiB 向上取整计入两个窗口，普通令牌扣实际字节。窗口边缘留 1 微秒避免浮点舍入。重试重新计费，取消不返还额度。接收时间受网络和浏览器任务调度影响，响应可能集中到达。

@@ -11,8 +11,8 @@ import {imageProfile} from './profile_source.mjs';
 // Optional process-wide budget, shared by the verified Wasm and every
 // resource page across all local clients. No change to the default URL.
 const budget=process.argv[3];
-if (budget!==undefined && !['economy','balanced','fast'].includes(budget))
-  throw Error('usage: node tools/play.mjs [port] [economy|balanced|fast]');
+if (budget!==undefined && !['economy','balanced','balanced-audio','fast'].includes(budget))
+  throw Error('usage: node tools/play.mjs [port] [economy|balanced|balanced-audio|fast]');
 const streamer=budget?(await import('./play_wasm_stream.mjs')).createPlayStream({
   profile:budget,onError:({kind,error})=>console.error('player stream',kind,error.message)
 }):null;
