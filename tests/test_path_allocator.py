@@ -73,3 +73,22 @@ class AllocatorSources(unittest.TestCase):
         data['allocator']['peaks']['near102s']['entries'] += 1
         with self.assertRaisesRegex(ValueError, 'changed allocator evidence'):
             trial.evidence(data)
+
+    def test_real_allocator_peak(self):
+        from collections import Counter
+        data = json.loads((REPORT/'path-allocator-io3-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        result = trial.evidence(data)
+        peak = result['peaks']['mostAllocator']
+        self.assertEqual(result['detailedFrames'], 22)
+        self.assertEqual((peak['frame'], peak['entries']), (4362, 15964))
+        self.assertEqual(peak, result['peaks']['near102s'])
+        self.assertFalse(any(peak['omitted'].values()))
+        sizes, sources = Counter(), Counter()
+        for item in peak['ranked']:
+            n = item['cached']+item['js']
+            sizes[item['size']] += n
+            sources[item['source']] += n
+        self.assertEqual([sizes[i] for i in [8, 12, 16, 20]], [8276, 3264, 2001, 1260])
+        self.assertEqual((sources['temporaryList'], sources['dropTemporaryList']), (1313, 1313))
+        self.assertEqual(sources['otherWrapper'], 10190)
+        self.assertEqual(sum(sizes.values()), peak['entries'])
