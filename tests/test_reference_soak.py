@@ -1,0 +1,49 @@
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+
+from tools.analyze.pe import ROOT
+from tools.perf import reference_soak as trial
+from tools.perf.scalar_soak import SOAK,SAVE
+from tests.test_tier_soak import samples
+
+
+class ReferenceSoak(unittest.TestCase):
+    def test_only_enabled_windows_including_tail(self):
+        windows=samples()
+        total=0
+        for row in windows:
+            if 'paired' in row:
+                parts=row['paired']
+                row['scanned']=[int(parts['pattern'][i%8]=='B') for i in range(len(parts['rows']))]
+                total+=sum(row['scanned'])
+            row['pairs']=total
+        result=trial.verify(windows)
+        for order in result['scan'].values():
+            self.assertEqual(order,dict(enabledFrames=4,hitFrames=4,pairs=4,pairsPerFrame=1))
+        windows[1]['scanned'][:2]=[1,0]
+        with self.assertRaisesRegex(ValueError,'disabled'):
+            trial.verify(windows)
+        windows[1]['scanned'][:2]=[0,6]
+        with self.assertRaisesRegex(ValueError,'counts'):
+            trial.verify(windows)
+
+    def test_scan_changes_after_checkpoint_and_keeps_math(self):
+        paths=[SAVE,SOAK,'/tests/host/exterior_worker.mjs',
+               *['/web/host/'+name+'.mjs' for name in ('runtime','startup','locals')]]
+        routes={p:('text/javascript',(ROOT/p[1:]).read_bytes) for p in paths}
+        routes['/profile']=('application/json',lambda:b'{"path":null}')
+        with TemporaryDirectory() as folder:
+            host=Path(folder)
+            (host/'web/host').mkdir(parents=True)
+            (host/'web/host/runtime.mjs').write_text('memory:w.memory,run:w.run,advance\nsidecarActive:!!candidate,')
+            for name in ('startup','locals'):
+                path=Path('web/host')/(name+'.mjs')
+                (host/path).write_bytes((ROOT/path).read_bytes())
+            trial.install(routes,host)
+        code=routes[SOAK][1]().decode()
+        self.assertEqual(code.count('rt.scanBatch(trial.enabled())'),2)
+        self.assertEqual(code.count('rt.mathBatch(true)'),1)
+        self.assertLess(code.index('const paired=trial?.take()'),code.index('if (swapped) rt.scanBatch'))
+        subprocess.run(['node','--input-type=module','--check'],input=code,text=True,check=True)
