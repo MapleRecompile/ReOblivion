@@ -243,6 +243,125 @@ test('durable writes resume once, failures preserve the previous personal INI',a
   assert.equal(snapshot().at(-1),49);
 });
 
+const grass=['Display','bDoTallGrassEffect'],water=['Water','bUseWaterReflections'];
+const fade=['LOD','fLODFadeOutMultObjects'],other=['Display','iSize W'];
+const videoIni='[Display]\r\nbDoTallGrassEffect=1\r\niSize W=640\r\n'+
+  '[Water]\nbUseWaterReflections=1\n[LOD]\nfLODFadeOutMultObjects=5.5000';
+function graphics(text=videoIni,options={}) {
+  const existingIni=new TextEncoder().encode(text);
+  const ctx=fixture({existingIni,reducedGraphics:true,...options});
+  const {guest,put,kernel}=ctx;
+  const args=([section,item])=>[put(0,section),put(1,item)];
+  const int=(key,path=userIni)=>kernel.call('GetPrivateProfileIntA',[...args(key),27,put(2,path)]);
+  const read=(key,path=userIni,n=64)=>{
+    const r=kernel.call('GetPrivateProfileStringA',[...args(key),put(2,'default'),0x18000,n,put(3,path)]);
+    return new TextDecoder().decode(guest.slice(0x18000,0x18000+r.eax));
+  };
+  const write=(key,value,thread=1,path=userIni)=>kernel.call('WritePrivateProfileStringA',
+    [...args(key),put(2,value),put(3,path)],thread,{start:0x12000});
+  return {...ctx,int,read,write,existingIni};
+}
+
+test('reduced graphics only caps existing personal keys without raising lower object distances',()=>{
+  for (const reducedGraphics of [undefined,false,1,'true']) {
+    const {int,read}=graphics(videoIni,{reducedGraphics});
+    assert.equal(int(grass).eax,1);
+    assert.equal(read(fade),'5.5000');
+  }
+  const {int,read,snapshot,existingIni}=graphics(videoIni,{gameIni:videoIni});
+  assert.equal(int(['DISPLAY','bdotallgrasseffect']).eax,0);
+  assert.equal(read(water),'0');
+  assert.equal(read(fade),'3.0000');
+  assert.equal(read(fade,userIni,3),'3.');
+  assert.equal(int(grass,'Oblivion.ini').eax,1);
+  assert.equal(read(fade,'Oblivion.ini'),'5.5000');
+  assert.equal(int(other).eax,640);
+  assert.deepEqual(snapshot(),existingIni);
+  for(const [raw,expected] of [['1.2500','1.2500'],['"2.5"','2.5'],['3','3'],['"4"','3.0000'],
+    ['invalid','invalid'],['','']])
+    assert.equal(graphics(videoIni.replace('5.5000',raw)).read(fade),expected);
+  const missing=graphics('[Water]\nbDoTallGrassEffect=8\n');
+  assert.equal(missing.int(grass).eax,27);
+  assert.equal(missing.int(['Water',grass[1]]).eax,8);
+  assert.equal(missing.read(fade),'default');
+  assert.ok(missing.write(fade,'1').pending);
+});
+
+test('session graphics edits survive unrelated writes without entering stored INI bytes',async()=>{
+  const writes=[];
+  const {int,read,write,snapshot,existingIni}=graphics(videoIni,{saveIni(bytes){
+    writes.push(bytes);
+    if(writes.length===1) throw new DOMException('full','QuotaExceededError');
+  }});
+  assert.deepEqual(write(grass,'1'),{eax:1});
+  assert.deepEqual(write(water,'1'),{eax:1});
+  assert.deepEqual(write(['lod','FLODFadeOutMultObjects'],' 4.1250 '),{eax:1});
+  assert.equal(read(fade),'4.1250');
+  assert.equal(int(grass).eax,1);
+  assert.equal(int(water).eax,1);
+  assert.deepEqual(snapshot(),existingIni);
+  assert.equal(writes.length,0);
+  const durable=()=>write(other,'1280');
+  const first=durable();
+  assert.equal(first.pending,'io');
+  assert.deepEqual(write(fade,'1',2),{eax:0,error:32});
+  await first.ready;
+  assert.deepEqual(write(grass,'0'),{eax:0,error:32});
+  assert.deepEqual(durable(),{eax:0,error:112});
+  assert.deepEqual(snapshot(),existingIni);
+  assert.equal(read(fade),'4.1250');
+  await durable().ready;
+  assert.deepEqual(durable(),{eax:1});
+  assert.equal(int(other).eax,1280);
+  assert.equal(int(grass).eax,1);
+  assert.equal(read(fade),'4.1250');
+  const expected=new TextEncoder().encode(videoIni.replace('640','1280'));
+  assert.deepEqual(writes,[expected,expected]);
+  assert.deepEqual(snapshot(),expected);
+  assert.deepEqual(write(fade,'2.0000'),{eax:1});
+  assert.equal(read(fade),'2.0000');
+  assert.deepEqual(snapshot(),expected);
+  assert.equal(new TextDecoder().decode(existingIni),videoIni);
+});
+
+test('temporary graphics writes honor validation and the cumulative 1 MiB limit',()=>{
+  const text=videoIni+'\n;'+'x'.repeat(1048576-videoIni.length-4);
+  const {write,read,int}=graphics(text);
+  assert.deepEqual(write(grass,'100'),{eax:1});
+  assert.deepEqual(write(water,'11'),{eax:0,error:112});
+  assert.deepEqual(write(other,'1024'),{eax:0,error:112});
+  assert.equal(read(water),'0');
+  assert.equal(int(other).eax,640);
+  for (const r of [write(grass,'0\nOther=1'),write(grass,'1'.repeat(260)),
+    write(grass,'0',1,'Oblivion.ini')]) assert.ok(r.pending);
+  assert.equal(int(grass).eax,100);
+  assert.deepEqual(write(grass,'1'),{eax:1});
+  assert.deepEqual(write(other,'1024'),{eax:1});
+  assert.equal(int(other).eax,1024);
+  assert.equal(int(grass).eax,1);
+  assert.deepEqual(write(grass,''),{eax:1});
+  assert.equal(read(grass),'');
+  assert.ok(int(grass).pending);
+});
+
+test('a successful template copy starts a fresh session view using the original template bytes',async()=>{
+  const bytes=new TextEncoder().encode(videoIni);
+  const mount={open:()=>1,info:()=>({bytes:bytes.length}),readAt:async()=>bytes,close(){}};
+  const {kernel,put,dir,read,write,snapshot}=graphics(videoIni,{mount});
+  dir(documents+'\\My Games');
+  dir(documents+'\\My Games\\Oblivion');
+  assert.equal(write(fade,'4.5').eax,1);
+  const copy=flag=>kernel.call('CopyFileA',[put(0,'Oblivion_default.ini'),put(1,userIni),flag]);
+  assert.equal(copy(1).error,80);
+  assert.equal(read(fade),'4.5');
+  await copy(0).ready;
+  assert.equal(read(fade),'4.5');
+  assert.equal(copy(0).eax,1);
+  assert.equal(read(fade),'3.0000');
+  assert.deepEqual(snapshot(),bytes);
+  assert.equal(new TextDecoder().decode(bytes),videoIni);
+});
+
 test('fresh player autosave queries stay within the Saves directory and never probe a mod',()=>{
   const {kernel,put,dir}=fixture({mount:{has(){throw Error('unexpected asset lookup');}}});
   const attr=p=>kernel.call('GetFileAttributesA',[put(0,p)]);

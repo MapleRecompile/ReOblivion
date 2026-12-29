@@ -20,6 +20,8 @@ export function saveLeaf(path) {
   try { return relative(leaf); } catch { return; }
 }
 const ini=root+'\\oblivion.ini';
+const objectFade='lod\0flodfadeoutmultobjects';
+const graphicsKeys=new Set(['display\0bdotallgrasseffect','water\0busewaterreflections',objectFade]);
 const allowedDirs=new Set([localData+'\\Oblivion',documents+'\\My Games',
   documents+'\\My Games\\Oblivion',saveDir].map(key));
 
@@ -33,7 +35,8 @@ function absolute(name) {
   return root+'\\'+key(relative(tail));
 }
 
-export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,archiveInvalidation}={}) {
+export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,archiveInvalidation,
+    reducedGraphics=false}={}) {
   const userKey=key(userIni);
   const userDir=userKey.slice(0,userKey.lastIndexOf('\\'));
   const template='Oblivion_default.ini';
@@ -73,6 +76,10 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
     return keys;
   }
   const keys=parse(gameIni??'');
+  // Keep temporary settings out of the personal bytes used for snapshots
+  // and durable writes. A game edit takes precedence for this session.
+  const session=reducedGraphics===true?new Map():null;
+  let sessionDelta=0;
   let personal;
   function lookup(path,section,item) {
     const id=section.toLowerCase()+'\0'+item.toLowerCase();
@@ -81,6 +88,14 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
     if (!personal) {
       if (user.some(c=>c===0 || c>127)) throw Error('unsupported personal INI encoding');
       personal=parse(new TextDecoder().decode(user));
+    }
+    if (session && graphicsKeys.has(id) && personal.has(id)) {
+      if (session.has(id)) return session.get(id).value;
+      if (id!==objectFade) return '0';
+      const raw=personal.get(id);
+      const n=Number(raw.length>=2 && ['"',"'"].includes(raw[0]) && raw.at(-1)===raw[0]
+        ?raw.slice(1,-1):raw);
+      if (Number.isFinite(n) && n>3) return '3.0000';
     }
     return personal.get(id);
   }
@@ -123,9 +138,21 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
       const pos=line.indexOf('=');
       if (!match || pos<1 || line.slice(0,pos).trim().toLowerCase()!==item.toLowerCase()) continue;
       const ending=line.endsWith('\r\n')?'\r\n':line.endsWith('\n')?'\n':'';
+      const id=section.toLowerCase()+'\0'+item.toLowerCase();
+      if (session && graphicsKeys.has(id)) {
+        // All accepted input is ASCII. Account for other session edits
+        // and replace only the previous delta of this particular key.
+        const delta=value.length-(line.length-pos-1-ending.length);
+        const size=sessionDelta-(session.get(id)?.delta??0)+delta;
+        if (user.length+size>1048576) return {eax:0,error:112};
+        if (saving) return {eax:0,error:32};
+        session.set(id,{value:value.trim(),delta});
+        sessionDelta=size;
+        return {eax:1};
+      }
       lines[i]=line.slice(0,pos+1)+value+ending;
       const bytes=new TextEncoder().encode(lines.join(''));
-      if (bytes.length>1048576) return {eax:0,error:112};
+      if (bytes.length>1048576 || bytes.length+sessionDelta>1048576) return {eax:0,error:112};
       return commit(bytes,thread,frame);
     }
     return {pending:'missing profile setting'};
@@ -177,7 +204,12 @@ export function profileServices(guest,{gameIni,mount,saves,existingIni,saveIni,a
           ready??=load().catch(error=>{ready=undefined; throw error;});
           return {pending:'io',ready};
         }
-        return commit(data.slice(),thread,frame);
+        const result=commit(data.slice(),thread,frame);
+        if (result.eax) {
+          session?.clear();
+          sessionDelta=0;
+        }
+        return result;
       }
       if (name==='GetFileAttributesA') {
         if (dirs.has(path)) return {eax:16};
