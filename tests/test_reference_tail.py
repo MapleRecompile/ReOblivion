@@ -241,3 +241,13 @@ class ReferenceTail(unittest.TestCase):
         for field in ('lockModes','mergeModes','asyncMusicStart'):
             with self.assertRaisesRegex(ValueError,'wrong locked player'):
                 tail.report({**data,field:False})
+
+    def test_draw_probe_retains_successes_and_extra_attempts(self):
+        from tools.perf.locked_pair import verify
+        data=recorded('draw-validation-pair-1920x1080-ec00c32b8cf3')
+        self.assertEqual(tail.report(data)['toggle'],'draw')
+        actual=verify(data['reload']['soak'],'draw')['probeCoverage']
+        self.assertEqual(actual,data['summary']['probeCoverage'])
+        self.assertEqual(sum(row['extraAttempts'] for row in actual.values()),1)
+        for pattern,stats in actual.items():
+            self.assertEqual(stats['completed'],data['summary']['orders'][pattern]['B']['draws'])

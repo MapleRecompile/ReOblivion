@@ -28,3 +28,24 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.reference_tail build/priority-trial.json
 node tools/perf/engine_reuse.mjs build/fps-refscan-late/candidate build/fps-priority/candidate --stream --anchor build/fps-stack-single/candidate
 ```
+
+## 绘制状态校验缓存
+
+[试验补丁](../tools/perf/draw_validation.patch)只应用到临时副本。按设备和深度附件是否存在复用可编程渲染状态的校验结果。render state 更新时失效。显式取出可变状态视图后，对应设备永久回到逐项校验。每次绘制分别生成独立描述符，继续检查缓冲、纹理、附件、上传错误和视口。开关、缓存查询及失效写入均未进入普通试玩。
+
+[双序记录](../reports/tes4-1.0.228-cb6aa2fb/draw-validation-pair-1920x1080-ec00c32b8cf3-local.json)使用同一个基线主模块。校验尝试数等于命中加未命中数。另在目标返回成功后统计提交数，要求 B 每帧与绘制计数严格一致，A 每帧三个试验计数均为零。第一次实测要求尝试数与成功数相等，校验失败，未计入以下结果。复测第 1,828 帧有 673 次命中、169 次未命中及 841 次成功提交。测试已覆盖上传重试等情形，浏览器只记录次数，不能判断这次额外尝试的具体原因。
+
+| 顺序 | 各侧帧数 | B 命中 / 尝试 | B 较快组 | 组差 | 扣等待让出后 | 均值 A / B | P95 A / B | P99 A / B |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| ABBABAAB | 492 | 326,618 / 410,565 | 56 / 123 | −0.1750 | −0.150 | 29.391 / 29.417 | 32.4 / 32.5 | 44.5 / 42.0 |
+| BAABABBA | 520 | 347,020 / 435,984 | 63 / 130 | −0.0125 | 0 | 27.817 / 27.852 | 30.9 / 31.3 | 39.6 / 42.2 |
+
+两窗各侧成功提交 410,549 / 410,565 和 436,001 / 435,983 次。共 673,638 次命中，命中率 79.57%。两窗平均和 P95 都变慢。即使 A 也执行了试验代码中的共享查表，B 仍未观察到稳定收益。整段 2,093 个间隔中 11 个超过 50 ms，最长 84.7 ms，音乐欠载 0 次，最低提前量 2,681 ms。
+
+```sh
+node --test tests/host/d3d_draw_cache.test.mjs
+.venv/bin/python -B -m unittest tests.test_locked_pair tests.test_reference_tail
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -m tools.perf.locked_pair --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/draw-trial.json --sha256 ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d --mode draw
+.venv/bin/python -B -m tools.perf.reference_tail build/draw-trial.json
+```
