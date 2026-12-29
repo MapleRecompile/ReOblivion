@@ -71,6 +71,28 @@ assert.equal(rt.view.getUint32(dst+4,true),0x7fc01234);
 """
 
 
+# A fresh lock enters through JS once. Its release and the next pair must
+# be Wasm hits without the probe enabling lockBatch itself.
+LOCK_PROBE="""import assert from 'node:assert/strict';
+import {fixture,lock,ret} from './tools/perf/scalar_batch.mjs';
+const setup=await fixture(process.env.REOBLIVION_SCALAR_BATCH,process.env.REOBLIVION_SCALAR_BUILD);
+const {rt,call,prepare,regs}=await setup(true);
+assert.equal(rt.lockCount(),0);
+call('InitializeCriticalSection',lock);
+const enter=['EnterCriticalSection',lock],leave=['LeaveCriticalSection',lock];
+const {top}=prepare([enter,leave,enter,leave]);
+const progress={};
+assert.equal(rt.pollBatch(4,65536,progress).handled,true);
+assert.equal(progress.count,4);
+assert.equal(rt.lockCount(),3);
+assert.equal(regs[4],top);
+assert.equal(regs[8],ret);
+assert.deepEqual([4,8,12].map(i=>rt.view.getUint32(lock+i,true)),[0xffffffff,0,0]);
+const {calls}=rt.stats();
+for(const [name] of [enter,leave]) assert.equal(calls['kernel32.dll!'+name],2);
+"""
+
+
 # The launcher must enable the engine itself. Do not call plane_select in
 # this probe: the same scan also completes on an unmodified, disabled engine.
 PLANE_PROBE="""import assert from 'node:assert/strict';
@@ -137,9 +159,25 @@ def check_graphics(get,host,merge_passes,*,async_music=False):
                    cwd=host,check=True)
 
 
+def check_scripts(get,host,bundle,lock_cache):
+    names=('runtime','startup','locals')+(('critical',) if lock_cache else ())
+    require(set(bundle)==set(names),'wrong private script set')
+    require(bundle['runtime'].count('lockBatch(true);')==int(lock_cache),'wrong lock cache policy')
+    for name in ('runtime','startup','locals','critical'):
+        path='web/host/'+name+'.mjs'
+        data=get('/'+path)
+        original=(ROOT/path).read_bytes()
+        if name in names:
+            require(data==bundle[name].encode() and data!=original,'missing private script '+path)
+            (host/path).write_bytes(data)
+        else:
+            require(data==original,'default critical section script changed')
+
+
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
-          reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False):
-    inline=inline or planes
+          reuse=None,states=False,inline=False,planes=False,merge_passes=False,async_music=False,lock_cache=False):
+    require(not (lock_cache and planes),'select a single player variant')
+    inline=inline or planes or lock_cache
     states=states or inline
     scan=scan or states
     expected=engine_hash(virtual,lookup,setters,scan,planes=planes)
@@ -150,7 +188,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     build = ROOT / 'build'
     existing = set(build.glob('.compact-play-*'))
     start = monotonic()
-    variant = ('--planes' if planes else '--inline-math' if inline else '--states' if states
+    variant = ('--lock-cache' if lock_cache else '--planes' if planes else '--inline-math' if inline else '--states' if states
                else '--scan' if scan else '--sidecar')
     cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact', variant, '--port', str(port)]
     if virtual:
@@ -216,12 +254,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                 for path in ('web', 'third_party/RecompCore/web'):
                     shutil.copytree(ROOT / path, host / path)
                 check_graphics(get,host,merge_passes,async_music=async_music)
-                for name in ('runtime', 'startup', 'locals'):
-                    path = 'web/host/' + name + '.mjs'
-                    data = get('/' + path)
-                    require(data == bundle[name].encode() and data != (ROOT / path).read_bytes(),
-                            'missing private script ' + path)
-                    (host / path).write_bytes(data)
+                check_scripts(get,host,bundle,lock_cache)
                 env = dict(os.environ, REOBLIVION_SCALAR_BATCH=str(host),
                            REOBLIVION_SCALAR_BUILD=str(reuse.resolve() if reuse else session / 'candidate'))
                 if scan:
@@ -230,6 +263,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                     subprocess.run(['node','--input-type=module','-e',STATE_PROBE],env=env,cwd=ROOT,check=True)
                 if inline:
                     subprocess.run(['node','--input-type=module','-e',INLINE_PROBE],env=env,cwd=ROOT,check=True)
+                if lock_cache:
+                    subprocess.run(['node','--input-type=module','-e',LOCK_PROBE],env=env,cwd=ROOT,check=True)
                 if planes:
                     subprocess.run(['node','--input-type=module','-e',PLANE_PROBE],env=env,cwd=ROOT,check=True)
                 tests=['tests/perf/scalar_batch.mjs','tests/perf/scalar_sidecar.mjs']
@@ -245,8 +280,10 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     require(not session.exists(), 'private session survived shutdown')
     with socket.socket() as sock:
         require(sock.connect_ex((address, port)) != 0, 'server remained open')
-    _,helper=helper_for(constants=constants,math=math,scan=scan,states=states,inline=inline)
-    result=dict(engine=expected, sidecar=helper, scripts=3, cleaned=True, seconds=round(monotonic() - start, 3))
+    _,helper=helper_for(constants=constants,math=math,scan=scan,states=states,inline=inline,lock_cache=lock_cache)
+    result=dict(engine=expected, sidecar=helper, scripts=len(bundle), cleaned=True, seconds=round(monotonic() - start, 3))
+    if lock_cache:
+        result['lockCache']=True
     if merge_passes:
         result['mergePasses']=True
     if async_music:
@@ -264,7 +301,7 @@ def main():
     print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                            inline=args.inline_math,planes=args.planes,continuous=args.continuous,
                            constants=args.constants,math=args.math,reuse=args.build,
-                           merge_passes=args.merge_passes,async_music=args.async_music)))
+                           merge_passes=args.merge_passes,async_music=args.async_music,lock_cache=args.lock_cache)))
 
 
 if __name__ == '__main__':
