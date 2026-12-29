@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import {fixture,sp,ret} from '../../tools/perf/scalar_batch.mjs';
+
+const setup=await fixture(process.argv[2],process.argv[3]);
+const {rt,regs,put,call,pc}=await setup(true);
+const lock=0xad4980,manager=0xaae940,pool=0x30000,ptr=0x40000;
+rt.lockBatch(true);
+call('InitializeCriticalSectionAndSpinCount',lock,0);
+put(manager+4,4); put(manager+0x170,0);
+put(0xad4c18,pool);put(pool+0x40,ptr);put(pool+0x100,12);put(pool+0x110,4096);
+function enter(free, parent, size=8, {raw=size,wrong=false,at=sp,direct=false}={}) {
+  const target=free?0x401d11:0x401a67,a=at+4,arg=free?ptr:size;
+  put(at,pc('EnterCriticalSection'));put(a,target);put(a+4,lock);
+  put(a+20,direct?parent:free?0x401ed3:0x401eb1);
+  put(a+24,wrong?0:arg);
+  if(!direct) {
+    put(a+28,free?parent:1);
+    put(a+32,free?ptr:parent);
+    if(!free)put(a+36,raw);
+  }
+  regs.set([0,lock,0,free?0:arg,at,0,manager,free?ptr:0,ret]);
+  const progress={};
+  rt.pollBatch(1,65536,progress);
+  assert.equal(progress.count,1);
+  assert.equal(regs[8],target);
+  assert.equal(rt.view.getUint32(lock+8,true),1);
+  call('LeaveCriticalSection',lock);
+}
+assert.deepEqual(rt.takeHeap(),[0,0,0,0]);
+enter(false,0x5db967);
+for(let i=0;i<511;i++)enter(false,0x5db967);
+assert.deepEqual(rt.takeHeap(),[511,1,0,0,[[(3<<10)|8,511,1]]]);
+for(let i=0;i<511;i++)enter(false,0x5db967);
+assert.deepEqual(rt.takeHeap(),[511,0,0,0]);
+rt.takeSites();
+for(let i=0;i<500;i++)enter(false,0x5db967);
+enter(false,0x674b15,12);
+enter(false,0x50ee3c,8);
+enter(false,0x6744b4,8);
+enter(false,0x5db967,8,{wrong:true});
+enter(false,0x5db967,12);
+enter(false,0x404000,16,{raw:13});
+enter(false,0x404000,520,{direct:true});
+enter(true,0x5dba14);
+enter(true,0x6734bf);
+enter(true,0x674bfe);
+put(pool+0x110,4);
+enter(true,0x5dba14);
+enter(true,0x5dba14,8,{wrong:true});
+const rows=rt.takeHeap();
+assert.deepEqual(rows.slice(0,4),[507,0,5,0]);
+const byKey=new Map(rows[4].map(([key,n,m])=>[key,[n,m]]));
+const check=(group,size,n,free=0)=>assert.deepEqual(byKey.get((free<<14)|(group<<10)|size),[n,0]);
+check(3,8,500);check(4,12,1);check(6,8,1);check(5,8,1);
+check(0,0,2);check(1,16,1);check(2,513,1);
+check(7,12,1,1);check(8,12,1,1);check(9,12,1,1);check(7,0,1,1);check(0,0,1,1);
+assert.deepEqual(rt.takeHeap(),[0,0,0,0]);
+for(let i=0;i<512;i++)enter(false,0x404000,8+i%40*4);
+const overflow=rt.takeHeap();
+assert.equal(overflow[4].length,32);
+assert.ok(overflow[4].reduce((n,r)=>n+r[1],0)<512);
