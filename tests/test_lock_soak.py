@@ -1,0 +1,130 @@
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from tests.test_plane_soak import windows
+from tools import perf
+from tools.analyze.pe import ROOT
+from tools.perf import lock_soak as lock
+from tools.perf.scalar_soak import SAVE,SOAK
+
+
+def samples(timing=False):
+    rows=windows(timing)
+    total=2**32-1  # No truncation or rollover of the helper's 64-bit totals.
+    for index,row in enumerate(rows):
+        del row['planeHits']
+        if index:
+            row['locks']=[2 if v else 0 for v in row.pop('planes')]
+            total+=sum(row['locks'])
+        row['lockHits']=total
+    return rows
+
+
+def prepare(host):
+    (host/'web/host').mkdir(parents=True)
+    (host/lock.RUNTIME[1:]).write_text(
+        'memory:w.memory,run:w.run,advance\nsidecarActive:!!candidate,\n    mathBatch(true);')
+    (host/lock.CRITICAL[1:]).write_text('export function lockProvider(){}')
+    for name in ('startup','locals'):
+        path=Path('web/host')/(name+'.mjs')
+        (host/path).write_bytes((ROOT/path).read_bytes())
+
+
+def routes():
+    paths=[SAVE,SOAK,lock.WORKER,lock.CRITICAL,lock.RUNTIME,'/web/host/startup.mjs','/web/host/locals.mjs']
+    result={p:('text/javascript',(ROOT/p[1:]).read_bytes) for p in paths}
+    result['/profile']=('application/json',lambda:b'{"path":null}')
+    return result
+
+
+class LockSoak(unittest.TestCase):
+    def test_all_frames_checked_but_only_balanced_groups_reported(self):
+        rows=samples()
+        result=lock.verify(rows)
+        for order in ('ABBABAAB','BAABABBA'):
+            self.assertEqual(result['locks'][order],dict(enabledFrames=4,hitFrames=4,calls=8,callsPerFrame=2))
+        for n,i,j in [(1,0,1),(1,32,33),(2,40,39)]:
+            hits=rows[n]['locks']
+            hits[i],hits[j]=hits[j],hits[i]
+            with self.assertRaisesRegex(ValueError,'lock mode'):
+                lock.verify(rows)
+            hits[i],hits[j]=hits[j],hits[i]
+        rows[2]['locks'][0]=7
+        rows[2]['lockHits']+=5
+        with self.assertRaisesRegex(ValueError,'frame budget'):
+            lock.verify(rows)
+
+    def test_locks_consume_separate_turns_without_recounting_scans_or_inline_math(self):
+        for timing in (False,True):
+            rows=samples(timing)
+            last=rows[2]
+            # Exactly 410 active turns. State, math and constants account
+            # for 211. The remaining 199 split between scalars and locks.
+            last['sideCalls']=rows[1]['sideCalls']+199-sum(last['locks'])
+            lock.verify(rows,timing=timing)
+            last['sideCalls']+=1
+            with self.assertRaisesRegex(ValueError,'available turns'):
+                lock.verify(rows,timing=timing)
+            rows=samples(timing)
+            rows[1]['lockHits']%=2**32
+            with self.assertRaisesRegex(ValueError,'lock counts'):
+                lock.verify(rows,timing=timing)
+
+    def test_missing_or_inactive_timing_frame(self):
+        rows=samples(True)
+        self.assertEqual(lock.verify(rows,timing=True)['locks']['window2']['calls'],82)
+        rows[1]['locks'][:2]=[0,4]
+        with self.assertRaisesRegex(ValueError,'inactive standalone'):
+            lock.verify(rows,timing=True)
+        rows[1]['locks'].pop(0)
+        with self.assertRaisesRegex(ValueError,'lock counts'):
+            lock.verify(rows,timing=True)
+
+    def test_private_helper_and_single_engine_for_both_modes(self):
+        quick=lock.quick_soak
+        module=SimpleNamespace(prepare=prepare,DIGEST='private-lock')
+        for timing in (False,True):
+            with TemporaryDirectory() as folder:
+                build=Path(folder)
+                (build/'objects.json').write_text('{"latePrefix":true}')
+                (build/'oblivion.wasm').write_bytes(b'fixture')
+                digest=quick.digest(build/'oblivion.wasm')
+                def launch(*args):
+                    self.assertEqual(args[-3:],('1920x1080',60,True))
+                    quick.checked_wasm(build,False)
+                    files=routes()
+                    quick.seed(files,60,True)
+                    self.assertEqual(files[lock.CRITICAL][1](),b'export function lockProvider(){}')
+                    self.assertIn(b'mergePasses:true',files[lock.WORKER][1]())
+                    self.assertNotIn(b'asyncMusicStart=true',files[SAVE][1]())
+                    code=files[SOAK][1]().decode()
+                    runtime=files[lock.RUNTIME][1]().decode()
+                    self.assertEqual(runtime.count('sidecarCalls:()=>[0,1,2,3,4]'),1)
+                    self.assertIn('lockHits:rt.lockCount()',code)
+                    self.assertIn('locks:locks.splice(0)',code)
+                    subprocess.run(['node','--input-type=module','--check'],input=code,text=True,check=True)
+                    if timing:
+                        self.assertIn('inlineMathBatch(true);\n    lockBatch(true);',runtime)
+                        self.assertNotIn('trial.enabled()',code)
+                        self.assertIn('sideCalls:rt.sidecarCalls()',code)
+                    else:
+                        self.assertIn('rt.inlineMathBatch(true);',code)
+                        self.assertEqual(code.count('rt.lockBatch(trial.enabled());'),2)
+                        self.assertLess(code.index('locks.splice(0)'),code.index('if (swapped) rt.lockBatch'))
+                        self.assertNotIn('rt.inlineMathBatch(trial.enabled());',code)
+                    return dict(summary={},reload=dict(wasmSha256=digest,soak=samples(timing)))
+
+                with patch.object(perf,'lock_cache',module,create=True),patch.object(quick,'checked_wasm') as verify, \
+                        patch.object(quick,'check',side_effect=launch):
+                    result=lock.run(None,None,None,build,digest,timing=timing)
+                    verify.assert_called_once_with(build,True)
+                self.assertEqual(result['sidecarSha256'],module.DIGEST)
+                for prefix in ('merge','scan','state','inline'):
+                    self.assertEqual(result[prefix+'Modes'],'on')
+                self.assertEqual(result['lockModes'],'on' if timing else dict(A='off',B='on'))
+                self.assertIn('locks',result['summary'])

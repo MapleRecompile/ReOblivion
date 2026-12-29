@@ -133,11 +133,11 @@ def verify(samples,*,timing=False,route=False,chain=False):
     return result
 
 
-def inline_run(image,chrome,key,build,digest,mode,setup):
+def inline_run(image,chrome,key,build,digest,mode,setup,*,module=inline_math):
     require(digest==quick_soak.digest(build/'oblivion.wasm'),f'unexpected {mode} engine')
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
-        inline_math.prepare(host)
+        module.prepare(host)
         checked=quick_soak.checked_wasm
         late=json.loads((build/'objects.json').read_bytes()).get('latePrefix',False)
 
@@ -149,7 +149,7 @@ def inline_run(image,chrome,key,build,digest,mode,setup):
                 patch.object(quick_soak,'checked_wasm',validate):
             data=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
     require(data['reload']['wasmSha256']==digest,f'changed {mode} engine')
-    data.update(sidecarSha256=inline_math.DIGEST,continuousBatch=True,mathBatch=True,
+    data.update(sidecarSha256=module.DIGEST,continuousBatch=True,mathBatch=True,
                 scanModes='on',stateModes='on',inlineModes='on')
     return data
 
