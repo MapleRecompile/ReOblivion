@@ -55,3 +55,34 @@ class TypeParents(unittest.TestCase):
                 self.assertFalse(record[mode]['finalGuestFirstDiffPerPage'])
             self.assertEqual(record['spike']['two']['totalCovered'], 214)
             self.assertEqual(record['traps']['checks'], 128)
+
+    def test_parent_release(self):
+        from tools import accept_exterior as exterior
+        from tools.perf import camera_match,frame_budget,lock_cache,opt_soak,stability
+        data=json.loads((REPORT/'type-parents-distance-120s-1920x1080-30f619233b8d-local.json').read_bytes())
+        game=data['reload']
+        ref=json.loads((REPORT/'resident-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        self.assertEqual(game['wasmSha256'],'30f619233b8d395f518c8bd5224b794ce51229f9b5c0d4c60cf2751fe16ab348')
+        self.assertEqual(data['sidecarSha256'],lock_cache.DIGEST)
+        self.assertEqual(data['soakSeconds'],120)
+        exterior.check_audio(game,restart=True)
+        rows=game['soak']
+        exterior.check_batches(rows)
+        exterior.frame_io_summary(rows)
+        self.assertTrue(camera_match.compare(ref,data)['comparable'])
+        self.assertFalse(any('probes' in w or 'paired' in w for w in rows))
+        measured=opt_soak.verify(data,'distance')['all']
+        budget=frame_budget.budget(rows)
+        metrics=stability.analyze(data)['metrics']
+        sites = type_parents.callers()
+        self.assertEqual(len(sites), 1764)
+        self.assertEqual([sites[x] for x in (0x4c0d4d, 0x4c0d63)], [0x4c0d37, 0x4c0d4d])
+        peaks = type_parent_soak.verify(rows, sites)
+        self.assertEqual(peaks, data['summary']['castSites'])
+        self.assertTrue(all(w['other'] == [0, 0, 0] for w in peaks))
+        self.assertEqual(peaks[-1]['top'][:2], [[0x4c0d63, 7220, 139548, 139548],
+                                                [0x4c0d4d, 7220, 16856, 16856]])
+        self.assertEqual(peaks[-1]['first'] + peaks[-1]['second'], 336343)
+        self.assertEqual(measured['longestMs'], 250.7)
+        self.assertEqual(budget['intervals'], 5985)
+        self.assertLess(metrics['fps'][1], 50)

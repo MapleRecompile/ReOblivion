@@ -17,14 +17,15 @@ def callers():
     path = ROOT / 'generated/post/source-map.json'
     require(sha(path) == MAP, 'unexpected source map')
     result = {}
-    for line in path.open():
-        if '"targets":["0x0056183E"' not in line or '"exit":"call"' not in line:
-            continue
-        row = json.loads(line.split(':', 1)[1].rstrip(',\n'))
-        pc = 0x400000 + int(row['endRva'], 16)
-        require(row['targets'] == ['0x0056183E', row['endRva']] and pc not in result,
-                'unexpected cast continuation')
-        result[pc] = int(row['guestVA'], 16)
+    with path.open() as stream:
+        for line in stream:
+            if '"targets":["0x0056183E"' not in line or '"exit":"call"' not in line:
+                continue
+            row = json.loads(line.split(':', 1)[1].rstrip(',\n'))
+            pc = 0x400000 + int(row['endRva'], 16)
+            require(row['targets'] == ['0x0056183E', row['endRva']] and pc not in result,
+                    'unexpected cast continuation')
+            result[pc] = int(row['guestVA'], 16)
     require(len(result) > 1500, 'missing cast callers')
     return result
 
