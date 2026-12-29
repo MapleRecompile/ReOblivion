@@ -68,3 +68,19 @@ class PairClock(unittest.TestCase):
         self.assertNotIn('timedMusic', code)
         self.assertIn('rt.routeSelect', code)
         subprocess.run(['node', '--check', '--input-type=module'], input=code, text=True, check=True)
+
+    def test_transform_coverage_and_engine(self):
+        from tools.analyze.pe import REPORT
+        import json
+        data = json.loads((REPORT/'compose-transform-distance-pair-1920x1080-74bf76f979db-local.json').read_bytes())
+        result = clock.evidence(data)
+        for order, groups, hits in (('ABBABAAB', 164, 702893), ('BAABABBA', 151, 647074)):
+            self.assertEqual(result['cpu'][order]['groups'], groups)
+            counts = result['probeCoverage'][order]
+            self.assertEqual((counts['attempts'], counts['composed']), (hits, hits))
+            self.assertEqual(counts['perFrame'], hits/(groups*4))
+        with self.assertRaisesRegex(ValueError, 'unexpected paired run'):
+            clock.evidence(dict(data, probe='source-fixed'))
+        data['summary']['probeCoverage']['BAABABBA']['composed'] -= 1
+        with self.assertRaisesRegex(ValueError, 'changed paired report'):
+            clock.evidence(data)

@@ -16,6 +16,9 @@ def fixture(mode):
             row['locks']=[2]*41
             row['probes']=[([1,1,2] if mode=='draw' else [7,0]) if row['paired']['pattern'][n%8]=='B'
                            else ([0,0,0] if mode=='draw' else [0,0]) for n in range(41)]
+            if mode=='compose':
+                for p in row['probes']:
+                    p.extend([12,10] if p[0] else [0,0])
     return rows
 
 
@@ -50,7 +53,7 @@ class LockedPair(unittest.TestCase):
                 self.assertNotIn('rt.lockBatch(trial',code)
 
     def test_frame_alignment_and_coverage(self):
-        for mode in ('draw',*pair.ROUTES):
+        for mode in ('draw','priority','context','source-fixed'):
             data=fixture(mode)
             result=pair.verify(data,mode)
             for window in ('ABBABAAB','BAABABBA'):
@@ -69,6 +72,17 @@ class LockedPair(unittest.TestCase):
             data[1]['locks'][:2]=[0,4]
             with self.assertRaisesRegex(ValueError,'inactive standalone'):
                 pair.verify(data,mode)
+
+    def test_transform_must_fit_charged_budget(self):
+        sample=fixture('compose')
+        coverage=pair.verify(sample,'compose')['probeCoverage']
+        for row in coverage.values():
+            self.assertEqual((row['attempts'],row['composed'],row['perFrame']), (48,40,10))
+        for i,counts in ((32,[1,0]),(33,[0,1]),(33,[1,True]),(33,[100000,100000])):
+            sample=fixture('compose')
+            sample[1]['probes'][i][2:]=counts
+            with self.assertRaisesRegex(ValueError,'transform count'):
+                pair.verify(sample,'compose')
 
     def test_list_counts_can_exceed_poll_count_and_require_valid_node_totals(self):
         data=fixture('priority')

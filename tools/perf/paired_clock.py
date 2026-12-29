@@ -7,7 +7,9 @@ from statistics import mean, median
 from unittest.mock import patch
 
 from tools.analyze.pe import require
-from tools.perf import locked_pair, pump_clock, source_edges
+from tools.perf import compose_check, locked_pair, pump_clock, source_edges
+
+ENGINES = {'source-fixed': source_edges.CANDIDATE, 'compose': compose_check.CANDIDATE}
 
 
 def summarize(samples, clock):
@@ -46,7 +48,7 @@ def summarize(samples, clock):
 
 def evidence(data):
     game = data['reload']
-    require(data['probe'] == 'source-fixed' and game['wasmSha256'] == source_edges.CANDIDATE and
+    require(data['probe'] in ENGINES and game['wasmSha256'] == ENGINES[data['probe']] and
             data['preset'] == 'distance' and data['probeModes'] == dict(A='off', B='on'),
             'unexpected paired run')
     samples = game['soak']
@@ -58,7 +60,7 @@ def evidence(data):
     return dict(cpu=cpu, **result)
 
 
-def capture(image, chrome, key, build):
+def capture(image, chrome, key, build, mode='source-fixed'):
     setup = locked_pair.install
 
     def run(launcher, prefix):
@@ -66,8 +68,7 @@ def capture(image, chrome, key, build):
             setup(routes, *args, **kwargs)
             pump_clock.mark_frames(routes, prefix)
         with patch.object(locked_pair, 'install', install):
-            return locked_pair.run(image, launcher, key, build, source_edges.CANDIDATE,
-                                   'source-fixed', distance=True)
+            return locked_pair.run(image, launcher, key, build, ENGINES[mode], mode, distance=True)
 
     result, record = pump_clock.trace_run(chrome, run)
     samples = result['reload']['soak']
@@ -81,10 +82,11 @@ if __name__ == '__main__':
     for name in ('chrome', 'build', 'output'):
         cli.add_argument('--'+name, required=True, type=Path)
     cli.add_argument('--from-wasm', required=True)
+    cli.add_argument('--mode', choices=ENGINES, default='source-fixed')
     args = cli.parse_args()
     if args.output.exists() or not args.output.parent.is_dir():
         cli.error('fresh output required')
-    data = capture(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build)
+    data = capture(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm, args.build, args.mode)
     with args.output.open('x') as out:
         json.dump(data, out, separators=(',', ':'), allow_nan=False)
         out.write('\n')

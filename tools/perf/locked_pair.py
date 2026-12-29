@@ -11,7 +11,7 @@ from tools.perf.play_compact import SCAN
 from tools.perf.scalar_soak import SOAK
 
 
-ROUTES=('priority','context','source-fixed')
+ROUTES=('priority','context','source-fixed','compose')
 COUNTED=('bitmap','state-parent','dynamic-tail','lod-math','combined','constant-resume')
 MODES=(*ROUTES,'draw','list','sampler','returns',*COUNTED)
 
@@ -62,6 +62,9 @@ def install(routes,host,mode,*,distance=False):
             body=body.replace(marker,marker+'routeCount:()=>w.route_count()>>>0,routeSelect:w.route_select,')
             select='rt.routeSelect(+trial.enabled());'
             stats='()=>({hits:rt.routeCount(),misses:0})'
+            if mode=='compose':
+                body=body.replace(marker,marker+'attempts:w.compose_attempts,composed:w.compose_hits,')
+                stats='()=>({hits:rt.routeCount(),misses:0,transforms:[rt.attempts()>>>0,rt.composed()>>>0]})'
         routes[path]=(kind,lambda:body.encode())
     elif mode=='sampler':
         from tools.perf import sampler_pair
@@ -91,6 +94,7 @@ def install(routes,host,mode,*,distance=False):
         const next=probe();
         probes.push([(next.hits-prior.hits)>>>0,next.misses-prior.misses]);
         if (next.completed!==undefined) probes.at(-1).push(next.completed-prior.completed);
+        if (next.transforms) probes.at(-1).push(...next.transforms.map((n,i)=>(n-prior.transforms[i])>>>0));
         if (next.detail?.length>2) probes.at(-1).push(...next.detail.map((n,i)=>(n-prior.detail[i])>>>0));
         prior=next;'''),
         ('locks:locks.splice(0)','locks:locks.splice(0),probes:probes.splice(0)')]:
@@ -113,6 +117,9 @@ def verify(samples,mode):
         require(len(probes)==len(rows) and end>32,'incomplete counter rows')
         total=miss=frames=completed=0
         fields=2 if mode in (*ROUTES,*COUNTED) else 3
+        if mode=='compose':
+            attempts=composed=0
+            fields=4
         if mode=='combined':
             detail=[0]*(2*len(PROBES))
             fields+=len(detail)
@@ -156,6 +163,14 @@ def verify(samples,mode):
                 require(7*hits+misses<=65536*steps,'bitmap calls exceed guest budget')
             else:
                 require(not misses and hits<=steps,'wrong number of route calls')
+                if mode=='compose':
+                    tries,done=probe[2:]
+                    require(type(tries) is int and type(done) is int and
+                            0<=done<=tries and tries+4*done<=65536*hits,
+                            'transform count exceeds route budget')
+                    if enabled and 32<=i<end:
+                        attempts+=tries
+                        composed+=done
             require(2*after['scanned'][i]+after['states'][i]+after['inlined'][i]+after['locks'][i]<=steps,
                     'batch exceeds step budget')
             if enabled and 32<=i<end:
@@ -167,6 +182,10 @@ def verify(samples,mode):
         require(frames==orders[key]['B']['n'] and (total+miss if mode in ('returns','state-parent','lod-math','dynamic-tail') else total),
                 'inactive trial')
         coverage[key]=dict(frames=frames,hits=total,misses=miss)
+        if mode=='compose':
+            require(attempts>0,'missing transform attempts')
+            coverage[key].update(attempts=attempts,composed=composed,perFrame=composed/frames,
+                                 hitRate=composed/attempts)
         if mode=='combined':
             coverage[key]['paths']={name:dict(hits=h,misses=m,hitsPerFrame=h/frames)
                                     for name,h,m in zip(PROBES,detail[::2],detail[1::2])}

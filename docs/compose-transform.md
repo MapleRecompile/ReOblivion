@@ -52,3 +52,22 @@ Node 关闭 Liftoff 和 Wasm 分层升级，两个进程各测两轮，每轮交
 .venv/bin/python -B -m tools.perf.compose_transform --output build/fps-locks/compose
 .venv/bin/python -B -m tools.perf.compose_check --reference build/fps-locks/ref --trial build/fps-locks/compose --output build/compose-check.json
 ```
+
+## 1080p 浏览器交替对照
+
+[本机 Chrome 记录](../reports/tes4-1.0.228-cb6aa2fb/compose-transform-distance-pair-1920x1080-74bf76f979db-local.json)使用短视距和后期引用扫描版引擎，异步音乐开启。A 关闭合并，B 开启。连续两个 30 秒窗口，各去掉前 32 帧及末尾不足八帧的组。每组分别求四个 A 和四个 B 的均值，再取 A 减 B 的中位数。CPU 指游戏 Worker 线程，墙钟为实际呈现间隔。逐帧两个计时源最大偏差 175 µs。
+
+| 顺序 | B 命中 / 尝试 | CPU 更快的组 | 平均 CPU，A → B | CPU 组差 | 墙钟组差 | 墙钟 P99，A → B |
+|---|---:|---:|---:|---:|---:|---:|
+| ABBABAAB | 702,893 / 702,893 | 103 / 164 | 21.484 → 21.261 ms | 0.169 ms | 0.238 ms | 43.8 → 48.5 ms |
+| BAABABBA | 647,074 / 647,074 | 95 / 151 | 22.892 → 22.477 ms | 0.361 ms | 0.300 ms | 43.6 → 38.5 ms |
+
+每个 B 帧平均约 1,071 次合并，两窗均降低了平均 CPU 耗时。第一窗 P99 增加且所有纳入对照的帧都超过 16.67 ms CPU 预算。两种配置交替的整段平均 43.12 FPS，不能当成单独开启后的帧率。音乐最低余量 2,677 ms，欠载为零。下一步使用固定开启、去掉计数器的精简冷入口版单独验证。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.paired_clock --chrome "$CHROME" \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --mode compose --build build/fps-locks/compose --output build/compose-pair.json
+.venv/bin/python -B -m unittest tests.test_locked_pair tests.test_paired_clock
+```
