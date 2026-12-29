@@ -378,12 +378,14 @@ def check_entries(source, stage, objects, manifest):
         raise ValueError('Dispatch table differs from source map')
 
 
-def build(source, output, jobs, cache=None, *, tail_source=None, simd_source=None, late_prefix=False):
+def build(source, output, jobs, cache=None, *, tail_source=None, simd_source=None, late_prefix=False, driver_opt=None):
     if jobs < 1 or jobs > 32:
         raise ValueError('JOBS must be 1..32')
     manifest = snapshot(source)
     if late_prefix and manifest['sources'][-1]!='prefix.cpp':
         raise ValueError('Expected a final prefix.cpp object')
+    if driver_opt is not None and (driver_opt not in ('-O3','-Os') or 'driver.cpp' not in manifest['sources']):
+        raise ValueError('Invalid driver optimization')
     # Experimental features only apply to uncached dispatch sources.
     for feature,name in [('tail',tail_source),('SIMD',simd_source)]:
         if name is not None and (name not in ('prefix.cpp','driver.cpp') or name not in manifest['sources']):
@@ -439,7 +441,12 @@ def build(source, output, jobs, cache=None, *, tail_source=None, simd_source=Non
                 extra = ['-mtail-call'] if name == tail_source else []
                 if name == simd_source:
                     extra.append('-msimd128')
-                subprocess.run(['em++', *flags, *extra, '-c', './' + name, '-o', obj], cwd=source, check=True)
+                # Only the uncached dispatcher may use a trial optimization
+                # level. Preserve the command and cache key for every shard.
+                compile_flags = flags
+                if name == 'driver.cpp' and driver_opt is not None:
+                    compile_flags = [driver_opt if flag == '-O2' else flag for flag in flags]
+                subprocess.run(['em++', *compile_flags, *extra, '-c', './' + name, '-o', obj], cwd=source, check=True)
                 if cacheable:
                     with tempfile.TemporaryDirectory(dir=cache) as d:
                         t = Path(d)
@@ -462,6 +469,8 @@ def build(source, output, jobs, cache=None, *, tail_source=None, simd_source=Non
         reject_imports(wasm)
         record = dict(schema=1, profile=manifest['profile'], objects=objects,
                       wasm=dict(path=wasm.name, sha256=sha(wasm)))
+        if driver_opt is not None:
+            record['driverOpt'] = driver_opt
         if late_prefix:
             record['latePrefix']=True
         if tail_source is not None:
