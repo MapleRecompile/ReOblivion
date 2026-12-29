@@ -26,7 +26,9 @@ function attributeLayout(elements,streams,inputs,packed) {
 
 function packingViews(target) {
   const {buffer,byteOffset,byteLength}=target;
-  return {target,source:null,prefix:null,words:new Uint32Array(buffer,byteOffset,byteLength/4),
+  return {target,source:null,prefix:null,
+    sourceI:null,prefixI:null,sourceB:null,prefixB:null,
+    words:new Uint32Array(buffer,byteOffset,byteLength/4),
     floats:new Float32Array(buffer,byteOffset,byteLength/4)};
 }
 
@@ -57,8 +59,20 @@ function pack(views,reflection,bank,width,height,alphaTest,images) {
     }
     target.set(views.prefix);
   }
-  if (i) target.set(bank.I.subarray(0,i),f);
-  if (b) target.set(bank.B.subarray(0,b),f+i);
+  if (i) {
+    if (views.sourceI!==bank.I || views.prefixI.length!==i) {
+      views.prefixI=bank.I.subarray(0,i);
+      views.sourceI=bank.I;
+    }
+    target.set(views.prefixI,f);
+  }
+  if (b) {
+    if (views.sourceB!==bank.B || views.prefixB.length!==b) {
+      views.prefixB=bank.B.subarray(0,b);
+      views.sourceB=bank.B;
+    }
+    target.set(views.prefixB,f+i);
+  }
   for (const d of reflection.floatDefaults) {
     // The translator produces four-number arrays for DEF. Keep typed
     // arrays on set() for overlapping buffers and raw NaN payloads.

@@ -873,3 +873,34 @@ test('vertex and layout caches release the oldest entry after 256 successful lin
   assert.equal(bindLayouts.length,258);
   renderer.close();
 });
+
+test('int and bool views follow writes, changed offsets and register counts',async t=>{
+  const {draw,renderer,packet,writes}=setup(t);
+  t.after(()=>renderer.close());
+  const ref=packet.ps.result.reflection,bank=packet.constants.ps;
+  Object.assign(ref,{intRegionBytes:16,boolRegionBytes:16,uniformBytes:48});
+  const data=Uint8Array.from({length:96},(_,i)=>i);
+  bank.I=data.subarray(4,36);
+  bank.B=data.subarray(52,84);
+  async function check() {
+    await draw();
+    const n=ref.intRegionBytes;
+    assert.deepEqual(writes.at(-1).bytes.subarray(16),
+      new Uint8Array([...bank.I.slice(0,n),...bank.B.slice(0,32-n)]));
+  }
+  await check();
+  bank.I[15]=255;
+  bank.B[0]=203;
+  await check();
+  bank.I=data.subarray(8,40);
+  bank.B=data.subarray(48,80);
+  await check();
+  ref.intRegionBytes=32;
+  ref.boolRegionBytes=0;
+  await check();
+  ref.intRegionBytes=0;
+  ref.boolRegionBytes=32;
+  await check();
+  bank.B=data.subarray(0,31);
+  await assert.rejects(draw(),/unsupported shader constant layout/);
+});
