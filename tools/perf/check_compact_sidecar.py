@@ -93,8 +93,50 @@ assert.equal(w.plane_count()>>>0,(before+1)>>>0);
 """
 
 
+# Reuse the mock device from the display tests. Pass the actual verified
+# worker options to the served implementation without toggling it by hand.
+GPU_PROBE="""
+test('compact worker submission order',async t=>{
+  const {mergePasses}=PROFILE_OPTIONS;
+  const {events,target,draw}=await fixture(t,WORKER_OPTIONS);
+  await draw();
+  assert.equal(target.clear(7,0,1,0),0);
+  await draw();
+  assert.equal(target.present(),0);
+  assert.deepEqual(events,EXPECTED_SUBMISSIONS);
+  assert.equal(target.programStats().draws,2);
+  target.close();
+});
+"""
+
+
+def check_graphics(get,host,merge_passes):
+    profile=json.loads(get('/profile'))
+    require(profile['batchPoll'] is True,'batch disabled')
+    require(profile.get('mergePasses') is True if merge_passes else 'mergePasses' not in profile,
+            'wrong render pass policy')
+    worker=get('/web/play-worker.mjs')
+    require(worker==(ROOT/'web/play-worker.mjs').read_bytes(),'worker changed')
+    options='{batch:true,mergePasses:mergePasses===true}'
+    require(worker.count(f'display(device,canvas,{options})'.encode())==1,'unexpected worker options')
+    for name in ('display','programmable','texture','fixed'):
+        path='web/gpu/'+name+'.mjs'
+        script=get('/'+path)
+        require(script==(ROOT/path).read_bytes(),'GPU script changed '+path)
+        (host/path).write_bytes(script)
+    expected=[['program','clear','program']] if merge_passes else [['program'],['clear'],['program']]
+    flags={k:profile[k] for k in ('mergePasses',) if k in profile}
+    code=GPU_PROBE.replace('PROFILE_OPTIONS',json.dumps(flags)).replace('WORKER_OPTIONS',options).replace(
+        'EXPECTED_SUBMISSIONS',json.dumps(expected+[['present']]))
+    path=Path('tests/host/display.test.mjs')
+    (host/path).parent.mkdir(parents=True)
+    (host/path).write_text((ROOT/path).read_text()+code)
+    subprocess.run(['node','--test','--test-name-pattern=compact worker submission order',path],
+                   cwd=host,check=True)
+
+
 def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False,constants=False,math=False,
-          reuse=None,states=False,inline=False,planes=False):
+          reuse=None,states=False,inline=False,planes=False,merge_passes=False):
     inline=inline or planes
     states=states or inline
     scan=scan or states
@@ -121,6 +163,8 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
         cmd.append('--constants')
     if continuous:
         cmd.append('--continuous')
+    if merge_passes:
+        cmd.append('--merge-passes')
     if reuse:
         cmd.extend(['--build',str(reuse.resolve())])
     math=math or scan
@@ -154,8 +198,6 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                 finally:
                     client.close()
 
-            require(json.loads(get('/profile'))['batchPoll'] is True, 'batch disabled')
-            require(get('/web/play-worker.mjs') == (ROOT / 'web/play-worker.mjs').read_bytes(), 'worker changed')
             require(('continuousBatch:!!candidate,' in bundle['runtime'])==(continuous or constants or math),'wrong cooldown')
             require(('constantCount:()=>constants' in bundle['runtime'])==(constants or math),'wrong constant policy')
             require(('mathCount:()=>mathCalls' in bundle['runtime'])==math,'wrong D3DX math policy')
@@ -169,6 +211,7 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
                 host = Path(tmp).resolve()
                 for path in ('web', 'third_party/RecompCore/web'):
                     shutil.copytree(ROOT / path, host / path)
+                check_graphics(get,host,merge_passes)
                 for name in ('runtime', 'startup', 'locals'):
                     path = 'web/host/' + name + '.mjs'
                     data = get('/' + path)
@@ -199,10 +242,13 @@ def check(*,virtual=False,lookup=False,setters=False,scan=False,continuous=False
     with socket.socket() as sock:
         require(sock.connect_ex((address, port)) != 0, 'server remained open')
     _,helper=helper_for(constants=constants,math=math,scan=scan,states=states,inline=inline)
-    return dict(engine=expected, sidecar=helper, scripts=3, cleaned=True, seconds=round(monotonic() - start, 3))
+    result=dict(engine=expected, sidecar=helper, scripts=3, cleaned=True, seconds=round(monotonic() - start, 3))
+    if merge_passes:
+        result['mergePasses']=True
+    return result
 
 
-if __name__ == '__main__':
+def main():
     parser=argparse.ArgumentParser(description=__doc__)
     add_modes(parser,allow_scan=True)
     parser.add_argument('--math',action='store_true')
@@ -211,4 +257,8 @@ if __name__ == '__main__':
     args=parser.parse_args()
     print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,setters=args.setters,scan=args.scan,states=args.states,
                            inline=args.inline_math,planes=args.planes,continuous=args.continuous,
-                           constants=args.constants,math=args.math,reuse=args.build)))
+                           constants=args.constants,math=args.math,reuse=args.build,merge_passes=args.merge_passes)))
+
+
+if __name__ == '__main__':
+    main()
