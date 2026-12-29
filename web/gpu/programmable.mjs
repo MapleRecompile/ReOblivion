@@ -521,6 +521,19 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
     }
     return key;
   }
+  // Capture row and vs only on insertion. Keeping the callbacks inside
+  // draw requires a closure context even on pipeline cache hits in V8.
+  function finishLink(row,vs,promise) {
+    row.ready=promise.then(({pipeline,group})=>{
+      row.layout=group;
+      row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
+      row.reserve=aligned(row.scratch[0].length)+row.scratch[1].length;
+      if (batch && row.reserve>capacity) throw Error('constant pair exceeds upload buffer');
+      row.views=row.scratch.map(packingViews);
+      row.entries=uniforms.map((buffer,binding)=>({binding,resource:{buffer,size:row.scratch[binding].length}}));
+      row.pipeline=pipeline;
+    }).catch(error=>{row.error=String(error);});
+  }
   function draw(target,translator,packet) {
     const {vs,ps,elements,constants,color,indexSize,cull,mask,compare,write,viewport,streams}=packet;
     // The host supplies only used D3D slots, in ascending order. Their
@@ -561,16 +574,8 @@ export function programRenderer(device,{batch=false,capacity=1024*1024,mergePass
         pass:s?.pass,stencilCompare:s?.compare,readMask:s?.readMask,writeMask:s?.writeMask};
       try { row={slot,fields,pixel:pixelVariant(translator,ps,alphaTest,packet.lodBias,packet.cubeMask)}; }
       catch (error) { return {pending:'WebGPU program: '+error}; }
-      row.ready=linkStrip(device,translator,vs,row.pixel,elements,streams??[{slot:0,stride}],
-        {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s,exactStreams:!!streams},links).then(({pipeline,group})=>{
-          row.layout=group;
-          row.scratch=[vs,row.pixel].map(s=>new Uint8Array(s.result.reflection.uniformBytes));
-          row.reserve=aligned(row.scratch[0].length)+row.scratch[1].length;
-          if (batch && row.reserve>capacity) throw Error('constant pair exceeds upload buffer');
-          row.views=row.scratch.map(packingViews);
-          row.entries=uniforms.map((buffer,binding)=>({binding,resource:{buffer,size:row.scratch[binding].length}}));
-          row.pipeline=pipeline;
-        }).catch(error=>{row.error=String(error);});
+      finishLink(row,vs,linkStrip(device,translator,vs,row.pixel,elements,streams??[{slot:0,stride}],
+        {format,indexSize,cull,mask,compare,write,depth,strip,blend,batch,stencil:s,exactStreams:!!streams},links));
       bucket.push(row);
       pipelines.add(row);
       if (pipelines.size>256) {

@@ -44,3 +44,22 @@ with tempfile.TemporaryDirectory() as tmp:
         print(flags, list(map(statistics.median,zip(*rows))), sum(b<a for a,b,_ in rows))
 PY
 ```
+
+## 管线命中时的回调上下文
+
+在上一项改动之上，单独比较 7d51ee20 与把链接回调移出 draw 的版本。原先 Promise 回调捕获顶点着色器和管线记录，Node v25.6.0 为 draw 生成的第一条字节码就是 CreateFunctionContext，包含两个槽。现在仅在插入管线时调用 finishLink 并捕获这两个引用。draw 的字节码里已没有这条指令。字节码反映解释器行为，优化编译后的实际分配次数没有单独测量。可在两个版本分别运行以下命令检查。
+
+```sh
+node --print-bytecode --print-bytecode-filter=draw tools/perf/program_pass.mjs . . 10 4 1 4 --cpu --same-commands | grep -E 'bytecode for|CreateFunctionContext'
+```
+
+沿用上面的复现脚本，把基线替换为 7d51ee20，并将 range(8) 改成 range(10)。正反各五个进程，四组的模拟设备命令和统计均匹配。
+
+| 输入 | 基线 ms | 改后 ms | 配对变化 | 更快进程 |
+|---|---:|---:|---:|---:|
+| 室外顺序，固定采样器 | 13.969 | 13.616 | −1.51% | 7/10 |
+| 室外顺序，变化采样器，两阶段各一个 DEF，含整数和布尔区 | 16.153 | 16.005 | −2.28% | 8/10 |
+| 256 条管线逐次轮换，四个采样器，每 10 条提交 | 2.266 | 2.261 | −1.22% | 7/10 |
+| 同上，每 256 条提交 | 2.425 | 2.343 | −2.16% | 8/10 |
+
+效果较小，前两组的耗时中位数之差平摊到 44 个间隔，仅约 0.003–0.008 ms/间隔。尚未测量浏览器帧率。新增测试让两个顶点着色器倒序完成链接，后一个先成功，前一个随后失败，检查各自的 Promise、错误与实际绑定的管线。

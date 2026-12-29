@@ -776,6 +776,32 @@ test('rejected specializations cannot pair new shader or declaration identities 
   renderer.close();
 });
 
+test('out-of-order pipeline completion keeps the earlier error separate from the new vertex shader',async t=>{
+  const {renderer,packet,device,translator,bindings}=setup(t,{batch:true});
+  const target={rtv:{},dsv:{}},attempt=()=>renderer.draw(target,translator,packet);
+  const pending=[];
+  device.createRenderPipelineAsync=()=>new Promise((resolve,reject)=>pending.push({resolve,reject}));
+  const original=packet.vs,alternate={...original},pipeline={};
+  const first=attempt();
+  packet.vs=alternate;
+  const second=attempt();
+  assert.equal(pending.length,2);
+  pending[1].resolve(pipeline);
+  await second.ready;
+  assert.equal(attempt(),0);
+  packet.vs=original;
+  assert.equal(attempt().ready,first.ready);
+  pending[0].reject(Error('first shader failed'));
+  await first.ready;
+  assert.match(attempt().pending,/first shader failed/);
+  packet.vs=alternate;
+  assert.equal(attempt(),0);
+  assert.equal(bindings.pipelines[0],pipeline);
+  assert.ok(bindings.pipelines.every(p=>p===pipeline));
+  assert.equal(bindings.draws,2);
+  renderer.close();
+});
+
 test('pipeline retries share only matching pending work and preserve link failures',async t=>{
   const {renderer,packet,draw,pipelines}=setup(t,{batch:true});
   const target={rtv:{},dsv:{}},translator={linkShaderSemantics:()=>({ok:true})};
