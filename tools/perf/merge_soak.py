@@ -2,11 +2,29 @@
 import argparse
 import json
 import os
+import subprocess
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 from tools.analyze.pe import require
 from tools.perf import plane_soak,quick_soak,reference_soak
 from tools.perf.scalar_soak import SOAK
+
+
+def direct_overlay(routes):
+    # The extra guards did not speed up the paired run. Keep the entire
+    # experiment, including the display switch, out of the player scripts.
+    with TemporaryDirectory() as folder:
+        root=Path(folder)
+        (root/'web/gpu').mkdir(parents=True)
+        paths=('/web/gpu/display.mjs','/web/gpu/programmable.mjs')
+        for path in paths:
+            (root/path[1:]).write_bytes(routes[path][1]())
+        subprocess.run(['git','apply','--no-index','-'],cwd=root,check=True,
+                       input=Path(__file__).with_name('direct_uniforms.patch').read_bytes())
+        for path in paths:
+            data=(root/path[1:]).read_bytes()
+            routes[path]=(routes[path][0],lambda data=data:data)
 
 
 def install(routes,host,*,direct_uniforms=False):
@@ -24,6 +42,7 @@ def install(routes,host,*,direct_uniforms=False):
     enabled='+mergePasses'
     extra=''
     if direct_uniforms:
+        direct_overlay(routes)
         # Fix the encoder policy at display creation. Calling setMergePasses
         # at each boundary would add a flush unrelated to uniform writes.
         edit('/tests/host/exterior_worker.mjs',[('display(device,canvas,{batch:true})',

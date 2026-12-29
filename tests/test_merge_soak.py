@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from tests.test_plane_soak import windows
 from tools.analyze.pe import ROOT
-from tools.perf.merge_soak import install,run,verify
+from tools.perf.merge_soak import direct_overlay,install,run,verify
 from tools.perf.scalar_soak import SAVE,SOAK
 
 
@@ -23,6 +23,20 @@ def samples(direct_uniforms=False):
 
 
 class MergeSoak(unittest.TestCase):
+    def test_direct_uploads_match_bindings_and_preserve_padding(self):
+        paths=('/web/gpu/display.mjs','/web/gpu/programmable.mjs')
+        routes={p:('text/javascript',(ROOT/p[1:]).read_bytes) for p in paths}
+        direct_overlay(routes)
+        with TemporaryDirectory() as folder:
+            root=Path(folder)
+            for path in (*paths,'/web/gpu/texture.mjs','/web/gpu/fixed.mjs',
+                         '/tests/host/display.test.mjs','/tests/perf/direct_uniforms.mjs'):
+                file=root/path[1:]
+                file.parent.mkdir(parents=True,exist_ok=True)
+                file.write_bytes(routes[path][1]() if path in routes else (ROOT/path[1:]).read_bytes())
+            subprocess.run(['node','--test','--test-reporter=dot','tests/perf/direct_uniforms.mjs'],
+                           cwd=root,check=True)
+
     def probe(self,direct_uniforms):
         display='/web/gpu/display.mjs'
         program='/web/gpu/programmable.mjs'

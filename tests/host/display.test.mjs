@@ -10,7 +10,7 @@ async function ready(call) {
   return call();
 }
 
-async function fixture(t,options={batch:true,mergePasses:true}) {
+export async function fixture(t,options={batch:true,mergePasses:true}) {
   for (const [name,value] of Object.entries({GPUShaderStage:{VERTEX:1,FRAGMENT:2},
     GPUBufferUsage:{UNIFORM:1,COPY_DST:2},GPUTextureUsage:{RENDER_ATTACHMENT:1,COPY_DST:2,COPY_SRC:4,TEXTURE_BINDING:8}})) {
     if (globalThis[name]) continue;
@@ -190,22 +190,4 @@ test('fixed draws submit on both sides of programmable batches and before clears
   target.flush();
   target.close();
   assert.deepEqual(events.slice(4),[['clear']]);
-});
-
-test('changing uniform packing preserves pending passes and the current bindings',async t=>{
-  const {events,target,draw}=await fixture(t,{batch:true,mergePasses:true});
-  target.setDirectUniforms(true);
-  await draw();
-  const {writes}=target.programStats();
-  target.setDirectUniforms(false);
-  await draw();
-  target.clear(2,0,1,0);
-  target.setDirectUniforms(true);
-  await draw();
-  assert.deepEqual(events,[]);
-  assert.equal(target.programStats().writes,writes);
-  target.flush();
-  assert.deepEqual(events,[['program','clear','program']]);
-  assert.equal(target.programStats().uploads,1);
-  target.close();
 });
