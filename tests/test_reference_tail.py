@@ -160,3 +160,16 @@ class ReferenceTail(unittest.TestCase):
         data['routeModes']=data['mergeModes']
         with self.assertRaisesRegex(ValueError,'wrong merge'):
             tail.report(data)
+
+    def test_constant_chain_keeps_gpu_merging_enabled(self):
+        data=recorded('constant-chain-pair-1920x1080-afaadb208844')
+        out=tail.report(data)
+        self.assertEqual(out['toggle'],'chains')
+        for pattern,arms in out['orders'].items():
+            self.assertEqual(arms['A']['workload']['chainHits']['p95'],0)
+            self.assertGreater(arms['B']['workload']['chainHits']['median'],4400)
+            for arm in 'AB':
+                self.assertEqual(arms[arm]['p99Ms'],data['summary']['orders'][pattern][arm]['p99Ms'])
+        data['mergeModes']={'A':'off','B':'on'}
+        with self.assertRaisesRegex(ValueError,'wrong chain'):
+            tail.report(data)

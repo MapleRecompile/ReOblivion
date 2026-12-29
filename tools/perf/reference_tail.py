@@ -32,7 +32,7 @@ def arm(rows, raw):
             row['majority']='wait' if row['waitUs']>row['yieldUs'] else 'yield'
     stats={}
     for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits','planeHits','routeHits',
-                  'programPasses','clears','submits','uploads'):
+                  'programPasses','clears','submits','uploads','chainHits'):
         values=[r[field] for r in rows if field in r]
         if values:
             limit=rank(values,95)
@@ -114,6 +114,8 @@ def paired(samples, orders):
                 event['planeHits']=after['planes'][i]
             if 'routes' in after:
                 event['routeHits']=after['routes'][i]
+            if 'chains' in after:
+                event['chainHits']=after['chains'][i]
             if 'passCounts' in after:
                 _,passes,clears,submits,uploads,_=after['passCounts'][i]
                 event.update(programPasses=passes,clears=clears,submits=submits,uploads=uploads)
@@ -137,7 +139,15 @@ def report(data):
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
     toggle='math'
-    if 'mergeModes' in data:
+    if 'chainModes' in data:
+        from tools.perf import plane_soak
+        require(data['chainModes']=={'A':'off','B':'on'} and data.get('mergeModes')=='on' and
+                not any(k in data for k in ('threadModes','planeModes','routeModes')) and
+                all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes')),
+                'wrong chain modes')
+        toggle='chains'
+        orders=plane_soak.verify(samples,chain=True)['orders']
+    elif 'mergeModes' in data:
         from tools.perf import merge_soak
         require(data['mergeModes']=={'A':'off','B':'on'} and
                 not any(k in data for k in ('threadModes','planeModes','routeModes')) and
