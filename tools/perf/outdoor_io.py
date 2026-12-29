@@ -7,24 +7,44 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools import accept_exterior as exterior
-from tools.analyze.pe import require
+from tools.analyze.pe import REPORT, require
 from tools.perf import frame_budget, outdoor_engine, path_clock, path_resume, path_trial, quick_soak, stability
 
 
 def traffic(game):
     """Check final, drained counters and separate preparation from turn checkpoints."""
-    exterior.check_balanced_worker(game, 'balanced-audio', persistent=True)
+    last = game['assets']
+    packed = 'packed' in last['pace']
+    if packed:
+        exterior.check_worker(last, True)
+        pace = last['pace']
+        engine = pace['engine']
+        allowed = [json.loads((REPORT/name).read_bytes()) for name in ('packs.json', 'packs-sound.json')]
+        require(any(last['release'] == {k: row[k] for k in ('catalog', 'catalogBytes')}
+                    for row in allowed), 'unexpected asset release')
+        ranges = last['ranges']
+        disk = pace['packed']['disk']
+        require(engine['raw'] > engine['encoded'] > 0 and engine['cached'] == 0 and
+                ranges['catalog'] == last['release']['catalogBytes'] and
+                pace['requested'] == pace['arrived'] == engine['requested'] + ranges['catalog'] +
+                ranges['index'] + ranges['payload'] and not pace['cancelled'] and not pace['flight'] and
+                disk['written'] > 0 and disk['used'] <= 320 << 20 and not disk['queued'] and
+                not pace['packed']['inFlight'] and pace['rate'] == 2097152, 'invalid packed totals')
+    else:
+        exterior.check_balanced_worker(game, 'balanced-audio', persistent=True)
     exterior.check_resident(game, True)
     samples = game['soak']
-    last = game['assets']
     require(len(samples) == 5 and samples[0]['frame'] == 0, 'missing receipt checkpoints')
 
     def counters(s):
         pace = s['pace']
         worker = s['ioWorker']
         row = dict(received=s['received'], requested=pace['requested'], arrived=pace['arrived'],
-                   browser=pace['cachedBytes'], disk=pace['disk']['bytes'],
+                   browser=pace['cachedBytes'], disk=pace['packed']['disk']['restoredBytes'] if packed
+                   else pace['disk']['bytes'],
                    overlapped=s['readWindow']['overlapped'], reads=s['resident']['reads'])
+        if packed:
+            row['diskIndexes'] = pace['packed']['disk']['restoredIndexBytes']
         require(all(type(n) is int and n >= 0 for n in row.values()) and
                 worker['transferred'] == row['received'] and worker['errors'] == 0 and
                 s['readWindow']['width'] == 3 and pace['profile'] == 'balanced-audio' and
@@ -47,6 +67,9 @@ def traffic(game):
         deltas.append(diff)
     # The page Worker only publishes its network snapshot on each response.
     # A request already in flight at a checkpoint may finish in a later window.
+    if packed:
+        require(rows[0]['requested'] >= engine['requested'] and
+                all(s['pageIO']['pace']['engine'] == engine for s in samples), 'engine changed during turn')
     return dict(start=rows[0], windows=deltas[:4], drain=deltas[4], total=rows[-1],
                 peaks={k: v for k, v in last['pace'].items() if 'Peak' in k})
 
@@ -92,8 +115,8 @@ def evidence(data, engine=None):
                 budget=frame_budget.budget(data['reload']['soak']))
 
 
-def run(image, chrome, key, build, engine=None, timer=False):
-    paced = partial(quick_soak.check, audio_window=True)
+def run(image, chrome, key, build, engine=None, timer=False, packs=None):
+    paced = partial(quick_soak.check, audio_window=True, packs=packs)
     require(not timer or engine, 'timer needs an engine')
     if engine:
         with patch.object(quick_soak, 'check', paced):

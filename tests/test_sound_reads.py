@@ -80,12 +80,13 @@ console.log(JSON.stringify([first,second]));
         quick_soak.audio_routes(modules)
         freeze = outdoor_engine.freeze
 
-        def run(*args):
+        def run(*args, packs):
+            self.assertEqual(packs, ROOT/'build'/'packs')
             self.assertEqual(args[-2:], ('cold', True))
             return outdoor_engine.freeze(modules)
 
         with patch.object(outdoor_io, 'run', run):
-            digest = sound_reads.run(None, None, None, None, 'cold', True)
+            digest = sound_reads.run(None, None, None, None, 'cold', True, ROOT/'build'/'packs')
         self.assertEqual(freeze(modules), digest)
         source = modules[name][1]()
         for marker in (b'soundReads:', b'timedPromotions:', b'pageIO:'):

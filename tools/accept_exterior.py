@@ -546,7 +546,7 @@ def check_resident(data,enabled):
                 resident['reads']<=resident['bytes']<=131072*resident['reads'],'invalid resident read counts')
 
 
-def check_packed_worker(data,sizes,metadata,release,warm):
+def check_packed_worker(data,sizes,metadata,release,warm,*,expected='balanced'):
     assets=data['assets']
     check_worker(assets,True)
     pace=assets['pace']
@@ -556,11 +556,14 @@ def check_packed_worker(data,sizes,metadata,release,warm):
     wasm=[n for url,_,n in sizes if url.startswith('/stream/engine/')]
     catalog=metadata['catalog']
     index=sum(metadata['indexes'])
+    if expected=='balanced-audio':
+        require(pace['requestPeak100ms']<=262144 and pace['requestPeak1s']<=2097152,
+                'audio scheduling exceeded the packed request budget')
     require(assets['readWindow']['width']==3 and assets['readWindow']['overlapped']>0 and
             engine['raw']==release['wasmBytes'] and engine['requested']==512+release['catalogBytes']+sum(wasm) and
             sum(wasm)==(0 if warm else engine['encoded']) and engine['cached']==(engine['encoded'] if warm else 0)
             and len(wasm)+len(encoded)==len(sizes) and catalog>0 and max(encoded,default=0)<=65536 and
-            pace['profile']=='balanced' and pace['rate']==2097152 and pace['requestPeak1s']<=2097152+262144 and
+            pace['profile']==expected and pace['rate']==2097152 and pace['requestPeak1s']<=2097152+262144 and
             not pace['cancelled'] and not pace['flight'] and not pace['packed']['inFlight'] and
             pace['requested']==pace['arrived']==engine['requested']+catalog+index+sum(encoded) and
             not stored['queued'] and stored['used']<=320*1024**2 and

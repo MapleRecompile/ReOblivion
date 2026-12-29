@@ -94,3 +94,30 @@ class OutdoorIO(unittest.TestCase):
         rows = [r for r in window['soundReads'] if r[1] == burst['frame']]
         self.assertEqual([r[-1] for r in rows], [3, 2, 2, 2, 3, 2])
         self.assertEqual(next(r[4] for r in window['rows'] if r[0] == 500), 14*65536)
+
+    def test_packed_scene_and_engine_share_request_limits(self):
+        from tools.perf import camera_match, path_resume, path_trial, sound_reads
+        data = json.loads((REPORT/'outdoor-cold-timer-delta-io3-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        raw = json.loads((REPORT/'outdoor-cold-timer-io3-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        game = data['reload']
+        actual = outdoor_io.evidence(data, 'cold')
+        self.assertEqual(sound_reads.summarize(data), dict(reads=88, frames=41, longestUs=108000))
+        self.assertEqual(actual['timers'], [8, 7, 9, 5])
+        self.assertEqual(game['music']['underruns'], 0)
+        with path_resume.lighting(True), path_trial.configuration('1'):
+            self.assertTrue(camera_match.compare(raw, data)['comparable'])
+        io = actual['io']
+        self.assertEqual(io['start']['requested'], 195213218)
+        self.assertEqual([w['requested'] for w in io['windows']], [2819724, 3798760, 1917091, 1800105])
+        self.assertEqual(io['total']['requested'], 205548898)
+        self.assertEqual(sum(w['diskIndexes'] for w in io['windows']), 41984)
+        self.assertEqual(actual['budget']['received'], 14807960)
+        self.assertEqual(io['peaks']['requestPeak1s'], 2005012)
+        self.assertEqual(game['assets']['pace']['engine']['requested'], 16237830)
+        game['assets']['ranges']['payload'] += 1
+        with self.assertRaisesRegex(ValueError, 'packed totals'):
+            outdoor_io.traffic(game)
+        game['assets']['ranges']['payload'] -= 1
+        game['assets']['release']['catalog'] = '0'*64
+        with self.assertRaisesRegex(ValueError, 'asset release'):
+            outdoor_io.traffic(game)

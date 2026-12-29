@@ -83,7 +83,7 @@ def summarize(data):
     return dict(reads=count, frames=len(frames), longestUs=longest)
 
 
-def run(image, chrome, key, build, engine='cold', timer=False):
+def run(image, chrome, key, build, engine='cold', timer=False, packs=None):
     freeze = outdoor_engine.freeze
 
     def capture(routes, pinned=None):
@@ -91,7 +91,7 @@ def run(image, chrome, key, build, engine='cold', timer=False):
         return freeze(routes, pinned)
 
     with patch.object(outdoor_engine, 'freeze', capture):
-        return outdoor_io.run(image, chrome, key, build, engine, timer)
+        return outdoor_io.run(image, chrome, key, build, engine, timer, packs=packs)
 
 
 if __name__ == '__main__':
@@ -101,10 +101,11 @@ if __name__ == '__main__':
     cli.add_argument('--engine', choices=outdoor_engine.ENGINES, default='cold')
     cli.add_argument('--from-wasm', required=True)
     cli.add_argument('--music-timer', action='store_true')
+    cli.add_argument('--packs', type=Path, help='load both engine and packed assets through the page Worker')
     args = cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(), 'fresh output required')
     data = run(Path(os.environ['REOBLIVION_IMAGE']), args.chrome, args.from_wasm,
-               args.build, args.engine, args.music_timer)
+               args.build, args.engine, args.music_timer, args.packs)
     with args.output.open('x') as out:
         json.dump(data, out, separators=(',', ':'), allow_nan=False)
     outdoor_io.evidence(data, args.engine)
