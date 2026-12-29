@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,planeEngine}
+import {dispatchObjects,scanEngine,leanEngine,coldEngine,coldLeanEngine,zeroEngine,zeroLeanEngine,planeEngine}
   from '../../tools/perf/reference_build.mjs';
 
 test('only the measured scan build can append its one verified reference object',()=>{
@@ -47,20 +47,29 @@ test('only the pinned lean derivative shares the original scan prefix and must i
     assert.throws(()=>dispatchObjects({...trial,...override}),/scan object/);
 });
 
-test('pin cold scan driver, late prefix and exact full/lean pairing together',()=>{
+test('pin measured cold scan and zero STOS engine hashes',()=>{
   assert.equal(coldEngine,'da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9');
   assert.equal(coldLeanEngine,'76eefdad55d6ab3e71508134bf119d256b29bf9edf17d978f9181d96aa7d1822');
-  const driver={source:'driver.cpp',sha256:'42fa4aa3adb51b9e5a507a7b02b52cf6ed58cca06baef4ae6ad4c227733cb3d8'};
+  assert.equal(zeroEngine,'1956dce27cc8f7e9f6bf803548cf185cc021a1c2b848c2c6dbe2daa6b30fe842');
+  assert.equal(zeroLeanEngine,'c27e4838ac534993221fb1a7a3459efbaa179958f37d9066b6574df5c209ce89');
+});
+
+const cold={source:'driver.cpp',sha256:'42fa4aa3adb51b9e5a507a7b02b52cf6ed58cca06baef4ae6ad4c227733cb3d8'};
+const zero={source:'driver.cpp',sha256:'b499669b28b13782e21b1e9221f9625299a07a08cc90f198dae3fc1fc74ae0c2'};
+for (const [name,engine,stripped,driver,other,otherBase] of [
+  ['cold scan',coldEngine,coldLeanEngine,cold,zero,zeroEngine],
+  ['zero STOS',zeroEngine,zeroLeanEngine,zero,cold,coldEngine]
+]) test('pin '+name+' driver, late prefix and exact full/lean pairing together',()=>{
   const prefix={source:'prefix.cpp',sha256:'a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea96'};
   const scan={...prefix,sha256:'0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'};
   const original={...driver,sha256:'2718012145692c6c608cc1e095a84f2bd6d47464e5414c916d99abce105e1d97'};
-  const full={objects:[driver,prefix],latePrefix:true,wasm:{sha256:coldEngine}};
-  const postLink={mode:'lean',base:coldEngine};
-  const lean={...full,wasm:{sha256:coldLeanEngine},postLink};
+  const full={objects:[driver,prefix],latePrefix:true,wasm:{sha256:engine}};
+  const postLink={mode:'lean',base:engine};
+  const lean={...full,wasm:{sha256:stripped},postLink};
   for (const trial of [full,lean]) {
     assert.deepEqual(dispatchObjects(trial),[driver]);
     assert.equal(trial.objects.length,2);
-    for (const objects of [[original,prefix],[prefix],[driver,driver,prefix],[driver,original,prefix]])
+    for (const objects of [[other,prefix],[original,prefix],[prefix],[driver,driver,prefix],[driver,original,prefix]])
       assert.throws(()=>dispatchObjects({...trial,objects}),/scan driver/);
     for (const objects of [[driver,scan],[prefix,driver],[driver,prefix,prefix],[driver]])
       assert.throws(()=>dispatchObjects({...trial,objects}),/scan object/);
@@ -68,8 +77,9 @@ test('pin cold scan driver, late prefix and exact full/lean pairing together',()
   }
   for (const wrong of [{...full,postLink},{...full,wasm:lean.wasm},
       {...lean,postLink:{mode:'lean',base:scanEngine}},{...lean,postLink:{...postLink,extra:0}},
-      {...lean,postLink:{mode:'other',base:coldEngine}},{...lean,wasm:{sha256:leanEngine}}])
+      {...lean,postLink:{mode:'lean',base:otherBase}},
+      {...lean,postLink:{mode:'other',base:engine}},{...lean,wasm:{sha256:leanEngine}}])
     assert.throws(()=>dispatchObjects(wrong),/postLink/);
-  for (const sha256 of [scanEngine,planeEngine,coldEngine.toUpperCase()])
+  for (const sha256 of [scanEngine,planeEngine,engine.toUpperCase()])
     assert.throws(()=>dispatchObjects({...full,wasm:{sha256}}),/scan object|dispatch build/);
 });

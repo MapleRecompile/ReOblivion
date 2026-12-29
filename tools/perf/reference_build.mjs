@@ -4,17 +4,21 @@ export const scanEngine='ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971
 export const leanEngine='6c0132724c772876eb13a3cfe9c3ada4232224fc0a366fca15063110ca7d23bc';
 export const coldEngine='da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9';
 export const coldLeanEngine='76eefdad55d6ab3e71508134bf119d256b29bf9edf17d978f9181d96aa7d1822';
+export const zeroEngine='1956dce27cc8f7e9f6bf803548cf185cc021a1c2b848c2c6dbe2daa6b30fe842';
+export const zeroLeanEngine='c27e4838ac534993221fb1a7a3459efbaa179958f37d9066b6574df5c209ce89';
 export const planeEngine='3f73b7b18a8fae92ed0e44f93c4fb5559bbc0a6626249050164ee667733aaaf5';
 const planePrefix='fe65b777d3b1ffdcfe45ceb500eebac6c5385af9f54ec9a14bf6a9473c5a92b4';
-const bases=new Map([[leanEngine,scanEngine],[coldLeanEngine,coldEngine]]);
-const prefixes=new Map([
-  [scanEngine,'0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'],
-  [coldEngine,'a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea96']
+const coldPrefix='a846585b0a93c85fb883773f7c62b1f5fbec85b29469174403ff2da1139fea96';
+const bases=new Map([[leanEngine,scanEngine],[coldLeanEngine,coldEngine],[zeroLeanEngine,zeroEngine]]);
+// Both cold variants have the same late object. The zero STOS change is in driver.cpp.
+const scans=new Map([
+  [scanEngine,{prefix:'0231a680462f0bbc417694362e892c68c2d6613a8da39eca7841d386b84e5afe'}],
+  [coldEngine,{prefix:coldPrefix,driver:'42fa4aa3adb51b9e5a507a7b02b52cf6ed58cca06baef4ae6ad4c227733cb3d8'}],
+  [zeroEngine,{prefix:coldPrefix,driver:'b499669b28b13782e21b1e9221f9625299a07a08cc90f198dae3fc1fc74ae0c2'}]
 ]);
-const coldDriver='42fa4aa3adb51b9e5a507a7b02b52cf6ed58cca06baef4ae6ad4c227733cb3d8';
 
 export function isScanEngine(sha) {
-  return prefixes.has(bases.get(sha)??sha);
+  return scans.has(bases.get(sha)??sha);
 }
 
 export function dispatchObjects(trial) {
@@ -25,17 +29,18 @@ export function dispatchObjects(trial) {
   if ((base!==undefined)!==Object.hasOwn(trial,'postLink') || (base &&
       (post?.mode!=='lean' || post.base!==base || Object.keys(post).length!==2)))
     throw Error('incompatible dispatch build postLink');
-  if (sha!==planeEngine && !prefixes.has(full)) {
+  const scan=scans.get(full);
+  if (sha!==planeEngine && !scan) {
     if (trial.latePrefix) throw Error('incompatible dispatch build');
     return rows;
   }
   const last=rows.at(-1);
-  if (trial.latePrefix!==true || last?.source!=='prefix.cpp' || last.sha256!==(prefixes.get(full)??planePrefix) ||
+  if (trial.latePrefix!==true || last?.source!=='prefix.cpp' || last.sha256!==(scan?.prefix??planePrefix) ||
       rows.filter(row=>row.source==='prefix.cpp').length!==1)
     throw Error('unverified reference scan object');
-  if (full===coldEngine) {
+  if (scan?.driver) {
     const drivers=rows.filter(row=>row.source==='driver.cpp');
-    if (drivers.length!==1 || drivers[0].sha256!==coldDriver)
+    if (drivers.length!==1 || drivers[0].sha256!==scan.driver)
       throw Error('unverified reference scan driver');
   }
   return rows.slice(0,-1);
