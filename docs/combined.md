@@ -121,3 +121,29 @@ node tools/perf/engine_reuse.mjs build/fps-compare-lean/candidate build/fps-comb
 .venv/bin/python -B -m unittest tests.test_engine_combination tests.test_lod_math tests.test_locked_pair
 node --test tests/perf/reference_build.test.mjs
 ```
+
+## 固定浏览器脚本的两次户外复测
+
+沿用同一份门口存档、插件列表、1080p 和短视距。开启简化灯光、后台寻路、音乐补页后恢复优先级、合并渲染通道及四槽锁缓存。先跑内联组合，再跑冷入口版本。第一次启动前冻结两轮的 JavaScript 路由字节，另行计算路径和脚本内容的组合摘要。两轮均无额外角色探针，保留整个 120 秒的转镜间隔。局部资源逐页读取，未开启三页并发或网络限速。此组数据不能单独归因到某次 JS 修改。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.outdoor_engine \
+  --engine inline \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --build build/fps-combined-inline-lean/candidate \
+  --output build/inline-outdoor.json \
+  --second-build build/fps-compare-lean/candidate \
+  --second-output build/cold-outdoor.json
+.venv/bin/python -B -m unittest tests.test_outdoor_engine
+```
+
+| 引擎 | 帧间隔数 | FPS | 最慢 10 秒 FPS | P99 毫秒 | 最慢 1% FPS | 最长毫秒 | 超过 50 毫秒 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [内联组合](../reports/tes4-1.0.228-cb6aa2fb/outdoor-inline-120s-1920x1080-7a071cbb656d-local.json) | 6,910 | 57.57 | 53.50 | 28.601 | 23.96 | 147.300 | 14 |
+| [冷入口](../reports/tes4-1.0.228-cb6aa2fb/outdoor-cold-120s-1920x1080-76eefdad55d6-local.json) | 6,632 | 55.25 | 50.40 | 30.601 | 22.54 | 149.301 | 16 |
+
+两次起点一致，转镜检查点最大水平距离为 3.853，朝向一致。内联组合在这对顺序测量中平均少 0.729 ms/帧，P99 少 2 ms，最慢 10 秒多 3.1 FPS。两次均未通过稳定性四项要求。本轮未反转运行顺序，两次收到的资源量也有差异，不能排除预热、背景负载与场景变化。保留原默认选择。
+
+两版音乐最低提前量分别为 2,700 和 2,672 ms，均无音乐缓冲欠载。最长帧分别为第 5,934 和 5,736 帧，锁计数 115,952 和 115,807，显式等待均为 0。以每帧 1/60 秒为限，分别累加每个慢帧的超出部分，不扣快帧富余时间。内联组合共超出 7,135 ms，其中没有收到资源页、帧耗不超过 50 ms、再扣除等待和主动让出的部分占 5,173 ms（72.5%）。冷入口相应值为 7,925 / 10,067 ms（78.7%）。因此即使把大尖峰和补页解决，普通帧仍应优先优化。[复核脚本](../tools/perf/outdoor_engine.py)同时核对时序、相机、渲染和音频。
