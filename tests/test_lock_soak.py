@@ -165,3 +165,40 @@ class LockSoak(unittest.TestCase):
             self.assertTrue(data['asyncMusicStart'])
             self.assertEqual(data['ini']['preset'],'control')
             self.assertEqual(data['ini']['windows'][1]['submissions'],4*41)
+
+    def test_sampled_runs_keep_profile_windows_separate_from_frame_budget(self):
+        with self.assertRaisesRegex(ValueError,'profiling'):
+            lock.run(None,None,None,None,None,profile_us=500)
+        with self.assertRaisesRegex(ValueError,'profiling'):
+            lock.run(None,None,None,None,None,timing=True,profile_us=1)
+        def launch(image,chrome,key,build,digest,mode,setup,*,module):
+            with TemporaryDirectory() as folder:
+                host=Path(folder)
+                prepare(host)
+                files=routes()
+                setup(files,host)
+                code=files[SOAK][1]()
+                self.assertIn(b'locks:locks.splice(0),cpu',code)
+                self.assertEqual(code.count(b'console.profile('),1)
+                subprocess.run(['node','--input-type=module','--check'],input=code,check=True)
+            rows=samples(True)
+            for i,row in enumerate(rows):
+                row.update(frame=i*41,elapsedMs=i*30000,pollCalls=i*100)
+                if i:
+                    row['cpu']=dict(begin=i*30000-19000,end=i*30000-4000,first=i*41-26,
+                                    last=i*41-5,draws=100,waitMs=0,yieldMs=0)
+            return dict(summary={},reload=dict(wasmSha256=digest,browser='Chrome',movement={},
+                        soak=rows,music=dict(underruns=0)),sidecarSha256='test',continuousBatch=True,
+                        mathBatch=True,scanModes='on',stateModes='on',inlineModes='on')
+
+        def capture(chrome,interval,run):
+            profile=dict(samples=40,gaps=2,interval=interval,elapsedUs=15000000,
+                         rows=[[k,'00401000',5,5] for k in ('router','unit','zone','fn')])
+            return run('launcher'),[profile,profile]
+
+        with patch.object(lock.plane_soak,'inline_run',side_effect=launch), \
+                patch.object(lock.player_cpu,'capture',side_effect=capture):
+            report=lock.run(None,None,None,None,'wasm',timing=True,profile_us=733)
+            self.assertNotIn('summary',report)
+            self.assertEqual(report['zones'],[[0x401000,10,10]])
+            self.assertEqual(report['windows'][1]['counts30s']['lockHits'],82)

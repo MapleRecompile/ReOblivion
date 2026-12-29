@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from tools.analyze.pe import require
-from tools.perf import ini_soak,plane_soak,quick_soak,reference_soak
+from tools.perf import ini_soak,plane_soak,player_cpu,quick_soak,reference_soak,soak_cpu
 from tools.perf.scalar_soak import SOAK
 
 CRITICAL='/web/host/critical.mjs'
@@ -99,22 +99,50 @@ def verify(samples,*,timing=False):
     return result
 
 
-def run(image,chrome,key,build,digest,*,timing=False,async_music=False):
+def run(image,chrome,key,build,digest,*,timing=False,async_music=False,profile_us=None):
     from tools.perf import lock_cache
     require(not async_music or timing,'async music requires a continuous run')
 
+    if profile_us is not None:
+        require(timing and 100<=profile_us<=2000,'profiling requires --timing and a 100-2000 us interval')
+
     def setup(routes,host):
+        if profile_us is not None:
+            soak_cpu.instrument(routes)
         install(routes,host,timing=timing)
         if async_music:
             ini_soak.install(routes,'control',async_music=True)
 
-    data=plane_soak.inline_run(image,chrome,key,build,digest,'lock',setup,module=lock_cache)
+    def launch(browser):
+        return plane_soak.inline_run(image,browser,key,build,digest,'lock',setup,module=lock_cache)
+
+    if profile_us is None:
+        data=launch(chrome)
+    else:
+        data,profiles=player_cpu.capture(chrome,profile_us,launch)
     if async_music:
         ini_soak.record(data,'control',async_music=True)
     data['summary'].update(verify(data['reload']['soak'],timing=timing))
     data['mergeModes']='on'
     data['lockModes']='on' if timing else dict(A='off',B='on')
+    if profile_us is not None:
+        return profile_report(data,profiles,profile_us)
     return data
+
+
+def profile_report(data,profiles,interval):
+    # Keep sampled timings out of uninstrumented frame-budget comparisons.
+    result=soak_cpu.summarize(data,profiles,interval)
+    result.update({k:data[k] for k in ('continuousBatch','mathBatch','sidecarSha256',
+                   'scanModes','stateModes','inlineModes','mergeModes','lockModes')})
+    result['asyncMusicStart']=data.get('asyncMusicStart',False)
+    result['zones']=player_cpu.counts(profiles)
+    rows=data['reload']['soak']
+    for i,w in enumerate(result['windows']):
+        require(sum(z[i+1] for z in result['zones'])==w['hits']['zone'],'missing profile zones')
+        w['counts30s']={k:rows[i+1][k]-rows[i][k] for k in ('frame','pollCalls','pollTurns','pairs',
+                         'stateHits','constantHits','mathHits','inlineHits','lockHits','sideCalls','idle')}
+    return result
 
 
 def main():
@@ -126,13 +154,18 @@ def main():
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--timing',action='store_true',help='enable lock batching from startup')
     cli.add_argument('--async-music',action='store_true',help='verify asynchronous music with --timing')
+    cli.add_argument('--profile-us',type=int,help='sample Worker CPU during --timing, replacing FPS output')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
-             timing=args.timing,async_music=args.async_music)
+             timing=args.timing,async_music=args.async_music,profile_us=args.profile_us)
     with args.output.open('x') as file:
         file.write(json.dumps(data,separators=(',',':'))+'\n')
-    print(data['summary'] if args.timing else data['summary']['locks'])
+    if args.profile_us is None:
+        print(data['summary'] if args.timing else data['summary']['locks'])
+    else:
+        for row in data['windows']:
+            print(row['hits'],row['jsLocations'][:5])
 
 
 if __name__=='__main__':
