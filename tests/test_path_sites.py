@@ -57,3 +57,16 @@ class PathSites(unittest.TestCase):
             with self.assertRaises(ValueError):
                 path_sites.summarize(samples)
             window['siteTrace'][key] = save
+
+    def test_recorded_returns(self):
+        name = 'path-sites-1-distance-120s-1920x1080-76eefdad55d6-local.json'
+        data = json.loads((REPORT/name).read_bytes())
+        v = path_sites.evidence(data)
+        self.assertEqual((v['frame'], v['hits'], v['omitted']), (4043, 26890, 81))
+        self.assertEqual(v['coverage'], dict(gaps=166, us=98800, entries=[0]*3, locks=31265))
+        self.assertEqual(v['ranked'][:2], [
+            dict(pc='0x4529b2', caller='0x0', gaps=166, hits=7201, us=98800),
+            dict(pc='0x497b2a', caller='0x66ca59', gaps=166, hits=166, us=98800)])
+        data['pathSites']['ranked'][1]['hits'] += 1
+        with self.assertRaisesRegex(ValueError, 'changed path site evidence'):
+            path_sites.evidence(data)

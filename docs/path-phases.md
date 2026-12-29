@@ -83,3 +83,22 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.path_inventory --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --background 1 --output build/path-inventory.json
 .venv/bin/python -B -m unittest tests.test_path_inventory
 ```
+
+## 提交间隔中的共同调用点
+
+[此次采样](../reports/tes4-1.0.228-cb6aa2fb/path-sites-1-distance-120s-1920x1080-76eefdad55d6-local.json)的首个搜索帧为第 4,043 帧，共 167.1 ms，发生了 171 次提交。扣除包含搜索过程或上述三处额外数据加锁的间隔后，余下 166 个间隔共 98.8 ms。[采样器](../tools/perf/path_sites.py)只统计客体主线程上成功批处理的导入返回点，排除释放操作与边界事件。每段保留前 48 项，26,890 次命中中有 81 次未列入分项。下表为命中次数下限。多个调用点可以出现在同一间隔，不能将间隔时长当成单个函数耗时。
+
+| 导入返回地址 | 上层返回地址 | 间隔数 | 命中次数 | 原版 1.0.228 中的操作 |
+| --- | --- | ---: | ---: | --- |
+| `0x4529b2` | 未采集 | 166 | 7,201 | `GetCurrentThreadId` 返回后与保存的线程号比较，读取对象标志位 0 或 18 |
+| `0x497b2a` | `0x66ca59` | 166 | 166 | 经 `0x497b20` 进入临界区，随后调用 `0x6e0f60` |
+| `0x401a67` | `0x5db967` | 165 | 1,235 | `0x401ea0` 返回，成功时清空对象前两项 |
+| `0x401d11` | `0x5dba14` | 165 | 1,235 | `0x401ec0` 返回，随后退出函数 |
+
+下一步可先从 `0x66ca59` 处按调用边界分段计时，对照 `0x6e0f60` 前后的耗时。线程号在调度切换后可能不同，不能把比较结果跨线程复用。带采样的全程平均为 38.69 FPS，最长帧达 951.3 ms，音乐最低提前量 2,699 ms，欠载为零。这组数据只用来定位调用点。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.path_sites --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --background 1 --output build/path-sites.json
+.venv/bin/python -B -m unittest tests.test_path_sites
+```
