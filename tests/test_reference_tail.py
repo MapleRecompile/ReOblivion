@@ -87,3 +87,18 @@ class ReferenceTail(unittest.TestCase):
                 counts[i+j]=0
         with self.assertRaisesRegex(ValueError,'scan inactive'):
             tail.report(data)
+
+    def test_inline_math_tail_compares_only_inline_hits(self):
+        data=recorded('refscan-inline-1920x1080-ec00c32b8cf3')
+        result=tail.report(data)
+        self.assertEqual(result['toggle'],'inline')
+        for pattern,order in result['orders'].items():
+            self.assertEqual(order['A']['workload']['inlineHits']['p95'],0)
+            self.assertGreater(order['B']['workload']['inlineHits']['median'],0)
+            for arm in 'AB':
+                stats=order[arm]
+                self.assertGreater(stats['workload']['stateHits']['median'],0)
+                self.assertEqual(stats['p99Ms'],data['summary']['orders'][pattern][arm]['p99Ms'])
+        data['stateModes']={'A':'off','B':'on'}
+        with self.assertRaisesRegex(ValueError,'wrong inline'):
+            tail.report(data)
