@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {open,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {dispatchObjects} from './perf/reference_build.mjs';
 import {playStops} from './play_stops.mjs';
 import measured from './perf/dispatch_builds.json' with {type:'json'};
 
@@ -16,7 +17,7 @@ function checkDispatch(base,trial) {
     }
     return result;
   };
-  const a=hashes(base),b=hashes(trial);
+  const a=hashes(base),b=hashes({objects:dispatchObjects(trial)});
   const expected=new Set(['driver.cpp','regions.cpp']);
   if (base.profile!==trial.profile || base.schema!==1 || trial.schema!==1 ||
       a.size!==b.size || !a.has('initializers/initializers.cpp') ||

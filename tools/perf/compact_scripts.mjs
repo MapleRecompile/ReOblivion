@@ -3,6 +3,7 @@
 import {createHash} from 'node:crypto';
 import {readFile,realpath,stat} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {scanEngine} from './reference_build.mjs';
 
 const compact='9064ff8f64550b849b0ccad666967a143da20fa37c622b22341dfb9c507728c0';
 
@@ -13,7 +14,7 @@ const lookup='e498f94dc7f19fadcf580524590ca15c69c878b5b924a77c8ea2a52406c13c11';
 const setters='3bf9e7ce585665e3156d59610e007e82ce55ac9bfbc80da93fe90417a2ae89fd';
 
 export async function compactScripts(root,key,sha,batch) {
-  if (![compact,virtual,lookup,setters].includes(sha) || batch!=='1') throw Error('sidecar requires compact dispatch and batch polling');
+  if (![compact,virtual,lookup,setters,scanEngine].includes(sha) || batch!=='1') throw Error('sidecar requires compact dispatch and batch polling');
   const session=/^(\.compact-play-[a-z0-9_]{8}):([a-f0-9]{64})$/.exec(key);
   if (!session) throw Error('invalid sidecar session');
   const path=resolve(root,'build',session[1],'scalar-scripts.json');
