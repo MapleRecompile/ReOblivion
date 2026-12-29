@@ -16,7 +16,7 @@
 .venv/bin/python -m tools.perf.play_compact --lookup --math
 ```
 
-[本机 1080p 室外转镜 60 秒](docs/batch-coverage.md#数学与常量组合独立计时)平均 **31.75 FPS**，最差 10 秒为 31.2 FPS，尚未达到稳定 60 FPS。测试使用原版 1.0.228 和专用场景存档。完整游戏流程与远端分块传输仍需验证。
+[本机 1080p 室外转镜 60 秒](docs/gpu-hot-path.md#独立运行与四项联合对照)新版两次独立实测为 **25.78 和 29.84 FPS**，旧版同期对照为 30.96 FPS。同实例交替测试中，新版每帧节省约 0.09–0.14 ms，尚未达到稳定 60 FPS。测试使用原版 1.0.228 和专用场景存档。完整游戏流程与远端分块传输仍需验证。
 
 引擎选项互斥。默认紧凑版之外，`--virtual` 使用 [59 处受保护的间接调用](docs/dynamic-edges.md#独立虚调用试玩版)。`--lookup` 在该基础上增加[两段查表](docs/lookup-batch.md)，匹配失败就逐项执行。`--setters` 再尝试[两段虚调用循环](docs/setter-loops.md#修复版与数学模块组合)，配合 `--math` 单独实测 31.52 FPS。各引擎均支持分块加载和 Mod 管理器。
 
@@ -27,7 +27,7 @@
 | [`--sidecar`](docs/scalar-sidecar.md) | 由辅助 Wasm 合并标量调用 | 26.93 FPS |
 | [`--continuous`](docs/scalar-sidecar.md#连续批处理与七窗口冷却) | 低命中窗口后继续尝试合并 | 30.37 FPS |
 | [`--constants`](docs/batch-coverage.md#d3d9-常量批处理实测) | VS/PS 浮点常量写入后可在批内继续 | 30.61 FPS |
-| [`--math`](docs/batch-coverage.md#在常量批处理上组合-d3dx-数学调用) | 支持八种 D3DX 矩阵和向量调用 | 31.75 FPS |
+| [`--math`](docs/batch-coverage.md#在常量批处理上组合-d3dx-数学调用) | 支持八种 D3DX 矩阵和向量调用 | 31.75 FPS（历史） |
 
 等终端显示服务地址后，用 Chrome 打开[本机分块试玩](http://127.0.0.1:8937/#balanced-engine-io3)或[分块 Mod 管理器](http://127.0.0.1:8937/?mods=1#balanced-engine-io3)。按 Ctrl+C 停止服务并清理本次 Wasm。已有匹配的独立构建时，可以加 `--build 目录` 省去重新编译，该目录会保留。另可加 `--port 8938` 变更端口，对应使用终端里的新地址。启动器仅监听本机回环地址。
 

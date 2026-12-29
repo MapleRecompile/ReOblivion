@@ -139,3 +139,24 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.gpu_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-vlook/candidate --output build/gpu-preparation.json
 .venv/bin/python -m tools.perf.constant_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-vlook/candidate --output build/draw-time.json --math --timing
 ```
+
+### 独立运行与四项联合对照
+
+三次独立运行按表中顺序执行。使用同一查表 Wasm、数学辅助模块、原版镜像、专用存档和 Chrome 159，1920×1080，每次室外转镜 60 秒，无 CPU 采样或路径切换。首轮加载阶段并行跑过回归，正式计时开始前已结束。旧版对照将 `web/gpu/programmable.mjs` 和 `web/host/d3d_draw.mjs` 的本机响应替换为 `831a55e2` 原文，报告附两份摘要。其余运行使用 `8955e836` 的两个文件。复测时可在对应版本分别执行上节最后一条命令并更换输出文件名。
+
+| 版本 | 平均 FPS | 最差 10 秒 FPS | 两窗 P95 ms | 两窗 P99 ms | 超过 50 / 100 ms 帧数 | 音乐欠载 |
+|---|---:|---:|---:|---:|---:|---:|
+| [新版首轮](../reports/tes4-1.0.228-cb6aa2fb/draw-time-1920x1080-e498f94dc7f1-local.json) | 25.78 | 23.7 | 51.3 / 47.4 | 62.0 / 63.8 | 72 / 4 | 0 |
+| [旧版对照](../reports/tes4-1.0.228-cb6aa2fb/draw-control-831a55e2-1920x1080-e498f94dc7f1-local.json) | 30.96 | 28.5 | 38.7 / 33.5 | 47.6 / 43.5 | 12 / 0 | 0 |
+| [新版复测](../reports/tes4-1.0.228-cb6aa2fb/draw-repeat-1920x1080-e498f94dc7f1-local.json) | 29.84 | 29.2 | 39.8 / 38.4 | 47.9 / 48.2 | 7 / 0 | 0 |
+
+新版复测 1,792 帧间隔平均 33.51 ms，显式等待和让出分别为 0.144 和 0.172 ms。扣除二者仍比 60 FPS 的预算多 16.53 ms。首轮和复测之间波动大，两个新版结果都低于旧版对照。[历史 31.75 FPS](batch-coverage.md#数学与常量组合独立计时)也不能代表每次启动的水平。音乐欠载计数不评估音质。
+
+[四项联合对照](../reports/tes4-1.0.228-cb6aa2fb/gpu-with-views-1920x1080-e498f94dc7f1-local.json)用 `341c7dcf` 的 `tools.perf.gpu_soak`，在上节双序命令中另加 `--include-views`，更换输出文件名。A 每次构造整数和布尔前缀视图，B 复用视图。两侧都取当前寄存器值，沿用同一设备、管线和寄存器暂存区。用[切换测试](../tests/test_gpu_soak.py)验证 A/B 交替时的分配次数和实际字节。
+
+| 顺序 | B 更快组数 | 每组 A−B 中位数 ms/帧 | A/B 平均 ms | A/B P95 ms | A/B P99 ms |
+|---|---:|---:|---:|---:|---:|
+| ABBABAAB | 71/118 | +0.1375 | 30.617 / 30.473 | 33.6 / 33.2 | 39.7 / 41.6 |
+| BAABABBA | 69/118 | +0.0875 | 30.686 / 30.403 | 34.0 / 33.3 | 44.4 / 39.9 |
+
+两窗平均值、组差中位数和 P95 都支持保留这组改动，第一窗 P99 变差。该轮音乐欠载为零。混合运行的 32.69 FPS 包含两个实现，不能视为新版独立试玩结果。相对 16.67 ms 的整帧预算，节省仍很小。后续优先测试[普通帧分派](walk-cpu.md#普通帧中主热区以外的分派)，并在其他路线复核长帧。
