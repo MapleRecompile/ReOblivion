@@ -47,6 +47,14 @@ def insert(driver):
 def generate(source,pcs,rows):
     mapping={f'0x{pc-0x400000:08X}':rows[pc] for pc in pcs}
     zones=region_source(source,mapping,pcs,indexed=True,front=True)
+    # Inline copies can reorder flag updates across a trapping load. Use
+    # the original compiled functions, retaining only the zone control flow.
+    marker='__attribute__((noinline)) bool zone_'
+    require(zones.count(marker)==len({pc>>9 for pc in pcs}),'unexpected secondary zones')
+    body=zones[zones.index(marker):]
+    require(body.count('hot_')==len(pcs),'unexpected secondary calls')
+    decl=''.join(f'void fn_{pc:08x}(X86*);\n' for pc in pcs)
+    zones='#include "layout.h"\n#include "x86.h"\nextern unsigned reob_fault;\n'+decl+body.replace('hot_','fn_')
     # A fused successor may trap before the usual post-block assignment.
     # Publish its PC before jumping, as run() does on every cold entry.
     edge=r'--left; goto L_([0-9a-f]{8});'

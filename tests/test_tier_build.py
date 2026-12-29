@@ -36,6 +36,11 @@ uint32_t run(uint32_t budget) {
             (source/'a.cpp').write_text('\n'.join(lines))
             rows[pcs[0]]['targets']=['0x1008','0x100c','0x1200']
             code=generate(source,pcs,rows)
+            self.assertNotIn('hot_',code)
+            self.assertNotIn('always_inline)) static void',code)
+            for pc in pcs:
+                self.assertEqual(code.count(f'void fn_{pc:08x}(X86*);'),1)
+                self.assertEqual(code.count(f'fn_{pc:08x}(c);'),1)
             self.assertEqual(code.count('goto L_'),1)
             self.assertIn('if (!left || reob_fault) return true;',code)
             self.assertIn('if (c->eip == 0x401008u) { --left; static_cast<volatile uint32_t&>(prev)'
