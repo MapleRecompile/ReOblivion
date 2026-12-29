@@ -183,3 +183,25 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.combined_transform_check --reference build/fps-locks/ref --cold build/fps-locks/base --lean-cold build/fps-locks/cold --trial build/fps-locks/seven-full --lean-trial build/fps-locks/seven --output build/combined-transform-checks.json
 .venv/bin/python -B -m tools.perf.check_compact_sidecar --build build/fps-locks/seven-full --lock-cache --merge-passes --async-music --music-timer --short-distance --reduced-lighting --background-pathing --combined-transform --lean-engine --check-stream
 ```
+
+### 七项组合 1080p 独立转镜
+
+[完整记录](../reports/tes4-1.0.228-cb6aa2fb/outdoor-combined-transform-timer-io3-120s-1920x1080-16ad377fe41f-local.json)使用七项精简构建，带[短批次 WebGPU 资源记录](gpu-short-batches.md)，开启短视距、简化光照、后台寻路、异步音乐、计时唤醒和三页限速。Chrome 启动至转镜前请求 214,778,433 B 资源，转镜再请求 14,416,876 B，其中音效 11,534,336 B，音乐 2,882,540 B。此项统计来自测试用资源读取器，Wasm 由独立本地路由提供，不能把这次传输和上一项 HTTP 验收合并为同一次启动。
+
+| 时间窗口 | 前 30 秒 | 30–60 秒 | 60–90 秒 | 90–120 秒 |
+|---|---:|---:|---:|---:|
+| 帧数 | 1,474 | 1,527 | 1,512 | 1,515 |
+| FPS | 49.08 | 50.91 | 50.41 | 50.47 |
+| 显式等待 ms | 1,146.6 | 582.1 | 835.9 | 505.9 |
+
+全程 6,028 帧，平均 50.22 FPS，最差十秒 47.1 FPS，P99 为 38.3 ms，最慢 1% 为 9.69 FPS。四项均未通过。每帧扣掉等待与主动让出后仍为 19.145 ms，离 60 FPS 差 2.478 ms。未收页且原始帧间隔不超过 50 ms 的帧，扣除暂停后仍贡献 13.96 秒超额时间，占全部 19.77 秒的 70.6%。独立启动时负载和资源需求有波动，不能将其与五块变换单项的帧率差解释为净收益。
+
+- 第 1,725 帧 293.0 ms，显式等待 259.6 ms，收到 768 KiB 音效。全程请求峰值 256 KiB/100 ms 和 2 MiB/s，到达峰值 448 KiB/100 ms 和 2.0625 MiB/s。
+- 第 5,192 帧结束于 102.643 秒，53,728 次缓存锁进出，耗时 149.1 ms，未收页，无显式等待，主动让出 0.4 ms。
+- 音乐余量最低 2,687 ms，欠载为零。85 次音乐让出有 6 次超过 20 ms，均有优先级提升，只有 3 次所在帧同时收到音乐页。第 5,954 帧让出 239.4 ms，其中 239.3 ms 为音乐调度，收到一页音乐。时间重叠不足以确定耗时属于读取、回调还是任务排队。这次没有线程时钟或人工听感记录。
+
+```sh
+.venv/bin/python -B -m tools.perf.outdoor_io --engine combined-transform --music-timer \
+  --chrome "$CHROME" --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b \
+  --build build/fps-locks/seven --output build/seven-outdoor.json
+```

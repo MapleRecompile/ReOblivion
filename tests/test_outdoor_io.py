@@ -158,3 +158,22 @@ class OutdoorIO(unittest.TestCase):
         self.assertEqual(frames[data['pathTrial']['mostLocks']['frame']], [218700, 0, 2000, 0, 0, 0, 0])
         with self.assertRaisesRegex(ValueError, 'unexpected player build'):
             outdoor_io.evidence(data, 'cold')
+
+    def test_combined_transform_real_frame_and_music_budget(self):
+        data = json.loads((REPORT/'outdoor-combined-transform-timer-io3-120s-1920x1080-16ad377fe41f-local.json').read_bytes())
+        result = outdoor_io.evidence(data, 'combined-transform')
+        self.assertEqual(result['timing']['intervals'], 6028)
+        self.assertEqual(result['timing']['metrics']['worst10sFps'], [47.1, 47.1])
+        self.assertEqual(result['budget']['received'], 14416876)
+        self.assertEqual(result['io']['start']['requested'], 214778433)
+        self.assertEqual(result['io']['peaks']['requestPeak100ms'], 256 << 10)
+        self.assertEqual(data['reload']['music']['underruns'], 0)
+        samples = data['reload']['soak'][1:]
+        slow = [p for sample in samples for p in sample['parks'] if p[1]>20000]
+        rows = {row[0]: row for sample in samples for row in sample['demand']['rows']}
+        self.assertEqual(len(slow), 6)
+        self.assertEqual(sum(bool(rows[p[0]][6]) for p in slow if p[0] in rows), 3)
+        self.assertEqual(rows[5954], [5954, 262901, 0, 239400, 0, 0, 65536, 0])
+        self.assertEqual(rows[5192], [5192, 149100, 0, 400, 0, 0, 0, 0])
+        with self.assertRaisesRegex(ValueError, 'unexpected player build'):
+            outdoor_io.evidence(data, 'compose')
