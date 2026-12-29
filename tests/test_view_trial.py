@@ -71,3 +71,17 @@ const after=grass();""")
         for key in effects:
             self.assertEqual((rows[key]['reads'], rows[key]['applied'], rows[key]['writes']), (1, 1, 0))
             self.assertNotIn(key, ini_soak.DISTANCE)
+
+    def test_measured_effects_keep_the_same_camera_and_reduce_draws(self):
+        suffix = '-1-distance-120s-1920x1080-76eefdad55d6-local.json'
+        a, b = (json.loads((REPORT/('path-'+name+suffix)).read_bytes()) for name in ('phases', 'lighting'))
+        effects = ('canopy', 'specular', 'waterDepth')
+        self.assertTrue(view_trial.compare(a, b, effects)['comparable'])
+        self.assertNotIn('land', b['ini']['settings'])
+        x, y = (d['summary']['frames']['all'] for d in (a, b))
+        self.assertLess(y['draws']/y['intervals'], .86*x['draws']/x['intervals'])
+        with self.assertRaises(ValueError):
+            view_trial.compare(a, b, effects[:2])
+        b['ini']['settings']['waterDepth']['events'][0]['stored'] = '0'
+        with self.assertRaisesRegex(ValueError, 'ambiguous override'):
+            view_trial.compare(a, b, effects)
