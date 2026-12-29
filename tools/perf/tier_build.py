@@ -99,7 +99,8 @@ def generate(source,pcs,rows,*,pages=False):
     return (zones+route).replace('zone_','tier_zone_')+control
 
 
-def rewrite(source,paired,minimum,result,*,pages=False):
+def rewrite(source,paired,minimum,result,*,pages=False,fused=False):
+    require(not (pages and fused),'choose only one secondary layout')
     require(paired,'need late object')
     lookup(source,False)
     m=snapshot(source)
@@ -113,7 +114,15 @@ def rewrite(source,paired,minimum,result,*,pages=False):
     pcs=tuple(pc for pc,a,_ in record['counts'] if a>=minimum and pc not in hot)
     require(len(hot)==9042 and len(pcs)==stats['blocks'] and not hot.intersection(pcs),
             'unexpected primary tier')
-    files={'driver.cpp':insert((source/'driver.cpp').read_text()),'prefix.cpp':generate(source,pcs,rows,pages=pages)}
+    driver=insert((source/'driver.cpp').read_text())
+    if fused:
+        from tools.perf import tier_fused
+        driver=tier_fused.activate(driver)
+        prefix=tier_fused.generate((source/'dispatch.inc').read_text(),pcs,rows)
+        m['generator']['tools/perf/tier_fused.py']=sha(Path(tier_fused.__file__))
+    else:
+        prefix=generate(source,pcs,rows,pages=pages)
+    files={'driver.cpp':driver,'prefix.cpp':prefix}
     for name,body in files.items():
         (source/name).write_text(body)
         m['files'][name]=sha(source/name)
@@ -122,7 +131,7 @@ def rewrite(source,paired,minimum,result,*,pages=False):
     for tool in (Path(__file__),Path(__file__).with_name('ordinary_tier.py')):
         m['generator']['tools/perf/'+tool.name]=sha(tool)
     (source/'manifest.json').write_text(json.dumps(m,sort_keys=True,indent=2)+'\n')
-    result.update(pcs=pcs,pages=pages,selection=stats,sourceMap=profile['sourceMap'],sample=DIGEST)
+    result.update(pcs=pcs,pages=pages,fused=fused,selection=stats,sourceMap=profile['sourceMap'],sample=DIGEST)
     print(stats,flush=True)
 
 
@@ -130,10 +139,12 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output',required=True,type=Path)
     cli.add_argument('--minimum',type=int,default=4)
-    cli.add_argument('--pages',action='store_true',help='use zero-initialized page ordinals')
+    mode=cli.add_mutually_exclusive_group()
+    mode.add_argument('--fused',action='store_true',help='share one page switch with the original shard fallback')
+    mode.add_argument('--pages',action='store_true',help='use zero-initialized page ordinals')
     args=cli.parse_args()
     result={}
-    wasm=build_trial(args.output,True,lambda src,pair:rewrite(src,pair,args.minimum,result,pages=args.pages),late_prefix=True)
+    wasm=build_trial(args.output,True,lambda src,pair:rewrite(src,pair,args.minimum,result,pages=args.pages,fused=args.fused),late_prefix=True)
     result.update(wasm=wasm['sha256'])
     with (args.output/'tier.json').open('x') as f:
         f.write(json.dumps(result,separators=(',',':'))+'\n')
