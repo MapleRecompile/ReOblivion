@@ -102,3 +102,28 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -B -m tools.perf.path_sites --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --background 1 --output build/path-sites.json
 .venv/bin/python -B -m unittest tests.test_path_sites
 ```
+
+## 取完结果到下一次提交
+
+在 `0x66ca30` 取结果时，[新探针](../tools/perf/path_collect.py)记录同一把锁 `0xae5180` 的进入与释放。进入时上层返回点为 `0x66ca59`，返回真、假时释放的上层返回点分别为 `0x66cb06` 和 `0x66cb47`。返回值只代表本次取结果的分支，不能用来判断角色是否到达目的地。
+
+[本次 1080p 短视距记录](../reports/tes4-1.0.228-cb6aa2fb/path-collect-1-distance-120s-1920x1080-76eefdad55d6-local.json)的第 4,784 帧耗时 151.801 ms，提交 171 次，取结果 171 次，真 92 次、假 79 次。表中相邻间隔要求两端来自同一客体线程且没有其他标记。搜索与其他区间重叠时优先计入搜索，避免重复相加。计时包含调度开销，单个短间隔受浏览器时钟精度限制。
+
+| 区间 | 合计 ms | 锁缓存命中 | 查找入口命中 |
+| --- | ---: | ---: | ---: |
+| 提交 | 22.200 | 15,988 | 218 |
+| 搜索 | 1.900 | 272 | 68 |
+| 取结果 | 6.500 | 9,278 | 62 |
+| 提交结束到取结果，169 段 | 0.300 | 169 | 0 |
+| 取结果结束到下一次提交，169 段 | 96.700 | 64,237 | 3,744 |
+| 其余，含帧首尾 | 24.201 | 6,283 | 238 |
+
+**约 64% 的帧时间落在取完结果之后、下一次提交之前。** 接下来沿四处[提交与取结果的调用方](path-burst.md#可检验的游戏设置)追踪返回后的工作，分别看普通间隔和锁命中集中的少数间隔。只加速取结果函数即使节省全部 6.5 ms 也无法消除尖峰。
+
+全程 120 秒共 5,586 个间隔，平均 46.53 FPS，最长帧就是首个搜索帧。音乐最低提前量 2,676 ms，欠载为零。这次开启后台寻路，未加简化光照，探针仅用于定位。
+
+```sh
+export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
+.venv/bin/python -B -m tools.perf.path_collect --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-compare-lean/candidate --output build/path-collect.json
+.venv/bin/python -B -m unittest tests.test_path_collect
+```
