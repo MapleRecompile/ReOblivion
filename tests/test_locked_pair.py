@@ -38,7 +38,7 @@ class LockedPair(unittest.TestCase):
                 subprocess.run(['node','--check','--input-type=module'],input=code,text=True,check=True)
                 for marker in ('rt.lockBatch(true);','rt.inlineMathBatch(true);','probes.splice(0)'):
                     self.assertEqual(code.count(marker),1)
-                method={**dict.fromkeys(('combined','dynamic-tail','lod-math'),'rt.selectGroup('),'state-parent':'rt.parentSelect(','bitmap':'rt.bitmapSelect(','draw':'cacheDrawState(',**dict.fromkeys(pair.ROUTES,'rt.routeSelect('),'list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
+                method={'constant-resume':'rt.resumeMode(',**dict.fromkeys(('combined','dynamic-tail','lod-math'),'rt.selectGroup('),'state-parent':'rt.parentSelect(','bitmap':'rt.bitmapSelect(','draw':'cacheDrawState(',**dict.fromkeys(pair.ROUTES,'rt.routeSelect('),'list':'rt.listSelect(','returns':'rt.listSelect(','sampler':'selectSamplerTrial('}[mode]
                 if mode=='sampler':
                     body=files[gpu][1]().decode()
                     subprocess.run(['node','--check','--input-type=module'],input=body,text=True,check=True)
@@ -176,3 +176,17 @@ class LockedPair(unittest.TestCase):
             data[1]['probes'][33]=row
             with self.assertRaisesRegex(ValueError,'wrong number of draws'):
                 pair.verify(data,'draw')
+
+    def test_constant_resume_attempts_are_bounded_by_callbacks(self):
+        data=fixture('priority')
+        for window in data[1:]:
+            window['probes']=[[3,1] if window['paired']['pattern'][i%8]=='B' else [0,0]
+                              for i in range(41)]
+        coverage=pair.verify(data,'constant-resume')['probeCoverage']
+        self.assertEqual(coverage['ABBABAAB'],dict(frames=4,hits=12,misses=4,hitsPerFrame=3,hitRate=.75))
+        data[1]['probes'][1]=[10,1]
+        with self.assertRaisesRegex(ValueError,'more shader resumes'):
+            pair.verify(data,'constant-resume')
+        data[1]['probes']=[[6,1] if step[0] else [0,0] for step in data[1]['probes']]
+        with self.assertRaisesRegex(ValueError,'constant commits'):
+            pair.verify(data,'constant-resume')

@@ -12,7 +12,7 @@ from tools.perf.scalar_soak import SOAK
 
 
 ROUTES=('priority','context')
-COUNTED=('bitmap','state-parent','dynamic-tail','lod-math','combined')
+COUNTED=('bitmap','state-parent','dynamic-tail','lod-math','combined','constant-resume')
 MODES=(*ROUTES,'draw','list','sampler','returns',*COUNTED)
 
 
@@ -30,7 +30,10 @@ def install(routes,host,mode,*,distance=False):
         body=source().decode()
         marker='sidecarActive:!!candidate,'
         require(body.count(marker)==1,'missing runtime hook')
-        if mode=='bitmap':
+        if mode=='constant-resume':
+            select='rt.resumeMode(trial.enabled());'
+            stats='()=>({hits:rt.resumeCount(0),misses:rt.resumeCount(1)})'
+        elif mode=='bitmap':
             body=body.replace(marker,marker+'bitmapCount:i=>w.bitmap_count(i)>>>0,bitmapSelect:w.bitmap_select,')
             select='rt.bitmapSelect(+trial.enabled());'
             stats='()=>({hits:rt.bitmapCount(0),misses:rt.bitmapCount(1)})'
@@ -142,6 +145,8 @@ def verify(samples,mode):
                         hits+misses<=65536*steps,'inconsistent combined probes')
                 if enabled and 32<=i<end:
                     detail=[a+b for a,b in zip(detail,values)]
+            elif mode=='constant-resume':
+                require(hits+misses<=steps, 'more shader resumes than polls')
             elif mode in ('lod-math','dynamic-tail'):
                 require(hits+misses<=65536*steps,'probe count exceeds guest budget')
             elif mode=='state-parent':
@@ -165,7 +170,10 @@ def verify(samples,mode):
         if mode=='combined':
             coverage[key]['paths']={name:dict(hits=h,misses=m,hitsPerFrame=h/frames)
                                     for name,h,m in zip(PROBES,detail[::2],detail[1::2])}
-        if mode in ('lod-math','dynamic-tail'):
+        if mode=='constant-resume':
+            require(sum(sum(p) for p in probes)<=after['constantHits']-before['constantHits'],
+                    'more resume attempts than constant commits')
+        if mode in ('lod-math','dynamic-tail','constant-resume'):
             coverage[key].update(hitsPerFrame=total/frames,hitRate=total/(total+miss))
         if mode=='state-parent':
             coverage[key].update(minBlocks=85*total,maxBlocks=133*total,
@@ -187,7 +195,11 @@ def run(image,chrome,key,build,digest,mode,*,distance=False):
     require(mode!='draw' or digest==SCAN,'draw trial requires pinned scan engine')
     def setup(routes,host):
         install(routes,host,mode,distance=distance)
-    data=plane_soak.inline_run(image,chrome,key,build,digest,mode,setup,module=lock_cache)
+    module=lock_cache
+    if mode=='constant-resume':
+        from tools.perf import constant_resume as module
+        require(digest==module.LEAN_COLD, 'resume trial requires pinned lean cold engine')
+    data=plane_soak.inline_run(image,chrome,key,build,digest,mode,setup,module=module)
     ini_soak.record(data,'distance' if distance else 'control',async_music=True)
     if distance:
         from tools.perf import approach
