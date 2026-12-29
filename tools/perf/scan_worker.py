@@ -1,0 +1,104 @@
+"""Correlate scan-player Present gaps with game Worker CPU and V8 trace spans."""
+import argparse
+import json
+import os
+from pathlib import Path
+import secrets
+import shlex
+import signal
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from tools.analyze.pe import require
+from tools.perf import quick_soak,reference_soak,worker_soak
+from tools.perf.play_compact import SCAN
+
+
+def union(ranges):
+    total=end=0
+    for start,stop in sorted(ranges):
+        total+=max(0,stop-max(start,end))
+        end=max(end,stop)
+    return total
+
+
+def correlate(summary,trace):
+    marks={f:(pid,tid,t) for f,pid,tid,t,_ in trace['marks'] if f<1000000}
+    require(marks and len(set((p,i) for p,i,_ in marks.values()))==1,'expected one game worker')
+    pid,tid,_=next(iter(marks.values()))
+    kinds=('gc','wasm','jit')
+    events=trace['spans']
+    require(all((p,i)==(pid,tid) and type(a) is int and type(b) is int and 0<a<b and k in kinds
+                for p,i,a,b,k in events),'unexpected trace span')
+    events=sorted((a,b,k) for p,i,a,b,k in events)
+    cursor=0
+    open_spans=[]
+    previous=0
+    for window in summary['windows']:
+        for row in window['rows']:
+            f=row[0]
+            a,b=marks[f-1][2],marks[f][2]
+            require(previous<=a<b and b-a==row[2],'unexpected frame boundary')
+            previous=b
+            while cursor<len(events) and events[cursor][0]<b:
+                open_spans.append(events[cursor])
+                cursor+=1
+            open_spans=[e for e in open_spans if e[1]>a]
+            spans=[(max(a,x),min(b,y),k) for x,y,k in open_spans]
+            row.extend(union((x,y) for x,y,k in spans if k==kind) for kind in kinds)
+            row.append(union((x,y) for x,y,_ in spans))
+    summary['fields'].extend([*kinds,'engineUnion'])
+    summary['eventCounts']={kind:sum(k==kind for a,b,k in events) for kind in kinds}
+
+
+def run(image,chrome,key,build):
+    prefix='worker-v8-'+secrets.token_hex(16)+'-'
+    original=reference_soak.standalone
+    def install(routes,host):
+        original(routes,host)
+        worker_soak.instrument(routes,prefix,True)
+    with TemporaryDirectory() as tmp:
+        out=Path(tmp)/'trace'
+        launcher=Path(tmp)/'launch'
+        command=shlex.join(['node',str(Path(worker_soak.__file__).with_suffix('.mjs')),
+                            str(chrome.resolve()),str(out),prefix])
+        launcher.write_text('#!/bin/sh\nexec '+command+' "$@"\n')
+        launcher.chmod(0o700)
+        # Avoid recording startup compilation and loading. Signal the private
+        # launcher at the first outdoor checkpoint, before the first window.
+        browser=quick_soak.exterior.check_browser
+        def launch(*args,on_launch,progress,**kwargs):
+            def started(index,pid):
+                nonlocal launcher_pid
+                on_launch(index,pid)
+                launcher_pid=pid
+            def checkpoint(stage,frame,mq,status):
+                if stage and status==3 and not frame:
+                    os.kill(launcher_pid,signal.SIGUSR2)
+                progress(stage,frame,mq,status)
+            launcher_pid=None
+            return browser(*args,on_launch=started,progress=checkpoint,**kwargs)
+        with patch.object(reference_soak,'standalone',install), \
+                patch.object(quick_soak.exterior,'check_browser',launch):
+            result=reference_soak.run(image,launcher,key,build,SCAN,timing=True)
+        trace=json.loads(out.read_bytes())
+        require('error' not in trace,trace.get('error','trace failure'))
+        summary=worker_soak.summarize(result,trace['marks'],True)
+        correlate(summary,trace)
+        summary.update(soak=result['summary'],sidecarSha256=result['sidecarSha256'],
+                       pairs=result['reload']['soak'][-1]['pairs'])
+        return summary
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--from-wasm',required=True)
+    cli.add_argument('--build',type=Path,required=True)
+    cli.add_argument('--chrome',type=Path,required=True)
+    cli.add_argument('--output',type=Path,required=True)
+    args=cli.parse_args()
+    require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
+    data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build)
+    with args.output.open('x') as f:
+        f.write(json.dumps(data,separators=(',',':'))+'\n')
+    print(data['eventCounts'],data['soak'])
