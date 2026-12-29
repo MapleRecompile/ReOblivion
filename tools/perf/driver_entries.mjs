@@ -1,4 +1,4 @@
-// python -m tools.perf.arena_entries | node tools/perf/driver_entries.mjs [--route] [baseline] candidate
+// python -m tools.perf.arena_entries | node tools/perf/driver_entries.mjs [--route | --fixed] [baseline] candidate
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -140,7 +140,7 @@ export function routeCases() {
   return rows;
 }
 
-export function routeChecks(w,a,b) {
+export function routeChecks(w,a,b,fixed=false) {
   assert.equal(w.dynamic_base(),0xce0000);
   const prior=0x6e2710;
   let checks=0;
@@ -156,6 +156,15 @@ export function routeChecks(w,a,b) {
       assert.ok(expected.pc>=0xc00000 && expected.pc<0xc00e30 && !(expected.pc&15),key);
     else assert.equal(expected.pc>>>0,n?(next??pc):pc,key);
     assert.deepEqual(b(pc,0,n,prior),expected,key);
+  }
+  if(fixed) {
+    assert.equal(w.route_count,undefined);
+    assert.equal(w.route_select,undefined);
+    for(const [pc,status,next] of routeCases()) for(const n of [0,1]) {
+      check(pc,n,status,next);
+      checks++;
+    }
+    return checks;
   }
   check(0x20000,1,1);
   assert.equal(w.route_count(),0,'route must default off');
@@ -185,10 +194,11 @@ export function guestDiff(a,b) {
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const args=process.argv.slice(2);
+  const fixed=args.includes('--fixed');
   const route=args.includes('--route');
-  if(route) args.splice(args.indexOf('--route'),1);
+  if(fixed || route) args.splice(args.indexOf(fixed?'--fixed':'--route'),1);
   assert.ok((args.length===1 || args.length===2) && !args.some(x=>x.startsWith('--')),
-            'expected [--route] [baseline] candidate');
+            'expected [--route] or [--fixed] followed by [baseline] candidate');
   const input=JSON.parse(readFileSync(0,'utf8'));
   const groups=plan(input.added,edges(input));
   const base=await load(args.length===2?args[0]:defaults);
@@ -202,7 +212,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     process.exitCode=1;
   } else {
     const a=instance(base.w),b=instance(trial.w);
-    if(route) summary.routeChecks=routeChecks(trial.w,a,b);
+    if(route || fixed) summary.routeChecks=routeChecks(trial.w,a,b,fixed);
     summary.results=Object.entries(groups).map(([n,pcs])=>compare(pcs,Number(n),a,b));
     if(route) {
       summary.routeCount=trial.w.route_count();

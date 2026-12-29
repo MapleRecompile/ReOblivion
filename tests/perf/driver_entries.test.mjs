@@ -81,6 +81,8 @@ test('route boundaries exercise both budgets, preserve last and count only selec
       if(enabled && pc===0xcefff0 && !n && bug==='stale') result.stop=2;
       return result;
     };
+    assert.throws(()=>routeChecks(w,a,b,true));
+    assert.equal(routeChecks({dynamic_base:w.dynamic_base},a,b,true),2*rows.length);
     const checks=routeChecks(w,a,b);
     assert.equal(enabled,true);
     assert.equal(checks,2*rows.length);
