@@ -120,6 +120,8 @@ export function guestCom(guest,layout) {
           case 3: args=[read(p),read(p+4)]; break;
           case 4: args=[read(p),read(p+4),read(p+8)]; break;
           case 5: args=[read(p),read(p+4),read(p+8),read(p+12)]; break;
+          // DrawIndexedPrimitive has six arguments after the receiver.
+          case 7: args=[read(p),read(p+4),read(p+8),read(p+12),read(p+16),read(p+20)]; break;
           default:
             args=[];
             for (let i=p;i<frame.end;i+=4) args.push(read(i));

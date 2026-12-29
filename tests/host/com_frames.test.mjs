@@ -9,7 +9,7 @@ function fixture(mode) {
   const layout={regions:{callbacks:{startVA:0x50000,endVA:0x90000},imports:{startVA:0x20000,endVA:0x50000}}};
   const com=guestCom(guest,layout);
   com.define('Test','1'.repeat(32),[['Zero',1],['Many',64],
-    ['One',2],['Two',3],['Three',4],['Four',5],['Five',6]]);
+    ['One',2],['Two',3],['Three',4],['Four',5],['Five',6],['Six',7]]);
   com.define('Other','2'.repeat(32),[]);
   const cpu=new Uint32Array(guest.buffer,32,9);
   const w={memory:guest,guest:()=>0,capacity:()=>guest.length,regs:()=>32,cpu_bytes:()=>36,
@@ -96,7 +96,7 @@ test('COM binding cannot bypass host stack validation',()=>{
 test('short COM frames retain independent argument arrays and reread values after a wait',()=>{
   function exercise(mode) {
     const {arm,host,cpu,events,sp,ret}=fixture(mode);
-    for (let n=1;n<=5;n++) {
+    for (let n=1;n<=6;n++) {
       const values=Array.from({length:n},(_,i)=>0xffffffff-i);
       arm(4+n,values);
       if (n===1) {
@@ -112,4 +112,27 @@ test('short COM frames retain independent argument arrays and reread values afte
     return events;
   }
   assert.deepEqual(exercise('fixed'),exercise('generic'));
+});
+
+test('seven-word COM frames re-read the sixth argument after a blocked call',()=>{
+  function retry(mode) {
+    const {arm,host,cpu,events,com,sp,ret,counts}=fixture(mode);
+    const args=[4,0xffffffff,32,256,800,113];
+    arm(10,args);
+    const before=cpu.slice();
+    assert.equal(host.handle(3).reason,'wait');
+    assert.deepEqual(cpu,before);
+    assert.equal(host.completed().size,0);
+    com.put(sp+28,0x80000000);
+    const result=host.handle(3);
+    assert.deepEqual([cpu[4],cpu[8]],[sp+32,ret]);
+    assert.deepEqual(events[0][1],args);
+    assert.deepEqual(events[1][1],[...args.slice(0,5),0x80000000]);
+    assert.notEqual(events[0][1],events[1][1]);
+    assert.deepEqual(counts(),mode==='fixed'?[2,0]:[0,2]);
+    return {events,result,completed:host.completed()};
+  }
+  const expected=retry('generic');
+  assert.deepEqual(retry('fixed'),expected);
+  assert.deepEqual(retry('mutable'),expected);
 });
