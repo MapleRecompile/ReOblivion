@@ -1,4 +1,4 @@
-"""Compare plane merging in a single engine with inline D3DX always enabled."""
+"""Compare plane merging or fast dispatch in one engine with inline D3DX enabled."""
 import argparse
 import json
 import os
@@ -11,12 +11,15 @@ from tools.perf import inline_math, quick_soak, reference_soak
 from tools.perf.scalar_soak import SOAK
 
 
-def install(routes,host,*,timing=False):
+def install(routes,host,*,timing=False,route=False):
     def edit(path,pairs):
         mime,read=routes[path]
         code=read().decode()
         for old,new in pairs:
             require(code.count(old)==1,'unexpected plane probe '+old)
+            if route:
+                # Rename only our injected hooks, never existing host code.
+                new=new.replace('plane','route').replace('Plane','Route')
             code=code.replace(old,new)
         routes[path]=(mime,lambda:code.encode())
 
@@ -44,25 +47,39 @@ def install(routes,host,*,timing=False):
         lastPlane=planeTotal;
         if (at>=nextTurn) {'''),
         ('yieldMs:parked','yieldMs:parked,planes:planes.splice(0)')])
+    if timing and route:
+        # Standalone windows have no paired frame rows, so check the
+        # per-frame upper bound here before discarding the turn count.
+        edit(SOAK,[
+            ('let lastRoute=rt.routeCount();','let lastRoute=rt.routeCount(),lastTurns=0;'),
+            ('lastRoute=routeTotal;',"""if (routes.at(-1)>pollTurns-lastTurns)
+          throw Error('route hits exceed logical turns');
+        lastTurns=pollTurns;
+        lastRoute=routeTotal;""")])
 
 
-def verify(samples,*,timing=False):
+def verify(samples,*,timing=False,route=False):
     require(len(samples)==3,'expected two 30-second windows')
     orders={} if timing else quick_soak.order_summaries(samples,False)
     reports={}
+    mode='route' if route else 'plane'
+    counter=mode+'Hits'
+    # A single run can test many planes. Paired reference scans may
+    # consume logical turns without entering run at all.
+    per_turn=1 if route else 65536
     for n,(prev,cur) in enumerate(zip(samples,samples[1:]),1):
-        hits=cur['planes']
+        hits=cur[mode+'s']
         require(len(hits)==cur['timing']['intervals'] and hits and
-                all(type(x) is int and 0<=x<2**32 for x in [prev['planeHits'],cur['planeHits'],*hits]) and
-                (prev['planeHits']+sum(hits))%2**32==cur['planeHits'],'invalid plane counts')
+                all(type(x) is int and 0<=x<2**32 for x in [prev[counter],cur[counter],*hits]) and
+                (prev[counter]+sum(hits))%2**32==cur[counter],f'invalid {mode} counts')
         steps=cur['pollTurns']-prev['pollTurns']
         pairs,states,inline,constants,math=(cur[k]-prev[k] for k in
             ('pairs','stateHits','inlineHits','constantHits','mathHits'))
         require(min(pairs,states,inline,constants)>0 and inline<=math and
                 2*pairs+states+constants+math<=steps,'unexpected batch progress')
         if timing:
-            require(min(hits)>0 and max(hits)<2**31 and sum(hits)<=steps*65536,
-                    'missing or invalid standalone plane hits')
+            require(min(hits)>0 and max(hits)<2**31 and sum(hits)<=steps*per_turn,
+                    f'missing or invalid standalone {mode} hits')
             pattern='window'+str(n)
             active=hits
         else:
@@ -79,19 +96,22 @@ def verify(samples,*,timing=False):
                         if pattern[i%8]==arm) for arm in 'AB'),'inactive or invalid '+key)
             require(len(hits)==len(rows) and all(2*x+y+z<=row[1] for x,y,z,row in
                     zip(cur['scanned'],cur['states'],cur['inlined'],rows)),'misaligned window')
-            # Plane tests are internal guest work, not extra scheduler turns.
-            require(all((x>0)==(pattern[i%8]=='B') and x<=min(2**31-1,65536*rows[i][1])
+            require(all((x>0)==(pattern[i%8]=='B') and x<=min(2**31-1,per_turn*rows[i][1])
                         for i,x in enumerate(hits)),
-                    'plane mode mismatch')
+                    f'{mode} mode mismatch')
             active=[hits[i] for i in range(32,end) if pattern[i%8]=='B']
-            require(active and len(active)==orders[pattern]['B']['n'],'misaligned plane frames')
+            require(active and len(active)==orders[pattern]['B']['n'],f'misaligned {mode} frames')
         reports[pattern]=dict(enabledFrames=len(active),hitFrames=len(active),calls=sum(active),
                               callsPerFrame=sum(active)/len(active))
-    return dict(planes=reports) if timing else dict(orders=orders,planes=reports)
+    result={mode+'s':reports}
+    if not timing:
+        result['orders']=orders
+    return result
 
 
-def run(image,chrome,key,build,digest,*,timing=False):
-    require(digest==quick_soak.digest(build/'oblivion.wasm'),'unexpected plane engine')
+def run(image,chrome,key,build,digest,*,timing=False,route=False):
+    mode='route' if route else 'plane'
+    require(digest==quick_soak.digest(build/'oblivion.wasm'),f'unexpected {mode} engine')
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
         inline_math.prepare(host)
@@ -102,14 +122,14 @@ def run(image,chrome,key,build,digest,*,timing=False):
             require(not paired and path==build,'expected single run')
             return checked(path,late)
 
-        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,timing=timing)), \
+        with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,timing=timing,route=route)), \
                 patch.object(quick_soak,'checked_wasm',validate):
             data=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
-    require(data['reload']['wasmSha256']==digest,'changed plane engine')
-    data['summary'].update(verify(data['reload']['soak'],timing=timing))
+    require(data['reload']['wasmSha256']==digest,f'changed {mode} engine')
+    data['summary'].update(verify(data['reload']['soak'],timing=timing,route=route))
     data.update(sidecarSha256=inline_math.DIGEST,continuousBatch=True,mathBatch=True,
-                scanModes='on',stateModes='on',inlineModes='on',
-                planeModes='on' if timing else {'A':'off','B':'on'})
+                scanModes='on',stateModes='on',inlineModes='on')
+    data[mode+'Modes']='on' if timing else {'A':'off','B':'on'}
     return data
 
 
@@ -120,14 +140,15 @@ def main():
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--sha256',required=True)
     cli.add_argument('--output',type=Path,required=True)
-    cli.add_argument('--timing',action='store_true',help='enable plane merging throughout')
+    cli.add_argument('--route',action='store_true',help='test the fast run dispatcher')
+    cli.add_argument('--timing',action='store_true',help='enable the selected optimization throughout')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
-             timing=args.timing)
+             timing=args.timing,route=args.route)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
-    print(data['summary'] if args.timing else data['summary']['planes'])
+    print(data['summary'] if args.timing else data['summary']['routes' if args.route else 'planes'])
 
 
 if __name__=='__main__':
