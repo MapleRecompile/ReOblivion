@@ -1,9 +1,10 @@
-// node tools/perf/type_scan.mjs [--bench] [baseline-dir [control-dir]]
+// node tools/perf/type_scan.mjs [--bench | --release] [baseline-dir [control-dir]]
 // Both paths enter at the original loop head. Stop before the next scan or unwind.
 import assert from 'node:assert/strict';
 import {load} from './trial_wasm.mjs';
 
-const args=process.argv.slice(2),bench=args.includes('--bench');
+const release=process.argv.slice(2).includes('--release');
+const args=process.argv.slice(2).filter(x=>x!=='--release'),bench=args.includes('--bench');
 const dirs=args.filter(s=>s!=='--bench');
 assert.ok(dirs.length<=2 && dirs.every(s=>!s.startsWith('--')));
 const [baseline='build/fps-cold-spike/candidate',candidate='build/fps-type-scan/candidate']=dirs;
@@ -11,9 +12,13 @@ const ref=await load(baseline),trial=await load(candidate);
 assert.equal(ref.hash,'da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9');
 assert.notEqual(ref.hash,trial.hash);
 const {type_scan_select:select,type_scan_count:count}=trial.w;
-assert.equal(typeof select,'function','build the candidate with --control');
-assert.equal(typeof count,'function');
-const summary={baseline:ref.hash,candidate:trial.hash,cases:0,checks:0,traps:0,loops:[]};
+if(release) {
+  assert.ok(!bench && count===undefined && select===undefined,'expected uninstrumented engine');
+} else {
+  assert.equal(typeof select,'function','build the candidate with --control');
+  assert.equal(typeof count,'function');
+}
+const summary={...(release?{release:true}:{}),baseline:ref.hash,candidate:trial.hash,cases:0,checks:0,traps:0,loops:[]};
 const loops=[
   {head:0x96162c,ret:0x961644,match:0x96164a,tail:0x9616a1,exit:0x9616b6,index:6},
   {head:0x9616c6,ret:0x9616de,match:0x9616e4,tail:0x9616ea,exit:0x9616fb,index:7},
@@ -94,7 +99,7 @@ function check(config,budgets,{hits,misses,trap}={}) {
   const label=JSON.stringify({config,budgets});
   a.init(config);
   b.init(config);
-  const h=count(0),m=count(1);
+  const h=count?.(0),m=count?.(1);
   let result;
   for(const [i,budget] of budgets.entries()) {
     result=a.run(budget);
@@ -108,8 +113,8 @@ function check(config,budgets,{hits,misses,trap}={}) {
     }
     summary.checks++;
   }
-  if(hits!==undefined) assert.equal(count(0)-h,hits,label+' hits');
-  if(misses!==undefined) assert.equal(count(1)-m,misses,label+' misses');
+  if(!release && hits!==undefined) assert.equal(count(0)-h,hits,label+' hits');
+  if(!release && misses!==undefined) assert.equal(count(1)-m,misses,label+' misses');
   summary.cases++;
   return result;
 }
@@ -126,10 +131,10 @@ function steps(config,target) {
   assert.fail(JSON.stringify({config,target}));
 }
 for(const loop of loops) {
-  const h=count(0),m=count(1);
-  select(0);
+  const h=count?.(0),m=count?.(1);
+  select?.(0);
   check({loop},[7],{hits:0,misses:0});
-  select(1);
+  select?.(1);
   for(const n of [0,1,2,3,4,5,6,7,8,15,16,31,64]) {
     // Head, CALL, strcmp entry, first differing compare, result, POPs, tail.
     const budget=7+2*n;
@@ -191,7 +196,7 @@ for(const loop of loops) {
   for(const config of [{a:bad},{b:bad}])
     check({loop,...config},[7],{hits:0,trap:/out of bounds/});
   check({loop,tailFault:true},[7],{hits:1,trap:/out of bounds/});
-  summary.loops.push({head:loop.head.toString(16),hits:count(0)-h,misses:count(1)-m});
+  if(!release) summary.loops.push({head:loop.head.toString(16),hits:count(0)-h,misses:count(1)-m});
 }
 
 function median(values) {

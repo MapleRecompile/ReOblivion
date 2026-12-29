@@ -55,3 +55,9 @@ class EngineCombination(unittest.TestCase):
 
     def test_control(self):
         self.check_six(self.record('combined-control', CONTROL))
+
+    def test_release(self):
+        data = self.record('combined-release', RELEASE)
+        self.check_six(data)
+        for name in ('lod_math','state_parent','type_scan','type_miss'):
+            self.assertTrue(data[name]['release'])

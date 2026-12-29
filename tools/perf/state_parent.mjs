@@ -1,9 +1,10 @@
-// node tools/perf/state_parent.mjs [--bench] [baseline-dir [control-dir]]
+// node tools/perf/state_parent.mjs [--bench | --release] [baseline-dir [control-dir]]
 // Enter the translated wrapper and stop just after its final key-11 lookup.
 import assert from 'node:assert/strict';
 import {load} from './trial_wasm.mjs';
 
-const args=process.argv.slice(2),bench=args.includes('--bench');
+const release=process.argv.slice(2).includes('--release');
+const args=process.argv.slice(2).filter(x=>x!=='--release'),bench=args.includes('--bench');
 const dirs=args.filter(s=>s!=='--bench');
 assert.ok(dirs.length<=2 && dirs.every(s=>!s.startsWith('--')));
 const [baseline='build/fps-cold-spike/candidate',candidate='build/fps-state-parent/candidate']=dirs;
@@ -11,9 +12,13 @@ const ref=await load(baseline),trial=await load(candidate);
 assert.equal(ref.hash,'da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9');
 assert.notEqual(ref.hash,trial.hash);
 const {state_parent_select:select,state_parent_count:count}=trial.w;
-assert.equal(typeof select,'function','build the candidate with --control');
-assert.equal(typeof count,'function');
-const summary={baseline:ref.hash,candidate:trial.hash,cases:0,checks:0,traps:0};
+if(release) {
+  assert.ok(!bench && count===undefined && select===undefined,'expected uninstrumented engine');
+} else {
+  assert.equal(typeof select,'function','build the candidate with --control');
+  assert.equal(typeof count,'function');
+}
+const summary={...(release?{release:true}:{}),baseline:ref.hash,candidate:trial.hash,cases:0,checks:0,traps:0};
 const entry=0x6d7230,exit=0x6d7058,base=0x9230000,stack=base+12288;
 const capacity=0x40000000,bad=0x50000000;
 const cost=mask=>85+6*mask.toString(2).replaceAll('0','').length;
@@ -115,7 +120,7 @@ function check(config,budgets,{hit=false,disabled=false,trap,normal=true,finish=
   const label=JSON.stringify({config,budgets});
   const {t,last,lastVt,esp}=a.init(config);
   b.init(config);
-  const h=count(0),m=count(1);
+  const h=count?.(0),m=count?.(1);
   let result;
   for(const [i,budget] of budgets.entries()) {
     result=a.run(budget);
@@ -128,8 +133,8 @@ function check(config,budgets,{hit=false,disabled=false,trap,normal=true,finish=
     }
     summary.checks++;
   }
-  assert.equal(count(0)-h,+hit,label+' hits');
-  assert.equal(count(1)-m,+(!disabled && !hit),label+' fallbacks');
+  if(!release) assert.equal(count(0)-h,+hit,label+' hits');
+  if(!release) assert.equal(count(1)-m,+(!disabled && !hit),label+' fallbacks');
   if(finish) {
     assert.equal(result.pc,exit,label);
     assert.equal(result.last,0x6dffc3,label);
@@ -142,9 +147,9 @@ function check(config,budgets,{hit=false,disabled=false,trap,normal=true,finish=
   }
   summary.cases++;
 }
-select(0);
+select?.(0);
 check({},[115],{disabled:true,finish:true});
-select(1);
+select?.(1);
 for(let mask=0;mask<256;mask++) {
   const config={mask,offset:mask%4,df:mask&1,same:!!(mask&2)};
   const budget=cost(mask);
@@ -178,8 +183,8 @@ for(const edge of ['index8','index5','miss8','miss5','target8','target5','lastTa
 }
 check({ax:7},[115],{normal:false});
 check({esp:0x1004f},[115],{normal:false});
-summary.hits=count(0);
-summary.fallbacks=count(1);
+summary.hits=count?.(0);
+summary.fallbacks=count?.(1);
 
 function median(values) {
   const sorted=values.toSorted((x,y)=>x-y),i=sorted.length>>1;
@@ -192,7 +197,7 @@ function time(mask) {
     for(const side of (round%2?[1,0]:[0,1])) {
       const f=side?b:a,{r,w:{run}}=f;
       const {t}=f.init({mask});
-      const h=count(0),m=count(1);
+      const h=count?.(0),m=count?.(1);
       let status=0;
       const start=process.threadCpuUsage();
       for(let i=0;i<iterations;i++) {

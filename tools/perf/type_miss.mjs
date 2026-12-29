@@ -1,21 +1,27 @@
-// node tools/perf/type_miss.mjs [--bench] [baseline-dir [control-dir]]
+// node tools/perf/type_miss.mjs [--bench | --release] [baseline-dir [control-dir]]
 // --self-check [baseline-dir] verifies the fixtures using two baseline instances.
 import assert from 'node:assert/strict';
 import {load} from './trial_wasm.mjs';
 
-const args=process.argv.slice(2),bench=args.includes('--bench'),self=args.includes('--self-check');
+const release=process.argv.slice(2).includes('--release');
+const args=process.argv.slice(2).filter(x=>x!=='--release'),bench=args.includes('--bench'),self=args.includes('--self-check');
 const dirs=args.filter(s=>s!=='--bench' && s!=='--self-check');
 assert.ok(!(bench && self) && dirs.length<=(self?1:2) && dirs.every(s=>!s.startsWith('--')));
 const [baseline='build/fps-cold-spike/candidate',candidate='build/fps-type-miss/candidate']=dirs;
 const ref=await load(baseline),trial=await load(self?baseline:candidate);
 const {type_miss_select:select,type_miss_count:count}=trial.w;
+assert.ok(!(self && release));
 if(!self) {
   assert.equal(ref.hash,'da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9');
   assert.notEqual(ref.hash,trial.hash);
-  assert.equal(typeof select,'function','build the candidate with --control');
-  assert.equal(typeof count,'function');
+  if(release) {
+    assert.ok(!bench && count===undefined && select===undefined,'expected uninstrumented engine');
+  } else {
+    assert.equal(typeof select,'function','build the candidate with --control');
+    assert.equal(typeof count,'function');
+  }
 }
-const summary={self,baseline:ref.hash,candidate:trial.hash,cases:0,checks:0,traps:0};
+const summary={...(release?{release:true}:{}),self,baseline:ref.hash,candidate:trial.hash,cases:0,checks:0,traps:0};
 const entry=0x961610,exit=0x9616fb,caller=0x96189f;
 const base=0x9000000,obj=base+128,table=base+256,list=base+512,records=base+2048;
 const left=base+12288,right=base+16384,stack=base+20480,bp=stack-4;
@@ -105,7 +111,7 @@ function equal(actual,expected,label) {
   for(const key of Object.keys(expected)) assert.deepEqual(actual[key],expected[key],label+' '+key);
 }
 function counters() {
-  return self?[]:[count(0),count(1),count(2)];
+  return self||release?[]:[count(0),count(1),count(2)];
 }
 function check(config,budgets,{hits,misses,trap,pc}={}) {
   const label=JSON.stringify({config,budgets});
@@ -126,7 +132,7 @@ function check(config,budgets,{hits,misses,trap,pc}={}) {
     summary.checks++;
   }
   if(pc!==undefined) assert.equal(result.pc,pc,label);
-  if(!self) {
+  if(!self && !release) {
     const [fast,slow,skipped]=counters().map((value,i)=>value-before[i]);
     if(hits!==undefined) assert.equal(fast,hits,label+' hits');
     if(misses!==undefined) assert.equal(slow,misses,label+' misses');
@@ -162,9 +168,9 @@ function scan(config,cuts=true,hits=1) {
   check(config,[budget+2],{pc:caller,hits});
 }
 
-if(!self) select(0);
+if(!self && !release) select(0);
 check({},[16],{pc:exit,hits:0,misses:0});
-if(!self) select(1);
+if(!self && !release) select(1);
 for(const n of [0,1,2,3,4,5,6,7,8,15,16,31,64])
   for(const [x,y] of [[0,1],[255,0],[127,128],[254,1]])
     scan({n,x,y,b:right+(x&3),seed:y&63});
@@ -258,6 +264,6 @@ function time(n,rows) {
     baselineNs:median(pairs.map(r=>r[0])),candidateNs:median(pairs.map(r=>r[1])),
     savedNs:median(pairs.map(([x,y])=>x-y)),fasterPairs:pairs.filter(([x,y])=>y<x).length};
 }
-if(!self) summary.counts=counters();
+if(!self && !release) summary.counts=counters();
 if(bench) summary.threadCpuPerCall=[time(0,1),time(3,8),time(12,8),time(0,32)];
 console.log(JSON.stringify(summary));

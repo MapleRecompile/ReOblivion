@@ -1,20 +1,26 @@
-// node tools/perf/lod_math.mjs [--self] [--bench] [baseline-dir [control-dir]]
+// node tools/perf/lod_math.mjs [--self] [--bench | --release] [baseline-dir [control-dir]]
 import assert from 'node:assert/strict';
 import {load} from './trial_wasm.mjs';
 
-const args=process.argv.slice(2),self=args.includes('--self'),bench=args.includes('--bench');
+const release=process.argv.slice(2).includes('--release');
+const args=process.argv.slice(2).filter(x=>x!=='--release'),self=args.includes('--self'),bench=args.includes('--bench');
 const dirs=args.filter(x=>!['--self','--bench'].includes(x));
 assert.ok(dirs.length<=(self?1:2) && dirs.every(x=>!x.startsWith('--')));
 const [baseline='build/fps-cold-spike/candidate',candidate='build/fps-lod-math/candidate']=dirs;
 const ref=await load(baseline),trial=await load(self?baseline:candidate);
 assert.equal(ref.hash,'da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9');
 const {lod_math_select:select,lod_math_count:count}=trial.w;
+assert.ok(!(self && release));
 if(!self) {
   assert.notEqual(ref.hash,trial.hash);
-  assert.equal(typeof select,'function','build the candidate with --control');
-  assert.equal(typeof count,'function');
+  if(release) {
+    assert.ok(!bench && count===undefined && select===undefined,'expected uninstrumented engine');
+  } else {
+    assert.equal(typeof select,'function','build the candidate with --control');
+    assert.equal(typeof count,'function');
+  }
 }
-const summary={baseline:ref.hash,candidate:trial.hash,self,cases:0,checks:0,traps:0};
+const summary={...(release?{release:true}:{}),baseline:ref.hash,candidate:trial.hash,self,cases:0,checks:0,traps:0};
 const entry=0x4990b4,parent=0x499080,far=0x4991cf,near=0x4991ed;
 const base=0x9230000,obj=base+128,target=base+1024,arg=base+2048,stack=base+3072;
 const globals=[0xad9bcc,0xab3688,0xa60f94],bad=0x50000000;
@@ -109,7 +115,7 @@ function check(config,budgets,{hit,exit,trap,disabled=false}={}) {
     }
     summary.checks++;
   }
-  if(!self) {
+  if(!self && !release) {
     const hits=count(0)-h,misses=count(1)-m;
     if(hit!==undefined) assert.equal(hits,+hit,label+' hits');
     if(disabled) assert.equal(hits+misses,0,label);
@@ -190,7 +196,7 @@ function time(radius) {
       const {user,system}=process.threadCpuUsage(start);
       assert.equal(status,0);
       assert.equal(r[8],radius===1?far:near);
-      if(!self) {
+      if(!self && !release) {
         assert.equal(count(0)-h,side*iterations);
         assert.equal(count(1),m);
       }
