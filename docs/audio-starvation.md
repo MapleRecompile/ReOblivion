@@ -68,3 +68,13 @@ export REOBLIVION_IMAGE=../retro-gaming-site/game/oblivion.img
 .venv/bin/python -m tools.perf.ini_soak --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --from-wasm 01c96ad26e05d29ffed0fe21ca528b9a459d8472940339a217a77f5419a03a2b --build build/fps-refscan-late/candidate --output build/merge-music.json --sha256 ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d --preset control --merge-passes --async-music
 .venv/bin/python -B -m tools.perf.check_compact_sidecar --inline-math --merge-passes --async-music --build build/fps-refscan-late/candidate
 ```
+
+### Chrome 离线延迟交付验证
+
+[离线测试](../tests/host/music_offline.mjs)在单独的本地临时页面中用原生 WebCodecs 解码同一个 196,608 B 片段。分别渲染整段输入、三次 64 KiB 输入、三次输入并延后交付部分解码回调。第三种在第十二帧 MPEG 音频结束前 456 个采样点交付下一帧，结束后 568 个采样点才交付剩余帧。由 OfflineAudioContext 实际挂起位置确定这两个偏移。没有修改游戏端解码器或系统音量。
+
+以 `503a0b31` 的播放器作对照，第三种调度出现一次欠载。应用 `1be20de8` 后，Chrome 两次运行均为零。两个声道的 360,576 个解码帧及起始等待区逐样本完全一致。仅提交[汇总数据](../reports/tes4-1.0.228-cb6aa2fb/music-offline.json)。该检查覆盖人为延迟的回调边界，无法验证音频设备或前台交互时的实际听感。
+
+```sh
+.venv/bin/python -B -m tools.accept_music --image ../retro-gaming-site/game/oblivion.img --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```

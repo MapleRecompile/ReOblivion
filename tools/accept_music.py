@@ -22,7 +22,8 @@ def check(image,chrome):
     body,_=check_browser(None,chrome,routes=routes,expected=None)
     result=json.loads(body)
     require('error' not in result and result['packets']==3 and result['bytes']==len(payload) and
-            result['frames']>300000 and len(result['channels'])==2 and
+            result['frames']>300000 and len(result['channels'])==2 and result['delayedUnderruns']==0 and
+            len(result['releaseOffsets'])==2 and -1152<result['releaseOffsets'][0]<0<result['releaseOffsets'][1]<1152 and
             all(ch['active']>10000 and ch['peak']>0 for ch in result['channels']),body)
     return result
 
