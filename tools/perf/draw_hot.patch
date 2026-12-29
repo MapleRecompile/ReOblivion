@@ -61,9 +61,9 @@ diff --git a/web/gpu/programmable.mjs b/web/gpu/programmable.mjs
 +        slot.mip=mip;
 +        slot.sampler=sampler;
 +      }
-       // createBindGroup consumes its descriptor immediately. Reuse only
-       // these two entries, replacing both references on a material change.
-       const current=entries[pos],filtering=entries[pos+1];
+       // Keep the raw resource alive even if two textures resolve to the
+       // same view, or a later draw reuses a mutated image wrapper.
+       if (batch && image?.texture) {
 @@ -678,6 +709,7 @@
      flush();
      for (const row of black.values()) row.texture.destroy();
