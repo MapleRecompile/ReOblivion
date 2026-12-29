@@ -105,7 +105,8 @@ def coverage(samples,*,math=False):
     return stats
 
 
-def run(image,chrome,key,build,*,timing=False,math=False,setters=False,cpu=False):
+def run(image,chrome,key,build,*,timing=False,math=False,setters=False,cpu=False,interval=173):
+    require(100<=interval<=2000 and (cpu or interval==173),'use --cpu for a 100–2000 us interval')
     require(not (cpu and timing),'choose either profiling or unprofiled timings')
     if math:
         from tools.perf.math_batch import prepare
@@ -120,7 +121,7 @@ def run(image,chrome,key,build,*,timing=False,math=False,setters=False,cpu=False
             return quick_soak.check(image,browser,key,build,'1920x1080',60,True)
         with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,timing=timing,math=math,cpu=cpu)):
             if cpu:
-                data,profiles=player_cpu.capture(chrome,173,launch)
+                data,profiles=player_cpu.capture(chrome,interval,launch)
             else:
                 data=launch(chrome)
     require(data['reload']['wasmSha256']==expected,'changed engine')
@@ -137,7 +138,7 @@ def run(image,chrome,key,build,*,timing=False,math=False,setters=False,cpu=False
         data['summary'].update(orders=quick_soak.order_summaries(samples,False),coverage=coverage(samples,math=math))
     if cpu:
         from tools.perf import soak_cpu
-        data=soak_cpu.summarize(data,profiles,173)
+        data=soak_cpu.summarize(data,profiles,interval)
         zones=player_cpu.counts(profiles)
         for i,window in enumerate(data['windows']):
             require(sum(row[i+1] for row in zones)==window['hits']['zone'],'unresolved profile zones')
@@ -156,6 +157,7 @@ if __name__=='__main__':
     cli.add_argument('--chrome',type=Path,required=True)
     cli.add_argument('--build',type=Path,required=True)
     cli.add_argument('--output',type=Path,required=True)
+    cli.add_argument('--interval',type=int,default=173,help='CPU sample interval in microseconds')
     mode=cli.add_mutually_exclusive_group()
     mode.add_argument('--cpu',action='store_true',help='profile the middle of two 30s continuous windows')
     mode.add_argument('--timing',action='store_true',help='use continuous constant batching throughout')
@@ -163,7 +165,7 @@ if __name__=='__main__':
     cli.add_argument('--setters',action='store_true',help='use the standalone guarded setter kernel')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,timing=args.timing,math=args.math,setters=args.setters,cpu=args.cpu)
+    result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,timing=args.timing,math=args.math,setters=args.setters,cpu=args.cpu,interval=args.interval)
     with args.output.open('x') as out:
         out.write(json.dumps(result,separators=(',',':'))+'\n')
     if args.cpu:

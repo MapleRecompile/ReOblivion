@@ -4,7 +4,7 @@ import subprocess
 import unittest
 
 from tools.analyze.pe import ROOT
-from tools.perf.constant_soak import coverage, install
+from tools.perf.constant_soak import coverage, install, run
 from tools.perf.scalar_soak import SAVE,SOAK
 
 
@@ -23,6 +23,12 @@ def windows():
 
 
 class ConstantSoak(unittest.TestCase):
+    def test_rate_override_is_only_for_cpu_sampling(self):
+        for options in [dict(cpu=True,timing=True),dict(interval=733),
+                        dict(cpu=True,interval=0),dict(cpu=True,interval=50000)]:
+            with self.assertRaises(ValueError):
+                run(None,None,None,None,**options)
+
     def test_exclude_edges_after_validating_every_present(self):
         result=coverage(windows())
         for arms in result.values():

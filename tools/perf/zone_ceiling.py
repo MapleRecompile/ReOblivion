@@ -1,4 +1,6 @@
-"""Offline bounds on exclusive zone coverage from the two truncated Chrome histograms."""
+"""Bound truncated zone histograms or cross-check full histograms at different rates."""
+import argparse
+from pathlib import Path
 import json
 
 from tools.analyze.pe import REPORT, require
@@ -59,5 +61,47 @@ def report():
                 transfer=transfer(a,b))
 
 
+def compare_rates(first,second):
+    """Rank once on the first window and measure the same PCs on the other three."""
+    fields=('wasm','resolution','browser','sidecarSha256','continuousBatch','mathBatch')
+    require(all(first[k]==second[k] for k in fields),'incompatible players')
+    rows=[]
+    common=None
+    names=None
+    for run in (first,second):
+        windows=run['windows']
+        require(len(windows)==2 and windows[0]['interval']==windows[1]['interval']
+                and 0<windows[0]['interval'],'inconsistent sample interval')
+        zones=run['zones']
+        require(len(zones)>=100 and len(set(z[0] for z in zones))==len(zones)
+                and all(len(z)==3 and all(type(x) is int and x>=0 for x in z) for z in zones),
+                'invalid zone histogram')
+        for i,w in enumerate(windows):
+            hits=w['hits']
+            active=w['samples']-hits.get('idle',0)
+            counts={pc:n[i] for pc,*n in zones}
+            require(active>0 and sum(hits.values())==w['samples'] and sum(counts.values())==hits['zone']
+                    and all(type(n) is int and n>=0 for n in hits.values())
+                    and 0<=w['gaps']<=w['samples'],'inconsistent profile counts')
+            rank=sorted(counts,key=lambda pc:(-counts[pc],pc))
+            require(counts[rank[9]]>0,'too few active zones')
+            if names is None:
+                names=rank[:100]
+            common=set(rank[:10]) if common is None else common.intersection(rank[:10])
+
+            def pct(n):
+                return round(n*100/active,2)
+
+            rows.append(dict(interval=w['interval'],active=active,gaps=w['gaps'],
+                top={k:pct(sum(counts.get(pc,0) for pc in names[:k])) for k in (10,50,100)},
+                share={k:pct(hits.get(k,0)) for k in ('zone','router','js','engine','otherWasm')},
+                top10=[hex(pc) for pc in rank[:10]]))
+    require(rows[0]['interval']!=rows[-1]['interval'],'same sampling rate')
+    return dict(common=[hex(pc) for pc in names[:10] if pc in common],windows=rows)
+
+
 if __name__=='__main__':
-    print(json.dumps(report()))
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--rates',type=Path,nargs=2,metavar=('FIRST','SECOND'))
+    args=cli.parse_args()
+    print(json.dumps(compare_rates(*(json.loads(p.read_bytes()) for p in args.rates)) if args.rates else report()))

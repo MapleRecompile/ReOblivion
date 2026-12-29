@@ -24,3 +24,21 @@ class ZoneCeiling(unittest.TestCase):
         self.assertEqual(transfer(a,b)['top'][100],(27,120))
         self.assertIsNone(coverage(a)['minHalfActive'])
         self.assertEqual(coverage(a)['minHalfZone'],40)
+
+    def test_fixed_training_ranks_across_rates(self):
+        from tools.perf.zone_ceiling import compare_rates
+        def run(interval,shift):
+            windows=[dict(samples=200,hits=dict(zone=100,idle=40,js=60),gaps=4,interval=interval)
+                     for _ in range(2)]
+            return dict(wasm='w',resolution='r',browser='b',sidecarSha256='s',continuousBatch=True,
+                        mathBatch=True,windows=windows,zones=[[k+shift,1,1] for k in reversed(range(100))])
+        a,b=run(173,0),run(733,4)
+        comparison=compare_rates(a,b)
+        self.assertEqual(comparison['common'],[hex(i) for i in range(4,10)])
+        self.assertEqual(comparison['windows'][0]['top'][10],6.25)
+        self.assertEqual(comparison['windows'][3]['top'][10],3.75)
+        self.assertEqual(comparison['windows'][3]['top'][100],60)
+        for invalid in (a,dict(b,wasm='other'),dict(b,zones=b['zones']*2),
+                        dict(b,windows=[b['windows'][0],a['windows'][0]])):
+            with self.assertRaises(ValueError):
+                compare_rates(a,invalid)
