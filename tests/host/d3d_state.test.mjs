@@ -58,6 +58,20 @@ test('valid render and stage writes resolve each state key once',()=>{
   assert.equal(state.stats().changes,4);
 });
 
+test('draw and clear read the scissor enable DWORD without probing the state map',()=>{
+  const state=deviceState({},640,480);
+  const {render}=state.drawState();
+  let reads=0;
+  render.get=function(key) { reads++; return Map.prototype.get.call(this,key); };
+  for (const enabled of [0,1,0x80000000,0xffffffff,0]) {
+    assert.equal(state.call('SetRenderState',174,enabled),0);
+    const before=reads;
+    assert.deepEqual(state.drawScissor(),enabled?[0,0,640,480]:null);
+    assert.equal(state.clearCoverage(0,0),'full');
+    assert.equal(reads,before);
+  }
+});
+
 test('sampler filters accept exactly point and linear DWORDs after each change',()=>{
   const state=deviceState({},640,480);
   for (const key of [5,6]) {

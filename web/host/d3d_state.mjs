@@ -44,7 +44,9 @@ export function deviceState(com,width,height) {
   const samplerFloats=new Float32Array(samplerWords.buffer);
   for (const [key,value] of state.sampler) samplerWords[(key>>>6)*16+(key&63)]=value;
   // Each submission still resolves the live texture and copies these fields.
-  const drawSamplers=Array.from({length:samplerCount},()=>({valid:false}));
+  const drawSamplers=Array.from({length:samplerCount},()=>({
+    valid:false,u:null,v:null,mag:0,min:0,mip:0,bias:0
+  }));
   function drawSampler(index) {
     if (!Number.isInteger(index) || index<0 || index>=drawSamplers.length) return null;
     const slot=drawSamplers[index];
@@ -199,7 +201,7 @@ export function deviceState(com,width,height) {
   // Keep the original signed RECT for readback. WebGPU consumes an unsigned
   // origin and extent, strictly inside the attachment even for empty draws.
   function drawScissor() {
-    if (!state.render.get(174)) return null;
+    if (!renderWords[174]) return null;
     const [x,y,w,h]=viewport,[l,t,r,b]=scissor;
     const left=Math.min(x+w,Math.max(x,l)),top=Math.min(y+h,Math.max(y,t));
     return [left,top,Math.max(0,Math.min(x+w,r)-left),Math.max(0,Math.min(y+h,b)-top)];
