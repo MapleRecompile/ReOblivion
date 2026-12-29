@@ -1,4 +1,4 @@
-// node tools/perf/optimized_entries.mjs build/fps-refscan-late/candidate candidate
+// node tools/perf/optimized_entries.mjs [--route] build/fps-refscan-late/candidate candidate
 // Complement driver_entries with ordinary successors of hot blocks. No
 // arbitrary CALL, RET, REP or indirect branch can feed another guest block.
 import assert from 'node:assert/strict';
@@ -155,13 +155,20 @@ function directed() {
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  assert.equal(process.argv.length,4,'expected baseline_dir candidate_dir');
+  const args=process.argv.slice(2);
+  const route=args[0]==='--route';
+  if(route) args.shift();
+  assert.equal(args.length,2,'expected [--route] baseline_dir candidate_dir');
   const selection=inventory(),cases=plan(selection),hot=new Set(selection.hot);
-  const baseBuild=await load(process.argv[2]),trial=await load(process.argv[3]);
+  const baseBuild=await load(args[0]),trial=await load(args[1]);
   assert.equal(baseBuild.hash,engine);
   assert.notEqual(baseBuild.w.memory.buffer,trial.w.memory.buffer);
   assert.deepEqual(layout(baseBuild.w),layout(trial.w));
   const a=instance(baseBuild.w),b=instance(trial.w);
+  if(route) {
+    assert.equal(trial.w.route_count(),0);
+    trial.w.route_select(1);
+  }
   const out={baseline:engine,candidate:trial.hash,cold:selection.cold.length,checks:0,
     budgets:[0,0,0],traps:0,hotToCold:0,coldToHot:0,crossZone:0,resumed:0,mismatches:[]};
   for(const c of [...directed(),...cases]) {
@@ -191,6 +198,11 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     }
   }
   assert.ok(out.hotToCold && out.coldToHot && out.crossZone);
+  if(route) {
+    out.routeCount=trial.w.route_count()>>>0;
+    // Each successful resume also probes the sticky fault and runs its successor.
+    assert.equal(out.routeCount,out.checks+2*out.resumed);
+  }
   out.finalGuestFirstDiffPerPage=guestDiff(a.guest,b.guest);
   if(out.mismatches.length || out.finalGuestFirstDiffPerPage.length) process.exitCode=1;
   console.log(JSON.stringify(out));
