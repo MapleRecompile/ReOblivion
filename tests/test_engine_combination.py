@@ -222,3 +222,9 @@ class EngineCombination(unittest.TestCase):
         slowest = max((row, locks) for window in rows[1:]
                       for row, locks in zip(window['frameRows'], window['locks'], strict=True))
         self.assertEqual(slowest, ([231000, 375, 0, 400], 246350))
+
+    def test_paired_flags(self):
+        data = self.record('paired-flags', '5cc5527df32318e91131a10d918f19ee88c42b7d69b81a673c0d2358fcec9a4c')
+        self.check_six(data)
+        for name in ('lod_math', 'state_parent', 'type_scan', 'type_miss'):
+            self.assertTrue(data[name]['release'])
