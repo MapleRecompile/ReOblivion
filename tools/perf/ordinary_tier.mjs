@@ -13,15 +13,17 @@ function select(info) {
   // Reuse the source hash checks and REP screen. Every possible branch
   // target must be bounded, including the arm not taken by the first seed.
   const script=`
-import json,sys
-from tools.analyze.pe import ROOT,require
+import json,re,sys
+from tools.analyze.pe import REPORT,ROOT,require
+from tools.perf.play_dispatch import selection
 from tools.build_client import sha
 from tools.perf.spike_entries import inventory,direct_edges
 from tools.perf.walk_cpu import graph
 info=json.load(sys.stdin)
 src=ROOT/'generated/post'
 digest=sha(src/'source-map.json')
-require(digest==info.get('sourceMap',digest)==json.loads((src/'manifest.json').read_bytes())['files']['source-map.json'],'wrong source map')
+m=json.loads((src/'manifest.json').read_bytes())
+require(digest==info.get('sourceMap',digest)==m['files']['source-map.json'],'wrong source map')
 items=inventory(src,(),info['pcs'])
 rows=graph(src,set(items['added']))
 items['edges']=direct_edges(rows,items['added'],[])
@@ -37,13 +39,51 @@ for pc,r in graph(src,set(items['excluded'])).items():
 if h.hexdigest()=='64c075e4fa52be7cfed736c5c503630725df341545f0d6fff489d06d77de0cd5':
     items['repeat']=items['excluded']
     items['excluded']=[]
+# Use the measured primary selection, not just the post manifest's seed set.
+walks=[json.loads((REPORT/f'walk-{name}.json').read_bytes()) for name in ('steady','wide','visits')]
+hot=set(selection(tuple(int(k,16) for k in m['sceneRegions']),digest,walks))
+tier=set(info['pcs'])
+require(len(hot)==9042 and not hot&tier,'wrong primary tier')
+require(sha(src/'dispatch.inc')==m['files']['dispatch.inc'],'wrong shard router')
+keys={int(k,16) for k in re.findall('^bool unit_([0-9a-f]{8})', (src/'dispatch.inc').read_text(),re.M)}
+with (src/'source-map.json').open() as stream:
+    mapped={int(line[1:11],16)+0x400000 for line in stream if line.startswith('"0x')}
+require(len(keys)==m['shards'] and len(mapped)==m['blocks'] and (keys|hot|tier)<=mapped,
+        'incomplete dispatch map')
+# Try a cold entry in each candidate zone and in each remaining zone
+# of its page. Include a cold page without a secondary switch as well.
+pages={pc>>12 for pc in tier}
+zones={pc>>9 for pc in tier}
+same,other,plain={},{},{}
+before,start=set(),set()
+prev=None
+for pc in sorted(mapped):
+    if pc in keys and pc%4096 and prev is not None:
+        before.add(prev)
+        start.add(pc)
+    prev=pc
+    if pc in tier or pc in hot: continue
+    if pc>>12 not in pages: plain.setdefault(pc>>12,pc)
+    elif pc>>9 in zones: same.setdefault(pc>>9,pc)
+    else: other.setdefault(pc>>9,pc)
+extra=dict(primary=hot,sameZone=set(same.values()),samePage=set(other.values()),
+           otherPage=set(plain.values()),shardBefore=before-hot-tier,shardStart=start-hot-tier)
+screen=inventory(src,(),set.union(*extra.values()))
+safe=set(screen['added'])
+items['fallbackExcluded']=len(screen['excluded'])
+items['fallback']={kind:sorted(pcs&safe) for kind,pcs in extra.items()}
+def holes(pcs):
+    return sorted({p+d for p in pcs for d in (-1,1)}-mapped-{0x401001})
+items['fallback'].update(neighbor=holes(tier),shardHole=holes(start))
+require(all(items['fallback'][k] for k in ('primary','sameZone','shardBefore','shardStart','neighbor','shardHole')),
+        'missing fallback probes')
 print(json.dumps(items))
 `;
   return JSON.parse(execFileSync('.venv/bin/python',['-B','-c',script],{input:JSON.stringify(info)}));
 }
 
 const indexed=[0x537000,0x71b6a6,0x82f995];
-export function plan({added,edges,repeat=[]}) {
+export function plan({added,edges,repeat=[],fallback={}}) {
   const cases=[];
   let bounded=new Set(added);
   const next=new Map(edges.map(([pc,...targets])=>[pc,targets]));
@@ -56,9 +96,12 @@ export function plan({added,edges,repeat=[]}) {
   for (const pc of repeat) for (let k=0;k<8;k++) cases.push([pc,k,1]);
   if (repeat.includes(0x8958d8)) cases.push([0x8958d8,9,1]);
   for (const pc of indexed) if (added.includes(pc)) cases.push([pc,9,1]);
+  // Non-tier probes never continue to an unchecked successor.
+  for (const [kind,pcs] of Object.entries(fallback))
+    for (const pc of pcs) cases.push([pc,0,1,kind]);
   // Zero budget, holes inside the image, and exits before dispatch.
   for (const pc of [added[0],0x401001,0x20000,0xc00000,0xffffffff])
-    cases.push([pc,0,pc===added[0]?0:1]);
+    cases.push([pc,0,pc===added[0]?0:1,pc===0x401001?'hole':'bypass']);
   return cases;
 }
 
@@ -106,12 +149,12 @@ export function compare(w,selection,step=boundedProbe(w)) {
   const prefix=Buffer.from(w.memory.buffer,w.guest()-64,64+4096);
   const saved=Buffer.from(prefix),initial=pages(guest);
   const counts=()=>[0,1,2].map(i=>w.tier_count(i)>>>0);
-  const stats={single:0,multi:0,traps:0,hits:0,blocks:0,misses:0};
+  const stats={single:0,multi:0,traps:0,hits:0,blocks:0,misses:0,fallback:{},fallbackTraps:0};
   const seen=new Set(),expected=[];
   let image;
   for (const on of [0,1]) {
     w.tier_select(on);
-    for (const [index,[pc,k,budget]] of cases.entries()) {
+    for (const [index,[pc,k,budget,kind]] of cases.entries()) {
       const prior=counts();
       const {cpu,scratch,reason,last,pc:next,stop}=step(pc,k,budget);
       const delta=counts().map((n,i)=>(n-prior[i])>>>0);
@@ -127,8 +170,18 @@ export function compare(w,selection,step=boundedProbe(w)) {
       assert.deepEqual(state,expected[index],tag);
       const [hits,blocks,misses]=delta;
       assert.ok(hits<=blocks && blocks+misses<=budget,tag+' invalid counters');
-      if (index>=cases.length-5) {
-        assert.deepEqual(delta,[0,0,+(pc===0x401001)],tag+' fallback');
+      if (kind) {
+        const bypass=kind==='bypass' || kind==='primary';
+        assert.deepEqual(delta,[0,0,bypass?0:1],tag+' '+kind+' counters');
+        stats.fallback[kind]=(stats.fallback[kind]??0)+1;
+        // The miss is charged before entering a cold shard, even on a trap.
+        if (kind!=='bypass') {
+          assert.equal(last,pc,tag+' last PC');
+          if (kind==='neighbor' || kind==='shardHole' || kind==='hole')
+            assert.deepEqual([reason,stop,next],[3,3,pc],tag+' expected unmapped PC');
+          else if (typeof reason==='string') stats.fallbackTraps++;
+          else assert.notEqual(reason,3,tag+' lost mapped block');
+        }
       } else {
         if (budget===1) stats.single++;
         else stats.multi++;
@@ -154,7 +207,7 @@ export function compare(w,selection,step=boundedProbe(w)) {
   w.tier_select(0);
   assert.ok(stats.hits>0 && (!selection.edges.length || stats.blocks>stats.hits),'no fused tier coverage');
   return {...stats,entries:selection.added.length+(selection.repeat?.length??0),repeat:selection.repeat?.length??0,covered:seen.size,excluded:selection.excluded,
-    checks:cases.length,guestBytes:guest.length};
+    fallbackExcluded:selection.fallbackExcluded??0,checks:cases.length,guestBytes:guest.length};
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
