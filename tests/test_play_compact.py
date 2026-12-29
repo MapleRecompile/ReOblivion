@@ -141,14 +141,72 @@ class CompactPlayer(unittest.TestCase):
         self.assertNotIn('--scan',common.format_help())
         self.assertNotIn('--states',common.format_help())
         self.assertNotIn('--inline-math',common.format_help())
+        self.assertNotIn('--planes',common.format_help())
         local=argparse.ArgumentParser()
         player.add_modes(local,allow_scan=True)
         self.assertTrue(local.parse_args(['--scan']).scan)
         self.assertTrue(local.parse_args(['--states']).states)
         self.assertTrue(local.parse_args(['--inline-math']).inline_math)
+        self.assertFalse(local.parse_args([]).planes)
+        self.assertTrue(local.parse_args(['--planes']).planes)
+        self.assertNotEqual(player.SCAN,player.PLANES)
+        self.assertEqual(player.engine_hash(False,False,planes=True),player.PLANES)
+        self.assertEqual(player.engine_hash(False,False,scan=True,planes=True),player.PLANES)
         for other in ('virtual','lookup','setters'):
             with self.assertRaisesRegex(ValueError,'single player variant'):
                 player.engine_hash(**{'virtual':False,'lookup':False,other:True,'scan':True})
+            with self.assertRaisesRegex(ValueError,'single player variant'):
+                player.engine_hash(**{'virtual':False,'lookup':False,other:True,'planes':True})
+
+    def test_planes_selects_the_matching_late_prefix_and_private_scripts(self):
+        from tools.perf.plane_engine import rewrite
+        driver=dict(source='driver.cpp',sha256='trial')
+        prefix=dict(source='prefix.cpp',sha256=player.SCAN_PREFIX)
+        scan=dict(latePrefix=True,objects=[driver,prefix])
+        # Pin the late-linked engine, not the earlier in-driver experiment.
+        self.assertEqual(player.PLANES,'3f73b7b18a8fae92ed0e44f93c4fb5559bbc0a6626249050164ee667733aaaf5')
+        self.assertEqual(player.PLANE_PREFIX,'fe65b777d3b1ffdcfe45ceb500eebac6c5385af9f54ec9a14bf6a9473c5a92b4')
+        planes=dict(scan,objects=[driver,dict(prefix,sha256=player.PLANE_PREFIX)])
+        stripped=dict(scan,objects=[driver])
+        with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
+                patch.object(player,'build_trial') as build, \
+                patch.object(player,'measured',side_effect=[{},planes,{},scan]) as measured, \
+                patch.object(player,'verify_visits') as verify, \
+                patch.object(player,'private_scripts',return_value='plane-helper') as scripts:
+            self.assertEqual(player.scan_objects(scan),stripped)
+            self.assertEqual(player.scan_objects(planes,planes=True),stripped)
+            with self.assertRaises(ValueError):
+                player.scan_objects(planes)
+            with self.assertRaises(ValueError):
+                player.scan_objects(scan,planes=True)
+            (Path(tmp)/'build').mkdir()
+            with player.player_env(planes=True) as env:
+                path=Path(env['REOBLIVION_PLAY_DISPATCH'])
+                build.assert_called_once()
+                self.assertEqual(build.call_args.args[0].resolve(),path)
+                self.assertIs(build.call_args.args[1],True)
+                generate=build.call_args.args[2]
+                self.assertIs(generate.func,rewrite)
+                self.assertEqual(generate.keywords,dict(late=True))
+                self.assertEqual(build.call_args.kwargs,dict(late_prefix=True))
+                self.assertEqual(measured.call_args.args[1],player.PLANES)
+                verify.assert_called_once_with({},stripped)
+                self.assertIs(scripts.call_args.kwargs['planes'],True)
+                self.assertEqual(env['REOBLIVION_PLAY_SIDECAR'],'plane-helper')
+            self.assertFalse(path.parent.exists())
+            # A supplied build must pass the same prefix check before a
+            # second helper can be prepared.
+            with self.assertRaisesRegex(ValueError,'scan prefix'):
+                with player.player_env(Path(tmp),planes=True):
+                    self.fail('accepted a reference-only prefix')
+            build.assert_called_once()
+            scripts.assert_called_once()
+
+    def test_planes_cli_passes_the_selection_to_the_player(self):
+        with patch('sys.argv',['player','--planes']),patch.object(player,'player_env') as session, \
+                patch.object(player.subprocess,'run'):
+            player.main()
+            self.assertIs(session.call_args.kwargs['planes'],True)
 
     def test_scan_private_runtime_requires_one_math_activation(self):
         from tools.perf import reference_batch,state_batch,inline_math
@@ -164,7 +222,7 @@ class CompactPlayer(unittest.TestCase):
             return b'helper'
 
         with TemporaryDirectory() as tmp,patch.object(player,'helper_for',
-                return_value=(prepare,sha256(b'helper').hexdigest())):
+                return_value=(prepare,sha256(b'helper').hexdigest())) as helper:
             session=Path(tmp)
             for copies in (0,2):
                 runtime='sidecarActive:!!candidate,'+'mathBatch(true);'*copies
@@ -182,13 +240,18 @@ class CompactPlayer(unittest.TestCase):
                 self.assertIn('continuousBatch:!!candidate,',enhanced)
             with self.assertRaisesRegex(ValueError,'inline activation'):
                 player.private_scripts(session,inline=True)
+            with self.assertRaisesRegex(ValueError,'inline activation'):
+                player.private_scripts(session,planes=True)
             runtime+='function inlineMathBatch(on) {}'
-            with TemporaryDirectory() as other:
-                player.private_scripts(Path(other),inline=True)
-                enhanced=json.loads((Path(other)/'scalar-scripts.json').read_bytes())['runtime']
-                for name in ('scan','state','math','inlineMath'):
-                    self.assertEqual(enhanced.count(name+'Batch(true);'),1)
-                self.assertIn('continuousBatch:!!candidate,',enhanced)
+            for planes in (False,True):
+                with TemporaryDirectory() as other:
+                    player.private_scripts(Path(other),inline=not planes,planes=planes)
+                    self.assertIs(helper.call_args.kwargs['inline'],True)
+                    enhanced=json.loads((Path(other)/'scalar-scripts.json').read_bytes())['runtime']
+                    for name in ('scan','state','math','inlineMath'):
+                        self.assertEqual(enhanced.count(name+'Batch(true);'),1)
+                    self.assertEqual(enhanced.count('w.plane_select(1);'),int(planes))
+                    self.assertIn('continuousBatch:!!candidate,',enhanced)
             player.private_scripts(session,scan=True)
             code=json.loads((session/'scalar-scripts.json').read_bytes())['runtime']
             self.assertIn('continuousBatch:!!candidate,',code)
