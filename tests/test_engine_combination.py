@@ -131,3 +131,32 @@ class EngineCombination(unittest.TestCase):
         self.assertEqual(results('bFaster'), (48, 35))
         self.assertEqual(results('medianSavedMs'), (-0.6, -0.775))
         self.assertEqual([v['hits'] for v in coverage], [107221343, 110015441])
+
+    def test_combined_release(self):
+        from tools.perf import combined
+        from tools import accept_exterior as exterior
+        from tools.perf import camera_match, frame_budget, lock_cache, opt_soak, stability
+        data = json.loads((REPORT/'combined-distance-120s-1920x1080-637deb5e334e-local.json').read_bytes())
+        game = data['reload']
+        ref = json.loads((REPORT/'resident-distance-120s-1920x1080-76eefdad55d6-local.json').read_bytes())
+        self.assertEqual(game['wasmSha256'], combined.LEAN_COMBINED)
+        self.assertEqual(data['sidecarSha256'], lock_cache.DIGEST)
+        self.assertEqual(data['soakSeconds'],120)
+        exterior.check_audio(game, restart=True)
+        rows = game['soak']
+        exterior.check_batches(rows)
+        exterior.frame_io_summary(rows)
+        self.assertTrue(camera_match.compare(ref, data)['comparable'])
+        self.assertFalse(any('probes' in w or 'paired' in w for w in rows))
+        measured = opt_soak.verify(data,'distance')['all']
+        budget = frame_budget.budget(rows)
+        metrics = stability.analyze(data)['metrics']
+        self.assertEqual(measured['intervals'], 6034)
+        self.assertAlmostEqual(measured['fps'], 50.269, places=3)
+        self.assertEqual(metrics['worst10sFps'], [44.9, 44.9])
+        self.assertEqual((budget['over100'], budget['residualOver100']), (5, 4))
+        self.assertEqual(budget['received'], 14637851)
+        self.assertEqual(budget['pageReceipts']['activeFrames'], 76)
+        slowest = max((row, locks) for window in rows[1:]
+                      for row, locks in zip(window['frameRows'], window['locks'], strict=True))
+        self.assertEqual(slowest, ([246400, 371, 0, 300], 259658))
