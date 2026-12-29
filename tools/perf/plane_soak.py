@@ -1,4 +1,4 @@
-"""Compare plane merging, fast dispatch or chaining in one inline D3DX engine."""
+"""Compare plane merging, fast dispatch, chaining or stores in one inline D3DX engine."""
 import argparse
 import json
 import os
@@ -11,13 +11,13 @@ from tools.perf import inline_math, quick_soak, reference_soak
 from tools.perf.scalar_soak import SOAK
 
 
-def selection(route,chain):
-    require(not (route and chain),'choose either route or chain')
-    return 'chain' if chain else 'route' if route else 'plane'
+def selection(route,chain,stores=False):
+    require(sum(map(bool,(route,chain,stores)))<=1,'choose only one of stores, route or chain')
+    return 'store' if stores else 'chain' if chain else 'route' if route else 'plane'
 
 
-def install(routes,host,*,timing=False,route=False,chain=False):
-    mode=selection(route,chain)
+def install(routes,host,*,timing=False,route=False,chain=False,stores=False):
+    mode=selection(route,chain,stores)
 
     def edit(path,pairs):
         mime,read=routes[path]
@@ -54,11 +54,11 @@ def install(routes,host,*,timing=False,route=False,chain=False):
         lastPlane=planeTotal;
         if (at>=nextTurn) {'''),
         ('yieldMs:parked','yieldMs:parked,planes:planes.splice(0)')])
-    if chain:
+    if chain or stores:
         # Use one display configuration from startup through both arms.
         edit('/tests/host/exterior_worker.mjs',[('display(device,canvas,{batch:true})',
             'display(device,canvas,{batch:true,mergePasses:true})')])
-    if timing and (route or chain):
+    if timing and mode!='plane':
         # Standalone windows have no paired frame rows, so check the
         # per-frame upper bound here before discarding the turn count.
         bound='(pollTurns-lastTurns)*65536' if chain else 'pollTurns-lastTurns'
@@ -97,15 +97,15 @@ def check_paired(prev,cur,steps,pairs,states,inline,constants,math):
     return pattern,rows,end
 
 
-def verify(samples,*,timing=False,route=False,chain=False):
-    mode=selection(route,chain)
+def verify(samples,*,timing=False,route=False,chain=False,stores=False):
+    mode=selection(route,chain,stores)
     require(len(samples)==3,'expected two 30-second windows')
     orders={} if timing else quick_soak.order_summaries(samples,False)
     reports={}
     counter=mode+'Hits'
     # A single run can test many planes or chains. Paired reference scans may
     # consume logical turns without entering run at all.
-    per_turn=1 if route else 65536
+    per_turn=1 if route or stores else 65536
     for n,(prev,cur) in enumerate(zip(samples,samples[1:]),1):
         hits=cur[mode+'s']
         require(len(hits)==cur['timing']['intervals'] and hits and
@@ -154,13 +154,14 @@ def inline_run(image,chrome,key,build,digest,mode,setup,*,module=inline_math):
     return data
 
 
-def run(image,chrome,key,build,digest,*,timing=False,route=False,chain=False):
-    mode=selection(route,chain)
+def run(image,chrome,key,build,digest,*,timing=False,route=False,chain=False,stores=False):
+    mode=selection(route,chain,stores)
+    options=dict(timing=timing,route=route,chain=chain,stores=stores)
     data=inline_run(image,chrome,key,build,digest,mode,
-                    lambda routes,host:install(routes,host,timing=timing,route=route,chain=chain))
-    data['summary'].update(verify(data['reload']['soak'],timing=timing,route=route,chain=chain))
+                    lambda routes,host:install(routes,host,**options))
+    data['summary'].update(verify(data['reload']['soak'],**options))
     data[mode+'Modes']='on' if timing else {'A':'off','B':'on'}
-    if chain:
+    if chain or stores:
         data['mergeModes']='on'
     return data
 
@@ -175,14 +176,15 @@ def main():
     mode=cli.add_mutually_exclusive_group()
     mode.add_argument('--route',action='store_true',help='test the fast run dispatcher')
     mode.add_argument('--chain',action='store_true',help='test chaining with WebGPU pass merging always on')
+    mode.add_argument('--stores',action='store_true',help='test store guards with WebGPU pass merging always on')
     cli.add_argument('--timing',action='store_true',help='enable the selected optimization throughout')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
     data=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,args.sha256,
-             timing=args.timing,route=args.route,chain=args.chain)
+             timing=args.timing,route=args.route,chain=args.chain,stores=args.stores)
     with args.output.open('x') as f:
         f.write(json.dumps(data,separators=(',',':'))+'\n')
-    print(data['summary'] if args.timing else data['summary'][selection(args.route,args.chain)+'s'])
+    print(data['summary'] if args.timing else data['summary'][selection(args.route,args.chain,args.stores)+'s'])
 
 
 if __name__=='__main__':

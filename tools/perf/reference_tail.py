@@ -32,7 +32,7 @@ def arm(rows, raw):
             row['majority']='wait' if row['waitUs']>row['yieldUs'] else 'yield'
     stats={}
     for field in ('entries','draws','pairs','stateHits','inlineHits','threadHits','planeHits','routeHits',
-                  'programPasses','clears','submits','uploads','chainHits','lockHits','directWrites'):
+                  'programPasses','clears','submits','uploads','chainHits','storeHits','lockHits','directWrites'):
         values=[r[field] for r in rows if field in r]
         if values:
             limit=rank(values,95)
@@ -118,6 +118,8 @@ def paired(samples, orders):
                 event['lockHits']=after['locks'][i]
             if 'chains' in after:
                 event['chainHits']=after['chains'][i]
+            if 'stores' in after:
+                event['storeHits']=after['stores'][i]
             if 'passCounts' in after:
                 _,passes,clears,submits,uploads,_,*direct=after['passCounts'][i]
                 if direct:
@@ -143,7 +145,15 @@ def report(data):
                                 for row in samples[1:]],ordinary=detail['groups']['ordinary'],
                     longestOrdinary=detail['ordinary']['longest'])
     toggle='math'
-    if 'directModes' in data:
+    if 'storeModes' in data:
+        from tools.perf import plane_soak
+        require(data['storeModes']=={'A':'off','B':'on'} and data.get('mergeModes')=='on' and
+                not any(k in data for k in ('threadModes','planeModes','routeModes','chainModes','lockModes','directModes')) and
+                all(data.get(k)=='on' for k in ('scanModes','stateModes','inlineModes')),
+                'wrong store modes')
+        toggle='stores'
+        orders=plane_soak.verify(samples,stores=True)['orders']
+    elif 'directModes' in data:
         from tools.perf import merge_soak
         require(data['directModes']=={'A':'off','B':'on'} and data.get('mergeModes')=='on' and
                 not any(k in data for k in ('threadModes','planeModes','routeModes','chainModes','lockModes')) and

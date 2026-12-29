@@ -7,18 +7,19 @@ import unittest
 from unittest.mock import patch
 
 from tools.analyze.pe import ROOT
-from tools.perf import plane_soak as plane
+from tools.perf import plane_soak as plane,reference_tail
 from tools.perf.scalar_soak import SAVE,SOAK
 from tests.test_tier_soak import samples
 
 
-MODES=[(timing,mode=='route',mode=='chain') for timing in (False,True) for mode in ('plane','route','chain')]
+MODES=[(timing,mode=='route',mode=='chain',mode=='store')
+       for timing in (False,True) for mode in ('plane','route','chain','store')]
 
 
-def windows(timing=False,route=False,chain=False):
+def windows(timing=False,route=False,chain=False,stores=False):
     data=samples()
     count=2**32-1
-    mode='chain' if chain else 'route' if route else 'plane'
+    mode='store' if stores else 'chain' if chain else 'route' if route else 'plane'
     per_frame=17 if chain else 7
     for n,row in enumerate(data):
         if n:
@@ -58,16 +59,44 @@ class PlaneSoak(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'standalone chain'):
             plane.verify(data,timing=True,chain=True)
 
-    def test_chain_and_route_are_mutually_exclusive(self):
+    def test_modes_are_mutually_exclusive(self):
         with self.assertRaisesRegex(ValueError,'route or chain'):
             plane.verify(windows(),route=True,chain=True)
         argv=['soak','--build','engine','--sha256','hash','--from-wasm','key','--chrome','chrome',
-              '--output','unused','--chain','--route']
-        with patch('sys.argv',argv),patch('sys.stderr'),patch.object(plane,'run') as run:
-            with self.assertRaises(SystemExit) as failure:
-                plane.main()
-            self.assertEqual(failure.exception.code,2)
-            run.assert_not_called()
+              '--output','unused']
+        for pair in (['--chain','--route'],['--stores','--route'],['--chain','--stores']):
+            with patch('sys.argv',argv+pair),patch('sys.stderr'),patch.object(plane,'run') as run:
+                with self.assertRaises(SystemExit) as failure:
+                    plane.main()
+                self.assertEqual(failure.exception.code,2)
+                run.assert_not_called()
+
+    def test_store_counts_follow_run_budget_and_report_tails(self):
+        data=windows(stores=True)
+        for n,row in enumerate(data):
+            row.update(frame=41*n,elapsedMs=1230*n,switches=0)
+            if n:
+                row['timing'].update(longestMs=30,overMs={'50':0,'100':0})
+                row['demand']=dict(received=0,rows=[])
+        record=dict(reload=dict(soak=data),mathBatch=True,scanModes='on',stateModes='on',
+                    inlineModes='on',mergeModes='on',storeModes=dict(A='off',B='on'))
+        result=reference_tail.report(record)
+        self.assertEqual(result['toggle'],'stores')
+        for order in result['orders'].values():
+            self.assertEqual(order['A']['workload']['storeHits']['p95'],0)
+            self.assertEqual(order['B']['workload']['storeHits']['median'],7)
+        for change in (dict(mergeModes='off'),dict(lockModes='on'),dict(chainModes='on')):
+            with self.assertRaisesRegex(ValueError,'wrong store modes'):
+                reference_tail.report({**record,**change})
+        for pair in ([0,14],[11,3]):
+            data[1]['stores'][1:3]=pair
+            with self.assertRaisesRegex(ValueError,'store mode'):
+                plane.verify(data,stores=True)
+        data=windows(timing=True,stores=True)
+        data[2]['stores'][0]+=150
+        data[2]['storeHits']+=150
+        with self.assertRaisesRegex(ValueError,'standalone store'):
+            plane.verify(data,timing=True,stores=True)
 
     def test_route_counts_cannot_exceed_logical_turns(self):
         data=windows(route=True)
@@ -121,7 +150,7 @@ class PlaneSoak(unittest.TestCase):
             plane.verify(data,timing=True)
 
     def test_generated_scripts(self):
-        for timing,route,chain in MODES:
+        for timing,route,chain,stores in MODES:
             paths=[SAVE,SOAK,'/tests/host/exterior_worker.mjs',
                    *['/web/host/'+name+'.mjs' for name in ('runtime','startup','locals')]]
             routes={p:('text/javascript',(ROOT/p[1:]).read_bytes) for p in paths}
@@ -134,15 +163,16 @@ class PlaneSoak(unittest.TestCase):
                 for name in ('startup','locals'):
                     path=Path('web/host')/(name+'.mjs')
                     (host/path).write_bytes((ROOT/path).read_bytes())
-                plane.install(routes,host,timing=timing,route=route,chain=chain)
+                plane.install(routes,host,timing=timing,route=route,chain=chain,stores=stores)
                 code=routes[SOAK][1]().decode()
                 runtime=routes['/web/host/runtime.mjs'][1]().decode()
             subprocess.run(['node','--input-type=module','--check'],input=code,text=True,check=True)
             worker=routes['/tests/host/exterior_worker.mjs'][1]()
-            self.assertEqual(worker.count(b'display(device,canvas,{batch:true,mergePasses:true})'),int(chain))
+            self.assertEqual(worker.count(b'display(device,canvas,{batch:true,mergePasses:true})'),int(chain or stores))
             self.assertNotIn(b'asyncMusicStart=true',routes[SAVE][1]())
-            if route or chain:
-                mode='route' if route else 'chain'
+            self.assertNotIn('lockBatch(',runtime+code)
+            if route or chain or stores:
+                mode='store' if stores else 'route' if route else 'chain'
                 self.assertNotIn('w.plane_',runtime)
                 self.assertNotIn('rt.plane',code)
                 self.assertIn(f'{mode}Count:()=>w.{mode}_count()>>>0,{mode}Select:w.{mode}_select',runtime)
@@ -193,7 +223,7 @@ console.log(JSON.stringify(windows));
                 self.assertEqual(actual,[row['planes'] for row in windows()[1:]])
 
     def test_loader_keeps_single_run_and_checks_extra_object(self):
-        for timing,route,chain in MODES:
+        for timing,route,chain,stores in MODES:
             with TemporaryDirectory() as tmp:
                 build=Path(tmp)
                 (build/'objects.json').write_text(json.dumps(dict(latePrefix=True)))
@@ -202,15 +232,15 @@ console.log(JSON.stringify(windows));
                 def fake(*args):
                     self.assertEqual(args[-3:],('1920x1080',60,True))
                     plane.quick_soak.checked_wasm(build,False)
-                    return dict(summary={},reload=dict(wasmSha256=digest,soak=windows(timing,route,chain)))
+                    return dict(summary={},reload=dict(wasmSha256=digest,soak=windows(timing,route,chain,stores)))
                 with patch.object(plane.inline_math,'prepare'),patch.object(plane.quick_soak,'checked_wasm') as verify, \
                      patch.object(plane.quick_soak,'check',side_effect=fake):
-                    report=plane.run(None,None,None,build,digest,timing=timing,route=route,chain=chain)
+                    report=plane.run(None,None,None,build,digest,timing=timing,route=route,chain=chain,stores=stores)
                     verify.assert_called_once_with(build,True)
                 for mode in ('scan','state','inline'):
                     self.assertEqual(report[mode+'Modes'],'on')
-                selected='chain' if chain else 'route' if route else 'plane'
+                selected='store' if stores else 'chain' if chain else 'route' if route else 'plane'
                 self.assertEqual(report[selected+'Modes'],'on' if timing else dict(A='off',B='on'))
-                self.assertEqual(report.get('mergeModes'),'on' if chain else None)
-                for mode in {'chain','route','plane'}-{selected}:
+                self.assertEqual(report.get('mergeModes'),'on' if chain or stores else None)
+                for mode in {'chain','route','plane','store'}-{selected}:
                     self.assertNotIn(mode+'Modes',report)
