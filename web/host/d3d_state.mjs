@@ -1,7 +1,7 @@
 // Store the original D3D DWORDs (including floats and colors) losslessly.
 // Stage and sampler keys use the same 64-slot stride as the BF2 executor.
 const addresses=[null,'repeat','mirror-repeat','clamp-to-edge'];
-const biasBits=new Uint32Array(1),biasFloat=new Float32Array(biasBits.buffer);
+const samplerCount=16,lastSamplerKey=13;
 const invalid=0x8876086c;
 const masks=0xffffffff, one=0x3f800000;
 export function defaults() {
@@ -20,7 +20,7 @@ export function defaults() {
     for (const [id,v] of Object.entries(values)) stage.set(i*64+Number(id),v);
   }
   // Pixel samplers only. The active shader model 2 profile has no vertex samplers.
-  for (let i=0;i<16;i++) for (let id=1;id<=13;id++)
+  for (let i=0;i<samplerCount;i++) for (let id=1;id<=lastSamplerKey;id++)
     sampler.set(i*64+id,[1,2,3,5,6,10].includes(id)?1:0);
   return {render,stage,sampler,material:new Float32Array(17),lights:new Map()};
 }
@@ -37,21 +37,25 @@ export function deviceState(com,width,height) {
   const renderWords=new Uint32Array(Math.max(...state.render.keys())+1);
   for (const [key,value] of state.render) renderWords[key]=value;
   state.renderWords=renderWords;
-  // Cache only decoded D3D state. Each submission still resolves the live
-  // texture and takes its own copy of these fields.
-  const drawSamplers=Array.from({length:16},()=>({valid:false}));
+  // D3DSAMP keys 1..13 are contiguous on all 16 pixel samplers. Keep
+  // a compact row for decoding and the original 64-stride map for
+  // fixed-function draws and snapshots.
+  const samplerWords=new Uint32Array(samplerCount*16);
+  const samplerFloats=new Float32Array(samplerWords.buffer);
+  for (const [key,value] of state.sampler) samplerWords[(key>>>6)*16+(key&63)]=value;
+  // Each submission still resolves the live texture and copies these fields.
+  const drawSamplers=Array.from({length:samplerCount},()=>({valid:false}));
   function drawSampler(index) {
     if (!Number.isInteger(index) || index<0 || index>=drawSamplers.length) return null;
     const slot=drawSamplers[index];
     if (slot.valid) return slot;
-    const base=64*index,{sampler}=state;
-    const u=addresses[sampler.get(base+1)],v=addresses[sampler.get(base+2)];
-    const mag=sampler.get(base+5),min=sampler.get(base+6),mip=sampler.get(base+7);
-    biasBits[0]=sampler.get(base+8);
-    const bias=biasFloat[0];
+    const base=16*index;
+    const u=addresses[samplerWords[base+1]],v=addresses[samplerWords[base+2]];
+    const mag=samplerWords[base+5],min=samplerWords[base+6],mip=samplerWords[base+7];
+    const bias=samplerFloats[base+8];
     if (!u || !v || ![1,2].includes(mag) || ![1,2].includes(min) ||
         mip>2 || !Number.isFinite(bias) || bias< -16 || bias>15.99 ||
-        sampler.get(base+9) || sampler.get(base+11)) return null;
+        samplerWords[base+9] || samplerWords[base+11]) return null;
     slot.u=u;
     slot.v=v;
     slot.mag=mag;
@@ -123,7 +127,6 @@ export function deviceState(com,width,height) {
     if (map.get(key)!==value) {
       map.set(key,value);
       if (map===state.render) renderWords[key]=value;
-      else if (map===state.sampler) drawSamplers[key>>>6].valid=false;
       changes++;
     }
     return 0;
@@ -166,7 +169,18 @@ export function deviceState(com,width,height) {
         }
         return set(state.render,a,b);
       case 'SetTextureStageState': return a>=8 || b>=64?invalid:set(state.stage,a*64+b,c);
-      case 'SetSamplerState': return a>=16 || b>=64?invalid:set(state.sampler,a*64+b,c);
+      case 'SetSamplerState': {
+        if (!Number.isInteger(a) || a<0 || a>=samplerCount || !Number.isInteger(b) || b<1 || b>lastSamplerKey) return invalid;
+        const key=a*16+b;
+        writes++;
+        if (samplerWords[key]!==c) {
+          samplerWords[key]=c;
+          state.sampler.set(a*64+b,c);
+          drawSamplers[a].valid=false;
+          changes++;
+        }
+        return 0;
+      }
       // The only supported creation flags include D3DCREATE_PUREDEVICE.
       case 'GetRenderState': case 'GetTextureStageState': case 'GetSamplerState': return invalid;
     }

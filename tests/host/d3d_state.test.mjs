@@ -135,6 +135,31 @@ test('viewport depth snapshots preserve numeric bounds and raw guest readback in
   assert.deepEqual(second,[7,13,300,210,0.25,0.5]);
 });
 
+test('all pixel sampler rows preserve DWORDs, decoded bias and write counts independently',()=>{
+  const state=deviceState({},640,480),expected=defaults().sampler;
+  const set=(slot,key,value)=>state.call('SetSamplerState',slot,key,value);
+  for (let slot=0;slot<16;slot++) {
+    assert.equal(state.drawSampler(slot).bias,0);
+    for (const key of [0,14,16,17,63,65,0xffffffff])
+      assert.equal(set(slot,key,2),0x8876086c);
+    for (let key=1;key<=13;key++) {
+      const value=[0,3,2,2,0xffffffff,2,2,1,0xbf800000+slot,0,4,0,1,1][key];
+      assert.equal(set(slot,key,value),0);
+      assert.equal(set(slot,key,value),0);
+      expected.set(slot*64+key,value);
+    }
+  }
+  assert.deepEqual(state.snapshot().sampler,expected);
+  assert.equal(state.stats().writes,16*13*2);
+  assert.equal(state.stats().changes,16*11);
+  for (let slot=0;slot<16;slot++) {
+    const decoded=state.drawSampler(slot);
+    assert.equal(decoded.bias,-1-slot*2**-23);
+    assert.equal(decoded.u,'clamp-to-edge');
+    assert.equal(decoded.v,'mirror-repeat');
+  }
+});
+
 test('programmable sampler updates preserve submitted packets and retry invalid states',()=>{
   const state=deviceState({},640,480),packets=[];
   const target={drawProgrammable:packet=>{packets.push(packet);return 0;}};
