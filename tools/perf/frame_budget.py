@@ -27,6 +27,32 @@ def page_mix(rows):
                 maxBytes=peak,firstMaxFrame=first)
 
 
+def excess(windows):
+    """Partition missed 60 Hz time without letting early frames cancel late ones.
+
+    Input is the complete frameRows series validated by opt_soak.verify.
+    Use thirds of a microsecond so one ideal frame costs exactly 50,000.
+    Wait and yield share one bucket since they can both occur in one frame.
+    """
+    total = pauses = ordinary = slow = 0
+    for window in windows:
+        frames = window['frameRows']
+        require(len(frames) == window['timing']['intervals'] > 0, 'incomplete frame rows')
+        for elapsed, _, wait, parked in frames:
+            require(elapsed > 0 and min(wait, parked) >= 0 and wait + parked <= elapsed + 2,
+                    'invalid frame pauses')
+            over = max(0, 3 * elapsed - 50000)
+            covered = min(over, 3 * (wait + parked))
+            total += over
+            pauses += covered
+            if elapsed > 50000:
+                slow += over - covered
+            else:
+                ordinary += over - covered
+    return dict(totalMs=total / 3000, pauseMs=pauses / 3000,
+                residualAtMost50Ms=ordinary / 3000, residualOver50Ms=slow / 3000)
+
+
 def budget(rows):
     """Hold all other work constant. This is arithmetic, not a projected Worker speedup."""
     require(len(rows)>=2 and all(
@@ -56,9 +82,16 @@ def budget(rows):
 
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--excess', action='store_true', help='partition 60 Hz overruns in complete frame traces')
     cli.add_argument('reports',nargs='+',type=Path)
     args=cli.parse_args()
     for path in args.reports:
-        run=json.loads(path.read_bytes())['reload']
+        data=json.loads(path.read_bytes())
+        run=data['reload']
+        if args.excess:
+            from tools.perf import opt_soak
+            opt_soak.verify(data)
+            print(json.dumps(dict(report=path.name, **excess(run['soak'][1:]))))
+            continue
         print(json.dumps(dict(report=path.name,resolution=run.get('resolution','640x480'),
                               wasm=run['wasmSha256'],**budget(run['soak']))))

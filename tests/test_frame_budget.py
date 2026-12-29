@@ -53,3 +53,23 @@ class FrameBudget(unittest.TestCase):
         demand['rows'][1:1]=[[i,1000,0,0,i,0,0,0] for i in range(2,21)]
         demand['received']+=sum(range(2,21))
         self.assertEqual(budget(rows)['pageReceipts']['activeP95Bytes'],20)
+
+    def test_excess_splits_only_late_time(self):
+        from tools.perf.frame_budget import excess
+        # A short frame cannot offset other frames. A long pause cannot
+        # reclaim more than that frame's excess. Exactly 50 ms stays ordinary.
+        data = [dict(frameRows=[[10000, 1, 0, 0], [20000, 1, 5000, 0]],
+                     timing=dict(intervals=2)),
+                dict(frameRows=[[50000, 1, 1000, 2000], [70000, 1, 2000, 4000]],
+                     timing=dict(intervals=2))]
+        result = excess(data)
+        self.assertAlmostEqual(result['totalMs'], 90)
+        self.assertAlmostEqual(result['pauseMs'], 10 / 3 + 9)
+        self.assertAlmostEqual(result['residualAtMost50Ms'], 100 / 3 - 3)
+        self.assertAlmostEqual(result['residualOver50Ms'], 160 / 3 - 6)
+        data[0]['frameRows'][0][2] = 10003
+        with self.assertRaises(ValueError):
+            excess(data)
+        data[0]['frameRows'].pop()
+        with self.assertRaises(ValueError):
+            excess(data)
