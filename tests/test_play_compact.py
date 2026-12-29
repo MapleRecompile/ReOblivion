@@ -88,3 +88,19 @@ class CompactPlayer(unittest.TestCase):
                 self.assertNotIn('REOBLIVION_PLAY_SIDECAR',env)
                 self.assertEqual(env['REOBLIVION_PLAY_BATCH'],'1')
             self.assertFalse(any((Path(tmp)/'build').iterdir()))
+
+    def test_setters_use_verified_standalone_rewrite_and_no_other_engine(self):
+        from tools.perf.virtual_setter import rewrite
+        for flags in ((True,False),(False,True)):
+            with self.assertRaisesRegex(ValueError,'single player variant'):
+                player.engine_hash(*flags,setters=True)
+        with TemporaryDirectory() as tmp,patch.object(player,'ROOT',Path(tmp)), \
+             patch.object(player,'measured',return_value={'objects':[]}) as measure, \
+             patch.object(player,'verify_visits'),patch.object(player,'build_trial') as build:
+            (Path(tmp)/'build').mkdir()
+            with player.player_env(setters=True) as env:
+                self.assertIs(build.call_args.args[2],rewrite)
+                self.assertIs(build.call_args.args[1],False)
+                self.assertEqual(measure.call_args.args[1],player.SETTERS)
+                self.assertNotIn('REOBLIVION_PLAY_SIDECAR',env)
+            self.assertFalse(any((Path(tmp)/'build').iterdir()))

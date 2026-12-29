@@ -57,12 +57,12 @@ def counts(profiles):
     return [[k,*result[k]] for k in sorted(result)]
 
 
-def run(image,chrome,key,*,timing=False,build=None,virtual=False,lookup=False,continuous=False):
-    with player_env(build,virtual=virtual,lookup=lookup) as env,TemporaryDirectory() as tmp:
+def run(image,chrome,key,*,timing=False,build=None,virtual=False,lookup=False,setters=False,continuous=False):
+    with player_env(build,virtual=virtual,lookup=lookup,setters=setters) as env,TemporaryDirectory() as tmp:
         build=Path(env['REOBLIVION_PLAY_DISPATCH'])
         host=Path(tmp)
         require(hashlib.sha256(scalar_sidecar.prepare(host)).hexdigest()==SIDECAR,'unverified helper')
-        expected=engine_hash(virtual,lookup)
+        expected=engine_hash(virtual,lookup,setters)
         with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,profile=not timing,continuous=continuous)):
             if timing:
                 result=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
@@ -90,7 +90,7 @@ if __name__=='__main__':
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'expected new output path')
     result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,
-               timing=args.timing,build=args.build,virtual=args.virtual,lookup=args.lookup,continuous=args.continuous)
+               timing=args.timing,build=args.build,virtual=args.virtual,lookup=args.lookup,setters=args.setters,continuous=args.continuous)
     with args.output.open('x') as f:
         f.write(json.dumps(result,separators=(',',':'))+'\n')
     if args.timing:

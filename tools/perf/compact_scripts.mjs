@@ -10,8 +10,10 @@ const virtual='a7ac99989bec994f1d688950d1a3bceeb54474018b73bf942d6ec3dd3ff7e3fc'
 
 const lookup='e498f94dc7f19fadcf580524590ca15c69c878b5b924a77c8ea2a52406c13c11';
 
+const setters='3bf9e7ce585665e3156d59610e007e82ce55ac9bfbc80da93fe90417a2ae89fd';
+
 export async function compactScripts(root,key,sha,batch) {
-  if ((sha!==compact && sha!==virtual && sha!==lookup) || batch!=='1') throw Error('sidecar requires compact dispatch and batch polling');
+  if (![compact,virtual,lookup,setters].includes(sha) || batch!=='1') throw Error('sidecar requires compact dispatch and batch polling');
   const session=/^(\.compact-play-[a-z0-9_]{8}):([a-f0-9]{64})$/.exec(key);
   if (!session) throw Error('invalid sidecar session');
   const path=resolve(root,'build',session[1],'scalar-scripts.json');

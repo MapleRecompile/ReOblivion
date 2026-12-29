@@ -20,6 +20,7 @@ from tools.perf.zone_dot_single import measured, verify_visits
 COMPACT='9064ff8f64550b849b0ccad666967a143da20fa37c622b22341dfb9c507728c0'
 VIRTUAL='a7ac99989bec994f1d688950d1a3bceeb54474018b73bf942d6ec3dd3ff7e3fc'
 LOOKUP='e498f94dc7f19fadcf580524590ca15c69c878b5b924a77c8ea2a52406c13c11'
+SETTERS='3bf9e7ce585665e3156d59610e007e82ce55ac9bfbc80da93fe90417a2ae89fd'
 STACK=ROOT/'build/fps-stack-single/candidate'
 
 
@@ -31,11 +32,14 @@ def add_modes(parser):
                         help='try Wasm scalar batches even during low-hit windows (implies --sidecar)')
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--virtual',action='store_true',help='select 59 guarded virtual calls instead of 70 direct calls')
+    mode.add_argument('--setters',action='store_true',help='use the lookup engine with guarded setter loops')
     mode.add_argument('--lookup',action='store_true',help='guard whole lookup passes before the virtual calls')
 
 
-def engine_hash(virtual,lookup):
-    require(not (virtual and lookup),'select a single player variant')
+def engine_hash(virtual,lookup,setters=False):
+    require(sum(map(bool,(virtual,lookup,setters)))<=1,'select a single player variant')
+    if setters:
+        return SETTERS
     return LOOKUP if lookup else VIRTUAL if virtual else COMPACT
 
 
@@ -71,16 +75,18 @@ def private_scripts(session,continuous=False,*,constants=False,math=False):
 
 
 @contextmanager
-def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,continuous=False,constants=False,math=False):
-    digest=engine_hash(virtual,lookup)
+def player_env(build=None,sidecar=False,*,virtual=False,lookup=False,setters=False,continuous=False,constants=False,math=False):
+    digest=engine_hash(virtual,lookup,setters)
     pins=json.loads(Path(__file__).with_name('dispatch_builds.json').read_bytes())
     original=measured(STACK,pins['stack-single'])
     with TemporaryDirectory(dir=ROOT/'build',prefix='.compact-play-') as folder:
         if build is None:
             build=Path(folder)/'candidate'
-            mode='lookup' if lookup else 'virtual' if virtual else 'compact'
+            mode='setters' if setters else 'lookup' if lookup else 'virtual' if virtual else 'compact'
             print(f'Building {mode} single-entry Wasm for this session...',flush=True)
-            if lookup:
+            if setters:
+                from tools.perf.virtual_setter import rewrite as generate
+            elif lookup:
                 from tools.perf.virtual_lookup import rewrite as generate
             else:
                 options=dict(virtual=True,anchor_indices=True) if virtual else dict(compact=True)
@@ -115,7 +121,7 @@ def main():
     cmd=['node','tools/play.mjs',str(args.port)]
     if args.budget:
         cmd.append(args.budget)
-    with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,
+    with player_env(args.build,args.sidecar,virtual=args.virtual,lookup=args.lookup,setters=args.setters,
                     continuous=args.continuous,constants=args.constants,math=args.math) as env:
         print(f'Compressed engine + three-page I/O: http://127.0.0.1:{args.port}/#balanced-engine-io3',flush=True)
         return subprocess.run(cmd,env=env,cwd=ROOT).returncode

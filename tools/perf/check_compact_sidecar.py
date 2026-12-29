@@ -17,8 +17,8 @@ from tools.analyze.pe import ROOT, require
 from tools.perf.play_compact import add_modes, engine_hash, helper_for
 
 
-def check(*,virtual=False,lookup=False,continuous=False,constants=False,math=False,reuse=None):
-    expected=engine_hash(virtual,lookup)
+def check(*,virtual=False,lookup=False,setters=False,continuous=False,constants=False,math=False,reuse=None):
+    expected=engine_hash(virtual,lookup,setters)
     address = '127.0.0.1'
     with socket.socket() as sock:
         sock.bind((address, 0))
@@ -29,6 +29,8 @@ def check(*,virtual=False,lookup=False,continuous=False,constants=False,math=Fal
     cmd = [sys.executable, '-B', '-m', 'tools.perf.play_compact', '--sidecar', '--port', str(port)]
     if virtual:
         cmd.append('--virtual')
+    if setters:
+        cmd.append('--setters')
     if lookup:
         cmd.append('--lookup')
     if math:
@@ -112,4 +114,4 @@ if __name__ == '__main__':
     parser.add_argument('--constants',action='store_true')
     parser.add_argument('--build',type=Path)
     args=parser.parse_args()
-    print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,continuous=args.continuous,constants=args.constants,math=args.math,reuse=args.build)))
+    print(json.dumps(check(virtual=args.virtual,lookup=args.lookup,setters=args.setters,continuous=args.continuous,constants=args.constants,math=args.math,reuse=args.build)))

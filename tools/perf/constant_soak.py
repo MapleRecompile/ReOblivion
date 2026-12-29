@@ -10,7 +10,7 @@ from unittest.mock import patch
 from tools.analyze.pe import require
 from tools.perf import player_cpu, quick_soak, scalar_sidecar_soak as paired
 from tools.perf.batch_coverage import DEVICE, MATH
-from tools.perf.play_compact import LOOKUP, continuous_runtime
+from tools.perf.play_compact import LOOKUP, SETTERS, continuous_runtime
 
 VS=DEVICE+'94.SetVertexShaderConstantF'
 PS=DEVICE+'109.SetPixelShaderConstantF'
@@ -105,18 +105,19 @@ def coverage(samples,*,math=False):
     return stats
 
 
-def run(image,chrome,key,build,*,timing=False,math=False):
+def run(image,chrome,key,build,*,timing=False,math=False,setters=False):
     if math:
         from tools.perf.math_batch import prepare
     else:
         from tools.perf.constant_batch import prepare
-    require(quick_soak.digest(build/'oblivion.wasm')==LOOKUP,'unverified lookup engine')
+    expected=SETTERS if setters else LOOKUP
+    require(quick_soak.digest(build/'oblivion.wasm')==expected,'unverified single-entry engine')
     with TemporaryDirectory() as folder:
         host=Path(folder).resolve()
         digest=sha256(prepare(host)).hexdigest()
         with patch.object(quick_soak,'seed',lambda routes,*_:install(routes,host,timing=timing,math=math)):
             data=quick_soak.check(image,chrome,key,build,'1920x1080',60,True)
-    require(data['reload']['wasmSha256']==LOOKUP,'changed engine')
+    require(data['reload']['wasmSha256']==expected,'changed engine')
     samples=data['reload']['soak']
     if timing:
         for prev,cur in zip(samples,samples[1:]):
@@ -142,9 +143,10 @@ if __name__=='__main__':
     cli.add_argument('--output',type=Path,required=True)
     cli.add_argument('--timing',action='store_true',help='use continuous constant batching throughout')
     cli.add_argument('--math',action='store_true',help='compare D3DX math with constant batching always on')
+    cli.add_argument('--setters',action='store_true',help='use the standalone guarded setter kernel')
     args=cli.parse_args()
     require(not args.output.exists() and args.output.parent.is_dir(),'fresh output required')
-    result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,timing=args.timing,math=args.math)
+    result=run(Path(os.environ['REOBLIVION_IMAGE']),args.chrome,args.from_wasm,args.build,timing=args.timing,math=args.math,setters=args.setters)
     with args.output.open('x') as out:
         out.write(json.dumps(result,separators=(',',':'))+'\n')
     print(result['summary'] if args.timing else result['summary']['coverage'])
