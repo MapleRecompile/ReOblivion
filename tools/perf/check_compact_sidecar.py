@@ -153,11 +153,6 @@ def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,
     worker=get('/web/play-worker.mjs')
     require(worker==(ROOT/'web/play-worker.mjs').read_bytes(),'worker changed')
     if reduced_graphics:
-        require(worker.count(b'reducedGraphics:config.reducedGraphics===true')==1,
-                'unexpected Worker profile settings')
-        if short_distance:
-            require(worker.count(b'reducedGraphics:config.reducedGraphics===true,shortDistance,')==1,
-                    'unexpected Worker distance settings')
         path='web/vfs/profile.mjs'
         require(get('/'+path)==(ROOT/path).read_bytes(),'changed profile service')
     options='{batch:true,mergePasses:mergePasses===true}'
@@ -174,8 +169,12 @@ def check_graphics(get,host,merge_passes,*,async_music=False,music_resume=False,
     path=Path('tests/host/display.test.mjs')
     (host/path).parent.mkdir(parents=True)
     (host/path).write_text((ROOT/path).read_text()+code)
-    subprocess.run(['node','--test','--test-name-pattern=compact worker submission order',path],
-                   cwd=host,check=True)
+    startup=Path('tests/perf/play_profile.test.mjs')
+    (host/startup).parent.mkdir(parents=True,exist_ok=True)
+    (host/startup).write_bytes((ROOT/startup).read_bytes())
+    (host/'web/play-worker.mjs').write_bytes(worker)
+    subprocess.run(['node','--test','--test-name-pattern=compact worker submission order|Worker startup scopes',
+                    path,startup],cwd=host,check=True)
 
 
 def check_scripts(get,host,bundle,lock_cache):

@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
+
+// Drive the actual Worker entry through profile creation. Stop at the game
+// loop so the check never opens a browser, save database or game image.
+const code=await readFile(new URL('../../web/play-worker.mjs',import.meta.url),'utf8');
+const begin=code.indexOf('const status='),end=code.indexOf('async function loop(');
+assert.ok(begin>=0 && begin<end);
+const entry=code.slice(begin,end)+'\nrun';
+const stored=new Uint8Array([65]),saves={};
+async function launch(config) {
+  const messages=[],closed=[],writes=[];
+  let profile;
+  const run=runInNewContext(entry,{
+    fetch:async path=>{
+      assert.equal(path,'/profile');
+      return {json:()=>config};
+    },
+    postMessage:message=>messages.push(message),
+    assets:()=>({loadEngine:async()=>({instance:{exports:{}}}),close:()=>closed.push('source')}),
+    testPlugin:()=>({name:'local',layer:{}}),
+    mountReadOnly:()=>({}),
+    previewPlugins:async()=>({ordered:[]}),
+    playMetrics:()=>({}),performance,
+    openSaveStore:async()=>({saves,close:()=>closed.push('saves')}),
+    openProfile:async()=>({existingIni:stored,saveIni:bytes=>writes.push(bytes),close:()=>closed.push('profile')}),
+    loop:async (canvas,graphics,device,w,layout,imports,p)=>{profile=p;}
+  });
+  await run({}, {}, {});
+  assert.deepEqual(closed,['profile','saves','source']);
+  assert.equal(profile.existingIni,stored);
+  assert.equal(profile.saves,saves);
+  await profile.saveIni(stored);
+  assert.deepEqual(writes,[stored]);
+  return {profile,badges:messages.filter(m=>m.reducedGraphics)};
+}
+
+test('Worker startup scopes the graphics selection to the personal profile and badge',async()=>{
+  for (const [config,reduced,short] of [
+    [{},false,false],
+    [{shortDistance:true},false,false],
+    [{reducedGraphics:'1',shortDistance:true},false,false],
+    [{reducedGraphics:true},true,false],
+    [{reducedGraphics:true,shortDistance:1},true,false],
+    [{reducedGraphics:true,shortDistance:true},true,true]
+  ]) {
+    const {profile,badges}=await launch(config);
+    assert.equal(profile.reducedGraphics,reduced);
+    assert.equal(profile.shortDistance,short);
+    assert.equal(badges.length,Number(reduced));
+    if (reduced) assert.equal(badges[0].shortDistance,short);
+  }
+});
