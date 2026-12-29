@@ -57,7 +57,17 @@ test('consecutive shader uploads match the original compiled blocks at every pol
       const pc=first===1?0x933ae5:0x933b19;
       [pc,...args].forEach((v,i)=>put(stack-20+i*4,v));
       const before=rt.resumeCount(0),progress={};
-      const result=rt.pollBatch(limit,budget,progress);
+      let result;
+      if(bad==='exception') {
+        let reads=0;
+        Object.defineProperty(display,'offline',{configurable:true,get(){
+          if(++reads===2) throw Error('device callback failed');
+          return false;
+        }});
+        assert.throws(()=>rt.pollBatch(limit,budget,progress),/device callback failed/);
+        Object.defineProperty(display,'offline',{configurable:true,value:false,writable:true});
+        assert.equal(progress.count,2);
+      } else result=rt.pollBatch(limit,budget,progress);
       const snap={result,progress,cpu:cpu.slice(),stack:rt.guest.slice(sp-64,sp+160),
         stop:w.stop_reason(),last:w.last(),calls:rt.stats().calls,threads:rt.stats().threads};
       const hits=rt.resumeCount(0)-before;
@@ -81,7 +91,7 @@ test('consecutive shader uploads match the original compiled blocks at every pol
     for(let budget=1;budget<=13;budget++) compare({...base,budget},+(budget>=10+stage));
     for(const limit of [1,2,3,8,17,31]) compare({...base,limit},limit-1);
     for(const bad of ['frame','site','lost','overlap','watch','dirty','redirect']) compare({...base,bad},0);
-    for(const bad of ['badSlot','badCount','alias','badSource','wrongDevice']) compare({...base,bad},1);
+    for(const bad of ['badSlot','badCount','alias','badSource','wrongDevice','exception']) compare({...base,bad},1);
   }
   console.log({checks,hits});
 });

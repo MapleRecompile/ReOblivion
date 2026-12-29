@@ -190,3 +190,27 @@ class LockedPair(unittest.TestCase):
         data[1]['probes']=[[6,1] if step[0] else [0,0] for step in data[1]['probes']]
         with self.assertRaisesRegex(ValueError,'constant commits'):
             pair.verify(data,'constant-resume')
+
+    def test_recorded_constant_resumes(self):
+        import json
+        from tools import accept_exterior
+        from tools.analyze.pe import REPORT
+        from tools.perf import approach, constant_resume
+        path = REPORT / f'constant-resume-distance-60s-1920x1080-{constant_resume.DIGEST[:12]}-local.json'
+        data = json.loads(path.read_bytes())
+        game = data['reload']
+        self.assertEqual(data['sidecarSha256'], constant_resume.DIGEST)
+        self.assertEqual(game['wasmSha256'], constant_resume.LEAN_COLD)
+        self.assertEqual(data['probe'], 'constant-resume')
+        self.assertEqual(data['probeModes'], dict(A='off', B='on'))
+        self.assertEqual(data['summary']['approach'], approach.verify(game))
+        pair.lock_soak.check_preset(data['ini'], 'distance')
+        accept_exterior.check_audio(game, restart=True)
+        accept_exterior.frame_io_summary(game['soak'])
+        accept_exterior.check_batches(game['soak'])
+        result = pair.verify(game['soak'], data['probe'])
+        for key, value in result.items():
+            self.assertEqual(value, data['summary'][key])
+        self.assertEqual(sum(w['hits'] for w in result['probeCoverage'].values()), 2364602)
+        self.assertEqual(sum(w['groups'] for w in result['orders'].values()), 353)
+        self.assertEqual(sum(w['bFaster'] for w in result['orders'].values()), 184)
