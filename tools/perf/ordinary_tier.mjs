@@ -25,12 +25,25 @@ require(digest==info.get('sourceMap',digest)==json.loads((src/'manifest.json').r
 items=inventory(src,(),info['pcs'])
 rows=graph(src,set(items['added']))
 items['edges']=direct_edges(rows,items['added'],[])
+# Only these exact 21 REP bodies were reviewed. 18 set a constant
+# count <=192. The other three require directed inputs, never random ECX.
+import hashlib
+h=hashlib.sha256()
+for pc,r in graph(src,set(items['excluded'])).items():
+    lines=(src/r['unit']).read_text().splitlines()
+    start=r['line']
+    body=lines[start:lines.index('}',start)]
+    h.update((str(pc)+'\\n'+'\\n'.join(body)+'\\n').encode())
+if h.hexdigest()=='64c075e4fa52be7cfed736c5c503630725df341545f0d6fff489d06d77de0cd5':
+    items['repeat']=items['excluded']
+    items['excluded']=[]
 print(json.dumps(items))
 `;
   return JSON.parse(execFileSync('.venv/bin/python',['-B','-c',script],{input:JSON.stringify(info)}));
 }
 
-export function plan({added,edges}) {
+const indexed=[0x537000,0x71b6a6,0x82f995];
+export function plan({added,edges,repeat=[]}) {
   const cases=[];
   let bounded=new Set(added);
   const next=new Map(edges.map(([pc,...targets])=>[pc,targets]));
@@ -39,6 +52,10 @@ export function plan({added,edges}) {
     bounded=new Set([...next].filter(([,targets])=>targets.length &&
       targets.every(t=>bounded.has(t))).map(([pc])=>pc));
   }
+  // Do not let a multi-block probe enter an unseeded REP operation.
+  for (const pc of repeat) for (let k=0;k<8;k++) cases.push([pc,k,1]);
+  if (repeat.includes(0x8958d8)) cases.push([0x8958d8,9,1]);
+  for (const pc of indexed) if (added.includes(pc)) cases.push([pc,9,1]);
   // Zero budget, holes inside the image, and exits before dispatch.
   for (const pc of [added[0],0x401001,0x20000,0xc00000,0xffffffff])
     cases.push([pc,0,pc===added[0]?0:1]);
@@ -62,7 +79,28 @@ export function restore(guest,before,after) {
   for (const [p,bytes] of before) guest.set(bytes,p);
 }
 
-export function compare(w,selection,step=probe(w,w.run)) {
+function boundedProbe(w) {
+  const regs=new Uint32Array(w.memory.buffer,w.regs(),8);
+  const guest=new DataView(w.memory.buffer,w.guest(),w.capacity());
+  let seed;
+  const step=probe(w,budget=>{
+    // Bound both REP counts even on the subtraction and byte-tail paths.
+    switch (w.pc()) {
+      case 0x42af87: regs[0]=seed; break;
+      case 0x8959f8: regs[0]=seed?192-seed:0; break;
+      case 0x8b9cc5: guest.setUint32(0xaced38,seed,true); break;
+    }
+    if (seed===9) {
+      // Also reach the non-trapping path for the four scaled indices.
+      if (w.pc()===0x82f995) regs[0]=regs[1]=0;
+      else regs[7]=0;
+    }
+    return w.run(budget);
+  });
+  return (pc,k,budget)=>{ seed=k; return step(pc,k,budget); };
+}
+
+export function compare(w,selection,step=boundedProbe(w)) {
   const cases=plan(selection);
   const guest=Buffer.from(w.memory.buffer,w.guest(),w.capacity());
   const prefix=Buffer.from(w.memory.buffer,w.guest()-64,64+4096);
@@ -115,7 +153,7 @@ export function compare(w,selection,step=probe(w,w.run)) {
   }
   w.tier_select(0);
   assert.ok(stats.hits>0 && (!selection.edges.length || stats.blocks>stats.hits),'no fused tier coverage');
-  return {...stats,entries:selection.added.length,covered:seen.size,excluded:selection.excluded,
+  return {...stats,entries:selection.added.length+(selection.repeat?.length??0),repeat:selection.repeat?.length??0,covered:seen.size,excluded:selection.excluded,
     checks:cases.length,guestBytes:guest.length};
 }
 
@@ -127,5 +165,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const selection=select(info);
   const {hash,w}=await load(dir);
   assert.equal(hash,info.wasm);
-  console.log(JSON.stringify({wasm:hash,...compare(w,selection)}));
+  const result=compare(w,selection);
+  if (selection.repeat) assert.equal(result.covered,result.entries,'missing non-trapping probe');
+  console.log(JSON.stringify({wasm:hash,...result}));
 }
