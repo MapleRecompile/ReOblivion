@@ -1,0 +1,201 @@
+{
+  "hot": {
+    "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+    "candidate": "c20a7dfeeec7b1b7832aaa575f30f29358a9874d0c6b9b01ef93d7863d83327c",
+    "layout": {
+      "bytes": 1081016320,
+      "guest": 7252800,
+      "capacity": 1073741824,
+      "regs": 1080994712,
+      "cpuBytes": 424,
+      "last": 1080995136,
+      "stop": 1080995140,
+      "modules": 65536,
+      "dynamic": 13500416
+    },
+    "candidateLayout": {
+      "bytes": 1081016320,
+      "guest": 7252800,
+      "capacity": 1073741824,
+      "regs": 1080994712,
+      "cpuBytes": 424,
+      "last": 1080995136,
+      "stop": 1080995140,
+      "modules": 65536,
+      "dynamic": 13500416
+    },
+    "excluded": 49,
+    "results": [
+      {
+        "budget": 1,
+        "entries": 8993,
+        "checks": 71944,
+        "complete": 71646,
+        "traps": 270,
+        "other": 28,
+        "wrapped": 30,
+        "nullPage": 929,
+        "mismatches": []
+      },
+      {
+        "budget": 2,
+        "entries": 3035,
+        "checks": 24280,
+        "complete": 24034,
+        "traps": 234,
+        "other": 12,
+        "wrapped": 30,
+        "nullPage": 802,
+        "mismatches": []
+      },
+      {
+        "budget": 4,
+        "entries": 488,
+        "checks": 3904,
+        "complete": 3794,
+        "traps": 110,
+        "other": 0,
+        "wrapped": 11,
+        "nullPage": 350,
+        "mismatches": []
+      },
+      {
+        "budget": 8,
+        "entries": 29,
+        "checks": 232,
+        "complete": 224,
+        "traps": 8,
+        "other": 0,
+        "wrapped": 0,
+        "nullPage": 24,
+        "mismatches": []
+      }
+    ],
+    "finalGuestFirstDiffPerPage": []
+  },
+  "cold": {
+    "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+    "candidate": "c20a7dfeeec7b1b7832aaa575f30f29358a9874d0c6b9b01ef93d7863d83327c",
+    "cold": 3131,
+    "checks": 18681,
+    "budgets": [
+      4139,
+      6278,
+      8264
+    ],
+    "traps": 140,
+    "hotToCold": 3151,
+    "coldToHot": 1325,
+    "crossZone": 1302,
+    "resumed": 2,
+    "mismatches": [],
+    "finalGuestFirstDiffPerPage": []
+  },
+  "spike": {
+    "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+    "candidate": "c20a7dfeeec7b1b7832aaa575f30f29358a9874d0c6b9b01ef93d7863d83327c",
+    "entry": "run",
+    "minimum": 8,
+    "excluded": [],
+    "boundedCopies": 8,
+    "added": {
+      "entries": 559,
+      "covered": 559,
+      "complete": 4472,
+      "traps": 0,
+      "other": 0,
+      "uncovered": []
+    },
+    "existing": {
+      "entries": 182,
+      "covered": 182,
+      "complete": 1456,
+      "traps": 0,
+      "other": 0,
+      "uncovered": []
+    },
+    "two": {
+      "sources": 130,
+      "edges": 214,
+      "covered": 183,
+      "complete": 1040,
+      "traps": 0,
+      "other": 0,
+      "skipped": 0,
+      "directed": {
+        "attempts": 31,
+        "complete": 31,
+        "traps": 0,
+        "other": 0,
+        "skipped": 0
+      },
+      "totalCovered": 214,
+      "missing": []
+    }
+  },
+  "traps": {
+    "baseline": "ec00c32b8cf3c1d3cd28f88cfaeb8637479eff1dba2a27b72b52971e36a2735d",
+    "candidate": "c20a7dfeeec7b1b7832aaa575f30f29358a9874d0c6b9b01ef93d7863d83327c",
+    "checks": 128,
+    "traps": 64
+  },
+  "double": {
+    "self": false,
+    "baseline": "da2c52a25e886a82548443ac05416b2426a41f530e0ee150819786298b3afed9",
+    "candidate": "c20a7dfeeec7b1b7832aaa575f30f29358a9874d0c6b9b01ef93d7863d83327c",
+    "cases": 4350,
+    "checks": 8472,
+    "traps": 15,
+    "counts": [
+      301,
+      4055,
+      2892
+    ],
+    "threadCpuPerCall": [
+      {
+        "n": 0,
+        "rows": 1,
+        "budget": 16,
+        "iterations": 16384,
+        "rounds": 12,
+        "baselineNs": 221.343994140625,
+        "candidateNs": 144.622802734375,
+        "savedNs": 74.27978515625,
+        "fasterPairs": 12
+      },
+      {
+        "n": 3,
+        "rows": 8,
+        "budget": 210,
+        "iterations": 2048,
+        "rounds": 12,
+        "baselineNs": 1042.96875,
+        "candidateNs": 86.42578125,
+        "savedNs": 905.517578125,
+        "fasterPairs": 12
+      },
+      {
+        "n": 12,
+        "rows": 8,
+        "budget": 498,
+        "iterations": 2048,
+        "rounds": 12,
+        "baselineNs": 1708.0078125,
+        "candidateNs": 115.966796875,
+        "savedNs": 1591.064453125,
+        "fasterPairs": 12
+      },
+      {
+        "n": 0,
+        "rows": 32,
+        "budget": 450,
+        "iterations": 512,
+        "rounds": 12,
+        "baselineNs": 2055.6640625,
+        "candidateNs": 206.0546875,
+        "savedNs": 1848.6328125,
+        "fasterPairs": 12
+      }
+    ]
+  }
+}
